@@ -946,6 +946,8 @@ float_1_5 = { steam = 0x00683b3c, gog = 0x00666ae4, size = 4 }
 float_0_0001 = { steam = 0x00683b38, gog = 0x00666ae0, size = 4 }
 float_0_3 = { steam = 0x006a1a34, gog = 0x00684a40, size = 4 }
 float_1_5_b = { steam = 0x006a1a38, gog = 0x00684a44, size = 4 }
+# The most turns a defender goes to escort a unit (4; #217).
+escort_turns = { steam = 0x006a1a3c, gog = 0x00684a48, size = 4 }
 online_rand_noise = { steam = 0x0076743b, gog = 0x0074d09b, size = 1 }
 # The workers' (civ3/game/ai_workers.cpp): the weights of a tile's
 # irrigation and mining bonuses and of its commerce, and the four diagonal
@@ -3811,6 +3813,18 @@ recompiled = true
 [unit_add_escorter]
 steam = 0x005c15f0
 gog = 0x005b2cd0
+recompiled = true
+
+# Its escorters (on its tile by the argument's low byte), and whether a
+# unit is one.
+[unit_escorter_count]
+steam = 0x005c13c0
+gog = 0x005b2aa0
+recompiled = true
+
+[unit_has_escorter]
+steam = 0x005c14a0
+gog = 0x005b2b80
 recompiled = true
 
 # The animation that units (at 0x27c) and cities (at 0x3bc) hold
@@ -7357,9 +7371,108 @@ steam = 0x004506b0
 gog = 0x0044e610
 recompiled = true
 
-[unit_find_transport]
-steam = 0x0044ee40
-gog = 0x0044ce50
+# The search of a worker job's work for a unit of another strategy, by
+# the state it would take.
+[unit_ai_work_order]
+steam = 0x00456430
+gog = 0x00454270
+recompiled = true
+
+# A unit's move to the tile around it that its slot 0x30 values most.
+[unit_ai_seek_best_tile]
+steam = 0x00450bb0
+gog = 0x0044eb10
+recompiled = true
+
+# The odds of the unit's battle against the defender of (x, y), without a
+# fight (C3X's Fighter_eval_tile_vulnerability, docs/re/combat.md).
+[fighter_eval_tile_vulnerability]
+steam = 0x004adf40
+gog = 0x004a7280
+recompiled = true
+
+# A unit's rescue of the captives on its tile, and whether a tile of the
+# nine around (x, y) is a player's territory.
+[unit_rescue_captive]
+steam = 0x005cf720
+gog = 0x005c0b70
+recompiled = true
+
+[map_territory_near]
+steam = 0x005e7d20
+gog = 0x005d8890
+recompiled = true
+
+# A defender's boarding of a transport on its tile, and its carrier on
+# (x, y); its searches of an airbase and of a radar tower of its owner's
+# within some turns, as the search of a colony.
+[unit_ai_board_here]
+steam = 0x0044f350
+gog = 0x0044d310
+recompiled = true
+
+[unit_ai_find_carrier]
+steam = 0x0044f200
+gog = 0x0044d1d0
+recompiled = true
+
+[unit_ai_seek_airbase]
+steam = 0x00450120
+gog = 0x0044e0a0
+recompiled = true
+
+[unit_ai_seek_radar_tower]
+steam = 0x00450370
+gog = 0x0044e2e0
+recompiled = true
+
+# Whether a unit may teleport (in no transport), its teleport by a
+# telepad to (x, y), whether a tile holds its landmass's city of a player's
+# (count 0x1608), and an airdrop's worth (C3X's
+# Unit_ai_eval_airdrop_target).
+[unit_may_teleport]
+steam = 0x005d2850
+gog = 0x005c3c20
+recompiled = true
+
+[unit_teleport_by]
+steam = 0x005d2cf0
+gog = 0x005c4050
+recompiled = true
+
+[tile_is_landmass_city]
+steam = 0x005e96b0
+gog = 0x005da140
+recompiled = true
+
+[unit_ai_airdrop_value]
+steam = 0x0044d840
+gog = 0x0044b870
+recompiled = true
+
+# A unit's letting go of its escorters.
+[unit_release_escorters]
+steam = 0x005c14e0
+gog = 0x005b2bc0
+recompiled = true
+
+# Whether a leader may form an army, and start a scientific golden age
+# (C3X's names).
+[unit_ai_can_form_army]
+steam = 0x005cb510
+gog = 0x005bc980
+recompiled = true
+
+[unit_ai_can_start_science_age]
+steam = 0x005cee90
+gog = 0x005c0300
+recompiled = true
+
+# The map building a captive goes home to in a game of Reverse Capture the
+# Flag.
+[unit_ai_captive_home]
+steam = 0x004514a0
+gog = 0x0044f400
 recompiled = true
 
 # The workers' automation (civ3/game/ai_workers.cpp, docs/re/units.md,
@@ -7687,6 +7800,336 @@ recompiled = true
 [count_units_at_unit]
 steam = 0x005b4320
 gog = 0x005a6030
+recompiled = true
+
+# The AI's units (civ3/game/ai_units.cpp, #217): the dispatcher that the
+# unit's turn calls, an escort's turn, C3X's Unit_ai_can_sacrifice, whether
+# a tile no longer needs an escort, and the unit's AI slots 0x14 to 0x28 and
+# 0x38.
+[unit_ai_dispatch]
+steam = 0x00463630
+gog = 0x004611f0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_ai_escort]
+steam = 0x00450980
+gog = 0x0044e8e0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_ai_can_sacrifice]
+steam = 0x005d1f20
+gog = 0x005c32f0
+args = ["ecx=move-unit", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_escort_released]
+steam = 0x004507d0
+gog = 0x0044e730
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_escorts_needed]
+steam = 0x0044c930
+gog = 0x0044a990
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_escort_worth]
+steam = 0x0044ccf0
+gog = 0x0044ad50
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_escort_strength]
+steam = 0x0044cda0
+gog = 0x0044ae00
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_has_enough_escorts]
+steam = 0x0044cde0
+gog = 0x0044ae40
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_escorts_with_it]
+steam = 0x0044cee0
+gog = 0x0044af40
+args = ["ecx=move-unit", "pointer", "pointer"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_ai_pillage_at]
+steam = 0x0044cfb0
+gog = 0x0044b010
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_takes_aboard]
+steam = 0x00469160
+gog = 0x00466b30
+args = ["ecx=move-unit", "move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_find_transport]
+steam = 0x0044ee40
+gog = 0x0044ce50
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+# What the dispatcher and the escort call: the move functions of the AI's
+# strategies (those of #218 too), the barbarians' and the king's (C3X's
+# names where it has them), the escort's searches for a city and a
+# victory location and its value of a pillage (C3X's Unit_ai_eval_pillage_target),
+# a unit's shield cost (a tenth of it by the argument), its walk of its
+# escorters (index, first), whether it may stand on a tile, its sacrifice in
+# a city, its wait in a state, and its attack on a tile (C3X's
+# Unit_attack_tile).
+
+
+
+
+
+
+[unit_ai_cruise_missile]
+steam = 0x004588f0
+gog = 0x004566e0
+recompiled = true
+
+[unit_ai_air_bombard]
+steam = 0x00458a50
+gog = 0x00456840
+recompiled = true
+
+[unit_ai_air_defence]
+steam = 0x00459bb0
+gog = 0x004579e0
+recompiled = true
+
+[unit_ai_naval_power]
+steam = 0x0045a2e0
+gog = 0x00458120
+recompiled = true
+
+[unit_ai_air_transport]
+steam = 0x0045bf00
+gog = 0x00459ce0
+recompiled = true
+
+[unit_ai_naval_transport]
+steam = 0x0045c380
+gog = 0x0045a170
+recompiled = true
+
+[unit_ai_carrier]
+steam = 0x0045e2b0
+gog = 0x0045bf90
+recompiled = true
+
+
+[unit_ai_nuke]
+steam = 0x004626b0
+gog = 0x004602c0
+recompiled = true
+
+[unit_ai_icbm]
+steam = 0x00462940
+gog = 0x00460540
+recompiled = true
+
+[unit_ai_naval_missile]
+steam = 0x00462a20
+gog = 0x00460620
+recompiled = true
+
+
+[unit_ai_seek_city]
+steam = 0x0044f660
+gog = 0x0044d610
+args = ["ecx=move-unit", "bool", "one-of:0,1,2,3,5"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_ai_seek_victory_location]
+steam = 0x0044fd70
+gog = 0x0044dd00
+args = ["ecx=move-unit", "bool", "one-of:0,1,2,3,5"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_seek_colony]
+steam = 0x0044f9e0
+gog = 0x0044d980
+args = ["ecx=found-unit", "bool", "one-of:0,1,2,3,5"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_ai_go_to_capital]
+steam = 0x004510e0
+gog = 0x0044f040
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_ai_take_captive_home]
+steam = 0x00451800
+gog = 0x0044f760
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_ai_work]
+steam = 0x00456340
+gog = 0x00454180
+args = ["ecx=move-unit", "int32"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_ai_explore]
+steam = 0x00457850
+gog = 0x00455690
+args = ["ecx=found-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_ai_king]
+steam = 0x00463300
+gog = 0x00460ee0
+args = ["ecx=found-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_ai_move_leader]
+steam = 0x004622a0
+gog = 0x0045fed0
+args = ["ecx=leader-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_ai_move_artillery]
+steam = 0x00457310
+gog = 0x00455140
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[unit_ai_barbarian]
+steam = 0x00451b80
+gog = 0x0044fae0
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", nearest_city_steps = "one-of:0,1,5,12" }
+returns = "none"
+level = "native"
+
+[unit_ai_army]
+steam = 0x00457990
+gog = 0x004557d0
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[unit_ai_defence]
+steam = 0x00454600
+gog = 0x00452510
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[unit_ai_offence]
+steam = 0x00452860
+gog = 0x004507b0
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[unit_ai_seek_escortee]
+steam = 0x00450d10
+gog = 0x0044ec70
+args = ["ecx=move-unit", "one-of:0,1,8,10,11", "bool", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_ai_pillage_value]
+steam = 0x0044e110
+gog = 0x0044c130
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_ai_bombard_value]
+steam = 0x0044e330
+gog = 0x0044c340
+args = ["ecx=move-unit", "move-x", "move-y", "int32"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+precision = [24, 53, 64]
+level = "native"
+
+[path_finder_tile_defended]
+steam = 0x00536cb0
+gog = 0x0052c850
+recompiled = true
+
+[unit_ai_city_cut_off]
+steam = 0x0044d520
+gog = 0x0044b570
+recompiled = true
+
+[unit_shield_cost]
+steam = 0x005cb4c0
+gog = 0x005bc940
+recompiled = true
+
+[unit_next_escorter]
+steam = 0x005c1440
+gog = 0x005b2b20
+recompiled = true
+
+[unit_sacrifice]
+steam = 0x005d1a90
+gog = 0x005c2e80
+recompiled = true
+
+[unit_wait]
+steam = 0x00469090
+gog = 0x00466a60
+recompiled = true
+
+[unit_attack_tile]
+steam = 0x005c3bf0
+gog = 0x005b5280
 recompiled = true
 
 # What the attitude calls: the affinity of two sets of flavours (docs/re/bic.md,

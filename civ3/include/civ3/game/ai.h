@@ -88,6 +88,65 @@ bool site_unclaimed(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void ai_move_settler(rc::Cpu& c, Unit u);
 // The terraformers' move function (strategy bit 12).
 void ai_move_terraformer(rc::Cpu& c, Unit u);
+// The AI's units (civ3/game/ai_units.cpp): the dispatcher of the unit's
+// turn (whether it has no hit points left after), an escort's turn
+// (whether it had it), whether a wounded unit of a foreign race may be
+// given up (only in a city by `in_city`'s low byte), whether a tile no
+// longer needs an escort; and the unit's slots 0x14 (the escorters it
+// wants), 0x18 and 0x1c (its worth and strength to escort), 0x20 (whether
+// enough escort it), 0x24 (whether one is with it, and one may move), 0x28
+// (a pillage of a tile at war) and 0x38 (whether a transport takes a unit).
+bool ai_dispatch(rc::Cpu& c, Unit u);
+bool ai_escort(rc::Cpu& c, Unit u);
+bool ai_can_sacrifice(rc::Cpu& c, Unit u, uint32_t in_city);
+bool escort_released(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+int32_t escorts_needed(rc::Cpu& c, Unit u);
+int32_t escort_worth(rc::Cpu& c, Unit u);
+int32_t escort_strength(rc::Cpu& c, Unit u);
+bool has_enough_escorts(rc::Cpu& c, Unit u);
+void escorts_with_it(rc::Cpu& c, Unit u, gaddr<uint8_t> any, gaddr<uint8_t> moving);
+void ai_pillage_at(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool takes_aboard(rc::Cpu& c, Unit transport, Unit u);
+// The transport on (x, y) it should board, or none (C3X's Unit_find_transport).
+Unit find_transport(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// What pillaging (x, y) is worth to the unit (C3X's Unit_ai_eval_pillage_target).
+int32_t ai_pillage_value(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// What bombarding (x, y) is worth to it (C3X's Unit_ai_eval_bombard_target);
+// the third argument is unread.
+int32_t ai_bombard_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread);
+// Its searches of a city and of a victory location of its landmass within
+// `turns` (its owner's empty ones too by `own`'s low byte): the direction
+// toward the nearest, its owner's first, or 0.
+int32_t ai_seek_city(rc::Cpu& c, Unit u, uint32_t own, int32_t turns);
+int32_t ai_seek_victory_location(rc::Cpu& c, Unit u, uint32_t own, int32_t turns);
+// Its search of a colony of its landmass (C3X's Unit_seek_colony), as the
+// others.
+int32_t seek_colony(rc::Cpu& c, Unit u, uint32_t own, int32_t turns);
+// Its way to its owner's capital (C3X's Unit_ai_go_to_capital): whether it
+// had its turn.
+bool ai_go_to_capital(rc::Cpu& c, Unit u);
+// A captive's way home in a game of Reverse Capture the Flag, as the way to
+// the capital.
+bool ai_take_captive_home(rc::Cpu& c, Unit u);
+// A defender's choice of a unit of strategy `s` to escort (not one faster
+// than it by `slower`'s low byte, not a city's garrison by `away`'s, only a
+// loaded one by `loaded`'s): whether it joined one.
+bool seek_escortee(rc::Cpu& c, Unit u, int32_t s, uint32_t slower, uint32_t away, uint32_t loaded);
+// The worker jobs a unit of another strategy takes on: whether it took one
+// (the argument is unread).
+bool ai_work(rc::Cpu& c, Unit u, uint32_t unread);
+// The barbarians' move function, and those of the AI's strategies: the
+// attackers' (bit 0), the defenders' (bit 1), the artillery's (bit 2), the
+// explorers' (bit 3), the armies' (bit 4), the leaders' (bit 14) and the
+// kings' (bit 19).
+void ai_barbarian(rc::Cpu& c, Unit u);
+void ai_offence(rc::Cpu& c, Unit u);
+void ai_defence(rc::Cpu& c, Unit u);
+void ai_army(rc::Cpu& c, Unit u);
+void ai_move_artillery(rc::Cpu& c, Unit u);
+void ai_explore(rc::Cpu& c, Unit u);
+void ai_move_leader(rc::Cpu& c, Unit u);
+void ai_king(rc::Cpu& c, Unit u);
 
 } // namespace civ3::units
 
@@ -117,3 +176,32 @@ CIV3_NATIVE(thiscall, civ3::cities::ai_manage, city_ai_manage);
 CIV3_NATIVE(thiscall, civ3::players::raiders_in_range, player_ai_raiders_in_range);
 CIV3_NATIVE(thiscall, civ3::players::units_of_strategy_on, player_ai_units_of_strategy_on);
 CIV3_NATIVE(thiscall, civ3::players::rivals_navy, player_ai_rivals_navy);
+CIV3_NATIVE(thiscall, civ3::units::ai_dispatch, unit_ai_dispatch);
+CIV3_NATIVE(thiscall, civ3::units::ai_escort, unit_ai_escort);
+CIV3_NATIVE(thiscall, civ3::units::ai_can_sacrifice, unit_ai_can_sacrifice);
+CIV3_NATIVE(thiscall, civ3::units::escort_released, unit_escort_released);
+CIV3_NATIVE(thiscall, civ3::units::escorts_needed, unit_escorts_needed);
+CIV3_NATIVE(thiscall, civ3::units::escort_worth, unit_escort_worth);
+CIV3_NATIVE(thiscall, civ3::units::escort_strength, unit_escort_strength);
+CIV3_NATIVE(thiscall, civ3::units::has_enough_escorts, unit_has_enough_escorts);
+CIV3_NATIVE(thiscall, civ3::units::escorts_with_it, unit_escorts_with_it);
+CIV3_NATIVE(thiscall, civ3::units::ai_pillage_at, unit_ai_pillage_at);
+CIV3_NATIVE(thiscall, civ3::units::takes_aboard, unit_takes_aboard);
+CIV3_NATIVE(thiscall, civ3::units::find_transport, unit_find_transport);
+CIV3_NATIVE(thiscall, civ3::units::ai_pillage_value, unit_ai_pillage_value);
+CIV3_NATIVE(thiscall, civ3::units::ai_bombard_value, unit_ai_bombard_value);
+CIV3_NATIVE(thiscall, civ3::units::ai_seek_city, unit_ai_seek_city);
+CIV3_NATIVE(thiscall, civ3::units::ai_seek_victory_location, unit_ai_seek_victory_location);
+CIV3_NATIVE(thiscall, civ3::units::seek_colony, unit_seek_colony);
+CIV3_NATIVE(thiscall, civ3::units::ai_go_to_capital, unit_ai_go_to_capital);
+CIV3_NATIVE(thiscall, civ3::units::ai_take_captive_home, unit_ai_take_captive_home);
+CIV3_NATIVE(thiscall, civ3::units::seek_escortee, unit_ai_seek_escortee);
+CIV3_NATIVE(thiscall, civ3::units::ai_work, unit_ai_work);
+CIV3_NATIVE(thiscall, civ3::units::ai_barbarian, unit_ai_barbarian);
+CIV3_NATIVE(thiscall, civ3::units::ai_army, unit_ai_army);
+CIV3_NATIVE(thiscall, civ3::units::ai_defence, unit_ai_defence);
+CIV3_NATIVE(thiscall, civ3::units::ai_offence, unit_ai_offence);
+CIV3_NATIVE(thiscall, civ3::units::ai_move_artillery, unit_ai_move_artillery);
+CIV3_NATIVE(thiscall, civ3::units::ai_explore, unit_ai_explore);
+CIV3_NATIVE(thiscall, civ3::units::ai_king, unit_ai_king);
+CIV3_NATIVE(thiscall, civ3::units::ai_move_leader, unit_ai_move_leader);

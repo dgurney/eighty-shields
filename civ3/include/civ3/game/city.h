@@ -331,7 +331,7 @@ struct City : View<City, CityLayout> {
 		best_attacker = 0x1c,              // () -> the cheapest of the best attackers (strategy 0) it can build, or -1
 		best_defender = 0x20,              // (aircraft, offence) -> the cheapest of the best defenders, or -1
 		best_warship = 0x24,               // () -> the cheapest of the best of strategy 8, or -1
-		method_28 = 0x28,                  // (a)
+		ai_keeps = 0x28,                   // (unit type) -> bool, whether a defender of the type stays in it [guess]
 		method_2c = 0x2c,                  // ()
 		method_30 = 0x30,                  // () -> about the tiles around it
 		method_34 = 0x34,                  // ()

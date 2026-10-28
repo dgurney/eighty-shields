@@ -171,7 +171,8 @@ constexpr uint32_t vk_capital = 0x14, vk_shift = 0x10;
 // The city's virtual method that its moves ask after its tiles change
 // [what: not known].
 constexpr uint32_t city_method_38 = 0x38;
-// The unit's virtual method of a step's end (Unit::unknown_28).
+// The unit's virtual method at a step's end: its AI's pillage of the tile
+// (Unit::ai_pillage_at).
 constexpr uint32_t unit_after_step = 0x28;
 // The text label a colony's message names for no nearest city, by its
 // offset in Steam's labels (GOG's are 4 lower).

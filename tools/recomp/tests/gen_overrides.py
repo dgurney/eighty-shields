@@ -1862,7 +1862,11 @@ GAME_STUBS = {
     "outpost_remove": Guest(0, RESULT + ("ret",), this=True, game=True),
     "trade_net_recompute_player_connections": Guest(4, RESULT + ("ret 16",), this=True, game=True),
     "trade_net_recompute_resources": Guest(1, RESULT + ("ret 4",), this=True, game=True),
-    "trade_net_set_unit_path": Guest(8, RESULT + ("ret 32",), this=True, game=True),
+    # The path's direction, and its length into the pointer where there is
+    # one (the game's always writes it), the next result.
+    "trade_net_set_unit_path": Guest(8, RESULT + ("push eax",) + RESULT + (
+        "mov edx, dword ptr [esp+36]", "test edx, edx", "jz 72f", "mov dword ptr [edx], eax", "72:", "pop eax",
+        "ret 32"), this=True, game=True),
     # What the commands call (civ3/game/unit_commands.cpp) that works on the
     # rest of the game: the type a city upgrades a unit to and its telepad,
     # the worker jobs (#181) and a unit's road to a tile, and the map's tests
@@ -2182,8 +2186,9 @@ GAME_STUBS = {
     # result's second byte) through its fourth argument, and the others, which
     # work on the game's players, cities, units and screens. The call log has
     # them with their objects and arguments.
-    "map_sea_direction": Guest(5, RESULT + ("mov edx, dword ptr [esp+16]", "mov ecx, eax", "shr ecx, 8", "and ecx, 7",
-                                        "mov dword ptr [edx], ecx", "ret 20"), this=True, game=True),
+    "map_sea_direction": Guest(5, RESULT + ("mov edx, dword ptr [esp+16]", "test edx, edx", "jz 71f", "mov ecx, eax",
+                                        "shr ecx, 8", "and ecx, 7", "mov dword ptr [edx], ecx", "71:", "ret 20"),
+                               this=True, game=True),
     "player_place_barbarian_camp": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_check_contact": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "player_collect_income": Guest(0, RESULT + ("ret",), this=True, game=True),
@@ -2359,6 +2364,35 @@ GAME_STUBS = {
     "map_commerce_yield_at": Guest(6, RESULT + ("ret 24",), this=True, game=True),
     # The optimal number of cities, whose rules the moves' world lacks.
     "player_optimal_city_count": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # A unit's attack on a tile, which reaches the battle and the network
+    # (the AI's units, #217), its wait in a state, and the move functions
+    # of the AI's strategies that the dispatcher calls (each its own test's).
+    "unit_attack_tile": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "unit_wait": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    # The escort's searches for a city and a victory location, whose paths
+    # the moves' world drives where the copies and the hand-written moves
+    # part (each its own test's).
+    "unit_ai_seek_city": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "unit_ai_seek_victory_location": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "unit_ai_barbarian": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_offence": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_defence": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_move_artillery": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_explore": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_army": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_cruise_missile": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_air_bombard": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_air_defence": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_naval_power": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_air_transport": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_naval_transport": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_carrier": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_move_leader": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_nuke": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_icbm": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_naval_missile": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_ai_king": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_sacrifice": Guest(0, RESULT + ("ret",), this=True, game=True),
     # The turns a player's research takes, whose techs' costs the moves'
     # world leaves to chance (the AI's production choice, #216).
     "player_research_turns": Guest(2, RESULT + ("ret 8",), this=True, game=True),
@@ -2750,7 +2784,8 @@ STUBS["steam"].update({0x005c1840: "unit_set_escortee", 0x0044ee40: "unit_find_t
                        0x005e65e0: "map_food_yield_at", 0x005e6a20: "map_shield_yield_at",
                        0x005e6f30: "map_commerce_yield_at",
                        0x004bbdb0: "city_can_draft", 0x004bbf50: "city_draft", 0x004bd0a0: "city_hurry",
-                       0x005724c0: "player_research_turns"})
+                       0x005724c0: "player_research_turns", 0x005c3bf0: "unit_attack_tile", 0x00469090: "unit_wait", 0x0044f660: "unit_ai_seek_city", 0x0044fd70: "unit_ai_seek_victory_location",
+                       0x00451b80: "unit_ai_barbarian", 0x00452860: "unit_ai_offence", 0x00454600: "unit_ai_defence", 0x00457310: "unit_ai_move_artillery", 0x00457850: "unit_ai_explore", 0x00457990: "unit_ai_army", 0x004588f0: "unit_ai_cruise_missile", 0x00458a50: "unit_ai_air_bombard", 0x00459bb0: "unit_ai_air_defence", 0x0045a2e0: "unit_ai_naval_power", 0x0045bf00: "unit_ai_air_transport", 0x0045c380: "unit_ai_naval_transport", 0x0045e2b0: "unit_ai_carrier", 0x004622a0: "unit_ai_move_leader", 0x004626b0: "unit_ai_nuke", 0x00462940: "unit_ai_icbm", 0x00462a20: "unit_ai_naval_missile", 0x00463300: "unit_ai_king", 0x005d1a90: "unit_sacrifice"})
 STUBS["gog"].update({0x005b2f10: "unit_set_escortee", 0x0044ce50: "unit_find_transport",
                      0x0044e610: "unit_ai_wait_for_escorts", 0x005b34c0: "unit_found_city",
                      0x005b39d0: "unit_join_city", 0x005bc300: "unit_disband", 0x005c5110: "unit_load",
@@ -2758,7 +2793,8 @@ STUBS["gog"].update({0x005b2f10: "unit_set_escortee", 0x0044ce50: "unit_find_tra
                      0x005d7180: "map_food_yield_at", 0x005d75f0: "map_shield_yield_at",
                      0x005d7ad0: "map_commerce_yield_at",
                      0x004b4dd0: "city_can_draft", 0x004b4f70: "city_draft", 0x004b6010: "city_hurry",
-                     0x00566140: "player_research_turns"})
+                     0x00566140: "player_research_turns", 0x005b5280: "unit_attack_tile", 0x00466a60: "unit_wait", 0x0044d610: "unit_ai_seek_city", 0x0044dd00: "unit_ai_seek_victory_location",
+                     0x0044fae0: "unit_ai_barbarian", 0x004507b0: "unit_ai_offence", 0x00452510: "unit_ai_defence", 0x00455140: "unit_ai_move_artillery", 0x00455690: "unit_ai_explore", 0x004557d0: "unit_ai_army", 0x004566e0: "unit_ai_cruise_missile", 0x00456840: "unit_ai_air_bombard", 0x004579e0: "unit_ai_air_defence", 0x00458120: "unit_ai_naval_power", 0x00459ce0: "unit_ai_air_transport", 0x0045a170: "unit_ai_naval_transport", 0x0045bf90: "unit_ai_carrier", 0x0045fed0: "unit_ai_move_leader", 0x004602c0: "unit_ai_nuke", 0x00460540: "unit_ai_icbm", 0x00460620: "unit_ai_naval_missile", 0x00460ee0: "unit_ai_king", 0x005c2e80: "unit_sacrifice"})
 
 
 def check_keeps(path: str, ov, read: dict | None):

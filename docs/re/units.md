@@ -236,15 +236,15 @@ pops. C3X's names are guides where noted.
 | 0x0c | `read` | 0x005dc050 / 0x005cd0a0 | (bytes) |
 | 0x10 | `record_size` | 0x005dbfc0 / 0x005cd010 | () |
 | 0x14 | `escorts_needed` | 0x0044c930 / 0x0044a990 | () -> how many escorters it wants: `add_escorter` compares its escorters with it (0x005c1784) |
-| 0x18 | `unknown_18` | 0x0044ccf0 / 0x0044ad50 | () (C3X: eval_cost_per_defense) |
-| 0x1c | `unknown_1c` | 0x0044cda0 / 0x0044ae00 | () (C3X: eval_total_defense) |
+| 0x18 | `escort_worth` | 0x0044ccf0 / 0x0044ad50 | () -> its worth to escort: cost, half its capacity and twice its passengers over three times its defence (C3X: eval_cost_per_defense) |
+| 0x1c | `escort_strength` | 0x0044cda0 / 0x0044ae00 | () -> twice its defence and its air defence, each at least 1 (C3X: eval_total_defense) |
 | 0x20 | `has_enough_escorts` | 0x0044cde0 / 0x0044ae40 | () -> bool: its escorters against `escorts_needed` |
-| 0x24 | `unknown_24` | 0x0044cee0 / 0x0044af40 | (a, b) (C3X: check_escorter_health, of two bool pointers) |
-| 0x28 | `unknown_28` | 0x0044cfb0 / 0x0044b010 | (a, b) (C3X: pillage_if_ai_army(x, y)) |
+| 0x24 | `escorts_with_it` | 0x0044cee0 / 0x0044af40 | (any*, moving*): whether an escorter is on its tile, and one there with moves left that is unhurt or cannot heal there (C3X: check_escorter_health) |
+| 0x28 | `ai_pillage_at` | 0x0044cfb0 / 0x0044b010 | (x, y): an AI's army (ability 0x12) pillages a tile of a player at war with its owner (C3X: pillage_if_ai_army) |
 | 0x2c | `unknown_2c` | 0x0044ded0 / 0x0044bef0 | (a, b, c) |
 | 0x30 | `unknown_30` | 0x0044dc40 / 0x0044bc60 | (a, b) |
 | 0x34 | `unknown_34` | 0x004690d0 / 0x00466aa0 | () (C3X: get_sea_id) |
-| 0x38 | `unknown_38` | 0x00469160 / 0x00466b30 | (a) (C3X: ai_is_good_army_addition(Unit*)) |
+| 0x38 | `takes_aboard` | 0x00469160 / 0x00466b30 | (Unit*) -> bool: not a unit slower than it while it carries any; an attacker, or a defender where it carries no other (C3X: ai_is_good_army_addition) |
 | 0x3c | `is_enemy_of_player` | 0x004691e0 / 0x00466bb0 | (player, bool) -> bool **[guess, C3X's]** |
 | 0x40 | `is_enemy_of_unit` | 0x00469290 / 0x00466c60 | (Unit*, bool) -> bool, through slot 0x3c **[guess, C3X's]** |
 | 0x44 | `unknown_44` | 0x004692f0 / 0x00466cc0 | (): may upgrade the unit (0x005cf2e0) |
@@ -1329,6 +1329,71 @@ What reaches the rarer ones (#212, `saves/rome_ai_units_*.SAV`):
   byte, `Game+0x4fc`) chooses again through its slot 0x50 (0x00438640) at
   its turn ("A building done", `docs/re/cities.md`).
 
+### The land units' AI
+
+`civ3/game/ai_units.cpp` (`native`, #217); Steam's addresses, then GOG's.
+
+- **The dispatcher** (`unit_ai_dispatch`, 0x00463630 / 0x004611f0): the
+  escort's turn (`unit_ai_escort`, 0x00450980 / 0x0044e8e0) first; then an
+  AI's unit that `Unit_ai_can_sacrifice` (0x005d1f20 / 0x005c32f0) allows
+  is asked again, its turn skipped where the second answer is no, and it
+  gives itself up in a city (0x005d1a90) or waits (state 0x1d); else the
+  move functions above. It returns whether the unit has no hit points left.
+- **The escort** follows its escortee where `unit_escort_released`
+  (0x004507d0 / 0x0044e730) does not let it go: a land unit by its search
+  for a city within a turn, in a game of victory locations (flag 0x2000)
+  by its search for one, then by a path to the escortee; it boards the
+  escortee's transport, or pillages where the escortee has no moves left.
+  An attacker is released on a city or victory location with at most one
+  defender's worth of units (defenders twice, artillery and attackers
+  once), a defender on a victory location with at most one defender or a
+  city with none.
+- **The searches**: of a city (`unit_ai_seek_city`, 0x0044f660 /
+  0x0044d610), a victory location (0x0044fd70 / 0x0044dd00) and a colony
+  (C3X's `Unit_seek_colony`, 0x0044f9e0 / 0x0044d980) of the unit's
+  landmass within `turns`: an enemy's without a defender (filter 6), the
+  nearest, or with `own` an open one of its owner's first. The airbases'
+  and radar towers' (0x00450120, 0x00450370) are the same and stay
+  recompiled. `Unit_find_transport` (0x0044ee40 / 0x0044ce50) takes the
+  last transport on a coast's tile that suits the unit's strategy;
+  `Unit_ai_go_to_capital` (0x004510e0 / 0x0044f040) and the captive's way
+  home in Reverse Capture the Flag (0x00451800 / 0x0044f760, to the map
+  building 0x004514a0 names) airlift, walk, board a transport in the city,
+  or head for the transport the owner's cities of the landmass reach
+  soonest.
+- **The escorters' choice** (`unit_ai_seek_escortee`, 0x00450d10 /
+  0x0044ec70, the defence's and offence's): an unhurt defender joins a
+  unit of a strategy as its escort, the first on its tile or the one
+  within the 4 turns of the global at 0x006a1a3c / 0x00684a48 that wants
+  the most escorters, unless the choice of defender prefers the other to
+  it (but for transports).
+- **The values**: of a pillage (C3X's `Unit_ai_eval_pillage_target`,
+  0x0044e110 / 0x0044c130) and of a bombardment (C3X's
+  `Unit_ai_eval_bombard_target`, 0x0044e330 / 0x0044c340, whose
+  confirmation of war builds its popup on the stack at the original's
+  depth).
+- **The move functions**: explore 0x00457850 / 0x00455690, artillery
+  0x00457310 / 0x00455140, army 0x00457990 / 0x004557d0, defence
+  0x00454600 / 0x00452510, offence 0x00452860 / 0x004507b0, barbarians
+  0x00451b80 / 0x0044fae0, leader 0x004622a0 / 0x0045fed0, king 0x00463300
+  / 0x00460ee0; and the worker jobs a unit of another strategy takes on
+  (0x00456340 / 0x00454180, through 0x00456430). Each ends, where nothing
+  gave the unit its turn, by waiting (state 0x1d) or fortifying. The
+  attack of the defence and the army is the same search of the 288 tiles
+  around the unit; the offence's takes the 289th too, a lower threshold
+  and a higher bonus for the flags' places; the armies, defenders and
+  attackers also walk the whole map for their enemies' tiles. Their
+  comments in the source give the order of their choices.
+
+What the rewrite keeps of the original's quirks: the leader's uninitialised
+order (above), whose kind the code passes as the dispatcher's return
+address of each release; the artillery's target where it has attacked this
+turn without blitz, which the original never sets (the unit has no moves
+left then, so the move function does not run); the barbarians' search of
+the 168 tiles around them, which wraps y from dx rather than dy; and the
+upper bytes of `get_city`'s eax that `tile_has_city` leaves, which the
+attacks pass whole to `is_enemy_of_player`.
+
 ## The terraformers
 
 `civ3/game/ai_workers.cpp` (`native`, #215); Steam's addresses, then GOG's.
@@ -1429,6 +1494,12 @@ an id in the unit's escorters that the read's loop may find later. A unit
 whose escorters' `last` is below their `first` makes the read take a huge
 size (`sar`, compared unsigned) and read past the vector until it faults,
 as the game's would: the tester only sees both sides trap.
+
+The AI's units ("The land units' AI") are tested in the moves' worlds,
+the move functions in the founding's (`found-unit`, with the players'
+landmass arrays and the unit types' bombard ranges); the tester's path
+stub writes the path's length as the game's always does, and the leader's
+world leaves the order the dispatcher leaves (`leader-unit`).
 
 The queries are `native` ("The queries"). Their tests run in a world of
 units (`tools/recomp/tests/unit_queries.py`): a map-world whose tiles' stacks

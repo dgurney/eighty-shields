@@ -43,7 +43,6 @@ CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(tile_base_shields);
 CIV3_RECOMPILED(unit_set_escortee);
 CIV3_RECOMPILED(unit_ai_wait_for_escorts);
-CIV3_RECOMPILED(unit_find_transport);
 
 namespace {
 
@@ -154,6 +153,14 @@ namespace civ3::ai {
 // divides it by its land, the luxuries around it, its good tiles and its
 // terrain. `details` takes the last tile's yields and the counts.
 int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool fussy, gaddr<int32_t> details) {
+	// The last tile's yields, which the details take: the original's locals
+	// (Steam's 0x40, 0x44 and 4 below the entry esp, GOG's 0x3c, 0x40 and
+	// 0x20), unset where no tile of the area reaches its yields. That takes
+	// every one in a city's area, which the count of them refuses but near a
+	// corner of the map, and only the interface's advice reads the details.
+	int32_t food = Field<int32_t>(c.mem, c.esp - off(0x40, 0x3c));
+	int32_t shields = Field<int32_t>(c.mem, c.esp - off(0x44, 0x40));
+	int32_t commerce = Field<int32_t>(c.mem, c.esp - off(4, 0x20));
 	constexpr uint32_t depth = 0x4c;
 	const gaddr<int32_t> dx(c.esp - 0x4c), dy(c.esp - 0x48);
 	const Map map = the_map(c);
@@ -185,7 +192,6 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 
 	int32_t feature_23 = 0, sea = 0, fresh_water = 0, rivers = 0, resources = 0, luxuries = 0;
 	int32_t food_shields = 0, food_commerce = 0, rich = 0, some = 0, barren = 0, taken = 0, occupied = 0;
-	int32_t food = 0, shields = 0, commerce = 0;
 	if (static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::has_feature_23)) && !fussy) feature_23 = site_feature_23;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_map_sea_direction, globals::map, {u32(x), u32(y), ~0u, 0, 0})) && !fussy)
 		sea = site_sea;
@@ -518,7 +524,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 	}
 
 	if (enemy_near(1, 1, scan_settler)) {
-		virtual_at(c, depth, u.addr, Unit::unknown_24, {hold.addr, proceed.addr});
+		virtual_at(c, depth, u.addr, Unit::escorts_with_it, {hold.addr, proceed.addr});
 		if (!Field<uint8_t>(c.mem, proceed.addr)) {
 			if (!Field<uint8_t>(c.mem, hold.addr) && enemy_near(1, 1, scan_escort)) {
 				wait(state_wait_escort);
@@ -553,7 +559,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 			return;
 		}
 	}
-	if (const uint32_t transport = method_at(c, depth, civ3_unit_find_transport, u.addr, {u32(u.x()), u32(u.y())})) {
+	if (const uint32_t transport = direct_at<units::find_transport>(c, depth, u, int32_t{u.x()}, int32_t{u.y()}).addr) {
 		none();
 		escortee_none();
 		direct_at<load>(c, depth, u, Unit{c.mem, transport});
@@ -567,7 +573,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 		const City city{c.mem, list.object(i)};
 		if (!city || city.owner() != u32(u.owner())) continue;
 		if (direct_at<map::tile>(c, depth, map, index_of(map, int32_t{city.x()}, int32_t{city.y()})).landmass_of(c) != home) continue;
-		const uint32_t t = method_at(c, depth, civ3_unit_find_transport, u.addr, {u32(int32_t{city.x()}), u32(int32_t{city.y()})});
+		const uint32_t t = direct_at<units::find_transport>(c, depth, u, int32_t{city.x()}, int32_t{city.y()}).addr;
 		if (!t) continue;
 		const Unit there{c.mem, t};
 		if (path(there.x(), there.y(), path_transport, length) > 0 && Field<int32_t>(c.mem, length.addr) < nearest)

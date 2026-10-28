@@ -401,7 +401,12 @@ fewer than two strong ones (none: 0), by 256 without fresh water but with
 a river within 45 tiles or a lake within 77 (`map_river_within`,
 `map_lake_within`), else 512, and by 1024, 2048 or 4096 on coast, desert
 or tundra. The result is at least 1; `details` takes the last tile's
-food, shields and commerce and the counts. Steam's data holds 0x00444e49
+food, shields and commerce and the counts. Where no tile of the area
+reaches its yields (every one in a city's area, which the count of them
+refuses but near a corner of the map), the three are the original's
+locals it never set, which the rewrite reads as it does; only the
+interface's advice on a site (0x005bf9b2, through 0x005c0670) passes
+`details`. Steam's data holds 0x00444e49
 ("IND\0" at 0x0069ec34) and GOG's 0x0044314c ("L1D\0" at 0x00730a68),
 inside the function, which the recompiler's scan takes for entries
 (`stray`).

@@ -585,7 +585,11 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 	int32_t best = 9999, bx = -1, by = -1;
 
 	// A road from the city to a tradable resource it lacks in its reach.
-	for (int32_t i = 1; i < (city.unknown_5c() * 2 + 1) * (city.unknown_5c() * 2 + 1); ++i) {
+	const auto reach = [&] {
+		const int32_t side = plus(times(city.unknown_5c(), 2), 1);
+		return times(side, side);
+	};
+	for (int32_t i = 1; i < reach(); ++i) {
 		direct_at<map::neighbor_offset>(c, depth, i, dx, dy);
 		const int32_t wx = direct_at<map::wrap_x>(c, depth, map, plus(int32_t{city.x()}, Field<int32_t>(c.mem, dx.addr)));
 		const int32_t wy = direct_at<map::wrap_y>(c, depth, map, plus(int32_t{city.y()}, Field<int32_t>(c.mem, dy.addr)));

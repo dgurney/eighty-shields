@@ -121,7 +121,8 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_queries, city_turn, unit_commands, unit_queries
+from . import city_queries, city_turn, templates, unit_commands, unit_queries
+from .harness import ESP0
 
 M32 = 0xFFFFFFFF
 
@@ -176,8 +177,9 @@ CITY_INSTRUCT_SLOT = 0x3C
 # (ai_production.cpp, ai_city_turn.cpp): the best attacker, defender and
 # ship (0x1c to 0x24), the best worker tile (0x40), the defenders wanted
 # (0x5c), the city's levels (0x60, 0x64) and slot 0x68's ask (0x68, 0x6c),
-# guests of their arguments.
-CITY_AI_SLOTS = {0x1C: "thiscall0_type", 0x20: "thiscall2_type", 0x24: "thiscall0_type", 0x40: "thiscall2", 0x5C: "thiscall0",
+# guests of their arguments; and slot 0x30, which a unit's search of worker
+# jobs asks (ai_units.cpp).
+CITY_AI_SLOTS = {0x1C: "thiscall0_type", 0x20: "thiscall2_type", 0x24: "thiscall0_type", 0x30: "thiscall0", 0x40: "thiscall2", 0x5C: "thiscall0",
                  0x60: "thiscall0", 0x64: "thiscall0", 0x68: "thiscall3", 0x6C: "thiscall2"}
 # The network object's queue of moves' units (animation_queue.cpp).
 MOVE_IDS = 0x44268
@@ -237,6 +239,7 @@ MAP_REPLAY_BYTE = 0x210
 # players' counts of cities on each.
 TILE_LANDMASS, LANDMASSES, GAME_PER_CONTINENT, PLAYER_CITIES_ON_LANDMASS = 0x1E, 4, 0x4F0, 0x1610
 PLAYER_LANDMASS_FLAGS, MAP_CONTINENTS = 0x1600, 0x214
+TYPE_BOMBARD_RANGE = 0x4C
 # The names of the lists and of the cities: those the names' code treats
 # apart, one that starts with the label, one that fills the field, and
 # what rounds of the lists give.
@@ -303,6 +306,12 @@ CAPTURE_FIRST = ("capture-owner", "capture-loser", "capture-city", "capture-citi
 # difficulty, culture total and turns of a lost capital, the DIFF records'
 # citizens quelled per unit; the kind's edge cases: a city in its grace,
 # a game without conversions, the owner's capital, and a flip tested.
+# The leader's AI (ai_units.cpp) passes on an order of its frame that it
+# never sets, whose dwords the dispatcher's call of Unit_ai_can_sacrifice
+# leaves (docs/re/units.md, "The AI"): the unit's address as its id, 8
+# below the entry esp, and the dispatcher's return address as its kind,
+# which the order's turns read only as none of 0 to 2 (Steam's here).
+LEADER_ORDER, LEADER_ORDER_KIND = ESP0 - templates.ESP_SHIFT - 8, 0x00463671
 FLIP_GAMES, CITY_STATUS, PLAYER_DIFFICULTY, PLAYER_CULTURE_TOTAL, PLAYER_CAPITAL_LOSS = 0x8000, 0x30, 0x30, 0x183C, 0x15C8
 DIFF_QUELLED = 0x78
 KINDS = {"move-unit": 4, "move-x": 5, "move-y": 1, "move-direction": 3, "move-player": 4, "move-state": len(STATES),
@@ -311,10 +320,10 @@ KINDS = {"move-unit": 4, "move-x": 5, "move-y": 1, "move-direction": 3, "move-pl
          "move-building-id": 4, "move-other": 2, "move-city": 2, "found-unit": 4, "found-owner": 2, "found-city": 2,
          "found-name": 5, "found-id": 7, "found-race": 2, "found-player": 2, "found-own-id": 2,
          "found-turns": 5, "capture-owner": 4, "capture-loser": 2, "capture-city": 3, "capture-unit": 3,
-         "capture-player": 3, "capture-citizen": 2, "flip-city": 4} | {k: 2 for k in BUILDINGS}
+         "capture-player": 3, "capture-citizen": 2, "flip-city": 4, "leader-unit": 4} | {k: 2 for k in BUILDINGS}
 # The kinds that make the world, which a world's first argument is.
 FIRST = ("move-unit", "move-owner", "move-map", "move-tile", "move-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS) + \
-    CAPTURE_FIRST + ("flip-city",)
+    CAPTURE_FIRST + ("flip-city", "leader-unit")
 GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None), ("thiscall0", None),
                                                     ("thiscall0_type", None), ("thiscall2_type", None))
           for k in FIRST}
@@ -472,6 +481,7 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     w32(st, HUT_CITY, place(lay, st, bytes(city)))
     spawned = bytearray(rng.randbytes(unit_queries.FULL_UNIT_SIZE))
     struct.pack_into("<i", spawned, unit_queries.UNIT["type"], rng.randrange(r["n"]))
+    struct.pack_into("<i", spawned, unit_queries.UNIT["owner"], rng.randrange(PLAYERS))
     w32(st, city_turn.SPAWNED_UNIT, place(lay, st, bytes(spawned)))
     words = [rng.getrandbits(32) for _ in range(city_turn.POPUP_SLOTS)]
     words[city_turn.POPUP_TEXT // 4] = guests["thiscall6"].entry
@@ -497,6 +507,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     slots[STEP_SLOT // 4] = guests["thiscall2"].entry
     slots[SET_TARGET_SLOT // 4] = guests["thiscall2"].entry
     slots[CLEAR_ORDERS_SLOT // 4] = guests["thiscall0"].entry
+    # The escorters it wants (slot 0x14), which the AI's escorts ask, a
+    # tile's value (slot 0x30), which its move to the best tile around it
+    # asks, and whether a player is its enemy (slot 0x3c), which its values
+    # of a pillage and a bombardment ask.
+    slots[0x14 // 4] = guests["thiscall0"].entry
+    slots[0x30 // 4] = guests["thiscall2"].entry
+    slots[0x3C // 4] = guests["thiscall2"].entry
     w32(st, u + UNIT_VTABLE, place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots)))
 
     # The units' escorters' vectors, escortees and group moves: chains end,
@@ -564,6 +581,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
     for city in ctx["city-query"]["cities"]:
         w32(st, city, vtable)
+    # The nearest city that a unit's search of worker jobs asks for: one of
+    # the world's.
+    if ctx["city-query"]["cities"]:
+        w32(st, city_turn.NEAREST_CITY, rng.choice(ctx["city-query"]["cities"]))
 
     buildings(rng, lay, st, places, ctx, ux, uy)
     finds(rng, lay, st, places, guests, ctx)
@@ -785,14 +806,21 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     # What the AI's production choice reads of the players (#216): their
     # landmasses' flags and counts (0x1600, 0x1604), the copy of their
     # cities on each in the players_ global, and their counts by
-    # improvement and unit type (0x15dc to 0x15f8).
+    # improvement and unit type (0x15dc to 0x15f8); and what the AI's units
+    # read (#217): their city by landmass (0x1608, an id or -1) and the unit
+    # types' bombard ranges, the game's few.
     types = ctx["unit-rules"]["n"]
+    ids = [-1, -1] + [unit_queries.read32(st, a + CITY_ID) for a in ctx["city-query"]["cities"]]
+    for t in range(types):
+        w32(st, ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * t + TYPE_BOMBARD_RANGE, rng.choice((0, 1, 1, 2, 3)))
     shorts = lambda count: place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2, 5))) for _ in range(max(count, 1))))
     for k in range(PLAYERS):
         at = players + PLAYER_SIZE * k
         w32(st, at + PLAYER_LANDMASS_FLAGS, place(lay, st, b"".join(
             struct.pack("<i", rng.choice((0, 0, 1, 2, 3))) for _ in range(LANDMASSES))))
         w32(st, at + PLAYER_LANDMASS_FLAGS + 4, counts())
+        w32(st, at + PLAYER_LANDMASS_FLAGS + 8,
+            place(lay, st, b"".join(struct.pack("<i", rng.choice(ids)) for _ in range(LANDMASSES))))
         if "players_cities_on_landmass" in places:
             w32(st, places["players_cities_on_landmass"] + PLAYER_SIZE * k,
                 unit_queries.read32(st, at + PLAYER_CITIES_ON_LANDMASS))
@@ -1312,6 +1340,10 @@ def checkerboard(rng: random.Random, st, ctx: dict):
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
+    if base == "leader-unit":
+        v = value(rng, lay, st, "found-unit", edge, ctx, places, guests)
+        st.write(LEADER_ORDER, struct.pack("<II", v, LEADER_ORDER_KIND))
+        return v
     if base in FOUND_WORLDS:
         v = value(rng, lay, st, FOUND_WORLDS[base], edge, ctx, places, guests)
         found(rng, lay, st, places, guests, ctx)
