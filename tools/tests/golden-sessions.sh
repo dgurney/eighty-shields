@@ -243,6 +243,33 @@
 #   0x00451800 rather than the go-to-capital.
 # - aiflag2: saves/rome_ai_units_flag_2.SAV, the same with another random
 #   state.
+# - tinyworld, smallworld, largeworld, hugeworld, randomworld: the Custom
+#   game from the main menu's New Game, whose World Setup generates a map
+#   from the seed typed in and the settings chosen, which the player plays
+#   for a turn (#220). Between them and newgame (Quick Start: Standard,
+#   Roaming, Continents at 70% water, Normal, Temperate, 4 billion years)
+#   every world size and every value of each world setting is generated,
+#   "random" among them, in the WCHR record's numbers (docs/re/map.md, "The
+#   object", in its order: aridity, barbarians, landmass, ocean,
+#   temperature, age):
+#   - tinyworld, seed 1: Tiny, No Barbarians, Pangaea at 80% water, Arid,
+#     Warm, 3 billion years: 0, -1, 2, 0, 2, 0.
+#   - smallworld, seed 22: Small, Sedentary, Continents at 70%, Normal,
+#     Temperate, 4 billion: 1, 0, 1, 1, 1, 1.
+#   - largeworld, seed 333: Large, Restless, Archipelago at 60%, Wet, Cool,
+#     5 billion: 2, 2, 0, 2, 0, 2.
+#   - hugeworld, seed 4444: Huge, Raging, the land and water Random and the
+#     climate, temperature and age Random: 3, 3, 3, 3, 3, 3, which the map's
+#     settings draw as 2, 3, 1, 1, 2, 2.
+#   - randomworld, seed 55555: the world size Random (Tiny), the barbarians
+#     Random, Pangaea at 60%, Arid, Cool, 4 billion: 0, 4, 2, 2, 0, 1, with
+#     the barbarians drawn as 0.
+# - pacific: Civ-Content's Load Scenario list again, with Conquests' "9 MP
+#   WWII in the Pacific.biq", whose map has 108 cities and 9 colonies
+#   (CITY, CLNY), 455 units and 5 start locations: the start of a scenario
+#   that places colonies and cities, which no other session's does (#220).
+#   China's turn ends, and the session stops at the first question of the
+#   AI's turns, an American offer of a trade.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -631,3 +658,38 @@ session aiprincess 3 autosaves=2 save=saves/rome_ai_units_princess.SAV script="$
 session aiprincess2 3 autosaves=2 save=saves/rome_ai_units_princess_2.SAV script="$aiunits"
 session aiflag 3 autosaves=2 save=saves/rome_ai_units_flag.SAV script="$aiunits"
 session aiflag2 3 autosaves=2 save=saves/rome_ai_units_flag_2.SAV script="$aiunits"
+
+# Main menu -> New Game -> the Custom game's World Setup: its world size and
+# barbarians by their buttons (from the top, then Random), the land and its
+# water by one of the nine pictures (Pangaea, Continents and Archipelago,
+# each at 80, 70 and 60% water) or Random, the climate, the temperature and
+# the age by theirs (each of three, or the one Random of all three), and the
+# seed typed in -> OK -> the Player Setup's OK; the start's message is
+# dismissed and the state hashed. tools/tests/seed-check.sh plays it too.
+world() {
+	local size=$1 barbarians=$2 land=$3 climate=$4 temperature=$5 age=$6 seed=$7 steps= k
+	steps="wait idle;click 287 341;wait idle;click 287 341;wait idle"
+	steps+=";click 230 $((136 + 22 * size));wait idle;click 762 $((136 + 22 * barbarians));wait idle"
+	if [[ $land == r ]]; then steps+=";click 480 376;wait idle"; else steps+=";click $((187 + 81 * land)) 315;wait idle"; fi
+	if [[ $climate == r ]]; then
+		steps+=";click 480 683;wait idle"
+	else
+		steps+=";click $((122 + 81 * climate)) 625;wait idle;click $((428 + 81 * temperature)) 625;wait idle"
+		steps+=";click $((733 + 81 * age)) 625;wait idle"
+	fi
+	steps+=";click 760 34;wait idle;key END"
+	for k in {1..10}; do steps+=";key BACKSPACE"; done
+	for ((k = 0; k < ${#seed}; k++)); do steps+=";key ${seed:k:1}"; done
+	echo "$steps;wait idle;click 968 740;wait idle;click 968 740;wait idle;key RETURN;wait idle;hash"
+}
+played="key shift+RETURN;wait idle$(returns 4);hash;quit"
+pacific="wait idle;click 290 509;wait idle;click 290 509;wait idle;click 177 637;wait idle"
+pacific+=";click 220 397;wait idle;click 972 744;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash"
+pacific+=";key shift+RETURN;wait idle;hash;quit"
+
+session tinyworld 2 autosaves=2 script="$(world 0 0 0 0 0 0 1);$played"
+session smallworld 2 autosaves=2 script="$(world 1 1 4 1 1 1 22);$played"
+session largeworld 2 autosaves=2 script="$(world 3 3 8 2 2 2 333);$played"
+session hugeworld 2 autosaves=2 script="$(world 4 4 r r r r 4444);$played"
+session randomworld 2 autosaves=2 script="$(world 5 5 2 0 2 1 55555);$played"
+session pacific 2 script="$pacific"

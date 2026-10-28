@@ -1587,7 +1587,9 @@ functions and sites of both releases.
   the ends of players, cities with wonders captured, razed and flipped,
   and traded, the plague, resources running out and the history book, three
   players entering a new era, the revolutions a person starts, and golden
-  ages from a wonder and from a battle. It hashes the game's autosaves too, and the Hall of Fame's high
+  ages from a wonder and from a battle, maps generated from every world size
+  and value of the World Setup's settings, and the start of a scenario that
+  places cities and colonies. It hashes the game's autosaves too, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.sh`;
   `golden.sh --sessions=<session>,...` plays only those, and `--list` prints each
@@ -1602,6 +1604,12 @@ functions and sites of both releases.
   gold and techs, add buildings to any city and work a foreign city's
   screen) is in `docs/re/debug.md`; its see-everything bit changes the AI's
   choices too, so a save set up in it is saved again with `--off`.
+- `tools/tests/seed-check.sh [--seeds=<n>] [--first=<k>]` checks map
+  generation beyond the golden master's six maps: it generates a map for
+  each of many seeds (60 by default), each with other World Setup settings
+  drawn from it, with each pair of builds with and without overrides, as
+  `golden-check.sh` pairs them, and compares the value hash after the start
+  and the start's autosave without its unset bytes, seed by seed.
 - `CIV3R_WATCH=1`, with `CIV3R_DETERMINISTIC=1` in a window, is for watching
   a scripted session: the virtual clock sleeps rather than run ahead of the
   host's (time it fell behind is not made up), the sound it renders plays,
