@@ -114,6 +114,10 @@ KNOWN: list[Known] = [
           "earlier code left there (the game's bug); the hand-written one finds none then, and the way home with "
           "it (docs/re/units.md, \"The fleet's AI\")",
           ANY, 60, 60),
+    Known(r"^override unit_ai_(army|defence|offence) \| civ3_unit_ai_(army|defence|offence) against ",
+          "the same, for the move functions of the attackers, the defenders and the armies, which take a captive "
+          "they carry home (bring_captive, in a game of Reverse Capture the Flag) through the captive's search",
+          ANY, 14, 14),
     Known(r"^override fighter_fight \| civ3_fighter_fight against ",
           "whether the attack's animation has started is a local the original tests before it first sets it, which "
           "GOG's build keeps in the slot of its copy of began and Steam's in a slot that holds what earlier code left "
