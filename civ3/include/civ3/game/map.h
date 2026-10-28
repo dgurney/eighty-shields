@@ -222,35 +222,37 @@ struct Tile : View<Tile, TileLayout> {
 struct ContinentLayout {
 	embed<DataIO> io;                  // 0x00, "CONT"
 	uint32_t item_vtable;              // 0x1c, the list-item base's
-	int32_t unknown_20;                // 0x20
-	int32_t tile_count;                // 0x24, a sea of more than 20 is no lake [likely]
+	int32_t is_land;                   // 0x20, 1 for land, 0 for water: its reset's argument is whether it is water
+	int32_t tile_count;                // 0x24, its tiles; a sea of more than 20 is no lake [likely]
 };
 static_assert(offsetof(ContinentLayout, item_vtable) == 0x1c);
-static_assert(offsetof(ContinentLayout, unknown_20) == 0x20);
+static_assert(offsetof(ContinentLayout, is_land) == 0x20);
 static_assert(offsetof(ContinentLayout, tile_count) == 0x24);
 static_assert(sizeof(ContinentLayout) == 0x28);
 
 struct Continent : View<Continent, ContinentLayout> {
 	using View::View;
-	CIV3_FIELDS(io, item_vtable, unknown_20, tile_count)
+	CIV3_FIELDS(io, item_vtable, is_land, tile_count)
 };
 
-// The WCHR record, the world's settings at the map's 0x04, each as set and as
-// the map was made [community: C3X's order and names], and the world's size.
-// The WCHR section's reader sets each setting to 1 and the world size to 2
+// The WCHR record, the world's settings at the map's 0x04, each as chosen on
+// the World Setup screen and as the map was made (map::finalize_settings,
+// docs/re/map.md, "Generation"), and the world's size. The names are
+// conquests.ini's keys' (WorldAridity, ActualWorldAridity and so on). The
+// WCHR section's reader sets each setting to 1 and the world size to 2
 // before it reads the record; its reader and its write take it as `this`.
 struct WorldCharacteristicsLayout {
-	int32_t aridity;                   // 0x00 (the map's 0x004)
+	int32_t aridity;                   // 0x00 (the map's 0x004), the climate: arid, normal, wet
 	int32_t final_aridity;             // 0x04
-	int32_t chosen_barbarian_activity; // 0x08
+	int32_t chosen_barbarian_activity; // 0x08, none (-1), sedentary, roaming, restless, raging, random (4)
 	int32_t barbarian_activity;        // 0x0c, the final one
-	int32_t landmass;                  // 0x10
+	int32_t landmass;                  // 0x10, archipelago, continents, pangaea (the screen's right to left)
 	int32_t final_landmass;            // 0x14
-	int32_t ocean_coverage;            // 0x18
+	int32_t ocean_coverage;            // 0x18, 80%, 70%, 60% water; 4 gives 40%, which no screen offers
 	int32_t final_ocean_coverage;      // 0x1c
-	int32_t temperature;               // 0x20
+	int32_t temperature;               // 0x20, cool, temperate, warm (the screen's right to left)
 	int32_t final_temperature;         // 0x24
-	int32_t age;                       // 0x28
+	int32_t age;                       // 0x28, 3, 4, 5 billion years
 	int32_t final_age;                 // 0x2c
 	int32_t world_size;                // 0x30, a WSIZ index
 };
@@ -272,6 +274,13 @@ struct WorldCharacteristics : View<WorldCharacteristics, WorldCharacteristicsLay
 	using View::View;
 	CIV3_FIELDS(aridity, final_aridity, chosen_barbarian_activity, barbarian_activity, landmass, final_landmass,
 	            ocean_coverage, final_ocean_coverage, temperature, final_temperature, age, final_age, world_size)
+
+	// A chosen setting of 0 to 2 is one of the screen's three choices (from
+	// the left but for the landmass and the temperature); this one is
+	// "random", which the generation draws, as it does the barbarians' own.
+	static constexpr int32_t random_choice = 3, random_barbarians = 4;
+	// The landmass's values.
+	enum Landmass : int32_t { archipelago, continents, pangaea };
 };
 
 // The map's record of a worker job, by the job's index (biq::WorkerJob::Job):
@@ -370,11 +379,24 @@ struct Map : View<Map, MapLayout> {
 
 	// The vtable's slots (thiscall) that hand-written code calls.
 	enum Slot : uint32_t {
+		// (): the list of landmasses completed, as the CONT section's reader
+		// completes it (map_finish_continents), and sorted, the land's first
+		// and the largest first (0x005e8340 / 0x005d8ea0).
+		finish_sorted_continents_slot = 0x014,
+		// (Continent*): a copy of the landmass added to the list.
+		add_continent_slot = 0x018,
+		// (): the list of landmasses emptied (map_clear_continents).
+		clear_continents_slot = 0x01c,
 		// (x, y) -> the tile at (x, y) by tile_unchecked, of tile_at's index
 		// but unchecked.
 		tile_xy_slot = 0x030,
 		// (index) -> tiles[index], unchecked.
 		tile_unchecked_slot = 0x034,
+		// (): the landmasses found again (map::find_landmasses).
+		find_landmasses_slot = 0x07c,
+		// (): the terrain's fixes after a reset (0x005fb6f0 / 0x005ebe80,
+		// #222).
+		fix_terrain_slot = 0x080,
 		// (tag, index, void** out): the game's scenario's record accessor
 		// (docs/re/bic.md, "Sections"), whatever map it is called on; for an
 		// index of -1, the section's count, out left alone.

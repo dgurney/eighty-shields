@@ -33,7 +33,7 @@ scenario's padding, if any. The layout declares it up to the landmasses
 | Field | Offset | Type | What |
 |---|---|---|---|
 | `vtable` | 0x000 | ptr | |
-| `world` | 0x004 | 0x34 bytes | the WCHR record (`WorldCharacteristics`), which its reader and write take as `this`: `aridity` to `final_age` (0x004 to 0x030), six world settings, each as chosen and as the map was made (aridity, barbarian activity, landmass, ocean coverage, temperature, age) **[community: C3X's names and order]**, which the WCHR section's reader sets to 1 before it reads the record, `barbarian_activity` (0x010, the final one) what the barbarians' turn reads; and `world_size` (0x034), a WSIZ index, which the reader sets to 2 first |
+| `world` | 0x004 | 0x34 bytes | the WCHR record (`WorldCharacteristics`), which its reader and write take as `this`: `aridity` to `final_age` (0x004 to 0x030), six world settings, each as chosen on the World Setup screen and as the map was made (climate, barbarians, landmass, ocean coverage, temperature, age; "Generation" below has their values), which the WCHR section's reader sets to 1 before it reads the record, `barbarian_activity` (0x010, the final one) what the barbarians' turn reads; and `world_size` (0x034), a WSIZ index, which the reader sets to 2 first |
 | `tile_count` | 0x040 | uint16 | the tiles in `tiles`. The allocator and the base constructor write it as a word, and it is read zero-extended (`movzx`, or a dword masked with 0xffff) or compared as a word (`cmp r16`, `jbe`); tile by index compares the zero-extended count signed, which is the same. Nothing reads or writes 0x042 |
 | `tiles` | 0x148 | `Tile**` | `tile_count` tile pointers, `new`ed by the allocator, or null; tile by index tests it |
 | `resource_counts` | 0x14c | `int32*` | one per GOOD record **[community: C3X's name]**, or null: WMAP's reader frees it and allocates as many as the count it reads, and the write writes as many as the game's scenario's GOOD count |
@@ -46,7 +46,7 @@ scenario's padding, if any. The layout declares it up to the landmasses
 | `seed` | 0x1ec | int32 | **[community: the map's random seed, C3X's name]** |
 | `wrap_flags` | 0x1f0 | uint32 | bit 0 wraps x, bit 1 wraps y (`test byte [ecx+0x1f0], 1` and `2`); WMAP reads the whole dword. The constructor sets 5, so bit 2 is set too: what it means is not known |
 | `unknown_210` | 0x210 | uint8 | a new city's replay entry is of kind 0 where it is set, else 1 (`docs/re/cities.md`, "Founding a city") |
-| `continents` | 0x214 | `Continent*` | one CONT record of 0x28 bytes per landmass, by a tile's `landmass`: the cities' queries compare its dword at 0x24 with 20, and the lake test of the map's 0x00603750 does the same with the record its virtual 0x84 gives for a landmass **[likely: its tile count]** (`docs/re/cities.md`, "The queries") |
+| `continents` | 0x214 | `Continent*` | one CONT record of 0x28 bytes per landmass, by a tile's `landmass` (the map's slot 0x84 gives the one of an index, 0x00439600 / 0x00437a50, and slot 0x88 their count, `continent_count`): `is_land` (0x20) and `tile_count` (0x24), which the landmasses' search counts ("Generation"); the cities' queries compare the count with 20, as does the lake test of the map's 0x00603750 (`docs/re/cities.md`, "The queries") |
 | `unknown_224`, `unknown_228` | 0x224, 0x228 | int32 | the clear of the landmasses sets 0 and -1 **[guess: the lowest and highest index of the landmasses in use]** |
 | `unknown_230` | 0x230 | uint16 | where it is not 0, the count of the landmasses; else it is `unknown_228 - unknown_224 + 1` (`continent_count` in `map.h`, which the original inlines at some 40 places, the CONT section's writer among them) |
 
@@ -65,8 +65,11 @@ constructor (0x005e7e10 / 0x005d8990) is the only code that sets the map's
 vtable, and the scenario's constructor its only caller, so the game has one
 map and that one vtable but while its base is constructed or destroyed.
 The CONT records are landmasses of 0x28 bytes: a DataIO, the list-item
-base's vtable at 0x1c (`item_vtable`), 0x20 (1 after the reader's reset
-and from the record) and 0x24. The default width and height are
+base's vtable at 0x1c (`item_vtable`), `is_land` at 0x20 and `tile_count`
+at 0x24: the reset (0x005f0770 / 0x005e0f30, thiscall) takes whether the
+landmass is water and sets `is_land` to its negation and the count to 0,
+and the reader resets with 0, so a record read is land until it is read.
+The default width and height are
 `clamp(100, 16, 362) & ~1`.
 
 Tiles exist where `x + y` is even **[guess: Civ3's diamond map]**: a row has
@@ -1274,3 +1277,196 @@ world's random pollution in the millions run past Unicorn's limit
 (`saves/huns_plague_resources.SAV`) reaches the plague and a resource
 that runs out (`docs/re/players.md`, "The turn's rare events").
 
+
+## Generation
+
+A new game's map (#219) is made by the map's vtable slot 0x74,
+`Map_impl_generate` (0x005fadd0 / 0x005eb580, thiscall, `(seed, a, b)`,
+`ret 0xc`), which 0x005e0950 / 0x005d16f0 calls with the world seed. Its
+steps, in order, each followed by a step of the progress dialog (the map's
+slot 0xc, 0x005e0940):
+
+| # | Steam / GOG | What | Hand-written |
+|---|---|---|---|
+| 1 | slot 0x78, 0x005fac90 / 0x005eb440 | every tile reset to ocean (13), without renumbering (`map::reset_terrain`) | #221 |
+| 2 | | the seed stored at 0x1ec, after the reset cleared it | |
+| 3 | 0x00601d30 / 0x005f1f50 | the world's settings' final values (`map::finalize_settings`) | #221 |
+| 4 | 0x005fc7e0 / 0x005eceb0 | land and water (`map::make_land`) | #221 |
+| 5 | 0x005fcd90 / 0x005ed440 | for continents (`final_landmass` 1) only: the two largest kept apart (`map::separate_continents`) | #221 |
+| 6 | 0x005fe5d0 / 0x005eeb00 | coasts and seas (`map::make_coasts`) | #221 |
+| 7 | 0x005fd560 / 0x005edb70 | the land's terrain **[guess]** | #222 |
+| 8 | | where the landmasses' count (slot 0x88) is not 0, a word per landmass at the map's 0x38, zeroed; and where there are tiles, a word per tile at 0x3c, -1 | #226 |
+| 9 | 0x005fd7e0 / 0x005eddb0, 0x006011a0 / 0x005f1480 | **[guess: hills, mountains and the rivers]** | #222, #223 |
+| 10 | | the words at 0x38 and 0x3c freed, the pointers cleared | #226 |
+| 11 | 0x005fcf50 / 0x005ed5d0, 0x006003d0 / 0x005f07d0 | **[guess: lakes, and the terrain's types by the climate]** | #222, #223 |
+| 12 | | each desert tile (type 0) with a river (`has_river`) becomes a flood plain (`set_terrain_at(4)`) | #226 |
+| 13 | slot 0x80, 0x005fb6f0 / 0x005ebe80 | the terrain's fixes | #222 |
+| 14 | | bit 22 of every tile's features cleared (`clear_flags(2, 0x400000)`) | #226 |
+| 15 | 0x006020d0 / 0x005f22a0, 0x00601fd0 / 0x005f21b0, 0x00601ea0 / 0x005f2090, each `(1)` | **[guess: resources, goody huts and barbarian camps]**; the second does nothing for no barbarians (`barbarian_activity` -1) | #224 |
+| 16 | 0x005fe9c0 / 0x005eeee0 | the start locations, `(1, 0, a ? -1 : 1, !a, b)` of the low byte of `a` | #224 |
+
+The steps of #221 are hand-written in `civ3/game/map_generation.cpp`
+(`civ3/include/civ3/game/map_generation.h`), with the noise maps that they
+and the later steps draw from. Each step that draws seeds a generator of
+its own on the stack from the seed (`docs/re/rand.md`, "The map
+generator's seeds"), so the same seed and settings give the same map.
+
+### The settings
+
+The WCHR record's settings (`WorldCharacteristics`, the map's 0x04 to 0x30)
+are pairs: the value chosen on the World Setup screen, then the one the map
+was made with. Their names are those of `conquests.ini`'s keys
+(`WorldAridity` and `ActualWorldAridity` and so on, `docs/re/exe-os.md`).
+The values, read from the keys after picking each choice on the screen
+(the leftmost choice of each group, then the defaults the WCHR reader
+gives, 1, at the middle):
+
+| Field (chosen, final) | Screen | 0 | 1 | 2 | Random |
+|---|---|---|---|---|---|
+| `aridity`, `final_aridity` (0x04, 0x08) | Climate | arid | normal | wet | 3 |
+| `chosen_barbarian_activity`, `barbarian_activity` (0x0c, 0x10) | Barbarians | sedentary | roaming | restless | 4; -1 is no barbarians, 3 raging |
+| `landmass`, `final_landmass` (0x14, 0x18) | Land Mass | archipelago | continents | pangaea | 3 |
+| `ocean_coverage`, `final_ocean_coverage` (0x1c, 0x20) | Water Coverage | 80% | 70% | 60% | 3 |
+| `temperature`, `final_temperature` (0x24, 0x28) | Temperature | cool | temperate | warm | 3 |
+| `age`, `final_age` (0x2c, 0x30) | Age | 3 billion | 4 billion | 5 billion | 3 |
+
+The screen shows the land masses' nine pictures as pangaea, continents and
+archipelago, each at 80%, 70% and 60% water, and the temperatures as warm,
+temperate and cool: the leftmost picture gave `WorldLandmass=2`,
+`WorldOceanCoverage=0`, and Warm `WorldTemperature=2`. That 0 is the
+archipelago is the land step's: it makes the most landmasses for 0 and
+asks for three, and it parts two continents for 1.
+
+`map::finalize_settings` (0x00601d30 / 0x005f1f50, thiscall on the map):
+a generator seeded with the seed plus 0xcc98, stepped three times; then
+each final value is the chosen one clamped, or where that is the random
+choice (3) a draw of 3 (`random_int(3)`), in this order: the ocean
+coverage (clamped to 0 to 4 by `clamp_int`, so a chosen 4, which no
+screen offers, stays: the land step reads it as 40% water), the climate
+and the age (`clamp_int`, 0 to 2), the landmass and the temperature
+(clamped inline, 0 to 2), and the barbarians, which are drawn of 5 less 1
+for their own random choice, 4, and clamped to -1 to 3. Only the random
+choices draw.
+
+### The noise maps
+
+A noise map (`NoiseMap`, 0x20e8 bytes) is a grid of 129 by 65 bytes at
+0x20, by x then y, after the map's width (0x00) and height (0x04) in
+tiles, flags (0x08), a generator (0x0c) and the scales from a tile to the
+grid, 128 / width (0x10) and 64 / height (0x18), doubles. The steps keep
+them in their frames, hence the `_chkstk` of their callers (0x62fc bytes
+for the land's three); they have no constructor, but the frames inline the
+generator's (`state = 0`). The flags:
+
+| Bit | `NoiseMap::` | What |
+|---|---|---|
+| 0 | `wraps_x` | the column x = 128 is a copy of x = 0, and the fill draws no last column |
+| 1 | `wraps_y` | the row y = 64 a copy of y = 0, and no last row drawn |
+| 2 | `percent` | `at` gives the value × 100 / 256 |
+| 3 | `low_poles` | the rows y = 0 and 64 are 0, instead of bit 1's copy |
+| 4 | `two_seams` | `carve` cuts a second seam |
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `noise::fill(width, height, frequency, flags, seed, carve)` (0x005f13a0 / 0x005e1b60, thiscall, `ret 0x18`) | stores the size, flags and scales (`fild`, `fdivr` of 128.0 and 64.0, under the precision control), seeds the generator with `seed` or for 0 `timeGetTime()`, and steps it once. The coarsest level is `6 - frequency` clamped to 0 to 6 (by the subtraction's sign, which wraps for a frequency near INT32_MIN), its cells `2^level` apart drawn of 256 each; at each finer level, row by row of x, a cell in an odd row and an odd column of that level is the average (>> 2) of the four at its corners, one in an odd row or column only the average (>> 1) of the two beside it along that, plus a draw of `2^(8 - k)` less `2^(7 - k)` at `k` levels below the coarsest, clamped to a byte. The edges are fixed by the flags before each level and after the last; then, where `carve` is not null, `carve(carve)`. Returns its `seed` argument, which callers read the upper half of in eax |
+| `noise::carve(by)` (0x005f17e0 / 0x005e1fd0, thiscall, `ret 4`) | for each row y and i from 0 to 15: the seam's x is `(by[96][y] - 128) / 8` (towards zero), and the cells i to either side of it, wrapped round 128, become `cell × i / 16`; with `two_seams`, the cells i to either side of `(by[32][y] - 128) / 4 + 64` become `(cell × i + 16 - i) / 16`. Each seam's x is read again for each i, after the writes before it. Then x = 128 is a copy of x = 0. The land's step carves its noise maps with a map of frequency 2 of its own, so that the land leaves water between its east and west edges, and for continents a second band of it across the middle |
+| `noise::at(x, y)` (0x005f19a0 / 0x005e2180, thiscall, `ret 8`) | `fx = x × scale_x` and `fy = y × scale_y`, truncated (`_ftol`) to the cell (ix, iy) and with fractions `rx = fx - ix`, `ry = fy - iy`; the value is `v00 (1 - rx)(1 - ry) + v10 (1 - ry) rx + v01 (1 - rx) ry + v11 ry rx` of the four cells from (ix, iy), each product and sum rounded in that order (the releases' x87 code differs in its stack, not its operations), truncated, clamped to 0 to 255, and with `percent` × 100 >> 8 |
+| `noise::threshold(percent)` (0x005f1a90 / 0x005e2280, thiscall, `ret 4`) | the percent's low byte clamped to 100; the guess starts at `percent × 255 / 100` (0 returns 0) and bisects the bytes between 0 and 255: where more than `percent` of the 128 × 64 cells, in whole percent (`count × 100 >> 13`), are below the guess, the guess is the upper bound and the next the average with the lower, else the lower bound and the average with the upper, until the guess comes back to the lower bound, which it returns: about the value below which `percent` of the cells are |
+
+### The steps
+
+`map::reset_terrain(terrain, renumber)` (slot 0x78, 0x005fac90 /
+0x005eb440, `ret 8`): clears the map's `unknown_164` and `seed`, and resets
+every tile (`Tile::reset`, through the map's `tile_unchecked`) to the
+terrain; 14 to 23 stand for a base terrain with more (a jump table): 14
+grassland with features bit 16 **[guess: the bonus shield]**, 15 snow-capped
+mountains (bit 20), 16 a pine forest (bit 21), each set with `set_flags(2,
+bits)`, and 17 to 23 desert, plains, grassland, hills, mountains, forest
+and sea with `set_landmark(1)`. With `renumber` it then calls slots 0x7c
+and 0x80. The generation passes `(13, 0)`; the other terrains and
+`renumber` are for callers through the vtable that no session reaches,
+which the rewrite keeps.
+
+`map::make_land` (0x005fc7e0 / 0x005eceb0): its generator is seeded with
+the seed plus 0xcc98 and stepped twice. By the final ocean coverage it
+takes two shares of the cells, the land's and the sea's: 82 and 67 for 0,
+72 and 57 for 1, 42 and 27 for 4, else 62 and 47. Its noise maps wrap east
+to west always, and north to south where the map does, else have
+`low_poles`; continents add `two_seams`. Then, for the k-th noise map made
+(k counting on over the retries), with `s = seed + 113k`:
+
+- an archipelago: the land's map of frequency 3, seeded `~s`;
+- else a seam map of frequency 2 seeded `s + 0x3039` (wrapping as the map
+  does north to south, no other flag), then the land's of frequency 2
+  seeded `~s` carved by it; for continents also a detail map of frequency
+  3 seeded `s`, carved by it too, which the land's cells are averaged
+  with.
+
+The land's map's thresholds of 96%, the land's share and the sea's give
+three cuts. While the land's cut is 70 to 130 (in the first ten maps, 80 to
+120 in the next five, any after) another map is made. Then each tile, by
+its place (`index / (width / 2)`, its row, and twice the remainder plus
+the row's parity), with its noise `at(x, y)` (`set_terrain_at`):
+
+- above the top cut, where a draw of 50 gives 0: sea;
+- else above the land's cut: grassland where one of its eight neighbours'
+  noise (`neighbor_offset` 1 to 8, wrapped as the map wraps, on the map)
+  is above it too, else it stays as the reset left it, ocean;
+- else sea above the sea's cut, ocean below.
+
+Then the landmasses are found
+(slot 0x7c) and, unless they suit the landmass, all of it is made again,
+up to ten times; with the list sorted, the land's first and the largest
+first, they suit:
+
+- an archipelago: three or more landmasses, the third land and the
+  largest less than twice it;
+- continents: three or more, the second land and the largest less than
+  three halves of it, and the third water or less than a quarter of the
+  largest;
+- a pangaea: two or more, the second water or less than an eighth of the
+  largest.
+
+`map::separate_continents` (0x005fcd90 / 0x005ed440), for continents
+only: `k = (width + height) / 2 / 50` (each towards zero), at most 4; for
+each tile of landmass 1 (the second largest) each of the `(2k + 5)^2 - 1`
+tiles around it (`neighbor_offset`) that is on the map and of landmass 0
+makes it sea again, once for each such tile. Then the landmasses are found
+again.
+
+`map::make_coasts` (0x005fe5d0 / 0x005eeb00): each water tile with land
+among its eight neighbours becomes coast (11), in the tiles' order, so that
+later tiles see the coast as water; then each ocean tile (13) with a coast
+among its neighbours becomes sea (12), unless its features have bit 22,
+which nothing in these steps sets and step 14 clears **[guess: a
+scenario's deep water]**.
+
+`map::find_landmasses` (slot 0x7c, 0x005fb010 / 0x005eb7d0): the map's
+landmasses cleared (slot 0x1c), every tile's landmass set to -1, then from
+each tile not yet in one a walk, breadth first, through a queue of tile
+indices (`operator new`, a word per tile, its head and tail words that
+wrap): a water landmass through the four tiles that share an edge with a
+tile, (1, -1), (1, 1), (-1, 1) and (-1, -1) (a table at 0x0068d600 /
+0x0067055c, its dy at +0x10), a land one through the eight
+(`neighbor_offset` 1 to 8), joining the tiles of its kind not yet of it.
+A local landmass (constructed, reset with whether it is water, at 0x34
+below the entry esp in both releases) counts them, gets the index of the
+count of landmasses at its start (slot 0x88) and is added to the map's
+list (slot 0x18, a copy); then the list is completed and sorted (slot
+0x14, 0x005e8340 / 0x005d8ea0, which completes it as the CONT section's
+reader does and sorts the records with `qsort`, the land's first and the
+largest first, renumbering the tiles), the queue freed and the local
+landmass destroyed as its DataIO.
+
+### Testing
+
+The golden master's World Setup sessions (#220) and
+`tools/tests/seed-check.sh` generate maps of every setting with the
+hand-written steps and without, and compare them. The tester's `overrides`
+suite runs each on noise maps (`noise-map`) and on a small map whose tiles
+and vtable hold copies of the game's methods and logged guests for the
+slots the steps call (`gen-map`, `tools/recomp/tests/map_generation.py`);
+the land step's world has landmasses that suit its landmass mostly, so
+that it makes one map, and its tests have limits of their own
+(`gen_overrides.LIMITS`), as each noise map takes some 10^5 of Unicorn's
+blocks.

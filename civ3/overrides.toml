@@ -574,6 +574,12 @@ str_facility_destroyed = { steam = 0x006a2fe0, gog = 0x00685fe8, size = 13 }
 # its test keeps the image's bytes for the original's.
 path_explore_order = { steam = 0x0068d620, gog = 0x0067057c, size = 0x24 }
 path_opposite = { steam = 0x0068d68c, gog = 0x006705e8, size = 0x24 }
+# The landmasses' search's steps from a water tile to the four that share an
+# edge with it, as dx and dy: the hand-written search has them as constants
+# (civ3/game/map_generation.cpp), and its test keeps the image's bytes for
+# the original's.
+landmass_water_dx = { steam = 0x0068d600, gog = 0x0067055c, size = 0x10 }
+landmass_water_dy = { steam = 0x0068d610, gog = 0x0067056c, size = 0x10 }
 # Each direction's next one round and the one before it, which a unit's
 # retreat tries in turn (civ3/game/combat_units.cpp).
 direction_next = { steam = 0x0068d668, gog = 0x006705c4, size = 0x24 }
@@ -13410,3 +13416,78 @@ recompiled = true
 steam = 0x0044c540
 gog = 0x0044a5b0
 recompiled = true
+
+# Map generation's first steps (civ3/game/map_generation.cpp, docs/re/map.md,
+# "Generation"; #221): the world's settings, the land and the water, the
+# continents kept apart, the coasts, the landmasses (the map's slot 0x7c) and
+# the reset of every tile (slot 0x78), and the noise maps the land and the
+# terrain are drawn from.
+[noise_map_fill]
+steam = 0x005f13a0
+gog = 0x005e1b60
+args = ["ecx=noise-map", "noise-width", "noise-height", "noise-frequency", "noise-flags", "noise-seed", "noise-carve-or-null"]
+precision = [24, 53]
+level = "native"
+
+[noise_map_carve]
+steam = 0x005f17e0
+gog = 0x005e1fd0
+args = ["ecx=noise-map", "noise-carve"]
+returns = "none"
+level = "native"
+
+[noise_map_at]
+steam = 0x005f19a0
+gog = 0x005e2180
+args = ["ecx=noise-map", "noise-x", "noise-y"]
+precision = [24, 53]
+level = "native"
+
+[noise_map_threshold]
+steam = 0x005f1a90
+gog = 0x005e2280
+args = ["ecx=noise-map", "noise-percent"]
+level = "native"
+
+[map_reset_terrain]
+steam = 0x005fac90
+gog = 0x005eb440
+args = ["ecx=gen-map", "one-of:13,0,2,11,14,15,16,17,18,19,20,21,22,23,24,0xffffffff", "bool"]
+returns = "none"
+level = "native"
+
+[map_finalize_settings]
+steam = 0x00601d30
+gog = 0x005f1f50
+args = ["ecx=gen-map"]
+returns = "none"
+level = "native"
+
+[map_make_land]
+steam = 0x005fc7e0
+gog = 0x005eceb0
+args = ["ecx=gen-map"]
+returns = "none"
+level = "native"
+
+[map_separate_continents]
+steam = 0x005fcd90
+gog = 0x005ed440
+args = ["ecx=gen-map"]
+returns = "none"
+level = "native"
+
+[map_make_coasts]
+steam = 0x005fe5d0
+gog = 0x005eeb00
+args = ["ecx=gen-map"]
+returns = "none"
+level = "native"
+
+[map_find_landmasses]
+steam = 0x005fb010
+gog = 0x005eb7d0
+args = ["ecx=gen-map"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+returns = "none"
+level = "native"

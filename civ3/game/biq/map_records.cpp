@@ -51,7 +51,7 @@ int32_t civ3::biq::tile::write(rc::Cpu& c, Tile t, gaddr<CrtFile> file) {
 
 int32_t civ3::biq::continent::write(rc::Cpu& c, Continent l, gaddr<CrtFile> file) {
 	RecordWriter w(c, file);
-	w.fields(l.unknown_20(), l.tile_count());
+	w.fields(l.is_land(), l.tile_count());
 	return w.finish();
 }
 

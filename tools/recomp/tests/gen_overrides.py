@@ -189,6 +189,12 @@ order and register arguments as "<register>=<kind>":
   lookups, the cities that claim its tiles and the players' culture, and a
   city, a place, a tile's index, a neighbour and a player of it
   (territory.py);
+- noise-map, noise-carve, noise-carve-or-null, noise-width, noise-height,
+  noise-frequency, noise-flags, noise-seed, noise-x, noise-y,
+  noise-percent, gen-map: a noise map of the map generation's and another
+  (or none), the fill's arguments, a tile of the noise map's map and a
+  threshold's share, and a map for the generation's steps with its tiles'
+  and its own vtables' methods (map_generation.py);
 - command-unit, command, command-x, command-y, command-target,
   command-city, command-list, command-list-int: a unit of a units' world
   with cities around it and what the commands read beyond them, an action,
@@ -563,8 +569,9 @@ from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
 from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, file_dialog, files, flc, formats,
-               hall_of_fame, heap, ini_file, path_search, paths, pcx, player_queries, players, rules, saves,
-               scenario_file, scenario_list, sections, startup, territory, unit_commands, unit_move, unit_queries)
+               hall_of_fame, heap, ini_file, map_generation, path_search, paths, pcx, player_queries, players, rules,
+               saves, scenario_file, scenario_list, sections, startup, territory, unit_commands, unit_move,
+               unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -608,6 +615,11 @@ WIDE_ROOM = 0x40000
 _TILE_RULES = ("the tile's callbacks answer its terrain from the queue of results, which indexes the "
                "scenario's {} (random bytes) past their records")
 _RANDOM_FIGHTER = "the fighter (ecx) is random bytes, whose units and tiles the code follows anywhere"
+# The tests whose states run long by design, with limits of their own
+# (Unicorn's translation blocks, the lifted code's CPU seconds): the land's
+# step, which fills two or three noise maps for each of its maps and may
+# make several (map_generation.py).
+LIMITS = {"map_make_land": map_generation.LIMITS}
 TRAP_SHARE_REASONS = {
     "city_ai_choose_production": "most states fault in the original's copied callees (whether a city can build a "
                                  "unit, a player's techs, the improvements a building gains), which read the found "
@@ -959,7 +971,7 @@ COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KI
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
     scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS | ini_file.KINDS | file_dialog.KINDS | \
-    territory.KINDS | unit_commands.KINDS | unit_move.KINDS
+    territory.KINDS | unit_commands.KINDS | unit_move.KINDS | map_generation.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1452,6 +1464,21 @@ CALLBACKS = {
                                   "or dword ptr [ecx+0x2c], edx", "cmp eax, 4", "jb 5f", "cmp eax, 11", "jb 6f",
                                   "5:", "and dword ptr [ecx+0x2c], 0xfffff0ff", "shl eax, 8",
                                   "or dword ptr [ecx+0x2c], eax", "6:", "pop edx", "ret 12"), this=True),
+    # The map's slots that the map generation's steps call (map_generation.py):
+    # its landmasses' list completed and sorted, added to and cleared, the
+    # landmasses found again and the terrain's fixes, each logged; and its
+    # landmass by index and their count, as the game's (map.h's
+    # continent_count).
+    "map_finish_sorted_continents_slot": Guest(0, RESULT + ("ret",), this=True),
+    "map_add_continent_slot": Guest(1, RESULT + ("ret 4",), this=True),
+    "map_clear_continents_slot": Guest(0, RESULT + ("ret",), this=True),
+    "map_find_landmasses_slot": Guest(0, RESULT + ("ret",), this=True),
+    "map_fix_terrain_slot": Guest(0, RESULT + ("ret",), this=True),
+    "map_continent": Guest(1, ("mov eax, dword ptr [esp+4]", "mov ecx, dword ptr [ecx+0x214]",
+                               "lea eax, [eax+eax*4]", "lea eax, [ecx+eax*8]", "ret 4"), this=True, recorded=False),
+    "map_continent_count": Guest(0, ("movzx eax, word ptr [ecx+0x230]", "test eax, eax", "jnz 5f",
+                                     "mov eax, dword ptr [ecx+0x228]", "sub eax, dword ptr [ecx+0x224]", "inc eax",
+                                     "5:", "ret"), this=True, recorded=False),
     # The tile's terrain type, base terrain and features as its own methods
     # answer (tile_methods.cpp), for the tests of the methods that compare
     # them with the 15 types and the features' bits.
@@ -2916,6 +2943,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, bombard.GUESTS.get(base, ()))
     if base in territory.KINDS and not param:
         return Kind(text, base, territory.GUESTS.get(base, ()))
+    if base in map_generation.KINDS and not param:
+        return Kind(text, base, map_generation.GUESTS.get(base, ()))
     if base in unit_commands.KINDS and not param:
         return Kind(text, base, unit_commands.GUESTS.get(base, ()))
     if base in unit_move.KINDS and not param:
@@ -3862,6 +3891,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in territory.FIRST):
             if k.base in territory.KINDS:
                 vals[j] = territory.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # And of the map generation's.
+        for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in map_generation.FIRST):
+            if k.base in map_generation.KINDS:
+                vals[j] = map_generation.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
         # And of the commands'.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_commands.FIRST):
             if k.base in unit_commands.KINDS:
@@ -5283,8 +5316,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         map_methods = [all_names[n] for n in territory.COPIED] \
             if any(k.base in territory.COPYING or k.base in unit_move.FIRST or k.base == "phase-map" for _, k in args_) \
             else []
+        # And the map generation's map, its own and its tiles' methods.
+        generation_methods = [all_names[n] for n in map_generation.COPIED] \
+            if any(k.base in map_generation.COPYING for _, k in args_) else []
         closure, copied, infos, imports, stub_of = prepare(
-            [va] + [f for f in dict.fromkeys(table + tile_methods + list_methods + map_methods) if f != va], ov)
+            [va] + [f for f in dict.fromkeys(table + tile_methods + list_methods + map_methods + generation_methods)
+                    if f != va], ov)
         stubs_ = import_stubs(ov, globals_at)
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
@@ -5368,7 +5405,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)} | \
             {f"copy:{n}": copies[f] for n, f in zip(scenario_list.COPIED, list_methods)} | \
-            {f"copy:{n}": copies[f] for n, f in zip(territory.COPIED, map_methods)}
+            {f"copy:{n}": copies[f] for n, f in zip(territory.COPIED, map_methods)} | \
+            {f"copy:{n}": copies[f] for n, f in zip(map_generation.COPIED, generation_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))
         wide = any(k.base in WIDE_KINDS for _, k in args_)
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
@@ -5424,7 +5462,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                               ret_label=ret,
                               functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
                               dead=dead, keeps=keeps, big=wide, trap_share=TRAP_SHARE_REASONS.get(ov.name, ""),
-                              places=globals_at,
+                              limits=LIMITS.get(ov.name), places=globals_at,
                               sw_mask=(X87_CONDITIONS | (X87_EXCEPTIONS if clears else 0)) if has_x87 else 0))
     if names is None or "sequence" in names:
         tests += sequence_tests(game, prepare, data_places, copies, relocated, globals_at, hand_written, guest)

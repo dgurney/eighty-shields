@@ -499,7 +499,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   overlap can write over) and call the original's copy, whose hand-written
   function has tests of its own. An entry's `heap` sets the stubs' heap's bytes, for a
   function that allocates more than the suite's 0x2000 (the DCL's work
-  buffers). Where the code uses the
+  buffers). A test whose states run long by design has limits of its own
+  (`gen_overrides.LIMITS`: the map generation's land step, whose noise
+  maps take some 10^5 of Unicorn's blocks each). Where the code uses the
   x87, the states start with a few registers in use, as in `funcs`, and the
   x87 stack, control word and condition codes C0, C2 and C3 are compared
   too; where the original clears the exception flags (`fnclex` in

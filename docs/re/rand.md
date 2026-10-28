@@ -151,8 +151,8 @@ to `rand_int` (171 of them on the game's instance) and 105 to the step,
 GOG 258 and 103. The game's instance draws for combat, barbarians, the AI's
 decisions, cities, units, pollution, global warming and volcanoes. Other
 instances live on the stack with deterministic seeds: terrain art (0x004137f0)
-seeds one from the tile's position, and the map generator (around
-0x005fbb90) from the world seed **[map generator: guess]**.
+seeds one from the tile's position, and each step of the map generator from
+the world seed (below).
 
 The game's instance is seeded:
 - at startup with `timeGetTime()` (Steam 0x00578b31, before `srand`);
@@ -164,3 +164,29 @@ The game's instance is seeded:
   0x0047bfdc (the resync through `Saves\resynch.sav`) and in 0x00499010;
 - the map generator (0x005e0950) uses the world seed, or `timeGetTime()`
   when it is 0.
+
+### The map generator's seeds
+
+`Map_impl_generate` (`docs/re/map.md`, "Generation") stores the world seed
+at the map's 0x1ec, and each of its steps that draws seeds a generator of
+its own on the stack from it, or a noise map's (`noise::fill`, whose own
+generator is seeded with its `seed` argument, or `timeGetTime()` for 0, and
+stepped once). The seeds, as each step computes them (`seed` is the world
+seed; sums and products wrap):
+
+| Step (Steam / GOG) | Seed |
+|---|---|
+| `map::finalize_settings` (0x00601d30 / 0x005f1f50) | `seed + 0xcc98`, stepped three times before its draws |
+| `map::make_land` (0x005fc7e0 / 0x005eceb0) | `seed + 0xcc98`, stepped twice; its k-th noise map (counting the retries) with `s = seed + 113k`: the land's `~s`, the seams' `s + 0x3039`, the continents' detail `s` |
+| 0x005fd560 / 0x005edb70 | a noise map `seed + 0x9a2112`; its generator `seed + 0xd431` |
+| 0x005fd7e0 / 0x005eddb0 | `seed + 0xd431` |
+| 0x005fcf50 / 0x005ed5d0 | `seed + 0x7c0` |
+| 0x006003d0 / 0x005f07d0 | `seed + 0x87b01` |
+| 0x006011a0 / 0x005f1480 | `seed + 0xf0ff3`; noise maps `seed + 0x1e1735` and `seed + 0x34b59e` |
+| 0x006020d0, 0x00601fd0, 0x00601ea0 (GOG 0x005f22a0, 0x005f21b0, 0x005f2090) | `(seed + 0x180e3) × n`, `(seed + 0x8ace) × n`, `(seed + 0x8cf78) × n` of their argument n, 1 from the generation |
+| 0x005fe9c0 / 0x005eeee0 (the start locations) | `seed + 0x16062 + ` its second argument, 0 from the generation |
+| Steam's 0x005fbb90, 0x005fdf10, 0x005ff400, 0x00600100 (per tile, called by the steps above) | `seed + 101 × index + 0x1d9d3`, `seed + 29 × index`, `seed + 666 × index`, `seed + 42 × index`, by the tile's index |
+
+The steps of #221 are hand-written with these seeds and draws
+(`civ3/game/map_generation.cpp`); the others are read from Steam's code at
+their reads of 0x1ec, and their purposes are #222 to #224's.
