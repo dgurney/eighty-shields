@@ -823,7 +823,8 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     for k in range(PLAYERS):
         w32(st, players + PLAYER_SIZE * k + PLAYER_CITIES_ON_LANDMASS, counts())
     # What the AI's production choice reads of the players (#216): their
-    # landmasses' flags and counts (0x1600, 0x1604), the copy of their
+    # landmasses' flags and counts (0x1600, 0x1604, whose bits 1 and 2 the
+    # naval power units read by sea), the copy of their
     # cities on each in the players_ global, and their counts by
     # improvement and unit type (0x15dc to 0x15f8); and what the AI's units
     # read (#217): their city by landmass (0x1608, an id or -1) and the unit
@@ -837,7 +838,8 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         at = players + PLAYER_SIZE * k
         w32(st, at + PLAYER_LANDMASS_FLAGS, place(lay, st, b"".join(
             struct.pack("<i", rng.choice((0, 0, 1, 2, 3))) for _ in range(LANDMASSES))))
-        w32(st, at + PLAYER_LANDMASS_FLAGS + 4, counts())
+        w32(st, at + PLAYER_LANDMASS_FLAGS + 4, place(lay, st, b"".join(
+            struct.pack("<i", rng.choice((0, 0, 1, 3, 2, 4, 6))) for _ in range(LANDMASSES))))
         w32(st, at + PLAYER_LANDMASS_FLAGS + 8,
             place(lay, st, b"".join(struct.pack("<i", rng.choice(ids)) for _ in range(LANDMASSES))))
         # and the fleet's (#218): the copies of the arrays' addresses in
@@ -858,6 +860,8 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     if "map_continents" in places:
         w32(st, places["map_continents"], continents)
     # The unit's byte of an animation, now and then none.
+    if not unit_queries.full(ctx):
+        raise RuntimeError("a found- world needs units as large as the game's (unit_queries.MOVE_WORLDS)")
     st.write(ctx["query"]["unit"] + 0x38D, bytes([rng.choice((0, 1, 1))]))
 
 
