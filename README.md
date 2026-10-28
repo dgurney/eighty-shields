@@ -26,7 +26,7 @@ Current architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Intro and victory movies (Bink via FFmpeg) | working |
 | Map and advisor lines (the game's software OpenGL) | working |
 | Multiplayer (DirectPlay, GameSpy, Steam lobbies) | not supported |
-| Hosts | Linux x86-64 and ARM64; macOS on Apple silicon (Metal); Windows on ARM64 (Vulkan, or Direct3D 12 via SDL_Renderer) |
+| Hosts | Linux x86-64 and ARM64; macOS on Apple silicon (Metal); Windows on ARM64 (Vulkan, or Direct3D 12 via SDL_Renderer); iPadOS (Metal; touch, Magic Keyboard and trackpad) |
 
 ## Building
 
@@ -140,6 +140,35 @@ The app never writes inside itself: settings (`civ3remaster.ini`), saves
 It is signed ad hoc (`CODESIGN_IDENTITY` names another identity): that is enough
 on the Mac that made it, but Gatekeeper blocks a downloaded copy that lacks a
 Developer ID signature and notarisation.
+
+### iPad
+
+On a Mac with Xcode, the `ipad` preset builds an iPadOS app that carries the
+game files of its `CIV3_DIR` (GOG's): FFmpeg, SDL3 and FreeType are built for
+iOS, and the recompiler runs on the Mac as usual. It runs in landscape,
+fullscreen, at the screen's size in points (at least 1024x768, scaled to fit
+on smaller iPads). A tap is a left click; a hardware keyboard,
+mouse or trackpad works as on a computer (a two-finger click is a right click).
+
+```sh
+./run.sh --ipad       # build, install on the connected iPad, run with its output here
+./run.sh --ipad-sim   # the same in Xcode's iPad simulator
+# or by hand:
+cmake --preset ipad -DCIV3_DIR=$PWD/game_gog && ninja -C build-ipad app   # build-ipad/Civ3Remaster.app
+```
+The device build is signed with your Apple Development identity and a
+development provisioning profile for its bundle identifier
+(`dev.gurney.civ3remaster`, or `IOS_BUNDLE_ID`); when there is none, Xcode makes
+it (`tools/ios/profile.sh`), which needs Xcode signed in to the team and the
+iPad registered with it. `DEVELOPMENT_TEAM` picks a team when the keychain has
+several; `IPAD` names the device when several are connected. Installing copies
+the whole 1.8 GB app.
+
+Settings (`civ3remaster.ini`), saves (`Conquests/Saves`), `conquests.ini` and
+screenshots go to the app's Documents folder, laid out like the install, which
+the Files app shows under On My iPad, so saves can be copied to and from a computer.
+The key left of 1 opens the debug overlay; on Apple's ISO keyboards the key
+beside left Shift does too, as iPadOS reports those two swapped.
 
 ### Linux user install
 

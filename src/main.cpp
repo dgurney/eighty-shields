@@ -11,6 +11,15 @@
 #include "rc/runtime.h"
 
 #include <SDL3/SDL.h>
+#ifdef SDL_PLATFORM_IOS
+// SDL's main(), which starts UIKit and calls ours (as SDL_main) on the main thread.
+#include <SDL3/SDL_main.h>
+
+#include "hle/objects.h"
+
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 
 #include <cstdlib>
 #include <cstring>
@@ -95,10 +104,17 @@ std::optional<fs::path> overlay_from_env() {
 }
 
 // The app bundle is signed and may be read-only (in /Applications, or
-// translocated by Gatekeeper), so its settings, saves and everything else the
-// game writes go to the user's folder (~/Library/Application Support/Civ3Remaster,
-// or ~/.local/share/Civ3Remaster on Linux), laid out like the install.
+// translocated by Gatekeeper; always, on iPadOS), so its settings, saves and
+// everything else the game writes go to the user's folder
+// (~/Library/Application Support/Civ3Remaster, ~/.local/share/Civ3Remaster
+// on Linux, or the app's Documents on iPadOS, which the Files app shows),
+// laid out like the install.
 fs::path user_data_dir() {
+#ifdef SDL_PLATFORM_IOS
+	if (const char* docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS)) return make_overlay(docs);
+	std::fprintf(stderr, "cannot find the app's Documents folder: %s\n", SDL_GetError());
+	std::exit(1);
+#endif
 	char* pref = SDL_GetPrefPath("", "Civ3Remaster");
 	if (!pref) {
 		std::fprintf(stderr, "cannot find a folder for settings and saves: %s\n", SDL_GetError());
@@ -109,9 +125,73 @@ fs::path user_data_dir() {
 	return dir;
 }
 
+#ifdef SDL_PLATFORM_IOS
+// Calls fn(arg) with the stack pointer at top, returning to the caller's
+// stack. The frame pointer chain and the unwind information lead back to
+// the caller, for backtraces and debuggers.
+extern "C" void civ3r_call_on_stack(void* arg, void (*fn)(void*), void* top);
+asm(R"(
+	.text
+	.p2align 2
+	.globl _civ3r_call_on_stack
+_civ3r_call_on_stack:
+	.cfi_startproc
+	stp x29, x30, [sp, #-16]!
+	.cfi_def_cfa_offset 16
+	.cfi_offset w30, -8
+	.cfi_offset w29, -16
+	mov x29, sp
+	.cfi_def_cfa w29, 16
+	mov sp, x2
+	blr x1
+	mov sp, x29
+	.cfi_def_cfa wsp, 16
+	ldp x29, x30, [sp], #16
+	.cfi_def_cfa_offset 0
+	.cfi_restore w30
+	.cfi_restore w29
+	ret
+	.cfi_endproc
+)");
+#endif
+
+constexpr uint32_t kMainGuestStack = 0x100000;
+
+int run(int argc, char** argv);
+
 } // namespace
 
+#ifdef SDL_PLATFORM_IOS
+// iOS gives the main thread a 1 MiB stack, which no setting enlarges, and
+// UIKit (the window and its events) must stay on the main thread. The game
+// runs there on a stack of the size the HLE gives other guest threads' hosts,
+// below a guard page.
 int main(int argc, char** argv) {
+	const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+	const size_t size = hle::host_stack_for(kMainGuestStack);
+	auto* stack = static_cast<uint8_t*>(mmap(nullptr, size + page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
+	if (stack == MAP_FAILED || mprotect(stack, page, PROT_NONE) != 0) {
+		std::fprintf(stderr, "cannot make a %zu-byte stack for the game\n", size);
+		return 1;
+	}
+	struct Args {
+		int argc;
+		char** argv;
+		int result;
+	} args{argc, argv, 0};
+	civ3r_call_on_stack(&args, [](void* p) {
+		auto* a = static_cast<Args*>(p);
+		a->result = run(a->argc, a->argv);
+	}, stack + page + size);
+	return args.result;
+}
+#else
+int main(int argc, char** argv) { return run(argc, argv); }
+#endif
+
+namespace {
+
+int run(int argc, char** argv) {
 	set_log_level_from_env();
 	const std::optional<fs::path> bundled = bundled_conquests_dir();
 	const fs::path conquests = fs::weakly_canonical(find_conquests_dir(argc, argv, bundled));
@@ -154,7 +234,7 @@ int main(int argc, char** argv) {
 	rc::LoadedModule* m = rc::map_module(&civ3_module, exe);
 	m->initialised = true;
 
-	rc::attach_thread(0x100000, "main");
+	rc::attach_thread(kMainGuestStack, "main");
 	RC_INFO("starting game at %08x", civ3_module.entry);
 	try {
 		rc::guest_call(civ3_module.entry, {});
@@ -163,3 +243,5 @@ int main(int argc, char** argv) {
 	}
 	rc::process_exit(0);
 }
+
+} // namespace

@@ -18,6 +18,25 @@ set(FFMPEG_FLAGS
 	--enable-protocol=file
 	# The build's own compiler, which the key names; FFmpeg would take gcc.
 	--cc=${CMAKE_C_COMPILER})
+if(IOS)
+	# The iOS SDK the build targets (device or simulator), for which FFmpeg's
+	# configure can't run its test programs. Its ARM64 assembly is Linux's
+	# and macOS's, which iOS shares.
+	set(ffmpeg_sysroot "${CMAKE_OSX_SYSROOT}")
+	if(NOT IS_ABSOLUTE "${ffmpeg_sysroot}")
+		execute_process(COMMAND xcrun --sdk "${ffmpeg_sysroot}" --show-sdk-path
+			OUTPUT_VARIABLE ffmpeg_sysroot OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+	endif()
+	set(ffmpeg_target_flags -arch arm64 -isysroot ${ffmpeg_sysroot})
+	if(ffmpeg_sysroot MATCHES "[Ss]imulator")
+		list(APPEND ffmpeg_target_flags -mios-simulator-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET})
+	else()
+		list(APPEND ffmpeg_target_flags -miphoneos-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET})
+	endif()
+	list(JOIN ffmpeg_target_flags " " ffmpeg_target_flags)
+	list(APPEND FFMPEG_FLAGS --enable-cross-compile --target-os=darwin --arch=aarch64
+		"--extra-cflags=${ffmpeg_target_flags}" "--extra-ldflags=${ffmpeg_target_flags}")
+endif()
 string(SHA256 ffmpeg_key "${FFMPEG_TAG};${FFMPEG_FLAGS};${CMAKE_C_COMPILER_ID};${CMAKE_C_COMPILER_VERSION};${CMAKE_SYSTEM_PROCESSOR}")
 string(SUBSTRING "${ffmpeg_key}" 0 16 ffmpeg_key)
 set(FFMPEG_CACHED "${CIV3_CACHE_ROOT}/ffmpeg-${FFMPEG_TAG}-${ffmpeg_key}")

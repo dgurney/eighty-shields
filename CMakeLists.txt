@@ -9,6 +9,10 @@ if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
 	endif()
 endif()
 project(civ3remaster LANGUAGES C CXX)
+# tools/bundle-ios.sh makes the iPad app out of a plain executable.
+if(IOS)
+	set(CMAKE_MACOSX_BUNDLE OFF)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -285,9 +289,19 @@ set_target_properties(Civ3Remaster PROPERTIES ENABLE_EXPORTS ON)
 # Drop-in install: `cmake --install build --strip --prefix "<install>/Conquests"`
 # puts the executable next to Civ3Conquests.exe.
 install(TARGETS Civ3Remaster RUNTIME DESTINATION .)
+# iPadOS: `ninja app` makes Civ3Remaster.app, which carries CIV3_DIR's
+# install, and signs it for this build's SDK (tools/bundle-ios.sh, which
+# also installs it on a device or simulator).
+if(IOS)
+	add_custom_target(app
+		COMMAND "${CMAKE_SOURCE_DIR}/tools/bundle-ios.sh" "$<TARGET_FILE:Civ3Remaster>" "${CIV3_DIR}"
+			"${CMAKE_BINARY_DIR}/Civ3Remaster.app"
+		DEPENDS Civ3Remaster
+		USES_TERMINAL
+		VERBATIM)
 # macOS: `ninja app` makes Civ3Remaster.app, which carries CIV3_DIR's install
 # and runs from anywhere (tools/bundle-macos.sh).
-if(APPLE)
+elseif(APPLE)
 	add_custom_target(app
 		COMMAND "${CMAKE_SOURCE_DIR}/tools/bundle-macos.sh" "$<TARGET_FILE:Civ3Remaster>" "${CIV3_DIR}"
 			"${CMAKE_BINARY_DIR}/Civ3Remaster.app"
@@ -305,7 +319,11 @@ if(UNIX AND NOT APPLE)
 		VERBATIM)
 endif()
 
-# Unit tests (`ctest --test-dir build`).
+# Unit tests (`ctest --test-dir build`), which run on the build's host: not
+# for iOS, whose executables run only inside an app.
+if(IOS)
+	return()
+endif()
 enable_testing()
 add_executable(gl_raster_test hle/test/gl_raster_test.cpp hle/src/gl_raster.cpp)
 target_include_directories(gl_raster_test PRIVATE hle/src)

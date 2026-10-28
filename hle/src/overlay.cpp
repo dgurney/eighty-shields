@@ -1006,8 +1006,17 @@ bool handle_event(const SDL_Event& ev) {
 	if (from_script) return false;
 
 	// The key left of 1, wherever the layout puts its symbol: a scancode is a
-	// position. It never reaches the game.
-	if ((ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) && ev.key.scancode == SDL_SCANCODE_GRAVE) {
+	// position. It never reaches the game. Apple's ISO keyboards report it as
+	// the key beside left Shift and the other way round, which SDL undoes on
+	// macOS but can't on iPadOS, where nothing tells an ISO keyboard from
+	// another: there both are the toggle.
+#ifdef SDL_PLATFORM_IOS
+	constexpr SDL_Scancode kToggleIso = SDL_SCANCODE_NONUSBACKSLASH;
+#else
+	constexpr SDL_Scancode kToggleIso = SDL_SCANCODE_GRAVE;
+#endif
+	if ((ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) &&
+	    (ev.key.scancode == SDL_SCANCODE_GRAVE || ev.key.scancode == kToggleIso)) {
 		if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat) {
 			g_visible = !g_visible;
 			if (g_visible) {

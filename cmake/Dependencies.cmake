@@ -1,10 +1,15 @@
 # Third-party libraries. SDL3 comes from the system when it is new enough,
-# otherwise from a pinned source build; FreeType always from the system; TLSF,
+# otherwise from a pinned source build; FreeType from the system (from a
+# pinned source build for iOS); TLSF,
 # miniaudio and FFmpeg (cmake/FFmpeg.cmake) are always built from pinned
 # sources.
 include(FetchContent)
 
-find_package(SDL3 3.4 CONFIG QUIET)
+# iOS builds always take SDL3 and FreeType from source: the system's (Homebrew's)
+# are macOS libraries.
+if(NOT IOS)
+	find_package(SDL3 3.4 CONFIG QUIET)
+endif()
 if(NOT SDL3_FOUND)
 	message(STATUS "SDL3 development files not found; building SDL3 from source")
 	set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -21,7 +26,26 @@ if(NOT SDL3_FOUND)
 	FetchContent_MakeAvailable(SDL3)
 endif()
 
-find_package(Freetype REQUIRED)
+if(IOS)
+	# Only the TrueType rasteriser that gdi_text.cpp uses: no compressed fonts,
+	# PNG glyphs or shaping.
+	set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
+	set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
+	set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
+	set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
+	set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
+	set(FT_ENABLE_ERROR_STRINGS OFF CACHE BOOL "" FORCE)
+	FetchContent_Declare(freetype
+		URL https://download.savannah.gnu.org/releases/freetype/freetype-2.14.1.tar.xz
+		URL_HASH SHA256=32427e8c471ac095853212a37aef816c60b42052d4d9e48230bab3bdf2936ccc
+		DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+		EXCLUDE_FROM_ALL
+		SYSTEM)
+	FetchContent_MakeAvailable(freetype)
+	add_library(Freetype::Freetype ALIAS freetype)
+else()
+	find_package(Freetype REQUIRED)
+endif()
 
 # TLSF: O(1) allocator used for guest heaps (HeapCreate/HeapAlloc).
 FetchContent_Declare(tlsf

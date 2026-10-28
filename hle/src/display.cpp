@@ -37,6 +37,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 
 namespace hle::display {
 
@@ -667,9 +668,21 @@ void init() {
 	// report their logical size, with the pixel density on the side.
 	const SDL_DisplayID disp = SDL_GetPrimaryDisplay();
 	const SDL_DisplayMode* dm = SDL_GetDesktopDisplayMode(disp);
-	const int desk_w = dm ? dm->w : 1920, desk_h = dm ? dm->h : 1080;
+	int desk_w = dm ? dm->w : 1920, desk_h = dm ? dm->h : 1080;
 	const float desk_density = dm && dm->pixel_density > 0 ? dm->pixel_density : 1.0f;
 
+#ifdef SDL_PLATFORM_IOS
+	// An iPad app's window is the whole screen, landscape (its Info.plist,
+	// tools/bundle-ios.sh), whichever way the iPad was held as it started,
+	// and the home indicator's swipe needs a second swipe so that it doesn't
+	// take the game's drags along the bottom edge.
+	if (desk_h > desk_w) std::swap(desk_w, desk_h);
+	const bool fullscreen = true;
+	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+	SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
+#else
+	const bool fullscreen = cfg.fullscreen;
+#endif
 	int win_w = cfg.window_width, win_h = cfg.window_height;
 	if (win_w <= 0 || win_h <= 0) {
 		// Largest window that fits comfortably on the desktop.
@@ -680,7 +693,7 @@ void init() {
 	// fullscreen mode set, SDL's fullscreen is borderless at the desktop mode.
 	SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
 	if (cfg.high_dpi) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
-	if (cfg.fullscreen) flags |= SDL_WINDOW_FULLSCREEN;
+	if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN;
 	SDL_PropertiesID props = SDL_CreateProperties();
 	SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "Civilization III");
 	SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, win_w);
@@ -694,7 +707,7 @@ void init() {
 	g_window = SDL_CreateWindowWithProperties(props);
 	SDL_DestroyProperties(props);
 	if (!g_window) rc::fatal("SDL_CreateWindow: %s", SDL_GetError());
-	g_fullscreen = cfg.fullscreen;
+	g_fullscreen = fullscreen;
 	g_presenter = create_presenter(g_window);
 
 	// Game resolution: explicit, or the window's pixel size (the desktop's,
@@ -702,7 +715,7 @@ void init() {
 	// factor, so the game's 2D art keeps its intended physical size on HiDPI
 	// screens).
 	int pw = 0, ph = 0;
-	if (cfg.fullscreen) {
+	if (fullscreen) {
 		const float d = cfg.high_dpi ? desk_density : 1.0f;
 		pw = static_cast<int>(std::lround(desk_w * d));
 		ph = static_cast<int>(std::lround(desk_h * d));
@@ -720,7 +733,7 @@ void init() {
 	g_desktop = {gw, gh, 32, 60};
 	g_mode = g_desktop;
 	RC_INFO("window %dx%d px%s (density %.2f, scale %.2f); game resolution %ux%u", pw, ph,
-	        cfg.fullscreen ? " fullscreen" : "", SDL_GetWindowPixelDensity(g_window), scale, gw, gh);
+	        fullscreen ? " fullscreen" : "", SDL_GetWindowPixelDensity(g_window), scale, gw, gh);
 
 	// Modes offered to the game: the "desktop" plus the classic Civ3 modes
 	// and 640x480 for the intro movie, in 16 and 32 bpp.

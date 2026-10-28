@@ -22,10 +22,36 @@
       "displayName": "Windows debug (clang, vcpkg)",
       "binaryDir": "${sourceDir}/build-debug",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "ipad",
+      "displayName": "iPad",
+      "description": "The iPadOS app, built on a Mac with Xcode. Set CIV3_DIR to the Civ3 Complete install it carries (GOG's); `ninja app` bundles and signs it (tools/bundle-ios.sh).",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-ipad",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_SYSTEM_PROCESSOR": "arm64",
+        "CMAKE_OSX_SYSROOT": "iphoneos",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "17.0"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
+    },
+    {
+      "name": "ipad-simulator",
+      "inherits": "ipad",
+      "displayName": "iPad simulator",
+      "description": "The iPadOS app for Xcode's simulator on Apple silicon.",
+      "binaryDir": "${sourceDir}/build-ipad-sim",
+      "cacheVariables": { "CMAKE_OSX_SYSROOT": "iphonesimulator" }
     }
   ],
   "buildPresets": [
     { "name": "windows", "configurePreset": "windows" },
-    { "name": "windows-debug", "configurePreset": "windows-debug" }
+    { "name": "windows-debug", "configurePreset": "windows-debug" },
+    { "name": "ipad", "configurePreset": "ipad" },
+    { "name": "ipad-simulator", "configurePreset": "ipad-simulator" }
   ]
 }
