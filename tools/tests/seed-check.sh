@@ -93,8 +93,11 @@ play() {
 		>"$dir/result"
 }
 
+# No more sessions waiting than there are slots: a waiting shell each for
+# hundreds of seeds and four builds is memory the games and a build need.
 for b in "${!builds[@]}"; do
 	for ((k = first; k < first + seeds; k++)); do
+		while (($(jobs -rp | wc -l) >= civ3r_jobs)); do wait -n; done
 		play "$b" "$k" &
 	done
 done
