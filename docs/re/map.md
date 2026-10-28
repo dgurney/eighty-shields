@@ -2029,3 +2029,151 @@ blocks. The land terrain's steps run on a map of their own
 words and a few more of the tiles' methods; slot 0x80, whose chore needs
 the files, is checked by the shadow check (`tools/tests/shadow.sh`) and
 its two fixes by the suite.
+
+## A scenario's map
+
+A new game on a scenario whose file has a map (#219, #225) takes that map
+instead of generating one: its start locations come from the SLOC records,
+and once the game starts its CLNY, CITY and UNIT records and the tiles'
+camps and victory points are placed. All of it is hand-written in
+`civ3/game/map_scenario.cpp` (`civ3/include/civ3/game/map_scenario.h`),
+native in both releases, whose code is the same but for the compilers'
+arrangement of it, the text label of the progress dialog (the labels'
+0xae0 in Steam, 0xadc in GOG) and GOG's tail jump at the end of the
+reveal, which leaves the redraw's argument, 1, in the reveal's own
+argument slot. Unlike generation's steps, which seed generators of their
+own, the start locations and the placers draw on the game's generator
+(`Game::random`, 0x00a74eac / 0x00a526b4, `docs/re/rand.md`), so a
+scenario's game depends on that generator's state when it starts. The
+records are read from the scenario object itself (the counts at 0x87c to
+0x8c0, the arrays at 0xbac to 0x3e24, `scenario.h`), again wherever the
+original reads them again. The debug strings ("Placing colonies...",
+"Setting up tile objects..." and the others) still go to
+`OutputDebugStringA`, which the HLE logs; the formatted ones ("Placed city
+%s for %d" and the like) went to an empty function, which is not called.
+
+Each record's `owner_type` says who it is for: 0 anyone (start locations
+only), 1 the barbarians (units only, whose `owner` is then the tribe), 2
+a civilization (`owner` a RACE index), 3 a player (`owner` a LEAD index,
+the player's slot `owner + 1`, the barbarians being slot 0); others place
+nothing. A civilization's record is placed where the civilization is in
+play (0x005446a0 / 0x0053a060, `race_in_play`: its `id`'s bit of the
+game's `races`), for its player (`race_player`); a player's where the
+player is (its `id`'s bit of the game's `player_bits`). Neither checks
+`owner` against anything, so an owner of -1 is slot -1, whose fields are
+below the players' array, as the original reads them. Each list of records
+is placed in an order shuffled on the game's generator: the indices from
+0, each in turn swapped with the one at a draw of the count (read again
+for each draw), unless that is itself.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `map::set_up_scenario(player_count, player_civs)` (0x005e0ac0 / 0x005d1840, thiscall on the map, `ret 8`) | under the busy cursor (`GetCursor`, `SetCursor(LoadCursorA(0, IDC_WAIT))`, and where no busy cursor was up the progress dialog of 0xf steps, 0x005644e0 / 0x00558650, which the end takes down as the game loop does), each step followed by one of the progress dialog (the map's slot 0xc): the world's settings' final values (`map::finalize_settings`); the resources' counts made anew, one per GOOD record (0x00603d20 / 0x005f3ea0); the start locations (below); the tiles' survey that generation's 0x005e0950 also runs (0x005e2420 / 0x005d3100) and `map_refresh_tile` of each tile's place; a redraw asked for (0x005799b0 / 0x0056d030); the game's array per landmass sized by the map's count of them (slot 0x88, 0x00542d70 / 0x00538750); the trade network's set-up (0x0058bf30 / 0x0057f210). The new game's setup (0x005590c0, #226) calls it with its players' count and their civilizations, -2 for one the start locations may choose |
+| `map::place_scenario_start_locations(player_count, player_civs)` (0x005e0c40 / 0x005d1980, `ret 8`) | below |
+| `scenario::start_locations_from_tiles()` (0x005a7ae0 / 0x0059a020, thiscall on the scenario) | the SLOC records destroyed and freed (the array iterator with the records' empty destructor, then the block from 4 before them), the array and count cleared; then for each of the game's map's tiles (`tiles[i]`, unchecked) with a start location's bit (`has_feature_19`), a record of anyone's (owner_type 0, owner 0) at the tile's place, its x and y the place's low words, added (0x005a7c00 / 0x0059a110, which copies the records into an array one longer). The record is a local 0x1c below the entry esp, reset once (`biq_start_location_reset`) |
+| `map::place_scenario_things()` (0x005e1140 / 0x005d1ea0, C3X's `Map_place_scenario_things`) | below |
+| `map::place_scenario_camps()` (0x005e1480 / 0x005d21e0) | for each tile (slot 0x34): where it has a camp (`has_camp(0)`), its tribe set to 0x4b where it has none (`get_barbarian_tribe`'s word -1), then `players::place_camp_units` of the barbarians with the tribe at the tile's place; and where it has a victory point (`has_unknown_22`), unless the victory location list's object of the tile's id (`get_unknown_22`'s word, looked up as the lists' inline lookup does) is at the tile's place (its x's and y's words, signed, against the place's low words), the tile's id set to -1 (`set_unknown_22`) and a victory location added on the game's map at the place (0x005e8590 / 0x005d90e0, id -1) |
+| `players::place_camp_units(tribe, x, y)` (0x0056ba00 / 0x0055f990, thiscall on the barbarian player, `ret 0xc`) | the game's byte 0x70 + `tribe` set (the tribes in play, unchecked), and two units of the scenario's basic barbarian type (read for each) spawned at (x, y) for the tribe (`player_spawn_unit(type, x, y, tribe, -1, 0, 0, -1)`), each made a conscript (experience 0) |
+| `map::place_scenario_colonies()` (0x005e1650 / 0x005d2370) | the CLNY records in the shuffled order (its block allocated unchecked), each of a civilization in play or a live player placed |
+| `map::place_scenario_colony(player, record)` (0x005e17b0 / 0x005d24b0, `ret 8`) | the airfield, radar tower and outpost bits of the tile at the record's place (slot 0x30, of the coordinates' words) cleared (`clear_flags(0, 0xe0000000, -1, -1)`), then by `improvement` (unsigned): 0 a colony (0x00572dd0 / 0x00566a20, `(x, y, -1, 0)`), 1 an airfield (`player_add_airbase(x, y, -1, 0)`), 2 a radar tower, 3 an outpost (`(x, y, -1)`), else nothing |
+| `map::place_scenario_cities()` (0x005e18f0 / 0x005d25f0) | below |
+| `map::place_scenario_city(player, civ, record)` (0x005e1df0 / 0x005d2b20, `ret 0xc`) | with `use_auto_name` the player's next city name (`player_next_city_name`, into a buffer 0x18 below the entry esp), else the record's; the player's city of the civilization at the record's place (`player_create_city(x, y, civ, -1, name, 0)`), nothing more without one; in a network game `mp_send_city(id, 0)`; `size - 1` more citizens of no race where `size` is above 1; its culture for its owner the record's, at least 0, and the player's culture total plus the record's, at least 0; each of the record's buildings but -1, the wonders (characteristics bits 2 and 3) and those of BLDG flag bit 0: with flag bit 19 the city's production (`city_set_production(1, b, 0)`), else built (`city_add_or_remove_improvement(b, 1, 1)`); then its AI's production (slot 0x58, `(1)`) |
+| `map::place_scenario_units()` (0x005e1f90 / 0x005d2cc0) | the UNIT records in the shuffled order, each the barbarians' (owner_type 1, where slot 0 is live and RACE record 0 in play), a civilization's or a player's placed |
+| `map::place_scenario_unit(player, record)` (0x005e2130 / 0x005d2e40, `ret 8`) | below |
+| `map::reveal(all)` (0x005e2330 / 0x005d3030, C3X's `Map_process_after_placing`, `ret 4`) | each tile (the bounds-checked lookup, the dummy tile outside), or with `all` 0 those with bit 15 of the features (`has_feature_15`), revealed (`sight_reveal_tile`) to each of the 32 players that is live, at the tile's place's low words; then the map view's tiles redrawn (0x00585b20 / 0x00578a00, `(1)`). The game loop calls it after `place_scenario_things` (for a new game of a scenario whose 0x84c is set, out of a network game) with the setup's byte at 0x2639 (`game_setup_map_visible`), and a tech of flag 0x400000 with 1 |
+
+The start locations (`place_scenario_start_locations`): where there are no
+SLOC records, `start_locations_from_tiles` makes them, then a step of the
+progress dialog. A byte per RACE record (the civilizations taken) and per
+SLOC record (the records used), zeroed, and the order of the SLOC records,
+each block only for a count not 0; the map's 32 start locations set to -1;
+the order shuffled; then three passes over the records in that order, each
+until `player_count` start locations or as many as there are records are
+placed, each followed by a step of the progress dialog. A start location
+is the record's place as a tile index, `((width >> 1) × y + (x's low word
+>> 1))`'s low word, in the map's slot of the player.
+
+1. A player's record (3) whose owner is below `player_count`: in slot
+   `owner + 1` (an owner of -1 or less is that slot itself, below the 32),
+   where that is -1, then the player's civilization (`player_civs[owner]`)
+   is taken where it is not negative; the record is used either way.
+2. A civilization's record (2): used where the civilization is taken;
+   else for the first player from 0 whose slot is -1 and whose
+   civilization is the record's, until it is used.
+3. For a record not yet used, the first player from 0 whose slot is -1,
+   where the record is anyone's (0), or where the player's civilization is
+   -2 (any) and the record's owner, as a civilization, is not taken: the
+   record placed and used, the player made of the record's civilization
+   where it is a civilization's (written to `player_civs`), and the
+   player's civilization taken where it is not negative.
+
+Then the blocks freed, a step of the progress dialog, and where fewer than
+`player_count` were placed generation's start locations make the rest:
+`map::place_start_locations(0, random_int(0xffff), -1, 0, 0)` on the
+game's generator ("What is placed" above), keeping those placed; a last
+step of the progress dialog.
+
+What the scenario places (`place_scenario_things`), which the game loop
+calls once the game has started: the map's byte at 0x210 set (a city
+made meanwhile has a replay entry of kind 0), the busy cursor and a
+progress dialog of 8 steps, its text the label's (`text_buffer_check_ptr`,
+copied to `temp_str`, `message_log_progress(0, temp_str)`); the camps; the
+colonies, the cities and the units where there are records of each, each
+after its debug string, a step of the progress dialog after each; the
+SLOC, CITY, UNIT and CLNY arrays resized to none (`scenario_resize_*`
+**[likely: so that a saved game holds none of them]**); "Building trade
+network...", each live player's automatic improvements recomputed (slots
+1 to 31, `player_recompute_auto_improvements`), then for each live player
+from slot 1 its connections (`trade_net_recompute_player_connections(slot,
+0, 0, -1)`) and the resources (`trade_net_recompute_resources(1)`); each
+city of the city list's AI production (slot 0x58, `(1)`); the cursor
+back, the byte cleared.
+
+The cities (`place_scenario_cities`): first the records named in the file
+(`use_auto_name` 0), then the others, each in the records' order **[likely:
+so that an automatic name takes none that a later record has]**; a replay
+entry of kind 0xf. Then for each BLDG record that is a great or small
+wonder or of flag bit 0 (a building that `place_scenario_city` does not
+give): the order of the CITY records shuffled anew (its block allocated
+once, unchecked), and twice through it, the first time the records of the
+building's kind (civilizations', 2, for a wonder; players', 3, for the
+others), the second time the other kind's; a great wonder stops where it
+has been built (`game_wonder_built`); a record that has the building
+(0x005f0510 / 0x005e0cc0, its building list) and whose place has a city
+(`city_at`) gives it the building (`city_add_or_remove_improvement(b, 1,
+1)`), but a small wonder only where its player (the record's, as above)
+has it in no city yet (the player's array at 0x15e8 by BLDG record, -1).
+Then a step of the progress dialog, each record's city's cultural level
+recomputed (`city_recompute_cultural_level(0, 1, 1)`) and redrawn
+(`map_view_refresh(x, y, unknown_5c)`), a step, the borders
+(`territory::recompute_borders`), each city's slot 0x38 `(1)` and redraw
+again, and a replay entry of kind 0xf.
+
+A unit (`place_scenario_unit`): with `use_civ_king`, the record's type
+becomes its player's civilization's king (RACE `king_unit`, written to the
+record); none for a type of -1. Without a strategy (`ai_strategy` -1) the
+type is drawn among it and the PRTO records from it on that are its
+strategies (`base_type` the type): a draw of their count plus one, 0 the
+type itself, n the n-th of them; with a strategy, the type where its
+`ai_strategies` has that bit (a shift by the strategy's low five bits),
+else the first record from it on that is its strategy and has the bit.
+None where that is past the PRTO records. The unit is spawned at the
+record's place (`player_spawn_unit(type, x, y, tribe, -1, 0, 0, -1)`, the
+tribe the record's owner for the barbarians', else -1), and given the
+record's custom name where it has one and the record's experience.
+
+### Testing
+
+The golden master's pacific session (#220) places colonies, cities and
+units from a map's records, the scenario session camps' units and units,
+and the scenariolist session makes the SLOC records from the tiles; all
+three run the start locations, and every new game the reveal. The
+tester's `overrides` suite runs each function in a scenario's world
+(`scen-map`, `tools/recomp/tests/map_scenario.py`): a world's map whose
+tiles have camps, tribes, victory points and the features' bits, a few
+cities on them, the scenario's RACE, PRTO, BLDG, SLOC, CLNY, CITY and
+UNIT records of each owner_type and some other, and the players, game and
+text labels the code reads. What needs the rest of the process is stubbed
+(the progress dialog, the redraws, the trade network's set-up, the
+generator's start locations), and so are the placers in their callers'
+tests, which their own tests cover.

@@ -20,6 +20,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
+#include "civ3/game/map_scenario.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
 #include "civ3/game/tile.h"
@@ -87,8 +88,6 @@ CIV3_RECOMPILED(main_screen_start_turns);
 CIV3_RECOMPILED(sound_start);
 CIV3_RECOMPILED(history_book_start);
 CIV3_RECOMPILED(message_log_start);
-CIV3_RECOMPILED(map_start_turns);
-CIV3_RECOMPILED(map_reveal);
 CIV3_RECOMPILED(main_screen_debug_start);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(cursor_busy);
@@ -713,8 +712,8 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 		}
 		if (!human_turn) {
 			if (Field<int32_t>(c.mem, globals::scenario_unknown_84c) && !multiplayer(c, depth))
-				method_at(c, depth, civ3_map_start_turns, globals::map);
-			method_at(c, depth, civ3_map_reveal, globals::map, {Field<uint8_t>(c.mem, globals::game_setup_map_visible) ? 1u : 0u});
+				direct_at<map::place_scenario_things>(c, depth, the_map(c));
+			direct_at<map::reveal>(c, depth, the_map(c), Field<uint8_t>(c.mem, globals::game_setup_map_visible) != 0);
 			if (Field<int32_t>(c.mem, globals::game_setup_debug_mode) && !multiplayer(c, depth))
 				method_at(c, depth, civ3_main_screen_debug_start, globals::main_screen);
 			method_at(c, depth, civ3_message_log_progress, globals::message_log, {1, 0});

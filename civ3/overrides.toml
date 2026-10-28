@@ -1522,6 +1522,14 @@ advisor_spy = { steam = 0x00cb6cec, gog = 0x00c94494 }
 advisor_victim = { steam = 0x00cb6cc8, gog = 0x00c94470 }
 advisor_city = { steam = 0x00cb5828, gog = 0x00c92fd0 }
 players_unknown_d90 = { steam = 0x00a76428, gog = 0x00a53c28, size = 0x20 }
+# A scenario's map (civ3/game/map_scenario.cpp): the debug strings of what
+# it places.
+str_placing_colonies = { steam = 0x0074c510, gog = 0x0072f4cc, size = 21 }
+str_placing_cities = { steam = 0x0074c4fc, gog = 0x0072f4b8, size = 19 }
+str_placing_units = { steam = 0x0074c4e8, gog = 0x0072f4a4, size = 18 }
+str_building_trade_network = { steam = 0x0074c4cc, gog = 0x0072f488, size = 27 }
+str_setting_up_tile_objects = { steam = 0x0074c56c, gog = 0x0072f528, size = 28 }
+str_place_victory_point = { steam = 0x0074c528, gog = 0x0072f4e4, size = 34 }
 
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
@@ -8383,11 +8391,6 @@ steam = 0x005355b0
 gog = 0x0052b170
 recompiled = true
 
-[map_reveal]
-steam = 0x005e2330
-gog = 0x005d3030
-recompiled = true
-
 [era_splash_show]
 steam = 0x0052d140
 gog = 0x00523080
@@ -8870,11 +8873,6 @@ recompiled = true
 [message_log_start]
 steam = 0x005632a0
 gog = 0x005574d0
-recompiled = true
-
-[map_start_turns]
-steam = 0x005e1140
-gog = 0x005d1ea0
 recompiled = true
 
 [main_screen_debug_start]
@@ -13690,3 +13688,185 @@ steam = 0x00600f60
 gog = 0x005f1240
 args = ["ecx=river-map", "river-tile-x", "river-tile-y", "river-near-x", "river-near-y"]
 level = "native"
+
+# A scenario's map at a new game (civ3/game/map_scenario.cpp, docs/re/map.md,
+# "A scenario's map"; #225): the map set up from the scenario's, its start
+# locations from the SLOC records (made from the tiles' start bits where
+# there are none), what the scenario places once the game starts (C3X's
+# Map_place_scenario_things, which the game loop calls) with its camps,
+# colonies, cities and units, and the tiles revealed (C3X's
+# Map_process_after_placing), in a scenario's world of the game's map, its
+# records and players (tools/recomp/tests/map_scenario.py). The golden
+# master's pacific, scenario and scenariolist sessions run each of them.
+[map_set_up_scenario]
+steam = 0x005e0ac0
+gog = 0x005d1840
+args = ["ecx=scen-map", "scen-count", "scen-civs"]
+globals = { map = "map-world", cursor_busy_flag = "one-of:0,0,1" }
+returns = "none"
+level = "native"
+
+[map_place_scenario_start_locations]
+steam = 0x005e0c40
+gog = 0x005d1980
+args = ["ecx=scen-map", "scen-count", "scen-civs"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[scenario_start_locations_from_tiles]
+steam = 0x005a7ae0
+gog = 0x0059a020
+args = ["ecx=scen-scenario"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_place_scenario_things]
+steam = 0x005e1140
+gog = 0x005d1ea0
+args = ["ecx=scen-map"]
+globals = { map = "map-world", cursor_busy_flag = "one-of:0,0,1" }
+returns = "none"
+level = "native"
+
+[map_place_scenario_camps]
+steam = 0x005e1480
+gog = 0x005d21e0
+args = ["ecx=scen-map"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_place_camp_units]
+steam = 0x0056ba00
+gog = 0x0055f990
+args = ["ecx=scen-barbarians", "scen-tribe", "map-x", "map-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_place_scenario_colonies]
+steam = 0x005e1650
+gog = 0x005d2370
+args = ["ecx=scen-map"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_place_scenario_colony]
+steam = 0x005e17b0
+gog = 0x005d24b0
+args = ["ecx=scen-map", "scen-player", "scen-colony"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_place_scenario_cities]
+steam = 0x005e18f0
+gog = 0x005d25f0
+args = ["ecx=scen-map"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_place_scenario_city]
+steam = 0x005e1df0
+gog = 0x005d2b20
+args = ["ecx=scen-map", "scen-player", "scen-civ", "scen-city"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[map_place_scenario_units]
+steam = 0x005e1f90
+gog = 0x005d2cc0
+args = ["ecx=scen-map"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_place_scenario_unit]
+steam = 0x005e2130
+gog = 0x005d2e40
+args = ["ecx=scen-map", "scen-player", "scen-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_reveal]
+steam = 0x005e2330
+gog = 0x005d3030
+args = ["ecx=scen-map", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# What they call: the progress dialog's start with its count of steps, the
+# map's resources' counts allocated anew, one per GOOD record, a pass over
+# the tiles by their landmasses that sets bits of their features [guess],
+# the main screen's redraw asked for [likely], the game's array per
+# landmass sized anew, the trade network's set-up (trade_net.h), the map
+# view's tiles redrawn, a SLOC record added to the scenario's, a player's
+# colony at a tile, whether a RACE record is a civilization in play (its
+# id's bit of the game's races), whether a CITY record has a building, and
+# a victory location added to the map.
+[message_log_begin_progress]
+steam = 0x005644e0
+gog = 0x00558650
+recompiled = true
+
+[map_alloc_resource_counts]
+steam = 0x00603d20
+gog = 0x005f3ea0
+recompiled = true
+
+[map_survey_tiles]
+steam = 0x005e2420
+gog = 0x005d3100
+recompiled = true
+
+[request_redraw]
+steam = 0x005799b0
+gog = 0x0056d030
+recompiled = true
+
+[game_resize_continents]
+steam = 0x00542d70
+gog = 0x00538750
+recompiled = true
+
+[trade_net_set_up]
+steam = 0x0058bf30
+gog = 0x0057f210
+recompiled = true
+
+[map_view_redraw_tiles]
+steam = 0x00585b20
+gog = 0x00578a00
+recompiled = true
+
+[scenario_add_start_location]
+steam = 0x005a7c00
+gog = 0x0059a110
+recompiled = true
+
+[player_add_colony]
+steam = 0x00572dd0
+gog = 0x00566a20
+recompiled = true
+
+[race_in_play]
+steam = 0x005446a0
+gog = 0x0053a060
+recompiled = true
+
+[biq_city_has_building]
+steam = 0x005f0510
+gog = 0x005e0cc0
+recompiled = true
+
+[map_add_victory_location]
+steam = 0x005e8590
+gog = 0x005d90e0
+recompiled = true

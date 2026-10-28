@@ -25,6 +25,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
+#include "civ3/game/map_scenario.h"
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
@@ -57,7 +58,6 @@ CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_research);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(diplomacy_screen_open);
-CIV3_RECOMPILED(map_reveal);
 CIV3_RECOMPILED(city_upgrade_type);
 CIV3_RECOMPILED(city_set_production);
 CIV3_RECOMPILED(player_tech_reachable);
@@ -355,7 +355,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		}
 	}
 	if (tech(c, t).flags() & tech_reveal_map) {
-		method_at(c, inner, civ3_map_reveal, globals::map, {1});
+		direct_at<map::reveal>(c, inner, the_map(c), true);
 		if (told()) {
 			text_param(c, inner, 0, tech(c, t).name().addr);
 			summary(c, inner, globals::str_summary_reveal_map);
