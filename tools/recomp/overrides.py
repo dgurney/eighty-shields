@@ -440,11 +440,24 @@ def runs(fn, noreturn: set[int]) -> list:
     return out
 
 
-def frame_end(fn, ov: Override, noreturn: set[int]) -> int:
+def frame_end(fn, ov: Override, noreturn: set[int], functions: dict | None = None) -> int:
     """Where the function's frame ends, by offset from its entry esp: past
     its return address and the arguments its ret pops, and those of a
-    function with dead_args, which its callers never read."""
-    return 4 + popped(fn, noreturn) + (4 * stack_args(ov.args) if ov.dead_args else 0)
+    function with dead_args, which its callers never read. One that returns
+    only through tail jumps (GOG's map_reveal) pops what their targets pop,
+    as a tail call leaves its caller's arguments where the target's are."""
+    return 4 + tail_popped(fn, noreturn, functions or {}) + (4 * stack_args(ov.args) if ov.dead_args else 0)
+
+
+def tail_popped(fn, noreturn: set[int], functions: dict) -> int:
+    """popped(), or for a function without a ret that it reaches, what the
+    functions it tail-jumps to pop, where they agree."""
+    reached = {ins.ip for ins in runs(fn, noreturn)}
+    if any(b.kind == "ret" and b.last.ip in reached for b in fn.blocks.values()):
+        return popped(fn, noreturn)
+    tails = {b.target for b in fn.blocks.values() if b.kind == "tail" and b.last.ip in reached}
+    ns = {popped(functions[t], noreturn) for t in tails if t in functions}
+    return ns.pop() if len(ns) == 1 and len(tails) == len([t for t in tails if t in functions]) else popped(fn, noreturn)
 
 
 def check_dead_args(prog: Program, overrides: dict[int, Override]):
