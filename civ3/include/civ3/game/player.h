@@ -183,7 +183,7 @@ struct PlayerLayout {
 	int32_t research_bulbs;            // 0x00f8
 	int32_t research;                  // 0x00fc, a TECH record's index, or -1
 	int32_t research_turns;            // 0x0100 [guess]
-	int32_t unknown_104;               // 0x0104
+	int32_t future_techs;              // 0x0104, the future techs learned, a part of the score (score::turn_score)
 	int16_t units_by_strategy[32];     // 0x0108, units by AI strategy; saves before minor 1 have 18
 	int16_t unknown_148[32];           // 0x0148, the same; saves before minor 1 have 18
 	int32_t unknown_188;               // 0x0188
@@ -226,9 +226,9 @@ struct PlayerLayout {
 	uint8_t arrays_allocated;         // 0x11b4, whether the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are
 	int8_t destroyed_by;               // 0x11b5, the player that ended it (players::check_elimination); -1 from the constructor
 	uint8_t pad1[2];
-	float unknown_11b8[4];             // 0x11b8
+	float score_parts[4];              // 0x11b8, the averages of the score's parts: happy citizens, content, territory, future techs
 	int32_t airbase_count;             // 0x11c8, as players_airbase_count
-	int32_t unknown_11cc[4];           // 0x11cc, [0] the score where Game::flags has 0x26000 (the Hall of Fame's)
+	int32_t victory_points[4];         // 0x11cc, [0] the victory points (the score where Game::flags has 0x26000, the Hall of Fame's), [1] flag units owed, [2] the victory locations' share of [0]
 	int32_t radar_tower_count;         // 0x11dc, as players_radar_tower_count
 	int32_t outpost_count;             // 0x11e0, as players_outpost_count
 	uint8_t unknown_11e4[32];          // 0x11e4
@@ -302,7 +302,7 @@ static_assert(offsetof(PlayerLayout, era) == 0x00f4);
 static_assert(offsetof(PlayerLayout, research_bulbs) == 0x00f8);
 static_assert(offsetof(PlayerLayout, research) == 0x00fc);
 static_assert(offsetof(PlayerLayout, research_turns) == 0x0100);
-static_assert(offsetof(PlayerLayout, unknown_104) == 0x0104);
+static_assert(offsetof(PlayerLayout, future_techs) == 0x0104);
 static_assert(offsetof(PlayerLayout, units_by_strategy) == 0x0108);
 static_assert(offsetof(PlayerLayout, unknown_148) == 0x0148);
 static_assert(offsetof(PlayerLayout, unknown_188) == 0x0188);
@@ -341,9 +341,9 @@ static_assert(offsetof(PlayerLayout, custom_gender) == 0x11ac);
 static_assert(offsetof(PlayerLayout, custom_198) == 0x11b0);
 static_assert(offsetof(PlayerLayout, arrays_allocated) == 0x11b4);
 static_assert(offsetof(PlayerLayout, destroyed_by) == 0x11b5);
-static_assert(offsetof(PlayerLayout, unknown_11b8) == 0x11b8);
+static_assert(offsetof(PlayerLayout, score_parts) == 0x11b8);
 static_assert(offsetof(PlayerLayout, airbase_count) == 0x11c8);
-static_assert(offsetof(PlayerLayout, unknown_11cc) == 0x11cc);
+static_assert(offsetof(PlayerLayout, victory_points) == 0x11cc);
 static_assert(offsetof(PlayerLayout, radar_tower_count) == 0x11dc);
 static_assert(offsetof(PlayerLayout, outpost_count) == 0x11e0);
 static_assert(offsetof(PlayerLayout, unknown_11e4) == 0x11e4);
@@ -397,13 +397,13 @@ struct Player : View<Player, PlayerLayout> {
 	CIV3_FIELDS(io, id, race, unknown_24, unknown_28, capital, difficulty, government_timer, unknown_38,
 	            golden_age_end, flags, gold_key, gold_rest, score, unknown_50, unknown_9c, government,
 	            mobilized, tiles_discovered, unknown_ac, unknown_ad, unknown_f0, era, research_bulbs, research,
-	            research_turns, unknown_104, units_by_strategy, unknown_148, unknown_188, unit_count,
+	            research_turns, future_techs, units_by_strategy, unknown_148, unknown_188, unit_count,
 	            military_unit_count, city_count, unknown_198, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
 	            embargoes, unknown_10b0, unknown_10f8, custom_leader_name, custom_leader_title,
 	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, destroyed_by,
-	            unknown_11b8, airbase_count, unknown_11cc, radar_tower_count, outpost_count, unknown_11e4, password,
+	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, unknown_11e4, password,
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
 	            unknown_14f0, unknown_1510, unknown_1530,
 	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,

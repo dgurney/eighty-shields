@@ -234,7 +234,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	if (t == tech_count(c)) {
 		p.research_bulbs() = 0;
 		p.research_turns() = 0;
-		p.unknown_104() = p.unknown_104() + 1;
+		p.future_techs() = p.future_techs() + 1;
 		return finish();
 	}
 	if (t == -1 || (tech_mask(c, t) & bit(p.id()))) return finish();
@@ -260,7 +260,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	const Game game = the_game(c);
 	if (game.turn() > 0 && (game.flags() & score_rules)) {
 		const int32_t points = game.unknown_340()[advance_points];
-		p.unknown_11cc()[0] = plus(times(tech(c, t).cost(), points), p.unknown_11cc()[0]);
+		p.victory_points()[0] = plus(times(tech(c, t).cost(), points), p.victory_points()[0]);
 		p.unknown_15b8()[2] = plus(times(tech(c, t).cost(), points), p.unknown_15b8()[2]);
 	}
 	if (tech(c, t).flags() & tech_connections)

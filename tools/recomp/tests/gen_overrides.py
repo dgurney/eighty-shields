@@ -137,6 +137,8 @@ order and register arguments as "<register>=<kind>":
 - game: the address of a game object (game.h) of random bytes, whose arrays
   by continent, tech, building and unit type point to 16 random dwords each
   (indexed by list-id);
+- history: the history (score.h) of random bytes but for its list of
+  turns, none or a few (each's next the next, the last's null);
 - trade-net, trade-city: the trade network (trade_net.h), of random bytes
   and its connections between the first four cities' ids, few of them set,
   and the address of a city (city.h) of random bytes but its id (one of
@@ -843,7 +845,7 @@ EDGES = {"string": 32, "similar-string": 16, "substring": 32, "number": len(NUMB
          "callback-or-null": 1, "object": 1, "id-slots": 1, "tile": 1, "command-line": 1, "environment": 1,
          "io-buffer": 4,
          "function-table-end": 4, "cch": 9, "world-player": 3, "bool": 2, "game": 1, "trade-net": 1,
-         "trade-city": 3} | WORLD_KINDS
+         "trade-city": 3, "history": 2} | WORLD_KINDS
 # Function tables: their numbers of entries among the edge cases (_initterm's
 # tables, of none to more than a few), and the atexit table's (which _onexit
 # grows past 32) with one with no table after them; the callbacks they hold,
@@ -860,6 +862,9 @@ CFLTCVT_TABLE = ("_cfltcvt", "_cropzeros", "_fassign", "_forcdecpt", "_positive"
 # The game object (game.h): its size, and its arrays by continent, tech,
 # building and unit type, which point to GAME_ARRAY dwords each.
 GAME_SIZE, GAME_ARRAYS, GAME_ARRAY = 0x518, range(0x4F0, 0x514, 4), 16
+# The history (score.h): its list of turns, by its first and last, and a
+# turn's size.
+HISTORY_SIZE, HISTORY_TURN_SIZE = 0x40, 0x28
 # The trade network (trade_net.h): its connections, for the first
 # TRADE_CITIES cities' ids, by two of them; a city, as far as its id and
 # owner.
@@ -3896,6 +3901,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 apart //= EDGES[k.base]
             elif k.base == "game":
                 vals[j] = game_object(rng, lay, st)
+            elif k.base == "history":
+                vals[j] = history_object(rng, lay, st, apart % EDGES[k.base] if edge else None)
+                apart //= EDGES[k.base]
             elif k.base == "trade-net":
                 vals[j] = trade_net_object(rng, lay, st)
             elif k.base == "trade-city":
@@ -4686,6 +4694,24 @@ def game_object(rng: random.Random, lay: Layout, st) -> int:
         st.write(array, rng.randbytes(4 * GAME_ARRAY))
         data[off:off + 4] = array.to_bytes(4, "little")
     a = lay.place(GAME_SIZE, 0)
+    st.write(a, bytes(data))
+    return a
+
+
+def history_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
+    """The history (history): random bytes, but for its list of turns,
+    none (edge 0) or a few of random bytes (edge 1), each the next's, the
+    last's next null."""
+    data = bytearray(rng.randbytes(HISTORY_SIZE))
+    n = (0, rng.randrange(1, 4))[edge] if edge is not None else rng.choice((0, 1, 2, 3))
+    turns = [lay.place(HISTORY_TURN_SIZE, 0) for _ in range(n)]
+    for i, t in enumerate(turns):
+        turn = bytearray(rng.randbytes(HISTORY_TURN_SIZE))
+        turn[4:8] = (turns[i + 1] if i + 1 < n else 0).to_bytes(4, "little")
+        st.write(t, bytes(turn))
+    data[0x24:0x28] = (turns[0] if turns else 0).to_bytes(4, "little")
+    data[0x28:0x2c] = (turns[-1] if turns else 0).to_bytes(4, "little")
+    a = lay.place(HISTORY_SIZE, 0)
     st.write(a, bytes(data))
     return a
 

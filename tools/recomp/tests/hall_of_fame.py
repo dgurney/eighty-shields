@@ -131,7 +131,7 @@ HALL_SIZE, HALL_LISTS, NODE_SIZE, NODE_NEXT = 0x2544, (0x252C, 0x2538), 0x11C, 0
 # the originals read them at.
 PLAYER_SIZE = 0x20E4
 PLAYER = {"race": (0x20, "players_race"), "difficulty": (0x30, "players_difficulty"),
-          "score": (0x4C, "players_score"), "victory_points": (0x11CC, "players_unknown_11cc")}
+          "score": (0x4C, "players_score"), "victory_points": (0x11CC, "players_victory_points")}
 LEADERS = [b"Attila", b"Julius Caesar", b"", b"a  b ", b"\xe9l\xe8ve"]
 
 KINDS = {"hof-record": len(RECORD_EDGES), "hof-record-global": len(RECORD_EDGES), "hof-file": len(FILE_EDGES),

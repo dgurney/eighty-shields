@@ -225,7 +225,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.race() = race;
 	p.unknown_24() = 0;
 	p.unknown_28() = 0;
-	for (uint32_t k = 0; k < 4; ++k) p.unknown_11cc()[k] = 0;
+	for (uint32_t k = 0; k < 4; ++k) p.victory_points()[k] = 0;
 	for (uint32_t k = 0; k < 4; ++k) p.unknown_15b8()[k] = 0;
 	p.capital_loss_turns() = 0;
 	p.capital_taker() = -1;
@@ -271,7 +271,7 @@ void start(Cpu& c, Player p, int32_t race) {
 		p.research_turns() = 0;
 	}
 	p.research_turns() = 0;
-	p.unknown_104() = 0;
+	p.future_techs() = 0;
 	p.luxury_rate() = 0;
 	direct<recompute_economy>(c, p);
 	p.science_rate() = start_rate;

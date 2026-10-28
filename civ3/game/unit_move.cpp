@@ -293,7 +293,7 @@ void flag_home(Cpu& c, const Unit& u) {
 	                   of_player<int32_t>(c, civ3::globals::players_gold_key, owner)),
 	              game.unknown_36c()));
 	const int32_t score = game.unknown_340()[10];
-	of_player<int32_t>(c, civ3::globals::players_unknown_11cc, u.owner()) += score;
+	of_player<int32_t>(c, civ3::globals::players_victory_points, u.owner()) += score;
 	of_player<int32_t>(c, civ3::globals::players_unknown_11d8, u.owner()) += score;
 	if (Field<int32_t>(c.mem, civ3::globals::game_setup_respawn_flag) == 1) {
 		const int16_t type = u.captive_type();

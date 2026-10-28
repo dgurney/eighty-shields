@@ -760,7 +760,7 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         count = rng.choice((0, 1, 1, 1, 2, 6))
         w32(st, at + PLAYER_CITY_COUNT, count)
         w32(st, places["players_city_count"] + PLAYER_SIZE * k, count)
-        w32(st, places["players_unknown_11cc"] + 4 + PLAYER_SIZE * k, rng.choice((0, 0, 1)))
+        w32(st, places["players_victory_points"] + 4 + PLAYER_SIZE * k, rng.choice((0, 0, 1)))
 
     # The city list with room, its free slots on its free list; the cities'
     # names, grace, timers (the vector of none, of fewer than the buildings,

@@ -495,7 +495,7 @@ void civ3::hall_of_fame::scores_write(Cpu& c, HallOfFame, int32_t victory, int32
 	put(c, buffer, name);
 	int32_t score;
 	if (the_game(c).flags() & victory_point_flags) {
-		score = p.unknown_11cc()[0];
+		score = p.victory_points()[0];
 	} else {
 		rc::fpush(c, static_cast<double>(p.score().get()));
 		score = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));

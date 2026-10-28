@@ -24,6 +24,7 @@
 #include "civ3/game/new_game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
+#include "civ3/game/score.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
@@ -44,8 +45,6 @@ CIV3_RECOMPILED(game_ai_diplomacy);
 CIV3_RECOMPILED(history_book_show);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);
 CIV3_RECOMPILED(player_has_wonder);
-CIV3_RECOMPILED(game_update_score_averages);
-CIV3_RECOMPILED(history_record_turn);
 CIV3_RECOMPILED(unit_art_refresh);
 CIV3_RECOMPILED(interface_update);
 CIV3_RECOMPILED(get_popup_form);
@@ -308,9 +307,9 @@ void interturn(rc::Cpu& c) {
 	import_at(c, depth, imports::OutputDebugStringA, {globals::str_city_net_update});
 	method_at(c, depth, civ3_trade_net_recompute_city_connections, globals::trade_net, {1});
 	direct_at<power_ranking>(c, depth, game);
-	method_at(c, depth, civ3_game_update_score_averages, globals::game);
+	direct_at<score::update_averages>(c, depth, game);
 	game.turn() = game.turn() + 1;
-	method_at(c, depth, civ3_history_record_turn, globals::history);
+	direct_at<history::record_turn>(c, depth, History{c.mem, globals::history});
 	method_at(c, depth, civ3_message_log_refresh, globals::message_log);
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 	method_at(c, depth, civ3_unit_art_refresh, globals::map_directions);
@@ -692,7 +691,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			method_at(c, depth, civ3_main_screen_start_turns, globals::main_screen);
 			method_at(c, depth, civ3_sound_start, globals::sound_player, {0x12c, 0x91, 1});
 		}
-		if (!human_turn) method_at(c, depth, civ3_history_record_turn, globals::history);
+		if (!human_turn) direct_at<history::record_turn>(c, depth, History{c.mem, globals::history});
 		method_at(c, depth, civ3_history_book_start, globals::history_book);
 		if (!multiplayer(c, depth)) {
 			const Map map = the_map(c);

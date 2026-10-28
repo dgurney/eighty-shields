@@ -751,7 +751,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 		if (building(c, b).characteristics() & Building::wonder) {
 			if (the_game(c).flags() & rules_wonder_score) {
 				const int32_t multiplier = the_game(c).unknown_340()[5];
-				Field<int32_t> score = owner_field<int32_t>(c, city, globals::players_unknown_11cc);
+				Field<int32_t> score = owner_field<int32_t>(c, city, globals::players_victory_points);
 				score = plus(times(building(c, b).cost(), multiplier), score);
 				Field<int32_t> score_too = owner_field<int32_t>(c, city, globals::players_unknown_15b8);
 				score_too = plus(times(building(c, b).cost(), multiplier), score_too);

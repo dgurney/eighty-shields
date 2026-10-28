@@ -438,7 +438,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 	}
 	const Game game = the_game(c);
 	if (game.flags() & score_games) {
-		p.unknown_11cc()[0] += times(game.unknown_340()[city_points], city.population().size());
+		p.victory_points()[0] += times(game.unknown_340()[city_points], city.population().size());
 		p.unknown_15b8()[3] += times(game.unknown_340()[city_points], city.population().size());
 	}
 	// All of the gold of a last city, else a share by its level, twice that

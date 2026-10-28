@@ -483,7 +483,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 			direct_at<add_or_remove_improvement>(c, depth, city, b, 1u, 0u);
 			break;
 		}
-		if ((the_game(c).flags() & flag_games) && of_player<int32_t>(c, globals::players_unknown_11cc + 4, owner) != 0)
+		if ((the_game(c).flags() & flag_games) && of_player<int32_t>(c, globals::players_victory_points + 4, owner) != 0)
 			spawn(c, depth, p, Field<uint32_t>(c.mem, globals::scenario_flag_unit), x, y);
 	}
 	if (recompute_borders) direct_at<territory::recompute_borders>(c, depth, map);

@@ -56,7 +56,7 @@ at 0x1cd0 and 0x1ed0; the hash table (0, 0, 0, its vtable, 0x1f); the
 base's vtable and the FOURCC "LEAD" (from "lead", `MMIO_TOUPPER`); the ring
 again with `changed` 1; bit 0 of `unknown_15d0` cleared, all its other
 bits kept; the 16 array pointers 0; `arrays_allocated` 0, `destroyed_by`
--1, `unknown_11b8` 0, `unknown_130c` and `password[0]` 0, `capital_loss_turns` 0,
+-1, `score_parts` 0, `unknown_130c` and `password[0]` 0, `capital_loss_turns` 0,
 `capital_taker` -1; and for each other player the bytes of the byte arrays
 0, the int arrays -1 and the two later lists emptied (their nodes deleted
 through their vtables, though there are none yet). Everything else it
@@ -117,14 +117,15 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_10b0` | 0x10b0 | int32[9][2] | copied from a dialog's list, the rest's second dwords zeroed (0x00420dfe) |
 | `custom_leader_name` to `custom_198` | 0x10fc | 0xb8 bytes | the custom leader and civilization, copied as 0x2e dwords from the new game's screen (0x005ae026; NewGame's `leader_name` to `unknown_198`); 0x004fed49 formats it as a name. The leader's title of a player takes `custom_gender` (0x11ac) where `custom_leader_name` (0x10fc, 0x20 bytes) is set, else its civilization's `leader_gender` (`player_leader_gender`, 0x00566280); its noun and adjective are `custom_noun` (0x115c) and `custom_adjective` (0x1184, 0x28 bytes each) where set, else its civilization's (RACE vtable slots 0x18 and 0x08; `player_civ_noun` and `player_civ_adjective`, which the capture of a city inlines). `custom_leader_title` (0x111c, 0x18 bytes) and `custom_formal_name` (0x1134, 0x28 bytes) by their place in NewGame |
 | `arrays_allocated` | 0x11b4 | uint8 | the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are allocated: their allocation sets it, their release clears it, and the record has them only with it set |
-| `unknown_11b8` | 0x11b8 | float[4] | `fld` at 0x00551ba8 to 0x00551f55 |
+| `score_parts` | 0x11b8 | float[4] | the averages of the score's parts ("The score"): happy citizens, content ones, territory, future techs; `fld` at 0x00551ba8 to 0x00551f55, the score's view |
+| `victory_points` | 0x11cc | int32[4] | [0] the victory points, which the victory point limit and, with `Game::flags` 0x26000, the Hall of Fame take; [1] the flag units a player is owed; [2] the victory locations' share of [0] ("The score") |
 | `password` | 0x1204 | char | compared with an entered text (0x004fe9da), "MP_RETRIEVE_PASSWORD" **[guess: its length, to 0x1307]** |
 | `next_city_name` | 0x1308 | int32 | the index in its civilization's list of city names that its next city's name starts from: the next name (0x00571f80) reads it and leaves it after the name it gave, modulo the list's count (`docs/re/cities.md`, "Founding a city") |
 | `unknown_1330`, `unknown_13b0`, `unknown_1430`, `unknown_1530` | | int32[32] each | -1 from the constructor |
 | `unknown_11e4`, `unknown_130d`, `unknown_14b0` to `unknown_1510` | | uint8[32] each | 0 from the constructor |
 | `record_version` | 0x15b0 | int32 | the record's: the write sets 4; the read sets 0 and then reads it with the block (only the current format's has it) |
 | `cities_lost` | 0x15b4 | int32 | the cities others took from it, razed or destroyed: a capture adds one before it checks the player's end (`docs/re/cities.md`, "Taking a city"), which in a game of elimination (`Game::flags` 0x400) comes at the game's `unknown_340[0]` of them; the block's last field |
-| `unknown_15b8` to `unknown_15d8` | 0x15b8 | int32 ×9 | after the block in the record, by version; `unknown_15b8[3]` (0x15c4) adds a score's points as `unknown_11cc[0]` does for each city taken (the capture's `unknown_340[8]` times its citizens, where `Game::flags` has 0x26000) |
+| `unknown_15b8` to `unknown_15d8` | 0x15b8 | int32 ×9 | after the block in the record, by version; `unknown_15b8[3]` (0x15c4) adds a score's points as `victory_points[0]` does for each city taken (the capture's `unknown_340[8]` times its citizens, where `Game::flags` has 0x26000) |
 | `capital_loss_turns`, `capital_taker` | 0x15c8, 0x15cc | int32 | the change of owner of its capital sets them to 1 and to the taker's id (0 and -1 from the constructor; saved from version 2); `player_update_cities_and_units` (Steam 0x0056c120 / GOG 0x00560050) takes 1 off the first where it is above 0, after its cities' turns, so its cities' culture flips are 1.4 times as likely in its first turn after the loss (`player_capital_loss_turns`, `docs/re/cities.md`, "The culture flip") |
 | `building_counts` | 0x15dc | int16* | by BLDG record: Palace 1, Barracks 13, ... |
 | `unknown_15e0`, `unknown_15e4` | 0x15e0 | int16* | by BLDG record |
@@ -1138,7 +1139,7 @@ below the entry esp, constructed and destroyed whatever happens.
   picture.
 - `player_after_new_tech`, `player_recompute_auto_improvements`; under
   Game::flags 0x26000 after turn 0, the tech's cost × the game's points of
-  an advance (`Game::unknown_340[7]`) added to `unknown_11cc[0]` and to
+  an advance (`Game::unknown_340[7]`) added to `victory_points[0]` and to
   `unknown_15b8[2]`; TECH flags 0x2000 or 0x4000, the trade network's city
   connections (0x0058abd0); the first GOOD whose `required_tech` it is, the
   player's connections and resources (`silent` passed on) and its cities'
@@ -1506,7 +1507,7 @@ it places with its civilization (`race`); the multiplayer start
    no landmass (0x00573f90 / 0x00567b90 with 0, which sets
    `landmass_count` and allocates the five arrays at 0x1600 to 0x1610 of
    that many dwords, none for 0).
-2. `race` set; `unknown_24`, `unknown_28`, `unknown_11cc` and
+2. `race` set; `unknown_24`, `unknown_28`, `victory_points` and
    `unknown_15b8` cleared, `capital_loss_turns` 0, `capital_taker` -1, the
    low word of `unknown_188` 0 (a 16-bit write); then `player_set_capital(0)`.
 3. Its culture's fields cleared but `unknown_28`, which becomes its id, as
@@ -1524,7 +1525,7 @@ it places with its civilization (`race`); the multiplayer start
    `starting_treasury`, the scenario's `default_government` and that
    difficulty of the game's or the RULE's.
 5. `era` 0, `research` -1 (with its bulbs and turns cleared where it was
-   set), `research_turns` and `unknown_104` 0; the luxury rate 0, the
+   set), `research_turns` and `future_techs` 0; the luxury rate 0, the
    science rate 5 and the tax rate 5, each followed by
    `player_recompute_economy`.
 6. Its units removed (`unit_despawn` with all its arguments 0), then its
@@ -1831,6 +1832,37 @@ branches named; others, such as an AI's golden age from a battle, the
 scientific civilisation's free tech for the screen player, or a revolution
 refused for want of governments, are not reached.
 
+## The score
+
+A player's `score` (player+0x4c, a float) is the average over the turns of
+its score of the turn, and `score_parts` (+0x11b8) the averages of that
+score's four parts; the turn limit's winner, retirement's and a player's
+end take the highest score, and the Hall of Fame keeps it truncated. The
+functions are in `civ3/game/score.cpp` (#229), `native`, the same in both
+releases:
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `score::turn_score(player, happy, content, territory, future_techs)` | 0x005428e0 / 0x005382b0, stdcall (its callers' ecx, the game, is not read) | (`Game::difficulty` + 1) × (each city of the player's (its owner's byte against the whole index): its citizens (city+0x138) less those `city_citizens_in_state` counts resisting (3) and unhappy (2), plus the happy (0) again; plus each tile of the map (`tile_count`'s word) that is land or a lake (terrain type 0xb) and whose territory is the player's; plus its `future_techs` (+0x104), the future techs it has learned), in 32 bits. Each part asked for (a pointer not null) is cleared first, then gets the happy citizens, the content and specialists (the citizens less the three counts), the tiles, and the future techs; the victory status's score (0x00551810) shows them |
+| `score::update_averages()` | 0x00542ab0 / 0x00538480, thiscall on the game | for players 1 to `Game::unknown_144`: on turn 0 the score and its parts as they are, else `(average × turn + value) / (turn + 1)` on the x87 (one load of the turn and of turn + 1 for the five), stored as floats. Then with `Game::flags` 0x2000 each victory location of the list (0x00a755f0 / 0x00a52df0; x and y at +0x24 and +0x28, its holder the word at +0x2c, written as a dword): where `count_units_at(x, y, 6, -1, is_water, -1)` finds none it loses its holder; else `occupier_at(x, y, -1, 1)` holds it, but for the barbarians (0), who lose it; a change adds the replay's entries 0xc (lost, the old holder) and 0xb (taken), and the holder's `victory_points[0]` and `[2]` (+0x11cc, +0x11d4) gain the game's `unknown_340[9]` (+0x364, the points of a location a turn) |
+| `score::culture_to_win()` | 0x00542860 / 0x00538230, thiscall on the game | `unknown_340[2]` (+0x348, the culture of a civilization's win) where the GAME has `unknown_1a72`; else `_ftol((width + height) × (that × 0.01f) × -0.5f)` subtracted from 499, truncated to thousands, from 5000 to 500000 (GOG adds the width to the height, which changes nothing) |
+| `history::record_turn()` | 0x0054ca10 / 0x00542230, thiscall on the history | `rank_cities`, then `add_turn` (GOG tail-jumps) |
+| `history::rank_cities()` | 0x0054ca30 / 0x00542240 | the history's five `top_cities`: each city of the list goes before the first listed city whose culture of its owner (city+0x140) it exceeds, the others moving down, or into the first empty slot; a listed id whose city is gone reads the object at 0 |
+| `history::add_turn()` | 0x0054c840 / 0x00542060 | the turn's date on its frame (`date_set_turn`), and the players in the game but the barbarians counted, where the victories go to alliances an alliance once (its first player; counts by alliance on the frame, indexed by the scenario's alliances unchecked): their indices' bits or'ed into `players`, `turn_count` + 1, and a turn (`new 0x28`, `construct_turn(turn, year or 1 for 0, count)`) appended to the list |
+| `history::construct_turn(turn, year, count)` | 0x0054c540 / 0x00541d80, thiscall | the vtable (0x0068a5e4 / 0x0066d4fc), its arrays of `count` dwords (`new`): the players' indices, `unknown_28`, scores (`_ftol`), cultures and, with `Game::flags` 0x26000, victory points; an alliance's later members add theirs to its first's entry |
+
+The history (Steam 0x00b5b460, GOG 0x00b38c60, `History` in
+`civ3/include/civ3/game/score.h`) is the saved game's HIST record. What
+reads its turns is the end of the game's interface: the victory status
+screen (0x005509c0) takes the first and last turns' turn and year, the
+histograph (0x005525e0, which it and the replay's screen draw) walks the
+turns, and the score's view (0x00551810) the players' bits. What reads
+`top_cities` is not known **[guess: the demographics' Top 5 Cities]**.
+
+Every session runs the averages and the history's turn; the victory
+locations' points run in the alliancelimit and alliancevp sessions, whose
+scenario's rules have 0x2000.
+
 ## What ends a game
 
 After each turn the game loop calls the victory check (`game_check_victory`,
@@ -1842,7 +1874,7 @@ kind is set yet:
 
 | Kind | Rule | Set by | What |
 |---|---|---|---|
-| 8 | 0x26000 | the check | a player's victory points (`unknown_11cc[0]`, player+0x11cc), or an alliance's sum, at the victory point limit (`Game+0x268`) |
+| 8 | 0x26000 | the check | a player's victory points (`victory_points[0]`, player+0x11cc), or an alliance's sum, at the victory point limit (`Game+0x268`) |
 | 1 | 0x8 | the check, and a player's end ("A player's end") | one player (`player_bits` of two, with the barbarians), or one alliance, left; the person's end |
 | 4 | 0x2 | the check | each of a player's `spaceship_parts` at the RULE's count |
 | 7 | 0x10000 | the check | every great wonder (BLDG `characteristics` bit 2) built (`game_wonder_built`, `Game+0x4fc`'s byte); the highest score, or an alliance's |

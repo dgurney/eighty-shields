@@ -965,7 +965,7 @@ which an empty list leaves alone. Then:
   capital (`player_set_capital`) and gets the first building that is the
   centre of an empire (BLDG flag 1: `city_add_or_remove_improvement(b, 1,
   0)`, the palace); in a flag game (`Game::flags` 0x24000), where the
-  owner is owed a flag unit (`unknown_11cc[1]`, which a flag sent home to a
+  owner is owed a flag unit (`victory_points[1]`, which a flag sent home to a
   player without cities counts, `players::spawn_at_capital`), the RULE's
   flag unit there (`player_spawn_unit`), without the debt paid;
 - with `recompute_borders`, the borders (`territory_recompute_borders`);
@@ -1234,7 +1234,7 @@ list has) and the network forgets its messages (`mp_forget_city`).
 - `involuntary` (by force): where neither is the barbarians and the loser
   is another, its relation 13 with the taker goes up by 0x10 and 14 is
   set to its own plus 0x10 (`player_set_relation`); in a game whose flags
-  have 0x26000 the taker's `unknown_11cc[0]` and `unknown_15b8[3]` add
+  have 0x26000 the taker's `victory_points[0]` and `unknown_15b8[3]` add
   the game's `unknown_340[8]` per citizen. The gold: all of the loser's
   for its last city, else its gold divided by its city count, halved for a
   town and three quarters for a city (rounded to 0, `city_size_level`
