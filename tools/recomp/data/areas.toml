@@ -163,9 +163,10 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 title = "players"
 issue = 108
 entries = ["player_*"]
-# The player's and its base's (docs/re/players.md).
-vtables.steam = [[0x00689c24, 43], [0x00689d1c, 41]]
-vtables.gog = [[0x0066cb38, 43], [0x0066cc30, 41]]
+# The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's
+# (docs/re/players.md).
+vtables.steam = [[0x00689c24, 7], [0x00689c44, 13], [0x00689c80, 20], [0x00689d1c, 41]]
+vtables.gog = [[0x0066cb38, 7], [0x0066cb58, 13], [0x0066cb94, 20], [0x0066cc30, 41]]
 # The player's queries (#114).
 steam = [0x0056d5a0, 0x0056d5e0, 0x005667e0, 0x00566930, 0x005666f0, 0x004af030]
 gog = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8350]
@@ -174,9 +175,10 @@ gog = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8350]
 title = "cities and their turn"
 issue = 108
 entries = ["city_*"]
-# The city's and its base's (docs/re/cities.md).
-vtables.steam = [[0x0068ad5c, 28], [0x006860c0, 28]]
-vtables.gog = [[0x0066dc78, 28], [0x00668fa8, 28]]
+# The city's, but the AI's slots 0x3c and 0x58, and its base's
+# (docs/re/cities.md).
+vtables.steam = [[0x0068ad5c, 15], [0x0068ad9c, 6], [0x0068adb8, 5], [0x006860c0, 28]]
+vtables.gog = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
 # The city's queries (#119), and its turn (#111): yields, corruption and
 # happiness, pollution and culture, production and growth, and the
 # production phase.
@@ -303,3 +305,16 @@ entries = ["espionage_start", "espionage_carry_out", "player_choose_espionage", 
 title = "territory and visibility"
 issue = 171
 entries = ["territory_*", "sight_*"]
+
+# The AI (#211): the units' dispatcher and move functions, the cities'
+# production choice, the city sites, the player's evaluations of a
+# government and of a war, and the AI's slots of the city's vtable (0x3c,
+# the job for a worker; 0x58, the production choice) and the player's
+# (0x1c, 0x54 and 0x58), which the cities' and players' spans leave out.
+[subsystems.ai]
+title = "the AI"
+issue = 211
+entries = ["unit_ai_dispatch", "city_ai_choose_production", "game_city_site_ok", "player_ai_government_value",
+           "player_ai_choose_war"]
+vtables.steam = [[0x0068ad98, 1], [0x0068adb4, 1], [0x00689c40, 1], [0x00689c78, 2]]
+vtables.gog = [[0x0066dcb4, 1], [0x0066dcd0, 1], [0x0066cb54, 1], [0x0066cb8c, 2]]
