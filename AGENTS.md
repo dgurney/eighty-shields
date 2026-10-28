@@ -68,7 +68,8 @@ On Windows, from a Developer PowerShell for VS: `cmake --preset windows
 `game_steam`/`game_gog` as junctions.
 On a Mac with Xcode, `./run.sh --ipad` builds the iPadOS app (`ipad` preset,
 `build-ipad`), installs it on the connected iPad and runs it with its output
-here; `--ipad-sim` uses the simulator (README, "iPad").
+here; `--ipad-sim` uses the simulator, and `./deploy-ipad.sh` only builds
+and installs (README, "iPad").
 The two releases are different builds with different addresses (`docs/re/gog.md`):
 a build is for the release of its `CIV3_DIR`, and platform code must work for
 both. Configure reruns the recompiler when `tools/recomp/*.py`, its metadata or

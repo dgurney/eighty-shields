@@ -151,8 +151,9 @@ on smaller iPads). A tap is a left click; a hardware keyboard,
 mouse or trackpad works as on a computer (a two-finger click is a right click).
 
 ```sh
-./run.sh --ipad       # build, install on the connected iPad, run with its output here
-./run.sh --ipad-sim   # the same in Xcode's iPad simulator
+./deploy-ipad.sh      # build, install on the connected iPad (start it from the home screen)
+./run.sh --ipad       # the same, then run it with its output here
+./run.sh --ipad-sim   # the same in Xcode's iPad simulator (deploy-ipad.sh --sim installs only)
 # or by hand:
 cmake --preset ipad -DCIV3_DIR=$PWD/game_gog && ninja -C build-ipad app   # build-ipad/Civ3Remaster.app
 ```
