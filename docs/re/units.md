@@ -1451,17 +1451,18 @@ the source's comments give the order of their choices.
 - **The captive's victory location** in Reverse Capture the Flag
   (0x004514a0 / 0x0044f400), which the captive's way home and the naval
   transports take: the nearest of its landmass by path that its owner may
-  enter, else the first of all by the length the last search left.
+  enter, else the first of all by the length the last search left (see
+  below).
 
-What the rewrite keeps of the original's quirks: the captive's victory
-location's second pass, which compares the stale length of the last path
-searched (a local never set where none ran); the airdrop value's count of
-unoccupied neighbours, which asks whether the dropped tile, not the
-neighbour, is on the map; and the naval transport's port search, which
-asks whether a captive is on the tile its last tile search ended on (the
-frame's slots for it, 0x3c and 0x34 below the entry esp in Steam, 0x18 and
-0xc in GOG, where GOG's captive search also leaves its nearest distance and
-the capital's landmass).
+What the rewrite keeps of the original's quirks: the airdrop value's count
+of unoccupied neighbours, which asks whether the dropped tile, not the
+neighbour, is on the map. Two of the game's bugs read locals that may
+never have been set, which the rewrite takes as nothing found: the
+captive's victory location's second pass compares the length of the last
+path searched, and the naval transport's port search asks whether a
+captive is on the tile its last search of the map ended on (it means the
+port city's). Where no search ran, the original reads what the frame
+held, which differs between the releases' builds.
 
 ## The terraformers
 

@@ -474,7 +474,8 @@ void ai_air_transport(Cpu& c, Unit u) {
 // landmass by the path's length (under 9999), the first of the nearest.
 // Where none of its landmass has a path, it takes the first of all such
 // places with a length under 9999 by the path's length that the last
-// search left (a stale local where none ran), not searching again.
+// search left, not searching again: the game's, which reads a local never
+// set where no search ran, which the rewrite takes as none found.
 //
 // The path's length is the original's local 0xc below the entry esp.
 civ3::MapBuilding ai_captive_home(Cpu& c, Unit u) {
@@ -495,21 +496,23 @@ civ3::MapBuilding ai_captive_home(Cpu& c, Unit u) {
 		return holder == u.owner() && direct_at<map::count_units_at>(c, depth, b.x(), b.y(), 3, 1, -1, -1) <= 1;
 	};
 	int32_t nearest = 9999;
+	bool searched = false;
 	civ3::MapBuilding found{c.mem, 0};
 	for (int32_t id = 0; id <= places.last(); ++id) {
 		const civ3::MapBuilding b{c.mem, places.object(id)};
 		if (!b || direct_at<map::tile_at>(c, depth, b.x(), b.y()).landmass_of(c) != land || !may_enter(b)) continue;
 		if (u.x() == b.x() && u.y() == b.y()) continue;
-		if (direct_at<trade_net::set_unit_path>(c, depth, civ3::TradeNet(c, globals::trade_net), u.x(), u.y(), b.x(), b.y(), u,
-		                                        u.owner(), 1u, length) > 0 &&
-		    Field<int32_t>(c.mem, length.addr) < nearest)
-			nearest = Field<int32_t>(c.mem, length.addr), found = b;
+		const int32_t direction = direct_at<trade_net::set_unit_path>(c, depth, civ3::TradeNet(c, globals::trade_net), u.x(), u.y(),
+		                                                              b.x(), b.y(), u, u.owner(), 1u, length);
+		searched = true;
+		if (direction > 0 && Field<int32_t>(c.mem, length.addr) < nearest) nearest = Field<int32_t>(c.mem, length.addr), found = b;
 	}
-	if (found) return found;
+	if (found || !searched) return found;
+	const int32_t last = Field<int32_t>(c.mem, length.addr);
 	for (int32_t id = 0; id <= places.last(); ++id) {
 		const civ3::MapBuilding b{c.mem, places.object(id)};
 		if (!b || !may_enter(b) || (u.x() == b.x() && u.y() == b.y())) continue;
-		if (Field<int32_t>(c.mem, length.addr) < nearest) nearest = Field<int32_t>(c.mem, length.addr), found = b;
+		if (last < nearest) nearest = last, found = b;
 	}
 	return found;
 }
@@ -1563,18 +1566,18 @@ void ai_naval_power(Cpu& c, Unit u) {
 // and heads for its owner's coastal city by landmass (where its owner has
 // no more than one transport, one where it is) with no other transport
 // (kind 0xa), by the path plus 100 over its owner's cities on the landmass, a
-// quarter where a captive is in a city and the tile the last search ended
-// on holds one (a stale tile), twice where its connected city is not the
+// quarter where a captive is in a city and the tile its last search of the
+// map ended on this turn holds one (the game's bug: it means the city's,
+// and reads a local never set where no search ran, which the rewrite takes
+// as no tile), twice where its connected city is not the
 // capital's and twice off the capital's landmass, staying where that is
 // where it is; then as the naval power units do; then the same search
 // without the count of transports and the captive. Else it waits.
 //
-// The offsets are the original's locals below the entry esp: the tile
-// searches' coordinates 0x3c and 0x34 (GOG's 0x18 and 0xc, read stale,
-// where GOG's captive search also leaves its nearest and the capital's
-// landmass), the sea's direction
-// and sea 0x30 and 0x24, the paths' length 0x5c, and the walks' next units
-// 0x34, 0x44 and 0x48; neighbor_offset's at 4 and 8, or 0x20 and 0x1c.
+// The offsets are the original's locals below the entry esp: the sea's
+// direction and sea 0x30 and 0x24, the paths' length 0x5c, and the walks'
+// next units 0x34, 0x44 and 0x48; neighbor_offset's at 4 and 8, or 0x20
+// and 0x1c.
 void ai_naval_transport(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x70;
 	constexpr const char* fn = "unit_ai_naval_transport";
@@ -1584,7 +1587,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 	const IdList cities = the_city_list(c);
 	const TileUnits list = the_tile_units(c);
 	const Player owner = player_at(u.owner(), c);
-	const gaddr<int32_t> sx(c.esp - off(0x3c, 0x18)), sy(c.esp - off(0x34, 0xc)), index(c.esp - 0x44), dir(c.esp - 0x30), sea_of(c.esp - 0x24),
+	const gaddr<int32_t> dir(c.esp - 0x30), sea_of(c.esp - 0x24),
 	    length(c.esp - 0x5c), ndx(c.esp - 0x20), ndy(c.esp - 0x1c);
 	const auto F = [&](gaddr<int32_t> a) { return Field<int32_t>(c.mem, a.addr); };
 	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::unknown_34));
@@ -1627,14 +1630,18 @@ void ai_naval_transport(Cpu& c, Unit u) {
 		return direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(t.call_virtual(c, Tile::get_unit)), next);
 	};
 	const auto tile_count = [&] { return int32_t{Field<uint16_t>(c.mem, map.addr + offsetof(Map::Layout, tile_count))}; };
-	// The map's tiles by index, their coordinates kept in the frame as the
-	// code finds them, given as it cuts them to 16 bits.
+	// The last tile a search of the map visited this turn, which the port
+	// search asks after (none where no search ran).
+	bool scanned = false;
+	int32_t last_x = 0, last_y = 0;
+	// The map's tiles by index, cut to 16 bits as the code keeps them.
 	const auto each_tile = [&](auto&& visit) {
-		for (Field<int32_t>(c.mem, index.addr) = 0; F(index) < tile_count(); Field<int32_t>(c.mem, index.addr) = plus(F(index), 1)) {
+		for (int32_t i = 0; i < tile_count(); ++i) {
 			const int32_t half = map.width() >> 1;
-			Field<int32_t>(c.mem, sy.addr) = quotient(c, F(index) & 0xFFFF, half, fn);
-			Field<int32_t>(c.mem, sx.addr) = plus(F(sy) & 1, times((F(index) & 0xFFFF) % half, 2));
-			visit(F(sx) & 0xFFFF, F(sy) & 0xFFFF);
+			const int32_t y = quotient(c, i & 0xFFFF, half, fn);
+			const int32_t x = plus(y & 1, times((i & 0xFFFF) % half, 2));
+			scanned = true, last_x = x & 0xFFFF, last_y = y;
+			visit(x & 0xFFFF, y & 0xFFFF);
 		}
 	};
 	// Whether (x, y) is a coast of its sea where it may drop its passengers.
@@ -1725,14 +1732,9 @@ void ai_naval_transport(Cpu& c, Unit u) {
 				}
 			} else if (minus(static_cast<int32_t>(method_at(c, depth, civ3_unit_capacity, u.addr)), static_cast<int32_t>(method_at(c, depth, civ3_unit_carried_count, u.addr))) >= 0 &&
 			           minus(static_cast<int32_t>(method_at(c, depth, civ3_unit_capacity, u.addr)), static_cast<int32_t>(method_at(c, depth, civ3_unit_carried_count, u.addr))) > 0) {
-				// Its nearest and the capital's landmass stay in the frame, where
-				// GOG's later read of the stale tile finds them.
-				Field<int32_t> nearest(c.mem, c.esp - off(0x14, 0x18));
-				nearest = 7;
-				int32_t tx = -1, ty = -1;
+				int32_t nearest = 7, tx = -1, ty = -1;
 				const City capital{c.mem, cities.object(others<int32_t>(c, globals::players_capital, u.owner()))};
 				const int16_t land = land_of(capital.x(), capital.y());
-				Field<int32_t>(c.mem, c.esp - 0xc) = land;
 				if (count_with(0x15, u.owner(), -1, -1) > 0 && land_of(u.x(), u.y()) != land) {
 					clear_target();
 					fortify();
@@ -1928,11 +1930,11 @@ void ai_naval_transport(Cpu& c, Unit u) {
 				if (path(city.x(), city.y(), 1u, length) <= 0) continue;
 				const int32_t count = Field<int32_t>(c.mem, others<uint32_t>(c, globals::players_cities_on_landmass, u.owner()) + u32(k) * 4);
 				Field<int32_t>(c.mem, length.addr) = plus(F(length), 100 / (count < 1 ? 1 : count));
-				// The stale tile, its y cut to 16 bits by GOG's code only.
-				const int32_t stale_x = F(sx) & 0xFFFF, stale_y = release_is_gog ? F(sy) & 0xFFFF : F(sy);
-				if (first && captives && direct_at<map::in_bounds>(c, depth, map, stale_x, stale_y)) {
+				// The game's: the tile asked after is the last search's, not the
+				// city's.
+				if (first && captives && scanned && direct_at<map::in_bounds>(c, depth, map, last_x, last_y)) {
 					const gaddr<int32_t> next(c.esp - 0x44);
-					walk(first_unit(direct_at<map::tile>(c, depth, map, index_of(map, stale_x, stale_y)), next), next, [&](Unit k2) {
+					walk(first_unit(direct_at<map::tile>(c, depth, map, index_of(map, last_x, last_y)), next), next, [&](Unit k2) {
 						if (k2.captive_race() == -1) return true;
 						Field<int32_t>(c.mem, length.addr) = F(length) / 4;
 						return false;

@@ -108,6 +108,12 @@ KNOWN: list[Known] = [
           "slot of the 0 and Steam's in the stream's argument slot; the hand-written one gives 0, and the game "
           "faults on such a scenario before it uses the list (int_list_read, docs/re/bic.md)",
           Allow(MEM), 10, 0, "steam"),
+    Known(r"^override unit_ai_(take_)?captive_home \| civ3_unit_ai_(take_)?captive_home against ",
+          "where no path to a victory location of the captive's landmass was searched, the original's second pass "
+          "compares the length of a path search that never ran, a local its builds keep in different slots of what "
+          "earlier code left there (the game's bug); the hand-written one finds none then, and the way home with "
+          "it (docs/re/units.md, \"The fleet's AI\")",
+          ANY, 60, 60),
     Known(r"^override fighter_fight \| civ3_fighter_fight against ",
           "whether the attack's animation has started is a local the original tests before it first sets it, which "
           "GOG's build keeps in the slot of its copy of began and Steam's in a slot that holds what earlier code left "
