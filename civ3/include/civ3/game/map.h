@@ -398,6 +398,13 @@ struct Map : View<Map, MapLayout> {
 		tile_xy_slot = 0x030,
 		// (index) -> tiles[index], unchecked.
 		tile_unchecked_slot = 0x034,
+		// (x, y) -> bool in al: fresh water at or near (x, y)
+		// (map_has_fresh_water).
+		has_fresh_water_slot = 0x060,
+		// (x, y, x2, y2, limit) -> the number (neighbor_offset's) of the
+		// place (x2, y2) around (x, y), the shorter way round where the map
+		// wraps (map_neighbor_index).
+		neighbor_index_slot = 0x070,
 		// (): the landmasses found again (map::find_landmasses).
 		find_landmasses_slot = 0x07c,
 		// (): the terrain's fixes after a reset (0x005fb6f0 / 0x005ebe80,

@@ -204,6 +204,14 @@ order and register arguments as "<register>=<kind>":
   terrain-visited: a map for the land terrain's steps with its regions'
   words and its tiles' and its own vtables' methods, a place on it, a
   region, a terrain and the spread's visited tiles (map_terrain.py);
+- river-map, river-world, river-x, river-y, river-direction, river-length,
+  river-forks, river-turn, river-straight, river-divisor, river-scores,
+  river-tile-x, river-tile-y, river-rank, river-near-x, river-near-y: a
+  map for the lakes' and rivers' steps with its tiles' and its own
+  vtables' methods (a larger one for the whole steps), a place on its grid of half tiles, a river's course's
+  direction, length, forks, turns and steps straight, an edge's appeal's
+  divisor, three edges' appeals, and a tile of the map, its rank around
+  another and a tile around it (map_rivers.py);
 - command-unit, command, command-x, command-y, command-target,
   command-city, command-list, command-list-int: a unit of a units' world
   with cities around it and what the commands read beyond them, an action,
@@ -582,6 +590,7 @@ from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, fi
                players, rules, saves, scenario_file, scenario_list, sections, startup, territory, unit_commands,
                unit_move, unit_queries)
 from . import map_terrain
+from . import map_rivers
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -618,6 +627,7 @@ IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
 # on it; and the production phase's world with the units that the review of
 # a player's units reads (city_turn's phase-reviewer).
 WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-negotiator", "phase-trader", "phase-spy", "phase-spy-player"} | set(unit_move.FIRST)
+WIDE_KINDS |= set(map_rivers.WIDE)
 WIDE_ROOM = 0x40000
 # The tests whose states may trap or be inconclusive more often than
 # report.TRAP_SHARE, and why (README.md, "Reachable states"): kinds of
@@ -630,6 +640,9 @@ _RANDOM_FIGHTER = "the fighter (ecx) is random bytes, whose units and tiles the 
 # step, which fills two or three noise maps for each of its maps and may
 # make several (map_generation.py).
 LIMITS = {"map_make_land": map_generation.LIMITS}
+# And the rivers' steps, which trace up to a few rivers of up to 20 edges,
+# each edge weighing the 98 tiles around three ahead of it (map_rivers.py).
+LIMITS |= {name: map_rivers.LIMITS for name in ("map_make_rivers", "map_river_course", "map_river_fork")}
 TRAP_SHARE_REASONS = {
     "city_ai_choose_production": "most states fault in the original's copied callees (whether a city can build a "
                                  "unit, a player's techs, the improvements a building gains), which read the found "
@@ -982,7 +995,7 @@ COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KI
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
     scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS | ini_file.KINDS | file_dialog.KINDS | \
     territory.KINDS | unit_commands.KINDS | unit_move.KINDS | map_generation.KINDS | \
-    map_placement.KINDS | map_terrain.KINDS
+    map_placement.KINDS | map_terrain.KINDS | map_rivers.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1503,6 +1516,22 @@ CALLBACKS = {
     "map_site_value": Guest(2, RESULT + map_placement.SITE_VALUE + ("ret 8",), this=True),
     "map_resource_site_slot": Guest(4, RESULT + ("ret 16",), this=True, bytes=(3,)),
     "map_site_record": Guest(3, map_placement.SITE_RECORD, this=True),
+    # A river map's tiles' methods that the lakes' and rivers' steps call
+    # (map_rivers.py): add_rivers and clear_rivers, which set and clear the
+    # bits of `rivers` (a byte the callers push with what they like above
+    # it), each logged; and whether the tile is a landmark (bit 29 of its
+    # features), as the game's.
+    "tile_add_rivers": Guest(1, ("push eax", "mov eax, dword ptr [esp+8]", "or byte ptr [ecx+4], al", "pop eax",
+                                 "ret 4"), this=True, bytes=(0,)),
+    "tile_clear_rivers": Guest(1, ("push eax", "mov eax, dword ptr [esp+8]", "not eax", "and byte ptr [ecx+4], al",
+                                   "pop eax", "ret 4"), this=True, bytes=(0,)),
+    "tile_is_landmark": Guest(0, ("mov eax, dword ptr [ecx+0x30]", "shr eax, 29", "and eax, 1", "ret"), this=True,
+                              recorded=False),
+    # And the map's has_fresh_water(x, y), logged: from the queue of
+    # results, yes for one in 64, so that a landmass's tiles may all
+    # lack it.
+    "map_has_fresh_water_guest": Guest(2, RESULT + ("cmp eax, 0x04000000", "setb al", "movzx eax, al", "ret 8"),
+                                       this=True),
     # The tile's terrain type, base terrain and features as its own methods
     # answer (tile_methods.cpp), for the tests of the methods that compare
     # them with the 15 types and the features' bits.
@@ -2973,6 +3002,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, map_placement.GUESTS.get(base, ()))
     if base in map_terrain.KINDS and not param:
         return Kind(text, base, map_terrain.GUESTS.get(base, ()))
+    if base in map_rivers.KINDS and not param:
+        return Kind(text, base, map_rivers.GUESTS.get(base, ()))
     if base in unit_commands.KINDS and not param:
         return Kind(text, base, unit_commands.GUESTS.get(base, ()))
     if base in unit_move.KINDS and not param:
@@ -3931,6 +3962,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in map_terrain.FIRST):
             if k.base in map_terrain.KINDS:
                 vals[j] = map_terrain.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # And of the lakes' and rivers'.
+        for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in map_rivers.FIRST):
+            if k.base in map_rivers.KINDS:
+                vals[j] = map_rivers.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
         # And of the commands'.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_commands.FIRST):
             if k.base in unit_commands.KINDS:
@@ -5361,9 +5396,13 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # And the land terrain's map, its own and its tiles' methods.
         terrain_methods = [all_names[n] for n in map_terrain.COPIED] \
             if any(k.base in map_terrain.COPYING for _, k in args_) else []
+        # And the river map's.
+        river_methods = [all_names[n] for n in map_rivers.COPIED] \
+            if any(k.base in map_rivers.COPYING for _, k in args_) else []
         closure, copied, infos, imports, stub_of = prepare(
             [va] + [f for f in dict.fromkeys(table + tile_methods + list_methods + map_methods + generation_methods
-                                             + placement_methods + terrain_methods) if f != va], ov)
+                                             + placement_methods + terrain_methods
+                                             + river_methods) if f != va], ov)
         stubs_ = import_stubs(ov, globals_at)
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
@@ -5450,7 +5489,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             {f"copy:{n}": copies[f] for n, f in zip(territory.COPIED, map_methods)} | \
             {f"copy:{n}": copies[f] for n, f in zip(map_generation.COPIED, generation_methods)} | \
             {f"copy:{n}": copies[f] for n, f in zip(map_placement.COPIED, placement_methods)} | \
-            {f"copy:{n}": copies[f] for n, f in zip(map_terrain.COPIED, terrain_methods)}
+            {f"copy:{n}": copies[f] for n, f in zip(map_terrain.COPIED, terrain_methods)} | \
+            {f"copy:{n}": copies[f] for n, f in zip(map_rivers.COPIED, river_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))
         wide = any(k.base in WIDE_KINDS for _, k in args_)
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,

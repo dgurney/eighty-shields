@@ -13615,3 +13615,78 @@ args = ["ecx=terrain-map"]
 globals = { str_fixed_1st_try = "image", str_fixed_2nd_try = "image", str_fixed_3rd_try = "image" }
 returns = "none"
 level = "native"
+
+# Map generation's lakes and rivers (civ3/game/map_rivers.cpp, docs/re/map.md,
+# "The lakes and the rivers"; #223): a lake on each large landmass without
+# fresh water, the rivers' starts on the coasts and their courses inland,
+# edge by edge, and the tiles' corner bits. The courses' steps read the
+# landmasses' search's steps (landmass_water_dx and dy) as their directions.
+[map_make_lakes]
+steam = 0x005fcf50
+gog = 0x005ed5d0
+args = ["ecx=river-world"]
+globals = { scenario_terrains = "pointer:0xd20" }
+returns = "none"
+states = 256
+level = "native"
+
+[map_make_rivers]
+steam = 0x006003d0
+gog = 0x005f07d0
+args = ["ecx=river-world"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+returns = "none"
+states = 256
+level = "native"
+
+[map_river_course]
+steam = 0x005ffc30
+gog = 0x005f00c0
+args = ["ecx=river-map", "river-x", "river-y", "river-direction", "river-length", "river-forks", "river-turn", "river-straight"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+returns = "al"
+level = "native"
+
+[map_river_fork]
+steam = 0x00600100
+gog = 0x005f0530
+args = ["ecx=river-map", "river-x", "river-y", "river-direction", "river-length", "river-forks", "river-turn", "river-straight", "river-scores"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+returns = "al"
+level = "native"
+
+[map_river_edge_appeal]
+steam = 0x005ff610
+gog = 0x005efa90
+args = ["ecx=river-map", "river-x", "river-y", "river-direction", "river-length", "river-divisor"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+level = "native"
+
+[map_river_tile_appeal]
+steam = 0x005ff400
+gog = 0x005ef880
+args = ["ecx=river-map", "river-tile-x", "river-tile-y", "river-length", "river-rank"]
+precision = [24, 53]
+level = "native"
+
+[map_add_river_edge]
+steam = 0x005fff40
+gog = 0x005f0370
+args = ["ecx=river-map", "river-x", "river-y", "bool"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+returns = "none"
+level = "native"
+
+[map_clear_river_edge]
+steam = 0x00600020
+gog = 0x005f0450
+args = ["ecx=river-map", "river-x", "river-y", "bool"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+returns = "none"
+level = "native"
+
+[map_river_crosses]
+steam = 0x00600f60
+gog = 0x005f1240
+args = ["ecx=river-map", "river-tile-x", "river-tile-y", "river-near-x", "river-near-y"]
+level = "native"

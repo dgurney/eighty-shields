@@ -122,7 +122,7 @@ effect.
 | Field | Offset | Type | What |
 |---|---|---|---|
 | `vtable` | 0x00 | ptr | the tile's; the base's while its constructor runs |
-| `rivers` | 0x04 | uint8 | bits that `add_rivers` sets and `clear_rivers` clears, removing the river with the last **[guess: one per edge]**; 0 for none |
+| `rivers` | 0x04 | uint8 | a bit per direction of `neighbor_offset` modulo 8 (bit 0 the north): the odd ones a river along that edge, the even ones a river between the tile and the tile at that corner ("The lakes and the rivers"); `add_rivers` sets them and `clear_rivers` clears them, removing the river with the last; 0 for none |
 | `territory` | 0x05 | uint8 | the player whose territory it is: 0 to 7 in the benchmark, 0 on half the tiles |
 | `unknown_06` | 0x06 | int16 | nothing of the tile's writes it; in the record |
 | `resource` | 0x08 | int32 | a GOOD record's index (26 values in the benchmark), or -1 |
@@ -1301,7 +1301,7 @@ slot 0xc, 0x005e0940):
 | 8 | | where the landmasses' count (slot 0x88) is not 0, a word per landmass at the map's 0x38, zeroed; and where there are tiles, a word per tile at 0x3c, -1 | #226 |
 | 9 | 0x005fd7e0 / 0x005eddb0, 0x006011a0 / 0x005f1480 | the regions (`map::make_regions`), then their terrain by the climate, forests and snow (`map::make_climate`) | #222 |
 | 10 | | the words at 0x38 and 0x3c freed, the pointers cleared | #226 |
-| 11 | 0x005fcf50 / 0x005ed5d0, 0x006003d0 / 0x005f07d0 | **[guess: lakes, and the terrain's types by the climate]** | #222, #223 |
+| 11 | 0x005fcf50 / 0x005ed5d0, 0x006003d0 / 0x005f07d0 | a lake on each large landmass without fresh water (`map::make_lakes`), then the rivers (`map::make_rivers`; "The lakes and the rivers" below) | #223 |
 | 12 | | each desert tile (type 0) with a river (`has_river`) becomes a flood plain (`set_terrain_at(4)`) | #226 |
 | 13 | slot 0x80, 0x005fb6f0 / 0x005ebe80 | the terrain's fixes and art (`map::fix_terrain`) | #222 |
 | 14 | | bit 22 of every tile's features cleared (`clear_flags(2, 0x400000)`) | #226 |
@@ -1666,6 +1666,214 @@ in al, which slot 0x80 ignores.
 
 The art sets are the terrain's art files **[likely: the PCX sheets of
 `Art/Terrain`, 81 pictures each]**.
+
+### The lakes and the rivers
+
+Step 11 is two steps, the lakes (`map::make_lakes`) and then the rivers
+(`map::make_rivers`), each followed by a step of the progress dialog; with
+the functions only they call they are hand-written in
+`civ3/game/map_rivers.cpp` (`map_generation.h`, #223). The code is the same
+in both releases but for the compilers' arrangement of it (GOG's keeps
+other values in registers and its frames are smaller); the calls, their
+arguments and the jump tables' values are the same.
+
+**The grid of half tiles.** A river runs along the edges between tiles,
+and its course is traced on a grid of twice the tiles' coordinates: the
+tile (x, y) is at (2x, 2y), the corners of its diamond at (2x, 2y ± 2) and
+(2x ± 2, 2y), the middle of each of its edges at (2x ± 1, 2y ± 1). A
+tile's place on it is the half of each coordinate, towards zero (`cdq; sub;
+sar`). The course's four directions, 0 to 3, are north-east, south-east,
+south-west and north-west, steps of (1, -1), (1, 1), (-1, 1) and (-1, -1):
+the landmasses' search's steps to the four tiles that share an edge (the
+table at 0x0068d600 / 0x0067055c, its dy at +0x10), which these functions
+read too. From the middle of an edge, a step of `direction` is the corner
+at the edge's end, and a second the middle of the next edge; the two
+tiles beside the middle of an edge are a step of `d` and of `d + 2` from
+it, where `d = ~direction & 1` is the direction across the edge.
+
+**The rivers' bits.** A tile's `rivers` has a bit per direction of
+`neighbor_offset`'s numbering, modulo 8: bit 0 the north (8), 1 the
+north-east, 2 the east and on clockwise to 7, the north-west. The odd bits
+are the tile's edges, the even ones its corners:
+
+| Bit | Mask | Where | Set by |
+|---|---|---|---|
+| 1, 3, 5, 7 | 0x02, 0x08, 0x20, 0x80 | a river along the tile's north-east, south-east, south-west or north-west edge | `add_river_edge`, on both tiles of the edge: 0x20 on the one north-east of the middle and 0x02 on the one south-west of it, 0x80 on the south-east one and 0x08 on the north-west one |
+| 0, 2, 4, 6 | 0x01, 0x04, 0x10, 0x40 | a river between the tile and the tile at its north, east, south or west corner: along the edges on either side of the corner, its own or those of the tiles beside it that meet there | the rivers' step's last pass (`river_crosses`) |
+
+The evidence: the path search tests bit `direction` of the tile it leaves
+for a step to its neighbour `direction` (1 to 8, "The path search"), a
+road's step over a river without bridges, so a bit is a direction; the
+edge's two masks are the same edge seen from each side (0x20 the
+south-west edge of the tile north-east of the middle, 0x02 the north-east
+edge of the other); and the last pass sets bit `e` for `e` = 0, 2, 4 and
+6 by `neighbor_offset(e ? e : 8)`. The features' river bits (24 to 27),
+which `remove_river` clears, neither step sets.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `map::make_lakes()` (0x005fcf50 / 0x005ed5d0, thiscall, `ret`) | a lake on each landmass of 75 tiles or more without fresh water (below) |
+| `map::make_rivers()` (0x006003d0 / 0x005f07d0, thiscall, `ret`) | the rivers' starts and courses, then the corners' bits (below) |
+| `map::river_course(x, y, direction, length, since_fork, turn, straight)` (0x005ffc30 / 0x005f00c0, thiscall, `ret 0x1c`) | one edge of a course; whether it ends at a source, in al |
+| `map::river_fork(x, y, direction, length, since_fork, turn, straight, int* scores)` (0x00600100 / 0x005f0530, thiscall, `ret 0x20`) | from a corner, the course on along one to three edges; whether one ends at a source, in al |
+| `map::river_edge_appeal(x, y, direction, length, divisor)` (0x005ff610 / 0x005efa90, thiscall, `ret 0x14`) | how much the course wants an edge, -1 where it cannot go |
+| `map::river_tile_appeal(x, y, length, rank)` (0x005ff400 / 0x005ef880, thiscall, `ret 0x10`) | how much a course wants a tile ahead, -10 off the map or on water |
+| `map::add_river_edge(x, y, ne_sw)`, `map::clear_river_edge(x, y, ne_sw)` (0x005fff40 / 0x005f0370, 0x00600020 / 0x005f0450, thiscall, `ret 0xc`) | the edge's bits of its two tiles, of those on the map, by `add_rivers` (slot 0xf4) or `clear_rivers` (0xd0) |
+| `map::river_crosses(x, y, x2, y2)` (0x00600f60 / 0x005f1240, thiscall, `ret 0x10`) | whether a river runs between a tile and the tile at one of its corners, 0 or 1 |
+
+`map::make_lakes`: its generator is seeded with the seed plus 0x7c0 and
+stepped three times; a list of the tiles' indices (`operator new`, a dword
+each) is shuffled by it (the i-th swapped with the i + `random_int(count -
+i)`-th, in order). Then for each landmass (slot 0x88's count, slot 0x84's
+records) of 75 tiles or more (the CONT record's count): its tiles in their
+order are asked for fresh water (the map's slot 0x60, `map_has_fresh_water`,
+at the tile's place) and the irrigation bonus (`tile::irrigation_bonus`) of
+the first that has some decides: above 0, the landmass has fresh water and
+gets no lake. Otherwise the first tile of it in the shuffled order without
+rivers (`get_rivers`) whose tiles around (`neighbor_offset` 0 to 8, the
+tile itself and its eight neighbours, wrapped once, those on the map) are
+land (`is_water`) with an irrigation bonus not 0 becomes coast
+(`set_terrain_at(11, -1, -1)`), and where none is, the first whose tiles
+around are land. After all of them the landmasses are found again (slot
+0x7c) and the list is freed. Before each irrigation bonus it looks up the
+TERR record of the tile's terrain (the map's slot 0x8c with `'TERR'`, of
+the base terrain where `terrain_rule_70` is not -1, else the terrain) into
+a local that nothing reads: the bonus looks the terrain up itself. The
+hand-written step makes the lookup still, in the original's order.
+
+`map::make_rivers`: its generator is seeded with the seed plus 0x87b01,
+never stepped first, and shuffles a list of the tiles' indices (words) as
+the lakes' does. The rivers' share of the map is `tile_count × 75 / 5000`
+(3 in 200), clamped to 0 to 256, less one for each landmass of 37 tiles or
+more, which each get one (a byte per landmass, `operator new`). The rest
+goes to the landmasses from the last to the second, each `its tiles × the
+rest / the tiles of it and those before it` (the sum of all the landmasses'
+counts, land and water, kept in a word: a divide error where its low word
+is 0), and what is left of it, as a byte, to the first; a rest below zero
+(more landmasses of 37 tiles than rivers) adds its low byte, 256 less it.
+Then the shares become the ends of each landmass's run of the 256 slots of
+starts, a running sum from the second landmass on, up to the first with
+none, after which the shares stay as they are.
+
+Each tile in the shuffled order whose landmass has a share is a candidate
+start at the corner south of it, where exactly two of the four tiles
+around that corner (the tile, the tiles south-west and south-east of it
+and the tile south of it, wrapped once, the low words of their places on
+the map: one off the map rules the tile out) are water, on one side (the
+tile and the one south of it differ): the corner where a coast meets the
+land. Its score is 8 for each of the 121 tiles within 5 of it
+(`neighbor_offset` 0 to 120, on the map as above) of its landmass, plus by
+their terrain, for those within 2 (25), 1 (9) and the tile itself: 8, 16
+and 32 more, 16, 32 and 64 for a jungle, 32, 64 and 64 for a marsh, none
+for a flood plain (a byte table, 0x00600f48 / 0x005f1234). Its landmass's
+run of slots (from the share before its own to its own) keeps the starts by
+their scores, the best first: the candidate goes after the first slot whose
+score is below its own (a word) unless a start in the run, its slots
+without one too (which hold tile 0, at (0, 0)), is within 3 of it (half the
+sum of the two coordinates' distances, the shorter way round where the map
+wraps). The original's search leaves its index one past the slot it
+found, so the candidate takes the next slot, the starts after it move down
+one (their indices made again from their places) and the last of the run
+is dropped; the slot found keeps its start, and a landmass with a share of
+one river never gets one.
+
+Then each start, in the slots' order, is traced from the middle of the
+edge between the corner's two land tiles (the sum of their places, the
+water's left out): `river_course(x, y, d, 0, 0, 0, 0)` with `d` away from
+the corner, 1 (south-east) where the tile and the one south-west of it are
+water, 2 where only the tile is, 0 where only the one south-west of it
+is, else 3. The list of tiles is freed, and each tile's corner bits are
+set: for its north, east, south and west neighbours on the map,
+`add_rivers(1 << e)` (`e` 0, 2, 4, 6) where `river_crosses` says a river
+runs between them. Then the shares are freed.
+
+`map::river_course`: a course more than 20 steps long ends at once: the
+corner behind the edge (`(x, y)` less a step of `direction`) is its
+source, and the tile north of that corner (`(x / 2, y / 2 - 1)`, wrapped
+once, not checked against the map) becomes mountains (`set_terrain_at(6,
+-1, -1)`, through the map's slot 0x30). Otherwise the edge gets the river
+(`add_river_edge`, across the direction), and the three edges on from the
+corner ahead, a quarter turn left, straight on and a quarter turn right,
+get their appeals, in that order: the left one -1 where the course has
+turned left twice (`turn` below -1), else divided by 2 where it has turned
+left once (-1); straight on divided by `2^(straight - 1)` after two or more
+steps straight; the right one as the left. Where all three are below 0 the
+course ends: at a source at the corner ahead, where it is 4 steps long or
+more and 2 or more past its last fork, else not, and the edge loses its
+river again (`clear_river_edge`). Otherwise the fork goes on from the
+corner, and where no branch of it ends at a source the edge loses its river
+too. So a river that ends nowhere leaves nothing behind.
+
+`map::river_fork`: its generator is the corner's own, seeded with the
+seed plus 42 times the corner's tile index (`(width / 2) × y + (x & 0xffff)
+/ 2`, a word) and stepped four times. It orders the three appeals by the
+first of the six orders that holds (`s0 ≥ s1 ≥ s2`, then 0 2 1, 1 0 2, 1 2
+0, 2 0 1 and 2 1 0), so that ties keep the earlier first. It takes one
+branch, the best; two or more past the last fork, where the best is more
+than an eighth (`>> 3`) above the second, it takes the second too for a
+draw of 2 that is 1 and only where the second is 0 or above; else two, and
+the third too for a draw of 2 that is 1, where the third is 0 or above.
+Each branch is `river_course` from the middle of its edge, one step
+longer, `since_fork` 0 where it forks in exactly two (a three-way fork
+counts on), `turn` one less to the left and one more to the right, and
+`straight` one more straight on, else 0. A branch whose appeal is below 0
+is never taken: a second within an eighth of the best is 0 or above.
+
+`map::river_edge_appeal`: -1 where either tile beside the edge is off the
+map or water; or where, two and four steps further in `direction`, the
+tiles beside the edge there and those one and a half tiles across it
+(three half steps) are off the map or have a river (`has_river`), and the
+two beside the edge two steps on are water. Otherwise the tiles beside
+the edge six steps on, both on the map, are weighed: for each of
+`neighbor_offset` 0 to 48 (within 3) around each, on the map (not
+wrapped), `river_tile_appeal(x, y, length, n + 1)`, summed and divided by
+`divisor` where it is above 0. The course thus looks three tiles ahead.
+
+`map::river_tile_appeal`: its generator is the tile's own, seeded with the
+seed plus 666 times its index (as the fork's) and stepped four times,
+before the test that it is on the map; then -10 off the map or on water.
+Else a value by the terrain type (slot 0xc8) and the course's length:
+
+| Terrain | Length 0 to 3 | 4 to 7 | 8 on |
+|---|---|---|---|
+| desert | 2 | 0 | -1 |
+| plains, forest, jungle, marsh | 4 | 2 | -1 |
+| grassland | 5 | 2 | -1 |
+| hills | -3 | 5 | 5 |
+| mountains | -3 | 10 | 15 |
+| volcano | -5 | -5 | -5 |
+| tundra, flood plain, other | 0 | 0 | -1 |
+
+plus `random_int(11) - 5`, doubled where `rank` is 2 or less and doubled
+again where it is 1 or less, plus another `random_int(11) - 5`. A rank of
+1 is the tile itself and 2 the first of its neighbours only (the north-east
+one), which is how `river_edge_appeal` passes `n + 1`: the course near its
+mouth wants the lowland, and further on the hills and mountains, where it
+ends at a source.
+
+`map::add_river_edge` and `map::clear_river_edge`: the tiles beside the
+edge, a step of `ne_sw` (the low byte, as an index of the steps' table)
+and of `ne_sw + 2` from its middle, each where it is on the map, get or
+lose its bits (the table above). `clear_rivers` removes the river of a
+tile that has no bit left (`remove_river`, "The methods").
+
+`map::river_crosses`: `map_neighbor_index(x, y, x2, y2, 9)` (the map's
+slot 0x70) gives the corner's direction `n`; the directions before and
+after it round the tile, `(n + 7) % 8` and `(n + 1) % 8` (signed), are the
+edges on either side of the corner. On each side whose neighbour (that
+direction's `neighbor_offset`, wrapped once) is on the map, a river is
+there where the tile has that edge's bit or the neighbour has the bit of
+its edge that meets the corner (the other direction's); the result is 1
+where both sides have one. The rivers' last pass calls it for the corners
+only, where the two sides' edges are the river's line through the corner.
+
+`Map_impl_generate` calls the two steps; nothing else calls any of these
+functions but each other. The tester's `overrides` suite runs them on a
+map of its own (`river-map`, and the larger `river-world` for the two
+steps, in the BIG region; `tools/recomp/tests/map_rivers.py`), with the
+landmasses as the search finds them and the game's methods for the tiles'
+rivers, water and landmasses, and with places, directions and courses'
+counts around the thresholds above.
 
 ### What is placed
 

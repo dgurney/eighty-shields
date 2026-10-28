@@ -113,6 +113,80 @@ void find_landmasses(rc::Cpu& c, Map map);
 
 } // namespace map
 
+// The lakes and the rivers (civ3/game/map_rivers.cpp, docs/re/map.md,
+// "The lakes and the rivers"; #223). A river runs along the edges between
+// tiles, on a grid of half tiles: the tile (x, y) is at (2x, 2y) on it, the
+// corners of its diamond at (2x, 2y +- 2) and (2x +- 2, 2y), the middles of
+// its edges at (2x +- 1, 2y +- 1). A river's course goes from the middle of
+// an edge to a corner and on to the middle of the next edge, in one of four
+// directions, 0 to 3: north-east, south-east, south-west and north-west (a
+// step of (1, -1), (1, 1), (-1, 1) or (-1, -1) on the grid). A tile's
+// `rivers` has a bit per direction of neighbor_offset (bit 0 the north, 1
+// the north-east and on clockwise): the odd ones for a river along that
+// edge, the even ones for a river that runs between it and the tile at that
+// corner.
+namespace map {
+
+// Each landmass of 75 tiles or more without fresh water (the map's
+// has_fresh_water, slot 0x60) on a tile with an irrigation bonus gets a lake:
+// a tile of it without rivers, at random, becomes coast where it and its
+// eight neighbours on the map are land with an irrigation bonus, else where
+// they are land. Then the landmasses are found again (slot 0x7c).
+void make_lakes(rc::Cpu& c, Map map);
+// The rivers: each landmass a share of 3 rivers in 200 tiles (but one for
+// each landmass of 37 tiles or more), started at the corners on its coast
+// whose land around is the most worth one, at least four tiles apart, and
+// traced inland by river_course; then each tile's corner bits.
+void make_rivers(rc::Cpu& c, Map map);
+// One step of a river's course: the edge whose middle is (x, y) gets the
+// river, and the course goes on to the corner ahead in `direction` and from
+// there by river_fork, `length` steps from the river's mouth. A course
+// longer than 20 steps ends, and one that can go nowhere, 4 steps long or
+// more and 2 or more past its last fork, ends too; the tile north of the
+// corner where it ends becomes mountains, its source. Otherwise a course
+// that can go nowhere takes its river off the edge again. `since_fork` is the
+// steps since the river last forked, `turn` how far it has turned right (-2
+// to 2), `straight` the steps it has gone straight. Whether the river ends
+// at a source.
+bool river_course(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_t length,
+                  int32_t since_fork, int32_t turn, int32_t straight);
+// From the corner (x, y): the course goes on along one, two or three of the
+// edges to the left of `direction`, ahead and to the right, by `scores`
+// (each river_edge_appeal's, or -1), the best first; it forks in two or
+// three, at random, only 2 or more steps past its last fork. Whether one of
+// them ends at a source.
+bool river_fork(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork,
+                int32_t turn, int32_t straight, gaddr<int32_t> scores);
+// How much the river wants the edge whose middle is (x, y), going in
+// `direction` along it: -1 where a tile beside it is not land on the map, or
+// those beside the next two edges ahead have a river or are off the map;
+// else the sum of river_tile_appeal over the 49 tiles around each of the
+// two tiles beside the edge three ahead, divided by `divisor` where it is
+// above 0.
+int32_t river_edge_appeal(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_t length,
+                          int32_t divisor);
+// How much a river `length` steps from its mouth wants the tile (x, y): -10
+// off the map or on water, else by its terrain (in the first 4 steps the
+// lowland, from 8 on mountains most) plus a draw of -5 to 5, the sum
+// doubled for `rank` 2 and quadrupled for 1, plus another such draw. The
+// draws are the tile's own: a generator seeded with the map's seed and the
+// tile's index.
+int32_t river_tile_appeal(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t length, int32_t rank);
+// The river added to (add_river_edge) or taken off (clear_river_edge) the
+// edge whose middle is (x, y): the bits of that edge of the two tiles beside
+// it, of those on the map. `ne_sw` is whether the edge runs from north-east
+// to south-west (the tiles south-east and north-west of the middle), else
+// it runs from north-west to south-east (the tiles north-east and
+// south-west of it).
+void add_river_edge(rc::Cpu& c, Map map, int32_t x, int32_t y, bool ne_sw);
+void clear_river_edge(rc::Cpu& c, Map map, int32_t x, int32_t y, bool ne_sw);
+// Whether a river runs between the tile (x, y) and the tile (x2, y2) at one
+// of its corners: along the two edges on either side of the corner, of
+// either tile or of the tiles beside them.
+bool river_crosses(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, int32_t y2);
+
+} // namespace map
+
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::noise::fill, noise_map_fill);
@@ -190,3 +264,12 @@ CIV3_NATIVE(thiscall, civ3::map::add_bonus_grassland, map_add_bonus_grassland);
 CIV3_NATIVE(thiscall, civ3::map::fix_terrain, map_fix_terrain);
 CIV3_NATIVE(thiscall, civ3::map::fix_tundra_and_coasts, map_fix_tundra_and_coasts);
 CIV3_NATIVE(thiscall, civ3::map::choose_terrain_art, map_choose_terrain_art);
+CIV3_NATIVE(thiscall, civ3::map::make_lakes, map_make_lakes);
+CIV3_NATIVE(thiscall, civ3::map::make_rivers, map_make_rivers);
+CIV3_NATIVE(thiscall, civ3::map::river_course, map_river_course);
+CIV3_NATIVE(thiscall, civ3::map::river_fork, map_river_fork);
+CIV3_NATIVE(thiscall, civ3::map::river_edge_appeal, map_river_edge_appeal);
+CIV3_NATIVE(thiscall, civ3::map::river_tile_appeal, map_river_tile_appeal);
+CIV3_NATIVE(thiscall, civ3::map::add_river_edge, map_add_river_edge);
+CIV3_NATIVE(thiscall, civ3::map::clear_river_edge, map_clear_river_edge);
+CIV3_NATIVE(thiscall, civ3::map::river_crosses, map_river_crosses);
