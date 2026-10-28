@@ -908,6 +908,10 @@ players_embassy = { steam = 0x00a763e8, gog = 0x00a53be8, size = 0x20 }
 # and its cities by landmass of unknown_1608.
 players_unknown_1a0 = { steam = 0x00a75838, gog = 0x00a53038 }
 players_unknown_1608 = { steam = 0x00a76ca0, gog = 0x00a544a0 }
+# and the AI's ships and aircraft (civ3/game/ai_fleet.cpp) the flags by
+# landmass of unknown_1600 and by sea of unknown_1604.
+players_unknown_1600 = { steam = 0x00a76c98, gog = 0x00a54498 }
+players_unknown_1604 = { steam = 0x00a76c9c, gog = 0x00a5449c }
 scenario_shield_cost_in_gold = { steam = 0x009e9a68, gog = 0x009c7268 }
 scenario_start_gold = { steam = 0x009e9aac, gog = 0x009c72ac }
 game_setup_place_captured_units = { steam = 0x009e68e8, gog = 0x009c40e8, size = 4 }
@@ -7448,6 +7452,18 @@ recompiled = true
 [unit_ai_airdrop_value]
 steam = 0x0044d840
 gog = 0x0044b870
+args = ["ecx=found-unit", "move-x", "move-y"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
+
+[unit_ai_can_drop_at]
+steam = 0x0044d660
+gog = 0x0044b6b0
+recompiled = true
+
+[unit_ai_air_danger_at]
+steam = 0x0044d240
+gog = 0x0044b2a0
 recompiled = true
 
 # A unit's letting go of its escorters.
@@ -7473,7 +7489,9 @@ recompiled = true
 [unit_ai_captive_home]
 steam = 0x004514a0
 gog = 0x0044f400
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
 
 # The workers' automation (civ3/game/ai_workers.cpp, docs/re/units.md,
 # "The terraformers"): a change of terrain's and irrigation's worth, the
@@ -7916,52 +7934,119 @@ level = "native"
 [unit_ai_cruise_missile]
 steam = 0x004588f0
 gog = 0x004566e0
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [unit_ai_air_bombard]
 steam = 0x00458a50
 gog = 0x00456840
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", nearest_city_steps = "one-of:0,1,5,12" }
+returns = "none"
+level = "native"
 
 [unit_ai_air_defence]
 steam = 0x00459bb0
 gog = 0x004579e0
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[player_units_in_state_at]
+steam = 0x0044c420
+gog = 0x0044a490
+recompiled = true
+
+[unit_ai_air_threat_at]
+steam = 0x0044d0a0
+gog = 0x0044b100
+recompiled = true
+
+[unit_can_precision_strike]
+steam = 0x005d61c0
+gog = 0x005c7320
 recompiled = true
 
 [unit_ai_naval_power]
 steam = 0x0045a2e0
 gog = 0x00458120
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", nearest_city_steps = "one-of:0,1,5,12" }
+returns = "none"
+level = "native"
 
 [unit_ai_air_transport]
 steam = 0x0045bf00
 gog = 0x00459ce0
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [unit_ai_naval_transport]
 steam = 0x0045c380
 gog = 0x0045a170
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [unit_ai_carrier]
 steam = 0x0045e2b0
 gog = 0x0045bf90
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[unit_ai_wait_for_aircraft]
+steam = 0x004505c0
+gog = 0x0044e520
 recompiled = true
 
+
+[unit_ai_nuke_value]
+steam = 0x0044e8e0
+gog = 0x0044c8e0
+args = ["ecx=found-unit", "found-city", "bool"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
+
+[unit_ai_strike_value]
+steam = 0x0044ed30
+gog = 0x0044cd40
+recompiled = true
 
 [unit_ai_nuke]
 steam = 0x004626b0
 gog = 0x004602c0
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [unit_ai_icbm]
 steam = 0x00462940
 gog = 0x00460540
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [unit_ai_naval_missile]
 steam = 0x00462a20
 gog = 0x00460620
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[unit_wake_passengers]
+steam = 0x005d4870
+gog = 0x005c5ae0
 recompiled = true
 
 

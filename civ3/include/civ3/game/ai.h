@@ -7,6 +7,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
+#include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/native.h"
 
@@ -147,6 +148,33 @@ void ai_move_artillery(rc::Cpu& c, Unit u);
 void ai_explore(rc::Cpu& c, Unit u);
 void ai_move_leader(rc::Cpu& c, Unit u);
 void ai_king(rc::Cpu& c, Unit u);
+// A city's worth to the unit as a nuclear target ([guess]), the attitude
+// and relations not asked without `checked`'s low byte.
+int32_t ai_nuke_value(rc::Cpu& c, Unit u, City city, uint32_t checked);
+// The move functions of the cruise missiles (bit 5), the tactical nukes
+// (bit 15) and the ICBMs (bit 16).
+void ai_cruise_missile(rc::Cpu& c, Unit u);
+void ai_nuke(rc::Cpu& c, Unit u);
+void ai_icbm(rc::Cpu& c, Unit u);
+// What an airdrop on (x, y) is worth to it (C3X's Unit_ai_eval_airdrop_target).
+int32_t ai_airdrop_value(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// The air transports' move function (bit 9).
+void ai_air_transport(rc::Cpu& c, Unit u);
+// The victory location a captive takes home in a game of Reverse Capture
+// the Flag, or none.
+civ3::MapBuilding ai_captive_home(rc::Cpu& c, Unit u);
+// The air defence units' move function (bit 7).
+void ai_air_defence(rc::Cpu& c, Unit u);
+// The bombers' move function (bit 6).
+void ai_air_bombard(rc::Cpu& c, Unit u);
+// The carriers' move function (bit 11).
+void ai_carrier(rc::Cpu& c, Unit u);
+// The naval missile transports' move function (bit 17).
+void ai_naval_missile(rc::Cpu& c, Unit u);
+// The naval power units' move function (bit 8).
+void ai_naval_power(rc::Cpu& c, Unit u);
+// The naval transports' move function (bit 10).
+void ai_naval_transport(rc::Cpu& c, Unit u);
 
 } // namespace civ3::units
 
@@ -205,3 +233,16 @@ CIV3_NATIVE(thiscall, civ3::units::ai_move_artillery, unit_ai_move_artillery);
 CIV3_NATIVE(thiscall, civ3::units::ai_explore, unit_ai_explore);
 CIV3_NATIVE(thiscall, civ3::units::ai_king, unit_ai_king);
 CIV3_NATIVE(thiscall, civ3::units::ai_move_leader, unit_ai_move_leader);
+CIV3_NATIVE(thiscall, civ3::units::ai_nuke_value, unit_ai_nuke_value);
+CIV3_NATIVE(thiscall, civ3::units::ai_cruise_missile, unit_ai_cruise_missile);
+CIV3_NATIVE(thiscall, civ3::units::ai_nuke, unit_ai_nuke);
+CIV3_NATIVE(thiscall, civ3::units::ai_icbm, unit_ai_icbm);
+CIV3_NATIVE(thiscall, civ3::units::ai_airdrop_value, unit_ai_airdrop_value);
+CIV3_NATIVE(thiscall, civ3::units::ai_air_transport, unit_ai_air_transport);
+CIV3_NATIVE(thiscall, civ3::units::ai_captive_home, unit_ai_captive_home);
+CIV3_NATIVE(thiscall, civ3::units::ai_air_defence, unit_ai_air_defence);
+CIV3_NATIVE(thiscall, civ3::units::ai_air_bombard, unit_ai_air_bombard);
+CIV3_NATIVE(thiscall, civ3::units::ai_carrier, unit_ai_carrier);
+CIV3_NATIVE(thiscall, civ3::units::ai_naval_missile, unit_ai_naval_missile);
+CIV3_NATIVE(thiscall, civ3::units::ai_naval_power, unit_ai_naval_power);
+CIV3_NATIVE(thiscall, civ3::units::ai_naval_transport, unit_ai_naval_transport);

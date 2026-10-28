@@ -177,9 +177,10 @@ CITY_INSTRUCT_SLOT = 0x3C
 # (ai_production.cpp, ai_city_turn.cpp): the best attacker, defender and
 # ship (0x1c to 0x24), the best worker tile (0x40), the defenders wanted
 # (0x5c), the city's levels (0x60, 0x64) and slot 0x68's ask (0x68, 0x6c),
-# guests of their arguments; and slot 0x30, which a unit's search of worker
-# jobs asks (ai_units.cpp).
-CITY_AI_SLOTS = {0x1C: "thiscall0_type", 0x20: "thiscall2_type", 0x24: "thiscall0_type", 0x30: "thiscall0", 0x40: "thiscall2", 0x5C: "thiscall0",
+# guests of their arguments; and slots 0x2c, which the air transports ask
+# of a city to rebase to (ai_fleet.cpp), and 0x30, which a unit's search of
+# worker jobs asks (ai_units.cpp).
+CITY_AI_SLOTS = {0x1C: "thiscall0_type", 0x20: "thiscall2_type", 0x24: "thiscall0_type", 0x2C: "thiscall0", 0x30: "thiscall0", 0x40: "thiscall2", 0x5C: "thiscall0",
                  0x60: "thiscall0", 0x64: "thiscall0", 0x68: "thiscall3", 0x6C: "thiscall2"}
 # The network object's queue of moves' units (animation_queue.cpp).
 MOVE_IDS = 0x44268
@@ -274,7 +275,7 @@ PLAYER_CUSTOM_NAME, PLAYER_CUSTOM_NOUN, PLAYER_CUSTOM_ADJECTIVE, PLAYER_CUSTOM_G
 PLAYER_RELATIONS, PLAYER_SCORE, PLAYER_LOST, PLAYER_SCORE_3 = 0x1B0, 0x11CC, 0x15B4, 0x15C4
 PLAYER_SPACESHIP, PLAYER_1608, PLAYER_160C, KEEP_SLOT, CONVERT_SLOT = 0x15FC, 0x1608, 0x160C, 0x18, 0x14
 ALL_PLAYERS = 32
-CIV_VTABLE_SLOTS, CIV_ADJECTIVE_SLOT, CIV_NOUN_SLOT = 8, 0x08, 0x18
+CIV_VTABLE_SLOTS, CIV_ADJECTIVE_SLOT, CIV_NOUN_SLOT, CIV_ATTITUDE_SLOT = 8, 0x08, 0x18, 0x20
 BUILDING_NAME, BUILDING_CIVILOPEDIA, BUILDING_CULTURE = 0x44, 0x64, 0x98
 CITY_LEVEL, CITY_CULTURE, CITY_ANIMATION, CITY_CTPG_28, CITY_SHIELDS = 0x5C, 0x140, 0xA4, 0x3B0, 0x44
 CITY_OWNER, CITY_ID, CITY_X, CITY_SIZE, CITY_ORDER = 0x28, 0x20, 0x24, 0x138, 0x4C
@@ -509,11 +510,14 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     slots[CLEAR_ORDERS_SLOT // 4] = guests["thiscall0"].entry
     # The escorters it wants (slot 0x14), which the AI's escorts ask, a
     # tile's value (slot 0x30), which its move to the best tile around it
-    # asks, and whether a player is its enemy (slot 0x3c), which its values
-    # of a pillage and a bombardment ask.
+    # asks, its sea (slot 0x34), which the carriers ask, and whether a
+    # player or a unit is its enemy (slots 0x3c and 0x40), which its values
+    # of a pillage, a bombardment and a strike ask.
     slots[0x14 // 4] = guests["thiscall0"].entry
     slots[0x30 // 4] = guests["thiscall2"].entry
+    slots[0x34 // 4] = guests["thiscall0"].entry
     slots[0x3C // 4] = guests["thiscall2"].entry
+    slots[0x40 // 4] = guests["thiscall2"].entry
     w32(st, u + UNIT_VTABLE, place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots)))
 
     # The units' escorters' vectors, escortees and group moves: chains end,
@@ -731,6 +735,21 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         w32(st, at + CIV_CITY_NAMES, place(lay, st, names) if count else 0)
         w32(st, at + CIV_CITY_NAME_COUNT, count)
         st.write(at + CIV_GOVERNOR, rng.randbytes(12))
+    # Their vtable with the slot that the AI's attitude asks first (0x20),
+    # and the players' with the slots it calls (city_turn's of the start of
+    # a turn), through which the nuclear targets reach it.
+    words = [rng.getrandbits(32) for _ in range(city_turn.PLAYER_SLOTS)]
+    for slot, guest in city_turn.PLAYER_TURN_SLOTS.items():
+        if guest in guests:
+            words[slot // 4] = guests[guest].entry
+    player_vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+    for k in range(PLAYERS):
+        w32(st, players + PLAYER_SIZE * k, player_vtable)
+    slots = [unit_queries.read32(st, unit_queries.read32(st, civs))] + [rng.getrandbits(32) for _ in range(CIV_VTABLE_SLOTS)]
+    slots[CIV_ATTITUDE_SLOT // 4] = guests["thiscall0"].entry
+    vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
+    for k in range(unit_queries.CIVS):
+        w32(st, civs + CIV_SIZE * k, vtable)
     for k in range(PLAYERS):
         at = players + PLAYER_SIZE * k
         race = rng.randrange(unit_queries.CIVS)
@@ -821,9 +840,14 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         w32(st, at + PLAYER_LANDMASS_FLAGS + 4, counts())
         w32(st, at + PLAYER_LANDMASS_FLAGS + 8,
             place(lay, st, b"".join(struct.pack("<i", rng.choice(ids)) for _ in range(LANDMASSES))))
+        # and the fleet's (#218): the copies of the arrays' addresses in
+        # the players_ globals.
         if "players_cities_on_landmass" in places:
             w32(st, places["players_cities_on_landmass"] + PLAYER_SIZE * k,
                 unit_queries.read32(st, at + PLAYER_CITIES_ON_LANDMASS))
+        for name, off in (("players_unknown_1600", 0), ("players_unknown_1604", 4), ("players_unknown_1608", 8)):
+            if name in places:
+                w32(st, places[name] + PLAYER_SIZE * k, unit_queries.read32(st, at + PLAYER_LANDMASS_FLAGS + off))
         for off, count in ((0x15DC, n), (0x15E0, n), (0x15E4, n), (0x15F0, types), (0x15F4, types), (0x15F8, types)):
             w32(st, at + off, shorts(count))
     # The map's continents, by landmass, and the players_ global's copy of

@@ -1357,10 +1357,10 @@ What reaches the rarer ones (#212, `saves/rome_ai_units_*.SAV`):
   recompiled. `Unit_find_transport` (0x0044ee40 / 0x0044ce50) takes the
   last transport on a coast's tile that suits the unit's strategy;
   `Unit_ai_go_to_capital` (0x004510e0 / 0x0044f040) and the captive's way
-  home in Reverse Capture the Flag (0x00451800 / 0x0044f760, to the map
-  building 0x004514a0 names) airlift, walk, board a transport in the city,
-  or head for the transport the owner's cities of the landmass reach
-  soonest.
+  home in Reverse Capture the Flag (0x00451800 / 0x0044f760, to the
+  victory location 0x004514a0 names, "The fleet's AI") airlift, walk,
+  board a transport in the city, or head for the transport the owner's
+  cities of the landmass reach soonest.
 - **The escorters' choice** (`unit_ai_seek_escortee`, 0x00450d10 /
   0x0044ec70, the defence's and offence's): an unhurt defender joins a
   unit of a strategy as its escort, the first on its tile or the one
@@ -1393,6 +1393,75 @@ left then, so the move function does not run); the barbarians' search of
 the 168 tiles around them, which wraps y from dx rather than dy; and the
 upper bytes of `get_city`'s eax that `tile_has_city` leaves, which the
 attacks pass whole to `is_enemy_of_player`.
+
+### The fleet's AI
+
+`civ3/game/ai_fleet.cpp` (`native`, #218); Steam's addresses, then GOG's.
+The dispatcher's move functions of the naval, air and missile strategies,
+and what they share. Each ends, where nothing gave the unit its turn, by
+waiting (state 0x1d, carrying out its orders where it can) or fortifying;
+the source's comments give the order of their choices.
+
+- **The missiles**: the cruise missile (bit 5, 0x004588f0 / 0x004566e0)
+  strikes the tile of its bombard range whose strike value (0x0044ed30 /
+  0x0044cd40: the shield cost of the enemy unit there, scaled by its
+  experience, where it costs no more than the missile) is highest; the
+  tactical nuke (bit 15, 0x004626b0 / 0x004602c0) the enemy city of its
+  range, else it boards a naval missile transport on its tile; the ICBM
+  (bit 16, 0x00462940 / 0x00460540) the city anywhere, by the nuclear value
+  (0x0044e8e0 / 0x0044c8e0, a name of ours: the city's citizens of its
+  owner's race, culture, commerce, shields, the units of all players
+  around it and the resources its owner values there, halved by a wonder
+  of small flag 0x40, over the citizens of the attacker's race; none where
+  a neighbour's territory or holder is not an enemy, or, asked with
+  `checked`, where the attacker's attitude is not the map's half size and
+  its relations 11 and 12 toward the owner are not above 0).
+- **The aircraft**: the bombers (bit 6, 0x00458a50 / 0x00456840) strike
+  their best target in operational range (bombardment over one more than
+  the danger there, 0x0044d240 / 0x0044b2a0) from a base near the fronts:
+  a city, carrier or airbase whose landmasses' cities lie within range,
+  rated by its owner's cities on each landmass and the flags of
+  `unknown_1600` less the bombers already there; a precision strike (air mission bit 4,
+  the tech of flag 0x80) where the target is a city not its owner's city of
+  that landmass. The air defence (bit 7, 0x00459bb0 / 0x004579e0) rebases
+  to the base where enemy aircraft threaten most per fighter (0x0044d0a0 /
+  0x0044b100), and strikes as the bombers do where it can. The air
+  transport (bit 9, 0x0045bf00 / 0x00459ce0) airdrops on the tile its
+  airdrop value (C3X's `Unit_ai_eval_airdrop_target`, 0x0044d840 /
+  0x0044b870) gives the most where no danger threatens, else rebases to the
+  city whose landmasses' cities its range reaches with the most defenders
+  and artillery.
+- **The ships**: the naval power units (bit 8, 0x0045a2e0 / 0x00458120)
+  escort transports, attack the enemy tile of their sea with the best odds
+  (at least 0x100 and eight times the civilization's aggression), bombard,
+  guard tiles of feature 23, besieged cities by sea and coasts within
+  bombard range of targets, guard the sea (state 0x1a) where the sea's flags
+  of `unknown_1604` ask it, hunt the enemies' tiles of the sea, or wander.
+  The carriers (bit 11, 0x0045e2b0 / 0x0045bf90) take their bombers within
+  range of the fronts or an enemy city on their sea; the naval missile
+  transports (bit 17, 0x00462a20 / 0x00460620) fetch missiles from a city
+  and take them within range of the best nuclear target. Both, without
+  other ships, attack and defence and passengers, move as the naval power
+  units do. The naval transports (bit 10, 0x0045c380 / 0x0045a170) keep the
+  tile they mean to set their passengers down on (`target_x`, `target_y`):
+  a captive's home coast in a flag game, a settler's best city site on a
+  coast of their sea (within a turn, else 8, else any), an invader's coast
+  nearest to its owner's target city of each landmass (0x160c) at war;
+  empty, a port of its owner by landmass.
+- **The captive's victory location** in Reverse Capture the Flag
+  (0x004514a0 / 0x0044f400), which the captive's way home and the naval
+  transports take: the nearest of its landmass by path that its owner may
+  enter, else the first of all by the length the last search left.
+
+What the rewrite keeps of the original's quirks: the captive's victory
+location's second pass, which compares the stale length of the last path
+searched (a local never set where none ran); the airdrop value's count of
+unoccupied neighbours, which asks whether the dropped tile, not the
+neighbour, is on the map; and the naval transport's port search, which
+asks whether a captive is on the tile its last tile search ended on (the
+frame's slots for it, 0x3c and 0x34 below the entry esp in Steam, 0x18 and
+0xc in GOG, where GOG's captive search also leaves its nearest distance and
+the capital's landmass).
 
 ## The terraformers
 

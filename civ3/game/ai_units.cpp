@@ -54,7 +54,7 @@ CIV3_HAND_WRITTEN(unit_ai_offence);
 CIV3_RECOMPILED(unit_may_teleport);
 CIV3_RECOMPILED(unit_teleport_by);
 CIV3_RECOMPILED(tile_is_landmass_city);
-CIV3_RECOMPILED(unit_ai_airdrop_value);
+CIV3_HAND_WRITTEN(unit_ai_airdrop_value);
 CIV3_RECOMPILED(player_contact_count);
 CIV3_HAND_WRITTEN(unit_ai_defence);
 CIV3_RECOMPILED(unit_ai_board_here);
@@ -73,24 +73,23 @@ CIV3_RECOMPILED(unit_rescue_captive);
 CIV3_RECOMPILED(unit_capacity);
 CIV3_RECOMPILED(map_military_owner_at);
 CIV3_RECOMPILED(map_territory_near);
-CIV3_RECOMPILED(unit_ai_cruise_missile);
-CIV3_RECOMPILED(unit_ai_air_bombard);
-CIV3_RECOMPILED(unit_ai_air_defence);
-CIV3_RECOMPILED(unit_ai_naval_power);
-CIV3_RECOMPILED(unit_ai_air_transport);
-CIV3_RECOMPILED(unit_ai_naval_transport);
-CIV3_RECOMPILED(unit_ai_carrier);
+CIV3_HAND_WRITTEN(unit_ai_cruise_missile);
+CIV3_HAND_WRITTEN(unit_ai_air_bombard);
+CIV3_HAND_WRITTEN(unit_ai_air_defence);
+CIV3_HAND_WRITTEN(unit_ai_naval_power);
+CIV3_HAND_WRITTEN(unit_ai_air_transport);
+CIV3_HAND_WRITTEN(unit_ai_naval_transport);
+CIV3_HAND_WRITTEN(unit_ai_carrier);
 CIV3_HAND_WRITTEN(unit_ai_move_leader);
 CIV3_RECOMPILED(player_rivals_on_landmass);
 CIV3_RECOMPILED(unit_ai_can_form_army);
 CIV3_RECOMPILED(unit_ai_can_start_science_age);
-CIV3_RECOMPILED(unit_ai_nuke);
-CIV3_RECOMPILED(unit_ai_icbm);
-CIV3_RECOMPILED(unit_ai_naval_missile);
+CIV3_HAND_WRITTEN(unit_ai_nuke);
+CIV3_HAND_WRITTEN(unit_ai_icbm);
+CIV3_HAND_WRITTEN(unit_ai_naval_missile);
 CIV3_HAND_WRITTEN(unit_ai_king);
 CIV3_RECOMPILED(unit_ai_wait_for_escorts);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
-CIV3_RECOMPILED(unit_ai_captive_home);
 CIV3_RECOMPILED(unit_ai_work_order);
 
 namespace {
@@ -811,7 +810,7 @@ bool ai_go_to_capital(Cpu& c, Unit u) {
 bool ai_take_captive_home(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x24;
 	const int16_t land = direct_at<map::tile_at>(c, depth, u.x(), u.y()).landmass_of(c);
-	const civ3::MapBuilding home{c.mem, method_at(c, depth, civ3_unit_ai_captive_home, u.addr)};
+	const civ3::MapBuilding home = direct_at<ai_captive_home>(c, depth, u);
 	if (!home) return false;
 	return go_to(c, u, land, home.x(), home.y(), depth, "unit_ai_take_captive_home");
 }
