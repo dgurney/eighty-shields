@@ -21,6 +21,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_scenario.h"
+#include "civ3/game/new_game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
 #include "civ3/game/tile.h"
@@ -102,7 +103,6 @@ CIV3_RECOMPILED(mp_host_end);
 CIV3_RECOMPILED(pump_messages_idle);
 CIV3_RECOMPILED(window_close);
 CIV3_RECOMPILED(sound_stop);
-CIV3_RECOMPILED(game_end_screens);
 CIV3_RECOMPILED(game_cleanup);
 
 namespace {
@@ -788,7 +788,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 		method_at(c, depth, civ3_window_set_state, globals::turn_window, {state});
 		method_at(c, depth, civ3_window_close, globals::turn_window);
 		call_at(c, depth, civ3_sound_stop);
-		call_at(c, depth, civ3_game_end_screens);
+		direct_at<game::reset>(c, depth);
 		if (!back) break;
 		prepare();
 		done = start();

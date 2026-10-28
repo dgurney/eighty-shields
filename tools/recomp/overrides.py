@@ -467,10 +467,29 @@ def check_dead_args(prog: Program, overrides: dict[int, Override]):
     with a direct call after which the caller does not pop them in a straight
     line of code (pushes, pops, `add`/`sub esp`) without reading them (a pop
     of one into a register reads it). A call
-    on that line, before the pop, may only be to a hand-written function
-    whose own stack arguments the caller pushed since (Steam's city_at after
-    holder_at): it reads no further."""
+    on that line, before the pop, may only be to a function whose own stack
+    arguments the caller pushed since: a hand-written one's by its args
+    (Steam's city_at after holder_at), a recompiled one's those it addresses
+    (frame.arguments_end; the multiplayer start's initialize_map_music after
+    game_start_players). It reads no further."""
+    from . import frame
+    from .stack import StackDepths
     noreturn = {va for va, ov in overrides.items() if ov.noreturn}
+    depths = None
+
+    def reads(target: int) -> int | None:
+        """The bytes of stack arguments that a call of `target` may read,
+        None if not known."""
+        nonlocal depths
+        ov = overrides.get(target)
+        if ov is not None and not ov.recompiled:
+            return 4 * stack_args(ov.args)
+        if target not in prog.functions:
+            return None
+        depths = depths or StackDepths(prog)
+        end = frame.arguments_end(prog, prog.functions[target], depths)
+        return None if end is None else end - 4
+
     taken = {prog.img.u32(r) for r in prog.img.relocs}
     for va, ov in sorted(overrides.items()):
         if not ov.dead_args:
@@ -491,13 +510,12 @@ def check_dead_args(prog: Program, overrides: dict[int, Override]):
                 for k, ins in enumerate(b.insns):
                     if ins.i.mnemonic == ix.Mnemonic.CALL and ins.i.op0_kind == ix.OpKind.NEAR_BRANCH32 and \
                             ins.i.near_branch_target == va:
-                        why = _pops_unread(prog, overrides, noreturn, caller, b, k + 1, size)
+                        why = _pops_unread(prog, reads, noreturn, caller, b, k + 1, size)
                         if why:
                             refuse(f"after its call at {ins.ip:08x} {why}")
 
 
-def _pops_unread(prog: Program, overrides: dict[int, Override], noreturn: set[int], caller, b, k: int,
-                 size: int) -> str:
+def _pops_unread(prog: Program, reads, noreturn: set[int], caller, b, k: int, size: int) -> str:
     """Why the code from instruction k of block b on might read the `size`
     bytes of arguments at esp before it pops them; "" if it cannot."""
     depth = 0  # bytes pushed since the call returned
@@ -524,10 +542,10 @@ def _pops_unread(prog: Program, overrides: dict[int, Override], noreturn: set[in
                 imm = (i.immediate(1) & 0xFFFFFFFF ^ 0x80000000) - 0x80000000
                 depth += -imm if i.mnemonic == ix.Mnemonic.ADD else imm
             elif i.mnemonic == ix.Mnemonic.CALL:
-                ov = overrides.get(i.near_branch_target) if i.op0_kind == ix.OpKind.NEAR_BRANCH32 else None
-                if ov is None or ov.recompiled or 4 * stack_args(ov.args) > depth:
+                n = reads(i.near_branch_target) if i.op0_kind == ix.OpKind.NEAR_BRANCH32 else None
+                if n is None or n > depth:
                     return f"{ins.ip:08x} calls code that may reach them"
-                depth -= popped(prog.functions[ov.entry], noreturn)
+                depth -= popped(prog.functions[i.near_branch_target], noreturn)
             if depth <= -size:
                 return ""
             if depth < 0:

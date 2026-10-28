@@ -79,7 +79,10 @@ void set_terrain(rc::Cpu& c, Tile t, int32_t type);
 void upgrade(rc::Cpu& c, Tile t, bool old_format);
 bool has_airfield(rc::Cpu& c, Tile t, uint32_t player);
 bool has_camp(rc::Cpu& c, Tile t, uint32_t player);
-bool has_feature_23(rc::Cpu& c, Tile t);
+// Bit 23 of the features: a tile without which its landmass would fall
+// apart (map::mark_chokepoints), which the AI asks of city sites and its
+// ships and units.
+bool is_chokepoint(rc::Cpu& c, Tile t);
 // The version where it is 2 to 4 (set_stage's), else 0 [what for: not known].
 int32_t stage(rc::Cpu& c, Tile t);
 bool in_stage(rc::Cpu& c, Tile t);
@@ -303,7 +306,7 @@ CIV3_NATIVE(thiscall, civ3::tile::set_terrain, tile_set_terrain);
 CIV3_NATIVE(thiscall, civ3::tile::upgrade, tile_upgrade);
 CIV3_NATIVE(thiscall, civ3::tile::has_airfield, tile_has_airfield);
 CIV3_NATIVE(thiscall, civ3::tile::has_camp, tile_has_camp);
-CIV3_NATIVE(thiscall, civ3::tile::has_feature_23, tile_has_feature_23);
+CIV3_NATIVE(thiscall, civ3::tile::is_chokepoint, tile_is_chokepoint);
 CIV3_NATIVE(thiscall, civ3::tile::stage, tile_stage);
 CIV3_NATIVE(thiscall, civ3::tile::in_stage, tile_in_stage);
 CIV3_NATIVE(thiscall, civ3::tile::set_stage, tile_set_stage);

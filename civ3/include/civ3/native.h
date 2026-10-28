@@ -20,6 +20,7 @@
 //
 //   const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
 //
+// A structure that the original passes by value is a by_value<V> parameter.
 // The function runs with c.esp at that return address, through its adapter
 // and civ3::direct alike, and returns with c.esp where it found it. A direct
 // call leaves the result in eax (or edx:eax) as the adapter does, so that it
@@ -31,8 +32,10 @@
 #include "civ3/override.h"
 #include "civ3/view.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 
@@ -41,6 +44,17 @@ namespace civ3 {
 // Where a native function takes its arguments, and who pops them: thiscall's
 // first parameter is `this`, in ecx, and the rest are on the stack.
 enum class Convention { none, cdecl, stdcall, thiscall };
+
+// A structure passed by value, as MSVC pushes one: its bytes take the
+// argument slots, a dword each, and the function sees it in them, as the
+// view `in` at their place. A hand-written caller passes the structure to
+// copy (civ3::direct copies its bytes into the slots), so that what the
+// function writes to its copy stays in the argument area, as the original's.
+template <class V> struct by_value {
+	static_assert(sizeof(typename V::Layout) % 4 == 0, "a structure passed by value takes whole dwords");
+	static constexpr uint32_t dwords = sizeof(typename V::Layout) / 4;
+	V in;
+};
 
 // A native function's convention and its adapter, `civ3_<name>`, which
 // CIV3_NATIVE gives.
@@ -57,6 +71,8 @@ template <class T> concept view = requires(const rc::Cpu& c, T v) {
 
 template <class T> struct is_gaddr : std::false_type {};
 template <class V> struct is_gaddr<gaddr<V>> : std::true_type {};
+template <class T> struct is_by_value : std::false_type {};
+template <class V> struct is_by_value<by_value<V>> : std::true_type {};
 
 // A parameter type takes one dword: an integer, an enum, bool, a view or a
 // guest pointer (gaddr).
@@ -80,26 +96,69 @@ template <class T> uint32_t to_guest(const T& v) {
 	else return static_cast<uint32_t>(v);
 }
 
+// The argument slots a parameter takes.
+template <class T> constexpr uint32_t slots_of() {
+	if constexpr (is_by_value<T>::value) return T::dwords;
+	else return 1;
+}
+
 template <auto Fn, class F = decltype(Fn)> struct Native;
 
 template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)> {
 	static_assert(convention_of<Fn> != Convention::none, "declare the function with CIV3_NATIVE");
-	static_assert((dword_param<P> && ...), "a parameter is an integer, an enum, bool, a view or a gaddr");
+	static_assert(((dword_param<P> || is_by_value<P>::value) && ...),
+	              "a parameter is an integer, an enum, bool, a view, a gaddr or a structure by value");
 	static_assert(convention_of<Fn> != Convention::thiscall || sizeof...(P) > 0, "a thiscall function takes this");
 
 	static constexpr bool this_in_ecx = convention_of<Fn> == Convention::thiscall;
-	static constexpr uint32_t stack_args = sizeof...(P) - (this_in_ecx ? 1 : 0);
+	static_assert(!this_in_ecx || dword_param<std::tuple_element_t<0, std::tuple<P..., int>>>, "this is a dword");
+	// The first argument slot of each parameter (the stack's, after `this`),
+	// and how many the stack arguments take.
+	static constexpr std::array<uint32_t, sizeof...(P) + 1> slot = [] {
+		std::array<uint32_t, sizeof...(P) + 1> at{};
+		const uint32_t n[] = {slots_of<P>()..., 0};
+		uint32_t next = 0;
+		for (size_t i = 0; i < sizeof...(P); ++i) {
+			at[i] = next;
+			if (!(this_in_ecx && i == 0)) next += n[i];
+		}
+		at[sizeof...(P)] = next;
+		return at;
+	}();
+	static constexpr uint32_t stack_args = slot[sizeof...(P)];
 	// What the original's `ret` pops after the return address.
 	static constexpr uint32_t pops = convention_of<Fn> == Convention::cdecl ? 0 : 4 * stack_args;
 
-	// The guest dword that holds parameter i, at the call.
-	static uint32_t guest_param(const rc::Cpu& c, size_t i) {
-		if (!this_in_ecx) return arg(c, static_cast<int>(i));
-		return i == 0 ? c.ecx : arg(c, static_cast<int>(i - 1));
+	// Parameter i at the call: the guest dword that holds it, or a structure
+	// by value where its slots are.
+	template <class T> static T guest_param(const rc::Cpu& c, size_t i) {
+		if constexpr (is_by_value<T>::value) {
+			return T{decltype(T::in)(c, c.esp + 4 + 4 * slot[i])};
+		} else {
+			if (this_in_ecx && i == 0) return from_guest<T>(c, c.ecx);
+			return from_guest<T>(c, arg(c, static_cast<int>(slot[i])));
+		}
 	}
 
 	template <size_t... I> static R call_from_guest(rc::Cpu& c, std::index_sequence<I...>) {
-		return Fn(c, from_guest<P>(c, guest_param(c, I))...);
+		return Fn(c, guest_param<P>(c, I)...);
+	}
+
+	// Parameter i written where the call puts it: in ecx, its argument
+	// slots at `at`, or for a structure by value its bytes copied there.
+	template <class T> static void put(rc::Cpu& c, uint32_t at, size_t i, const T& v) {
+		if constexpr (is_by_value<T>::value) {
+			for (uint32_t k = 0; k < 4 * T::dwords; k += 4)
+				rc::wr32(c.mem, at + 4 * slot[i] + k, rc::rd32(c.mem, v.in.addr + k));
+		} else if (this_in_ecx && i == 0) {
+			c.ecx = to_guest(v);
+		} else {
+			rc::wr32(c.mem, at + 4 * slot[i], to_guest(v));
+		}
+	}
+	template <size_t... I>
+	static void put_all([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t at, std::index_sequence<I...>, const P&... args) {
+		(put(c, at, I, args), ...);
 	}
 
 	static constexpr bool in_st0 = std::is_same_v<R, double>;
@@ -137,11 +196,9 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 	// written where that call pushes them.
 	static R direct(rc::Cpu& c, uint32_t depth, P... args) {
 		const uint32_t esp = c.esp;
-		const uint32_t guest[] = {to_guest(args)..., 0};
 		c.esp -= depth + 4 * stack_args + 4;
 		rc::wr32(c.mem, c.esp, rc::return_to_host);
-		for (uint32_t i = 0; i < stack_args; ++i) rc::wr32(c.mem, c.esp + 4 + 4 * i, guest[i + (this_in_ecx ? 1 : 0)]);
-		if (this_in_ecx) c.ecx = guest[0];
+		put_all(c, c.esp + 4, std::index_sequence_for<P...>{}, args...);
 #if defined(CIV3_TESTER) || defined(CIV3_SHADOW)
 		// Through the adapter, or what takes its place: the stub of a
 		// function that needs the rest of the process (the allocator), or a
@@ -164,11 +221,17 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 		static uint64_t& coverage = rc::coverage::counter(adapter_of<Fn>);
 		rc::coverage::hit(coverage);
 #endif
+		// A structure by value is the function's copy in the argument slots.
+		constexpr bool copies = (is_by_value<P>::value || ...);
 		if constexpr (std::is_void_v<R>) {
-			Fn(c, args...);
+			if constexpr (copies) call_from_guest(c, std::index_sequence_for<P...>{});
+			else Fn(c, args...);
 			c.esp = esp;
 		} else {
-			const R r = Fn(c, args...);
+			const R r = [&] {
+				if constexpr (copies) return call_from_guest(c, std::index_sequence_for<P...>{});
+				else return Fn(c, args...);
+			}();
 			set_result(c, r);
 			c.esp = esp;
 			return r;

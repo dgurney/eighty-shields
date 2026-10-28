@@ -19,6 +19,7 @@
 #include "civ3/game/map_generation.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/map_scenario.h"
+#include "civ3/game/new_game.h"
 #include "civ3/game/random.h"
 #include "civ3/game/sight.h"
 #include "civ3/game/territory.h"
@@ -35,7 +36,6 @@ CIV3_RECOMPILED(game_wonder_built);
 CIV3_RECOMPILED(map_add_victory_location);
 CIV3_RECOMPILED(map_alloc_resource_counts);
 CIV3_RECOMPILED(map_refresh_tile);
-CIV3_RECOMPILED(map_survey_tiles);
 CIV3_RECOMPILED(map_view_redraw_tiles);
 CIV3_RECOMPILED(map_view_refresh);
 CIV3_RECOMPILED(message_log_begin_progress);
@@ -217,7 +217,7 @@ void set_up_scenario(Cpu& c, Map map, int32_t player_count, gaddr<int32_t> playe
 	method_at(c, depth, civ3_map_alloc_resource_counts, map.addr);
 	progress(c, depth, map);
 	direct_at<place_scenario_start_locations>(c, depth, map, player_count, player_civs);
-	method_at(c, depth, civ3_map_survey_tiles, map.addr);
+	direct_at<mark_chokepoints>(c, depth, map);
 	progress(c, depth, map);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Place p = place_of(c, map, i, "map_set_up_scenario");

@@ -81,7 +81,7 @@ constexpr uint32_t pact_alliance = 1, pact_embargo = 2;
 // The game's end's kind of a player destroyed [guess], and the network's
 // players (the array's entries are 0x644 bytes in Steam, 0x63c in GOG).
 constexpr int32_t end_destroyed = 1;
-constexpr uint32_t mp_players = 8, mp_player_size = civ3::off(0x644, 0x63c);
+constexpr uint32_t mp_players = 8, mp_player_size = civ3::off(0x644, 0x63c), mp_player_id = 0x62c;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
@@ -340,7 +340,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 	// A network game's players of its, dropped.
 	if (multiplayer(c, depth)) {
 		for (uint32_t k = 0; k < mp_players; ++k)
-			if (Field<int32_t>(c.mem, globals::mp_player_ids + k * mp_player_size) == p.id())
+			if (Field<int32_t>(c.mem, globals::mp_player_records + (k + 1) * mp_player_size + mp_player_id) == p.id())
 				method_at(c, depth, civ3_mp_drop_player, globals::mp_object, {k + 1});
 	}
 	return true;

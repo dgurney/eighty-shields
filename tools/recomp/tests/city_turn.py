@@ -280,6 +280,7 @@ DIPLOMACY_FLAGS = (0x100, 0x200, 0x400, 0x800, 0x8000, 0x10000)
 # the previous); the kinds of items, whose last is 10, and the edges of the
 # kinds and sub-kinds.
 PLAYER_LISTS, PLAYER_SPARE, RELATION_BROKEN = 0x161C, 0x1618, 0x04
+PLAYER_LISTS_1CD0, PLAYER_LISTS_1ED0 = 0x1CD0, 0x1ED0
 LIST_SIZE, NODE_SIZE = 0x10, 0x18
 DEAL_KINDS, DEAL_KIND_EDGES, DEAL_SUB_EDGES, DEAL_GOOD_EDGES = 11, 2, 2, 1
 # What the review of a player's units reads (player_turn.cpp): the units'
@@ -1111,7 +1112,8 @@ def dealer_world(rng: random.Random, lay, st, places: dict[str, int], guests, q:
     """What the deals read of a phase-dealer's world (the module's doc):
     each player's lists of deals with each other, now and then of the same
     deals both ways, as a deal leaves them, with the by-player copies that
-    the original reads of another's; the resources traded and spare, the
+    the original reads of another's, and its lists at 0x1cd0 and 0x1ed0 by
+    player, empty; the resources traded and spare, the
     second relation, the GOOD records' techs and the game's mask of who
     knows them, and a TripleList's node vtable whose deletion is a
     callback."""
@@ -1142,6 +1144,11 @@ def dealer_world(rng: random.Random, lay, st, places: dict[str, int], guests, q:
             count = len(nodes)
             for at in (base + PLAYER_LISTS + LIST_SIZE * o,) +                     ((places["players_lists"] + cq.PLAYER_SIZE * j + LIST_SIZE * o,) if "players_lists" in places else ()):
                 write_list(st, at, head, tail, count, list_vtable)
+            # Its two other lists by player (0x1cd0 and 0x1ed0), which a
+            # player's start empties: empty (nodes for them all would not
+            # fit in the data region).
+            for other in (PLAYER_LISTS_1CD0, PLAYER_LISTS_1ED0):
+                write_list(st, base + other + LIST_SIZE * o, 0, 0, 0, list_vtable)
         # The resources traded, by GOOD record and player: a trade, and
         # whether it is the one that receives it; and its spare ones.
         goods = max(q["goods"], 1)

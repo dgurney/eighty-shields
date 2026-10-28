@@ -210,7 +210,11 @@ rather than being left random or capped: the tests of
 to three records of every section) also place into the first
 `WIDE_ROOM` bytes of the BIG region (`Test.big`, `gen_overrides.Layout`),
 and their world's files have room for what is written to them
-(`files.ROOMY_CAP`).
+(`files.ROOMY_CAP`). Their layout also has the deep stack
+(`harness.DEEP_STACK`) right below the stack, so that a frame larger than
+the stack holds, the new game's setup's of 0x6cc20 bytes, reaches memory
+there; their dead stack starts at it, and the call log masks addresses in
+it as it does the stack's.
 
 The report lists every `overrides` test by its share of states that
 trapped or were inconclusive, and a test whose share is above

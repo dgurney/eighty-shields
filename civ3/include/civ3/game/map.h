@@ -135,7 +135,7 @@ struct Tile : View<Tile, TileLayout> {
 		upgrade = 0x014,                 // (old_format): after reading a record of an older version
 		has_airfield = 0x018,            // (player) -> bool
 		has_camp = 0x01c,                // (player) -> bool
-		has_feature_23 = 0x020,          // () -> bool, bit 23 of the features
+		is_chokepoint = 0x020,           // () -> bool, bit 23 of the features: map::mark_chokepoints
 		stage = 0x024,                   // () -> `version` where it is 2 to 4, else 0 [what for: not known]
 		in_stage = 0x028,                // () -> bool, `version` is 2 to 4
 		set_stage = 0x02c,               // (v): `version` = v where it is 2 to 4, else 0

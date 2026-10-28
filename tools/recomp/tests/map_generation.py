@@ -23,13 +23,15 @@ registers the kinds among its combined ones, whose edge cases combine:
 - gen-map: a map for the generation's steps, small, wrapping either way,
   both or neither, each tile one of its own (map.h's tiles), whose vtable
   holds copies of the game's methods that the steps ask (is_water,
-  get_landmass, set_landmass, get_features) and guests for its terrain's
-  type, set_terrain_at, reset, set_landmark and set_flags, and whose own
-  vtable holds copies of its tile lookups (slots 0x30 and 0x34), guests
-  for its landmasses' list (completion, addition, clear) and for the
-  landmasses' search and the terrain's fixes, which have tests of their
-  own or are #222's (logged), and the game's landmass lookups (0x84,
-  0x88). The tiles' terrain is land or water by a random noise, their
+  get_landmass, set_landmass, get_features, has_river, get_rivers) and
+  guests for its terrain's type, set_terrain_at, reset, set_landmark,
+  set_flags and clear_flags, and whose own vtable holds copies of its tile lookups
+  (slots 0x30 and 0x34), guests for the progress dialog's step (0xc), its
+  landmasses' list (completion, addition, clear) and for the terrain's
+  reset, the landmasses' search and the terrain's fixes, which have tests
+  of their own (logged), and the game's landmass lookups (0x84, 0x88).
+  Slot 0x74, the generation's sequence, runs on it too, with its steps
+  stubbed. The tiles' terrain is land or water by a random noise, their
   landmass mostly 0, 1 or none, the features' bit 22 now and then; the
   world's settings as the World Setup screen leaves them (0 to 2, random,
   and the barbarians' -1 to 4), now and then outside; the landmasses' list
@@ -76,15 +78,15 @@ CONTINENTS = 5
 # The map's vtable's slots that the steps call, and the guests or copies
 # there (the copies by overrides.toml's names, COPIED).
 MAP_SLOTS = 0x8C // 4 + 1
-MAP_GUESTS = {0x14: "map_finish_sorted_continents_slot", 0x18: "map_add_continent_slot",
-              0x1C: "map_clear_continents_slot", 0x7C: "map_find_landmasses_slot", 0x80: "map_fix_terrain_slot",
-              0x84: "map_continent", 0x88: "map_continent_count"}
+MAP_GUESTS = {0x0C: "thiscall0", 0x14: "map_finish_sorted_continents_slot", 0x18: "map_add_continent_slot",
+              0x1C: "map_clear_continents_slot", 0x78: "map_reset_terrain_slot", 0x7C: "map_find_landmasses_slot",
+              0x80: "map_fix_terrain_slot", 0x84: "map_continent", 0x88: "map_continent_count"}
 MAP_COPIED = {0x30: "map_tile_xy", 0x34: "map_tile_unchecked"}
 # A tile's slots: the copies of the game's methods, and the guests.
 TILE_COPIED = {0x8C: "tile_is_water", 0xB8: "tile_get_landmass", 0xE8: "tile_set_landmass",
-               0xAC: "tile_get_features"}
+               0xAC: "tile_get_features", 0x60: "tile_has_river", 0x94: "tile_get_rivers"}
 TILE_GUESTS = {0xC8: "tile_terrain_type", 0x128: "tile_set_terrain", 0x12C: "thiscall1", 0x7C: "thiscall1",
-               0xE0: "thiscall4"}
+               0xE0: "thiscall4", 0xCC: "thiscall4"}
 COPIED = tuple(MAP_COPIED.values()) + tuple(TILE_COPIED.values())
 COPYING = ("gen-map",)
 # A tile's landmass, terrain (type in bits 12 to 15, base in 8 to 11) and

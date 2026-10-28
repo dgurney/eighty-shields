@@ -13,7 +13,8 @@ combine:
   points (mostly none, else an id of the victory locations', one of which
   is at a tile with its id); a few cities in the city list on the tiles,
   with a vtable of guests (0x38, 0x58) and names; the scenario's records:
-  RACE (one to four, each with a few city names and a king's type), PRTO
+  RACE (one to four, each with a few city names and a king's type, and a
+  vtable whose has_trait is a guest), PRTO
   (none to six, strategies of one another now and then, with a few
   strategy bits), BLDG (none to five, wonders and small wonders, and the
   flags of a building given and one given as production), SLOC (none now
@@ -23,7 +24,7 @@ combine:
   with its count before it, as new[] has it; the 32 players' ids, races,
   next names, tiles explored, culture and small wonders' cities; the
   game's players, civilizations, generator and tribes; the text labels'
-  table with the progress dialog's label and "New"; the city and unit
+  table with the progress dialog's labels and "New"; the city and unit
   that the stubs of a new city and unit give; the basic barbarian type.
 - scen-scenario, scen-barbarians: the same world, as the scenario and the
   barbarian player (players[0]);
@@ -64,6 +65,7 @@ SLOC_SIZE, CLNY_SIZE, CITY_SIZE, UNIT_SIZE = 0x10, 0x14, 0x48, 0x7C
 BLDG_SIZE, BLDG_FLAGS, BLDG_CHARACTERISTICS = 0x110, 0xEC, 0xF0
 PRTO_SIZE, PRTO_STRATEGIES, PRTO_BASE = 0x138, 0x8C, 0xA0
 RACE_SIZE, RACE_NAMES, RACE_NAME_COUNT, RACE_ID, RACE_KING = 0x974, 0x14, 0x928, 0x91C, 0x95C
+RACE_SLOTS = 9
 # The players (player.h): their size and the fields read.
 PLAYER_SIZE, PLAYER_ID, PLAYER_RACE, PLAYER_TILES = 0x20E4, 0x1C, 0x20, 0xA8
 PLAYER_NEXT_NAME, PLAYER_SMALL_WONDERS, PLAYER_CULTURE = 0x1308, 0x15E8, 0x183C
@@ -80,9 +82,10 @@ TILE_TRIBE, TILE_CITY, TILE_UNKNOWN_22, TILE_OVERLAYS, TILE_FEATURES = 0x18, 0x1
 CAMP, FEATURE_15, FEATURE_19 = 1 << 7, 1 << 15, 1 << 19
 # The id lists' slots and last.
 LIST_SLOTS, LIST_LAST = 0x04, 0x10
-# The text labels the code reads: the progress dialog's (Steam, GOG) and
-# "New" (city_founding.cpp's label_new).
-LABELS = (0xAE0, 0xADC, 0x350, 0x34C)
+# The text labels the code reads: the progress dialog's (Steam, GOG), the
+# new game's start's steps (0xae4 to 0xafc in Steam, a dword lower in GOG)
+# and "New" (city_founding.cpp's label_new).
+LABELS = (0xAE0, 0xADC, 0x350, 0x34C) + tuple(range(0xAE0, 0xB00, 4))
 # The map's own slots and the copies and guests there, and the tiles'.
 MAP_SLOTS = 0x8C // 4 + 1
 MAP_COPIED = {0x30: "map_tile_xy", 0x34: "map_tile_unchecked"}
@@ -216,8 +219,14 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     ntypes = many(6)
     nbuildings = many(5)
     civs = []
+    # The civilizations' vtable, whose has_trait (slot 0) the new game's
+    # setup and start ask.
+    race_words = [rng.getrandbits(32) for _ in range(RACE_SLOTS)]
+    race_words[0] = guests["thiscall1"].entry
+    race_vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in race_words))
     for k in range(ncivs):
         data = bytearray(rng.randbytes(RACE_SIZE))
+        struct.pack_into("<I", data, 0, race_vtable)
         names = [rng.choice(NAMES) for _ in range(rng.randrange(1, 4))]
         struct.pack_into("<I", data, RACE_NAMES, place(lay, st, b"".join(name_field(n) for n in names)))
         struct.pack_into("<i", data, RACE_NAME_COUNT, len(names))

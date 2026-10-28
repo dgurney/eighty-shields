@@ -1240,9 +1240,14 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
   for a stream), which converts from a `uint32_t` address and gives it back as `.addr`.
   `std::string_view` is allowed only for read-only input that never goes back to the
   guest. A guest function's address (a constructor that an iterator calls) is a
-  `uint32_t`. The adapter takes only parameters of one dword for now, so `sprintf`,
-  whose arguments after the format are a guest va_list that the formatting walks in
-  guest memory, keeps its guest ABI (`civ3/crt/output.cpp`).
+  `uint32_t`. A structure that the original passes by value is a `by_value<V>`: its
+  bytes take its dwords of the argument slots, and the function sees the view `in`
+  at their place, its own copy, as the original does; a hand-written caller passes
+  the view of the structure, which `civ3::direct` copies there (the new game's
+  start takes the custom leader so). The adapter takes no other parameter of more
+  than one dword, so `sprintf`, whose arguments after the format are a guest
+  va_list that the formatting walks in guest memory, keeps its guest ABI
+  (`civ3/crt/output.cpp`).
 - **Overrides that only hand-written code calls** keep their address in
   `overrides.toml` as the link to the original, and their adapter only for the dispatch
   table. None of today's does: recompiled code calls all of them.

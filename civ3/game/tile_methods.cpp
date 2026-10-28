@@ -216,7 +216,7 @@ void upgrade(Cpu& c, Tile t, bool old_format) {
 
 bool has_airfield(Cpu& c, Tile t, uint32_t player) { return overlay_bit(c, t, player, Tile::airfield); }
 bool has_camp(Cpu& c, Tile t, uint32_t player) { return overlay_bit(c, t, player, Tile::camp); }
-bool has_feature_23(Cpu& c, Tile t) { return feature_bit(c, t, 1u << 23); }
+bool is_chokepoint(Cpu& c, Tile t) { return feature_bit(c, t, 1u << 23); }
 
 int32_t stage(Cpu&, Tile t) {
 	const int8_t v = t.version();
@@ -665,7 +665,7 @@ CIV3_ADAPTER(tile_set_terrain, civ3::tile::set_terrain);
 CIV3_ADAPTER(tile_upgrade, civ3::tile::upgrade);
 CIV3_ADAPTER(tile_has_airfield, civ3::tile::has_airfield);
 CIV3_ADAPTER(tile_has_camp, civ3::tile::has_camp);
-CIV3_ADAPTER(tile_has_feature_23, civ3::tile::has_feature_23);
+CIV3_ADAPTER(tile_is_chokepoint, civ3::tile::is_chokepoint);
 CIV3_ADAPTER(tile_stage, civ3::tile::stage);
 CIV3_ADAPTER(tile_in_stage, civ3::tile::in_stage);
 CIV3_ADAPTER(tile_set_stage, civ3::tile::set_stage);

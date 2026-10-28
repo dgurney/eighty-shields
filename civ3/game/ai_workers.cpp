@@ -970,7 +970,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 	best = 9999, bx = -1, by = -1;
 	each_tile([&](int32_t x, int32_t y) {
 		if (!territory(x, y)) return false;
-		if (!static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::has_feature_23))) return false;
+		if (!static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::is_chokepoint))) return false;
 		const int32_t tx = x & 0xFFFF, ty = y & 0xFFFF;
 		if (direct_at<map::count_units_at>(c, depth, tx, ty, 3, 1, -1, -1) == 0) return false;
 		if (!at(tx, ty) && direct_at<players::workers_at>(c, depth, p, tx, ty) >= 2) return false;

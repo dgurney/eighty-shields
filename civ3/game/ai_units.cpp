@@ -1710,7 +1710,7 @@ void ai_defence(Cpu& c, Unit u) {
 			return fortify(c, u, depth), had_turn;
 		if (static_cast<uint8_t>(virtual_at(c, depth, here().addr, Tile::has_radar, {0})) && defenders_here() <= 1)
 			return fortify(c, u, depth), had_turn;
-		if (static_cast<uint8_t>(here().call_virtual(c, Tile::has_feature_23)) &&
+		if (static_cast<uint8_t>(here().call_virtual(c, Tile::is_chokepoint)) &&
 		    not_rival(static_cast<uint8_t>(here().call_virtual(c, Tile::get_territory))) && defenders_here() <= 1)
 			return fortify(c, u, depth), had_turn;
 		if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_board_here, u.addr))) return had_turn;
@@ -1821,7 +1821,7 @@ void ai_defence(Cpu& c, Unit u) {
 		{
 			int32_t fewest = 9999, bx = -1, by = -1;
 			map_tiles([&](int32_t x, int32_t y, int32_t column, int32_t row) {
-				if (!static_cast<uint8_t>(tile_at(column, row).call_virtual(c, Tile::has_feature_23))) return;
+				if (!static_cast<uint8_t>(tile_at(column, row).call_virtual(c, Tile::is_chokepoint))) return;
 				if (!not_rival(static_cast<uint8_t>(tile_at(column, row).call_virtual(c, Tile::get_territory)))) return;
 				if (direct_at<map::count_units_at>(c, depth, x, y, 3u, 1, u.owner(), -1) != 0) return;
 				if (path(x, y, 1u, length) > 0 && Field<int32_t>(c.mem, length.addr) < fewest)

@@ -66,7 +66,7 @@ from dataclasses import dataclass
 from .. import registers
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init
-from .harness import BIG, BIG_SIZE, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, STACK_SIZE, Snippet, StateGen, Test
+from .harness import BIG, BIG_SIZE, DEEP_STACK, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, STACK_SIZE, Snippet, StateGen, Test
 
 EXE = "Civ3Conquests.exe"
 # The functions the driver calls; it reaches the others through them.
@@ -137,7 +137,7 @@ SBH_GLOBALS = ("__sbh_pHeaderList", "__sbh_cntHeaderList", "__sbh_sizeHeaderList
 def stack_masked(load: str) -> list[str]:
     """`load` into eax, with a stack address replaced by STACK_ARGUMENT."""
     out = [load]
-    for lo, hi in ((STACK, STACK + STACK_SIZE), (STACKS, STACK_TOP)):
+    for lo, hi in ((DEEP_STACK, STACK + STACK_SIZE), (STACKS, STACK_TOP)):
         out += [f"cmp eax, {lo:#x}", "jb 47f", f"cmp eax, {hi:#x}", "jae 47f", f"mov eax, {STACK_ARGUMENT:#x}", "47:"]
     return out
 

@@ -69,7 +69,7 @@ constexpr int32_t ring_3 = 49, area = 21, ring_1 = 9, ring_2 = 25, ring_45 = 45;
 constexpr int32_t most_foreign = 4, most_in_areas = 10;
 constexpr uint32_t feature_city_area = 1u << 17;
 // What the site's own features, its sea and its fresh water add.
-constexpr int32_t site_feature_23 = 4, site_sea = 8, site_fresh_water = 4;
+constexpr int32_t site_chokepoint = 4, site_sea = 8, site_fresh_water = 4;
 // The value every site starts from, and the distance from the nearest city
 // it likes (find_nearest_city's, unknown_009e5ce4).
 constexpr int32_t site_base = 1000000, best_distance = 5;
@@ -190,9 +190,9 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 	}
 	if (foreign >= most_foreign || in_areas >= most_in_areas) return 0;
 
-	int32_t feature_23 = 0, sea = 0, fresh_water = 0, rivers = 0, resources = 0, luxuries = 0;
+	int32_t chokepoint = 0, sea = 0, fresh_water = 0, rivers = 0, resources = 0, luxuries = 0;
 	int32_t food_shields = 0, food_commerce = 0, rich = 0, some = 0, barren = 0, taken = 0, occupied = 0;
-	if (static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::has_feature_23)) && !fussy) feature_23 = site_feature_23;
+	if (static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::is_chokepoint)) && !fussy) chokepoint = site_chokepoint;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_map_sea_direction, globals::map, {u32(x), u32(y), ~0u, 0, 0})) && !fussy)
 		sea = site_sea;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_map_has_fresh_water, globals::map, {u32(x), u32(y)})))
@@ -265,7 +265,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 	v = plus(v, rich / 2);
 	v = minus(minus(v, occupied), barren);
 	v = plus(plus(plus(v, food_commerce), luxuries), resources);
-	v = plus(plus(plus(plus(v, fresh_water), rivers), sea), feature_23);
+	v = plus(plus(plus(plus(v, fresh_water), rivers), sea), chokepoint);
 	if (const uint32_t nearest = call_at(c, depth, civ3_find_nearest_city, {u32(x), u32(y), ~0u, ~0u, ~0u, ~0u, 0})) {
 		if (player != -1 && Field<uint8_t>(c.mem, nearest + 0x28) != u32(player)) v = minus(v, 4);
 		const int32_t off = minus(Field<int32_t>(c.mem, globals::unknown_009e5ce4), best_distance);

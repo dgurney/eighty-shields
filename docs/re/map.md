@@ -214,7 +214,7 @@ go through it. Bool results are in al, ids and words in ax.
 | 0x014 | `upgrade` | 0x005f9c60 / 0x005ea410 | (old_format): after reading a record of an older version |
 | 0x018 | `has_airfield` | 0x005f9e60 / 0x005ea610 | (player) -> bool |
 | 0x01c | `has_camp` | 0x005f9e80 / 0x005ea630 | (player) -> bool |
-| 0x020 | `has_feature_23` | 0x005f9ea0 / 0x005ea650 | () -> bool, bit 23 of the features |
+| 0x020 | `is_chokepoint` | 0x005f9ea0 / 0x005ea650 | () -> bool, bit 23 of the features, a chokepoint ("Generation", the chokepoints) |
 | 0x024 | `stage` | 0x005f9eb0 / 0x005ea660 | () -> `version` where it is 2 to 4, else 0 [what for: not known] |
 | 0x028 | `in_stage` | 0x005f9ed0 / 0x005ea680 | () -> bool, `version` is 2 to 4 |
 | 0x02c | `set_stage` | 0x005f9ef0 / 0x005ea6a0 | (v): `version` = v where it is 2 to 4, else 0 |
@@ -1284,15 +1284,20 @@ that runs out (`docs/re/players.md`, "The turn's rare events").
 ## Generation
 
 A new game's map (#219) is made by the map's vtable slot 0x74,
-`Map_impl_generate` (0x005fadd0 / 0x005eb580, thiscall, `(seed, a, b)`,
-`ret 0xc`), which 0x005e0950 / 0x005d16f0 calls with the world seed. Its
-steps, in order, each followed by a step of the progress dialog (the map's
-slot 0xc, 0x005e0940):
+`Map_impl_generate` (0x005fadd0 / 0x005eb580, thiscall, `ret 0xc`,
+`map::generate(seed, several_people, seafaring)`), which the new game's
+setup reaches through 0x005e0950 / 0x005d16f0 (`map::generate_world(seed,
+seafaring)`, "A generated map" below) with the world seed. `several_people`
+is a multiplayer or hotseat game (its low byte is read), `seafaring` the
+players whose civilization is seafaring (`docs/re/players.md`, "A new
+game's start"). Its steps, in order, each followed by a step of the
+progress dialog (the map's slot 0xc, 0x005e0940, which stays a call
+through the vtable):
 
 | # | Steam / GOG | What | Hand-written |
 |---|---|---|---|
 | 1 | slot 0x78, 0x005fac90 / 0x005eb440 | every tile reset to ocean (13), without renumbering (`map::reset_terrain`) | #221 |
-| 2 | | the seed stored at 0x1ec, after the reset cleared it | |
+| 2 | | the seed stored at 0x1ec, after the reset cleared it | #226 |
 | 3 | 0x00601d30 / 0x005f1f50 | the world's settings' final values (`map::finalize_settings`) | #221 |
 | 4 | 0x005fc7e0 / 0x005eceb0 | land and water (`map::make_land`) | #221 |
 | 5 | 0x005fcd90 / 0x005ed440 | for continents (`final_landmass` 1) only: the two largest kept apart (`map::separate_continents`) | #221 |
@@ -1302,16 +1307,24 @@ slot 0xc, 0x005e0940):
 | 9 | 0x005fd7e0 / 0x005eddb0, 0x006011a0 / 0x005f1480 | the regions (`map::make_regions`), then their terrain by the climate, forests and snow (`map::make_climate`) | #222 |
 | 10 | | the words at 0x38 and 0x3c freed, the pointers cleared | #226 |
 | 11 | 0x005fcf50 / 0x005ed5d0, 0x006003d0 / 0x005f07d0 | a lake on each large landmass without fresh water (`map::make_lakes`), then the rivers (`map::make_rivers`; "The lakes and the rivers" below) | #223 |
-| 12 | | each desert tile (type 0) with a river (`has_river`) becomes a flood plain (`set_terrain_at(4)`) | #226 |
+| 12 | | each desert tile (`terrain_type` 0) with a river (`has_river`) becomes a flood plain (`set_terrain_at(4, -1, -1)`), in the tiles' order | #226 |
 | 13 | slot 0x80, 0x005fb6f0 / 0x005ebe80 | the terrain's fixes and art (`map::fix_terrain`) | #222 |
 | 14 | | bit 22 of every tile's features cleared (`clear_flags(2, 0x400000)`) | #226 |
 | 15 | 0x006020d0 / 0x005f22a0, 0x00601fd0 / 0x005f21b0, 0x00601ea0 / 0x005f2090, each `(1)` | the resources (`map::place_resources`) and the goody huts (`map::place_huts`, none for no barbarians, `barbarian_activity` -1), "What is placed" below; then the bonus grassland (`map::add_bonus_grassland`), "The land's terrain" below | #224, #222 |
 | 16 | 0x005fe9c0 / 0x005eeee0 | the start locations (`map::place_start_locations`), `(1, 0, a ? -1 : 1, !a, b)` of the low byte of `a` | #224 |
 
-The steps of #221 are hand-written in `civ3/game/map_generation.cpp`
+Slot 0x74 itself is hand-written in `civ3/game/map_generate.cpp`
+(`civ3/include/civ3/game/new_game.h`, #226), which calls the steps
+directly, but slots 0x78 and 0x80, which stay calls through the vtable, as
+the original's and the other steps' calls of the map's slots; the steps of #221 are in `civ3/game/map_generation.cpp`
 (`civ3/include/civ3/game/map_generation.h`), with the noise maps that they
-and the later steps draw from, and those of #222 in
-`civ3/game/map_terrain.cpp` ("The land's terrain" below). Each step that draws seeds a generator of
+and the later steps draw from, those of #222 in `civ3/game/map_terrain.cpp`
+("The land's terrain" below), of #223 in `civ3/game/map_rivers.cpp` and of
+#224 in `civ3/game/map_placement.cpp`. Slot 0x74 pushes two registers, and
+0x005e0950 keeps a frame of 0x18 bytes, in both releases: the rewrite calls
+from those depths, so that slot 0x80's Extras chore runs where the
+original's does (its explode work buffer, which the heap keeps, holds
+addresses of the frames). Each step that draws seeds a generator of
 its own on the stack from the seed (`docs/re/rand.md`, "The map
 generator's seeds"), so the same seed and settings give the same map.
 
@@ -2010,11 +2023,72 @@ each slot s from 2, each later slot whose start is on another landmass than
 slot s - 1's swapped with the first after it that is on that one. The
 blocks are freed.
 
+### A generated map and its chokepoints
+
+`map::generate_world(seed, seafaring)` (0x005e0950 / 0x005d16f0, thiscall,
+`ret 8`) is the new game's setup's call (`docs/re/players.md`, "A new
+game's start") and the scenario's map's twin (`map::set_up_scenario`, "A
+scenario's map" below): under the busy cursor, with the progress dialog of
+0x16 steps started where no busy cursor was up (`message_log_begin_progress
+(0x16, 1, 0)`), `several_people` is `is_multiplayer()` (through the network
+interface's `jmp`, 0x0047e9b0 / 0x0047b530) or `Game::is_offline_mp`, the
+seed is its argument or for 0 `timeGetTime()`, which the map keeps
+(slot 0x74 stores it at 0x1ec, and the setup copies it to `NewGame::seed`),
+then slot 0x74, the chokepoints, a step, `map_refresh_tile(x, y)` on every
+tile (by its index's low word, the half width with `idiv`), a step, the
+main screen's redraw (`request_redraw`), the game's array per landmass
+sized for the landmasses (`game_resize_continents(slot 0x88)`) and a step;
+then the busy cursor's end, as the scenario's map's. Its arguments are not
+used as variables. GOG's `several_people` is a byte register pushed whole,
+the upper bytes whatever the register held: slot 0x74 reads its low byte.
+
+`map::mark_chokepoints` (0x005e2420 / 0x005d3100, thiscall; the scenario's
+map calls it too) sets bit 23 of the features (`set_flags(2, 0x800000, -1,
+-1)`, `Tile::is_chokepoint`, slot 0x20) of each tile without which its
+landmass would fall apart into parts of more than 25 tiles each. For each
+tile in order, by its place (the index's low word):
+
+1. Its landmass (`get_landmass`, sign-extended), then the four tiles that
+   share an edge with it, (1, -1), (1, 1), (-1, 1) and (-1, -1), each
+   wrapped as the map wraps: one off the map (its coordinates' low words
+   compared with the width and the height) or of another landmass is apart.
+   Fewer than two apart: the tile is no chokepoint.
+2. Two apart edges that meet at a corner (north-east and south-east, south-
+   east and south-west, south-west and north-west, north-west and
+   north-east) count one less where the tile at that corner, (x + 2, y),
+   (x, y + 2), (x - 2, y) or (x, y - 2) unwrapped, is off the map or of
+   another landmass too: a coast or a strait the tile only touches. Fewer
+   than two left: no chokepoint.
+3. A byte per tile (`operator new` of the tile count, made once for the
+   whole pass, as is a word per tile for a queue) is cleared and the tile
+   marked. From each of its eight neighbours (`neighbor_offset` 1 to 8,
+   wrapped, on the map) of its landmass (compared by word), in turn: a walk,
+   breadth first, from the neighbour (marked, and queued whether it was
+   marked or not) through the tiles of its kind not yet marked (`is_water`
+   of the tile, asked again for each neighbour): water by the four edges'
+   tiles (the table at 0x0068d600 / 0x0067055c), land by the eight
+   neighbours, each wrapped and on the map. The marks stay from one
+   neighbour's walk to the next, so a part is counted from its first
+   neighbour only. Where the walk took more than 25 tiles and fewer than
+   the landmass's size (slot 0x84 of its landmass, the CONT record's
+   `tile_count`) less 25, the tile is a chokepoint, and the next tile is
+   looked at.
+
+The bytes and the queue are freed at the end. The AI reads the bit: a
+city site's value takes 4 more for one (`civ3/game/ai_city_sites.cpp`), and
+its fleet's, units' and workers' choices ask it (`ai_fleet.cpp`,
+`ai_units.cpp`, `ai_workers.cpp`).
+The releases' code is the same but for the frames: the offsets that
+`neighbor_offset` fills are at 0x24 and 0x1c below the entry esp in Steam,
+0x18 and 0x14 in GOG.
+
 ### Testing
 
 The golden master's World Setup sessions (#220) and
 `tools/tests/seed-check.sh` generate maps of every setting with the
-hand-written steps and without, and compare them. The tester's `overrides`
+hand-written steps and without, and compare them; since #226 the whole
+generation, the setup and the players' start are hand-written, which
+seed-check compares by the game's state after the start. The tester's `overrides`
 suite runs each on noise maps (`noise-map`) and on a small map whose tiles
 and vtable hold copies of the game's methods and logged guests for the
 slots the steps call (`gen-map`, `tools/recomp/tests/map_generation.py`), and what is placed and

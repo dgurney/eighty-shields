@@ -65,6 +65,11 @@ REGIONS = [(DATA, DATA_SIZE), (ABS, ABS_SIZE), (OUT, OUT_SIZE), (STACK, STACK_SI
 # saved games), which run in driver processes of their own whose layout has
 # it, so that the others neither fill and compare it nor find it mapped.
 BIG, BIG_SIZE = 0x24000000, 0x1000000
+# Below the stack, for the same tests, room for the frames of the functions
+# high in the call graph whose frames are larger than the stack holds (the
+# new game's setup's, 0x6cc20 bytes, with the screen of the players'
+# choices in it), so that its _chkstk's touches reach memory.
+DEEP_STACK, DEEP_STACK_SIZE = STACK - 0xF8000, 0xF8000
 
 EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI = range(8)
 REG_NAMES = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"]
@@ -618,7 +623,7 @@ class Build:
         """The spec's L line; without `path` as the reference keys have it,
         which other checkouts share."""
         parts = ["L", f"{CODE_BASE:x}", os.path.join(self.dir, "code.bin") if path else "-", f"{FS_BASE:x}"]
-        for base, size in REGIONS + ([(BIG, BIG_SIZE)] if big else []):
+        for base, size in REGIONS + ([(BIG, BIG_SIZE), (DEEP_STACK, DEEP_STACK_SIZE)] if big else []):
             parts += [f"{base:x}", f"{size:x}"]
         return " ".join(parts)
 

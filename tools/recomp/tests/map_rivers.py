@@ -15,8 +15,8 @@ combine:
   holds copies of the game's methods that the steps ask (is_water,
   get_landmass, get_rivers, has_river) and guests for its terrain's type and
   base, its terrain_rule_70 (from the queue of results), its landmark bit,
-  add_rivers and clear_rivers (which set and clear the bits of `rivers`) and
-  set_terrain_at; and the map's own vtable holds copies of its tile lookups
+  add_rivers and clear_rivers (which set and clear the bits of `rivers`),
+  set_terrain_at and set_flags (the chokepoints' mark, logged); and the map's own vtable holds copies of its tile lookups
   (slots 0x30 and 0x34) and of map_neighbor_index (0x70), the game's
   landmass lookups (0x84, 0x88) and guests for has_fresh_water (0x60, from
   the queue of results, mostly no), the landmasses' search (0x7c) and the scenario's
@@ -25,6 +25,8 @@ combine:
 - river-world: such a map for the whole steps, of 24 to 40 by 14 to 24
   tiles (in the BIG region), on which the rivers' share of the tiles comes
   to a few rivers for each landmass, as the game's maps have (WORLD_EDGES);
+  the chokepoints' pass runs on it, whose parts of more than 25 tiles a
+  small map lacks;
 - river-x, river-y: a place on the map's grid of half tiles (the tile (x,
   y) at (2x, 2y)): mostly the middle of an edge (odd), three tiles or more
   from the map's edges, now and then a corner or a tile, its first, last or
@@ -69,7 +71,7 @@ MAP_GUESTS = {0x60: "map_has_fresh_water_guest", 0x7C: "map_find_landmasses_slot
 MAP_COPIED = {0x30: "map_tile_xy", 0x34: "map_tile_unchecked", 0x70: "map_neighbor_index"}
 TILE_COPIED = {0x8C: "tile_is_water", 0xB8: "tile_get_landmass", 0x94: "tile_get_rivers", 0x60: "tile_has_river"}
 TILE_GUESTS = {0xC8: "tile_terrain_type", 0xC4: "tile_base_terrain", 0x11C: "thiscall0", 0x78: "tile_is_landmark",
-               0xF4: "tile_add_rivers", 0xD0: "tile_clear_rivers", 0x128: "tile_set_terrain"}
+               0xF4: "tile_add_rivers", 0xD0: "tile_clear_rivers", 0x128: "tile_set_terrain", 0xE0: "thiscall4"}
 COPIED = tuple(MAP_COPIED.values()) + tuple(TILE_COPIED.values())
 COPYING = ("river-map", "river-world")
 # The edge maps: width, height and wrap flags.

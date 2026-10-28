@@ -1301,6 +1301,348 @@ left), so its cost is its 16 bulbs + 46 × its science:
 The age that should speed research up slows it down where a bound holds
 the cost, and otherwise changes only what the screens show.
 
+## A new game's start
+
+A new game (#219, #226) is set up by `game::set_up(mode)` (0x005590c0 /
+0x0054e140, cdecl, hand-written at `native` in `civ3/game/new_game.cpp`),
+which 0x005599f0 / 0x0054ea40 calls after the setup's screens: each
+player's civilization, the map, generated (`docs/re/map.md`, "Generation")
+or the scenario's ("A scenario's map" there), then the start, which puts
+the players on it (`game::start_players`, below), and each player's start
+(`players::start`, below). The setup's preferences are those of
+conquests.ini (#164, `civ3/game/prefs.cpp`). The civilizations left to
+chance are drawn on the C runtime's `rand`, whose state the game's is
+(`docs/re/rand.md`), in the original's order.
+
+### The setup
+
+`mode` is 2 for a game whose players' choices are taken as the setup has
+them, else the screen of the players' choices asks them (0 for a new
+game, 3 for a scenario's); for 3, the map is the scenario's where the
+scenario has one (the scenario's `sections_loaded[1]`, 0x84c, is not 0).
+Its frame is 0x6cc20 bytes in Steam (0x6cc1c in GOG), with `_chkstk`: the
+screen's object (0x6ca40 below the entry esp in both releases), the
+players' civilizations (0x6cbf8, a dword per player from player 1, -1 at
+first), a copy of `NewGame`'s custom leader (0x6caf8, `CustomLeader`,
+0xb8 bytes) and the scenario's start locations' civilizations (0x6cb78),
+whose addresses it passes on, stay there. In order:
+
+1. The copies made; conquests.ini's `FDTPrefs` read (0x005ee490 /
+   0x005dee10); in a single-player game with achievements on
+   (`achievements_on`), `NewGame::difficulty` 0.
+2. For a generated map, the world size's (WSIZ, by the map's `world_size`)
+   `width` and `height`, clamped to 16 to 362 (`clamp_int`) and made even,
+   `civ_distance` to 1 to 362, and the players, the LEAD records' count
+   where the scenario has them (`leader_count` above 0 and
+   `first_human_player` not -1) else the WSIZ `civ_count`, to 1 to 31, as
+   the map's `civ_count`. Then the scenario's LEAD records set up
+   (0x005a79b0 / 0x00599ef0).
+3. With `mode` 2: the game's rules, difficulty, turn limit (1 to 1000),
+   victory point limit, the 12 victory conditions (0x340 to 0x36c) and
+   aggression from `NewGame`; the screen player's civilization its
+   `factions[0]` (1 where it is none of the RACE records but the
+   barbarians'), each other player's of the map's `civ_count` its
+   faction, or where that is none of them the random one (the RACE
+   count), but none (0) from the seventh on where the game is not of the
+   kind 2 of 0x005438b0 / 0x00539290 [what: not known; it tests bits of the
+   scenario at 0x1c]. The players are 1 and those whose civilization is
+   not 0 or -1, at most `civ_count`. A civilization that the screen player
+   has, or that two players have, becomes the random one for the others.
+4. Else the screen of the players' choices (0x0058e0b0 / 0x00581380, run by
+   0x0058e400 / 0x005816d0 with the screen player's civilization's place,
+   the civilizations, the custom leader and `mode == 0`, and destroyed by
+   0x0058e240 / 0x00581510), which fills them; the players are 1 and those
+   of the `civ_count` civilizations that are not 0 or -1, which can come to
+   32. Cancelled (its result not 1), the setup returns 1.
+5. A random civilization of the screen player (the RACE count): from
+   `rand() % (count - 1)` (low words, no draw for 0) on, `(r + j) % (count
+   - 1) + 1` for j from 1, the first that the GAME section allows (0x005f1b90
+   / 0x005e2380, `game_setup_is_playable`: any where its list is empty) and
+   that no player of the `civ_count` has; -1 for none (and the debug
+   printf "+++Failed to assign a race to player %d+++", an empty function,
+   0x00403a40 / 0x005f9920, which the rewrite does not call).
+6. The map's `civ_count` the players, clamped to 1 to 31 (the setup goes on
+   with them unclamped); the GAME section's byte 0x1a72 whether `mode` is 3;
+   the custom leader copied back to `NewGame`.
+7. The seafaring players, those whose civilization has the trait 7
+   (`has_trait`, RACE slot 0): the screen player's, then each other's, after
+   drawing the AI's random ones on `rand` as in 5, but from j = 0, taking at
+   once one the GAME section does not allow, else one no player has, unless
+   `Game::flags` has bit 6 [likely: the culturally linked start locations],
+   with which the start draws them by their neighbours' culture groups. For `mode` 0 with the same civilizations as the
+   last game (`NewGame::final_civs`), the last game's count
+   (`NewGame::seafaring`), which keeps it for the next.
+8. A generated map: the map made ready (0x005e7f10 / 0x005d8a90, 0x00603ac0
+   and the trade network's set-up), then `map::generate_world(NewGame::seed,
+   seafaring)`, and `NewGame`'s seed and final settings (`ActualWorld...`)
+   the map's, for the next game. A scenario's: its start locations'
+   civilizations (the screen player's first, -2 for a random one), then
+   `map::set_up_scenario(players, those)`, which sets the random ones,
+   and `NewGame::seed` 0.
+9. The map's grid turned on (the map's object at 0x234, its slot 0x110)
+   where conquests.ini's `GridOn` is set and the map's dword at 0x4ec is 0;
+   the progress dialog begun with `players + 0xe` steps for a scenario with
+   a map, else `players + 5`; the start (`game::start_players(players,
+   civilizations, the screen player's, the custom leader, 0)`); the music
+   for the screen player's era (`initialize_map_music`); the
+   civilizations kept in `NewGame::final_civs` (the screen player's
+   first, then the players', up to 32, the last over `seafaring`); the
+   setup's preferences written (`prefs::write_setup`); 0.
+
+### The start
+
+The start (0x005ade30 / 0x005a0050, cdecl, `game::start_players(count,
+civs, screen_civ, leader, hotseat)`, hand-written in
+`civ3/game/game_start.cpp`) puts the players of a new game on the map once
+the setup has made it. `count` is the players besides the barbarians;
+`civs` their civilizations (RACE indices, the RACE count for a random one),
+in slot order without the barbarians and the screen player; `screen_civ`
+the screen player's; `leader` the setup's custom leader (NewGame's 0xe4 to
+0x19b, `CustomLeader`, 0xb8 bytes passed by value); `hotseat` an offline
+multiplayer game. The single-player setup (0x005590c0) passes
+`(count, civs, its own civilization, the leader, 0)`, the multiplayer one
+(0x00492080 / GOG's partner) `(count, null, -1, the leader, 1)`: a hotseat
+game takes its players from the network game's players' records
+(`mp_player_records`, 0x00931bcc / 0x0090f60c, one per slot, 0x644 bytes in
+Steam and 0x63c in GOG: the custom leader's texts at 0x0, 0x104, 0x208,
+0x30c and 0x410, its gender at 0x514, the civilization at 0x628, the id at
+0x62c, which a player's end reads, and the kind at 0x630, 3 or 4 a person,
+2 the AI), never `civs`.
+
+In order, under the busy cursor and the progress dialog (`count + 5`
+steps, labels 0xae4 to 0xafc of the text labels, 4 lower in GOG):
+
+1. The save format set to 24.10 (0x005a1720 / 0x00593f00, `save_major`,
+   `save_minor`); `count` clamped to the RACE count less one, to 31, and
+   for a hotseat game to 8, each in its argument slot, which neither
+   caller reads again (`dead_args`).
+2. The game reset (`game::reset`, 0x005adb60), the autosaves removed
+   (`save::remove_autosaves`, 0x005a1250, `docs/re/saves.md`), and each of
+   the 32 players started anew without a civilization
+   (`players::start(-1)`, 0x00574080), which sets every race to -1.
+3. In a single-player game: the leader copied to the screen player's
+   0x10fc (the screen player of the game before); a scenario's players
+   (`leader_count` above 0 and `first_human_player` not -1) with
+   `custom_civ_data` take their LEAD record's name (strcpy, unbounded)
+   and, where it is not empty, its gender.
+4. `Game::is_offline_mp` set to `hotseat`, `is_pbem` cleared but in a
+   hotseat game; the barbarians in the game (`player_bits` and `races` bit
+   0) and started with RACE 0.
+5. The players matched with the start locations (the map's 0x16c, filled
+   by the generation or the scenario before): a slot is placed where it
+   has a start location (not -1) and a civilization:
+   - hotseat: each person (kind 3 or 4) of slots 1 to `count` becomes the
+     screen player in turn, so the last one is; one without a start
+     location gets `error_message("START_LOC_ERROR", 1)`; else, with a
+     civilization, its bit of `human_players` and `races` and its custom
+     leader's texts (each but the name only where set). Then the AIs
+     (kind 2) of a chosen civilization;
+   - single player: the screen player is the scenario's first person
+     (`first_human_player + 1`) or slot 1; without a start location,
+     "START_LOC_ERROR"; else, unless `screen_civ` is -1, its bit of
+     `human_players` and `races` and the leader copied to it again. Then
+     the others of a chosen civilization.
+   Then those of a random one, by slot: with `Game::flags` bit 6, first a
+   pass for a civilization of the culture group of a placed player whose
+   start location is on the same landmass (`get_landmass` of the two
+   tiles); then any. Each pass draws `rand() % (RACE count - 1)` (low
+   words; no draw where that is 0 in its low word) and tries the
+   civilizations from that offset on, wrapped round the RACE records
+   but the first, `(r + t) % (count - 1) + 1` for t from 1, taking the
+   first that the GAME section allows (`game_setup_is_playable`,
+   0x005f1b90 / 0x005e2380: any where its list is empty) and that is not
+   in play (`race_in_play`). One left without is given -1 (and the debug
+   printf "Failed to assign a race", an empty function). The culture pass
+   compares the placed players' races, which are still -1 from step 2:
+   the culture group it reads is 0x68 bytes before the RACE array, a
+   heap word, so the rule picks by that word, not by the players'
+   civilizations.
+6. The coastal start locations: those of slots 1 to 31 beside a sea
+   (`map_largest_adjacent_sea`) of more than 20 tiles. Where the scenario
+   has no SLOC records, each seafaring civilization (`has_trait(7)`) keeps
+   a coastal one of its own or swaps its start location for the first
+   coastal one not yet taken, of slots 1 to `count`; in a hotseat game the
+   people first keep their own, then everyone swaps among slots 1 to 8.
+7. Each player started at its place (`players::start(civ)`, with its bit of
+   `player_bits`): the screen player first (in a hotseat game each person,
+   each becoming the screen player again), then the others with a
+   progress text of their slot ("<label> <n>...").
+8. `Game::unknown_144` set to the players in the game less one
+   (`count_bits`).
+9. The colours (`Player::unknown_10f8`): a scenario LEAD record's with
+   custom civilization data, first come; then each civilization's
+   default colour (RACE 0x930), or where that is taken its unique one
+   (0x934); where that is taken too, the player that took its default
+   moves to its own unique colour and the player takes its unique one
+   anyway (both end with their unique colours); the rest the first free.
+   Slots of `count` that were not placed read RACE[-1].
+10. The scenario's alliances (`biq_game_setup_civ_alliance`), while the
+    GAME section has playable civilizations: players of one alliance get
+    treaty bit 4 and contact bits 3 with each other; those of two
+    alliances at war (`alliance_wars`) get the first of the 19 relations
+    one more, `at_war`, contact bit 1, `unknown_bb0` 1000000, their deals
+    cleared (`triple_list::clear`) and `unknown_cb0` 0x78 more.
+11. A scenario's embassies: two players whose LEAD records (by id less one)
+    have `start_embassies` each get contact bit 1 and an embassy with the
+    other (`players::establish_embassy`, both ways). The barbarians' record
+    is the one before the array: its byte is the low byte of the array's
+    count that new[] keeps before it, so with LEAD records the barbarians
+    take part.
+
+The busy cursor ends as the scenario's map's does, and the cursor before
+it comes back.
+
+### A player's start
+
+`players::start(race)` (Steam 0x00574080 / GOG 0x00567c80, thiscall on
+the player, `ret 4`; hand-written at `native` in
+`civ3/game/player_start.cpp`): the new game's start calls it on each of
+the 32 players with -1, then on the barbarians with 0 and on each player
+it places with its civilization (`race`); the multiplayer start
+(0x005afa50) calls it too. In order:
+
+1. Its arrays freed (`player_free_arrays`, 0x00573c20), its arrays by
+   landmass freed (`player_free_landmass_arrays`, 0x00573ff0) and made for
+   no landmass (0x00573f90 / 0x00567b90 with 0, which sets
+   `landmass_count` and allocates the five arrays at 0x1600 to 0x1610 of
+   that many dwords, none for 0).
+2. `race` set; `unknown_24`, `unknown_28`, `unknown_11cc` and
+   `unknown_15b8` cleared, `capital_loss_turns` 0, `capital_taker` -1, the
+   low word of `unknown_188` 0 (a 16-bit write); then `player_set_capital(0)`.
+3. Its culture's fields cleared but `unknown_28`, which becomes its id, as
+   do both espionages' owners; `mobilized`, `tiles_discovered`, the bytes
+   at 0xac, 0xad and 0xcd, the ring's start and count cleared (its
+   `changed` 1), `unknown_f0` -1, `unknown_9c` 0.
+4. Its treasury, government and difficulty. A player but the barbarians
+   whose LEAD record exists (the scenario has LEAD records,
+   `first_human_player` is not -1, and its id less 1 is below their count)
+   takes the record's: the treasury split from `start_cash` (none for
+   less, `players::split_treasury`, which calls timeGetTime), its
+   government (`player_set_government`), its difficulty, or for -2 the
+   game's where a person plays it (`Game::human_players`), else the RULE's
+   `default_difficulty`. Any other player takes the RULE's
+   `starting_treasury`, the scenario's `default_government` and that
+   difficulty of the game's or the RULE's.
+5. `era` 0, `research` -1 (with its bulbs and turns cleared where it was
+   set), `research_turns` and `unknown_104` 0; the luxury rate 0, the
+   science rate 5 and the tax rate 5, each followed by
+   `player_recompute_economy`.
+6. Its units removed (`unit_despawn` with all its arguments 0), then its
+   cities razed (`city_raze(0, 0)`), then its colonies (`colony_remove(1)`):
+   each list's object whose owner it is, the list read again after each
+   removal.
+7. Its fields reset: `government_timer`, `unknown_15d8`, `unknown_38`,
+   `next_city_name` 0, `golden_age_end` -1, `flags` 4, `score` and the
+   bytes 0x50 to 0x9b 0; the first 20 of `units_by_strategy` and
+   `unknown_148` 0 (of 32: the 18 of saves before minor 1, and two more);
+   `record_version` 4; its counts of units, military units, cities,
+   cities lost, airbases, radar towers and outposts and `unknown_198`,
+   `unknown_1a0` 0; the password empty.
+8. Toward each player k (0 to 31): its relations' 19 dwords and its
+   fields by other cleared, `at_war[k]` set only between the barbarians
+   and another player (one of the two is 0, and k is not itself), the
+   embassy, spy, contact, treaties, alliances and embargoes cleared, its
+   deals with k emptied (the original inlines `triple_list_clear` for
+   `lists[k]`), `unknown_1330`, `unknown_13b0`, `unknown_1430` and
+   `unknown_1530` -1, the other bytes by other 0, the lists at 0x1cd0 and
+   0x1ed0 emptied (`triple_list_clear`). Where neither it nor k is the
+   barbarians and k is another player, it starts with one deal with k: a
+   header (0x0050ab00 / 0x00500ec0, `(k, 0)`: `{-1, 0, Game::turn + 0}`,
+   as diplomacy's deals have it, `docs/re/diplomacy.md`, "Deals") whose
+   count is set to 1, and the item `{0, 0, 0}` (`triple_list_append`)
+   **[guess: peace]**.
+9. The second dwords of `unknown_10b0`'s nine pairs and `unknown_10f8`
+   cleared; for `race` -1 its custom leader, title, formal name, noun and
+   adjective emptied, `custom_gender` 0 and `custom_198` 1; its hash of
+   automatic improvements emptied (each bucket's value 0, key -1), where
+   it has buckets.
+
+That is all for a player not in the game (`Game::player_bits`). One in it:
+
+10. Its arrays allocated anew (`player_free_arrays`,
+    `player_allocate_arrays`, `player_clear_arrays` twice), and its arrays
+    by landmass for the map's landmasses (`continent_count`), each
+    landmass's entries 0, but those at 0x1608 and 0x160c, -1.
+
+That is all for the barbarians. Another player, of LEAD record `id - 1`:
+
+11. Its techs: where the record has a civilization of its own
+    (`custom_civ_data`), its start techs, else its civilization's four free
+    techs (RACE slot 0x1c); each that is not -1, it does not know
+    (`Game::per_tech_1`) and is of era 0 or -1 given
+    (`player_unlock_technology(t, 0, 1, 0)`).
+12. Its start location, the map's for its id, as a place (the index's low
+    word by the half width, with `idiv`).
+13. Its first units there (`player_spawn_unit(type, x, y, -1, -1, 0, 0,
+    -1)`): with LEAD records, each start unit of its record (`start_units`
+    count times, read through the record's accessors 0x005f42e0 and
+    0x005f42f0), each of the last type it can build
+    (`player_can_build_unit`) of those the record's type upgrades to in
+    turn (`upgrade_to`), or the type itself; without them the RULE's
+    `start_unit_1` and `start_unit_2`. Then in regicide games (Game flags
+    0x1800) with the GAME section's `auto_place_kings`, one king (seven in
+    mass regicide, 0x1000) of its civilization's `king_unit`; in flag games
+    (0x24000) with `place_captured_units`, the RULE's `flag_unit`; in
+    victory point games (0x22000) with `auto_place_victory_locations`, a
+    victory location there (`map_add_victory_location(x, y, -1)`); and for
+    an expansionist civilization (trait 2) with a RULE `scout_unit`, its
+    best upgrade as above.
+14. The screen player's main screen centred there
+    (`main_screen_center_on(x, y, 0, 0, 0)`); the eras it reaches entered
+    (`player_advance_era`, then `player_enter_new_era(1, 1)` while it
+    advances).
+15. With LEAD records: each tech of an era before its record's
+    `initial_era` (not -1) that it does not know given as in 11, then the
+    eras again; and where its record exists (as in 4), `unknown_9c` 0 and
+    the record's government set again.
+
+The releases' code is the same but for the compilers' arrangement: GOG's
+frame is 0x1c bytes to Steam's 0x10, keeps the tech count in a register
+across the last loop where Steam reads it again, and calls
+`player_clear_arrays` the second time with the ecx the first leaves, which
+is the player (the function does not change it). The start location's
+index is divided without the inlined helper's null checks of Steam's.
+
+### The game's reset
+
+`game::reset()` (0x005adb60 / 0x0059fd80, cdecl, hand-written in
+`civ3/game/new_game.cpp`), at a new game's start and a game's end (the game
+loop's, `civ3/game/turn_loop.cpp`): the lists of the units, then of the
+units on each tile (`tile_units`, whose slots are freed whether it has them
+or not), the palaces' (0x00589ab0 / 0x0057cd70 on each of the 32), the
+palace's view's (0x00588420 / 0x0057b540) and the history's (0x0054c800 /
+0x00542020) resets, then the lists of the cities, colonies and airbases:
+each list's free list and last cleared, then each slot freed and its object
+handed to the deferred deletion (`deferred_delete`); the victory
+locations', radar towers' and outposts' lists cleared (`id_list_clear(1)`);
+no unit selected on the main screen (`main_screen_select_unit(0, 0)`), the
+main screen's 0x4dc0 and 0x4e5c to 0x4e68 -1 and its units reset
+(0x004e4900 / 0x004dbf40); the game's play time 0, `ticks_at_save`
+`GetTickCount()`, its debug bits, players, races, counts and turn 0, its
+end -1, the arrays per building and per tech made anew (0x00542ea0 /
+0x00538880, 0x00542e10 / 0x005387f0), its bytes 0x70 to 0xba and 0x13c 0,
+and its buildings' arrays recomputed (0x00543660 / 0x00539040; GOG
+tail-jumps there).
+
+The autosaves' removal at the start is `remove_autosaves` (0x005a1250 /
+0x00593ac0, `docs/re/saves.md`, "Autosaves").
+
+### Testing
+
+The golden master's newgame and World Setup sessions run the setup with
+`mode` 2 and a generated map, the scenario, scenariolist and pacific
+sessions a scenario's map, and `tools/tests/seed-check.sh` compares the
+state after the start for many seeds and settings. The shadow check
+(`tools/tests/shadow.sh`) compares none of the setup, the start, a player's
+start or the reset there, as each calls the host (the busy cursor,
+`GetTickCount`, `timeGetTime`); the `overrides` suite runs each on a world
+of its own with what it calls stubbed: the setup and the start on a
+scenario's world (the setup's frame, larger than the tester's stack, in
+its deep stack), a player's start on a reviewer's world, the reset on the
+game's lists.
+The screen of the players' choices, the hotseat start and the culture
+pass of `Game::flags` bit 6 run in no session.
+
 ## The turn loop
 
 The loop that orders a turn (`civ3/game/turn_loop.cpp`, native in both

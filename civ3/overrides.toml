@@ -932,7 +932,13 @@ game_setup_auto_place_kings = { steam = 0x009e68ec, gog = 0x009c40ec, size = 4 }
 float_minus_1 = { steam = 0x0068864c, gog = 0x0066b54c, size = 4 }
 back_to_menu = { steam = 0x00a4abe0, gog = 0x00a283dc, size = 1 }
 quit_game = { steam = 0x00ce60f4, gog = 0x00cc37bc, size = 4 }
-mp_player_ids = { steam = 0x0093283c, gog = 0x00910274, size = 0x2be0, apart = true }
+# The network game's players' records, one per player from the barbarians'
+# slot on (0x644 bytes in Steam, 0x63c in GOG): the custom leader's texts
+# (0x0, 0x104, 0x208, 0x30c, 0x410), gender (0x514), civilization (0x628),
+# player id (0x62c) and kind (0x630: 4 and 3 a person, 2 the AI), which a
+# player's end and a hotseat game's start read (civ3/game/player_end.cpp,
+# civ3/game/game_start.cpp).
+mp_player_records = { steam = 0x00931bcc, gog = 0x0090f60c, size = 0x3864, apart = true }
 str_bomb_succeeded = { steam = 0x0074bf00, gog = 0x0072eeb8, size = 14 }
 str_their_bomb_succeeded = { steam = 0x0074beec, gog = 0x0072eea4, size = 19 }
 str_bombard_succeeded = { steam = 0x0074bed8, gog = 0x0072ee90, size = 17 }
@@ -1530,6 +1536,29 @@ str_placing_units = { steam = 0x0074c4e8, gog = 0x0072f4a4, size = 18 }
 str_building_trade_network = { steam = 0x0074c4cc, gog = 0x0072f488, size = 27 }
 str_setting_up_tile_objects = { steam = 0x0074c56c, gog = 0x0072f528, size = 28 }
 str_place_victory_point = { steam = 0x0074c528, gog = 0x0072f4e4, size = 34 }
+# The new game's setup (civ3/game/new_game.cpp): conquests.ini's key that
+# turns the map's grid on.
+str_grid_on = { steam = 0x00745460, gog = 0x00728468, size = 7 }
+# The map's object at 0x234 (of 0x20ed0 bytes or more, docs/re/map.md), whose
+# slot 0x110 the setup calls to turn the grid on where GridOn is set and its
+# 0x2b8 (the map's 0x4ec) is 0 [likely: the grid shown]; and the main
+# screen's dword at 0x4dc0 and four at 0x4e5c, which the game's reset sets
+# to -1 [what: not known].
+map_grid_object = { steam = 0x009e9da0, gog = 0x009c75a0 }
+map_grid_shown = { steam = 0x009ea058, gog = 0x009c7858 }
+main_screen_unknown_4dc0 = { steam = 0x00a1fcc0, gog = 0x009fd4c0 }
+main_screen_unknown_4e5c = { steam = 0x00a1fd5c, gog = 0x009fd55c, size = 0x10 }
+# A player's start (civ3/game/player_start.cpp): the GAME section's
+# auto_place_victory_locations (biq::GameSetup's 0x20), which it reads at its
+# own address, as it does the place_captured_units and auto_place_kings
+# before it.
+game_setup_auto_place_victory_locations = { steam = 0x009e68f0, gog = 0x009c40f0, size = 4 }
+# The start's message of a person without a start location
+# (civ3/game/game_start.cpp).
+str_start_loc_error = { steam = 0x0074b654, gog = 0x0072e608, size = 16 }
+# And "...", which it appends to a player's step of the progress dialog
+# after its number.
+str_ellipsis = { steam = 0x006a1edc, gog = 0x00684eec, size = 4 }
 
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
@@ -2840,7 +2869,7 @@ args = ["ecx=tile:thiscall1@0xa8", "int32"]
 returns = "al"
 level = "native"
 
-[tile_has_feature_23]
+[tile_is_chokepoint]
 steam = 0x005f9ea0
 gog = 0x005ea650
 args = ["ecx=tile:thiscall0@0xac"]
@@ -8935,11 +8964,6 @@ steam = 0x00540490
 gog = 0x00535ea0
 recompiled = true
 
-[game_end_screens]
-steam = 0x005adb60
-gog = 0x0059fd80
-recompiled = true
-
 [game_cleanup]
 steam = 0x005404f0
 gog = 0x00535f00
@@ -13803,9 +13827,8 @@ returns = "none"
 level = "native"
 
 # What they call: the progress dialog's start with its count of steps, the
-# map's resources' counts allocated anew, one per GOOD record, a pass over
-# the tiles by their landmasses that sets bits of their features [guess],
-# the main screen's redraw asked for [likely], the game's array per
+# map's resources' counts allocated anew, one per GOOD record, the main
+# screen's redraw asked for [likely], the game's array per
 # landmass sized anew, the trade network's set-up (trade_net.h), the map
 # view's tiles redrawn, a SLOC record added to the scenario's, a player's
 # colony at a tile, whether a RACE record is a civilization in play (its
@@ -13819,11 +13842,6 @@ recompiled = true
 [map_alloc_resource_counts]
 steam = 0x00603d20
 gog = 0x005f3ea0
-recompiled = true
-
-[map_survey_tiles]
-steam = 0x005e2420
-gog = 0x005d3100
 recompiled = true
 
 [request_redraw]
@@ -13869,4 +13887,167 @@ recompiled = true
 [map_add_victory_location]
 steam = 0x005e8590
 gog = 0x005d90e0
+recompiled = true
+
+# Map generation and the new game's setup (#226; civ3/game/map_generate.cpp,
+# civ3/game/new_game.cpp, civ3/game/game_start.cpp, civ3/game/player_start.cpp;
+# docs/re/map.md, "Generation", docs/re/players.md, "A new game's start"):
+# the map's slot 0x74 (C3X's Map_impl_generate), which calls the generation's
+# steps in order, a generated map under the busy cursor, the chokepoints
+# (bit 23 of the features), the setup, the start that puts the players at
+# their start locations, a player's start (which the multiplayer start
+# 0x005afa50 / 0x005a1b20 calls too) and the game's reset of its lists.
+# The generation's sequence runs on a gen-map with its steps stubbed, the
+# chokepoints on a river-world, the setup and the start on a scenario's
+# world with what they call stubbed (the setup's frame in the deep stack),
+# a player's start on a reviewer's world. The shadow check compares none of
+# them but the chokepoints in the golden master's sessions, as each calls
+# the host (the busy cursor, GetTickCount, timeGetTime, the autosaves'
+# files); the sessions' value hashes and saves and tools/tests/seed-check.sh,
+# which compares the state after the start, check them in real games.
+[map_generate]
+steam = 0x005fadd0
+gog = 0x005eb580
+args = ["ecx=gen-map", "int32", "bool", "int32"]
+# Bit 22's mask is a number, not an address of the image.
+constants = [0x00400000]
+returns = "none"
+level = "native"
+
+[map_generate_world]
+steam = 0x005e0950
+gog = 0x005d16f0
+args = ["ecx=scen-map", "one-of:0,1,0x7fffffff,0x80000000", "int32"]
+globals = { map = "map-world", cursor_busy_flag = "one-of:0,0,1", multiplayer_state = "enum:7", "game+0x338" = "one-of:0,0x100,0x10000,0xffffffff" }
+returns = "none"
+level = "native"
+
+[map_mark_chokepoints]
+steam = 0x005e2420
+gog = 0x005d3100
+args = ["ecx=river-world"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+# Bit 23's mask is a number, not an address of the image.
+constants = [0x00800000]
+returns = "none"
+level = "native"
+
+[game_set_up]
+steam = 0x005590c0
+gog = 0x0054e140
+args = ["ecx=scen-map", "one-of:2,0,3"]
+globals = { map = "map-world", scenario_unknown_84c = "one-of:0,0,1", achievements_on = "one-of:0,1", multiplayer_state = "enum:7", scenario_world_sizes = "pointer:0x100", map_world_size = "one-of:0,1,2", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_grid_on = "image" }
+level = "native"
+
+[game_start_players]
+steam = 0x005ade30
+gog = 0x005a0050
+args = ["ecx=scen-map", "scen-count", "scen-civs", "scen-civ", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "bool"]
+dead_args = true
+globals = { map = "map-world", cursor_busy_flag = "one-of:0,0,1", "game_setup+0x10" = "one-of:0,0xffffffff,0x80000000", map_continents = "pointer:0x140", str_space = "image", str_ellipsis = "image" }
+returns = "none"
+level = "native"
+
+[game_reset]
+steam = 0x005adb60
+gog = 0x0059fd80
+globals = { "unit_list+4" = "id-slots:0x20", "unit_list+0x14" = "one-of:8,0,1,7", "tile_units+4" = "id-slots:0x20", "tile_units+0x14" = "one-of:8,0,1,7", "city_list+4" = "id-slots:0x20", "city_list+0x14" = "one-of:8,0,1,7", "colony_list+4" = "id-slots:0x20", "colony_list+0x14" = "one-of:8,0,1,7", "airbase_list+4" = "id-slots:0x20", "airbase_list+0x14" = "one-of:8,0,1,7" }
+returns = "none"
+level = "native"
+
+[player_start]
+steam = 0x00574080
+gog = 0x00567c80
+args = ["ecx=phase-reviewer", "one-of:0xffffffff,0,1,2"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+# What they call: the main screen's units' flags and list reset [guess], a
+# palace's and the palace view's reset, the history emptied, the game's
+# arrays per building and per tech made anew and its buildings' arrays
+# recomputed [guess]; conquests.ini's FDTPrefs read, the scenario's LEAD
+# records set up [guess], whether the game is of a kind of the setup's
+# [what: not known], whether a civilization is playable (the GAME
+# section's list, or any without one), the map made ready for the
+# generation (0x00603ac0 and the trade network's set-up), the screen of
+# the players' choices; a player's arrays by landmass made for a count.
+[main_screen_reset_units]
+steam = 0x004e4900
+gog = 0x004dbf40
+recompiled = true
+
+[palace_reset]
+steam = 0x00589ab0
+gog = 0x0057cd70
+recompiled = true
+
+[palace_view_reset]
+steam = 0x00588420
+gog = 0x0057b540
+recompiled = true
+
+[history_clear]
+steam = 0x0054c800
+gog = 0x00542020
+recompiled = true
+
+[game_reset_wonder_arrays]
+steam = 0x00542ea0
+gog = 0x00538880
+recompiled = true
+
+[game_reset_tech_array]
+steam = 0x00542e10
+gog = 0x005387f0
+recompiled = true
+
+[game_reset_building_arrays]
+steam = 0x00543660
+gog = 0x00539040
+recompiled = true
+
+[prefs_read_fdt]
+steam = 0x005ee490
+gog = 0x005dee10
+recompiled = true
+
+[scenario_set_up_leaders]
+steam = 0x005a79b0
+gog = 0x00599ef0
+recompiled = true
+
+[game_has_setup_kind]
+steam = 0x005438b0
+gog = 0x00539290
+recompiled = true
+
+[game_setup_is_playable]
+steam = 0x005f1b90
+gog = 0x005e2380
+recompiled = true
+
+[map_prepare_generation]
+steam = 0x005e7f10
+gog = 0x005d8a90
+recompiled = true
+
+[player_setup_screen_construct]
+steam = 0x0058e0b0
+gog = 0x00581380
+recompiled = true
+
+[player_setup_screen_run]
+steam = 0x0058e400
+gog = 0x005816d0
+recompiled = true
+
+[player_setup_screen_destruct]
+steam = 0x0058e240
+gog = 0x00581510
+recompiled = true
+
+[player_allocate_landmass_arrays]
+steam = 0x00573f90
+gog = 0x00567b90
 recompiled = true

@@ -1290,7 +1290,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 	};
 
 	if ((u.status() & 4) && !ability(2)) {
-		if (static_cast<uint8_t>(tile_at(u.x(), u.y()).call_virtual(c, Tile::has_feature_23))) return fortify();
+		if (static_cast<uint8_t>(tile_at(u.x(), u.y()).call_virtual(c, Tile::is_chokepoint))) return fortify();
 		int32_t x, y;
 		if (!ability(7))
 			for (int32_t n = 1; n < 9; ++n)
@@ -1359,7 +1359,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 				return -2;
 			}
 		}
-		if (static_cast<uint8_t>(tile_at(u.x(), u.y()).call_virtual(c, Tile::has_feature_23)) && own_territory(u.x(), u.y()) && only(4) == 1) {
+		if (static_cast<uint8_t>(tile_at(u.x(), u.y()).call_virtual(c, Tile::is_chokepoint)) && own_territory(u.x(), u.y()) && only(4) == 1) {
 			fortify();
 			return -2;
 		}
@@ -1373,7 +1373,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 		};
 		if (Field<uint16_t>(c.mem, map.addr + offsetof(Map::Layout, tile_count))) {
 			each_tile([&](int32_t x, int32_t y) {
-				if (land_of(x, y) != sea || !static_cast<uint8_t>(tile_at(x, y).call_virtual(c, Tile::has_feature_23)) || !own_territory(x, y))
+				if (land_of(x, y) != sea || !static_cast<uint8_t>(tile_at(x, y).call_virtual(c, Tile::is_chokepoint)) || !own_territory(x, y))
 					return true;
 				const int32_t mx = x & 0xFFFF, my = y & 0xFFFF;
 				if (direct_at<map::count_units_at>(c, depth, mx, my, 4, u.owner(), 1, -1) == 0) consider(mx, my);
