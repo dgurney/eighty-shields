@@ -336,8 +336,8 @@ struct City : View<City, CityLayout> {
 		method_30 = 0x30,                  // () -> about the tiles around it
 		method_34 = 0x34,                  // ()
 		method_38 = 0x38,                  // (a)
-		method_3c = 0x3c,                  // (a, b, c, d)
-		method_40 = 0x40,                  // (a, b)
+		instruct_worker = 0x3c,            // (x, y, exact, unit) -> a worker's state for its job on (x, y), or 0
+		best_worker_tile = 0x40,           // (unit, exact) -> the tile of its area a worker should work, 1 to 20, or 0
 		method_44 = 0x44,                  // (a)
 		supported_units = 0x48,            // () -> the units of its owner whose home it is [likely]
 		method_4c = 0x4c,                  // ()

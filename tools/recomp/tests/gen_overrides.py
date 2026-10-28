@@ -609,6 +609,9 @@ _TILE_RULES = ("the tile's callbacks answer its terrain from the queue of result
                "scenario's {} (random bytes) past their records")
 _RANDOM_FIGHTER = "the fighter (ecx) is random bytes, whose units and tiles the code follows anywhere"
 TRAP_SHARE_REASONS = {
+    "city_best_worker_tile": "about half of the states fault on random addresses in the enemy scan, the count of "
+                             "workers and the original's copied callees, which walk the moves' world's units and "
+                             "read its cities' and tiles' fields beyond what the workers' choice of a tile sets up",
     "player_advance_era": "the research world's prerequisites are now and then the tech count's index, whose "
                           "record past the TECH records' end has random prerequisites that the reachability "
                           "follows anywhere",
@@ -2334,6 +2337,12 @@ GAME_STUBS = {
     # Whether a site is clear of another's claim, which walks the unit list
     # on each of the map's tiles of the settlers' scan.
     "unit_site_unclaimed": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # The map's yields of a tile for a city, which read the city's buildings
+    # and citizens that the moves' world lacks (the workers' choice of a
+    # tile, #215).
+    "map_food_yield_at": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "map_shield_yield_at": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "map_commerce_yield_at": Guest(6, RESULT + ("ret 24",), this=True, game=True),
     # The optimal number of cities, whose rules the moves' world lacks.
     "player_optimal_city_count": Guest(0, RESULT + ("ret",), this=True, game=True),
     "game_ai_trade_margin": Guest(0, RESULT + ("ret",), this=True, game=True),
@@ -2715,11 +2724,15 @@ STUBS["gog"].update({0x00472c90: "mp_send_espionage", 0x004f8c50: "culture_opini
 STUBS["steam"].update({0x005c1840: "unit_set_escortee", 0x0044ee40: "unit_find_transport",
                        0x004506b0: "unit_ai_wait_for_escorts", 0x005c1e10: "unit_found_city",
                        0x005c2320: "unit_join_city", 0x005cae50: "unit_disband", 0x005d3df0: "unit_load",
-                       0x00573ab0: "player_optimal_city_count", 0x0044f4a0: "unit_site_unclaimed"})
+                       0x00573ab0: "player_optimal_city_count", 0x0044f4a0: "unit_site_unclaimed",
+                       0x005e65e0: "map_food_yield_at", 0x005e6a20: "map_shield_yield_at",
+                       0x005e6f30: "map_commerce_yield_at"})
 STUBS["gog"].update({0x005b2f10: "unit_set_escortee", 0x0044ce50: "unit_find_transport",
                      0x0044e610: "unit_ai_wait_for_escorts", 0x005b34c0: "unit_found_city",
                      0x005b39d0: "unit_join_city", 0x005bc300: "unit_disband", 0x005c5110: "unit_load",
-                     0x005676c0: "player_optimal_city_count", 0x0044d450: "unit_site_unclaimed"})
+                     0x005676c0: "player_optimal_city_count", 0x0044d450: "unit_site_unclaimed",
+                     0x005d7180: "map_food_yield_at", 0x005d75f0: "map_shield_yield_at",
+                     0x005d7ad0: "map_commerce_yield_at"})
 
 
 def check_keeps(path: str, ov, read: dict | None):

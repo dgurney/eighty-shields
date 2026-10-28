@@ -947,6 +947,14 @@ float_0_0001 = { steam = 0x00683b38, gog = 0x00666ae0, size = 4 }
 float_0_3 = { steam = 0x006a1a34, gog = 0x00684a40, size = 4 }
 float_1_5_b = { steam = 0x006a1a38, gog = 0x00684a44, size = 4 }
 online_rand_noise = { steam = 0x0076743b, gog = 0x0074d09b, size = 1 }
+# The workers' (civ3/game/ai_workers.cpp): the weights of a tile's
+# irrigation and mining bonuses and of its commerce, and the four diagonal
+# neighbours' offsets, x then y.
+float_4_irrigation = { steam = 0x006a17f8, gog = 0x006847f8, size = 4 }
+float_4_mining = { steam = 0x006a17fc, gog = 0x006847fc, size = 4 }
+float_1_commerce = { steam = 0x006a1800, gog = 0x00684800, size = 4 }
+diagonal_dx = { steam = 0x0068d600, gog = 0x0067055c, size = 0x10 }
+diagonal_dy = { steam = 0x0068d610, gog = 0x0067056c, size = 0x10 }
 scenario_forest_shields = { steam = 0x009e9a7c, gog = 0x009c727c }
 str_mimimi = { steam = 0x00749928, gog = 0x0072c9b4, size = 7 }
 str_harvest_forest = { steam = 0x006a1ab8, gog = 0x00684ac4, size = 15 }
@@ -7345,6 +7353,95 @@ recompiled = true
 [unit_find_transport]
 steam = 0x0044ee40
 gog = 0x0044ce50
+recompiled = true
+
+# The workers' automation (civ3/game/ai_workers.cpp, docs/re/units.md,
+# "The terraformers"): a change of terrain's and irrigation's worth, the
+# city's job for a worker and its best tile (its slots 0x3c and 0x40), the
+# player's counts of workers bound for a tile, in the moves' world
+# (unit_move.py's move-city, whose terrains and tiles they read) or a
+# production phase's (city_turn.py's phase-player), and the terraformers'
+# move function. Steam's data holds 0x00460026, an instruction of the
+# terraformers', among its words: the table at 0x00756870 has 0x0026 and
+# 0x0046 side by side.
+[city_ai_terraform_pays]
+steam = 0x0042d720
+gog = 0x0042bbb0
+args = ["ecx=move-city", "move-x", "move-y", "one-of:0,1,2,3,7,8,9,13", "one-of:0,1,2,3,7,8,9,13", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_ai_prefers_irrigation]
+steam = 0x0042d390
+gog = 0x0042b820
+args = ["ecx=move-city", "move-x", "move-y", "one-of:0,1,2,3", "bool"]
+globals = { map = "map-world", float_4_irrigation = "image", float_4_mining = "image", diagonal_dx = "image", diagonal_dy = "image" }
+returns = "al"
+precision = [24, 53, 64]
+level = "native"
+
+[city_instruct_worker]
+steam = 0x00437630
+gog = 0x00435ba0
+args = ["ecx=move-city", "move-x", "move-y", "bool", "move-finder"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_best_worker_tile]
+steam = 0x00437d60
+gog = 0x004362d0
+args = ["ecx=move-city", "move-finder", "bool"]
+globals = { map = "map-world", float_4_irrigation = "image", float_4_mining = "image", float_1_commerce = "image", float_1_4 = "image", float_1_1 = "image" }
+precision = [24, 53, 64]
+level = "native"
+
+[player_workers_at]
+steam = 0x0044c140
+gog = 0x0044a1c0
+args = ["ecx=phase-player", "turn-x", "turn-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_route_workers_to]
+steam = 0x0044c220
+gog = 0x0044a2a0
+args = ["ecx=phase-player", "turn-x", "turn-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_route_workers_to_city_on]
+steam = 0x0044c300
+gog = 0x0044a380
+args = ["ecx=phase-player", "one-of:0,1,2,3,0x101", "one-of:0,1,2,3,0xffffffff"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_ai_move_terraformer]
+steam = 0x0045ea70
+gog = 0x0045c750
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+stray = { steam = [0x00460026] }
+level = "native"
+
+# What the workers call: a tile's food and commerce before its
+# improvements [guess: the landmark's or the terrain's], the map's yields of
+# a tile for a city, and the unit's end of its moves.
+[tile_base_food]
+steam = 0x005eb2d0
+gog = 0x005dbd80
+recompiled = true
+
+[tile_base_commerce]
+steam = 0x005eb370
+gog = 0x005dbe20
+recompiled = true
+
+[unit_skip_turn]
+steam = 0x005cd700
+gog = 0x005beae0
 recompiled = true
 
 # What the attitude calls: the affinity of two sets of flavours (docs/re/bic.md,

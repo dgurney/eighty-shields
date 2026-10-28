@@ -1329,6 +1329,87 @@ What reaches the rarer ones (#212, `saves/rome_ai_units_*.SAV`):
   byte, `Game+0x4fc`) chooses again through its slot 0x50 (0x00438640) at
   its turn ("A building done", `docs/re/cities.md`).
 
+## The terraformers
+
+`civ3/game/ai_workers.cpp` (`native`, #215); Steam's addresses, then GOG's.
+The AI's workers and a person's automated ones (`automated`) go through
+the same code: the dispatcher's strategy bit 12 calls
+`Unit_ai_move_terraformer` (0x0045ea70 / 0x0045c750), and the city tells a
+worker its job through its slots 0x3c and 0x40 (`docs/re/cities.md`, "The
+workers").
+
+**The terraformers' move function.** Its city is the one of its
+`ai_city`, else the nearest of its owner's (`find_nearest_city`); without
+one a person's worker fortifies and an AI's disbands unless its owner has
+cities. It then tries, in turn, each try ending its turn with a state:
+
+1. An enemy near (`player_find_enemy_near(..., 0x31, 0)`, at war only
+   where the unit lacks ability 0x11): an AI's worker outside its owner's
+   territory disbands where the nearest city is more than 6 tiles away (4
+   for a worker of another race than its owner's, `nearest_city_steps`);
+   else it waits (state 0x1d) and fortifies where that leaves it idle.
+2. A road from its city to a tradable resource (`resource_is_tradable`)
+   the city lacks, within the city's reach by its culture level
+   (`unknown_5c`), in its owner's territory, not connected
+   (`trade_net_tile_connected`) and with no worker bound for it
+   (0x0044c220): standing there, a road or railroad back to the city
+   (states 0x11, 0x12); connected to the city, one to the resource; else
+   outside a network game it goes to the city (0x10).
+3. Where irrigation needs water (no tech of flag 2), the city's food
+   surplus is below 2, it needs no improvement to grow, it has no fresh
+   water and the worker may change terrain (`status` bit 4 clear): state
+   0x14 [guess: irrigation toward water].
+4. Where the city's slot 0x30 says so: state 0x18 [guess: stay].
+5. The city's best tile (slot 0x40), unless it is outside any city's area,
+   unpolluted and the city's size, plus 1 for a capital and 1, is below its
+   slot 0x44: there it takes the job that slot 0x3c gives, else it goes.
+6. A road to a tradable resource anywhere on its landmass in its owner's
+   territory, the nearest by the path search's 0x21 (half as far where the
+   city lacks it).
+7. A road to another of its owner's cities on the landmass whose network
+   (the tile's `connected_city`) differs, else to a foreign one of a player
+   at peace, without a war plotted (contact bit 0x20), whose capital is not
+   connected to its owner's (`trade_net_connected`) and to which no worker
+   builds already (0x0044c300).
+8. The best tile of another of its owner's cities with fewer than 3 units
+   of its own (`supported_units`), nearer by those units.
+9. For an AI with more than one city on the landmass, whose city reaches
+   its capital: a road to a strategic resource the city lacks
+   (`resource_is_strategic`), state 0x13.
+10. The city's best tile again, where its owner has one city or the city
+    fewer than 3 units (4 for its own home city).
+11. For an AI: an airfield [guess] (job 10, state 0xc) on the tile of its
+    territory of the best defence (`tile_defence_bonus` plus 1000, the
+    river's bonus, 100 for each neighbour outside its territory) over its
+    radar towers within 80 tiles (4 for each in the 48 nearest, 1 beyond).
+12. As 9, for a tradable resource, eight times nearer where the city lacks
+    it.
+13. It waits (state 0x18); where that leaves it idle, a barricade or
+    fortress [guess] (jobs 12 and 2) on its land of feature 23 where units
+    stand, then a road or railroad on any tile of its territory, where
+    fewer than two workers are; the nearest by the path search, times the
+    units of filter (2, 0xc) there plus 1.
+14. Home: in its city an AI's worker joins it (`unit_join_city`, where
+    `city_not_capped_or_starving`) or disbands, a person's fortifies;
+    elsewhere it goes there, or waits and fortifies (`unit_skip_turn`).
+
+The worker's freedom to change terrain that it passes the city's slots is
+its `status` shifted right by 4 with the low byte the inverse of bit 4,
+read again at each call; the slots test the low byte. Steam's copy holds
+0x00460026, which the recompiler's scan takes for an entry (a table of
+words at 0x00756870 holds 0x0026 and 0x0046 side by side); the override
+lists it in `stray`.
+
+**The player's counts** (all `ret 8`, over the unit list): terraformers on
+(x, y) or bound for it by the go-to (states 0x10, 0x16 to 0x19,
+0x0044c140); terraformers or units of worker action 2 building a route to
+(x, y) (states 0x11 to 0x13 and 0x15, 0x0044c220); terraformers building a
+road or railroad (0x11, 0x12, 0x15) to a city of a player on a landmass
+(0x0044c300).
+
+The idle workers of #63 stay as they are: a worker that finds nothing to do
+keeps the go-to's (-1, -1).
+
 ## Hand-written
 
 The base's constructor, the unit's and the record's size, write and read

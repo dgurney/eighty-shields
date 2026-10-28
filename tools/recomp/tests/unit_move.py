@@ -171,6 +171,7 @@ BUILDING_BITS = {"colony_list": 0, "airbase_list": 1 << 29, "radar_tower_list": 
 # A city's vtable (city.h): its methods that the moves and the tiles'
 # recomputation of a city call are city_turn.py's callbacks.
 CITY_SLOTS = 0x40
+CITY_INSTRUCT_SLOT = 0x3C
 # The network object's queue of moves' units (animation_queue.cpp).
 MOVE_IDS = 0x44268
 # The governments (GOVT, 0x1e8 bytes) and their military police limit.
@@ -542,10 +543,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, lst + 0x10, max(free) if free else last)
     w32(st, lst + 0x14, last + 1 + spare)
     # The cities' vtables: the methods the moves call when their tiles
-    # change (slot 0x38) and those of their recomputation callbacks.
+    # change (slot 0x38) and those of their recomputation callbacks, and
+    # the job the city has for a worker (slot 0x3c), which its choice of a
+    # tile asks (ai_workers.cpp).
     slots = [rng.getrandbits(32) for _ in range(CITY_SLOTS)]
     for slot, guest in city_turn.CITY_METHODS.items():
         slots[slot // 4] = guests[guest].entry
+    slots[CITY_INSTRUCT_SLOT // 4] = guests["thiscall4"].entry
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
     for city in ctx["city-query"]["cities"]:
         w32(st, city, vtable)

@@ -283,7 +283,10 @@ sites. Their arguments are by their `ret`.
 | 0x1c | 0x00436740 | 0x00434c40 | | `best_unit_type` | over the unit types it can build (0x004c7ab0) with PRTO 0x8c bit 0: of the best PRTO 0x60, the cheapest; -1 for none |
 | 0x20 | 0x00436840 | 0x00434d50 | 8 | `method_20` | like 0x1c, with two arguments |
 | 0x24 | 0x00436a50 | 0x00434f70 | | `method_24` | like 0x1c |
-| 0x28 to 0x44 | 0x00436b70 to 0x004382a0 | 0x00435090 to 0x00436830 | 4, 0, 0, 0, 4, 0x10, 8, 4 | `method_28` to `method_44` | AI methods; 0x30 and 0x34 look at the tiles around |
+| 0x28 to 0x38 | 0x00436b70 to 0x00437000 | 0x00435090 to 0x00435520 | 4, 0, 0, 0, 4 | `method_28` to `method_38` | AI methods; 0x30 and 0x34 look at the tiles around |
+| 0x3c | 0x00437630 | 0x00435ba0 | 0x10 | `instruct_worker` | (x, y, exact, unit): a worker's job on a tile of its area, as the unit's state ("The workers") |
+| 0x40 | 0x00437d60 | 0x004362d0 | 8 | `best_worker_tile` | (unit, exact): the tile of its area a worker should go to ("The workers") |
+| 0x44 | 0x004382a0 | 0x00436830 | 4 | `method_44` | (exact): a count the workers compare with its size [guess: the tiles it can work] |
 | 0x48 | 0x00438410 | 0x004369a0 | | `supported_units` | the units of the list at 0x00a75680 whose owner is the city's and whose home (unit 0x1c8) is this city **[likely]** |
 | 0x4c to 0x5c | 0x00438480 to 0x00438d60 | 0x00436a10 to 0x004371d0 | 0, 0, 0, 4, 0 | `method_4c` to `method_5c` | 0x50 compares costs and calls set_production (0x004b6a70) |
 | 0x60 | 0x00578170 | 0x0056bd40 | | `is_metropolis` | the city's level, 2 for `size` above `Rules::city_level_max_size[1]` (scenario+0x3cdc+0x104, 0x009e9ae8), 1 above `[0]` (+0x100, 0x009e9ae4), else 0; 2 or more **[likely]** |
@@ -1682,6 +1685,57 @@ cities' owners. The trade network's is tested on a trade network
 (`trade-net`). With markers on each block, a run of the tests (Steam, the
 default 48 states) reached every branch but a resister's end of
 resistance in the citizens' loss.
+
+## The workers
+
+`civ3/game/ai_workers.cpp` (`native`, #215); Steam's addresses, then GOG's.
+
+**A worker's job** (slot 0x3c, `City_instruct_worker`, `ret 0x10`, `(x, y,
+exact, unit)`): 0 on water, a city, a tile outside the city's area
+(`map_neighbor_index(city, x, y, 21)`) or another's territory. Else, by
+the unit's type's worker actions (PRTO `actions[2]`; all for no unit), as
+the unit's state (the job plus 2): for an AI with action 14, where neither
+the city's nor the tile's radar cover nor a building is there, an airfield
+[guess] (job 10, 0xc); with action 10, a tile with pollution or craters
+cleaned (job 8, 0xa); a change of terrain (TERR `worker_job`) that pays
+(0x0042d720, by `exact`), with action 7 for terrain 7, 8 for 8 and 9, and
+only for no unit else; a road (job 3, action 2) or railroad (4, action 3);
+then irrigation (1, action 6) or a mine (0, action 5): without `exact`
+none on a tile irrigated or mined; where it may irrigate or has irrigation and may mine or has
+a mine, by 0x0042d390 (irrigation where it pays, nothing where the tile
+has what pays); else a draw of `random_int(3)`: irrigation on an odd draw
+or where it cannot mine, else a mine.
+
+**A worker's tile** (slot 0x40, `ret 8`, `(unit, exact)`): over the 20
+tiles around the city, not where more than one other worker of the owner
+works or is bound (0x0044c140, the unit's own tile and go-to apart) or an
+enemy is near (`player_find_enemy_near(..., 0x31, 0)`): a tile whose job
+(slot 0x3c) cleans pollution at once; else the best by
+`map_food_yield_at` × 4.0 × 1.4 (with irrigation where it pays),
+`map_shield_yield_at` × 4.0 × 1.1 (with a mine where it does not and the
+tile has a mining bonus) and `map_commerce_yield_at` × 1.0, on the x87
+and truncated each, from, for an airfield, the terrain's defence plus
+1000 (and the river's) over the owner's radar towers within 80 tiles;
+twice that for irrigation where the city has no fresh water and the tile
+has, or the owner knows a tech of flag 2. The first of the best, 1 to 20,
+or 0.
+
+**Irrigation's worth** (0x0042d390, `ret 0x10`, `(x, y, kind, exact)`,
+`kind` unread): the tile's irrigation and mining bonuses times 4.0 (none
+for irrigation where the owner may not irrigate it); irrigation where it
+is the larger; where they are equal, not on a mine, yes on irrigation;
+then by the tile's food and shields (the base's, the resource's, a plains'
+pine forest): not where the government has a tile penalty and the food
+would cross 2 but the shields are already above 2 or would not reach it;
+yes below the food a citizen eats, no above it; at it yes with more than 1
+shield or on an odd row, else unless 3 or more of its 4 diagonal
+neighbours (0x0068d600, 0x0068d610) would irrigate too (asked again,
+after a change of terrain that pays). **A change of terrain's worth**
+(0x0042d720, `ret 0x14`, `(x, y, kind, to, exact)`): the yields after it
+(the new terrain's food, shields, commerce, road bonus, best of
+irrigation and mining, and a plains' pine forest) against the tile's now;
+with `exact` more, or equal with more food and irrigation, else twice as
+much.
 
 ## Hand-written
 
