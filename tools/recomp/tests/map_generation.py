@@ -234,10 +234,12 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
     struct.pack_into("<I", data, MAP_CONTINENTS, continents)
     n = CONTINENTS if rng.random() < 0.8 else rng.randrange(0, CONTINENTS + 1)
     if rng.random() < 0.7:
-        struct.pack_into("<iiH", data, MAP_LOW, rng.getrandbits(31), rng.getrandbits(31), n)
+        struct.pack_into("<ii", data, MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
+        struct.pack_into("<H", data, MAP_COUNT, n)
     else:
         low = rng.randrange(3)
-        struct.pack_into("<iiH", data, MAP_LOW, low, low + n - 1, 0)
+        struct.pack_into("<ii", data, MAP_LOW, low, low + n - 1)
+        struct.pack_into("<H", data, MAP_COUNT, 0)
     return place(lay, st, bytes(data))
 
 
