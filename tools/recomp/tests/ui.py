@@ -97,6 +97,18 @@ Kinds (README.md, "overrides"):
   its selection's fields, mode and mouse, and its units' control (a
   vtable of callbacks); main-screen-unit, one of its units, its selected
   one or none;
+- main-screen-keys: a main screen as main-screen's (ecx) for its keys: its
+  vtable's and its units' control's refresh, the control's parts' open
+  (callbacks), whether the control opened, its scroll speed (one past each
+  end now and then), console line, mode, middle tile and turn's end flag,
+  and its selected unit: none, or the unit of a command world
+  (unit_commands.py's command-unit, which a global of the entry makes); the
+  first result of the queue mostly 0, the city screen's not being shown;
+- key-code: a key as the window system gives it: a letter, Enter, Escape,
+  Backspace, Delete, Alt's 0x12, none, an F key, an arrow or the keypad's
+  key, the space or another, with or without Shift's 0x10000 and Ctrl's
+  0x20000; key-char, its character where the key is no letter: one the
+  keys tell apart, or another;
 - name-item: an item of a name list, its name none or a string of the heap;
 - button-tooltip: a button (ecx) of random bytes but its tooltip, none or
   a string of the heap, which the setter frees;
@@ -142,10 +154,12 @@ KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1
          "button-tooltip": 2, "game-popup": 4, "name-list": 5, "name-item": 2,
          "name-list-memory": 1, "text-field": 3, "control-list": 4,
          "text-field-made": 2, "list-box": 4, "list-box-base": 4, "list-box-parent": 2, "list-box-text": 5,
-         "window": 3, "window-control": 3, "main-screen": 3, "main-screen-units": 3, "main-screen-unit": 3}
+         "window": 3, "window-control": 3, "main-screen": 3, "main-screen-units": 3, "main-screen-unit": 3,
+         "main-screen-keys": 2, "key-code": 8, "key-char": 4}
 ORDER = ["popup-texts", "popup-choices", "popup-object", "context-menu", "menu-text", "popup-show", "ui-font", "button-tooltip", "game-popup", "name-list", "name-item", "name-list-memory", "text-field",
          "control-list", "text-field-made", "list-box", "list-box-base", "list-box-parent", "list-box-text",
-         "window", "window-control", "main-screen", "main-screen-units", "main-screen-unit"]
+         "window", "window-control", "main-screen", "main-screen-units", "main-screen-unit", "main-screen-keys",
+         "key-code", "key-char"]
 GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "game-popup": (("thiscall0", None), ("thiscall1", None)),
           "text-field": (("thiscall0", None),), "text-field-made": (("thiscall0", None),),
@@ -155,6 +169,7 @@ GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "window": (("thiscall0", None), ("thiscall1", None), ("cdecl0", None)),
           "window-control": (("thiscall1", None),),
           "main-screen-units": (("thiscall0", None), ("thiscall1", None)),
+          "main-screen-keys": (("thiscall0", None), ("thiscall1", None)),
           "popup-show": (("thiscall0", None), ("thiscall0_ok", None), ("thiscall1", None), ("thiscall3", None),
                          ("cdecl2", None))}
 # The kinds whose lists the name lists' copies are in.
@@ -621,8 +636,39 @@ def main_screen_units(rng: random.Random, lay, st, edge: int | None, places: dic
     return a
 
 
+KEY_CODES = ([0x0D, 0x1B, 0x08, 0x2E, 0x12, 0], list(range(0x70, 0x7B)), list(range(0x21, 0x29)) + list(range(0x61, 0x6A)),
+             [0x20, 0xBC, 0xBE], list(range(0x41, 0x5B)))
+KEY_CHARS = b" ,.<>[]{}-_+=$" + bytes(range(0x61, 0x7B))
+
+
+def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict | None) -> int:
+    a = main_screen(rng, lay, st, None)
+    st.write(a, d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests)))
+    control = a + 0x5450
+    st.write(control, d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests)))
+    for part in (0x98D8, 0x8B30, 0x845C):
+        st.write(control + part, d(vtable_of(rng, lay, st, {0x4: "thiscall1"}, guests)))
+    st.write(a + 0x59D5, bytes([rng.randrange(2)]))
+    st.write(a + 0x4DB8, d(rng.choice((-1, 0, 1, 2, 3))))
+    st.write(a + 0x2E194, d(rng.randrange(11)))
+    st.write(a + 0x2E198, bytes([rng.randrange(2)]))
+    st.write(a + 0x4ECC, d(rng.choice((0, 0, 1, 0x7F00))) + bytes([rng.choice((0, 0, 1))]))
+    st.write(a + 0x4E98, d(rng.randrange(20)) + d(rng.randrange(20)))
+    st.write(a + 0x2E150, bytes(0x14))
+    unit = (ctx or {}).get("query", {}).get("unit", 0)
+    # The city screen not shown (window_shown's first result), most of the
+    # time, where the key would end.
+    if ctx is not None and rng.random() < 0.85:
+        ctx["first-results"] = [0]
+    keep = [True, False][edge] if edge is not None else rng.random() < 0.85
+    st.write(a + 0x4D74, d(unit if keep else 0))
+    for k in range(50):
+        st.write(a + 0x590 + 0x170 * k + 4, b"\0")
+    return a
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
-          guests: dict[str, int]) -> int:
+          guests: dict[str, int], ctx: dict | None = None) -> int:
     """A value of one of KINDS."""
     if base == "popup-texts":
         return texts(rng, lay, st, places, edge)
@@ -646,6 +692,17 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return window(rng, lay, st, edge, places, guests)
     if base == "main-screen":
         return main_screen(rng, lay, st, edge)
+    if base == "main-screen-keys":
+        return main_screen_keys(rng, lay, st, edge, guests, ctx)
+    if base == "key-code":
+        # Letters half the time, as most keys are.
+        group = KEY_CODES[edge % len(KEY_CODES) if edge is not None else
+                          rng.choice((0, 1, 2, 3, 4, 4, 4, 4))]
+        mods = rng.choice((0, 0, 0x10000, 0x20000, 0x30000))
+        return rng.choice(group) | mods
+    if base == "key-char":
+        e = edge if edge is not None else rng.randrange(4)
+        return rng.randrange(256) if not e else rng.choice(KEY_CHARS[:14] if e > 1 else KEY_CHARS)
     if base == "main-screen-units":
         return main_screen_units(rng, lay, st, edge, places, guests)
     if base == "main-screen-unit":

@@ -548,6 +548,80 @@ names on a popup on the stack (0x26c0 below the return address in both
 releases) and returns its choice; the city's production builds the unit
 for 2. Its destructor is inlined, the popup's two name lists' with it.
 
+### The keys
+
+`main_screen_key_down(ch, key)` (0x004e8f90 / 0x004e05f0, C3X's
+handle_key_down; the screen's vtable's slot at Steam .rdata 0x00688564)
+takes a key's character and its virtual key, whose bits 0x10000 (Shift,
+which keeps the letters upper case) and 0x20000 (Ctrl) are the modifiers.
+It always returns 1. Steam's code shares the tails of its cases (one call
+of `main_screen_issue_command` for most); GOG's repeats them; both read
+the same and call the same. Before the keys: nothing while the city screen
+is shown; the tutorial's check (`tutorial_key_check`), the game's popup
+form, the tooltip hidden and the screen's timer polled
+(`main_screen_timer_poll`, at 0x1c0d0); nothing once the game is quitting.
+With the chat console open [guess] (`console_open`) Enter shows its line
+(0x2e194), the arrows up and down move it within 0 to 10 and Escape shows
+the last. In a network game the network object takes the key
+(`mp_key_down`). The character is the key where that is a letter, upper
+case, then lower case without Shift (with the menu bar's key reset); a key
+the menu bar took (`key_swallowed`) is cleared and ends it, and
+`keys_off` ends it. Shift with the drag's flag turns the drag's direction
+round and shows it on the menu bar's item -2.
+
+Then by the key: none and 0x12 nothing; Escape clears the debug bits' 1
+where set and refreshes the screen, else refreshes it and the units'
+control and ends the mode (`main_screen_cancel`). Enter closes the game's
+popup that shows (`notice_popup`, its timer stopped and its owner closed,
+its flags' 1 set), then with the debug bits' 2 or Shift selects no unit;
+else zooms to the city of `zoom_city` where it is the screen player's, or
+to the city under the selected unit where the player owns it or the debug
+bits show everything. Backspace toggles the units' control's 0x58c
+(`units_control_toggle`). F1 to F6 open the advisors (Shift+F1 is the debug
+key, with the debug bits' 4, outside a network game, below), F7 a screen at Steam
+0x00cca530 [guess: the info screen], F8 the victory status, F9 the palace
+(unless the setup's 0x1a72), F10 the spaceship and F11 the demographics.
+Delete opens the units' control or its parts. With Num Lock the arrows
+move the map's middle (0x4e98) by a screen's tiles
+(`main_screen_tile_size`, which writes them into two locals below the
+return address); otherwise the arrows, Home, End, Page Up and Down and
+the keypad's 1 to 9 move the selected unit in their direction
+(`main_screen_move_unit`, 1 to 8), which ends the key where it did.
+
+The characters, most of them the selected unit's commands
+(`main_screen_issue_command(command, unit)`, whose words are those of
+`docs/re/units.md`, "Commands"), many only for a unit of the terraforming
+AI strategy (bit 12 of its type's `ai_strategies`) or by its class (air
+2): a, A, b, B, c, C (by the tile's pollution and terrain, or with Ctrl the
+Civilopedia), d, D (or the diplomacy screen), e, E (the diplomacy screen
+where the player has a capital), f, F, g (with Ctrl the map's grid), G
+(the revolution, with Ctrl a command), h and H (the capital centred), i,
+I, j and x (with the unit, the screen's 0x4e95 set meanwhile), J and X
+(the message log), l (load, by the type's capacity, with Ctrl the load of a
+game), L, m, M (with Ctrl the debug bits' 1 toggled), n, N, o, p, P, q
+(Ctrl: retire), Q (Ctrl+Shift: the menu), r, R, s (Ctrl: save), S, t, T,
+u, U (upgrade all of the type), w, W, y, Y, z and Z (the map zoomed about
+the middle of the tiles shown, the `MapZoom` preference written), $ (the
+debug key's treasury: 100 more, split by the clock into its two parts),
+- and _ and + and = (the scroll speed, 0 to 2), the space (the mode
+ended and redone at the tile under the mouse, then the unit's command 1,
+or with no unit and the debug bits' 2 the turn's end flag cleared), and
+< , > . { [ } ] (the map's zoom and another pair of keys, with two flags).
+
+`main_screen_debug_key()` (0x004ebed0 / 0x004e3680, the only part of the
+keys' code that only the keys reach; the others have callers of their own:
+the network game's keys, the buttons, the menu) shows a popup on the stack
+(0x26c0 below the return address) of the scenario's unit types (the one
+chosen last, `debug_unit_type`, selected), with the buttons that it reads
+from its 0x1fd8: All (toggles `debug_unit_all`), Player
+(`main_screen_choose_player`, from the screen player on) and Experience (the
+four levels, `debug_unit_experience`), after each of which it shows again.
+Cancelled, its destructor is called; else the screen keeps the player, type
+and experience (0x4ea0 to 0x4ea8), enters the create-unit mode (12, its
+cursor set where it was not in it) and targets the tile under the mouse,
+and the popup's destructor is inlined with its lists' arena lists only and
+its second button's destructor called.
+
 ## Testing
 
 The `overrides` suite tests every function on both releases

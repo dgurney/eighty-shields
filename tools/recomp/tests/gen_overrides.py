@@ -645,7 +645,7 @@ WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-negoti
 WIDE_KINDS |= set(map_rivers.WIDE)
 WIDE_KINDS |= set(map_scenario.WORLDS)
 # The main screen, a form of 0x2e000 bytes and more (ui.py).
-WIDE_KINDS |= {"main-screen", "main-screen-units"}
+WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys"}
 WIDE_ROOM = 0x40000
 # The tests whose states may trap or be inconclusive more often than
 # report.TRAP_SHARE, and why (README.md, "Reachable states"): kinds of
@@ -1819,7 +1819,10 @@ GAME_STUBS = {
     # arguments; the choice the player makes is the queue's.
     "popup_set_text_key": Guest(5, RESULT + ("ret 20",), this=True, game=True),
     "popup_add_choice": Guest(2, RESULT + ("ret 8",), this=True, game=True),
-    "popup_show": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # The popup's showing, which leaves the button that closed it (its
+    # 0x1fd8, 0 to 3 by the result's low bits) [guess: popup_show's].
+    "popup_show": Guest(2, RESULT + ("push edx", "mov edx, eax", "and edx, 3", "mov dword ptr [ecx+0x1fd8], edx",
+                                     "pop edx", "ret 8"), this=True, game=True),
     # What the cities' queries call (civ3/game/city_queries.cpp) that works
     # on the game's trade, the map's water and a hash table: the call log has
     # them with their objects and arguments, and their results are the
@@ -3109,7 +3112,40 @@ UI_STUBS = [(0x00625040, 0x0060AD90, "control_construct", 0, True),
             (0x004E0FA0, 0x004D8620, "main_screen_mode_cursor", 3, True),
             (0x004EC4B0, 0x004E3C60, "main_screen_tile_from_point", 4, True),
             (0x004E4C90, 0x004DC2A0, "main_screen_mode_target", 2, True),
-            (0x004E4E70, 0x004DC480, "main_screen_mode_path", 0, True)]
+            (0x004E4E70, 0x004DC480, "main_screen_mode_path", 0, True),
+            (0x005BF690, 0x005B0D80, "tutorial_key_check", 0, True),
+            (0x00644F10, 0x006207B0, "main_screen_timer_poll", 0, True),
+            (0x00559BE0, 0x0054EC40, "console_show", 1, False),
+            (0x00559DD0, 0x0054EE20, "console_scroll", 0, False),
+            (0x0046CBE0, 0x0046A3E0, "mp_key_down", 2, True),
+            (0x0063AFE0, 0x00619E10, "menu_bar_key_reset", 0, True),
+            (0x0063CC00, 0x0061B320, "menu_bar_highlight", 1, True),
+            (0x004E87D0, 0x004DFE30, "main_screen_cancel", 0, True),
+            (0x0047DAA0, 0x0047A880, "units_control_toggle", 1, True),
+            (0x004EBED0, 0x004E3680, "main_screen_debug_key", 0, True),
+            (0x005DF9E0, 0x005D08A0, "info_screen_f7_show", 0, True),
+            (0x004E6C80, 0x004DE2A0, "main_screen_tile_size", 2, True),
+            (0x004E70D0, 0x004DE6F0, "main_screen_move_unit", 3, True),
+            (0x004E3430, 0x004DAA70, "main_screen_issue_command", 2, True),
+            (0x004D3C60, 0x004CBC20, "civilopedia_show_entry", 2, True),
+            (0x0055F930, 0x005541F0, "message_log_open", 0, True),
+            (0x005A0490, 0x00592D90, "load_game_check", 1, False),
+            (0x004F5A90, 0x004ECBD0, "main_screen_l_key", 0, True),
+            (0x00579160, 0x0056C7F0, "map_m_key", 0, True),
+            (0x004E7750, 0x004DED80, "main_screen_m_key", 0, True),
+            (0x004F5460, 0x004EC5A0, "main_screen_n_key", 0, True),
+            (0x00595AA0, 0x00588610, "p_key_toggle", 0, True),
+            (0x005774F0, 0x0056B040, "player_p_key", 0, True),
+            (0x004E7290, 0x004DE8B0, "main_screen_upgrade_all_units", 1, True),
+            (0x0061BBD0, 0x006044B0, "window_set_cursor", 1, True),
+            (0x0064B410, 0x006268A0, "cursor_update", 0, False),
+            (0x004EAB90, 0x004E2400, "main_screen_zoom_key", 2, True),
+            (0x004EAD40, 0x004E25B0, "main_screen_bracket_key", 2, True),
+            (0x004E8AD0, 0x004E0130, "main_screen_retire", 0, True),
+            (0x004E4FB0, 0x004DC5C0, "main_screen_confirm_revolution", 0, True),
+            (0x0062C7D0, 0x00610510, "popup_clear_choices", 2, True),
+            (0x004EBBC0, 0x004E3370, "main_screen_choose_player", 2, True),
+            (0x0061BB70, 0x00604460, "window_set_cursor_image", 3, True)]
 for _steam, _gog, _name, _n, _this in UI_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
     _pops = 4 * _n if _this else 0
@@ -3139,6 +3175,17 @@ GAME_STUBS["main_screen_unit_at"] = Guest(3, RESULT + ("test al, 1", "mov eax, 0
 GAME_STUBS["main_screen_tile_from_point"] = Guest(4, RESULT + (
     "push edx", "mov edx, dword ptr [esp+16]", "mov dword ptr [edx], eax", "mov edx, dword ptr [esp+20]",
     "mov dword ptr [edx], 7", "pop edx", "and eax, 1", "ret 16"), this=True, game=True)
+# The main screen's size of a screen in tiles: the queue's value's four low
+# bits its width and 3 its height, written where the two pointers say.
+GAME_STUBS["main_screen_tile_size"] = Guest(2, RESULT + (
+    "push edx", "mov edx, dword ptr [esp+8]", "push eax", "and eax, 15", "mov dword ptr [edx], eax", "pop eax",
+    "mov edx, dword ptr [esp+12]", "mov dword ptr [edx], 3", "pop edx", "ret 8"), this=True, game=True)
+# A unit command's result, 0 or 1 by the queue's bit 0, and a key's move
+# of the selected unit, which ends the key where it moved it: done only by
+# one in eight of the queue's values.
+GAME_STUBS["main_screen_issue_command"] = Guest(2, RESULT + ("and eax, 1", "ret 8"), this=True, game=True)
+GAME_STUBS["main_screen_move_unit"] = Guest(3, RESULT + ("test al, 7", "setz al", "movzx eax, al", "ret 12"), this=True,
+                                            game=True)
 # A list box's draw, by the queue's bits: its layout changed (bit 0), and
 # its result (bits 1 and 2): 0, 7 (the attach takes the box's own size) or
 # an error.
@@ -3474,7 +3521,8 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
 class Layout:
     """Disjoint placements in the data region, and with `wide` (a test of
     WIDE_KINDS, Test.big) in the first WIDE_ROOM bytes of the BIG region
-    once the data region is full."""
+    once the data region is full, and in the next WIDE_ROOM bytes for an
+    object that the first have no room left for."""
 
     def __init__(self, rng: random.Random, compact: bool = False, wide: bool = False):
         self.rng = rng
@@ -3512,6 +3560,10 @@ class Layout:
                 lo = self.first_fit(DATA, DATA_END, size, align)
                 if lo is None and self.wide:
                     lo = self.first_fit(BIG, BIG + WIDE_ROOM, size, align)
+                # An object too large for the room that strided records left
+                # (the main screen beside a command world) takes the next.
+                if lo is None and self.wide:
+                    lo = self.first_fit(BIG + WIDE_ROOM, BIG + 2 * WIDE_ROOM, size, align)
                 if lo is None:
                     raise NoRoom(f"no room in the data region for {size:#x} bytes: "
                                        + ", ".join(f"{a:#x}+{b - a:#x}" for a, b in sorted(self.used)))
@@ -4332,7 +4384,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             for j, (_, k) in enumerate(args):
                 if k.base == base:
                     vals[j] = ui.value(rng, lay, st, base, picks[j], places,
-                                       {g: guests[g].entry for g, _ in k.guests})
+                                       {g: guests[g].entry for g, _ in k.guests}, ctx)
         # The start-up's: the language, which names the world's folders, the
         # labels and the default font, which names its stale font file.
         for base in startup.ORDER:
@@ -4508,6 +4560,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             results = [result(rng) for _ in range(RESULTS_SIZE // 4)]
             if edge:
                 results[0] = RESULT_EDGES[index % len(RESULT_EDGES)]
+            # A kind's own first results, where its function's first calls
+            # would otherwise mostly end it (ui.py's main-screen-keys).
+            for k, r in enumerate(ctx.get("first-results", ())):
+                results[k] = r
             queue = lay.place(RESULTS_SIZE, 0)
             st.write(queue, b"".join(r.to_bytes(4, "little") for r in results))
             for a, v in ((LOG_COUNT, 0), (LOG_HASH, FNV_BASIS), (LOG_PTR, log), (LOG_END, log + LOG_SIZE),

@@ -596,6 +596,40 @@ select_redraw = { steam = 0x00a4a9c6, gog = 0x00a281c6, size = 1 }
 unknown_00a749dc = { steam = 0x00a749dc, gog = 0x00a521e0 }
 unknown_00a74980 = { steam = 0x00a74980, gog = 0x00a52180 }
 str_abandonbase = { steam = 0x0074627c, gog = 0x00729284, size = 12 }
+# What the main screen's keys read (civ3/ui/main_screen.cpp): whether the
+# chat console is open [guess], the menu bar, a key the menu bar took
+# already [guess], the keys' switch, the drag's two states on the menu bar
+# (44 bytes each), the city that Enter zooms to, the game's popup whose
+# window Enter closes (its owner at 0x12c, timer at 0x26b4 and flags at
+# 0x26e4) [guess], the F7 screen, a start the L key's load prepares, the
+# MapZoom preference and its value, and the objects and values of the keys
+# whose meaning is not known.
+console_open = { steam = 0x00b64e1e, gog = 0x00b4260a, size = 1 }
+menu_bar = { steam = 0x00a18d30, gog = 0x009f6530 }
+key_swallowed = { steam = 0x00ccfce4, gog = 0x00cad40c, size = 1 }
+keys_off = { steam = 0x00749268, gog = 0x0072c2cc, size = 1 }
+drag_states = { steam = 0x00b60b48, gog = 0x00b3e348, size = 0x58 }
+zoom_city = { steam = 0x00746200, gog = 0x00729208 }
+notice_popup = { steam = 0x009d7660, gog = 0x009b4e68, size = 0x26e8, apart = true }
+info_screen_f7 = { steam = 0x00cca530, gog = 0x00ca7cd0 }
+start_pending = { steam = 0x00ab7318, gog = 0x00a94b18 }
+str_map_zoom = { steam = 0x00745938, gog = 0x00728940, size = 8 }
+map_zoomed = { steam = 0x009e9b40, gog = 0x009c7340, size = 1 }
+map_m_object = { steam = 0x00b65250, gog = 0x00b42a30 }
+p_key_object = { steam = 0x00c950e8, gog = 0x00c728c8 }
+unknown_00a7543c = { steam = 0x00a7543c, gog = 0x00a52c44 }
+unknown_009ea07c = { steam = 0x009ea07c, gog = 0x009c787c }
+unknown_009ea05c = { steam = 0x009ea05c, gog = 0x009c785c }
+# The debug key's: its popup's text, the unit type, toggle [guess] and
+# experience it chose last, the mode's cursor images and two values the
+# mode's cursor takes [what: not known].
+str_debug_unit = { steam = 0x00746520, gog = 0x00729528, size = 16 }
+debug_unit_type = { steam = 0x00a4abb8, gog = 0x00a283b8 }
+debug_unit_all = { steam = 0x00a4abb4, gog = 0x00a283b4 }
+debug_unit_experience = { steam = 0x0074621c, gog = 0x00729224 }
+cursor_images = { steam = 0x00a74c48, gog = 0x00a52450 }
+unknown_00a74a0c = { steam = 0x00a74a0c, gog = 0x00a52210 }
+unknown_00a749b0 = { steam = 0x00a749b0, gog = 0x00a521b0 }
 # The popups' defaults (civ3/ui/popup.cpp), which popup_construct gives a
 # popup: of the exe's data, its owner's size, its texts' flags, its
 # text's styles and its buttons' styles and settings (popup_owner_size,
@@ -4639,6 +4673,179 @@ gog = 0x004da120
 args = ["ecx=main-screen", "one-of:0,1,2", "pointer:0x200"]
 globals = { scenario_unit_types = "pointer:0x400", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
+
+# The main screen's keys (main-screen-keys: the screen with a world of
+# units, as main-screen-units', and the state the keys read), and what they
+# call: the commands, screens and the screen's own helpers, recompiled and
+# stubs in the tests. The names of the helpers that only a key calls are
+# the key's [guess: what they do].
+# The debug key's popup (main-screen-keys' screen), whose popups are
+# stubs': the unit types' names, its choices and its button.
+[main_screen_debug_key]
+steam = 0x004ebed0
+gog = 0x004e3680
+args = ["ecx=main-screen-keys"]
+globals = { scenario_unit_types = "pointer:0x400", scenario_unit_type_count = "one-of:0,1,3", scenario_experience = "pointer:0xb4", debug_unit_type = "one-of:0,1,2,0xffffffff", debug_unit_all = "one-of:0,1", debug_unit_experience = "one-of:0,2,0xffffffff" }
+returns = "none"
+level = "native"
+
+[popup_clear_choices]
+steam = 0x0062c7d0
+gog = 0x00610510
+recompiled = true
+
+[main_screen_choose_player]
+steam = 0x004ebbc0
+gog = 0x004e3370
+recompiled = true
+
+[window_set_cursor_image]
+steam = 0x0061bb70
+gog = 0x00604460
+recompiled = true
+
+[main_screen_key_down]
+steam = 0x004e8f90
+gog = 0x004e05f0
+args = ["ecx=main-screen-keys", "key-char", "key-code"]
+states = 4096
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,4,8,0xf", screen_player = "one-of:0,1,2", "game+0x15c" = "one-of:0,1", "game+0x339" = "one-of:0,1", quit_game = "one-of:0,0,0,0,0,0,0,1", console_open = "one-of:0,0,0,0,0,0,0,1", key_swallowed = "one-of:0,0,0,0,0,0,0,1", keys_off = "one-of:0,0,0,0,0,0,0,1", "map_drag+8" = "one-of:0,1", zoom_city = "one-of:0xffffffff,0,1", map_zoomed = "one-of:0,1", game_setup_unknown_1a72 = "one-of:0,0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_zero = "image", str_one = "image" }
+level = "native"
+
+[tutorial_key_check]
+steam = 0x005bf690
+gog = 0x005b0d80
+recompiled = true
+
+[main_screen_timer_poll]
+steam = 0x00644f10
+gog = 0x006207b0
+recompiled = true
+
+[console_show]
+steam = 0x00559be0
+gog = 0x0054ec40
+recompiled = true
+
+[console_scroll]
+steam = 0x00559dd0
+gog = 0x0054ee20
+recompiled = true
+
+[mp_key_down]
+steam = 0x0046cbe0
+gog = 0x0046a3e0
+recompiled = true
+
+[menu_bar_key_reset]
+steam = 0x0063afe0
+gog = 0x00619e10
+recompiled = true
+
+[menu_bar_highlight]
+steam = 0x0063cc00
+gog = 0x0061b320
+recompiled = true
+
+[main_screen_cancel]
+steam = 0x004e87d0
+gog = 0x004dfe30
+recompiled = true
+
+[units_control_toggle]
+steam = 0x0047daa0
+gog = 0x0047a880
+recompiled = true
+
+[info_screen_f7_show]
+steam = 0x005df9e0
+gog = 0x005d08a0
+recompiled = true
+
+[main_screen_tile_size]
+steam = 0x004e6c80
+gog = 0x004de2a0
+recompiled = true
+
+[main_screen_move_unit]
+steam = 0x004e70d0
+gog = 0x004de6f0
+recompiled = true
+
+[main_screen_issue_command]
+steam = 0x004e3430
+gog = 0x004daa70
+recompiled = true
+
+[civilopedia_show_entry]
+steam = 0x004d3c60
+gog = 0x004cbc20
+recompiled = true
+
+[message_log_open]
+steam = 0x0055f930
+gog = 0x005541f0
+recompiled = true
+
+[load_game_check]
+steam = 0x005a0490
+gog = 0x00592d90
+recompiled = true
+
+[main_screen_l_key]
+steam = 0x004f5a90
+gog = 0x004ecbd0
+recompiled = true
+
+[map_m_key]
+steam = 0x00579160
+gog = 0x0056c7f0
+recompiled = true
+
+[main_screen_m_key]
+steam = 0x004e7750
+gog = 0x004ded80
+recompiled = true
+
+[main_screen_n_key]
+steam = 0x004f5460
+gog = 0x004ec5a0
+recompiled = true
+
+[p_key_toggle]
+steam = 0x00595aa0
+gog = 0x00588610
+recompiled = true
+
+[player_p_key]
+steam = 0x005774f0
+gog = 0x0056b040
+recompiled = true
+
+[main_screen_upgrade_all_units]
+steam = 0x004e7290
+gog = 0x004de8b0
+recompiled = true
+
+[window_set_cursor]
+steam = 0x0061bbd0
+gog = 0x006044b0
+recompiled = true
+
+[cursor_update]
+steam = 0x0064b410
+gog = 0x006268a0
+recompiled = true
+
+[main_screen_zoom_key]
+steam = 0x004eab90
+gog = 0x004e2400
+recompiled = true
+
+[main_screen_bracket_key]
+steam = 0x004ead40
+gog = 0x004e25b0
+recompiled = true
 
 [main_screen_show_tile]
 steam = 0x004e8090
@@ -9357,7 +9564,7 @@ recompiled = true
 steam = 0x004fad70
 gog = 0x004f1b60
 args = ["bool"]
-globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x24" = "one-of:0,0x1,0x2,0x4,0x8,0x10,0x10000,0x26000,0x10015,0x3601f", "game+0x48" = "one-of:0xffffffff,0xffffffff,0xffffffff,0,5", "game+0x50" = "one-of:0,0,1,10", "game+0x339" = "one-of:0,0,0,1", game_setup_alliance_victory_type = "one-of:0,1,1", turn_limit_warned = "bool", quit_game = "one-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x24" = "one-of:0,0x1,0x2,0x4,0x8,0x10,0x10000,0x26000,0x10015,0x3601f", "game+0x48" = "one-of:0xffffffff,0xffffffff,0xffffffff,0,5", "game+0x50" = "one-of:0,0,1,10", "game+0x339" = "one-of:0,0,0,1", game_setup_alliance_victory_type = "one-of:0,1,1", turn_limit_warned = "bool", quit_game = "one-of:0,0,0,0,0,0,0,1" }
 returns = "al"
 precision = [24, 53, 64]
 level = "native"

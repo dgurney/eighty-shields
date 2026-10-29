@@ -67,7 +67,8 @@ struct MainScreenLayout {
 	embed<MapMessage> map_messages[50]; // 0x0590
 	uint8_t pad1[0x4d74 - 0x4d70];
 	uint32_t current_unit;             // 0x4d74, the selected unit, or null
-	uint8_t pad2[0x4dbc - 0x4d78];
+	uint8_t pad2[0x4db8 - 0x4d78];
+	int32_t scroll_speed;              // 0x4db8, 0 to 2, which + and - change (C3X's scroll_speed)
 	int32_t player;                    // 0x4dbc, the screen player's (screen_player is this field)
 	int32_t unknown_4dc0;              // 0x4dc0, -1 as a unit is selected
 	uint8_t pad3[0x4e70 - 0x4dc4];
@@ -80,7 +81,16 @@ struct MainScreenLayout {
 	uint8_t pad4[3];
 	int32_t unknown_4e84[4];           // 0x4e84, -1 as a unit is selected
 	uint8_t unknown_4e94;              // 0x4e94, cleared as a unit is selected
-	uint8_t pad5[0x4ec0 - 0x4e95];
+	uint8_t joining;                   // 0x4e95, set while J or X issues its command [guess]
+	uint8_t joining_ctrl;              // 0x4e96, whether the key had Ctrl
+	uint8_t pad5;
+	int32_t center_x;                  // 0x4e98, the tile in the middle of the map [guess]
+	int32_t center_y;                  // 0x4e9c
+	// The unit that the debug key's mode creates where it is clicked.
+	int32_t debug_player;              // 0x4ea0
+	int32_t debug_type;                // 0x4ea4
+	int32_t debug_experience;          // 0x4ea8
+	uint8_t pad5b[0x4ec0 - 0x4eac];
 	uint8_t completed_unit_cycle;      // 0x4ec0, set where the cycle went round
 	uint8_t pad6[0x4ec8 - 0x4ec1];
 	int32_t unknown_4ec8;              // 0x4ec8, 0 as it centres on a unit off the screen
@@ -90,10 +100,16 @@ struct MainScreenLayout {
 	int32_t unknown_4ed4;              // 0x4ed4, -1 as a unit is selected in a mode
 	uint8_t pad8[0x5450 - 0x4ed8];
 	uint32_t units_control;            // 0x5450, a form's vtable (C3X's Units_Control), refreshed as a unit is selected
-	uint8_t pad9[0x2e150 - 0x5454];
+	uint8_t pad9[0x59d5 - 0x5454];
+	uint8_t units_control_open;        // 0x59d5, the control's 0x585, set once it opened
+	uint8_t pad9b[0x59dc - 0x59d6];
+	int32_t units_control_59dc;        // 0x59dc, which Backspace gives the control's 0x47daa0 toggled
+	uint8_t pad9c[0x2e150 - 0x59e0];
 	embed<UnitIdList> selectable;      // 0x2e150, the units that cycle, nearest first
 	uint32_t cycle_cursor;             // 0x2e160, the node the cycle is on, or null
-	uint8_t pad10[0x2e199 - 0x2e164];
+	uint8_t pad10[0x2e194 - 0x2e164];
+	int32_t console_line;              // 0x2e194, 0 to 10, the line the chat console shows [guess]
+	uint8_t turn_end;                  // 0x2e198, C3X's turn_end_flag
 	uint8_t loading;                   // 0x2e199, set while a game loads (C3X's is_now_loading_game)
 	uint8_t pad11[0x2e1b0 - 0x2e19a];
 	int32_t mouse_x;                   // 0x2e1b0
@@ -105,7 +121,14 @@ struct MainScreenLayout {
 };
 static_assert(offsetof(MainScreenLayout, map_messages) == 0x590);
 static_assert(offsetof(MainScreenLayout, current_unit) == 0x4d74);
+static_assert(offsetof(MainScreenLayout, scroll_speed) == 0x4db8);
 static_assert(offsetof(MainScreenLayout, player) == 0x4dbc);
+static_assert(offsetof(MainScreenLayout, joining) == 0x4e95);
+static_assert(offsetof(MainScreenLayout, center_x) == 0x4e98);
+static_assert(offsetof(MainScreenLayout, units_control_open) == 0x59d5);
+static_assert(offsetof(MainScreenLayout, units_control_59dc) == 0x59dc);
+static_assert(offsetof(MainScreenLayout, console_line) == 0x2e194);
+static_assert(offsetof(MainScreenLayout, turn_end) == 0x2e198);
 static_assert(offsetof(MainScreenLayout, tile_x_min) == 0x4e70);
 static_assert(offsetof(MainScreenLayout, unknown_4e80) == 0x4e80);
 static_assert(offsetof(MainScreenLayout, unknown_4e84) == 0x4e84);
@@ -125,12 +148,13 @@ static_assert(offsetof(MainScreenLayout, animator_flags) == 0x2facc);
 
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, map_messages, current_unit, player, unknown_4dc0, tile_x_min, tile_x_max, tile_y_min,
-	            tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, completed_unit_cycle, unknown_4ec8, mode, mode_5,
-	            unknown_4ed4, units_control, selectable, cycle_cursor, loading, mouse_x, mouse_y, unknown_2fac4,
-	            animator_flags)
+	CIV3_FIELDS(vtable, map_messages, current_unit, scroll_speed, player, unknown_4dc0, tile_x_min, tile_x_max,
+	            tile_y_min, tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x,
+	            center_y, debug_player, debug_type, debug_experience, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, units_control,
+	            units_control_open, units_control_59dc, selectable, cycle_cursor, console_line, turn_end, loading,
+	            mouse_x, mouse_y, unknown_2fac4, animator_flags)
 
-	static constexpr uint32_t units_control_at = 0x5450, animator_at = 0x2e1b8;
+	static constexpr uint32_t units_control_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0;
 	// The mode that a selection leaves as it is.
 	static constexpr int32_t mode_7f00 = 0x7f00;
 };
@@ -184,6 +208,22 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 // choice.
 int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen self, int32_t type, uint32_t city);
 
+// The debug key's popup (Shift+F1 with the debug bits' 4; 0x004ebed0 /
+// 0x004e3680): the unit to create, of a type the scenario has, with its
+// buttons All (a toggle [guess]), Player (main_screen_choose_player) and
+// Experience (a popup of the four levels), shown again after each; then the
+// create-unit mode (12) at the tile under the mouse. On the stack, with its
+// inline destructor, or its called one where it was cancelled.
+void main_screen_debug_key(rc::Cpu& c, MainScreen self);
+
+// A key the main screen takes (0x004e8f90 / 0x004e05f0, C3X's
+// Main_Screen_Form_handle_key_down, its vtable's slot at Steam .rdata
+// 0x00688564): `ch` its character, `key` its virtual key with the
+// modifiers' bits 0x10000 (Shift, whose letters are upper case) and
+// 0x20000 (Ctrl: Ctrl+S saves, Ctrl+Q retires). docs/re/interface.md, "The keys", lists
+// what each does. 1.
+int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t key);
+
 } // namespace ui
 } // namespace civ3
 
@@ -193,3 +233,5 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_next_unit, main_screen_next_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_assemble_units, main_screen_assemble_units);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_select_unit, main_screen_select_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_population_unit, main_screen_confirm_population_unit);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_key_down, main_screen_key_down);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_debug_key, main_screen_debug_key);

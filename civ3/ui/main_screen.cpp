@@ -11,6 +11,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/name_list.h"
+#include "civ3/ui/popup.h"
 #include "civ3/ui/main_screen.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -49,6 +50,71 @@ CIV3_RECOMPILED(button_destruct_members);
 CIV3_RECOMPILED(button_base_destruct);
 CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(toupper);
+CIV3_HAND_WRITTEN(tolower);
+CIV3_HAND_WRITTEN(tile_has_city);
+CIV3_HAND_WRITTEN(window_close);
+CIV3_HAND_WRITTEN(window_open);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_RECOMPILED(tooltip_hide);
+CIV3_RECOMPILED(tutorial_key_check);
+CIV3_RECOMPILED(main_screen_timer_poll);
+CIV3_RECOMPILED(console_show);
+CIV3_RECOMPILED(console_scroll);
+CIV3_RECOMPILED(mp_key_down);
+CIV3_RECOMPILED(menu_bar_key_reset);
+CIV3_RECOMPILED(menu_bar_highlight);
+CIV3_RECOMPILED(context_menu_set_state);
+CIV3_RECOMPILED(context_menu_find);
+CIV3_RECOMPILED(main_screen_cancel);
+CIV3_RECOMPILED(timer_stop);
+CIV3_RECOMPILED(city_zoom_to);
+CIV3_RECOMPILED(units_control_toggle);
+CIV3_RECOMPILED(advisors_open);
+CIV3_RECOMPILED(info_screen_f7_show);
+CIV3_RECOMPILED(victory_status_show);
+CIV3_RECOMPILED(palace_view_show);
+CIV3_RECOMPILED(spaceship_screen_update);
+CIV3_RECOMPILED(demographics_show);
+CIV3_RECOMPILED(message_log_reset);
+CIV3_RECOMPILED(main_screen_tile_size);
+CIV3_RECOMPILED(main_screen_center_on_tile);
+CIV3_RECOMPILED(main_screen_move_unit);
+CIV3_RECOMPILED(main_screen_issue_command);
+CIV3_RECOMPILED(civilopedia_link);
+CIV3_RECOMPILED(civilopedia_show_entry);
+CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
+CIV3_RECOMPILED(diplomacy_screen_open);
+CIV3_HAND_WRITTEN(main_screen_confirm_revolution);
+CIV3_RECOMPILED(message_log_open);
+CIV3_RECOMPILED(load_game_check);
+CIV3_RECOMPILED(game_prepare_start);
+CIV3_HAND_WRITTEN(prefs_read_int);
+CIV3_HAND_WRITTEN(prefs_write_int);
+CIV3_HAND_WRITTEN(unit_has_ability);
+CIV3_HAND_WRITTEN(player_count_wonders_with_small_flag);
+CIV3_RECOMPILED(main_screen_l_key);
+CIV3_RECOMPILED(map_m_key);
+CIV3_RECOMPILED(main_screen_m_key);
+CIV3_RECOMPILED(main_screen_n_key);
+CIV3_RECOMPILED(p_key_toggle);
+CIV3_RECOMPILED(player_p_key);
+CIV3_HAND_WRITTEN(main_screen_retire);
+CIV3_HAND_WRITTEN(save_game_dialog);
+CIV3_RECOMPILED(main_screen_upgrade_all_units);
+CIV3_RECOMPILED(window_set_cursor);
+CIV3_RECOMPILED(cursor_update);
+CIV3_RECOMPILED(main_screen_zoom_key);
+CIV3_RECOMPILED(main_screen_bracket_key);
+CIV3_HAND_WRITTEN(popup_form_set_text);
+CIV3_HAND_WRITTEN(popup_add_choice);
+CIV3_RECOMPILED(popup_destruct);
+CIV3_RECOMPILED(button_destruct);
+CIV3_RECOMPILED(arena_list_destruct);
+CIV3_RECOMPILED(popup_clear_choices);
+CIV3_RECOMPILED(main_screen_choose_player);
+CIV3_RECOMPILED(window_set_cursor_image);
 
 namespace civ3::ui {
 
@@ -149,6 +215,35 @@ void destruct_popup(rc::Cpu& c, uint32_t depth, uint32_t popup) {
 		method_at(c, depth, civ3_button_destruct_members, button);
 		method_at(c, depth, civ3_button_base_destruct, button);
 	}
+	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
+	method_at(c, depth, civ3_popup_part_destruct, popup);
+}
+
+// The debug key's popup's destructor, another of the originals' inlines:
+// its lists' virtual bases only (their arena lists), and its first button's
+// destructor called.
+void destruct_debug_popup(rc::Cpu& c, uint32_t depth, uint32_t popup) {
+	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
+	rc::wr32(c.mem, popup, globals::popup_base_vtable);
+	rc::wr32(c.mem, popup + popup_part_vtable, globals::popup_part_base_vtable);
+	method_at(c, depth, civ3_popup_base_destruct, popup);
+	method_at(c, depth, civ3_table_destruct, popup + 0x1f1c);
+	method_at(c, depth, civ3_popup_1674_destruct, popup + 0x1674);
+	method_at(c, depth, civ3_popup_1bec_destruct, popup + 0x1bec);
+	method_at(c, depth, civ3_popup_part_destruct, popup + 0x1674);
+	for (const uint32_t list : {popup + 0x1418, popup + 0x13e8}) {
+		const NameList l(c, list);
+		method_at(c, depth, civ3_arena_list_destruct, list + 0x28);
+		rc::wr32(c.mem, globals::object_arena, l.base_arena());
+		l.base_vtable() = globals::arena_object_vtable;
+	}
+	rc::wr32(c.mem, popup + 0x13a8, globals::popup_13a8_vtable);
+	method_at(c, depth, civ3_popup_13a8_destruct, popup + 0x13a8);
+	rc::wr32(c.mem, popup + 0xcb0, globals::button_vtable);
+	rc::wr32(c.mem, popup + 0xcb0 + 0x274, globals::button_part_vtable);
+	method_at(c, depth, civ3_button_destruct_members, popup + 0xcb0);
+	method_at(c, depth, civ3_button_base_destruct, popup + 0xcb0);
+	method_at(c, depth, civ3_button_destruct, popup + 0x5dc);
 	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
 	method_at(c, depth, civ3_popup_part_destruct, popup);
 }
@@ -421,6 +516,627 @@ int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen, int32_t type
 	return static_cast<int32_t>(chosen);
 }
 
+void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
+	// The popup and the frame's locals where the originals have them: the
+	// player and the tile's y (0x26cc below the return address) and the
+	// tile's x (0x26c4).
+	constexpr uint32_t depth = 0x26dc;
+	const uint32_t popup = c.esp - popup_at, player_at = c.esp - 0x26cc, tile_x = c.esp - 0x26c4;
+	const Popup p(c, popup);
+	const uint32_t choices = popup + 0x1470;
+	construct_popup(c, depth, popup);
+	rc::wr32(c.mem, player_at, u32(self.player()));
+	// A choice of each name of a table, the one of `chosen` selected.
+	const auto choose_from = [&](uint32_t names, uint32_t stride, int32_t count, int32_t chosen) {
+		for (int32_t k = 0; k < count; ++k) {
+			rc::wr8(c.mem, globals::temp_str, 0);
+			copy_str(c, globals::temp_str, names + stride * u32(k));
+			direct_at<popup_add_choice>(c, depth, gaddr<void>(choices), gaddr<const char>(globals::temp_str), k);
+			if (k == chosen) p.unknown_5c4() = k;
+		}
+	};
+	for (;;) {
+		rc::wr32(c.mem, globals::popup_player_list, 6);
+		direct_at<popup_form_set_text>(c, depth, p, gaddr<const char>(globals::script_path),
+		                               gaddr<const char>(globals::str_debug_unit), -1, 0, 0x40u, 0);
+		const uint32_t types = rc::rd32(c.mem, globals::scenario_unit_types) + 8;
+		for (int32_t t = 0; t < static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_unit_type_count)); ++t) {
+			rc::wr8(c.mem, globals::temp_str, 0);
+			copy_str(c, globals::temp_str, types + 0x138 * u32(t));
+			direct_at<popup_add_choice>(c, depth, gaddr<void>(choices), gaddr<const char>(globals::temp_str), t);
+			if (t == static_cast<int32_t>(rc::rd32(c.mem, globals::debug_unit_type))) p.unknown_5c4() = t;
+		}
+		const int32_t chosen = direct_at<popup_show>(c, depth, p, 0, 0);
+		rc::wr32(c.mem, globals::popup_player_list, 0);
+		if (chosen < 0) {
+			method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
+			method_at(c, depth, civ3_popup_destruct, popup);
+			return;
+		}
+		rc::wr32(c.mem, globals::debug_unit_type, u32(chosen));
+		switch (p.unknown_1fd8()) {
+		case 1:
+			// All: the toggle of every player's [guess].
+			rc::wr32(c.mem, globals::debug_unit_all, rc::rd32(c.mem, globals::debug_unit_all) == 0);
+			continue;
+		case 2: {
+			const int32_t who = static_cast<int32_t>(method_at(c, depth, civ3_main_screen_choose_player, self.addr,
+			                                                   {rc::rd32(c.mem, player_at), 0}));
+			if (who >= 0) rc::wr32(c.mem, player_at, u32(who));
+			continue;
+		}
+		case 3:
+			method_at(c, depth, civ3_popup_clear_choices, popup, {0, 0});
+			rc::wr32(c.mem, globals::popup_player_list, 6);
+			choose_from(rc::rd32(c.mem, globals::scenario_experience) + 4, 0x2c, 4,
+			            static_cast<int32_t>(rc::rd32(c.mem, globals::debug_unit_experience)));
+			rc::wr32(c.mem, globals::debug_unit_experience, u32(direct_at<popup_show>(c, depth, p, 0, 0)));
+			continue;
+		}
+		// The unit to create, which the mode's click on a tile makes.
+		self.debug_type() = chosen;
+		self.debug_player() = static_cast<int32_t>(rc::rd32(c.mem, player_at));
+		self.debug_experience() = static_cast<int32_t>(rc::rd32(c.mem, globals::debug_unit_experience));
+		constexpr int32_t create_unit = 12;
+		if (self.mode() != create_unit) {
+			self.mode() = create_unit;
+			self.mode_5() = 0;
+			method_at(c, depth, civ3_window_set_cursor_image, self.addr,
+			          {globals::cursor_images, rc::rd32(c.mem, globals::unknown_00a74a0c),
+			           rc::rd32(c.mem, globals::unknown_00a749b0)});
+			call_at(c, depth, civ3_cursor_update);
+		}
+		self.unknown_4ed4() = -1;
+		if (method_at(c, depth, civ3_main_screen_tile_from_point, self.addr,
+		              {u32(self.mouse_x()), u32(self.mouse_y()), tile_x, player_at})) {
+			method_at(c, depth, civ3_main_screen_mode_target, self.addr,
+			          {rc::rd32(c.mem, tile_x), rc::rd32(c.mem, player_at)});
+			if (self.mode() && self.mode() != MainScreen::mode_7f00) method_at(c, depth, civ3_main_screen_mode_path, self.addr);
+		}
+		destruct_debug_popup(c, depth, popup);
+		return;
+	}
+}
+
+int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t key) {
+	// The originals' calls go from below their frame, whose locals the
+	// arrows' tile size goes into (4 and 8 below the return address); the
+	// space's tile goes into the argument slots.
+	constexpr uint32_t depth = 0x1c;
+	const uint32_t tile_w = c.esp - 4, tile_h = c.esp - 8, tile_x = c.esp + 4, tile_y = c.esp + 8;
+	const auto multiplayer = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
+	const Game game = the_game(c);
+	const auto debug = [&](uint32_t bit) {
+		if (multiplayer()) game.debug_bits() &= ~network_cleared;
+		return (game.debug_bits() & bit) == bit;
+	};
+	const auto issue = [&](uint32_t command, uint32_t unit = 0) {
+		return static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_issue_command, self.addr, {command, unit}));
+	};
+	const auto refresh = [&](uint32_t form) { virtual_at(c, depth, form, Window::refresh); };
+	const auto strategy = [&](uint32_t unit, uint32_t bit) { return (type_of(c, Unit(c, unit)).ai_strategies() >> bit) & 1; };
+	const auto unit_class = [&](uint32_t unit) { return type_of(c, Unit(c, unit)).unit_class(); };
+	// The tile of a unit, by map_tile's index.
+	const auto tile_of = [&](uint32_t unit) {
+		const Unit u(c, unit);
+		const Map map = the_map(c);
+		const uint32_t index = (u32(map.width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff;
+		return direct_at<map::tile>(c, depth, map, static_cast<int32_t>(index)).addr;
+	};
+	const auto has_city = [&](uint32_t tile) {
+		return static_cast<uint8_t>(method_at(c, depth, civ3_tile_has_city, tile)) != 0;
+	};
+	// The city of an id, or none.
+	const auto city_of = [&](int32_t id) { return find_city(the_city_list(c), id).addr; };
+	const auto centre = [&](int32_t x, int32_t y, uint32_t a, uint32_t b, uint32_t c3) {
+		method_at(c, depth, civ3_main_screen_center_on, self.addr, {u32(x), u32(y), a, b, c3});
+	};
+	// A mode's target redone at the tile under the mouse, where it is in one.
+	const auto retarget = [&] {
+		self.unknown_4ed4() = -1;
+		if (method_at(c, depth, civ3_main_screen_tile_from_point, self.addr,
+		              {u32(self.mouse_x()), u32(self.mouse_y()), tile_x, tile_y})) {
+			method_at(c, depth, civ3_main_screen_mode_target, self.addr,
+			          {rc::rd32(c.mem, tile_x), rc::rd32(c.mem, tile_y)});
+			if (self.mode() && self.mode() != MainScreen::mode_7f00)
+				method_at(c, depth, civ3_main_screen_mode_path, self.addr);
+		}
+	};
+	const auto end_mode = [&] {
+		self.mode() = 0;
+		self.mode_5() = 0;
+		method_at(c, depth, civ3_window_set_cursor, self.addr, {MainScreen::mode_7f00});
+		call_at(c, depth, civ3_cursor_update);
+	};
+
+	bool shift = false, ctrl = false;
+	if (method_at(c, depth, civ3_window_shown, globals::city_form)) return 1;
+	method_at(c, depth, civ3_tutorial_key_check, globals::tutorial);
+	call_at(c, depth, civ3_get_popup_form);
+	call_at(c, depth, civ3_tooltip_hide);
+	method_at(c, depth, civ3_main_screen_timer_poll, self.addr + MainScreen::timer_at);
+	if (rc::rd32(c.mem, globals::quit_game)) return 1;
+	if (rc::rd8(c.mem, globals::console_open)) {
+		switch (key) {
+		case 0x0d: call_at(c, depth, civ3_console_show, {u32(self.console_line())}); break;
+		case 0x26: {
+			const int32_t line = self.console_line() - 1;
+			self.console_line() = line < 0 ? 0 : line;
+			call_at(c, depth, civ3_console_scroll);
+			break;
+		}
+		case 0x28: {
+			const int32_t line = self.console_line() + 1;
+			self.console_line() = line > 10 ? 10 : line;
+			call_at(c, depth, civ3_console_scroll);
+			break;
+		}
+		case 0x1b:
+			self.console_line() = 10;
+			call_at(c, depth, civ3_console_show, {10});
+			break;
+		}
+		return 1;
+	}
+	if (multiplayer()) {
+		method_at(c, depth, civ3_mp_key_down, globals::mp_object, {u32(ch), u32(key)});
+		return 1;
+	}
+	if (key & 0x20000) ctrl = true;
+	if (key & 0x10000) shift = true;
+	key &= ~0x30000;
+	ch = static_cast<int32_t>(call_at(c, depth, civ3_toupper, {u32(key >= 'A' && key <= 'Z' ? key : ch)}));
+	if (!shift) {
+		ch = static_cast<int32_t>(call_at(c, depth, civ3_tolower, {u32(ch)}));
+		method_at(c, depth, civ3_menu_bar_key_reset, globals::menu_bar);
+	}
+	if (rc::rd8(c.mem, globals::key_swallowed)) {
+		rc::wr8(c.mem, globals::key_swallowed, 0);
+		return 1;
+	}
+	if (rc::rd8(c.mem, globals::keys_off)) return 1;
+	if (((import_at(c, depth, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff) &&
+	    rc::rd8(c.mem, globals::map_drag + 0x08)) {
+		// Shift with the drag's flag turns its direction round and shows it
+		// on the menu bar's item -2 [guess].
+		const int32_t dir = static_cast<int32_t>(rc::rd32(c.mem, globals::map_drag + 0x04)) >= 0 ? -1 : 1;
+		rc::wr32(c.mem, globals::map_drag + 0x04, u32(dir));
+		const uint32_t state = globals::drag_states + (dir > 0 ? 44 : 0);
+		method_at(c, depth, civ3_context_menu_set_state, globals::menu_bar, {0xfffffffe, state});
+		const uint32_t item = method_at(c, depth, civ3_context_menu_find, globals::menu_bar, {0xfffffffe, 0});
+		method_at(c, depth, civ3_menu_bar_highlight, globals::menu_bar, {item});
+	}
+	if (!key || key == 0x12) return 1;
+	if (key == 0x1b) {
+		if (debug(1)) {
+			game.debug_bits() &= ~1u;
+			refresh(self.addr);
+			return 1;
+		}
+		refresh(self.addr);
+		refresh(self.addr + MainScreen::units_control_at);
+		method_at(c, depth, civ3_main_screen_cancel, self.addr);
+		return 1;
+	}
+	const auto select_none = [&] {
+		method_at(c, depth, civ3_main_screen_select_unit, self.addr, {0, 0});
+		self.turn_end() = 0;
+		return 1;
+	};
+	if (key == 0x0d) {
+		if (method_at(c, depth, civ3_window_shown, globals::notice_popup)) {
+			method_at(c, depth, civ3_timer_stop, globals::notice_popup + 0x26b4);
+			method_at(c, depth, civ3_window_close, globals::notice_popup);
+			if (const uint32_t w = rc::rd32(c.mem, globals::notice_popup + 0x12c)) virtual_at(c, depth, w, Window::close);
+			rc::wr8(c.mem, globals::notice_popup + 0x26e4, rc::rd8(c.mem, globals::notice_popup + 0x26e4) | 1);
+		}
+		if (debug(2) || shift) return select_none();
+		const int32_t id = static_cast<int32_t>(rc::rd32(c.mem, globals::zoom_city));
+		if (id != -1) {
+			if (const City city(c, city_of(id)); city.addr && city.owner() == rc::rd32(c.mem, globals::screen_player)) {
+				method_at(c, depth, civ3_city_zoom_to, city.addr, {0});
+				return 1;
+			}
+		}
+		const uint32_t cur = self.current_unit();
+		if (!cur) return 1;
+		const City city = direct_at<map::city_at>(c, depth, Unit(c, cur).x(), Unit(c, cur).y());
+		if (!city.addr) return 1;
+		if (!debug(8) && city.owner() != self.player()) return 1;
+		method_at(c, depth, civ3_city_zoom_to, city.addr, {0});
+		return 1;
+	}
+	if (key == 0x08) {
+		method_at(c, depth, civ3_units_control_toggle, self.addr + MainScreen::units_control_at,
+		          {u32(self.units_control_59dc() ^ 1)});
+		return 1;
+	}
+	if (key >= 0x70 && key <= 0x7a) {
+		switch (key) {
+		case 0x70:
+			if (shift) {
+				if (multiplayer()) return 1;
+				if (debug(4)) direct_at<main_screen_debug_key>(c, depth, self);
+				return 1;
+			}
+			method_at(c, depth, civ3_advisors_open, globals::advisors, {0});
+			return 1;
+		case 0x71: case 0x72: case 0x73: case 0x74: case 0x75:
+			method_at(c, depth, civ3_advisors_open, globals::advisors, {u32(key - 0x70)});
+			return 1;
+		case 0x76: method_at(c, depth, civ3_info_screen_f7_show, globals::info_screen_f7); return 1;
+		case 0x77: method_at(c, depth, civ3_victory_status_show, globals::victory_status); return 1;
+		case 0x78:
+			if (rc::rd8(c.mem, globals::game_setup_unknown_1a72)) return 1;
+			method_at(c, depth, civ3_palace_view_show, globals::palace_view,
+			          {globals::palaces + 0xb0 * u32(self.player())});
+			return 1;
+		case 0x79: method_at(c, depth, civ3_spaceship_screen_update, globals::spaceship_screen, {0}); return 1;
+		default: method_at(c, depth, civ3_demographics_show, globals::demographics); return 1;
+		}
+	}
+	if (key == 0x2e) {
+		const uint32_t control = self.addr + MainScreen::units_control_at;
+		if (self.units_control_open()) {
+			method_at(c, depth, civ3_message_log_reset, control, {0});
+		} else {
+			for (const uint32_t part : {0x98d8u, 0x8b30u, 0x845cu}) virtual_at(c, depth, control + part, Window::open, {0});
+			if (!self.units_control_open()) {
+				self.units_control_open() = 1;
+				refresh(control);
+			} else {
+				direct_at<window_open>(c, depth, Window(c, control), 0u);
+			}
+		}
+	}
+	if (import_at(c, depth, imports::GetKeyState, {0x90}) & 1) {
+		// Num Lock: the arrows move the map by a screen's tiles.
+		const int32_t x = self.center_x(), y = self.center_y();
+		method_at(c, depth, civ3_main_screen_tile_size, self.addr, {tile_w, tile_h});
+		const int32_t w = static_cast<int32_t>(rc::rd32(c.mem, tile_w)), h = static_cast<int32_t>(rc::rd32(c.mem, tile_h));
+		int32_t to_x = x, to_y = y;
+		bool arrow = true;
+		switch (key) {
+		case 0x25: to_x = minus(x, w); break;
+		case 0x26: to_y = minus(y, h); break;
+		case 0x27: to_x = plus(x, w); break;
+		case 0x28: to_y = plus(y, h); break;
+		default: arrow = false;
+		}
+		if (arrow) {
+			method_at(c, depth, civ3_main_screen_center_on_tile, self.addr, {u32(to_x), u32(to_y), 1, 0});
+			return 1;
+		}
+	}
+	// The keypad's and the arrows' directions.
+	int32_t direction = 0;
+	switch (key) {
+	case 0x21: case 0x69: direction = 1; break;
+	case 0x27: case 0x66: direction = 2; break;
+	case 0x22: case 0x63: direction = 3; break;
+	case 0x28: case 0x62: direction = 4; break;
+	case 0x23: case 0x61: direction = 5; break;
+	case 0x25: case 0x64: direction = 6; break;
+	case 0x24: case 0x67: direction = 7; break;
+	case 0x26: case 0x68: direction = 8; break;
+	}
+	if (static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_move_unit, self.addr,
+	                                   {self.current_unit(), u32(direction), 0})))
+		return 1;
+	const uint32_t cur = self.current_unit();
+	const auto civilopedia = [&] {
+		const uint32_t link = method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {0, 0xd});
+		method_at(c, depth, civ3_civilopedia_show_entry, globals::civilopedia, {link, 1});
+		return 1;
+	};
+	const auto capital = [&] { return city_of(player(c, u32(self.player())).capital()); };
+	// J and X: the command with the unit, its 0x4e95 set meanwhile.
+	const auto join = [&] {
+		if (!cur) return 1;
+		const int32_t cls = unit_class(cur);
+		self.joining() = 1;
+		self.joining_ctrl() = ctrl;
+		issue(cls == 2 ? 0x30000008 : 0x10, cur);
+		self.joining() = 0;
+		return 1;
+	};
+	switch (ch) {
+	case 'a':
+		if (!cur) return 1;
+		issue(direct_at<units::can_perform_command>(c, depth, Unit(c, cur), 0x20000800) ? 0x20000800 : 0x10000020);
+		return 1;
+	case 'A':
+		if (!cur || !strategy(cur, 12)) return 1;
+		issue(ctrl ? 0x20002000 : 0x40000800);
+		return 1;
+	case 'B': case 'b':
+		if (ctrl) {
+			if (cur) issue(0x40000004);
+			return 1;
+		}
+		if (!cur) return 1;
+		if (direct_at<units::can_perform_command>(c, depth, Unit(c, cur), 0x20000002) ||
+		    direct_at<units::can_perform_command>(c, depth, Unit(c, cur), 0x20001000)) {
+			issue(has_city(tile_of(cur)) ? 0x20001000 : 0x20000002);
+		} else if (strategy(cur, 12)) {
+			issue(has_city(tile_of(cur)) ? 0x20001000 : 0x20000001);
+		} else if (strategy(cur, 14)) {
+			issue(0x10000040);
+		} else if (unit_class(cur) == 2) {
+			issue(ch == 'b' ? 0x30000001 : 0x40001000);
+		} else {
+			issue(ch == 'b' ? 0x10000010 : 0x40000002);
+		}
+		return 1;
+	case 'c':
+		if (ctrl) return civilopedia();
+		if (cur) centre(Unit(c, cur).x(), Unit(c, cur).y(), 0, 0, 0);
+		return 1;
+	case 'C': {
+		if (ctrl) return civilopedia();
+		if (!cur) return 1;
+		const uint32_t tile = tile_of(cur);
+		if (static_cast<uint8_t>(virtual_at(c, depth, tile, Tile::has_pollution_or_craters, {0}))) {
+			issue(0x20000400);
+		} else if (virtual_at(c, depth, tile, Tile::terrain_type, {}) == 7) {
+			issue(0x20000080);
+		} else if (virtual_at(c, depth, tile, Tile::terrain_type, {}) == 8 || virtual_at(c, depth, tile, Tile::terrain_type, {}) == 9) {
+			issue(0x20000100);
+		}
+		return 1;
+	}
+	case 'd':
+		if (cur) issue(8);
+		return 1;
+	case 'D':
+		if (!ctrl && cur && strategy(cur, 12)) {
+			issue(0x40000200);
+			return 1;
+		}
+		method_at(c, depth, civ3_diplomacy_form_do_diplomacy, globals::diplomacy_form,
+		          {none, 0, none, 1, 0, 0, 0, 0});
+		return 1;
+	case 'e':
+		if (cur) issue(0x20);
+		return 1;
+	case 'E':
+		if (capital()) method_at(c, depth, civ3_diplomacy_screen_open, globals::diplomacy_screen, {none});
+		return 1;
+	case 'f':
+		if (!cur) return 1;
+		if (ctrl) {
+			if (!issue(0x20000010)) issue(0x20010000);
+		} else {
+			issue(4);
+		}
+		return 1;
+	case 'F':
+		if (cur && strategy(cur, 12)) issue(0x40000080);
+		return 1;
+	case 'g':
+		if (ctrl) {
+			virtual_at(c, depth, globals::map_grid_object, 0x110);
+			refresh(self.addr);
+		} else if (cur) {
+			issue(0x10);
+		}
+		return 1;
+	case 'G':
+		if (ctrl) issue(0x40008000);
+		else method_at(c, depth, civ3_main_screen_confirm_revolution, self.addr);
+		return 1;
+	case 'H': case 'h':
+		if (ctrl) {
+			if (cur) issue(0x10000080);
+		} else if (const City city(c, capital()); city.addr) {
+			centre(city.x(), city.y(), 0, 0, 0);
+		}
+		return 1;
+	case 'i':
+		if (cur) issue(ctrl ? 0x40000040 : 0x20000040);
+		return 1;
+	case 'I':
+		if (cur) issue(ctrl ? 0x40004000 : 0x40000400);
+		return 1;
+	case 'j': case 'x':
+		return join();
+	case 'J': case 'X':
+		method_at(c, depth, civ3_message_log_open, globals::message_log);
+		return 1;
+	case 'l': {
+		if (ctrl) {
+			if (game.is_offline_mp() || !self.turn_end()) return 1;
+			if (call_at(c, depth, civ3_load_game_check, {0})) return 1;
+			if (rc::rd32(c.mem, globals::start_pending)) call_at(c, depth, civ3_game_prepare_start);
+			const uint32_t zoom = call_at(c, depth, civ3_prefs_read_int, {globals::str_map_zoom, 0, 0});
+			rc::wr8(c.mem, globals::map_zoomed, zoom != 0);
+			self.unknown_2fac4() = 1;
+			return 1;
+		}
+		if (!cur) return 1;
+		const Unit u(c, cur);
+		int32_t capacity = type_of(c, u).capacity();
+		if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, cur, {0x12})) &&
+		    static_cast<int32_t>(method_at(c, depth, civ3_player_count_wonders_with_small_flag,
+		                                   player(c, u32(u.owner())).addr, {4, 0})) > 0)
+			capacity = plus(type_of(c, u).capacity(), 1);
+		if (capacity > 0 && !static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, self.current_unit(), {0x12})))
+			issue(0x10000002);
+		else
+			issue(0x10000001);
+		return 1;
+	}
+	case 'L': method_at(c, depth, civ3_main_screen_l_key, self.addr); return 1;
+	case 'm':
+		if (ctrl) method_at(c, depth, civ3_map_m_key, globals::map_m_object);
+		else if (cur) issue(0x20000020);
+		return 1;
+	case 'M':
+		if (!ctrl) {
+			method_at(c, depth, civ3_main_screen_m_key, self.addr);
+			return 1;
+		}
+		rc::wr32(c.mem, globals::unknown_009ea07c, rc::rd32(c.mem, globals::unknown_00a7543c));
+		if (debug(1)) game.debug_bits() &= ~1u;
+		else game.debug_bits() |= 1;
+		refresh(self.addr);
+		return 1;
+	case 'n':
+		if (!cur) return 1;
+		if (ctrl) {
+			if (strategy(cur, 12)) issue(0x40000020);
+		} else {
+			issue(0x20000200);
+		}
+		return 1;
+	case 'N':
+		if (ctrl) method_at(c, depth, civ3_main_screen_n_key, self.addr);
+		else issue(0x40010000);
+		return 1;
+	case 'o':
+		if (ctrl && cur) issue(0x20008000);
+		return 1;
+	case 'p':
+		if (ctrl) {
+			method_at(c, depth, civ3_p_key_toggle, globals::p_key_object);
+			if (self.units_control_open()) refresh(self.addr + MainScreen::units_control_at);
+			return 1;
+		}
+		if (cur) issue(unit_class(cur) == 2 ? 0x30000010 : 0x10000020);
+		return 1;
+	case 'P':
+		if (ctrl) {
+			method_at(c, depth, civ3_player_p_key, player(c, rc::rd32(c.mem, globals::screen_player)).addr);
+			return 1;
+		}
+		if (cur) issue(unit_class(cur) == 2 ? 0x40002000 : 0x10000008);
+		return 1;
+	case 'q':
+		if (ctrl) method_at(c, depth, civ3_main_screen_retire, self.addr);
+		return 1;
+	case 'Q':
+		if (!ctrl) return 1;
+		method_at(c, depth, civ3_main_screen_cancel, self.addr);
+		if (rc::rd32(c.mem, globals::quit_game)) rc::wr8(c.mem, globals::back_to_menu, 1);
+		return 1;
+	case 'r':
+		if (!cur) return 1;
+		if (ctrl) issue(0x40000008);
+		else if (unit_class(cur) == 2) issue(0x30000002);
+		else issue(static_cast<uint8_t>(virtual_at(c, depth, tile_of(cur), Tile::has_road, {0})) ? 0x20000008 : 0x20000004);
+		return 1;
+	case 'R':
+		if (!cur) return 1;
+		if (ctrl) issue(0x40000010);
+		else issue(unit_class(cur) == 2 ? 0x30000008 : 0x20000008);
+		return 1;
+	case 's':
+		if (ctrl) {
+			if (!game.is_pbem()) call_at(c, depth, civ3_save_game_dialog);
+			return 1;
+		}
+		if (cur && unit_class(cur) == 2) issue(0x30000004);
+		return 1;
+	case 'S': issue(0x10000200); return 1;
+	case 't':
+		if (ctrl && cur) issue(0x20004000);
+		return 1;
+	case 'T':
+		if (cur) issue(0x10000004);
+		return 1;
+	case 'u':
+		if (cur) issue(0x10000100);
+		return 1;
+	case 'U':
+		if (cur) method_at(c, depth, civ3_main_screen_upgrade_all_units, self.addr, {u32(Unit(c, cur).type())});
+		return 1;
+	case 'w':
+		if (cur) issue(2);
+		return 1;
+	case 'W':
+		if (cur && strategy(cur, 12)) issue(0x40000100);
+		return 1;
+	case 'y':
+		if (cur) issue(0x40);
+		return 1;
+	case 'Y':
+		if (cur) issue(0x40000001);
+		return 1;
+	case 'Z': case 'z': {
+		// The map zoomed in or out about the middle of the tiles shown.
+		int32_t x = plus(self.tile_x_max(), self.tile_x_min()) / 2;
+		const int32_t y = plus(self.tile_y_max(), self.tile_y_min()) / 2;
+		if ((x ^ y) & 1) {
+			if (x & 1) --x;
+			if (y & 1) ++x;
+		}
+		const uint8_t zoomed = !rc::rd8(c.mem, globals::map_zoomed);
+		rc::wr8(c.mem, globals::map_zoomed, zoomed);
+		call_at(c, depth, civ3_prefs_write_int, {globals::str_map_zoom, zoomed ? 1u : 0u, 0});
+		centre(minus(x, 1), minus(y, 1), 0, 1, 0);
+		return 1;
+	}
+	case '$': {
+		if (multiplayer() || !debug(4) || multiplayer()) return 1;
+		// The debug treasury: 100 more, its key part a number of the clock.
+		const Player p = player(c, u32(self.player()));
+		int32_t total = plus(plus(p.gold_rest(), p.gold_key()), 100);
+		uint32_t part;
+		if (total > 0) {
+			part = import_at(c, depth, imports::timeGetTime) % u32(total) - 0x3039;
+		} else {
+			total = 0;
+			part = import_at(c, depth, imports::timeGetTime) % 0xd431 - 0x8235;
+		}
+		p.gold_key() = static_cast<int32_t>(part);
+		p.gold_rest() = minus(total, static_cast<int32_t>(part));
+		refresh(self.addr + MainScreen::units_control_at);
+		return 1;
+	}
+	case '-': case '_': {
+		const int32_t v = self.scroll_speed() - 1;
+		self.scroll_speed() = v < 0 ? 0 : v > 2 ? 2 : v;
+		return 1;
+	}
+	case '+': case '=': {
+		const int32_t v = self.scroll_speed() + 1;
+		self.scroll_speed() = v < 0 ? 0 : v > 2 ? 2 : v;
+		return 1;
+	}
+	case ' ':
+		if (self.unknown_4e80()) {
+			self.unknown_4e80() = 0;
+			rc::wr8(c.mem, globals::select_redraw, 1);
+		}
+		for (uint32_t k = 0; k < 4; ++k) self.unknown_4e84()[k] = -1;
+		if (self.mode_5() || self.mode()) {
+			const bool redraw = rc::rd32(c.mem, globals::unknown_009ea05c) != 0;
+			if (self.mode()) end_mode();
+			retarget();
+			rc::wr32(c.mem, globals::unknown_009ea05c, 0);
+			if (redraw) refresh(self.addr);
+			if (self.mode()) end_mode();
+			retarget();
+			self.unknown_2fac4() = 1;
+		}
+		if (self.current_unit()) {
+			issue(1);
+			return 1;
+		}
+		if (debug(2)) self.turn_end() = 0;
+		return 1;
+	case '<': method_at(c, depth, civ3_main_screen_zoom_key, self.addr, {1, 1}); return 1;
+	case ',': method_at(c, depth, civ3_main_screen_zoom_key, self.addr, {1, 0}); return 1;
+	case '>': method_at(c, depth, civ3_main_screen_zoom_key, self.addr, {0, 1}); return 1;
+	case '.': method_at(c, depth, civ3_main_screen_zoom_key, self.addr, {0, 0}); return 1;
+	case '{': method_at(c, depth, civ3_main_screen_bracket_key, self.addr, {1, 1}); return 1;
+	case '[': method_at(c, depth, civ3_main_screen_bracket_key, self.addr, {1, 0}); return 1;
+	case '}': method_at(c, depth, civ3_main_screen_bracket_key, self.addr, {0, 1}); return 1;
+	case ']': method_at(c, depth, civ3_main_screen_bracket_key, self.addr, {0, 0}); return 1;
+	}
+	return 1;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(main_screen_map_message, civ3::ui::main_screen_map_message);
@@ -429,3 +1145,5 @@ CIV3_ADAPTER(main_screen_next_unit, civ3::ui::main_screen_next_unit);
 CIV3_ADAPTER(main_screen_assemble_units, civ3::ui::main_screen_assemble_units);
 CIV3_ADAPTER(main_screen_select_unit, civ3::ui::main_screen_select_unit);
 CIV3_ADAPTER(main_screen_confirm_population_unit, civ3::ui::main_screen_confirm_population_unit);
+CIV3_ADAPTER(main_screen_key_down, civ3::ui::main_screen_key_down);
+CIV3_ADAPTER(main_screen_debug_key, civ3::ui::main_screen_debug_key);
