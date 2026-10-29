@@ -1583,7 +1583,11 @@ functions and sites of both releases.
   what the dropped libraries wrote, "Dropped libraries"), and
   `CIV3R_STATE_DUMP=<dir>` also writes the hashed memory for diffing, a file
   per hash (`<n>_memory.bin`, a record of address, size and bytes per run of
-  contiguous memory).
+  contiguous memory). `hash` also logs a hash of the game screen, the image
+  that `shot` saves: what the game drew, which neither the value hash nor a
+  save holds, so that the golden master can check the interface's code
+  (#240). Its text is drawn with FreeType, so it is of one machine and its
+  library versions, as the memory hashes are.
   `tools/tests/golden.sh` replays sessions this way (golden-master testing,
   see `docs/ROADMAP.md`): an AI turn of the benchmark and of a war of large
   stacks, a new game from Quick Start with the city screen, the path search
@@ -1599,7 +1603,10 @@ functions and sites of both releases.
   ages from a wonder and from a battle, maps generated from every world size
   and value of the World Setup's settings, the start of a scenario that
   places cities and colonies, and the game's end in each of its kinds (by
-  alliance too), retirement among them. It hashes the game's autosaves too, and the Hall of Fame's high
+  alliance too), retirement among them, the setup screens, the Civilopedia,
+  the advisors and the end-of-game screens of a new game (`menus`), and the
+  main screen's controls that the others don't use: a unit's button, the
+  status panel, a tile's info and the upgrade of all units (`interface`). It hashes the game's autosaves too, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.sh`;
   `golden.sh --sessions=<session>,...` plays only those, and `--list` prints each

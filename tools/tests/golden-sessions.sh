@@ -299,6 +299,21 @@
 #   the rule of a cultural victory added and the turn limit at the next
 #   turn, and with the victory point limit lowered to 1: the turn ends in
 #   the person's alliance's time limit loss and victory point win.
+# - menus: a new game on a tiny map through the World Setup and the Player
+#   Setup, with the Civilopedia and the game limits, the founding of Athens,
+#   the city screen, the six advisors and the science advisor's choice, a
+#   few turns, the preferences, retiring with the end-of-game screens and
+#   the Hall of Fame, then the Hall of Fame from the main menu (#240). A
+#   hash takes each screen. It was the stack audit's (tools/tests/menus.txt)
+#   but for its save, which the Save dialog's listing of the install's
+#   Saves folder would make depend on the install.
+# - interface: saves/xerxes_espionage.SAV: the main screen's controls that
+#   the other sessions don't use (#240). From the military advisor's units
+#   the player picks a Pikeman in Logrono, activates it from the tile's
+#   right-click menu and upgrades every Pikeman (Shift+U, Yes), presses a
+#   unit's command button and the status panel, opens a tile's info (a
+#   right click on the sea), the Civilopedia's entry of the Archer and the
+#   five other advisors, and ends two turns. A hash takes each screen.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -775,3 +790,47 @@ session conquest 4 save=saves/rome_conquest.SAV script="$conquest"
 session retire 3 autosaves=0 save=saves/idle_workers_gog.SAV script="$retire"
 session alliancelimit 3 save=saves/pacific_turn_limit.SAV script="$alliance"
 session alliancevp 3 save=saves/pacific_victory_points.SAV script="$alliance"
+
+# menus: New Game, Tiny and OK on the World Setup; on the Player Setup a
+# civilization, the Civilopedia from its leader, the game limits and the
+# rules, then OK. Found Athens (b, Return), open it; the six advisors
+# (F1 to F6) and the science advisor's choice; five turns, with a worker
+# automated (a) and a unit fortified (f); the preferences from the main
+# menu; Ctrl+Q's retirement, through the end-of-game screens to the Hall of
+# Fame, and the Hall of Fame again from the main menu. The Hall of Fame waits
+# for input in a way that `wait idle` does not see, so its steps wait a time.
+menus="wait idle;click 287 341;wait idle;hash;click 287 341;wait idle;click 231 136;wait idle;click 968 740;wait idle"
+menus+=";click 219 150;wait idle;hash;click 512 394;wait idle;hash;click 487 148;wait idle;click 758 703;wait idle"
+menus+=";click 512 434;wait idle;click 812 565;wait idle;click 83 533;click 350 731;wait idle;click 968 740;wait idle"
+menus+=";click 815 213;wait idle;hash;click 83 533;wait idle;click 350 731;wait idle;click 968 740;wait idle"
+menus+=";click 813 564;wait idle;key RETURN;wait idle;click 839 565;wait idle;click 83 546;wait idle"
+menus+=";click 350 731;wait idle;click 968 740;wait idle;hash;click 785 256;wait idle;key b;wait idle"
+menus+=";key RETURN;wait idle;click 505 378;wait idle;hash;click 973 40;wait idle;key F1;wait idle;hash"
+for k in 2 3 4 5; do menus+=";key ESCAPE;wait idle;key F$k;wait idle"; done
+menus+=";key ESCAPE;wait idle;key F6;wait idle;hash;key ESCAPE;wait idle;click 950 222;wait idle"
+menus+=";click 140 413;wait idle;click 988 743;wait idle$(returns 3);click 973 40;wait idle"
+menus+=";key shift+RETURN;wait idle;key a;wait idle"
+for _ in {1..5}; do menus+=";key shift+RETURN;wait idle"; done
+menus+=";key f;wait idle;click 35 25;wait idle;click 365 251;wait idle;click 643 364;wait idle;hash"
+menus+=";click 108 259;wait idle;click 968 740;wait idle;key ctrl+q;wait idle;click 285 224;wait idle"
+menus+=";click 722 253;wait 10000;wait idle;click 646 251;wait 10000;wait idle;hash;click 988 32;wait 10000;wait idle"
+menus+=";click 540 407;wait 5000;wait idle"
+for _ in {1..4}; do menus+=";click 988 743;wait 10000;wait idle"; done
+menus+=";hash;click 237 162;wait 2000;click 629 106;wait 2000;click 995 740;wait 10000;click 297 551;wait 3000"
+menus+=";click 995 740;wait 3000;hash;quit"
+# interface: the military advisor's units by type (Unit), its first Pikeman
+# (which centres the map on Logrono); the city's right-click menu activates
+# the Pikeman, and Shift+U offers to upgrade all four Pikemen, Yes. The next
+# unit's Fortify button, the status panel, a right click on the sea for the
+# tile's info; the Civilopedia's button, Units and the Archer; the domestic,
+# trade, foreign, cultural and science advisors; two turns end.
+interface="$load;hash;key F3;wait idle;click 205 327;wait idle;hash;click 198 470;wait idle"
+interface+=";click 505 380 right;wait idle;hash;click 600 424;wait idle;key shift+u;wait idle;hash"
+interface+=";key RETURN;wait idle;hash;click 470 735;wait idle;click 860 720;wait idle;click 700 500 right;wait idle;hash"
+interface+=";key ESCAPE;wait idle;click 73 25;wait idle;click 290 380;wait idle;click 340 342;wait idle;hash"
+interface+=";key ESCAPE;wait idle"
+for k in 1 2 4 5 6; do interface+=";key F$k;wait idle;hash;key ESCAPE;wait idle"; done
+interface+="$turn$turn;hash;quit"
+
+session menus 12 autosaves=6 script="$menus"
+session interface 13 save=saves/xerxes_espionage.SAV script="$interface"

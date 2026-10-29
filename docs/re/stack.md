@@ -37,11 +37,11 @@ over the sessions below, both releases, with the static candidates beside it.
 `-DCIV3_STACK_AUDIT=ON -DCIV3_OVERRIDES=OFF`, so that the original's code alone
 writes and reads:
 
-- `tools/tests/golden.sh`'s sessions (`tools/tests/golden-sessions.sh`);
-- `menus`: a new game on a tiny map through the setup screens, a few turns with
-  the city screen, the advisors and the Civilopedia, a save, the preferences,
-  retiring through the end-of-game screens, and the Hall of Fame
-  (`tools/tests/menus.txt`);
+- `tools/tests/golden.sh`'s sessions (`tools/tests/golden-sessions.sh`),
+  `menus` among them: a new game on a tiny map through the setup screens, a
+  few turns with the city screen, the advisors and the Civilopedia, the
+  preferences, retiring through the end-of-game screens, and the Hall of
+  Fame (it had its own script, with a save, until #240);
 - `load-<save>`: each save of `saves/` loaded and saved again.
 
 Both releases' audit builds give the same golden-master hashes and saves as
@@ -68,8 +68,7 @@ poison options (and `GOLDEN_UNSET`), the system libraries, the CPU and
 for `golden.sh`'s, the line that `golden.sh --list` prints of it (its
 arguments in `golden-sessions.sh`: its script, save, autosaves and the
 rest, expanded) with `golden.sh` itself, which sets up the overlays and
-plays and hashes the sessions, `savediff.py` and the saves it plays; for
-`menus`, `menus.txt`; for `load-<save>`, the save. A session or a save
+plays and hashes the sessions, `savediff.py` and the saves it plays; for `load-<save>`, the save. A session or a save
 added plays that one alone; a change to `golden.sh` or `stack-audit.sh`
 plays all of them, which keeps every key covering the code that sets a
 session up, whereas `golden-sessions.sh` holds nothing but the sessions'

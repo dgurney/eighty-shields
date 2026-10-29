@@ -10,7 +10,8 @@
 # By default the pairs are build and build-off-steam, build-gog and
 # build-off-gog. Each build plays the install it was configured with
 # (CIV3_DIR). Exits 1 if a pair differs or a session failed. Compared are
-# the value hashes and the saves without the bytes the game never set
+# the value hashes, the screen hashes (what the game drew, which a rewrite
+# of the interface must leave the same) and the saves without the bytes the game never set
 # (GOLDEN_UNSET=ignore): hand-written code keeps only what matters to the
 # game, not the original's memory (docs/ARCHITECTURE.md, "Hand-written
 # functions"). A pair whose memory hashes differ is reported, as an aid.
@@ -132,7 +133,8 @@ if [[ -d $results ]]; then
 	ls -t "$results" | tail -n +33 | while read -r old; do rm -rf "${results:?}/$old"; done
 fi
 
-# The lines of a run that are compared: by value, its memory hashes are not.
+# The lines of a run that are compared: by value, its memory hashes are not;
+# the screen hashes are either way.
 compared() {
 	if ((by_value)); then grep -v ': state hash ' "$1"; else cat "$1"; fi
 }

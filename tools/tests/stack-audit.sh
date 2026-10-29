@@ -6,8 +6,6 @@
 # audit's (docs/re/heap.md) as <out>/heap/<session>.tsv:
 #
 # - golden.sh's sessions;
-# - menus: a new game played for a few turns and retired, through the
-#   setup, game and end-of-game screens (tools/tests/menus.txt);
 # - load-<save>: each save of saves/ loaded and saved again.
 #
 # The saved games each session makes are kept as <out>/saves/<session>.SAV
@@ -27,8 +25,8 @@
 # and the session's own definition and the files it names: for golden.sh's
 # sessions, the line golden.sh --list prints, with golden.sh (which sets up
 # their overlays and plays them, so that a change to it plays them all
-# again), savediff.py and the saves they play; for menus, menus.txt; for
-# load-<save>, the save. A session whose key is there takes the kept logs
+# again), savediff.py and the saves they play; for load-<save>,
+# the save. A session whose key is there takes the kept logs
 # instead of playing, so that a session or a save added plays only that
 # one, and a new hand-written function none, the audit build having no
 # overrides: only `python -m recomp audit --kept` has to run
@@ -58,11 +56,10 @@ load="wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wa
 load+=";click 726 232;wait idle;key ctrl+s;wait idle;key RETURN;wait idle;quit"
 
 # The sessions, a line each as golden.sh --list prints them: golden.sh's,
-# then menus and load-<save>, which this script plays. Their keys come in
+# then load-<save>, which this script plays. Their keys come in
 # the same order.
 "$repo/tools/tests/golden.sh" --list >"$work/sessions"
 golden=$(cut -f1 "$work/sessions" | tr '\n' ' ')
-printf 'menus\ttools/tests/menus.txt\tscript=@tools/tests/menus.txt\n' >>"$work/sessions"
 for save in "$repo"/saves/*.[Ss][Aa][Vv]; do
 	name=${save##*/}
 	printf 'load-%s\tsaves/%s\tsave=saves/%s\tscript=%s\n' "${name%.*}" "$name" "$name" "$load" >>"$work/sessions"
@@ -135,8 +132,6 @@ run() {
 	local name=${names[$1]} key=${keys[$1]} dir=$work/${names[$1]} tmp
 	if [[ " $golden " == *" $name "* ]]; then
 		play_golden "$name" || return 1
-	elif [[ $name == menus ]]; then
-		play menus "" "@$repo/tools/tests/menus.txt" || return 1
 	else
 		play "$name" "${files[$1]}" "$load" || return 1
 	fi

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Golden-master check: replays scripted sessions, most of them over saved
 # games, in deterministic mode and prints game-state hashes, of memory and
-# by value, and a hash of each game the game saves itself during a session
-# (its autosaves). Identical
+# by value, with a hash of the screen at each, and a hash of each game the
+# game saves itself during a session (its autosaves). Identical
 # builds give identical output; a change in game behaviour (e.g. after a recompiler fix, or
 # when a recompiled function is replaced by hand-written code) changes it.
 # The state hashes cover guest memory (including rendered DIB sections), so
@@ -15,6 +15,8 @@
 # behaves the same changes the state hashes but not the save. It is not free of
 # memory noise either: some records carry memory the game never initialised
 # (docs/re/saves.md, "What varies"), and the releases' saves differ there.
+# The screen hashes cover what the game drew, which neither holds; its text
+# is drawn with FreeType, so they too are of one machine and release.
 #
 #   tools/tests/golden.sh [--watch[=<session>,...]] [--sessions=<session>,...] [build dir [save dir]] > hashes.txt
 #   tools/tests/golden.sh --list
@@ -204,7 +206,8 @@ play_session() {
 }
 
 # Prints the hashes of the session k that play() ran: its state hashes, of
-# which there must be as many as it expects, each with its value hash, then
+# which there must be as many as it expects, each with its value and screen
+# hashes, then
 # those of its autosaves, of which there must be as many as it expects, and
 # of the Hall of Fame and the campaigns' record that it left, but an empty
 # one. A session that went otherwise prints what it has and fails, as does
@@ -220,11 +223,12 @@ report() {
 		failed=1
 		return
 	fi
-	found=$(grep -o '\(state\|value\) hash [0-9a-f]*' "$dir/log" || true)
+	found=$(grep -o '\(state\|value\|screen\) hash [0-9a-f]*' "$dir/log" || true)
 	[[ -n $found ]] && sed "s/^/$name: /" <<<"$found"
-	if [[ $(grep -c 'state hash' <<<"$found") -ne $hashes || $(grep -c 'value hash' <<<"$found") -ne $hashes ]]; then
+	if [[ $(grep -c 'state hash' <<<"$found") -ne $hashes || $(grep -c 'value hash' <<<"$found") -ne $hashes ||
+		$(grep -c 'screen hash' <<<"$found") -ne $hashes ]]; then
 		tail -20 "$dir/log" >&2
-		echo "golden.sh: $name: expected $hashes state and value hashes" >&2
+		echo "golden.sh: $name: expected $hashes state, value and screen hashes" >&2
 		failed=1
 		return
 	fi

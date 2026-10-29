@@ -8,9 +8,10 @@
 //   key shift+RETURN            press and release a key (SDL key name, optional
 //                               shift+/ctrl+/alt+ modifiers)
 //   type hello                  type letters and digits
-//   hash                        log a hash of the game's memory, and one of
-//                               its state by value (with CIV3R_DETERMINISTIC=1,
-//                               identical runs give identical hashes)
+//   hash                        log a hash of the game's memory, one of its
+//                               state by value and one of the game screen
+//                               (with CIV3R_DETERMINISTIC=1, identical runs
+//                               give identical hashes)
 //   wait 500                    let 500 ms of game time pass
 //   wait idle [timeout]         until the game waits for input (timeout 600000 ms)
 //   wait change [timeout]       until the screen differs from the last shot, or
@@ -334,6 +335,18 @@ Frame capture_screen() {
 		std::memcpy(&f.pixels[static_cast<size_t>(y) * f.width], display::screen() + y * display::screen_pitch(),
 		            f.width * 4);
 	return f;
+}
+
+// FNV-1a over the game screen's size and pixels, the image that `shot` saves:
+// what the game drew, which neither the value hash nor a save holds. Its text
+// is FreeType's, so it is of one machine and its library versions.
+uint64_t screen_hash() {
+	const auto mode = display::current_mode();
+	const uint32_t size[2] = {mode.width, mode.height};
+	uint64_t h = rc::fnv1a64(size, sizeof size);
+	for (uint32_t y = 0; y < mode.height; ++y)
+		h = rc::fnv1a64(display::screen() + y * display::screen_pitch(), mode.width * 4, h);
+	return h;
 }
 
 bool screen_is(const Frame& f) {
@@ -690,6 +703,10 @@ void start(Step st) {
 			result += " ";
 			result += hex;
 		}
+		std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(screen_hash()));
+		RC_INFO("autotest: screen hash %s", hex);
+		result += " ";
+		result += hex;
 		finish(st, now, true, result);
 	} else if (st.cmd == "dialog") {
 		platform::dialog::answer(st.text == "cancel" ? std::nullopt : std::optional<std::string>(st.text));
