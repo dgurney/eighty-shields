@@ -645,7 +645,7 @@ WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-negoti
 WIDE_KINDS |= set(map_rivers.WIDE)
 WIDE_KINDS |= set(map_scenario.WORLDS)
 # The main screen, a form of 0x2e000 bytes and more (ui.py).
-WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys"}
+WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys", "main-screen-menu"}
 WIDE_ROOM = 0x40000
 # The tests whose states may trap or be inconclusive more often than
 # report.TRAP_SHARE, and why (README.md, "Reachable states"): kinds of
@@ -1081,6 +1081,10 @@ NO_OCCUPIERS = city_turn.NO_OCCUPIERS
 FNV_BASIS, FNV_PRIME = 0x811C9DC5, 0x01000193
 # Results that the queue starts with in the first states, in turn.
 RESULT_EDGES = [0, 1, 10, 0xFFFF, M32, 0x80000000]
+# Where font_get's stub keeps the font it gives (0x24 bytes, its jgl font
+# itself), and the hash of the texts of the context menu's items that its
+# stubs add, which memory compares.
+FONT, MENU_TEXT_HASH = DATA + 0xC0, DATA + 0xE8
 # The C runtime's per-thread data block (_tiddata) and rand's state in it.
 PTD_SIZE, HOLDRAND = 0x74, 0x14
 # The first states of a test with the thread go through: no data block yet,
@@ -2575,7 +2579,8 @@ GAME_STUBS = {
     "tile_start_effect": Guest(5, RESULT + ("ret 20",), this=True, game=True),
     "tile_stop_effect": Guest(0, RESULT + ("ret",), this=True, game=True),
     "volcano_lava": Guest(2, RESULT + ("ret",), game=True),
-    "terrain_name": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # A terrain's name: its record, which holds bytes the callers copy.
+    "terrain_name": Guest(0, RESULT + ("mov eax, ecx", "ret"), this=True, game=True),
     # And what its research calls: the next research, a person's on a popup,
     # and the network's message of it.
     "player_choose_research": Guest(1, RESULT + ("ret 4",), this=True, game=True),
@@ -2656,7 +2661,11 @@ GAME_STUBS = {
     "window_set_bounds": Guest(5, RESULT + ("ret 20",), this=True, game=True),
     "window_set_font": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "window_set_text_color": Guest(4, RESULT + ("ret 16",), this=True, game=True),
-    "font_get": Guest(3, RESULT + ("ret",), game=True),
+    # A font of the table (ui.py's font): one the stub writes at FONT, its
+    # jgl font itself, as the surface's set_font takes it.
+    "font_get": Guest(3, RESULT + (f"mov dword ptr [{FONT + 4:#x}], {FONT:#x}", f"mov dword ptr [{FONT + 8:#x}], 10",
+                                   f"mov dword ptr [{FONT + 12:#x}], 12", f"mov dword ptr [{FONT + 16:#x}], 2",
+                                   f"mov eax, {FONT:#x}", "ret"), game=True),
     "scenario_reload": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "scenario_screen_describe": Guest(0, RESULT + ("ret",), this=True, game=True),
     # What the start-up calls (civ3/game/install.cpp): the global text
@@ -3145,7 +3154,46 @@ UI_STUBS = [(0x00625040, 0x0060AD90, "control_construct", 0, True),
             (0x004E4FB0, 0x004DC5C0, "main_screen_confirm_revolution", 0, True),
             (0x0062C7D0, 0x00610510, "popup_clear_choices", 2, True),
             (0x004EBBC0, 0x004E3370, "main_screen_choose_player", 2, True),
-            (0x0061BB70, 0x00604460, "window_set_cursor_image", 3, True)]
+            (0x0061BB70, 0x00604460, "window_set_cursor_image", 3, True),
+            (0x004745F0, 0x00471B10, "mp_send_goto", 3, True),
+            (0x00474700, 0x00471C20, "mp_send_teleport", 4, True),
+            (0x00475B60, 0x00472D80, "mp_send_unit_target", 4, True),
+            (0x00475CA0, 0x00472EC0, "mp_send_bombard", 4, True),
+            (0x00476350, 0x00473520, "mp_send_join", 5, True),
+            (0x00476720, 0x004738F0, "mp_send_air_action", 4, True),
+            (0x00476CD0, 0x00473EA0, "mp_send_create_unit", 5, True),
+            (0x00477570, 0x00474720, "mp_send_city_rally", 3, True),
+            (0x00478DF0, 0x00475F70, "mp_send_city_mode_21", 3, True),
+            (0x004C5520, 0x004BDF10, "city_mode_21", 2, True),
+            (0x004EB950, 0x004E3100, "main_screen_unit_target", 4, True),
+            (0x004EB870, 0x004E3030, "main_screen_unit_action", 4, True),
+            (0x004EF720, 0x004E6CB0, "main_screen_create_unit", 2, True),
+            (0x004EFFD0, 0x004E7540, "main_screen_join", 4, True),
+            (0x004F02E0, 0x004E7830, "main_screen_join_air", 4, True),
+            (0x004EC360, 0x004E3B10, "main_screen_tile_to_point", 4, True),
+            (0x00613F70, 0x005FEF70, "surface_draw_text", 4, True),
+            (0x006142A0, 0x005FF1A0, "surface_draw_text_in", 6, True),
+            (0x005F8540, 0x005E8CF0, "terrain_landmark_name", 0, True),
+            (0x004F08F0, 0x004E7E30, "menu_unit_item_write_text", 0, True),
+            (0x0063B710, 0x0061A2E0, "context_menu_disable_item", 1, True),
+            (0x004E0450, 0x004D7AF0, "context_menu_split", 3, True),
+            (0x0063B480, 0x0061A160, "context_menu_add_separator", 1, True),
+            (0x005D50E0, 0x005C6290, "unit_select", 0, True),
+            (0x004E2DF0, 0x004DA440, "main_screen_other_unit", 2, True),
+            (0x00477340, 0x00474510, "mp_send_wake_all", 1, True),
+            (0x00478000, 0x00475180, "mp_send_wake_transported", 1, True),
+            (0x00477200, 0x004743D0, "mp_send_fortify_all", 1, True),
+            (0x004F3390, 0x004EA590, "main_screen_wake_all", 1, True),
+            (0x004F31F0, 0x004EA400, "main_screen_wake_transported", 1, True),
+            (0x004F3530, 0x004EA710, "main_screen_fortify_all", 1, True),
+            (0x00407E80, 0x00407800, "aerial_view_open", 1, True),
+            (0x004E5C10, 0x004DD240, "main_screen_disorder_report", 2, True),
+            (0x004760D0, 0x004732A0, "mp_send_city_draft", 5, True),
+            (0x004C14B0, 0x004B9E40, "city_can_conduct_espionage", 0, True),
+            (0x004C8EB0, 0x004C18F0, "city_espionage_menu", 0, True),
+            (0x005458F0, 0x0053B5C0, "governor_open", 0, True),
+            (0x004770E0, 0x004742B0, "mp_send_abandon_city", 3, True),
+            (0x004F3710, 0x004EA8E0, "main_screen_abandon_city", 2, True)]
 for _steam, _gog, _name, _n, _this in UI_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
     _pops = 4 * _n if _this else 0
@@ -3166,15 +3214,46 @@ for _name in ("window_invalidate", "window_invalidate_child"):
                               + sum(((f"mov edi, dword ptr [esi+{4 * k}]", f"mov dword ptr [ecx+{0x230 + 4 * k:#x}], edi")
                                      for k in range(4)), ())
                               + ("pop edi", "pop esi") + RESULT + ("ret 4",), this=True, game=True)
-# The unit the main screen shows at a tile: none, or by the queue's bit 0
-# the unit that ui.py's main-screen holds at 0x5000.
-GAME_STUBS["main_screen_unit_at"] = Guest(3, RESULT + ("test al, 1", "mov eax, 0", "jz 5f", "lea eax, [ecx+0x5000]",
-                                                       "5:", "ret 12"), this=True, game=True)
-# The tile under a point: the queue's value its x and 7 its y, written
-# where the two pointers say, and its bit 0 whether there is one.
+# The unit the main screen shows at a tile: the one that ui.py's
+# main-screen holds at 0x5000, or none, the same at each call.
+GAME_STUBS["main_screen_unit_at"] = Guest(3, RESULT + ("mov eax, dword ptr [ecx+0x5000]", "ret 12"), this=True,
+                                          game=True)
+# Whether the main screen hides a unit from its player, a query of the unit
+# that gives the same at each call: one unit in eight, by its address.
+STUBS["steam"][0x004EC5E0] = STUBS["gog"][0x004E3D90] = "main_screen_hides_unit"
+GAME_STUBS["main_screen_hides_unit"] = Guest(1, RESULT + ("mov eax, dword ptr [esp+4]", "shr eax, 4", "test al, 7",
+                                                          "setz al", "movzx eax, al", "ret 4"), this=True, game=True)
+# A context menu's items, whose texts the stubs hash into MENU_TEXT_HASH as
+# they are added, as the call log has only their address, and whose ids
+# they keep in the menu's next item as the menu does; and its open, which
+# chooses one of them, or none, by the queue's value.
+_MENU_TEXT = ("push eax", "push ecx", "push edx", "push esi", "mov esi, dword ptr [esp+24]",
+              f"mov edx, dword ptr [{MENU_TEXT_HASH:#x}]", "2:", "movzx ecx, byte ptr [esi]", "test ecx, ecx",
+              "jz 3f", "imul edx, edx, 31", "add edx, ecx", "inc esi", "jmp 2b", "3:",
+              f"mov dword ptr [{MENU_TEXT_HASH:#x}], edx", "pop esi", "pop edx", "pop ecx", "pop eax")
+for _steam, _gog, _name, _n in ((0x0063B090, 0x00619E70, "context_menu_add_item", 4),
+                                (0x0063B420, 0x0061A110, "context_menu_add_item_and_set_color", 3)):
+    STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
+    GAME_STUBS[_name] = Guest(_n, RESULT + _MENU_TEXT + (
+        "push eax", "push edx", "mov eax, dword ptr [ecx+0x2184]", "cmp eax, 0x100", "jae 4f", "imul eax, eax, 0x1c",
+        "mov edx, dword ptr [esp+12]", "mov dword ptr [ecx+eax+0x580], edx", "mov dword ptr [ecx+eax+0x584], 1",
+        "inc dword ptr [ecx+0x2184]", "4:", "pop edx", "pop eax", f"ret {4 * _n}"), this=True, game=True)
+# The tile's menu's list's index out of range, which throws: never, as
+# the menu indexes only its items.
+STUBS["steam"][0x004F6B20] = STUBS["gog"][0x004EDBE0] = "menu_unit_items_out_of_range"
+GAME_STUBS["menu_unit_items_out_of_range"] = Guest(0, RESULT + ("ret",), this=True, game=True)
+STUBS["steam"][0x0063B9F0] = STUBS["gog"][0x0061A480] = "context_menu_open"
+GAME_STUBS["context_menu_open"] = Guest(3, RESULT + (
+    "push edx", "push esi", "mov esi, dword ptr [ecx+0x2184]", "and esi, 0xff", "inc esi", "and eax, 0xffff",
+    "xor edx, edx", "div esi", "dec edx", "mov dword ptr [ecx+0x2190], edx", "pop esi", "pop edx", "ret 12"),
+    this=True, game=True)
+# The tile under a point: the queue's value's two low bits its x and 1 its
+# y, a tile of any world map, written where the two pointers say, and its
+# bit 0 the result.
 GAME_STUBS["main_screen_tile_from_point"] = Guest(4, RESULT + (
-    "push edx", "mov edx, dword ptr [esp+16]", "mov dword ptr [edx], eax", "mov edx, dword ptr [esp+20]",
-    "mov dword ptr [edx], 7", "pop edx", "and eax, 1", "ret 16"), this=True, game=True)
+    "push edx", "mov edx, dword ptr [esp+16]", "push eax", "and eax, 3", "mov dword ptr [edx], eax", "pop eax",
+    "mov edx, dword ptr [esp+20]", "mov dword ptr [edx], 1", "pop edx", "and eax, 1", "ret 16"), this=True,
+    game=True)
 # The main screen's size of a screen in tiles: the queue's value's four low
 # bits its width and 3 its height, written where the two pointers say.
 GAME_STUBS["main_screen_tile_size"] = Guest(2, RESULT + (
@@ -3186,6 +3265,15 @@ GAME_STUBS["main_screen_tile_size"] = Guest(2, RESULT + (
 GAME_STUBS["main_screen_issue_command"] = Guest(2, RESULT + ("and eax, 1", "ret 8"), this=True, game=True)
 GAME_STUBS["main_screen_move_unit"] = Guest(3, RESULT + ("test al, 7", "setz al", "movzx eax, al", "ret 12"), this=True,
                                             game=True)
+# A tile's place on the screen: the queue's value's ten low bits its x and
+# its next seven its y (near the top, where a form put below the tile can
+# go off the screen's top or bottom), written where the two pointers say. A landmark's name, as
+# terrain_name's, its record.
+GAME_STUBS["main_screen_tile_to_point"] = Guest(4, RESULT + (
+    "push edx", "mov edx, dword ptr [esp+16]", "push eax", "and eax, 0x3ff", "mov dword ptr [edx], eax", "pop eax",
+    "push eax", "shr eax, 10", "and eax, 0x7f", "mov edx, dword ptr [esp+24]", "mov dword ptr [edx], eax", "pop eax",
+    "pop edx", "ret 16"), this=True, game=True)
+GAME_STUBS["terrain_landmark_name"] = Guest(0, RESULT + ("mov eax, ecx", "ret"), this=True, game=True)
 # A list box's draw, by the queue's bits: its layout changed (bit 0), and
 # its result (bits 1 and 2): 0, 7 (the attach takes the box's own size) or
 # an error.
@@ -4385,6 +4473,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 if k.base == base:
                     vals[j] = ui.value(rng, lay, st, base, picks[j], places,
                                        {g: guests[g].entry for g, _ in k.guests}, ctx)
+        # And the words of the map global that they set (ui.py's tile-info).
+        if "map-words" in ctx:
+            for j, (dest, k) in enumerate(args):
+                if k.base == "map-world" and isinstance(dest, int):
+                    for w, v in ctx["map-words"].items():
+                        vals[j][w] = v
         # The start-up's: the language, which names the world's folders, the
         # labels and the default font, which names its stale font file.
         for base in startup.ORDER:

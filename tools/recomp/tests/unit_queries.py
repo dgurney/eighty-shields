@@ -544,7 +544,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     ctx["query"] = {"owners": sorted({struct.unpack_from("<I", d, UNIT["owner"])[0] for d in units.values()}),
                     "owner": struct.unpack_from("<I", units[uid], UNIT["owner"])[0], "type": type_of(uid),
                     "army": is_army, "x": ux, "y": uy, "unit": addresses[uid], "stack": [addresses[i] for i in stack if i != uid],
-                    "near": [addresses[i] for i in near],
+                    "near": [addresses[i] for i in near], "ids": {a: i for i, a in addresses.items()},
                     "near_units": [(addresses[i],) + struct.unpack_from("<ii", units[i], UNIT["x"]) +
                                    (type_of(i),) for i in near]}
     return addresses[uid]

@@ -605,7 +605,7 @@ str_abandonbase = { steam = 0x0074627c, gog = 0x00729284, size = 12 }
 # MapZoom preference and its value, and the objects and values of the keys
 # whose meaning is not known.
 console_open = { steam = 0x00b64e1e, gog = 0x00b4260a, size = 1 }
-menu_bar = { steam = 0x00a18d30, gog = 0x009f6530 }
+menu_bar = { steam = 0x00a18d30, gog = 0x009f6530, size = 0x21a0, apart = true }
 key_swallowed = { steam = 0x00ccfce4, gog = 0x00cad40c, size = 1 }
 keys_off = { steam = 0x00749268, gog = 0x0072c2cc, size = 1 }
 drag_states = { steam = 0x00b60b48, gog = 0x00b3e348, size = 0x58 }
@@ -630,6 +630,24 @@ debug_unit_experience = { steam = 0x0074621c, gog = 0x00729224 }
 cursor_images = { steam = 0x00a74c48, gog = 0x00a52450 }
 unknown_00a74a0c = { steam = 0x00a74a0c, gog = 0x00a52210 }
 unknown_00a749b0 = { steam = 0x00a749b0, gog = 0x00a521b0 }
+# The tile's info box's: its picture's file and the ", " between the
+# place's numbers (its close button's sprites are close_button_sprites).
+str_tile_info_pcx = { steam = 0x0074bb78, gog = 0x0072eb2c, size = 17 }
+str_comma_space = { steam = 0x006a1e1c, gog = 0x00684e2c, size = 3 }
+# The tile's menu (civ3/ui/main_screen.cpp): its list of the tile's units
+# (a vector of MenuUnitItem), the menu's font and the colours of its
+# coloured items, the script's keys of its popups, the aerial view and the
+# governor that it opens, and the city it opens the governor on.
+menu_unit_items = { steam = 0x00a13f70, gog = 0x009f1770, size = 0x10 }
+menu_font = { steam = 0x00cd08ec, gog = 0x00cadfe4 }
+menu_item_colors = { steam = 0x0074d118, gog = 0x00730344, size = 8 }
+str_rename_city = { steam = 0x00746570, gog = 0x00729578, size = 12 }
+str_bad_city_name = { steam = 0x00746268, gog = 0x00729270, size = 12 }
+str_confirm_abandon_city = { steam = 0x00746558, gog = 0x00729560, size = 21 }
+str_mp_abandon_city_timer = { steam = 0x00746540, gog = 0x00729548, size = 22 }
+aerial_view = { steam = 0x00758430, gog = 0x0073e090 }
+governor = { steam = 0x00ab8110, gog = 0x00a95910, apart = true }
+governor_city = { steam = 0x00ab8d44, gog = 0x00a96544 }
 # The popups' defaults (civ3/ui/popup.cpp), which popup_construct gives a
 # popup: of the exe's data, its owner's size, its texts' flags, its
 # text's styles and its buttons' styles and settings (popup_owner_size,
@@ -4585,15 +4603,136 @@ steam = 0x004f0470
 gog = 0x004e79b0
 recompiled = true
 
-[main_screen_open_right_click_menu]
-steam = 0x004f14e0
-gog = 0x004e8850
+[main_screen_hides_unit]
+steam = 0x004ec5e0
+gog = 0x004e3d90
 recompiled = true
 
-[open_tile_info]
-steam = 0x005b8f40
-gog = 0x005aa820
+[menu_unit_items_erase]
+steam = 0x004f6ac0
+gog = 0x004edb80
 recompiled = true
+
+[menu_unit_items_out_of_range]
+steam = 0x004f6b20
+gog = 0x004edbe0
+recompiled = true
+
+[menu_unit_items_resize]
+steam = 0x004f62e0
+gog = 0x004ed3b0
+recompiled = true
+
+[menu_unit_item_construct]
+steam = 0x004f05a0
+gog = 0x004e7ae0
+recompiled = true
+
+[menu_unit_item_before]
+steam = 0x004f08c0
+gog = 0x004e7e00
+recompiled = true
+
+[menu_unit_item_write_text]
+steam = 0x004f08f0
+gog = 0x004e7e30
+recompiled = true
+
+[context_menu_add_item_and_set_color]
+steam = 0x0063b420
+gog = 0x0061a110
+recompiled = true
+
+[context_menu_disable_item]
+steam = 0x0063b710
+gog = 0x0061a2e0
+recompiled = true
+
+[context_menu_split]
+steam = 0x004e0450
+gog = 0x004d7af0
+recompiled = true
+
+[unit_select]
+steam = 0x005d50e0
+gog = 0x005c6290
+recompiled = true
+
+[main_screen_other_unit]
+steam = 0x004e2df0
+gog = 0x004da440
+recompiled = true
+
+[mp_send_wake_all]
+steam = 0x00477340
+gog = 0x00474510
+recompiled = true
+
+[mp_send_wake_transported]
+steam = 0x00478000
+gog = 0x00475180
+recompiled = true
+
+[mp_send_fortify_all]
+steam = 0x00477200
+gog = 0x004743d0
+recompiled = true
+
+[main_screen_wake_all]
+steam = 0x004f3390
+gog = 0x004ea590
+recompiled = true
+
+[main_screen_wake_transported]
+steam = 0x004f31f0
+gog = 0x004ea400
+recompiled = true
+
+[main_screen_fortify_all]
+steam = 0x004f3530
+gog = 0x004ea710
+recompiled = true
+
+[aerial_view_open]
+steam = 0x00407e80
+gog = 0x00407800
+recompiled = true
+
+[main_screen_disorder_report]
+steam = 0x004e5c10
+gog = 0x004dd240
+recompiled = true
+
+[mp_send_city_draft]
+steam = 0x004760d0
+gog = 0x004732a0
+recompiled = true
+
+[city_can_conduct_espionage]
+steam = 0x004c14b0
+gog = 0x004b9e40
+recompiled = true
+
+[city_espionage_menu]
+steam = 0x004c8eb0
+gog = 0x004c18f0
+recompiled = true
+
+[governor_open]
+steam = 0x005458f0
+gog = 0x0053b5c0
+recompiled = true
+
+[mp_send_abandon_city]
+steam = 0x004770e0
+gog = 0x004742b0
+recompiled = true
+
+[main_screen_abandon_city]
+steam = 0x004f3710
+gog = 0x004ea8e0
+recompiled = true
+
 
 # The cycle of the screen player's units (main-screen-units: the screen
 # with its list of selectable units and its cursor, over a world's units).
@@ -4679,6 +4818,142 @@ level = "native"
 # call: the commands, screens and the screen's own helpers, recompiled and
 # stubs in the tests. The names of the helpers that only a key calls are
 # the key's [guess: what they do].
+# A click on a tile in a mode (main-screen-keys' screen over its command
+# world), whose network messages and other commands are stubs: the
+# network game's messages of each command, and the screen's own commands
+# [guess: what they are].
+[main_screen_perform_action]
+steam = 0x004ef820
+gog = 0x004e6db0
+args = ["ecx=main-screen-keys", "one-of:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23", "command-x", "command-y"]
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xf" }
+states = 1024
+returns = "none"
+level = "native"
+
+[mp_send_goto]
+steam = 0x004745f0
+gog = 0x00471b10
+recompiled = true
+
+[mp_send_teleport]
+steam = 0x00474700
+gog = 0x00471c20
+recompiled = true
+
+[mp_send_unit_target]
+steam = 0x00475b60
+gog = 0x00472d80
+recompiled = true
+
+[mp_send_bombard]
+steam = 0x00475ca0
+gog = 0x00472ec0
+recompiled = true
+
+[mp_send_join]
+steam = 0x00476350
+gog = 0x00473520
+recompiled = true
+
+[mp_send_air_action]
+steam = 0x00476720
+gog = 0x004738f0
+recompiled = true
+
+[mp_send_create_unit]
+steam = 0x00476cd0
+gog = 0x00473ea0
+recompiled = true
+
+[mp_send_city_rally]
+steam = 0x00477570
+gog = 0x00474720
+recompiled = true
+
+[mp_send_city_mode_21]
+steam = 0x00478df0
+gog = 0x00475f70
+recompiled = true
+
+[city_mode_21]
+steam = 0x004c5520
+gog = 0x004bdf10
+recompiled = true
+
+[main_screen_unit_target]
+steam = 0x004eb950
+gog = 0x004e3100
+recompiled = true
+
+[main_screen_unit_action]
+steam = 0x004eb870
+gog = 0x004e3030
+recompiled = true
+
+[main_screen_create_unit]
+steam = 0x004ef720
+gog = 0x004e6cb0
+recompiled = true
+
+[main_screen_join]
+steam = 0x004effd0
+gog = 0x004e7540
+recompiled = true
+
+[main_screen_join_air]
+steam = 0x004f02e0
+gog = 0x004e7830
+recompiled = true
+
+# The tile's menu (main-screen-menu, over a units' world that a global of
+# the entry makes, as main_screen_perform_action's), clicked on the unit's
+# tile, a near one, the city's or another: the menu's adding and opening are
+# stubs, the units' list's vector and its items' constructor and order the
+# game's, on the stubs' heap; the commands and popups it opens are stubs.
+[main_screen_open_right_click_menu]
+steam = 0x004f14e0
+gog = 0x004e8850
+args = ["ecx=main-screen-menu", "command-x", "command-y", "int32", "int32"]
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", "popup_vtable+0x170" = "callback:thiscall6", multiplayer_state = "enum:7", "game+0x24" = "one-of:0,0,0x400", "game+0x28" = "one-of:0,4,8,0xc", game_setup_unknown_1a72 = "one-of:0,0,1", text_labels = "label-table", jgl = "object:thiscall0@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+# The tile's info box (tile-info: the form, its sprite and close button, over
+# a world's map), whose drawing, reading and windows are stubs.
+[open_tile_info]
+steam = 0x005b8f40
+gog = 0x005aa820
+args = ["ecx=tile-info", "int32", "int32", "one-of:0,1,2"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc", screen_player = "one-of:0,1,2", map_zoomed = "one-of:0,1", screen_width = "one-of:1024,200", screen_height = "one-of:768,100", text_labels = "label-table", scenario_terrains = "short-names", scenario_goods = "short-names", close_button_sprites = "image", jgl = "object:thiscall0@0xb4" }
+returns = "none"
+level = "native"
+
+[main_screen_tile_to_point]
+steam = 0x004ec360
+gog = 0x004e3b10
+recompiled = true
+
+[surface_set_style0]
+steam = 0x00611290
+gog = 0x005fd360
+recompiled = true
+
+[surface_draw_text]
+steam = 0x00613f70
+gog = 0x005fef70
+recompiled = true
+
+[surface_draw_text_in]
+steam = 0x006142a0
+gog = 0x005ff1a0
+recompiled = true
+
+[terrain_landmark_name]
+steam = 0x005f8540
+gog = 0x005e8cf0
+recompiled = true
+
 # The debug key's popup (main-screen-keys' screen), whose popups are
 # stubs': the unit types' names, its choices and its button.
 [main_screen_debug_key]

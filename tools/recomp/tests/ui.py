@@ -85,8 +85,8 @@ Kinds (README.md, "overrides"):
 - main-screen: the main screen (ecx), random bytes but its 50 map messages:
   none, some or all shown, each with when it was shown and for how long
   (none, a while, half the clock or all of it), its player (0 to 2), and
-  at 0x5000 a unit (its place on or off a small map) that the stub of
-  main_screen_unit_at gives now and then;
+  at 0x5000 the unit that the stub of main_screen_unit_at gives: none, or
+  one at 0x5004 (its place on or off a small map);
 - main-screen-units: a main screen as main-screen's (ecx) over a world of
   units: the unit list (up to eight units of random bytes, of the first
   three players, mostly on a small map, of types that can bombard or not,
@@ -104,6 +104,19 @@ Kinds (README.md, "overrides"):
   and its selected unit: none, or the unit of a command world
   (unit_commands.py's command-unit, which a global of the entry makes); the
   first result of the queue mostly 0, the city screen's not being shown;
+  the city of its modes of a city one the world's city list has;
+  main-screen-menu, one for the tile's menu: main_screen_unit_at's unit
+  mostly the world's, the scenario's unit types the world's (named, some
+  a strategy of another), the menu's list of units empty, and the menu
+  bar's context menu empty, whose stubs keep the ids of the items added
+  and choose one of them, or none, as the menu's choice;
+- tile-info: the tile's info form (ecx), random bytes but its vtable's
+  open and modal loop and its close button's vtable's open and close
+  (callbacks), the world map's vtable's slot 0x28 and the map grid
+  object's slot 0x118 (callbacks);
+  label-table (a global): the text labels' table, every entry a short
+  string of its own (its offset); short-names (a global): a table of records whose names, wherever
+  they start, are short strings (the terrains' and the goods');
 - key-code: a key as the window system gives it: a letter, Enter, Escape,
   Backspace, Delete, Alt's 0x12, none, an F key, an arrow or the keypad's
   key, the space or another, with or without Shift's 0x10000 and Ctrl's
@@ -155,11 +168,12 @@ KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1
          "name-list-memory": 1, "text-field": 3, "control-list": 4,
          "text-field-made": 2, "list-box": 4, "list-box-base": 4, "list-box-parent": 2, "list-box-text": 5,
          "window": 3, "window-control": 3, "main-screen": 3, "main-screen-units": 3, "main-screen-unit": 3,
-         "main-screen-keys": 2, "key-code": 8, "key-char": 4}
+         "main-screen-keys": 2, "main-screen-menu": 2, "key-code": 8, "key-char": 4, "tile-info": 1, "label-table": 1,
+         "short-names": 1}
 ORDER = ["popup-texts", "popup-choices", "popup-object", "context-menu", "menu-text", "popup-show", "ui-font", "button-tooltip", "game-popup", "name-list", "name-item", "name-list-memory", "text-field",
          "control-list", "text-field-made", "list-box", "list-box-base", "list-box-parent", "list-box-text",
          "window", "window-control", "main-screen", "main-screen-units", "main-screen-unit", "main-screen-keys",
-         "key-code", "key-char"]
+         "main-screen-menu", "key-code", "key-char", "tile-info", "label-table", "short-names"]
 GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "game-popup": (("thiscall0", None), ("thiscall1", None)),
           "text-field": (("thiscall0", None),), "text-field-made": (("thiscall0", None),),
@@ -170,6 +184,8 @@ GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "window-control": (("thiscall1", None),),
           "main-screen-units": (("thiscall0", None), ("thiscall1", None)),
           "main-screen-keys": (("thiscall0", None), ("thiscall1", None)),
+          "main-screen-menu": (("thiscall0", None), ("thiscall1", None)),
+          "tile-info": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("thiscall6", None)),
           "popup-show": (("thiscall0", None), ("thiscall0_ok", None), ("thiscall1", None), ("thiscall3", None),
                          ("cdecl2", None))}
 # The kinds whose lists the name lists' copies are in.
@@ -554,18 +570,19 @@ MAIN_SCREEN_SIZE = 0x2FAD0
 
 
 def main_screen(rng: random.Random, lay, st, edge: int | None) -> int:
+    # Random bytes but the fields below: the driver's fill's, as the
+    # object is too large to write whole into every state.
     a = lay.place(MAIN_SCREEN_SIZE, 0)
-    obj = bytearray(rng.randbytes(MAIN_SCREEN_SIZE))
     shown = [0.0, 1.0, 0.7][edge] if edge is not None else rng.random()
     for k in range(50):
-        m = 0x590 + 0x170 * k
-        obj[m + 0x26] = 1 if rng.random() < shown else 0
-        obj[m + 0x168:m + 0x16C] = d(rng.getrandbits(32))
-        obj[m + 0x16C:m + 0x170] = d(rng.choice((0, 3000, 0x80000000, M32)))
-    obj[0x4DBC:0x4DC0] = d(rng.randrange(3))
-    obj[0x5024:0x5028] = d(rng.choice((-1, 0, 1, 5, 9)))
-    obj[0x5028:0x502C] = d(rng.choice((-1, 0, 1, 5, 9)))
-    st.write(a, bytes(obj))
+        m = a + 0x590 + 0x170 * k
+        st.write(m + 0x26, bytes([1 if rng.random() < shown else 0]))
+        st.write(m + 0x168, d(rng.getrandbits(32)) + d(rng.choice((0, 3000, 0x80000000, M32))))
+    st.write(a + 0x4DBC, d(rng.randrange(3)))
+    # The unit that main_screen_unit_at's stub gives, at 0x5000: none, or
+    # one of random bytes but its place (x at 0x24, y at 0x28) at 0x5004.
+    st.write(a + 0x5000, d(a + 0x5004 if rng.random() < 0.5 else 0))
+    st.write(a + 0x5028, d(rng.choice((-1, 0, 1, 5, 9))) + d(rng.choice((-1, 0, 1, 5, 9))))
     return a
 
 
@@ -660,10 +677,36 @@ def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict
     # time, where the key would end.
     if ctx is not None and rng.random() < 0.85:
         ctx["first-results"] = [0]
+    # The city of the modes of a city: one the city list has.
+    listed = (ctx or {}).get("city-query", {}).get("listed")
+    if listed:
+        st.write(a + 0x4EAC, d(rng.choice(listed)))
     keep = [True, False][edge] if edge is not None else rng.random() < 0.85
     st.write(a + 0x4D74, d(unit if keep else 0))
     for k in range(50):
         st.write(a + 0x590 + 0x170 * k + 4, b"\0")
+    return a
+
+
+def main_screen_menu(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict,
+                     places: dict[str, int]) -> int:
+    """The main screen of a units' world (main-screen-keys) whose tile's
+    unit (main_screen_unit_at's) is the world's unit, mostly; the scenario's
+    unit types the world's (named, some a strategy of another); the menu's
+    list of units empty; and the menu bar's context menu empty, which the
+    stubs of its adding fill and of its open choose from."""
+    a = main_screen_keys(rng, lay, st, edge, guests, ctx)
+    q, n = ctx["query"], ctx["unit-rules"]["n"]
+    st.write(a + 0x5000, d(q["unit"] if rng.random() < 0.9 else 0))
+    st.write(places["scenario_unit_type_count"], d(n))
+    # Each type its own, or a strategy of another (base_type), and a name.
+    types = ctx["unit-rules"]["types"]
+    for t in range(n):
+        st.write(types + UNIT_TYPE_SIZE * t + 8, b"Type%d\0" % t)
+        st.write(types + UNIT_TYPE_SIZE * t + 0xA0, d(-1 if rng.random() < 0.8 else rng.randrange(n)))
+    st.write(places["menu_unit_items"], bytes(0x10))
+    # The menu empty, as its clear leaves it, for the stubs to add to.
+    st.write(places["menu_bar"] + 0x2184, d(0))
     return a
 
 
@@ -694,6 +737,33 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return main_screen(rng, lay, st, edge)
     if base == "main-screen-keys":
         return main_screen_keys(rng, lay, st, edge, guests, ctx)
+    if base == "main-screen-menu":
+        return main_screen_menu(rng, lay, st, edge, guests, ctx, places)
+    if base == "tile-info":
+        a = lay.place(0xC74, 0)
+        obj = bytearray(rng.randbytes(0xC74))
+        obj[0:4] = d(vtable_of(rng, lay, st, {0x4: "thiscall1", 0x110: "thiscall3"}, guests))
+        obj[0x5A0:0x5A4] = d(vtable_of(rng, lay, st, {0x4: "thiscall1", 0x8: "thiscall0"}, guests))
+        st.write(a, bytes(obj))
+        # The map's vtable, whose slot 0x28 the box asks [guess: whether the
+        # map is zoomed out]: the map world leaves it random bytes.
+        if ctx is not None:
+            ctx.setdefault("map-words", {})[0] = vtable_of(rng, lay, st, {0x28: "thiscall0"}, guests)
+        # The map's grid object, a global object whose vtable's slot 0x118
+        # draws the tile.
+        st.write(places["map_grid_object"], d(vtable_of(rng, lay, st, {0x118: "thiscall6"}, guests)))
+        return a
+    if base == "short-names":
+        a = lay.place(0x1000, 0)
+        st.write(a, (b"Name\0" * 0x334)[:0x1000])
+        return a
+    if base == "label-table":
+        # Each label its own text, its offset in the table.
+        labels = lay.place(8 * 0x240, 0)
+        st.write(labels, b"".join(b"L%03x:\0\0" % (4 * k) for k in range(0x240)))
+        a = lay.place(0x900, 0)
+        st.write(a, b"".join(d(labels + 8 * k) for k in range(0x240)))
+        return a
     if base == "key-code":
         # Letters half the time, as most keys are.
         group = KEY_CODES[edge % len(KEY_CODES) if edge is not None else

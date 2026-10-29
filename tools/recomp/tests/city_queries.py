@@ -291,7 +291,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for cid in range(count):
         items.append(0 if rng.random() < 0.05 else addresses[cid] + CITY_ITEM)
     w32(st, places["city_list"] + LIST_SLOTS, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
-    w32(st, places["city_list"] + LIST_LAST, count - 1 if rng.random() < 0.95 else rng.randrange(-1, count))
+    last = count - 1 if rng.random() < 0.95 else rng.randrange(-1, count)
+    w32(st, places["city_list"] + LIST_LAST, last)
     # The tiles' territory: mostly the city's owner's.
     city_owner = owners[own]
     for t in m["pool"] + [m["dummy"]]:
@@ -299,7 +300,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     ctx["city-query"] = {"n": n, "goods": goods, "types": ntypes, "x": cx, "y": cy, "owners": sorted(set(owners)),
                          "cities": addresses, "own": own, "owner": city_owner,
-                         "types_at": None if units else types_at, "buildings_at": buildings_at}
+                         "types_at": None if units else types_at, "buildings_at": buildings_at,
+                         "listed": [cid for cid in range(count) if items[cid] and cid <= last]}
     if units:
         return addresses[own]
     sizes = [rng.choice((4, 6, 8)), rng.choice((8, 12, 16)), 1000]

@@ -622,6 +622,90 @@ cursor set where it was not in it) and targets the tile under the mouse,
 and the popup's destructor is inlined with its lists' arena lists only and
 its second button's destructor called.
 
+### A click on a tile
+
+`main_screen_perform_action(mode, x, y)` (0x004ef820 / 0x004e6db0, C3X's
+perform_action_on_tile) does what the mode (0x4ecc) does at the tile that
+was clicked. With a selected unit: 1 moves it there (a neighbour, by
+`map_neighbor_index`, in one step: `main_screen_move_unit`; farther, its
+goto: state 0x10 and the goto tile), 2, 3 and 14 its target of kind 0x11,
+0x12 and 0x13 (`main_screen_unit_target`), 4 the airdrop, 6 and 7 the
+bombard (with 7 a strategic one), 8 to 11 the airlift, recon, rebase and
+precision strike, 15 to 17 its actions 0x1f to 0x21
+(`main_screen_unit_action`), 18 and 19 the join of a unit and of an
+aircraft, 22 the teleport. In a network game each of these instead sends
+the host its message (`mp_send_goto`, `mp_send_battle` and the others,
+which the multiplayer issue's code keeps). Without a unit: 12 creates the
+debug key's unit (the debug bits' 4, no Shift or Ctrl down), 20 sets the
+rally point of the city of 0x4eac (its 0x1d8 and 0x1dc, as words), 21 its
+continental one (`city_mode_21`). After any of these, `select_redraw` is
+set and the units' control refreshed.
+
+### The tile's menu
+
+`main_screen_open_right_click_menu(x, y, sx, sy)` (0x004f14e0 /
+0x004e8850) fills the menu bar's context menu (`menu_bar`) with the tile's
+items and runs it at (sx, sy). The item ids and their labels' offsets in
+the text labels (Steam's; GOG's are 4 lower, as
+`civ3/include/civ3/game/labels.h` says):
+
+| id | label | where | what it does |
+|---|---|---|---|
+| 1 | 0x40c Terrain Info | always | `open_tile_info` |
+| 2 | 0x284 Wake All (n units) | more than one of the player's units with orders | `main_screen_wake_all` |
+| 3 | 0x288 Wake Transported(n) | more than one carried, not in an army | `main_screen_wake_transported` |
+| 4 | 0x28c " Fortify All (n units)" | more than one idle | `main_screen_fortify_all` |
+| 5 | 0x3ec 0x3e0 Zoom to *city* | the player's city | `city_zoom_to` |
+| 6 | 0x7f4 Rename *city* | | the RENAME_CITY popup |
+| 7 | 0x2c8 Aerial View | unless `game_setup_unknown_1a72` | `aerial_view_open` |
+| 8 | 0x294 Disorder Report | the city's status bit 0 | `main_screen_disorder_report` |
+| 9 | 0x298 Change Production | | `main_screen_production_menu` |
+| 10 | 0x29c Hurry Production | | `city_hurry` |
+| 11 | 0x2a4 Draft Citizen | `city_can_draft` | `city_draft` |
+| 12 | 0x290 Conduct Espionage | `city_can_conduct_espionage` | `city_espionage_menu` |
+| 13 | 0x2ac Contact Governor | | `governor_open`, `governor_city` set |
+| 14, 15 | 0x2b0, 0x414 Set (Continental) Rally Point | | mode 20 or 21 for the city, its cursor |
+| 16 | 0x2b4 Clear Rally Point | a rally point set | 0x1d8 and 0x1dc to -1 |
+| 17 | 0x418 Clear Continental Rally Point | | `city_mode_21(-1, -1)` |
+| 18 | 0x2b8 Abandon City | the game's flags without 0x400, and another city or a unit that can found one | CONFIRM_ABANDON_CITY, then `main_screen_abandon_city` |
+| 0x13 + type | 0x2bc View Civilopedia entry for *type* | a type of a unit listed (a strategy's base type) | `civilopedia_link(type, 9)` |
+| count + 0x13 + id | the unit's text | a unit there | the player's: `unit_select`, the menu again with Shift held; another's: `main_screen_other_unit` |
+
+The units show where the debug bits' 8 is set (`game_has_debug_bit`), the
+player sees the tile or is in contact with the unit; the city's items
+where the city is the player's or the debug bits' 8 is set (a network game
+clears 0xc first). The units are those of the tile that the screen does
+not hide (`main_screen_hides_unit`), in a vector of MenuUnitItem (0xc
+bytes: the unit, how deep in containers it is, whether in an army, whether
+its item is coloured, whether it is idle), sorted with a bubble sort by
+`menu_unit_item_before`; each item's text is `menu_unit_item_write_text`'s,
+coloured (`context_menu_add_item_and_set_color`, its colour from the
+screen's format, `menu_item_colors`) where its type has ability 0x0d or
+the unit is a captive, disabled in an army. More than 0x2a items are split
+(`context_menu_split` [guess: into columns]). The rename popup (on the
+stack, `popup_at` below the return address) asks again (BADCITYNAME) for an
+empty name or another city's (`_stricmp`); the name is copied as
+`lstrcpynA` would (0x18 bytes) and the screen's slot 0x124 called, or in a
+network game sent. In a network game the abandon tells the others first
+(MP_ABANDON_CITY_TIMER, with the city's size's level).
+
+### The tile's info
+
+`open_tile_info(sx, sy, player)` (0x005b8f40 / 0x005aa820, on the form
+`tile_info`) reads art\TileInfo.pcx into a sprite and, where the point is
+on a tile (`main_screen_tile_from_point` returns 0), opens a window of 256
+by 173 beside the tile (`main_screen_tile_to_point`, half a tile left and
+up 9 less half its height, kept on the screen) with its close button of
+the close sprites' size at the top right. Where the player explored the
+tile (its 0x3c's bit) or, outside a network game, the debug bits' 4 is set:
+the tile drawn by the map's grid object (slot 0x118, `map_zoomed` cleared
+meanwhile), the sprite over it, its food and commerce (labels 0x528 and
+0x530), its shields (0x52c), its terrain's name (or its landmark's) and
+the resource the player sees (with the debug bits' 8, any); else the label
+0x548. With the debug bits' 4 outside a network game, the tile's place in
+the middle. Then the popups are closed, the window and its button opened
+and its modal loop run.
+
 ## Testing
 
 The `overrides` suite tests every function on both releases

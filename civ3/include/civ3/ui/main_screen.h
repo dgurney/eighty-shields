@@ -57,6 +57,28 @@ struct UnitIdList : View<UnitIdList, UnitIdListLayout> {
 	CIV3_FIELDS(vtable, count, first, last)
 };
 
+// A unit of the tile's menu (C3X's MenuUnitItem), 0xc bytes, which its
+// constructor (0x004f05a0 / 0x004e7ae0) fills from the unit, and the menu's
+// list of them (the global menu_unit_items, a vector of them: its begin and
+// end at 4 and 8).
+struct MenuUnitItemLayout {
+	uint32_t unit;                     // 0x00, or null
+	int32_t depth;                     // 0x04, the containers it is in, one in another
+	uint8_t in_army;                   // 0x08, one of them is an army
+	uint8_t colored;                   // 0x09, its type has ability 0x0d, its item coloured [guess]
+	uint8_t idle;                      // 0x0a, it has no orders (Unit::state 0)
+};
+static_assert(offsetof(MenuUnitItemLayout, in_army) == 0x08);
+static_assert(offsetof(MenuUnitItemLayout, idle) == 0x0a);
+static_assert(sizeof(MenuUnitItemLayout) <= 0x0c);
+
+struct MenuUnitItem : View<MenuUnitItem, MenuUnitItemLayout> {
+	using View::View;
+	CIV3_FIELDS(unit, depth, in_army, colored, idle)
+
+	static constexpr uint32_t size = 0x0c;
+};
+
 // The main screen, as far as its hand-written methods read it. Its offsets
 // past 0x4e00 are C3X's guides where its names are [guess].
 struct MainScreenLayout {
@@ -71,7 +93,9 @@ struct MainScreenLayout {
 	int32_t scroll_speed;              // 0x4db8, 0 to 2, which + and - change (C3X's scroll_speed)
 	int32_t player;                    // 0x4dbc, the screen player's (screen_player is this field)
 	int32_t unknown_4dc0;              // 0x4dc0, -1 as a unit is selected
-	uint8_t pad3[0x4e70 - 0x4dc4];
+	uint8_t pad3[0x4e20 - 0x4dc4];
+	uint8_t units_listed;              // 0x4e20, set where the tile's menu lists units, which adds their types' Civilopedia items
+	uint8_t pad3b[0x4e70 - 0x4e21];
 	// The tiles shown, whose middle the selectable units are ordered from.
 	int32_t tile_x_min;                // 0x4e70
 	int32_t tile_x_max;                // 0x4e74
@@ -90,7 +114,8 @@ struct MainScreenLayout {
 	int32_t debug_player;              // 0x4ea0
 	int32_t debug_type;                // 0x4ea4
 	int32_t debug_experience;          // 0x4ea8
-	uint8_t pad5b[0x4ec0 - 0x4eac];
+	int32_t mode_city;                 // 0x4eac, the city that modes 20 and 21 are of
+	uint8_t pad5b[0x4ec0 - 0x4eb0];
 	uint8_t completed_unit_cycle;      // 0x4ec0, set where the cycle went round
 	uint8_t pad6[0x4ec8 - 0x4ec1];
 	int32_t unknown_4ec8;              // 0x4ec8, 0 as it centres on a unit off the screen
@@ -129,6 +154,7 @@ static_assert(offsetof(MainScreenLayout, units_control_open) == 0x59d5);
 static_assert(offsetof(MainScreenLayout, units_control_59dc) == 0x59dc);
 static_assert(offsetof(MainScreenLayout, console_line) == 0x2e194);
 static_assert(offsetof(MainScreenLayout, turn_end) == 0x2e198);
+static_assert(offsetof(MainScreenLayout, units_listed) == 0x4e20);
 static_assert(offsetof(MainScreenLayout, tile_x_min) == 0x4e70);
 static_assert(offsetof(MainScreenLayout, unknown_4e80) == 0x4e80);
 static_assert(offsetof(MainScreenLayout, unknown_4e84) == 0x4e84);
@@ -148,9 +174,9 @@ static_assert(offsetof(MainScreenLayout, animator_flags) == 0x2facc);
 
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, map_messages, current_unit, scroll_speed, player, unknown_4dc0, tile_x_min, tile_x_max,
+	CIV3_FIELDS(vtable, map_messages, current_unit, scroll_speed, player, unknown_4dc0, units_listed, tile_x_min, tile_x_max,
 	            tile_y_min, tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x,
-	            center_y, debug_player, debug_type, debug_experience, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, units_control,
+	            center_y, debug_player, debug_type, debug_experience, mode_city, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, units_control,
 	            units_control_open, units_control_59dc, selectable, cycle_cursor, console_line, turn_end, loading,
 	            mouse_x, mouse_y, unknown_2fac4, animator_flags)
 
@@ -224,6 +250,35 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self);
 // what each does. 1.
 int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t key);
 
+// What the mode does at the tile (`x`, `y`) that it was clicked on
+// (0x004ef820 / 0x004e6db0, C3X's Main_Screen_Form_perform_action_on_tile):
+// a command of the selected unit, or in a network game the message that
+// asks the host for it, by `mode`; without a unit, the debug key's unit
+// created (12) or the city's 0x1d8 (20) or 0x4c5520 (21) [guess: its rally
+// point]. The units' control refreshed after each that did something.
+void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32_t x, int32_t y);
+
+// The menu of the tile (`x`, `y`) that was right-clicked at (`sx`, `sy`)
+// on the screen (0x004f14e0 / 0x004e8850, C3X's
+// Main_Screen_Form_open_right_click_menu), opened on the menu bar's context
+// menu, and what its item chosen does (docs/re/interface.md, "The tile's
+// menu"): Terrain Info; where the units there show, the units, ordered,
+// with Wake All, Fortify All and Wake Transported for more than one of the
+// player's; for a city of the player's (or with the debug bits' 8), its
+// items; and the Civilopedia's entries of the units' types. A unit of the
+// player's chosen with Shift held is selected and the menu opened again.
+void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t sx, int32_t sy);
+
+// The info box of the tile at (`sx`, `sy`) on the screen for `player`
+// (0x005b8f40 / 0x005aa820, C3X's open_tile_info, on the form tile_info):
+// art\TileInfo.pcx as its picture, a window of 256 by 173 beside the tile
+// (kept on the screen), its close button; where the player has explored
+// the tile or the debug bits show everything, the tile drawn with its
+// yields (food and commerce, then shields), its terrain (or landmark) and
+// the resource the player sees; else the label 0x548 [guess: unexplored];
+// with the debug bits' 4, the tile's place. Then it runs as a modal window.
+void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t player);
+
 } // namespace ui
 } // namespace civ3
 
@@ -235,3 +290,6 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_select_unit, main_screen_select_unit
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_population_unit, main_screen_confirm_population_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_key_down, main_screen_key_down);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_debug_key, main_screen_debug_key);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_perform_action, main_screen_perform_action);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_open_right_click_menu, main_screen_open_right_click_menu);
+CIV3_NATIVE(thiscall, civ3::ui::open_tile_info, open_tile_info);

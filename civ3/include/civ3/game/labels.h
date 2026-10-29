@@ -48,4 +48,32 @@ inline constexpr uint32_t worker_jobs = off(0xc38, 0xc34);
 // "Bombardment failed.  Cannot bombard until current combat is resolved."
 inline constexpr uint32_t bombard_in_combat = off(0xd88, 0xd84);
 
+// The tile's menu (main_screen_open_right_click_menu) and its info box
+// (open_tile_info).
+inline constexpr uint32_t conduct_espionage = off(0x290, 0x28c);             // "Conduct Espionage"
+inline constexpr uint32_t wake_all = off(0x284, 0x280);                      // "Wake All"
+inline constexpr uint32_t wake_transported = off(0x288, 0x284);              // "Wake Transported"
+inline constexpr uint32_t fortify_all = off(0x28c, 0x288);                   // "Fortify All"
+inline constexpr uint32_t disorder_report = off(0x294, 0x290);               // "Disorder Report"
+inline constexpr uint32_t change_production = off(0x298, 0x294);             // "Change Production"
+inline constexpr uint32_t hurry_production = off(0x29c, 0x298);              // "Hurry Production"
+inline constexpr uint32_t draft_citizen = off(0x2a4, 0x2a0);                 // "Draft Citizen"
+inline constexpr uint32_t contact_governor = off(0x2ac, 0x2a8);              // "Contact Governor"
+inline constexpr uint32_t set_rally_point = off(0x2b0, 0x2ac);               // "Set Rally Point"
+inline constexpr uint32_t clear_rally_point = off(0x2b4, 0x2b0);             // "Clear Rally Point"
+inline constexpr uint32_t abandon_city = off(0x2b8, 0x2b4);                  // "Abandon City"
+inline constexpr uint32_t civilopedia_entry_for = off(0x2bc, 0x2b8);         // "View Civilopedia entry for"
+inline constexpr uint32_t aerial_view = off(0x2c8, 0x2c4);                   // "Aerial View"
+inline constexpr uint32_t to = off(0x3e0, 0x3dc);                            // "to"
+inline constexpr uint32_t zoom = off(0x3ec, 0x3e8);                          // "Zoom"
+inline constexpr uint32_t terrain_info = off(0x40c, 0x408);                  // "Terrain Info"
+inline constexpr uint32_t set_continental_rally_point = off(0x414, 0x410);   // "Set Continental Rally Point"
+inline constexpr uint32_t clear_continental_rally_point = off(0x418, 0x414); // "Clear Continental Rally Point"
+inline constexpr uint32_t food = off(0x528, 0x524);                          // "Food:"
+inline constexpr uint32_t shields = off(0x52c, 0x528);                       // "Shields:"
+inline constexpr uint32_t gold_yield = off(0x530, 0x52c);                    // "Gold:"
+inline constexpr uint32_t no_information = off(0x548, 0x544);                // "No information available"
+inline constexpr uint32_t units = off(0x590, 0x58c);                         // "units"
+inline constexpr uint32_t rename = off(0x7f4, 0x7f0);                        // "Rename"
+
 } // namespace civ3::labels
