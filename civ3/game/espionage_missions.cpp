@@ -60,7 +60,7 @@ CIV3_RECOMPILED(culture_opinion);
 CIV3_RECOMPILED(player_ai_propaganda_target);
 CIV3_RECOMPILED(player_ai_sabotage_target);
 CIV3_RECOMPILED(mp_send_espionage);
-CIV3_RECOMPILED(message_log_refresh);
+CIV3_HAND_WRITTEN(window_refresh);
 
 namespace {
 
@@ -482,7 +482,7 @@ void carry_out(rc::Cpu& c, Espionage e) {
 	}
 	// From the entry esp, as GOG's tail jump to it (Steam calls it below the
 	// frame).
-	method_at(c, 0, civ3_message_log_refresh, globals::message_log);
+	method_at(c, 0, civ3_window_refresh, globals::message_log);
 }
 
 bool start(rc::Cpu& c, Espionage e, int32_t m, int32_t target, gaddr<EspionageChoice> choice) {

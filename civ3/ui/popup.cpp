@@ -11,6 +11,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
+#include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 
 #include <cstring>
@@ -28,7 +29,7 @@ CIV3_RECOMPILED(popup_set_choice_spacing);
 CIV3_RECOMPILED(popup_set_position);
 CIV3_RECOMPILED(list_box_add);
 CIV3_RECOMPILED(choice_list_add);
-CIV3_RECOMPILED(cursor_busy);
+CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(window_set_title);
 CIV3_RECOMPILED(surface_set_font);
@@ -39,7 +40,6 @@ CIV3_RECOMPILED(button_set_text_style1);
 CIV3_RECOMPILED(button_set_text_style2);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(screens_busy);
-CIV3_RECOMPILED(name_list_next);
 CIV3_RECOMPILED(message_log_add);
 CIV3_RECOMPILED(text_colors_set);
 CIV3_RECOMPILED(window_set_margin);
@@ -75,24 +75,6 @@ constexpr uint32_t choices_flags = 0x24;
 // alignment and a value.
 constexpr uint32_t list_text = 0x1c, list_align = 0x20, list_value = 0x24;
 
-// A name list's constructor (name_list_construct, with its flag of a
-// complete object), which GOG's popup_construct inlines: its vbtable and the
-// arena object at 0x28, which takes the arena of the object being made
-// (object_arena, then cleared), its base's vtables and fields, then its
-// own vtables.
-void construct_name_list(rc::Cpu& c, uint32_t list) {
-	wr32(c, list + 4, globals::name_list_vbtable);
-	wr32(c, list + 0x28, globals::arena_object_vtable);
-	wr32(c, list + 0x2c, rd32(c, globals::object_arena));
-	wr32(c, globals::object_arena, 0);
-	const uint32_t base = list + 4 + rd32(c, rd32(c, list + 4) + 4);
-	wr32(c, list, globals::name_list_base_vtable);
-	wr32(c, base, globals::name_list_base_vbase_vtable);
-	for (uint32_t at = 8; at <= 0x18; at += 4) wr32(c, list + at, 0);
-	wr32(c, list, globals::name_list_vtable);
-	wr32(c, base, globals::name_list_vbase_vtable);
-}
-
 // The slots of the popup's vtable that popup_show calls besides the
 // window's, all thiscall [guess: their purposes].
 enum PopupSlot : uint32_t {
@@ -123,30 +105,15 @@ uint32_t white(rc::Cpu& c) {
 	return call_virtual(c, rd32(c, globals::jgl), 0xb4) == 1 ? 0x8000FFFFu : 0x80007FFFu;
 }
 
-// The name list's cursor (Steam's 0x004023a0, 0x00402460 and 0x00402490,
-// which GOG's popup_show inlines): set to the node before the first, `back`
-// steps from it; moved on to the next node, whose item it gives, and the
-// item's name.
-constexpr uint32_t list_first = 0x08, list_cursor = 0x0c, list_count = 0x10, list_index = 0x14;
-constexpr uint32_t node_item = 0x08, node_next = 0x0c, node_prev = 0x10, item_name = 0x04;
-void list_seek_last(rc::Cpu& c, uint32_t list) {
-	// seek(-1): the node before the first, the last, where the list has
-	// one; with none it stays as it was, the index -1 + 0.
-	const auto count = static_cast<int32_t>(rd32(c, list + list_count));
-	if (-1 > count - 1) return;
-	wr32(c, list + list_cursor, rd32(c, list + list_first));
-	if (1 > count) return;
-	wr32(c, list + list_cursor, rd32(c, rd32(c, list + list_cursor) + node_prev));
-	wr32(c, list + list_index, u32(count - 1));
-}
+// The name list's cursor before its first node (the last), and its next
+// node's name (Steam 0x006113c0), or none past the list's end.
+void list_seek_last(rc::Cpu& c, uint32_t list) { direct<name_list_seek>(c, NameList(c, list), -1); }
 uint32_t list_next_name(rc::Cpu& c, uint32_t list) {
-	if (!rd32(c, list + list_first)) return 0;
-	wr32(c, list + list_cursor, rd32(c, rd32(c, list + list_cursor) + node_next));
-	const uint32_t index = rd32(c, list + list_index) + 1;
-	wr32(c, list + list_index, index == rd32(c, list + list_count) ? 0 : index);
-	const uint32_t cursor = rd32(c, list + list_cursor);
-	return cursor ? rd32(c, rd32(c, cursor + node_item) + item_name) : 0;
+	const NameList l(c, list);
+	direct<name_list_next>(c, l);
+	return l.cursor() ? direct<name_list_cursor_name>(c, l).addr : 0;
 }
+constexpr uint32_t list_count = 0x10;
 
 // The text of an OK or Cancel button: the popup's own, made from the label
 // (or the built-in text where the game sets none) where it has none, freed
@@ -262,8 +229,8 @@ Popup popup_construct(rc::Cpu& c, Popup self) {
 	direct<button_construct>(c, self.ok_button());
 	direct<button_construct>(c, self.cancel_button());
 	call_method(c, civ3_popup_13a8_construct, self.addr + Popup::unknown_13a8_at);
-	construct_name_list(c, self.addr + Popup::name_list_13e8_at);
-	construct_name_list(c, self.addr + Popup::texts_at);
+	direct<name_list_construct>(c, NameList(c, self.addr + Popup::name_list_13e8_at), 1);
+	direct<name_list_construct>(c, NameList(c, self.addr + Popup::texts_at), 1);
 	call_method(c, civ3_popup_choices_construct, self.addr + Popup::choices_at, {1});
 	call_method(c, civ3_table_construct, self.addr + Popup::table_at);
 	const Form form = self.form();
@@ -367,7 +334,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 	// buttons [guess], by their counts.
 	if (!rd32(c, choices_base(c, choices) + 0xc0 + list_count)) wr32(c, kind_at, u32(-1));
 	if (static_cast<int32_t>(rd32(c, choices + 0xa0 + 0x78 + list_count)) > 1 && !self.owner()) wr32(c, kind_at, 8);
-	if (self.owner() && call_method(c, civ3_cursor_busy, self.owner())) {
+	if (self.owner() && call_method(c, civ3_window_shown, self.owner())) {
 		call_method(c, civ3_popup_set_choice_height, self.addr, {u32(self.owner_width())});
 		call_method(c, civ3_popup_set_choice_spacing, self.addr, {u32(self.owner_height())});
 		call_method(c, civ3_popup_set_position, self.addr, {u32(self.owner_x()), u32(self.owner_y())});
@@ -487,7 +454,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 		method_at(c, depth, civ3_popup_choices_set_kind, choices,
 		          {rd32(c, kind_at), self.frame(), u32(line_y), u32(line_x), 0x80000});
 		const uint32_t first_base = choices + 4 + rd32(c, rd32(c, choices + 4) + 4);
-		virtual_at(c, depth, first_base, Window::draw, {0});
+		virtual_at(c, depth, first_base, Window::open, {0});
 	}
 
 	// The buttons, along their row from the left, or from the right where x
@@ -531,7 +498,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 			                     : self.ok_text()  ? self.ok_text().get()
 			                                       : rd32(c, globals::popup_ok_label);
 			direct_at<button_set_tooltip>(c, depth, ok, gaddr<const char>(tip));
-			virtual_at(c, depth, ok.addr, Window::hide);
+			virtual_at(c, depth, ok.addr, Window::close);
 		}
 		int32_t bx = first_x;
 		if (first_x < 0) bx = first_x - (self.unknown_1f88() - 1) * step;
@@ -546,7 +513,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 			direct_at<button_create>(c, depth, b, gaddr<const char>(text), k + 1, bx, y, self.button_width(),
 			                         self.button_height(), gaddr<void>(self.addr), toggled);
 			style_button(c, self, b, nullptr);
-			virtual_at(c, depth, b.addr, Window::hide);
+			virtual_at(c, depth, b.addr, Window::close);
 			bx += step;
 		}
 		if (self.flags() & Popup::cancel) {
@@ -569,7 +536,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 			                     : self.cancel_text()  ? self.cancel_text().get()
 			                                           : rd32(c, globals::popup_cancel_label);
 			direct_at<button_set_tooltip>(c, depth, cancel, gaddr<const char>(tip));
-			virtual_at(c, depth, cancel.addr, Window::hide);
+			virtual_at(c, depth, cancel.addr, Window::close);
 		}
 	}
 
@@ -579,14 +546,14 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 			call_indirect_at(c, depth, self.choices_hook(), {states, shown});
 	};
 	hook(self.addr + offsetof(PopupLayout, choices_shown), 1);
-	virtual_at(c, depth, self.addr, Window::draw, {3});
+	virtual_at(c, depth, self.addr, Window::open, {3});
 	if (!(self.flags() & Popup::buttons_hidden)) {
-		if (!(self.flags() & Popup::no_ok)) virtual_at(c, depth, self.ok_button().addr, Window::draw, {0});
+		if (!(self.flags() & Popup::no_ok)) virtual_at(c, depth, self.ok_button().addr, Window::open, {0});
 		const uint32_t names = self.addr + Popup::name_list_13e8_at;
 		list_seek_last(c, names);
 		for (int32_t k = 0; k < static_cast<int32_t>(rd32(c, names + list_count)); ++k)
-			virtual_at(c, depth, self.choice_buttons()[u32(k)].get(), Window::draw, {0});
-		if (self.flags() & Popup::cancel) virtual_at(c, depth, self.cancel_button().addr, Window::draw, {0});
+			virtual_at(c, depth, self.choice_buttons()[u32(k)].get(), Window::open, {0});
+		if (self.flags() & Popup::cancel) virtual_at(c, depth, self.cancel_button().addr, Window::open, {0});
 	}
 	int32_t ran = 0;
 	const uint32_t running = rd32(c, globals::popup_running);
@@ -600,14 +567,14 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 		wr32(c, globals::popup_last_place, u32(window.left()));
 		wr32(c, globals::popup_last_place + 4, u32(window.top()));
 	}
-	if ((self.flags() & Popup::not_now) && rd32(c, globals::ui_defaults + 0x8c) && !rd32(c, globals::popup_running))
+	if ((self.flags() & Popup::not_now) && rd32(c, globals::ui_defaults + window_state::modal_window) && !rd32(c, globals::popup_running))
 		virtual_at(c, depth, self.addr, Window::run, {run_flag | 2, u32(a), 0});
 	if (!(self.flags() & (Popup::hidden | Popup::not_now | Popup::stays_open)) && own_frame) {
 		const uint32_t d = rd32(c, globals::popup_depth) - 1;
 		wr32(c, globals::popup_depth, d);
 		if (!d) wr32(c, globals::popup_depth_reset, 0);
 		virtual_at(c, depth, self.addr, closed);
-		virtual_at(c, depth, self.addr, Window::hide);
+		virtual_at(c, depth, self.addr, Window::close);
 		hook(self.addr + offsetof(PopupLayout, choices_hidden), 0);
 	}
 	// A list of names [guess]: its values as the texts' parameters.
@@ -633,12 +600,7 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 		const uint32_t texts = popup.addr + Popup::texts_at;
 		list_seek_last(c, texts);
 		for (int32_t k = 0; k < static_cast<int32_t>(rd32(c, texts + list_count)); ++k) {
-			method_at(c, depth, civ3_name_list_next, texts);
-			const uint32_t cursor = rd32(c, texts + list_cursor);
-			// None past the last node; a list without a first node has no
-			// items, so the read of its item's name is from address 0.
-			const uint32_t item = rd32(c, texts + list_first) ? rd32(c, cursor + node_item) : 0;
-			const uint32_t name = cursor ? rd32(c, item + item_name) : 0;
+			const uint32_t name = list_next_name(c, texts);
 			const size_t used = std::strlen(ptr(c, line));
 			if (std::strlen(ptr(c, name)) + 1 >= 0x100 - used) break;
 			copy_str(c, line + static_cast<uint32_t>(used), name);
@@ -663,7 +625,7 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 			rd32(c, globals::players_era + static_cast<uint32_t>(sizeof(PlayerLayout)) * rd32(c, globals::screen_player)));
 		const uint32_t head = self.addr + GamePopup::head_at;
 		const uint32_t sprite = globals::advisor_sprites + 0x2c * u32((era + self.advisor() * 4) * 4 + self.mood());
-		call_virtual(c, head, Window::draw, {0});
+		call_virtual(c, head, Window::open, {0});
 		call_method(c, civ3_sprite_draw, sprite, {self.addr + GamePopup::head_surface_at, 0, 0, 0});
 		call_virtual(c, head, 0x128);
 		return 1;

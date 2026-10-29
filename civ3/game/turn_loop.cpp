@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(date_construct);
-CIV3_RECOMPILED(message_log_refresh);
+CIV3_HAND_WRITTEN(window_refresh);
 CIV3_RECOMPILED(player_reset_unit_animations);
 CIV3_RECOMPILED(player_fortify_unit_animations);
 CIV3_RECOMPILED(main_screen_is_human);
@@ -57,7 +57,7 @@ CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(window_set_state);
-CIV3_RECOMPILED(window_open);
+CIV3_HAND_WRITTEN(window_open);
 CIV3_RECOMPILED(message_log_reset);
 CIV3_RECOMPILED(tile_effects_clear);
 CIV3_RECOMPILED(player_civ_formal_name);
@@ -89,7 +89,7 @@ CIV3_RECOMPILED(history_book_start);
 CIV3_RECOMPILED(message_log_start);
 CIV3_RECOMPILED(main_screen_debug_start);
 CIV3_RECOMPILED(message_log_progress);
-CIV3_RECOMPILED(cursor_busy);
+CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_RECOMPILED(input_pause);
 CIV3_RECOMPILED(input_resume);
@@ -99,7 +99,7 @@ CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(mp_run_game);
 CIV3_RECOMPILED(mp_host_end);
 CIV3_RECOMPILED(pump_messages_idle);
-CIV3_RECOMPILED(window_close);
+CIV3_HAND_WRITTEN(window_close);
 CIV3_RECOMPILED(sound_stop);
 CIV3_RECOMPILED(game_cleanup);
 
@@ -240,7 +240,7 @@ void mark_culture_leaders(rc::Cpu& c) {
 void interturn(rc::Cpu& c) {
 	constexpr uint32_t depth = 0xc;
 	const Game game = the_game(c);
-	method_at(c, depth, civ3_message_log_refresh, globals::message_log);
+	method_at(c, depth, civ3_window_refresh, globals::message_log);
 	const uint32_t cursor = import_at(c, depth, imports::GetCursor);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	const auto done = [&] {
@@ -308,7 +308,7 @@ void interturn(rc::Cpu& c) {
 	direct_at<score::update_averages>(c, depth, game);
 	game.turn() = game.turn() + 1;
 	direct_at<history::record_turn>(c, depth, History{c.mem, globals::history});
-	method_at(c, depth, civ3_message_log_refresh, globals::message_log);
+	method_at(c, depth, civ3_window_refresh, globals::message_log);
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 	method_at(c, depth, civ3_unit_art_refresh, globals::map_directions);
 	call_at(c, depth, civ3_interface_update);
@@ -521,7 +521,7 @@ void people_turns(rc::Cpu& c) {
 			}
 		}
 		method_at(c, depth, civ3_map_view_update, globals::map_view);
-		method_at(c, depth, civ3_message_log_refresh, globals::main_screen);
+		method_at(c, depth, civ3_window_refresh, globals::main_screen);
 		for (const uint32_t w : {globals::turn_panel_1, globals::turn_panel_2, globals::turn_panel_3}) virtual_at(c, depth, w, 4, {0});
 		Field<uint8_t> log_shown{c.mem, globals::message_log_shown};
 		if (!log_shown) {
@@ -666,7 +666,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 	};
 	const auto cursor = [&] {
 		Field<uint8_t> busy{c.mem, globals::cursor_busy_flag};
-		if (busy || method_at(c, depth, civ3_cursor_busy, globals::cursor_object) != 0) {
+		if (busy || method_at(c, depth, civ3_window_shown, globals::cursor_object) != 0) {
 			import_at(c, depth, imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
 			busy = 0;
 		}

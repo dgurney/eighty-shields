@@ -18,7 +18,7 @@ CIV3_RECOMPILED(main_screen_redraw_tile);
 CIV3_RECOMPILED(main_screen_extend_dirty);
 CIV3_RECOMPILED(advisor_close);
 CIV3_HAND_WRITTEN(unit_update_sight);
-CIV3_RECOMPILED(message_log_refresh);
+CIV3_HAND_WRITTEN(window_refresh);
 
 namespace {
 
@@ -175,7 +175,7 @@ void refresh_unit_sight(Cpu& c, Player p) {
 	}
 	if (!on_screen(c, p)) return;
 	c.edx = bit(p);
-	if (the_game(c).player_bits() & bit(p)) call_method(c, civ3_message_log_refresh, globals::message_log);
+	if (the_game(c).player_bits() & bit(p)) call_method(c, civ3_window_refresh, globals::message_log);
 }
 
 } // namespace civ3::players

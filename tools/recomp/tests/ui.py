@@ -42,6 +42,47 @@ Kinds (README.md, "overrides"):
   inside it, whether it has an advisor and is centred, its advisor (0 to
   5, or 6 for none) and mood (0 to 3), and its head's vtable's slots 4
   and 0x128 (callbacks);
+- name-list: a name list (ecx) as the controls keep theirs: none to six
+  nodes (scenario_list's) of names that sort in any order, some equal
+  but for their case, its cursor anywhere on them, its staged name none or
+  a string and its arena none;
+- name-list-memory: a name list's memory before its constructor: random
+  bytes but its vbtable, which a derived class's constructor sets before
+  it calls the list's without its complete flag;
+- text-field: a text field (ecx) of random bytes but its vtable's redraw
+  (a callback), its buffer (none, or 0x40 bytes holding a string) and its
+  length, from none to more than the buffer's strings; text-field-made,
+  the same with its buffer always, as a field that is shown has one;
+- control-list: a window's list of controls (ecx): none to three nodes in
+  a circle, whose controls are 0x11 on, its cursor on any of them;
+- list-box: a list box (ecx) as the game makes one, random bytes but its
+  vbtable, which places its form at 0x64 and its list's part at 0x5dc; the
+  form's vtable's redraw (a callback), flags, parent (none, or
+  list-box-parent's) and its surface's lines; the part's place, size and
+  text's indent, its columns and their rows (at least one), its fonts (the
+  font table's, the first always) and its rows, none to six of distinct ids
+  and name-list's names, one or two lines high, its selected row any of
+  them, none or past the last; the box's selecting, layout, first row
+  shown, rows shown (at least one), lines and callback (none, or a
+  callback); list-box-base, its list's part, the attach's `this`;
+- list-box-parent: a list box's parent: none in an edge state, else random
+  bytes but its vtable (callbacks at the slots a selection tells), its
+  flags (with and without the bit that the attach reads) and what it holds
+  at 0x94 (none, or an object whose vtable's slot 0x1c is a callback);
+- list-box-text: a text that a list box's rows may have: none, one of
+  their names, one in another case, or none of theirs;
+- window: a form (ecx) as the game makes one, random bytes but its vtable
+  (callbacks at the slots its methods call), the hooks told of its open and
+  close and the window refreshed as it opens (none, or objects whose
+  slots are callbacks), its style (made and not open, open, or any) and
+  state, its rectangles, its draw hook (none, or a callback) and its
+  controls (none to three, objects whose slot 0xf0 is a callback, in a
+  circle, its cursor on any); and the window system's globals on it now
+  and then: the capture, the tooltip, the input, the hover, and the modal
+  windows' stack (none to four, the window anywhere or nowhere on it);
+- window-control: a control that the window last made may focus: one of
+  its controls, one that is not (an object as its controls are), or none;
+- name-item: an item of a name list, its name none or a string of the heap;
 - button-tooltip: a button (ecx) of random bytes but its tooltip, none or
   a string of the heap, which the setter frees;
 - ui-font (a global): a font of the font table, as the start-up sets
@@ -83,14 +124,25 @@ SHOW_SLOTS = {0x4: "thiscall1", 0x8: "thiscall0", 0x58: "thiscall0", 0x110: "thi
 
 KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1, "context-menu": len(MENU_EDGES),
          "menu-text": len(MENU_TEXTS) + 1, "popup-show": len(SHOW_FLAGS), "ui-font": 1,
-         "button-tooltip": 2, "game-popup": 4}
-ORDER = ["popup-texts", "popup-choices", "popup-object", "context-menu", "menu-text", "popup-show", "ui-font", "button-tooltip", "game-popup"]
+         "button-tooltip": 2, "game-popup": 4, "name-list": 5, "name-item": 2,
+         "name-list-memory": 1, "text-field": 3, "control-list": 4,
+         "text-field-made": 2, "list-box": 4, "list-box-base": 4, "list-box-parent": 2, "list-box-text": 5,
+         "window": 3, "window-control": 3}
+ORDER = ["popup-texts", "popup-choices", "popup-object", "context-menu", "menu-text", "popup-show", "ui-font", "button-tooltip", "game-popup", "name-list", "name-item", "name-list-memory", "text-field",
+         "control-list", "text-field-made", "list-box", "list-box-base", "list-box-parent", "list-box-text",
+         "window", "window-control"]
 GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "game-popup": (("thiscall0", None), ("thiscall1", None)),
+          "text-field": (("thiscall0", None),), "text-field-made": (("thiscall0", None),),
+          "list-box": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("cdecl1", None)),
+          "list-box-base": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("cdecl1", None)),
+          "list-box-parent": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None)),
+          "window": (("thiscall0", None), ("thiscall1", None), ("cdecl0", None)),
+          "window-control": (("thiscall1", None),),
           "popup-show": (("thiscall0", None), ("thiscall0_ok", None), ("thiscall1", None), ("thiscall3", None),
                          ("cdecl2", None))}
 # The kinds whose lists the name lists' copies are in.
-COPYING = {"popup-texts"}
+COPYING = {"popup-texts", "name-list", "list-box", "list-box-base"}
 
 
 def d(v: int) -> bytes:
@@ -331,6 +383,142 @@ def game_popup(rng: random.Random, lay, st, edge: int | None, places: dict[str, 
     return a
 
 
+# Names that sort in every order, some equal but for their case.
+LIST_NAMES = (b"apple", b"Apple", b"banana", b"Zebra", b"zebra", b"cherry", b"_under", b"\xe9t\xe9")
+
+
+def name_list(rng: random.Random, lay, st, edge: int | None, places: dict[str, int]) -> int:
+    n = [0, 1, 2, 5, 6][edge] if edge is not None else rng.randrange(7)
+    b = scenario_list.constructed(rng, places)
+    scenario_list.nodes(rng, lay, st, places, [(k, rng.choice(LIST_NAMES), 0) for k in range(n)], b,
+                        rng.randrange(n) if n else None)
+    staged = 0
+    if rng.random() < 0.7:
+        staged = lay.place(8, 0)
+        st.write(staged, b"Staged\0")
+    b[0x1C:0x20] = d(staged)
+    b[0x18:0x1C] = d(0)
+    a = lay.place(len(b), 0)
+    st.write(a, bytes(b))
+    return a
+
+
+# The list box's class: its size and its virtual bases' places.
+LIST_BOX_SIZE, LIST_BOX_FORM, LIST_BOX_BASE = 0x6D8, 0x64, 0x5DC
+LIST_BOX_TEXTS = (None, b"apple", b"APPLE", b"Cherry", b"missing")
+
+
+def list_box_parent(rng: random.Random, lay, st, guests: dict[str, int]) -> int:
+    a = lay.place(0x100, 0)
+    obj = bytearray(rng.randbytes(0x100))
+    obj[0:4] = d(vtable_of(rng, lay, st, {0x100: "thiscall2", 0x104: "thiscall1"}, guests))
+
+    def holder() -> int:
+        h = lay.place(4, 0)
+        st.write(h, d(vtable_of(rng, lay, st, {0x1C: "thiscall0"}, guests)))
+        return h
+    obj[0x94:0x98] = d(maybe(rng, 0.7, holder))
+    obj[0x9C:0xA0] = d(rng.choice((0, 0x1000, 0x1234, rng.getrandbits(32))))
+    st.write(a, bytes(obj))
+    return a
+
+
+def list_box(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], guests: dict[str, int]) -> int:
+    a = lay.place(LIST_BOX_SIZE, 0)
+    obj = bytearray(rng.randbytes(LIST_BOX_SIZE))
+    t = lay.place(12, 0)
+    st.write(t, d(-4) + d(LIST_BOX_FORM - 4) + d(LIST_BOX_BASE - 4))
+    obj[4:8] = d(t)
+    n = [0, 1, 3, 6][edge] if edge is not None else rng.randrange(7)
+    ids = rng.sample((0, 1, 2, 3, 5, 7, 9), n)
+    w = LIST_BOX_FORM
+    obj[w:w + 4] = d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests))
+    obj[w + 0x9C:w + 0xA0] = d(rng.choice((0, 4, 8, 0x20, 0x24, 0x28, 0x1000)))
+    obj[w + 0x130:w + 0x134] = d(maybe(rng, 0.8, lambda: list_box_parent(rng, lay, st, guests)))
+    obj[w + 0x274 + 0x1C:w + 0x274 + 0x20] = d(rng.randrange(1, 4))
+    p = LIST_BOX_BASE
+    columns = rng.choice((1, 1, 2, 3))
+    for at, v in ((0x28, rng.randrange(0, 200)), (0x2C, rng.randrange(0, 200)),
+                  (0x30, rng.choice((0, 16, 40, 200, 400))), (0x34, rng.randrange(16, 400)),
+                  (0x38, rng.choice((0, 8, 24, 300))), (0x58, columns), (0x5C, rng.randrange(1, 5)),
+                  (0x60, rng.randrange(16, 400)), (0x64, rng.randrange(16, 400))):
+        obj[p + at:p + at + 4] = d(v)
+    for k in range(3):
+        obj[p + 0x74 + 4 * k:p + 0x78 + 4 * k] = d(font(rng, lay, st) if k == 0 else maybe(rng, 0.8, lambda: font(rng, lay, st)))
+    b = scenario_list.constructed(rng, places)
+    scenario_list.nodes(rng, lay, st, places, [(i, rng.choice(LIST_NAMES), rng.randrange(1, 3)) for i in ids], b)
+    b[0x18:0x1C] = d(0)
+    obj[p + 0xC0:p + 0xF0] = b
+    obj[p + 0xF0:p + 0xF4] = d(rng.choice([-1] + list(range(n + 1))))
+    obj[0x10:0x14] = d(rng.randrange(2))
+    obj[0x14:0x18] = d(rng.randrange(4))
+    obj[0x2C:0x30] = d(rng.randrange(n + 1))
+    obj[0x30:0x34] = d(rng.randrange(1, 5))
+    obj[0x34:0x38] = d(rng.randrange(0, 12))
+    obj[0x58:0x5C] = d(maybe(rng, 0.6, lambda: guests["cdecl1"]))
+    st.write(a, bytes(obj))
+    return a
+
+
+WINDOW_SIZE = 0x574
+# The controls of the window that was made last, for window-control.
+_window_controls: list[int] = []
+
+
+def control(rng: random.Random, lay, st, guests: dict[str, int]) -> int:
+    a = lay.place(4, 0)
+    st.write(a, d(vtable_of(rng, lay, st, {0xF0: "thiscall1"}, guests)))
+    return a
+
+
+def window(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], guests: dict[str, int]) -> int:
+    a = lay.place(WINDOW_SIZE, 0)
+    obj = bytearray(rng.randbytes(WINDOW_SIZE))
+    obj[0:4] = d(vtable_of(rng, lay, st, {0x10: "thiscall0", 0x58: "thiscall0", 0xF8: "thiscall0", 0xFC: "thiscall0",
+                                          0x114: "thiscall0", 0x124: "thiscall0"}, guests))
+
+    def hook(slot: int) -> int:
+        h = lay.place(4, 0)
+        st.write(h, d(vtable_of(rng, lay, st, {slot: "thiscall0"}, guests)))
+        return h
+    obj[0x0C:0x10] = d(maybe(rng, 0.6, lambda: hook(0x1C)))
+    obj[0x10:0x14] = d(maybe(rng, 0.6, lambda: hook(0x1C)))
+    obj[0x9C:0xA0] = d(rng.choice((0, 2, rng.getrandbits(32))))
+    bits = [4, 1, None][edge] if edge is not None else rng.choice((4, 5, 6, 7, None))
+    obj[0xA0:0xA4] = d(rng.getrandbits(32) & ~7 | (rng.randrange(8) if bits is None else bits))
+    obj[0x15C:0x160] = d(maybe(rng, 0.5, lambda: hook(0x124)))
+    for at in range(0x1AC, 0x1CC, 4):
+        obj[at:at + 4] = d(rng.randrange(-100, 900))
+    obj[0x220:0x224] = d(rng.getrandbits(32) & ~3 | rng.randrange(4))
+    obj[0x570:0x574] = d(maybe(rng, 0.5, lambda: guests["cdecl0"]))
+    n = rng.randrange(4)
+    controls = [control(rng, lay, st, guests) for _ in range(n)]
+    nodes = [lay.place(0x10, 0) for _ in range(n)]
+    for k, node in enumerate(nodes):
+        st.write(node, d(rng.getrandbits(32)) + d(controls[k]) + d(rng.getrandbits(32)) + d(nodes[(k + 1) % n]))
+    k = rng.randrange(n) if n else 0
+    obj[0x134:0x148] = (d(rng.getrandbits(32)) + d(nodes[0] if n else 0) + d(nodes[k] if n else rng.getrandbits(32))
+                        + d(n) + d(k))
+    st.write(a, bytes(obj))
+    _window_controls[:] = controls
+    # The window system's state, on this window now and then.
+    other = lambda: rng.choice((0, 0, rng.getrandbits(32) & ~3))
+    st.write(places["window_captured"], d(a if rng.random() < 0.3 else other()))
+    st.write(places["tooltip_owner"], d(a if rng.random() < 0.3 else other()))
+    for off in (0x68, 0x6C, 0x78, 0x7C):
+        st.write(places["ui_defaults"] + off, d(a if rng.random() < 0.3 else other()))
+    count = rng.randrange(5)
+    stack = [rng.getrandbits(32) & ~3 for _ in range(count)]
+    if count and rng.random() < 0.7:
+        stack[rng.choice((count - 1, rng.randrange(count)))] = a
+    st.write(places["modal_windows"], b"".join(d(w) for w in stack) + bytes(0x20 - 4 * count))
+    st.write(places["modal_others"], rng.randbytes(0x10))
+    st.write(places["ui_defaults"] + 0x88, d(rng.getrandbits(32)))
+    st.write(places["ui_defaults"] + 0x8C, d(stack[-1] if count else 0))
+    st.write(places["ui_defaults"] + 0x90, d(count))
+    return a
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
           guests: dict[str, int]) -> int:
     """A value of one of KINDS."""
@@ -348,6 +536,63 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return show(rng, lay, st, edge, places, guests)
     if base == "ui-font":
         return font(rng, lay, st)
+    if base == "name-list":
+        return name_list(rng, lay, st, edge, places)
+    if base in ("list-box", "list-box-base"):
+        return list_box(rng, lay, st, edge, places, guests) + (LIST_BOX_BASE if base == "list-box-base" else 0)
+    if base == "window":
+        return window(rng, lay, st, edge, places, guests)
+    if base == "window-control":
+        e = edge if edge is not None else rng.randrange(3)
+        if e == 0 and _window_controls:
+            return rng.choice(_window_controls)
+        return control(rng, lay, st, guests) if e < 2 else 0
+    if base == "list-box-parent":
+        return list_box_parent(rng, lay, st, guests) if (edge if edge is not None else rng.randrange(8)) else 0
+    if base == "list-box-text":
+        text = LIST_BOX_TEXTS[edge if edge is not None else rng.randrange(len(LIST_BOX_TEXTS))]
+        if text is None:
+            return 0
+        a = lay.place(len(text) + 1, 0)
+        st.write(a, text + b"\0")
+        return a
+    if base in ("text-field", "text-field-made"):
+        a = lay.place(0x1970, 0)
+        obj = bytearray(rng.randbytes(0x1970))
+        obj[0:4] = d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests))
+        e = edge if edge is not None else rng.randrange(3)
+        if base == "text-field-made":
+            e += 1
+        buffer = 0
+        if e:
+            buffer = lay.place(0x40, 0)
+            st.write(buffer, b"Old text\0" + rng.randbytes(0x40 - 9))
+        obj[0x1934:0x1938] = d(buffer)
+        obj[0x193C:0x1940] = d(rng.choice((0, 1, 4, 12, 0x3F)))
+        st.write(a, bytes(obj))
+        return a
+    if base == "control-list":
+        n = edge if edge is not None else rng.randrange(4)
+        nodes = [lay.place(0x10, 0) for _ in range(n)]
+        for k, node in enumerate(nodes):
+            st.write(node, d(rng.getrandbits(32)) + d(0x11 + k) + d(rng.getrandbits(32)) + d(nodes[(k + 1) % n]))
+        a = lay.place(0x14, 0)
+        k = rng.randrange(n) if n else 0
+        st.write(a, d(rng.getrandbits(32)) + d(nodes[0] if n else 0) + d(nodes[k] if n else rng.getrandbits(32))
+                 + d(n) + d(k))
+        return a
+    if base == "name-list-memory":
+        a = lay.place(0x30, 0)
+        st.write(a, rng.randbytes(4) + d(places["name_list_vbtable"]) + rng.randbytes(0x28))
+        return a
+    if base == "name-item":
+        a = lay.place(0x18, 0)
+        name = 0
+        if (edge if edge is not None else rng.randrange(2)):
+            name = lay.place(6, 0)
+            st.write(name, b"Name!\0")
+        st.write(a, d(places["name_item_vbtable"]) + d(name) + rng.randbytes(8) + d(places["name_item_vtable"]) + d(0))
+        return a
     if base == "game-popup":
         return game_popup(rng, lay, st, edge, places, guests)
     if base == "button-tooltip":

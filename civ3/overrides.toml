@@ -564,6 +564,26 @@ button_shadow_dx = { steam = 0x0074cf2c, gog = 0x0072fff4, size = 0xc }
 button_shadow_dy = { steam = 0x0074cf38, gog = 0x00730000, size = 0xc }
 button_fonts = { steam = 0x00ccfd80, gog = 0x00cad4a0, size = 0xc }
 str_mouseoverleft = { steam = 0x006a1100, gog = 0x00684100, size = 14 }
+# The list boxes' defaults (civ3/ui/list_box.cpp), which the clear gives a
+# box: of the exe's data four of its look's fields (its 0x38, 0x40, 0x18 and
+# 0x1c), of those the game sets three (0x3c, 0x20 and 0x44); the value a
+# selection gives its parent's slot 0x100 with the row; and the width of a
+# scroll bar, which a row's text wraps short of.
+list_box_look = { steam = 0x0074d0e0, gog = 0x0073030c, size = 0x10 }
+list_box_settings = { steam = 0x00cd08b0, gog = 0x00cadfac, size = 0xc }
+list_box_notice = { steam = 0x00cd08c4, gog = 0x00cadfc0 }
+scroll_bar_width = { steam = 0x00ccfdc4, gog = 0x00cad4e0 }
+# The window system's (civ3/ui/window.cpp) beside what it keeps in
+# ui_defaults (civ3/include/civ3/ui/controls.h, window_state): the window
+# that holds the mouse [guess] and what it is given back as it opens, the
+# window whose tooltip is shown [guess], the modal windows' stack (its
+# windows and its other values) and the control that last lost the focus.
+window_captured = { steam = 0x00ccfbe0, gog = 0x00cad308 }
+window_capture_state = { steam = 0x00ccfbc0, gog = 0x00cad2e8, size = 0x10 }
+tooltip_owner = { steam = 0x00ccfc08, gog = 0x00cad330 }
+modal_windows = { steam = 0x00ccf630, gog = 0x00cacd60, size = 0x20 }
+modal_others = { steam = 0x00ccfbd0, gog = 0x00cad2f8, size = 0x10 }
+focus_lost = { steam = 0x00ccfce0, gog = 0x00cad408 }
 # The popups' defaults (civ3/ui/popup.cpp), which popup_construct gives a
 # popup: of the exe's data, its owner's size, its texts' flags, its
 # text's styles and its buttons' styles and settings (popup_owner_size,
@@ -1719,7 +1739,8 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA"]
-user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState"]
+user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
+          "ReleaseCapture"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
 ole32 = ["CoCreateGuid"]
 
@@ -3786,10 +3807,6 @@ gog = 0x004de210
 recompiled = true
 
 
-[message_log_refresh]
-steam = 0x00618e20
-gog = 0x006027c0
-recompiled = true
 
 # Who holds a tile (civ3/game/occupancy.cpp, docs/re/map.md, "Who holds a
 # tile"), the same code in both releases but for the registers and frames.
@@ -5003,10 +5020,6 @@ steam = 0x004ef6a0
 gog = 0x004e6c30
 recompiled = true
 
-[popup_list_destruct]
-steam = 0x00424990
-gog = 0x004233d0
-recompiled = true
 
 # What units find and take (#180, civ3/game/unit_finds.cpp,
 # docs/re/units.md, "Huts, camps and captures"): a goody hut's kind, its
@@ -9165,10 +9178,6 @@ steam = 0x004f7720
 gog = 0x004ee790
 recompiled = true
 
-[window_open]
-steam = 0x0061c6a0
-gog = 0x00605010
-recompiled = true
 
 [message_log_reset]
 steam = 0x00562120
@@ -9365,7 +9374,7 @@ steam = 0x004eba60
 gog = 0x004e3210
 recompiled = true
 
-[cursor_busy]
+[window_shown]
 steam = 0x006231a0
 gog = 0x00609ba0
 recompiled = true
@@ -9410,10 +9419,6 @@ steam = 0x0064b3d0
 gog = 0x00626860
 recompiled = true
 
-[window_close]
-steam = 0x0061c8a0
-gog = 0x006051c0
-recompiled = true
 
 [sound_stop]
 steam = 0x00540490
@@ -13214,30 +13219,14 @@ level = "native"
 # size (cdecl); the scenario cleared and loaded with a request mask; and
 # the screen's description of the chosen scenario [guess].
 
-[name_list_construct]
-steam = 0x005aa820
-gog = 0x0059cb60
-recompiled = true
 
 [name_list_add]
 steam = 0x00401210
 gog = 0x00401130
 recompiled = true
 
-[name_list_sort]
-steam = 0x0063d500
-gog = 0x0061b990
-recompiled = true
 
-[name_list_fill_item]
-steam = 0x0063d370
-gog = 0x0061b790
-recompiled = true
 
-[name_list_free_item]
-steam = 0x0063d440
-gog = 0x0061b820
-recompiled = true
 
 [conquests_scenario_list_destruct]
 steam = 0x005ac8a0
@@ -13247,21 +13236,6 @@ recompiled = true
 [scenario_row_draw]
 steam = 0x005ad870
 gog = 0x0059fa80
-recompiled = true
-
-[list_box_clear]
-steam = 0x006348a0
-gog = 0x00615e80
-recompiled = true
-
-[list_box_add]
-steam = 0x00638bf0
-gog = 0x00618a10
-recompiled = true
-
-[list_box_select]
-steam = 0x006349d0
-gog = 0x00615f20
 recompiled = true
 
 [window_set_bounds]
@@ -14742,10 +14716,6 @@ steam = 0x0046e420
 gog = 0x0046bbf0
 recompiled = true
 
-[name_list_next]
-steam = 0x00402460
-gog = 0x004016c0
-recompiled = true
 
 [window_set_margin]
 steam = 0x0061e9b0
@@ -14755,4 +14725,356 @@ recompiled = true
 [sprite_draw]
 steam = 0x006087e0
 gog = 0x005f82e0
+recompiled = true
+
+# The name list (civ3/ui/name_list.cpp, docs/re/interface.md, "The name
+# list"): the list template's instance that the controls keep their rows
+# and lines in. Steam's count, cursor's id and name and staged add are
+# functions that GOG's compiler inlines, so they are Steam's alone; GOG's
+# sort inlines strcmp and the swap of two nodes. The list (name-list) has
+# nodes and items as the scenario list's (scenario_list.py); the add, the
+# arena list's destructor and the arena's allocation are the game's.
+[name_list_construct]
+steam = 0x005aa820
+gog = 0x0059cb60
+args = ["ecx=name-list-memory", "one-of:0,1"]
+globals = { name_list_vbtable = "image", object_arena = "one-of:0,0x21000000" }
+level = "native"
+
+[popup_list_destruct]
+steam = 0x00424990
+gog = 0x004233d0
+args = ["ecx=name-list"]
+returns = "none"
+level = "native"
+
+[name_list_count]
+steam = 0x00402390
+args = ["ecx=name-list"]
+level = "native"
+
+[name_list_seek]
+steam = 0x004023a0
+gog = 0x00401650
+args = ["ecx=name-list", "one-of:0,1,2,3,4,5,-1,-2,-3,-5,-6,0x80000000"]
+level = "native"
+
+[name_list_next]
+steam = 0x00402460
+gog = 0x004016c0
+args = ["ecx=name-list"]
+level = "native"
+
+[name_list_cursor_id]
+steam = 0x00402440
+args = ["ecx=name-list"]
+level = "native"
+
+[name_list_cursor_name]
+steam = 0x006343c0
+args = ["ecx=name-list"]
+level = "native"
+
+[name_list_add_named]
+steam = 0x00627360
+args = ["ecx=name-list", "string-or-null", "int32", "int32", "int32"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+heap = 0x3000
+level = "native"
+
+[name_list_sort]
+steam = 0x0063d500
+gog = 0x0061b990
+args = ["ecx=name-list", "one-of:0,1,2"]
+globals = { name_list_vbtable = "image" }
+returns = "none"
+level = "native"
+
+[name_list_fill_item]
+steam = 0x0063d370
+gog = 0x0061b790
+args = ["ecx=name-list", "name-item"]
+heap = 0x3000
+level = "native"
+
+[name_list_free_item]
+steam = 0x0063d440
+gog = 0x0061b820
+args = ["ecx=name-list", "name-item"]
+returns = "none"
+level = "native"
+
+# The text field, a window's list of controls and the surface's markup
+# (civ3/ui/text_field.cpp, docs/re/interface.md, "The text field"). Steam's
+# getters and setters are functions that GOG's compiler inlines but the
+# text's setter, so the rest are Steam's alone. The field (text-field) has
+# its buffer, length and vtable's redraw (a callback); the list
+# (control-list) its nodes.
+[text_field_set_text]
+steam = 0x006478d0
+gog = 0x006239d0
+args = ["ecx=text-field", "string-or-null"]
+returns = "none"
+level = "native"
+
+[text_field_caret_to_end]
+steam = 0x00644710
+args = ["ecx=text-field-made"]
+returns = "none"
+level = "native"
+
+[text_field_text]
+steam = 0x00644600
+args = ["ecx=text-field"]
+level = "native"
+
+[control_list_current]
+steam = 0x00623b10
+args = ["ecx=control-list"]
+level = "native"
+
+[control_list_has]
+steam = 0x00623950
+args = ["ecx=control-list", "one-of:0,0x11,0x12,0x13,0x99"]
+level = "native"
+
+[surface_set_markup]
+steam = 0x00646ec0
+args = ["ecx=pointer:0x44", "int32"]
+returns = "none"
+level = "native"
+
+# The list box (civ3/ui/list_box.cpp, docs/re/interface.md, "The list
+# box"). Steam's getters, its set-up and the name list's next name and find
+# of an id are functions that GOG's compiler inlines, so they are Steam's
+# alone. The box (list-box) is a box as the game makes one: its vbtable,
+# form, list's part with its rows (name-list's), look and parent (with
+# callbacks at the slots a selection calls), its scroll bars' and the draw's
+# stubs.
+[list_box_add]
+steam = 0x00638bf0
+gog = 0x00618a10
+args = ["ecx=list-box", "string-or-null", "int32", "one-of:0,1,0x100"]
+globals = { scroll_bar_width = "one-of:0,0x10,0x200", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+heap = 0x3000
+level = "native"
+
+[list_box_find]
+steam = 0x00638af0
+gog = 0x006188c0
+args = ["ecx=list-box", "list-box-text"]
+level = "native"
+
+[list_box_clear]
+steam = 0x006348a0
+gog = 0x00615e80
+args = ["ecx=list-box"]
+globals = { list_box_look = "image", list_box_settings = "image" }
+returns = "none"
+level = "native"
+
+[list_box_select]
+steam = 0x006349d0
+gog = 0x00615f20
+args = ["ecx=list-box", "one-of:0,1,2,5,-1,0x99"]
+globals = { list_box_notice = "int32" }
+returns = "none"
+level = "native"
+
+[list_box_select_row]
+steam = 0x00634a40
+gog = 0x00615fa0
+args = ["ecx=list-box", "one-of:0,1,2,4,5,-1", "one-of:0,1"]
+globals = { list_box_notice = "int32" }
+returns = "none"
+level = "native"
+
+[list_box_refresh]
+steam = 0x00638d40
+gog = 0x00618af0
+args = ["ecx=list-box"]
+globals = { list_box_notice = "int32" }
+level = "native"
+
+[list_box_attach]
+steam = 0x00635a20
+gog = 0x00616720
+args = ["ecx=list-box-base", "list-box-parent", "int32", "int32", "one-of:0,4,8,0x20,0x40,0x8c"]
+level = "native"
+
+[list_box_set_up]
+steam = 0x00639620
+args = ["ecx=list-box", "list-box-parent", "one-of:0,4,8,0x20,0x40,0x8c"]
+level = "native"
+
+[list_box_selected]
+steam = 0x006395e0
+args = ["ecx=list-box-base"]
+level = "native"
+
+[list_box_selected_id]
+steam = 0x006270a0
+gog = 0x0060c900
+args = ["ecx=list-box-base"]
+level = "native"
+
+[list_box_id_at]
+steam = 0x00627120
+gog = 0x0060c9e0
+args = ["ecx=list-box-base", "one-of:0,1,2,5,-1,-3,0x80000000"]
+level = "native"
+
+[name_list_next_name]
+steam = 0x006113c0
+args = ["ecx=name-list"]
+level = "native"
+
+[name_list_find_id]
+steam = 0x004016c0
+args = ["ecx=name-list", "one-of:0,1,2,5,-1"]
+level = "native"
+
+# What the list box calls: the surface's wrap of a text to a width (its
+# lines, at 0x1c), the list's part's reset and the box's draw, and the
+# window's scroll bars' setters.
+[surface_wrap]
+steam = 0x00612820
+gog = 0x005fe130
+recompiled = true
+
+[list_part_reset]
+steam = 0x00626ba0
+gog = 0x0060c100
+recompiled = true
+
+[list_box_draw]
+steam = 0x00634d60
+gog = 0x00616160
+recompiled = true
+
+[window_scroll_v_to]
+steam = 0x0061cad0
+gog = 0x00605340
+recompiled = true
+
+[window_scroll_h_to]
+steam = 0x0061cb10
+gog = 0x00605360
+recompiled = true
+
+[window_scroll_v_range]
+steam = 0x0061cb50
+gog = 0x00605380
+recompiled = true
+
+[window_scroll_h_range]
+steam = 0x0061cb90
+gog = 0x006053a0
+recompiled = true
+
+[window_scroll_v_page]
+steam = 0x0061cbd0
+gog = 0x006053c0
+recompiled = true
+
+[window_scroll_h_page]
+steam = 0x0061cc10
+gog = 0x006053e0
+recompiled = true
+
+# The window's methods that the controls and the forms that hold them call
+# through their vtables (civ3/ui/window.cpp, docs/re/interface.md, "The
+# window"). The window (window) is a form as the game makes one, with its
+# style, state, rectangles, hooks and controls (callbacks at the slots it
+# calls), and the window system's globals on it now and then.
+[window_open]
+steam = 0x0061c6a0
+gog = 0x00605010
+args = ["ecx=window", "one-of:0,1,2,3,4,7"]
+globals = { jgl = "object:thiscall1@0x30" }
+returns = "none"
+level = "native"
+
+[window_close]
+steam = 0x0061c8a0
+gog = 0x006051c0
+args = ["ecx=window"]
+globals = { jgl = "object:thiscall1@0x30" }
+returns = "none"
+level = "native"
+
+[window_end_modal]
+steam = 0x0061cdb0
+gog = 0x00605500
+args = ["ecx=window"]
+returns = "none"
+level = "native"
+
+[window_refresh]
+steam = 0x00618e20
+gog = 0x006027c0
+args = ["ecx=window"]
+returns = "none"
+level = "native"
+
+[window_focus]
+steam = 0x0061bdd0
+gog = 0x00604830
+args = ["ecx=window", "window-control"]
+returns = "none"
+level = "native"
+
+# What they call: a form's copy to the screen, the window's register with
+# the window system and the system's update [guess], its fit to a size, its
+# rectangle's invalidation in its parent or on the screen, its capture of
+# the mouse and the capture's release [guess], whether it holds another
+# window, and the tooltip's hide.
+[window_blit]
+steam = 0x00618c90
+gog = 0x00602650
+recompiled = true
+
+[window_register]
+steam = 0x006201d0
+gog = 0x00607b30
+recompiled = true
+
+[windows_update]
+steam = 0x00620740
+gog = 0x00607ec0
+recompiled = true
+
+[window_fit]
+steam = 0x0061cee0
+gog = 0x006055c0
+recompiled = true
+
+[window_invalidate]
+steam = 0x0061c040
+gog = 0x00604a70
+recompiled = true
+
+[window_invalidate_child]
+steam = 0x0061c090
+gog = 0x00604ac0
+recompiled = true
+
+[window_capture]
+steam = 0x0061a360
+gog = 0x006033e0
+recompiled = true
+
+[window_release_capture]
+steam = 0x0061a400
+gog = 0x00603480
+recompiled = true
+
+[window_contains]
+steam = 0x0061bfc0
+gog = 0x00604a20
+recompiled = true
+
+[tooltip_hide]
+steam = 0x006233c0
+gog = 0x00609d60
 recompiled = true

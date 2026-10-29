@@ -1,0 +1,248 @@
+// The list box (docs/re/interface.md, "The list box"): a control of rows of
+// text, each with an id, that the player picks one of, scrolled when they do
+// not all fit; the scenario list's box and the file browser's are ones. An
+// MSVC class with two virtual bases (C3X's Base_List_Box): the form it is
+// drawn in and its list's part, whose rows are a name list. Steam's getters
+// are functions of their own, which GOG's compiler inlines, so some are
+// Steam's alone.
+#pragma once
+
+#include "civ3/native.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/name_list.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+// The list's part (ListBox::base), 0xfc bytes, the second virtual base: its
+// place, size and look, which the box's owner sets before it attaches the
+// box (window_set_bounds, window_set_font and window_set_text_color take
+// it), and its rows. Its reset (list_part_reset) empties the rows and
+// sets the rest from its defaults.
+struct ListBoxBaseLayout {
+	uint32_t vtable;                   // 0x00, slot 4 attaches the box (list_box_attach)
+	uint8_t pad0[0x28 - 0x04];
+	int32_t x;                         // 0x28, in its parent
+	int32_t y;                         // 0x2c
+	int32_t width;                     // 0x30
+	int32_t height;                    // 0x34
+	int32_t text_indent;               // 0x38, which a row's text leaves at its left [guess]
+	uint8_t pad1[0x4c - 0x3c];
+	int32_t unknown_4c;                // 0x4c, 0x1e from the scenario screen
+	uint8_t pad2[0x58 - 0x50];
+	// Rows in columns: their count (1 for a box of one column, which
+	// scrolls up and down; more scroll across), and the rows of each.
+	int32_t columns;                   // 0x58
+	int32_t column_rows;               // 0x5c
+	// The size the box is made with: `width` and `height`, unless its draw
+	// asks for its own.
+	int32_t window_width;              // 0x60
+	int32_t window_height;             // 0x64
+	uint8_t pad3[0x74 - 0x68];
+	// The text's three fonts and styles, as the box's surface takes them
+	// (SurfaceLayout's).
+	uint32_t fonts[3];                 // 0x74
+	int32_t text_colors[3];            // 0x80
+	int32_t shadow_colors[3];          // 0x8c
+	int32_t shadow_dx[3];              // 0x98
+	int32_t shadow_dy[3];              // 0xa4
+	uint8_t pad4[0xb8 - 0xb0];
+	int32_t unknown_b8;                // 0xb8, 1 from the clear
+	uint8_t pad5[0xc0 - 0xbc];
+	// The rows: each a name list's item of its text, whose node's id is
+	// the row's, and whose tag is its height in lines.
+	embed<NameList> rows;              // 0xc0
+	int32_t selected;                  // 0xf0, the selected row, or -1
+	int32_t unknown_f4;                // 0xf4, -1 from the reset
+	uint8_t pad6[0xfc - 0xf8];
+};
+static_assert(offsetof(ListBoxBaseLayout, x) == 0x28);
+static_assert(offsetof(ListBoxBaseLayout, height) == 0x34);
+static_assert(offsetof(ListBoxBaseLayout, text_indent) == 0x38);
+static_assert(offsetof(ListBoxBaseLayout, unknown_4c) == 0x4c);
+static_assert(offsetof(ListBoxBaseLayout, columns) == 0x58);
+static_assert(offsetof(ListBoxBaseLayout, column_rows) == 0x5c);
+static_assert(offsetof(ListBoxBaseLayout, window_width) == 0x60);
+static_assert(offsetof(ListBoxBaseLayout, window_height) == 0x64);
+static_assert(offsetof(ListBoxBaseLayout, fonts) == 0x74);
+static_assert(offsetof(ListBoxBaseLayout, text_colors) == 0x80);
+static_assert(offsetof(ListBoxBaseLayout, shadow_colors) == 0x8c);
+static_assert(offsetof(ListBoxBaseLayout, shadow_dx) == 0x98);
+static_assert(offsetof(ListBoxBaseLayout, shadow_dy) == 0xa4);
+static_assert(offsetof(ListBoxBaseLayout, unknown_b8) == 0xb8);
+static_assert(offsetof(ListBoxBaseLayout, rows) == 0xc0);
+static_assert(offsetof(ListBoxBaseLayout, selected) == 0xf0);
+static_assert(offsetof(ListBoxBaseLayout, unknown_f4) == 0xf4);
+static_assert(sizeof(ListBoxBaseLayout) == 0xfc);
+
+struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, x, y, width, height, text_indent, unknown_4c, columns, column_rows, window_width,
+	            window_height, fonts, text_colors, shadow_colors, shadow_dx, shadow_dy, unknown_b8, rows, selected,
+	            unknown_f4)
+
+	static constexpr uint32_t attach = 0x4;
+
+	// The rows a step of the scroll bar moves by: a column's.
+	int32_t step() const { return columns() > 1 ? column_rows() : 1; }
+};
+
+// The list box (constructor Steam 0x006345e0), 0x6d8 bytes with its
+// virtual bases: the form at 0x64 and the list's part at 0x5dc, which its
+// vbtable's second and third entries place from the vbptr. Its own fields
+// are its look and the rows it shows.
+struct ListBoxLayout {
+	uint32_t vtable;                   // 0x00
+	uint32_t vbtable;                  // 0x04
+	uint8_t pad0[0x0c - 0x08];
+	int32_t unknown_0c;                // 0x0c, 0 from the clear
+	int32_t selecting;                 // 0x10, which makes a row's selection redo its work for the selected row
+	int32_t layout;                    // 0x14, changed by the draw where the rows no longer fit as they did [guess]
+	int32_t unknown_18;                // 0x18, -1 from the scenario screen
+	uint32_t row_color;                // 0x1c, a 16-bit colour [guess: of the chosen row]
+	int32_t unknown_20;                // 0x20, 0x24 from the scenario screen
+	int32_t mouse_x;                   // 0x24, -1 from the clear
+	int32_t mouse_y;                   // 0x28
+	int32_t top;                       // 0x2c, the first row shown
+	int32_t shown;                     // 0x30, how many rows fit
+	int32_t lines;                     // 0x34, the rows' lines added up
+	int32_t unknown_38;                // 0x38
+	int32_t unknown_3c;                // 0x3c
+	int32_t unknown_40;                // 0x40, 0 from the scenario screen
+	int32_t unknown_44;                // 0x44
+	uint32_t frame;                    // 0x48, nine sprites, the frame's pieces
+	uint32_t row_draw;                 // 0x4c, a function that draws a row
+	uint32_t unknown_50;               // 0x50, 0 from the clear
+	uint32_t unknown_54;               // 0x54, 0 from the clear
+	uint32_t on_select;                // 0x58, cdecl, called with the selected row's id, or null
+	uint32_t unknown_5c;               // 0x5c, 0 from the clear
+	uint8_t pad1[0x6d8 - 0x60];
+};
+static_assert(offsetof(ListBoxLayout, vbtable) == 0x04);
+static_assert(offsetof(ListBoxLayout, unknown_0c) == 0x0c);
+static_assert(offsetof(ListBoxLayout, selecting) == 0x10);
+static_assert(offsetof(ListBoxLayout, layout) == 0x14);
+static_assert(offsetof(ListBoxLayout, unknown_18) == 0x18);
+static_assert(offsetof(ListBoxLayout, row_color) == 0x1c);
+static_assert(offsetof(ListBoxLayout, unknown_20) == 0x20);
+static_assert(offsetof(ListBoxLayout, mouse_x) == 0x24);
+static_assert(offsetof(ListBoxLayout, top) == 0x2c);
+static_assert(offsetof(ListBoxLayout, shown) == 0x30);
+static_assert(offsetof(ListBoxLayout, lines) == 0x34);
+static_assert(offsetof(ListBoxLayout, unknown_44) == 0x44);
+static_assert(offsetof(ListBoxLayout, frame) == 0x48);
+static_assert(offsetof(ListBoxLayout, row_draw) == 0x4c);
+static_assert(offsetof(ListBoxLayout, on_select) == 0x58);
+static_assert(offsetof(ListBoxLayout, unknown_5c) == 0x5c);
+static_assert(sizeof(ListBoxLayout) == 0x6d8);
+
+struct ListBox : View<ListBox, ListBoxLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, vbtable, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y,
+	            top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, unknown_50,
+	            unknown_54, on_select, unknown_5c)
+
+	// Where the list's part is in a list box's own class, which the
+	// attach's `this` is.
+	static constexpr uint32_t base_at = 0x5dc;
+
+	// The window's flags (Window::flags) that the attach sets: the scroll
+	// bars, and the bits it adds.
+	enum Flag : uint32_t {
+		scrolls_across = 0x4,
+		scrolls_down = 0x8,
+		always = 0x20,
+		flag_40 = 0x40,                // which adds flag_800
+		flag_800 = 0x800,
+		parent_flag = 0x1000,          // the parent's, without which the box takes flag_100000
+		flag_100000 = 0x100000,
+	};
+
+	// The virtual bases, which the vbtable's entries place from the vbptr.
+	Form window() const { return {mem, vbase(4)}; }
+	ListBoxBase base() const { return {mem, vbase(8)}; }
+
+private:
+	uint32_t vbase(uint32_t entry) const {
+		const uint32_t vbptr = addr + static_cast<uint32_t>(offsetof(ListBoxLayout, vbtable));
+		return vbptr + rc::rd32(mem, vbtable() + entry);
+	}
+};
+
+namespace ui {
+
+// A row of `text` and `id` added (0x00638bf0 / 0x00618a10): its height the
+// lines its text wraps to in the box's width, but 1 for a `single` one (a
+// byte's worth) and where nothing is left of the width, added to the
+// box's lines either way. The rows' add's result, or 3 without a text.
+int32_t list_box_add(rc::Cpu& c, ListBox self, gaddr<const char> text, int32_t id, uint32_t single);
+
+// The row whose text is `text` but for its case (0x00638af0 / 0x006188c0),
+// or -1 (also for no text or no rows); the rows' cursor back where it was.
+int32_t list_box_find(rc::Cpu& c, ListBox self, gaddr<const char> text);
+
+// The box emptied (0x006348a0 / 0x00615e80): the cursor's refresh, the
+// list's part reset and the box's fields from their defaults.
+void list_box_clear(rc::Cpu& c, ListBox self);
+
+// The row of `id` selected (0x006349d0 / 0x00615f20), or none where no row
+// has it, the parent told.
+void list_box_select(rc::Cpu& c, ListBox self, int32_t id);
+
+// Row `row` selected, or none for a negative one (0x00634a40 /
+// 0x00615fa0): unless it is selected already (and the box is not
+// `selecting`), the box scrolled to show it, its callback called with its
+// id, the parent told where `notify` asks (its slots 0x104 with the id and
+// 0x100 with the id and list_box_notice, and slot 0x1c of what it holds at
+// 0x94), and the box redrawn.
+void list_box_select_row(rc::Cpu& c, ListBox self, int32_t row, int32_t notify);
+
+// The box drawn anew (0x00638d40 / 0x00618af0): where its rows no longer
+// fit as they did, attached again (whose error it returns), its first row
+// selected (or none, where none was) and the input let go; otherwise the
+// selected row selected again. Then its scroll bars' ranges, its callback
+// and its parent told of the selected row. 0.
+int32_t list_box_refresh(rc::Cpu& c, ListBox self);
+
+// The box made in `parent` at (`x`, `y`) with `flags` (ListBox::Flag), a
+// method of the list's part (its slot 4; 0x00635a20 / 0x00616720): its
+// window's flags, the draw (whose result 7 asks for the box's own size, and
+// other errors end it), the window made, its scroll bars set up and
+// scrolled to show the selected row, and its surface's fonts and styles. 3
+// without a parent, else 0 or an error.
+int32_t list_box_attach(rc::Cpu& c, ListBoxBase self, uint32_t parent, int32_t x, int32_t y, uint32_t flags);
+
+// The attach at the list's place (Steam 0x00639620).
+int32_t list_box_set_up(rc::Cpu& c, ListBox self, uint32_t parent, uint32_t flags);
+
+// The selected row (Steam 0x006395e0), and its id or that of row `row`
+// (0x006270a0 / 0x0060c900, 0x00627120 / 0x0060c9e0), 0 for no rows; the
+// rows' cursor on it.
+int32_t list_box_selected(rc::Cpu& c, ListBoxBase self);
+int32_t list_box_selected_id(rc::Cpu& c, ListBoxBase self);
+int32_t list_box_id_at(rc::Cpu& c, ListBoxBase self, int32_t row);
+
+// The name list's cursor on its next node, and that node's name (Steam
+// 0x006113c0), or none for no node.
+gaddr<char> name_list_next_name(rc::Cpu& c, NameList self);
+
+// The cursor on the node of `id` (Steam 0x004016c0): 1, or 0 with it past
+// the last where none has it.
+int32_t name_list_find_id(rc::Cpu& c, NameList self, int32_t id);
+
+} // namespace ui
+} // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::ui::list_box_add, list_box_add);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_find, list_box_find);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_clear, list_box_clear);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_select, list_box_select);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_select_row, list_box_select_row);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_refresh, list_box_refresh);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_attach, list_box_attach);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_set_up, list_box_set_up);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_selected, list_box_selected);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_selected_id, list_box_selected_id);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_id_at, list_box_id_at);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_next_name, name_list_next_name);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_find_id, name_list_find_id);

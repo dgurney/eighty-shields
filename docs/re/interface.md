@@ -29,18 +29,31 @@ with the one it derives from.
 | popup (C3X's PopupForm) | 0x2134 | `popup_construct` 0x0062b5a0 / 0x0060f760 | `popup.h`, `Popup` |
 | the game's popup form | 0x26b4 | | `popup.h`, `GamePopup` |
 | context menu | at least 0x21a0 | | `context_menu.h`, `ContextMenu` |
+| list box (C3X's Base_List_Box) | 0x6d8 | 0x006345e0 / 0x00615ce0 | `list_box.h`, `ListBox` |
+| a list box's part | 0xfc | | `list_box.h`, `ListBoxBase` |
+| text field (C3X's Edit_Field [guess]) | at least 0x1970 | `text_field_init` 0x006438a0 / 0x0061faa0 | `text_field.h`, `TextField` |
+| name list | 0x30 | `name_list_construct` 0x005aa820 / 0x0059cb60 | `name_list.h`, `NameList` |
 
-The window is the base: its fields from 0x0a0 (its style, bit 2 a window
-drawn in its parent), 0x130 (its parent, or null for one of its own), 0x14c
-(its title, a block of the heap), 0x180 to 0x194 (its frame's sizes, from
-the window's defaults at Steam 0x0074cedc) and 0x1bc to 0x1c8 (the rectangle
-it covers) are the ones the hand-written code reads. The form adds the
+The window is the base: its fields 0x0c and 0x10 (objects told that it
+opened and closed, their slot 0x1c), 0x09c (`window_create`'s flags),
+0x0a0 (its style: 1 open, 2 drawn in its parent, 4 made), 0x130 (its
+parent, or null for one of its own), 0x134 (its list of controls, the
+cursor on the one with the focus), 0x14c (its title, a block of the heap),
+0x15c (a window refreshed as it opens [guess]), 0x180 to 0x194 (its frame's
+sizes, from the window's defaults at Steam 0x0074cedc), 0x1ac to 0x1b8 (the
+rectangle it is made with, whose size it opens at) and 0x1bc to 0x1c8 (the
+rectangle it covers on the screen), 0x220 (its state: 1 while it is drawn,
+2 once opened [guess]) and 0x26c and 0x270 (its scroll bars) are the ones
+the hand-written code reads. The form adds the
 engine's surface at 0x274, which it is drawn from: the form's width and
 height are its jgl surface's (slots 0xd8 and 0xdc, 0 without one; Steam
 0x0061a0d0 and 0x0061a100 through 0x00422bd0 and 0x006168a0, which GOG
 inlines). The screen's are jgl's object's slots 0xa8 and 0xac, 0 without
 jgl (Steam 0x00619f10 and 0x00619f40). The form's constructor writes the
-fields from 0x52c to 0x570 and takes 0x56c from Steam 0x00ccebf8.
+fields from 0x52c to 0x570 and takes 0x56c from Steam 0x00ccebf8; 0x570 is
+a hook that its refresh calls before it draws, with no `this` (Steam's
+unoptimised code happens to leave the form in ecx, GOG's what
+`window_shown` left there).
 
 ### The window's vtable
 
@@ -50,18 +63,199 @@ called around, and are guesses but where said:
 
 | Slot | Arguments | Called |
 |---|---|---|
-| 0x04 | (0) | to draw it: after a button is made, a popup's choices and buttons as it is shown (3 for the popup itself) |
-| 0x08 | () | to hide it: a popup's buttons once made, the popup after its loop |
+| 0x04 | (how) | `window_open` (below): after a button is made, a popup's choices and buttons as it is shown (3 for the popup itself) |
+| 0x08 | () | `window_close`: a popup's buttons once made, the popup after its loop, the file browser's window |
 | 0x10 | () | when it lets go of the input it held (`input_capture`) |
-| 0x58 | () | after a popup's place is set |
-| 0x110 | (flags, a, 0) | the modal loop: runs until the window closes, and returns whether it was cancelled (a popup) |
-| 0x124 | () | after its fonts are set |
+| 0x58 | () | its own drawing, by its open and refresh; after a popup's place is set |
+| 0xf0 | (has) | a control's, as it takes (1) or loses (0) the focus |
+| 0xf8, 0xfc | () | before it closes and opens |
+| 0x110 | (flags, a, 0) | the modal loop: runs until the window closes, and returns whether it was cancelled (a popup); the file browser's window with (1, 0, 0), through Steam 0x00517950 |
+| 0x114 | () | `window_end_modal`: the file browser's window as it closes |
+| 0x124 | () | `window_refresh`: after its fonts are set, a list box after its rows change |
+| 0x130 | (control) | `window_focus`: the file browser's text field or list box takes the focus |
 | 0x170 | (...) | a button's reset before it is made anew; a popup's text from a script (script, key, a, b, flags, c) |
 | 0x174 | () | after a popup's loop |
 | 0x184 | () | a popup's readiness: 0, or an error that stops its showing |
 | 0x18c, 0x190 | () | before and after a popup's window is made |
 | 0x198 | (&x, &y, &toggle) | where a popup's buttons start |
 | 0x19c | () | whether a popup can be shown (the game's popup form's is `popup_begin_showing`) |
+
+### The window's methods
+
+The window system keeps its state in `ui_defaults` (`controls.h`,
+`window_state`): the form being refreshed (0x64), the windows that hold the
+input (0x68, `input_capture`, and 0x6c), the windows under the mouse
+[guess] (0x78 and 0x7c), and the modal windows' stack: its count (0x90),
+its top's other value [guess] and window (0x88 and 0x8c), its windows and
+other values in `modal_windows` and `modal_others`. Steam reads several of
+these through getters (0x00621010, the hover; 0x00621050 clears it;
+0x006202b0 lets the input go) and copies and offsets rectangles with
+functions (0x00619e30, 0x00619e70, 0x00618dd0); GOG inlines them.
+
+`window_open(how)` (slot 4, 0x0061c6a0 / 0x00605010) does nothing for a
+window that is open (style 1) or not made (style 4). Otherwise: slot 0xfc,
+its state's 2, the hover forgotten unless its flags have 2, the style's 1,
+its register (`window_register`, unless `how` has 4), the system's update
+(`windows_update`), its fit to its area's size (`window_fit(width,
+height)`, unless `how` has 2), its paint (slot 0x58, unless `how` has 1),
+the window at 0x15c refreshed, and the control with the focus given it
+(slot 0xf0 with 1). Then the rectangle it covers, from its own corner (its
+screen rectangle for a child, else its area), is invalidated in its parent
+(`window_invalidate_child`) or on the screen (`window_invalidate`) and given
+to jgl (slot 0x30); the hook at 0x0c is told, and a window that holds the
+mouse (`window_captured`) takes it again with `window_capture_state`
+(`window_capture`). The rectangle is a local whose address the callees
+take: the hand-written code keeps it where GOG's frame has it, 0x10 below
+the return address (Steam's is at 0x1c).
+
+`window_close()` (slot 8, 0x0061c8a0 / 0x006051c0): slot 0xf8; the mouse's
+capture released and the tooltip hidden where they are this window's
+(`window_release_capture`, `tooltip_hide`); the hover forgotten where it is
+on this window or one it holds (`window_contains`); the input let go where
+it holds it (the first told with slot 0x10). Then, for an open window: its
+style's 1 cleared, its leaving the modal stack where it is the top's (slot
+0x114), the system's update, jgl's slot 0x30 with null and the hook at 0x10
+told.
+
+`window_end_modal()` (slot 0x114, 0x0061cdb0 / 0x00605500) takes the window
+off the modal stack: from the top, the top's window and other value then
+those below it (or none); from under the top, the entries above it moved
+down; not on it, the count as it was.
+
+`window_refresh()` (slot 0x124, 0x00618e20 / 0x006027c0, a form's; the
+repo named it `message_log_refresh` before, as the message log is one
+caller): nothing while it is being drawn (state 1) or where it is not shown
+(`window_shown`, 0x006231a0 / 0x00609ba0: it and its parents open, which
+the repo named `cursor_busy` before); otherwise the state's 1 set, the form
+noted as the one being refreshed, its hook (0x570) and paint (slot 0x58)
+called, the state's 1 cleared and the form copied to the screen
+(`window_blit`).
+
+`window_focus(control)` (slot 0x130, 0x0061bdd0 / 0x00604830): nothing for
+no control, no controls or the one with the focus; otherwise that one is
+noted (`focus_lost`) and, where the list has the control
+(`control_list_has`, which moves the cursor to it), the old one told it
+lost the focus (slot 0xf0 with 0, where there was one and the list has more
+than one) and the new one that it has it (1).
+
+## The name list
+
+A list template's instance (`docs/re/exe-os.md`, 3.5), 0x30 bytes, that
+the controls keep their rows and lines in, and the scenario list its files:
+its first node, cursor, count and the cursor's index at 0x08 to 0x14, the
+arena that its nodes and items are made in (or none) at 0x18, and the
+fields its add stages for the item at 0x1c (a name), 0x20 and 0x24 (its
+tag). Its nodes (0x1c bytes) are in a circle through 0x0c and 0x10, each
+with an id at 0x04 and an item at 0x08; an item (0x18 bytes) has a copy of
+the name at 0x04 and the staged 0x20 and 0x24. Each has a virtual base with
+an arena object. Its add (`name_list_add`, 0x00401210 / 0x00401130) makes a
+node of the id it is given and an item, which the list's slot 0 fills from
+the staged fields (`name_list_fill_item`, 0x0063d370 / 0x0061b790: the name
+copied into the arena or the heap, 4 if none is made); slot 4 frees an
+item's name where there is no arena (`name_list_free_item`, 0x0063d440 /
+0x0061b820).
+
+| Function | Steam | GOG | What |
+|---|---|---|---|
+| `name_list_construct(complete)` | 0x005aa820 | 0x0059cb60 | empties the list; for a complete object also its vbtable and the arena object, which takes `object_arena` |
+| `popup_list_destruct` | 0x00424990 | 0x004233d0 | the virtual base's destructor: the arena list's, then `object_arena` given back |
+| `name_list_count` | 0x00402390 | inlined | the count |
+| `name_list_seek(at)` | 0x004023a0 | 0x00401650 | the cursor at index `at`, from the end for a negative one; 0 where the list is too short |
+| `name_list_next` | 0x00402460 | 0x004016c0 | the cursor on to the next node (back to index 0 past the last), its item; none for an empty list |
+| `name_list_cursor_id` | 0x00402440 | inlined | the cursor's id, 0 for an empty list |
+| `name_list_cursor_name` | 0x006343c0 | inlined | the cursor's name, none for an empty list |
+| `name_list_next_name` | 0x006113c0 | inlined | the next node's name |
+| `name_list_find_id(id)` | 0x004016c0 | inlined | the cursor on the node of an id: 1, or 0 with the cursor past the last |
+| `name_list_add_named(name, id, a, tag)` | 0x00627360 | inlined | the staged fields set, then the add |
+| `name_list_sort(mode)` | 0x0063d500 | 0x0061b990 | a selection sort by name (without case for mode 1, else `strcmp`) that swaps the nodes' ids (with xors) and items |
+
+Steam's 0x004016c0 is the find of an id, GOG's the next: the two builds put
+different template methods at the same address. `recomp.match` pairs Steam's
+0x006343c0 with GOG's `map_largest_adjacent_sea`, which is unrelated.
+
+## The text field
+
+The field keeps its text in a buffer of the heap at 0x1934 (none for a
+field that has none yet), the most characters it takes at 0x193c, and its
+caret at 0x196c (and 0x1940 and 0x1968 [guess: the first character shown and
+where the selection starts], 0 as its text is set). `text_field_set_text(text)`
+(0x006478d0 / 0x006239d0) does nothing without a buffer; otherwise it cuts
+the caller's string (in place, a character at a time from its end) to the
+length, copies it, puts the caret at its end and redraws the field (slot
+0x124). Steam's other methods, which GOG inlines: the caret at the text's
+end and a redraw (0x00644710), the text (0x00644600).
+
+A window's list of controls (at 0x134) is another list template's:
+`control_list_current` (Steam 0x00623b10) is the control the cursor is on,
+`control_list_has(control)` (Steam 0x00623950) whether it is in the list,
+with the cursor moved to it. `surface_set_markup` (Steam 0x00646ec0) sets the
+surface's markup switch (`docs/re/engine.md`), which the file browser's list
+box turns off.
+
+## The list box
+
+A control of rows of text, each with an id, that the player picks one of,
+scrolled when they do not all fit: the scenario list's box and the file
+browser's (at +0x2de0) are ones. Its vbtable at 0x04 places its virtual
+bases: the form it is drawn in at 0x64 and its list's part at 0x5dc, which
+its owner sets up before it attaches the box (`window_set_bounds`,
+`window_set_font`, `window_set_text_color` take the part): its place and
+size (0x28 to 0x34), its text's indent (0x38), its columns and the rows of
+each (0x58 and 0x5c, 1 for a box that scrolls down), the size it is made
+with (0x60 and 0x64), its text's three fonts and styles (0x74 to 0xac, as the
+surface's), its rows (a name list at 0xc0, each item's tag its height in
+lines) and the selected row (0xf0, or -1). The box's own fields: its first
+row shown (0x2c), how many fit (0x30), its lines (0x34), a counter that its
+draw changes where the rows no longer fit as they did [guess] (0x14), and a
+callback with the selected row's id (0x58). The part's vtable has three
+slots; its slot 4 attaches the box.
+
+| Function | Steam | GOG | What |
+|---|---|---|---|
+| `list_box_add(text, id, single)` | 0x00638bf0 | 0x00618a10 | a row: its height the lines its text wraps to (`surface_wrap`) in the part's width less the scroll bar's (`scroll_bar_width`) and the indent, 1 where nothing is left of it, added to the box's lines; 1 for a `single` one (a byte). 3 without a text |
+| `list_box_find(text)` | 0x00638af0 | 0x006188c0 | the row of a text without case (`_stricmp`), or -1; the rows' cursor back where it was |
+| `list_box_clear` | 0x006348a0 | 0x00615e80 | the cursor's refresh, the part reset (`list_part_reset`, 0x00626ba0 / 0x0060c100) and the box's fields from `list_box_look` and `list_box_settings` |
+| `list_box_select(id)` | 0x006349d0 | 0x00615f20 | the row of an id selected, or none |
+| `list_box_select_row(row, notify)` | 0x00634a40 | 0x00615fa0 | below |
+| `list_box_refresh` | 0x00638d40 | 0x00618af0 | below |
+| `list_box_attach(parent, x, y, flags)` | 0x00635a20 | 0x00616720 | below; the part's slot 4 (through a thunk) |
+| `list_box_set_up(parent, flags)` | 0x00639620 | inlined | the attach at the part's place |
+| `list_box_selected` | 0x006395e0 | inlined | the selected row |
+| `list_box_selected_id`, `list_box_id_at(row)` | 0x006270a0, 0x00627120 | 0x0060c900, 0x0060c9e0 | a row's id (the rows' cursor on it), 0 for no rows |
+
+`list_box_select_row(row, notify)`: nothing for the selected row, unless
+the box's 0x10 is set (the scenario screen sets it as it selects its first
+row). Otherwise the row is selected; for a row (not -1) the box scrolls by
+a column's rows (1 for one column) until the row is shown, the first row 0
+where all fit, and the scroll bar (across for columns, else down) moves
+where it scrolled; its callback is called with the selected row's id; where
+`notify` asks and it has a parent, the parent's slot 0x104 is called with
+the row's id and slot 0x100 with the id and `list_box_notice`, and the
+object at the parent's 0x94 told (slot 0x1c, Steam through 0x0061ffd0). The
+box is redrawn (slot 0x124) either way. Both releases push the notice, then
+the row as the argument of the id's lookup, then the id: slot 0x100 takes
+two arguments, not three.
+
+`list_box_refresh()` draws the box (`list_box_draw`, 0x00634d60 /
+0x00616160). Where its counter changed, it attaches the box again in its
+parent with its flags (an error ends it), selects its first row (or none,
+where none was selected), lets the mouse go (`ReleaseCapture`) and opens
+it where it was shown; otherwise it selects the selected row again. Then
+the scroll bars' ranges and pages (down: the rows and a column's rows less
+one; across: the columns and their count), the callback and the parent's
+slot 0x104 with the selected row's id, the object at the parent's 0x94, and
+a redraw where it was shown. 0.
+
+`list_box_attach(parent, x, y, flags)` (the part's `this`): 3 without a
+parent. The window's flags become `flags` without 4 and 8 and with 0x20; the
+draw's result 7 asks for the box's own size (the part's size, one column of
+one row), another error ends it. The part takes its place; the box scrolls
+across (4, for columns) or down (8) where its lines do not fit, takes
+0x100000 where the parent's flags lack 0x1000 and 0x800 with 0x40, and its
+window is made (`window_create`; Steam through 0x006262f0). Then the scroll
+bars' ranges, the first row shown moved down until the selected row is
+shown, the scroll bar moved, the surface's text styles and fonts from the
+part's, and both scroll bars at the first row (across by columns). 0.
 
 ## The button
 
@@ -111,7 +305,7 @@ From its constructor and `popup_show` (`PopupLayout` lists them all):
 - 0x590 to 0x5a0: the owner window it is shown in (or null) with the place
   and the two sizes (`popup_set_choice_height`, `popup_set_choice_spacing`)
   it takes there, from `popup_owner` and `popup_owner_size`; a popup whose
-  owner `cursor_busy` refuses has none, and loses its flag 0x100000;
+  owner `window_shown` refuses has none, and loses its flag 0x100000;
 - 0x5bc: the frame it is laid out in, itself from the constructor; 0x5c0
   its result, 0x5c8 its window's title;
 - 0x5dc and 0xcb0: its OK and Cancel buttons; 0x1388: eight pointers to
@@ -179,7 +373,7 @@ bits 0 and 1. It returns `this`.
 
 1. -1 unless slot 0x19c lets it be shown. A list of choices without lines
    gets the kind -1, one whose second list holds more than one line and has
-   no owner 8. Its owner, if `cursor_busy` takes it, gives the choices'
+   no owner 8. Its owner, if `window_shown` takes it, gives the choices'
    sizes and place (as the constructor's); otherwise it has none.
 2. Slot 0x184's error is returned; with `no_run` or quiet (0x8000), 0.
 3. If it is its own frame: slot 0x18c, its window made by `window_create`
@@ -216,7 +410,7 @@ bits 0 and 1. It returns `this`.
 PopupForm_impl_begin_showing_popup): in a network game whose screens are
 not busy (`screens_busy`, 0x0046e420 / 0x0046bbf0, which checks the
 advisors, the city screen, the Civilopedia and the other screens with
-`cursor_busy`; or with the preference 0x20000000), a not-now popup (0x4000)
+`window_shown`; or with the preference 0x20000000), a not-now popup (0x4000)
 is not shown: its lines, a space between them and as many as 0x100 bytes
 hold, go to the message log (`message_log_add(text, -1, -1)`), and 0 is
 returned. Otherwise the interface's text colours are set
@@ -272,7 +466,8 @@ menus (`menu_bar_close`). It returns the chosen item, or -1.
 ## Testing
 
 The `overrides` suite tests every function on both releases
-(`tools/recomp/tests/ui.py` makes the popups, menus and fonts;
+(`tools/recomp/tests/ui.py` makes the popups, menus, fonts, name lists, text
+fields, list boxes and windows;
 `gen_overrides.UI_STUBS` stubs what needs the rest of the process). The
 golden master's screen hashes (`tools/tests/golden.sh`, #240) check what the
 screens draw.

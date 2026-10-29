@@ -1,0 +1,171 @@
+// The name list (docs/re/interface.md, "The name list"): the list
+// template's instance that the interface's controls keep their rows and
+// lines in, 0x30 bytes with a cursor, its nodes and its items, and its
+// methods. Steam's small methods are functions of their own; GOG's
+// compiler inlines some of them (the count, the staged add, the cursor's
+// id and name), whose GOG callers keep their copies.
+#pragma once
+
+#include "civ3/native.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+// A name list's item, 0x18 bytes: its virtual base at +0x10, whose slot 0
+// deletes the item.
+struct NameItemLayout {
+	uint32_t vbtable;                  // 0x00, globals::name_item_vbtable: [1] is the base's offset, 0x10
+	gaddr<int8_t> name;                // 0x04, a copy of the list's `name`
+	uint32_t unknown_8;                // 0x08, the list's unknown_20
+	uint32_t tag;                      // 0x0c, the list's tag
+	uint32_t base_vtable;              // 0x10, globals::name_item_vtable
+	uint32_t base_arena;               // 0x14
+};
+static_assert(offsetof(NameItemLayout, name) == 0x04);
+static_assert(offsetof(NameItemLayout, unknown_8) == 0x08);
+static_assert(offsetof(NameItemLayout, tag) == 0x0c);
+static_assert(offsetof(NameItemLayout, base_vtable) == 0x10);
+static_assert(offsetof(NameItemLayout, base_arena) == 0x14);
+static_assert(sizeof(NameItemLayout) == 0x18);
+
+struct NameItem : View<NameItem, NameItemLayout> {
+	using View::View;
+	CIV3_FIELDS(vbtable, name, unknown_8, tag, base_vtable, base_arena)
+};
+
+// A node, 0x1c bytes, in a circle through `next` and `prev`; its virtual
+// base at +0x14, whose slot 0 deletes the node.
+struct NameNodeLayout {
+	uint32_t vbtable;                  // 0x00, globals::name_node_vbtable: [1] is the base's offset, 0x14
+	int32_t id;                        // 0x04, add's argument
+	gaddr<NameItem> item;              // 0x08
+	uint32_t next;                     // 0x0c, a NameNode
+	uint32_t prev;                     // 0x10
+	uint32_t base_vtable;              // 0x14, globals::name_node_vtable
+	uint32_t base_arena;               // 0x18
+};
+static_assert(offsetof(NameNodeLayout, id) == 0x04);
+static_assert(offsetof(NameNodeLayout, item) == 0x08);
+static_assert(offsetof(NameNodeLayout, next) == 0x0c);
+static_assert(offsetof(NameNodeLayout, prev) == 0x10);
+static_assert(offsetof(NameNodeLayout, base_vtable) == 0x14);
+static_assert(offsetof(NameNodeLayout, base_arena) == 0x18);
+static_assert(sizeof(NameNodeLayout) == 0x1c);
+
+struct NameNode : View<NameNode, NameNodeLayout> {
+	using View::View;
+	CIV3_FIELDS(vbtable, id, item, next, prev, base_vtable, base_arena)
+};
+
+// The list, 0x30 bytes, with a cursor. Its add (name_list_add) makes a node
+// with the id it is given and an item, which the list's slot 0 fills with
+// `name` (copied), unknown_20 and `tag`, and appends it; slot 4 frees an
+// item's name. Its virtual base at +0x28.
+struct NameListLayout {
+	uint32_t vtable;                   // 0x00, globals::name_list_vtable
+	uint32_t vbtable;                  // 0x04
+	uint32_t first;                    // 0x08, a NameNode, or 0
+	uint32_t cursor;                   // 0x0c
+	int32_t count;                     // 0x10
+	int32_t index;                     // 0x14, the cursor's
+	uint32_t arena;                    // 0x18, that the nodes and items are made in, or 0
+	gaddr<int8_t> name;                // 0x1c, what add's item takes
+	uint32_t unknown_20;               // 0x20
+	uint32_t tag;                      // 0x24
+	uint32_t base_vtable;              // 0x28
+	uint32_t base_arena;               // 0x2c
+};
+static_assert(offsetof(NameListLayout, first) == 0x08);
+static_assert(offsetof(NameListLayout, cursor) == 0x0c);
+static_assert(offsetof(NameListLayout, count) == 0x10);
+static_assert(offsetof(NameListLayout, index) == 0x14);
+static_assert(offsetof(NameListLayout, arena) == 0x18);
+static_assert(offsetof(NameListLayout, name) == 0x1c);
+static_assert(offsetof(NameListLayout, unknown_20) == 0x20);
+static_assert(offsetof(NameListLayout, tag) == 0x24);
+static_assert(offsetof(NameListLayout, base_vtable) == 0x28);
+static_assert(offsetof(NameListLayout, base_arena) == 0x2c);
+static_assert(sizeof(NameListLayout) == 0x30);
+
+struct NameList : View<NameList, NameListLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, vbtable, first, cursor, count, index, arena, name, unknown_20, tag, base_vtable, base_arena)
+
+	NameNode at_cursor() const { return {mem, cursor()}; }
+	// The cursor's item (name_list_current), which a list with nodes has.
+	NameItem current() const { return {mem, at_cursor().item().get()}; }
+	// The cursor at the first node, where the list has one.
+	void rewind() const {
+		if (count() - 1 >= 0) {
+			index() = 0;
+			cursor() = first().get();
+		}
+	}
+	// The cursor at the next node, its index back to 0 past the last
+	// (name_list_next).
+	void advance() const {
+		if (!first()) return;
+		cursor() = at_cursor().next().get();
+		index() += 1;
+		if (index() == count()) index() = 0;
+	}
+};
+
+namespace ui {
+
+// The constructor, with `complete` set for a complete object: then also its
+// vbtable and the arena object of its virtual base, which takes the arena
+// of the object being made (object_arena, then cleared). Its `this`.
+NameList name_list_construct(rc::Cpu& c, NameList self, int32_t complete);
+
+// The destructor of its virtual base's arena object (popup_list_destruct):
+// the arena list's, then the object's vtable, and the arena it held made
+// the one being deleted (object_arena).
+void name_list_destruct_base(rc::Cpu& c, NameList self);
+
+// The count (Steam 0x00402390).
+int32_t name_list_count(rc::Cpu& c, NameList self);
+
+// The cursor at index `at` (from the end for a negative one), with the
+// index of its node: 1, or 0 where the list is too short.
+int32_t name_list_seek(rc::Cpu& c, NameList self, int32_t at);
+
+// The cursor on to the next node (back to index 0 past the last), and that
+// node's item; none for an empty list.
+gaddr<NameItem> name_list_next(rc::Cpu& c, NameList self);
+
+// The cursor's id (Steam 0x00402440), or 0 for an empty list.
+int32_t name_list_cursor_id(rc::Cpu& c, NameList self);
+
+// The cursor's name (Steam 0x006343c0), or none for an empty list.
+gaddr<char> name_list_cursor_name(rc::Cpu& c, NameList self);
+
+// An item of `name`, `value`'s id, `unknown_20` and `tag` added, as the
+// staged fields take it (Steam 0x00627360): add's result.
+int32_t name_list_add_named(rc::Cpu& c, NameList self, gaddr<const char> name, int32_t id, uint32_t unknown_20,
+                            uint32_t tag);
+
+// The list sorted by name, a selection sort that swaps nodes' places
+// (name_list_swap): without case for `mode` 1, else by strcmp.
+void name_list_sort(rc::Cpu& c, NameList self, int32_t mode);
+
+// The vtable's slots: the item's fill from the staged fields (its name a
+// copy, in the list's arena if it has one; 4 if none is made), and the free
+// of an item's name where the list has no arena.
+int32_t name_list_fill_item(rc::Cpu& c, NameList self, NameItem item);
+void name_list_free_item(rc::Cpu& c, NameList self, NameItem item);
+
+} // namespace ui
+} // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::ui::name_list_construct, name_list_construct);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_destruct_base, popup_list_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_count, name_list_count);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_seek, name_list_seek);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_next, name_list_next);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_cursor_id, name_list_cursor_id);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_cursor_name, name_list_cursor_name);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_add_named, name_list_add_named);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_sort, name_list_sort);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_fill_item, name_list_fill_item);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_free_item, name_list_free_item);

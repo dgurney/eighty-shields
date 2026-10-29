@@ -44,9 +44,6 @@ CIV3_HAND_WRITTEN(atexit);
 CIV3_RECOMPILED(name_list_construct);
 CIV3_RECOMPILED(name_list_add);
 CIV3_RECOMPILED(name_list_sort);
-CIV3_RECOMPILED(list_box_clear);
-CIV3_RECOMPILED(list_box_add);
-CIV3_RECOMPILED(list_box_select);
 CIV3_RECOMPILED(window_set_bounds);
 CIV3_RECOMPILED(window_set_font);
 CIV3_RECOMPILED(window_set_text_color);
@@ -229,7 +226,7 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 		globals::scenario_pane_left, globals::scenario_pane_right, globals::scenario_pane_middle};
 	for (uint32_t k = 0; k < 9; ++k) screen.frame()[k] = frame[k];
 	screen.unknown_598() = 7;
-	call_method(c, civ3_list_box_clear, box.addr);
+	direct<civ3::ui::list_box_clear>(c, box);
 	const ListBoxBase base = box.base();
 	call_method(c, civ3_window_set_bounds, base.addr, {0x49, 0x73, 0x190, 0x21c, 0});
 	box.row_draw() = entries::scenario_row_draw;
@@ -237,7 +234,7 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 	// wide, truncated.
 	const int32_t icon = std::max(Field<int32_t>(c.mem, globals::scenario_icon_bic + sprite_width).get(),
 	                              Field<int32_t>(c.mem, globals::scenario_icon_bix + sprite_width).get());
-	base.row_height() = static_cast<int32_t>(static_cast<uint32_t>(icon) * 3) / 2;
+	base.text_indent() = static_cast<int32_t>(static_cast<uint32_t>(icon) * 3) / 2;
 	base.unknown_4c() = 0x1e;
 	box.unknown_40() = 0;
 	box.frame() = screen.addr + static_cast<uint32_t>(offsetof(ScenarioScreenLayout, frame));
@@ -255,7 +252,7 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 				id = static_cast<uint32_t>(list.at_cursor().id().get());
 				name = list.current().name().get();
 			}
-			call_method(c, civ3_list_box_add, box.addr, {name, id, 0});
+			direct<civ3::ui::list_box_add>(c, box, gaddr<const char>(name), static_cast<int32_t>(id), 0u);
 			list.advance();
 		}
 	}
@@ -287,9 +284,9 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 	screen.previewed() = 0;
 	box.selecting() = 1;
 	if (id != -1)
-		call_method(c, civ3_list_box_select, box.addr, {static_cast<uint32_t>(id)});
-	else if (box.base().count() > 0)
-		call_method(c, civ3_list_box_select, box.addr, {0});
+		direct<civ3::ui::list_box_select>(c, box, id);
+	else if (box.base().rows().count() > 0)
+		direct<civ3::ui::list_box_select>(c, box, 0);
 	box.selecting() = 0;
 }
 

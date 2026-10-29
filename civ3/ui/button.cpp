@@ -86,7 +86,7 @@ int32_t button_create(rc::Cpu& c, Button self, gaddr<const char> text, int32_t i
 	call_method(c, civ3_surface_set_font, surface.addr,
 	            {rc::rd32(c.mem, globals::button_fonts), rc::rd32(c.mem, globals::button_fonts + 4),
 	             rc::rd32(c.mem, globals::button_fonts + 8), 0});
-	call_virtual(c, self.addr, Window::draw, {0});
+	call_virtual(c, self.addr, Window::open, {0});
 	return Button::ok;
 }
 

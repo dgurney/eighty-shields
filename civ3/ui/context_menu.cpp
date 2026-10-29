@@ -18,7 +18,7 @@ CIV3_RECOMPILED(context_menu_check);
 CIV3_RECOMPILED(context_menu_set_state);
 CIV3_RECOMPILED(window_resize);
 CIV3_RECOMPILED(window_move);
-CIV3_RECOMPILED(window_close);
+CIV3_HAND_WRITTEN(window_close);
 CIV3_RECOMPILED(menu_bar_choose);
 CIV3_RECOMPILED(menu_bar_close);
 
@@ -46,7 +46,7 @@ uint32_t find_char(const rc::Cpu& c, uint32_t s, char ch) {
 
 // The window that holds the input, and the one beside it [guess: the
 // mouse's], in the interface's defaults.
-const uint32_t input_capture = globals::ui_defaults + 0x68;
+const uint32_t input_capture = globals::ui_defaults + window_state::input;
 
 // The line height of a font (Steam 0x00613590): its ascent and descent
 // [guess], or its height where the first is negative.

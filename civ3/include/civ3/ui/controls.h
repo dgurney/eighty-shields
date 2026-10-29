@@ -11,61 +11,136 @@
 
 namespace civ3 {
 
+// A window's list of its controls (Window::controls), another list
+// template's: its first node, cursor, count and the cursor's index; a
+// node's control at +4 and the next node at +0xc.
+struct ControlListLayout {
+	uint32_t vtable;                   // 0x00
+	uint32_t first;                    // 0x04
+	uint32_t cursor;                   // 0x08
+	int32_t count;                     // 0x0c
+	int32_t index;                     // 0x10
+};
+static_assert(offsetof(ControlListLayout, cursor) == 0x08);
+static_assert(offsetof(ControlListLayout, index) == 0x10);
+static_assert(sizeof(ControlListLayout) == 0x14);
+
+struct ControlList : View<ControlList, ControlListLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, first, cursor, count, index)
+
+	static constexpr uint32_t node_control = 0x04, node_next = 0x0c;
+};
+
 // The window (constructor Steam 0x0061a5d0), 0x274 bytes, as far as the
 // interface's code that is hand-written reads it. Its geometry is in screen pixels; its methods are
 // thiscall, most of them through its vtable (Window's slots below).
 struct WindowLayout {
 	uint32_t vtable;                   // 0x000
-	uint8_t pad0[0x0a0 - 0x004];
-	uint32_t style;                    // 0x0a0, Window::child among others
-	uint8_t pad1[0x130 - 0x0a4];
-	uint32_t parent;                     // 0x130, the window it is drawn in, or null for one of its own
-	uint8_t pad2[0x14c - 0x134];
-	gaddr<int8_t> title;                 // 0x14c, a block of the heap, or null
-	uint8_t pad3[0x180 - 0x150];
+	uint8_t pad0[0x00c - 0x004];
+	// Objects told that it opened and closed (their slot 0x1c), or null.
+	uint32_t opened_hook;              // 0x00c
+	uint32_t closed_hook;              // 0x010
+	uint8_t pad1[0x09c - 0x014];
+	uint32_t flags;                    // 0x09c, window_create's (a list box's, ListBox::Flag)
+	uint32_t style;                    // 0x0a0, Window::Style
+	uint8_t pad2[0x130 - 0x0a4];
+	uint32_t parent;                   // 0x130, the window it is drawn in, or null for one of its own
+	embed<ControlList> controls;       // 0x134, the cursor on the one with the focus
+	uint8_t pad3[0x14c - 0x148];
+	gaddr<int8_t> title;               // 0x14c, a block of the heap, or null
+	uint8_t pad4[0x15c - 0x150];
+	uint32_t refreshed_with;           // 0x15c, a window refreshed as it opens, or null [guess]
+	uint8_t pad5[0x180 - 0x160];
 	// The frame's sizes, from the window's defaults (Steam 0x0074cedc,
 	// 0x0074ceec, 0x0074cef0, 0x0074cef8 [guess: the border's width and
 	// height, and the title's height]), which a popup lays its own out by.
 	int32_t frame_width;               // 0x180
 	int32_t frame_top;                 // 0x184
 	int32_t frame_bottom;              // 0x188
-	uint8_t pad4[0x194 - 0x18c];
+	uint8_t pad6[0x194 - 0x18c];
 	int32_t frame_margin;              // 0x194
-	uint8_t pad5[0x1bc - 0x198];
-	// The rectangle the window covers, right and bottom exclusive.
+	uint8_t pad7[0x1ac - 0x198];
+	// The rectangle it is made with, whose size it opens at, and the one it
+	// covers on the screen, right and bottom exclusive.
+	int32_t area_left;                 // 0x1ac
+	int32_t area_top;                  // 0x1b0
+	int32_t area_right;                // 0x1b4
+	int32_t area_bottom;               // 0x1b8
 	int32_t left;                      // 0x1bc
 	int32_t top;                       // 0x1c0
 	int32_t right;                     // 0x1c4
 	int32_t bottom;                    // 0x1c8
-	uint8_t pad6[0x274 - 0x1cc];
+	uint8_t pad8[0x220 - 0x1cc];
+	uint32_t state;                    // 0x220, Window::State
+	uint8_t pad9[0x26c - 0x224];
+	// Its scroll bars, or null: the vertical one's and the horizontal
+	// one's [guess], whose setters (window_scroll_*) do nothing without one.
+	uint32_t scroll_v;                 // 0x26c
+	uint32_t scroll_h;                 // 0x270
 };
+static_assert(offsetof(WindowLayout, opened_hook) == 0x00c);
+static_assert(offsetof(WindowLayout, closed_hook) == 0x010);
+static_assert(offsetof(WindowLayout, flags) == 0x09c);
 static_assert(offsetof(WindowLayout, style) == 0x0a0);
 static_assert(offsetof(WindowLayout, parent) == 0x130);
+static_assert(offsetof(WindowLayout, controls) == 0x134);
 static_assert(offsetof(WindowLayout, title) == 0x14c);
+static_assert(offsetof(WindowLayout, refreshed_with) == 0x15c);
 static_assert(offsetof(WindowLayout, frame_width) == 0x180);
 static_assert(offsetof(WindowLayout, frame_top) == 0x184);
 static_assert(offsetof(WindowLayout, frame_bottom) == 0x188);
 static_assert(offsetof(WindowLayout, frame_margin) == 0x194);
+static_assert(offsetof(WindowLayout, area_left) == 0x1ac);
+static_assert(offsetof(WindowLayout, area_bottom) == 0x1b8);
 static_assert(offsetof(WindowLayout, left) == 0x1bc);
 static_assert(offsetof(WindowLayout, bottom) == 0x1c8);
+static_assert(offsetof(WindowLayout, state) == 0x220);
+static_assert(offsetof(WindowLayout, scroll_v) == 0x26c);
+static_assert(offsetof(WindowLayout, scroll_h) == 0x270);
 static_assert(sizeof(WindowLayout) == 0x274);
 
 struct Window : View<Window, WindowLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, style, parent, title, frame_width, frame_top, frame_bottom, frame_margin, left, top, right,
-	            bottom)
+	CIV3_FIELDS(vtable, opened_hook, closed_hook, flags, style, parent, controls, title, refreshed_with, frame_width,
+	            frame_top, frame_bottom, frame_margin, area_left, area_top, area_right, area_bottom, left, top, right,
+	            bottom, state, scroll_v, scroll_h)
 
-	// `style`'s bit of a window drawn in its parent [guess].
-	static constexpr uint32_t child = 0x2;
+	// `style`'s bits: open, drawn in its parent [guess] and made.
+	enum Style : uint32_t {
+		open_style = 0x1,
+		child = 0x2,
+		made = 0x4,
+	};
+	// `flags`' bit of a window that keeps the hover as it opens [guess].
+	static constexpr uint32_t keeps_hover = 0x2;
+	// `state`'s bits: being drawn, and opened once [guess].
+	enum State : uint32_t {
+		painting = 0x1,
+		opened = 0x2,
+	};
 
 	// The vtable's slots that the hand-written code calls, all thiscall.
 	enum Slot : uint32_t {
-		draw = 0x04,                   // (0): drawn [guess]
-		hide = 0x08,                   // ()
+		open = 0x04,                   // (how): window_open
+		close = 0x08,                  // (): window_close
 		released = 0x10,               // (): the input it held let go
+		paint = 0x58,                  // (): its own drawing
+		set_focus = 0xf0,              // (has): a control's, as it takes or loses the focus
+		closing = 0xf8,                // (): before it closes
+		opening = 0xfc,                // (): before it opens
 		run = 0x110,                   // (flags, a, 0): the modal loop, until the window closes; its result
-		refresh = 0x124,               // ()
+		end_modal = 0x114,             // (): window_end_modal
+		refresh = 0x124,               // (): window_refresh
+		focus = 0x130,                 // (control): window_focus
 		reset = 0x170,                 // (): before it is made anew
+	};
+	// window_open's `how`: without its paint, its fit to its area's size,
+	// or its register [guess].
+	enum Open : uint32_t {
+		no_paint = 0x1,
+		no_fit = 0x2,
+		no_register = 0x4,
 	};
 };
 
@@ -75,14 +150,16 @@ struct Window : View<Window, WindowLayout> {
 struct FormLayout {
 	embed<Window> window;              // 0x000
 	embed<Surface> surface;            // 0x274
-	uint8_t pad0[0x574 - 0x52c];
+	uint8_t pad0[0x570 - 0x52c];
+	uint32_t draw_hook;                // 0x570, thiscall, called before its paint as it is refreshed, or null
 };
 static_assert(offsetof(FormLayout, surface) == 0x274);
+static_assert(offsetof(FormLayout, draw_hook) == 0x570);
 static_assert(sizeof(FormLayout) == 0x574);
 
 struct Form : View<Form, FormLayout> {
 	using View::View;
-	CIV3_FIELDS(window, surface)
+	CIV3_FIELDS(window, surface, draw_hook)
 
 	static constexpr uint32_t surface_at = 0x274;
 };
@@ -169,6 +246,33 @@ struct Button : View<Button, ButtonLayout> {
 
 namespace ui {
 
+// The windows' shared state, which the window system keeps in ui_defaults
+// (docs/re/interface.md, "The window"), by its offsets there: the form
+// being refreshed; the windows that hold the input [guess: the pressed one
+// and the one that holds the mouse], the first told it was let go as it
+// closes; the windows under the mouse [guess], forgotten as one of them or
+// a window that holds them closes; and the modal windows' stack (its
+// count, and its top's window and its other value [guess]), whose windows
+// and other values are modal_windows and modal_others.
+namespace window_state {
+constexpr uint32_t painting = 0x64;
+constexpr uint32_t input = 0x68, input2 = 0x6c;
+constexpr uint32_t hovered = 0x78, hovered2 = 0x7c;
+constexpr uint32_t modal_other = 0x88, modal_window = 0x8c, modal_count = 0x90;
+} // namespace window_state
+
+// The window's methods (civ3/ui/window.cpp): its open (its slot 4), which
+// shows it with `how` (Window::Open) where it is made and not open; its
+// close (slot 8); its leaving the modal windows' stack (slot 0x114); a
+// form's refresh (slot 0x124), its paint where it is shown and not being
+// drawn; and the focus moved to `control` (slot 0x130) where its list of
+// controls has it.
+void window_open(rc::Cpu& c, Window self, uint32_t how);
+void window_close(rc::Cpu& c, Window self);
+void window_end_modal(rc::Cpu& c, Window self);
+void window_refresh(rc::Cpu& c, Form self);
+void window_focus(rc::Cpu& c, Window self, uint32_t control);
+
 // What Steam's getters of a form and of the screen give, which GOG's
 // compiler inlines: the form's surface's width and height (its jgl
 // surface's slots 0xd8 and 0xdc, 0 without one), and the screen's (jgl's
@@ -209,6 +313,11 @@ int32_t button_set_tooltip(rc::Cpu& c, Button self, gaddr<const char> text);
 } // namespace ui
 } // namespace civ3
 
+CIV3_NATIVE(thiscall, civ3::ui::window_open, window_open);
+CIV3_NATIVE(thiscall, civ3::ui::window_close, window_close);
+CIV3_NATIVE(thiscall, civ3::ui::window_end_modal, window_end_modal);
+CIV3_NATIVE(thiscall, civ3::ui::window_refresh, window_refresh);
+CIV3_NATIVE(thiscall, civ3::ui::window_focus, window_focus);
 CIV3_NATIVE(thiscall, civ3::ui::button_construct, button_construct);
 CIV3_NATIVE(thiscall, civ3::ui::button_create, button_create);
 CIV3_NATIVE(thiscall, civ3::ui::button_set_tooltip, button_set_tooltip);

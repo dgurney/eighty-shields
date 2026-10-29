@@ -1193,7 +1193,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "scenario_list.cpp"),
         ("if (strcasecmp(path.c_str(), latest.c_str()) == 0)", "if (path == latest)", 1))),
     ("scenario_screen_list", "selects the first file of no rows", planted_source(
-        os.path.join("game", "scenario_list.cpp"), ("else if (box.base().count() > 0)", "else", 1))),
+        os.path.join("game", "scenario_list.cpp"), ("else if (box.base().rows().count() > 0)", "else", 1))),
     ("scenario_screen_choose", "gives the path no folder of its game", planted_source(
         os.path.join("game", "scenario_list.cpp"),
         ("root(c, depth, item.tag()) + folder(c, screen)", "folder(c, screen)", 1))),

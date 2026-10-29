@@ -18,7 +18,7 @@ struct PopupLayout {
 	uint8_t pad0[0x590 - 0x575];
 	// The window the popup is shown in, or null for one of its own: the
 	// popup's defaults' (popup_owner), which a popup without a window of
-	// its own cannot keep (cursor_busy) [guess: the advisors' screen].
+	// its own cannot keep (window_shown) [guess: the advisors' screen].
 	uint32_t owner;                      // 0x0590
 	int32_t owner_x;                   // 0x0594
 	int32_t owner_y;                   // 0x0598

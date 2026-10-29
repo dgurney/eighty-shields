@@ -32,7 +32,7 @@
 
 CIV3_RECOMPILED(game_setup_is_playable);
 CIV3_RECOMPILED(count_bits);
-CIV3_RECOMPILED(cursor_busy);
+CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_RECOMPILED(error_message);
 CIV3_RECOMPILED(map_largest_adjacent_sea);
@@ -561,7 +561,7 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 
 	if (started) {
 		Field<uint8_t> busy{c.mem, globals::cursor_busy_flag};
-		if (busy || method_at(c, depth, civ3_cursor_busy, globals::cursor_object) != 0) {
+		if (busy || method_at(c, depth, civ3_window_shown, globals::cursor_object) != 0) {
 			import_at(c, depth, imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
 			busy = 0;
 		}

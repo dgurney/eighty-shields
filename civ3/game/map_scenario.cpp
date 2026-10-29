@@ -30,7 +30,7 @@
 
 CIV3_RECOMPILED(biq_city_has_building);
 CIV3_RECOMPILED(city_recompute_cultural_level);
-CIV3_RECOMPILED(cursor_busy);
+CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_RECOMPILED(game_resize_continents);
 CIV3_RECOMPILED(game_wonder_built);
@@ -176,7 +176,7 @@ struct BusyCursor {
 	void end() {
 		if (started) {
 			Field<uint8_t> busy{c.mem, globals::cursor_busy_flag};
-			if (busy || civ3::method_at(c, depth, civ3_cursor_busy, globals::cursor_object) != 0) {
+			if (busy || civ3::method_at(c, depth, civ3_window_shown, globals::cursor_object) != 0) {
 				civ3::import_at(c, depth, civ3::imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
 				busy = 0;
 			}

@@ -21,7 +21,7 @@
 #include "civ3/game/new_game.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(cursor_busy);
+CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_RECOMPILED(game_resize_continents);
 CIV3_RECOMPILED(map_refresh_tile);
@@ -309,7 +309,7 @@ void generate_world(Cpu& c, Map map, int32_t seed, int32_t seafaring) {
 	progress(c, depth, map);
 	if (started) {
 		Field<uint8_t> busy{c.mem, globals::cursor_busy_flag};
-		if (busy || method_at(c, depth, civ3_cursor_busy, globals::cursor_object) != 0) {
+		if (busy || method_at(c, depth, civ3_window_shown, globals::cursor_object) != 0) {
 			import_at(c, depth, imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
 			busy = 0;
 		}
