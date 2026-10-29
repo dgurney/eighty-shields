@@ -20,6 +20,11 @@ inline constexpr uint32_t turns = off(0x374, 0x370);            // "turns"
 inline constexpr uint32_t ok = off(0x378, 0x374);               // "OK"
 inline constexpr uint32_t cancel = off(0x37c, 0x378);           // "Cancel"
 inline constexpr uint32_t gold = off(0x57c, 0x578);             // "gold"
+// The United Nations' ballot ("Abstain") and its results' "abstains" and
+// "votes for".
+inline constexpr uint32_t abstain = off(0x584, 0x580);
+inline constexpr uint32_t abstains = off(0x588, 0x584);
+inline constexpr uint32_t votes_for = off(0x58c, 0x588);
 inline constexpr uint32_t no_city = off(0x7f0, 0x7ec);          // "no city"
 inline constexpr uint32_t colony = off(0xad0, 0xacc);           // "Colony"
 // The progress of a scenario's and a new game's set-up.

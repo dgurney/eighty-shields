@@ -56,7 +56,6 @@ CIV3_RECOMPILED(player_ai_tech_value);
 CIV3_RECOMPILED(flavors_affinity);
 CIV3_RECOMPILED(count_bits);
 CIV3_RECOMPILED(mp_send_end_deal_item);
-CIV3_RECOMPILED(game_setup_has_alliances);
 
 namespace {
 
@@ -1246,7 +1245,7 @@ void propose_treaties(Cpu& c, Player p, int32_t q) {
 void make_alliance_peace(Cpu& c, Player p, int32_t q) {
 	constexpr uint32_t depth = alliance_peace_depth;
 	const TripleList deal = new_list(c, c.esp - alliance_peace_deal_at);
-	if (!static_cast<uint8_t>(method_at(c, alliance_peace_check_depth, civ3_game_setup_has_alliances, globals::game_setup)))
+	if (!direct_at<biq::game_setup::has_alliances>(c, alliance_peace_check_depth, biq::GameSetup{c.mem, globals::game_setup}))
 		return clear(c, depth, deal);
 	const auto alliance = [&](int32_t race) {
 		return direct_at<biq::game_setup::civ_alliance>(c, depth, biq::GameSetup{c.mem, globals::game_setup}, race);

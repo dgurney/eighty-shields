@@ -272,9 +272,9 @@ colony_list = { steam = 0x00a75650, gog = 0x00a52e50, size = 0x18 }
 scenario_old_format = { steam = 0x009e68a8, gog = 0x009c40a8, size = 4 }
 # The players' (civ3/game/player.cpp, docs/re/players.md): the 32 players,
 # 0x20e4 bytes each, which the tester keeps in one piece, apart, with the
-# 0x160c bytes after them (the loops over them end at a field of a 33rd:
-# 0x48 at most, and 0x1608 in a city's change of owner; leader_titles is
-# among those bytes);
+# 0x183c bytes after them (the loops over them end at a field of a 33rd:
+# 0x48 at most, 0x1608 in a city's change of owner and 0x183c, its
+# culture, in the victory check's; leader_titles is among those bytes);
 # the vtables of the class, its base, the culture, the two kinds of
 # espionage, the ring and the hash table, which the code only stores (no
 # size: they would overlap the strings' places in the tester); the FOURCCs'
@@ -282,7 +282,7 @@ scenario_old_format = { steam = 0x009e68a8, gog = 0x009c40a8, size = 4 }
 # tester's names: the counts of base unit types (0x874), BLDG, GOOD and PRTO
 # records, the BIQ's version (0x8d8 and 0x8dc) and the RULE section's
 # spaceship_part_count (0x3da0, 10 in Conquests).
-players = { steam = 0x00a75698, gog = 0x00a52e98, size = 0x4328c, apart = true }
+players = { steam = 0x00a75698, gog = 0x00a52e98, size = 0x434bc, apart = true }
 # The first player's at_war, from which the tile's has_road_for indexes the
 # players' (the tester relocates it apart from `players`).
 players_at_war = { steam = 0x00a763c8, gog = 0x00a53bc8, size = 0x20 }
@@ -535,6 +535,23 @@ popup_base_vtable = { steam = 0x00683298, gog = 0x00666240 }
 popup_part_base_vtable = { steam = 0x00683284, gog = 0x0066622c }
 arena_object_vtable = { steam = 0x00682428, gog = 0x006653c8 }
 popup_13a8_vtable = { steam = 0x006824bc, gog = 0x0066544c }
+# And those that the victory check's and the hotseat vote's inline
+# destructors store (civ3/game/victory.cpp): the popup's member at 0x1468's,
+# its virtual bases', and those of its part at 0x14c8; the vtables of a
+# list's base and its virtual base, and of the base of name_list_vtable's
+# virtual base; and a button's and its part's.
+popup_1468_vtable = { steam = 0x00683acc, gog = 0x00666a78 }
+popup_1468_vbase_vtable = { steam = 0x0068395c, gog = 0x00666908 }
+popup_1468_vbase_part_vtable = { steam = 0x00683948, gog = 0x006668f4 }
+popup_1468_vbase2_vtable = { steam = 0x0068393c, gog = 0x006668e8 }
+popup_14c8_vbase_vtable = { steam = 0x006837cc, gog = 0x00666778 }
+popup_14c8_vbase_part_vtable = { steam = 0x006837b8, gog = 0x00666764 }
+popup_14c8_vbase2_vtable = { steam = 0x006837ac, gog = 0x00666758 }
+name_list_vbase_vtable = { steam = 0x00683278, gog = 0x00666220 }
+name_list_base_vtable = { steam = 0x00682420, gog = 0x006653c0 }
+name_list_base_vbase_vtable = { steam = 0x0068241c, gog = 0x006653bc }
+button_vtable = { steam = 0x00682728, gog = 0x006656c0 }
+button_part_vtable = { steam = 0x00682714, gog = 0x006656a8 }
 # The first player's treaties and the last field of its relations with
 # player 0, from which the path search's movement cost indexes the players'
 # by player and other (relations by 0x4c bytes; no size, as the first
@@ -944,6 +961,24 @@ game_setup_auto_place_kings = { steam = 0x009e68ec, gog = 0x009c40ec, size = 4 }
 float_minus_1 = { steam = 0x0068864c, gog = 0x0066b54c, size = 4 }
 back_to_menu = { steam = 0x00a4abe0, gog = 0x00a283dc, size = 1 }
 quit_game = { steam = 0x00ce60f4, gog = 0x00cc37bc, size = 4 }
+# The victory check's (civ3/game/victory.cpp): the turn of the United
+# Nations' last countdown in a network game, whether the turn limit's
+# warning has come, and what the popups of a list of players set while
+# they are shown [guess: the list's kind]; the script's keys of the United
+# Nations' election, its ballot, results and no winner, of the question
+# whether to play on and of the turn limit's warning; and the results'
+# strings before a leader's name and after a vote.
+un_last_turn = { steam = 0x00a4abe4, gog = 0x00a283e0, size = 4 }
+turn_limit_warned = { steam = 0x00a4abe1, gog = 0x00a283dd, size = 1 }
+popup_player_list = { steam = 0x009d765c, gog = 0x009b4e60, size = 4 }
+str_diplo_victory_vote_option = { steam = 0x006a1b74, gog = 0x00684b80, size = 23 }
+str_diplo_victory_vote = { steam = 0x006a1d94, gog = 0x00684da4, size = 17 }
+str_diplo_victory_vote_results = { steam = 0x006a1dc8, gog = 0x00684dd8, size = 24 }
+str_no_diplo_victory = { steam = 0x006a1db4, gog = 0x00684dc4, size = 15 }
+str_game_over_man = { steam = 0x006a1da8, gog = 0x00684db8, size = 12 }
+str_retire_warning = { steam = 0x0074667c, gog = 0x00729684, size = 14 }
+str_caret = { steam = 0x006a1dc4, gog = 0x00684dd4, size = 2 }
+str_period_spaces = { steam = 0x006a0fec, gog = 0x00683fec, size = 4 }
 # The network game's players' records, one per player from the barbarians'
 # slot on (0x644 bytes in Steam, 0x63c in GOG): the custom leader's texts
 # (0x0, 0x104, 0x208, 0x30c, 0x410), gender (0x514), civilization (0x628),
@@ -9005,14 +9040,108 @@ steam = 0x0050fd30
 gog = 0x00505f40
 recompiled = true
 
+# The victory conditions (civ3/game/victory.cpp, docs/re/players.md, "What
+# ends a game", #232), in a production phase's world: the check after each
+# turn, whose kinds the game's rules and end kind pick, with its popups'
+# answers and an AI's acceptance of the United Nations' election from the
+# stubs' queue; the hotseat vote; an AI's acceptance and vote; and whether
+# the scenario has alliances.
 [game_check_victory]
 steam = 0x004fad70
 gog = 0x004f1b60
-recompiled = true
+args = ["bool"]
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x24" = "one-of:0,0x1,0x2,0x4,0x8,0x10,0x10000,0x26000,0x10015,0x3601f", "game+0x48" = "one-of:0xffffffff,0xffffffff,0xffffffff,0,5", "game+0x50" = "one-of:0,0,1,10", "game+0x339" = "one-of:0,0,0,1", game_setup_alliance_victory_type = "one-of:0,1,1", turn_limit_warned = "bool", quit_game = "one-of:0,0,0,1" }
+returns = "al"
+precision = [24, 53, 64]
+level = "native"
 
 [game_united_nations_vote]
 steam = 0x004ffc10
 gog = 0x004f6810
+args = ["one-of:1,2,3,0"]
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x338" = "one-of:0,1,1", "game+0x339" = "one-of:0,1,1,1", "game+0x48" = "one-of:0xffffffff,0xffffffff,0xffffffff,3" }
+returns = "none"
+level = "native"
+
+[player_accepts_un_election]
+steam = 0x00443920
+gog = 0x00441b40
+args = ["ecx=phase-negotiator"]
+globals = { map = "map-world", "game+0x68" = "one-of:0xf,0x7,0x3,0xb,0xd,0xe,0x9,0x1" }
+returns = "al"
+level = "native"
+
+[player_un_vote]
+steam = 0x00443990
+gog = 0x00441bb0
+args = ["ecx=phase-negotiator", "pointer:0x20", "pointer:0x80"]
+globals = { map = "map-world", "game+0x68" = "one-of:0xf,0x7,0x3,0xb,0xd,0xe,0x9,0x1", flavor_relation_type = "one-of:0,1,2,3,4", flavor_relation_portion = "one-of:0x3f666666,0x3f800000,0x3e99999a" }
+returns = "none"
+level = "native"
+
+[main_screen_victory_movie]
+steam = 0x004eafc0
+gog = 0x004e2820
+recompiled = true
+
+[mp_un_election]
+steam = 0x00470c20
+gog = 0x0046e3c0
+recompiled = true
+
+[mp_request_end]
+steam = 0x00478d40
+gog = 0x00475ec0
+recompiled = true
+
+# The parts of a popup's destructor that the victory check and the hotseat
+# vote inline: the clear of a list (name_list_vtable's) and its base's
+# destructor (of the list's address + 0x1c), the destructors of a button
+# and its base, and those of the parts of the popup's member at 0x1468, by
+# their offsets in the popup.
+[name_list_clear]
+steam = 0x00401df0
+gog = 0x004015d0
+recompiled = true
+
+[name_list_base_destruct]
+steam = 0x004010e0
+gog = 0x004010a0
+recompiled = true
+
+[button_destruct_members]
+steam = 0x00623e00
+gog = 0x0060a030
+recompiled = true
+
+[button_base_destruct]
+steam = 0x00625230
+gog = 0x0060aee0
+recompiled = true
+
+[popup_1670_destruct]
+steam = 0x00642f10
+gog = 0x0061f540
+recompiled = true
+
+[popup_15e8_destruct]
+steam = 0x00632450
+gog = 0x00614630
+recompiled = true
+
+[popup_150c_destruct]
+steam = 0x00640cc0
+gog = 0x0061df10
+recompiled = true
+
+[popup_14c8_destruct]
+steam = 0x0063e8d0
+gog = 0x0061c8d0
+recompiled = true
+
+[popup_14cc_destruct]
+steam = 0x006347f0
+gog = 0x00615e20
 recompiled = true
 
 [main_screen_end_human_turn]
@@ -13312,7 +13441,9 @@ recompiled = true
 [game_setup_has_alliances]
 steam = 0x005f1c30
 gog = 0x005e2420
-recompiled = true
+args = ["ecx=query-game-setup"]
+returns = "al"
+level = "native"
 
 [player_ai_add_gold]
 steam = 0x0043c180

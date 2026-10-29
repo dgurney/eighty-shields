@@ -1921,6 +1921,139 @@ hotseat vote (0x004ffc10) is not reached, as a hotseat game can't start
 (#89), nor are the network game's endings (0x0047c3a0, 0x00470c20,
 0x00478d40).
 
+## The victory check
+
+The check and the United Nations' election are in `civ3/game/victory.cpp`
+(#232), `native`, the same code in both releases (the two compilers differ
+in registers and in GOG's copies of the results' strings as words and
+dwords where Steam inlines `strcat`):
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `victory::check(from_network)` | 0x004fad70 / 0x004f1b60, cdecl, a byte, returns al | the victory check, below |
+| `victory::hotseat_vote(player)` | 0x004ffc10 / 0x004f6810, cdecl | the United Nations' vote of a hotseat game, below |
+| `victory::accepts_election()` | 0x00443920 / 0x00441b40, thiscall on a player, returns al | whether an AI that owns the United Nations calls the election: a count from 1, plus each other player in the game (`player_bits` by its `id`, the index compared with the AI's `id`) whose `mood_toward(id, 1)` is 0, above `(count_bits(player_bits) - 1) / 2` (signed) |
+| `victory::vote(candidates, votes)` | 0x00443990 / 0x00441bb0, thiscall on a player, `ret 8` | an AI's vote: itself where it is a candidate, else of the candidates in the game the one of the lowest `attitude_toward(q, 1)` (slot 0x84), below 0 (from 0 and none, the first of equals), else 0, to abstain; written to `votes[id]` |
+| `biq::game_setup::has_alliances()` | 0x005f1c30 / 0x005e2420, thiscall on the GAME, returns al | whether an entry of `civ_alliances` (of `playable_civ_count`) is not 0 |
+
+The check (each step only while `end_kind` is -1, but where said):
+
+1. In a network game (`is_multiplayer`) whose vote of the United Nations
+   is under way (`mp_object+0x213f`) it returns false, unless
+   `from_network`: the network's own call (0x0047d6f0, once it sets
+   `mp_object+0x216b`, the end agreed), which goes on. `quit_game` set,
+   true; a kind already set, false.
+2. Land and population: each tile that is land or a lake (`is_water`, slot
+   0x8c, else terrain type 0xb by slot 0xc8) counts for its territory's
+   owner (slot 0x98, a byte), and each city's citizens (city+0x138) for its
+   owner, in two arrays of 32 on the frame and their totals.
+3. Victory points (rules 0x26000): with alliances (`has_alliances` and
+   the GAME's `alliance_victory_type`) each alliance's sum of its members'
+   `victory_points[0]` at `victory_point_limit` or more wins, alliances 1
+   to 4 in order; then each player from 0 to 31 not in an alliance (or not
+   in the game, whose points count too) at the limit wins, the later pass
+   taking the place of the alliances' winner.
+4. Conquest (0x8): `count_bits(player_bits) - 1 == 1` (the barbarians'
+   bit and one more) is won by the first player in the game from 1; else
+   where the scenario has alliances (without the victory type), every
+   player in the game in one alliance, not 0, wins it for the screen
+   player where its bit is in the game (`players_id` of the index), else
+   for the alliance's last player.
+5. Space race (0x2): the first player in the game whose
+   `spaceship_parts[j]` (a word, signed) reaches the RULE's
+   `spaceship_parts[j]` for each of `spaceship_part_count` (none where the
+   count is 0).
+6. Wonders (0x10000): every BLDG record with characteristic bit 2 built
+   (`game_wonder_built`'s al, and'ed): the highest of each alliance's sum,
+   then of each other player's, by victory points with 0x26000, else by
+   score, from 0, strictly above (`fcom`'s C0 and C3 clear, which a NaN
+   never passes), stored as a float. An alliance's sum of scores is
+   `_ftol(sum + score)` per member on the x87 (`fld score; fild sum; fadd`,
+   so the precision control rounds it). The winner 0 where no one is above
+   0.
+7. Domination (0x1): an alliance's land and citizens above
+   `percent × total / 100` (signed, the percentages `unknown_340[3]` and
+   `[4]`, after a 32-bit product), won for the screen player where its race
+   is in that alliance, else its first member; else a player's alone.
+8. Culture (0x10): the first city of the list whose culture of its owner
+   (city+0x140) reaches `unknown_340[1]` wins for its owner. Else an
+   alliance's culture (player+0x183c) at `culture_to_win` and above twice
+   every other alliance's (`sum > mine / 2`, signed) wins for its screen
+   or first member; and then, whether or not it did, a player's alone the
+   same way against every other player in the game.
+9. The United Nations (0x4; not while a network vote is under way): the
+   candidates (a byte per player on the frame, and `un_candidates`, which
+   nothing here clears) are the players in the game with the wonder of
+   flag 0x2000 (`count_wonders_with_flag`; the last of them owns it) or
+   with more than a quarter of the land or of the citizens (signed
+   division). Without an owner nothing happens; while `un_countdown` is
+   above 0 it counts down (in a network game once a turn, by
+   `un_last_turn`, 0x00a4abe4 / 0x00a283e0). At 0 it is 10 again and the
+   owner calls the election: an AI by `accepts_election`; a person on the
+   screen by the popup DIPLOVICTORYVOTEOPTION's first answer, or in a
+   network game the host is asked (`mp_object+0x2064` = 0x200, the four
+   after it -1, the vote under way); another person only outside network
+   and hotseat games. `un_accepted` and `un_owner` keep it; a hotseat game
+   goes to its vote (below) instead. In a network game an AI's election is
+   the host's to send (0x00470c20). Else the vote: where one candidate is
+   alone the most populous other player in the game is one too; each
+   player in the game votes, an AI by `vote`, the person on the screen on
+   the popup DIPLOVICTORYVOTE ("Abstain" or a candidate's leader, kept in
+   `un_votes`, with `un_voted` set and 0x009d765c / 0x009b4e60 at 6 while
+   it shows); the results (DIPLOVICTORYVOTERESULTS, a line per player in
+   the game, "^leader abstains.  " or "^leader votes for leader.  ") are
+   shown, and the first candidate with more votes than `(count_bits - 1) /
+   2` wins; none, NODIPLOVICTORY.
+10. The turn limit's warning: once (0x00a4abe1 / 0x00a283dd, cleared at
+    the end) at `turn_limit - 20`, RETIREWARNING with the limit's date.
+11. The turn limit (`turn == turn_limit`), or in a network game a time
+    limit (`time_limit`, not 0) that `mp_object+0x24` has reached: it adds
+    `timeGetTime()` less its last reading (`+0x2078`, where not 0) while
+    not stopped (`+0x213d`). A network game whose end is not agreed asks
+    the host (0x00478d40) and goes on. Else kind 5: with alliances their
+    sums (victory points with 0x26000, else scores as for wonders); then
+    each other player's score, strictly above the best, and victory
+    points: the most above 0 win, and where several share them (a mask of
+    their indices), the highest score among them, from 0.0, the earlier of
+    equals (Steam's test of `fcom` takes a NaN score too, GOG's not; a
+    score, an average of integers, is never one); without victory points
+    the highest score.
+12. A kind set: for a space race won by the screen player outside a
+    network game, the spaceship's screen (`spaceship_screen_update(1)`)
+    and the victory movie (0x004eafc0 on the main screen); `mp_close` in a
+    network game; `game_end(kind, winner)`. Then a network game, or one
+    that was at the check's start, ends (`back_to_menu`, `quit_game`,
+    true); else the popup GAMEOVERMAN asks, and its first answer does the
+    same, the other plays on (false).
+
+The hotseat vote: a person in the game (by `human_players`) whose election
+`un_accepted` called in a hotseat game, and who has not voted
+(`un_voted`), votes on the ballot as above if it is the screen player,
+its choice added to its `un_votes` entry. Once as many entries of
+`un_voted` (all 32) are set as there are people in the game, the AIs vote
+on copies of `un_candidates` and `un_votes`, the results are shown and
+counted as in the check, and a winner ends the game with the question
+whether to play on.
+
+The popups live on the check's frame (the United Nations' 0x26c0 below the
+entry esp, the question to play on 0x4d74, the warning's date 0x4ef4, the
+candidates 0x4f14 and votes 0x4e74; the hotseat vote's 0x4d74, 0x26c0,
+0x4e14 and 0x4df4), whose addresses go to their methods. Their
+destructors (`popup_destruct`, 0x00427180) are inlined in four ways, whose
+calls the hand-written code makes in the same order: the election's
+question calls it; the vote's calls the member at 0x1468's destructor
+and the lists'; the question to play on inlines that member too, with its
+virtual bases' vtables and its parts' destructors (0x00642f10, 0x00632450,
+0x00640cc0, 0x0063e8d0, 0x006347f0, named by their offsets in the popup;
+its first call, Steam's 0x0060a9a0, does nothing, GOG's linker folded it
+with `debug_trace`, and is left out), and each list's two steps, whose
+clear (0x00401df0) it calls in some and inlines in others; the hotseat
+vote's call the base's destructor of a list (0x004010e0) instead. Each
+golden session of "What ends a game" runs the check every turn, and the
+unvote session the election with an AI's acceptance and votes and the
+person's ballot; the hotseat vote has no session (#89), so the tester alone
+checks it.
+
 ## Open questions
 
 - The meaning of most of the diplomacy arrays, the relation's 19 fields,

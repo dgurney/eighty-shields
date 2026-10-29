@@ -28,6 +28,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/victory.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
@@ -65,8 +66,6 @@ CIV3_RECOMPILED(map_view_update);
 CIV3_RECOMPILED(player_ai_greet);
 CIV3_RECOMPILED(player_ai_propose);
 CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
-CIV3_RECOMPILED(game_check_victory);
-CIV3_RECOMPILED(game_united_nations_vote);
 CIV3_RECOMPILED(main_screen_end_human_turn);
 CIV3_RECOMPILED(popup_construct);
 CIV3_RECOMPILED(popup_part_construct);
@@ -571,8 +570,8 @@ void people_turns(rc::Cpu& c) {
 				call_at(c, depth, civ3_pump_messages);
 			}
 			if (game.is_offline_mp() && human(id_of(screen)) && in_game(id_of(screen))) {
-				call_at(c, depth, civ3_game_check_victory, {0});
-				call_at(c, depth, civ3_game_united_nations_vote, {u32(int32_t{screen})});
+				direct_at<victory::check>(c, depth, false);
+				direct_at<victory::hotseat_vote>(c, depth, int32_t{screen});
 			}
 		}
 		if (!human_turn) {
@@ -774,7 +773,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 				if (ended == -1 && game.end_kind() != -1) {
 					quit = 1;
 					back = 1;
-				} else if (static_cast<uint8_t>(call_at(c, depth, civ3_game_check_victory, {0}))) {
+				} else if (direct_at<victory::check>(c, depth, false)) {
 					break;
 				}
 				call_at(c, depth, civ3_pump_messages_idle);

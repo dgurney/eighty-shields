@@ -419,15 +419,19 @@ the names that only C3X gives (`docs/research/community-re.md`) are below.
 | `date` | 0x370 | Date | a DATE record |
 | `ticks_at_save` | 0x4ec | uint32 | `GetTickCount()` at the last load or save; not saved |
 | `end_kind` | 0x048 | int32 | the kind of the game's end, -1 before it: 0 to 8, `docs/re/players.md`, "What ends a game" (6 for retiring, 1 for the person's player destroyed, "A player's end") |
-| `winner` | 0x04c | int32 | a player's index that the end compares with the screen player's [likely: the winner's], `docs/re/exe-os.md`, 3.9; a player's end sets it to its killer, or the best score's |
+| `winner` | 0x04c | int32 | the index of the player who won, which the end compares with the screen player's (`docs/re/exe-os.md`, 3.9): the victory check's, `docs/re/players.md`, "The victory check"; a player's end sets it to its killer, or the best score's |
+| `un_countdown` | 0x050 | int32 | the turns to the United Nations' next election: the check sets it to 10 at an election and counts it down each turn while a player has the wonder (once a turn in a network game, `un_last_turn`); 0 at a new game |
+| `time_limit` | 0x264 | uint32 | a network game's time limit, in ms of the network object's clock (`mp_object+0x24`), 0 for none, which ends the game as the turn limit does; 0 from the constructor |
+| `victory_point_limit` | 0x268 | int32 | the victory points that win, 50000 from the constructor, the new-game setup's at a new game (a save with it lowered to 1, `saves/huns_victory_point_limit.SAV`, wins on victory points at the next turn) |
+| `un_owner` | 0x274 | int32 | the player whose United Nations called the last election; -1 from the constructor |
+| `un_voted` | 0x278 | uint8[32] | per player: a person has voted in the election, which the hotseat vote asks once of each |
+| `un_votes` | 0x298 | int32[32] | per player: a person's vote, the candidate's index or 0 to abstain (the AIs' are the check's own) |
+| `un_candidates` | 0x318 | uint8[32] | per player: a candidate of the election, which the check sets and nothing in it or the hotseat vote clears |
+| `un_accepted` | 0x338 | uint8 | the owner called the election (an AI's acceptance, a person's answer) |
 | `races` | 0x06c | uint32 | a bit per RACE record of a player in the game, which a player's end clears and a new start sets |
 
-Declared but not known: 0x030, 0x040 to 0x047, 0x050 to 0x053, 0x058, 0x060, 0x070 to
-0x13f, 0x144, 0x158, 0x15d to 0x263; at 0x268 a value the constructor sets
-to 50000, the game's victory point limit, the new-game setup's at a new game (a save with
-it lowered to 1, `saves/huns_victory_point_limit.SAV`, wins on victory points at the next turn); 0x274 (-1); per-player
-arrays at 0x278 (uint8[32]), 0x298 (int32[32]) and 0x318 (uint8[32]);
-0x338; eleven int32 at 0x340 to 0x368, the new-game setup's victory conditions
+Declared but not known: 0x030, 0x040 to 0x047, 0x058, 0x060, 0x070 to
+0x13f, 0x144, 0x158, 0x15d to 0x263; eleven int32 at 0x340 to 0x368, the new-game setup's victory conditions
 at a new game, in its order (1, 20000, 100000, 66, 66, 10, 10, 5, 100, 25 and 1000
 from the constructor, the keys' defaults: `docs/re/exe-os.md`, 4); 0x36c; the PLGI record at
 0x3e0 (`Plague`, 0x108 bytes: dwords at 0x1c, 0x20 and 0x24, and dates

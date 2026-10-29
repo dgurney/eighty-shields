@@ -198,7 +198,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 		g.difficulty() = ng.difficulty();
 		const int32_t limit = ng.turn_limit();
 		g.turn_limit() = limit < 1 ? 1 : limit > 1000 ? 1000 : limit;
-		g.unknown_268() = ng.victory_point_limit();
+		g.victory_point_limit() = ng.victory_point_limit();
 		for (uint32_t k = 0; k < 12; ++k)
 			rc::wr32(c.mem, g.addr + offsetof(Game::Layout, unknown_340) + 4 * k,
 			         rc::rd32(c.mem, ng.addr + offsetof(NewGame::Layout, cities_to_eliminate) + 4 * k));
@@ -366,7 +366,7 @@ void reset(Cpu& c) {
 	g.races() = 0;
 	g.end_kind() = -1;
 	g.winner() = -1;
-	g.unknown_050() = 0;
+	g.un_countdown() = 0;
 	g.turn() = 0;
 	g.unit_count() = 0;
 	g.city_count() = 0;

@@ -654,6 +654,13 @@ LIMITS = {"map_make_land": map_generation.LIMITS}
 # each edge weighing the 98 tiles around three ahead of it (map_rivers.py).
 LIMITS |= {name: map_rivers.LIMITS for name in ("map_make_rivers", "map_river_course", "map_river_fork")}
 TRAP_SHARE_REASONS = {
+    "game_check_victory": "a quarter of the states fault in the United Nations' election, which counts the wonders "
+                          "of each player in the game and asks the AIs' votes through their vtables, of random "
+                          "bytes beyond the production phase's player; the golden master's unvote session runs "
+                          "the election and its other sessions each ending",
+    "player_accepts_un_election": "it asks each other player in the game its mood through that player's vtable, "
+                                  "which the negotiator's world sets up for its own player alone; the golden "
+                                  "master's unvote session runs an AI's acceptance",
     "player_start": "a third of the states fault or run past the limits in what the reviewer's world leaves of "
                     "random bytes: the unit types that its start units and the RULE's name, whose chains of "
                     "upgrades it follows, and the players' arrays beyond those the world sets up; the golden "
@@ -2931,6 +2938,26 @@ for _steam, _gog, _name, _n, _this in SCENARIO_STUBS:
 # The generation's start locations take two flags as bytes, which slot
 # 0x74 pushes with what its registers held above them.
 GAME_STUBS["map_place_start_locations"] = dataclasses.replace(GAME_STUBS["map_place_start_locations"], bytes=(0, 3))
+
+# The victory check's and the hotseat vote's (civ3/game/victory.cpp, #232):
+# the victory movie, the network's election and its request of the game's
+# end, and the parts of the popups' destructors they inline, whose objects
+# the popups' stubs never built.
+VICTORY_STUBS = [(0x004EAFC0, 0x004E2820, "main_screen_victory_movie", 1),
+                 (0x00470C20, 0x0046E3C0, "mp_un_election", 0),
+                 (0x00478D40, 0x00475EC0, "mp_request_end", 0),
+                 (0x00401DF0, 0x004015D0, "name_list_clear", 0),
+                 (0x004010E0, 0x004010A0, "name_list_base_destruct", 0),
+                 (0x00623E00, 0x0060A030, "button_destruct_members", 0),
+                 (0x00625230, 0x0060AEE0, "button_base_destruct", 0),
+                 (0x00642F10, 0x0061F540, "popup_1670_destruct", 0),
+                 (0x00632450, 0x00614630, "popup_15e8_destruct", 0),
+                 (0x00640CC0, 0x0061DF10, "popup_150c_destruct", 0),
+                 (0x0063E8D0, 0x0061C8D0, "popup_14c8_destruct", 0),
+                 (0x006347F0, 0x00615E20, "popup_14cc_destruct", 0)]
+for _steam, _gog, _name, _n in VICTORY_STUBS:
+    STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
+    GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {4 * _n}" if _n else "ret",), this=True, game=True)
 
 
 # The generation's sequence and the new game (#226): the steps that slot

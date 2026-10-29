@@ -75,9 +75,9 @@ struct GameLayout {
 	int32_t colony_count;              // 0x03c, CLNY
 	int32_t unknown_040;               // 0x040, squared into the world's pollution [guess: nuclear attacks]
 	int32_t warming_level;             // 0x044, 0 to 3 by the world's pollution against its tiles (world::climate)
-	int32_t end_kind;                  // 0x048, the kind of the game's end, -1 before it; 1 a player destroyed, 6 retiring
-	int32_t winner;                    // 0x04c, the player the end compares with the screen player's [likely: the winner]
-	int32_t unknown_050;               // 0x050
+	int32_t end_kind;                  // 0x048, the kind of the game's end, -1 before it (Game::EndKind, docs/re/players.md, "What ends a game")
+	int32_t winner;                    // 0x04c, the player who won, whom the end compares with the screen player
+	int32_t un_countdown;              // 0x050, the turns to the United Nations' next election: from 10 down to 0
 	int32_t turn;                      // 0x054, from 0
 	int32_t unknown_058;               // 0x058
 	embed<Random> random;              // 0x05c, the game's random number generator
@@ -97,15 +97,15 @@ struct GameLayout {
 	int32_t unknown_158;               // 0x158, 0 from the constructor
 	uint8_t is_pbem;                   // 0x15c, a play-by-email game
 	uint8_t unknown_15d[0x264 - 0x15d]; // 0x15d
-	int32_t unknown_264;               // 0x264, 0 from the constructor
-	int32_t unknown_268;               // 0x268, the victory point limit, 50000 from the constructor
+	uint32_t time_limit;               // 0x264, a network game's time limit (mp_object's clock, in ms), 0 for none; 0 from the constructor
+	int32_t victory_point_limit;       // 0x268, 50000 from the constructor
 	int32_t turn_limit;                // 0x26c, 540 from the constructor
 	uint32_t play_time;                // 0x270, in ms, added to as each save starts
-	int32_t unknown_274;               // 0x274, -1 from the constructor
-	uint8_t unknown_278[32];           // 0x278, per player
-	int32_t unknown_298[32];           // 0x298, per player
-	uint8_t unknown_318[32];           // 0x318, per player
-	uint8_t unknown_338;               // 0x338
+	int32_t un_owner;                  // 0x274, the player whose United Nations calls the last election; -1 from the constructor
+	uint8_t un_voted[32];              // 0x278, per player: a person has cast its vote of the election in a hotseat game
+	int32_t un_votes[32];              // 0x298, per player: a person's vote, the candidate's index or 0 to abstain
+	uint8_t un_candidates[32];         // 0x318, per player: a candidate of the election
+	uint8_t un_accepted;               // 0x338, the owner has called the election
 	uint8_t is_offline_mp;             // 0x339, an offline (hotseat) multiplayer game
 	uint8_t unknown_33a[2];            // 0x33a, in the record, which nothing else writes
 	int32_t record_version;            // 0x33c, of the GAME record: 5 as written
@@ -140,7 +140,7 @@ static_assert(offsetof(GameLayout, unknown_040) == 0x040);
 static_assert(offsetof(GameLayout, warming_level) == 0x044);
 static_assert(offsetof(GameLayout, end_kind) == 0x048);
 static_assert(offsetof(GameLayout, winner) == 0x04c);
-static_assert(offsetof(GameLayout, unknown_050) == 0x050);
+static_assert(offsetof(GameLayout, un_countdown) == 0x050);
 static_assert(offsetof(GameLayout, turn) == 0x054);
 static_assert(offsetof(GameLayout, unknown_058) == 0x058);
 static_assert(offsetof(GameLayout, random) == 0x05c);
@@ -160,15 +160,15 @@ static_assert(offsetof(GameLayout, outpost_count) == 0x154);
 static_assert(offsetof(GameLayout, unknown_158) == 0x158);
 static_assert(offsetof(GameLayout, is_pbem) == 0x15c);
 static_assert(offsetof(GameLayout, unknown_15d) == 0x15d);
-static_assert(offsetof(GameLayout, unknown_264) == 0x264);
-static_assert(offsetof(GameLayout, unknown_268) == 0x268);
+static_assert(offsetof(GameLayout, time_limit) == 0x264);
+static_assert(offsetof(GameLayout, victory_point_limit) == 0x268);
 static_assert(offsetof(GameLayout, turn_limit) == 0x26c);
 static_assert(offsetof(GameLayout, play_time) == 0x270);
-static_assert(offsetof(GameLayout, unknown_274) == 0x274);
-static_assert(offsetof(GameLayout, unknown_278) == 0x278);
-static_assert(offsetof(GameLayout, unknown_298) == 0x298);
-static_assert(offsetof(GameLayout, unknown_318) == 0x318);
-static_assert(offsetof(GameLayout, unknown_338) == 0x338);
+static_assert(offsetof(GameLayout, un_owner) == 0x274);
+static_assert(offsetof(GameLayout, un_voted) == 0x278);
+static_assert(offsetof(GameLayout, un_votes) == 0x298);
+static_assert(offsetof(GameLayout, un_candidates) == 0x318);
+static_assert(offsetof(GameLayout, un_accepted) == 0x338);
 static_assert(offsetof(GameLayout, is_offline_mp) == 0x339);
 static_assert(offsetof(GameLayout, unknown_33a) == 0x33a);
 static_assert(offsetof(GameLayout, record_version) == 0x33c);
@@ -193,11 +193,11 @@ static_assert(sizeof(GameLayout) == 0x518);
 struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
-	            colony_count, unknown_040, warming_level, end_kind, winner, unknown_050, turn, unknown_058, random, unknown_060,
+	            colony_count, unknown_040, warming_level, end_kind, winner, un_countdown, turn, unknown_058, random, unknown_060,
 	            human_players, player_bits, races, unknown_070, players_by_rank, unknown_13c, continent_count, unknown_144,
 	            airbase_count, victory_location_count,
-	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, unknown_264, unknown_268,
-	            turn_limit, play_time, unknown_274, unknown_278, unknown_298, unknown_318, unknown_338,
+	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, time_limit, victory_point_limit,
+	            turn_limit, play_time, un_owner, un_voted, un_votes, un_candidates, un_accepted,
 	            is_offline_mp, unknown_33a, record_version, unknown_340, unknown_36c, date, plague,
 	            unknown_4e8, ticks_at_save, per_continent, per_tech_1, per_building_1, per_building_2,
 	            per_building_3, per_building_4, per_unit_type_1, per_unit_type_2, per_tech_2, unknown_514)
@@ -217,6 +217,20 @@ struct Game : View<Game, GameLayout> {
 	static constexpr uint32_t capital_governor = 1u << 20;
 	// The GAME record's version that the game writes.
 	static constexpr int32_t current_record_version = 5;
+	// end_kind's kinds (docs/re/players.md, "What ends a game"): a score
+	// is the turn limit's or a network game's time limit's.
+	enum EndKind : int32_t {
+		end_none = -1,
+		end_domination = 0,
+		end_conquest = 1,
+		end_culture = 2,
+		end_diplomatic = 3,
+		end_space_race = 4,
+		end_score = 5,
+		end_retirement = 6,
+		end_wonders = 7,
+		end_victory_points = 8,
+	};
 };
 
 inline Game the_game(const rc::Cpu& c) { return {c, globals::game}; }

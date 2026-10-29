@@ -164,6 +164,10 @@ namespace game_setup {
 // entry in civ_alliances, 0 for one that is not playable.
 int32_t civ_alliance(rc::Cpu& c, GameSetup g, int32_t civ);
 
+// Whether any playable civilization is in an alliance (an entry of
+// civ_alliances not 0).
+bool has_alliances(rc::Cpu& c, GameSetup g);
+
 // write(file): the record's length and fields (writer.h), as the reader
 // reads the newer format. Returns fseek's result.
 int32_t write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file);
@@ -326,5 +330,6 @@ int32_t write(rc::Cpu& c, Rules r, gaddr<CrtFile> file);
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::civ_alliance, biq_game_setup_civ_alliance);
+CIV3_NATIVE(thiscall, civ3::biq::game_setup::has_alliances, game_setup_has_alliances);
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::write, biq_game_setup_write);
 CIV3_NATIVE(thiscall, civ3::biq::rules::write, biq_rules_write);

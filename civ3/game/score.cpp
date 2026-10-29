@@ -14,7 +14,6 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(city_citizens_in_state);
-CIV3_RECOMPILED(game_setup_has_alliances);
 CIV3_RECOMPILED(replay_add);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
@@ -60,7 +59,7 @@ int32_t citizens_in(Cpu& c, City city, uint32_t mood) {
 // alliance_victory_type.
 // The calls go `depth` below the entry esp.
 bool alliance_victories(Cpu& c, uint32_t depth) {
-	return static_cast<uint8_t>(civ3::method_at(c, depth, civ3_game_setup_has_alliances, civ3::globals::game_setup)) &&
+	return civ3::direct_at<civ3::biq::game_setup::has_alliances>(c, depth, civ3::biq::GameSetup{c.mem, civ3::globals::game_setup}) &&
 	       Field<int32_t>(c.mem, civ3::globals::game_setup_alliance_victory_type) != 0;
 }
 
