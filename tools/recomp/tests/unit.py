@@ -560,9 +560,10 @@ class Overrides(unittest.TestCase):
     def test_dead_args_checked(self):
         # push 1; push 2; call HELPER, then `after`, and HELPER: `body`, a
         # cdecl function of two stack arguments with dead_args.
-        def check(after: bytes, body: bytes = b"\xc3", other: bytes = b"\xc3", taken: bool = False, tail: bool = False):
+        def check(after: bytes, body: bytes = b"\xc3", other: bytes = b"\xc3", taken: bool = False, tail: bool = False,
+                  mid: bytes = b"\xc3"):
             code = {TEXT: b"\x6a\x01\x6a\x02" + call(TEXT + 4, HELPER) + after, HELPER: body, OTHER: other,
-                    MID: jmp(MID, HELPER) if tail else b"\xc3", DATA + 0x20: struct.pack("<I", HELPER)}
+                    MID: jmp(MID, HELPER) if tail else mid, DATA + 0x20: struct.pack("<I", HELPER)}
             img = image(code)
             img.relocs = [DATA + 0x20] if taken else []
             prog = Program(img, metadata(functions=[{"entry": f"{va:x}"} for va in (HELPER, OTHER, MID)]))
@@ -587,7 +588,11 @@ class Overrides(unittest.TestCase):
         refused(f"{at}{TEXT + 9:08x} reads them", b"\x59\x59" + ret)
         # OTHER reads its argument only, but without one pushed that is theirs.
         refused(f"{at}{TEXT + 9:08x} calls code that may reach them", call(TEXT + 9, OTHER) + add_esp_8 + ret)
-        refused(f"{at}{TEXT + 9:08x} calls code that may reach them", call(TEXT + 9, MID) + add_esp_8 + ret)
+        # A recompiled function that addresses no stack arguments, then one
+        # that reads its first: mov eax, [esp+4]; ret.
+        check(call(TEXT + 9, MID) + add_esp_8 + ret)
+        refused(f"{at}{TEXT + 9:08x} calls code that may reach them", call(TEXT + 9, MID) + add_esp_8 + ret,
+                mid=b"\x8b\x44\x24\x04\xc3")
         # jz +0 first.
         refused(f"{at}{TEXT + 9:08x} branches before it pops them", b"\x74\x00" + add_esp_8 + ret)
         refused("pops its arguments", ret, body=b"\xc2\x08\x00")

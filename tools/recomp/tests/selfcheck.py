@@ -1220,7 +1220,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("tile_write_biq", "leaves the version as it was", planted_source(
         os.path.join("game", "biq", "map_records.cpp"), ("\tt.version() = Tile::current_version;\n", "", 1))),
     ("continent_write", "writes the tile count first", planted_source(
-        os.path.join("game", "biq", "map_records.cpp"), ("l.unknown_20(), l.tile_count()", "l.tile_count(), l.unknown_20()", 1))),
+        os.path.join("game", "biq", "map_records.cpp"), ("l.is_land(), l.tile_count()", "l.tile_count(), l.is_land()", 1))),
     ("biq_city_write", "writes the buildings without their count", planted_source(
         os.path.join("game", "biq", "map_objects.cpp"), ("r.owner_type(), r.building_count());", "r.owner_type());", 1))),
     ("biq_colony_write", "writes the coordinates' first only", planted_source(
