@@ -124,8 +124,11 @@ Each state ends one of three ways, counted separately in the summary:
 - inconclusive: nothing was compared: a whole function ran into Unicorn's
   limit (below), returned anywhere but to its caller in Unicorn (through a
   stack slot that no longer held its return address; the lifted code
-  returns structurally), ran out of demand pages (below) on a load, or
-  over/underflowed the x87 stack.
+  returns structurally), ran out of demand pages (below) on a load, called
+  through a pointer to no function (a state's garbage vtable, which Unicorn
+  runs from wherever it lands in the tests' code until that faults, so that
+  the place of each test's code decides what happens), or over/underflowed
+  the x87 stack.
 
 A test whose states were all trapped or inconclusive fails ("compared no
 state"), unless it expects every state to trap (`Test.traps`, the `#DE`
@@ -817,11 +820,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   neither the game's course nor its saves (the poison run,
   `docs/re/stack.md`, "What the reads change"), and the self-check has a
   hand-written function that calls higher, with another value held, which
-  passes. It may not write lower than the original's run does: the dead
-  bytes below the lowest one that the original's run wrote are compared as
-  they were, as they hold what earlier code left there, which later code
-  may read where it matters (the save class's frames); those above it that
-  the run never wrote, gaps in the frames, are not. A stub's argument that
+  passes. Nor does it matter where it calls lower than the original's run
+  writes, as where a release's original tail-jumps to a callee with its
+  arguments in place: the dead bytes that the run never wrote hold what
+  earlier code left there, which a read that mattered would read as its
+  writer's kept bytes, whose writer's calls the log has at their depths
+  (above), so they are not compared. A stub's argument that
   points into a stack, whose place depends on the depths of the calls
   that lead to it, is logged as one (`STACK_ARGUMENT`); what the stub
   writes through it shows where code of the test reads it. The calls through

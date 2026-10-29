@@ -550,8 +550,73 @@ popup_14c8_vbase2_vtable = { steam = 0x006837ac, gog = 0x00666758 }
 name_list_vbase_vtable = { steam = 0x00683278, gog = 0x00666220 }
 name_list_base_vtable = { steam = 0x00682420, gog = 0x006653c0 }
 name_list_base_vbase_vtable = { steam = 0x0068241c, gog = 0x006653bc }
-button_vtable = { steam = 0x00682728, gog = 0x006656c0 }
+button_vtable = { steam = 0x00682728, gog = 0x006656c0, size = 0x174 }
 button_part_vtable = { steam = 0x00682714, gog = 0x006656a8 }
+# The buttons' defaults (civ3/ui/button.cpp): the colours, three of each of
+# ten kinds, that the constructor gives a button; its text's three styles'
+# colours, shadows' colours and shadows' x and y offsets, and its three
+# fonts, which button_create sets; and the name its
+# constructor gives it [guess: of the sound of the mouse over it].
+button_colors = { steam = 0x00ccfcfc, gog = 0x00cad420, size = 0x78 }
+button_text_colors = { steam = 0x0074cf14, gog = 0x0072ffdc, size = 0xc }
+button_shadow_colors = { steam = 0x0074cf20, gog = 0x0072ffe8, size = 0xc }
+button_shadow_dx = { steam = 0x0074cf2c, gog = 0x0072fff4, size = 0xc }
+button_shadow_dy = { steam = 0x0074cf38, gog = 0x00730000, size = 0xc }
+button_fonts = { steam = 0x00ccfd80, gog = 0x00cad4a0, size = 0xc }
+str_mouseoverleft = { steam = 0x006a1100, gog = 0x00684100, size = 14 }
+# The popups' defaults (civ3/ui/popup.cpp), which popup_construct gives a
+# popup: of the exe's data, its owner's size, its texts' flags, its
+# text's styles and its buttons' styles and settings (popup_owner_size,
+# popup_text_flags and popup_defaults, at their offsets in it); of the settings that the game sets, the window of
+# its owner and its place, its window's style and parent, the texts of its
+# choices' states and their hook, its text's margins (the last two in the
+# other order), its fonts and its buttons' fonts, colours and last two
+# settings, and its member at 0x13a8's three values.
+popup_owner_size = { steam = 0x0074cfe0, gog = 0x00730144, size = 8 }
+popup_defaults = { steam = 0x0074cff4, gog = 0x00730158, size = 0x8c }
+popup_owner = { steam = 0x00cd07ac, gog = 0x00cadeb0, size = 0xc }
+popup_style = { steam = 0x00cd089c, gog = 0x00cadfa0 }
+popup_parent = { steam = 0x00cd08a0, gog = 0x00cadfa4 }
+popup_choices_shown = { steam = 0x00cd0560, gog = 0x00cadc68, size = 0x118 }
+popup_choices_hidden = { steam = 0x00cd0678, gog = 0x00cadd80, size = 0x118 }
+popup_choices_hook = { steam = 0x00cd07a0, gog = 0x00cadea4 }
+popup_text_margins = { steam = 0x00cd0854, gog = 0x00cadf58, size = 0x10 }
+popup_fonts = { steam = 0x00cd0864, gog = 0x00cadf68, size = 0x10 }
+popup_button_fonts = { steam = 0x00cd0874, gog = 0x00cadf78, size = 0xc }
+popup_button_settings = { steam = 0x00cd0880, gog = 0x00cadf84, size = 8 }
+popup_button_colors = { steam = 0x00cd07b8, gog = 0x00cadebc, size = 0x78 }
+popup_13dc = { steam = 0x00cd0888, gog = 0x00cadf8c, size = 0xc }
+# What popup_show reads and sets (civ3/ui/popup.cpp): the setting that
+# makes windows topmost [guess], the place of the choices' list, the texts
+# of the OK and Cancel buttons that the game sets and the built-in ones, the
+# popup being run and how many are, a value cleared when none is [guess],
+# the place of the last popup run, and the result of a cancelled one
+# without a Cancel button.
+window_topmost = { steam = 0x00ccebc4, gog = 0x00cac2f0 }
+popup_line_x = { steam = 0x00cd0790, gog = 0x00cade98 }
+popup_line_y = { steam = 0x00cd0794, gog = 0x00cade9c }
+popup_ok_label = { steam = 0x00cd084c, gog = 0x00cadf50 }
+popup_cancel_label = { steam = 0x00cd0850, gog = 0x00cadf54 }
+str_ok = { steam = 0x0068ea18, gog = 0x00730308, size = 3 }
+str_cancel = { steam = 0x0068ea10, gog = 0x00730300, size = 7 }
+popup_running = { steam = 0x00cd0848, gog = 0x00cadf4c }
+popup_depth = { steam = 0x00cd07a8, gog = 0x00cadeac }
+popup_depth_reset = { steam = 0x00cd07a4, gog = 0x00cadea8 }
+popup_last_place = { steam = 0x00cd0894, gog = 0x00cadf98, size = 8 }
+popup_cancelled = { steam = 0x0074cfdc, gog = 0x00730140 }
+# The advisors' heads that the game's popup form shows beside its text: a
+# sprite of 0x2c bytes for each advisor, era and mood [guess], by
+# ((advisor * 4 + era) * 4 + mood).
+advisor_sprites = { steam = 0x009d56a0, gog = 0x009b2ef8, size = 0x1080, apart = true }
+# The context menus' (civ3/ui/context_menu.cpp): the margin of an item's
+# text and the menu's border, the place of the item under the mouse
+# [guess], cleared as a menu opens, the menu that is open, and the window
+# that holds the input and the one [guess: the mouse's] beside it (at 0x68
+# in ui_defaults), which a menu of its own takes while no window does.
+menu_margin = { steam = 0x0074d0f0, gog = 0x0073031c }
+menu_border = { steam = 0x0074d114, gog = 0x00730340 }
+menu_hover = { steam = 0x00cd08e4, gog = 0x00cadfdc, size = 8 }
+menu_open = { steam = 0x00cd08f0, gog = 0x00cadfe8 }
 # The first player's treaties and the last field of its relations with
 # player 0, from which the path search's movement cost indexes the players'
 # by player and other (relations by 0x4c bytes; no size, as the first
@@ -804,10 +869,12 @@ save_minor = { steam = 0x00a553cc, gog = 0x00a32bc8 }
 # the arena's and operator new's messages.
 object_arena = { steam = 0x00ccd09c, gog = 0x00caa838 }
 temp_str = { steam = 0x00ccdb88, gog = 0x00cab2d8, size = 0x1000, apart = true }
-# The popup (C3X's get_popup_form's object) and its list of choices
+# The game's popup form, which get_popup_form returns (civ3/ui/popup.cpp);
+# the popup that select_transport shows and its list of choices
 # (PopupSelection, at 0x1468 in it), the path of the script its texts come
 # from (C3X's script_dot_txt_file_path), and the text of select_transport's
 # popup, whose choices it writes into temp_str from these strings.
+popup_form = { steam = 0x009d9d48, gog = 0x009b7550, size = 0x26b4, apart = true }
 popup = { steam = 0x00cc1448, gog = 0x00c9ebe8 }
 popup_choices = { steam = 0x00cc28b0, gog = 0x00ca0050 }
 script_path = { steam = 0x00cd0510, gog = 0x00cadc18 }
@@ -1506,7 +1573,7 @@ no_game_running = { steam = 0x00749260, gog = 0x0072c2c4 }
 font_table = { steam = 0x00b649e8, gog = 0x00b421d0, size = 0x1c }
 fonts = { steam = 0x00b64a04, gog = 0x00b421ec, size = 0x64 }
 font_14 = { steam = 0x00cd08dc, gog = 0x00cadfd4 }
-popup_text_flags = { steam = 0x0074cfec, gog = 0x00730150 }
+popup_text_flags = { steam = 0x0074cfec, gog = 0x00730150, size = 8 }
 text_back_color = { steam = 0x0074ced4, gog = 0x0072ff60 }
 text_colors = { steam = 0x00748e58, gog = 0x0072bec0, size = 0x2c }
 ui_defaults = { steam = 0x00ccfc10, gog = 0x00cad338, size = 0xa4 }
@@ -6178,20 +6245,8 @@ steam = 0x005c7880
 gog = 0x005b8e10
 recompiled = true
 
-[popup_set_text_key]
-steam = 0x0047ccc0
-gog = 0x00495840
-recompiled = true
 
-[popup_add_choice]
-steam = 0x00639ad0
-gog = 0x006193a0
-recompiled = true
 
-[popup_show]
-steam = 0x0062daf0
-gog = 0x00611530
-recompiled = true
 
 [map_distance_sum]
 steam = 0x0044c870
@@ -6742,10 +6797,6 @@ gog = 0x0061c620
 recompiled = true
 
 # the popup it constructs on its stack and its part, and their destructors.
-[popup_construct]
-steam = 0x0062b5a0
-gog = 0x0060f760
-recompiled = true
 
 [popup_part_construct]
 steam = 0x006180d0
@@ -6763,10 +6814,6 @@ gog = 0x00425a60
 recompiled = true
 
 # the game's popup (C3X's get_popup_form).
-[get_popup_form]
-steam = 0x004a6790
-gog = 0x0049fc50
-recompiled = true
 
 # a player's civilization's adjective and noun (C3X's).
 [player_civ_adjective]
@@ -6959,10 +7006,6 @@ gog = 0x005cf640
 recompiled = true
 
 # the popup's text of a network game.
-[popup_form_set_text]
-steam = 0x0047d220
-gog = 0x0047a430
-recompiled = true
 
 # a player's update after building a wonder [guess].
 [player_wonder_built]
@@ -9142,10 +9185,6 @@ steam = 0x00566250
 gog = 0x0055a340
 recompiled = true
 
-[popup_add_text]
-steam = 0x0062ce00
-gog = 0x00610b30
-recompiled = true
 
 [text_field_init]
 steam = 0x006438a0
@@ -13032,16 +13071,6 @@ steam = 0x0061f640
 gog = 0x00607260
 recompiled = true
 
-[button_create]
-steam = 0x00625450
-gog = 0x0060b050
-recompiled = true
-
-[button_set_tooltip]
-steam = 0x00625850
-gog = 0x0060b370
-recompiled = true
-
 [player_leader_name]
 steam = 0x00566180
 gog = 0x0055a270
@@ -14456,4 +14485,274 @@ recompiled = true
 [player_allocate_landmass_arrays]
 steam = 0x00573f90
 gog = 0x00567b90
+recompiled = true
+
+# The interface's buttons (civ3/ui/button.cpp, docs/re/interface.md, "The
+# button"): the constructor, the making of the window with its text, and
+# the tooltip. Steam's is compiled without optimisation; GOG's inlines the
+# engine's string copies and heap, the window's wrapper and the surface's
+# setters of its text styles. The control's constructor and the window's
+# making are the stubs'.
+[button_construct]
+steam = 0x00623c40
+gog = 0x00609f50
+args = ["ecx=pointer:0x6d4"]
+level = "native"
+
+[button_create]
+steam = 0x00625450
+gog = 0x0060b050
+args = ["ecx=object:0x6d4:thiscall0@0x170,thiscall1@0x4", "string-or-null", "int32", "int32", "int32", "int32", "int32",
+        "pointer-or-null", "one-of:0,1,0x100"]
+globals = { button_fonts = "ui-font" }
+level = "native"
+
+[button_set_tooltip]
+steam = 0x00625850
+gog = 0x0060b370
+args = ["ecx=button-tooltip", "string-or-null"]
+level = "native"
+
+[control_construct]
+steam = 0x00625040
+gog = 0x0060ad90
+recompiled = true
+
+[window_create]
+steam = 0x00618490
+gog = 0x00602030
+recompiled = true
+
+# The popup (civ3/ui/popup.cpp, docs/re/interface.md, "The popup"): the
+# game's popup form, the setters of its text and choices, and its
+# constructor. Steam's is compiled without optimisation; GOG's inlines its
+# getters and setters of one field, the name lists' constructors and its
+# text list's add. The popup's text slot is a callback; the choices' list is
+# a list box (kind 2) or one of the kinds of text lines, whose adds are the
+# stubs'; what the constructor calls of its members and the form are the
+# stubs' too.
+[get_popup_form]
+steam = 0x004a6790
+gog = 0x0049fc50
+keeps.registers = ["ecx[16:31]"]
+level = "native"
+
+[popup_set_text_key]
+steam = 0x0047ccc0
+gog = 0x00495840
+args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "int32", "int32", "int32"]
+level = "native"
+
+[popup_form_set_text]
+steam = 0x0047d220
+gog = 0x0047a430
+args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "int32", "int32", "int32", "int32"]
+level = "native"
+
+[popup_add_text]
+steam = 0x0062ce00
+gog = 0x00610b30
+args = ["ecx=popup-texts", "string-or-null", "bool"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+heap = 0x3000
+level = "native"
+
+[popup_add_choice]
+steam = 0x00639ad0
+gog = 0x006193a0
+args = ["ecx=popup-choices", "pointer", "int32"]
+level = "native"
+
+[popup_construct]
+steam = 0x0062b5a0
+gog = 0x0060f760
+args = ["ecx=popup-object"]
+globals = { popup_owner = "one-of:0,0,1", jgl = "object:thiscall0@0xa8", name_list_vbtable = "image" }
+heap = 0x3000
+level = "native"
+
+[name_list_add_first]
+steam = 0x0063d480
+gog = 0x0061b850
+recompiled = true
+
+[popup_5a4_construct]
+steam = 0x00607820
+gog = 0x005f7870
+recompiled = true
+
+[popup_choices_construct]
+steam = 0x00639800
+gog = 0x00619150
+recompiled = true
+
+[popup_set_choice_height]
+steam = 0x0062d0b0
+gog = 0x00610d20
+recompiled = true
+
+[popup_set_choice_spacing]
+steam = 0x0062d020
+gog = 0x00610cb0
+recompiled = true
+
+[popup_set_position]
+steam = 0x0062d140
+gog = 0x00610d90
+recompiled = true
+
+[choice_list_add]
+steam = 0x00627020
+gog = 0x0060c840
+recompiled = true
+
+# The context menu (civ3/ui/context_menu.cpp, docs/re/interface.md, "The
+# context menu"): its items, separators and opening. Steam's is compiled
+# without optimisation; GOG's inlines the getters of the form's and the
+# screen's sizes and the font's line height, the window's capture and
+# release of the input and the item's id. The menu (context-menu) has a
+# modal loop that chooses an item from the queue; the item's measure,
+# check and state, the window's resize, move and close and the owner's
+# choice and closing are the stubs'.
+[context_menu_add_item]
+steam = 0x0063b090
+gog = 0x00619e70
+args = ["ecx=context-menu", "int32", "menu-text", "bool", "one-of:0,0,1,2"]
+level = "native"
+
+[context_menu_add_separator]
+steam = 0x0063b480
+gog = 0x0061a160
+args = ["ecx=context-menu", "one-of:0xffffffff,7,0x1001"]
+level = "native"
+
+[context_menu_open]
+steam = 0x0063b9f0
+gog = 0x0061a480
+args = ["ecx=context-menu", "int32", "int32", "int32"]
+globals = { jgl = "object:thiscall0@0xa8,thiscall0@0xac", font_14 = "ui-font", menu_margin = "one-of:0,1,4", menu_border = "one-of:0,2,3", "ui_defaults+0x68" = "one-of:0,0,1" }
+level = "native"
+
+[context_menu_find]
+steam = 0x0063c6d0
+gog = 0x0061af00
+recompiled = true
+
+[context_menu_measure]
+steam = 0x0063c940
+gog = 0x0061b0c0
+recompiled = true
+
+[context_menu_check]
+steam = 0x0063b770
+gog = 0x0061a330
+recompiled = true
+
+[context_menu_set_state]
+steam = 0x0063b7e0
+gog = 0x0061a380
+recompiled = true
+
+[window_resize]
+steam = 0x00618a20
+gog = 0x00602450
+recompiled = true
+
+[window_move]
+steam = 0x0061c3e0
+gog = 0x00604dc0
+recompiled = true
+
+[menu_bar_choose]
+steam = 0x0064ff10
+gog = 0x0062c7c0
+recompiled = true
+
+[menu_bar_close]
+steam = 0x00650100
+gog = 0x0062c930
+recompiled = true
+
+# The popup's showing (civ3/ui/popup.cpp, docs/re/interface.md, "The
+# popup"). Steam's is compiled without optimisation; GOG's inlines the
+# getters of the form's and the screen's sizes, the name list's cursor, the
+# setters of the buttons' colours, fonts and settings, the choices' list's
+# getters and the colour white. The popup (popup-show) has its vtable's
+# slots, its buttons', its choices' list's bases' and its owner's as
+# callbacks, the buttons' list of names, its pictures and its texts; the
+# window's making and title, the choices' kind and values, the buttons'
+# text styles, a busy cursor's check and the text parameters are the
+# stubs'.
+[popup_show]
+steam = 0x0062daf0
+gog = 0x00611530
+args = ["ecx=popup-show", "one-of:0,0,0,1", "int32"]
+globals = { jgl = "object:thiscall0@0xa8,thiscall0@0xac,thiscall0@0xb4", button_fonts = "ui-font", button_vtable = "vtable:thiscall1@0x4,thiscall0@0x8,thiscall0@0x124,thiscall0@0x170", window_topmost = "one-of:0,1", "ui_defaults+0x8c" = "one-of:0,0,1", popup_running = "one-of:0,0,1", popup_depth = "one-of:0,1,5", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+heap = 0x8000
+level = "native"
+
+[window_set_title]
+steam = 0x0061c980
+gog = 0x00605290
+recompiled = true
+
+[popup_choices_set_kind]
+steam = 0x006399a0
+gog = 0x006192a0
+recompiled = true
+
+[popup_choices_value]
+steam = 0x006439b0
+gog = 0x0061fb80
+recompiled = true
+
+[button_set_text_style0]
+steam = 0x006255f0
+gog = 0x0060b1c0
+recompiled = true
+
+[button_set_text_style1]
+steam = 0x00625650
+gog = 0x0060b200
+recompiled = true
+
+[button_set_text_style2]
+steam = 0x006256b0
+gog = 0x0060b240
+recompiled = true
+
+# The game's popup form's slot can_show (civ3/ui/popup.cpp, docs/re/
+# interface.md, "The game's popup form"; C3X's
+# PopupForm_impl_begin_showing_popup), the same code in both releases but
+# for the compilers'. The form (game-popup) has its texts' list, its
+# choices' list's first base, its slot 0x184 and its head's slots as
+# callbacks; the network's check of open screens, the message log's add,
+# the sounds, the interface's colours and the sprite's drawing are the
+# stubs'.
+[popup_begin_showing]
+steam = 0x004a6080
+gog = 0x0049f5c0
+args = ["ecx=game-popup"]
+globals = { multiplayer_state = "enum:7", "game+0x20" = "one-of:0,0x20000000", jgl = "object:thiscall0@0xb4", screen_player = "one-of:0,1,7", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+heap = 0x3000
+level = "native"
+
+[screens_busy]
+steam = 0x0046e420
+gog = 0x0046bbf0
+recompiled = true
+
+[name_list_next]
+steam = 0x00402460
+gog = 0x004016c0
+recompiled = true
+
+[window_set_margin]
+steam = 0x0061e9b0
+gog = 0x00606a10
+recompiled = true
+
+[sprite_draw]
+steam = 0x006087e0
+gog = 0x005f82e0
 recompiled = true

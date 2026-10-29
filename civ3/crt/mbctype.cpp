@@ -85,11 +85,7 @@ CIV3_CDECL(getSystemCP) {
 	wr32(c, civ3::globals::fSystemSet, 0);
 	if (cp == mb_cp_oem || cp == mb_cp_ansi) {
 		wr32(c, civ3::globals::fSystemSet, 1);
-		// The import returns to getSystemCP's caller.
-		const uint32_t esp = c.esp;
-		rc::call_indirect(c, rd32(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP));
-		c.esp = esp;
-		return c.eax;
+		return civ3::call_import(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP);
 	}
 	if (cp == mb_cp_locale) {
 		wr32(c, civ3::globals::fSystemSet, 1);

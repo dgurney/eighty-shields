@@ -33,6 +33,8 @@ order and register arguments as "<register>=<kind>":
 - string: a NUL-terminated string in the data region, of random bytes
   (letters of both cases, so that bytes repeat, _, which is between them,
   and bytes from 0x80 up, which the CRT compares as unsigned);
+- string-or-null: a string as above, or null in an edge state and an
+  eighth of the others;
 - similar-string: a string like the previous one: equal, shorter, longer, or
   with one byte changed (now and then only its case, across 0x80, or a
   letter to one of the bytes between the upper and lower case letters,
@@ -428,6 +430,9 @@ order and register arguments as "<register>=<kind>":
   hof-players (players) and hof-player (screen_player), the players'
   fields and the screen player; none of them with an allocation or
   TlsSetValue failing, which the game would crash on;
+- the interface (ui.py): popup-texts, a popup with its text's name list;
+  popup-choices, a popup's list of choices of each kind; popup-object, a
+  popup's memory before its constructor;
 - the scenario list (scenario_list.py): slist-screen and
   slist-campaign-screen, the scenario screen with its list box, whose
   folders' scenario files the world has; slist-empty, slist-lists and
@@ -600,6 +605,7 @@ from . import map_terrain
 from . import map_rivers
 from . import map_scenario
 from . import replay
+from . import ui
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -848,7 +854,7 @@ WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "str
                "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 4, "find-data": 1, "filetime": 4,
                "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6, "prefs-setup": 4}
 # Edge cases of the other kinds, gone through in turn.
-EDGES = {"string": 32, "similar-string": 16, "substring": 32, "number": len(NUMBER_EDGES), "byte": 4, "count": 8,
+EDGES = {"string": 32, "string-or-null": 32, "similar-string": 16, "substring": 32, "number": len(NUMBER_EDGES), "byte": 4, "count": 8,
          "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "callback": 1,
          "callback-or-null": 1, "object": 1, "id-slots": 1, "tile": 1, "command-line": 1, "environment": 1,
          "io-buffer": 4,
@@ -920,7 +926,7 @@ ARENA_GROWTH = 0x400
 # The edge states of a test with a map go through every combination of its
 # edge maps and coordinates, up to this many.
 MAP_STATES_MAX = 2048
-STRINGS = ("string", "similar-string", "number", "substring")
+STRINGS = ("string", "string-or-null", "similar-string", "number", "substring")
 # Copies whose source and destination can overlap (overlap_args): memcpy's
 # and memmove's (move-dest, move-source, move-count), and strcpy's, strcat's
 # and strncat's (copy-dest or cat-dest, cat-source and cat-count). Their edge
@@ -1023,7 +1029,7 @@ COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KI
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
     scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS | ini_file.KINDS | file_dialog.KINDS | \
     territory.KINDS | unit_commands.KINDS | unit_move.KINDS | map_generation.KINDS | \
-    map_placement.KINDS | map_terrain.KINDS | map_rivers.KINDS | map_scenario.KINDS | replay.KINDS
+    map_placement.KINDS | map_terrain.KINDS | map_rivers.KINDS | map_scenario.KINDS | replay.KINDS | ui.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1464,6 +1470,14 @@ CALLBACKS = {
     "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
     "thiscall6": Guest(6, RESULT + ("ret 24",), this=True),
     "thiscall10": Guest(10, RESULT + ("ret 40",), this=True),
+    # A slot that mostly succeeds (ui.py's popup-show, its slot 0x184,
+    # whose error ends the showing): 0, but the queue's value when its
+    # three low bits are 0.
+    "thiscall0_ok": Guest(0, RESULT + ("test al, 7", "jz 5f", "xor eax, eax", "5:", "ret"), this=True),
+    # A context menu's modal loop (ui.py's context-menu, its slot 0x110):
+    # the item it chooses, -1 to 6, from the queue.
+    "menu_run": Guest(3, RESULT + ("and eax, 7", "dec eax", "mov dword ptr [ecx+0x2190], eax", "ret 12"),
+                      this=True),
     # A city's choice of a unit type (city.h's best_attacker, best_defender
     # and best_warship): -1 or one of the world's first three types, by the
     # queue's two low bits.
@@ -3033,6 +3047,41 @@ for _steam, _gog, _name, _n, _this in END_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
     _pops = 4 * _n if _this else 0
     GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {_pops}" if _pops else "ret",), this=_this, game=True)
+# The interface's (civ3/ui/, #241): what its windows, buttons, popups and
+# menus call of the window and the form that needs the rest of the process
+# (the window's constructors, its making), whose arguments the call log
+# has.
+UI_STUBS = [(0x00625040, 0x0060AD90, "control_construct", 0, True),
+            (0x00618490, 0x00602030, "window_create", 9, True),
+            (0x00639800, 0x00619150, "popup_choices_construct", 1, True),
+            (0x00627020, 0x0060C840, "choice_list_add", 2, True),
+            (0x0063C940, 0x0061B0C0, "context_menu_measure", 1, True),
+            (0x0063B770, 0x0061A330, "context_menu_check", 1, True),
+            (0x0063B7E0, 0x0061A380, "context_menu_set_state", 2, True),
+            (0x00618A20, 0x00602450, "window_resize", 4, True),
+            (0x0061C3E0, 0x00604DC0, "window_move", 2, True),
+            (0x0064FF10, 0x0062C7C0, "menu_bar_choose", 1, True),
+            (0x00650100, 0x0062C930, "menu_bar_close", 0, True),
+            (0x0061C980, 0x00605290, "window_set_title", 1, True),
+            (0x006399A0, 0x006192A0, "popup_choices_set_kind", 5, True),
+            (0x006439B0, 0x0061FB80, "popup_choices_value", 1, True),
+            (0x006255F0, 0x0060B1C0, "button_set_text_style0", 4, True),
+            (0x00625650, 0x0060B200, "button_set_text_style1", 4, True),
+            (0x006256B0, 0x0060B240, "button_set_text_style2", 4, True),
+            (0x0046E420, 0x0046BBF0, "screens_busy", 2, True),
+            (0x006087E0, 0x005F82E0, "sprite_draw", 4, True)]
+for _steam, _gog, _name, _n, _this in UI_STUBS:
+    STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
+    _pops = 4 * _n if _this else 0
+    GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {_pops}" if _pops else "ret",), this=_this, game=True)
+# The table's constructor (a member of the surface and of the popup), the
+# pcx test's stub of it, which every test shares: it returns `this`.
+STUBS["steam"][0x0062AB40] = STUBS["gog"][0x0060EFF0] = "table_construct"
+GAME_STUBS["table_construct"] = Guest(0, ("mov eax, ecx", "ret"), this=True, game=True)
+# The window's making mostly succeeds, as its error ends what makes it: 0,
+# but the queue's value when its three low bits are 0.
+GAME_STUBS["window_create"] = Guest(9, RESULT + ("test al, 7", "jz 5f", "xor eax, eax", "5:", "ret 36"), this=True,
+                                    game=True)
 # The FLC's constructor, which the end's Historical Ranking passes to an
 # iterator, calls the FLC player's: the flc test's stub of it (flc.stubs),
 # which every test shares.
@@ -3200,6 +3249,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, hall_of_fame.GUESTS.get(base, ()))
     if base in scenario_list.KINDS and not param:
         return Kind(text, base, scenario_list.GUESTS.get(base, ()))
+    if base in ui.KINDS and not param:
+        return Kind(text, base, ui.GUESTS.get(base, ()))
     if base in startup.KINDS and not param:
         return Kind(text, base)
     if base in ini_file.KINDS and not param:
@@ -3857,6 +3908,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base not in STRINGS:
                 continue
             e = index % EDGES[k.base]
+            if k.base == "string-or-null" and (e == 1 if edge else rng.random() < 0.125):
+                vals[j] = 0
+                continue
             if k.base == "substring" and strings:
                 s = substring(rng, strings[0], e % 8 if edge else None)
                 a = lay.place(len(s) + 1, (e // 8) % 4 if edge else rng.randrange(4))
@@ -4210,6 +4264,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     vals[j] = scenario_list.value(rng, lay, st, world, base, picks[j], ctx, places,
                                                   {g: guests[g].entry for g, _ in k.guests}
                                                   | {g: s.entry for g, s in guests.items() if g.startswith("copy:")})
+        # The interface's popups, whose text's lists are the scenario list's.
+        for base in ui.ORDER:
+            for j, (_, k) in enumerate(args):
+                if k.base == base:
+                    vals[j] = ui.value(rng, lay, st, base, picks[j], places,
+                                       {g: guests[g].entry for g, _ in k.guests})
         # The start-up's: the language, which names the world's folders, the
         # labels and the default font, which names its stale font file.
         for base in startup.ORDER:
@@ -5577,7 +5637,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # And the scenario list's name lists their item's fill and the free
         # of its name.
         list_methods = [all_names[n] for n in scenario_list.COPIED] \
-            if any(k.base in scenario_list.COPYING for _, k in args_) else []
+            if any(k.base in scenario_list.COPYING or k.base in ui.COPYING for _, k in args_) else []
         # And the territory's map, the moves' (whose terrain changes ask it)
         # and a resource's new site's (city_turn's phase-map), its vtable's
         # lookups.

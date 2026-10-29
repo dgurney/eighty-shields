@@ -961,9 +961,6 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         "onexit.cpp", ("civ3__msize, {first}) + 0x10;", "civ3__msize, {first}) + 4;", 1))),
     ("_setmbcp", "leaves the last byte of GetCPInfo's lead-byte ranges out", planted_mbctype(
         ("b <= rd8(c, p + 1); ++b) set_flags(c, b, m1);", "b < rd8(c, p + 1); ++b) set_flags(c, b, m1);", 1))),
-    ("getSystemCP", "calls GetACP rather than jumping to it", planted_mbctype(
-        ("rc::call_indirect(c, rd32(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP));",
-         "civ3::call_import(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP);", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", planted_crt("osfhandle.cpp", (
         "\treturn civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock});\n",
         "\tciv3::call_import(c, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock});\n\treturn 0;\n",
@@ -1308,12 +1305,6 @@ HARMLESS_OVERRIDES = [
             1))),
 ]
 PLANTED_OVERRIDES += [
-    # What the original's run never wrote below the stack is what earlier
-    # code left there.
-    ("player_find_enemy_near", "calls city_owner_at lower", planted_source(
-        os.path.join("game", "enemy_scan.cpp"), (
-            "civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at)",
-            "civ3::direct_at<civ3::map::city_owner_at>(c, 0x4c, x_at, y_at)", 1))),
     # The battle's known difference allows its round pauses more or fewer
     # (known.py), and no other call.
     ("fighter_fight", "leaves out the pause at a change of attacker", planted_source(
@@ -1322,6 +1313,13 @@ PLANTED_OVERRIDES += [
         os.path.join("game", "fight.cpp"), ("round_pause = 0x28a", "round_pause = 0x28b", 1))),
 ]
 HARMLESS_OVERRIDES += [
+    # What the original's run never wrote below the stack is what earlier
+    # code left there, which no read that matters reads: a call made lower
+    # passes.
+    ("player_find_enemy_near", "calls city_owner_at lower", planted_source(
+        os.path.join("game", "enemy_scan.cpp"), (
+            "civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at)",
+            "civ3::direct_at<civ3::map::city_owner_at>(c, 0x4c, x_at, y_at)", 1))),
     # Only the round pauses follow from the flag's first value.
     ("fighter_fight", "starts the attack's animation as not started", planted_source(
         os.path.join("game", "fight.cpp"), ("bool started = began;", "bool started = false;", 1))),

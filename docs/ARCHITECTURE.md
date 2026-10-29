@@ -1104,8 +1104,7 @@ elsewhere: bytewise little-endian, with no unaligned host access and no
   them: function bodies never test the release, and `tools/tests/releases.py` (the
   `release_branches` test) rejects `off()`, `release_is_gog` and the macros elsewhere in
   `civ3/` but for its reviewed exceptions (#259). A text label's offset that differs is
-  one of `civ3/include/civ3/game/labels.h`; a frame's layout is one for both releases,
-  no deeper than either original's.
+  one of `civ3/include/civ3/game/labels.h`; a frame's layout is one for both releases.
 - **C++ classes** are declared flat, as MSVC laid them out: the vfptr and any vbptr are
   `uint32_t` fields, never C++ inheritance in a layout. A view's `call_virtual(c, slot,
   {args})` calls through the vtable as `civ3::call_virtual` does. Bitfields are the

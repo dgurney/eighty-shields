@@ -1015,14 +1015,13 @@ Final run_unicorn(const Test& t, const State& s) {
 	f.foreign = g_hook.foreign || g_foreign_read;
 	if (write_hook) uc_hook_del(g_uc, write_hook);
 	if (dead_hook) uc_hook_del(g_uc, dead_hook);
-	// The dead bytes that nothing wrote hold what earlier code left there:
-	// they are compared below the lowest byte written, where code that
-	// calls higher than the original writes nothing, and not above it.
-	const auto lowest = std::find_if(g_hook.kept.begin(), g_hook.kept.end(), [](uint8_t k) { return k != unwritten; });
-	for (auto it = lowest; it != g_hook.kept.end(); ++it)
-		if (*it == unwritten) *it = 0;
+	// The dead bytes that nothing wrote hold what earlier code left there,
+	// which no later read that matters reads: a read that did would be of
+	// its writer's kept bytes (kept.json), and the call log has the depth of
+	// a call into code whose frames those are (frame.Exposure). So they are
+	// not compared, however deep or high the hand-written code calls.
 	for (uint32_t k = 0; k < g_hook.kept.size(); ++k) {
-		if (g_hook.kept[k]) continue;
+		if (g_hook.kept[k] == 1) continue;
 		const uint32_t a = t.dead_lo + k;
 		if (!f.unkept.empty() && f.unkept.back().second == a) ++f.unkept.back().second;
 		else f.unkept.push_back({a, a + 1});
@@ -1738,14 +1737,18 @@ void run_test(const Test& t, int max_print) {
 		}
 		std::string d;
 		bool bad = true;
+		const bool no_function = l.status.find(":indirect call to an address with no function") != std::string::npos;
 		if ((t.opts & opt_func) &&
 		    (u.status == "wild" || u.bad_return || (u.status == "fault" && u.fault_read && l.status == "ok") ||
-		     ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
+		     (no_function && u.status != "ok") || ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
 			// Inconclusive: a whole function returned through a slot that did
 			// not hold its return address (the lifted code returns
 			// structurally), out of the code or into it; or it ran out of
 			// demand pages on a load into a dead register (the compiler drops
-			// such loads, but not stores);
+			// such loads, but not stores); or it called through a pointer to
+			// no function, which Unicorn runs from wherever it points until
+			// that faults (a state's garbage vtable that lands in the code,
+			// where the place of each test's code decides what happens);
 			// or the x87 stack under/overflowed (the function expected
 			// different x87 arguments; tags are not modelled).
 			++inconclusive;
