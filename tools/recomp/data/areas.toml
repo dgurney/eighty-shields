@@ -196,10 +196,9 @@ gog = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004adf90, 0
 
 # How a city comes into the game, changes hands and goes (#184,
 # docs/re/cities.md, "Founding a city", "Taking a city", "The culture flip",
-# "Razing and losses", and docs/re/players.md, "A player's end"): the
-# unit's founding and the player's new city, the capture and the change of
-# owner, the culture flip, the razing, citizens and buildings lost, and the
-# player's end, and their helpers. They are named here, so the cities'
+# "Razing and losses"): the unit's founding and the player's new city, the
+# capture and the change of owner, the culture flip, the razing, and
+# citizens and buildings lost, and their helpers. They are named here, so the cities'
 # `city_*` and the players' `player_*` don't take them.
 [subsystems.city_fates]
 title = "cities' founding, capture and loss"
@@ -209,7 +208,7 @@ entries = ["unit_found_city", "player_create_city", "player_next_city_name", "ci
            "player_raze_captured_city", "player_choose_capital", "player_lose_spaceship",
            "city_capture_citizens", "city_release_animation", "citizen_set_owner", "citizen_set_resisting",
            "city_culture_flip", "player_capital_loss_turns", "city_raze", "city_despawn_sea_and_air_units",
-           "city_remove_population", "city_sell_improvement", "player_check_elimination"]
+           "city_remove_population", "city_sell_improvement"]
 
 # The player's turn (#190, docs/re/players.md, "Income and maintenance" to
 # "The player's start of turn", and docs/re/map.md, "The world's turn"):
@@ -225,6 +224,23 @@ entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_
            "player_compute_income", "player_pay_unit_maintenance", "player_advance_research",
            "player_unlock_technology", "player_enter_new_era", "player_start_revolution",
            "player_choose_government", "player_start_golden_age", "world_plague", "world_climate"]
+
+# The end of the game (#227, docs/re/players.md, "A player's end" to "The
+# end of the game", and docs/re/saves.md, "The replay log"): the victory
+# check and the United Nations' vote, a player's elimination, the end and
+# retirement, the score and its history, and the replay log and its
+# records. They are named here, so the players' `player_*` don't take
+# them; the end's screens are the interface's.
+[subsystems.game_end]
+title = "the end of the game"
+issue = 227
+entries = ["game_check_victory", "game_united_nations_vote", "player_accepts_un_election", "player_un_vote",
+           "player_check_elimination", "game_end", "main_screen_retire", "game_turn_score",
+           "game_update_score_averages", "game_culture_to_win", "history_record_turn", "history_rank_cities",
+           "history_add_turn", "history_construct_turn", "replay_construct", "replay_destruct", "replay_clear",
+           "replay_add", "replay_write", "replay_read", "replay_record_size", "replay_turn_write",
+           "replay_turn_read", "replay_turn_size", "replay_entry_write", "replay_entry_read",
+           "replay_entry_size"]
 
 [subsystems.trade]
 title = "the trade network and the path search"
