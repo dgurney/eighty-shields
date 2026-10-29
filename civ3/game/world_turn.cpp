@@ -187,8 +187,8 @@ void map_message(Cpu& c, uint32_t depth, int32_t x, int32_t y, uint32_t key) {
 
 namespace civ3::cities {
 
-// The plague's turn in a city (`depth` 0xc, and GOG's 4 more where it keeps
-// ebx too): its catching it at the chance's draw; then where it has it,
+// The plague's turn in a city (`depth` 0xc, and 0x10 where Steam's keeps
+// ebx too, GOG's 0x14): its catching it at the chance's draw; then where it has it,
 // each unit on its tile at a draw of 0x800 below the strength and five of
 // each of its losses (at most 20) dies, a land unit only and not of the
 // immune ability [guess], and a
@@ -196,7 +196,7 @@ namespace civ3::cities {
 // plague asked for, and its animation. The stack walk's next slot is a
 // local 4 below the entry esp.
 void plague_turn(rc::Cpu& c, City city) {
-	constexpr uint32_t outer = 0xc, inner = off(0x10, 0x14);
+	constexpr uint32_t outer = 0xc, inner = 0x10;
 	const units::Stack stack{c, c.esp - 4};
 	const int32_t n = city.population().size() < most_size ? city.population().size().get() : most_size;
 	const int32_t owner = city.owner();
@@ -345,7 +345,7 @@ void plague(rc::Cpu& c) {
 void resource_upkeep(rc::Cpu& c) {
 	if (remainder(c, the_game(c).turn(), upkeep_turns, "world_resource_upkeep") != 0) return;
 	import_at(c, 0xc, imports::OutputDebugStringA, {globals::str_resource_upkeep});
-	constexpr uint32_t depth = off(0x18, 0x1c);
+	constexpr uint32_t depth = 0x18;
 	const Map map = the_map(c);
 	for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {
 		int32_t x, y;
@@ -382,11 +382,12 @@ void resource_upkeep(rc::Cpu& c) {
 // (and one), at a draw of the tiles below it, a random land tile turns to
 // the terrain it warms to, told where the person sees it. Now's date, the
 // lava's neighbours' offsets and a value for the lava's vector are locals
-// below the entry esp, GOG's offsets other than Steam's.
+// below the entry esp, at GOG's places (Steam's frame is 0xc bytes deeper,
+// the offsets elsewhere in it).
 void climate(rc::Cpu& c) {
-	constexpr uint32_t depth = off(0xcc, 0xc0);
-	const uint32_t dx = c.esp - off(0xb0, 0xa0), dy = c.esp - off(0x98, 0x9c);
-	const uint32_t dx2 = c.esp - off(0xa4, 0x98), dy2 = c.esp - off(0x90, 0x8c);
+	constexpr uint32_t depth = 0xc0;
+	const uint32_t dx = c.esp - 0xa0, dy = c.esp - 0x9c;
+	const uint32_t dx2 = c.esp - 0x98, dy2 = c.esp - 0x8c;
 	const uint32_t fill = c.esp - 0x14;
 	const Game game = the_game(c);
 	const Map map = the_map(c);
@@ -540,7 +541,7 @@ namespace civ3::map {
 // that territory is told where it knows the GOOD's tech. The shuffle is a
 // block from operator new, which the original never checks.
 void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell) {
-	constexpr uint32_t depth = off(0x24, 0x28);
+	constexpr uint32_t depth = 0x24;
 	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, uint32_t{map.tile_count()} * 4);
 	const uint32_t order = block.addr;
 	const auto here = [&] { return Tile{c.mem, virtual_at(c, depth, map.addr, Map::tile_xy_slot, {u32(x), u32(y)})}; };

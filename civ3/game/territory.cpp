@@ -482,10 +482,10 @@ namespace civ3::players {
 // The cost of a place is the trade network's path to it (the map's distance
 // times 100 without one), a quarter of unknown_009e5ce4 more near one of
 // the player's cities, and 100 times that on another landmass. The cost is
-// a local below the entry esp (0x30 in Steam, 0x2c in GOG, whose frame is
-// smaller), which the path's search fills.
+// a local 0x2c below the entry esp (GOG's place; Steam's frame is 4 bytes
+// deeper, the local with it), which the path's search fills.
 void bounce_trespassers(Cpu& c, Player p, int32_t other) {
-	constexpr uint32_t depth = off(0x30, 0x2c);
+	constexpr uint32_t depth = 0x2c;
 	const gaddr<int32_t> cost(c.esp - depth);
 	const Map map = the_map(c);
 	const TradeNet net(c, globals::trade_net);

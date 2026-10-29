@@ -84,7 +84,7 @@ CAMP, FEATURE_15, FEATURE_19 = 1 << 7, 1 << 15, 1 << 19
 LIST_SLOTS, LIST_LAST = 0x04, 0x10
 # The text labels the code reads: the progress dialog's (Steam, GOG), the
 # new game's start's steps (0xae4 to 0xafc in Steam, a dword lower in GOG)
-# and "New" (city_founding.cpp's label_new).
+# and "New" (civ3/include/civ3/game/labels.h).
 LABELS = (0xAE0, 0xADC, 0x350, 0x34C) + tuple(range(0xAE0, 0xB00, 4))
 # The map's own slots and the copies and guests there, and the tiles'.
 MAP_SLOTS = 0x8C // 4 + 1

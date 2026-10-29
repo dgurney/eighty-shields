@@ -379,7 +379,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 // its cities' tiles has flags set; and each city building a unit builds
 // the type it upgrades to, if any.
 void after_new_tech(rc::Cpu& c, Player p) {
-	constexpr uint32_t depth = off(0x20, 0x18);
+	constexpr uint32_t depth = 0x18;
 	const int32_t job_tech = static_cast<int32_t>(rc::rd32(c.mem, Field<uint32_t>(c.mem, globals::scenario_worker_jobs) + job_tech_at));
 	const bool knows = job_tech == -1 ? true : job_tech == tech_count(c) ? false : (tech_mask(c, job_tech) & bit(p.id())) != 0;
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i) {
@@ -401,7 +401,7 @@ void after_new_tech(rc::Cpu& c, Player p) {
 // the game to enter it earns its palace's upgrade of the era; the era is
 // counted up to the last.
 bool advance_era(rc::Cpu& c, Player p) {
-	constexpr uint32_t depth = off(0x14, 0x10);
+	constexpr uint32_t depth = 0x10;
 	call_at(c, depth, civ3_get_popup_form);
 	bool done = true;
 	for (int32_t t = 0; t < tech_count(c) && done; ++t) {
@@ -489,7 +489,7 @@ void enter_new_era(rc::Cpu& c, Player p, uint32_t silent, uint32_t local_arg) {
 // at random among them by the game's random number; -1 for none, or where
 // the list's allocation fails.
 int32_t era_free_tech(rc::Cpu& c, Player p, bool this_era) {
-	constexpr uint32_t depth = off(0x20, 0x1c);
+	constexpr uint32_t depth = 0x1c;
 	const uint32_t list = direct_at<crt::operator_new>(c, depth, u32(tech_count(c)) * 4).addr;
 	if (!list) return -1;
 	int32_t n = 0;

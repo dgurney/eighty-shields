@@ -269,7 +269,8 @@ void choose_government(rc::Cpu& c, Player p) {
 	if (answer >= 0) direct_at<set_government>(c, depth, p, answer);
 }
 
-// GOG's tail-jumps to the choice.
+// The choice is called from the entry esp, as GOG's tail jump to it is
+// (Steam calls it below the frame).
 void start_revolution(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0xc;
 	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
@@ -280,7 +281,7 @@ void start_revolution(rc::Cpu& c, Player p) {
 	c.ecx = globals::leader_titles;
 	const int32_t turns = direct_at<anarchy_length>(c, depth, p.id());
 	if (turns <= 1) {
-		direct_at<choose_government>(c, off(depth, 0), p);
+		direct<choose_government>(c, p);
 		return;
 	}
 	p.unknown_9c() = turns;
@@ -439,7 +440,7 @@ namespace civ3::main_screen {
 // through the network in a network game. The popup's text is set through
 // its vtable's slot, read from the vtable the original stores.
 void confirm_revolution(rc::Cpu& c, gaddr<void> screen) {
-	constexpr uint32_t depth = off(0x26d4, 0x26d8);
+	constexpr uint32_t depth = 0x26d4;
 	const uint32_t popup_local = c.esp - 0x26c0;
 	const auto who = [&] { return int32_t{Field<int32_t>(c.mem, screen.addr + main_screen_player)}; };
 	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);

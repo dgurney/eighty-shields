@@ -402,11 +402,13 @@ void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 // volcanoes, jungle or marsh; and a mountain gets snow where a draw of 100
 // is under a chance of 50 that halves at each ring, for each tile within
 // three of it that is tundra or (within two) snow-capped.
+// The frame's locals are at Steam's places (GOG's frame is 4 bytes deeper,
+// its offsets 8 lower).
 void make_climate(Cpu& c, Map map) {
-	constexpr uint32_t depth = off(0x213c, 0x2140);
+	constexpr uint32_t depth = 0x213c;
 	const NoiseMap noise(c, c.esp - 0x20e8);
 	const Random rng(c, c.esp - depth);
-	const uint32_t dx_at = c.esp - off(0x2118, 0x2120), dy_at = c.esp - off(0x2110, 0x2118);
+	const uint32_t dx_at = c.esp - 0x2118, dy_at = c.esp - 0x2110;
 	constexpr const char* fn = "map_make_climate";
 	const WorldCharacteristics w = map.world();
 
@@ -691,10 +693,12 @@ void fix_tundra_and_coasts(Cpu& c, Map map) {
 // toward it, where it is land or water as the tile is, else of the tile
 // two rows up, then making the tile two rows down coast where that is
 // water; and where four still meet, set 6, picture 80.
+// The frame's locals are at GOG's places (Steam's frame is 0xc bytes
+// deeper).
 void choose_terrain_art(Cpu& c, Map map) {
-	constexpr uint32_t depth = off(0xa4, 0x98);
-	const Random rng(c, c.esp - depth), rng2(c, c.esp - off(0x80, 0x78));
-	const uint32_t dx_at = c.esp - off(0x54, 0x3c), dy_at = c.esp - 0x50;
+	constexpr uint32_t depth = 0x98;
+	const Random rng(c, c.esp - depth), rng2(c, c.esp - 0x78);
+	const uint32_t dx_at = c.esp - 0x3c, dy_at = c.esp - 0x50;
 	constexpr const char* fn = "map_choose_terrain_art";
 	bool found_again = false;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {

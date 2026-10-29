@@ -17,6 +17,7 @@
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/player.h"
@@ -637,11 +638,12 @@ bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // of its owner (can_carry_by_telepad), the first or, with `ask` for the
 // player at the screen, the one picked of several, whose choices name each
 // with its hit points less one. The result in `out` (none for a city's); the
-// walk's next slot is in y's argument slot (Steam's) or x's (GOG's), the
-// number's text a local 0x50 below the entry esp.
+// walk's next slot is in y's argument slot (as Steam keeps it; GOG keeps it
+// in x's), which the `ret` pops, the number's text a local 0x50 below the
+// entry esp.
 bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out) {
 	constexpr uint32_t depth = 0x58;
-	const uint32_t number = c.esp - 0x50, next = c.esp + off(8, 4);
+	const uint32_t number = c.esp - 0x50, next = c.esp + 8;
 	rc::wr32(c.mem, out.addr, 0);
 	const Map map = the_map(c);
 	if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return false;
@@ -676,7 +678,7 @@ bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint
 		append(c, globals::str_open_paren);
 		const uint32_t labels = rc::rd32(c.mem, globals::text_labels);
 		append(c, method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-		                    {rc::rd32(c.mem, labels + off(0x318, 0x314))}));
+		                    {rc::rd32(c.mem, labels + civ3::labels::space_available)}));
 		append(c, globals::str_space);
 		const int32_t left = hit_points_left(c, depth, v) - 1 > 0 ? hit_points_left(c, depth, v) - 1 : 0;
 		call_at(c, depth, civ3__itoa, {u32(left), number, 10});

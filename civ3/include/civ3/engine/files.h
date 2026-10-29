@@ -88,15 +88,16 @@ struct MappedFile : View<MappedFile, MappedFileLayout> {
 // mapping field holds the view too, which nothing reads. open maps the file that the search path finds (or
 // `path`) whole, read-only; create makes the file, `size` bytes of zeros,
 // whose view close writes back. Each returns the view, or null with nothing
-// open; close returns 1 for a file closed (0 for a failure), or Steam's
-// `this` and GOG's -1 without one; size is the file's, or -1.
+// open; size is the file's, or -1. Close and the destructor return nothing:
+// the originals' eax (1 or 0 for a file closed, and without one Steam's
+// `this` and GOG's -1) is read by none of their callers in either release.
 namespace engine {
 MappedFile mapped_file_construct(rc::Cpu& c, MappedFile file);
-uint32_t mapped_file_destruct(rc::Cpu& c, MappedFile file);
+void mapped_file_destruct(rc::Cpu& c, MappedFile file);
 gaddr<uint8_t> mapped_file_open(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t sequential);
 gaddr<uint8_t> mapped_file_create(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t size,
                                   uint32_t sequential);
-uint32_t mapped_file_close(rc::Cpu& c, MappedFile file);
+void mapped_file_close(rc::Cpu& c, MappedFile file);
 uint32_t mapped_file_size(rc::Cpu& c, MappedFile file);
 gaddr<uint8_t> mapped_file_view(rc::Cpu& c, MappedFile file);
 } // namespace engine

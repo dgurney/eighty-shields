@@ -322,7 +322,7 @@ void investigate_city(rc::Cpu& c, Espionage e) {
 // advisor, which offers the techs of the victim's era as the spy's.
 // Without one, the spy's person is told it was unable.
 void steal_tech(rc::Cpu& c, Espionage e) {
-	constexpr uint32_t depth = off(0x1c, 0x20);
+	constexpr uint32_t depth = 0x1c;
 	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 	const City city = city_at(c, e.city());
 	if (!city) return;
@@ -544,7 +544,7 @@ void spread_propaganda(rc::Cpu& c, Espionage e) {
 // at a second draw under 20; a failure is always exposed. The spy's person
 // learns what the city built.
 void sabotage_production(rc::Cpu& c, Espionage e) {
-	constexpr uint32_t depth = off(0x1c, 0x14), inner = off(0x20, 0x18);
+	constexpr uint32_t depth = 0x14, inner = 0x18;
 	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 	const City city = city_at(c, e.city());
 	if (!city) return;

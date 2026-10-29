@@ -355,6 +355,10 @@ foreach(release steam gog)
 	target_compile_definitions(view_test_${release}_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=1
 		RC_HOST_ALIGNED_ATOMICS_ONLY=1)
 endforeach()
+# Hand-written code names the release only in the typed views' layouts
+# (#259): the lint, with its reviewed exceptions.
+add_test(NAME release_branches COMMAND "${RECOMP_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/tests/releases.py"
+	"${CMAKE_SOURCE_DIR}")
 add_executable(vfs_test platform/test/vfs_test.cpp)
 target_include_directories(vfs_test PRIVATE hle/test)
 target_link_libraries(vfs_test PRIVATE platform)

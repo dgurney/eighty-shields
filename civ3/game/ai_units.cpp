@@ -402,8 +402,9 @@ bool takes_aboard(Cpu& c, Unit transport, Unit u) {
 // the settler is elsewhere); any other unit any. The walk of the tile's
 // units keeps its next in the original's local, 0xc below the entry esp.
 Unit find_transport(Cpu& c, Unit u, int32_t x, int32_t y) {
-	// GOG saves edi only once the tile has a unit.
-	constexpr uint32_t depth = 0x1c, start = off(0x1c, 0x18);
+	// The first calls are higher, as GOG makes them: it saves edi only once
+	// the tile has a unit.
+	constexpr uint32_t depth = 0x1c, start = 0x18;
 	Unit found{c.mem, 0};
 	if (!static_cast<uint8_t>(method_at(c, start, civ3_map_sea_direction, globals::map, {u32(x), u32(y), ~0u, 0, 0})))
 		return found;
@@ -507,7 +508,9 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 	const int32_t land = tile_there(c, x, y).landmass_of(c);
 	const float bombard = static_cast<float>(type_of(c, u.type()).bombard_strength());
 	const int32_t holder = direct<map::occupier_at>(c, x, y, u.owner(), true);
-	// The confirmation's popup is built on the stack, at the original's depth.
+	// The confirmation's popup is built on the stack, at the original's
+	// depth: its destructor puts a field of it that may be unset, what the
+	// stack held there, into object_arena.
 	if (holder != -1 && holder != u.owner() && !direct_at<confirm_war>(c, off(0x3c, 0x40), u, holder, false)) return 0;
 	if (!human(c, u.owner()) &&
 	    !Field<uint8_t>(c.mem, globals::players_at_war + u32(u.owner()) * player_size + u32(holder)))
@@ -1035,12 +1038,13 @@ void ai_king(Cpu& c, Unit u) {
 // 8 below the entry esp, that it never sets (docs/re/units.md, "The AI"):
 // what the dispatcher's call of Unit_ai_can_sacrifice leaves there, the
 // unit's address as its id and the dispatcher's return address as its
-// kind, which the turns read only as none of nothing, improvement and unit.
-// So its cost is the unit's address. The escorters' answers are the
+// kind, which the turns read only as none of nothing, improvement and unit:
+// Steam's 0x00463671 stands for GOG's 0x00461231 too, as both are none of
+// them. So its cost is the unit's address. The escorters' answers are the
 // original's locals 0x21 and 0x22 below the entry esp.
 void ai_move_leader(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x34;
-	constexpr int32_t order_kind = static_cast<int32_t>(off(0x00463671, 0x00461231));
+	constexpr int32_t order_kind = 0x00463671;
 	const Map map = the_map(c);
 	const int32_t land = direct_at<map::tile>(c, depth, map, index_of(map, u.x(), u.y())).landmass_of(c);
 	const Player owner = player_at(u.owner(), c);

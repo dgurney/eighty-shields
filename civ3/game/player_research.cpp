@@ -19,6 +19,7 @@
 #include "civ3/game/biq/world_size.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
@@ -387,10 +388,10 @@ void update_great_library(rc::Cpu& c, Player p) {
 // The objects of its frame whose addresses it passes, below the entry esp:
 // a popup's (constructed by research_popup_construct), a picture popup's
 // (popup_13a8's) and the list of techs, in the same places in both
-// releases. The calls are below them, where the original makes them: its
-// frame is 4 bytes larger in GOG's, and a person's popup is built with a
-// register saved 4 bytes further down.
-constexpr uint32_t frame_depth = off(0x5718, 0x571c), popup_depth = frame_depth + 4;
+// releases. The calls are below them, at the depth of Steam's (GOG's frame
+// is 4 bytes larger), and a person's popup is built with a register saved 4
+// bytes further down.
+constexpr uint32_t frame_depth = 0x5718, popup_depth = frame_depth + 4;
 constexpr uint32_t research_popup_at = 0x567c, picture_at = 0x56f8, list_at = 0x34c8;
 // The list's selected item, and the turns' number as _itoa writes it.
 constexpr uint32_t list_selected = 0x1c, turns_text_at = 0x56cc;
@@ -399,9 +400,6 @@ constexpr uint32_t list_selected = 0x1c, turns_text_at = 0x56cc;
 constexpr uint32_t popup_picture_flag = 0x1590, popup_picture = 0x13d8, popup_image = 0x1508, popup_text_slot = 0x170;
 // Its civilopedia link's kind of a tech, and the Science Advisor.
 constexpr uint32_t link_tech = 6, science_advisor = 5;
-// The labels "turn" and "turns" (Labels.txt), by their offsets in the
-// labels' table, which the releases number apart.
-constexpr uint32_t label_turn = off(0x370, 0x36c), label_turns = off(0x374, 0x370);
 
 // The next research. An AI, a player of a network game, or any while
 // 0x00a588a7 is set takes the first goal it can still research, or the
@@ -467,7 +465,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 				append(c, globals::str_space);
 				const uint32_t labels = Field<uint32_t>(c.mem, globals::text_labels);
 				append(c, method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-				                    {rc::rd32(c.mem, labels + (turns == 1 ? label_turn : label_turns))}));
+				                    {rc::rd32(c.mem, labels + (turns == 1 ? civ3::labels::turn : civ3::labels::turns))}));
 				append(c, globals::str_close_paren);
 			};
 			line(chosen);

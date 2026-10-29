@@ -93,9 +93,9 @@ civ3::MappedFile civ3::engine::mapped_file_construct(rc::Cpu&, MappedFile file) 
 	return file;
 }
 
-uint32_t civ3::engine::mapped_file_destruct(rc::Cpu& c, MappedFile file) {
+void civ3::engine::mapped_file_destruct(rc::Cpu& c, MappedFile file) {
 	file.vtable() = civ3::globals::mapped_file_vtable;
-	return civ3::direct<mapped_file_close>(c, file);
+	civ3::direct<mapped_file_close>(c, file);
 }
 
 // open(path, sequential): what it had closed, the file found along the
@@ -152,17 +152,15 @@ civ3::gaddr<uint8_t> civ3::engine::mapped_file_create(rc::Cpu& c, MappedFile fil
 
 // The view unmapped (and written back, if it was made by create), and the
 // file closed.
-uint32_t civ3::engine::mapped_file_close(rc::Cpu& c, MappedFile file) {
+void civ3::engine::mapped_file_close(rc::Cpu& c, MappedFile file) {
 	if (const uint32_t view = file.view().get()) {
 		file::unmap(c, view);
 		file.view() = nullptr;
 	}
 	file.mapping() = 0;
-	const uint32_t handle = file.handle();
-	if (handle == invalid_handle) return release_is_gog ? handle : file.addr;
-	const uint32_t r = file::close(c, handle) == file::Error::none;
+	if (file.handle() == invalid_handle) return;
+	file::close(c, file.handle());
 	file.handle() = invalid_handle;
-	return r;
 }
 
 uint32_t civ3::engine::mapped_file_size(rc::Cpu& c, MappedFile file) {
@@ -177,10 +175,9 @@ CIV3_ADAPTER(mapped_file_destruct, civ3::engine::mapped_file_destruct);
 CIV3_ADAPTER(mapped_file_open, civ3::engine::mapped_file_open);
 CIV3_ADAPTER(mapped_file_create, civ3::engine::mapped_file_create);
 CIV3_ADAPTER(mapped_file_close, civ3::engine::mapped_file_close);
-#ifdef CIV3_RELEASE_STEAM
+// Steam's only (overrides.toml): GOG's compiler inlined them.
 CIV3_ADAPTER(mapped_file_size, civ3::engine::mapped_file_size);
 CIV3_ADAPTER(mapped_file_view, civ3::engine::mapped_file_view);
-#endif
 
 // The reader's constructor: no file, its name empty.
 CIV3_THISCALL(text_reader_construct, 0) {

@@ -31,11 +31,18 @@ the docs.
   debugging aid (`docs/ARCHITECTURE.md`, "What a hand-written function keeps").
 - The two releases are the same game. Where their code differs only in how
   each build's compiler arranged it (the order of calls, what it inlined, a
-  value read once or twice), don't write a branch for each release to match
-  it. A release branch is for a real difference: a global or function one
-  release lacks, or a rule that differs (fields at other offsets are the
-  typed views' job). If a check flags a difference of order that changes
-  nothing the game reads, show that, then make the check accept it.
+  value read once or twice, a frame's layout), don't match it per release.
+  Hand-written function bodies never test the release: `release_is_gog` is
+  `civ3::detail`'s, for `off()` alone. The differences live in the typed
+  views' layouts (`civ3/include/civ3/game/`, `off()`) and in
+  `civ3/overrides.toml`, which gives each function and global the releases
+  that have it; a body uses one value for both (the shallower frame, the
+  value no caller reads). The `release_branches` test
+  (`tools/tests/releases.py`) enforces it, with a short reviewed list of
+  exceptions, each with its reason (an unset slot the original reads, a
+  runtime that differs); shrink the list, don't grow it. If a check flags a
+  difference that changes nothing the game reads, show that, then make the
+  check accept it.
 - Generated code (`build/gen/`) is derived from the user's game files: never
   commit it. The same goes for anything copied from the game install, `re/`
   (Ghidra project, exports) and `re/thirdparty/` (C3X has no licence: read, don't copy).
@@ -133,9 +140,13 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
   `hle/src/<area>.cpp`. Guest memory through `hle::rd32/wr32`, `rc::gptr`.
 - Game structures in hand-written code are typed views (`civ3/include/civ3/view.h`,
   `docs/ARCHITECTURE.md`): a `Layout` struct with offset `static_assert`s and a view with a
-  `CIV3_FIELD` per field, in `civ3/include/civ3/game/`; never `auto` from a field.
+  `CIV3_FIELD` per field, in `civ3/include/civ3/game/`; never `auto` from a field. An
+  offset, size or text label that differs between the releases is an `off()` there, never
+  in a `.cpp` (`tools/tests/releases.py`).
 - Hand-written game code: `civ3/`, `CIV3_*` macros from `civ3/include/civ3/override.h`,
-  listed with each release's address in `civ3/overrides.toml`. Check each one with the
+  listed with each release's address in `civ3/overrides.toml`, which says which releases
+  have a function (no `#ifdef CIV3_RELEASE_*` around one); a code address the code passes
+  is a `recompiled = true` entry's `civ3::entries::<name>`. Check each one with the
   tester's `overrides` suite (both releases, which can run at once) and `golden.sh`
   against a `-DCIV3_OVERRIDES=OFF` build: `tools/tests/golden-check.sh` does all four
   builds at once (`build`, `build-off-steam`, `build-gog`, `build-off-gog` by default).

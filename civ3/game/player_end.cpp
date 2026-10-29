@@ -19,6 +19,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
+#include "civ3/game/mp_player.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
@@ -79,9 +80,9 @@ constexpr int32_t start_gold_times = 10;
 // against it [guess: a military alliance and a trade embargo].
 constexpr uint32_t pact_alliance = 1, pact_embargo = 2;
 // The game's end's kind of a player destroyed [guess], and the network's
-// players (the array's entries are 0x644 bytes in Steam, 0x63c in GOG).
+// players (mp_player.h).
 constexpr int32_t end_destroyed = 1;
-constexpr uint32_t mp_players = 8, mp_player_size = civ3::off(0x644, 0x63c), mp_player_id = 0x62c;
+constexpr uint32_t mp_players = 8, mp_player_size = civ3::mp_player::size, mp_player_id = 0x62c;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }

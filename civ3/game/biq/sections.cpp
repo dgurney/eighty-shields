@@ -20,6 +20,7 @@
 #include "version.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/section_readers.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
@@ -206,10 +207,6 @@ void civ3::biq::read_rules(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 
 namespace {
 
-// The labels of the jobs that the TFRM fix-up adds, by their byte offsets in
-// the labels' table, which differ by an entry between the releases: the
-// name and the order of each.
-constexpr uint32_t label_base = civ3::off(0xc38, 0xc34);
 
 // One of the jobs: its label's name and order, its civilopedia entry, its
 // turns (the airfield's clamped as the editor's setter does [guess]) and
@@ -219,7 +216,8 @@ void add_job(Cpu& c, const Scenario& s, uint32_t index, uint32_t entry, int32_t 
 	auto label = [&](uint32_t k) {
 		const uint32_t labels = rd32(c, civ3::globals::text_labels);
 		return civ3::call_method(c, civ3_text_buffer_check_ptr, civ3::globals::text_buffer,
-		                         {rd32(c, labels + label_base + 4 * (2 * (index - biq::WorkerJob::airfield) + k))});
+		                         {rd32(c, labels + civ3::labels::worker_jobs +
+		                                      4 * (2 * (index - biq::WorkerJob::airfield) + k))});
 	};
 	const uint32_t name = label(0);
 	job().name() = civ3::ptr(c, name);

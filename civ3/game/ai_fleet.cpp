@@ -395,11 +395,12 @@ int32_t ai_airdrop_value(Cpu& c, Unit u, int32_t x, int32_t y) {
 // passengers down where it was. Where it stays, it sets them down and
 // fortifies.
 //
-// The offsets are the original's locals 0xc and 8 below the entry esp.
-// Its trace of the rebase ("AirTransMove_1", through a function that does
-// nothing, GOG's debug_trace) is left out.
+// The offsets are the original's locals 0xc and 8 below the entry esp; the
+// calls are below Steam's frame, a dword shorter than GOG's. Its trace of
+// the rebase ("AirTransMove_1", through a function that does nothing, GOG's
+// debug_trace) is left out.
 void ai_air_transport(Cpu& c, Unit u) {
-	constexpr uint32_t depth = off(0x34, 0x38);
+	constexpr uint32_t depth = 0x34;
 	const Map map = the_map(c);
 	const auto carried = [&] { return static_cast<int32_t>(method_at(c, depth, civ3_unit_carried_count, u.addr)); };
 	const auto set_down = [&] {
@@ -665,11 +666,14 @@ void ai_air_defence(Cpu& c, Unit u) {
 // steps, the first of the nearest, if that is elsewhere. Else it strikes
 // its target, or fortifies.
 //
-// The offsets are the original's locals 8 and 4 below the entry esp (GOG's
-// 0xc and 8, in a frame 4 deeper). Its traces of the rebases
+// The offsets are locals 8 and 4 below the entry esp, as Steam has them
+// (GOG's are 0xc and 8, in a frame 4 deeper). Its traces of the rebases
 // ("AirBombardMove_1" to 4) are left out, as the air
 // transports'.
 void ai_air_bombard(Cpu& c, Unit u) {
+	// The calls are at each original's depth: the strike's confirmation
+	// builds a popup whose destructor puts a field that may be unset, what
+	// the stack held there, into object_arena.
 	constexpr uint32_t depth = off(0x38, 0x3c);
 	const Map map = the_map(c);
 	const auto fortify = [&] {
@@ -679,7 +683,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 	if (u.damage() > 0) return fortify();
 	int32_t bx = -1, by = -1;
 	if (!(u.status() & 4) || direct_at<has_ability>(c, depth, u, 2)) {
-		const gaddr<int32_t> dx(c.esp - off(8, 0xc)), dy(c.esp - off(4, 8));
+		const gaddr<int32_t> dx(c.esp - 8), dy(c.esp - 4);
 		const auto tiles = [&] {
 			const int32_t side = plus(times(type_of(c, u.type()).operational_range(), 2), 1);
 			return times(side, side);

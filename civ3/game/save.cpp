@@ -40,6 +40,7 @@
 // the search's pattern and its find data are guest memory where the
 // original's frames have them, as their addresses go to the callees.
 
+#include "civ3/game/labels.h"
 #include "civ3/game/save.h"
 
 #include "civ3/crt/runtime.h"
@@ -546,9 +547,6 @@ namespace {
 // original's frames have them in both releases; the calls go below them.
 constexpr uint32_t date_at = 0x7c;
 constexpr uint32_t pattern_at = 0x104, find_data_at = 0x21c;
-// The text label the autosaves' names hold after "Conquests " (Autosave),
-// by its offset in the labels' table, which the releases number apart.
-constexpr uint32_t autosave_label = civ3::off(0x304, 0x300);
 constexpr int32_t default_autosaves = 5;
 
 std::string pointed(const rc::Cpu& c, uint32_t global) { return text(c, rd32(c, global)); }
@@ -557,7 +555,7 @@ std::string pointed(const rc::Cpu& c, uint32_t global) { return text(c, rd32(c, 
 // follow.
 void autosave_prefix(rc::Cpu& c, uint32_t depth) {
 	namespace globals = civ3::globals;
-	const uint32_t label = rd32(c, rd32(c, globals::text_labels) + autosave_label);
+	const uint32_t label = rd32(c, rd32(c, globals::text_labels) + civ3::labels::autosave);
 	const uint32_t checked = civ3::method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {label});
 	put(c, globals::temp_str, pointed(c, globals::autosave_folder) + pointed(c, globals::autosave_prefix) +
 	                              text(c, checked) + text(c, globals::str_space));

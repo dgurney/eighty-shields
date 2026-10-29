@@ -21,7 +21,8 @@ Each state is a script of calls that a driver runs: the reader's
 constructor, open, read_line and close, the global reader's thunks, the
 search path's find and fopen, the mapped file's constructor, destructor,
 open, create, close and (Steam's) size and view, and writes of dwords
-between them. After each call it notes the result and hashes of
+between them. After each call it notes the result (but the mapped file's
+close's and destructor's, which no caller reads) and hashes of
 the object the call worked on and of the reader's line; a read_all reads
 lines until read_line returns null. The states are:
 - every text file of the installs (the one tested and the checkout's
@@ -168,6 +169,12 @@ CALLS = {OP_CONSTRUCT: ("text_reader_construct", 0, False, False),
 
 READS = (OP_READ, OP_READ_ALL, OP_GREAD, OP_GREAD_ALL)
 
+# The operations whose result no caller reads in either release
+# (civ3_registers.json), which the driver does not note: the mapped file's
+# close and destructor, whose originals leave 1 or 0, or without a file
+# Steam's `this` and GOG's -1.
+UNREAD = (OP_MCLOSE, OP_MDESTRUCT)
+
 
 def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]]) -> Snippet:
     """The driver at label `name`: it runs the script at SCRIPT, calling
@@ -189,7 +196,8 @@ def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]])
                  [f"push dword ptr [esi+{8 + 4 * k}]" for k in reversed(range(nargs))] + \
                  ["mov ecx, dword ptr [esi+4]", f"call {targets[fn]}"] + \
                  [f"and {r}, {m:#x}" for r, m in zip(("ecx", "edx"), kept[fn]) if m != M32] + \
-                 ([f"add esp, {4 * nargs}"] if cdecl and nargs else []) + ["jmp 17f", f"{100 + op}:"]
+                 ([f"add esp, {4 * nargs}"] if cdecl and nargs else []) + \
+                 (["xor eax, eax"] if op in UNREAD else []) + ["jmp 17f", f"{100 + op}:"]
     repeats = [op for op, (_, _, _, again) in CALLS.items() if again]
     lines += ["jmp 18f",
               "17:", "mov ebx, eax", "push edx", "push ecx", "push dword ptr [esi+32]", "push dword ptr [esi+28]",

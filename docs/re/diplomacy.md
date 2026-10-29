@@ -348,8 +348,8 @@ What the AI starts (`civ3/game/ai_diplomacy.cpp`, native in both releases):
 the player's slots 0x70 to 0x80 and 0xa0, and the proposals, demands and
 warnings that they and the start of its turn (`player_begin_turn`) make.
 The code is the same in both releases but for the compilers' arrangement;
-GOG's frames of the proposals are smaller (`propose_depth` and the rest,
-`civ3::off`). The items' values are the value of a deal's (#205, above):
+GOG's frames of the proposals are smaller, and the code calls below the
+smaller of the two (`propose_depth` and the rest). The items' values are the value of a deal's (#205, above):
 peace, the pact, alliances, embargoes, communications, resources and the
 tech that makes up a deal (`tech_to_make_up`), called natively; the
 adjustment of a value (0x0043a000), the maps' and techs' values and the

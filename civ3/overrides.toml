@@ -8948,6 +8948,13 @@ steam = 0x00618740
 gog = 0x00602230
 recompiled = true
 
+# The main screen's timer's callback [guess: its idle tick], which the
+# game loop passes by its address (civ3::entries).
+[main_screen_timer_tick]
+steam = 0x004f7720
+gog = 0x004ee790
+recompiled = true
+
 [window_open]
 steam = 0x0061c6a0
 gog = 0x00605010
@@ -11420,24 +11427,10 @@ steam = 0x0066b004
 gog = 0x0064c94b
 recompiled = true
 
-# The game's temporary string (temp_str): appending a newline to a string,
-# and Steam's clearing it and appending a string or a number to it, which
-# GOG's compiler inlined.
+# The game's temporary string (temp_str): appending a newline to a string.
 [append_newline]
 steam = 0x00618090
 gog = 0x00601e00
-recompiled = true
-
-[temp_str_clear]
-steam = 0x00607b00
-recompiled = true
-
-[temp_str_append]
-steam = 0x00607b40
-recompiled = true
-
-[temp_str_append_int]
-steam = 0x00607b90
 recompiled = true
 
 # The FLC decoder's: its player's constructor and its setup after open

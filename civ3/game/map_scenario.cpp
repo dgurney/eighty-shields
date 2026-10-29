@@ -16,6 +16,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/map_scenario.h"
@@ -345,7 +346,8 @@ void place_scenario_things(Cpu& c, Map map) {
 	map.unknown_210() = 1;
 	BusyCursor cursor(c, depth, 8);
 	Field<uint8_t>(c.mem, globals::temp_str) = 0;
-	const uint32_t label = Field<uint32_t>(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + off(0xae0, 0xadc));
+	const uint32_t label =
+		Field<uint32_t>(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + labels::configuring_scenario);
 	copy_str(c, globals::temp_str, method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {label}));
 	method_at(c, depth, civ3_message_log_progress, globals::message_log, {0, globals::temp_str});
 	direct_at<place_scenario_camps>(c, depth, map);

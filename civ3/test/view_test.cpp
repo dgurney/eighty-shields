@@ -714,6 +714,6 @@ int main() {
 		std::printf("%d check(s) failed\n", g_fail);
 		return 1;
 	}
-	std::printf("view_test (%s): all checks passed\n", civ3::release_is_gog ? "gog" : "steam");
+	std::printf("view_test (%s): all checks passed\n", civ3::detail::release_is_gog ? "gog" : "steam");
 	return 0;
 }

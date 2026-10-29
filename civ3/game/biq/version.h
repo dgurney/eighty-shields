@@ -44,15 +44,17 @@ public:
 	uint32_t bits() const { return rc::rd32(c_.mem, slot_); }
 
 	// `fld` of the float, `fcomp` with `limit` and `fnstsw ax`, which puts
-	// the status word in eax's low half: whether the version is below it,
-	// as Steam's `test ah, 1; je` and GOG's `test ah, 5; jp` read it.
+	// the status word in eax's low half: whether the version is below it.
+	// Steam tests it with `test ah, 1; je` and GOG with `test ah, 5; jp`,
+	// which differ only for an unordered comparison: the version is made
+	// of two integers, never a NaN.
 	bool below(uint32_t& eax, float limit) const {
 		rc::fpush(c_, rc::ldf32(c_.mem, slot_));
 		return unrounded_below(eax, limit);
 	}
 
-	// The same with `test ah, 0x41` and Steam's `je` or GOG's `jp`: whether
-	// the version is at most `limit`.
+	// The same with `test ah, 0x41` (Steam's `je`, GOG's `jp`, the same
+	// for a version): whether the version is at most `limit`.
 	bool at_most(uint32_t& eax, float limit) const {
 		rc::fpush(c_, rc::ldf32(c_.mem, slot_));
 		return unrounded_at_most(eax, limit);
@@ -62,16 +64,16 @@ public:
 	// pops.
 	bool unrounded_below(uint32_t& eax, float limit) const {
 		const uint8_t ah = compare(eax, limit);
-		return release_is_gog ? ((ah & c0) != 0) != ((ah & c2) != 0) : (ah & c0) != 0;
+		return (ah & c0) != 0;
 	}
 	bool unrounded_at_most(uint32_t& eax, float limit) const {
 		const uint8_t ah = compare(eax, limit);
-		return release_is_gog ? ((ah & c0) != 0) != ((ah & c3) != 0) : (ah & (c0 | c3)) != 0;
+		return (ah & (c0 | c3)) != 0;
 	}
 
 private:
 	// The condition codes in the status word's high byte.
-	static constexpr uint8_t c0 = 0x01, c2 = 0x04, c3 = 0x40;
+	static constexpr uint8_t c0 = 0x01, c3 = 0x40;
 
 	uint8_t compare(uint32_t& eax, float limit) const {
 		rc::Cpu& c = c_;

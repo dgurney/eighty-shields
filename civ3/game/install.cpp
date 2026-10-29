@@ -17,6 +17,7 @@
 #include "civ3/game/install.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
@@ -65,9 +66,6 @@ void put(rc::Cpu& c, uint32_t to, std::string_view s) {
 	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
 }
 
-// The labels of the popups' buttons, by their offsets in the labels' table,
-// which the releases number apart: Cancel and OK.
-constexpr uint32_t label_cancel = civ3::off(0x37c, 0x378), label_ok = civ3::off(0x378, 0x374);
 // The language (text\version.txt's, or the preferences') whose Cancel keeps
 // its case; OK is always in upper case.
 constexpr uint32_t language_mixed_case = 2;
@@ -192,9 +190,9 @@ bool civ3::install::startup_init(rc::Cpu& c) {
 	civ3::call(c, civ3_language_set,
 	           {static_cast<uint32_t>(civ3::direct<prefs::read_int>(c, globals::str_language, language, 0))});
 	if (civ3::call(c, civ3_labels_load) & 0xff) return true;
-	label_to_temp(c, label_cancel, rd32(c, globals::language) != language_mixed_case);
+	label_to_temp(c, civ3::labels::cancel, rd32(c, globals::language) != language_mixed_case);
 	civ3::call(c, civ3_popup_set_cancel_text, {globals::temp_str});
-	label_to_temp(c, label_ok, true);
+	label_to_temp(c, civ3::labels::ok, true);
 	civ3::call(c, civ3_popup_set_ok_text, {globals::temp_str});
 	civ3::call(c, civ3_explosion_palette_load);
 	civ3::direct<fonts_init>(c);

@@ -21,6 +21,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/espionage.h"
 #include "civ3/game/game.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
@@ -83,9 +84,6 @@ constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_fl
 constexpr uint32_t popup_text_slot = 0x170, popup_list_flag = 0x40;
 // The buffer of a choice's cost, below the entry esp.
 constexpr uint32_t digits_at = 0x2710;
-// The text labels' "Gold", which a choice's cost ends with (GOG's table
-// has it a dword earlier).
-constexpr uint32_t label_gold = civ3::off(0x57c, 0x578);
 // The chance a diplomat and a spy start from, and its most. The levels'
 // percentages of the cost and chances are the executable's tables
 // (globals::espionage_level_cost and the rest).
@@ -229,7 +227,7 @@ void choice_text(Cpu& c, uint32_t depth, const Espionage& e, uint32_t name, int3
 	append(c, digits);
 	append(c, globals::str_space);
 	append(c, civ3::method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-	                          {Field<uint32_t>(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + label_gold)}));
+	                          {Field<uint32_t>(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + civ3::labels::gold)}));
 	append(c, globals::str_close_paren);
 }
 
@@ -288,7 +286,11 @@ bool start_on_player(Cpu& c, Espionage e, int32_t target, int32_t m, int32_t cha
 
 // The thefts of a tech, the world map and plans: against the target's
 // capital, at the level the person, the screen or the AI chooses; a person
-// on the screen is told of a government immune to them.
+// on the screen is told of a government immune to them. The cost and chance
+// are in the frame as Steam keeps them (GOG keeps them in its argument slots
+// of the target and the choice, which it has read by then). The calls are
+// at each original's depth: the popups they build leave bytes of their
+// frames, which may be unset, in object_arena.
 bool start_theft(Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice, int32_t m, uint32_t immune_text) {
 	constexpr uint32_t depth = civ3::off(0x14, 0xc);
 	const uint32_t popup = civ3::call_at(c, depth, civ3_get_popup_form);
@@ -296,9 +298,7 @@ bool start_theft(Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> cho
 		tell_immune(c, depth, popup, target, immune_text);
 		return false;
 	}
-	// GOG's are its argument slots of the target and the choice, which it has
-	// read by then.
-	const gaddr<int32_t> cost{c.esp + civ3::off(-8u, 4)}, chance{c.esp + civ3::off(-4u, 8)};
+	const gaddr<int32_t> cost{c.esp - 8}, chance{c.esp - 4};
 	if (civ3::direct_at<civ3::espionage::choose_level>(c, depth, e, m, capital(c, target), cost, chance, choice) < 0)
 		return false;
 	return go(c, depth, e, Field<int32_t>(c.mem, chance.addr), capital(c, target), Field<int32_t>(c.mem, cost.addr), m);
@@ -480,8 +480,9 @@ void carry_out(rc::Cpu& c, Espionage e) {
 	case mission::expose_spy: direct_at<espionage::expose_spy>(c, depth, e); break;
 	default: break;
 	}
-	// GOG's tail-jumps to it.
-	method_at(c, civ3::off(depth, 0), civ3_message_log_refresh, globals::message_log);
+	// From the entry esp, as GOG's tail jump to it (Steam calls it below the
+	// frame).
+	method_at(c, 0, civ3_message_log_refresh, globals::message_log);
 }
 
 bool start(rc::Cpu& c, Espionage e, int32_t m, int32_t target, gaddr<EspionageChoice> choice) {
@@ -550,7 +551,7 @@ bool start_plans_theft(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageC
 // the screen's, the screen's or the popup's. The chance is the scenario's
 // culture opinion of the target's culture against its own, at no level.
 bool start_propaganda(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice) {
-	constexpr uint32_t depth = civ3::off(0x2734, 0x2738);
+	constexpr uint32_t depth = 0x2734;
 	int32_t id;
 	if (!human(c, e.owner())) {
 		id = static_cast<int32_t>(method_at(c, depth, civ3_player_ai_propaganda_target, player_at(c, e.owner()).addr, {u32(target)}));
@@ -575,7 +576,8 @@ bool start_propaganda(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageCh
 }
 
 // An AI's city is its own choice (player_ai_sabotage_target); a person on
-// the screen's, the screen's or the popup's (by name). At a level.
+// the screen's, the screen's or the popup's (by name). At a level. The
+// frame is each original's, as the theft's is.
 bool start_sabotage(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice) {
 	constexpr uint32_t depth = civ3::off(0x26f0, 0x26e8);
 	int32_t id = -1;

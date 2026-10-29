@@ -140,9 +140,6 @@ constexpr uint32_t window_hidden = 0x80000000u, jgl_is_rgb565 = 0xb4, message_lo
 constexpr uint32_t list_head = 8;
 // The game loop's mode of a loaded game with none to load [guess].
 constexpr int32_t loaded_none = 0x521;
-// The main screen's timer's callback [guess: its idle tick], a recompiled
-// function the original passes by its address.
-constexpr uint32_t main_screen_timer_tick = civ3::off(0x004f7720, 0x004ee790);
 // The popup on the stack's parts (unit_move.cpp's).
 constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134;
 
@@ -242,14 +239,16 @@ void mark_culture_leaders(rc::Cpu& c) {
 // power ranking, the scores, the next turn, and the screen refreshed. The
 // quit flag stops it between players.
 void interturn(rc::Cpu& c) {
-	constexpr uint32_t depth = off(0x10, 0xc);
+	constexpr uint32_t depth = 0xc;
 	const Game game = the_game(c);
 	method_at(c, depth, civ3_message_log_refresh, globals::message_log);
 	const uint32_t cursor = import_at(c, depth, imports::GetCursor);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	const auto done = [&] {
 		import_at(c, depth, imports::SetCursor, {cursor});
-		call_at(c, off(depth, 0), civ3_pump_messages);
+		// From the entry esp, as GOG's tail jump to it (Steam calls it
+		// below the frame).
+		call_at(c, 0, civ3_pump_messages);
 	};
 	const auto human = [&](int32_t id) { return (game.human_players() & bit(id)) != 0; };
 	const auto offline_mp = [&] { return game.is_offline_mp() != 0; };
@@ -650,7 +649,7 @@ void destruct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
 // check, until the quit flag or a game's end. In a network game the
 // network runs it [guess].
 void game_loop(rc::Cpu& c, int32_t mode) {
-	constexpr uint32_t depth = off(0x26dc, 0x26d4);
+	constexpr uint32_t depth = 0x26d4;
 	const uint32_t popup = c.esp - 0x26c0;
 	const Game game = the_game(c);
 	Field<uint8_t> human_turn{c.mem, globals::human_turn};
@@ -759,7 +758,8 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			}
 		}
 		cursor();
-		method_at(c, depth, civ3_timer_set, globals::turn_timer, {main_screen_timer_tick, globals::main_screen, 30000, 5});
+		method_at(c, depth, civ3_timer_set, globals::turn_timer,
+		          {civ3::entries::main_screen_timer_tick, globals::main_screen, 30000, 5});
 		call_at(c, depth, civ3_advisor_close);
 		if (multiplayer(c, depth)) {
 			method_at(c, depth, civ3_mp_run_game, globals::mp_object);

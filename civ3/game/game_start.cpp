@@ -18,7 +18,9 @@
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/espionage.h"
 #include "civ3/game/game.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/map.h"
+#include "civ3/game/mp_player.h"
 #include "civ3/game/new_game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
@@ -63,22 +65,18 @@ constexpr uint32_t idc_wait = 0x7f02;
 // The save format a new game is written in (0x005a1720 / 0x00593f00).
 constexpr int32_t current_save_major = 0x18, current_save_minor = 0xa;
 
-// The text labels of the progress dialog's steps, by their places in the
-// labels' table, which are a dword lower in GOG's.
-constexpr uint32_t label_starting = civ3::off(0xae4, 0xae0);
-constexpr uint32_t label_clearing = civ3::off(0xae8, 0xae4);
-constexpr uint32_t label_players = civ3::off(0xaf8, 0xaf4);
-constexpr uint32_t label_civilizations = civ3::off(0xaec, 0xae8);
-constexpr uint32_t label_placing = civ3::off(0xaf0, 0xaec);
-constexpr uint32_t label_player = civ3::off(0xaf4, 0xaf0);
-constexpr uint32_t label_relations = civ3::off(0xafc, 0xaf8);
+// The text labels of the progress dialog's steps.
+namespace labels = civ3::labels;
+constexpr uint32_t label_starting = labels::initializing_game, label_clearing = labels::initializing_players;
+constexpr uint32_t label_players = labels::customizing_players, label_civilizations = labels::configuring_barbarians;
+constexpr uint32_t label_placing = labels::configuring_human, label_player = labels::configuring_ai;
+constexpr uint32_t label_relations = labels::assigning_colors;
 
-// The network game's players' records (globals::mp_player_records, one per
-// player from the barbarians' on, 0x644 bytes in Steam and 0x63c in GOG),
-// which a hotseat game's players come from: the custom leader's fields, the
-// civilization (-1 none, the RACE count for a random one) and the kind of
-// player, a person (3 or 4) or the AI (2).
-constexpr uint32_t mp_record_size = civ3::off(0x644, 0x63c);
+// The network game's players' records (mp_player.h), which a hotseat game's
+// players come from: the custom leader's fields, the civilization (-1 none,
+// the RACE count for a random one) and the kind of player, a person (3 or
+// 4) or the AI (2).
+constexpr uint32_t mp_record_size = civ3::mp_player::size;
 constexpr uint32_t mp_leader_name = 0x000, mp_formal_name = 0x104, mp_noun = 0x208, mp_adjective = 0x30c;
 constexpr uint32_t mp_leader_title = 0x410, mp_gender = 0x514, mp_civ = 0x628, mp_kind = 0x630;
 constexpr int32_t mp_ai = 2, mp_person = 3, mp_host = 4;

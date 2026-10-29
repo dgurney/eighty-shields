@@ -447,6 +447,7 @@ void airlift(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // the carrier it lands on (a network game sends it, where it is this
 // machine's), as a passenger, or a unit of an army.
 void rebase(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
+	// At each original's depth, as confirm_war's callers (ai_units.cpp).
 	constexpr uint32_t depth = off(0x10, 0xc);
 	method_at(c, depth, civ3_unit_move, u.addr, {u32(x), u32(y)});
 	u.moves_used() = plus(u.moves_used(), road_rate(c));
@@ -487,10 +488,11 @@ void air_recon(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 }
 
 // The recon's tiles unseen by the owner but where another of its units with
-// a recon out stands. The frame's locals are 4 higher in GOG's.
+// a recon out stands. The frame's locals are at GOG's places (Steam's are
+// 4 lower).
 void clear_air_recon(rc::Cpu& c, Unit u) {
-	constexpr uint32_t depth = off(0x24, 0x20);
-	const uint32_t next = c.esp - off(0x14, 0x10), dx = c.esp - off(0xc, 8), dy = dx + 4;
+	constexpr uint32_t depth = 0x20;
+	const uint32_t next = c.esp - 0x10, dx = c.esp - 8, dy = dx + 4;
 	u.status() &= ~recon_out;
 	const Map map = the_map(c);
 	const IdList units = the_unit_list(c);
@@ -522,6 +524,7 @@ void clear_air_recon(rc::Cpu& c, Unit u) {
 // has any, else of its people, a second one on a draw of 0 in 32, and the
 // unit's attack and a road move's cost.
 void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
+	// At each original's depth, as confirm_war's callers (ai_units.cpp).
 	constexpr uint32_t depth = off(0x10, 0xc);
 	call_at(c, depth, civ3_get_popup_form);
 	const City city = direct_at<map::city_at>(c, depth, x, y);
@@ -545,11 +548,11 @@ void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	u.moves_used() = plus(u.moves_used(), road_rate(c));
 }
 
-// The frame: the walk's next slot, 0xc below the entry esp in Steam and 8
-// in GOG, and the fill value of the flak's vector 4 below it in both.
+// The frame: the walk's next slot, 8 below the entry esp (0xc in Steam's),
+// and the fill value of the flak's vector 4 below it.
 bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x1c;
-	const uint32_t next = c.esp - off(0xc, 8), fill = c.esp - 4;
+	const uint32_t next = c.esp - 8, fill = c.esp - 4;
 	const IdList units = the_unit_list(c);
 	const auto enemy_of = [&](const Unit& v) {
 		return static_cast<uint8_t>(method_at(c, depth, civ3_player_is_enemy_unit, player_of(c, v.owner()).addr, {u.addr})) != 0;

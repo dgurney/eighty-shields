@@ -517,8 +517,7 @@ x87 result: its step pushes a fraction on the x87 stack, and `rand_int`
 multiplies it by the limit with the model's `fmul`, which rounds the
 product to the guest's precision control, then truncates it with `_ftol`.
 Steam's functions are compiled without optimisation
-and GOG's with it, which compute the same; GOG's draw masks its argument in
-its slot (`if constexpr (civ3::release_is_gog)`). Its tests run under 24-,
+and GOG's with it, which compute the same. Its tests run under 24-,
 53- and 64-bit precision (`precision` in `overrides.toml`); the game
 itself runs under 53 bits.
 
@@ -1101,7 +1100,12 @@ elsewhere: bytewise little-endian, with no unaligned host access and no
   They are chosen at compile time inside the layout, with `off(steam, gog)` for a pad or
   an array size, or `#ifdef CIV3_RELEASE_GOG` for a field or pad one release lacks, so
   the view and the code that uses it are the same for both. The hand-written code's target defines `CIV3_RELEASE_STEAM` or
-  `CIV3_RELEASE_GOG`, as does the tester's build of it.
+  `CIV3_RELEASE_GOG`, as does the tester's build of it. Only the layouts and `view.h` use
+  them: function bodies never test the release, and `tools/tests/releases.py` (the
+  `release_branches` test) rejects `off()`, `release_is_gog` and the macros elsewhere in
+  `civ3/` but for its reviewed exceptions (#259). A text label's offset that differs is
+  one of `civ3/include/civ3/game/labels.h`; a frame's layout is one for both releases,
+  no deeper than either original's.
 - **C++ classes** are declared flat, as MSVC laid them out: the vfptr and any vbptr are
   `uint32_t` fields, never C++ inheritance in a layout. A view's `call_virtual(c, slot,
   {args})` calls through the vtable as `civ3::call_virtual` does. Bitfields are the

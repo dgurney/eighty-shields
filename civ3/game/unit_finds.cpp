@@ -279,10 +279,11 @@ int32_t hut_kind(rc::Cpu& c, Player p) {
 	return odds(6);
 }
 
-// The offsets are locals near the top of the frame, Steam's 4 above GOG's.
+// The offsets are locals near the top of the frame, at Steam's places
+// (GOG's are 4 lower).
 void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> done, Unit u) {
 	constexpr uint32_t depth = 0x38;
-	const uint32_t dx = c.esp - off(0x20, 0x24), dy = dx + 4;
+	const uint32_t dx = c.esp - 0x20, dy = dx + 4;
 	const Map map = the_map(c);
 	const auto again = [&] { kind = static_cast<int32_t>(call_method(c, civ3_player_hut_kind, p.addr)); };
 	const auto message = [&](std::initializer_list<uint32_t> args) {
@@ -611,9 +612,10 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 
 
 // The walk's next slot is a local of the frame, at 0x20 below the entry esp
-// in both releases.
+// in both releases; the calls are below Steam's frame, a dword shorter than
+// GOG's.
 uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) {
-	constexpr uint32_t depth = off(0x38, 0x3c);
+	constexpr uint32_t depth = 0x38;
 	const uint32_t next = c.esp - 0x20;
 	const Game game = the_game(c);
 	// The player of a race, the whole of eax but in a flag's return, which

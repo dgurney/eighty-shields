@@ -20,6 +20,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/territory.h"
@@ -131,8 +132,8 @@ constexpr uint32_t map_view_refresh_bit = 2;
 // The variants a new city draws, distinct, of 8, and of them those it
 // copies.
 constexpr int32_t variant_count = 6, variants_copied = 4, variant_kinds = 8;
-// The city names' length, and the label of "New" in the labels' table.
-constexpr uint32_t name_size = 24, label_new = civ3::off(0x350, 0x34c);
+// The city names' length.
+constexpr uint32_t name_size = 24;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
@@ -356,7 +357,7 @@ void next_city_name(rc::Cpu& c, Player p, gaddr<char> name, City city) {
 	const auto language = [&] { return Field<int32_t>(c.mem, globals::language).get(); };
 	const auto label = [&] {
 		const uint32_t labels = rc::rd32(c.mem, globals::text_labels);
-		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {rc::rd32(c.mem, labels + label_new)});
+		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {rc::rd32(c.mem, labels + civ3::labels::new_city)});
 	};
 	rc::wr8(c.mem, name.addr, 0);
 	int32_t n = p.next_city_name();

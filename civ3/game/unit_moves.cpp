@@ -12,6 +12,7 @@
 
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
@@ -139,10 +140,10 @@ void append(Cpu& c, uint32_t s) {
 
 namespace civ3::units {
 
-// The corners' offsets are the locals below `this` in Steam's frame, above
-// it in GOG's.
+// The corners' offsets are the locals at the top of the frame, above `this`
+// as in GOG's (Steam's are below it).
 int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x, int32_t to_y, bool transport) {
-	constexpr uint32_t depth = off(0xc, 8);
+	constexpr uint32_t depth = 8;
 	const uint32_t dx = c.esp - depth, dy = dx + 4;
 	const int32_t owner = u.owner();
 	if (direct_at<map::city_owner_at>(c, depth, to_x, to_y) == owner) return 0;
@@ -363,7 +364,7 @@ Unit select_transport(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask) {
 				append(c, globals::str_open_paren);
 				const uint32_t labels = rc::rd32(c.mem, globals::text_labels);
 				append(c, method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-				                    {rc::rd32(c.mem, labels + off(0x318, 0x314))}));
+				                    {rc::rd32(c.mem, labels + civ3::labels::space_available)}));
 				append(c, globals::str_space);
 				int32_t left = room(c, depth, v);
 				left = left >= 0 ? room(c, depth, v) : 0;

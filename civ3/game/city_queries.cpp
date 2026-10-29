@@ -249,10 +249,10 @@ int32_t net_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age) {
 	return static_cast<int32_t>(direct<crt::_ftol>(c));
 }
 
-// The offsets are locals 0xc and 8 (Steam's) or 0x10 and 0xc (GOG's) below
-// the entry esp, the walk's next slot n's argument slot.
+// The offsets are locals 0xc and 8 below the entry esp (GOG's 0x10 and
+// 0xc), the walk's next slot n's argument slot.
 bool controls_tile(rc::Cpu& c, City city, int32_t n, bool consider_enemies) {
-	constexpr uint32_t depth = off(0xc, 0x10);
+	constexpr uint32_t depth = 0xc;
 	if (n == 0) return true;
 	if (n >= city_tiles) return false;
 	const uint32_t dx = c.esp - depth, dy = dx + 4;

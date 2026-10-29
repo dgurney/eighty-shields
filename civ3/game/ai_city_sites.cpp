@@ -418,7 +418,9 @@ namespace civ3::units {
 // it waits (state 0x1d) and fortifies where that leaves it idle.
 void ai_move_settler(Cpu& c, Unit u) {
 	// GOG's frame is 8 bytes smaller, and has the path's length and the
-	// query's bytes elsewhere.
+	// query's bytes elsewhere. They stay at each release's places: the
+	// escorts' query may leave its bytes unset, which are then what the
+	// original's frame held there (the tester's call logs differ elsewhere).
 	constexpr uint32_t depth = off(0x4c, 0x44);
 	const gaddr<int32_t> dx(c.esp - 0x14), dy(c.esp - 0x10), length(c.esp - off(0x2c, 0x30));
 	const gaddr<uint8_t> hold(c.esp - off(0x39, 0x31)), proceed(c.esp - off(0x3a, 0x32));

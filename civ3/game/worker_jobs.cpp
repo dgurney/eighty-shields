@@ -23,6 +23,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
@@ -102,11 +103,9 @@ constexpr int32_t job_states = 2;
 constexpr int32_t harvest_tiles = 21;
 // The city's status bit of shields from outside [guess: what reads it].
 constexpr uint32_t outside_shields = 0x10;
-// The map's vtable slot that redraws it [guess: what it does], the popup
-// form's slot that sets its text, and the text label of a colony's
-// warning, 4 lower in GOG's table.
+// The map's vtable slot that redraws it [guess: what it does], and the
+// popup form's slot that sets its text.
 constexpr uint32_t map_redraw_slot = 0x80, popup_text_slot = 0x170;
-constexpr uint32_t label_by_colony = civ3::off(0xad0, 0xacc);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
@@ -244,12 +243,12 @@ int32_t job_turns_left(rc::Cpu& c, Unit u, int32_t job) {
 	return times(turns, rates) < left ? plus(turns, 2) : plus(turns, 1);
 }
 
-// The frame's locals: the walks' next slot, 0x24 below the entry esp in
-// Steam and 0x28 in GOG, and neighbor_offset's offsets at 8 and 4 below it
-// in both.
+// The frame's locals: the walks' next slot, 0x24 below the entry esp (0x28
+// in GOG's, whose frame is 4 bytes deeper), and neighbor_offset's offsets
+// at 8 and 4 below it.
 void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
-	constexpr uint32_t depth = off(0x34, 0x38);
-	const uint32_t next = c.esp - off(0x24, 0x28), dx = c.esp - 8, dy = c.esp - 4;
+	constexpr uint32_t depth = 0x34;
+	const uint32_t next = c.esp - 0x24, dx = c.esp - 8, dy = c.esp - 4;
 	const int32_t x = u.x(), y = u.y(), owner = u.owner();
 	const auto stop = [&](const Unit& v) { method_at(c, depth, civ3_unit_set_state, v.addr, {0}); };
 	if (direct_at<tile::has_city>(c, depth, tile_there(c, depth, x, y))) {
@@ -503,7 +502,7 @@ bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, 
 	}
 	if (!direct_at<tile::has_colony>(c, depth, tile())) return true;
 	if (job != Job::airfield && job != Job::radar_tower && job != Job::outpost) return true;
-	const uint32_t label = rc::rd32(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + label_by_colony);
+	const uint32_t label = rc::rd32(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + civ3::labels::colony);
 	text_param(c, depth, method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {label}));
 	return confirmed();
 }

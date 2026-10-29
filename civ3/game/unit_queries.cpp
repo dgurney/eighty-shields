@@ -99,10 +99,9 @@ int32_t mean(int32_t sum, int32_t count) {
 }
 
 // attack_strength and defence_strength: an army's mean, or -1 for its type's.
-// The walk's next slot is a local 8 (Steam's) or 12 (GOG's) below the entry
-// esp.
+// The walk's next slot is a local 8 below the entry esp (12 in GOG's).
 template <auto strength> int32_t army_strength(Cpu& c, const Unit& u) {
-	constexpr uint32_t depth = civ3::off(8, 12);
+	constexpr uint32_t depth = 8;
 	if (!unit_has(c, depth, u, army)) return -1;
 	int32_t sum = -1, count = 0;
 	const Stack s{c, c.esp - depth};
@@ -166,10 +165,10 @@ int32_t escortee(rc::Cpu&, Unit u) { return u.escortee(); }
 
 // The fewest is the first unit's and then each one's that is no more than
 // the fewest so far, which the original asks again. An army without units
-// has a move less than none. The walk's next slot is a local 4 (Steam's) or
-// 8 (GOG's) below the entry esp.
+// has a move less than none. The walk's next slot is a local 4 below the
+// entry esp (8 in GOG's).
 int32_t max_move_points(rc::Cpu& c, Unit u) {
-	constexpr uint32_t depth = off(4, 8);
+	constexpr uint32_t depth = 4;
 	const Stack s{c, c.esp - depth};
 	const auto by_type = [&] {
 		return direct_at<biq::unit_type::max_move_points>(c, depth, type_of(c, u.type()), u.owner().get());
@@ -190,9 +189,9 @@ int32_t max_move_points(rc::Cpu& c, Unit u) {
 
 // An army's are the sum of its units', a unit's the base of its experience
 // level's; either plus its type's bonus. The walk's next slot is a local 4
-// (Steam's) or 8 (GOG's) below the entry esp.
+// below the entry esp (8 in GOG's).
 int32_t max_hit_points(rc::Cpu& c, Unit u) {
-	constexpr uint32_t depth = off(4, 8);
+	constexpr uint32_t depth = 4;
 	int32_t hp = -1;
 	if (unit_has(c, depth, u, army)) {
 		const Stack s{c, c.esp - depth};

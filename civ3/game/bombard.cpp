@@ -12,6 +12,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/fighter.h"
 #include "civ3/game/game.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
@@ -252,7 +253,8 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		rc::wr8(c.mem, globals::temp_str, 0);
 		const uint32_t labels = rc::rd32(c.mem, globals::text_labels);
 		copy_str(c, globals::temp_str,
-		         call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {rc::rd32(c.mem, labels + off(0xd88, 0xd84))}));
+		         call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
+		                     {rc::rd32(c.mem, labels + civ3::labels::bombard_in_combat)}));
 		call_method(c, civ3_message_log_add, globals::message_log,
 		            {globals::temp_str, static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
 		return;

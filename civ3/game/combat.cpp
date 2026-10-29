@@ -303,10 +303,9 @@ bool can_defend(rc::Cpu& c, Fighter, Unit u, int32_t x, int32_t y) {
 	return true;
 }
 
-// The walk's next slot is a local 4 (Steam's) or 8 (GOG's) below the entry
-// esp.
+// The walk's next slot is a local 4 below the entry esp (8 in GOG's).
 Unit defensive_bombarder(rc::Cpu& c, Fighter, Unit attacker, Unit defender) {
-	constexpr uint32_t depth = off(4, 8);
+	constexpr uint32_t depth = 4;
 	const Unit none{c, 0};
 	if (direct<units::defence_strength>(c, attacker) <= 0) return none;
 	const int32_t unit_class = class_of(c, attacker);

@@ -468,7 +468,7 @@ namespace civ3::units {
 // last to go to its city and join it (an AI's), or to fortify.
 void ai_move_terraformer(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x54;
-	const gaddr<int32_t> dx(c.esp - 0x18), dy(c.esp - 0x14), length(c.esp - off(0x34, 0x3c));
+	const gaddr<int32_t> dx(c.esp - 0x18), dy(c.esp - 0x14), length(c.esp - 0x34);
 	const Map map = the_map(c);
 	const TradeNet net(c, globals::trade_net);
 	const int32_t owner = u.owner();

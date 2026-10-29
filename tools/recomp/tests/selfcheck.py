@@ -352,7 +352,6 @@ RANDOM_INT = """#include "civ3/crt/runtime.h"
 namespace planted_random_int {{
 int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {{
 	limit &= {mask};
-	if constexpr (civ3::release_is_gog) rc::wr32(c.mem, c.esp + 4, limit);
 	rc::fpush(c, civ3::direct<civ3::random::step>(c, rng));
 	{multiply}
 	return static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c));
@@ -905,16 +904,14 @@ CIV3_NATIVE(thiscall, planted_map_in_bounds::in_bounds, map_in_bounds);
 CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("arena_alloc", "compares the sizes unsigned", planted_memory(
         ("while (arena.free() < size) {",
-         "while (static_cast<uint32_t>(arena.free().get()) < static_cast<uint32_t>(size)) {", 2))),
+         "while (static_cast<uint32_t>(arena.free().get()) < static_cast<uint32_t>(size)) {", 1))),
     ("arena_alloc", "grows a fixed arena", planted_memory(
-        ("if (arena.flags() & civ3::Arena::fixed) return 0;", "if (arena.flags() & 0x80) return 0;", 2))),
+        ("if (arena.flags() & civ3::Arena::fixed) return 0;", "if (arena.flags() & 0x80) return 0;", 1))),
     ("arena_alloc", "shows the size asked for as the free bytes", planted_memory(
-        ("civ3_temp_str_append_int, {static_cast<uint32_t>(arena.free().get())}",
-         "civ3_temp_str_append_int, {size}", 1),
         ("label_bytes, static_cast<uint32_t>(arena.free().get()));", "label_bytes, size);", 1))),
     ("arena_new", "clears object_arena when malloc fails", planted_memory(
         ("if (block) rc::wr32(c.mem, civ3::globals::object_arena, 0);",
-         "rc::wr32(c.mem, civ3::globals::object_arena, 0);", 2))),
+         "rc::wr32(c.mem, civ3::globals::object_arena, 0);", 1))),
     ("arena_new", "shows its message with the caption for the text", planted_memory(
         ("abort_with(c, civ3::globals::str_out_of_heap, civ3::globals::str_aborting);",
          "abort_with(c, civ3::globals::str_aborting, civ3::globals::str_out_of_heap);", 1))),
@@ -1025,7 +1022,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("mapped_file_create", "makes the file without emptying it", planted_files(
         ("file::Disposition::create_always", "file::Disposition::open_always", 1))),
     ("mapped_file_close", "leaves the file open", planted_files(
-        ("const uint32_t r = file::close(c, handle) == file::Error::none;", "const uint32_t r = 1;", 1))),
+        ("\tfile::close(c, file.handle());\n", "", 1))),
     # The preferences', on the platform's INI files (tests/platform/ini.cpp).
     ("prefs_read_int", "parses the value without its white space", planted_source(
         os.path.join("game", "prefs.cpp"), ("\twhile (*p == ' ' || (*p >= '\\t' && *p <= '\\r')) ++p;\n", "", 1))),

@@ -101,18 +101,20 @@ constexpr uint32_t good_size = 0x5c;
 constexpr uint32_t pending_kind = 4, pending_amount = 8, pending_from = 0xc, pending_flags = 0x10,
                    pending_list_a = 0x14, pending_list_b = 0x24;
 // The proposal's frame: its two lists and the communications' third
-// player, whose addresses it passes on, below the entry esp.
-constexpr uint32_t propose_depth = civ3::off(0x40, 0x44), propose_first_at = 0x1c, propose_second_at = 0x2c,
+// player, whose addresses it passes on, below the entry esp. Here and in
+// the proposals below, the locals are at the same places in both releases,
+// and the calls below the shorter of the two releases' frames.
+constexpr uint32_t propose_depth = 0x40, propose_first_at = 0x1c, propose_second_at = 0x2c,
                    propose_third_at = 0x30;
 // The proposals' frames: the depth of their calls, and the locals whose
 // addresses go to the AI's makeweights (what it has, what it needs, gold
 // and a tech), below the entry esp, or the argument slot of the other
 // player (above it), which each uses for one of them.
 constexpr uint32_t other_slot = 0xc;
-constexpr uint32_t luxury_depth = civ3::off(0x24, 0x20), luxury_have_at = 8, luxury_gold_at = 4;
-constexpr uint32_t tech_depth = civ3::off(0x2c, 0x24), tech_need_at = 0x1c, tech_have_at = 0xc, tech_gold_at = 8;
-constexpr uint32_t map_depth = civ3::off(0x1c, 0x14), map_need_at = 0xc, map_tech_at = 8, map_gold_at = 4;
-constexpr uint32_t talk_depth = civ3::off(0x2c, 0x20), talk_have_at = 0x1c, talk_tech_at = 0x10, talk_gold_at = 0xc;
+constexpr uint32_t luxury_depth = 0x20, luxury_have_at = 8, luxury_gold_at = 4;
+constexpr uint32_t tech_depth = 0x24, tech_need_at = 0x1c, tech_have_at = 0xc, tech_gold_at = 8;
+constexpr uint32_t map_depth = 0x14, map_need_at = 0xc, map_tech_at = 8, map_gold_at = 4;
+constexpr uint32_t talk_depth = 0x20, talk_have_at = 0x1c, talk_tech_at = 0x10, talk_gold_at = 0xc;
 // The demand of tribute's frame (its sum, what it is worth and a tech,
 // whose addresses go to the tech's makeweight), what it is worth, and its
 // gold at most.

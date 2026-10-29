@@ -1365,9 +1365,10 @@ namespace civ3::cities {
 // small peaceful empire) and the governor does not forbid it, else
 // choose_production's. The orders stay in the original's frame: the
 // order that city_get_order gives at 8 and 4 below the entry esp, and the
-// one chosen at 0x10; GOG's frame is a register shorter.
+// one chosen at 0x10; the calls are below GOG's frame, a register shorter
+// than Steam's.
 void ai_set_production(Cpu& c, City city, uint32_t ask) {
-	constexpr uint32_t depth = off(0x20, 0x1c);
+	constexpr uint32_t depth = 0x1c;
 	const uint32_t entry = c.esp;
 	const gaddr<int32_t> was_type(entry - 4), was_id(entry - 8);
 	const gaddr<CityOrder> chosen(entry - 0x10);
@@ -1416,10 +1417,10 @@ void ai_set_production(Cpu& c, City city, uint32_t ask) {
 // work, half as many again in a capital of three cities or more, the
 // foreign tiles of its area where it has unknown_5c above 1, and by the
 // game's rules (flags 0x400, 0x800, 0x1000, 0x2000, 0x24000) with units of
-// filters 0x12 and 0x13 there. GOG's frame loses two registers before the
-// rules' part.
+// filters 0x12 and 0x13 there. The rules' part calls higher, as GOG's frame
+// loses two registers before it.
 int32_t defenders_wanted(Cpu& c, City city) {
-	constexpr uint32_t depth = 0x1c, rules_depth = off(0x1c, 0x14);
+	constexpr uint32_t depth = 0x1c, rules_depth = 0x14;
 	const uint32_t entry = c.esp;
 	const gaddr<int32_t> dx(entry - 8), dy(entry - 4);
 	const int32_t size = city.population().size();
@@ -1473,10 +1474,10 @@ int32_t defenders_wanted(Cpu& c, City city) {
 // Its slot 0x50: the costliest improvement or unit type it can build (of
 // improvements, none of flag 1, small wonder flag 0x20 or, in the capital,
 // flag 0x100), the last of equal ones. With none, the order's type is 0 and
-// its id what the original's frame holds 8 below the entry esp. GOG's frame
-// loses a register before the unit types.
+// its id what the original's frame holds 8 below the entry esp. The unit
+// types' part calls higher, as GOG's frame loses a register before it.
 void build_costliest(Cpu& c, City city) {
-	constexpr uint32_t depth = 0x20, units_depth = off(0x20, 0x1c);
+	constexpr uint32_t depth = 0x20, units_depth = 0x1c;
 	const uint32_t entry = c.esp;
 	int32_t best = 0, type = 0, id = Field<int32_t>(c.mem, entry - 8);
 	const Player p = player_at(city.owner(), c);

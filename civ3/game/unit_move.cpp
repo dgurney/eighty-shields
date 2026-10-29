@@ -26,6 +26,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/fighter.h"
 #include "civ3/game/game.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/sight.h"
@@ -174,9 +175,6 @@ constexpr uint32_t city_method_38 = 0x38;
 // The unit's virtual method at a step's end: its AI's pillage of the tile
 // (Unit::ai_pillage_at).
 constexpr uint32_t unit_after_step = 0x28;
-// The text label a colony's message names for no nearest city, by its
-// offset in Steam's labels (GOG's are 4 lower).
-constexpr uint32_t label_no_city = 0x7f0;
 // The worker job (TFRM) whose tech lets a unit take an enemy's airfield.
 constexpr uint32_t airfield_job = 9;
 
@@ -467,11 +465,11 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 	u.state() = state;
 }
 
-// The step's offsets are the locals at the top of the frame, Steam's above
-// GOG's by 4.
+// The step's offsets are the locals at the top of the frame, at Steam's
+// places (GOG's are 4 lower).
 uint8_t pop_next_move(rc::Cpu& c, Unit u) {
-	constexpr uint32_t depth = off(8, 0xc);
-	const uint32_t dx = c.esp - off(4, 8), dy = dx - 4;
+	constexpr uint32_t depth = 8;
+	const uint32_t dx = c.esp - 4, dy = dx - 4;
 	if (u.path_length() <= 0) return 0;
 	const int32_t direction = u.path()[u32(minus(u.path_length(), 1))];
 	if (human(c, u.owner())) {
@@ -546,11 +544,11 @@ bool confirm_war(rc::Cpu& c, Unit u, int32_t player, bool tell) {
 	return true;
 }
 
-// The offsets and the walk's next slot are locals of the frame, GOG's 4
-// below Steam's.
+// The offsets and the walk's next slot are locals of the frame, at Steam's
+// places (GOG's are 4 lower).
 void update_sight(rc::Cpu& c, Unit u, bool hiding, bool from_previous, bool redraw) {
-	constexpr uint32_t depth = off(0x30, 0x34);
-	const uint32_t dx = c.esp - off(0x1c, 0x20), dy = dx + 4, next = c.esp - off(0xc, 0x10);
+	constexpr uint32_t depth = 0x30;
+	const uint32_t dx = c.esp - 0x1c, dy = dx + 4, next = c.esp - 0xc;
 	const Map map = the_map(c);
 	const auto neighbour = [&](int32_t k, int32_t x, int32_t y) {
 		direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
@@ -599,13 +597,14 @@ void update_sight(rc::Cpu& c, Unit u, bool hiding, bool from_previous, bool redr
 	if (redraw && u.owner() == screen_player(c)) Field<uint8_t>(c.mem, globals::sight_redraw) = 1;
 }
 
-// The defender the stealth attack picks is in the y argument's slot in
-// Steam, a local at the top of the frame in GOG. The calls are below the
-// frame and the registers it saves, 0x14 bytes in both: the battle reads a
-// local of its own frame that it may leave unset (fight.cpp's kind_at).
+// The defender the stealth attack picks is in a local at the top of the
+// frame, as GOG keeps it (Steam keeps it in the y argument's slot, which its
+// `ret` pops). The calls are below the frame and the registers it saves,
+// 0x14 bytes in both: the battle reads a local of its own frame that it may
+// leave unset (fight.cpp's kind_at).
 int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t direction) {
 	constexpr uint32_t depth = 0x14;
-	const uint32_t target = release_is_gog ? c.esp - 8 : c.esp + 8;
+	const uint32_t target = c.esp - 8;
 	const Tile t = tile_there(c, depth, x, y);
 	const auto territory = static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::get_territory));
 	method_at(c, depth, civ3_unit_may_declare_war, u.addr, {u32(player), int32_t{territory} == player});
@@ -733,7 +732,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 					const uint32_t name = near ? near.name().addr
 					                           : call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
 					                                         {rc::rd32(c.mem, Field<uint32_t>(c.mem, globals::text_labels) +
-					                                                              off(label_no_city, label_no_city - 4))});
+					                                                              civ3::labels::no_city)});
 					text_param(c, 0, 2, name);
 					text_param(c, 0, 1, call_method(c, civ3_player_civ_noun, player_of(c, u.owner()).addr));
 					key = globals::str_colony_civ;
@@ -842,14 +841,15 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	call_method(c, civ3_unit_update_sight, u.addr, {0, 1, 1});
 }
 
-// The step's offsets are locals near the top of the frame, Steam's 4 above
-// GOG's. The argument slot of `fast` and of `no_ask` hold, once read, the
-// caps lock key's state and whether the step animates, which nothing reads
-// after the original.
+// The step's offsets are locals near the top of the frame, at Steam's
+// places, and the calls below GOG's frame (GOG's offsets are 4 lower, its
+// frame 4 shorter than Steam's). The argument slot of `fast` and of
+// `no_ask` hold, once read, the caps lock key's state and whether the step
+// animates, which nothing reads after the original.
 int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask) {
 	(void)unused;
-	constexpr uint32_t depth = off(0x4c, 0x48);
-	const uint32_t dx = c.esp - off(0x10, 0x14), dy = dx + 4;
+	constexpr uint32_t depth = 0x48;
+	const uint32_t dx = c.esp - 0x10, dy = dx + 4;
 	if (fast && !the_game(c).unknown_514()) return 0;
 	if (multiplayer(c, depth) && u.unknown_22c() != 0) return 10;
 	if (type_or_army_has(c, depth, u, immobile) || direction == 0) return 1;

@@ -124,9 +124,12 @@ namespace civ3::map {
 // reached from the neighbours before it have no part in. Where that part
 // has more than 25 tiles and fewer than the landmass's less 25, the tile is
 // a chokepoint.
+//
+// The offsets are locals at GOG's places (Steam's frame is 0x10 bytes
+// deeper, its offsets lower).
 void mark_chokepoints(Cpu& c, Map map) {
-	constexpr uint32_t depth = off(0x64, 0x54);
-	const uint32_t dx_at = c.esp - off(0x24, 0x18), dy_at = c.esp - off(0x1c, 0x14);
+	constexpr uint32_t depth = 0x54;
+	const uint32_t dx_at = c.esp - 0x18, dy_at = c.esp - 0x14;
 	const uint32_t visited = direct_at<crt::operator_new>(c, depth, u32(map.tile_count())).addr;
 	const uint32_t queue = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) << 1).addr;
 	const auto offset = [&](int32_t n) {

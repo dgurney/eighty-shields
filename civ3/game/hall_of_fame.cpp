@@ -269,8 +269,9 @@ civ3::CampaignRecord civ3::hall_of_fame::record_construct(Cpu& c, CampaignRecord
 }
 
 bool civ3::hall_of_fame::record_create(Cpu& c, CampaignRecord record) {
-	// GOG's frame is a dword deeper once the search has found a file.
-	constexpr uint32_t depth = off(0x910, 0x914), mapped_at = 0x8f4, found_at = 0x8e0, fill_at = 0x354;
+	// The calls are below Steam's frame (GOG's is a dword deeper once the
+	// search has found a file).
+	constexpr uint32_t depth = 0x910, mapped_at = 0x8f4, found_at = 0x8e0, fill_at = 0x354;
 	// The pattern: the folder of Conquests!' scenarios (0x005a1750's
 	// constant), "*." and the extension, in the game's temporary string.
 	put(c, globals::temp_str,
@@ -481,8 +482,9 @@ bool civ3::hall_of_fame::screen_init(Cpu& c, CampaignScreen screen, uint8_t show
 }
 
 void civ3::hall_of_fame::scores_write(Cpu& c, HallOfFame, int32_t victory, int32_t won) {
-	// GOG's frame is a dword shallower: it saves edi only around the loop.
-	constexpr uint32_t depth = off(0x10c, 0x108), name_at = 0x100;
+	// The calls are below GOG's frame (Steam's is a dword deeper: GOG saves
+	// edi only around the loop).
+	constexpr uint32_t depth = 0x108, name_at = 0x100;
 	const uint32_t f = direct_at<crt::fopen>(c, depth, gaddr<const char>(globals::str_high_scores),
 	                                         gaddr<const char>(globals::str_append))
 	                       .addr;
@@ -509,9 +511,9 @@ void civ3::hall_of_fame::scores_write(Cpu& c, HallOfFame, int32_t victory, int32
 }
 
 void civ3::hall_of_fame::scores_read(Cpu& c, HallOfFame hall) {
-	// GOG's frame is two dwords shallower, and a dword deeper once the
-	// file is open.
-	constexpr uint32_t depth = off(0x24c, 0x244), reading = off(0x24c, 0x248);
+	// The calls are below GOG's frame, a dword deeper once the file is open
+	// (Steam's is 0x24c deep throughout).
+	constexpr uint32_t depth = 0x244, reading = 0x248;
 	constexpr uint32_t entry_at = 0x228, name_at = 0x10c, race_at = 0x238, score_at = 0x22c, difficulty_at = 0x230,
 	                   victory_at = 0x23c, won_at = 0x234;
 	const HighScore entry(c, c.esp - entry_at);

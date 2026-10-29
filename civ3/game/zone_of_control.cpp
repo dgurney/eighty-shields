@@ -51,10 +51,10 @@ constexpr uint32_t coastal_fire_sound = 0x11;
 constexpr uint32_t unseen_wait = 500;
 constexpr int32_t neighbours = 8;
 
-// The walk of a tile's units keeps its next slot in the frame, 0x2c (Steam)
-// or 0x30 (GOG) below the entry esp, and neighbor_offset's dx and dy at 0x14
+// The walk of a tile's units keeps its next slot in the frame, 0x2c below
+// the entry esp (0x30 in GOG's), and neighbor_offset's dx and dy at 0x14
 // and 0x10; the calls go below them all.
-constexpr uint32_t next_at = civ3::off(0x2c, 0x30), dx_at = 0x14, dy_at = 0x10, depth = next_at;
+constexpr uint32_t next_at = 0x2c, dx_at = 0x14, dy_at = 0x10, depth = next_at;
 
 UnitType type_of(const Cpu& c, const Unit& u) {
 	return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[static_cast<uint32_t>(u.type().get())];

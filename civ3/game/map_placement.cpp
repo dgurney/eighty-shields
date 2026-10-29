@@ -168,14 +168,14 @@ constexpr int32_t camp_landmass = 75, start_landmass = 75, small_start_landmass 
 
 namespace civ3::map {
 
-// Steam keeps the TERR record in the y argument's slot and the neighbours'
-// offsets at the x argument's slot (dx) and 4 below the entry esp (dy);
-// GOG the record in x's slot, the offsets 8 and 4 below. The loop's answer
-// is a variable in `check_city`'s slot in both, which no caller reads.
+// The TERR record is in the y argument's slot and the neighbours' offsets
+// in the x argument's slot (dx) and 4 below the entry esp (dy), as Steam
+// keeps them (GOG keeps the record in x's slot and the offsets 8 and 4
+// below): the slots are the function's, which its `ret` pops.
 int32_t city_site_blocked(Cpu& c, Map map, int32_t x, int32_t y, int32_t player, bool check_city) {
-	constexpr uint32_t depth = off(4, 8);
-	const uint32_t terrain_at = c.esp + off(8, 4);
-	const gaddr<int32_t> dx(release_is_gog ? c.esp - 8 : c.esp + 4), dy(c.esp - 4);
+	constexpr uint32_t depth = 4;
+	const uint32_t terrain_at = c.esp + 8;
+	const gaddr<int32_t> dx(c.esp + 4), dy(c.esp - 4);
 	const Tile here = tile_at_xy(c, depth, map, x, y);
 	if (check_city && direct_at<tile::has_city>(c, depth, here)) return site_taken;
 	if (asks(c, depth, here, Tile::has_building) &&
@@ -242,15 +242,16 @@ bool hut_site_ok(Cpu& c, Map map, int32_t x, int32_t y) {
 
 namespace {
 
-// The resources' step, its locals at the original's places: the generator,
-// the GOOD and TERR records the lookup writes, and the offsets of a
-// cluster's tile and of the tiles around that.
+// The resources' step, its locals at GOG's places (Steam's frame is 8 bytes
+// deeper, the generator and the records lower in it): the generator, the
+// GOOD and TERR records the lookup writes, and the offsets of a cluster's
+// tile and of the tiles around that.
 struct Resources {
-	static constexpr uint32_t depth = off(0x44, 0x3c);
+	static constexpr uint32_t depth = 0x3c;
 	Cpu& c;
 	const Map map;
 	const Random rng{c, c.esp - depth};
-	const uint32_t good_at = c.esp - off(0x40, 0x38), terrain_at = c.esp - off(0x20, 0x1c);
+	const uint32_t good_at = c.esp - 0x38, terrain_at = c.esp - 0x1c;
 	const gaddr<int32_t> dx{c.esp - 0x18}, dy{c.esp - 0x10}, dx2{c.esp - 8}, dy2{c.esp - 4};
 	uint32_t order = 0;
 	// The resources placed, of every kind.
@@ -386,7 +387,9 @@ struct Resources {
 
 // The GOOD records' landmasses (the luxuries') are freed even where there
 // are no GOOD records, which the original never allocated: then it frees
-// what its local holds.
+// what its local holds, which nothing set (what earlier code left at 0x1c
+// below the entry esp in Steam, 0x2c in GOG), and so is read where each
+// release has it.
 void place_resources(Cpu& c, Map map, int32_t multiplier) {
 	Resources r{c, map};
 	constexpr uint32_t depth = Resources::depth;
@@ -437,9 +440,9 @@ void place_resources(Cpu& c, Map map, int32_t multiplier) {
 	direct_at<crt::operator_delete>(c, depth, gaddr<void>(r.order));
 }
 
-// The generator is at 4 below the entry esp in Steam, 8 in GOG.
+// The generator is at 4 below the entry esp (8 in GOG's).
 void place_huts(Cpu& c, Map map, int32_t multiplier) {
-	constexpr uint32_t depth = off(4, 8);
+	constexpr uint32_t depth = 4;
 	const Random rng(c, c.esp - depth);
 	rng.state() = times(plus(map.seed(), 0x8ace), multiplier);
 	if (map.world().barbarian_activity() == -1) return;
@@ -482,11 +485,11 @@ int32_t start_distance(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) 
 // its landmass, more than the map's civ_distance, half of it from pass 3
 // and none from 6; a sea beside the first `coastal` placed until pass 4;
 // and a site's value above 0 until pass 7. The tiles on the first and last
-// rows are never sites. The generator and the GOOD record are 0x58 and 8
-// below the entry esp in Steam, 0x44 and 8 in GOG.
+// rows are never sites. The generator and the GOOD record are 0x44 and 8
+// below the entry esp (Steam's generator is at 0x58).
 void place_start_locations(Cpu& c, Map map, bool reset, int32_t seed_offset, int32_t middle_slot,
                            bool group_landmasses, int32_t coastal) {
-	constexpr uint32_t depth = off(0x58, 0x44);
+	constexpr uint32_t depth = 0x44;
 	const Random rng(c, c.esp - depth);
 	const uint32_t good_at = c.esp - 8;
 	const auto words = [&](uint32_t block, int32_t i) { return Field<int32_t>(c.mem, block + u32(i) * 4); };
