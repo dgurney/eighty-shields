@@ -31,7 +31,7 @@
 CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_RECOMPILED(main_screen_redraw_explored_tile);
 CIV3_RECOMPILED(main_screen_draw_tile);
-CIV3_RECOMPILED(main_screen_map_message);
+CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_hut_message);
 CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(play_sound_effect);

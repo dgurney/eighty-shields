@@ -43,7 +43,7 @@ CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(government_leader_title);
 CIV3_RECOMPILED(player_leader_gender);
 CIV3_RECOMPILED(play_city_sound);
-CIV3_RECOMPILED(main_screen_map_message);
+CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_bombard_building);

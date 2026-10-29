@@ -39,7 +39,7 @@ CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_get_order);
 CIV3_RECOMPILED(deferred_delete);
 CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(main_screen_map_message);
+CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(map_view_refresh);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_RECOMPILED(player_food_cost_factor);

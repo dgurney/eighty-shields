@@ -82,6 +82,21 @@ Kinds (README.md, "overrides"):
   windows' stack (none to four, the window anywhere or nowhere on it);
 - window-control: a control that the window last made may focus: one of
   its controls, one that is not (an object as its controls are), or none;
+- main-screen: the main screen (ecx), random bytes but its 50 map messages:
+  none, some or all shown, each with when it was shown and for how long
+  (none, a while, half the clock or all of it), its player (0 to 2), and
+  at 0x5000 a unit (its place on or off a small map) that the stub of
+  main_screen_unit_at gives now and then;
+- main-screen-units: a main screen as main-screen's (ecx) over a world of
+  units: the unit list (up to eight units of random bytes, of the first
+  three players, mostly on a small map, of types that can bombard or not,
+  some moving with others, escorting units of lower ids, some listed for
+  the cycle already, one selected), the scenario's unit types, and the
+  screen's list of selectable units (none to all of the units' ids, and
+  ids of no unit) with its cursor on any node or none, its tiles shown,
+  its selection's fields, mode and mouse, and its units' control (a
+  vtable of callbacks); main-screen-unit, one of its units, its selected
+  one or none;
 - name-item: an item of a name list, its name none or a string of the heap;
 - button-tooltip: a button (ecx) of random bytes but its tooltip, none or
   a string of the heap, which the setter frees;
@@ -127,10 +142,10 @@ KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1
          "button-tooltip": 2, "game-popup": 4, "name-list": 5, "name-item": 2,
          "name-list-memory": 1, "text-field": 3, "control-list": 4,
          "text-field-made": 2, "list-box": 4, "list-box-base": 4, "list-box-parent": 2, "list-box-text": 5,
-         "window": 3, "window-control": 3}
+         "window": 3, "window-control": 3, "main-screen": 3, "main-screen-units": 3, "main-screen-unit": 3}
 ORDER = ["popup-texts", "popup-choices", "popup-object", "context-menu", "menu-text", "popup-show", "ui-font", "button-tooltip", "game-popup", "name-list", "name-item", "name-list-memory", "text-field",
          "control-list", "text-field-made", "list-box", "list-box-base", "list-box-parent", "list-box-text",
-         "window", "window-control"]
+         "window", "window-control", "main-screen", "main-screen-units", "main-screen-unit"]
 GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "game-popup": (("thiscall0", None), ("thiscall1", None)),
           "text-field": (("thiscall0", None),), "text-field-made": (("thiscall0", None),),
@@ -139,6 +154,7 @@ GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "list-box-parent": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None)),
           "window": (("thiscall0", None), ("thiscall1", None), ("cdecl0", None)),
           "window-control": (("thiscall1", None),),
+          "main-screen-units": (("thiscall0", None), ("thiscall1", None)),
           "popup-show": (("thiscall0", None), ("thiscall0_ok", None), ("thiscall1", None), ("thiscall3", None),
                          ("cdecl2", None))}
 # The kinds whose lists the name lists' copies are in.
@@ -519,6 +535,92 @@ def window(rng: random.Random, lay, st, edge: int | None, places: dict[str, int]
     return a
 
 
+MAIN_SCREEN_SIZE = 0x2FAD0
+
+
+def main_screen(rng: random.Random, lay, st, edge: int | None) -> int:
+    a = lay.place(MAIN_SCREEN_SIZE, 0)
+    obj = bytearray(rng.randbytes(MAIN_SCREEN_SIZE))
+    shown = [0.0, 1.0, 0.7][edge] if edge is not None else rng.random()
+    for k in range(50):
+        m = 0x590 + 0x170 * k
+        obj[m + 0x26] = 1 if rng.random() < shown else 0
+        obj[m + 0x168:m + 0x16C] = d(rng.getrandbits(32))
+        obj[m + 0x16C:m + 0x170] = d(rng.choice((0, 3000, 0x80000000, M32)))
+    obj[0x4DBC:0x4DC0] = d(rng.randrange(3))
+    obj[0x5024:0x5028] = d(rng.choice((-1, 0, 1, 5, 9)))
+    obj[0x5028:0x502C] = d(rng.choice((-1, 0, 1, 5, 9)))
+    st.write(a, bytes(obj))
+    return a
+
+
+UNIT_SIZE, UNIT_ITEM, UNIT_TYPE_SIZE = 0x270, 0x1C, 0x138
+# The units of the main screen that was made last, for main-screen-unit.
+_screen_units: list[int] = []
+
+
+def main_screen_units(rng: random.Random, lay, st, edge: int | None, places: dict[str, int],
+                      guests: dict[str, int]) -> int:
+    a = main_screen(rng, lay, st, None)
+    n = [0, 1, 8][edge] if edge is not None else rng.randrange(9)
+    types = bytearray(rng.randbytes(UNIT_TYPE_SIZE * 3))
+    for t in range(3):
+        types[UNIT_TYPE_SIZE * t + 0x48:UNIT_TYPE_SIZE * t + 0x4C] = d(rng.choice((0, 0, 1, 3)))
+    at_types = lay.place(len(types), 0)
+    st.write(at_types, bytes(types))
+    st.write(places["scenario_unit_types"], d(at_types))
+    units = []
+    # The units in the list (a slot of an item), which escort only each other.
+    listed = [i for i in range(n) if rng.random() < 0.95]
+    for i in range(n):
+        u = bytearray(rng.randbytes(UNIT_SIZE))
+        for at, v in ((0x20, i), (0x24, rng.choice((0, 1, 2, 5, 9, -1))), (0x28, rng.choice((0, 1, 3, 5, 9))),
+                      (0x34, rng.randrange(3)), (0x40, rng.randrange(3)),
+                      (0x1C4, rng.choice([-1, -1] + [j for j in listed if j < i] if i in listed else [-1]))):
+            u[at:at + 4] = d(v)
+        u[0x5C] = 0
+        u[0x1E8] = rng.choice((0, 0, 1))
+        u[0x24C] = rng.choice((0, 0, 1))
+        units.append(lay.place(UNIT_SIZE, 0))
+        st.write(units[-1], bytes(u))
+    slots = bytearray()
+    for i in range(n + 2):
+        item = units[i] + UNIT_ITEM if i in listed else 0
+        slots += struct.pack("<iI", -1, item)
+    at_slots = lay.place(len(slots), 0)
+    st.write(at_slots, bytes(slots))
+    st.write(places["unit_list"] + 0x04, d(at_slots))
+    st.write(places["unit_list"] + 0x10, d(n - 1 if rng.random() < 0.9 else n + 1))
+    _screen_units[:] = units
+    # The screen's list of selectable units: ids of its units, and now and
+    # then of none; nodes whose slot 0 (their deleting destructor) is a
+    # callback.
+    ids = [i for i in range(n) if rng.random() < 0.8] + ([n + 1] if rng.random() < 0.2 else [])
+    rng.shuffle(ids)
+    node_vtable = vtable_of(rng, lay, st, {0: "thiscall1"}, guests)
+    nodes = [lay.place(0x10, 0) for _ in ids]
+    for k, (node, i) in enumerate(zip(nodes, ids)):
+        st.write(node, d(node_vtable) + d(i) + d(nodes[k + 1] if k + 1 < len(nodes) else 0)
+                 + d(nodes[k - 1] if k else 0))
+    st.write(a + 0x2E150, d(rng.getrandbits(32)) + d(len(nodes)) + d(nodes[0] if nodes else 0)
+             + d(nodes[-1] if nodes else 0) + d(rng.choice(nodes + [0]) if nodes else 0))
+    current = rng.choice(units + [0]) if units else 0
+    if current:
+        st.write(current + 0x5C, b"\1")
+    st.write(a + 0x4D74, d(current))
+    st.write(a + 0x4E70, b"".join(d(v) for v in (rng.randrange(0, 4), rng.randrange(4, 12), rng.randrange(0, 4),
+                                                  rng.randrange(4, 12))))
+    st.write(a + 0x4E80, bytes([rng.randrange(2)]))
+    st.write(a + 0x4E94, bytes([rng.randrange(2)]))
+    st.write(a + 0x4ECC, d(rng.choice((0, 0, 1, 0x7F00))) + bytes([rng.choice((0, 0, 1))]))
+    st.write(a + 0x5450, d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests)))
+    st.write(a + 0x2E199, bytes([rng.choice((0, 0, 1))]))
+    st.write(a + 0x2E1B0, d(rng.randrange(1024)) + d(rng.randrange(768)))
+    for k in range(50):
+        st.write(a + 0x590 + 0x170 * k + 4, b"\0")
+    return a
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
           guests: dict[str, int]) -> int:
     """A value of one of KINDS."""
@@ -542,6 +644,15 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return list_box(rng, lay, st, edge, places, guests) + (LIST_BOX_BASE if base == "list-box-base" else 0)
     if base == "window":
         return window(rng, lay, st, edge, places, guests)
+    if base == "main-screen":
+        return main_screen(rng, lay, st, edge)
+    if base == "main-screen-units":
+        return main_screen_units(rng, lay, st, edge, places, guests)
+    if base == "main-screen-unit":
+        e = edge if edge is not None else rng.randrange(3)
+        if e == 1 or not _screen_units:
+            return 0
+        return rng.choice(_screen_units)
     if base == "window-control":
         e = edge if edge is not None else rng.randrange(3)
         if e == 0 and _window_controls:

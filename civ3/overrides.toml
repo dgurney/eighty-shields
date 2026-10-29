@@ -584,6 +584,18 @@ tooltip_owner = { steam = 0x00ccfc08, gog = 0x00cad330 }
 modal_windows = { steam = 0x00ccf630, gog = 0x00cacd60, size = 0x20 }
 modal_others = { steam = 0x00ccfbd0, gog = 0x00cad2f8, size = 0x10 }
 focus_lost = { steam = 0x00ccfce0, gog = 0x00cad408 }
+# The main screen's (civ3/ui/main_screen.cpp): the map's drag state, just
+# before the screen [guess: what a held mouse button is dragging], which a
+# click resets, and the tile's info form (C3X's open_tile_info's `this`).
+map_drag = { steam = 0x00a1aee4, gog = 0x009f86e4, size = 0x1c }
+tile_info = { steam = 0x00cb7938, gog = 0x00c950e0 }
+# A byte that a unit's selection sets where the screen's 0x4e80 was set
+# [guess: a redraw, beside map_redraw], and two values a selection in a
+# mode gives the mode's cursor (main_screen_mode_cursor) [what: not known].
+select_redraw = { steam = 0x00a4a9c6, gog = 0x00a281c6, size = 1 }
+unknown_00a749dc = { steam = 0x00a749dc, gog = 0x00a521e0 }
+unknown_00a74980 = { steam = 0x00a74980, gog = 0x00a52180 }
+str_abandonbase = { steam = 0x0074627c, gog = 0x00729284, size = 12 }
 # The popups' defaults (civ3/ui/popup.cpp), which popup_construct gives a
 # popup: of the exe's data, its owner's size, its texts' flags, its
 # text's styles and its buttons' styles and settings (popup_owner_size,
@@ -4504,10 +4516,129 @@ steam = 0x004ef460
 gog = 0x004e69f0
 recompiled = true
 
+# The main screen's map messages (civ3/ui/main_screen.cpp,
+# docs/re/interface.md, "The main screen"); the screen (main-screen) has
+# its 50 messages, shown or not, with their times; the show is a stub.
 [main_screen_map_message]
 steam = 0x004f6140
 gog = 0x004ed220
+args = ["ecx=main-screen", "int32", "int32", "pointer:8", "one-of:0,1"]
+returns = "none"
+level = "native"
+
+[map_message_show]
+steam = 0x004e0170
+gog = 0x004d7810
 recompiled = true
+
+[main_screen_right_click_tile]
+steam = 0x004f3000
+gog = 0x004ea210
+args = ["ecx=main-screen", "map-x", "map-y", "int32", "int32"]
+globals = { map = "map-world", "city_list+4" = "pointer-or-null:0x80", "city_list+0x10" = "one-of:0xffffffff,0,7,15", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc" }
+returns = "none"
+level = "native"
+
+# What the right click calls: the unit the screen shows at a tile, a city's
+# production's menu, the tile's menu and its info.
+[main_screen_unit_at]
+steam = 0x004ec6e0
+gog = 0x004e3e90
+recompiled = true
+
+[main_screen_production_menu]
+steam = 0x004f0470
+gog = 0x004e79b0
+recompiled = true
+
+[main_screen_open_right_click_menu]
+steam = 0x004f14e0
+gog = 0x004e8850
+recompiled = true
+
+[open_tile_info]
+steam = 0x005b8f40
+gog = 0x005aa820
+recompiled = true
+
+# The cycle of the screen player's units (main-screen-units: the screen
+# with its list of selectable units and its cursor, over a world's units).
+[main_screen_next_unit]
+steam = 0x004e4740
+gog = 0x004dbd70
+args = ["ecx=main-screen-units"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,2,4,8,0xe" }
+level = "native"
+
+[main_screen_assemble_units]
+steam = 0x004e4990
+gog = 0x004dbfc0
+args = ["ecx=main-screen-units"]
+globals = { map = "map-world" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[main_screen_select_unit]
+steam = 0x004e4440
+gog = 0x004dba70
+args = ["ecx=main-screen-units", "main-screen-unit", "one-of:0,1,0x100"]
+globals = { multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+# What they call: whether a unit can move, a frame of the screen's loop
+# while it waits, the unit id list's insert before a node, and a mode's
+# reset, cursor, the tile under a point, the mode's target there and its
+# path [guess].
+[unit_can_move]
+steam = 0x005cd590
+gog = 0x005be970
+recompiled = true
+
+[pump_frame]
+steam = 0x0064b360
+gog = 0x00626830
+recompiled = true
+
+[unit_id_list_insert]
+steam = 0x004f6c90
+gog = 0x004edd40
+recompiled = true
+
+[main_screen_mode_reset]
+steam = 0x004e7ef0
+gog = 0x004df510
+recompiled = true
+
+[main_screen_mode_cursor]
+steam = 0x004e0fa0
+gog = 0x004d8620
+recompiled = true
+
+[main_screen_tile_from_point]
+steam = 0x004ec4b0
+gog = 0x004e3c60
+recompiled = true
+
+[main_screen_mode_target]
+steam = 0x004e4c90
+gog = 0x004dc2a0
+recompiled = true
+
+[main_screen_mode_path]
+steam = 0x004e4e70
+gog = 0x004dc480
+recompiled = true
+
+# The ABANDONBASE popup, on the stack: its construction, texts, showing
+# and inline destructor are stubs' and the popup's own.
+[main_screen_confirm_population_unit]
+steam = 0x004e2ad0
+gog = 0x004da120
+args = ["ecx=main-screen", "one-of:0,1,2", "pointer:0x200"]
+globals = { scenario_unit_types = "pointer:0x400", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
 
 [main_screen_show_tile]
 steam = 0x004e8090
@@ -4932,7 +5063,7 @@ steam = 0x00476b30
 gog = 0x00473d00
 recompiled = true
 
-[mp_queue_attack]
+[unit_id_list_append]
 steam = 0x0047d960
 gog = 0x0047a780
 recompiled = true
@@ -6736,10 +6867,6 @@ gog = 0x004b0ab0
 recompiled = true
 
 # the screen's player's choice of a unit that costs population [guess]: 2 builds it.
-[main_screen_confirm_population_unit]
-steam = 0x004e2ad0
-gog = 0x004da120
-recompiled = true
 
 # a player's new unit (C3X's Leader_spawn_unit).
 [player_spawn_unit]
@@ -12248,10 +12375,6 @@ steam = 0x00540670
 gog = 0x00536080
 recompiled = true
 
-[main_screen_select_unit]
-steam = 0x004e4440
-gog = 0x004dba70
-recompiled = true
 
 [main_screen_center_on]
 steam = 0x004e8390

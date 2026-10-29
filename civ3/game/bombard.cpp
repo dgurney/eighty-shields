@@ -39,7 +39,7 @@ CIV3_RECOMPILED(city_naval_bombard_building);
 CIV3_RECOMPILED(fighter_air_bombard_targets);
 CIV3_RECOMPILED(fighter_bombard_defender);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
-CIV3_RECOMPILED(main_screen_map_message);
+CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_RECOMPILED(animator_start_battle);
 CIV3_RECOMPILED(animator_run);

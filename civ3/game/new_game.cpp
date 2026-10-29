@@ -20,7 +20,7 @@
 
 CIV3_RECOMPILED(deferred_delete);
 CIV3_RECOMPILED(id_list_clear);
-CIV3_RECOMPILED(main_screen_select_unit);
+CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_RECOMPILED(main_screen_reset_units);
 CIV3_RECOMPILED(palace_reset);
 CIV3_RECOMPILED(palace_view_reset);

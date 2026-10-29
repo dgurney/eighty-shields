@@ -17,7 +17,7 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(main_screen_map_message);
+CIV3_HAND_WRITTEN(main_screen_map_message);
 
 namespace {
 

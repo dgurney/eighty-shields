@@ -1,0 +1,195 @@
+// The main screen (docs/re/interface.md, "The main screen"): the form
+// (C3X's Main_Screen_Form, the global main_screen) that shows the map, takes
+// the player's keys and clicks and turns them into the game's commands, and
+// the messages it shows on the map.
+#pragma once
+
+#include "civ3/native.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+// A message shown on the map (C3X's MapMessage), 0x170 bytes, as far as
+// the main screen reads it: whether it is shown, and when it was and for how
+// long, in timeGetTime's milliseconds.
+struct MapMessageLayout {
+	uint8_t pad0[0x26];
+	uint8_t shown;                     // 0x026
+	uint8_t pad1[0x168 - 0x27];
+	uint32_t shown_at;                 // 0x168
+	uint32_t duration;                 // 0x16c
+};
+static_assert(offsetof(MapMessageLayout, shown) == 0x026);
+static_assert(offsetof(MapMessageLayout, shown_at) == 0x168);
+static_assert(sizeof(MapMessageLayout) == 0x170);
+
+struct MapMessage : View<MapMessage, MapMessageLayout> {
+	using View::View;
+	CIV3_FIELDS(shown, shown_at, duration)
+};
+
+// A list of unit ids (C3X's UnitIDList), 0x10 bytes, and its nodes, 0x10
+// bytes, which the list's add (unit_id_list_append) makes with operator new
+// and whose slot 0 deletes one.
+struct UnitIdNodeLayout {
+	uint32_t vtable;                   // 0x00
+	int32_t id;                        // 0x04
+	uint32_t next;                     // 0x08
+	uint32_t prev;                     // 0x0c
+};
+static_assert(sizeof(UnitIdNodeLayout) == 0x10);
+
+struct UnitIdNode : View<UnitIdNode, UnitIdNodeLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, id, next, prev)
+};
+
+struct UnitIdListLayout {
+	uint32_t vtable;                   // 0x00
+	int32_t count;                     // 0x04
+	uint32_t first;                    // 0x08
+	uint32_t last;                     // 0x0c
+};
+static_assert(sizeof(UnitIdListLayout) == 0x10);
+
+struct UnitIdList : View<UnitIdList, UnitIdListLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, count, first, last)
+};
+
+// The main screen, as far as its hand-written methods read it. Its offsets
+// past 0x4e00 are C3X's guides where its names are [guess].
+struct MainScreenLayout {
+	static constexpr bool partial = true;
+
+	uint32_t vtable;                   // 0x0000
+	uint8_t pad0[0x590 - 0x4];
+	embed<MapMessage> map_messages[50]; // 0x0590
+	uint8_t pad1[0x4d74 - 0x4d70];
+	uint32_t current_unit;             // 0x4d74, the selected unit, or null
+	uint8_t pad2[0x4dbc - 0x4d78];
+	int32_t player;                    // 0x4dbc, the screen player's (screen_player is this field)
+	int32_t unknown_4dc0;              // 0x4dc0, -1 as a unit is selected
+	uint8_t pad3[0x4e70 - 0x4dc4];
+	// The tiles shown, whose middle the selectable units are ordered from.
+	int32_t tile_x_min;                // 0x4e70
+	int32_t tile_x_max;                // 0x4e74
+	int32_t tile_y_min;                // 0x4e78
+	int32_t tile_y_max;                // 0x4e7c
+	uint8_t unknown_4e80;              // 0x4e80, cleared as a unit is selected, which sets select_redraw
+	uint8_t pad4[3];
+	int32_t unknown_4e84[4];           // 0x4e84, -1 as a unit is selected
+	uint8_t unknown_4e94;              // 0x4e94, cleared as a unit is selected
+	uint8_t pad5[0x4ec0 - 0x4e95];
+	uint8_t completed_unit_cycle;      // 0x4ec0, set where the cycle went round
+	uint8_t pad6[0x4ec8 - 0x4ec1];
+	int32_t unknown_4ec8;              // 0x4ec8, 0 as it centres on a unit off the screen
+	int32_t mode;                      // 0x4ecc, the mode of a command that takes a tile (C3X's Mode_Action), or 0
+	uint8_t mode_5;                    // 0x4ed0, a mode that counts as 5 [guess]
+	uint8_t pad7[3];
+	int32_t unknown_4ed4;              // 0x4ed4, -1 as a unit is selected in a mode
+	uint8_t pad8[0x5450 - 0x4ed8];
+	uint32_t units_control;            // 0x5450, a form's vtable (C3X's Units_Control), refreshed as a unit is selected
+	uint8_t pad9[0x2e150 - 0x5454];
+	embed<UnitIdList> selectable;      // 0x2e150, the units that cycle, nearest first
+	uint32_t cycle_cursor;             // 0x2e160, the node the cycle is on, or null
+	uint8_t pad10[0x2e199 - 0x2e164];
+	uint8_t loading;                   // 0x2e199, set while a game loads (C3X's is_now_loading_game)
+	uint8_t pad11[0x2e1b0 - 0x2e19a];
+	int32_t mouse_x;                   // 0x2e1b0
+	int32_t mouse_y;                   // 0x2e1b4
+	uint8_t pad12[0x2fac4 - 0x2e1b8];
+	uint8_t unknown_2fac4;             // 0x2fac4, set as a unit is selected in a mode
+	uint8_t pad13[0x2facc - 0x2fac5];
+	uint32_t animator_flags;           // 0x2facc, the animator's (at 0x2e1b8) flags at its 0x1914: 1 while it waits
+};
+static_assert(offsetof(MainScreenLayout, map_messages) == 0x590);
+static_assert(offsetof(MainScreenLayout, current_unit) == 0x4d74);
+static_assert(offsetof(MainScreenLayout, player) == 0x4dbc);
+static_assert(offsetof(MainScreenLayout, tile_x_min) == 0x4e70);
+static_assert(offsetof(MainScreenLayout, unknown_4e80) == 0x4e80);
+static_assert(offsetof(MainScreenLayout, unknown_4e84) == 0x4e84);
+static_assert(offsetof(MainScreenLayout, unknown_4e94) == 0x4e94);
+static_assert(offsetof(MainScreenLayout, completed_unit_cycle) == 0x4ec0);
+static_assert(offsetof(MainScreenLayout, unknown_4ec8) == 0x4ec8);
+static_assert(offsetof(MainScreenLayout, mode) == 0x4ecc);
+static_assert(offsetof(MainScreenLayout, mode_5) == 0x4ed0);
+static_assert(offsetof(MainScreenLayout, unknown_4ed4) == 0x4ed4);
+static_assert(offsetof(MainScreenLayout, units_control) == 0x5450);
+static_assert(offsetof(MainScreenLayout, selectable) == 0x2e150);
+static_assert(offsetof(MainScreenLayout, cycle_cursor) == 0x2e160);
+static_assert(offsetof(MainScreenLayout, loading) == 0x2e199);
+static_assert(offsetof(MainScreenLayout, mouse_x) == 0x2e1b0);
+static_assert(offsetof(MainScreenLayout, unknown_2fac4) == 0x2fac4);
+static_assert(offsetof(MainScreenLayout, animator_flags) == 0x2facc);
+
+struct MainScreen : View<MainScreen, MainScreenLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, map_messages, current_unit, player, unknown_4dc0, tile_x_min, tile_x_max, tile_y_min,
+	            tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, completed_unit_cycle, unknown_4ec8, mode, mode_5,
+	            unknown_4ed4, units_control, selectable, cycle_cursor, loading, mouse_x, mouse_y, unknown_2fac4,
+	            animator_flags)
+
+	static constexpr uint32_t units_control_at = 0x5450, animator_at = 0x2e1b8;
+	// The mode that a selection leaves as it is.
+	static constexpr int32_t mode_7f00 = 0x7f00;
+};
+
+namespace ui {
+
+// A message of the script's `key` shown on the map at (`x`, `y`)
+// (0x004f6140 / 0x004ed220), with the sound 0x17: in the first slot that
+// shows none or whose message has been shown its time (that one hidden
+// first); none where all 50 show one still. `flag` is the show's
+// (map_message_show) [guess: whether it centres the map on it].
+void main_screen_map_message(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, gaddr<const char> key,
+                             int32_t flag);
+
+// A right click on the tile (`x`, `y`) at (`sx`, `sy`) on the screen
+// (0x004f3000 / 0x004ea210): with Shift on a city that the screen player
+// owns, its production's menu; else the tile's menu where it has such a
+// city or a unit that the player sees or is in contact with, its info
+// otherwise. Then the map's drag state is reset (map_drag).
+void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t sx, int32_t sy);
+
+// The unit the cycle selects next (0x004e4740 / 0x004dbd70, C3X's
+// Main_Screen_Form_find_next_unit_for_cycling): from the cursor on, round
+// the list once, the first of the screen player's units that can move
+// (unit_can_move), or none, completed_unit_cycle set where it went round.
+// Outside a network game, where the unit is not on the screen, the map's
+// messages are waited out and, unless the debug bits say not to, the
+// animator waits 300 ms. Of a unit that escorts others, the one at the end
+// of its escort chain.
+uint32_t main_screen_next_unit(rc::Cpu& c, MainScreen self);
+
+// The list of the screen player's units that cycle built anew (0x004e4990 /
+// 0x004dbfc0, C3X's Main_Screen_Form_assemble_selectable_units): from the
+// middle of the tiles shown, the nearest unit not yet listed, then the one
+// nearest to it, and so on; units that can bombard first, measured by
+// map_distance_x, the others by the x difference wrapped by hand.
+void main_screen_assemble_units(rc::Cpu& c, MainScreen self);
+
+// `unit` selected (0x004e4440 / 0x004dba70, C3X's
+// Main_Screen_Form_set_selected_unit), or none; nothing for the selected
+// one, or one that moves with others in a network game. The selection's
+// fields reset, a mode's target redone, the units' control refreshed and
+// the map centred on it where it is off the screen. The cycle's cursor then
+// goes to the unit's node, or with `regroup` the unit's id moves ahead of
+// the first unit on its tile.
+void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_t regroup);
+
+// Whether the screen player abandons `city` for a unit of `type` that takes
+// its last citizen (0x004e2ad0 / 0x004da120): the script's ABANDONBASE
+// popup with the city's and the type's names, shown on the stack; its
+// choice.
+int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen self, int32_t type, uint32_t city);
+
+} // namespace ui
+} // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_map_message, main_screen_map_message);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_right_click_tile, main_screen_right_click_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_next_unit, main_screen_next_unit);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_assemble_units, main_screen_assemble_units);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_select_unit, main_screen_select_unit);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_population_unit, main_screen_confirm_population_unit);

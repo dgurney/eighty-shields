@@ -47,12 +47,12 @@ CIV3_RECOMPILED(unit_animate_move);
 CIV3_RECOMPILED(unit_in_contact_with);
 CIV3_RECOMPILED(mp_send_leave_group);
 CIV3_RECOMPILED(mp_send_war);
-CIV3_RECOMPILED(mp_queue_attack);
+CIV3_RECOMPILED(unit_id_list_append);
 CIV3_RECOMPILED(mp_send_attack);
 CIV3_RECOMPILED(mp_fight);
 CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_RECOMPILED(main_screen_redraw_explored_tile);
-CIV3_RECOMPILED(main_screen_map_message);
+CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_unit_on_screen);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_start_battle);
@@ -626,7 +626,7 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 		u.unknown_254() = player;
 		method_at(c, depth, civ3_unit_send_animation, u.addr, {0});
 		if (human(c, u.owner()))
-			method_at(c, depth, civ3_mp_queue_attack, globals::mp_attacks, {u32(u.id())});
+			method_at(c, depth, civ3_unit_id_list_append, globals::mp_attacks, {u32(u.id())});
 		else if (static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))
 			method_at(c, depth, civ3_mp_send_attack, globals::mp_object,
 			          {u32(u.id()), u32(u.x()), u32(u.y()), u32(u.unknown_230())});

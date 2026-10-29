@@ -39,7 +39,7 @@ CIV3_RECOMPILED(unit_can_attack_ashore);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(map_neighbor_index);
-CIV3_RECOMPILED(main_screen_map_message);
+CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_watches_unit_at);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(player_is_enemy_unit);

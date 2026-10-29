@@ -26,9 +26,9 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(main_screen_unit_on_screen);
-CIV3_RECOMPILED(main_screen_map_message);
+CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_show_tile);
-CIV3_RECOMPILED(main_screen_select_unit);
+CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_int);

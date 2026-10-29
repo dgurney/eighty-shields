@@ -463,6 +463,91 @@ closed (`window_close`) and its owner, if it has one, told of the chosen
 item (`menu_bar_choose(id)`) or, for one that opens another, to close its
 menus (`menu_bar_close`). It returns the chosen item, or -1.
 
+## The main screen
+
+The main screen (C3X's Main_Screen_Form, the global `main_screen`; its view
+in `main_screen.h`) is the form that shows the map and turns the player's
+keys and clicks into the game's commands. The fields its hand-written
+methods read: 50 messages on the map at 0x590 (C3X's MapMessage, 0x170
+bytes each: shown at +0x26, being drawn [guess] at +4, when and for how
+long in timeGetTime's milliseconds at +0x168 and +0x16c), the selected unit
+at 0x4d74, the screen player at 0x4dbc (`screen_player` is this field), the
+tiles shown at 0x4e70 to 0x4e7c, whether the cycle went round at 0x4ec0,
+the mode of a command that takes a tile at 0x4ecc (and a byte at 0x4ed0
+that counts as mode 5), the units' control at 0x5450 (a form, refreshed as
+a unit is selected), the list of the units that cycle at 0x2e150 (C3X's
+UnitIDList: its count, first and last node; a node holds an id and the next
+and previous node) with the cycle's cursor at 0x2e160, the loading flag at
+0x2e199, the mouse at 0x2e1b0 and the animator at 0x2e1b8 (its flags at its
+0x1914). Before the screen, at `map_drag`, is the state of the mouse's drag
+on the map [guess], which a right click resets. In both releases this is
+the game's module, compiled with optimisation: Steam's and GOG's code is
+the same but for addresses.
+
+`main_screen_map_message(x, y, key, flag)` (0x004f6140 / 0x004ed220) plays
+the sound 0x17 and shows the script's `key` at (x, y) in the first of the
+50 messages that shows none, or whose time is up (unsigned, as the clock
+wraps; that one hidden first), through `map_message_show` (0x004e0170 /
+0x004d7810); nothing where all 50 still show one.
+
+`main_screen_right_click_tile(x, y, sx, sy)` (0x004f3000 / 0x004ea210,
+C3X's handle_right_click_on_tile; (sx, sy) the click on the screen): the
+city at the tile is the player's where its owner is the screen player or
+the debug bits show everything (`Game::debug_bits` 8, which a network game
+clears with 4 first); the unit the screen shows there (`main_screen_unit_at`)
+is known where the debug bits show everything, the player sees its tile
+(its visibility bits by `tile_at`, read four times) or is in contact with
+it. With Shift down (`GetAsyncKeyState(VK_SHIFT)`) on the player's city, its
+production's menu (`main_screen_production_menu`); else the tile's menu
+(`main_screen_open_right_click_menu`) where it has the player's city or a
+known unit, and its info (`open_tile_info`, on `tile_info`) otherwise. Then
+`map_drag` is reset.
+
+`main_screen_select_unit(unit, regroup)` (0x004e4440 / 0x004dba70, C3X's
+set_selected_unit) does nothing for the selected unit, or for one that moves
+with others (its 0x1e8) in a network game. Otherwise the old unit's
+`selected` is cleared and the new one's set; the selection's fields reset
+(0x4dc0 and 0x4e84 to 0x4e90 to -1, 0x4e80 cleared, which sets
+`select_redraw`); in a mode, the mode is reset, its cursor set, and the
+mode's target and path redone at the tile under the mouse
+(`main_screen_tile_from_point`, which writes it into the argument slot of
+`unit` and the local below the return address, where both releases have
+them); the units' control is refreshed unless a game is loading. Off the
+screen (`main_screen_tile_on_screen` with 4 and 6), the map is centred on
+it. The cycle's cursor then goes to the unit's node; with `regroup` (a byte)
+its id is put in before the node of the first unit on its tile
+(`unit_id_list_insert`), the cursor on the node before that one, and its
+later node taken out of the list.
+
+`main_screen_next_unit()` (0x004e4740 / 0x004dbd70, C3X's
+find_next_unit_for_cycling) goes round the list once from the cursor (from
+its first node where there is none, then up to its last; past the last
+back to the first, which sets 0x4ec0) to the first of the screen player's
+units that can move (`unit_can_move`). Outside a network game, where it
+finds none or the unit is off the screen (with 5 and 7), it waits out the
+map's messages that are being drawn (`pump_frame`) and, unless the debug
+bits' 2 is set, has the animator wait 300 ms. Of a unit that moves with
+others, the result is the last of its chain of escorts.
+
+`main_screen_assemble_units()` (0x004e4990 / 0x004dbfc0, C3X's
+assemble_selectable_units) clears every unit's 0x24c (listed), empties the
+list (deleting its nodes through their slot 0) and fills it again: from the
+middle of the tiles shown (its x moved onto a tile), the nearest of the
+screen player's units not yet listed, then the one nearest to that, and so
+on. The distance is the larger difference less half of what the smaller
+adds, halves rounded toward 0; units of a type that can bombard come first
+and are measured with `map_distance_x`, the others' x difference is wrapped
+by hand where the map wraps. Each is marked and its id added
+(`unit_id_list_append`, 0x0047d960 / 0x0047a780, which the repo named
+`mp_queue_attack` before, as the network game's queue of attacks is another
+such list). The cursor is cleared and 0x4ec0 with it.
+
+`main_screen_confirm_population_unit(type, city)` (0x004e2ad0 /
+0x004da120) shows the script's ABANDONBASE with the city's and the type's
+names on a popup on the stack (0x26c0 below the return address in both
+releases) and returns its choice; the city's production builds the unit
+for 2. Its destructor is inlined, the popup's two name lists' with it.
+
 ## Testing
 
 The `overrides` suite tests every function on both releases

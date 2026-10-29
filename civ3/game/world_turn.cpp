@@ -37,7 +37,7 @@ CIV3_RECOMPILED(city_form_show);
 CIV3_RECOMPILED(city_animation_setup);
 CIV3_RECOMPILED(unit_animation_release);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(main_screen_map_message);
+CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(colony_remove);
 CIV3_RECOMPILED(map_resource_count);
 CIV3_RECOMPILED(map_set_resource_count);

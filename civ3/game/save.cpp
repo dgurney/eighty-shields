@@ -75,7 +75,7 @@ CIV3_RECOMPILED(sound_is_playing);
 CIV3_RECOMPILED(sound_fade_out);
 CIV3_RECOMPILED(map_music_stop);
 CIV3_RECOMPILED(initialize_map_music);
-CIV3_RECOMPILED(main_screen_select_unit);
+CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_RECOMPILED(main_screen_center_on_tile);
 CIV3_RECOMPILED(message_log_progress);
