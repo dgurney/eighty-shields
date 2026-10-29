@@ -23,10 +23,10 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/victory.h"
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(game_city_site_ok);
-CIV3_RECOMPILED(game_end);
 CIV3_RECOMPILED(main_screen_civ_destroyed);
 CIV3_RECOMPILED(mp_close);
 CIV3_RECOMPILED(mp_drop_player);
@@ -330,7 +330,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				Field<int32_t>(c.mem, globals::quit_game) = 1;
 				if (was == -1) {
 					if (multiplayer(c, depth)) call_at(c, depth, civ3_mp_close);
-					call_at(c, depth, civ3_game_end, {u32(end_destroyed), u32(winner)});
+					direct_at<victory::end>(c, depth, int32_t{end_destroyed}, winner);
 				}
 			}
 		} else {

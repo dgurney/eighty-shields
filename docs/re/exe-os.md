@@ -738,7 +738,8 @@ truncated: 7548 bytes of records for the nine campaigns make the installs' file 
   (`art\interface\campRec.pcx`). The end of a game shows it with 0; the main menu's
   choice 6 (0x0055b575) with 1.
 
-**The end of a game** (0x004f9fb0 / 0x004f0e60) writes a high score where the game's
+**The end of a game** (`game_end`, 0x004f9fb0 / 0x004f0e60; its sequence is in
+`docs/re/players.md`, "The end of the game") writes a high score where the game's
 rules are the default rules (0x005438b0(2) false: not a scenario of rules of its own),
 with the game's end's kind (Game+0x48, 6 for retiring) and whether the screen player
 won (Game+0x4c, a player's index [likely: the winner's], is the screen player and the kind is

@@ -26,6 +26,12 @@ inline constexpr uint32_t abstain = off(0x584, 0x580);
 inline constexpr uint32_t abstains = off(0x588, 0x584);
 inline constexpr uint32_t votes_for = off(0x58c, 0x588);
 inline constexpr uint32_t no_city = off(0x7f0, 0x7ec);          // "no city"
+// The end of the game's popup: a victory of each kind, from "a Domination
+// Victory"; a humiliating defeat ("a humiliating loss", then each kind's)
+// and an embarrassing one ("an embarrassing defeat", then each kind's).
+inline constexpr uint32_t victories = off(0x8f0, 0x8ec);
+inline constexpr uint32_t humiliating_losses = off(0x90c, 0x908);
+inline constexpr uint32_t embarrassing_defeats = off(0x930, 0x92c);
 inline constexpr uint32_t colony = off(0xad0, 0xacc);           // "Colony"
 // The progress of a scenario's and a new game's set-up.
 inline constexpr uint32_t configuring_scenario = off(0xae0, 0xadc);

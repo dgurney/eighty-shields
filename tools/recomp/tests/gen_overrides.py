@@ -3010,6 +3010,35 @@ for _steam, _gog, _name, _n, _this, _bytes in NEW_GAME_STUBS:
     GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {_pops}" if _pops else "ret",), this=_this, game=True,
                               bytes=_bytes)
 
+# The end of the game's and retirement's (civ3/game/victory.cpp, #233): the
+# popups' closing, the turn timer's stop, the credits' music, the date's
+# time units at a turn (which read the GAME's time scale), the screens and
+# their loops (#59), and the high scores' and the campaigns' files (#165),
+# whose tests are their own.
+END_STUBS = [(0x004A6AE0, 0x0049FF90, "close_popups", 1, False),
+             (0x00644E80, 0x00620760, "timer_stop", 0, True),
+             (0x0060C690, 0x005FA6E0, "sound_play", 0, True),
+             (0x005EE710, 0x005DF030, "date_units_at_turn", 1, True),
+             (0x005DD790, 0x005CE750, "victory_screen_show", 2, True),
+             (0x00599BE0, 0x0058C7D0, "replay_screen_show", 0, True),
+             (0x00506A00, 0x004FD030, "demographics_show", 0, True),
+             (0x005509C0, 0x00545EB0, "victory_status_show", 0, True),
+             (0x00596AB0, 0x00589610, "rank_view_show", 0, True),
+             (0x0054AE20, 0x00540710, "high_scores_write", 2, True),
+             (0x0054A1B0, 0x0053FB80, "hall_of_fame_show", 0, True),
+             (0x004B04D0, 0x004A97A0, "campaign_record_add", 7, True),
+             (0x004B03F0, 0x004A96C0, "campaign_record_all_won", 0, True),
+             (0x004B0F50, 0x004AA190, "campaign_screen_show", 1, True)]
+for _steam, _gog, _name, _n, _this in END_STUBS:
+    STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
+    _pops = 4 * _n if _this else 0
+    GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {_pops}" if _pops else "ret",), this=_this, game=True)
+# The FLC's constructor, which the end's Historical Ranking passes to an
+# iterator, calls the FLC player's: the flc test's stub of it (flc.stubs),
+# which every test shares.
+STUBS["steam"][0x00607C00] = STUBS["gog"][0x005F7B30] = "flc_player_construct"
+GAME_STUBS["flc_player_construct"] = Guest(0, ("mov eax, ecx", "ret"), this=True, game=True)
+
 
 def check_keeps(path: str, ov, read: dict | None):
     """Checks that the `keeps` of an override without its frame hold what

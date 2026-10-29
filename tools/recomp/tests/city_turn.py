@@ -71,6 +71,11 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   world, now and then -1 or the count;
 - phase-main-screen: the main screen of such a world, whose player is the
   world's or another;
+- phase-retire-screen: the main screen of such a world as retirement reaches it:
+  its turn timer (+0x2e164) and the flag at +0x2e198, random bytes; the
+  world's players' scores are numbers, some of them equal, and the popup on
+  retirement's frame has its list's table of virtual bases, which the
+  popup's stub never builds;
 - phase-government: a GOVT record of such a world: mostly the player's,
   else any of the four;
 - phase-tech: a TECH record of such a world, whose research's fields
@@ -117,7 +122,8 @@ import random
 import struct
 
 from . import city_queries
-from .harness import BIG, DATA, DATA_SIZE
+from .harness import BIG, DATA, DATA_SIZE, ESP0
+from .templates import ESP_SHIFT
 
 M32 = 0xFFFFFFFF
 cq = city_queries
@@ -227,6 +233,14 @@ PLAYER_ERA, PLAYER_BULBS, PLAYER_RESEARCH, PLAYER_RESEARCH_TURNS = 0xF4, 0xF8, 0
 PLAYER_RING_START, PLAYER_RING_COUNT, PLAYER_RING_ITEMS = 0x18C8, 0x18CC, 0x18D0
 LABELS_FIRST, LABELS_AROUND = 0x360, 0x20
 MAIN_SCREEN_PLAYER = 0x4DBC
+# The main screen's turn timer and the end of the flag after it that
+# retirement clears (civ3/game/victory.cpp).
+MAIN_SCREEN_TURN_TIMER, MAIN_SCREEN_RETIRE_END = 0x2E164, 0x2E19C
+PLAYER_SCORE = 0x4C
+# Retirement's popup, below its entry esp, and the table of virtual bases of
+# the popup's list at 0x1418, which its inlined destructor follows: the
+# place of the list's and its offset of the list's virtual base.
+RETIRE_POPUP, POPUP_LIST_VBPTR, NAME_LIST_VBASE = 0x26C0, 0x141C, 0x18
 TFRM_JOB_TECH, CIV_SLOTS, CIV_FREE_TECH = 0x218, 8, 0x1C
 SCENARIO_LEAD_COUNT, SCENARIO_FIRST_HUMAN, SCENARIO_LEADS = 0x8A4, 0x86C, 0x3CD4
 LEAD_SIZE, LEAD_CUSTOM, LEAD_TECHS, LEAD_TECH_COUNT = 0x6C, 0x04, 0x3C, 0x50
@@ -325,14 +339,14 @@ SPY_EDGES = 2
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
          "turn-y": 2, "tile-x": 2, "tile-y": 1, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
          "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES,
-         "phase-main-screen": PHASE_EDGES, "phase-city": PHASE_EDGES, "phase-map": PHASE_EDGES,
+         "phase-main-screen": PHASE_EDGES, "phase-retire-screen": PHASE_EDGES, "phase-city": PHASE_EDGES, "phase-map": PHASE_EDGES,
          "phase-diplomat": PHASE_EDGES, "phase-other": OTHER_EDGES, "phase-reviewer": PHASE_EDGES,
          "phase-dealer": PHASE_EDGES, "deal-list": 1, "deal-kind": DEAL_KIND_EDGES, "deal-sub": DEAL_SUB_EDGES,
          "deal-good": DEAL_GOOD_EDGES, "triple-list": 1, "triple-node": 1, "phase-negotiator": PHASE_EDGES,
          "phase-valuer": PHASE_EDGES, "trade-list": TRADE_EDGES, "phase-good": 2, "phase-city-id": 2,
          "phase-unit-id": 2, "phase-trader": PHASE_EDGES, "phase-spy": PHASE_EDGES, "espionage-mission": SPY_EDGES,
          "espionage-choice": 1, "spy-owner": 1, "spy-city-id": 2, "spy-target": 2, "phase-spy-player": PHASE_EDGES}
-FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-city", "phase-map",
+FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-retire-screen", "phase-city", "phase-map",
          "phase-diplomat", "phase-reviewer", "phase-dealer", "triple-list", "phase-negotiator", "phase-valuer",
          "phase-trader", "phase-spy", "phase-spy-player")
 # The callbacks: the tables' key_index of a cities' world, and the
@@ -346,6 +360,7 @@ GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscal
           "phase-id": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None),
                        ("player_unit_to_disband", None), ("player_choice_of_research", None))}
 GUESTS["phase-city"] = GUESTS["phase-id"]
+GUESTS["phase-retire-screen"] = GUESTS["phase-id"]
 GUESTS["phase-map"] = GUESTS["phase-id"] + (("thiscall4", None),)
 GUESTS["phase-diplomat"] = GUESTS["phase-id"]
 GUESTS["phase-reviewer"] = GUESTS["phase-id"]
@@ -1401,6 +1416,18 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         phase_world(rng, lay, st, places, guests, ctx, edge)
         who = ctx["phase-id"] if rng.random() < 0.7 else rng.choice((0, 1, 2, 3, 7))
         return place(lay, st, struct.pack("<i", who)) - MAIN_SCREEN_PLAYER
+    if base == "phase-retire-screen":
+        # The players' scores, which retirement's winner compares, are
+        # numbers, as averages of integers always are; ties among them.
+        phase_world(rng, lay, st, places, guests, ctx, edge)
+        for k in range(32):
+            score = struct.pack("<f", rng.choice((0.0, 0.0, 1.0, 12.5, 12.5, 250.75, 1e6)))
+            st.write(places["players"] + cq.PLAYER_SIZE * k + PLAYER_SCORE, score)
+            st.write(places["players_score"] + cq.PLAYER_SIZE * k, score)
+        # The popup on its frame as popup_construct, whose stub builds
+        # nothing, leaves its list's table of virtual bases.
+        w32(st, ESP0 - ESP_SHIFT - RETIRE_POPUP + POPUP_LIST_VBPTR, place(lay, st, struct.pack("<ii", 0, NAME_LIST_VBASE)))
+        return place(lay, st, rng.randbytes(MAIN_SCREEN_RETIRE_END - MAIN_SCREEN_TURN_TIMER)) - MAIN_SCREEN_TURN_TIMER
     if base == "phase-id":
         phase_world(rng, lay, st, places, guests, ctx, edge)
         return ctx["phase-id"]

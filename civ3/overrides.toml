@@ -979,6 +979,35 @@ str_game_over_man = { steam = 0x006a1da8, gog = 0x00684db8, size = 12 }
 str_retire_warning = { steam = 0x0074667c, gog = 0x00729684, size = 14 }
 str_caret = { steam = 0x006a1dc4, gog = 0x00684dd4, size = 2 }
 str_period_spaces = { steam = 0x006a0fec, gog = 0x00683fec, size = 4 }
+# The end of the game's and retirement's (civ3/game/victory.cpp,
+# docs/re/players.md, "The end of the game"): the flag that a network game's
+# end runs; the map's music (docs/re/sound.md, the type-8 playlist) and the
+# credits' music; the screens it shows: the replay's, the demographics', the
+# victory status's, the Hall of Fame (the high scores') and the Campaigns
+# screen, and the vtables of the two it keeps on its frame, the victory
+# screen's and the Historical Ranking's (art\RankView), with their parts';
+# the scenario's file (Scenario::file) and the GAME's unknown_1b94, which a
+# campaign's win reads; and the script's keys of the end's popup, its
+# turn-limit suffix and time-taken suffix, and retirement's question.
+game_end_running = { steam = 0x00767440, gog = 0x0074d0a0, size = 1 }
+map_music = { steam = 0x00a74960, gog = 0x00a52160 }
+credits_music = { steam = 0x00a74770, gog = 0x00a51f70 }
+replay_screen = { steam = 0x00caadf0, gog = 0x00c885c8 }
+demographics = { steam = 0x00a553d0, gog = 0x00a32bd0 }
+victory_status = { steam = 0x00b52a48, gog = 0x00b30248 }
+hall_of_fame = { steam = 0x00b4ee78, gog = 0x00b2c678 }
+campaign_screen = { steam = 0x009dc438, gog = 0x009b9c40 }
+victory_screen_vtable = { steam = 0x00688980, gog = 0x0066b888 }
+victory_screen_part_vtable = { steam = 0x0068896c, gog = 0x0066b870 }
+rank_view_vtable = { steam = 0x006887fc, gog = 0x0066b700 }
+rank_view_part_vtable = { steam = 0x006887e8, gog = 0x0066b6ec }
+scenario_file = { steam = 0x009e5f34, gog = 0x009c3734, size = 0x104 }
+game_setup_unknown_1b94 = { steam = 0x009e8464, gog = 0x009c5c64, size = 4 }
+str_end_game_win = { steam = 0x0074666c, gog = 0x00729674, size = 13 }
+str_end_game_loss = { steam = 0x00746654, gog = 0x0072965c, size = 14 }
+str_turn_limit_suffix = { steam = 0x00746668, gog = 0x00729670, size = 2 }
+str_time_taken_suffix = { steam = 0x00746664, gog = 0x0072966c, size = 4 }
+str_really_retire = { steam = 0x00746494, gog = 0x0072949c, size = 13 }
 # The network game's players' records, one per player from the barbarians'
 # slot on (0x644 bytes in Steam, 0x63c in GOG): the custom leader's texts
 # (0x0, 0x104, 0x208, 0x30c, 0x410), gender (0x514), civilization (0x628),
@@ -5958,9 +5987,112 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
+# The end of the game and retirement (civ3/game/victory.cpp,
+# docs/re/players.md, "The end of the game", #233), in a production phase's
+# world: the end, by each kind, for the screen player (phase-id) or another
+# player (phase-other), with the game's end kind and winner, the debug
+# flags, the history's players, the preferences and the GAME's flags of the
+# screens it shows or not, the scenario's file and a campaign; retirement,
+# on the main screen (whose turn timer and flag at 0x2e198 alone it
+# reaches), with the popup's answer from the stubs' queue. The screens and
+# the files are the stubs' (gen_overrides.END_STUBS).
 [game_end]
 steam = 0x004f9fb0
 gog = 0x004f0e60
+args = ["one-of:0,1,2,3,4,5,6,7,8,9,0xffffffff", "phase-other"]
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "game+0x24" = "one-of:0,0x26000,0x2000,1", "game+0x28" = "one-of:0,4,8,0xc,0xfffffff3", "game+0x48" = "one-of:0,1,5,6,8,0xffffffff", "game+0x4c" = "one-of:0,1,2,3,7", "game+0x64" = "one-of:0xffffffff,0,2,0xfe", "game+0x339" = "one-of:0,0,1", game_setup_debug_mode = "one-of:0,0,0,1", game_setup_unknown_1a72 = "one-of:0,1", game_setup_unknown_1b94 = "one-of:0,0,1,3", game_end_running = "one-of:0,0,1", "history+0x20" = "one-of:0,1,2,3,6,0x80000001", "new_game+4" = "one-of:0,1,8,9", map_music = "object:thiscall0@0x20", save_minor = "one-of:4,5,6", scenario_file = "hof-scenario-file" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+[main_screen_retire]
+steam = 0x004e8ad0
+gog = 0x004e0130
+args = ["ecx=phase-retire-screen"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x48" = "one-of:0xffffffff,0xffffffff,5", "game+0x64" = "one-of:0xffffffff,0,2,0xfe", "game+0x144" = "one-of:31,7,3,1,0,0xffffffff", "game+0x339" = "one-of:0,1,1", map_music = "object:thiscall0@0x20" }
+returns = "none"
+level = "native"
+
+# What they call: the popups' closing, the turn timer's stop, a sound's
+# play, the date's time units at a turn (the years since the start, by the
+# GAME's time scale), the screens (the victory screen's, the replay's, the
+# demographics', the victory status's, the Historical Ranking's, the Hall
+# of Fame's and the Campaigns screen's runs), whether every campaign is won,
+# and the destructors of the elements of the screens' arrays, which the
+# iterators are passed.
+[close_popups]
+steam = 0x004a6ae0
+gog = 0x0049ff90
+recompiled = true
+
+[timer_stop]
+steam = 0x00644e80
+gog = 0x00620760
+recompiled = true
+
+[sound_play]
+steam = 0x0060c690
+gog = 0x005fa6e0
+recompiled = true
+
+[date_units_at_turn]
+steam = 0x005ee710
+gog = 0x005df030
+recompiled = true
+
+[victory_screen_show]
+steam = 0x005dd790
+gog = 0x005ce750
+recompiled = true
+
+[replay_screen_show]
+steam = 0x00599be0
+gog = 0x0058c7d0
+recompiled = true
+
+[demographics_show]
+steam = 0x00506a00
+gog = 0x004fd030
+recompiled = true
+
+[victory_status_show]
+steam = 0x005509c0
+gog = 0x00545eb0
+recompiled = true
+
+[rank_view_show]
+steam = 0x00596ab0
+gog = 0x00589610
+recompiled = true
+
+[hall_of_fame_show]
+steam = 0x0054a1b0
+gog = 0x0053fb80
+recompiled = true
+
+[campaign_record_all_won]
+steam = 0x004b03f0
+gog = 0x004a96c0
+recompiled = true
+
+[campaign_screen_show]
+steam = 0x004b0f50
+gog = 0x004aa190
+recompiled = true
+
+[popup_13a8_element_destruct]
+steam = 0x00403920
+gog = 0x00403450
+recompiled = true
+
+[flc_destruct]
+steam = 0x004d08a0
+gog = 0x004c8c80
+recompiled = true
+
+[flc_player_destruct]
+steam = 0x004039b0
+gog = 0x004034e0
 recompiled = true
 
 [mp_close]

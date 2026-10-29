@@ -1882,7 +1882,7 @@ kind is set yet:
 | 2 | 0x10 | the check | a city whose culture of its owner reaches `Game+0x344`; or a player's culture (player+0x183c), or an alliance's, at what 0x00542860 gives and above twice every other's |
 | 3 | 0x4 | the check, and the hotseat vote (0x004ffc10) | the United Nations' vote every 10 turns (`Game+0x50` counts down): more votes than half of the players in the game but one (0x005ef150, which counts the barbarians) |
 | 5 | | the check | the turn limit (`Game+0x26c`, with a warning 20 turns before) or a network game's time limit: with 0x26000 the most victory points (the highest score among those tied), else or where no one has any the highest score |
-| 6 | | retirement (0x004e8ad0) | the highest score |
+| 6 | | retirement (`main_screen_retire`, 0x004e8ad0, "The end of the game") | the highest score |
 
 Where the scenario's GAME has alliances (`game_setup_has_alliances`) and an
 `alliance_victory_type` (`docs/re/bic.md`), the sums of kinds 8, 7, 0, 2 and
@@ -1912,7 +1912,8 @@ Hall of Fame, `end_kind` and `winner`:
 | 8 | alliancevp | 1, the person | the victory point limit lowered to 1, by alliance |
 
 The unvote session's save has the turn limit's warning come in its first
-turn. The end-of-game screens (`game_end`, 0x004f9fb0) run in each; unvote's
+turn. The end of the game (`game_end`, 0x004f9fb0, "The end of the game")
+and its screens run in each; unvote's
 and conquest's play the replay's first events (0x0059ba30, `REPLAY_WIN`, the
 event's place on the replay's map, which the replay calls per event and
 which waits for the mouse), and retire shows the victory status's score
@@ -2053,6 +2054,104 @@ golden session of "What ends a game" runs the check every turn, and the
 unvote session the election with an AI's acceptance and votes and the
 person's ballot; the hotseat vote has no session (#89), so the tester alone
 checks it.
+
+## The end of the game
+
+What follows a kind set ("What ends a game") is in `civ3/game/victory.cpp`
+too (#233), `native`, the same code in both releases (GOG copies the
+popup's keys as dwords and words where Steam inlines `strcat`, and tests
+retirement's `fcom` otherwise, below):
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `victory::end(kind, winner)` | 0x004f9fb0 / 0x004f0e60, cdecl | the end of the game, below; the victory check, the hotseat vote, a person's end (`players::check_elimination`), retirement and the network game's end (0x0047c3a0) call it |
+| `main_screen::retire()` | 0x004e8ad0 / 0x004e0130, thiscall on the main screen | retirement, below; Ctrl+Q (0x0046cbe0) and 0x00579160's choice 4 call it |
+
+The end, with the kind and winner it is given (the checks of Game's own
+end kind and winner come last):
+
+1. A date on its frame (`dataio_construct`, the DATE's vtable,
+   `date_construct`). In a network game it runs once:
+   `game_end_running` (Steam 0x00767440, GOG 0x0074d0a0) set, a second
+   call does nothing; it is cleared at the end.
+2. The popups closed (`close_popups(1)`, 0x004a6ae0 / 0x0049ff90) and the
+   game's popup taken (`get_popup_form`). In a hotseat game a winner that
+   is a person (`human_players` by its `id`), but by retirement, becomes the
+   screen player.
+3. The rest only where the history's `players` (0x0054cea0 /
+   0x005426b0 reads it) has two bits or more (`x & (x - 1)`: two players
+   counted): the turn timer stopped (`timer_stop`, 0x00644e80 /
+   0x00620760, on `turn_timer`), the map's music stopped (its playlist's
+   Stop, slot 0x20, where `map_music` is set) and, with bit 3 of the
+   new-game setup's preferences, the credits' music played (`sound_play`,
+   0x0060c690 / 0x005fa6e0, on `credits_music`, `docs/re/sound.md`).
+4. The winner's bonus, but by the turn limit (5) and retirement (6),
+   whoever won: `(date_units_at_turn(turn_limit) -
+   date_units_at_turn(turn)) × (difficulty + 1)` (0x005ee710 / 0x005df030,
+   the time units, years, from the start to a turn by the GAME's time
+   scale; its date is not read), `fild` and `fadd` to the winner's float
+   score.
+5. The popup on the game's form: for the screen player's win but by
+   retirement, END_GAME_WIN (END_GAME_WIN2 by the turn limit) with the
+   kind's victory ("a Domination Victory" on, `labels::victories`: kinds
+   0 to 8 take 0, 3, 4, 2, 1, 0, 3, 5, 6, another 3) and the winner's
+   leader; else END_GAME_LOSS with the kind's defeat (kinds 0 to 8 take 1,
+   4, 5, 3, 2, 7, 0, 6, 8 of "an embarrassing defeat" on, another 0),
+   humiliating ("a humiliating loss" on) where `rand() % 2` is not 0. Outside
+   network and hotseat games, in saves of minor version 5 on, the key's
+   suffix _TT and the time taken: `play_time` brought up to GetTickCount
+   (as a save does) and its hours, minutes and seconds.
+6. The screen player's score cleared where the GAME's `debug_mode` is set
+   or `Game::debug_bits` has bit 2 (a network game clears bits 2 and 3
+   first).
+7. The screens, which #59 hand-writes: the victory screen
+   (`victory_screen_show(kind, winner)`, 0x005dd790 / 0x005ce750, on an
+   object of 0x8fc bytes on the frame, art\VictoryScreen), the replay
+   (`replay_screen_show`, 0x00599be0 / 0x0058c7d0, on 0x00caadf0 /
+   0x00c885c8), the demographics (`demographics_show`, 0x00506a00 /
+   0x004fd030, on 0x00a553d0 / 0x00a32bd0), the victory status
+   (`victory_status_show`, 0x005509c0 / 0x00545eb0, on 0x00b52a48 /
+   0x00b30248) and, unless the GAME's `unknown_1a72`, the Historical
+   Ranking (`rank_view_show`, 0x00596ab0 / 0x00589610, art\RankView, on an
+   object of 0xb80 bytes on the frame, with arrays of members, FLCs and
+   FLC players that the C runtime's iterators construct and destroy).
+8. The high scores, where the game's rules are the default rules
+   (`game_has_setup_kind(2)` false): `high_scores_write(end_kind, won)`
+   and the Hall of Fame (`hall_of_fame_show`, 0x0054a1b0 / 0x0053fb80, on
+   0x00b4ee78 / 0x00b2c678), `won` the screen player being `Game::winner`
+   but by retirement (`docs/re/exe-os.md`, 3.9).
+9. A campaign's win, for that win where the GAME's `unknown_1b94` is set:
+   the scenario's file name without its folder and extension (on the
+   frame), `campaign_record_add`; where it took it, the victory movie
+   where every campaign is won (`campaign_record_all_won`, 0x004b03f0 /
+   0x004a96c0) and the Campaigns screen (`campaign_screen_show(0)`,
+   0x004b0f50 / 0x004aa190).
+10. With bit 0 of the preferences, the menu's and the credits' music
+    faded out (2000 ms); the victory screen destroyed.
+
+Retirement asks REALLYRETIRE on a popup on its frame; any answer but the
+first (0) retires. The game goes back to the menu (`back_to_menu`,
+`quit_game`), but in a hotseat game where another person (`human_players`
+and `player_bits` by its `id`) is in the game. The winner is the highest
+score of players 31 down to 1 that are not above `Game+0x144`, strictly
+above -1.0f (`float_minus_1`), the higher index of equals; none, -1 (Steam
+takes it on `fcom`'s C0 alone, GOG on C0 without C2, which differ only for a
+NaN score, which an average of integers never is). The turn timer (the
+main screen's +0x2e164) and the map's music stop; `Game::end_kind` becomes
+6 and `Game::winner` the winner; where no kind was set before, the end
+(`mp_close` first in a network game). Where the game goes on, the main
+screen's byte at +0x2e198 is cleared [what: not known], the screen player
+leaves the game (`check_elimination(-1, 0, forced)`) and the end kind is
+-1 again. Its popup's destructor is inlined as the hotseat vote's end
+popup's ("The victory check").
+
+The end keeps on its frame the date (0x1614 below its entry esp), the
+victory screen (0x14a0), the Historical Ranking (0xba4) and the
+campaign's name (0x15a4), and calls 0x1628 below its entry before it knows
+that it runs and 0x1634 after; retirement its popup at 0x26c0, with calls
+at 0x26d0. Every golden session of "What ends a game" runs the end, the
+retire session retirement (its refusal and its yes); none has a hotseat
+game or a network game's end, which the tester alone checks.
 
 ## Open questions
 

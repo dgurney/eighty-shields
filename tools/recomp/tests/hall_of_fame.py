@@ -30,6 +30,9 @@ Kinds (README.md, "overrides"):
   cannot make again;
 - hof-folder (a global, in place): the folder of Conquests!' scenarios, "c\\"
   or none;
+- hof-scenario-file (a global, in place): the scenario's file whose name a
+  campaign's win at the end of the game takes: in a folder or two, with an
+  extension, two dots, none, or an empty name;
 - hof-labels (a global, in place): the 19 labels, the campaigns' names from
   the tenth: prefixes of the world's files' names (of the "*.BIQ" that the
   create lists, two of which the world now has), others, empty ones (which
@@ -100,6 +103,8 @@ HOF_NAME = b"h"
 FILE_EDGES = [(files.ATTR_NORMAL, True), (None, False), (files.ATTR_NORMAL, False), (files.ATTR_DIRECTORY, False),
               (files.ATTR_ARCHIVE | files.ATTR_READONLY, True)]
 FOLDERS = [b"c\\", b""]
+# The scenario's files of a campaign's win (the end of the game's).
+SCENARIO_FILES = [b"c\\1 Mesopotamia.biq", b"a\\b\\x.y.biq", b"q\\noext", b"\\.", b"d\\"]
 # The labels: 19 of 0x104 bytes, the campaigns' from the tenth.
 LABEL_SIZE, LABEL_COUNT, FIRST_CAMPAIGN = 0x104, 19, 10
 LABELS_SIZE = LABEL_SIZE * LABEL_COUNT
@@ -138,12 +143,13 @@ KINDS = {"hof-record": len(RECORD_EDGES), "hof-record-global": len(RECORD_EDGES)
          "hof-folder": len(FOLDERS), "hof-labels": len(LABEL_EDGES), "hof-labels-file": 3,
          "hof-name": len(ENTRY_NAMES), "hof-civs": 1, "hof-difficulties": 2, "hof-screen": 2,
          "hof-scores-out": 3, "hof-scores-in": 2, "hof-hall": 3, "hof-players": len(LEADERS),
-         "hof-civ": CIVS, "hof-difficulty": DIFFICULTIES, "hof-player": 4}
+         "hof-civ": CIVS, "hof-difficulty": DIFFICULTIES, "hof-player": 4,
+         "hof-scenario-file": len(SCENARIO_FILES)}
 # The order the kinds are made in: the labels, which name the world's files,
 # before the record, whose entries take their names.
 ORDER = ["hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record",
          "hof-record-global", "hof-name", "hof-civs", "hof-difficulties", "hof-screen", "hof-hall", "hof-players",
-         "hof-civ", "hof-difficulty", "hof-player"]
+         "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file"]
 WORLD = {"hof-labels", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record",
          "hof-record-global"}
 GUESTS = {"hof-civs": (("getter", None),), "hof-screen": (("thiscall0", None),), "hof-hall": (("thiscall1", None),)}
@@ -300,6 +306,9 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         return edge if edge is not None else rng.randrange(KINDS[base])
     if base == "hof-folder":
         return words((FOLDERS[edge] if edge is not None else rng.choice(FOLDERS)).ljust(12, b"\0"))
+    if base == "hof-scenario-file":
+        name = SCENARIO_FILES[edge] if edge is not None else rng.choice(SCENARIO_FILES)
+        return words(name + bytes(4 - len(name) % 4))
     if base == "hof-name":
         return string(rng, lay, st, ENTRY_NAMES[edge] if edge is not None else rng.choice(ENTRY_NAMES))
     if base == "hof-civs":
