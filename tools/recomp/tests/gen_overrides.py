@@ -599,6 +599,7 @@ from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, fi
 from . import map_terrain
 from . import map_rivers
 from . import map_scenario
+from . import replay
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -1015,7 +1016,7 @@ COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KI
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
     scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS | ini_file.KINDS | file_dialog.KINDS | \
     territory.KINDS | unit_commands.KINDS | unit_move.KINDS | map_generation.KINDS | \
-    map_placement.KINDS | map_terrain.KINDS | map_rivers.KINDS | map_scenario.KINDS
+    map_placement.KINDS | map_terrain.KINDS | map_rivers.KINDS | map_scenario.KINDS | replay.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -3149,6 +3150,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base)
     if base in file_dialog.KINDS and not param:
         return Kind(text, base)
+    if base in replay.KINDS and not param:
+        return Kind(text, base, replay.GUESTS.get(base, ()))
     if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object", "id-slots", "tile"):
@@ -4138,6 +4141,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 if k.base == base:
                     vals[j] = hall_of_fame.value(rng, lay, st, world, base, picks[j], ctx, places,
                                                  {g: guests[g].entry for g, _ in k.guests})
+        # The replay log's objects, then the bytes made for them.
+        for base in replay.ORDER:
+            for j, (_, k) in enumerate(args):
+                if k.base == base:
+                    vals[j] = replay.value(rng, lay, st, base, picks[j], {g: guests[g].entry for g, _ in k.guests}, ctx)
         # The scenario list: the screen, which names the world's files,
         # before the lists, whose files the rest take.
         for base in scenario_list.ORDER:

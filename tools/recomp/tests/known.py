@@ -130,6 +130,12 @@ KNOWN: list[Known] = [
           "there; the hand-written one starts it as began, and it decides only the animator's round pauses "
           "(docs/re/combat.md, \"The battle\")",
           Allow(calls=(Call("animator_wait", "tile_effects", (0x28A, 0)),)), 0, 0),
+    Known(r"^override replay_(construct|add|destruct) \| civ3_replay_(construct|add|destruct) against ",
+          "the replay log's constructor and the turns that replay_add and the log's clear make take a byte of the "
+          "original's frame that nothing set (the log's 0x1c and each turn's 0x24), which neither the game nor a "
+          "save reads (docs/re/saves.md, \"The replay log\"); the hand-written ones write none, and GOG's clear "
+          "tail-jumps to the turn's addition, which takes it from another place",
+          Allow(MEM), 919, 988),
     Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX, ANY, 0, 24, "gog"),
     Known(r"^function jgl\.dll:100574c1 \|", EXP_TABLE, ANY, 3, 0, "steam"),
     Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, ANY, 0, 4, "gog"),

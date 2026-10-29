@@ -1,0 +1,314 @@
+// The replay log (civ3/include/civ3/game/replay.h, docs/re/saves.md, "The
+// replay log"), the same code in both releases. Its lists are MSVC 6's
+// std::list, whose nodes (`new 0xc`) the saved game's reader and the
+// replay's screen walk: a head node without a value, which an empty list
+// links to itself, and the nodes before it, as the original's inlined
+// push_back and its helpers link them.
+
+#include "civ3/crt/runtime.h"
+#include "civ3/engine/dataio.h"
+#include "civ3/game/game.h"
+#include "civ3/game/replay.h"
+#include "civ3/override.h"
+
+#include <cstring>
+
+CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(dataio_destruct);
+CIV3_HAND_WRITTEN(dataio_write);
+CIV3_HAND_WRITTEN(dataio_read);
+CIV3_HAND_WRITTEN(dataio_record_size);
+CIV3_RECOMPILED(replay_clear);
+
+namespace {
+
+using civ3::DataIO;
+using civ3::Field;
+using civ3::ListNode;
+using civ3::Replay;
+using civ3::ReplayEntry;
+using civ3::ReplayTurn;
+using civ3::gaddr;
+using rc::Cpu;
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+// Where the destructor and the log's read call the recompiled clear, below
+// their frames.
+constexpr uint32_t clear_depth_destruct = 0x1c, clear_depth_read = 0x30;
+
+uint32_t make_fourcc(Cpu& c, uint32_t text) {
+	return civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {text, DataIO::mmio_toupper});
+}
+
+uint32_t allocate(Cpu& c, uint32_t size) { return civ3::direct<civ3::crt::operator_new>(c, size).addr; }
+
+// A list's head node, linked to itself.
+uint32_t new_head(Cpu& c) {
+	const ListNode head{c.mem, allocate(c, sizeof(ListNode::Layout))};
+	head.next() = head.addr;
+	head.prev() = head.addr;
+	return head.addr;
+}
+
+// A node with `value` before `head`, the list's end; the original takes a
+// null head or previous node as the new node itself.
+void push_back(Cpu& c, uint32_t head, uint32_t value) {
+	const uint32_t prev = ListNode{c.mem, head}.prev();
+	const ListNode node{c.mem, allocate(c, sizeof(ListNode::Layout))};
+	node.next() = head ? head : node.addr;
+	node.prev() = prev ? prev : node.addr;
+	ListNode{c.mem, head}.prev() = node.addr;
+	ListNode{c.mem, node.prev()}.next() = node.addr;
+	node.value() = value;
+}
+
+// A turn as the original's constructors inline it, but for its turn: the
+// DataIO's, its list of entries, `byte` (the original's copy of a byte of its
+// frame or argument), and its record's FOURCC. Null where there is no
+// memory, which the callers then write through.
+ReplayTurn new_turn(Cpu& c, uint8_t byte) {
+	const ReplayTurn t{c.mem, allocate(c, sizeof(ReplayTurn::Layout))};
+	if (!t) return t;
+	civ3::call_method(c, civ3_dataio_construct, t.addr);
+	t.unset_24() = byte;
+	t.entries() = new_head(c);
+	t.entry_count() = 0;
+	t.io().vtable() = civ3::globals::replay_turn_vtable;
+	t.unknown_20() = 1;
+	t.cursor() = ListNode{c.mem, t.entries()}.next().get();
+	t.io().fourcc() = make_fourcc(c, civ3::globals::str_rplt);
+	return t;
+}
+
+ReplayEntry new_entry(Cpu& c) {
+	const ReplayEntry e{c.mem, allocate(c, sizeof(ReplayEntry::Layout))};
+	if (!e) return e;
+	civ3::call_method(c, civ3_dataio_construct, e.addr);
+	e.x() = 0;
+	e.y() = 0;
+	e.io().vtable() = civ3::globals::replay_entry_vtable;
+	e.text() = 0;
+	e.io().fourcc() = make_fourcc(c, civ3::globals::str_rple);
+	return e;
+}
+
+ReplayTurn last_turn(const Replay& r) {
+	return {r.mem, ListNode{r.mem, ListNode{r.mem, r.turns()}.prev()}.value()};
+}
+
+// The records of a list's items through their vtables' slot, `bytes` on
+// after each: the sum, or 0 as soon as one is not above 0. The list's
+// cursor walks it.
+int32_t each(Cpu& c, Field<uint32_t> cursor, uint32_t head, DataIO::Slot slot, uint32_t bytes, int32_t total) {
+	for (cursor = ListNode{c.mem, head}.next().get(); cursor != head; cursor = ListNode{c.mem, cursor}.next().get()) {
+		const uint32_t item = ListNode{c.mem, cursor}.value();
+		const int32_t n = static_cast<int32_t>(
+			slot == DataIO::record_size ? civ3::call_virtual(c, item, slot) : civ3::call_virtual(c, item, slot, {bytes}));
+		if (n <= 0) return 0;
+		total += n;
+		bytes += u32(n);
+	}
+	return total;
+}
+
+// A text and its NUL, as the original's strlen and copy go.
+uint32_t text_size(Cpu& c, uint32_t text) {
+	return static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(c.mem + text))) + 1;
+}
+
+} // namespace
+
+namespace civ3::replay {
+
+// The log's byte at 0x1c and its first turn's at 0x24 are a byte of the
+// original's frame that nothing set, which nothing reads either.
+Replay construct(Cpu& c, Replay r) {
+	call_method(c, civ3_dataio_construct, r.addr);
+	r.turns() = new_head(c);
+	r.turn_count() = 0;
+	r.io().vtable() = globals::replay_vtable;
+	const ReplayTurn first = new_turn(c, r.unset_1c());
+	first.unknown_20() = 1;
+	first.turn() = 0;
+	push_back(c, r.turns(), first.addr);
+	r.turn_count() += 1;
+	r.io().fourcc() = make_fourcc(c, globals::str_rpls);
+	return r;
+}
+
+// The clear deletes the turns and their entries and adds a first turn,
+// which the nodes' deletion here leaves allocated. The recompiled clear
+// copies a byte of its frame into that turn, so it is called at the
+// original's depth, below its frame.
+void destruct(Cpu& c, Replay r) {
+	r.io().vtable() = globals::replay_vtable;
+	method_at(c, clear_depth_destruct, civ3_replay_clear, r.addr);
+	const uint32_t head = r.turns();
+	for (uint32_t node = ListNode{c.mem, head}.next(); node != head;) {
+		const ListNode n{c.mem, node};
+		node = n.next();
+		ListNode{c.mem, n.prev()}.next() = n.next().get();
+		ListNode{c.mem, n.next()}.prev() = n.prev().get();
+		direct<crt::operator_delete>(c, gaddr<void>(n.addr));
+		r.turn_count() -= 1;
+	}
+	direct<crt::operator_delete>(c, gaddr<void>(r.turns().get()));
+	r.turns() = 0;
+	r.turn_count() = 0;
+	call_method(c, civ3_dataio_destruct, r.addr);
+}
+
+// The new turns' bytes at 0x24 are a byte of the original's frame that
+// nothing set, which nothing reads; their turn is the last's plus one, and
+// so on, and a turn the heap had no memory for is written at 0.
+void add(Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, gaddr<const char> text,
+         uint8_t other) {
+	const ReplayTurn last = last_turn(r);
+	const int32_t behind = static_cast<int32_t>(u32(the_game(c).turn()) - u32(last.turn()));
+	for (int32_t k = 1; k <= behind; ++k) {
+		const ReplayTurn t = new_turn(c, 0);
+		Field<uint8_t>(c.mem, t.addr + 0x20) = 1;
+		Field<int32_t>(c.mem, t.addr + 0x1c) = static_cast<int32_t>(u32(k) + u32(last.turn()));
+		push_back(c, r.turns(), t.addr);
+		r.turn_count() += 1;
+	}
+	const ReplayTurn now = last_turn(r);
+	const ReplayEntry e = new_entry(c);
+	Field<uint8_t>(c.mem, e.addr + 0x1c) = kind;
+	Field<uint8_t>(c.mem, e.addr + 0x1d) = player;
+	Field<uint8_t>(c.mem, e.addr + 0x22) = other;
+	Field<int16_t>(c.mem, e.addr + 0x1e) = x;
+	Field<int16_t>(c.mem, e.addr + 0x20) = y;
+	if (text.addr) {
+		const uint32_t n = text_size(c, text.addr);
+		const uint32_t copy = allocate(c, n);
+		Field<uint32_t>(c.mem, e.addr + 0x24) = copy;
+		std::memcpy(c.mem + copy, c.mem + text.addr, n);
+	}
+	push_back(c, now.entries(), e.addr);
+	now.entry_count() += 1;
+	now.unknown_20() = 0;
+}
+
+// The FOURCC and the count of turns, then the turns.
+int32_t write(Cpu& c, Replay r, gaddr<uint8_t> bytes) {
+	Field<uint32_t>(c.mem, bytes.addr) = r.io().fourcc();
+	Field<int32_t>(c.mem, bytes.addr + 4) = r.turn_count();
+	return each(c, r.cursor(), r.turns(), DataIO::write, bytes.addr + 8, 8);
+}
+
+// Another FOURCC reads nothing. The log is cleared (which adds its first
+// turn), then each turn is added and read; the count goes up before its
+// read's result is tested. A turn's byte at 0x24 is the low byte of where it
+// is read from, the original's argument slot.
+int32_t read(Cpu& c, Replay r, gaddr<const uint8_t> bytes) {
+	if (r.io().fourcc() != Field<uint32_t>(c.mem, bytes.addr)) return 0;
+	const int32_t count = Field<int32_t>(c.mem, bytes.addr + 4);
+	uint32_t at = bytes.addr + 8;
+	int32_t total = 8;
+	method_at(c, clear_depth_read, civ3_replay_clear, r.addr);
+	for (int32_t i = 0; i < count; ++i) {
+		const ReplayTurn t = new_turn(c, static_cast<uint8_t>(at));
+		const int32_t n = static_cast<int32_t>(call_virtual(c, t.addr, DataIO::read, {at}));
+		push_back(c, r.turns(), t.addr);
+		r.turn_count() += 1;
+		if (n <= 0) return 0;
+		total += n;
+		at += u32(n);
+	}
+	r.cursor() = ListNode{c.mem, r.turns()}.next().get();
+	return total;
+}
+
+int32_t size(Cpu& c, Replay r) { return each(c, r.cursor(), r.turns(), DataIO::record_size, 0, 8); }
+
+// The turn's block (its turn and unknown_20), its count of entries, then
+// the entries.
+int32_t write_turn(Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes) {
+	t.io().set_block(c, t.turn().addr, t.unknown_20().addr, 1);
+	const int32_t n = static_cast<int32_t>(call_method(c, civ3_dataio_write, t.addr, {bytes.addr}));
+	Field<int32_t>(c.mem, bytes.addr + u32(n)) = t.entry_count();
+	return each(c, t.cursor(), t.entries(), DataIO::write, bytes.addr + u32(n) + 4, n + 4);
+}
+
+// As the log's read, each entry added (the count up) before its read's
+// result is tested; the entries are appended to those the turn has.
+int32_t read_turn(Cpu& c, ReplayTurn t, gaddr<const uint8_t> bytes) {
+	t.io().set_block(c, t.turn().addr, t.unknown_20().addr, 1);
+	const int32_t n = static_cast<int32_t>(call_method(c, civ3_dataio_read, t.addr, {bytes.addr}));
+	const int32_t count = Field<int32_t>(c.mem, bytes.addr + u32(n));
+	uint32_t at = bytes.addr + u32(n) + 4;
+	int32_t total = n + 4;
+	for (int32_t i = 0; i < count; ++i) {
+		const ReplayEntry e = new_entry(c);
+		const int32_t m = static_cast<int32_t>(call_virtual(c, e.addr, DataIO::read, {at}));
+		push_back(c, t.entries(), e.addr);
+		t.entry_count() += 1;
+		if (m <= 0) return 0;
+		total += m;
+		at += u32(m);
+	}
+	t.cursor() = ListNode{c.mem, t.entries()}.next().get();
+	return total;
+}
+
+int32_t turn_size(Cpu& c, ReplayTurn t) {
+	t.io().set_block(c, t.turn().addr, t.unknown_20().addr, 1);
+	const int32_t n = static_cast<int32_t>(call_method(c, civ3_dataio_record_size, t.addr));
+	if (n <= 0) return 0;
+	return each(c, t.cursor(), t.entries(), DataIO::record_size, 0, n + 4);
+}
+
+// The entry's block, from its kind to its other player's dword (with the
+// padding and the low half of the text's address), then the text with its
+// NUL, or a NUL alone. A result of 0 is a failure, compared unsigned.
+int32_t write_entry(Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes) {
+	e.io().set_block(c, e.kind().addr, e.other().addr, 4);
+	const uint32_t n = call_method(c, civ3_dataio_write, e.addr, {bytes.addr});
+	if (!n) return 0;
+	if (const uint32_t text = e.text()) {
+		const uint32_t m = text_size(c, text);
+		std::memcpy(c.mem + bytes.addr + n, c.mem + text, m);
+		return static_cast<int32_t>(n + m);
+	}
+	Field<uint8_t>(c.mem, bytes.addr + n) = 0;
+	return static_cast<int32_t>(n + 1);
+}
+
+// An empty text leaves the entry's text as the block's read left it.
+int32_t read_entry(Cpu& c, ReplayEntry e, gaddr<const uint8_t> bytes) {
+	e.io().set_block(c, e.kind().addr, e.other().addr, 4);
+	const uint32_t n = call_method(c, civ3_dataio_read, e.addr, {bytes.addr});
+	if (!n) return 0;
+	const uint32_t text = bytes.addr + n;
+	if (!Field<uint8_t>(c.mem, text)) return static_cast<int32_t>(n + 1);
+	const uint32_t m = text_size(c, text);
+	const uint32_t copy = allocate(c, m);
+	e.text() = copy;
+	std::memcpy(c.mem + copy, c.mem + text, m);
+	return static_cast<int32_t>(n + m);
+}
+
+int32_t entry_size(Cpu& c, ReplayEntry e) {
+	e.io().set_block(c, e.kind().addr, e.other().addr, 4);
+	const uint32_t n = call_method(c, civ3_dataio_record_size, e.addr);
+	if (!n) return 0;
+	const uint32_t text = e.text();
+	return static_cast<int32_t>(n + (text ? text_size(c, text) : 1));
+}
+
+} // namespace civ3::replay
+
+CIV3_ADAPTER(replay_construct, civ3::replay::construct);
+CIV3_ADAPTER(replay_destruct, civ3::replay::destruct);
+CIV3_ADAPTER(replay_add, civ3::replay::add);
+CIV3_ADAPTER(replay_write, civ3::replay::write);
+CIV3_ADAPTER(replay_read, civ3::replay::read);
+CIV3_ADAPTER(replay_record_size, civ3::replay::size);
+CIV3_ADAPTER(replay_turn_write, civ3::replay::write_turn);
+CIV3_ADAPTER(replay_turn_read, civ3::replay::read_turn);
+CIV3_ADAPTER(replay_turn_size, civ3::replay::turn_size);
+CIV3_ADAPTER(replay_entry_write, civ3::replay::write_entry);
+CIV3_ADAPTER(replay_entry_read, civ3::replay::read_entry);
+CIV3_ADAPTER(replay_entry_size, civ3::replay::entry_size);

@@ -1,11 +1,12 @@
-// The replay log, which the end-of-game replay shows: a static object (Steam
-// 0x00caada8, GOG 0x00c88588), the saved game's RPLS record, holding a
-// std::list of turns (RPLT), each a std::list of entries (RPLE) that the
-// game adds as things happen (Steam 0x00598bf0). Its read: Steam 0x00598a10,
-// a turn's 0x00598430.
+// The replay log, which the end-of-game replay shows (civ3/game/replay.cpp,
+// docs/re/saves.md, "The replay log"): a static object (Steam 0x00caada8,
+// GOG 0x00c88588), the saved game's RPLS record, holding a std::list of
+// turns (RPLT), each a std::list of entries (RPLE) that the game adds as
+// things happen.
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -27,23 +28,23 @@ struct ListNode : View<ListNode, ListNodeLayout> {
 // padding and the text's address's low half, then the text.
 struct ReplayEntryLayout {
 	embed<DataIO> io;                  // 0x00, "RPLE"
-	uint8_t kind;                      // 0x1c, as the adder's first argument
-	uint8_t unknown_1d;                // 0x1d
-	int16_t x;                         // 0x1e [likely]
-	int16_t y;                         // 0x20 [likely]
-	uint8_t unknown_22;                // 0x22
+	uint8_t kind;                      // 0x1c, Replay::Kind
+	uint8_t player;                    // 0x1d, whom it happened to (a city's owner, a location's holder)
+	int16_t x;                         // 0x1e
+	int16_t y;                         // 0x20
+	uint8_t other;                     // 0x22, a second player (territory's: the old owner), 0 for most
 	uint8_t pad0;
 	uint32_t text;                     // 0x24, the text's address, or 0
 };
 static_assert(offsetof(ReplayEntryLayout, kind) == 0x1c);
 static_assert(offsetof(ReplayEntryLayout, x) == 0x1e);
-static_assert(offsetof(ReplayEntryLayout, unknown_22) == 0x22);
+static_assert(offsetof(ReplayEntryLayout, other) == 0x22);
 static_assert(offsetof(ReplayEntryLayout, text) == 0x24);
 static_assert(sizeof(ReplayEntryLayout) == 0x28);
 
 struct ReplayEntry : View<ReplayEntry, ReplayEntryLayout> {
 	using View::View;
-	CIV3_FIELDS(io, kind, unknown_1d, x, y, unknown_22, text)
+	CIV3_FIELDS(io, kind, player, x, y, other, text)
 };
 
 // A turn, `new 0x34`: its record is 0x1c to 0x20, then the count and the
@@ -86,6 +87,50 @@ static_assert(sizeof(ReplayLayout) == 0x2c);
 struct Replay : View<Replay, ReplayLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unset_1c, turns, turn_count, cursor)
+
+	// The kinds of entry, as the adders' callers give them.
+	enum Kind : uint32_t {
+		city_founded_0 = 0, city_founded = 1, city_razed = 2, city_razed_own = 3, city_taken = 4, wonder = 5,
+		territory = 6, king = 7, flag_8 = 8, flag = 10, location_taken = 0xb, location_lost = 0xc,
+		leader = 0xd, golden_age = 0xe, scenario_placed = 0xf,
+	};
 };
 
+namespace replay {
+
+// The log's constructor (with its first turn, 0) and destructor (which
+// empties it by the recompiled clear first, which adds a first turn again).
+Replay construct(rc::Cpu& c, Replay r);
+void destruct(rc::Cpu& c, Replay r);
+// An entry for now: first a turn for each turn since the last one's, then
+// the entry, with a copy of `text` where it is not null.
+void add(rc::Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, gaddr<const char> text,
+         uint8_t other);
+// The records' write, read and size (the DataIO vtable's slots 8, 0xc and
+// 0x10): the bytes written or read, 0 where a nested record's is not above 0.
+int32_t write(rc::Cpu& c, Replay r, gaddr<uint8_t> bytes);
+int32_t read(rc::Cpu& c, Replay r, gaddr<const uint8_t> bytes);
+int32_t size(rc::Cpu& c, Replay r);
+int32_t write_turn(rc::Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes);
+int32_t read_turn(rc::Cpu& c, ReplayTurn t, gaddr<const uint8_t> bytes);
+int32_t turn_size(rc::Cpu& c, ReplayTurn t);
+int32_t write_entry(rc::Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes);
+int32_t read_entry(rc::Cpu& c, ReplayEntry e, gaddr<const uint8_t> bytes);
+int32_t entry_size(rc::Cpu& c, ReplayEntry e);
+
+} // namespace replay
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::replay::construct, replay_construct);
+CIV3_NATIVE(thiscall, civ3::replay::destruct, replay_destruct);
+CIV3_NATIVE(thiscall, civ3::replay::add, replay_add);
+CIV3_NATIVE(thiscall, civ3::replay::write, replay_write);
+CIV3_NATIVE(thiscall, civ3::replay::read, replay_read);
+CIV3_NATIVE(thiscall, civ3::replay::size, replay_record_size);
+CIV3_NATIVE(thiscall, civ3::replay::write_turn, replay_turn_write);
+CIV3_NATIVE(thiscall, civ3::replay::read_turn, replay_turn_read);
+CIV3_NATIVE(thiscall, civ3::replay::turn_size, replay_turn_size);
+CIV3_NATIVE(thiscall, civ3::replay::write_entry, replay_entry_write);
+CIV3_NATIVE(thiscall, civ3::replay::read_entry, replay_entry_read);
+CIV3_NATIVE(thiscall, civ3::replay::entry_size, replay_entry_size);

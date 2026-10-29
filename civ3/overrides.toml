@@ -681,6 +681,14 @@ unit_list = { steam = 0x00a75680, gog = 0x00a52e80, size = 0x18 }
 tile_units = { steam = 0x00a755d0, gog = 0x00a52dd4, size = 0x1c }
 trade_net = { steam = 0x00b950a8, gog = 0x00b72888, size = 0x1c, apart = true }
 replay = { steam = 0x00caada8, gog = 0x00c88588, size = 0x2c }
+# The replay log's (civ3/game/replay.cpp): the vtables of the log, its turns
+# and their entries, and their records' FOURCCs.
+replay_vtable = { steam = 0x0068b8e0, gog = 0x0066e808, size = 0x14 }
+replay_turn_vtable = { steam = 0x0068b8cc, gog = 0x0066e7f4, size = 0x14 }
+replay_entry_vtable = { steam = 0x0068b8b8, gog = 0x0066e7e0, size = 0x14 }
+str_rpls = { steam = 0x0074a824, gog = 0x0072d7cc, size = 5 }
+str_rplt = { steam = 0x0074a81c, gog = 0x0072d7c4, size = 5 }
+str_rple = { steam = 0x0074a814, gog = 0x0072d7bc, size = 5 }
 # The cities' (civ3/game/city.cpp, docs/re/cities.md): the vtables of the
 # city and of its base, each with its list item's at 0x1c, of a city's
 # citizens' list, of the city's parts and of a citizen and its list item;
@@ -6657,9 +6665,89 @@ gog = 0x00538ff0
 recompiled = true
 
 # an event of the replay.
+# The replay log (civ3/game/replay.cpp, docs/re/saves.md, "The replay log",
+# #230): its constructor and destructor, the entries' addition, and the
+# records' write, read and size of the log, its turns and their entries,
+# over replay.py's objects, whose nested turns and entries step over their
+# records, as do those that the reads and the constructor make (by the
+# vtable globals). The clear that the destructor and the log's read call
+# stays recompiled.
+[replay_construct]
+steam = 0x00598710
+gog = 0x0058b110
+args = ["ecx=pointer:0x2c"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+level = "native"
+
+[replay_destruct]
+steam = 0x00598850
+gog = 0x0058b240
+args = ["ecx=replay"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "none"
+level = "native"
+
 [replay_add]
 steam = 0x00598bf0
 gog = 0x0058b5d0
+args = ["ecx=replay", "int32", "int32", "int32", "int32", "pointer-or-null:16", "int32"]
+globals = { "game+0x54" = "one-of:0,1,2,5", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "none"
+level = "native"
+
+[replay_write]
+steam = 0x005989b0
+gog = 0x0058b3a0
+args = ["ecx=replay", "replay-bytes"]
+level = "native"
+
+[replay_read]
+steam = 0x00598a10
+gog = 0x0058b400
+args = ["ecx=replay", "replay-bytes"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+level = "native"
+
+[replay_turn_write]
+steam = 0x005983b0
+gog = 0x0058ade0
+args = ["ecx=replay-turn", "replay-bytes"]
+level = "native"
+
+[replay_turn_read]
+steam = 0x00598430
+gog = 0x0058ae50
+args = ["ecx=replay-turn", "replay-bytes"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+level = "native"
+
+[replay_turn_size]
+steam = 0x00598590
+gog = 0x0058afa0
+args = ["ecx=replay-turn"]
+level = "native"
+
+[replay_entry_write]
+steam = 0x00598230
+gog = 0x0058aca0
+args = ["ecx=replay-entry", "replay-bytes"]
+level = "native"
+
+[replay_entry_read]
+steam = 0x005982c0
+gog = 0x0058ad10
+args = ["ecx=replay-entry", "replay-bytes"]
+level = "native"
+
+[replay_entry_size]
+steam = 0x00598360
+gog = 0x0058ad90
+args = ["ecx=replay-entry"]
+level = "native"
+
+[replay_clear]
+steam = 0x005988f0
+gog = 0x0058b2e0
 recompiled = true
 
 # a player's buildings' maintenance (C3X's Leader_recompute_buildings_maintenance).
@@ -11839,7 +11927,8 @@ recompiled = true
 [replay_record_size]
 steam = 0x00598ba0
 gog = 0x0058b580
-recompiled = true
+args = ["ecx=replay"]
+level = "native"
 
 [sound_is_playing]
 steam = 0x0060ca60

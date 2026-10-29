@@ -518,6 +518,52 @@ the original can change a save without changing the game: a difference
 confined to these places is that, one elsewhere is the game's state. Other
 sessions may show more such places.
 
+## The replay log
+
+The replay that the end of the game shows is a log the game keeps all
+along (`civ3/include/civ3/game/replay.h`, `civ3/game/replay.cpp`, #230,
+`native`, the same in both releases): a static object (Steam 0x00caada8,
+GOG 0x00c88588), the RPLS record, holding a `std::list` of turns (RPLT,
+`new 0x34`), each a `std::list` of entries (RPLE, `new 0x28`). The lists
+are MSVC 6's: a head node without a value (`new 0xc`: next, prev, value),
+linked to itself when the list is empty, the items in the nodes before it,
+which the saved game's reader and the replay's screen (0x00599be0,
+0x00598f60) walk.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `replay::construct()` | 0x00598710 / 0x0058b110 | the DataIO, the list, a first turn of turn 0 and the FOURCC RPLS; the log's byte at 0x1c and its first turn's at 0x24 are a byte of the frame that nothing set |
+| `replay::destruct()` | 0x00598850 / 0x0058b240 | the clear (0x005988f0 / 0x0058b2e0, recompiled: each turn's entries and the turn deleted through their vtables, the nodes freed, and a first turn added again, Steam's 0x005985f0), then the list's nodes and head freed, which leaves that turn allocated |
+| `replay::add(kind, player, x, y, text, other)` | 0x00598bf0 / 0x0058b5d0 | a turn for each turn from the last turn's to `Game::turn` (its turn the last's plus one and so on, `unknown_20` 1), then the entry in the last turn (a copy of `text` where it is not null), whose `unknown_20` is then 0 |
+| RPLS write, read, size | 0x005989b0, 0x00598a10, 0x00598ba0 / 0x0058b3a0, 0x0058b400, 0x0058b580 | the FOURCC and the count of turns, 8 bytes, then the turns' records. The read fails (0) for another FOURCC, clears the log (which adds a first turn), then adds and reads each turn, the count up before the read's result is tested; a read or nested write or size not above 0 fails all |
+| RPLT write, read, size | 0x005983b0, 0x00598430, 0x00598590 / 0x0058ade0, 0x0058ae50, 0x0058afa0 | the block `turn` and `unknown_20` (`set_block(0x1c, 0x20, 1)`), the count of entries, then the entries; the read appends to the entries the turn has |
+| RPLE write, read, size | 0x00598230, 0x005982c0, 0x00598360 / 0x0058aca0, 0x0058ad10, 0x0058ad90 | the block from `kind` to `other`'s dword (`set_block(0x1c, 0x22, 4)`), then the text and its NUL, or a NUL alone where there is none. The read copies a text that is not empty (`new`), and leaves the entry's text as the block's read left it where it is empty |
+
+The GOG partners of the records' functions are the slots of GOG's vtables
+(RPLS 0x0066e808, RPLT 0x0066e7f4, RPLE 0x0066e7e0; Steam 0x0068b8e0,
+0x0068b8cc, 0x0068b8b8: the scalar deleting destructor, DataIO's
+`serialize`, then write, read and size), which `recomp.match` swaps for
+RPLE's and RPLT's writes.
+
+The kinds of entry, as `replay_add`'s callers give them (`Replay::Kind`):
+0 and 1 a city founded (0 where the map's `unknown_210` is set), 2 a city
+razed, 3 one razed by its owner, 4 a city taken, 5 a wonder built, 6 a
+tile's territory (`other` its old owner), 7 a king killed, 8 and 10 a
+flag, 0xb a victory location taken and 0xc lost, 0xd a great leader or
+tech, 0xe a golden age, 0xf a scenario's placement. `player` is whom it
+happened to; most callers pass a city's name or none as the text.
+
+An entry's block ends with the dword at 0x22, so its record holds the
+padding at 0x23 and the low half of the text's address (the record's 0x07
+to 0x09, "What varies"). Nothing reads them: a read puts them in the
+padding and the text's low half, whose high half the constructor cleared,
+and replaces the text with its copy wherever the save has a text but an
+empty one; an entry without a text has 0 there, so the half read is 0.
+Only an entry whose text is an empty string would come back with the low
+half of an address as its text; no caller passes one. `savediff.py
+--unset` leaves the three bytes out, and every session saves and loads the
+log.
+
 ## Functions
 
 `save_game`, `save_size`, `load_game`, `save_present_with_guid`,
@@ -554,6 +600,6 @@ handle (-1 when closed), the mapping and the size, at 0x00 to 0x10.
   0x00a75368, `Game+0x518`), which the code reaches only by its fields'
   addresses, is an object of its own (`docs/re/exe-os.md`, 4).
 - Which of a DATE record's bytes nothing sets, which code copies the GAME's
-  date with them, and what the RPLE records' last bytes are ("What varies").
+  date with them.
 - "Handling compatible save version 7" looks unreachable, as `load_game`
   refuses majors below 0x0e.
