@@ -1,0 +1,417 @@
+// The main screen's interface (C3X's Main_GUI; civ3/include/civ3/ui/main_screen.h,
+// docs/re/interface.md, "The interface"): its unit command buttons, set up
+// for the selected unit, what its buttons do, and a click on the unit's
+// status panel.
+
+#include "civ3/game/biq/unit_type.h"
+#include "civ3/game/game.h"
+#include "civ3/game/id_list.h"
+#include "civ3/game/map.h"
+#include "civ3/game/player.h"
+#include "civ3/game/unit.h"
+#include "civ3/override.h"
+#include "civ3/ui/main_screen.h"
+
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_RECOMPILED(tooltip_hide);
+CIV3_RECOMPILED(main_screen_timer_poll);
+CIV3_RECOMPILED(main_screen_confirm_disband);
+CIV3_RECOMPILED(mp_send_unit_command);
+CIV3_RECOMPILED(mp_send_build_city);
+CIV3_RECOMPILED(mp_unit_wait);
+CIV3_RECOMPILED(mp_send_end_turn);
+CIV3_RECOMPILED(navigator_toggle);
+CIV3_RECOMPILED(navigator_draw);
+CIV3_RECOMPILED(window_redraw_rect);
+CIV3_RECOMPILED(button_set_text);
+CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
+CIV3_RECOMPILED(diplomacy_screen_open);
+CIV3_RECOMPILED(palace_view_show);
+CIV3_RECOMPILED(victory_status_show);
+CIV3_RECOMPILED(spaceship_screen_update);
+CIV3_RECOMPILED(game_start_single);
+CIV3_RECOMPILED(map_m_key);
+CIV3_RECOMPILED(civilopedia_open);
+CIV3_HAND_WRITTEN(window_open);
+CIV3_RECOMPILED(advisors_refresh);
+CIV3_RECOMPILED(close_popups);
+CIV3_RECOMPILED(main_screen_zoom_key);
+CIV3_RECOMPILED(main_screen_bracket_key);
+CIV3_RECOMPILED(main_screen_group_move);
+CIV3_RECOMPILED(main_screen_center_on);
+CIV3_RECOMPILED(main_gui_command_at);
+CIV3_RECOMPILED(main_gui_command_tooltip);
+CIV3_RECOMPILED(sprite_draw_for_hud);
+CIV3_RECOMPILED(unit_icon_index);
+CIV3_RECOMPILED(unit_carried_count);
+
+namespace civ3::ui {
+
+namespace {
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+bool multiplayer(rc::Cpu& c) { return static_cast<uint8_t>(call(c, civ3_is_multiplayer)) != 0; }
+
+// The status panel's idiv, which traps as the original's does.
+int32_t divide(rc::Cpu& c, int32_t a, int32_t b) {
+	if (b == 0 || (a == INT32_MIN && b == -1)) divide_error(c, "main_gui_click_status_panel");
+	return a / b;
+}
+
+int32_t screen_player(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::screen_player); }
+
+const MainScreen the_screen(rc::Cpu& c) { return {c, globals::main_screen}; }
+
+Unit screen_unit(rc::Cpu& c) { return {c, rc::rd32(c.mem, globals::main_screen_unit)}; }
+
+// The command of the command button of `index`, the original's index of
+// the 42 unchecked.
+uint32_t button_command(rc::Cpu& c, MainGui self, int32_t index) {
+	return rc::rd32(c.mem, self.addr + offsetof(MainGuiLayout, command_buttons) + u32(index) * sizeof(CommandButtonLayout) +
+	                           offsetof(CommandButtonLayout, command));
+}
+
+// The commands that a network game's button issues as it does outside one,
+// those whose target the player picks on the map and such.
+constexpr uint32_t issued_alike[] = {0x10, 0x10000010, 0x10000020, 0x40000008, 0x40000010, 0x40000004, 0x40000002,
+                                     0x40001000, 0x40002000, 0x30000002, 0x30000008, 0x40010000, 0x40008000,
+                                     0x30000001, 0x10000004, 0x30000010, 0x10000001};
+
+// A button's pictures, the interface's sprites of `first` and the two
+// after it, and its alpha's.
+void set_images(const MainGui& self, const Button& b, uint32_t first, uint32_t alpha) {
+	for (uint32_t k = 0; k < 3; ++k) b.images()[k] = self.image(first + k);
+	b.alpha() = self.image(alpha);
+}
+
+// The advisors' field that holds a key they were left with, which the
+// button posts to the window again.
+constexpr uint32_t advisors_key_at = 0x251c;
+
+} // namespace
+
+void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
+	const MainScreen screen = the_screen(c);
+	const auto refresh = [&](const Button& b) { virtual_at(c, 0, b.addr, Window::refresh); };
+	if (button < MainGui::first_button) {
+		call(c, civ3_tooltip_hide);
+		call_method(c, civ3_main_screen_timer_poll, self.addr + offsetof(MainGuiLayout, timer));
+		if (!multiplayer(c)) {
+			direct<main_screen_issue_command>(c, screen, button_command(c, self, button), Unit(c, 0));
+			return;
+		}
+		const Unit unit = screen_unit(c);
+		if (!unit) return;
+		const uint32_t command = button_command(c, self, button);
+		for (const uint32_t alike : issued_alike) {
+			if (command == alike) {
+				direct<main_screen_issue_command>(c, screen, command, unit);
+				return;
+			}
+		}
+		if (command == 8) {
+			if (static_cast<uint8_t>(call_method(c, civ3_main_screen_confirm_disband, screen.addr, {unit.addr})))
+				call_method(c, civ3_mp_send_unit_command, globals::mp_object, {u32(unit.id()), command});
+		} else if (command == 0x20000002) {
+			call_method(c, civ3_mp_send_build_city, globals::mp_object);
+		} else if (command == 2) {
+			call_method(c, civ3_mp_unit_wait, globals::mp_object);
+		} else {
+			call_method(c, civ3_mp_send_unit_command, globals::mp_object, {u32(unit.id()), command});
+		}
+		return;
+	}
+	switch (button - MainGui::first_button) {
+	case 0: {
+		// The map's navigator between its two kinds [guess: political and
+		// physical], redrawn, and its button's text and tooltip.
+		const uint32_t navigator = self.navigator().addr, rect = self.navigator_rect().addr;
+		call_method(c, civ3_navigator_toggle, navigator);
+		call_method(c, civ3_navigator_draw, navigator, {self.addr + Form::surface_at, rect, 1});
+		call_method(c, civ3_window_redraw_rect, self.addr, {rect, 0});
+		const bool first = rc::rd32(c.mem, navigator + 4) == navigator + 0x2d0;
+		const Button b = self.map_button();
+		call_method(c, civ3_button_set_text, b.addr, {self.labels()[first ? 0 : 1].addr});
+		direct<button_set_tooltip>(c, b, gaddr<const char>(self.labels()[first ? 8 : 9].addr));
+		refresh(b);
+		return;
+	}
+	case 1:
+		call_method(c, civ3_diplomacy_form_do_diplomacy, globals::diplomacy_form,
+		            {0xffffffff, 0, 0xffffffff, 1, 0, 0, 0, 0});
+		return;
+	case 2: call_method(c, civ3_diplomacy_screen_open, globals::diplomacy_screen, {0xffffffff}); return;
+	case 3:
+		if (!Field<uint8_t>(c.mem, globals::game_setup_unknown_1a72))
+			call_method(c, civ3_palace_view_show, globals::palace_view,
+			            {globals::palaces + 0xb0 * u32(screen_player(c))});
+		return;
+	case 4: call_method(c, civ3_victory_status_show, globals::victory_status); return;
+	case 5: call_method(c, civ3_spaceship_screen_update, globals::spaceship_screen, {0}); return;
+	case 6: call_method(c, civ3_game_start_single, self.addr); return;
+	case 7: call_method(c, civ3_map_m_key, globals::map_m_object); return;
+	case 8: call_method(c, civ3_civilopedia_open, globals::civilopedia, {globals::str_menu_main, 1}); return;
+	case 9: {
+		// The advisors, modal; a key they ended with is posted to the
+		// window again.
+		const uint32_t advisors = globals::advisors;
+		Field<uint32_t> key(c.mem, advisors + advisors_key_at);
+		key = 0;
+		direct<window_open>(c, Window(c, advisors), 0u);
+		call_method(c, civ3_advisors_refresh, advisors);
+		call(c, civ3_close_popups, {0});
+		virtual_at(c, 0, advisors, Window::run, {0, 0, 0});
+		if (const uint32_t k = key) {
+			const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), 0x20);
+			call_import(c, imports::PostMessageA, {window, 0x100, k, 0});
+			key = 0;
+		}
+		return;
+	}
+	case 10:
+		call_method(c, civ3_main_screen_zoom_key, screen.addr, {1, u32(self.city_mode())});
+		return;
+	case 11: {
+		int32_t mode = self.city_mode();
+		self.city_mode() = mode == 0;
+		mode = self.city_mode();
+		const Button b = self.navigator_buttons()[1];
+		set_images(self, b, mode ? 27 : 23, mode ? 30 : 26);
+		direct<button_set_tooltip>(c, b, gaddr<const char>(self.labels()[mode ? 0x17 : 0x16].addr));
+		refresh(b);
+		return;
+	}
+	case 12:
+		call_method(c, civ3_main_screen_zoom_key, screen.addr, {0, u32(self.city_mode())});
+		return;
+	case 13:
+		call_method(c, civ3_main_screen_bracket_key, screen.addr, {1, u32(self.unit_mode())});
+		return;
+	case 14: {
+		int32_t mode = self.unit_mode();
+		self.unit_mode() = mode == 0;
+		mode = self.unit_mode();
+		const Button b = self.navigator_buttons()[4];
+		set_images(self, b, mode ? 35 : 31, mode ? 38 : 34);
+		direct<button_set_tooltip>(c, b, gaddr<const char>(self.labels()[mode ? 0x13 : 0x12].addr));
+		refresh(b);
+		return;
+	}
+	case 15:
+		call_method(c, civ3_main_screen_bracket_key, screen.addr, {0, u32(self.unit_mode())});
+		return;
+	case 16:
+	case 17: {
+		// The group's move, of all its units or of those like the unit
+		// only: the two buttons' pictures show which.
+		if (!screen_unit(c)) return;
+		const bool like = button - MainGui::first_button == 17;
+		self.like_units() = like;
+		const Button group = self.navigator_buttons()[6], same = self.navigator_buttons()[7];
+		for (uint32_t k = 0; k < 3; ++k) group.images()[k] = self.image(like ? 15 + k : 17);
+		group.alpha() = self.image(18);
+		refresh(group);
+		for (uint32_t k = 0; k < 3; ++k) same.images()[k] = self.image(like ? 21 : 19 + k);
+		same.alpha() = self.image(22);
+		refresh(same);
+		call_method(c, civ3_main_screen_group_move, screen.addr, {screen_unit(c).addr, like ? 1u : 0u});
+		return;
+	}
+	default: return;
+	}
+}
+
+void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self) {
+	for (uint32_t k = 0; k < 42; ++k) virtual_at(c, 0, self.command_buttons()[k].button().addr, Window::close);
+	const Unit unit = screen_unit(c);
+	if (!unit) return;
+	const biq::UnitType type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(unit.type())];
+	const auto word = [&](uint32_t w) { return type.actions()[w] & biq::UnitType::action_bits; };
+	// The unit's type has the command and the unit can carry it out now.
+	const auto offered = [&](uint32_t command) {
+		const uint32_t w = rc::rd32(c.mem, type.addr + offsetof(biq::UnitTypeLayout, actions) + 4 * (command >> 28));
+		return (w & command & biq::UnitType::action_bits) && direct<units::can_perform_command>(c, unit, command);
+	};
+	const auto command_at = [&](uint32_t w, int32_t k) {
+		return call_method(c, civ3_main_gui_command_at, self.addr, {w, u32(k)});
+	};
+	const bool all_orders = (the_game(c).preferences() & 0x10000000) != 0;
+	const auto mix = [&](uint32_t bit) { return all_orders && (type.actions()[biq::UnitType::actions_mix] & bit); };
+	// The buttons go in three rows of 14, the bottom one's from 0x1c, each
+	// row's centred; a command's text and pictures are by its index among
+	// all 59 (CommandButton::text).
+	const auto place = [&](int32_t slot, uint32_t command, uint32_t index) {
+		const CommandButton cb = self.command_buttons()[u32(slot)];
+		const Button b = cb.button();
+		cb.command() = command;
+		cb.text() = static_cast<int32_t>(index + 6);
+		b.images()[0] = self.image(MainGui::command_images + index);
+		b.images()[1] = self.image(MainGui::command_images + MainGui::command_row + index);
+		b.images()[2] = self.image(MainGui::command_images + 2 * MainGui::command_row + index);
+		b.alpha() = self.image(MainGui::alpha_image);
+		b.unknown_664() = globals::main_screen + Form::surface_at;
+		const uint32_t tip = call_method(c, civ3_main_gui_command_tooltip, self.addr, {u32(slot)});
+		direct<button_set_tooltip>(c, b, gaddr<const char>(tip));
+		b.unknown_630() = 0;
+		virtual_at(c, 0, b.addr, Window::open, {0});
+	};
+	const auto start = [](int32_t n, int32_t row) {
+		const int32_t at = (0xe - n) / 2 + row;
+		return at < row + 1 ? row : at;
+	};
+	// The bottom row: the orders, and the sentry's wait of the mix.
+	int32_t n = 0;
+	if (word(biq::UnitType::orders))
+		for (int32_t k = 0; k < 7; ++k)
+			if (offered(1u << k)) ++n;
+	if (mix(1) && direct<units::can_perform_command>(c, unit, 0x40000001)) ++n;
+	int32_t slot = start(n, 0x1c);
+	if (word(biq::UnitType::orders))
+		for (uint32_t k = 0; k < 7; ++k)
+			if (offered(1u << k)) place(slot++, 1u << k, k);
+	if (mix(1) && direct<units::can_perform_command>(c, unit, 0x40000001)) place(slot, 0x40000001, 42);
+	// The middle row: the special actions with the mix's automatic bombard,
+	// the workers' actions, the air missions, and the mix's automatic air
+	// bombing and its 0x2000.
+	struct Group {
+		uint32_t word;
+		int32_t count;
+		uint32_t index;
+	};
+	constexpr Group special{biq::UnitType::special_actions, 13, 7}, workers{biq::UnitType::worker_actions, 17, 20},
+	                air{biq::UnitType::air_missions, 5, 37}, mixed{biq::UnitType::actions_mix, 17, 42};
+	const auto count = [&](const Group& g, bool (*left_out)(uint32_t)) {
+		int32_t m = 0;
+		if (word(g.word))
+			for (int32_t k = 0; k < g.count; ++k) {
+				const uint32_t command = command_at(g.word, k);
+				if (!left_out(command) && offered(command)) ++m;
+			}
+		return m;
+	};
+	const auto place_group = [&](const Group& g, bool (*left_out)(uint32_t)) {
+		if (!word(g.word)) return;
+		for (int32_t k = 0; k < g.count; ++k) {
+			const uint32_t command = command_at(g.word, k);
+			if (!left_out(command) && offered(command)) place(slot++, command, g.index + u32(k));
+		}
+	};
+	const auto none = [](uint32_t) { return false; };
+	n = count(special, none);
+	if (mix(2) && direct<units::can_perform_command>(c, unit, 0x40000002)) ++n;
+	n += count(workers, none);
+	n += count(air, none);
+	if (all_orders) {
+		if (mix(0x1000) && direct<units::can_perform_command>(c, unit, 0x40001000)) ++n;
+		if (mix(0x2000) && direct<units::can_perform_command>(c, unit, 0x40002000)) ++n;
+	}
+	slot = start(n, 0xe);
+	place_group(special, none);
+	if (mix(2) && direct<units::can_perform_command>(c, unit, 0x40000002)) place(slot++, 0x40000002, 43);
+	place_group(workers, none);
+	place_group(air, none);
+	if (!all_orders) return;
+	if (mix(0x1000) && direct<units::can_perform_command>(c, unit, 0x40001000)) place(slot++, 0x40001000, 54);
+	if (mix(0x2000) && direct<units::can_perform_command>(c, unit, 0x40002000)) place(slot, 0x40002000, 55);
+	// The top row: the rest of the mix.
+	const auto placed = [](uint32_t command) {
+		return command == 0x40000001 || command == 0x40000002 || command == 0x40001000 || command == 0x40002000;
+	};
+	n = count(mixed, placed);
+	slot = (0xe - n) / 2;
+	if (slot < 1) slot = 0;
+	place_group(mixed, placed);
+}
+
+void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y) {
+	// The tile's next unit's slot, which the walk of its units keeps where
+	// the original's frame has it.
+	constexpr uint32_t depth = 4;
+	const uint32_t next = c.esp - 4;
+	const MainScreen screen = the_screen(c);
+	const auto middle = [&] { return (self.status_bottom() - self.status_top()) / 2 + self.status_top(); };
+	if (y > middle()) {
+		// The end of the turn's box, at the panel's left in its lower half.
+		const int32_t left = self.status_left(), top = middle();
+		const bool in_box = x >= left && x <= left + 0x2f && y <= top + 0x1c && y >= top;
+		const auto end_turn = [&](bool sent) {
+			if (self.open())
+				call_method(c, civ3_sprite_draw_for_hud, self.image(41),
+				            {self.image(44), globals::main_screen + Form::surface_at, self.addr + Form::surface_at,
+				             u32(self.status_left()), u32(middle()), 0});
+			direct_at<main_screen_select_unit>(c, depth, screen, 0u, 0u);
+			if (sent || multiplayer(c))
+				call_method(c, civ3_mp_send_end_turn, globals::mp_object);
+			else
+				Field<uint8_t>(c.mem, globals::turn_waiting) = 0;
+		};
+		const Unit unit = screen_unit(c);
+		if (unit) {
+			if (in_box)
+				end_turn(false);
+			else
+				call_method(c, civ3_main_screen_center_on, screen.addr, {u32(unit.x()), u32(unit.y()), 0, 0, 0});
+			return;
+		}
+		const bool waiting = Field<uint8_t>(c.mem, globals::turn_waiting) != 0;
+		if (self.unknown_584() && waiting) {
+			const Game game = the_game(c);
+			if (multiplayer(c)) game.debug_bits() &= ~0x0cu;
+			if ((game.debug_bits() & 2) == 2) {
+				end_turn(false);
+				return;
+			}
+		}
+		if (waiting && in_box) {
+			end_turn(false);
+			return;
+		}
+		if (multiplayer(c) && in_box) end_turn(true);
+		return;
+	}
+	// The upper half: the unit's picture and the units it carries, side by
+	// side, whose click selects the one under it.
+	const Unit unit = screen_unit(c);
+	if (!unit) return;
+	const auto icon = static_cast<int32_t>(call(c, civ3_unit_icon_index, {u32(unit.type()), u32(screen_player(c)), 0}));
+	const int32_t left = self.status_left() + 0x1b;
+	const uint32_t sprite = rc::rd32(c.mem, globals::unit_icons) + 0x2c * u32(icon);
+	const auto height = static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x1c));
+	const int32_t top = (self.status_bottom() - self.status_top()) / 4 - height / 2 - 0x14 + self.status_top();
+	const int32_t right = self.status_right() - 0x1b;
+	if (x < left || x > right || y > height + top - 0xb || y < top) return;
+	const auto width = static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x18));
+	const auto carried = [&] { return static_cast<int32_t>(call_method(c, civ3_unit_carried_count, unit.addr)); };
+	const int32_t shown = carried() + 1, span = right - left;
+	int32_t step = width;
+	if (shown > 1 && shown * width > span) {
+		const int32_t fit = divide(c, span - width, shown - 1);
+		step = width < 1 ? 1 : fit < 1 ? 1 : fit > width ? width : fit;
+	}
+	int32_t k = divide(c, x - left, step);
+	if (k == carried() + 1) --k;
+	const Map map = the_map(c);
+	if (!direct<map::in_bounds>(c, map, unit.x(), unit.y())) return;
+	const int32_t index =
+	    static_cast<int32_t>((u32(map.width() >> 1) * u32(unit.y()) + ((u32(unit.x()) & 0xffff) >> 1)) & 0xffff);
+	const units::Stack stack{c, next};
+	for (int32_t id = stack.first(direct<map::tile>(c, map, index), depth); id != -1; id = stack.after()) {
+		const Unit v = find_unit(the_unit_list(c), id);
+		if (!v || (v.id() != unit.id() && v.container() != unit.id())) continue;
+		if (k-- != 0) continue;
+		const int32_t left_moves = direct_at<units::max_move_points>(c, depth, v) - v.moves_used();
+		if (left_moves >= 0 && left_moves != 0 && !direct_at<units::containing_army>(c, depth, v)) {
+			direct_at<units::wake>(c, depth, v);
+			direct_at<main_screen_select_unit>(c, depth, screen, v.addr, 0u);
+		}
+		virtual_at(c, depth, self.addr, Window::refresh);
+		return;
+	}
+}
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(main_gui_button_press, civ3::ui::main_gui_button_press);
+CIV3_ADAPTER(main_gui_set_up_command_buttons, civ3::ui::main_gui_set_up_command_buttons);
+CIV3_ADAPTER(main_gui_click_status_panel, civ3::ui::main_gui_click_status_panel);

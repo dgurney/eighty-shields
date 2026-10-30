@@ -51,7 +51,7 @@ Button button_construct(rc::Cpu& c, Button self) {
 	self.unknown_630() = 1000;
 	self.control().unknown_578() = 0;
 	self.control().unknown_574() = 0;
-	self.unknown_660() = 0;
+	self.alpha() = 0;
 	self.unknown_664() = 0;
 	self.unknown_634() = -1;
 	self.sound().set(globals::str_mouseoverleft);
@@ -62,7 +62,7 @@ Button button_construct(rc::Cpu& c, Button self) {
 		self.colors0()[k] = color(0, k);
 		self.unknown_63c()[k] = -1;
 		for (uint32_t kind = 0; kind < 9; ++kind) self.colors()[kind][k] = color(kind + 1, k);
-		self.unknown_654()[k] = 0;
+		self.images()[k] = 0;
 	}
 	return self;
 }

@@ -212,23 +212,25 @@ struct ButtonLayout {
 	gaddr<int8_t> sound;                 // 0x638, str_mouseoverleft from the constructor [guess: the sound of the mouse over it]
 	int32_t unknown_63c[3];            // 0x63c, -1 from the constructor
 	int32_t colors0[3];                // 0x648
-	int32_t unknown_654[3];            // 0x654, 0 from the constructor
-	int32_t unknown_660;               // 0x660
-	int32_t unknown_664;               // 0x664
+	// Its pictures (sprites) [C3X's: normal, under the mouse, pressed],
+	// 0 from the constructor, its alpha's and its canvas [guess].
+	uint32_t images[3];                // 0x654
+	uint32_t alpha;                    // 0x660
+	uint32_t unknown_664;              // 0x664
 	int32_t colors[9][3];              // 0x668, the other nine kinds
 };
 static_assert(offsetof(ButtonLayout, unknown_630) == 0x630);
 static_assert(offsetof(ButtonLayout, sound) == 0x638);
 static_assert(offsetof(ButtonLayout, unknown_63c) == 0x63c);
 static_assert(offsetof(ButtonLayout, colors0) == 0x648);
-static_assert(offsetof(ButtonLayout, unknown_654) == 0x654);
-static_assert(offsetof(ButtonLayout, unknown_660) == 0x660);
+static_assert(offsetof(ButtonLayout, images) == 0x654);
+static_assert(offsetof(ButtonLayout, alpha) == 0x660);
 static_assert(offsetof(ButtonLayout, colors) == 0x668);
 static_assert(sizeof(ButtonLayout) == 0x6d4);
 
 struct Button : View<Button, ButtonLayout> {
 	using View::View;
-	CIV3_FIELDS(control, unknown_630, unknown_634, sound, unknown_63c, colors0, unknown_654, unknown_660, unknown_664,
+	CIV3_FIELDS(control, unknown_630, unknown_634, sound, unknown_63c, colors0, images, alpha, unknown_664,
 	            colors)
 
 	static constexpr uint32_t size = 0x6d4;

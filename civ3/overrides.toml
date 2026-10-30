@@ -591,6 +591,17 @@ select_redraw = { steam = 0x00a4a9c6, gog = 0x00a281c6, size = 1 }
 unknown_00a749dc = { steam = 0x00a749dc, gog = 0x00a521e0 }
 unknown_00a74980 = { steam = 0x00a74980, gog = 0x00a52180 }
 str_abandonbase = { steam = 0x0074627c, gog = 0x00729284, size = 12 }
+# The unit commands' (civ3/ui/unit_commands.cpp, civ3/ui/main_gui.cpp): the
+# script's keys of the upgrade of all units, the Civilopedia's entry of the
+# menu, the count of the screen player's tries at founding a city for the
+# achievements [guess], and the units' icons (sprites, 0x2c bytes each, by
+# unit_icon_index).
+str_upgrade_all = { steam = 0x00746430, gog = 0x00729438, size = 12 }
+str_no_units_to_upgrade_all = { steam = 0x00746454, gog = 0x0072945c, size = 24 }
+str_no_gold_to_upgrade_all = { steam = 0x0074643c, gog = 0x00729444, size = 23 }
+str_menu_main = { steam = 0x007497ac, gog = 0x0072c838, size = 10 }
+achievement_city_tries = { steam = 0x00cbecd4, gog = 0x00c9c474 }
+unit_icons = { steam = 0x00b649e0, gog = 0x00b421c4 }
 # What the main screen's keys read (civ3/ui/main_screen.cpp): whether the
 # chat console is open [guess], the menu bar, a key the menu bar took
 # already [guess], the keys' switch, the drag's two states on the menu bar
@@ -1790,7 +1801,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA"]
 user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
-          "ReleaseCapture"]
+          "ReleaseCapture", "PostMessageA"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
 ole32 = ["CoCreateGuid"]
 
@@ -5033,9 +5044,212 @@ steam = 0x004e70d0
 gog = 0x004de6f0
 recompiled = true
 
+# A unit command (main-screen-keys' screen over its command world, whose
+# unit, the selected one, the command takes, or none): what the commands
+# call besides the unit's own methods are stubs, the screen's helpers of
+# each command among them, whose names are their commands'.
 [main_screen_issue_command]
 steam = 0x004e3430
 gog = 0x004daa70
+args = ["ecx=main-screen-keys", "command", "command-target"]
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xf", achievements_on = "one-of:0,1" }
+states = 2048
+returns = "al"
+level = "native"
+
+# The mode of a command that takes a tile entered (mode, -1), its cursor set.
+[main_screen_set_mode]
+steam = 0x004e1110
+gog = 0x004d8790
+recompiled = true
+
+# The same with a range around a tile (mode, range, x, y) [guess].
+[main_screen_set_mode_range]
+steam = 0x004e1010
+gog = 0x004d8690
+recompiled = true
+
+[main_screen_fortify]
+steam = 0x004e11f0
+gog = 0x004d8870
+recompiled = true
+
+# The screen player's confirmation of a disband (unit).
+[main_screen_confirm_disband]
+steam = 0x004e0910
+gog = 0x004d7f90
+recompiled = true
+
+[main_screen_confirm_upgrade]
+steam = 0x004e1510
+gog = 0x004d8b80
+recompiled = true
+
+[main_screen_confirm_sacrifice]
+steam = 0x004e0c30
+gog = 0x004d82b0
+recompiled = true
+
+[main_screen_load]
+steam = 0x004e1470
+gog = 0x004d8ae0
+recompiled = true
+
+# The city's name asked, then founded.
+[main_screen_found_city]
+steam = 0x004e2610
+gog = 0x004d9c80
+recompiled = true
+
+[main_screen_irrigate]
+steam = 0x004e1940
+gog = 0x004d8fb0
+recompiled = true
+
+[main_screen_automate]
+steam = 0x004e19f0
+gog = 0x004d9060
+recompiled = true
+
+[main_screen_join_city]
+steam = 0x004e1a20
+gog = 0x004d9090
+recompiled = true
+
+[main_screen_build_airfield]
+steam = 0x004e1a60
+gog = 0x004d90d0
+recompiled = true
+
+[main_screen_build_radar_tower]
+steam = 0x004e1b00
+gog = 0x004d9170
+recompiled = true
+
+[main_screen_build_outpost]
+steam = 0x004e1ab0
+gog = 0x004d9120
+recompiled = true
+
+[main_screen_build_barricade]
+steam = 0x004e18f0
+gog = 0x004d8f60
+recompiled = true
+
+[main_screen_bombing]
+steam = 0x004e1b50
+gog = 0x004d91c0
+recompiled = true
+
+[main_screen_recon]
+steam = 0x004e1c50
+gog = 0x004d92c0
+recompiled = true
+
+[main_screen_intercept]
+steam = 0x004e1d50
+gog = 0x004d93c0
+recompiled = true
+
+[main_screen_rebase]
+steam = 0x004e1d80
+gog = 0x004d93f0
+recompiled = true
+
+[main_screen_precision_strike]
+steam = 0x004e1e80
+gog = 0x004d94f0
+recompiled = true
+
+[main_screen_sentry_wait]
+steam = 0x004e1f80
+gog = 0x004d95f0
+recompiled = true
+
+[main_screen_auto_bombard]
+steam = 0x004e1fb0
+gog = 0x004d9620
+recompiled = true
+
+# A job's mode at a tile the player picks (unit, mode) [guess].
+[main_screen_job_to_tile]
+steam = 0x004eb430
+gog = 0x004e2c30
+recompiled = true
+
+[main_screen_road_to_tile]
+steam = 0x004e2140
+gog = 0x004d97b0
+recompiled = true
+
+[main_screen_railroad_to_tile]
+steam = 0x004e2170
+gog = 0x004d97e0
+recompiled = true
+
+[main_screen_auto_trade_routes]
+steam = 0x004e21a0
+gog = 0x004d9810
+recompiled = true
+
+[main_screen_auto_irrigate]
+steam = 0x004e21d0
+gog = 0x004d9840
+recompiled = true
+
+[main_screen_auto_clear_forest]
+steam = 0x004e2280
+gog = 0x004d98f0
+recompiled = true
+
+[main_screen_auto_clear_swamp]
+steam = 0x004e22b0
+gog = 0x004d9920
+recompiled = true
+
+[main_screen_auto_clear_pollution]
+steam = 0x004e22e0
+gog = 0x004d9950
+recompiled = true
+
+[main_screen_auto_city_actions]
+steam = 0x004e2310
+gog = 0x004d9980
+recompiled = true
+
+[main_screen_auto_save_tiles]
+steam = 0x004e2340
+gog = 0x004d99b0
+recompiled = true
+
+[main_screen_auto_air_bombard]
+steam = 0x004e2370
+gog = 0x004d99e0
+recompiled = true
+
+[main_screen_auto_40002000]
+steam = 0x004e2470
+gog = 0x004d9ae0
+recompiled = true
+
+[main_screen_auto_save_city_tiles]
+steam = 0x004e2570
+gog = 0x004d9be0
+recompiled = true
+
+[main_screen_go_to_city]
+steam = 0x004e25a0
+gog = 0x004d9c10
+recompiled = true
+
+[main_screen_rename_unit]
+steam = 0x004e25d0
+gog = 0x004d9c40
+recompiled = true
+
+[unit_build_colony]
+steam = 0x005c2030
+gog = 0x005b36e0
 recompiled = true
 
 [civilopedia_show_entry]
@@ -5083,9 +5297,113 @@ steam = 0x005774f0
 gog = 0x0056b040
 recompiled = true
 
+# The upgrade of all of a type's units (main-screen-keys' screen over its
+# command world, whose units' type the type mostly is): the popups and the
+# upgrade's costs and upgrades are the unit's, the popups stubs.
 [main_screen_upgrade_all_units]
 steam = 0x004e7290
 gog = 0x004de8b0
+args = ["ecx=main-screen-keys", "command-type"]
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_upgrade_all = "image", str_no_units_to_upgrade_all = "image", str_no_gold_to_upgrade_all = "image" }
+returns = "none"
+level = "native"
+
+# The main screen's interface (main-gui, at its screen's 0x5450, over its
+# command world): its buttons, the command buttons' set-up for the selected
+# unit and a click on the unit's status panel. The screens and the network
+# game's messages they open are stubs.
+[main_gui_button_press]
+steam = 0x00563600
+gog = 0x005577f0
+args = ["ecx=main-gui", "gui-button"]
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", game_setup_unknown_1a72 = "one-of:0,0,1", str_menu_main = "image", advisors = "object:thiscall3@0x110", jgl = "object:thiscall0@0x20" }
+returns = "none"
+level = "native"
+
+[main_gui_set_up_command_buttons]
+steam = 0x0055bce0
+gog = 0x00550bb0
+args = ["ecx=main-gui"]
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", "game+0x20" = "one-of:0,0x10000000" }
+returns = "none"
+level = "native"
+
+[main_gui_click_status_panel]
+steam = 0x00561b90
+gog = 0x00555f80
+args = ["ecx=main-gui", "gui-x", "gui-y"]
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", turn_waiting = "one-of:0,1", "game+0x28" = "one-of:0,2,0xe", unit_icons = "gui-icons" }
+returns = "none"
+level = "native"
+
+[mp_send_unit_command]
+steam = 0x00473fc0
+gog = 0x004714c0
+recompiled = true
+
+[mp_send_build_city]
+steam = 0x00473770
+gog = 0x00470c90
+recompiled = true
+
+[mp_unit_wait]
+steam = 0x0046b080
+gog = 0x004688f0
+recompiled = true
+
+[mp_send_end_turn]
+steam = 0x00474230
+gog = 0x00471700
+recompiled = true
+
+[navigator_toggle]
+steam = 0x00587030
+gog = 0x00579f00
+recompiled = true
+
+[navigator_draw]
+steam = 0x00587e60
+gog = 0x0057ad70
+recompiled = true
+
+[window_redraw_rect]
+steam = 0x00618be0
+gog = 0x006025a0
+recompiled = true
+
+[button_set_text]
+steam = 0x006257a0
+gog = 0x0060b2e0
+recompiled = true
+
+[advisors_refresh]
+steam = 0x004a3cc0
+gog = 0x0049d240
+recompiled = true
+
+[main_screen_group_move]
+steam = 0x004f6200
+gog = 0x004ed2d0
+recompiled = true
+
+[main_gui_command_at]
+steam = 0x0055ba60
+gog = 0x00550930
+recompiled = true
+
+[main_gui_command_tooltip]
+steam = 0x005615c0
+gog = 0x005559e0
+recompiled = true
+
+[sprite_draw_for_hud]
+steam = 0x00608910
+gog = 0x005f83e0
+recompiled = true
+
+[unit_icon_index]
+steam = 0x005574b0
+gog = 0x0054c600
 recompiled = true
 
 [window_set_cursor]

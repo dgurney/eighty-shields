@@ -1385,6 +1385,8 @@ IMPORT_STUBS = {
     "LoadCursorA": Guest(2, RESULT + ("ret 8",)),
     "SetCursor": Guest(1, RESULT + ("ret 4",)),
     "ReleaseCapture": Guest(0, RESULT + ("ret",)),
+    # A message posted to a window: a key the advisors were left with.
+    "PostMessageA": Guest(4, RESULT + ("ret 16",)),
     "GetTickCount": Guest(0, RESULT + ("ret",)),
     "CoCreateGuid": Guest(1, ("push edi", "mov edi, dword ptr [esp+8]")
                           + sum((RESULT + (f"mov dword ptr [edi+{4 * k}], eax",) for k in range(4)), ())
@@ -3291,7 +3293,58 @@ UI_STUBS = [(0x00625040, 0x0060AD90, "control_construct", 0, True),
             (0x004C8EB0, 0x004C18F0, "city_espionage_menu", 0, True),
             (0x005458F0, 0x0053B5C0, "governor_open", 0, True),
             (0x004770E0, 0x004742B0, "mp_send_abandon_city", 3, True),
-            (0x004F3710, 0x004EA8E0, "main_screen_abandon_city", 2, True)]
+            (0x004F3710, 0x004EA8E0, "main_screen_abandon_city", 2, True),
+            (0x004E1110, 0x004D8790, "main_screen_set_mode", 2, True),
+            (0x004E1010, 0x004D8690, "main_screen_set_mode_range", 4, True),
+            (0x004E11F0, 0x004D8870, "main_screen_fortify", 1, True),
+            (0x004E0910, 0x004D7F90, "main_screen_confirm_disband", 1, True),
+            (0x004E1510, 0x004D8B80, "main_screen_confirm_upgrade", 1, True),
+            (0x004E0C30, 0x004D82B0, "main_screen_confirm_sacrifice", 1, True),
+            (0x004E1470, 0x004D8AE0, "main_screen_load", 1, True),
+            (0x004E2610, 0x004D9C80, "main_screen_found_city", 0, True),
+            (0x004E1940, 0x004D8FB0, "main_screen_irrigate", 1, True),
+            (0x004E19F0, 0x004D9060, "main_screen_automate", 1, True),
+            (0x004E1A20, 0x004D9090, "main_screen_join_city", 1, True),
+            (0x004E1A60, 0x004D90D0, "main_screen_build_airfield", 1, True),
+            (0x004E1B00, 0x004D9170, "main_screen_build_radar_tower", 1, True),
+            (0x004E1AB0, 0x004D9120, "main_screen_build_outpost", 1, True),
+            (0x004E18F0, 0x004D8F60, "main_screen_build_barricade", 1, True),
+            (0x004E1B50, 0x004D91C0, "main_screen_bombing", 1, True),
+            (0x004E1C50, 0x004D92C0, "main_screen_recon", 1, True),
+            (0x004E1D50, 0x004D93C0, "main_screen_intercept", 1, True),
+            (0x004E1D80, 0x004D93F0, "main_screen_rebase", 1, True),
+            (0x004E1E80, 0x004D94F0, "main_screen_precision_strike", 1, True),
+            (0x004E1F80, 0x004D95F0, "main_screen_sentry_wait", 1, True),
+            (0x004E1FB0, 0x004D9620, "main_screen_auto_bombard", 1, True),
+            (0x004EB430, 0x004E2C30, "main_screen_job_to_tile", 2, True),
+            (0x004E2140, 0x004D97B0, "main_screen_road_to_tile", 1, True),
+            (0x004E2170, 0x004D97E0, "main_screen_railroad_to_tile", 1, True),
+            (0x004E21A0, 0x004D9810, "main_screen_auto_trade_routes", 1, True),
+            (0x004E21D0, 0x004D9840, "main_screen_auto_irrigate", 1, True),
+            (0x004E2280, 0x004D98F0, "main_screen_auto_clear_forest", 1, True),
+            (0x004E22B0, 0x004D9920, "main_screen_auto_clear_swamp", 1, True),
+            (0x004E22E0, 0x004D9950, "main_screen_auto_clear_pollution", 1, True),
+            (0x004E2310, 0x004D9980, "main_screen_auto_city_actions", 1, True),
+            (0x004E2340, 0x004D99B0, "main_screen_auto_save_tiles", 1, True),
+            (0x004E2370, 0x004D99E0, "main_screen_auto_air_bombard", 1, True),
+            (0x004E2470, 0x004D9AE0, "main_screen_auto_40002000", 1, True),
+            (0x004E2570, 0x004D9BE0, "main_screen_auto_save_city_tiles", 1, True),
+            (0x004E25A0, 0x004D9C10, "main_screen_go_to_city", 1, True),
+            (0x004E25D0, 0x004D9C40, "main_screen_rename_unit", 1, True),
+            (0x00473FC0, 0x004714C0, "mp_send_unit_command", 2, True),
+            (0x00473770, 0x00470C90, "mp_send_build_city", 0, True),
+            (0x0046B080, 0x004688F0, "mp_unit_wait", 0, True),
+            (0x00474230, 0x00471700, "mp_send_end_turn", 0, True),
+            (0x00587030, 0x00579F00, "navigator_toggle", 0, True),
+            (0x00587E60, 0x0057AD70, "navigator_draw", 3, True),
+            (0x00618BE0, 0x006025A0, "window_redraw_rect", 2, True),
+            (0x006257A0, 0x0060B2E0, "button_set_text", 1, True),
+            (0x004A3CC0, 0x0049D240, "advisors_refresh", 0, True),
+            (0x004F6200, 0x004ED2D0, "main_screen_group_move", 2, True),
+            (0x005615C0, 0x005559E0, "main_gui_command_tooltip", 1, True),
+            (0x00608910, 0x005F83E0, "sprite_draw_for_hud", 6, True),
+
+            (0x005574B0, 0x0054C600, "unit_icon_index", 3, False)]
 for _steam, _gog, _name, _n, _this in UI_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
     _pops = 4 * _n if _this else 0
@@ -3363,6 +3416,12 @@ GAME_STUBS["main_screen_tile_size"] = Guest(2, RESULT + (
 GAME_STUBS["main_screen_issue_command"] = Guest(2, RESULT + ("and eax, 1", "ret 8"), this=True, game=True)
 GAME_STUBS["main_screen_move_unit"] = Guest(3, RESULT + ("test al, 7", "setz al", "movzx eax, al", "ret 12"), this=True,
                                             game=True)
+# A command button's tooltip: one of the interface's command texts (ui.py's
+# main-gui), as the original builds one of them into a buffer; a unit
+# type's icon, one of the eight sprites of ui.py's gui-icons.
+GAME_STUBS["main_gui_command_tooltip"] = Guest(1, RESULT + ("and eax, 0x3f", "imul eax, eax, 0x104",
+                                                            "lea eax, [ecx+eax+0x4258]", "ret 4"), this=True, game=True)
+GAME_STUBS["unit_icon_index"] = Guest(3, RESULT + ("and eax, 7", "ret"), game=True)
 # A tile's place on the screen: the queue's value's ten low bits its x and
 # its next seven its y (near the top, where a form put below the tile can
 # go off the screen's top or bottom), written where the two pointers say. A landmark's name, as

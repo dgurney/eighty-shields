@@ -24,7 +24,11 @@ registers the kinds among its combined ones, whose edge cases combine:
 - command-city: the world's city near the unit, the city on its tile, or
   none (the check's own look-up);
 - command-list, command-list-int: a unit type's list of ints (IntList), a
-  few or none, and an int, mostly one in it.
+  few or none, and an int, mostly one in it;
+- command-type: a unit type: mostly the unit's, else another of the
+  world's; and the game's popup form that get_popup_form's stub gives
+  (city_turn.POPUP_FORM), as unit_move.py's world has it, whose popups
+  tell of the upgrade of all of a type's units.
 
 The kinds but the first need it first among the arguments (ecx, or x),
 but for command and the lists, which need none."""
@@ -71,9 +75,10 @@ COMMANDS = ([1 << b for b in range(7)] +
             [0x40000000 | 1 << b for b in range(17)])
 COMMAND_EDGES = 6
 KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "command-x": 5, "command-y": 1, "command-target": 4,
-         "command-city": 3, "command-list": 3, "command-list-int": 3}
+         "command-city": 3, "command-list": 3, "command-list-int": 3, "command-type": 2}
 FIRST = ("command-unit", "command-list")
-GUESTS = {"command-unit": city_queries.GUESTS["city-world-units"] + (("thiscall3", None),)}
+GUESTS = {"command-unit": city_queries.GUESTS["city-world-units"] + (("thiscall3", None),),
+          "command-type": (("thiscall6", None),)}
 
 
 def w32(st, a: int, v: int):
@@ -242,6 +247,16 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "command-target":
         e = edge if edge is not None else rng.choices(range(4), (1, 1, 6, 4))[0]
         return [0, q["unit"], rng.choice(q["stack"] or [q["unit"]]), rng.choice(q["near"] or [q["unit"]])][e]
+    if base == "command-type":
+        from . import city_turn
+        words = [rng.getrandbits(32) for _ in range(city_turn.POPUP_SLOTS)]
+        words[city_turn.POPUP_TEXT // 4] = guests["thiscall6"].entry
+        # As large as a popup, whose 0x1fd8 popup_show's stub writes.
+        popup = harness.Sparse(0x2140)
+        popup.pack_into("<I", 0, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
+        w32(st, city_turn.POPUP_FORM, place(lay, st, popup))
+        e = edge if edge is not None else rng.choices(range(2), (3, 1))[0]
+        return [q["type"], rng.randrange(ctx["unit-rules"]["n"])][e]
     if base == "command-city":
         e = edge if edge is not None else rng.choices(range(3), (3, 2, 2))[0]
         return [0, ctx["command"]["city"], rng.choice(ctx["city-query"]["cities"])][e]

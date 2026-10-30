@@ -110,6 +110,21 @@ Kinds (README.md, "overrides"):
   a strategy of another), the menu's list of units empty, and the menu
   bar's context menu empty, whose stubs keep the ids of the items added
   and choose one of them, or none, as the menu's choice;
+- main-gui: the main screen's interface (ecx, C3X's Main_GUI): random
+  bytes but its vtable's refresh (a callback); its buttons' vtables (their
+  open, close and refresh callbacks) and tooltips (none, or a string of the
+  heap), the 42 command buttons' with a command each that the check knows
+  and a text of the 65; its labels and command texts short strings; its
+  navigator's points at either of its two places, its modes 0 or 1, and
+  whether it is open and its turn's end shown; and its status panel, a
+  rectangle at the bottom right of the screen as the game lays it out, a
+  small one now and then; gui-button, a button it takes: one of the 42
+  command buttons mostly, one of its own (0x2a to 0x3b), or one past them;
+  gui-x and gui-y, a click about its status panel: on its edges and boxes'
+  edges, inside, or outside; gui-unit (a global), the selected unit: the
+  command world's unit mostly, or none; gui-icons (a global), the units'
+  icons, eight sprites of their sizes, which unit_icon_index's stub picks
+  from;
 - tile-info: the tile's info form (ecx), random bytes but its vtable's
   open and modal loop and its close button's vtable's open and close
   (callbacks), the world map's vtable's slot 0x28 and the map grid
@@ -184,12 +199,13 @@ KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1
          "name-list-memory": 1, "text-field": 3, "control-list": 4,
          "text-field-made": 2, "list-box": 4, "list-box-base": 4, "list-box-parent": 2, "list-box-text": 5,
          "window": 3, "window-control": 3, "main-screen": 3, "main-screen-units": 3, "main-screen-unit": 3,
-         "main-screen-keys": 2, "main-screen-menu": 2, "key-code": 8, "key-char": 4, "tile-info": 1, "label-table": 1, "text-buffer": 1,
+         "main-screen-keys": 2, "main-screen-menu": 2, "main-gui": 3, "gui-button": 4,
+         "gui-x": 5, "gui-y": 5, "gui-unit": 2, "gui-icons": 1, "key-code": 8, "key-char": 4, "tile-info": 1, "label-table": 1, "text-buffer": 1,
          "short-names": 1}
 ORDER = ["popup-texts", "popup-choices", "popup-object", "context-menu", "menu-text", "popup-show", "ui-font", "button-tooltip", "game-popup", "name-list", "name-item", "name-list-memory", "text-field",
          "control-list", "text-field-made", "list-box", "list-box-base", "list-box-parent", "list-box-text",
          "window", "window-control", "main-screen", "main-screen-units", "main-screen-unit", "main-screen-keys",
-         "main-screen-menu", "key-code", "key-char", "tile-info", "label-table", "text-buffer", "short-names"]
+         "main-screen-menu", "main-gui", "gui-button", "gui-x", "gui-y", "gui-unit", "gui-icons", "key-code", "key-char", "tile-info", "label-table", "text-buffer", "short-names"]
 GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "game-popup": (("thiscall0", None), ("thiscall1", None)),
           "text-field": (("thiscall0", None),), "text-field-made": (("thiscall0", None),),
@@ -201,6 +217,7 @@ GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "main-screen-units": (("thiscall0", None), ("thiscall1", None)),
           "main-screen-keys": (("thiscall0", None), ("thiscall1", None)),
           "main-screen-menu": (("thiscall0", None), ("thiscall1", None)),
+          "main-gui": (("thiscall0", None), ("thiscall1", None)),
           "tile-info": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("thiscall6", None)),
           "popup-show": (("thiscall0", None), ("thiscall0_ok", None), ("thiscall1", None), ("thiscall3", None),
                          ("cdecl2", None))}
@@ -708,6 +725,68 @@ def main_screen_menu(rng: random.Random, lay, st, edge: int | None, guests: dict
     return a
 
 
+GUI_SIZE = 0x16CE4 + 42 * 0x6DC
+GUI_COMMANDS, GUI_TEXTS, GUI_LABELS = 0x16CE4, 0x4258, 0x1294
+GUI_BUTTONS = [0x845C + 0x6D4 * k for k in range(12)]
+COMMAND_BUTTON_SIZE = 0x6DC
+# The status panel's rectangles: the game's at 1024 by 768 and another,
+# and a small one.
+GUI_STATUS = ((700, 560, 1024, 768), (690, 600, 1000, 740), (0, 0, 40, 30))
+
+
+def button_at(rng: random.Random, lay, st, a: int, guests: dict[str, int]):
+    """A button's vtable (open, close and refresh callbacks) and tooltip,
+    none or a string of the heap, which the setter frees."""
+    st.write(a, d(vtable_of(lay, st, {0x4: "thiscall1", 0x8: "thiscall0", 0x124: "thiscall0"}, guests)))
+    tip = 0
+    if rng.random() < 0.5:
+        tip = lay.place(8, 0)
+        st.write(tip, b"Tooltip\0")
+    st.write(a + 0x5F8, d(tip))
+
+
+def main_gui(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict | None) -> int:
+    from . import unit_commands
+    a = lay.place(GUI_SIZE, 0)
+    st.write(a, d(vtable_of(lay, st, {0x124: "thiscall0"}, guests)))
+    for b in GUI_BUTTONS:
+        button_at(rng, lay, st, a + b, guests)
+    for k in range(42):
+        b = a + GUI_COMMANDS + COMMAND_BUTTON_SIZE * k
+        button_at(rng, lay, st, b, guests)
+        st.write(b + 0x6D4, d(rng.choice(unit_commands.COMMANDS)) + d(rng.randrange(65)))
+    for k in range(29):
+        st.write(a + GUI_LABELS + 0x104 * k, b"Label %d\0" % k)
+    for k in range(65):
+        st.write(a + GUI_TEXTS + 0x104 * k, b"Command %d\0" % k)
+    nav = a + 0x10720
+    st.write(nav + 4, d(nav + rng.choice((0x18, 0x2D0))))
+    for at in (0x10638, 0x10648, 0x10658):
+        st.write(a + at, d(rng.randrange(2)))
+    st.write(a + 0x584, bytes([rng.randrange(2), rng.randrange(2)]))
+    rect = GUI_STATUS[edge] if edge is not None else rng.choice(GUI_STATUS[:2] * 4 + GUI_STATUS[2:])
+    st.write(a + 0x13FE8, b"".join(d(v) for v in rect))
+    if ctx is not None:
+        ctx["gui"] = rect
+    return a
+
+
+def gui_point(rng: random.Random, ctx: dict | None, axis: int, edge: int | None) -> int:
+    """A click's x (axis 0) or y about the status panel: its edges and its
+    boxes' (the turn's end at its left, 0x2f by 0x1c, from its middle; the
+    units' picture 0x1b in), inside, outside, or anywhere."""
+    if not ctx or "gui" not in ctx:
+        raise RuntimeError("a gui-x or gui-y needs a main-gui before it")
+    left, top, right, bottom = ctx["gui"]
+    lo, hi = (left, right) if axis == 0 else (top, bottom)
+    middle = (bottom - top) // 2 + top
+    edges = [left, left + 0x2F, left + 0x30, left + 0x1B, right - 0x1B] if axis == 0 else \
+        [middle, middle + 1, middle + 0x1C, middle + 0x1D, top + (bottom - top) // 4 - 0x14]
+    e = edge if edge is not None else rng.choices(range(5), (3, 6, 1, 1, 1))[0]
+    return [rng.choice(edges) + rng.choice((-1, 0, 0, 1)), rng.randrange(lo, hi + 1), lo - rng.randrange(1, 50),
+            hi + rng.randrange(1, 50), rng.randrange(-100, 1200)][e] & M32
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
           guests: dict[str, int], ctx: dict | None = None) -> int:
     """A value of one of KINDS."""
@@ -737,6 +816,23 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return main_screen_keys(rng, lay, st, edge, guests, ctx)
     if base == "main-screen-menu":
         return main_screen_menu(rng, lay, st, edge, guests, ctx, places)
+    if base == "main-gui":
+        return main_gui(rng, lay, st, edge, guests, ctx)
+    if base == "gui-button":
+        e = edge if edge is not None else rng.choices(range(4), (12, 6, 1, 1))[0]
+        return [rng.randrange(42), rng.randrange(0x2A, 0x3C), 0x3C + rng.randrange(8), M32][e]
+    if base in ("gui-x", "gui-y"):
+        return gui_point(rng, ctx, 0 if base == "gui-x" else 1, edge)
+    if base == "gui-unit":
+        unit = (ctx or {}).get("query", {}).get("unit", 0)
+        return unit if (edge if edge is not None else int(rng.random() < 0.85)) else 0
+    if base == "gui-icons":
+        # Eight sprites, of which unit_icon_index's stub gives one: their
+        # widths at 0x18 and heights at 0x1c.
+        a = lay.place(8 * 0x2C, 0)
+        for k in range(8):
+            st.write(a + 0x2C * k + 0x18, d(rng.choice((32, 40, 48, 64, 0))) + d(rng.choice((32, 40, 48, 64, 0))))
+        return a
     if base == "tile-info":
         a = lay.place(0xC74, 0)
         st.write(a, d(vtable_of(lay, st, {0x4: "thiscall1", 0x110: "thiscall3"}, guests)))

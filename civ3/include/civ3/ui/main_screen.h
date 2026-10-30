@@ -4,7 +4,9 @@
 // the messages it shows on the map.
 #pragma once
 
+#include "civ3/game/unit.h"
 #include "civ3/native.h"
+#include "civ3/ui/controls.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -136,7 +138,9 @@ struct MainScreenLayout {
 	int32_t console_line;              // 0x2e194, 0 to 10, the line the chat console shows [guess]
 	uint8_t turn_end;                  // 0x2e198, C3X's turn_end_flag
 	uint8_t loading;                   // 0x2e199, set while a game loads (C3X's is_now_loading_game)
-	uint8_t pad11[0x2e1b0 - 0x2e19a];
+	uint8_t pad11[0x2e1ac - 0x2e19a];
+	uint8_t goto_shown;                // 0x2e1ac, set where the go-to's mode is on for the selected unit [guess]
+	uint8_t pad11b[0x2e1b0 - 0x2e1ad];
 	int32_t mouse_x;                   // 0x2e1b0
 	int32_t mouse_y;                   // 0x2e1b4
 	uint8_t pad12[0x2fac4 - 0x2e1b8];
@@ -168,6 +172,7 @@ static_assert(offsetof(MainScreenLayout, units_control) == 0x5450);
 static_assert(offsetof(MainScreenLayout, selectable) == 0x2e150);
 static_assert(offsetof(MainScreenLayout, cycle_cursor) == 0x2e160);
 static_assert(offsetof(MainScreenLayout, loading) == 0x2e199);
+static_assert(offsetof(MainScreenLayout, goto_shown) == 0x2e1ac);
 static_assert(offsetof(MainScreenLayout, mouse_x) == 0x2e1b0);
 static_assert(offsetof(MainScreenLayout, unknown_2fac4) == 0x2fac4);
 static_assert(offsetof(MainScreenLayout, animator_flags) == 0x2facc);
@@ -178,11 +183,108 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	            tile_y_min, tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x,
 	            center_y, debug_player, debug_type, debug_experience, mode_city, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, units_control,
 	            units_control_open, units_control_59dc, selectable, cycle_cursor, console_line, turn_end, loading,
-	            mouse_x, mouse_y, unknown_2fac4, animator_flags)
+	            goto_shown, mouse_x, mouse_y, unknown_2fac4, animator_flags)
 
 	static constexpr uint32_t units_control_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0;
 	// The mode that a selection leaves as it is.
 	static constexpr int32_t mode_7f00 = 0x7f00;
+};
+
+// A unit command's button on the main screen's interface (C3X's
+// Command_Button), 0x6dc bytes: a button, the command it issues and the
+// index of its text among the interface's command texts.
+struct CommandButtonLayout {
+	embed<Button> button;              // 0x000
+	uint32_t command;                  // 0x6d4, UnitType::Actions' word and bit
+	int32_t text;                      // 0x6d8
+};
+static_assert(offsetof(CommandButtonLayout, command) == 0x6d4);
+static_assert(sizeof(CommandButtonLayout) == 0x6dc);
+
+struct CommandButton : View<CommandButton, CommandButtonLayout> {
+	using View::View;
+	CIV3_FIELDS(button, command, text)
+};
+
+// The main screen's interface (C3X's Main_GUI, at the screen's 0x5450,
+// which the screen's code calls its units' control): a form with the
+// command buttons, the map's navigator and the unit's status panel, as far
+// as its hand-written methods read it, the same in both releases.
+struct MainGuiLayout {
+	static constexpr bool partial = true;
+
+	embed<Form> form;                  // 0x00000
+	uint8_t pad0[0x584 - 0x574];
+	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
+	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
+	uint8_t pad1[0x1294 - 0x586];
+	// The texts of its own buttons, and of the commands (by
+	// CommandButton::text: a command's index among all 59 of them, plus 6),
+	// 0x104 bytes each.
+	char labels[29][0x104];            // 0x01294
+	uint8_t pad2[0x4258 - 0x3008];
+	char command_texts[65][0x104];     // 0x04258
+	// Its buttons: the advisors', the menu's, the map's (geography),
+	// the Civilopedia's, then the map navigator's eight.
+	embed<Button> advisors_button;     // 0x0845c
+	embed<Button> menu_button;         // 0x08b30
+	embed<Button> map_button;          // 0x09204
+	embed<Button> civilopedia_button;  // 0x098d8
+	embed<Button> navigator_buttons[8]; // 0x09fac: previous city, the cities' mode, next city, previous unit, the units' mode, next unit, the group's move, the like units' move
+	uint8_t pad3[0x10638 - 0xd64c];
+	int32_t city_mode;                 // 0x10638, the navigator's cities' mode, 0 or 1
+	uint8_t pad4[0x10648 - 0x1063c];
+	int32_t like_units;                // 0x10648, the group's move takes the units of its type only
+	uint8_t pad5[0x10658 - 0x1064c];
+	int32_t unit_mode;                 // 0x10658, the navigator's units' mode, 0 or 1
+	uint8_t pad6[0x10720 - 0x1065c];
+	uint8_t navigator[0x13f38 - 0x10720]; // 0x10720, the map's navigator (C3X's Navigator_Data): its 4 points at its 0x18 or its 0x2d0
+	int32_t navigator_rect[4];         // 0x13f38, where it draws it
+	uint8_t pad7[0x13fe8 - 0x13f48];
+	int32_t status_left;               // 0x13fe8, the unit's status panel (C3X's Unit_Status_Rect)
+	int32_t status_top;                // 0x13fec
+	int32_t status_right;              // 0x13ff0
+	int32_t status_bottom;             // 0x13ff4
+	uint8_t pad8[0x14130 - 0x13ff8];
+	uint8_t images[0x16c80 - 0x14130]; // 0x14130, its sprites, 0x2c bytes each: the buttons' alpha first
+	uint8_t timer[0x16ce4 - 0x16c80];  // 0x16c80, a timer (main_screen_timer_poll's)
+	embed<CommandButton> command_buttons[42]; // 0x16ce4
+};
+static_assert(offsetof(MainGuiLayout, unknown_584) == 0x584);
+static_assert(offsetof(MainGuiLayout, open) == 0x585);
+static_assert(offsetof(MainGuiLayout, labels) == 0x1294);
+static_assert(offsetof(MainGuiLayout, command_texts) == 0x4258);
+static_assert(offsetof(MainGuiLayout, advisors_button) == 0x845c);
+static_assert(offsetof(MainGuiLayout, map_button) == 0x9204);
+static_assert(offsetof(MainGuiLayout, civilopedia_button) == 0x98d8);
+static_assert(offsetof(MainGuiLayout, navigator_buttons) == 0x9fac);
+static_assert(offsetof(MainGuiLayout, city_mode) == 0x10638);
+static_assert(offsetof(MainGuiLayout, like_units) == 0x10648);
+static_assert(offsetof(MainGuiLayout, unit_mode) == 0x10658);
+static_assert(offsetof(MainGuiLayout, navigator) == 0x10720);
+static_assert(offsetof(MainGuiLayout, navigator_rect) == 0x13f38);
+static_assert(offsetof(MainGuiLayout, status_left) == 0x13fe8);
+static_assert(offsetof(MainGuiLayout, status_bottom) == 0x13ff4);
+static_assert(offsetof(MainGuiLayout, images) == 0x14130);
+static_assert(offsetof(MainGuiLayout, timer) == 0x16c80);
+static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
+
+struct MainGui : View<MainGui, MainGuiLayout> {
+	using View::View;
+	CIV3_FIELDS(form, unknown_584, open, labels, command_texts, advisors_button, menu_button, map_button,
+	            civilopedia_button, navigator_buttons, city_mode, like_units, unit_mode, navigator, navigator_rect,
+	            status_left, status_top, status_right, status_bottom, images, timer, command_buttons)
+
+	// A sprite of `images`, by its index.
+	static constexpr uint32_t sprite_size = 0x2c;
+	uint32_t image(uint32_t k) const { return addr + offsetof(MainGuiLayout, images) + sprite_size * k; }
+	// The command buttons' pictures: three rows (normal, under the mouse,
+	// pressed [C3X's]) of all 59 commands', from the orders' first; and the
+	// buttons' alpha.
+	static constexpr uint32_t command_row = 59, command_images = 60, alpha_image = 0;
+	// The buttons' indexes that main_gui_button_press takes past the
+	// command buttons' (C3X's Main_GUI_Buttons), from the map's.
+	static constexpr int32_t first_button = 0x2a;
 };
 
 namespace ui {
@@ -279,6 +381,54 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 // with the debug bits' 4, the tile's place. Then it runs as a modal window.
 void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t player);
 
+// What the unit command `command` does for `unit`, or for none the
+// selected unit (0x004e3430 / 0x004daa70, C3X's
+// Main_Screen_Form_issue_command; docs/re/interface.md, "The unit
+// commands"): nothing in a network game for a unit whose 0x248 names one
+// or that a battle holds (0); nothing where the unit cannot carry it out
+// (0); else by the command's word, an order, a special action, a worker's
+// job, an air mission or an automatic order, carried out at once or its
+// mode for a tile entered. 1 but for a command of a word it does not know
+// (0).
+uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command, Unit unit);
+
+// The upgrade of all the screen player's units of `type` that can upgrade
+// (0x004e7290 / 0x004de8b0, C3X's Main_Screen_Form_upgrade_all_units): the
+// game's popup's NO_UNITS_TO_UPGRADE_ALL where none can, its
+// NO_GOLD_TO_UPGRADE_ALL where they cost more than the treasury, else the
+// script's UPGRADE_ALL (the type, how many and the cost) on a popup on the
+// stack, whose first choice upgrades each, the selected one selected again
+// outside a network game.
+void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type);
+
+// A button of the main screen's interface pressed (0x00563600 /
+// 0x005577f0, C3X's Main_GUI_handle_button_press): below 0x2a a command
+// button, whose command is issued (in a network game sent for the commands
+// that need no tile); above, the interface's own (MainGui::first_button
+// on): the map's navigator, the diplomacy, espionage [guess], palace,
+// victory, spaceship screens, 0x558700 [guess: the game's menu], the
+// menu, the Civilopedia, the advisors, the navigator's cities and units
+// and their modes, and the group's moves.
+void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button);
+
+// The command buttons set up for the selected unit (0x0055bce0 /
+// 0x00550bb0, C3X's Main_GUI_set_up_unit_command_buttons): all 42 closed,
+// then those of its type's commands that it can carry out now, in three
+// rows of 14, each centred: the orders at the bottom, the special actions,
+// workers' actions and air missions above, and with the preferences' bit
+// 0x10000000 the automatic orders at the top; each with its command, text,
+// pictures and tooltip, opened.
+void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
+
+// A click at (`x`, `y`) in the unit's status panel (0x00561b90 /
+// 0x00555f80, C3X's Main_GUI_handle_click_in_status_panel): in its upper
+// half, on the selected unit's picture or one of the units it carries,
+// that one woken and selected where it has moves left and is in no army;
+// in its lower half, the box of the turn's end (drawn pressed) ends the
+// turn where the turn waits for it or in a network game, and a click
+// elsewhere centres the map on the selected unit.
+void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y);
+
 } // namespace ui
 } // namespace civ3
 
@@ -293,3 +443,8 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_debug_key, main_screen_debug_key);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_perform_action, main_screen_perform_action);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_open_right_click_menu, main_screen_open_right_click_menu);
 CIV3_NATIVE(thiscall, civ3::ui::open_tile_info, open_tile_info);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_issue_command, main_screen_issue_command);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_upgrade_all_units, main_screen_upgrade_all_units);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up_command_buttons);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);

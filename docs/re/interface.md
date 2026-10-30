@@ -729,6 +729,178 @@ the resource the player sees (with the debug bits' 8, any); else the label
 the middle. Then the popups are closed, the window and its button opened
 and its modal loop run.
 
+### The unit commands
+
+`main_screen_issue_command(command, unit)` (0x004e3430 / 0x004daa70, C3X's
+issue_command) carries out a command (`docs/re/units.md`, "Commands": its
+word in the top 4 bits, its bit below) for `unit`, or for none the selected
+one; with neither, it returns 1 at once. In a network game a unit that
+another holds (the unit list's unit of its 0x248, a field of the object at
+its 0x22c) or that a battle holds at its tile (`mp_check_current_combat`)
+gives 0. A command the unit cannot carry out now
+(`unit_can_perform_command`) gives 0 too. Then, by the word, the command
+is carried out; an unknown command of a known word gives 0, every other
+case 1, and a word past the five 1 (no command of one passes the check).
+The modes that take a tile (`main_screen_set_mode(mode, -1)`, 0x004e1110,
+and `main_screen_set_mode_range(mode, range, x, y)`, 0x004e1010, which
+sets the range around the unit's tile) are those of
+`main_screen_perform_action` above. Most commands of words 3 and 4 and a
+few of the others are a helper each of the screen's (thiscall, with the
+unit; their names are the commands', 0x004e18f0 to 0x004e25d0 in Steam),
+which checks the command again and sets the unit's orders.
+
+- **orders**: 1 skip (`unit_skip_turn`); 2 wait (outside a network game,
+  no unit selected); 4 fortify (`main_screen_fortify`); 8 disband
+  (`unit_disband`, outside a network game where the player confirms it,
+  `main_screen_confirm_disband`); 0x10 go-to: the path search's key
+  forgotten (the trade network's 0x8 to 0x18, as its set-up leaves them),
+  the screen's 0x4e84 to 0x4e90 the unit's place twice, 0x4e80 set, mode 1
+  (0x12 while 0x4e95 is set, the group's move), and 0x2e1ac set where the
+  unit is selected and the mode is on; 0x20 explore (orders 0x1a); 0x40
+  sentry: status bit 7, then the command 4 again (through the function's
+  own entry, so that a test's stub of it takes it).
+- **special actions**: load (`main_screen_load`); unload
+  (`unit_disembark_passengers` at its tile, then the interface refreshed
+  for the screen player's unit); airlift mode 8; pillage: the tile asked
+  `is_water` (its result unused), then, without a city there, an attack on
+  the tile (`unit_attack_tile(x, y, 0)`) where its overlays for player 0
+  have 0x1000001f; bombard: mode 6, or with the unit's ability 0x14 mode 6
+  in its type's bombard range; airdrop: mode 4 in its operational range;
+  build army: the army formed (`unit_form_army`) and selected for the screen
+  player; hurry: `unit_hurry_production` where a city is at its tile;
+  upgrade: confirmed by the screen player outside a network game
+  (`main_screen_confirm_upgrade`, its NO result ends it), then
+  `unit_upgrade(0)` and the new unit selected for the screen player outside
+  a network game; rescue (`unit_rescue_captive`); teleport mode 0x16;
+  sacrifice (`unit_sacrifice`, outside a network game where the player
+  confirms it, `main_screen_confirm_sacrifice`); science age
+  (`unit_start_science_age`).
+- **workers' actions**: colony (`unit_build_colony`, 0x005c2030, where the
+  map's `map_colony_blocked` gives 0); city: where `map_city_site_blocked`
+  gives 0 and in a network game or where the unit's owner may make war on
+  the tile's territory's owner (`unit_confirm_war`), the advisor closed for
+  the screen player's unit and `main_screen_found_city` (0x004e2610, the
+  name asked); and then, whether founded or not, for the screen player's
+  unit outside a network game with the achievements on
+  (`achievements_on`), a count at Steam 0x00cbecd4 one more
+  (`achievement_city_tries` [guess]). The jobs: where the owner can do the
+  job (`player_can_do_worker_job(job, x, y, 1)`), road (3, orders 5, the
+  advisor closed for the screen player), railroad (4, 6), fortress (2, 4;
+  where the unit cannot build one, a barricade, 0xc and 0xe, if it can),
+  mine (0, 2), clear forest (6, 8), clear jungle (7, 9), plant forest (5,
+  7), clear pollution (8, 0xa). For the road, railroad, mine and the
+  clearings the screen is asked whether the unit is shown
+  (`main_screen_unit_on_screen`); where it is and its animation's 0x111 is
+  set, the railroad, the mine and the clearings queue an animation (0xd,
+  0xe, 0x11, 0x10) facing its 0x20. Irrigate, automate, join a city, the
+  airfield, radar tower, outpost and barricade are helpers.
+- **air missions** and **the mix**: helpers, but the colony elsewhere
+  (0x40000004), which enters the tile's mode 0x13 for the unit
+  (`main_screen_job_to_tile`, 0x004eb430, which the roads to a tile's
+  helpers call with 0x11 and 0x12).
+
+`main_screen_upgrade_all_units(type)` (0x004e7290 / 0x004de8b0) takes the
+game's popup form first (`get_popup_form`), then counts the screen
+player's units of the type that can upgrade (`unit_can_perform_command(0x10000100)`,
+by the unit list's ids) and sums their `unit_upgrade_cost`. With none, the
+form shows NO_UNITS_TO_UPGRADE_ALL with the type's name; where the sum is
+more than the treasury (`gold_rest` plus `gold_key`), NO_GOLD_TO_UPGRADE_ALL
+with the sum (flags 0x4000 in a network game, `popup_show(0, 0)`). Else a
+popup on the stack (0x26c0 below the return address, as the others) shows
+UPGRADE_ALL with the name, the count and the sum; its first choice upgrades
+each unit again found so (`unit_upgrade(0)`), the selected one selected
+again outside a network game. Its destructor is inlined with the choices'
+members, the text's list whole and the other list's arena part.
+
+### The interface
+
+The main screen's interface (C3X's Main_GUI; the screen's code calls it
+the units' control, `MainScreen::units_control_at`, 0x5450 into the
+screen; its view `MainGui` in `main_screen.h`) is a form with the unit
+command buttons, the map navigator and the unit's status panel. Its fields
+that the hand-written methods read: whether it opened (0x585) and a byte
+before it (0x584, the panel's turn's end [guess]); its labels (29 of 0x104
+bytes at 0x1294) and the commands' texts (65 at 0x4258); its buttons, of
+0x6d4 bytes each: the advisors', the menu's, the map's, the Civilopedia's
+(0x845c on), then the navigator's eight (0x9fac on: previous city, the
+cities' mode, next city, previous unit, the units' mode, next unit, the
+group's move, the like units' move); the navigator's modes (0x10638 cities,
+0x10658 units) and the group's like units (0x10648); the navigator (0x10720,
+whose 4 points at its 0x18 or 0x2d0) and where it is drawn (0x13f38); the
+status panel's rectangle (0x13fe8); its sprites (0x2c bytes each, from
+0x14130: the buttons' alpha first, the navigator's modes' pictures from 7,
+the commands' three rows of 59 from 60); a timer (0x16c80); and the 42
+command buttons (C3X's Command_Button, 0x6dc bytes from 0x16ce4: a button,
+its command at 0x6d4 and its text's index at 0x6d8). A button's pictures
+are at its 0x654 (three: normal, under the mouse, pressed, C3X's) and its
+alpha at 0x660. Both releases lay it out alike.
+
+`main_gui_set_up_command_buttons()` (0x0055bce0 / 0x00550bb0) closes all 42
+(slot 8), then, for the selected unit (`main_screen_unit`), places the
+commands its type has (its word of `actions`, read at the word's index)
+that it can carry out now, in three rows of 14 buttons: the bottom row
+from slot 0x1c with the orders (bits 1 to 0x40) and, where the preferences'
+bit 0x10000000 (the game's 0x20, [guess: show all orders]) and the type's
+mix bit 1 allow, the sentry's wait (0x40000001, placed without moving on);
+the middle row from 0xe with the special actions, the mix's automatic
+bombard (0x40000002), the workers' actions and the air missions, and with
+that preference the mix's 0x40001000 and 0x40002000; the top row from 0
+with the rest of the mix. Each row is first counted and centred: its
+first slot (14 less the count) / 2 past the row's start, but never before
+it. A command's index among all 59 (orders 0, special actions 7, workers'
+actions 20, air missions 37, the mix 42 on; `main_gui_command_at(word, k)`,
+0x0055ba60, gives the command of a word's k-th) gives its text (the index
+plus 6) and its pictures; its tooltip is `main_gui_command_tooltip(slot)`
+(0x005615c0), and the button is opened (slot 4) with its 0x630 cleared.
+
+`main_gui_button_press(button)` (0x00563600 / 0x005577f0): below 0x2a a
+command button, after the tooltip is hidden and the timer polled: its
+command issued for the selected unit, or in a network game, for the
+selected unit only, issued for the commands that take a tile or need no
+message (the go-to, bombard, airdrop, the roads to a tile, the colony
+elsewhere, the automatic bombard and air bombing, recon, rebase, rename,
+go to a city, bombing, airlift, precision bombing, load), else sent
+(`mp_send_unit_command(id, command)`; the disband where the player confirms
+it, the city's founding `mp_send_build_city`, the wait `mp_unit_wait`).
+From 0x2a, C3X's Main_GUI_Buttons: the map (the navigator toggled
+[guess: its two maps], redrawn, the button's text and tooltip from the
+labels 0 and 8 or 1 and 9), the diplomacy screen
+(`diplomacy_form_do_diplomacy(-1, 0, -1, 1, 0, 0, 0, 0)`), the espionage
+[guess] screen (`diplomacy_screen_open(-1)`), the palace (unless the
+setup's 0x1a72), the victory status, the spaceship, 0x00558700
+(`game_start_single`, on the interface), the menu (`map_m_key`), the
+Civilopedia (MENU_Main), the advisors (opened, refreshed, the popups
+closed, run modal; a key they leave at their 0x251c is posted to the
+window, WM_KEYDOWN), the previous and next city (`main_screen_zoom_key(1
+or 0, the cities' mode)`), the cities' mode toggled (its button's pictures
+and tooltip, labels 0x16 and 0x17), the previous and next unit
+(`main_screen_bracket_key`), the units' mode toggled (labels 0x12 and
+0x13), and the group's move of all its units or of the like ones only
+(the two buttons' pictures, then `main_screen_group_move(unit, like)`,
+0x004f6200, which issues the go-to, or a rebase for an aircraft, with the
+screen's 0x4e95 set). GOG's tail-jumps to three of these; the calls are the
+same. Past 0x3b, nothing.
+
+`main_gui_click_status_panel(x, y)` (0x00561b90 / 0x00555f80): below the
+panel's middle, the turn's end box (0x2f by 0x1c from the panel's left at
+the middle): with a unit selected, a click in it ends the turn and one
+elsewhere centres the map on the unit (`main_screen_center_on`); with
+none, it ends the turn where the turn waits for it (`turn_waiting`, and
+with 0x584 set first where the debug bits' 2 is set, which a network game
+clears with 0xc first) or in a network game. Ending the turn draws the box
+pressed where the interface is open (`sprite_draw_for_hud`, sprites 41
+and 44; Steam also tests a byte of its .rdata, 0x0068ac38, which is 0, and
+GOG does not), selects no unit and in a network game tells the others
+(`mp_send_end_turn`), else clears `turn_waiting`. Above the middle, on the
+unit's picture (its icon's sprite, `unit_icon_index(type, player, 0)` of
+`unit_icons`, placed by its size) or the units it carries beside it
+(`unit_carried_count`, squeezed to the panel's width): the k-th of the
+units on its tile that are it or in it (the tile's units walked with
+`tile_units_get`, the next slot kept 4 below the return address), woken
+and selected where it has moves left and is in no army, then the
+interface refreshed. Its two divisions trap on a zero divisor as the
+original's do.
+
 ## Testing
 
 The `overrides` suite tests every function on both releases

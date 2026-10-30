@@ -132,7 +132,7 @@ void button_text(rc::Cpu& c, Popup self, Ptr<Field<int8_t>> text, uint32_t label
 // has all three), its fonts, its text's styles and its settings.
 void style_button(rc::Cpu& c, Popup self, Button b, const int32_t* pictures) {
 	if (pictures && pictures[0] && pictures[1] && pictures[2]) {
-		for (uint32_t k = 0; k < 3; ++k) b.unknown_654()[k] = pictures[k];
+		for (uint32_t k = 0; k < 3; ++k) b.images()[k] = pictures[k];
 	} else {
 		for (uint32_t k = 0; k < 3; ++k) {
 			b.colors0()[k] = self.button_colors()[0][k];

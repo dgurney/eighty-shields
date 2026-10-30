@@ -70,7 +70,6 @@ CIV3_RECOMPILED(message_log_reset);
 CIV3_RECOMPILED(main_screen_tile_size);
 CIV3_RECOMPILED(main_screen_center_on_tile);
 CIV3_RECOMPILED(main_screen_move_unit);
-CIV3_RECOMPILED(main_screen_issue_command);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_show_entry);
 CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
@@ -91,7 +90,6 @@ CIV3_RECOMPILED(p_key_toggle);
 CIV3_RECOMPILED(player_p_key);
 CIV3_HAND_WRITTEN(main_screen_retire);
 CIV3_HAND_WRITTEN(save_game_dialog);
-CIV3_RECOMPILED(main_screen_upgrade_all_units);
 CIV3_RECOMPILED(window_set_cursor);
 CIV3_RECOMPILED(cursor_update);
 CIV3_RECOMPILED(main_screen_zoom_key);
@@ -1289,7 +1287,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return (game.debug_bits() & bit) == bit;
 	};
 	const auto issue = [&](uint32_t command, uint32_t unit = 0) {
-		return static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_issue_command, self.addr, {command, unit}));
+		return direct_at<main_screen_issue_command>(c, depth, self, command, Unit(c, unit));
 	};
 	const auto refresh = [&](uint32_t form) { virtual_at(c, depth, form, Window::refresh); };
 	const auto strategy = [&](uint32_t unit, uint32_t bit) { return (type_of(c, Unit(c, unit)).ai_strategies() >> bit) & 1; };
@@ -1726,7 +1724,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		if (cur) issue(0x10000100);
 		return 1;
 	case 'U':
-		if (cur) method_at(c, depth, civ3_main_screen_upgrade_all_units, self.addr, {u32(Unit(c, cur).type())});
+		if (cur) direct_at<main_screen_upgrade_all_units>(c, depth, self, Unit(c, cur).type().get());
 		return 1;
 	case 'w':
 		if (cur) issue(2);
