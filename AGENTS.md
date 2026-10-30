@@ -90,7 +90,10 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
 - Headless: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`.
 - The test scripts (`golden.sh`, `stack-audit.sh` and those that run them) start
   their sessions through `tools/tests/slots.sh`, which runs at most `CIV3R_JOBS`
-  (default: the CPU count) games at once across every script on the machine.
+  (default: the CPU count) games at once across every script on the machine. The
+  tester's drivers and compiles take the same slots (`tools/recomp/tests/slots.py`),
+  so a tester run beside another, or beside `golden-check.sh`, shares the CPUs
+  rather than each taking all of them.
 - Always set `CIV3R_OVERLAY=<scratch dir>` for test runs, so the install is never
   written. Don't run two instances without separate overlays: the game deletes and
   recreates files in its folder at startup.

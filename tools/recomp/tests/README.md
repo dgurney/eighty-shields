@@ -43,8 +43,12 @@ The tests run in driver processes, `-j` of them at a time (default: one
 per CPU), each from a spec that a process of its own makes (making the
 states takes long too) and streams to the driver through a pipe, a test at
 a time, so that the driver runs a test while the next one's states are
-made. No spec is stored: a full run's would take tens of gigabytes
-(`--keep-specs` keeps a copy, below). The specs
+made. Each driver, and each compile of the build, takes one of the
+machine's `CIV3R_JOBS` slots (`slots.py`, the protocol of
+`tools/tests/slots.sh`), which every tester run and the game's test
+scripts share: runs started side by side wait for each other rather than
+each taking all the CPUs. No spec is stored: a full run's would take tens
+of gigabytes (`--keep-specs` keeps a copy, below). The specs
 are planned so that the processes finish together: from the time each test
 took in earlier runs (`times.json`, kept with Unicorn's results, below), tests that take long have their
 states split over several specs and the others share specs, and the specs
