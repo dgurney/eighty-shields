@@ -26,14 +26,11 @@
 #include "civ3/game/biq/tech.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(popup_construct);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
-CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(popup_picture_set);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(message_log_add_summary);
@@ -66,14 +63,8 @@ namespace globals = civ3::globals;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
-// The popup form's method that sets its text.
-constexpr uint32_t popup_text_slot = 0x170;
-// The embassy's popup on the stack below the entry esp, its part, the
-// part's vtable and flag, and its picture, the picture's use (0x1590, set
-// where the popup shows none) and its image.
+// The embassy's game popup on the stack below the entry esp.
 constexpr uint32_t popup_at = 0x26c0;
-constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134;
-constexpr uint32_t popup_picture_flag = 0x1590, popup_picture = 0x13d8, popup_image = 0x1508;
 // The embassy picture's kind for popup_picture_set.
 constexpr uint32_t embassy_picture_kind = 2;
 // The draws: of 100 against the chance, and the second's thresholds.
@@ -156,7 +147,7 @@ uint32_t of_player(Cpu& c, uint32_t depth, rc::HostFn fn, int32_t q) {
 	return civ3::method_at(c, depth, fn, player_at(c, q).addr, {none, none});
 }
 void tell(Cpu& c, uint32_t depth, uint32_t popup, uint32_t key) {
-	civ3::virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, key, none, 0, 0, 0});
+	civ3::virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, key, none, 0, 0, 0});
 	civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0});
 }
 void summary(Cpu& c, uint32_t depth, uint32_t key) {
@@ -264,11 +255,7 @@ void establish_embassy(rc::Cpu& c, Espionage e) {
 	direct_at<players::establish_embassy>(c, depth, player_at(c, city.owner()), e.owner());
 	if (e.owner() == screen_player(c)) {
 		const uint32_t popup = c.esp - popup_at;
-		method_at(c, depth, civ3_popup_construct, popup);
-		method_at(c, depth, civ3_popup_part_construct, popup + popup_part);
-		Field<uint32_t>(c.mem, popup) = globals::popup_vtable;
-		Field<uint32_t>(c.mem, popup + popup_part_vtable) = globals::popup_part_vtable;
-		Field<uint8_t>(c.mem, popup + popup_part_flag) = 0;
+		civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup));
 		text(c, depth, 0, government_title(c, depth, e.owner()));
 		text(c, depth, 1, of_player(c, depth, civ3_player_civ_adjective, city.owner()));
 		const auto most = [&](uint32_t k) {
@@ -278,15 +265,15 @@ void establish_embassy(rc::Cpu& c, Espionage e) {
 		const uint32_t level = size > most(1) ? 2 : size > most(0) ? 1 : 0;
 		text(c, depth, 2, globals::scenario_city_level_names + level * 0x20);
 		text(c, depth, 3, city.name().addr);
-		virtual_at(c, depth, popup, popup_text_slot,
+		virtual_at(c, depth, popup, civ3::Popup::text_slot,
 		           {globals::script_path, globals::str_espionage_embassy_success, none, 0, 0, 0});
-		Field<uint32_t>(c.mem, popup + popup_picture) =
-			Field<uint32_t>(c.mem, popup + popup_picture_flag) == 0 ? globals::embassy_picture : 0;
-		method_at(c, depth, civ3_popup_picture_set, popup + popup_image, {globals::embassy_picture, 0, embassy_picture_kind});
+		civ3::Popup(c, popup).unknown_13d8() = static_cast<int32_t>(
+			Field<uint32_t>(c.mem, popup + civ3::Popup::no_image_at) == 0 ? globals::embassy_picture : 0);
+		method_at(c, depth, civ3_popup_picture_set, popup + civ3::Popup::image_at,
+		          {globals::embassy_picture, 0, embassy_picture_kind});
 		method_at(c, depth, civ3_popup_show, popup, {0, 0});
 		method_at(c, depth, civ3_city_zoom_to, city.addr, {0});
-		method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-		method_at(c, depth, civ3_popup_destruct, popup);
+		civ3::ui::destroy_game_popup(c, depth, civ3::GamePopup(c, popup));
 		return;
 	}
 	if (int32_t{city.owner()} != screen_player(c)) return;

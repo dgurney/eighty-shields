@@ -33,6 +33,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
@@ -99,8 +100,6 @@ using rc::Cpu;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
-// The popup's text method and its flag of a network game.
-constexpr uint32_t popup_text_slot = 0x170, popup_network = 0x4000;
 // The barbarians' raid: the shields up to which it takes a citizen or gold
 // rather than the production, and the sound of a raid (play_city_sound's
 // 0; its 1 to 3 are a riot's).
@@ -170,7 +169,7 @@ template <class T> Field<T> of_player(const Cpu& c, uint32_t first, int32_t p) {
 }
 int32_t screen_player(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::screen_player); }
 bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer)) != 0; }
-uint32_t network(Cpu& c, uint32_t depth) { return multiplayer(c, depth) ? popup_network : 0; }
+uint32_t network(Cpu& c, uint32_t depth) { return multiplayer(c, depth) ? civ3::Popup::not_now : 0u; }
 bool human(const Cpu& c, int32_t id) { return (civ3::the_game(c).human_players() & bit(id)) != 0; }
 Civilization civ_of(const Cpu& c, int32_t race) {
 	return Ptr<Civilization>(c.mem, civ3::globals::scenario_civilizations)[u32(race)];
@@ -234,7 +233,7 @@ uint32_t tribe_name(const Cpu& c, const Unit& u) {
 // popup_set_text_key, and its show.
 void popup_text(Cpu& c, uint32_t depth, uint32_t popup, uint32_t key) {
 	const uint32_t flag = network(c, depth);
-	civ3::virtual_at(c, depth, popup, popup_text_slot, {civ3::globals::script_path, key, none, 0, flag, 0});
+	civ3::virtual_at(c, depth, popup, civ3::Popup::text_slot, {civ3::globals::script_path, key, none, 0, flag, 0});
 }
 void popup_form_text(Cpu& c, uint32_t depth, uint32_t popup, uint32_t key) {
 	const uint32_t flag = network(c, depth);

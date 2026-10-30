@@ -55,10 +55,6 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
-// The popup's text slot (Popup's text), thiscall (script, key, a, b, flags,
-// c): the text from the script's entry.
-constexpr uint32_t text_slot = 0x170;
-
 // The virtual base of the choices' list (the class with a virtual base at
 // Popup::choices_at), from its vbtable's second entry.
 uint32_t choices_base(const rc::Cpu& c, uint32_t choices) { return choices + 4 + rd32(c, rd32(c, choices + 4) + 8); }
@@ -167,13 +163,14 @@ gaddr<Popup> get_popup_form(rc::Cpu&) { return gaddr<Popup>(globals::popup_form)
 
 int32_t popup_set_text_key(rc::Cpu& c, Popup self, gaddr<const char> script, gaddr<const char> key, int32_t a,
                            int32_t b, uint32_t flags) {
-	return static_cast<int32_t>(call_virtual(c, self.addr, text_slot, {script.addr, key.addr, u32(a), u32(b), flags, 0}));
+	return static_cast<int32_t>(
+		call_virtual(c, self.addr, Popup::text_slot, {script.addr, key.addr, u32(a), u32(b), flags, 0}));
 }
 
 int32_t popup_form_set_text(rc::Cpu& c, Popup self, gaddr<const char> script, gaddr<const char> key, int32_t a,
                             int32_t b, uint32_t flags, int32_t c6) {
 	return static_cast<int32_t>(
-		call_virtual(c, self.addr, text_slot, {script.addr, key.addr, u32(a), u32(b), flags, u32(c6)}));
+		call_virtual(c, self.addr, Popup::text_slot, {script.addr, key.addr, u32(a), u32(b), flags, u32(c6)}));
 }
 
 int32_t popup_add_text(rc::Cpu& c, Popup self, gaddr<const char> text, bool first) {

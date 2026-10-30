@@ -422,6 +422,29 @@ with its sprite (`advisor_sprites`, by the advisor, the screen player's era
 and the mood at 0x26b0); else the sound 0x18 and, centred (0x2135), slot
 0x184 and its place in the middle of the screen. 1.
 
+### A game popup on the stack
+
+Most of the game's questions are a game popup (0x26b4 bytes) that the
+function asking makes on its stack, usually 0x26c0 below its return
+address. Each original inlines its constructor: `popup_construct`, the
+head's (`popup_part_construct` at 0x2138), the vtables `popup_vtable` and
+`popup_part_vtable` (at 0 and at 0x274, the form's surface) and
+`with_advisor` (0x2134) cleared. It either calls the destructor (the head's,
+then `popup_destruct`, Steam 0x00427180) or inlines it, in one of a few
+ways. Every inlined destructor starts with the head's destructor, the base
+vtables, `popup_base_destruct` and the table's (0x1f1c). The choices' list
+(0x1468) is then destroyed by `popup_1468_destruct`, or by its members'
+destructors (0x1674, 0x1bec, then 0x1674's part). The lists at 0x1418 and
+0x13e8 each go through `popup_list_destruct`, through their arena part's
+destructor only (`arena_list_destruct` at +0x28, which gives the object arena
+back), or fully inlined (their vtables, `name_list_clear`,
+`name_list_base_destruct` at +0x1c and the arena). The destructor ends with
+the member at 0x13a8, the Cancel and OK buttons (each by `button_destruct`
+or by its members' and base's destructors), the member at 0x5a4 and the
+form's part. Hand-written code follows each original's variant with
+`civ3/include/civ3/ui/game_popup.h` (`GamePopupInlines`), since the tester's
+call log compares which of these functions it calls.
+
 ## The context menu
 
 The menu holds 256 items of 0x1c bytes at 0x578 (`MenuItem`: its text, the

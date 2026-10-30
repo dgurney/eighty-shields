@@ -612,7 +612,7 @@ from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
 from .harness import (ABS, ABS_SIZE, BIG, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, M32, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY,
-                      OPT_NO_DEMAND, NoRoom, OPT_X87, STACK, DEEP_STACK, Snippet, StateGen, Test)
+                      OPT_NO_DEMAND, NoRoom, OPT_X87, STACK, STACK_SIZE, DEEP_STACK, Snippet, StateGen, Test)
 from .values import dbits, rand_double, x87_state
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -1060,6 +1060,15 @@ EXIT = 0x0E0E0000
 LOG_COUNT, LOG_HASH, LOG_PTR, LOG_END, RESULTS = DATA + 0x20, DATA + 0x24, DATA + 0x28, DATA + 0x2C, DATA + 0x30
 RESULTS_START, RESULTS_END = DATA + 0x34, DATA + 0x38
 LOG_SIZE, RESULTS_SIZE = 0x400, 0x100
+# The game popup on a stack that popup_construct's stub was given last, or 0:
+# a stub's argument that points into it while its frame lives is logged by
+# its offset in it plus POPUP_ARGUMENT (popup_anchored()), which the depths
+# of the calls that lead to the stub leave alone, rather than as
+# heap.STACK_ARGUMENT, so that a pointer to the wrong member of a popup on
+# the stack fails. The stubs of its destructor's last steps drop it. Each
+# side keeps its own popup's address, which memory does not compare.
+POPUP_ANCHOR = DATA + 0x98
+POPUP_SPAN, POPUP_ARGUMENT = 0x26C0, 0x57AD0000
 # The hand-written functions that hand-written code passes by their game
 # entries (civ3::entries), for code that calls them through the pointer: the
 # DCL's callbacks, which compress and decompress give implode and explode.
@@ -1129,6 +1138,10 @@ RESULT = (f"mov eax, dword ptr [{RESULTS:#x}]", f"add dword ptr [{RESULTS:#x}], 
           f"mov edx, dword ptr [{RESULTS:#x}]", f"cmp edx, dword ptr [{RESULTS_END:#x}]", "jb 2f",
           f"mov edx, dword ptr [{RESULTS_START:#x}]", f"mov dword ptr [{RESULTS:#x}], edx", "2:", "pop edx",
           "mov eax, dword ptr [eax]")
+
+# A popup's destructor's stub forgets the popup (POPUP_ANCHOR).
+DROP_POPUP = (f"cmp ecx, dword ptr [{POPUP_ANCHOR:#x}]", "jne 3f", f"mov dword ptr [{POPUP_ANCHOR:#x}], 0", "3:")
+
 
 def copy_out(data: bytes, buf: int, size: int) -> tuple[str, ...]:
     """Code that copies `data` to the buffer at [esp+buf] of no more than
@@ -2192,12 +2205,15 @@ GAME_STUBS = {
     # 0x1418 their vbtable, which the inline destructors read: a table in
     # the first list's cursor fields (0x13f0), which they leave alone, whose
     # base is at 0x24, as name_list_vbtable's.
-    "popup_construct": Guest(0, ("push edx", "lea edx, [ecx+0x13f0]", "mov dword ptr [edx+4], 0x24",
+    "popup_construct": Guest(0, (f"mov dword ptr [{POPUP_ANCHOR:#x}], ecx",
+                                 "push edx", "lea edx, [ecx+0x13f0]", "mov dword ptr [edx+4], 0x24",
                                  "mov dword ptr [ecx+0x13ec], edx", "mov dword ptr [ecx+0x141c], edx", "pop edx")
                              + RESULT + ("ret",), this=True, game=True),
     "popup_part_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "popup_part_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "popup_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # The last steps of a popup's destructor, inlined or called, which drop
+    # it as POPUP_ANCHOR.
+    "popup_part_destruct": Guest(0, DROP_POPUP + RESULT + ("ret",), this=True, game=True),
+    "popup_destruct": Guest(0, DROP_POPUP + RESULT + ("ret",), this=True, game=True),
     "get_popup_form": Guest(0, (f"mov eax, dword ptr [{POPUP_FORM:#x}]", "ret"), game=True),
     "player_civ_adjective": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_civ_noun": Guest(0, RESULT + ("ret",), this=True, game=True),
@@ -3302,16 +3318,28 @@ def check_keeps(path: str, ov, read: dict | None):
                          f"(tools/recomp/data/kept.json): frame {missing}, registers {registers.names(lacking)}")
 
 
+def popup_anchored(load: str) -> list[str]:
+    """`load` into eax, with a stack address replaced by its offset in the
+    popup of POPUP_ANCHOR plus POPUP_ARGUMENT where it points into it and
+    the popup's frame lives (it is not below esp), else by
+    heap.STACK_ARGUMENT (heap.stack_masked)."""
+    (lo, hi), (lo2, hi2) = (DEEP_STACK, STACK + STACK_SIZE), (heap.STACKS, heap.STACK_TOP)
+    return [load, f"cmp eax, {lo:#x}", "jb 44f", f"cmp eax, {hi:#x}", "jb 45f", "44:", f"cmp eax, {lo2:#x}", "jb 47f",
+            f"cmp eax, {hi2:#x}", "jae 47f", "45:", f"cmp dword ptr [{POPUP_ANCHOR:#x}], esp", "jb 46f",
+            f"sub eax, dword ptr [{POPUP_ANCHOR:#x}]", f"cmp eax, {POPUP_SPAN:#x}", "jae 46f",
+            f"add eax, {POPUP_ARGUMENT:#x}", "jmp 47f", "46:", f"mov eax, {heap.STACK_ARGUMENT:#x}", "47:"]
+
+
 def record(tag: int, g: Guest) -> list[str]:
     """Code that appends a call of `g` to the call log: `tag`, then ecx if
     it is thiscall, then its stack arguments (heap.STACK_ARGUMENT for a stack
-    address), and where later code reads frames below it its esp and the
+    address, or its offset in a popup on the stack, popup_anchored()), and where later code reads frames below it its esp and the
     callee-saved registers it saves there (Guest.depth and saves). It keeps
     every register but the flags."""
-    values = [[f"mov eax, {tag:#x}"]] + ([heap.stack_masked("mov eax, ecx")] if g.this else [])
+    values = [[f"mov eax, {tag:#x}"]] + ([popup_anchored("mov eax, ecx")] if g.this else [])
     # After the two pushes, the first argument is at esp + 12.
     values += [[f"movzx eax, byte ptr [esp+{12 + 4 * k}]"] if k in g.bytes else
-               heap.stack_masked(f"mov eax, dword ptr [esp+{12 + 4 * k}]") for k in range(g.nargs)]
+               popup_anchored(f"mov eax, dword ptr [esp+{12 + 4 * k}]") for k in range(g.nargs)]
     if g.depth:
         values += [["lea eax, [esp+8]"]]
     values += [[f"mov eax, {r}"] for r in g.saves]
@@ -4661,7 +4689,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             queue = lay.place(RESULTS_SIZE, 0)
             st.write(queue, b"".join(r.to_bytes(4, "little") for r in results))
             for a, v in ((LOG_COUNT, 0), (LOG_HASH, FNV_BASIS), (LOG_PTR, log), (LOG_END, log + LOG_SIZE),
-                         (RESULTS, queue), (RESULTS_START, queue), (RESULTS_END, queue + RESULTS_SIZE)):
+                         (RESULTS, queue), (RESULTS_START, queue), (RESULTS_END, queue + RESULTS_SIZE),
+                         (POPUP_ANCHOR, 0)):
                 st.write(a, v.to_bytes(4, "little"))
         if "startup" in process and startup_edge is not None:
             st.write(ALLOC_LEFT, STARTUP_ALLOCS[index // len(STARTUP_HANDLES)].to_bytes(4, "little"))
@@ -4852,6 +4881,7 @@ TESTER_SLOTS = {
     LOG_COUNT: "tester.LOG_COUNT (calls logged)", LOG_HASH: "tester.LOG_HASH (the calls' hash)",
     LOG_PTR: "tester.LOG_PTR", LOG_END: "tester.LOG_END", RESULTS: "tester.RESULTS (the stubs' next result)",
     RESULTS_START: "tester.RESULTS_START", RESULTS_END: "tester.RESULTS_END", HEAP_END: "tester.HEAP_END",
+    POPUP_ANCHOR: "tester.POPUP_ANCHOR",
     ALLOC_LEFT: "tester.ALLOC_LEFT", TLS_FAILS: "tester.TLS_FAILS", ENV_A: "tester.ENV_A", ENV_W: "tester.ENV_W",
     STARTUP: "tester.STARTUP", CMDLINE: "tester.CMDLINE", files.FS_PTR: "tester.FS_PTR",
     HEAP_START: "tester.HEAP_START", SEQ_OPS: "tester.SEQ_OPS", SEQ_COUNT: "tester.SEQ_COUNT",
@@ -6016,7 +6046,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             gen = StateGen([globals_init(init), import_slots(slots)], x87=x87, df=False, indexed=[args])
             desc = f"{who} against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
             tests.append(Test(snip, "overrides", f"override {ov.name}", desc, gen,
-                              gpr_masks=dict(gpr), opts=opts,
+                              masks={POPUP_ANCHOR: 0}, gpr_masks=dict(gpr), opts=opts,
                               nstates=enumerated + (ov.states or (WORLD_STATES if "files" in process
                                                                   else RANDOM_STATES)),
                               ret_label=ret,
@@ -6171,7 +6201,8 @@ def sequence_tests(game: dict, prepare, data_places, copies: dict[int, Snippet],
         snip.deps = [driver] + extra + [copies[f] for f in closure] + list(stub_of.values()) + [note, hashing]
         gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[args])
         tests.append(Test(snip, "overrides", "sequence", f"{who_} {', '.join(seq)}", gen,
-                          gpr_masks={ECX: 0, EDX: 0}, opts=OPT_FUNC | OPT_NO_DEMAND, nstates=SEQ_STATES,
+                          masks={POPUP_ANCHOR: 0}, gpr_masks={ECX: 0, EDX: 0}, opts=OPT_FUNC | OPT_NO_DEMAND,
+                          nstates=SEQ_STATES,
                           ret_label=ret, functions=tuple((EXE, f) for f in copied), state_key="overrides:sequence",
                           dead=(STACK, ESP0 - T.ESP_SHIFT + 4)))
     return tests

@@ -22,6 +22,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(city_specialist_commerce);
 CIV3_RECOMPILED(city_recompute_food_and_yields);
@@ -58,9 +59,6 @@ constexpr int32_t science = 1, gold_kind = 2;
 // research], and the bit.
 constexpr int32_t order_improvement = 1;
 constexpr uint32_t building_flag_80000 = 0x80000, status_20 = 0x20;
-// The popup's text through its virtual method, and its flag in a network
-// game.
-constexpr uint32_t popup_text_slot = 0x170, popup_network = 0x4000;
 // The rates' sum, in tenths.
 constexpr int32_t rates_total = 10;
 
@@ -282,8 +280,8 @@ void pay_unit_maintenance(rc::Cpu& c, Player p) {
 					        ? u.name().addr
 					        : Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())].name().addr;
 					call(c, civ3_text_param_string, {1, name, none, none});
-					const uint32_t flag = multiplayer(c) ? popup_network : 0;
-					call_virtual(c, popup, popup_text_slot, {globals::script_path, globals::str_nosupport, none, 0, flag, 0});
+					const uint32_t flag = multiplayer(c) ? Popup::not_now : 0u;
+					call_virtual(c, popup, Popup::text_slot, {globals::script_path, globals::str_nosupport, none, 0, flag, 0});
 					call_method(c, civ3_popup_show, popup, {0, 0});
 				}
 				if (multiplayer(c))

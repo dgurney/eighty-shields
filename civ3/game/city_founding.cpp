@@ -27,6 +27,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 #include <cstring>
 #include <string>
@@ -102,8 +103,6 @@ constexpr uint32_t see_everything = 8, network_cleared = 0xc;
 constexpr uint32_t unit_byte_38d = 0x38d, unit_byte_400 = 0x400;
 // The animation of a founding (Animation::Kind) [guess: its name].
 constexpr uint32_t kind_found = 0xc;
-// The popup's text method and its flag of a network game.
-constexpr uint32_t popup_text_slot = 0x170, popup_network = 0x4000;
 // The overlays a new city's tile loses (Tile::overlays): the mine, the
 // irrigation, the fortress and the pollution; the features' bit of the
 // tiles of a city's area (Tile::Flags' 2) [guess: what it means]; the roads
@@ -256,8 +255,8 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 	                                                  name, true);
 	if (!city) {
 		if (u.owner() != screen_player(c)) return city;
-		const uint32_t network = multiplayer(c, depth) ? popup_network : 0;
-		virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_toomanycities, none, 0, network, 0});
+		const uint32_t network = multiplayer(c, depth) ? civ3::Popup::not_now : 0u;
+		virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_toomanycities, none, 0, network, 0});
 		method_at(c, depth, civ3_popup_show, popup, {0, 0});
 		return city;
 	}

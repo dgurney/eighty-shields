@@ -181,6 +181,16 @@ struct Popup : View<Popup, PopupLayout> {
 	// (Popup's choices' kinds) and the flags that a popup's text in it is
 	// drawn with.
 	static constexpr uint32_t choices_vbtable = choices_at + 4;
+	// The list of its choices, the `this` of popup_add_choice.
+	gaddr<void> choices() const { return gaddr<void>(addr + choices_at); }
+	// Its text from a script's entry (popup_set_text_key, popup_form_set_text):
+	// its vtable's slot, thiscall (script, key, a, b, flags, c).
+	static constexpr uint32_t text_slot = 0x170;
+	// Members of its choices' list that the code that fills a popup sets:
+	// the image beside its text (popup_picture_set's `this`), a flag set
+	// where the popup shows none, and the text field of a popup that asks
+	// for a text (text_field_init's `this`).
+	static constexpr uint32_t image_at = 0x1508, no_image_at = 0x1590, text_field_at = 0x15e4;
 	// `want_x` and `want_y`: centred, and kept as they are by
 	// popup_set_position.
 	static constexpr int32_t centred = 0x1000, keep = 0x2000;

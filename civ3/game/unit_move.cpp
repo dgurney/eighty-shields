@@ -34,6 +34,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 
 CIV3_RECOMPILED(unit_escorters_next);
 CIV3_RECOMPILED(unit_leave_group);
@@ -85,18 +86,6 @@ CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(popup_construct);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
-CIV3_RECOMPILED(popup_base_destruct);
-CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(popup_1674_destruct);
-CIV3_RECOMPILED(popup_1bec_destruct);
-CIV3_RECOMPILED(arena_list_destruct);
-CIV3_RECOMPILED(popup_list_destruct);
-CIV3_RECOMPILED(popup_13a8_destruct);
-CIV3_RECOMPILED(button_destruct);
-CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -161,11 +150,6 @@ constexpr uint32_t replay_flag = 8;
 constexpr uint32_t city_ring = 0x15;
 // The tiles a unit's sight changes on: the 49 within 3 of it.
 constexpr int32_t sight_tiles = 0x31;
-// The popup's part (Steam 0x0062b5a0's popup), and the vtable slot through
-// which it sets its text.
-constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134, popup_text_slot = 0x170;
-// The popup form's flag of a network game [guess: no wait for the others].
-constexpr uint32_t popup_network = 0x4000;
 // The keys that swap the preference of following a unit's move: caps lock
 // on, shift down (Win32's VK_CAPITAL, VK_SHIFT).
 constexpr uint32_t vk_capital = 0x14, vk_shift = 0x10;
@@ -255,7 +239,7 @@ int32_t moves_left(Cpu& c, uint32_t depth, const Unit& u) {
 void text_param(Cpu& c, uint32_t depth, uint32_t index, uint32_t text) {
 	civ3::call_at(c, depth, civ3_text_param_string, {index, text, none, none});
 }
-uint32_t popup_flags(Cpu& c, uint32_t depth) { return multiplayer(c, depth) ? popup_network : 0; }
+uint32_t popup_flags(Cpu& c, uint32_t depth) { return multiplayer(c, depth) ? civ3::Popup::not_now : 0u; }
 
 // The barbarians' tribe names (the first RACE record's city names, 0x18
 // bytes each), and a unit type's name.
@@ -380,31 +364,12 @@ void police(Cpu& c, const Unit& u, int32_t x, int32_t y) {
 	civ3::call_virtual(c, city.addr, city_method_38, {0});
 }
 
-// The popup's destructor as confirm_war inlines it (Steam 0x00427180's,
-// popup_destruct, but for one list's destructor that it calls): its
-// members' destructors, the arena lists' that restore the object arena they
-// kept, and its part's and its own.
+// The popup's destructor as confirm_war inlines it: its choices' members'
+// and its text's list's arena part's inlined.
 void destruct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	using civ3::method_at;
-	namespace g = civ3::globals;
-	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = g::popup_base_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = g::popup_part_base_vtable;
-	method_at(c, depth, civ3_popup_base_destruct, popup);
-	method_at(c, depth, civ3_table_destruct, popup + 0x1f1c);
-	method_at(c, depth, civ3_popup_1674_destruct, popup + 0x1674);
-	method_at(c, depth, civ3_popup_1bec_destruct, popup + 0x1bec);
-	method_at(c, depth, civ3_popup_part_destruct, popup + 0x1674);
-	method_at(c, depth, civ3_arena_list_destruct, popup + 0x1440);
-	Field<uint32_t>(c.mem, popup + 0x1440) = g::arena_object_vtable;
-	Field<uint32_t>(c.mem, g::object_arena) = Field<uint32_t>(c.mem, popup + 0x1444);
-	method_at(c, depth, civ3_popup_list_destruct, popup + 0x13e8);
-	Field<uint32_t>(c.mem, popup + 0x13a8) = g::popup_13a8_vtable;
-	method_at(c, depth, civ3_popup_13a8_destruct, popup + 0x13a8);
-	method_at(c, depth, civ3_button_destruct, popup + 0xcb0);
-	method_at(c, depth, civ3_button_destruct, popup + 0x5dc);
-	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
-	method_at(c, depth, civ3_popup_part_destruct, popup);
+	using civ3::ui::Inline;
+	constexpr civ3::ui::GamePopupInlines inlines{Inline::once, Inline::once, Inline::none, Inline::none, Inline::none};
+	civ3::ui::destruct_game_popup<inlines>(c, depth, civ3::GamePopup(c, popup));
 }
 
 } // namespace
@@ -522,18 +487,14 @@ bool confirm_war(rc::Cpu& c, Unit u, int32_t player, bool tell) {
 	}
 	if (direct_at<has_ability>(c, depth, u, static_cast<int32_t>(hidden_nationality))) return true;
 	if (player <= 0 || player == u.owner() || at_war(c, u.owner(), player) || u.owner() != screen_player(c)) return true;
-	method_at(c, showing, civ3_popup_construct, popup);
-	method_at(c, showing, civ3_popup_part_construct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = globals::popup_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = globals::popup_part_vtable;
-	Field<uint8_t>(c.mem, popup + popup_part_flag) = 0;
+	civ3::ui::construct_game_popup(c, showing, civ3::GamePopup(c, popup));
 	text_param(c, showing, 0, method_at(c, showing, civ3_player_civ_adjective, player_of(c, player).addr));
 	const int32_t government = of_player<int32_t>(c, globals::players_government, u.owner());
 	const uint32_t gender = method_at(c, showing, civ3_player_leader_gender, player_of(c, u.owner()).addr);
 	text_param(c, showing, 1,
 	           method_at(c, showing, civ3_government_leader_title, globals::leader_titles, {u32(government), gender}));
 	c.ecx = popup;
-	call_indirect_at(c, showing, Field<uint32_t>(c.mem, globals::popup_vtable + popup_text_slot),
+	call_indirect_at(c, showing, Field<uint32_t>(c.mem, globals::popup_vtable + civ3::Popup::text_slot),
 	                 {globals::script_path, globals::str_declare_war, none, 0, 0, 0});
 	if (method_at(c, showing, civ3_popup_show, popup, {0, 0}) != 0) {
 		destruct_popup(c, depth, popup);
@@ -822,7 +783,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 				const uint32_t form = call(c, civ3_get_popup_form);
 				text_param(c, 0, 0, type_name(c, u.captive_type()));
 				c.ecx = form;
-				call_indirect(c, Field<uint32_t>(c.mem, rc::rd32(c.mem, form) + popup_text_slot),
+				call_indirect(c, Field<uint32_t>(c.mem, rc::rd32(c.mem, form) + civ3::Popup::text_slot),
 				              {globals::script_path, globals::str_we_returned_flag, none, 0, popup_flags(c, 0), 0});
 				call_method(c, civ3_popup_show, form, {0, 0});
 			} else if (flag_player(c, u) == screen_player(c)) {
@@ -830,7 +791,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 				text_param(c, 0, 0, call_method(c, civ3_player_leader_name, player_of(c, u.owner()).addr));
 				text_param(c, 0, 1, type_name(c, u.captive_type()));
 				c.ecx = form;
-				call_indirect(c, Field<uint32_t>(c.mem, rc::rd32(c.mem, form) + popup_text_slot),
+				call_indirect(c, Field<uint32_t>(c.mem, rc::rd32(c.mem, form) + civ3::Popup::text_slot),
 				              {globals::script_path, globals::str_they_returned_flag, none, 0, popup_flags(c, 0), 0});
 				call_method(c, civ3_popup_show, form, {0, 0});
 			}

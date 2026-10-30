@@ -45,6 +45,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/save.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 #include <algorithm>
 #include <cstring>
@@ -500,9 +501,6 @@ constexpr uint32_t locals_end_at = 0xc;
 
 // LoadCursorA's IDC_WAIT.
 constexpr uint32_t idc_wait = 0x7f02;
-// The flags of a message in a network game [guess: a message the other
-// players see too], and the popup's slot of its text.
-constexpr uint32_t popup_network = 0x4000, popup_text_slot = 0x170;
 constexpr uint32_t none = 0xffffffff;
 
 // The file the default rules are taken from: the scenario's rules_file, or
@@ -523,7 +521,7 @@ bool default_rules_loaded(const Scenario& s) {
 void set_text(Cpu& c, uint32_t popup, uint32_t key, bool by_slot, uint32_t flags = 0) {
 	const std::initializer_list<uint32_t> args = {civ3::globals::script_path, key, none, 0, flags, 0};
 	if (by_slot)
-		civ3::virtual_at(c, sequence_depth, popup, popup_text_slot, args);
+		civ3::virtual_at(c, sequence_depth, popup, civ3::Popup::text_slot, args);
 	else
 		civ3::method_at(c, sequence_depth, civ3_popup_form_set_text, popup, args);
 	civ3::method_at(c, sequence_depth, civ3_popup_show, popup, {0, 0});
@@ -567,7 +565,7 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 				const uint32_t popup = popup_form(c);
 				const bool network = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer));
 				set_text(c, popup, globals::str_load_scenario_error_no_default_rules, false,
-				         network ? popup_network : 0);
+				         network ? civ3::Popup::not_now : 0u);
 				s.loaded() = 0;
 			} else {
 				// The game's scenario's title and description, by their

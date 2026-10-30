@@ -828,7 +828,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   (above), so they are not compared. A stub's argument that
   points into a stack, whose place depends on the depths of the calls
   that lead to it, is logged as one (`STACK_ARGUMENT`); what the stub
-  writes through it shows where code of the test reads it. The calls through
+  writes through it shows where code of the test reads it. But one that
+  points into the game popup on a stack that `popup_construct`'s stub was
+  given last (`POPUP_ANCHOR`), while that popup's frame lives and until the
+  stubs of its destructor's last steps drop it, is logged by its offset in
+  the popup (`POPUP_ARGUMENT` plus it), which the depths leave alone, so
+  that a pointer to the wrong member of a popup on the stack fails (as the
+  debug key's choices once were, 8 bytes off). The anchor is each side's
+  own popup's address, which memory does not compare. The calls through
   pointers that the stubbed functions reach are mostly virtual methods,
   whose slots give no useful bound (slot 0x18 holds 124 methods), and the
   callbacks stand for such code; the stack audit's runs reached none

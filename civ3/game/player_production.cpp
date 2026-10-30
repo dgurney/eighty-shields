@@ -31,6 +31,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(map_sea_direction);
@@ -42,17 +43,6 @@ CIV3_RECOMPILED(palace_can_upgrade);
 CIV3_RECOMPILED(palace_upgrade);
 CIV3_RECOMPILED(palace_view_show);
 CIV3_RECOMPILED(play_sound_effect);
-CIV3_RECOMPILED(popup_construct);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
-CIV3_RECOMPILED(popup_base_destruct);
-CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(popup_1674_destruct);
-CIV3_RECOMPILED(popup_1bec_destruct);
-CIV3_RECOMPILED(arena_list_destruct);
-CIV3_RECOMPILED(popup_13a8_destruct);
-CIV3_RECOMPILED(button_destruct);
-CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(player_in_game);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -76,7 +66,6 @@ constexpr uint32_t depth = 0x26f4;
 constexpr uint32_t direction_at = 0x26cc, dx_at = 0x26c8, dy_at = 0x26c4, popup_at = 0x26c0;
 // The popup's part (Steam 0x0062b5a0's popup), and the vtable slot through
 // which it sets its text.
-constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134, popup_text_slot = 0x170;
 // The popup's flags of the palace's upgrade [guess: no cancel].
 constexpr uint32_t popup_flags_palace = 0x40;
 // The palaces' records, one per player.
@@ -229,31 +218,12 @@ void pay_improvements(Cpu& c, const Player& p) {
 	if (p.difficulty() >= 1) civ3::direct_at<civ3::players::sell_improvement>(c, depth, p);
 }
 
-// The popup's destructor as the original inlines it (Steam 0x00427180's,
-// popup_destruct): its members' destructors, two arena lists' that restore
-// the object arena they kept, and its part's and its own.
+// The popup's destructor as the original inlines it: its choices'
+// members' and its lists' arena parts' inlined.
 void destruct_popup(Cpu& c, uint32_t popup) {
-	using civ3::method_at;
-	namespace g = civ3::globals;
-	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = g::popup_base_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = g::popup_part_base_vtable;
-	method_at(c, depth, civ3_popup_base_destruct, popup);
-	method_at(c, depth, civ3_table_destruct, popup + 0x1f1c);
-	method_at(c, depth, civ3_popup_1674_destruct, popup + 0x1674);
-	method_at(c, depth, civ3_popup_1bec_destruct, popup + 0x1bec);
-	method_at(c, depth, civ3_popup_part_destruct, popup + 0x1674);
-	for (const uint32_t list : {popup + 0x1440, popup + 0x1410}) {
-		method_at(c, depth, civ3_arena_list_destruct, list);
-		Field<uint32_t>(c.mem, g::object_arena) = Field<uint32_t>(c.mem, list + 4);
-		Field<uint32_t>(c.mem, list) = g::arena_object_vtable;
-	}
-	Field<uint32_t>(c.mem, popup + 0x13a8) = g::popup_13a8_vtable;
-	method_at(c, depth, civ3_popup_13a8_destruct, popup + 0x13a8);
-	method_at(c, depth, civ3_button_destruct, popup + 0xcb0);
-	method_at(c, depth, civ3_button_destruct, popup + 0x5dc);
-	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
-	method_at(c, depth, civ3_popup_part_destruct, popup);
+	using civ3::ui::Inline;
+	constexpr civ3::ui::GamePopupInlines inlines{Inline::once, Inline::once, Inline::once, Inline::none, Inline::none};
+	civ3::ui::destruct_game_popup<inlines>(c, depth, civ3::GamePopup(c, popup));
 }
 
 // The palace's upgrade that the screen's player chooses, on its stack's
@@ -262,13 +232,9 @@ void palace_popup(Cpu& c, const Player& p, uint32_t palace) {
 	const uint32_t popup = c.esp - popup_at;
 	civ3::call_at(c, depth, civ3_play_sound_effect, {sound_palace});
 	civ3::method_at(c, depth, civ3_palace_upgrade, palace);
-	civ3::method_at(c, depth, civ3_popup_construct, popup);
-	civ3::method_at(c, depth, civ3_popup_part_construct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = civ3::globals::popup_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = civ3::globals::popup_part_vtable;
-	Field<uint8_t>(c.mem, popup + popup_part_flag) = 0;
+	civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup));
 	c.ecx = popup;
-	civ3::call_indirect_at(c, depth, Field<uint32_t>(c.mem, civ3::globals::popup_vtable + popup_text_slot),
+	civ3::call_indirect_at(c, depth, Field<uint32_t>(c.mem, civ3::globals::popup_vtable + civ3::Popup::text_slot),
 	                       {civ3::globals::script_path, civ3::globals::str_palace_view_upgrade, none, 0,
 	                        popup_flags_palace, 0});
 	if (civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0}) == 0)

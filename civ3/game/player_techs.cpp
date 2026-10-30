@@ -32,6 +32,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_13a8_construct);
@@ -98,10 +99,6 @@ constexpr int32_t leader_chance = 3, scientific_leader_chance = 5;
 constexpr uint32_t trait_scientific = 3, replay_leader = 0xd;
 // The civilopedia's kinds of a tech's and a government's links.
 constexpr uint32_t link_tech = 6, link_government = 4;
-// The popup's flag in a network game, its picture's fields and the vtable
-// slot through which it sets its text.
-constexpr uint32_t popup_network = 0x4000, popup_picture_flag = 0x1590, popup_picture = 0x13d8, popup_image = 0x1508,
-                   popup_text_slot = 0x170;
 // The network's pending message (the mp object's 0x2064 on): its kind of
 // the diplomats' offer and of a new government.
 constexpr uint32_t mp_pending = 0x2064, pending_writing = 1, pending_government = 0x40;
@@ -169,8 +166,9 @@ void summary(Cpu& c, uint32_t depth, uint32_t key) {
 // The popup's picture: of the tech, or the government's of a tech, kept in
 // the popup unless it has one of its own.
 void show_picture(Cpu& c, uint32_t depth, uint32_t popup, uint32_t picture, int32_t t) {
-	Field<uint32_t>(c.mem, popup + popup_picture) = Field<uint32_t>(c.mem, popup + popup_picture_flag) == 0 ? picture : 0;
-	civ3::method_at(c, depth, civ3_popup_picture_set, popup + popup_image, {picture, 0, u32(t)});
+	civ3::Popup(c, popup).unknown_13d8() =
+		static_cast<int32_t>(Field<uint32_t>(c.mem, popup + civ3::Popup::no_image_at) == 0 ? picture : 0);
+	civ3::method_at(c, depth, civ3_popup_picture_set, popup + civ3::Popup::image_at, {picture, 0, u32(t)});
 }
 // A unit's name: its own, else its type's.
 uint32_t unit_name(const Cpu& c, const Unit& u) {
@@ -249,7 +247,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		text_param(c, inner, 1, method_at(c, inner, civ3_scenario_era_name, globals::scenario, {u32(p.era())}));
 		const uint32_t link = method_at(c, inner, civ3_civilopedia_link, globals::civilopedia, {u32(t), link_tech});
 		call_at(c, inner, civ3_text_param_link, {0, tech(c, t).name().addr, link});
-		const uint32_t flag = multiplayer(c, inner) ? popup_network : 0;
+		const uint32_t flag = multiplayer(c, inner) ? civ3::Popup::not_now : 0u;
 		method_at(c, inner, civ3_popup_set_text_key, popup, {globals::script_path, globals::str_tech_free, none, 0, flag});
 		method_at(c, inner, civ3_tech_picture, globals::tech_pictures, {u32(t), picture});
 		show_picture(c, inner, popup, picture, t);
@@ -348,7 +346,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 				rc::wr32(c.mem, pending, pending_writing);
 				for (uint32_t k = 1; k < 5; ++k) rc::wr32(c.mem, pending + 4 * k, none);
 			} else {
-				virtual_at(c, inner, popup, popup_text_slot, {globals::script_path, globals::str_writing, none, 0, 0, 0});
+				virtual_at(c, inner, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_writing, none, 0, 0, 0});
 				if (static_cast<int32_t>(method_at(c, inner, civ3_popup_show, popup, {0, 0})) == 0)
 					method_at(c, inner, civ3_diplomacy_screen_open, globals::diplomacy_screen, {none});
 			}
@@ -597,7 +595,7 @@ void new_government_available(rc::Cpu& c, gaddr<void> screen, int32_t t) {
 		const uint32_t name = government(c, g).name().addr;
 		call_at(c, depth, civ3_text_param_link,
 		        {0, name, method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {u32(g), link_government})});
-		virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_new_government_available, none, 0, 0, 0});
+		virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_new_government_available, none, 0, 0, 0});
 		show_picture(c, depth, popup, Field<uint32_t>(c.mem, globals::government_pictures) + u32(t) * 0x2c, t);
 		int32_t answer;
 		while ((answer = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}))) == 0)

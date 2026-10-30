@@ -26,6 +26,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_form_set_text);
@@ -121,7 +122,6 @@ constexpr uint32_t action_sam = 5, action_air_drop = 7, action_paradrop = 8, act
 constexpr uint32_t drop_pause = 500, debug_show = 8, debug_network = 0xc;
 // The popup's choices: none, all, then each unit by its id plus 2.
 constexpr int32_t choose_none = 0, choose_all = 1, choice_ids = 2;
-constexpr uint32_t popup_choices = 0x1468;
 // The labels' numbers: hit points up to 9999.
 constexpr int32_t most_hp = 9999;
 
@@ -330,7 +330,7 @@ int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 			}();
 			append(c, rc::rd8(c.mem, v.name().addr) ? v.name().addr : type_of(c, v.type()).name().addr);
 			append(c, globals::str_dot);
-			method_at(c, depth, civ3_popup_add_choice, form + popup_choices,
+			method_at(c, depth, civ3_popup_add_choice, civ3::Popup(c, form).choices().addr,
 			          {globals::temp_str, u32(plus(v.id(), choice_ids))});
 		}();
 		id = Stack{c, next}.after();

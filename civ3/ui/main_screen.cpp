@@ -13,7 +13,7 @@
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/name_list.h"
-#include "civ3/ui/popup.h"
+#include "civ3/ui/game_popup.h"
 
 #include <cstring>
 #include "civ3/ui/main_screen.h"
@@ -37,20 +37,7 @@ CIV3_RECOMPILED(main_screen_mode_cursor);
 CIV3_RECOMPILED(main_screen_tile_from_point);
 CIV3_RECOMPILED(main_screen_mode_target);
 CIV3_RECOMPILED(main_screen_mode_path);
-CIV3_HAND_WRITTEN(popup_construct);
 CIV3_HAND_WRITTEN(popup_show);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
-CIV3_RECOMPILED(popup_base_destruct);
-CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(popup_1674_destruct);
-CIV3_RECOMPILED(popup_1bec_destruct);
-CIV3_RECOMPILED(name_list_clear);
-CIV3_RECOMPILED(name_list_base_destruct);
-CIV3_RECOMPILED(popup_13a8_destruct);
-CIV3_RECOMPILED(button_destruct_members);
-CIV3_RECOMPILED(button_base_destruct);
-CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(toupper);
@@ -111,9 +98,6 @@ CIV3_RECOMPILED(main_screen_zoom_key);
 CIV3_RECOMPILED(main_screen_bracket_key);
 CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(popup_add_choice);
-CIV3_RECOMPILED(popup_destruct);
-CIV3_RECOMPILED(button_destruct);
-CIV3_RECOMPILED(arena_list_destruct);
 CIV3_RECOMPILED(popup_clear_choices);
 CIV3_RECOMPILED(main_screen_choose_player);
 CIV3_RECOMPILED(window_set_cursor_image);
@@ -252,91 +236,19 @@ uint32_t type_name(rc::Cpu& c, int32_t type) {
 	return Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(type)].addr + 8;
 }
 
-// A popup on the stack (0x26b4 bytes, popup_at below the entry esp, where
-// the originals have it; their calls go below their frames, `depth`), as
-// the originals construct it and inline its destructor (popup_destruct,
-// Steam 0x00427180), its lists' and its buttons'.
-constexpr uint32_t popup_at = 0x26c0;
-constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134;
-constexpr uint32_t popup_text_slot = 0x170, none = 0xffffffffu;
+// A popup on the stack (a game popup, popup_at below the entry esp, where
+// the originals have it; their calls go below their frames, `depth`).
+constexpr uint32_t popup_at = 0x26c0, none = 0xffffffffu;
 
-void construct_popup(rc::Cpu& c, uint32_t depth, uint32_t popup) {
-	method_at(c, depth, civ3_popup_construct, popup);
-	method_at(c, depth, civ3_popup_part_construct, popup + popup_part);
-	rc::wr32(c.mem, popup, globals::popup_vtable);
-	rc::wr32(c.mem, popup + popup_part_vtable, globals::popup_part_vtable);
-	rc::wr8(c.mem, popup + popup_part_flag, 0);
-}
-
-void destruct_popup(rc::Cpu& c, uint32_t depth, uint32_t popup) {
-	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	rc::wr32(c.mem, popup, globals::popup_base_vtable);
-	rc::wr32(c.mem, popup + popup_part_vtable, globals::popup_part_base_vtable);
-	method_at(c, depth, civ3_popup_base_destruct, popup);
-	method_at(c, depth, civ3_table_destruct, popup + 0x1f1c);
-	method_at(c, depth, civ3_popup_1674_destruct, popup + 0x1674);
-	method_at(c, depth, civ3_popup_1bec_destruct, popup + 0x1bec);
-	method_at(c, depth, civ3_popup_part_destruct, popup + 0x1674);
-	// A name list: its own destructor, then its arena object's, which gives
-	// the arena back.
-	const auto name_list = [&](uint32_t list) {
-		const NameList l(c, list);
-		l.vtable() = globals::name_list_vtable;
-		rc::wr32(c.mem, list + 4 + rc::rd32(c.mem, l.vbtable() + 4), globals::name_list_vbase_vtable);
-		method_at(c, depth, civ3_name_list_clear, list);
-		l.index() = 0;
-		method_at(c, depth, civ3_name_list_base_destruct, list + 0x1c);
-		rc::wr32(c.mem, globals::object_arena, l.base_arena());
-		l.base_vtable() = globals::arena_object_vtable;
-	};
-	name_list(popup + 0x1418);
-	name_list(popup + 0x13e8);
-	rc::wr32(c.mem, popup + 0x13a8, globals::popup_13a8_vtable);
-	method_at(c, depth, civ3_popup_13a8_destruct, popup + 0x13a8);
-	for (const uint32_t button : {popup + 0xcb0, popup + 0x5dc}) {
-		rc::wr32(c.mem, button, globals::button_vtable);
-		rc::wr32(c.mem, button + 0x274, globals::button_part_vtable);
-		method_at(c, depth, civ3_button_destruct_members, button);
-		method_at(c, depth, civ3_button_base_destruct, button);
-	}
-	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
-	method_at(c, depth, civ3_popup_part_destruct, popup);
-}
-
-// The debug key's and the abandon popup's destructor, another of the
-// originals' inlines: its lists' virtual bases only (their arena lists),
-// and its first button's destructor called, or (the abandon popup's)
-// inlined too.
-void destruct_popup_arenas(rc::Cpu& c, uint32_t depth, uint32_t popup, bool inline_buttons = false) {
-	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	rc::wr32(c.mem, popup, globals::popup_base_vtable);
-	rc::wr32(c.mem, popup + popup_part_vtable, globals::popup_part_base_vtable);
-	method_at(c, depth, civ3_popup_base_destruct, popup);
-	method_at(c, depth, civ3_table_destruct, popup + 0x1f1c);
-	method_at(c, depth, civ3_popup_1674_destruct, popup + 0x1674);
-	method_at(c, depth, civ3_popup_1bec_destruct, popup + 0x1bec);
-	method_at(c, depth, civ3_popup_part_destruct, popup + 0x1674);
-	for (const uint32_t list : {popup + 0x1418, popup + 0x13e8}) {
-		const NameList l(c, list);
-		method_at(c, depth, civ3_arena_list_destruct, list + 0x28);
-		rc::wr32(c.mem, globals::object_arena, l.base_arena());
-		l.base_vtable() = globals::arena_object_vtable;
-	}
-	rc::wr32(c.mem, popup + 0x13a8, globals::popup_13a8_vtable);
-	method_at(c, depth, civ3_popup_13a8_destruct, popup + 0x13a8);
-	for (const uint32_t button : {popup + 0xcb0, popup + 0x5dc}) {
-		if (button == popup + 0x5dc && !inline_buttons) {
-			method_at(c, depth, civ3_button_destruct, button);
-			break;
-		}
-		rc::wr32(c.mem, button, globals::button_vtable);
-		rc::wr32(c.mem, button + 0x274, globals::button_part_vtable);
-		method_at(c, depth, civ3_button_destruct_members, button);
-		method_at(c, depth, civ3_button_base_destruct, button);
-	}
-	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
-	method_at(c, depth, civ3_popup_part_destruct, popup);
-}
+// Its destructor as each original inlines it: all of its lists' (the
+// population unit's), or their arena parts only (the debug key's and the
+// abandon popup's), and the buttons' members but for the debug key's OK
+// button, whose destructor it calls.
+using ui::Inline;
+constexpr ui::GamePopupInlines population_unit_inlines{Inline::once, Inline::whole, Inline::whole, Inline::once,
+                                                       Inline::once};
+constexpr ui::GamePopupInlines debug_key_inlines{Inline::once, Inline::once, Inline::once, Inline::once, Inline::none};
+constexpr ui::GamePopupInlines abandon_inlines{Inline::once, Inline::once, Inline::once, Inline::once, Inline::once};
 
 // The map's drag state that a click leaves (map_drag): no drag, its
 // fields cleared, its 0x4 set and its 0x18 flag [guess].
@@ -597,12 +509,12 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen, int32_t type, uint32_t city) {
 	constexpr uint32_t depth = 0x26cc;
 	const uint32_t popup = c.esp - popup_at;
-	construct_popup(c, depth, popup);
+	ui::construct_game_popup(c, depth, GamePopup(c, popup));
 	call_at(c, depth, civ3_text_param_string, {0, City(c, city).name().addr, none, none});
 	call_at(c, depth, civ3_text_param_string, {1, type_name(c, type), none, none});
-	virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_abandonbase, none, 0, 0, 0});
+	virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_abandonbase, none, 0, 0, 0});
 	const uint32_t chosen = method_at(c, depth, civ3_popup_show, popup, {0, 0});
-	destruct_popup(c, depth, popup);
+	ui::destruct_game_popup<population_unit_inlines>(c, depth, GamePopup(c, popup));
 	return static_cast<int32_t>(chosen);
 }
 
@@ -613,34 +525,32 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
 	constexpr uint32_t depth = 0x26dc;
 	const uint32_t popup = c.esp - popup_at, player_at = c.esp - 0x26cc, tile_x = c.esp - 0x26c4;
 	const Popup p(c, popup);
-	const uint32_t choices = popup + 0x1470;
-	construct_popup(c, depth, popup);
+	ui::construct_game_popup(c, depth, GamePopup(c, popup));
 	rc::wr32(c.mem, player_at, u32(self.player()));
 	// A choice of each name of a table, the one of `chosen` selected.
 	const auto choose_from = [&](uint32_t names, uint32_t stride, int32_t count, int32_t chosen) {
 		for (int32_t k = 0; k < count; ++k) {
 			rc::wr8(c.mem, globals::temp_str, 0);
 			copy_str(c, globals::temp_str, names + stride * u32(k));
-			direct_at<popup_add_choice>(c, depth, gaddr<void>(choices), gaddr<const char>(globals::temp_str), k);
+			direct_at<popup_add_choice>(c, depth, p.choices(), gaddr<const char>(globals::temp_str), k);
 			if (k == chosen) p.unknown_5c4() = k;
 		}
 	};
 	for (;;) {
 		rc::wr32(c.mem, globals::popup_player_list, 6);
 		direct_at<popup_form_set_text>(c, depth, p, gaddr<const char>(globals::script_path),
-		                               gaddr<const char>(globals::str_debug_unit), -1, 0, 0x40u, 0);
+		                               gaddr<const char>(globals::str_debug_unit), -1, 0, Popup::cancel, 0);
 		const uint32_t types = rc::rd32(c.mem, globals::scenario_unit_types) + 8;
 		for (int32_t t = 0; t < static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_unit_type_count)); ++t) {
 			rc::wr8(c.mem, globals::temp_str, 0);
 			copy_str(c, globals::temp_str, types + 0x138 * u32(t));
-			direct_at<popup_add_choice>(c, depth, gaddr<void>(choices), gaddr<const char>(globals::temp_str), t);
+			direct_at<popup_add_choice>(c, depth, p.choices(), gaddr<const char>(globals::temp_str), t);
 			if (t == static_cast<int32_t>(rc::rd32(c.mem, globals::debug_unit_type))) p.unknown_5c4() = t;
 		}
 		const int32_t chosen = direct_at<popup_show>(c, depth, p, 0, 0);
 		rc::wr32(c.mem, globals::popup_player_list, 0);
 		if (chosen < 0) {
-			method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-			method_at(c, depth, civ3_popup_destruct, popup);
+			ui::destroy_game_popup(c, depth, GamePopup(c, popup));
 			return;
 		}
 		rc::wr32(c.mem, globals::debug_unit_type, u32(chosen));
@@ -683,7 +593,7 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
 			          {rc::rd32(c.mem, tile_x), rc::rd32(c.mem, player_at)});
 			if (self.mode() && self.mode() != MainScreen::mode_7f00) method_at(c, depth, civ3_main_screen_mode_path, self.addr);
 		}
-		destruct_popup_arenas(c, depth, popup);
+		ui::destruct_game_popup<debug_key_inlines>(c, depth, GamePopup(c, popup));
 		return;
 	}
 }
@@ -1085,10 +995,10 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 		case 5: method_at(c, depth, civ3_city_zoom_to, city.addr, {0}); break;
 		case 6: {
 			const uint32_t name = city.name().addr;
-			construct_popup(c, depth, rename_popup);
+			ui::construct_game_popup(c, depth, GamePopup(c, rename_popup));
 			for (;;) {
 				call_at(c, depth, civ3_text_param_string, {0, name, none, none});
-				virtual_at(c, depth, rename_popup, popup_text_slot,
+				virtual_at(c, depth, rename_popup, Popup::text_slot,
 				           {globals::script_path, globals::str_rename_city, 0x17, name, 0x44, 0});
 				// The name taken unless it is empty or another city's.
 				if (method_at(c, depth, civ3_popup_show, rename_popup, {0, 0})) break;
@@ -1102,8 +1012,8 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 						ok = false;
 				}
 				if (ok) break;
-				virtual_at(c, depth, rename_popup, popup_text_slot,
-				           {globals::script_path, globals::str_bad_city_name, none, 0, multiplayer() ? 0x4000u : 0, 0});
+				virtual_at(c, depth, rename_popup, Popup::text_slot,
+				           {globals::script_path, globals::str_bad_city_name, none, 0, multiplayer() ? Popup::not_now : 0u, 0});
 				method_at(c, depth, civ3_popup_show, rename_popup, {0, 0});
 			}
 			if (multiplayer()) {
@@ -1116,8 +1026,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 				rc::wr8(c.mem, name + i, 0);
 				virtual_at(c, depth, self.addr, 0x124);
 			}
-			method_at(c, depth, civ3_popup_part_destruct, rename_popup + popup_part);
-			method_at(c, depth, civ3_popup_destruct, rename_popup);
+			ui::destroy_game_popup(c, depth, GamePopup(c, rename_popup));
 			break;
 		}
 		case 7:
@@ -1163,10 +1072,10 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 		case 17: method_at(c, depth, civ3_city_mode_21, city.addr, {none, none}); break;
 		case 18: {
 			const uint32_t name = city.name().addr;
-			construct_popup(c, depth, abandon_popup);
+			ui::construct_game_popup(c, depth, GamePopup(c, abandon_popup));
 			call_at(c, depth, civ3_text_param_string, {0, name, none, none});
-			virtual_at(c, depth, abandon_popup, popup_text_slot,
-			           {globals::script_path, globals::str_confirm_abandon_city, none, 0, 0x40, 0});
+			virtual_at(c, depth, abandon_popup, Popup::text_slot,
+			           {globals::script_path, globals::str_confirm_abandon_city, none, 0, Popup::cancel, 0});
 			if (!method_at(c, depth, civ3_popup_show, abandon_popup, {0, 0})) {
 				if (multiplayer()) {
 					// The other players are told, with the city's size's level.
@@ -1178,16 +1087,16 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 					};
 					const int32_t level = size > max_size(1) ? 2 : size > max_size(0) ? 1 : 0;
 					call_at(c, depth, civ3_text_param_int, {0, u32(level + 1)});
-					virtual_at(c, depth, form, popup_text_slot,
+					virtual_at(c, depth, form, Popup::text_slot,
 					           {globals::script_path, globals::str_mp_abandon_city_timer, none, 0,
-					            multiplayer() ? 0x4000u : 0, 0});
+					            multiplayer() ? Popup::not_now : 0u, 0});
 					method_at(c, depth, civ3_popup_show, form, {0, 0});
 					method_at(c, depth, civ3_mp_send_abandon_city, mp, {u32(city.id()), u32(self.player()), 0});
 				} else {
 					method_at(c, depth, civ3_main_screen_abandon_city, self.addr, {u32(city.id()), u32(self.player())});
 				}
 			}
-			destruct_popup_arenas(c, depth, abandon_popup, true);
+			ui::destruct_game_popup<abandon_inlines>(c, depth, GamePopup(c, abandon_popup));
 			break;
 		}
 		default: {

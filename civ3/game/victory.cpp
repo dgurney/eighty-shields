@@ -31,6 +31,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/victory.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
@@ -50,32 +51,19 @@ CIV3_RECOMPILED(date_format);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(popup_construct);
 CIV3_RECOMPILED(popup_part_construct);
 CIV3_RECOMPILED(popup_part_destruct);
-CIV3_RECOMPILED(popup_base_destruct);
-CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_add_text);
-CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(popup_1468_destruct);
-CIV3_RECOMPILED(popup_1674_destruct);
 CIV3_RECOMPILED(popup_1bec_destruct);
 CIV3_RECOMPILED(popup_1670_destruct);
 CIV3_RECOMPILED(popup_15e8_destruct);
 CIV3_RECOMPILED(popup_150c_destruct);
 CIV3_RECOMPILED(popup_14c8_destruct);
 CIV3_RECOMPILED(popup_14cc_destruct);
-CIV3_RECOMPILED(popup_list_destruct);
-CIV3_RECOMPILED(arena_list_destruct);
 CIV3_RECOMPILED(name_list_clear);
-CIV3_RECOMPILED(name_list_base_destruct);
 CIV3_RECOMPILED(popup_13a8_destruct);
-CIV3_RECOMPILED(button_destruct);
-CIV3_RECOMPILED(button_destruct_members);
-CIV3_RECOMPILED(button_base_destruct);
-CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(strrchr);
 CIV3_RECOMPILED(close_popups);
@@ -137,11 +125,6 @@ constexpr int32_t warning_turns = 20;
 constexpr uint32_t mp_pending = 0x2064, pending_un_vote = 0x200;
 constexpr uint32_t mp_clock = 0x24, mp_clock_last = 0x2078, mp_clock_paused = 0x213d, mp_vote_pending = 0x213f,
                    mp_end_agreed = 0x216b;
-
-// The popups: their part, the part's vtable and flag, the list of choices,
-// the text's slot of the vtable, and the flag of a network game's text.
-constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134, popup_choices = 0x1468;
-constexpr uint32_t popup_text_slot = 0x170, popup_network = 0x4000;
 
 // The check's frame: its depth, and the places below the entry esp of the
 // United Nations' popup (the election's question, then the vote), the
@@ -250,52 +233,22 @@ uint32_t leader_name(Cpu& c, uint32_t depth, const Player& p) { return method_at
 
 // A popup on the stack, as the original constructs it.
 void construct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	method_at(c, depth, civ3_popup_construct, popup);
-	method_at(c, depth, civ3_popup_part_construct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = globals::popup_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = globals::popup_part_vtable;
-	Field<uint8_t>(c.mem, popup + popup_part_flag) = 0;
+	civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup));
 }
 void set_text(Cpu& c, uint32_t depth, uint32_t popup, uint32_t key, uint32_t flags = 0) {
-	virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, key, none, 0, flags, 0});
+	virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, key, none, 0, flags, 0});
 }
 int32_t show(Cpu& c, uint32_t depth, uint32_t popup) {
 	return static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}));
 }
 // The popup's destructor where the original calls it.
 void destroy_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	method_at(c, depth, civ3_popup_destruct, popup);
+	civ3::ui::destroy_game_popup(c, depth, civ3::GamePopup(c, popup));
 }
 
-// The inlined destructors (popup_destruct's, Steam 0x00427180) start alike:
-// the part, the base and its table.
-void destruct_base(Cpu& c, uint32_t depth, uint32_t popup) {
-	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = globals::popup_base_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = globals::popup_part_base_vtable;
-	method_at(c, depth, civ3_popup_base_destruct, popup);
-	method_at(c, depth, civ3_table_destruct, popup + 0x1f1c);
-}
-// And end alike: the member at 0x13a8, the two buttons and the member at
-// 0x5a4, then the popup's own part. Buttons' destructors the original
-// calls (button_destruct) or inlines.
-void destruct_rest(Cpu& c, uint32_t depth, uint32_t popup, bool buttons_inline) {
-	Field<uint32_t>(c.mem, popup + 0x13a8) = globals::popup_13a8_vtable;
-	method_at(c, depth, civ3_popup_13a8_destruct, popup + 0x13a8);
-	for (const uint32_t button : {popup + 0xcb0, popup + 0x5dc}) {
-		if (!buttons_inline) {
-			method_at(c, depth, civ3_button_destruct, button);
-			continue;
-		}
-		Field<uint32_t>(c.mem, button) = globals::button_vtable;
-		Field<uint32_t>(c.mem, button + 0x274) = globals::button_part_vtable;
-		method_at(c, depth, civ3_button_destruct_members, button);
-		method_at(c, depth, civ3_button_base_destruct, button);
-	}
-	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
-	method_at(c, depth, civ3_popup_part_destruct, popup);
-}
+// The inlined destructors (ui::GamePopupInlines), of which the end
+// popup's inlines its choices' list and lists in ways of its own.
+using civ3::ui::Inline;
 
 // A virtual base's vtable written where the object's table of virtual bases
 // (at `vbptr`) places base k, at `extra` past it.
@@ -348,22 +301,12 @@ void destruct_list(Cpu& c, uint32_t depth, uint32_t list, bool first_called, boo
 	list_step(c, depth, list, globals::name_list_base_vtable, globals::name_list_base_vbase_vtable, second_called);
 	restore_arena(c, list + 0x28);
 }
-// Or its first step inlined and its base's destructor called.
-void destruct_list_base_called(Cpu& c, uint32_t depth, uint32_t list) {
-	list_step(c, depth, list, globals::name_list_vtable, globals::name_list_vbase_vtable, true);
-	method_at(c, depth, civ3_name_list_base_destruct, list + 0x1c);
-	restore_arena(c, list + 0x28);
-}
 
 // The United Nations' popup's destructor in the check: the member at 0x1468
-// and the list at 0x1440 called, the one at 0x13e8 too.
+// and the list at 0x13e8 called, the text's list's arena part inlined.
 void destruct_un_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	destruct_base(c, depth, popup);
-	method_at(c, depth, civ3_popup_1468_destruct, popup + 0x1468);
-	method_at(c, depth, civ3_arena_list_destruct, popup + 0x1440);
-	restore_arena(c, popup + 0x1440);
-	method_at(c, depth, civ3_popup_list_destruct, popup + 0x13e8);
-	destruct_rest(c, depth, popup, false);
+	constexpr civ3::ui::GamePopupInlines inlines{Inline::none, Inline::once, Inline::none, Inline::none, Inline::none};
+	civ3::ui::destruct_game_popup<inlines>(c, depth, civ3::GamePopup(c, popup));
 }
 
 // The end popup's in the check, all inlined: the member at 0x1468 (whose
@@ -373,8 +316,9 @@ void destruct_un_popup(Cpu& c, uint32_t depth, uint32_t popup) {
 // step and the second's second where the person ends the game
 // (`calls_clear`), else inlines.
 void destruct_end_popup(Cpu& c, uint32_t depth, uint32_t popup, bool calls_clear) {
-	destruct_base(c, depth, popup);
-	const uint32_t member = popup + 0x1468, vbptr = member + 4;
+	const civ3::GamePopup p(c, popup);
+	civ3::ui::destruct_game_popup_start(c, depth, p);
+	const uint32_t member = popup + civ3::Popup::choices_at, vbptr = member + 4;
 	Field<uint32_t>(c.mem, member) = globals::popup_1468_vtable;
 	set_vbase(c, vbptr, 1, 0, globals::popup_1468_vbase_vtable);
 	set_vbase(c, vbptr, 1, 0x274, globals::popup_1468_vbase_part_vtable);
@@ -394,28 +338,22 @@ void destruct_end_popup(Cpu& c, uint32_t depth, uint32_t popup, bool calls_clear
 	method_at(c, depth, civ3_popup_14cc_destruct, member + 0x64);
 	method_at(c, depth, civ3_popup_1bec_destruct, member + 0x784);
 	method_at(c, depth, civ3_popup_part_destruct, member + 0x20c);
-	destruct_list(c, depth, popup + 0x1418, calls_clear, false);
-	destruct_list(c, depth, popup + 0x13e8, false, calls_clear);
-	destruct_rest(c, depth, popup, true);
+	destruct_list(c, depth, popup + civ3::Popup::texts_at, calls_clear, false);
+	destruct_list(c, depth, popup + civ3::Popup::name_list_13e8_at, false, calls_clear);
+	civ3::ui::destruct_game_popup_end<Inline::once, Inline::once>(c, depth, p);
 }
 
-// The hotseat vote's popups': the member at 0x1674 and its parts called,
-// the first list's first step inlined and its base called, the second list
-// the same way (the ballot's) or its destructor called (`second_called`,
-// the end popup's).
+// The hotseat vote's popups': its choices' members called, its text's list
+// whole but its base's destructor called, the second list the same way
+// (the ballot's) or its arena part's destructor called (`second_called`,
+// the end popup's), and its buttons inlined.
 void destruct_hotseat_popup(Cpu& c, uint32_t depth, uint32_t popup, bool second_called) {
-	destruct_base(c, depth, popup);
-	method_at(c, depth, civ3_popup_1674_destruct, popup + 0x1674);
-	method_at(c, depth, civ3_popup_1bec_destruct, popup + 0x1bec);
-	method_at(c, depth, civ3_popup_part_destruct, popup + 0x1674);
-	destruct_list_base_called(c, depth, popup + 0x1418);
-	if (second_called) {
-		method_at(c, depth, civ3_arena_list_destruct, popup + 0x1410);
-		restore_arena(c, popup + 0x1410);
-	} else {
-		destruct_list_base_called(c, depth, popup + 0x13e8);
-	}
-	destruct_rest(c, depth, popup, true);
+	constexpr civ3::ui::GamePopupInlines ballot{Inline::once, Inline::whole, Inline::whole, Inline::once, Inline::once};
+	constexpr civ3::ui::GamePopupInlines end{Inline::once, Inline::whole, Inline::once, Inline::once, Inline::once};
+	if (second_called)
+		civ3::ui::destruct_game_popup<end>(c, depth, civ3::GamePopup(c, popup));
+	else
+		civ3::ui::destruct_game_popup<ballot>(c, depth, civ3::GamePopup(c, popup));
 }
 
 // The end of the game's frame: its depth before it knows that it runs (a
@@ -522,7 +460,7 @@ void show_end_popup(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& 
 		civ3::call_at(c, depth, civ3_text_param_string, {0, label(c, depth, first + 4 * u32(k)), none, none});
 	}
 	time_taken(c, depth, game);
-	virtual_at(c, depth, form, popup_text_slot, {globals::script_path, globals::temp_str, none, 0, 0, 0});
+	virtual_at(c, depth, form, civ3::Popup::text_slot, {globals::script_path, globals::temp_str, none, 0, 0, 0});
 	show(c, depth, form);
 }
 
@@ -713,16 +651,16 @@ void count_votes(Cpu& c, uint32_t depth, uint32_t candidates, uint32_t votes) {
 }
 // The popup's text that no one won, with a network game's flag.
 void tell_no_winner(Cpu& c, uint32_t depth, uint32_t popup) {
-	set_text(c, depth, popup, globals::str_no_diplo_victory, multiplayer(c, depth) ? popup_network : 0);
+	set_text(c, depth, popup, globals::str_no_diplo_victory, multiplayer(c, depth) ? civ3::Popup::not_now : 0u);
 	show(c, depth, popup);
 }
 // A person's ballot: abstain or a candidate, by the leaders' names.
 void add_ballot(Cpu& c, uint32_t depth, uint32_t popup, uint32_t candidates) {
-	method_at(c, depth, civ3_popup_add_choice, popup + popup_choices, {label(c, depth, civ3::labels::abstain), 0});
+	method_at(c, depth, civ3_popup_add_choice, civ3::Popup(c, popup).choices().addr, {label(c, depth, civ3::labels::abstain), 0});
 	for (int32_t q = 1; q < player_count; ++q) {
 		const Player pl = player_at(c, q);
 		if (in_game(c, pl.id()) && rc::rd8(c.mem, candidates + u32(q)))
-			method_at(c, depth, civ3_popup_add_choice, popup + popup_choices, {leader_name(c, depth, pl), u32(q)});
+			method_at(c, depth, civ3_popup_add_choice, civ3::Popup(c, popup).choices().addr, {leader_name(c, depth, pl), u32(q)});
 	}
 }
 
@@ -1077,7 +1015,7 @@ struct Check {
 		civ3::direct_at<civ3::date::set_turn>(c, depth, date, limit);
 		civ3::call_at(c, depth, civ3_date_format, {globals::temp_str, date.addr});
 		civ3::call_at(c, depth, civ3_text_param_string, {0, globals::temp_str, none, none});
-		const uint32_t flags = multiplayer(c, depth) ? popup_network : 0;
+		const uint32_t flags = multiplayer(c, depth) ? civ3::Popup::not_now : 0u;
 		set_text(c, depth, form, globals::str_retire_warning, flags);
 		show(c, depth, form);
 		rc::wr8(c.mem, globals::turn_limit_warned, 1);
@@ -1386,7 +1324,7 @@ void retire(Cpu& c, gaddr<void> screen) {
 	const uint32_t popup = c.esp - retire_popup_at;
 	construct_popup(c, depth, popup);
 	c.ecx = popup;
-	call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + popup_text_slot),
+	call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + civ3::Popup::text_slot),
 	                 {globals::script_path, globals::str_really_retire, none, 0, 0, 0});
 	if (show(c, depth, popup) != 0) {
 		Field<uint8_t> back(c.mem, globals::back_to_menu);

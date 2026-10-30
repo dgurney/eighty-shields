@@ -27,28 +27,15 @@
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(_itoa);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(popup_construct);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
-CIV3_RECOMPILED(popup_base_destruct);
-CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_add_choice);
-CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(popup_1468_destruct);
-CIV3_RECOMPILED(popup_1674_destruct);
-CIV3_RECOMPILED(popup_1bec_destruct);
-CIV3_RECOMPILED(popup_list_destruct);
-CIV3_RECOMPILED(arena_list_destruct);
-CIV3_RECOMPILED(popup_13a8_destruct);
-CIV3_RECOMPILED(button_destruct);
-CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_buffer_check_ptr);
@@ -68,20 +55,18 @@ using civ3::City;
 using civ3::Espionage;
 using civ3::EspionageChoice;
 using civ3::Field;
+using civ3::GamePopup;
 using civ3::Player;
+using civ3::Popup;
 using civ3::gaddr;
 using rc::Cpu;
 namespace globals = civ3::globals;
+namespace ui = civ3::ui;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
-// The popup a start builds on its stack, below the entry esp, and its
-// part, the part's vtable and flag, and its choices (popup_add_choice).
+// The game popup a start builds on its stack, below the entry esp.
 constexpr uint32_t popup_at = 0x26c0;
-constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134, popup_choices = 0x1470;
-// The popup form's method that sets its text, and the flag of a popup
-// that keeps its choices' order [guess] that the starts' popups set.
-constexpr uint32_t popup_text_slot = 0x170, popup_list_flag = 0x40;
 // The buffer of a choice's cost, below the entry esp.
 constexpr uint32_t digits_at = 0x2710;
 // The chance a diplomat and a spy start from, and its most. The levels'
@@ -145,57 +130,34 @@ void text_param(Cpu& c, uint32_t depth, uint32_t index, uint32_t text) {
 }
 
 // A popup on the stack, as the original constructs it.
-void construct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	civ3::method_at(c, depth, civ3_popup_construct, popup);
-	civ3::method_at(c, depth, civ3_popup_part_construct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = globals::popup_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = globals::popup_part_vtable;
-	Field<uint8_t>(c.mem, popup + popup_part_flag) = 0;
-}
-// Its destructor as each start inlines it (popup_destruct, Steam
-// 0x00427180), whose members between the base's and the part at 0x13a8 it
-// inlines in one of three ways, or calls (`called`, destroy_popup).
+void construct_popup(Cpu& c, uint32_t depth, uint32_t popup) { ui::construct_game_popup(c, depth, GamePopup(c, popup)); }
+// Its destructor as each start inlines it (ui::GamePopupInlines): its
+// choices' list's and lists' called, its choices' members' and its lists'
+// arena parts' inlined, or its choices' members' only; or the destructor
+// called (`called`).
 enum class Members { lists_1468, arena_lists_1674, lists_1674, called };
 void destruct_popup(Cpu& c, uint32_t depth, uint32_t popup, Members members) {
-	using civ3::method_at;
-	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = globals::popup_base_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = globals::popup_part_base_vtable;
-	method_at(c, depth, civ3_popup_base_destruct, popup);
-	method_at(c, depth, civ3_table_destruct, popup + 0x1f1c);
-	if (members == Members::lists_1468) {
-		method_at(c, depth, civ3_popup_1468_destruct, popup + 0x1468);
-	} else {
-		method_at(c, depth, civ3_popup_1674_destruct, popup + 0x1674);
-		method_at(c, depth, civ3_popup_1bec_destruct, popup + 0x1bec);
-		method_at(c, depth, civ3_popup_part_destruct, popup + 0x1674);
+	using ui::Inline;
+	const GamePopup p(c, popup);
+	switch (members) {
+	case Members::lists_1468:
+		ui::destruct_game_popup<ui::GamePopupInlines{}>(c, depth, p);
+		break;
+	case Members::arena_lists_1674:
+		ui::destruct_game_popup<ui::GamePopupInlines{Inline::once, Inline::once, Inline::once}>(c, depth, p);
+		break;
+	case Members::lists_1674:
+		ui::destruct_game_popup<ui::GamePopupInlines{Inline::once}>(c, depth, p);
+		break;
+	case Members::called:
+		ui::destroy_game_popup(c, depth, p);
+		break;
 	}
-	if (members == Members::arena_lists_1674) {
-		for (const uint32_t list : {popup + 0x1440, popup + 0x1410}) {
-			method_at(c, depth, civ3_arena_list_destruct, list);
-			Field<uint32_t>(c.mem, globals::object_arena) = Field<uint32_t>(c.mem, list + 4);
-			Field<uint32_t>(c.mem, list) = globals::arena_object_vtable;
-		}
-	} else {
-		method_at(c, depth, civ3_popup_list_destruct, popup + 0x1418);
-		method_at(c, depth, civ3_popup_list_destruct, popup + 0x13e8);
-	}
-	Field<uint32_t>(c.mem, popup + 0x13a8) = globals::popup_13a8_vtable;
-	method_at(c, depth, civ3_popup_13a8_destruct, popup + 0x13a8);
-	method_at(c, depth, civ3_button_destruct, popup + 0xcb0);
-	method_at(c, depth, civ3_button_destruct, popup + 0x5dc);
-	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
-	method_at(c, depth, civ3_popup_part_destruct, popup);
-}
-// The starts whose destructor the original calls instead.
-void destroy_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	civ3::method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	civ3::method_at(c, depth, civ3_popup_destruct, popup);
 }
 
 // The game's popup with a text, shown.
 void tell(Cpu& c, uint32_t depth, uint32_t popup, uint32_t text) {
-	civ3::virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, text, none, 0, 0, 0});
+	civ3::virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, text, none, 0, 0, 0});
 	civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0});
 }
 // A start's message that the target offers nothing, on the game's popup:
@@ -257,7 +219,7 @@ bool start_on_player(Cpu& c, Espionage e, int32_t target, int32_t m, int32_t cha
 	if (e.owner() == screen_player(c) && target == e.owner()) {
 		construct_popup(c, popup_depth, popup);
 		civ3::method_at(c, popup_depth, civ3_popup_form_set_text, popup,
-		                {globals::script_path, prompt, none, 0, popup_list_flag, 0});
+		                {globals::script_path, prompt, none, 0, Popup::cancel, 0});
 		int32_t count = 0;
 		for (int32_t j = 1; j < int32_t{Player::count}; ++j) {
 			const Player q = player_at(c, j);
@@ -268,7 +230,7 @@ bool start_on_player(Cpu& c, Espionage e, int32_t target, int32_t m, int32_t cha
 			rc::wr8(c.mem, globals::temp_str, 0);
 			choice_text(c, popup_depth, e, civ3::method_at(c, popup_depth, civ3_player_civ_formal_name, q.addr, {none, none}), m,
 			            q.capital(), digits_at);
-			civ3::method_at(c, popup_depth, civ3_popup_add_choice, popup + popup_choices, {globals::temp_str, u32(j)});
+			civ3::method_at(c, popup_depth, civ3_popup_add_choice, Popup(c, popup).choices().addr, {globals::temp_str, u32(j)});
 		}
 		if (count == 0) {
 			tell(c, popup_depth, civ3::call_at(c, popup_depth, civ3_get_popup_form), nothing);
@@ -317,9 +279,9 @@ int32_t choose_city(Cpu& c, uint32_t depth, const Espionage& e, int32_t target, 
 	construct_popup(c, depth, popup);
 	text_param(c, depth, 0, city_at(c, capital(c, target)).name().addr);
 	if (set_text)
-		civ3::method_at(c, depth, civ3_popup_form_set_text, popup, {globals::script_path, prompt, none, 0, popup_list_flag, 0});
+		civ3::method_at(c, depth, civ3_popup_form_set_text, popup, {globals::script_path, prompt, none, 0, Popup::cancel, 0});
 	else
-		civ3::method_at(c, depth, civ3_popup_set_text_key, popup, {globals::script_path, prompt, none, 0, popup_list_flag});
+		civ3::method_at(c, depth, civ3_popup_set_text_key, popup, {globals::script_path, prompt, none, 0, Popup::cancel});
 	int32_t count = 0;
 	const civ3::IdList cities = civ3::the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
@@ -335,9 +297,9 @@ int32_t choose_city(Cpu& c, uint32_t depth, const Espionage& e, int32_t target, 
 		if (costs) {
 			rc::wr8(c.mem, globals::temp_str, 0);
 			choice_text(c, depth, e, city.name().addr, m, by_slot ? id : city.id(), digits_at);
-			civ3::method_at(c, depth, civ3_popup_add_choice, popup + popup_choices, {globals::temp_str, u32(id)});
+			civ3::method_at(c, depth, civ3_popup_add_choice, Popup(c, popup).choices().addr, {globals::temp_str, u32(id)});
 		} else {
-			civ3::method_at(c, depth, civ3_popup_add_choice, popup + popup_choices, {city.name().addr, u32(id)});
+			civ3::method_at(c, depth, civ3_popup_add_choice, Popup(c, popup).choices().addr, {city.name().addr, u32(id)});
 		}
 	}
 	int32_t chosen = -1;
@@ -346,10 +308,7 @@ int32_t choose_city(Cpu& c, uint32_t depth, const Espionage& e, int32_t target, 
 		tell_immune(c, depth, civ3::call_at(c, depth, civ3_get_popup_form), target, immune_text);
 	else
 		chosen = static_cast<int32_t>(civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0}));
-	if (members == Members::called)
-		destroy_popup(c, depth, popup);
-	else
-		destruct_popup(c, depth, popup, members);
+	destruct_popup(c, depth, popup, members);
 	return chosen;
 }
 
@@ -420,7 +379,7 @@ int32_t choose_level(rc::Cpu& c, Espionage e, int32_t m, int32_t city, gaddr<int
 			const uint32_t popup = c.esp - popup_at;
 			construct_popup(c, depth, popup);
 			c.ecx = popup;
-			call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + popup_text_slot),
+			call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + Popup::text_slot),
 			                 {globals::script_path, globals::str_espionage_safety_level, none, 0, 0, 0});
 			level = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}));
 			destruct_popup(c, depth, popup, Members::arena_lists_1674);
@@ -609,7 +568,7 @@ bool start_exposure(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 		const uint32_t popup = c.esp - popup_at;
 		construct_popup(c, popup_depth, popup);
 		method_at(c, popup_depth, civ3_popup_form_set_text, popup,
-		          {globals::script_path, globals::str_espionage_start_exposure, none, 0, popup_list_flag, 0});
+		          {globals::script_path, globals::str_espionage_start_exposure, none, 0, Popup::cancel, 0});
 		int32_t count = 0;
 		for (int32_t j = 1; j < int32_t{Player::count}; ++j) {
 			const Player q = player_at(c, j);
@@ -617,7 +576,7 @@ bool start_exposure(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 			if (!(of<uint32_t>(c, globals::players_contact, e.owner(), u32(j) * 4) & 1)) continue;
 			if (government(c, q.government()).immune_to() == mission::expose_spy) continue;
 			++count;
-			method_at(c, popup_depth, civ3_popup_add_choice, popup + popup_choices,
+			method_at(c, popup_depth, civ3_popup_add_choice, Popup(c, popup).choices().addr,
 			          {method_at(c, popup_depth, civ3_player_civ_formal_name, q.addr, {none, none}), u32(j)});
 		}
 		if (count == 0) {
@@ -626,7 +585,7 @@ bool start_exposure(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 		} else {
 			target = static_cast<int32_t>(method_at(c, popup_depth, civ3_popup_show, popup, {0, 0}));
 		}
-		destroy_popup(c, popup_depth, popup);
+		destruct_popup(c, popup_depth, popup, Members::called);
 	}
 	if (target < 0) return false;
 	const gaddr<int32_t> cost{c.esp - 0x26c4}, chance{c.esp - 0x26c8};

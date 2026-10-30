@@ -23,6 +23,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(city_specialist_commerce);
 CIV3_RECOMPILED(mp_unlock_technology);
@@ -395,9 +396,6 @@ constexpr uint32_t frame_depth = 0x5718, popup_depth = frame_depth + 4;
 constexpr uint32_t research_popup_at = 0x567c, picture_at = 0x56f8, list_at = 0x34c8;
 // The list's selected item, and the turns' number as _itoa writes it.
 constexpr uint32_t list_selected = 0x1c, turns_text_at = 0x56cc;
-// The popup's picture and its use of it, and the vtable slot through which
-// it sets its text.
-constexpr uint32_t popup_picture_flag = 0x1590, popup_picture = 0x13d8, popup_image = 0x1508, popup_text_slot = 0x170;
 // Its civilopedia link's kind of a tech, and the Science Advisor.
 constexpr uint32_t link_tech = 6, science_advisor = 5;
 
@@ -482,13 +480,13 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 			// The popup's text, and its picture of a tech.
 			const auto show_picture = [&](int32_t t) {
 				method_at(c, depth, civ3_tech_picture, globals::tech_pictures, {u32(t), picture});
-				Field<uint32_t>(c.mem, popup + popup_picture) =
-				    Field<uint32_t>(c.mem, popup + popup_picture_flag) == 0 ? picture : 0;
-				method_at(c, depth, civ3_popup_picture_set, popup + popup_image, {picture, 0, u32(t)});
+				Popup(c, popup).unknown_13d8() =
+				    static_cast<int32_t>(Field<uint32_t>(c.mem, popup + Popup::no_image_at) == 0 ? picture : 0);
+				method_at(c, depth, civ3_popup_picture_set, popup + Popup::image_at, {picture, 0, u32(t)});
 			};
 			const auto popup_text = [&](uint32_t key) {
 				call_at(c, depth, civ3_popup_reset_text);
-				virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, key, ~0u, 0, 0, 0});
+				virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, key, ~0u, 0, 0, 0});
 			};
 			if (goal_reached) {
 				call_at(c, depth, civ3_text_param_link, {0, tech(c, reached).name().addr, link(reached)});
@@ -502,10 +500,10 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 				if (rc::rd8(c.mem, second)) {
 					text_param(3, second);
 					text_param(4, tech(c, gift).name().addr);
-					virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_tech_acquired_two_sources, ~0u, 0, 0, 0});
+					virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_tech_acquired_two_sources, ~0u, 0, 0, 0});
 				} else {
 					text_param(3, tech(c, gift).name().addr);
-					virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_tech_acquired_one_source, ~0u, 0, 0, 0});
+					virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_tech_acquired_one_source, ~0u, 0, 0, 0});
 				}
 				show_picture(p.unknown_f0());
 				p.unknown_ac() = 0;

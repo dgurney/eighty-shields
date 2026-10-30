@@ -53,6 +53,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 #include <cstring>
 #include <string>
@@ -515,9 +516,6 @@ namespace {
 constexpr uint32_t dialog_path_at = 0x100, dialog_copy_at = 0x200;
 constexpr uint32_t dialog_frame = 0x200;
 constexpr uint32_t path_size = 0x100;
-// The message's flags in a network game [guess: a message the other
-// players see too], and its slot in the popup's vtable.
-constexpr uint32_t popup_network = 0x4000, popup_text_slot = 0x170;
 constexpr uint32_t none = 0xffffffff;
 
 } // namespace
@@ -533,8 +531,8 @@ void civ3::save::save_game_dialog(rc::Cpu& c) {
 	direct_at<prefs::write_string>(c, depth, globals::str_latest_save, latest);
 	if (direct_at<save_game>(c, depth, chosen, true, 0u)) return;
 	call_at(c, depth, civ3_text_param_string, {0, chosen, none, none});
-	const uint32_t flags = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) ? popup_network : 0;
-	virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_savefailed, none, 0, flags, 0});
+	const uint32_t flags = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) ? civ3::Popup::not_now : 0u;
+	virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_savefailed, none, 0, flags, 0});
 	method_at(c, depth, civ3_popup_show, popup, {0, 0});
 	call_at(c, depth, civ3_flush_paint_messages);
 }

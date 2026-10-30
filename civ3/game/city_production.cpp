@@ -25,6 +25,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 
 CIV3_RECOMPILED(city_get_order);
 CIV3_RECOMPILED(city_order_cost);
@@ -58,10 +59,6 @@ CIV3_RECOMPILED(city_wonder_lost);
 CIV3_RECOMPILED(building_text_kind);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(text_param_link);
-CIV3_RECOMPILED(popup_construct);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
-CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(player_can_build_improvement);
@@ -130,15 +127,11 @@ constexpr uint32_t preference_advisor = 0x10000;
 constexpr uint32_t rules_wonder_score = 0x26000;
 // The replay's event of a wonder built.
 constexpr uint32_t replay_wonder = 5;
-// The popup's flag of a network game's message, and the text kind of a
-// unit type's link.
-constexpr uint32_t popup_network = 0x4000, unit_link_kind = 9;
+// The text kind of a unit type's link.
+constexpr uint32_t unit_link_kind = 9;
 // The mp object's pending message of a lost wonder [guess] (Steam
 // 0x00767364).
 constexpr uint32_t mp_pending = 0x2064, mp_pending_lost_wonder = 0x10;
-// The popup's object and its part (Steam 0x0062b5a0's), and the vtable
-// slot through which it sets its text.
-constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134, popup_text_slot = 0x170;
 // The unit's state of going to a place (unit_set_state's).
 constexpr uint32_t state_go_to = 0x10;
 constexpr int32_t air = 2;
@@ -587,17 +580,12 @@ void add_building_if_done(rc::Cpu& c, City city) {
 			call_at(c, depth, civ3_text_param_link, {1, name, link});
 		}
 		const uint32_t popup = entry - 0x26c0;
-		method_at(c, depth, civ3_popup_construct, popup);
-		method_at(c, depth, civ3_popup_part_construct, popup + popup_part);
-		Field<uint32_t>(c.mem, popup) = globals::popup_vtable;
-		Field<uint32_t>(c.mem, popup + popup_part_vtable) = globals::popup_part_vtable;
-		Field<uint8_t>(c.mem, popup + popup_part_flag) = 0;
+		civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup));
 		c.ecx = popup;
-		call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + popup_text_slot),
+		call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + civ3::Popup::text_slot),
 		                 {globals::script_path, globals::str_wonderchange, none, 0, 0, 0});
 		if (method_at(c, depth, civ3_popup_show, popup, {0, 0}) == 0) Field<uint8_t>(c.mem, globals::zoom_to_city) = 1;
-		method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-		method_at(c, depth, civ3_popup_destruct, popup);
+		civ3::ui::destroy_game_popup(c, depth, civ3::GamePopup(c, popup));
 		return;
 	}
 	const auto can_build = [&] {
@@ -636,8 +624,8 @@ void add_building_if_done(rc::Cpu& c, City city) {
 		const uint32_t adjective = method_at(c, depth, civ3_player_civ_adjective, player(c, own).addr, {none, none});
 		text_param(c, depth, 1, adjective);
 		link_param(c, depth, 0, b);
-		const uint32_t network = multiplayer(c) ? popup_network : 0;
-		virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_wonderproduce, none, 0, network, 0});
+		const uint32_t network = multiplayer(c) ? civ3::Popup::not_now : 0u;
+		virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_wonderproduce, none, 0, network, 0});
 		method_at(c, depth, civ3_popup_show, popup, {0, 0});
 	} else if (building(c, b).spaceship_part() != -1 &&
 	           Field<uint8_t>(c.mem, globals::players_spy +
@@ -742,7 +730,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 				text_param(c, depth, 0, building_name(c, b));
 				text_param(c, depth, 1, city.name().addr);
 				method_at(c, depth, civ3_popup_form_set_text, popup,
-				          {globals::script_path, globals::str_mp_wonder_completion, none, 0, popup_network, 0});
+				          {globals::script_path, globals::str_mp_wonder_completion, none, 0, civ3::Popup::not_now, 0});
 				method_at(c, depth, civ3_popup_show, popup, {0, 0});
 			} else {
 				method_at(c, depth, civ3_wonder_movie_play, globals::wonder_movie, {u32(b), city.addr});

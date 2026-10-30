@@ -21,6 +21,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 #include <climits>
 
@@ -42,6 +43,7 @@ using civ3::City;
 using civ3::Field;
 using civ3::Map;
 using civ3::Player;
+using civ3::Popup;
 using civ3::Tile;
 using civ3::TripleList;
 using civ3::TripleNode;
@@ -71,9 +73,6 @@ constexpr int32_t deal_turns = 20, header_kind = -1;
 constexpr uint32_t mp_passage = 0x1c;
 // The reason of a war that an alliance brings: the ally's id plus this.
 constexpr int32_t alliance_war = 0x22;
-// The popup's text method (its vtable's slot 0x170) and its flag in a
-// network game.
-constexpr uint32_t popup_text_slot = 0x170, popup_network = 0x4000;
 // A resource trade's bytes: 3 by player, 32 players by GOOD record; the
 // first is a trade with the player (or the player's own use of its own),
 // the second set where it is the one that receives it.
@@ -113,8 +112,8 @@ void text_param(Cpu& c, uint32_t index, uint32_t text) { civ3::call(c, civ3_text
 uint32_t formal_name(Cpu& c, const Player& p) { return civ3::call_method(c, civ3_player_civ_formal_name, p.addr, {none, none}); }
 // The popup's text of `key`, in a network game with its flag, and its show.
 void show_popup(Cpu& c, uint32_t popup, uint32_t key) {
-	const uint32_t flag = multiplayer(c) ? popup_network : 0;
-	civ3::call_virtual(c, popup, popup_text_slot, {civ3::globals::script_path, key, none, 0, flag, 0});
+	const uint32_t flag = multiplayer(c) ? Popup::not_now : 0u;
+	civ3::call_virtual(c, popup, Popup::text_slot, {civ3::globals::script_path, key, none, 0, flag, 0});
 	civ3::call_method(c, civ3_popup_show, popup, {0, 0});
 }
 // The original's strcpy: the string's bytes and its NUL.

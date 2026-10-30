@@ -28,22 +28,13 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_form_set_text);
-CIV3_RECOMPILED(popup_construct);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
-CIV3_RECOMPILED(popup_base_destruct);
-CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(popup_1468_destruct);
-CIV3_RECOMPILED(popup_list_destruct);
-CIV3_RECOMPILED(popup_13a8_destruct);
-CIV3_RECOMPILED(button_destruct);
-CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(player_recompute_auto_improvements);
 CIV3_RECOMPILED(mp_start_revolution);
@@ -76,11 +67,6 @@ constexpr int32_t least_anarchy = 2, most_for_cities = 3;
 constexpr uint32_t anarchy_draw = 3;
 // A city's sizes of the resettlement's levels.
 constexpr int32_t resettle_large = 3, resettle_medium = 2, resettle_small = 1;
-// The popup's flag in a network game, the vtable slot through which it sets
-// its text, its list of choices, and the popup on the stack's parts
-// (unit_move.cpp's).
-constexpr uint32_t popup_network = 0x4000, popup_text_slot = 0x170, popup_choices = 0x1468;
-constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134;
 // The popup's flags of the choice of a government.
 constexpr uint32_t popup_flags_government = 0x40;
 // The network's pending message (the mp object's 0x2064 on), of a person's
@@ -126,7 +112,7 @@ int32_t screen_player(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals
 bool in_game(const Cpu& c, int32_t id) { return (civ3::the_game(c).player_bits() & bit(id)) != 0; }
 bool human(const Cpu& c, int32_t id) { return (civ3::the_game(c).human_players() & bit(id)) != 0; }
 bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer)) != 0; }
-uint32_t popup_flag(Cpu& c, uint32_t depth) { return multiplayer(c, depth) ? popup_network : 0; }
+uint32_t popup_flag(Cpu& c, uint32_t depth) { return multiplayer(c, depth) ? civ3::Popup::not_now : 0u; }
 
 civ3::biq::Government government(const Cpu& c, int32_t g) {
 	return civ3::Ptr<civ3::biq::Government>(c.mem, civ3::globals::scenario_governments)[u32(g)];
@@ -156,26 +142,10 @@ int32_t territory(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return static_cast<int32_t>(civ3::virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_territory) & 0xFF);
 }
 
-// The popup's destructor as the revolution's confirmation inlines it
-// (Steam 0x00427180's, popup_destruct, but for its member at 0x1468's,
-// which it calls): its members' destructors, and its part's and its own.
+// The popup's destructor as the revolution's confirmation inlines it: its
+// members' destructors called.
 void destruct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	using civ3::method_at;
-	namespace g = civ3::globals;
-	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = g::popup_base_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = g::popup_part_base_vtable;
-	method_at(c, depth, civ3_popup_base_destruct, popup);
-	method_at(c, depth, civ3_table_destruct, popup + 0x1f1c);
-	method_at(c, depth, civ3_popup_1468_destruct, popup + 0x1468);
-	method_at(c, depth, civ3_popup_list_destruct, popup + 0x1418);
-	method_at(c, depth, civ3_popup_list_destruct, popup + 0x13e8);
-	Field<uint32_t>(c.mem, popup + 0x13a8) = g::popup_13a8_vtable;
-	method_at(c, depth, civ3_popup_13a8_destruct, popup + 0x13a8);
-	method_at(c, depth, civ3_button_destruct, popup + 0xcb0);
-	method_at(c, depth, civ3_button_destruct, popup + 0x5dc);
-	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
-	method_at(c, depth, civ3_popup_part_destruct, popup);
+	civ3::ui::destruct_game_popup<civ3::ui::GamePopupInlines{}>(c, depth, civ3::GamePopup(c, popup));
 }
 
 // Whether a unit counts in a war's weariness: one with an attack, a
@@ -250,7 +220,7 @@ void choose_government(rc::Cpu& c, Player p) {
 		for (uint32_t k = 1; k < 5; ++k) rc::wr32(c.mem, pending + 4 * k, none);
 		return;
 	}
-	virtual_at(c, depth, popup, popup_text_slot,
+	virtual_at(c, depth, popup, civ3::Popup::text_slot,
 	           {globals::script_path, globals::str_change_government, none, 0, popup_flags_government, 0});
 	const Scenario scenario = the_scenario(c);
 	int32_t choices = 0;
@@ -261,7 +231,7 @@ void choose_government(rc::Cpu& c, Player p) {
 			if (tech == Field<int32_t>(c.mem, globals::scenario_tech_count)) continue;
 			if (!(static_cast<uint32_t>(the_game(c).per_tech_1()[u32(tech)].get()) & bit(p.id()))) continue;
 		}
-		method_at(c, depth, civ3_popup_add_choice, popup + popup_choices, {government(c, g).name().addr, u32(g)});
+		method_at(c, depth, civ3_popup_add_choice, civ3::Popup(c, popup).choices().addr, {government(c, g).name().addr, u32(g)});
 		++choices;
 	}
 	if (choices == 0) return;
@@ -288,7 +258,7 @@ void start_revolution(rc::Cpu& c, Player p) {
 	if (p.id() != screen_player(c)) return;
 	call_at(c, depth, civ3_text_param_string, {0, government(c, old).name().addr, none, none});
 	const uint32_t flag = popup_flag(c, depth);
-	virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_revolution, none, 0, flag, 0});
+	virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_revolution, none, 0, flag, 0});
 	method_at(c, depth, civ3_popup_show, popup, {0, 0});
 }
 
@@ -459,18 +429,14 @@ void confirm_revolution(rc::Cpu& c, gaddr<void> screen) {
 			++open;
 	if (open <= 1) {
 		const uint32_t flag = popup_flag(c, depth);
-		virtual_at(c, depth, popup, popup_text_slot,
+		virtual_at(c, depth, popup, civ3::Popup::text_slot,
 		           {globals::script_path, globals::str_revolution_not_available, none, 0, flag, 0});
 		method_at(c, depth, civ3_popup_show, popup, {0, 0});
 		return;
 	}
-	method_at(c, depth, civ3_popup_construct, popup_local);
-	method_at(c, depth, civ3_popup_part_construct, popup_local + popup_part);
-	Field<uint32_t>(c.mem, popup_local) = globals::popup_vtable;
-	Field<uint32_t>(c.mem, popup_local + popup_part_vtable) = globals::popup_part_vtable;
-	Field<uint8_t>(c.mem, popup_local + popup_part_flag) = 0;
+	civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup_local));
 	c.ecx = popup_local;
-	call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + popup_text_slot),
+	call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + civ3::Popup::text_slot),
 	                 {globals::script_path, globals::str_confirm_revolution, none, 0, 0, 0});
 	if (method_at(c, depth, civ3_popup_show, popup_local, {0, 0}) == 0) {
 		if (multiplayer(c, depth))

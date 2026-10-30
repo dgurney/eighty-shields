@@ -29,6 +29,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(main_screen_unit_on_screen);
 CIV3_HAND_WRITTEN(main_screen_map_message);
@@ -103,9 +104,8 @@ constexpr int32_t job_states = 2;
 constexpr int32_t harvest_tiles = 21;
 // The city's status bit of shields from outside [guess: what reads it].
 constexpr uint32_t outside_shields = 0x10;
-// The map's vtable slot that redraws it [guess: what it does], and the
-// popup form's slot that sets its text.
-constexpr uint32_t map_redraw_slot = 0x80, popup_text_slot = 0x170;
+// The map's vtable slot that redraws it [guess: what it does].
+constexpr uint32_t map_redraw_slot = 0x80;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
@@ -488,7 +488,7 @@ bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, 
 	// The screen player confirms the improvements the job replaces, each
 	// job's that adds one of them, or a building by a colony.
 	const auto confirmed = [&] {
-		virtual_at(c, depth, form, popup_text_slot, {globals::script_path, globals::str_mimimi, none, 0, 0, 0});
+		virtual_at(c, depth, form, civ3::Popup::text_slot, {globals::script_path, globals::str_mimimi, none, 0, 0, 0});
 		return method_at(c, depth, civ3_popup_show, form, {0, 0}) != 0;
 	};
 	const uint32_t removes = map_job(c, job).removes();

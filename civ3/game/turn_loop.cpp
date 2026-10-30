@@ -30,6 +30,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/game/victory.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
@@ -67,17 +68,6 @@ CIV3_RECOMPILED(player_ai_greet);
 CIV3_RECOMPILED(player_ai_propose);
 CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(main_screen_end_human_turn);
-CIV3_RECOMPILED(popup_construct);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
-CIV3_RECOMPILED(popup_base_destruct);
-CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(popup_1468_destruct);
-CIV3_RECOMPILED(arena_list_destruct);
-CIV3_RECOMPILED(popup_list_destruct);
-CIV3_RECOMPILED(popup_13a8_destruct);
-CIV3_RECOMPILED(button_destruct);
-CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_RECOMPILED(main_screen_new_game);
 CIV3_RECOMPILED(flush_paint_messages);
 CIV3_RECOMPILED(game_prepare_start);
@@ -127,20 +117,18 @@ constexpr int32_t later_era = 2, early_years = 1000, later_years = 500;
 constexpr uint32_t unit_held = 0x22c;
 // The history book's year of its last showing.
 constexpr uint32_t book_year = 0x2758;
-// The people's turns: the popup's flags of the passwords, its text slot,
-// the text field's offset in it and its length, the game's player of a
+// The people's turns: the popup's flags of the passwords, the text
+// field's length, the game's player of a
 // hotseat game and its master password (Game+0x158, 0x15d), the main
 // screen's and the log's windows' state of a turn [guess], the jgl slot
 // the original asks before each (IsRGB565), and the trade's lists between
 // two players (Player::lists_1cd0's head).
-constexpr uint32_t popup_flags_password = 0x44, popup_text_slot = 0x170, popup_field = 0x15e4, password_size = 0xe4;
+constexpr uint32_t popup_flags_password = 0x44, password_size = 0xe4;
 constexpr uint32_t game_hotseat_player = 0x158, game_master_password = 0x15d;
 constexpr uint32_t window_hidden = 0x80000000u, jgl_is_rgb565 = 0xb4, message_log_open_slot = 0x124;
 constexpr uint32_t list_head = 8;
 // The game loop's mode of a loaded game with none to load [guess].
 constexpr int32_t loaded_none = 0x521;
-// The popup on the stack's parts (unit_move.cpp's).
-constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
@@ -461,7 +449,7 @@ void people_turns(rc::Cpu& c) {
 		method_at(c, depth, civ3_popup_form_set_text, popup,
 		          {globals::script_path, globals::str_mp_enter_password, none, 0, popup_flags_password, 0});
 		method_at(c, depth, civ3_popup_add_text, popup, {label(0x38), 0});
-		method_at(c, depth, civ3_text_field_init, popup + popup_field, {label(0x34), globals::str_none, password_size});
+		method_at(c, depth, civ3_text_field_init, popup + Popup::text_field_at, {label(0x34), globals::str_none, password_size});
 		const int32_t r = show(popup);
 		copy_string(c, player(screen).password().addr, r == 0 ? globals::entered_text : globals::str_none);
 	};
@@ -490,7 +478,7 @@ void people_turns(rc::Cpu& c) {
 					enter_password(popup);
 					break;
 				}
-				virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_mp_invalid_password, none, 0, 0, 0});
+				virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_mp_invalid_password, none, 0, 0, 0});
 				show(popup);
 			}
 		}
@@ -500,7 +488,7 @@ void people_turns(rc::Cpu& c) {
 		const uint32_t phase = call_at(c, depth, civ3_get_popup_form);
 		call_at(c, depth, civ3_text_param_string, {0, player(q).custom_leader_name().addr, none, none});
 		call_at(c, depth, civ3_text_param_int, {0, u32(q)});
-		virtual_at(c, depth, phase, popup_text_slot, {globals::script_path, globals::str_movement_phase, none, 0, 0, 0});
+		virtual_at(c, depth, phase, Popup::text_slot, {globals::script_path, globals::str_movement_phase, none, 0, 0, 0});
 		show(phase);
 		// The map at its capital, else at its first unit.
 		const IdList cities = the_city_list(c);
@@ -598,7 +586,7 @@ void people_turns(rc::Cpu& c) {
 		}
 		hotseat_player = next;
 		name_param(0, next);
-		virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_mp_pbem_question, none, 0, 0, 0});
+		virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_mp_pbem_question, none, 0, 0, 0});
 		const int32_t r = show(popup);
 		if (r == 0) {
 			if (wrapped) direct_at<interturn>(c, depth);
@@ -612,27 +600,12 @@ void people_turns(rc::Cpu& c) {
 }
 
 
-// The popup on the stack's destructor as the game loop inlines it (as the
-// revolution's confirmation, player_government.cpp, but for the arena list
-// at 0x1440, which restores the object arena it kept).
+// The popup on the stack's destructor as the game loop inlines it: its
+// text's list's arena part's inlined.
 void destruct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	namespace g = globals;
-	method_at(c, depth, civ3_popup_part_destruct, popup + popup_part);
-	Field<uint32_t>(c.mem, popup) = g::popup_base_vtable;
-	Field<uint32_t>(c.mem, popup + popup_part_vtable) = g::popup_part_base_vtable;
-	method_at(c, depth, civ3_popup_base_destruct, popup);
-	method_at(c, depth, civ3_table_destruct, popup + 0x1f1c);
-	method_at(c, depth, civ3_popup_1468_destruct, popup + 0x1468);
-	method_at(c, depth, civ3_arena_list_destruct, popup + 0x1440);
-	Field<uint32_t>(c.mem, popup + 0x1440) = g::arena_object_vtable;
-	Field<uint32_t>(c.mem, g::object_arena) = Field<uint32_t>(c.mem, popup + 0x1444);
-	method_at(c, depth, civ3_popup_list_destruct, popup + 0x13e8);
-	Field<uint32_t>(c.mem, popup + 0x13a8) = g::popup_13a8_vtable;
-	method_at(c, depth, civ3_popup_13a8_destruct, popup + 0x13a8);
-	method_at(c, depth, civ3_button_destruct, popup + 0xcb0);
-	method_at(c, depth, civ3_button_destruct, popup + 0x5dc);
-	method_at(c, depth, civ3_popup_5a4_destruct, popup + 0x5a4);
-	method_at(c, depth, civ3_popup_part_destruct, popup);
+	using ui::Inline;
+	constexpr ui::GamePopupInlines inlines{Inline::none, Inline::once, Inline::none, Inline::none, Inline::none};
+	ui::destruct_game_popup<inlines>(c, depth, GamePopup(c, popup));
 }
 
 // The game: a new game's (mode 0) main screen set up, a loaded one's start
@@ -728,25 +701,21 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			}
 			if (!multiplayer(c, depth)) {
 				if (game.is_offline_mp()) {
-					method_at(c, depth, civ3_popup_construct, popup);
-					method_at(c, depth, civ3_popup_part_construct, popup + popup_part);
-					Field<uint32_t>(c.mem, popup) = globals::popup_vtable;
-					Field<uint32_t>(c.mem, popup + popup_part_vtable) = globals::popup_part_vtable;
-					Field<uint8_t>(c.mem, popup + popup_part_flag) = 0;
+					ui::construct_game_popup(c, depth, GamePopup(c, popup));
 					call_at(c, depth, civ3_input_pause);
 					virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 					method_at(c, depth, civ3_window_set_state, globals::main_screen, {window_hidden});
 					virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 					method_at(c, depth, civ3_window_set_state, globals::turn_window, {window_hidden});
 					method_at(c, depth, civ3_message_log_reset, globals::message_log, {0});
-					virtual_at(c, depth, popup, popup_text_slot,
+					virtual_at(c, depth, popup, Popup::text_slot,
 					           {globals::script_path, globals::str_mp_enter_admin_password, none, 0, popup_flags_password, 0});
 					const auto label = [&](uint32_t k) {
 						return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
 						                 {Field<uint32_t>(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + k)});
 					};
 					method_at(c, depth, civ3_popup_add_text, popup, {label(0x38), 0});
-					method_at(c, depth, civ3_text_field_init, popup + popup_field, {label(0x34), globals::str_none, password_size});
+					method_at(c, depth, civ3_text_field_init, popup + Popup::text_field_at, {label(0x34), globals::str_none, password_size});
 					const bool cancelled = method_at(c, depth, civ3_popup_show, popup, {0, 0}) != 0;
 					copy_string(c, game.addr + game_master_password, cancelled ? globals::str_none : globals::entered_text);
 					call_at(c, depth, civ3_input_resume);
