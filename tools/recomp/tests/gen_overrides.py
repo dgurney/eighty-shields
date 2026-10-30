@@ -1640,6 +1640,11 @@ CALLBACKS = {
     # them with the 15 types and the features' bits.
     "tile_terrain_type": Guest(0, ("mov eax, dword ptr [ecx+0x2c]", "shr eax, 12", "and eax, 15", "ret"),
                                this=True, recorded=False),
+    # The tile's terrain's TERR record's 0x70 (Tile::terrain_rule_70), a
+    # terrain to turn it into, which the workers' AI indexes the terrains
+    # with: one of the 14, or none (-1), by the result.
+    "tile_terrain_rule": Guest(0, RESULT + ("push edx", "push ecx", "xor edx, edx", "mov ecx, 15", "div ecx",
+                                            "lea eax, [edx-1]", "pop ecx", "pop edx", "ret"), this=True),
     # Whether a world's tile has a building, and the owners of its city and
     # building, for the queries of who holds a tile (civ3/game/occupancy.cpp):
     # -1 where it has none, else one of the first four players by a byte of
@@ -2622,7 +2627,13 @@ GAME_STUBS = {
     "unit_sacrifice": Guest(0, RESULT + ("ret",), this=True, game=True),
     # The turns a player's research takes, whose techs' costs the moves'
     # world leaves to chance (the AI's production choice, #216).
-    "player_research_turns": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # The turns to research a tech, as player_research_turns gives them: none
+    # (0) for no tech (-1), else one at least, or 9999 where the player has
+    # no science, by the result.
+    "player_research_turns": Guest(2, RESULT + (
+        "cmp dword ptr [esp+4], -1", "jne 3f", "xor eax, eax", "ret 8",
+        "3:", "push edx", "push ecx", "xor edx, edx", "mov ecx, 50", "div ecx", "lea eax, [edx+1]", "cmp edx, 49",
+        "jne 4f", "mov eax, 9999", "4:", "pop ecx", "pop edx", "ret 8"), this=True, game=True),
     # A city's draft, whether it may draft and its rush of its order, which
     # tell the player on screen and play sounds (the AI city's turn, #216).
     "city_can_draft": Guest(1, RESULT + ("ret 4",), this=True, game=True),
@@ -3374,17 +3385,6 @@ STUBS["steam"][0x00607C00] = STUBS["gog"][0x005F7B30] = "flc_player_construct"
 GAME_STUBS["flc_player_construct"] = Guest(0, ("mov eax, ecx", "ret"), this=True, game=True)
 
 
-def check_keeps(path: str, ov, read: dict | None):
-    """Checks that the `keeps` of an override without its frame hold what
-    later code reads of its frame and registers (kept.json, `read`)."""
-    if read is None:
-        raise ValueError(f"{path}: [{ov.name}] has frame = false, but tools/recomp/data/kept.json, which says what "
-                         "later code reads of it, predates it: rerun the stack audit (docs/re/stack.md)")
-    have = {o + k for o, n in ov.keeps_frame for k in range(n)}
-    missing = [[o, n] for o, n in read["frame"] if not set(range(o, o + n)) <= have]
-    regs = registers.parse(ov.keeps_registers)
-    lacking = registers.parse(read["registers"]) & ~regs
-    if missing or lacking:
 def check_stub_pops(prog, stubs: dict[int, str]):
     """Raises ValueError for a game function's stub that pops other than
     the function's returns do (its `ret`'s bytes): the original's caller
@@ -3411,6 +3411,17 @@ def check_stub_pops(prog, stubs: dict[int, str]):
         raise ValueError("game stubs that pop other than their functions: " + "; ".join(bad))
 
 
+def check_keeps(path: str, ov, read: dict | None):
+    """Checks that the `keeps` of an override without its frame hold what
+    later code reads of its frame and registers (kept.json, `read`)."""
+    if read is None:
+        raise ValueError(f"{path}: [{ov.name}] has frame = false, but tools/recomp/data/kept.json, which says what "
+                         "later code reads of it, predates it: rerun the stack audit (docs/re/stack.md)")
+    have = {o + k for o, n in ov.keeps_frame for k in range(n)}
+    missing = [[o, n] for o, n in read["frame"] if not set(range(o, o + n)) <= have]
+    regs = registers.parse(ov.keeps_registers)
+    lacking = registers.parse(read["registers"]) & ~regs
+    if missing or lacking:
         raise ValueError(f"{path}: [{ov.name}] has frame = false, but its keeps lack what later code reads "
                          f"(tools/recomp/data/kept.json): frame {missing}, registers {registers.names(lacking)}")
 
@@ -3518,7 +3529,7 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, (("tile_overlays", None), ("tile_terrain_type", None),
                                  ("tile_has_building_guest", None), ("tile_city_owner_guest", None),
                                  ("tile_building_owner_guest", None), ("thiscall4", None), ("thiscall1", None),
-                                 ("thiscall0", None), ("tile_set_terrain", None)))
+                                 ("thiscall0", None), ("tile_set_terrain", None), ("tile_terrain_rule", None)))
     if base in unit_queries.KINDS and not param:
         return Kind(text, base, unit_queries.GUESTS.get(base, ()))
     if base in city_queries.KINDS and not param:
@@ -5284,7 +5295,7 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
     words[objects.TILE_CLEAR_FLAGS_SLOT] = guests["thiscall4"].entry
     for slot in objects.TILE_SETTER_SLOTS:
         words[slot] = guests["thiscall1"].entry
-    words[objects.TILE_TERRAIN_RULE_SLOT] = guests["thiscall0"].entry
+    words[objects.TILE_TERRAIN_RULE_SLOT] = guests["tile_terrain_rule"].entry
     words[objects.TILE_SET_TERRAIN_SLOT] = guests["tile_set_terrain"].entry
     for slot, name in ((objects.TILE_HAS_BUILDING_SLOT, "tile_has_building_guest"),
                        (objects.TILE_CITY_OWNER_SLOT, "tile_city_owner_guest"),
@@ -5757,6 +5768,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     if data_dir is not None:
         bombard.keep_zeros(os.path.join(data_dir, "bombard"))
     stubs = STUBS[release]
+    check_stub_pops(prog, stubs)
     # The C runtime's code, whose tests fail allocations and TlsSetValue now
     # and then (make_args): it handles both, and the game's code reaches
     # neither (README.md, "Reachable states").
@@ -5768,7 +5780,6 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     named: dict[str, str] = {}  # copy label -> C++ name of a recompiled function overrides.toml names
     game, test_only = overrides_toml.load(TOML, release), overrides_toml.load(TEST_TOML, release)
     with open(KEPT) as f:
-    check_stub_pops(prog, stubs)
         all_kept = json.load(f)
     kept = all_kept[release]
     check_test_only(game, test_only)

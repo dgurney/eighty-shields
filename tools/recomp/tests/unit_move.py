@@ -389,10 +389,13 @@ def tiles(rng: random.Random, st, ctx: dict, ux: int, uy: int):
     # Mostly no resource, as most tiles have none: a hut's gold redraws its
     # outcome on a tile with one, which with the world's few kinds at hand
     # may never end.
+    # A resource, a city area and an owner are ones the world has: its
+    # goods, the cities its list has, a player.
     for t in m["pool"] + [m["dummy"]]:
-        w32(st, t + TILE_RESOURCE, M32 if rng.random() < 0.95 else rng.randrange(4))
-        w16(st, t + TILE_AREA, rng.choice((-1, -1, rng.randrange(len(cq["cities"])), rng.randrange(-1, 8))))
-        st.write(t + TILE_TERRITORY, bytes([rng.randrange(PLAYERS) if rng.random() < 0.9 else rng.randrange(256)]))
+        resource = M32 if rng.random() < 0.95 or not cq["goods"] else rng.randrange(min(cq["goods"], 4))
+        w32(st, t + TILE_RESOURCE, resource)
+        w16(st, t + TILE_AREA, rng.choice((-1, -1, rng.choice(cq["listed"] or [-1]))))
+        st.write(t + TILE_TERRITORY, bytes([rng.randrange(PLAYERS)]))
 
 
 def buildings(rng: random.Random, lay, st, places: dict[str, int], ctx: dict, ux: int, uy: int):

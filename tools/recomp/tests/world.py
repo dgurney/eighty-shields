@@ -206,24 +206,34 @@ TILE_SLOTS = 0x134 // 4
 TILE_POOL = 12
 
 
+# The 14 terrains (map.h's Map::Terrain), each on the base that
+# set_terrain_at gives it (docs/re/map.md, "The terrain"): desert to tundra
+# and the three waters their own, a flood plain desert, a forest a land base
+# other than desert, and hills, mountains, jungle, marsh and volcano
+# grassland.
+TERRAINS = 14
+DESERT, GRASSLAND, FLOOD_PLAIN, FOREST, VOLCANO = 0, 2, 4, 7, 10
+
+
 def world_tile(rng: random.Random, vtable: int) -> Sparse:
-    """A tile of a small world: mostly on one landmass, its overlays (a
-    barbarian camp now and then), mostly no city or building, and what each
-    player has explored and sees of it, as bits of a few players; its
-    resource, unit, camp's tribe and city area now and then 0 or none (-1),
-    its terrain and features random, and the rest the driver's fill."""
+    """A tile of a small world: on one of two landmasses, of one of the 14
+    terrains on its base, its overlays (a barbarian camp now and then),
+    mostly no building, and what each player has explored and sees of it,
+    as bits of a few players; no resource, unit, camp's tribe, city or city
+    area (-1), which the worlds that have them give their tiles (an id here
+    would be one of none the world has); its features random, and the rest
+    the driver's fill."""
     t = TILE
     data = Sparse(t.size)
     t.set(data, "vtable", vtable)
-    for field in ("resource", "unit", "barbarian_tribe", "city_area"):
-        r = rng.random()
-        t.set(data, field, 0 if r < 0.1 else -1 if r < 0.2 else rng.getrandbits(32))
-    for k in (1, 2):
-        t.set(data, "flags", rng.getrandbits(32), k)
-    t.set(data, "landmass", rng.choice((0, 0, 0, 1)) if rng.random() < 0.95 else rng.getrandbits(16))
-    # No city mostly, else mostly one of the first ids of a list (id-list).
-    t.set(data, "city", -1 if rng.random() < 0.6 else rng.randrange(-2, 18) if rng.random() < 0.9 else
-          rng.getrandbits(16))
+    for field in ("resource", "unit", "barbarian_tribe", "city_area", "city"):
+        t.set(data, field, -1)
+    terrain = rng.randrange(TERRAINS)
+    base = terrain if terrain < FLOOD_PLAIN or terrain > VOLCANO else DESERT if terrain == FLOOD_PLAIN else \
+        rng.choice((1, 2, 3)) if terrain == FOREST else GRASSLAND
+    t.set(data, "flags", rng.getrandbits(32) & ~0xFF00 | terrain << 12 | base << 8, 1)
+    t.set(data, "flags", rng.getrandbits(32), 2)
+    t.set(data, "landmass", rng.choice((0, 0, 0, 1)))
     # And no building mostly, else one of a few.
     t.set(data, "building", -1 if rng.random() < 0.6 else rng.randrange(8))
     players = lambda share: sum(1 << p for p in range(32) if rng.random() < share) if rng.random() < 0.8 else \

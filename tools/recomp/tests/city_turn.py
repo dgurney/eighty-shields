@@ -345,6 +345,7 @@ SPY_EDGES = 2
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
          "turn-y": 2, "tile-x": 2, "tile-y": 1, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
          "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES,
+         "phase-tech-known": 2,
          "phase-main-screen": PHASE_EDGES, "phase-retire-screen": PHASE_EDGES, "phase-city": PHASE_EDGES, "phase-map": PHASE_EDGES,
          "phase-diplomat": PHASE_EDGES, "phase-other": OTHER_EDGES, "phase-reviewer": PHASE_EDGES, "start-race": 2,
          "phase-dealer": PHASE_EDGES, "deal-list": 1, "deal-kind": DEAL_KIND_EDGES, "deal-sub": DEAL_SUB_EDGES,
@@ -568,7 +569,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, POPUP_FORM, place(lay, st, popup))
     m = ctx["world-map"]
     for t in m["pool"] + [m["dummy"]]:
-        st.write(t + TILE_CITY_AREA, struct.pack("<h", q["own"] if rng.random() < 0.6 else rng.randrange(-1, 6)))
+        # The area of the city's own, or of another city the list has, or of none.
+        area = q["own"] if rng.random() < 0.6 else rng.choice(q["listed"] + [-1])
+        st.write(t + TILE_CITY_AREA, struct.pack("<h", area))
     # The TECH records' flags, of which a sale asks for 0x40: a few records,
     # last, as the data region has no room for the cities' world's count of
     # them, which is the count then (none where even those find no room).
@@ -649,9 +652,13 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     st.write(places["scenario"] + SCENARIO_1A72, bytes((rng.choice((0, 0, 1)),)))
     w32(st, places["map"] + MAP_BARBARIANS, rng.choice((0, 1, 2, 3, -1)))
     # The players in the game, of those the world sets up (as the game's
-    # are), with the phase's and the barbarians.
+    # are), with the phase's and the barbarians, and a civilization at least
+    # where the phase's is the barbarians: no game has only them (the cost of
+    # a tech divides by 7 for each player in it but the first, less 7).
     bits = (rng.getrandbits(cq.PLAYERS) if rng.random() < 0.5 else rng.getrandbits(cq.PLAYERS) &
             rng.getrandbits(cq.PLAYERS)) | 1 << k | 1
+    if not bits & ~1:
+        bits |= 1 << rng.randrange(1, cq.PLAYERS)
     w32(st, game + cq.GAME_PLAYER_BITS, bits)
     n = bin(bits).count("1")
     w32(st, game + GAME_CITY_COUNT, rng.choice((0, 2 * n - 3, 2 * n - 2, 4 * n - 4, 4 * n - 3, 200)))
@@ -1659,10 +1666,15 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         mw[MAP_RESOURCE_COUNTS // 4] = place(lay, st, b"".join(
             struct.pack("<i", rng.choice((0, 1, 2, 5))) for _ in range(max(q["goods"], 1))))
         return places["map"]
-    if base == "phase-tech":
+    if base in ("phase-tech", "phase-tech-known"):
         if "phase-id" not in ctx:
-            raise RuntimeError("a phase-tech argument needs a phase-player before it")
+            raise RuntimeError(f"a {base} argument needs a phase-player before it")
         n = ctx["city-query"]["techs"]
+        if base == "phase-tech-known":
+            # One of the world's techs, for code that never takes none (the
+            # AI's value of a tech divides by the turns to research it, which
+            # are none for none).
+            return [0, n - 1][edge] if edge is not None else rng.randrange(n)
         e = edge if edge is not None else rng.choices(range(TECH_EDGES + 1), (1,) * TECH_EDGES + (12,))[0]
         return [M32, n, 0, rng.randrange(n)][e]
     if base == "phase-government":

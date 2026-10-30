@@ -8264,7 +8264,7 @@ level = "native"
 [player_ai_tech_value]
 steam = 0x0044ab10
 gog = 0x00448bf0
-args = ["ecx=phase-trader", "phase-tech", "bool", "bool"]
+args = ["ecx=phase-trader", "phase-tech-known", "bool", "bool"]
 globals = { map = "map-world", float_1 = "image", float_1_5 = "image", float_0_0001 = "image", float_0_3 = "image", float_1_5_b = "image", online_rand_noise = "one-of:0,1" }
 precision = [24, 53, 64]
 level = "native"
@@ -8491,7 +8491,7 @@ level = "native"
 steam = 0x00437d60
 gog = 0x004362d0
 args = ["ecx=move-city", "move-finder", "bool"]
-globals = { map = "map-world", float_4_irrigation = "image", float_4_mining = "image", float_1_commerce = "image", float_1_4 = "image", float_1_1 = "image" }
+globals = { map = "map-world", float_4_irrigation = "image", float_4_mining = "image", float_1_commerce = "image", float_1_4 = "image", float_1_1 = "image", scenario_terrains = "pointer:0xd20" }
 precision = [24, 53, 64]
 level = "native"
 
@@ -9138,7 +9138,7 @@ level = "native"
 [unit_ai_bombard_value]
 steam = 0x0044e330
 gog = 0x0044c340
-args = ["ecx=move-unit", "move-x", "move-y", "int32"]
+args = ["ecx=found-unit", "move-x", "move-y", "int32"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 precision = [24, 53, 64]
 level = "native"
