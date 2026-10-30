@@ -277,7 +277,7 @@ void review_units(Cpu& c, Player p) {
 				const City city{c.mem, the_city_list(c).object(i)};
 				if (!city || int32_t{city.owner()} != p.id()) continue;
 				const int32_t sea = static_cast<int32_t>(method_at(c, depth, civ3_city_largest_adjacent_sea, city.addr));
-				const civ3::Ptr<civ3::Continent> continents{c.mem, Field<uint32_t>(c.mem, globals::map_continents)};
+				const civ3::Ptr<civ3::Continent> continents{c.mem, globals::map_continents};
 				if (sea == -1 || continents[u32(sea)].tile_count() <= lake_tiles) continue;
 				if (!static_cast<uint8_t>(method_at(c, depth, civ3_city_reaches_capital, city.addr))) continue;
 				best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_warship));
