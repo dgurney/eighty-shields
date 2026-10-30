@@ -12,6 +12,7 @@ driver, and runs every test from many random initial states.
 
 from __future__ import annotations
 
+import contextlib
 import faulthandler
 import gc
 import hashlib
@@ -945,9 +946,12 @@ class Build:
         # Other runs, of other checkouts too, may save to the same place at
         # the same time: this run's parts have its own tag.
         self.run_tag = f"{os.getpid():x}{time.time_ns():x}"
+        # A file another run renames or drops between the listing and its
+        # use is no longer there to sweep.
         for e in os.scandir(saved):
-            if e.name.endswith((".part", ".tmp")) and time.time() - e.stat().st_mtime > 86400:
-                os.unlink(e.path)  # from a run that failed
+            with contextlib.suppress(FileNotFoundError):
+                if e.name.endswith((".part", ".tmp")) and time.time() - e.stat().st_mtime > 86400:
+                    os.unlink(e.path)  # from a run that failed
         specs, costs = self.plan(tests, nstates)
         # The copies of an earlier run's specs (keep_specs), and the spec
         # files that runs before the specs were streamed left.
@@ -1052,15 +1056,24 @@ class Build:
                 pass
         os.utime(saved)
         top = os.path.dirname(saved)
-        kept = [e for d in os.scandir(top) if d.is_dir() for e in os.scandir(d.path) if e.name.endswith(".bin")]
-        total = 0
-        for e in sorted(kept, key=lambda e: e.stat().st_mtime, reverse=True):
-            total += e.stat().st_size
-            if total > REFERENCE_BYTES:
-                os.unlink(e.path)
+        kept = []
         for d in os.scandir(top):
-            if d.is_dir() and d.path != saved and not any(os.scandir(d.path)):
-                os.rmdir(d.path)
+            with contextlib.suppress(FileNotFoundError):
+                if d.is_dir():
+                    for e in os.scandir(d.path):
+                        if e.name.endswith(".bin"):
+                            with contextlib.suppress(FileNotFoundError):
+                                kept.append((e.stat().st_mtime, e.stat().st_size, e.path))
+        total = 0
+        for _, size, path in sorted(kept, reverse=True):
+            total += size
+            if total > REFERENCE_BYTES:
+                with contextlib.suppress(FileNotFoundError):
+                    os.unlink(path)
+        for d in os.scandir(top):
+            with contextlib.suppress(FileNotFoundError, OSError):
+                if d.is_dir() and d.path != saved and not any(os.scandir(d.path)):
+                    os.rmdir(d.path)
         return merged
 
     # The tests' times are kept with Unicorn's results, which they follow

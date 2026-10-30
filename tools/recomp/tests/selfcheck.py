@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import multiprocessing
 import os
 import random
 import re
@@ -22,6 +23,7 @@ import struct
 import sys
 import time
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from unittest import mock
 
 import iced_x86 as ix
@@ -1340,13 +1342,11 @@ def check_override_bugs(b: Build, game: str) -> int:
     with a harmless change. A function with
     several bugs is built once for each, in rounds, and one apart from the
     planted functions it calls or that call it; the functions they call are
-    civ3/'s."""
-    from .dcl import NAMES as DCL_NAMES
-    from .flc import NAMES as FLC_NAMES
-    from .pcx import NAMES as PCX_NAMES
-    from .text import NAMES as TEXT_NAMES
-    from .gen_overrides import copy_entries, generate, resolve
-
+    civ3/'s. The rounds run a few at a time (OVERRIDE_WORKERS), the longest
+    first, each worker with a build of its own of every planted function's
+    tests (lifted and compiled once, kept for later self-checks), which a
+    round links its planted code into and runs its own groups' tests of;
+    the machine's slots (slots.py) bound them all."""
     if not os.path.isdir(os.path.join(game, "Conquests")):
         return report(False, "overrides suite with planted bugs", f"no game install at {game} (--game)")
     b.release = game_release(game)
@@ -1361,19 +1361,6 @@ def check_override_bugs(b: Build, game: str) -> int:
     for name, bug, _ in PLANTED_OVERRIDES + HARMLESS_OVERRIDES:
         if name not in has:
             report(True, f"overrides suite, {name} {bug}", f"skipped: the {b.release} release has no {name}")
-    all_tests, hand_written, named, header, _ = generate(game, random.Random(1),
-                                                         names=sorted({n for n, *_ in planted_bugs}),
-                                                         data_dir=b.dir)
-
-    heap_names = {ov.name for ov in overrides_toml.load(TOML, b.release).values() if ov.test == "heap"}
-
-    def group(name: str) -> str:
-        # The DCL's functions are tested together, by the dcl test, the FLC
-        # decoder's by the flc test, the heap's by the heap test, the PCX
-        # decoders' by the pcx test and the text reader's by the text test.
-        return "dcl" if name in DCL_NAMES else "flc" if name in FLC_NAMES else "heap" if name in heap_names \
-            else "pcx" if name in PCX_NAMES else "text" if name in TEXT_NAMES \
-            else f"override {name}"
 
     rounds: list[list[tuple[str, str, str, bool]]] = []
 
@@ -1391,34 +1378,110 @@ def check_override_bugs(b: Build, game: str) -> int:
         if r is None:
             rounds.append(r := [])
         r.append(planted)
-    bad = 0
+    names = sorted({n for n, *_ in planted_bugs})
+    # The rounds whose tests take longest first, by the tests' kept times
+    # (Build.load_timings), so that no long one starts last.
+    times = b.load_timings()
+    heap = heap_functions(b.release)
+
+    def cost(r: list[tuple[str, str, str, bool]]) -> float:
+        groups = {group_of(name, heap) for name, *_ in r}
+        return sum(v.get("make", 0) + v.get("unicorn", 0) for k, v in times.items()
+                   if k.split(":")[0] == "overrides" and k.split(":")[1] in groups)
+
+    order = sorted(range(len(rounds)), key=lambda k: cost(rounds[k]), reverse=True)
+    workers = max(1, min(len(rounds), OVERRIDE_WORKERS))
+    ctx = multiprocessing.get_context("spawn")
+    dirs = ctx.Queue()
+    for w in range(workers):
+        dirs.put(w)
+    results: dict[int, list[tuple[bool, str, str]]] = {}
+    with ProcessPoolExecutor(workers, mp_context=ctx, initializer=_override_worker,
+                             initargs=(dirs, b.jobs, b.release, game, names)) as ex:
+        futures = [ex.submit(_override_round, k, rounds[k]) for k in order]
+        for f in futures:
+            k, out = f.result()
+            results[k] = out
+    return sum(report(ok, what, detail) for k in sorted(results) for ok, what, detail in results[k])
+
+
+# The workers that run the planted bugs' rounds at once (check_override_bugs).
+OVERRIDE_WORKERS = 8
+
+
+def heap_functions(release: str) -> set[str]:
+    from .gen_overrides import TOML
+    from .. import overrides as overrides_toml
+    return {ov.name for ov in overrides_toml.load(TOML, release).values() if ov.test == "heap"}
+
+
+def group_of(name: str, heap: set[str]) -> str:
+    """The group of the tests that a planted function fails: the DCL's
+    functions are tested together, by the dcl test, the FLC decoder's by the
+    flc test, the heap's by the heap test, the PCX decoders' by the pcx test
+    and the text reader's by the text test."""
+    from .dcl import NAMES as DCL_NAMES
+    from .flc import NAMES as FLC_NAMES
+    from .pcx import NAMES as PCX_NAMES
+    from .text import NAMES as TEXT_NAMES
+    return "dcl" if name in DCL_NAMES else "flc" if name in FLC_NAMES else "heap" if name in heap \
+        else "pcx" if name in PCX_NAMES else "text" if name in TEXT_NAMES else f"override {name}"
+
+
+# A worker's build and tests (_override_worker), in its own process.
+_WORKER: dict = {}
+
+
+def _override_worker(dirs, jobs: int, release: str, game: str, names: list[str]):
+    """Sets up a worker of check_override_bugs: a build of its own (the
+    first free of the worker builds, which later self-checks find warm) and
+    the planted functions' tests."""
+    from .gen_overrides import copy_entries, generate, resolve
+    b = Build(ROOT, default_build_dir(ROOT, f"difftest-selfcheck-{release}-{dirs.get()}"), jobs)
+    b.release = release
+    all_tests, hand_written, named, header, _ = generate(game, random.Random(1), names=names, data_dir=b.dir)
+    # One build of every planted function's tests, which each round links
+    # its planted code into and runs its own tests of: the lifted code is
+    # then the same for every round, compiled once, rather than each
+    # round's own.
+    tests = link_variants(all_tests)
+    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
+    code_bin = b.assemble(snippets)
+    funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
+    _WORKER.update(b=b, tests=tests, code_bin=code_bin, funcs=funcs, header=copy_entries(header, snippets),
+                   heap=heap_functions(release))
+
+
+def _override_round(k: int, planted: list[tuple[str, str, str, bool]]) -> tuple[int, list]:
+    """Runs round k of planted bugs (check_override_bugs) in this worker's
+    build; the results of its bugs: whether they are as expected, what, and
+    the detail."""
+    b, heap = _WORKER["b"], _WORKER["heap"]
+    group = lambda name: group_of(name, heap)
     # A planted copy of a whole file is linked whole; the recompiled
     # functions its other functions call that the round lifts none of have
     # the build's fallbacks (Build.compile).
-    for planted in rounds:
-        src = os.path.join(b.dir, "planted_overrides.cpp")
-        b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' +
-                           "\n\n".join(code for _, _, code, _ in planted) + "\n")
-        groups = {group(name) for name, *_ in planted}
-        tests = link_variants([t for t in all_tests if t.group in groups])
-        for k, t in enumerate(tests):
-            t.tid = k
-            # The differences the originals show too are no bug (sin's).
-            t.known = known.match(t.group, t.desc, b.release)
-        snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
-        code_bin = b.assemble(snippets)
-        funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
-        res = parse(b.run(b.compile(code_bin, funcs, planted=[src], names_header=copy_entries(header, snippets)),
-                          tests, 4, 1))[3]
-        for name, bug, _, fails in planted:
-            # The failing states of the hand-written and the recompiled
-            # function's tests, of every precision control.
-            got = [sum(res[t.tid][1] for t in tests if t.group == group(name) and
-                       t.desc.startswith("recompiled") == ref) for ref in (False, True)]
-            bad += report((got[0] > 0) == fails and got[1] == 0, f"overrides suite, {name} {bug}",
-                          f"failing states: hand-written {got[0]}, recompiled {got[1]} (Unicorn's results of "
-                          f"{b.cached_states} of the round's {b.run_states} states from earlier runs)")
-    return bad
+    src = os.path.join(b.dir, "planted_overrides.cpp")
+    b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' +
+                       "\n\n".join(code for _, _, code, _ in planted) + "\n")
+    groups = {group(name) for name, *_ in planted}
+    tests = link_variants([t for t in _WORKER["tests"] if t.group in groups])
+    for j, t in enumerate(tests):
+        t.tid = j
+        # The differences the originals show too are no bug (sin's).
+        t.known = known.match(t.group, t.desc, b.release)
+    exe = b.compile(_WORKER["code_bin"], _WORKER["funcs"], planted=[src], names_header=_WORKER["header"])
+    res = parse(b.run(exe, tests, 4, 1))[3]
+    out = []
+    for name, bug, _, fails in planted:
+        # The failing states of the hand-written and the recompiled
+        # function's tests, of every precision control.
+        got = [sum(res[t.tid][1] for t in tests if t.group == group(name) and
+                   t.desc.startswith("recompiled") == ref) for ref in (False, True)]
+        out.append(((got[0] > 0) == fails and got[1] == 0, f"overrides suite, {name} {bug}",
+                    f"failing states: hand-written {got[0]}, recompiled {got[1]} (Unicorn's results of "
+                    f"{b.cached_states} of the round's {b.run_states} states from earlier runs)"))
+    return k, out
 
 
 def check_assumptions(b: Build) -> int:
