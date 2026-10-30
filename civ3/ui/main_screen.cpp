@@ -1381,8 +1381,8 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		rc::wr32(c.mem, globals::map_drag + 0x04, u32(dir));
 		const uint32_t state = globals::drag_states + (dir > 0 ? 44 : 0);
 		method_at(c, depth, civ3_context_menu_set_state, globals::menu_bar, {0xfffffffe, state});
-		const uint32_t item = method_at(c, depth, civ3_context_menu_find, globals::menu_bar, {0xfffffffe, 0});
-		method_at(c, depth, civ3_menu_bar_highlight, globals::menu_bar, {item});
+		const uint32_t item = method_at(c, depth, civ3_context_menu_find, globals::menu_bar, {0xfffffffe});
+		method_at(c, depth, civ3_menu_bar_highlight, globals::menu_bar, {item, 0});
 	}
 	if (!key || key == 0x12) return 1;
 	if (key == 0x1b) {

@@ -120,18 +120,47 @@ inline void push_call(rc::Cpu& c, std::initializer_list<uint32_t> args) {
 	push(c, rc::return_to_host);
 }
 
+// Traps where the callee popped neither none of the `n` arguments (cdecl)
+// nor all of them (stdcall, thiscall): it was passed another number than it
+// takes, and reads one it was not given or leaves one on the stack. A host
+// helper that models no `ret` (dcl.cpp's) leaves the return address, and
+// what it pushed, which tells nothing: a function as the game's pops the
+// return address at least.
+inline void check_pops(rc::Cpu& c, uint32_t esp, size_t n) {
+	const uint32_t popped = c.esp - (esp - 4 * static_cast<uint32_t>(n));
+	if (static_cast<int32_t>(popped) < 0 || popped == 0 || popped == 4 * n) return;
+	static thread_local char what[64];
+	char* at = what;
+	const auto put = [&](const char* text) {
+		while (*text) *at++ = *text++;
+	};
+	const auto number = [&](uint32_t v) {
+		char digits[10];
+		int k = 0;
+		do digits[k++] = static_cast<char>('0' + v % 10); while (v /= 10);
+		while (k) *at++ = digits[--k];
+	};
+	put("a call popped ");
+	number(popped);
+	put(" bytes of its arguments' ");
+	number(4 * static_cast<uint32_t>(n));
+	*at = 0;
+	rc::trap(c, rc::return_to_host, what);
+}
+
 } // namespace detail
 
 // Calls `fn` as the original's `call` would: `args` pushed right to left,
 // then a return address, which recompiled code never returns to. Afterwards
 // the arguments are popped, whether the callee popped them (stdcall) or not
-// (cdecl), without rc::guest_call's check that it popped the right number.
-// Returns eax (edx is c.edx); `fn` keeps ebx, esi, edi and ebp, as the
-// original's callee does.
+// (cdecl); one that popped some of them was given the wrong number
+// (detail::check_pops). Returns eax (edx is c.edx); `fn` keeps ebx, esi, edi
+// and ebp, as the original's callee does.
 inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> args = {}) {
 	const uint32_t esp = c.esp;
 	detail::push_call(c, args);
 	fn(c);
+	detail::check_pops(c, esp, args.size());
 	c.esp = esp;
 	return c.eax;
 }
@@ -144,6 +173,7 @@ inline uint32_t call_indirect(rc::Cpu& c, uint32_t target, std::initializer_list
 	const uint32_t esp = c.esp;
 	detail::push_call(c, args);
 	rc::call_indirect(c, target);
+	detail::check_pops(c, esp, args.size());
 	c.esp = esp;
 	return c.eax;
 }

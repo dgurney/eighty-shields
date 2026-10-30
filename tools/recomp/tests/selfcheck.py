@@ -1303,6 +1303,16 @@ PLANTED_OVERRIDES += [
         os.path.join("game", "fight.cpp"), ("if (!b.multiplayer()) b.wait(attacker_changed);", "", 1))),
     ("fighter_fight", "pauses its rounds for another time", planted_source(
         os.path.join("game", "fight.cpp"), ("round_pause = 0x28a", "round_pause = 0x28b", 1))),
+    # A call that passes one function's argument to another (the menu bar's
+    # highlight once was given only its item, and the find its leftover 0),
+    # which the callee pops otherwise than it was given (override.h's
+    # check_pops).
+    ("main_screen_key_down", "passes the highlight's flag to the find", planted_source(
+        os.path.join("ui", "main_screen.cpp"),
+        ("civ3_context_menu_find, globals::menu_bar, {0xfffffffe});",
+         "civ3_context_menu_find, globals::menu_bar, {0xfffffffe, 0});", 1),
+        ("civ3_menu_bar_highlight, globals::menu_bar, {item, 0});",
+         "civ3_menu_bar_highlight, globals::menu_bar, {item});", 1))),
     # A popup's choices given another member than its list (the spy
     # missions' once were, 8 bytes past it), which the popup does not show.
     ("espionage_start_embassy", "adds its choices 8 bytes past the popup's list", planted_source(

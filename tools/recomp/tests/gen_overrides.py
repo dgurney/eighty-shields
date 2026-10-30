@@ -3215,7 +3215,7 @@ UI_STUBS = [(0x00625040, 0x0060AD90, "control_construct", 0, True),
             (0x00559DD0, 0x0054EE20, "console_scroll", 0, False),
             (0x0046CBE0, 0x0046A3E0, "mp_key_down", 2, True),
             (0x0063AFE0, 0x00619E10, "menu_bar_key_reset", 0, True),
-            (0x0063CC00, 0x0061B320, "menu_bar_highlight", 1, True),
+            (0x0063CC00, 0x0061B320, "menu_bar_highlight", 2, True),
             (0x004E87D0, 0x004DFE30, "main_screen_cancel", 0, True),
             (0x0047DAA0, 0x0047A880, "units_control_toggle", 1, True),
             (0x004EBED0, 0x004E3680, "main_screen_debug_key", 0, True),
@@ -3385,6 +3385,32 @@ def check_keeps(path: str, ov, read: dict | None):
     regs = registers.parse(ov.keeps_registers)
     lacking = registers.parse(read["registers"]) & ~regs
     if missing or lacking:
+def check_stub_pops(prog, stubs: dict[int, str]):
+    """Raises ValueError for a game function's stub that pops other than
+    the function's returns do (its `ret`'s bytes): the original's caller
+    then runs on with esp off, and an argument the stub leaves out is one
+    the hand-written code may pass wrongly unseen (menu_bar_highlight's
+    second once was). A function that ends only in tail jumps is left to
+    the release whose function returns itself, as the stubs are both
+    releases'."""
+    bad = []
+    for addr, name in sorted(stubs.items()):
+        g = GAME_STUBS.get(name)
+        rets = {line for line in (g.body if g else ()) if isinstance(line, str) and line.split()[0] == "ret"}
+        if not rets:
+            continue
+        pops = {int(r.split()[1], 0) if len(r.split()) > 1 else 0 for r in rets}
+        try:
+            blocks = prog.build_function(addr).blocks.values()
+        except RecompileError:
+            continue
+        orig = {b.last.i.immediate16 if b.last.i.op_count else 0 for b in blocks if b.kind == "ret"}
+        if orig and pops != orig:
+            bad.append(f"{name} at {addr:08x} pops {sorted(pops)}, the original {sorted(orig)}")
+    if bad:
+        raise ValueError("game stubs that pop other than their functions: " + "; ".join(bad))
+
+
         raise ValueError(f"{path}: [{ov.name}] has frame = false, but its keeps lack what later code reads "
                          f"(tools/recomp/data/kept.json): frame {missing}, registers {registers.names(lacking)}")
 
@@ -5742,6 +5768,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     named: dict[str, str] = {}  # copy label -> C++ name of a recompiled function overrides.toml names
     game, test_only = overrides_toml.load(TOML, release), overrides_toml.load(TEST_TOML, release)
     with open(KEPT) as f:
+    check_stub_pops(prog, stubs)
         all_kept = json.load(f)
     kept = all_kept[release]
     check_test_only(game, test_only)
