@@ -610,7 +610,7 @@ from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
 from .harness import (ABS_SIZE, BIG, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, IMAGE_BASE, M32, OPT_FP_FILL, OPT_FUNC,
-                      OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, SLOT_CALL, SLOT_CHOICES_VBTABLES,
+                      OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, OUT, SLOT_CALL, SLOT_CHOICES_VBTABLES,
                       SLOT_POPUP_CHOICES, POPUP_CHOICES_MAX, STACK, STACK_SIZE, DEEP_STACK, Snippet, Sparse, StateGen,
                       Test, game_place, hb)
 from .values import dbits, rand_double, x87_state
@@ -1071,6 +1071,12 @@ LOG_SIZE, RESULTS_SIZE = 0x400, 0x100
 # the stack fails. The stubs of its destructor's last steps drop it. Each
 # side keeps its own popup's address, which memory does not compare.
 POPUP_ANCHOR = DATA + 0x98
+# The list that the choices of SLOT_POPUP_CHOICES were added to, which
+# popup_show's stub gives them for only where it is the shown popup's (its
+# member at POPUP_CHOICES_AT): a choice added to the wrong member is none of
+# the popup's. Each side keeps its own list's address, which memory does not
+# compare.
+POPUP_CHOICES_LIST, POPUP_CHOICES_AT = DATA + 0xA0, 0x1468
 POPUP_SPAN, POPUP_ARGUMENT = 0x26C0, 0x57AD0000
 # The hand-written functions that hand-written code passes by their game
 # entries (civ3::entries), for code that calls them through the pointer: the
@@ -1142,6 +1148,19 @@ RESULT = (f"mov eax, dword ptr [{RESULTS:#x}]", f"add dword ptr [{RESULTS:#x}], 
           f"mov edx, dword ptr [{RESULTS:#x}]", f"cmp edx, dword ptr [{RESULTS_END:#x}]", "jb 2f",
           f"mov edx, dword ptr [{RESULTS_START:#x}]", f"mov dword ptr [{RESULTS:#x}], edx", "2:", "pop edx",
           "mov eax, dword ptr [eax]")
+
+# The stub of a player's name (its formal name, adjective or noun): a text
+# of its own in the tester's slots, its letter and a digit by the result, as
+# the game's give one of the player's names; each its own, as code may hold
+# two of them at once.
+PLAYER_NAMES = OUT + 0x190
+
+
+def player_name(k: int, letter: str) -> tuple[str, ...]:
+    at = PLAYER_NAMES + 8 * k
+    return RESULT + ("and eax, 7", "add eax, 0x30", f"mov byte ptr [{at:#x}], {ord(letter):#x}",
+                     f"mov byte ptr [{at + 1:#x}], al", f"mov byte ptr [{at + 2:#x}], 0", f"mov eax, {at:#x}", "ret")
+
 
 # A popup's destructor's stub forgets the popup (POPUP_ANCHOR).
 DROP_POPUP = (f"cmp ecx, dword ptr [{POPUP_ANCHOR:#x}]", "jne 3f", f"mov dword ptr [{POPUP_ANCHOR:#x}], 0", "3:")
@@ -1855,19 +1874,26 @@ GAME_STUBS = {
     # text, a choice and its showing, which the call log has with their
     # arguments; the choice the player makes is the queue's.
     "popup_set_text_key": Guest(5, RESULT + ("ret 20",), this=True, game=True),
-    # The choice's value is kept (SLOT_POPUP_CHOICES) for the showing.
+    # The choice's value is kept (SLOT_POPUP_CHOICES) for the showing, with
+    # the list it was added to (a choice added to another list starts it
+    # again).
     "popup_add_choice": Guest(2, RESULT + (
-        "push edx", f"mov edx, dword ptr [{SLOT_POPUP_CHOICES:#x}]", f"cmp edx, {POPUP_CHOICES_MAX}", "jae 3f",
+        "push edx", f"mov edx, dword ptr [{SLOT_POPUP_CHOICES:#x}]", "test edx, edx", "jz 4f",
+        f"cmp ecx, dword ptr [{POPUP_CHOICES_LIST:#x}]", "je 5f", "xor edx, edx",
+        f"mov dword ptr [{SLOT_POPUP_CHOICES:#x}], edx", "4:", f"mov dword ptr [{POPUP_CHOICES_LIST:#x}], ecx", "5:",
+        f"cmp edx, {POPUP_CHOICES_MAX}", "jae 3f",
         "push eax", "mov eax, dword ptr [esp+0x10]", f"mov dword ptr [{SLOT_POPUP_CHOICES + 4:#x}+edx*4], eax",
         "pop eax", f"inc dword ptr [{SLOT_POPUP_CHOICES:#x}]", "3:", "pop edx", "ret 8"), this=True, game=True),
     # The popup's showing, which leaves the button that closed it (its
     # 0x1fd8, 0 to 3 by the result's low bits) [guess: popup_show's], and
     # returns what the player picks, as popup_show does: the value of one
-    # of the choices added since the popup was made, or with none (the
+    # of the choices added to its list since it was made, or with none (the
     # choices of its text's, or a message) one of the first three, or -1 for
     # none (cancelled). The choices are then the next popup's to add.
     "popup_show": Guest(2, RESULT + (
         "push edx", "mov edx, eax", "and edx, 3", "mov dword ptr [ecx+0x1fd8], edx", "push ecx",
+        f"lea edx, [ecx+{POPUP_CHOICES_AT:#x}]", f"cmp edx, dword ptr [{POPUP_CHOICES_LIST:#x}]", "je 6f",
+        f"mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 0", "6:",
         f"mov ecx, dword ptr [{SLOT_POPUP_CHOICES:#x}]", "test ecx, ecx", "jnz 3f", "mov ecx, 3", "3:",
         "inc ecx", "xor edx, edx", "div ecx", "dec ecx", "or eax, -1", "cmp edx, ecx", "jae 5f", "mov eax, edx",
         f"cmp dword ptr [{SLOT_POPUP_CHOICES:#x}], 0", "je 5f", f"mov eax, dword ptr [{SLOT_POPUP_CHOICES + 4:#x}+edx*4]",
@@ -2260,8 +2286,8 @@ GAME_STUBS = {
     "popup_part_destruct": Guest(0, DROP_POPUP + RESULT + ("ret",), this=True, game=True),
     "popup_destruct": Guest(0, DROP_POPUP + RESULT + ("ret",), this=True, game=True),
     "get_popup_form": Guest(0, (f"mov eax, dword ptr [{POPUP_FORM:#x}]", "ret"), game=True),
-    "player_civ_adjective": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "player_civ_noun": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_civ_adjective": Guest(0, player_name(0, "A"), this=True, game=True),
+    "player_civ_noun": Guest(0, player_name(1, "N"), this=True, game=True),
     "message_log_add_summary": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     # A citizen's index into the dword its argument points to, as the list's
     # add gives it.
@@ -2507,7 +2533,7 @@ GAME_STUBS = {
     "window_open": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "message_log_reset": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "tile_effects_clear": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "player_civ_formal_name": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_civ_formal_name": Guest(0, player_name(2, "F"), this=True, game=True),
     "popup_add_text": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "text_field_init": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "map_view_update": Guest(0, RESULT + ("ret",), this=True, game=True),
@@ -4738,7 +4764,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             st.write(queue, b"".join(r.to_bytes(4, "little") for r in results))
             for a, v in ((LOG_COUNT, 0), (LOG_HASH, FNV_BASIS), (LOG_PTR, log), (LOG_END, log + LOG_SIZE),
                          (RESULTS, queue), (RESULTS_START, queue), (RESULTS_END, queue + RESULTS_SIZE),
-                         (POPUP_ANCHOR, 0), (SLOT_POPUP_CHOICES, 0)):
+                         (POPUP_ANCHOR, 0), (SLOT_POPUP_CHOICES, 0), (POPUP_CHOICES_LIST, 0)):
                 st.write(a, v.to_bytes(4, "little"))
         if "startup" in process and startup_edge is not None:
             st.write(ALLOC_LEFT, STARTUP_ALLOCS[index // len(STARTUP_HANDLES)].to_bytes(4, "little"))
@@ -4929,7 +4955,7 @@ TESTER_SLOTS = {
     LOG_COUNT: "tester.LOG_COUNT (calls logged)", LOG_HASH: "tester.LOG_HASH (the calls' hash)",
     LOG_PTR: "tester.LOG_PTR", LOG_END: "tester.LOG_END", RESULTS: "tester.RESULTS (the stubs' next result)",
     RESULTS_START: "tester.RESULTS_START", RESULTS_END: "tester.RESULTS_END", HEAP_END: "tester.HEAP_END",
-    POPUP_ANCHOR: "tester.POPUP_ANCHOR",
+    POPUP_ANCHOR: "tester.POPUP_ANCHOR", POPUP_CHOICES_LIST: "tester.POPUP_CHOICES_LIST",
     ALLOC_LEFT: "tester.ALLOC_LEFT", TLS_FAILS: "tester.TLS_FAILS", ENV_A: "tester.ENV_A", ENV_W: "tester.ENV_W",
     STARTUP: "tester.STARTUP", CMDLINE: "tester.CMDLINE", files.FS_PTR: "tester.FS_PTR",
     HEAP_START: "tester.HEAP_START", SEQ_OPS: "tester.SEQ_OPS", SEQ_COUNT: "tester.SEQ_COUNT",
@@ -6044,7 +6070,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             gen = StateGen([globals_init(init), import_slots(slots)], x87=x87, df=False, indexed=[args])
             at = f" against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
             test = Test(snip, "overrides", f"override {ov.name}", "recompiled" + at, gen,
-                        masks={POPUP_ANCHOR: 0}, gpr_masks=dict(gpr), opts=opts,
+                        masks={POPUP_ANCHOR: 0, POPUP_CHOICES_LIST: 0}, gpr_masks=dict(gpr), opts=opts,
                         nstates=enumerated + (ov.states or (WORLD_STATES if "files" in process
                                                             else RANDOM_STATES)),
                         ret_label=ret,
@@ -6198,8 +6224,8 @@ def sequence_tests(game: dict, prepare, copies: dict[int, Snippet], relocated: R
     snip.deps = [driver] + own + [copies[f] for f in closure] + list(stub_of.values()) + [note, hashing]
     gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[args])
     test = Test(snip, "overrides", "sequence", f"recompiled {', '.join(seq)}", gen,
-                masks={POPUP_ANCHOR: 0}, gpr_masks={ECX: 0, EDX: 0}, opts=OPT_FUNC | OPT_NO_DEMAND,
-                nstates=SEQ_STATES,
+                masks={POPUP_ANCHOR: 0, POPUP_CHOICES_LIST: 0}, gpr_masks={ECX: 0, EDX: 0},
+                opts=OPT_FUNC | OPT_NO_DEMAND, nstates=SEQ_STATES,
                 ret_label=ret, functions=tuple((EXE, f) for f in copied), state_key="overrides:sequence",
                 dead=(STACK, ESP0 - T.ESP_SHIFT + 4))
     return [dataclasses.replace(test, desc=f"hand-written {', '.join(seq)}", variant_of=test,

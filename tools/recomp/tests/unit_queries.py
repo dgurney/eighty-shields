@@ -549,8 +549,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         if at == i:
             units[i].pack_into("<i", UNIT["container"], -1)
     rng.shuffle(stack)
-    # In a battle's world an army's units are land units with an attack,
-    # which an army takes [guess], so that it has a unit to fight with.
+    # In a battle's world an army's units are land units with an attack, the
+    # only ones an army takes, so that it has a unit to fight with.
     if battle:
         for d in units.values():
             if d.unpack_from("<i", UNIT["container"])[0] in units and \

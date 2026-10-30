@@ -1303,6 +1303,12 @@ PLANTED_OVERRIDES += [
         os.path.join("game", "fight.cpp"), ("if (!b.multiplayer()) b.wait(attacker_changed);", "", 1))),
     ("fighter_fight", "pauses its rounds for another time", planted_source(
         os.path.join("game", "fight.cpp"), ("round_pause = 0x28a", "round_pause = 0x28b", 1))),
+    # A popup's choices given another member than its list (the spy
+    # missions' once were, 8 bytes past it), which the popup does not show.
+    ("espionage_start_embassy", "adds its choices 8 bytes past the popup's list", planted_source(
+        os.path.join("game", "espionage_missions.cpp"),
+        ("Popup(c, popup).choices().addr, {globals::temp_str, u32(j)})",
+         "Popup(c, popup).choices().addr + 8, {globals::temp_str, u32(j)})", 1))),
 ]
 HARMLESS_OVERRIDES += [
     # What the original's run never wrote below the stack is what earlier

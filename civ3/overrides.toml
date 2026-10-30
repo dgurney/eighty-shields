@@ -14185,21 +14185,21 @@ recompiled = true
 steam = 0x0052df40
 gog = 0x00523e40
 args = ["ecx=phase-spy", "espionage-mission", "phase-city-id"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
 
 [espionage_choose_level]
 steam = 0x0052e1e0
 gog = 0x005240e0
 args = ["ecx=phase-spy", "espionage-mission", "phase-city-id", "pointer:4", "pointer:4", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
 
 [espionage_set_up]
 steam = 0x0052e510
 gog = 0x00524410
 args = ["ecx=phase-spy", "one-of:0,25,50,60,75,95,100", "spy-city-id", "one-of:0xffffffff", "one-of:0,10,100,30000", "espionage-mission"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 keeps.gog.registers = ["ecx"]
 level = "native"
@@ -14208,7 +14208,7 @@ level = "native"
 steam = 0x00530930
 gog = 0x005266a0
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -14216,15 +14216,15 @@ level = "native"
 steam = 0x00532ff0
 gog = 0x00528ca0
 args = ["ecx=phase-spy", "espionage-mission", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
 [espionage_start_embassy]
 steam = 0x0052e600
 gog = 0x00524500
-args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+args = ["ecx=phase-spy", "spy-target-asks", "espionage-choice"]
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
@@ -14232,7 +14232,7 @@ level = "native"
 steam = 0x0052eb00
 gog = 0x005249b0
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
@@ -14240,7 +14240,7 @@ level = "native"
 steam = 0x0052f160
 gog = 0x00524fb0
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "al"
 level = "native"
 
@@ -14248,15 +14248,15 @@ level = "native"
 steam = 0x0052f310
 gog = 0x00525150
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "al"
 level = "native"
 
 [espionage_start_planting]
 steam = 0x0052f4c0
 gog = 0x005252f0
-args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+args = ["ecx=phase-spy", "spy-target-asks", "espionage-choice"]
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
@@ -14264,7 +14264,7 @@ level = "native"
 steam = 0x0052f9b0
 gog = 0x00525780
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "al"
 level = "native"
 
@@ -14272,7 +14272,7 @@ level = "native"
 steam = 0x0052fb60
 gog = 0x00525920
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
@@ -14280,15 +14280,15 @@ level = "native"
 steam = 0x00530130
 gog = 0x00525ea0
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "al"
 level = "native"
 
 [espionage_start_exposure]
 steam = 0x00530630
 gog = 0x005263a0
-args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+args = ["ecx=phase-spy", "spy-target-asks", "espionage-choice"]
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "al"
 level = "native"
 
@@ -14296,7 +14296,7 @@ level = "native"
 steam = 0x00446f60
 gog = 0x00445160
 args = ["phase-spy", "ecx=spy-owner", "spy-target"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 

@@ -197,6 +197,10 @@ NO_OCCUPIERS = DATA + 0x94
 # sabotage pick from (their stubs, gen_overrides.GAME_STUBS): a count, then
 # each city the list has, its id and its owner.
 SPY_CITIES = DATA + 0x9C
+# The missions on a player that ask a person on the screen whom to target
+# when they are given the spy's owner itself: the embassy's, the spy's
+# planting and the exposure (espionage.h's mission).
+ASKING_MISSIONS = (0, 4, 8)
 # A player's fields that the production phase reads (player.h), its vtable
 # and the methods the phase calls (slots 0x24 to 0x30); the map's barbarian
 # activity, the game's city count, and the scenario's transition government,
@@ -347,7 +351,8 @@ KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-k
          "deal-good": DEAL_GOOD_EDGES, "triple-list": 1, "triple-node": 1, "phase-negotiator": PHASE_EDGES,
          "phase-valuer": PHASE_EDGES, "trade-list": TRADE_EDGES, "phase-good": 2, "phase-city-id": 2,
          "phase-unit-id": 2, "phase-trader": PHASE_EDGES, "phase-spy": PHASE_EDGES, "espionage-mission": SPY_EDGES,
-         "espionage-choice": 1, "spy-owner": 1, "spy-city-id": 2, "spy-target": 2, "phase-spy-player": PHASE_EDGES}
+         "espionage-choice": 1, "spy-owner": 1, "spy-city-id": 2, "spy-target": 3, "spy-target-asks": 3,
+         "spy-screen": 2, "phase-spy-player": PHASE_EDGES}
 FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-retire-screen", "phase-city", "phase-map",
          "phase-diplomat", "phase-reviewer", "phase-dealer", "triple-list", "phase-negotiator", "phase-valuer",
          "phase-trader", "phase-spy", "phase-spy-player")
@@ -601,8 +606,10 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     """A phase-player's world (the module's doc), and the player."""
     make_world(rng, lay, st, places, guests, ctx, None)
     q = ctx["city-query"]
-    barbarians = edge == 0 if edge is not None else rng.random() < 0.4
-    k = 0 if barbarians else q["owner"]
+    # The barbarians, now and then, else the city's owner; but a spy's is a
+    # civilization's, as the barbarians have none.
+    barbarians = not ctx.get("spy-world") and (edge == 0 if edge is not None else rng.random() < 0.4)
+    k = 0 if barbarians else q["owner"] or (rng.randrange(1, cq.PLAYERS) if ctx.get("spy-world") else 0)
     player = places["players"] + cq.PLAYER_SIZE * k
     for j in range(cq.PLAYERS):
         base = places["players"] + cq.PLAYER_SIZE * j
@@ -1511,7 +1518,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         value_world(rng, lay, st, places, q, ctx["phase-id"])
         return player
     if base in ("phase-spy", "phase-spy-player"):
-        ctx["cities-needed"] = True
+        ctx["cities-needed"] = ctx["spy-world"] = True
         player = phase_world(rng, lay, st, places, guests, ctx, edge)
         q = ctx["city-query"]
         diplomacy_world(rng, lay, st, places, q)
@@ -1528,11 +1535,33 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         bits = places["game"] + cq.GAME_PLAYER_BITS
         w32(st, bits, cq.unit_queries.read32(st, bits) & ~(1 << ctx["phase-id"]))
         return M32
-    if base == "spy-target":
+    if base in ("spy-target", "spy-target-asks"):
         if "phase-id" not in ctx:
-            raise RuntimeError("a spy-target argument needs a phase-spy before it")
-        others = [j for j in range(1, cq.PLAYERS) if j != ctx["phase-id"]]
-        return (others[0], others[-1])[edge] if edge is not None else rng.choice(others)
+            raise RuntimeError(f"a {base} argument needs a phase-spy before it")
+        # Another player, or, for the missions on a player that ask a person
+        # on the screen to choose one (the embassy's, the spy's planting and
+        # the exposure: spy-target-asks, or an espionage-mission of theirs),
+        # the spy's owner itself, which only that person is given.
+        k = ctx["phase-id"]
+        others = [j for j in range(1, cq.PLAYERS) if j != k]
+        asks = base == "spy-target-asks" or ctx.get("espionage-mission") in ASKING_MISSIONS
+        if not asks:
+            target = (others[0], others[-1], others[0])[edge] if edge is not None else rng.choice(others)
+        else:
+            target = (others[0], others[-1], k)[edge] if edge is not None else \
+                k if rng.random() < 0.25 else rng.choice(others)
+        # The person on the screen plays it (spy-screen).
+        ctx["spy-asks"] = target == k
+        if target == k:
+            humans = places["game"] + GAME_HUMAN_PLAYERS
+            w32(st, humans, cq.unit_queries.read32(st, humans) | 1 << k)
+        return target
+    if base == "spy-screen":
+        # The player on the screen: the spy's owner where it is asked to
+        # choose its target (spy-target), else any.
+        if ctx.get("spy-asks"):
+            return ctx["phase-id"]
+        return edge if edge is not None else rng.randrange(cq.PLAYERS)
     if base == "spy-city-id":
         if "phase-id" not in ctx:
             raise RuntimeError("a spy-city-id argument needs a phase-spy before it")
@@ -1545,9 +1574,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             raise RuntimeError("a spy-owner argument needs a phase-spy before it")
         return places["players"] + cq.PLAYER_SIZE * ctx["phase-id"]
     if base == "espionage-mission":
-        if edge is not None:
-            return (0, 8)[edge]
-        return rng.randrange(9)
+        ctx["espionage-mission"] = (0, 8)[edge] if edge is not None else rng.randrange(9)
+        return ctx["espionage-mission"]
     if base == "espionage-choice":
         if "phase-id" not in ctx:
             raise RuntimeError("an espionage-choice argument needs a phase-spy before it")

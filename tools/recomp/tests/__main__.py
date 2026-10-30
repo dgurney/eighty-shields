@@ -55,9 +55,10 @@ def main(argv=None) -> int:
     ap.add_argument("--coverage", action="store_true",
                     help="report which blocks and branches of each hand-written function's original its states "
                          "reach under Unicorn (report.coverage_lines), which runs every state's reference anew")
-    ap.add_argument("--keep-specs", action="store_true",
+    ap.add_argument("--keep-specs", nargs="?", const="", default=None, metavar="REGEX",
                     help="keep a copy of each spec the drivers read, spec_<n>.bin in the build directory, for "
-                         "DIFFTEST_TRACE (README.md, \"Debugging a failure\"); with --filter, of the tests it picks")
+                         "DIFFTEST_TRACE (README.md, \"Debugging a failure\"); with --filter, of the tests it picks; "
+                         "with a REGEX, only of the specs that hold a test whose group or description it matches")
     ap.add_argument("--again", action="store_true",
                     help="after the run, read a line from standard input, rebuild the hand-written code that "
                          "changed and run the same tests again, until the input ends: for a change to "

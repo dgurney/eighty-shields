@@ -54,6 +54,7 @@
 //                                                         a state not compared
 //   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong> <known>
 //   C <id> <addr>:<size>...                               blocks of the test's own code that Unicorn ran (DIFFTEST_COVER)
+//   Q <id> <state>                                         a state whose Unicorn run reached an address of DIFFTEST_REACHES
 //   P <id> <microseconds> <cached> <rerun> <foreign>      how long the test's states took, how many had Unicorn's result
 //                                                         from the cache, how many of those ran again, and how many
 //                                                         reached other code, whose results are not kept
@@ -915,7 +916,21 @@ void uc_on_dead_write(uc_engine*, uc_mem_type, uint64_t address, int size, int64
 std::unordered_map<uint32_t, uint32_t> g_covered;
 const bool g_cover = std::getenv("DIFFTEST_COVER") != nullptr;
 
+// The code addresses of DIFFTEST_REACHES (hex, comma-separated), and whether
+// Unicorn's run of the current state ran a block that starts at one: run_test
+// prints a Q line for each such state.
+const std::vector<uint32_t> g_reaches = [] {
+	std::vector<uint32_t> out;
+	if (const char* e = std::getenv("DIFFTEST_REACHES")) {
+		std::istringstream in(e);
+		for (std::string a; std::getline(in, a, ',');) out.push_back(static_cast<uint32_t>(std::stoul(a, nullptr, 16)));
+	}
+	return out;
+}();
+bool g_reached = false;
+
 void uc_on_block(uc_engine* uc, uint64_t address, uint32_t size, void*) {
+	if (std::find(g_reaches.begin(), g_reaches.end(), static_cast<uint32_t>(address)) != g_reaches.end()) g_reached = true;
 	if (g_cover && own_page(address)) {
 		uint32_t& n = g_covered[static_cast<uint32_t>(address)];
 		n = std::max(n, size);
@@ -1736,6 +1751,10 @@ void run_test(const Test& t, int max_print) {
 		// Unicorn's run that the first variant made, which the others are
 		// compared against as against a kept one.
 		std::optional<Reference> made;
+		// Whether the first variant's lifted run, the original's, called
+		// through a pointer to no function: a state whose garbage the
+		// original calls, which the others are not compared on either.
+		bool garbage_call = false;
 		for (size_t v = 0; v < t.variants.size(); ++v) {
 			const Test::Variant& var = t.variants[v];
 			Counts& n = counts[v];
@@ -1751,10 +1770,12 @@ void run_test(const Test& t, int max_print) {
 			const Reference* ref = earlier ? earlier : made ? &*made : nullptr;
 			std::vector<uint32_t> differ; // pages kept as hashes that the lifted run left otherwise
 			auto reference = [&] {
-				// Where a trace's state starts, by its number as the Z and D
-				// lines give it.
-				if (std::getenv("DIFFTEST_TRACE")) std::fprintf(stderr, "  uc state %zx\n", t.first + k);
+				// Where a trace's state starts, by its test and number as the Z
+				// and D lines give them.
+				if (std::getenv("DIFFTEST_TRACE")) std::fprintf(stderr, "  uc state %x %zx\n", t.variants[0].id, t.first + k);
+				g_reached = false;
 				const Final u = run_unicorn(t, s);
+				if (g_reached) std::printf("Q %x %zx\n", t.variants[0].id, t.first + k);
 				if (v == 0) foreign += u.foreign;
 				// A run that reached other tests' code is not kept, but
 				// serves this test's other variants.
@@ -1820,9 +1841,11 @@ void run_test(const Test& t, int max_print) {
 			std::string d;
 			bool bad = true;
 			const bool no_function = l.status.find(":indirect call to an address with no function") != std::string::npos;
+			if (v == 0 && no_function) garbage_call = true;
 			if ((t.opts & opt_func) &&
 			    (u.status == "wild" || u.bad_return || (u.status == "fault" && u.fault_read && l.status == "ok") ||
-			     (no_function && u.status != "ok") || ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
+			     (no_function && u.status != "ok") || garbage_call ||
+			     ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
 				// Inconclusive: a whole function returned through a slot that did
 				// not hold its return address (the lifted code returns
 				// structurally), out of the code or into it; or it ran out of
@@ -1830,7 +1853,8 @@ void run_test(const Test& t, int max_print) {
 				// such loads, but not stores); or it called through a pointer to
 				// no function, which Unicorn runs from wherever it points until
 				// that faults (a state's garbage vtable that lands in the code,
-				// where the place of each test's code decides what happens);
+				// where the place of each test's code decides what happens), or
+				// in the original's own lifted run whatever Unicorn made of it;
 				// or the x87 stack under/overflowed (the function expected
 				// different x87 arguments; tags are not modelled).
 				++n.inconclusive;
@@ -2071,8 +2095,8 @@ int run(int argc, char** argv) {
 			ls >> a >> path;
 			t.states.back().files.emplace_back(static_cast<uint32_t>(hx(a)), path);
 		} else if (tag == "U") {
-			// A trace needs Unicorn's runs.
-			if (std::getenv("DIFFTEST_TRACE")) continue;
+			// A trace needs Unicorn's runs, and so does DIFFTEST_REACHES.
+			if (std::getenv("DIFFTEST_TRACE") || std::getenv("DIFFTEST_REACHES")) continue;
 			std::string key, in;
 			ls >> key >> in >> g_ref.out_path;
 			const std::string k = unhex(key);

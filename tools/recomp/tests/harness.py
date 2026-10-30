@@ -496,7 +496,8 @@ def default_build_dir(root: str, name: str) -> str:
 
 class Build:
     def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = (),
-                 release: str | None = None, fresh: bool = False, keep_specs: bool = False, coverage: bool = False):
+                 release: str | None = None, fresh: bool = False, keep_specs: str | None = None,
+                 coverage: bool = False):
         self.root = root
         # The game's release (variants.py), whose layouts the hand-written
         # side is built with (civ3/include/civ3/view.h).
@@ -1133,7 +1134,9 @@ def _run_spec(k: int) -> tuple[list[str], dict[int, float]]:
                for name, f in (("stdout", p.stdout), ("stderr", p.stderr))]
     for r in readers:
         r.start()
-    copy = open(os.path.join(b.dir, f"spec_{k}.bin"), "wb") if b.keep_specs else None
+    keep = b.keep_specs is not None and (not b.keep_specs or any(
+        re.search(b.keep_specs, t.group) or re.search(b.keep_specs, t.desc) for t, _, _ in specs[k]))
+    copy = open(os.path.join(b.dir, f"spec_{k}.bin"), "wb") if keep else None
     seconds: dict[int, float] = {}
     try:
         seconds = b.write_spec(_Tee(p.stdin, copy) if copy else p.stdin, specs[k], nstates, seed)

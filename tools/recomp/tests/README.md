@@ -1210,7 +1210,7 @@ if any).
 The report shows the snippet, the lifted C++ and the initial state of each
 failing case. `DIFFTEST_TRACE=1 <build dir>/difftest <spec>` traces
 Unicorn (running it for every state, whatever results were kept, each from
-an `uc state <n>` line), and
+an `uc state <test> <n>` line), and
 `DIFFTEST_SHOW=<n>` shows up to n differing memory words of a state (4 by
 default), and `DIFFTEST_DUMP=<lo>:<hi>` prints both sides' words in that range
 after each state whose final states are compared. A run
@@ -1218,7 +1218,12 @@ with `--keep-specs` keeps a copy of each spec, `<build dir>/spec_<n>.bin`
 (text lines, but the bytes of the `H` and `W` lines raw after their line);
 with `--filter`, the specs hold only the tests it picks, as the same seed
 makes the same states (a test whose states are split over several specs
-numbers its first state in its `T` line). Tracing installs a
+numbers its first state in its `T` line), and `--keep-specs <regex>` keeps
+only the specs that hold a test the pattern matches. A filtered run lays
+the tester's code out otherwise, so where the original reads what earlier
+code left (a known difference's stale local, which can hold the code's
+addresses) its states can go another way than the full run's: to see the
+full run's, keep its specs by a pattern. Tracing installs a
 code hook, under which Unicorn loses CF across `rep` string instructions, so
 a traced state can differ where the untraced one passes; for the same
 reason Unicorn's limit counts blocks, not instructions.
