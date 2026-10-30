@@ -295,7 +295,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for cid in range(count):
         items.append(0 if rng.random() < 0.05 and not (needed and cid == own) else addresses[cid] + CITY_ITEM)
     w32(st, places["city_list"] + LIST_SLOTS, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
-    last = count - 1 if rng.random() < 0.95 or needed else rng.randrange(-1, count)
+    # The last slot in use, none below a city's.
+    top = max((cid for cid in range(count) if items[cid]), default=-1)
+    last = count - 1 if rng.random() < 0.95 or needed else rng.randrange(top, count)
     w32(st, places["city_list"] + LIST_LAST, last)
     # The tiles' territory: mostly the city's owner's.
     city_owner = owners[own]

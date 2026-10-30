@@ -113,6 +113,9 @@ UNIT_1ED, UNIT_CAPTIVE_RACE, UNIT_22C, UNIT_244 = 0x1ED, 0x1EC, 0x22C, 0x244
 UNIT_TOP_DEFENDER = 0x1D0
 # A unit type (civ3/include/civ3/game/biq/unit_type.h) and its abilities.
 TYPE_SIZE = 0x138
+# The tile's word whose bits 12 to 15 are its terrain (the stub of its
+# terrain_type, gen_overrides.CALLBACKS).
+TILE_TERRAIN = 0x2C
 TYPE = {"bombard_strength": 0x48, "capacity": 0x50, "defence": 0x58, "attack": 0x60, "movement": 0x70, "abilities": 0x88, "unit_class": 0x9C,
         "hit_point_bonus": 0xA4, "more_abilities": 0x130}
 # Its words of which the moves' worlds change some bits (unit_move.py), and
@@ -160,7 +163,7 @@ SETUP_CIVS, SETUP_ALLIANCES, SETUP_COUNT = 0x08, 0x0C, 0x10
 # moves -1).
 UNIT_WORLDS = [(False, True, 0, True, False, 3), (True, False, 2, True, False, 3), (True, True, 0, True, False, 3),
                (True, True, 1, True, False, 3), (True, True, 3, True, False, 3), (True, True, 3, False, False, 3),
-               (True, True, 2, True, True, 3), (True, True, 1, True, False, 0)]
+               (True, True, 2, True, True, 3), (True, True, 1, True, False, 1)]
 OWNER_EDGES, ABILITY_EDGES, TERRAIN_EDGES, PLACE_EDGES = 6, 8, 5, 6
 SETUP_COUNTS = (0, 1, 3, M32)
 CIV_EDGES = 3
@@ -241,11 +244,12 @@ def unit_types(rng: random.Random, n: int) -> harness.Sparse:
     data = harness.Sparse(TYPE_SIZE * n)
     for i in range(n):
         at = TYPE_SIZE * i
-        values = {"bombard_strength": rng.randrange(3) if rng.random() < 0.9 else rng.getrandbits(32),
-                  "capacity": rng.choice((0, 0, 0, 1, 2, 4)) if rng.random() < 0.95 else rng.getrandbits(32),
-                  "defence": rng.randrange(-1, 13), "attack": rng.randrange(-1, 13), "movement": rng.randrange(5),
-                  "unit_class": rng.choice((0, 0, SEA, SEA, 2)) if rng.random() < 0.95 else rng.getrandbits(32),
-                  "hit_point_bonus": rng.randrange(-3, 4), "abilities": few(rng, TESTED + FILTERED + MOVING + PATH, 0.25),
+        # A PRTO record's values, as the editor allows them: none negative,
+        # and one of the three classes.
+        values = {"bombard_strength": rng.randrange(3), "capacity": rng.choice((0, 0, 0, 1, 2, 4)),
+                  "defence": rng.randrange(13), "attack": rng.randrange(13), "movement": rng.randrange(5),
+                  "unit_class": rng.choice((0, 0, SEA, SEA, 2)),
+                  "hit_point_bonus": rng.randrange(4), "abilities": few(rng, TESTED + FILTERED + MOVING + PATH, 0.25),
                   "more_abilities": few(rng, (0, 1, 2), 0.3)}
         for field, v in values.items():
             data.pack_into("<I", at + TYPE[field], v & M32)
@@ -361,8 +365,7 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
         w32(st, at + PLAYER["unknown_15e8"], place(lay, st, city_ids(rng, buildings)))
         # The code indexes these from the first player's, which the tester
         # keeps at places of their own (players_race, players_contact).
-        w32(st, places["players_race"] + PLAYER_SIZE * k,
-            rng.randrange(CIVS) if rng.random() < 0.95 else rng.getrandbits(32))
+        w32(st, places["players_race"] + PLAYER_SIZE * k, rng.randrange(CIVS))
         for o in range(PLAYERS):
             w32(st, places["players_contact"] + PLAYER_SIZE * k + 4 * o, rng.getrandbits(32) & ~MILITARY_MAP |
                 (MILITARY_MAP if rng.random() < 0.25 else 0))
@@ -382,7 +385,8 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     w32(st, places["scenario_unit_types"], types)
     levels = harness.Sparse(EXPR_SIZE * LEVELS)
     for i in range(LEVELS):
-        levels.pack_into("<i", EXPR_SIZE * i + EXPR_HP, rng.randrange(-1, 6))
+        # Its hit points: a level has one at least.
+        levels.pack_into("<i", EXPR_SIZE * i + EXPR_HP, rng.randrange(1, 6))
     w32(st, places["scenario_experience"], place(lay, st, levels))
     if "scenario_difficulties" in places:
         diffs = harness.Sparse(DIFF_SIZE * DIFFS)
@@ -392,8 +396,9 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     if "players_difficulty" in places:
         for k in range(PLAYERS):
             w32(st, places["players_difficulty"] + PLAYER_SIZE * k, rng.randrange(DIFFS))
+    # The RULE's road movement rate, which the moves divide by: 1 at least.
     if rate is None:
-        rate = rng.choice((3, 3, 3, 1, 0)) if rng.random() < 0.95 else rng.getrandbits(32)
+        rate = rng.choice((3, 3, 3, 1, 2))
     w32(st, places["scenario_road_movement_rate"], rate)
     # The terrains' dwords that hold their impassable bytes, all the code
     # reads of them, the rest other objects'.
@@ -405,7 +410,7 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         label = place(lay, st, rng.choice((b"room", b"", b"spaces left")) + b"\0")
         w32(st, places["text_labels"], place_strided(rng, lay, st, [label, label], 4) - 0x314)
     if "screen_player" in places:
-        w32(st, places["screen_player"], rng.randrange(PLAYERS) if rng.random() < 0.9 else rng.getrandbits(32))
+        w32(st, places["screen_player"], rng.randrange(PLAYERS))
     if "scenario_terrains" in places:
         w32(st, places["scenario_terrains"], place_strided(rng, lay, st, words, TERR_SIZE) - TERR_IMPASSABLE + 2)
     # The GAME object's alliances, of the civilizations or others.
@@ -480,6 +485,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         top = [m for m in stack if units[m].unpack_from("<i", UNIT["container"])[0] == uid]
         if top and rng.random() < 0.8:
             units[uid].pack_into("<i", UNIT_TOP_DEFENDER, rng.choice(top))
+    armies = {t for t, army in army_of.items() if army}
     transports = rng.random() < 0.35
     for _ in range(rng.randrange(4 if transports else 3)):
         other = rest.pop(0)
@@ -494,6 +500,27 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         units[other] = new(other, ux + rng.randrange(-2, 3), uy + rng.randrange(-2, 3),
                            -1 if rng.random() < 0.9 else rng.randrange(UNIT_IDS))
         near.append(other)
+    # A battle's attacker attacks a tile next to it with a unit of another
+    # player's that may defend it, which the battle's direction points to.
+    if battle:
+        spots = [(ux + dx, uy + dy) for dx, dy in NEIGHBOURS if 0 <= ux + dx < w and 0 <= uy + dy < h]
+        if spots:
+            other = rest.pop(0) if rest else near.pop()
+            nx, ny = rng.choice(spots)
+            units[other] = new(other, nx, ny, -1)
+            attacker = units[uid].unpack_from("<I", UNIT["owner"])[0]
+            units[other].pack_into("<I", UNIT["owner"], rng.choice([p for p in range(PLAYERS) if p != attacker]))
+            units[other].pack_into("<i", UNIT["damage"], 0)
+            # Of a type that defends there: of the tile's class (a sea unit
+            # on water, a land unit on land), with a defence.
+            kinds = [t for t in range(r["n"]) if t != type_of(uid) and t not in armies]
+            if kinds:
+                t = rng.choice(kinds)
+                units[other].pack_into("<I", UNIT["type"], t)
+                terrain = read32(st, tile_of(m, nx, ny) + TILE_TERRAIN) >> 12 & 15
+                w32(st, r["types"] + TYPE_SIZE * t + TYPE["unit_class"], 1 if 11 <= terrain <= 13 else 0)
+                w32(st, r["types"] + TYPE_SIZE * t + TYPE["defence"], rng.choice((1, 2, 3, 5)))
+            near.append(other)
     if transports and r["n"] > 1:
         # The others are of a type of their own that carries units and has
         # none of the restrictions mostly, and the unit's carries none.
@@ -522,6 +549,23 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         if at == i:
             units[i].pack_into("<i", UNIT["container"], -1)
     rng.shuffle(stack)
+    # In a battle's world an army's units are land units with an attack,
+    # which an army takes [guess], so that it has a unit to fight with.
+    if battle:
+        for d in units.values():
+            if d.unpack_from("<i", UNIT["container"])[0] in units and \
+                    type_of(d.unpack_from("<i", UNIT["container"])[0]) in armies:
+                t = r["types"] + TYPE_SIZE * d.unpack_from("<I", UNIT["type"])[0]
+                w32(st, t + TYPE["unit_class"], 0)
+                w32(st, t + TYPE["attack"], max(read32(st, t + TYPE["attack"]), 1))
+    # In a battle's world, a unit of an army's type without units of its
+    # own is of another type: the game sends no empty army into a battle.
+    if battle:
+        others = [t for t in range(r["n"]) if t not in armies]
+        held = {d.unpack_from("<i", UNIT["container"])[0] for d in units.values()}
+        for i, d in units.items():
+            if type_of(i) in armies and i not in held and others:
+                d.pack_into("<I", UNIT["type"], rng.choice(others))
     # The army ability of the unit's type as the world wants it, and of an
     # army in it; the other types keep unit_types' random abilities, but in
     # a battle's world that of an army, whose units would be armies without
@@ -547,6 +591,15 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         for d in units.values():
             d.pack_into("<I", UNIT_ART, rng.choice(arts))
 
+    # A unit's damage below its hit points (its experience level's and its
+    # type's bonus): a unit with none left is gone.
+    if zoc(ctx):
+        levels = read32(st, places["scenario_experience"])
+        for d in units.values():
+            hp = read32(st, levels + EXPR_SIZE * d.unpack_from("<I", UNIT["experience"])[0] + EXPR_HP) + \
+                read32(st, r["types"] + TYPE_SIZE * d.unpack_from("<I", UNIT["type"])[0] + TYPE["hit_point_bonus"])
+            if d.unpack_from("<I", UNIT["damage"])[0] >= hp:
+                d.pack_into("<i", UNIT["damage"], rng.randrange(hp))
     # The unit list's slots: the units, empty slots and slots of an item
     # without an object.
     addresses, slots = {}, bytearray()
@@ -558,7 +611,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             item = rng.choice((0, 0, UNIT_ITEM))
         slots += struct.pack("<iI", -1 if item else rng.randrange(-1, UNIT_IDS), item)
     w32(st, places["unit_list"] + LIST_SLOTS, place(lay, st, bytes(slots)))
-    w32(st, places["unit_list"] + LIST_LAST, UNIT_IDS - 1 if rng.random() < 0.9 else rng.randrange(-1, UNIT_IDS))
+    # The last slot in use, none below a unit's.
+    w32(st, places["unit_list"] + LIST_LAST, UNIT_IDS - 1 if rng.random() < 0.9 else rng.randrange(max(units), UNIT_IDS))
 
     # The tiles' stacks, each a chain of slots: the unit's tile's, and the
     # units around it on their tiles; now and then a slot names no unit or
@@ -584,8 +638,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, places["tile_units"] + NO_UNIT, M32)
     ctx["query"] = {"owners": sorted({d.unpack_from("<I", UNIT["owner"])[0] for d in units.values()}),
                     "owner": units[uid].unpack_from("<I", UNIT["owner"])[0], "type": type_of(uid),
-                    "army": is_army, "x": ux, "y": uy, "unit": addresses[uid], "stack": [addresses[i] for i in stack if i != uid],
+                    "army": is_army, "armies": armies, "x": ux, "y": uy, "unit": addresses[uid], "stack": [addresses[i] for i in stack if i != uid],
                     "near": [addresses[i] for i in near], "ids": {a: i for i, a in addresses.items()},
+                    "defended": [n + 1 for n, (dx, dy) in enumerate(NEIGHBOURS) if any(
+                        units[i].unpack_from("<ii", UNIT["x"]) == (ux + dx, uy + dy) and
+                        units[i].unpack_from("<i", UNIT["container"])[0] == -1 and
+                        units[i].unpack_from("<I", UNIT["owner"])[0] != units[uid].unpack_from("<I", UNIT["owner"])[0]
+                        for i in near)],
                     "near_units": [(addresses[i],) + units[i].unpack_from("<ii", UNIT["x"]) +
                                    (type_of(i),) for i in near]}
     return addresses[uid]
@@ -707,14 +766,18 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         e = edge if edge is not None else rng.choices(range(3), (1, 1, 10))[0]
         if e < 2:
             return [0, q["unit"]][e]
-        u = rng.choice(q["near"] + q["stack"] or [q["unit"]])
+        # None of the unit's army, which taking out would leave empty.
+        uid = q["ids"][q["unit"]]
+        rivals = [a for a in q["near"] + q["stack"] if read32(st, a + UNIT["container"]) & M32 != uid]
+        u = rng.choice(rivals or [q["unit"]])
         if rng.random() < 0.9:
             w32(st, u + UNIT["container"], M32)
         # Now and then of a faster type than the unit's, which lets it
-        # retreat from the battle.
+        # retreat from the battle, and no army's, as it has no units.
         r = ctx["unit-rules"]
-        if r["n"] > 1 and rng.random() < 0.5:
-            t = rng.choice([t for t in range(r["n"]) if t != q["type"]])
+        faster = [t for t in range(r["n"]) if t != q["type"] and t not in q["armies"]]
+        if faster and rng.random() < 0.5:
+            t = rng.choice(faster)
             w32(st, u + UNIT["type"], t)
             w32(st, r["types"] + TYPE_SIZE * t + TYPE["movement"], rng.choice((2, 3, 4)))
             w32(st, r["types"] + TYPE_SIZE * q["type"] + TYPE["movement"], 1)
@@ -746,6 +809,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         e = edge if edge is not None else rng.choices(range(4), (12, 1, 1, 1))[0]
         return [rng.randrange(3), 0, M32, rng.getrandbits(32)][e]
     if base == "query-direction":
+        # A battle's: one of the eight, to a tile with a unit to defend it.
+        defended = ctx.get("query", {}).get("defended") if "battle-unit" in ctx.get("unit-kinds", ()) else None
+        if defended:
+            return defended[(0, -1, 0, 0)[edge]] if edge is not None else rng.choice(defended)
         e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 12))[0]
         return [0, 9, rng.randrange(10, 25), rng.randrange(1, 9)][e]
     if base in ("query-step-x", "query-step-y"):

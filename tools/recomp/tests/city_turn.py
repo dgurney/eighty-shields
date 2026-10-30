@@ -618,7 +618,11 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
         st.write(base + PLAYER_CONTACT, b"".join(struct.pack("<I", rng.getrandbits(32) & rng.choice((0, 1, 0x41, M32)))
                                                  for _ in range(32)))
         st.write(base + PLAYER_D90, bytes(rng.choice((0, 0, 1, 7)) for _ in range(32)))
-    w32(st, player, player_vtable(rng, lay, st, guests))
+    # Every player's vtable, which the others' queries of it call (its mood
+    # toward one, which the United Nations' election asks), the phase's too.
+    vtable = player_vtable(rng, lay, st, guests)
+    for j in range(cq.PLAYERS):
+        w32(st, places["players"] + cq.PLAYER_SIZE * j, vtable)
     game = places["game"]
     turn = rng.randrange(100)
     w32(st, game + cq.GAME_TURN, turn)
@@ -1077,12 +1081,9 @@ def espionage_world(rng: random.Random, lay, st, places: dict[str, int], guests,
     for field, v in (("gold_key", key), ("gold_rest", gold - key)):
         w32(st, places["players"] + cq.PLAYER_SIZE * k + PHASE[field], v)
         w32(st, places[PHASE_NAMED[field]] + cq.PLAYER_SIZE * k, v)
-    # Every player's vtable, as the victim of a spy caught calls its slot
-    # roll_to_declare_war, and the cities' citizens, whom propaganda courts,
-    # as many as their size.
-    for j in range(cq.PLAYERS):
-        if j != k:
-            w32(st, places["players"] + cq.PLAYER_SIZE * j, player_vtable(rng, lay, st, guests))
+    # The cities' citizens, whom propaganda courts, as many as their size
+    # (a spy caught calls its victim's roll_to_declare_war, through the
+    # vtable the phase's world gives every player).
     for a in q["cities"]:
         data = citizens(rng, lay, st, 4)
         st.write(a + CITY_CITIZENS, data)

@@ -1209,7 +1209,8 @@ if any).
 
 The report shows the snippet, the lifted C++ and the initial state of each
 failing case. `DIFFTEST_TRACE=1 <build dir>/difftest <spec>` traces
-Unicorn (running it for every state, whatever results were kept), and
+Unicorn (running it for every state, whatever results were kept, each from
+an `uc state <n>` line), and
 `DIFFTEST_SHOW=<n>` shows up to n differing memory words of a state (4 by
 default), and `DIFFTEST_DUMP=<lo>:<hi>` prints both sides' words in that range
 after each state whose final states are compared. A run

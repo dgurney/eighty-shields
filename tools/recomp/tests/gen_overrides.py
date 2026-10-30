@@ -2084,7 +2084,10 @@ GAME_STUBS = {
     "player_capture_city": Guest(4, RESULT + ("ret 16",), this=True, game=True),
     "player_spawn_at_capital": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "government_leader_title": Guest(2, RESULT + ("ret 8",), this=True, game=True),
-    "race_player": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # The player whose race the civilization is, by the result: one of the
+    # 32, or -1 for none, as the game's search of the players gives.
+    "race_player": Guest(0, RESULT + ("push edx", "xor edx, edx", "mov ecx, 33", "div ecx", "lea eax, [edx-1]",
+                                      "pop edx", "ret"), this=True, game=True),
     "palace_earn_upgrade": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "map_remove_radar_tower": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "map_remove_outpost": Guest(2, RESULT + ("ret 8",), this=True, game=True),

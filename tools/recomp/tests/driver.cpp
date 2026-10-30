@@ -1751,6 +1751,9 @@ void run_test(const Test& t, int max_print) {
 			const Reference* ref = earlier ? earlier : made ? &*made : nullptr;
 			std::vector<uint32_t> differ; // pages kept as hashes that the lifted run left otherwise
 			auto reference = [&] {
+				// Where a trace's state starts, by its number as the Z and D
+				// lines give it.
+				if (std::getenv("DIFFTEST_TRACE")) std::fprintf(stderr, "  uc state %zx\n", t.first + k);
 				const Final u = run_unicorn(t, s);
 				if (v == 0) foreign += u.foreign;
 				// A run that reached other tests' code is not kept, but
