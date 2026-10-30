@@ -51,6 +51,7 @@ import random
 import struct
 
 from . import unit_queries
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -117,7 +118,7 @@ def w32(st, a: int, v: int):
     st.write(a, (v & M32).to_bytes(4, "little"))
 
 
-def place(lay, st, data: bytes) -> int:
+def place(lay, st, data: bytes | Sparse) -> int:
     a = lay.place(len(data), 0)
     st.write(a, data)
     return a
@@ -132,16 +133,16 @@ def date(rng: random.Random, unit: int | None = None) -> bytes:
     return struct.pack("<IiiI", unit & M32, rng.randrange(-1, 3), rng.randrange(-1, 3), year & M32)
 
 
-def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int) -> bytearray:
+def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int) -> Sparse:
     """A city of random bytes but for its id, place, owner, culture per
     player and founding date."""
-    data = bytearray(rng.randbytes(CITY_SIZE))
-    struct.pack_into("<iHHB", data, CITY_ID, cid, x & 0xFFFF, y & 0xFFFF, owner)
+    data = Sparse(CITY_SIZE)
+    data.pack_into("<iHHB", CITY_ID, cid, x & 0xFFFF, y & 0xFFFF, owner)
     # Its cultural level, which indexes the claims' reach: 1 to 6.
-    struct.pack_into("<i", data, CITY_LEVEL, rng.randrange(1, 7))
+    data.pack_into("<i", CITY_LEVEL, rng.randrange(1, 7))
     for p in range(32):
         v = rng.choice((0, 0, 1, 5, 10)) if rng.random() < 0.9 else rng.randrange(-0x80000000, 0x80000000)
-        struct.pack_into("<i", data, CITY_CULTURE + 4 * p, v)
+        data.pack_into("<i", CITY_CULTURE + 4 * p, v)
     data[CITY_FOUNDED + DATE_UNIT:CITY_FOUNDED + DATE_YEAR + 4] = date(rng)
     return data
 
@@ -167,7 +168,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for cid in range(count):
         x, y = spots[cid % len(spots)] if rng.random() < 0.95 else spots[0]
         owner = rng.randrange(PLAYERS)
-        cities.append(place(lay, st, bytes(city_object(rng, cid, x, y, owner))))
+        cities.append(place(lay, st, city_object(rng, cid, x, y, owner)))
         owners.append(owner)
         st.write(m["tiles"][(w >> 1) * y + (x >> 1)] + TILE_CITY, struct.pack("<h", cid))
     tie, unit = TIES[edge] if edge is not None else rng.choice(TIES)
@@ -238,32 +239,32 @@ def extras(rng: random.Random, lay, st, places: dict[str, int], m: dict):
         st.write(t + TILE_UNKNOWN_22, bytes([rng.getrandbits(8)]))
         w32(st, t + TILE_RESOURCE, M32 if rng.random() < 0.5 else rng.randrange(GOODS))
     for name in LISTS:
-        id_slots(rng, lay, st, places, name, [place(lay, st, rng.randbytes(BUILDING_SIZE)) for _ in range(BUILDINGS)])
+        id_slots(rng, lay, st, places, name, [lay.place(BUILDING_SIZE, 0) for _ in range(BUILDINGS)])
     # The units, some of an air type, mostly on the tiles of buildings.
-    types = bytearray(rng.randbytes(TYPE_SIZE * TYPES))
+    types = Sparse(TYPE_SIZE * TYPES)
     for k in range(TYPES):
-        struct.pack_into("<i", types, TYPE_SIZE * k + TYPE_CLASS, (0, 1, 2, 2)[k])
-    w32(st, places["scenario_unit_types"], place(lay, st, bytes(types)))
+        types.pack_into("<i", TYPE_SIZE * k + TYPE_CLASS, (0, 1, 2, 2)[k])
+    w32(st, places["scenario_unit_types"], place(lay, st, types))
     units = []
     for uid in range(rng.randrange(1, UNITS + 1)):
-        data = bytearray(rng.randbytes(UNIT_SIZE))
+        data = Sparse(UNIT_SIZE)
         x, y = rng.randrange(w), rng.randrange(h)
-        struct.pack_into("<iii", data, UNIT_ID, uid, x - (x + y) % 2, y)
-        struct.pack_into("<i", data, UNIT_OWNER, rng.randrange(PLAYERS))
-        struct.pack_into("<i", data, UNIT_TYPE, rng.randrange(TYPES))
-        units.append(place(lay, st, bytes(data)))
+        data.pack_into("<iii", UNIT_ID, uid, x - (x + y) % 2, y)
+        data.pack_into("<i", UNIT_OWNER, rng.randrange(PLAYERS))
+        data.pack_into("<i", UNIT_TYPE, rng.randrange(TYPES))
+        units.append(place(lay, st, data))
     id_slots(rng, lay, st, places, "unit_list", units)
     # The rules: the worker jobs, the resources and the techs.
-    jobs = bytearray(rng.randbytes(JOB_SIZE * JOBS))
-    struct.pack_into("<i", jobs, JOB_SIZE * AIRFIELD_JOB + JOB_TECH, rng.choice((-1, TECHS)) if rng.random() < 0.2 else
-                     rng.randrange(TECHS))
-    w32(st, places["scenario_worker_jobs"], place(lay, st, bytes(jobs)))
-    goods = bytearray(rng.randbytes(GOOD_SIZE * GOODS))
+    jobs = lay.place(JOB_SIZE * JOBS, 0)
+    w32(st, jobs + JOB_SIZE * AIRFIELD_JOB + JOB_TECH, rng.choice((-1, TECHS)) if rng.random() < 0.2 else
+        rng.randrange(TECHS))
+    w32(st, places["scenario_worker_jobs"], jobs)
+    goods = Sparse(GOOD_SIZE * GOODS)
     for k in range(GOODS):
-        struct.pack_into("<i", goods, GOOD_SIZE * k + GOOD_TECH, -1 if rng.random() < 0.2 else rng.randrange(TECHS))
-    w32(st, places["scenario_goods"], place(lay, st, bytes(goods)))
+        goods.pack_into("<i", GOOD_SIZE * k + GOOD_TECH, -1 if rng.random() < 0.2 else rng.randrange(TECHS))
+    w32(st, places["scenario_goods"], place(lay, st, goods))
     w32(st, places["scenario_tech_count"], TECHS)
-    w32(st, places["game"] + GAME_KNOWN, place(lay, st, rng.randbytes(4 * TECHS)))
+    w32(st, places["game"] + GAME_KNOWN, lay.place(4 * TECHS, 0))
     # The players: their ids, wars, the game's players and the main screen's.
     for p in range(32):
         base = places["players"] + PLAYER_SIZE * p

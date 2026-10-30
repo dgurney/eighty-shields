@@ -82,7 +82,7 @@ import random
 import struct
 
 from . import files, saves
-from .harness import DATA
+from .harness import DATA, Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -241,9 +241,10 @@ def labels(rng: random.Random, st, w: files.World, edge: int | None, ctx: dict) 
     return words(bytes(data))
 
 
-def entry(rng: random.Random, places: dict[str, int], names: list[bytes]) -> bytes:
-    """An entry, of random bytes but its vtable, its name and its texts."""
-    e = bytearray(rng.randbytes(ENTRY_SIZE))
+def entry(rng: random.Random, places: dict[str, int], names: list[bytes]) -> Sparse:
+    """An entry, of random bytes (the driver's fill) but its vtable, its
+    name and its texts."""
+    e = Sparse(ENTRY_SIZE)
     e[0:4] = d(places["campaign_entry_vtable"])
     pick = rng.random()
     name = rng.choice(names) if names and pick < 0.3 else \
@@ -253,15 +254,15 @@ def entry(rng: random.Random, places: dict[str, int], names: list[bytes]) -> byt
         e[at:at + n] = s.ljust(n, b"\0")
     e[ENTRY_SCORE:ENTRY_SCORE + 4] = d(rng.choice((-1, 0, 230, rng.randrange(1 << 16))))
     e[ENTRY_DIFFICULTY:ENTRY_DIFFICULTY + 4] = d(rng.randrange(8))
-    return bytes(e)
+    return e
 
 
-def record(rng: random.Random, lay, st, places: dict[str, int], edge: int | None, ctx: dict) -> bytes:
-    """The record's bytes (RECORD_EDGES), its entries placed."""
+def record(rng: random.Random, lay, st, places: dict[str, int], edge: int | None, ctx: dict) -> Sparse:
+    """The record (RECORD_EDGES), its entries placed."""
     n, count = RECORD_EDGES[edge] if edge is not None else rng.choice(RECORD_EDGES[:4] + [(rng.randrange(10, 13), -1)])
     if count < 0:
         count = rng.randrange(n + 1) if rng.random() < 0.85 else n
-    r = bytearray(rng.randbytes(RECORD_SIZE))
+    r = Sparse(RECORD_SIZE)
     r[0:4] = d(places["campaign_record_vtable"])
     r[DATAIO_SIZE_FIELD:DATAIO_SIZE_FIELD + 4] = d(rng.randrange(0x100))
     r[RECORD_COUNT:RECORD_COUNT + 4] = d(count)
@@ -269,11 +270,12 @@ def record(rng: random.Random, lay, st, places: dict[str, int], edge: int | None
         room = n + (rng.randrange(1, 3) if rng.random() < 0.3 else 0)
         first = lay.place(room * ENTRY_SIZE, 0)
         names = ctx.get("hof-names", [])
-        st.write(first, b"".join(entry(rng, places, names) for _ in range(room)))
+        for k in range(room):
+            st.write(first + k * ENTRY_SIZE, entry(rng, places, names))
         r[RECORD_ENTRIES + 4:RECORD_ENTRIES + 16] = d(first) + d(first + n * ENTRY_SIZE) + d(first + room * ENTRY_SIZE)
     else:
         r[RECORD_ENTRIES + 4:RECORD_ENTRIES + 16] = bytes(12)
-    return bytes(r)
+    return r
 
 
 def labels_text(rng: random.Random, key: bool) -> bytes:
@@ -346,38 +348,36 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         st.write(places["scenario"] + SCENARIO_DIFFICULTIES, d(first))
         return first
     if base == "hof-screen":
-        screen = bytearray(rng.randbytes(SCREEN_SIZE))
+        screen = Sparse(SCREEN_SIZE)
         for at in (SCREEN_WIDTH, SCREEN_HEIGHT):
             screen[at:at + 4] = d(rng.choice((0, 1, 0x400, 0x300, rng.getrandbits(32))))
         button = lay.place(4 * BUTTON_SLOTS, 0)
         st.write(button, b"".join(d(guests["thiscall0"] if k == 2 else rng.getrandbits(32)) for k in range(BUTTON_SLOTS)))
         screen[NEXT_BUTTON:NEXT_BUTTON + 4] = d(button)
         a = lay.place(SCREEN_SIZE, 0)
-        st.write(a, bytes(screen))
+        st.write(a, screen)
         image = 0
         if edge == 1 or edge is None and rng.random() < 0.8:
             vt = lay.place(IMAGE_SLOTS, 0)
             st.write(vt, b"".join(d(guests["thiscall0"] if k in (0xD8 // 4, 0xDC // 4) else rng.getrandbits(32))
                                   for k in range(IMAGE_SLOTS // 4)))
             image = lay.place(0x10, 0)
-            st.write(image, d(vt) + rng.randbytes(12))
+            st.write(image, d(vt))
         st.write(HOF_IMAGE, d(image))
         return a
     if base == "hof-hall":
-        hall = bytearray(rng.randbytes(HALL_SIZE))
+        hall = Sparse(HALL_SIZE)
         vt = lay.place(0x20, 0)
-        st.write(vt, d(guests["thiscall1"]) + rng.randbytes(0x1C))
+        st.write(vt, d(guests["thiscall1"]))
         for at in HALL_LISTS:
             n = edge if edge is not None else rng.randrange(3)
             nodes = [lay.place(NODE_SIZE, 0) for _ in range(n)]
             for k, node in enumerate(nodes):
-                body = bytearray(rng.randbytes(NODE_SIZE))
-                body[0:4] = d(vt)
-                body[NODE_NEXT:NODE_NEXT + 4] = d(nodes[k + 1] if k + 1 < n else 0)
-                st.write(node, bytes(body))
+                st.write(node, d(vt))
+                st.write(node + NODE_NEXT, d(nodes[k + 1] if k + 1 < n else 0))
             hall[at + 4:at + 8] = d(nodes[0] if nodes else 0)
         a = lay.place(HALL_SIZE, 0)
-        st.write(a, bytes(hall))
+        st.write(a, hall)
         return a
     if base == "hof-players":
         leader = LEADERS[edge] if edge is not None else rng.choice(LEADERS)
@@ -449,7 +449,7 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
     if base in ("hof-record", "hof-record-global"):
         r = record(rng, lay, st, places, edge, ctx)
         if base == "hof-record-global":
-            return words(r)
+            return r
         a = lay.place(RECORD_SIZE, 0)
         st.write(a, r)
         return a

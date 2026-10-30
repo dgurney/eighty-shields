@@ -20,8 +20,8 @@ from ..lift import TRAP_MNEMONICS
 from ..pe import Image
 from ..variants import metadata_for
 from . import templates as T
-from .harness import (ABS, EAX, EBP, ECX, ESP, ESP0, OPT_NATIVE, OPT_X87, SLOT_AX, SW_ALL_CC, SW_C2, SW_CC,
-                      StateGen, Test, byte_line, rand_eflags, stack_ptr)
+from .harness import (EAX, EBP, ECX, ESP, ESP0, OPT_NATIVE, OPT_X87, SLOT_AX, SW_ALL_CC, SW_C2, SW_CC,
+                      StateGen, Test, byte_line, game_place, rand_eflags, stack_ptr)
 from .isa import (ROTATES, SHIFTS, count_ranges, form_key, form_str, full_reg, mem_op, mnemonic, op_bits,
                   shift_count, undefined_flags, undefined_for_range, x87_info)
 from .values import (c_correlate, c_div, c_membytes, c_memval, c_ptr, c_reg, c_reg_part, c_stack_regs, c_string, dbits,
@@ -115,7 +115,7 @@ def relocate_absolute(raw: bytes) -> bytes:
     mo = mem_op(i)
     if mo is None or mo.base is not None or mo.index is not None or mo.seg == "fs" or mnemonic(i) == "lea":
         return raw
-    i.memory_displacement = ABS + (mo.disp & 0xFFFF)
+    i.memory_displacement = game_place(mo.disp)
     enc = ix.Encoder(32)
     enc.encode(i, 0)
     return bytes(enc.take_buffer())

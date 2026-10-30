@@ -20,8 +20,8 @@ import iced_x86 as ix
 from . import templates as T
 from .assumptions import Checker
 from .gen_forms import EXCLUDED, game_programs, game_release, relocate_absolute
-from .harness import (ABS, DATA, DATA_SIZE, ECX, ESP, ESP0, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY, OPT_SMALL_FILL, OPT_X87,
-                      Snippet, StateGen, Test, byte_line)
+from .harness import (DATA, DATA_SIZE, ECX, ESP, ESP0, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY, OPT_SMALL_FILL, OPT_X87,
+                      Snippet, StateGen, Test, byte_line, game_place)
 from .isa import mem_op, mnemonic
 from .values import x87_state
 
@@ -326,7 +326,7 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
                 if new != old:
                     mo = mem_op(ins.i)
                     if img.contains(mo.disp):
-                        globals_[ABS + (mo.disp & 0xFFFF)] = img.read(mo.disp, max(mo.size, 4))
+                        globals_[game_place(mo.disp)] = img.read(mo.disp, max(mo.size, 4))
             if len(new) != ins.len:
                 return None
             raw[off:off + ins.len] = new

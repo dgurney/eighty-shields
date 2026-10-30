@@ -125,15 +125,12 @@ class Names:
     for an import its IAT slot's."""
     globals: dict[str, int]
     imports: dict[str, tuple[str, int]]  # name -> (DLL as the image names it, IAT slot)
-    # The bytes of the globals that are more than a dword (tables), which
-    # the tester keeps apart from the other relocated globals.
+    # The bytes of the globals that are more than a dword (tables).
     sizes: dict[str, int] = field(default_factory=dict)
     # The entries of the functions overrides.toml names, hand-written and
     # recompiled: the hand-written ones compute the original's return
     # addresses from theirs, and push the others' as the original does.
     entries: dict[str, int] = field(default_factory=dict)
-    # The globals the tester keeps at places of their own (`apart`).
-    apart: frozenset[str] = frozenset()
 
 
 def sources(root: str) -> list[str]:
@@ -154,8 +151,7 @@ def _read(path: str) -> dict:
 
 
 def _globals(path: str, table: dict) -> dict[str, dict]:
-    """[globals]: name -> {release: address, "size": bytes, "apart": bool},
-    checked."""
+    """[globals]: name -> {release: address, "size": bytes}, checked."""
     out = {}
     spec = table.get("globals", {})
     if not isinstance(spec, dict):
@@ -163,18 +159,14 @@ def _globals(path: str, table: dict) -> dict[str, dict]:
     for name, where in spec.items():
         if not _NAME.fullmatch(name) or not isinstance(where, dict):
             raise RecompileError(f"{path}: global {name} is not a C identifier with a table of addresses")
-        unknown = set(where) - {*RELEASES, "size", "apart"}
+        unknown = set(where) - {*RELEASES, "size"}
         if unknown:
             raise RecompileError(f"{path}: global {name} has unknown keys {', '.join(sorted(unknown))}")
-        if not isinstance(where.get("apart", False), bool):
-            raise RecompileError(f"{path}: global {name} has apart = {where['apart']!r}, not true or false")
         for rel, a in where.items():
-            if rel == "apart":
-                continue
             if not isinstance(a, int) or isinstance(a, bool) or not 0 < a < 1 << 32:
                 what = "a size" if rel == "size" else "an address"
                 raise RecompileError(f"{path}: global {name} has {rel} = {a!r}, not {what}")
-        out[name] = {"size": 4, "apart": False} | where
+        out[name] = {"size": 4} | where
     return out
 
 
@@ -403,8 +395,7 @@ def names(path: str, release: str, img) -> Names:
         im[n] = (imp.dll, imp.iat)
     entries = {ov.name: va for va, ov in load(path, release).items()}
     return Names({n: where[release] for n, where in named.items()}, im,
-                 {n: where["size"] for n, where in named.items() if where["size"] != 4}, entries,
-                 frozenset(n for n, where in named.items() if where["apart"]))
+                 {n: where["size"] for n, where in named.items() if where["size"] != 4}, entries)
 
 
 def header(names: Names, what: str) -> str:

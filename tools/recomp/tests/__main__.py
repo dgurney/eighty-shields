@@ -14,7 +14,7 @@ import re
 import sys
 import time
 
-from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_warnings, default_build_dir
+from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_warnings, default_build_dir, link_variants
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
@@ -48,6 +48,16 @@ def main(argv=None) -> int:
                     help="do not compare the number of known-difference states with the default run's (known.py)")
     ap.add_argument("--fresh", action="store_true",
                     help="run Unicorn for every state instead of taking its results from earlier runs")
+    ap.add_argument("--record-uncompared", action="store_true",
+                    help="record the overrides groups' states that the original does not run to its end "
+                         "(tools/recomp/data/uncompared.json; with --filter, of the groups it picks), which the "
+                         "default run compares with (report.UNCOMPARED)")
+    ap.add_argument("--coverage", action="store_true",
+                    help="report which blocks and branches of each hand-written function's original its states "
+                         "reach under Unicorn (report.coverage_lines), which runs every state's reference anew")
+    ap.add_argument("--keep-specs", action="store_true",
+                    help="keep a copy of each spec the drivers read, spec_<n>.bin in the build directory, for "
+                         "DIFFTEST_TRACE (README.md, \"Debugging a failure\"); with --filter, of the tests it picks")
     ap.add_argument("--again", action="store_true",
                     help="after the run, read a line from standard input, rebuild the hand-written code that "
                          "changed and run the same tests again, until the input ends: for a change to "
@@ -59,6 +69,10 @@ def main(argv=None) -> int:
     # (--filter only removes tests) with the x86 host CPU as a reference.
     args.default_run = HOST_X86 and not args.ignore_known_counts and all(
         getattr(args, k) == ap.get_default(k) for k in ("suites", "states", "instances", "blocks", "funcs", "seed"))
+    # And the overrides' states that the original does not run to its end,
+    # which depend only on the states and the seed.
+    args.judge_uncompared = HOST_X86 and not args.ignore_known_counts and all(
+        getattr(args, k) == ap.get_default(k) for k in ("states", "seed"))
 
     from . import known, report
     from .gen_forms import game_release
@@ -128,6 +142,7 @@ def main(argv=None) -> int:
     if not tests:
         print("no tests selected")
         return 1
+    tests = link_variants(tests)
     for k, t in enumerate(tests):
         t.tid = k
         t.known = known.match(t.group, t.desc, args.release)
@@ -140,7 +155,8 @@ def main(argv=None) -> int:
     snippets = list(dict.fromkeys(s for t in order for s in [t.snip] + t.snip.deps))
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
-    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release, args.fresh)
+    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release, args.fresh,
+              args.keep_specs, args.coverage)
     print(f"building in {b.dir}", file=sys.stderr)
     t1 = time.time()
     code = b.assemble(snippets)
@@ -160,6 +176,8 @@ def main(argv=None) -> int:
         print(f"ran in {t4 - t3:.1f}s (Unicorn's results of {b.cached_states} of {b.run_states} states from "
               f"earlier runs, {b.rerun_states} of them run again; {b.foreign_states} not kept, as they reached "
               f"other tests' code)", file=sys.stderr)
+        if args.coverage:
+            info["coverage"] = (b.prog, b.coverage)
         status = report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"),
                               check_warnings(b.prog, b.lift_warnings, tests))
         if not args.again:

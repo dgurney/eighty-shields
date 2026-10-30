@@ -51,7 +51,7 @@ from __future__ import annotations
 import datetime
 import random
 
-from .harness import DATA, DATA_SIZE
+from .harness import DATA, DATA_SIZE, Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -688,7 +688,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
     w = World()
     # Two files large enough for reads and writes across the C runtime's
     # buffer, the others small, so that writes fill some up. Their data is
-    # one placement, as the region has little room to spare.
+    # one placement, as the region has little room to spare. Of each file's
+    # room the state writes its contents, as far as its size: a read stops
+    # there, and a write past it fills the gap with zeros.
     caps = [BIG_FILE if large else rng.choice((0x100, 0x200)) for _ in range(2)] + \
         [rng.choice((0x10, 0x80, 0x100, 0x200)) for _ in range(NFILES - 2)]
     rng.shuffle(caps)
@@ -702,7 +704,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
         size = file_size(rng, caps[i]) if attr and not attr & ATTR_DIRECTORY else 0
         cap = ROOMY_CAP if roomy else caps[i]
         data = lay.place(cap, 0) if roomy else blob + sum(caps[:i])
-        st.write(data, text_bytes(rng, caps[i]))
+        if size:
+            st.write(data, text_bytes(rng, size))
         rec = bytearray(FILE_SIZE)
         rec[F_NAME:F_NAME + len(names[i]) + 1] = names[i] + b"\0"
         for off, v in ((F_ATTR, attr), (F_SIZE, size), (F_DATA, data), (F_CAP, cap), (F_TYPE, TYPE_DISK)):
@@ -778,11 +781,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
     pioinfo = [0] * PIOINFO_ENTRIES
     table = lay.place(blocks * IOINFO_SIZE * IOINFO_BLOCK, 0)
     for b in range(blocks):
-        block = bytearray(IOINFO_SIZE * IOINFO_BLOCK)
+        block = Sparse(IOINFO_SIZE * IOINFO_BLOCK)
         for k in range(IOINFO_BLOCK):
             fh = b * IOINFO_BLOCK + k
             r = rng.random()
-            e = bytearray(rng.randbytes(IOINFO_SIZE))
+            e = k * IOINFO_SIZE
             if full:
                 r = 0.5
             if r < 0.4:
@@ -797,13 +800,15 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
             else:
                 osfhnd, osfile = rng.choice((M32, rng.getrandbits(32))), rng.getrandbits(8) & ~FOPEN
                 w.closed_fhs.append(fh)
-            e[0:4] = osfhnd.to_bytes(4, "little")
-            e[IOINFO_OSFILE] = osfile
-            e[IOINFO_PIPECH] = 10 if rng.random() < 0.8 else rng.randrange(256)
-            e[IOINFO_LOCKINIT:IOINFO_LOCKINIT + 4] = rng.choice((0, 1)).to_bytes(4, "little")
-            block[k * IOINFO_SIZE:(k + 1) * IOINFO_SIZE] = e
+            block.pack_into("<I", e, osfhnd)
+            block[e + IOINFO_OSFILE] = osfile
+            block[e + IOINFO_PIPECH] = 10 if rng.random() < 0.8 else rng.randrange(256)
+            # The padding before the lock's flag too, so that the entry's
+            # fields are one run of the state's writes.
+            block[e + IOINFO_PIPECH + 1:e + IOINFO_LOCKINIT] = bytes(IOINFO_LOCKINIT - IOINFO_PIPECH - 1)
+            block.pack_into("<I", e + IOINFO_LOCKINIT, rng.choice((0, 1)))
         pioinfo[b] = table + b * len(block)
-        st.write(pioinfo[b], bytes(block))
+        st.write(pioinfo[b], block)
     if every:
         pioinfo = [pioinfo[b % blocks] for b in range(PIOINFO_ENTRIES)]
     w.pioinfo = pioinfo
@@ -831,7 +836,11 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
     nstream = IOB_ENTRIES + rng.choice((0, 4, 12)) if rng.random() < 0.97 else rng.choice((0, 3))
     table = []
     own_buffers = 0
-    iob = bytearray(IOB_ENTRIES * FILE_STRUCT)
+    # _iob's entries that hold no stream are zeros, as the C runtime's data
+    # has them.
+    iob = Sparse(IOB_ENTRIES * FILE_STRUCT)
+    made = min(nstream, IOB_ENTRIES) * FILE_STRUCT
+    iob[made:] = bytes(len(iob) - made)
     for i in range(nstream):
         if i < IOB_ENTRIES:
             a = places["_iob"] + i * FILE_STRUCT
@@ -840,6 +849,7 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
                 w.std_streams.append(a)
             if rng.random() < 0.02:
                 table.append(0)
+                iob[i * FILE_STRUCT:(i + 1) * FILE_STRUCT] = bytes(FILE_STRUCT)
                 continue
         elif rng.random() < 0.5:
             table.append(0)
@@ -847,7 +857,7 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
         else:
             a = lay.place(FILEX, 0)
         table.append(a)
-        f = bytearray(rng.randbytes(FILEX))
+        f, at = (iob, i * FILE_STRUCT) if i < IOB_ENTRIES else (Sparse(FILEX), 0)
         flag = 0
         if rng.random() < 0.6:
             mode = rng.choice((IOREAD, IOWRT, IORW, IORW | IOREAD, IORW | IOWRT))
@@ -872,8 +882,6 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
             else:
                 size = 0
             base = (a + S_CHARBUF if flag & IONBF else lay.place(size, 0)) if size else 0
-            if size and not flag & IONBF:
-                st.write(base, text_bytes(rng, size))
             used = rng.randrange(size + 1) if size else 0
             cnt = rng.randrange(size - used + 1) if flag & IOREAD and size else size - used if flag & IOWRT else 0
             # Now and then a pointer below the buffer or a negative count,
@@ -882,22 +890,25 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
                 used = -rng.randrange(1, 16)
             if rng.random() < 0.03:
                 cnt = -rng.randrange(1, 16)
+            # Of the buffer the bytes that a read or ftell can reach: from
+            # its start those read or written, and those left to read.
+            reach = min(size, max(0, used + (cnt if flag & IOREAD else 0)))
+            if reach and not flag & IONBF:
+                st.write(base, text_bytes(rng, reach))
             fh = rng.choice(w.open_fhs) if w.open_fhs and rng.random() < 0.9 else \
                 rng.choice(w.closed_fhs + [M32]) if rng.random() < 0.7 else rng.getrandbits(32)
             tmpfname = 0 if rng.random() < 0.9 else lay.place(8, 0)
             for off, v in ((S_PTR, base + used if size else 0), (S_CNT, cnt), (S_BASE, base), (S_FILE, fh),
                            (S_BUFSIZ, size), (S_TMPFNAME, tmpfname)):
-                f[off:off + 4] = (v & M32).to_bytes(4, "little")
+                f.pack_into("<I", at + off, v & M32)
             w.streams.append(a)
         else:
             w.idle_streams.append(a)
-        f[S_FLAG:S_FLAG + 4] = flag.to_bytes(4, "little")
-        if i < IOB_ENTRIES:
-            iob[i * FILE_STRUCT:(i + 1) * FILE_STRUCT] = f[:FILE_STRUCT]
-        else:
-            st.write(a, bytes(f))
+        f.pack_into("<I", at + S_FLAG, flag)
+        if i >= IOB_ENTRIES:
+            st.write(a, f)
     w.table = table
-    st.write(places["_iob"], bytes(iob))
+    st.write(places["_iob"], iob)
     piob = lay.place(4 * nstream, 0)
     st.write(piob, b"".join(p.to_bytes(4, "little") for p in table + [0] * (nstream - len(table))))
     st.write(places["__piob"], piob.to_bytes(4, "little"))
@@ -917,7 +928,8 @@ def read_stream(rng: random.Random, lay, st, w: World | None, data: bytes) -> in
         raise RuntimeError("a stream of a file's records needs the stdio world")
     i = rng.randrange(NFILES)
     blob = lay.place(len(data) + 0x10, 0)
-    st.write(blob, data + rng.randbytes(0x10))
+    if data:
+        st.write(blob, data)
     rec = bytearray(FILE_SIZE)
     rec[F_NAME:F_NAME + 6] = b"r.biq\0"
     for off, v in ((F_ATTR, ATTR_ARCHIVE), (F_SIZE, len(data)), (F_DATA, blob),
@@ -931,24 +943,22 @@ def read_stream(rng: random.Random, lay, st, w: World | None, data: bytes) -> in
     st.write(w.fs + FS_HANDLES + h * HANDLE_SIZE, bytes(hrec))
     st.write(w.fs + FS_FAIL, bytes(4))
     fh = rng.randrange(IOINFO_BLOCK)
-    entry = bytearray(rng.randbytes(IOINFO_SIZE))
-    entry[0:4] = (HANDLE_BASE + h).to_bytes(4, "little")
+    entry = Sparse(IOINFO_SIZE)
+    entry.pack_into("<I", 0, HANDLE_BASE + h)
     entry[IOINFO_OSFILE] = FOPEN
     entry[IOINFO_PIPECH] = 10
-    entry[IOINFO_LOCKINIT:IOINFO_LOCKINIT + 4] = rng.choice((0, 1)).to_bytes(4, "little")
-    st.write(w.pioinfo[0] + fh * IOINFO_SIZE, bytes(entry))
-    f = bytearray(rng.randbytes(FILEX))
+    entry.pack_into("<I", IOINFO_LOCKINIT, rng.choice((0, 1)))
+    st.write(w.pioinfo[0] + fh * IOINFO_SIZE, entry)
+    f = Sparse(FILEX)
     flag, size = rng.choices(((IOREAD, 0), (IOREAD | IOMYBUF, 0x200), (IOREAD | IOYOURBUF, 0x200),
                               (IOREAD | IOYOURBUF, 0x40), (IOREAD | IOYOURBUF, 0x13), (IOREAD | IONBF, 2)),
                              (2, 2, 1, 1, 2, 2))[0]
     a = lay.place(FILEX, 0)
     base = (a + S_CHARBUF if flag & IONBF else lay.place(size, 0)) if size else 0
-    if flag & IOYOURBUF:
-        st.write(base, rng.randbytes(size))
     for off, v in ((S_PTR, base), (S_CNT, 0), (S_BASE, base), (S_FLAG, flag), (S_FILE, fh), (S_BUFSIZ, size),
                    (S_TMPFNAME, 0)):
-        f[off:off + 4] = v.to_bytes(4, "little")
-    st.write(a, bytes(f))
+        f.pack_into("<I", off, v)
+    st.write(a, f)
     return a
 
 

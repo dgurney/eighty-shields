@@ -34,7 +34,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_queries, unit_queries
+from . import city_queries, harness, unit_queries
 
 M32 = 0xFFFFFFFF
 
@@ -150,16 +150,16 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # The airbases' list.
     items = []
     for _ in range(AIRBASES):
-        obj = bytearray(rng.randbytes(AIRBASE_SIZE))
+        obj = harness.Sparse(AIRBASE_SIZE)
         obj[AIRBASE_AIRLIFTED] = 0 if rng.random() < 0.7 else rng.randrange(1, 256)
-        items.append(0 if rng.random() < 0.1 else place(lay, st, bytes(obj)) + ITEM)
+        items.append(0 if rng.random() < 0.1 else place(lay, st, obj) + ITEM)
     w32(st, places["airbase_list"] + 4, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
     w32(st, places["airbase_list"] + 0x10, AIRBASES - 1 if rng.random() < 0.9 else rng.randrange(-1, AIRBASES))
 
     # The players.
+    unit_queries.player_ids(st, places)
     for k in range(PLAYERS):
         off = PLAYER_SIZE * k
-        w32(st, places["players_id"] + off, k)
         w32(st, places["players_city_count"] + off, rng.choice((0, 1, 2, 5, 9)))
         st.write(places["players_unknown_188"] + off, struct.pack("<h", rng.choice((0, 0, 1, 2, -1))))
         gold = rng.choice((0, 10, 100, 1000, 0x7FFFFFFF)) if rng.random() < 0.95 else rng.getrandbits(32)
@@ -219,7 +219,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "command-list":
         n = [0, 1, 4][edge] if edge is not None else rng.choice((0, 1, 2, 3, 6))
         ints = [rng.randrange(8) for _ in range(n)]
-        at = place(lay, st, rng.randbytes(0x18))
+        at = lay.place(0x18, 0)
         int_list(rng, lay, st, at, ints)
         ctx["list"] = ints
         return at

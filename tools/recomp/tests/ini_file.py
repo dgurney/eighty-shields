@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import random
 
+from .harness import Sparse
+
 # The game's folder, which the tester's GetCurrentDirectoryA gives, as the
 # platform names it (platform/vfs.h).
 GAME_FOLDER = b"C:\\Civ3\\Conquests"
@@ -41,7 +43,7 @@ def value(rng: random.Random, lay, st, edge: int | None) -> int:
     if e in (3, 4):
         # Folder, '\' and name, without the NUL, of 0x1ff or 0x200 bytes.
         name = b"n" * (0x1fe + (e - 3) - base)
-    b = bytearray(rng.randbytes(SIZE))
+    b = Sparse(SIZE)
     b[4:8] = (0 if folder_null else string(rng, lay, st, folder)).to_bytes(4, "little")
     b[8:12] = (0 if e == 1 else string(rng, lay, st, name)).to_bytes(4, "little")
     section = b"" if e == 2 else rng.choice([b"Animations", b"s"])
@@ -49,5 +51,5 @@ def value(rng: random.Random, lay, st, edge: int | None) -> int:
     if rng.random() < 0.5:
         b[PATH] = 0
     a = lay.place(SIZE, rng.randrange(4))
-    st.write(a, bytes(b))
+    st.write(a, b)
     return a

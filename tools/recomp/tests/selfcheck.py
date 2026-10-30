@@ -34,7 +34,7 @@ from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
 from .gen_forms import game_release
 from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
-                      check_warnings, default_build_dir, hb)
+                      check_warnings, default_build_dir, hb, link_variants)
 from .known import FP_RANGE, M1, MEM, STATUS, Allow, Known, tols
 from .report import compared_nothing, parse
 from .values import dbits
@@ -1396,7 +1396,7 @@ def check_override_bugs(b: Build, game: str) -> int:
         b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' + fallbacks + "\n" +
                            "\n\n".join(code for _, _, code, _ in planted) + "\n")
         groups = {group(name) for name, *_ in planted}
-        tests = [t for t in all_tests if t.group in groups]
+        tests = link_variants([t for t in all_tests if t.group in groups])
         for k, t in enumerate(tests):
             t.tid = k
             # The differences the originals show too are no bug (sin's).

@@ -35,7 +35,7 @@ from __future__ import annotations
 import random
 
 from . import files, world
-from .harness import DATA, DATA_SIZE
+from .harness import DATA, DATA_SIZE, Sparse
 
 M32 = 0xFFFFFFFF
 TAGS = ("BLDG", "TECH", "CTZN", "GOVT", "RACE")
@@ -117,16 +117,17 @@ def government(rng: random.Random, lay, st, edge: int | None) -> int:
     return obj
 
 
-def government_bytes(rng: random.Random, lay, st, edge: int | None) -> bytes:
-    """The bytes of government()'s record, its relations placed."""
+def government_bytes(rng: random.Random, lay, st, edge: int | None) -> Sparse:
+    """The bytes of government()'s record that it sets, its relations
+    placed."""
     g = world.GOVERNMENT
-    data = world.random_object(rng, g)
+    data = Sparse(g.size)
     e = edge if edge is not None else rng.choices(range(RECORD_EDGES), (1, 3, 1))[0]
     n = rng.randrange(1, 5)
     g.set(data, "relations", 0 if e == 0 else names(rng, lay, st, n, world.GOVERNMENT_RELATION))
     g.set(data, "relation_count", 0 if e == 0 and rng.random() < 0.9 else n)
     g.set(data, "relations_borrowed", int(e == 2))
-    return bytes(data)
+    return data
 
 
 def civilization(rng: random.Random, lay, st, edge: int | None, vtable: int | None = None) -> int:
@@ -138,10 +139,11 @@ def civilization(rng: random.Random, lay, st, edge: int | None, vtable: int | No
     return obj
 
 
-def civilization_bytes(rng: random.Random, lay, st, edge: int | None, vtable: int | None = None) -> bytes:
-    """The bytes of civilization()'s record, its lists placed."""
+def civilization_bytes(rng: random.Random, lay, st, edge: int | None, vtable: int | None = None) -> Sparse:
+    """The bytes of civilization()'s record that it sets, its lists
+    placed."""
     c = world.CIVILIZATION
-    data = world.random_object(rng, c)
+    data = Sparse(c.size)
     for names_field, borrowed, counted, size in world.CIVILIZATION_LISTS:
         e = edge if edge is not None else rng.choices(range(RECORD_EDGES), (1, 3, 1))[0]
         n = rng.randrange(1, 4)
@@ -152,7 +154,7 @@ def civilization_bytes(rng: random.Random, lay, st, edge: int | None, vtable: in
     c.set(data, "aggression", rng.choice((-3, -2, 0, 1, 2, 3, rng.getrandbits(32))))
     if vtable is not None:
         c.set(data, "vtable", vtable)
-    return bytes(data)
+    return data
 
 
 def flavor(rng: random.Random, lay, st) -> bytes:
@@ -193,8 +195,9 @@ def flavors(rng: random.Random, lay, st, edge: int | None, as_read: bool = False
         st.write(first, b"".join(flavor(rng, lay, st) for _ in range(max(capacity, 1))))
         last, end = first + FLAVOR_SIZE * size, first + FLAVOR_SIZE * capacity
     obj = lay.place(0x1C, 0)
-    st.write(obj, d(rng.getrandbits(32)) + d(1 if rng.random() < 0.9 else dword(rng)) + d(count_) +
-             bytes([rng.getrandbits(8)]) + rng.randbytes(3) + d(first) + d(last) + d(end))
+    # The vtable and the vector's allocator byte the driver's fill.
+    st.write(obj + 4, d(1 if rng.random() < 0.9 else dword(rng)) + d(count_))
+    st.write(obj + 0x10, d(first) + d(last) + d(end))
     return obj
 
 
@@ -206,19 +209,22 @@ def scenario(rng: random.Random, lay, st, tag: str, edge: int | None, vtable: in
     count_ = old if rng.random() < 0.9 else rng.choice((0, M32))
     if old == 0:
         array = 0
-    elif tag in ("GOVT", "RACE"):
+    elif tag == "GOVT":
         # After the array's count; a government's deleting destructor is a
-        # callback, a civilization's the record's own destructor.
-        if tag == "GOVT":
-            body = d(vtable) + rng.randbytes(0x1C)
-        else:
-            body = b"".join(record_bytes(rng, lay, st) for _ in range(old))
-        block = lay.place(4 + len(body), 0)
-        st.write(block, d(old) + body)
+        # callback.
+        block = lay.place(4 + 0x20, 0)
+        st.write(block, d(old) + d(vtable))
+        array = block + 4
+    elif tag == "RACE":
+        # A civilization's deleting destructor is the record's own.
+        size = world.CIVILIZATION.size
+        block = lay.place(4 + old * size, 0)
+        st.write(block, d(old))
+        for k in range(old):
+            st.write(block + 4 + k * size, record_bytes(rng, lay, st))
         array = block + 4
     else:
         array = lay.place(0x20, 0)
-        st.write(array, rng.randbytes(0x20))
     major, minor = VERSIONS[edge] if edge is not None else \
         rng.choice(VERSIONS) if rng.random() < 0.6 else (rng.randrange(13), rng.randrange(100))
     for _ in range(10000):
@@ -229,21 +235,22 @@ def scenario(rng: random.Random, lay, st, tag: str, edge: int | None, vtable: in
     else:
         raise RuntimeError("no room in the data region for the scenario's fields")
     lay.used += spans
-    window = bytearray(rng.randbytes(WINDOW[1] - WINDOW[0]))
+    window = Sparse(WINDOW[1] - WINDOW[0])
     for off, v in ((COUNT[tag], count_), (VERSION_MAJOR, major), (VERSION_MINOR, minor)):
         window[off - WINDOW[0]:off - WINDOW[0] + 4] = d(v)
-    st.write(this + WINDOW[0], bytes(window))
+    st.write(this + WINDOW[0], window)
     st.write(this + ARRAY[tag], d(array))
     return this
 
 
-def record_bytes(rng: random.Random, lay, st) -> bytes:
-    """A civilization of an old array, whose destructor frees its lists."""
+def record_bytes(rng: random.Random, lay, st) -> Sparse:
+    """A civilization of an old array, whose destructor frees its lists:
+    the bytes it sets."""
     c = world.CIVILIZATION
-    data = world.random_object(rng, c)
+    data = Sparse(c.size)
     for names_field, borrowed, _, _ in world.CIVILIZATION_LISTS:
         c.set(data, borrowed, rng.choice((0, 1)))
-    return bytes(data)
+    return data
 
 
 def fields(rng: random.Random, tag: str, case: int, assigned: bool = False) -> list[bytes]:

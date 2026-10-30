@@ -473,8 +473,8 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     w32(W_LOCAL_JGL, JGL_PAL if case.local_jgl else 0)
     w32(W_DELEGATE, DELEGATE_AT if case.delegate else 0, case.create, case.pitch_extra)
     # The engine's surfaces as their constructor leaves them, but for their
-    # jgl surface and what the case says; the one for the constructor of
-    # random bytes.
+    # jgl surface and what the case says; the one for the constructor (at
+    # SURF_B) of random bytes, the driver's fill's.
     for at, jgl in ((SURF_AT, JGL_SURF), (SURF_NONE, 0)):
         fields = bytearray(SURFACE_SIZE)
         struct.pack_into("<IIII", fields, 0, VT_SURF, jgl, case.jgl_flags, 0)
@@ -487,7 +487,6 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
             struct.pack_into("<i", fields, 0x114 + 4 * k, -2)
             struct.pack_into("<I", fields, 0x1b4 + 4 * k, case.blocks.get(k, 0))
         st.write(at, bytes(fields))
-    st.write(SURF_B, rng.randbytes(SURFACE_SIZE))
     width, height, bits = case.surface
     clip = case.clip or (0, 0, width, height)
     w32(JGL_SURF, VT_JGL, PIX, width, height, width + case.pitch_extra, bits, case.rgb565, *clip,
@@ -497,7 +496,6 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     w32(JGL_PAL, VT_JGLPAL, LUTS, LUTS + 0x200)
     w32(JGL_OBJECT, VT_JGL_OBJECT)
     w32(DELEGATE_AT, VT_DELEGATE)
-    st.write(LUTS, rng.randbytes(0x400))
     for name, (_, slot, vtable) in guests().items():
         w32(vtable + slot, entries[name])
     for k in range(POOL_COUNT):
@@ -793,9 +791,9 @@ def read_cases(rng: random.Random) -> list[tuple[str, Case]]:
     return cases
 
 
-def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prepare, data_places, check_places,
-              copies: dict[int, Snippet], relocated, places: dict[str, int], hand_written: dict[str, str], guest,
-              corpus: list[str], data_dir: str, keeps: dict) -> list[Test]:
+def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prepare, copies: dict[int, Snippet],
+              relocated, places: dict[str, int], hand_written: dict[str, str], guest, corpus: list[str],
+              data_dir: str, keeps: dict) -> list[Test]:
     """The PCX decoders' and the engine surface's tests, of the hand-written
     functions and of the recompiled ones, if overrides.toml lists them for this test: `entries`
     are the entries of overrides.toml's functions, `places` the game
@@ -820,14 +818,8 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     init = {}
     for f in copied:
         init.update(infos[f][4])
-    refs = {places[n]: 4 for n in ("default_palette", "screen_bits", "jgl", "surface_creating", "pcx_list_palette",
-                                   "default_font", "surface_markup")}
-    refs[places["palette_list"]] = 0x20
-    for n in ("search_path_folder", "search_path_base", "search_path_last"):
-        refs[places[n]] = 0x100
     # The reader's extension, whose address Steam's takes as an immediate,
     # with its bytes.
-    refs[places["str_pcx"]] = 5
     init[relocated(places["str_pcx"])] = img.read(places["str_pcx"], 5)
     # GOG's add of the palette list's template takes its vbtables' addresses
     # as immediates and reads the virtual base's offset through them, as the
@@ -839,9 +831,6 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
             for ins in b.insns:
                 for a in data_refs(img, ins.i)[1]:
                     init[relocated(a)] = img.read(a, 8)
-                    refs[a] = max(refs.get(a, 1), 8)
-    data_places(copied, refs)
-    check_places("the pcx test", refs, relocated)
     at = {n: relocated(a) for n, a in places.items()}
     from .gen_overrides import import_slots, root_copy
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}

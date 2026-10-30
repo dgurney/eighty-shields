@@ -39,10 +39,10 @@ The kinds but the first need it first among the arguments (ecx)."""
 from __future__ import annotations
 
 import random
-import struct
 
 from . import map_generation as gen
 from . import world as objects
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -112,7 +112,7 @@ def terrain_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict
     for i in range(count):
         y = i // (width >> 1)
         x = 2 * (i % (width >> 1)) + (y & 1)
-        data = objects.random_object(rng, objects.TILE)
+        data = Sparse(objects.TILE.size)
         objects.TILE.set(data, "vtable", vtable)
         high = ((x * phase[0] + y * phase[1]) % 6.3) / 6.3 < land_share if rng.random() < 0.9 else \
             rng.random() < 0.5
@@ -126,7 +126,7 @@ def terrain_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict
         objects.TILE.set(data, "landmass", landmass)
         data[TILE_RESOURCE:TILE_RESOURCE + 4] = ((-1 if rng.random() < 0.8 else rng.randrange(8)) & M32) \
             .to_bytes(4, "little")
-        tiles.append(gen.place(lay, st, bytes(data)))
+        tiles.append(gen.place(lay, st, data))
         places.append((x, y))
         if high:
             land.append((x, y))
@@ -134,23 +134,23 @@ def terrain_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict
 
     # The landmasses' records, as many as the map's landmasses mostly.
     continents = 4 if rng.random() < 0.85 else rng.randrange(1, 7)
-    records = bytearray(rng.randbytes(gen.CONTINENT_SIZE * 7))
+    records = Sparse(gen.CONTINENT_SIZE * 7)
     for k in range(7):
-        struct.pack_into("<ii", records, gen.CONTINENT_SIZE * k + gen.CONTINENT_IS_LAND, int(k > 0),
-                         rng.randrange(1, 30))
-    continents_at = gen.place(lay, st, bytes(records))
+        records.pack_into("<ii", gen.CONTINENT_SIZE * k + gen.CONTINENT_IS_LAND, int(k > 0), rng.randrange(1, 30))
+    continents_at = gen.place(lay, st, records)
 
     # The regions' words, with room around them.
-    per_landmass = rng.randbytes(SLACK) + b"".join(
-        (rng.randrange(6) if rng.random() < 0.8 else rng.getrandbits(16)).to_bytes(2, "little") for _ in range(8)) + \
-        rng.randbytes(SLACK)
-    landmass_regions = gen.place(lay, st, per_landmass) + SLACK
+    per_landmass = b"".join(
+        (rng.randrange(6) if rng.random() < 0.8 else rng.getrandbits(16)).to_bytes(2, "little") for _ in range(8))
+    landmass_regions = lay.place(len(per_landmass) + 2 * SLACK, 0) + SLACK
+    st.write(landmass_regions, per_landmass)
     if rng.random() < 0.5:
         regions = [0xFFFF] * count
     else:
         regions = [rng.choice((0xFFFF, 0xFFFF, 0, 1, 2, 3)) for _ in range(count)]
-    per_tile = rng.randbytes(SLACK) + b"".join(r.to_bytes(2, "little") for r in regions) + rng.randbytes(SLACK)
-    tile_regions = gen.place(lay, st, per_tile) + SLACK
+    per_tile = b"".join(r.to_bytes(2, "little") for r in regions)
+    tile_regions = lay.place(len(per_tile) + 2 * SLACK, 0) + SLACK
+    st.write(tile_regions, per_tile)
 
     words = [rng.getrandbits(32) for _ in range(gen.MAP_SLOTS)]
     for slot, name in MAP_COPIED.items():
@@ -159,27 +159,27 @@ def terrain_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict
         words[slot // 4] = guests[name].entry
     own = gen.place(lay, st, b"".join(w.to_bytes(4, "little") for w in words))
 
-    data = bytearray(rng.randbytes(gen.MAP_BYTES))
-    struct.pack_into("<I", data, 0, own)
-    struct.pack_into("<i", data, MAP_FINAL_AGE, age)
-    struct.pack_into("<i", data, MAP_FINAL_TEMPERATURE, temperature)
-    struct.pack_into("<i", data, MAP_FINAL_ARIDITY, aridity)
-    struct.pack_into("<II", data, MAP_LANDMASS_REGIONS, landmass_regions, tile_regions)
-    struct.pack_into("<H", data, gen.MAP_TILE_COUNT, count)
-    struct.pack_into("<I", data, gen.MAP_TILES, array)
-    struct.pack_into("<i", data, gen.MAP_HEIGHT, height)
-    struct.pack_into("<i", data, gen.MAP_WIDTH, width)
-    struct.pack_into("<I", data, gen.MAP_SEED, 0 if rng.random() < 0.05 else rng.getrandbits(32))
-    struct.pack_into("<I", data, gen.MAP_WRAP, wrap | rng.choice((0, 4)))
-    struct.pack_into("<I", data, gen.MAP_CONTINENTS, continents_at)
-    struct.pack_into("<ii", data, gen.MAP_LOW, 0, continents - 1)
-    struct.pack_into("<H", data, gen.MAP_COUNT, 0)
+    data = Sparse(gen.MAP_BYTES)
+    data.pack_into("<I", 0, own)
+    data.pack_into("<i", MAP_FINAL_AGE, age)
+    data.pack_into("<i", MAP_FINAL_TEMPERATURE, temperature)
+    data.pack_into("<i", MAP_FINAL_ARIDITY, aridity)
+    data.pack_into("<II", MAP_LANDMASS_REGIONS, landmass_regions, tile_regions)
+    data.pack_into("<H", gen.MAP_TILE_COUNT, count)
+    data.pack_into("<I", gen.MAP_TILES, array)
+    data.pack_into("<i", gen.MAP_HEIGHT, height)
+    data.pack_into("<i", gen.MAP_WIDTH, width)
+    data.pack_into("<I", gen.MAP_SEED, 0 if rng.random() < 0.05 else rng.getrandbits(32))
+    data.pack_into("<I", gen.MAP_WRAP, wrap | rng.choice((0, 4)))
+    data.pack_into("<I", gen.MAP_CONTINENTS, continents_at)
+    data.pack_into("<ii", gen.MAP_LOW, 0, continents - 1)
+    data.pack_into("<H", gen.MAP_COUNT, 0)
     # The steps' blocks of operator new are unchecked: the game would crash
     # where one failed.
     ctx["allocations-hold"] = True
     ctx["terrain"] = {"width": width, "height": height, "places": places, "land": land, "count": count,
                       "place": None}
-    return gen.place(lay, st, bytes(data))
+    return gen.place(lay, st, data)
 
 
 def coordinate(rng: random.Random, m: dict, base: str, edge: int | None) -> int:
@@ -219,4 +219,6 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         data = bytes(n) if edge == 0 else bytes(rng.random() < 0.3 for _ in range(n))
     else:
         data = bytes(n) if rng.random() < 0.7 else bytes(rng.random() < 0.2 for _ in range(n))
-    return gen.place(lay, st, data + rng.randbytes(8))
+    a = lay.place(n + 8, 0)
+    st.write(a, data)
+    return a

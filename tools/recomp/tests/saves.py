@@ -48,6 +48,7 @@ import random
 import struct
 
 from . import files
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -219,19 +220,22 @@ def named(rng: random.Random, lay, st, w: files.World, s) -> int:
 
 def temp(rng: random.Random, lay, st, w: files.World, edge: int | None) -> int:
     e = edge if edge is not None else rng.choices(range(5), (6, 2, 2, 1, 1))[0]
-    data = bytearray(TEMP_SIZE)
+    # A name and zeros after it, or the driver's fill's random bytes.
+    data = Sparse(TEMP_SIZE)
     if e == 1:
-        data[1:] = rng.randbytes(TEMP_SIZE - 1)
+        data[0] = 0
     elif e >= 2:
         held = files_of(w)
         dirs = [i for i, (_, attr, _) in enumerate(w.files) if attr & files.ATTR_DIRECTORY]
         s = w.files[rng.choice(held)][0] if e == 2 and held else \
             w.files[rng.choice(dirs)][0] if e == 4 and dirs else b"save3.tmp"
-        data[:len(s)] = s
-        if rng.random() < 0.5:
-            data[len(s) + 1:] = rng.randbytes(TEMP_SIZE - len(s) - 1)
+        data[:len(s) + 1] = s + b"\0"
+        if rng.random() >= 0.5:
+            data[len(s) + 1:] = bytes(TEMP_SIZE - len(s) - 1)
+    else:
+        data[:] = bytes(TEMP_SIZE)
     a = lay.place(TEMP_SIZE, 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     return a
 
 
@@ -256,21 +260,17 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         a = lay.place(4, 0)
         st.write(a, n.to_bytes(4, "little"))
         return a
+    # The vtables' other slots and the popup's other bytes are the driver's
+    # fill.
     if base == "saves-vtable":
-        words = [rng.getrandbits(32) for _ in range(DATAIO_SLOTS)]
-        words[RECORD_SIZE // 4] = guests["thiscall0"]
         vtable = lay.place(4 * DATAIO_SLOTS, 0)
-        st.write(vtable, b"".join(struct.pack("<I", x) for x in words))
+        st.write(vtable + RECORD_SIZE, struct.pack("<I", guests["thiscall0"]))
         return vtable
     if base == "saves-popup":
-        popup = bytearray(rng.randbytes(POPUP_SIZE))
-        words = [rng.getrandbits(32) for _ in range(POPUP_SLOTS)]
-        words[POPUP_TEXT // 4] = guests["thiscall6"]
         vtable = lay.place(4 * POPUP_SLOTS, 0)
-        st.write(vtable, b"".join(struct.pack("<I", x) for x in words))
-        struct.pack_into("<I", popup, 0, vtable)
+        st.write(vtable + POPUP_TEXT, struct.pack("<I", guests["thiscall6"]))
         at = lay.place(POPUP_SIZE, 0)
-        st.write(at, bytes(popup))
+        st.write(at, struct.pack("<I", vtable))
         from .gen_overrides import POPUP_FORM
         st.write(POPUP_FORM, at.to_bytes(4, "little"))
         return rng.getrandbits(32)

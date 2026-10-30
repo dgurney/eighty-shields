@@ -48,7 +48,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import unit_queries
+from . import harness, unit_queries
 
 M32 = 0xFFFFFFFF
 
@@ -110,9 +110,10 @@ FIRST = ("city-world", "city-world-units", "city-at-x", "city-bitmap")
 # civilizations' has_trait of a units' world.
 GUESTS = {"city-world": (("hash_key_index", None),), "city-at-x": (("hash_key_index", None),),
           "city-world-units": (("hash_key_index", None), ("thiscall1", None))}
-# The bitmap's room before it and its bytes with those a bit index of 0x800
-# reaches.
-BITMAP_BEFORE, BITMAP_ROOM = 0x40, 0x140
+# The bitmap's room before it, its bytes with those a bit index of 0x800
+# reaches, and its own 256 bits, which the state draws (the room is the
+# driver's fill).
+BITMAP_BEFORE, BITMAP_ROOM, BITMAP_BYTES = 0x40, 0x140, 0x20
 
 
 def w32(st, a: int, v: int):
@@ -136,10 +137,10 @@ def small(rng: random.Random, n: int) -> int:
     return rng.randrange(n) if n and r < 0.75 else M32 if r < 0.9 else n if r < 0.95 else rng.getrandbits(32)
 
 
-def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool) -> bytes:
+def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool) -> harness.Sparse:
     """n BLDG records of random bytes but for the fields the queries read;
     `plain` ones need nothing but their resources on the city's tiles."""
-    data = bytearray(rng.randbytes(BUILDING_SIZE * max(n, 1)))
+    data = harness.Sparse(BUILDING_SIZE * max(n, 1))
     for i in range(n):
         at = BUILDING_SIZE * i
         values = {"doubles_happiness_of": rng.randrange(-1, max(n, 1)),
@@ -152,23 +153,23 @@ def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool) -
                   "flags": few(rng, FLAGS, 0.25), "characteristics": few(rng, CHARACTERISTICS, 0.25),
                   "small_wonder_flags": few(rng, SMALL_WONDER_FLAGS, 0.3), "wonder_flags": few(rng, WONDER_FLAGS, 0.4)}
         for field, v in values.items():
-            struct.pack_into("<I", data, at + BUILDING[field], v & M32)
+            data.pack_into("<I", at + BUILDING[field], v & M32)
         for k in range(2):
             r = M32 if rng.random() < 0.5 else rng.randrange(goods) if goods and rng.random() < 0.9 else goods
-            struct.pack_into("<I", data, at + BUILDING["required_resources"] + 4 * k, r & M32)
+            data.pack_into("<I", at + BUILDING["required_resources"] + 4 * k, r & M32)
         if plain:
             for field, v in (("required_building", M32), ("bombard_defence", 0), ("required_government", M32),
                              ("obsolete_by", M32), ("flags", 1 << 31), ("characteristics", 0),
                              ("small_wonder_flags", 0)):
-                struct.pack_into("<I", data, at + BUILDING[field], v & M32)
-    return bytes(data)
+                data.pack_into("<I", at + BUILDING[field], v & M32)
+    return data
 
 
-def unit_types(rng: random.Random, n: int, goods: int) -> bytes:
+def unit_types(rng: random.Random, n: int, goods: int) -> harness.Sparse:
     """n PRTO records: upgrades to later ones (so that the recursion over
     them ends), resources, abilities, classes and population costs, the
     rest random."""
-    data = bytearray(rng.randbytes(TYPE_SIZE * n))
+    data = harness.Sparse(TYPE_SIZE * n)
     for i in range(n):
         at = TYPE_SIZE * i
         later = list(range(i + 1, n))
@@ -177,11 +178,11 @@ def unit_types(rng: random.Random, n: int, goods: int) -> bytes:
                   "unit_class": rng.choice((0, 0, 1, 1, 2)) if rng.random() < 0.95 else rng.getrandbits(32),
                   "population_cost": rng.choice((0, 0, 0, 1, 2))}
         for field, v in values.items():
-            struct.pack_into("<I", data, at + TYPE[field], v & M32)
+            data.pack_into("<I", at + TYPE[field], v & M32)
         for k in range(3):
             r = M32 if rng.random() < 0.6 else rng.randrange(goods) if goods and rng.random() < 0.9 else goods
-            struct.pack_into("<I", data, at + TYPE["required_resources"] + 4 * k, r & M32)
-    return bytes(data)
+            data.pack_into("<I", at + TYPE["required_resources"] + 4 * k, r & M32)
+    return data
 
 
 def hash_table(rng: random.Random, lay, st, kind: str, n: int, vtable: int) -> bytes:
@@ -207,20 +208,20 @@ def hash_table(rng: random.Random, lay, st, kind: str, n: int, vtable: int) -> b
     return struct.pack("<IIiiI", vtable, buckets, rng.randrange(count + 1), count, count - 1)
 
 
-def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int, n: int, goods: int) -> bytearray:
+def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int, n: int, goods: int) -> harness.Sparse:
     """A city of random bytes but for the fields the queries read: its
     improvements a few of the n buildings, its resources a few of the GOODs'
     and its size around the city levels' (3 to 12)."""
-    data = bytearray(rng.randbytes(CITY_SIZE))
+    data = harness.Sparse(CITY_SIZE)
     values = {"id": cid, "x": x, "y": y, "owner": owner, "status": rng.getrandbits(32),
               "shields": rng.choice((0, 1, 2, 10)),
               "resources": sum(1 << g for g in range(min(goods, 32)) if rng.random() < 0.4),
               "size": rng.choice((1, 3, 4, 7, 8, 12, 13)) if rng.random() < 0.95 else rng.getrandbits(32)}
     for field, v in values.items():
         off, fmt = CITY[field]
-        struct.pack_into(fmt, data, off, v if fmt == "<i" else v & {"B": 0xFF, "<H": 0xFFFF}.get(fmt, M32))
+        data.pack_into(fmt, off, v if fmt == "<i" else v & {"B": 0xFF, "<H": 0xFFFF}.get(fmt, M32))
     for k in range(12):
-        struct.pack_into("<i", data, CITY_YIELDS + 4 * k, rng.randrange(-2, 40) if rng.random() < 0.95 else
+        data.pack_into("<i", CITY_YIELDS + 4 * k, rng.randrange(-2, 40) if rng.random() < 0.95 else
                          rng.randrange(-0x80000000, 0x80000000))
     bits = bytearray(rng.randbytes(32)) if rng.random() < 0.1 else bytearray(32)
     for b in range(n):
@@ -282,7 +283,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for cid in range(count):
         x, y = (cx, cy) if cid == own else (rng.randrange(w), rng.randrange(h))
         owner = rng.randrange(PLAYERS)
-        addresses.append(place(lay, st, bytes(city_object(rng, cid, x, y, owner, n, goods))))
+        addresses.append(place(lay, st, city_object(rng, cid, x, y, owner, n, goods)))
         owners.append(owner)
         if 0 <= x < w and 0 <= y < h:
             t = unit_queries.tile_of(m, x, y)
@@ -309,21 +310,24 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         w32(st, places["scenario_city_level_max_size"] + 4 * k, v)
         w32(st, places["scenario_city_level_defence_bonus"] + 4 * k, rng.choice((0, 50, 100)))
     w32(st, places["scenario_fortress_defence_bonus"], rng.choice((0, 50, 100)))
-    continents = b"".join(rng.randbytes(CONTINENT_TILES) + rng.choice((1, 20, 21, 300)).to_bytes(4, "little")
-                          for _ in range(CONTINENTS))
-    w32(st, places["map_continents"], place(lay, st, continents))
+    continents = lay.place(CONTINENT_SIZE * CONTINENTS, 0)
+    for i in range(CONTINENTS):
+        w32(st, continents + CONTINENT_SIZE * i + CONTINENT_TILES, rng.choice((1, 20, 21, 300)))
+    w32(st, places["map_continents"], continents)
     game = places["game"]
     w32(st, game + GAME_KNOWN, place(lay, st, rng.randbytes(4 * KNOWN)))
     w32(st, game + GAME_WONDER_CITIES, place(lay, st, unit_queries.city_ids(rng, n)))
-    w32(st, game + GAME_PLAYER_BITS, rng.getrandbits(32) | 1 << city_owner if rng.random() < 0.7 else
-        rng.getrandbits(32))
+    # The players in the game: of the first, which the world sets up, as
+    # the game's are; the city's owner mostly among them.
+    w32(st, game + GAME_PLAYER_BITS, rng.getrandbits(PLAYERS) | 1 << city_owner if rng.random() < 0.7 else
+        rng.getrandbits(PLAYERS))
     w32(st, game + GAME_TURN, rng.randrange(100))
 
     # The first players.
     slots = [guests["hash_key_index"].entry if k == 6 else rng.getrandbits(32) for k in range(7)]
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
+    unit_queries.player_ids(st, places)
     for k in range(PLAYERS):
-        set_player(st, places, k, "id", k)
         government = rng.randrange(4)
         set_player(st, places, k, "government", government)
         if k == city_owner:
@@ -348,7 +352,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base in ("city-world", "city-world-units"):
         return make_world(rng, lay, st, places, guests, ctx, edge, base == "city-world-units")
     if base == "city-bitmap":
-        a = place(lay, st, rng.randbytes(BITMAP_BEFORE + BITMAP_ROOM)) + BITMAP_BEFORE
+        a = lay.place(BITMAP_BEFORE + BITMAP_ROOM, 0) + BITMAP_BEFORE
+        st.write(a, rng.randbytes(BITMAP_BYTES))
         ctx["city-bitmap"] = a
         return a
     if base == "city-bit":

@@ -84,6 +84,7 @@ import struct
 import zlib
 
 from . import biq, files, rules, sections
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -402,7 +403,8 @@ def put_file(rng: random.Random, lay, st, w: files.World, i: int, name: bytes, d
     if len(data) > cap or not at:
         cap = len(data) + rng.choice((0, 0x10))
         at = lay.place(len(data) + 0x10, 0)
-    st.write(at, data + rng.randbytes(min(0x10, cap - len(data)) if cap > len(data) else 0))
+    if data:
+        st.write(at, data)
     rec = bytearray(files.FILE_SIZE)
     rec[files.F_NAME:files.F_NAME + files.NAME_MAX] = name.ljust(files.NAME_MAX, b"\0")
     for off, v in ((files.F_ATTR, files.ATTR_ARCHIVE), (files.F_SIZE, len(data)), (files.F_DATA, at),
@@ -428,7 +430,7 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
     loaded_kind = kind if rng.random() < 0.5 else rng.choice((0, 1, 2))
     st.write(obj + RULES_KIND, bytes([kind, loaded_kind, rng.choice((0, 1, 1))]))
     rules_name = rng.choice(RULES_FILES)
-    st.write(obj + RULES_FILE, rules_name + b"\0" + rng.randbytes(3))
+    st.write(obj + RULES_FILE, rules_name + b"\0")
     st.write(obj + FIRST_HUMAN_PLAYER, d(rng.choice((-1, 0, 1, 2, 3))))
     st.write(obj + SECTIONS_LOADED, b"".join(d(rng.choice((0, M32, rng.getrandbits(32)))) for _ in range(5)))
     ctx["biqfile"] = {"version": (major, minor), "rules-file": rules_name}
@@ -440,7 +442,8 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
     or negative (each WRITTEN_COUNTS[edge] in the edge states), its arrays
     as many records of random bytes (WRITTEN), with
     their own arrays and lists where they have them, the RULE and GAME objects' arrays of a few elements or none, FLAV's
-    object, and the first human player one of the LEAD records, or -1."""
+    object, the first human player one of the LEAD records, or -1, and the
+    default rules' kinds and whether the last load worked."""
     # The arrays that sections.py's scenario places are replaced below: their
     # room is given back.
     mark = len(lay.used)
@@ -456,26 +459,32 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
         st.write(obj + at, d(n))
         records = n if n < 0x80000000 else 0
         if at in WRITTEN_RECORDS and records:
-            data = b"".join(WRITTEN_RECORDS[at](rng, lay, st) for _ in range(records))
-            a = lay.place(len(data), 0)
-            st.write(a, data)
+            a = lay.place(records * size, 0)
+            for k in range(records):
+                st.write(a + k * size, WRITTEN_RECORDS[at](rng, lay, st))
         else:
-            a = sections.array(rng, lay, st, records, size)
+            a = sections.array(lay, st, records, size)
         st.write(obj + array, d(a))
     # The RULE object's arrays, as section-object:rules has them.
     for ptr, cnt, elem in sections.OBJECTS["rules"][1]:
         n = rng.randrange(4)
-        a = sections.array(rng, lay, st, n, elem) if n and rng.random() < 0.9 else 0
+        a = sections.array(lay, st, n, elem) if n and rng.random() < 0.9 else 0
         st.write(obj + RULES_OBJECT + ptr, d(a))
         st.write(obj + RULES_OBJECT + cnt, d(n))
     # The GAME object's two arrays of its one count, as section-object:game
-    # has them.
-    st.write(obj + GAME_OBJECT, sections.record_object_bytes(rng, lay, st, "game", None)[:0x14])
+    # has them (the fields it sets).
+    st.write(obj + GAME_OBJECT, sections.record_object_bytes(rng, lay, st, "game", None))
     # FLAV's vector as many as its count, as the game's always is: the
     # write's insert copies an allocator byte from below the writer's frame,
     # which differs from the original's, and which nothing reads.
     st.write(obj + FLAVORS, d(biq.flavors(rng, lay, st, None, as_read=True)))
     st.write(obj + FIRST_HUMAN_PLAYER, d(rng.choice((-1, 0, 1, 2, 0x80000000))))
+    # The default rules' kind, the kind the load sequence loaded last and
+    # whether that load worked, by which the save asks for the rules'
+    # sections (the default rules loaded last) or not.
+    kind = rng.choice((0, 1, 1, 2))
+    st.write(obj + RULES_KIND, bytes([kind, kind if rng.random() < 0.5 else rng.choice((0, 1, 2)),
+                                      rng.choice((0, 1, 1))]))
     return obj
 
 
@@ -560,10 +569,10 @@ def embedded(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
     size = EMBEDDED_SIZES[edge] if edge is not None else \
         rng.choice(EMBEDDED_SIZES) if rng.random() < 0.3 else rng.randrange(1, max(cap, 1) + 1)
     size = cap if size == "cap" else cap + 1 if size == "over" else size
-    data = bytearray(rng.randbytes(RECORD_END))
+    data = Sparse(RECORD_END)
     data[BIQ_SIZE:BIQ_SIZE + 4] = d(size)
     a = lay.place(len(data), 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     ctx.setdefault("biqfile", {})["embedded"] = size
     return a
 
@@ -573,7 +582,7 @@ def record_scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) ->
     default rules' kinds and whether the last load worked, and its folder
     and file; the edge states with the default rules loaded last, with
     other rules, or with none of its own."""
-    data = bytearray(rng.randbytes(RECORD_END))
+    data = Sparse(RECORD_END)
     data[8:12] = b"BIC " if rng.random() < 0.9 else rng.randbytes(4)
     kinds = [(1, 1, 1), (2, 1, 1), (0, 0, rng.getrandbits(1))][edge] if edge is not None else \
         (rng.choice((0, 1, 2)), rng.choice((0, 1, 2)), rng.getrandbits(1))
@@ -582,7 +591,7 @@ def record_scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) ->
     data[PATH:PATH + 0x104] = path.ljust(0x104, b"\0")
     data[FILE:FILE + 0x104] = (path + b"s.biq").ljust(0x104, b"\0")
     a = lay.place(len(data), 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     ctx.setdefault("biqfile", {})["record-path"] = path
     return a
 
@@ -596,17 +605,11 @@ def record_bytes_of(rng: random.Random, lay, st, edge: int | None, ctx: dict) ->
     path = ctx.get("biqfile", {}).get("record-path", b"")
     path = path.swapcase() if folder == "case" else rng.choice(PATHS_OF_RECORDS) + b"x\\" if folder == "other" else \
         path
-    block = bytearray(rng.randbytes(BLOCK))
-    block[4:4 + 0x104] = path.ljust(0x104, b"\0")
-    record = (b"BIC " if ours else rng.randbytes(4)) + d(size) + bytes(block) + rng.randbytes(0x20)
-    a = lay.place(len(record), 0)
-    st.write(a, record)
-    return a
-
-
-def buffer(rng: random.Random, lay, st, n: int) -> int:
-    a = lay.place(max(n, 1), 0)
-    st.write(a, rng.randbytes(max(n, 1)))
+    # The block random bytes but its folder, and the room after it, the
+    # driver's fill.
+    a = lay.place(8 + BLOCK + 0x20, 0)
+    st.write(a, (b"BIC " if ours else rng.randbytes(4)) + d(size))
+    st.write(a + 8 + 4, path.ljust(0x104, b"\0"))
     return a
 
 
@@ -625,11 +628,12 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
     if base == "biqfile-embedded":
         return embedded(rng, lay, st, edge, ctx)
     if base == "biqfile-data":
+        # Random bytes, the driver's fill, as are the copy's.
         size = ctx.get("biqfile", {}).get("embedded", 0)
-        return buffer(rng, lay, st, size if size <= files.BIG_FILE else 0x10)
+        return lay.place(max(size if size <= files.BIG_FILE else 0x10, 1), 0)
     if base == "biqfile-copy":
         cap = ctx.get("biqfile", {}).get("biqfile-out-name", 0)
-        return buffer(rng, lay, st, cap + 0x40)
+        return lay.place(cap + 0x40, 0)
     if base == "biqfile-record-scenario":
         return record_scenario(rng, lay, st, edge, ctx)
     if base == "biqfile-record":

@@ -10,8 +10,8 @@ Kinds (README.md, "overrides"):
   (scenario_list.constructed, nodes), with the name lists' vtable of
   copies (the global name_list_vtable's slist-vtable);
 - popup-choices: a popup's list of choices (popup_choices, ecx): random
-  bytes, its vbtable, whose third entry gives its virtual base inside it,
-  and its kind at 0x204: each kind that popup_add_choice tells apart and a
+  bytes, its vbtable, the class's (CHOICES_VBTABLE), whose third entry
+  gives its second virtual base inside it, and its kind at 0x204: each kind that popup_add_choice tells apart and a
   few that it takes none of;
 - popup-object: a popup (ecx) of random bytes, as its constructor finds
   the memory, whose list of choices has a vbtable as popup-choices', which
@@ -137,12 +137,17 @@ import random
 import struct
 
 from . import scenario_list
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 POPUP_SIZE = 0x2134
 TEXTS = 0x1418
 CHOICES = 0x1468
 CHOICES_SIZE = 0x880
+# The choices' list's vbtable, as its constructor sets it (0x0068eda8 /
+# 0x00671a9c): its virtual bases' offsets from the vbtable's place, +4.
+CHOICES_VBTABLE = (-4, 0x208, 0x780)
+CHOICES_FIRST, CHOICES_SECOND = (4 + v for v in CHOICES_VBTABLE[1:])
 # The kinds of the choices' list: its list box (2), the four of text lines,
 # and others, which take no choice.
 CHOICE_KINDS = (2, 1, 4, 8, 16, 0, 3, 17, 0x80000001)
@@ -196,62 +201,49 @@ def d(v: int) -> bytes:
     return struct.pack("<I", v & M32)
 
 
-def vbtable(rng: random.Random, lay, st, size: int) -> int:
-    """A vbtable of a class with its vbtable at +4 and a virtual base inside
-    its `size` bytes: its third entry, the one the code reads, the base's
-    offset from the vbtable's place."""
-    base = rng.randrange(0x40, size - 0x40, 4)
+def choices_vbtable(lay, st) -> int:
+    """The choices' list's vbtable (CHOICES_VBTABLE): a class's bases are
+    where its layout has them, and other bases' fields would overlap its
+    own."""
     t = lay.place(12, 0)
-    st.write(t, d(0) + d(rng.getrandbits(32)) + d(base - 4))
+    st.write(t, b"".join(d(v) for v in CHOICES_VBTABLE))
     return t
 
 
 def texts(rng: random.Random, lay, st, places: dict[str, int], edge: int | None) -> int:
-    obj = bytearray(rng.randbytes(TEXTS + scenario_list.LIST_SIZE))
     b = scenario_list.constructed(rng, places)
     n = [0, 1, 3][edge] if edge is not None else rng.choice((0, 1, 2, 3, 4))
     names = [bytes(rng.choice(b"abcXYZ ^") for _ in range(rng.randrange(1, 9))) for _ in range(n)]
     scenario_list.nodes(rng, lay, st, places, [(k, name, 0) for k, name in enumerate(names)], b)
-    obj[TEXTS:TEXTS + scenario_list.LIST_SIZE] = b
-    a = lay.place(len(obj), 0)
-    st.write(a, bytes(obj))
+    a = lay.place(TEXTS + scenario_list.LIST_SIZE, 0)
+    st.write(a + TEXTS, bytes(b))
     return a
 
 
 def choices(rng: random.Random, lay, st, edge: int | None) -> int:
-    size = 0x220
-    a = lay.place(size, 0)
-    obj = bytearray(rng.randbytes(size))
-    obj[4:8] = d(vbtable(rng, lay, st, size))
+    a = lay.place(CHOICES_SIZE, 0)
+    st.write(a + 4, d(choices_vbtable(lay, st)))
     kind = CHOICE_KINDS[edge] if edge is not None else rng.choice(CHOICE_KINDS)
-    obj[0x204:0x208] = d(kind)
-    st.write(a, bytes(obj))
+    st.write(a + 0x204, d(kind))
     return a
 
 
 def popup(rng: random.Random, lay, st) -> int:
     a = lay.place(POPUP_SIZE, 0)
-    obj = bytearray(rng.randbytes(POPUP_SIZE))
-    obj[CHOICES + 4:CHOICES + 8] = d(vbtable(rng, lay, st, CHOICES_SIZE))
-    st.write(a, bytes(obj))
+    st.write(a + CHOICES + 4, d(choices_vbtable(lay, st)))
     return a
 
 
 def menu(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int]) -> int:
     used, free = MENU_EDGES[edge] if edge is not None else (rng.choice((0, 1, 2, 3, 8, 40)), rng.random() < 0.95)
     a = lay.place(MENU_SIZE, 0)
-    obj = bytearray(rng.randbytes(MENU_SIZE))
-    vtable = lay.place(0x114, 0)
-    st.write(vtable, b"".join(d(guests["menu_run"] if 4 * k == 0x110 else guests["thiscall0"] if 4 * k == 0x10
-                                else rng.getrandbits(32)) for k in range(0x114 // 4)))
-    obj[0:4] = d(vtable)
+    obj = Sparse(MENU_SIZE)
+    obj[0:4] = d(vtable_of(lay, st, {0x10: "thiscall0", 0x110: "menu_run"}, guests))
     surface = 0
     if rng.random() < 0.9:
-        sv = lay.place(0xE0, 0)
-        st.write(sv, b"".join(d(guests["thiscall0"] if 4 * k in (0xD8, 0xDC) else rng.getrandbits(32))
-                              for k in range(0xE0 // 4)))
+        sv = vtable_of(lay, st, {0xD8: "thiscall0", 0xDC: "thiscall0"}, guests)
         surface = lay.place(8, 0)
-        st.write(surface, d(sv) + d(rng.getrandbits(32)))
+        st.write(surface, d(sv))
     obj[0x278:0x27C] = d(surface)
     obj[0x130:0x134] = d(0 if rng.random() < 0.5 else rng.getrandbits(32) | 1)
     obj[0x574:0x578] = d(rng.choice((0, 2, 0xFFFFFFFD, 0xFFFFFFFF)))
@@ -262,18 +254,19 @@ def menu(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int]) 
         at = MENU_ITEMS + MENU_ITEM_SIZE * k
         if k < used:
             item = d(texts[k % len(texts)]) + d(rng.choice((0, rng.getrandbits(32)))) + d(k + 1) \
-                + d(rng.choice((1, 3, 5, 7))) + rng.randbytes(12)
+                + d(rng.choice((1, 3, 5, 7)))
         else:
-            item = d(0) + rng.randbytes(4) + d(-1 if free and (k == used or rng.random() < 0.9) else k + 0x1000) \
-                + rng.randbytes(16)
-        obj[at:at + MENU_ITEM_SIZE] = item
+            # A random word between the text and the id, set so that they
+            # are one write.
+            item = d(0) + d(rng.getrandbits(32)) + d(-1 if free and (k == used or rng.random() < 0.9) else k + 0x1000)
+        obj[at:at + len(item)] = item
     obj[0x2184:0x2188] = d(used)
     obj[0x2188:0x218C] = d(rng.choice((0, 1, 40, 41, 300)))
     obj[0x218C:0x2190] = d(rng.choice((0, 8, 20)))
     obj[0x2194:0x2198] = d(rng.choice((used, 0, used + 1)))
     obj[0x2198:0x219C] = d(0 if rng.random() < 0.4 else rng.getrandbits(32) | 1)
     obj[0x219C] = rng.choice((0, 1))
-    st.write(a, bytes(obj))
+    st.write(a, obj)
     return a
 
 
@@ -287,11 +280,14 @@ def menu_text(rng: random.Random, lay, st, edge: int | None) -> int:
     return a
 
 
-def vtable_of(rng: random.Random, lay, st, slots: dict[int, str], guests: dict[str, int]) -> int:
-    """A vtable whose `slots` are those callbacks, random words elsewhere."""
-    n = max(slots) // 4 + 1
-    t = lay.place(4 * n, 0)
-    st.write(t, b"".join(d(guests[slots[4 * k]] if 4 * k in slots else rng.getrandbits(32)) for k in range(n)))
+def vtable_of(lay, st, slots: dict[int, str], guests: dict[str, int]) -> int:
+    """A vtable whose `slots` are those callbacks, the driver's random words
+    elsewhere."""
+    t = lay.place(max(slots) + 4, 0)
+    table = Sparse(max(slots) + 4)
+    for at, g in slots.items():
+        table[at:at + 4] = d(guests[g])
+    st.write(t, table)
     return t
 
 
@@ -303,11 +299,10 @@ def font(rng: random.Random, lay, st) -> int:
     the descent at +0x10 (the line height the ascent and descent, or the
     height where the ascent is negative)."""
     jgl_font = lay.place(0x24, 0)
-    st.write(jgl_font, rng.randbytes(0x24))
     ascent = rng.choice((rng.randrange(6, 34), -1))
     a = lay.place(0x14, 0)
-    st.write(a, d(rng.getrandbits(32)) + d(jgl_font if rng.random() < 0.9 else 0) + d(ascent)
-             + d(rng.randrange(6, 43)) + d(rng.randrange(1, 9)))
+    st.write(a + 4, d(jgl_font if rng.random() < 0.9 else 0) + d(ascent) + d(rng.randrange(6, 43))
+             + d(rng.randrange(1, 9)))
     return a
 
 
@@ -315,7 +310,7 @@ def sprite(rng: random.Random, lay, st) -> int:
     """A sprite, a picture of a popup or a button, as far as the interface
     reads it: its width at +0x18 and its height at +0x1c."""
     a = lay.place(0x20, 0)
-    st.write(a, rng.randbytes(0x18) + d(rng.randrange(1, 200)) + d(rng.randrange(1, 100)))
+    st.write(a + 0x18, d(rng.randrange(1, 200)) + d(rng.randrange(1, 100)))
     return a
 
 
@@ -326,14 +321,14 @@ def maybe(rng: random.Random, chance: float, make) -> int:
 
 def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], guests: dict[str, int]) -> int:
     a = lay.place(POPUP_SIZE, 0)
-    obj = bytearray(rng.randbytes(POPUP_SIZE))
-    obj[0:4] = d(vtable_of(rng, lay, st, SHOW_SLOTS, guests))
+    obj = Sparse(POPUP_SIZE)
+    obj[0:4] = d(vtable_of(lay, st, SHOW_SLOTS, guests))
     button_slots = {0x4: "thiscall1", 0x8: "thiscall0", 0x124: "thiscall0", 0x170: "thiscall0"}
     for at in (0x5DC, 0xCB0):
-        obj[at:at + 4] = d(vtable_of(rng, lay, st, button_slots, guests))
+        obj[at:at + 4] = d(vtable_of(lay, st, button_slots, guests))
         obj[at + 0x130:at + 0x134] = d(rng.choice((0, rng.getrandbits(32) | 1)))
     def jgl_surface() -> int:
-        sv = vtable_of(rng, lay, st, {0xD8: "thiscall0", 0xDC: "thiscall0"}, guests)
+        sv = vtable_of(lay, st, {0xD8: "thiscall0", 0xDC: "thiscall0"}, guests)
         surface = lay.place(8, 0)
         st.write(surface, d(sv) + d(0))
         return surface if rng.random() < 0.9 else 0
@@ -342,7 +337,7 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
     obj[0x0A0:0x0A4] = d(rng.choice((0, 2, rng.getrandbits(32))))
     if rng.random() < 0.3:
         owner = lay.place(0x20, 0)
-        st.write(owner, d(vtable_of(rng, lay, st, {0x110: "thiscall3"}, guests)) + rng.randbytes(0x1C))
+        st.write(owner, d(vtable_of(lay, st, {0x110: "thiscall3"}, guests)))
     else:
         owner = 0
     obj[0x590:0x594] = d(owner)
@@ -352,16 +347,14 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
         frame = a
     else:
         frame = lay.place(0x274 + 0x2B8, 0)
-        f = bytearray(rng.randbytes(0x274 + 0x2B8))
-        f[0x278:0x27C] = d(jgl_surface())
-        f[0x0A0:0x0A4] = d(rng.choice((0, 2)))
-        st.write(frame, bytes(f))
+        st.write(frame + 0x278, d(jgl_surface()))
+        st.write(frame + 0x0A0, d(rng.choice((0, 2))))
     obj[0x5BC:0x5C0] = d(frame)
     # The buttons of its choices of an earlier showing, which a showing
     # that makes none draws: buttons whose vtables' slots are callbacks.
     for k in range(8):
         btn = lay.place(0x10, 0)
-        st.write(btn, d(vtable_of(rng, lay, st, {0x4: "thiscall1", 0x8: "thiscall0"}, guests)) + rng.randbytes(12))
+        st.write(btn, d(vtable_of(lay, st, {0x4: "thiscall1", 0x8: "thiscall0"}, guests)))
         obj[0x1388 + 4 * k:0x138C + 4 * k] = d(btn)
     obj[0x5C8:0x5CC] = d(0)
     flags = SHOW_FLAGS[edge] if edge is not None else rng.getrandbits(32) & rng.choice((0x1FF0FFF, 0x4140, 0))
@@ -391,26 +384,24 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
     # The choices' list: its kind, and its bases, the first with a vtable
     # whose slot 4 is a callback, the second with its lines' count.
     obj[0x1468 + 0x204:0x1468 + 0x208] = d(rng.choice(CHOICE_KINDS + (-1,)))
-    t = lay.place(12, 0)
-    first, second = 0x600, 0x700
-    st.write(t, d(0) + d(first - 4) + d(second - 4))
-    obj[0x146C:0x1470] = d(t)
-    obj[0x1468 + first:0x1468 + first + 4] = d(vtable_of(rng, lay, st, {0x4: "thiscall1"}, guests))
-    obj[0x1468 + second + 0xD0:0x1468 + second + 0xD4] = d(rng.choice((0, 1, 3)))
+    obj[0x146C:0x1470] = d(choices_vbtable(lay, st))
+    first, second = CHOICES + CHOICES_FIRST, CHOICES + CHOICES_SECOND
+    obj[first:first + 4] = d(vtable_of(lay, st, {0x4: "thiscall1"}, guests))
+    obj[second + 0xD0:second + 0xD4] = d(rng.choice((0, 1, 3)))
     obj[0x1468 + 0xA0 + 0x88:0x1468 + 0xA0 + 0x8C] = d(rng.choice((0, 1, 2)))
     obj[0x1F18:0x1F1C] = d(guests["cdecl2"] if rng.random() < 0.5 else 0)
     b = scenario_list.constructed(rng, places)
     n = rng.choice((0, 0, 1, 2, 3))
     scenario_list.nodes(rng, lay, st, places, [(k, b"Choice", 0) for k in range(n)], b)
     obj[0x13E8:0x13E8 + scenario_list.LIST_SIZE] = b
-    st.write(a, bytes(obj))
+    st.write(a, obj)
     return a
 
 
 def game_popup(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], guests: dict[str, int]) -> int:
     a = lay.place(0x26B4, 0)
-    obj = bytearray(rng.randbytes(0x26B4))
-    obj[0:4] = d(vtable_of(rng, lay, st, {0x184: "thiscall0"}, guests))
+    obj = Sparse(0x26B4)
+    obj[0:4] = d(vtable_of(lay, st, {0x184: "thiscall0"}, guests))
     # The edge states: not now, or with an advisor, centred, or neither.
     e = edge if edge is not None else rng.randrange(4)
     obj[0x1F80:0x1F84] = d((0x4000 if e == 0 else 0) | rng.getrandbits(32) & 0x00FF3FFF)
@@ -418,15 +409,13 @@ def game_popup(rng: random.Random, lay, st, edge: int | None, places: dict[str, 
     n = rng.choice((0, 1, 2, 3))
     scenario_list.nodes(rng, lay, st, places, [(k, b"Line of text", 0) for k in range(n)], b)
     obj[0x1418:0x1418 + scenario_list.LIST_SIZE] = b
-    t = lay.place(12, 0)
-    st.write(t, d(0) + d(0x200 - 4) + d(0x300 - 4))
-    obj[0x146C:0x1470] = d(t)
+    obj[0x146C:0x1470] = d(choices_vbtable(lay, st))
     obj[0x2134] = 1 if e == 1 else 0 if e else rng.randrange(2)
     obj[0x2135] = 1 if e == 2 else 0 if e else rng.randrange(2)
-    obj[0x2138:0x213C] = d(vtable_of(rng, lay, st, {0x4: "thiscall1", 0x128: "thiscall0"}, guests))
+    obj[0x2138:0x213C] = d(vtable_of(lay, st, {0x4: "thiscall1", 0x128: "thiscall0"}, guests))
     obj[0x26AC:0x26B0] = d(rng.randrange(7))
     obj[0x26B0:0x26B4] = d(rng.randrange(4))
-    st.write(a, bytes(obj))
+    st.write(a, obj)
     return a
 
 
@@ -457,29 +446,29 @@ LIST_BOX_TEXTS = (None, b"apple", b"APPLE", b"Cherry", b"missing")
 
 def list_box_parent(rng: random.Random, lay, st, guests: dict[str, int]) -> int:
     a = lay.place(0x100, 0)
-    obj = bytearray(rng.randbytes(0x100))
-    obj[0:4] = d(vtable_of(rng, lay, st, {0x100: "thiscall2", 0x104: "thiscall1"}, guests))
+    obj = Sparse(0x100)
+    obj[0:4] = d(vtable_of(lay, st, {0x100: "thiscall2", 0x104: "thiscall1"}, guests))
 
     def holder() -> int:
         h = lay.place(4, 0)
-        st.write(h, d(vtable_of(rng, lay, st, {0x1C: "thiscall0"}, guests)))
+        st.write(h, d(vtable_of(lay, st, {0x1C: "thiscall0"}, guests)))
         return h
     obj[0x94:0x98] = d(maybe(rng, 0.7, holder))
     obj[0x9C:0xA0] = d(rng.choice((0, 0x1000, 0x1234, rng.getrandbits(32))))
-    st.write(a, bytes(obj))
+    st.write(a, obj)
     return a
 
 
 def list_box(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], guests: dict[str, int]) -> int:
     a = lay.place(LIST_BOX_SIZE, 0)
-    obj = bytearray(rng.randbytes(LIST_BOX_SIZE))
+    obj = Sparse(LIST_BOX_SIZE)
     t = lay.place(12, 0)
     st.write(t, d(-4) + d(LIST_BOX_FORM - 4) + d(LIST_BOX_BASE - 4))
     obj[4:8] = d(t)
     n = [0, 1, 3, 6][edge] if edge is not None else rng.randrange(7)
     ids = rng.sample((0, 1, 2, 3, 5, 7, 9), n)
     w = LIST_BOX_FORM
-    obj[w:w + 4] = d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests))
+    obj[w:w + 4] = d(vtable_of(lay, st, {0x124: "thiscall0"}, guests))
     obj[w + 0x9C:w + 0xA0] = d(rng.choice((0, 4, 8, 0x20, 0x24, 0x28, 0x1000)))
     obj[w + 0x130:w + 0x134] = d(maybe(rng, 0.8, lambda: list_box_parent(rng, lay, st, guests)))
     obj[w + 0x274 + 0x1C:w + 0x274 + 0x20] = d(rng.randrange(1, 4))
@@ -503,7 +492,7 @@ def list_box(rng: random.Random, lay, st, edge: int | None, places: dict[str, in
     obj[0x30:0x34] = d(rng.randrange(1, 5))
     obj[0x34:0x38] = d(rng.randrange(0, 12))
     obj[0x58:0x5C] = d(maybe(rng, 0.6, lambda: guests["cdecl1"]))
-    st.write(a, bytes(obj))
+    st.write(a, obj)
     return a
 
 
@@ -514,19 +503,19 @@ _window_controls: list[int] = []
 
 def control(rng: random.Random, lay, st, guests: dict[str, int]) -> int:
     a = lay.place(4, 0)
-    st.write(a, d(vtable_of(rng, lay, st, {0xF0: "thiscall1"}, guests)))
+    st.write(a, d(vtable_of(lay, st, {0xF0: "thiscall1"}, guests)))
     return a
 
 
 def window(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], guests: dict[str, int]) -> int:
     a = lay.place(WINDOW_SIZE, 0)
-    obj = bytearray(rng.randbytes(WINDOW_SIZE))
-    obj[0:4] = d(vtable_of(rng, lay, st, {0x10: "thiscall0", 0x58: "thiscall0", 0xF8: "thiscall0", 0xFC: "thiscall0",
-                                          0x114: "thiscall0", 0x124: "thiscall0"}, guests))
+    obj = Sparse(WINDOW_SIZE)
+    obj[0:4] = d(vtable_of(lay, st, {0x10: "thiscall0", 0x58: "thiscall0", 0xF8: "thiscall0", 0xFC: "thiscall0",
+                                     0x114: "thiscall0", 0x124: "thiscall0"}, guests))
 
     def hook(slot: int) -> int:
         h = lay.place(4, 0)
-        st.write(h, d(vtable_of(rng, lay, st, {slot: "thiscall0"}, guests)))
+        st.write(h, d(vtable_of(lay, st, {slot: "thiscall0"}, guests)))
         return h
     obj[0x0C:0x10] = d(maybe(rng, 0.6, lambda: hook(0x1C)))
     obj[0x10:0x14] = d(maybe(rng, 0.6, lambda: hook(0x1C)))
@@ -546,7 +535,7 @@ def window(rng: random.Random, lay, st, edge: int | None, places: dict[str, int]
     k = rng.randrange(n) if n else 0
     obj[0x134:0x148] = (d(rng.getrandbits(32)) + d(nodes[0] if n else 0) + d(nodes[k] if n else rng.getrandbits(32))
                         + d(n) + d(k))
-    st.write(a, bytes(obj))
+    st.write(a, obj)
     _window_controls[:] = controls
     # The window system's state, on this window now and then.
     other = lambda: rng.choice((0, 0, rng.getrandbits(32) & ~3))
@@ -595,17 +584,15 @@ def main_screen_units(rng: random.Random, lay, st, edge: int | None, places: dic
                       guests: dict[str, int]) -> int:
     a = main_screen(rng, lay, st, None)
     n = [0, 1, 8][edge] if edge is not None else rng.randrange(9)
-    types = bytearray(rng.randbytes(UNIT_TYPE_SIZE * 3))
+    at_types = lay.place(UNIT_TYPE_SIZE * 3, 0)
     for t in range(3):
-        types[UNIT_TYPE_SIZE * t + 0x48:UNIT_TYPE_SIZE * t + 0x4C] = d(rng.choice((0, 0, 1, 3)))
-    at_types = lay.place(len(types), 0)
-    st.write(at_types, bytes(types))
+        st.write(at_types + UNIT_TYPE_SIZE * t + 0x48, d(rng.choice((0, 0, 1, 3))))
     st.write(places["scenario_unit_types"], d(at_types))
     units = []
     # The units in the list (a slot of an item), which escort only each other.
     listed = [i for i in range(n) if rng.random() < 0.95]
     for i in range(n):
-        u = bytearray(rng.randbytes(UNIT_SIZE))
+        u = Sparse(UNIT_SIZE)
         for at, v in ((0x20, i), (0x24, rng.choice((0, 1, 2, 5, 9, -1))), (0x28, rng.choice((0, 1, 3, 5, 9))),
                       (0x34, rng.randrange(3)), (0x40, rng.randrange(3)),
                       (0x1C4, rng.choice([-1, -1] + [j for j in listed if j < i] if i in listed else [-1]))):
@@ -614,7 +601,7 @@ def main_screen_units(rng: random.Random, lay, st, edge: int | None, places: dic
         u[0x1E8] = rng.choice((0, 0, 1))
         u[0x24C] = rng.choice((0, 0, 1))
         units.append(lay.place(UNIT_SIZE, 0))
-        st.write(units[-1], bytes(u))
+        st.write(units[-1], u)
     slots = bytearray()
     for i in range(n + 2):
         item = units[i] + UNIT_ITEM if i in listed else 0
@@ -629,7 +616,7 @@ def main_screen_units(rng: random.Random, lay, st, edge: int | None, places: dic
     # callback.
     ids = [i for i in range(n) if rng.random() < 0.8] + ([n + 1] if rng.random() < 0.2 else [])
     rng.shuffle(ids)
-    node_vtable = vtable_of(rng, lay, st, {0: "thiscall1"}, guests)
+    node_vtable = vtable_of(lay, st, {0: "thiscall1"}, guests)
     nodes = [lay.place(0x10, 0) for _ in ids]
     for k, (node, i) in enumerate(zip(nodes, ids)):
         st.write(node, d(node_vtable) + d(i) + d(nodes[k + 1] if k + 1 < len(nodes) else 0)
@@ -645,7 +632,7 @@ def main_screen_units(rng: random.Random, lay, st, edge: int | None, places: dic
     st.write(a + 0x4E80, bytes([rng.randrange(2)]))
     st.write(a + 0x4E94, bytes([rng.randrange(2)]))
     st.write(a + 0x4ECC, d(rng.choice((0, 0, 1, 0x7F00))) + bytes([rng.choice((0, 0, 1))]))
-    st.write(a + 0x5450, d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests)))
+    st.write(a + 0x5450, d(vtable_of(lay, st, {0x124: "thiscall0"}, guests)))
     st.write(a + 0x2E199, bytes([rng.choice((0, 0, 1))]))
     st.write(a + 0x2E1B0, d(rng.randrange(1024)) + d(rng.randrange(768)))
     for k in range(50):
@@ -660,11 +647,11 @@ KEY_CHARS = b" ,.<>[]{}-_+=$" + bytes(range(0x61, 0x7B))
 
 def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict | None) -> int:
     a = main_screen(rng, lay, st, None)
-    st.write(a, d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests)))
+    st.write(a, d(vtable_of(lay, st, {0x124: "thiscall0"}, guests)))
     control = a + 0x5450
-    st.write(control, d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests)))
+    st.write(control, d(vtable_of(lay, st, {0x124: "thiscall0"}, guests)))
     for part in (0x98D8, 0x8B30, 0x845C):
-        st.write(control + part, d(vtable_of(rng, lay, st, {0x4: "thiscall1"}, guests)))
+        st.write(control + part, d(vtable_of(lay, st, {0x4: "thiscall1"}, guests)))
     st.write(a + 0x59D5, bytes([rng.randrange(2)]))
     st.write(a + 0x4DB8, d(rng.choice((-1, 0, 1, 2, 3))))
     st.write(a + 0x2E194, d(rng.randrange(11)))
@@ -741,17 +728,15 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return main_screen_menu(rng, lay, st, edge, guests, ctx, places)
     if base == "tile-info":
         a = lay.place(0xC74, 0)
-        obj = bytearray(rng.randbytes(0xC74))
-        obj[0:4] = d(vtable_of(rng, lay, st, {0x4: "thiscall1", 0x110: "thiscall3"}, guests))
-        obj[0x5A0:0x5A4] = d(vtable_of(rng, lay, st, {0x4: "thiscall1", 0x8: "thiscall0"}, guests))
-        st.write(a, bytes(obj))
+        st.write(a, d(vtable_of(lay, st, {0x4: "thiscall1", 0x110: "thiscall3"}, guests)))
+        st.write(a + 0x5A0, d(vtable_of(lay, st, {0x4: "thiscall1", 0x8: "thiscall0"}, guests)))
         # The map's vtable, whose slot 0x28 the box asks [guess: whether the
         # map is zoomed out]: the map world leaves it random bytes.
         if ctx is not None:
-            ctx.setdefault("map-words", {})[0] = vtable_of(rng, lay, st, {0x28: "thiscall0"}, guests)
+            ctx.setdefault("map-words", {})[0] = vtable_of(lay, st, {0x28: "thiscall0"}, guests)
         # The map's grid object, a global object whose vtable's slot 0x118
         # draws the tile.
-        st.write(places["map_grid_object"], d(vtable_of(rng, lay, st, {0x118: "thiscall6"}, guests)))
+        st.write(places["map_grid_object"], d(vtable_of(lay, st, {0x118: "thiscall6"}, guests)))
         return a
     if base == "short-names":
         a = lay.place(0x1000, 0)
@@ -796,18 +781,16 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return a
     if base in ("text-field", "text-field-made"):
         a = lay.place(0x1970, 0)
-        obj = bytearray(rng.randbytes(0x1970))
-        obj[0:4] = d(vtable_of(rng, lay, st, {0x124: "thiscall0"}, guests))
+        st.write(a, d(vtable_of(lay, st, {0x124: "thiscall0"}, guests)))
         e = edge if edge is not None else rng.randrange(3)
         if base == "text-field-made":
             e += 1
         buffer = 0
         if e:
             buffer = lay.place(0x40, 0)
-            st.write(buffer, b"Old text\0" + rng.randbytes(0x40 - 9))
-        obj[0x1934:0x1938] = d(buffer)
-        obj[0x193C:0x1940] = d(rng.choice((0, 1, 4, 12, 0x3F)))
-        st.write(a, bytes(obj))
+            st.write(buffer, b"Old text\0")
+        st.write(a + 0x1934, d(buffer))
+        st.write(a + 0x193C, d(rng.choice((0, 1, 4, 12, 0x3F))))
         return a
     if base == "control-list":
         n = edge if edge is not None else rng.randrange(4)
@@ -821,7 +804,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return a
     if base == "name-list-memory":
         a = lay.place(0x30, 0)
-        st.write(a, rng.randbytes(4) + d(places["name_list_vbtable"]) + rng.randbytes(0x28))
+        st.write(a + 4, d(places["name_list_vbtable"]))
         return a
     if base == "name-item":
         a = lay.place(0x18, 0)
@@ -829,18 +812,17 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         if (edge if edge is not None else rng.randrange(2)):
             name = lay.place(6, 0)
             st.write(name, b"Name!\0")
-        st.write(a, d(places["name_item_vbtable"]) + d(name) + rng.randbytes(8) + d(places["name_item_vtable"]) + d(0))
+        st.write(a, d(places["name_item_vbtable"]) + d(name))
+        st.write(a + 0x10, d(places["name_item_vtable"]) + d(0))
         return a
     if base == "game-popup":
         return game_popup(rng, lay, st, edge, places, guests)
     if base == "button-tooltip":
         a = lay.place(0x6D4, 0)
-        obj = bytearray(rng.randbytes(0x6D4))
         tip = 0
         if (edge if edge is not None else rng.randrange(2)):
             tip = lay.place(8, 0)
             st.write(tip, b"Tooltip\0")
-        obj[0x5F8:0x5FC] = d(tip)
-        st.write(a, bytes(obj))
+        st.write(a + 0x5F8, d(tip))
         return a
     raise RuntimeError(base)

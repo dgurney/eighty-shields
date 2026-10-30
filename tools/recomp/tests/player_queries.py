@@ -29,7 +29,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import world
+from . import harness, world
 
 M32 = 0xFFFFFFFF
 
@@ -122,9 +122,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | 
             elif r < 0.2:
                 items.append(CITY_ITEM)
             else:
-                city = bytearray(rng.randbytes(CITY_SIZE))
+                city = harness.Sparse(CITY_SIZE)
                 city[CITY_OWNER] = pid & 0xFF if rng.random() < 0.6 else rng.randrange(256)
-                a = place(lay, st, bytes(city))
+                a = place(lay, st, city)
                 cities.append(a)
                 items.append(a + CITY_ITEM)
         slots = place(lay, st, b"".join(struct.pack("<II", rng.getrandbits(32), i) for i in items))
@@ -135,16 +135,16 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | 
     known = place(lay, st, rng.randbytes(4 * (KNOWN_BEFORE + KNOWN))) + 4 * KNOWN_BEFORE
     w32(st, places["game"] + GAME_KNOWN, known)
     w32(st, places["scenario_tech_count"], techs)
-    tech_records = bytearray(rng.randbytes(TECH_SIZE * max(nt, 1)))
+    tech_records = harness.Sparse(TECH_SIZE * max(nt, 1))
     for i in range(nt):
-        struct.pack_into("<I", tech_records, TECH_SIZE * i + TECH_FLAGS, few_bits(rng))
-    w32(st, places["scenario_techs"], place(lay, st, bytes(tech_records)))
+        tech_records.pack_into("<I", TECH_SIZE * i + TECH_FLAGS, few_bits(rng))
+    w32(st, places["scenario_techs"], place(lay, st, tech_records))
 
     # The buildings, great and small wonders mostly, and their cities.
     def tech() -> int:
         r = rng.random()
         return M32 if r < 0.3 else techs if r < 0.4 else rng.randrange(KNOWN)
-    data = bytearray(rng.randbytes(BUILDING_SIZE * max(nb, 1)))
+    data = harness.Sparse(BUILDING_SIZE * max(nb, 1))
     for i in range(nb):
         at = BUILDING_SIZE * i
         kind = rng.choice((WONDER, WONDER, SMALL_WONDER, SMALL_WONDER, WONDER | SMALL_WONDER, 0))
@@ -153,20 +153,17 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | 
                   "characteristics": rng.getrandbits(32) & ~(WONDER | SMALL_WONDER) | kind,
                   "small_wonder_flags": few_bits(rng), "wonder_flags": few_bits(rng)}
         for field, v in values.items():
-            struct.pack_into("<I", data, at + BUILDING[field], v & M32)
+            data.pack_into("<I", at + BUILDING[field], v & M32)
     w32(st, places["scenario_building_count"], buildings)
-    st.write(buildings_at, bytes(data))
+    st.write(buildings_at, data)
     w32(st, places["scenario_buildings"], buildings_at)
     ids = lambda: b"".join((city_id(rng, last)).to_bytes(4, "little") for _ in range(max(nb, 1)))
     w32(st, places["game"] + GAME_WONDER_CITIES, place(lay, st, ids()))
 
-    player = world.random_object(rng, p)
-    p.set(player, "id", pid)
-    p.set(player, "government", government)
-    p.set(player, "unknown_15e8", place(lay, st, ids()))
-    st.write(player_at, bytes(player))
+    for field, v in (("id", pid), ("government", government), ("unknown_15e8", place(lay, st, ids()))):
+        w32(st, player_at + p.offset(field), v)
     return {"player": player_at, "techs": techs, "nt": nt, "cities": cities,
-            "doubled": [struct.unpack_from("<i", data, BUILDING_SIZE * i + BUILDING["doubles_happiness_of"])[0]
+            "doubled": [data.unpack_from("<i", BUILDING_SIZE * i + BUILDING["doubles_happiness_of"])[0]
                         for i in range(nb)]}
 
 
@@ -194,5 +191,5 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if e == 1 and w["cities"]:
         return rng.choice(w["cities"])
     if e == 2:
-        return place(lay, st, rng.randbytes(CITY_SIZE))
+        return lay.place(CITY_SIZE, 0)
     return 0

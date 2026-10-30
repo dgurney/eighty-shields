@@ -56,10 +56,9 @@ from __future__ import annotations
 
 import math
 import random
-import struct
 
 from . import map_generation as gen
-from .harness import BIG, NoRoom
+from .harness import BIG, NoRoom, Sparse
 from . import world as objects
 
 M32 = 0xFFFFFFFF
@@ -112,13 +111,13 @@ def w32(st, a: int, v: int):
     st.write(a, (v & M32).to_bytes(4, "little"))
 
 
-def place(lay, st, data: bytes) -> int:
+def place(lay, st, data: bytes | Sparse) -> int:
     a = lay.place(len(data), 0)
     st.write(a, data)
     return a
 
 
-def place_big(lay, st, data: bytes) -> int:
+def place_big(lay, st, data: bytes | Sparse) -> int:
     """`data` placed in the BIG region's room of a wide test (the Layout's
     wide_end), where a world's tiles fit."""
     a = lay.first_fit(BIG, lay.wide_end, len(data), 0)
@@ -201,53 +200,53 @@ def river_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict, 
     odd = rng.random() < 0.1
 
     # The tiles, one after another, which the data region has room for.
-    tiles = bytearray()
-    for x, y in places:
-        data = objects.random_object(rng, objects.TILE)
-        objects.TILE.set(data, "vtable", tile_vtable)
+    size = objects.TILE.size
+    tiles = Sparse(size * count)
+    t = objects.TILE
+    for i, (x, y) in enumerate(places):
+        at = size * i
+        t.set(tiles, "vtable", tile_vtable, at=at)
         kind = rng.choice(WATER) if water[(x, y)] else rng.choice(land)
         terrain = rng.getrandbits(32) & ~0xFF00 | kind << 12 | (kind if kind < 4 or kind >= 11 else 2) << 8
-        objects.TILE.set(data, "flags", terrain, 1)
-        objects.TILE.set(data, "flags", rng.getrandbits(32), 2)
-        objects.TILE.set(data, "rivers", 0 if rng.random() < 0.95 else rng.getrandbits(8))
-        objects.TILE.set(data, "landmass", rng.choice((-1, 0, 1, 2, rng.getrandbits(16))) if odd and
-                         rng.random() < 0.2 else found[(x, y)])
-        tiles += data
-    first = (place_big if world else place)(lay, st, bytes(tiles))
-    size = objects.TILE.size
+        t.set(tiles, "flags", terrain, 1, at)
+        t.set(tiles, "flags", rng.getrandbits(32), 2, at)
+        t.set(tiles, "rivers", 0 if rng.random() < 0.95 else rng.getrandbits(8), at=at)
+        t.set(tiles, "landmass", rng.choice((-1, 0, 1, 2, rng.getrandbits(16))) if odd and
+                      rng.random() < 0.2 else found[(x, y)], at=at)
+    first = (place_big if world else place)(lay, st, tiles)
     array = place(lay, st, b"".join((first + size * i).to_bytes(4, "little") for i in range(count)))
 
     n = min(len(groups), 40)
-    records = bytearray(rng.randbytes(gen.CONTINENT_SIZE * max(n, 1)))
+    records = Sparse(gen.CONTINENT_SIZE * max(n, 1))
     for k in range(n):
         land, size = groups[k]
-        struct.pack_into("<ii", records, gen.CONTINENT_SIZE * k + gen.CONTINENT_IS_LAND, int(land), size * scale)
+        records.pack_into("<ii", gen.CONTINENT_SIZE * k + gen.CONTINENT_IS_LAND, int(land), size * scale)
     # Now and then a landmass of the size at a share's threshold.
     if n and rng.random() < 0.3:
-        struct.pack_into("<i", records, gen.CONTINENT_SIZE * rng.randrange(n) + gen.CONTINENT_IS_LAND + 4,
-                         rng.choice((36, 37, 74, 75)))
-    continents = place(lay, st, bytes(records))
+        records.pack_into("<i", gen.CONTINENT_SIZE * rng.randrange(n) + gen.CONTINENT_IS_LAND + 4,
+                          rng.choice((36, 37, 74, 75)))
+    continents = place(lay, st, records)
 
     own = vtable(rng, lay, st, guests, gen.MAP_SLOTS, MAP_COPIED, MAP_GUESTS)
-    data = bytearray(rng.randbytes(gen.MAP_BYTES))
-    struct.pack_into("<I", data, 0, own)
-    struct.pack_into("<H", data, gen.MAP_TILE_COUNT, count)
-    struct.pack_into("<I", data, gen.MAP_TILES, array)
-    struct.pack_into("<i", data, gen.MAP_HEIGHT, height)
-    struct.pack_into("<i", data, gen.MAP_WIDTH, width)
-    struct.pack_into("<I", data, gen.MAP_SEED, 0 if rng.random() < 0.1 else rng.getrandbits(32))
-    struct.pack_into("<I", data, gen.MAP_WRAP, wrap | rng.choice((0, 4)))
-    struct.pack_into("<I", data, gen.MAP_CONTINENTS, continents)
+    data = Sparse(gen.MAP_BYTES)
+    data.pack_into("<I", 0, own)
+    data.pack_into("<H", gen.MAP_TILE_COUNT, count)
+    data.pack_into("<I", gen.MAP_TILES, array)
+    data.pack_into("<i", gen.MAP_HEIGHT, height)
+    data.pack_into("<i", gen.MAP_WIDTH, width)
+    data.pack_into("<I", gen.MAP_SEED, 0 if rng.random() < 0.1 else rng.getrandbits(32))
+    data.pack_into("<I", gen.MAP_WRAP, wrap | rng.choice((0, 4)))
+    data.pack_into("<I", gen.MAP_CONTINENTS, continents)
     # The landmasses' count: the word at 0x230, or where it is 0 the last
     # index less the first plus one (map.h's continent_count).
     if rng.random() < 0.7:
-        struct.pack_into("<ii", data, gen.MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
-        struct.pack_into("<H", data, gen.MAP_COUNT, n)
+        data.pack_into("<ii", gen.MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
+        data.pack_into("<H", gen.MAP_COUNT, n)
     else:
         low = rng.randrange(3)
-        struct.pack_into("<ii", data, gen.MAP_LOW, low, low + n - 1)
-        struct.pack_into("<H", data, gen.MAP_COUNT, 0)
-    return place(lay, st, bytes(data))
+        data.pack_into("<ii", gen.MAP_LOW, low, low + n - 1)
+        data.pack_into("<H", gen.MAP_COUNT, 0)
+    return place(lay, st, data)
 
 
 def gen_wave(x: int, y: int, phase: list[float]) -> float:

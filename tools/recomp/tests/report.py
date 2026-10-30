@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import bisect
+import json
+import os
 import re
 import struct
 from collections import Counter, defaultdict
 
-from .harness import REG_NAMES, Test
+from .harness import REG_NAMES, Snippet, Test
 from .known import KNOWN, Known, applies, needs_host_x87, recorded_states
 
 
@@ -60,27 +62,42 @@ def compared_nothing(t: Test, r: tuple[int, ...]) -> bool:
     return p + f + k + (z if t.traps else 0) == 0
 
 
-# The most of an overrides test's states that may trap on both sides or be
-# inconclusive, unless the test says why (Test.trap_share). Its states are
-# meant to be ones the game can reach, which seldom crash (README.md,
-# "Reachable states"): the scenario's tests, whose generators make such
-# states with the reachable edge cases among them, trap in at most 12% of
-# theirs, while every test above 20% traps on states that no game makes,
-# which crowd out the ones that compare something.
-TRAP_SHARE = 0.20
-# The states per test the share is judged at: fewer are mostly edge states.
-TRAP_SHARE_STATES = 48
-TRAP_SHARE_POLICY = ("the policy (tools/recomp/tests/README.md, \"Reachable states\"): states the game can reach "
-                     "by default, an edge case only with a stated way the game reaches it, otherwise an opt-in with "
-                     "a reason (gen_overrides.TRAP_SHARE_REASONS)")
+# Each overrides group's states that the original does not run to its end
+# (trapped on both sides, or inconclusive), by release, in the default run
+# (__main__: args.judge_uncompared): a state the game can reach seldom
+# crashes the original, so each such state is one that no game makes, which
+# crowds out one that compares something (README.md, "Reachable states").
+# A run that has more of a group's than recorded fails, and so does one
+# that has fewer, whose record must come down (--record-uncompared): the
+# record only goes down, as the generators come to make what the game makes.
+UNCOMPARED = os.path.join(os.path.dirname(__file__), "..", "data", "uncompared.json")
 
 
-def trap_share(t: Test, r: tuple[int, ...]) -> float:
-    """The share of the test's states that compared nothing but the kind of
-    a trap, or nothing at all."""
+def uncompared_count(t: Test, r: tuple[int, ...]) -> int:
+    """The test's states that compared nothing but the kind of a trap, or
+    nothing at all."""
     p, f, z, i, _, k = r
-    n = p + f + z + i + k
-    return (i + (0 if t.traps else z)) / n if n else 0.0
+    return i + (0 if t.traps else z)
+
+
+def uncompared_record() -> dict[str, dict[str, int]]:
+    try:
+        with open(UNCOMPARED) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+
+def record_uncompared(release: str, counts: dict[str, int], whole: bool):
+    """Records the run's counts for `release`: all of them (`whole`), or
+    those of the groups that ran (a filtered run)."""
+    record = uncompared_record()
+    mine = {} if whole else record.get(release, {})
+    mine.update(counts)
+    record[release] = {g: n for g, n in sorted(mine.items()) if n}
+    with open(UNCOMPARED, "w") as f:
+        json.dump(dict(sorted(record.items())), f, indent=1)
+        f.write("\n")
 
 
 def parse(out: list[str]):
@@ -98,6 +115,133 @@ def parse(out: list[str]):
             q = line.split()
             res[int(q[1], 16)] = tuple(int(v, 16) for v in q[2:8])
     return lines["F"], lines["D"], lines["Z"], res
+
+
+def copy_spans(tests: list[Test]) -> list[tuple[int, int, int, str]]:
+    """The copies of game functions in the tests' code: (start, end, the
+    game address of the start, label), by start."""
+    seen, out = set(), []
+    for t in tests:
+        for s in [t.snip] + t.snip.deps:
+            if s.copy_of and id(s) not in seen:
+                seen.add(id(s))
+                out.append((s.span[0], s.span[1], s.copy_of[0], s.name))
+    return sorted(out)
+
+
+_Z = re.compile(r"^Z ([0-9a-f]+) [0-9a-f]+ (\w+) status=(.*)/(.*) fault=[0-9a-f]+/([0-9a-f]+) eip=([0-9a-f]+)$")
+
+
+def uncompared(tests: list[Test], skipped: dict[int, list[str]]) -> list[str]:
+    """The overrides tests' states not compared, summed by how the original
+    ended (its status, and for a fault whether it was near the stack's
+    end) and the game address where it stopped, with the tests they are
+    in: a state that the original does not run to its end is one that the
+    game does not make (README.md, "Reachable states")."""
+    from .harness import DEEP_STACK, STACK
+
+    spans = copy_spans(tests)
+    starts = [s[0] for s in spans]
+    by_id = {t.tid: t for t in tests}
+
+    def where(eip: int) -> str:
+        k = bisect.bisect_right(starts, eip) - 1
+        if k >= 0 and eip < spans[k][1]:
+            return f"{spans[k][2] + eip - spans[k][0]:08x}"
+        return f"tester {eip:08x}"
+
+    sums: dict[tuple[str, str], list] = {}
+    for tid, zs in skipped.items():
+        t = by_id.get(tid)
+        if t is None or t.suite != "overrides" or t.variant_of:
+            continue
+        for z in zs:
+            m = _Z.match(z)
+            if not m:
+                continue
+            why, ref, fault, eip = m[2], m[4], int(m[5], 16), int(m[6], 16)
+            if ref == "fault" and DEEP_STACK - 0x10000 <= fault < STACK + 0x1000:
+                ref = "fault below the stack"
+            entry = sums.setdefault((f"{why}: {ref}", where(eip)), [0, Counter()])
+            entry[0] += 1
+            entry[1][t.group] += 1
+    out = []
+    for (how, at), (n, groups) in sorted(sums.items(), key=lambda x: -x[1][0]):
+        names = ", ".join(f"{g.removeprefix('override ')} ({c})" for g, c in groups.most_common(4))
+        more = f" and {len(groups) - 4} more" if len(groups) > 4 else ""
+        out.append(f"  {n:6}  {how:40} at {at}  in {names}{more}")
+    return out
+
+
+_AGAINST = re.compile(r" against [^:]+:([0-9a-f]{8})")
+
+
+def coverage_lines(tests: list[Test], prog, covered: dict[int, set[tuple[int, int]]]) -> tuple[list[str], list[str]]:
+    """What the overrides tests' states reach of each hand-written
+    function's original under Unicorn (--coverage): of its copy's blocks
+    (the recompiler's), those a block Unicorn ran covers the start of; of
+    its conditional branches, those taken both ways (both successors
+    reached), those taken one way, and the game addresses of the blocks
+    never reached. A summary line and a line per function, the least
+    reached first."""
+    groups: dict[str, tuple[Snippet, set]] = {}
+    for t in tests:
+        if t.suite != "overrides" or t.variant_of or t.tid not in covered:
+            continue
+        m = _AGAINST.search(t.desc)
+        if not m:
+            continue
+        va = int(m[1], 16)
+        # The original's copy, which the test calls and its variant
+        # redirects (not the hand-written function's, which Unicorn never
+        # runs), else the copy of the function at `va`.
+        called = [a for v in t.variants for a, _ in v.redirect]
+        copy = next((s for s in called + [t.snip] + t.snip.deps if s.copy_of and s.copy_of[0] + s.copy_of[1] == va),
+                    None)
+        if copy is None:
+            continue
+        ranges = groups.setdefault(t.group, (copy, set()))[1]
+        ranges |= covered[t.tid]
+    rows = []
+    totals = [0, 0, 0, 0, 0]
+    for g, (copy, ranges) in groups.items():
+        fn = prog.functions.get(copy.entry)
+        if fn is None:
+            continue
+        spans = sorted(ranges)
+        starts = [a for a, _ in spans]
+
+        def reached(a: int) -> bool:
+            k = bisect.bisect_right(starts, a) - 1
+            while k >= 0 and spans[k][0] + 0x1000 > a:
+                if spans[k][0] <= a < spans[k][0] + spans[k][1]:
+                    return True
+                k -= 1
+            return False
+
+        hit = {b: reached(b) for b in fn.blocks}
+        both = one = branches = 0
+        for b in fn.blocks.values():
+            if b.kind == "jcc" and len(set(b.succs)) == 2 and hit[b.start]:
+                branches += 1
+                taken = sum(hit.get(x, False) for x in set(b.succs))
+                both += taken == 2
+                one += taken == 1
+        game = lambda a: copy.copy_of[0] + a - copy.span[0]
+        missed = sorted(game(b) for b, h in hit.items() if not h)
+        n = len(hit)
+        rows.append((sum(hit.values()) / n if n else 1.0, g, sum(hit.values()), n, both, one, branches, missed))
+        for k, v in enumerate((sum(hit.values()), n, both, one, branches)):
+            totals[k] += v
+    rows.sort(key=lambda r: (r[0], r[1]))
+    summary = [f"overrides coverage of the originals under Unicorn: {totals[0]} of {totals[1]} blocks reached; of "
+               f"the {totals[4]} conditional branches reached, {totals[2]} taken both ways and {totals[3]} one way; "
+               f"{sum(1 for r in rows if r[2] == r[3])} of {len(rows)} functions reached whole"]
+    lines = [f"  {r[0]:6.1%} {r[2]:4}/{r[3]:<4} blocks, branches both ways {r[4]:3}, one way {r[5]:3} of {r[6]:3}  "
+             f"{r[1].removeprefix('override ')}" + (f"  never: {' '.join(f'{a:08x}' for a in r[7][:12])}"
+                                                     + (" ..." if len(r[7]) > 12 else "") if r[7] else "")
+             for r in rows]
+    return summary, lines
 
 
 def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, args, path: str,
@@ -149,15 +293,20 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         elif k:
             groups_known[key].append(t)
 
-    # The overrides tests whose states crash or compare nothing too often
-    # (TRAP_SHARE), and every test's share in the report.
-    shares = sorted(((trap_share(t, res[t.tid]), t) for t in tests if t.tid in res and t.suite == "overrides"),
-                    key=lambda x: (-x[0], x[1].group, x[1].desc))
-    judged = args.states >= TRAP_SHARE_STATES
-    over_share = [(sh, t) for sh, t in shares if judged and sh > TRAP_SHARE and not t.trap_share]
-    # Opt-ins that no longer need their reason, which the summary notes.
-    needless = sorted({t.group for sh, t in shares if judged and t.trap_share and sh <= TRAP_SHARE} -
-                      {t.group for sh, t in shares if sh > TRAP_SHARE})
+    # The overrides tests' states that the original does not run to its end,
+    # by group, against the record (UNCOMPARED).
+    counts_of = sorted(((uncompared_count(t, res[t.tid]), t) for t in tests if t.tid in res and t.suite == "overrides"),
+                       key=lambda x: (-x[0], x[1].group, x[1].desc))
+    by_group: dict[str, int] = defaultdict(int)
+    for n, t in counts_of:
+        by_group[t.group] += n
+    uncompared_was = uncompared_record().get(args.release, {})
+    miscounted_uncompared = []
+    if getattr(args, "record_uncompared", False):
+        record_uncompared(args.release, dict(by_group), whole=not args.filter)
+    elif getattr(args, "judge_uncompared", False):
+        miscounted_uncompared = [(g, n, uncompared_was.get(g, 0)) for g, n in sorted(by_group.items())
+                                 if n != uncompared_was.get(g, 0)]
 
     # In the default run, a known difference that shows up in more states
     # than recorded is a regression, and one that no longer shows up is a
@@ -231,17 +380,21 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
                        f"[{t.suite}] {t.group} | {t.desc}")
     if len(misjudged_uc) > 20:
         summary.append(f"  ... {len(misjudged_uc) - 20} more")
-    for sh, t in over_share[:20]:
-        p, f, z, i, _, k = res[t.tid]
-        summary.append(f"{sh:.0%} of the states trapped or were inconclusive ({z} trapped, {i} inconclusive of "
-                       f"{p + f + z + i + k}), more than {TRAP_SHARE:.0%}: [{t.suite}] {t.group} | {t.desc}")
-    if len(over_share) > 20:
-        summary.append(f"  ... {len(over_share) - 20} more")
-    if over_share:
-        summary.append(f"  {TRAP_SHARE_POLICY}")
-    if needless:
-        summary.append(f"at most {TRAP_SHARE:.0%} of the states trapped or were inconclusive, but the tests have a "
-                       "reason for more (gen_overrides.TRAP_SHARE_REASONS): " + ", ".join(needless))
+    for g, n, was in miscounted_uncompared[:20]:
+        summary.append(f"{n} states the original does not run to its end, recorded {was}: [overrides] {g}"
+                       + (" (more: states that no game makes; see where the original stopped below)" if n > was else
+                          " (fewer: lower the record, --record-uncompared)"))
+    if len(miscounted_uncompared) > 20:
+        summary.append(f"  ... {len(miscounted_uncompared) - 20} more")
+    if miscounted_uncompared:
+        summary.append("  the policy (tools/recomp/tests/README.md, \"Reachable states\"): the states the game "
+                       "can reach, which the original runs to their end")
+    summary.append(f"overrides states the original does not run to its end: {sum(by_group.values())} in "
+                   f"{sum(1 for n in by_group.values() if n)} groups (recorded: {sum(uncompared_was.values())})")
+    coverage_detail = []
+    if "coverage" in info:
+        cov_summary, coverage_detail = coverage_lines(tests, *info["coverage"])
+        summary += cov_summary
     summary.append(f"failing groups: {len(groups_fail)}, groups with known differences: {len(groups_known)} "
                    f"({sum(known_states.values())} states), groups that compared no state: {len(groups_none)}")
 
@@ -251,15 +404,24 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         n = sum(res[t.tid][5] for t in ts)
         w(f"known: [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests, {n} states -- {ts[0].known.reason}")
     w("")
-    if shares and shares[0][0] > 0:
-        w(f"## overrides tests by their share of trapped and inconclusive states (more than {TRAP_SHARE:.0%} fails "
-          "without a reason)")
-        for sh, t in shares:
-            if sh == 0:
+    if counts_of and counts_of[0][0] > 0:
+        w("## overrides tests by their states that the original does not run to its end (README.md, \"Reachable "
+          "states\")")
+        for n, t in counts_of:
+            if n == 0:
                 break
             p, f, z, i, _, k = res[t.tid]
-            w(f"  {sh:6.1%} {z:5} trapped {i:5} inconcl. of {p + f + z + i + k:5}  {t.group} | {t.desc}"
-              + (f"  (allowed: {t.trap_share})" if t.trap_share else ""))
+            w(f"  {n / (p + f + z + i + k):6.1%} {z:5} trapped {i:5} inconcl. of {p + f + z + i + k:5}  {t.group} | "
+              f"{t.desc}" + (f"  (why: {t.trap_share})" if t.trap_share else ""))
+        w("")
+    if coverage_detail:
+        w("## overrides: the originals' blocks the states reach under Unicorn, the least reached first (--coverage)")
+        lines.extend(coverage_detail)
+        w("")
+    if any(t.suite == "overrides" for t in tests) and skipped:
+        w("## overrides states not compared, by how and where the original stopped")
+        for line in uncompared(tests, skipped):
+            w(line)
         w("")
     if unexpected_warnings:
         w("## unexpected lifter warnings")
@@ -330,5 +492,5 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if len(shown) > 40:
         print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
-    return 1 if groups_fail or groups_none or over_share or missing or miscounted or unexpected_warnings or \
+    return 1 if groups_fail or groups_none or miscounted_uncompared or missing or miscounted or unexpected_warnings or \
         misjudged_uc else 0

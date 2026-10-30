@@ -257,8 +257,8 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 
 inline Scenario the_scenario(const rc::Cpu& c) { return {c, globals::scenario}; }
 
-// Also in the tester, which keeps a global's address within its 64 KiB: the
-// scenario and its map are in the same 64 KiB in both releases.
+// Also in the tester, which keeps every address of the image at its
+// distance from the others.
 static_assert(globals::map == globals::scenario + offsetof(ScenarioLayout, map),
               "the game's map is its scenario's");
 

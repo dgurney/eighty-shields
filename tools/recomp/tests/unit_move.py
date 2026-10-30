@@ -122,7 +122,7 @@ import random
 import struct
 
 from . import city_queries, city_turn, templates, unit_commands, unit_queries
-from .harness import ESP0
+from .harness import ESP0, Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -346,10 +346,19 @@ def read_bytes(st, a: int, n: int) -> bytes:
     raise KeyError(f"the state writes no {n} bytes at {a:08x}")
 
 
-def place(lay, st, data: bytes) -> int:
+def place(lay, st, data: bytes | Sparse) -> int:
     a = lay.place(len(data), 0)
     st.write(a, data)
     return a
+
+
+def continent_records(rng: random.Random, counts: tuple[int, ...]) -> Sparse:
+    """The map's continents: random bytes but each one's count of tiles,
+    one of `counts`."""
+    data = Sparse((CONTINENT_TILES + 4) * CONTINENTS)
+    for k in range(CONTINENTS):
+        data.pack_into("<i", (CONTINENT_TILES + 4) * k + CONTINENT_TILES, rng.choice(counts))
+    return data
 
 
 def neighbours(x: int, y: int) -> list[tuple[int, int]]:
@@ -397,14 +406,14 @@ def buildings(rng: random.Random, lay, st, places: dict[str, int], ctx: dict, ux
             continue
         items, objects = [], []
         for k in range(COLONIES):
-            obj = bytearray(rng.randbytes(BUILDING_SIZE))
+            obj = Sparse(BUILDING_SIZE)
             x, y = rng.choice([(ux, uy)] + neighbours(ux, uy)) if rng.random() < 0.8 else \
                 (rng.randrange(m["width"]), rng.randrange(m["height"]))
-            struct.pack_into("<iHH", obj, BUILDING_ID, k, x & 0xFFFF, 0)
-            struct.pack_into("<H", obj, BUILDING_Y, y & 0xFFFF)
+            obj.pack_into("<iHH", BUILDING_ID, k, x & 0xFFFF, 0)
+            obj.pack_into("<H", BUILDING_Y, y & 0xFFFF)
             obj[BUILDING_OWNER] = rng.randrange(PLAYERS) if rng.random() < 0.9 else rng.randrange(256)
             obj[0x30] = 0 if rng.random() < 0.7 else 1
-            a = place(lay, st, bytes(obj))
+            a = place(lay, st, obj)
             objects.append(a)
             items.append(0 if rng.random() < 0.05 else a + ITEM)
             if on_map(m, x, y) and rng.random() < 0.7:
@@ -445,22 +454,22 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         w32(st, at + PLAYER_ERA, rng.choice((0, 0, 0, 1)))
         w32(st, at + PLAYER_RESEARCH, rng.choice((M32, rng.randrange(TECHS))))
     # The civilizations, whole.
-    civs = bytearray(rng.randbytes(CIV_SIZE * unit_queries.CIVS))
+    civs = Sparse(CIV_SIZE * unit_queries.CIVS)
     has_trait = place(lay, st, guests["thiscall1"].entry.to_bytes(4, "little"))
     for k in range(unit_queries.CIVS):
-        struct.pack_into("<I", civs, CIV_SIZE * k, has_trait)
-        struct.pack_into("<i", civs, CIV_SIZE * k + CIV_GROUP, rng.randrange(5) if rng.random() < 0.95 else -1)
-    struct.pack_into("<I", civs, CIV_NAMES, place(lay, st, rng.randbytes(0x18)))
-    w32(st, places["scenario_civilizations"], place(lay, st, bytes(civs)))
+        civs.pack_into("<I", CIV_SIZE * k, has_trait)
+        civs.pack_into("<i", CIV_SIZE * k + CIV_GROUP, rng.randrange(5) if rng.random() < 0.95 else -1)
+    civs.pack_into("<I", CIV_NAMES, lay.place(0x18, 0))
+    w32(st, places["scenario_civilizations"], place(lay, st, civs))
     # The techs, whole, and which the players know.
     if "scenario_techs" in places:
-        techs = bytearray(rng.randbytes(TECH_SIZE * TECHS))
+        techs = Sparse(TECH_SIZE * TECHS)
         for t in range(TECHS):
-            struct.pack_into("<i", techs, TECH_SIZE * t + TECH_ERA, rng.choice((0, 0, 1, 2, -1)))
-            struct.pack_into("<4i", techs, TECH_SIZE * t + TECH_PREREQS,
-                             *[rng.choice((-1, -1, rng.randrange(TECHS))) for _ in range(4)])
-            struct.pack_into("<I", techs, TECH_SIZE * t + TECH_FLAGS, unit_queries.few(rng, (1, 7, 20), 0.3))
-        w32(st, places["scenario_techs"], place(lay, st, bytes(techs)))
+            techs.pack_into("<i", TECH_SIZE * t + TECH_ERA, rng.choice((0, 0, 1, 2, -1)))
+            techs.pack_into("<4i", TECH_SIZE * t + TECH_PREREQS,
+                            *[rng.choice((-1, -1, rng.randrange(TECHS))) for _ in range(4)])
+            techs.pack_into("<I", TECH_SIZE * t + TECH_FLAGS, unit_queries.few(rng, (1, 7, 20), 0.3))
+        w32(st, places["scenario_techs"], place(lay, st, techs))
         w32(st, places["scenario_tech_count"], TECHS)
     game = places["game"]
     w32(st, game + GAME_TURN, rng.choice((0, 10, 50, 51, 200)))
@@ -476,19 +485,19 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         if name in places:
             w32(st, places[name], rng.choice((0, 1, 2, 4, 9)))
     # What the stubs give: a new city, a new unit, the popup form.
-    city = bytearray(rng.randbytes(0x3C0))
-    struct.pack_into("<i", city, 0x20, rng.randrange(4))
+    city = Sparse(0x3C0)
+    city.pack_into("<i", 0x20, rng.randrange(4))
     city[0x28] = rng.randrange(PLAYERS)
-    w32(st, HUT_CITY, place(lay, st, bytes(city)))
-    spawned = bytearray(rng.randbytes(unit_queries.FULL_UNIT_SIZE))
-    struct.pack_into("<i", spawned, unit_queries.UNIT["type"], rng.randrange(r["n"]))
-    struct.pack_into("<i", spawned, unit_queries.UNIT["owner"], rng.randrange(PLAYERS))
-    w32(st, city_turn.SPAWNED_UNIT, place(lay, st, bytes(spawned)))
+    w32(st, HUT_CITY, place(lay, st, city))
+    spawned = Sparse(unit_queries.FULL_UNIT_SIZE)
+    spawned.pack_into("<i", unit_queries.UNIT["type"], rng.randrange(r["n"]))
+    spawned.pack_into("<i", unit_queries.UNIT["owner"], rng.randrange(PLAYERS))
+    w32(st, city_turn.SPAWNED_UNIT, place(lay, st, spawned))
     words = [rng.getrandbits(32) for _ in range(city_turn.POPUP_SLOTS)]
     words[city_turn.POPUP_TEXT // 4] = guests["thiscall6"].entry
-    popup = bytearray(rng.randbytes(city_turn.POPUP_SIZE))
-    struct.pack_into("<I", popup, 0, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
-    w32(st, city_turn.POPUP_FORM, place(lay, st, bytes(popup)))
+    popup = Sparse(city_turn.POPUP_SIZE)
+    popup.pack_into("<I", 0, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
+    w32(st, city_turn.POPUP_FORM, place(lay, st, popup))
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
@@ -596,11 +605,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if "victory_location_list" in places:
         items = []
         for _ in range(PLACES):
-            obj = bytearray(rng.randbytes(PLACE_SIZE))
+            obj = Sparse(PLACE_SIZE)
             x, y = rng.choice(neighbours(ux, uy)) if rng.random() < 0.5 else (rng.randrange(m["width"]), 0)
-            struct.pack_into("<H", obj, PLACE_X, x & 0xFFFF)
-            struct.pack_into("<H", obj, PLACE_Y, y & 0xFFFF)
-            items.append(0 if rng.random() < 0.1 else place(lay, st, bytes(obj)) + ITEM)
+            obj.pack_into("<H", PLACE_X, x & 0xFFFF)
+            obj.pack_into("<H", PLACE_Y, y & 0xFFFF)
+            items.append(0 if rng.random() < 0.1 else place(lay, st, obj) + ITEM)
         w32(st, places["victory_location_list"] + 4, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
         w32(st, places["victory_location_list"] + 0x10, PLACES - 1)
 
@@ -622,20 +631,21 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         if "players_race" in places:
             w32(st, places["players_race"] + off, rng.randrange(unit_queries.CIVS))
     game = places["game"]
-    # The players in the game: mostly several, as a game has.
-    w32(st, game + GAME_PLAYERS, rng.choice((0xF, 0xF, 0x7, 0x3, 0xB)) if rng.random() < 0.95 else rng.getrandbits(32))
+    # The players in the game: several of those the world sets up, as a
+    # game has.
+    w32(st, game + GAME_PLAYERS, rng.choice((0xF, 0xF, 0x7, 0x3, 0xB)))
     w32(st, game + GAME_FLAG_SCORE, rng.choice((0, 1, 10)))
     w32(st, game + GAME_FLAG_GOLD, rng.choice((0, 25, 100, -50)))
     st.write(game + GAME_514, bytes([rng.choice((0, 1))]))
     if "game_setup_respawn_flag" in places:
         w32(st, places["game_setup_respawn_flag"], rng.choice((0, 1, 1, 2)))
     if "scenario_governments" in places:
-        govs = bytearray(rng.randbytes(GOVERNMENT_SIZE * GOVERNMENTS))
+        govs = Sparse(GOVERNMENT_SIZE * GOVERNMENTS)
         for g in range(GOVERNMENTS):
-            struct.pack_into("<i", govs, GOVERNMENT_SIZE * g + GOVERNMENT_POLICE, rng.choice((0, 0, 1, 3)))
-            struct.pack_into("<I", govs, GOVERNMENT_SIZE * g + GOVERNMENT_WORKER_RATE,
-                             rng.choice((1, 1, 2, 3, 0)) if rng.random() < 0.95 else rng.getrandbits(32))
-        w32(st, places["scenario_governments"], place(lay, st, bytes(govs)))
+            govs.pack_into("<i", GOVERNMENT_SIZE * g + GOVERNMENT_POLICE, rng.choice((0, 0, 1, 3)))
+            govs.pack_into("<I", GOVERNMENT_SIZE * g + GOVERNMENT_WORKER_RATE,
+                           rng.choice((1, 1, 2, 3, 0)) if rng.random() < 0.95 else rng.getrandbits(32))
+        w32(st, places["scenario_governments"], place(lay, st, govs))
     # What a city's happiness, which a military unit's police change,
     # reads as city_turn.py's worlds have it: the rules it divides by and
     # the players' counts of their buildings.
@@ -706,7 +716,7 @@ def air(rng: random.Random, lay, st, places: dict[str, int], ctx: dict):
         if name in places:
             w32(st, places[name], rng.choice((0, 50, 100, 100)) if rng.random() < 0.95 else rng.getrandbits(32))
     if "flak_units" in places:
-        first = place(lay, st, rng.randbytes(4 * FLAK_UNITS))
+        first = lay.place(4 * FLAK_UNITS, 0)
         n = rng.randrange(FLAK_UNITS + 1)
         st.write(places["flak_units"] + 4, struct.pack("<III", first, first + 4 * n, first + 4 * FLAK_UNITS))
 
@@ -789,23 +799,23 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
 
     # The labels' table: the room's (unit_queries') and "New".
     labels = unit_queries.read32(st, places["text_labels"])
-    table = bytearray(rng.randbytes(LABELS_END - LABELS_FIRST))
+    table = Sparse(LABELS_END - LABELS_FIRST)
     for o in (LABELS_FIRST, LABELS_FIRST + 4):
-        struct.pack_into("<I", table, o - LABELS_FIRST, unit_queries.read32(st, labels + o))
+        table.pack_into("<I", o - LABELS_FIRST, unit_queries.read32(st, labels + o))
     label = place(lay, st, rng.choice(NEW_LABELS) + b"\0")
     for o in LABELS_NEW:
-        struct.pack_into("<I", table, o - LABELS_FIRST, label)
-    w32(st, places["text_labels"], place(lay, st, bytes(table)) - LABELS_FIRST)
+        table.pack_into("<I", o - LABELS_FIRST, label)
+    w32(st, places["text_labels"], place(lay, st, table) - LABELS_FIRST)
 
     # The DIFF records, their free units few, two of them above the third
     # difficulty, where a defender comes; the game's difficulty one of them,
     # its preference of the capital's governor and its modes.
-    diffs = bytearray(rng.randbytes(unit_queries.DIFF_SIZE * FOUND_DIFFS))
+    diffs = Sparse(unit_queries.DIFF_SIZE * FOUND_DIFFS)
     for i in range(FOUND_DIFFS):
         at = unit_queries.DIFF_SIZE * i
-        struct.pack_into("<i", diffs, at + unit_queries.DIFF_BARBARIAN, rng.choice((0, 25, 50, -20)))
-        struct.pack_into("<4i", diffs, at + DIFF_FREE_UNITS, *(rng.choice((0, 0, 1, 2)) for _ in range(4)))
-    w32(st, places["scenario_difficulties"], place(lay, st, bytes(diffs)))
+        diffs.pack_into("<i", at + unit_queries.DIFF_BARBARIAN, rng.choice((0, 25, 50, -20)))
+        diffs.pack_into("<4i", at + DIFF_FREE_UNITS, *(rng.choice((0, 0, 1, 2)) for _ in range(4)))
+    w32(st, places["scenario_difficulties"], place(lay, st, diffs))
     game = places["game"]
     w32(st, game + unit_commands.GAME_DIFFICULTY, rng.randrange(FOUND_DIFFS))
     preferences = rng.getrandbits(32) & ~CAPITAL_GOVERNOR
@@ -854,8 +864,7 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
             w32(st, at + off, shorts(count))
     # The map's continents, by landmass, and the players_ global's copy of
     # their address: some below 11 and 75 tiles, the choice's thresholds.
-    continents = place(lay, st, b"".join(rng.randbytes(CONTINENT_TILES) + struct.pack("<i", rng.choice((1, 10, 11, 74, 75, 300)))
-                                         for _ in range(CONTINENTS)))
+    continents = place(lay, st, continent_records(rng, (1, 10, 11, 74, 75, 300)))
     w32(st, places["map"] + MAP_CONTINENTS, continents)
     if "map_continents" in places:
         w32(st, places["map_continents"], continents)
@@ -924,7 +933,7 @@ def capture_citizens(rng: random.Random, lay, st, city: int, races: list[int], l
     block = lay.place(city_turn.CITIZEN_SIZE * count, 0) if count else 0
     items = []
     for i in range(count):
-        data = bytearray(rng.randbytes(city_turn.CITIZEN_SIZE))
+        data = Sparse(city_turn.CITIZEN_SIZE)
         race = rng.choice(races)
         values = {"status": rng.choice((0, 0, 0, 1)) if rng.random() < 0.95 else rng.randrange(256),
                   "tile": rng.randrange(21), "mood": rng.choice((0, 1, 1, 2, 3, 4)), "race_turn": rng.randrange(100),
@@ -934,8 +943,8 @@ def capture_citizens(rng: random.Random, lay, st, city: int, races: list[int], l
                   "owner_turn": M32 if rng.random() < 0.6 else rng.randrange(100)}
         for field, v in values.items():
             off, fmt = CITIZEN[field]
-            struct.pack_into(fmt, data, off, v & 0xFF if fmt == "B" else (v + 2 ** 31) % 2 ** 32 - 2 ** 31)
-        st.write(block + city_turn.CITIZEN_SIZE * i, bytes(data))
+            data.pack_into(fmt, off, v & 0xFF if fmt == "B" else (v + 2 ** 31) % 2 ** 32 - 2 ** 31)
+        st.write(block + city_turn.CITIZEN_SIZE * i, data)
         items.append(0 if least == 0 and rng.random() < 0.05 else block + city_turn.CITIZEN_SIZE * i + ITEM)
     slots = place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items) or bytes(8))
     st.write(city + city_turn.CITY_CITIZENS, struct.pack("<IIiiiI", rng.getrandbits(32), slots, -1, 0, count - 1,
@@ -1062,8 +1071,7 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     if "scenario" in places:
         w32(st, places["scenario"] + SCENARIO_DEFAULT_CITIZEN, rng.randrange(city_turn.CTZNS))
     if "map_continents" in places:
-        w32(st, places["map_continents"], place(lay, st, b"".join(
-            rng.randbytes(CONTINENT_TILES) + struct.pack("<i", rng.choice((1, 20, 21, 300))) for _ in range(CONTINENTS))))
+        w32(st, places["map_continents"], place(lay, st, continent_records(rng, (1, 20, 21, 300))))
     buildings = unit_queries.read32(st, places["scenario_buildings"])
     for b in range(cq["n"]):
         at = buildings + city_queries.BUILDING_SIZE * b
@@ -1247,27 +1255,25 @@ def jobs(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict)
     """What the workers' jobs read beyond the moves' world."""
     q, r, m = ctx["query"], ctx["unit-rules"], ctx["world-map"]
     if "scenario_terrains" in places:
-        terrs = bytearray(rng.randbytes(TERR_SIZE * TERRS))
+        terrs = Sparse(TERR_SIZE * TERRS)
         for k in range(TERRS):
             at = TERR_SIZE * k
             job = rng.choice((M32, M32, rng.randrange(JOBS))) if rng.random() < 0.95 else rng.getrandbits(32)
             impassable = lambda: rng.choice((0, 0, 0, 1)) if rng.random() < 0.95 else rng.randrange(256)
-            struct.pack_into("<I", terrs, at + TERR_JOB, job)
+            terrs.pack_into("<I", at + TERR_JOB, job)
             for cost in (TERR_MOVEMENT, TERR_LANDMARK_MOVEMENT):
-                struct.pack_into("<I", terrs, at + cost,
-                                 rng.choice((1, 1, 2, 3)) if rng.random() < 0.95 else rng.getrandbits(32))
-            struct.pack_into("<I", terrs, at + TERR_CITIES,
-                             rng.getrandbits(16) | impassable() << 16 | impassable() << 24)
+                terrs.pack_into("<I", at + cost, rng.choice((1, 1, 2, 3)) if rng.random() < 0.95 else rng.getrandbits(32))
+            terrs.pack_into("<I", at + TERR_CITIES, rng.getrandbits(16) | impassable() << 16 | impassable() << 24)
             terrs[at + TERR_ALLOW:at + TERR_ALLOW + 4] = bytes(rng.choice((0, 1, 1)) for _ in range(4))
-        w32(st, places["scenario_terrains"], place(lay, st, bytes(terrs)))
+        w32(st, places["scenario_terrains"], place(lay, st, terrs))
     if "scenario_worker_jobs" in places:
-        tfrm = bytearray(rng.randbytes(TFRM_SIZE * JOBS))
+        tfrm = Sparse(TFRM_SIZE * JOBS)
         for j in range(JOBS):
             turns = rng.choice((1, 1, 2, 4, 10)) if rng.random() < 0.95 else rng.getrandbits(32)
             tech = M32 if rng.random() < 0.3 else rng.randrange(unit_commands.TECHS + 1)
             resources = [M32 if rng.random() < 0.7 else rng.randrange(4) for _ in range(2)]
-            struct.pack_into("<4I", tfrm, TFRM_SIZE * j + TFRM_TURNS, turns, tech, *resources)
-        w32(st, places["scenario_worker_jobs"], place(lay, st, bytes(tfrm)))
+            tfrm.pack_into("<4I", TFRM_SIZE * j + TFRM_TURNS, turns, tech, *resources)
+        w32(st, places["scenario_worker_jobs"], place(lay, st, tfrm))
     # The map's words, which gen_overrides writes over the map global's.
     bits = lambda share: sum(b for b in JOB_BITS if rng.random() < share)
     map_words = {}

@@ -51,16 +51,11 @@ GUESTS = {"bombard-unit": city_queries.GUESTS["city-world-units"],
           "bombard-unit-or-null": city_queries.GUESTS["city-world-units"]}
 # The queue's arrays (bombard.cpp's queue), by their offsets in mp_object
 # from its first time, where the kind writes: the times and the started
-# flags, the others random. 0x2000 entries each.
+# flags; the others are the driver's random fill. 0x2000 entries each.
 QUEUE_ENTRIES = 0x2000
 QUEUE_TIME, QUEUE_STARTED = 0x3A268, 0x2268
-QUEUE_DWORDS = (0x4268, 0xC268, 0x14268, 0x20268, 0x28268, 0x30268, 0x7226C)
-QUEUE_BYTES = (0x1C268, 0x1E268, 0x38268)
-# The queue of moves after it (animation_queue.cpp's queue_move): its times,
-# dwords and bytes.
+# The queue of moves after it (animation_queue.cpp's queue_move): its times.
 MOVE_TIME = 0x6A268
-MOVE_DWORDS = (0x44268, 0x4C268, 0x54268, 0x5C268)
-MOVE_BYTES = (0x64268, 0x66268, 0x68268)
 # A file of zeros as large as the queue's times, which a state's driver reads
 # (its F line) rather than the spec, where generate() keeps the tests'
 # inputs (keep_zeros); the spec's writers are forked from it.
@@ -168,8 +163,7 @@ def queue(rng: random.Random, st, places: dict[str, int], edge: int | None, move
     (the queue's results, mostly small), the rest 0 or random. Its first
     time, which the global's dword is."""
     base = places["mp_object"]
-    time, started, dwords, byte_arrays = (MOVE_TIME, None, MOVE_DWORDS, MOVE_BYTES) if moves else \
-        (QUEUE_TIME, QUEUE_STARTED, QUEUE_DWORDS, QUEUE_BYTES)
+    time, started = (MOVE_TIME, None) if moves else (QUEUE_TIME, QUEUE_STARTED)
     e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 6))[0]
     n = [0, 1, 6, rng.randrange(1, 9)][e]
     times, t = [], rng.choice((0, 0, 3, 1000, 0x7FFFFFF0))
@@ -184,11 +178,6 @@ def queue(rng: random.Random, st, places: dict[str, int], edge: int | None, move
             st.write_file(base + time, zeros)
         else:
             st.write(base + time, bytes(4 * QUEUE_ENTRIES))
-    words = lambda: b"".join(rng.getrandbits(32).to_bytes(4, "little") for _ in range(room))
-    for off in dwords:
-        st.write(base + off, words())
-    for off in byte_arrays:
-        st.write(base + off, rng.randbytes(room))
     if started is not None:
         st.write(base + started, bytes(rng.choice((0, 0, 1)) for _ in range(room)))
     st.write(base + time, b"".join(v.to_bytes(4, "little") for v in times) + bytes(4 * 2))

@@ -39,7 +39,7 @@ import struct
 
 from . import files as F
 from . import world
-from .harness import DATA, DATA_SIZE
+from .harness import DATA, DATA_SIZE, Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -81,7 +81,7 @@ UNIT_SECTION_EDGES = [(1, False), (0, False), (2, False), (3, False), (M32, Fals
 TERRAIN_SECTION_EDGES = [(14, False), (12, False), (13, False), (0, False), (1, False), (M32, False), (14, True)]
 
 
-def place(lay, st, data: bytes, align: int = 0) -> int:
+def place(lay, st, data: bytes | Sparse, align: int = 0) -> int:
     a = lay.place(max(len(data), 4), align)
     st.write(a, data)
     return a
@@ -226,41 +226,41 @@ def random_list_state(rng: random.Random):
     return capacity, rng.randrange(capacity + 1)
 
 
-def list_bytes(rng: random.Random, lay, st, state) -> bytes:
-    """A list as its reader leaves it: the count its vector's size (none
-    for no block), or now and then another of a block's (README.md,
-    "Reachable states": the record's write goes by the count, and reads
-    past a vector that holds fewer)."""
+def list_bytes(rng: random.Random, lay, st, state, data: Sparse | None = None, at: int = 0) -> Sparse:
+    """A list as its reader leaves it (at `at` of `data`, or on its own):
+    the count its vector's size (none for no block), or now and then
+    another of a block's (README.md, "Reachable states": the record's write
+    goes by the count, and reads past a vector that holds fewer)."""
     first, last, end = vector(rng, lay, st, state)
-    data = bytearray(rng.randbytes(world.INT_LIST.size))
+    data = Sparse(world.INT_LIST.size) if data is None else data
     s = world.INT_LIST
-    s.set(data, "first", first)
-    s.set(data, "last", last)
-    s.set(data, "end", end)
+    s.set(data, "first", first, at=at)
+    s.set(data, "last", last, at=at)
+    s.set(data, "end", end, at=at)
     size = state[1] if state else 0
     count = size if state is None or rng.random() < 0.85 else rng.choice((0, 1, 3, size + 1, size + 2))
-    s.set(data, "count", count)
-    return bytes(data)
+    s.set(data, "count", count, at=at)
+    return data
 
 
-def unit_type(rng: random.Random, lay, st, edge: int | None) -> bytes:
+def unit_type(rng: random.Random, lay, st, edge: int | None) -> Sparse:
     lists = UNIT_EDGES[edge] if edge is not None else tuple(random_list_state(rng) for _ in range(3))
-    data = world.random_object(rng, world.UNIT_TYPE)
+    data = Sparse(world.UNIT_TYPE.size)
     for at, state in zip(world.UNIT_TYPE_LISTS, lists):
-        data[at:at + world.INT_LIST.size] = list_bytes(rng, lay, st, state)
-    return bytes(data)
+        list_bytes(rng, lay, st, state, data, at)
+    return data
 
 
-def terrain(rng: random.Random, lay, st, edge: int | None) -> bytes:
+def terrain(rng: random.Random, lay, st, edge: int | None) -> Sparse:
     count, has_bits, borrowed = TERRAIN_EDGES[edge] if edge is not None else \
         (rng.choice(RESOURCE_COUNT_EDGES[:7]), rng.random() < 0.7, rng.random() < 0.2)
     t = world.TERRAIN
-    data = world.random_object(rng, t)
+    data = Sparse(t.size)
     t.set(data, "resource_count", count)
     n = (count + 7 >> 3) if count < 0x80000000 else 0
     t.set(data, "resource_bits", place(lay, st, rng.randbytes(n)) if has_bits else 0)
     t.set(data, "resource_bits_borrowed", borrowed)
-    return bytes(data)
+    return data
 
 
 def record_stream_data(rng: random.Random, base: str, edge: int | None) -> bytes:
@@ -318,8 +318,11 @@ def old_array(rng: random.Random, lay, st, n: int, size: int, make) -> int:
     """An array of n records with its count before it, or null for none."""
     if not n:
         return 0
-    data = i32(n) + b"".join(make() for _ in range(n))
-    return place(lay, st, data) + 4
+    a = lay.place(4 + n * size, 0)
+    st.write(a, i32(n))
+    for k in range(n):
+        st.write(a + 4 + k * size, make())
+    return a + 4
 
 
 def scenario(rng: random.Random, lay, st, edge: int | None) -> int:
@@ -341,7 +344,7 @@ def scenario(rng: random.Random, lay, st, edge: int | None) -> int:
         lay.used.append((base + o, base + o + n))
     f = world.SCENARIO_FIELDS
     path = b"C:\\Civ3\\Conquests\\Scenarios\\x.biq"[:rng.randrange(1, 40)]
-    st.write(base + f["load_path"][0], path + b"\0" + rng.randbytes(f["load_path"][1] - len(path) - 1))
+    st.write(base + f["load_path"][0], path + b"\0")
     st.write(base + f["version_major"][0], i32(major))
     st.write(base + f["version_minor"][0], i32(minor))
     for field in ("base_unit_type_count", "resource_count", "unit_type_count", "terrain_count", "old_format"):

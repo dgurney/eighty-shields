@@ -31,6 +31,8 @@ from __future__ import annotations
 import random
 import struct
 
+from .harness import Sparse
+
 M32 = 0xFFFFFFFF
 # The objects' sizes, and a list node's: next, prev, value.
 LOG_SIZE, TURN_SIZE, ENTRY_SIZE, NODE_SIZE = 0x2C, 0x34, 0x28, 0xC
@@ -53,7 +55,7 @@ def w32(st, a: int, v: int):
     st.write(a, (v & M32).to_bytes(4, "little"))
 
 
-def dataio(rng: random.Random, data: bytearray, fourcc: bytes, vtable: int):
+def dataio(rng: random.Random, data: Sparse, fourcc: bytes, vtable: int):
     """A DataIO's fields: the vtable, FOURCC (another now and then), a small
     size and no block, which the functions' set_block give it."""
     data[0:4] = vtable.to_bytes(4, "little")
@@ -85,16 +87,16 @@ def text(rng: random.Random, lay, st) -> int:
 def entry(rng: random.Random, lay, st, vtable: int, own: bool) -> int:
     """An entry: the nested ones of a list with `vtable`, or the tested one
     (`own`) with the callbacks' vtable too, as its functions call none of it."""
-    data = bytearray(rng.randbytes(ENTRY_SIZE))
+    data = Sparse(ENTRY_SIZE)
     dataio(rng, data, FOURCCS["replay-entry"], vtable)
     data[0x24:0x28] = text(rng, lay, st).to_bytes(4, "little")
     a = lay.place(ENTRY_SIZE, 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     return a
 
 
 def turn(rng: random.Random, lay, st, vtable: int, entries: int) -> int:
-    data = bytearray(rng.randbytes(TURN_SIZE))
+    data = Sparse(TURN_SIZE)
     dataio(rng, data, FOURCCS["replay-turn"], vtable)
     items = [entry(rng, lay, st, vtable, False) for _ in range(entries)]
     data[0x28:0x2C] = place_list(rng, lay, st, items).to_bytes(4, "little")
@@ -103,7 +105,7 @@ def turn(rng: random.Random, lay, st, vtable: int, entries: int) -> int:
     # replay_add adds a turn for each turn since.
     data[0x1C:0x20] = rng.choice((0, 1, 2, 3, 5, -1)).to_bytes(4, "little", signed=True)
     a = lay.place(TURN_SIZE, 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     return a
 
 
@@ -135,8 +137,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, guests, ctx:
     if base == "replay-bytes":
         owner = ctx.get("replay-object", "replay")
         data = read_bytes(rng, owner, FOURCCS[owner], edge)
-        data += rng.randbytes(max(ROOM - len(data), 0))
-        a = lay.place(len(data), 0)
+        a = lay.place(max(len(data), ROOM), 0)
         st.write(a, data)
         return a
     words = [rng.getrandbits(32) for _ in range(5)]
@@ -150,13 +151,13 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, guests, ctx:
         # The game's log always has its first turn, which the constructor
         # and the clear add.
         n = max(n, 1)
-        data = bytearray(rng.randbytes(LOG_SIZE))
+        data = Sparse(LOG_SIZE)
         dataio(rng, data, FOURCCS[base], vtable)
         turns = [turn(rng, lay, st, vtable, rng.randrange(4)) for _ in range(n)]
         data[0x20:0x24] = place_list(rng, lay, st, turns).to_bytes(4, "little")
         data[0x24:0x28] = len(turns).to_bytes(4, "little")
         a = lay.place(LOG_SIZE, 0)
-        st.write(a, bytes(data))
+        st.write(a, data)
         return a
     if base == "replay-turn":
         return turn(rng, lay, st, vtable, n)

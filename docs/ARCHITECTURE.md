@@ -762,10 +762,7 @@ the arena cannot grow, they show its message and call `exit`; GOG's builds
 the message with inlined string instructions and passes `_itoa` a buffer of
 its frame, which stays where the original has it. The `overrides` suite gives
 them arenas of edge sizes and flags, with sizes around their free bytes,
-and a `realloc` that fails in some states. Named globals that the tester
-would otherwise put in a larger one's place (Steam's `object_arena`, in the
-C runtime's constructor table) get places of their own
-(`tools/recomp/tests/README.md`).
+and a `realloc` that fails in some states.
 
 PKWARE's Data Compression Library, which compresses the saves and
 scenarios (`civ3/dcl/dcl.cpp`, `docs/re/dcl.md`), is the first library

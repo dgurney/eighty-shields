@@ -61,6 +61,7 @@ import random
 import struct
 
 from . import files
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -152,22 +153,24 @@ def name_world(rng: random.Random, st, w: files.World, ctx: dict):
 
 def screen(rng: random.Random, lay, st, w: files.World | None, edge: int | None, ctx: dict, guests: dict[str, int],
            campaign: bool) -> int:
-    s = bytearray(rng.randbytes(SCREEN_SIZE))
+    s = Sparse(SCREEN_SIZE)
     flag = 0 if campaign else edge % 2 if edge is not None else rng.randrange(2)
     vtable = lay.place(SCREEN_SLOTS[-1] + 4, 0)
-    st.write(vtable, b"".join(d(guests["thiscall0"] if 4 * k in SCREEN_SLOTS else rng.getrandbits(32))
-                              for k in range(SCREEN_SLOTS[-1] // 4 + 1)))
+    slots = Sparse(SCREEN_SLOTS[-1] + 4)
+    for slot in SCREEN_SLOTS:
+        slots[slot:slot + 4] = d(guests["thiscall0"])
+    st.write(vtable, slots)
     s[0:4] = d(vtable)
     vbtable = lay.place(4 * len(LIST_BOX_VBTABLE), 0)
     st.write(vbtable, b"".join(d(v) for v in LIST_BOX_VBTABLE))
     s[LIST_BOX + 4:LIST_BOX + 8] = d(vbtable)
     base_vtable = lay.place(8, 0)
-    st.write(base_vtable, d(rng.getrandbits(32)) + d(guests["thiscall4"]))
+    st.write(base_vtable + 4, d(guests["thiscall4"]))
     s[BASE:BASE + 4] = d(base_vtable)
     s[BASE + BASE_COUNT:BASE + BASE_COUNT + 4] = bytes(4)
     s[SCENARIOS:SCENARIOS + 4] = d(flag)
     a = lay.place(SCREEN_SIZE, 0)
-    st.write(a, bytes(s))
+    st.write(a, s)
     ctx["slist-scenarios"] = flag
     ctx["slist-screen"] = a
     if w is not None:
@@ -259,10 +262,12 @@ def conquests(rng: random.Random, lay, st, places: dict[str, int], edge: int | N
     return words(bytes(b))
 
 
-def root(rng: random.Random, edge: int | None, ctx: dict, roots: list[bytes], key: str) -> list[int]:
+def root(rng: random.Random, edge: int | None, ctx: dict, roots: list[bytes], key: str) -> Sparse:
     r = roots[edge] if edge is not None else rng.choices(roots, (3, 3, 1, 2))[0]
     ctx[key] = r
-    return words((r + b"\0" + rng.randbytes(ROOT_SIZE - len(r) - 1)).ljust(ROOT_SIZE + 3 & ~3, b"\0"))
+    out = Sparse(ROOT_SIZE)
+    out[:len(r) + 1] = r + b"\0"
+    return out
 
 
 def effective(ctx: dict, key: str, gog: bool) -> bytes:

@@ -39,6 +39,7 @@ from __future__ import annotations
 import random
 
 from . import files
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -78,28 +79,27 @@ def text(rng: random.Random, n: int) -> bytes:
     return bytes(rng.choice(b"abcXYZ._\\") for _ in range(n))
 
 
-def field(rng: random.Random, s: bytes, size: int) -> bytes:
-    """A field of `size` bytes holding `s` and its NUL, random bytes after."""
-    return s + b"\0" + rng.randbytes(size - len(s) - 1)
-
-
-def words(data: bytes) -> list[int]:
-    return [int.from_bytes(data[o:o + 4], "little") for o in range(0, len(data), 4)]
+def field(s: bytes, size: int) -> Sparse:
+    """A field of `size` bytes holding `s` and its NUL, random bytes after
+    (the driver's fill)."""
+    out = Sparse(size)
+    out[:len(s) + 1] = s + b"\0"
+    return out
 
 
 def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
-    obj = bytearray(rng.randbytes(SCENARIO_SIZE))
+    obj = Sparse(SCENARIO_SIZE)
     d = DIRS[edge % len(DIRS)] if edge is not None else rng.choice(DIRS)
     preset = edge // len(DIRS) == 1 if edge is not None else rng.random() < 0.5
     civ3 = rng.choice(CIV3_ROOTS) if preset else b""
     ptw = rng.choice(PTW_ROOTS) if preset and rng.random() < 0.8 else b""
     for at, s in ((PATH, d), (FILE, text(rng, rng.randrange(12))), (CIV3, civ3), (PTW, ptw)):
-        obj[at:at + FIELD] = field(rng, s, FIELD)
+        obj[at:at + len(s) + 1] = s + b"\0"
     for at in (CIV3 - 1, PTW - 1, FOUND - 1):
         if rng.random() < 0.3:
             obj[at] = ord("\\")
     a = lay.place(SCENARIO_SIZE, 0)
-    st.write(a, bytes(obj))
+    st.write(a, obj)
     ctx["paths"] = {"dir": d, "civ3": civ3, "ptw": ptw}
     return a
 
@@ -185,15 +185,17 @@ def copy(rng: random.Random, lay, st, w: files.World, edge: int | None, ctx: dic
 
 
 def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: int | None, ctx: dict):
-    """A value of one of KINDS; a global's is its words."""
+    """A value of one of KINDS; a global's is its words, or the bytes it
+    sets of them."""
     if base == "paths-folders":
         s = SEARCH_FOLDERS[edge] if edge is not None else rng.choice(SEARCH_FOLDERS)
         ctx["folders"] = s
-        return words(field(rng, s, FOLDERS_SIZE))
+        return field(s, FOLDERS_SIZE)
     if base == "paths-fantasy":
         return FANTASY[edge] if edge is not None else rng.choice((0, 1, 1, rng.getrandbits(32)))
     if base == "paths-fantasy-folder":
-        return words(rng.randbytes(FOLDERS_SIZE))
+        # Random bytes, which the resolver clears: the driver's fill.
+        return Sparse(FOLDERS_SIZE)
     if base == "paths-scenario":
         return scenario(rng, lay, st, edge, ctx)
     if base == "paths-scenario-file":

@@ -4,20 +4,22 @@
 //
 // Built and fed by tools/recomp/tests (see README.md there). The generated
 // translation units define `difftest_functions`, the lifted snippets; the
-// spec file lists the tests and their initial states:
+// spec (a file, or standard input for `-`) lists the tests and their
+// initial states:
 //
 //   L <code base> <code file> <fs base> <region base> <size> ...   memory layout
 //   T <id> <entry> <opts> [<first>]                       begin a test; its states are numbered from <first> (default 0)
 //   K <addr> <mask>                                       compare only these bits of a memory dword
 //   G <reg> <mask>                                        compare only these bits of a register
-//   H <addr> <hex bytes>                                  memory override in every state, after its F and before its W lines
+//   H <addr> <size>                                       memory override in every state, after its F and before its W lines:
+//                                                         the line is followed by <size> raw bytes
 //   U <key> <in> <out>                                    Unicorn's results: the test's key, the earlier ones' file (- for none),
 //                                                         and the file to save them to (reference cache)
 //   I <page> ...                                          the pages of the test's own code, which its key covers (reference cache)
 //   S <seed> <eax> <ecx> <edx> <ebx> <esp> <ebp> <esi> <edi> <eflags>
 //   V                                                     the states after this run only while none was compared
 //   X <cw> <sw> <tag> <st0> ... <st7>                    x87 state (physical registers, double bits)
-//   W <addr> <hex bytes>                                  memory override
+//   W <addr> <size>                                       memory override, as H
 //   F <addr> <file>                                       memory override: the file's bytes
 //   N <hex bytes>                                         x87 instruction for the native oracle
 //   C <mask>                                              x87 status word bits to compare
@@ -36,29 +38,35 @@
 //   J <header> <size> <word>...                           a call that may be in the call log more or fewer times, as these
 //                                                         words (at <header> the log's count, hash, next dword and end; it
 //                                                         keeps <size> bytes)
+//   D <id> <from> <to> ...                                a variant of the test, reported as test <id>: the same states and
+//                                                         Unicorn's runs of them, against the lifted code with its calls of each
+//                                                         <from> going to the function at <to>; the A, P, Q and J lines after it
+//                                                         are its own
 //   E                                                     end of test
 //
-// All numbers are hexadecimal. Output, one line per failing state (up to a
+// All numbers are hexadecimal, and all but the H and W lines' bytes text. Output, one line per failing state (up to a
 // limit per test) and one summary line per test:
 //
 //   F <id> <state> <field>=<lifted>/<reference> ...
 //   D <id> <state> <field>=<lifted>/<reference> ...      a state that differs only as the A/P/Q lines allow
 //   U <id> <state> <field>=<native>/<unicorn> ...        Unicorn disagrees with the host CPU
 //   Z <id> <state> <trapped|inconclusive> status=<lifted>/<reference> fault=<lifted>/<reference> eip=<reference>
-//                                                         a state not compared, only for tests that compared none
+//                                                         a state not compared
 //   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong> <known>
+//   C <id> <addr>:<size>...                               blocks of the test's own code that Unicorn ran (DIFFTEST_COVER)
 //   P <id> <microseconds> <cached> <rerun> <foreign>      how long the test's states took, how many had Unicorn's result
 //                                                         from the cache, how many of those ran again, and how many
 //                                                         reached other code, whose results are not kept
 //
-// Passed, failed and known states are the ones whose final states were
-// compared.
+// A variant prints its own F, D, Z and R lines, under its id. Passed, failed
+// and known states are the ones whose final states were compared.
 // Trapped states trapped the same way on both sides, so only the kind of trap
 // was compared; inconclusive states compared nothing.
 
 #include "rc/guest.h"
 
 #include <nettle/sha2.h>
+#include <pthread.h>
 #include <nettle/version.h>
 #include <unicorn/unicorn.h>
 
@@ -75,6 +83,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <sys/mman.h>
@@ -217,8 +226,17 @@ bool log_without(const uint8_t* m, const Calls& c, std::vector<uint32_t>& out, u
 }
 
 struct Test {
-	uint32_t id = 0, entry = 0, opts = 0;
-	Allow allow;
+	uint32_t entry = 0, opts = 0;
+	// The test itself (its id, no redirect), then its variants (D lines):
+	// each runs the lifted code against the same runs of Unicorn's, so that
+	// the hand-written function and the recompiled one, which take the
+	// original's place in turn, need one run of the original.
+	struct Variant {
+		uint32_t id = 0;
+		std::vector<std::pair<uint32_t, uint32_t>> redirect; // the lifted code's calls of the first go to the second
+		Allow allow;
+	};
+	std::vector<Variant> variants;
 	std::string native; // x87 instruction bytes for the native oracle
 	uint16_t sw_mask = 0; // status word bits compared (condition codes the instruction defines)
 	std::vector<std::pair<uint32_t, uint32_t>> masks; // memory dword address -> compared bits
@@ -570,8 +588,24 @@ volatile sig_atomic_t g_in_unicorn = 0;
 std::string g_trap;
 uint64_t g_fault_addr = 0;
 
+// The host stack the tests run on (main), with a guard page below it.
+// Lifted code recurses on the host stack as the guest code does on its own,
+// with larger frames: the game gives a guest thread 16 times its guest
+// stack (hle::host_stack_for), and so does the driver, for the largest
+// guest stack of the tester's layouts (harness.py: STACK_SIZE and
+// DEEP_STACK_SIZE).
+constexpr size_t kHostStack = 16 * (0x18000 + 0xF8000);
+uint8_t* g_stack_guard = nullptr;
+
 void on_signal(int sig, siginfo_t* si, void*) {
 	if (sig == SIGSEGV && fill_on_fault(si->si_addr)) return; // retries the access
+	// Code that recursed past even that ends its run (on the signal stack),
+	// which compares as a trap that Unicorn's run does not have.
+	const uint8_t* at = static_cast<const uint8_t*>(si->si_addr);
+	if (sig == SIGSEGV && g_in_lifted && at >= g_stack_guard && at < g_stack_guard + kPage) {
+		g_trap = "host stack overflow";
+		siglongjmp(g_jmp, 1000);
+	}
 	if (sig == SIGSEGV && g_in_unicorn && foreign_fault(si->si_addr)) return;
 	if (g_in_unicorn && sig == SIGFPE) siglongjmp(g_uc_jmp, 1);
 	if (sig == SIGPROF && !g_in_lifted) return; // the limit expired just after the code finished
@@ -587,7 +621,16 @@ void on_signal(int sig, siginfo_t* si, void*) {
 	siglongjmp(g_jmp, sig);
 }
 
+// The running variant's redirected calls (Test::Variant).
+const std::vector<std::pair<uint32_t, uint32_t>>* g_redirect = nullptr;
+
 rc::HostFn find_fn(uint32_t addr) {
+	if (g_redirect)
+		for (const auto& [from, to] : *g_redirect)
+			if (addr == from) {
+				addr = to;
+				break;
+			}
 	const DifftestFn* end = difftest_functions + difftest_function_count;
 	const DifftestFn* it = std::lower_bound(difftest_functions, end, addr,
 	                                        [](const DifftestFn& f, uint32_t a) { return f.addr < a; });
@@ -865,7 +908,18 @@ void uc_on_dead_write(uc_engine*, uc_mem_type, uint64_t address, int size, int64
 	}
 }
 
+// The blocks Unicorn ran of the current test's code, with DIFFTEST_COVER
+// (harness.py: --coverage), which run_test prints: their starts and their
+// sizes (QEMU's translation blocks, which run on past a branch target that
+// code falls through to).
+std::unordered_map<uint32_t, uint32_t> g_covered;
+const bool g_cover = std::getenv("DIFFTEST_COVER") != nullptr;
+
 void uc_on_block(uc_engine* uc, uint64_t address, uint32_t size, void*) {
+	if (g_cover && own_page(address)) {
+		uint32_t& n = g_covered[static_cast<uint32_t>(address)];
+		n = std::max(n, size);
+	}
 	if (in_code_region(address) && !(own_page(address) && own_page(address + std::max(size, 1u) - 1)))
 		g_hook.foreign = true;
 	if (const Test* t = g_hook.writers) {
@@ -997,7 +1051,8 @@ Final run_unicorn(const Test& t, const State& s) {
 	// A write hook slows every run down, so only the runs that compare
 	// float stores have one.
 	uc_hook write_hook = 0, dead_hook = 0;
-	if ((t.opts & opt_nan_mem) || (t.allow.kinds & kind_fp_range))
+	if ((t.opts & opt_nan_mem) ||
+	    std::any_of(t.variants.begin(), t.variants.end(), [](const Test::Variant& v) { return v.allow.kinds & kind_fp_range; }))
 		uc_hook_add(g_uc, &write_hook, UC_HOOK_MEM_WRITE, reinterpret_cast<void*>(uc_on_write), nullptr, 1, 0);
 	// The write hook makes every store slower, so a test whose copies all
 	// keep all they write, which compares the whole frame, has none.
@@ -1207,6 +1262,8 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 	auto in_log = [&](uint32_t w) {
 		return log_hi && ((w >= log_lo && w < log_hi) || (w >= log_header && w < log_header + 12));
 	};
+	// The differing words shown per state (DIFFTEST_SHOW: more, for debugging).
+	static const int show = std::getenv("DIFFTEST_SHOW") ? std::atoi(std::getenv("DIFFTEST_SHOW")) : 4;
 	int shown = 0;
 	bool words_ok = true; // every differing memory word is allowed
 	auto in_mem_tol = [&](uint32_t addr) {
@@ -1271,7 +1328,7 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 			if (lv == uv) continue;
 			const bool ok = (a.kinds & kind_mem) || !((lv ^ uv) & ~sb.range);
 			words_ok &= ok;
-			if (shown++ < 4) add("[" + hex(w) + "]", hex(lv), hex(uv), ok);
+			if (shown++ < show) add("[" + hex(w) + "]", hex(lv), hex(uv), ok);
 		}
 	};
 	// A page only one side touched holds its initial contents on the other
@@ -1594,7 +1651,7 @@ void setup(const std::string& layout_line) {
 
 	struct sigaction sa{};
 	sa.sa_sigaction = on_signal;
-	sa.sa_flags = SA_SIGINFO | SA_NODEFER;
+	sa.sa_flags = SA_SIGINFO | SA_NODEFER | SA_ONSTACK;
 	sigaction(SIGPROF, &sa, nullptr);
 	// The time limit must not interrupt a demand page being mapped.
 	sigaddset(&sa.sa_mask, SIGPROF);
@@ -1649,138 +1706,184 @@ void run_test(const Test& t, int max_print) {
 	rc::HostFn fn = find_fn(t.entry);
 	if (!fn) {
 		// Once for the test, if its states are split over several specs.
-		if (t.first == 0) std::printf("F %x 0 missing-function=%x/\nR %x 0 1 0 0 0 0\n", t.id, t.entry, t.id);
-		else std::printf("R %x 0 0 0 0 0 0\n", t.id);
+		for (const Test::Variant& v : t.variants) {
+			if (t.first == 0) std::printf("F %x 0 missing-function=%x/\nR %x 0 1 0 0 0 0\n", v.id, t.entry, v.id);
+			else std::printf("R %x 0 0 0 0 0 0\n", v.id);
+		}
 		return;
 	}
 	const auto start = std::chrono::steady_clock::now();
-	int pass = 0, fail = 0, trapped = 0, inconclusive = 0, uc_wrong = 0, known = 0;
-	int cached = 0, rerun = 0; // states whose reference was in the cache, and those of them run again
+	struct Counts {
+		int pass = 0, fail = 0, trapped = 0, inconclusive = 0, uc_wrong = 0, known = 0;
+	};
+	std::vector<Counts> counts(t.variants.size());
+	int cached = 0, rerun = 0; // states whose reference was in the cache, and runs of them again
 	int foreign = 0;           // states whose Unicorn run reached other tests' code
 	set_own(t.own);
-	auto compared = [&] { return pass + fail + known + ((t.opts & opt_traps) ? trapped : 0); };
-	// Printed only if no state was compared, to show why.
-	std::vector<std::string> skipped;
-	auto skip = [&](size_t k, const char* why, const Final& l, const Final& u) {
-		if (static_cast<int>(skipped.size()) < max_print)
-			skipped.push_back("Z " + hex(t.id) + " " + hex(t.first + k) + " " + why + " status=" + l.status + "/" + u.status +
-			                  " fault=" + hex(l.fault) + "/" + hex(u.fault) + " eip=" + hex(u.eip));
-	};
+	auto compared = [&](const Counts& n) { return n.pass + n.fail + n.known + ((t.opts & opt_traps) ? n.trapped : 0); };
 	for (size_t k = 0; k < t.states.size(); ++k) {
-		if (k >= t.reserve && compared() > 0) break;
+		if (k >= t.reserve && std::all_of(counts.begin(), counts.end(), [&](const Counts& n) { return compared(n) > 0; }))
+			break;
 		const State& s = t.states[k];
 		fill_regions(t, s);
 		std::string key;
-		const Reference* ref = nullptr;
+		const Reference* earlier = nullptr;
 		if (g_ref.on) {
 			key = state_key(t, s);
-			if (auto it = g_ref.earlier.find(key); it != g_ref.earlier.end()) ref = &it->second, ++cached;
+			if (auto it = g_ref.earlier.find(key); it != g_ref.earlier.end()) earlier = &it->second, ++cached;
 		}
-		std::vector<uint32_t> differ; // pages kept as hashes that the lifted run left otherwise
-		auto reference = [&] {
-			const Final u = run_unicorn(t, s);
-			foreign += u.foreign;
-			if (g_ref.on && !u.foreign) save_reference(key, record_reference(t, u, differ));
-			return u;
-		};
-		Final u = ref ? ref->u : reference();
-		if (ref) save_reference(key, *ref);
-		if (u.status == "timeout") {
-			// Not run on the lifted side, which might run into its own limit.
-			// Snippets end by construction, so there the test is broken;
-			// a function may not end from a random state.
-			if (t.opts & opt_func) {
-				Final none;
-				none.status = "-";
-				++inconclusive;
-				skip(k, "inconclusive", none, u);
-			} else if (fail++ < max_print) {
-				std::printf("F %x %zx status=-/timeout eip=%x\n", t.id, t.first + k, u.eip);
+		if (earlier) save_reference(key, *earlier);
+		// Unicorn's run that the first variant made, which the others are
+		// compared against as against a kept one.
+		std::optional<Reference> made;
+		for (size_t v = 0; v < t.variants.size(); ++v) {
+			const Test::Variant& var = t.variants[v];
+			Counts& n = counts[v];
+			// Every state not compared: a whole function's state that the
+			// original does not run to its end is one that the game does not
+			// make (tests/README.md, "Reachable states").
+			auto skip = [&](const char* why, const Final& l, const Final& u) {
+				std::printf("Z %x %zx %s status=%s/%s fault=%llx/%llx eip=%x\n", var.id, t.first + k, why, l.status.c_str(),
+				            u.status.c_str(), static_cast<unsigned long long>(l.fault),
+				            static_cast<unsigned long long>(u.fault), u.eip);
+			};
+			if (v > 0) fill_regions(t, s);
+			const Reference* ref = earlier ? earlier : made ? &*made : nullptr;
+			std::vector<uint32_t> differ; // pages kept as hashes that the lifted run left otherwise
+			auto reference = [&] {
+				const Final u = run_unicorn(t, s);
+				if (v == 0) foreign += u.foreign;
+				// A run that reached other tests' code is not kept, but
+				// serves this test's other variants.
+				if ((g_ref.on && !u.foreign) || t.variants.size() > 1) {
+					Reference r = record_reference(t, u, differ);
+					if (g_ref.on && !u.foreign) save_reference(key, r);
+					made = std::move(r);
+				}
+				return u;
+			};
+			Final u = ref ? ref->u : reference();
+			if (u.status == "timeout") {
+				// Not run on the lifted side, which might run into its own limit.
+				// Snippets end by construction, so there the test is broken;
+				// a function may not end from a random state.
+				if (t.opts & opt_func) {
+					Final none;
+					none.status = "-";
+					++n.inconclusive;
+					skip("inconclusive", none, u);
+				} else if (n.fail++ < max_print) {
+					std::printf("F %x %zx status=-/timeout eip=%x\n", var.id, t.first + k, u.eip);
+				}
+				continue;
 			}
-			continue;
-		}
-		Final l = run_lifted(t, s, fn);
-		// A stub of a function that ends the process (exit) reads kExit as
-		// its first instruction: both runs stop there with the memory of
-		// the call, which is compared as a return's. Nothing sees the
-		// registers that the process ends with, nor the depth it was called
-		// at.
-		auto exits = [&] {
-			if (l.status == "fault" && u.status == "fault" && l.fault == kExit && u.fault == kExit) {
-				l.status = u.status = "ok";
-				std::copy(std::begin(u.regs), std::end(u.regs), std::begin(l.regs));
-			}
-		};
-		exits();
-		// Unicorn's memory is needed only where diff compares it: when both
-		// runs end, and in the host CPU check.
-		if (ref && u.status == "ok" && (l.status == "ok" || (t.opts & opt_native)) && !restore_reference(*ref, differ)) {
-			// The state runs again as without a cache (and its reference is
-			// saved again, which takes the place of the first when read).
-			++rerun;
-			ref = nullptr;
-			fill_regions(t, s);
-			u = reference();
-			l = run_lifted(t, s, fn);
+			g_redirect = &var.redirect;
+			Final l = run_lifted(t, s, fn);
+			// A stub of a function that ends the process (exit) reads kExit as
+			// its first instruction: both runs stop there with the memory of
+			// the call, which is compared as a return's. Nothing sees the
+			// registers that the process ends with, nor the depth it was called
+			// at.
+			auto exits = [&] {
+				if (l.status == "fault" && u.status == "fault" && l.fault == kExit && u.fault == kExit) {
+					l.status = u.status = "ok";
+					std::copy(std::begin(u.regs), std::end(u.regs), std::begin(l.regs));
+				}
+			};
 			exits();
-		}
-		if ((t.opts & opt_native) && u.status == "ok") {
-			Final nat = u;
-			run_native(t, s, nat);
-			std::string nd;
-			diff(t, s, nat, u, nullptr, nd);
-			if (!nd.empty()) {
-				++uc_wrong;
-				if (uc_wrong <= max_print) std::printf("U %x %zx%s\n", t.id, t.first + k, nd.c_str());
+			// Unicorn's memory is needed only where diff compares it: when both
+			// runs end, and in the host CPU check.
+			if (ref && u.status == "ok" && (l.status == "ok" || (t.opts & opt_native)) && !restore_reference(*ref, differ)) {
+				// The state runs again as without a cache (and its reference is
+				// saved again, which takes the place of the first when read).
+				++rerun;
+				fill_regions(t, s);
+				u = reference();
+				l = run_lifted(t, s, fn);
+				exits();
 			}
-			u = nat;
-		}
-		std::string d;
-		bool bad = true;
-		const bool no_function = l.status.find(":indirect call to an address with no function") != std::string::npos;
-		if ((t.opts & opt_func) &&
-		    (u.status == "wild" || u.bad_return || (u.status == "fault" && u.fault_read && l.status == "ok") ||
-		     (no_function && u.status != "ok") || ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
-			// Inconclusive: a whole function returned through a slot that did
-			// not hold its return address (the lifted code returns
-			// structurally), out of the code or into it; or it ran out of
-			// demand pages on a load into a dead register (the compiler drops
-			// such loads, but not stores); or it called through a pointer to
-			// no function, which Unicorn runs from wherever it points until
-			// that faults (a state's garbage vtable that lands in the code,
-			// where the place of each test's code decides what happens);
-			// or the x87 stack under/overflowed (the function expected
-			// different x87 arguments; tags are not modelled).
-			++inconclusive;
-			skip(k, "inconclusive", l, u);
-			continue;
-		}
-		if (l.status != u.status) {
-			d = " status=" + l.status + "/" + u.status;
-			if (l.status == "fault" || u.status == "fault") d += " fault=" + hex(l.fault) + "/" + hex(u.fault);
-			bad = !(t.allow.kinds & kind_status);
-		} else if (l.status == "ok") {
-			bad = diff(t, s, l, u, &t.allow, d);
-		} else {
-			// Both trapped the same way. Fault addresses are not compared:
-			// the compiled code may reorder independent loads.
-			++trapped;
-			skip(k, "trapped", l, u);
-			continue;
-		}
-		if (d.empty()) {
-			++pass;
-		} else if (!bad) {
-			if (known++ < max_print) std::printf("D %x %zx%s\n", t.id, t.first + k, d.c_str());
-		} else {
-			if (fail++ < max_print) std::printf("F %x %zx%s\n", t.id, t.first + k, d.c_str());
+			g_redirect = nullptr;
+			if ((t.opts & opt_native) && u.status == "ok") {
+				Final nat = u;
+				run_native(t, s, nat);
+				std::string nd;
+				diff(t, s, nat, u, nullptr, nd);
+				if (!nd.empty()) {
+					++n.uc_wrong;
+					if (n.uc_wrong <= max_print) std::printf("U %x %zx%s\n", var.id, t.first + k, nd.c_str());
+				}
+				u = nat;
+			}
+			std::string d;
+			bool bad = true;
+			const bool no_function = l.status.find(":indirect call to an address with no function") != std::string::npos;
+			if ((t.opts & opt_func) &&
+			    (u.status == "wild" || u.bad_return || (u.status == "fault" && u.fault_read && l.status == "ok") ||
+			     (no_function && u.status != "ok") || ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
+				// Inconclusive: a whole function returned through a slot that did
+				// not hold its return address (the lifted code returns
+				// structurally), out of the code or into it; or it ran out of
+				// demand pages on a load into a dead register (the compiler drops
+				// such loads, but not stores); or it called through a pointer to
+				// no function, which Unicorn runs from wherever it points until
+				// that faults (a state's garbage vtable that lands in the code,
+				// where the place of each test's code decides what happens);
+				// or the x87 stack under/overflowed (the function expected
+				// different x87 arguments; tags are not modelled).
+				++n.inconclusive;
+				skip("inconclusive", l, u);
+				continue;
+			}
+			if (l.status != u.status) {
+				d = " status=" + l.status + "/" + u.status;
+				if (l.status == "fault" || u.status == "fault") d += " fault=" + hex(l.fault) + "/" + hex(u.fault);
+				bad = !(var.allow.kinds & kind_status);
+			} else if (l.status == "ok") {
+				bad = diff(t, s, l, u, &var.allow, d);
+			} else {
+				// Both trapped the same way. Fault addresses are not compared:
+				// the compiled code may reorder independent loads.
+				++n.trapped;
+				skip("trapped", l, u);
+				continue;
+			}
+			if (const char* dump = std::getenv("DIFFTEST_DUMP")) {
+				// Both sides' words in [lo, hi), for debugging (README.md).
+				const uint32_t lo = static_cast<uint32_t>(std::strtoul(dump, nullptr, 16)),
+				               hi = static_cast<uint32_t>(std::strtoul(std::strchr(dump, ':') + 1, nullptr, 16));
+				for (uint32_t a = lo & ~3u; a < hi; a += 4)
+					std::fprintf(stderr, "M %x %zx %08x %08x %08x\n", var.id, t.first + k, a, rc::rd32(g_lmem, a),
+					             rc::rd32(g_umem, a));
+			}
+			if (d.empty()) {
+				++n.pass;
+			} else if (!bad) {
+				if (n.known++ < max_print) std::printf("D %x %zx%s\n", var.id, t.first + k, d.c_str());
+			} else {
+				if (n.fail++ < max_print) std::printf("F %x %zx%s\n", var.id, t.first + k, d.c_str());
+			}
 		}
 	}
-	if (compared() == 0)
-		for (const std::string& z : skipped) std::printf("%s\n", z.c_str());
-	std::printf("R %x %x %x %x %x %x %x\n", t.id, pass, fail, trapped, inconclusive, uc_wrong, known);
+	for (size_t v = 0; v < t.variants.size(); ++v) {
+		const Counts& n = counts[v];
+		std::printf("R %x %x %x %x %x %x %x\n", t.variants[v].id, n.pass, n.fail, n.trapped, n.inconclusive, n.uc_wrong,
+		            n.known);
+	}
+	if (g_cover) {
+		std::vector<std::pair<uint32_t, uint32_t>> blocks(g_covered.begin(), g_covered.end());
+		std::sort(blocks.begin(), blocks.end());
+		for (size_t k = 0; k < blocks.size(); k += 64) {
+			std::printf("C %x", t.variants[0].id);
+			for (size_t j = k; j < std::min(blocks.size(), k + 64); ++j)
+				std::printf(" %x:%x", blocks[j].first, blocks[j].second);
+			std::printf("\n");
+		}
+		g_covered.clear();
+	}
+	// The time of all its variants.
 	const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
-	std::printf("P %x %llx %x %x %x\n", t.id, static_cast<unsigned long long>(us.count()), cached, rerun, foreign);
+	std::printf("P %x %llx %x %x %x\n", t.variants[0].id, static_cast<unsigned long long>(us.count()), cached, rerun,
+	            foreign);
 	if (g_ref.on) {
 		std::ofstream f(g_ref.out_path, std::ios::binary);
 		f.write(g_ref.out.data(), static_cast<std::streamsize>(g_ref.out.size()));
@@ -1789,12 +1892,58 @@ void run_test(const Test& t, int max_print) {
 	}
 }
 
+int run(int argc, char** argv);
+
 } // namespace
 
 int main(int argc, char** argv) {
-	if (argc < 2) die("usage: driver <spec> [max failures printed per test]");
+	// The tests run on a thread of their own, for its stack (kHostStack);
+	// the time limit's SIGPROF goes to it, as this one blocks it.
+	sigset_t prof;
+	sigemptyset(&prof);
+	sigaddset(&prof, SIGPROF);
+	pthread_sigmask(SIG_BLOCK, &prof, nullptr);
+	void* stack = mmap(nullptr, kPage + kHostStack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE,
+	                   -1, 0);
+	if (stack == MAP_FAILED || mprotect(stack, kPage, PROT_NONE)) die("cannot map the host stack");
+	g_stack_guard = static_cast<uint8_t*>(stack);
+	struct Args {
+		int argc;
+		char** argv;
+		int status;
+	} args{argc, argv, 0};
+	pthread_attr_t attr;
+	pthread_attr_init(&attr);
+	pthread_attr_setstack(&attr, g_stack_guard + kPage, kHostStack);
+	pthread_t thread;
+	if (pthread_create(&thread, &attr, [](void* p) -> void* {
+		    sigset_t prof;
+		    sigemptyset(&prof);
+		    sigaddset(&prof, SIGPROF);
+		    pthread_sigmask(SIG_UNBLOCK, &prof, nullptr);
+		    // The signal handler's stack, for a fault on a full host stack.
+		    static std::vector<uint8_t> signal_stack(1 << 16);
+		    stack_t ss{};
+		    ss.ss_sp = signal_stack.data();
+		    ss.ss_size = signal_stack.size();
+		    sigaltstack(&ss, nullptr);
+		    auto* a = static_cast<Args*>(p);
+		    a->status = run(a->argc, a->argv);
+		    return nullptr;
+	    }, &args))
+		die("cannot start the tests' thread");
+	pthread_join(thread, nullptr);
+	return args.status;
+}
+
+namespace {
+
+int run(int argc, char** argv) {
+	if (argc < 2) die("usage: driver <spec, or - for standard input> [max failures printed per test]");
 	const int max_print = argc > 2 ? std::atoi(argv[2]) : 4;
-	std::ifstream in(argv[1]);
+	// The tester streams its specs (harness.py): they are made as the driver
+	// runs them, and never stored.
+	std::ifstream in(std::strcmp(argv[1], "-") ? argv[1] : "/dev/stdin", std::ios::binary);
 	if (!in) die("cannot open spec");
 	std::string line;
 	Test t;
@@ -1813,7 +1962,7 @@ int main(int argc, char** argv) {
 			ls >> id >> entry >> opts >> first;
 			t = Test{};
 			g_ref = {};
-			t.id = static_cast<uint32_t>(hx(id));
+			t.variants.push_back({static_cast<uint32_t>(hx(id)), {}, {}});
 			t.entry = static_cast<uint32_t>(hx(entry));
 			t.opts = static_cast<uint32_t>(hx(opts));
 			t.first = hx(first);
@@ -1874,25 +2023,35 @@ int main(int argc, char** argv) {
 		} else if (tag == "A") {
 			std::string k, f;
 			ls >> k >> f;
-			t.allow.kinds = static_cast<uint32_t>(hx(k));
-			t.allow.fsw = static_cast<uint16_t>(hx(f));
+			t.variants.back().allow.kinds = static_cast<uint32_t>(hx(k));
+			t.variants.back().allow.fsw = static_cast<uint16_t>(hx(f));
 		} else if (tag == "P") {
 			std::string r, m, n;
 			ls >> r >> m >> n;
-			t.allow.st.push_back({static_cast<Tol::Mode>(hx(m)), static_cast<uint32_t>(hx(r)), static_cast<uint32_t>(hx(n))});
+			t.variants.back().allow.st.push_back({static_cast<Tol::Mode>(hx(m)), static_cast<uint32_t>(hx(r)), static_cast<uint32_t>(hx(n))});
 		} else if (tag == "Q") {
 			std::string a, n;
 			ls >> a >> n;
-			t.allow.mem.push_back({static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(n))});
+			t.variants.back().allow.mem.push_back({static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(n))});
 		} else if (tag == "J") {
 			std::string h, n;
 			ls >> h >> n;
-			t.allow.calls.header = static_cast<uint32_t>(hx(h));
-			t.allow.calls.size = static_cast<uint32_t>(hx(n));
+			Calls& calls = t.variants.back().allow.calls;
+			calls.header = static_cast<uint32_t>(hx(h));
+			calls.size = static_cast<uint32_t>(hx(n));
 			std::vector<uint32_t> r;
 			for (std::string w; ls >> w;) r.push_back(static_cast<uint32_t>(hx(w)));
 			if (r.empty()) die(("J line without words: " + line).c_str());
-			t.allow.calls.records.push_back(std::move(r));
+			calls.records.push_back(std::move(r));
+		} else if (tag == "D") {
+			Test::Variant v;
+			std::string id;
+			ls >> id;
+			v.id = static_cast<uint32_t>(hx(id));
+			for (std::string from, to; ls >> from >> to;)
+				v.redirect.emplace_back(static_cast<uint32_t>(hx(from)), static_cast<uint32_t>(hx(to)));
+			if (v.redirect.empty()) die(("D line without a redirect: " + line).c_str());
+			t.variants.push_back(std::move(v));
 		} else if (tag == "I") {
 			for (std::string p; ls >> p;) t.own.push_back(static_cast<uint32_t>(hx(p)));
 		} else if (tag == "N") {
@@ -1918,9 +2077,11 @@ int main(int argc, char** argv) {
 			g_ref.on = true;
 			if (in != "-") load_references(in);
 		} else if (tag == "W" || tag == "H") {
-			std::string a, b;
-			ls >> a >> b;
-			(tag == "H" ? t.writes : t.states.back().writes).emplace_back(static_cast<uint32_t>(hx(a)), unhex(b));
+			std::string a, n;
+			ls >> a >> n;
+			std::string b(hx(n), '\0');
+			if (!in.read(b.data(), static_cast<std::streamsize>(b.size()))) die(("spec ends in the bytes of: " + line).c_str());
+			(tag == "H" ? t.writes : t.states.back().writes).emplace_back(static_cast<uint32_t>(hx(a)), std::move(b));
 		} else if (tag == "E") {
 			run_test(t, max_print);
 			std::fflush(stdout);
@@ -1929,3 +2090,5 @@ int main(int argc, char** argv) {
 	uc_close(g_uc);
 	return 0;
 }
+
+} // namespace

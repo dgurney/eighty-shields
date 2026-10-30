@@ -56,9 +56,9 @@ the second of each pair of places the first."""
 from __future__ import annotations
 
 import random
-import struct
 
 from . import player_queries, unit_queries
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -131,7 +131,7 @@ def w32(st, a: int, v: int):
     st.write(a, (v & M32).to_bytes(4, "little"))
 
 
-def place(lay, st, data: bytes) -> int:
+def place(lay, st, data: bytes | Sparse) -> int:
     a = lay.place(len(data), 0)
     st.write(a, data)
     return a
@@ -149,27 +149,27 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
     # The steps first, the largest, while the region has room for them in
     # one piece.
     step_count = (max(width, m["width"]) // 2 + 1) * (m["height"] + 1) + 4
-    data = bytearray(rng.randbytes(STEP_SIZE * step_count))
+    data = Sparse(STEP_SIZE * step_count)
     for i in range(step_count):
         data[STEP_SIZE * i + STEP_MOVES_LEFT] = rng.choice((0, 1, 2, 3, 3, 6, 9)) if rng.random() < 0.9 else \
             rng.randrange(256)
-    steps = place(lay, st, bytes(data))
+    steps = place(lay, st, data)
     arrays = {}
     if search:
         # A search uses one pair, the kept one or the other: both are the
         # same pair here, as the data region has no room for two.
-        frontier = place(lay, st, rng.randbytes(len(data)))
+        frontier = lay.place(len(data), 0)
         arrays = {"kept_steps": steps, "kept_frontier": frontier, "steps": steps, "frontier": frontier}
-    terrains = bytearray(rng.randbytes(TERR_SIZE * TERR_COUNT))
+    terrains = Sparse(TERR_SIZE * TERR_COUNT)
     for i in range(TERR_COUNT):
         at = TERR_SIZE * i
         for field, v in (("irrigation_bonus", rng.choice((0, 0, 1, 2))), ("movement_cost", rng.choice((1, 1, 2, 3))),
                          ("landmark_irrigation_bonus", rng.choice((0, 1, 2))),
                          ("landmark_movement_cost", rng.choice((1, 2, 3)))):
-            struct.pack_into("<i", terrains, at + TERR[field], v if rng.random() < 0.95 else rng.getrandbits(31))
+            terrains.pack_into("<i", at + TERR[field], v if rng.random() < 0.95 else rng.getrandbits(31))
         terrains[at + TERR_IMPASSABLE] = 0 if rng.random() < 0.85 else 1
         terrains[at + TERR_IMPASSABLE_BY_WHEELED] = 0 if rng.random() < 0.85 else 1
-    terrains_at = place(lay, st, bytes(terrains))
+    terrains_at = place(lay, st, terrains)
     unit_queries.make_world(rng, lay, st, places, guests, ctx, None)
     q = ctx["query"]
     w32(st, places["scenario_terrains"], terrains_at)
@@ -219,13 +219,13 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
 
     # The techs and who knows them.
     n = rng.randrange(1, 9) if rng.random() < 0.9 else 0
-    records = bytearray(rng.randbytes(player_queries.TECH_SIZE * max(n, 1)))
+    records = Sparse(player_queries.TECH_SIZE * max(n, 1))
     for i in range(n):
         flags = unit_queries.few(rng, TECH_BITS, 0.4)
-        struct.pack_into("<I", records, player_queries.TECH_SIZE * i + player_queries.TECH_FLAGS, flags)
+        records.pack_into("<I", player_queries.TECH_SIZE * i + player_queries.TECH_FLAGS, flags)
     w32(st, places["scenario_tech_count"], n)
-    w32(st, places["scenario_techs"], place(lay, st, bytes(records)))
-    w32(st, places["game"] + player_queries.GAME_KNOWN, place(lay, st, rng.randbytes(4 * KNOWN)))
+    w32(st, places["scenario_techs"], place(lay, st, records))
+    w32(st, places["game"] + player_queries.GAME_KNOWN, lay.place(4 * KNOWN, 0))
 
     # The tiles' territories, of players the treaties have: the tester
     # keeps the treaties apart from `players`, where the code reads them
@@ -237,13 +237,13 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
         kind = rng.choice(WATER) if rng.random() < (0.8 if sea else 0.35) else rng.randrange(11)
         w32(st, t + TILE_TERRAIN, rng.getrandbits(32) & ~0xFF00 | kind << 12 | rng.randrange(14) << 8)
 
-    net = bytearray(rng.randbytes(NET_SIZE))
-    struct.pack_into("<i", net, NET_WIDTH, width)
+    net = Sparse(NET_SIZE)
+    net.pack_into("<i", NET_WIDTH, width)
     for name, a in arrays.items():
-        struct.pack_into("<I", net, NET_ARRAYS[name], a)
+        net.pack_into("<I", NET_ARRAYS[name], a)
     for name in ("kept_count", "count"):
-        struct.pack_into("<I", net, NET_ARRAYS[name], rng.choice((0, 2, rng.randrange(step_count))))
-    at = place(lay, st, bytes(net))
+        net.pack_into("<I", NET_ARRAYS[name], rng.choice((0, 2, rng.randrange(step_count))))
+    at = place(lay, st, net)
     ctx["path"] = {"steps": steps, "map": m, "net": at, "arrays": arrays}
     return at
 
@@ -311,10 +311,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return make_net(rng, lay, st, places, guests, ctx, edge, base == "path-search-net")
     if base == "path-walker":
         # A unit's path: random bytes but for its length.
-        data = bytearray(rng.randbytes(WALKER_SIZE))
+        a = lay.place(WALKER_SIZE, 0)
         v = WALKER_LENGTHS[edge] if edge is not None else rng.choice(WALKER_LENGTHS + (rng.randrange(0x100),) * 4)
-        struct.pack_into("<I", data, UNIT_PATH_LENGTH, v & M32)
-        return place(lay, st, bytes(data))
+        w32(st, a + UNIT_PATH_LENGTH, v)
+        return a
     p = ctx.get("path")
     if p is None:
         raise RuntimeError(f"a {base} argument needs a path-net before it")

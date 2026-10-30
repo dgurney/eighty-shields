@@ -472,9 +472,8 @@ def setup(rng: random.Random, st, fn: str, data: bytes | str, size: int, chunk: 
     st.write(arg_addr(1), b"".join(a.to_bytes(4, "little") for a in args))
 
 
-def dcl_tests(game: dict, img, places: dict[str, int], sizes: dict[str, int], prepare, data_places, check_places,
-              copies: dict[int, Snippet], relocated, hand_written: dict[str, str], corpus: list[str],
-              data_dir: str, keeps: dict) -> list[Test]:
+def dcl_tests(game: dict, img, places: dict[str, int], sizes: dict[str, int], prepare, copies: dict[int, Snippet],
+              relocated, hand_written: dict[str, str], corpus: list[str], data_dir: str, keeps: dict) -> list[Test]:
     """The DCL's tests, of the hand-written functions and of the recompiled
     ones, if overrides.toml lists them for this test: the game's `places`
     and `sizes` of the named globals give the tables, which the copies read
@@ -495,9 +494,6 @@ def dcl_tests(game: dict, img, places: dict[str, int], sizes: dict[str, int], pr
     init = {relocated(a): img.read(a, sizes[n]) for n, a in tables.items()}
     for f in copied:
         init.update(infos[f][4])
-    refs = {a: sizes[n] for n, a in tables.items()}
-    data_places(copied, refs)
-    check_places("the dcl test", refs, relocated)
     t = Tables.of(lambda n: img.read(places[n], sizes[n]))
 
     # The hand-written functions' copies, whose entries the lifted side

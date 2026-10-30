@@ -40,9 +40,11 @@ is shared by the forms, blocks and funcs suites), so a change to the
 recompiler is always tested.
 
 The tests run in driver processes, `-j` of them at a time (default: one
-per CPU), each from a spec file (`spec_<n>.txt` in the build directory,
-kept only if a state in it failed or was not compared) that a process of
-its own writes first, since making the states takes long too. The specs
+per CPU), each from a spec that a process of its own makes (making the
+states takes long too) and streams to the driver through a pipe, a test at
+a time, so that the driver runs a test while the next one's states are
+made. No spec is stored: a full run's would take tens of gigabytes
+(`--keep-specs` keeps a copy, below). The specs
 are planned so that the processes finish together: from the time each test
 took in earlier runs (`times.json`, kept with Unicorn's results, below), tests that take long have their
 states split over several specs and the others share specs, and the specs
@@ -219,19 +221,41 @@ the stack holds, the new game's setup's of 0x6cc20 bytes, reaches memory
 there; their dead stack starts at it, and the call log masks addresses in
 it as it does the stack's.
 
-The report lists every `overrides` test by its share of states that
-trapped or were inconclusive, and a test whose share is above
-`report.TRAP_SHARE`, 20%, fails the run (with 48 states or more per
-test), unless it says why (`Test.trap_share`, from
-`gen_overrides.TRAP_SHARE_REASONS`, which lists tests whose kinds are not
-yet reachable, each with what makes its states crash). The scenario's
-tests trap in at most 12% of their states, with the reachable edge cases
-among them, while every test that was above 20% had generators of states
-that no game makes; an opt-in that is no longer needed is noted in the
-summary. The guard sees only crashes: a generator that misses reachable
+A state that the original does not run to its end (trapped on both
+sides, or inconclusive) is one that no game makes: the game's code does
+not crash on what the game gives it. The report sums them by where the
+original stopped (the game address, from the copies' places), with the
+groups they are in, and counts them by group, which the default run
+(48 states, seed 1, the x86 host) compares with the record in
+`tools/recomp/data/uncompared.json`, by release: a group with more than
+recorded fails the run, as its generators make new states that no game
+makes, and so does one with fewer, whose record must come down
+(`--record-uncompared`, which writes the run's counts; with `--filter`,
+those of the groups it picks). The record only goes down, as the
+generators come to make what the game makes; `gen_overrides.TRAP_SHARE_REASONS`
+says what makes the states of the groups with the most crash.
+
+Invariants that every state of the game keeps are checked as each state is
+made (`invariants.py`, at the end of `gen_overrides.make_args`), from the
+state's own writes: a player in the game has its index as its id, and one
+played by a person is in the game. A state that breaks one fails its
+generation, naming the invariant, rather than crashing the original in the
+driver; where kinds write the parts of an invariant apart (a world's
+players in the game, an entry's globals' people), the state is settled to
+keep it after they all have run (`invariants.settle`). Invariants of one
+world's objects stay with the world that makes them: a unit is in no chain
+of armies that comes back to it (`unit_queries.make_world`).
+
+The guard sees only crashes: a generator that misses reachable
 cases without crashing passes it, and what covers that is the planted
 bugs of the self-check (below), each of which a reachable state must
-catch.
+catch, and `--coverage`, which reports what the states reach of each
+hand-written function's original under Unicorn: of its blocks (the
+recompiler's), those a translation block Unicorn ran covers the start of
+(the driver's `C` lines, with `DIFFTEST_COVER`), of its conditional
+branches those taken both ways and one way, and the game addresses of the
+blocks never reached, the least reached functions first. Kept results
+have no blocks, so such a run runs every state's reference anew.
 
 A function high in the call graph (a turn, a player's start of turn)
 reads most of the game, and a world for it is mostly made-up state that
@@ -440,7 +464,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `civ3/overrides.toml` (`docs/ARCHITECTURE.md`, "Hand-written functions"),
   compiled from `civ3/` into the driver, and its recompiled original, each
   against the original's bytes under Unicorn, in two tests from the same
-  states; but not the entries of dropped libraries (`dropped = true`), which
+  states and the same run of the original: the recompiled function's test
+  calls the original through a slot (`harness.SLOT_CALL`), and the
+  hand-written one's is its variant (`Test.variant_of`, the driver's `D`
+  lines), whose lifted code's calls through it go to the hand-written
+  function instead, so the original runs under Unicorn once for both, and
+  the states are made and sent once; but not the entries of dropped libraries (`dropped = true`), which
   leave the original's work out (`docs/ARCHITECTURE.md`, "Dropped
   libraries"). Compared is what the calling convention makes visible: eax (edx
   for 64-bit results, the x87 stack for ST(0) results), esp after the return, the callee-saved registers and
@@ -751,27 +780,19 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   thread's own edge states and 3% of the others ("Reachable states").
 
   The copies' references to game data are relocated into the ABS region,
-  a global at A to ABS + (A & 0xFFFF): absolute memory operands, tables
-  indexed by registers and addresses taken as 32-bit immediates, wherever
-  they point into a section of the image that is not code. The import
-  table has a place of its own above that, as it would share places with
-  data elsewhere (Steam's with `__pioinfo`). The hand-written side is
+  the image's address A to ABS + A - 0x400000 (`harness.game_place`):
+  absolute memory operands, tables indexed by registers and addresses
+  taken as 32-bit immediates, wherever they point into a section of the
+  image that is not code. Every address keeps its distance from every
+  other there, as the code needs: it reaches a field from its object's
+  address (the scenario's BLDG count at `scenario + 0x878`, the map's
+  continents at `map + 0x214`) as well as at the field's own global, a
+  table's end from its start, and the network object's queue of animations
+  from the object and from its arrays. The region holds the whole image,
+  9 MiB, filled only where a test touches it. The hand-written side is
   compiled with a `civ3_names.h` of the relocated places (`civ3::globals`,
   and in `civ3::imports` the relocated IAT slots), so both sides use the
-  same memory. Places that overlap there must be the same memory in the
-  game: an absolute operand reaches as far as its size, a table as far as
-  its named global's `size`, and a test whose copies' references, or a
-  `civ3_names.h` whose names, overlap otherwise is refused; a named global
-  whose place would be in a larger one's from elsewhere in the image
-  (Steam's `object_arena`, in the C runtime's constructor table `__xc_a`)
-  has a place of its own instead, above the import table's, and so does one
-  that `apart` keeps there: the network object, whose queue of animations
-  spans half a MiB that the original reaches both from the object's address
-  and from its arrays', which is why the region is 1 MiB. An address that
-  a copy takes of the end of a global with a place of its own (an
-  immediate) goes with the global, as a loop over it stops there (GOG's
-  `_dosmaperr` over `errtable`), unless another named global starts
-  there. An entry's
+  same memory. An entry's
   `globals` sets named globals in every state to a value of a kind, like an
   argument, in the order it lists them, and a dword in one as
   `<global>+<offset>` (the lock-table lock's entry, which must not be null);
@@ -925,7 +946,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   none, part read or written, and odd ones). Such states are laid out one
   after another in the data region, which they fill. The call sequence
   (`sequence`) runs the hand-written file functions together, and the
-  recompiled ones, from the same states: random sequences of fopen, fread,
+  recompiled ones, from the same states and runs of the originals (a test
+  and its variant, as above): random sequences of fopen, fread,
   fwrite, fseek, ftell, fclose and the others, mostly on the streams the
   fopens before them returned, each call noted in the call log with its
   result, errno, `_doserrno` and a hash of `_iob`, the handle table's first
@@ -1187,10 +1209,15 @@ if any).
 
 The report shows the snippet, the lifted C++ and the initial state of each
 failing case. `DIFFTEST_TRACE=1 <build dir>/difftest <spec>` traces
-Unicorn (running it for every state, whatever results were kept); a spec
-file with one test can be cut from `<build dir>/spec_*.txt` (the `L` line
-plus the test's `T` ... `E` lines; a test whose states are split over
-several specs numbers its first state in its `T` line). Tracing installs a
+Unicorn (running it for every state, whatever results were kept), and
+`DIFFTEST_SHOW=<n>` shows up to n differing memory words of a state (4 by
+default), and `DIFFTEST_DUMP=<lo>:<hi>` prints both sides' words in that range
+after each state whose final states are compared. A run
+with `--keep-specs` keeps a copy of each spec, `<build dir>/spec_<n>.bin`
+(text lines, but the bytes of the `H` and `W` lines raw after their line);
+with `--filter`, the specs hold only the tests it picks, as the same seed
+makes the same states (a test whose states are split over several specs
+numbers its first state in its `T` line). Tracing installs a
 code hook, under which Unicorn loses CF across `rep` string instructions, so
 a traced state can differ where the untraced one passes; for the same
 reason Unicorn's limit counts blocks, not instructions.

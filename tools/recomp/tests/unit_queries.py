@@ -111,6 +111,9 @@ UNIT_TOP_DEFENDER = 0x1D0
 TYPE_SIZE = 0x138
 TYPE = {"bombard_strength": 0x48, "capacity": 0x50, "defence": 0x58, "attack": 0x60, "movement": 0x70, "abilities": 0x88, "unit_class": 0x9C,
         "hit_point_bonus": 0xA4, "more_abilities": 0x130}
+# Its words of which the moves' worlds change some bits (unit_move.py), and
+# keep the others: its strategies and its special and worker actions.
+TYPE_WORDS = (0x8C, 0xAC, 0xB0)
 TYPE_IGNORES, TERRAINS = 0xC0, 14
 ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN = 0x12, 5, 7, 0x16, 0x11
 # Those of the count's filters too: blitz, amphibious, 0xd and 0x1d.
@@ -227,10 +230,10 @@ def few(rng: random.Random, bits: tuple[int, ...], share: float) -> int:
     return v | (rng.getrandbits(32) & rng.getrandbits(32) if rng.random() < 0.2 else 0)
 
 
-def unit_types(rng: random.Random, n: int) -> bytes:
+def unit_types(rng: random.Random, n: int) -> harness.Sparse:
     """n unit types of random bytes but for the fields the queries read,
     mostly small."""
-    data = bytearray(rng.randbytes(TYPE_SIZE * n))
+    data = harness.Sparse(TYPE_SIZE * n)
     for i in range(n):
         at = TYPE_SIZE * i
         values = {"bombard_strength": rng.randrange(3) if rng.random() < 0.9 else rng.getrandbits(32),
@@ -240,10 +243,12 @@ def unit_types(rng: random.Random, n: int) -> bytes:
                   "hit_point_bonus": rng.randrange(-3, 4), "abilities": few(rng, TESTED + FILTERED + MOVING + PATH, 0.25),
                   "more_abilities": few(rng, (0, 1, 2), 0.3)}
         for field, v in values.items():
-            struct.pack_into("<I", data, at + TYPE[field], v & M32)
+            data.pack_into("<I", at + TYPE[field], v & M32)
+        for off in TYPE_WORDS:
+            data.pack_into("<I", at + off, rng.getrandbits(32))
         for t in range(TERRAINS):
             data[at + TYPE_IGNORES + t] = rng.choice((0, 0, 0, 1)) if rng.random() < 0.9 else rng.randrange(256)
-    return bytes(data)
+    return data
 
 
 def owner(rng: random.Random) -> int:
@@ -268,8 +273,8 @@ def full(ctx: dict) -> bool:
 
 
 def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntypes: int, container: int,
-                animated: bool = False, size: int | None = None) -> bytearray:
-    data = bytearray(rng.randbytes(size or (ZOC_UNIT_SIZE if animated else UNIT_SIZE)))
+                animated: bool = False, size: int | None = None) -> harness.Sparse:
+    data = harness.Sparse(size or (ZOC_UNIT_SIZE if animated else UNIT_SIZE))
     values = {"id": uid, "x": x, "y": y, "owner": owner_, "type": rng.randrange(ntypes),
               "experience": rng.randrange(LEVELS), "container": container,
               "status": rng.getrandbits(32) & ~4 | rng.choice((0, 4)), "moves_used": rng.choice((0, 0, 1, 3, 6, 9)),
@@ -286,12 +291,12 @@ def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntype
         # [guess], mostly one of the first.
         values["unknown_254"] = rng.randrange(PLAYERS) if rng.random() < 0.5 else rng.getrandbits(32)
     for field, v in values.items():
-        struct.pack_into("<I", data, UNIT[field], v & M32)
+        data.pack_into("<I", UNIT[field], v & M32)
     data[UNIT_1ED] = rng.choice((0, 0, 1, rng.randrange(256)))
     # What the count's filters read: a captive's race, -1 for none, and the
     # dword at 0x22c, mostly 0.
     data[UNIT_CAPTIVE_RACE] = rng.choice((0xFF, 0xFF, rng.randrange(256)))
-    struct.pack_into("<I", data, UNIT_22C, rng.choice((0, 0, 1, rng.getrandbits(32))))
+    data.pack_into("<I", UNIT_22C, rng.choice((0, 0, 1, rng.getrandbits(32))))
     return data
 
 
@@ -309,7 +314,7 @@ def wonders(rng: random.Random, lay, st, places: dict[str, int]) -> int:
     cities mostly of the first players. The buildings' count."""
     pq = player_queries
     n = rng.randrange(1, 4) if rng.random() < 0.85 else 0
-    data = bytearray(rng.randbytes(pq.BUILDING_SIZE * max(n, 1)))
+    data = harness.Sparse(pq.BUILDING_SIZE * max(n, 1))
     for i in range(n):
         at = pq.BUILDING_SIZE * i
         kind = rng.choice((pq.WONDER, pq.WONDER, pq.WONDER, pq.SMALL_WONDER, pq.WONDER | pq.SMALL_WONDER, 0))
@@ -317,19 +322,26 @@ def wonders(rng: random.Random, lay, st, places: dict[str, int]) -> int:
                   "characteristics": rng.getrandbits(32) & ~(pq.WONDER | pq.SMALL_WONDER) | kind,
                   "wonder_flags": few(rng, (0, 3, 14), 0.6), "small_wonder_flags": rng.getrandbits(32)}
         for field, v in values.items():
-            struct.pack_into("<I", data, at + pq.BUILDING[field], v & M32)
+            data.pack_into("<I", at + pq.BUILDING[field], v & M32)
     w32(st, places["scenario_building_count"], n)
-    w32(st, places["scenario_buildings"], place(lay, st, bytes(data)))
+    w32(st, places["scenario_buildings"], place(lay, st, data))
     w32(st, places["game"] + pq.GAME_WONDER_CITIES, place(lay, st, city_ids(rng, n)))
     items = []
     for _ in range(CITIES):
-        city = bytearray(rng.randbytes(pq.CITY_SIZE))
+        city = harness.Sparse(pq.CITY_SIZE)
         city[pq.CITY_OWNER] = rng.randrange(1, PLAYERS) if rng.random() < 0.9 else rng.randrange(256)
-        items.append(place(lay, st, bytes(city)) + pq.CITY_ITEM)
+        items.append(place(lay, st, city) + pq.CITY_ITEM)
     w32(st, places["city_list"] + pq.CITY_LIST_SLOTS,
         place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
     w32(st, places["city_list"] + pq.CITY_LIST_LAST, CITIES - 1)
     return n
+
+
+def player_ids(st, places: dict[str, int]):
+    """Every player's id, its index, as the game's are: those of the
+    players not in the game too, whose bits the code tests by it."""
+    for k in range(32):
+        w32(st, places["players"] + PLAYER_SIZE * k + PLAYER["id"], k)
 
 
 def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int):
@@ -337,9 +349,9 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
     players are (the tester's place of `players` and those after it): their
     race, government and small wonders' cities, and their contacts with
     each other."""
+    player_ids(st, places)
     for k in range(PLAYERS):
         at = places["players"] + PLAYER_SIZE * k
-        w32(st, at + PLAYER["id"], k)
         w32(st, at + PLAYER["government"], rng.randrange(4))
         w32(st, at + PLAYER["unknown_15e8"], place(lay, st, city_ids(rng, buildings)))
         # The code indexes these from the first player's, which the tester
@@ -363,15 +375,15 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     n = rng.randrange(2, 7)
     types = place(lay, st, unit_types(rng, n))
     w32(st, places["scenario_unit_types"], types)
-    levels = bytearray(rng.randbytes(EXPR_SIZE * LEVELS))
+    levels = harness.Sparse(EXPR_SIZE * LEVELS)
     for i in range(LEVELS):
-        struct.pack_into("<i", levels, EXPR_SIZE * i + EXPR_HP, rng.randrange(-1, 6))
-    w32(st, places["scenario_experience"], place(lay, st, bytes(levels)))
+        levels.pack_into("<i", EXPR_SIZE * i + EXPR_HP, rng.randrange(-1, 6))
+    w32(st, places["scenario_experience"], place(lay, st, levels))
     if "scenario_difficulties" in places:
-        diffs = bytearray(rng.randbytes(DIFF_SIZE * DIFFS))
+        diffs = harness.Sparse(DIFF_SIZE * DIFFS)
         for i in range(DIFFS):
-            struct.pack_into("<i", diffs, DIFF_SIZE * i + DIFF_BARBARIAN, rng.choice((0, 25, 50, -20)))
-        w32(st, places["scenario_difficulties"], place(lay, st, bytes(diffs)))
+            diffs.pack_into("<i", DIFF_SIZE * i + DIFF_BARBARIAN, rng.choice((0, 25, 50, -20)))
+        w32(st, places["scenario_difficulties"], place(lay, st, diffs))
     if "players_difficulty" in places:
         for k in range(PLAYERS):
             w32(st, places["players_difficulty"] + PLAYER_SIZE * k, rng.randrange(DIFFS))
@@ -436,13 +448,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     new = lambda i, x, y, container: unit_object(rng, i, x, y, owner(rng), r["n"], container, zoc(ctx),
                                                     FULL_UNIT_SIZE if full(ctx) else None)
     units = {uid: new(uid, ux, uy, -1 if rng.random() < 0.9 else rest[-1])}
-    type_of = lambda i: struct.unpack_from("<I", units[i], UNIT["type"])[0]
+    type_of = lambda i: units[i].unpack_from("<I", UNIT["type"])[0]
     stack, member_type, army_of = [uid], rng.randrange(r["n"]), {type_of(uid): is_army}
     for k in range(members):
         mid = rest.pop(0)
         units[mid] = new(mid, ux, uy, uid)
         if same:
-            struct.pack_into("<I", units[mid], UNIT["type"], member_type)
+            units[mid].pack_into("<I", UNIT["type"], member_type)
         stack.append(mid)
         if nested and k == 0:
             # An army in the army, with a unit of its own.
@@ -453,16 +465,16 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if is_army and members:
         # An army's top defender: mostly one of its units, as the battle
         # leaves it, else the random bytes'.
-        top = [m for m in stack if struct.unpack_from("<i", units[m], UNIT["container"])[0] == uid]
+        top = [m for m in stack if units[m].unpack_from("<i", UNIT["container"])[0] == uid]
         if top and rng.random() < 0.8:
-            struct.pack_into("<i", units[uid], UNIT_TOP_DEFENDER, rng.choice(top))
+            units[uid].pack_into("<i", UNIT_TOP_DEFENDER, rng.choice(top))
     transports = rng.random() < 0.35
     for _ in range(rng.randrange(4 if transports else 3)):
         other = rest.pop(0)
         units[other] = new(other, ux, uy, rng.choice((uid, -1, rng.randrange(-1, UNIT_IDS + 2))))
         if transports:
-            struct.pack_into("<I", units[other], UNIT["owner"], struct.unpack_from("<I", units[uid], UNIT["owner"])[0])
-            struct.pack_into("<i", units[other], UNIT["container"], -1)
+            units[other].pack_into("<I", UNIT["owner"], units[uid].unpack_from("<I", UNIT["owner"])[0])
+            units[other].pack_into("<i", UNIT["container"], -1)
         stack.append(other)
     near = []
     for _ in range(rng.randrange(len(rest) + 1)):
@@ -477,7 +489,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         carrier = rng.choice([t for t in range(r["n"]) if t != own])
         restricted = (1 << ARMY | 1 << 8 | 1 << 0x0E | 1 << 0x18 | 1 << 0x17)
         for other in stack[members + 1:]:
-            struct.pack_into("<I", units[other], UNIT["type"], carrier)
+            units[other].pack_into("<I", UNIT["type"], carrier)
         t = r["types"] + TYPE_SIZE * carrier
         w32(st, t + TYPE["capacity"], rng.choice((2, 4, 8)))
         w32(st, t + TYPE["abilities"], few(rng, MOVING, 0.15) & ~(restricted if rng.random() < 0.7 else 0))
@@ -486,7 +498,17 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         if not is_army:
             w32(st, t + TYPE["capacity"], 0)
         if "screen_player" in places and rng.random() < 0.6:
-            w32(st, places["screen_player"], struct.unpack_from("<I", units[uid], UNIT["owner"])[0])
+            w32(st, places["screen_player"], units[uid].unpack_from("<I", UNIT["owner"])[0])
+    # No unit is in itself, nor in a unit that is in it: the game never makes
+    # such a chain of containers, which the queries that see a unit as its
+    # army does (is_visible_to) follow until the stack runs out.
+    for i in sorted(units):
+        seen, at = {i}, units[i].unpack_from("<i", UNIT["container"])[0]
+        while at in units and at not in seen:
+            seen.add(at)
+            at = units[at].unpack_from("<i", UNIT["container"])[0]
+        if at == i:
+            units[i].pack_into("<i", UNIT["container"], -1)
     rng.shuffle(stack)
     # The army ability of the unit's type as the world wants it, and of an
     # army in it; the other types keep unit_types' random abilities.
@@ -499,19 +521,19 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         # some kinds are missing.
         arts = []
         for _ in range(2):
-            art = bytearray(rng.randbytes(ART_SIZE))
+            art = harness.Sparse(ART_SIZE)
             table = b"".join(struct.pack("<I", rng.choice((0, rng.getrandbits(32) | 1))) for _ in range(ART_KINDS))
-            struct.pack_into("<I", art, ART_ANIMATIONS, place(lay, st, table) if rng.random() < 0.9 else 0)
-            arts.append(place(lay, st, bytes(art)))
+            art.pack_into("<I", ART_ANIMATIONS, place(lay, st, table) if rng.random() < 0.9 else 0)
+            arts.append(place(lay, st, art))
         for d in units.values():
-            struct.pack_into("<I", d, UNIT_ART, rng.choice(arts))
+            d.pack_into("<I", UNIT_ART, rng.choice(arts))
 
     # The unit list's slots: the units, empty slots and slots of an item
     # without an object.
     addresses, slots = {}, bytearray()
     for i in range(UNIT_IDS):
         if i in units:
-            addresses[i] = place(lay, st, bytes(units[i]))
+            addresses[i] = place(lay, st, units[i])
             item = addresses[i] + UNIT_ITEM
         else:
             item = rng.choice((0, 0, UNIT_ITEM))
@@ -526,7 +548,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     home = tile_of(m, ux, uy) if 0 <= ux < w and 0 <= uy < h else rng.choice(m["pool"])
     chains[home] += stack
     for other in near:
-        nx, ny = struct.unpack_from("<ii", units[other], UNIT["x"])
+        nx, ny = units[other].unpack_from("<ii", UNIT["x"])
         chains[tile_of(m, nx, ny) if 0 <= nx < w and 0 <= ny < h else rng.choice(m["pool"])].append(other)
     entries = []
     for t, chain in chains.items():
@@ -541,11 +563,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, places["tile_units"] + LIST_SLOTS, place(lay, st, data))
     w32(st, places["tile_units"] + LIST_LAST, len(entries) - 1)
     w32(st, places["tile_units"] + NO_UNIT, M32)
-    ctx["query"] = {"owners": sorted({struct.unpack_from("<I", d, UNIT["owner"])[0] for d in units.values()}),
-                    "owner": struct.unpack_from("<I", units[uid], UNIT["owner"])[0], "type": type_of(uid),
+    ctx["query"] = {"owners": sorted({d.unpack_from("<I", UNIT["owner"])[0] for d in units.values()}),
+                    "owner": units[uid].unpack_from("<I", UNIT["owner"])[0], "type": type_of(uid),
                     "army": is_army, "x": ux, "y": uy, "unit": addresses[uid], "stack": [addresses[i] for i in stack if i != uid],
                     "near": [addresses[i] for i in near], "ids": {a: i for i, a in addresses.items()},
-                    "near_units": [(addresses[i],) + struct.unpack_from("<ii", units[i], UNIT["x"]) +
+                    "near_units": [(addresses[i],) + units[i].unpack_from("<ii", UNIT["x"]) +
                                    (type_of(i),) for i in near]}
     return addresses[uid]
 
@@ -618,13 +640,13 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         count = SETUP_COUNTS[e] if edge is not None else rng.choice((0, 1, 2, 3, 3, M32))
         n = count if count < 0x80000000 else 0
         civ_ids = [rng.randrange(8) for _ in range(n)]
-        data = bytearray(rng.randbytes(0x14))
-        struct.pack_into("<III", data, SETUP_CIVS,
+        data = harness.Sparse(0x14)
+        data.pack_into("<III", SETUP_CIVS,
                          place(lay, st, b"".join(v.to_bytes(4, "little") for v in civ_ids) or bytes(4)),
                          place(lay, st, b"".join(rng.choice((0, 1, 2, M32)).to_bytes(4, "little")
                                                  for _ in range(max(n, 1)))), count)
         ctx["setup"] = civ_ids
-        return place(lay, st, bytes(data))
+        return place(lay, st, data)
     if base == "query-civ":
         civ_ids = ctx.get("setup")
         if civ_ids is None:

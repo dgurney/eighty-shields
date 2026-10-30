@@ -427,10 +427,9 @@ def setup(rng: random.Random, st, case: Case, places: dict[str, int], pctype: tu
             w32(idx + 0x114, table)
         else:
             w32(idx + 0x108, 0)
-    # The objects: a reader and mapped files in random states, the global
-    # reader as its static constructor leaves it, the buffers' bytes and
-    # what is before them.
-    st.write(READER, rng.randbytes(READER_SIZE))
+    # The objects: a reader (at READER, the driver's fill) and mapped files
+    # in random states, the global reader as its static constructor leaves
+    # it, and what is before the buffers, whose bytes are the fill's.
     w32(MAPPED_A, rng.getrandbits(32), 0, M32, 0, rng.getrandbits(32))
     w32(MAPPED_B, rng.getrandbits(32), 0, M32, 0, rng.getrandbits(32))
     reader = places["text_reader"]
@@ -438,7 +437,7 @@ def setup(rng: random.Random, st, case: Case, places: dict[str, int], pctype: tu
     w32(reader, rng.getrandbits(32))
     w32(reader + 0x214, GLOBAL_LINE, GLOBAL_FIELD)
     for buf in (LOCAL_LINE, LOCAL_FIELD, GLOBAL_LINE, GLOBAL_FIELD):
-        st.write(buf - 0x20, (b"\0" * 0x20 + case.before)[-0x20:] + rng.randbytes(BUFFER_SIZE))
+        st.write(buf - 0x20, (b"\0" * 0x20 + case.before)[-0x20:])
     st.write(STRINGS, bytes(case.script.strings.data))
     st.write(SCRIPT, case.script.bytes())
     # Allocations work (but where the case says), and so does the thread's
@@ -683,7 +682,7 @@ def edge_cases(rng: random.Random, release: str, at: dict[str, int]) -> list[tup
 # ------------------------------------------------------- the tests
 
 
-def text_tests(game: dict, release: str, img, prepare, data_places, check_places, copies: dict[int, Snippet],
+def text_tests(game: dict, release: str, img, prepare, copies: dict[int, Snippet],
                relocated, places: dict[str, int], hand_written: dict[str, str], guest, corpus: list[str],
                data_dir: str, keeps: dict) -> list[Test]:
     """The text test's tests, of the hand-written functions and of the
@@ -710,23 +709,14 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
     init = {}
     for f in copied:
         init.update(infos[f][4])
-    refs = {places[n]: 4 for n in ("__pioinfo", "_nhandle", "__piob", "_nstream", "_pctype")}
-    refs[places["_iob"]] = F.IOB_ENTRIES * F.FILE_STRUCT
-    refs[places["__pioinfo"]] = 4 * F.PIOINFO_ENTRIES
-    for n in ("text_reader", "text_indexes", "search_path_folder", "search_path_base", "search_path_last"):
-        refs[places[n]] = {"text_reader": READER_SIZE, "text_indexes": INDEX_SIZE * INDEXES}.get(n, 0x100)
     # The strings open passes, whose addresses the copies take as
     # immediates, with their bytes.
     for n in ("str_txt", "str_rt", "str_hash", "str_seeking_to"):
         size = len(img.read(places[n], 0x40).split(b"\0")[0]) + 1
         init[relocated(places[n])] = img.read(places[n], size)
-        refs[places[n]] = size
     # The ctype table, which _pctype points into, at its relocated place.
     ctype = int.from_bytes(img.read(places["_pctype"], 4), "little")
-    refs[ctype - 2] = 0x202
     pctype = (relocated(ctype), relocated(ctype - 2), img.read(ctype - 2, 0x202))
-    data_places(copied, refs)
-    check_places("the text test", refs, relocated)
     at = {n: relocated(a) for n, a in places.items()}
     from .gen_overrides import import_slots, root_copy
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}

@@ -113,11 +113,13 @@ KNOWN: list[Known] = [
           "compares the length of a path search that never ran, a local its builds keep in different slots of what "
           "earlier code left there (the game's bug); the hand-written one finds none then, and the way home with "
           "it (docs/re/units.md, \"The fleet's AI\")",
-          ANY, 60, 60),
-    Known(r"^override unit_ai_(army|defence|offence) \| civ3_unit_ai_(army|defence|offence) against ",
+          ANY, 63, 62),
+    Known(r"^override unit_ai_(army|defence|offence|naval_transport) \| "
+          r"civ3_unit_ai_(army|defence|offence|naval_transport) against ",
           "the same, for the move functions of the attackers, the defenders and the armies, which take a captive "
-          "they carry home (bring_captive, in a game of Reverse Capture the Flag) through the captive's search",
-          ANY, 14, 14),
+          "they carry home (bring_captive, in a game of Reverse Capture the Flag) through the captive's search, "
+          "and of the transports, which head for its home's landmass",
+          ANY, 15, 15),
     Known(r"^override map_make_regions \| civ3_map_make_regions against ",
           "a region's first choice at the map's edge reads the words its frame's end holds before any choice of "
           "the map wrote them, what the shuffle's last draw left there, which differs by release; a generated map "
@@ -135,13 +137,13 @@ KNOWN: list[Known] = [
           "original's frame that nothing set (the log's 0x1c and each turn's 0x24), which neither the game nor a "
           "save reads (docs/re/saves.md, \"The replay log\"); the hand-written ones write none, and GOG's clear "
           "tail-jumps to the turn's addition, which takes it from another place",
-          Allow(MEM), 919, 988),
+          Allow(MEM), 920, 991),
     Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX, ANY, 0, 24, "gog"),
     Known(r"^function jgl\.dll:100574c1 \|", EXP_TABLE, ANY, 3, 0, "steam"),
     Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, ANY, 0, 4, "gog"),
     Known(r"^function jgl\.dll:100578f0 \|", EXP_CORE, ANY, 4, 0, "steam"),
     Known(r"^function jgl\.dll:10059810 \|", EXP_CORE, ANY, 0, 3, "gog"),
-    Known(r"^function jgl\.dll:(1005cf00|1005d6f1) \|", FDIV % "1005d6f1", ANY, 15, 0, "steam"),
+    Known(r"^function jgl\.dll:(1005cf00|1005d6f1) \|", FDIV % "1005d6f1", ANY, 16, 0, "steam"),
     Known(r"^function jgl\.dll:(1005f230|1005fa21) \|", FDIV % "1005fa21", ANY, 0, 16, "gog"),
     Known(r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
           "double model (and results outside the double range)",

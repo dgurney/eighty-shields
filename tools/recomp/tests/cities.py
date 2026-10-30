@@ -19,7 +19,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import world
+from . import harness, world
 
 M32 = 0xFFFFFFFF
 # The lists of the edge cities: the slots of their citizens' list (None for
@@ -67,7 +67,7 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
     `vtable`, and for each of `record_edges` (CITY_RECORD_EDGES, or random)
     its records, with the globals they are read with."""
     c = world.CITY
-    data = world.random_object(rng, c)
+    data = harness.Sparse(c.size)
     obj = lay.place(c.size, 0)
     fourcc = world.CITY_FOURCC if rng.random() < 0.9 else rng.getrandbits(32)
     c.set(data, "io", fourcc, world.DATAIO.offset("fourcc") // 4)
@@ -92,32 +92,33 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
             citizen = 0
             if item == 1:
                 citizen = lay.place(0x20, 0)
-                st.write(citizen, vtable.to_bytes(4, "little") + rng.randbytes(0x1C))
+                w32(st, citizen, vtable)
             table += struct.pack("<iI", -1 if rng.random() < 0.7 else rng.randrange(-1, 8),
                                  citizen + 0x1C if item == 1 else 0x1C if item == "base" else 0)
         at = lay.place(max(len(table), 4), 0)
-        st.write(at, bytes(table) or rng.randbytes(4))
+        if table:
+            st.write(at, bytes(table))
     else:
         at = 0
     base = world.CITY.offset("citizens")
     for f, v in (("slots", at), ("free_head", -1), ("free_count", 0), ("last", last), ("capacity", capacity)):
-        struct.pack_into("<I", data, base + world.ID_LIST.offset(f), v & M32)
+        data.pack_into("<I", base + world.ID_LIST.offset(f), v & M32)
     if timers is None:
         c.set(data, "timers", 0)
     else:
         first = lay.place(4 * timers + 0x10, 0)
-        st.write(first, rng.randbytes(4 * timers + 0x10))
         c.set(data, "timers", first)
         c.set(data, "timers_last", first + 4 * timers)
         c.set(data, "timers_end", first + 4 * timers + 4 * rng.randrange(4))
     # The size before the read, which the read's POPD replaces.
     c.set(data, "population_size", size if rng.random() < 0.2 else rng.choice((-1, 0, 1, size + 1, rng.randrange(10))))
     c.set(data, "animation_id", 0 if rng.random() < 0.6 else rng.getrandbits(32))
-    st.write(obj, bytes(data))
+    st.write(obj, data)
     records = []
     for e in record_edges:
         out = city_records(rng, e, size, timers or 0, places, st)
-        records.append(lay.place(len(out), rng.randrange(4)))
+        # With room after them for what the write writes.
+        records.append(lay.place(max(len(out) + 0x10, RECORDS_ROOM), rng.randrange(4)))
         st.write(records[-1], bytes(out))
     return obj, records
 
@@ -184,5 +185,4 @@ def city_records(rng: random.Random, edge: int | None, size: int, timers: int, p
         part("ctpg", PART_SIZES["ctpg"])
     if saved >= 4:
         record(world.CITY_FOURCC, 4, failed=("extra",))
-    out.extend(rng.randbytes(max(0x10, RECORDS_ROOM - len(out))))
     return out

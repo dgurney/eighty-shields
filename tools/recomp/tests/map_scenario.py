@@ -36,7 +36,12 @@ combine:
 - scen-civ: a civilization, mostly the world's, else -1;
 - scen-colony, scen-city, scen-unit: a record of the world's, else a new
   one of the same kind;
-- scen-tribe: a camp's tribe: a few, else 0x4b.
+- scen-tribe: a camp's tribe: a few, else 0x4b;
+- scen-mp-records: the network game's player records (a global, in
+  place), as its setup leaves them: each one's texts none or a short name,
+  its gender, its kind (none, an AI, a person or the host) and its
+  civilization, one of the world's (but the barbarians' where it has
+  others).
 
 The kinds but the first three need one of those first among the
 arguments (ecx)."""
@@ -47,6 +52,7 @@ import random
 import struct
 
 from . import city_turn, unit_move
+from .harness import Sparse
 from .unit_queries import read32
 
 M32 = 0xFFFFFFFF
@@ -103,7 +109,14 @@ PLAYERS = 8
 NAMES = (b"Aa", b"Bbb", b"Cc", b"Tokyo", b"Dd", b"Ee")
 
 KINDS = {"scen-map": 3, "scen-scenario": 2, "scen-barbarians": 1, "scen-count": 3, "scen-civs": 3,
-         "scen-player": 4, "scen-civ": 2, "scen-colony": 2, "scen-city": 2, "scen-unit": 2, "scen-tribe": 2}
+         "scen-player": 4, "scen-civ": 2, "scen-colony": 2, "scen-city": 2, "scen-unit": 2, "scen-tribe": 2,
+         "scen-mp-records": 1}
+# The network game's player records (civ3/include/civ3/game/mp_player.h),
+# nine of them, by release, and their fields that the start reads: the
+# custom leader's texts (0x104 bytes each), the gender, the civilization and
+# the kind of player (2 an AI, 3 a person, 4 the host).
+MP_RECORDS, MP_RECORD = 9, {"steam": 0x644, "gog": 0x63C}
+MP_TEXTS, MP_TEXT, MP_GENDER, MP_CIV, MP_KIND = (0x000, 0x104, 0x208, 0x30C, 0x410), 0x104, 0x514, 0x628, 0x630
 FIRST = WORLDS
 GUESTS = {k: (("thiscall0", None), ("thiscall1", None), ("thiscall4", None), ("map_continent_count", None))
           for k in WORLDS}
@@ -117,18 +130,39 @@ def w16(st, a: int, v: int):
     st.write(a, (v & 0xFFFF).to_bytes(2, "little"))
 
 
-def place(lay, st, data: bytes) -> int:
+def place(lay, st, data: bytes | Sparse) -> int:
     a = lay.place(len(data), 0)
     st.write(a, data)
     return a
 
 
-def counted(lay, st, records: list[bytes]) -> int:
+def array(lay, st, records: list[bytes | Sparse], before: bytes = b"") -> int:
+    """The records, of one size, one after another (after `before`)."""
+    a = lay.place(len(before) + sum(len(r) for r in records), 0)
+    if before:
+        st.write(a, before)
+    at = a + len(before)
+    for r in records:
+        st.write(at, r)
+        at += len(r)
+    return a
+
+
+def counted(lay, st, records: list[bytes | Sparse]) -> int:
     """An array of records with its count before it, as new[] makes it, or 0
     for none now and then."""
     if not records:
         return 0
-    return place(lay, st, struct.pack("<I", len(records)) + b"".join(records)) + 4
+    return array(lay, st, records, struct.pack("<I", len(records))) + 4
+
+
+def vtable(lay, st, slots: int, entries: dict[int, int]) -> int:
+    """A vtable of `slots` slots, `entries` at theirs (offset: entry), random
+    words, the driver's fill, at the others."""
+    data = Sparse(4 * slots)
+    for slot, entry in entries.items():
+        data.pack_into("<I", slot, entry)
+    return place(lay, st, data)
 
 
 def name_field(name: bytes, size: int = 24) -> bytes:
@@ -150,24 +184,22 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     many = lambda n: rng.randrange(n + 1) if e == 0 else (0 if e == 1 else n)
 
     # The map's vtable and the tiles' slots.
-    words = [rng.getrandbits(32) for _ in range(MAP_SLOTS)]
-    for slot, name in MAP_COPIED.items():
-        words[slot // 4] = guests[f"copy:{name}"].entry
-    for slot, name in MAP_GUESTS.items():
-        words[slot // 4] = guests[name].entry
-    ctx.setdefault("map-words", {})[0] = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+    ctx.setdefault("map-words", {})[0] = vtable(
+        lay, st, MAP_SLOTS, {slot: guests[f"copy:{name}"].entry for slot, name in MAP_COPIED.items()} |
+        {slot: guests[name].entry for slot, name in MAP_GUESTS.items()})
     for slot, name in TILE_COPIED.items():
         w32(st, m["vtable"] + slot, guests[f"copy:{name}"].entry)
     for slot, name in TILE_GUESTS.items():
         w32(st, m["vtable"] + slot, guests[name].entry)
 
     # The victory locations, one of them at a tile with its id.
-    victories = []
+    victories, victory_spots = [], []
     for k in range(rng.randrange(4)):
-        data = bytearray(rng.randbytes(VICTORY_SIZE))
+        data = Sparse(VICTORY_SIZE)
         x, y = spot(rng.randrange(count))
-        struct.pack_into("<ii", data, VICTORY_X, x, y)
-        victories.append(place(lay, st, bytes(data)))
+        data.pack_into("<ii", VICTORY_X, x, y)
+        victories.append(place(lay, st, data))
+        victory_spots.append((x, y))
     items = [0 if rng.random() < 0.1 else v + 0x1C for v in victories]
     w32(st, places["victory_location_list"] + LIST_SLOTS,
         place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)) if items else 0)
@@ -184,34 +216,31 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         w16(st, t + TILE_CITY, -1)
     if victories and rng.random() < 0.7:
         k = rng.randrange(len(victories))
-        x, y = read32(st, victories[k] + VICTORY_X), read32(st, victories[k] + VICTORY_Y)
+        x, y = victory_spots[k]
         w16(st, tiles[(width >> 1) * y + (x >> 1)] + TILE_UNKNOWN_22, k)
 
     # The cities, on tiles, with names of their own.
-    words = [rng.getrandbits(32) for _ in range(CITY_SLOTS)]
-    for slot, name in CITY_GUESTS.items():
-        words[slot // 4] = guests[name].entry
-    city_vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+    city_vtable = vtable(lay, st, CITY_SLOTS, {slot: guests[name].entry for slot, name in CITY_GUESTS.items()})
     cities, city_spots = [], []
     for cid in range(rng.randrange(1, 5)):
         i = rng.randrange(count)
         x, y = spot(i)
-        data = bytearray(rng.randbytes(CITY_OBJECT))
-        struct.pack_into("<I", data, 0, city_vtable)
-        struct.pack_into("<i", data, CITY_ID, cid)
-        struct.pack_into("<hhB", data, CITY_X, x, y, rng.randrange(PLAYERS + 1))
+        data = Sparse(CITY_OBJECT)
+        data.pack_into("<I", 0, city_vtable)
+        data.pack_into("<i", CITY_ID, cid)
+        data.pack_into("<hhB", CITY_X, x, y, rng.randrange(PLAYERS + 1))
         data[CITY_NAME:CITY_NAME + 24] = name_field(rng.choice(NAMES + (b"Ff", b"Gg")))
-        cities.append(place(lay, st, bytes(data)))
+        cities.append(place(lay, st, data))
         city_spots.append((x, y))
         w16(st, tiles[i] + TILE_CITY, cid)
     w32(st, places["city_list"] + LIST_SLOTS, place(lay, st, b"".join(
         struct.pack("<iI", -1, 0 if rng.random() < 0.05 else a + 0x1C) for a in cities)))
     w32(st, places["city_list"] + LIST_LAST, len(cities) - 1)
-    hut = bytearray(rng.randbytes(CITY_OBJECT))
-    struct.pack_into("<I", hut, 0, city_vtable)
+    hut = Sparse(CITY_OBJECT)
+    hut.pack_into("<I", 0, city_vtable)
     hut[CITY_OWNER] = rng.randrange(32)
-    w32(st, unit_move.HUT_CITY, place(lay, st, bytes(hut)))
-    w32(st, city_turn.SPAWNED_UNIT, place(lay, st, rng.randbytes(0x404)))
+    w32(st, unit_move.HUT_CITY, place(lay, st, hut))
+    w32(st, city_turn.SPAWNED_UNIT, lay.place(0x404, 0))
 
     scenario = places["scenario"]
     # The RACE, PRTO and BLDG records.
@@ -221,39 +250,37 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     civs = []
     # The civilizations' vtable, whose has_trait (slot 0) the new game's
     # setup and start ask.
-    race_words = [rng.getrandbits(32) for _ in range(RACE_SLOTS)]
-    race_words[0] = guests["thiscall1"].entry
-    race_vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in race_words))
+    race_vtable = vtable(lay, st, RACE_SLOTS, {0: guests["thiscall1"].entry})
     for k in range(ncivs):
-        data = bytearray(rng.randbytes(RACE_SIZE))
-        struct.pack_into("<I", data, 0, race_vtable)
+        data = Sparse(RACE_SIZE)
+        data.pack_into("<I", 0, race_vtable)
         names = [rng.choice(NAMES) for _ in range(rng.randrange(1, 4))]
-        struct.pack_into("<I", data, RACE_NAMES, place(lay, st, b"".join(name_field(n) for n in names)))
-        struct.pack_into("<i", data, RACE_NAME_COUNT, len(names))
-        struct.pack_into("<i", data, RACE_ID, k if rng.random() < 0.9 else rng.randrange(32))
-        struct.pack_into("<i", data, RACE_KING, rng.choice((-1, ntypes)) if rng.random() < 0.2 or not ntypes else
-                         rng.randrange(ntypes))
-        civs.append(bytes(data))
+        data.pack_into("<I", RACE_NAMES, place(lay, st, b"".join(name_field(n) for n in names)))
+        data.pack_into("<i", RACE_NAME_COUNT, len(names))
+        data.pack_into("<i", RACE_ID, k if rng.random() < 0.9 else rng.randrange(32))
+        data.pack_into("<i", RACE_KING, rng.choice((-1, ntypes)) if rng.random() < 0.2 or not ntypes else
+                       rng.randrange(ntypes))
+        civs.append(data)
     civ_array = counted(lay, st, civs)
     types = []
     for k in range(ntypes):
-        data = bytearray(rng.randbytes(PRTO_SIZE))
-        struct.pack_into("<I", data, PRTO_STRATEGIES, sum(1 << b for b in range(6) if rng.random() < 0.3))
-        struct.pack_into("<i", data, PRTO_BASE, -1 if rng.random() < 0.5 else rng.randrange(ntypes))
-        types.append(bytes(data))
+        data = Sparse(PRTO_SIZE)
+        data.pack_into("<I", PRTO_STRATEGIES, sum(1 << b for b in range(6) if rng.random() < 0.3))
+        data.pack_into("<i", PRTO_BASE, -1 if rng.random() < 0.5 else rng.randrange(ntypes))
+        types.append(data)
     buildings = []
     for k in range(nbuildings):
-        data = bytearray(rng.randbytes(BLDG_SIZE))
+        data = Sparse(BLDG_SIZE)
         flags = rng.getrandbits(32) & ~(1 | 0x80000)
         flags |= (1 if rng.random() < 0.4 else 0) | (0x80000 if rng.random() < 0.3 else 0)
-        struct.pack_into("<I", data, BLDG_FLAGS, flags)
+        data.pack_into("<I", BLDG_FLAGS, flags)
         chars = rng.getrandbits(32) & ~0xC
         chars |= rng.choice((0, 0, 4, 8, 0xC))
-        struct.pack_into("<I", data, BLDG_CHARACTERISTICS, chars)
-        buildings.append(bytes(data))
+        data.pack_into("<I", BLDG_CHARACTERISTICS, chars)
+        buildings.append(data)
     for off, v in ((SC_CIV_COUNT, ncivs), (SC_CIVS, civ_array), (SC_UNIT_TYPE_COUNT, ntypes),
-                   (SC_UNIT_TYPES, place(lay, st, b"".join(types)) if types else 0), (SC_BUILDING_COUNT, nbuildings),
-                   (SC_BUILDINGS, place(lay, st, b"".join(buildings)) if buildings else 0)):
+                   (SC_UNIT_TYPES, array(lay, st, types) if types else 0), (SC_BUILDING_COUNT, nbuildings),
+                   (SC_BUILDINGS, array(lay, st, buildings) if buildings else 0)):
         w32(st, scenario + off, v)
         # The copies reach a named global of the scenario's at its own place
         # where the tester gives it one (gen_overrides.Relocation), the
@@ -287,29 +314,29 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         colonies.append(struct.pack("<iiiii", k, owner(k), x, y, rng.choice((0, 1, 2, 3, 3, 4, -1))))
     city_records = []
     for _ in range(many(6)):
-        data = bytearray(rng.randbytes(CITY_SIZE))
+        data = Sparse(CITY_SIZE)
         k = kind((2, 3, 3, 7))
         x, y = where()
         data[2:26] = name_field(rng.choice(NAMES))
         listed = [rng.randrange(-1, nbuildings) for _ in range(rng.randrange(4))] if nbuildings else []
-        array = place(lay, st, b"".join(struct.pack("<i", b) for b in listed)) if listed else 0
+        built = place(lay, st, b"".join(struct.pack("<i", b) for b in listed)) if listed else 0
         culture = rng.choice((0, 1, 10, -5)) if rng.random() < 0.9 else rng.randrange(-100, 1000)
-        struct.pack_into("<iIiiiiii", data, 0x1C, k, array, culture, len(listed), owner(k),
-                         rng.choice((0, 1, 1, 2, 5)), x, y)
-        struct.pack_into("<i", data, 0x44, rng.choice((0, 0, 1)))
-        city_records.append(bytes(data))
+        data.pack_into("<iIiiiiii", 0x1C, k, built, culture, len(listed), owner(k), rng.choice((0, 1, 1, 2, 5)),
+                       x, y)
+        data.pack_into("<i", 0x44, rng.choice((0, 0, 1)))
+        city_records.append(data)
     units = []
     for _ in range(many(8)):
-        data = bytearray(rng.randbytes(UNIT_SIZE))
+        data = Sparse(UNIT_SIZE)
         k = kind((1, 2, 3, 3, 7))
         x, y = where()
         unit_type = rng.choice((-1, ntypes)) if rng.random() < 0.15 or not ntypes else rng.randrange(ntypes)
         strategy = -1 if rng.random() < 0.6 else rng.choice((0, 1, 2, 5, 33))
-        struct.pack_into("<iiiiiii", data, 0x20, k, rng.randrange(4), owner(k) if k != 1 else rng.randrange(-1, 5),
-                         unit_type, strategy, x, y)
+        data.pack_into("<iiiiiii", 0x20, k, rng.randrange(4), owner(k) if k != 1 else rng.randrange(-1, 5),
+                       unit_type, strategy, x, y)
         data[0x3C:0x3C + 57] = name_field(b"" if rng.random() < 0.6 else b"Custom", 57)
-        struct.pack_into("<i", data, 0x78, rng.choice((0, 0, 0, 1)))
-        units.append(bytes(data))
+        data.pack_into("<i", 0x78, rng.choice((0, 0, 0, 1)))
+        units.append(data)
     for off, coff, recs in ((SC_SLOCS, SC_SLOC_COUNT, slocs), (SC_COLONIES, SC_COLONY_COUNT, colonies),
                             (SC_CITIES, SC_CITY_COUNT, city_records), (SC_UNITS, SC_UNIT_COUNT, units)):
         w32(st, scenario + off, counted(lay, st, recs))
@@ -319,7 +346,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     players = places["players"]
     for p in range(32):
         at = players + PLAYER_SIZE * p
-        values = {PLAYER_ID: p if rng.random() < 0.97 else rng.getrandbits(32),
+        # A player's id is its index (invariants.players).
+        values = {PLAYER_ID: p,
                   PLAYER_RACE: rng.randrange(ncivs) if rng.random() < 0.95 else M32,
                   PLAYER_TILES: rng.randrange(80), PLAYER_NEXT_NAME: rng.randrange(4),
                   PLAYER_CULTURE: rng.choice((0, 3, 100)),
@@ -335,13 +363,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, game + GAME_RANDOM, rng.getrandbits(32))
     w32(st, game + GAME_PLAYERS, rng.getrandbits(32) if rng.random() < 0.8 else M32)
     w32(st, game + GAME_RACES, rng.getrandbits(32) if rng.random() < 0.8 else M32)
-    st.write(game + GAME_TRIBES, rng.randbytes(0x4C))
+    # The game's tribes random bytes, the driver's fill.
     label = place(lay, st, b"New\0")
     progress = place(lay, st, b"Placing\0")
-    table = bytearray(rng.randbytes(max(LABELS) + 4))
+    table = Sparse(max(LABELS) + 4)
     for o in LABELS:
-        struct.pack_into("<I", table, o, label if o < 0x400 else progress)
-    w32(st, places["text_labels"], place(lay, st, bytes(table)))
+        table.pack_into("<I", o, label if o < 0x400 else progress)
+    w32(st, places["text_labels"], place(lay, st, table))
     w32(st, places["screen_player"], rng.choice((0, 1, 2, 31)))
 
     ctx["scen"] = {"ncivs": ncivs, "colonies": colonies, "cities": city_records, "units": units,
@@ -383,5 +411,21 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         if records and (edge == 0 or edge is None and rng.random() < 0.8):
             return w["arrays"][what] + size * rng.randrange(len(records))
         return place(lay, st, w["make"][what]())
+    if base == "scen-mp-records":
+        size = MP_RECORD[ctx["release"]]
+        data = Sparse(size * MP_RECORDS)
+        for i in range(MP_RECORDS):
+            at = size * i
+            for off in MP_TEXTS:
+                text = rng.choice((b"", b"", rng.choice(NAMES))) + b"\0"
+                data[at + off:at + off + len(text)] = text
+            data.pack_into("<i", at + MP_GENDER, rng.choice((0, 0, 1, 2)))
+            # A chosen civilization: one past the world's (any), which the
+            # start resolves for an AI only where it has a start location,
+            # and uses anyway, is the setup screen's to resolve before.
+            kind = rng.choice((0, 2, 2, 3, 4))
+            data.pack_into("<i", at + MP_CIV, rng.randrange(1, w["ncivs"]) if w["ncivs"] > 1 else 0)
+            data.pack_into("<i", at + MP_KIND, kind)
+        return data
     # scen-tribe
     return [0x4B, 0][edge] if edge is not None else rng.randrange(4) if rng.random() < 0.8 else 0x4B

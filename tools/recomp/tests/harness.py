@@ -20,8 +20,10 @@ import os
 import platform
 import random
 import re
+import struct
 import subprocess
 import sys
+import threading
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
@@ -49,11 +51,13 @@ BINUTILS = os.environ.get("DIFFTEST_BINUTILS", "" if HOST_X86 else "x86_64-linux
 # Guest memory layout shared with driver.cpp (sent in the spec's L line).
 CODE_BASE = 0x30000000
 DATA, DATA_SIZE = 0x20000000, 0x10000  # pointer-rich random data; memory operands point here
-# Absolute memory operands are relocated here; large globals have places of
-# their own above 64 KiB (gen_overrides.Relocation), the network object's
-# queue among them (civ3/overrides.toml, mp_object), of half a MiB. Pages are
-# filled as code touches them, so the room costs only what a test uses.
-ABS, ABS_SIZE = 0x21000000, 0x100000
+# Absolute memory operands and the game's other data are relocated here
+# (game_place), the whole image at a fixed distance from the game's, so that
+# every address keeps its distance from every other. Pages are filled as
+# code touches them, so the room costs only what a test uses.
+ABS, ABS_SIZE = 0x21000000, 0x900000
+# The game's image base, both releases'.
+IMAGE_BASE = 0x400000
 OUT, OUT_SIZE = 0x22000000, 0x1000  # observation slots written by the snippet scaffolding
 # The stack, from 0x8000 above ESP0 down to room for the frames of 0x2700
 # bytes (the city's completion of a building) below the snippets' shift.
@@ -119,6 +123,16 @@ SLOT_SETCC2 = OUT + 0x30  # 16 bytes, setcc in the successor block
 SLOT_ESP_SAVE = OUT + 0x40
 SLOT_ESP = OUT + 0x44
 SLOT_AX = OUT + 0x48
+# The function a whole function's test calls, through this slot, so that a
+# variant of the test can call another in its place (Test.redirect).
+SLOT_CALL = OUT + 0x4C
+
+
+def game_place(a: int) -> int:
+    """Where the tester keeps the game's address `a` (gen_overrides.Relocation):
+    an address of the image at its distance from IMAGE_BASE in ABS; any
+    other folded into ABS's first 64 KiB."""
+    return ABS + a - IMAGE_BASE if IMAGE_BASE <= a < IMAGE_BASE + ABS_SIZE else ABS + (a & 0xFFFF)
 
 
 def hb(v: int) -> str:
@@ -126,6 +140,73 @@ def hb(v: int) -> str:
 
 
 # ----------------------------------------------------------------- states
+
+
+class Sparse:
+    """An object of `size` bytes of which a state sets some: State.write
+    writes only those, and the driver fills the others with random words,
+    as it does every byte that a state does not write (driver.cpp:
+    fill_regions). It reads as a bytearray, but a byte it does not set has
+    no value here: reading one is an error, so that a state maker cannot
+    take a decision from a byte that the driver gives another value."""
+
+    __slots__ = ("data", "set")
+
+    def __init__(self, size: int):
+        self.data = bytearray(size)
+        self.set = bytearray(size)
+
+    def __len__(self) -> int:
+        return len(self.data)
+
+    def _span(self, key) -> tuple[int, int]:
+        if isinstance(key, slice):
+            lo, hi, step = key.indices(len(self.data))
+            if step != 1:
+                raise ValueError("a Sparse takes only contiguous slices")
+            return lo, max(lo, hi)
+        k = key + len(self.data) if key < 0 else key
+        if not 0 <= k < len(self.data):
+            raise IndexError(key)
+        return k, k + 1
+
+    def __setitem__(self, key, value):
+        lo, hi = self._span(key)
+        if isinstance(key, slice):
+            value = bytes(value)
+            if len(value) != hi - lo:
+                raise ValueError("a Sparse does not change size")
+            self.data[lo:hi] = value
+        else:
+            self.data[lo] = value
+        self.set[lo:hi] = b"\1" * (hi - lo)
+
+    def __getitem__(self, key):
+        lo, hi = self._span(key)
+        if self.set.find(0, lo, hi) >= 0:
+            raise KeyError(f"bytes {lo:#x}..{hi:#x} of a Sparse are not all set: the driver fills them")
+        return self.data[key]
+
+    def pack_into(self, fmt: str, offset: int, *values):
+        """struct.pack_into into this object."""
+        data = struct.pack(fmt, *values)
+        self[offset:offset + len(data)] = data
+
+    def unpack_from(self, fmt: str, offset: int = 0) -> tuple:
+        return struct.unpack(fmt, self[offset:offset + struct.calcsize(fmt)])
+
+    def runs(self) -> list[tuple[int, bytes]]:
+        """The set bytes: (offset, bytes) of each run of them."""
+        out, at, n = [], 0, len(self.set)
+        while at < n:
+            lo = self.set.find(1, at)
+            if lo < 0:
+                break
+            hi = self.set.find(0, lo)
+            hi = n if hi < 0 else hi
+            out.append((lo, bytes(self.data[lo:hi])))
+            at = hi
+        return out
 
 
 @dataclass
@@ -137,8 +218,15 @@ class State:
     x87: tuple | None = None  # (cw, sw, tag, [8 x double bits]) in physical order
     files: list[tuple[int, str]] = field(default_factory=list)  # (address, path): written before `writes`
 
-    def write(self, addr: int, data: bytes):
-        self.writes.append((addr & M32, data))
+    def write(self, addr: int, data: bytes | Sparse):
+        """Writes `data` at `addr`, of a Sparse the bytes it sets. A byte
+        that no state writes is the driver's random fill: write only those
+        that the state sets."""
+        if isinstance(data, Sparse):
+            for off, run in data.runs():
+                self.writes.append(((addr + off) & M32, run))
+            return
+        self.writes.append((addr & M32, bytes(data)))
 
     def write_file(self, addr: int, path: str):
         """The bytes of the file at `path`, which the driver reads, at `addr`:
@@ -278,8 +366,8 @@ class Test:
     native: bytes | None = None  # x87 instruction bytes for the native oracle (OPT_NATIVE)
     sw_mask: int = 0  # x87 status word bits compared
     traps: bool = False  # every state traps (#DE): states that trap the same way on both sides count as compared
-    # Why more of the test's states than report.TRAP_SHARE may trap or be
-    # inconclusive (README.md, "Reachable states"): empty for none.
+    # What makes many of the test's states crash the original (README.md,
+    # "Reachable states"; report.UNCOMPARED counts them): empty for none.
     trap_share: str = ""
     reserve: int = 0  # further states, run only while no state has been compared
     reserve_gen: StateGen | None = None  # makes the reserve states instead of `gen`
@@ -309,10 +397,28 @@ class Test:
     # driver's.
     big: bool = False
     limits: tuple[int, int] | None = None
+    # A variant of another test, which runs in its place, from its states
+    # and Unicorn's runs of them, with the lifted code's calls of each first
+    # snippet of `redirect` going to the second (driver.cpp, D lines): the
+    # hand-written function and the recompiled one, both against one run of
+    # the original. The variant reports apart, with its own known
+    # differences; the rest of what it compares is the other's.
+    variant_of: "Test | None" = None
+    redirect: tuple[tuple[Snippet, Snippet], ...] = ()
+    variants: list["Test"] = field(default_factory=list)  # set by link_variants
     tid: int = -1
 
     def state_rng(self, seed: int) -> random.Random:
         return random.Random(f"{seed}:{self.state_key or f'{self.suite}:{self.group}:{self.desc}'}")
+
+
+def link_variants(tests: list[Test]) -> list[Test]:
+    """Each test's variants among `tests` (Test.variants), with the tests
+    that a variant among them runs in, which must run for it."""
+    out = list(dict.fromkeys(v for t in tests for v in ([t.variant_of] if t.variant_of else []) + [t]))
+    for t in out:
+        t.variants = [v for v in out if v.variant_of is t]
+    return out
 
 
 def own_pages(t: Test) -> list[int]:
@@ -381,7 +487,7 @@ def default_build_dir(root: str, name: str) -> str:
 
 class Build:
     def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = (),
-                 release: str | None = None, fresh: bool = False):
+                 release: str | None = None, fresh: bool = False, keep_specs: bool = False, coverage: bool = False):
         self.root = root
         # The game's release (variants.py), whose layouts the hand-written
         # side is built with (civ3/include/civ3/view.h).
@@ -403,9 +509,16 @@ class Build:
         self.defines = [f"-D{d}" for d in defines]
         self.hand_written: dict[int, str] = {}  # set by lift
         self.named: dict[int, str] = {}  # set by lift
+        # Keep a copy of each spec that the drivers read (_run_spec), for
+        # debugging (README.md, "Debugging a failure").
+        self.keep_specs = keep_specs
+        # Note the blocks of each test's code that Unicorn runs (driver.cpp,
+        # DIFFTEST_COVER): (start, size) by test id, set by run.
+        self.coverage_on = coverage
         # Run every state's reference anew instead of taking it from the
-        # cache of earlier runs' (run).
-        self.fresh = fresh
+        # cache of earlier runs' (run): kept results have no blocks.
+        self.fresh = fresh or coverage
+        self.coverage: dict[int, set[tuple[int, int]]] = defaultdict(set)
 
     def log(self, msg: str):
         print(msg, file=sys.stderr, flush=True)
@@ -670,56 +783,68 @@ class Build:
             h.update(self.code[p - CODE_BASE:p - CODE_BASE + 0x1000].ljust(0x1000, b"\0"))
         return h.hexdigest()
 
-    def write_spec(self, path: str, units: list[Unit], nstates: int, seed: int) -> dict[int, float]:
-        """Writes a spec of `units`: tests, each with the range of its states
-        to run. Returns how long making each test's states took."""
+    def write_spec(self, f, units: list[Unit], nstates: int, seed: int) -> dict[int, float]:
+        """Writes a spec of `units` to the binary stream `f`: tests, each
+        with the range of its states to run, each test as soon as its states
+        are made, for the driver to run it while the next one's are made.
+        Returns how long making each test's states took."""
+        from .known import spec_lines  # known imports this module
+
         big = {t.big for t, _, _ in units}
         if len(big) > 1:
             raise ValueError("a spec's tests all use the BIG region or none does")
         seconds = {}
-        with open(path, "w") as f:
-            f.write(self.layout_line(big == {True}) + "\n")
-            for t, first, end in units:
-                rng = t.state_rng(seed)
-                head = self.head(t)
-                saved = os.path.join(self.reference_dir, self.reference_keys[t.tid])
-                head[0] = f"T {t.tid:x} " + head[0][2:] + (f" {first:x}" if first else "")
-                head.append(f"U {self.reference_keys[t.tid]} {'-' if self.fresh else saved + '.bin'} "
-                            f"{saved}.{self.run_tag}.{t.tid:x}.{first:x}.part")
-                f.write("".join(line + "\n" for line in head))
-                n = t.nstates or nstates
-                # Each state is made from the ones before it (their random
-                # numbers), so the states before `first` are made too.
-                states = []
-                start = time.perf_counter()
-                for k in range(end):
-                    if k == first:
-                        # The test's time is that of the states it runs.
-                        start = time.perf_counter()
-                    st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng, k)
-                    if k >= first:
-                        states.append(st)
-                # The writes that every state starts with (the game's
-                # globals, the same in every state) are written once.
-                shared = min((len(st.writes) for st in states), default=0)
-                for st in states[1:]:
-                    shared = next((i for i in range(shared) if st.writes[i] != states[0].writes[i]), shared)
-                for a, data in states[0].writes[:shared] if states else ():
-                    f.write(f"H {a:x} {data.hex()}\n")
-                for k, st in enumerate(states, first):
-                    if k == n:
-                        f.write("V\n")
-                    vals = [st.seed] + st.regs + [st.eflags]
-                    f.write("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n")
-                    if st.x87 is not None:
-                        cw, sw, tag, regs = st.x87
-                        f.write(f"X {cw:x} {sw:x} {tag:x} " + " ".join(f"{v:x}" for v in regs) + "\n")
-                    for a, p in st.files:
-                        f.write(f"F {a:x} {p}\n")
-                    for a, data in st.writes[shared:]:
-                        f.write(f"W {a:x} {data.hex()}\n")
-                f.write("E\n")
-                seconds[t.tid] = time.perf_counter() - start
+        f.write((self.layout_line(big == {True}) + "\n").encode())
+        for t, first, end in units:
+            rng = t.state_rng(seed)
+            head = self.head(t)
+            saved = os.path.join(self.reference_dir, self.reference_keys[t.tid])
+            head[0] = f"T {t.tid:x} " + head[0][2:] + (f" {first:x}" if first else "")
+            head.append(f"U {self.reference_keys[t.tid]} {'-' if self.fresh else saved + '.bin'} "
+                        f"{saved}.{self.run_tag}.{t.tid:x}.{first:x}.part")
+            for v in t.variants:
+                head.append(f"D {v.tid:x} " + " ".join(f"{a.entry:x} {b.entry:x}" for a, b in v.redirect))
+                if v.known:
+                    head += spec_lines(v.known.allow, v.places)
+            f.write("".join(line + "\n" for line in head).encode())
+            n = t.nstates or nstates
+            # Each state is made from the ones before it (their random
+            # numbers), so the states before `first` are made too.
+            states = []
+            start = time.perf_counter()
+            for k in range(end):
+                if k == first:
+                    # The test's time is that of the states it runs.
+                    start = time.perf_counter()
+                st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng, k)
+                if k >= first:
+                    states.append(st)
+            # The writes that every state starts with (the game's
+            # globals, the same in every state) are written once.
+            shared = min((len(st.writes) for st in states), default=0)
+            for st in states[1:]:
+                shared = next((i for i in range(shared) if st.writes[i] != states[0].writes[i]), shared)
+            # Not the writing's, which waits while the driver runs the
+            # tests before.
+            seconds[t.tid] = time.perf_counter() - start
+            for a, data in states[0].writes[:shared] if states else ():
+                f.write(b"H %x %x\n" % (a, len(data)))
+                f.write(data)
+            for k, st in enumerate(states, first):
+                if k == n:
+                    f.write(b"V\n")
+                vals = [st.seed] + st.regs + [st.eflags]
+                f.write(("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n").encode())
+                if st.x87 is not None:
+                    cw, sw, tag, regs = st.x87
+                    f.write((f"X {cw:x} {sw:x} {tag:x} " + " ".join(f"{v:x}" for v in regs) + "\n").encode())
+                for a, p in st.files:
+                    f.write(f"F {a:x} {p}\n".encode())
+                for a, data in st.writes[shared:]:
+                    f.write(b"W %x %x\n" % (a, len(data)))
+                    f.write(data)
+            f.write(b"E\n")
+            f.flush()
         return seconds
 
     def plan(self, tests: list[Test], nstates: int) -> tuple[list[list[Unit]], list[float]]:
@@ -733,6 +858,7 @@ class Build:
         timings = self.load_timings()
         kept = set() if self.fresh else set(os.listdir(self.reference_dir))
         make, run = {}, {}
+        tests = [t for t in tests if not t.variant_of]  # they run in theirs
         for t in tests:
             times = timings.get(timing_key(t), {})
             n = state_count(t, nstates)
@@ -788,7 +914,8 @@ class Build:
         self.reference_salt = salt.digest()
         saved = self.reference_dir = os.path.join(reference_root(self.release), salt.hexdigest()[:16])
         os.makedirs(saved, exist_ok=True)
-        self.reference_keys = {t.tid: self.reference_key(t, self.head(t)) for t in tests}
+        self.reference_keys = {t.tid: self.reference_key(t, self.head(t)) for t in tests if not t.variant_of}
+        self.coverage = defaultdict(set)
         # Other runs, of other checkouts too, may save to the same place at
         # the same time: this run's parts have its own tag.
         self.run_tag = f"{os.getpid():x}{time.time_ns():x}"
@@ -796,8 +923,10 @@ class Build:
             if e.name.endswith((".part", ".tmp")) and time.time() - e.stat().st_mtime > 86400:
                 os.unlink(e.path)  # from a run that failed
         specs, costs = self.plan(tests, nstates)
+        # The copies of an earlier run's specs (keep_specs), and the spec
+        # files that runs before the specs were streamed left.
         for f in os.listdir(self.dir):
-            if re.fullmatch(r"spec_\d+\.txt", f):
+            if re.fullmatch(r"spec_\d+\.(txt|bin)", f):
                 os.unlink(os.path.join(self.dir, f))
         out: list[list[str]] = [[] for _ in specs]
         make: dict[int, float] = defaultdict(float)
@@ -834,6 +963,10 @@ class Build:
                 r = res.setdefault(tid, [0] * 6)
                 for k, v in enumerate(rest.split()):
                     r[k] += int(v, 16)
+            elif tag == "C":
+                for b in rest.split():
+                    a, n = b.split(":")
+                    self.coverage[tid].add((int(a, 16), int(n, 16)))
             elif tag == "P":
                 micros, n, again, other = (int(v, 16) for v in rest.split())
                 run[tid] += micros * 1e-6
@@ -848,14 +981,13 @@ class Build:
                 continue
             p, f, z, _, _, k = r = res[t.tid]
             for tag, ls in lines[t.tid].items():
-                # Not compared, which the driver prints only if no state of
-                # its part of the test was.
-                if not (tag == "Z" and p + f + k + (z if t.traps else 0)):
-                    merged += ls[:max_print]
+                # Every state not compared, which the report sums up by
+                # where the original stopped.
+                merged += ls if tag == "Z" else ls[:max_print]
             merged.append(f"R {t.tid:x} " + " ".join(f"{v:x}" for v in r))
         timings = self.load_timings()
         for t in tests:
-            if t.tid not in res:
+            if t.tid not in res or t.variant_of:
                 continue
             p, f, z, i, _, k = res[t.tid]
             n = state_count(t, nstates)
@@ -885,7 +1017,7 @@ class Build:
         # code leaves most of them: those used last are kept, of every set
         # (a change to the driver makes a set anew), up to REFERENCE_BYTES.
         now = time.time()
-        for t in tests:
+        for t in (t for t in tests if not t.variant_of):
             try:
                 os.utime(os.path.join(saved, self.reference_keys[t.tid] + ".bin"), (now, now))
             except FileNotFoundError:
@@ -949,18 +1081,53 @@ def host_libraries() -> list[str]:
 _RUN = None
 
 
+class _Tee:
+    """Writes to a stream and to a file."""
+
+    def __init__(self, f, copy):
+        self.f, self.copy = f, copy
+
+    def write(self, data: bytes):
+        self.f.write(data)
+        self.copy.write(data)
+
+    def flush(self):
+        self.f.flush()
+
+
 def _run_spec(k: int) -> tuple[list[str], dict[int, float]]:
+    """Runs a driver on spec k, which it reads from a pipe as it is made: a
+    full run's specs take tens of gigabytes, which no file holds."""
     b, exe, specs, nstates, seed, max_print = _RUN
-    path = os.path.join(b.dir, f"spec_{k}.txt")
-    seconds = b.write_spec(path, specs[k], nstates, seed)
-    r = subprocess.run([exe, path, str(max_print)], capture_output=True, text=True)
-    if r.returncode != 0:
-        raise RuntimeError(f"driver failed on {path} ({r.returncode}):\n{r.stderr[-4000:]}")
-    lines = r.stdout.splitlines()
-    # Specs take gigabytes; only those of failing or not compared states
-    # are kept, for debugging.
-    if not any(line.startswith(("F ", "Z ")) for line in lines):
-        os.unlink(path)
+    env = os.environ | {"DIFFTEST_COVER": "1"} if b.coverage_on else None
+    p = subprocess.Popen([exe, "-", str(max_print)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, bufsize=1 << 20, env=env)
+    # The driver prints as it runs the tests, while they are written.
+    out: dict[str, bytes] = {}
+    readers = [threading.Thread(target=lambda name, f: out.__setitem__(name, f.read()), args=(name, f))
+               for name, f in (("stdout", p.stdout), ("stderr", p.stderr))]
+    for r in readers:
+        r.start()
+    copy = open(os.path.join(b.dir, f"spec_{k}.bin"), "wb") if b.keep_specs else None
+    seconds: dict[int, float] = {}
+    try:
+        seconds = b.write_spec(_Tee(p.stdin, copy) if copy else p.stdin, specs[k], nstates, seed)
+        p.stdin.close()
+    except BrokenPipeError:
+        pass  # the driver failed, which its status shows
+    finally:
+        if copy:
+            copy.close()
+        code = p.wait()
+        for r in readers:
+            r.join()
+    lines = out["stdout"].decode(errors="replace").splitlines()
+    if code != 0:
+        # The test it failed in: the first without its results.
+        done = {int(line.split()[1], 16) for line in lines if line.startswith("R ")}
+        t, first, end = next(((t, a, b) for t, a, b in specs[k] if t.tid not in done), (None, 0, 0))
+        at = f" in {t.group} | {t.desc}, states {first} to {end - 1}" if t else ""
+        raise RuntimeError(f"driver failed on spec {k}{at} ({code}):\n{out['stderr'].decode(errors='replace')[-4000:]}")
     return lines, seconds
 
 

@@ -25,6 +25,7 @@ from __future__ import annotations
 import random
 
 from . import files
+from .harness import Sparse
 
 FOLDERS = [b"s\\", b"S\\", b""]
 PREFIXES = [b"C", b""]
@@ -78,12 +79,12 @@ def folder(rng: random.Random, lay, st, w: files.World, edge: int | None, ctx: d
 
 def labels(rng: random.Random, lay, st, w: files.World, edge: int | None, ctx: dict) -> int:
     label = LABELS[edge] if edge is not None else rng.choice(LABELS)
-    table = bytearray(rng.randbytes(TABLE))
+    table = Sparse(TABLE)
     pointer = string(rng, lay, st, label)
     for o in LABELS_AT:
         table[o:o + 4] = pointer.to_bytes(4, "little")
     at = lay.place(TABLE, 0)
-    st.write(at, bytes(table))
+    st.write(at, table)
     # The world's files at the paths of the autosaves of both letters, now
     # and then.
     prefix = ctx.get("autosaves-folder", b"") + ctx.get("autosaves-prefix", b"") + label + b" "

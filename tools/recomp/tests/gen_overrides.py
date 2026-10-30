@@ -551,14 +551,12 @@ meets them only when memory runs out (README.md, "Reachable states").
 
 The copies' globals are relocated into the ABS region, as in gen_funcs, and
 so are their other references to the game's data (indexed tables and
-addresses as immediates): a global at A is at ABS + (A & 0xFFFF). The
-hand-written side is compiled with a civ3_names.h of those addresses, so
-that civ3::globals::<name> and civ3::imports::<name> (the relocated IAT
-slots, which hold the import stubs) are where the copies have them. The
-import table has a place of its own (Relocation), as has a named global
-whose place would be in a larger one's. Game data that would
-overlap there without being the same memory in the game is refused
-(check_places).
+addresses as immediates): a global at A is at ABS + A - IMAGE_BASE
+(harness.game_place), so that every address of the image keeps its
+distance from every other. The hand-written side is compiled with a
+civ3_names.h of those addresses, so that civ3::globals::<name> and
+civ3::imports::<name> (the relocated IAT slots, which hold the import
+stubs) are where the copies have them.
 
 The stubs and callbacks are Guest functions: each call appends a tag for
 the function, ecx for a thiscall one and the stack arguments to a call log
@@ -598,9 +596,9 @@ from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
 from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, file_dialog, files, flc, formats,
-               hall_of_fame, heap, ini_file, map_generation, map_placement, path_search, paths, pcx, player_queries,
-               players, rules, saves, scenario_file, scenario_list, sections, startup, territory, unit_commands,
-               unit_move, unit_queries)
+               hall_of_fame, heap, ini_file, invariants, map_generation, map_placement, path_search, paths, pcx,
+               player_queries, players, rules, saves, scenario_file, scenario_list, sections, startup, territory,
+               unit_commands, unit_move, unit_queries)
 from . import map_terrain
 from . import map_rivers
 from . import map_scenario
@@ -611,8 +609,9 @@ from . import text as text_files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
-from .harness import (ABS, ABS_SIZE, BIG, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, M32, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY,
-                      OPT_NO_DEMAND, NoRoom, OPT_X87, STACK, STACK_SIZE, DEEP_STACK, Snippet, StateGen, Test)
+from .harness import (ABS_SIZE, BIG, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, IMAGE_BASE, M32, OPT_FP_FILL, OPT_FUNC,
+                      OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, SLOT_CALL, STACK, STACK_SIZE, DEEP_STACK, Snippet, Sparse,
+                      StateGen, Test, game_place, hb)
 from .values import dbits, rand_double, x87_state
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -632,7 +631,6 @@ REGS = {"eax": EAX, "ecx": ECX, "edx": EDX}
 COPY_MAX = 0x10000
 # Where the tester keeps the game's import table, and the named globals that
 # have places of their own (Relocation).
-IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
 
 # The kinds whose records do not fit in the data region beside the rest of
 # a state as the game would have them (the scenario of the writer with every
@@ -647,8 +645,8 @@ WIDE_KINDS |= set(map_scenario.WORLDS)
 # The main screen, a form of 0x2e000 bytes and more (ui.py).
 WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys", "main-screen-menu"}
 WIDE_ROOM = 0x40000
-# The tests whose states may trap or be inconclusive more often than
-# report.TRAP_SHARE, and why (README.md, "Reachable states"): kinds of
+# The tests with the most states that crash the original, and why
+# (README.md, "Reachable states"; report.UNCOMPARED counts them): kinds of
 # states that the game does not reach, which no one has yet made reachable.
 _TILE_RULES = ("the tile's callbacks answer its terrain from the queue of results, which indexes the "
                "scenario's {} (random bytes) past their records")
@@ -3894,7 +3892,7 @@ def startup_info(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
     of osfile flags for each (mostly open ones) and the handles (some -1),
     at and beyond _NHANDLE_ now and then. The edge states go through
     STARTUP_HANDLES."""
-    info = bytearray(rng.randbytes(0x44))
+    info = Sparse(0x44)
     info[0:4] = (0x44).to_bytes(4, "little")
     reserved = 0
     n = STARTUP_HANDLES[edge] if edge is not None else \
@@ -3906,13 +3904,13 @@ def startup_info(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
         handles = b"".join((M32 if rng.random() < 0.2 else rng.getrandbits(32)).to_bytes(4, "little")
                            for _ in range(shown))
         reserved = lay.place(4 + 5 * shown + 0x100, 0)
-        st.write(reserved, n.to_bytes(4, "little") + flags + handles + rng.randbytes(0x100))
+        st.write(reserved, n.to_bytes(4, "little") + flags + handles)
     info[0x32:0x34] = (rng.randrange(1, 0x10000) if reserved else rng.choice((0, rng.randrange(0x10000)))).to_bytes(
         2, "little")
     info[0x34:0x38] = (reserved or (0 if edge is not None else rng.choice((0, rng.getrandbits(32))))).to_bytes(
         4, "little")
     a = lay.place(len(info), 0)
-    st.write(a, bytes(info))
+    st.write(a, info)
     return a
 
 
@@ -3927,13 +3925,13 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
     if k.base in ("pointer", "pointer-or-null"):
         # Random bytes, with dwords of 0 and -1 now and then, which the C
         # runtime takes for none (a handle).
-        data = bytearray(rng.randbytes(k.n or BLOCK_SIZE))
+        data = Sparse(k.n or BLOCK_SIZE)
         for o in range(0, len(data) - 3, 4):
             r = rng.random()
             if r < 0.25:
                 data[o:o + 4] = (0 if r < 0.125 else M32).to_bytes(4, "little")
         a = lay.place(len(data), 0)
-        st.write(a, bytes(data))
+        st.write(a, data)
         return a
     if k.base in ("command-line", "environment"):
         data = command_line(rng) if k.base == "command-line" else environment(rng)
@@ -3951,7 +3949,7 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         st.write(vtable, b"".join(w.to_bytes(4, "little") for w in table))
         objects.TILE.set(data, "vtable", vtable)
         a = lay.place(objects.TILE.size, 0)
-        st.write(a, bytes(data))
+        st.write(a, data)
         return a
     if k.base == "id-slots":
         # The slots of a list by id: objects at their list-item base, an
@@ -3968,7 +3966,7 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
             data = objects.random_object(rng, objects.Struct("object", k.n, {}))
             if vtable:
                 data[0:4] = vtable.to_bytes(4, "little")
-            st.write(block + k.n * i, bytes(data))
+            st.write(block + k.n * i, data)
             item = 0 if rng.random() < 0.2 else block + k.n * i + ID_LIST_ITEM
             words += [M32 if item else rng.getrandbits(32), item]
         a = lay.place(4 * len(words), 0)
@@ -3979,10 +3977,10 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
     words = vtable_words(rng, k, guests)
     vtable = lay.place(4 * len(words), 0)
     st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
-    data = objects.random_object(rng, objects.Struct("object", k.n, {})) if k.n else bytearray(rng.randbytes(0x20))
+    data = objects.random_object(rng, objects.Struct("object", k.n, {})) if k.n else Sparse(0x20)
     data[0:4] = vtable.to_bytes(4, "little")
     obj = lay.place(len(data), 0)
-    st.write(obj, bytes(data))
+    st.write(obj, data)
     return obj
 
 
@@ -4024,15 +4022,13 @@ def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: in
         n = MOVE_COUNT_EDGES[rest % len(MOVE_COUNT_EDGES)] if edge is not None else length(rng)
         if edge is None and rng.random() < 0.5:
             off = rng.randint(-n - 4, n + 4)
+        # What they hold is the driver's fill.
         if off is None:
             dst = lay.place(n + slack + 1, rng.randrange(4))
             src = lay.place(n + 1, align, end=end)
-            st.write(dst, rng.randbytes(n + slack + 1))
-            st.write(src, rng.randbytes(n + 1))
         else:
             span = n + abs(off) + 1
             base = lay.place(span, (align - max(-off, 0)) % 4, end=end)
-            st.write(base, rng.randbytes(span))
             src, dst = base + max(-off, 0), base + max(off, 0)
         return {at["move-dest"]: dst, at["move-source"]: src, at["move-count"]: n}
     cat = "cat-dest" in at
@@ -4049,7 +4045,7 @@ def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: in
     lo, hi = min(to, off if off is not None else 0), max(n + 1, (off or 0) + n + 1) + slack
     base = lay.place(hi - lo, (align - (off - lo)) % 4 if off is not None else rng.randrange(4),
                      end=end if off is not None else None)
-    data = bytearray(rng.randbytes(hi - lo))
+    data = Sparse(hi - lo)
     data[to - lo:-lo] = d
     if off is None:
         src = lay.place(n + 1, align, end=end)
@@ -4059,7 +4055,7 @@ def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: in
         data[off - lo:off - lo + n + 1] = s + b"\0"
     if cat:
         data[-lo] = 0
-    st.write(base, bytes(data))
+    st.write(base, data)
     out = {at["cat-dest" if cat else "copy-dest"]: base + to - lo, at["cat-source"]: src}
     if "cat-count" in at:
         out[at["cat-count"]] = count
@@ -4069,7 +4065,8 @@ def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: in
 def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = False, recorded: bool = False,
               guests: dict[str, Snippet] | None = None, process: frozenset[str] = frozenset(),
               places: dict[str, int] | None = None, heap_size: int = HEAP_SIZE, then=None,
-              pushed: tuple[tuple[int, Snippet], ...] = (), wide: bool = False, failures: bool = True):
+              pushed: tuple[tuple[int, Snippet], ...] = (), wide: bool = False, failures: bool = True,
+              release: str | None = None):
     """The indexed state constraint that sets up the arguments, globals and
     thread fields `args` (parse_args), with `thread` the stubs' thread, with
     `recorded` the call log and the queue of results, and the parts of the
@@ -4117,7 +4114,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     def f(rng: random.Random, st, index: int):
         edge = index < enumerated
         lay = Layout(rng, compact="files" in process, wide=wide)
-        ctx: dict[str, object] = {}  # what one kind tells those after it
+        # What one kind tells those after it, and the release, whose
+        # layouts a few kinds follow.
+        ctx: dict[str, object] = {"release": release}
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
         heap = lay.place(heap_size, 0) if thread else 0
@@ -4236,7 +4235,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 apart //= len(k.values)
             elif k.base == "world-player":
                 vals[j] = lay.place(objects.PLAYER.size, 0)
-                st.write(vals[j], bytes(objects.player_object(rng, apart % EDGES[k.base] if edge else None)))
+                st.write(vals[j], objects.player_object(rng, apart % EDGES[k.base] if edge else None))
                 apart //= EDGES[k.base]
             elif k.base in WORLD_KINDS:
                 vals[j] = world_value(rng, lay, st, world, k.base, index % WORLD_KINDS[k.base] if edge else None)
@@ -4301,7 +4300,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 map_world_object(rng, lay, st, picks[j], guests, places, ctx)
             # A global is the map itself, an argument points to one.
             if isinstance(dest, int):
-                vals[j] = [int.from_bytes(data[o:o + 4], "little") for o in range(0, len(data), 4)]
+                vals[j] = data
             else:
                 vals[j] = lay.place(len(data), 0)
                 st.write(vals[j], data)
@@ -4437,14 +4436,14 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         if "claim" in ctx:
             for j, (dest, k) in enumerate(args):
                 if k.base == "map-world" and isinstance(dest, int):
-                    vals[j][0] = ctx["claim"]["vtable"]
+                    vals[j][0:4] = ctx["claim"]["vtable"].to_bytes(4, "little")
         # And the moves' (unit_move.jobs), the records of the workers' jobs
         # and a vtable of the terrain's change's lookup and redraw.
         if "map-words" in ctx:
             for j, (dest, k) in enumerate(args):
                 if k.base == "map-world" and isinstance(dest, int):
                     for w, v in ctx["map-words"].items():
-                        vals[j][w] = v
+                        vals[j][4 * w:4 * w + 4] = (v & M32).to_bytes(4, "little")
         for j, (_, k) in enumerate(args):
             if k.base in sections.KINDS:
                 vals[j] = sections.value(rng, lay, st, world, k.text, picks[j])
@@ -4506,7 +4505,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             for j, (dest, k) in enumerate(args):
                 if k.base == "map-world" and isinstance(dest, int):
                     for w, v in ctx["map-words"].items():
-                        vals[j][w] = v
+                        vals[j][4 * w:4 * w + 4] = (v & M32).to_bytes(4, "little")
         # The start-up's: the language, which names the world's folders, the
         # labels and the default font, which names its stale font file.
         for base in startup.ORDER:
@@ -4548,6 +4547,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             # Random bytes, ordered by the first byte of each element
             # (CALLBACKS' compare): random, all equal, sorted, reversed,
             # the middle one the only smallest, or all equal but the last.
+            # Written whole, not as the keys alone: a write of each key
+            # would take more of the spec than the elements' bytes.
             data = bytearray(rng.randbytes(num * size))
             keys = [rng.randrange(8) for _ in range(num)]
             order = rng.randrange(6)
@@ -4626,7 +4627,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             elif isinstance(dest, tuple):
                 fields[dest[1]] = v
             elif isinstance(dest, int):
-                st.write(dest, b"".join(w.to_bytes(4, "little") for w in words))
+                # A global that is an object (a map, the new-game setup) has
+                # the bytes the state sets of it.
+                st.write(dest, v if isinstance(v, Sparse) else b"".join(w.to_bytes(4, "little") for w in words))
             elif dest:
                 st.regs[REGS[dest]] = v & 0xFFFFFFFF
             else:
@@ -4657,12 +4660,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             has_block = e != 0 if edge else rng.random() < 0.75
             if has_block:
                 ptd = lay.place(PTD_SIZE, 0)
-                block = bytearray(rng.randbytes(PTD_SIZE))
+                block = Sparse(PTD_SIZE)
                 state = INT32_EDGES[e - 1] if edge else rng.getrandbits(32)
                 block[HOLDRAND:HOLDRAND + 4] = state.to_bytes(4, "little")
                 for off, v in fields.items():
                     block[off:off + 4] = v.to_bytes(4, "little")
-                st.write(ptd, bytes(block))
+                st.write(ptd, block)
             # The number drawn where the C runtime's states would fail too, so
             # that the rest of a state is the same either way.
             left = rng.randrange(2) if not edge and r < 0.1 else 0
@@ -4712,6 +4715,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 st.write(slot, a.to_bytes(4, "little"))
         if then:
             then(rng, lay, st, index, world)
+        invariants.settle(st, places)
+        invariants.check(st.writes, places)
 
     return f, enumerated
 
@@ -4747,8 +4752,8 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
     - prefs-default: a string reader's default: short, with spaces at its
       end, all spaces, or of 0xff bytes or more, around what the value
       buffer takes;
-    - prefs-setup: the new-game setup's bytes in place (a list of its
-      dwords), random but for its texts: short, filling their fields
+    - prefs-setup: the new-game setup's bytes in place (a Sparse), random
+      but for its texts: short, filling their fields
       without a NUL (the seed's name running into the dwords after it), with
       a comma and spaces, or empty."""
     if w is None:
@@ -4803,9 +4808,7 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
             return rng.choice(w.find_handles)
         return [files.HANDLE_BASE, M32, rng.getrandbits(32)][max(e - 1, 0)]
     elif base == "find-data":
-        a = lay.place(files.FIND_T, rng.randrange(4))
-        st.write(a, rng.randbytes(files.FIND_T))
-        return a
+        return lay.place(files.FIND_T, rng.randrange(4))
     elif base == "prefs-key":
         e = edge if edge is not None else rng.randrange(5)
         key = rng.choice(w.profile) if w.profile else b"KeepRes"
@@ -4815,14 +4818,14 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
         name = [b"def", b"def  ", b"   ", b"d" * 0xff, b"d" * 0xfe + b" ", b"d" * 0x140 + b"  "][e]
     elif base == "prefs-setup":
         e = edge if edge is not None else rng.randrange(4)
-        b = bytearray(rng.randbytes(files.NEW_GAME_SIZE))
+        b = Sparse(files.NEW_GAME_SIZE)
         for at, n in files.NEW_GAME_TEXTS:
             short = files.text_bytes(rng, rng.randrange(1, 8)).replace(b"\0", b".")[:n - 1]
             s = [short, b"n" * n, b" a, b ", b""][e]
             b[at:at + len(s)] = s
             if len(s) < n:
                 b[at + len(s)] = 0
-        return [int.from_bytes(b[k:k + 4], "little") for k in range(0, len(b), 4)]
+        return b
     elif base in ("prefs-text", "prefs-line"):
         if base == "prefs-line" and w.prefs_text and (edge == 0 or edge is None and rng.random() < 0.8):
             return w.prefs_text
@@ -4905,7 +4908,8 @@ SEQ_MODES = [b"r", b"rb", b"w", b"wb", b"a", b"ab", b"r+", b"r+b", b"w+", b"w+b"
 
 def sequence_driver(name: str, targets: list[str], places: dict[str, int]) -> Snippet:
     """The driver of a call sequence, at label `name`: it runs the operations
-    at SEQ_OPS, calling targets[i] for function i with its arguments
+    at SEQ_OPS, calling targets[i] for function i (through SLOT_CALL, which
+    the hand-written functions' variant redirects) with its arguments
     (TAG_RESULT and TAG_FILE resolved), keeps each result in SEQ_SLOTS, and
     notes each call (SEQ_note): the operation's index, the result, errno and
     _doserrno of the thread's data block, and a hash of the streams (_iob),
@@ -4914,7 +4918,8 @@ def sequence_driver(name: str, targets: list[str], places: dict[str, int]) -> Sn
     operations."""
     dispatch = []
     for i, t in enumerate(targets):
-        dispatch += [f"cmp eax, {i}", f"jne {100 + i}f", f"call {t}", "jmp 15f", f"{100 + i}:"]
+        dispatch += [f"cmp eax, {i}", f"jne {100 + i}f", f"mov dword ptr [{hb(SLOT_CALL)}], offset {t}",
+                     f"call dword ptr [{hb(SLOT_CALL)}]", "jmp 15f", f"{100 + i}:"]
     hashes = []
     for addr, n in ((f"{places['_iob']:#x}", files.IOB_ENTRIES * files.FILE_STRUCT),
                     (f"dword ptr [{places['__pioinfo']:#x}]", files.IOINFO_SIZE * files.IOINFO_BLOCK),
@@ -5003,7 +5008,7 @@ def signed(v: int) -> int:
     return v - (1 << 32) if v & 1 << 31 else v
 
 
-def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[bytes, int, int, int]:
+def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[Sparse, int, int, int]:
     """A map's bytes (MAP_SIZE), its tiles placed in the data region, and its
     width, height (signed) and tile count: MAP_EDGES[edge], or a random map,
     mostly a small one with as many tiles as its size gives."""
@@ -5017,16 +5022,15 @@ def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[b
         count = (width >> 1) * height & 0xFFFF if rng.random() < 0.75 else rng.randrange(0x10000)
         has_tiles = rng.random() >= 0.15
         flags = rng.randrange(8) if rng.random() < 0.8 else rng.getrandbits(32)
-    data = bytearray(rng.randbytes(MAP_SIZE))
+    data = Sparse(MAP_SIZE)
     tiles = 0
     if has_tiles:
-        n = max(1, min(count, MAP_TILES_MAX))
-        tiles = lay.place(4 * n, 0)
-        st.write(tiles, rng.randbytes(4 * n))
+        # Whose words are the driver's fill.
+        tiles = lay.place(4 * max(1, min(count, MAP_TILES_MAX)), 0)
     for off, v, size in ((MAP_TILE_COUNT, count, 2), (MAP_TILES, tiles, 4), (MAP_HEIGHT, height & M32, 4),
                          (MAP_WIDTH, width & M32, 4), (MAP_WRAP, flags, 4)):
         data[off:off + size] = v.to_bytes(size, "little")
-    return bytes(data), width, height, count
+    return data, width, height, count
 
 
 def id_list_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
@@ -5043,25 +5047,23 @@ def id_list_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int
         words = [0 if rng.random() < 0.2 else rng.getrandbits(32) for _ in range(2 * ID_LIST_SLOTS)]
         slots = lay.place(4 * len(words), 0)
         st.write(slots, b"".join(w.to_bytes(4, "little") for w in words))
-    data = bytearray(rng.randbytes(0x1C))
+    data = Sparse(0x1C)
     data[0x04:0x08] = slots.to_bytes(4, "little")
     data[0x10:0x14] = last.to_bytes(4, "little")
     data[0x18:0x1C] = (M32 if rng.random() < 0.9 else rng.getrandbits(32)).to_bytes(4, "little")
     a = lay.place(len(data), 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     return a
 
 
 def game_object(rng: random.Random, lay: Layout, st) -> int:
     """A game object (game): random bytes, but for its arrays of GAME_ARRAY
     random dwords each."""
-    data = bytearray(rng.randbytes(GAME_SIZE))
+    data = Sparse(GAME_SIZE)
     for off in GAME_ARRAYS:
-        array = lay.place(4 * GAME_ARRAY, 0)
-        st.write(array, rng.randbytes(4 * GAME_ARRAY))
-        data[off:off + 4] = array.to_bytes(4, "little")
+        data[off:off + 4] = lay.place(4 * GAME_ARRAY, 0).to_bytes(4, "little")
     a = lay.place(GAME_SIZE, 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     return a
 
 
@@ -5069,17 +5071,15 @@ def history_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int
     """The history (history): random bytes, but for its list of turns,
     none (edge 0) or a few of random bytes (edge 1), each the next's, the
     last's next null."""
-    data = bytearray(rng.randbytes(HISTORY_SIZE))
+    data = Sparse(HISTORY_SIZE)
     n = (0, rng.randrange(1, 4))[edge] if edge is not None else rng.choice((0, 1, 2, 3))
     turns = [lay.place(HISTORY_TURN_SIZE, 0) for _ in range(n)]
     for i, t in enumerate(turns):
-        turn = bytearray(rng.randbytes(HISTORY_TURN_SIZE))
-        turn[4:8] = (turns[i + 1] if i + 1 < n else 0).to_bytes(4, "little")
-        st.write(t, bytes(turn))
+        st.write(t + 4, (turns[i + 1] if i + 1 < n else 0).to_bytes(4, "little"))
     data[0x24:0x28] = (turns[0] if turns else 0).to_bytes(4, "little")
     data[0x28:0x2c] = (turns[-1] if turns else 0).to_bytes(4, "little")
     a = lay.place(HISTORY_SIZE, 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     return a
 
 
@@ -5087,7 +5087,7 @@ def trade_net_object(rng: random.Random, lay: Layout, st) -> int:
     """The trade network (trade-net): random bytes, and as its connections
     of the first TRADE_CITIES cities, mostly none, a player's bit or two, or
     random bits."""
-    data = bytearray(rng.randbytes(TRADE_NET_SIZE))
+    data = Sparse(TRADE_NET_SIZE)
     for row in range(TRADE_CITIES):
         for column in range(TRADE_CITIES):
             r = rng.random()
@@ -5096,23 +5096,23 @@ def trade_net_object(rng: random.Random, lay: Layout, st) -> int:
             off = TRADE_CONNECTIONS + 4 * (512 * row + column)
             data[off:off + 4] = v.to_bytes(4, "little")
     a = lay.place(TRADE_NET_SIZE, 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     return a
 
 
 def trade_city_object(rng: random.Random, lay: Layout, st) -> int:
     """A city (trade-city): random bytes, but its id, one of TRADE_CITIES,
     and its owner, mostly a player's index."""
-    data = bytearray(rng.randbytes(TRADE_CITY_SIZE))
+    data = Sparse(TRADE_CITY_SIZE)
     data[TRADE_CITY_ID:TRADE_CITY_ID + 4] = rng.randrange(TRADE_CITIES).to_bytes(4, "little")
     data[TRADE_CITY_OWNER] = rng.randrange(32) if rng.random() < 0.9 else rng.randrange(256)
     a = lay.place(TRADE_CITY_SIZE, 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     return a
 
 
 def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: Kind,
-                     guests: dict[str, Snippet]) -> tuple[bytes, int, int, int]:
+                     guests: dict[str, Snippet]) -> tuple[Sparse, int, int, int]:
     """A map whose tiles' vtable holds the callbacks of `k` (map-tiles), as
     map_object's: MAP_TILES_EDGES[edge] tiles, or a few, each one of a pool
     of world.method_tile's, and random bytes but for its tile count and
@@ -5130,19 +5130,19 @@ def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: K
         tile = objects.method_tile(rng)
         objects.TILE.set(tile, "vtable", vtable)
         pool.append(lay.place(objects.TILE.size, 0))
-        st.write(pool[-1], bytes(tile))
+        st.write(pool[-1], tile)
     tiles = lay.place(4 * max(count, 1), 0)
     st.write(tiles, b"".join(rng.choice(pool).to_bytes(4, "little") for _ in range(max(count, 1))))
-    data = bytearray(rng.randbytes(MAP_SIZE))
+    data = Sparse(MAP_TILES_SIZE)
     data[MAP_TILE_COUNT:MAP_TILE_COUNT + 2] = count.to_bytes(2, "little")
     data[MAP_TILES:MAP_TILES + 4] = tiles.to_bytes(4, "little")
-    # The landmasses' fields from a generator of the map's own bytes, so that
-    # the state's other values are those they were before the map had them.
-    sub = random.Random(bytes(data))
-    data += sub.randbytes(MAP_TILES_SIZE - MAP_SIZE)
-    low = sub.choice((0, 0, 1, 5, 0x7FFFFFFF))
-    high = low + sub.choice((-2, -1, 0, 1, 2, 3))
-    landmasses = 0 if sub.random() < 0.6 else sub.choice((1, 2, 3))
+    # Its width and height random, which a test's coordinates are around.
+    width, height = signed(rng.getrandbits(32)), signed(rng.getrandbits(32))
+    data[MAP_WIDTH:MAP_WIDTH + 4] = (width & M32).to_bytes(4, "little")
+    data[MAP_HEIGHT:MAP_HEIGHT + 4] = (height & M32).to_bytes(4, "little")
+    low = rng.choice((0, 0, 1, 5, 0x7FFFFFFF))
+    high = low + rng.choice((-2, -1, 0, 1, 2, 3))
+    landmasses = 0 if rng.random() < 0.6 else rng.choice((1, 2, 3))
     data[MAP_LANDMASS_LOW:MAP_LANDMASS_LOW + 4] = low.to_bytes(4, "little")
     data[MAP_LANDMASS_HIGH:MAP_LANDMASS_HIGH + 4] = (high & M32).to_bytes(4, "little")
     data[MAP_LANDMASS_COUNT:MAP_LANDMASS_COUNT + 2] = landmasses.to_bytes(2, "little")
@@ -5151,20 +5151,16 @@ def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: K
     slot = lay.place(4, 0)
     st.write(slot, guests["map_record"].entry.to_bytes(4, "little"))
     own = slot - 0x8C
-    counts = 0 if sub.random() < 0.2 else lay.place(4 * MAP_RESOURCES, 0)
-    if counts:
-        st.write(counts, sub.randbytes(4 * MAP_RESOURCES))
+    # The resources' counts and the landmasses are the driver's fill.
+    counts = 0 if rng.random() < 0.2 else lay.place(4 * MAP_RESOURCES, 0)
     continents = lay.place(MAP_CONTINENT_SIZE * MAP_CONTINENTS_MAX, 0)
-    st.write(continents, sub.randbytes(MAP_CONTINENT_SIZE * MAP_CONTINENTS_MAX))
     for off, v in ((0, own), (MAP_RESOURCE_COUNTS, counts), (MAP_CONTINENTS, continents)):
         data[off:off + 4] = v.to_bytes(4, "little")
-    width = int.from_bytes(data[MAP_WIDTH:MAP_WIDTH + 4], "little", signed=True)
-    height = int.from_bytes(data[MAP_HEIGHT:MAP_HEIGHT + 4], "little", signed=True)
-    return bytes(data), width, height, count
+    return data, width, height, count
 
 
 def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, guests: dict[str, Snippet],
-                     places: dict[str, int], ctx: dict) -> tuple[bytes, int, int, int]:
+                     places: dict[str, int], ctx: dict) -> tuple[Sparse, int, int, int]:
     """A world's map, as map_object's: WORLD_MAP_EDGES[edge] or a random small
     one, with as many tiles as its size gives, each one of a pool of tiles
     (world.world_tile) whose vtable holds the copies of the game's methods
@@ -5177,46 +5173,49 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
     else:
         width, height, flags = rng.randrange(2, 13) * 2, rng.randrange(2, 13), rng.randrange(4)
     count = (width >> 1) * height
-    words = [rng.getrandbits(32) for _ in range(objects.TILE_SLOTS)]
+    # The other slots are the driver's fill, which a call through faults.
+    words: dict[int, int] = {}
     for slot, name in objects.TILE_WORLD_SLOTS.items():
-        words[slot // 4] = guests[f"copy:{name}"].entry
-    words[objects.TILE_OVERLAYS_SLOT // 4] = guests["tile_overlays"].entry
-    words[objects.TILE_TERRAIN_TYPE_SLOT // 4] = guests["tile_terrain_type"].entry
+        words[slot] = guests[f"copy:{name}"].entry
+    words[objects.TILE_OVERLAYS_SLOT] = guests["tile_overlays"].entry
+    words[objects.TILE_TERRAIN_TYPE_SLOT] = guests["tile_terrain_type"].entry
     # set_flags, which a city's pollution calls, and clear_flags, a callback
     # whose calls the call log has; and so the setters of the tile's
     # building, camp's tribe, resource and city, which the buildings'
     # removals, a camp's capture, a hut's gold and a new city call.
-    words[objects.TILE_SET_FLAGS_SLOT // 4] = guests["thiscall4"].entry
-    words[objects.TILE_CLEAR_FLAGS_SLOT // 4] = guests["thiscall4"].entry
+    words[objects.TILE_SET_FLAGS_SLOT] = guests["thiscall4"].entry
+    words[objects.TILE_CLEAR_FLAGS_SLOT] = guests["thiscall4"].entry
     for slot in objects.TILE_SETTER_SLOTS:
-        words[slot // 4] = guests["thiscall1"].entry
-    words[objects.TILE_TERRAIN_RULE_SLOT // 4] = guests["thiscall0"].entry
-    words[objects.TILE_SET_TERRAIN_SLOT // 4] = guests["tile_set_terrain"].entry
+        words[slot] = guests["thiscall1"].entry
+    words[objects.TILE_TERRAIN_RULE_SLOT] = guests["thiscall0"].entry
+    words[objects.TILE_SET_TERRAIN_SLOT] = guests["tile_set_terrain"].entry
     for slot, name in ((objects.TILE_HAS_BUILDING_SLOT, "tile_has_building_guest"),
                        (objects.TILE_CITY_OWNER_SLOT, "tile_city_owner_guest"),
                        (objects.TILE_BUILDING_OWNER_SLOT, "tile_building_owner_guest")):
-        words[slot // 4] = guests[name].entry
-    vtable = lay.place(4 * len(words), 0)
-    st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
+        words[slot] = guests[name].entry
+    vtable = lay.place(4 * objects.TILE_SLOTS, 0)
+    table = Sparse(4 * objects.TILE_SLOTS)
+    for slot, w in words.items():
+        table[slot:slot + 4] = w.to_bytes(4, "little")
+    st.write(vtable, table)
     pool = []
     for _ in range(min(count, objects.TILE_POOL)):
         pool.append(lay.place(objects.TILE.size, 0))
-        st.write(pool[-1], bytes(objects.world_tile(rng, vtable)))
+        st.write(pool[-1], objects.world_tile(rng, vtable))
     tiles = lay.place(4 * count, 0)
     by_index = [rng.choice(pool) for _ in range(count)]
     st.write(tiles, b"".join(t.to_bytes(4, "little") for t in by_index))
-    st.write(places["dummy_tile"], bytes(objects.world_tile(rng, vtable)))
+    st.write(places["dummy_tile"], objects.world_tile(rng, vtable))
     ctx["world-map"] = {"width": width, "height": height, "flags": flags, "tiles": by_index, "pool": pool,
                         "array": tiles,
                         "dummy": places["dummy_tile"], "vtable": vtable}
-    data = bytearray(rng.randbytes(MAP_SIZE))
+    data = Sparse(MAP_SIZE)
     for off, v, size in ((MAP_TILE_COUNT, count, 2), (MAP_TILES, tiles, 4), (MAP_HEIGHT, height, 4),
                          (MAP_WIDTH, width, 4), (MAP_WRAP, flags, 4)):
         data[off:off + size] = v.to_bytes(size, "little")
-    # And its world size, a WSIZ index of the five (city_turn.py), from the
-    # random byte there.
-    data[MAP_WORLD_SIZE:MAP_WORLD_SIZE + 4] = (data[MAP_WORLD_SIZE] % 5).to_bytes(4, "little")
-    return bytes(data), width, height, count
+    # And its world size, a WSIZ index of the five (city_turn.py).
+    data[MAP_WORLD_SIZE:MAP_WORLD_SIZE + 4] = rng.randrange(5).to_bytes(4, "little")
+    return data, width, height, count
 
 
 def coordinate(rng: random.Random, size: int, edge: int | None) -> int:
@@ -5255,13 +5254,13 @@ def arena_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple
         size = rng.randrange(HEAP_SIZE) if rng.random() < 0.9 else rng.getrandbits(32)
         free = rng.randrange(-0x10, min(size, HEAP_SIZE) + 1)
         flags = rng.randrange(0x100) & ~1 | (rng.random() < 0.2)
-    data = bytearray(rng.randbytes(ARENA_SIZE))
+    data = Sparse(ARENA_SIZE)
     buffer = rng.getrandbits(32) if size else 0
     for off, v, n in ((ARENA_FLAGS, flags, 1), (ARENA_BUFFER, buffer, 4), (ARENA_BYTES, size, 4),
                       (ARENA_FREE, free & M32, 4)):
         data[off:off + n] = v.to_bytes(n, "little")
     a = lay.place(ARENA_SIZE, 0)
-    st.write(a, bytes(data))
+    st.write(a, data)
     return a, free
 
 
@@ -5307,12 +5306,13 @@ def dataio_object(rng: random.Random, lay: Layout, st, edge: int | None,
         sizes.append(rsize)
         fourccs.append(fourcc ^ change)
     overlap = edge is None and record_edges and rng.random() < 0.25
+    # The block's bytes and the records' but their headers are the driver's
+    # fill.
     records = []
     if overlap:
         # One region that holds the block and the first record, each at an
         # offset of its own, so that they overlap either way.
         region = lay.place(RECORD_HEADER + n + 24, 0)
-        st.write(region, rng.randbytes(RECORD_HEADER + n + 24))
         # Half of them with the block 1 to 4 bytes above the record's
         # bytes, which a copy that is not forwards gets wrong.
         records.append(region + rng.randrange(17))
@@ -5320,19 +5320,17 @@ def dataio_object(rng: random.Random, lay: Layout, st, edge: int | None,
             region + rng.randrange(RECORD_HEADER + 17)
     else:
         block = lay.place(max(n, 1), rng.randrange(4))
-        st.write(block, rng.randbytes(max(n, 1)))
     for _ in range(len(records), len(record_edges)):
         room = RECORD_HEADER + n + rng.randrange(9)
         end = DATA_END - rng.randrange(4) if edge is None and rng.random() < 0.25 else None
         records.append(lay.place(room, rng.randrange(4), end=end))
-        st.write(records[-1], rng.randbytes(room))
     for a, rsize, rfourcc in zip(records, sizes, fourccs):
         st.write(a, rfourcc.to_bytes(4, "little") + rsize.to_bytes(4, "little"))
-    data = bytearray(rng.randbytes(DATAIO_SIZE))
+    data = Sparse(DATAIO_SIZE)
     for off, v in ((DATAIO_FOURCC, fourcc), (DATAIO_BYTES, size), (DATAIO_BEGIN, block if has_block else 0)):
         data[off:off + 4] = v.to_bytes(4, "little")
     obj = lay.place(DATAIO_SIZE, 0)
-    st.write(obj, bytes(data))
+    st.write(obj, data)
     return obj, records
 
 
@@ -5352,7 +5350,7 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
     st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
     t.set(data, "vtable", vtable)
     obj = lay.place(t.size, 0)
-    st.write(obj, bytes(data))
+    st.write(obj, data)
     records = []
     for e in record_edges:
         if e is not None:
@@ -5363,20 +5361,24 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
             delta = rng.choice((-1, 1, "empty", rng.randrange(-4, 9)))
             other = rng.randrange(4) if rng.random() < 0.1 else None
             gap = rng.random() < 0.3
-        out = bytearray()
+        # Each block's header and the record version: the bodies, a gap and
+        # the room after them are the driver's fill.
+        parts, at = [], 0
         for n, (_, size) in enumerate(objects.TILE_BLOCKS):
             if n == 3 and gap:
-                out += rng.randbytes(12)
+                at += 12
             if n == changed:
                 size = 0 if delta == "empty" else max(0, size + delta)
-            body = bytearray(rng.randbytes(size))
+            parts.append((at, (fourcc ^ (rng.getrandbits(32) | 1 if n == other else 0)).to_bytes(4, "little")
+                          + size.to_bytes(4, "little")))
             if n == 0 and size > 0x1C:
-                body[0x1C] = version & 0xFF
-            out += (fourcc ^ (rng.getrandbits(32) | 1 if n == other else 0)).to_bytes(4, "little")
-            out += size.to_bytes(4, "little") + body
-        out += rng.randbytes(16)
+                parts.append((at + 8 + 0x1C, bytes([version & 0xFF])))
+            at += 8 + size
+        out = Sparse(at + 16)
+        for o, b in parts:
+            out[o:o + len(b)] = b
         records.append(lay.place(len(out), rng.randrange(4)))
-        st.write(records[-1], bytes(out))
+        st.write(records[-1], out)
     return obj + objects.TILE_IO, records
 
 
@@ -5497,55 +5499,57 @@ def import_calls(prog, ov, funcs: list[int]) -> dict[int, str]:
 
 
 class Relocation:
-    """Where the tester keeps the game's data: data at A at ABS + (A & 0xFFFF),
-    as in gen_funcs, but the import table at IAT_PLACE, above that: the
-    table would share places with data elsewhere in the image (Steam's with
-    __pioinfo), and every test that calls an import uses it. Likewise a
-    named global (`named`, address -> bytes) whose place would overlap a
-    larger one's from elsewhere in the image (Steam's object_arena, in the C
-    runtime's table of constructors), or that overrides.toml keeps `apart`,
-    has a place of its own above the table's, from OWN_PLACE, at its
-    address's alignment within 16 bytes. Those kept apart are objects of the
-    text test's world, which would overlap the C runtime's tables (GOG's
-    text reader, _days) or run into the import table's place (Steam's), and
-    globals whose places would overlap others' (a TERR string's in GOG)."""
+    """Where the tester keeps the game's data: each address of the image at
+    harness.game_place's, a fixed distance from the game's, so that every
+    address keeps its distance from every other: code reaches a field from
+    its object's address (`scenario + 0x878`, the BLDG count), a table's
+    end from its start, and the import table's slots from one another, as
+    well as by the fields' own addresses."""
 
-    def __init__(self, img=None, named: dict[int, int] | None = None, apart: set[int] = frozenset()):
-        slots = [imp.iat for imp in img.imports] if img is not None else []
-        self.iat = (min(slots), max(slots) + 4) if slots else (0, 0)
-        if self.iat[1] - self.iat[0] > OWN_PLACE - IAT_PLACE:
-            raise RuntimeError(f"the import table at {self.iat[0]:08x} does not fit at {IAT_PLACE:08x}")
-        self.own: dict[int, tuple[int, int]] = {}  # global -> its bytes and its place
-        self.starts = set(named or {})
-        placed: list[tuple[int, int, int]] = []  # place, end, global
-        at = OWN_PLACE
-        for a, n in sorted((named or {}).items(), key=lambda g: (-g[1], g[0])):
-            lo = self(a)
-            if a in apart or any(lo < hi2 and lo2 < lo + n and lo - a != lo2 - b for lo2, hi2, b in placed):
-                lo = at + (a - at) % 16
-                if lo + n > ABS + ABS_SIZE:
-                    raise RuntimeError(f"the global at {a:08x} has no room for a place of its own")
-                self.own[a] = (n, lo)
-                at = lo + n
-            placed.append((lo, lo + n, a))
+    def __init__(self, img=None):
+        if img is not None and (img.base != IMAGE_BASE or img.size > ABS_SIZE):
+            raise RuntimeError(f"the image at {img.base:08x} of {img.size:#x} bytes does not fit the tester's "
+                               f"place of {ABS_SIZE:#x} bytes for one at {IMAGE_BASE:08x}")
 
     def __call__(self, a: int) -> int:
-        for g, (n, place) in self.own.items():
-            if g <= a < g + n:
-                return place + a - g
-        lo, hi = self.iat
-        return IAT_PLACE + a - lo if lo <= a < hi else ABS + (a & 0xFFFF)
+        return game_place(a)
 
-    def address(self, a: int) -> int:
-        """Where an address that the code takes goes (an immediate): as
-        memory there does, but the end of a global with a place of its own
-        goes with the global, as a loop over it compares with that (GOG's
-        _dosmaperr over errtable), unless another named global starts
-        there."""
-        for g, (n, place) in self.own.items():
-            if a == g + n and a not in self.starts:
-                return place + n
-        return self(a)
+
+MASKS = frozenset((ix.Mnemonic.AND, ix.Mnemonic.OR, ix.Mnemonic.XOR, ix.Mnemonic.TEST))
+
+def selects(img, i: ix.Instruction) -> bool:
+    """Whether `i` is `and r, imm` with r 0 or -1 from an `sbb r, r` before
+    it (and a `not` of it, which keeps it so), so that it gives imm or 0
+    (`cond ? &g : 0`): in the instructions that lead up to it, decoded from
+    any of the 32 bytes before it from which the decoding lands on it, with
+    no jump, call or return after the `sbb` and nothing else writing r in
+    between. The compiler moves other code in between."""
+    if i.mnemonic != ix.Mnemonic.AND or i.op0_kind != ix.OpKind.REGISTER:
+        return False
+    r = i.op0_register
+    info = ix.InstructionInfoFactory()
+    writes = (ix.OpAccess.WRITE, ix.OpAccess.READ_WRITE, ix.OpAccess.COND_WRITE, ix.OpAccess.READ_COND_WRITE)
+
+    def from_sbb(chain: list[ix.Instruction]) -> bool:
+        for x in reversed(chain):
+            if x.flow_control != ix.FlowControl.NEXT:
+                return False
+            if x.op_count and x.op0_kind == ix.OpKind.REGISTER and x.op0_register == r:
+                if x.mnemonic == ix.Mnemonic.SBB and x.op1_kind == ix.OpKind.REGISTER and x.op1_register == r:
+                    return True
+                if x.mnemonic == ix.Mnemonic.NOT:
+                    continue
+            if any(u.register == r and u.access in writes for u in info.info(x).used_registers()):
+                return False
+        return False
+
+    for back in range(32, 0, -1):
+        if not img.contains(i.ip - back):
+            continue
+        chain = list(ix.Decoder(32, img.read(i.ip - back, back), ip=i.ip - back))
+        if chain and chain[-1].next_ip == i.ip and all(x.code != ix.Code.INVALID for x in chain) and from_sbb(chain):
+            return True
+    return False
 
 
 def data_refs(img, i: ix.Instruction, constants: tuple[int, ...] = ()) -> tuple[list[int], list[int]]:
@@ -5554,7 +5558,10 @@ def data_refs(img, i: ix.Instruction, constants: tuple[int, ...] = ()) -> tuple[
     gen_funcs, and so is any other reference into the image's data
     (sections that are not code): a displacement next to registers (a
     table) or an immediate (an address taken), but for the immediates that
-    the override's `constants` say are numbers."""
+    the override's `constants` say are numbers, and those of the logical
+    instructions, which are masks (popup_show's flag 0x800000 is no
+    address, though the image's data holds it), but an `and` that selects
+    its immediate or 0 by the `sbb r, r` before it (`cond ? &g : 0`)."""
     def data(a: int) -> bool:
         sec = img.section_of(a)
         return sec is not None and not sec.executable
@@ -5566,7 +5573,8 @@ def data_refs(img, i: ix.Instruction, constants: tuple[int, ...] = ()) -> tuple[
             d = i.memory_displacement & M32
             if i.memory_base == i.memory_index == ix.Register.NONE and i.mnemonic != ix.Mnemonic.LEA or data(d):
                 disps.append(d)
-        elif kind == ix.OpKind.IMMEDIATE32 and data(i.immediate32) and i.immediate32 not in constants:
+        elif kind == ix.OpKind.IMMEDIATE32 and data(i.immediate32) and i.immediate32 not in constants \
+                and (i.mnemonic not in MASKS or selects(img, i)):
             imms.append(i.immediate32)
     return disps, imms
 
@@ -5587,7 +5595,7 @@ def relocate(img, i: ix.Instruction, raw: bytes, relocated: Relocation,
             init[relocated(d)] = img.read(d, max(ix.MemorySizeExt.size(i.memory_size), 4))
         i.memory_displacement = relocated(d)
     if imms:
-        i.immediate32 = relocated.address(imms[0])
+        i.immediate32 = relocated(imms[0])
     enc = ix.Encoder(32)
     enc.encode(i, i.ip)
     return bytes(enc.take_buffer()), init
@@ -5608,7 +5616,6 @@ def game_names(release: str, img) -> overrides_toml.Names:
     im: dict[str, tuple[str, int]] = {}
     sizes: dict[str, int] = {}
     entries: dict[str, int] = {}
-    apart: set[str] = set()
     for path in (TOML, TEST_TOML):
         n = overrides_toml.names(path, release, img)
         for name, a in n.globals.items():
@@ -5617,38 +5624,7 @@ def game_names(release: str, img) -> overrides_toml.Names:
                                  "overrides.toml")
         im |= n.imports
         entries |= n.entries
-        apart |= n.apart
-    return overrides_toml.Names(gl, im, {g: n for g, n in sizes.items() if n != 4}, entries, frozenset(apart))
-
-
-def ref_sizes(img, i: ix.Instruction, constants: tuple[int, ...] = ()) -> dict[int, int]:
-    """data_refs with the bytes each reference reaches as far as the
-    instruction shows: an absolute operand's size; one byte for a table
-    (its extent is that of the named global it is, if any) and for an
-    address taken."""
-    disps, imms = data_refs(img, i, constants)
-    out = {a: 1 for a in imms}
-    for a in disps:
-        absolute = i.memory_base == i.memory_index == ix.Register.NONE
-        size = ix.MemorySizeExt.size(i.memory_size) if absolute and i.mnemonic != ix.Mnemonic.LEA else 1
-        out[a] = max(out.get(a, 1), size, 1)
-    return out
-
-
-def check_places(what: str, refs: dict[int, int], relocated: Relocation = Relocation()):
-    """Refuses game data (address -> bytes) whose relocated places overlap
-    unless they are the same memory in the game: a global read in the place
-    of another would pass. Data relocated together (from the same 64 KiB of
-    the game, or the import table) keeps its distances; other data must not
-    overlap."""
-    spans = sorted((relocated(a), relocated(a) + n, a) for a, n in refs.items())
-    for k, (lo, hi, a) in enumerate(spans):
-        for lo2, _, b in spans[k + 1:]:
-            if lo2 >= hi:
-                break
-            if lo - a != lo2 - b:
-                raise RuntimeError(f"{what}: the game addresses {a:08x} and {b:08x} overlap where the tester "
-                                   f"relocates them ({lo:08x}, {lo2:08x})")
+    return overrides_toml.Names(gl, im, {g: n for g, n in sizes.items() if n != 4}, entries)
 
 
 def check_test_only(game: dict, test_only: dict):
@@ -5760,18 +5736,15 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     sizes_at: dict[int, int] = {}
     for n, a in gnames.globals.items():
         sizes_at[a] = max(sizes_at.get(a, 0), gnames.sizes.get(n, 4))
-    relocated = Relocation(img, sizes_at,
-                           {gnames.globals[n] for n in gnames.apart})
+    relocated = Relocation(img)
     globals_at = {n: relocated(a) for n, a in gnames.globals.items()}
     # The hand-written functions' return addresses are the game's: the tests
     # compare them as the copies' (Test.keeps).
     header = overrides_toml.Names(globals_at, {n: (dll, relocated(a)) for n, (dll, a) in gnames.imports.items()},
                                   entries=gnames.entries)
-    # The names of civ3_names.h, which every hand-written function can use,
-    # must not share places.
+    # The bytes of each named global and import slot (a table's extent).
     named_places = dict(sizes_at) | \
         {a: 4 for _, a in gnames.imports.values()}
-    check_places("civ3_names.h", named_places, relocated)
 
     def constants(f: int) -> tuple[int, ...]:
         """The immediates of f's code that are numbers (Override.constants):
@@ -5857,14 +5830,6 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                    for n in sorted(set(imports.values()))}
         return closure, copied, infos, imports, stub_of
 
-    def data_places(copied: list[int], refs: dict[int, int]):
-        """Adds the game data that `copied` refer to (ref_sizes) to `refs`."""
-        for f in copied:
-            for b in prog.functions[f].blocks.values():
-                for ins in b.insns:
-                    for a, n in ref_sizes(img, ins.i, constants(f)).items():
-                        refs[a] = max(refs.get(a, 1), n, named_places.get(a, 1))
-
     for path, va, ov in [(path, va, ov) for path, t in ((TOML, game), (TEST_TOML, test_only))
                          for va, ov in sorted(t.items())
                          if not ov.recompiled and not ov.test and not ov.dropped and
@@ -5924,22 +5889,14 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             init.update(infos[f][4])
         # The calls through the IAT read its relocated slots.
         slots = {relocated(a): stub_of[n] for a, n in imports.items()}
-        # Game data that relocates to the same place would share it. A table
-        # reaches as far as its named global's size, or its kind's.
+        # The globals' initial bytes that the kinds take from the image.
         fields = [overrides_toml.global_field(path, ov.name, g) for g, _ in ov.globals]
-        refs = {}
-        for g, offset in fields:
-            a = gnames.globals[g] + offset
-            refs[a] = max(refs.get(a, 1), 4 if offset else named_places[a])
         for (where, k), (g, offset) in zip(args_[len(ov.args):], fields):
             a = gnames.globals[g] + offset
-            if k.base == "table":
-                refs[a] = max(refs[a], 4 * k.n)
-            elif k.base == "vtable":
+            if k.base == "vtable":
                 n = max(o for _, o in k.guests) + 4
                 if n > named_places[a]:
                     raise ValueError(f"{path}: [{ov.name}] sets {g} as a vtable of {n:#x} bytes, more than its size")
-                refs[a] = max(refs[a], n)
             elif k.base == "image" and k.span is None and k.strings:
                 # The strings the global's dwords point to, at their
                 # relocated places, as the dwords then point.
@@ -5951,15 +5908,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                         continue
                     text = img.read(v, min(IMAGE_MAX, sec.end - v)).split(b"\0")[0] + b"\0"
                     init[relocated(v)] = text
-                    refs[v] = max(refs.get(v, 1), len(text))
                     data[o:o + 4] = relocated(v).to_bytes(4, "little")
                 init[where] = bytes(data)
             elif k.base == "image" and k.span is None:
                 init[where] = img.read(a, named_places[a])
-            elif k.base == "onexit":
-                refs[a] = max(refs[a], 8)
-            elif k.base in ("map", "map-world", "map-tiles"):
-                refs[a] = max(refs[a], MAP_TILES_SIZE if k.base == "map-tiles" else MAP_SIZE)
             elif k.base == "image":
                 # The global points into the image's data, which the test
                 # copies to its relocated place, and points there.
@@ -5971,9 +5923,6 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                                        f"{k.text} is not data of the image")
                 init[where] = relocated(v).to_bytes(4, "little")
                 init[relocated(lo)] = img.read(lo, hi - lo)
-                refs[lo] = max(refs.get(lo, 1), hi - lo)
-        data_places(copied, refs)
-        check_places(f"override {ov.name}", refs, relocated)
         stubbed = [f for f in closure if f in stubs]
         thread = bool(stubbed or imports)
         if ov.thread and not thread:
@@ -5999,7 +5948,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         wide = any(k.base in WIDE_KINDS for _, k in args_)
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
                                      process=process, places=globals_at, heap_size=ov.heap or HEAP_SIZE,
-                                     pushed=pushed, wide=wide, failures=crt[0] <= va < crt[1])
+                                     pushed=pushed, wide=wide, failures=crt[0] <= va < crt[1], release=release)
         # The hand-written function's test calls a copy of its own, whose
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")
@@ -6029,59 +5978,66 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             raise ValueError(f"{path}: [{ov.name}] takes or returns its result or sets a precision or rounding "
                              "for the x87, which its code does not use")
         opts = OPT_FUNC | OPT_NO_DEMAND | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
-        # A test for each precision control, from the same states otherwise.
+        # A test for each precision control, from the same states otherwise:
+        # of the recompiled function, with the hand-written one's as its
+        # variant (Test.redirect), which runs against the same runs of the
+        # original. The original is called through a slot, which the
+        # variant's calls take to the hand-written function's copy, the
+        # address it is bound to.
         original = copies[-va if va in stubs else va]
-        for (who, target, extra), bits in [(t, p) for t in ((f"civ3_{ov.name}", own, [own] + deps),
-                                                            ("recompiled", original, deps))
-                                           for p in ov.precision]:
-            ret = f"R_{target.name}" + (f"_{bits}" if len(ov.precision) > 1 else "")
-            snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {target.name}", f"{ret}:"] + T.restore_esp(True)
-                           + ["ret"])
-            snip.deps = extra
+        for bits in ov.precision:
+            ret = f"R_{original.name}" + (f"_{bits}" if len(ov.precision) > 1 else "")
+            snip = Snippet(["popfd"] + T.save_esp(True) +
+                           [f"mov dword ptr [{hb(SLOT_CALL)}], offset {original.name}",
+                            f"call dword ptr [{hb(SLOT_CALL)}]", f"{ret}:"] + T.restore_esp(True) + ["ret"])
+            snip.deps = [own] + deps
             # As in gen_funcs: a few registers may be in use on entry, and C1
             # starts clear (QEMU's compares leave it alone).
             # An argument in ST(0) needs it in use.
             x87 = x87_state(int(any(where == "st0" for where, _ in args_)), 3, c1=False, exceptions=clears,
                             pc=PRECISION_CONTROL[bits]) if has_x87 else None
             gen = StateGen([globals_init(init), import_slots(slots)], x87=x87, df=False, indexed=[args])
-            desc = f"{who} against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
-            tests.append(Test(snip, "overrides", f"override {ov.name}", desc, gen,
-                              masks={POPUP_ANCHOR: 0}, gpr_masks=dict(gpr), opts=opts,
-                              nstates=enumerated + (ov.states or (WORLD_STATES if "files" in process
-                                                                  else RANDOM_STATES)),
-                              ret_label=ret,
-                              functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
-                              dead=dead, keeps=keeps, big=wide, trap_share=TRAP_SHARE_REASONS.get(ov.name, ""),
-                              limits=LIMITS.get(ov.name), places=globals_at,
-                              sw_mask=(X87_CONDITIONS | (X87_EXCEPTIONS if clears else 0)) if has_x87 else 0))
+            at = f" against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
+            test = Test(snip, "overrides", f"override {ov.name}", "recompiled" + at, gen,
+                        masks={POPUP_ANCHOR: 0}, gpr_masks=dict(gpr), opts=opts,
+                        nstates=enumerated + (ov.states or (WORLD_STATES if "files" in process
+                                                            else RANDOM_STATES)),
+                        ret_label=ret,
+                        functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
+                        dead=dead, keeps=keeps, big=wide, trap_share=TRAP_SHARE_REASONS.get(ov.name, ""),
+                        limits=LIMITS.get(ov.name), places=globals_at,
+                        sw_mask=(X87_CONDITIONS | (X87_EXCEPTIONS if clears else 0)) if has_x87 else 0)
+            tests.append(dataclasses.replace(test, desc=f"civ3_{ov.name}" + at, variant_of=test,
+                                             redirect=((original, own),)))
+            tests.append(test)
     if names is None or "sequence" in names:
-        tests += sequence_tests(game, prepare, data_places, copies, relocated, globals_at, hand_written, guest)
+        tests += sequence_tests(game, prepare, copies, relocated, globals_at, hand_written, guest)
     if names is None or set(names) & {"dcl", *dcl.NAMES}:
         if data_dir is None:
             raise ValueError("the dcl test needs a directory for its data")
         tests += dcl.dcl_tests(game, img, gnames.globals, {n: gnames.sizes.get(n, 4) for n in gnames.globals},
-                               prepare, data_places, check_places, copies, relocated, hand_written, list(corpus),
+                               prepare, copies, relocated, hand_written, list(corpus),
                                os.path.join(data_dir, "dcl"), keeps=keeps)
     heap_names = {ov.name for ov in game.values() if ov.test == "heap"}
     if names is None or set(names) & {"heap", *heap_names}:
-        tests += heap.heap_tests(game, release, gnames.globals, prepare, data_places, check_places, copies,
+        tests += heap.heap_tests(game, release, gnames.globals, prepare, copies,
                                  relocated, hand_written, guest, keeps=keeps)
     if names is None or set(names) & {"flc", *flc.NAMES}:
         if data_dir is None:
             raise ValueError("the flc test needs a directory for its data")
-        tests += flc.flc_tests(game, gnames.entries, release, img, prog, prepare, data_places, check_places, copies,
+        tests += flc.flc_tests(game, gnames.entries, release, img, prog, prepare, copies,
                                relocated, gnames.globals, hand_written, guest, list(corpus),
                                os.path.join(data_dir, "flc"), keeps=keeps)
     if names is None or set(names) & {"text", *text_files.NAMES}:
         if data_dir is None:
             raise ValueError("the text test needs a directory for its data")
-        tests += text_files.text_tests(game, release, img, prepare, data_places, check_places, copies, relocated,
+        tests += text_files.text_tests(game, release, img, prepare, copies, relocated,
                                        gnames.globals, hand_written, guest, list(corpus),
                                        os.path.join(data_dir, "text"), keeps=keeps)
     if names is None or set(names) & {"pcx", *pcx.NAMES}:
         if data_dir is None:
             raise ValueError("the pcx test needs a directory for its data")
-        tests += pcx.pcx_tests(game, gnames.entries, release, img, prog, prepare, data_places, check_places, copies,
+        tests += pcx.pcx_tests(game, gnames.entries, release, img, prog, prepare, copies,
                                relocated, gnames.globals, hand_written, guest, list(corpus),
                                os.path.join(data_dir, "pcx"), keeps=keeps)
     # Where each named global and tester's dword is (start, size, name), for
@@ -6161,11 +6117,12 @@ def closure_copies(copies: dict[int, Snippet], closure: list[int], roots: set[in
                   and copies[f].name in named]
 
 
-def sequence_tests(game: dict, prepare, data_places, copies: dict[int, Snippet], relocated: Relocation,
+def sequence_tests(game: dict, prepare, copies: dict[int, Snippet], relocated: Relocation,
                    places: dict[str, int], hand_written: dict[str, str], guest) -> list[Test]:
-    """The call sequence's two tests (SEQUENCE), of the hand-written
-    functions and of the recompiled ones, each against Unicorn from the same
-    states, if overrides.toml lists any of its functions as hand-written."""
+    """The call sequence's two tests (SEQUENCE), of the recompiled
+    functions and of the hand-written ones (its variant), against the same
+    runs of the originals, if overrides.toml lists any of its functions as
+    hand-written."""
     by_name = {ov.name: (va, ov) for va, ov in game.items() if not ov.recompiled}
     seq = [n for n in SEQUENCE if n in by_name]
     if not seq:
@@ -6179,33 +6136,29 @@ def sequence_tests(game: dict, prepare, data_places, copies: dict[int, Snippet],
     for f in copied:
         init.update(infos[f][4])
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}
-    refs = {}
-    data_places(copied, refs)
-    check_places("the call sequence", refs, relocated)
     note, hashing = guest("SEQ_note", SEQ_NOTE), guest("SEQ_hash", SEQ_HASH)
     args, _ = make_args([], thread=True, recorded=True, process=frozenset({"files"}), places=places,
                         heap_size=SEQ_HEAP,
                         then=lambda rng, lay, st, index, w: sequence_ops(rng, lay, st, w, seq))
-    tests = []
     own = []
     for n, va in zip(seq, vas):
         h = copy_snippet(EXE, va, infos[va], prefix=f"S_{n}", callees="O")
         hand_written[h.name] = f"civ3_tested_{n}"
         own.append(h)
-    for who_, targets, extra in (("hand-written", own, own), ("recompiled", None, [])):
-        names_ = [t.name for t in targets] if targets else [label(EXE, va, "O") for va in vas]
-        driver = sequence_driver(f"SEQ_{who_.replace('-', '_')}", names_, places)
-        ret = f"R_{driver.name}"
-        snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {driver.name}", f"{ret}:"] + T.restore_esp(True)
-                       + ["ret"])
-        snip.deps = [driver] + extra + [copies[f] for f in closure] + list(stub_of.values()) + [note, hashing]
-        gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[args])
-        tests.append(Test(snip, "overrides", "sequence", f"{who_} {', '.join(seq)}", gen,
-                          masks={POPUP_ANCHOR: 0}, gpr_masks={ECX: 0, EDX: 0}, opts=OPT_FUNC | OPT_NO_DEMAND,
-                          nstates=SEQ_STATES,
-                          ret_label=ret, functions=tuple((EXE, f) for f in copied), state_key="overrides:sequence",
-                          dead=(STACK, ESP0 - T.ESP_SHIFT + 4)))
-    return tests
+    originals = [copies[va] for va in vas]
+    driver = sequence_driver("SEQ_driver", [o.name for o in originals], places)
+    ret = f"R_{driver.name}"
+    snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {driver.name}", f"{ret}:"] + T.restore_esp(True)
+                   + ["ret"])
+    snip.deps = [driver] + own + [copies[f] for f in closure] + list(stub_of.values()) + [note, hashing]
+    gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[args])
+    test = Test(snip, "overrides", "sequence", f"recompiled {', '.join(seq)}", gen,
+                masks={POPUP_ANCHOR: 0}, gpr_masks={ECX: 0, EDX: 0}, opts=OPT_FUNC | OPT_NO_DEMAND,
+                nstates=SEQ_STATES,
+                ret_label=ret, functions=tuple((EXE, f) for f in copied), state_key="overrides:sequence",
+                dead=(STACK, ESP0 - T.ESP_SHIFT + 4))
+    return [dataclasses.replace(test, desc=f"hand-written {', '.join(seq)}", variant_of=test,
+                                redirect=tuple(zip(originals, own))), test]
 
 
 def resolve(names_: dict[str, str], snippets: list[Snippet]) -> dict[int, str]:

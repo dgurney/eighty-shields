@@ -697,9 +697,9 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
     return cases
 
 
-def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prepare, data_places, check_places,
-              copies: dict[int, Snippet], relocated, places: dict[str, int], hand_written: dict[str, str], guest,
-              corpus: list[str], data_dir: str, keeps: dict) -> list[Test]:
+def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prepare, copies: dict[int, Snippet],
+              relocated, places: dict[str, int], hand_written: dict[str, str], guest, corpus: list[str],
+              data_dir: str, keeps: dict) -> list[Test]:
     """The FLC decoder's tests, of the hand-written functions and of the
     recompiled ones, if overrides.toml lists them for this test: `entries`
     are the entries of overrides.toml's functions, `places` the game
@@ -724,8 +724,6 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     init = {}
     for f in copied:
         init.update(infos[f][4])
-    refs = {places[n]: 4 for n in ("palette_list", "flc_list_palette", "mapped_file_vtable")}
-    refs[places["palette_list"]] = 0x20
     # The list's constructors inlined in its add take their vbtables'
     # addresses as immediates and read the virtual base's offset through
     # them: the image's bytes of what an address taken points to.
@@ -735,9 +733,6 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
             for ins in b.insns:
                 for a in data_refs(img, ins.i)[1]:
                     init[relocated(a)] = img.read(a, 8)
-                    refs[a] = max(refs.get(a, 1), 8)
-    data_places(copied, refs)
-    check_places("the flc test", refs, relocated)
     at = {n: relocated(a) for n, a in places.items()}
     from .gen_overrides import import_slots, root_copy
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}

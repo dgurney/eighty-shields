@@ -37,6 +37,7 @@ import random
 import struct
 
 from . import files, world
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -160,17 +161,14 @@ def dword(rng: random.Random) -> int:
     return rng.randrange(8) if r < 0.5 else rng.choice((0, M32, 6, 1)) if r < 0.8 else rng.getrandbits(32)
 
 
-def array(rng: random.Random, lay, st, n: int, size: int, cookie: bool = False) -> int:
-    """n elements of random bytes (a count before them for new[] of
-    objects), or 0 for none."""
-    data = bytes(world.random_object(rng, world.Struct("array", max(4, n * size), {})))[:n * size]
+def array(lay, st, n: int, size: int, cookie: bool = False) -> int:
+    """n elements of random bytes, the driver's fill (a count before them
+    for new[] of objects), or 0 for none."""
     if cookie:
-        a = lay.place(4 + len(data), 0)
-        st.write(a, n.to_bytes(4, "little") + data)
+        a = lay.place(4 + n * size, 0)
+        st.write(a, n.to_bytes(4, "little"))
         return a + 4
-    a = lay.place(max(4, len(data)), 0)
-    st.write(a, data)
-    return a
+    return lay.place(max(4, n * size), 0)
 
 
 def record_object(rng: random.Random, lay, st, name: str, edge: int | None) -> int:
@@ -181,19 +179,20 @@ def record_object(rng: random.Random, lay, st, name: str, edge: int | None) -> i
     return obj
 
 
-def record_object_bytes(rng: random.Random, lay, st, name: str, edge: int | None) -> bytes:
-    """The bytes of record_object()'s record, its arrays placed."""
+def record_object_bytes(rng: random.Random, lay, st, name: str, edge: int | None) -> Sparse:
+    """The bytes of record_object()'s record that it sets, its arrays
+    placed."""
     size, arrays = OBJECTS[name]
-    data = world.random_object(rng, world.Struct(name, size, {}))
+    data = Sparse(size)
     for ptr, cnt, elem in arrays:
         # A count without its array (4) is a failed allocation's, now and
         # then (README.md, "Reachable states").
         e = edge if edge is not None else rng.choices(range(KINDS["section-object"]), (3, 3, 3, 3, 1, 6))[0]
         n = [0, 1, 3, 2, 0, rng.randrange(1, 4)][e]
-        a = array(rng, lay, st, n, elem) if e not in (0, 4) else 0
-        struct.pack_into("<I", data, ptr, a)
-        struct.pack_into("<I", data, cnt, n if e != 4 else 5)
-    return bytes(data)
+        a = array(lay, st, n, elem) if e not in (0, 4) else 0
+        data.pack_into("<I", ptr, a)
+        data.pack_into("<I", cnt, n if e != 4 else 5)
+    return data
 
 
 def scenario_object(rng: random.Random, lay, st, edge: int | None) -> int:
@@ -202,7 +201,7 @@ def scenario_object(rng: random.Random, lay, st, edge: int | None) -> int:
     s = SCENARIO
     # First, while the region has room for it in one piece.
     obj = lay.place(s.size, 0)
-    data = world.random_object(rng, world.Struct("Scenario", s.size, {}))
+    data = Sparse(s.size)
     major, minor = VERSIONS[edge] if edge is not None else rng.choice(VERSIONS) if rng.random() < 0.8 else \
         (rng.randrange(13), rng.randrange(100))
     s.set(data, "major", major)
@@ -210,13 +209,25 @@ def scenario_object(rng: random.Random, lay, st, edge: int | None) -> int:
     for name, (count, field, size, cookie) in SECTIONS.items():
         r = rng.random()
         n = 0 if r < 0.2 else rng.randrange(1, 4)
-        a = 0 if r < 0.1 else array(rng, lay, st, n, size, cookie)
+        a = 0 if r < 0.1 else array(lay, st, n, size, cookie)
         s.set(data, count, n if a or rng.random() < 0.5 else rng.randrange(4))
         s.set(data, field, a)
     if rng.random() < 0.3:
         s.set(data, "lowest_culture_ratio_index", -1)
-    st.write(obj, bytes(data))
+    st.write(obj, data)
     return obj
+
+
+def file_object(rng: random.Random, n: int) -> bytes:
+    """n bytes of a file: random, with dwords of 0 and -1 now and then, as
+    pointers and ids are in the game (world.random_object's, but all of
+    them, as the file has them)."""
+    data = bytearray(rng.randbytes(n))
+    for o in range(0, n - 3, 4):
+        r = rng.random()
+        if r < 0.2:
+            data[o:o + 4] = (0 if r < 0.1 else 0xFFFFFFFF).to_bytes(4, "little")
+    return bytes(data)
 
 
 def record_bytes(rng: random.Random, fmt: list, counts: dict[str, int]) -> list[bytes]:
@@ -226,7 +237,7 @@ def record_bytes(rng: random.Random, fmt: list, counts: dict[str, int]) -> list[
     out = []
     for item in fmt:
         if item[0] == "b":
-            out.append(bytes(world.random_object(rng, world.Struct("b", max(4, item[1]), {})))[:item[1]])
+            out.append(file_object(rng, item[1]))
         elif item[0] == "i":
             out.append(dword(rng).to_bytes(4, "little"))
         elif item[0] == "n":

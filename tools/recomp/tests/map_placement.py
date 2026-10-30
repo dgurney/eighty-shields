@@ -43,9 +43,9 @@ The kinds but the first need it first among the arguments (ecx)."""
 from __future__ import annotations
 
 import random
-import struct
 
 from . import world as objects
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -129,31 +129,34 @@ def w32(st, a: int, v: int):
     st.write(a, (v & M32).to_bytes(4, "little"))
 
 
-def place(lay, st, data: bytes) -> int:
+def place(lay, st, data: bytes | Sparse) -> int:
     a = lay.place(len(data), 0)
     st.write(a, data)
     return a
 
 
-def site_tile(rng: random.Random, vtable: int, goods: int, share: float, clear: bool = False) -> bytearray:
+def site_tile(rng: random.Random, vtable: int, goods: int, share: float, clear: bool = False) -> Sparse:
     """A tile of the world (the module's doc), with what is on it at the
     map's `share`, or nothing (`clear`) but on land."""
     t = objects.TILE
-    data = objects.random_object(rng, t)
-    t.set(data, "vtable", vtable)
+    data = Sparse(t.size)
+
+    def put(field: str, value: int, index: int = 0):
+        t.set(data, field, value, index)
+    put("vtable", vtable)
     some = lambda: not clear and rng.random() < share
-    t.set(data, "territory", rng.choice((1, 2, rng.getrandbits(8) | 1)) if some() else 0)
-    t.set(data, "resource", -1 if clear or rng.random() < 0.7 else rng.randrange(goods))
-    t.set(data, "unit", rng.randrange(8) if some() else -1)
-    t.set(data, "city", rng.randrange(8) if some() else -1)
-    t.set(data, "building", rng.randrange(8) if some() else -1)
-    t.set(data, "landmass", 0 if clear else rng.randrange(CONTINENTS))
+    put("territory", rng.choice((1, 2, rng.getrandbits(8) | 1)) if some() else 0)
+    put("resource", -1 if clear or rng.random() < 0.7 else rng.randrange(goods))
+    put("unit", rng.randrange(8) if some() else -1)
+    put("city", rng.randrange(8) if some() else -1)
+    put("building", rng.randrange(8) if some() else -1)
+    put("landmass", 0 if clear else rng.randrange(CONTINENTS))
     overlays = 0 if clear else rng.getrandbits(32) if rng.random() < share / 2 else \
         sum(b for b in (HUT, CAMP, AIRFIELD, RADAR, OUTPOST, 1, 4) if rng.random() < share)
-    t.set(data, "flags", overlays, 0)
+    put("flags", overlays, 0)
     kind = rng.randrange(11) if clear or rng.random() < 0.65 else rng.randrange(11, TERRAINS)
-    t.set(data, "flags", rng.getrandbits(32) & ~0xFF00 | kind << 12 | (kind if kind < 4 or kind >= 11 else 2) << 8, 1)
-    t.set(data, "flags", rng.getrandbits(32) & ~FEATURE_START | (FEATURE_START if some() else 0), 2)
+    put("flags", rng.getrandbits(32) & ~0xFF00 | kind << 12 | (kind if kind < 4 or kind >= 11 else 2) << 8, 1)
+    put("flags", rng.getrandbits(32) & ~FEATURE_START | (FEATURE_START if some() else 0), 2)
     return data
 
 
@@ -171,27 +174,27 @@ def site_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict) -
     share = rng.choice((0.02, 0.1, 0.1))
 
     # The landmasses, of sizes around the thresholds.
-    records = bytearray(rng.randbytes(CONTINENT_SIZE * CONTINENTS))
+    records = Sparse(CONTINENT_SIZE * CONTINENTS)
     for k in range(CONTINENTS):
-        struct.pack_into("<ii", records, CONTINENT_SIZE * k + CONTINENT_IS_LAND, rng.randrange(2),
-                         200 if rings and k == 0 else rng.choice(CONTINENT_SIZES))
-    continents = place(lay, st, bytes(records))
+        records.pack_into("<ii", CONTINENT_SIZE * k + CONTINENT_IS_LAND, rng.randrange(2),
+                          200 if rings and k == 0 else rng.choice(CONTINENT_SIZES))
+    continents = place(lay, st, records)
 
     # The GOOD records, of each kind, and the TERR records, whose resource
     # bits are a byte of their own each: before the tiles, which would leave
     # no room for the TERR records' 0xd20 bytes.
-    good = bytearray(rng.randbytes(GOOD_SIZE * goods))
+    good = Sparse(GOOD_SIZE * goods)
     for g in range(goods):
         ratio = 0 if rng.random() < 0.3 else rng.randrange(1, 160)
-        struct.pack_into("<II", good, GOOD_SIZE * g + GOOD_TYPE,
-                         rng.randrange(3) if rng.random() < 0.95 else rng.getrandbits(32), ratio)
-    goods_at = place(lay, st, bytes(good))
-    terr = bytearray(rng.randbytes(TERR_SIZE * TERRAINS))
+        good.pack_into("<II", GOOD_SIZE * g + GOOD_TYPE, rng.randrange(3) if rng.random() < 0.95 else rng.getrandbits(32),
+                       ratio)
+    goods_at = place(lay, st, good)
+    terr = Sparse(TERR_SIZE * TERRAINS)
     for t in range(TERRAINS):
         bits = place(lay, st, bytes([rng.getrandbits(8) if rng.random() < 0.5 else 0]))
-        struct.pack_into("<I", terr, TERR_SIZE * t + TERR_BITS, bits)
+        terr.pack_into("<I", TERR_SIZE * t + TERR_BITS, bits)
         terr[TERR_SIZE * t + TERR_ALLOW_CITIES] = rng.choice((0, 1, 1, 1)) if t < 11 else rng.choice((0, 0, 1))
-    terrains_at = place(lay, st, bytes(terr))
+    terrains_at = place(lay, st, terr)
 
     # The tiles, each its own on a small map, else of a pool.
     words = [rng.getrandbits(32) for _ in range(objects.TILE_SLOTS)]
@@ -201,7 +204,7 @@ def site_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict) -
         words[slot // 4] = guests[name].entry
     vtable = place(lay, st, b"".join(w.to_bytes(4, "little") for w in words))
     if rings:
-        clear = place(lay, st, bytes(site_tile(rng, vtable, goods, share, clear=True)))
+        clear = place(lay, st, site_tile(rng, vtable, goods, share, clear=True))
         tiles = [clear] * count
         for what, (dx, dy) in RINGS.items():
             data = site_tile(rng, vtable, goods, share, clear=True)
@@ -209,11 +212,11 @@ def site_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict) -
                 objects.TILE.set(data, "territory", 1)
             else:
                 objects.TILE.set(data, "flags", HUT if what == "hut" else CAMP, 0)
-            tiles[(height // 2 + dy) * (width >> 1) + ((width // 2 + dx) >> 1)] = place(lay, st, bytes(data))
+            tiles[(height // 2 + dy) * (width >> 1) + ((width // 2 + dx) >> 1)] = place(lay, st, data)
     elif count <= 40:
-        tiles = [place(lay, st, bytes(site_tile(rng, vtable, goods, share))) for _ in range(count)]
+        tiles = [place(lay, st, site_tile(rng, vtable, goods, share)) for _ in range(count)]
     else:
-        pool = [place(lay, st, bytes(site_tile(rng, vtable, goods, share))) for _ in range(POOL)]
+        pool = [place(lay, st, site_tile(rng, vtable, goods, share)) for _ in range(POOL)]
         tiles = [rng.choice(pool) for _ in range(count)]
     array = place(lay, st, b"".join(t.to_bytes(4, "little") for t in tiles))
 
@@ -224,32 +227,32 @@ def site_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict) -
         words[slot // 4] = guests[name].entry
     own = place(lay, st, b"".join(w.to_bytes(4, "little") for w in words))
 
-    data = bytearray(rng.randbytes(SITE_RECORDS + 0x10))
-    struct.pack_into("<I", data, 0, own)
-    struct.pack_into("<i", data, MAP_BARBARIANS, -1 if rng.random() < 0.15 else rng.randrange(4))
-    struct.pack_into("<H", data, MAP_TILE_COUNT, count)
-    struct.pack_into("<I", data, MAP_TILES, array)
-    struct.pack_into("<I", data, MAP_RESOURCE_COUNTS, place(lay, st, rng.randbytes(4 * goods)))
-    struct.pack_into("<i", data, MAP_HEIGHT, height)
-    struct.pack_into("<i", data, MAP_CIV_DISTANCE, rng.randrange(0, 12) if rng.random() < 0.95 else -3)
-    struct.pack_into("<i", data, MAP_CIV_COUNT, rng.randrange(0, 9) if rng.random() < 0.95 else rng.randrange(-1, 31))
+    data = Sparse(SITE_RECORDS + 0x10)
+    data.pack_into("<I", 0, own)
+    data.pack_into("<i", MAP_BARBARIANS, -1 if rng.random() < 0.15 else rng.randrange(4))
+    data.pack_into("<H", MAP_TILE_COUNT, count)
+    data.pack_into("<I", MAP_TILES, array)
+    data.pack_into("<I", MAP_RESOURCE_COUNTS, lay.place(4 * goods, 0))
+    data.pack_into("<i", MAP_HEIGHT, height)
+    data.pack_into("<i", MAP_CIV_DISTANCE, rng.randrange(0, 12) if rng.random() < 0.95 else -3)
+    data.pack_into("<i", MAP_CIV_COUNT, rng.randrange(0, 9) if rng.random() < 0.95 else rng.randrange(-1, 31))
     starts = [-1 if rng.random() < 0.6 else rng.randrange(count) for _ in range(32)]
-    struct.pack_into("<32i", data, MAP_STARTS, *starts)
-    struct.pack_into("<i", data, MAP_WIDTH, width)
-    struct.pack_into("<I", data, MAP_SEED, 0 if rng.random() < 0.1 else rng.getrandbits(32))
-    struct.pack_into("<I", data, MAP_WRAP, wrap | rng.choice((0, 4)))
-    struct.pack_into("<I", data, MAP_CONTINENTS, continents)
+    data.pack_into("<32i", MAP_STARTS, *starts)
+    data.pack_into("<i", MAP_WIDTH, width)
+    data.pack_into("<I", MAP_SEED, 0 if rng.random() < 0.1 else rng.getrandbits(32))
+    data.pack_into("<I", MAP_WRAP, wrap | rng.choice((0, 4)))
+    data.pack_into("<I", MAP_CONTINENTS, continents)
     if rng.random() < 0.7:
-        struct.pack_into("<ii", data, MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
-        struct.pack_into("<H", data, MAP_COUNT, CONTINENTS)
+        data.pack_into("<ii", MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
+        data.pack_into("<H", MAP_COUNT, CONTINENTS)
     else:
-        struct.pack_into("<ii", data, MAP_LOW, 0, CONTINENTS - 1)
-        struct.pack_into("<H", data, MAP_COUNT, 0)
-    struct.pack_into("<iIiI", data, SITE_RECORDS, goods, goods_at, TERRAINS, terrains_at)
+        data.pack_into("<ii", MAP_LOW, 0, CONTINENTS - 1)
+        data.pack_into("<H", MAP_COUNT, 0)
+    data.pack_into("<iIiI", SITE_RECORDS, goods, goods_at, TERRAINS, terrains_at)
     ctx["site"] = {"width": width, "height": height, "count": count}
     # The steps allocate their blocks unchecked, as the game does.
     ctx["allocations-hold"] = True
-    return place(lay, st, bytes(data))
+    return place(lay, st, data)
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],

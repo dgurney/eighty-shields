@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import random
 
-from .harness import DATA
+from .harness import DATA, Sparse
 
 # Where the stubs and the platform's definition find the answer: a pointer
 # to its path, or 0 for a dialog cancelled.
@@ -35,7 +35,7 @@ def string(rng: random.Random, lay, st, s: bytes) -> int:
 
 
 def value(rng: random.Random, lay, st, edge: int | None) -> int:
-    b = bytearray(rng.randbytes(SIZE))
+    b = Sparse(SIZE)
     title = rng.choice(TITLES)
     b[TITLE:TITLE + len(title) + 1] = title + b"\0"
     if rng.random() < 0.5:
@@ -47,7 +47,7 @@ def value(rng: random.Random, lay, st, edge: int | None) -> int:
     folder = rng.choice([b"", b"Saves\\"])
     b[FOLDER:FOLDER + len(folder) + 1] = folder + b"\0"
     a = lay.place(SIZE, rng.randrange(4))
-    st.write(a, bytes(b))
+    st.write(a, b)
     answer = ANSWERS[edge] if edge is not None else rng.choice(ANSWERS)
     st.write(DIALOG_ANSWER, (0 if answer is None else string(rng, lay, st, answer)).to_bytes(4, "little"))
     return a

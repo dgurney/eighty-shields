@@ -46,9 +46,9 @@ The kinds but the first need it first among the arguments (ecx)."""
 from __future__ import annotations
 
 import random
-import struct
 
 from . import world as objects
+from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -114,7 +114,7 @@ def w32(st, a: int, v: int):
     st.write(a, (v & M32).to_bytes(4, "little"))
 
 
-def place(lay, st, data: bytes) -> int:
+def place(lay, st, data: bytes | Sparse) -> int:
     a = lay.place(len(data), 0)
     st.write(a, data)
     return a
@@ -144,11 +144,11 @@ def noise_map(rng: random.Random, lay, st, edge: int | None) -> tuple[int, int, 
         width, height = rng.randrange(1, 400), rng.randrange(1, 400)
         flags = rng.randrange(32) if rng.random() < 0.9 else rng.getrandbits(32)
         pattern = rng.choices(("random", "flat", "two", "slope", "zero", "full"), (20, 1, 1, 1, 1, 1))[0]
-    data = bytearray(rng.randbytes(NOISE_SIZE))
-    struct.pack_into("<iiII", data, NOISE_WIDTH, width, height, flags, rng.getrandbits(32))
-    struct.pack_into("<dd", data, NOISE_SCALE_X, 128.0 / width, 64.0 / height)
+    data = Sparse(NOISE_SIZE)
+    data.pack_into("<iiII", NOISE_WIDTH, width, height, flags, rng.getrandbits(32))
+    data.pack_into("<dd", NOISE_SCALE_X, 128.0 / width, 64.0 / height)
     data[NOISE_CELLS:NOISE_CELLS + CELLS_X * CELLS_Y] = cells(rng, pattern)
-    return place(lay, st, bytes(data)), width, height
+    return place(lay, st, data), width, height
 
 
 def size(rng: random.Random, edge: int | None) -> int:
@@ -180,7 +180,7 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
     for i in range(count):
         y = i // (width >> 1)
         x = 2 * (i % (width >> 1)) + (y & 1)
-        data = objects.random_object(rng, objects.TILE)
+        data = Sparse(objects.TILE.size)
         objects.TILE.set(data, "vtable", vtable)
         high = (x * phase[0] + y * phase[1]) % 6.3 > 3.2 if rng.random() < 0.9 else rng.random() < 0.5
         kind = rng.choice((0, 1, 2, 2, 3, 5, 6, 7, 8, 9)) if high else rng.choice((11, 12, 13, 13, 13))
@@ -189,8 +189,8 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
         features = rng.getrandbits(32) & ~FEATURE_DEEP | (FEATURE_DEEP if rng.random() < 0.2 else 0)
         objects.TILE.set(data, "flags", features, 2)
         objects.TILE.set(data, "landmass", rng.choice((-1, 0, 0, 1, 1, 2)) if rng.random() < 0.95 else
-                         rng.getrandbits(16))
-        tiles.append(place(lay, st, bytes(data)))
+                  rng.getrandbits(16))
+        tiles.append(place(lay, st, data))
     array = place(lay, st, b"".join(t.to_bytes(4, "little") for t in tiles))
 
     # The landmasses: sizes that suit the final landmass mostly (the land's
@@ -205,10 +205,10 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
     if not suit:
         sizes = [rng.randrange(1, 30) for _ in range(CONTINENTS)]
         land = [rng.randrange(2) for _ in range(CONTINENTS)]
-    records = bytearray(rng.randbytes(CONTINENT_SIZE * CONTINENTS))
+    records = Sparse(CONTINENT_SIZE * CONTINENTS)
     for k in range(CONTINENTS):
-        struct.pack_into("<ii", records, CONTINENT_SIZE * k + CONTINENT_IS_LAND, land[k], sizes[k])
-    continents = place(lay, st, bytes(records))
+        records.pack_into("<ii", CONTINENT_SIZE * k + CONTINENT_IS_LAND, land[k], sizes[k])
+    continents = place(lay, st, records)
 
     words = [rng.getrandbits(32) for _ in range(MAP_SLOTS)]
     for slot, name in MAP_COPIED.items():
@@ -217,32 +217,32 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
         words[slot // 4] = guests[name].entry
     own = place(lay, st, b"".join(w.to_bytes(4, "little") for w in words))
 
-    data = bytearray(rng.randbytes(MAP_BYTES))
+    data = Sparse(MAP_BYTES)
     # The settings: each chosen one 0 to 2 or random (3), the barbarians -1
     # to 4 (4 is theirs random), now and then another; the final ones the
     # land's step reads.
     for k in range(6):
         v = (rng.randrange(-1, 5) if k == 1 else rng.randrange(4)) if rng.random() < 0.9 else rng.randrange(-2, 7)
-        struct.pack_into("<i", data, MAP_SETTINGS + 8 * k, v)
-    struct.pack_into("<ii", data, MAP_SETTINGS + 0x14, landmass, rng.randrange(4))
-    struct.pack_into("<i", data, MAP_SETTINGS + 0x1C, ocean)
-    struct.pack_into("<I", data, 0, own)
-    struct.pack_into("<H", data, MAP_TILE_COUNT, count)
-    struct.pack_into("<I", data, MAP_TILES, array)
-    struct.pack_into("<i", data, MAP_HEIGHT, height)
-    struct.pack_into("<i", data, MAP_WIDTH, width)
-    struct.pack_into("<I", data, MAP_SEED, 0 if rng.random() < 0.1 else rng.getrandbits(32))
-    struct.pack_into("<I", data, MAP_WRAP, wrap | rng.choice((0, 4)))
-    struct.pack_into("<I", data, MAP_CONTINENTS, continents)
+        data.pack_into("<i", MAP_SETTINGS + 8 * k, v)
+    data.pack_into("<ii", MAP_SETTINGS + 0x14, landmass, rng.randrange(4))
+    data.pack_into("<i", MAP_SETTINGS + 0x1C, ocean)
+    data.pack_into("<I", 0, own)
+    data.pack_into("<H", MAP_TILE_COUNT, count)
+    data.pack_into("<I", MAP_TILES, array)
+    data.pack_into("<i", MAP_HEIGHT, height)
+    data.pack_into("<i", MAP_WIDTH, width)
+    data.pack_into("<I", MAP_SEED, 0 if rng.random() < 0.1 else rng.getrandbits(32))
+    data.pack_into("<I", MAP_WRAP, wrap | rng.choice((0, 4)))
+    data.pack_into("<I", MAP_CONTINENTS, continents)
     n = CONTINENTS if rng.random() < 0.8 else rng.randrange(0, CONTINENTS + 1)
     if rng.random() < 0.7:
-        struct.pack_into("<ii", data, MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
-        struct.pack_into("<H", data, MAP_COUNT, n)
+        data.pack_into("<ii", MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
+        data.pack_into("<H", MAP_COUNT, n)
     else:
         low = rng.randrange(3)
-        struct.pack_into("<ii", data, MAP_LOW, low, low + n - 1)
-        struct.pack_into("<H", data, MAP_COUNT, 0)
-    return place(lay, st, bytes(data))
+        data.pack_into("<ii", MAP_LOW, low, low + n - 1)
+        data.pack_into("<H", MAP_COUNT, 0)
+    return place(lay, st, data)
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],

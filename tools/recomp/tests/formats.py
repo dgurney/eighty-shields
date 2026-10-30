@@ -151,8 +151,8 @@ def ld12_bytes(rng: random.Random, edge: int | None) -> bytes:
 
 
 def man12_bytes(rng: random.Random, edge: int | None) -> bytes:
-    """A mantissa of three dwords (and room after it): zero, single bits
-    at the dwords' edges, all ones, top bits set, random."""
+    """A mantissa of three dwords: zero, single bits at the dwords' edges,
+    all ones, top bits set, random."""
     edges = [(0, 0, 0), (0x80000000, 0, 0), (0, 0, 1), (1, 0, 0), (0, 0x80000000, 0), (M32, M32, M32),
              (0x80000000, 0, 0x80000000), (0xFFFFFFFF, 0, 0), (0, 0, 0x800), (0x80000000, 0x400, 0)]
     if edge is not None and edge < len(edges):
@@ -161,7 +161,7 @@ def man12_bytes(rng: random.Random, edge: int | None) -> bytes:
         words = rng.choice(edges)
     else:
         words = [rng.getrandbits(32) if rng.random() < 0.8 else rng.choice((0, M32)) for _ in range(3)]
-    return struct.pack("<III", *words) + rng.randbytes(0x14)
+    return struct.pack("<III", *words)
 
 
 # ------------------------------------------------------------- text
@@ -257,9 +257,11 @@ class Case:
         self.input = b""
 
 
-def place(lay, st, data: bytes, align: int | None = None, rng: random.Random | None = None) -> int:
-    a = lay.place(len(data), align if align is not None else rng.randrange(4))
-    st.write(a, data)
+def place(lay, st, data: bytes, align: int | None = None, rng: random.Random | None = None, room: int = 0) -> int:
+    """Places `data` with `room` bytes after it, which the driver fills."""
+    a = lay.place(len(data) + room, align if align is not None else rng.randrange(4))
+    if data:
+        st.write(a, data)
     return a
 
 
@@ -278,7 +280,7 @@ def printf_arg(rng: random.Random, lay, st, kind: str, words: list[int]):
         words += [b & M32, b >> 32]
         return
     if kind == "n":
-        words.append(place(lay, st, rng.randbytes(4), 0))
+        words.append(place(lay, st, b"", 0, room=4))
         return
     if kind in "sS":
         if rng.random() < 0.08:
@@ -446,7 +448,7 @@ def scanf_targets(rng: random.Random, lay, st, fmt: bytes, words: list[int]):
             continue
         if fmt[k:k + 1] == b"*":
             continue
-        words.append(place(lay, st, rng.randbytes(0x1A0), 0))
+        words.append(place(lay, st, b"", 0, room=0x1A0))
 
 
 def scanf_case(rng: random.Random, lay, st, edge: int | None) -> Case:
@@ -506,7 +508,7 @@ def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) 
         if base == "printf-varargs":
             return list(case.words)
         # Room after the arguments: a malformed format reads on.
-        return place(lay, st, b"".join(w.to_bytes(4, "little") for w in case.words) + rng.randbytes(0x20), 0)
+        return place(lay, st, b"".join(w.to_bytes(4, "little") for w in case.words), 0, room=0x20)
     if base.startswith("scanf-"):
         case = ctx.get("scanf") or ctx.setdefault("scanf", scanf_case(
             rng, lay, st, None if index is None else index % SCANF_EDGES))
@@ -515,7 +517,7 @@ def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) 
         if base == "scanf-varargs":
             return list(case.words)
         if base == "scanf-va-list":
-            return place(lay, st, b"".join(w.to_bytes(4, "little") for w in case.words) + rng.randbytes(0x20), 0)
+            return place(lay, st, b"".join(w.to_bytes(4, "little") for w in case.words), 0, room=0x20)
         text = place(lay, st, case.input + b"\0", rng=rng)
         if base == "scanf-input":
             return text
@@ -523,9 +525,9 @@ def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) 
         return place(lay, st, struct.pack("<IiIIIIII", text, len(case.input), text, STRING_READ, M32,
                                           rng.getrandbits(32), 0, 0), 0)
     if base == "ld12":
-        return place(lay, st, ld12_bytes(rng, edge) + rng.randbytes(4), 0)
+        return place(lay, st, ld12_bytes(rng, edge), 0, room=4)
     if base == "man12":
-        return place(lay, st, man12_bytes(rng, edge), 0)
+        return place(lay, st, man12_bytes(rng, edge), 0, room=0x14)
     if base == "mantissa-digits":
         # The first digit nonzero: ___mtold12 of zeros never ends.
         data = bytes([rng.randrange(1, 10)]) + bytes(
@@ -538,6 +540,5 @@ def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) 
     if base == "float-text":
         return place(lay, st, float_text(rng, edge) + b"\0", rng=rng)
     # va-pointer: a va_list's place, pointing into arguments.
-    args = rng.randbytes(0x40)
-    block = place(lay, st, args, 0)
+    block = place(lay, st, b"", 0, room=0x40)
     return place(lay, st, (block + 4 * rng.randrange(12)).to_bytes(4, "little"), 0)

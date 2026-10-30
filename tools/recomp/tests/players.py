@@ -25,10 +25,11 @@ saves."""
 
 from __future__ import annotations
 
+import copy
 import random
 import struct
 
-from . import world
+from . import harness, world
 
 P = world.PLAYER
 # The save formats, (major, minor): the current, the oldest (minor 0) with
@@ -96,6 +97,10 @@ def units_read(g: dict[str, int]) -> int:
     return g["scenario_unit_type_count"] if v < 3.0 else g["scenario_base_unit_type_count"]
 
 
+def get(data: harness.Sparse, field: str, index: int = 0) -> int:
+    return data.unpack_from("<" + P.fields[field][1], P.offset(field, index))[0]
+
+
 def s32(v: int) -> int:
     v &= M32
     return v - (1 << 32) if v >> 31 else v
@@ -108,7 +113,7 @@ def make(rng: random.Random, lay, st, guests: dict, edge: int | None, buffer: bo
     major, minor = FORMATS[ch["format"]]
     g = {"save_major": major, "save_minor": minor} | counts(rng, ch["counts"])
     g["scenario_biq_major"], g["scenario_biq_minor"] = BIQ_VERSIONS[ch["biq"]]
-    data = world.random_object(rng, P)
+    data = harness.Sparse(P.size)
     entry = {n: guests[n].entry for n, _ in GUESTS}
     # The player first, then what it points to, one after another in a
     # block of their own: placed at random, the small pieces would leave
@@ -123,8 +128,7 @@ def make(rng: random.Random, lay, st, guests: dict, edge: int | None, buffer: bo
     node_vt = arena.place(4)
     st.write(node_vt, entry["thiscall1"].to_bytes(4, "little"))
     record_vt = arena.place(0x14)
-    st.write(record_vt, rng.randbytes(8) + b"".join(entry[n].to_bytes(4, "little") for n in ("record1", "record1",
-                                                                                              "record0")))
+    st.write(record_vt + 8, b"".join(entry[n].to_bytes(4, "little") for n in ("record1", "record1", "record0")))
     P.set(data, "io", world.PLAYER_FOURCC if rng.random() < 0.9 else rng.getrandbits(32), 2)
     P.set(data, "arrays_allocated", ch["flag"])
     P.set(data, "landmass_count", ch["landmasses"])
@@ -133,7 +137,6 @@ def make(rng: random.Random, lay, st, guests: dict, edge: int | None, buffer: bo
         a = 0
         if rng.random() < 0.85 or edge is not None:
             a = arena.place(max(n, 1))
-            st.write(a, rng.randbytes(max(n, 1)))
         P.set(data, name, a)
     # The lists: chains of nodes, their counts mostly theirs.
     for field, ms in zip(("lists", "lists_1cd0", "lists_1ed0"), nodes):
@@ -146,8 +149,8 @@ def make(rng: random.Random, lay, st, guests: dict, edge: int | None, buffer: bo
             head = 0
             for _ in range(m):
                 node = arena.place(world.TRIPLE_NODE)
-                st.write(node, node_vt.to_bytes(4, "little") + rng.randbytes(12) + head.to_bytes(4, "little")
-                         + rng.randbytes(4))
+                st.write(node, node_vt.to_bytes(4, "little"))
+                st.write(node + 0x10, head.to_bytes(4, "little"))
                 head = node
             base = 4 * k
             P.set(data, field, count & M32, base + 1)
@@ -155,22 +158,21 @@ def make(rng: random.Random, lay, st, guests: dict, edge: int | None, buffer: bo
     # The records after the block: their DataIOs' sizes, which the callbacks
     # return plus 8; -8 for the one that fails.
     for i, at in enumerate(world.PLAYER_RECORDS):
-        struct.pack_into("<Ii", data, at, record_vt, 0)
-        struct.pack_into("<i", data, at + 0xC, -8 if ch["fails"] == i else rng.choice((0x10, 0x20, 0x10, 0)))
+        data.pack_into("<Ii", at, record_vt, 0)
+        data.pack_into("<i", at + 0xC, -8 if ch["fails"] == i else rng.choice((0x10, 0x20, 0x10, 0)))
     start = -rng.randrange(1, 256) if ch["ring"].startswith("below") else \
         {"wraps": rng.randrange(200, 256)}.get(ch["ring"], rng.randrange(256))
     ring = {"empty": 0, "below-empty": 0, "wraps": rng.randrange(60, 300)}.get(ch["ring"], rng.randrange(1, 6))
     P.set(data, "ring_start", start)
     P.set(data, "ring_count", ring)
-    st.write(player, bytes(data))
+    st.write(player, data)
     buf = recs = 0
+    # With 16 bytes of room after them.
     if buffer:
-        n = write_size(data, g)
-        buf = lay.place(n + 16, rng.randrange(4))
-        st.write(buf, rng.randbytes(n + 16))
+        buf = lay.place(write_size(data, g) + 16, rng.randrange(4))
     if records:
         out = record(rng, data, g, ch)
-        recs = lay.place(len(out), rng.randrange(4))
+        recs = lay.place(len(out) + 16, rng.randrange(4))
         st.write(recs, bytes(out))
     return player, buf, recs, g
 
@@ -202,28 +204,28 @@ class Arena:
         return a
 
 
-def lists_bytes(data: bytes, field: str) -> int:
+def lists_bytes(data: harness.Sparse, field: str) -> int:
     """A field's 32 lists in the write's record: a count each, and the
     items of a count above 0."""
-    return sum(4 + 12 * max(s32(P.get(data, field, 4 * k + 1)), 0) for k in range(32))
+    return sum(4 + 12 * max(s32(get(data, field, 4 * k + 1)), 0) for k in range(32))
 
 
-def write_size(data: bytes, g: dict[str, int]) -> int:
+def write_size(data: harness.Sparse, g: dict[str, int]) -> int:
     """The bytes the write writes, as it goes through the player."""
     n = 0x159C + 8 + lists_bytes(data, "lists") + array_bytes(data, g)
     for at in world.PLAYER_RECORDS:
-        r = s32(struct.unpack_from("<i", data, at + 0xC)[0] + 8)
+        r = s32(data.unpack_from("<i", at + 0xC)[0] + 8)
         if not r:
             return n
         n += r
-    n += 4 + 4 * max(s32(P.get(data, "ring_count")), 0)
+    n += 4 + 4 * max(s32(get(data, "ring_count")), 0)
     return n + lists_bytes(data, "lists_1cd0") + lists_bytes(data, "lists_1ed0") + 0x24
 
 
-def array_bytes(data: bytes, g: dict[str, int]) -> int:
+def array_bytes(data: harness.Sparse, g: dict[str, int]) -> int:
     """The arrays' bytes the write writes."""
     n = 0
-    if P.get(data, "arrays_allocated"):
+    if get(data, "arrays_allocated"):
         b, u = g["scenario_building_count"], g["scenario_unit_type_count"]
         for name, size in (("building_counts", 2 * b), ("unknown_15e0", 2 * b), ("unknown_15e4", 2 * b),
                            ("unknown_15e8", 4 * b), ("unknown_15ec", b), ("unit_type_counts", 2 * u),
@@ -231,20 +233,20 @@ def array_bytes(data: bytes, g: dict[str, int]) -> int:
                            ("spaceship_parts", 2 * g["scenario_spaceship_part_count"]),
                            ("unknown_1614", 0x60 * g["scenario_good_count"]),
                            ("unknown_1618", g["scenario_good_count"])):
-            if P.get(data, name):
+            if get(data, name):
                 n += size
-    m = s32(P.get(data, "landmass_count"))
+    m = s32(get(data, "landmass_count"))
     if m:
         for name in ("unknown_1600", "unknown_1604", "unknown_1608", "unknown_160c", "cities_on_landmass"):
-            if P.get(data, name):
+            if get(data, name):
                 n += 4 * m
     return n
 
 
-def record(rng: random.Random, data: bytearray, g: dict[str, int], ch: dict) -> bytearray:
-    """The bytes the read reads, as it goes through them, and 16 more."""
+def record(rng: random.Random, data: harness.Sparse, g: dict[str, int], ch: dict) -> bytearray:
+    """The bytes the read reads, as it goes through them."""
     major, minor = g["save_major"], g["save_minor"]
-    after = bytearray(data)  # the player as the block's read leaves it
+    after = copy.deepcopy(data)  # the player as the block's read leaves it
     fourcc = world.PLAYER_FOURCC if ch["record"] != "fourcc" else world.PLAYER_FOURCC ^ 0x20
     out = bytearray()
 
@@ -252,7 +254,7 @@ def record(rng: random.Random, data: bytearray, g: dict[str, int], ch: dict) -> 
         return {"short": n - 1, "long": n + 4, "empty": 0}.get(ch["record"], n)
 
     # The read clears the version first; only the full block has it.
-    struct.pack_into("<i", after, P.offset("record_version"), 0)
+    after.pack_into("<i", P.offset("record_version"), 0)
     if minor == 0:
         body = bytearray(rng.randbytes(0x110))
         out += struct.pack("<Ii", fourcc, resize(0x110)) + body
@@ -276,7 +278,7 @@ def record(rng: random.Random, data: bytearray, g: dict[str, int], ch: dict) -> 
         out += struct.pack("<Ii", fourcc, n) + body
         after[0x1C:0x1C + min(n, size)] = body[:min(n, size)]
     if ch["record"] == "fourcc":
-        return out + rng.randbytes(16)
+        return out
 
     def lists():
         for _ in range(32):
@@ -299,13 +301,13 @@ def record(rng: random.Random, data: bytearray, g: dict[str, int], ch: dict) -> 
             out += rng.randbytes(2 * r)
         if gd:
             out += rng.randbytes(0x61 * gd)
-    m = s32(struct.unpack_from("<i", after, P.offset("landmass_count"))[0])
+    m = s32(get(after, "landmass_count"))
     if m > 0:
         out += rng.randbytes(4 * m * (5 if major >= 0x0F else 4))
     for at in world.PLAYER_RECORDS:
-        r = s32(struct.unpack_from("<i", data, at + 0xC)[0] + 8)
+        r = s32(data.unpack_from("<i", at + 0xC)[0] + 8)
         if not r:
-            return out + rng.randbytes(16)
+            return out
         out += rng.randbytes(r)
     ring = {"empty": 0, "wraps": rng.randrange(250, 300)}.get(ch["ring"], rng.randrange(1, 6))
     out += struct.pack("<i", ring) + rng.randbytes(4 * ring)
@@ -313,7 +315,7 @@ def record(rng: random.Random, data: bytearray, g: dict[str, int], ch: dict) -> 
         lists()
     if minor >= 6:
         lists()
-    version = s32(struct.unpack_from("<i", after, P.offset("record_version"))[0])
+    version = s32(get(after, "record_version"))
     out += rng.randbytes(4 * ((4 if version >= 1 else 0) + (2 if version >= 2 else 0) + (2 if version >= 3 else 0)
                               + (1 if version >= 4 else 0)))
-    return out + rng.randbytes(16)
+    return out

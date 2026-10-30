@@ -13,6 +13,8 @@ import random
 import struct
 from dataclasses import dataclass
 
+from .harness import Sparse
+
 
 @dataclass(frozen=True)
 class Struct:
@@ -31,18 +33,24 @@ class Struct:
             raise IndexError(f"{self.name}.{field}[{index}]")
         return off + index * struct.calcsize("<" + fmt)
 
-    def set(self, data: bytearray, field: str, value: int, index: int = 0):
-        """Sets a field (an element of an array) in the structure's bytes,
-        wrapping the value to the field's width."""
+    def set(self, data: bytearray | Sparse, field: str, value: int, index: int = 0, at: int = 0):
+        """Sets a field (an element of an array) in the structure's bytes
+        (of the structure at `at` in them), wrapping the value to the
+        field's width."""
         _, fmt, _ = self.fields[field]
         bits = 8 * struct.calcsize("<" + fmt)
         v = value & ((1 << bits) - 1)
         if fmt.islower():
             v -= (v >> (bits - 1)) << bits
-        struct.pack_into("<" + fmt, data, self.offset(field, index), v)
+        if isinstance(data, Sparse):
+            data.pack_into("<" + fmt, at + self.offset(field, index), v)
+        else:
+            struct.pack_into("<" + fmt, data, at + self.offset(field, index), v)
 
-    def get(self, data: bytes, field: str, index: int = 0) -> int:
+    def get(self, data: bytes | Sparse, field: str, index: int = 0) -> int:
         _, fmt, _ = self.fields[field]
+        if isinstance(data, Sparse):
+            return data.unpack_from("<" + fmt, self.offset(field, index))[0]
         return struct.unpack_from("<" + fmt, data, self.offset(field, index))[0]
 
 
@@ -128,10 +136,11 @@ CIVILIZATION_LISTS = [("city_names", "city_names_borrowed", "city_name_count", 2
                       ("scientific_leaders", "scientific_leaders_borrowed", "scientific_leader_count", 32)]
 
 
-def random_object(rng: random.Random, s: Struct) -> bytearray:
+def random_object(rng: random.Random, s: Struct) -> Sparse:
     """An object of random bytes, with dwords of 0 and -1 now and then, as
-    pointers and ids are in the game."""
-    data = bytearray(rng.randbytes(s.size))
+    pointers and ids are in the game: those are set, the rest is the
+    driver's fill, which seldom gives either."""
+    data = Sparse(s.size)
     for o in range(0, s.size - 3, 4):
         r = rng.random()
         if r < 0.2:
@@ -197,13 +206,20 @@ TILE_SLOTS = 0x134 // 4
 TILE_POOL = 12
 
 
-def world_tile(rng: random.Random, vtable: int) -> bytearray:
+def world_tile(rng: random.Random, vtable: int) -> Sparse:
     """A tile of a small world: mostly on one landmass, its overlays (a
     barbarian camp now and then), mostly no city or building, and what each
-    player has explored and sees of it, as bits of a few players."""
+    player has explored and sees of it, as bits of a few players; its
+    resource, unit, camp's tribe and city area now and then 0 or none (-1),
+    its terrain and features random, and the rest the driver's fill."""
     t = TILE
-    data = random_object(rng, t)
+    data = Sparse(t.size)
     t.set(data, "vtable", vtable)
+    for field in ("resource", "unit", "barbarian_tribe", "city_area"):
+        r = rng.random()
+        t.set(data, field, 0 if r < 0.1 else -1 if r < 0.2 else rng.getrandbits(32))
+    for k in (1, 2):
+        t.set(data, "flags", rng.getrandbits(32), k)
     t.set(data, "landmass", rng.choice((0, 0, 0, 1)) if rng.random() < 0.95 else rng.getrandbits(16))
     # No city mostly, else mostly one of the first ids of a list (id-list).
     t.set(data, "city", -1 if rng.random() < 0.6 else rng.randrange(-2, 18) if rng.random() < 0.9 else
@@ -224,14 +240,15 @@ def world_tile(rng: random.Random, vtable: int) -> bytearray:
     return data
 
 
-def method_tile(rng: random.Random) -> bytearray:
-    """A tile for its methods' tests: random bytes, but for the fields they
-    test, mostly as the game has them: a record version around the stages
-    (2 to 4) and today's, small ids or none (-1), a terrain type and base of
-    the 14 (or the 15th, any, now and then), few rivers, overlays and
-    features, and what a few players see and last saw of it."""
+def method_tile(rng: random.Random) -> Sparse:
+    """A tile for its methods' tests: random bytes (the driver's fill), but
+    for the fields they test, mostly as the game has them: a record version
+    around the stages (2 to 4) and today's, small ids or none (-1), a
+    terrain type and base of the 14 (or the 15th, any, now and then), few
+    rivers, overlays and features, and what a few players see and last saw
+    of it."""
     t = TILE
-    data = random_object(rng, t)
+    data = Sparse(t.size)
     small = lambda n: -1 if rng.random() < 0.4 else rng.randrange(n) if rng.random() < 0.9 else rng.getrandbits(16)
     t.set(data, "version", rng.randrange(-1, 8) if rng.random() < 0.9 else rng.getrandbits(8))
     for field in ("barbarian_tribe", "city", "building", "landmass", "unknown_22", "city_area"):
@@ -252,11 +269,12 @@ def method_tile(rng: random.Random) -> bytearray:
     return data
 
 
-def player_object(rng: random.Random, edge: int | None) -> bytearray:
+def player_object(rng: random.Random, edge: int | None) -> Sparse:
     """A player: its index (0, 1 or 31 among the edge cases, mostly one of
-    the first four), its tiles explored and its wars, mostly 0 or 1."""
+    the first four), its tiles explored and its wars, mostly 0 or 1; the
+    rest the driver's fill."""
     p = PLAYER
-    data = random_object(rng, p)
+    data = Sparse(p.size)
     r = rng.random()
     index = [0, 1, 31][edge] if edge is not None else rng.randrange(4) if r < 0.6 else rng.randrange(32) \
         if r < 0.95 else rng.getrandbits(32)
@@ -321,12 +339,12 @@ def escorter_objects(rng: random.Random, place, write, unit: int, ids: list[int]
     for k in sorted({x for x in ids if x in usable and x != own}):
         if rng.random() < 0.25:
             continue
-        data = bytearray(rng.randbytes(ESCORTER_SIZE))
+        data = Sparse(ESCORTER_SIZE)
         UNIT.set(data, "escortee", own if rng.random() < 0.8 else rng.choice((-1, k, rng.randrange(-1, 18))))
         later = [x for x in ids[ids.index(k) + 1:] if x != k]
         UNIT.set(data, "id", rng.choice(later) if later and rng.random() < 0.5 else k)
         esc = place(ESCORTER_SIZE, 0)
-        write(esc, bytes(data))
+        write(esc, data)
         item(k, esc + UNIT.offset("item_vtable"))
 
 
@@ -373,7 +391,7 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
         u.set(data, "escorters_last", last)
         u.set(data, "escorters_end", first + 4 * len(elements))
     obj = place(u.size, 0)
-    write(obj, bytes(data))
+    write(obj, data)
     if unit_list and rng.random() < 0.8:
         escorter_objects(rng, place, write, obj, elements, *unit_list)
     records = []
@@ -381,12 +399,13 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
         size, version, other = UNIT_RECORD_EDGES[e] if e is not None else (
             UNIT_RECORD[1] if rng.random() < 0.6 else rng.choice((0x1CE, 0x1CD, 0x74, rng.randrange(0x200))),
             2 if rng.random() < 0.6 else rng.choice((0, 1, 1, 3)), rng.random() < 0.1)
-        body = bytearray(rng.randbytes(size + UNIT_RECORD_ROOM))
+        # The room after the record is the driver's fill.
+        body = bytearray(rng.randbytes(size))
         if size >= 0x1D4:
             struct.pack_into("<i", body, u.offset("record_version") - UNIT_RECORD[0], version)
         fourcc = own ^ (rng.getrandbits(32) | 1 if other else 0)
         out = fourcc.to_bytes(4, "little") + size.to_bytes(4, "little") + bytes(body)
-        records.append(place(len(out), rng.randrange(4)))
+        records.append(place(len(out) + UNIT_RECORD_ROOM, rng.randrange(4)))
         write(records[-1], out)
     return obj, records
 

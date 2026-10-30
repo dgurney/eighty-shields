@@ -951,8 +951,6 @@ class OverridesList(unittest.TestCase):
                             ("[globals]\nmode = { gog = 0x100000000 }\n", "has gog = 4294967296, not an address"),
                             ("[globals]\nmode = { steam = true }\n", "global mode has steam = True, not an address"),
                             ("[globals]\nmode = { steam = 1, size = 0 }\n", "global mode has size = 0, not a size"),
-                            ("[globals]\nmode = { steam = 1, apart = 1 }\n",
-                             "global mode has apart = 1, not true or false"),
                             ('[globals]\nmode = { steam = "a" }\n', "global mode has steam = 'a', not an address"),
                             ("[globals]\n\"a-b\" = { steam = 1 }\n", "global a-b is not a C identifier"),
                             ('[imports]\nkernel32 = "TlsGetValue"\n', "imports from kernel32 are not a list"),
@@ -1338,8 +1336,8 @@ class TesterOverrides(unittest.TestCase):
         # coordinates are around; a map global is the map itself. The edge
         # states go through every edge map with every coordinate.
         import random
-        from .gen_overrides import (MAP_EDGES, MAP_HEIGHT, MAP_KINDS, MAP_SIZE, MAP_TILE_COUNT, MAP_TILES, MAP_WIDTH,
-                                    M32, arg_addr, make_args)
+        from .gen_overrides import (DATA, DATA_SIZE, MAP_EDGES, MAP_HEIGHT, MAP_KINDS, MAP_TILE_COUNT, MAP_TILES,
+                                    MAP_WIDTH, M32, arg_addr, make_args)
         from .harness import ECX, State
         f, enumerated = make_args(self.kinds("ecx=map", "map-x", "map-y"))
         self.assertEqual(enumerated, MAP_KINDS["map"] * MAP_KINDS["map-x"] * MAP_KINDS["map-y"])
@@ -1360,7 +1358,8 @@ class TesterOverrides(unittest.TestCase):
             width, height, count, tiles = rd(m + MAP_WIDTH), rd(m + MAP_HEIGHT), rd(m + MAP_TILE_COUNT, 2), \
                 rd(m + MAP_TILES)
             if tiles:
-                rd(tiles + 4 * (min(count, 0x800) - 1 if count else 0))  # the tiles are placed
+                # The tiles are placed, their words the driver's fill.
+                self.assertTrue(DATA <= tiles <= tiles + 4 * max(1, min(count, 0x800)) <= DATA + DATA_SIZE)
             x = rd(arg_addr(1))
             if index < enumerated:
                 shapes.add((width, height, count, tiles != 0))
@@ -1370,7 +1369,9 @@ class TesterOverrides(unittest.TestCase):
         f, _ = make_args(self.kinds("map-x", sets=(("g", "map"),)))
         st = State(seed=0, regs=[0] * 8, eflags=0)
         f(rng, st, 0)
-        self.assertEqual(len(dict(st.writes)[0x21000010]), MAP_SIZE)
+        mem = {a + k: v for a, data in st.writes for k, v in enumerate(data)}
+        self.assertEqual([int.from_bytes(bytes(mem[0x21000010 + o + k] for k in range(4)), "little")
+                          for o in (MAP_WIDTH, MAP_HEIGHT)], list(MAP_EDGES[0][:2]))
 
     def test_arena_states(self):
         # An arena argument points to an arena, whose free bytes the sizes are
@@ -1509,40 +1510,19 @@ class TesterOverrides(unittest.TestCase):
         self.assertIsNone(decode(t, b"\x02\x06\x00\x00"))
 
     def test_places(self):
-        from .gen_overrides import check_places
-        # The same 64 KiB of the game keep their distance in the tester.
-        check_places("t", {0x756f54: 0xc0, 0x756f98: 4, 0x757014: 4})
-        check_places("t", {0xcf2000: 0x100, 0x6821b8: 4})
-        with self.assertRaisesRegex(RuntimeError, "t: the game addresses 00cf2000 and 006820a4 overlap"):
-            check_places("t", {0xcf2000: 0x100, 0x6820a4: 4})
-        with self.assertRaisesRegex(RuntimeError, "the game addresses 00751000 and 00761000 overlap"):
-            check_places("t", {0x751000: 1, 0x761000: 4})
-        # The import table has a place of its own.
         from types import SimpleNamespace
-        from .gen_overrides import IAT_PLACE, Relocation
-        relocated = Relocation(SimpleNamespace(imports=[Import("k.dll", "A", 0x682000),
-                                                        Import("k.dll", "B", 0x6820a4)]))
-        self.assertEqual((relocated(0x6820a4), relocated(0xcf2000)), (IAT_PLACE + 0xa4, 0x21002000))
-        check_places("t", {0xcf2000: 0x100, 0x6820a4: 4, 0x682000: 8}, relocated)
-        # So has a named global whose place would be in a larger one's from
-        # elsewhere (Steam's object_arena in __xc_a), at its alignment in 16
-        # bytes; the larger one and the bytes around the smaller one stay.
-        from .gen_overrides import OWN_PLACE
-        named = {0x69d000: 0x3d4, 0xccd09c: 4, 0x69d3d8: 0x18}
-        relocated = Relocation(SimpleNamespace(imports=[]), named)
-        self.assertEqual([relocated(a) for a in (0x69d000, 0xccd09c, 0xccd09f, 0xccd0a0, 0x69d3d8)],
-                         [0x2100d000, OWN_PLACE + 0xc, OWN_PLACE + 0xf, 0x2100d0a0, 0x2100d3d8])
-        check_places("t", named, relocated)
-        # An address taken of its end goes with it (a loop's bound), but
-        # not that of a named global that starts there.
-        self.assertEqual([relocated.address(a) for a in (0xccd09c, 0xccd0a0, 0x69d3d4)],
-                         [OWN_PLACE + 0xc, OWN_PLACE + 0x10, 0x2100d3d4])
-        # A global kept apart has a place of its own whatever it overlaps,
-        # and the others keep theirs.
-        relocated = Relocation(SimpleNamespace(imports=[]), {0xcad530: 0x21c, 0x73d538: 0x30}, {0xcad530})
-        self.assertEqual([relocated(a) for a in (0xcad530, 0xcad538, 0x73d538)],
-                         [OWN_PLACE, OWN_PLACE + 8, 0x2100d538])
-
+        from .gen_overrides import Relocation
+        from .harness import ABS, ABS_SIZE, IMAGE_BASE
+        # Every address of the image keeps its distance from every other: a
+        # field reached from its object's address is where the field's own
+        # global is, and the import table's slots stay together.
+        relocated = Relocation(SimpleNamespace(base=IMAGE_BASE, size=0x8f7000))
+        self.assertEqual([relocated(a) for a in (0x400000, 0x682000, 0x6820a4, 0x9e5d08, 0x9e5d08 + 0x878)],
+                         [ABS, ABS + 0x282000, ABS + 0x2820a4, ABS + 0x5e5d08, ABS + 0x5e6580])
+        # An address outside the image is folded into ABS's first 64 KiB.
+        self.assertEqual(relocated(0x7ffe0304), ABS + 0x0304)
+        with self.assertRaisesRegex(RuntimeError, "does not fit"):
+            Relocation(SimpleNamespace(base=IMAGE_BASE, size=ABS_SIZE + 0x1000))
 
 CALLEE, CALLEE2 = TEXT + 0x80, TEXT + 0xa0
 

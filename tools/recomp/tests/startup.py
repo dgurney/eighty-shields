@@ -21,6 +21,7 @@ from __future__ import annotations
 import random
 
 from . import files
+from .harness import Sparse
 
 FOLDERS = [b"Saves", b"Saves\\Auto", b"Scenarios"]
 FONT_FILE = b"LSANS.fot"
@@ -69,12 +70,12 @@ def folders(rng: random.Random, st, w: files.World, edge: int | None) -> int:
 def labels(rng: random.Random, lay, st, edge: int | None) -> int:
     # Labels at the three offsets that the releases read OK and Cancel at:
     # Steam's OK is at GOG's Cancel's.
-    table = bytearray(rng.randbytes(TABLE))
+    table = Sparse(TABLE)
     first = LABELS[edge] if edge is not None else rng.choice(LABELS)
     for o, s in zip(SLOTS, [first, rng.choice(LABELS), rng.choice(LABELS)]):
         table[o:o + 4] = string(rng, lay, st, s).to_bytes(4, "little")
     at = lay.place(TABLE, 0)
-    st.write(at, bytes(table))
+    st.write(at, table)
     return at
 
 

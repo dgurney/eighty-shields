@@ -92,9 +92,8 @@
 #               tester sets for it (`globals` above), as
 #               <name> = { steam = <address>, gog = <address> }; a release
 #               without one has no key. The code reads them at
-#               civ3::globals::<name>. A table has `size = <bytes>` too, so
-#               that the tester keeps other globals out of it, and
-#               `apart = true` keeps a global at a place of its own there.
+#               civ3::globals::<name>. A table has `size = <bytes>` too,
+#               the bytes the tester sets of it.
 #   [imports]   Win32 functions that hand-written code calls, as
 #               <dll> = ["<function>", ...]; each release's import table has
 #               their IAT slots, civ3::imports::<function>, for
@@ -201,17 +200,15 @@ tzset_done = { steam = 0x00cf1ce8, gog = 0x00ccf690 }
 days_before_month = { steam = 0x007578d4, gog = 0x0073d534, size = 0x34 }
 # The game's static objects (civ3/include/civ3/game/): the scenario, whose
 # map is at 0x3e64 (docs/re/bic.md, docs/re/map.md), the tile the map's
-# lookups return outside it, and the game (docs/re/saves.md). The scenario
-# and the map have no size: they are larger than the 64 KiB the tester
-# relocates globals into.
+# lookups return outside it, and the game (docs/re/saves.md).
 scenario = { steam = 0x009e5d08, gog = 0x009c3508 }
 fighter = { steam = 0x009e9b48, gog = 0x009c7348 }
 # The network game's object (C3X's p_mp_object), whose despawn of a unit the
 # choice of defender asks for (docs/re/combat.md, "Who can defend"), as far
 # as the end of its queue of animations, which a bombard and the zone of
 # control write (civ3/game/animation_queue.cpp, its last array ends at
-# 0x7a26c, where the meetings begin): the tester keeps it in one piece, apart.
-mp_object = { steam = 0x00765300, gog = 0x0074af60, size = 0x7a26c, apart = true }
+# 0x7a26c, where the meetings begin).
+mp_object = { steam = 0x00765300, gog = 0x0074af60, size = 0x7a26c }
 # The main screen (C3X's p_main_screen_form) and the message log, which a
 # bombard's messages go to; the screen's flag that a tile needs redrawing
 # [guess], and a byte set while the screen shows a battle's animation
@@ -271,20 +268,18 @@ colony_list = { steam = 0x00a75650, gog = 0x00a52e50, size = 0x18 }
 # size only. The byte is followed by the scenario's padding.
 scenario_old_format = { steam = 0x009e68a8, gog = 0x009c40a8, size = 4 }
 # The players' (civ3/game/player.cpp, docs/re/players.md): the 32 players,
-# 0x20e4 bytes each, which the tester keeps in one piece, apart, with the
-# 0x183c bytes after them (the loops over them end at a field of a 33rd:
+# 0x20e4 bytes each, with the 0x183c bytes after them (the loops over them end at a field of a 33rd:
 # 0x48 at most, 0x1608 in a city's change of owner and 0x183c, its
 # culture, in the victory check's; leader_titles is among those bytes);
 # the vtables of the class, its base, the culture, the two kinds of
-# espionage, the ring and the hash table, which the code only stores (no
-# size: they would overlap the strings' places in the tester); the FOURCCs'
-# strings; and the scenario's fields that size the record's arrays, by the
+# espionage, the ring and the hash table, which the code only stores; the
+# FOURCCs' strings; and the scenario's fields that size the record's arrays, by the
 # tester's names: the counts of base unit types (0x874), BLDG, GOOD and PRTO
 # records, the BIQ's version (0x8d8 and 0x8dc) and the RULE section's
 # spaceship_part_count (0x3da0, 10 in Conquests).
-players = { steam = 0x00a75698, gog = 0x00a52e98, size = 0x434bc, apart = true }
+players = { steam = 0x00a75698, gog = 0x00a52e98, size = 0x434bc }
 # The first player's at_war, from which the tile's has_road_for indexes the
-# players' (the tester relocates it apart from `players`).
+# players'.
 players_at_war = { steam = 0x00a763c8, gog = 0x00a53bc8, size = 0x20 }
 # The first player's race and contacts, from which the units' sight and a
 # unit type's move points index the players' (as players_at_war).
@@ -405,7 +400,7 @@ players_gold_key = { steam = 0x00a756dc, gog = 0x00a52edc }
 players_gold_rest = { steam = 0x00a756e0, gog = 0x00a52ee0 }
 players_unknown_e30 = { steam = 0x00a764c8, gog = 0x00a53cc8, size = 0x80 }
 mp_game_type = { steam = 0x009b2a80, gog = 0x00990390 }
-palaces = { steam = 0x00b93aa8, gog = 0x00b71288, size = 0x1600, apart = true }
+palaces = { steam = 0x00b93aa8, gog = 0x00b71288, size = 0x1600 }
 palace_view = { steam = 0x00b90658, gog = 0x00b6de38 }
 str_summary_end_golden_age = { steam = 0x00749980, gog = 0x0072ca0c, size = 23 }
 str_palace_view_upgrade = { steam = 0x0074996c, gog = 0x0072c9f8, size = 20 }
@@ -424,7 +419,7 @@ str_tech_acquired_one_source = { steam = 0x00749a14, gog = 0x0072caa0, size = 25
 str_tech_acquired_two_sources = { steam = 0x007499f8, gog = 0x0072ca84, size = 26 }
 str_tech_first = { steam = 0x007499ec, gog = 0x0072ca78, size = 11 }
 str_tech_free = { steam = 0x007499e0, gog = 0x0072ca6c, size = 10 }
-str_newscileader = { steam = 0x007499d0, gog = 0x0072ca5c, size = 13, apart = true }
+str_newscileader = { steam = 0x007499d0, gog = 0x0072ca5c, size = 13 }
 str_summary_wonder_obsolete = { steam = 0x007499b8, gog = 0x0072ca44, size = 24 }
 str_summary_reveal_map = { steam = 0x007499a4, gog = 0x0072ca30, size = 19 }
 str_achieved = { steam = 0x00749998, gog = 0x0072ca24, size = 10 }
@@ -481,7 +476,7 @@ game_setup_time_units = { steam = 0x009e6930, gog = 0x009c4130, size = 0x1c }
 turn_window = { steam = 0x00a1fdd8, gog = 0x009fd5d8 }
 entered_text = { steam = 0x00cdb440, gog = 0x00cb8b38 }
 diplomacy_form = { steam = 0x00a57a00, gog = 0x00a35200 }
-turn_panel_1 = { steam = 0x00a29c28, gog = 0x00a07428, size = 4, apart = true }
+turn_panel_1 = { steam = 0x00a29c28, gog = 0x00a07428, size = 4 }
 turn_panel_2 = { steam = 0x00a28e80, gog = 0x00a06680 }
 turn_panel_3 = { steam = 0x00a287ac, gog = 0x00a05fac }
 message_log_shown = { steam = 0x00a208d5, gog = 0x009fe0d5, size = 1 }
@@ -605,12 +600,12 @@ str_abandonbase = { steam = 0x0074627c, gog = 0x00729284, size = 12 }
 # MapZoom preference and its value, and the objects and values of the keys
 # whose meaning is not known.
 console_open = { steam = 0x00b64e1e, gog = 0x00b4260a, size = 1 }
-menu_bar = { steam = 0x00a18d30, gog = 0x009f6530, size = 0x21a0, apart = true }
+menu_bar = { steam = 0x00a18d30, gog = 0x009f6530, size = 0x21a0 }
 key_swallowed = { steam = 0x00ccfce4, gog = 0x00cad40c, size = 1 }
 keys_off = { steam = 0x00749268, gog = 0x0072c2cc, size = 1 }
 drag_states = { steam = 0x00b60b48, gog = 0x00b3e348, size = 0x58 }
 zoom_city = { steam = 0x00746200, gog = 0x00729208 }
-notice_popup = { steam = 0x009d7660, gog = 0x009b4e68, size = 0x26e8, apart = true }
+notice_popup = { steam = 0x009d7660, gog = 0x009b4e68, size = 0x26e8 }
 info_screen_f7 = { steam = 0x00cca530, gog = 0x00ca7cd0 }
 start_pending = { steam = 0x00ab7318, gog = 0x00a94b18 }
 str_map_zoom = { steam = 0x00745938, gog = 0x00728940, size = 8 }
@@ -646,7 +641,7 @@ str_bad_city_name = { steam = 0x00746268, gog = 0x00729270, size = 12 }
 str_confirm_abandon_city = { steam = 0x00746558, gog = 0x00729560, size = 21 }
 str_mp_abandon_city_timer = { steam = 0x00746540, gog = 0x00729548, size = 22 }
 aerial_view = { steam = 0x00758430, gog = 0x0073e090 }
-governor = { steam = 0x00ab8110, gog = 0x00a95910, apart = true }
+governor = { steam = 0x00ab8110, gog = 0x00a95910 }
 governor_city = { steam = 0x00ab8d44, gog = 0x00a96544 }
 # The popups' defaults (civ3/ui/popup.cpp), which popup_construct gives a
 # popup: of the exe's data, its owner's size, its texts' flags, its
@@ -691,7 +686,7 @@ popup_cancelled = { steam = 0x0074cfdc, gog = 0x00730140 }
 # The advisors' heads that the game's popup form shows beside its text: a
 # sprite of 0x2c bytes for each advisor, era and mood [guess], by
 # ((advisor * 4 + era) * 4 + mood).
-advisor_sprites = { steam = 0x009d56a0, gog = 0x009b2ef8, size = 0x1080, apart = true }
+advisor_sprites = { steam = 0x009d56a0, gog = 0x009b2ef8, size = 0x1080 }
 # The context menus' (civ3/ui/context_menu.cpp): the margin of an item's
 # text and the menu's border, the place of the item under the mouse
 # [guess], cleared as a menu opens, the menu that is open, and the window
@@ -703,8 +698,7 @@ menu_hover = { steam = 0x00cd08e4, gog = 0x00cadfdc, size = 8 }
 menu_open = { steam = 0x00cd08f0, gog = 0x00cadfe8 }
 # The first player's treaties and the last field of its relations with
 # player 0, from which the path search's movement cost indexes the players'
-# by player and other (relations by 0x4c bytes; no size, as the first
-# player's would overlap the scenario's place in the tester).
+# by player and other (relations by 0x4c bytes).
 players_treaties = { steam = 0x00a765c8, gog = 0x00a53dc8, size = 0x80 }
 players_relations_18 = { steam = 0x00a75890, gog = 0x00a53090 }
 # The first player's relation fields, threats, war weariness, grudges,
@@ -845,7 +839,7 @@ unit_list = { steam = 0x00a75680, gog = 0x00a52e80, size = 0x18 }
 # from the other globals, as the bounce of trespassers writes the key at
 # addresses whose places would be the game object's.
 tile_units = { steam = 0x00a755d0, gog = 0x00a52dd4, size = 0x1c }
-trade_net = { steam = 0x00b950a8, gog = 0x00b72888, size = 0x1c, apart = true }
+trade_net = { steam = 0x00b950a8, gog = 0x00b72888, size = 0x1c }
 replay = { steam = 0x00caada8, gog = 0x00c88588, size = 0x2c }
 # The replay log's (civ3/game/replay.cpp): the vtables of the log, its turns
 # and their entries, and their records' FOURCCs.
@@ -897,8 +891,7 @@ str_buildings_removed_11_18 = { steam = 0x0074ac9c, gog = 0x0072dc44, size = 59 
 # The scenario's unit types, terrains and resources (civ3/game/biq/,
 # docs/re/bic.md, "PRTO, TERR and GOOD"): the names their constructors give,
 # the terrains that a file of 12 lacks, the error a file of another number
-# of terrains shows, and the readers' notes of the versions they set up;
-# the tester keeps one apart, which would overlap GOG's text globals.
+# of terrains shows, and the readers' notes of the versions they set up.
 str_new_proto = { steam = 0x0074cbbc, gog = 0x0072fb80, size = 10 }
 str_good_name = { steam = 0x0074cb68, gog = 0x0072fb2c, size = 10 }
 str_volcano = { steam = 0x0074b0dc, gog = 0x0072e084, size = 8 }
@@ -912,7 +905,7 @@ str_prto_v11_03 = { steam = 0x0074ae3c, gog = 0x0072dde4, size = 57 }
 str_prto_v11_05 = { steam = 0x0074ae00, gog = 0x0072dda8, size = 57 }
 str_terr_v3_09 = { steam = 0x0074b09c, gog = 0x0072e044, size = 56 }
 str_terr_v3_13 = { steam = 0x0074b064, gog = 0x0072e00c, size = 56 }
-str_terr_v11_10 = { steam = 0x0074b028, gog = 0x0072dfd0, size = 57, apart = true }
+str_terr_v11_10 = { steam = 0x0074b028, gog = 0x0072dfd0, size = 57 }
 str_terr_v11_12 = { steam = 0x0074afec, gog = 0x0072df94, size = 57 }
 # The scenario's other sections (civ3/game/biq/, docs/re/bic.md, "The other
 # sections"): the RULE object's vtable, the GAME object's default plague and
@@ -952,13 +945,13 @@ save_minor = { steam = 0x00a553cc, gog = 0x00a32bc8 }
 # to operator delete; the game's temporary string, at least 0x1000 bytes; and
 # the arena's and operator new's messages.
 object_arena = { steam = 0x00ccd09c, gog = 0x00caa838 }
-temp_str = { steam = 0x00ccdb88, gog = 0x00cab2d8, size = 0x1000, apart = true }
+temp_str = { steam = 0x00ccdb88, gog = 0x00cab2d8, size = 0x1000 }
 # The game's popup form, which get_popup_form returns (civ3/ui/popup.cpp);
 # the popup that select_transport shows and its list of choices
 # (PopupSelection, at 0x1468 in it), the path of the script its texts come
 # from (C3X's script_dot_txt_file_path), and the text of select_transport's
 # popup, whose choices it writes into temp_str from these strings.
-popup_form = { steam = 0x009d9d48, gog = 0x009b7550, size = 0x26b4, apart = true }
+popup_form = { steam = 0x009d9d48, gog = 0x009b7550, size = 0x26b4 }
 popup = { steam = 0x00cc1448, gog = 0x00c9ebe8 }
 popup_choices = { steam = 0x00cc28b0, gog = 0x00ca0050 }
 script_path = { steam = 0x00cd0510, gog = 0x00cadc18 }
@@ -1040,49 +1033,49 @@ scenario_captured_unit = { steam = 0x009e9ac4, gog = 0x009c72c4 }
 # what it makes of them, the RULE section's second start unit and its flag
 # unit, and the map view [guess: the main screen's map], whose flags
 # map_view_flags are.
-str_toomanycities = { steam = 0x0074be50, gog = 0x0072ee08, size = 14, apart = true }
-str_tokyo = { steam = 0x00749c48, gog = 0x0072ccd4, size = 6, apart = true }
-str_neo = { steam = 0x00749c40, gog = 0x0072cccc, size = 5, apart = true }
-str_istanbul = { steam = 0x00749c34, gog = 0x0072ccc0, size = 9, apart = true }
-str_not_constantinople = { steam = 0x00749c20, gog = 0x0072ccac, size = 19, apart = true }
-str_tenochtitlan = { steam = 0x00749c10, gog = 0x0072cc9c, size = 13, apart = true }
-str_mingapulco = { steam = 0x00749c04, gog = 0x0072cc90, size = 11, apart = true }
+str_toomanycities = { steam = 0x0074be50, gog = 0x0072ee08, size = 14 }
+str_tokyo = { steam = 0x00749c48, gog = 0x0072ccd4, size = 6 }
+str_neo = { steam = 0x00749c40, gog = 0x0072cccc, size = 5 }
+str_istanbul = { steam = 0x00749c34, gog = 0x0072ccc0, size = 9 }
+str_not_constantinople = { steam = 0x00749c20, gog = 0x0072ccac, size = 19 }
+str_tenochtitlan = { steam = 0x00749c10, gog = 0x0072cc9c, size = 13 }
+str_mingapulco = { steam = 0x00749c04, gog = 0x0072cc90, size = 11 }
 scenario_start_unit_2 = { steam = 0x009e9ad0, gog = 0x009c72d0 }
 scenario_flag_unit = { steam = 0x009e9b14, gog = 0x009c7314 }
 map_view = { steam = 0x00a30a70, gog = 0x00a0e270 }
-str_capture_barbarian = { steam = 0x00749bf0, gog = 0x0072cc7c, size = 18, apart = true }
+str_capture_barbarian = { steam = 0x00749bf0, gog = 0x0072cc7c, size = 18 }
 # The taking of cities (#187, civ3/game/city_capture.cpp): the messages of a
 # barbarian raid, of a city taken, razed, destroyed or converted, of its
 # resisting citizens and a lost spaceship, and the GAME section's rule that
 # a city taken keeps its culture (GameSetup's retain_culture), outside the
 # part of game_setup the tester places.
-str_barbarian_destroy_walls = { steam = 0x00749bd8, gog = 0x0072cc64, size = 24, apart = true }
-str_barbarian_capture_city_gold = { steam = 0x00749b98, gog = 0x0072cc24, size = 28, apart = true }
-str_barbarian_capture_city_population = { steam = 0x00749bb4, gog = 0x0072cc40, size = 34, apart = true }
-str_barbarian_capture_city_production = { steam = 0x00749b74, gog = 0x0072cc00, size = 34, apart = true }
-str_we_destroy_city_gold = { steam = 0x00749b08, gog = 0x0072cb94, size = 21, apart = true }
-str_they_destroy_city_gold = { steam = 0x00749af0, gog = 0x0072cb7c, size = 23, apart = true }
-str_seize_city_with_wonder = { steam = 0x00749ad8, gog = 0x0072cb64, size = 23, apart = true }
-str_we_capture_city_gold = { steam = 0x00749ac0, gog = 0x0072cb4c, size = 21, apart = true }
-str_city_razed_with_wonder = { steam = 0x00749aa8, gog = 0x0072cb34, size = 23, apart = true }
-str_they_raze_city_gold = { steam = 0x00749a94, gog = 0x0072cb20, size = 20, apart = true }
-str_city_lost_with_wonder = { steam = 0x00749a7c, gog = 0x0072cb08, size = 22, apart = true }
-str_they_capture_city_gold = { steam = 0x00749a64, gog = 0x0072caf0, size = 23, apart = true }
-str_we_convert_city = { steam = 0x006a1b34, gog = 0x00684b40, size = 16, apart = true }
-str_we_convert_city_with_wonder = { steam = 0x006a1b44, gog = 0x00684b50, size = 28, apart = true }
-str_they_refused_to_convert_city = { steam = 0x00749b54, gog = 0x0072cbe0, size = 29, apart = true }
-str_they_convert_city = { steam = 0x00749b20, gog = 0x0072cbac, size = 18, apart = true }
-str_they_convert_city_with_wonder = { steam = 0x00749b34, gog = 0x0072cbc0, size = 30, apart = true }
-str_resisters = { steam = 0x006a3360, gog = 0x00686368, size = 10, apart = true }
-str_resistanceends = { steam = 0x006a3120, gog = 0x00686128, size = 15, apart = true }
-str_lostspaceship = { steam = 0x00749a54, gog = 0x0072cae0, size = 14, apart = true }
-str_destroyedspaceship = { steam = 0x00749a40, gog = 0x0072cacc, size = 19, apart = true }
+str_barbarian_destroy_walls = { steam = 0x00749bd8, gog = 0x0072cc64, size = 24 }
+str_barbarian_capture_city_gold = { steam = 0x00749b98, gog = 0x0072cc24, size = 28 }
+str_barbarian_capture_city_population = { steam = 0x00749bb4, gog = 0x0072cc40, size = 34 }
+str_barbarian_capture_city_production = { steam = 0x00749b74, gog = 0x0072cc00, size = 34 }
+str_we_destroy_city_gold = { steam = 0x00749b08, gog = 0x0072cb94, size = 21 }
+str_they_destroy_city_gold = { steam = 0x00749af0, gog = 0x0072cb7c, size = 23 }
+str_seize_city_with_wonder = { steam = 0x00749ad8, gog = 0x0072cb64, size = 23 }
+str_we_capture_city_gold = { steam = 0x00749ac0, gog = 0x0072cb4c, size = 21 }
+str_city_razed_with_wonder = { steam = 0x00749aa8, gog = 0x0072cb34, size = 23 }
+str_they_raze_city_gold = { steam = 0x00749a94, gog = 0x0072cb20, size = 20 }
+str_city_lost_with_wonder = { steam = 0x00749a7c, gog = 0x0072cb08, size = 22 }
+str_they_capture_city_gold = { steam = 0x00749a64, gog = 0x0072caf0, size = 23 }
+str_we_convert_city = { steam = 0x006a1b34, gog = 0x00684b40, size = 16 }
+str_we_convert_city_with_wonder = { steam = 0x006a1b44, gog = 0x00684b50, size = 28 }
+str_they_refused_to_convert_city = { steam = 0x00749b54, gog = 0x0072cbe0, size = 29 }
+str_they_convert_city = { steam = 0x00749b20, gog = 0x0072cbac, size = 18 }
+str_they_convert_city_with_wonder = { steam = 0x00749b34, gog = 0x0072cbc0, size = 30 }
+str_resisters = { steam = 0x006a3360, gog = 0x00686368, size = 10 }
+str_resistanceends = { steam = 0x006a3120, gog = 0x00686128, size = 15 }
+str_lostspaceship = { steam = 0x00749a54, gog = 0x0072cae0, size = 14 }
+str_destroyedspaceship = { steam = 0x00749a40, gog = 0x0072cacc, size = 19 }
 game_setup_retain_culture = { steam = 0x009e856c, gog = 0x009c5d6c, size = 1 }
 # The parts of a wonder's link that a city's capture writes into temp_str
 # around the wonder's name and Civilopedia entry.
-str_link_open = { steam = 0x00745d38, gog = 0x00728d40, size = 7, apart = true }
-str_link_equals = { steam = 0x00745d34, gog = 0x00728d2c, size = 2, apart = true }
-str_link_close = { steam = 0x00745d20, gog = 0x00728d28, size = 2, apart = true }
+str_link_open = { steam = 0x00745d38, gog = 0x00728d40, size = 7 }
+str_link_equals = { steam = 0x00745d34, gog = 0x00728d2c, size = 2 }
+str_link_close = { steam = 0x00745d20, gog = 0x00728d28, size = 2 }
 # The razing of cities and a player's end (#188, civ3/game/city_raze.cpp,
 # player_end.cpp): the first player's 17th relation with player 0 and its
 # 0xd50 by other player, from which the citizens' loss and a player's end
@@ -1165,7 +1158,7 @@ str_really_retire = { steam = 0x00746494, gog = 0x0072949c, size = 13 }
 # player id (0x62c) and kind (0x630: 4 and 3 a person, 2 the AI), which a
 # player's end and a hotseat game's start read (civ3/game/player_end.cpp,
 # civ3/game/game_start.cpp).
-mp_player_records = { steam = 0x00931bcc, gog = 0x0090f60c, size = 0x3864, apart = true }
+mp_player_records = { steam = 0x00931bcc, gog = 0x0090f60c, size = 0x3864 }
 str_bomb_succeeded = { steam = 0x0074bf00, gog = 0x0072eeb8, size = 14 }
 str_their_bomb_succeeded = { steam = 0x0074beec, gog = 0x0072eea4, size = 19 }
 str_bombard_succeeded = { steam = 0x0074bed8, gog = 0x0072ee90, size = 17 }
@@ -1190,8 +1183,7 @@ mp_city_flags = { steam = 0x007e10d4, gog = 0x007c6d34, size = 0x200 }
 # that replaces an improvement, and the message of a forest's shields.
 float_1_5 = { steam = 0x00683b3c, gog = 0x00666ae4, size = 4 }
 # The culture a civilization needs to win's factors (civ3/game/score.cpp,
-# which uses them as literals), named for places of their own in the
-# tester, as Steam's -0.5 would be in the map's.
+# which uses them as literals), named for the tester, which sets them.
 float_0_01 = { steam = 0x00683b20, gog = 0x00666ac8, size = 4 }
 float_minus_half = { steam = 0x00689c08, gog = 0x0066cb18, size = 4 }
 # The tech value's (civ3/game/player_ai.cpp): the factor of the affinity's
@@ -1350,9 +1342,8 @@ palette_node_vtable = { gog = 0x006653e0 }
 # keys (0x124 bytes each), the search path's buffer, where it puts the path
 # it finds, and its folders: the search folder, which the game sets, the
 # base folder and the last, which nothing sets; and the strings that open
-# uses. The tester keeps the objects apart: their places would overlap the
-# C runtime's tables or the import table's.
-text_reader = { steam = 0x00ccfe18, gog = 0x00cad530, size = 0x21c, apart = true }
+# uses.
+text_reader = { steam = 0x00ccfe18, gog = 0x00cad530, size = 0x21c }
 text_reader_vtable = { steam = 0x00683270, gog = 0x00666218 }
 # The preferences (civ3/include/civ3/game/prefs.h): pointers to the INI
 # file's name, ".\conquests.ini", and its section's, "Conquests"; the key
@@ -1459,8 +1450,7 @@ scenario_ptw_root = { steam = 0x009e613f, gog = 0x009c393f, size = 0x104 }
 # the error boxes of a missing install and of a file that is not there, the
 # mode the finder reads a scenario with, and the scenario's GAME section's
 # fields that the resolver reads: its flag of a fantasy scenario, its search
-# folders and the fantasy folder, which it clears. The tester keeps the
-# folders apart, whose places would overlap the strings the copies read.
+# folders and the fantasy folder, which it clears.
 str_installation_error_civ3 = { steam = 0x0074b1e4, gog = 0x0072e18c, size = 24 }
 str_loadnotfound = { steam = 0x0074b1fc, gog = 0x0072e1a4, size = 13 }
 str_rb = { steam = 0x006a25a4, gog = 0x006855d4, size = 3 }
@@ -1472,8 +1462,8 @@ str_backslash = { steam = 0x006a1204, gog = 0x00684204, size = 2 }
 str_scenarios = { steam = 0x0074aa80, gog = 0x0072da28, size = 11 }
 str_fantasy = { steam = 0x0074b20c, gog = 0x0072e1b4, size = 8 }
 scenario_fantasy = { steam = 0x009e6980, gog = 0x009c4180, size = 4 }
-scenario_search_folders = { steam = 0x009e6984, gog = 0x009c4184, size = 0x1450, apart = true }
-scenario_search_path = { steam = 0x009e8574, gog = 0x009c5d74, size = 0x1450, apart = true }
+scenario_search_folders = { steam = 0x009e6984, gog = 0x009c4184, size = 0x1450 }
+scenario_search_path = { steam = 0x009e8574, gog = 0x009c5d74, size = 0x1450 }
 # GOG's registry keys of the folders of Civilization III and Play the World,
 # which only the tester's stubs of the registry tell apart.
 registry_civ3_key = { gog = 0x0072c2e4, size = 49 }
@@ -1503,8 +1493,7 @@ tutorial = { steam = 0x00cbeca0, gog = 0x00c9c440, size = 0x1c }
 faxx = { steam = 0x00a69738, gog = 0x00a46f38, size = 0x1c }
 victory_location_list = { steam = 0x00a755f0, gog = 0x00a52df0, size = 0x18 }
 # The end of the palaces' records, where the trade network starts, which the
-# save's size loops over them to (the tester keeps the palaces apart, and
-# the end where the original's loop has it).
+# save's size loops over them to.
 palaces_end = { steam = 0x00b950a8, gog = 0x00b72888 }
 # What a load sets and asks besides the records: the menu's music
 # (docs/re/sound.md), the bytes of the player's turn that it clears and sets
@@ -1548,17 +1537,16 @@ str_load_scenario_error_version = { steam = 0x0074b53c, gog = 0x0072e4f0, size =
 str_load_scenario_error_no_default_rules = { steam = 0x0074b560, gog = 0x0072e514, size = 37 }
 str_version_format = { steam = 0x0074b558, gog = 0x0072e50c, size = 8 }
 # The game's scenario's description and title (VER#'s), which the load
-# sequence keeps across the default rules' load by their addresses. The
-# tester keeps them apart: their places would overlap the C runtime's.
-scenario_description = { steam = 0x009e65e8, gog = 0x009c3de8, size = 0x280, apart = true }
-scenario_title = { steam = 0x009e6868, gog = 0x009c4068, size = 0x40, apart = true }
+# sequence keeps across the default rules' load by their addresses.
+scenario_description = { steam = 0x009e65e8, gog = 0x009c3de8, size = 0x280 }
+scenario_title = { steam = 0x009e6868, gog = 0x009c4068, size = 0x40 }
 # The mapped file's vtable (civ3/include/civ3/engine/files.h).
 mapped_file_vtable = { steam = 0x0068f848, gog = 0x006724ac }
-text_indexes = { steam = 0x00cd0040, gog = 0x00cad758, size = 0x490, apart = true }
-search_path_buffer = { steam = 0x00ceea30, gog = 0x00ccc6f0, size = 0x100, apart = true }
-search_path_folder = { steam = 0x00cee930, gog = 0x00ccc5f0, size = 0x100, apart = true }
-search_path_base = { steam = 0x00ceeb30, gog = 0x00ccc7f0, size = 0x100, apart = true }
-search_path_last = { steam = 0x00cee830, gog = 0x00ccc4f0, size = 0x100, apart = true }
+text_indexes = { steam = 0x00cd0040, gog = 0x00cad758, size = 0x490 }
+search_path_buffer = { steam = 0x00ceea30, gog = 0x00ccc6f0, size = 0x100 }
+search_path_folder = { steam = 0x00cee930, gog = 0x00ccc5f0, size = 0x100 }
+search_path_base = { steam = 0x00ceeb30, gog = 0x00ccc7f0, size = 0x100 }
+search_path_last = { steam = 0x00cee830, gog = 0x00ccc4f0, size = 0x100 }
 str_txt = { steam = 0x0074cfc8, gog = 0x00730110, size = 5 }
 str_rt = { steam = 0x0068e928, gog = 0x00730134, size = 3 }
 str_hash = { steam = 0x0068e924, gog = 0x00730130, size = 2 }
@@ -1576,11 +1564,9 @@ screen_bits = { steam = 0x00ceed38, gog = 0x00ccc9f4 }
 
 # The engine's surface (civ3/engine/surface.cpp, docs/re/engine.md): its
 # vtable, and its base's, which GOG's constructor writes first (Steam's
-# calls the base's constructor), with their slots (in Steam, the tester
-# gives them places of their own: theirs would overlap temp_str's, which the
-# pcx test's palette list reaches); jgl's object, which makes and destroys jgl
-# surfaces; whether surface_create is making one, when release keeps the
-# surface's own palette; the palette of the engine's palette list that the
+# calls the base's constructor), with their slots; jgl's object, which
+# makes and destroys jgl surfaces; whether surface_create is making one,
+# when release keeps the surface's own palette; the palette of the engine's palette list that the
 # reader made last, which nothing else reads; what the constructor and
 # release write to the surface's `markup`, and the default font; and the
 # extension the reader gives a name without a dot.
@@ -14958,7 +14944,7 @@ steam = 0x005ade30
 gog = 0x005a0050
 args = ["ecx=scen-map", "scen-count", "scen-civs", "scen-civ", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "bool"]
 dead_args = true
-globals = { map = "map-world", cursor_busy_flag = "one-of:0,0,1", "game_setup+0x10" = "one-of:0,0xffffffff,0x80000000", map_continents = "pointer:0x140", str_space = "image", str_ellipsis = "image" }
+globals = { map = "map-world", cursor_busy_flag = "one-of:0,0,1", "game_setup+0x10" = "one-of:0,0xffffffff,0x80000000", map_continents = "pointer:0x140", str_space = "image", str_ellipsis = "image", str_none = "image", mp_player_records = "scen-mp-records" }
 returns = "none"
 level = "native"
 

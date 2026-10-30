@@ -607,8 +607,8 @@ def random_case(rng: random.Random, release: str, places: dict[str, int]) -> Cas
 # ------------------------------------------------------- the tests
 
 
-def heap_tests(game: dict, release: str, places: dict[str, int], prepare, data_places, check_places,
-               copies: dict[int, Snippet], relocated, hand_written: dict[str, str], guest, keeps: dict) -> list[Test]:
+def heap_tests(game: dict, release: str, places: dict[str, int], prepare, copies: dict[int, Snippet], relocated,
+               hand_written: dict[str, str], guest, keeps: dict) -> list[Test]:
     """The heap's tests, of the hand-written functions and of the recompiled
     ones, if overrides.toml lists them for this test: `places` are the game
     addresses of the named globals, which the copies use at their relocated
@@ -631,9 +631,6 @@ def heap_tests(game: dict, release: str, places: dict[str, int], prepare, data_p
         init.update(infos[f][4])
     sbh = release == "steam"
     used = ("_newmode", "_pnhHeap", "_locktable") + (SBH_GLOBALS if sbh else ())
-    refs = {places[n]: 0xc0 if n == "_locktable" else 4 for n in used}
-    data_places(copied, refs)
-    check_places("the heap test", refs, relocated)
     at = {n: relocated(a) for n, a in places.items()}
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}
     helpers = [guest("HEAP_note", Guest(len(REGS) + 2, ("ret",))),
