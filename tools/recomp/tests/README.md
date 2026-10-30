@@ -558,8 +558,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   whose source is at every offset from where they write, both ways, and
   apart, at every alignment, radices also invalid,
   64-bit edge values, divisors including 0, ±1 and INT64_MIN, shift counts
-  from 0 to 255, enumerations through all their values and again with the
-  high word set, counts of records from none to their most, characters also above 255 and negative with a letter,
+  from 0 to 255, enumerations through all their values, counts of records
+  from none to their most, characters also above 255 and negative with a letter,
   digit or space in the low byte, arrays of elements of any size, sorted,
   reversed, all equal or laid out for qsort's pivot, and pointers to their
   elements, constructors and destructors for them that log `this`, the

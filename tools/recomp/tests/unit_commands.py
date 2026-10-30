@@ -162,7 +162,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         off = PLAYER_SIZE * k
         w32(st, places["players_city_count"] + off, rng.choice((0, 1, 2, 5, 9)))
         st.write(places["players_unknown_188"] + off, struct.pack("<h", rng.choice((0, 0, 1, 2, -1))))
-        gold = rng.choice((0, 10, 100, 1000, 0x7FFFFFFF)) if rng.random() < 0.95 else rng.getrandbits(32)
+        gold = rng.choice((0, 10, 100, 1000, 0x7FFFFFFF)) if rng.random() < 0.95 else rng.getrandbits(31)
         key = rng.getrandbits(16) - 0x8000
         w32(st, places["players_gold_key"] + off, key)
         w32(st, places["players_gold_rest"] + off, gold - key)

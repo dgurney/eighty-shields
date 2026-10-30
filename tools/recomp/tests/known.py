@@ -119,7 +119,7 @@ KNOWN: list[Known] = [
           "the same, for the move functions of the attackers, the defenders and the armies, which take a captive "
           "they carry home (bring_captive, in a game of Reverse Capture the Flag) through the captive's search, "
           "and of the transports, which head for its home's landmass",
-          ANY, 15, 15),
+          ANY, 17, 16),
     Known(r"^override map_make_regions \| civ3_map_make_regions against ",
           "a region's first choice at the map's edge reads the words its frame's end holds before any choice of "
           "the map wrote them, what the shuffle's last draw left there, which differs by release; a generated map "

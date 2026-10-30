@@ -252,6 +252,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     else:
         n = rng.randrange(1, 10) if rng.random() < 0.9 else rng.choice((0, 1))
         capital, table = rng.choice(CAPITALS), rng.choice(("none", "empty", "keys", "keys", "keys"))
+    # A world whose kinds need a city the list has (a spy's target's
+    # capital): its own city in its slot, the list whole.
+    needed = ctx.get("cities-needed", False)
     techs = rng.randrange(KNOWN - 4, KNOWN + 1)
     goods = rng.randrange(1, 8)
     ntypes = rng.randrange(2, 7)
@@ -290,9 +293,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             st.write(t + 0x1A, cid.to_bytes(2, "little", signed=True))
     items = []
     for cid in range(count):
-        items.append(0 if rng.random() < 0.05 else addresses[cid] + CITY_ITEM)
+        items.append(0 if rng.random() < 0.05 and not (needed and cid == own) else addresses[cid] + CITY_ITEM)
     w32(st, places["city_list"] + LIST_SLOTS, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
-    last = count - 1 if rng.random() < 0.95 else rng.randrange(-1, count)
+    last = count - 1 if rng.random() < 0.95 or needed else rng.randrange(-1, count)
     w32(st, places["city_list"] + LIST_LAST, last)
     # The tiles' territory: mostly the city's owner's.
     city_owner = owners[own]
@@ -300,7 +303,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         st.write(t + 0x05, bytes([city_owner if rng.random() < 0.6 else rng.randrange(256)]))
 
     ctx["city-query"] = {"n": n, "goods": goods, "types": ntypes, "x": cx, "y": cy, "owners": sorted(set(owners)),
-                         "cities": addresses, "own": own, "owner": city_owner,
+                         "cities": addresses, "city_owners": owners, "own": own, "owner": city_owner,
                          "types_at": None if units else types_at, "buildings_at": buildings_at,
                          "listed": [cid for cid in range(count) if items[cid] and cid <= last]}
     if units:

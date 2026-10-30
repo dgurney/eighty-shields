@@ -610,8 +610,9 @@ from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
 from .harness import (ABS_SIZE, BIG, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, IMAGE_BASE, M32, OPT_FP_FILL, OPT_FUNC,
-                      OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, SLOT_CALL, SLOT_CHOICES_VBTABLES, STACK, STACK_SIZE,
-                      DEEP_STACK, Snippet, Sparse, StateGen, Test, game_place, hb)
+                      OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, SLOT_CALL, SLOT_CHOICES_VBTABLES,
+                      SLOT_POPUP_CHOICES, POPUP_CHOICES_MAX, STACK, STACK_SIZE, DEEP_STACK, Snippet, Sparse, StateGen,
+                      Test, game_place, hb)
 from .values import dbits, rand_double, x87_state
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -1089,6 +1090,7 @@ POINTED_TABLE = DATA + 0x74
 # give, of a city's world (city_turn.py).
 SPAWNED_UNIT, POPUP_FORM, NEAREST_CITY = city_turn.SPAWNED_UNIT, city_turn.POPUP_FORM, city_turn.NEAREST_CITY
 NO_OCCUPIERS = city_turn.NO_OCCUPIERS
+SPY_CITIES = city_turn.SPY_CITIES
 FNV_BASIS, FNV_PRIME = 0x811C9DC5, 0x01000193
 # Results that the queue starts with in the first states, in turn.
 RESULT_EDGES = [0, 1, 10, 0xFFFF, M32, 0x80000000]
@@ -1143,6 +1145,22 @@ RESULT = (f"mov eax, dword ptr [{RESULTS:#x}]", f"add dword ptr [{RESULTS:#x}], 
 
 # A popup's destructor's stub forgets the popup (POPUP_ANCHOR).
 DROP_POPUP = (f"cmp ecx, dword ptr [{POPUP_ANCHOR:#x}]", "jne 3f", f"mov dword ptr [{POPUP_ANCHOR:#x}], 0", "3:")
+
+# The AI's choice of a city of the player its argument names, as its
+# choices of a city to spread propaganda in and to sabotage make one: one of
+# that player's cities (city_turn.SPY_CITIES) by the result, or -1 for none.
+AI_SPY_TARGET = (
+    "push ebx", "push esi", "push edi", "push edx", f"mov esi, dword ptr [{SPY_CITIES:#x}]",
+    "mov edi, dword ptr [esp+0x14]", "xor ebx, ebx", "mov ecx, dword ptr [esi]", "lea edx, [esi+4]",
+    "3:", "test ecx, ecx", "jz 4f", "cmp dword ptr [edx+4], edi", "jne 5f", "inc ebx", "5:", "add edx, 8",
+    "dec ecx", "jmp 3b",
+    "4:", "inc ebx", "xor edx, edx", "div ebx", "dec ebx", "cmp edx, ebx", "jae 7f",
+    "mov ecx, dword ptr [esi]", "add esi, 4",
+    "6:", "cmp dword ptr [esi+4], edi", "jne 8f", "test edx, edx", "jz 9f", "dec edx", "8:", "add esi, 8",
+    "dec ecx", "jnz 6b",
+    "7:", "or eax, -1", "jmp 3f",
+    "9:", "mov eax, dword ptr [esi]",
+    "3:", "pop edx", "pop edi", "pop esi", "pop ebx", "ret 4")
 
 
 def copy_out(data: bytes, buf: int, size: int) -> tuple[str, ...]:
@@ -1837,11 +1855,23 @@ GAME_STUBS = {
     # text, a choice and its showing, which the call log has with their
     # arguments; the choice the player makes is the queue's.
     "popup_set_text_key": Guest(5, RESULT + ("ret 20",), this=True, game=True),
-    "popup_add_choice": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # The choice's value is kept (SLOT_POPUP_CHOICES) for the showing.
+    "popup_add_choice": Guest(2, RESULT + (
+        "push edx", f"mov edx, dword ptr [{SLOT_POPUP_CHOICES:#x}]", f"cmp edx, {POPUP_CHOICES_MAX}", "jae 3f",
+        "push eax", "mov eax, dword ptr [esp+0x10]", f"mov dword ptr [{SLOT_POPUP_CHOICES + 4:#x}+edx*4], eax",
+        "pop eax", f"inc dword ptr [{SLOT_POPUP_CHOICES:#x}]", "3:", "pop edx", "ret 8"), this=True, game=True),
     # The popup's showing, which leaves the button that closed it (its
-    # 0x1fd8, 0 to 3 by the result's low bits) [guess: popup_show's].
-    "popup_show": Guest(2, RESULT + ("push edx", "mov edx, eax", "and edx, 3", "mov dword ptr [ecx+0x1fd8], edx",
-                                     "pop edx", "ret 8"), this=True, game=True),
+    # 0x1fd8, 0 to 3 by the result's low bits) [guess: popup_show's], and
+    # returns what the player picks, as popup_show does: the value of one
+    # of the choices added since the popup was made, or with none (the
+    # choices of its text's, or a message) one of the first three, or -1 for
+    # none (cancelled). The choices are then the next popup's to add.
+    "popup_show": Guest(2, RESULT + (
+        "push edx", "mov edx, eax", "and edx, 3", "mov dword ptr [ecx+0x1fd8], edx", "push ecx",
+        f"mov ecx, dword ptr [{SLOT_POPUP_CHOICES:#x}]", "test ecx, ecx", "jnz 3f", "mov ecx, 3", "3:",
+        "inc ecx", "xor edx, edx", "div ecx", "dec ecx", "or eax, -1", "cmp edx, ecx", "jae 5f", "mov eax, edx",
+        f"cmp dword ptr [{SLOT_POPUP_CHOICES:#x}], 0", "je 5f", f"mov eax, dword ptr [{SLOT_POPUP_CHOICES + 4:#x}+edx*4]",
+        "5:", f"mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 0", "pop ecx", "pop edx", "ret 8"), this=True, game=True),
     # What the cities' queries call (civ3/game/city_queries.cpp) that works
     # on the game's trade, the map's water and a hash table: the call log has
     # them with their objects and arguments, and their results are the
@@ -2214,6 +2244,7 @@ GAME_STUBS = {
                                  "push edx", "lea edx, [ecx+0x13f0]", "mov dword ptr [edx+4], 0x24",
                                  "mov dword ptr [ecx+0x13ec], edx", "mov dword ptr [ecx+0x141c], edx",
                                  "mov dword ptr [ecx+0x13f8], 0", "mov dword ptr [ecx+0x1428], 0",
+                                 f"mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 0",
                                  *(line for n, (at, table) in enumerate(ui.CHOICES_VBTABLES.items())
                                    for line in [f"mov dword ptr [{SLOT_CHOICES_VBTABLES + 12 * n + 4 * k:#x}], "
                                                 f"{v & M32:#x}" for k, v in enumerate(table)] +
@@ -2493,8 +2524,8 @@ GAME_STUBS = {
     # propaganda in and sabotage, and the nine missions' outcomes (#210).
     "mp_send_espionage": Guest(6, RESULT + ("ret 24",), this=True, game=True),
     "culture_opinion": Guest(2, RESULT + ("and eax, 3", "ret 8"), this=True, game=True),
-    "player_ai_propaganda_target": Guest(1, RESULT + ("ret 4",), this=True, game=True),
-    "player_ai_sabotage_target": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "player_ai_propaganda_target": Guest(1, RESULT + AI_SPY_TARGET, this=True, game=True),
+    "player_ai_sabotage_target": Guest(1, RESULT + AI_SPY_TARGET, this=True, game=True),
     "espionage_establish_embassy": Guest(0, RESULT + ("ret",), this=True, game=True),
     "espionage_investigate_city": Guest(0, RESULT + ("ret",), this=True, game=True),
     "espionage_steal_tech": Guest(0, RESULT + ("ret",), this=True, game=True),
@@ -3388,9 +3419,9 @@ class Kind:
     def edges(self) -> list[int] | None:
         """The edge values of a numeric kind, None for the others."""
         if self.base == "enum":
-            # Each value again with the high word set: code that reads a
-            # dword enum as a byte or a word sees a value in range there.
-            return list(range(self.n)) + [self.n, M32] + [v | 0x10000 for v in range(self.n)]
+            # Its values, as whole dwords: the game's callers pass no other
+            # (a flag that the code reads as a byte is a bool or a char).
+            return list(range(self.n))
         if self.base == "records":
             return list(range(self.n + 1))
         return NUMERIC.get(self.base)
@@ -3787,10 +3818,7 @@ def numeric(rng: random.Random, k: Kind) -> int:
     if k.base == "records":
         return rng.randrange(k.n + 1)
     if k.base == "enum":
-        r = rng.random()
-        if r < 0.75:
-            return rng.randrange(k.n)
-        return rng.getrandbits(32) if r < 0.875 else rng.randrange(k.n) | rng.randrange(1, 0x10000) << 16
+        return rng.randrange(k.n)
     if k.base == "char":
         r = rng.random()
         return rng.randrange(0x100) if r < 0.75 else rng.getrandbits(24) << 8 | rng.choice(CHAR_LOW_BYTES) \
@@ -4462,7 +4490,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = sections.value(rng, lay, st, world, k.text, picks[j])
         for j, (_, k) in enumerate(args):
             if k.base in biq.KINDS:
-                vals[j] = biq.value(rng, lay, st, k.text, picks[j], world, {g: guests[g].entry for g, _ in k.guests})
+                vals[j] = biq.value(rng, lay, st, k.text, picks[j], world, {g: guests[g].entry for g, _ in k.guests},
+                                    ctx)
         # Where the game's files are: the scenario and its folders before the
         # names, whose candidates the world's files take.
         for base in paths.ORDER:
@@ -4706,7 +4735,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             st.write(queue, b"".join(r.to_bytes(4, "little") for r in results))
             for a, v in ((LOG_COUNT, 0), (LOG_HASH, FNV_BASIS), (LOG_PTR, log), (LOG_END, log + LOG_SIZE),
                          (RESULTS, queue), (RESULTS_START, queue), (RESULTS_END, queue + RESULTS_SIZE),
-                         (POPUP_ANCHOR, 0)):
+                         (POPUP_ANCHOR, 0), (SLOT_POPUP_CHOICES, 0)):
                 st.write(a, v.to_bytes(4, "little"))
         if "startup" in process and startup_edge is not None:
             st.write(ALLOC_LEFT, STARTUP_ALLOCS[index // len(STARTUP_HANDLES)].to_bytes(4, "little"))

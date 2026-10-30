@@ -365,6 +365,9 @@ def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int |
         return place(lay, st, list_bytes(rng, lay, st, LIST_EDGES[edge] if edge is not None else
                                          random_list_state(rng)))
     if base == "terrain":
+        # Its resources' bits are allocated unchecked: the game would crash
+        # where the allocation failed.
+        ctx["allocations-hold"] = True
         return place(lay, st, terrain(rng, lay, st, edge))
     if base == "rules-scenario":
         return scenario(rng, lay, st, edge)

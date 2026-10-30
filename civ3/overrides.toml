@@ -10707,7 +10707,7 @@ level = "readable"
 [terrain_set_resource_count]
 steam = 0x005f8600
 gog = 0x005e8db0
-args = ["ecx=terrain", "resource-count", "enum:2"]
+args = ["ecx=terrain", "resource-count", "bool"]
 level = "readable"
 
 [terrain_share_resource_count]
@@ -10894,7 +10894,7 @@ level = "readable"
 [biq_government_set_relations]
 steam = 0x005f31e0
 gog = 0x005e3980
-args = ["ecx=biq-government", "biq-count", "enum:2"]
+args = ["ecx=biq-government", "biq-count", "bool"]
 level = "readable"
 
 [biq_government_read]
@@ -10937,19 +10937,19 @@ level = "readable"
 [biq_civilization_set_city_names]
 steam = 0x005f5610
 gog = 0x005e5db0
-args = ["ecx=biq-civilization", "biq-count", "enum:2"]
+args = ["ecx=biq-civilization", "biq-count", "bool"]
 level = "readable"
 
 [biq_civilization_set_military_leaders]
 steam = 0x005f5670
 gog = 0x005e5e10
-args = ["ecx=biq-civilization", "biq-count", "enum:2"]
+args = ["ecx=biq-civilization", "biq-count", "bool"]
 level = "readable"
 
 [biq_civilization_set_scientific_leaders]
 steam = 0x005f56d0
 gog = 0x005e5e70
-args = ["ecx=biq-civilization", "biq-count", "enum:2"]
+args = ["ecx=biq-civilization", "biq-count", "bool"]
 level = "readable"
 
 [biq_civilization_read]
@@ -11450,7 +11450,7 @@ level = "readable"
 [dataio_serialize]
 steam = 0x00506460
 gog = 0x004fcab0
-args = ["ecx=object:dataio_write@8,dataio_read@12", "enum:2", "pointer"]
+args = ["ecx=object:dataio_write@8,dataio_read@12", "bool", "pointer"]
 level = "readable"
 
 [dataio_write]
@@ -14216,7 +14216,7 @@ level = "native"
 steam = 0x00532ff0
 gog = 0x00528ca0
 args = ["ecx=phase-spy", "espionage-mission", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
@@ -14232,7 +14232,7 @@ level = "native"
 steam = 0x0052eb00
 gog = 0x005249b0
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
@@ -14272,7 +14272,7 @@ level = "native"
 steam = 0x0052fb60
 gog = 0x00525920
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
@@ -14371,7 +14371,7 @@ level = "native"
 steam = 0x00531e50
 gog = 0x00527bb0
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_exposed = "image" }
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_exposed = "image", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -14958,7 +14958,7 @@ level = "native"
 [player_start]
 steam = 0x00574080
 gog = 0x00567c80
-args = ["ecx=phase-reviewer", "one-of:0xffffffff,0,1,2"]
+args = ["ecx=phase-reviewer", "start-race"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"

@@ -357,7 +357,7 @@ def section(rng: random.Random, tag: str, edge: int | None) -> bytes:
 
 
 def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.World | None,
-          entry: dict[str, int]) -> int:
+          entry: dict[str, int], ctx: dict) -> int:
     """The argument of a kind of KINDS (text_ with its parameter); `entry`
     has the callbacks' entries, `w` the stdio world."""
     base, _, param = text_.partition(":")
@@ -366,9 +366,13 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
     if base == "biq-length":
         return LENGTH_EDGES[edge] if edge is not None else rng.randrange(9) if rng.random() < 0.85 else \
             rng.choice(LENGTH_EDGES)
+    # A record's lists are allocated unchecked: the game would crash where
+    # an allocation failed.
     if base == "biq-government":
+        ctx["allocations-hold"] = True
         return government(rng, lay, st, edge)
     if base == "biq-civilization":
+        ctx["allocations-hold"] = True
         return civilization(rng, lay, st, edge)
     if base == "biq-flavors":
         return flavors(rng, lay, st, edge)

@@ -131,6 +131,10 @@ SLOT_CALL = OUT + 0x4C
 # The vbtables that the stub of the popup's constructor gives its list of
 # choices, the class's five (gen_overrides.GAME_STUBS, popup_construct).
 SLOT_CHOICES_VBTABLES = OUT + 0x50
+# The values of the choices that the stub of the popup's add_choice has
+# been given since the popup's construction (a count, then up to 32), of
+# which the stub of its showing returns the one the player picks.
+SLOT_POPUP_CHOICES, POPUP_CHOICES_MAX = OUT + 0x100, 32
 
 
 def game_place(a: int) -> int:
@@ -689,6 +693,20 @@ class Build:
             weak = hw_flags + ["-DCIV3_DEFINE=__attribute__((weak))"]
             hw_jobs = [(src, weak) for src in sources]
             jobs += [(src, weak) for src in planted]
+            # A hand-written source is linked whole where a test needs one
+            # of its functions, and its others call recompiled functions
+            # that a filtered run lifts none of: a definition of each that
+            # traps, which a lifted one takes the place of.
+            from .gen_overrides import TEST_TOML, TOML
+            lifted_names = set(self.named.values())
+            recompiled = sorted({ov.name for path in (TOML, TEST_TOML)
+                                 for ov in overrides.load(path, self.release).values()
+                                 if ov.recompiled and f"civ3_{ov.name}" not in lifted_names})
+            fallbacks = self.write_if_changed(
+                os.path.join(self.dir, "recompiled_fallbacks.cpp"), "#include \"civ3/override.h\"\n\n" +
+                "".join(f"__attribute__((weak)) void civ3_{n}(rc::Cpu& c) "
+                        f"{{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n" for n in recompiled))
+            jobs.append((fallbacks, hw_flags))
         with ThreadPoolExecutor(self.jobs) as ex:
             objs = [obj for obj, _ in ex.map(lambda job: self.compile_object(*job), jobs + hw_jobs)]
         # The hand-written objects in an archive: the linker takes the ones

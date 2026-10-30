@@ -787,14 +787,6 @@ CIV3_CDECL(_cinit) {
 	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
 	return s == 4 || s == 2 || s == 3;
 }"""),
-    ("is_multiplayer", "reads the state's low byte", """CIV3_CDECL(is_multiplayer) {
-	const uint8_t s = static_cast<uint8_t>(rc::rd32(c.mem, civ3::globals::multiplayer_state));
-	return s == 4 || s == 5;
-}"""),
-    ("is_multiplayer_host", "reads the state's low word", """CIV3_CDECL(is_multiplayer_host) {
-	const uint16_t s = static_cast<uint16_t>(rc::rd32(c.mem, civ3::globals::multiplayer_state));
-	return s == 4 || s == 2;
-}"""),
     ("is_single_player", "is false while hosting", """CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_CDECL(is_single_player) {
 	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
@@ -1384,16 +1376,12 @@ def check_override_bugs(b: Build, game: str) -> int:
             rounds.append(r := [])
         r.append(planted)
     bad = 0
-    # A planted copy of a whole file is linked whole, so the recompiled
-    # functions its other functions call need a definition even where no
-    # test of the round lifts them: one that traps, which a lifted copy
-    # takes the place of.
-    recompiled = sorted({ov.name for ov in overrides_toml.load(TOML, b.release).values() if ov.recompiled})
-    fallbacks = "".join(f"__attribute__((weak)) void civ3_{n}(rc::Cpu& c) "
-                        f"{{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n" for n in recompiled)
+    # A planted copy of a whole file is linked whole; the recompiled
+    # functions its other functions call that the round lifts none of have
+    # the build's fallbacks (Build.compile).
     for planted in rounds:
         src = os.path.join(b.dir, "planted_overrides.cpp")
-        b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' + fallbacks + "\n" +
+        b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' +
                            "\n\n".join(code for _, _, code, _ in planted) + "\n")
         groups = {group(name) for name, *_ in planted}
         tests = link_variants([t for t in all_tests if t.group in groups])

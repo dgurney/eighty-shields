@@ -58,7 +58,22 @@ def players(mem: Memory, places: dict[str, int]):
         raise InvalidState(f"players {humans & ~bits:#x} are played by people, but not in the game ({bits:#x})")
 
 
-CHECKS = ((("game", "players"), players),)
+PLAYER_GOLD_KEY = 0x44
+
+
+def treasuries(mem: Memory, places: dict[str, int]):
+    """A player's treasury (the sum of its two words, at the players' or at
+    their named globals) is never negative."""
+    words = {places[g] + o
+             for g, o in (("players", PLAYER_GOLD_KEY), ("players_gold_key", 0)) if g in places}
+    for first in words:
+        for k in range(32):
+            key, rest = mem.read32(first + PLAYER_SIZE * k), mem.read32(first + 4 + PLAYER_SIZE * k)
+            if key is not None and rest is not None and (key + rest) & 0x80000000:
+                raise InvalidState(f"player {k}'s treasury is negative ({(key + rest) & 0xFFFFFFFF:#x})")
+
+
+CHECKS = ((("game", "players"), players), (("players",), treasuries), (("players_gold_key",), treasuries))
 
 
 def settle(st, places: dict[str, int] | None):
