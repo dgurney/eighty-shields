@@ -95,14 +95,12 @@ happiness"). gen_overrides registers the kinds among its combined ones:
 - spy-owner: the player of the phase-spy before it;
 - spy-target: another player of a phase-spy's world, which has a capital:
   never the player itself nor the barbarians, which no mission can target;
-- spy-city-id: one of the world's cities, the first or the last among the
-  edge cases (a mission is set up only against a city);
+- spy-city-id: one of the cities the world's city list has, the first or
+  the last among the edge cases (a mission is set up only against a city);
 - espionage-mission: one of the nine missions, the first or the last among
   the edge cases (nothing passes others);
 - espionage-choice: none, or the espionage screen's choice of one of the
-  world's cities and one of the three levels;
-- espionage-choice: none, or the espionage screen's choice of one of the
-  world's cities or -1 and a level of the three or -1;
+  cities the world's city list has and one of the three levels;
 - turn-kind: a yield's kind for tile_yield_at, 0 to 2 mostly, else around;
 - turn-x, turn-y: a place around the city of a turn-city before it;
 - tile-x, tile-y: a tile of the world's map, as a loop over its tiles gives
@@ -1499,8 +1497,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "spy-city-id":
         if "phase-id" not in ctx:
             raise RuntimeError("a spy-city-id argument needs a phase-spy before it")
-        n = len(ctx["city-query"]["cities"])
-        return (0, n - 1)[edge] if edge is not None else rng.randrange(n)
+        # A city the city list has: the setup reads it without testing
+        # for an empty slot, as a mission has a city.
+        listed = ctx["city-query"]["listed"] or [0]
+        return (listed[0], listed[-1])[edge] if edge is not None else rng.choice(listed)
     if base == "spy-owner":
         if "phase-id" not in ctx:
             raise RuntimeError("a spy-owner argument needs a phase-spy before it")
@@ -1514,8 +1514,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             raise RuntimeError("an espionage-choice argument needs a phase-spy before it")
         if edge == 0 or rng.random() < 0.4:
             return 0
-        cities = len(ctx["city-query"]["cities"])
-        return place(lay, st, struct.pack("<ii", rng.randrange(cities), rng.randrange(3)))
+        return place(lay, st, struct.pack("<ii", rng.choice(ctx["city-query"]["listed"] or [0]), rng.randrange(3)))
     if base in ("trade-list", "phase-good", "phase-city-id", "phase-unit-id"):
         if "phase-id" not in ctx:
             raise RuntimeError(f"a {base} argument needs a phase-player before it")

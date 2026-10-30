@@ -30,6 +30,8 @@ registers the kinds among its combined ones, whose edge cases combine:
 - query-game-setup, query-civ: a GAME object of its own, its playable
   civilizations and their alliances (none, a few, a negative count), and a
   civilization: mostly a playable one, else one it lacks or any;
+  game-setup: the same object as the game's own (a global, in place),
+  of a count and alliances (0 to 4) a scenario has;
 - query-at-x, query-at-y: a world as a query-unit's, which the first makes,
   and a place around its unit, as query-x and query-y but mostly the
   unit's own, for the queries of who holds a tile (civ3/game/occupancy.cpp);
@@ -72,7 +74,9 @@ In the zone of control's worlds (those of a query-pass-x) and a battle's
 small, and their animations have the art and the byte that the zone of
 control reads, and the fields that a battle writes; their byte at 0x244
 is mostly 0, their network game's opponent mostly none, else a unit's
-id, and their player at 0x254 one of the first now and then.
+id, and their player at 0x254 one of the first now and then. A battle's
+unit is on the map, its army has a member at least, its tiles' chains of
+units are whole, and only the types of its armies are those of armies.
 
 The worlds' scenario has terrains too (16, mostly passable), and their
 units' types capacities and the abilities of moving and transport and those
@@ -166,7 +170,8 @@ FILTERS = 0x17
 FILTER_ARGS = (M32, 1, 0x1D, 0x20000004)
 KINDS = {"query-unit": len(UNIT_WORLDS), "query-unit-type": 1, "query-owner": OWNER_EDGES,
          "query-ability": ABILITY_EDGES, "query-terrain": TERRAIN_EDGES, "query-x": PLACE_EDGES,
-         "query-y": PLACE_EDGES, "query-game-setup": len(SETUP_COUNTS), "query-civ": CIV_EDGES,
+         "query-y": PLACE_EDGES, "query-game-setup": len(SETUP_COUNTS), "game-setup": len(SETUP_COUNTS),
+         "query-civ": CIV_EDGES,
          "query-at-x": 2, "query-at-y": 2, "query-filter": FILTERS + 1,
          "query-filter-arg": len(FILTER_ARGS), "query-passenger": 3, "query-direction": 3, "query-step-x": 3,
          "query-step-y": 3, "query-here-x": 2, "query-here-y": 2, "query-rival": 3, "query-strength": 4,
@@ -435,6 +440,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         is_army, on_map, members, nested = rng.random() < 0.6, rng.random() < 0.9, rng.randrange(4), \
             rng.random() < 0.15
         same, rate = rng.random() < 0.6, None
+    # A battle's army has a member at least on its own tile, which its
+    # fighter finds by the tile's chain of units and divides its hit points
+    # among: the game sends no empty army into a battle, nor a unit off the
+    # map.
+    battle = "battle-unit" in ctx.get("unit-kinds", ())
+    if battle:
+        members, on_map = max(members, 1), True
     r = rules(rng, lay, st, places, guests, ctx, rate)
     w, h = m["width"], m["height"]
     if on_map:
@@ -511,10 +523,17 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             units[i].pack_into("<i", UNIT["container"], -1)
     rng.shuffle(stack)
     # The army ability of the unit's type as the world wants it, and of an
-    # army in it; the other types keep unit_types' random abilities.
+    # army in it; the other types keep unit_types' random abilities, but in
+    # a battle's world that of an army, whose units would be armies without
+    # members there.
     for t, army in army_of.items():
         a = r["types"] + TYPE_SIZE * t + TYPE["abilities"]
         w32(st, a, few(rng, (RADAR, INVISIBLE, DETECTS) + PATH, 0.4) & ~(1 << ARMY) | (1 << ARMY if army else 0))
+    if battle:
+        for t in range(r["n"]):
+            a = r["types"] + TYPE_SIZE * t + TYPE["abilities"]
+            if t not in army_of:
+                w32(st, a, read32(st, a) & ~(1 << ARMY))
 
     if zoc(ctx):
         # The units' art, which has a table of animations mostly, of which
@@ -552,13 +571,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         chains[tile_of(m, nx, ny) if 0 <= nx < w and 0 <= ny < h else rng.choice(m["pool"])].append(other)
     entries = []
     for t, chain in chains.items():
-        if rng.random() < 0.05:
+        if rng.random() < 0.05 and not battle:
             chain = chain + [rng.choice((M32, UNIT_IDS + 3))]
         head = -1
         for v in reversed(chain):
             entries.append((head, v))
             head = len(entries) - 1
-        w32(st, t + TILE_UNIT, head if rng.random() < 0.97 else rng.choice((len(entries) + 5, M32)))
+        w32(st, t + TILE_UNIT, head if rng.random() < 0.97 or battle else rng.choice((len(entries) + 5, M32)))
     data = b"".join(struct.pack("<iI", n, v & M32) for n, v in entries) or bytes(8)
     w32(st, places["tile_units"] + LIST_SLOTS, place(lay, st, data))
     w32(st, places["tile_units"] + LIST_LAST, len(entries) - 1)
@@ -635,18 +654,23 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         if rng.random() < 0.6:
             w32(st, t + TYPE["unit_class"], SEA)
         return t
-    if base == "query-game-setup":
+    if base in ("query-game-setup", "game-setup"):
         e = edge if edge is not None else rng.randrange(len(SETUP_COUNTS))
         count = SETUP_COUNTS[e] if edge is not None else rng.choice((0, 1, 2, 3, 3, M32))
+        # The game's own: a scenario's count and alliances, 0 (none) to 4,
+        # by which the victory check indexes its five sums.
+        own = base == "game-setup"
+        if own:
+            count = count if count < 0x80000000 else 3
         n = count if count < 0x80000000 else 0
         civ_ids = [rng.randrange(8) for _ in range(n)]
         data = harness.Sparse(0x14)
         data.pack_into("<III", SETUP_CIVS,
                          place(lay, st, b"".join(v.to_bytes(4, "little") for v in civ_ids) or bytes(4)),
-                         place(lay, st, b"".join(rng.choice((0, 1, 2, M32)).to_bytes(4, "little")
-                                                 for _ in range(max(n, 1)))), count)
+                         place(lay, st, b"".join(rng.choice((0, 1, 2, 3, 4) if own else (0, 1, 2, M32)).to_bytes(
+                             4, "little") for _ in range(max(n, 1)))), count)
         ctx["setup"] = civ_ids
-        return place(lay, st, data)
+        return place(lay, st, data) if base == "query-game-setup" else data
     if base == "query-civ":
         civ_ids = ctx.get("setup")
         if civ_ids is None:

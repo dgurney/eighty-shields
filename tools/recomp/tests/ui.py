@@ -115,8 +115,10 @@ Kinds (README.md, "overrides"):
   (callbacks), the world map's vtable's slot 0x28 and the map grid
   object's slot 0x118 (callbacks);
   label-table (a global): the text labels' table, every entry a short
-  string of its own (its offset); short-names (a global): a table of records whose names, wherever
-  they start, are short strings (the terrains' and the goods');
+  string of its own (its offset); text-buffer (a global, in place, after
+  a label-table): the text buffer holding the labels' text; short-names (a
+  global): a table of records whose names, wherever they start, are short
+  strings (the terrains' and the goods');
 - key-code: a key as the window system gives it: a letter, Enter, Escape,
   Backspace, Delete, Alt's 0x12, none, an F key, an arrow or the keypad's
   key, the space or another, with or without Shift's 0x10000 and Ctrl's
@@ -143,10 +145,19 @@ M32 = 0xFFFFFFFF
 POPUP_SIZE = 0x2134
 TEXTS = 0x1418
 CHOICES = 0x1468
+# The text labels the label table has, as far as the bombard's message
+# (0xd88) and beyond.
+LABELS = 0x400
+# The engine's text buffer (text_buffer), its start at 8 and its size at 0x10.
+TEXT_BUFFER_SIZE = 0x24
 CHOICES_SIZE = 0x880
 # The choices' list's vbtable, as its constructor sets it (0x0068eda8 /
-# 0x00671a9c): its virtual bases' offsets from the vbtable's place, +4.
+# 0x00671a9c): its virtual bases' offsets from the vbtable's place, +4;
+# and all five of the class's, by where in the list each is (the same in
+# both releases).
 CHOICES_VBTABLE = (-4, 0x208, 0x780)
+CHOICES_VBTABLES = {0x4: CHOICES_VBTABLE, 0x60: (0, 0x1AC, 0x724), 0x84: (0, 0x188, 0x700), 0xA0: (0, 0x16C, 0x6E4),
+                    0x17C: (0, 0x90, 0x608)}
 CHOICES_FIRST, CHOICES_SECOND = (4 + v for v in CHOICES_VBTABLE[1:])
 # The kinds of the choices' list: its list box (2), the four of text lines,
 # and others, which take no choice.
@@ -173,12 +184,12 @@ KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1
          "name-list-memory": 1, "text-field": 3, "control-list": 4,
          "text-field-made": 2, "list-box": 4, "list-box-base": 4, "list-box-parent": 2, "list-box-text": 5,
          "window": 3, "window-control": 3, "main-screen": 3, "main-screen-units": 3, "main-screen-unit": 3,
-         "main-screen-keys": 2, "main-screen-menu": 2, "key-code": 8, "key-char": 4, "tile-info": 1, "label-table": 1,
+         "main-screen-keys": 2, "main-screen-menu": 2, "key-code": 8, "key-char": 4, "tile-info": 1, "label-table": 1, "text-buffer": 1,
          "short-names": 1}
 ORDER = ["popup-texts", "popup-choices", "popup-object", "context-menu", "menu-text", "popup-show", "ui-font", "button-tooltip", "game-popup", "name-list", "name-item", "name-list-memory", "text-field",
          "control-list", "text-field-made", "list-box", "list-box-base", "list-box-parent", "list-box-text",
          "window", "window-control", "main-screen", "main-screen-units", "main-screen-unit", "main-screen-keys",
-         "main-screen-menu", "key-code", "key-char", "tile-info", "label-table", "short-names"]
+         "main-screen-menu", "key-code", "key-char", "tile-info", "label-table", "text-buffer", "short-names"]
 GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "game-popup": (("thiscall0", None), ("thiscall1", None)),
           "text-field": (("thiscall0", None),), "text-field-made": (("thiscall0", None),),
@@ -744,11 +755,23 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return a
     if base == "label-table":
         # Each label its own text, its offset in the table.
-        labels = lay.place(8 * 0x240, 0)
-        st.write(labels, b"".join(b"L%03x:\0\0" % (4 * k) for k in range(0x240)))
-        a = lay.place(0x900, 0)
-        st.write(a, b"".join(d(labels + 8 * k) for k in range(0x240)))
+        labels = lay.place(8 * LABELS, 0)
+        st.write(labels, b"".join(b"L%03x:\0\0" % (4 * k) for k in range(LABELS)))
+        a = lay.place(4 * LABELS, 0)
+        st.write(a, b"".join(d(labels + 8 * k) for k in range(LABELS)))
+        if ctx is not None:
+            ctx["text-labels"] = (labels, 8 * LABELS)
         return a
+    if base == "text-buffer":
+        # The labels' text is the text buffer's, whose check of a label's
+        # pointer keeps it within (text_buffer_check_ptr).
+        if not ctx or "text-labels" not in ctx:
+            raise RuntimeError("a text-buffer global needs a label-table before it")
+        start, size = ctx["text-labels"]
+        buf = Sparse(TEXT_BUFFER_SIZE)
+        buf[8:12] = d(start)
+        buf[0x10:0x14] = d(size)
+        return buf
     if base == "key-code":
         # Letters half the time, as most keys are.
         group = KEY_CODES[edge % len(KEY_CODES) if edge is not None else

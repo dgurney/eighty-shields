@@ -4459,7 +4459,7 @@ level = "native"
 steam = 0x004aa6f0
 gog = 0x004a3a70
 args = ["ecx=pointer", "bombard-unit", "bombard-direction", "bombard-x", "bombard-y"]
-globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x3a268" = "mp-queue" }
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x3a268" = "mp-queue", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -5205,7 +5205,7 @@ level = "native"
 [unit_army_fighter]
 steam = 0x005cba10
 gog = 0x005bce60
-args = ["ecx=query-unit", "enum:24", "bool"]
+args = ["ecx=battle-unit", "enum:24", "bool"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -9825,7 +9825,7 @@ recompiled = true
 steam = 0x004fad70
 gog = 0x004f1b60
 args = ["bool"]
-globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x24" = "one-of:0,0x1,0x2,0x4,0x8,0x10,0x10000,0x26000,0x10015,0x3601f", "game+0x48" = "one-of:0xffffffff,0xffffffff,0xffffffff,0,5", "game+0x50" = "one-of:0,0,1,10", "game+0x339" = "one-of:0,0,0,1", game_setup_alliance_victory_type = "one-of:0,1,1", turn_limit_warned = "bool", quit_game = "one-of:0,0,0,0,0,0,0,1" }
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x24" = "one-of:0,0x1,0x2,0x4,0x8,0x10,0x10000,0x26000,0x10015,0x3601f", "game+0x48" = "one-of:0xffffffff,0xffffffff,0xffffffff,0,5", "game+0x50" = "one-of:0,0,1,10", "game+0x339" = "one-of:0,0,0,1", game_setup_alliance_victory_type = "one-of:0,1,1", turn_limit_warned = "bool", quit_game = "one-of:0,0,0,0,0,0,0,1", game_setup = "game-setup" }
 returns = "al"
 precision = [24, 53, 64]
 level = "native"

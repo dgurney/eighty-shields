@@ -12,6 +12,7 @@ driver, and runs every test from many random initial states.
 
 from __future__ import annotations
 
+import faulthandler
 import gc
 import hashlib
 import json
@@ -20,6 +21,7 @@ import os
 import platform
 import random
 import re
+import signal
 import struct
 import subprocess
 import sys
@@ -126,6 +128,9 @@ SLOT_AX = OUT + 0x48
 # The function a whole function's test calls, through this slot, so that a
 # variant of the test can call another in its place (Test.redirect).
 SLOT_CALL = OUT + 0x4C
+# The vbtables that the stub of the popup's constructor gives its list of
+# choices, the class's five (gen_overrides.GAME_STUBS, popup_construct).
+SLOT_CHOICES_VBTABLES = OUT + 0x50
 
 
 def game_place(a: int) -> int:
@@ -935,6 +940,8 @@ class Build:
         # Frozen, the objects they inherit are not copied by their garbage
         # collection.
         _RUN = (self, exe, specs, nstates, seed, max_print)
+        # A worker that hangs prints where on SIGUSR1 (kill -USR1 <pid>).
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
         gc.freeze()
         ex = ProcessPoolExecutor(self.jobs, mp_context=multiprocessing.get_context("fork"))
         try:
@@ -1112,10 +1119,15 @@ def _run_spec(k: int) -> tuple[list[str], dict[int, float]]:
     seconds: dict[int, float] = {}
     try:
         seconds = b.write_spec(_Tee(p.stdin, copy) if copy else p.stdin, specs[k], nstates, seed)
-        p.stdin.close()
     except BrokenPipeError:
         pass  # the driver failed, which its status shows
     finally:
+        # Also where making a state failed: the driver waits for the rest
+        # of its spec until its input ends.
+        try:
+            p.stdin.close()
+        except BrokenPipeError:
+            pass
         if copy:
             copy.close()
         code = p.wait()

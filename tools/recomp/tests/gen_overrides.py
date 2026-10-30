@@ -610,8 +610,8 @@ from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
 from .harness import (ABS_SIZE, BIG, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, IMAGE_BASE, M32, OPT_FP_FILL, OPT_FUNC,
-                      OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, SLOT_CALL, STACK, STACK_SIZE, DEEP_STACK, Snippet, Sparse,
-                      StateGen, Test, game_place, hb)
+                      OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, SLOT_CALL, SLOT_CHOICES_VBTABLES, STACK, STACK_SIZE,
+                      DEEP_STACK, Snippet, Sparse, StateGen, Test, game_place, hb)
 from .values import dbits, rand_double, x87_state
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -644,6 +644,10 @@ WIDE_KINDS |= set(map_rivers.WIDE)
 WIDE_KINDS |= set(map_scenario.WORLDS)
 # The main screen, a form of 0x2e000 bytes and more (ui.py).
 WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys", "main-screen-menu"}
+# The tile's info form, with the text labels' table.
+WIDE_KINDS |= {"tile-info"}
+# The bombards' worlds, with the text labels' table of a bombard's messages.
+WIDE_KINDS |= set(bombard.FIRST)
 WIDE_ROOM = 0x40000
 # The tests with the most states that crash the original, and why
 # (README.md, "Reachable states"; report.UNCOMPARED counts them): kinds of
@@ -2202,10 +2206,19 @@ GAME_STUBS = {
     # The popup's constructor, which gives its name lists at 0x13e8 and
     # 0x1418 their vbtable, which the inline destructors read: a table in
     # the first list's cursor fields (0x13f0), which they leave alone, whose
-    # base is at 0x24, as name_list_vbtable's.
+    # base is at 0x24, as name_list_vbtable's, and both lists empty (their
+    # counts at 0x10); and its list of choices at 0x1468 the class's five
+    # (ui.CHOICES_VBTABLES), which the inline destructors read too, in
+    # slots of the tester's.
     "popup_construct": Guest(0, (f"mov dword ptr [{POPUP_ANCHOR:#x}], ecx",
                                  "push edx", "lea edx, [ecx+0x13f0]", "mov dword ptr [edx+4], 0x24",
-                                 "mov dword ptr [ecx+0x13ec], edx", "mov dword ptr [ecx+0x141c], edx", "pop edx")
+                                 "mov dword ptr [ecx+0x13ec], edx", "mov dword ptr [ecx+0x141c], edx",
+                                 "mov dword ptr [ecx+0x13f8], 0", "mov dword ptr [ecx+0x1428], 0",
+                                 *(line for n, (at, table) in enumerate(ui.CHOICES_VBTABLES.items())
+                                   for line in [f"mov dword ptr [{SLOT_CHOICES_VBTABLES + 12 * n + 4 * k:#x}], "
+                                                f"{v & M32:#x}" for k, v in enumerate(table)] +
+                                   [f"mov dword ptr [ecx+{0x1468 + at:#x}], {SLOT_CHOICES_VBTABLES + 12 * n:#x}"]),
+                                 "pop edx")
                              + RESULT + ("ret",), this=True, game=True),
     "popup_part_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
     # The last steps of a popup's destructor, inlined or called, which drop
