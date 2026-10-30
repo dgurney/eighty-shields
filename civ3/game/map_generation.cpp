@@ -37,15 +37,7 @@ int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b
 
 // An x87 operation `a op b`, as the model's farith does it: rounded to the
 // precision control, and a NaN operand's NaN by the x87's choice.
-double x87(const Cpu& c, double a, char op, double b) {
-	if (std::isunordered(a, b)) return rc::fnan(a, b);
-	switch (op) {
-	case '+': return rc::fprec(c, a + b);
-	case '-': return rc::fprec(c, a - b);
-	case '*': return rc::fprec(c, a * b);
-	default: return rc::fprec(c, a / b);
-	}
-}
+double x87(const Cpu& c, double a, char op, double b) { return rc::fop(c, a, b, op); }
 
 // A value on the x87 stack truncated to an int by _ftol, which the original
 // calls; its edx, the upper half, no caller reads.

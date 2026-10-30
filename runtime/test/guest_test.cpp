@@ -84,6 +84,23 @@ void nans() {
 		CHECK_EQ(rc::rd16(g_mem, 24), (indefinite & kSign) ? 0xFFFF : 0x7FFF);
 	}
 
+	// Under 24-bit precision an operation rounds once, as the x87 does: an
+	// int above 2^24 (fild) plus a little is above the halfway point that
+	// its double sum rounds to, which rounding again to nearest even would
+	// take down.
+	{
+		rc::Cpu c;
+		c.fpu.cw = 0x007F;
+		volatile double big = 16777217.0, tiny = 0x1p-60;
+		CHECK_EQ(fst(rc::fop(c, big, tiny, '+')), fst(16777218.0));
+		CHECK_EQ(fst(rc::fop(c, big, tiny, '-')), fst(16777216.0));
+		CHECK_EQ(fst(rc::fop(c, -big, tiny, '+')), fst(-16777216.0));
+		CHECK_EQ(fst(rc::fop(c, big, 0.0, '+')), fst(16777216.0)); // a true tie: to even
+		CHECK_EQ(fst(rc::fop(c, big, 1.0, '*')), fst(16777216.0));
+		c.fpu.cw = 0x027F;
+		CHECK_EQ(fst(rc::fop(c, big, tiny, '+')), fst(16777217.0));
+	}
+
 	// Loads and stores keep sign and payload; fld m64 and float loads quiet
 	// a signalling NaN (as the x87 does).
 	for (uint64_t v : {uint64_t{0x7FF8000000000123}, uint64_t{0xFFF8000000000123}, uint64_t{0x7FF8000000000000},

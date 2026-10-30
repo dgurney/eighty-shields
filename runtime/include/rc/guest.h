@@ -519,19 +519,49 @@ inline double fnan(double a, double b) {
 	return std::bit_cast<double>(r | quiet);
 }
 
-inline void farith(Cpu& c, int d, double s, char op, bool rev) {
-	double& x = FST(d);
-	const double a = rev ? s : x;
-	const double b = rev ? x : s;
-	double r;
-	if (std::isunordered(a, b)) [[unlikely]] r = fnan(a, b);
-	else switch (op) {
+// a op b (+, -, * or /) rounded to the precision control, as the x87 rounds
+// it: once. Under 24-bit precision the double result, rounded to 53 bits
+// first, can fall halfway between two floats where the exact one does not
+// (an operand of more than 24 bits: fild's int32 plus a float), and
+// rounding it to nearest again then picks by evenness instead of by where
+// the exact result lies; the error of the double result, which these
+// operations give exactly, decides that tie. The directed modes round
+// both times the same way, which gives the same result as rounding once.
+inline double fop(const Cpu& c, double a, double b, char op) {
+	if (std::isunordered(a, b)) [[unlikely]] return fnan(a, b);
+	double r, err = 0; // the exact result is r + err, or its sign for a quotient
+	switch (op) {
 	case '+': r = a + b; break;
 	case '-': r = a - b; break;
 	case '*': r = a * b; break;
 	default: r = a / b; break;
 	}
-	x = fprec(c, r);
+	if (((c.fpu.cw >> 8) & 3) != 0) return r;
+	const float f = static_cast<float>(r);
+	if (((c.fpu.cw >> 10) & 3) != 0 || static_cast<double>(f) == r || !std::isfinite(r)) return f;
+	const float g = std::nextafter(f, r > f ? INFINITY : -INFINITY);
+	if (r - static_cast<double>(f) != static_cast<double>(g) - r) return f; // not a tie
+	switch (op) {
+	case '+': {
+		const double bb = r - a; // TwoSum
+		err = (a - (r - bb)) + (b - bb);
+		break;
+	}
+	case '-': {
+		const double bb = r - a;
+		err = (a - (r - bb)) - (b + bb);
+		break;
+	}
+	case '*': err = std::fma(a, b, -r); break;
+	default: err = std::copysign(1.0, b) * -std::fma(r, b, -a); break;
+	}
+	if (err == 0) return f;
+	return (err > 0) == (g > f) ? g : f;
+}
+
+inline void farith(Cpu& c, int d, double s, char op, bool rev) {
+	double& x = FST(d);
+	x = rev ? fop(c, s, x, op) : fop(c, x, s, op);
 }
 
 // fabs clears the guest's sign bit.
