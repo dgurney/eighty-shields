@@ -24,7 +24,7 @@ CIV3_RECOMPILED(navigator_toggle);
 CIV3_RECOMPILED(navigator_draw);
 CIV3_RECOMPILED(window_redraw_rect);
 CIV3_RECOMPILED(button_set_text);
-CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
+CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(diplomacy_screen_open);
 CIV3_RECOMPILED(palace_view_show);
 CIV3_RECOMPILED(victory_status_show);

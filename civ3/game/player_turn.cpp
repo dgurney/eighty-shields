@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(unit_has_military_ability);
-CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
+CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(player_ai_offer_peace);
 CIV3_RECOMPILED(player_ai_offer_trade);
 CIV3_RECOMPILED(player_ai_offer_demand);

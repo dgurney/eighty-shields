@@ -66,7 +66,7 @@ CIV3_RECOMPILED(main_screen_center_on);
 CIV3_RECOMPILED(map_view_update);
 CIV3_RECOMPILED(player_ai_greet);
 CIV3_RECOMPILED(player_ai_propose);
-CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
+CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(main_screen_end_human_turn);
 CIV3_RECOMPILED(main_screen_new_game);
 CIV3_RECOMPILED(flush_paint_messages);

@@ -14,6 +14,7 @@ namespace civ3::labels {
 
 inline constexpr uint32_t autosave = off(0x304, 0x300);         // "Autosave"
 inline constexpr uint32_t space_available = off(0x318, 0x314);  // "Space available:"
+inline constexpr uint32_t troops = off(0x320, 0x31c);           // "Troops"
 inline constexpr uint32_t new_city = off(0x350, 0x34c);         // "New"
 inline constexpr uint32_t turn = off(0x370, 0x36c);             // "turn"
 inline constexpr uint32_t turns = off(0x374, 0x370);            // "turns"
@@ -76,6 +77,9 @@ inline constexpr uint32_t no_information = off(0x548, 0x544);                // 
 inline constexpr uint32_t units = off(0x590, 0x58c);                         // "units"
 inline constexpr uint32_t rename = off(0x7f4, 0x7f0);                        // "Rename"
 
+// The diplomacy screen's gold ("in treasury") and resources ("extra").
+inline constexpr uint32_t in_treasury = off(0x574, 0x570);                   // "in treasury"
+inline constexpr uint32_t extra = off(0x578, 0x574);                         // "extra"
 // The city screen's buttons' tooltips and its culture line ("Expand in 3
 // turns").
 inline constexpr uint32_t production = off(0x25c, 0x258);                    // "Production"

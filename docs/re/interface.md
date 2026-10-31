@@ -1251,13 +1251,190 @@ The newgame session opens the screen, changes the production and a
 citizen, and battles opens it too; with the draw, the mouse's and the keys'
 slots hand-written, their value and screen hashes match the original's.
 
+## The diplomacy screen
+
+The diplomacy screen (C3X's DiploForm; `diplomacy_form.h`,
+`civ3/ui/diplomacy_form.cpp`) is the global form `diplomacy_form`, on which
+the player meets another player's leader, reads its words and trades. The
+fields its hand-written methods read are in `DiplomacyFormLayout`: the other
+party (0xe98, a player), the meetings so far (0xe9c, which pick the AI's
+line), whether it is open (0xea7) and the two meet (0xea8), its outcome
+(0xeac: 1 the other takes offence, 2 to 5 the AI's answers that end in war
+or peace **[guess]**, 5 the player declares war), the mode (0xed8, C3X's: 1
+meeting, 2 trading, 3 the other's proposal, 4 its demand), the offers of
+each side by player (C3X's TradeOfferList, at 0xf80 theirs and 0x1180
+ours, 16 bytes each: a count, the first and last of 0x18-byte items of a
+kind, an item and an amount), the player's choices (0x1380), the
+categories of what can be traded and their items (0x139c, 0x13a0), the
+leader's art (0x1bf4) and a network game's chat field (0x2070).
+
+The 11 categories (`diplomacy_form_assemble_tradable_items`, from the
+items it writes and the names C3X gives them) are the treaties (3), the
+alliances and the embargoes against a third player (32 each), the maps
+(2), contact with a third (32), the strategic and luxury resources (64
+each), gold (2), the technologies (128), the cities (0x200, but the
+capitals) and the units of the captured type in a capital (0x2000)
+**[guess]**.
+
+The player's choices (`diplomacy_form_reset_our_message_choices`) are
+messages 0x35 to 0x4d (`diplomacy_form_print_message` has their texts),
+by mode: meeting, 0x3f, then at peace 0x41 (a loan, where the treasury is
+below 16 a city plus 1000 over the wonders with the small flag), 0x42
+(the maps, where they can be traded and are worth something) and 0x47 or
+0x46 (by the contact bits 0x10 and 8), at war 0x43 (with the city of the
+other's that the player's units alone stand beside, on one of the player's
+landmasses, else -1) and 0x44; then 0x4c at peace without an alliance and
+0x4d. Trading, where the trade is open (0xeec 1): with their offers and
+none of ours 0x38 and 0x39, with both and the trade asked about (0xee9)
+0x35 and 0x36, else 0x3a and 0x3b where every item is of the first three
+kinds; with ours alone 0x3c and 0x3d; then 0x3e. Their proposal: after an
+offence 0x48 and 0x49, after message 5 0x3f and 0x40, else 0x35, 0x36 and
+0x37 without an outcome; then 0x4d. Their demand: 0x4a (outcome 4) or
+0x4b (5), each with 0x45 where passage can be signed, then 0x4c and 0x4d
+as above. The flags at 0xefc to 0xf02 enable them; each choice is measured
+in lines at the width 0x1a8.
+
+### The functions
+
+- `diplomacy_form_do_diplomacy` (0x0050fd30 / 0x00505f40, C3X's
+  DiploForm_do_diplomacy), from the 14 places that open the screen (the
+  start of a player's turn, the AI's deals, the main screen's command):
+  in a network game whose diplomacy is busy (0x76743d **[guess]**) it logs
+  label 0x84 ("You cannot conduct diplomacy while the game is paused.").
+  An open screen with another closes first, the player asked to confirm
+  a war it declared (`CONFIRMWAR`, or `CANTCONFIRMWAR` where a treaty of
+  kind 4 binds). An AI asks the player for an audience
+  (`CONFIRMDIPLOMACY`), queued for the network in a network game; a
+  meeting the player starts with no one chosen (-1) asks
+  `diplomacy_form_choose_player` after checking contact, and an AI that
+  won't meet says `NODIPLOMACY`. A person in a network game gets
+  `mp_send_audience`. Then contact is made (an AI with the meeting flag
+  holds its meeting at once for message -1), the offers copied in (the
+  treaties first), the mode set (2 with a person, 3 with offers, 4 for
+  the AI's proposal, else by the lists), the leader's art loaded, and
+  for message -1 the words chosen: 0x21 at war, else 0x1f with a third
+  player that both are at war with and that is aggressive toward the
+  player (relations 5 or 13 above 0), from one that `rand` picks
+  (`docs/re/rand.md`), else 0x20. The words' message sets the outcome (2
+  gives 1, 5 3, 6 2, 7 4, 8 5); an offence ends a trade of an empty side
+  and counts (relations 6, sent in a network game). Then the window runs
+  (virtual 0x110 with `diplomacy_form_idle`). The defeat and skirmish
+  sessions open it for the AI's peace and demands.
+- `diplomacy_form_print_ai_message` (0x0051aa50 / 0x00510730), from
+  `diplomacy_form_set_their_message` for messages below 0x35, an 18 KB
+  switch: each of the 53 messages sets its words' parameters (the leader's
+  name, the formal name, the adjective and the noun of the player, the
+  other or the third that the argument names; the offers by
+  `diplomacy_form_param_offers` (0x00518d20 / 0x0050ea80); the other's
+  best unit or label 0x320, "Troops", for a tribute; the city that the
+  argument names for a border warning) and names its section of
+  `Text\diplomacy.txt`, `AIFIRSTCONTACT` (0) to `AIWILLRETURNHOME`
+  (0x34); 0xc, 0xd and 0x24 have one for war and one for peace, 0x2a to
+  0x2c one for the other's own deed and one for a third's. Each section
+  opens with `#civ`, `#power`, `#mood` and `#random` (script_line_condition
+  1 to 4): its lines grouped by the other's civilization's diplomacy text
+  (RACE's 0x968, or its index less one where it has none), by the players'
+  0x24 **[guess: power]** (one above, one below, otherwise), by the other's
+  mood toward the player (`player_mood_toward`, 0, 4 or else) and in
+  groups of `#random` lines, of which the meetings so far (0xe9c), not
+  `rand`, pick one. The line becomes `temp_str`; outside a network game
+  the debug bits' 4 add the section's name. Steam's code copies the names
+  from .rdata, GOG's writes them with immediates.
+- `diplomacy_form_set_their_message` (0x0051f9b0 / 0x005161c0, C3X's
+  DiploForm_set_their_message): the other's words, the AI's above, a
+  person's (0x35 and over) by `diplomacy_form_print_message`, in the font
+  of size 0xe; it returns the lines they wrap to at the width given.
+- `diplomacy_form_close` (0x00517970 / 0x0050d830, C3X's
+  DiploForm_close): the two parties' deals in progress ended (sent in a
+  network game); the war the player declared declared, or, after an
+  offence, its count raised and the other's roll to declare war made
+  (which draws `rand` in an online game's valuation of a technology); a
+  network game's chat emptied; the offers deleted unless the mode is 2;
+  the window closed and the message log refreshed.
+- `diplomacy_form_reset_our_message_choices` (0x0051fa50 / 0x00516260,
+  C3X's DiploForm_reset_our_message_choices): the choices above, then
+  against an AI with both sides filled and not yet asked the AI's answer,
+  else the foreign advisor's word (`foreign_advisor_word` through
+  `advisor_say`), sound 0x13 and the time; and the AI's mood.
+- `diplomacy_form_draw_tradeable_items` (0x00522380 / 0x00518aa0, C3X's
+  DiploForm_draw_tradeable_items): a side's list (ours for 2), its arrows
+  where it scrolls, the open categories (the side's treasury beside gold)
+  and an expanded one's items, offered or not, grey where they cannot be
+  traded, the selected row coloured, until the list's room (less the
+  chat's lines with a person in a network game) is full.
+- `diplomacy_form_assemble_tradable_items` (0x00518f00 / 0x0050ec10,
+  C3X's DiploForm_assemble_tradable_items): each item of the categories,
+  whether each side has it and can trade it, by the players' rules; at
+  war or meeting, peace alone unless the player offers it. The offers
+  are checked against them (taken off where they no longer can be; peace
+  that cannot be offered starts the trade over), gold beyond a treasury
+  taken off, and in a hotseat game an offer unlike the deals the two keep
+  clears their flags of each other (players' 0x11e4).
+
+## The advisors
+
+The six advisors' screens (`advisors.h`, `civ3/ui/advisors.cpp`) are forms
+whose vtable slot (Steam .rdata addresses below) shows them: each reads its
+labels' sections from `Text\labels.txt` where it opens, cuts its art the
+first time, and announces the advisor (sound 0x15, the time it opened, and
+the advisor's word by `advisor_advice` where its slot 0x170 names one of
+the six). What the advisors say is the global `advisor_words` (0x00764bb0 /
+0x0074a810): the kind of the foreign advisor's word (0x104), each
+advisor's word (0x108, 0x100 bytes each) and how many times each spoke
+(0x708) **[guess]**.
+
+- `trade_advisor_show` (0x005bb1f0 / 0x005ac900, slot at 0x0068c988):
+  `#TRADE_ADVISOR` (23 lines at 0x5b8) and `#TRADE_ADVISOR_BUTTONS` (4 at
+  0x1d14), its button shown.
+- `science_advisor_show` (0x005b0ef0 / 0x005a2e40, slot at 0x0068be84):
+  `#SOREN_ADVISOR` and its buttons, the other players listed (0x25e0)
+  with back and next buttons where more than 8 follow.
+- `culture_advisor_show` (0x00503d70 / 0x004fa4f0, slot at 0x00688e34):
+  its map view redrawn, `#CULTURE_ADVISOR` and its buttons, the city view's
+  button (three pictures, hidden by the set-up's 0x1a72) and the culture
+  meter's.
+- `domestic_advisor_show` (0x0052c500 / 0x00522440, slot at 0x006894d8):
+  `#DOMESTIC_ADVISOR` (55 lines), the plus and minus pictures and three
+  buttons' from one picture read again each time, its parts arranged and
+  five buttons shown.
+- `military_advisor_show` (0x0057ae00 / 0x0056e420, slot at 0x0068b1b8):
+  three arrows, `#MILITARY_ADVISOR` and its buttons, its map view; the
+  player it shows kept while in the game, else the first other met (any,
+  outside a network game with the debug bits' 4); its two tables of unit
+  types rebuilt.
+- `foreign_advisor_show` (0x0053d6b0 / 0x00533290, slot at 0x00689b9c):
+  `#FOREIGN_ADVISOR` and the two lines of its buttons, the leader's
+  highlight, its eight players in order (the screen's, then those met in
+  the game, then the rest), its check boxes by its mode and its scroll
+  bar.
+- `advisor_advice` (0x0042ce80 / 0x0042b310): an advisor's word on its
+  screen (0 domestic, 1 trade, 2 military, 3 foreign, 4 cultural, 5
+  science): a rare quip, or its next word by its count (from 0, past 5, 6,
+  4, 1, 6 and 3), whose own function picks it and draws `rand`; the
+  foreign advisor's waiting word, else on its first its text of the
+  player's rank (`FOREIGNADVICERANK`, the first line whose condition holds,
+  through `advisors_evaluate`).
+- `advisor_quip` (0x0042c4d0 / 0x0042a9b0): one time in 500 of `rand`,
+  from one of eight that `rand` picks, the first quip that applies:
+  `TIMESLEEP` (23 to 6 o'clock), `MYSTERIOUS`, `GOODEVIL` on a civilization
+  met (from one `rand` picks), `MILITARYNUKE`, `DISORDERNEWS`, `CARROT`,
+  `ADVISORANGRY`, else `ADVISORRANDDEF`.
+- `foreign_advisor_word` (0x00429960 / 0x00427fc0): the foreign advisor's
+  word on the diplomacy screen, of the kind at 0x104: a player not met, a
+  liar or a betrayal (0), a trade route's goods (1, `rand` picking which),
+  the militaries (2) and sciences (3) compared, the cultures (4), the
+  other's best unit (5), its aggression (6), its culture (7, a value
+  turned over and kept below three quarters), its science (8) and the
+  player's best unit (9), each a `DIPLOADVICE` section.
+
 ## Testing
 
 The `overrides` suite tests every function on both releases
 (`tools/recomp/tests/ui.py` makes the popups, menus, fonts, name lists, text
 fields, list boxes and windows, `map_view.py` the map's renderer,
-surfaces, the cities' boxes' screen and the animator, and `city_screen.py`
-the city screen;
+surfaces, the cities' boxes' screen and the animator, `city_screen.py`
+the city screen, `diplomacy_screen.py` the diplomacy screen and
+`advisors.py` the advisors' forms and words;
 `gen_overrides.UI_STUBS` stubs what needs the rest of the process). The
 golden master's screen hashes (`tools/tests/golden.sh`, #240) check what the
 screens draw.

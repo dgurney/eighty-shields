@@ -71,7 +71,7 @@ CIV3_RECOMPILED(main_screen_center_on_tile);
 CIV3_RECOMPILED(main_screen_move_unit);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_show_entry);
-CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
+CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(diplomacy_screen_open);
 CIV3_HAND_WRITTEN(main_screen_confirm_revolution);
 CIV3_RECOMPILED(message_log_open);

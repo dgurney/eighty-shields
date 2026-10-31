@@ -42,7 +42,7 @@ CIV3_RECOMPILED(resource_is_tradable);
 CIV3_RECOMPILED(game_ai_trade_margin);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
+CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(mp_send_relation);
 CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_RECOMPILED(player_queue_ai_deal);

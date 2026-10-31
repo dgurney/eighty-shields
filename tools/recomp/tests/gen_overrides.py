@@ -652,6 +652,10 @@ WIDE_KINDS |= {"tile-info"}
 WIDE_KINDS |= {"map-renderer", "art-renderer", "city-hud", "animator"}
 # The city screen, a form of 0x99e0 bytes (city_screen.py).
 WIDE_KINDS |= {"city-form"}
+# An advisor's screen, of 0x28e00 bytes (advisors.py).
+WIDE_KINDS |= {"advisor-form"}
+# The diplomacy screen, of 0x2100 bytes (diplomacy_screen.py).
+WIDE_KINDS |= {"diplomacy-form"}
 # The bombards' worlds, with the text labels' table of a bombard's messages.
 WIDE_KINDS |= set(bombard.FIRST)
 WIDE_ROOM = 0x40000
@@ -1500,6 +1504,14 @@ TEST_IMPORT_STUBS = {
     "city_form_load_art": {name: Guest(nargs, body, recorded=False)
                            for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
 } | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "_stricmp")}
+# The advisors' screens read their labels along the search path too, and
+# the AI's words on the diplomacy screen their script.
+TEST_IMPORT_STUBS |= {test: {name: Guest(nargs, body, recorded=False)
+                             for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()}
+                      for test in ("trade_advisor_show", "science_advisor_show", "culture_advisor_show",
+                                   "domestic_advisor_show", "military_advisor_show", "foreign_advisor_show",
+                                   "advisor_advice", "advisor_quip", "foreign_advisor_word",
+                                   "diplomacy_form_print_ai_message")}
 # The campaigns' record's tests (hall_of_fame.py) list a folder with
 # FindFirstFileA's wildcards, as the platform's directory search does, and
 # find files along the search path, as the platform's attributes tell the
@@ -3458,7 +3470,66 @@ UI_STUBS = [(0x00625040, 0x0060AD90, "control_construct", 0, True),
             (0x00628020, 0x0060D340, "scroll_bar_set_position", 1, True),
             (0x00423E50, 0x004228A0, "city_form_draw_production_art", 3, True),
             (0x00611850, 0x005FD750, "surface_draw_text_centered_in", 6, True),
-            (0x005574B0, 0x0054C600, "unit_icon_index", 3, False)]
+            # The advisors' (civ3/ui/advisors.cpp): what an advisor says.
+            # The diplomacy screen's (civ3/ui/diplomacy_form.cpp).
+            (0x00476A60, 0x00473C30, "mp_send_end_deals", 2, True),
+            (0x00526560, 0x0051C860, "message_list_append", 3, True),
+            (0x00521360, 0x00517B70, "diplomacy_form_ai_answer", 0, True),
+            (0x00525190, 0x0051B4F0, "diplomacy_form_ai_mood", 0, True),
+            (0x0042CE10, 0x0042B2A0, "advisor_say", 1, True),
+            (0x0051F990, 0x005161A0, "diplomacy_form_print_any_message", 2, True),
+            (0x0051AA50, 0x00510730, "diplomacy_form_print_ai_message", 2, True),
+            (0x0051F320, 0x005157E0, "diplomacy_form_print_message", 2, True),
+            (0x00518670, 0x0050E4A0, "diplomacy_form_print_tradable_item_name", 6, True),
+            (0x00613550, 0x005FE8A0, "surface_line_height", 0, True),
+            (0x00439B20, 0x00437F80, "player_would_trade_tech", 2, True),
+            (0x00520960, 0x00517150, "diplomacy_form_end_meeting", 0, True),
+            (0x00612920, 0x005FE1F0, "surface_wrap_text", 3, True),
+            (0x0051A9F0, 0x0050EA50, "surface_wrap_line", 2, True),
+            (0x0042CE80, 0x0042B310, "advisor_advice", 1, True),
+            (0x0042C4D0, 0x0042A9B0, "advisor_quip", 1, True),
+            (0x00429900, 0x00517B10, "script_line_skip", 1, True),
+            (0x00566040, 0x0055A130, "player_leader_possessive", 2, True),
+            (0x0050AD20, 0x005010E0, "player_third_of_relation_1", 1, True),
+            (0x0044AA20, 0x00448B00, "player_best_unit", 0, True),
+            (0x00502530, 0x004F8DC0, "culture_compare_text", 2, True),
+            (0x005BE5C0, 0x005AFCD0, "trade_net_resource_amount", 3, True),
+            (0x0042AD00, 0x004292F0, "domestic_advisor_advice", 1, True),
+            (0x0042B020, 0x004295F0, "trade_advisor_advice", 1, True),
+            (0x0042B3D0, 0x00429970, "military_advisor_advice", 1, True),
+            (0x0042BC80, 0x0042A200, "culture_advisor_advice", 1, True),
+            (0x0042BFA0, 0x0042A4F0, "science_advisor_advice", 1, True),
+            (0x0053FCA0, 0x005356B0, "foreign_advice_pending", 0, True),
+            (0x0053FC70, 0x00535680, "foreign_advice_arg", 0, True),
+            (0x0053F1E0, 0x00534CF0, "foreign_advice_text", 2, True),
+            (0x004A67B0, 0x0049FC70, "script_line_condition", 1, False),
+            (0x004A4700, 0x0049DCA0, "advisors_evaluate", 3, True),
+            (0x0063D770, 0x0061BCA0, "process_text_snippet", 2, False),
+            (0x0052C950, 0x00522890, "domestic_advisor_arrange", 0, True),
+            (0x00580F30, 0x005741C0, "military_advisor_arrange", 0, True),
+            (0x00584000, 0x00577120, "unit_rows_erase", 2, True),
+            (0x00537D10, 0x0052D870, "unit_row_construct", 1, True),
+            (0x00584960, 0x005778A0, "unit_row_reset", 0, True),
+            (0x005838A0, 0x005769D0, "unit_rows_resize", 2, True),
+            (0x004F9DC0, 0x0058AC80, "unit_row_destruct", 0, True),
+            (0x00640D60, 0x0061DF70, "check_box_reset", 0, True),
+            (0x006410A0, 0x0061E130, "check_box_set_text", 3, True),
+            (0x006413C0, 0x0061E360, "check_box_set_checked", 1, True),
+            (0x00627930, 0x0060CEB0, "scroll_bar_create", 7, True),
+            (0x00539E00, 0x0052FB40, "foreign_advisor_arrange", 0, True),
+            (0x005574B0, 0x0054C600, "unit_icon_index", 3, False),
+            # The diplomacy screen's opening (diplomacy_form_do_diplomacy):
+            # its popups, the leader's art, whom to meet and the network's
+            # calls.
+            (0x004A6BF0, 0x004A0090, "game_popup_construct", 0, True),
+            (0x00428AC0, 0x00427360, "game_popup_destruct", 0, True),
+            (0x004CFE30, 0x004C8220, "leader_art_load", 3, True),
+            (0x004D0020, 0x004C8400, "leader_art_start", 2, True),
+            (0x004D01B0, 0x004C8590, "leader_art_reset", 0, True),
+            (0x004D04A0, 0x004C8880, "leader_art_set_speed", 1, True),
+            (0x005180E0, 0x0050DF80, "diplomacy_form_choose_player", 1, True),
+            (0x0046C070, 0x00469880, "mp_pump", 0, True),
+            (0x00475360, 0x004726A0, "mp_send_audience", 2, True)]
 for _steam, _gog, _name, _n, _this in UI_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
     _pops = 4 * _n if _this else 0
@@ -3471,6 +3542,18 @@ GAME_STUBS["animator_place"] = Guest(6, ("push edx", "mov edx, dword ptr [esp+8]
                                      + ("mov dword ptr [edx], eax", "mov edx, dword ptr [esp+12]") + RESULT
                                      + ("mov dword ptr [edx], eax", "pop edx", "ret 24"), this=True, game=True,
                                      bytes=(4, 5))
+# The advisors' evaluation of a script's condition (advisors.cpp's
+# scripts) writes its two results, which the scripts' callers read.
+GAME_STUBS["advisors_evaluate"] = Guest(3, ("push edx", "mov edx, dword ptr [esp+12]") + RESULT
+                                        + ("mov dword ptr [edx], eax", "mov edx, dword ptr [esp+16]") + RESULT
+                                        + ("mov dword ptr [edx], eax", "pop edx") + RESULT + ("ret 12",),
+                                        this=True, game=True)
+# Whom the player meets: one of the first players, or none (-1).
+GAME_STUBS["diplomacy_form_choose_player"] = Guest(1, RESULT + ("and eax, 3", "dec eax", "ret 4"), this=True,
+                                                   game=True)
+# The text's wrapping, whose callers loop while it gives the rest: none.
+GAME_STUBS["surface_wrap_text"] = Guest(3, ("xor eax, eax", "ret 12"), this=True, game=True)
+GAME_STUBS["surface_wrap_line"] = Guest(2, ("xor eax, eax", "ret 8"), this=True, game=True)
 GAME_STUBS["animator_draw_effects"] = Guest(3, RESULT + ("ret 12",), this=True, game=True, bytes=(1, 2))
 GAME_STUBS["animator_draw_messages"] = Guest(4, RESULT + ("ret 16",), this=True, game=True, bytes=(1, 2))
 # The table's constructor (a member of the surface and of the popup), the
@@ -6172,9 +6255,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         deps = [copies[-f if f == va and f in stubs else f] for f in closure] + list(stub_of.values()) + \
             list(callbacks.values())
         # A stubbed function that calls itself (a war's allies' wars, a
-        # person's check of contact through the AI's) reaches its stub there,
+        # person's check of contact through the AI's), or a callee that calls
+        # it back (the diplomacy screen's AI meeting), reaches its stub there,
         # as its hand-written code's direct call does.
-        if va in stubs and va in copies and va in targets(prog.functions[va]):
+        if va in stubs and va in copies and any(va in targets(prog.functions[f]) for f in copied):
             deps.append(copies[va])
         has_x87 = any(infos[f][3] for f in copied)
         clears = any(ins.i.mnemonic in X87_CLEARS for b in prog.functions[va].blocks.values() for ins in b.insns)

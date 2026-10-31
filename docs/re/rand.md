@@ -107,13 +107,13 @@ locally in an online game, shows it most clearly.
 
 | Steam site | GOG site | Function (Steam / GOG) | Use |
 |---|---|---|---|
-| 0x00429c50, 0x00429cb3 | 0x004282f3, 0x0042835a | 0x00429960 / 0x00427fc0 | Foreign advisor's trade route advice (`DIPLOADVICE_TRADE_HAS_ROUTE*`) and a civilization |
-| 0x0042c4dd, 0x0042c4f5, 0x0042c67b | 0x0042a9bd, 0x0042a9d5, 0x0042ab53 | 0x0042c4d0 / 0x0042a9b0 | Advisors' rare quips: 1 in 500, which one (`r & 7`), a civilization (`r & 31`) |
+| 0x00429c50, 0x00429cb3 | 0x004282f3, 0x0042835a | 0x00429960 / 0x00427fc0 (`foreign_advisor_word`) | Foreign advisor's trade route advice (`DIPLOADVICE_TRADE_HAS_ROUTE*`) and a civilization |
+| 0x0042c4dd, 0x0042c4f5, 0x0042c67b | 0x0042a9bd, 0x0042a9d5, 0x0042ab53 | 0x0042c4d0 / 0x0042a9b0 (`advisor_quip`) | Advisors' rare quips: 1 in 500, which one (`r & 7`), a civilization (`r & 31`) |
 | 0x00504d1b, 0x00504ed2, 0x005050af | 0x004fb39b, 0x004fb552, 0x004fb72f | 0x00504cb0, 0x00504e20, 0x00504fe0 / 0x004fb330, 0x004fb4a0, 0x004fb660 | A civilization or city in the cultural advisor's texts |
 | 0x0052b22b, 0x0052b4ff | 0x0052121b, 0x005214ef | 0x0052b200, 0x0052b450 / 0x005211f0, 0x00521440 | A city in the domestic advisor's texts |
 | 0x005bdff3, 0x005be13b, 0x005be302 | 0x005af703, 0x005af84b, 0x005afa1b | 0x005bdf80, 0x005be0a0, 0x005be210 / 0x005af690, 0x005af7b0, 0x005af920 | A civilization or resource in the trade advisor's texts |
 | 0x0053f242, 0x0053f291 | 0x00534d52, 0x00534da1 | 0x0053f1e0 / 0x00534cf0 | Foreign advisor's `FA_*` texts: a civilization, then the variant (`r % 3`) |
-| 0x00510c4b | 0x00506e47 | 0x0050fd30 / 0x00505f40 (the diplomacy screen) | A third civilization an AI's greeting mentions |
+| 0x00510c4b | 0x00506e47 | 0x0050fd30 / 0x00505f40 (`diplomacy_form_do_diplomacy`, the diplomacy screen) | A third civilization an AI's greeting mentions |
 | 0x00544d98 | 0x0053aa78 | 0x00544d70 / 0x0053aa50 | One of a government's ruler titles |
 | 0x005a708c | 0x005995cc | 0x005a7060 / 0x005995a0 | One of an era's researcher names |
 | 0x0052d6f7 | 0x0052361b | 0x0052d140 / 0x00523080 | New era splash `ERA_SPLASH_` 1 or 2 |

@@ -153,7 +153,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_screen, map_view, scenario_list
+from . import advisors, city_screen, diplomacy_screen, map_view, scenario_list
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -229,6 +229,14 @@ GUESTS |= map_view.GUESTS
 KINDS |= city_screen.KINDS
 ORDER += city_screen.ORDER
 GUESTS |= city_screen.GUESTS
+# And the advisors' (advisors.py).
+KINDS |= advisors.KINDS
+ORDER += advisors.ORDER
+GUESTS |= advisors.GUESTS
+# And the diplomacy screen's (diplomacy_screen.py).
+KINDS |= diplomacy_screen.KINDS
+ORDER += diplomacy_screen.ORDER
+GUESTS |= diplomacy_screen.GUESTS
 # The kinds whose lists the name lists' copies are in.
 COPYING = {"popup-texts", "name-list", "list-box", "list-box-base"}
 
@@ -822,6 +830,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return map_view.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in city_screen.KINDS:
         return city_screen.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in advisors.KINDS:
+        return advisors.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in diplomacy_screen.KINDS:
+        return diplomacy_screen.value(rng, lay, st, base, edge, places, guests, ctx)
     if base == "main-screen":
         return main_screen(rng, lay, st, edge)
     if base == "main-screen-keys":

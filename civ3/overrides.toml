@@ -653,6 +653,85 @@ str_culture_count = { steam = 0x006a0fdc, gog = 0x00683fdc, size = 10 }
 # The RULE's border factor (0x11c, docs/re/bic.md), whose powers are the
 # cultures at which a city's borders grow.
 scenario_border_factor = { steam = 0x009e9b00, gog = 0x009c7300 }
+# What the text wrapping keeps between its lines [guess], which the
+# diplomacy screen clears before each.
+text_wrap_state = { steam = 0x00ccdb70, gog = 0x00cab2c0 }
+# The diplomacy screen's popups: a war that cannot be confirmed, one to
+# confirm, the AI's audience and its refusal.
+str_cant_confirm_war = { steam = 0x00746d04, gog = 0x00729d0c, size = 15 }
+str_confirm_war = { steam = 0x00746cf8, gog = 0x00729d00, size = 11 }
+str_confirm_diplomacy = { steam = 0x006a1b60, gog = 0x00684b6c, size = 17 }
+str_no_diplomacy = { steam = 0x00746cec, gog = 0x00729cf4, size = 12 }
+# A network game's diplomacy: busy [guess], and the request it sends for an
+# AI's audience (5 dwords).
+mp_diplomacy_busy = { steam = 0x0076743d, gog = 0x0074d09d, size = 1 }
+mp_diplomacy_request = { steam = 0x00767364, gog = 0x0074cfc4, size = 0x14 }
+# The lines of a network game's chat on the diplomacy screen [guess].
+chat_lines = { steam = 0x00b60584, gog = 0x00b3dd84 }
+# What the advisors say (advisor_say's and advisor_advice's object).
+advisor_words = { steam = 0x00764bb0, gog = 0x0074a810 }
+# The trade advisor's sections of Text\labels.txt.
+str_trade_advisor = { steam = 0x0074bba4, gog = 0x0072eb58, size = 14 }
+str_trade_advisor_buttons = { steam = 0x0074bb8c, gog = 0x0072eb40, size = 22 }
+str_soren_advisor = { steam = 0x0074b67c, gog = 0x0072e630, size = 14 }
+str_soren_advisor_buttons = { steam = 0x0074b664, gog = 0x0072e618, size = 22 }
+str_culture_advisor = { steam = 0x007468ec, gog = 0x007298f4, size = 16 }
+str_culture_advisor_buttons = { steam = 0x007468d4, gog = 0x007298dc, size = 24 }
+str_art_advisor_cityview_icon = { steam = 0x007468ac, gog = 0x007298b4, size = 38 }
+str_art_arrowdot = { steam = 0x00746890, gog = 0x00729898, size = 26 }
+str_art_cultureometer = { steam = 0x00746870, gog = 0x00729878, size = 31 }
+str_domestic_advisor = { steam = 0x007474d4, gog = 0x0072a4dc, size = 17 }
+str_art_domestic_plusminus = { steam = 0x007474b0, gog = 0x0072a4b8, size = 36 }
+str_art_domestic_button = { steam = 0x00747490, gog = 0x0072a498, size = 32 }
+str_art_military_nav = { steam = 0x00749e74, gog = 0x0072ce18, size = 29 }
+str_military_advisor = { steam = 0x00749e60, gog = 0x0072ce04, size = 17 }
+str_military_advisor_buttons = { steam = 0x00749e44, gog = 0x0072cde8, size = 25 }
+str_foreign_advisor = { steam = 0x00747dcc, gog = 0x0072add4, size = 16 }
+str_foreign_advisor_buttons = { steam = 0x00747db4, gog = 0x0072adbc, size = 24 }
+str_art_leader_highlight = { steam = 0x00747d90, gog = 0x0072ad98, size = 34 }
+# The pictures of the foreign advisor's button [guess: the advisors'], three
+# sprites.
+advisor_button_sprites = { steam = 0x00b615a8, gog = 0x00b3eda8, size = 0x84 }
+# The foreign advisor's words of its own [guess] (foreign_advice_*), the
+# script's section of its words on the player's rank, and the value of the
+# last of its conditions [guess].
+foreign_advice = { steam = 0x00a69180, gog = 0x00a46980 }
+str_foreign_advice_rank = { steam = 0x006a1644, gog = 0x00684644, size = 18 }
+advice_value = { steam = 0x009d4a58, gog = 0x009b22b0 }
+# The script's sections of the foreign advisor's words on the diplomacy
+# screen (DIPLOADVICE...).
+str_dipl_fear = { steam = 0x006a122c, gog = 0x0068422c, size = 16 }
+str_dipl_their_science_equal = { steam = 0x006a123c, gog = 0x0068423c, size = 36 }
+str_dipl_their_science_more = { steam = 0x006a1260, gog = 0x00684260, size = 35 }
+str_dipl_their_science_less = { steam = 0x006a1284, gog = 0x00684284, size = 35 }
+str_dipl_their_cultural = { steam = 0x006a12a8, gog = 0x006842a8, size = 25 }
+str_dipl_act_of_aggression = { steam = 0x006a12c4, gog = 0x006842c4, size = 27 }
+str_dipl_best_unit = { steam = 0x006a12e0, gog = 0x006842e0, size = 20 }
+str_dipl_cultural = { steam = 0x006a12f4, gog = 0x006842f4, size = 20 }
+str_dipl_science_equal = { steam = 0x006a1308, gog = 0x00684308, size = 31 }
+str_dipl_science_less = { steam = 0x006a1328, gog = 0x00684328, size = 30 }
+str_dipl_science_more = { steam = 0x006a1348, gog = 0x00684348, size = 30 }
+str_dipl_military_equal = { steam = 0x006a1368, gog = 0x00684368, size = 32 }
+str_dipl_military_less = { steam = 0x006a1388, gog = 0x00684388, size = 31 }
+str_dipl_military_more = { steam = 0x006a13a8, gog = 0x006843a8, size = 31 }
+str_dipl_trade_has_route_surplus = { steam = 0x006a13c8, gog = 0x006843c8, size = 36 }
+str_dipl_trade_has_route_them = { steam = 0x006a13ec, gog = 0x006843ec, size = 33 }
+str_dipl_trade_has_route = { steam = 0x006a1410, gog = 0x00684410, size = 28 }
+str_dipl_foreign_betrayal = { steam = 0x006a142c, gog = 0x0068442c, size = 28 }
+str_dipl_foreign_liar = { steam = 0x006a1448, gog = 0x00684448, size = 24 }
+str_dipl_foreign_have_not_met = { steam = 0x006a1460, gog = 0x00684460, size = 32 }
+# The resources each player has, by good [guess] (trade_net_resource_amount's
+# object).
+resources_by_player = { steam = 0x00cb85b0, gog = 0x00c95d58 }
+# The script's sections of the advisors' quips.
+str_quip_timesleep = { steam = 0x006a17ec, gog = 0x006847ec, size = 10 }
+str_quip_mysterious = { steam = 0x006a17e0, gog = 0x006847e0, size = 11 }
+str_quip_goodevil = { steam = 0x006a17d4, gog = 0x006847d4, size = 9 }
+str_quip_militarynuke = { steam = 0x006a17c4, gog = 0x006847c4, size = 13 }
+str_quip_disordernews = { steam = 0x006a17b4, gog = 0x006847b4, size = 13 }
+str_quip_carrot = { steam = 0x006a17ac, gog = 0x006847ac, size = 7 }
+str_quip_advisorangry = { steam = 0x006a179c, gog = 0x0068479c, size = 13 }
+str_quip_advisorranddef = { steam = 0x006a178c, gog = 0x0068478c, size = 15 }
 str_mouseoverleftright = { steam = 0x006a0ff0, gog = 0x00683ff0, size = 20 }
 # The city screen's art's and texts' names (civ3/ui/city_form.cpp).
 str_art_city_background = { steam = 0x006a0cec, gog = 0x00683cec, size = 31 }
@@ -1333,6 +1412,12 @@ players_unit_count = { steam = 0x00a75824, gog = 0x00a53024 }
 players_military_unit_count = { steam = 0x00a75828, gog = 0x00a53028 }
 players_unknown_15bc = { steam = 0x00a76c54, gog = 0x00a54454 }
 str_space = { steam = 0x006a0fd0, gog = 0x00683fd0, size = 2 }
+# "Text\diplomacy.txt", the AI's words on the diplomacy screen.
+str_diplomacy_file = { steam = 0x00746bec, gog = 0x00729bf4, size = 19 }
+# The names of its sections ("AIWILLRETURNHOME" to "AIFIRSTCONTACT"), which
+# hand-written code writes itself; Steam's original copies them from here,
+# GOG's from its code.
+str_ai_sections = { steam = 0x00746d60, gog = 0x00729d68, size = 0x423 }
 str_close_paren = { steam = 0x006a0fd4, gog = 0x00683fd4, size = 2 }
 str_open_paren = { steam = 0x006a0fd8, gog = 0x00683fd8, size = 2 }
 str_heap_shortage = { steam = 0x0068da6c, gog = 0x0072fe20, size = 33 }
@@ -10233,7 +10318,10 @@ recompiled = true
 [diplomacy_form_do_diplomacy]
 steam = 0x0050fd30
 gog = 0x00505f40
-recompiled = true
+args = ["ecx=diplomacy-form", "one-of:0xffffffff,0xffffffff,0,2,5,6,7,8,0x34,0x40", "one-of:0,1,2", "one-of:0xffffffff,1,2,3,1,2,3", "bool", "bool", "bool", "diplomacy-offers", "diplomacy-offers"]
+globals = { map = "map-world", text_labels = "label-table", "popup_vtable+0x170" = "callback:thiscall6", triple_node_vtable = "callback:thiscall1", screen_player = "one-of:0,1,2", multiplayer_state = "enum:7", mp_diplomacy_busy = "one-of:0,0,1", "game+0x64" = "one-of:0,1,0xffffffff", "game+0x68" = "one-of:0,0xffffffff,0x7", "game+0x24" = "one-of:0,0x400", "game+0x339" = "one-of:0,0,1", scenario_good_count = "one-of:0,1,4", scenario_goods = "short-names", scenario_tech_count = "one-of:0,3,10" }
+returns = "none"
+level = "native"
 
 # The victory conditions (civ3/game/victory.cpp, docs/re/players.md, "What
 # ends a game", #232), in a production phase's world: the check after each
@@ -16667,3 +16755,392 @@ args = ["ecx=city-form"]
 globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", text_labels = "label-table", jgl = "object:thiscall0@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_culture_count = "image", scenario_border_factor = "one-of:0,1,2,10", scenario_good_count = "one-of:0,1,4,12", scenario_goods = "short-names", game_setup_unknown_1a72 = "one-of:0,1", _pctype = "image:-2:0x202", __lookuptable = "image", __nullstring = "image:strings", screen_width = "one-of:1024,800", screen_height = "one-of:768,600" }
 returns = "none"
 level = "native"
+
+[diplomacy_form_print_ai_message]
+steam = 0x0051aa50
+gog = 0x00510730
+args = ["ecx=diplomacy-form", "one-of:0,1,2,3,7,0xb,0xc,0xd,0xe,0x14,0x15,0x1d,0x1f,0x22,0x24,0x2a,0x2b,0x2c,0x2d,0x34,0x40", "one-of:0,1,2,3,0xffffffff"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,0xc", str_diplomacy_file = "image", str_ai_sections = "image", str_space = "image", prefs_value = "prefs-text", scenario_civilizations = "diplomacy-civs", text_labels = "label-table", text_buffer = "text-buffer", scenario_unit_types = "pointer:0x400", "city_list+4" = "pointer-or-null:0x80", "city_list+0x10" = "one-of:0xffffffff,0,7,15" }
+returns = "none"
+level = "native"
+
+# The offers of a list as a parameter of the AI's words, joined by commas
+# and "and" [guess].
+[diplomacy_form_param_offers]
+steam = 0x00518d20
+gog = 0x0050ea80
+recompiled = true
+
+[diplomacy_form_print_message]
+steam = 0x0051f320
+gog = 0x005157e0
+recompiled = true
+
+[surface_wrap_text]
+steam = 0x00612920
+gog = 0x005fe1f0
+recompiled = true
+
+[diplomacy_form_set_their_message]
+steam = 0x0051f9b0
+gog = 0x005161c0
+args = ["ecx=diplomacy-form", "one-of:0,1,0x34,0x35,0x40", "int32", "one-of:0x1a8,0x100"]
+globals = { text_wrap_state = "image" }
+returns = "eax"
+level = "native"
+
+[mp_send_end_deals]
+steam = 0x00476a60
+gog = 0x00473c30
+recompiled = true
+
+[diplomacy_form_close]
+steam = 0x00517970
+gog = 0x0050d830
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2", multiplayer_state = "one-of:0,0,0,4", "game+0x64" = "one-of:0,1,0xffffffff", str_none = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_print_any_message]
+steam = 0x0051f990
+gog = 0x005161a0
+recompiled = true
+
+[surface_wrap_line]
+steam = 0x0051a9f0
+gog = 0x0050ea50
+recompiled = true
+
+[message_list_append]
+steam = 0x00526560
+gog = 0x0051c860
+recompiled = true
+
+[diplomacy_form_ai_answer]
+steam = 0x00521360
+gog = 0x00517b70
+recompiled = true
+
+[diplomacy_form_ai_mood]
+steam = 0x00525190
+gog = 0x0051b4f0
+recompiled = true
+
+[advisor_say]
+steam = 0x0042ce10
+gog = 0x0042b2a0
+recompiled = true
+
+[diplomacy_form_reset_our_message_choices]
+steam = 0x0051fa50
+gog = 0x00516260
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2", "game+0x64" = "one-of:0,1,0xffffffff", map_landmass_count = "one-of:0,1,3" }
+returns = "none"
+level = "native"
+
+[advisor_advice]
+steam = 0x0042ce80
+gog = 0x0042b310
+args = ["ecx=buffer:0x720", "one-of:0,1,2,3,3,3,4,5,6,7"]
+globals = { script_file = "image:strings", str_foreign_advice_rank = "image", prefs_value = "prefs-text" }
+returns = "none"
+level = "native"
+
+[trade_advisor_show]
+steam = 0x005bb1f0
+gog = 0x005ac900
+args = ["ecx=advisor-form"]
+globals = { labels_file = "image:strings", str_trade_advisor = "image", str_trade_advisor_buttons = "image" }
+returns = "al"
+level = "native"
+
+[science_advisor_show]
+steam = 0x005b0ef0
+gog = 0x005a2e40
+args = ["ecx=advisor-form"]
+globals = { labels_file = "image:strings", str_soren_advisor = "image", str_soren_advisor_buttons = "image", screen_player = "one-of:0,1,2", "game+0x68" = "one-of:0,0xffffffff,0x7,0x16" }
+returns = "al"
+level = "native"
+
+[culture_advisor_show]
+steam = 0x00503d70
+gog = 0x004fa4f0
+args = ["ecx=advisor-form"]
+globals = { labels_file = "image:strings", str_culture_advisor = "image", str_culture_advisor_buttons = "image", str_art_advisor_cityview_icon = "image", str_art_arrowdot = "image", str_art_cultureometer = "image", game_setup_unknown_1a72 = "one-of:0,1" }
+returns = "al"
+level = "native"
+
+[domestic_advisor_arrange]
+steam = 0x0052c950
+gog = 0x00522890
+recompiled = true
+
+[domestic_advisor_show]
+steam = 0x0052c500
+gog = 0x00522440
+args = ["ecx=advisor-form"]
+globals = { labels_file = "image:strings", str_domestic_advisor = "image", str_art_domestic_plusminus = "image", str_art_domestic_button = "image" }
+returns = "al"
+level = "native"
+
+[military_advisor_arrange]
+steam = 0x00580f30
+gog = 0x005741c0
+recompiled = true
+
+[unit_rows_erase]
+steam = 0x00584000
+gog = 0x00577120
+recompiled = true
+
+[unit_row_construct]
+steam = 0x00537d10
+gog = 0x0052d870
+recompiled = true
+
+[unit_row_reset]
+steam = 0x00584960
+gog = 0x005778a0
+recompiled = true
+
+[unit_rows_resize]
+steam = 0x005838a0
+gog = 0x005769d0
+recompiled = true
+
+[unit_row_destruct]
+steam = 0x004f9dc0
+gog = 0x0058ac80
+recompiled = true
+
+[military_advisor_show]
+steam = 0x0057ae00
+gog = 0x0056e420
+args = ["ecx=advisor-form"]
+globals = { labels_file = "image:strings", str_art_military_nav = "image", str_military_advisor = "image", str_military_advisor_buttons = "image", screen_player = "one-of:0,1,2", "game+0x68" = "one-of:0,0xffffffff,0x7,0x16", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "enum:7", scenario_unit_type_count = "one-of:0,1,4" }
+returns = "al"
+level = "native"
+
+[check_box_reset]
+steam = 0x00640d60
+gog = 0x0061df70
+recompiled = true
+
+[check_box_set_text]
+steam = 0x006410a0
+gog = 0x0061e130
+recompiled = true
+
+[check_box_set_checked]
+steam = 0x006413c0
+gog = 0x0061e360
+recompiled = true
+
+[scroll_bar_create]
+steam = 0x00627930
+gog = 0x0060ceb0
+recompiled = true
+
+[foreign_advisor_arrange]
+steam = 0x00539e00
+gog = 0x0052fb40
+recompiled = true
+
+[foreign_advisor_show]
+steam = 0x0053d6b0
+gog = 0x00533290
+args = ["ecx=advisor-form"]
+globals = { labels_file = "image:strings", str_foreign_advisor = "image", str_foreign_advisor_buttons = "image", str_art_leader_highlight = "image", str_none = "image", screen_player = "one-of:0,1,2", "game+0x68" = "one-of:0,0xffffffff,0x7,0x16" }
+returns = "al"
+level = "native"
+
+[script_line_skip]
+steam = 0x00429900
+gog = 0x00517b10
+recompiled = true
+
+[advisor_quip]
+steam = 0x0042c4d0
+gog = 0x0042a9b0
+args = ["ecx=buffer:0x720", "one-of:0,1,2,3,4,5"]
+# One state in 500 draws a quip.
+states = 25000
+globals = { script_file = "image:strings", prefs_value = "prefs-text", str_quip_timesleep = "image", str_quip_mysterious = "image", str_quip_goodevil = "image", str_quip_militarynuke = "image", str_quip_disordernews = "image", str_quip_carrot = "image", str_quip_advisorangry = "image", str_quip_advisorranddef = "image", screen_player = "one-of:0,1,2", "game+0x68" = "one-of:0,0xffffffff,0x7" }
+returns = "al"
+level = "native"
+
+[domestic_advisor_advice]
+steam = 0x0042ad00
+gog = 0x004292f0
+recompiled = true
+
+[trade_advisor_advice]
+steam = 0x0042b020
+gog = 0x004295f0
+recompiled = true
+
+[military_advisor_advice]
+steam = 0x0042b3d0
+gog = 0x00429970
+recompiled = true
+
+[culture_advisor_advice]
+steam = 0x0042bc80
+gog = 0x0042a200
+recompiled = true
+
+[science_advisor_advice]
+steam = 0x0042bfa0
+gog = 0x0042a4f0
+recompiled = true
+
+[foreign_advice_pending]
+steam = 0x0053fca0
+gog = 0x005356b0
+recompiled = true
+
+[foreign_advice_arg]
+steam = 0x0053fc70
+gog = 0x00535680
+recompiled = true
+
+[foreign_advice_text]
+steam = 0x0053f1e0
+gog = 0x00534cf0
+recompiled = true
+
+[script_line_condition]
+steam = 0x004a67b0
+gog = 0x0049fc70
+recompiled = true
+
+[advisors_evaluate]
+steam = 0x004a4700
+gog = 0x0049dca0
+recompiled = true
+
+[process_text_snippet]
+steam = 0x0063d770
+gog = 0x0061bca0
+recompiled = true
+
+[player_leader_possessive]
+steam = 0x00566040
+gog = 0x0055a130
+recompiled = true
+
+[player_best_unit]
+steam = 0x0044aa20
+gog = 0x00448b00
+recompiled = true
+
+[culture_compare_text]
+steam = 0x00502530
+gog = 0x004f8dc0
+recompiled = true
+
+[trade_net_resource_amount]
+steam = 0x005be5c0
+gog = 0x005afcd0
+recompiled = true
+
+[foreign_advisor_word]
+steam = 0x00429960
+gog = 0x00427fc0
+args = ["ecx=advisor-words", "buffer:0x100", "one-of:0,1,2,3,5"]
+globals = { script_file = "image:strings", prefs_value = "prefs-text", screen_player = "one-of:0,1,2", scenario_goods = "short-names", scenario_good_count = "one-of:0,1,4", str_dipl_fear = "image", str_dipl_their_science_equal = "image", str_dipl_their_science_more = "image", str_dipl_their_science_less = "image", str_dipl_their_cultural = "image", str_dipl_act_of_aggression = "image", str_dipl_best_unit = "image", str_dipl_cultural = "image", str_dipl_science_equal = "image", str_dipl_science_less = "image", str_dipl_science_more = "image", str_dipl_military_equal = "image", str_dipl_military_less = "image", str_dipl_military_more = "image", str_dipl_trade_has_route_surplus = "image", str_dipl_trade_has_route_them = "image", str_dipl_trade_has_route = "image", str_dipl_foreign_betrayal = "image", str_dipl_foreign_liar = "image", str_dipl_foreign_have_not_met = "image" }
+returns = "al"
+level = "native"
+
+[surface_line_height]
+steam = 0x00613550
+gog = 0x005fe8a0
+recompiled = true
+
+[diplomacy_form_print_tradable_item_name]
+steam = 0x00518670
+gog = 0x0050e4a0
+recompiled = true
+
+[diplomacy_form_draw_tradeable_items]
+steam = 0x00522380
+gog = 0x00518aa0
+args = ["ecx=diplomacy-form", "one-of:1,2"]
+globals = { screen_player = "one-of:0,1,2", multiplayer_state = "one-of:0,0,4", "game+0x64" = "one-of:0,1,0xffffffff", chat_lines = "one-of:0,2", text_labels = "label-table", jgl = "object:thiscall0@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+[player_would_trade_tech]
+steam = 0x00439b20
+gog = 0x00437f80
+recompiled = true
+
+[diplomacy_form_end_meeting]
+steam = 0x00520960
+gog = 0x00517150
+recompiled = true
+
+[diplomacy_form_assemble_tradable_items]
+steam = 0x00518f00
+gog = 0x0050ec10
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2", "game+0x64" = "one-of:0,1,0xffffffff", "game+0x68" = "one-of:0,0xffffffff,0x7", "game+0x24" = "one-of:0,0x400", "game+0x339" = "one-of:0,0,1", scenario_good_count = "one-of:0,1,4", scenario_goods = "short-names", scenario_tech_count = "one-of:0,3,10" }
+returns = "none"
+level = "native"
+
+[game_popup_construct]
+steam = 0x004a6bf0
+gog = 0x004a0090
+recompiled = true
+
+[game_popup_destruct]
+steam = 0x00428ac0
+gog = 0x00427360
+recompiled = true
+
+[player_has_treaty]
+steam = 0x005266b0
+gog = 0x0051c9a0
+recompiled = true
+
+[mp_send_audience]
+steam = 0x00475360
+gog = 0x004726a0
+recompiled = true
+
+[diplomacy_form_choose_player]
+steam = 0x005180e0
+gog = 0x0050df80
+recompiled = true
+
+[mp_pump]
+steam = 0x0046c070
+gog = 0x00469880
+recompiled = true
+
+[leader_art_load]
+steam = 0x004cfe30
+gog = 0x004c8220
+recompiled = true
+
+[leader_art_start]
+steam = 0x004d0020
+gog = 0x004c8400
+recompiled = true
+
+[leader_art_reset]
+steam = 0x004d01b0
+gog = 0x004c8590
+recompiled = true
+
+[leader_art_set_speed]
+steam = 0x004d04a0
+gog = 0x004c8880
+recompiled = true
+
+[diplomacy_form_idle]
+steam = 0x00525180
+gog = 0x0051b4e0
+recompiled = true
