@@ -213,7 +213,7 @@ mp_object = { steam = 0x00765300, gog = 0x0074af60, size = 0x7a26c }
 # bombard's messages go to; the screen's flag that a tile needs redrawing
 # [guess], and a byte set while the screen shows a battle's animation
 # [guess] (docs/re/combat.md, "Bombardment").
-main_screen = { steam = 0x00a1af00, gog = 0x009f8700 }
+main_screen = { steam = 0x00a1af00, gog = 0x009f8700, size = 0x2fad0 }
 message_log = { steam = 0x00a20350, gog = 0x009fdb50 }
 map_redraw = { steam = 0x00a4a9c4, gog = 0x00a281c4, size = 1 }
 # Bits of the main screen's map view [guess: what needs redrawing]: a
@@ -602,6 +602,35 @@ str_no_gold_to_upgrade_all = { steam = 0x0074643c, gog = 0x00729444, size = 23 }
 str_menu_main = { steam = 0x007497ac, gog = 0x0072c838, size = 10 }
 achievement_city_tries = { steam = 0x00cbecd4, gog = 0x00c9c474 }
 unit_icons = { steam = 0x00b649e0, gog = 0x00b421c4 }
+# The animator's (civ3/ui/animator.cpp): the main screen's list of tiles to
+# draw on the map's navigator [guess] and its flag, and the frames' count,
+# from 0 to 7.
+map_list = { steam = 0x00a4909c, gog = 0x00a2689c, size = 0xc }
+map_list_dirty = { steam = 0x00a490ad, gog = 0x00a268ad, size = 1 }
+animator_frames = { steam = 0x00a4abbc, gog = 0x00a283bc }
+# The map's art (civ3/ui/map_renderer.cpp): the terrain's, the rivers' and
+# the low terrain's tables of files, which lie apart by other distances in
+# the two releases, the names of the rest (Art\resources_shadows.pcx
+# first), and the fog's pixels.
+art_terrain_files = { steam = 0x006861c4, gog = 0x006690b0, size = 0x924 }
+art_river_files = { steam = 0x00686ae8, gog = 0x006699d8, size = 0x208 }
+art_low_terrain_files = { steam = 0x00686cf0, gog = 0x00669be0, size = 0x924 }
+art_names = { steam = 0x00745468, gog = 0x00728470, size = 0x4c0 }
+fog_pixels = { steam = 0x006a3460, gog = 0x00686468, size = 0xa2000 }
+# The screen's shake (civ3/ui/map_view.cpp): its x and y, and whether each
+# is to be turned back the next call.
+shake_x = { steam = 0x00a4abc0, gog = 0x00a283c0 }
+shake_y = { steam = 0x00a4abc4, gog = 0x00a283c4 }
+shake_x_back = { steam = 0x00a4abc8, gog = 0x00a283c8, size = 1 }
+shake_y_back = { steam = 0x00a4abc9, gog = 0x00a283c9, size = 1 }
+# The cities' boxes on the map (civ3/ui/map_view.cpp): the OpenGL renderer
+# that draws their frames (C3X's), the text between a turns' count and
+# what it counts, and the trade icons' sprites.
+opengl_renderer = { steam = 0x00a74e30, gog = 0x00a52634 }
+str_colon = { steam = 0x006a0fe8, gog = 0x00683fe8, size = 4 }
+harbour_icon = { steam = 0x00b61c00, gog = 0x00b3f380, size = 0x2c }
+airport_icon = { steam = 0x00b61bd0, gog = 0x00b3f354, size = 0x2c }
+barracks_icon = { steam = 0x00b61ba0, gog = 0x00b3f328, size = 0x2c }
 # What the main screen's keys read (civ3/ui/main_screen.cpp): whether the
 # chat console is open [guess], the menu bar, a key the menu bar took
 # already [guess], the keys' switch, the drag's two states on the menu bar
@@ -1799,10 +1828,12 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetVersion", "GetCommandLineA", "SetStdHandle", "GetACP", "GetOEMCP", "GetCPInfo",
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
-            "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA"]
+            "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
+            "QueryPerformanceCounter"]
 user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
-          "ReleaseCapture", "PostMessageA"]
+          "ReleaseCapture", "PostMessageA", "UnionRect"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
+gdi32 = ["StretchBlt"]
 ole32 = ["CoCreateGuid"]
 
 # Only GOG's exe imports these, for its time().
@@ -4593,7 +4624,9 @@ level = "native"
 [main_screen_unit_at]
 steam = 0x004ec6e0
 gog = 0x004e3e90
-recompiled = true
+args = ["ecx=main-screen-keys", "command-x", "command-y", "command-target"]
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", main_screen_unit = "command-target", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc" }
+level = "native"
 
 [main_screen_production_menu]
 steam = 0x004f0470
@@ -4929,7 +4962,19 @@ level = "native"
 [main_screen_tile_to_point]
 steam = 0x004ec360
 gog = 0x004e3b10
-recompiled = true
+args = ["ecx=main-screen", "map-x", "map-y", "buffer:4", "buffer:4"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[screen_shake]
+steam = 0x004f9740
+gog = 0x004f0660
+# StretchBlt's SRCCOPY, 0xcc0020, which is no address.
+constants = [0x00cc0020]
+globals = { "main_screen+0x278" = "object:thiscall0@0x28", focus_window = "object:thiscall0@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,200", screen_height = "one-of:768,100" }
+returns = "none"
+level = "native"
 
 [surface_set_style0]
 steam = 0x00611290
@@ -15987,3 +16032,291 @@ recompiled = true
 steam = 0x006233c0
 gog = 0x00609d60
 recompiled = true
+
+# The map's renderer (civ3/ui/map_renderer.cpp, docs/re/interface.md, "The
+# map's renderer"): its slots of a tile's layers and of the tiles, whose
+# GOG partners are the slots of GOG's vtable (0x0066a508).
+[map_renderer_draw_tile]
+steam = 0x00604540
+gog = 0x005f46e0
+args = ["ecx=map-renderer", "one-of:0,1,2,0xffffffff", "int32", "int32", "map-surface", "int32", "view-x", "view-y", "map-layers"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_tiles]
+steam = 0x004caa90
+gog = 0x004c3210
+args = ["ecx=map-renderer", "one-of:0,1,2,0xffffffff", "int32", "int32", "map-surface", "pointer-or-null:16", "around-x", "around-y", "map-layers"]
+globals = { map = "map-world", map_zoomed = "map-view", "main_screen+0x4e70" = "one-of:0,1,0xffffffff", "main_screen+0x4e74" = "one-of:2,5,9", "main_screen+0x4e78" = "one-of:0,1,0xffffffff", "main_screen+0x4e7c" = "one-of:2,5,9", "main_screen+0x4e98" = "one-of:0,3,0x41", "main_screen+0x4e9c" = "one-of:0,3,0x21" }
+returns = "none"
+level = "native"
+
+[map_renderer_load_images]
+steam = 0x004cd2c0
+gog = 0x004c5a10
+args = ["ecx=art-renderer"]
+globals = { map = "map-world", map_zoomed = "map-view", art_terrain_files = "image", art_river_files = "image", art_low_terrain_files = "image", art_names = "image", fog_pixels = "image", scenario_good_count = "one-of:0,1,4" }
+returns = "none"
+level = "native"
+
+# A surface's colour made transparent [guess] (index, alpha).
+[surface_set_transparent]
+steam = 0x006152f0
+gog = 0x005ffed0
+recompiled = true
+
+[map_renderer_draw_terrain]
+steam = 0x006047f0
+gog = 0x005f4990
+args = ["ecx=map-renderer", "view-x", "view-y", "map-surface", "int32", "int32", "int32"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_forests]
+steam = 0x00606120
+gog = 0x005f6370
+args = ["ecx=map-renderer", "view-x", "view-y", "map-surface", "int32", "int32"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_mountains]
+steam = 0x00604a40
+gog = 0x005f4be0
+args = ["ecx=map-renderer", "view-x", "view-y", "map-surface", "int32", "int32", "map-layers"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_irrigation]
+steam = 0x00605f50
+gog = 0x005f61a0
+args = ["ecx=map-renderer", "one-of:0,1,2,0xffffffff", "view-x", "view-y", "map-surface", "int32", "int32"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_rivers]
+steam = 0x00605230
+gog = 0x005f53d0
+args = ["ecx=map-renderer", "view-x", "view-y", "map-surface", "int32", "int32", "map-layers"]
+# The generator's seed's multiplier, 0x845fed, which is no address.
+constants = [0x00845fed]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_grid]
+steam = 0x004cce30
+gog = 0x004c5570
+args = ["ecx=map-renderer", "map-surface", "view-x", "view-y", "int32", "int32"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_range]
+steam = 0x004cd050
+gog = 0x004c57a0
+args = ["ecx=map-renderer", "map-surface", "view-x", "view-y", "int32", "int32"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+# The surface's clip to a rectangle (its jgl surface's slot 0x34, an error
+# without one) and its line of a colour (x0, y0, x1, y1, color).
+[surface_set_clip]
+steam = 0x00610710
+gog = 0x005fcab0
+recompiled = true
+
+[surface_draw_line]
+steam = 0x00615610
+gog = 0x006000d0
+recompiled = true
+
+# The animator's callees (civ3/ui/animator.cpp, docs/re/interface.md, "The
+# animator") [guess: what each does, by what it is passed].
+[map_renderer_draw_changed]
+steam = 0x004cc500
+gog = 0x004c4c50
+recompiled = true
+
+[map_renderer_draw_overlays]
+steam = 0x004cc7a0
+gog = 0x004c4ef0
+recompiled = true
+
+[map_list_flush]
+steam = 0x004f9df0
+gog = 0x004f0cd0
+recompiled = true
+
+[window_draw_cursor]
+steam = 0x00618870
+gog = 0x00602360
+recompiled = true
+
+[main_gui_animate]
+steam = 0x0055f220
+gog = 0x00553b40
+recompiled = true
+
+[main_screen_goto_path]
+steam = 0x004ecf60
+gog = 0x004e46c0
+recompiled = true
+
+[animator_queue_units]
+steam = 0x004f8b60
+gog = 0x004efb70
+recompiled = true
+
+[animations_step]
+steam = 0x004065d0
+gog = 0x00405fc0
+recompiled = true
+
+[rect_set]
+steam = 0x004f9540
+gog = 0x0048bdc0
+recompiled = true
+
+[animation_advance]
+steam = 0x00402ad0
+gog = 0x00402620
+recompiled = true
+
+[animator_place]
+steam = 0x004f9ca0
+gog = 0x004f0b90
+recompiled = true
+
+[volcano_offset]
+steam = 0x005e9b00
+gog = 0x005da590
+recompiled = true
+
+[animator_draw_animation]
+steam = 0x004f9360
+gog = 0x004f0320
+recompiled = true
+
+[animation_draw_extra]
+steam = 0x004035c0
+gog = 0x00403120
+recompiled = true
+
+[animator_draw_effects]
+steam = 0x004f99d0
+gog = 0x004f08f0
+recompiled = true
+
+[animator_draw_messages]
+steam = 0x004f9860
+gog = 0x004f0780
+recompiled = true
+
+[map_message_rect]
+steam = 0x004e0740
+gog = 0x004d7dc0
+recompiled = true
+
+[map_message_draw]
+steam = 0x004e06c0
+gog = 0x004d7d40
+recompiled = true
+
+[animator_end_message]
+steam = 0x004f95a0
+gog = 0x004f04f0
+recompiled = true
+
+[window_present]
+steam = 0x00618c40
+gog = 0x006025f0
+recompiled = true
+
+[animator_update]
+steam = 0x004f7be0
+gog = 0x004eec40
+args = ["ecx=animator"]
+# StretchBlt's SRCCOPY, 0xcc0020, which is no address.
+constants = [0x00cc0020]
+globals = { map = "map-world", map_zoomed = "map-view", turn_waiting = "one-of:0,1", "main_screen+0x4e98" = "one-of:0,1,2", "main_screen+0x4e9c" = "one-of:0,1,2", "main_screen+0x4ecc" = "one-of:0,1,0x12,0x7f00", "main_screen+0x4e80" = "one-of:0,1", focus_window = "object:thiscall0@0x28,thiscall0@0xc0", screen_player = "one-of:0,1,2", animator_frames = "one-of:0,3,7", "main_screen+0x278" = "object:thiscall0@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,200", screen_height = "one-of:768,100" }
+returns = "none"
+level = "native"
+
+[player_has_explored_tile]
+steam = 0x004f6e20
+gog = 0x004eded0
+recompiled = true
+
+[player_color]
+steam = 0x00566310
+gog = 0x0055a400
+recompiled = true
+
+[city_has_hud_icon]
+steam = 0x004c1230
+gog = 0x004b9bb0
+recompiled = true
+
+[city_draw_hud_icon]
+steam = 0x004c12e0
+gog = 0x004b9c60
+recompiled = true
+
+[city_has_barracks]
+steam = 0x004b50b0
+gog = 0x004ae0d0
+recompiled = true
+
+[surface_text_width]
+steam = 0x00612f50
+gog = 0x005fe560
+recompiled = true
+
+[surface_draw_text_in_rect]
+steam = 0x006142f0
+gog = 0x005ff1f0
+recompiled = true
+
+[surface_draw_frame]
+steam = 0x00616490
+gog = 0x006009f0
+recompiled = true
+
+[opengl_init]
+steam = 0x0064e220
+gog = 0x0062b1a0
+recompiled = true
+
+[opengl_set_opacity]
+steam = 0x0064e600
+gog = 0x0062b570
+recompiled = true
+
+[opengl_set_color]
+steam = 0x0064e560
+gog = 0x0062b490
+recompiled = true
+
+[opengl_set_line_width]
+steam = 0x0064e660
+gog = 0x0062b5b0
+recompiled = true
+
+[opengl_draw_line]
+steam = 0x0064e510
+gog = 0x0062b450
+recompiled = true
+
+[main_screen_draw_city_hud]
+steam = 0x004edeb0
+gog = 0x004e5580
+args = ["ecx=city-hud", "map-surface"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", screen_player = "one-of:0,1,2", jgl = "object:thiscall0@0xb4" }
+returns = "none"
+level = "native"

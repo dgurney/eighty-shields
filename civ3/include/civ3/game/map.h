@@ -393,6 +393,9 @@ struct Map : View<Map, MapLayout> {
 		add_continent_slot = 0x018,
 		// (): the list of landmasses emptied (map_clear_continents).
 		clear_continents_slot = 0x01c,
+		// () -> bool, in al: the map is shown zoomed out [guess], which
+		// halves a tile's size on the screen.
+		zoomed_slot = 0x028,
 		// (x, y) -> the tile at (x, y) by tile_unchecked, of tile_at's index
 		// but unchecked.
 		tile_xy_slot = 0x030,

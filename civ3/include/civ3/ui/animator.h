@@ -1,0 +1,75 @@
+// The animator (C3X's Animator; docs/re/interface.md, "The animator"): the
+// main screen's object at its 0x2e1b8 that moves the map's animations on
+// each frame and redraws what changed.
+#pragma once
+
+#include "civ3/native.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+struct AnimatorLayout {
+	static constexpr bool partial = true;
+
+	int64_t frequency;                 // 0x0000, QueryPerformanceCounter's
+	uint32_t timers[0x400];            // 0x0008, objects whose 0x20 below 0 is spent, `timer_count` of them [guess]
+	int32_t timer_count;               // 0x1008
+	uint8_t pad0[0x180c - 0x100c];
+	int32_t unknown_180c;              // 0x180c, above 0 keeps it running [guess: pending moves]
+	uint32_t messages[0x32];           // 0x1810, the map's messages being shown, `message_count` of them
+	int32_t message_count;             // 0x18d8
+	uint8_t animations[0x18ec - 0x18dc]; // 0x18dc, a vector of the animations (its data at 0x18e0)
+	uint8_t pad1[0x190c - 0x18ec];
+	uint8_t redraw;                    // 0x190c, the map to be drawn anew
+	uint8_t redraw_changed;            // 0x190d, the changed tiles to be drawn [guess]
+	uint8_t keep_cursor;               // 0x190e
+	uint8_t present_all;               // 0x190f, the whole screen to be shown
+	uint8_t pad2[0x1918 - 0x1910];
+	uint8_t running;                   // 0x1918
+	uint8_t shaking;                   // 0x1919, the screen shakes
+	uint8_t pad3[0x191c - 0x191a];
+	int32_t views[8];                  // 0x191c, the middle tile's places, and those a map's width or height back where the view wraps
+	uint8_t pad4[0x1ac4 - 0x193c];
+	int32_t dirty[4];                  // 0x1ac4, the rectangle drawn since the last frame
+	int32_t center_x;                  // 0x1ad4, the middle tile it last drew the map at
+	int32_t center_y;                  // 0x1ad8
+	uint8_t pad5[0x1ae0 - 0x1adc];
+	int64_t last;                      // 0x1ae0, the counter at the last frame
+	int64_t now;                       // 0x1ae8
+};
+static_assert(offsetof(AnimatorLayout, timers) == 0x8);
+static_assert(offsetof(AnimatorLayout, timer_count) == 0x1008);
+static_assert(offsetof(AnimatorLayout, unknown_180c) == 0x180c);
+static_assert(offsetof(AnimatorLayout, messages) == 0x1810);
+static_assert(offsetof(AnimatorLayout, message_count) == 0x18d8);
+static_assert(offsetof(AnimatorLayout, animations) == 0x18dc);
+static_assert(offsetof(AnimatorLayout, redraw) == 0x190c);
+static_assert(offsetof(AnimatorLayout, running) == 0x1918);
+static_assert(offsetof(AnimatorLayout, views) == 0x191c);
+static_assert(offsetof(AnimatorLayout, dirty) == 0x1ac4);
+static_assert(offsetof(AnimatorLayout, center_x) == 0x1ad4);
+static_assert(offsetof(AnimatorLayout, last) == 0x1ae0);
+static_assert(offsetof(AnimatorLayout, now) == 0x1ae8);
+
+struct Animator : View<Animator, AnimatorLayout> {
+	using View::View;
+	CIV3_FIELDS(frequency, timers, timer_count, unknown_180c, messages, message_count, animations, redraw,
+	            redraw_changed, keep_cursor, present_all, running, shaking, views, dirty, center_x, center_y, last,
+	            now)
+};
+
+namespace ui {
+
+// A frame of the animator (0x004f7be0 / 0x004eec40, C3X's Animator_update):
+// nothing while nothing runs; else the time since the last frame, the map
+// drawn anew where it moved or was asked to be, the cursor's state, the
+// spent timers dropped, each animation stepped and drawn where its tile
+// is, the map's messages drawn and ended in their time, the changed
+// rectangle shown (the screen shaking where it shakes), and the frame's
+// count, time and rectangle kept.
+void animator_update(rc::Cpu& c, Animator self);
+
+} // namespace ui
+} // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::ui::animator_update, animator_update);

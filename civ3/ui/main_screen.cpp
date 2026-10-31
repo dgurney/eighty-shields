@@ -21,7 +21,6 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(map_message_show);
-CIV3_RECOMPILED(main_screen_unit_at);
 CIV3_RECOMPILED(main_screen_production_menu);
 CIV3_RECOMPILED(unit_in_contact_with);
 CIV3_RECOMPILED(unit_can_move);
@@ -127,7 +126,6 @@ CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(_itoa);
 CIV3_RECOMPILED(sprite_from_surface);
 CIV3_RECOMPILED(sprite_draw);
-CIV3_RECOMPILED(main_screen_tile_to_point);
 CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(window_set_state);
 CIV3_RECOMPILED(font_get);
@@ -1143,7 +1141,7 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 		return;
 	}
 	const int32_t x = static_cast<int32_t>(rc::rd32(c.mem, tile_x)), y = static_cast<int32_t>(rc::rd32(c.mem, tile_y));
-	method_at(c, depth, civ3_main_screen_tile_to_point, globals::main_screen, {u32(x), u32(y), at_x, at_y});
+	direct_at<main_screen_tile_to_point>(c, depth, MainScreen(c, globals::main_screen), x, y, gaddr<int32_t>(at_x), gaddr<int32_t>(at_y));
 	const auto zoomed = [&] { return static_cast<uint8_t>(virtual_at(c, depth, globals::map, 0x28)) != 0; };
 	int32_t left = minus(static_cast<int32_t>(rc::rd32(c.mem, at_x)), (zoomed() ? 0x40 : 0x80) >> 1);
 	int32_t top = plus(static_cast<int32_t>(rc::rd32(c.mem, at_y)), 9 - ((zoomed() ? 0x20 : 0x40) >> 1));

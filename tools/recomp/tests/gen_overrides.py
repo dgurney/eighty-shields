@@ -647,6 +647,9 @@ WIDE_KINDS |= set(map_scenario.WORLDS)
 WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys", "main-screen-menu"}
 # The tile's info form, with the text labels' table.
 WIDE_KINDS |= {"tile-info"}
+# The map's renderer (0x3eb4 bytes), the cities' boxes' main screen and the
+# animator (map_view.py).
+WIDE_KINDS |= {"map-renderer", "art-renderer", "city-hud", "animator"}
 # The bombards' worlds, with the text labels' table of a bombard's messages.
 WIDE_KINDS |= set(bombard.FIRST)
 WIDE_ROOM = 0x40000
@@ -1104,6 +1107,12 @@ RESULT_EDGES = [0, 1, 10, 0xFFFF, M32, 0x80000000]
 # itself), and the hash of the texts of the context menu's items that its
 # stubs add, which memory compares.
 FONT, MENU_TEXT_HASH = DATA + 0xC0, DATA + 0xE8
+# The map's art's picture (map_view.py's art-renderer): the pixels its jgl
+# surface gives, and its width and height.
+ART_PIXELS, ART_SIZE = DATA + 0xB8, DATA + 0xBC
+# The address of the map_zoomed byte, which the map's zoom (map_view.py's
+# map-view, the map's slot 0x28, 0x005e0930) reads as the game's does.
+MAP_ZOOMED = DATA + 0xB4
 # The C runtime's per-thread data block (_tiddata) and rand's state in it.
 PTD_SIZE, HOLDRAND = 0x74, 0x14
 # The first states of a test with the thread go through: no data block yet,
@@ -1387,6 +1396,14 @@ IMPORT_STUBS = {
     "ReleaseCapture": Guest(0, RESULT + ("ret",)),
     # A message posted to a window: a key the advisors were left with.
     "PostMessageA": Guest(4, RESULT + ("ret 16",)),
+    # The screen's shake drawn on itself (screen_shake), the animator's
+    # changed rectangles joined, as far as memory shows the same on both
+    # sides, and its clock, two results as the LARGE_INTEGER.
+    "StretchBlt": Guest(11, RESULT + ("ret 44",)),
+    "UnionRect": Guest(3, RESULT + ("ret 12",)),
+    "QueryPerformanceCounter": Guest(1, ("push edx", "mov edx, dword ptr [esp+8]") + RESULT
+                                     + ("mov dword ptr [edx], eax",) + RESULT + ("mov dword ptr [edx+4], eax",
+                                                                                 "pop edx", "ret 4")),
     "GetTickCount": Guest(0, RESULT + ("ret",)),
     "CoCreateGuid": Guest(1, ("push edi", "mov edi, dword ptr [esp+8]")
                           + sum((RESULT + (f"mov dword ptr [edi+{4 * k}], eax",) for k in range(4)), ())
@@ -1529,8 +1546,16 @@ CALLBACKS = {
     "thiscall2": Guest(2, RESULT + ("ret 8",), this=True),
     "thiscall3": Guest(3, RESULT + ("ret 12",), this=True),
     "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
+    "thiscall5": Guest(5, RESULT + ("ret 20",), this=True),
     "thiscall6": Guest(6, RESULT + ("ret 24",), this=True),
+    "thiscall7": Guest(7, RESULT + ("ret 28",), this=True),
+    "thiscall8": Guest(8, RESULT + ("ret 32",), this=True),
     "thiscall10": Guest(10, RESULT + ("ret 40",), this=True),
+    # The map's art's picture's pixels and size (map_view.py's art-renderer).
+    "art_pixels": Guest(0, (f"mov eax, dword ptr [{ART_PIXELS:#x}]", "ret"), this=True),
+    "art_size": Guest(0, (f"mov eax, dword ptr [{ART_SIZE:#x}]", "ret"), this=True),
+    "map_zoom": Guest(0, ("push edx", f"mov edx, dword ptr [{MAP_ZOOMED:#x}]", "mov al, byte ptr [edx]", "pop edx",
+                          "ret"), this=True),
     # A slot that mostly succeeds (ui.py's popup-show, its slot 0x184,
     # whose error ends the showing): 0, but the queue's value when its
     # three low bits are 0.
@@ -3343,12 +3368,58 @@ UI_STUBS = [(0x00625040, 0x0060AD90, "control_construct", 0, True),
             (0x004F6200, 0x004ED2D0, "main_screen_group_move", 2, True),
             (0x005615C0, 0x005559E0, "main_gui_command_tooltip", 1, True),
             (0x00608910, 0x005F83E0, "sprite_draw_for_hud", 6, True),
+            # The map's drawing (civ3/ui/map_renderer.cpp, map_view.cpp and
+            # animator.cpp): the surfaces' lines, clips, styles and texts, the
+            # cities' boxes' colours, icons and OpenGL frames, and what the
+            # animator draws and steps.
+            (0x00610710, 0x005FCAB0, "surface_set_clip", 1, True),
+            (0x00615610, 0x006000D0, "surface_draw_line", 5, True),
+            (0x006152F0, 0x005FFED0, "surface_set_transparent", 2, True),
+            (0x00612F50, 0x005FE560, "surface_text_width", 1, True),
+            (0x006142F0, 0x005FF1F0, "surface_draw_text_in_rect", 3, True),
+            (0x00616490, 0x006009F0, "surface_draw_frame", 6, True),
+            (0x00566310, 0x0055A400, "player_color", 0, True),
+            (0x004C12E0, 0x004B9C60, "city_draw_hud_icon", 3, True),
+            (0x0064E220, 0x0062B1A0, "opengl_init", 1, True),
+            (0x0064E600, 0x0062B570, "opengl_set_opacity", 1, True),
+            (0x0064E560, 0x0062B490, "opengl_set_color", 1, True),
+            (0x0064E660, 0x0062B5B0, "opengl_set_line_width", 1, True),
+            (0x0064E510, 0x0062B450, "opengl_draw_line", 4, True),
+            (0x004CC500, 0x004C4C50, "map_renderer_draw_changed", 2, True),
+            (0x004CC7A0, 0x004C4EF0, "map_renderer_draw_overlays", 3, True),
+            (0x004F9DF0, 0x004F0CD0, "map_list_flush", 2, True),
+            (0x00618870, 0x00602360, "window_draw_cursor", 2, True),
+            (0x0055F220, 0x00553B40, "main_gui_animate", 0, True),
+            (0x004ECF60, 0x004E46C0, "main_screen_goto_path", 0, True),
+            (0x004F8B60, 0x004EFB70, "animator_queue_units", 1, True),
+            (0x004065D0, 0x00405FC0, "animations_step", 4, True),
+            (0x00402AD0, 0x00402620, "animation_advance", 2, True),
+            (0x004F9CA0, 0x004F0B90, "animator_place", 6, True),
+            (0x005E9B00, 0x005DA590, "volcano_offset", 2, True),
+            (0x004F9360, 0x004F0320, "animator_draw_animation", 4, True),
+            (0x004035C0, 0x00403120, "animation_draw_extra", 4, True),
+            (0x004F99D0, 0x004F08F0, "animator_draw_effects", 3, True),
+            (0x004F9860, 0x004F0780, "animator_draw_messages", 4, True),
+            (0x004E0740, 0x004D7DC0, "map_message_rect", 0, True),
+            (0x004E06C0, 0x004D7D40, "map_message_draw", 2, True),
+            (0x004F95A0, 0x004F04F0, "animator_end_message", 1, True),
+            (0x00618C40, 0x006025F0, "window_present", 1, True),
 
             (0x005574B0, 0x0054C600, "unit_icon_index", 3, False)]
 for _steam, _gog, _name, _n, _this in UI_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
     _pops = 4 * _n if _this else 0
     GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {_pops}" if _pops else "ret",), this=_this, game=True)
+# The animator's (animator.cpp): an animation's place on the screen into
+# its two outputs, two results, and the flags of where the view wraps,
+# which the callees read as bytes and the original passes from a register
+# whose upper bytes it leaves.
+GAME_STUBS["animator_place"] = Guest(6, ("push edx", "mov edx, dword ptr [esp+8]") + RESULT
+                                     + ("mov dword ptr [edx], eax", "mov edx, dword ptr [esp+12]") + RESULT
+                                     + ("mov dword ptr [edx], eax", "pop edx", "ret 24"), this=True, game=True,
+                                     bytes=(4, 5))
+GAME_STUBS["animator_draw_effects"] = Guest(3, RESULT + ("ret 12",), this=True, game=True, bytes=(1, 2))
+GAME_STUBS["animator_draw_messages"] = Guest(4, RESULT + ("ret 16",), this=True, game=True, bytes=(1, 2))
 # The table's constructor (a member of the surface and of the popup), the
 # pcx test's stub of it, which every test shares: it returns `this`.
 STUBS["steam"][0x0062AB40] = STUBS["gog"][0x0060EFF0] = "table_construct"
@@ -4666,7 +4737,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             for j, (_, k) in enumerate(args):
                 if k.base == base:
                     vals[j] = ui.value(rng, lay, st, base, picks[j], places,
-                                       {g: guests[g].entry for g, _ in k.guests}, ctx)
+                                       {g: guests[g].entry for g, _ in k.guests}
+                                       | {g: s.entry for g, s in guests.items() if g.startswith("copy:")}, ctx)
         # And the words of the map global that they set (ui.py's tile-info).
         if "map-words" in ctx:
             for j, (dest, k) in enumerate(args):
@@ -6018,7 +6090,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # and a resource's new site's (city_turn's phase-map), its vtable's
         # lookups.
         map_methods = [all_names[n] for n in territory.COPIED] \
-            if any(k.base in territory.COPYING or k.base in unit_move.FIRST or k.base == "phase-map" for _, k in args_) \
+            if any(k.base in territory.COPYING or k.base in unit_move.FIRST or k.base in ("phase-map", "map-view")
+                   for _, k in args_) \
             else []
         # And the map generation's map, its own and its tiles' methods.
         generation_methods = [all_names[n] for n in map_generation.COPIED] \

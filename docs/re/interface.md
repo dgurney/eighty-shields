@@ -901,11 +901,232 @@ and selected where it has moves left and is in no army, then the
 interface refreshed. Its two divisions trap on a zero divisor as the
 original's do.
 
+## The map
+
+### The map's renderer
+
+The renderer (C3X's Map_Renderer; `map_renderer.h`) is the global object
+`map_grid_object` (0x009e9da0 / 0x009c75a0) that draws the map a tile at a
+time, and a tile a layer at a time, through its vtable of 73 thiscall slots
+(0x00687614 / 0x0066a508; its base class's, 0x0068d900, has `_purecall`
+from slot 21 to 67). Both releases lay out the slots and the object alike.
+The fields its hand-written slots read: whether the grid is shown (0x2b8)
+and a mode's range around a tile (0x2bc, the range at 0x2d0 around 0x2d4,
+0x2d8), the two outlines' colours (0x2c0, 0x2c8), its flags (0x2dc), the
+map it draws (0x2e0, the game's), the offsets of its view where the screen
+wraps (0x3e9c, which the animator reads), the copies of the names of the
+art files it read last, and the resources' cells (0x3eac, their shadows'
+0x3eb0). Slots marked * are hand-written (`civ3/ui/map_renderer.cpp`); a
+tile's place on the surface is (px, py), and `layers` holds a bit per layer
+of slot 19.
+
+| slot | Steam | GOG | C3X's name | arguments |
+|---|---|---|---|---|
+| 0 (0x0) | 0x00415520 | 0x00414910 |  |  |
+| 1 (0x4) | 0x00415540 | 0x00414930 |  |  |
+| 2 (0x8) | 0x00415560 | 0x00414940 |  |  |
+| 3 (0xc) | 0x004cf6d0 | 0x004c7ac0 |  |  |
+| 4 (0x10) | 0x004cf6b0 | 0x005f9930 |  |  |
+| 5 (0x14) | 0x004ca9f0 | 0x004c3170 | Check dword 9AFD34 |  |
+| 6 (0x18) * | 0x006047f0 | 0x005f4990 | Draw Tile Terrain | (x, y, surface, px, py, neighbours) |
+| 7 (0x1c) | 0x00606f80 | 0x005f71e0 | Draw Tile City and Victory Point | (player, x, y, surface, px, py) |
+| 8 (0x20) * | 0x00606120 | 0x005f6370 | Draw Tile Forests Jungles Swamp | (x, y, surface, px, py) |
+| 9 (0x24) | 0x00606ef0 | 0x005f7150 | Draw Tile Resources | (player, x, y, surface, px, py) |
+| 10 (0x28) * | 0x00604a40 | 0x005f4be0 | Draw Tile Mountains Hills Volcano | (x, y, surface, px, py, layers) |
+| 11 (0x2c) * | 0x00605f50 | 0x005f61a0 | Draw Tile Irrigation | (player, x, y, surface, px, py) |
+| 12 (0x30) | 0x006068e0 | 0x005f6b20 | Draw Tile Buildings | (player, x, y, surface, px, py) |
+| 13 (0x34) | 0x00606c10 | 0x005f6e70 | Draw Tile Pollution | (player, x, y, surface, px, py) |
+| 14 (0x38) | 0x00606710 | 0x005f6950 | Draw Tile Railroads | (player, x, y, surface, px, py) |
+| 15 (0x3c) * | 0x00605230 | 0x005f53d0 | Draw Tile Rivers and Flood Plains | (x, y, surface, px, py, layers) |
+| 16 (0x40) | 0x00606550 | 0x005f6780 | Draw Tile Roads | (player, x, y, surface, px, py) |
+| 17 (0x44) | 0x00604f80 | 0x005f5110 | Draw Tile Territory | (x, y, surface, px, py) |
+| 18 (0x48) | 0x00605d20 | 0x005f5f80 | Draw Tile Tnt | (x, y, surface, px, py) |
+| 19 (0x4c) * | 0x00604540 | 0x005f46e0 | Draw Tile by XY and Flags | (player, px, py, surface, neighbours, x, y, layers) |
+| 20 (0x50) | 0x004caa20 | 0x004c31a0 | Draw Tiles |  |
+| 21 (0x54) * | 0x004caa90 | 0x004c3210 | Draw Tiles by Flags | (player, px, py, surface, rect, x, y, layers) |
+| 22 (0x58) | 0x004cbf80 | 0x004c46e0 | Draw Airfield |  |
+| 23 (0x5c) | 0x004cbee0 | 0x004c4640 | Draw Barbarian Camp |  |
+| 24 (0x60) | 0x004cb100 | 0x004c3880 | Draw Terrain Images | (art's high bits, art's low byte, surface, px, py, neighbours, landmark) |
+| 25 (0x64) | 0x004cb000 | 0x004c3780 | Draw City Image |  |
+| 26 (0x68) | 0x004cbf20 | 0x004c4680 | Draw Colony |  |
+| 27 (0x6c) | 0x004cb550 | 0x004c3cb0 | Draw Flood Plains | (sides, surface, px, py) |
+| 28 (0x70) | 0x004cb960 | 0x004c40c0 | Draw Forests Large | (kind, picture, surface, px, py, landmark) |
+| 29 (0x74) | 0x004cb9f0 | 0x004c4150 | Draw Forests Pines | (same) |
+| 30 (0x78) | 0x004cba80 | 0x004c41e0 | Draw Forests Small | (same) |
+| 31 (0x7c) | 0x004cbde0 | 0x004c4540 | Draw Fortress |  |
+| 32 (0x80) | 0x004cbe40 | 0x004c45a0 | Draw Barricade |  |
+| 33 (0x84) | 0x004cc360 | 0x004c4ac0 | Draw Resource |  |
+| 34 (0x88) | 0x004cbea0 | 0x004c4600 | Draw Goody Huts |  |
+| 35 (0x8c) * | 0x004cce30 | 0x004c5570 | Check Map Zoom | (surface, x, y, px, py) |
+| 36 (0x90) * | 0x004cd050 | 0x004c57a0 | Check Map Zoom | (surface, x, y, px, py) |
+| 37 (0x94) | 0x004cb350 | 0x004c3ab0 | Draw Hills | (kind, corners, surface, px, py, landmark) |
+| 38 (0x98) | 0x004cb900 | 0x004c4060 | Draw Irrigation | (base terrain, corners, surface, px, py) |
+| 39 (0x9c) | 0x004cbc00 | 0x004c4360 | Draw Grassland Jungles Large | (kind, picture, surface, px, py) |
+| 40 (0xa0) | 0x004cbc50 | 0x004c43b0 | Draw Grassland Jungles Small | (same) |
+| 41 (0xa4) | 0x004cbd20 | 0x004c4480 | Draw Mines |  |
+| 42 (0xa8) | 0x004cb2c0 | 0x004c3a20 | Draw Mountains | (kind, corners, surface, px, py, landmark) |
+| 43 (0xac) | 0x004cbb10 | 0x004c4270 | Draw Marsh Large | (kind, picture, surface, px, py) |
+| 44 (0xb0) | 0x004cbb60 | 0x004c42c0 | Draw Marsg Small | (same) |
+| 45 (0xb4) | 0x004cbbb0 | 0x004c4310 | Draw Volcano | (kind, corners, surface, px, py) |
+| 46 (0xb8) | 0x004cc140 | 0x004c48a0 | Draw Outpost |  |
+| 47 (0xbc) | 0x004cb280 | 0x004c39e0 | Draw Polar Icecaps | (picture, surface, px, py) |
+| 48 (0xc0) | 0x004cbd60 | 0x004c44c0 | Draw Pollution |  |
+| 49 (0xc4) | 0x004cbda0 | 0x004c4500 | Draw Craters |  |
+| 50 (0xc8) | 0x004cbce0 | 0x004c4440 | Draw Railroads |  |
+| 51 (0xcc) | 0x004cb590 | 0x004c3cf0 | Draw Rivers | (sides, picture, surface, px, py) |
+| 52 (0xd0) | 0x004cbca0 | 0x004c4400 | Draw Roads |  |
+| 53 (0xd4) | 0x004cc2b0 | 0x004c4a10 | Draw City Ruins |  |
+| 54 (0xd8) | 0x004cce20 | 0x004c5560 | null | (player, surface, x, y, px, py) |
+| 55 (0xdc) | 0x004cb3e0 | 0x004c3b40 | Draw Territory Border |  |
+| 56 (0xe0) | 0x004cce20 | 0x004c5560 | null | (player, surface, x, y, px, py) |
+| 57 (0xe4) | 0x004cc010 | 0x004c4770 | Draw Radar |  |
+| 58 (0xe8) | 0x004cb620 | 0x004c3d80 | Draw LM Terrain | (terrain, surface, px, py) |
+| 59 (0xec) | 0x004cb6e0 | 0x004c3e40 | Draw Tnt Row0 |  |
+| 60 (0xf0) | 0x004cb8b0 | 0x004c4010 | Draw Row1 |  |
+| 61 (0xf4) | 0x004cb810 | 0x004c3f70 | Draw Tnt Row2 |  |
+| 62 (0xf8) | 0x004cb780 | 0x004c3ee0 | Draw Tnt Row3 |  |
+| 63 (0xfc) | 0x004cb730 | 0x004c3e90 | Draw Tnt Row4 |  |
+| 64 (0x100) | 0x004cb860 | 0x004c3fc0 | Draw Tnt Row5 |  |
+| 65 (0x104) | 0x004cf6c0 | 0x004c7ab0 | null | (player, x, y, surface, px, py) |
+| 66 (0x108) | 0x004cc270 | 0x004c49d0 | Draw Victory Point |  |
+| 67 (0x10c) | 0x004cb5e0 | 0x004c3d40 |  |  |
+| 68 (0x110) | 0x004cb240 | 0x004c39a0 | Toggle Grid |  |
+| 69 (0x114) | 0x00604320 | 0x005f44b0 |  |  |
+| 70 (0x118) | 0x00604390 | 0x005f4520 | Draw Info Dialog Tile |  |
+| 71 (0x11c) | 0x004ca960 | 0x004c30e0 | Draw Tiles | (player, surface, 0) |
+| 72 (0x120) * | 0x004cd2c0 | 0x004c5a10 |  | () |
+
+Slot 19 (`map_renderer_draw_tile`) keeps the layers of the tile's parity
+(the first four for an odd x + y, the rest for an even one, odd_layers and
+even_layers [guess: the two halves of a tile's diamond]) and calls each
+layer's slot in a fixed order: the terrain (bit 1), the mountains (0x4010),
+irrigation (0x800), the rivers (0xe), the TNT (0x40), the forests (0x20), a
+landmark's terrain (0x60, slot 58, where the tile is a landmark), the
+territory (0x200), the roads and railroads (0x400), the buildings (0x80),
+pollution (0x8000), the resources (0x1000), the city (0x2000), slot 65
+(0x10000), and the units, the outlines and the fog (0x100).
+
+Slot 21 (`map_renderer_draw_tiles`) draws around a tile on the map, or
+under a rectangle of the main screen (`main_screen_tile_from_point` of its
+corners, the surface clipped to it), or the tiles the screen shows: each
+tile on the map, wrapped, by slot 19, with the neighbours it faces of the
+tile around (the bits of its sides [guess]), or those of its sides that the
+player has explored (all for no player, 0 and below; the even tiles their
+own). The corners of the tiles it walks are locals of its frame that the
+loop reads back on each step, so its calls go below the frame.
+
+Slot 6 draws the terrain's art of the tile below (slot 24, with whether the
+tile is a landmark) and, on a map that does not wrap north to south and has
+its flag 4, the polar caps on its two top and bottom rows (slot 47, a
+picture of eight by the game's generator seeded with the tile's index times
+21031 plus the map's seed). Slot 8 draws a forest, jungle or marsh: the
+generator seeded with the index times 1313 plus the seed, stepped four
+times, chooses its picture, small where a diagonal neighbour is coast or one
+of the two to the east and north is hills, a volcano or mountains, of a
+kind by the base terrain (plains 1, tundra 2, grassland, marsh and volcano
+0, and for the rest the original's py, which its frame holds where the
+variable is unset). Slot 10 draws mountains, hills and volcanoes with their
+corners joined to the high diagonal neighbours, but for a pattern of
+midpoints (the k-th neighbour's midpoint with the tile: for k 1 and 2, 3x -
+y divisible by 7, x + 2y by 5 or 7x + y by 11; else 3x - y or x - 2y by
+5), snow-capped mountains of kind 3, else by the forests and jungles around
+them, a draw breaking a tie. Slot 11 draws the irrigation the player sees,
+joined the same way. Slot 15 draws the rivers of the four neighbours on the
+sides that run into the tile and their flood plains (slot 27), then by
+`layers` (2 where nothing on the neighbours blocks them, 4 where something
+does) slot 51: a river's end (a single side) is its mouth where no
+neighbour is coast, else the picture is a draw of the generator seeded
+with the index of the tile above times 0x845fed plus the seed, 0 where
+there are flood plains. Its west neighbour's flood plain sets its flag
+again instead of the mask's bit 1, so that bit is never drawn, and its
+south neighbour's test of a city or high terrain is kept in the y
+parameter's slot. Slots 35 and 36 draw the grid's outline (where it is
+shown, or the achievements' byte outside a network game [guess]) and a
+mode's range's (where it is shown and the tile is within the range): a
+diamond of four lines of the zoom's size, the upper two by the game's map's
+zoom and the lower two by the renderer's.
+
+Slot 72 (`map_renderer_load_images`, C3X's Map_Renderer_load_images) reads
+the map's art: each file of the terrain's (its name in one of three tables
+of names, `art_terrain_files`, `art_river_files` and `art_low_terrain_files`,
+which lie apart by other distances in the two releases, or after
+`art_names`) that the scenario resolves to another path than the copy of
+its name the renderer kept, read with `pcx_read` into a surface on the
+frame and cut into sprites run by run; the fog's pixels are then the exe's
+own (`fog_pixels`, 0xa2000 bytes over the picture's), and the territory's
+first two colours transparent. One file's name is compared with one copy
+(0x2328) and kept in another (0x7bc, another file's), so both are read
+every time. Then the resources' and their shadows' cells (49 pixels, 50
+apart, as many as the shadows' picture holds) are made anew in arrays of
+the heap, the old ones deleted, where the scenario has goods.
+
+### The map's view
+
+`main_screen_tile_to_point(x, y, &sx, &sy)` (0x004ec360 / 0x004e3b10,
+C3X's Main_Screen_Form_tile_to_screen_coords): half a tile of the zoom a
+step from the first tile shown, the short way round on a map that wraps,
+less the middle tile's place within its half tile; the map's zoom is asked
+anew for each size. `main_screen_unit_at(x, y, except)` (0x004ec6e0 /
+0x004e3e90, C3X's Main_Screen_Form_find_visible_unit) gives the unit the
+screen shows on a tile: a moving or fighting one, or the selected one, at
+once; else of those its player sees (all with the debug bits' 8, which a
+network game clears with 0xc) the best defender of each class, by
+`fighter::prefer_defender` of its defence with its fortification's bonus
+and hit points, the sea's on water and the land's on land.
+`screen_shake()` (0x004f9740 / 0x004f0660) moves the main screen's picture
+and the window's by `rand() % 4 - 2` in x and y, through their DCs
+(StretchBlt), and back at the next call.
+
+`main_screen_draw_city_hud(surface)` (0x004edeb0 / 0x004e5580, C3X's
+Main_Screen_Form_draw_city_hud) draws the cities' boxes on the map, unless
+the advisors are shown, on the surface (the screen's own for none) with its
+clip reset and restored, the frames through the OpenGL renderer of C3X's
+(`opengl_renderer`). For each city of the list whose tile the screen's
+player has explored (all with the debug bits' 8) and that is on the
+screen, or in the map's first column: its name, with the civ's adjective
+in brackets by the preferences' 0x200000; for the player's own city (or
+with the debug bits' 8, which a network game clears with 0xc) the turns it
+takes to grow (from its food, surplus and the food each level takes, 9999
+shown as "--" where it has no surplus or needs an aqueduct or a hospital)
+and its production with the turns it takes. The box is the widest line's
+width and 0xc, rounded up to even, centred on the tile, its top 7/8 of a
+tile and 10 pixels below the tile's place:
+the name on black, a band and the production's box below it, the size's
+box of the owner's colour to the left and, where the city has a HUD icon,
+its icon's box to the right, framed by four lines; the governor's settings
+frame the production (0x10) and the size (1). The size is shadowed by the
+preferences' 0x2000000 and coloured by its growth: white while it grows,
+red where it starves, yellow where it stays. Above the box go the harbour's
+and airport's icons, and the barracks' for the screen's player's cities.
+Every coordinate asks the map's zoom anew, in the original's order, and the
+colours ask jgl whether it draws RGB565.
+
+### The animator
+
+The animator (C3X's Animator, `animator.h`) is the main screen's object at
+its 0x2e1b8. `animator_update()` (0x004f7be0 / 0x004eec40, C3X's
+Animator_update) runs a frame: the time since the last, in seconds by
+QueryPerformanceCounter and its frequency (an x87 division); nothing more
+while the turn does not wait, nothing asks for a redraw, no moves are
+pending and it is not running. Where the screen's middle tile moved or a
+redraw is asked for, it draws the map anew (the renderer's slot 71 and its
+overlays) at the middle tile and, where the view wraps, a map's width or
+height back; else the changed tiles where asked. It refreshes the
+interface and its map list, starts a battle and queues the units' moves on
+the first of eight frames or after drawing, sets the cursor by the mode
+(kept where the screen asks it to), animates the interface and the go-to
+path, drops the spent timers, steps the animations and draws each on its
+tile (moved with a volcano's eruption), then the effects and the map's
+messages, ending those whose time is up, and shows the changed rectangle
+(the whole screen after drawing, where asked or while it shakes), and keeps
+the frame's count, time and rectangle.
+
 ## Testing
 
 The `overrides` suite tests every function on both releases
 (`tools/recomp/tests/ui.py` makes the popups, menus, fonts, name lists, text
-fields, list boxes and windows;
+fields, list boxes and windows, and `map_view.py` the map's renderer,
+surfaces, the cities' boxes' screen and the animator;
 `gen_overrides.UI_STUBS` stubs what needs the rest of the process). The
 golden master's screen hashes (`tools/tests/golden.sh`, #240) check what the
 screens draw.

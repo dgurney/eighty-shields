@@ -124,13 +124,16 @@ struct SpriteLayout {
 
 	uint32_t vtable;                   // 0x00
 	uint32_t jgl_sprite;               // 0x04, JglSprite's slots below
+	uint8_t pad0[0x10 - 0x8];
+	int32_t unknown_10;                // 0x10, what the cities' trade icons move by on a zoomed-out map [guess: a margin]
 };
 static_assert(offsetof(SpriteLayout, jgl_sprite) == 0x04);
+static_assert(offsetof(SpriteLayout, unknown_10) == 0x10);
 static_assert(sizeof(SpriteLayout) <= 0x2c);
 
 struct Sprite : View<Sprite, SpriteLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, jgl_sprite)
+	CIV3_FIELDS(vtable, jgl_sprite, unknown_10)
 
 	// The size of one, as the players' caches have them in an array.
 	static constexpr uint32_t size = 0x2c;

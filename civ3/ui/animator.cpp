@@ -1,0 +1,242 @@
+// The animator (civ3/include/civ3/ui/animator.h, docs/re/interface.md, "The
+// animator"): its frame.
+
+#include "civ3/game/map.h"
+#include "civ3/override.h"
+#include "civ3/ui/animator.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/ui/map_renderer.h"
+
+#include <bit>
+
+CIV3_HAND_WRITTEN(memmove);
+CIV3_HAND_WRITTEN(window_refresh);
+CIV3_RECOMPILED(map_renderer_draw_changed);
+CIV3_RECOMPILED(map_renderer_draw_overlays);
+CIV3_RECOMPILED(map_list_flush);
+CIV3_RECOMPILED(window_set_state);
+CIV3_RECOMPILED(window_draw_cursor);
+CIV3_RECOMPILED(main_gui_animate);
+CIV3_RECOMPILED(main_screen_goto_path);
+CIV3_RECOMPILED(main_screen_mode_path);
+CIV3_RECOMPILED(animator_start_battle);
+CIV3_RECOMPILED(animator_queue_units);
+CIV3_RECOMPILED(animations_step);
+CIV3_RECOMPILED(rect_set);
+CIV3_RECOMPILED(int_vector_size);
+CIV3_RECOMPILED(animation_advance);
+CIV3_RECOMPILED(animator_place);
+CIV3_RECOMPILED(volcano_offset);
+CIV3_RECOMPILED(animator_draw_animation);
+CIV3_RECOMPILED(animation_draw_extra);
+CIV3_RECOMPILED(animator_draw_effects);
+CIV3_RECOMPILED(animator_draw_messages);
+CIV3_RECOMPILED(map_message_rect);
+CIV3_RECOMPILED(map_message_draw);
+CIV3_RECOMPILED(animator_end_message);
+CIV3_RECOMPILED(window_present);
+
+namespace civ3::ui {
+
+namespace {
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+// The map's form on the main screen (C3X's Units_Control, the screen's
+// 0x4ed8) and its surface, the screen's surface, and the interface.
+constexpr uint32_t map_form_at = 0x4ed8, gui_flags_at = 0x11238;
+
+// Its frame's locals that the original passes on, by their places below
+// the return address: the wrap flags as dwords of which the original
+// writes the low byte, the animations' place on the screen and their
+// offset's, the frame's changed rectangle and an animation's.
+constexpr uint32_t depth = 0x54, y_wrap_at = 0x40, offset_x_at = 0x38, offset_y_at = 0x3c, x_wrap_at = 0x34,
+                   place_x_at = 0x2c, place_y_at = 0x28, changed_at = 0x20, drawn_at = 0x10;
+
+} // namespace
+
+void animator_update(rc::Cpu& c, Animator self) {
+	const uint32_t frame = c.esp;
+	const MainScreen screen(c, globals::main_screen);
+	const uint32_t map_form = screen.addr + map_form_at, map_surface = map_form + Form::surface_at;
+	const uint32_t screen_surface = screen.addr + Form::surface_at;
+	const uint32_t gui = screen.addr + MainScreen::units_control_at;
+	import_at(c, depth, imports::QueryPerformanceCounter, {self.now().addr});
+	// The time since the last frame, in seconds, as a float, through the
+	// x87 as the original divides.
+	const int64_t delta = static_cast<int64_t>(static_cast<uint64_t>(self.now()) - static_cast<uint64_t>(self.last()));
+	rc::fpush(c, static_cast<double>(delta));
+	rc::fpush(c, static_cast<double>(self.frequency().get()));
+	rc::farith(c, 1, FST(0), '/', false);
+	rc::fpop(c);
+	const float elapsed = static_cast<float>(FST(0));
+	rc::fpop(c);
+	if (!Field<uint8_t>(c.mem, globals::turn_waiting) && !self.redraw() && self.unknown_180c() <= 0 && !self.running())
+		return;
+	bool drawn = false;
+	const Map map = the_map(c);
+	const MapRenderer renderer(c, globals::map_grid_object);
+	const auto zoomed = [&] { return static_cast<uint8_t>(virtual_at(c, depth, map.addr, Map::zoomed_slot)) != 0; };
+	// Whether the middle tile is past the map's end, where it wraps, by
+	// the renderer's offsets of its view.
+	const auto view = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, renderer.addr + 0x3e9c + 4 * k)); };
+	bool x_wrap = false, y_wrap = false;
+	if (map.wrap_flags() & Map::wraps_x) {
+		const int32_t cx = screen.center_x(), width = map.width();
+		x_wrap = cx > static_cast<int32_t>(u32((zoomed() ? 0x40 : 0x80) / 2) * u32(width) - u32(view(2)) + u32(view(0)));
+	}
+	rc::wr8(c.mem, frame - x_wrap_at, x_wrap);
+	if (map.wrap_flags() & Map::wraps_y) {
+		const int32_t cy = screen.center_y(), height = map.height();
+		y_wrap = cy > static_cast<int32_t>(u32((zoomed() ? 0x20 : 0x40) / 2) * u32(height) - u32(view(3)) + u32(view(1)));
+	}
+	rc::wr8(c.mem, frame - y_wrap_at, y_wrap);
+	const uint32_t window = rc::rd32(c.mem, globals::focus_window);
+	const uint32_t state = window ? virtual_at(c, depth, window, 0xc0) : 0xff;
+	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, frame - changed_at + 4 * k, 0);
+	const auto flush = [&] {
+		Field<uint32_t>(c.mem, gui + gui_flags_at) |= 1;
+		direct_at<window_refresh>(c, depth, Form(c, gui));
+		method_at(c, depth, civ3_map_list_flush, globals::map_list,
+		          {rc::rd32(c.mem, globals::map_list + 4), rc::rd32(c.mem, globals::map_list + 8)});
+	};
+	const int32_t player = Field<int32_t>(c.mem, globals::screen_player);
+	if (!self.redraw() && self.center_x() == screen.center_x() && self.center_y() == screen.center_y()) {
+		if (self.redraw_changed()) {
+			method_at(c, depth, civ3_map_renderer_draw_changed, renderer.addr, {u32(player), screen_surface});
+			flush();
+			self.redraw_changed() = 0;
+			Field<uint8_t>(c.mem, globals::map_list_dirty) = 0;
+			drawn = true;
+		}
+	} else {
+		method_at(c, depth, civ3_window_set_state, map_form, {state});
+		self.center_x() = screen.center_x();
+		self.center_y() = screen.center_y();
+		// The middle tile's places a map's width or height back, where the
+		// view wraps.
+		const int32_t cx = screen.center_x(), cy = screen.center_y();
+		const auto views = self.views();
+		// A place a map's width (a tile's width by the zoom) or height back.
+		const auto back_x = [&] { return static_cast<int32_t>(u32(cx) - u32((zoomed() ? 0x40 : 0x80) / 2) * u32(map.width())); };
+		const auto back_y = [&] { return static_cast<int32_t>(u32(cy) - u32((zoomed() ? 0x20 : 0x40) / 2) * u32(map.height())); };
+		views[0] = cx;
+		views[1] = cy;
+		if (x_wrap) {
+			if (y_wrap) {
+				views[3] = cy;
+				views[4] = cx;
+				views[2] = back_x();
+				views[5] = back_y();
+				views[6] = back_x();
+				views[7] = back_y();
+			} else {
+				views[2] = back_x();
+				views[3] = cy;
+			}
+		} else if (y_wrap) {
+			views[2] = cx;
+			views[3] = back_y();
+		}
+		virtual_at(c, depth, renderer.addr, MapRenderer::draw_screen, {u32(player), screen_surface, 0});
+		method_at(c, depth, civ3_map_renderer_draw_overlays, renderer.addr, {u32(player), screen_surface, 0});
+		flush();
+		self.redraw() = 0;
+		self.redraw_changed() = 0;
+		Field<uint8_t>(c.mem, globals::map_list_dirty) = 0;
+		drawn = true;
+	}
+	if (!Field<int32_t>(c.mem, globals::animator_frames) || drawn) {
+		method_at(c, depth, civ3_animator_start_battle, self.addr);
+		method_at(c, depth, civ3_animator_queue_units, self.addr, {self.animations().addr});
+	}
+	// The cursor's state by the mode, kept where the screen asks it to.
+	const int32_t mode = screen.mode();
+	if ((mode == 0 || mode == MainScreen::mode_7f00) && !self.keep_cursor()) {
+		method_at(c, depth, civ3_window_draw_cursor, map_form, {self.dirty().addr, state});
+	} else {
+		method_at(c, depth, civ3_window_set_state, map_form, {state});
+		self.keep_cursor() = 0;
+	}
+	method_at(c, depth, civ3_main_gui_animate, gui);
+	if (screen.mode() != 0 && screen.mode() != MainScreen::mode_7f00) {
+		if (screen.unknown_4e80() && (screen.mode() == 1 || screen.mode() == 0x12))
+			method_at(c, depth, civ3_main_screen_goto_path, screen.addr);
+		else
+			method_at(c, depth, civ3_main_screen_mode_path, screen.addr);
+	}
+	// The spent timers dropped, the rest moved up.
+	for (int32_t k = 0; k < self.timer_count(); ++k) {
+		const uint32_t at = self.timers().addr + 4 * u32(k);
+		const uint32_t t = rc::rd32(c.mem, at);
+		if (!t || static_cast<int32_t>(rc::rd32(c.mem, t + 0x20)) >= 0) continue;
+		if (k < self.timer_count() - 1)
+			call_at(c, depth, civ3_memmove, {at, at + 4, u32(self.timer_count() - k - 1) * 4});
+		self.timer_count() = self.timer_count() - 1;
+		--k;
+	}
+	method_at(c, depth, civ3_animations_step, globals::unit_art,
+	          {std::bit_cast<uint32_t>(elapsed), self.timers().addr, u32(self.timer_count()),
+	           self.animations().addr});
+	const uint32_t changed = frame - changed_at, one = frame - drawn_at;
+	call_at(c, depth, civ3_rect_set, {one, 0, 0, 0, 0});
+	const uint32_t x_flag = rc::rd32(c.mem, frame - x_wrap_at), y_flag = rc::rd32(c.mem, frame - y_wrap_at);
+	const uint32_t place_x = frame - place_x_at, place_y = frame - place_y_at;
+	const uint32_t at_x = frame - offset_x_at, at_y = frame - offset_y_at;
+	const auto count = [&] { return method_at(c, depth, civ3_int_vector_size, self.animations().addr); };
+	for (uint32_t k = 0; k < count(); ++k) {
+		const uint32_t a = rc::rd32(c.mem, rc::rd32(c.mem, self.animations().addr + 4) + 4 * k);
+		if (!rc::rd32(c.mem, a + 0xe4) || rc::rd32(c.mem, a + 0x24) == 6) continue;
+		const int32_t x = static_cast<int32_t>(rc::rd32(c.mem, a + 0x10)), y = static_cast<int32_t>(rc::rd32(c.mem, a + 0x14));
+		const Tile t = direct_at<map::tile_at>(c, depth, x, y);
+		method_at(c, depth, civ3_animation_advance, a, {0, 0xffffffff});
+		method_at(c, depth, civ3_animator_place, self.addr,
+		          {place_x, place_y, rc::rd32(c.mem, a + 0x10), rc::rd32(c.mem, a + 0x14), x_flag, y_flag});
+		rc::wr32(c.mem, at_x, rc::rd32(c.mem, place_x));
+		rc::wr32(c.mem, at_y, rc::rd32(c.mem, place_y));
+		// On a volcano (0x005e9ae0 / 0x005da570, inlined), moved with its
+		// eruption.
+		if (virtual_at(c, depth, t.addr, Tile::terrain_type) == Tile::volcano)
+			method_at(c, depth, civ3_volcano_offset, t.addr, {at_x, at_y});
+		method_at(c, depth, civ3_animator_draw_animation, self.addr, {a, one, rc::rd32(c.mem, at_x), rc::rd32(c.mem, at_y)});
+		if (rc::rd32(c.mem, a + 0x24) != 1 && rc::rd8(c.mem, a + 0x184))
+			method_at(c, depth, civ3_animation_draw_extra, a, {map_surface, rc::rd32(c.mem, at_x), rc::rd32(c.mem, at_y), 1});
+		import_at(c, depth, imports::UnionRect, {changed, changed, one});
+	}
+	method_at(c, depth, civ3_animator_draw_effects, self.addr, {changed, x_flag, y_flag});
+	method_at(c, depth, civ3_animator_draw_messages, self.addr, {changed, x_flag, y_flag, 1});
+	for (int32_t k = 0; k < self.message_count(); ++k) {
+		const uint32_t at = self.messages().addr + 4 * u32(k);
+		const uint32_t rect = method_at(c, depth, civ3_map_message_rect, rc::rd32(c.mem, at));
+		if (rc::rd8(c.mem, rc::rd32(c.mem, at) + 0x25)) {
+			import_at(c, depth, imports::UnionRect, {changed, changed, rect});
+			method_at(c, depth, civ3_map_message_draw, rc::rd32(c.mem, at), {map_surface, screen_surface});
+		}
+		const uint32_t m = rc::rd32(c.mem, at);
+		const uint32_t now = import_at(c, depth, imports::timeGetTime);
+		if (now - rc::rd32(c.mem, m + 0x168) > rc::rd32(c.mem, m + 0x16c))
+			method_at(c, depth, civ3_animator_end_message, self.addr, {m});
+	}
+	const uint32_t dirty = self.dirty().addr;
+	import_at(c, depth, imports::UnionRect, {dirty, dirty, changed});
+	if (drawn || self.present_all()) {
+		if (self.shaking()) direct_at<screen_shake>(c, depth);
+		method_at(c, depth, civ3_window_present, screen.addr, {0});
+		self.present_all() = 0;
+	} else if (self.shaking()) {
+		direct_at<screen_shake>(c, depth);
+		method_at(c, depth, civ3_window_present, screen.addr, {0});
+		self.present_all() = 0;
+	} else {
+		method_at(c, depth, civ3_window_present, map_form, {0});
+	}
+	Field<int32_t> frames(c.mem, globals::animator_frames);
+	frames = frames == 7 ? 0 : frames + 1;
+	self.last() = self.now();
+	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, dirty + 4 * k, rc::rd32(c.mem, changed + 4 * k));
+}
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(animator_update, civ3::ui::animator_update);

@@ -1,0 +1,818 @@
+// The map's renderer (civ3/include/civ3/ui/map_renderer.h,
+// docs/re/interface.md, "The map's renderer"): the slots that draw a tile's
+// layers and the tiles.
+
+#include "civ3/game/map.h"
+#include "civ3/game/player.h"
+#include "civ3/game/random.h"
+#include "civ3/crt/runtime.h"
+#include "civ3/engine/pcx.h"
+#include "civ3/game/paths.h"
+#include "civ3/game/tile.h"
+
+#include <bit>
+#include <cstring>
+#include <strings.h>
+#include "civ3/override.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/ui/map_renderer.h"
+
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_RECOMPILED(main_screen_tile_from_point);
+CIV3_RECOMPILED(surface_set_clip);
+CIV3_RECOMPILED(surface_draw_line);
+CIV3_RECOMPILED(map_distance_sum);
+CIV3_HAND_WRITTEN(surface_construct);
+CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(surface_release);
+CIV3_HAND_WRITTEN(pcx_read);
+CIV3_RECOMPILED(sprite_from_surface);
+CIV3_RECOMPILED(surface_set_transparent);
+
+namespace civ3::ui {
+
+namespace {
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+// The map's zoom (Map::zoomed_slot) and a tile's width and height on the
+// screen by it, halved where it is zoomed out.
+// With a depth, from below a frame whose locals the calls keep.
+bool zoomed(rc::Cpu& c, uint32_t map, uint32_t depth = 0) {
+	return static_cast<uint8_t>(virtual_at(c, depth, map, Map::zoomed_slot)) != 0;
+}
+int32_t tile_width(rc::Cpu& c, uint32_t map, uint32_t depth = 0) { return zoomed(c, map, depth) ? 0x40 : 0x80; }
+int32_t tile_height(rc::Cpu& c, uint32_t map, uint32_t depth = 0) { return zoomed(c, map, depth) ? 0x20 : 0x40; }
+int32_t tile_width(rc::Cpu& c, const Map& map, uint32_t depth = 0) { return tile_width(c, map.addr, depth); }
+int32_t tile_height(rc::Cpu& c, const Map& map, uint32_t depth = 0) { return tile_height(c, map.addr, depth); }
+
+// A coordinate wrapped where the map wraps that way, once.
+int32_t wrap(int32_t v, int32_t size, bool wraps) {
+	if (!wraps) return v;
+	if (v < 0) return v + size;
+	return v >= size ? v - size : v;
+}
+int32_t wrap_x(const Map& map, int32_t x) { return wrap(x, map.width(), map.wrap_flags() & Map::wraps_x); }
+int32_t wrap_y(const Map& map, int32_t y) { return wrap(y, map.height(), map.wrap_flags() & Map::wraps_y); }
+bool on_map(const Map& map, int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); }
+
+uint32_t tile_xy(rc::Cpu& c, const Map& map, int32_t x, int32_t y) {
+	return call_virtual(c, map.addr, Map::tile_xy_slot, {u32(x), u32(y)});
+}
+
+// Whether `player` has seen the tile at (x, y) of the game's map, by its
+// index as the original inlines tile_at's: the bit of the player's id (its
+// 0x1c, read as the original reads it) of the tile's 0x58; any tile for no
+// player (0 and below).
+bool seen(rc::Cpu& c, int32_t player, int32_t x, int32_t y, uint32_t depth) {
+	if (player <= 0) return true;
+	const Map map = the_map(c);
+	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
+	const Tile t = direct_at<map::tile>(c, depth, map, index);
+	return (rc::rd32(c.mem, t.addr + 0x58) & (1u << (civ3::player(c, u32(player)).id() & 31))) != 0;
+}
+
+// A diamond's four lines around the tile drawn at (px, py), as the
+// originals compute them: the zoom asked anew for each of the line's
+// sizes, of the game's map for the upper two and of the renderer's for the
+// lower two.
+void outline(rc::Cpu& c, MapRenderer self, uint32_t surface, int32_t px, int32_t py, uint32_t color) {
+	const auto line = [&](int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
+		method_at(c, 0, civ3_surface_draw_line, surface, {u32(x0), u32(y0), u32(x1), u32(y1), color});
+	};
+	const uint32_t game_map = globals::map, map = self.map().addr;
+	{
+		const int32_t w = tile_width(c, game_map), h = tile_height(c, game_map);
+		line(px, py + h / 2, px + w / 2, py);
+	}
+	{
+		const int32_t h = tile_height(c, game_map), w = tile_width(c, game_map), w2 = tile_width(c, game_map);
+		line(px + w2 / 2, py, px + w, py + h / 2);
+	}
+	{
+		const int32_t h = tile_height(c, map), w = tile_width(c, map), h2 = tile_height(c, map), w2 = tile_width(c, map);
+		line(px + w2 / 2, py + h2, px + w, py + h / 2);
+	}
+	{
+		const int32_t h = tile_height(c, map), w = tile_width(c, map), h2 = tile_height(c, map);
+		line(px, py + h2 / 2, px + w / 2, py + h);
+	}
+}
+
+} // namespace
+
+void map_renderer_draw_tile(rc::Cpu& c, MapRenderer self, int32_t player, int32_t px, int32_t py, uint32_t surface,
+                            uint32_t neighbours, int32_t x, int32_t y, uint32_t layers) {
+	layers &= (u32(x) + u32(y)) & 1 ? MapRenderer::odd_layers : MapRenderer::even_layers;
+	const auto slot = [&](uint32_t s, std::initializer_list<uint32_t> args) { call_virtual(c, self.addr, s, args); };
+	const uint32_t sx = u32(px), sy = u32(py), tx = u32(x), ty = u32(y), p = u32(player);
+	if (layers & 0x1) slot(MapRenderer::terrain, {tx, ty, surface, sx, sy, neighbours});
+	if (layers & 0x4010) slot(MapRenderer::mountains, {tx, ty, surface, sx, sy, layers});
+	if (layers & 0x800) slot(MapRenderer::irrigation, {p, tx, ty, surface, sx, sy});
+	if (layers & 0xe) slot(MapRenderer::rivers, {tx, ty, surface, sx, sy, layers});
+	if (layers & 0x40) slot(MapRenderer::tnt, {tx, ty, surface, sx, sy});
+	if (layers & 0x20) slot(MapRenderer::forests, {tx, ty, surface, sx, sy});
+	if (layers & 0x60) {
+		const uint32_t t = tile_xy(c, self.map(), x, y);
+		if (static_cast<uint8_t>(call_virtual(c, t, Tile::is_landmark)))
+			slot(MapRenderer::landmark_terrain, {call_virtual(c, t, Tile::terrain_type), surface, sx, sy});
+	}
+	if (layers & 0x200) slot(MapRenderer::territory, {tx, ty, surface, sx, sy});
+	if (layers & 0x400) {
+		slot(MapRenderer::roads, {p, tx, ty, surface, sx, sy});
+		slot(MapRenderer::railroads, {p, tx, ty, surface, sx, sy});
+	}
+	if (layers & 0x80) slot(MapRenderer::buildings, {p, tx, ty, surface, sx, sy});
+	if (layers & 0x8000) slot(MapRenderer::pollution, {p, tx, ty, surface, sx, sy});
+	if (layers & 0x1000) slot(MapRenderer::resources, {p, tx, ty, surface, sx, sy});
+	if (layers & 0x2000) slot(MapRenderer::city_and_victory, {p, tx, ty, surface, sx, sy});
+	if (layers & 0x10000) slot(MapRenderer::layer_10000, {p, tx, ty, surface, sx, sy});
+	if (layers & 0x100) {
+		slot(MapRenderer::units, {p, surface, tx, ty, sx, sy});
+		slot(MapRenderer::grid_outline, {surface, tx, ty, sx, sy});
+		slot(MapRenderer::range_outline, {surface, tx, ty, sx, sy});
+		slot(MapRenderer::fog, {p, surface, tx, ty, sx, sy});
+	}
+}
+
+void map_renderer_draw_tiles(rc::Cpu& c, MapRenderer self, int32_t player, int32_t px, int32_t py, uint32_t surface,
+                             gaddr<int32_t> rect, int32_t x, int32_t y, uint32_t layers) {
+	// The corners that the screen's tiles under the rectangle go into,
+	// where the original's frame has them: the first's x and y, the last's.
+	const uint32_t x0 = c.esp - 0xc, y0 = c.esp - 0x10, x1 = c.esp - 0x1c, y1 = c.esp - 0x14;
+	constexpr uint32_t depth = 0x30;
+	if (const uint32_t jgl = rc::rd32(c.mem, surface + 4)) virtual_at(c, depth, jgl, 0xc4);
+	const MainScreen screen(c, globals::main_screen);
+	const bool around = on_map(self.map(), x, y);
+	if (around) {
+		rc::wr32(c.mem, y1, u32(y + 1));
+		rc::wr32(c.mem, y0, u32(y - 1));
+		rc::wr32(c.mem, x0, u32(x - 1));
+		rc::wr32(c.mem, x1, u32(y == self.map().height() - 1 ? x + 2 : x + 1));
+	} else if (rect.addr) {
+		const auto at = [&](uint32_t k) { return rc::rd32(c.mem, rect.addr + 4 * k); };
+		method_at(c, depth, civ3_main_screen_tile_from_point, screen.addr, {at(0), at(1), x0, y0});
+		method_at(c, depth, civ3_main_screen_tile_from_point, screen.addr, {at(2), at(3), x1, y1});
+		method_at(c, depth, civ3_surface_set_clip, surface, {rect.addr});
+	} else {
+		rc::wr32(c.mem, y1, u32(screen.tile_y_max()));
+		rc::wr32(c.mem, y0, u32(screen.tile_y_min()));
+		rc::wr32(c.mem, x0, u32(screen.tile_x_min()));
+		rc::wr32(c.mem, x1, u32(screen.tile_x_max()));
+	}
+	const auto rd = [&](uint32_t a) { return static_cast<int32_t>(rc::rd32(c.mem, a)); };
+	for (int32_t ty = rd(y0); ty <= rd(y1); ++ty) {
+		for (int32_t tx = rd(x0); tx <= rd(x1); ++tx) {
+			const Map map = self.map();
+			if (!on_map(map, wrap_x(map, tx), wrap_y(map, ty))) continue;
+			uint32_t neighbours;
+			int32_t sx, sy;
+			if (around) {
+				// Which neighbour of (x, y) the tile is, as the bits of a
+				// tile's sides [guess].
+				neighbours = tx < x ? 4 : 0xf;
+				if (tx > x) neighbours &= 2;
+				if (ty < y) neighbours &= 8;
+				if (ty > y) neighbours &= 1;
+				const int32_t w = tile_width(c, map, depth);
+				sx = static_cast<int32_t>(u32(px) + u32(w / 2) * (u32(tx) - u32(x) - 1));
+				const int32_t h = tile_height(c, map, depth);
+				sy = static_cast<int32_t>(u32(py) + u32(h / 2) * (u32(ty) - u32(y) - 1));
+			} else {
+				const int32_t wx = wrap_x(map, tx), wy = wrap_y(map, ty);
+				if (u32(wx + wy) & 1) {
+					// The four neighbours on the tile's sides, each that the
+					// player has seen.
+					neighbours = 0;
+					for (int32_t k = 0; k < 4; ++k) {
+						const Map m = self.map();
+						const int32_t nx = wrap_x(m, tx + k / 2 - (k & 1)), ny = wrap_y(m, ty + (k + 1) / 2 - 1);
+						if (on_map(m, nx, ny)) neighbours |= u32(seen(c, player, nx, ny, depth)) << k;
+					}
+				} else {
+					neighbours = seen(c, player, wx, wy, depth);
+				}
+				const int32_t w = tile_width(c, map, depth), cx = screen.center_x(), cy = screen.center_y();
+				const int32_t w2 = tile_width(c, map, depth);
+				sx = static_cast<int32_t>((u32(tx) - u32(screen.tile_x_min()) - 1) * u32(w / 2) - u32(cx % (w2 / 2)));
+				const int32_t h = tile_height(c, map, depth), h2 = tile_height(c, map, depth);
+				sy = static_cast<int32_t>((u32(ty) - u32(screen.tile_y_min()) - 1) * u32(h / 2) - u32(cy % (h2 / 2)));
+			}
+			const Map m = self.map();
+			virtual_at(c, depth, self.addr, MapRenderer::tile,
+			           {u32(player), u32(sx), u32(sy), surface, neighbours, u32(wrap_x(m, tx)), u32(wrap_y(m, ty)), layers});
+		}
+	}
+}
+
+void map_renderer_draw_terrain(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
+                               int32_t py, uint32_t neighbours) {
+	// The generator of the polar caps' pictures, a local where the
+	// original's frame has it, 4 below the return address.
+	const Random rng(c, c.esp - 4);
+	const auto map = [&] { return self.map(); };
+	const int32_t below = wrap_y(map(), y + 1);
+	if (x >= 0 && x < map().width() && below >= 0 && below < map().height()) {
+		const uint32_t art = call_virtual(c, tile_xy(c, map(), x, wrap_y(map(), y + 1)), Tile::get_art);
+		const uint32_t landmark =
+		    static_cast<uint8_t>(call_virtual(c, tile_xy(c, map(), x, y), Tile::is_landmark));
+		call_virtual(c, self.addr, MapRenderer::terrain_images,
+		             {u32(static_cast<int32_t>(art) >> 8), art & 0xff, surface, u32(px), u32(py), neighbours, landmark});
+	}
+	// The polar caps, on a map that does not wrap north to south and has
+	// its flag 4: on its two top and two bottom rows, a picture of eight
+	// drawn by a generator seeded by the tile's index and the map's seed.
+	const uint32_t flags = map().wrap_flags();
+	if (flags & Map::wraps_y || !(flags & 4)) return;
+	const uint32_t index = (u32(map().width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+	rng.state() = index * 21031 + u32(map().seed());
+	const int32_t r = direct_at<random::draw>(c, 4, rng, 8u) & 0xffff;
+	if (y >= 0 && y < 2) {
+		const int32_t h = tile_height(c, map().addr), w = tile_width(c, map().addr);
+		call_virtual(c, self.addr, MapRenderer::polar_icecaps,
+		             {u32(r + (y == 1 ? 8 : 0)), surface, u32(px - w / 2), u32(py - h / 2)});
+		return;
+	}
+	const int32_t height = map().height();
+	if (y < height - 2 || y >= height) return;
+	const int32_t h = tile_height(c, map().addr), w = tile_width(c, map().addr);
+	call_virtual(c, self.addr, MapRenderer::polar_icecaps,
+	             {u32(r + 0x10 + (y == height - 2 ? 8 : 0)), surface, u32(px - w / 2), u32(py + h / 2)});
+}
+
+void map_renderer_draw_forests(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
+                               int32_t py) {
+	// The generator of the pictures, 0xc below the return address, where
+	// the original's frame has it; the calls go below the frame.
+	constexpr uint32_t depth = 0x20;
+	const Random rng(c, c.esp - 0xc);
+	const auto at = [&](int32_t tx, int32_t ty) {
+		return virtual_at(c, depth, self.map().addr, Map::tile_xy_slot, {u32(tx), u32(ty)});
+	};
+	const auto terrain = [&](uint32_t t) { return static_cast<int32_t>(virtual_at(c, depth, t, Tile::terrain_type)); };
+	const auto base = [&](uint32_t t) { return static_cast<int32_t>(virtual_at(c, depth, t, Tile::base_terrain)); };
+	const uint32_t t = at(x, y);
+	if (terrain(t) != Tile::forest && terrain(t) != Tile::jungle && terrain(t) != Tile::marsh) return;
+	{
+		const Map map = self.map();
+		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+		rng.state() = index * 1313 + u32(map.seed());
+	}
+	for (int k = 0; k < 4; ++k) direct_at<random::step>(c, depth, rng);
+	// The small pictures where a diagonal neighbour is coast, or one of the
+	// two to the east and the north is hills, a volcano or mountains.
+	bool small = false;
+	for (int32_t k = 0; k < 4; ++k) {
+		const Map map = self.map();
+		const int32_t nx = wrap_x(map, x + 1 - 2 * (k / 2)), ny = wrap_y(map, y - 1 + ((k + 1) & 2));
+		if (!on_map(map, nx, ny)) continue;
+		if (terrain(at(nx, ny)) == Tile::coast) small = true;
+		if ((k == 0 || k == 3) && (terrain(at(nx, ny)) == Tile::hills || terrain(at(nx, ny)) == Tile::volcano ||
+		                           terrain(at(nx, ny)) == Tile::mountains))
+			small = true;
+	}
+	// The pictures' kind by the base terrain: plains 1, tundra 2, grassland,
+	// marsh and volcano 0; desert and the rest the original's py, which its
+	// frame holds where the variable would be.
+	int32_t kind;
+	switch (base(t)) {
+	case Tile::plains: kind = 1; break;
+	case Tile::tundra: kind = 2; break;
+	case Tile::grassland: kind = 0; break;
+	case Tile::desert: kind = py; break;
+	default: kind = base(t) == Tile::volcano || base(t) == Tile::marsh ? 0 : py; break;
+	}
+	const auto draw = [&](uint32_t slot, uint32_t pictures, bool with_landmark) {
+		const uint32_t landmark = with_landmark ? static_cast<uint8_t>(virtual_at(c, depth, t, Tile::is_landmark)) : 0;
+		const auto picture = u32(direct_at<random::draw>(c, depth, rng, pictures) & 0xffff);
+		if (with_landmark)
+			virtual_at(c, depth, self.addr, slot, {u32(kind), picture, surface, u32(px), u32(py - 12), landmark});
+		else
+			virtual_at(c, depth, self.addr, slot, {u32(kind), picture, surface, u32(px), u32(py - 12)});
+	};
+	if (terrain(t) == Tile::forest) {
+		if (static_cast<uint8_t>(virtual_at(c, depth, t, Tile::is_pine_forest)))
+			draw(MapRenderer::forests_pines, 12, true);
+		else if (small)
+			draw(MapRenderer::forests_small, 10, true);
+		else
+			draw(MapRenderer::forests_large, 8, true);
+	} else if (terrain(t) == Tile::jungle) {
+		if (small)
+			draw(MapRenderer::jungles_small, 12, false);
+		else
+			draw(MapRenderer::jungles_large, 8, false);
+	} else if (terrain(t) == Tile::marsh) {
+		if (small)
+			draw(MapRenderer::marsh_small, 10, false);
+		else
+			draw(MapRenderer::marsh_large, 8, false);
+	}
+}
+
+namespace {
+
+// The midpoints' pattern that leaves some diagonal neighbours unjoined:
+// the k-th neighbour's midpoint with the tile, by k.
+bool unjoined(int32_t k, int32_t mx, int32_t my) {
+	if (k == 1 || k == 2) return (3 * mx - my) % 7 == 0 || (mx + 2 * my) % 5 == 0 || (7 * mx + my) % 11 == 0;
+	return (3 * mx - my) % 5 == 0 || (mx - 2 * my) % 5 == 0;
+}
+
+} // namespace
+
+void map_renderer_draw_mountains(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
+                                 int32_t py, uint32_t layers) {
+	// The generator and the corners, where the original's frame has them;
+	// the calls go below the frame.
+	constexpr uint32_t depth = 0x24;
+	const Random rng(c, c.esp - 0xc);
+	const auto at = [&](int32_t tx, int32_t ty) {
+		return virtual_at(c, depth, self.map().addr, Map::tile_xy_slot, {u32(tx), u32(ty)});
+	};
+	const auto terrain = [&](uint32_t t) { return static_cast<int32_t>(virtual_at(c, depth, t, Tile::terrain_type)); };
+	const auto high = [&](int32_t tx, int32_t ty) {
+		return terrain(at(tx, ty)) == Tile::mountains || terrain(at(tx, ty)) == Tile::hills ||
+		       terrain(at(tx, ty)) == Tile::volcano;
+	};
+	if (!high(x, y)) return;
+	// The corners joined to its high diagonal neighbours.
+	uint32_t corners = 0;
+	for (int32_t k = 0; k < 4; ++k) {
+		const Map map = self.map();
+		const int32_t nx = wrap_x(map, x + 2 * (k & 1) - 1), ny = wrap_y(map, y + 2 * (k / 2) - 1);
+		if (!on_map(map, nx, ny) || !high(nx, ny) || unjoined(k, (x + nx) / 2, (ny + y) / 2)) continue;
+		corners |= 1u << k;
+	}
+	// The pictures' kind: snow-capped mountains 3; else by the diagonal
+	// neighbours, 0 where one is other than forest, jungle or high, or none
+	// is forest or jungle, 1 for more forests, 2 for more jungles, and a
+	// draw of the generator seeded from the tile on a tie.
+	int32_t kind;
+	if (terrain(at(x, y)) == Tile::mountains &&
+	    static_cast<uint8_t>(virtual_at(c, depth, at(x, y), Tile::is_snowcapped))) {
+		kind = 3;
+	} else {
+		{
+			const Map map = self.map();
+			const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+			rng.state() = index * 121472 + u32(map.seed());
+		}
+		for (int k = 0; k < 4; ++k) direct_at<random::step>(c, depth, rng);
+		bool other = false;
+		int32_t forests = 0, jungles = 0;
+		for (int32_t k = 0; k < 4; ++k) {
+			const Map map = self.map();
+			const int32_t nx = wrap_x(map, x + 1 - 2 * (k / 2)), ny = wrap_y(map, y - 1 + ((k + 1) & 2));
+			if (!on_map(map, nx, ny)) continue;
+			const uint32_t t = at(nx, ny);
+			if (terrain(t) == Tile::forest)
+				++forests;
+			else if (terrain(t) == Tile::jungle)
+				++jungles;
+			else if (terrain(t) != Tile::hills && terrain(t) != Tile::volcano && terrain(t) != Tile::mountains)
+				other = true;
+		}
+		if (other || (!forests && !jungles))
+			kind = 0;
+		else if (forests > jungles)
+			kind = 1;
+		else if (forests < jungles)
+			kind = 2;
+		else
+			kind = (direct_at<random::draw>(c, depth, rng, 2u) & 0xffff) ? 2 : 1;
+	}
+	const uint32_t t = at(x, y);
+	// The picture raised by a part of a tile's height, less where zoomed out.
+	const auto draw = [&](uint32_t slot, int32_t raise, int32_t zoomed_raise) {
+		const int32_t up = zoomed(c, self.map().addr) ? zoomed_raise : raise;
+		const uint32_t landmark = static_cast<uint8_t>(virtual_at(c, depth, t, Tile::is_landmark));
+		virtual_at(c, depth, self.addr, slot, {u32(kind), corners, surface, u32(px), u32(py - up), landmark});
+	};
+	if (layers & 0x10 && terrain(t) == Tile::mountains) {
+		draw(MapRenderer::mountains_picture, 24, 12);
+	} else if (layers & 0x4000 && terrain(t) == Tile::hills) {
+		draw(MapRenderer::hills, 8, 4);
+	} else if (layers & 0x10 && terrain(t) == Tile::volcano) {
+		// The volcano keeps its corners in the tile [guess: for its smoke].
+		rc::wr32(c.mem, t + 0x38, corners);
+		const int32_t up = zoomed(c, self.map().addr) ? 12 : 24;
+		virtual_at(c, depth, self.addr, MapRenderer::volcano, {u32(kind), corners, surface, u32(px), u32(py - up)});
+	}
+}
+
+void map_renderer_draw_rivers(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
+                              int32_t py, uint32_t layers) {
+	// The generator, where the original's frame has it; the calls go below
+	// the frame.
+	constexpr uint32_t depth = 0x24;
+	const Random rng(c, c.esp - 8);
+	const auto at = [&](int32_t tx, int32_t ty) {
+		return virtual_at(c, depth, self.map().addr, Map::tile_xy_slot, {u32(tx), u32(ty)});
+	};
+	const auto ask = [&](uint32_t t, uint32_t slot) { return virtual_at(c, depth, t, slot); };
+	const auto ask0 = [&](uint32_t t, uint32_t slot) { return static_cast<uint8_t>(virtual_at(c, depth, t, slot, {0})) != 0; };
+	{
+		const Map map = self.map();
+		const uint32_t index = (u32(map.width() >> 1) * (u32(y) - 1) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+		rng.state() = index * 0x845fed + u32(map.seed());
+	}
+	for (int k = 0; k < 4; ++k) direct_at<random::step>(c, depth, rng);
+	int32_t variant = direct_at<random::draw>(c, depth, rng, 2u) & 0xffff;
+	// The rivers of the four neighbours on its sides that run into the
+	// tile, and of those the flood plains'; whether one has what a river
+	// runs under (`blocked` [guess]: a city, a building, an improvement of
+	// the tile's, a camp, a hut, or by some rivers mountains); whether one
+	// is coast; and the features' bits 24 to 27 of their sides.
+	uint32_t rivers = 0, floods = 0;
+	bool blocked = false, coast = false, features = false;
+	// What a river runs under on the neighbour (tx, ty).
+	const auto under = [&](int32_t tx, int32_t ty, bool second_barricade) {
+		bool b = ask0(at(tx, ty), Tile::has_airfield);
+		b |= ask0(at(tx, ty), Tile::has_radar);
+		b |= ask0(at(tx, ty), Tile::has_outpost);
+		b |= ask0(at(tx, ty), Tile::has_fortress);
+		b |= ask0(at(tx, ty), Tile::has_barricade);
+		b |= ask0(at(tx, ty), Tile::has_goody_hut);
+		b |= ask0(at(tx, ty), Tile::has_camp);
+		if (second_barricade) b |= ask0(at(tx, ty), Tile::has_barricade);
+		b |= ask(at(tx, ty), Tile::get_unknown_24) != 0;
+		return b;
+	};
+	const auto city_or_colony = [&](int32_t tx, int32_t ty) {
+		const bool city = direct_at<tile::has_city>(c, depth, Tile(c, at(tx, ty)));
+		return direct_at<tile::has_colony>(c, depth, Tile(c, at(tx, ty))) || city;
+	};
+	const auto high = [&](int32_t tx, int32_t ty) {
+		const auto t = static_cast<int32_t>(ask(at(tx, ty), Tile::terrain_type));
+		return t == Tile::mountains || t == Tile::volcano;
+	};
+	const auto river_bits = [&](int32_t tx, int32_t ty) { return static_cast<uint8_t>(ask(at(tx, ty), Tile::get_rivers)); };
+	const auto flood = [&](int32_t tx, int32_t ty) { return ask(at(tx, ty), Tile::terrain_type) == Tile::flood_plain; };
+	const auto coastal = [&](int32_t tx, int32_t ty) { return ask(at(tx, ty), Tile::base_terrain) == Tile::coast; };
+	const auto feature = [&](int32_t tx, int32_t ty, uint32_t bit) { return (ask(at(tx, ty), Tile::get_features) >> bit & 1) != 0; };
+	const Map map = self.map();
+	// North (x, y - 1).
+	if (int32_t tx = wrap_x(map, x), ty = wrap_y(map, y - 1); on_map(map, tx, ty)) {
+		const bool f = flood(tx, ty);
+		if (river_bits(tx, ty) & 0x08) {
+			rivers = 2;
+			if (f) floods = 2;
+		}
+		if (river_bits(tx, ty) & 0x20) {
+			rivers |= 1;
+			if (f) floods |= 1;
+		}
+		blocked = city_or_colony(tx, ty);
+		blocked |= under(tx, ty, true);
+		features = feature(tx, ty, 27);
+	}
+	// West (x - 1, y): its flood plain's bit 1 lost [the original sets its
+	// flag instead of the mask's bit].
+	if (int32_t tx = wrap_x(self.map(), x - 1), ty = wrap_y(self.map(), y); on_map(self.map(), tx, ty)) {
+		const bool f = flood(tx, ty);
+		if (river_bits(tx, ty) & 0x02) {
+			rivers |= 1;
+			blocked |= high(tx, ty);
+		}
+		if (river_bits(tx, ty) & 0x08) {
+			rivers |= 4;
+			if (f) floods |= 4;
+		}
+		blocked |= city_or_colony(tx, ty);
+		blocked |= under(tx, ty, false);
+		coast |= coastal(tx, ty);
+		features |= feature(tx, ty, 26);
+	}
+	// East (x + 1, y).
+	if (int32_t tx = wrap_x(self.map(), x + 1), ty = wrap_y(self.map(), y); on_map(self.map(), tx, ty)) {
+		const bool f = flood(tx, ty);
+		if (river_bits(tx, ty) & 0x20) {
+			rivers |= 8;
+			if (f) floods |= 8;
+		}
+		if (river_bits(tx, ty) & 0x80) {
+			rivers |= 2;
+			if (f) floods |= 2;
+			blocked |= high(tx, ty);
+		}
+		blocked |= city_or_colony(tx, ty);
+		blocked |= under(tx, ty, false);
+		coast |= coastal(tx, ty);
+		features |= feature(tx, ty, 25);
+	}
+	// South (x, y + 1).
+	if (int32_t tx = wrap_x(self.map(), x), ty = wrap_y(self.map(), y + 1); on_map(self.map(), tx, ty)) {
+		const bool f = flood(tx, ty);
+		if (river_bits(tx, ty) & 0x02) {
+			rivers |= 8;
+			if (f) floods |= 8;
+		}
+		if (river_bits(tx, ty) & 0x80) {
+			rivers |= 4;
+			if (f) floods |= 4;
+		}
+		// Mountains, a volcano (asked apart) or a city.
+		const bool here = ask(at(tx, ty), Tile::terrain_type) == Tile::mountains ||
+		                  ask(at(tx, ty), Tile::terrain_type) == Tile::volcano ||
+		                  direct_at<tile::has_city>(c, depth, Tile(c, at(tx, ty)));
+		blocked |= direct_at<tile::has_colony>(c, depth, Tile(c, at(tx, ty))) || here;
+		blocked |= under(tx, ty, false);
+		coast |= coastal(tx, ty);
+		features |= feature(tx, ty, 24);
+	}
+	if (floods) {
+		if (layers & 0x8) virtual_at(c, depth, self.addr, MapRenderer::flood_plains, {floods, surface, u32(px), u32(py)});
+		variant = 0;
+	}
+	// A river's end (one side only) is its mouth where no neighbour is coast.
+	const uint32_t picture = std::popcount(rivers) == 1 ? !coast : u32(variant);
+	if (!rivers && !features) return;
+	if ((layers & 0x2 && !blocked) || (layers & 0x4 && blocked))
+		virtual_at(c, depth, self.addr, MapRenderer::rivers_picture, {rivers, picture, surface, u32(px), u32(py)});
+}
+
+
+namespace {
+
+// The map's art (slot 72): each file of the terrain's, its name's place in
+// the exe (in one of its three tables of names, or after the names'
+// first, art_names, which the two releases lay out alike), the renderer's
+// copy of the name it last read, what more the file needs, and its runs of
+// sprites.
+enum class Special : uint8_t { none, fog, territory };
+enum class Files : uint8_t { terrain, rivers, low_terrain, names };
+struct Art {
+	Files files;
+	uint32_t name, loaded;
+	Special special;
+	uint32_t runs;
+	// Where the name read is kept, where not at `loaded`: the original
+	// keeps one file's at another's, so that both are read every time.
+	uint32_t kept = 0;
+};
+// A run of sprites cut from the picture, row by row: the first's place in
+// the renderer, its corner in the picture, their size, how many across and
+// down, and the step in the renderer from one to the next across and down.
+struct Run {
+	uint32_t sprite;
+	int32_t x, y, w, h, cols, rows;
+	uint32_t col_step, row_step;
+};
+constexpr Art arts[] = {
+	{Files::terrain, 0x0, 0x3570, Special::none, 1},
+	{Files::terrain, 0x104, 0x3674, Special::none, 1},
+	{Files::terrain, 0x208, 0x3778, Special::none, 1},
+	{Files::terrain, 0x30c, 0x387c, Special::none, 1},
+	{Files::terrain, 0x410, 0x3980, Special::none, 1},
+	{Files::terrain, 0x514, 0x3a84, Special::none, 1},
+	{Files::terrain, 0x618, 0x3b88, Special::none, 1},
+	{Files::terrain, 0x71c, 0x3c8c, Special::none, 1},
+	{Files::terrain, 0x820, 0x3d90, Special::none, 1},
+	{Files::low_terrain, 0x0, 0x1a04, Special::none, 1},
+	{Files::low_terrain, 0x104, 0x1b08, Special::none, 1},
+	{Files::low_terrain, 0x208, 0x1c0c, Special::none, 1},
+	{Files::low_terrain, 0x30c, 0x1d10, Special::none, 1},
+	{Files::low_terrain, 0x410, 0x1e14, Special::none, 1},
+	{Files::low_terrain, 0x514, 0x1f18, Special::none, 1},
+	{Files::low_terrain, 0x618, 0x201c, Special::none, 1},
+	{Files::low_terrain, 0x71c, 0x2120, Special::none, 1},
+	{Files::low_terrain, 0x820, 0x2224, Special::none, 1},
+	{Files::names, 0x4a4, 0x283c, Special::none, 1},
+	{Files::names, 0x48c, 0xbcc, Special::none, 1},
+	{Files::names, 0x46c, 0xcd0, Special::none, 1},
+	{Files::names, 0x450, 0xdd4, Special::none, 1},
+	{Files::names, 0x438, 0x16f8, Special::none, 1},
+	{Files::names, 0x41c, 0x6b8, Special::fog, 1},
+	{Files::names, 0x400, 0x5b4, Special::none, 1},
+	{Files::rivers, 0x0, 0x3368, Special::none, 1},
+	{Files::rivers, 0x104, 0x346c, Special::none, 1},
+	{Files::names, 0x3e4, 0x3160, Special::none, 1},
+	{Files::names, 0x3c0, 0xed8, Special::none, 1},
+	{Files::names, 0x39c, 0x10e0, Special::none, 1},
+	{Files::names, 0x380, 0xfdc, Special::none, 1},
+	{Files::names, 0x35c, 0x11e4, Special::none, 1},
+	{Files::names, 0x340, 0x242c, Special::none, 1},
+	{Files::names, 0x31c, 0x2530, Special::none, 1},
+	{Files::names, 0x2f8, 0x2634, Special::none, 1},
+	{Files::names, 0x2d8, 0x2738, Special::none, 1},
+	{Files::names, 0x2c0, 0x2328, Special::none, 3, 0x7bc},
+	{Files::names, 0x2a4, 0x17fc, Special::none, 1},
+	{Files::names, 0x288, 0x12e8, Special::none, 1},
+	{Files::names, 0x264, 0x13ec, Special::none, 1},
+	{Files::names, 0x240, 0x14f0, Special::none, 1},
+	{Files::names, 0x220, 0x15f4, Special::none, 1},
+	{Files::names, 0x208, 0x2c4c, Special::none, 1},
+	{Files::names, 0x1ec, 0x2b48, Special::none, 1},
+	{Files::names, 0x1d0, 0x2e54, Special::territory, 1},
+	{Files::names, 0x1b4, 0x1900, Special::none, 4},
+	{Files::names, 0x190, 0x7bc, Special::none, 6},
+	{Files::names, 0x170, 0x8c0, Special::none, 3},
+	{Files::names, 0x150, 0x9c4, Special::none, 3},
+	{Files::names, 0x12c, 0x3264, Special::none, 1},
+	{Files::names, 0x118, 0x2f58, Special::none, 3},
+	{Files::names, 0xfc, 0xac8, Special::none, 2},
+	{Files::names, 0xd8, 0x2d50, Special::none, 4},
+	{Files::names, 0xbc, 0x2940, Special::none, 1},
+	{Files::names, 0xa4, 0x2a44, Special::none, 1},
+	{Files::names, 0x7c, 0x3ac, Special::none, 3},
+	{Files::names, 0x4c, 0x4b0, Special::none, 3},
+	{Files::names, 0x30, 0x305c, Special::none, 1},
+};
+constexpr Run runs[] = {
+	{0x102d0, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x110bc, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x11ea8, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x12c94, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x13a80, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x1486c, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x15658, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x16444, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x17230, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x191a4, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x19f90, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x1ad7c, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x1bb68, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x1c954, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x1d740, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x1e52c, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x1f318, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x20104, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x4fe4, 0, 0, 128, 64, 8, 4, 0x2c, 0x160},
+	{0xfa90, 0, 0, 128, 72, 4, 4, 0x2c, 0xb0},
+	{0xfd50, 0, 0, 128, 72, 4, 4, 0x2c, 0xb0},
+	{0x10010, 0, 0, 128, 72, 4, 4, 0x2c, 0xb0},
+	{0x18ee4, 0, 0, 128, 72, 4, 4, 0x2c, 0xb0},
+	{0x41f8, 0, 0, 128, 64, 9, 9, 0x2c, 0x18c},
+	{0x3f38, 0, 0, 128, 64, 4, 4, 0x2c, 0xb0},
+	{0x1801c, 0, 0, 128, 64, 4, 4, 0x58, 0x160},
+	{0x18048, 0, 0, 128, 64, 4, 4, 0x58, 0x160},
+	{0xc154, 0, 0, 128, 64, 4, 1, 0x2c, 0x0},
+	{0xe120, 0, 0, 128, 64, 4, 4, 0x2c, 0xb0},
+	{0xe3e0, 0, 0, 128, 64, 4, 4, 0x2c, 0xb0},
+	{0xe6a0, 0, 0, 128, 64, 4, 4, 0x2c, 0xb0},
+	{0xe960, 0, 0, 128, 64, 4, 4, 0x2c, 0xb0},
+	{0xc6a8, 0, 0, 128, 88, 4, 4, 0x2c, 0xb0},
+	{0xc968, 0, 0, 128, 88, 4, 4, 0x2c, 0xb0},
+	{0xcc28, 0, 0, 128, 88, 4, 4, 0x2c, 0xb0},
+	{0xcee8, 0, 0, 128, 88, 4, 4, 0x2c, 0xb0},
+	{0xc338, 0, 0, 128, 88, 4, 3, 0x2c, 0xb0}, {0xc548, 512, 176, 128, 88, 1, 1, 0x0, 0x0}, {0xc574, 0, 264, 128, 88, 5, 1, 0x2c, 0x0},
+	{0x186fc, 0, 0, 128, 88, 4, 4, 0x2c, 0xb0},
+	{0xef90, 0, 0, 128, 88, 4, 4, 0x2c, 0xb0},
+	{0xf250, 0, 0, 128, 88, 4, 4, 0x2c, 0xb0},
+	{0xf510, 0, 0, 128, 88, 4, 4, 0x2c, 0xb0},
+	{0xf7d0, 0, 0, 128, 88, 4, 4, 0x2c, 0xb0},
+	{0x8424, 0, 0, 128, 64, 16, 16, 0x2c, 0x2c0},
+	{0x5564, 0, 0, 128, 64, 16, 17, 0x2c, 0x2c0},
+	{0x1859c, 0, 0, 128, 72, 2, 4, 0x2c, 0x58},
+	{0x189bc, 0, 0, 128, 88, 4, 3, 0x2c, 0xb0}, {0x18bcc, 512, 176, 128, 88, 2, 1, 0x2c, 0x0}, {0x18c24, 0, 264, 128, 88, 6, 2, 0x2c, 0xb0}, {0x18ddc, 0, 440, 128, 88, 6, 1, 0x2c, 0x0},
+	{0xec20, 0, 0, 128, 88, 4, 3, 0x2c, 0xb0}, {0xee30, 512, 176, 128, 88, 2, 1, 0x2c, 0x0}, {0xee88, 0, 264, 128, 88, 6, 1, 0x2c, 0x0}, {0xd1a8, 0, 352, 128, 88, 4, 2, 0x2c, 0xb0}, {0xd5c8, 0, 528, 128, 88, 5, 2, 0x2c, 0xdc}, {0xdaf0, 0, 704, 128, 88, 6, 2, 0x2c, 0x108},
+	{0xd308, 0, 352, 128, 88, 4, 2, 0x2c, 0xb0}, {0xd780, 0, 528, 128, 88, 5, 2, 0x2c, 0xdc}, {0xdd00, 0, 704, 128, 88, 6, 2, 0x2c, 0x108},
+	{0xd468, 0, 352, 128, 88, 4, 2, 0x2c, 0xb0}, {0xd938, 0, 528, 128, 88, 5, 2, 0x2c, 0xdc}, {0xdf10, 0, 704, 128, 88, 6, 2, 0x2c, 0x108},
+	{0xc204, 0, 0, 128, 64, 1, 7, 0x0, 0x2c},
+	{0xbf44, 0, 0, 128, 64, 3, 3, 0x2c, 0x84}, {0xbe3c, 0, 192, 128, 64, 3, 2, 0x2c, 0x294}, {0xbec0, 0, 320, 128, 64, 3, 1, 0x2c, 0x0},
+	{0xb2e4, 0, 0, 128, 64, 3, 2, 0x2c, 0x84}, {0xb3ec, 0, 128, 128, 64, 2, 1, 0x2c, 0x0},
+	{0xb184, 0, 0, 128, 64, 1, 4, 0x0, 0x2c}, {0xb0d4, 128, 0, 128, 64, 1, 4, 0x0, 0x2c}, {0x3eb4, 256, 0, 128, 64, 1, 2, 0x0, 0x2c}, {0xb234, 384, 0, 128, 64, 1, 4, 0x0, 0x2c},
+	{0xb54c, 0, 0, 128, 64, 5, 5, 0x2c, 0xdc},
+	{0xb998, 0, 0, 128, 64, 5, 5, 0x2c, 0xdc},
+	{0xb024, 0, 0, 128, 64, 2, 1, 0x2c, 0x0}, {0xb444, 0, 64, 128, 128, 3, 1, 0x2c, 0x0}, {0xbde4, 0, 192, 128, 128, 1, 1, 0x0, 0x0},
+	{0xb07c, 0, 0, 128, 64, 2, 1, 0x2c, 0x0}, {0xb4c8, 0, 64, 128, 128, 3, 1, 0x2c, 0x0}, {0xbe10, 0, 192, 128, 128, 1, 1, 0x0, 0x0},
+	{0x3f0c, 0, 0, 128, 64, 1, 1, 0x0, 0x0},
+};
+
+} // namespace
+
+void map_renderer_load_images(rc::Cpu& c, MapRenderer self) {
+	// The picture's surface, where the original's frame has it; the calls go
+	// below the frame.
+	constexpr uint32_t depth = 0x2ec;
+	const uint32_t surface = c.esp - 0x2c4;
+	method_at(c, depth, civ3_surface_construct, surface);
+	const auto read = [&](uint32_t path) { return method_at(c, depth, civ3_pcx_read, surface, {path, 0, 0, 0x100, 2}); };
+	const auto resolve = [&](uint32_t file) {
+		return direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(file), true).addr;
+	};
+	const auto cut = [&](uint32_t sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
+		method_at(c, depth, civ3_sprite_from_surface, sprite, {surface, u32(x), u32(y), u32(w), u32(h), 1, 1});
+	};
+	const Run* run = runs;
+	for (const Art& art : arts) {
+		const uint32_t base = art.files == Files::terrain ? globals::art_terrain_files
+		                    : art.files == Files::rivers ? globals::art_river_files
+		                    : art.files == Files::low_terrain ? globals::art_low_terrain_files : globals::art_names;
+		const uint32_t file = base + art.name;
+		const uint32_t path = resolve(file);
+		const uint32_t loaded = self.addr + art.loaded;
+		// A file the renderer has read last keeps its sprites.
+		if (!strcasecmp(ptr(c, path), ptr(c, loaded))) {
+			run += art.runs;
+			continue;
+		}
+		std::memmove(ptr(c, art.kept ? self.addr + art.kept : loaded), ptr(c, path), std::strlen(ptr(c, path)) + 1);
+		const uint32_t result = read(path);
+		if (art.special == Special::fog) {
+			// The fog's picture is the exe's own, copied over the file's
+			// pixels (0xa2000 bytes).
+			const uint32_t jgl = Surface(c, surface).jgl_surface();
+			const uint32_t pixels = jgl ? virtual_at(c, depth, jgl, 0x10) : result;
+			std::memmove(ptr(c, pixels), ptr(c, globals::fog_pixels), 0x28800 * 4);
+		} else if (art.special == Special::territory) {
+			// Its first two colours transparent [guess].
+			method_at(c, depth, civ3_surface_set_transparent, surface, {0, 0xff});
+			method_at(c, depth, civ3_surface_set_transparent, surface, {1, 0xff});
+		}
+		for (uint32_t k = 0; k < art.runs; ++k, ++run)
+			for (int32_t r = 0; r < run->rows; ++r)
+				for (int32_t col = 0; col < run->cols; ++col)
+					cut(self.addr + run->sprite + u32(r) * run->row_step + u32(col) * run->col_step, run->x + col * run->w,
+					    run->y + r * run->h, run->w, run->h);
+	}
+	// The resources' sprites anew, where the scenario has goods: cells of 49
+	// pixels a 50 apart, as many as the pictures hold, in arrays of the
+	// heap, the old ones deleted.
+	for (const uint32_t at : {self.addr + 0x3eac, self.addr + 0x3eb0}) {
+		if (const uint32_t old = rc::rd32(c.mem, at)) {
+			virtual_at(c, depth, old, 0, {3});
+			rc::wr32(c.mem, at, 0);
+		}
+	}
+	if (Field<int32_t>(c.mem, globals::scenario_good_count)) {
+		// The shadows take the resources' count of cells.
+		read(resolve(globals::art_names + 0x1c));
+		const uint32_t jgl = Surface(c, surface).jgl_surface();
+		const int32_t cols = static_cast<int32_t>(jgl ? virtual_at(c, depth, jgl, 0xd8) : 0) / 50;
+		const uint32_t jgl2 = Surface(c, surface).jgl_surface();
+		const int32_t rows = static_cast<int32_t>(jgl2 ? virtual_at(c, depth, jgl2, 0xdc) : 0) / 50;
+		const auto cells = [&](uint32_t at) {
+			if (!cols || !rows) return;
+			const uint32_t count = u32(cols) * u32(rows);
+			const uint32_t block = direct_at<crt::operator_new>(c, depth, count * 0x2c + 4).addr;
+			uint32_t sprites = 0;
+			if (block) {
+				rc::wr32(c.mem, block, count);
+				sprites = block + 4;
+				direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(sprites), 0x2cu,
+				                                               static_cast<int32_t>(count), entries::popup_13a8_construct,
+				                                               entries::popup_13a8_element_destruct);
+			}
+			rc::wr32(c.mem, at, sprites);
+			for (int32_t r = 0; r < rows; ++r)
+				for (int32_t col = 0; col < cols; ++col)
+					cut(rc::rd32(c.mem, at) + (u32(r) * u32(cols) + u32(col)) * 0x2c, 1 + 50 * col, 1 + 50 * r, 0x31, 0x31);
+		};
+		cells(self.addr + 0x3eac);
+		read(resolve(globals::art_names));
+		cells(self.addr + 0x3eb0);
+	}
+	method_at(c, depth, civ3_surface_release, surface);
+	method_at(c, depth, civ3_surface_destruct, surface);
+}
+
+void map_renderer_draw_irrigation(rc::Cpu& c, MapRenderer self, int32_t player, int32_t x, int32_t y, uint32_t surface,
+                                  int32_t px, int32_t py) {
+	const auto irrigated = [&](int32_t tx, int32_t ty) {
+		return static_cast<uint8_t>(call_virtual(c, tile_xy(c, self.map(), tx, ty), Tile::has_irrigation, {u32(player)})) != 0;
+	};
+	if (!irrigated(x, y)) return;
+	uint32_t corners = 0;
+	for (int32_t k = 0; k < 4; ++k) {
+		const Map map = self.map();
+		const int32_t nx = wrap_x(map, x + 2 * (k & 1) - 1), ny = wrap_y(map, y + 2 * (k / 2) - 1);
+		if (!on_map(map, nx, ny) || !irrigated(nx, ny)) continue;
+		if (unjoined(k, (nx + x) / 2, (ny + y) / 2)) continue;
+		corners |= 1u << k;
+	}
+	const uint32_t t = tile_xy(c, self.map(), x, y);
+	call_virtual(c, self.addr, MapRenderer::irrigation_picture,
+	             {call_virtual(c, t, Tile::base_terrain), corners, surface, u32(px), u32(py)});
+}
+
+void map_renderer_draw_grid(rc::Cpu& c, MapRenderer self, uint32_t surface, int32_t, int32_t, int32_t px,
+                            int32_t py) {
+	if (!self.grid() && (static_cast<uint8_t>(call(c, civ3_is_multiplayer)) || !Field<uint8_t>(c.mem, globals::achievements_on)))
+		return;
+	outline(c, self, surface, px, py, self.grid_color());
+}
+
+void map_renderer_draw_range(rc::Cpu& c, MapRenderer self, uint32_t surface, int32_t x, int32_t y, int32_t px,
+                             int32_t py) {
+	if (!self.range_shown()) return;
+	const int32_t range = self.range();
+	if (static_cast<int32_t>(call_method(c, civ3_map_distance_sum, globals::map,
+	                                     {u32(self.range_x()), u32(self.range_y()), u32(x), u32(y)})) > range)
+		return;
+	outline(c, self, surface, px, py, self.range_color());
+}
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(map_renderer_draw_tile, civ3::ui::map_renderer_draw_tile);
+CIV3_ADAPTER(map_renderer_draw_tiles, civ3::ui::map_renderer_draw_tiles);
+CIV3_ADAPTER(map_renderer_draw_terrain, civ3::ui::map_renderer_draw_terrain);
+CIV3_ADAPTER(map_renderer_draw_forests, civ3::ui::map_renderer_draw_forests);
+CIV3_ADAPTER(map_renderer_draw_mountains, civ3::ui::map_renderer_draw_mountains);
+CIV3_ADAPTER(map_renderer_draw_rivers, civ3::ui::map_renderer_draw_rivers);
+CIV3_ADAPTER(map_renderer_load_images, civ3::ui::map_renderer_load_images);
+CIV3_ADAPTER(map_renderer_draw_irrigation, civ3::ui::map_renderer_draw_irrigation);
+CIV3_ADAPTER(map_renderer_draw_grid, civ3::ui::map_renderer_draw_grid);
+CIV3_ADAPTER(map_renderer_draw_range, civ3::ui::map_renderer_draw_range);

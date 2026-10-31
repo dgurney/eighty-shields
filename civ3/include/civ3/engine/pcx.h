@@ -207,6 +207,7 @@ struct Surface : View<Surface, SurfaceLayout> {
 namespace jgl_object {
 inline constexpr uint32_t new_surface = 0x7c;
 inline constexpr uint32_t destroy_surface = 0x8c;
+inline constexpr uint32_t is_rgb565 = 0xb4;   // (): 1 where colours are RGB565, else RGB555
 } // namespace jgl_object
 
 // The vtable slots of jgl's surfaces (docs/re/jgl.md, 2.4) that the decoders
@@ -218,6 +219,9 @@ inline constexpr uint32_t bits8 = 0x18;       // (): the pixels, locked
 inline constexpr uint32_t pixel16 = 0x1c;     // (x, y), as pixel8
 inline constexpr uint32_t bits16 = 0x20;      // (), as bits8
 inline constexpr uint32_t unlock = 0x24;      // (1), after the caller has written them
+inline constexpr uint32_t tint = 0x48;        // (RECT or null, colour, percent): the pixels mixed with the colour
+inline constexpr uint32_t reset_clip = 0xc4;  // (): the clip its whole size
+inline constexpr uint32_t get_clip = 0xc8;    // (RECT): the clip copied out
 inline constexpr uint32_t clip = 0xcc;        // (): the clip RECT
 inline constexpr uint32_t pitch = 0xe0;       // (): in pixels
 inline constexpr uint32_t format = 0xe4;      // (): its pixel format, the bits at +0 and the colour format at +4

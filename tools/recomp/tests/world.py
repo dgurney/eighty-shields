@@ -186,7 +186,10 @@ TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "til
                     0x54: "tile_has_craters", 0x58: "tile_has_pollution_or_craters", 0x00: "tile_terrain_flags",
                     # And what the workers' automation asks (ai_workers.cpp).
                     0x44: "tile_has_irrigation", 0x48: "tile_has_mine", 0x60: "tile_has_river",
-                    0x6C: "tile_has_feature_16", 0x20: "tile_is_chokepoint"}
+                    0x6C: "tile_has_feature_16", 0x20: "tile_is_chokepoint",
+                    # And what the map's renderer draws by (map_renderer.cpp).
+                    0x30: "tile_is_pine_forest", 0x74: "tile_is_snowcapped", 0x90: "tile_get_unknown_24",
+                    0xA4: "tile_get_art"}
 TILE_OVERLAYS_SLOT = 0xA8
 # has_building, city_owner and building_owner: gen_overrides' guests
 # tile_has_building_guest, tile_city_owner_guest and tile_building_owner_guest.

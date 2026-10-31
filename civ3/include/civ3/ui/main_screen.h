@@ -117,7 +117,10 @@ struct MainScreenLayout {
 	int32_t debug_type;                // 0x4ea4
 	int32_t debug_experience;          // 0x4ea8
 	int32_t mode_city;                 // 0x4eac, the city that modes 20 and 21 are of
-	uint8_t pad5b[0x4ec0 - 0x4eb0];
+	uint32_t city_font;                // 0x4eb0, the cities' boxes' on the map
+	uint8_t pad5b[0x4eb8 - 0x4eb4];
+	uint32_t map_font;                 // 0x4eb8, the surface's after the boxes [guess: the map's]
+	uint8_t pad5c[0x4ec0 - 0x4ebc];
 	uint8_t completed_unit_cycle;      // 0x4ec0, set where the cycle went round
 	uint8_t pad6[0x4ec8 - 0x4ec1];
 	int32_t unknown_4ec8;              // 0x4ec8, 0 as it centres on a unit off the screen
@@ -181,7 +184,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, map_messages, current_unit, scroll_speed, player, unknown_4dc0, units_listed, tile_x_min, tile_x_max,
 	            tile_y_min, tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x,
-	            center_y, debug_player, debug_type, debug_experience, mode_city, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, units_control,
+	            center_y, debug_player, debug_type, debug_experience, mode_city, city_font, map_font, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, units_control,
 	            units_control_open, units_control_59dc, selectable, cycle_cursor, console_line, turn_end, loading,
 	            goto_shown, mouse_x, mouse_y, unknown_2fac4, animator_flags)
 
@@ -429,6 +432,41 @@ void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 // elsewhere centres the map on the selected unit.
 void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y);
 
+// Where the tile (x, y) is drawn on the screen (0x004ec360 / 0x004e3b10,
+// C3X's Main_Screen_Form_tile_to_screen_coords), into `sx` and `sy`: half a
+// tile of the zoom a step from the first tile shown (the short way round
+// on a map that wraps), less the middle tile's place within its half tile.
+void main_screen_tile_to_point(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, gaddr<int32_t> sx,
+                               gaddr<int32_t> sy);
+
+// The unit the screen shows on the tile (x, y) (0x004ec6e0 / 0x004e3e90,
+// C3X's Main_Screen_Form_find_visible_unit), but `except`, or none: one
+// that moves or fights [guess] or is animated so, or the screen player's
+// selected one that is not automated, at once; else of the units its
+// player sees (or all by the debug bits' 8) outside armies and transports,
+// the best defender (fighter::prefer_defender by its defence, fortification
+// bonus and hit points) of each class, the sea's first on water and the
+// land's first on land.
+uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, uint32_t except);
+
+// The screen's shake (0x004f9740 / 0x004f0660): a call moves the map's
+// picture by `rand() % 4 - 2` in x and in y, the next moves it back, on the
+// main screen's surface and the window's [guess] (StretchBlt).
+void screen_shake(rc::Cpu& c);
+
+// The cities' boxes on the map (0x004edeb0 / 0x004e5580, C3X's
+// Main_Screen_Form_draw_city_hud), on `surface` (the screen's own for
+// none), unless the advisors are shown: of each city whose tile the
+// screen's player has explored (all by the debug bits' 8) and that is on
+// the screen (or in the map's first column), its name (with the civ's
+// adjective by the preferences' 0x200000) and, for the player's own or
+// with the debug bits' 8, the turns it takes to grow and its production
+// with the turns it takes; a box of its owner's colour with its size
+// (shadowed by the preferences' 0x2000000), coloured by its growth, and
+// framed for the governor's settings, its icon (city_has_hud_icon), and
+// its harbour's, airport's and, for the screen's player, barracks' icons.
+void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface);
+
 } // namespace ui
 } // namespace civ3
 
@@ -443,6 +481,10 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_debug_key, main_screen_debug_key);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_perform_action, main_screen_perform_action);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_open_right_click_menu, main_screen_open_right_click_menu);
 CIV3_NATIVE(thiscall, civ3::ui::open_tile_info, open_tile_info);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_tile_to_point, main_screen_tile_to_point);
+CIV3_NATIVE(cdecl, civ3::ui::screen_shake, screen_shake);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_unit_at, main_screen_unit_at);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_city_hud, main_screen_draw_city_hud);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_issue_command, main_screen_issue_command);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_upgrade_all_units, main_screen_upgrade_all_units);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);

@@ -109,6 +109,7 @@ UNIT = {"id": 0x20, "x": 0x24, "y": 0x28, "owner": 0x34, "type": 0x40, "experien
 UNIT_ART, UNIT_ANIMATION_111 = 0x27C + 0xE4, 0x27C + 0x111
 ART_SIZE, ART_ANIMATIONS, ART_KINDS = 0x140, 0x13C, 0x13
 UNIT_1ED, UNIT_CAPTIVE_RACE, UNIT_22C, UNIT_244 = 0x1ED, 0x1EC, 0x22C, 0x244
+UNIT_ESCORTERS = 0x220
 # An army's id of its top defender.
 UNIT_TOP_DEFENDER = 0x1D0
 # A unit type (civ3/include/civ3/game/biq/unit_type.h) and its abilities.
@@ -306,6 +307,8 @@ def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntype
     # dword at 0x22c, mostly 0.
     data[UNIT_CAPTIVE_RACE] = rng.choice((0xFF, 0xFF, rng.randrange(256)))
     data.pack_into("<I", UNIT_22C, rng.choice((0, 0, 1, rng.getrandbits(32))))
+    # Its escorters' vector empty, as a new unit's is (unit_has_escorters).
+    data.pack_into("<III", UNIT_ESCORTERS, 0, 0, 0)
     return data
 
 
