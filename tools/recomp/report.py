@@ -66,8 +66,8 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 KEPT = os.path.join(DATA, "kept.json")
 # The areas of the totals, in order. Hand-written code is in civ3/<folder>.
 ORDER = ("C runtime", "engine", "game", "game or engine", "third party")
-FOLDERS = {"crt": "C runtime", "engine": "engine", "game": "game", "net": "game", "dcl": "third party",
-           "libs": "third party"}
+FOLDERS = {"crt": "C runtime", "engine": "engine", "game": "game", "net": "game", "ui": "game",
+           "dcl": "third party", "libs": "third party"}
 COLUMNS = (*overrides.LEVELS, "recompiled")
 # The game's code that no subsystem's seeds dominate.
 NONE = "none"

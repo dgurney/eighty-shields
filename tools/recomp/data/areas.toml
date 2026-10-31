@@ -362,3 +362,25 @@ entries = ["game_set_up", "map_generate_world", "map_set_up_scenario", "map_plac
            "map_place_scenario_unit"]
 vtables.steam = [[0x0068d244, 4]]
 vtables.gog = [[0x00670194, 4]]
+
+# The interface (#239, docs/re/interface.md): the main screen's keys and
+# commands, a unit command's button and the right click on a tile; the
+# map's renderer, by its virtual table (73 slots, Steam 0x00687614, GOG
+# 0x0066a508, which agree slot by slot) and its slots by name, which the
+# map's pattern would take; the animator; the city screen, the diplomacy
+# screen and the six advisors' screens and words; popups; the main menu
+# and the Civilopedia.
+[subsystems.interface]
+title = "the interface: the game's screens"
+issue = 239
+entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
+           "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
+           "popup_show", "game_start", "civilopedia_open",
+           "trade_advisor_show", "science_advisor_show", "culture_advisor_show", "domestic_advisor_show",
+           "military_advisor_show", "foreign_advisor_show", "advisor_advice", "advisor_quip", "foreign_advisor_word",
+           "map_renderer_draw_tile", "map_renderer_draw_tiles", "map_renderer_load_images",
+           "map_renderer_draw_terrain", "map_renderer_draw_forests", "map_renderer_draw_mountains",
+           "map_renderer_draw_irrigation", "map_renderer_draw_rivers", "map_renderer_draw_grid",
+           "map_renderer_draw_range", "map_renderer_draw_changed", "map_renderer_draw_overlays"]
+vtables.steam = [[0x00687614, 73]]
+vtables.gog = [[0x0066a508, 73]]
