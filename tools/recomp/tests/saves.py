@@ -32,8 +32,8 @@ Kinds (README.md, "overrides"):
   directory's;
 - saves-count: a callback's &size: 0, 1, 7, 0x800, 0x1000 or any up to it,
   as large as its buffer (buffer:0x1000);
-- saves-streams: a callback's streams: two of the world's in use, or one
-  not, and a CRC;
+- saves-streams: a callback's streams, the file a save reads and the one
+  it writes (files.read_stream and write_stream), and a CRC;
 - saves-vtable (a global): the vtable of an object that the global
   starts, random words with thiscall0 at its record size's slot (0x10):
   the network game's queue's, which save_size asks;
@@ -58,7 +58,10 @@ GUID = 16
 TEMP_SIZE = 0x40
 STREAMS_SIZE = 0xC
 # The popup's vtable slot that a failed save's message is set with.
-POPUP_TEXT, POPUP_SLOTS, POPUP_SIZE = 0x170, 0x60, 0x40
+# The popup's size as far as popup_show's stub reaches (the button that
+# closed it, at 0x1fd8): a smaller object at the end of the room would have
+# the stub write past it.
+POPUP_TEXT, POPUP_SLOTS, POPUP_SIZE = 0x170, 0x60, 0x1FDC
 
 # The saved games: (major, minor or None, GUID, magic, end of text,
 # compressed, cut), where cut keeps that many bytes of the file.
@@ -242,6 +245,9 @@ def temp(rng: random.Random, lay, st, w: files.World, edge: int | None) -> int:
 def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: int | None, ctx: dict,
           guests: dict[str, int]):
     """A value of one of KINDS."""
+    # The saves' code allocates its buffers and records unchecked: the game
+    # would crash where an allocation failed.
+    ctx["allocations-hold"] = True
     if base == "saves-guid" or base == "saves-guid-or-null":
         e = edge if edge is not None else rng.choices(range(KINDS[base]), (3, 2, 2)[:KINDS[base]])[0]
         if e == 2:
@@ -286,12 +292,13 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         return named(rng, lay, st, w, NAMES[e])
     if base == "saves-temp":
         return temp(rng, lay, st, w, edge)
-    # saves-streams
+    # saves-streams: the save's streams as it opened them, the file it
+    # reads ("rb") and the one it writes ("wb"), as the C runtime's own
+    # streams (files.read_stream, write_stream); any other stream has a
+    # handle and a buffer that no stream the game opened has.
     e = edge if edge is not None else rng.choices(range(4), (6, 1, 1, 1))[0]
-    used = w.streams or w.idle_streams
-    idle = w.idle_streams or used
-    pick = lambda pool: rng.choice(pool) if pool else w.iob
+    out = files.write_stream(rng, lay, st, w)
+    src = files.read_stream(rng, lay, st, w, rng.randbytes(rng.choice((0, 1, 0x40, rng.randrange(0x400)))), out)
     a = lay.place(STREAMS_SIZE, 0)
-    st.write(a, struct.pack("<III", pick(idle if e == 1 else used), pick(idle if e == 2 else used),
-                            rng.getrandbits(32) if e != 3 else M32))
+    st.write(a, struct.pack("<III", src, out, rng.getrandbits(32) if e != 3 else M32))
     return a

@@ -1890,10 +1890,8 @@ the AI's slots (those that give a unit type return -1 or one of the
 world's first three), and whose found world has the players' arrays by
 landmass and by improvement and unit type and the map's continents. A
 unit's defence strength, a player's research turns and a city's draft and
-rush are stubs. Most states of the choice, its slot 0x58 and slot 0x18
-still fault in the original's copied callees (their reasons are in
-`TRAP_SHARE_REASONS`); the shadow check covers them in the golden master's
-sessions.
+rush are stubs; the shadow check covers the choice in the golden master's
+sessions too.
 
 ## Open questions
 

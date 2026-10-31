@@ -12,8 +12,19 @@ civ3/ui/diplomacy_form.cpp, docs/re/interface.md, "The diplomacy screen"):
   of its window (0x110) and the chat's field (a vtable at 0x2070), whether
   it is open and the meetings counted; and the game's popup form.
 - diplomacy-offers: a list of offers a deal brings (as above), or none.
-- diplomacy-civs: the civilizations (RACE records), of which the AI's words
-  read the text each has in Text\diplomacy.txt (or none, -1).
+- diplomacy-civ: the player whom the screen opens with: none (-1, the
+  player chooses) or another civilization of the world, mostly its AI,
+  as the places that open it pass (never the screen's player nor the
+  barbarians);
+- diplomacy-no-audience: whether the screen opens without an audience
+  asked: always for none (-1) before it, which only the player's own
+  command passes, else either;
+- diplomacy-other: the other party of the open screen, of such a world:
+  mostly its AI, else another civilization.
+
+The screen's player is the trader-screen of a players' world (city_turn.py),
+whose AI is mostly the other party; the world's civilizations have the text
+each has in Text\\diplomacy.txt (or none, -1), which the AI's words read.
 """
 
 from __future__ import annotations
@@ -24,15 +35,19 @@ from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
-KINDS = {"diplomacy-form": 5, "diplomacy-offers": 5, "diplomacy-civs": 5}
-ORDER = ["diplomacy-form", "diplomacy-offers", "diplomacy-civs"]
+KINDS = {"diplomacy-form": 5, "diplomacy-offers": 5, "diplomacy-civ": 3, "diplomacy-other": 2,
+         "diplomacy-no-audience": 2}
+ORDER = ["diplomacy-form", "diplomacy-offers", "diplomacy-civ", "diplomacy-other", "diplomacy-no-audience"]
 GUESTS = {"diplomacy-form": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None)),
           "diplomacy-offers": (("thiscall1", None),)}
 
-FORM_SIZE = 0x2100
+# Up to the end of its chat's text field (a field of 0x1970 bytes at CHAT).
+FORM_SIZE = 0x39E0
 OTHER, MEETING, OUTCOME, MODE = 0xE98, 0xEA8, 0xEAC, 0xED8
 THEIR_OFFERS, OUR_OFFERS, CHOICES, CHAT = 0xF80, 0x1180, 0x1380, 0x2070
 OPEN, MEETINGS = 0xEA7, 0xE9C
+SURFACE, SURFACE_FONT = 0x274, 0x5C
+CHAT_TEXT, CHAT_LENGTH = 0x1934, 0x193C
 # The bytes and dwords the methods test.
 FLAGS = (0xEE9, 0xEFC, 0xEFD, 0xEFE, 0xEFF, 0xF00, 0xF01, 0xF02)
 TRADE_STATE, UNKNOWN_1390 = 0xEEC, 0x1390
@@ -85,18 +100,76 @@ def offer_list(rng: random.Random, lay, st, guests: dict[str, int]) -> bytes:
     return d(0) + d(n) + d(first) + d(last)
 
 
-def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int]) -> int:
+# The words of a section of Text\diplomacy.txt, as the game's have them.
+WORDS = (b'"Greetings."', b'"I, $AI0, greet you."', b'"We have nothing to discuss."', b'"Leave us in peace."',
+         b'"Our people love peace, but are skilled in the arts of war."', b'')
+# The head's lines, by the section's script_line_condition (1 to 4).
+HEAD = (b"#civ", b"#power", b"#mood", b"#random")
+SECTION_LINES = 96
+
+
+def section(rng: random.Random, lay, st, places: dict[str, int]):
+    """The section of Text\\diplomacy.txt that the AI's words read, as the
+    global text reader's stub gives it (gen_overrides.TEXT_LINES): its head
+    (#civ, #power and #mood, 0 or 1, and #random, the lines of a group),
+    each now and then left out, then its words, as many as the groups of
+    the most lines that the head can pick need; and the reader's line,
+    which prefs_value points to in the game."""
+    from .gen_overrides import TEXT_LEFT, TEXT_LINE_AT, TEXT_LINES
+    head = [h + b" " + str(rng.choice((0, 1)) if h != b"#random" else rng.choice((0, 1, 2, 3))).encode()
+            for h in HEAD if rng.random() < 0.8]
+    rng.shuffle(head)
+    lines = head + [rng.choice(WORDS) for _ in range(SECTION_LINES)]
+    # Now and then fewer, which the reads past them find at the file's end.
+    if rng.random() < 0.1:
+        lines = lines[:rng.randrange(len(head) + 1, len(lines))]
+    st.write(TEXT_LINES, d(place(lay, st, b"".join(x + b"\0" for x in lines))))
+    st.write(TEXT_LEFT, d(len(lines)))
+    line = lay.place(0x200, 0)
+    st.write(line, b"\0")
+    st.write(TEXT_LINE_AT, d(line))
+    st.write(places["prefs_value"], d(line))
+
+
+def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict,
+         places: dict[str, int]) -> int:
     from . import city_turn
     data = Sparse(FORM_SIZE)
     data[0:4] = d(table(lay, st, {0x110: guests["thiscall3"], 0x124: guests["thiscall0"],
                                   0x170: guests["thiscall1"]}))
     data[CHAT:CHAT + 4] = d(table(lay, st, {0x4: guests["thiscall1"], 0x8: guests["thiscall0"],
                                             0x124: guests["thiscall0"]}))
+    # The chat's text and the most characters it takes, which the screen
+    # made it with.
+    chat_text = lay.place(0x100, 0)
+    st.write(chat_text, rng.choice((b"\0", b"Hello\0")))
+    data[CHAT + CHAT_TEXT:CHAT + CHAT_TEXT + 4] = d(chat_text)
+    data[CHAT + CHAT_LENGTH:CHAT + CHAT_LENGTH + 4] = d(rng.choice((0x3F, 0xFF)))
+    # Its surface's font, which the screen sets before it draws, whose line
+    # height the lists divide by.
+    from . import ui
+    data[SURFACE + SURFACE_FONT:SURFACE + SURFACE_FONT + 4] = d(ui.font(rng, lay, st))
+    if "screen-player" in ctx:
+        section(rng, lay, st, places)
     # The game's popup form, whose refusal of a meeting it shows.
     st.write(city_turn.POPUP_FORM, d(place(lay, st, Sparse(0x2140))))
     data[OPEN] = rng.choice((0, 0, 1))
     data[MEETINGS:MEETINGS + 4] = d(rng.randrange(3))
-    other = rng.choice((1, 2, 3)) if edge is None else edge % 4
+    if "screen-player" in ctx:
+        # The other party of a players' world (city_turn's trader-screen):
+        # mostly its AI, whose world is the fullest, else another
+        # civilization; never the screen's player nor the barbarians.
+        me, ai = ctx["screen-player"], ctx["phase-id"]
+        others = [ai] + [j for j in range(1, 4) if j not in (me, ai)]
+        other = others[edge % len(others)] if edge is not None else ai if rng.random() < 0.6 else rng.choice(others)
+        # The text each of the world's civilizations (two RACE records) has
+        # in Text\diplomacy.txt, which the AI's words read, or none (-1).
+        from .unit_queries import read32
+        civs = read32(st, places["scenario_civilizations"])
+        for k in range(2):
+            st.write(civs + CIV_SIZE * k + CIV_DIPLOMACY_TEXT, d(rng.choice((-1, 0, 1, 2))))
+    else:
+        other = rng.choice((1, 2, 3)) if edge is None else edge % 4
     data[OTHER:OTHER + 4] = d(other)
     data[MEETING] = rng.randrange(2)
     data[OUTCOME:OUTCOME + 4] = d(rng.choice((0, 1, 4, 5, 2)))
@@ -138,13 +211,25 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int]) 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
           guests: dict[str, int], ctx: dict) -> int:
     if base == "diplomacy-form":
-        return form(rng, lay, st, edge, guests)
-    if base == "diplomacy-civs":
-        civs = Sparse(CIV_SIZE * 32)
-        for k in range(32):
-            at = CIV_SIZE * k + CIV_DIPLOMACY_TEXT
-            civs[at:at + 4] = d(rng.choice((-1, 0, 1, 2)))
-        return place(lay, st, civs)
+        return form(rng, lay, st, edge, guests, ctx, places)
+    if base in ("diplomacy-civ", "diplomacy-other"):
+        if "screen-player" not in ctx:
+            raise RuntimeError(f"a {base} needs a trader-screen before it")
+        me, ai = ctx["screen-player"], ctx["phase-id"]
+        others = [j for j in range(1, 4) if j not in (me, ai)]
+        cases = [ai, others[0]] if base == "diplomacy-other" else [M32, ai, others[0]]
+        if edge is not None:
+            ctx["diplomacy-civ"] = cases[edge]
+            return cases[edge]
+        if base == "diplomacy-civ" and rng.random() < 0.3:
+            ctx["diplomacy-civ"] = M32
+        else:
+            ctx["diplomacy-civ"] = ai if rng.random() < 0.6 else rng.choice(others)
+        return ctx["diplomacy-civ"]
+    if base == "diplomacy-no-audience":
+        if ctx.get("diplomacy-civ") == M32:
+            return 1
+        return edge if edge is not None else rng.randrange(2)
     if base == "diplomacy-offers":
         # The offers a deal brings to the screen, or none.
         if edge == 0 or rng.random() < 0.3:

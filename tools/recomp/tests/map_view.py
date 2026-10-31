@@ -25,6 +25,8 @@ docs/re/interface.md, "The map's renderer"):
   are called with wrapped places on the map: mostly any, else on an edge;
   around-x and around-y, the tile that slot 21 draws around, the same or
   -1 for none, as the screen's drawing asks;
+- screen-rect: a rectangle of the screen whose tiles slot 21 draws (a
+  window's or a box's, left, top, right, bottom in 1024 by 768), or none;
 - city-hud: the main screen of the cities' boxes (map_view.cpp's
   main_screen_draw_city_hud) in a city-world (city_queries.py), which it
   needs before it: its player one of the world's cities' owners mostly,
@@ -42,13 +44,14 @@ from __future__ import annotations
 import random
 import struct
 
+from . import city_queries, city_screen, city_turn
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
 KINDS = {"map-view": 2, "map-renderer": 3, "art-renderer": 3, "map-surface": 2, "map-layers": 4, "view-x": 3, "view-y": 3, "around-x": 4, "around-y": 4,
-         "city-hud": 3, "animator": 3}
-ORDER = ["map-view", "map-renderer", "art-renderer", "map-surface", "map-layers", "view-x", "view-y", "around-x", "around-y", "city-hud", "animator"]
+         "city-hud": 3, "animator": 3, "screen-rect": 3}
+ORDER = ["map-view", "map-renderer", "art-renderer", "map-surface", "map-layers", "view-x", "view-y", "around-x", "around-y", "city-hud", "animator", "screen-rect"]
 
 # The renderer's slots (map_renderer.h's MapRenderer::Slot) and the
 # callbacks of their arguments.
@@ -63,13 +66,15 @@ RENDERER_RANGE, RENDERER_FLAGS, RENDERER_MAP = 0x2D0, 0x2DC, 0x2E0
 RENDERER_CELLS = 0x3EAC
 # The map's vtable: its zoom and its lookups of a tile (territory.py's).
 MAP_ZOOMED, MAP_TILE_XY, MAP_TILE_UNCHECKED, MAP_SLOTS = 0x28, 0x30, 0x34, 0x38 // 4
-# A surface, and the slots of its jgl surface that the drawing calls.
-SURFACE_SIZE, JGL_RESET_CLIP, JGL_GET_CLIP, JGL_TINT = 0x80, 0xC4, 0xC8, 0x48
+# A surface, whole (pcx.h's Surface, whose text style the boxes set at
+# 0x6c to 0x9c), and the slots of its jgl surface that the drawing calls.
+SURFACE_SIZE, JGL_RESET_CLIP, JGL_GET_CLIP, JGL_TINT = 0x2B8, 0xC4, 0xC8, 0x48
 # The main screen (ui.py's), its surface, player, tiles shown, middle tile
 # and fonts.
 SCREEN_SURFACE, SCREEN_PLAYER, SCREEN_TILES, SCREEN_CENTER, SCREEN_FONTS = 0x274, 0x4DBC, 0x4E70, 0x4E98, 0x4EB0
-# A city's (city.h) name, food, governor, yields and size.
-CITY_NAME, CITY_FOOD, CITY_GOVERNOR, CITY_SURPLUS, CITY_SIZE = 0x1E0, 0x40, 0x34, 0x250, 0x138
+# A city's (city.h) name, food, governor, yields, size and order.
+CITY_NAME, CITY_FOOD, CITY_GOVERNOR, CITY_SURPLUS, CITY_SIZE, CITY_ORDER = 0x1E0, 0x40, 0x34, 0x250, 0x138, 0x4C
+PLAYER_ESPIONAGE_2 = 0x1884
 # The game's preferences and debug bits.
 GAME_PREFERENCES, GAME_DEBUG_BITS, GAME_DIFFICULTY = 0x20, 0x28, 0x2C
 # The animator (animator.h) and an animation's fields that it reads.
@@ -200,6 +205,12 @@ def city_hud(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
         st.write(f + 4, d(f) + d(10))
         fonts.append(f)
     st.write(a + SCREEN_FONTS, d(fonts[0]) + d(rng.getrandbits(32)) + d(fonts[1]))
+    # The names of the records a city's order is of, which its box appends
+    # to its text: a BLDG's at 0x44 and a PRTO's at 8, of their 32 bytes.
+    for at, size, off, n in ((q["buildings_at"], city_queries.BUILDING_SIZE, 0x44, q["n"]),
+                             (q["types_at"], city_queries.TYPE_SIZE, 8, q["types"])):
+        for i in range(n):
+            st.write(at + size * i + off, rng.choice((b"", b"Granary", b"x" * 31)) + b"\0")
     for k, city in enumerate(q["cities"]):
         name = rng.choice((b"", b"Rome", b"A city of a long name", b"x" * 23))
         st.write(city + CITY_NAME, name + b"\0")
@@ -207,6 +218,21 @@ def city_hud(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
         st.write(city + CITY_FOOD, d(rng.choice((0, 3, 10, 40, -5))))
         st.write(city + CITY_SURPLUS, d(rng.choice((0, 1, 2, 5, -1, -3))))
         st.write(city + CITY_SIZE, d(rng.choice((1, 3, 7, 12, 25))))
+        # Its order, whose name the box shows: of a record the world has, an
+        # improvement (1) only where it has buildings, else a unit (2) or
+        # none (0), as city_screen's.
+        kind = rng.choice(tuple(t for t in (0, 1, 2, 2) if t != 1 or q["n"]))
+        st.write(city + CITY_ORDER, d(rng.randrange(q["n"]) if kind == 1 else
+                                      rng.randrange(q["types"]) if kind == 2 else 0) + d(kind))
+        # Its citizens, whose specialists' shields the turns to build add.
+        st.write(city + city_turn.CITY_CITIZENS, city_screen.citizens(rng, lay, st))
+    st.write(places["scenario_citizens"], d(place(lay, st, city_turn.records(
+        rng, city_turn.CTZNS, city_turn.CTZN_SIZE, ((city_turn.CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, 2))),)))))
+    # The players' second espionage (player.h's espionage[1]), whose slot
+    # 0x14 says whether the screen's player's city shows its icon.
+    for k in range(city_queries.PLAYERS):
+        st.write(places["players"] + city_queries.PLAYER_SIZE * k + PLAYER_ESPIONAGE_2,
+                 d(table(lay, st, {0x14: guests["thiscall0"]})))
     game = places["game"]
     st.write(game + GAME_PREFERENCES, d(rng.choice((0, 0x200000, 0x2000000, 0x2200000)) | rng.getrandbits(32) & ~0x2200000))
     st.write(game + GAME_DEBUG_BITS, d(rng.choice((0, 4, 8, 0xC))))
@@ -276,6 +302,14 @@ def animator(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
           guests: dict[str, int], ctx: dict) -> int:
+    if base == "screen-rect":
+        # None, the whole screen or a box of it.
+        e = edge if edge is not None else rng.choices(range(3), (1, 1, 4))[0]
+        if e == 0:
+            return 0
+        left, top = (0, 0) if e == 1 else (rng.randrange(1024), rng.randrange(768))
+        right, bottom = (1024, 768) if e == 1 else (rng.randrange(left, 1025), rng.randrange(top, 769))
+        return place(lay, st, struct.pack("<iiii", left, top, right, bottom))
     if base == "map-view":
         return map_view(rng, lay, st, edge, guests, places, ctx)
     if base == "map-renderer":

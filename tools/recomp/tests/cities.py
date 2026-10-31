@@ -104,7 +104,9 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
     for f, v in (("slots", at), ("free_head", -1), ("free_count", 0), ("last", last), ("capacity", capacity)):
         data.pack_into("<I", base + world.ID_LIST.offset(f), v & M32)
     if timers is None:
-        c.set(data, "timers", 0)
+        # No storage: a vector's three pointers are null together.
+        for f in ("timers", "timers_last", "timers_end"):
+            c.set(data, f, 0)
     else:
         first = lay.place(4 * timers + 0x10, 0)
         c.set(data, "timers", first)

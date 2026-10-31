@@ -148,8 +148,9 @@ def civilization_bytes(rng: random.Random, lay, st, edge: int | None, vtable: in
         e = edge if edge is not None else rng.choices(range(RECORD_EDGES), (1, 3, 1))[0]
         n = rng.randrange(1, 4)
         c.set(data, names_field, 0 if e == 0 else names(rng, lay, st, n, size))
-        # A null list with a count, now and then, which a copy reads from.
-        c.set(data, counted, (0 if rng.random() < 0.9 else n) if e == 0 else n)
+        # A null list has no count: only a failed allocation leaves one, and
+        # the reader allocates its lists unchecked.
+        c.set(data, counted, 0 if e == 0 else n)
         c.set(data, borrowed, int(e == 2))
     c.set(data, "aggression", rng.choice((-3, -2, 0, 1, 2, 3, rng.getrandbits(32))))
     if vtable is not None:
@@ -297,7 +298,7 @@ def fields(rng: random.Random, tag: str, case: int, assigned: bool = False) -> l
     return out
 
 
-def record(rng: random.Random, tag: str, edge: int | None, rid: int | None = None) -> bytes:
+def record(rng: random.Random, tag: str, edge: int | None, rid: int | None = None, last: bool = True) -> bytes:
     """A record of the section, its length and its fields, cut or extended
     as edge (STREAM_EDGES) says; the file may end inside it ("past-end"),
     which the caller sees in the length being larger than what follows. A
@@ -319,15 +320,37 @@ def record(rng: random.Random, tag: str, edge: int | None, rid: int | None = Non
         k = rng.randrange(first, len(out))
         length = sum(len(f) for f in out[:k])
     elif how == "in-field":
+        # The reader skips a field that the rest of the length cannot hold
+        # and reads the next from its bytes: before a count (COUNTS), a
+        # count of the file's other bytes, which it allocates for unchecked.
+        # Old files' records are shorter at a field; the cuts inside one are
+        # of those after the counts.
         k = rng.randrange(first, len(out))
-        length = sum(len(f) for f in out[:k]) + (rng.randrange(1, len(out[k])) if len(out[k]) > 1 else 0)
+        inside = rng.randrange(1, len(out[k])) if len(out[k]) > 1 else 0
+        if any(c > k for c in counts(tag, len(out))):
+            inside = 0
+        length = sum(len(f) for f in out[:k]) + inside
     elif how == "longer":
         body += rng.randbytes(rng.randrange(1, 9))
         length = len(body)
     data = d(length) + body[:length]
-    if how == "past-end":
+    # Only the file's last record can go past its end: the file goes on
+    # after the others, with their fields.
+    if how == "past-end" and last:
         data = data[:rng.randrange(min(4 + sum(len(f) for f in out[:first]), len(data)), len(data) + 1)]
+        # Not inside a count: a read of part of it keeps the bytes of the
+        # count before it above those it read, a count that no file has.
+        for c in counts(tag, len(out)):
+            at = 4 + sum(len(f) for f in out[:c])
+            if at < len(data) < at + 4:
+                data = data[:at]
     return data
+
+
+def counts(tag: str, n: int) -> tuple[int, ...]:
+    """The indices among a record's n fields (fields()) of the counts its
+    reader allocates for."""
+    return {"GOVT": (13,), "RACE": (0, 2, n - 2)}.get(tag, ())
 
 
 def section(rng: random.Random, tag: str, edge: int | None) -> bytes:
@@ -341,18 +364,23 @@ def section(rng: random.Random, tag: str, edge: int | None) -> bytes:
     n = [0, 1, 2, 3, M32][e % 5] if e is not None else rng.choices((0, 1, 2, 3, M32), (1, 4, 3, 2, 1))[0]
     out = (tag.encode() if rng.random() < 0.9 else rng.randbytes(4)) + d(n)
     count_ = n if n < 0x100 else 0
+    starts = [len(out)]
     for k in range(count_):
         # Mostly its own id, so that most states assign each record; now and
         # then another's, or one above the count, which the reader assigns
         # to the first record.
         rid = rng.choices((k, 0, count_ + 1, 40), (12, 2, 1, 1))[0] if tag == "RACE" else None
-        data = record(rng, tag, edge if k == 0 else None, rid)
+        data = record(rng, tag, edge if k == 0 else None, rid, k == count_ - 1)
         # Only the last record ends before its length: the next starts where
         # the length says.
         end = 4 + int.from_bytes(data[:4], "little")
         out += data if k == count_ - 1 else data + rng.randbytes(max(0, end - len(data)))
+        starts.append(len(out))
+    # A file that ends before its records: at one's start (inside one is
+    # each record's "past-end"), as a file cut anywhere else would have a
+    # record read its counts from part of their bytes, which no file has.
     if rng.random() < 0.1:
-        out = out[:rng.randrange(len(out) + 1)]
+        out = out[:rng.choice(starts)]
     return out
 
 
@@ -364,6 +392,8 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
     if base == "biq-count":
         return count(rng, edge)
     if base == "biq-length":
+        # The setters allocate it unchecked.
+        ctx["allocations-hold"] = True
         return LENGTH_EDGES[edge] if edge is not None else rng.randrange(9) if rng.random() < 0.85 else \
             rng.choice(LENGTH_EDGES)
     # A record's lists are allocated unchecked: the game would crash where
@@ -375,6 +405,9 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
         ctx["allocations-hold"] = True
         return civilization(rng, lay, st, edge)
     if base == "biq-flavors":
+        # The writer's default flavour's relations, and the vectors it
+        # grows, are allocated unchecked too.
+        ctx["allocations-hold"] = True
         return flavors(rng, lay, st, edge)
     if base == "biq-civilization-source":
         words = [rng.getrandbits(32) for _ in range(8)]
@@ -388,6 +421,9 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
         st.write(vtable, d(entry["thiscall1"] if param == "GOVT" else rng.getrandbits(32)))
         return scenario(rng, lay, st, param, edge, vtable)
     if base == "biq-stream":
+        # Its readers allocate the records' lists and the sections' arrays
+        # unchecked.
+        ctx["allocations-hold"] = True
         tag, _, whole = param.partition("-")
         data = section(rng, tag, edge) if whole else record(rng, tag, edge)
         return files.read_stream(rng, lay, st, w, data)

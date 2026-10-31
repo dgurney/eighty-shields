@@ -82,6 +82,16 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     city = city_queries.make_world(rng, lay, st, places, guests, ctx, None, True)
     q = ctx["query"]
     r = ctx["unit-rules"]
+    # The players' tables of the improvements they have without building
+    # them, which a city's defence against a bombard asks (has_improvement),
+    # as the cities' own worlds have them.
+    slots = [guests["hash_key_index"].entry if k == 6 else rng.getrandbits(32) for k in range(7)]
+    vtable = city_queries.place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
+    n = unit_queries.read32(st, places["scenario_building_count"])
+    for k in range(city_queries.PLAYERS):
+        data = city_queries.hash_table(rng, lay, st, rng.choice(("none", "empty", "keys")), n, vtable)
+        st.write(places["players"] + city_queries.PLAYER_SIZE * k + city_queries.PLAYER_HASH, data)
+        st.write(places["players_hash"] + city_queries.PLAYER_SIZE * k, data)
     e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 12))[0]
     for t in range(r["n"]):
         rate = rng.choice((1, 1, 2, 3)) if rng.random() < 0.85 else rng.choice((0, M32, 6))
@@ -91,7 +101,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         st.write(u + UNIT_DAMAGE, struct.pack("<i", rng.choice((0, 0, 1, 2, 3)) if rng.random() < 0.95 else
                                               rng.randrange(-5, 20)))
     own = r["types"] + TYPE_SIZE * q["type"]
-    w32(st, own + BOMBARD, [0, 1, 0x7FFFFFFF, rng.randrange(1, 9)][e])
+    # A type without a bombard strength only for the roll, which checks for
+    # one: the game's other bombards come from a bombard order or a battle's
+    # collateral damage, which a type with a bombard strength gives.
+    w32(st, own + BOMBARD, [0 if null else 1, 1, 255, rng.randrange(1, 9)][e])
     # Its own rate of fire mostly higher, so that its rounds kill, and the
     # screen mostly its owner's, so that the battle is shown.
     if rng.random() < 0.7:

@@ -48,10 +48,6 @@ def main(argv=None) -> int:
                     help="do not compare the number of known-difference states with the default run's (known.py)")
     ap.add_argument("--fresh", action="store_true",
                     help="run Unicorn for every state instead of taking its results from earlier runs")
-    ap.add_argument("--record-uncompared", action="store_true",
-                    help="record the overrides groups' states that the original does not run to its end "
-                         "(tools/recomp/data/uncompared.json; with --filter, of the groups it picks), which the "
-                         "default run compares with (report.UNCOMPARED)")
     ap.add_argument("--coverage", action="store_true",
                     help="report which blocks and branches of each hand-written function's original its states "
                          "reach under Unicorn (report.coverage_lines), which runs every state's reference anew")
@@ -70,10 +66,6 @@ def main(argv=None) -> int:
     # (--filter only removes tests) with the x86 host CPU as a reference.
     args.default_run = HOST_X86 and not args.ignore_known_counts and all(
         getattr(args, k) == ap.get_default(k) for k in ("suites", "states", "instances", "blocks", "funcs", "seed"))
-    # And the overrides' states that the original does not run to its end,
-    # which depend only on the states and the seed.
-    args.judge_uncompared = HOST_X86 and not args.ignore_known_counts and all(
-        getattr(args, k) == ap.get_default(k) for k in ("states", "seed"))
 
     from . import known, report
     from .gen_forms import game_release

@@ -1,0 +1,42 @@
+3494 tests, 4321 snippets (generation 6.8s)
+building in /home/dgurney/.cache/civ3-difftest/t3-fb6d102c-c055d23d/difftest-steam
+lifted in 1.3s, compiled in 0.2s
+ran in 69.2s (Unicorn's results of 114734 of 214394 states from earlier runs, 0 of them run again; 8 not kept, as they reached other tests' code)
+seed 1, 48 random initial states per test (24 or 32 for some variants; functions: 24, and up to 72 more until one is compared)
+
+                              tests                                                  states
+suite         all  failing no state     compared   failing     known   trapped     inconcl.
+overrides     3494        0        0       212492         0       920      1683          219
+total        3494        0        0       212492         0       920      1683          219
+
+no state: tests that compared no state (they fail); known: compared states that differ only as a known
+difference allows; trapped: states that trapped the same way on both sides, so only the kind of
+trap was compared; inconclusive: states that compared nothing
+
+lifter warnings: none; unexpected: 0
+
+0 states the original does not run to its end, recorded 8: [overrides] override biq_building_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 2: [overrides] override biq_citizen_read (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 6: [overrides] override biq_citizen_write (fewer: lower the record, --record-uncompared)
+116 states the original does not run to its end, recorded 134: [overrides] override biq_city_read (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 14: [overrides] override biq_city_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 10: [overrides] override biq_civilization_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 12: [overrides] override biq_colony_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 6: [overrides] override biq_culture_read (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 6: [overrides] override biq_culture_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 2: [overrides] override biq_difficulty_read (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 10: [overrides] override biq_difficulty_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 4: [overrides] override biq_era_read (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 6: [overrides] override biq_era_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 6: [overrides] override biq_espionage_read (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 8: [overrides] override biq_espionage_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 16: [overrides] override biq_experience_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 18: [overrides] override biq_game_setup_read (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 18: [overrides] override biq_game_setup_write (fewer: lower the record, --record-uncompared)
+0 states the original does not run to its end, recorded 16: [overrides] override biq_government_write (fewer: lower the record, --record-uncompared)
+120 states the original does not run to its end, recorded 138: [overrides] override biq_leader_read (fewer: lower the record, --record-uncompared)
+  ... 51 more
+  the policy (tools/recomp/tests/README.md, "Reachable states"): the states the game can reach, which the original runs to their end
+overrides states the original does not run to its end: 1902 in 48 groups (recorded: 25700)
+failing groups: 0, groups with known differences: 2 (920 states), groups that compared no state: 0
+report: /home/dgurney/.cache/civ3-difftest/t3-fb6d102c-c055d23d/difftest-steam/report.txt

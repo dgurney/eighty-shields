@@ -21,7 +21,7 @@ combined ones, whose edge cases combine:
   of the record left (a dword it points to), each around the list's;
 - unit-types-stream, terrains-stream: a stream on a section: its tag, a
   count and the records (of 12, 13, 14 and other counts of terrains,
-  records cut short among them, and a file with fewer than its count);
+  records cut short among them; a PRTO file with fewer than its count);
 - rules-scenario: the scenario's fields (world.SCENARIO_FIELDS), placed
   where the scenario would have them, of each version that the readers
   tell apart (and those around them), with arrays of unit types and
@@ -39,7 +39,7 @@ import struct
 
 from . import files as F
 from . import world
-from .harness import DATA, DATA_SIZE, Sparse
+from .harness import DATA, DATA_SIZE, FIXED_SLOTS_END, Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -77,8 +77,10 @@ VERSION_EDGES = [(12, 8), (12, 3), (12, 2), (12, 1), (12, 0), (11, 12), (11, 11)
 SCENARIO_EDGES = [(v, old) for v in VERSION_EDGES for old in (0, 2)]
 # The sections: their counts of records, and whether the file ends before
 # them.
-UNIT_SECTION_EDGES = [(1, False), (0, False), (2, False), (3, False), (M32, False), (3, True)]
-TERRAIN_SECTION_EDGES = [(14, False), (12, False), (13, False), (0, False), (1, False), (M32, False), (14, True)]
+# No negative count of unit types: the reader allocates for it unchecked
+# (README.md, "Reachable states").
+UNIT_SECTION_EDGES = [(1, False), (0, False), (2, False), (3, False), (3, True)]
+TERRAIN_SECTION_EDGES = [(14, False), (12, False), (13, False), (0, False), (1, False), (M32, False), (2, False)]
 
 
 def place(lay, st, data: bytes | Sparse, align: int = 0) -> int:
@@ -287,9 +289,20 @@ def record_stream_data(rng: random.Random, base: str, edge: int | None) -> bytes
     else:
         fields = resource_fields(rng)
     data = record(rng, fields, length)
+    # A file that ends early ends there: what follows a record cut short in
+    # the file is no field of it (a list's count of random bytes, which
+    # the reader allocates for unchecked).
     if early:
         data = data[:rng.randrange(len(data) + 1)]
-    return data + rng.randbytes(rng.choice((0, 8, 64)))
+        # Not inside a terrain's count of resources: a read of part of it
+        # keeps the bytes of the count before it above those it read, a
+        # count that no file has, which the reader allocates bits for.
+        if base == "terrain-stream" and 4 < len(data) < 8:
+            data = data[:4]
+    # Bytes after the record, but not after a file that ends inside it,
+    # whose reads past it would take its count from them.
+    tail = rng.randbytes(rng.choice((0, 8, 64)))
+    return data if early else data + tail
 
 
 def section_data(rng: random.Random, base: str, edge: int | None) -> bytes:
@@ -298,6 +311,10 @@ def section_data(rng: random.Random, base: str, edge: int | None) -> bytes:
     so that the next one starts there."""
     edges = UNIT_SECTION_EDGES if base == "unit-types-stream" else TERRAIN_SECTION_EDGES
     count, short = edges[edge] if edge is not None else (rng.choice([c for c, _ in edges]), rng.random() < 0.05)
+    # Not a TERR section with fewer records than its count: the record after
+    # its last would read its length and count of resources from the bytes
+    # after the file's or the allocator's, and allocate as many bits.
+    short = short and base == "unit-types-stream"
     n = count if count < 0x80000000 else 0
     tag = b"PRTO" if base == "unit-types-stream" else b"TERR"
     out = tag + i32(count)
@@ -308,7 +325,11 @@ def section_data(rng: random.Random, base: str, edge: int | None) -> bytes:
             fields = terrain_fields(rng, 26 if rng.random() < 0.8 else rng.choice(TERRAIN_COUNTS))
         length = None
         if rng.random() < 0.15:
-            length = rng.choice(cuts(fields))
+            # A terrain's count of resources whole: a new record's count is
+            # what the allocator left (no constructor sets it), for which a
+            # record without one allocates its bits, and old files' records
+            # are shorter at their last fields.
+            length = rng.choice([c for c in cuts(fields) if base == "unit-types-stream" or c >= 4])
         rec = record(rng, fields, length)
         out += rec if length is None else (rec + rng.randbytes(9))[:4 + length]
     return out + rng.randbytes(16)
@@ -335,7 +356,7 @@ def scenario(rng: random.Random, lay, st, edge: int | None) -> int:
          rng.choice((0, 1, 2)))
     last = max(o + n for o, n in world.SCENARIO_FIELDS.values())
     for _ in range(4000):
-        base = DATA + rng.randrange(0x100, DATA_SIZE - 0x100 - last) & ~3
+        base = DATA + rng.randrange(FIXED_SLOTS_END, DATA_SIZE - 0x100 - last) & ~3
         if all(lay.free(base + o, base + o + n) for o, n in world.SCENARIO_FIELDS.values()):
             break
     else:
@@ -347,8 +368,12 @@ def scenario(rng: random.Random, lay, st, edge: int | None) -> int:
     st.write(base + f["load_path"][0], path + b"\0")
     st.write(base + f["version_major"][0], i32(major))
     st.write(base + f["version_minor"][0], i32(minor))
-    for field in ("base_unit_type_count", "resource_count", "unit_type_count", "terrain_count", "old_format"):
+    for field in ("base_unit_type_count", "unit_type_count", "terrain_count", "old_format"):
         st.write(base + f[field][0], i32(small(rng)))
+    # GOOD's count, which its reader read before: the terrains' readers
+    # allocate a bit for each resource unchecked, and a negative count's
+    # bits round to none.
+    st.write(base + f["resource_count"][0], i32(numeric(rng, "resource-count")))
     units = old_array(rng, lay, st, old, world.UNIT_TYPE.size, lambda: unit_type(rng, lay, st, None))
     terrains = old_array(rng, lay, st, old, world.TERRAIN.size, lambda: terrain(rng, lay, st, None))
     st.write(base + f["unit_types"][0], i32(units))
@@ -372,6 +397,8 @@ def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int |
     if base == "rules-scenario":
         return scenario(rng, lay, st, edge)
     if base == "int-list-stream":
+        # Its reader allocates the list unchecked.
+        ctx["allocations-hold"] = True
         count = INT_LIST_COUNTS[edge] if edge is not None else rng.choice(INT_LIST_COUNTS + [small(rng) % 16])
         data = b"".join(int_list_fields(rng, count))
         ctx["int-list"] = (count, len(data))
@@ -382,6 +409,9 @@ def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int |
         v = [0, 3, 4, 7, 8, 8 + 4 * (count // 2) + 2, total - 1, total, total + 4][e] if e < UNREAD_EDGES else \
             rng.getrandbits(32) if e == UNREAD_EDGES else rng.randrange(total + 8)
         return place(lay, st, i32(max(v, 0)))
+    # The streams' readers allocate their records' lists and arrays
+    # unchecked.
+    ctx["allocations-hold"] = True
     if base in ("unit-types-stream", "terrains-stream"):
         return F.read_stream(rng, lay, st, w, section_data(rng, base, edge))
     return F.read_stream(rng, lay, st, w, record_stream_data(rng, base, edge))

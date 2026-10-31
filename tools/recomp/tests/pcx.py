@@ -630,13 +630,18 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
     # No data, the surface not made, no pixels, each also with the game's
     # local palette, which has no jgl palette and so no lookup table: these
     # end before the 16-bit decoder would read it, as does a header of lines
-    # of no bytes.
+    # of no bytes, but for the surface not made (below).
     no_lines = made(rng, 20, 6, bits=40, planes=1)
     for op in (OP_DECODE, OP_DECODE8, OP_DECODE16):
         for local_jgl in (True, False):
             kw = {"local_jgl": local_jgl, "delegate": op == OP_DECODE}
             add(f"no data op {op} {local_jgl}", data, Script().decode(len(data), data=0, op=op), **kw)
-            add(f"surface not made op {op} {local_jgl}", data, Script().decode(len(data), op=op), create=6, **kw)
+            # Not the 16-bit decoder's with the local palette when the surface
+            # is not made: it decodes on all the same, through the lookup
+            # table that the local palette has none of.
+            if local_jgl or op != OP_DECODE16:
+                add(f"surface not made op {op} {local_jgl}", data, Script().decode(len(data), op=op), create=6,
+                    **kw)
             add(f"no pixels op {op} {local_jgl}", data, Script().decode(len(data), op=op), locks=False, **kw)
             add(f"lines of no bytes op {op} {local_jgl}", no_lines, Script().decode(len(no_lines), op=op), **kw)
     # Files cut short: the decoder reads on into what follows, here runs

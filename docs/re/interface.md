@@ -1377,7 +1377,8 @@ below 16 a city plus 1000 over the wonders with the small flag), 0x42
 (the maps, where they can be traded and are worth something) and 0x47 or
 0x46 (by the contact bits 0x10 and 8), at war 0x43 (with the city of the
 other's that the player's units alone stand beside, on one of the player's
-landmasses, else -1) and 0x44; then 0x4c at peace without an alliance and
+landmasses, else -1; the original adds each neighbour's x offset to y as
+well, so the tiles it looks at lie on a diagonal through the city) and 0x44; then 0x4c at peace without an alliance and
 0x4d. Trading, where the trade is open (0xeec 1): with their offers and
 none of ours 0x38 and 0x39, with both and the trade asked about (0xee9)
 0x35 and 0x36, else 0x3a and 0x3b where every item is of the first three

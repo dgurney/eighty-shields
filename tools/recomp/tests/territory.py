@@ -19,10 +19,11 @@ combined ones, whose edge cases combine:
   state has it;
 - claim-city: a city of the claim-map, the first, then the second, then any
   (the same now and then);
-- claim-x, claim-y: a place, mostly a city's or one around it, else on the
-  map, an edge of it or now and then just off it;
-- claim-tile-index: an index of the map's tiles, mostly within them, else
-  the first, the last or the one past it;
+- claim-x, claim-y: a tile's place (x + y even), mostly a city's or one
+  around it, else any, a corner of the map or one on its edge: the
+  lookups check none, and the game's callers pass the places of tiles;
+- claim-tile-index: an index of the map's tiles, mostly any, else the
+  first or the last;
 - claim-neighbor: neighbor_offset's index of one of the 8 around a tile: 0
   mostly (the borders' recomputation's), else one of the four the
   hole-filling pass looks at, another, 9 or -1;
@@ -37,6 +38,8 @@ combined ones, whose edge cases combine:
   type; the scenario's worker jobs (the airfield's, 9, of a tech of a few or
   none), resources and their techs, and the techs the players know; the
   players' ids and wars, the game's players and the main screen's player;
+  and the city nearest a tile, which find_nearest_city's stub gives (none
+  or one of the cities);
 - bounce-player, bounce-other: the player of a unit of a world of units
   (unit_queries.py's query-unit), which stands in the territory of a
   player, mostly bounce-other, the tiles' territory mostly none, the
@@ -50,7 +53,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import unit_queries
+from . import city_turn, unit_queries
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -85,7 +88,7 @@ MARK, OCEAN = 1 << 18, 13
 # unit for a tie on it.
 TIES = [("none", 0), ("culture", 0), ("founded", 0), ("founded", 1), ("founded", 2), ("total", 0), ("total", 1),
         ("owner", 0)]
-TILE_INDEX_EDGES, NEIGHBOR_EDGES, OWNER_EDGES, PLACE_EDGES = 4, 9, 4, 6
+TILE_INDEX_EDGES, NEIGHBOR_EDGES, OWNER_EDGES, PLACE_EDGES = 3, 9, 4, 6
 KINDS = {"claim-map": len(TIES), "claim-city": 3, "claim-x": PLACE_EDGES, "claim-y": 2,
          "claim-tile-index": TILE_INDEX_EDGES, "claim-neighbor": NEIGHBOR_EDGES, "claim-owner": OWNER_EDGES,
          "bounce-player": 4, "bounce-other": 3}
@@ -215,6 +218,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         for p in (owners[0], owners[1]):
             w32(st, places["players"] + PLAYER_SIZE * p + PLAYER_CULTURE_TOTAL, total)
     extras(rng, lay, st, places, m)
+    # The city nearest an airfield's tile, whose stub gives none or this one:
+    # find_nearest_city gives a city of the list.
+    w32(st, city_turn.NEAREST_CITY, rng.choice(cities))
     ctx["claim"] = {"vtable": vtable, "cities": cities, "owners": known, "places": [spots[k % len(spots)] for k in range(count)],
                     "picked": 0}
     return places["map"]
@@ -317,15 +323,29 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         if base == "claim-x":
             e = edge if edge is not None else rng.choices(range(PLACE_EDGES), (8, 6, 4, 1, 1, 1))[0]
             cx, cy = rng.choice(q["places"])
-            spot = [(cx, cy), (cx + rng.randrange(-2, 3), cy + rng.randrange(-2, 3)), (rng.randrange(w),
-                    rng.randrange(h)), (0, 0), (w - 1, h - 1), rng.choice(((w, 0), (-1, h - 1), (0, h)))][e]
-            q["y"] = spot[1]
-            return spot[0] & M32
-        return q.pop("y", rng.randrange(h)) & M32
+            # The game's callers pass the places of tiles (a tile index's,
+            # or a neighbour's that they wrapped and checked): on the map,
+            # x + y even.
+            near = (cx + rng.randrange(-2, 3), min(max(cy + rng.randrange(-2, 3), 0), h - 1))
+            near = (near[0] % w if m["flags"] & 1 else min(max(near[0], 0), w - 1), near[1])
+            ry = rng.randrange(h)
+            spot = [(cx, cy), near, (rng.randrange(w), ry), (0, 0), (w - 1, h - 1),
+                    rng.choice(((w - 1, 0), (0, h - 1), (1, h - 1)))][e]
+            x, y = spot
+            if (x + y) % 2:
+                x = x - 1 if x > 0 else x + 1
+            q["y"] = y
+            return x & M32
+        if "y" in q:
+            return q.pop("y") & M32
+        y = rng.randrange(h)
+        return y & M32
     if base == "claim-tile-index":
+        # An index of the map's tiles: its lookup checks none, and the game
+        # gives it only those (a tile's place's, or one of its loops').
         n = len(m["tiles"])
-        e = edge if edge is not None else rng.choices(range(TILE_INDEX_EDGES), (1, 1, 1, 10))[0]
-        return [0, n - 1, n, rng.randrange(n)][e]
+        e = edge if edge is not None else rng.choices(range(TILE_INDEX_EDGES), (1, 1, 10))[0]
+        return [0, n - 1, rng.randrange(n)][e]
     if base == "claim-neighbor":
         e = edge if edge is not None else rng.choices(range(NEIGHBOR_EDGES), (12, 2, 2, 2, 2, 1, 1, 1, 1))[0]
         return [0, 1, 3, 5, 7, 2, 8, 9, M32][e]

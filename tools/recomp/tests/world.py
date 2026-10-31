@@ -182,6 +182,8 @@ TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "til
                     0x94: "tile_get_rivers", 0x78: "tile_is_landmark", 0xAC: "tile_get_features",
                     0x3C: "tile_has_goody_hut", 0x84: "tile_has_radar", 0x18: "tile_has_airfield",
                     0x4C: "tile_has_outpost", 0xBC: "tile_get_building", 0x9C: "tile_get_resource",
+                    # And what the AI's release of an escort asks (unit_escort_released).
+                    0x88: "tile_has_unknown_22", 0xC0: "tile_get_unknown_22",
                     0xB0: "tile_get_barbarian_tribe", 0xC4: "tile_base_terrain", 0x50: "tile_has_pollution",
                     0x54: "tile_has_craters", 0x58: "tile_has_pollution_or_craters", 0x00: "tile_terrain_flags",
                     # And what the workers' automation asks (ai_workers.cpp).
@@ -189,7 +191,11 @@ TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "til
                     0x6C: "tile_has_feature_16", 0x20: "tile_is_chokepoint",
                     # And what the map's renderer draws by (map_renderer.cpp).
                     0x30: "tile_is_pine_forest", 0x74: "tile_is_snowcapped", 0x90: "tile_get_unknown_24",
-                    0xA4: "tile_get_art"}
+                    0xA4: "tile_get_art",
+                    # And what a city's defenders wanted ask (ai_production.cpp).
+                    0x88: "tile_has_unknown_22", 0xC0: "tile_get_unknown_22",
+                    # And a volcano's lava's counter, which the climate's eruptions keep.
+                    0xFC: "tile_get_unknown_34", 0x100: "tile_set_unknown_34"}
 TILE_OVERLAYS_SLOT = 0xA8
 # has_building, city_owner and building_owner: gen_overrides' guests
 # tile_has_building_guest, tile_city_owner_guest and tile_building_owner_guest.
@@ -203,6 +209,9 @@ TILE_TERRAIN_TYPE_SLOT = 0xC8
 TILE_SET_FLAGS_SLOT, TILE_CLEAR_FLAGS_SLOT = 0xE0, 0xCC
 TILE_SETTER_SLOTS = (0xF8, 0xDC, 0xEC, 0x7C, 0xF0, 0xE4)
 TILE_TERRAIN_RULE_SLOT, TILE_SET_TERRAIN_SLOT = 0x11C, 0x128
+# terrain_rule_74, the terrain that global warming turns a tile into (one
+# of the first 11, or none): gen_overrides' guest tile_terrain_rule too.
+TILE_TERRAIN_RULE_74_SLOT = 0x120
 # The vtable's slots (map.h's Tile::slot_count), and the most distinct tiles
 # of a world's map, which its tiles point to.
 TILE_SLOTS = 0x134 // 4
@@ -223,13 +232,13 @@ def world_tile(rng: random.Random, vtable: int) -> Sparse:
     terrains on its base, its overlays (a barbarian camp now and then),
     mostly no building, and what each player has explored and sees of it,
     as bits of a few players; no resource, unit, camp's tribe, city or city
-    area (-1), which the worlds that have them give their tiles (an id here
+    area nor unknown_22 (-1), which the worlds that have them give their tiles (an id here
     would be one of none the world has); its features random, and the rest
     the driver's fill."""
     t = TILE
     data = Sparse(t.size)
     t.set(data, "vtable", vtable)
-    for field in ("resource", "unit", "barbarian_tribe", "city_area", "city"):
+    for field in ("resource", "unit", "barbarian_tribe", "city_area", "city", "unknown_22"):
         t.set(data, field, -1)
     terrain = rng.randrange(TERRAINS)
     base = terrain if terrain < FLOOD_PLAIN or terrain > VOLCANO else DESERT if terrain == FLOOD_PLAIN else \
@@ -385,7 +394,7 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
     data = random_object(rng, u)
     version, ids = UNIT_EDGES[edge] if edge is not None else (
         2 if rng.random() < 0.7 else rng.choice((0, 1, 3, -1, rng.getrandbits(32))),
-        rng.choice(("none", "free", "free", "ids", "ids", "empty", "backwards")))
+        rng.choice(("none", "free", "free", "ids", "ids", "empty", "ids")))
     u.set(data, "record_version", version)
     own = UNIT_FOURCC if rng.random() < 0.8 else rng.getrandbits(32)
     u.set(data, "io", own, DATAIO.offset("fourcc") // 4)
@@ -399,7 +408,7 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
         elements = escorter_ids(rng, ids)
         first = place(max(4 * len(elements), 4), 0)
         write(first, b"".join((x & 0xFFFFFFFF).to_bytes(4, "little") for x in elements) or b"\0" * 4)
-        last = first - 4 * rng.randrange(1, 3) if ids == "backwards" else first + 4 * len(elements)
+        last = first + 4 * len(elements)
         u.set(data, "escorters_first", first)
         u.set(data, "escorters_last", last)
         u.set(data, "escorters_end", first + 4 * len(elements))

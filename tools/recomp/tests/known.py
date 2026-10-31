@@ -107,37 +107,52 @@ KNOWN: list[Known] = [
           "a list's first int that the file ends before is an uninitialised local's, which GOG's build keeps in the "
           "slot of the 0 and Steam's in the stream's argument slot; the hand-written one gives 0, and the game "
           "faults on such a scenario before it uses the list (int_list_read, docs/re/bic.md)",
-          Allow(MEM), 10, 0, "steam"),
+          # 12 since the records cut short end their files (rules.py), which
+          # made more of the states end a list early.
+          Allow(MEM), 12, 0, "steam"),
     Known(r"^override unit_ai_(take_)?captive_home \| civ3_unit_ai_(take_)?captive_home against ",
           "where no path to a victory location of the captive's landmass was searched, the original's second pass "
           "compares the length of a path search that never ran, a local its builds keep in different slots of what "
           "earlier code left there (the game's bug); the hand-written one finds none then, and the way home with "
           "it (docs/re/units.md, \"The fleet's AI\")",
-          ANY, 63, 62),
+          # 76 and 75 since the AI's worlds keep their units on the map with
+          # whole chains of units (#267), whose searches more of the states run.
+          ANY, 76, 75),
     Known(r"^override unit_ai_(army|defence|offence|naval_transport) \| "
           r"civ3_unit_ai_(army|defence|offence|naval_transport) against ",
           "the same, for the move functions of the attackers, the defenders and the armies, which take a captive "
           "they carry home (bring_captive, in a game of Reverse Capture the Flag) through the captive's search, "
           "and of the transports, which head for its home's landmass",
-          ANY, 19, 19),
+          # 23 and 23 since the states that crashed the original compare (#267).
+          ANY, 23, 23),
     Known(r"^override map_make_regions \| civ3_map_make_regions against ",
           "a region's first choice at the map's edge reads the words its frame's end holds before any choice of "
           "the map wrote them, what the shuffle's last draw left there, which differs by release; a generated map "
           "has no land on its edge rows, and the hand-written one leaves what is there (docs/re/map.md, \"The "
           "land's terrain\")",
-          Allow(MEM), 22, 23),
+          # 27 and 26 since the generation's maps are ones the game makes (#267).
+          Allow(MEM), 27, 26),
     Known(r"^override fighter_fight \| civ3_fighter_fight against ",
           "whether the attack's animation has started is a local the original tests before it first sets it, which "
           "GOG's build keeps in the slot of its copy of began and Steam's in a slot that holds what earlier code left "
           "there; the hand-written one starts it as began, and it decides only the animator's round pauses "
           "(docs/re/combat.md, \"The battle\")",
           Allow(calls=(Call("animator_wait", "tile_effects", (0x28A, 0)),)), 0, 0),
+    Known(r"^override unit_step \| civ3_unit_step against ",
+          "a defender in state 0xf gets as its animation's next kind a local of the battle's frame that the "
+          "original never sets, which the hand-written battle reads where the original has it (fight.cpp's "
+          "kind_at) and which holds what earlier code left there, the hand-written callees' leftovers on this "
+          "side; only the animator reads the kind, and the UNIT record saves no animation (docs/re/combat.md, "
+          "\"The battle\")",
+          Allow(MEM), 3, 0),
     Known(r"^override replay_(construct|add|destruct) \| civ3_replay_(construct|add|destruct) against ",
           "the replay log's constructor and the turns that replay_add and the log's clear make take a byte of the "
           "original's frame that nothing set (the log's 0x1c and each turn's 0x24), which neither the game nor a "
           "save reads (docs/re/saves.md, \"The replay log\"); the hand-written ones write none, and GOG's clear "
           "tail-jumps to the turn's addition, which takes it from another place",
-          Allow(MEM), 920, 991),
+          # Steam's 941 since the replays' states that crashed the original
+          # compare (#267).
+          Allow(MEM), 941, 991),
     Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX, ANY, 0, 24, "gog"),
     Known(r"^function jgl\.dll:100574c1 \|", EXP_TABLE, ANY, 3, 0, "steam"),
     Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, ANY, 0, 4, "gog"),

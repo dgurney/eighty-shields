@@ -262,11 +262,14 @@ void diplomacy_form_reset_our_message_choices(rc::Cpu& c, DiplomacyForm self) {
 					const int32_t id = Field<int32_t>(c.mem, me().unknown_1608().get() + 4 * u32(g));
 					const City city{c.mem, the_city_list(c).object(id)};
 					if (!city.addr || city.owner() != u32(other())) continue;
-					Field<int32_t> dx(c.mem, dx_at), dy(c.mem, dy_at);
+					Field<int32_t> dx(c.mem, dx_at);
 					for (int32_t k = 1; k < 25; ++k) {
 						direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx_at), gaddr<int32_t>(dy_at));
 						const int32_t x = direct_at<map::wrap_x>(c, depth, map, city.x() + dx.get());
-						const int32_t y = direct_at<map::wrap_y>(c, depth, map, city.y() + dy.get());
+						// The original adds the x offset to y too (it reads the
+						// first output twice): the tiles it checks are on a
+						// diagonal through the city, not its neighbours.
+						const int32_t y = direct_at<map::wrap_y>(c, depth, map, city.y() + dx.get());
 						if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 						const int32_t index =
 						    static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);

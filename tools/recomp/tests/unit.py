@@ -1051,10 +1051,10 @@ class Report(unittest.TestCase):
             with open(os.path.join(src, "crt", "a.cpp"), "w") as f:
                 f.write("CIV3_HAND_WRITTEN(_getptd);\nCIV3_CDECL(strlen) {\n}\nCIV3_THISCALL(f, 1) {\n}\n")
             self.assertEqual(folders(src), {"strlen": "C runtime", "f": "C runtime"})
-            os.makedirs(os.path.join(src, "ui"))
-            with open(os.path.join(src, "ui", "b.cpp"), "w") as f:
+            os.makedirs(os.path.join(src, "misc"))
+            with open(os.path.join(src, "misc", "b.cpp"), "w") as f:
                 f.write("CIV3_ESP(g) {\n}\n")
-            with self.assertRaisesRegex(RecompileError, "g is in civ3/ui, which has no area"):
+            with self.assertRaisesRegex(RecompileError, "g is in civ3/misc, which has no area"):
                 folders(src)
 
 
@@ -1166,7 +1166,7 @@ class TesterOverrides(unittest.TestCase):
         (_, obj), = self.kinds("object:thiscall0@0xc8,stdcall3@0")
         self.assertEqual(obj.guests, (("thiscall0", 0xc8), ("stdcall3", 0)))
         (_, enum), = self.kinds("enum:7")
-        self.assertEqual(enum.edges(), [0, 1, 2, 3, 4, 5, 6, 7, M32] + [0x10000 + v for v in range(7)])
+        self.assertEqual(enum.edges(), list(range(7)))
         (_, table), (_, image) = self.kinds(sets=(("g", "table:0x30:callback-or-null:cdecl1"), ("g", "image:-2:0x200")))
         self.assertEqual((table.n, table.entry.base, table.callbacks()), (0x30, "callback-or-null", {"cdecl1"}))
         self.assertEqual(image.span, (-2, 0x200))
@@ -1263,15 +1263,14 @@ class TesterOverrides(unittest.TestCase):
         entries = dict(st.writes)[0x21000010]
         self.assertEqual(len(entries), 0x80)
         self.assertEqual({int.from_bytes(entries[k:k + 4], "little") == 0 for k in range(0, 0x80, 4)}, {False, True})
-        # The edge states go through an enum's values, two outside, then the
-        # values with the high word set.
+        # The edge states go through an enum's values, and no other.
         f, enumerated = make_args(self.kinds("enum:3"))
         values = []
         for index in range(enumerated):
             st = State(seed=0, regs=[0] * 8, eflags=0)
             f(rng, st, index)
             values.append(int.from_bytes(dict(st.writes)[arg_addr(1)], "little"))
-        self.assertEqual(values, [0, 1, 2, 3, M32, 0x10000, 0x10001, 0x10002])
+        self.assertEqual(values, [0, 1, 2])
 
     def test_random_states(self):
         # ecx points to the generator's state; the edge states go through
@@ -1338,8 +1337,10 @@ class TesterOverrides(unittest.TestCase):
         import random
         from .gen_overrides import (DATA, DATA_SIZE, MAP_EDGES, MAP_HEIGHT, MAP_KINDS, MAP_TILE_COUNT, MAP_TILES,
                                     MAP_WIDTH, M32, arg_addr, make_args)
-        from .harness import ECX, State
-        f, enumerated = make_args(self.kinds("ecx=map", "map-x", "map-y"))
+        from .harness import BIG, BIG_SIZE, ECX, State
+        # A map's states are wide (WIDE_KINDS): the largest map's tiles take
+        # more than the data region.
+        f, enumerated = make_args(self.kinds("ecx=map", "map-x", "map-y"), wide=True)
         self.assertEqual(enumerated, MAP_KINDS["map"] * MAP_KINDS["map-x"] * MAP_KINDS["map-y"])
         rng = random.Random(5)
         shapes, xs = set(), set()
@@ -1358,13 +1359,15 @@ class TesterOverrides(unittest.TestCase):
             width, height, count, tiles = rd(m + MAP_WIDTH), rd(m + MAP_HEIGHT), rd(m + MAP_TILE_COUNT, 2), \
                 rd(m + MAP_TILES)
             if tiles:
-                # The tiles are placed, their words the driver's fill.
-                self.assertTrue(DATA <= tiles <= tiles + 4 * max(1, min(count, 0x800)) <= DATA + DATA_SIZE)
+                # The tiles are placed, as many as the map's size gives, their
+                # words the driver's fill.
+                self.assertTrue(any(lo <= tiles <= tiles + 4 * max(1, count) <= lo + size
+                                    for lo, size in ((DATA, DATA_SIZE), (BIG, BIG_SIZE))))
             x = rd(arg_addr(1))
             if index < enumerated:
                 shapes.add((width, height, count, tiles != 0))
                 xs.add((x - width) & M32)
-        self.assertEqual(shapes, {(w & M32, h & M32, n, t) for w, h, n, t, _ in MAP_EDGES})
+        self.assertEqual(shapes, {(w, h, (w >> 1) * h, True) for w, h, _ in MAP_EDGES})
         self.assertLessEqual({M32, 0, 1}, xs)  # width - 1, width, width + 1
         f, _ = make_args(self.kinds("map-x", sets=(("g", "map"),)))
         st = State(seed=0, regs=[0] * 8, eflags=0)
@@ -1412,7 +1415,7 @@ class TesterOverrides(unittest.TestCase):
         # last-element points to the array's last element (or the one before
         # an empty array), element to one of its elements.
         import random
-        from .gen_overrides import ARRAY_MAX, M32, arg_addr, make_args
+        from .gen_overrides import ARRAY_MAX, M32, TEXT_LINES, arg_addr, make_args
         from .harness import State
         rng = random.Random(2)
         for kinds in (("array", "last-element", "element-size"), ("array", "element", "element-size"),
@@ -1425,8 +1428,9 @@ class TesterOverrides(unittest.TestCase):
                 writes = dict(st.writes)
                 array, at, size = (int.from_bytes(writes[arg_addr(k)], "little") for k in range(1, 4))
                 if kinds[0] == "element":
-                    # The tester's own array, the one placement that is not an argument.
-                    array = next(a for a in writes if a not in (arg_addr(1), arg_addr(2), arg_addr(3)))
+                    # The tester's own array, the one placement that is not an
+                    # argument (nor the text reader's stub's lines, none).
+                    array = next(a for a in writes if a not in (arg_addr(1), arg_addr(2), arg_addr(3), TEXT_LINES))
                 n = len(writes[array]) // size if size else 0
                 self.assertLessEqual(n * size, ARRAY_MAX)
                 if kinds[1] == "last-element":

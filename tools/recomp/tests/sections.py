@@ -94,6 +94,9 @@ SECTION_COUNT_EDGES = ["expected", 0, 1, "more", "too-many"]
 EXPECTED = {"difficulty": 8, "espionage": 9, "worker_job": 10, "world_size": 5, "leader": 3, "unit": 3,
             "experience": 4, "era": 4, "culture": 6, "rules": 1, "version": 1, "map": 3}
 TOO_MANY = {"worker_job": 14}
+# The versions below which a section's reader fixes its records up, as far
+# as the expected count's, whatever count the file had.
+FIXED_UP = {"difficulty": 3.06, "espionage": 2.1}
 
 # The scenario object's fields that the code here uses (scenario.h).
 SCENARIO = world.Struct("Scenario", 0x3E30, {
@@ -195,9 +198,9 @@ def record_object_bytes(rng: random.Random, lay, st, name: str, edge: int | None
     return data
 
 
-def scenario_object(rng: random.Random, lay, st, edge: int | None) -> int:
+def scenario_object(rng: random.Random, lay, st, edge: int | None, ctx: dict | None = None) -> int:
     """The scenario object: its sections' arrays from none to a few
-    records, and the version of VERSIONS[edge]."""
+    records, and the version of VERSIONS[edge], which it tells `ctx`."""
     s = SCENARIO
     # First, while the region has room for it in one piece.
     obj = lay.place(s.size, 0)
@@ -206,11 +209,22 @@ def scenario_object(rng: random.Random, lay, st, edge: int | None) -> int:
         (rng.randrange(13), rng.randrange(100))
     s.set(data, "major", major)
     s.set(data, "minor", minor)
+    if ctx is not None:
+        ctx["scenario-version"] = version(major, minor)
     for name, (count, field, size, cookie) in SECTIONS.items():
         r = rng.random()
         n = 0 if r < 0.2 else rng.randrange(1, 4)
-        a = 0 if r < 0.1 else array(lay, st, n, size, cookie)
-        s.set(data, count, n if a or rng.random() < 0.5 else rng.randrange(4))
+        a = 0 if r < 0.1 or name == "worker_job" else array(lay, st, n, size, cookie)
+        if name == "worker_job":
+            # TFRM's array is never smaller than the 13 jobs the reset makes
+            # and its reader resizes to at the least; a file of more than 13
+            # it reads into that array, with room for TOO_MANY's.
+            n = rng.choice((13, 14))
+            a = array(lay, st, TOO_MANY[name], size, cookie)
+        # No count without its array: the resize allocates the array for its
+        # count unchecked, so only a failed allocation leaves one, on which
+        # the game crashes first.
+        s.set(data, count, n)
         s.set(data, field, a)
     if rng.random() < 0.3:
         s.set(data, "lowest_culture_ratio_index", -1)
@@ -249,8 +263,8 @@ def record_bytes(rng: random.Random, fmt: list, counts: dict[str, int]) -> list[
 
 
 def record_file(rng: random.Random, name: str, edge: int | None, small: bool = False) -> tuple[bytes, int]:
-    """A record of `name`'s format with its length before it, and how many
-    of its bytes the file has: in the edge states each length of
+    """A record of `name`'s format with its length before it and bytes after
+    it, and how many of them the file has: in the edge states each length of
     LENGTH_EDGES, then a cut at each field, with each count of COUNT_EDGES
     (with `small`, as a section's records have them, a few)."""
     fmt = FORMATS[name]
@@ -277,33 +291,69 @@ def record_file(rng: random.Random, name: str, edge: int | None, small: bool = F
         v = LENGTH_EDGES[e]
         length = len(full) if v in ("full", "eof") else 0 if v == "empty" else v if v == 3 else len(full) + v
         have = rng.randrange(len(full) + 1) if v == "eof" else len(full) + (v if isinstance(v, int) and v > 3 else 0)
+        # Not inside a count: a read of part of it keeps the bytes of the
+        # count before it above those it read, a count that no file has.
+        at = 0
+        for item, field in zip(fmt, fields):
+            if item[0] == "n" and at < have < at + len(field):
+                have = at
+            at += len(field)
     else:
-        # The length cut at a field: what is left is short of it.
+        # The length cut at a field: what is left is short of it. A reader
+        # skips a field of bytes that the rest of the length cannot hold
+        # and reads the next fields from its bytes, so that a cut inside one
+        # before a count reads the count from the file's other bytes, which
+        # it then allocates for unchecked: old files' records are shorter at
+        # a field, and the cuts inside one are of those with no count after.
         k = (e - len(LENGTH_EDGES)) % len(fmt)
-        length = len(b"".join(fields[:k])) + (rng.randrange(len(fields[k])) if fields[k] else 0)
+        inside = rng.randrange(len(fields[k])) if fields[k] else 0
+        if any(item[0] == "n" for item in fmt[k + 1:]):
+            inside = 0
+        length = len(b"".join(fields[:k])) + inside
         have = len(full)
-    body = (full + rng.randbytes(0x20))[:have]
-    return length.to_bytes(4, "little") + body, 4 + len(body)
+    # All of the record and the bytes after it, of which the file has
+    # `have`: a section's record before its last has all its fields, where
+    # the file goes on after it.
+    body = full + rng.randbytes(0x20)
+    return length.to_bytes(4, "little") + body, 4 + min(have, len(body))
 
 
-def section_file(rng: random.Random, name: str, edge: int | None) -> bytes:
+def version(major: int, minor: int) -> float:
+    """The scenario's version as the readers compare it: the minor
+    unsigned, the major signed."""
+    return minor * 0.01 + (major - (1 << 32) if major & 1 << 31 else major)
+
+
+def section_file(rng: random.Random, name: str, edge: int | None, scenario: float | None = None) -> bytes:
     """A section: its tag, a count of SECTION_COUNT_EDGES and as many
     records. Each but the last ends where its length says, so that the next
     one starts there: a record cut short or extended is one of a shorter or
-    longer length, rather than bytes that its next would start inside."""
+    longer length, rather than bytes that its next would start inside. A
+    file older than its reader's fix-ups (`scenario`, the version, below
+    FIXED_UP) has the expected count, which those versions' editors wrote:
+    the fix-ups set fields of each record the game expects, through the
+    array of as many as the file has."""
     e = edge % len(SECTION_COUNT_EDGES) if edge is not None else 0 if rng.random() < 0.6 else \
         rng.randrange(len(SECTION_COUNT_EDGES))
+    # A version at a fix-up's bound, in single precision, can be either side.
+    if scenario is not None and name in FIXED_UP and scenario < FIXED_UP[name] + 0.01:
+        e = 0
     expected = EXPECTED[name]
     v = SECTION_COUNT_EDGES[e]
     n = expected if v == "expected" else expected + 1 if v == "more" else \
         TOO_MANY.get(name, expected + 2) if v == "too-many" else v
     out = TAGS[name] + (n & M32).to_bytes(4, "little")
     count = min(n, 16)
+    whole = True
     for i in range(count):
         rec, have = record_file(rng, name, None if rng.random() < 0.8 else (edge or 0) + i, small=True)
         end = 4 + int.from_bytes(rec[:4], "little")
         out += rec[:have] if i == count - 1 else (rec + rng.randbytes(max(0, end - len(rec))))[:end]
-    return out + rng.randbytes(8)
+        whole = have >= end
+    # Bytes after the section, but not after a file that ends inside its
+    # last record, whose reads past it would take its counts from them.
+    tail = rng.randbytes(8)
+    return out + tail if whole else out
 
 
 def labels(rng: random.Random, lay, st) -> int:
@@ -319,13 +369,20 @@ def labels(rng: random.Random, lay, st) -> int:
     return table
 
 
-def value(rng: random.Random, lay, st, w: files.World | None, text: str, edge: int | None) -> int:
-    """A value of one of KINDS (`text` with its parameters)."""
+def value(rng: random.Random, lay, st, w: files.World | None, text: str, edge: int | None,
+          ctx: dict | None = None) -> int:
+    """A value of one of KINDS (`text` with its parameters); `ctx` tells a
+    section's file the version of the state's scenario."""
+    ctx = {} if ctx is None else ctx
     base, _, param = text.partition(":")
+    # The readers and the resize functions allocate their arrays
+    # unchecked: the game would crash where an allocation failed.
+    if base in ("section-file", "section-count"):
+        ctx["allocations-hold"] = True
     if base == "section-object":
         return record_object(rng, lay, st, param, edge)
     if base == "section-scenario":
-        return scenario_object(rng, lay, st, edge)
+        return scenario_object(rng, lay, st, edge, ctx)
     if base == "section-version":
         v = FLOAT_VERSIONS[edge] if edge is not None else rng.choice(FLOAT_VERSIONS) if rng.random() < 0.7 else \
             rng.uniform(0, 13)
@@ -333,7 +390,7 @@ def value(rng: random.Random, lay, st, w: files.World | None, text: str, edge: i
     if base == "section-file":
         name, _, section = param.partition(":")
         if section:
-            data = section_file(rng, name, edge)
+            data = section_file(rng, name, edge, ctx.get("scenario-version"))
         else:
             rec, have = record_file(rng, name, edge)
             data = rec[:have]

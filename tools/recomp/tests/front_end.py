@@ -13,6 +13,24 @@ front end" and "The Civilopedia"):
   page, a key of KEYS, a kind and its page); and for the three, the
   picture that pcx_read's stub gives (hall_of_fame.HOF_IMAGE); and its two
   scroll bars' vtables (8).
+- pedia-row, pedia-kind: an index of the kinds' tables of entries (their
+  rows, 8 each, and the 0x11 kinds), which a link looks up: the game's
+  links name only those.
+- setup-leaders, setup-human-leader: a scenario's LEAD record (one, as the
+  player setup reads only the human's: whether it has its own name, the
+  name, its gender and its difficulty, -2 for any) and the human's index
+  among them, none (-1) or the first.
+- main-loop: quit_game, mostly 0 (now and then 1, a quit before the loop
+  shows the menu again), and the times the player backs out of a new
+  game's set-up (gen_overrides.GAME_QUIT_MARK), none to three more, so that
+  the main loop of a quick start and the world setup's loop end as the
+  game's do; and the game's popup (get_popup_form's stub's,
+  city_turn.POPUP_FORM), in which the loop shows its messages (its text,
+  0x170, and its showing's slot, 0x184); and where a pending join is
+  (gen_overrides.GAME_JOIN_AT), which the session's run ends.
+- title-art: the popups' background surface that the title's art set
+  last (popup_13dc's, none or popup_background_surface), and the picture
+  that pcx_read's stub gives the art's surface.
 - pedia-key: one of KEYS, or another.
 - pedia-file: the file the Civilopedia read last, so that its reading
   returns early: Text\\Civilopedia.txt's hundreds of concepts would fill
@@ -35,11 +53,19 @@ M32 = 0xFFFFFFFF
 RECORDS = {"pedia-techs": (0x74, 4, 0x24), "pedia-buildings": (0x110, 0x44, 0x64), "pedia-goods": (0x5c, 4, 0x1c),
            "pedia-units": (0x138, 8, 0x28), "pedia-jobs": (0x74, 4, 0x24), "pedia-terrains": (0xf0, 4, 0x2c),
            "pedia-governments": (0x1e8, 0x2c, 0x6c)}
-KINDS = {"world-setup": 5, "player-setup": 5, "civilopedia": 5, "pedia-key": 5, "pedia-file": 5} | {k: 5 for k in RECORDS}
+LEAD_SIZE = 0x6c
+PEDIA_ROWS, PEDIA_KINDS = (0, 1, 2, 7), (0, 1, 6, 0xd, 0x10)
+KINDS = {"world-setup": 5, "player-setup": 5, "civilopedia": 5, "pedia-key": 5, "pedia-file": 5,
+         "pedia-row": len(PEDIA_ROWS), "pedia-kind": len(PEDIA_KINDS), "setup-leaders": 2,
+         "setup-human-leader": 2, "main-loop": 2, "title-art": 2} | {k: 5 for k in RECORDS}
 ORDER = list(KINDS)
-GUESTS = {"world-setup": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("art_size", None)),
-          "player-setup": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("art_size", None)),
-          "civilopedia": (("thiscall0", None), ("thiscall3", None), ("art_size", None))}
+GUESTS = {"world-setup": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
+                          ("art_size", None)),
+          "player-setup": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
+                           ("art_size", None)),
+          "civilopedia": (("thiscall0", None), ("thiscall3", None), ("art_size", None)),
+          "title-art": (("art_size", None),),
+          "main-loop": (("thiscall0", None), ("thiscall1", None), ("popup_text", None))}
 KEYS = (b"TECH_Bronze_Working", b"PRTO_Warrior", b"GCON_Cities", b"BLDG_Palace")
 
 
@@ -74,6 +100,16 @@ def picture(rng: random.Random, lay, st, guests) -> None:
     st.write(gen_overrides.ART_SIZE, d(rng.choice((0, 22, 50, 300, 800))))
 
 
+def surfaces(rng: random.Random, lay, st, guests, data, offsets) -> None:
+    """The screen's own surfaces (surface.h), which its constructor made
+    and its art fills: without a jgl surface (+4) as constructed, or with
+    the one an earlier showing left, whose fill (slot 0x44) a callback is.
+    surface_init's stub makes none, so this is what the fill finds."""
+    for at in offsets:
+        jgl = 0 if rng.random() < 0.5 else place(lay, st, d(table(lay, st, {0x44: guests["thiscall2"]})))
+        data[at + 4:at + 8] = d(jgl)
+
+
 def world_setup(rng: random.Random, lay, st, guests) -> int:
     picture(rng, lay, st, guests)
     data = Sparse(0x3d40)
@@ -86,6 +122,7 @@ def world_setup(rng: random.Random, lay, st, guests) -> int:
     for at in range(0x3c14, 0x3c2c, 4):
         data[at:at + 4] = d(rng.choice((-1, 0, 1, 2, 3, 5)))
     data[0x3c30:0x3c34] = d(rng.choice((-1, 0, 1)))
+    surfaces(rng, lay, st, guests, data, (0x3958,))
     return place(lay, st, data)
 
 
@@ -98,6 +135,7 @@ def player_setup(rng: random.Random, lay, st, guests) -> int:
         data[at:at + 4] = d(control)
     for at in (0xf20, 0xf24):
         data[at:at + 4] = d(rng.choice((0x66, 0x11, 0)))
+    surfaces(rng, lay, st, guests, data, (0x778, 0x2b60))
     return place(lay, st, data)
 
 
@@ -126,13 +164,15 @@ def civilopedia(rng: random.Random, lay, st, guests, places) -> int:
     data[0x360c:0x3610] = d(rng.choice((-1, 0, count)))
     for k in range(0x11):
         data[0x3618 + 4 * k:0x361c + 4 * k] = d(place(lay, st, b"".join(d(rng.randrange(-1, 4)) for _ in range(8))))
-    # The history: a step, a next one or none.
-    if rng.random() < 0.6:
-        steps = [lay.place(0x10, 0) for _ in range(rng.choice((1, 2)))]
-        for i, a in enumerate(steps):
-            st.write(a, d(steps[i - 1] if i else 0) + d(steps[i + 1] if i + 1 < len(steps) else 0)
-                     + d(rng.randrange(-1, 3)) + d(rng.randrange(3)))
-        data[0x6628:0x662c] = d(steps[0])
+    # The history: a step, or a next one too. It is never none once the
+    # Civilopedia was opened (the first entry shown makes it, closing it
+    # keeps it), and an entry shown in a shown one walks it unchecked
+    # (window_shown's stub answers either way).
+    steps = [lay.place(0x10, 0) for _ in range(rng.choice((1, 2)))]
+    for i, a in enumerate(steps):
+        st.write(a, d(steps[i - 1] if i else 0) + d(steps[i + 1] if i + 1 < len(steps) else 0)
+                 + d(rng.randrange(-1, 3)) + d(rng.randrange(3)))
+    data[0x6628:0x662c] = d(steps[0])
     data[0x68e4] = rng.randrange(2)
     # The files it read last: those pedia-file gives, which its reading
     # keeps.
@@ -165,7 +205,37 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "player-setup":
         return player_setup(rng, lay, st, guests)
     if base == "civilopedia":
+        # Its history's steps are allocated unchecked: the game would crash
+        # on a failed allocation.
+        ctx["allocations-hold"] = True
         return civilopedia(rng, lay, st, guests, places)
+    if base == "setup-leaders":
+        lead = Sparse(LEAD_SIZE)
+        lead[4:8] = d(edge if edge is not None else rng.randrange(2))
+        name = rng.choice((b"Abraham Lincoln", b"x", b""))
+        lead[0xc:0xc + len(name) + 1] = name + b"\0"
+        lead[0x38:0x3c] = d(rng.randrange(2))
+        lead[0x40:0x44] = d(rng.choice((-2, -2, 0, 3, 7)))
+        return place(lay, st, lead)
+    if base == "setup-human-leader":
+        return (-1, 0)[edge if edge is not None else rng.randrange(2)] & M32
+    if base == "main-loop":
+        from . import city_turn, gen_overrides, ui
+        form = ui.game_popup(rng, lay, st, None, places, guests)
+        st.write(form, d(ui.vtable_of(lay, st, {0x170: "popup_text", 0x184: "thiscall0"}, guests)))
+        st.write(city_turn.POPUP_FORM, d(form))
+        st.write(gen_overrides.GAME_QUIT_AT, d(places["quit_game"]))
+        st.write(gen_overrides.GAME_JOIN_AT, d(places["mp_join_pending"]))
+        st.write(gen_overrides.GAME_QUIT_MARK, d(gen_overrides.GAME_QUIT_MAGIC + rng.randrange(4)))
+        return edge if edge is not None else int(rng.random() < 0.2)
+    if base == "title-art":
+        picture(rng, lay, st, guests)
+        e = edge if edge is not None else rng.randrange(2)
+        return places["popup_background_surface"] if e else 0
+    if base == "pedia-row":
+        return PEDIA_ROWS[edge] if edge is not None else rng.randrange(8)
+    if base == "pedia-kind":
+        return PEDIA_KINDS[edge] if edge is not None else rng.randrange(0x11)
     if base == "pedia-key":
         return place(lay, st, rng.choice(KEYS + (b"NONE",)) + b"\0")
     if base == "pedia-file":

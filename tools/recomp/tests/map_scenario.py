@@ -23,7 +23,9 @@ combine:
   and civilizations, places mostly the map's and the cities'), each array
   with its count before it, as new[] has it; the 32 players' ids, races,
   next names, tiles explored, culture and small wonders' cities; the
-  game's players, civilizations, generator and tribes; the text labels'
+  game's players, its last player's index and the races in play (those
+  of the players up to it, whom the stub of a civilization's player
+  searches), generator and tribes; the text labels'
   table with the progress dialog's labels and "New"; the city and unit
   that the stubs of a new city and unit give; the basic barbarian type.
 - scen-scenario, scen-barbarians: the same world, as the scenario and the
@@ -32,11 +34,20 @@ combine:
   eight, else a few);
 - scen-civs: their civilizations, nine of them, of the world's, -2 (any),
   -1 or one past them;
-- scen-player: a player's slot, mostly 1 to 8, else 0, -1 or 31;
+- scen-player: a player's slot, mostly 1 to 8, else 0 or 31;
 - scen-civ: a civilization, mostly the world's, else -1;
 - scen-colony, scen-city, scen-unit: a record of the world's, else a new
   one of the same kind;
 - scen-tribe: a camp's tribe: a few, else 0x4b;
+- setup-mode: the new game's setup's mode (gen_overrides' game_set_up): 2,
+  which takes the players' choices as the setup has them, 0 or 3, which ask
+  the screen of the players' choices, whose stub gives what the screen
+  leaves (SETUP_CHOICES): done (else cancelled), the screen player's
+  civilization (one of the world's but the barbarians', or the random one,
+  their count) and the other players' (the same, or none: 0 or -1). Its
+  world has two RACE records at least, as every scenario has the
+  barbarians and a civilization to play, and the map's grid object (0x234)
+  a vtable whose slot 0x110 (its grid turned on) is a guest;
 - scen-mp-records: the network game's player records (a global, in
   place), as its setup leaves them: each one's texts none or a short name,
   its gender, its kind (none, an AI, a person or the host) and its
@@ -52,7 +63,7 @@ import random
 import struct
 
 from . import city_turn, unit_move
-from .harness import Sparse
+from .harness import DATA, Sparse
 from .unit_queries import read32
 
 M32 = 0xFFFFFFFF
@@ -76,7 +87,7 @@ RACE_SLOTS = 9
 PLAYER_SIZE, PLAYER_ID, PLAYER_RACE, PLAYER_TILES = 0x20E4, 0x1C, 0x20, 0xA8
 PLAYER_NEXT_NAME, PLAYER_SMALL_WONDERS, PLAYER_CULTURE = 0x1308, 0x15E8, 0x183C
 # The game's (game.h): its generator, players, civilizations and tribes.
-GAME_RANDOM, GAME_PLAYERS, GAME_RACES, GAME_TRIBES = 0x5C, 0x68, 0x6C, 0x70
+GAME_RANDOM, GAME_PLAYERS, GAME_RACES, GAME_TRIBES, GAME_LAST_PLAYER = 0x5C, 0x68, 0x6C, 0x70, 0x144
 # The cities (city.h) and their vtable's guests.
 CITY_OBJECT, CITY_ID, CITY_X, CITY_Y, CITY_OWNER, CITY_NAME = 0x544, 0x20, 0x24, 0x26, 0x28, 0x1E0
 CITY_SLOTS = 0x70 // 4
@@ -110,7 +121,25 @@ NAMES = (b"Aa", b"Bbb", b"Cc", b"Tokyo", b"Dd", b"Ee")
 
 KINDS = {"scen-map": 3, "scen-scenario": 2, "scen-barbarians": 1, "scen-count": 3, "scen-civs": 3,
          "scen-player": 4, "scen-civ": 2, "scen-colony": 2, "scen-city": 2, "scen-unit": 2, "scen-tribe": 2,
-         "scen-mp-records": 1}
+         "scen-mp-records": 1, "setup-mode": 3}
+# What the stub of the screen of the players' choices gives (setup-mode):
+# the address of its result, the screen player's civilization and the 32
+# other players' civilizations, one after the other.
+SETUP_CHOICES = DATA + 0x100
+# Where RACE_SEARCH_MARK has the stub of a civilization's player search the
+# world's players as the game does (gen_overrides' race_player): the
+# placements take the player of a civilization in play unchecked, which the
+# game always has.
+RACE_SEARCH_AT, RACE_SEARCH_MARK = DATA + 0x114, 0x52414345
+# The GAME section whose list of playable civilizations the stub of the
+# check of one answers by, as the game's check does (setup-mode), where it
+# holds its address; else the stub gives its results.
+PLAYABLE_SETUP = DATA + 0x104
+# NewGame's factions (game.h), 31 of them.
+NEW_GAME_FACTIONS = 0x10
+# The map's grid object (globals::map_grid_object) and its slot that turns
+# its grid on.
+GRID_SLOTS, GRID_ON = 0x114 // 4 + 1, 0x110
 # The network game's player records (civ3/include/civ3/game/mp_player.h),
 # nine of them, by release, and their fields that the start reads: the
 # custom leader's texts (0x104 bytes each), the gender, the civilization and
@@ -221,7 +250,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     # The cities, on tiles, with names of their own.
     city_vtable = vtable(lay, st, CITY_SLOTS, {slot: guests[name].entry for slot, name in CITY_GUESTS.items()})
-    cities, city_spots = [], []
+    cities, city_spots, city_tiles = [], [], set()
     for cid in range(rng.randrange(1, 5)):
         i = rng.randrange(count)
         x, y = spot(i)
@@ -232,6 +261,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         data[CITY_NAME:CITY_NAME + 24] = name_field(rng.choice(NAMES + (b"Ff", b"Gg")))
         cities.append(place(lay, st, data))
         city_spots.append((x, y))
+        city_tiles.add(tiles[i])
         w16(st, tiles[i] + TILE_CITY, cid)
     w32(st, places["city_list"] + LIST_SLOTS, place(lay, st, b"".join(
         struct.pack("<iI", -1, 0 if rng.random() < 0.05 else a + 0x1C) for a in cities)))
@@ -244,10 +274,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     scenario = places["scenario"]
     # The RACE, PRTO and BLDG records.
-    ncivs = rng.randrange(1, 5)
+    # A new game's setup draws civilizations among those past the
+    # barbarians': every scenario has one at least (setup-mode).
+    setup = "setup-mode" in ctx.get("unit-kinds", ())
+    ncivs = rng.randrange(2 if setup else 1, 5)
     ntypes = many(6)
     nbuildings = many(5)
-    civs = []
+    civs, civ_ids = [], []
     # The civilizations' vtable, whose has_trait (slot 0) the new game's
     # setup and start ask.
     race_vtable = vtable(lay, st, RACE_SLOTS, {0: guests["thiscall1"].entry})
@@ -261,7 +294,16 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         data.pack_into("<i", RACE_KING, rng.choice((-1, ntypes)) if rng.random() < 0.2 or not ntypes else
                        rng.randrange(ntypes))
         civs.append(data)
+        civ_ids.append(data.unpack_from("<i", RACE_ID)[0])
     civ_array = counted(lay, st, civs)
+    # The players' races, the game's players and its last player's index,
+    # which the start sets before the placements (game_start.cpp): the
+    # count of the players' bits less one, as far as which the lookup of a
+    # civilization's player goes (race_player).
+    races = [rng.randrange(ncivs) if rng.random() < 0.95 else 0 for _ in range(32)]
+    player_bits = rng.getrandbits(32) if rng.random() < 0.8 else M32
+    last_player = bin(player_bits).count("1") - 1
+    has_player = lambda civ: civ_ids[civ] in races[:last_player + 1]
     types = []
     for k in range(ntypes):
         data = Sparse(PRTO_SIZE)
@@ -289,16 +331,25 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         if name in places and places[name] != scenario + off:
             w32(st, places[name], v)
     w32(st, places["scenario_basic_barbarian"], rng.randrange(max(ntypes, 1)))
+    if setup:
+        w32(st, places["map_grid_object"], vtable(lay, st, GRID_SLOTS, {GRID_ON: guests["thiscall0"].entry}))
 
-    owner = lambda kind: (rng.randrange(-1, ncivs + 1) if kind == 2 else rng.randrange(-2, PLAYERS + 1)
-                          if rng.random() < 0.97 else rng.getrandbits(32) - (1 << 31))
+    # Now and then a player's beyond the game's eight, as far as the 31st
+    # (the placements index the players by it, one past a player's), never
+    # past the players: the editor gives an owner of the records it shows.
+    # A civilization's is one of the RACE records where the placements
+    # index them by it unchecked (CLNY, CITY and UNIT: an id without its
+    # record), else around them (SLOC, whose owner is only compared).
+    owner = lambda kind, indexed=True: (
+        (rng.randrange(ncivs) if indexed else rng.randrange(-1, ncivs + 1)) if kind == 2
+        else rng.randrange(-2, PLAYERS + 1) if rng.random() < 0.97 else rng.randrange(-1, 31))
     kind = lambda kinds: rng.choice(kinds) if rng.random() < 0.95 else rng.getrandbits(32) - (1 << 31)
 
-    def where() -> tuple[int, int]:
+    def where(off_map: bool = True) -> tuple[int, int]:
         r = rng.random()
         if r < 0.5 and city_spots:
             return rng.choice(city_spots)
-        if r < 0.97:
+        if r < 0.97 or not off_map:
             return spot(rng.randrange(count))
         return rng.choice(((-1, 0), (width, height - 1)))
 
@@ -306,22 +357,40 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for _ in range(0 if e == 1 or rng.random() < 0.15 else many(8)):
         k = kind((0, 0, 2, 3, 3, 7))
         x, y = where()
-        slocs.append(struct.pack("<iiii", k, owner(k), x, y))
+        slocs.append(struct.pack("<iiii", k, owner(k, False), x, y))
     colonies = []
     for _ in range(many(6)):
         k = kind((2, 3, 3, 7))
-        x, y = where()
+        # On the map: a colony's placement takes its tile unchecked, and the
+        # editor places one on a tile.
+        x, y = where(off_map=False)
         colonies.append(struct.pack("<iiiii", k, owner(k), x, y, rng.choice((0, 1, 2, 3, 3, 4, -1))))
     city_records = []
     for _ in range(many(6)):
         data = Sparse(CITY_SIZE)
         k = kind((2, 3, 3, 7))
         x, y = where()
+        o = owner(k)
+        # A record of a player that is none (a slot below 0) or of a
+        # civilization without a player, which the start does not place, is
+        # on a tile without a city (the tiles are a pool's, and a place off
+        # the map can wrap onto one): the cities on the map at a new game are
+        # those that records of players in play placed, and the wonders'
+        # placement takes the player of a record at a city's tile unchecked.
+        on_city = not (0 <= x < width and 0 <= y < height) or tiles[(width >> 1) * y + (x >> 1)] in city_tiles
+        if (k == 3 and o < 0 or k == 2 and not has_player(o)) and on_city:
+            free = [i for i in range(count) if tiles[i] not in city_tiles]
+            if free:
+                x, y = spot(rng.choice(free))
+            elif k == 3:
+                o = rng.randrange(PLAYERS + 1)
+            else:
+                o = next((c for c in range(ncivs) if has_player(c)), o)
         data[2:26] = name_field(rng.choice(NAMES))
         listed = [rng.randrange(-1, nbuildings) for _ in range(rng.randrange(4))] if nbuildings else []
         built = place(lay, st, b"".join(struct.pack("<i", b) for b in listed)) if listed else 0
         culture = rng.choice((0, 1, 10, -5)) if rng.random() < 0.9 else rng.randrange(-100, 1000)
-        data.pack_into("<iIiiiiii", 0x1C, k, built, culture, len(listed), owner(k), rng.choice((0, 1, 1, 2, 5)),
+        data.pack_into("<iIiiiiii", 0x1C, k, built, culture, len(listed), o, rng.choice((0, 1, 1, 2, 5)),
                        x, y)
         data.pack_into("<i", 0x44, rng.choice((0, 0, 1)))
         city_records.append(data)
@@ -346,9 +415,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     players = places["players"]
     for p in range(32):
         at = players + PLAYER_SIZE * p
-        # A player's id is its index (invariants.players).
+        # A player's id is its index (invariants.players), and its race one
+        # of the scenario's civilizations, whose city names the placements
+        # take (the new game gives every player one).
         values = {PLAYER_ID: p,
-                  PLAYER_RACE: rng.randrange(ncivs) if rng.random() < 0.95 else M32,
+                  PLAYER_RACE: races[p],
                   PLAYER_TILES: rng.randrange(80), PLAYER_NEXT_NAME: rng.randrange(4),
                   PLAYER_CULTURE: rng.choice((0, 3, 100)),
                   PLAYER_SMALL_WONDERS: place(lay, st, b"".join(
@@ -361,8 +432,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
                     w32(st, places[name] + PLAYER_SIZE * p, v)
     game = places["game"]
     w32(st, game + GAME_RANDOM, rng.getrandbits(32))
-    w32(st, game + GAME_PLAYERS, rng.getrandbits(32) if rng.random() < 0.8 else M32)
-    w32(st, game + GAME_RACES, rng.getrandbits(32) if rng.random() < 0.8 else M32)
+    w32(st, game + GAME_PLAYERS, player_bits)
+    w32(st, game + GAME_LAST_PLAYER, last_player)
+    # The races in play, those of the players up to the last, as the start
+    # sets them.
+    w32(st, game + GAME_RACES, sum({1 << (r & 31) for r in races[:last_player + 1]}))
+    w32(st, RACE_SEARCH_AT, RACE_SEARCH_MARK)
     # The game's tribes random bytes, the driver's fill.
     label = place(lay, st, b"New\0")
     progress = place(lay, st, b"Placing\0")
@@ -385,6 +460,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
     if base in WORLDS:
+        # The placements allocate the scenario's new arrays, cities and
+        # units unchecked: the game would crash where an allocation failed.
+        ctx["allocations-hold"] = True
         make_world(rng, lay, st, places, guests, ctx, edge if base == "scen-map" else None)
         return {"scen-map": places.get("map"), "scen-scenario": places.get("scenario"),
                 "scen-barbarians": places.get("players")}[base]
@@ -400,8 +478,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         civs = civs or [pick() for _ in range(9)]
         return place(lay, st, b"".join(struct.pack("<i", c) for c in civs))
     if base == "scen-player":
-        return ([1, 0, M32, 31][edge] if edge is not None else
-                rng.randrange(1, PLAYERS + 1) if rng.random() < 0.9 else rng.choice((0, M32)))
+        # A player of the game: the placements' callers give one whose bit
+        # is in the game's, or the civilization's player, never -1.
+        return ([1, 0, 2, 31][edge] if edge is not None else
+                rng.randrange(1, PLAYERS + 1) if rng.random() < 0.9 else rng.choice((0, 31)))
     if base == "scen-civ":
         return [0, M32][edge] if edge is not None else rng.randrange(w["ncivs"]) if rng.random() < 0.9 else M32
     if base in ("scen-colony", "scen-city", "scen-unit"):
@@ -427,5 +507,45 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             data.pack_into("<i", at + MP_CIV, rng.randrange(1, w["ncivs"]) if w["ncivs"] > 1 else 0)
             data.pack_into("<i", at + MP_KIND, kind)
         return data
+    if base == "setup-mode":
+        mode = [2, 0, 3][edge] if edge is not None else rng.choice((2, 0, 3))
+        # The C runtime's data of the thread, which rand allocates at its
+        # first draw, where a failure ends the process (_amsg_exit, whose
+        # stub returns): the setup's draws have it (gen_overrides.make_args).
+        ctx["allocations-hold"] = True
+        # The GAME section's playable civilizations, which the stub of their
+        # check answers by (PLAYABLE_SETUP): none mostly, which makes every
+        # one playable, else a few of the world's past the barbarians', with
+        # their alliances.
+        n = w["ncivs"]
+        playable = rng.sample(range(1, n), rng.randrange(1, n)) if rng.random() < 0.3 else []
+        setup = places["game_setup"]
+        st.write(setup + 8, struct.pack("<IIi", place(lay, st, b"".join(struct.pack("<i", c) for c in playable)
+                                                      or bytes(4)),
+                                        place(lay, st, b"".join(struct.pack("<i", rng.choice((0, 1, 2)))
+                                                                for _ in playable) or bytes(4)), len(playable)))
+        w32(st, PLAYABLE_SETUP, setup)
+        # The players' choices, the screen's or the setup's (NewGame's
+        # factions): a playable civilization of the world's or the random
+        # one (their count) for the screen player and each other, or none,
+        # each of the world's to one player at most, as the screen offers
+        # those not taken; and where the screen player's is the random one,
+        # one is left for it to draw.
+        free = playable[:] or list(range(1, n))
+        rng.shuffle(free)
+        screen = free.pop() if rng.random() < 0.6 else n
+        keep = 1 if screen == n else 0
+
+        def civ() -> int:
+            return free.pop() if len(free) > keep and rng.random() < 0.6 else n
+        others = [civ() if rng.random() < 0.7 else rng.choice((0, -1)) for _ in range(32)]
+        if mode != 2:
+            choices = [1 if rng.random() < 0.9 else M32, screen] + others
+            w32(st, SETUP_CHOICES, place(lay, st, b"".join(struct.pack("<I", v & M32) for v in choices)))
+        else:
+            # NewGame's factions, -1 by default (conquests.ini's).
+            factions = [screen if rng.random() < 0.8 else -1] + [c if c else -1 for c in others[:30]]
+            st.write(places["new_game"] + NEW_GAME_FACTIONS, b"".join(struct.pack("<i", c) for c in factions))
+        return mode
     # scen-tribe
     return [0x4B, 0][edge] if edge is not None else rng.randrange(4) if rng.random() < 0.8 else 0x4B

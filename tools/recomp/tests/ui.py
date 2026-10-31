@@ -215,9 +215,9 @@ GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "window": (("thiscall0", None), ("thiscall1", None), ("cdecl0", None)),
           "window-control": (("thiscall1", None),),
           "main-screen-units": (("thiscall0", None), ("thiscall1", None)),
-          "main-screen-keys": (("thiscall0", None), ("thiscall1", None)),
-          "main-screen-menu": (("thiscall0", None), ("thiscall1", None)),
-          "main-gui": (("thiscall0", None), ("thiscall1", None)),
+          "main-screen-keys": (("thiscall0", None), ("thiscall1", None), ("popup_text", None), ("thiscall3", None)),
+          "main-screen-menu": (("thiscall0", None), ("thiscall1", None), ("popup_text", None), ("thiscall3", None)),
+          "main-gui": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None)),
           "tile-info": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("thiscall6", None)),
           "popup-show": (("thiscall0", None), ("thiscall0_ok", None), ("thiscall1", None), ("thiscall3", None),
                          ("cdecl2", None))}
@@ -476,6 +476,12 @@ def name_list(rng: random.Random, lay, st, edge: int | None, places: dict[str, i
     b = scenario_list.constructed(rng, places)
     scenario_list.nodes(rng, lay, st, places, [(k, rng.choice(LIST_NAMES), 0) for k in range(n)], b,
                         rng.randrange(n) if n else None)
+    # An empty list's cursor is none, as its constructor leaves it
+    # (0x005aa820): with a cursor and no first node, the next name is read
+    # through a null item. (A clear leaves its last node's next there, but
+    # the game asks no name of a list it emptied.)
+    if not n:
+        b[scenario_list.L_CURSOR:scenario_list.L_CURSOR + 4] = d(0)
     staged = 0
     if rng.random() < 0.7:
         staged = lay.place(8, 0)
@@ -706,8 +712,17 @@ KEY_CODES = ([0x0D, 0x1B, 0x08, 0x2E, 0x12, 0], list(range(0x70, 0x7B)), list(ra
 KEY_CHARS = b" ,.<>[]{}-_+=$" + bytes(range(0x61, 0x7B))
 
 
-def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict | None) -> int:
+def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict | None,
+                     places: dict[str, int]) -> int:
     a = main_screen(rng, lay, st, None)
+    # The map's renderer (map_grid_object, a global object), whose redraw of
+    # the whole map (its slot 0x110) a key asks for.
+    st.write(places["map_grid_object"], d(vtable_of(lay, st, {0x110: "thiscall0"}, guests)))
+    # The flak units' vector (a std::vector of unit ids, which an air
+    # action's flight over a tile resizes): empty, as each flight leaves it,
+    # with its storage or none yet.
+    first = lay.place(0x10, 0) if rng.random() < 0.7 else 0
+    st.write(places["flak_units"] + 4, d(first) + d(first) + d(first + 0x10 if first else 0))
     st.write(a, d(vtable_of(lay, st, {0x124: "thiscall0"}, guests)))
     control = a + 0x5450
     st.write(control, d(vtable_of(lay, st, {0x124: "thiscall0"}, guests)))
@@ -721,6 +736,28 @@ def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict
     st.write(a + 0x4E98, d(rng.randrange(20)) + d(rng.randrange(20)))
     st.write(a + 0x2E150, bytes(0x14))
     unit = (ctx or {}).get("query", {}).get("unit", 0)
+    # The unit's vtable: its AI's liking of a telepad (0x2c, as the commands'
+    # world has it) and its teleport by a pad (0x50), which an action
+    # calls, callbacks.
+    if unit:
+        st.write(unit, d(vtable_of(lay, st, {0x2C: "thiscall3", 0x50: "thiscall3"}, guests)))
+    # The unit that a player's new unit's stub gives (city_turn.SPAWNED_UNIT,
+    # an upgrade's or a rescued captive's): of a type of a units' world.
+    rules = (ctx or {}).get("unit-rules")
+    if rules:
+        from . import city_turn, unit_queries
+        spawned = Sparse(unit_queries.FULL_UNIT_SIZE)
+        spawned.pack_into("<i", unit_queries.UNIT["type"], rng.randrange(rules["n"]))
+        spawned.pack_into("<i", unit_queries.UNIT["owner"], rng.randrange(4))
+        at = lay.place(len(spawned), 0)
+        st.write(at, spawned)
+        st.write(city_turn.SPAWNED_UNIT, d(at))
+    # The game's popup (get_popup_form's stub's), in which a command asks
+    # (its text, 0x170, and its showing's slot, 0x184).
+    from . import city_turn as turn
+    form = game_popup(rng, lay, st, None, places, guests)
+    st.write(form, d(vtable_of(lay, st, {0x170: "popup_text", 0x184: "thiscall0"}, guests)))
+    st.write(turn.POPUP_FORM, d(form))
     # The city screen not shown (window_shown's first result), most of the
     # time, where the key would end.
     if ctx is not None and rng.random() < 0.85:
@@ -743,7 +780,7 @@ def main_screen_menu(rng: random.Random, lay, st, edge: int | None, guests: dict
     unit types the world's (named, some a strategy of another); the menu's
     list of units empty; and the menu bar's context menu empty, which the
     stubs of its adding fill and of its open choose from."""
-    a = main_screen_keys(rng, lay, st, edge, guests, ctx)
+    a = main_screen_keys(rng, lay, st, edge, guests, ctx, places)
     q, n = ctx["query"], ctx["unit-rules"]["n"]
     st.write(a + 0x5000, d(q["unit"] if rng.random() < 0.9 else 0))
     st.write(places["scenario_unit_type_count"], d(n))
@@ -778,8 +815,12 @@ def button_at(rng: random.Random, lay, st, a: int, guests: dict[str, int]):
     st.write(a + 0x5F8, d(tip))
 
 
-def main_gui(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict | None) -> int:
+def main_gui(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict | None,
+             places: dict[str, int]) -> int:
     from . import unit_commands
+    # The advisors (a global object, its vtable its first word), whose run
+    # (slot 0x110) a button opens.
+    st.write(places["advisors"], d(vtable_of(lay, st, {0x110: "thiscall3"}, guests)))
     a = lay.place(GUI_SIZE, 0)
     st.write(a, d(vtable_of(lay, st, {0x124: "thiscall0"}, guests)))
     for b in GUI_BUTTONS:
@@ -823,6 +864,11 @@ def gui_point(rng: random.Random, ctx: dict | None, axis: int, edge: int | None)
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
           guests: dict[str, int], ctx: dict | None = None) -> int:
     """A value of one of KINDS."""
+    # The interface allocates its popups' texts, strings and objects
+    # unchecked (heap_alloc, operator new): the game would crash on a failed
+    # allocation.
+    if ctx is not None:
+        ctx["allocations-hold"] = True
     if base == "popup-texts":
         return texts(rng, lay, st, places, edge)
     if base == "popup-choices":
@@ -856,11 +902,11 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "main-screen":
         return main_screen(rng, lay, st, edge)
     if base == "main-screen-keys":
-        return main_screen_keys(rng, lay, st, edge, guests, ctx)
+        return main_screen_keys(rng, lay, st, edge, guests, ctx, places)
     if base == "main-screen-menu":
         return main_screen_menu(rng, lay, st, edge, guests, ctx, places)
     if base == "main-gui":
-        return main_gui(rng, lay, st, edge, guests, ctx)
+        return main_gui(rng, lay, st, edge, guests, ctx, places)
     if base == "gui-button":
         e = edge if edge is not None else rng.choices(range(4), (12, 6, 1, 1))[0]
         return [rng.randrange(42), rng.randrange(0x2A, 0x3C), 0x3C + rng.randrange(8), M32][e]

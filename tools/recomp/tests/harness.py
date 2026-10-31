@@ -55,6 +55,10 @@ BINUTILS = os.environ.get("DIFFTEST_BINUTILS", "" if HOST_X86 else "x86_64-linux
 # Guest memory layout shared with driver.cpp (sent in the spec's L line).
 CODE_BASE = 0x30000000
 DATA, DATA_SIZE = 0x20000000, 0x10000  # pointer-rich random data; memory operands point here
+# The overrides suite's fixed slots, the first bytes of the data region
+# (DATA + 0x00 to 0x17F: the tester's dwords and the stubs' worlds' slots),
+# which its states' placements start above.
+FIXED_SLOTS_END = 0x180
 # Absolute memory operands and the game's other data are relocated here
 # (game_place), the whole image at a fixed distance from the game's, so that
 # every address keeps its distance from every other. Pages are filled as
@@ -384,9 +388,6 @@ class Test:
     native: bytes | None = None  # x87 instruction bytes for the native oracle (OPT_NATIVE)
     sw_mask: int = 0  # x87 status word bits compared
     traps: bool = False  # every state traps (#DE): states that trap the same way on both sides count as compared
-    # What makes many of the test's states crash the original (README.md,
-    # "Reachable states"; report.UNCOMPARED counts them): empty for none.
-    trap_share: str = ""
     reserve: int = 0  # further states, run only while no state has been compared
     reserve_gen: StateGen | None = None  # makes the reserve states instead of `gen`
     known: "Known | None" = None  # the known difference this test may show (known.match)

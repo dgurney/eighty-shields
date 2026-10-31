@@ -7,20 +7,23 @@ registers the kinds among its combined ones, whose edge cases combine:
   commands read made as the game makes it: its types' telepad and stealth
   lists (a few types each, or none), the types they are strategies of and
   their ranges; its moves used mostly few, its great leader's kind, its
-  captive's race mostly none, its vtable a callback's (its AI's liking of a
-  telepad, thiscall3); the players' cities, armies and gold, the game's
-  flags, difficulty and human players, the techs the players know with
-  their flags, the worker jobs' techs, the rules' cities per army and
-  upgrade cost, the GAME section's capture-any-flag flag, and the airbases'
-  list whose objects the tiles' buildings name, their airlift byte set now
-  and then. The unit's tile now and then has an airfield and a city of the
-  world, and the units on it are mostly its owner's;
+  captive's race mostly none, its vtable callbacks' (its AI's liking of a
+  telepad, thiscall3, and its clearing of its orders, thiscall0); the
+  nearest city find_nearest_city's stub gives (the world's own); the
+  players' cities, armies and gold, the game's flags, difficulty and human
+  players, the techs the players know with their flags, the worker jobs'
+  techs, the rules' cities per army and upgrade cost, the GAME section's
+  capture-any-flag flag, and the airbases' list whose objects the tiles'
+  buildings name, their airlift byte set now and then. The unit's tile now
+  and then has an airfield and a city of the world, and the units on it are
+  mostly its owner's;
 - command: an action: mostly one of those the check knows (COMMANDS), else
   an action of a word past them, another bit of a word, 0 or any;
 - command-x, command-y: a target: mostly the unit's place, a unit's around
   it or the city's, else one off the map or any;
 - command-target: another unit of the world, mostly one on its tile or
-  around it, else none or the unit itself;
+  around it, else none or the unit itself; command-carried, the same but
+  never none (a unit a telepad would carry);
 - command-city: the world's city near the unit, the city on its tile, or
   none (the check's own look-up);
 - command-list, command-list-int: a unit type's list of ints (IntList), a
@@ -52,7 +55,7 @@ LIST_COUNT, LIST_FIRST, LIST_LAST, LIST_END = 0x04, 0x0C, 0x10, 0x14
 # and container.
 UNIT_VTABLE, UNIT_MOVES, UNIT_KIND, UNIT_CAPTIVE_RACE, UNIT_CONTAINER = 0x00, 0x50, 0x1F4, 0x1EC, 0x60
 UNIT_SLOTS = 0x70 // 4
-AI_LIKES_SLOT = 0x2C
+AI_LIKES_SLOT, CLEAR_ORDERS_SLOT = 0x2C, 0x68
 # The players' fields the commands read, by their named globals.
 PLAYER_SIZE = 0x20E4
 PLAYERS = 4
@@ -75,9 +78,9 @@ COMMANDS = ([1 << b for b in range(7)] +
             [0x40000000 | 1 << b for b in range(17)])
 COMMAND_EDGES = 6
 KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "command-x": 5, "command-y": 1, "command-target": 4,
-         "command-city": 3, "command-list": 3, "command-list-int": 3, "command-type": 2}
+         "command-carried": 4, "command-city": 3, "command-list": 3, "command-list-int": 3, "command-type": 2}
 FIRST = ("command-unit", "command-list")
-GUESTS = {"command-unit": city_queries.GUESTS["city-world-units"] + (("thiscall3", None),),
+GUESTS = {"command-unit": city_queries.GUESTS["city-world-units"] + (("thiscall3", None), ("thiscall0", None)),
           "command-type": (("thiscall6", None),)}
 
 
@@ -111,7 +114,9 @@ def types(rng: random.Random, lay, st, r: dict):
         int_list(rng, lay, st, at + TYPE_STEALTH, pick())
         w32(st, at + TYPE_BASE, M32 if rng.random() < 0.7 else rng.randrange(n))
         w32(st, at + TYPE_D8, rng.choice((0, 1, 2, 5, M32)))
-        w32(st, at + TYPE_RANGE, rng.choice((0, 0, 1, 3, 8, M32)) if rng.random() < 0.95 else rng.getrandbits(32))
+        # The operational range: mostly small, else up to what the AI's walks
+        # of the tiles in range end in.
+        w32(st, at + TYPE_RANGE, rng.choice((0, 0, 1, 3, 8, M32)) if rng.random() < 0.95 else rng.randrange(20))
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
@@ -119,14 +124,20 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     q, r, cq = ctx["query"], ctx["unit-rules"], ctx["city-query"]
     e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 9))[0]
     types(rng, lay, st, r)
+    # The city that find_nearest_city's stub gives (gen_overrides): one of
+    # the world's list, as the game's search finds, here the world's own.
+    from . import city_turn
+    w32(st, city_turn.NEAREST_CITY, city)
     owner = q["owner"]
     m = ctx["world-map"]
 
     # The unit: its vtable's liking of a telepad a callback, its moves used
     # mostly none or few, its leader kind and captive's race.
-    vtable = place(lay, st, b"".join(
-        (guests["thiscall3"].entry if k == AI_LIKES_SLOT // 4 else rng.getrandbits(32)).to_bytes(4, "little")
-        for k in range(UNIT_SLOTS)))
+    words = [guests["thiscall3"].entry if k == AI_LIKES_SLOT // 4 else rng.getrandbits(32) for k in range(UNIT_SLOTS)]
+    # Its clearing of its orders, which waking it calls (the status panel's
+    # click on a sentried unit), a callback too.
+    words[CLEAR_ORDERS_SLOT // 4] = guests["thiscall0"].entry
+    vtable = place(lay, st, b"".join(w.to_bytes(4, "little") for w in words))
     u = q["unit"]
     w32(st, u + UNIT_VTABLE, vtable)
     w32(st, u + UNIT_MOVES, [0, 0, 1, rng.choice((0, 0, 1, 2, 3, 9, 30))][e])
@@ -148,6 +159,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             st.write(tile + TILE_BUILDING, rng.randrange(AIRBASES).to_bytes(2, "little"))
         if rng.random() < 0.4:
             st.write(tile + TILE_CITY, cq["own"].to_bytes(2, "little"))
+            st.write(tile + 0x21, bytes([cq["owner"]]))
             # The city's place is the unit's then.
             st.write(city + 0x24, struct.pack("<HH", ux & 0xFFFF, uy & 0xFFFF))
             cq["x"], cq["y"] = ux, uy
@@ -212,6 +224,18 @@ def target(rng: random.Random, ctx: dict, edge: int | None) -> tuple[int, int]:
             (-1, rng.randrange(m["height"])), (rng.getrandbits(32), rng.getrandbits(32))][e]
 
 
+def popup_form(rng: random.Random, lay, st, guests):
+    """The game's popup form that get_popup_form's stub gives: as large as a
+    popup, whose 0x1fd8 popup_show's stub writes, with its vtable's text
+    method (thiscall6)."""
+    from . import city_turn
+    words = [rng.getrandbits(32) for _ in range(city_turn.POPUP_SLOTS)]
+    words[city_turn.POPUP_TEXT // 4] = guests["thiscall6"].entry
+    popup = harness.Sparse(0x2140)
+    popup.pack_into("<I", 0, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
+    w32(st, city_turn.POPUP_FORM, place(lay, st, popup))
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
@@ -244,17 +268,14 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         if "command-target" not in ctx:
             raise RuntimeError("a command-y needs a command-x before it")
         return ctx["command-target"][1] & M32
-    if base == "command-target":
+    if base in ("command-target", "command-carried"):
         e = edge if edge is not None else rng.choices(range(4), (1, 1, 6, 4))[0]
+        # A unit to carry is one (its callers walk a tile's units).
+        if base == "command-carried" and e == 0:
+            e = 2
         return [0, q["unit"], rng.choice(q["stack"] or [q["unit"]]), rng.choice(q["near"] or [q["unit"]])][e]
     if base == "command-type":
-        from . import city_turn
-        words = [rng.getrandbits(32) for _ in range(city_turn.POPUP_SLOTS)]
-        words[city_turn.POPUP_TEXT // 4] = guests["thiscall6"].entry
-        # As large as a popup, whose 0x1fd8 popup_show's stub writes.
-        popup = harness.Sparse(0x2140)
-        popup.pack_into("<I", 0, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
-        w32(st, city_turn.POPUP_FORM, place(lay, st, popup))
+        popup_form(rng, lay, st, guests)
         e = edge if edge is not None else rng.choices(range(2), (3, 1))[0]
         return [q["type"], rng.randrange(ctx["unit-rules"]["n"])][e]
     if base == "command-city":

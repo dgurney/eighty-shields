@@ -508,7 +508,9 @@ PLANTED_OVERRIDES = [
 }"""),
     ("_alldiv", "pops no arguments", planted_crt("int64.cpp", ("CIV3_STDCALL64(_alldiv, 4)",
                                                               "CIV3_STDCALL64(_alldiv, 0)", 1))),
-    ("_aulldiv", "returns 0 for a zero divisor", """CIV3_STDCALL64(_aulldiv, 4) { return A64(2) ? A64(0) / A64(2) : 0; }"""),
+    ("_aulldiv", "drops the dividend's high dword for a divisor of 32 bits", """CIV3_STDCALL64(_aulldiv, 4) {
+	return A64(2) >> 32 ? A64(0) / A64(2) : uint64_t(uint32_t(A64(0)) / uint32_t(A64(2)));
+}"""),
     ("rand", "keeps its state in host memory", """CIV3_HAND_WRITTEN(_getptd);
 CIV3_CDECL(rand) {
 	static uint32_t state = 1;

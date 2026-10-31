@@ -82,7 +82,7 @@ import random
 import struct
 
 from . import files, saves
-from .harness import DATA, Sparse
+from .harness import DATA, FIXED_SLOTS_END, Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -319,7 +319,7 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         vtable = lay.place(0x24, 0)
         st.write(vtable, b"".join(d(guests["getter"] if k == 6 else rng.getrandbits(32)) for k in range(9)))
         for _ in range(1000):
-            first = DATA + rng.randrange(0x100, 0x10000 - 0x100 - CIVS * CIV_SIZE) & ~3
+            first = DATA + rng.randrange(FIXED_SLOTS_END, 0x10000 - 0x100 - CIVS * CIV_SIZE) & ~3
             spans = [(first + k * CIV_SIZE, first + k * CIV_SIZE + 4) for k in range(CIVS)]
             if all(lay.free(lo, hi) for lo, hi in spans):
                 break
@@ -332,7 +332,7 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         return first
     if base == "hof-difficulties":
         for _ in range(1000):
-            first = DATA + rng.randrange(0x100, 0x10000 - 0x100 - DIFFICULTIES * DIFFICULTY_SIZE) & ~3
+            first = DATA + rng.randrange(FIXED_SLOTS_END, 0x10000 - 0x100 - DIFFICULTIES * DIFFICULTY_SIZE) & ~3
             spans = [(first + k * DIFFICULTY_SIZE + DIFFICULTY_NAME, first + k * DIFFICULTY_SIZE + DIFFICULTY_NAME + 0x10)
                      for k in range(DIFFICULTIES)]
             if all(lay.free(lo, hi) for lo, hi in spans):

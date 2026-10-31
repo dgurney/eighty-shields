@@ -576,6 +576,9 @@ IOREAD, IOWRT, IONBF, IOMYBUF, IOEOF, IOERR, IOSTRG, IORW, IOYOURBUF, IOSETVBUF 
     0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x400
 IOFLRTN, IOCTRLZ, IOCOMMIT = 0x1000, 0x2000, 0x4000
 IOB_ENTRIES = 20
+# The C runtime's lock table: its entries, those with a critical section in
+# its data (_mtinitlocks'), and a critical section's size.
+LOCKS, STATIC_LOCKS, CRITICAL_SECTION = 0x30, (1, 9, 13, 0x11), 0x18
 BUFSIZ = 0x1000
 # The large files' capacity, beyond the C runtime's buffer.
 BIG_FILE = 0x1400
@@ -682,6 +685,11 @@ def one_file(name: bytes, data: int, size: int, exists: bool, map_fails: bool = 
                    (F_TYPE, TYPE_DISK), (FS_MAP_FAIL, map_fails), (FS_VIEW_FAIL, view_fails)):
         fs[off:off + 4] = int(v).to_bytes(4, "little")
     return bytes(fs)
+
+
+# The lock table's entries that the C runtime's data initialises (1, 9, 0xd
+# and 0x11).
+STATIC_LOCKS = (1, 9, 0xD, 0x11)
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: bool = True,
@@ -796,18 +804,17 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
             e = k * IOINFO_SIZE
             if full:
                 r = 0.5
-            if r < 0.4:
+            # A closed entry as _close and _free_osfhnd leave it, and as a new
+            # block's entries start: no handle and no flags.
+            if r < 0.5:
                 osfhnd, osfile = M32, 0
                 w.closed_fhs.append(fh)
-            elif r < 0.9:
+            else:
                 osfhnd = open_handle() if rng.random() < 0.9 else rng.getrandbits(32)
                 osfile = FOPEN | sum(bit for bit, p in ((FTEXT, 0.5), (FAPPEND, 0.15), (FEOFLAG, 0.1), (FCRLF, 0.1),
                                                       (FDEV, 0.05), (FPIPE, 0.05), (FNOINHERIT, 0.1))
                                      if rng.random() < p)
                 w.open_fhs.append(fh)
-            else:
-                osfhnd, osfile = rng.choice((M32, rng.getrandbits(32))), rng.getrandbits(8) & ~FOPEN
-                w.closed_fhs.append(fh)
             block.pack_into("<I", e, osfhnd)
             block[e + IOINFO_OSFILE] = osfile
             block[e + IOINFO_PIPECH] = 10 if rng.random() < 0.8 else rng.randrange(256)
@@ -830,6 +837,17 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
     st.write(places["tzset_done"], (1).to_bytes(4, "little"))
     st.write(places["_timezone"], bytes(4))
     st.write(places["_daylight"], bytes(4))
+    # The lock table: its static locks with their critical sections, as the
+    # C runtime's data has them, and the others, the handles' and the
+    # streams', made already, sharing one, as the stubs keep nothing in a
+    # critical section and the region has little room to spare. A lock not
+    # made yet has _lock allocate it, under the lock-table lock, which it
+    # would take again without end were that not there; its failure ends
+    # the process (_amsg_exit), which _lock's own tests have.
+    made = lay.place(CRITICAL_SECTION, 0)
+    table = b"".join((lay.place(CRITICAL_SECTION, 0) if i in STATIC_LOCKS else made).to_bytes(4, "little")
+                     for i in range(LOCKS))
+    st.write(places["_locktable"], table)
     if streams:
         make_streams(rng, lay, st, places, w)
     return w
@@ -837,9 +855,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
 
 def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
     """_iob's 20 streams and __piob's table of _nstream pointers to them and
-    to streams beyond them (with their locks), some in use: on a handle of
-    the world, reading, writing or both, with a buffer of their own, of the
-    program's or none, and part of it read or written."""
+    to streams beyond them (with their locks), some in use: on an open
+    handle of the world, reading, writing or both, with a buffer of their
+    own, of the program's or none, and part of it read or written. The
+    others are as _getstream or fclose leave them: no count, the pointer at
+    the buffer's start (none, or the one-byte buffer in the stream) and the
+    handle -1 or the one that the stream was open on."""
     w.iob = places["_iob"]
     nstream = IOB_ENTRIES + rng.choice((0, 4, 12)) if rng.random() < 0.97 else rng.choice((0, 3))
     table = []
@@ -892,25 +913,24 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
             base = (a + S_CHARBUF if flag & IONBF else lay.place(size, 0)) if size else 0
             used = rng.randrange(size + 1) if size else 0
             cnt = rng.randrange(size - used + 1) if flag & IOREAD and size else size - used if flag & IOWRT else 0
-            # Now and then a pointer below the buffer or a negative count,
-            # which only a program's own misuse makes.
-            if rng.random() < 0.03:
-                used = -rng.randrange(1, 16)
-            if rng.random() < 0.03:
-                cnt = -rng.randrange(1, 16)
             # Of the buffer the bytes that a read or ftell can reach: from
             # its start those read or written, and those left to read.
             reach = min(size, max(0, used + (cnt if flag & IOREAD else 0)))
             if reach and not flag & IONBF:
                 st.write(base, text_bytes(rng, reach))
-            fh = rng.choice(w.open_fhs) if w.open_fhs and rng.random() < 0.9 else \
-                rng.choice(w.closed_fhs + [M32]) if rng.random() < 0.7 else rng.getrandbits(32)
+            fh = rng.choice(w.open_fhs) if w.open_fhs else M32
             tmpfname = 0 if rng.random() < 0.9 else lay.place(8, 0)
             for off, v in ((S_PTR, base + used if size else 0), (S_CNT, cnt), (S_BASE, base), (S_FILE, fh),
                            (S_BUFSIZ, size), (S_TMPFNAME, tmpfname)):
                 f.pack_into("<I", at + off, v & M32)
             w.streams.append(a)
         else:
+            # Its last handle stays in the table, open again or not.
+            base = a + S_CHARBUF if rng.random() < 0.2 else 0
+            fh = M32 if rng.random() < 0.5 else rng.choice(w.open_fhs + w.closed_fhs + [M32])
+            for off, v in ((S_PTR, base), (S_CNT, 0), (S_BASE, base), (S_FILE, fh),
+                           (S_BUFSIZ, 2 if base else rng.choice((0, BUFSIZ))), (S_TMPFNAME, 0)):
+                f.pack_into("<I", at + off, v & M32)
             w.idle_streams.append(a)
         f.pack_into("<I", at + S_FLAG, flag)
         if i >= IOB_ENTRIES:
@@ -923,51 +943,134 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
     st.write(places["_nstream"], nstream.to_bytes(4, "little"))
 
 
-def read_stream(rng: random.Random, lay, st, w: World | None, data: bytes) -> int:
+def read_stream(rng: random.Random, lay, st, w: World | None, data: bytes, other: int | None = None) -> int:
     """A stream that reads a file of `data` from its start, for the readers
     of a file's records (biq.py, rules.py, sections.py): one of the world's
     files rewritten to hold it, with bytes after its size that a read must
     not reach, opened for reading through the last handle record and an
     entry of the handle table's first block, with the stream's buffer not
-    made yet, the C runtime's own (of fseek's small size, as the region has
-    little room to spare), the program's or none. No ReadFile fails: the
-    reads' errors are the C runtime's tests'."""
+    made yet, the C runtime's own (of fseek's small size, in room for the
+    whole of it), the program's or none. No ReadFile fails: the
+    reads' errors are the C runtime's tests'. With `other`, a stream of
+    write_stream's open beside it (gen_overrides' streams of a copy), it is
+    on another file, handle record and entry."""
     if w is None:
         raise RuntimeError("a stream of a file's records needs the stdio world")
     i = rng.randrange(NFILES)
     blob = lay.place(len(data) + 0x10, 0)
     if data:
         st.write(blob, data)
+    fh = _game_file(rng, st, w, i, blob, len(data), len(data) + rng.choice((0, 0x10)), 0, GENERIC_READ, other)
+    f = Sparse(FILEX)
+    flag, size = rng.choices(((IOREAD, 0), (IOREAD | IOMYBUF, 0x200), (IOREAD | IOYOURBUF, 0x200),
+                              (IOREAD | IOYOURBUF, 0x40), (IOREAD | IOYOURBUF, 0x13), (IOREAD | IONBF, 2)),
+                             (2, 2, 1, 1, 2, 2))[0]
+    a = lay.place(FILEX, 0)
+    # The C runtime's own buffer is _getbuf's BUFSIZ bytes, of which the
+    # size fseek leaves is a part: the first _filbuf after it gives the
+    # buffer its whole size back, and the next fills all of it.
+    room = BUFSIZ if flag & IOMYBUF else size
+    base = (a + S_CHARBUF if flag & IONBF else lay.place(room, 0)) if size else 0
+    for off, v in ((S_PTR, base), (S_CNT, 0), (S_BASE, base), (S_FLAG, flag), (S_FILE, fh), (S_BUFSIZ, size),
+                   (S_TMPFNAME, 0)):
+        f.pack_into("<I", off, v)
+    st.write(a, f)
+    return a
+
+
+def write_stream(rng: random.Random, lay, st, w: World | None, roomy: bool = False) -> int:
+    """A stream that writes a file, as the game's writers of a scenario's
+    or a save's records get it (fopen's "wb", then the records before
+    theirs): one of the world's files rewritten, empty or holding what was
+    written before, at its end, opened for writing through the last handle
+    record and an entry of the handle table's first block, with the
+    stream's buffer not made yet (nothing written to it yet), the C
+    runtime's own (of fseek's small size, as the region has little room to
+    spare) or the program's, part full, or none. Its file has room for what
+    a record writes (ROOMY_CAP with `roomy`, the tests of
+    gen_overrides.WIDE_KINDS), or now and then little, as a full disk
+    leaves it. No WriteFile fails otherwise: the writes' errors are the C
+    runtime's tests'."""
+    if w is None:
+        raise RuntimeError("a stream of a file's records needs the stdio world")
+    i = rng.randrange(NFILES)
+    # A full disk, which the writers do not check for: the C runtime's
+    # writes fail and set the stream's error.
+    cap = rng.choice((0, 0x10, 0x40)) if rng.random() < 0.05 else ROOMY_CAP if roomy else 0x1000
+    blob = lay.place(max(cap, 4), 0)
+    size = min(cap, rng.choice((0, 0, rng.randrange(1, 0x40))))
+    if size:
+        st.write(blob, rng.randbytes(size))
+    fh = _game_file(rng, st, w, i, blob, size, cap, size, GENERIC_WRITE)
+    f = Sparse(FILEX)
+    flag, bufsiz = rng.choices(((IOWRT, 0), (IOWRT | IOMYBUF, 0x200), (IOWRT | IOYOURBUF, 0x200),
+                                (IOWRT | IOYOURBUF, 0x40), (IOWRT | IOYOURBUF, 0x13), (IOWRT | IONBF, 2)),
+                               (3, 3, 1, 1, 1, 1))[0]
+    a = lay.place(FILEX, 0)
+    base = (a + S_CHARBUF if flag & IONBF else lay.place(bufsiz, 0)) if bufsiz else 0
+    # What the buffer holds of the bytes written before, not flushed yet;
+    # a buffer is made by the first write, which leaves a count of what is
+    # left of it.
+    used = rng.randrange(bufsiz) if bufsiz and not flag & IONBF and rng.random() < 0.6 else 0
+    if used:
+        st.write(base, rng.randbytes(used))
+    cnt = bufsiz - used if used else 0
+    for off, v in ((S_PTR, base + used), (S_CNT, cnt), (S_BASE, base), (S_FLAG, flag), (S_FILE, fh),
+                   (S_BUFSIZ, bufsiz), (S_TMPFNAME, 0)):
+        f.pack_into("<I", off, v)
+    st.write(a, f)
+    return a
+
+
+def _game_file(rng: random.Random, st, w: World, i: int, blob: int, size: int, cap: int, pos: int,
+               access: int, other: int | None = None) -> int:
+    """The world's file i rewritten to hold `size` bytes of `cap` at `blob`,
+    open at `pos` with `access` through the last handle record and an entry
+    of the handle table's first block, whose index it returns (read_stream,
+    write_stream); beside the stream `other` (one of those), through the
+    record before the last, on another file and entry."""
+    if other is not None:
+        taken = st_read32(st, other + S_FILE)
+        i = (st_file_of(st, w, taken) + 1 + rng.randrange(NFILES - 1)) % NFILES
     rec = bytearray(FILE_SIZE)
     rec[F_NAME:F_NAME + 6] = b"r.biq\0"
-    for off, v in ((F_ATTR, ATTR_ARCHIVE), (F_SIZE, len(data)), (F_DATA, blob),
-                   (F_CAP, len(data) + rng.choice((0, 0x10))), (F_TYPE, TYPE_DISK)):
+    for off, v in ((F_ATTR, ATTR_ARCHIVE), (F_SIZE, size), (F_DATA, blob), (F_CAP, cap), (F_TYPE, TYPE_DISK)):
         rec[off:off + 4] = v.to_bytes(4, "little")
     st.write(w.fs + i * FILE_SIZE, bytes(rec))
-    h = NHANDLES - 1
+    h = NHANDLES - 1 if other is None else NHANDLES - 2
     hrec = bytearray(HANDLE_SIZE)
-    for off, v in ((H_FILE, w.fs + i * FILE_SIZE), (H_POS, 0), (H_ACCESS, GENERIC_READ), (H_KIND, 1)):
+    for off, v in ((H_FILE, w.fs + i * FILE_SIZE), (H_POS, pos), (H_ACCESS, access), (H_KIND, 1)):
         hrec[off:off + 4] = v.to_bytes(4, "little")
     st.write(w.fs + FS_HANDLES + h * HANDLE_SIZE, bytes(hrec))
     st.write(w.fs + FS_FAIL, bytes(4))
     fh = rng.randrange(IOINFO_BLOCK)
+    if other is not None and fh == taken:
+        fh = (fh + 1) % IOINFO_BLOCK
     entry = Sparse(IOINFO_SIZE)
     entry.pack_into("<I", 0, HANDLE_BASE + h)
     entry[IOINFO_OSFILE] = FOPEN
     entry[IOINFO_PIPECH] = 10
     entry.pack_into("<I", IOINFO_LOCKINIT, rng.choice((0, 1)))
     st.write(w.pioinfo[0] + fh * IOINFO_SIZE, entry)
-    f = Sparse(FILEX)
-    flag, size = rng.choices(((IOREAD, 0), (IOREAD | IOMYBUF, 0x200), (IOREAD | IOYOURBUF, 0x200),
-                              (IOREAD | IOYOURBUF, 0x40), (IOREAD | IOYOURBUF, 0x13), (IOREAD | IONBF, 2)),
-                             (2, 2, 1, 1, 2, 2))[0]
-    a = lay.place(FILEX, 0)
-    base = (a + S_CHARBUF if flag & IONBF else lay.place(size, 0)) if size else 0
-    for off, v in ((S_PTR, base), (S_CNT, 0), (S_BASE, base), (S_FLAG, flag), (S_FILE, fh), (S_BUFSIZ, size),
-                   (S_TMPFNAME, 0)):
-        f.pack_into("<I", off, v)
-    st.write(a, f)
-    return a
+    return fh
+
+
+def st_read32(st, a: int) -> int:
+    """The dword at `a` of the state's last writes there."""
+    v = None
+    for at, data in st.writes:
+        if at <= a and a + 4 <= at + len(data):
+            v = int.from_bytes(data[a - at:a - at + 4], "little")
+    if v is None:
+        raise RuntimeError(f"the state does not write {a:#x}")
+    return v
+
+
+def st_file_of(st, w: World, fh: int) -> int:
+    """The index of the world's file that a game stream's entry fh is open
+    on (through its handle record)."""
+    h = st_read32(st, w.pioinfo[0] + fh * IOINFO_SIZE) - HANDLE_BASE
+    return (st_read32(st, w.fs + FS_HANDLES + h * HANDLE_SIZE + H_FILE) - w.fs) // FILE_SIZE
 
 
 # Time zones as GetTimeZoneInformation gives them: the bias in minutes, the

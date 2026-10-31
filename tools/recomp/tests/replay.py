@@ -4,7 +4,7 @@ and an entry, the ecx of their functions, and the bytes their reads read
 and their writes write. gen_overrides registers the kinds among its
 combined ones:
 
-- replay: the log (replay.h's Replay), its DataIO's FOURCC RPLS mostly,
+- replay: the log (replay.h's Replay), its DataIO's FOURCC RPLS,
   with one to three turns in its list (it always has its first), each with up to three entries in its
   own, whose vtables are callbacks (VTABLE), their turns around the
   game's: the scalar deleting destructor
@@ -12,11 +12,13 @@ combined ones:
   step over a record by the DataIO's size (gen_overrides' record1,
   record_read and record0); its cursor random;
 - replay-turn: a turn of such a log, of the game's layout but for its
-  DataIO's vtable, its FOURCC RPLT mostly;
+  DataIO's vtable, its FOURCC RPLT;
 - replay-entry: an entry, its FOURCC RPLE mostly, its text none, empty or
   a few characters;
+- replay-room: the room the log's constructor makes a log in, the
+  driver's fill;
 - replay-bytes: room for what the writes write, holding the record that
-  the read of the ecx's object reads: its FOURCC (now and then another), its
+  the read of the ecx's object reads: its FOURCC (an entry's now and then another), its
   count of turns or entries (now and then 0 or -1), and records of a few
   bytes for the nested reads to step over (now and then one of size -8,
   which the step makes 0, a failure); an entry's text after its block, or
@@ -45,9 +47,9 @@ ROOM = 0x400
 # The vtable of the nested turns and entries.
 VTABLE = (("thiscall1", 0), ("record1", 8), ("record_read", 0xC), ("record0", 0x10))
 EDGES = 3
-KINDS = {"replay": EDGES, "replay-turn": EDGES, "replay-entry": EDGES, "replay-bytes": EDGES}
+KINDS = {"replay": EDGES, "replay-turn": EDGES, "replay-entry": EDGES, "replay-bytes": EDGES, "replay-room": 1}
 # The objects first: the bytes are made for the object.
-ORDER = ("replay", "replay-turn", "replay-entry", "replay-bytes")
+ORDER = ("replay", "replay-turn", "replay-entry", "replay-bytes", "replay-room")
 GUESTS = {k: VTABLE for k in ("replay", "replay-turn", "replay-entry")}
 
 
@@ -59,7 +61,10 @@ def dataio(rng: random.Random, data: Sparse, fourcc: bytes, vtable: int):
     """A DataIO's fields: the vtable, FOURCC (another now and then), a small
     size and no block, which the functions' set_block give it."""
     data[0:4] = vtable.to_bytes(4, "little")
-    data[DATAIO_FOURCC:DATAIO_FOURCC + 4] = fourcc if rng.random() < 0.9 else rng.randbytes(4)
+    # Its own FOURCC, which its constructor sets: one of another would have
+    # every read of its record fail as a record of another (read_bytes).
+    data[DATAIO_FOURCC:DATAIO_FOURCC + 4] = fourcc if rng.random() < 0.9 or fourcc != FOURCCS["replay-entry"] \
+        else rng.randbytes(4)
     data[DATAIO_SIZE:DATAIO_SIZE + 4] = rng.choice((0, 1, 4, 8, 0x20)).to_bytes(4, "little")
 
 
@@ -123,10 +128,20 @@ def read_bytes(rng: random.Random, base: str, fourcc: bytes, edge: int | None) -
     """What the read of the object of `base` reads."""
     own = fourcc if rng.random() < 0.9 else rng.randbytes(4)
     count = (0, 1, 3)[edge] if edge is not None else rng.choice((0, 1, 2, 3, 3, -1))
+    # Not a log's or a turn's record of another FOURCC: the DataIO's read
+    # shows the error and reads nothing (0 bytes), and the log or turn then
+    # takes the FOURCC for its count of turns or entries, which it
+    # allocates and reads past the record; no game writes one.
+    if base in ("replay", "replay-turn"):
+        own = fourcc
     if base == "replay":
         return own + struct.pack("<i", count) + records(rng, max(count, 0))
     if base == "replay-turn":
-        block = struct.pack("<i", 5 if rng.random() < 0.9 else rng.choice((0, 4, 8))) + rng.randbytes(5)
+        # The turn's own block, of as many bytes as its size says: a save
+        # whose block is longer or shorter than its size would have the
+        # count and the entries after it read from the other's bytes.
+        size = 5 if rng.random() < 0.9 else rng.choice((0, 4, 8))
+        block = struct.pack("<i", size) + rng.randbytes(size)
         return own + block + struct.pack("<i", count) + records(rng, max(count, 0))
     size = 10 if rng.random() < 0.9 else rng.choice((0, 4, 16))
     s = b"" if rng.random() < 0.4 else bytes(rng.randrange(0x20, 0x7F) for _ in range(rng.randrange(1, 12)))
@@ -134,6 +149,11 @@ def read_bytes(rng: random.Random, base: str, fourcc: bytes, edge: int | None) -
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, guests, ctx: dict) -> int:
+    # The log's turns and entries are allocated unchecked: the game would
+    # crash where an allocation failed.
+    ctx["allocations-hold"] = True
+    if base == "replay-room":
+        return lay.place(LOG_SIZE, 0)
     if base == "replay-bytes":
         owner = ctx.get("replay-object", "replay")
         data = read_bytes(rng, owner, FOURCCS[owner], edge)

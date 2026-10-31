@@ -1274,9 +1274,7 @@ screen player for those without arguments (`phase-id`), a city of it
 the plague's GAME fields and dates, the cities' plague and animations, the
 tiles' resources, stages and stacks, the GOOD records, the colonies' list
 and a vector of lava already at the size an eruption gives it (its resize
-copies an insert the tester cannot copy). The climate's states with the
-world's random pollution in the millions run past Unicorn's limit
-(`gen_overrides.TRAP_SHARE_REASONS`). The plague session
+copies an insert the tester cannot copy). The plague session
 (`saves/huns_plague_resources.SAV`) reaches the plague and a resource
 that runs out (`docs/re/players.md`, "The turn's rare events").
 

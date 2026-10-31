@@ -227,17 +227,14 @@ it as it does the stack's.
 
 A state that the original does not run to its end (trapped on both
 sides, or inconclusive) is one that no game makes: the game's code does
-not crash on what the game gives it. The report sums them by where the
-original stopped (the game address, from the copies' places), with the
-groups they are in, and counts them by group, which the default run
-(48 states, seed 1, the x86 host) compares with the record in
-`tools/recomp/data/uncompared.json`, by release: a group with more than
-recorded fails the run, as its generators make new states that no game
-makes, and so does one with fewer, whose record must come down
-(`--record-uncompared`, which writes the run's counts; with `--filter`,
-those of the groups it picks). The record only goes down, as the
-generators come to make what the game makes; `gen_overrides.TRAP_SHARE_REASONS`
-says what makes the states of the groups with the most crash.
+not crash on what the game gives it. Such a state fails its test, in
+every run: a generator that broke an invariant of the game (an id without
+its record, a count without its array, a pointer to garbage, an object a
+stub never built) is to be fixed, not tolerated. The report counts them by
+group and sums them by where the original stopped (the game address, from
+the copies' places), with the groups they are in. A test whose states all
+trap (`Test.traps`, a #DE that it checks) compares the trap's kind, and its
+states count as compared.
 
 Invariants that every state of the game keeps are checked as each state is
 made (`invariants.py`, at the end of `gen_overrides.make_args`), from the
@@ -316,8 +313,8 @@ publish entry flags, flag returns not passed on to tail-jump targets,
 entry flags not passed on through calls), also with Unicorn's results all
 kept from the run without a bug, that the `overrides` suite fails
 hand-written functions with planted bugs (an off-by-one, a missed `ret n`,
-a clobbered callee-saved register, signed byte compares, no trap on a zero
-divisor, a read past the terminator, a character folded by its low byte,
+a clobbered callee-saved register, signed byte compares, a 64-bit
+division that drops the dividend's high dword, a read past the terminator, a character folded by its low byte,
 the ctype table's other byte, a comparator called with its arguments
 swapped, an argument slot the original writes left alone,
 unsigned compares, predicates of a global true or false in one state too
@@ -560,8 +557,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   parse with white space, signs, prefixes, bytes from 0x80 up and values
   around the limits of 32 and 64 bits, counts around their lengths, copies
   whose source is at every offset from where they write, both ways, and
-  apart, at every alignment, radices also invalid,
-  64-bit edge values, divisors including 0, ±1 and INT64_MIN, shift counts
+  apart, at every alignment (but where a string copy would write over
+  its source before it read it, which no game does), radices also
+  invalid (but not 0 or 1, which the game never passes), 64-bit edge
+  values, divisors including ±1 and INT64_MIN (never 0, which the game
+  never divides by), shift counts
   from 0 to 255, enumerations through all their values, counts of records
   from none to their most, characters also above 255 and negative with a letter,
   digit or space in the low byte, arrays of elements of any size, sorted,
@@ -570,7 +570,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   sizes of stack `_chkstk` allocates (around a page, and as much as the
   tests' stack holds or more, whose touches fault), command lines, environment blocks, exception codes and action
   tables, the game's random number generator with states whose next step
-  gives its edge results and limits around 16 bits, maps with edge widths,
+  gives its edge results and limits around 16 bits, and the C runtime's
+  `rand` with states whose next number is a multiple of n in half of them
+  (`rand-hit:<n>`, for a draw of one in n), maps with edge widths,
   heights, wrap flags and tile counts, with and without their tiles, and
   coordinates and tile indices around them, the engine's arenas with edge
   sizes, free bytes and flags and sizes asked of them around their free
@@ -659,7 +661,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   file functions' handles, streams, file names, fopen modes, open flags,
   byte counts, offsets, seek origins, Win32 errors, tables of
   function pointers (the C runtime's initialisers' and terminators', and
-  its atexit table of none to more than 32 entries), whose callbacks the
+  its atexit table of none to more than 32 entries, never without one), whose callbacks the
   call log tells apart so that their order shows, code pages
   (the pseudo ones of `_setmbcp`, those the C runtime knows, single-byte
   ones and double-byte ones it asks GetCPInfo about), string counts that
@@ -685,7 +687,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   per release (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
   nothing copied) and `free`, whose heap is set up at startup, and
   `operator new` and `delete`, which are `malloc`'s and `free`'s,
-  `_heap_init`, `_amsg_exit`, `_msize`, whose heap the stubs' is not,
+  `_heap_init`, `_msize`, whose heap the stubs' is not,
   `setSBUpLow`, which fills the code page's case tables from conversions
   whether or not they work, so that where they fail its callers' tests
   would compare what the stack holds below frames other than the
@@ -742,8 +744,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   world's, and a player's leader's name, a slot's), what the scenario
   list calls of the screen (the list box's clear, rows and selection, its
   window's bounds, font and colour, a font, the scenario's load for a
-  description and the screen's description), and `exit`, `_exit` and
-  `fast_error_exit`, which end the process: their stubs load from an
+  description and the screen's description), and `exit`, `_exit`,
+  `fast_error_exit` and `_amsg_exit` (the C runtime's runtime errors, such
+  as an allocation that the start-up does not check failing), which end
+  the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers, esp among them,
   which nothing sees once the process ends, as do those of ExitProcess and
@@ -787,7 +791,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   an allocation or `TlsSetValue` fails, so that the runtime's error paths
   run: in the C runtime's tests a third of the edge states and 15% of the
   others, in the game's, which meets them only when memory runs out, the
-  thread's own edge states and 3% of the others ("Reachable states").
+  thread's own edge states and 3% of the others, but not where the slot is
+  empty: the game's code runs on a thread whose block the runtime made at
+  start-up, which no failure ends ("Reachable states").
 
   The copies' references to game data are relocated into the ABS region,
   the image's address A to ABS + A - 0x400000 (`harness.game_place`):
@@ -949,7 +955,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   (`scenario_file.py`); a file's name is its bytes and NULs to the record's
   end, as Windows keeps it, whatever the string it was made from holds
   past its NUL (`files.copy_name`); and now and then a ReadFile or WriteFile
-  fails, with an error the platform has, so that the error paths run. A
+  fails, with an error the platform has, so that the error paths run (but
+  not in the scenario file's loads, whose loader does not check its reads). A
   test whose arguments name a handle, a stream or a file
   (or whose globals say `stdio-world`) gets a whole "stdio world" in each
   state: the file system (files of text with CR LF, LF, lone CRs and Ctrl-Z,
@@ -958,9 +965,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   time zone, UTC, which the C runtime has set up already), the C runtime's
   handle table over it
   (open entries with every mix of the osfile bits, closed ones, every entry
-  open, all 64 blocks full) and its streams (`_iob` and those beyond it,
-  reading, writing or both, with a buffer of their own, the program's or
-  none, part read or written, and odd ones). Such states are laid out one
+  open, all 64 blocks full), its lock table (every lock with its critical
+  section) and its streams (`_iob` and those
+  beyond it, reading, writing or both on an open handle, with a buffer of
+  their own, the program's or none, part read or written, and those not in
+  use as `_getstream` and `fclose` leave them). Such states are laid out one
   after another in the data region, which they fill. The call sequence
   (`sequence`) runs the hand-written file functions together, and the
   recompiled ones, from the same states and runs of the originals (a test

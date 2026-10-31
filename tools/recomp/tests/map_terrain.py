@@ -8,8 +8,8 @@ edge cases combine:
   water terrain by a random noise, mostly grassland, with hills,
   mountains, forests and the other land types now and then, and their base
   terrains as the game's set_terrain leaves them (a type's own below flood
-  plains, else mostly grassland); their landmasses mostly one of the map's
-  few (water and land apart), else any; their features random but for bits
+  plains, else mostly grassland); their landmasses one of the map's few
+  (water and land apart); their features random but for bits
   16, 20, 21 and 22 now and then, and their resources mostly none. Its
   tiles' vtable holds copies of the game's methods that the steps ask
   (is_water, get_landmass, get_features, get_resource,
@@ -19,7 +19,7 @@ edge cases combine:
   its tile lookups (slots 0x30 and 0x34), and guests for the landmasses'
   search (logged) and the landmass lookups (0x84, 0x88). The final
   settings (age, temperature, climate) are 0 to 2, the landmasses as many
-  as the tiles have, mostly. The regions' words (map.h's landmass_regions
+  as the tiles have, mostly, else a few more. The regions' words (map.h's landmass_regions
   and tile_regions) are a word per landmass and per tile, with room around
   them: the tiles' regions are none (0xffff, as Map_impl_generate leaves
   them) in half the states, regions 0 to 3 here and there in the others;
@@ -122,7 +122,7 @@ def terrain_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict
         for bit in FEATURE_BITS:
             features = features & ~bit | (bit if rng.random() < 0.15 else 0)
         objects.TILE.set(data, "flags", features, 2)
-        landmass = (1 + x * 3 // width if high else 0) if rng.random() < 0.95 else rng.choice((-1, 4, 5))
+        landmass = 1 + x * 3 // width if high else 0
         objects.TILE.set(data, "landmass", landmass)
         data[TILE_RESOURCE:TILE_RESOURCE + 4] = ((-1 if rng.random() < 0.8 else rng.randrange(8)) & M32) \
             .to_bytes(4, "little")
@@ -132,8 +132,10 @@ def terrain_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict
             land.append((x, y))
     array = gen.place(lay, st, b"".join(t.to_bytes(4, "little") for t in tiles))
 
-    # The landmasses' records, as many as the map's landmasses mostly.
-    continents = 4 if rng.random() < 0.85 else rng.randrange(1, 7)
+    # The landmasses' records, as many as the map's landmasses mostly, else
+    # more (of no tiles): the steps index their lists by a tile's landmass
+    # unchecked.
+    continents = 4 if rng.random() < 0.85 else rng.randrange(5, 8)
     records = Sparse(gen.CONTINENT_SIZE * 7)
     for k in range(7):
         records.pack_into("<ii", gen.CONTINENT_SIZE * k + gen.CONTINENT_IS_LAND, int(k > 0), rng.randrange(1, 30))

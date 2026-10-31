@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import bisect
-import json
 import os
 import re
 import struct
@@ -62,42 +61,12 @@ def compared_nothing(t: Test, r: tuple[int, ...]) -> bool:
     return p + f + k + (z if t.traps else 0) == 0
 
 
-# Each overrides group's states that the original does not run to its end
-# (trapped on both sides, or inconclusive), by release, in the default run
-# (__main__: args.judge_uncompared): a state the game can reach seldom
-# crashes the original, so each such state is one that no game makes, which
-# crowds out one that compares something (README.md, "Reachable states").
-# A run that has more of a group's than recorded fails, and so does one
-# that has fewer, whose record must come down (--record-uncompared): the
-# record only goes down, as the generators come to make what the game makes.
-UNCOMPARED = os.path.join(os.path.dirname(__file__), "..", "data", "uncompared.json")
-
-
 def uncompared_count(t: Test, r: tuple[int, ...]) -> int:
     """The test's states that compared nothing but the kind of a trap, or
-    nothing at all."""
+    nothing at all: states that the original does not run to its end, which
+    no game makes (README.md, "Reachable states"), and each fails its test."""
     p, f, z, i, _, k = r
     return i + (0 if t.traps else z)
-
-
-def uncompared_record() -> dict[str, dict[str, int]]:
-    try:
-        with open(UNCOMPARED) as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return {}
-
-
-def record_uncompared(release: str, counts: dict[str, int], whole: bool):
-    """Records the run's counts for `release`: all of them (`whole`), or
-    those of the groups that ran (a filtered run)."""
-    record = uncompared_record()
-    mine = {} if whole else record.get(release, {})
-    mine.update(counts)
-    record[release] = {g: n for g, n in sorted(mine.items()) if n}
-    with open(UNCOMPARED, "w") as f:
-        json.dump(dict(sorted(record.items())), f, indent=1)
-        f.write("\n")
 
 
 def parse(out: list[str]):
@@ -294,19 +263,13 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             groups_known[key].append(t)
 
     # The overrides tests' states that the original does not run to its end,
-    # by group, against the record (UNCOMPARED).
+    # by group: each is one that no game makes, and fails its group.
     counts_of = sorted(((uncompared_count(t, res[t.tid]), t) for t in tests if t.tid in res and t.suite == "overrides"),
                        key=lambda x: (-x[0], x[1].group, x[1].desc))
     by_group: dict[str, int] = defaultdict(int)
     for n, t in counts_of:
         by_group[t.group] += n
-    uncompared_was = uncompared_record().get(args.release, {})
-    miscounted_uncompared = []
-    if getattr(args, "record_uncompared", False):
-        record_uncompared(args.release, dict(by_group), whole=not args.filter)
-    elif getattr(args, "judge_uncompared", False):
-        miscounted_uncompared = [(g, n, uncompared_was.get(g, 0)) for g, n in sorted(by_group.items())
-                                 if n != uncompared_was.get(g, 0)]
+    uncompared_groups = [(g, n) for g, n in sorted(by_group.items()) if n]
 
     # In the default run, a known difference that shows up in more states
     # than recorded is a regression, and one that no longer shows up is a
@@ -380,17 +343,16 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
                        f"[{t.suite}] {t.group} | {t.desc}")
     if len(misjudged_uc) > 20:
         summary.append(f"  ... {len(misjudged_uc) - 20} more")
-    for g, n, was in miscounted_uncompared[:20]:
-        summary.append(f"{n} states the original does not run to its end, recorded {was}: [overrides] {g}"
-                       + (" (more: states that no game makes; see where the original stopped below)" if n > was else
-                          " (fewer: lower the record, --record-uncompared)"))
-    if len(miscounted_uncompared) > 20:
-        summary.append(f"  ... {len(miscounted_uncompared) - 20} more")
-    if miscounted_uncompared:
+    for g, n in uncompared_groups[:20]:
+        summary.append(f"{n} states the original does not run to its end: [overrides] {g} (states that no game "
+                       f"makes; see where the original stopped below)")
+    if len(uncompared_groups) > 20:
+        summary.append(f"  ... {len(uncompared_groups) - 20} more")
+    if uncompared_groups:
         summary.append("  the policy (tools/recomp/tests/README.md, \"Reachable states\"): the states the game "
                        "can reach, which the original runs to their end")
     summary.append(f"overrides states the original does not run to its end: {sum(by_group.values())} in "
-                   f"{sum(1 for n in by_group.values() if n)} groups (recorded: {sum(uncompared_was.values())})")
+                   f"{len(uncompared_groups)} groups")
     coverage_detail = []
     if "coverage" in info:
         cov_summary, coverage_detail = coverage_lines(tests, *info["coverage"])
@@ -412,7 +374,7 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
                 break
             p, f, z, i, _, k = res[t.tid]
             w(f"  {n / (p + f + z + i + k):6.1%} {z:5} trapped {i:5} inconcl. of {p + f + z + i + k:5}  {t.group} | "
-              f"{t.desc}" + (f"  (why: {t.trap_share})" if t.trap_share else ""))
+              f"{t.desc}")
         w("")
     if coverage_detail:
         w("## overrides: the originals' blocks the states reach under Unicorn, the least reached first (--coverage)")
@@ -492,5 +454,5 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if len(shown) > 40:
         print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
-    return 1 if groups_fail or groups_none or miscounted_uncompared or missing or miscounted or unexpected_warnings or \
+    return 1 if groups_fail or groups_none or uncompared_groups or missing or miscounted or unexpected_warnings or \
         misjudged_uc else 0

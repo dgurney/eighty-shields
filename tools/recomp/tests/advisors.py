@@ -8,7 +8,11 @@ civ3/ui/advisors.cpp, docs/re/interface.md, "The advisors"):
   the foreign advisor's players and check boxes;
 - advisor-words: what the advisors say (AdvisorWords): the foreign
   advisor's next word's kind on the diplomacy screen (one edge each), its
-  words and counts.
+  words and counts;
+- quip-advisor: the advisor whose quip is drawn (0 to 5), as the quip's
+  test calls it directly, with the city the quip saw last, which it reads
+  from its frame before it sets it: none, or a city of the world
+  (city_turn's trader-screen) that an earlier quip left there.
 """
 
 from __future__ import annotations
@@ -19,8 +23,8 @@ from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
-KINDS = {"advisor-form": 1, "advisor-words": 11}
-ORDER = ["advisor-form", "advisor-words"]
+KINDS = {"advisor-form": 1, "advisor-words": 11, "quip-advisor": 6}
+ORDER = ["advisor-form", "advisor-words", "quip-advisor"]
 GUESTS = {"advisor-form": (("thiscall0", None), ("thiscall1", None), ("thiscall4", None))}
 
 FORM_SIZE = 0x28E00
@@ -90,10 +94,26 @@ def words(rng: random.Random, lay, st, edge: int | None) -> int:
     return place(lay, st, data)
 
 
+# The quip's frame's city, below its entry's esp: Steam's original's and
+# the hand-written code's (advisors.cpp's advisor_quip, city_at), and GOG's
+# original's, whose frame is 4 bytes deeper; both hold the same city.
+QUIP_CITY = (0x48, 0x4C)
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
           guests: dict[str, int], ctx: dict) -> int:
     if base == "advisor-form":
         return form(rng, lay, st, guests)
     if base == "advisor-words":
         return words(rng, lay, st, edge)
+    if base == "quip-advisor":
+        from .gen_overrides import ESP0
+        from .templates import ESP_SHIFT
+        q = ctx.get("city-query")
+        if q is None:
+            raise RuntimeError("a quip-advisor needs a trader-screen before it")
+        city = 0 if rng.random() < 0.4 else rng.choice(q["cities"])
+        for below in QUIP_CITY:
+            st.write(ESP0 - ESP_SHIFT - below, d(city))
+        return edge if edge is not None else rng.randrange(6)
     raise ValueError(base)

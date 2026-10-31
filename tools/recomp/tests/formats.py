@@ -215,12 +215,14 @@ GAME_PRINTF = [(b"%d", "i"), (b"%s", "s"), (b"%s: %d", "si"), (b"%s %s", "ss"), 
                (b"^%d%% %s", "is"), (b"Our %s defeated %s near %s.", "sss"), (b"30-50% of surface", ""),
                (b"% of world population:", ""), (b"%s(%s)", "ss"), (b"%s|%d", "si"), (b"MODE %s +b *!*@%s", "ss")]
 # Edge cases of the syntax: formats that end inside a conversion, lone and
-# repeated parts, flags in every order, '*' widths and precisions, the
-# sizes, and characters that are no conversion.
-EDGE_PRINTF = [(b"", ""), (b"%", ""), (b"%5", ""), (b"%-", ""), (b"%.", ""), (b"%.*", "i"), (b"%I", ""), (b"%I6", ""),
+# repeated parts, flags in every order, '*' widths and precisions (w and p,
+# small ones: a fixed double of a precision of 512, the most, overruns
+# _output's buffer, and a width of a billion never ends), the sizes, and
+# characters that are no conversion.
+EDGE_PRINTF = [(b"", ""), (b"%", ""), (b"%5", ""), (b"%-", ""), (b"%.", ""), (b"%.*", "p"), (b"%I", ""), (b"%I6", ""),
                (b"%I64", ""), (b"%I6d", "i"), (b"%l", ""), (b"%h", ""), (b"%%", ""), (b"%y%d%y", "i"),
-               (b"%-+ #05d", "i"), (b"%+-d|%0-5d|% d|% +d", "iiii"), (b"%*d|%-*d", "iiii"), (b"%.*s", "is"),
-               (b"%*.*f", "iif"), (b"%#x %#X %#o %#o", "iiii"), (b"%#.0f %#g %#e", "fff"), (b"%.0e %.0f %.0g", "fff"),
+               (b"%-+ #05d", "i"), (b"%+-d|%0-5d|% d|% +d", "iiii"), (b"%*d|%-*d", "wiwi"), (b"%.*s", "ps"),
+               (b"%*.*f", "wpf"), (b"%#x %#X %#o %#o", "iiii"), (b"%#.0f %#g %#e", "fff"), (b"%.0e %.0f %.0g", "fff"),
                (b"%p %08p %-12p", "iii"), (b"%hd %hu %hx", "iii"), (b"%I64d %I64x %I64o", "qqq"), (b"%c%C%lc%wc", "iiii"),
                (b"%S %ls %ws %hs", "SSSs"), (b"%Z %wZ", "ZY"), (b"%n%hn", "nn"), (b"%e %E %g %G %f", "fffff"),
                (b"%.20f %.17e %.30g", "fff"), (b"%5%|%-5%", ""), (b"%3c|%-3c", "ii"), (b"%.3s|%10.3s", "ss"),
@@ -343,20 +345,37 @@ def printf_conversion(rng: random.Random) -> tuple[bytes, str]:
     return bytes(spec) + size.encode() + conv.encode(), kinds
 
 
+# The most a random format may print: sprintf's buffer (buffer:0x400 in
+# overrides.toml), which the game's formats never overrun.
+PRINTF_MOST = 0x400
+
+
+def printf_most(spec: bytes) -> int:
+    """The most a conversion of printf_conversion's prints: its width or
+    its digits, a fixed double's up to 309 of them before the point, and
+    its precision after it, 40 for a '*' width or precision (their values
+    in printf_case are smaller) and the strings' 40 characters."""
+    nums = [int(n) for n in bytes(c if 0x30 <= c <= 0x39 else 0x20 for c in spec.replace(b"*", b"40")).split()]
+    return sum(nums) + (330 if spec[-1:] in b"f" else 40)
+
+
 def printf_case(rng: random.Random, lay, st, edge: int | None) -> Case:
-    """A printf format and its arguments (module doc), in place."""
+    """A printf format and its arguments (module doc), in place. A random
+    format prints at most PRINTF_MOST bytes (printf_most)."""
     case = Case()
     if edge is not None:
         fmt, kinds = (GAME_PRINTF + EDGE_PRINTF)[edge % PRINTF_EDGES]
     elif rng.random() < 0.25:
         fmt, kinds = rng.choice(GAME_PRINTF + EDGE_PRINTF)
     else:
-        fmt, kinds = bytearray(), ""
+        fmt, kinds, most = bytearray(), "", 0
         for _ in range(rng.choice((1, 1, 2, 3, 5, 8))):
-            if rng.random() < 0.4:
-                fmt += text_value(rng, rng.randrange(1, 6)).replace(b"%", b"%%")
+            text = text_value(rng, rng.randrange(1, 6)).replace(b"%", b"%%") if rng.random() < 0.4 else b""
             spec, k = printf_conversion(rng)
-            fmt += spec
+            if most + len(text) + printf_most(spec) >= PRINTF_MOST:
+                break
+            most += len(text) + printf_most(spec)
+            fmt += text + spec
             kinds += k
         fmt = bytes(fmt)
     for k in kinds:

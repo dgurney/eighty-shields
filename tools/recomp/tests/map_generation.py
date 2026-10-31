@@ -37,7 +37,9 @@ registers the kinds among its combined ones, whose edge cases combine:
   and the barbarians' -1 to 4), now and then outside; the landmasses' list
   three or more records whose sizes mostly suit the final landmass, as
   the land's step asks, so that it makes one map (the original's loop of
-  up to ten would run past Unicorn's limits). In the edge states the
+  up to ten would run past Unicorn's limits), and their count none where
+  the word of it is 0 and the indices give none. Allocations do not fail:
+  the steps use their blocks unchecked. In the edge states the
   final landmass and ocean coverage and the wrapping go through
   GEN_EDGES.
 
@@ -236,7 +238,10 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
     data.pack_into("<I", MAP_CONTINENTS, continents)
     n = CONTINENTS if rng.random() < 0.8 else rng.randrange(0, CONTINENTS + 1)
     if rng.random() < 0.7:
-        data.pack_into("<ii", MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
+        # Where the word is 0 the count is the last index less the first plus
+        # one: none, as the list's indices are then.
+        low = rng.getrandbits(31)
+        data.pack_into("<ii", MAP_LOW, low, rng.getrandbits(31) if n else low - 1)
         data.pack_into("<H", MAP_COUNT, n)
     else:
         low = rng.randrange(3)
@@ -253,6 +258,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         ctx["noise"] = {"width": width, "height": height}
         return a
     if base == "gen-map":
+        # The steps use the blocks they allocate unchecked.
+        ctx["allocations-hold"] = True
         return gen_map(rng, lay, st, guests, edge)
     if base in ("noise-carve", "noise-carve-or-null"):
         null = base == "noise-carve-or-null" and (edge == 1 if edge is not None else rng.random() < 0.25)

@@ -108,6 +108,9 @@ BITS = {b"BLDG": (0, 0), b"CTZN": (0, 1), b"CULT": (0, 2), b"DIFF": (0, 3), b"ER
 # so that the sequence's load of them does not load the default rules
 # again.
 RULES = [t for t, (w, _) in BITS.items() if w == 0 and t != b"FLAV"]
+# The mask of the load sequence's load of the default rules: every rules
+# section and FLAV, and nothing else.
+RULES_MASK = [M32, 0, 0, 0, 0]
 STUBBED = [t for t in BITS if t not in INLINE and t not in (b"GAME", b"FLAV")]
 
 # The masks of biqfile-mask's edge states.
@@ -219,8 +222,13 @@ def record(rng: random.Random, fields: list[bytes], length: str = "whole") -> by
     if length == "at-field":
         k = rng.randrange(len(fields) + 1)
         body = b"".join(fields[:k])
-    elif length == "in-field" and fields:
-        k = rng.randrange(len(fields))
+    elif length == "in-field" and any(0 < len(f) <= 4 for f in fields):
+        # Inside a field of a word at most: a reader skips a wider field
+        # (a name) that the record has too few bytes left for, and takes
+        # what is left of it for the fields after, such as a city's count of
+        # buildings, which it then allocates and fills (biq_city_read); no
+        # version of the format leaves a name cut short.
+        k = rng.choice([i for i, f in enumerate(fields) if 0 < len(f) <= 4])
         cut = sum(len(f) for f in fields[:k]) + (rng.randrange(len(fields[k])) if fields[k] else 0)
         body = body[:cut]
     elif length == "longer":
@@ -253,6 +261,9 @@ class File:
         self.data = bytearray()
         self.sections: list[int] = []  # the ends of the sections
         self.records: list[tuple[int, int]] = []  # each record's span, length and all
+        # Each VER# section's span and the version before it, by which a cut
+        # gives back the version that the file's sections before it leave.
+        self.versions: list[tuple[int, int, tuple[int, int]]] = []
         self.has_rules = False
 
     def section(self, tag: bytes, count: int, records: list[bytes], padded: bool = False):
@@ -282,7 +293,11 @@ class File:
             # reader's tests have whole ones).
             fmt = sections.FORMATS["game"]
             fields = sections.record_bytes(rng, fmt, {"c": rng.randrange(4)})
-            rec = record(rng, fields[:rng.randrange(18)], length_kind(rng))
+            # Not longer than its fields: the reader would take the bytes
+            # after them for the fields that follow, such as the count of
+            # playable civilizations, which it allocates and fills.
+            kind = length_kind(rng)
+            rec = record(rng, fields[:rng.randrange(18)], "whole" if kind == "longer" else kind)
             # A skipped GAME section's count is its one record's, as the loader
             # walks it by the count.
             count = rng.choice((1, 1, 0, 2)) if self.mask[2] & 1 else 1
@@ -316,8 +331,10 @@ class File:
                 left -= 4
                 if left >= 4:
                     got[1] = minor
+        start, before = len(self.data), self.version
         self.version = (got[0], got[1])
         self.section(b"VER#", rng.choice((1, 1, 1, 0, 2)), [rec])
+        self.versions.append((start, len(self.data), before))
 
     def cut(self, where: str):
         """The file cut after a section, or inside a record (or its
@@ -328,6 +345,19 @@ class File:
         elif where == "record" and self.records:
             lo, hi = rng.choice(self.records)
             del self.data[rng.randrange(lo, hi):]
+        else:
+            return
+        # The version the sections before the cut leave; none known where
+        # the cut is inside a VER# section, whose reader then keeps what
+        # fread put of a field the file ends inside.
+        end = len(self.data)
+        for start, stop, before in reversed(self.versions):
+            if stop <= end:
+                break
+            self.version = before
+            if start < end:
+                self.version = None
+                break
 
 
 def tags(rng: random.Random, mask: list[int], n: int) -> list[bytes]:
@@ -340,23 +370,25 @@ def tags(rng: random.Random, mask: list[int], n: int) -> list[bytes]:
     return out
 
 
-def biq_file(rng: random.Random, version: tuple[int, int], mask: list[int], kind: str) -> bytes:
+def biq_file(rng: random.Random, version: tuple[int, int], mask: list[int], kind: str) -> tuple[bytes, tuple[int, int] | None]:
+    """A file of the kind (PATHS), and the version its sections leave (None
+    where that is not known)."""
     f = File(rng, version, mask)
     magic = rng.choice(MAGICS)
     if kind == "bad-magic":
         magic = rng.choice((b"BICY", b"bic ", b"CIV3", rng.randbytes(4)))
     f.data += magic
     if kind in ("magic-only", "bad-magic"):
-        return bytes(f.data) + (rng.randbytes(rng.randrange(8)) if kind == "bad-magic" else b"")
+        return bytes(f.data) + (rng.randbytes(rng.randrange(8)) if kind == "bad-magic" else b""), f.version
     if kind == "short":
-        return bytes(f.data[:rng.randrange(4)])
+        return bytes(f.data[:rng.randrange(4)]), f.version
     if kind in ("no-rules-default", "no-rules"):
         if rng.random() < 0.5:
             f.add_version(rng.choice((12, 11)), 8)
         for t in tags(rng, mask, rng.randrange(4)):
             if t not in RULES:
                 f.add(t)
-        return bytes(f.data)
+        return bytes(f.data), f.version
     if kind == "bad-major":
         f.add_version(rng.choice((13, 1, 0, M32, 0x80000000)), 8)
     elif kind == "old":
@@ -381,16 +413,19 @@ def biq_file(rng: random.Random, version: tuple[int, int], mask: list[int], kind
         f.cut("record")
     elif kind not in ("few", "all") and rng.random() < 0.2:
         f.cut(rng.choice(("section", "record")))
-    return bytes(f.data)
+    return bytes(f.data), f.version
 
 
-def rules_file(rng: random.Random, mask: list[int]) -> bytes:
-    """A file of default rules: a few sections, a rules one among them."""
-    f = File(rng, (12, 8), mask)
+def rules_file(rng: random.Random, version: tuple[int, int] | None) -> bytes:
+    """A file of default rules: a few sections, a rules one among them, for
+    the load sequence's load of them, with its mask (RULES_MASK) and the
+    version that the main file left (where it is not known, the file's
+    VER# sets it first)."""
+    f = File(rng, version or (12, 8), RULES_MASK)
     f.data += rng.choice(MAGICS)
-    if rng.random() < 0.5:
+    if version is None or rng.random() < 0.5:
         f.add(b"VER#")
-    for t in [rng.choice(RULES)] + tags(rng, mask, rng.randrange(3)):
+    for t in [rng.choice(RULES)] + tags(rng, RULES_MASK, rng.randrange(3)):
         f.add(t)
     return bytes(f.data)
 
@@ -503,7 +538,12 @@ def path(rng: random.Random, lay, st, w: files.World, edge: int | None, ctx: dic
     version = c.get("version", (12, 8))
     m = c.get("mask", [M32] * 5)
     kind = PATHS[edge] if edge is not None else rng.choices(PATHS, (4, 2, 2, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1))[0]
-    data = biq_file(rng, version, m, kind)
+    data, left = biq_file(rng, version, m, kind)
+    # No ReadFile fails: the loader does not check its reads, and after a
+    # failed one takes what its frame held for the counts of the sections
+    # it then walks, which can keep it reading for a long time; the reads'
+    # errors are the C runtime's tests' (as files.read_stream's).
+    st.write(w.fs + files.FS_FAIL, bytes(4))
     slots = list(range(files.NFILES))
     rng.shuffle(slots)
     name = BIC_IN_TMP if kind == "bic-in-tmp" else b"conquests.biq" if kind == "no-rules-default" else \
@@ -516,7 +556,7 @@ def path(rng: random.Random, lay, st, w: files.World, edge: int | None, ctx: dic
     # name the main file's in another case.
     for other in DEFAULT_FILES + [c.get("rules-file", b"")]:
         if other and other != name and other not in (n for n, _, _ in w.files) and rng.random() < 0.7:
-            put_file(rng, lay, st, w, slots.pop(), other, rules_file(rng, m))
+            put_file(rng, lay, st, w, slots.pop(), other, rules_file(rng, left))
     r = rng.random()
     if r < 0.8:
         target = data if r < 0.5 else rng.randbytes(8)
@@ -615,6 +655,10 @@ def record_bytes_of(rng: random.Random, lay, st, edge: int | None, ctx: dict) ->
 
 def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: int | None, ctx: dict):
     """A value of one of KINDS; a global's is its words."""
+    # The loader, the writer and the saved scenario's code allocate their
+    # buffers, sections and copies unchecked: the game would crash where an
+    # allocation failed.
+    ctx["allocations-hold"] = True
     if base in ("biqfile-title", "biqfile-description"):
         n = 0x40 if base == "biqfile-title" else 0x280
         nul = edge == 0 if edge is not None else rng.random() < 0.8

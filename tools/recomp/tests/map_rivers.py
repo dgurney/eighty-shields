@@ -6,10 +6,11 @@ combine:
 - river-map: a map for the lakes' and rivers' steps, as the terrain's step
   leaves it: up to 22 by 14 tiles, wrapping either way, both or neither,
   land of the land's terrains where a smooth random field is high and coast,
-  sea or ocean elsewhere, a few rivers, the landmasses as the landmasses'
+  sea or ocean elsewhere and on its first and last rows (where the game's
+  land never is), a few rivers, the landmasses as the landmasses'
   search finds them (the water's by the four tiles that share an edge, the
   land's by the eight neighbours, the land's first and the largest first),
-  now and then other ones, and their CONT records' sizes (now and then
+  a record of each, and their CONT records' sizes (now and then
   multiplied, or one at a threshold, so that the steps' shares of 37 and
   75 tiles come up on a small map). Each tile is one of its own (map.h's tiles), whose vtable
   holds copies of the game's methods that the steps ask (is_water,
@@ -20,8 +21,9 @@ combine:
   (slots 0x30 and 0x34) and of map_neighbor_index (0x70), the game's
   landmass lookups (0x84, 0x88) and guests for has_fresh_water (0x60, from
   the queue of results, mostly no), the landmasses' search (0x7c) and the scenario's
-  record lookup (0x8c). In the edge states the size and the wrapping go
-  through MAP_EDGES;
+  record lookup (0x8c). Allocations do not fail: the steps use their blocks
+  unchecked. In the edge states the size and the wrapping go through
+  MAP_EDGES;
 - river-world: such a map for the whole steps, of 24 to 40 by 14 to 24
   tiles (in the BIG region), on which the rivers' share of the tiles comes
   to a few rivers for each landmass, as the game's maps have (WORLD_EDGES);
@@ -32,6 +34,13 @@ combine:
   from the map's edges, now and then a corner or a tile, its first, last or
   middle row or column among the edge cases, and a step off the map now and
   then;
+- river-edge-x, river-edge-y: where a course starts in the game: the
+  middle of an edge between two land tiles (its first, last or middle,
+  else any), with the direction of the course along it, which
+  river-direction then gives;
+- river-corner-x, river-corner-y: where a fork starts in the game: the
+  corner ahead of such an edge, of which one or more of the three edges on
+  are land edges too, with the course's direction;
 - river-direction: a direction of a river's course, 0 to 3;
 - river-length, river-forks, river-turn, river-straight: a course's steps
   from its mouth (0 to 22, around the thresholds of 4, 8 and 20), its steps
@@ -41,7 +50,9 @@ combine:
 - river-divisor: an edge appeal's divisor: 0, 2 or a power of two, as the
   courses pass them;
 - river-scores: three edges' appeals, each -1 (none) or up to some
-  thousands, now and then equal, which a fork orders;
+  thousands, now and then equal, which a fork orders: -1 where the branch's
+  edge is not a land edge or the course's turn rules it out, and one 0 or
+  above (river-turn turns no further than leaves one);
 - river-tile-x, river-tile-y, river-rank: a tile of the map (its callers
   test that it is on the map, and the lookup of one off it reads past the
   map's tiles), and the place around a tile it is (1 to 49, the first two
@@ -83,6 +94,9 @@ WATER = (11, 12, 13, 13)
 # that share an edge.
 EIGHT = ((1, -1), (2, 0), (1, 1), (0, 2), (-1, 1), (-2, 0), (-1, -1), (0, -2))
 EDGE = ((1, -1), (1, 1), (-1, 1), (-1, -1))
+# A course's steps on the grid of half tiles by its direction (map_rivers.cpp's
+# step_x, step_y): the same four.
+EDGE_STEPS = EDGE
 # A tile's corners' neighbours (north, east, south, west) and the others.
 CORNERS = ((0, -2), (2, 0), (0, 2), (-2, 0))
 LENGTH_EDGES = [0, 3, 4, 7, 8, 20, 21]
@@ -99,7 +113,8 @@ LIMITS = (0x8000000, 120)
 KINDS = {"river-map": len(MAP_EDGES), "river-world": len(WORLD_EDGES), "river-x": 3, "river-y": 3, "river-direction": 4,
          "river-length": len(LENGTH_EDGES), "river-forks": len(FORK_EDGES), "river-turn": len(TURN_EDGES),
          "river-straight": len(STRAIGHT_EDGES), "river-divisor": len(DIVISOR_EDGES), "river-scores": 4,
-         "river-tile-x": 3, "river-tile-y": 3, "river-rank": len(RANK_EDGES), "river-near-x": 3, "river-near-y": 3}
+         "river-tile-x": 3, "river-tile-y": 3, "river-edge-x": 3, "river-edge-y": 1, "river-corner-x": 3,
+         "river-corner-y": 1, "river-rank": len(RANK_EDGES), "river-near-x": 3, "river-near-y": 3}
 FIRST = ("river-map", "river-world")
 _GUESTS = tuple((g, None) for g in sorted(set(MAP_GUESTS.values()) | set(TILE_GUESTS.values())))
 GUESTS = {"river-map": _GUESTS, "river-world": _GUESTS}
@@ -178,6 +193,8 @@ def river_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict, 
     else:
         width, height, wrap = rng.randrange(3, 12) * 2, rng.randrange(4, 15), rng.randrange(4)
     ctx["river"] = {"width": width, "height": height}
+    # The steps use the blocks they allocate unchecked.
+    ctx["allocations-hold"] = True
     count = (width >> 1) * height
     tile_vtable = vtable(rng, lay, st, guests, objects.TILE_SLOTS, TILE_COPIED, TILE_GUESTS)
 
@@ -193,11 +210,21 @@ def river_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict, 
         y = i // (width >> 1)
         x = 2 * (i % (width >> 1)) + (y & 1)
         places.append((x, y))
-        water[(x, y)] = gen_wave(x, y, phase) > share if rng.random() < 0.95 else rng.random() < 0.5
+        # The game's land is off the first and last rows (its noise map's
+        # low poles, docs/re/map.md, "The land's terrain").
+        water[(x, y)] = True if y in (0, height - 1) else \
+            gen_wave(x, y, phase) > share if rng.random() < 0.95 else rng.random() < 0.5
+    courses, forks = river_places(width, height, water)
+    if not forks:
+        # A map without a fork's place: land on all but its first and last
+        # rows, as a map of one landmass.
+        for x, y in places:
+            water[(x, y)] = y in (0, height - 1)
+        courses, forks = river_places(width, height, water)
+    ctx["river"].update(courses=courses, forks=forks)
     found, groups = landmasses(width, height, wrap, water)
     # The CONT records' sizes, now and then larger than the tiles' count.
     scale = rng.choice((1, 1, 1, 3, 8))
-    odd = rng.random() < 0.1
 
     # The tiles, one after another, which the data region has room for.
     size = objects.TILE.size
@@ -211,12 +238,13 @@ def river_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict, 
         t.set(tiles, "flags", terrain, 1, at)
         t.set(tiles, "flags", rng.getrandbits(32), 2, at)
         t.set(tiles, "rivers", 0 if rng.random() < 0.95 else rng.getrandbits(8), at=at)
-        t.set(tiles, "landmass", rng.choice((-1, 0, 1, 2, rng.getrandbits(16))) if odd and
-                      rng.random() < 0.2 else found[(x, y)], at=at)
+        t.set(tiles, "landmass", found[(x, y)], at=at)
     first = (place_big if world else place)(lay, st, tiles)
     array = place(lay, st, b"".join((first + size * i).to_bytes(4, "little") for i in range(count)))
 
-    n = min(len(groups), 40)
+    # The steps index their lists by the tiles' landmasses unchecked: the
+    # map has a record of each.
+    n = len(groups)
     records = Sparse(gen.CONTINENT_SIZE * max(n, 1))
     for k in range(n):
         land, size = groups[k]
@@ -249,21 +277,79 @@ def river_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict, 
     return place(lay, st, data)
 
 
+def half(v: int) -> int:
+    """v / 2 towards zero, as the original's `cdq; sub; sar`."""
+    return -(-v // 2) if v < 0 else v // 2
+
+
+def land_edge(water: dict, x: int, y: int, direction: int) -> bool:
+    """Whether the tiles beside the middle of the edge (x, y) across a course
+    of `direction` (map_rivers.cpp's beside, side ~direction & 1) are tiles
+    of the map and land, as each edge of a course of the game's is: its
+    start's, between two land tiles, and each branch's, whose appeal is -1
+    otherwise."""
+    side = ~direction & 1
+    for d in (side, side + 2):
+        sx, sy = EDGE_STEPS[d]
+        t = (half(x + sx), half(y + sy))
+        if water.get(t, True):
+            return False
+    return True
+
+
+def river_places(width: int, height: int, water: dict) -> tuple[list, list]:
+    """The places a course and a fork start at in the game: the middles of
+    land edges with a direction along them ((x, y, direction)), and the
+    corners ahead of them with the mask of the three branches (left, ahead,
+    right) whose edges are land edges too, of those with one or more. The
+    courses never wrap (the appeal tests the tiles against the map)."""
+    courses, forks = [], []
+    for y in range(1, 2 * height, 2):
+        for x in range(1, 2 * width, 2):
+            for d in range(4):
+                if not land_edge(water, x, y, d):
+                    continue
+                courses.append((x, y, d))
+                cx, cy = x + EDGE_STEPS[d][0], y + EDGE_STEPS[d][1]
+                mask = 0
+                for k, b in enumerate(((d + 3) % 4, d, (d + 1) % 4)):
+                    if land_edge(water, cx + EDGE_STEPS[b][0], cy + EDGE_STEPS[b][1], b):
+                        mask |= 1 << k
+                if mask:
+                    forks.append((cx, cy, d, mask))
+    return courses, forks
+
+
 def gen_wave(x: int, y: int, phase: list[float]) -> float:
     """A smooth field of the tile's place, from -1 to 1."""
     return (math.sin(x * 0.7 + phase[0]) + math.sin(y * 0.9 + phase[1]) +
             math.sin((x + y) * 0.4 + phase[2]) + math.sin((x - y) * 0.5 + phase[3])) / 4
 
 
-def scores(rng: random.Random, lay, st, edge: int | None) -> int:
-    """Three edges' appeals (the module's doc), placed: their address."""
+def scores(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
+    """Three edges' appeals (the module's doc), placed: their address. As
+    the course that calls the fork leaves them: -1 where the branch's edge
+    is not a land edge, the left one where the course turned left twice
+    and the right one where it turned right twice, and one of them 0 or
+    above (else the course ends without a fork)."""
     if edge is not None:
-        values = [[-1, -1, -1], [100, 100, 100], [300, 280, -1], [5, 900, 40]][edge]
+        values = [[0, 0, 0], [100, 100, 100], [300, 280, -1], [5, 900, 40]][edge]
     else:
         pick = lambda: -1 if rng.random() < 0.3 else rng.randrange(0, 3000)
         values = [pick() for _ in range(3)]
         if rng.random() < 0.2:
             values[rng.randrange(3)] = values[rng.randrange(3)]
+    mask = ctx.get("river-branches", 7)
+    turn = ctx.get("river-turn", 0)
+    if turn < -1:
+        mask &= ~1
+    if turn > 1:
+        mask &= ~4
+    if not mask:
+        raise RuntimeError("a fork's place has no branch its turn allows")
+    values = [v if mask >> k & 1 else -1 for k, v in enumerate(values)]
+    if max(values) < 0:
+        values[rng.choice([k for k in range(3) if mask >> k & 1])] = rng.randrange(0, 3000)
     return place(lay, st, b"".join((v & M32).to_bytes(4, "little") for v in values))
 
 
@@ -273,16 +359,28 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base in ("river-map", "river-world"):
         return river_map(rng, lay, st, guests, edge, ctx, base == "river-world")
     if base == "river-scores":
-        return scores(rng, lay, st, edge)
+        return scores(rng, lay, st, edge, ctx)
     pick = lambda edges, random_value: (edges[edge] if edge is not None else random_value) & M32
     if base == "river-direction":
+        # A course's and a fork's along their edge (river-edge-x,
+        # river-corner-x).
+        if "river-way" in ctx:
+            return ctx.pop("river-way")
         return edge if edge is not None else rng.randrange(4)
     if base == "river-length":
         return pick(LENGTH_EDGES, rng.randrange(23))
     if base == "river-forks":
         return pick(FORK_EDGES, rng.randrange(5))
     if base == "river-turn":
-        return pick(TURN_EDGES, rng.randrange(-2, 3))
+        turn = TURN_EDGES[edge] if edge is not None else rng.randrange(-2, 3)
+        # A fork's course has turned no further than leaves it a branch: a
+        # course that turned left twice has no left one, and right likewise.
+        mask = ctx.get("river-branches", 7)
+        allowed = [t for t in TURN_EDGES if mask & ~(1 if t < -1 else 0) & ~(4 if t > 1 else 0)]
+        if turn not in allowed:
+            turn = rng.choice(allowed)
+        ctx["river-turn"] = turn
+        return turn & M32
     if base == "river-straight":
         return pick(STRAIGHT_EDGES, rng.randrange(8) if rng.random() < 0.9 else rng.randrange(8, 22))
     if base == "river-divisor":
@@ -292,6 +390,20 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     m = ctx.get("river")
     if m is None:
         raise RuntimeError(f"a {base} argument needs a river-map before it")
+    if base in ("river-edge-x", "river-corner-x"):
+        # A course's start, or a fork's: the first, last or middle of the
+        # map's (river_places), else any.
+        found = m["courses"] if base == "river-edge-x" else m["forks"]
+        if not found:
+            raise RuntimeError("a river map without a land edge")
+        k = [0, len(found) - 1, len(found) // 2][edge] if edge is not None else rng.randrange(len(found))
+        x, y, d = found[k][:3]
+        ctx["river-way"], ctx["river-y"] = d, y
+        if base == "river-corner-x":
+            ctx["river-branches"] = found[k][3]
+        return x
+    if base in ("river-edge-y", "river-corner-y"):
+        return ctx.pop("river-y")
     if base in ("river-x", "river-y"):
         n = 2 * (m["width"] if base == "river-x" else m["height"])
         if edge is not None:

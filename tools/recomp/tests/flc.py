@@ -39,13 +39,14 @@ masks ecx and edx to the parts of them that the function keeps (its
   decoder's own, odd widths, direction masks, open's flags and palette modes
   (the palette list empty or not, with an arena or its virtual
   base's), its failures (the file not found, not FLC, not 8 bits, each
-  allocation failing), open without a path, decode_frame's directions and
+  allocation that it checks failing), open without a path, decode_frame's directions and
   frames out of range and -1, a target sprite, another player, the
-  player's cache, close with the objects the FLC owns, and a header without
-  directions or frames, which divides by zero;
-- corrupt FLCs: chunk sizes and counts that are wrong, lines and packets
-  that run past the frame, and files cut short, which the index and the
-  decoder read past (empty frames follow the cut, so that they end).
+  player's cache and close with the objects the FLC owns;
+- files cut short after a frame, which the index and the decoder read past
+  (empty frames follow the cut, so that they end). Not made: FLCs that no
+  install has and the decoder runs into the ground on, a header without
+  directions or frames (decode_frame divides by zero) and chunks or counts
+  that are wrong (README.md, "Reachable states").
 
 The comparisons are those of the rest of the suite (gen_overrides): the
 hand-written functions and the recompiled ones, each against the originals
@@ -285,35 +286,6 @@ def edge_flc(rng: random.Random, w: int, h: int, directions: int, per: int, crea
                 chunks.append(frame([rand_delta(rng, w, h), chunk(BLACK, b"")]))
             frames.append(frame(chunks))
     return flc_file(w, h, frames, directions, per, creator, mask)
-
-
-def corrupt_flc(rng: random.Random, w: int, h: int, kind: str) -> bytes:
-    """An FLC with a corrupt chunk or count in its second direction's second
-    frame: a frame that claims two chunks more than it has (`frame-count`),
-    a chunk 8 bytes longer than its size (`chunk-size`), DELTA_FLC packets
-    that run past their lines (`overrun`) or a line cut short
-    (`delta-lines`), a palette chunk of three packets that has one
-    (`color-count`) and an FLI_COPY of half the frame (`copy-short`)."""
-    frames = []
-    for d in range(2):
-        for f in range(4):
-            chunks = [byte_run([[(w, d + 1)]] * h)] if f == 0 else [rand_delta(rng, w, h)]
-            if (d, f) == (1, 1):
-                if kind == "frame-count":
-                    frames.append(frame(chunks, count=len(chunks) + 2))
-                    continue
-                if kind == "chunk-size":
-                    chunks.append(chunk(DELTA_FLI, rng.randbytes(16), size_delta=-8))
-                if kind == "overrun":
-                    chunks = [rand_delta(rng, w, h, overrun=True)]
-                if kind == "delta-lines":
-                    chunks = [rand_delta(rng, w, h)[:-4] + struct.pack("<HH", 2, 0)]
-                if kind == "color-count":
-                    chunks = [color([(0, rng.randbytes(6))], count=3)]
-                if kind == "copy-short":
-                    chunks = [chunk(FLI_COPY, rng.randbytes(w * h // 2))]
-            frames.append(frame(chunks))
-    return flc_file(w, h, frames, 2, 3)
 
 
 # ------------------------------------------------------- guest code
@@ -654,8 +626,15 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
     add("palette modes in turn", data, s, 16, 8, list_nodes=1)
     # open's failures, and open without a path.
     add("not found", data, Script().construct().open().decode(0, 0).close(), 16, 8, opens=False)
+    # The allocations open checks: not the mapped file's block (the first),
+    # whose open goes on with none, nor the directions' and the frames'
+    # tables (after the file's copy, and the own palette's in mode 1), as
+    # index clears the frames' table unchecked and the allocations after a
+    # failed one fail too; the game would crash where one of those failed.
     for k in range(6):
         for mode in (0, 1):
+            if k == 0 or k in (2 + mode, 3 + mode):
+                continue
             add(f"allocation {k} fails, palette mode {mode}", data,
                 Script().construct().open(flags=COPY, mode=mode, palette=0 if mode else PALETTE_AT)
                 .decode(0, 0).close(), 16, 8, news_left=k)
@@ -674,16 +653,6 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
                      (0x68, POOL + 9 * PALETTE_SIZE), (0x6c, OWNED_AT + 8), (0x70, OWNED_AT + 12)):
         s.set(FLC_AT + off, obj)
     add("close with owned objects", data, s.close().close(), 16, 8)
-    # A header without directions or frames: decode_frame divides by zero.
-    for directions, per, mask in ((0, 3, 0), (2, 0, 0), (2, 0, 1)):
-        zero = flc_file(8, 4, [frame([chunk(BLACK, b"")])] * 4, directions, per, mask=mask)
-        add(f"{directions} directions of {per} frames, mask {mask}", zero,
-            Script().construct().open().decode(0, 0).close(), 8, 4)
-    # Corrupt chunks and counts, and files cut short.
-    for kind in ("frame-count", "chunk-size", "overrun", "delta-lines", "copy-short") + \
-            (("color-count",) if release == "steam" else ()):
-        bad = corrupt_flc(rng, 16, 8, kind)
-        add(f"corrupt {kind}", bad, standard(2, 3), 16, 8)
     if release == "steam":
         wrap = flc_file(4, 2, [frame([rand_color(rng, wrap=True), chunk(BLACK, b"")])] * 3, 1, 2)
         add("palette packets past 256 entries", wrap, standard(1, 2), 4, 2)
