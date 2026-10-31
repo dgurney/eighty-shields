@@ -76,4 +76,14 @@ inline constexpr uint32_t no_information = off(0x548, 0x544);                // 
 inline constexpr uint32_t units = off(0x590, 0x58c);                         // "units"
 inline constexpr uint32_t rename = off(0x7f4, 0x7f0);                        // "Rename"
 
+// The city screen's buttons' tooltips and its culture line ("Expand in 3
+// turns").
+inline constexpr uint32_t production = off(0x25c, 0x258);                    // "Production"
+inline constexpr uint32_t strategic_resources = off(0x5d4, 0x5d0);           // "Strategic Resources"
+inline constexpr uint32_t city_view = off(0xad4, 0xad0);                     // "City View"
+inline constexpr uint32_t next_city = off(0xad8, 0xad4);                     // "Next City"
+inline constexpr uint32_t previous_city = off(0xadc, 0xad8);                 // "Previous City"
+inline constexpr uint32_t expand = off(0x234, 0x230);                        // "Expand"
+inline constexpr uint32_t in = off(0x308, 0x304);                            // "in"
+
 } // namespace civ3::labels

@@ -626,6 +626,67 @@ shake_y_back = { steam = 0x00a4abc9, gog = 0x00a283c9, size = 1 }
 # The cities' boxes on the map (civ3/ui/map_view.cpp): the OpenGL renderer
 # that draws their frames (C3X's), the text between a turns' count and
 # what it counts, and the trade icons' sprites.
+# The city screen (civ3/ui/city_form.cpp): the city it shows, the mark of a
+# tile another city works, and the improvements' icons and the list's
+# small icons of their gold, tourism, culture and happiness.
+# What the screen keeps as it opens, to restore as it closes: the message
+# log's being shown, the map's zoom, two other windows' being shown [guess:
+# screens it covers] and a flag it clears; the city the map's renderer
+# marks (its 0x3e94); the main screen's animator.
+city_form_kept_flag = { steam = 0x0075ad98, gog = 0x007409f8, size = 1 }
+city_form_kept_window_b = { steam = 0x0075ad99, gog = 0x007409f9, size = 1 }
+city_form_kept_window_a = { steam = 0x0075ad9a, gog = 0x007409fa, size = 1 }
+city_form_kept_zoom = { steam = 0x0075ad9b, gog = 0x007409fb, size = 1 }
+city_form_kept_log = { steam = 0x0075ad9c, gog = 0x007409fc, size = 1 }
+other_window_a = { steam = 0x00a5b418, gog = 0x00a38c18 }
+other_window_b = { steam = 0x00b67918, gog = 0x00b450f8 }
+map_city_shown = { steam = 0x009edc34, gog = 0x009cb434 }
+animator = { steam = 0x00a490b8, gog = 0x00a268b8 }
+str_editorbldg = { steam = 0x006a1020, gog = 0x00684020, size = 11 }
+city_cursor = { steam = 0x00a74c74, gog = 0x00a5247c }
+city_cursor_x = { steam = 0x00a74a10, gog = 0x00a52214 }
+city_cursor_y = { steam = 0x00a749b4, gog = 0x00a521b4 }
+str_mouseoverright = { steam = 0x006a1004, gog = 0x00684004, size = 15 }
+# The city screen's culture count: its text, the culture, the next power
+# of the border factor.
+str_culture_count = { steam = 0x006a0fdc, gog = 0x00683fdc, size = 10 }
+# The RULE's border factor (0x11c, docs/re/bic.md), whose powers are the
+# cultures at which a city's borders grow.
+scenario_border_factor = { steam = 0x009e9b00, gog = 0x009c7300 }
+str_mouseoverleftright = { steam = 0x006a0ff0, gog = 0x00683ff0, size = 20 }
+# The city screen's art's and texts' names (civ3/ui/city_form.cpp).
+str_art_city_background = { steam = 0x006a0cec, gog = 0x00683cec, size = 31 }
+str_art_city_icons = { steam = 0x006a0fac, gog = 0x00683fac, size = 30 }
+str_art_city_buttons = { steam = 0x006a0f88, gog = 0x00683f88, size = 36 }
+str_art_city_xandview = { steam = 0x006a0f68, gog = 0x00683f68, size = 29 }
+str_art_city_hurry = { steam = 0x006a0f48, gog = 0x00683f48, size = 32 }
+str_art_city_govern = { steam = 0x006a0f2c, gog = 0x00683f2c, size = 27 }
+str_art_city_draft = { steam = 0x006a0f0c, gog = 0x00683f0c, size = 32 }
+str_art_city_icons42 = { steam = 0x006a0ee8, gog = 0x00683ee8, size = 35 }
+str_art_city_queuebase = { steam = 0x006a0ec8, gog = 0x00683ec8, size = 30 }
+str_art_city_queue_box = { steam = 0x006a0ea0, gog = 0x00683ea0, size = 39 }
+str_art_city_queue_bar = { steam = 0x006a0e78, gog = 0x00683e78, size = 39 }
+str_art_city_bottom_bar = { steam = 0x006a0e54, gog = 0x00683e54, size = 34 }
+str_art_city_bottom_alpha = { steam = 0x006a0e2c, gog = 0x00683e2c, size = 39 }
+str_art_city_top_bar = { steam = 0x006a0e0c, gog = 0x00683e0c, size = 31 }
+str_art_city_top_alpha = { steam = 0x006a0de8, gog = 0x00683de8, size = 36 }
+str_art_city_prod = { steam = 0x006a0dc8, gog = 0x00683dc8, size = 31 }
+str_art_city_pophead = { steam = 0x006a0da4, gog = 0x00683da4, size = 34 }
+str_art_city_luxuries = { steam = 0x006a0d7c, gog = 0x00683d7c, size = 38 }
+str_labels_txt = { steam = 0x006a0d6c, gog = 0x00683d6c, size = 16 }
+str_cs_section_labels = { steam = 0x006a0d58, gog = 0x00683d58, size = 18 }
+str_cs_city_name = { steam = 0x006a0d48, gog = 0x00683d48, size = 13 }
+str_cs_culture_panel = { steam = 0x006a0d34, gog = 0x00683d34, size = 17 }
+str_cs_queue = { steam = 0x006a0d28, gog = 0x00683d28, size = 9 }
+str_cs_garrison = { steam = 0x006a0d1c, gog = 0x00683d1c, size = 12 }
+str_cs_mouseover = { steam = 0x006a0d0c, gog = 0x00683d0c, size = 13 }
+city_form_city = { steam = 0x0075c78c, gog = 0x007423ec }
+worked_elsewhere_sprite = { steam = 0x00b616c0, gog = 0x00b3eeb0, size = 0x2c }
+building_icons = { steam = 0x007612e8, gog = 0x00746f48 }
+maintenance_icon = { steam = 0x00760d10, gog = 0x00746970, size = 0x2c }
+tourism_icon = { steam = 0x00760c8c, gog = 0x007468ec, size = 0x2c }
+culture_icon = { steam = 0x00760d3c, gog = 0x0074699c, size = 0x2c }
+happy_icon = { steam = 0x00760d68, gog = 0x007469c8, size = 0x2c }
 opengl_renderer = { steam = 0x00a74e30, gog = 0x00a52634 }
 str_colon = { steam = 0x006a0fe8, gog = 0x00683fe8, size = 4 }
 harbour_icon = { steam = 0x00b61c00, gog = 0x00b3f380, size = 0x2c }
@@ -1831,7 +1892,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
             "QueryPerformanceCounter"]
 user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
-          "ReleaseCapture", "PostMessageA", "UnionRect"]
+          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
 gdi32 = ["StretchBlt"]
 ole32 = ["CoCreateGuid"]
@@ -7686,10 +7747,6 @@ gog = 0x004dd420
 recompiled = true
 
 # the city screen's refresh [guess].
-[city_form_refresh]
-steam = 0x0041d310
-gog = 0x0041c0b0
-recompiled = true
 
 # its extra shields toward an improvement.
 [city_order_extra_shields]
@@ -10440,7 +10497,10 @@ recompiled = true
 [city_form_show]
 steam = 0x00422bf0
 gog = 0x004216a0
-recompiled = true
+args = ["ecx=city-form", "city-world", "int32"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc", screen_player = "one-of:0,1,2", achievements_on = "one-of:0,1" }
+returns = "none"
+level = "native"
 
 [map_resource_site_ok]
 steam = 0x006031b0
@@ -16318,5 +16378,292 @@ steam = 0x004edeb0
 gog = 0x004e5580
 args = ["ecx=city-hud", "map-surface"]
 globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", screen_player = "one-of:0,1,2", jgl = "object:thiscall0@0xb4" }
+returns = "none"
+level = "native"
+
+# The city screen (civ3/ui/city_form.cpp, docs/re/interface.md, "The city
+# screen") and what it calls.
+[city_form_list_refresh]
+steam = 0x00426750
+gog = 0x00425060
+recompiled = true
+
+[scenario_unit_art_path]
+steam = 0x005a63a0
+gog = 0x00598a90
+recompiled = true
+
+[unit_art_load_animation]
+steam = 0x00406810
+gog = 0x004062a0
+recompiled = true
+
+[map_draw_tile_yields]
+steam = 0x005e7450
+gog = 0x005d7ff0
+recompiled = true
+
+[city_form_load_improvement_art]
+steam = 0x00426a10
+gog = 0x00425300
+recompiled = true
+
+[surface_width]
+steam = 0x00422bd0
+gog = 0x00421680
+recompiled = true
+
+[city_form_refresh]
+steam = 0x0041d310
+gog = 0x0041c0b0
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world" }
+returns = "none"
+level = "native"
+
+[city_form_draw_yields]
+steam = 0x00422190
+gog = 0x00420c40
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world" }
+returns = "none"
+level = "native"
+
+[city_form_draw_border]
+steam = 0x00422480
+gog = 0x00420f20
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", jgl = "object:thiscall0@0xb4" }
+returns = "none"
+level = "native"
+
+[city_form_draw_food]
+steam = 0x00423fa0
+gog = 0x004229f0
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world" }
+returns = "none"
+level = "native"
+
+[city_form_draw_improvement_icons]
+steam = 0x004227a0
+gog = 0x00421240
+args = ["city-form", "city-building", "int32", "int32", "int32"]
+globals = { map = "map-world", map_zoomed = "map-view", city_form_city = "city-world" }
+returns = "none"
+dead_args = true
+level = "native"
+
+[city_form_print_production]
+steam = 0x0041c610
+gog = 0x0041b4c0
+args = ["ecx=city-form", "buffer:0x200", "int32"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world" }
+returns = "none"
+level = "native"
+
+[city_form_center]
+steam = 0x00426e20
+gog = 0x00425730
+recompiled = true
+
+[advisors_can_close]
+steam = 0x004a3d30
+gog = 0x0049d2b0
+recompiled = true
+
+[city_draw_citizens]
+steam = 0x004c6c10
+gog = 0x004bf660
+recompiled = true
+
+[tutorial_step]
+steam = 0x005c01d0
+gog = 0x005b18c0
+recompiled = true
+
+[city_form_close]
+steam = 0x00423090
+gog = 0x00421b20
+recompiled = true
+
+[city_form_previous_city]
+steam = 0x0041cef0
+gog = 0x0041bce0
+recompiled = true
+
+[city_form_next_city]
+steam = 0x0041ccb0
+gog = 0x0041bae0
+recompiled = true
+
+[city_form_queue_set]
+steam = 0x0041d3f0
+gog = 0x0041c170
+recompiled = true
+
+[mp_send_clear_queue]
+steam = 0x00477ce0
+gog = 0x00474e60
+recompiled = true
+
+[city_form_key_down]
+steam = 0x00420b00
+gog = 0x0041f6d0
+args = ["ecx=city-form", "key-char", "city-form-key"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc", screen_player = "one-of:0,1,2", __lc_handle = "image" }
+level = "native"
+
+[region_map_at]
+steam = 0x0062ae50
+gog = 0x0060f240
+recompiled = true
+
+[sounds_on]
+steam = 0x00626860
+gog = 0x0060bd90
+recompiled = true
+
+[play_named_sound]
+steam = 0x006267b0
+gog = 0x0060bd20
+recompiled = true
+
+[city_citizen_at]
+steam = 0x004c6220
+gog = 0x004bec50
+recompiled = true
+
+[city_form_citizen_tip]
+steam = 0x00420450
+gog = 0x0041f030
+recompiled = true
+
+[city_form_draw_highlighted_yields]
+steam = 0x00421d60
+gog = 0x00420860
+recompiled = true
+
+[city_form_hover_lists]
+steam = 0x00421a90
+gog = 0x004205b0
+recompiled = true
+
+[city_form_list_row_at]
+steam = 0x00422000
+gog = 0x00420ae0
+recompiled = true
+
+[window_show_tip]
+steam = 0x00623220
+gog = 0x00609bf0
+recompiled = true
+
+[city_form_mouse_move]
+steam = 0x0041f6b0
+gog = 0x0041e2c0
+args = ["ecx=city-form", "city-form-x", "city-form-y"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc", screen_player = "one-of:0,1,2", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[region_map_add]
+steam = 0x0062ad20
+gog = 0x0060f150
+recompiled = true
+
+[city_form_load_art]
+steam = 0x00418160
+gog = 0x00417520
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", text_labels = "label-table", screen_width = "one-of:1024,800", screen_height = "one-of:768,600" }
+returns = "none"
+level = "native"
+
+[window_fill_rect]
+steam = 0x006189e0
+gog = 0x00602440
+recompiled = true
+
+[city_form_draw_header]
+steam = 0x00419fe0
+gog = 0x004191c0
+recompiled = true
+
+[city_form_fill_improvements]
+steam = 0x00423230
+gog = 0x00421cb0
+recompiled = true
+
+[format_text]
+steam = 0x005dcd80
+gog = 0x005cdcb0
+recompiled = true
+
+[surface_draw_text_fit]
+steam = 0x00614af0
+gog = 0x005ff840
+recompiled = true
+
+[city_draw_production_income_icons]
+steam = 0x004c7070
+gog = 0x004bfab0
+recompiled = true
+
+[city_form_draw_stock]
+steam = 0x0041f3b0
+gog = 0x0041dfd0
+recompiled = true
+
+[surface_draw_text_right]
+steam = 0x00614650
+gog = 0x005ff480
+recompiled = true
+
+[city_form_draw_luxuries]
+steam = 0x0041dbf0
+gog = 0x0041c920
+recompiled = true
+
+[map_resource_sprite]
+steam = 0x004cd290
+gog = 0x004c59e0
+recompiled = true
+
+[surface_draw_text_centered]
+steam = 0x00614190
+gog = 0x005ff0e0
+recompiled = true
+
+[city_draw_units]
+steam = 0x004c7d10
+gog = 0x004c0750
+recompiled = true
+
+[scroll_bar_set_range]
+steam = 0x00627f70
+gog = 0x0060d2c0
+recompiled = true
+
+[scroll_bar_set_position]
+steam = 0x00628020
+gog = 0x0060d340
+recompiled = true
+
+[city_form_draw_production_art]
+steam = 0x00423e50
+gog = 0x004228a0
+recompiled = true
+
+[surface_draw_text_centered_in]
+steam = 0x00611850
+gog = 0x005fd750
+recompiled = true
+
+[city_form_draw]
+steam = 0x0041a5d0
+gog = 0x004196f0
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", text_labels = "label-table", jgl = "object:thiscall0@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_culture_count = "image", scenario_border_factor = "one-of:0,1,2,10", scenario_good_count = "one-of:0,1,4,12", scenario_goods = "short-names", game_setup_unknown_1a72 = "one-of:0,1", _pctype = "image:-2:0x202", __lookuptable = "image", __nullstring = "image:strings", screen_width = "one-of:1024,800", screen_height = "one-of:768,600" }
 returns = "none"
 level = "native"

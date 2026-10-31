@@ -39,7 +39,7 @@ CIV3_RECOMPILED(city_update_food_consumption);
 CIV3_RECOMPILED(player_remove_unit_strategies);
 CIV3_RECOMPILED(player_add_unit_strategies);
 CIV3_RECOMPILED(main_screen_wonder_started);
-CIV3_RECOMPILED(city_form_refresh);
+CIV3_HAND_WRITTEN(city_form_refresh);
 CIV3_RECOMPILED(city_order_extra_shields);
 CIV3_HAND_WRITTEN(main_screen_confirm_population_unit);
 CIV3_RECOMPILED(player_spawn_unit);

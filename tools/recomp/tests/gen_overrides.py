@@ -650,6 +650,8 @@ WIDE_KINDS |= {"tile-info"}
 # The map's renderer (0x3eb4 bytes), the cities' boxes' main screen and the
 # animator (map_view.py).
 WIDE_KINDS |= {"map-renderer", "art-renderer", "city-hud", "animator"}
+# The city screen, a form of 0x99e0 bytes (city_screen.py).
+WIDE_KINDS |= {"city-form"}
 # The bombards' worlds, with the text labels' table of a bombard's messages.
 WIDE_KINDS |= set(bombard.FIRST)
 WIDE_ROOM = 0x40000
@@ -1489,6 +1491,14 @@ TEST_IMPORT_STUBS = {
     # And a load, which maps its file along the search path.
     "load_game": {name: Guest(nargs, body, recorded=False)
                   for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
+    # Whether the mouse is over a rectangle (the city screen's regions):
+    # what the queue gives; the other tests' windows test their rectangles
+    # in their hand-written code.
+    "city_form_mouse_move": {"PtInRect": Guest(3, RESULT + ("ret 12",))},
+    # And the city screen's art, which resolves its pictures and labels
+    # along it.
+    "city_form_load_art": {name: Guest(nargs, body, recorded=False)
+                           for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
 } | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "_stricmp")}
 # The campaigns' record's tests (hall_of_fame.py) list a folder with
 # FindFirstFileA's wildcards, as the platform's directory search does, and
@@ -2762,6 +2772,9 @@ GAME_STUBS = {
     # leader's name, its slot's (HOF_LEADER). The call log has them with
     # their objects and arguments.
     "scenario_resolve": Guest(2, ("mov eax, dword ptr [esp+4]", "ret 8"), this=True, game=True),
+    # A resource's icon (the city screen's): a sprite of the image, the
+    # map's object's own bytes.
+    "map_resource_sprite": Guest(2, ("mov eax, ecx", "ret 8"), this=True, game=True),
     "surface_init": Guest(6, RESULT + ("ret 24",), this=True, game=True),
     "surface_release": Guest(0, RESULT + ("ret",), this=True, game=True),
     "pcx_read": Guest(5, ("push eax", f"mov eax, dword ptr [{hall_of_fame.HOF_IMAGE:#x}]",
@@ -2908,7 +2921,7 @@ STUBS = {
               0x005a55c0: "scenario_write_world_characteristics", 0x005a5610: "scenario_write_world_map",
               0x005a5660: "scenario_write_world_sizes", 0x005a80e0: "scenario_save_to_stream",
               0x005a7f40: "scenario_load_from_stream", 0x005a8b60: "scenario_load",
-              0x005a5e30: "scenario_resolve", 0x006101f0: "surface_init", 0x0060ff60: "surface_release",
+              0x005a5e30: "scenario_resolve", 0x004cd290: "map_resource_sprite", 0x006101f0: "surface_init", 0x0060ff60: "surface_release",
               0x00610360: "pcx_read", 0x00608500: "sprite_copy_surface", 0x006083d0: "sprite_from_surface",
               0x006186d0: "window_set_rect", 0x00623410: "window_draw", 0x0061f640: "window_show",
               0x00625450: "button_create", 0x00625850: "button_set_tooltip", 0x00566180: "player_leader_name",
@@ -3008,7 +3021,7 @@ STUBS = {
             0x00597d10: "scenario_write_world_characteristics", 0x00597d60: "scenario_write_world_map",
             0x00597db0: "scenario_write_world_sizes", 0x0059a5e0: "scenario_save_to_stream",
             0x0059a440: "scenario_load_from_stream", 0x0059b030: "scenario_load",
-            0x00598580: "scenario_resolve", 0x005fc710: "surface_init", 0x005fc5f0: "surface_release",
+            0x00598580: "scenario_resolve", 0x004c59e0: "map_resource_sprite", 0x005fc710: "surface_init", 0x005fc5f0: "surface_release",
             0x005fc820: "pcx_read", 0x005f8080: "sprite_copy_surface", 0x005f7f90: "sprite_from_surface",
             0x006021e0: "window_set_rect", 0x00609d90: "window_draw", 0x00607260: "window_show",
             0x0060b050: "button_create", 0x0060b370: "button_set_tooltip", 0x0055a270: "player_leader_name",
@@ -3405,6 +3418,46 @@ UI_STUBS = [(0x00625040, 0x0060AD90, "control_construct", 0, True),
             (0x004F95A0, 0x004F04F0, "animator_end_message", 1, True),
             (0x00618C40, 0x006025F0, "window_present", 1, True),
 
+            # The city screen's (civ3/ui/city_form.cpp): its lists, art,
+            # animations, sounds, tips, the regions the mouse is over and
+            # what it highlights, and the commands it passes on.
+            (0x00426750, 0x00425060, "city_form_list_refresh", 0, True),
+            (0x005A63A0, 0x00598A90, "scenario_unit_art_path", 4, True),
+            (0x00406810, 0x004062A0, "unit_art_load_animation", 6, True),
+            (0x005E7450, 0x005D7FF0, "map_draw_tile_yields", 7, True),
+            (0x00426A10, 0x00425300, "city_form_load_improvement_art", 0, True),
+            (0x00426E20, 0x00425730, "city_form_center", 0, True),
+            (0x004A3D30, 0x0049D2B0, "advisors_can_close", 0, True),
+            (0x004C6C10, 0x004BF660, "city_draw_citizens", 3, True),
+            (0x005C01D0, 0x005B18C0, "tutorial_step", 0, True),
+            (0x00423090, 0x00421B20, "city_form_close", 0, True),
+            (0x0041CEF0, 0x0041BCE0, "city_form_previous_city", 0, True),
+            (0x0041CCB0, 0x0041BAE0, "city_form_next_city", 0, True),
+            (0x0041D3F0, 0x0041C170, "city_form_queue_set", 4, True),
+            (0x00477CE0, 0x00474E60, "mp_send_clear_queue", 1, True),
+            (0x0062AE50, 0x0060F240, "region_map_at", 4, True),
+            (0x00626860, 0x0060BD90, "sounds_on", 0, False),
+            (0x006267B0, 0x0060BD20, "play_named_sound", 1, False),
+            (0x004C6220, 0x004BEC50, "city_citizen_at", 3, True),
+            (0x00420450, 0x0041F030, "city_form_citizen_tip", 4, True),
+            (0x00421D60, 0x00420860, "city_form_draw_highlighted_yields", 3, True),
+            (0x00421A90, 0x004205B0, "city_form_hover_lists", 2, True),
+            (0x00422000, 0x00420AE0, "city_form_list_row_at", 2, True),
+            (0x00623220, 0x00609BF0, "window_show_tip", 2, True),
+            (0x006189E0, 0x00602440, "window_fill_rect", 5, True),
+            (0x00419FE0, 0x004191C0, "city_form_draw_header", 2, True),
+            (0x00423230, 0x00421CB0, "city_form_fill_improvements", 0, True),
+            (0x00614AF0, 0x005FF840, "surface_draw_text_fit", 4, True),
+            (0x004C7070, 0x004BFAB0, "city_draw_production_income_icons", 2, True),
+            (0x0041F3B0, 0x0041DFD0, "city_form_draw_stock", 6, True),
+            (0x00614650, 0x005FF480, "surface_draw_text_right", 4, True),
+            (0x0041DBF0, 0x0041C920, "city_form_draw_luxuries", 0, True),
+            (0x00614190, 0x005FF0E0, "surface_draw_text_centered", 5, True),
+            (0x004C7D10, 0x004C0750, "city_draw_units", 6, True),
+            (0x00627F70, 0x0060D2C0, "scroll_bar_set_range", 2, True),
+            (0x00628020, 0x0060D340, "scroll_bar_set_position", 1, True),
+            (0x00423E50, 0x004228A0, "city_form_draw_production_art", 3, True),
+            (0x00611850, 0x005FD750, "surface_draw_text_centered_in", 6, True),
             (0x005574B0, 0x0054C600, "unit_icon_index", 3, False)]
 for _steam, _gog, _name, _n, _this in UI_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name

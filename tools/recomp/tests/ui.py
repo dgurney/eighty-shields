@@ -153,7 +153,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import map_view, scenario_list
+from . import city_screen, map_view, scenario_list
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -225,6 +225,10 @@ GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
 KINDS |= map_view.KINDS
 ORDER += map_view.ORDER
 GUESTS |= map_view.GUESTS
+# And the city screen's (city_screen.py).
+KINDS |= city_screen.KINDS
+ORDER += city_screen.ORDER
+GUESTS |= city_screen.GUESTS
 # The kinds whose lists the name lists' copies are in.
 COPYING = {"popup-texts", "name-list", "list-box", "list-box-base"}
 
@@ -816,6 +820,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return window(rng, lay, st, edge, places, guests)
     if base in map_view.KINDS:
         return map_view.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in city_screen.KINDS:
+        return city_screen.value(rng, lay, st, base, edge, places, guests, ctx)
     if base == "main-screen":
         return main_screen(rng, lay, st, edge)
     if base == "main-screen-keys":

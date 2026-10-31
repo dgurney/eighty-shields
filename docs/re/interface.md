@@ -1121,12 +1121,143 @@ messages, ending those whose time is up, and shows the changed rectangle
 (the whole screen after drawing, where asked or while it shakes), and keeps
 the frame's count, time and rectangle.
 
+## The city screen
+
+The city screen (C3X's City_Form; `city_form.h`, `civ3/ui/city_form.cpp`)
+is the global form `city_form` (0x0075ada0 / 0x00740a00, 0x99e0 bytes), a
+window with the map of the city's tiles in its middle and its panels around
+them. The fields its hand-written methods read are in `CityFormLayout` and
+`CityForm`: whether it shows a city (0x19cd) and which (0x19ec, the global
+`city_form_city`), what opened it (0x19e4), the controls' buttons (0x19f0
+the production's, 0x20c4 the city view's, 0x2798 to 0x5090 the others,
+0x42e8 the draft), the sprites its art cuts (0x5764 the background, from
+0x5cb0 the commerce's and the resources' icons, 0x5d8c and 0x5db8 the
+food's), the panels' boxes (0x66bc to 0x6864), the units' scroll bar
+(0x68bc), the production list and queue (virtual bases at 0x7c80 and
+0x8368), the mouse's state (0x96ac to 0x96c4), the unit's animation
+(0x96c8) and the texts it reads from `Text\labels.txt`'s city screen
+sections (0x9850 to 0x98bc).
+
+### Its vtable
+
+The vtable is at Steam .rdata 0x00682914, GOG 0x006658b0 (the constructors
+at 0x004172b1 / 0x00416681 store it), the window's (above) with these
+slots of the screen's own; both releases lay it out alike. Slots marked *
+are hand-written.
+
+| Slot | Steam | GOG | What |
+|---|---|---|---|
+| 0x00 | 0x00417410 | 0x004167e0 | its destructor |
+| 0x58 * | 0x0041a5d0 | 0x004196f0 | `city_form_draw` (C3X's City_Form_draw) |
+| 0x64 | 0x00426eb0 | 0x004257c0 |  |
+| 0x6c * | 0x0041f6b0 | 0x0041e2c0 | `city_form_mouse_move` (x, y) |
+| 0x74 | 0x004212d0 | 0x0041fdf0 |  |
+| 0x80 | 0x00421490 | 0x0041ffb0 |  |
+| 0x8c * | 0x00420b00 | 0x0041f6d0 | `city_form_key_down` (character, key) |
+| 0xd4 | 0x0041c870 | 0x0041b6c0 |  |
+| 0xe8 | 0x00426f20 | 0x00425830 |  |
+| 0x118 | 0x00416d20 | 0x004160f0 |  |
+| 0x120 | 0x004163d0 | 0x00415000 |  |
+| 0x128 | 0x00416040 | 0x00414f10 | the layout of its parts, after it opens and draws the yields |
+| 0x148 | 0x00420740 | 0x0041f310 |  |
+| 0x170 to 0x178 | 0x004286a0, 0x00428580, 0x00428590 | 0x004270f0, 0x00427060, 0x00427070 | past the window's |
+
+The slots' purposes come from their callers and their bodies: the draw is
+the window's own drawing (0x58), which `window_refresh` runs; the newgame
+session's moves over the screen reach 0x6c with the mouse's place, and its
+keys (Escape closes the screen there) 0x8c, with the window's
+(character, key) of the main screen's keys.
+
+### The functions
+
+- `city_form_show` (0x00422bf0 / 0x004216a0, C3X's City_Form_open), from
+  the map's city, the advisors and the turn's messages: unless it shows a
+  city, it keeps the main screen's state for its close (the message log's
+  and two windows' being shown, the zoom), zooms the map out, closes the
+  advisors, centres the map two tiles above the city, enables the draft
+  button where the city can draft and the player controls it (or anyone
+  outside a network game with the debug bits' 4), draws the citizens, steps
+  the tutorial, sets the controls' buttons' pictures and sounds for the
+  player's city or another's, and runs its modal loop (slot 0x110).
+- `city_form_refresh` (0x0041d310 / 0x0041c0b0), from the city's rules
+  (`docs/re/cities.md`) after the production changes: the production list
+  filled anew, the unit's animation of its owner's era loaded where the
+  city builds a unit, and the window refreshed.
+- `city_form_load_art` (0x00418160 / 0x00417520), from the scenario's load
+  (Steam 0x005a8270, between its progress messages, with the other screens'
+  art): each picture of `Art\City Screen` that the scenario
+  resolves to another path than the screen kept, read and cut into the
+  sprites (`City Screen\background.pcx` whole; the icons and buttons a cell
+  at a time), the controls' buttons made with their tooltips' labels, and,
+  where `Text\labels.txt` resolves anew, its sections' lines (#CITY SCREEN
+  labels, the city's name lines and the mouse-over regions with their sounds
+  and tips) kept in blocks of the heap. The same 24 strings and calls in both
+  releases pair it with GOG's.
+- `city_form_draw` (slot 0x58): the background and the map with the
+  yields and the border of the city's tiles (below), the citizens, the
+  header (`city_form_draw_header`, 0x00419fe0 / 0x004191c0) and the
+  improvements' list (`city_form_fill_improvements`, 0x00423230 /
+  0x00421cb0); the culture, its owner's in the city against the next power
+  of the RULE's border factor (`scenario_border_factor`, docs/re/bic.md),
+  with its bar 105 pixels wide at most (an x87 division kept as a float,
+  then `_ftol`'s low half), "Expand in n turns" from the culture it earns
+  and "label: culture/next"; the food's turns to grow ("9999" where it waits
+  for an improvement, red with the starvation text when it shrinks), the
+  shields' and the food's sums, the food's icons and its stock (halved
+  above a line with a granary's flag 0x200 once it holds half,
+  `city_form_draw_stock`, 0x0041f3b0 / 0x0041dfd0, kind 6); the commerce
+  with its corruption, and tax, science and luxury with their rates and
+  icons squeezed into their boxes; the luxuries (`city_form_draw_luxuries`,
+  0x0041dbf0 / 0x0041c920); the strategic resources with the owner's spare
+  count plus one, or the button that lists them past 8; the units in the
+  city (`city_draw_units`, 0x004c7d10 / 0x004c0750) with the scroll bar
+  where they overflow; the pollution; the production's picture
+  (`city_form_draw_production_art`, 0x00423e50 / 0x004228a0), its turns
+  (`city_form_print_production`'s second line) and the shields' stock
+  (kind 4, the cost over the owner's food cost factor, which divides). It
+  draws whatever the text buffer holds on the production button's surface,
+  the original's leftover.
+- `city_form_print_production` (0x0041c610 / 0x0041b4c0, C3X's
+  City_Form_print_production_info): the two lines of the production, its
+  name and its turns; its callers pass the line's size, which it does not
+  read.
+- `city_form_draw_yields` (0x00422190 / 0x00420c40) and
+  `city_form_draw_border` (0x00422480 / 0x00420f20): of the 21 tiles of
+  the city's area that its owner has explored and owns, the yields (those
+  another city works marked), and a line toward each diagonal neighbour
+  outside the area that the city controls.
+- `city_form_draw_improvement_icons` (0x004227a0 / 0x00421240), the
+  improvements' list's callback that draws a row: the icon, then four
+  groups of small icons (the gold it costs, its tourism [guess], its
+  culture, the happy faces of a building of characteristic 4 that the
+  government allows and is not obsolete, doubled by a wonder). The two
+  releases keep its counts in different stack arguments' slots, which no
+  caller reads (`dead_args`).
+- `city_form_draw_food` (0x00423fa0 / 0x004229f0): the food eaten from the
+  left of its box, the surplus from the right of its own, squeezed to fit.
+- `city_form_mouse_move` (slot 0x6c): for the player's city (or another's
+  outside a network game with the debug bits' 4), the region under the
+  mouse from the screen's map of regions and the panels' boxes, the cursor
+  and the sound of a new region; over the citizens, the one under it with
+  its tile's yields and tip; over the units' rows, the unit's name as a tip.
+  Its early returns (after the citizens' highlight, after the lists' hover)
+  are the original's, which the golden master's value hashes caught.
+- `city_form_key_down` (slot 0x8c): Delete, Escape and Enter, F1 to F6,
+  the arrows, G (with Ctrl the grid), Q (with Shift the kept queue), H and
+  the debug keys S, A and B (`docs/re/debug.md`); it reads Shift with
+  `GetAsyncKeyState`, as the original does, and returns 1.
+
+The newgame session opens the screen, changes the production and a
+citizen, and battles opens it too; with the draw, the mouse's and the keys'
+slots hand-written, their value and screen hashes match the original's.
+
 ## Testing
 
 The `overrides` suite tests every function on both releases
 (`tools/recomp/tests/ui.py` makes the popups, menus, fonts, name lists, text
-fields, list boxes and windows, and `map_view.py` the map's renderer,
-surfaces, the cities' boxes' screen and the animator;
+fields, list boxes and windows, `map_view.py` the map's renderer,
+surfaces, the cities' boxes' screen and the animator, and `city_screen.py`
+the city screen;
 `gen_overrides.UI_STUBS` stubs what needs the rest of the process). The
 golden master's screen hashes (`tools/tests/golden.sh`, #240) check what the
 screens draw.

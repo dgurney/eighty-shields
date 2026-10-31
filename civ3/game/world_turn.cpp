@@ -33,7 +33,7 @@ CIV3_RECOMPILED(date_construct);
 CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_catch_plague);
-CIV3_RECOMPILED(city_form_show);
+CIV3_HAND_WRITTEN(city_form_show);
 CIV3_RECOMPILED(city_animation_setup);
 CIV3_RECOMPILED(unit_animation_release);
 CIV3_RECOMPILED(text_param_string);
