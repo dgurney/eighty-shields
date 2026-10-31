@@ -1463,7 +1463,8 @@ the main menu and the setup screens that a new game starts from.
   its world (the scenario's 0x84c), run the world setup screen, and again
   each time the setup (`game_set_up`) is cancelled; the others clamp the
   setup's settings into the map's world, a random world size (5) drawn
-  from `rand` (`docs/re/rand.md`). Newgame's quick start runs it once.
+  from `rand` (`docs/re/rand.md`). Newgame's quick start runs it, and the
+  menus session's new game through the World Setup.
 - `world_setup_run` (0x005ec280 / 0x005dcd50): the world setup screen's
   art, window and run, then its choices kept in the setup's settings
   (conquests.ini's `World*`): the seed's text (10 bytes) and its number,
@@ -1544,8 +1545,10 @@ the city screen, `diplomacy_screen.py` the diplomacy screen,
 screens and the Civilopedia;
 `gen_overrides.UI_STUBS` stubs what needs the rest of the process). The
 golden master's screen hashes (`tools/tests/golden.sh`, #240) check what the
-screens draw. The Civilopedia's reading is tested by its early return
-(the same files read before): its whole reading needs the game's files
-and records, which a world of made-up records cannot stand for, and the
-shadow check compares no call of it, nor of the main menu's or the
-title's art, which call the host's files.
+screens draw. The front end's and the Civilopedia's are the menus
+session's (the World and Player Setup screens, the Civilopedia, the six
+advisors) and the interface session's (the Archer's entry): the
+Civilopedia's whole reading of the game's files is checked there, by the
+pages it draws, and its tests here take its early return (the same files
+read before), as its reading of Text\Civilopedia.txt's hundreds of
+concepts fills the tester's heap.

@@ -16,8 +16,8 @@ front end" and "The Civilopedia"):
 - pedia-key: one of KEYS, or another.
 - pedia-file: the file the Civilopedia read last, so that its reading
   returns early: Text\\Civilopedia.txt's hundreds of concepts would fill
-  the tester's heap, and made-up records keep neither its order nor its
-  heap alike.
+  the tester's heap. The golden master's menus and interface sessions
+  check the whole reading, by the pages it draws.
 - pedia-<kind>: the scenario's records that the Civilopedia's reading
   makes entries of, three of each (14 terrains, as the game's) with a name
   and a key or none, at their sizes and offsets.
