@@ -609,6 +609,22 @@ tooltip_owner = { steam = 0x00ccfc08, gog = 0x00cad330 }
 modal_windows = { steam = 0x00ccf630, gog = 0x00cacd60, size = 0x20 }
 modal_others = { steam = 0x00ccfbd0, gog = 0x00cad2f8, size = 0x10 }
 focus_lost = { steam = 0x00ccfce0, gog = 0x00cad408 }
+# The file browser's (civ3/ui/file_browser.cpp): the settings its making
+# copies (the first, its list box's window's flags, or none), the browser
+# being run, and the strings it passes on: the folder above, and the keys of
+# its popups' texts in jackal.txt.
+file_browser_settings = { steam = 0x00ce6150, gog = 0x00cc3e30, size = 0x44 }
+file_browser_running = { steam = 0x00ce622c, gog = 0x00cc3efc }
+str_dot_dot = { steam = 0x0068f7e8, gog = 0x007309c0, size = 3 }
+str_filewin_illegalchar = { steam = 0x0068f820, gog = 0x007309f8, size = 20 }
+str_filewin_load = { steam = 0x0068f810, gog = 0x007309e8, size = 13 }
+str_filewin_saveexists = { steam = 0x0068f7fc, gog = 0x007309d4, size = 19 }
+# And those only the original reads, which its tests copy as the image has
+# them: its search's pattern, the script's name and the characters a name
+# cannot have.
+str_dot_star = { steam = 0x0068f7ec, gog = 0x007309c4, size = 4 }
+str_jackal = { steam = 0x0068f834, gog = 0x00730a0c, size = 7 }
+str_illegal_name = { steam = 0x0068f7f0, gog = 0x007309c8, size = 9 }
 # The main screen's (civ3/ui/main_screen.cpp): the map's drag state, just
 # before the screen [guess: what a held mouse button is dragging], which a
 # click resets, and the tile's info form (C3X's open_tile_info's `this`).
@@ -16300,6 +16316,57 @@ level = "native"
 steam = 0x0061bdd0
 gog = 0x00604830
 args = ["ecx=window", "window-control"]
+returns = "none"
+level = "native"
+
+# The file browser (civ3/ui/file_browser.cpp, docs/re/interface.md, "The
+# file browser"), which keeps the folder it shows to itself rather than
+# change the process's current directory (#169). Its tests
+# (file_browser.py) give it a window whose slots are callbacks, a text field
+# and a list box (text-field's and list-box's) of names of the file
+# system's, and model the original's current directory as the browser's
+# folder, where the hand-written one keeps it (the stubs of
+# GetCurrentDirectoryA and SetCurrentDirectoryA work on it, and the
+# platform's file functions look a path in it up as the stubs do a name).
+[file_browser_save]
+steam = 0x0064c160
+gog = 0x00629210
+args = ["ecx=file-browser-open"]
+globals = { file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+heap = 0x3000
+level = "native"
+
+[file_browser_load]
+steam = 0x0064c420
+gog = 0x00629440
+args = ["ecx=file-browser-open"]
+globals = { file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+heap = 0x3000
+level = "native"
+
+[file_browser_list]
+steam = 0x0064c9a0
+gog = 0x006298d0
+args = ["ecx=file-browser", "browser-folder"]
+globals = { file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+heap = 0x3000
+level = "native"
+
+[file_browser_accept]
+steam = 0x0064cef0
+gog = 0x00629ee0
+args = ["ecx=file-browser"]
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[file_browser_clicked]
+steam = 0x0064d900
+gog = 0x0062abe0
+args = ["ecx=file-browser", "one-of:-1,-2,3,0,1"]
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+heap = 0x3000
 returns = "none"
 level = "native"
 

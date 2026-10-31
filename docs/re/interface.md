@@ -257,6 +257,100 @@ bars' ranges, the first row shown moved down until the selected row is
 shown, the scroll bar moved, the surface's text styles and fonts from the
 part's, and both scroll bars at the first row (across by columns). 0.
 
+## The file browser
+
+Jackal's window of a folder's folders and files, with a text field and OK
+and Cancel buttons, which the Save and Load screens show unless
+conquests.ini has WindowsFileBox (`docs/re/exe-os.md`, 3.5;
+`civ3/ui/file_browser.cpp`, `civ3/include/civ3/ui/file_browser.h`). The
+browser (constructor Steam 0x0064b8d0, 0x34bc bytes) is in the file
+window's form, which passes its controls' clicks on (Steam 0x004a7360).
+Its fields: its flags (0x04: 1 for its icons from jackal.pcx, 4 for files
+only), the folder it shows (0x34) and the one it was opened in (0x138),
+the path and the name alone of the file it closed with (0x23c and 0x340),
+the file it opens on (0x444, set with its folder by Steam 0x0064c740), its
+extensions (0x548, up to four with their dots, Steam 0x0064c690), its start
+folder (0x565, "." from its constructor, set by Steam 0x0064c880), its state
+(0x66c: 100 to save, 200 to load, 300 cancelled), the window it is drawn
+in (0x670), its OK and Cancel buttons (0x694 and 0xd68), its text field
+(0x143c), its list box (0x2de0) and an invisible LISTBOX window that
+nothing uses (0x34b8).
+
+The original moves between folders by changing the process's current
+directory: it takes a copy of it as it opens (`opened_in`), lists the
+current one (`FindFirstFileA(".\*")`), looks the names it is given up
+relative to it, builds a file's path from `GetCurrentDirectoryA`, and sets
+the copy back as it closes. While it is open the game opens no file but the
+popups' script, `jackal.txt`, which the browser reads from `opened_in`
+(traced with the overrides off: moving between the Saves folders, a popup
+and a load). So the hand-written browser keeps its folder to itself (#169):
+`folder` stands wherever the original reads or sets the current
+directory, its moves are resolved as Windows resolves a path
+(`platform::path::absolute`), and the names it looks up are paths in it.
+The original's own use of `folder`, a copy of the current directory taken
+before each move to go back to where the move fails, has nothing left to
+do; as the browser closes, `folder` is `opened_in` again.
+
+| Function | Steam | GOG | What |
+|---|---|---|---|
+| `file_browser_save`, `file_browser_load` | 0x0064c160, 0x0064c420 | 0x00629210, 0x00629440 | below |
+| `file_browser_list(folder)` | 0x0064c9a0 | 0x006298d0 | below |
+| `file_browser_accept` | 0x0064cef0 | 0x00629ee0 | below |
+| `file_browser_clicked(id)` | 0x0064d900 | 0x0062abe0 | OK (-1) accepts; Cancel (-2) sets the state 300 and ends the window's modal loop (slot 0x114, Steam 0x0064d8c0); 3 [guess: Backspace] lists the folder above (the original: `SetCurrentDirectoryA("..")` and the list of ".") |
+
+The GOG partners were confirmed by their code: the same fields, calls and
+strings, with the getters, the list box's clear and set-up, the surface's
+lock and unlock and the control list's search inlined.
+
+`file_browser_save` and `file_browser_load` return none without a window.
+Otherwise they set the state, take the game's folder as `opened_in` and
+`folder`, and list the start folder. Where the browser has a file to open
+on, a file without an extension (no '.' after its first character) gets the
+first, and one whose extension is none of the browser's is forgotten; then
+where the folder has it, its row is selected (to save, also redrawn), and
+where it does not, to save, it goes into the text field. The browser is
+`file_browser_running` while its window's modal loop runs (slot 0x110 with
+1, 0, 0), then the window closes (slot 8); the start folder becomes the
+folder it was in unless it was cancelled, and the path (0x23c) is returned,
+or none where it was cancelled.
+
+`file_browser_list(folder)`: none returns 0. The folder is resolved from
+the one shown, and entered where a search of it finds it and it is at most
+0x102 bytes (`SetCurrentDirectoryA`'s limit); otherwise the folder shown is
+listed again, and the result is 0 (and 0 without the listing where that is
+gone too). The list box is emptied (its rows, selected row, first row and
+lines). Of the entries, "." is left out, ".." says there is a folder above,
+the other folders go into one name list (id 0) and the files of the
+browser's extensions into another (id 1), both locals whose addresses the
+lists' methods take. The surface's markup is turned off. Unless the browser
+shows files only, ".." is its first row (id 2), and in its text field,
+before the folders; the files follow, each list sorted without case. Then
+the box is set up in the window (with `file_browser_settings`' flags, or
+0x80060) where its surface has no pixels yet (its jgl surface's lock, slot
+0x10), else unlocked (slot 0x24) and drawn anew; an error returns 1, and
+otherwise the box's form opens (slot 4) and the result is returned: 1 where
+it moved.
+
+`file_browser_accept`: the name is the text field's (trimmed, its caret at
+its end) where the field has the focus, the browser is loading, or the row
+chosen is a file; otherwise the chosen row's, with its id. An empty name
+says FILEWIN_ILLEGALCHAR. ".." is the folder above. Any other name is a
+folder where `_access` finds it and a search finds a folder; else a file:
+with an extension where a search finds it, without one with the first of
+the browser's extensions a search finds (each tried in turn). A folder is
+moved to, where the move fails the name is taken as a file's, and a browser
+of files only does nothing with one. A file's path is the folder and the name (a name
+with a drive as it is), its name alone the part after the last '\'. To
+load, a file that is there ends the modal loop, and one that is not says
+FILEWIN_LOAD; to save, one that is there asks FILEWIN_SAVEEXISTS, and the
+loop ends where the player keeps it (the popup's result 0); a name with
+one of `\"/[]:;=` says FILEWIN_ILLEGALCHAR, and another ends the loop. The
+popups' texts are jackal.txt's (in `opened_in`), their file's name in the
+text parameter. The focus goes back to the text field or the list box
+(slot 0x130). The original leaves the search of an existing file that is no
+folder open, and so does the hand-written one, which makes the same calls
+of the platform as the original makes of Windows.
+
 ## The button
 
 `button_construct()` (thiscall, 0x00623c40 / 0x00609f50) constructs the
@@ -1541,8 +1635,10 @@ The `overrides` suite tests every function on both releases
 fields, list boxes and windows, `map_view.py` the map's renderer,
 surfaces, the cities' boxes' screen and the animator, `city_screen.py`
 the city screen, `diplomacy_screen.py` the diplomacy screen,
-`advisors.py` the advisors' forms and words, and `front_end.py` the setup
-screens and the Civilopedia;
+`advisors.py` the advisors' forms and words, `front_end.py` the setup
+screens and the Civilopedia, and `file_browser.py` the file browser, whose
+current directory the stubs keep where the hand-written browser keeps its
+folder;
 `gen_overrides.UI_STUBS` stubs what needs the rest of the process). The
 golden master's screen hashes (`tools/tests/golden.sh`, #240) check what the
 screens draw. The front end's and the Civilopedia's are the menus

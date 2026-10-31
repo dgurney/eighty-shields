@@ -358,7 +358,9 @@ not covered here.)
 
 - **CWD must be the Conquests directory.** The exe never calls SetCurrentDirectoryA at
   start-up. It relies on Steam launching it with CWD = exe dir. SetCurrentDirectoryA is
-  used only by the jackal in-game file browser (3.5), which restores the CWD afterwards.
+  used only by the jackal in-game file browser (3.5), which restores the CWD afterwards;
+  the hand-written browser keeps its folder to itself (`docs/re/interface.md`, "The file
+  browser"), so nothing changes it now.
 - The base paths are fields of the **scenario object** 009e5d08 / 009c3508
   (`docs/re/bic.md`), and the resolver and its helpers are its methods. They are
   hand-written on the platform (`civ3/game/paths.cpp`, #156), all `native`; the fields
@@ -585,10 +587,12 @@ directory.
 
 - Load/Save game: `FUN_005a0490` (load) builds `saves\*.` + ext. If INI
   `WindowsFileBox`(0) is nonzero, it uses comdlg32 (3.6). Otherwise it uses the
-  **jackal file browser** (`FUN_0064c160`, `FUN_0064c420`, `FUN_0064c9a0`, `FUN_0064cef0`,
-  `FUN_0064d900`). The browser does GetCurrentDirectoryA, SetCurrentDirectoryA(dir or
-  `..`), lists `FindFirstFileA("*.*")`/FindNextFileA while skipping `.` and `..`, and
-  restores the CWD on exit.
+  **jackal file browser** (`file_browser_save`, `file_browser_load`, `file_browser_list`,
+  `file_browser_accept`, `file_browser_clicked`; `docs/re/interface.md`, "The file
+  browser"). The original does GetCurrentDirectoryA, SetCurrentDirectoryA(dir or `..`),
+  lists `FindFirstFileA(".\*")`/FindNextFileA while skipping `.` and `..`, and restores
+  the CWD on exit; the hand-written one keeps its folder in the object and searches
+  paths in it.
 - The removal of the autosaves at a new game's start `FUN_005a1250`: CRT
   `_findfirst("saves\\auto\\*.*")` (`FUN_0066a7af`, FindFirstFileA +
   FileTimeToLocalFileTime/FileTimeToSystemTime) and `_findnext`, every file
@@ -1282,7 +1286,7 @@ The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType)
 ### B. Additionally needed to play a loaded save
 
 - The same set, plus heavier use of the file layer: the jackal load browser
-  (SetCurrentDirectoryA, FindFirstFileA("*.*"), GetCurrentDirectoryA), CRT
+  (FindFirstFileA of its folder, hand-written on the platform's search), CRT
   fopen/fread/fseek on `.SAV`, the `bic__in_.tmp`/`bic__out.tmp` file mappings,
   autosave writing, `_findfirst`, `remove`, `rename`.
 - GL line rendering (city label outlines, advisor screens).

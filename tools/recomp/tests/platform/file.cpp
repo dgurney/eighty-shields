@@ -56,6 +56,20 @@ Error fail(rc::Cpu& c, uint32_t code) {
 	return error_of(code);
 }
 
+// A path in the current directory where the stubs keep one (the file
+// browser's folder, files.CWD_PTR): its name in it, which is what the
+// original, whose path is relative to it, gives the stubs. Other paths as
+// they are.
+uint32_t in_cwd(const rc::Cpu& c, uint32_t path) {
+	if (rd(c, tf::CWD_MARK) != tf::CWD_MAGIC) return path;
+	const uint32_t cwd = rd(c, tf::CWD_PTR);
+	uint32_t n = 0;
+	for (; rd8(c, cwd + n); ++n)
+		if (rd8(c, path + n) != rd8(c, cwd + n)) return path;
+	if (n && rd8(c, cwd + n - 1) == '\\') return path + n;
+	return rd8(c, path + n) == '\\' ? path + n + 1 : path;
+}
+
 // The record of the file whose name is at `name`, compared exactly, or 0.
 uint32_t find_file(const rc::Cpu& c, uint32_t name) {
 	for (uint32_t i = 0; i < tf::NFILES; ++i) {
@@ -205,6 +219,7 @@ template <class Byte> Transfer write_with(rc::Cpu& c, Handle h, uint32_t count, 
 } // namespace
 
 Opened open(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition) {
+	path = in_cwd(c, path);
 	const uint32_t rights = (access & reading ? tf::GENERIC_READ : 0) | (access & writing ? tf::GENERIC_WRITE : 0);
 	uint32_t file = find_file(c, path);
 	const bool existed = file;
@@ -301,6 +316,7 @@ Error commit(rc::Cpu& c, Handle file) {
 }
 
 Attributes attributes(rc::Cpu& c, uint32_t path) {
+	path = in_cwd(c, path);
 	const uint32_t file = find_file(c, path);
 	if (!file) return {fail(c, error_file_not_found), false, false};
 	const uint32_t attr = rd(c, file + tf::F_ATTR);
@@ -308,6 +324,7 @@ Attributes attributes(rc::Cpu& c, uint32_t path) {
 }
 
 Error remove(rc::Cpu& c, uint32_t path) {
+	path = in_cwd(c, path);
 	const uint32_t file = find_file(c, path);
 	if (!file) return fail(c, error_file_not_found);
 	if (rd(c, file + tf::F_ATTR) & tf::ATTR_DIRECTORY) return fail(c, error_access_denied);
@@ -316,6 +333,8 @@ Error remove(rc::Cpu& c, uint32_t path) {
 }
 
 Error rename(rc::Cpu& c, uint32_t from, uint32_t to) {
+	from = in_cwd(c, from);
+	to = in_cwd(c, to);
 	const uint32_t file = find_file(c, from);
 	if (!file) return fail(c, error_file_not_found);
 	if (find_file(c, to)) return fail(c, error_already_exists);
@@ -325,6 +344,7 @@ Error rename(rc::Cpu& c, uint32_t from, uint32_t to) {
 }
 
 Error make_directory(rc::Cpu& c, uint32_t path) {
+	path = in_cwd(c, path);
 	if (find_file(c, path)) return fail(c, error_already_exists);
 	if (const uint32_t e = bad_name(c, path)) return fail(c, e);
 	const uint32_t file = free_file(c);
@@ -363,8 +383,7 @@ Found find_first(rc::Cpu& c, uint32_t pattern) {
 	uint32_t index;
 	const uint32_t r = free_handle(c, index);
 	if (!r) return {0, fail(c, error_too_many_open_files), {}};
-	// The pattern's 16 bytes, past its NUL, as the stub copies them.
-	for (uint32_t k = 0; k < tf::NAME_MAX; ++k) rc::wr8(c.mem, r + tf::H_PATTERN + k, rd8(c, last + k));
+	copy_name(c, r + tf::H_PATTERN, last);
 	wr(c, r + tf::H_KIND, kind_search);
 	wr(c, r + tf::H_NEXT, 0);
 	Found f{tf::HANDLE_BASE + index, Error::none, {}};

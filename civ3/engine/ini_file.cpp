@@ -2,9 +2,10 @@
 //
 // The original copies the process's current directory with
 // GetCurrentDirectoryA the first time a file without a folder of its own is
-// read. That is always the game's folder: the game relies on it, and the
-// file browser, the only code that changes it, sets it back before anything
-// reads a file again (docs/re/exe-os.md, 3.1). So the copy is of the
+// read. That is always the game's folder: the game relies on it, the
+// original file browser, the only code that changed it, set it back before
+// anything read a file again, and the hand-written one never changes it
+// (docs/re/exe-os.md, 3.1). So the copy is of the
 // platform's name for the game's folder, made on the heap as the original's,
 // which the file owns.
 

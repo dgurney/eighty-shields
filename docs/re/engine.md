@@ -566,8 +566,9 @@ file has no name or no section; where it has no folder, it first takes a copy of
 process's current directory on the heap, which the original reads with
 GetCurrentDirectoryA and the hand-written one takes as the platform names it
 (`platform::vfs::kGameFolder`, `C:\Civ3\Conquests`): the game relies on that
-directory (`docs/re/exe-os.md`, 3.1), and only the file browser changes it, which
-sets it back before anything reads a file again. It then copies the folder into the
+directory (`docs/re/exe-os.md`, 3.1), which only the original file browser
+changed, and set back before anything read a file again; the hand-written one
+keeps its folder to itself. It then copies the folder into the
 path and, where the folder and the name with the `\` between them are at most 0x200
 bytes, adds `\` and the name and succeeds: a path of 0x200 bytes puts its NUL in the
 section's first byte, as the original's does. The golden master's sessions call it

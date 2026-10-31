@@ -137,6 +137,13 @@ SLOT_CHOICES_VBTABLES = OUT + 0x50
 # been given since the popup's construction (a count, then up to 32), of
 # which the stub of its showing returns the one the player picks.
 SLOT_POPUP_CHOICES, POPUP_CHOICES_MAX = OUT + 0x100, 32
+# The vtable that the stub of the popup's constructor gives the popup, whose
+# slot 0x170 (the text's) is a callback (gen_overrides.GAME_STUBS).
+SLOT_POPUP_VTABLE = OUT + 0x200
+# The scenario's resource records of the units' move worlds (unit_move.py),
+# in a place of their own, so that the world's other places stay as they
+# were: up to 0x400 bytes.
+SLOT_GOODS = OUT + 0x380
 
 
 def game_place(a: int) -> int:

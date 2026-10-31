@@ -509,14 +509,26 @@ def list_box_parent(rng: random.Random, lay, st, guests: dict[str, int]) -> int:
 
 def list_box(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], guests: dict[str, int]) -> int:
     a = lay.place(LIST_BOX_SIZE, 0)
+    st.write(a, list_box_bytes(rng, lay, st, edge, places, guests))
+    return a
+
+
+def list_box_bytes(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], guests: dict[str, int],
+                   rows: list[tuple[int, bytes, int]] | None = None, slots: dict[int, str] | None = None) -> Sparse:
+    """A list box's bytes, wherever it is (list-box's): its rows (id, name,
+    lines) are `rows` where given, and its form's vtable has `slots` too."""
     obj = Sparse(LIST_BOX_SIZE)
     t = lay.place(12, 0)
     st.write(t, d(-4) + d(LIST_BOX_FORM - 4) + d(LIST_BOX_BASE - 4))
     obj[4:8] = d(t)
-    n = [0, 1, 3, 6][edge] if edge is not None else rng.randrange(7)
-    ids = rng.sample((0, 1, 2, 3, 5, 7, 9), n)
+    ids: list[int] = []
+    if rows is None:
+        n = [0, 1, 3, 6][edge] if edge is not None else rng.randrange(7)
+        ids = rng.sample((0, 1, 2, 3, 5, 7, 9), n)
+    else:
+        n = len(rows)
     w = LIST_BOX_FORM
-    obj[w:w + 4] = d(vtable_of(lay, st, {0x124: "thiscall0"}, guests))
+    obj[w:w + 4] = d(vtable_of(lay, st, {0x124: "thiscall0"} | (slots or {}), guests))
     obj[w + 0x9C:w + 0xA0] = d(rng.choice((0, 4, 8, 0x20, 0x24, 0x28, 0x1000)))
     obj[w + 0x130:w + 0x134] = d(maybe(rng, 0.8, lambda: list_box_parent(rng, lay, st, guests)))
     obj[w + 0x274 + 0x1C:w + 0x274 + 0x20] = d(rng.randrange(1, 4))
@@ -530,7 +542,9 @@ def list_box(rng: random.Random, lay, st, edge: int | None, places: dict[str, in
     for k in range(3):
         obj[p + 0x74 + 4 * k:p + 0x78 + 4 * k] = d(font(rng, lay, st) if k == 0 else maybe(rng, 0.8, lambda: font(rng, lay, st)))
     b = scenario_list.constructed(rng, places)
-    scenario_list.nodes(rng, lay, st, places, [(i, rng.choice(LIST_NAMES), rng.randrange(1, 3)) for i in ids], b)
+    if rows is None:
+        rows = [(i, rng.choice(LIST_NAMES), rng.randrange(1, 3)) for i in ids]
+    scenario_list.nodes(rng, lay, st, places, rows, b)
     b[0x18:0x1C] = d(0)
     obj[p + 0xC0:p + 0xF0] = b
     obj[p + 0xF0:p + 0xF4] = d(rng.choice([-1] + list(range(n + 1))))
@@ -540,8 +554,7 @@ def list_box(rng: random.Random, lay, st, edge: int | None, places: dict[str, in
     obj[0x30:0x34] = d(rng.randrange(1, 5))
     obj[0x34:0x38] = d(rng.randrange(0, 12))
     obj[0x58:0x5C] = d(maybe(rng, 0.6, lambda: guests["cdecl1"]))
-    st.write(a, obj)
-    return a
+    return obj
 
 
 WINDOW_SIZE = 0x574

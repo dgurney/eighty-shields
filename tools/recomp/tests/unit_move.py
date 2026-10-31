@@ -122,7 +122,7 @@ import random
 import struct
 
 from . import city_queries, city_turn, templates, unit_commands, unit_queries
-from .harness import ESP0, Sparse
+from .harness import ESP0, SLOT_GOODS, Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -163,6 +163,8 @@ GAME_PLAYERS, GAME_FLAG_SCORE, GAME_FLAG_GOLD, GAME_514 = 0x68, 0x368, 0x36C, 0x
 PLAYER_SLOTS, PLAYER_TECH_LIKING, PLAYER_ERA, PLAYER_RESEARCH = 0x40, 0x54, 0xF4, 0xFC
 CIV_SIZE, CIV_NAMES, CIV_GROUP = 0x974, 0x14, 0x90C
 TECH_SIZE, TECH_ERA, TECH_PREREQS, TECH_FLAGS, TECHS = 0x74, 0x48, 0x58, 0x68, 8
+# The most resources a world names (city_queries' counts are below it).
+GOODS_MAX = 8
 GAME_TURN, GAME_CITIES, GAME_TRIBES, TRIBES = 0x54, 0x38, 0x70, 0x4C
 HUT_CITY = city_turn.DATA + 0x8C
 # The buildings' objects (tile.h's MapBuilding): id, place and owner, and
@@ -464,6 +466,18 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         civs.pack_into("<i", CIV_SIZE * k + CIV_GROUP, rng.randrange(5) if rng.random() < 0.95 else -1)
     civs.pack_into("<I", CIV_NAMES, lay.place(0x18, 0))
     w32(st, places["scenario_civilizations"], place(lay, st, civs))
+    # The scenario's resources, which a tile's resource names: their kinds
+    # and the techs that show them (none), which the AI's pillage and the
+    # tiles' visibility read; as many as the ids the world's tiles hold. Made
+    # without the generator and placed apart (SLOT_GOODS), so that the
+    # world's other draws and places stay as they were.
+    if "scenario_goods" in places:
+        goods = Sparse(city_turn.GOOD_SIZE * GOODS_MAX)
+        for g in range(GOODS_MAX):
+            goods.pack_into("<II", city_turn.GOOD_SIZE * g + city_turn.GOOD_TYPE, g % 3, 0)
+            goods.pack_into("<I", city_turn.GOOD_SIZE * g + city_turn.GOOD_TECH, M32)
+        st.write(SLOT_GOODS, goods)
+        w32(st, places["scenario_goods"], SLOT_GOODS)
     # The techs, whole, and which the players know.
     if "scenario_techs" in places:
         techs = Sparse(TECH_SIZE * TECHS)

@@ -214,6 +214,7 @@ inline constexpr uint32_t is_rgb565 = 0xb4;   // (): 1 where colours are RGB565,
 // and the lines call, all thiscall.
 namespace jgl_surface {
 inline constexpr uint32_t create = 0x04;      // (width, height, bits, flags, which jgl ignores): 0, or an error
+inline constexpr uint32_t lock = 0x10;        // (): the pixels, locked once more, or null for a surface without them
 inline constexpr uint32_t pixel8 = 0x14;      // (x, y): the pixel's address
 inline constexpr uint32_t bits8 = 0x18;       // (): the pixels, locked
 inline constexpr uint32_t pixel16 = 0x1c;     // (x, y), as pixel8

@@ -1,6 +1,7 @@
 #include "platform/vfs.h"
 
 #include "platform/cp1252.h"
+#include "platform/path.h"
 #include "rc/runtime.h"
 
 #include <algorithm>
@@ -45,50 +46,12 @@ void init(const fs::path& install_root, std::string_view guest_cwd) {
 }
 
 std::string absolute(std::string_view in) {
-	std::string p(in);
-	std::replace(p.begin(), p.end(), '/', '\\');
 	std::string cwd;
 	{
 		std::lock_guard lk(g_lock);
 		cwd = g_cwd;
 	}
-	std::string drive;
-	std::string rest;
-	if (p.size() >= 2 && p[1] == ':') {
-		drive = std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(p[0])))) + ":";
-		rest = p.substr(2);
-		if (rest.empty() || rest[0] != '\\') {
-			// Drive-relative: only meaningful for the current drive.
-			if (cwd.compare(0, 2, drive) == 0) rest = cwd.substr(2) + "\\" + rest;
-			else rest = "\\" + rest;
-		}
-	} else if (!p.empty() && p[0] == '\\') {
-		drive = cwd.substr(0, 2);
-		rest = p;
-	} else {
-		drive = cwd.substr(0, 2);
-		rest = cwd.substr(2) + "\\" + p;
-	}
-	std::vector<std::string> parts;
-	size_t i = 0;
-	while (i <= rest.size()) {
-		size_t j = rest.find('\\', i);
-		if (j == std::string::npos) j = rest.size();
-		std::string comp = rest.substr(i, j - i);
-		// Windows ignores trailing dots and spaces in components.
-		while (!comp.empty() && comp != "." && comp != ".." && (comp.back() == '.' || comp.back() == ' ')) comp.pop_back();
-		if (comp.empty() || comp == ".") {
-		} else if (comp == "..") {
-			if (!parts.empty()) parts.pop_back();
-		} else {
-			parts.push_back(comp);
-		}
-		i = j + 1;
-	}
-	std::string out = drive;
-	for (auto& c : parts) out += "\\" + c;
-	if (parts.empty()) out += "\\";
-	return out;
+	return path::absolute(in, cwd);
 }
 
 namespace {

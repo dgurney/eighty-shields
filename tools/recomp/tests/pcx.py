@@ -295,9 +295,11 @@ def stubs(release: str) -> dict:
     are left as they are. Steam's surface_lock16 is the original's code but
     for its tail jump through the jgl surface's vtable, which the tester
     cannot copy, here a call."""
-    from .gen_overrides import Guest
+    from .gen_overrides import GAME_STUBS, Guest
+    # The table's destructor is the popups' destructors' part too, which every
+    # test shares (gen_overrides.POPUP_PARTS).
     out = {"table_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
-           "table_destruct": Guest(0, ("ret",), this=True, game=True),
+           "table_destruct": GAME_STUBS["table_destruct"],
            "surface_reset_links": Guest(0, ("ret",), this=True, game=True),
            "surface_reset_dropdowns": Guest(0, ("ret",), this=True, game=True)}
     if release == "steam":

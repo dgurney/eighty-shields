@@ -644,7 +644,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   and folder, and the dialog's answer, cancelled, a path or a name
   (`file_dialog.py`; GetSaveFileNameA and GetOpenFileNameA, and the
   tester's definition of the platform's dialog, `platform/dialog.cpp`,
-  give it),
+  give it), the file browser, open or as the Save and Load screens open
+  it, with its window, text field and list box of the world's names, and
+  the folders it moves to (`file_browser.py`; the stubs keep the original's
+  current directory where the hand-written browser keeps its folder:
+  GetCurrentDirectoryA gives it, SetCurrentDirectoryA resolves a path from
+  it and sets it, and the tester's definitions of the platform's file
+  functions take a path in it by its name in it),
   doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
@@ -860,7 +866,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   the popup (`POPUP_ARGUMENT` plus it), which the depths leave alone, so
   that a pointer to the wrong member of a popup on the stack fails (as the
   debug key's choices once were, 8 bytes off). The anchor is each side's
-  own popup's address, which memory does not compare. The calls through
+  own popup's address, which memory does not compare. The releases'
+  compilers inline a popup's destructor and its text's setters to
+  different depths, so the stubs of the destructor and its parts are not
+  logged and take no result, `popup_construct`'s stub gives the popup a
+  vtable whose slot 0x170 (the text's) is the `popup_text` callback, which
+  the stubs of `popup_set_text_key` and `popup_form_set_text` call too, and
+  it makes the arena of the popup's name lists the object arena of the
+  moment, which their destruction gives back (`gen_overrides.POPUP_PARTS`). The calls through
   pointers that the stubbed functions reach are mostly virtual methods,
   whose slots give no useful bound (slot 0x18 holds 124 methods), and the
   callbacks stand for such code; the stack audit's runs reached none

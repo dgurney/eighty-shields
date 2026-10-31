@@ -1,0 +1,139 @@
+// The file browser (docs/re/interface.md, "The file browser"): jackal's
+// window of a folder's files and folders, with a text field and OK and
+// Cancel buttons, which the Save and Load screens show unless conquests.ini
+// has WindowsFileBox (docs/re/exe-os.md, 3.5). The original moves between
+// folders by changing the process's current directory, and sets it back as
+// it closes; this one keeps the folder it shows in the object, and never
+// changes the process's (#169).
+#pragma once
+
+#include "civ3/native.h"
+#include "civ3/ui/list_box.h"
+#include "civ3/ui/text_field.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+// The browser (constructor Steam 0x0064b8d0), 0x34bc
+// bytes, of the window (the file window's form) that it is drawn in.
+struct FileBrowserLayout {
+	uint32_t vtable;                   // 0x000, its slot 0 the destructor
+	uint32_t flags;                    // 0x004, FileBrowser::Flag, from its making (Steam 0x0064bb20)
+	uint8_t pad0[0x034 - 0x008];
+	// The folder it shows while it is open: the process's current
+	// directory in the original, which its own copy of it here (scratch,
+	// the folder before its last move) is not needed for. As it closes it
+	// is the folder it was opened in again.
+	char folder[0x104];                // 0x034
+	// The folder it was opened in: the game's (the process's current
+	// directory, platform::vfs::kGameFolder), which the popups' script,
+	// jackal.txt, is read from.
+	char opened_in[0x104];             // 0x138
+	// What it was closed with: the file's path, and its name alone.
+	char path[0x104];                  // 0x23c
+	char name[0x104];                  // 0x340
+	// The file it opens on: a name in start_folder (set with the folder by
+	// Steam 0x0064c740), the first extension added where it has none.
+	char file[0x104];                  // 0x444
+	// The extensions it shows (Steam 0x0064c690), with their dots, up to
+	// four of up to four characters; all files without one.
+	int32_t extension_count;           // 0x548
+	char extensions[0x14];             // 0x54c, of FileBrowser::extension_size bytes each
+	uint8_t pad1[0x565 - 0x560];
+	// The folder it opens in (Steam 0x0064c880): "." from its constructor,
+	// and the one it was in as it closed without being cancelled.
+	char start_folder[0x104];          // 0x565
+	uint8_t pad2[0x66c - 0x669];
+	int32_t state;                     // 0x66c, FileBrowser::State
+	uint32_t window;                   // 0x670, the form it is drawn in, a Window; null before it is made
+	// The places of its list box and text field [guess] (0x674), its OK
+	// and Cancel buttons (0x694, 0xd68) and its text field (0x143c).
+	uint8_t pad3[0x2de0 - 0x674];
+	embed<ListBox> list;               // 0x2de0
+	uint32_t hwnd;                     // 0x34b8, an invisible LISTBOX window that nothing uses
+};
+static_assert(offsetof(FileBrowserLayout, flags) == 0x004);
+static_assert(offsetof(FileBrowserLayout, folder) == 0x034);
+static_assert(offsetof(FileBrowserLayout, opened_in) == 0x138);
+static_assert(offsetof(FileBrowserLayout, path) == 0x23c);
+static_assert(offsetof(FileBrowserLayout, name) == 0x340);
+static_assert(offsetof(FileBrowserLayout, file) == 0x444);
+static_assert(offsetof(FileBrowserLayout, extension_count) == 0x548);
+static_assert(offsetof(FileBrowserLayout, extensions) == 0x54c);
+static_assert(offsetof(FileBrowserLayout, start_folder) == 0x565);
+static_assert(offsetof(FileBrowserLayout, state) == 0x66c);
+static_assert(offsetof(FileBrowserLayout, window) == 0x670);
+static_assert(offsetof(FileBrowserLayout, list) == 0x2de0);
+static_assert(offsetof(FileBrowserLayout, hwnd) == 0x34b8);
+static_assert(sizeof(FileBrowserLayout) == 0x34bc);
+
+struct FileBrowser : View<FileBrowser, FileBrowserLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, flags, folder, opened_in, path, name, file, extension_count, extensions, start_folder,
+	            state, window, list, hwnd)
+
+	static constexpr uint32_t field_at = 0x143c, extension_size = 5;
+
+	enum Flag : uint32_t {
+		own_icons = 0x1,               // its icons read from jackal.pcx as it is made
+		files_only = 0x4,              // no folders shown, nor moved to
+	};
+	// `state`: what it was opened for, or that it was cancelled.
+	enum State : int32_t {
+		saving = 100,
+		loading = 200,
+		cancelled = 300,
+	};
+	// The ids of the controls whose clicks its window passes on
+	// (file_browser_clicked).
+	enum Control : int32_t {
+		ok = -1,
+		cancel = -2,
+		up = 3,                        // the folder above [guess: Backspace's]
+	};
+
+	TextField field() const { return {mem, addr + field_at}; }
+	uint32_t extension(int32_t k) const { return addr + offsetof(FileBrowserLayout, extensions) + extension_size * k; }
+};
+
+namespace ui {
+
+// The browser run to save (Steam 0x0064c160) or to load (0x0064c420) a
+// file: opened in the game's folder, it lists its start folder and selects
+// its file (to save, a file that is not there is put in its text field
+// instead), and runs its window's modal loop. Then, where it was not
+// cancelled, its start folder is the one it was in. The file's path, or
+// none where it was cancelled or has no window.
+gaddr<char> file_browser_save(rc::Cpu& c, FileBrowser self);
+gaddr<char> file_browser_load(rc::Cpu& c, FileBrowser self);
+
+// The browser moved to `folder` (from the one it shows, as Windows resolves
+// a path from the current directory) and its folders and files listed in
+// its list box (Steam 0x0064c9a0): the folders first, ".." among them where
+// there is a folder above (also in its text field), each sorted without
+// case, and the files with its extensions. Where `folder` is not one, the
+// folder it was in is listed anew. 1 where it moved, 0 where it did not or
+// none is given, and 1 where its list box cannot be set up.
+int32_t file_browser_list(rc::Cpu& c, FileBrowser self, gaddr<const char> folder);
+
+// The browser's OK (Steam 0x0064cef0): the name in its text field, or the
+// row chosen in its list box, is a folder to move to or a file (its
+// extensions tried where it has none). A file closes the browser with its
+// path, unless it is not there to load, or is there to save but the player
+// keeps it, or has a character that a name cannot have, which a popup says
+// (the script jackal.txt); the focus goes back to the control that had it.
+void file_browser_accept(rc::Cpu& c, FileBrowser self);
+
+// A control of its window clicked (Steam 0x0064d900, FileBrowser::Control):
+// OK accepts, Cancel closes the browser cancelled, and up moves to the
+// folder above.
+void file_browser_clicked(rc::Cpu& c, FileBrowser self, int32_t id);
+
+} // namespace ui
+} // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_save, file_browser_save);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_load, file_browser_load);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_list, file_browser_list);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_accept, file_browser_accept);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_clicked, file_browser_clicked);

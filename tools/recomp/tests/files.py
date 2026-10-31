@@ -58,6 +58,14 @@ M32 = 0xFFFFFFFF
 # Where the stubs find the file system (the data region's first bytes are
 # the stubs' process state, gen_overrides.TLS and on).
 FS_PTR = DATA + 0x58
+# The current directory where CWD_MARK holds CWD_MAGIC (the file browser's
+# tests, file_browser.py): where it is, the browser's folder, which
+# GetCurrentDirectoryA gives and SetCurrentDirectoryA sets, and in which the
+# tester's definitions of the platform's file functions take a path by its
+# name in it, as the stubs take a relative name. Elsewhere it is the game's
+# folder (ini_file.GAME_FOLDER). The mark keeps the other tests, whose data
+# region holds random words there, as they were.
+CWD_PTR, CWD_MARK, CWD_MAGIC = DATA + 0xA4, DATA + 0xA8, 0x21445743
 
 NFILES, FILE_SIZE = 8, 0x40
 F_NAME, F_ATTR, F_SIZE, F_DATA, F_CAP, F_CTIME, F_ATIME, F_MTIME, F_TYPE, F_SIZE_HIGH = \
@@ -142,7 +150,7 @@ def header(last: int) -> str:
               "PROFILE_ENTRY": PROFILE_ENTRY,
               "ATTR_READONLY": ATTR_READONLY, "ATTR_DIRECTORY": ATTR_DIRECTORY, "ATTR_NORMAL": ATTR_NORMAL,
               "GENERIC_READ": GENERIC_READ, "GENERIC_WRITE": GENERIC_WRITE, "TYPE_DISK": TYPE_DISK,
-              "DIALOG_ANSWER": DATA + 0x88} | \
+              "DIALOG_ANSWER": DATA + 0x88, "CWD_PTR": CWD_PTR, "CWD_MARK": CWD_MARK, "CWD_MAGIC": CWD_MAGIC} | \
         {name.lower(): value for name, value in globals().items() if name.startswith("ERROR_")}
     return "// Written by tools/recomp/tests/files.py.\n#pragma once\n#include <cstdint>\n\nnamespace tester_files {\n" + \
         "".join(f"inline constexpr uint32_t {k} = {v:#x};\n" for k, v in consts.items()) + "}\n"
@@ -501,8 +509,8 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "jne 20b", "mov esi, eax", "jmp 20b",
         "21:", *name_length("29f"), *free_handle(), "test eax, eax", "jnz 22f",
         f"mov ecx, {ERROR_TOO_MANY_OPEN_FILES}", "jmp 29f",
-        "22:", "mov ebx, eax", "push ecx", "push edi", f"lea edi, [ebx+{H_PATTERN}]", f"mov ecx, {NAME_MAX}",
-        "rep movsb", "pop edi", f"mov dword ptr [ebx+{H_KIND}], 2", f"mov dword ptr [ebx+{H_NEXT}], 0",
+        "22:", "mov ebx, eax", "push ecx", "push edi", f"lea edi, [ebx+{H_PATTERN}]", *copy_name(),
+        "pop edi", f"mov dword ptr [ebx+{H_KIND}], 2", f"mov dword ptr [ebx+{H_NEXT}], 0",
         *find_match(),
         "61:", "pop ecx", f"mov dword ptr [ebx+{H_KIND}], 0", f"mov ecx, {ERROR_FILE_NOT_FOUND}", "jmp 29f",
         "60:", "pop ecx", f"lea eax, [ecx+{HANDLE_BASE:#x}]", err("0"), "jmp 28f",
