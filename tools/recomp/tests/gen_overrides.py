@@ -650,6 +650,8 @@ WIDE_KINDS |= {"tile-info"}
 # The map's renderer (0x3eb4 bytes), the cities' boxes' main screen and the
 # animator (map_view.py).
 WIDE_KINDS |= {"map-renderer", "art-renderer", "city-hud", "animator"}
+# The front end's screens and the Civilopedia (front_end.py).
+WIDE_KINDS |= {"world-setup", "player-setup", "civilopedia"}
 # The city screen, a form of 0x99e0 bytes (city_screen.py).
 WIDE_KINDS |= {"city-form"}
 # An advisor's screen, of 0x28e00 bytes (advisors.py).
@@ -658,7 +660,7 @@ WIDE_KINDS |= {"advisor-form"}
 WIDE_KINDS |= {"diplomacy-form"}
 # The bombards' worlds, with the text labels' table of a bombard's messages.
 WIDE_KINDS |= set(bombard.FIRST)
-WIDE_ROOM = 0x40000
+WIDE_ROOM = 0x80000
 # The tests with the most states that crash the original, and why
 # (README.md, "Reachable states"; report.UNCOMPARED counts them): kinds of
 # states that the game does not reach, which no one has yet made reachable.
@@ -1095,7 +1097,9 @@ POPUP_SPAN, POPUP_ARGUMENT = 0x26C0, 0x57AD0000
 # in the tester, whose civ3::entries has them (copy_entries): both sides
 # keep the same pointers, and call the original callbacks' copies, whose
 # hand-written functions have their own tests.
-BY_GAME_ENTRY = ("dcl_read_file", "dcl_write_file")
+# And the Civilopedia's order of its entries, which its reading gives qsort
+# (recompiled: its copy is the one both sides call).
+BY_GAME_ENTRY = ("dcl_read_file", "dcl_write_file", "civilopedia_compare")
 # A table of the functions whose game entries the code under test passes for
 # others to call (an array's constructor and destructor): (game entry, its
 # copy) pairs and a zero, or 0 for none. The array iterators' stubs call the
@@ -1511,7 +1515,9 @@ TEST_IMPORT_STUBS |= {test: {name: Guest(nargs, body, recorded=False)
                       for test in ("trade_advisor_show", "science_advisor_show", "culture_advisor_show",
                                    "domestic_advisor_show", "military_advisor_show", "foreign_advisor_show",
                                    "advisor_advice", "advisor_quip", "foreign_advisor_word",
-                                   "diplomacy_form_print_ai_message")}
+                                   "diplomacy_form_print_ai_message", "game_start", "civilopedia_read",
+                                   "civilopedia_show", "world_setup_load_art", "player_setup_load_art",
+                                   "title_load_art")}
 # The campaigns' record's tests (hall_of_fame.py) list a folder with
 # FindFirstFileA's wildcards, as the platform's directory search does, and
 # find files along the search path, as the platform's attributes tell the
@@ -1581,6 +1587,9 @@ CALLBACKS = {
     # A slot that mostly succeeds (ui.py's popup-show, its slot 0x184,
     # whose error ends the showing): 0, but the queue's value when its
     # three low bits are 0.
+    # A jgl object's new surface that fails, so that the pictures a test
+    # reads leave their surfaces without one.
+    "thiscall2_null": Guest(2, ("xor eax, eax", "ret 8"), this=True),
     "thiscall0_ok": Guest(0, RESULT + ("test al, 7", "jz 5f", "xor eax, eax", "5:", "ret"), this=True),
     # A context menu's modal loop (ui.py's context-menu, its slot 0x110):
     # the item it chooses, -1 to 6, from the queue.
@@ -2048,7 +2057,8 @@ GAME_STUBS = {
                                             f"mov eax, dword ptr [{NEAREST_CITY:#x}]", "5:", "ret"), game=True),
     "mp_send_battle": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "mp_send_defensive_bombard": Guest(2, RESULT + ("ret 8",), this=True, game=True),
-    "surface_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # A surface without a jgl surface yet, as the constructor leaves it.
+    "surface_construct": Guest(0, ("mov dword ptr [ecx+4], 0",) + RESULT + ("ret",), this=True, game=True),
     "surface_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
     # A defender's leaving of its group in a battle's set-up, which works on
     # its escorters' vector and the other units.
@@ -3529,7 +3539,71 @@ UI_STUBS = [(0x00625040, 0x0060AD90, "control_construct", 0, True),
             (0x004D04A0, 0x004C8880, "leader_art_set_speed", 1, True),
             (0x005180E0, 0x0050DF80, "diplomacy_form_choose_player", 1, True),
             (0x0046C070, 0x00469880, "mp_pump", 0, True),
-            (0x00475360, 0x004726A0, "mp_send_audience", 2, True)]
+            (0x00475360, 0x004726A0, "mp_send_audience", 2, True),
+            # The front end's (civ3/ui/front_end.cpp): the main menu's screen,
+            # music and the screens it resets, the preferences, the sound,
+            # the scenarios' and saves' loads, the conquests, the credits,
+            # the network game's setup, session and lobby, and the new game
+            # and world setup screens' runs.
+            (0x0055A370, 0x0054F370, "main_menu_choose", 0, False),
+            (0x00592E10, 0x00585BC0, "prefs_read_setup", 1, False),
+            (0x006116D0, 0x005FD6B0, "surface_draw_text_at", 5, True),
+            (0x00611E60, 0x005FDA00, "surface_draw_text_lines", 5, True),
+            (0x005EC280, 0x005DCD50, "world_setup_run", 2, True),
+            (0x005EC4A0, 0x005DCF70, "world_setup_load_art", 2, True),
+            (0x005ECEE0, 0x005DD980, "world_setup_release_art", 0, True),
+            (0x005EBE40, 0x005DC910, "world_setup_construct", 0, True),
+            (0x005EBFF0, 0x005DCAC0, "world_setup_destruct", 0, True),
+            (0x005590C0, 0x0054E140, "game_set_up", 1, False),
+            (0x006186D0, 0x006021E0, "window_set_rect", 6, True),
+            (0x0064E910, 0x0062B750, "font_text_width", 1, True),
+            (0x00647770, 0x006238B0, "text_field_create", 6, True),
+            (0x0064B220, 0x00625F40, "text_field_set_limit", 1, True),
+            (0x00554940, 0x00549D10, "popup_load_art", 0, False),
+            (0x00646380, 0x006219A0, "combo_set_topbar", 1, False),
+            (0x00646440, 0x006219F0, "combo_set_buttons", 1, False),
+            (0x0058FC30, 0x00582E50, "player_setup_list_civs", 1, True),
+            (0x0058FD60, 0x00582F80, "player_setup_fill_lists", 0, True),
+            (0x00592940, 0x00585710, "player_setup_make_civ_list", 0, True),
+            (0x00592A10, 0x005857E0, "player_setup_count_civs", 0, True),
+            (0x00592B00, 0x005858D0, "player_setup_read_rules", 0, True),
+            (0x004D4FB0, 0x004CCF10, "civilopedia_show", 0, True),
+            (0x004D14F0, 0x004C98A0, "civilopedia_clear", 0, True),
+            (0x004D5B20, 0x004CDA00, "civilopedia_entry_set_up", 0, True),
+            (0x004DE430, 0x004D5C30, "civilopedia_section_construct", 4, True),
+            (0x004D88C0, 0x004D04E0, "civilopedia_building_construct", 1, True),
+            (0x004D6960, 0x004CE710, "civilopedia_good_construct", 1, True),
+            (0x004DC320, 0x004D3C00, "civilopedia_worker_job_construct", 2, True),
+            (0x004DADF0, 0x004D2800, "civilopedia_terrain_construct", 2, True),
+            (0x0060A020, 0x005F9300, "sound_mixer_set_volume", 2, True),
+            (0x005988F0, 0x0058B2E0, "replay_clear", 0, True),
+            (0x005A1910, 0x005940F0, "scenario_set_up", 0, True),
+            (0x0055A550, 0x0054F540, "main_menu_music", 0, False),
+            (0x00529240, 0x0051F250, "main_menu_reset_window_a", 0, True),
+            (0x005BE900, 0x005B0010, "main_menu_reset_resources", 0, True),
+            (0x00583530, 0x00576670, "main_menu_reset_window_b", 0, True),
+            (0x00540020, 0x00535A30, "main_menu_reset_foreign_advice", 0, True),
+            (0x00505740, 0x004FBDB0, "main_menu_reset_culture", 0, True),
+            (0x005BF3E0, 0x005B0B00, "main_menu_reset_tutorial", 1, True),
+            (0x005A8D40, 0x0059B200, "scenario_load_default", 1, True),
+            (0x005599F0, 0x0054EA40, "main_menu_new_game", 1, False),
+            (0x004B1850, 0x004AAA40, "campaign_chosen", 0, True),
+            (0x004E8EC0, 0x004E0520, "main_screen_hall_of_fame", 0, True),
+            (0x00502170, 0x004F8A00, "credits_run", 0, True),
+            (0x0060B350, 0x005F9C50, "sound_open_device", 1, False),
+            (0x00541B70, 0x00537540, "sound_set_up", 0, True),
+            (0x004892B0, 0x004848A0, "mp_game_type_reset", 1, True),
+            (0x0048A580, 0x004858F0, "mp_session_reset", 0, True),
+            (0x0048A4F0, 0x00485870, "mp_session_close", 0, True),
+            (0x0048B3B0, 0x00486710, "mp_session_run", 0, True),
+            (0x0046A3D0, 0x00467D20, "mp_reset_players", 0, True),
+            (0x0046AAB0, 0x00468330, "mp_reset", 0, True),
+            (0x0047E9E0, 0x0047B560, "mp_host_begin", 2, True),
+            (0x004A0340, 0x0049A920, "mp_set_names", 2, False),
+            (0x00482930, 0x0047F3E0, "mp_lobby_run", 0, True),
+            (0x00499010, 0x00494630, "mp_setup_screen", 2, False),
+            (0x0049C970, 0x00497DC0, "gamespy_connect", 1, True),
+            (0x0065A9F0, 0x00626EC0, "gamespy_qr_shutdown", 1, False)]
 for _steam, _gog, _name, _n, _this in UI_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
     _pops = 4 * _n if _this else 0
@@ -3548,6 +3622,21 @@ GAME_STUBS["advisors_evaluate"] = Guest(3, ("push edx", "mov edx, dword ptr [esp
                                         + ("mov dword ptr [edx], eax", "mov edx, dword ptr [esp+16]") + RESULT
                                         + ("mov dword ptr [edx], eax", "pop edx") + RESULT + ("ret 12",),
                                         this=True, game=True)
+# The front end's stubs whose flag is a byte that its callers push with
+# what they like above it: a new game's (world_setup_run's 2nd,
+# world_setup_load_art's), a new game's list (player_setup_list_civs) and a
+# LAN's (gamespy_connect), and the Civilopedia's remembering of a page (civilopedia_show_entry's 2nd).
+for _name, _at in (("world_setup_run", 1), ("world_setup_load_art", 1), ("player_setup_list_civs", 0),
+                   ("gamespy_connect", 0), ("civilopedia_show_entry", 1)):
+    GAME_STUBS[_name] = dataclasses.replace(GAME_STUBS[_name], bytes=(_at,))
+# The Civilopedia's entries' constructors: the entry, its vtable the
+# callbacks' (its 8 and 0x14 among them).
+for _name, _n in (("civilopedia_section_construct", 4), ("civilopedia_building_construct", 1),
+                  ("civilopedia_good_construct", 1), ("civilopedia_worker_job_construct", 2),
+                  ("civilopedia_terrain_construct", 2)):
+    GAME_STUBS[_name] = Guest(_n, ("mov dword ptr [ecx], offset 91f", "mov eax, ecx", f"ret {4 * _n}", "91:",
+                                   ".long C_thiscall0, C_thiscall0, C_thiscall0, C_thiscall0, C_thiscall0, C_thiscall0"),
+                              this=True, callbacks=("thiscall0",), game=True)
 # Whom the player meets: one of the first players, or none (-1).
 GAME_STUBS["diplomacy_form_choose_player"] = Guest(1, RESULT + ("and eax, 3", "dec eax", "ret 4"), this=True,
                                                    game=True)
@@ -6068,7 +6157,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     def pointed(fn) -> set[int]:
         return {ins.i.immediate32 for b in fn.blocks.values() for ins in b.insns
                 if ins.i.mnemonic == ix.Mnemonic.PUSH and ins.len == 5 and ins.i.op_kind(0) == ix.OpKind.IMMEDIATE32
-                and ins.i.immediate32 in pointers}
+                and (ins.i.immediate32 in pointers or ins.i.immediate32 in by_game_entry)}
     noreturn = {va for va, ov in by_entry.items() if ov.noreturn}
     # Each frame-less function's kept bytes, and where its frame ends: above
     # the arguments its ret pops is its callers' memory, which they read, a

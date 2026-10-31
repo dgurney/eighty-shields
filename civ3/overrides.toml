@@ -381,6 +381,36 @@ city_form = { steam = 0x0075ada0, gog = 0x00740a00 }
 city_form_open = { steam = 0x0075c76d, gog = 0x007423cd, size = 1 }
 zoom_to_city = { steam = 0x009e5cdc, gog = 0x009c34e4, size = 1 }
 civilopedia = { steam = 0x00a0adf0, gog = 0x009e85f0 }
+# Its art (civilopedia_show): the pictures of its eight backgrounds and of
+# their cover-ups (tables of pointers to their paths), the sections' bars
+# (17 paths of 0x40 bytes), the arrows, the description box and the
+# advances' boxes; the cover-ups' sprites, its scroll bars of the text and
+# the list, and what the list's takes at 0x5dc [guess].
+civilopedia_backgrounds = { steam = 0x00745940, gog = 0x00728948, size = 0x20 }
+civilopedia_cover_pictures = { steam = 0x00745960, gog = 0x00728968, size = 0x20 }
+civilopedia_bars = { steam = 0x0068777c, gog = 0x0066a678, size = 0x440 }
+str_civilopedia_fwdback_arrows = { steam = 0x00745c6c, gog = 0x00728c74, size = 34 }
+str_civilopedia_description_box = { steam = 0x006a1e20, gog = 0x00684e30, size = 28 }
+str_civilopedia_advances = { steam = 0x00745c4c, gog = 0x00728c54, size = 29 }
+str_civilopedia_arrows = { steam = 0x00745c1c, gog = 0x00728c24, size = 47 }
+civilopedia_covers = { steam = 0x00a0ac90, gog = 0x009e8490, size = 0x160 }
+civilopedia_text_scroll = { steam = 0x00a116d8, gog = 0x009eeed8, size = 0x600 }
+civilopedia_list_scroll = { steam = 0x00a12a98, gog = 0x009f0298, size = 0x600 }
+unknown_00b617b0 = { steam = 0x00b617b0, gog = 0x00b3ef8c }
+# Its reading (civilopedia_read): the section of the concepts' keys, the
+# game's own text file, and the vtables of the entries it makes inline: a
+# concept's or a civilization's, the invalid one's, a tech's, a unit
+# type's and a government's.
+str_game_concepts_keys = { steam = 0x00745c00, gog = 0x00728c08, size = 19 }
+str_civilopedia_file = { steam = 0x00745be8, gog = 0x00728bf0, size = 21 }
+civilopedia_concept_vtable = { steam = 0x006880ec, gog = 0x0066afec, size = 0x18 }
+civilopedia_invalid_vtable = { steam = 0x006880d4, gog = 0x0066afd4, size = 0x18 }
+civilopedia_tech_vtable = { steam = 0x006880bc, gog = 0x0066afbc, size = 0x18 }
+civilopedia_unit_vtable = { steam = 0x006880a4, gog = 0x0066afa4, size = 0x18 }
+civilopedia_government_vtable = { steam = 0x0068808c, gog = 0x0066af8c, size = 0x18 }
+scenario_government_count = { steam = 0x009e65a8, gog = 0x009c3da8 }
+scenario_worker_job_count = { steam = 0x009e65c0, gog = 0x009c3dc0 }
+scenario_terrain_count = { steam = 0x009e65c4, gog = 0x009c3dc4 }
 popup_vtable = { steam = 0x0068345c, gog = 0x00666408, size = 0x174 }
 popup_part_vtable = { steam = 0x00683448, gog = 0x006663f0, size = 4 }
 spaceship_screen = { steam = 0x00cb36d8, gog = 0x00c90e80 }
@@ -1541,6 +1571,144 @@ prefs_format_key = { steam = 0x0074a134, gog = 0x0072d0d8, size = 13 }
 prefs_value = { steam = 0x00cd0034, gog = 0x00cad74c }
 # The strings "0" and "1", a written bit's (and the format's default).
 str_zero = { steam = 0x0069d5ac, gog = 0x0068059c, size = 2 }
+# The main menu (game_start): its preferences' keys and texts (the default
+# rules' choice, the volumes, Location, Mpquick, Net Name, NoSound), the
+# version (its numbers, "%d.%02d%c", Text\version.txt's REMARK, the text
+# and the line drawn, and " - "), the choice its screen leaves, the
+# scenario's choice of the default rules (three bytes [guess]), the
+# conquests' scenario's path [guess], the credits, the culture advisor's
+# state [guess], the sound's mixer and system and whether it opened, and
+# what it resets [guess].
+str_grand_choice = { steam = 0x00749410, gog = 0x0072c49c, size = 12 }
+str_sfx_volume = { steam = 0x00749374, gog = 0x0072c3f0, size = 11 }
+str_version_number = { steam = 0x00749404, gog = 0x0072c490, size = 10 }
+str_remark = { steam = 0x007493fc, gog = 0x0072c488, size = 7 }
+str_version_file = { steam = 0x007493e8, gog = 0x0072c474, size = 17 }
+str_choose_default = { steam = 0x007493d8, gog = 0x0072c464, size = 14 }
+str_mp_choose_gametype = { steam = 0x007493c4, gog = 0x0072c450, size = 19 }
+str_location = { steam = 0x006a1f74, gog = 0x00684f94, size = 9 }
+str_mp_quick = { steam = 0x007493bc, gog = 0x0072c448, size = 8 }
+str_mp_got_kicked = { steam = 0x006a2784, gog = 0x0072c438, size = 14 }
+str_mp_game_cancelled = { steam = 0x006a27d0, gog = 0x00685790, size = 18 }
+str_mp_game_full = { steam = 0x007493ac, gog = 0x0072c428, size = 13 }
+str_mp_bad_version = { steam = 0x0074939c, gog = 0x0072c418, size = 15 }
+str_no_sound = { steam = 0x00745930, gog = 0x00728938, size = 8 }
+str_net_name = { steam = 0x006a1ef0, gog = 0x00684f10, size = 9 }
+str_dash = { steam = 0x00749370, gog = 0x0072c3ec, size = 4 }
+version_major = { steam = 0x00689bb4, gog = 0x0066cac4 }
+version_minor = { steam = 0x00689bb8, gog = 0x0066cac8 }
+version_letter = { steam = 0x00689bbc, gog = 0x0066cacc, size = 1 }
+version_text = { steam = 0x00b64bdc, gog = 0x00b423c4, size = 0x20 }
+version_remark = { steam = 0x00b64bfc, gog = 0x00b423e8, size = 0x100 }
+version_line = { steam = 0x00b64cfc, gog = 0x00b424e8, size = 0x100 }
+main_menu_choice = { steam = 0x00749264, gog = 0x0072c2c8 }
+scenario_rules_choice = { steam = 0x009e5d24, gog = 0x009c3524, size = 3 }
+campaign_path = { steam = 0x009ddee0, gog = 0x009bb6e8 }
+credits = { steam = 0x00a4abf0, gog = 0x00a283f0 }
+culture_advisor_state = { steam = 0x00a4cff0, gog = 0x00a2a7f0 }
+sound_mixer = { steam = 0x00ccd3e0, gog = 0x00caab40 }
+sound_system = { steam = 0x00a7288e, gog = 0x00a5008e }
+sound_opened = { steam = 0x00b64e24, gog = 0x00b42610, size = 1 }
+unknown_0074cf90 = { steam = 0x0074cf90, gog = 0x007300d8 }
+unknown_00a74fac = { steam = 0x00a74fac, gog = 0x00a527b4, size = 1 }
+unknown_00a75189 = { steam = 0x00a75189, gog = 0x00a52991, size = 1 }
+unknown_00b64a00 = { steam = 0x00b64a00, gog = 0x00b421e8 }
+# Its network game: the session, the lobby, GameSpy's and its query
+# reporting's handle, the players' state, the lock it holds while it sets
+# up and whether it holds it [guess], the GUID it hosts with, a game being
+# joined [guess] (pending, directly, its name, address and type), the
+# session's address, name, its flag of a name and of joining, the hotseat
+# or e-mail game chosen, and the setup's slots (their count, names and
+# words, and Steam's ids and flags of a Steam game, Steam's alone).
+mp_session = { steam = 0x0093ea90, gog = 0x0091c3c8 }
+mp_lobby = { steam = 0x007e77e0, gog = 0x007cd440 }
+gamespy = { steam = 0x009b36c0, gog = 0x00990f90 }
+gamespy_qr = { steam = 0x009b36b8, gog = 0x00990f88 }
+mp_players_state = { steam = 0x007652d8, gog = 0x0074af34 }
+mp_lock = { steam = 0x009b2a60, gog = 0x00990370, size = 0x18 }
+mp_lock_held = { steam = 0x00b64e1f, gog = 0x00b4260b, size = 1 }
+mp_guid = { steam = 0x00749250, gog = 0x0072c2b4, size = 0x10 }
+mp_join_direct = { steam = 0x00b65150, gog = 0x00b42930, size = 1 }
+mp_join_pending = { steam = 0x00b65151, gog = 0x00b42931, size = 1 }
+mp_join_name = { steam = 0x00b64f44, gog = 0x00b42724, size = 0x104 }
+mp_join_address = { steam = 0x00b65048, gog = 0x00b42828, size = 0x104 }
+mp_join_type = { steam = 0x00b6514c, gog = 0x00b4292c }
+mp_session_address = { steam = 0x009b2cbc, gog = 0x009905cc, size = 0x104 }
+mp_session_name = { steam = 0x009b17e0, gog = 0x0098f0f0, size = 0x104 }
+mp_session_name_flag = { steam = 0x009b2a1c, gog = 0x0099032c }
+mp_session_joining = { steam = 0x0093f75e, gog = 0x0091d096, size = 1 }
+mp_hotseat_chosen = { steam = 0x00b64e1c, gog = 0x00b42608, size = 1 }
+mp_email_chosen = { steam = 0x00b64e1d, gog = 0x00b42609, size = 1 }
+mp_slot_count = { steam = 0x009e9cc8, gog = 0x009c74c8 }
+mp_slot_names = { steam = 0x009b2e10, gog = 0x00990720, size = 0x820 }
+mp_slot_words = { steam = 0x009b3630, gog = 0x00990f40, size = 0x40 }
+mp_steam_ids = { steam = 0x009b3670, size = 0x40 }
+mp_steam_join = { steam = 0x00b651b5, size = 1 }
+mp_steam_location = { steam = 0x00b651b6, size = 1 }
+# The world setup screen's pictures (art\worldsetup) and the letter its
+# seed's field is measured by ("W").
+str_world_setup_background = { steam = 0x0074c7f8, gog = 0x0072f7b4, size = 30 }
+str_world_setup_landmass_large = { steam = 0x0074c7d0, gog = 0x0072f78c, size = 38 }
+str_world_setup_landmass_small = { steam = 0x0074c7a8, gog = 0x0072f764, size = 38 }
+str_world_setup_landmass_lit = { steam = 0x0074c778, gog = 0x0072f734, size = 47 }
+str_world_setup_landmass_pressed = { steam = 0x0074c748, gog = 0x0072f704, size = 45 }
+str_world_setup_climate = { steam = 0x0074c72c, gog = 0x0072f6e8, size = 27 }
+str_world_setup_temperature = { steam = 0x0074c70c, gog = 0x0072f6c8, size = 31 }
+str_world_setup_age = { steam = 0x0074c6f4, gog = 0x0072f6b0, size = 23 }
+str_world_setup_lit = { steam = 0x0074c6cc, gog = 0x0072f688, size = 40 }
+str_world_setup_pressed = { steam = 0x0074c6a4, gog = 0x0072f660, size = 38 }
+str_widest_letter = { steam = 0x0074c6a0, gog = 0x0072f65c, size = 2 }
+# The interface's art that title_load_art reads: each picture's path, the
+# path it last read of it, and what it cuts or sets: the popups' and menus'
+# background (a surface), the hook that paints it [guess], the title's
+# background, buttons and their alpha, the OK and close buttons' table of
+# images for the popups, the check boxes' sprites and their table, the
+# controls' three styles and two tables of them, their sizes [guess], and
+# the combo boxes' top bar and buttons.
+str_popup_background = { steam = 0x007491b4, gog = 0x0072c21c, size = 31 }
+str_title_background = { steam = 0x00749190, gog = 0x0072c1f8, size = 34 }
+str_title_buttons = { steam = 0x0074916c, gog = 0x0072c1d4, size = 35 }
+str_title_alpha = { steam = 0x0074914c, gog = 0x0072c1b4, size = 30 }
+str_ok_close_states = { steam = 0x0074912c, gog = 0x0072c194, size = 29 }
+str_check_boxes = { steam = 0x00749114, gog = 0x0072c17c, size = 24 }
+str_combo_topbar = { steam = 0x007490f4, gog = 0x0072c15c, size = 32 }
+str_combo_buttons = { steam = 0x007490d0, gog = 0x0072c138, size = 33 }
+loaded_popup_background = { steam = 0x00b640bc, gog = 0x00b41880, size = 0x104 }
+loaded_title_background = { steam = 0x00b644cc, gog = 0x00b41ca0, size = 0x104 }
+loaded_title_buttons = { steam = 0x00b645d0, gog = 0x00b41da8, size = 0x104 }
+loaded_title_alpha = { steam = 0x00b646d4, gog = 0x00b41eb0, size = 0x104 }
+loaded_ok_close_states = { steam = 0x00b647d8, gog = 0x00b41fb8, size = 0x104 }
+loaded_check_boxes = { steam = 0x00b6307c, gog = 0x00b40800, size = 0x104 }
+loaded_combo_topbar = { steam = 0x00b63798, gog = 0x00b40f38, size = 0x104 }
+loaded_combo_buttons = { steam = 0x00b63694, gog = 0x00b40e30, size = 0x104 }
+popup_background_surface = { steam = 0x00b624d0, gog = 0x00b3fc48 }
+popup_background_hook = { steam = 0x00ccebf8, gog = 0x00cac324 }
+title_background_sprite = { steam = 0x00b61690, gog = 0x00b3ee84, size = 0x2c }
+title_button_sprites = { steam = 0x00b60a98, gog = 0x00b3e298, size = 0x84 }
+title_alpha_sprite = { steam = 0x00b60b1c, gog = 0x00b3e31c, size = 0x2c }
+popup_button_images = { steam = 0x00cd0830, gog = 0x00cadf34, size = 0x18 }
+check_box_sprites = { steam = 0x00b61058, gog = 0x00b3e858, size = 0x84 }
+check_box_images = { steam = 0x0074d1a8, gog = 0x0073040c, size = 0xc }
+control_styles = { steam = 0x00b62cf8, gog = 0x00b40470, size = 0x78 }
+control_style_table = { steam = 0x00cd07b8, gog = 0x00cadebc, size = 0xc }
+control_style_table2 = { steam = 0x00ccfcfc, gog = 0x00cad420, size = 0xc }
+control_metrics = { steam = 0x00b61c8c, gog = 0x00b3f404, size = 0x1c }
+unknown_0074cedc = { steam = 0x0074cedc, gog = 0x0072ff68 }
+# The player setup screen's pictures (art\playersetup), its leader's mood and speed
+# [guess], and the scenario's leaders (LEAD records, 0x6c bytes), their
+# count, its human leader [guess], its civilizations' count and its
+# setup's turn limit.
+str_player_setup_background = { steam = 0x0074a0b4, gog = 0x0072d058, size = 32 }
+str_player_setup_leader = { steam = 0x0074a094, gog = 0x0072d038, size = 30 }
+str_player_setup_custom_leader = { steam = 0x0074a06c, gog = 0x0072d010, size = 37 }
+player_setup_leader_mood = { steam = 0x0074a068, gog = 0x0072d00c }
+player_setup_leader_speed = { steam = 0x0074a064, gog = 0x0072d008 }
+scenario_leaders = { steam = 0x009e99dc, gog = 0x009c71dc }
+scenario_leader_count = { steam = 0x009e65ac, gog = 0x009c3dac }
+scenario_human_leader = { steam = 0x009e6574, gog = 0x009c3d74 }
+scenario_civilization_count = { steam = 0x009e65b4, gog = 0x009c3db4 }
+game_setup_has_turn_limit = { steam = 0x009e68f8, gog = 0x009c40f8 }
+game_setup_turn_limit = { steam = 0x009e6910, gog = 0x009c4110 }
 str_one = { steam = 0x006a27a4, gog = 0x0072d0e8, size = 2 }
 # The new-game setup (civ3/include/civ3/game/game.h), which follows the game
 # object, and its keys in conquests.ini, the strings from "Seafaring" to
@@ -1975,7 +2143,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
-            "QueryPerformanceCounter"]
+            "QueryPerformanceCounter", "DeleteCriticalSection", "lstrcpynA"]
 user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
           "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
@@ -5446,7 +5614,9 @@ recompiled = true
 [civilopedia_show_entry]
 steam = 0x004d3c60
 gog = 0x004cbc20
-recompiled = true
+args = ["ecx=civilopedia", "one-of:0xffffffff,0,1,2,3,5,7", "bool"]
+returns = "none"
+level = "native"
 
 [message_log_open]
 steam = 0x0055f930
@@ -7901,7 +8071,9 @@ recompiled = true
 [civilopedia_link]
 steam = 0x004d3be0
 gog = 0x004cbba0
-recompiled = true
+args = ["ecx=civilopedia", "one-of:0,1,2,7", "one-of:0,1,6,0xd,0x10"]
+returns = "eax"
+level = "native"
 
 # a popup's text parameter with a link [guess].
 [text_param_link]
@@ -8416,7 +8588,9 @@ recompiled = true
 [civilopedia_open]
 steam = 0x004d3e50
 gog = 0x004cbe10
-recompiled = true
+args = ["ecx=civilopedia", "pedia-key", "bool"]
+returns = "none"
+level = "native"
 
 # The diplomacy's queries (civ3/game/diplomacy.cpp, docs/re/diplomacy.md),
 # in a production phase's world with the players' diplomacy
@@ -10450,7 +10624,10 @@ recompiled = true
 [game_start]
 steam = 0x0055a5e0
 gog = 0x0054f5d0
-recompiled = true
+args = ["bool"]
+globals = { jgl = "object:thiscall0@0xb4", text_labels = "label-table", text_buffer = "text-buffer", script_file = "image:strings", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_version_file = "image", str_remark = "image", str_version_number = "image", str_dash = "image", mp_join_pending = "one-of:0,0,1", mp_join_direct = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", quit_game = "one-of:0,0,1", "new_game+4" = "one-of:0,8" }
+returns = "eax"
+level = "native"
 
 [main_screen_start_turns]
 steam = 0x004f4720
@@ -17143,4 +17320,380 @@ recompiled = true
 [diplomacy_form_idle]
 steam = 0x00525180
 gog = 0x0051b4e0
+recompiled = true
+
+# The Civilopedia opened (its art and window, docs/re/interface.md, "The
+# Civilopedia").
+[civilopedia_show]
+steam = 0x004d4fb0
+gog = 0x004ccf10
+stray = { steam = [0x004d5441] }
+args = ["ecx=civilopedia"]
+globals = { jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", civilopedia_backgrounds = "image", civilopedia_cover_pictures = "image", civilopedia_bars = "image", str_civilopedia_fwdback_arrows = "image", str_civilopedia_description_box = "image", str_civilopedia_advances = "image", str_civilopedia_arrows = "image", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_read]
+steam = 0x004d1590
+gog = 0x004c9930
+args = ["ecx=civilopedia", "pedia-file", "pedia-file", "one-of:1"]
+globals = { jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_game_concepts_keys = "image", str_civilopedia_file = "image", __lc_handle = "image", scenario_tech_count = "one-of:0,1,2", scenario_techs = "pedia-techs", scenario_building_count = "one-of:0,1,2", scenario_buildings = "pedia-buildings", scenario_good_count = "one-of:0,1,2", scenario_goods = "pedia-goods", scenario_unit_type_count = "one-of:0,1,2", scenario_unit_types = "pedia-units", scenario_worker_job_count = "one-of:0,1,2", scenario_worker_jobs = "pedia-jobs", scenario_terrain_count = "one-of:14", scenario_terrains = "pedia-terrains", scenario_government_count = "one-of:0,1,2", scenario_governments = "pedia-governments", scenario_civilization_count = "one-of:1", "civilopedia_concept_vtable+8" = "callback:thiscall0", "civilopedia_invalid_vtable+8" = "callback:thiscall0", "civilopedia_tech_vtable+8" = "callback:thiscall0", "civilopedia_unit_vtable+8" = "callback:thiscall0", "civilopedia_government_vtable+8" = "callback:thiscall0" }
+returns = "none"
+level = "native"
+
+# What it calls: its entries freed [guess], the constructors of a
+# section's head and of a building's, good's, worker job's and terrain's
+# entries, each entry's set-up [guess], and the order of the entries
+# (qsort's comparison).
+[civilopedia_clear]
+steam = 0x004d14f0
+gog = 0x004c98a0
+recompiled = true
+
+[civilopedia_section_construct]
+steam = 0x004de430
+gog = 0x004d5c30
+recompiled = true
+
+[civilopedia_building_construct]
+steam = 0x004d88c0
+gog = 0x004d04e0
+recompiled = true
+
+[civilopedia_good_construct]
+steam = 0x004d6960
+gog = 0x004ce710
+recompiled = true
+
+[civilopedia_worker_job_construct]
+steam = 0x004dc320
+gog = 0x004d3c00
+recompiled = true
+
+[civilopedia_terrain_construct]
+steam = 0x004dadf0
+gog = 0x004d2800
+recompiled = true
+
+[civilopedia_entry_set_up]
+steam = 0x004d5b20
+gog = 0x004cda00
+recompiled = true
+
+[civilopedia_compare]
+steam = 0x004d3810
+gog = 0x004cb810
+recompiled = true
+
+# A surface's second text style [guess] (as surface_set_style0's).
+[surface_set_style1]
+steam = 0x00611370
+gog = 0x005fd3f0
+recompiled = true
+
+# The front end (civ3/ui/front_end.cpp, docs/re/interface.md, "The front
+# end"): a new game from the main menu, the world setup screen's run, and
+# what they call: the screen's constructor and destructor, its art loaded
+# and released, and the C runtime's strtoul.
+[main_menu_new_game]
+steam = 0x005599f0
+gog = 0x0054ea40
+args = ["one-of:0,1,2,3"]
+globals = { scenario_unknown_84c = "one-of:0,1", "new_game+0x1b4" = "one-of:0,3,5" }
+returns = "al"
+level = "native"
+
+[world_setup_run]
+steam = 0x005ec280
+gog = 0x005dcd50
+args = ["ecx=world-setup", "buffer:0x34", "bool"]
+globals = { _pctype = "image:-2:0x202" }
+returns = "eax"
+level = "native"
+
+[world_setup_construct]
+steam = 0x005ebe40
+gog = 0x005dc910
+recompiled = true
+
+[world_setup_destruct]
+steam = 0x005ebff0
+gog = 0x005dcac0
+recompiled = true
+
+[world_setup_load_art]
+steam = 0x005ec4a0
+gog = 0x005dcf70
+args = ["ecx=world-setup", "buffer:0x34", "bool"]
+globals = { jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_world_setup_background = "image", str_world_setup_landmass_large = "image", str_world_setup_landmass_small = "image", str_world_setup_landmass_lit = "image", str_world_setup_landmass_pressed = "image", str_world_setup_climate = "image", str_world_setup_temperature = "image", str_world_setup_age = "image", str_world_setup_lit = "image", str_world_setup_pressed = "image", str_widest_letter = "image", str_zero = "image", "new_game+0x1b8" = "one-of:0,0,77" }
+returns = "none"
+level = "native"
+
+[world_setup_release_art]
+steam = 0x005ecee0
+gog = 0x005dd980
+recompiled = true
+
+[player_setup_load_art]
+steam = 0x0058e700
+gog = 0x005819d0
+args = ["ecx=player-setup", "bool"]
+globals = { jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_player_setup_background = "image", str_player_setup_leader = "image", str_player_setup_custom_leader = "image", str_civilopedia_description_box = "image", scenario_civilization_count = "one-of:0,3,8", scenario_leader_count = "one-of:0,0,1", scenario_human_leader = "one-of:0xffffffff,0" }
+returns = "none"
+level = "native"
+
+# What it calls [guess, from what they read]: the civilizations listed,
+# the screen's lists filled, the scenario's civilizations made and
+# counted, and its rules read.
+[player_setup_list_civs]
+steam = 0x0058fc30
+gog = 0x00582e50
+recompiled = true
+
+[player_setup_fill_lists]
+steam = 0x0058fd60
+gog = 0x00582f80
+recompiled = true
+
+[player_setup_make_civ_list]
+steam = 0x00592940
+gog = 0x00585710
+recompiled = true
+
+[player_setup_count_civs]
+steam = 0x00592a10
+gog = 0x005857e0
+recompiled = true
+
+[player_setup_read_rules]
+steam = 0x00592b00
+gog = 0x005858d0
+recompiled = true
+
+# What the main menu calls (game_start):
+# whether a conquest was chosen [guess].
+[campaign_chosen]
+steam = 0x004b1850
+gog = 0x004aaa40
+recompiled = true
+
+# the credits' screen run.
+[credits_run]
+steam = 0x00502170
+gog = 0x004f8a00
+recompiled = true
+
+# GameSpy reached, on a LAN or not [guess].
+[gamespy_connect]
+steam = 0x0049c970
+gog = 0x00497dc0
+recompiled = true
+
+# the main menu's screen run, its choice left in main_menu_choice.
+[main_menu_choose]
+steam = 0x0055a370
+gog = 0x0054f370
+recompiled = true
+
+# the menu's music made ready [guess].
+[main_menu_music]
+steam = 0x0055a550
+gog = 0x0054f540
+recompiled = true
+
+# the screens' state reset as a choice runs [guess].
+[main_menu_reset_culture]
+steam = 0x00505740
+gog = 0x004fbdb0
+recompiled = true
+
+[main_menu_reset_foreign_advice]
+steam = 0x00540020
+gog = 0x00535a30
+recompiled = true
+
+[main_menu_reset_resources]
+steam = 0x005be900
+gog = 0x005b0010
+recompiled = true
+
+[main_menu_reset_tutorial]
+steam = 0x005bf3e0
+gog = 0x005b0b00
+recompiled = true
+
+[main_menu_reset_window_a]
+steam = 0x00529240
+gog = 0x0051f250
+recompiled = true
+
+[main_menu_reset_window_b]
+steam = 0x00583530
+gog = 0x00576670
+recompiled = true
+
+# the main menu's choice 7 [guess: the hall of fame].
+[main_screen_hall_of_fame]
+steam = 0x004e8ec0
+gog = 0x004e0520
+recompiled = true
+
+# a network game's setup reset [guess]: its type, its session, its players and the network.
+[mp_game_type_reset]
+steam = 0x004892b0
+gog = 0x004848a0
+recompiled = true
+
+[mp_session_reset]
+steam = 0x0048a580
+gog = 0x004858f0
+recompiled = true
+
+[mp_session_close]
+steam = 0x0048a4f0
+gog = 0x00485870
+recompiled = true
+
+[mp_reset_players]
+steam = 0x0046a3d0
+gog = 0x00467d20
+recompiled = true
+
+[mp_reset]
+steam = 0x0046aab0
+gog = 0x00468330
+recompiled = true
+
+# the host started with the game's GUID [guess].
+[mp_host_begin]
+steam = 0x0047e9e0
+gog = 0x0047b560
+recompiled = true
+
+# the session run (0 left, 1 started, 2 to 5 kicked, cancelled, full, a bad version).
+[mp_session_run]
+steam = 0x0048b3b0
+gog = 0x00486710
+recompiled = true
+
+# the player's and the game's names set [guess].
+[mp_set_names]
+steam = 0x004a0340
+gog = 0x0049a920
+recompiled = true
+
+# the lobby run: the Internet (1), a LAN (3), else none.
+[mp_lobby_run]
+steam = 0x00482930
+gog = 0x0047f3e0
+recompiled = true
+
+# the network game's setup screen (the multiplayer issue's).
+[mp_setup_screen]
+steam = 0x00499010
+gog = 0x00494630
+recompiled = true
+
+# the scenario of the game's own rules loaded [guess]; not 0 where that fails.
+[scenario_load_default]
+steam = 0x005a8d40
+gog = 0x0059b200
+recompiled = true
+
+# the scenario object set up at the start [guess].
+[scenario_set_up]
+steam = 0x005a1910
+gog = 0x005940f0
+recompiled = true
+
+# a channel's volume (0 the music, 1 the effects).
+[sound_mixer_set_volume]
+steam = 0x0060a020
+gog = 0x005f9300
+recompiled = true
+
+# the sound device opened [guess].
+[sound_open_device]
+steam = 0x0060b350
+gog = 0x005f9c50
+recompiled = true
+
+[sound_set_up]
+steam = 0x00541b70
+gog = 0x00537540
+recompiled = true
+
+# a text drawn at a place [guess], of its length.
+[surface_draw_text_at]
+steam = 0x006116d0
+gog = 0x005fd6b0
+recompiled = true
+
+# a text drawn wrapped [guess]; it returns the y past it.
+[surface_draw_text_lines]
+steam = 0x00611e60
+gog = 0x005fda00
+recompiled = true
+
+[title_load_art]
+steam = 0x00555ea0
+gog = 0x0054b180
+globals = { jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_popup_background = "image", str_title_background = "image", str_title_buttons = "image", str_title_alpha = "image", str_ok_close_states = "image", str_check_boxes = "image", str_combo_topbar = "image", str_combo_buttons = "image" }
+returns = "none"
+level = "native"
+
+# What it calls: the popups' own art (Art\oldinterface.pcx,
+# popupborders.pcx, ProgressBar.pcx), the combo boxes' top bar and
+# buttons handed their sprites [guess], and the hook it sets.
+[popup_load_art]
+steam = 0x00554940
+gog = 0x00549d10
+recompiled = true
+
+[combo_set_topbar]
+steam = 0x00646380
+gog = 0x006219a0
+recompiled = true
+
+[combo_set_buttons]
+steam = 0x00646440
+gog = 0x006219f0
+recompiled = true
+
+[popup_paint_background]
+steam = 0x00555da0
+gog = 0x0054b090
+recompiled = true
+
+[strtoul]
+steam = 0x0066afc0
+gog = 0x0064c907
+recompiled = true
+
+[_ultoa]
+steam = 0x0066b060
+gog = 0x0064c9a7
+recompiled = true
+
+# What the world setup's art calls: a surface's rectangle filled with a
+# colour [guess], a font's width of a text, and a text field made and its
+# length limited [guess].
+[surface_fill]
+steam = 0x006154e0
+gog = 0x00600010
+recompiled = true
+
+[font_text_width]
+steam = 0x0064e910
+gog = 0x0062b750
+recompiled = true
+
+[text_field_create]
+steam = 0x00647770
+gog = 0x006238b0
+recompiled = true
+
+[text_field_set_limit]
+steam = 0x0064b220
+gog = 0x00625f40
 recompiled = true

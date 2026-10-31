@@ -153,7 +153,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import advisors, city_screen, diplomacy_screen, map_view, scenario_list
+from . import advisors, city_screen, diplomacy_screen, front_end, map_view, scenario_list
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -237,6 +237,10 @@ GUESTS |= advisors.GUESTS
 KINDS |= diplomacy_screen.KINDS
 ORDER += diplomacy_screen.ORDER
 GUESTS |= diplomacy_screen.GUESTS
+# And the front end's (front_end.py).
+KINDS |= front_end.KINDS
+ORDER += front_end.ORDER
+GUESTS |= front_end.GUESTS
 # The kinds whose lists the name lists' copies are in.
 COPYING = {"popup-texts", "name-list", "list-box", "list-box-base"}
 
@@ -834,6 +838,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return advisors.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in diplomacy_screen.KINDS:
         return diplomacy_screen.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in front_end.KINDS:
+        return front_end.value(rng, lay, st, base, edge, places, guests, ctx)
     if base == "main-screen":
         return main_screen(rng, lay, st, edge)
     if base == "main-screen-keys":

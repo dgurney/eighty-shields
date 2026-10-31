@@ -62,8 +62,8 @@ game holds; the others only show or play something.
 | 0x005ae65d, 0x005ae7e0, 0x005ae966, 0x005aeae9 | 0x005a078c, 0x005a0900, 0x005a0ab5, 0x005a0c2d | 0x005ade30 / 0x005a0050 | The same while placing the players (two of them for culturally linked starts) |
 | 0x0049233d | 0x0048e092 | 0x00492080 / 0x0048dde0 | The same for multiplayer slots |
 | 0x00591ca2 | 0x00584ba2 | 0x00591b50 / 0x00584a50 | A random one of a scenario's playable civilizations **[guess]** |
-| 0x00559b4e | 0x0054eb94 | 0x005599f0 / 0x0054ea40 | World size "random": `r % 5` |
-| 0x005ec3ac | 0x005dce7a | 0x005ec280 / 0x005dcd50 | The same in the world setup's OK handler |
+| 0x00559b4e | 0x0054eb94 | 0x005599f0 / 0x0054ea40 (`main_menu_new_game`) | World size "random": `r % 5` |
+| 0x005ec3ac | 0x005dce7a | 0x005ec280 / 0x005dcd50 (`world_setup_run`) | The same as the world setup screen closes |
 
 **During play** (12 sites):
 

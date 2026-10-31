@@ -1427,14 +1427,125 @@ advisor's word (0x108, 0x100 bytes each) and how many times each spoke
   turned over and kept below three quarters), its science (8) and the
   player's best unit (9), each a `DIPLOADVICE` section.
 
+## The front end
+
+The front end (`front_end.h`, `civ3/ui/front_end.cpp`) is the title screen,
+the main menu and the setup screens that a new game starts from.
+
+- `game_start` (0x0055a5e0 / 0x0054f5d0), the main menu, from the start
+  of the game: the volumes (`Main Volume`'s share of 127 times `Music
+  Volume`'s and `SFX Volume`'s, each truncated as `_ftol`), the version
+  (`%d.%02d%c` of three .rdata constants) and its remark (`REMARK` of
+  `text\version.txt`), the labels; then, until a game starts or the game
+  quits (`quit_game`): the title drawn (its background in the middle, the
+  version and remark at the bottom left, and labels 0xac0 to 0xacc, the
+  copyright, under it), and the choice: 2 (a quick start) where its
+  argument says so, 8 where a network game is being joined, else the
+  menu's (`main_menu_choose`, which leaves it in `main_menu_choice`; none
+  or 10 quits, 1). The choice becomes the setup's top menu, the screens'
+  state is reset, and the choice runs: a new game (0); the default rules
+  asked first where `GrandChoice` is 0xd5b (1, `CHOOSEDEFAULT`); a quick
+  start (2, the setup's seed cleared); a saved game (3); a scenario (4, 5);
+  the conquests (6, `campaign_screen_show`); the hall of fame **[guess]**
+  (7); a network game (8: its type asked, `MP_CHOOSE_GAMETYPE`, the
+  Internet or a LAN kept as `Location`, a hotseat game 3 and an e-mail
+  game 4; then the session, or the lobby and GameSpy, or a hotseat or
+  e-mail game's names, the player's `Net Name` and label 0x94, "'s_Game";
+  its messages `MP_GOT_KICKED`, `MP_GAME_CANCELLED`, `MP_GAME_FULL` and
+  `MP_BAD_VERSION`); and the credits (9). A choice that starts a game
+  leaves the menu (the music fading where the preferences' 8 has it). The
+  golden master's sessions run it once each. Steam's build keeps a
+  64-bit id per network slot and two flags of a game Steam started
+  **[guess]**, which GOG's has not (`game/mp_setup.h`); GOG's compiler
+  drops the calls of an empty function (0x004a2040) and folds a constant.
+- `main_menu_new_game` (0x005599f0 / 0x0054ea40): a new game of a mode (0
+  new, 1, 2 quick start, 3 scenario). Modes 0 and 1, and a scenario without
+  its world (the scenario's 0x84c), run the world setup screen, and again
+  each time the setup (`game_set_up`) is cancelled; the others clamp the
+  setup's settings into the map's world, a random world size (5) drawn
+  from `rand` (`docs/re/rand.md`). Newgame's quick start runs it once.
+- `world_setup_run` (0x005ec280 / 0x005dcd50): the world setup screen's
+  art, window and run, then its choices kept in the setup's settings
+  (conquests.ini's `World*`): the seed's text (10 bytes) and its number,
+  or a hash of a text with anything but zeroes (h * 33 + c); a random
+  world size drawn from `rand`; and each choice clamped into the world.
+- `world_setup_load_art` (0x005ec4a0 / 0x005dcf70): `art\worldsetup`'s
+  pictures (the background, by whose size the window is put in the middle
+  of the screen; the landmass and water's nine and their small buttons;
+  the climate's, temperature's and age's three), its fonts and surface,
+  its choices from the setup (a new game's from the last game's
+  `ActualWorld*`), its Continue and Back buttons (labels 0x280, 0x410) and
+  the seed's field after "Enter Seed: " (label 0x80c), 11 "W"s wide, its
+  colours by jgl's pixel format (0xb4).
+- `player_setup_load_art` (0x0058e700 / 0x005819d0): `art\playersetup`'s
+  pictures, the Civilopedia's description box's three, its fonts and
+  surfaces; its choices from the setup (the difficulty, the civilization,
+  random where it is none or not playable, the aggression, the rules but
+  0x20000, the turn limit and the victory conditions); its buttons
+  (Continue, Back, Description, Game Limits), a scenario's human leader
+  **[guess]** and turn limit, and the chosen leader animated.
+- `title_load_art` (0x00555ea0 / 0x0054b180), before the menu: each
+  picture whose resolved path differs from the one it last read: the
+  popups' and menus' background (a surface the popups take), the title's
+  background, buttons and their alpha, the OK and close buttons' states,
+  the check boxes', the popups' own art and the combo boxes' top bar and
+  buttons; and the controls' styles and sizes **[guess]**. The sessions
+  run it twice each.
+
+## The Civilopedia
+
+The Civilopedia (C3X's Civilopedia_Form; `civilopedia.h`,
+`civ3/ui/civilopedia.cpp`) is the global form `civilopedia`. Its entries
+(an array of pointers at 0x9178, their count at 0x9070) are of 0x12c to
+0x134 bytes: a vtable (8 sets it up, 0x14 leaves its page), a name (4)
+and key (0x44, 0x40 bytes each), its icons' two lines (0xc4, 0x84), its
+place (0x108), its kind (0x10c: 0 a concept, 4 a government, 6 a tech, 9
+a unit type, 0xc a civilization, 0xd to 0xf the game concepts' pages, 0x10
+the invalid entry), its record's index (0x110) and the record (0x12c).
+Each kind's table at 0x3618 (all past 0xd in 0xd's) gives a record's
+entry.
+
+- `civilopedia_read` (0x004d1590 / 0x004c9930), once a session (where the
+  two files, `Text\Civilopedia.txt`'s and the icons', are those read
+  before, nothing): the old entries freed, the concepts' keys
+  (`GAME_CONCEPTS_KEYS`), the kinds' tables made, then the entries: the
+  17 sections' heads (labels 0x598 to 0x5d8 and 0x6dc), the concepts (from
+  the game's own file where the scenario's has not their sections), the
+  techs, buildings, goods, unit types (those that are another's share its
+  entry), worker jobs and one more, terrains and those up to 17,
+  governments and civilizations but the barbarians; a record with an
+  empty key is the invalid entry ("INVALID", label 0x6c0). Its count is
+  worked out first and assumes the game's 14 terrains. Sorted
+  (`civilopedia_compare`), each kind's table filled, the icons
+  (`#ICON_<key>`) read, and each entry set up.
+- `civilopedia_show` (0x004d4fb0 / 0x004ccf10): its fonts, `art\civilopedia`'s
+  pictures (the pages' cover-ups into globals, eight backgrounds, the
+  sections' 17 bars, the arrows, the description box and the advances'
+  boxes), its window in the middle of the screen, its close, up, back
+  and next buttons and two scroll bars; then opened (sound 0x15) and run.
+- `civilopedia_show_entry` (0x004d3c60 / 0x004cbc20): the page shown left,
+  the entry made current (0 to the count, one past the last too, else
+  none), a game concept's page kept; a form not shown starts its history
+  and opens; one shown drops the history after its step where asked and
+  adds one, then turns the page (sound 0x1a but on its first) and redraws.
+- `civilopedia_open` (0x004d3e50 / 0x004cbe10, C3X's Civilopedia_open):
+  the entry whose key is the one given, or none.
+- `civilopedia_link` (0x004d3be0 / 0x004cbba0): a kind's record's entry,
+  from its table.
+
 ## Testing
 
 The `overrides` suite tests every function on both releases
 (`tools/recomp/tests/ui.py` makes the popups, menus, fonts, name lists, text
 fields, list boxes and windows, `map_view.py` the map's renderer,
 surfaces, the cities' boxes' screen and the animator, `city_screen.py`
-the city screen, `diplomacy_screen.py` the diplomacy screen and
-`advisors.py` the advisors' forms and words;
+the city screen, `diplomacy_screen.py` the diplomacy screen,
+`advisors.py` the advisors' forms and words, and `front_end.py` the setup
+screens and the Civilopedia;
 `gen_overrides.UI_STUBS` stubs what needs the rest of the process). The
 golden master's screen hashes (`tools/tests/golden.sh`, #240) check what the
-screens draw.
+screens draw. The Civilopedia's reading is tested by its early return
+(the same files read before): its whole reading needs the game's files
+and records, which a world of made-up records cannot stand for, and the
+shadow check compares no call of it, nor of the main menu's or the
+title's art, which call the host's files.
