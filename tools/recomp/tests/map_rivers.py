@@ -80,7 +80,7 @@ MAP_GUESTS = {0x60: "map_has_fresh_water_guest", 0x7C: "map_find_landmasses_slot
               0x88: "map_continent_count", 0x8C: "thiscall3"}
 MAP_COPIED = {0x30: "map_tile_xy", 0x34: "map_tile_unchecked", 0x70: "map_neighbor_index"}
 TILE_COPIED = {0x8C: "tile_is_water", 0xB8: "tile_get_landmass", 0x94: "tile_get_rivers", 0x60: "tile_has_river"}
-TILE_GUESTS = {0xC8: "tile_terrain_type", 0xC4: "tile_base_terrain", 0x11C: "thiscall0", 0x78: "tile_is_landmark",
+TILE_GUESTS = {0xC8: "tile_terrain_type", 0xC4: "tile_base_terrain", 0x11C: "tile_terrain_rule", 0x78: "tile_is_landmark",
                0xF4: "tile_add_rivers", 0xD0: "tile_clear_rivers", 0x128: "tile_set_terrain", 0xE0: "thiscall4"}
 COPIED = tuple(MAP_COPIED.values()) + tuple(TILE_COPIED.values())
 COPYING = ("river-map", "river-world")

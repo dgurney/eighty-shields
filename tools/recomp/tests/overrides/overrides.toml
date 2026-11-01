@@ -28,5 +28,5 @@ level = "faithful"
 [virtual_c8_is_10]
 steam = 0x005e9ae0
 gog = 0x005da570
-args = ["ecx=object:thiscall0@0xc8"]
+args = ["ecx=object:tile_nibble0@0xc8"]
 level = "faithful"

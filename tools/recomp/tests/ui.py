@@ -154,7 +154,7 @@ import random
 import struct
 
 from . import advisors, city_screen, diplomacy_screen, front_end, map_view, scenario_list
-from .harness import Sparse
+from .harness import DATA, Sparse
 
 M32 = 0xFFFFFFFF
 POPUP_SIZE = 0x2134
@@ -163,6 +163,9 @@ CHOICES = 0x1468
 # The text labels the label table has, as far as the bombard's message
 # (0xd88) and beyond.
 LABELS = 0x400
+# The mark of a state whose world sets the text buffer (text-buffer), in a
+# tester's dword of the data region.
+TEXT_BUFFER_MARK, TEXT_BUFFER_MAGIC = DATA + 0x120, 0x46554254
 # The engine's text buffer (text_buffer), its start at 8 and its size at 0x10.
 TEXT_BUFFER_SIZE = 0x24
 CHOICES_SIZE = 0x880
@@ -189,9 +192,9 @@ MENU_TEXTS = (b"Plain", b"&File", b"Save|Ctrl+S", b"a&&b", b"x& y", b"|after", b
 # hidden, no OK, its buttons hidden, not now, without its hook, and a mix.
 SHOW_FLAGS = (0, 0x8000, 0x40, 0x100, 0x10000, 0x80000, 0x4000, 0x400040, 0x1A00840)
 # Its vtable's slots that popup_show calls, with the callbacks' arguments.
-SHOW_SLOTS = {0x4: "thiscall1", 0x8: "thiscall0", 0x58: "thiscall0", 0x110: "thiscall3", 0x124: "thiscall0",
+SHOW_SLOTS = {0x4: "thiscall1", 0x8: "thiscall0", 0x58: "thiscall0", 0x110: "window_run", 0x124: "thiscall0",
               0x170: "thiscall0", 0x174: "thiscall0", 0x184: "thiscall0_ok", 0x18C: "thiscall0", 0x190: "thiscall0",
-              0x198: "thiscall3", 0x19C: "thiscall0"}
+              0x198: "thiscall3", 0x19C: "popup_can_show"}
 
 KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1, "context-menu": len(MENU_EDGES),
          "menu-text": len(MENU_TEXTS) + 1, "popup-show": len(SHOW_FLAGS), "ui-font": 1,
@@ -220,7 +223,7 @@ GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "main-gui": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None)),
           "tile-info": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("thiscall6", None)),
           "popup-show": (("thiscall0", None), ("thiscall0_ok", None), ("thiscall1", None), ("thiscall3", None),
-                         ("cdecl2", None))}
+                         ("cdecl2", None), ("popup_can_show", None))}
 # And the map's view's (map_view.py).
 KINDS |= map_view.KINDS
 ORDER += map_view.ORDER
@@ -241,6 +244,11 @@ GUESTS |= diplomacy_screen.GUESTS
 KINDS |= front_end.KINDS
 ORDER += front_end.ORDER
 GUESTS |= front_end.GUESTS
+# A jgl surface's width and height (its slots 0xd8 and 0xdc), which the
+# interface's surfaces read, in every world that has one.
+for _kind in GUESTS:
+    GUESTS[_kind] += (("surface_width", None), ("surface_height", None), ("surface_color_key", None),
+                      ("window_run", None), ("unit_count_2c", None))
 # The kinds whose lists the name lists' copies are in.
 COPYING = {"popup-texts", "name-list", "list-box", "list-box-base"}
 
@@ -289,7 +297,7 @@ def menu(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int]) 
     obj[0:4] = d(vtable_of(lay, st, {0x10: "thiscall0", 0x110: "menu_run"}, guests))
     surface = 0
     if rng.random() < 0.9:
-        sv = vtable_of(lay, st, {0xD8: "thiscall0", 0xDC: "thiscall0"}, guests)
+        sv = vtable_of(lay, st, {0xD8: "surface_width", 0xDC: "surface_height"}, guests)
         surface = lay.place(8, 0)
         st.write(surface, d(sv))
     obj[0x278:0x27C] = d(surface)
@@ -376,7 +384,7 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
         obj[at:at + 4] = d(vtable_of(lay, st, button_slots, guests))
         obj[at + 0x130:at + 0x134] = d(rng.choice((0, rng.getrandbits(32) | 1)))
     def jgl_surface() -> int:
-        sv = vtable_of(lay, st, {0xD8: "thiscall0", 0xDC: "thiscall0"}, guests)
+        sv = vtable_of(lay, st, {0xD8: "surface_width", 0xDC: "surface_height"}, guests)
         surface = lay.place(8, 0)
         st.write(surface, d(sv) + d(0))
         return surface if rng.random() < 0.9 else 0
@@ -385,7 +393,7 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
     obj[0x0A0:0x0A4] = d(rng.choice((0, 2, rng.getrandbits(32))))
     if rng.random() < 0.3:
         owner = lay.place(0x20, 0)
-        st.write(owner, d(vtable_of(lay, st, {0x110: "thiscall3"}, guests)))
+        st.write(owner, d(vtable_of(lay, st, {0x110: "window_run"}, guests)))
     else:
         owner = 0
     obj[0x590:0x594] = d(owner)
@@ -740,7 +748,7 @@ def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict
     # world has it) and its teleport by a pad (0x50), which an action
     # calls, callbacks.
     if unit:
-        st.write(unit, d(vtable_of(lay, st, {0x2C: "thiscall3", 0x50: "thiscall3"}, guests)))
+        st.write(unit, d(vtable_of(lay, st, {0x2C: "unit_count_2c", 0x50: "thiscall3"}, guests)))
     # The unit that a player's new unit's stub gives (city_turn.SPAWNED_UNIT,
     # an upgrade's or a rescued captive's): of a type of a units' world.
     rules = (ctx or {}).get("unit-rules")
@@ -820,7 +828,7 @@ def main_gui(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
     from . import unit_commands
     # The advisors (a global object, its vtable its first word), whose run
     # (slot 0x110) a button opens.
-    st.write(places["advisors"], d(vtable_of(lay, st, {0x110: "thiscall3"}, guests)))
+    st.write(places["advisors"], d(vtable_of(lay, st, {0x110: "window_run"}, guests)))
     a = lay.place(GUI_SIZE, 0)
     st.write(a, d(vtable_of(lay, st, {0x124: "thiscall0"}, guests)))
     for b in GUI_BUTTONS:
@@ -924,7 +932,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return a
     if base == "tile-info":
         a = lay.place(0xC74, 0)
-        st.write(a, d(vtable_of(lay, st, {0x4: "thiscall1", 0x110: "thiscall3"}, guests)))
+        st.write(a, d(vtable_of(lay, st, {0x4: "thiscall1", 0x110: "window_run"}, guests)))
         st.write(a + 0x5A0, d(vtable_of(lay, st, {0x4: "thiscall1", 0x8: "thiscall0"}, guests)))
         # The map's vtable, whose slot 0x28 the box asks [guess: whether the
         # map is zoomed out]: the map world leaves it random bytes.
@@ -953,6 +961,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         if not ctx or "text-labels" not in ctx:
             raise RuntimeError("a text-buffer global needs a label-table before it")
         start, size = ctx["text-labels"]
+        # Marked as a world's buffer, which text_buffer_check_ptr's stub
+        # checks labels against (gen_overrides.TEXT_BUFFER_MARK).
+        st.write(TEXT_BUFFER_MARK, d(TEXT_BUFFER_MAGIC))
         buf = Sparse(TEXT_BUFFER_SIZE)
         buf[8:12] = d(start)
         buf[0x10:0x14] = d(size)

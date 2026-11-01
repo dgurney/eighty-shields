@@ -71,7 +71,7 @@ GOOD_TAG, TERR_TAG = int.from_bytes(b"GOOD", "little"), int.from_bytes(b"TERR", 
 # The map's vtable's slots that the steps and checks call, and the guests or
 # copies there (the copies by overrides.toml's names, COPIED).
 MAP_SLOTS = 0x8C // 4 + 1
-MAP_GUESTS = {0x08: "map_site_value", 0x0C: "thiscall0", 0x44: "map_resource_site_slot", 0x48: "thiscall2",
+MAP_GUESTS = {0x08: "map_site_value", 0x0C: "thiscall0", 0x44: "map_resource_site_slot", 0x48: "map_hut_site_ok",
               0x84: "map_continent", 0x88: "map_continent_count", 0x8C: "map_site_record"}
 MAP_COPIED = {0x30: "map_tile_xy", 0x34: "map_tile_unchecked"}
 # A tile's slots: the copies of the game's methods (get_unit is dataio_size's

@@ -68,6 +68,7 @@ import types
 from dataclasses import dataclass, field
 
 from .. import registers
+from . import answers
 from . import files, flc, templates as T
 from .flc import hash_bytes, log_eax
 from .gen_funcs import copy_snippet, globals_init
@@ -298,7 +299,7 @@ def stubs(release: str) -> dict:
     from .gen_overrides import GAME_STUBS, Guest
     # The table's destructor is the popups' destructors' part too, which every
     # test shares (gen_overrides.POPUP_PARTS).
-    out = {"table_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
+    out = {"table_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True, returns=answers.this()),
            "table_destruct": GAME_STUBS["table_destruct"],
            "surface_reset_links": Guest(0, ("ret",), this=True, game=True),
            "surface_reset_dropdowns": Guest(0, ("ret",), this=True, game=True)}
@@ -306,7 +307,8 @@ def stubs(release: str) -> dict:
         out["palette_destruct"] = Guest(0, ("ret",), this=True, game=True)
         out["surface_lock16"] = Guest(0, ("mov ecx, dword ptr [ecx+4]", "test ecx, ecx", "jne 1f", "xor eax, eax",
                                           "ret", "1:", "mov eax, dword ptr [ecx]", "call dword ptr [eax+0x20]",
-                                          "ret"), this=True, game=True)
+                                          "ret"), this=True, game=True,
+                                    returns=answers.pointer("the jgl surface's pixels, or null", null=True))
     shared = flc.stubs(release)
     return out | {n: shared[n] for n in ("palette_construct", "palette_destruct", "palette_delete") if n in shared}
 

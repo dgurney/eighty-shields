@@ -73,7 +73,7 @@ KINDS = {"biq-count": len(COUNT_EDGES), "biq-length": len(LENGTH_EDGES), "biq-go
 # The getters of a civilization that an assignment calls: texts, which the
 # callback answers with the record itself, and the free techs.
 SOURCE_GUESTS = (("getter", 0x08), ("getter", 0x0C), ("getter", 0x10),
-                 ("getter", 0x14), ("getter", 0x18), ("thiscall1", 0x1C))
+                 ("getter", 0x14), ("getter", 0x18), ("civ_free_tech", 0x1C))
 # The deleting destructor of a government of an old array.
 GOVERNMENT_GUESTS = (("thiscall1", 0x00),)
 

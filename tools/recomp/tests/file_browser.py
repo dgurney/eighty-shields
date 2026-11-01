@@ -81,16 +81,16 @@ TEXTS = [b"", b"bench.SAV", b"bench", b"Auto", b"..", b"  a.sav ", b"zzz", b"x.t
          b"Other\\a.sav", b"noext", b"q;r", b"Other", b"d"]
 FILES = [b"", b"bench", b"bench.SAV", b"a.SAV", b"x.txt", b".SAV", b"noext", b"zzz"]
 EXTENSIONS_SEEN = [b".SAV", b".sav", b".txt", b".BIQ"]
-WINDOW_SLOTS = {0x8: "thiscall0", 0x100: "thiscall2", 0x104: "thiscall1", 0x110: "thiscall3", 0x114: "thiscall0",
+WINDOW_SLOTS = {0x8: "thiscall0", 0x100: "thiscall2", 0x104: "thiscall1", 0x110: "window_run", 0x114: "thiscall0",
                 0x130: "thiscall1"}
 
 KINDS = {"file-browser": 4, "file-browser-open": 4, "browser-folder": len(MOVES) + 1}
 ORDER = list(KINDS)
 WORLD = {"file-browser", "file-browser-open"}
 GUESTS = {"file-browser": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
-                           ("cdecl1", None)),
+                           ("cdecl1", None), ("surface_lock_bits", None), ("window_run", None)),
           "file-browser-open": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
-                                ("cdecl1", None))}
+                                ("cdecl1", None), ("surface_lock_bits", None), ("window_run", None))}
 
 
 def d(v: int) -> bytes:
@@ -183,7 +183,7 @@ def browser(rng: random.Random, lay, st, w: files.World | None, edge: int | None
 
     def jgl() -> int:
         j = lay.place(4, 0)
-        st.write(j, d(ui.vtable_of(lay, st, {0x10: "thiscall0", 0x24: "thiscall1"}, guests)))
+        st.write(j, d(ui.vtable_of(lay, st, {0x10: "surface_lock_bits", 0x24: "thiscall1"}, guests)))
         return j
     b[BOX_FORM_JGL:BOX_FORM_JGL + 4] = d(ui.maybe(rng, 0.5, jgl))
     b[WINDOW:WINDOW + 4] = d(0 if opening and edge == 0 else

@@ -254,11 +254,12 @@ PLAYER_UNIT_COUNT, PLAYER_TAX_RATE, PLAYER_DISBAND, PLAYER_CHOOSE_RESEARCH = 0x1
 # and the value of a deal's, tech_value (0x54), the maps' value (0x5c) and
 # 0xa4, by their arguments.
 PLAYER_TURN_SLOTS = {0x44: "thiscall1", 0x48: "thiscall0", 0x70: "thiscall0", 0x74: "thiscall2", 0x78: "thiscall1",
-                     0x84: "thiscall2", 0x88: "thiscall2", 0x98: "thiscall1", 0x9C: "thiscall0", 0xA8: "thiscall1",
-                     0x54: "thiscall3", 0x5C: "thiscall2", 0xA4: "thiscall2",
+                     0x84: "player_attitude", 0x88: "player_mood", 0x98: "player_relation_score",
+                     0x9C: "player_eight", 0xA8: "player_compare_races",
+                     0x54: "player_tech_value", 0x5C: "player_map_value", 0xA4: "thiscall2",
                      # and those that the AI's negotiations call (ai_diplomacy.cpp): whether a deal
                      # ends, negotiate_with, consider_trade and the alliances' peace.
-                     0x38: "thiscall3", 0x7C: "thiscall1", 0x94: "thiscall10", 0xA0: "thiscall1",
+                     0x38: "thiscall3", 0x7C: "thiscall1", 0x94: "player_consider_trade", 0xA0: "thiscall1",
                      # and roll_to_declare_war, which a spy caught calls (espionage_outcomes.cpp).
                      0x8C: "thiscall1",
                      # and the AI's slot 0x20, which a new tech calls where it allows a government.
@@ -355,7 +356,7 @@ FULL_UNIT_SIZE, UNIT_ID, UNIT_STATUS, UNIT_STATE, UNIT_AUTOMATED, UNIT_ESCORTEE 
 UNIT_UPGRADE_SLOT, UNIT_CLEAR_ORDERS_SLOT, FULL_UNIT_SLOTS = 0x44, 0x68, 0x70 // 4
 TYPE_STRATEGIES = 0x8C
 STRATEGY_CHOICES = (0, 1, 2, 3, 0x100, 0x400, 0x800, 0x20000, 0x101)
-CITY_REVIEW_SLOTS, CITY_UNIT_TYPE_SLOT = (0x1C, 0x24, 0x5C), 0x24
+CITY_UNIT_TYPE_SLOT = 0x24
 PLAYER_UNITS_BY_STRATEGY, PLAYER_CITY_COUNT, PLAYER_RESEARCH, PLAYER_SCIENCE_RATE = 0x108, 0x194, 0xFC, 0x1A8
 GAME_PREFERENCES, CONTINENT_SIZE, CONTINENT_TILES, CONTINENTS = 0x20, 0x28, 0x24, 13
 CIV_FULL_SLOTS, CIV_AGGRESSION, PLAYER_RACE = 9, 0x20, 0x20
@@ -442,6 +443,13 @@ GUESTS["phase-trader"] = GUESTS["phase-id"]
 GUESTS["trader-screen"] = GUESTS["phase-id"]
 GUESTS["phase-spy"] = GUESTS["phase-id"]
 GUESTS["phase-spy-player"] = GUESTS["phase-id"]
+# A civilization's has_trait and aggression, in every world.
+for _kind in GUESTS:
+    GUESTS[_kind] += (("civ_has_trait", None), ("civ_aggression", None))
+# And the player's slots that answer (PLAYER_TURN_SLOTS, best_government).
+for _kind in GUESTS:
+    GUESTS[_kind] += tuple((g, None) for g in sorted(set(PLAYER_TURN_SLOTS.values())) if not g.startswith("thiscall"))
+    GUESTS[_kind] += (("player_best_government", None), ("thiscall0_type", None), ("city_defenders_wanted", None))
 # The player's slots of two arguments (PLAYER_TURN_SLOTS), in every phase
 # world.
 for _kind in [k for k in GUESTS if k.startswith("phase-") or k == "trader-screen"]:
@@ -558,7 +566,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     q["world_sizes"] = place(lay, st, records(
         rng, WSIZES, WSIZE_SIZE, ((WSIZE_OPTIMAL, lambda i: rng.choice((0, 1, 4, 9, 16, 32))),)))
     w32(st, places["scenario_world_sizes"], q["world_sizes"])
-    q["civ_has_trait"] = guests["thiscall1"].entry
+    q["civ_has_trait"] = guests["civ_has_trait"].entry
     q["civ_free_tech"] = guests["player_choice_of_research"].entry if "player_choice_of_research" in guests else 0
     # Only the vtable of the one record is read: whether the civilization
     # has a trait (slot 0) and its free techs (slot 0x1c, which a player's
@@ -687,7 +695,7 @@ def player_vtable(rng: random.Random, lay, st, guests) -> int:
         words[slot // 4] = guests["thiscall0"].entry
     words[PLAYER_DISBAND // 4] = guests["player_unit_to_disband"].entry
     words[PLAYER_CHOOSE_RESEARCH // 4] = guests["player_choice_of_research"].entry
-    words[PLAYER_BEST_GOVERNMENT // 4] = guests["thiscall0"].entry
+    words[PLAYER_BEST_GOVERNMENT // 4] = guests["player_best_government"].entry
     # The slots that the start of its turn and the review of its units call.
     for slot, guest in PLAYER_TURN_SLOTS.items():
         words[slot // 4] = guests[guest].entry
@@ -971,8 +979,10 @@ def reviewer_world(rng: random.Random, lay, st, places: dict[str, int], guests, 
     if q.get("types_at"):
         for i in range(q["types"]):
             w32(st, q["types_at"] + TYPE_SIZE * i + TYPE_STRATEGIES, rng.choice(STRATEGY_CHOICES))
-    for slot in CITY_REVIEW_SLOTS:
-        w32(st, q["city_vtable"] + slot, guests["thiscall0"].entry)
+    # Its best attacker (a type of the world's first three, or none) and the
+    # defenders it wants (city.h's slots 0x1c and 0x5c).
+    w32(st, q["city_vtable"] + 0x1C, guests["thiscall0_type"].entry)
+    w32(st, q["city_vtable"] + 0x5C, guests["city_defenders_wanted"].entry)
     # Its slot 0x24 names a unit type of the world's, or none.
     w32(st, q["city_vtable"] + CITY_UNIT_TYPE_SLOT, guests["city_unit_type_choice"].entry)
     st.write(player + PLAYER_UNITS_BY_STRATEGY, struct.pack("<h", rng.choice((0, 1, 2, 5, 9))))
@@ -999,8 +1009,8 @@ def reviewer_world(rng: random.Random, lay, st, places: dict[str, int], guests, 
     # of the player's race, the world's one record.
     # And its free techs (slot 0x1c), which a player's start asks, as the
     # world's vtable before has them.
-    words = [guests["thiscall1"].entry] + [rng.getrandbits(32) for _ in range(CIV_FULL_SLOTS - 1)]
-    words[CIV_AGGRESSION // 4] = guests["thiscall0"].entry
+    words = [guests["civ_has_trait"].entry] + [rng.getrandbits(32) for _ in range(CIV_FULL_SLOTS - 1)]
+    words[CIV_AGGRESSION // 4] = guests["civ_aggression"].entry
     if q["civ_free_tech"]:
         words[CIV_FREE_TECH // 4] = q["civ_free_tech"]
     w32(st, q["civ"], place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
@@ -1107,8 +1117,8 @@ def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests
         if "players_embargoes" in places:
             st.write(places["players_embargoes"] + cq.PLAYER_SIZE * j, embargoes)
     # Two RACE records whose vtables answer the aggression (slot 0x20).
-    words = [guests["thiscall1"].entry] + [rng.getrandbits(32) for _ in range(CIV_FULL_SLOTS - 1)]
-    words[CIV_AGGRESSION // 4] = guests["thiscall0"].entry
+    words = [guests["civ_has_trait"].entry] + [rng.getrandbits(32) for _ in range(CIV_FULL_SLOTS - 1)]
+    words[CIV_AGGRESSION // 4] = guests["civ_aggression"].entry
     vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
     q["civ_vtable"] = vtable
     civs = bytearray(2 * CIV_SIZE)

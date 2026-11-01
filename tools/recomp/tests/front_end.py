@@ -113,7 +113,7 @@ def surfaces(rng: random.Random, lay, st, guests, data, offsets) -> None:
 def world_setup(rng: random.Random, lay, st, guests) -> int:
     picture(rng, lay, st, guests)
     data = Sparse(0x3d40)
-    data[0:4] = d(table(lay, st, {0x110: guests["thiscall3"], 0x124: guests["thiscall0"]}))
+    data[0:4] = d(table(lay, st, {0x110: guests["window_run"], 0x124: guests["thiscall0"]}))
     control = controls(lay, st, guests)
     for at in (0x120c, 0x2bb0, 0x3284):
         data[at:at + 4] = d(control)
@@ -129,7 +129,7 @@ def world_setup(rng: random.Random, lay, st, guests) -> int:
 def player_setup(rng: random.Random, lay, st, guests) -> int:
     picture(rng, lay, st, guests)
     data = Sparse(0x6ca40)
-    data[0:4] = d(table(lay, st, {0x110: guests["thiscall3"], 0x124: guests["thiscall0"]}))
+    data[0:4] = d(table(lay, st, {0x110: guests["window_run"], 0x124: guests["thiscall0"]}))
     control = controls(lay, st, guests)
     for at in (0x1010, 0x16e4, 0x1db8, 0x248c):
         data[at:at + 4] = d(control)
@@ -146,7 +146,7 @@ def civilopedia(rng: random.Random, lay, st, guests, places) -> int:
     for g in ("civilopedia_text_scroll", "civilopedia_list_scroll"):
         st.write(places[g], d(bar))
     data = Sparse(0x9200)
-    data[0:4] = d(table(lay, st, {0x110: guests["thiscall3"], 0x124: guests["thiscall0"]}))
+    data[0:4] = d(table(lay, st, {0x110: guests["window_run"], 0x124: guests["thiscall0"]}))
     count = rng.choice((0, 1, 3, 5))
     entry_vtable = table(lay, st, {0x8: guests["thiscall0"], 0x14: guests["thiscall0"]})
     entries = Sparse(4 * (count + 1))

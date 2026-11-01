@@ -35,7 +35,7 @@ Kinds (README.md, "overrides"):
 - saves-streams: a callback's streams, the file a save reads and the one
   it writes (files.read_stream and write_stream), and a CRC;
 - saves-vtable (a global): the vtable of an object that the global
-  starts, random words with thiscall0 at its record size's slot (0x10):
+  starts, random words with record_size at its record size's slot (0x10):
   the network game's queue's, which save_size asks;
 - saves-popup (a global): the global keeps a random dword, and the popup
   that get_popup_form's stub gives (gen_overrides.POPUP_FORM) is an object
@@ -98,7 +98,7 @@ ORDER = ["saves-path", "saves-guid", "saves-guid-or-null", "saves-out", "saves-n
          "saves-streams", "saves-popup", "saves-vtable"]
 # The kinds whose files and streams are the stdio world's.
 WORLD = {"saves-path", "saves-out", "saves-name", "saves-temp", "saves-streams"}
-GUESTS = {"saves-popup": (("thiscall6", None),), "saves-vtable": (("thiscall0", None),)}
+GUESTS = {"saves-popup": (("thiscall6", None),), "saves-vtable": (("record_size", None),)}
 # The record size's slot of a DataIO's vtable.
 RECORD_SIZE, DATAIO_SLOTS = 0x10, 5
 
@@ -270,7 +270,7 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
     # fill.
     if base == "saves-vtable":
         vtable = lay.place(4 * DATAIO_SLOTS, 0)
-        st.write(vtable + RECORD_SIZE, struct.pack("<I", guests["thiscall0"]))
+        st.write(vtable + RECORD_SIZE, struct.pack("<I", guests["record_size"]))
         return vtable
     if base == "saves-popup":
         vtable = lay.place(4 * POPUP_SLOTS, 0)

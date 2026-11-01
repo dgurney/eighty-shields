@@ -113,11 +113,17 @@ def uncompared(tests: list[Test], skipped: dict[int, list[str]]) -> list[str]:
     spans = copy_spans(tests)
     starts = [s[0] for s in spans]
     by_id = {t.tid: t for t in tests}
+    # The guests whose traps are the checks of their answers (answers.py).
+    checks = sorted({s.span + (s.name,) for t in tests for s in t.snip.deps if s.answers})
+    check_starts = [c[0] for c in checks]
 
     def where(eip: int) -> str:
         k = bisect.bisect_right(starts, eip) - 1
         if k >= 0 and eip < spans[k][1]:
             return f"{spans[k][2] + eip - spans[k][0]:08x}"
+        k = bisect.bisect_right(check_starts, eip) - 1
+        if k >= 0 and eip < checks[k][1]:
+            return f"the check of {checks[k][2]}'s answer (answers.py)"
         return f"tester {eip:08x}"
 
     sums: dict[tuple[str, str], list] = {}
@@ -140,6 +146,46 @@ def uncompared(tests: list[Test], skipped: dict[int, list[str]]) -> list[str]:
         names = ", ".join(f"{g.removeprefix('override ')} ({c})" for g, c in groups.most_common(4))
         more = f" and {len(groups) - 4} more" if len(groups) > 4 else ""
         out.append(f"  {n:6}  {how:40} at {at}  in {names}{more}")
+    return out
+
+
+_FAULT = re.compile(r" fault=([0-9a-f]+)/([0-9a-f]+)")
+
+
+def answer_sites(tests: list[Test], fails: dict[int, list[str]], skipped: dict[int, list[str]]) -> list[str]:
+    """The overrides tests' calls of a generic callback from an indirect
+    call whose caller reads its result (gen_overrides.GENERIC_CHECK), which
+    fault at ANSWER_FAULT plus the offset of the call's return address: by
+    the call's game address, with the groups they are in."""
+    from .gen_overrides import ANSWER_FAULT
+    from .harness import CODE_BASE
+
+    spans = copy_spans(tests)
+    starts = [s[0] for s in spans]
+    by_id = {t.tid: t for t in tests}
+    sums: dict[str, list] = {}
+    for tid, ls in list(fails.items()) + list(skipped.items()):
+        t = by_id.get(tid)
+        if t is None or t.suite != "overrides" or t.variant_of:
+            continue
+        for line in ls:
+            for m in _FAULT.finditer(line):
+                for v in (int(m[1], 16), int(m[2], 16)):
+                    if not ANSWER_FAULT <= v < ANSWER_FAULT + 0x1000000:
+                        continue
+                    ret = CODE_BASE + v - ANSWER_FAULT
+                    k = bisect.bisect_right(starts, ret) - 1
+                    at = (f"{spans[k][2] + ret - spans[k][0]:08x} in {spans[k][3]}" if k >= 0 and ret < spans[k][1]
+                          else f"tester {ret:08x}")
+                    entry = sums.setdefault(at, [0, Counter()])
+                    entry[0] += 1
+                    entry[1][t.group] += 1
+                    break
+    out = []
+    for at, (n, groups) in sorted(sums.items(), key=lambda x: -x[1][0]):
+        names = ", ".join(f"{g.removeprefix('override ')} ({c})" for g, c in groups.most_common(4))
+        more = f" and {len(groups) - 4} more" if len(groups) > 4 else ""
+        out.append(f"  {n:6}  return address {at}  in {names}{more}")
     return out
 
 
@@ -443,6 +489,12 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         w(f"## overrides: the originals' blocks the states reach under Unicorn, the least reached first (floor "
           f"{coverage.FLOOR:.0%}, coverage.py)")
         lines.extend(coverage_detail)
+        w("")
+    sites = answer_sites(tests, fails, skipped) if any(t.suite == "overrides" for t in tests) else []
+    if sites:
+        w("## overrides: generic callbacks reached from calls whose callers read their results "
+          "(gen_overrides.GENERIC_CHECK), by the call's return address")
+        lines.extend(sites)
         w("")
     if any(t.suite == "overrides" for t in tests) and skipped:
         w("## overrides states not compared, by how and where the original stopped")

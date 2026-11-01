@@ -96,7 +96,7 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
     if q is None:
         raise RuntimeError("a city-form needs a city-world before it")
     data = Sparse(FORM_SIZE)
-    data[0:4] = d(table(lay, st, {0x4: guests["thiscall1"], 0x110: guests["thiscall3"], 0x124: guests["thiscall0"],
+    data[0:4] = d(table(lay, st, {0x4: guests["thiscall1"], 0x110: guests["window_run"], 0x124: guests["thiscall0"],
                                    0x128: guests["thiscall0"]}))
     e = edge if edge is not None else rng.choices(range(3), (6, 2, 1))[0]
     data[OPEN] = 1 if e == 2 else 0
@@ -146,9 +146,9 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
             st.write(places["players"] + player_size * p + PLAYER_QUEUE + 8 * k, order((1, 2)))
     # The surface's jgl surface: its state (slot 0xc0), clip's reset (0xc4)
     # and width (0xd8), or none.
-    jgl = 0 if rng.random() < 0.1 else place(lay, st, d(table(lay, st, {0xC0: guests["thiscall0"],
+    jgl = 0 if rng.random() < 0.1 else place(lay, st, d(table(lay, st, {0xC0: guests["surface_color_key"],
                                                                        0xC4: guests["thiscall0"],
-                                                                       0xD8: guests["thiscall0"]})) + bytes(0x3C))
+                                                                       0xD8: guests["surface_width"]})) + bytes(0x3C))
     data[SURFACE + 4:SURFACE + 8] = d(jgl)
     # The food's sprites (their width and height) and boxes.
     for sprite in (SURPLUS_ICON, EATEN_ICON):

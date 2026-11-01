@@ -3350,20 +3350,20 @@ recompiled = true
 steam = 0x005e8f70
 gog = 0x005d9aa0
 args = ["ecx=pointer:0xdc"]
-globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", tile_map = "object:thiscall2@0x3c" }
+globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", tile_map = "object:thiscall2@0x3c" }
 level = "readable"
 
 [tile_base_construct]
 steam = 0x005f90a0
 gog = 0x005e9850
 args = ["ecx=pointer:0xdc"]
-globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", tile_map = "object:thiscall2@0x3c" }
+globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", tile_map = "object:thiscall2@0x3c" }
 level = "readable"
 
 [tile_base_reset]
 steam = 0x005f90f0
 gog = 0x005e98a0
-args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", "enum:0x10"]
+args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "enum:0x10"]
 returns = "none"
 globals = { tile_map = "object:thiscall2@0x3c" }
 level = "native"
@@ -3371,7 +3371,7 @@ level = "native"
 [tile_reset]
 steam = 0x005eb7a0
 gog = 0x005dc280
-args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", "enum:0x10"]
+args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "enum:0x10"]
 returns = "none"
 globals = { tile_map = "object:thiscall2@0x3c" }
 level = "native"
@@ -3433,7 +3433,7 @@ level = "native"
 [tile_set_terrain]
 steam = 0x005f9e00
 gog = 0x005ea5b0
-args = ["ecx=tile:thiscall4@0xcc,thiscall0@0xc4,thiscall4@0xe0", "enum:0x10"]
+args = ["ecx=tile:thiscall4@0xcc,tile_nibble0@0xc4,thiscall4@0xe0", "enum:0x10"]
 returns = "none"
 level = "native"
 
@@ -3459,21 +3459,21 @@ level = "native"
 [tile_has_airfield]
 steam = 0x005f9e60
 gog = 0x005ea610
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_camp]
 steam = 0x005f9e80
 gog = 0x005ea630
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_is_chokepoint]
 steam = 0x005f9ea0
 gog = 0x005ea650
-args = ["ecx=tile:thiscall0@0xac"]
+args = ["ecx=tile:tile_dword0@0xac"]
 returns = "al"
 level = "native"
 
@@ -3506,21 +3506,21 @@ level = "native"
 [tile_has_fortress]
 steam = 0x005f9fb0
 gog = 0x005ea760
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_barricade]
 steam = 0x005f9fd0
 gog = 0x005ea780
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_goody_hut]
 steam = 0x005f9ff0
 gog = 0x005ea7a0
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
@@ -3533,48 +3533,48 @@ level = "native"
 [tile_has_irrigation]
 steam = 0x005fa040
 gog = 0x005ea7f0
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_mine]
 steam = 0x005fa060
 gog = 0x005ea810
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_outpost]
 steam = 0x005fa080
 gog = 0x005ea830
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_pollution]
 steam = 0x005fa0d0
 gog = 0x005ea880
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_craters]
 steam = 0x005fa0f0
 gog = 0x005ea8a0
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_pollution_or_craters]
 steam = 0x005fa0a0
 gog = 0x005ea850
-args = ["ecx=tile:thiscall1@0x50,thiscall1@0x54", "int32"]
+args = ["ecx=tile:tile_bool1@0x50,tile_bool1@0x54", "int32"]
 level = "native"
 
 [tile_has_railroad]
 steam = 0x005e9630
 gog = 0x005da0d0
-args = ["ecx=tile:thiscall0@0xb4,thiscall0@0xbc,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c,tile_player_index@0x114,tile_player_index@0x118,thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_word0@0xb4,tile_word0@0xbc,tile_bool1@0x18,tile_bool1@0x84,tile_bool1@0x4c,tile_player_index@0x114,tile_player_index@0x118,tile_overlays_any@0xa8", "int32"]
 returns = "al"
 globals = { scenario_worker_jobs = "rule-jobs" }
 level = "native"
@@ -3582,20 +3582,20 @@ level = "native"
 [tile_base_has_railroad]
 steam = 0x005fa110
 gog = 0x005ea8c0
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_river]
 steam = 0x005fa130
 gog = 0x005ea8e0
-args = ["ecx=tile:thiscall0@0x94"]
+args = ["ecx=tile:tile_byte0@0x94"]
 level = "native"
 
 [tile_has_road]
 steam = 0x005e9540
 gog = 0x005d9ff0
-args = ["ecx=tile:thiscall0@0xb4,thiscall0@0xbc,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c,tile_player_index@0x114,tile_player_index@0x118,thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_word0@0xb4,tile_word0@0xbc,tile_bool1@0x18,tile_bool1@0x84,tile_bool1@0x4c,tile_player_index@0x114,tile_player_index@0x118,tile_overlays_any@0xa8", "int32"]
 returns = "al"
 globals = { scenario_worker_jobs = "rule-jobs" }
 level = "native"
@@ -3603,28 +3603,28 @@ level = "native"
 [tile_base_has_road]
 steam = 0x005fa140
 gog = 0x005ea8f0
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_building]
 steam = 0x005fa160
 gog = 0x005ea910
-args = ["ecx=tile:thiscall0@0xbc"]
+args = ["ecx=tile:tile_word0@0xbc"]
 returns = "al"
 level = "native"
 
 [tile_has_feature_16]
 steam = 0x005fa180
 gog = 0x005ea930
-args = ["ecx=tile:thiscall0@0xac"]
+args = ["ecx=tile:tile_dword0@0xac"]
 returns = "al"
 level = "native"
 
 [tile_has_feature_15]
 steam = 0x005fa190
 gog = 0x005ea940
-args = ["ecx=tile:thiscall0@0xac"]
+args = ["ecx=tile:tile_dword0@0xac"]
 returns = "al"
 level = "native"
 
@@ -3657,14 +3657,14 @@ level = "native"
 [tile_has_radar]
 steam = 0x005fa220
 gog = 0x005ea9d0
-args = ["ecx=tile:thiscall1@0xa8", "int32"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "int32"]
 returns = "al"
 level = "native"
 
 [tile_has_unknown_22]
 steam = 0x005fa260
 gog = 0x005eaa10
-args = ["ecx=tile:thiscall0@0xc0"]
+args = ["ecx=tile:tile_word0@0xc0"]
 returns = "al"
 level = "native"
 
@@ -3763,13 +3763,13 @@ level = "native"
 [tile_base_terrain]
 steam = 0x005fa360
 gog = 0x005eab20
-args = ["ecx=tile:thiscall0@0x0"]
+args = ["ecx=tile:tile_dword0@0x0"]
 level = "native"
 
 [tile_terrain_type]
 steam = 0x005fa370
 gog = 0x005eab30
-args = ["ecx=tile:thiscall0@0x0"]
+args = ["ecx=tile:tile_dword0@0x0"]
 level = "native"
 
 [tile_base_clear_flags]
@@ -3893,34 +3893,34 @@ level = "native"
 [tile_has_improvement]
 steam = 0x005f9320
 gog = 0x005e9ad0
-args = ["ecx=tile:thiscall0@0x60,thiscall0@0xac,thiscall1@0x3c,thiscall1@0x1c,thiscall1@0x34,thiscall1@0x38,thiscall1@0x44,thiscall1@0x48,thiscall1@0x5c,thiscall1@0x64,thiscall1@0x50,thiscall1@0x54,thiscall0@0x80,thiscall0@0xbc,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c,thiscall0@0x88,thiscall0@0x90", "enum:0x13"]
+args = ["ecx=tile:tile_bool0@0x60,tile_dword0@0xac,tile_bool1@0x3c,tile_bool1@0x1c,tile_bool1@0x34,tile_bool1@0x38,tile_bool1@0x44,tile_bool1@0x48,tile_bool1@0x5c,tile_bool1@0x64,tile_bool1@0x50,tile_bool1@0x54,tile_bool0@0x80,tile_word0@0xbc,tile_bool1@0x18,tile_bool1@0x84,tile_bool1@0x4c,tile_bool0@0x88,tile_dword0@0x90", "enum:0x13"]
 returns = "al"
 level = "native"
 
 [tile_city_owner]
 steam = 0x005e9370
 gog = 0x005d9e90
-args = ["ecx=tile:thiscall0@0xb4"]
+args = ["ecx=tile:tile_word0@0xb4"]
 globals = { "city_list+4" = "id-slots:0x30", "city_list+0x10" = "one-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_base_city_owner]
 steam = 0x005f9300
 gog = 0x005e9ab0
-args = ["ecx=tile:thiscall0@0xb4"]
+args = ["ecx=tile:tile_word0@0xb4"]
 level = "native"
 
 [tile_building_owner]
 steam = 0x005e93d0
 gog = 0x005d9ef0
-args = ["ecx=tile:thiscall0@0x68,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c,thiscall0@0xbc"]
+args = ["ecx=tile:tile_bool0@0x68,tile_bool1@0x18,tile_bool1@0x84,tile_bool1@0x4c,tile_word0@0xbc"]
 globals = { "airbase_list+4" = "id-slots:0x30", "airbase_list+0x10" = "only-of:0xffffffff,0,7", "radar_tower_list+4" = "id-slots:0x30", "radar_tower_list+0x10" = "only-of:0xffffffff,0,7", "outpost_list+4" = "id-slots:0x30", "outpost_list+0x10" = "only-of:0xffffffff,0,7", "colony_list+4" = "id-slots:0x30", "colony_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_base_building_owner]
 steam = 0x005f9310
 gog = 0x005e9ac0
-args = ["ecx=tile:thiscall0@0xbc"]
+args = ["ecx=tile:tile_word0@0xbc"]
 level = "native"
 
 [tile_terrain_rule_70]
@@ -3947,7 +3947,7 @@ level = "native"
 [tile_set_terrain_at]
 steam = 0x005e9270
 gog = 0x005d9d90
-args = ["ecx=tile:thiscall0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:0x10", "map-x", "map-y"]
+args = ["ecx=tile:tile_bool0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:0x10", "map-x", "map-y"]
 returns = "none"
 globals = { map = "map", tile_map = "object:thiscall2@0x3c", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "one-of:0xffffffff,0,7" }
 level = "native"
@@ -3960,7 +3960,7 @@ level = "native"
 [tile_set_flags]
 steam = 0x005e9810
 gog = 0x005da2a0
-args = ["ecx=tile:thiscall1@0xa8", "enum:4", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x", "map-y"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "enum:4", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x", "map-y"]
 returns = "none"
 globals = { map = "map-world", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
@@ -3968,7 +3968,7 @@ level = "native"
 [tile_clear_flags]
 steam = 0x005e9950
 gog = 0x005da3e0
-args = ["ecx=tile:thiscall1@0xa8", "enum:4", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x", "map-y"]
+args = ["ecx=tile:tile_overlays_any@0xa8", "enum:4", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x", "map-y"]
 returns = "none"
 globals = { map = "map-world", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
@@ -3984,7 +3984,7 @@ level = "native"
 [tile_base_set_terrain_at]
 steam = 0x005f9190
 gog = 0x005e9940
-args = ["ecx=tile:thiscall0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:0x10", "one-of:0xffffffff,0,5", "one-of:0xffffffff,0,7"]
+args = ["ecx=tile:tile_bool0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:0x10", "one-of:0xffffffff,0,5", "one-of:0xffffffff,0,7"]
 returns = "none"
 globals = { tile_map = "object:thiscall2@0x3c" }
 level = "native"
@@ -3999,42 +3999,42 @@ level = "native"
 [tile_has_city]
 steam = 0x005f9f10
 gog = 0x005ea6c0
-args = ["ecx=tile:thiscall0@0xb4"]
+args = ["ecx=tile:tile_word0@0xb4"]
 returns = "al"
 level = "native"
 
 [tile_has_colony]
 steam = 0x005f9f30
 gog = 0x005ea6e0
-args = ["ecx=tile:thiscall0@0xbc,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c"]
+args = ["ecx=tile:tile_word0@0xbc,tile_bool1@0x18,tile_bool1@0x84,tile_bool1@0x4c"]
 keeps.registers = ["ecx[16:31]"]
 level = "native"
 
 [tile_irrigation_bonus]
 steam = 0x005eb3c0
 gog = 0x005dbe70
-args = ["ecx=tile:thiscall0@0x78,tile_terrain_index@0xc8"]
+args = ["ecx=tile:tile_bool0@0x78,tile_terrain_index@0xc8"]
 globals = { scenario_terrains = "pointer:0xd20" }
 level = "native"
 
 [tile_movement_cost]
 steam = 0x005eb4b0
 gog = 0x005dbf60
-args = ["ecx=tile:thiscall0@0x78,tile_terrain_index@0xc8"]
+args = ["ecx=tile:tile_bool0@0x78,tile_terrain_index@0xc8"]
 globals = { scenario_terrains = "pointer:0xd20" }
 level = "native"
 
 [tile_defence_bonus]
 steam = 0x005eb500
 gog = 0x005dbfb0
-args = ["ecx=tile:thiscall0@0x78,tile_terrain_index@0xc8"]
+args = ["ecx=tile:tile_bool0@0x78,tile_terrain_index@0xc8"]
 globals = { scenario_terrains = "pointer:0xd20" }
 level = "native"
 
 [tile_has_road_for]
 steam = 0x005e95c0
 gog = 0x005da060
-args = ["ecx=tile:thiscall1@0x64,thiscall0@0x98", "enum:4"]
+args = ["ecx=tile:tile_bool1@0x64,tile_byte0@0x98", "enum:4"]
 returns = "al"
 level = "native"
 
@@ -5196,7 +5196,7 @@ level = "native"
 steam = 0x004ef820
 gog = 0x004e6db0
 args = ["ecx=main-screen-keys", "only-of:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23", "command-x", "command-y"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xf" }
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xf", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
 states = 1024
 returns = "none"
 level = "native"
@@ -5285,7 +5285,7 @@ recompiled = true
 steam = 0x004f14e0
 gog = 0x004e8850
 args = ["ecx=main-screen-menu", "command-x", "command-y", "int32", "int32"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", "popup_vtable+0x170" = "callback:thiscall6", multiplayer_state = "enum:7", "game+0x24" = "one-of:0,0,0x400", "game+0x28" = "one-of:0,4,8,0xc", game_setup_unknown_1a72 = "one-of:0,0,1", text_labels = "label-table", jgl = "object:thiscall0@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", _pctype = "image:-2:0x202" }
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", "popup_vtable+0x170" = "callback:thiscall6", multiplayer_state = "enum:7", "game+0x24" = "one-of:0,0,0x400", "game+0x28" = "one-of:0,4,8,0xc", game_setup_unknown_1a72 = "one-of:0,0,1", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", _pctype = "image:-2:0x202" }
 returns = "none"
 level = "native"
 
@@ -5295,7 +5295,7 @@ level = "native"
 steam = 0x005b8f40
 gog = 0x005aa820
 args = ["ecx=tile-info", "int32", "int32", "only-of:0,1,2"]
-globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc", screen_player = "only-of:0,1,2", map_zoomed = "one-of:0,1", screen_width = "one-of:1024,200", screen_height = "one-of:768,100", text_labels = "label-table", scenario_terrains = "short-names", scenario_goods = "short-names", close_button_sprites = "image", jgl = "object:thiscall0@0xb4" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc", screen_player = "only-of:0,1,2", map_zoomed = "one-of:0,1", screen_width = "one-of:1024,200", screen_height = "one-of:768,100", text_labels = "label-table", scenario_terrains = "short-names", scenario_goods = "short-names", close_button_sprites = "image", jgl = "object:jgl_is_rgb565@0xb4", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -5312,7 +5312,7 @@ steam = 0x004f9740
 gog = 0x004f0660
 # StretchBlt's SRCCOPY, 0xcc0020, which is no address.
 constants = [0x00cc0020]
-globals = { "main_screen+0x278" = "object:thiscall0@0x28", focus_window = "object:thiscall0@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,200", screen_height = "one-of:768,100" }
+globals = { "main_screen+0x278" = "object:surface_dc@0x28", focus_window = "object:surface_dc@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,200", screen_height = "one-of:768,100" }
 returns = "none"
 level = "native"
 
@@ -5703,7 +5703,7 @@ level = "native"
 steam = 0x00563600
 gog = 0x005577f0
 args = ["ecx=main-gui", "gui-button"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", game_setup_unknown_1a72 = "one-of:0,0,1", str_menu_main = "image", jgl = "object:thiscall0@0x20" }
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", game_setup_unknown_1a72 = "one-of:0,0,1", str_menu_main = "image", jgl = "object:jgl_hwnd@0x20" }
 returns = "none"
 level = "native"
 
@@ -6186,7 +6186,7 @@ level = "native"
 steam = 0x005cbde0
 gog = 0x005bd220
 args = ["ecx=move-unit", "move-x", "move-y"]
-globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x24" = "one-of:0,0x4000,0x20000,0x24000" }
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x24" = "one-of:0,0x4000,0x20000,0x24000", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -10474,7 +10474,7 @@ recompiled = true
 steam = 0x004fe8c0
 gog = 0x004f5550
 args = []
-globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", jgl = "object:thiscall0@0xb4", turn_panel_1 = "turn-panels" }
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", jgl = "object:jgl_is_rgb565@0xb4", turn_panel_1 = "turn-panels", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -10482,7 +10482,7 @@ level = "native"
 steam = 0x004ff550
 gog = 0x004f61b0
 args = ["only-of:0,1,0x521,2"]
-globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", jgl = "object:thiscall0@0xb4", text_labels = "turn-labels" }
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "turn-labels" }
 returns = "none"
 level = "native"
 
@@ -10683,7 +10683,7 @@ recompiled = true
 steam = 0x0055a5e0
 gog = 0x0054f5d0
 args = ["bool"]
-globals = { jgl = "object:thiscall0@0xb4,thiscall0@0x20", text_labels = "label-table", text_buffer = "text-buffer", script_file = "image:strings", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "buffer:0x200", str_version_file = "image", str_remark = "image", str_version_number = "image", str_dash = "image", mp_join_pending = "one-of:0,0,1", mp_join_direct = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", quit_game = "main-loop", "new_game+4" = "one-of:0,8" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,jgl_hwnd@0x20", text_labels = "label-table", text_buffer = "text-buffer", script_file = "image:strings", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "buffer:0x200", str_version_file = "image", str_remark = "image", str_version_number = "image", str_dash = "image", mp_join_pending = "one-of:0,0,1", mp_join_direct = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", quit_game = "main-loop", "new_game+4" = "one-of:0,8" }
 returns = "eax"
 level = "native"
 
@@ -10772,7 +10772,7 @@ recompiled = true
 steam = 0x004fd670
 gog = 0x004f4380
 args = []
-globals = { map = "map-world", screen_player = "phase-map-id", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "phase-map-id", multiplayer_state = "enum:7", scenario_terrains = "pointer:0xd20" }
 returns = "none"
 level = "native"
 
@@ -11720,7 +11720,7 @@ level = "readable"
 steam = 0x005a3a10
 gog = 0x005961f0
 args = ["ecx=biq-scenario:RACE", "biq-stream:RACE-section"]
-globals = { civilization_base_vtable = "vtable:getter@0x8,getter@0xc,getter@0x10,getter@0x14,getter@0x18,thiscall1@0x1c" }
+globals = { civilization_base_vtable = "vtable:getter@0x8,getter@0xc,getter@0x10,getter@0x14,getter@0x18,civ_free_tech@0x1c" }
 returns = "none"
 level = "native"
 heap = 0x4000
@@ -13479,7 +13479,7 @@ level = "native"
 [save_size]
 steam = 0x0059f450
 gog = 0x00591e20
-globals = { str_civ3 = "image", "unit_list+4" = "id-slots:0x20:thiscall0@0x10", "unit_list+0x10" = "only-of:0xffffffff,0,7", "city_list+4" = "id-slots:0x20:thiscall0@0x10", "city_list+0x10" = "only-of:0xffffffff,0,7", "colony_list+4" = "id-slots:0x20:thiscall0@0x10", "colony_list+0x10" = "only-of:0xffffffff,0,7", "airbase_list+4" = "id-slots:0x20:thiscall0@0x10", "airbase_list+0x10" = "only-of:0xffffffff,0,7", "victory_location_list+4" = "id-slots:0x20:thiscall0@0x10", "victory_location_list+0x10" = "only-of:0xffffffff,0,7", "radar_tower_list+4" = "id-slots:0x20:thiscall0@0x10", "radar_tower_list+0x10" = "only-of:0xffffffff,0,7", "outpost_list+4" = "id-slots:0x20:thiscall0@0x10", "outpost_list+0x10" = "only-of:0xffffffff,0,7", "mp_object+0x216c" = "saves-vtable" }
+globals = { str_civ3 = "image", "unit_list+4" = "id-slots:0x20:record_size@0x10", "unit_list+0x10" = "only-of:0xffffffff,0,7", "city_list+4" = "id-slots:0x20:record_size@0x10", "city_list+0x10" = "only-of:0xffffffff,0,7", "colony_list+4" = "id-slots:0x20:record_size@0x10", "colony_list+0x10" = "only-of:0xffffffff,0,7", "airbase_list+4" = "id-slots:0x20:record_size@0x10", "airbase_list+0x10" = "only-of:0xffffffff,0,7", "victory_location_list+4" = "id-slots:0x20:record_size@0x10", "victory_location_list+0x10" = "only-of:0xffffffff,0,7", "radar_tower_list+4" = "id-slots:0x20:record_size@0x10", "radar_tower_list+0x10" = "only-of:0xffffffff,0,7", "outpost_list+4" = "id-slots:0x20:record_size@0x10", "outpost_list+0x10" = "only-of:0xffffffff,0,7", "mp_object+0x216c" = "saves-vtable" }
 level = "native"
 
 [save_game]
@@ -14514,7 +14514,7 @@ globals.scenario_civ3_root = "slist-civ3-root"
 globals.scenario_ptw_root = "slist-ptw-root"
 globals.str_conquests_folder = "image"
 globals.str_scenarios = "image"
-globals.jgl = "object:thiscall0@0xb4"
+globals.jgl = "object:jgl_is_rgb565@0xb4"
 globals."scenario_icon_bic+0x18" = "int32"
 globals."scenario_icon_bix+0x18" = "int32"
 globals.str_none = "image"
@@ -14637,7 +14637,7 @@ level = "native"
 [fonts_init]
 steam = 0x00558290
 gog = 0x0054d3e0
-globals = { default_font = "startup-font", screen_width = "one-of:800,1024,640", jgl = "object:thiscall0@0xb4", script_file = "image:strings", str_lsans_fot = "image", str_lsans_ttf = "image", str_lucida_sans = "image", str_font_error = "image" }
+globals = { default_font = "startup-font", screen_width = "one-of:800,1024,640", jgl = "object:jgl_is_rgb565@0xb4", script_file = "image:strings", str_lsans_fot = "image", str_lsans_ttf = "image", str_lucida_sans = "image", str_font_error = "image" }
 returns = "none"
 level = "native"
 
@@ -15693,7 +15693,7 @@ steam = 0x005ade30
 gog = 0x005a0050
 args = ["ecx=scen-map", "scen-count", "scen-civs", "scen-civ", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "bool"]
 dead_args = true
-globals = { map = "map-world", cursor_busy_flag = "only-of:0,0,1", "game_setup+0x10" = "only-of:0,0xffffffff,0x80000000", map_continents = "pointer:0x140", str_space = "image", str_ellipsis = "image", str_none = "image", mp_player_records = "scen-mp-records" }
+globals = { map = "map-world", cursor_busy_flag = "only-of:0,0,1", "game_setup+0x10" = "only-of:0,0xffffffff,0x80000000", map_continents = "pointer:0x140", str_space = "image", str_ellipsis = "image", str_none = "image", mp_player_records = "scen-mp-records", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -15881,7 +15881,7 @@ level = "native"
 steam = 0x0062b5a0
 gog = 0x0060f760
 args = ["ecx=popup-object"]
-globals = { popup_owner = "one-of:0,0,1", jgl = "object:thiscall0@0xa8", name_list_vbtable = "image" }
+globals = { popup_owner = "one-of:0,0,1", jgl = "object:jgl_width@0xa8", name_list_vbtable = "image" }
 heap = 0x3000
 level = "native"
 
@@ -15944,7 +15944,7 @@ level = "native"
 steam = 0x0063b9f0
 gog = 0x0061a480
 args = ["ecx=context-menu", "int32", "int32", "int32"]
-globals = { jgl = "object:thiscall0@0xa8,thiscall0@0xac", font_14 = "ui-font", menu_margin = "one-of:0,1,4", menu_border = "one-of:0,2,3", "ui_defaults+0x68" = "one-of:0,0,1" }
+globals = { jgl = "object:jgl_width@0xa8,jgl_height@0xac", font_14 = "ui-font", menu_margin = "one-of:0,1,4", menu_border = "one-of:0,2,3", "ui_defaults+0x68" = "one-of:0,0,1" }
 level = "native"
 
 [context_menu_find]
@@ -16001,7 +16001,7 @@ recompiled = true
 steam = 0x0062daf0
 gog = 0x00611530
 args = ["ecx=popup-show", "one-of:0,0,0,1", "int32"]
-globals = { jgl = "object:thiscall0@0xa8,thiscall0@0xac,thiscall0@0xb4", button_fonts = "ui-font", button_vtable = "vtable:thiscall1@0x4,thiscall0@0x8,thiscall0@0x124,thiscall0@0x170", window_topmost = "one-of:0,1", "ui_defaults+0x8c" = "one-of:0,0,1", popup_running = "one-of:0,0,1", popup_depth = "one-of:0,1,5", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+globals = { jgl = "object:jgl_width@0xa8,jgl_height@0xac,jgl_is_rgb565@0xb4", button_fonts = "ui-font", button_vtable = "vtable:thiscall1@0x4,thiscall0@0x8,thiscall0@0x124,thiscall0@0x170", window_topmost = "one-of:0,1", "ui_defaults+0x8c" = "one-of:0,0,1", popup_running = "one-of:0,0,1", popup_depth = "one-of:0,1,5", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
 heap = 0x8000
 level = "native"
 
@@ -16047,7 +16047,7 @@ recompiled = true
 steam = 0x004a6080
 gog = 0x0049f5c0
 args = ["ecx=game-popup"]
-globals = { multiplayer_state = "enum:7", "game+0x20" = "one-of:0,0x20000000", jgl = "object:thiscall0@0xb4", screen_player = "only-of:0,1,7", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+globals = { multiplayer_state = "enum:7", "game+0x20" = "one-of:0,0x20000000", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,7", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
 heap = 0x3000
 level = "native"
 
@@ -16681,7 +16681,7 @@ gog = 0x004eec40
 args = ["ecx=animator"]
 # StretchBlt's SRCCOPY, 0xcc0020, which is no address.
 constants = [0x00cc0020]
-globals = { map = "map-world", map_zoomed = "map-view", turn_waiting = "one-of:0,1", "main_screen+0x4e98" = "one-of:0,1,2", "main_screen+0x4e9c" = "one-of:0,1,2", "main_screen+0x4ecc" = "one-of:0,1,0x12,0x7f00", "main_screen+0x4e80" = "one-of:0,1", focus_window = "object:thiscall0@0x28,thiscall0@0xc0", screen_player = "one-of:0,1,2", animator_frames = "one-of:0,3,7", "main_screen+0x278" = "object:thiscall0@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,200", screen_height = "one-of:768,100" }
+globals = { map = "map-world", map_zoomed = "map-view", turn_waiting = "one-of:0,1", "main_screen+0x4e98" = "one-of:0,1,2", "main_screen+0x4e9c" = "one-of:0,1,2", "main_screen+0x4ecc" = "one-of:0,1,0x12,0x7f00", "main_screen+0x4e80" = "one-of:0,1", focus_window = "object:surface_dc@0x28,surface_color_key@0xc0", screen_player = "one-of:0,1,2", animator_frames = "one-of:0,3,7", "main_screen+0x278" = "object:surface_dc@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,200", screen_height = "one-of:768,100" }
 returns = "none"
 level = "native"
 
@@ -16754,7 +16754,7 @@ recompiled = true
 steam = 0x004edeb0
 gog = 0x004e5580
 args = ["ecx=city-hud", "map-surface"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", screen_player = "only-of:0,1,2", jgl = "object:thiscall0@0xb4" }
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", screen_player = "only-of:0,1,2", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"
 
@@ -16810,7 +16810,7 @@ level = "native"
 steam = 0x00422480
 gog = 0x00420f20
 args = ["ecx=city-form"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", jgl = "object:thiscall0@0xb4" }
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"
 
@@ -17041,7 +17041,7 @@ recompiled = true
 steam = 0x0041a5d0
 gog = 0x004196f0
 args = ["ecx=city-form"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", text_labels = "label-table", jgl = "object:thiscall0@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_culture_count = "image", scenario_border_factor = "one-of:0,1,2,10", scenario_good_count = "city-form-good-count", scenario_goods = "city-form-goods", game_setup_unknown_1a72 = "one-of:0,1", _pctype = "image:-2:0x202", __lookuptable = "image", __nullstring = "image:strings", screen_width = "one-of:1024,800", screen_height = "one-of:768,600" }
+globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_culture_count = "image", scenario_border_factor = "one-of:0,1,2,10", scenario_good_count = "city-form-good-count", scenario_goods = "city-form-goods", game_setup_unknown_1a72 = "one-of:0,1", _pctype = "image:-2:0x202", __lookuptable = "image", __nullstring = "image:strings", screen_width = "one-of:1024,800", screen_height = "one-of:768,600" }
 returns = "none"
 level = "native"
 
@@ -17358,7 +17358,7 @@ recompiled = true
 steam = 0x00522380
 gog = 0x00518aa0
 args = ["ecx=diplomacy-form", "only-of:1,2"]
-globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", chat_lines = "only-of:0,2", text_labels = "label-table", jgl = "object:thiscall0@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", chat_lines = "only-of:0,2", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
 returns = "none"
 level = "native"
 
@@ -17442,7 +17442,7 @@ steam = 0x004d4fb0
 gog = 0x004ccf10
 stray = { steam = [0x004d5441] }
 args = ["ecx=civilopedia"]
-globals = { jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", civilopedia_backgrounds = "image", civilopedia_cover_pictures = "image", civilopedia_bars = "image", str_civilopedia_fwdback_arrows = "image", str_civilopedia_description_box = "image", str_civilopedia_advances = "image", str_civilopedia_arrows = "image", close_button_sprites = "image" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", civilopedia_backgrounds = "image:strings", civilopedia_cover_pictures = "image:strings", civilopedia_bars = "image", str_civilopedia_fwdback_arrows = "image", str_civilopedia_description_box = "image", str_civilopedia_advances = "image", str_civilopedia_arrows = "image", close_button_sprites = "image" }
 returns = "none"
 level = "native"
 
@@ -17453,7 +17453,7 @@ level = "native"
 steam = 0x004d1590
 gog = 0x004c9930
 args = ["ecx=civilopedia", "pedia-file", "pedia-file", "one-of:1"]
-globals = { jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_game_concepts_keys = "image", str_civilopedia_file = "image", __lc_handle = "image", scenario_tech_count = "only-of:0,1,2", scenario_techs = "pedia-techs", scenario_building_count = "only-of:0,1,2", scenario_buildings = "pedia-buildings", scenario_good_count = "only-of:0,1,2", scenario_goods = "pedia-goods", scenario_unit_type_count = "only-of:0,1,2", scenario_unit_types = "pedia-units", scenario_worker_job_count = "only-of:0,1,2", scenario_worker_jobs = "pedia-jobs", scenario_terrain_count = "only-of:14", scenario_terrains = "pedia-terrains", scenario_government_count = "only-of:0,1,2", scenario_governments = "pedia-governments", scenario_civilization_count = "only-of:1", "civilopedia_concept_vtable+8" = "callback:thiscall0", "civilopedia_invalid_vtable+8" = "callback:thiscall0", "civilopedia_tech_vtable+8" = "callback:thiscall0", "civilopedia_unit_vtable+8" = "callback:thiscall0", "civilopedia_government_vtable+8" = "callback:thiscall0" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_game_concepts_keys = "image", str_civilopedia_file = "image", __lc_handle = "image", scenario_tech_count = "only-of:0,1,2", scenario_techs = "pedia-techs", scenario_building_count = "only-of:0,1,2", scenario_buildings = "pedia-buildings", scenario_good_count = "only-of:0,1,2", scenario_goods = "pedia-goods", scenario_unit_type_count = "only-of:0,1,2", scenario_unit_types = "pedia-units", scenario_worker_job_count = "only-of:0,1,2", scenario_worker_jobs = "pedia-jobs", scenario_terrain_count = "only-of:14", scenario_terrains = "pedia-terrains", scenario_government_count = "only-of:0,1,2", scenario_governments = "pedia-governments", scenario_civilization_count = "only-of:1", "civilopedia_concept_vtable+8" = "callback:thiscall0", "civilopedia_invalid_vtable+8" = "callback:thiscall0", "civilopedia_tech_vtable+8" = "callback:thiscall0", "civilopedia_unit_vtable+8" = "callback:thiscall0", "civilopedia_government_vtable+8" = "callback:thiscall0" }
 returns = "none"
 level = "native"
 
@@ -17541,7 +17541,7 @@ recompiled = true
 steam = 0x005ec4a0
 gog = 0x005dcf70
 args = ["ecx=world-setup", "buffer:0x34", "bool"]
-globals = { jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_world_setup_background = "image", str_world_setup_landmass_large = "image", str_world_setup_landmass_small = "image", str_world_setup_landmass_lit = "image", str_world_setup_landmass_pressed = "image", str_world_setup_climate = "image", str_world_setup_temperature = "image", str_world_setup_age = "image", str_world_setup_lit = "image", str_world_setup_pressed = "image", str_widest_letter = "image", str_zero = "image", "new_game+0x1b8" = "one-of:0,0,77" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_world_setup_background = "image", str_world_setup_landmass_large = "image", str_world_setup_landmass_small = "image", str_world_setup_landmass_lit = "image", str_world_setup_landmass_pressed = "image", str_world_setup_climate = "image", str_world_setup_temperature = "image", str_world_setup_age = "image", str_world_setup_lit = "image", str_world_setup_pressed = "image", str_widest_letter = "image", str_zero = "image", "new_game+0x1b8" = "one-of:0,0,77" }
 returns = "none"
 level = "native"
 
@@ -17554,7 +17554,7 @@ recompiled = true
 steam = 0x0058e700
 gog = 0x005819d0
 args = ["ecx=player-setup", "bool"]
-globals = { jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_player_setup_background = "image", str_player_setup_leader = "image", str_player_setup_custom_leader = "image", str_civilopedia_description_box = "image", scenario_civilization_count = "one-of:0,3,8", scenario_leader_count = "one-of:0,0,1", scenario_human_leader = "setup-human-leader", scenario_leaders = "setup-leaders" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_player_setup_background = "image", str_player_setup_leader = "image", str_player_setup_custom_leader = "image", str_civilopedia_description_box = "image", scenario_civilization_count = "one-of:0,3,8", scenario_leader_count = "one-of:0,0,1", scenario_human_leader = "setup-human-leader", scenario_leaders = "setup-leaders" }
 returns = "none"
 level = "native"
 
@@ -17754,7 +17754,7 @@ recompiled = true
 [title_load_art]
 steam = 0x00555ea0
 gog = 0x0054b180
-globals = { popup_13dc = "title-art", jgl = "object:thiscall0@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_popup_background = "image", str_title_background = "image", str_title_buttons = "image", str_title_alpha = "image", str_ok_close_states = "image", str_check_boxes = "image", str_combo_topbar = "image", str_combo_buttons = "image" }
+globals = { popup_13dc = "title-art", jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_popup_background = "image", str_title_background = "image", str_title_buttons = "image", str_title_alpha = "image", str_ok_close_states = "image", str_check_boxes = "image", str_combo_topbar = "image", str_combo_buttons = "image" }
 returns = "none"
 level = "native"
 

@@ -135,7 +135,7 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
          places: dict[str, int]) -> int:
     from . import city_turn
     data = Sparse(FORM_SIZE)
-    data[0:4] = d(table(lay, st, {0x110: guests["thiscall3"], 0x124: guests["thiscall0"],
+    data[0:4] = d(table(lay, st, {0x110: guests["window_run"], 0x124: guests["thiscall0"],
                                   0x170: guests["thiscall1"]}))
     data[CHAT:CHAT + 4] = d(table(lay, st, {0x4: guests["thiscall1"], 0x8: guests["thiscall0"],
                                             0x124: guests["thiscall0"]}))

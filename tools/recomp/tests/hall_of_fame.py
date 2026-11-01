@@ -152,7 +152,9 @@ ORDER = ["hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-
          "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file"]
 WORLD = {"hof-labels", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record",
          "hof-record-global"}
-GUESTS = {"hof-civs": (("getter", None),), "hof-screen": (("thiscall0", None),), "hof-hall": (("thiscall1", None),)}
+GUESTS = {"hof-civs": (("getter", None),), "hof-screen": (("thiscall0", None), ("surface_width", None),
+                                                          ("surface_height", None)),
+          "hof-hall": (("thiscall1", None),)}
 
 
 def d(v: int) -> bytes:
@@ -359,7 +361,8 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         image = 0
         if edge == 1 or edge is None and rng.random() < 0.8:
             vt = lay.place(IMAGE_SLOTS, 0)
-            st.write(vt, b"".join(d(guests["thiscall0"] if k in (0xD8 // 4, 0xDC // 4) else rng.getrandbits(32))
+            st.write(vt, b"".join(d(guests["surface_width"] if k == 0xD8 // 4 else guests["surface_height"] if k == 0xDC // 4
+                                    else rng.getrandbits(32))
                                   for k in range(IMAGE_SLOTS // 4)))
             image = lay.place(0x10, 0)
             st.write(image, d(vt))

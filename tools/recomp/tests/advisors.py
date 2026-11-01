@@ -25,7 +25,7 @@ M32 = 0xFFFFFFFF
 
 KINDS = {"advisor-form": 1, "advisor-words": 11, "quip-advisor": 6}
 ORDER = ["advisor-form", "advisor-words", "quip-advisor"]
-GUESTS = {"advisor-form": (("thiscall0", None), ("thiscall1", None), ("thiscall4", None))}
+GUESTS = {"advisor-form": (("thiscall0", None), ("thiscall1", None), ("thiscall4", None), ("advisor_kind", None))}
 
 FORM_SIZE = 0x28E00
 # The buttons the screens show or hide.
@@ -57,7 +57,7 @@ def table(lay, st, slots: dict[int, int]) -> int:
 
 def form(rng: random.Random, lay, st, guests: dict[str, int]) -> int:
     data = Sparse(FORM_SIZE)
-    data[0:4] = d(table(lay, st, {0x124: guests["thiscall0"], 0x170: guests["thiscall0"]}))
+    data[0:4] = d(table(lay, st, {0x124: guests["thiscall0"], 0x170: guests["advisor_kind"]}))
     button = table(lay, st, {0x4: guests["thiscall1"], 0x8: guests["thiscall0"], 0x124: guests["thiscall0"]})
     for at in BUTTONS:
         data[at:at + 4] = d(button)

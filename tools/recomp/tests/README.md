@@ -247,6 +247,34 @@ keep it after they all have run (`invariants.settle`). Invariants of one
 world's objects stay with the world that makes them: a unit is in no chain
 of armies that comes back to it (`unit_queries.make_world`).
 
+The stubs of game functions answer what the real function can return,
+not what the queue of results gives, which is any dword (#270). Each game
+stub whose function's callers read its result (the recompiler's analysis
+of the callers' reads, registers.py: a known read of al, as a value or
+by a push; reads of the bits above it alone are merges, what a function
+that returns nothing leaves under a byte its caller writes) declares the
+range of that result (`answers.py`: a bool in al, a span, some values, a
+record's index below the scenario's count of them, an object of the
+state, with the reason), and the tester refuses one that does not
+(`gen_overrides.check_answers`, and for a test's own stubs `prepare`).
+A body that takes its answer from the queue maps it into the range
+before each return (`answers.fit`), keeping one in it; every declared
+stub checks its answer at its returns and traps (ud2) outside the range,
+which the report names as the stub's check, so that a body that answers
+beyond its range fails its tests. The callbacks that stand for one game
+method each declare theirs too (`answers.CALLBACK_RETURNS`); the generic
+thiscall ones (`thiscall1`, ...) stand for any method of their convention
+and answer a bool, 0 or 1, which a caller that reads al alone takes, as
+MSVC's callers of a C++ bool do: one called from an indirect call of the
+original whose caller reads more of eax (each overrides test's table of
+those calls' return addresses in its copies, `ANSWER_SITES`) faults, and
+the state fails, so that a slot whose result the code reads takes a
+callback of its own with the method's answer; the report lists those
+calls by their game addresses. The C runtime's indirect calls are left
+out, and its cdecl and stdcall callbacks keep the queue's results, as
+its tests' callbacks and import stubs stand for the runtime's and
+Win32's behaviour.
+
 The guard sees only crashes: a generator that misses reachable
 cases without crashing passes it, and what covers that is the planted
 bugs of the self-check (below), each of which a reachable state must

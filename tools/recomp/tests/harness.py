@@ -377,6 +377,9 @@ class Snippet:
     # its first byte, the offset of its entry from there and the size of the
     # copied bytes, which keep their game offsets.
     copy_of: tuple[int, int, int] | None = None
+    # A guest whose traps (ud2) are the checks of its answers
+    # (gen_overrides.guest_snippet), which the lifter warns of.
+    answers: bool = False
     # Where it was assembled: [start, end) (Build.assemble).
     span: tuple[int, int] = (0, 0)
 
@@ -1231,16 +1234,20 @@ def check_warnings(prog: Program, warnings: list[str],
     """Splits the lifter's warnings into expected ones (counted by kind) and
     the others, each with the tests whose code it is in. Expected are flags
     read after a `div`, which leaves them undefined (the tests mask them, and
-    the lifter's choice is free), and lift errors in tests whose known
-    difference allows the trap they cause. Anything else (flags read after a
+    the lifter's choice is free), lift errors in tests whose known
+    difference allows the trap they cause, and the traps of the guests'
+    checks of their answers (Snippet.answers). Anything else (flags read after a
     call, traps, CFG warnings) means the lifted code is not what the test
     meant to check."""
     from .known import STATUS  # known imports this module
 
     by_entry: dict[int, list[Test]] = defaultdict(list)
+    checking: set[int] = set()
     for t in tests:
         for s in dict.fromkeys([t.snip] + t.snip.deps):
             by_entry[s.entry].append(t)
+            if s.answers:
+                checking.add(s.entry)
     expected: Counter = Counter()
     unexpected = []
     for w in warnings:
@@ -1251,6 +1258,9 @@ def check_warnings(prog: Program, warnings: list[str],
             continue
         m = _LIFT_ERROR.match(w)
         users = by_entry.get(int(w[:8], 16), []) if re.match(r"^[0-9a-f]{8}:", w) else []
+        if users and int(w[:8], 16) in checking and re.match(r"^[0-9a-f]{8}: ud2 at ", w):
+            expected["a stub's check of its answer (ud2)"] += 1
+            continue
         if m and users and all(t.known and t.known.allow.kinds & STATUS for t in users):
             expected["lift error, allowed as a known difference"] += 1
             continue

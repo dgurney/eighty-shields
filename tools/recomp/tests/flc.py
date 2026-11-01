@@ -67,6 +67,7 @@ import types
 from dataclasses import dataclass
 
 from .. import registers
+from . import answers
 from . import files as F
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init
@@ -360,13 +361,14 @@ def stubs(release: str) -> dict:
     out = {
         "palette_construct": Guest(0, (f"mov dword ptr [ecx], {VT_PALETTE:#x}",
                                        f"mov eax, dword ptr [{W_CONSTRUCTED_JGL:#x}]", "mov dword ptr [ecx+4], eax",
-                                       "mov eax, ecx", "ret"), this=True, game=True),
-        "flc_player_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
-        "flc_player_attach": Guest(2, attach, this=True, game=True),
-        "sprite_copy": Guest(1, ("mov eax, ecx", "ret 4"), this=True, game=True),
+                                       "mov eax, ecx", "ret"), this=True, game=True, returns=answers.this()),
+        "flc_player_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True, returns=answers.this()),
+        "flc_player_attach": Guest(2, attach, this=True, game=True,
+                                   returns=answers.status("0, 7 or 0x10 (an interface error)")),
+        "sprite_copy": Guest(1, ("mov eax, ecx", "ret 4"), this=True, game=True, returns=answers.this()),
     }
     if release == "steam":
-        out["palette_delete"] = Guest(1, ("mov eax, ecx", "ret 4"), this=True, game=True)
+        out["palette_delete"] = Guest(1, ("mov eax, ecx", "ret 4"), this=True, game=True, returns=answers.this())
     else:
         out["palette_destruct"] = Guest(0, ("ret",), this=True, game=True)
     return out

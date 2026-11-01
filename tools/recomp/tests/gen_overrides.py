@@ -605,6 +605,7 @@ from .. import frame, libraries
 from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
+from . import answers
 from . import templates as T
 from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, file_dialog, files, flc, formats,
                hall_of_fame, heap, ini_file, invariants, map_generation, map_placement, path_search, paths, pcx,
@@ -623,7 +624,7 @@ from . import text as text_files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
-from .harness import (ABS_SIZE, BIG, DATA, DATA_SIZE, FIXED_SLOTS_END, EAX, ECX, EDX, ESP0, IMAGE_BASE, M32, OPT_FP_FILL, OPT_FUNC,
+from .harness import (ABS_SIZE, BIG, CODE_BASE, DATA, DATA_SIZE, FIXED_SLOTS_END, EAX, ECX, EDX, ESP0, IMAGE_BASE, M32, OPT_FP_FILL, OPT_FUNC,
                       OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, OUT, SLOT_CALL, SLOT_CHOICES_VBTABLES,
                       SLOT_POPUP_CHOICES, POPUP_CHOICES_MAX, SLOT_POPUP_VTABLE, STACK, STACK_SIZE, DEEP_STACK, Snippet, Sparse, StateGen,
                       Test, game_place, hb)
@@ -681,6 +682,9 @@ WIDE_KINDS |= {"advisor-form"}
 WIDE_KINDS |= {"diplomacy-form"}
 # The bombards' worlds, with the text labels' table of a bombard's messages.
 WIDE_KINDS |= set(bombard.FIRST)
+# The text labels' table (ui.py), of 0x3000 bytes, which a world beside it
+# has no room for in the data region.
+WIDE_KINDS |= {"label-table"}
 WIDE_ROOM = 0x80000
 # The tests whose states run long by design, with limits of their own
 # (Unicorn's translation blocks, the lifted code's CPU seconds): the land's
@@ -978,7 +982,7 @@ DATAIO_KINDS = {"dataio": len(DATAIO_EDGES), "dataio-record": len(RECORD_EDGES)}
 # through, and the edge records: the version in the first, the record whose
 # size changes and by how much, the record with another FOURCC, and whether
 # the 12 bytes of an older save are before the fourth.
-TILE_IO_GUESTS = (("thiscall0", 0xC8), ("thiscall1", 0x08), ("thiscall1", 0x0C))
+TILE_IO_GUESTS = (("tile_nibble0", 0xC8), ("thiscall1", 0x08), ("thiscall1", 0x0C))
 TILE_RECORD_EDGES = ([(v, None, 0, None, False) for v in (6, 0, 1, 2, 3, 4, 5, 7, -1, 0x7F, -0x80)]
                      + [(6, k, d, None, False) for k in range(4) for d in (-1, 1, "empty")]
                      + [(6, None, 0, k, False) for k in range(4)] + [(6, None, 0, None, True)])
@@ -991,11 +995,11 @@ PLAYER_KINDS = {"player": len(players.EDGES)}
 PLAYER_PARTS = ("player-buffer", "player-records", "player-count")
 # A unit's record functions (world.UNIT): the slots of its escorters' vtable
 # that they call (write, read, record_size), and the edge units and records.
-UNIT_GUESTS = (("thiscall1", 0x08), ("thiscall1", 0x0C), ("thiscall0", 0x10))
+UNIT_GUESTS = (("dataio_write", 0x08), ("dataio_read", 0x0C), ("record_size", 0x10))
 UNIT_KINDS = {"unit": len(objects.UNIT_EDGES), "unit-record": len(objects.UNIT_RECORD_EDGES)}
 # A city's record functions (cities.py): the callbacks of its parts' and
 # citizens' vtable, write, read and size; the edge cities and records.
-CITY_GUESTS = (("record_write", 0x08), ("record_read", 0x0C), ("thiscall0", 0x10))
+CITY_GUESTS = (("record_write", 0x08), ("record_read", 0x0C), ("record_size", 0x10))
 CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RECORD_EDGES)}
 # Kinds whose edge states combine: a map, an arena, a DataIO object, a tile,
 # a player, a unit, a city or a scenario's record (biq.py, rules.py,
@@ -1081,6 +1085,21 @@ RESULT_EDGES = [0, 1, 10, 0xFFFF, M32, 0x80000000]
 # itself), and the hash of the texts of the context menu's items that its
 # stubs add, which memory compares.
 FONT, MENU_TEXT_HASH = DATA + 0xC0, DATA + 0xE8
+# The table of the return addresses of the indirect calls in an overrides
+# test's copies whose callers read the result (answer_sites_table), and its
+# mark: a generic callback (CALLBACKS without a declared answer) called from
+# one of them faults (GENERIC_CHECK), as its result is the queue's.
+ANSWER_SITES, ANSWER_SITES_MARK, ANSWER_SITES_MAGIC = DATA + 0x118, DATA + 0x11C, 0x534E4141
+# Where a generic callback reached from such a call reads, unmapped (the
+# overrides tests have no demand pages): ANSWER_FAULT plus the call's
+# return address's offset in the code, which the report gives as the game
+# address of the call (report.answer_site).
+ANSWER_FAULT = 0x0E100000
+# The citizen that the stub of a city's list's add gives (city_add_citizen),
+# whose init is a stub too: room in OUT that no slot has.
+CITIZEN = OUT + 0x780
+# The pixels that the stub of a jgl surface's LockBits gives (surface_lock_bits).
+SURFACE_BITS = OUT + 0x7C0
 # The lines of a script's section that the global text reader's stub reads
 # (text_read_line's), where a state has one (diplomacy_screen.py's): the
 # next of them (NUL-terminated, one after another), how many are left and
@@ -1130,6 +1149,10 @@ class Guest:
     # The stack arguments recorded by their low byte: a flag the function
     # reads as a byte, whose caller leaves what it likes above it.
     bytes: tuple[int, ...] = ()
+    # What a game function's stub answers, as the real function can return
+    # it (answers.py), checked at its returns; None for one whose callers
+    # read no result (check_answers).
+    returns: answers.Returns | None = None
 
 
 # The next result from the queue in eax; the queue wraps around, so that a
@@ -1147,10 +1170,21 @@ RESULT = (f"mov eax, dword ptr [{RESULTS:#x}]", f"add dword ptr [{RESULTS:#x}], 
 PLAYER_NAMES = OUT + 0x190
 
 
-def player_name(k: int, letter: str) -> tuple[str, ...]:
+def player_name(k: int, letter: str, pops: int = 0) -> tuple[str, ...]:
     at = PLAYER_NAMES + 8 * k
     return RESULT + ("and eax, 7", "add eax, 0x30", f"mov byte ptr [{at:#x}], {ord(letter):#x}",
-                     f"mov byte ptr [{at + 1:#x}], al", f"mov byte ptr [{at + 2:#x}], 0", f"mov eax, {at:#x}", "ret")
+                     f"mov byte ptr [{at + 1:#x}], al", f"mov byte ptr [{at + 2:#x}], 0", f"mov eax, {at:#x}",
+                     f"ret {pops}" if pops else "ret")
+
+
+def world_object(slot: int, otherwise: tuple[str, ...] = ("xor eax, eax",)) -> tuple[str, ...]:
+    """Code that loads eax with the object of the world at the tester's
+    dword `slot` (a city, a unit, a leader's name), which the worlds that
+    have one set; in a state whose world has none, where the dword is the
+    data region's random bytes, `otherwise` (none). It keeps every register
+    but eax and the flags."""
+    return (f"mov eax, dword ptr [{slot:#x}]", f"cmp eax, {answers.STATE_LO:#x}", "jb 88f",
+            f"cmp eax, {answers.STATE_HI:#x}", "jb 89f", "88:", *otherwise, "89:")
 
 
 # A popup's destructor's stub forgets the popup (POPUP_ANCHOR).
@@ -1609,6 +1643,77 @@ CALLBACKS = {
     "thiscall7": Guest(7, RESULT + ("ret 28",), this=True),
     "thiscall8": Guest(8, RESULT + ("ret 32",), this=True),
     "thiscall10": Guest(10, RESULT + ("ret 40",), this=True),
+    # The jgl object's window handle, size and pixel format (its slots 0x20,
+    # 0xa8, 0xac and 0xb4, docs/re/jgl.md), and a jgl surface's colour key,
+    # width and height (its slots 0xc0, 0xd8 and 0xdc).
+    "jgl_hwnd": Guest(0, RESULT + ("ret",), this=True),
+    "jgl_width": Guest(0, RESULT + ("ret",), this=True),
+    "jgl_height": Guest(0, RESULT + ("ret",), this=True),
+    "jgl_is_rgb565": Guest(0, RESULT + ("ret",), this=True),
+    "surface_color_key": Guest(0, RESULT + ("ret",), this=True),
+    "surface_width": Guest(0, RESULT + ("ret",), this=True),
+    "surface_height": Guest(0, RESULT + ("ret",), this=True),
+    # The advisor an advisor's screen names (its slot 0x170, advisors.h).
+    "advisor_kind": Guest(0, RESULT + ("ret",), this=True),
+    # A tile's methods of random results, by their results (map.h's Tile
+    # slots), for the tests of a tile of random bytes: a bool of a player's
+    # and of its own, a dword of flags (its features, its overlays as a
+    # player knows them), a byte (its rivers, its territory), a word (an id
+    # in ax: its city, building, landmass) and a type (bits of its terrain).
+    "tile_bool1": Guest(1, RESULT + ("ret 4",), this=True),
+    "tile_bool0": Guest(0, RESULT + ("ret",), this=True),
+    "tile_overlays_any": Guest(1, RESULT + ("ret 4",), this=True),
+    "tile_dword0": Guest(0, RESULT + ("ret",), this=True),
+    "tile_byte0": Guest(0, RESULT + ("ret",), this=True),
+    "tile_word0": Guest(0, RESULT + ("ret",), this=True),
+    "tile_nibble0": Guest(0, RESULT + ("ret",), this=True),
+    "tile_stage": Guest(0, RESULT + ("ret",), this=True),
+    # A player's methods whose results the AI's code reads (player.h's
+    # slots): attitude_toward, mood_toward, relation_score, eight,
+    # tech_value, map_value and consider_trade.
+    "player_attitude": Guest(2, RESULT + ("ret 8",), this=True),
+    "player_mood": Guest(2, RESULT + ("ret 8",), this=True),
+    "player_relation_score": Guest(1, RESULT + ("and eax, 0x7ff8", "ret 4"), this=True),
+    "player_eight": Guest(0, RESULT + ("ret",), this=True),
+    "player_best_government": Guest(0, RESULT + ("ret",), this=True),
+    # A city's AI's tile for a worker and the defenders it wants (city.h's
+    # slots 0x40 and 0x5c).
+    "city_best_worker_tile_slot": Guest(2, RESULT + ("ret 8",), this=True),
+    "city_defenders_wanted": Guest(0, RESULT + ("ret",), this=True),
+    # A unit's escorters wanted and its count of slot 0x2c (unit.h), a
+    # city's levels (is_metropolis, is_city_or_larger), its slots 0x44 and
+    # 0x6c, its supported units and its instruction of a worker (city.h).
+    "unit_escorts_needed": Guest(0, RESULT + ("ret",), this=True),
+    "unit_count_2c": Guest(3, RESULT + ("ret 12",), this=True),
+    # And its value of a tile (its slot 0x30): slot 0x2c's count, halved and
+    # raised by 2 or 4.
+    "unit_tile_value": Guest(2, RESULT + ("ret 8",), this=True),
+    "city_level": Guest(0, RESULT + ("ret",), this=True),
+    "city_method_6c": Guest(2, RESULT + ("ret 8",), this=True),
+    "city_count_44": Guest(1, RESULT + ("ret 4",), this=True),
+    "city_supported_units": Guest(0, RESULT + ("ret",), this=True),
+    "city_instruct_worker": Guest(4, RESULT + ("ret 16",), this=True),
+    # A player's comparison of the civilizations' flavours (its slot 0xa8),
+    # a popup form's can_show (0x19c), and a jgl surface's DC and its bits
+    # (its slots 0x28 and 0x10, docs/re/jgl.md), these in the tester's own
+    # pixels (SURFACE_BITS).
+    "player_compare_races": Guest(1, RESULT + ("ret 4",), this=True),
+    "popup_can_show": Guest(0, RESULT + ("ret",), this=True),
+    # A window's modal loop (its slot 0x110), which answers whether it ran.
+    "window_run": Guest(3, RESULT + ("ret 12",), this=True),
+    "surface_dc": Guest(0, RESULT + ("ret",), this=True),
+    "surface_lock_bits": Guest(0, (f"mov eax, {SURFACE_BITS:#x}", "ret"), this=True),
+    # A DataIO record's size (its slot 0x10) and a civilization's free tech
+    # (its RACE record's slot 0x1c).
+    "record_size": Guest(0, RESULT + ("ret",), this=True),
+    "civ_free_tech": Guest(1, RESULT + ("ret 4",), this=True),
+    "player_tech_value": Guest(3, RESULT + ("ret 12",), this=True),
+    "player_map_value": Guest(2, RESULT + ("ret 8",), this=True),
+    "player_consider_trade": Guest(10, RESULT + ("ret 40",), this=True),
+    # A civilization's has_trait(trait) and effective aggression (its RACE
+    # record's slots 0 and 0x20, civilization.h).
+    "civ_has_trait": Guest(1, RESULT + ("ret 4",), this=True),
+    "civ_aggression": Guest(0, RESULT + ("ret",), this=True),
     # The map's art's picture's pixels and size (map_view.py's art-renderer).
     "art_pixels": Guest(0, (f"mov eax, dword ptr [{ART_PIXELS:#x}]", "ret"), this=True),
     "art_size": Guest(0, (f"mov eax, dword ptr [{ART_SIZE:#x}]", "ret"), this=True),
@@ -1646,7 +1751,7 @@ CALLBACKS = {
     "player_choice_of_research": Guest(1, RESULT + ("and eax, 7", "cmp eax, 7", "jne 5f", "mov eax, -1", "5:", "ret 4"),
                                        this=True),
     "player_unit_to_disband": Guest(0, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f",
-                                                 f"mov eax, dword ptr [{SPAWNED_UNIT:#x}]", "5:", "ret"), this=True),
+                                                 *world_object(SPAWNED_UNIT), "5:", "ret"), this=True),
     # The tile methods that the TILE section's reader calls on each tile
     # (map-tiles): one each, so that the call log tells them apart.
     **{name: Guest(1, RESULT + ("ret 4",), this=True)
@@ -1714,6 +1819,8 @@ CALLBACKS = {
     # TERR records, from the world's.
     "map_site_value": Guest(2, RESULT + map_placement.SITE_VALUE + ("ret 8",), this=True),
     "map_resource_site_slot": Guest(4, RESULT + ("ret 16",), this=True, bytes=(3,)),
+    # And the hut's site check (its slot 0x48), a bool.
+    "map_hut_site_ok": Guest(2, RESULT + ("ret 8",), this=True),
     "map_site_record": Guest(3, map_placement.SITE_RECORD, this=True),
     # A river map's tiles' methods that the lakes' and rivers' steps call
     # (map_rivers.py): add_rivers and clear_rivers, which set and clear the
@@ -1988,7 +2095,17 @@ GAME_STUBS = {
     # error_message), and the text labels' check, which returns the label.
     "text_param_int": Guest(2, RESULT + ("ret",), game=True),
     "text_param_string": Guest(4, RESULT + ("ret",), game=True),
-    "text_buffer_check_ptr": Guest(1, ("mov eax, dword ptr [esp+4]", "ret 4"), this=True, game=True),
+    # As the game's: the start of the buffer for a label at or before it,
+    # none for one past its end, else the label; where the world sets no
+    # buffer (ui.TEXT_BUFFER_MARK) and gives labels of its own, which are
+    # the buffer's texts in the game, the label.
+    "text_buffer_check_ptr": Guest(1, ("mov eax, dword ptr [esp+4]",
+                                       f"cmp dword ptr [{ui.TEXT_BUFFER_MARK:#x}], {ui.TEXT_BUFFER_MAGIC:#x}",
+                                       "jne 6f",
+                                       "cmp eax, dword ptr [ecx+8]", "ja 5f",
+                                       "mov eax, dword ptr [ecx+8]", "ret 4", "5:", "push edx",
+                                       "mov edx, dword ptr [ecx+8]", "add edx, dword ptr [ecx+0x10]", "cmp eax, edx",
+                                       "pop edx", "jbe 6f", "xor eax, eax", "6:", "ret 4"), this=True, game=True),
     # The popup that select_transport shows (civ3/game/unit_moves.cpp): its
     # text, a choice and its showing, which the call log has with their
     # arguments; the choice the player makes is the queue's.
@@ -2123,11 +2240,11 @@ GAME_STUBS = {
     # The nearest city: none, or the world's (NEAREST_CITY), as the queue's
     # bit 0 says.
     "find_nearest_city": Guest(7, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f",
-                                            f"mov eax, dword ptr [{NEAREST_CITY:#x}]", "5:", "ret"), game=True),
+                                            *world_object(NEAREST_CITY), "5:", "ret"), game=True),
     "mp_send_battle": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "mp_send_defensive_bombard": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     # A surface without a jgl surface yet, as the constructor leaves it.
-    "surface_construct": Guest(0, ("mov dword ptr [ecx+4], 0",) + RESULT + ("ret",), this=True, game=True),
+    "surface_construct": Guest(0, ("mov dword ptr [ecx+4], 0", "mov eax, ecx", "ret"), this=True, game=True),
     "surface_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
     # A defender's leaving of its group in a battle's set-up, which works on
     # its escorters' vector and the other units.
@@ -2183,7 +2300,7 @@ GAME_STUBS = {
     "main_screen_wonder_started": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "city_form_refresh": Guest(0, RESULT + ("ret",), this=True, game=True),
     "main_screen_confirm_population_unit": Guest(2, RESULT + ("ret 8",), this=True, game=True),
-    "player_spawn_unit": Guest(8, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f", f"mov eax, dword ptr [{SPAWNED_UNIT:#x}]",
+    "player_spawn_unit": Guest(8, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f", *world_object(SPAWNED_UNIT),
                                             "5:", "ret 32"), this=True, game=True),
     "city_unit_experience": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "city_raze": Guest(2, RESULT + ("ret 8",), this=True, game=True),
@@ -2279,7 +2396,7 @@ GAME_STUBS = {
     "game_city_site_ok": Guest(5, RESULT + ("ret 20",), this=True, game=True),
     "player_create_city": Guest(6, RESULT + ("test al, 1", "mov eax, 0", "jz 4f",
                                             f"cmp dword ptr [{unit_move.CITY_MADE:#x}], {unit_move.CITY_MADE_MARK:#x}",
-                                            "jne 5f", "4:", f"mov eax, dword ptr [{unit_move.HUT_CITY:#x}]",
+                                            "jne 5f", "4:", *world_object(unit_move.HUT_CITY),
                                             "5:", "ret 24"), this=True, game=True),
     "player_hut_unit_type": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "player_tech_depth": Guest(2, RESULT + ("ret 8",), this=True, game=True),
@@ -2437,20 +2554,24 @@ GAME_STUBS = {
                                                 f"{v & M32:#x}" for k, v in enumerate(table)] +
                                    [f"mov dword ptr [ecx+{0x1468 + at:#x}], {SLOT_CHOICES_VBTABLES + 12 * n:#x}"]),
                                  "pop edx")
-                             + RESULT + ("ret",), this=True, game=True, callbacks=("popup_text",)),
+                             + (f"mov eax, dword ptr [{POPUP_ANCHOR:#x}]", "ret"), this=True, game=True,
+                             callbacks=("popup_text",)),
     "popup_part_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
     # The last steps of a popup's destructor, inlined or called, which drop
     # it as POPUP_ANCHOR.
     "popup_part_destruct": Guest(0, DROP_POPUP + RESULT + ("ret",), this=True, game=True),
     "popup_destruct": Guest(0, DROP_POPUP + RESULT + ("ret",), this=True, game=True),
-    "get_popup_form": Guest(0, (f"mov eax, dword ptr [{POPUP_FORM:#x}]", "ret"), game=True),
+    "get_popup_form": Guest(0, (*world_object(POPUP_FORM), "ret"), game=True),
     "player_civ_adjective": Guest(0, player_name(0, "A"), this=True, game=True),
     "player_civ_noun": Guest(0, player_name(1, "N"), this=True, game=True),
     "message_log_add_summary": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     # A citizen's index into the dword its argument points to, as the list's
-    # add gives it.
+    # add gives it, and the citizen: one of the tester's own (CITIZEN), whose
+    # init is a stub too, or none, now and then, where the list cannot grow.
     "city_add_citizen": Guest(1, RESULT + ("mov ecx, dword ptr [esp+4]", "mov edx, eax", "and edx, 7",
-                                           "mov dword ptr [ecx], edx", "ret 4"), this=True, game=True),
+                                           "mov dword ptr [ecx], edx", "and eax, 0x38", "cmp eax, 0x38",
+                                           "mov eax, 0", "je 5f", f"mov eax, {CITIZEN:#x}", "5:", "ret 4"),
+                              this=True, game=True),
     "citizen_init": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "text_reader_base_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
     "spaceship_screen_update": Guest(1, RESULT + ("ret 4",), this=True, game=True),
@@ -2566,7 +2687,7 @@ GAME_STUBS = {
     "world_map_read": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "map_allocate_tiles": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "tile_read_biq": Guest(3, RESULT + ("ret 12",), this=True, game=True, bytes=(1, 2)),
-    "continent_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "continent_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
     "continent_reset": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "continent_read": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "map_clear_continents": Guest(0, ("mov dword ptr [ecx+0x150], -1",) + RESULT + ("ret",), this=True, game=True),
@@ -2758,10 +2879,14 @@ GAME_STUBS = {
     # A transport is none or a unit of the moves' world (unit_move.TRANSPORT),
     # as the queue's bit 0 says.
     "unit_find_transport": Guest(2, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f",
-                                              f"mov eax, dword ptr [{unit_move.TRANSPORT:#x}]", "5:", "ret 8"),
+                                              *world_object(unit_move.TRANSPORT), "5:", "ret 8"),
                                  this=True, game=True),
     "unit_ai_wait_for_escorts": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "unit_found_city": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # A city founded: none, or the world's (HUT_CITY), as the queue's bit 0
+    # says.
+    "unit_found_city": Guest(2, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f",
+                                          *world_object(unit_move.HUT_CITY), "5:", "ret 8"),
+                             this=True, game=True),
     "unit_join_city": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "unit_disband": Guest(0, RESULT + ("ret",), this=True, game=True),
     "unit_load": Guest(1, RESULT + ("ret 4",), this=True, game=True),
@@ -2880,7 +3005,7 @@ GAME_STUBS = {
     "research_popup_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
     "research_popup_clear": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "research_popup_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "popup_13a8_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "popup_13a8_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
     "picker_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
     "picker_set_parent": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "picker_add": Guest(2, RESULT + ("ret 8",), this=True, game=True),
@@ -2903,7 +3028,7 @@ GAME_STUBS = {
     "era_splash_show": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "unit_refresh_art": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "player_city_for_message": Guest(2, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f",
-                                                 f"mov eax, dword ptr [{NEAREST_CITY:#x}]", "5:", "ret 8"),
+                                                 *world_object(NEAREST_CITY), "5:", "ret 8"),
                                      this=True, game=True),
     # And the popup's destructor's, which it inlines.
     "popup_base_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
@@ -2935,7 +3060,7 @@ GAME_STUBS = {
     "window_show": Guest(1, RESULT + ("ret",), game=True),
     "button_create": Guest(8, RESULT + ("ret 32",), this=True, game=True),
     "button_set_tooltip": Guest(1, RESULT + ("ret 4",), this=True, game=True),
-    "player_leader_name": Guest(0, (f"mov eax, dword ptr [{hall_of_fame.HOF_LEADER:#x}]", "ret"), this=True,
+    "player_leader_name": Guest(0, (*world_object(hall_of_fame.HOF_LEADER, player_name(7, "L")[:-1]), "ret"), this=True,
                                 game=True),
     # What the scenario list calls (civ3/game/scenario_list.cpp): the list
     # box's clear, add of a row and selection, its window's bounds, font and
@@ -2975,7 +3100,9 @@ GAME_STUBS = {
                                          f"mov eax, dword ptr [{TEXT_LINE_AT:#x}]", "ret",
                                          # At the end, an empty line and none.
                                          "6:", "push ecx", f"mov ecx, dword ptr [{TEXT_LINE_AT:#x}]",
-                                         "mov byte ptr [ecx], 0", "pop ecx", "5:", "ret"), game=True),
+                                         "mov byte ptr [ecx], 0", "pop ecx", "ret",
+                                         # Without a script's lines, none.
+                                         "5:", "xor eax, eax", "ret"), game=True),
     "text_close": Guest(0, RESULT + ("ret",), game=True),
     "language_set": Guest(1, RESULT + ("ret",), game=True),
     "labels_load": Guest(0, RESULT + ("ret",), game=True),
@@ -2989,7 +3116,10 @@ GAME_STUBS = {
     "popup_set_default_fonts": Guest(4, RESULT + ("ret",), game=True),
     "button_set_default_fonts": Guest(3, RESULT + ("ret",), game=True),
     "font_table_create": Guest(5, RESULT + ("ret 20",), this=True, game=True),
-    "font_table_get": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # A font of the table: font_get's.
+    "font_table_get": Guest(2, (f"mov dword ptr [{FONT + 4:#x}], {FONT:#x}", f"mov dword ptr [{FONT + 8:#x}], 10",
+                                f"mov dword ptr [{FONT + 12:#x}], 12", f"mov dword ptr [{FONT + 16:#x}], 2",
+                                f"mov eax, {FONT:#x}", "ret 8"), this=True, game=True),
     "font_set_default": Guest(1, RESULT + ("ret",), game=True),
     "text_colors_set": Guest(1, RESULT + ("ret",), game=True),
     "ui_styles_init": Guest(0, RESULT + ("ret",), game=True),
@@ -3959,6 +4089,93 @@ for _name in POPUP_PARTS:
         recorded=False)
 
 
+def uses_result(body: tuple[str, ...]) -> bool:
+    """Whether a guest's body takes a result from the queue (RESULT)."""
+    n = len(RESULT)
+    return any(body[k:k + n] == RESULT for k in range(len(body) - n + 1))
+
+
+def answering(g: Guest, r: answers.Returns) -> Guest:
+    """`g` answering `r`: a body that takes a result from the queue maps its
+    answer into the range before each of its returns (answers.fit), which
+    keeps one in it, so that what it makes of the queue's bits stays as it
+    was; one that makes its answer otherwise answers as it does, which its
+    returns' checks hold to the range."""
+    body = g.body
+    if answers.has_labels(body, answers.FIT_LABELS):
+        raise ValueError(f"a stub's body has one of the labels {answers.FIT_LABELS}, which the range's code uses")
+    if uses_result(body) and not r.pointer:
+        fitted = answers.fit(r)
+        body = tuple(x for line in body for x in ((*fitted, line) if answers.is_ret(line) else (line,)))
+    return dataclasses.replace(g, body=body, returns=r)
+
+
+# The texts that the game gives from its records (a government's leader
+# title, a leader's possessive, an era's name, a culture's comparison):
+# texts of their own, as player_name's, which the callers pass to the
+# popups' parameters; and a message's rectangle, its member at 0x28.
+for _name, _k, _letter, _pops in (("government_leader_title", 3, "T", 8), ("player_leader_possessive", 4, "P", 8),
+                                  ("scenario_era_name", 5, "E", 4), ("culture_compare_text", 6, "C", 8)):
+    GAME_STUBS[_name] = dataclasses.replace(GAME_STUBS[_name], body=player_name(_k, _letter, _pops))
+GAME_STUBS["map_message_rect"] = dataclasses.replace(GAME_STUBS["map_message_rect"],
+                                                     body=("lea eax, [ecx+0x28]", "ret"))
+for _name, _r in answers.RETURNS.items():
+    GAME_STUBS[_name] = answering(GAME_STUBS[_name], _r)
+for _name, _r in answers.CALLBACK_RETURNS.items():
+    CALLBACKS[_name] = answering(CALLBACKS[_name], _r)
+# A callback of the queue's results without a declared answer stands for
+# any method of its convention (thiscall1 in a vtable's slot), whose result
+# the code calling it must not read as more than a bool: a thiscall one
+# answers 0 or 1 (a cdecl or stdcall one, the C runtime's callbacks of its
+# own tests, the queue's result),
+# as a C++ bool, which the callers that read al alone take (MSVC's bool is
+# 0 or 1 in al); called from an indirect call whose caller reads more of
+# eax (the overrides test's ANSWER_SITES), it faults, and the state fails: a
+# slot whose result is read takes a callback of its own, whose answer is
+# the method's (answers.CALLBACK_RETURNS). Its return address is that of
+# the call in the original's copy: the hand-written side's calls come from
+# elsewhere, so the fault is the original's alone.
+def generic_check(body: tuple[str, ...], method: bool) -> tuple[str, ...]:
+    checked = ("push eax", "push ecx", f"cmp dword ptr [{ANSWER_SITES_MARK:#x}], {ANSWER_SITES_MAGIC:#x}", "jne 92f",
+               f"mov ecx, dword ptr [{ANSWER_SITES:#x}]", "mov eax, dword ptr [esp+8]",
+               "90:", "cmp dword ptr [ecx], 0", "je 92f", "cmp dword ptr [ecx], eax", "je 93f", "add ecx, 8",
+               "jmp 90b",
+               "93:", "cmp dword ptr [ecx+4], 0", "jne 92f",
+               f"sub eax, {CODE_BASE:#x}", f"mov eax, dword ptr [eax+{ANSWER_FAULT:#x}]",
+               "92:", "pop ecx", "pop eax")
+    if not method:
+        return checked + body
+    return checked + tuple(x for line in body for x in (("and eax, 1", line) if answers.is_ret(line) else (line,)))
+
+
+GENERIC_CALLBACKS = frozenset(n for n, g in CALLBACKS.items() if uses_result(g.body) and g.returns is None)
+for _name in GENERIC_CALLBACKS:
+    CALLBACKS[_name] = dataclasses.replace(CALLBACKS[_name], body=generic_check(CALLBACKS[_name].body,
+                                                                                   CALLBACKS[_name].this))
+
+
+def answer_sites_table(name: str, copied: list[tuple[int, Snippet]],
+                       sites: dict[int, list[tuple[int, bool]]]) -> Snippet:
+    """The table of ANSWER_SITES: the return addresses, in the copies, of
+    the indirect calls of `copied` (function, its copy) whose callers read
+    the result (`sites`, by function: the return addresses' offsets from
+    its entry, and whether the callers read al alone), each with that
+    flag, ended by 0."""
+    # Its entry returns at once, as the lifter decodes from it: the table
+    # follows, which it does not decode.
+    lines = [f"{name}:", "ret"] + [f".long {copy.name} + {off:#x}, {int(al)}" for f, copy in copied
+                                   for off, al in sites.get(f, ())]
+    return Snippet(lines + [".long 0"], name=name)
+
+
+def answer_sites_init(table: Snippet):
+    """The state's ANSWER_SITES and its mark."""
+    def f(rng, st):
+        st.write(ANSWER_SITES, (table.entry + 1).to_bytes(4, "little"))
+        st.write(ANSWER_SITES_MARK, ANSWER_SITES_MAGIC.to_bytes(4, "little"))
+    return f
+
+
 def check_stub_pops(prog, stubs: dict[int, str]):
     """Raises ValueError for a game function's stub that pops other than
     the function's returns do (its `ret`'s bytes): the original's caller
@@ -3983,6 +4200,34 @@ def check_stub_pops(prog, stubs: dict[int, str]):
             bad.append(f"{name} at {addr:08x} pops {sorted(pops)}, the original {sorted(orig)}")
     if bad:
         raise ValueError("game stubs that pop other than their functions: " + "; ".join(bad))
+
+
+def answer_reads(res: registers.Result, va: int) -> int:
+    """The parts of eax that the callers of the function at `va` are known to
+    read after it returns, as a value or by a push (registers.py)."""
+    v = res.ret.get(va, 0)
+    return (v >> registers.VALUE_KNOWN | v >> registers.PUSH_KNOWN) & registers.ALL & 7
+
+
+def answer_problem(res: registers.Result, va: int, name: str, g: Guest) -> str | None:
+    """Why the stub `g` of the game function at `va` does not answer as the
+    function does (answers.py): its callers read a result that it declares
+    no range of."""
+    read = answer_reads(res, va)
+    # A result has its low byte: reads of the bits above it alone are of
+    # what the function leaves under a byte its caller writes (a merge).
+    if not read & 1 or g.returns is not None:
+        return None
+    return f"{name} at {va:08x}, whose callers read {', '.join(registers.names(read))}, declares no range"
+
+
+def check_answers(res: registers.Result, stubs: dict[int, str]):
+    """Raises ValueError for the game stubs whose functions' callers read a
+    result that the stub does not declare the range of (answer_problem)."""
+    bad = [p for va, name in sorted(stubs.items())
+           if (p := answer_problem(res, va, name, GAME_STUBS[name])) is not None]
+    if bad:
+        raise ValueError("game stubs that answer no declared range (answers.py): " + "; ".join(bad))
 
 
 def check_keeps(path: str, ov, read: dict | None):
@@ -4038,7 +4283,9 @@ def guest_snippet(name: str, g: Guest, tag: str | None = None) -> Snippet:
     """`g` at label `name`; the CRC of `tag` (by default `name`) is its tag
     in the call log."""
     rec = record(zlib.crc32((tag or name).encode()), g) if g.recorded else []
-    return Snippet([f"{name}:"] + rec + list(g.body), name=name)
+    body = answers.checked(g.body, g.returns) if g.returns else g.body
+    # Its traps (ud2) are its answers' checks (answers.check, GENERIC_CHECK).
+    return Snippet([f"{name}:"] + rec + list(body), name=name, answers="ud2" in body)
 
 
 @dataclass(frozen=True)
@@ -6471,10 +6718,28 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         bombard.keep_zeros(os.path.join(data_dir, "bombard"))
     stubs = STUBS[release]
     check_stub_pops(prog, stubs)
+    # What the callers of the stubbed functions read of their results.
+    reads = registers.analyze(prog, readers=False)
+    check_answers(reads, stubs)
     # The C runtime's code, whose tests fail allocations and TlsSetValue now
     # and then (make_args): it handles both, and the game's code reaches
     # neither (README.md, "Reachable states").
     crt = tuple(libraries.load_areas()["crt"][release])
+    # The indirect calls whose callers read the result's low byte, by
+    # function: the offsets of their return addresses from its entry and
+    # whether they read al alone (a bool), but
+    # in the C runtime, whose callbacks (atexit's, qsort's) its own tests
+    # stand for.
+    read_sites: dict[int, list[tuple[int, bool]]] = {}
+    for site in reads.sites:
+        if site.kind != "indirect" or crt[0] <= site.caller < crt[1]:
+            continue
+        v = site.reads(reads.ret[site.caller])
+        read = (v >> registers.VALUE_KNOWN | v >> registers.PUSH_KNOWN) & 7
+        if read & 1:
+            fn = prog.functions[site.caller]
+            ins = next(i for b in fn.blocks.values() for i in b.insns if i.ip == site.ip)
+            read_sites.setdefault(site.caller, []).append((ins.next - site.caller, read == 1))
     copies: dict[int, Snippet] = {}
     guests: dict[str, Snippet] = {}  # label -> snippet of an import stub or callback
     tests: list[Test] = []
@@ -6561,6 +6826,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
 
     def guest(name: str, g: Guest) -> Snippet:
         snip = guest_snippet(name, g)
+        # A count that bounds its answer is a game's global, {<global>}.
+        if any("{" in line for line in snip.lines):
+            places = {k: f"{v:#x}" for k, v in globals_at.items()}
+            snip.lines = [line.format(**places) if "{" in line else line for line in snip.lines]
         if name in guests and guests[name].lines != snip.lines:
             raise RuntimeError(f"guest {name} is not the one an earlier test made, which every test shares")
         return guests.setdefault(name, snip)
@@ -6613,14 +6882,17 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             if f in stubbed or f in stubs and f in reached:
                 name = label(EXE, f, "O")
                 tag, g = own[f] if f in own else (stubs[f], GAME_STUBS[stubs[f]])
+                if (problem := answer_problem(reads, f, tag, g)) is not None:
+                    raise ValueError(f"override {ov.name}: its game stub of {problem} (answers.py)")
                 if g.game:
                     g = dataclasses.replace(g, depth=exposure.reaches(f), saves=exposure.names(exposure.of(f)))
-                # A stub's body names the game's globals it reads (the popup
-                # constructor's object_arena), as {<global>}.
-                if any("{" in line for line in g.body):
-                    g = dataclasses.replace(g, body=tuple(line.format(**{k: f"{v:#x}" for k, v in globals_at.items()})
-                                                          for line in g.body))
                 stub = guest_snippet(name, g, tag=tag)
+                # A stub's body names the game's globals it reads (the popup
+                # constructor's object_arena, a count that bounds its answer),
+                # as {<global>}.
+                if any("{" in line for line in stub.lines):
+                    places = {k: f"{v:#x}" for k, v in globals_at.items()}
+                    stub.lines = [line.format(**places) if "{" in line else line for line in stub.lines]
                 if f in copies:
                     # The copies call it by its label, hand-written code by
                     # its name: every test has the one that the first made,
@@ -6694,6 +6966,11 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                                      | {g for f in closure if f in stubs for g in GAME_STUBS[stubs[f]].callbacks})}
         deps = [copies[-f if f == va and f in stubs else f] for f in closure] + list(stub_of.values()) + \
             list(callbacks.values())
+        # The indirect calls of its copies whose callers read their results,
+        # where a generic callback must not be reached.
+        sites_table = answer_sites_table(f"A_{ov.name}", [(f, copies[-f] if -f in copies else copies[f])
+                                                         for f in copied], read_sites)
+        deps.append(sites_table)
         # A stubbed function that calls itself (a war's allies' wars, a
         # person's check of contact through the AI's), or a callee that calls
         # it back (the diplomacy screen's AI meeting), reaches its stub there,
@@ -6826,7 +7103,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             # An argument in ST(0) needs it in use.
             x87 = x87_state(int(any(where == "st0" for where, _ in args_)), 3, c1=False, exceptions=clears,
                             pc=PRECISION_CONTROL[bits]) if has_x87 else None
-            gen = StateGen([globals_init(init), import_slots(slots)], x87=x87, df=False, indexed=[args])
+            gen = StateGen([globals_init(init), import_slots(slots), answer_sites_init(sites_table)], x87=x87,
+                           df=False, indexed=[args])
             at = f" against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
             test = Test(snip, "overrides", f"override {ov.name}", "recompiled" + at, gen,
                         masks={POPUP_ANCHOR: 0, POPUP_CHOICES_LIST: 0}, gpr_masks=dict(gpr), opts=opts,

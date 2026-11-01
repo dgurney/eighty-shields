@@ -8,7 +8,7 @@ registers the kinds among its combined ones, whose edge cases combine:
   lists (a few types each, or none), the types they are strategies of and
   their ranges; its moves used mostly few, its great leader's kind, its
   captive's race mostly none, its vtable callbacks' (its AI's liking of a
-  telepad, thiscall3, and its clearing of its orders, thiscall0); the
+  telepad, unit_count_2c, and its clearing of its orders, thiscall0); the
   nearest city find_nearest_city's stub gives (the world's own); the
   players' cities, armies and gold, the game's flags, difficulty and human
   players, the techs the players know with their flags, the worker jobs'
@@ -80,7 +80,8 @@ COMMAND_EDGES = 6
 KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "command-x": 5, "command-y": 1, "command-target": 4,
          "command-carried": 4, "command-city": 3, "command-list": 3, "command-list-int": 3, "command-type": 2}
 FIRST = ("command-unit", "command-list")
-GUESTS = {"command-unit": city_queries.GUESTS["city-world-units"] + (("thiscall3", None), ("thiscall0", None)),
+GUESTS = {"command-unit": city_queries.GUESTS["city-world-units"] + (("thiscall3", None), ("thiscall0", None),
+                                                                    ("unit_count_2c", None)),
           "command-type": (("thiscall6", None),)}
 
 
@@ -133,7 +134,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     # The unit: its vtable's liking of a telepad a callback, its moves used
     # mostly none or few, its leader kind and captive's race.
-    words = [guests["thiscall3"].entry if k == AI_LIKES_SLOT // 4 else rng.getrandbits(32) for k in range(UNIT_SLOTS)]
+    words = [guests["unit_count_2c"].entry if k == AI_LIKES_SLOT // 4 else rng.getrandbits(32) for k in range(UNIT_SLOTS)]
     # Its clearing of its orders, which waking it calls (the status panel's
     # click on a sentried unit), a callback too.
     words[CLEAR_ORDERS_SLOT // 4] = guests["thiscall0"].entry

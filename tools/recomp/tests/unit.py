@@ -1877,5 +1877,73 @@ class RealValues(unittest.TestCase):
             del ranges._records["test"]
 
 
+class Answers(unittest.TestCase):
+    """The game stubs' answers (answers.py): fit() maps any result into its
+    range, keeping one in it, and check() traps outside it, run under
+    Unicorn."""
+
+    def run_code(self, lines: list[str], eax: int, mem: dict[int, int] | None = None) -> int | None:
+        """eax after `lines` from `eax`, or None where they trapped."""
+        import subprocess
+        import unicorn as uc
+        from unicorn import x86_const as x
+        from .harness import BINUTILS
+        base, data = 0x1000000, 0x2000000
+        with tempfile.TemporaryDirectory() as d:
+            src, obj, out = (os.path.join(d, n) for n in ("a.s", "a.o", "a.bin"))
+            with open(src, "w") as f:
+                f.write("\n".join([".intel_syntax noprefix", ".text"] + lines + ["hlt", ""]))
+            subprocess.run([BINUTILS + "as", "--32", "-o", obj, src], check=True)
+            subprocess.run([BINUTILS + "objcopy", "-O", "binary", "-j", ".text", obj, out], check=True)
+            with open(out, "rb") as f:
+                code = f.read()
+        m = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_32)
+        m.mem_map(base, 0x10000)
+        m.mem_map(data, 0x10000)
+        m.mem_write(base, code)
+        for a, v in (mem or {}).items():
+            m.mem_write(a, struct.pack("<I", v))
+        m.reg_write(x.UC_X86_REG_ESP, data + 0x8000)
+        m.reg_write(x.UC_X86_REG_EAX, eax)
+        try:
+            m.emu_start(base, base + len(code) - 1)
+        except uc.UcError:
+            return None
+        return m.reg_read(x.UC_X86_REG_EAX)
+
+    RESULTS = (0, 1, 2, 3, 7, 8, 12, 0x100, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF, 0x12345678)
+
+    def test_fit_and_check(self):
+        from . import answers
+        for r in (answers.span(0, 1), answers.span(-1, 31), answers.span(1, 9999), answers.boolean(),
+                  answers.one_of(0, 3, 0xE), answers.one_of(-1, 5), answers.span(-1, 7, part="al")):
+            for v in self.RESULTS:
+                got = self.run_code(list(answers.fit(r)) + answers.check(r), v)
+                self.assertIsNotNone(got, f"{r} traps on the fit of {v:#x}")
+                self.assertTrue(r.holds(got), f"{r}: fit({v:#x}) = {got:#x}")
+                if r.holds(v) and r.part == "eax":
+                    self.assertEqual(got, v, f"{r} changed {v:#x}, which is in it")
+                self.assertEqual(self.run_code(answers.check(r), v) is None, not r.holds(v), f"{r}'s check of {v:#x}")
+
+    def test_count(self):
+        from . import answers
+        r = answers.index("count", none=True)
+        count = 0x2000100
+        for n in (0, 1, 5):
+            code = [line.replace("{count}", hex(count)) for line in list(answers.fit(r)) + answers.check(r)]
+            for v in self.RESULTS:
+                got = self.run_code(code, v, {count: n})
+                self.assertIsNotNone(got)
+                self.assertTrue(got == 0xFFFFFFFF or got < n, f"index below {n}: fit({v:#x}) = {got:#x}")
+
+    def test_pointer(self):
+        from . import answers
+        r = answers.pointer(null=True)
+        self.assertIsNone(self.run_code(answers.check(r), 0x1234))
+        self.assertEqual(self.run_code(answers.check(r), 0), 0)
+        self.assertEqual(self.run_code(answers.check(r), answers.STATE_LO + 8), answers.STATE_LO + 8)
+        self.assertIsNone(self.run_code(answers.check(answers.pointer()), 0))
+
+
 if __name__ == "__main__":
     unittest.main()

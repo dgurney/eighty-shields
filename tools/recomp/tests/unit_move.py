@@ -212,9 +212,11 @@ CITY_INSTRUCT_SLOT = 0x3C
 # worker jobs asks (ai_units.cpp); and its methods of an argument, 0x28,
 # 0x38 and 0x44, which the workers' search asks of a city, and 0x48, the
 # count of the units it supports, which the terraformers compare.
-CITY_AI_SLOTS = {0x1C: "thiscall0_type", 0x20: "thiscall2_type", 0x24: "thiscall0_type", 0x2C: "thiscall0", 0x30: "thiscall0", 0x40: "thiscall2", 0x5C: "thiscall0",
-                 0x60: "thiscall0", 0x64: "thiscall0", 0x68: "thiscall3", 0x6C: "thiscall2", 0x28: "thiscall1",
-                 0x38: "thiscall1", 0x44: "thiscall1", 0x48: "thiscall0"}
+CITY_AI_SLOTS = {0x1C: "thiscall0_type", 0x20: "thiscall2_type", 0x24: "thiscall0_type", 0x2C: "thiscall0", 0x30: "thiscall0", 0x40: "city_best_worker_tile_slot",
+                 0x5C: "city_defenders_wanted",
+                 0x60: "city_level", 0x64: "city_level", 0x68: "thiscall3", 0x6C: "city_method_6c",
+                 0x28: "thiscall1", 0x38: "thiscall1", 0x44: "city_count_44", 0x48: "city_supported_units",
+                 0x3C: "city_instruct_worker"}
 # The network object's queue of moves' units (animation_queue.cpp).
 MOVE_IDS = 0x44268
 # The governments (GOVT, 0x1e8 bytes) and their military police limit.
@@ -368,6 +370,16 @@ GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("this
                                                     ("thiscall0_type", None), ("thiscall2_type", None),
                                                     ("thiscall0_landmass", None))
           for k in FIRST}
+# And the player's slots that answer (city_turn.PLAYER_TURN_SLOTS), and the
+# civilizations' name getters.
+for _kind in GUESTS:
+    GUESTS[_kind] += (("getter", None), ("civ_aggression", None), ("player_best_government", None),
+                      ("city_best_worker_tile_slot", None), ("city_defenders_wanted", None))
+    GUESTS[_kind] += tuple((g, None) for g in ("unit_count_2c", "unit_escorts_needed", "city_level", "city_method_6c",
+                                               "city_count_44", "city_supported_units", "city_instruct_worker",
+                                               "unit_tile_value"))
+    GUESTS[_kind] += tuple((g, None) for g in sorted(set(city_turn.PLAYER_TURN_SLOTS.values()))
+                           if not g.startswith("thiscall"))
 
 
 def w32(st, a: int, v: int):
@@ -527,7 +539,7 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     r = ctx["unit-rules"]
     # The players' vtables, eras and research.
     slots = [rng.getrandbits(32) for _ in range(PLAYER_SLOTS)]
-    slots[PLAYER_TECH_LIKING // 4] = guests["thiscall3"].entry
+    slots[PLAYER_TECH_LIKING // 4] = guests["player_tech_value"].entry
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
     for k in range(PLAYERS):
         at = places["players"] + PLAYER_SIZE * k
@@ -631,7 +643,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     slots[AI_QUERY_SLOT // 4] = guests["thiscall2"].entry
     slots[ORDERS_SLOT // 4] = guests["thiscall0"].entry
     slots[STEP_END_SLOT // 4] = guests["thiscall2"].entry
-    slots[AI_LIKES_SLOT // 4] = guests["thiscall3"].entry
+    slots[AI_LIKES_SLOT // 4] = guests["unit_count_2c"].entry
     slots[STEP_SLOT // 4] = guests["thiscall2"].entry
     slots[SET_TARGET_SLOT // 4] = guests["thiscall2"].entry
     slots[CLEAR_ORDERS_SLOT // 4] = guests["thiscall0"].entry
@@ -640,8 +652,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # asks, its sea (slot 0x34), which the carriers ask, and whether a
     # player or a unit is its enemy (slots 0x3c and 0x40), which its values
     # of a pillage, a bombardment and a strike ask.
-    slots[0x14 // 4] = guests["thiscall0"].entry
-    slots[0x30 // 4] = guests["thiscall2"].entry
+    slots[0x14 // 4] = guests["unit_escorts_needed"].entry
+    slots[0x30 // 4] = guests["unit_tile_value"].entry
     slots[0x34 // 4] = guests["thiscall0_landmass"].entry
     slots[0x3C // 4] = guests["thiscall2"].entry
     slots[0x40 // 4] = guests["thiscall2"].entry
@@ -926,7 +938,7 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     for k in range(PLAYERS):
         w32(st, players + PLAYER_SIZE * k, player_vtable)
     slots = [unit_queries.read32(st, unit_queries.read32(st, civs))] + [rng.getrandbits(32) for _ in range(CIV_VTABLE_SLOTS)]
-    slots[CIV_ATTITUDE_SLOT // 4] = guests["thiscall0"].entry
+    slots[CIV_ATTITUDE_SLOT // 4] = guests["civ_aggression"].entry
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
     for k in range(unit_queries.CIVS):
         w32(st, civs + CIV_SIZE * k, vtable)
@@ -1284,8 +1296,10 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     civs = unit_queries.read32(st, places["scenario_civilizations"])
     slots = [rng.getrandbits(32) for _ in range(CIV_VTABLE_SLOTS)]
     slots[0] = unit_queries.read32(st, unit_queries.read32(st, civs))
-    slots[CIV_ADJECTIVE_SLOT // 4] = guests["thiscall0"].entry
-    slots[CIV_NOUN_SLOT // 4] = guests["thiscall0"].entry
+    # Its adjective and noun: texts of the record (getter answers it), as a
+    # name getter gives one.
+    slots[CIV_ADJECTIVE_SLOT // 4] = guests["getter"].entry
+    slots[CIV_NOUN_SLOT // 4] = guests["getter"].entry
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
     for k in range(unit_queries.CIVS):
         w32(st, civs + CIV_SIZE * k, vtable)
