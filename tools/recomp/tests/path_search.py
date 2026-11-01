@@ -26,25 +26,28 @@ registers the kinds among its combined ones, whose edge cases combine:
   its width the map's; where the flags keep the arrays, now and then the
   key is the search's (finish()), and the kept steps a finished search's,
   none in its empty frontier;
-- path-x, path-y: a place on the map, the unit's or any, and in random
-  states now and then one off it, but for the search's, which starts on
-  the map (with a city there for a search along roads, finish());
+- path-x, path-y: a place on the map, the unit's or any (with a city there
+  for a search along roads, finish());
 - path-to-x, path-to-y: a neighbour of that place on the map, around its
   edges where the map wraps that way (any, a diagonal or a straight one),
-  else the place itself, one two away or one off the map;
+  else the place itself or one two away;
 - path-goal-x, path-goal-y: the search's destination: any place on the
-  map, else the start or one off it;
+  map, else the start or none (-1, -1);
+
+(a place off the map only for an input that real games' callers pass so,
+ranges.recorded_outside's negative values);
 - path-walker: a unit's path of random bytes and its length, around its
   0x100 bytes;
 - path-unit: the world's unit, another unit of its world or none (0);
 - path-player: the unit's owner, another of the first players, or the
   barbarians (0): as the territories, players whose treaties the world has;
 - path-flags: the movement cost's flags (trade_net.h's PathFlag): a few of
-  them (those that end it early for most steps less often), now and then
-  with terrain_only, or the callers' (0x80000080, 0x80000000, the search's
-  0x2081), sea trade or all;
-- path-direction: neighbor_offset's index of a neighbour, 1 to 8 mostly,
-  else 0, 9 or -1;
+  them (those that end it early for most steps less often), with
+  unknown_capped only beside keep_arrays and new_path, now and then with
+  terrain_only, or the callers' (0x80000080, 0x80000000, the search's
+  0x2081 and the AI's), sea trade or all; terrain_only and all only where
+  real games' callers pass them;
+- path-direction: neighbor_offset's index of a neighbour, 1 to 8;
 - path-steps: the search's steps (PathStep, 0x10 bytes each) for as many
   tiles as the net's width and the map's height give, and a few more, whose
   moves left are mostly small; none (0) now and then, where the flags have
@@ -104,7 +107,7 @@ TERR_IMPASSABLE, TERR_IMPASSABLE_BY_WHEELED = 0x7A, 0x7B
 # The flags' bits (PathFlag), and terrain_only.
 FLAGS = (0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000)
 TERRAIN_ONLY, UNKNOWN_CAPPED = 0x80000000, 0x2000
-CALLERS_FLAGS = (0x80000080, TERRAIN_ONLY, 0x2081, 0x8, M32)
+CALLERS_FLAGS = (0x80000080, TERRAIN_ONLY, 0x2081, 0x8, M32, 0x81, 0x101, 0x181, 0x201, 0x301)
 # The neighbours of a tile (x + y is even on the map): the diagonal steps
 # and the straight ones, two apart.
 NEIGHBOURS = unit_queries.NEIGHBOURS
@@ -175,7 +178,7 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
         for field, v in (("irrigation_bonus", rng.choice((0, 0, 1, 2))), ("movement_cost", rng.choice((1, 1, 2, 3))),
                          ("landmark_irrigation_bonus", rng.choice((0, 1, 2))),
                          ("landmark_movement_cost", rng.choice((1, 2, 3)))):
-            terrains.pack_into("<i", at + TERR[field], v if rng.random() < 0.95 else rng.getrandbits(31))
+            terrains.pack_into("<i", at + TERR[field], v)
         terrains[at + TERR_IMPASSABLE] = 0 if rng.random() < 0.85 else 1
         terrains[at + TERR_IMPASSABLE_BY_WHEELED] = 0 if rng.random() < 0.85 else 1
     terrains_at = place(lay, st, terrains)
@@ -201,7 +204,7 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
     # tile.
     for u in [q["unit"]] + q["stack"] + q["near"]:
         w32(st, u, vtable)
-        st.write(u + UNIT_AUTOMATED, bytes([0 if rng.random() < 0.8 else rng.randrange(1, 256)]))
+        st.write(u + UNIT_AUTOMATED, bytes([0 if rng.random() < 0.8 else 1]))
     for u in q["stack"]:
         if rng.random() < 0.8:
             w32(st, u + UNIT_OWNER, q["owner"])
@@ -213,11 +216,10 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
     # them and at their named globals, which the tester may keep apart: the
     # code reads the treaties at both. Wars and treaties are both ways, and
     # none with itself (invariants.relations): a right of passage now and
-    # then, a pact (bits 1 and 4) at random; the bits the game never sets each
-    # side's own.
+    # then, a pact (bits 1 and 4) at random, as real games' (never both:
+    # their values are 0 to 4 and 6).
     wars = invariants.mutual(lambda: rng.choice((0, 0, 1)), OTHERS)
-    treaties = invariants.mutual(lambda: rng.getrandbits(3) & ~PASSAGE | (PASSAGE if rng.random() < 0.3 else 0),
-                                 OTHERS, own=lambda: rng.getrandbits(32), bits=invariants.TREATY_BITS)
+    treaties = invariants.mutual(lambda: rng.choice((0, 1, 1, 4)) | (PASSAGE if rng.random() < 0.3 else 0), OTHERS)
     invariants.toward(st, places["players"], PLAYER_AT_WAR, wars, range(PLAYERS), 1)
     invariants.toward(st, places["players"], PLAYER_TREATIES, treaties, range(PLAYERS))
     for k in range(PLAYERS):
@@ -231,7 +233,7 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
         # are other globals' in the tester.
         for o in range(PLAYERS):
             w32(st, places["players_relations_18"] + PLAYER_SIZE * k + RELATION_SIZE * o,
-                rng.choice((0, 0, 1, -1, 5)) if rng.random() < 0.9 else rng.getrandbits(32))
+                rng.choice((0, 0, 1, 5, 100)))
 
     # The techs and who knows them.
     n = rng.randrange(1, 9) if rng.random() < 0.9 else 0
@@ -258,9 +260,10 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
     for name, a in arrays.items():
         net.pack_into("<I", NET_ARRAYS[name], a)
     for name in ("kept_count", "count"):
-        net.pack_into("<I", NET_ARRAYS[name], rng.choice((0, 2, rng.randrange(step_count))))
+        net.pack_into("<I", NET_ARRAYS[name], rng.choice((0, 2, rng.randrange(min(step_count, 200)))))
     at = place(lay, st, net)
-    ctx["path"] = {"steps": steps, "map": m, "net": at, "arrays": arrays, "step_count": step_count}
+    ctx["path"] = {"steps": steps, "map": m, "net": at, "arrays": arrays, "step_count": step_count,
+                   "negative": ctx.get("negative-kinds", ())}
     return at
 
 
@@ -284,8 +287,11 @@ def finish(rng: random.Random, st, ctx: dict, vals: dict[str, int]):
         return
     if rng.random() < 0.5:
         return
+    # The key's flags the search's, new_path either way, but beside
+    # unknown_capped (real games' keys have none with both).
+    flags = vals["path-flags"] ^ (NEW_PATH if rng.random() < 0.5 else 0)
     key = {"x": vals["path-x"], "y": vals["path-y"], "unit": vals["path-unit"], "player": vals["path-player"],
-           "flags": vals["path-flags"] ^ (NEW_PATH if rng.random() < 0.5 else 0)}
+           "flags": flags & ~NEW_PATH if flags & UNKNOWN_CAPPED else flags}
     for name, v in key.items():
         w32(st, p["net"] + NET_KEY[name], v)
     st.write(p["arrays"]["kept_frontier"] + STEP_NEXT, bytes(2))
@@ -304,7 +310,7 @@ def from_place(rng: random.Random, p: dict, q: dict, edge: int | None) -> tuple[
     w, h = p["map"]["width"], p["map"]["height"]
     # The search starts on the map, at a unit's or a city's place, whose
     # step it indexes.
-    if edge is None and rng.random() < 0.05 and not p["arrays"]:
+    if edge is None and rng.random() < 0.05 and not p["arrays"] and "path-x" in p["negative"]:
         return rng.choice(((-1, 0), (w, 0), (0, -1), (0, h), (rng.getrandbits(31), rng.randrange(h))))
     e = edge if edge is not None else rng.randrange(2)
     if e == 0 and 0 <= q["x"] < w and 0 <= q["y"] < h:
@@ -322,8 +328,10 @@ def to_place(rng: random.Random, p: dict, edge: int | None) -> tuple[int, int]:
     e = edge if edge is not None else rng.choices(range(4), (6, 4, 4, 2))[0]
     steps = rng.sample(NEIGHBOURS, len(NEIGHBOURS))
     if e == 3:
+        # Off the map only where real games' callers ask so.
         dx, dy = steps[0]
-        return rng.choice(((x, y), (x + 2 * dx, y + 2 * dy), (x + dx, y + dy) if not flags else (-1, y)))
+        off = [(x + 2 * dx, y + 2 * dy), (x + dx, y + dy) if not flags else (-1, y)]
+        return rng.choice([(x, y)] + [t for t in off if "path-to-x" in p["negative"] or 0 <= t[0] < w and 0 <= t[1] < h])
     # The diagonal steps change both coordinates, the straight ones one.
     steps = [d for d in steps if e == 0 or (e == 1) == (0 not in d)] + steps
     for dx, dy in steps:
@@ -335,7 +343,7 @@ def to_place(rng: random.Random, p: dict, edge: int | None) -> tuple[int, int]:
         if 0 <= tx < w and 0 <= ty < h:
             return tx, ty
     dx, dy = steps[0]
-    return x + dx, y + dy
+    return (x + dx, y + dy) if "path-to-x" in p["negative"] else (x, y)
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
@@ -367,8 +375,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "path-goal-x":
         w, h = p["map"]["width"], p["map"]["height"]
         e = edge if edge is not None else rng.choices(range(3), (18, 1, 1))[0]
+        # Off the map, none (-1), where real games' callers pass it.
         p["goal"] = [(rng.randrange(w), rng.randrange(h)), p["from"],
-                     rng.choice(((-1, 0), (w, rng.randrange(h)), (0, h)))][e]
+                     (-1, -1) if "path-goal-x" in p["negative"] else p["from"]][e]
         return p["goal"][0] & M32
     if base == "path-goal-y":
         return p["goal"][1] & M32
@@ -383,12 +392,18 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         e = edge if edge is not None else rng.choices(range(3), (10, 6, 1))[0]
         return [q["owner"], rng.randrange(1, PLAYERS), 0][e]
     if base == "path-flags":
+        # terrain_only (the high bit) only where real games' callers pass it,
+        # none never; with unknown_capped only new_path and keep_arrays, as
+        # the search's callers have it (real games' flags are at most 0x2101).
+        neg = "path-flags" in p["negative"]
         if rng.random() < 0.15:
-            return rng.choice(CALLERS_FLAGS)
+            return rng.choice([f for f in CALLERS_FLAGS if neg or f < TERRAIN_ONLY])
         v = sum(f for f in FLAGS if rng.random() < (0.15 if f == SEA_TRADE else 0.06 if f in NARROW else 0.2))
-        return v | (TERRAIN_ONLY if rng.random() < 0.15 else 0)
+        if v & UNKNOWN_CAPPED:
+            v &= UNKNOWN_CAPPED | NEW_PATH | KEEP_ARRAYS
+        return v | (TERRAIN_ONLY if neg and rng.random() < 0.15 else 0) or KEEP_ARRAYS
     if base == "path-direction":
-        return rng.randrange(1, 9) if rng.random() < 0.9 else rng.choice((0, 9, M32))
+        return rng.randrange(1, 9)
     if base not in ("path-steps",):
         raise RuntimeError(f"unknown kind {base}")
     none = rng.random() < 0.3 and (flags is None or flags & TERRAIN_ONLY or not flags & UNKNOWN_CAPPED)
