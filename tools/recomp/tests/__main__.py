@@ -122,7 +122,7 @@ def main(argv=None) -> int:
 
         ft, info["funcs"] = gen_funcs.generate(args.game, rng, args.funcs)
         tests += ft
-    hand_written, named, names_header = {}, {}, ""
+    hand_written, named, names_header, names_source = {}, {}, "", ""
     if "overrides" in suites:
         from . import gen_overrides
 
@@ -178,11 +178,11 @@ def main(argv=None) -> int:
         from .gen_overrides import copy_entries, resolve
 
         hand_written, named = resolve(hand_written, snippets), resolve(named, snippets)
-        names_header = copy_entries(names_header, snippets)
+        names_header, names_source = copy_entries(names_header, snippets)
     funcs = b.lift(code, snippets, hand_written, named)
     t2 = time.time()
     while True:
-        exe = b.compile(code, funcs, names_header=names_header)
+        exe = b.compile(code, funcs, names_header=names_header, names_source=names_source)
         t3 = time.time()
         print(f"lifted in {t2 - t1:.1f}s, compiled in {t3 - t2:.1f}s", file=sys.stderr)
         if args.ranges != "off":

@@ -60,8 +60,13 @@ def slot():
                         os.rename(path, stale)
                         shutil.rmtree(stale, ignore_errors=True)
                 continue
-            with open(os.path.join(path, "pid"), "w") as f:
-                f.write(f"{os.getpid()}\n")
+            # Another process that found the slot's last owner gone may have
+            # moved the slot aside since: it is not ours, and we try again.
+            try:
+                with open(os.path.join(path, "pid"), "w") as f:
+                    f.write(f"{os.getpid()}\n")
+            except FileNotFoundError:
+                continue
             try:
                 yield
             finally:
@@ -104,8 +109,11 @@ def whole_run(what: str):
                 said = True
             time.sleep(5)
             continue
-        with open(os.path.join(path, "pid"), "w") as f:
-            f.write(f"{os.getpid()}\n{what}, since {time.strftime('%H:%M')}\n")
+        try:
+            with open(os.path.join(path, "pid"), "w") as f:
+                f.write(f"{os.getpid()}\n{what}, since {time.strftime('%H:%M')}\n")
+        except FileNotFoundError:
+            continue  # moved aside by a process that found its last owner gone
         try:
             yield
         finally:

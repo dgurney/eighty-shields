@@ -645,7 +645,7 @@ class Build:
     # -- compilation
 
     def compile(self, code_bin: bytes, funcs: dict[int, str], planted: list[str] | None = None,
-                names_header: str = "") -> str:
+                names_header: str = "", names_source: str = "") -> str:
         """Compiles the lifted functions and the driver, and with hand-written
         functions (lift) the sources that define them, all of civ3/ and the
         test-only ones (tests/overrides), with `names_header` as their
@@ -712,6 +712,9 @@ class Build:
                         os.path.join(self.root, "civ3", "include"), "-I",
                         os.path.join(self.root, "platform", "include")] + inc
             weak = hw_flags + ["-DCIV3_DEFINE=__attribute__((weak))"]
+            if names_source:
+                jobs.append((self.write_if_changed(os.path.join(self.dir, "civ3_entry_copies.cpp"), names_source),
+                             hw_flags))
             hw_jobs = [(src, weak) for src in sources]
             jobs += [(src, weak) for src in planted]
             # A hand-written source is linked whole where a test needs one

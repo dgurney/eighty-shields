@@ -7301,15 +7301,22 @@ def resolve(names_: dict[str, str], snippets: list[Snippet]) -> dict[int, str]:
     return {entry[n]: name for n, name in names_.items() if n in entry}
 
 
-def copy_entries(header: str, snippets: list[Snippet]) -> str:
+def copy_entries(header: str, snippets: list[Snippet]) -> tuple[str, str]:
     """generate's civ3_names.h with the entries of BY_GAME_ENTRY's functions
-    those of their copies, where the assembled tests have them."""
+    declared, and a source that defines them: those of their copies, where
+    the assembled tests have them, else the game's. Their copies move with
+    the tests a run assembles, and every hand-written source includes the
+    header: as constants there, each run with another filter would compile
+    all of them again; the code only passes them as values."""
     entry = {s.name: s.entry for s in snippets if s.name}
+    defs = []
 
     def sub(m: re.Match) -> str:
-        at = entry.get(label(EXE, int(m[2], 16), "O"))
-        return m[0] if at is None else f"{m[1]}0x{at:08x}u;"
+        at = entry.get(label(EXE, int(m[3], 16), "O"), int(m[3], 16))
+        defs.append(f"extern const uint32_t {m[2]} = 0x{at:08x}u;")
+        return f"extern const uint32_t {m[2]};"
 
     for n in BY_GAME_ENTRY:
-        header = re.sub(rf"(inline constexpr uint32_t {n} = )0x([0-9a-f]+)u;", sub, header)
-    return header
+        header = re.sub(rf"(inline constexpr uint32_t ({n}) = )0x([0-9a-f]+)u;", sub, header)
+    source = "#include <cstdint>\n\nnamespace civ3::entries {\n" + "".join(d + "\n" for d in defs) + "}\n"
+    return header, source
