@@ -263,10 +263,11 @@ order and register arguments as "<register>=<kind>":
 - world-player: the address of a player of a world (world.player_object):
   of index 0, 1 or 31 among the edge cases, mostly one of the first four,
   at war with most others;
-- within:<lo>:<hi>: a value from lo to hi, as a whole dword, with both
-  ends, the middle and the values next to the ends among the edge cases:
-  what the game's callers pass (an index or -1 for none, a level);
-- player-id: a player's index, 0 to 31, as within:0:31;
+- span:<lo>,<hi>: a number the game gives from lo to hi, both included,
+  as a whole dword, with both ends, the middle and the values next to the
+  ends among the edge cases: what the game's callers pass (an index or -1
+  for none, a level, a screen coordinate);
+- player-id: a player's index, 0 to 31, as span:0,31;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), as a whole dword, each
   of them among the edge cases: the game's callers pass no other;
 - records:<n>: a count from 0 to n (n up to 256), each of them among the edge
@@ -954,7 +955,7 @@ CAT_LENGTH_EDGES = [0, 1, 2, 3, 4, 5, 8, 33]
 CAT_COUNT_EDGES = 8
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
-DWORD_KINDS = {"int32", "index", "enum", "records", "within", "player-id", "span", "count-out", "pioinfo-start", "char", "one-of", "pointer", "pointer-or-null", "callback",
+DWORD_KINDS = {"int32", "index", "enum", "records", "player-id", "span", "count-out", "pioinfo-start", "char", "one-of", "pointer", "pointer-or-null", "callback",
                "callback-or-null", "object", "id-slots", "tile", "command-line", "environment", "rand-hit"} | \
     set(FILE_NUMERIC)
 THREAD_KINDS = DWORD_KINDS | {"string"}
@@ -4359,13 +4360,10 @@ class Kind:
             return list(range(self.n))
         if self.base == "records":
             return list(range(self.n + 1))
-        if self.base in ("within", "player-id"):
+        if self.base in ("span", "player-id"):
+            # Its ends, the values next to them and its middle.
             lo, hi = self.values
             return [v & M32 for v in sorted({lo, lo + 1, (lo + hi) // 2, hi - 1, hi} & set(range(lo, hi + 1)))]
-        if self.base == "span":
-            # Its ends and its middle.
-            lo, hi = self.values
-            return sorted({lo & M32, hi & M32, (lo + hi) // 2 & M32})
         return NUMERIC.get(self.base)
 
     def edge_count(self) -> int:
@@ -4497,11 +4495,6 @@ def parse_kind(text: str) -> Kind:
         if not 1 <= n <= 0x8000:
             raise ValueError(text)
         return Kind(text, base, n=n)
-    if base == "within" and param.count(":") == 1:
-        lo, hi = (int(v, 0) for v in param.split(":"))
-        if not -(1 << 31) <= lo <= hi < 1 << 32:
-            raise ValueError(text)
-        return Kind(text, base, values=(lo, hi))
     if base == "player-id" and not param:
         return Kind(text, base, values=(0, 31))
     if base in ("enum", "records"):
@@ -4787,8 +4780,6 @@ def numeric(rng: random.Random, k: Kind) -> int:
     """A random value of a numeric kind."""
     if k.base == "int32":
         return rng.getrandbits(32)
-    if k.base == "span":
-        return rng.randint(*k.values) & M32
     if k.base == "index":
         return rng.randrange(0x800)
     if k.base == "neighbor-index":
@@ -4799,7 +4790,7 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.randrange(k.n + 1)
     if k.base == "enum":
         return rng.randrange(k.n)
-    if k.base in ("within", "player-id"):
+    if k.base in ("span", "player-id"):
         return rng.randint(*k.values) & M32
     if k.base == "char":
         r = rng.random()

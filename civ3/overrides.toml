@@ -3535,13 +3535,13 @@ level = "native"
 
 [tile_set_art]
 address = 0x005eabd0
-args = ["ecx=tile", "within:0:2128"]
+args = ["ecx=tile", "span:0,2128"]
 returns = "none"
 level = "native"
 
 [tile_set_barbarian_tribe]
 address = 0x005eabe0
-args = ["ecx=tile", "within:-1:73"]
+args = ["ecx=tile", "span:-1,73"]
 returns = "none"
 level = "native"
 
@@ -3559,13 +3559,13 @@ level = "native"
 
 [tile_set_landmass]
 address = 0x005eaca0
-args = ["ecx=tile", "within:-1:42"]
+args = ["ecx=tile", "span:-1,42"]
 returns = "none"
 level = "native"
 
 [tile_base_set_resource]
 address = 0x00403cc0
-args = ["ecx=tile", "within:-1:25"]
+args = ["ecx=tile", "span:-1,25"]
 returns = "none"
 level = "native"
 
@@ -3594,7 +3594,7 @@ level = "native"
 
 [tile_set_unknown_34]
 address = 0x005dc180
-args = ["ecx=tile", "within:0:4"]
+args = ["ecx=tile", "span:0,4"]
 returns = "none"
 level = "native"
 
@@ -3612,7 +3612,7 @@ level = "native"
 
 [tile_set_unknown_22]
 address = 0x005ead30
-args = ["ecx=tile", "within:-1:30"]
+args = ["ecx=tile", "span:-1,30"]
 returns = "none"
 level = "native"
 
@@ -3690,7 +3690,7 @@ level = "native"
 
 [tile_set_resource]
 address = 0x005da1f0
-args = ["ecx=tile", "within:-1:25"]
+args = ["ecx=tile", "span:-1,25"]
 returns = "none"
 globals = { "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
@@ -13626,7 +13626,7 @@ level = "native"
 
 [map_generate_world]
 address = 0x005d16f0
-args = ["ecx=scen-map", "within:0:55555", "bool"]
+args = ["ecx=scen-map", "span:0,55555", "bool"]
 globals = { map = "map-world", cursor_busy_flag = "only-of:0x1000000,0x1000001", multiplayer_state = "enum:7", "game+0x338" = "only-of:0" }
 returns = "none"
 level = "native"
