@@ -88,6 +88,14 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
 
 - Before anything else, check: are running the tests actually needed? Can the change be verified without a lengthy test cycle?
 - Headless: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`.
+- The tester (`tools/recomp/tests`): work with `--filter` runs of the tests your change
+  touches. Run the whole suite once, at the end, and only when the change needs it: the
+  machine runs one whole-suite run at a time (a second waits), and a run estimated at over
+  20 minutes stops unless given `--long`. A change to `driver.cpp` discards every kept
+  Unicorn result, so every state runs anew: land it on its own. Don't end a turn while a
+  run you need is still going.
+- Work split across agents: at most three at once that run tests; they use filtered runs,
+  and whoever merges their work runs the whole suite on the merge.
 - The test scripts (`golden.sh`, `stack-audit.sh` and those that run them) start
   their sessions through `tools/tests/slots.sh`, which runs at most `CIV3R_JOBS`
   (default: the CPU count) games at once across every script on the machine. The

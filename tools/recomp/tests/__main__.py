@@ -8,6 +8,7 @@ See README.md.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import shutil
 import os
 import random
@@ -15,6 +16,7 @@ import re
 import sys
 import time
 
+from . import slots
 from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_warnings, default_build_dir, link_variants
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -47,6 +49,9 @@ def main(argv=None) -> int:
     ap.add_argument("--all-failures", action="store_true", help="also list known differences in detail")
     ap.add_argument("--ignore-known-counts", action="store_true",
                     help="do not compare the number of known-difference states with the default run's (known.py)")
+    ap.add_argument("--long", action="store_true",
+                    help="run even where the plan estimates the run to take longer than harness.LONG_RUN_MINUTES "
+                         "(Build.check_cost); else such a run stops before it starts")
     ap.add_argument("--fresh", action="store_true",
                     help="run Unicorn for every state instead of taking its results from earlier runs")
     ap.add_argument("--coverage-floor", action="store_true",
@@ -158,6 +163,7 @@ def main(argv=None) -> int:
 
     b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release, args.fresh,
               args.keep_specs)
+    b.long_ok = args.long
     print(f"building in {b.dir}", file=sys.stderr)
     t1 = time.time()
     code = b.assemble(snippets)
@@ -178,7 +184,11 @@ def main(argv=None) -> int:
             ranges.preload(args.release)
         found_dir = os.path.join(b.dir, "ranges")
         shutil.rmtree(found_dir, ignore_errors=True)
-        out = b.run(exe, tests, args.states, args.seed, args.max_print)
+        # A run of the whole suite takes the machine's lock for one (slots.py):
+        # a second waits rather than sharing the CPUs with it.
+        with (contextlib.nullcontext() if args.filter else
+              slots.whole_run(f"{ROOT} on {args.release}")):
+            out = b.run(exe, tests, args.states, args.seed, args.max_print)
         if args.ranges != "off":
             from . import ranges
 

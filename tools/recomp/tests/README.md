@@ -39,6 +39,15 @@ runs (the recompiler's function discovery runs once per run, about 3 s, and
 is shared by the forms, blocks and funcs suites), so a change to the
 recompiler is always tested.
 
+A run of the whole suite (no `--filter`) takes the machine's lock for one
+(`slots.whole_run`): a second waits for it, as two side by side would
+each take several times as long. Before running, a run says what the
+plan estimates it to take and how many tests have no kept Unicorn
+results; one estimated at over `harness.LONG_RUN_MINUTES` (20) stops
+unless given `--long`. Unicorn's kept results take at most 16 GiB per
+release (`DIFFTEST_CACHE_GIB`), and the parts that failed runs left are
+swept from every set after a day.
+
 The tests run in driver processes, `-j` of them at a time (default: one
 per CPU), each from a spec that a process of its own makes (making the
 states takes long too) and streams to the driver through a pipe, a test at

@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import os
 import shutil
+import sys
 import time
 
 
@@ -67,3 +68,46 @@ def slot():
                 shutil.rmtree(path, ignore_errors=True)
             return
         time.sleep(0.2)
+
+
+@contextlib.contextmanager
+def whole_run(what: str):
+    """Holds the machine's one lock for a run of the whole suite while the
+    block runs, waiting for it to be free: two whole runs at once each take
+    several times as long, as they share the slots, and neither tells more
+    than the one alone. `what` says whose run it is to a run that waits.
+    A lock whose process is gone is taken back, as a slot is."""
+    root = _root()
+    os.makedirs(root, exist_ok=True)
+    path = os.path.join(root, "whole-run")
+    said = False
+    while True:
+        try:
+            os.mkdir(path)
+        except FileExistsError:
+            try:
+                with open(os.path.join(path, "pid")) as f:
+                    pid, holder = f.read().split("\n", 1)
+                pid = int(pid)
+            except (OSError, ValueError):
+                time.sleep(0.2)
+                continue
+            if not _alive(pid):
+                stale = f"{path}.stale.{os.getpid()}"
+                with contextlib.suppress(OSError):
+                    os.rename(path, stale)
+                    shutil.rmtree(stale, ignore_errors=True)
+                continue
+            if not said:
+                print(f"waiting for another run of the whole suite to end: {holder.strip()} (pid {pid}); "
+                      f"--filter runs only the tests you need, without waiting", file=sys.stderr)
+                said = True
+            time.sleep(5)
+            continue
+        with open(os.path.join(path, "pid"), "w") as f:
+            f.write(f"{os.getpid()}\n{what}, since {time.strftime('%H:%M')}\n")
+        try:
+            yield
+        finally:
+            shutil.rmtree(path, ignore_errors=True)
+        return

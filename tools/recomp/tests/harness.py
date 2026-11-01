@@ -544,6 +544,7 @@ class Build:
         # Run every state's reference anew instead of taking it from the
         # cache of earlier runs' (run).
         self.fresh = fresh
+        self.long_ok = False  # --long (check_cost)
         # The blocks of each overrides test's code that Unicorn ran, in its
         # states' runs and kept references (driver.cpp, opt_cover): (start,
         # size) by test id, set by run.
@@ -903,6 +904,23 @@ class Build:
             f.flush()
         return seconds
 
+    def check_cost(self, tests: list[Test], specs: list[list[Unit]], costs: list[float]):
+        """Says what the run will cost before it starts, from the plan's
+        estimates (earlier runs' times, and whether each test's Unicorn
+        results are kept), and stops a long one without --long: a run that
+        has no kept results (after a change to the driver, or of a new
+        checkout's tests) takes Unicorn's time for every state, and shares
+        the machine's CPUs with every other run."""
+        kept = set() if self.fresh else set(os.listdir(self.reference_dir))
+        tests = [t for t in tests if not t.variant_of]
+        anew = sum(1 for t in tests if self.reference_keys[t.tid] + ".bin" not in kept)
+        minutes = max(sum(costs) / max(self.jobs, 1), max(costs, default=0)) / 60
+        print(f"estimated {minutes:.0f} min on {self.jobs} CPUs; {anew} of {len(tests)} tests without "
+              f"Unicorn's kept results run every state under Unicorn", file=sys.stderr)
+        if minutes > LONG_RUN_MINUTES and not self.long_ok:
+            raise SystemExit(f"this run would take about {minutes:.0f} min (over {LONG_RUN_MINUTES}): pick the tests "
+                             f"you need with --filter, or pass --long to run it anyway")
+
     def plan(self, tests: list[Test], nstates: int) -> tuple[list[list[Unit]], list[float]]:
         """The specs to run the tests in: so that `jobs` drivers taking them
         longest first finish together, the tests that take long have their
@@ -976,12 +994,19 @@ class Build:
         # the same time: this run's parts have its own tag.
         self.run_tag = f"{os.getpid():x}{time.time_ns():x}"
         # A file another run renames or drops between the listing and its
-        # use is no longer there to sweep.
-        for e in os.scandir(saved):
-            with contextlib.suppress(FileNotFoundError):
-                if e.name.endswith((".part", ".tmp")) and time.time() - e.stat().st_mtime > 86400:
-                    os.unlink(e.path)  # from a run that failed
+        # use is no longer there to sweep. The parts of a run that failed are
+        # swept in every set, not just this run's: a change to the driver
+        # starts a new set, and the old sets' parts would stay for good.
+        for d in os.scandir(reference_root(self.release)):
+            with contextlib.suppress(FileNotFoundError, NotADirectoryError):
+                if not d.is_dir():
+                    continue
+                for e in os.scandir(d.path):
+                    with contextlib.suppress(FileNotFoundError):
+                        if e.name.endswith((".part", ".tmp")) and time.time() - e.stat().st_mtime > 86400:
+                            os.unlink(e.path)  # from a run that failed
         specs, costs = self.plan(tests, nstates)
+        self.check_cost(tests, specs, costs)
         # The copies of an earlier run's specs (keep_specs), and the spec
         # files that runs before the specs were streamed left.
         for f in os.listdir(self.dir):
@@ -1127,8 +1152,13 @@ class Build:
 # A test and the range of its states that a spec runs.
 Unit = tuple[Test, int, int]
 
-# The most that Unicorn's kept results take (Build.run).
-REFERENCE_BYTES = 4 << 30
+# The most that Unicorn's kept results take, per release (Build.run): a
+# release's whole suite keeps about 2 GiB, so this holds a few checkouts'
+# and drivers' sets at once. DIFFTEST_CACHE_GIB sets another.
+REFERENCE_BYTES = int(os.environ.get("DIFFTEST_CACHE_GIB") or 16) << 30
+# A run that the plan estimates to take longer than this, in minutes, on the
+# machine's CPUs alone, needs --long (Build.check_cost).
+LONG_RUN_MINUTES = 20
 
 
 def reference_root(release: str | None) -> str:
