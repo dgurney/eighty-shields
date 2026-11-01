@@ -19,6 +19,9 @@ import time
 from . import slots
 from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_warnings, default_build_dir, link_variants
 
+# The share of the overrides suite's tests above which a filtered run takes
+# the lock of a whole run.
+LARGE_SHARE = 0.25
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 
@@ -130,6 +133,10 @@ def main(argv=None) -> int:
         # A filtered run makes only the tests the filter can pick (and
         # generate() makes the same tests whichever others it makes).
         names = gen_overrides.matching(args.game, re.compile(args.filter)) if args.filter else None
+        # A filter that picks a large share of the overrides runs as long as
+        # the whole suite, and is one for the machine's lock (below).
+        args.large = names is not None and \
+            len(names) > LARGE_SHARE * len(gen_overrides.matching(args.game, re.compile("")))
         ft, hand_written, named, names_header, info["places"] = gen_overrides.generate(
             args.game, rng, names=names, corpus=args.corpus, data_dir=_mk(args.build_dir))
         tests += ft
@@ -184,10 +191,11 @@ def main(argv=None) -> int:
             ranges.preload(args.release)
         found_dir = os.path.join(b.dir, "ranges")
         shutil.rmtree(found_dir, ignore_errors=True)
-        # A run of the whole suite takes the machine's lock for one (slots.py):
-        # a second waits rather than sharing the CPUs with it.
-        with (contextlib.nullcontext() if args.filter else
-              slots.whole_run(f"{ROOT} on {args.release}")):
+        # A run of the whole suite, or of a large share of it, takes the
+        # machine's lock for one (slots.py): a second waits rather than
+        # sharing the CPUs with it.
+        with (contextlib.nullcontext() if args.filter and not getattr(args, "large", False) else
+              slots.whole_run(f"{ROOT} on {args.release}" + (f", --filter {args.filter[:60]}" if args.filter else ""))):
             out = b.run(exe, tests, args.states, args.seed, args.max_print)
         if args.ranges != "off":
             from . import ranges

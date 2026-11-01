@@ -39,7 +39,8 @@ runs (the recompiler's function discovery runs once per run, about 3 s, and
 is shared by the forms, blocks and funcs suites), so a change to the
 recompiler is always tested.
 
-A run of the whole suite (no `--filter`) takes the machine's lock for one
+A run of the whole suite (no `--filter`, or one that picks over a quarter
+of the overrides tests) takes the machine's lock for one
 (`slots.whole_run`): a second waits for it, as two side by side would
 each take several times as long. Before running, a run says what the
 plan estimates it to take and how many tests have no kept Unicorn

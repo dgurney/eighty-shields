@@ -90,8 +90,9 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
 - Headless: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`.
 - The tester (`tools/recomp/tests`): work with `--filter` runs of the tests your change
   touches. Run the whole suite once, at the end, and only when the change needs it: the
-  machine runs one whole-suite run at a time (a second waits), and a run estimated at over
-  20 minutes stops unless given `--long`. A change to `driver.cpp` discards every kept
+  machine runs one whole-suite run at a time, a filter that picks over a quarter of the
+  overrides tests counting as one (a second waits), and a run estimated at over 20
+  minutes stops unless given `--long`. A change to `driver.cpp` discards every kept
   Unicorn result, so every state runs anew: land it on its own. Don't end a turn while a
   run you need is still going.
 - Work split across agents: at most three at once that run tests; they use filtered runs,
