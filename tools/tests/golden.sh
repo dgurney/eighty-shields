@@ -55,7 +55,9 @@
 # there as <session>.tsv (tools/tests/coverage.sh).
 # With SHADOW_DIR set, each session of a shadow build compares the functions
 # that CIV3R_SHADOW names with their originals and writes the report there
-# as <session>.txt (tools/tests/shadow.sh).
+# as <session>.txt (tools/tests/shadow.sh), and with RANGES_DIR too, the
+# ranges record of its hand-written functions' inputs there as <session>.json
+# (tools/tests/ranges.sh).
 #
 # Needs CIV3_DIR (the Civ3 Complete install the build was made from). Nothing in the install is
 # modified: the save and all of the game's writes live in a temporary overlay.
@@ -197,6 +199,7 @@ play_session() {
 		${HEAP_AUDIT_DIR:+"CIV3R_HEAP_AUDIT=$HEAP_AUDIT_DIR/$name.tsv"} \
 		${COVERAGE_DIR:+"CIV3R_COVERAGE=$COVERAGE_DIR/$name.tsv"} \
 		${SHADOW_DIR:+"CIV3R_SHADOW_LOG=$SHADOW_DIR/$name.txt"} \
+		${RANGES_DIR:+"CIV3R_RANGES=$RANGES_DIR/$name.json"} \
 		${VALUE_DUMP_DIR:+"CIV3R_VALUE_DUMP=$VALUE_DUMP_DIR/$name"} \
 		${VALUE_COVERAGE_DIR:+"CIV3R_VALUE_COVERAGE=$VALUE_COVERAGE_DIR/$name"} \
 		${VALUE_COVERAGE_DIR:+"CIV3R_STATE_DUMP=$VALUE_COVERAGE_DIR/$name"} \

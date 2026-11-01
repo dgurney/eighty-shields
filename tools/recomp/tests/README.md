@@ -286,6 +286,56 @@ fails an entry that its function no longer needs. Until the generators
 under it are fixed, `coverage.FAILS` is off and the report only names
 them; `--coverage-floor` fails them anyway.
 
+## Real values
+
+What the generators give a function is checked against what real games
+give it (`ranges.py`): `tools/tests/ranges.sh` plays the golden master's
+sessions on a shadow build (`-DCIV3_SHADOW=ON`, every hand-written call of
+which goes through `civ3/state/shadow.cpp`) with `CIV3R_RANGES`, which
+records at each call of a hand-written function its registers eax, ecx and
+edx, its first 12 stack dwords and the globals that overrides.toml has the
+tester set for it, and at each value hash and every 200000 calls (up to
+200 times a session) every field that the value hash's walk reaches
+(`civ3/state/value_hash.cpp`), by its base: a static object (`players`),
+an element of an array in one (`players[]`), or an object elsewhere that
+the walk reaches (`units[]`, `scenario.map.tiles[]`,
+`scenario.buildings[]`). The sessions' records are merged into
+`tools/recomp/data/<release>/ranges.json`, the values of the user's own
+runs, nothing of the game's files:
+
+```sh
+CIV3_DIR=$PWD/game_steam tools/tests/ranges.sh build-shadow-steam /tmp/ranges-steam
+```
+
+An input's record is how often it was null, a pointer (an address of guest
+memory or of an image) or another value, the least and greatest of those,
+and what the pointers pointed into, of the last walk's objects
+(`units[]+0x0`); a field's, its type, size and place, how often a pointer
+was null, how often an integer held an address (a vtable's), and the least
+and greatest of its other values.
+
+With `--ranges=report` or `--ranges=fail` (or `DIFFTEST_RANGES`), each state
+of an overrides test is checked as it is made, after the invariants, on
+what it writes after the image's globals: its function's arguments and
+globals (null where the games never had them null, a pointer where they
+never passed one, another value outside theirs), the fields of the object
+a pointer argument points to where the games' pointers all pointed to one
+kind at one offset, the static objects' fields, and the objects those lead
+to: the units and cities of the lists by id, a city's citizens, the map's
+tiles and the arrays that pointer fields point to. What the record has
+nothing of (a function no session calls, a field no walk reached) is not
+checked; the report lists the functions. The report counts the states with
+a value outside the record by group, and each group's by input, apart for
+the random states and the edge states; `fail` fails their tests, `report`
+only lists them, and `off`, the default until the generators keep the
+record, checks nothing.
+
+A value outside the record that the game reaches all the same is an edge
+case, which its generator marks with `ranges.reached(state, where, why)`,
+`where` an address of the state or an input's name in the record (`ecx`,
+`s0` for the first stack dword, `g:<global>`), and `why` how the game
+reaches it, as "Reachable states" asks; the check passes it.
+
 ## Known differences
 
 Where the recompiled code differs from the CPU by design (x87 values as

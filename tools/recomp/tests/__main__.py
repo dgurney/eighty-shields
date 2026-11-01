@@ -8,6 +8,7 @@ See README.md.
 from __future__ import annotations
 
 import argparse
+import shutil
 import os
 import random
 import re
@@ -61,8 +62,14 @@ def main(argv=None) -> int:
                          "changed and run the same tests again, until the input ends: for a change to "
                          "hand-written code, without making the tests again (a change to the tests or to "
                          "overrides.toml needs a new run)")
+    ap.add_argument("--ranges", choices=("off", "report", "fail"), default=os.environ.get("DIFFTEST_RANGES", "off"),
+                    help="check the overrides suite's states against the values of real games (ranges.py): off, "
+                         "report what is outside them, or fail the tests whose states have such values "
+                         "(default: DIFFTEST_RANGES, else off)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
+    # The spec processes, which make the states, read it.
+    os.environ["DIFFTEST_RANGES"] = args.ranges
     # The recorded known-difference counts hold for the default test set
     # (--filter only removes tests) with the x86 host CPU as a reference.
     args.default_run = HOST_X86 and not args.ignore_known_counts and all(
@@ -165,7 +172,17 @@ def main(argv=None) -> int:
         exe = b.compile(code, funcs, names_header=names_header)
         t3 = time.time()
         print(f"lifted in {t2 - t1:.1f}s, compiled in {t3 - t2:.1f}s", file=sys.stderr)
+        if args.ranges != "off":
+            from . import ranges
+
+            ranges.preload(args.release)
+        found_dir = os.path.join(b.dir, "ranges")
+        shutil.rmtree(found_dir, ignore_errors=True)
         out = b.run(exe, tests, args.states, args.seed, args.max_print)
+        if args.ranges != "off":
+            from . import ranges
+
+            info["ranges"] = ranges.read_findings(found_dir)
         t4 = time.time()
         print(f"ran in {t4 - t3:.1f}s (Unicorn's results of {b.cached_states} of {b.run_states} states from "
               f"earlier runs, {b.rerun_states} of them run again; {b.foreign_states} not kept, as they reached "

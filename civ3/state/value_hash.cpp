@@ -80,6 +80,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -88,6 +89,75 @@ namespace civ3::state {
 namespace {
 
 class Hasher;
+
+// Whether v is an address of guest memory or of an image: a pointer, for
+// the ranges record (below).
+bool is_address(uint32_t v) {
+	if (v < 0x10000) return false;
+	// The exe's image, which is no loaded module: its SizeOfImage. The
+	// modules' places, looked up again now and then, for those loaded later.
+	constexpr uint32_t exe = 0x400000;
+	static const uint32_t exe_size = rc::rd32(rc::mem(), exe + rc::rd32(rc::mem(), exe + 0x3C) + 0x50);
+	if (v - exe < exe_size) return true;
+	static std::vector<std::pair<uint32_t, uint32_t>> modules;
+	static uint32_t lookups = 0;
+	if (lookups++ % 0x100000 == 0) {
+		modules.clear();
+		for (const rc::LoadedModule* m : rc::loaded_modules()) modules.emplace_back(m->base, m->size);
+	}
+	for (const auto& [base, size] : modules)
+		if (v - base < size) return true;
+	return rc::vm_is_committed(v, 1);
+}
+
+// What the ranges record (CIV3R_RANGES, below) learns of the walk's values:
+// for each base (a static object, an element of an array in one, or an
+// object elsewhere that the walk reaches: a unit, a tile, a BLDG record),
+// each of its fields' values.
+struct Dim {
+	uint32_t stride = 0, count = 0;
+};
+struct ValueStat {
+	char type = 'i';                   // i signed, u unsigned, f float, p pointer
+	uint32_t size = 0, offset = 0;     // the field's, from its base's address
+	std::vector<Dim> dims;             // the arrays in the base that it is an element of
+	// Of an integer, `addresses` held a guest or image address (a vtable,
+	// a pointer kept as a number), which the range leaves out.
+	uint64_t n = 0, nulls = 0, nans = 0, addresses = 0;
+	int64_t lo = 0, hi = 0;
+	double flo = 0, fhi = 0;
+	std::vector<int64_t> values;       // its distinct values, up to `distinct`
+	bool many = false;
+	static constexpr size_t distinct = 16;
+
+	void add(int64_t v) {
+		if (n++ == 0) lo = hi = v;
+		lo = std::min(lo, v);
+		hi = std::max(hi, v);
+		if (many || std::find(values.begin(), values.end(), v) != values.end()) return;
+		if (values.size() == distinct) many = true;
+		else values.push_back(v);
+	}
+};
+struct BaseStat {
+	char kind = 'r';                   // r a static object, e an element in its parent, h one elsewhere
+	std::string parent;
+	uint32_t addr = 0;                 // a static's
+	uint32_t size = 0, offset = 0;     // an element's, from its parent's address
+	std::vector<Dim> dims;
+	uint64_t n = 0;
+	std::map<std::string, ValueStat> fields;
+};
+// An object of the last walk, which a pointer argument can point into.
+struct Instance {
+	uint32_t addr, size;
+	const std::string* key;
+};
+struct Ranges {
+	std::map<std::string, BaseStat> bases;
+	std::vector<Instance> instances;
+	uint64_t walks = 0;
+};
 
 // The views whose walks are not just their fields in order (below).
 void visit(Hasher& h, const biq::IntVector& v);
@@ -128,6 +198,8 @@ public:
 
 	uint8_t* mem() const { return mem_; }
 	uint64_t value() const { return h_; }
+	// The walk's values go to `r` too (the ranges record), by base and field.
+	void record(Ranges* r) { ranges_ = r; }
 	uint64_t elsewhere() const { return elsewhere_; }
 
 	// An object of the walk, which pointers into [addr, addr + size) resolve
@@ -140,10 +212,20 @@ public:
 	// values that `f` hashes.
 	template <class P> void operator()(const char* name, const P& p) {
 		const Path path(*this, name);
+		if (ranges_ && bases_.empty()) {
+			const Scope scope(*this, -1, p.addr, size_of<P>(), true);
+			any(p);
+			return;
+		}
 		any(p);
 	}
 	template <class P> void at(int64_t index, const P& p) {
 		const Path path(*this, index);
+		if (ranges_) {
+			const Scope scope(*this, index, p.addr, size_of<P>(), view<P>);
+			any(p);
+			return;
+		}
 		any(p);
 	}
 	template <class F> void group(const char* name, F&& f) {
@@ -166,10 +248,12 @@ public:
 		const Path path(*this, name);
 		cover(p.addr, 4);
 		const uint64_t bytes = count > 0 ? static_cast<uint64_t>(count) * elem_size<P> : 0;
+		leaf_addr_ = p.addr;
 		if (!bytes || bytes > 0xFFFFFFFFu - p.get() || !rc::vm_is_committed(p.get(), static_cast<uint32_t>(bytes))) {
 			pointer(p.get());
 			return;
 		}
+		record_pointer(p.get());
 		for (int64_t i = 0; i < count; ++i) at(i, p[static_cast<uint32_t>(i)]);
 	}
 	// An MSVC std::vector's elements, from first to last.
@@ -185,6 +269,7 @@ public:
 		cover(f.addr, 4);
 		const uint32_t a = f.get();
 		if (!a || !rc::vm_is_committed(a, 1)) {
+			leaf_addr_ = f.addr;
 			pointer(a);
 			return;
 		}
@@ -209,6 +294,15 @@ public:
 		leaf('b', n, text);
 	}
 
+	// A pointer field that the walk goes through otherwise (a map's tiles),
+	// for the ranges alone: it changes no hash.
+	void note(const char* name, uint32_t field_addr) {
+		if (!ranges_) return;
+		const Path path(*this, name);
+		leaf_addr_ = field_addr;
+		record_pointer(rc::rd32(mem_, field_addr));
+	}
+
 	// A guest address that a uint32_t field holds.
 	void pointer(const char* name, uint32_t a) {
 		const Path path(*this, name);
@@ -217,6 +311,7 @@ public:
 	void pointer(const char* name, const Field<uint32_t>& f) {
 		const Path path(*this, name);
 		cover(f.addr, 4);
+		leaf_addr_ = f.addr;
 		pointer(f.get());
 	}
 
@@ -230,24 +325,163 @@ private:
 	// A component of the path, while it is visited; the dump's only.
 	class Path {
 	public:
-		Path(Hasher& h, const char* name) : h_(h), size_(h.path_.size()) {
+		Path(Hasher& h, const char* name) : h_(h), size_(h.path_.size()), pattern_(h.pattern_.size()) {
 			if (h.dump_) h.path_.append(h.path_.empty() ? "" : ".").append(name);
+			if (h.ranges_) h.pattern_.append(h.pattern_.empty() ? "" : ".").append(name);
 		}
-		Path(Hasher& h, int64_t index) : h_(h), size_(h.path_.size()) {
+		Path(Hasher& h, int64_t index) : h_(h), size_(h.path_.size()), pattern_(h.pattern_.size()) {
 			if (h.dump_) h.path_.append("[").append(std::to_string(index)).append("]");
+			if (h.ranges_) h.pattern_.append("[]");
 		}
-		~Path() { h_.path_.resize(size_); }
+		~Path() {
+			h_.path_.resize(size_);
+			h_.pattern_.resize(pattern_);
+		}
 		Path(const Path&) = delete;
 		Path& operator=(const Path&) = delete;
 
 	private:
 		Hasher& h_;
-		size_t size_;
+		size_t size_, pattern_;
 	};
+
+	// The bytes of a field or an element, for the ranges' bases.
+	template <class P> static constexpr uint32_t size_of() {
+		if constexpr (view<P>) return sizeof(typename P::Layout);
+		else return elem_size<P>;
+	}
+
+	// A base of the ranges, or an element of an array in place, while it is
+	// visited: a static object (a root), an element in place (of a view, a
+	// base of its own; of a scalar, an index of its fields), or an element
+	// elsewhere, which is a base.
+	struct Base {
+		std::string key;
+		uint32_t addr, size;
+		size_t indices;                    // where its own indices start in `indices_`
+		BaseStat* stat;
+	};
+	struct Index {
+		int64_t index;
+		uint32_t stride;
+	};
+	class Scope {
+	public:
+		Scope(Hasher& h, int64_t index, uint32_t addr, uint32_t size, bool is_view) : h_(h) {
+			Ranges& r = *h.ranges_;
+			if (index < 0 || h.bases_.empty()) {
+				BaseStat& b = r.bases[h.pattern_];
+				b.kind = index < 0 ? 'r' : 'h';
+				b.addr = index < 0 ? addr : 0;
+				b.size = size;
+				++b.n;
+				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b});
+				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first});
+				pushed_ = 1;
+				return;
+			}
+			const Base& cur = h.bases_.back();
+			if (addr - cur.addr < cur.size) {
+				h.indices_.push_back({index, size});
+				indexed_ = true;
+				if (!is_view) return;
+				BaseStat& b = r.bases[h.pattern_];
+				b.kind = 'e';
+				b.parent = cur.key;
+				b.size = size;
+				b.offset = h.offset(cur, addr, &b.dims);
+				++b.n;
+				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b});
+				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first});
+				pushed_ = 1;
+				return;
+			}
+			BaseStat& b = r.bases[h.pattern_];
+			b.kind = 'h';
+			b.parent = cur.key;
+			b.size = size;
+			++b.n;
+			h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b});
+			r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first});
+			pushed_ = 1;
+		}
+		~Scope() {
+			if (pushed_) h_.bases_.pop_back();
+			if (indexed_) h_.indices_.pop_back();
+		}
+		Scope(const Scope&) = delete;
+		Scope& operator=(const Scope&) = delete;
+
+	private:
+		Hasher& h_;
+		int pushed_ = 0;
+		bool indexed_ = false;
+	};
+
+	// The offset of `addr` in the base `b` as of its first elements (the
+	// indices in place since `b`, whose strides and counts go to `dims`).
+	uint32_t offset(const Base& b, uint32_t addr, std::vector<Dim>* dims) const {
+		uint32_t off = addr - b.addr;
+		if (dims->size() < indices_.size() - b.indices) dims->resize(indices_.size() - b.indices);
+		for (size_t k = b.indices; k < indices_.size(); ++k) {
+			off -= static_cast<uint32_t>(indices_[k].index) * indices_[k].stride;
+			Dim& d = (*dims)[k - b.indices];
+			d.stride = indices_[k].stride;
+			d.count = std::max(d.count, static_cast<uint32_t>(indices_[k].index + 1));
+		}
+		return off;
+	}
+
+	// A field's value, for the ranges.
+	ValueStat* stat(uint32_t addr, char type, uint32_t size) {
+		if (!ranges_ || bases_.empty() || !addr) return nullptr;
+		const Base& b = bases_.back();
+		std::string_view name(pattern_);
+		name.remove_prefix(std::min(name.size(), b.key.size()));
+		if (!name.empty() && name[0] == '.') name.remove_prefix(1);
+		ValueStat& v = b.stat->fields[std::string(name)];
+		v.type = type;
+		v.size = size;
+		v.offset = offset(b, addr, &v.dims);
+		return &v;
+	}
+	template <class T> void record_value(uint32_t addr, T value) {
+		if constexpr (std::is_floating_point_v<T>) {
+			ValueStat* v = stat(addr, 'f', sizeof(T));
+			if (!v) return;
+			const double d = static_cast<double>(value);
+			if (d != d) {
+				++v->nans;
+				return;
+			}
+			if (v->n++ == 0) v->flo = v->fhi = d;
+			v->flo = std::min(v->flo, d);
+			v->fhi = std::max(v->fhi, d);
+		} else {
+			using I = std::conditional_t<std::is_enum_v<T>, std::underlying_type<T>, std::type_identity<T>>::type;
+			ValueStat* v = stat(addr, std::is_signed_v<I> ? 'i' : 'u', sizeof(T));
+			if (!v) return;
+			if constexpr (sizeof(T) == 4) {
+				if (is_address(static_cast<uint32_t>(value))) {
+					++v->addresses;
+					return;
+				}
+			}
+			v->add(static_cast<int64_t>(static_cast<I>(value)));
+		}
+	}
+	void record_pointer(uint32_t a) {
+		ValueStat* v = stat(leaf_addr_, 'p', 4);
+		leaf_addr_ = 0;
+		if (!v) return;
+		++v->n;
+		if (!a) ++v->nulls;
+	}
 
 	// The bytes as the game stores them, floats too, so that a NaN keeps its
 	// bits.
 	template <class T> void any(const Field<T>& f) {
+		if (ranges_) record_value(f.addr, f.get());
 		mix(mem_ + f.addr, sizeof(T));
 		cover(f.addr, sizeof(T));
 		mark_ = marked(f.addr, sizeof(T));
@@ -268,6 +502,7 @@ private:
 	}
 	template <class P> void any(const Ptr<P>& p) {
 		cover(p.addr, 4);
+		leaf_addr_ = p.addr;
 		pointer(p.get());
 	}
 	template <class P, size_t N> void any(const Array<P, N>& a) {
@@ -286,6 +521,8 @@ private:
 	}
 
 	void pointer(uint32_t a) {
+		if (ranges_) record_pointer(a);
+		leaf_addr_ = 0;
 		char text[96] = {};
 		if (!a) {
 			leaf('p', 0, "null");
@@ -367,6 +604,11 @@ private:
 	const char* mark_ = "";
 	std::string path_;
 	std::map<uint32_t, Object> objects_;
+	Ranges* ranges_ = nullptr;
+	std::string pattern_;
+	std::vector<Base> bases_;
+	std::vector<Index> indices_;
+	uint32_t leaf_addr_ = 0;
 
 public:
 	// What the players', the game's and the trade network's arrays are sized
@@ -473,6 +715,7 @@ void visit(Hasher& h, const Tile& t) {
 }
 void visit(Hasher& h, const Map& m) {
 	h.fields(m, {"tiles"});
+	h.note("tiles", m.tiles().addr);
 	h.group("tiles", [&] {
 		for (uint32_t i = 0; i < m.tile_count(); ++i) {
 			const Ptr<Tile> t = m.tiles()[i];
@@ -661,13 +904,9 @@ void write_coverage(const char* dir, int n, std::vector<std::pair<uint32_t, uint
 #endif
 }
 
-uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
-	static int n_hash = 0;
-	const int n = n_hash++;
-	const char* coverage_dir = std::getenv("CIV3R_VALUE_COVERAGE");
-	std::vector<std::pair<uint32_t, uint32_t>> covered;
-	uint8_t* const mem = rc::mem();
-	Hasher h(mem, dump, coverage_dir ? &covered : nullptr);
+// The walk of the game's state, from its static objects.
+void walk(Hasher& h) {
+	uint8_t* const mem = h.mem();
 	const Scenario scenario(mem, globals::scenario);
 	const Map map = scenario.map();
 	const IdList units(mem, globals::unit_list), cities(mem, globals::city_list);
@@ -731,13 +970,311 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	// The C runtime's rand, in the main thread's data block (docs/re/rand.md).
 	const uint32_t tls = rc::current_thread()->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
 	if (const uint32_t ptd = rc::rd32(mem, tls)) h("holdrand", Field<uint32_t>(mem, ptd + 0x14));
+}
+
+void record_ranges();
+
+uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
+	static int n_hash = 0;
+	const int n = n_hash++;
+	const char* coverage_dir = std::getenv("CIV3R_VALUE_COVERAGE");
+	std::vector<std::pair<uint32_t, uint32_t>> covered;
+	Hasher h(rc::mem(), dump, coverage_dir ? &covered : nullptr);
+	walk(h);
 	elsewhere = h.elsewhere();
 	if (coverage_dir) write_coverage(coverage_dir, n, covered);
+	record_ranges();
 	return h.value();
 }
 
 [[maybe_unused]] const bool registered = (hle::autotest::set_value_hash(value_hash), true);
 
+// The ranges record (CIV3R_RANGES=<file>, tools/recomp/tests/ranges.py): the
+// values that the game's states give the hand-written functions' inputs,
+// which the overrides suite checks its made-up states against (README.md,
+// "Real values"). At each call of a hand-written function in a shadow build
+// (civ3/state/shadow.cpp, which every call goes through), its registers
+// eax, ecx and edx, its first `stack_args` stack dwords and the globals that
+// CIV3R_RANGES_PROBES lists for it (lines of `<function> <name> <hex
+// address> <size>`); and at each value hash, and every CIV3R_RANGES_EVERY
+// calls (none by default) up to CIV3R_RANGES_WALKS times (100), each field
+// that the walk above reaches, by its base and place in it. The record is
+// written at exit, as JSON.
+constexpr int stack_args = 12;
+
+struct InputStat {
+	uint64_t n = 0, nulls = 0, pointers = 0, scalars = 0;
+	int64_t lo = 0, hi = 0;
+	std::vector<int64_t> values;
+	bool many = false;
+	// What the pointers point into, of the last walk's objects: a base
+	// (a key of Ranges::bases) and the offset in it.
+	std::map<std::pair<const std::string*, uint32_t>, uint64_t> pointees;
+	// The last pointer's, and the walk it was of: a function is mostly
+	// called on the same objects again.
+	uint32_t last = 0;
+	uint64_t last_walk = ~0ull;
+	std::pair<const std::string*, uint32_t> last_pointee{nullptr, 0};
+
+	// A value: null, an address of guest memory or the image (a pointer), or
+	// another, as a signed int of its size.
+	void add(uint32_t v, uint32_t size, bool pointer) {
+		++n;
+		if (!v) ++nulls;
+		if (v && pointer) {
+			++pointers;
+			return;
+		}
+		const int64_t x = size == 1 ? static_cast<int8_t>(v) : size == 2 ? static_cast<int16_t>(v) : static_cast<int32_t>(v);
+		if (scalars++ == 0) lo = hi = x;
+		lo = std::min(lo, x);
+		hi = std::max(hi, x);
+		if (many || std::find(values.begin(), values.end(), x) != values.end()) return;
+		if (values.size() == ValueStat::distinct) many = true;
+		else values.push_back(x);
+	}
+};
+struct Probe {
+	std::string name;
+	uint32_t addr, size;
+};
+// The registers' and stack dwords' inputs, then the probes'.
+constexpr int fixed_inputs = 3 + stack_args;
+struct FunctionStat {
+	uint64_t calls = 0;
+	InputStat fixed[fixed_inputs];
+	std::vector<Probe> probes;
+	std::vector<InputStat> probed;
+};
+struct Record {
+	bool ready = false, on = false;
+	std::string out;
+	uint64_t every = 0, calls = 0, walks_left = 100;
+	Ranges ranges;
+	std::map<std::string, FunctionStat> functions;
+	// By the address of the name the wrapper passes, which is the same at
+	// each call.
+	std::unordered_map<const char*, FunctionStat*> by_name;
+	std::map<std::string, std::vector<Probe>> probes;
+};
+
+std::string input_name(int k) {
+	static const char* regs[] = {"eax", "ecx", "edx"};
+	return k < 3 ? regs[k] : "s" + std::to_string(k - 3);
+}
+
+Record& record() {
+	static Record r;
+	return r;
+}
+
+void json_string(std::FILE* f, std::string_view s) {
+	std::fputc('"', f);
+	for (const char ch : s) {
+		if (ch == '"' || ch == '\\') std::fputc('\\', f);
+		std::fputc(ch, f);
+	}
+	std::fputc('"', f);
+}
+void json_dims(std::FILE* f, const std::vector<Dim>& dims) {
+	std::fputs("[", f);
+	for (size_t k = 0; k < dims.size(); ++k)
+		std::fprintf(f, "%s[%u, %u]", k ? ", " : "", dims[k].stride, dims[k].count);
+	std::fputs("]", f);
+}
+void json_values(std::FILE* f, const std::vector<int64_t>& values, bool many) {
+	if (many) {
+		std::fputs("null", f);
+		return;
+	}
+	std::fputs("[", f);
+	for (size_t k = 0; k < values.size(); ++k) std::fprintf(f, "%s%" PRId64, k ? ", " : "", values[k]);
+	std::fputs("]", f);
+}
+
+void write_record() {
+	Record& r = record();
+	std::FILE* f = std::fopen(r.out.c_str(), "w");
+	if (!f) {
+		RC_ERROR("CIV3R_RANGES: cannot write %s", r.out.c_str());
+		return;
+	}
+	std::fprintf(f, "{\"walks\": %" PRIu64 ", \"calls\": %" PRIu64 ",\n\"bases\": {", r.ranges.walks, r.calls);
+	bool first = true;
+	for (const auto& [key, b] : r.ranges.bases) {
+		std::fputs(first ? "\n" : ",\n", f);
+		first = false;
+		json_string(f, key);
+		std::fprintf(f, ": {\"kind\": \"%c\", \"parent\": ", b.kind);
+		json_string(f, b.parent);
+		std::fprintf(f, ", \"addr\": %u, \"size\": %u, \"offset\": %u, \"n\": %" PRIu64 ", \"dims\": ", b.addr, b.size,
+		             b.offset, b.n);
+		json_dims(f, b.dims);
+		std::fputs(", \"fields\": {", f);
+		bool first_field = true;
+		for (const auto& [name, v] : b.fields) {
+			std::fputs(first_field ? "\n " : ",\n ", f);
+			first_field = false;
+			json_string(f, name);
+			std::fprintf(f, ": {\"type\": \"%c\", \"size\": %u, \"offset\": %u, \"dims\": ", v.type, v.size, v.offset);
+			json_dims(f, v.dims);
+			std::fprintf(f, ", \"n\": %" PRIu64, v.n);
+			if (v.type == 'p') std::fprintf(f, ", \"nulls\": %" PRIu64, v.nulls);
+			else if (v.type == 'f') std::fprintf(f, ", \"lo\": %.17g, \"hi\": %.17g, \"nans\": %" PRIu64, v.flo, v.fhi, v.nans);
+			else {
+				std::fprintf(f, ", \"addresses\": %" PRIu64 ", \"lo\": %" PRId64 ", \"hi\": %" PRId64 ", \"values\": ",
+				             v.addresses, v.lo, v.hi);
+				json_values(f, v.values, v.many);
+			}
+			std::fputs("}", f);
+		}
+		std::fputs("}}", f);
+	}
+	std::fputs("},\n\"functions\": {", f);
+	first = true;
+	for (const auto& [name, fs] : r.functions) {
+		std::fputs(first ? "\n" : ",\n", f);
+		first = false;
+		json_string(f, name);
+		std::fprintf(f, ": {\"calls\": %" PRIu64 ", \"inputs\": {", fs.calls);
+		bool first_input = true;
+		for (size_t k = 0; k < fixed_inputs + fs.probed.size(); ++k) {
+			const InputStat& v = k < fixed_inputs ? fs.fixed[k] : fs.probed[k - fixed_inputs];
+			if (!v.n) continue;
+			std::fputs(first_input ? "" : ", ", f);
+			first_input = false;
+			json_string(f, k < fixed_inputs ? input_name(static_cast<int>(k)) : fs.probes[k - fixed_inputs].name);
+			std::fprintf(f, ": {\"n\": %" PRIu64 ", \"nulls\": %" PRIu64 ", \"pointers\": %" PRIu64 ", \"scalars\": %" PRIu64,
+			             v.n, v.nulls, v.pointers, v.scalars);
+			if (v.scalars) {
+				std::fprintf(f, ", \"lo\": %" PRId64 ", \"hi\": %" PRId64 ", \"values\": ", v.lo, v.hi);
+				json_values(f, v.values, v.many);
+			}
+			if (!v.pointees.empty()) {
+				std::fputs(", \"pointees\": {", f);
+				bool first_pointee = true;
+				for (const auto& [where, count] : v.pointees) {
+					std::fputs(first_pointee ? "" : ", ", f);
+					first_pointee = false;
+					char off[16];
+					std::snprintf(off, sizeof off, "+%#x", where.second);
+					json_string(f, *where.first + off);
+					std::fprintf(f, ": %" PRIu64, count);
+				}
+				std::fputs("}", f);
+			}
+			std::fputs("}", f);
+		}
+		std::fputs("}}", f);
+	}
+	std::fputs("}}\n", f);
+	std::fclose(f);
+}
+
+void setup_record() {
+	Record& r = record();
+	r.ready = true;
+	const char* out = std::getenv("CIV3R_RANGES");
+	if (!out || !*out) return;
+	r.on = true;
+	r.out = out;
+	if (const char* e = std::getenv("CIV3R_RANGES_EVERY")) r.every = std::strtoull(e, nullptr, 0);
+	if (const char* e = std::getenv("CIV3R_RANGES_WALKS")) r.walks_left = std::strtoull(e, nullptr, 0);
+	if (const char* path = std::getenv("CIV3R_RANGES_PROBES")) {
+		std::FILE* f = std::fopen(path, "r");
+		if (!f) {
+			RC_ERROR("CIV3R_RANGES_PROBES: cannot read %s", path);
+			rc::process_exit(1);
+		}
+		char fn[256], name[256];
+		unsigned addr = 0, size = 0;
+		while (std::fscanf(f, "%255s %255s %x %x", fn, name, &addr, &size) == 4)
+			r.probes[fn].push_back({std::string("g:") + name, addr, size});
+		std::fclose(f);
+	}
+	rc::at_process_exit(write_record);
+}
+
+void walk_ranges() {
+	Record& r = record();
+	r.ranges.instances.clear();
+	Hasher h(rc::mem(), nullptr, nullptr);
+	h.record(&r.ranges);
+	walk(h);
+	++r.ranges.walks;
+	std::sort(r.ranges.instances.begin(), r.ranges.instances.end(),
+	          [](const Instance& a, const Instance& b) { return a.addr < b.addr; });
+}
+
+// The innermost object of the last walk that `a` is in, as its base and
+// the offset in it, or none: of those that hold it, the one that starts
+// last, which is among the few nearest before it.
+std::pair<const std::string*, uint32_t> pointee(uint32_t a) {
+	const std::vector<Instance>& in = record().ranges.instances;
+	auto it = std::upper_bound(in.begin(), in.end(), a, [](uint32_t v, const Instance& i) { return v < i.addr; });
+	const Instance* best = nullptr;
+	for (int k = 0; k < 64 && it != in.begin() && !best; ++k) {
+		--it;
+		if (a - it->addr < it->size) best = &*it;
+	}
+	if (!best) return {nullptr, 0};
+	return {best->key, a - best->addr};
+}
+
+void record_ranges() {
+	Record& r = record();
+	if (!r.ready) setup_record();
+	if (r.on) walk_ranges();
+}
+
 } // namespace
+
+// A call of the hand-written function `name`, at its entry (c.esp at its
+// return address).
+void ranges_call(const char* name, const rc::Cpu& c) {
+	Record& r = record();
+	if (!r.ready) setup_record();
+	if (!r.on) return;
+	++r.calls;
+	FunctionStat*& at = r.by_name[name];
+	if (!at) {
+		at = &r.functions[name];
+		if (const auto it = r.probes.find(name); it != r.probes.end()) at->probes = it->second;
+		at->probed.resize(at->probes.size());
+	}
+	FunctionStat& fs = *at;
+	++fs.calls;
+	uint8_t* const mem = rc::mem();
+	const auto add = [&](InputStat& in, uint32_t v, uint32_t size) {
+		const bool pointer = size == 4 && is_address(v);
+		in.add(v, size, pointer);
+		if (!pointer) return;
+		if (in.last != v || in.last_walk != r.ranges.walks) {
+			in.last = v;
+			in.last_walk = r.ranges.walks;
+			in.last_pointee = pointee(v);
+		}
+		if (in.last_pointee.first) ++in.pointees[in.last_pointee];
+	};
+	add(fs.fixed[0], c.eax, 4);
+	add(fs.fixed[1], c.ecx, 4);
+	add(fs.fixed[2], c.edx, 4);
+	const bool whole = rc::vm_is_committed(c.esp + 4, 4 * stack_args);
+	for (int k = 0; k < stack_args; ++k) {
+		const uint32_t a = c.esp + 4 + 4 * static_cast<uint32_t>(k);
+		if (!whole && !rc::vm_is_committed(a, 4)) break;
+		add(fs.fixed[3 + k], rc::rd32(mem, a), 4);
+	}
+	for (size_t k = 0; k < fs.probes.size(); ++k) {
+		const Probe& p = fs.probes[k];
+		if (!rc::vm_is_committed(p.addr, p.size)) continue;
+		const uint32_t v = p.size == 1 ? rc::rd8(mem, p.addr) : p.size == 2 ? rc::rd16(mem, p.addr) : rc::rd32(mem, p.addr);
+		add(fs.probed[k], v, p.size);
+	}
+	if (r.every && r.calls % r.every == 0 && r.walks_left) {
+		--r.walks_left;
+		walk_ranges();
+	}
+}
 
 } // namespace civ3::state

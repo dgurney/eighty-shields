@@ -378,6 +378,18 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
                        "can reach, which the original runs to their end")
     summary.append(f"overrides states the original does not run to its end: {sum(by_group.values())} in "
                    f"{len(uncompared_groups)} groups")
+    ranges_lines, ranges_failing = [], {}
+    if "ranges" in info:
+        from . import ranges
+
+        ranges_summary, ranges_lines, ranges_counts = ranges.report_lines(tests, info["ranges"], args.release)
+        summary += ranges_summary
+        if args.ranges == "fail":
+            ranges_failing = ranges_counts
+            for g, n in sorted(ranges_counts.items())[:20]:
+                summary.append(f"{n} states with values outside the real games': [overrides] {g}")
+            if len(ranges_counts) > 20:
+                summary.append(f"  ... {len(ranges_counts) - 20} more")
     coverage_detail = []
     under_floor: list[tuple] = []
     stale_exceptions: list[str] = []
@@ -423,6 +435,9 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             p, f, z, i, _, k = res[t.tid]
             w(f"  {n / (p + f + z + i + k):6.1%} {z:5} trapped {i:5} inconcl. of {p + f + z + i + k:5}  {t.group} | "
               f"{t.desc}")
+        w("")
+    if ranges_lines:
+        lines.extend(ranges_lines)
         w("")
     if coverage_detail:
         w(f"## overrides: the originals' blocks the states reach under Unicorn, the least reached first (floor "
@@ -504,4 +519,4 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
     return 1 if groups_fail or groups_none or uncompared_groups or missing or miscounted or unexpected_warnings or \
-        misjudged_uc or under_floor or stale_exceptions else 0
+        misjudged_uc or under_floor or stale_exceptions or ranges_failing else 0

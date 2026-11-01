@@ -611,6 +611,7 @@ from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, fi
                player_queries, players, rules, saves, scenario_file, scenario_list, sections, startup, territory,
                unit_commands, unit_move, unit_queries)
 from . import map_terrain
+from . import ranges as value_ranges
 from . import map_rivers
 from . import tile_rules
 from . import map_scenario
@@ -4814,7 +4815,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
               guests: dict[str, Snippet] | None = None, process: frozenset[str] = frozenset(),
               places: dict[str, int] | None = None, heap_size: int = HEAP_SIZE, then=None,
               pushed: tuple[tuple[int, Snippet], ...] = (), wide: bool = False, failures: bool = True,
-              release: str | None = None):
+              release: str | None = None, name: str = "", inputs: list[str | None] = ()):
     """The indexed state constraint that sets up the arguments, globals and
     thread fields `args` (parse_args), with `thread` the stubs' thread, with
     `recorded` the call log and the queue of results, and the parts of the
@@ -4827,7 +4828,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     `heap_size` bytes. `then(rng, layout, state, index, world)` sets up the
     rest of the state (a call sequence's operations). `pushed` are the game
     entries that the code passes for others to call, with their copies, for
-    the array iterators' stubs (POINTED_TABLE)."""
+    the array iterators' stubs (POINTED_TABLE). With DIFFTEST_RANGES on,
+    each state's values are checked against the real games' of the
+    hand-written function `name`, whose record names its args `inputs`
+    (ranges.check)."""
     # Every combination of the numeric kinds' edge values, up to 128 of them
     # (any one kind's all), or with the x87 state's control word up to as
     # many as the edge states of a map.
@@ -4859,8 +4863,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         enumerated = max(enumerated, len(OVERLAP_OFFSETS) * 4 * len(CAT_LENGTH_EDGES)
                          * (CAT_COUNT_EDGES if "cat-count" in bases else 1))
 
+    check_ranges = bool(name) and value_ranges.mode() != "off"
+
     def f(rng: random.Random, st, index: int):
         edge = index < enumerated
+        # The state's own writes, after the image's globals.
+        own = len(st.writes)
         lay = Layout(rng, compact="files" in process, wide=wide)
         # What one kind tells those after it, and the release, whose
         # layouts a few kinds follow.
@@ -5517,6 +5525,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             then(rng, lay, st, index, world)
         invariants.settle(st, places)
         invariants.check(st.writes, places)
+        if check_ranges:
+            st.ranges = value_ranges.check(st, release, name, list(inputs), args, vals, own, edge)
 
     return f, enumerated
 
@@ -6767,7 +6777,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         wide = any(k.base in WIDE_KINDS for _, k in args_)
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
                                      process=process, places=globals_at, heap_size=ov.heap or HEAP_SIZE,
-                                     pushed=pushed, wide=wide, failures=crt[0] <= va < crt[1], release=release)
+                                     pushed=pushed, wide=wide, failures=crt[0] <= va < crt[1], release=release,
+                                     name="" if path == TEST_TOML else ov.name, inputs=value_ranges.inputs(ov))
         # The hand-written function's test calls a copy of its own, whose
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")

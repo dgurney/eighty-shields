@@ -1834,5 +1834,48 @@ class Cache(unittest.TestCase):
             self.assertEqual(os.listdir(back), ["f.cpp"])
 
 
+class RealValues(unittest.TestCase):
+    """The record of real games' values and the check against it (ranges.py)."""
+
+    @staticmethod
+    def session(lo: int, hi: int, nulls: int) -> dict:
+        field = {"type": "i", "size": 4, "offset": 8, "dims": [[4, 2]], "n": 2, "addresses": 0, "lo": lo, "hi": hi,
+                 "values": [lo, hi]}
+        return {"walks": 1, "calls": 3,
+                "bases": {"game": {"kind": "r", "parent": "", "addr": 0x500000, "size": 0x20, "offset": 0, "n": 1,
+                                   "dims": [], "fields": {"turn[]": field}}},
+                "functions": {"f": {"calls": 3, "inputs": {"ecx": {"n": 3, "nulls": nulls, "pointers": 1,
+                                                                   "scalars": nulls, "lo": 0, "hi": 0,
+                                                                   "values": [0]}}}}}
+
+    def test_merge(self):
+        from . import ranges
+
+        m = ranges.merge([self.session(1, 5, 0), self.session(-2, 3, 2)])
+        f = m["bases"]["game"]["fields"]["turn[]"]
+        self.assertEqual((f["lo"], f["hi"], f["n"], f["values"]), (-2, 5, 4, [-2, 1, 3, 5]))
+        i = m["functions"]["f"]["inputs"]["ecx"]
+        self.assertEqual((i["n"], i["nulls"], i["pointers"], i["scalars"]), (6, 2, 2, 2))
+
+    def test_check(self):
+        from . import harness, ranges
+
+        rec = ranges.Record(ranges.merge([self.session(1, 5, 0)]))
+        ranges._records["test"] = rec
+        try:
+            game = harness.game_place(0x500000)
+            st = harness.State(0, [0] * 8, 0)
+            st.write(game + 8, struct.pack("<ii", 3, 9))
+            kind = type("Kind", (), {"base": "pointer", "text": "pointer:4"})()
+            found = ranges.check(st, "test", "f", ["ecx"], [("ecx", kind)], [0], 0, False)
+            self.assertEqual({i for i, _, _ in found}, {"ecx pointer:4", "game|turn[]"})
+            # A value the generator marks as reached passes.
+            ranges.reached(st, game + 12, "the game's own")
+            ranges.reached(st, "ecx", "the game's own")
+            self.assertEqual(ranges.check(st, "test", "f", ["ecx"], [("ecx", kind)], [0], 0, False), [])
+        finally:
+            del ranges._records["test"]
+
+
 if __name__ == "__main__":
     unittest.main()

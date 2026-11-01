@@ -14,6 +14,9 @@
 // hand-written function did not, that is reported, and happened once. A
 // call that grows the memory (a new heap region) is not compared either.
 //
+// Each call's inputs also go to the ranges record, with CIV3R_RANGES
+// (civ3/state/value_hash.cpp).
+//
 // CIV3R_SHADOW_LOG=<file> takes the report (else the log), a line per call
 // that differs or could not be compared, and a summary by function at exit;
 // CIV3R_SHADOW_LIMIT=<n> compares at most n calls of each function (default
@@ -38,6 +41,10 @@
 extern const rc::ShadowDesc civ3_originals[];
 extern const uint32_t civ3_original_count;
 extern const rc::ModuleDesc civ3_module;
+
+namespace civ3::state {
+void ranges_call(const char* name, const rc::Cpu& c);
+}
 
 namespace civ3::shadow {
 
@@ -254,6 +261,9 @@ void setup() {
 void run(rc::Cpu& c, const char* name, rc::HostFn hand_written) {
 	State& s = state();
 	if (!s.ready) setup();
+	// The ranges record's (civ3/state/value_hash.cpp): every call's inputs,
+	// but those of the originals' callees, which the hand-written run has.
+	if (!s.in_original) state::ranges_call(name, c);
 	const auto it = s.descs.find(name);
 	if (it == s.descs.end() || s.in_original) {
 		hand_written(c);

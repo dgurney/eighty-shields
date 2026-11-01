@@ -242,6 +242,10 @@ class State:
     writes: list[tuple[int, bytes]] = field(default_factory=list)
     x87: tuple | None = None  # (cw, sw, tag, [8 x double bits]) in physical order
     files: list[tuple[int, str]] = field(default_factory=list)  # (address, path): written before `writes`
+    # The values that ranges.reached marks as edge cases the game reaches,
+    # and what ranges.check found outside the real games' values.
+    reached: list[tuple[int | str, int, str]] = field(default_factory=list)
+    ranges: list[tuple[str, str, bool]] = field(default_factory=list)
 
     def write(self, addr: int, data: bytes | Sparse):
         """Writes `data` at `addr`, of a Sparse the bytes it sets. A byte
@@ -868,6 +872,17 @@ class Build:
             for a, data in states[0].writes[:shared] if states else ():
                 f.write(b"H %x %x\n" % (a, len(data)))
                 f.write(data)
+            found = [(k, st.ranges) for k, st in enumerate(states, first) if st.ranges]
+            if found:
+                os.makedirs(os.path.join(self.dir, "ranges"), exist_ok=True)
+                # The why of an input only the first time (ranges.read_findings).
+                said: set[str] = set()
+                with open(os.path.join(self.dir, "ranges", f"{t.tid:x}.{first:x}.tsv"), "w") as rf:
+                    for k, lst in found:
+                        for input_, why, edge in lst:
+                            rf.write(f"{t.tid:x}\t{k:x}\t{int(edge)}\t{input_}\t"
+                                     f"{'' if input_ in said else why}\t{t.group}\n")
+                            said.add(input_)
             for k, st in enumerate(states, first):
                 if k == n:
                     f.write(b"V\n")

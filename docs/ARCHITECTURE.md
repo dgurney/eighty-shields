@@ -1778,7 +1778,13 @@ functions and sites of both releases.
   made up and so are the worlds of the functions high in the call graph
   (the turn, a player's start of turn), these are the states of real games,
   in which a function runs on the whole game it reads; a path that no
-  session reaches stays the suite's alone.
+  session reaches stays the suite's alone. With `CIV3R_RANGES=<file>`, a shadow build also
+  records the values that each call gives its hand-written function (its
+  registers, stack dwords and the globals of `CIV3R_RANGES_PROBES`) and,
+  at each value hash and every `CIV3R_RANGES_EVERY` calls, those of every
+  field the value walk reaches; `tools/tests/ranges.sh` makes the
+  overrides suite's record of them from the golden master's sessions
+  (`tools/recomp/tests/README.md`, "Real values").
 - Guest traps print the guest address, registers, stack and a host
   backtrace. Generated function names (`civ3_00412345`) map directly to
   addresses in the Ghidra project.
