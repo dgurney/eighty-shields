@@ -53,7 +53,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_turn, unit_queries
+from . import city_turn, invariants, unit_queries
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -271,11 +271,13 @@ def extras(rng: random.Random, lay, st, places: dict[str, int], m: dict):
     w32(st, places["scenario_goods"], place(lay, st, goods))
     w32(st, places["scenario_tech_count"], TECHS)
     w32(st, places["game"] + GAME_KNOWN, lay.place(4 * TECHS, 0))
-    # The players: their ids, wars, the game's players and the main screen's.
+    # The players: their ids, wars (both ways, none with itself), the game's
+    # players and the main screen's.
+    wars = invariants.wars(rng)
     for p in range(32):
         base = places["players"] + PLAYER_SIZE * p
         w32(st, base + PLAYER_ID, p)
-        st.write(base + PLAYER_AT_WAR, bytes(rng.choice((0, 0, 1)) for _ in range(32)))
+        st.write(base + PLAYER_AT_WAR, wars[p])
     w32(st, places["game"] + GAME_PLAYER_BITS, rng.getrandbits(32) if rng.random() < 0.8 else M32)
     w32(st, places["screen_player"], rng.choice((0, 1, 2, 31)))
 

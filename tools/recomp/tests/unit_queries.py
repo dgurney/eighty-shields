@@ -100,7 +100,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import harness, player_queries
+from . import harness, invariants, player_queries
 
 M32 = 0xFFFFFFFF
 # The end of the data region's fixed slots (gen_overrides.harness.FIXED_SLOTS_END).
@@ -133,6 +133,7 @@ TYPE = {"bombard_strength": 0x48, "capacity": 0x50, "defence": 0x58, "attack": 0
 # Its words of which the moves' worlds change some bits (unit_move.py), and
 # keep the others: its strategies and its special and worker actions.
 TYPE_WORDS = (0x8C, 0xAC, 0xB0)
+TYPE_UPGRADE_TO, TYPE_RESOURCES = 0x78, 0x7C
 TYPE_IGNORES, TERRAINS = 0xC0, 14
 ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN = 0x12, 5, 7, 0x16, 0x11
 # Those of the count's filters too: blitz, amphibious, 0xd and 0x1d.
@@ -310,6 +311,10 @@ def unit_types(rng: random.Random, n: int) -> harness.Sparse:
                   "more_abilities": few(rng, (0, 1, 2), 0.3)}
         for field, v in values.items():
             data.pack_into("<I", at + TYPE[field], v & M32)
+        # What it upgrades to, mostly none, else a later type (a chain that
+        # ends), and the resources it needs, none: a type's are records'.
+        data.pack_into("<i", at + TYPE_UPGRADE_TO, -1 if i == n - 1 or rng.random() < 0.7 else rng.randrange(i + 1, n))
+        data.pack_into("<iii", at + TYPE_RESOURCES, -1, -1, -1)
         for off in TYPE_WORDS:
             data.pack_into("<I", at + off, rng.getrandbits(32))
         for t in range(TERRAINS):
@@ -419,7 +424,8 @@ def wonders(rng: random.Random, lay, st, places: dict[str, int]) -> int:
     items = []
     for _ in range(CITIES):
         city = harness.Sparse(pq.CITY_SIZE)
-        city[pq.CITY_OWNER] = rng.randrange(1, PLAYERS) if rng.random() < 0.9 else rng.randrange(256)
+        # A player's, now and then any of the 32.
+        city[pq.CITY_OWNER] = rng.randrange(1, PLAYERS) if rng.random() < 0.9 else rng.randrange(32)
         items.append(place(lay, st, city) + pq.CITY_ITEM)
     w32(st, places["city_list"] + pq.CITY_LIST_SLOTS,
         place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
@@ -440,6 +446,10 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
     race, government and small wonders' cities, and their contacts with
     each other."""
     player_ids(st, places)
+    # Contact both ways (invariants.relations), the other bits each side's.
+    contacts = invariants.contacts(rng, lambda: rng.getrandbits(32) & ~MILITARY_MAP |
+                                   (MILITARY_MAP if rng.random() < 0.25 else 0), 1 / 2)
+    invariants.toward(st, places["players"], invariants.PLAYER_CONTACT, contacts, range(PLAYERS))
     for k in range(PLAYERS):
         at = places["players"] + PLAYER_SIZE * k
         w32(st, at + PLAYER["government"], rng.randrange(4))
@@ -448,8 +458,7 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
         # keeps at places of their own (players_race, players_contact).
         w32(st, places["players_race"] + PLAYER_SIZE * k, rng.randrange(CIVS))
         for o in range(PLAYERS):
-            w32(st, places["players_contact"] + PLAYER_SIZE * k + 4 * o, rng.getrandbits(32) & ~MILITARY_MAP |
-                (MILITARY_MAP if rng.random() < 0.25 else 0))
+            w32(st, places["players_contact"] + PLAYER_SIZE * k + 4 * o, contacts[k][o])
         # Its table of the improvements it has without building them (a
         # city's has_improvement asks it), empty, as a game's start leaves
         # it: the worlds of cities give theirs keys (city_queries.hash_table).
@@ -471,6 +480,8 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     n = rng.randrange(2, 7)
     types = place(lay, st, unit_types(rng, n))
     w32(st, places["scenario_unit_types"], types)
+    # Their count, which the units' types index (invariants.unit_record).
+    w32(st, places["scenario_unit_type_count"], n)
     levels = harness.Sparse(EXPR_SIZE * LEVELS)
     for i in range(LEVELS):
         # Its hit points: a level has one at least.
@@ -630,8 +641,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     near = []
     for _ in range(rng.randrange(len(rest) + 1)):
         other = rest.pop(0)
-        units[other] = new(other, ux + rng.randrange(-2, 3), uy + rng.randrange(-2, 3),
-                           -1 if rng.random() < 0.9 else rng.randrange(UNIT_IDS))
+        nx, ny = ux + rng.randrange(-2, 3), uy + rng.randrange(-2, 3)
+        # On the map in a battle's world, which the game sends no unit off
+        # it into (an army there has no members on its tile).
+        if battle:
+            nx, ny = min(max(nx, 0), w - 1), min(max(ny, 0), h - 1)
+        units[other] = new(other, nx, ny, -1 if rng.random() < 0.9 else rng.randrange(UNIT_IDS))
         near.append(other)
     # A battle's attacker attacks a tile next to it with a unit of another
     # player's that may defend it, which the battle's direction points to.
@@ -782,15 +797,15 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for d in units.values():
         if (d.unpack_from("<i", UNIT["barbarian_tribe"])[0] == -1) != (d.unpack_from("<I", UNIT["owner"])[0] != 0):
             d.pack_into("<i", UNIT["barbarian_tribe"], tribe(rng, d.unpack_from("<I", UNIT["owner"])[0]))
-    # The unit list's slots: the units, empty slots and slots of an item
-    # without an object.
+    # The unit list's slots: the units and empty slots (no slot holds an item
+    # without its object, one at 0, which no game has: invariants.id_list).
     addresses, slots = {}, bytearray()
     for i in range(UNIT_IDS):
         if i in units:
             addresses[i] = place(lay, st, units[i])
             item = addresses[i] + UNIT_ITEM
         else:
-            item = rng.choice((0, 0, UNIT_ITEM))
+            item = 0
         slots += struct.pack("<iI", -1 if item else rng.randrange(-1, UNIT_IDS), item)
     w32(st, places["unit_list"] + LIST_SLOTS, place(lay, st, bytes(slots) + spare_slots()))
     # The last slot in use, none below a unit's.

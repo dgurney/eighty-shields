@@ -289,7 +289,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if n == 0 and (turn or {"city-building", "city-building-or-none", "turn-order-id"} & ctx.get("unit-kinds", set())):
         n = 1
     # A world whose kinds need a city the list has (a spy's target's
-    # capital): its own city in its slot, the list whole.
+    # capital): its own city and the next in their slots, the list whole.
     needed = ctx.get("cities-needed", False)
     techs = rng.randrange(KNOWN - 4, KNOWN + 1)
     goods = rng.randrange(1, 8)
@@ -304,14 +304,17 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # The rules, the largest objects first; a units' world keeps its own,
     # as the tiles a city controls need no more.
     buildings_at = None
+    # The GOOD records' count, of the goods the world's records and tiles
+    # name (invariants.tile).
+    w32(st, places["scenario_good_count"], goods)
     if not units:
         w32(st, places["scenario_building_count"], n)
         buildings_at = place(lay, st, buildings(rng, n, techs, goods, rng.random() < 0.3, ntypes))
         w32(st, places["scenario_buildings"], buildings_at)
         w32(st, places["scenario_tech_count"], techs)
-        w32(st, places["scenario_good_count"], goods)
         types_at = place(lay, st, unit_types(rng, ntypes, goods))
         w32(st, places["scenario_unit_types"], types_at)
+        w32(st, places["scenario_unit_type_count"], ntypes)
     # The cities, of the first players, on tiles of the map: the city near
     # the units' unit for a units' world.
     # A city is on a tile of the map: one whose coordinates' sum is even.
@@ -325,7 +328,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         cx, cy = on_map(rng.randrange(w), rng.randrange(h))
     count = min(rng.randrange(2, CITIES + 1), (w >> 1) * h)
     own = rng.randrange(count)
-    addresses, owners = [], []
+    addresses, owners, tiles = [], [], []
     # Each city on a tile of its own, as the game founds none on another's.
     taken = {(w >> 1) * cy + (cx >> 1)}
     for cid in range(count):
@@ -340,14 +343,15 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         owner = rng.randrange(PLAYERS)
         addresses.append(place(lay, st, city_object(rng, cid, x, y, owner, n, goods)))
         owners.append(owner)
+        tiles.append(None)
         if 0 <= x < w and 0 <= y < h:
-            t = unit_queries.tile_of(m, x, y)
+            t = tiles[-1] = unit_queries.tile_of(m, x, y)
             st.write(t + 0x1A, cid.to_bytes(2, "little", signed=True))
             # And its owner, the byte its city_owner's guest answers by.
             st.write(t + 0x21, bytes([owner]))
     items = []
     for cid in range(count):
-        items.append(0 if rng.random() < 0.05 and not (needed and cid == own) else addresses[cid] + CITY_ITEM)
+        items.append(0 if rng.random() < 0.05 and not (needed and cid in (own, (own + 1) % count)) else addresses[cid] + CITY_ITEM)
     w32(st, places["city_list"] + LIST_SLOTS, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
     # The last slot in use, none below a city's.
     top = max((cid for cid in range(count) if items[cid]), default=-1)
@@ -356,10 +360,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # The tiles' territory: mostly the city's owner's.
     city_owner = owners[own]
     for t in m["pool"] + [m["dummy"]]:
-        st.write(t + 0x05, bytes([city_owner if rng.random() < 0.6 else rng.randrange(256)]))
+        st.write(t + 0x05, bytes([city_owner if rng.random() < 0.6 else rng.randrange(32)]))
 
     ctx["city-query"] = {"n": n, "goods": goods, "types": ntypes, "x": cx, "y": cy, "owners": sorted(set(owners)),
-                         "cities": addresses, "city_owners": owners, "own": own, "owner": city_owner,
+                         "cities": addresses, "city_owners": owners, "city_tiles": tiles, "own": own, "owner": city_owner,
                          "types_at": None if units else types_at, "buildings_at": buildings_at,
                          "listed": [cid for cid in range(count) if items[cid] and cid <= last]}
     # The map's landmasses (CONT records whose tile counts are around 20),
@@ -393,9 +397,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         set_player(st, places, k, "government", government)
         if k == city_owner:
             ctx["city-query"]["government"] = government
-        others = [c for c in range(count) if c != own]
+        # A capital is none or a city of the player's own (invariants.cities).
+        mine = [c for c in range(count) if owners[c] == k and items[c] and c <= last]
+        others = [c for c in mine if c != own]
         cap = {"none": -1, "city": own, "other": rng.choice(others) if others else -1}[capital] if k == city_owner \
-            else rng.randrange(-1, count)
+            else rng.choice(mine + [-1])
         set_player(st, places, k, "capital", cap)
         set_player(st, places, k, "golden_age_end", M32 if rng.random() < 0.5 else rng.randrange(100))
         set_player(st, places, k, "unknown_15d0", rng.getrandbits(32))

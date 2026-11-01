@@ -134,7 +134,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_queries, city_turn, templates, unit_commands, unit_queries
+from . import city_queries, city_turn, invariants, templates, unit_commands, unit_queries
 from .harness import DATA, DATA_SIZE, ESP0, SLOT_GOODS, Sparse
 
 M32 = 0xFFFFFFFF
@@ -494,18 +494,20 @@ def buildings(rng: random.Random, lay, st, places: dict[str, int], ctx: dict, ux
 
 
 def settle_capitals(st, places: dict[str, int]):
-    """A player with cities has a capital, a city of the list (the game
-    moves the palace where it loses its capital): where the world gave it
-    none or an empty slot, the list's first city, or no cities where the
-    list has none (a unit's spawn at its capital)."""
+    """A player with cities has a capital, a city of its own in the list
+    (the game moves the palace where it loses its capital): where the world
+    gave it none, an empty slot or another's city, its first city in the
+    list, or none and no cities where the list has none of its (a unit's
+    spawn at its capital)."""
     slots = unit_queries.read32(st, places["city_list"] + 4)
     last = unit_queries.read32(st, places["city_list"] + 0x10)
-    listed = [i for i in range(last + 1 if slots and last < 0x80000000 else 0)
-              if unit_queries.read32(st, slots + 8 * i + 4)]
+    mem = invariants.Memory(st.writes)
+    items = {i: unit_queries.read32(st, slots + 8 * i + 4) for i in range(last + 1 if slots and last < 0x80000000 else 0)}
     for k in range(PLAYERS):
         off = PLAYER_SIZE * k
         if not unit_queries.read32(st, places["players"] + off + PLAYER_CITY_COUNT):
             continue
+        listed = [i for i, item in items.items() if item and mem.u8(item - 0x1C + 0x28) in (k, None)]
         capital = unit_queries.read32(st, places["players"] + off + 0x2C)
         if capital in listed:
             continue
@@ -514,6 +516,9 @@ def settle_capitals(st, places: dict[str, int]):
             if "players_capital" in places:
                 w32(st, places["players_capital"] + off, listed[0])
         else:
+            w32(st, places["players"] + off + 0x2C, M32)
+            if "players_capital" in places:
+                w32(st, places["players_capital"] + off, M32)
             w32(st, places["players"] + off + PLAYER_CITY_COUNT, 0)
             w32(st, places["players_city_count"] + off, 0)
 
@@ -760,17 +765,22 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     # The players: capitals mostly the world's cities, treaties, wars and
     # the barbarian attacks they have heard of.
+    # Treaties and wars are both ways, and none with itself
+    # (invariants.relations).
     cities = len(ctx["city-query"]["cities"])
+    treaties = invariants.mutual(lambda: rng.choice((0, 0, 1, 4, 5, 2)), 32)
+    wars = invariants.wars(rng)
+    invariants.toward(st, places["players"], PLAYER_TREATIES, treaties, range(PLAYERS))
+    invariants.toward(st, places["players"], PLAYER_AT_WAR, wars, range(PLAYERS), 1)
     for k in range(PLAYERS):
         off = PLAYER_SIZE * k
         capital = rng.randrange(cities) if rng.random() < 0.8 else M32
         w32(st, places["players"] + off + 0x2C, capital)
         if "players_capital" in places:
             w32(st, places["players_capital"] + off, capital)
-        st.write(places["players"] + off + PLAYER_TREATIES,
-                 b"".join(rng.choice((0, 0, 1, 4, 5, 2)).to_bytes(4, "little") for _ in range(32)))
+        st.write(places["players"] + off + PLAYER_TREATIES, b"".join(t.to_bytes(4, "little") for t in treaties[k]))
         if "players_at_war" in places:
-            st.write(places["players_at_war"] + off, bytes(rng.choice((0, 0, 1)) for _ in range(32)))
+            st.write(places["players_at_war"] + off, wars[k])
         if "players_unknown_50" in places:
             st.write(places["players_unknown_50"] + off, bytes(rng.choice((0, 0, 1)) for _ in range(0x4C)))
         if "players_race" in places:
@@ -784,6 +794,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     st.write(game + GAME_514, bytes([rng.choice((0, 1))]))
     if "game_setup_respawn_flag" in places:
         w32(st, places["game_setup_respawn_flag"], rng.choice((0, 1, 1, 2)))
+    # The RULE's shield cost in gold, which a building's sale divides by
+    # unchecked: never 0 in a game.
+    w32(st, places["scenario_shield_cost_in_gold"], rng.choice((1, 2, 3, 4)))
     if "scenario_governments" in places:
         govs = Sparse(GOVERNMENT_SIZE * GOVERNMENTS)
         for g in range(GOVERNMENTS):
@@ -1065,6 +1078,11 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
                 w32(st, places[name] + PLAYER_SIZE * k, unit_queries.read32(st, at + PLAYER_LANDMASS_FLAGS + off))
         for off, count in ((0x15DC, n), (0x15E0, n), (0x15E4, n), (0x15F0, types), (0x15F4, types), (0x15F8, types)):
             w32(st, at + off, shorts(count))
+        # Its arrays by GOOD record (player.h): the resources traded with
+        # each player (3 bytes each), mostly none, and its spare copies.
+        goods = max(ctx["city-query"]["goods"], 1)
+        w32(st, at + 0x1614, place(lay, st, bytes(rng.choice((0, 0, 0, 1)) for _ in range(0x60 * goods))))
+        w32(st, at + 0x1618, place(lay, st, bytes(rng.choice((0, 0, 1, 2)) for _ in range(goods))))
     # And the game's arrays by improvement and unit type (game.h, 0x4fc to
     # 0x50c), of which the choice reads the governor's categories of each.
     masks = lambda count, size: place(lay, st, b"".join(
@@ -1107,8 +1125,15 @@ def found_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: d
         used = [i for i, item in enumerate(items) if item]
         if e == 6:
             # The list holds 512 cities: none is made, nothing reads the
-            # slots past its own.
-            w32(st, lst + 0x10, 0x1FF + unit_queries.read32(st, lst + 0x0C))
+            # slots past its own, which hold none here, but the list's
+            # slots and capacity are its last's (invariants.id_list).
+            n = 0x200 + unit_queries.read32(st, lst + 0x0C)
+            words = b"".join(struct.pack("<II", unit_queries.read32(st, slots + 8 * i), item)
+                             for i, item in enumerate(items))
+            if slots:
+                w32(st, lst + 4, place(lay, st, words + bytes(8 * (n - len(items)))))
+                w32(st, lst + 0x14, n)
+            w32(st, lst + 0x10, n - 1)
             return M32
         return [M32, rng.choice(free) if free else last + 1, last + 1, last + 3,
                 rng.choice(used) if used else 0, capacity + 1][e] & M32
@@ -1255,7 +1280,7 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     for name in ("game_setup_auto_place_kings", "game_setup_place_captured_units"):
         if name in places:
             w32(st, places[name], rng.choice((0, 1, 1)))
-    wars = [[rng.choice((0, 1)) for _ in range(ALL_PLAYERS)] for _ in range(ALL_PLAYERS)]
+    wars = invariants.wars(rng, 1 / 2, ALL_PLAYERS)
     for k in range(PLAYERS):
         at = players + PLAYER_SIZE * k
         st.write(at + PLAYER_SCORE_FLOAT, struct.pack("<f", rng.choice((0.0, 10.0, 25.5, 100.0, -1.0, -2.0))))
@@ -1465,7 +1490,7 @@ def flip(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict,
         capture_player(st, places, rng.choice([k for k in range(1, PLAYERS) if k != loser]), "race", M32)
     m = ctx["world-map"]
     for t in m["pool"] + [m["dummy"]]:
-        st.write(t + TILE_TERRITORY, bytes([rng.randrange(PLAYERS) if rng.random() < 0.95 else rng.randrange(256)]))
+        st.write(t + TILE_TERRITORY, bytes([rng.randrange(PLAYERS) if rng.random() < 0.95 else rng.randrange(32)]))
     return city
 
 
@@ -1671,7 +1696,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "move-city":
         cities = ctx["city-query"]["cities"]
         e = edge if edge is not None else rng.choices(range(2), (4, 1))[0]
-        return [cities[0], rng.choice(cities)][e]
+        city = [cities[0], rng.choice(cities)][e]
+        invariants.register(st, "city", city)
+        return city
     if base == "move-tile":
         q, m = ctx["query"], ctx["world-map"]
         e = edge if edge is not None else rng.choices(range(2), (3, 1))[0]

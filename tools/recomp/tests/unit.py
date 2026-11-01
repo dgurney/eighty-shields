@@ -1945,5 +1945,117 @@ class Answers(unittest.TestCase):
         self.assertIsNone(self.run_code(answers.check(answers.pointer()), 0))
 
 
+class Invariants(unittest.TestCase):
+    """The game's invariants that every overrides state keeps (invariants.py)."""
+
+    PLAYERS, GAME, SCENARIO, CITIES = 0x21100000, 0x21200000, 0x21300000, 0x21400000
+
+    def state(self):
+        from .harness import State
+        return State(seed=0, regs=[0] * 8, eflags=0)
+
+    def places(self):
+        return {"players": self.PLAYERS, "game": self.GAME, "scenario": self.SCENARIO, "city_list": self.CITIES}
+
+    def broken(self, st, placed=()) -> str | None:
+        from . import invariants
+        try:
+            invariants.check(st, self.places(), placed)
+        except invariants.InvalidState as e:
+            return e.invariant
+        return None
+
+    def test_wars(self):
+        import random
+        from . import invariants
+        size = invariants.PLAYER_SIZE
+        st = self.state()
+        for p, row in enumerate(invariants.wars(random.Random(1), 1 / 2)):
+            st.write(self.PLAYERS + size * p + invariants.PLAYER_AT_WAR, row)
+        self.assertIsNone(self.broken(st))
+        st.write(self.PLAYERS + size * 3 + invariants.PLAYER_AT_WAR + 3, b"\1")
+        self.assertEqual(self.broken(st), "war-with-itself")
+        st = self.state()
+        st.write(self.PLAYERS + size * 1 + invariants.PLAYER_AT_WAR + 2, b"\1")
+        self.assertIsNone(self.broken(st))  # player 2's toward 1 is the fill's
+        st.write(self.PLAYERS + size * 2 + invariants.PLAYER_AT_WAR + 1, b"\0")
+        self.assertEqual(self.broken(st), "war-mutual")
+        # Not in the game, not checked.
+        st.write(self.GAME + invariants.GAME_PLAYER_BITS, struct.pack("<I", 0b11))
+        self.assertIsNone(self.broken(st))
+
+    def test_contact_bits(self):
+        import random
+        from . import invariants
+        size = invariants.PLAYER_SIZE
+        st = self.state()
+        rng = random.Random(2)
+        m = invariants.contacts(rng, lambda: rng.getrandbits(32))
+        for p, row in enumerate(m):
+            st.write(self.PLAYERS + size * p + invariants.PLAYER_CONTACT, b"".join(struct.pack("<I", v) for v in row))
+        self.assertIsNone(self.broken(st))
+        self.assertTrue(any(m[p][q] != m[q][p] for p in range(32) for q in range(32)))
+        st.write(self.PLAYERS + size * 4 + invariants.PLAYER_CONTACT + 4 * 5, struct.pack("<I", m[5][4] ^ 1))
+        self.assertEqual(self.broken(st), "contact-mutual")
+
+    def test_section_array(self):
+        from . import invariants
+        from .harness import DATA
+        count, array, size = invariants.SECTIONS["TECH"]
+        st = self.state()
+        st.write(self.SCENARIO + count, struct.pack("<i", 3))
+        st.write(self.SCENARIO + array, struct.pack("<I", DATA + 0x1000))
+        self.assertEqual(self.broken(st), "section-array")
+        self.assertIsNone(self.broken(st, [(DATA + 0x1000, DATA + 0x1000 + 3 * size)]))
+        # Only the fields the code reads, apart (unit_queries.place_strided).
+        self.assertIsNone(self.broken(st, [(DATA + 0x1000 + size * k + 8, DATA + 0x1000 + size * k + 12)
+                                           for k in range(3)]))
+        self.assertEqual(self.broken(st, [(DATA + 0x1000, DATA + 0x1000 + 2 * size)]), "section-array")
+        st.write(self.SCENARIO + array, bytes(4))
+        self.assertIsNone(self.broken(st))
+        st.write(self.SCENARIO + count, struct.pack("<i", -1))
+        self.assertEqual(self.broken(st), "section-count")
+
+    def test_ids(self):
+        from . import invariants
+        from .harness import DATA
+        size = invariants.PLAYER_SIZE
+        count = invariants.SECTIONS["GOVT"][0]
+        st = self.state()
+        st.write(self.GAME + invariants.GAME_PLAYER_BITS, struct.pack("<I", 1))
+        st.write(self.SCENARIO + count, struct.pack("<i", 2))
+        st.write(self.PLAYERS + invariants.PLAYER_GOVERNMENT, struct.pack("<i", 1))
+        self.assertIsNone(self.broken(st))
+        st.write(self.PLAYERS + size + invariants.PLAYER_GOVERNMENT, struct.pack("<i", 5))
+        self.assertIsNone(self.broken(st))  # player 1 is not in the game
+        st.write(self.PLAYERS + invariants.PLAYER_GOVERNMENT, struct.pack("<i", 2))
+        self.assertEqual(self.broken(st), "player-government")
+        # A city in the list is its slot's, of a player.
+        st = self.state()
+        city = DATA + 0x2000
+        st.write(self.CITIES + invariants.LIST_SLOTS, struct.pack("<I", DATA + 0x1000))
+        st.write(self.CITIES + invariants.LIST_LAST, struct.pack("<i", 1))
+        st.write(DATA + 0x1000, struct.pack("<iIiI", -1, 0, -1, city + invariants.ITEM_BASE))
+        placed = [(DATA + 0x1000, DATA + 0x1010), (city, city + 0x544)]
+        self.assertEqual(self.broken(st), "list-object")
+        st.write(city + invariants.OBJECT_ID, struct.pack("<i", 0))
+        self.assertEqual(self.broken(st, placed), "list-id")
+        st.write(city + invariants.OBJECT_ID, struct.pack("<i", 1))
+        st.write(city + invariants.CITY_OWNER, b"\x20")
+        self.assertEqual(self.broken(st, placed), "city-owner")
+        st.write(city + invariants.CITY_OWNER, b"\x1f")
+        self.assertIsNone(self.broken(st, placed))
+        st.write(self.CITIES + invariants.LIST_LAST, struct.pack("<i", 2))
+        self.assertEqual(self.broken(st, placed), "list-slots")
+
+    def test_registered(self):
+        from . import invariants
+        from .harness import DATA
+        st = self.state()
+        invariants.register(st, "player", DATA + 0x100)
+        st.write(DATA + 0x100 + invariants.PLAYER_ID, struct.pack("<i", 0x101))
+        self.assertEqual(self.broken(st), "player-id")
+
+
 if __name__ == "__main__":
     unittest.main()

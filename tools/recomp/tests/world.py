@@ -277,7 +277,8 @@ def method_tile(rng: random.Random) -> Sparse:
         t.set(data, field, small(8))
     t.set(data, "unknown_24", rng.choice((0, 0, 1, rng.getrandbits(32))))
     t.set(data, "rivers", rng.choice((0, 0, 1, 2, 3, rng.getrandbits(8))))
-    t.set(data, "territory", rng.choice((0, 0, 1, 2, rng.getrandbits(8))))
+    # None, else a player's (invariants.tile).
+    t.set(data, "territory", rng.choice((0, 0, 1, 2, rng.randrange(32))))
     terrain = rng.randrange(15) << 12 | rng.randrange(15) << 8
     t.set(data, "flags", terrain | (rng.getrandbits(32) & ~0xFF00 if rng.random() < 0.3 else 0), 1)
     bits = lambda: sum(1 << b for b in range(32) if rng.random() < 0.15) if rng.random() < 0.8 else rng.getrandbits(32)
@@ -298,14 +299,14 @@ def player_object(rng: random.Random, edge: int | None) -> Sparse:
     p = PLAYER
     data = Sparse(p.size)
     r = rng.random()
-    index = [0, 1, 31][edge] if edge is not None else rng.randrange(4) if r < 0.6 else rng.randrange(32) \
-        if r < 0.95 else rng.getrandbits(32)
+    index = [0, 1, 31][edge] if edge is not None else rng.randrange(4) if r < 0.6 else rng.randrange(32)
     p.set(data, "id", index)
     # The tiles explored, now and then one short of a count at which the
     # main screen's player's advisor closes.
     p.set(data, "tiles_discovered", rng.choice((34, 54, 74)) if rng.random() < 0.3 else rng.randrange(200))
+    # At war with others only (invariants.relations).
     for k in range(32):
-        p.set(data, "at_war", rng.choice((0, 1, 1)) if rng.random() < 0.9 else rng.getrandbits(8), k)
+        p.set(data, "at_war", 0 if k == index else rng.choice((0, 1, 1)) if rng.random() < 0.9 else rng.getrandbits(8), k)
     return data
 
 # A unit (civ3/include/civ3/game/unit.h): the fields its record functions
@@ -319,6 +320,7 @@ UNIT = Struct("Unit", 0x404, {
     "animation": (0x27C, "I", 1),
 })
 UNIT_ESCORTERS = UNIT.offset("escorters")
+UNIT_OWNER = 0x34
 UNIT_FOURCC = int.from_bytes(b"UNIT", "little")
 # The UNIT record of today: its first field and its bytes; the older formats'
 # blocks are 0x1ce, 0x1cd and 0x74 bytes (docs/re/units.md).
@@ -343,28 +345,34 @@ UNIT_RECORD_EDGES = ([(n, 2, False) for n in (0x1D8, 0x1CE, 0x1CD, 0x74, 0x1D7, 
 UNIT_RECORD_ROOM = 0x200
 
 
-def escorter_objects(rng: random.Random, place, write, unit: int, ids: list[int], slots: int, last: int):
+def escorter_objects(rng: random.Random, place, write, unit: int, ids: list[int], slots: int, last: int,
+                     listed: bool = True):
     """Puts `unit` in the unit list whose slots are at `slots` (none if 0)
     and whose last is `last`, and escorters at some of the ids `ids` (its
     escorters' vector) that the list has: objects with an id and the id of
-    the unit they escort, mostly `unit`'s. An escorter's own id is its
-    slot's, or one that comes later in `ids`, which a unit's escortee's
-    change frees in the vector before the read gets there."""
+    the unit they escort, mostly `unit`'s; without `listed`, the slots
+    only, all free. As in every list by id, an object's id is its slot
+    (invariants.id_list)."""
     usable = range(min(UNIT_LIST_SLOTS, last + 1 if last < 0x80000000 else 0))
     if not slots or not usable:
         return
 
     def item(k: int, a: int):
         write(slots + 8 * k, struct.pack("<iI", -1, a))
+    # The slots up to the list's last are each free or an object's.
+    for k in usable:
+        item(k, 0)
+    if not listed:
+        return
     own = rng.choice(usable)
     item(own, unit + UNIT.offset("item_vtable"))
+    write(unit + UNIT.offset("id"), struct.pack("<i", own))
     for k in sorted({x for x in ids if x in usable and x != own}):
         if rng.random() < 0.25:
             continue
         data = Sparse(ESCORTER_SIZE)
         UNIT.set(data, "escortee", own if rng.random() < 0.8 else rng.choice((-1, k, rng.randrange(-1, 18))))
-        later = [x for x in ids[ids.index(k) + 1:] if x != k]
-        UNIT.set(data, "id", rng.choice(later) if later and rng.random() < 0.5 else k)
+        UNIT.set(data, "id", k)
         esc = place(ESCORTER_SIZE, 0)
         write(esc, data)
         item(k, esc + UNIT.offset("item_vtable"))
@@ -392,6 +400,8 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
     its vector has (escorter_objects)."""
     u = UNIT
     data = random_object(rng, u)
+    # Its owner is a player (invariants.unit_record).
+    data[UNIT_OWNER:UNIT_OWNER + 4] = rng.randrange(32).to_bytes(4, "little")
     version, ids = UNIT_EDGES[edge] if edge is not None else (
         2 if rng.random() < 0.7 else rng.choice((0, 1, 3, -1, rng.getrandbits(32))),
         rng.choice(("none", "free", "free", "ids", "ids", "empty", "ids")))
@@ -414,8 +424,8 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
         u.set(data, "escorters_end", first + 4 * len(elements))
     obj = place(u.size, 0)
     write(obj, data)
-    if unit_list and rng.random() < 0.8:
-        escorter_objects(rng, place, write, obj, elements, *unit_list)
+    if unit_list:
+        escorter_objects(rng, place, write, obj, elements, *unit_list, listed=rng.random() < 0.8)
     records = []
     for e in record_edges:
         size, version, other = UNIT_RECORD_EDGES[e] if e is not None else (

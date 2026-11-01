@@ -3244,7 +3244,7 @@ level = "native"
 steam = 0x00579c40
 gog = 0x0056d2c0
 args = ["map-x", "map-y"]
-globals = { map = "map-world", "city_list+4" = "pointer-or-null:0x80", "city_list+0x10" = "one-of:0xffffffff,0,7,15" }
+globals = { map = "map-world", "city_list+4" = "id-slots:0x30", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 # The map's vtable's lookups (slots 0x34 and 0x30), which check nothing,
@@ -3901,7 +3901,7 @@ level = "native"
 steam = 0x005e9370
 gog = 0x005d9e90
 args = ["ecx=tile:tile_word0@0xb4"]
-globals = { "city_list+4" = "id-slots:0x30", "city_list+0x10" = "one-of:0xffffffff,0,7" }
+globals = { "city_list+4" = "id-slots:0x30", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_base_city_owner]
@@ -3949,7 +3949,7 @@ steam = 0x005e9270
 gog = 0x005d9d90
 args = ["ecx=tile:tile_bool0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:0x10", "map-x", "map-y"]
 returns = "none"
-globals = { map = "map", tile_map = "object:thiscall2@0x3c", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "one-of:0xffffffff,0,7" }
+globals = { map = "map", tile_map = "object:thiscall2@0x3c", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 # The tile's own flag methods and set_resource, which tell the trade network
@@ -3978,7 +3978,7 @@ steam = 0x005e9760
 gog = 0x005da1f0
 args = ["ecx=tile", "int32"]
 returns = "none"
-globals = { "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "one-of:0xffffffff,0,7" }
+globals = { "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_base_set_terrain_at]
@@ -4443,7 +4443,7 @@ level = "readable"
 steam = 0x005dc050
 gog = 0x005cd0a0
 args = ["ecx=unit", "unit-record"]
-globals = { save_major = "enum:0x1a", save_minor = "one-of:0,1,0x10000", "unit_list+4" = "pointer-or-null:0x80", "unit_list+0x10" = "one-of:0xffffffff,0,7,15,0x10005" }
+globals = { save_major = "enum:0x1a", save_minor = "one-of:0,1,0x10000", "unit_list+4" = "pointer-or-null:0x80", "unit_list+0x10" = "only-of:0xffffffff,0,7,15" }
 level = "readable"
 
 # What the units' functions call: the escorters' reset to ten free slots,
@@ -4955,7 +4955,7 @@ recompiled = true
 steam = 0x004f3000
 gog = 0x004ea210
 args = ["ecx=main-screen", "map-x", "map-y", "int32", "int32"]
-globals = { map = "map-world", "city_list+4" = "pointer-or-null:0x80", "city_list+0x10" = "one-of:0xffffffff,0,7,15", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc" }
+globals = { map = "map-world", "city_list+4" = "id-slots:0x30", "city_list+0x10" = "only-of:0xffffffff,0,7", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc" }
 returns = "none"
 level = "native"
 
@@ -5191,7 +5191,8 @@ level = "native"
 # A click on a tile in a mode (main-screen-keys' screen over its command
 # world), whose network messages and other commands are stubs: the
 # network game's messages of each command, and the screen's own commands
-# [guess: what they are].
+# [guess: what they are]; and the popup's show (its vtable's 0x170), which
+# a move into another's territory asks to confirm a war by (unit_confirm_war).
 [main_screen_perform_action]
 steam = 0x004ef820
 gog = 0x004e6db0
@@ -10026,10 +10027,12 @@ args = ["ecx=phase-valuer", "phase-other"]
 globals = { map = "map-world" }
 level = "native"
 
+# Its trade is with another player (phase-rival): no player trades with
+# itself, where its capital is the other's and the distance between them 0.
 [player_consider_trade]
 steam = 0x00442cd0
 gog = 0x00440ee0
-args = ["ecx=phase-valuer", "trade-list", "trade-list", "phase-other", "bool", "bool", "bool", "bool", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4"]
+args = ["ecx=phase-valuer", "trade-list", "trade-list", "phase-rival", "bool", "bool", "bool", "bool", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -10413,7 +10416,7 @@ level = "native"
 steam = 0x00542ab0
 gog = 0x00538480
 args = ["ecx=game"]
-globals = { map = "map-world", screen_player = "phase-id", "victory_location_list+4" = "id-slots:0x30", "victory_location_list+0x10" = "one-of:0xffffffff,0,3" }
+globals = { map = "map-world", screen_player = "phase-id", "victory_location_list+4" = "id-slots:0x30", "victory_location_list+0x10" = "only-of:0xffffffff,0,3" }
 returns = "none"
 precision = [24, 53, 64]
 level = "native"
@@ -15045,7 +15048,7 @@ level = "native"
 steam = 0x00446f60
 gog = 0x00445160
 args = ["phase-spy", "ecx=spy-owner", "spy-target"]
-globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -15700,7 +15703,7 @@ level = "native"
 [game_reset]
 steam = 0x005adb60
 gog = 0x0059fd80
-globals = { "unit_list+4" = "id-slots:0x20", "unit_list+0x14" = "only-of:8,0,1,7", "tile_units+4" = "id-slots:0x20", "tile_units+0x14" = "only-of:8,0,1,7", "city_list+4" = "id-slots:0x20", "city_list+0x14" = "only-of:8,0,1,7", "colony_list+4" = "id-slots:0x20", "colony_list+0x14" = "only-of:8,0,1,7", "airbase_list+4" = "id-slots:0x20", "airbase_list+0x14" = "only-of:8,0,1,7" }
+globals = { "unit_list+4" = "id-slots:0x20", "unit_list+0x14" = "only-of:8,1,7", "tile_units+4" = "id-slots:0x20", "tile_units+0x14" = "only-of:8,1,7", "city_list+4" = "id-slots:0x20", "city_list+0x14" = "only-of:8,1,7", "colony_list+4" = "id-slots:0x20", "colony_list+0x14" = "only-of:8,1,7", "airbase_list+4" = "id-slots:0x20", "airbase_list+0x14" = "only-of:8,1,7" }
 returns = "none"
 level = "native"
 
@@ -16493,7 +16496,7 @@ level = "native"
 steam = 0x004cd2c0
 gog = 0x004c5a10
 args = ["ecx=art-renderer"]
-globals = { map = "map-world", map_zoomed = "map-view", art_terrain_files = "image", art_river_files = "image", art_low_terrain_files = "image", art_names = "image", fog_pixels = "image", scenario_good_count = "one-of:0,1,4" }
+globals = { map = "map-world", map_zoomed = "map-view", art_terrain_files = "image", art_river_files = "image", art_low_terrain_files = "image", art_names = "image", fog_pixels = "image", scenario_good_count = "only-of:0,1,4" }
 returns = "none"
 level = "native"
 
@@ -17554,7 +17557,7 @@ recompiled = true
 steam = 0x0058e700
 gog = 0x005819d0
 args = ["ecx=player-setup", "bool"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_player_setup_background = "image", str_player_setup_leader = "image", str_player_setup_custom_leader = "image", str_civilopedia_description_box = "image", scenario_civilization_count = "one-of:0,3,8", scenario_leader_count = "one-of:0,0,1", scenario_human_leader = "setup-human-leader", scenario_leaders = "setup-leaders" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,640", screen_height = "one-of:768,480", str_player_setup_background = "image", str_player_setup_leader = "image", str_player_setup_custom_leader = "image", str_civilopedia_description_box = "image", scenario_civilization_count = "only-of:0,3,8", scenario_leader_count = "only-of:0,0,1", scenario_human_leader = "setup-human-leader", scenario_leaders = "setup-leaders" }
 returns = "none"
 level = "native"
 

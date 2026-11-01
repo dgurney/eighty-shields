@@ -7,12 +7,10 @@ ones, whose edge cases combine:
   its id, government and small wonders' cities, with the rules and the game
   state its queries read, which the kind writes to their named globals: the
   scenario's TECH count and records, and its BLDG count and records, of a
-  few, none and a negative count each (QUERY_WORLDS); the game's masks of
-  the players that know each tech and its great wonders' cities; and the
-  city list, with or without slots, whose cities are mostly the player's.
-  Its id is mostly one of the first four, and among the edge cases 0, 31
-  and one with high bits, which the masks' shifts take modulo 32 and the
-  owners' comparison does not; its government is now and then -1;
+  few or none each (QUERY_WORLDS); the game's masks of the players that
+  know each tech and its great wonders' cities; and the city list, with or
+  without slots, whose cities are mostly the player's. Its id is mostly one
+  of the first four, and among the edge cases 0, 31 and 1;
 - query-tech: a tech: one of the world's, -1, the tech count, and indexes
   whose scaled offset wraps to just before or at the known masks;
 - query-flags: a mask of the TECH or BLDG records' flags: none, one or two
@@ -29,16 +27,17 @@ from __future__ import annotations
 import random
 import struct
 
-from . import harness, world
+from . import harness, invariants, world
 
 M32 = 0xFFFFFFFF
 
 # The worlds of the edge states: tech count, building count, whether the
-# city list has slots, and its last slot.
-QUERY_WORLDS = [(4, 6, True, 7), (0, 0, True, 7), (1, 1, True, 0), (M32, M32, True, 7), (4, 6, False, 7),
+# city list has slots, and its last slot. A section's count is never
+# negative (invariants.scenario_sections).
+QUERY_WORLDS = [(4, 6, True, 7), (0, 0, True, 7), (1, 1, True, 0), (4, 6, True, 3), (4, 6, False, 7),
                 (4, 6, True, M32), (8, 12, True, 15)]
-# The player's id in the edge states: random, 0, 31, and 1 with a high bit.
-PLAYER_IDS = (None, 0, 31, 0x101)
+# The player's id in the edge states: random, 0, 31 and 1.
+PLAYER_IDS = (None, 0, 31, 1)
 # The known masks the world has room for, with two dwords before them that
 # the wrapping indexes reach, and the most records of a section.
 KNOWN, KNOWN_BEFORE = 20, 2
@@ -95,14 +94,14 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | 
         techs, buildings, has_slots, last = QUERY_WORLDS[edge % len(QUERY_WORLDS)]
         pid = PLAYER_IDS[edge // len(QUERY_WORLDS)]
     else:
-        techs = rng.randrange(9) if rng.random() < 0.9 else rng.choice((M32, 0x80000000))
-        buildings = rng.randrange(13) if rng.random() < 0.9 else rng.choice((M32, 0x80000000))
+        techs = rng.randrange(9)
+        buildings = rng.randrange(13)
         has_slots, last = rng.random() < 0.9, rng.randrange(-1, 16) & M32
         pid = None
     if pid is None:
         r = rng.random()
-        pid = rng.randrange(4) if r < 0.7 else rng.randrange(32) if r < 0.95 else rng.getrandbits(32)
-    government = rng.randrange(4) if rng.random() < 0.9 else M32
+        pid = rng.randrange(4) if r < 0.7 else rng.randrange(32)
+    government = rng.randrange(4)
     nt, nb = records(techs), records(buildings)
     # The largest first, while the region has room for them in one piece.
     p = world.PLAYER
@@ -117,13 +116,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | 
         items = []
         for _ in range(n):
             r = rng.random()
-            if r < 0.15:
+            if r < 0.2:
                 items.append(0)
-            elif r < 0.2:
-                items.append(CITY_ITEM)
             else:
                 city = harness.Sparse(CITY_SIZE)
-                city[CITY_OWNER] = pid & 0xFF if rng.random() < 0.6 else rng.randrange(256)
+                # The player's, else another of the 32 (invariants.city_record).
+                city[CITY_OWNER] = pid if rng.random() < 0.6 else rng.randrange(32)
                 a = place(lay, st, city)
                 cities.append(a)
                 items.append(a + CITY_ITEM)
@@ -162,6 +160,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | 
 
     for field, v in (("id", pid), ("government", government), ("unknown_15e8", place(lay, st, ids()))):
         w32(st, player_at + p.offset(field), v)
+    invariants.register(st, "player", player_at)
     return {"player": player_at, "techs": techs, "nt": nt, "cities": cities,
             "doubled": [data.unpack_from("<i", BUILDING_SIZE * i + BUILDING["doubles_happiness_of"])[0]
                         for i in range(nb)]}

@@ -324,7 +324,8 @@ order and register arguments as "<register>=<kind>":
   (id_list.h), for its global's +4: ID_SLOTS of them, each in use,
   with the address of an object of <size> random bytes at its list-item
   base (0x1c), whose vtable has those guests if it lists any, or now and
-  then empty;
+  then empty; an object's id is its slot, and in the city and unit lists
+  its owner a player (as large an object as those fields need);
 - tile-io: the address of a tile's DataIO (world.TILE, at its `io`), the
   ecx of the tile's record functions: a tile of random bytes whose vtable
   has callbacks where the record's upgrade calls (terrain_type,
@@ -713,6 +714,9 @@ ID_LIST_LASTS = [M32, 0, 7, 15]
 # Where an object's list-item base is, whose address a slot holds, and the
 # slots of id-slots, whose objects are larger.
 ID_LIST_ITEM, ID_SLOTS = 0x1C, 8
+# The owner of the objects of the lists whose objects have one: a city's
+# byte and a unit's dword (city.h, unit.h).
+ID_LIST_OWNERS = {"city_list": (0x28, 1), "unit_list": (0x34, 4)}
 LIST_ID_EDGES = [0x80000000, M32, 0, 1, 7, 8, 15, 16, 0x7FFFFFFF]
 INT64_EDGES = [0, 1, M64, 1 << 63, (1 << 63) - 1, 0xFFFFFFFF, 1 << 32, -(1 << 32) & M64]
 # No 0: the game's 64-bit divisions never divide by it (the helpers' #DE).
@@ -3898,6 +3902,13 @@ for _steam, _gog, _name, _n, _this in UI_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
     _pops = 4 * _n if _this else 0
     GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {_pops}" if _pops else "ret",), this=_this, game=True)
+# The third player whose regard of a player tips the advisors' words
+# (player_third_of_relation_1) is a player, 1 to 31, or none (-1), as the
+# search's (diplomacy_value.cpp's third_of) is, which its callers index the
+# players by: the result's remainder by 32, 0 for none.
+GAME_STUBS["player_third_of_relation_1"] = Guest(1, RESULT + (
+    "push edx", "xor edx, edx", "mov ecx, 32", "div ecx", "mov eax, edx", "test eax, eax", "jnz 3f", "or eax, -1",
+    "3:", "pop edx", "ret 4"), this=True, game=True)
 # The animator's (animator.cpp): an animation's place on the screen into
 # its two outputs, two results, and the flags of where the view wraps,
 # which the callees read as bytes and the original passes from a register
@@ -4877,8 +4888,10 @@ def rand_hit(rng: random.Random, n: int) -> int:
     return (after - 2531011) * pow(214013, -1, 1 << 32) & M32
 
 
-def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippet], null: bool) -> int:
-    """A value of one of DWORD_KINDS, 0 if it can be null and `null`."""
+def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippet], null: bool,
+          list_name: str | None = None) -> int:
+    """A value of one of DWORD_KINDS, 0 if it can be null and `null`; of
+    id-slots, the slots of the list by id named `list_name` (a global)."""
     if k.edges() is not None:
         return numeric(rng, k)
     if k.base == "one-of":
@@ -4925,14 +4938,22 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
             table = vtable_words(rng, k, guests)
             vtable = lay.place(4 * len(table), 0)
             st.write(vtable, b"".join(w.to_bytes(4, "little") for w in table))
-        block = lay.place(k.n * ID_SLOTS, 0)
+        # The list's objects keep what every list's do (invariants.id_list):
+        # an object's id is its slot, and a city's or a unit's owner is a
+        # player; each object is at least as large as those fields.
+        owner = ID_LIST_OWNERS.get(list_name)
+        size = max(k.n, ID_LIST_ITEM + 8, sum(owner) if owner else 0)
+        block = lay.place(size * ID_SLOTS, 0)
         words = []
         for i in range(ID_SLOTS):
-            data = objects.random_object(rng, objects.Struct("object", k.n, {}))
+            data = objects.random_object(rng, objects.Struct("object", size, {}))
             if vtable:
                 data[0:4] = vtable.to_bytes(4, "little")
-            st.write(block + k.n * i, data)
-            item = 0 if rng.random() < 0.2 else block + k.n * i + ID_LIST_ITEM
+            data[ID_LIST_ITEM + 4:ID_LIST_ITEM + 8] = i.to_bytes(4, "little")
+            if owner:
+                data[owner[0]:owner[0] + owner[1]] = rng.randrange(32).to_bytes(owner[1], "little")
+            st.write(block + size * i, data)
+            item = 0 if rng.random() < 0.2 else block + size * i + ID_LIST_ITEM
             words += [M32 if item else rng.getrandbits(32), item]
         a = lay.place(4 * len(words), 0)
         st.write(a, b"".join(w.to_bytes(4, "little") for w in words))
@@ -5247,6 +5268,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             elif k.base == "world-player":
                 vals[j] = lay.place(objects.PLAYER.size, 0)
                 st.write(vals[j], objects.player_object(rng, apart % EDGES[k.base] if edge else None))
+                invariants.register(st, "player", vals[j])
                 apart //= EDGES[k.base]
             elif k.base in WORLD_KINDS:
                 # The game's writers' streams are the game's thread's, whose
@@ -5305,7 +5327,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     null = index // len(RESULT_EDGES) % 2 == 1 if edge else rng.random() < 0.25
                 else:
                     null = index % 2 == 1 if edge else rng.random() < 0.25
-                vals[j] = dword(rng, st, lay, k, guests, null)
+                vals[j] = dword(rng, st, lay, k, guests, null,
+                                next((n for n in ID_LIST_OWNERS if places and places.get(n, -1) + 4 == args[j][0]), None))
         for j, (_, k) in enumerate(args):
             if k.base in rules.KINDS:
                 vals[j] = rules.value(rng, lay, st, world, k.base, picks[j], ctx)
@@ -5374,6 +5397,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                       if places and isinstance(dest, int) and dest - places.get("unit_list", 0) in (4, 0x10)}
             vals[j], record = unit_object(rng, lay, st, k, guests, picks[j], [picks[j2] for j2 in records],
                                           (listed[4], listed[0x10]) if len(listed) == 2 else None)
+            invariants.register(st, "unit", vals[j])
             for j2, a in zip(records, record):
                 vals[j2] = a
         for j, (_, k) in enumerate(args):
@@ -5387,6 +5411,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
             vals[j], record = cities.city_object(rng, lay, st, vtable, picks[j], [picks[j2] for j2 in records],
                                                  places)
+            invariants.register(st, "city", vals[j])
             for j2, a in zip(records, record):
                 vals[j2] = a
         # A query-player first: the others are of its world.
@@ -5771,7 +5796,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         if then:
             then(rng, lay, st, index, world)
         invariants.settle(st, places)
-        invariants.check(st.writes, places)
+        invariants.check(st, places, lay.used)
         if check_ranges:
             st.ranges = value_ranges.check(st, release, name, list(inputs), args, vals, own, edge)
 

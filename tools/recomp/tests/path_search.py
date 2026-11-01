@@ -60,7 +60,7 @@ from __future__ import annotations
 
 import random
 
-from . import player_queries, unit_queries
+from . import invariants, player_queries, unit_queries
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -211,15 +211,22 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
 
     # The first players' wars, treaties and relations, where `players` has
     # them and at their named globals, which the tester may keep apart: the
-    # code reads the treaties at both.
+    # code reads the treaties at both. Wars and treaties are both ways, and
+    # none with itself (invariants.relations): a right of passage now and
+    # then, a pact (bits 1 and 4) at random; the bits the game never sets each
+    # side's own.
+    wars = invariants.mutual(lambda: rng.choice((0, 0, 1)), OTHERS)
+    treaties = invariants.mutual(lambda: rng.getrandbits(3) & ~PASSAGE | (PASSAGE if rng.random() < 0.3 else 0),
+                                 OTHERS, own=lambda: rng.getrandbits(32), bits=invariants.TREATY_BITS)
+    invariants.toward(st, places["players"], PLAYER_AT_WAR, wars, range(PLAYERS), 1)
+    invariants.toward(st, places["players"], PLAYER_TREATIES, treaties, range(PLAYERS))
     for k in range(PLAYERS):
         for o in range(OTHERS):
-            war = bytes([rng.choice((0, 0, 1)) if rng.random() < 0.95 else rng.randrange(256)])
+            war = bytes([wars[k][o]])
             st.write(places["players"] + PLAYER_SIZE * k + PLAYER_AT_WAR + o, war)
             st.write(places["players_at_war"] + PLAYER_SIZE * k + o, war)
-            treaties = rng.getrandbits(32) & ~PASSAGE | (PASSAGE if rng.random() < 0.3 else 0)
-            w32(st, places["players"] + PLAYER_SIZE * k + PLAYER_TREATIES + 4 * o, treaties)
-            w32(st, places["players_treaties"] + PLAYER_SIZE * k + 4 * o, treaties)
+            w32(st, places["players"] + PLAYER_SIZE * k + PLAYER_TREATIES + 4 * o, treaties[k][o])
+            w32(st, places["players_treaties"] + PLAYER_SIZE * k + 4 * o, treaties[k][o])
         # The relations of the territories' owners alone: the others' places
         # are other globals' in the tester.
         for o in range(PLAYERS):

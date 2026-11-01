@@ -925,10 +925,11 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return unit if (edge if edge is not None else int(rng.random() < 0.85)) else 0
     if base == "gui-icons":
         # Eight sprites, of which unit_icon_index's stub gives one: their
-        # widths at 0x18 and heights at 0x1c.
+        # widths at 0x18 and heights at 0x1c, never 0 (the icons' art cuts
+        # them at their size, which the panel's click divides by).
         a = lay.place(8 * 0x2C, 0)
         for k in range(8):
-            st.write(a + 0x2C * k + 0x18, d(rng.choice((32, 40, 48, 64, 0))) + d(rng.choice((32, 40, 48, 64, 0))))
+            st.write(a + 0x2C * k + 0x18, d(rng.choice((32, 40, 48, 64))) + d(rng.choice((32, 40, 48, 64))))
         return a
     if base == "tile-info":
         a = lay.place(0xC74, 0)

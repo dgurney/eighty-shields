@@ -238,14 +238,41 @@ states count as compared.
 
 Invariants that every state of the game keeps are checked as each state is
 made (`invariants.py`, at the end of `gen_overrides.make_args`), from the
-state's own writes: a player in the game has its index as its id, and one
-played by a person is in the game. A state that breaks one fails its
-generation, naming the invariant, rather than crashing the original in the
-driver; where kinds write the parts of an invariant apart (a world's
-players in the game, an entry's globals' people), the state is settled to
-keep it after they all have run (`invariants.settle`). Invariants of one
-world's objects stay with the world that makes them: a unit is in no chain
-of armies that comes back to it (`unit_queries.make_world`).
+state's own writes and its layout's placements (a byte the state leaves to
+the fill is unknown): the scenario's section counts are never negative
+(RACE's at most 32) and each array is null or holds its count's records; a
+player in the game has its index as its id, one played by a person is in
+the game, its civilization, government and difficulty index records and
+its research is a tech, the future techs' (the count) or none; no player is
+at war or has a treaty with itself, and wars, contact (bit 1) and treaties
+(bits 1, 2 and 4) are the same both ways; treasuries are never negative,
+and the game's difficulty is a record's; the map's tiles are its count's,
+placed, with a resource of the GOOD records or none and a territory of a
+player; the city and unit lists' slots reach their last (within their
+capacity), each empty or an object whose id is its slot (none holds the
+list-item base alone, an object at 0), a city's or a unit's owner a player
+and a unit's type and civilization records'; a player has at least the
+cities that the list holds of it and that the worlds name, and its capital
+is none or a city of its own in the list. A
+pointer counts as placed where it reaches into a placement of the layout
+or bytes the state wrote (a record of which the code reads some fields can
+be those fields alone, `unit_queries.place_strided`), or lies in the image,
+the code, the output region or the stacks. The worlds name the objects
+they place away from the globals for the code to read as a player, a unit,
+a city or a tile (`invariants.register`: the query and record kinds'
+players, the record kinds' units and cities, the moves' cities), which are
+checked as those at the globals. A state that breaks one fails its generation with
+`InvalidState`, naming the invariant (its `invariant`) and the field (its
+`at`), rather than crashing the original in the driver. Generators make
+by-other fields both ways with `invariants.mutual`, `wars`, `contacts` and
+`row_both_ways`; where kinds write the parts of an invariant apart (a
+world's players in the game, an entry's globals' people, a world's cities
+and the counts and capitals that the worlds over it choose), the state is
+settled to keep it after they all have run (`invariants.settle`), which
+keeps every choice that already keeps it.
+Invariants of one world's objects stay with the world that makes them: a
+unit is in no chain of armies that comes back to it
+(`unit_queries.make_world`).
 
 The stubs of game functions answer what the real function can return,
 not what the queue of results gives, which is any dword (#270). Each game

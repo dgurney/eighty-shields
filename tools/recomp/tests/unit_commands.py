@@ -140,7 +140,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     words[CLEAR_ORDERS_SLOT // 4] = guests["thiscall0"].entry
     vtable = place(lay, st, b"".join(w.to_bytes(4, "little") for w in words))
     u = q["unit"]
-    w32(st, u + UNIT_VTABLE, vtable)
+    # The class's vtable, every unit's (a search for a telepad calls each's).
+    for a in q["ids"]:
+        w32(st, a + UNIT_VTABLE, vtable)
     w32(st, u + UNIT_MOVES, [0, 0, 1, rng.choice((0, 0, 1, 2, 3, 9, 30))][e])
     w32(st, u + UNIT_KIND, rng.choice((0, 0, 1, 2, 3)) if rng.random() < 0.9 else rng.getrandbits(32))
     st.write(u + UNIT_CAPTIVE_RACE, bytes([0xFF if rng.random() < 0.8 else rng.randrange(256)]))
