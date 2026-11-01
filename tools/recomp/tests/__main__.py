@@ -48,9 +48,10 @@ def main(argv=None) -> int:
                     help="do not compare the number of known-difference states with the default run's (known.py)")
     ap.add_argument("--fresh", action="store_true",
                     help="run Unicorn for every state instead of taking its results from earlier runs")
-    ap.add_argument("--coverage", action="store_true",
-                    help="report which blocks and branches of each hand-written function's original its states "
-                         "reach under Unicorn (report.coverage_lines), which runs every state's reference anew")
+    ap.add_argument("--coverage-floor", action="store_true",
+                    help="fail the hand-written functions whose states reach less of their originals' blocks "
+                         "under Unicorn than coverage.FLOOR and that coverage.EXCEPTIONS does not list, also "
+                         "while coverage.FAILS is off")
     ap.add_argument("--keep-specs", nargs="?", const="", default=None, metavar="REGEX",
                     help="keep a copy of each spec the drivers read, spec_<n>.bin in the build directory, for "
                          "DIFFTEST_TRACE (README.md, \"Debugging a failure\"); with --filter, of the tests it picks; "
@@ -149,7 +150,7 @@ def main(argv=None) -> int:
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
     b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release, args.fresh,
-              args.keep_specs, args.coverage)
+              args.keep_specs)
     print(f"building in {b.dir}", file=sys.stderr)
     t1 = time.time()
     code = b.assemble(snippets)
@@ -169,8 +170,8 @@ def main(argv=None) -> int:
         print(f"ran in {t4 - t3:.1f}s (Unicorn's results of {b.cached_states} of {b.run_states} states from "
               f"earlier runs, {b.rerun_states} of them run again; {b.foreign_states} not kept, as they reached "
               f"other tests' code)", file=sys.stderr)
-        if args.coverage:
-            info["coverage"] = (b.prog, b.coverage)
+        if any(t.suite == "overrides" for t in tests):
+            info["coverage"] = (b.prog, b.coverage, b.hand_written)
         status = report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"),
                               check_warnings(b.prog, b.lift_warnings, tests))
         if not args.again:

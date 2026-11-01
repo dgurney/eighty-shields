@@ -53,7 +53,7 @@
 //   Z <id> <state> <trapped|inconclusive> status=<lifted>/<reference> fault=<lifted>/<reference> eip=<reference>
 //                                                         a state not compared
 //   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong> <known>
-//   C <id> <addr>:<size>...                               blocks of the test's own code that Unicorn ran (DIFFTEST_COVER)
+//   C <id> <addr>:<size>...                               blocks of the test's own code that Unicorn ran (opt_cover)
 //   Q <id> <state>                                         a state whose Unicorn run reached an address of DIFFTEST_REACHES
 //   P <id> <microseconds> <cached> <rerun> <foreign>      how long the test's states took, how many had Unicorn's result
 //                                                         from the cache, how many of those ran again, and how many
@@ -84,6 +84,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -140,6 +141,10 @@ enum Opt : uint32_t {
 	// access to unmapped memory does in the game (hand-written functions
 	// must not read further than the original).
 	opt_no_demand = 2048,
+	// Note the blocks of the test's own code that Unicorn runs, kept with
+	// each state's reference, and print them (C lines): the overrides
+	// suite's coverage of the originals (report.function_coverage).
+	opt_cover = 4096,
 };
 
 struct Region {
@@ -909,12 +914,21 @@ void uc_on_dead_write(uc_engine*, uc_mem_type, uint64_t address, int size, int64
 	}
 }
 
-// The blocks Unicorn ran of the current test's code, with DIFFTEST_COVER
-// (harness.py: --coverage), which run_test prints: their starts and their
-// sizes (QEMU's translation blocks, which run on past a branch target that
-// code falls through to).
-std::unordered_map<uint32_t, uint32_t> g_covered;
-const bool g_cover = std::getenv("DIFFTEST_COVER") != nullptr;
+// The blocks Unicorn ran of the current test's code, with opt_cover: their
+// starts and their sizes (QEMU's translation blocks, which run on past a
+// branch target that code falls through to). g_run_covered is the current
+// run's, which its reference keeps; g_covered all the test's states', kept
+// ones too, which run_test prints.
+using Blocks = std::unordered_map<uint32_t, uint32_t>;
+Blocks g_covered, g_run_covered;
+bool g_cover = false;
+
+void add_blocks(Blocks& to, const std::vector<std::pair<uint32_t, uint32_t>>& blocks) {
+	for (const auto& [a, n] : blocks) {
+		uint32_t& m = to[a];
+		m = std::max(m, n);
+	}
+}
 
 // The code addresses of DIFFTEST_REACHES (hex, comma-separated), and whether
 // Unicorn's run of the current state ran a block that starts at one: run_test
@@ -932,7 +946,7 @@ bool g_reached = false;
 void uc_on_block(uc_engine* uc, uint64_t address, uint32_t size, void*) {
 	if (std::find(g_reaches.begin(), g_reaches.end(), static_cast<uint32_t>(address)) != g_reaches.end()) g_reached = true;
 	if (g_cover && own_page(address)) {
-		uint32_t& n = g_covered[static_cast<uint32_t>(address)];
+		uint32_t& n = g_run_covered[static_cast<uint32_t>(address)];
 		n = std::max(n, size);
 	}
 	if (in_code_region(address) && !(own_page(address) && own_page(address + std::max(size, 1u) - 1)))
@@ -1445,6 +1459,7 @@ struct TouchedPage {
 struct Reference {
 	Final u;
 	std::vector<TouchedPage> touched;
+	std::vector<std::pair<uint32_t, uint32_t>> blocks; // the run's g_run_covered, sorted
 };
 
 struct ReferenceCache {
@@ -1452,6 +1467,9 @@ struct ReferenceCache {
 	Digest test{};
 	std::unordered_map<std::string, Reference> earlier; // by state_key
 	std::string out_path, out;
+	// The blocks of the references in `out` (Reference::blocks), each list
+	// once: most states of a test reach the same blocks as one before them.
+	std::map<std::vector<std::pair<uint32_t, uint32_t>>, uint32_t> blocks;
 } g_ref; // the current test's (U line)
 
 std::string state_key(const Test& t, const State& s) {
@@ -1536,9 +1554,20 @@ void put(std::string& out, const T& v) {
 	out.append(reinterpret_cast<const char*>(&v), sizeof v);
 }
 
+void put_varint(std::string& out, uint32_t v) {
+	for (; v >= 0x80; v >>= 7) out += static_cast<char>(v | 0x80);
+	out += static_cast<char>(v);
+}
+
+// A file of references starts with kBlocksReset, a key that no state's has:
+// the lists of blocks are numbered from there (save_reference), and the
+// harness puts the drivers' files one after another.
+const std::string kBlocksReset(32, '\0');
+
 void save_reference(const std::string& key, const Reference& r) {
 	std::string& o = g_ref.out;
 	const Final& u = r.u;
+	if (o.empty()) o += kBlocksReset;
 	o += key;
 	put(o, static_cast<uint32_t>(u.status.size()));
 	o += u.status;
@@ -1549,6 +1578,18 @@ void save_reference(const std::string& key, const Reference& r) {
 	for (const FpStore& f : u.fp_stores) put(o, f.addr), put(o, f.size);
 	put(o, static_cast<uint32_t>(u.unkept.size()));
 	for (const auto& [lo, hi] : u.unkept) put(o, lo), put(o, hi);
+	// The blocks: 0 and a new list (its size, then each block's start as
+	// the distance from the one before and its size), or the number of a
+	// list written before in this file, plus one.
+	if (const auto it = g_ref.blocks.find(r.blocks); it != g_ref.blocks.end()) {
+		put_varint(o, it->second + 1);
+	} else {
+		put_varint(o, 0);
+		put_varint(o, static_cast<uint32_t>(r.blocks.size()));
+		uint32_t last = 0;
+		for (const auto& [a, n] : r.blocks) put_varint(o, a - last), put_varint(o, n), last = a;
+		g_ref.blocks.emplace(r.blocks, static_cast<uint32_t>(g_ref.blocks.size()));
+	}
 	put(o, static_cast<uint32_t>(r.touched.size()));
 	for (const TouchedPage& c : r.touched) {
 		put(o, c.page), put(o, c.hashed);
@@ -1572,9 +1613,23 @@ void load_references(const std::string& path) {
 		std::memcpy(p, data.data() + at, n);
 		at += n;
 	};
+	auto varint = [&] {
+		uint32_t v = 0;
+		for (int shift = 0;; shift += 7) {
+			uint8_t b = 0;
+			get(&b, 1);
+			v |= uint32_t{b & 0x7Fu} << shift;
+			if (!(b & 0x80)) return v;
+		}
+	};
+	std::vector<std::vector<std::pair<uint32_t, uint32_t>>> lists; // since the last kBlocksReset
 	while (at < data.size()) {
 		std::string key(32, '\0');
 		get(key.data(), key.size());
+		if (key == kBlocksReset) {
+			lists.clear();
+			continue;
+		}
 		Reference r;
 		Final& u = r.u;
 		uint32_t n = 0;
@@ -1590,6 +1645,16 @@ void load_references(const std::string& path) {
 		get(&n, sizeof n);
 		u.unkept.resize(n);
 		for (auto& [lo, hi] : u.unkept) get(&lo, 4), get(&hi, 4);
+		if (const uint32_t list = varint(); list == 0) {
+			r.blocks.resize(varint());
+			uint32_t last = 0;
+			for (auto& [a, size] : r.blocks) a = last += varint(), size = varint();
+			lists.push_back(r.blocks);
+		} else if (list <= lists.size()) {
+			r.blocks = lists[list - 1];
+		} else {
+			die(("a list of blocks that is not there (--fresh makes it anew): " + path).c_str());
+		}
 		get(&n, sizeof n);
 		r.touched.resize(n);
 		for (TouchedPage& c : r.touched) {
@@ -1735,6 +1800,7 @@ void run_test(const Test& t, int max_print) {
 	int cached = 0, rerun = 0; // states whose reference was in the cache, and runs of them again
 	int foreign = 0;           // states whose Unicorn run reached other tests' code
 	set_own(t.own);
+	g_cover = t.opts & opt_cover;
 	auto compared = [&](const Counts& n) { return n.pass + n.fail + n.known + ((t.opts & opt_traps) ? n.trapped : 0); };
 	for (size_t k = 0; k < t.states.size(); ++k) {
 		if (k >= t.reserve && std::all_of(counts.begin(), counts.end(), [&](const Counts& n) { return compared(n) > 0; }))
@@ -1747,7 +1813,10 @@ void run_test(const Test& t, int max_print) {
 			key = state_key(t, s);
 			if (auto it = g_ref.earlier.find(key); it != g_ref.earlier.end()) earlier = &it->second, ++cached;
 		}
-		if (earlier) save_reference(key, *earlier);
+		if (earlier) {
+			save_reference(key, *earlier);
+			add_blocks(g_covered, earlier->blocks);
+		}
 		// Unicorn's run that the first variant made, which the others are
 		// compared against as against a kept one.
 		std::optional<Reference> made;
@@ -1774,13 +1843,18 @@ void run_test(const Test& t, int max_print) {
 				// and D lines give them.
 				if (std::getenv("DIFFTEST_TRACE")) std::fprintf(stderr, "  uc state %x %zx\n", t.variants[0].id, t.first + k);
 				g_reached = false;
+				g_run_covered.clear();
 				const Final u = run_unicorn(t, s);
+				std::vector<std::pair<uint32_t, uint32_t>> blocks(g_run_covered.begin(), g_run_covered.end());
+				std::sort(blocks.begin(), blocks.end());
+				add_blocks(g_covered, blocks);
 				if (g_reached) std::printf("Q %x %zx\n", t.variants[0].id, t.first + k);
 				if (v == 0) foreign += u.foreign;
 				// A run that reached other tests' code is not kept, but
 				// serves this test's other variants.
 				if ((g_ref.on && !u.foreign) || t.variants.size() > 1) {
 					Reference r = record_reference(t, u, differ);
+					r.blocks = std::move(blocks);
 					if (g_ref.on && !u.foreign) save_reference(key, r);
 					made = std::move(r);
 				}

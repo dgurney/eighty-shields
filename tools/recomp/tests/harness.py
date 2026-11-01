@@ -96,6 +96,9 @@ OPT_SMALL_FILL = 256
 OPT_TRAPS = 512  # set from Test.traps
 OPT_NAN_MEM = 1024  # a NaN that Unicorn stored with fst/fstp m32/m64 equals any NaN of that size (driver.cpp)
 OPT_NO_DEMAND = 2048  # no demand pages: accesses outside the fixed regions fault (driver.cpp)
+# Note the blocks Unicorn runs, kept with each state's reference (driver.cpp):
+# the overrides suite's, for its coverage of the originals (report.function_coverage).
+OPT_COVER = 4096
 
 # x87 status word bits each instruction defines (compared); C0-C3 are
 # undefined after the others.
@@ -506,8 +509,7 @@ def default_build_dir(root: str, name: str) -> str:
 
 class Build:
     def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = (),
-                 release: str | None = None, fresh: bool = False, keep_specs: str | None = None,
-                 coverage: bool = False):
+                 release: str | None = None, fresh: bool = False, keep_specs: str | None = None):
         self.root = root
         # The game's release (variants.py), whose layouts the hand-written
         # side is built with (civ3/include/civ3/view.h).
@@ -532,12 +534,12 @@ class Build:
         # Keep a copy of each spec that the drivers read (_run_spec), for
         # debugging (README.md, "Debugging a failure").
         self.keep_specs = keep_specs
-        # Note the blocks of each test's code that Unicorn runs (driver.cpp,
-        # DIFFTEST_COVER): (start, size) by test id, set by run.
-        self.coverage_on = coverage
         # Run every state's reference anew instead of taking it from the
-        # cache of earlier runs' (run): kept results have no blocks.
-        self.fresh = fresh or coverage
+        # cache of earlier runs' (run).
+        self.fresh = fresh
+        # The blocks of each overrides test's code that Unicorn ran, in its
+        # states' runs and kept references (driver.cpp, opt_cover): (start,
+        # size) by test id, set by run.
         self.coverage: dict[int, set[tuple[int, int]]] = defaultdict(set)
 
     def log(self, msg: str):
@@ -781,7 +783,8 @@ class Build:
         from . import templates as T  # these import this module
         from .known import spec_lines
 
-        head = [f"T {t.snip.entry:x} {t.opts | (OPT_TRAPS if t.traps else 0):x}"]
+        opts = t.opts | (OPT_TRAPS if t.traps else 0) | (OPT_COVER if t.suite == "overrides" else 0)
+        head = [f"T {t.snip.entry:x} {opts:x}"]
         head += [f"K {a:x} {m:x}" for a, m in sorted(t.masks.items()) if m != M32]
         head += [f"G {r:x} {m & M32:x}" for r, m in sorted(t.gpr_masks.items())]
         if t.native:
@@ -940,7 +943,7 @@ class Build:
         # Unicorn's run of a state depends on the driver, Unicorn and the C
         # library (libm's functions for x87 ones, picked for the CPU), the
         # test's own code (reference_key) and on the test and the state.
-        salt = hashlib.sha256(b"reference cache 3")
+        salt = hashlib.sha256(b"reference cache 4")
         for p in [os.path.join(self.dir, "driver.cpp.o"), os.path.join(self.uc_lib, "libunicorn.so.2")] + \
                 host_libraries():
             data = open(p, "rb").read()
@@ -1155,9 +1158,8 @@ def _run_spec(k: int) -> tuple[list[str], dict[int, float]]:
 
 def _drive_spec(k: int) -> tuple[list[str], dict[int, float]]:
     b, exe, specs, nstates, seed, max_print = _RUN
-    env = os.environ | {"DIFFTEST_COVER": "1"} if b.coverage_on else None
     p = subprocess.Popen([exe, "-", str(max_print)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, bufsize=1 << 20, env=env)
+                         stderr=subprocess.PIPE, bufsize=1 << 20)
     # The driver prints as it runs the tests, while they are written.
     out: dict[str, bytes] = {}
     readers = [threading.Thread(target=lambda name, f: out.__setitem__(name, f.read()), args=(name, f))

@@ -250,13 +250,7 @@ of armies that comes back to it (`unit_queries.make_world`).
 The guard sees only crashes: a generator that misses reachable
 cases without crashing passes it, and what covers that is the planted
 bugs of the self-check (below), each of which a reachable state must
-catch, and `--coverage`, which reports what the states reach of each
-hand-written function's original under Unicorn: of its blocks (the
-recompiler's), those a translation block Unicorn ran covers the start of
-(the driver's `C` lines, with `DIFFTEST_COVER`), of its conditional
-branches those taken both ways and one way, and the game addresses of the
-blocks never reached, the least reached functions first. Kept results
-have no blocks, so such a run runs every state's reference anew.
+catch, and the coverage of the originals.
 
 A function high in the call graph (a turn, a player's start of turn)
 reads most of the game, and a world for it is mostly made-up state that
@@ -265,6 +259,32 @@ checked in the states of real games too, by the shadow check
 (`docs/ARCHITECTURE.md`, "Testing aids", `tools/tests/shadow.sh`), which
 runs it beside its original at each call in the golden master's sessions;
 its tests here are then for the paths that no session takes.
+
+## Coverage of the originals
+
+Every run reports what the states reach of each hand-written function's
+original under Unicorn (`report.function_coverage`): of its blocks (the
+recompiler's), those a translation block Unicorn ran covers the start
+of, of its conditional branches those taken both ways and one way, how
+many blocks it never reaches and where the states stop (each block never
+reached that a reached one leads to, in game addresses), the least
+reached functions first. A function's tests are those of the groups that
+have it hand-written: an override's own, and the dedicated tests (dcl,
+text, flc, pcx, heap, sequence) for each function they drive. The driver
+notes the blocks of the overrides tests' code that each state's Unicorn
+run runs (`opt_cover`) and keeps them with the state's result, so a
+state whose result is kept counts as one run anew.
+
+A test whose states never reach the original's interesting paths passes
+as well as one that covers them, so a function whose states reach less
+than `coverage.FLOOR` of its original's blocks fails, unless
+`coverage.EXCEPTIONS` lists it, on the releases where it holds, with its
+reason (a path the game reaches only in a session the golden master
+covers, an error path that no state can make). The fix for one under the
+floor is its generator's, not the list. A run of all the overrides tests
+fails an entry that its function no longer needs. Until the generators
+under it are fixed, `coverage.FAILS` is off and the report only names
+them; `--coverage-floor` fails them anyway.
 
 ## Known differences
 

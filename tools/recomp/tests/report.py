@@ -8,6 +8,7 @@ import re
 import struct
 from collections import Counter, defaultdict
 
+from . import coverage
 from .harness import REG_NAMES, Snippet, Test
 from .known import KNOWN, Known, applies, needs_host_x87, recorded_states
 
@@ -142,45 +143,43 @@ def uncompared(tests: list[Test], skipped: dict[int, list[str]]) -> list[str]:
     return out
 
 
-_AGAINST = re.compile(r" against [^:]+:([0-9a-f]{8})")
-
-
-def coverage_lines(tests: list[Test], prog, covered: dict[int, set[tuple[int, int]]]) -> tuple[list[str], list[str]]:
+def function_coverage(tests: list[Test], prog, covered: dict[int, set[tuple[int, int]]],
+                      hand_written: dict[int, str]) -> list[tuple]:
     """What the overrides tests' states reach of each hand-written
-    function's original under Unicorn (--coverage): of its copy's blocks
-    (the recompiler's), those a block Unicorn ran covers the start of; of
-    its conditional branches, those taken both ways (both successors
-    reached), those taken one way, and the game addresses of the blocks
-    never reached. A summary line and a line per function, the least
+    function's original under Unicorn: of its blocks (the recompiler's, of
+    a copy), those a block Unicorn ran covers the start of; of its
+    conditional branches, those taken both ways (both successors reached)
+    and those taken one way; and the game addresses of the blocks never
+    reached. A group's tests are of the functions whose copies its tests
+    have hand-written (`hand_written`, by the copies' entries: an
+    override's own, the dedicated tests' several), and reach them in any
+    copy of their originals: an override's test runs the original's copy
+    under Unicorn, a dedicated test's hand-written side the hand-written
+    copy's bytes, its recompiled side another copy. A function's coverage
+    is that of its groups' tests, in game addresses. Rows (share of blocks
+    reached, name, game address, blocks reached, blocks, branches both
+    ways, one way, branches reached, blocks never reached, and those of
+    them that a reached block leads to, as (block, from)), the least
     reached first."""
-    groups: dict[str, tuple[Snippet, set]] = {}
+    def va_of(s: Snippet) -> int:
+        return s.copy_of[0] + s.copy_of[1]
+
+    by_group: dict[str, list[Test]] = defaultdict(list)
     for t in tests:
-        if t.suite != "overrides" or t.variant_of or t.tid not in covered:
-            continue
-        m = _AGAINST.search(t.desc)
-        if not m:
-            continue
-        va = int(m[1], 16)
-        # The original's copy, which the test calls and its variant
-        # redirects (not the hand-written function's, which Unicorn never
-        # runs), else the copy of the function at `va`.
-        called = [a for v in t.variants for a, _ in v.redirect]
-        copy = next((s for s in called + [t.snip] + t.snip.deps if s.copy_of and s.copy_of[0] + s.copy_of[1] == va),
-                    None)
-        if copy is None:
-            continue
-        ranges = groups.setdefault(t.group, (copy, set()))[1]
-        ranges |= covered[t.tid]
-    rows = []
-    totals = [0, 0, 0, 0, 0]
-    for g, (copy, ranges) in groups.items():
-        fn = prog.functions.get(copy.entry)
-        if fn is None:
-            continue
-        spans = sorted(ranges)
+        if t.suite == "overrides" and not t.variant_of:
+            by_group[t.group].append(t)
+    names: dict[int, str] = {}
+    reached: dict[int, set[int]] = defaultdict(set)  # game addresses of the blocks reached, by function
+    shapes: dict[int, tuple[Snippet, object]] = {}  # a copy of each function, and its blocks
+    for ts in by_group.values():
+        copies = {s for t in ts for s in [t.snip] + t.snip.deps if s.copy_of}
+        own = {va_of(s): hand_written[s.entry] for s in copies if s.entry in hand_written}
+        for va, cxx in own.items():
+            names.setdefault(va, re.sub(r"^(civ3::)?civ3_(tested_)?", "", cxx))
+        spans = sorted(r for t in ts for r in covered.get(t.tid, ()))
         starts = [a for a, _ in spans]
 
-        def reached(a: int) -> bool:
+        def hit(a: int) -> bool:
             k = bisect.bisect_right(starts, a) - 1
             while k >= 0 and spans[k][0] + 0x1000 > a:
                 if spans[k][0] <= a < spans[k][0] + spans[k][1]:
@@ -188,27 +187,53 @@ def coverage_lines(tests: list[Test], prog, covered: dict[int, set[tuple[int, in
                 k -= 1
             return False
 
-        hit = {b: reached(b) for b in fn.blocks}
+        for s in copies:
+            va = va_of(s)
+            fn = prog.functions.get(s.entry)
+            if va not in own or fn is None:
+                continue
+            shapes.setdefault(va, (s, fn))
+            reached[va] |= {s.copy_of[0] + b - s.span[0] for b in fn.blocks if hit(b)}
+    rows = []
+    for va, (s, fn) in shapes.items():
+        game = lambda a: s.copy_of[0] + a - s.span[0]
+        got = reached[va]
         both = one = branches = 0
         for b in fn.blocks.values():
-            if b.kind == "jcc" and len(set(b.succs)) == 2 and hit[b.start]:
+            if b.kind == "jcc" and len(set(b.succs)) == 2 and game(b.start) in got:
                 branches += 1
-                taken = sum(hit.get(x, False) for x in set(b.succs))
+                taken = sum(game(x) in got for x in set(b.succs))
                 both += taken == 2
                 one += taken == 1
-        game = lambda a: copy.copy_of[0] + a - copy.span[0]
-        missed = sorted(game(b) for b, h in hit.items() if not h)
-        n = len(hit)
-        rows.append((sum(hit.values()) / n if n else 1.0, g, sum(hit.values()), n, both, one, branches, missed))
-        for k, v in enumerate((sum(hit.values()), n, both, one, branches)):
-            totals[k] += v
+        blocks = {game(b) for b in fn.blocks}
+        missed = sorted(blocks - got)
+        # Where the states stop: each block never reached that a reached
+        # block leads to, with that block.
+        frontier = sorted({(game(x), game(b.start)) for b in fn.blocks.values() if game(b.start) in got
+                           for x in set(b.succs) if x in fn.blocks and game(x) not in got})
+        n, m = len(blocks), len(blocks & got)
+        rows.append((m / n if n else 1.0, names[va], va, m, n, both, one, branches, missed, frontier))
     rows.sort(key=lambda r: (r[0], r[1]))
-    summary = [f"overrides coverage of the originals under Unicorn: {totals[0]} of {totals[1]} blocks reached; of "
-               f"the {totals[4]} conditional branches reached, {totals[2]} taken both ways and {totals[3]} one way; "
-               f"{sum(1 for r in rows if r[2] == r[3])} of {len(rows)} functions reached whole"]
-    lines = [f"  {r[0]:6.1%} {r[2]:4}/{r[3]:<4} blocks, branches both ways {r[4]:3}, one way {r[5]:3} of {r[6]:3}  "
-             f"{r[1].removeprefix('override ')}" + (f"  never: {' '.join(f'{a:08x}' for a in r[7][:12])}"
-                                                     + (" ..." if len(r[7]) > 12 else "") if r[7] else "")
+    return rows
+
+
+def coverage_lines(rows: list[tuple], floor: float, exceptions: dict[str, str]) -> tuple[list[str], list[str]]:
+    """A summary of function_coverage's rows, and a line per function."""
+    tot = [sum(r[k] for r in rows) for k in range(3, 8)]
+    under = [r for r in rows if r[0] < floor]
+    hist = Counter(min(int(r[0] * 10), 9) for r in rows)
+    summary = [f"overrides coverage of the originals under Unicorn: {tot[0]} of {tot[1]} blocks reached; of "
+               f"the {tot[4]} conditional branches reached, {tot[2]} taken both ways and {tot[3]} one way; "
+               f"{sum(1 for r in rows if r[3] == r[4])} of {len(rows)} functions reached whole",
+               "  functions by share of blocks reached: " +
+               ", ".join(f"{10 * k}-{10 * k + 10}%: {hist[k]}" for k in range(10) if hist[k]),
+               f"  under the floor of {floor:.0%}: {len(under)} functions, {sum(r[1] in exceptions for r in under)} "
+               "of them listed (coverage.EXCEPTIONS)"]
+    lines = [f"  {r[0]:6.1%} {r[3]:4}/{r[4]:<4} blocks, branches both ways {r[5]:3}, one way {r[6]:3} of {r[7]:3}  "
+             f"{r[1]} ({r[2]:08x})" + (" [listed]" if r[1] in exceptions else "") +
+             (f"  never reached {len(r[8])}, entered at: " +
+              " ".join(f"{a:08x}<-{b:08x}" for a, b in r[9][:12]) + (" ..." if len(r[9]) > 12 else "")
+              if r[8] else "")
              for r in rows]
     return summary, lines
 
@@ -354,9 +379,32 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     summary.append(f"overrides states the original does not run to its end: {sum(by_group.values())} in "
                    f"{len(uncompared_groups)} groups")
     coverage_detail = []
+    under_floor: list[tuple] = []
+    stale_exceptions: list[str] = []
     if "coverage" in info:
-        cov_summary, coverage_detail = coverage_lines(tests, *info["coverage"])
+        rows = function_coverage(tests, *info["coverage"])
+        listed = coverage.exceptions(args.release)
+        cov_summary, coverage_detail = coverage_lines(rows, coverage.FLOOR, listed)
         summary += cov_summary
+        under_floor = [r for r in rows if r[0] < coverage.FLOOR and r[1] not in listed]
+        # A listed function that its states now take over the floor, or that
+        # no longer has tests, is a stale entry (a filtered run has only some
+        # of a function's tests).
+        if not args.filter and any(t.suite == "overrides" for t in tests):
+            shares = {r[1]: r[0] for r in rows}
+            stale_exceptions = [n for n in listed if shares.get(n, 1.0) >= coverage.FLOOR]
+        floor_fails = coverage.FAILS or args.coverage_floor
+        for r in under_floor[:40]:
+            summary.append(f"{'' if floor_fails else 'not failing yet (coverage.FAILS): '}[overrides] {r[1]} "
+                           f"({r[2]:08x}) reaches {r[0]:.1%} of its original's blocks, under the floor of "
+                           f"{coverage.FLOOR:.0%} (its states miss the original's paths; see the blocks never "
+                           f"reached below)")
+        if len(under_floor) > 40:
+            summary.append(f"  ... {len(under_floor) - 40} more")
+        for n in stale_exceptions:
+            summary.append(f"coverage.EXCEPTIONS lists {n}, which reaches the floor or has no test")
+        if not floor_fails:
+            under_floor = []
     summary.append(f"failing groups: {len(groups_fail)}, groups with known differences: {len(groups_known)} "
                    f"({sum(known_states.values())} states), groups that compared no state: {len(groups_none)}")
 
@@ -377,7 +425,8 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
               f"{t.desc}")
         w("")
     if coverage_detail:
-        w("## overrides: the originals' blocks the states reach under Unicorn, the least reached first (--coverage)")
+        w(f"## overrides: the originals' blocks the states reach under Unicorn, the least reached first (floor "
+          f"{coverage.FLOOR:.0%}, coverage.py)")
         lines.extend(coverage_detail)
         w("")
     if any(t.suite == "overrides" for t in tests) and skipped:
@@ -455,4 +504,4 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
     return 1 if groups_fail or groups_none or uncompared_groups or missing or miscounted or unexpected_warnings or \
-        misjudged_uc else 0
+        misjudged_uc or under_floor or stale_exceptions else 0
