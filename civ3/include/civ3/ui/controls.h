@@ -32,8 +32,8 @@ struct ControlList : View<ControlList, ControlListLayout> {
 	static constexpr uint32_t node_control = 0x04, node_next = 0x0c;
 };
 
-// The window (constructor Steam 0x0061a5d0), 0x274 bytes, as far as the
-// interface's code that is hand-written reads it. Its geometry is in screen pixels; its methods are
+// The window, 0x274 bytes, as far as the interface's code that is
+// hand-written reads it. Its geometry is in screen pixels; its methods are
 // thiscall, most of them through its vtable (Window's slots below).
 struct WindowLayout {
 	uint32_t vtable;                   // 0x000
@@ -52,9 +52,9 @@ struct WindowLayout {
 	uint8_t pad4[0x15c - 0x150];
 	uint32_t refreshed_with;           // 0x15c, a window refreshed as it opens, or null [guess]
 	uint8_t pad5[0x180 - 0x160];
-	// The frame's sizes, from the window's defaults (Steam 0x0074cedc,
-	// 0x0074ceec, 0x0074cef0, 0x0074cef8 [guess: the border's width and
-	// height, and the title's height]), which a popup lays its own out by.
+	// The frame's sizes, from the window's defaults [guess: the border's
+	// width and height, and the title's height], which a popup lays its own
+	// out by.
 	int32_t frame_width;               // 0x180
 	int32_t frame_top;                 // 0x184
 	int32_t frame_bottom;              // 0x188
@@ -144,7 +144,7 @@ struct Window : View<Window, WindowLayout> {
 	};
 };
 
-// The form (constructor `form_construct`, Steam 0x006180d0, GOG 0x00601e20;
+// The form (constructor `form_construct`, 0x00601e20;
 // C3X's Base_Form): a window with an engine surface that it is drawn
 // from, 0x574 bytes.
 struct FormLayout {
@@ -164,8 +164,8 @@ struct Form : View<Form, FormLayout> {
 	static constexpr uint32_t surface_at = 0x274;
 };
 
-// The control (constructor `control_construct`, Steam 0x00625040, GOG
-// 0x0060ad90), a form that the player clicks, the base of the button,
+// The control (constructor `control_construct`, 0x0060ad90), a form that
+// the player clicks, the base of the button,
 // 0x630 bytes, as far as the button reads it.
 struct ControlLayout {
 	embed<Form> form;                  // 0x000
@@ -176,9 +176,8 @@ struct ControlLayout {
 	uint8_t pad1[0x5f4 - 0x5ec];
 	gaddr<int8_t> text;                  // 0x5f4, a block of the heap, or null
 	gaddr<int8_t> tooltip;               // 0x5f8, a block of the heap, or null
-	// Settings that each return the old value as they are set (Steam
-	// 0x006299f0, 0x00629a20, 0x00629a50, 0x00629a80, 0x006319b0 and
-	// 0x00631980) [guess: the text's alignment and the sounds of a click].
+	// Settings that each return the old value as they are set [guess: the
+	// text's alignment and the sounds of a click].
 	int32_t setting_5fc;               // 0x5fc, a byte's worth
 	int32_t setting_600;               // 0x600
 	int32_t setting_604;               // 0x604
@@ -199,8 +198,8 @@ struct Control : View<Control, ControlLayout> {
 	CIV3_FIELDS(form, unknown_574, unknown_578, id, text, tooltip, setting_5fc, setting_600, setting_604, setting_608, setting_60c, setting_610)
 };
 
-// The button (constructor `button_construct`, Steam 0x00623c40, GOG
-// 0x00609f50; vtable button_vtable, its surface's button_part_vtable), 0x6d4
+// The button (constructor `button_construct`, 0x00609f50; vtable
+// button_vtable, its surface's button_part_vtable), 0x6d4
 // bytes, which operator new makes for a popup's choices. Its colours are
 // three of each of ten kinds [guess: its states' text, frame and fill
 // colours], which the button's defaults (button_colors) give it and a popup
@@ -275,8 +274,8 @@ void window_end_modal(rc::Cpu& c, Window self);
 void window_refresh(rc::Cpu& c, Form self);
 void window_focus(rc::Cpu& c, Window self, uint32_t control);
 
-// What Steam's getters of a form and of the screen give, which GOG's
-// compiler inlines: the form's surface's width and height (its jgl
+// The getters of a form and of the screen, which the compiler inlines: the
+// form's surface's width and height (its jgl
 // surface's slots 0xd8 and 0xdc, 0 without one), and the screen's (jgl's
 // slots 0xa8 and 0xac, 0 without jgl).
 inline int32_t form_width(rc::Cpu& c, const Form& f) {

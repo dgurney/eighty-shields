@@ -1,9 +1,7 @@
 // A new game's setup and the game's reset (docs/re/players.md, "A new game's
 // start"): the players' civilizations, the map generated or the scenario's,
 // the start, and the setup's preferences saved; and the reset of the game's
-// lists and counts at a game's end and a new one's start. The code is the same
-// in both releases but for the compilers' arrangement of it and the frame's
-// places.
+// lists and counts at a game's end and a new one's start.
 //
 // The setup draws the random civilizations on the C runtime's rand, whose
 // state is the game's (docs/re/rand.md), in the original's order.
@@ -89,9 +87,9 @@ void empty(Cpu& c, IdList list) {
 // scenario's start locations (from player 0, -2 for any), the custom
 // leader, the screen of the players' choices, an object of 0x6c860 bytes,
 // and the screen player's civilization, which the screen gives.
-constexpr uint32_t setup_depth = civ3::off(0x6cc20, 0x6cc1c);
+constexpr uint32_t setup_depth = 0x6cc1c;
 constexpr uint32_t civs_at = 0x6cbf8, scenario_civs_at = 0x6cb78, leader_at = 0x6caf8, screen_at = 0x6ca40;
-constexpr uint32_t screen_civ_at = civ3::off(0x6cc10, 0x6cc0c);
+constexpr uint32_t screen_civ_at = 0x6cc0c;
 // The setup's modes: the players' choices taken as they are (a quick
 // start), and a scenario's (whose map, where it has one, is the
 // scenario's); the others ask them on the screen.

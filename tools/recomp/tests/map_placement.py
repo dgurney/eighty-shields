@@ -76,7 +76,7 @@ MAP_GUESTS = {0x08: "map_site_value", 0x0C: "thiscall0", 0x44: "map_resource_sit
               0x84: "map_continent", 0x88: "map_continent_count", 0x8C: "map_site_record"}
 MAP_COPIED = {0x30: "map_tile_xy", 0x34: "map_tile_unchecked"}
 # A tile's slots: the copies of the game's methods (get_unit is dataio_size's
-# code in both releases), and the guests.
+# code), and the guests.
 TILE_COPIED = {0x8C: "tile_is_water", 0xB8: "tile_get_landmass", 0x9C: "tile_get_resource",
                0x3C: "tile_has_goody_hut", 0x1C: "tile_has_camp", 0x80: "tile_has_feature_19",
                0xAC: "tile_get_features", 0xB4: "tile_get_city", 0xBC: "tile_get_building",

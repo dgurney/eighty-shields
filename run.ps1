@@ -1,30 +1,18 @@
-# Windows counterpart of run.sh: builds the remaster if needed and runs it
-# against one of the checkout's installs: game_steam\ (a link to Steam's Civ3
-# Complete, built in build\) or game_gog\ (a link to GOG's install, or its
-# installer extracted by tools/extract-gog.sh, built in build-gog\). --steam
-# or --gog picks one; without either, game_steam\ is used if it exists.
-# Other arguments are passed to the game. Works from any PowerShell: it
-# enters Visual Studio's developer environment itself when it isn't in one.
+# Windows counterpart of run.sh: builds the remaster if needed (in build\)
+# and runs it against the checkout's game_gog\ (a link to GOG's install, or
+# its installer extracted by tools/extract-gog.sh). The arguments are passed
+# to the game. Works from any PowerShell: it enters Visual Studio's developer
+# environment itself when it isn't in one.
 #
-#   .\run.ps1 [--steam|--gog] [game arguments]
+#   .\run.ps1 [game arguments]
 #
-# The links can be junctions, which need no administrator rights:
+# The link can be a junction, which needs no administrator rights:
 #   New-Item -ItemType Junction game_gog -Target "C:\Program Files (x86)\GOG Galaxy\Games\Civilization III Complete"
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-$rest = @($args)
-$release = $null
-if ($rest.Count -gt 0 -and $rest[0] -in '--steam', '--gog') {
-	$release = $rest[0].Substring(2)
-	$rest = @($rest | Select-Object -Skip 1)
-} elseif ((Test-Path game_steam) -or -not (Test-Path game_gog)) {
-	$release = 'steam'
-} else {
-	$release = 'gog'
-}
-$game = Join-Path $PSScriptRoot "game_$release"
-$build = if ($release -eq 'gog') { 'build-gog' } else { 'build' }
+$game = Join-Path $PSScriptRoot 'game_gog'
+$build = 'build'
 if (-not (Test-Path $game)) {
 	Write-Error "run.ps1: $game not found (link the install there, see the top of this script)"
 }
@@ -57,5 +45,5 @@ if (-not (Test-Path "$build\build.ninja") -or
 ninja -C $build
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $env:CIV3_DIR = $game
-& ".\$build\Civ3Remaster.exe" @rest
+& ".\$build\Civ3Remaster.exe" @args
 exit $LASTEXITCODE

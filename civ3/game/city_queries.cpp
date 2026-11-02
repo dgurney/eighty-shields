@@ -2,8 +2,7 @@
 // queries"): the improvements a city has and can build, its resources,
 // trade, maintenance, commerce and growth, the tiles it controls, the unit
 // types it can build, and the defence bonus of its buildings and of the
-// buildings at a place. The code is the same in both releases but for the
-// frames and one order of calls below.
+// buildings at a place.
 //
 // The original reads the owner's fields at addresses of their own (the
 // players_ globals), which the tester keeps apart from `players`, and
@@ -249,8 +248,8 @@ int32_t net_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age) {
 	return static_cast<int32_t>(direct<crt::_ftol>(c));
 }
 
-// The offsets are locals 0xc and 8 below the entry esp (GOG's 0x10 and
-// 0xc), the walk's next slot n's argument slot.
+// The offsets are locals 0xc and 8 below the entry esp (the original's 0x10
+// and 0xc), the walk's next slot n's argument slot.
 bool controls_tile(rc::Cpu& c, City city, int32_t n, bool consider_enemies) {
 	constexpr uint32_t depth = 0xc;
 	if (n == 0) return true;
@@ -393,8 +392,8 @@ int32_t building_defence_bonus(rc::Cpu& c, City city) {
 
 namespace civ3::map {
 
-// GOG's looks the tile up again before it checks the player, Steam's after;
-// the look-up reads nothing that changes, so the order doesn't matter.
+// The original looks the tile up again before it checks the player; the
+// look-up reads nothing that changes, so the order doesn't matter.
 int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player) {
 	int32_t bonus = 0;
 	bool of_tile = true;

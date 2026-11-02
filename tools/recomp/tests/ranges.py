@@ -10,7 +10,7 @@ the tester set for it (`probes` lists them), and at each value hash and
 every so many calls, every field of the game's state that the value walk
 reaches, by its base (a static object, an element of an array in one, or an
 object elsewhere: a unit, a city, a tile, a BLDG record) and its place in it;
-`merge` sums the sessions into tools/recomp/data/<release>/ranges.json:
+`merge` sums the sessions into tools/recomp/data/ranges.json:
 
     python -m recomp.tests.ranges probes --game <install> > probes.txt
     python -m recomp.tests.ranges merge --game <install> <session>.json...
@@ -186,8 +186,8 @@ def mode() -> str:
     return m
 
 
-def data_path(release: str) -> str:
-    return os.path.join(DATA_DIR, release, "ranges.json")
+def data_path() -> str:
+    return os.path.join(DATA_DIR, "ranges.json")
 
 
 # ------------------------------------------------------------------ record
@@ -200,12 +200,12 @@ def probes(game_dir: str) -> list[str]:
     image's data, which every state has as the image does."""
     from .. import overrides as overrides_toml
     from ..pe import Image
-    from ..variants import metadata_for
+    from ..metadata import metadata_for
     img = Image.load(os.path.join(game_dir, "Conquests", "Civ3Conquests.exe"))
-    release = metadata_for(img)[0]
-    names = overrides_toml.names(TOML, release, img)
+    metadata_for(img)
+    names = overrides_toml.names(TOML, img)
     out = []
-    for ov in sorted(overrides_toml.load(TOML, release).values(), key=lambda o: o.name):
+    for ov in sorted(overrides_toml.load(TOML).values(), key=lambda o: o.name):
         if ov.recompiled:
             continue
         for g, kind in ov.globals:
@@ -399,7 +399,7 @@ def signed(v: int, size: int) -> int:
 
 
 class Record:
-    """A release's record (ranges.json), with each base's fields laid out
+    """The record (ranges.json), with each base's fields laid out
     for the check: (offset, size, type, label, field) by offset, the fields
     of the elements in place with their own indices, and those of the bases
     in place in it (players[] in players)."""
@@ -437,48 +437,48 @@ class Record:
         return self._flat[key]
 
 
-_records: dict[str, Record | None] = {}
+_record: list[Record | None] = []
 # A debugging aid: where check() found each field outside the record, by its
 # label, when set to a dict (tools that trace a generator's writes).
 WHERE: dict[str, int] | None = None
 
 
-def record(release: str) -> Record | None:
-    if release not in _records:
-        path = data_path(release)
-        _records[release] = None
+def record() -> Record | None:
+    """The record, or None if there is none."""
+    if not _record:
+        path = data_path()
+        _record.append(None)
         if os.path.exists(path):
             with open(path) as f:
-                _records[release] = Record(json.load(f))
-    return _records[release]
+                _record[0] = Record(json.load(f))
+    return _record[0]
 
 
-def preload(release: str):
-    """Loads the release's record and lays out its bases, before the
-    tester's workers fork, so that they share it rather than each making
-    its own."""
-    rec = record(release)
+def preload():
+    """Loads the record and lays out its bases, before the tester's workers
+    fork, so that they share it rather than each making its own."""
+    rec = record()
     if rec is not None:
         for key in rec.bases:
             rec.flat(key)
 
 
-def static_field(release: str | None, base: str, field: str) -> int | None:
-    """The tester's address of a field of a static object of the record (a
-    count of the scenario's that no global names), or None without a
-    record."""
-    rec = record(release) if release else None
+def static_field(rec: Record | None, base: str, field: str) -> int | None:
+    """The tester's address of a field of a static object of the record
+    `rec` (a count of the scenario's that no global names), or None without
+    a record."""
     if rec is None or base not in rec.bases or field not in rec.bases[base]["fields"]:
         return None
     return harness.game_place(rec.bases[base]["addr"]) + rec.bases[base]["fields"][field]["offset"]
 
 
-def recorded_outside(release: str | None, name: str, where: str | None, values) -> list[int]:
+def recorded_outside(rec: Record | None, name: str, where: str | None, values) -> list[int]:
     """The values of the input `where` (an input's record name) of the
-    function `name` that real games passed outside `values`: its least and
-    greatest, or the recorded values, of those outside; none without a
-    record. What a generator gives beyond a kind's usual values."""
-    rec = record(release) if release and where else None
+    function `name` that real games passed outside `values`, in the record
+    `rec`: its least and greatest, or the recorded values, of those
+    outside; none without a record. What a generator gives beyond a kind's
+    usual values."""
+    rec = rec if where else None
     fs = rec.functions.get(name) if rec is not None else None
     r = fs["inputs"].get(where) if fs is not None else None
     if r is None or not r.get("scalars"):
@@ -689,9 +689,9 @@ def walker(rec: Record, mem: Memory, end=None):
     return objects
 
 
-def check(st, release: str | None, name: str, inputs: list[str | None], args: list, vals: list,
+def check(st, rec: Record | None, name: str, inputs: list[str | None], args: list, vals: list,
           start: int, edge: bool, used: list[tuple[int, int]] = ()) -> list[tuple[str, str, bool]]:
-    """The state's values outside the record of the function `name`'s
+    """The state's values outside the record `rec` of the function `name`'s
     inputs (`inputs`: each of `args`' record name, or None for one the
     record has not) and of the game's objects, as (input, why, edge), edge
     for the test's edge states, but for those `reached` marks: the first
@@ -702,7 +702,6 @@ def check(st, release: str | None, name: str, inputs: list[str | None], args: li
     (`used`) ends with it: a generator places a shorter one than the game's
     where the code reads only its first fields, and what follows is
     another object's."""
-    rec = record(release) if release else None
     if rec is None:
         return []
     out: dict[str, str] = {}
@@ -843,16 +842,16 @@ def read_findings(directory: str) -> tuple[dict[str, int], dict[tuple[str, str],
     return states, inputs
 
 
-def report_lines(tests, findings: tuple, release: str) -> tuple[list[str], list[str], dict[str, int]]:
+def report_lines(tests, findings: tuple) -> tuple[list[str], list[str], dict[str, int]]:
     """The summary's lines, the report's, and the states outside the record
     by group."""
-    rec = record(release)
+    rec = record()
     counts, by_input = findings
     unrecorded = sorted({t.group for t in tests if t.suite == "overrides" and t.group.startswith("override ")
                          and rec is not None and t.group.removeprefix("override ") not in rec.functions})
     summary = [f"overrides states with values outside the real games' (ranges.py, {mode()}): "
                f"{sum(counts.values())} in {len(counts)} groups; functions no session calls: {len(unrecorded)}"
-               + ("" if rec is not None else f" (no record for {release})")]
+               + ("" if rec is not None else " (no record)")]
     lines = ["## overrides states with values outside the real games' (ranges.py): by group and input, "
              "the random and edge states with a value outside, and the first one's reason"]
     of_group: dict[str, list] = {}
@@ -874,26 +873,27 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("probes", help="print CIV3R_RANGES_PROBES's lines")
     p.add_argument("--game", required=True)
-    m = sub.add_parser("merge", help="merge the sessions' records into the release's ranges.json")
+    m = sub.add_parser("merge", help="merge the sessions' records into ranges.json")
     m.add_argument("--game", required=True)
-    m.add_argument("--out", help="the merged record (default: tools/recomp/data/<release>/ranges.json)")
+    m.add_argument("--out", help="the merged record (default: tools/recomp/data/ranges.json)")
     m.add_argument("sessions", nargs="+")
     args = ap.parse_args(argv)
     if args.cmd == "probes":
         print("\n".join(probes(args.game)))
         return 0
     from ..pe import Image
-    from ..variants import metadata_for
+    from ..metadata import metadata_for
 
-    release = metadata_for(Image.load(os.path.join(args.game, "Conquests", "Civ3Conquests.exe")))[0]
+    # The sessions are the game's that the record is of.
+    metadata_for(Image.load(os.path.join(args.game, "Conquests", "Civ3Conquests.exe")))
     records = []
     for path in args.sessions:
         with open(path) as f:
             records.append(json.load(f))
     out = merge(records)
     out = {"generated": "tools/tests/ranges.sh (tools/recomp/tests/ranges.py): the golden master's sessions' "
-                        "values of the hand-written functions' inputs", "release": release} | out
-    path = args.out or data_path(release)
+                        "values of the hand-written functions' inputs"} | out
+    path = args.out or data_path()
     with open(path, "w") as f:
         json.dump(out, f, indent=None, separators=(",", ":"), sort_keys=True)
         f.write("\n")

@@ -1,8 +1,7 @@
 // The scenario's kinds of citizens, its CTZN section (docs/re/bic.md, "BLDG,
 // TECH, GOVT, RACE and CTZN"): a record's constructor, reader and write, and
 // the array's resize. The section's reader is inline in the scenario's
-// loader, its writer in the scenario's writer. The code is the same in both
-// releases.
+// loader, its writer in the scenario's writer.
 
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/writer.h"

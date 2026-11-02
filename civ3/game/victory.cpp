@@ -1,8 +1,7 @@
 // The victory conditions and the end of the game
 // (civ3/include/civ3/game/victory.h, docs/re/players.md, "What ends a game"
-// and "The end of the game"). The code is the same in both releases but for
-// the compilers' arrangement of registers and the copies of strings, which
-// GOG makes as words and dwords where Steam inlines strcat.
+// and "The end of the game"). The original copies strings as words and
+// dwords.
 //
 // The check's frame is some 0x4fa0 bytes, of which only the popups, the
 // date of the turn limit's warning and the election's candidates and votes
@@ -121,7 +120,7 @@ constexpr int32_t warning_turns = 20;
 // clock of a network game's time limit (ms, timeGetTime's) and its last
 // reading, whether it is stopped, whether the network's vote of the United
 // Nations is under way, and whether the network has agreed on the game's
-// end (0x0047d6f0 sets it and calls the check).
+// end (the network's own call sets it and calls the check).
 constexpr uint32_t mp_pending = 0x2064, pending_un_vote = 0x200;
 constexpr uint32_t mp_clock = 0x24, mp_clock_last = 0x2078, mp_clock_paused = 0x213d, mp_vote_pending = 0x213f,
                    mp_end_agreed = 0x216b;
@@ -310,8 +309,8 @@ void destruct_un_popup(Cpu& c, uint32_t depth, uint32_t popup) {
 }
 
 // The end popup's in the check, all inlined: the member at 0x1468 (whose
-// first call, Steam's 0x0060a9a0, does nothing and is left out: GOG's
-// linker folded it with debug_trace) with its virtual bases' vtables, and
+// first call, which the linker folded with debug_trace, does nothing and is
+// left out) with its virtual bases' vtables, and
 // the two lists, whose clears the original calls in the first list's first
 // step and the second's second where the person ends the game
 // (`calls_clear`), else inlines.
@@ -1093,9 +1092,9 @@ struct Check {
 			game.winner() = by_points;
 		} else {
 			// The highest score of those tied, from 0 (the image's 0.0f),
-			// the later of equals not taking it. Steam's test of the
-			// comparison takes a NaN score too (C0 alone), GOG's not (C0
-			// without C2); a score is never NaN, an average of integers.
+			// the later of equals not taking it. The original's test of the
+			// comparison is C0 without C2, which a NaN score would fail; a
+			// score is never NaN, an average of integers.
 			int32_t winner = 0;
 			rc::fpush(c, 0.0);
 			for (int32_t p = 1; p < player_count; ++p) {
@@ -1314,8 +1313,8 @@ namespace civ3::main_screen {
 // hotseat game where another person is in the game. The winner is the
 // highest score of the players up to Game::unknown_144, from -1.0f, the
 // higher index of equals (the loop goes down from 31), as the original's
-// x87 (Steam's test of fcom takes a NaN score too, GOG's not; a score is
-// never one), else none (-1). The game ends with it where
+// x87 (its test of fcom would refuse a NaN score; a score is never one),
+// else none (-1). The game ends with it where
 // it had not; where the game goes on the screen player is out of it
 // (check_elimination, forced) and it has no end kind again.
 void retire(Cpu& c, gaddr<void> screen) {

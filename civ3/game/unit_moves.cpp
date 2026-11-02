@@ -2,8 +2,6 @@
 // (civ3/include/civ3/game/unit.h, docs/re/units.md, "Moving and transport"):
 // whether a unit can step to a neighbouring tile, and why not, whether it can
 // board a transport, which one, and whether what it carries can go ashore.
-// The code is the same in both releases but for the frames below and the
-// order of a few calls.
 //
 // Where the original passes the address of a local or of an argument slot
 // (the walks' next slots, neighbor_offset's offsets, the holders' array), it
@@ -108,7 +106,7 @@ int32_t moves_left(Cpu& c, uint32_t depth, const Unit& u, int32_t used) {
 }
 
 // The room left on a transport: its capacity less what it carries, asked in
-// each release's order.
+// the original's order.
 int32_t room(Cpu& c, uint32_t depth, const Unit& t) {
 	const auto capacity = [&] { return civ3::method_at(c, depth, civ3_unit_capacity, t.addr); };
 	const auto carried = [&] { return civ3::method_at(c, depth, civ3_unit_carried_count, t.addr); };
@@ -141,7 +139,7 @@ void append(Cpu& c, uint32_t s) {
 namespace civ3::units {
 
 // The corners' offsets are the locals at the top of the frame, above `this`
-// as in GOG's (Steam's are below it).
+// as in the original's.
 int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x, int32_t to_y, bool transport) {
 	constexpr uint32_t depth = 8;
 	const uint32_t dx = c.esp - depth, dy = dx + 4;

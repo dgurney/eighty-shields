@@ -185,7 +185,7 @@ struct Choice {
 	int32_t unit_value(int32_t t);
 };
 
-// What it counts before it values anything (0x0042e430 to 0x0042f95b).
+// What it counts before it values anything (in 0x0042c8a0).
 void Choice::count() {
 	using namespace civ3;
 	land = tile_at(city.x(), city.y()).landmass_of(c);
@@ -574,7 +574,7 @@ void Choice::want() {
 	}
 }
 
-// The flavour bits of a trait (Steam 0x00568830): an improvement whose
+// The flavour bits of a trait: an improvement whose
 // characteristics have them is worth more to a civilization of the trait.
 uint32_t trait_flavours(int32_t trait) {
 	constexpr uint32_t flavours[8] = {2, 0x40, 0x80, 0x20, 0x100, 0x200, 0x400, 0x800};
@@ -1234,7 +1234,7 @@ void choose_production(Cpu& c, City city, gaddr<CityOrder> out) {
 namespace civ3::players {
 
 // The enemies' air units with a bombard strength that the player sees and
-// that its nearest city is within their range of (0x0044bd40).
+// that its nearest city is within their range of (0x00449db0).
 int32_t raiders_in_range(Cpu& c, Player p) {
 	const IdList units = the_unit_list(c);
 	int32_t n = 0;
@@ -1318,7 +1318,7 @@ int32_t defenders_short(Cpu& c, City city, int32_t type) {
 	return minus(static_cast<int32_t>(city.call_virtual(c, City::defenders_wanted)), n);
 }
 
-// What a unit type is worth to the city (0x0042dbb0): its strengths and
+// What a unit type is worth to the city (0x0042c030): its strengths and
 // abilities, and its cost against the owner's treasury (on the x87).
 int32_t unit_value(Cpu& c, City city, int32_t type) {
 	const biq::UnitType r = type_of(c, type);
@@ -1365,8 +1365,7 @@ namespace civ3::cities {
 // small peaceful empire) and the governor does not forbid it, else
 // choose_production's. The orders stay in the original's frame: the
 // order that city_get_order gives at 8 and 4 below the entry esp, and the
-// one chosen at 0x10; the calls are below GOG's frame, a register shorter
-// than Steam's.
+// one chosen at 0x10; the calls are below its frame.
 void ai_set_production(Cpu& c, City city, uint32_t ask) {
 	constexpr uint32_t depth = 0x1c;
 	const uint32_t entry = c.esp;
@@ -1417,8 +1416,8 @@ void ai_set_production(Cpu& c, City city, uint32_t ask) {
 // work, half as many again in a capital of three cities or more, the
 // foreign tiles of its area where it has unknown_5c above 1, and by the
 // game's rules (flags 0x400, 0x800, 0x1000, 0x2000, 0x24000) with units of
-// filters 0x12 and 0x13 there. The rules' part calls higher, as GOG's frame
-// loses two registers before it.
+// filters 0x12 and 0x13 there. The rules' part calls higher, as the
+// original's frame loses two registers before it.
 int32_t defenders_wanted(Cpu& c, City city) {
 	constexpr uint32_t depth = 0x1c, rules_depth = 0x14;
 	const uint32_t entry = c.esp;
@@ -1475,7 +1474,8 @@ int32_t defenders_wanted(Cpu& c, City city) {
 // improvements, none of flag 1, small wonder flag 0x20 or, in the capital,
 // flag 0x100), the last of equal ones. With none, the order's type is 0 and
 // its id what the original's frame holds 8 below the entry esp. The unit
-// types' part calls higher, as GOG's frame loses a register before it.
+// types' part calls higher, as the original's frame loses a register before
+// it.
 void build_costliest(Cpu& c, City city) {
 	constexpr uint32_t depth = 0x20, units_depth = 0x1c;
 	const uint32_t entry = c.esp;

@@ -14,9 +14,8 @@
 # The seeds are the k-th to the (k + n - 1)-th (1 and 60 by default), and
 # the k-th's settings are drawn from k: the world size, the barbarians, one
 # of the land's nine pictures or Random, and the climate, temperature and
-# age, or the one Random of all three. By default the pairs are build and
-# build-off-steam, build-gog and build-off-gog, and the builds must be up to
-# date. Prints a line per seed that a pair disagrees on, and exits 1 if one
+# age, or the one Random of all three. By default the pair is build and
+# build-off, and the builds must be up to date. Prints a line per seed that a pair disagrees on, and exits 1 if one
 # did or a session failed. With SEED_CHECK_KEEP set, the sessions' logs,
 # overlays and results are kept in the directory it prints.
 {
@@ -35,7 +34,7 @@ while [[ ${1:-} == --* ]]; do
 	esac
 	shift
 done
-(($# == 0)) && set -- build build-off-steam build-gog build-off-gog
+(($# == 0)) && set -- build build-off
 if (($# % 2)); then
 	echo "usage: $0 [--seeds=<n>] [--first=<k>] [<build with overrides> <build without>]..." >&2
 	exit 2

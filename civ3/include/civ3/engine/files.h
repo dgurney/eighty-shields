@@ -57,7 +57,7 @@ struct TextReader : View<TextReader, TextReaderLayout> {
 	static constexpr uint32_t line_max = 0x1ff;
 };
 
-// The engine's mapped file (Steam 0x0064dd70), 0x14 bytes: a file mapped
+// The engine's mapped file (0x0062ae90), 0x14 bytes: a file mapped
 // into memory whole, read-only.
 struct MappedFileLayout {
 	uint32_t vtable;                   // 0x00, its slot 0 the scalar deleting destructor
@@ -88,9 +88,8 @@ struct MappedFile : View<MappedFile, MappedFileLayout> {
 // mapping field holds the view too, which nothing reads. open maps the file that the search path finds (or
 // `path`) whole, read-only; create makes the file, `size` bytes of zeros,
 // whose view close writes back. Each returns the view, or null with nothing
-// open; size is the file's, or -1. Close and the destructor return nothing:
-// the originals' eax (1 or 0 for a file closed, and without one Steam's
-// `this` and GOG's -1) is read by none of their callers in either release.
+// open. Close and the destructor return nothing: the originals' eax (1 or 0
+// for a file closed, and -1 without one) is read by none of their callers.
 namespace engine {
 MappedFile mapped_file_construct(rc::Cpu& c, MappedFile file);
 void mapped_file_destruct(rc::Cpu& c, MappedFile file);
@@ -98,8 +97,6 @@ gaddr<uint8_t> mapped_file_open(rc::Cpu& c, MappedFile file, gaddr<const char> p
 gaddr<uint8_t> mapped_file_create(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t size,
                                   uint32_t sequential);
 void mapped_file_close(rc::Cpu& c, MappedFile file);
-uint32_t mapped_file_size(rc::Cpu& c, MappedFile file);
-gaddr<uint8_t> mapped_file_view(rc::Cpu& c, MappedFile file);
 } // namespace engine
 
 } // namespace civ3
@@ -109,5 +106,3 @@ CIV3_NATIVE(thiscall, civ3::engine::mapped_file_destruct, mapped_file_destruct);
 CIV3_NATIVE(thiscall, civ3::engine::mapped_file_open, mapped_file_open);
 CIV3_NATIVE(thiscall, civ3::engine::mapped_file_create, mapped_file_create);
 CIV3_NATIVE(thiscall, civ3::engine::mapped_file_close, mapped_file_close);
-CIV3_NATIVE(thiscall, civ3::engine::mapped_file_size, mapped_file_size);
-CIV3_NATIVE(thiscall, civ3::engine::mapped_file_view, mapped_file_view);

@@ -41,7 +41,7 @@ struct FindData : View<FindData, FindDataLayout> {
 namespace crt {
 
 // The heap (civ3/crt/heap.cpp). free and operator delete return nothing:
-// eax is what the release's path leaves there, which callers pass on.
+// eax is what its path leaves there, which callers pass on.
 gaddr<void> malloc(rc::Cpu& c, uint32_t size);
 gaddr<void> realloc(rc::Cpu& c, gaddr<void> block, uint32_t size);
 void free(rc::Cpu& c, gaddr<void> block);

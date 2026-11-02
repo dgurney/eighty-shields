@@ -33,6 +33,3 @@ CIV3_CDECL(atol) {
 }
 
 CIV3_CDECL(atoi) { return civ3::call(c, civ3_atol, {A(0)}); }
-
-// abs(INT_MIN) is INT_MIN, as the original's `neg` gives.
-CIV3_CDECL(abs) { return static_cast<int32_t>(A(0)) < 0 ? 0 - A(0) : A(0); }

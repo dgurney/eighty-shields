@@ -133,8 +133,8 @@ SECTIONS = {
 VERSIONS = [(12, 8), (2, 5), (2, 6), (2, 7), (2, 8), (2, 9), (2, 10), (3, 5), (3, 6), (3, 99), (4, 0), (11, 6),
             (11, 7), (11, 14), (11, 15), (11, 18), (11, 19), (11, 20), (12, 4), (12, 5), (12, 7), (2, 0)]
 # The float versions of section-version: each side of 11.19, and others. No
-# NaN: the loader makes the version of two integers, and the releases'
-# tests of it differ only for a NaN (civ3/game/biq/version.h). The GAME
+# NaN: the loader makes the version of two integers
+# (civ3/game/biq/version.h). The GAME
 # reader's edge states reach each of the first four with each record and
 # cut of section-file:game.
 FLOAT_VERSIONS = [12.08, 11.19, 11.190001, 11.189999, 12.8, 2.0, 2.09, 4.0]

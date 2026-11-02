@@ -1,8 +1,7 @@
 // A player's money (civ3/include/civ3/game/player.h, docs/re/players.md,
 // "Income and maintenance"): the treasury, its cities' income, the units'
 // and improvements' maintenance, the rates under a government's cap, and
-// the net of a turn that the low-treasury warning takes. The code is the
-// same in both releases but for the compilers' arrangement of blocks.
+// the net of a turn that the low-treasury warning takes.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -198,7 +197,7 @@ int32_t cities_gold(rc::Cpu& c, Player p) {
 	return sum;
 }
 
-// GOG's leaves the player in ecx, which a caller reads.
+// The original leaves the player in ecx, which a caller reads.
 int32_t cities_corruption(rc::Cpu& c, Player p) {
 	return sum_cities(c, p, [](const City& city) { return int32_t{city.yields()[City::corruption]}; });
 }

@@ -1,8 +1,7 @@
 // What map generation places on the finished map, and the map's checks of a
 // site (docs/re/map.md, "Generation", "What is placed"): the resources, the
 // goody huts and the start locations, and where a city, a barbarian camp
-// and a goody hut may be. The code is the same in both releases but for the
-// compilers' arrangement of it.
+// and a goody hut may be.
 //
 // The steps seed a random generator of their own on the stack from the
 // map's seed (docs/re/rand.md, "The map generator's seeds") and draw from it
@@ -169,9 +168,9 @@ constexpr int32_t camp_landmass = 75, start_landmass = 75, small_start_landmass 
 namespace civ3::map {
 
 // The TERR record is in the y argument's slot and the neighbours' offsets
-// in the x argument's slot (dx) and 4 below the entry esp (dy), as Steam
-// keeps them (GOG keeps the record in x's slot and the offsets 8 and 4
-// below): the slots are the function's, which its `ret` pops.
+// in the x argument's slot (dx) and 4 below the entry esp (dy), in slots of
+// their own (the original keeps the record in x's slot and the offsets 8
+// and 4 below): the slots are the function's, which its `ret` pops.
 int32_t city_site_blocked(Cpu& c, Map map, int32_t x, int32_t y, int32_t player, bool check_city) {
 	constexpr uint32_t depth = 4;
 	const uint32_t terrain_at = c.esp + 8;
@@ -221,7 +220,7 @@ bool camp_site_ok(Cpu& c, Map map, int32_t x, int32_t y) {
 	return true;
 }
 
-// Both releases keep dx in the x argument's slot and dy 4 below the entry
+// The original keeps dx in the x argument's slot and dy 4 below the entry
 // esp.
 bool hut_site_ok(Cpu& c, Map map, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 4;
@@ -242,8 +241,7 @@ bool hut_site_ok(Cpu& c, Map map, int32_t x, int32_t y) {
 
 namespace {
 
-// The resources' step, its locals at GOG's places (Steam's frame is 8 bytes
-// deeper, the generator and the records lower in it): the generator, the
+// The resources' step, its locals at the original's places: the generator, the
 // GOOD and TERR records the lookup writes, and the offsets of a cluster's
 // tile and of the tiles around that.
 struct Resources {
@@ -387,14 +385,13 @@ struct Resources {
 
 // The GOOD records' landmasses (the luxuries') are freed even where there
 // are no GOOD records, which the original never allocated: then it frees
-// what its local holds, which nothing set (what earlier code left at 0x1c
-// below the entry esp in Steam, 0x2c in GOG), and so is read where each
-// release has it.
+// what its local holds, which nothing set (what earlier code left at 0x2c
+// below the entry esp), and so is read where the original has it.
 void place_resources(Cpu& c, Map map, int32_t multiplier) {
 	Resources r{c, map};
 	constexpr uint32_t depth = Resources::depth;
 	const int32_t goods = record_count(c, depth, map, good_tag);
-	uint32_t landmasses = rc::rd32(c.mem, c.esp - off(0x1c, 0x2c));
+	uint32_t landmasses = rc::rd32(c.mem, c.esp - 0x2c);
 	if (goods > 0) {
 		landmasses = direct_at<crt::operator_new>(c, depth, u32(goods) * 4).addr;
 		for (int32_t g = 0; g < goods; ++g) rc::wr32(c.mem, landmasses + u32(g) * 4, ~0u);
@@ -440,7 +437,7 @@ void place_resources(Cpu& c, Map map, int32_t multiplier) {
 	direct_at<crt::operator_delete>(c, depth, gaddr<void>(r.order));
 }
 
-// The generator is at 4 below the entry esp (8 in GOG's).
+// The generator is at 4 below the entry esp (8 in the original's frame).
 void place_huts(Cpu& c, Map map, int32_t multiplier) {
 	constexpr uint32_t depth = 4;
 	const Random rng(c, c.esp - depth);
@@ -486,7 +483,7 @@ int32_t start_distance(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) 
 // and none from 6; a sea beside the first `coastal` placed until pass 4;
 // and a site's value above 0 until pass 7. The tiles on the first and last
 // rows are never sites. The generator and the GOOD record are 0x44 and 8
-// below the entry esp (Steam's generator is at 0x58).
+// below the entry esp.
 void place_start_locations(Cpu& c, Map map, bool reset, int32_t seed_offset, int32_t middle_slot,
                            bool group_landmasses, int32_t coastal) {
 	constexpr uint32_t depth = 0x44;

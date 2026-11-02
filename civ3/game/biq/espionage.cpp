@@ -1,6 +1,5 @@
 // The scenario's ESPN records (docs/re/bic.md, "The other sections"): their
-// reader (civ3/include/civ3/game/biq/reader.h) and write (writer.h), the
-// same code in both releases.
+// reader (civ3/include/civ3/game/biq/reader.h) and write (writer.h).
 
 #include "civ3/game/biq/espionage.h"
 #include "civ3/game/biq/reader.h"

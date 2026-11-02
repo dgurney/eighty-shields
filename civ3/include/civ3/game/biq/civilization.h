@@ -4,8 +4,7 @@
 // of names, which it allocates. The scenario's array holds the class
 // (globals::civilization_vtable); its section's reader reads each record
 // into one of the base class (globals::civilization_base_vtable) and assigns
-// it. The same in both releases; its functions are in
-// civ3/game/biq/civilization.cpp.
+// it. Its functions are in civ3/game/biq/civilization.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"

@@ -2,8 +2,8 @@
 // docs/re/combat.md, "The battle"): its set-up, the defensive bombard, the
 // rounds between the two units (or the members of their armies), and the
 // death, retreat or survival that ends it, with the screen's animations and
-// a network game's messages. The code is the same in both releases. The
-// original asks the units' hit points, abilities and the network state
+// a network game's messages. The original asks the units' hit points,
+// abilities and the network state
 // again and again; those read only and are asked where it asks them.
 
 #include "civ3/game/animation_queue.h"
@@ -240,9 +240,8 @@ struct Battle {
 	}
 	// The kind of animation the defender returns to: its fortification, or
 	// idle. For a defender in state 0xf the original never sets it, and takes
-	// what its frame holds there from earlier code, at the same place in both
-	// releases: it goes into the defender's animation, which outlives the
-	// battle.
+	// what its frame holds there from earlier code: it goes into the
+	// defender's animation, which outlives the battle.
 	int32_t defender_kind(int32_t kind, bool set) const {
 		return set ? kind : civ3::Field<int32_t>(c.mem, entry - kind_at);
 	}
@@ -376,10 +375,9 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 	Unit fighting{c, 0}, defending{c, 0};
 	// Whether the attack's animation has started, which only decides the
 	// animator's round pauses. The original tests it before it first sets
-	// it, so its first value is the compiler's: GOG's build keeps it in the
-	// slot of its copy of began, which holds began then, Steam's in a slot
-	// that holds what earlier code left there (docs/re/combat.md, "The
-	// battle"). It starts as began in both.
+	// it, so its first value is the compiler's: the build keeps it in the
+	// slot of its copy of began, which holds began then (docs/re/combat.md,
+	// "The battle"). It starts as began.
 	bool started = began;
 	bool collateral = false, done = false;
 	int32_t odds_ = -1;

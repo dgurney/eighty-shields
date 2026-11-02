@@ -4,8 +4,8 @@
 // The original reads Min_Install under HKLM\SOFTWARE\Infogrames
 // Interactive\Civilization III, which only a CD install sets; where it is
 // set, the victory movies and the era music are looked for on a CD, found by
-// a scan of the drives (Steam 0x00557850, GOG 0x0054c950). Neither the Steam
-// nor the GOG install sets it, and the remaster is never a minimal install,
+// a scan of the drives (0x0054c950). The GOG install does not set it, and
+// the remaster is never a minimal install,
 // so the scan stays recompiled and nothing reaches it
 // (tools/recomp/data/areas.toml).
 //

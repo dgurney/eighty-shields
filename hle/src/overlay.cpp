@@ -525,7 +525,7 @@ void runtime_section() {
 	            "sets how fast those animations run; vsync and the display's refresh rate don't change it.");
 	ImGui::TextWrapped("State: %s", autotest::state_report().c_str());
 	help_marker("What the control socket's `state` answers: game time in ms, whether the game waits for input and in "
-	            "which functions (innermost first, Steam or GOG addresses as this build's), and the cursor.");
+	            "which functions (innermost first), and the cursor.");
 	ImGui::SeparatorText("Guest heaps");
 	if (g_heaps_at == Clock::time_point{} || seconds_since(g_heaps_at) >= 1.0) {
 		g_heaps = heap_stats();

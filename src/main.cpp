@@ -209,7 +209,7 @@ int run(int argc, char** argv) {
 		return 1;
 	}
 	const fs::path root = conquests.parent_path();
-	RC_INFO("Civilization III Complete (%s release) at %s", CIV3R_RELEASE, root.string().c_str());
+	RC_INFO("Civilization III Complete at %s", root.string().c_str());
 
 	// The bundle's settings sit with its saves, at the top of the overlay.
 	// CIV3R_SETTINGS names another file, for tests that need their own.
@@ -236,11 +236,7 @@ int run(int argc, char** argv) {
 
 	rc::attach_thread(kMainGuestStack, "main");
 	RC_INFO("starting game at %08x", civ3_module.entry);
-	try {
-		rc::guest_call(civ3_module.entry, {});
-	} catch (const rc::ThreadExit& e) {
-		rc::process_exit(e.code);
-	}
+	rc::guest_call(civ3_module.entry, {});
 	rc::process_exit(0);
 }
 

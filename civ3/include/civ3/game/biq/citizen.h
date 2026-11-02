@@ -1,7 +1,6 @@
 // A scenario's CTZN record, a kind of citizen (docs/re/bic.md, "BLDG, TECH,
 // GOVT, RACE and CTZN"): its fields as in the BIQ file, from the length on.
-// The same in both releases; its constructor, reader and write are in
-// civ3/game/biq/citizen.cpp.
+// Its constructor, reader and write are in civ3/game/biq/citizen.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"

@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # Checks that the hand-written functions change nothing the golden master
-# sees: brings each pair of builds of a release, one with overrides and one
-# without (-DCIV3_OVERRIDES=OFF), up to date, runs golden.sh on all of them
-# at once, and compares each pair's hashes and saved games
-# (docs/ARCHITECTURE.md, "Hand-written functions").
+# sees: brings each pair of builds, one with overrides and one without
+# (-DCIV3_OVERRIDES=OFF), up to date, runs golden.sh on all of them at once,
+# and compares each pair's hashes and saved games (docs/ARCHITECTURE.md,
+# "Hand-written functions").
 #
 #   tools/tests/golden-check.sh [<build with overrides> <build without>]...
 #
-# By default the pairs are build and build-off-steam, build-gog and
-# build-off-gog. Each build plays the install it was configured with
-# (CIV3_DIR). Exits 1 if a pair differs or a session failed. Compared are
+# By default the pair is build and build-off. Each build plays the install
+# it was configured with (CIV3_DIR). Exits 1 if a pair differs or a session failed. Compared are
 # the value hashes, the screen hashes (what the game drew, which a rewrite
 # of the interface must leave the same) and the saves without the bytes the game never set
 # (GOLDEN_UNSET=ignore): hand-written code keeps only what matters to the
@@ -35,7 +34,7 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-(($# == 0)) && set -- build build-off-steam build-gog build-off-gog
+(($# == 0)) && set -- build build-off
 if (($# % 2)); then
 	echo "usage: $0 [<build with overrides> <build without>]..." >&2
 	exit 2

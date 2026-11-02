@@ -1,7 +1,6 @@
 // The map's renderer (C3X's Map_Renderer; docs/re/interface.md, "The map's
 // renderer"): the object that draws the map a tile at a time, a layer of the
-// tile at a time, through its virtual table of 73 slots, the same in both
-// releases.
+// tile at a time, through its virtual table of 73 slots.
 #pragma once
 
 #include "civ3/game/map.h"
@@ -93,12 +92,12 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 
 namespace ui {
 
-// A tile's layers drawn by `layers` (0x00604540 / 0x005f46e0, slot 19): the
+// A tile's layers drawn by `layers` (0x005f46e0, slot 19): the
 // renderer's slots of each layer the tile's parity leaves, in their order.
 void map_renderer_draw_tile(rc::Cpu& c, MapRenderer self, int32_t player, int32_t px, int32_t py, uint32_t surface,
                             uint32_t neighbours, int32_t x, int32_t y, uint32_t layers);
 
-// The tiles drawn (0x004caa90 / 0x004c3210, slot 21): with (x, y) on the
+// The tiles drawn (0x004c3210, slot 21): with (x, y) on the
 // map, it and its neighbours, each with the neighbour it faces of the tile
 // (px, py) is drawn at; else those under `rect` on the main screen, clipped
 // to it, or with none the tiles the screen shows, each with the
@@ -106,7 +105,7 @@ void map_renderer_draw_tile(rc::Cpu& c, MapRenderer self, int32_t player, int32_
 void map_renderer_draw_tiles(rc::Cpu& c, MapRenderer self, int32_t player, int32_t px, int32_t py, uint32_t surface,
                              gaddr<int32_t> rect, int32_t x, int32_t y, uint32_t layers);
 
-// The map's art read (0x004cd2c0 / 0x004c5a10, slot 72, C3X's
+// The map's art read (0x004c5a10, slot 72, C3X's
 // Map_Renderer_load_images): of each of the terrain's files that the
 // scenario resolves to another than it read last, the picture read and cut
 // into the renderer's sprites (the fog's pixels the exe's own, the
@@ -114,7 +113,7 @@ void map_renderer_draw_tiles(rc::Cpu& c, MapRenderer self, int32_t player, int32
 // shadows' cells anew, where the scenario has goods.
 void map_renderer_load_images(rc::Cpu& c, MapRenderer self);
 
-// The terrain (0x006047f0 / 0x005f4990, slot 6): the art of the tile below
+// The terrain (0x005f4990, slot 6): the art of the tile below
 // (x, y) where it is on the map, by slot 24, with the neighbours and
 // whether (x, y) is a landmark; then on a map that does not wrap north to
 // south and has its flag 4, the polar caps on the two rows at each end, by
@@ -122,7 +121,7 @@ void map_renderer_load_images(rc::Cpu& c, MapRenderer self);
 void map_renderer_draw_terrain(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
                                int32_t py, uint32_t neighbours);
 
-// The forests, jungles and marshes (0x00606120 / 0x005f6370, slot 8): of
+// The forests, jungles and marshes (0x005f6370, slot 8): of
 // a tile of one of them, a picture drawn by the game's generator seeded
 // from the tile, small where a diagonal neighbour is coast or hills and the
 // like, of a kind by the base terrain, by slots 28 to 30 (forests, with
@@ -130,7 +129,7 @@ void map_renderer_draw_terrain(rc::Cpu& c, MapRenderer self, int32_t x, int32_t 
 void map_renderer_draw_forests(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
                                int32_t py);
 
-// The mountains, hills and volcanoes (0x00604a40 / 0x005f4be0, slot 10): of
+// The mountains, hills and volcanoes (0x005f4be0, slot 10): of
 // a tile of one of them, its corners joined to its high diagonal neighbours
 // (but for the midpoints' pattern, as irrigation's), its pictures' kind
 // (snow-capped 3, else by the forests and jungles around it, a draw of the
@@ -138,7 +137,7 @@ void map_renderer_draw_forests(rc::Cpu& c, MapRenderer self, int32_t x, int32_t 
 void map_renderer_draw_mountains(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
                                  int32_t py, uint32_t layers);
 
-// The rivers and flood plains (0x00605230 / 0x005f53d0, slot 15): the
+// The rivers and flood plains (0x005f53d0, slot 15): the
 // rivers of the four neighbours on its sides that run into the tile, the
 // flood plains' among them by slot 27, then by `layers` (2 where nothing on
 // the neighbours blocks them, 4 where something does) slot 51 of the
@@ -147,7 +146,7 @@ void map_renderer_draw_mountains(rc::Cpu& c, MapRenderer self, int32_t x, int32_
 void map_renderer_draw_rivers(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
                               int32_t py, uint32_t layers);
 
-// Irrigation (0x00605f50 / 0x005f61a0, slot 11, C3X's
+// Irrigation (0x005f61a0, slot 11, C3X's
 // Map_Renderer_m11_Draw_Tile_Irrigation): where `player` sees irrigation on
 // (x, y), slot 38 of its base terrain with the corners joined to its
 // irrigated diagonal neighbours, but for some of them by their middles'
@@ -155,9 +154,9 @@ void map_renderer_draw_rivers(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y
 void map_renderer_draw_irrigation(rc::Cpu& c, MapRenderer self, int32_t player, int32_t x, int32_t y, uint32_t surface,
                                   int32_t px, int32_t py);
 
-// The tile's outline, of the grid (0x004cce30 / 0x004c5570, slot 35) where
+// The tile's outline, of the grid (0x004c5570, slot 35) where
 // it is shown (or the achievements' byte outside a network game [guess]),
-// and of a mode's range (0x004cd050 / 0x004c57a0, slot 36) where it is
+// and of a mode's range (0x004c57a0, slot 36) where it is
 // shown and the tile is within it: four lines of a diamond of the zoom's
 // size.
 void map_renderer_draw_grid(rc::Cpu& c, MapRenderer self, uint32_t surface, int32_t x, int32_t y, int32_t px,

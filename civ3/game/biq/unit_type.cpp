@@ -1,8 +1,7 @@
 // The unit types' records (docs/re/bic.md, "PRTO, TERR and GOOD"): their
 // constructor, reset and destructor, the scenario's resize of their array,
 // the reader of a record and of its lists, the record's write, and the PRTO
-// section's reader, which sets up what files of older versions lack. The code is the same in
-// both releases but for where the list's reader keeps its numbers.
+// section's reader, which sets up what files of older versions lack.
 //
 // The lists are MSVC 6's std::vector<int>, whose methods stay recompiled
 // and are called as the original calls them.
@@ -109,8 +108,8 @@ CIV3_THISCALL(int_list_read, 2) {
 	}
 	// Where the file ends before the record, fread reads short and the int
 	// keeps what the slot held: the last int read, or for the first an
-	// uninitialised local that each build placed in another dead slot,
-	// Steam's in the stream's. The game faults on such a scenario before it
+	// uninitialised local in a dead slot. The game faults on such a scenario
+	// before it
 	// uses the list (docs/re/bic.md).
 	for (int32_t i = 0; i < list.count(); ++i)
 		if (in.field(slot, 4)) v.first()[static_cast<uint32_t>(i)] = static_cast<int32_t>(rc::rd32(c.mem, slot));

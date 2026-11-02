@@ -738,7 +738,7 @@ def levels(v: int) -> dict[str, list[str]]:
     return out
 
 
-def to_json(prog: Program, res: Result, release: str | None) -> dict:
+def to_json(prog: Program, res: Result) -> dict:
     """The analysis as the recompiler writes it next to the generated code
     (<prefix>_registers.json): for each function that some caller reads a
     register of, or that is reachable through a pointer, what its callers
@@ -789,7 +789,6 @@ def to_json(prog: Program, res: Result, release: str | None) -> dict:
         e["readers"] = readers
     return {
         "module": prog.img.path.replace("\\", "/").rsplit("/", 1)[-1],
-        "release": release,
         "md5": prog.img.md5,
         "indirect_reads": levels(res.indirect_reads),
         "functions": funcs,
@@ -797,7 +796,7 @@ def to_json(prog: Program, res: Result, release: str | None) -> dict:
     }
 
 
-def write(path: str, prog: Program, res: Result, release: str | None):
+def write(path: str, prog: Program, res: Result):
     with open(path, "w") as f:
-        json.dump(to_json(prog, res, release), f, indent=1)
+        json.dump(to_json(prog, res), f, indent=1)
         f.write("\n")

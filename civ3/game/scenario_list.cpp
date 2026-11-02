@@ -17,7 +17,7 @@
 // a callee: the find data's name (through the list's `name`) and the
 // request mask of the scenario's load. The set-up copies Latest Scenario
 // on the host, where the original copies it into a buffer of its frame
-// that only it and _stricmp read. The code is the same in both releases.
+// that only it and _stricmp read.
 
 #include "civ3/game/scenario_list.h"
 
@@ -84,8 +84,8 @@ std::array<NameList, 3> lists(const Cpu& c) {
 	        NameList(c.mem, globals::scenario_list_bic)};
 }
 
-// The folder the screen lists: Conquests!' (0x005a1750's) or the Scenarios
-// folders (0x005a1740's).
+// The folder the screen lists: Conquests!' (0x00593f30's) or the Scenarios
+// folders (0x00593f20's).
 std::string folder(const Cpu& c, ScenarioScreen screen) {
 	return text(c, screen.scenarios() ? globals::str_scenarios : globals::str_conquests_folder);
 }

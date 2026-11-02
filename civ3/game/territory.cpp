@@ -1,6 +1,5 @@
 // Territory (civ3/include/civ3/game/territory.h, docs/re/map.md, "Territory"):
-// the cities' claims on tiles and the borders' hole-filling pass. The code is
-// the same in both releases but for the order of a few loads.
+// the cities' claims on tiles and the borders' hole-filling pass.
 //
 // The original keeps neighbor_offset's offsets in its frame and argument
 // slots, where they stay, with the calls below them; it looks the tiles up
@@ -324,7 +323,7 @@ void give_tile(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 			if (Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())].unit_class() != biq::UnitType::air)
 				continue;
 			// The original traces "setTerritory" first, through a function
-			// that returns at once (Steam's 0x004a2040, GOG's debug_trace).
+			// that returns at once (debug_trace).
 			if (nearest)
 				method_at(c, depth, civ3_unit_rebase, u.addr,
 				          {u32(int32_t{static_cast<int16_t>(nearest.x().get())}),
@@ -482,8 +481,8 @@ namespace civ3::players {
 // The cost of a place is the trade network's path to it (the map's distance
 // times 100 without one), a quarter of unknown_009e5ce4 more near one of
 // the player's cities, and 100 times that on another landmass. The cost is
-// a local 0x2c below the entry esp (GOG's place; Steam's frame is 4 bytes
-// deeper, the local with it), which the path's search fills.
+// a local 0x2c below the entry esp, at the original's place, which the
+// path's search fills.
 void bounce_trespassers(Cpu& c, Player p, int32_t other) {
 	constexpr uint32_t depth = 0x2c;
 	const gaddr<int32_t> cost(c.esp - depth);

@@ -1,6 +1,5 @@
 // The city's constructors and its CITY record's write, read and size
-// (docs/re/cities.md). The record functions are the same code in both
-// releases; the base's constructor differs in its frame.
+// (docs/re/cities.md).
 //
 // Where the original passes a local's address on (set_block's block, the
 // vector's fill value, a DATE on the stack), the local is at its place in the
@@ -114,11 +113,11 @@ void renew_citizens(rc::Cpu& c, uint32_t depth, City city) {
 // record's version. The other fields are left as they are: the new-city
 // set-up or a read writes them. Returns the city.
 CIV3_THISCALL(city_base_construct, 0) {
-	// Where in the original's frame (GOG's has a dword more of locals) the
-	// vector's allocator is, an empty class whose copy is a byte of a local
+	// Where in the original's frame the vector's allocator is, an empty
+	// class whose copy is a byte of a local
 	// nothing sets (what the stack holds there on entry), and the local the
 	// vector is filled with, below which the fill is called.
-	constexpr uint32_t allocator_at = civ3::off(0x15, 0x19), zero = civ3::off(0x14, 0x18);
+	constexpr uint32_t allocator_at = 0x19, zero = 0x18;
 	const City city(c, c.ecx);
 	const uint8_t allocator = rc::rd8(c.mem, c.esp - allocator_at);
 	civ3::call_method(c, civ3_dataio_construct, city.addr);

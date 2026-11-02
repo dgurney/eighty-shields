@@ -26,7 +26,7 @@ from dataclasses import dataclass
 import iced_x86 as ix
 
 from .cfg import Program, RecompileError
-from .variants import DATA
+from .metadata import DATA
 
 AREAS = os.path.join(DATA, "areas.toml")
 
@@ -76,27 +76,25 @@ def taken(fn) -> list[int]:
             for k in range(i.i.op_count) if i.i.op_kind(k) == ix.OpKind.IMMEDIATE32]
 
 
-def libraries(prog: Program, table: dict, release: str, entries: dict[str, int]) -> list[Library]:
-    """The statically linked libraries of data/areas.toml in this release;
-    `entries` are the entries of overrides.toml's functions, by name."""
-    crt = tuple(table["crt"][release])
+def libraries(prog: Program, table: dict, entries: dict[str, int]) -> list[Library]:
+    """The statically linked libraries of data/areas.toml; `entries` are
+    the entries of overrides.toml's functions, by name."""
+    crt = tuple(table["crt"])
     out = []
     callers: dict[int, set[int]] = {}
     for va, fn in prog.functions.items():
         for t in edges(prog, fn):
             callers.setdefault(t, set()).add(va)
     for name, spec in table.get("libraries", {}).items():
-        unreachable = set(spec.get("unreachable", {}).get(release, ()))
-        # An entry the release lacks, as a function it inlined, has no
-        # address in it.
-        roots = [entries[n] for n in spec.get("entries", ()) if n in entries] + list(spec.get(release, ())) + \
+        unreachable = set(spec.get("unreachable", ()))
+        roots = [entries[n] for n in spec.get("entries", ()) if n in entries] + list(spec.get("addresses", ())) + \
             sorted(unreachable)
         missing = [r for r in roots if r not in prog.functions]
         if missing:
             raise RecompileError(f"{AREAS}: library {name} has entries {', '.join(f'{r:08x}' for r in missing)}, "
-                                 f"which are not functions of the {release} release")
+                                 f"which are not functions")
         lib, work = set(), list(roots)
-        if code := spec.get("code", {}).get(release):
+        if code := spec.get("code"):
             # Its runs of code, entries and all: what nothing reaches among
             # them is the library's too.
             lib = {va for va in prog.functions if any(a <= va < b for a, b in code)}
@@ -180,9 +178,9 @@ def dominators(succ: dict[int, set[int]], root: int) -> dict[int, int]:
     return idom
 
 
-def subsystems(prog: Program, table: dict, release: str, entries: dict[str, int],
+def subsystems(prog: Program, table: dict, entries: dict[str, int],
                outside: set[int]) -> tuple[list[Subsystem], dict[int, str]]:
-    """The game's subsystems of data/areas.toml in this release, and the
+    """The game's subsystems of data/areas.toml, and the
     subsystem of each function that one's seeds dominate: every path to it
     from the program's roots (its entry point, the functions whose
     addresses data holds, those nothing calls) goes through a seed of it,
@@ -200,21 +198,20 @@ def subsystems(prog: Program, table: dict, release: str, entries: dict[str, int]
             found = [va for n, va in entries.items() if fnmatch.fnmatchcase(n, pattern)]
             if not found:
                 raise RecompileError(f"{AREAS}: subsystem {name}'s entry {pattern} is no function of "
-                                     f"overrides.toml in the {release} release")
+                                     f"overrides.toml")
             mine.update(found)
             if not any(ch in pattern for ch in "*?["):
                 named.setdefault(found[0], set()).add(name)
-        for va in spec.get(release, ()):
+        for va in spec.get("addresses", ()):
             if va not in prog.functions:
-                raise RecompileError(f"{AREAS}: subsystem {name} has {va:08x}, which is not a function of the "
-                                     f"{release} release")
+                raise RecompileError(f"{AREAS}: subsystem {name} has {va:08x}, which is not a function")
             mine.add(va)
-        for vt, slots in spec.get("vtables", {}).get(release, ()):
+        for vt, slots in spec.get("vtables", ()):
             for k in range(slots):
                 va = prog.img.u32(vt + 4 * k)
                 if va not in prog.functions:
                     raise RecompileError(f"{AREAS}: subsystem {name}'s vtable {vt:08x} has {va:08x} in slot "
-                                         f"{4 * k:#x}, which is not a function of the {release} release")
+                                         f"{4 * k:#x}, which is not a function")
                 mine.add(va)
         for va in mine - outside:
             seeds.setdefault(va, set()).add(name)
@@ -257,9 +254,8 @@ def subsystems(prog: Program, table: dict, release: str, entries: dict[str, int]
     return out, found
 
 
-def dropped(prog: Program, table: dict, release: str, overrides: dict) -> Dropped:
-    """What the recompiler leaves out of the dropped libraries in this
-    release: each library whose entries overrides.toml all has with
+def dropped(prog: Program, table: dict, overrides: dict) -> Dropped:
+    """What the recompiler leaves out of the dropped libraries: each library whose entries overrides.toml all has with
     `dropped = true`, but for those nothing reaches, which trap. The other
     functions of it get nothing. An override with `dropped = true` must be
     an entry of a library that an issue drops, and code outside the library
@@ -267,7 +263,7 @@ def dropped(prog: Program, table: dict, release: str, overrides: dict) -> Droppe
     if not overrides:
         return Dropped(set(), set())
     by_name = {ov.name: va for va, ov in overrides.items()}
-    libs = libraries(prog, table, release, by_name)
+    libs = libraries(prog, table, by_name)
     entry_of = {va: lib for lib in libs if lib.issue is not None for va in lib.entries}
     for va, ov in overrides.items():
         if ov.dropped and va not in entry_of:
@@ -295,13 +291,13 @@ def dropped(prog: Program, table: dict, release: str, overrides: dict) -> Droppe
     return out
 
 
-def unhashed(table: dict, release: str) -> list[tuple[int, int]]:
+def unhashed(table: dict) -> list[tuple[int, int]]:
     """What the dropped libraries' original code writes that the game never
     reads (`output`), as [address, size]: the state hash leaves it out, as a
     build with the library dropped never writes it."""
     out = []
     for name, spec in table.get("libraries", {}).items():
-        for r in spec.get("output", {}).get(release, ()):
+        for r in spec.get("output", ()):
             if spec.get("issue") is None or not (isinstance(r, list) and len(r) == 2 and r[1] > 0):
                 raise RecompileError(f"{AREAS}: library {name} has output {r!r}, not [address, size] of a "
                                      f"library that an issue drops")

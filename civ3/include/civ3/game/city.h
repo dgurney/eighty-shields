@@ -158,11 +158,11 @@ struct CityOrder : View<CityOrder, CityOrderLayout> {
 	CIV3_FIELDS(id, type)
 };
 
-// A city, the same in both releases (docs/re/cities.md): a class derived from
+// A city (docs/re/cities.md): a class derived from
 // an abstract base, laid out flat. The base holds every field; the derived
 // class gives the base's pure methods (the AI's) and the two vptrs. The
 // constructor writes the parts' vtables and FOURCCs and few fields, the
-// new-city setup (Steam 0x004b5280) the others; the CITY record saves 0x20 to
+// new-city setup (0x004ae2a0) the others; the CITY record saves 0x20 to
 // 0x273 but for the parts in it, which are records of their own, and then
 // the parts, 0x36c to 0x377, the timers and extra_shields (not the timers'
 // vector itself, 0x378 to 0x387).
@@ -309,10 +309,10 @@ struct City : View<City, CityLayout> {
 	// clear extra_shields before 4.
 	static constexpr int32_t current_record_version = 4;
 
-	// Bits of `status`: civil disorder (set by 0x004c5600 / GOG 0x004bdff0
-	// with CIVIL_DISORDER, cleared with CIVIL_DISORDER_OVER; C3X's
-	// CSF_Civil_Disorder) and We Love the King Day (set by 0x004c5a40 / GOG
-	// 0x004be440 with WELOVEKING, cleared with WELOVEKINGOVER).
+	// Bits of `status`: civil disorder (set by 0x004bdff0 with
+	// CIVIL_DISORDER, cleared with CIVIL_DISORDER_OVER; C3X's
+	// CSF_Civil_Disorder) and We Love the King Day (set by 0x004be440 with
+	// WELOVEKING, cleared with WELOVEKINGOVER).
 	enum Status : uint32_t { civil_disorder = 1, celebrating = 2 };
 
 	// What `order` and the queue's entries are.

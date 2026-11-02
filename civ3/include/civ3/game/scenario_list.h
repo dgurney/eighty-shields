@@ -24,7 +24,7 @@ constexpr uint32_t tag_conquests = 0x51434942;   // "BICQ"
 constexpr uint32_t tag_ptw = 0x58434942;         // "BICX"
 constexpr uint32_t tag_civ3 = 0x20434942;        // "BIC "
 
-// The scenario screen (0x005aa950 constructs it on the stack of whoever
+// The scenario screen (0x0059cc90 constructs it on the stack of whoever
 // opens it, with `scenarios`), as far as the list's functions read and
 // write it.
 struct ScenarioScreenLayout {

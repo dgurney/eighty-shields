@@ -21,8 +21,8 @@ uint32_t g_env_a = 0, g_env_w = 0;
 uint32_t g_unhandled_filter = 0;
 
 const char* const kSystemDlls[] = {"kernel32.dll", "user32.dll", "gdi32.dll", "advapi32.dll", "winmm.dll",
-                                    "ole32.dll", "shell32.dll", "comdlg32.dll", "wsock32.dll", "ws2_32.dll",
-                                    "opengl32.dll", "ntdll.dll", "msvcrt.dll", "binkw32.dll", "steam_api.dll",
+                                    "ole32.dll", "comdlg32.dll", "wsock32.dll", "ws2_32.dll",
+                                    "opengl32.dll", "ntdll.dll", "msvcrt.dll", "binkw32.dll",
                                     "ifc23.dll", "version.dll", "imm32.dll"};
 
 std::string lower(std::string s) {
@@ -161,7 +161,7 @@ HLE_API("kernel32", GetEnvironmentStringsW, 0) {
 HLE_API("kernel32", FreeEnvironmentStringsA, 1) { return 1; }
 HLE_API("kernel32", FreeEnvironmentStringsW, 1) { return 1; }
 
-// The VC6 runtime of GOG's binaries asks for __MSVCRT_HEAP_SELECT; the
+// The game's VC6 runtime asks for __MSVCRT_HEAP_SELECT; the
 // environment above has nothing else either.
 HLE_API("kernel32", GetEnvironmentVariableA, 3) {
 	RC_DEBUG("GetEnvironmentVariableA(%s)", cstr(A(0)).c_str());
@@ -224,39 +224,6 @@ HLE_API("kernel32", GetProcessAffinityMask, 3) {
 	return 1;
 }
 HLE_API("kernel32", SetProcessAffinityMask, 2) { return 1; }
-
-HLE_API("kernel32", OpenProcess, 3) {
-	RC_DEBUG("OpenProcess(%08x, %u, %u)", A(0), A(1), A(2));
-	set_last_error(ERROR_INVALID_PARAMETER);
-	return 0;
-}
-
-// Toolhelp: the snapshot contains just this process.
-struct Snapshot : KObject {
-	uint32_t pos = 0;
-	const char* kind() const override { return "snapshot"; }
-};
-
-HLE_API("kernel32", CreateToolhelp32Snapshot, 2) { return handle_new(std::make_shared<Snapshot>()); }
-
-static uint32_t process_entry(uint32_t h, uint32_t p, bool first) {
-	auto s = handle_as<Snapshot>(h);
-	if (!s) return 0;
-	if (first) s->pos = 0;
-	if (s->pos++ > 0) {
-		set_last_error(ERROR_NO_MORE_FILES);
-		return 0;
-	}
-	const uint32_t size = rd32(p);
-	std::memset(gw(p + 4, size - 4), 0, size - 4);
-	wr32(p + 8, 0x1000);  // th32ProcessID
-	wr32(p + 20, 1);      // cntThreads
-	wr32(p + 28, 8);      // pcPriClassBase
-	rc::write_cstr(p + 36, "Civ3Conquests.exe");
-	return 1;
-}
-HLE_API("kernel32", Process32First, 2) { return process_entry(A(0), A(1), true); }
-HLE_API("kernel32", Process32Next, 2) { return process_entry(A(0), A(1), false); }
 
 // ------------------------------------------------------------- modules
 

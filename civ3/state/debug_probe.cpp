@@ -1,5 +1,5 @@
 // What the debug overlay (hle/include/hle/overlay.h) reads of the game, which
-// takes the typed views and the release's globals: it builds with the value
+// takes the typed views and the game's globals: it builds with the value
 // hash, without overrides too.
 
 #include "civ3/game/game.h"

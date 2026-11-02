@@ -5,8 +5,8 @@ their callbacks run, the overrides that overrides.toml marks `test = "dcl"`.
 They stream their data through the caller's callbacks, which random states
 of their arguments would not feed with anything a decompressor can decode,
 so the test runs them over data instead: every compressed saved game and
-scenario of the installs (the one tested and the checkout's game_steam/ and
-game_gog/) and their Civ3XInf.dat, and the checkout's saves, explode over
+scenario of the installs (the one tested and the checkout's game_gog/) and
+their Civ3XInf.dat, and the checkout's saves, explode over
 each and implode over what it decompresses to; data made for their
 edge cases, among them empty and one-byte inputs, incompressible data, long
 runs, repetitions at the largest distance of each dictionary and of the

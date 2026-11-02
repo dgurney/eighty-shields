@@ -3,7 +3,7 @@
 // methods of their flags that the TERR section's reader calls, the
 // scenario's resize of their array, the reader and write of a record and the
 // TERR section's reader, which converts a file of 12 terrains to 14 and sets up
-// what files of older versions lack. The code is the same in both releases.
+// what files of older versions lack.
 
 #include "records.h"
 #include "version.h"

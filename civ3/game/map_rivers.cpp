@@ -1,8 +1,7 @@
 // Map generation's lakes and rivers (docs/re/map.md, "The lakes and the
 // rivers"): a lake on each large landmass without fresh water, then the
 // rivers, traced from the coast inland edge by edge, and the bits of the
-// tiles' corners that they cross. The code is the same in both releases but
-// for the compilers' arrangement of it.
+// tiles' corners that they cross.
 //
 // Each step seeds a random generator on the stack from the map's seed
 // (docs/re/rand.md, "The map generator's seeds"), and so do the river's
@@ -38,7 +37,7 @@ int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b
 // The steps along the four directions of a river's course on the grid of
 // half tiles (map_generation.h): north-east, south-east, south-west and
 // north-west. They are the landmasses' search's steps to the four tiles
-// that share an edge with a tile (the image's 0x0068d600 / 0x0067055c and
+// that share an edge with a tile (the image's 0x0067055c and
 // its dy at +0x10), which the original reads here too.
 constexpr int32_t step_x[4] = {1, 1, -1, -1}, step_y[4] = {-1, 1, 1, -1};
 

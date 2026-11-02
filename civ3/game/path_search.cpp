@@ -1,8 +1,6 @@
 // The path search (civ3/include/civ3/game/trade_net.h, docs/re/map.md, "The
 // path search"): the search of a unit's path, and the cost of a step
 // between two neighbouring tiles, which it asks of every tile it explores.
-// The code is the same in both releases but for the registers it keeps its
-// variables in.
 //
 // The original reads the players' fields at addresses of their own (the
 // players_ globals), which the tester keeps apart from `players`, and
@@ -167,8 +165,8 @@ int32_t times(int32_t a, int32_t b) {
 	return static_cast<int32_t>(static_cast<uint32_t>(a) * static_cast<uint32_t>(b));
 }
 
-// The ring of neighbor_offset's n-th tile, as the original's helper (Steam
-// 0x005f6680, GOG 0x005e6e30) counts it: its loop runs only below 1, so it
+// The ring of neighbor_offset's n-th tile, as the original's helper
+// (0x005e6e30) counts it: its loop runs only below 1, so it
 // gives every neighbour ring 0.
 int32_t ring(int32_t n) {
 	int32_t r = 0;

@@ -2,9 +2,7 @@
 // docs/re/diplomacy.md, "The AI's value of a deal"): its answer to a deal,
 // through its value of each kind of item of both sides (peace, the treaties,
 // alliances and embargoes, communications, resources, cities and units),
-// and the third player whose relations an answer names. The code is the
-// same in both releases but for the compilers' arrangement of blocks and
-// registers.
+// and the third player whose relations an answer names.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

@@ -1,15 +1,14 @@
 // The culture flip (civ3/include/civ3/game/city.h, player.h,
 // docs/re/cities.md, "The culture flip"): a city's test each turn of whether
 // its people go over to another player, and the owner's turns of the loss
-// of its capital that make it likelier. The code is the same in both
-// releases but for the frame's size and how GOG tests the flag of
-// cultural conversions (the same bit).
+// of its capital that make it likelier.
 //
 // The original reads the owner's fields through the players_ globals,
 // indexed by the city's owner, and the other player's through its address;
 // the hand-written code does the same, as the tester keeps the two apart.
-// neighbor_offset's offsets stay where Steam's frame has them (GOG's are 4
-// bytes lower, and nothing reads them after), and the calls are below them.
+// neighbor_offset's offsets stay in a frame of their own (the original's
+// are 4 bytes lower, and nothing reads them after), and the calls are below
+// them.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/difficulty.h"

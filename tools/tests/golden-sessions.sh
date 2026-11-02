@@ -18,13 +18,13 @@
 # change what a session does: the rest only builds the scripts.
 #
 # The sessions:
-# - benchmark: saves/benchmark_civ3complete.SAV, a late game (Steam). The
+# - benchmark: saves/benchmark_civ3complete.SAV, a late game. The
 #   player ends the turn, the AI moves, and the player answers the advisors'
 #   10 questions at the start of the next turn, after which the game
 #   autosaves.
-# - doomstacked: saves/doomstacked_gog.SAV (GOG, and Steam loads it too), a
-#   late game with the AI winning a war with large stacks, whose AI turn runs
-#   far more combat and AI code. The game autosaves when it ends.
+# - doomstacked: saves/doomstacked_gog.SAV, a late game with the AI winning
+#   a war with large stacks, whose AI turn runs far more combat and AI code.
+#   The game autosaves when it ends.
 # - newgame: Quick Start from the main menu, which generates a map. The
 #   player founds a city, changes its production and citizens on the city
 #   screen, automates the worker and plays on to 3750 BC, autosaving at the
@@ -240,7 +240,7 @@
 #   random state.
 # - aiflag: saves/rome_ai_units_flag.SAV, the same save playing Reverse
 #   Capture the Flag instead, whose units carrying a flag go home through
-#   0x00451800 rather than the go-to-capital.
+#   0x0044f760 rather than the go-to-capital.
 # - aiflag2: saves/rome_ai_units_flag_2.SAV, the same with another random
 #   state.
 # - tinyworld, smallworld, largeworld, hugeworld, randomworld: the Custom
@@ -746,7 +746,7 @@ session pacific 2 script="$pacific"
 # and `scored` shows the victory status's score. After them the popup's
 # Wait, lemme just play 'couple more turns plays on, as victory does, and
 # the next turn autosaves the game that ended (`onward`: chosen with the
-# keys, as GOG's game shows the popup at the screen's left edge after the
+# keys, as the game shows the popup at the screen's left edge after the
 # space race); unvote's Good! I'm done goes back to the main menu.
 ending() {
 	local steps=";key RETURN;wait idle;click 1010 18;wait idle" k

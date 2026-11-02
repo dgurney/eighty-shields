@@ -1,7 +1,6 @@
 // A scenario's BLDG record, a building type (docs/re/bic.md, "BLDG, TECH,
 // GOVT, RACE and CTZN"): its fields as in the BIQ file, which the record's
-// reader and write (civ3/game/biq/building.cpp) take from the length on. The
-// same in both releases.
+// reader and write (civ3/game/biq/building.cpp) take from the length on.
 #pragma once
 
 #include "civ3/crt/runtime.h"

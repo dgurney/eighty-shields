@@ -3,9 +3,6 @@
 // game, and if so its end: its contacts, cities, buildings and units gone,
 // an AI's new start where the game's rules give one, its deals ended, the
 // game's end for the person playing or the message of it for the others.
-// The code is the same in both releases but for where the frame keeps two
-// flags, the network's array of players, whose entries are of another size,
-// and the order of a few reads.
 //
 // The original reads the players' fields through the players_ globals of
 // the first player's where it indexes them by a player, and through a

@@ -25,7 +25,7 @@ struct IdSlot : View<IdSlot, IdSlotLayout> {
 	CIV3_FIELDS(next_free, item)
 };
 
-// The list, the same in both releases.
+// The list.
 struct IdListLayout {
 	uint32_t vtable;                   // 0x00, one slot: the scalar deleting destructor
 	gaddr<IdSlot> slots;               // 0x04, `capacity` of them, or null
@@ -60,7 +60,7 @@ struct IdList : View<IdList, IdListLayout> {
 
 namespace id_list {
 
-// The game's lookup (Steam 0x0047d8f0, GOG 0x00437870): IdList::object.
+// The game's lookup (0x00437870): IdList::object.
 uint32_t object(rc::Cpu& c, IdList list, int32_t id);
 
 // An object put in the list as the game's makers inline the list's insert

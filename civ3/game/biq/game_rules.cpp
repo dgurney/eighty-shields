@@ -1,10 +1,8 @@
 // The scenario's GAME and RULE objects (docs/re/bic.md, "The other
 // sections"): their constructors, resets, destructors, record readers and
 // writes, and the GAME object's setter of its playable civilizations. The
-// code is the same in both releases but for GOG's reset of the GAME object,
-// whose compiler calls the clamp once for equal values and copies "Unknown"
-// a byte at a time, and the GAME reader's test of the version, which differs
-// only for a NaN.
+// reset of the GAME object calls the clamp once for equal values and copies
+// "Unknown" a byte at a time.
 //
 // The resets clamp constants to the fields' ranges, as the editor's setters
 // do [guess], so the results are constants; they still make the calls.
@@ -266,7 +264,7 @@ CIV3_THISCALL(biq_game_setup_read, 2) {
 	          {g.start_year().addr, 4}, {g.minute_time_limit().addr, 4}, {g.turn_limit().addr, 4}});
 	in.group({{g.turns_per_timescale_part().addr, 0x1c}, {g.time_units_per_turn().addr, 0x1c}});
 	in.field(g.search_folders().addr, 0x1450);
-	// The newer format for a greater version, and in GOG for a NaN too. What
+	// The newer format for a greater version, and for a NaN too. What
 	// the compare leaves in ax is overwritten by the next call.
 	uint32_t ax = 0;
 	if (civ3::biq::Version(c, c.esp + 8).at_most(ax, 11.19f)) {

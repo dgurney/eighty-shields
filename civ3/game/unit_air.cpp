@@ -3,8 +3,7 @@
 // an army and leaving it, a transport's passengers set down, an airdrop and
 // its landing, an airlift, a rebase, an air recon and its end, a precision
 // strike, and an aircraft's flight over a tile, where SAMs, flak and
-// interceptors may bring it down. The code is the same in both releases
-// but for the frames below.
+// interceptors may bring it down.
 //
 // The original reads the players' fields through the players_ globals where
 // it indexes them by a player, and through the player's address where it has
@@ -262,7 +261,7 @@ void disembark(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 }
 
 // The frame: the walk's next slot at 0xac below the entry esp, the labels'
-// numbers at 0xa0 and 0x50 below it, in both releases.
+// numbers at 0xa0 and 0x50 below it.
 int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0xbc;
 	const uint32_t next = c.esp - 0xac, hp = c.esp - 0xa0, max_hp = c.esp - 0x50;
@@ -448,7 +447,7 @@ void airlift(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // machine's), as a passenger, or a unit of an army.
 void rebase(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	// At each original's depth, as confirm_war's callers (ai_units.cpp).
-	constexpr uint32_t depth = off(0x10, 0xc);
+	constexpr uint32_t depth = 0xc;
 	method_at(c, depth, civ3_unit_move, u.addr, {u32(x), u32(y)});
 	u.moves_used() = plus(u.moves_used(), road_rate(c));
 	if (direct_at<tile::has_city>(c, depth, tile_there(c, depth, x, y))) return;
@@ -468,7 +467,7 @@ void rebase(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 }
 
 // The recon's tiles, neighbor_offset's 0 to 24 around (x, y), seen by the
-// owner; its dx is y's argument slot and its dy a local, in both releases.
+// owner; its dx is y's argument slot and its dy a local.
 void air_recon(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x14;
 	const uint32_t dx = c.esp + 8, dy = c.esp - 4;
@@ -488,8 +487,7 @@ void air_recon(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 }
 
 // The recon's tiles unseen by the owner but where another of its units with
-// a recon out stands. The frame's locals are at GOG's places (Steam's are
-// 4 lower).
+// a recon out stands. The frame's locals are at the original's places.
 void clear_air_recon(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x20;
 	const uint32_t next = c.esp - 0x10, dx = c.esp - 8, dy = dx + 4;
@@ -525,7 +523,7 @@ void clear_air_recon(rc::Cpu& c, Unit u) {
 // unit's attack and a road move's cost.
 void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	// At each original's depth, as confirm_war's callers (ai_units.cpp).
-	constexpr uint32_t depth = off(0x10, 0xc);
+	constexpr uint32_t depth = 0xc;
 	call_at(c, depth, civ3_get_popup_form);
 	const City city = direct_at<map::city_at>(c, depth, x, y);
 	if (!city) return;
@@ -548,7 +546,7 @@ void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	u.moves_used() = plus(u.moves_used(), road_rate(c));
 }
 
-// The frame: the walk's next slot, 8 below the entry esp (0xc in Steam's),
+// The frame: the walk's next slot, 8 below the entry esp,
 // and the fill value of the flak's vector 4 below it.
 bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x1c;

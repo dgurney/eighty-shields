@@ -402,7 +402,7 @@ bool takes_aboard(Cpu& c, Unit transport, Unit u) {
 // the settler is elsewhere); any other unit any. The walk of the tile's
 // units keeps its next in the original's local, 0xc below the entry esp.
 Unit find_transport(Cpu& c, Unit u, int32_t x, int32_t y) {
-	// The first calls are higher, as GOG makes them: it saves edi only once
+	// The first calls are higher, as the original makes them: it saves edi only once
 	// the tile has a unit.
 	constexpr uint32_t depth = 0x1c, start = 0x18;
 	Unit found{c.mem, 0};
@@ -511,7 +511,7 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 	// The confirmation's popup is built on the stack, at the original's
 	// depth: its destructor puts a field of it that may be unset, what the
 	// stack held there, into object_arena.
-	if (holder != -1 && holder != u.owner() && !direct_at<confirm_war>(c, off(0x3c, 0x40), u, holder, false)) return 0;
+	if (holder != -1 && holder != u.owner() && !direct_at<confirm_war>(c, 0x40, u, holder, false)) return 0;
 	if (!human(c, u.owner()) &&
 	    !Field<uint8_t>(c.mem, globals::players_at_war + u32(u.owner()) * player_size + u32(holder)))
 		return 0;
@@ -1039,12 +1039,12 @@ void ai_king(Cpu& c, Unit u) {
 // what the dispatcher's call of Unit_ai_can_sacrifice leaves there, the
 // unit's address as its id and the dispatcher's return address as its
 // kind, which the turns read only as none of nothing, improvement and unit:
-// Steam's 0x00463671 stands for GOG's 0x00461231 too, as both are none of
-// them. So its cost is the unit's address. The escorters' answers are the
+// the return address (0x00461231) is none of them, as is order_kind. So its
+// cost is the unit's address. The escorters' answers are the
 // original's locals 0x21 and 0x22 below the entry esp.
 void ai_move_leader(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x34;
-	constexpr int32_t order_kind = 0x00463671;
+	constexpr int32_t order_kind = 0x00461231;
 	const Map map = the_map(c);
 	const int32_t land = direct_at<map::tile>(c, depth, map, index_of(map, u.x(), u.y())).landmass_of(c);
 	const Player owner = player_at(u.owner(), c);

@@ -106,9 +106,10 @@ TILE_TRIBE, TILE_CITY, TILE_UNKNOWN_22, TILE_OVERLAYS, TILE_FEATURES = 0x18, 0x1
 CAMP, FEATURE_15, FEATURE_19 = 1 << 7, 1 << 15, 1 << 19
 # The id lists' slots and last.
 LIST_SLOTS, LIST_LAST = 0x04, 0x10
-# The text labels the code reads: the progress dialog's (Steam, GOG), the
-# new game's start's steps (0xae4 to 0xafc in Steam, a dword lower in GOG)
-# and "New" (civ3/include/civ3/game/labels.h).
+# The text labels the code reads: the progress dialog's (0xadc), the new
+# game's start's steps (0xae0 to 0xaf8) and "New" (0x34c,
+# civ3/include/civ3/game/labels.h); the dwords at 0x350 and 0xafc, which
+# the code does not read, hold them too.
 LABELS = (0xAE0, 0xADC, 0x350, 0x34C) + tuple(range(0xAE0, 0xB00, 4))
 # The map's own slots and the copies and guests there, and the tiles'.
 MAP_SLOTS = 0x8C // 4 + 1
@@ -148,10 +149,10 @@ NEW_GAME_FACTIONS = 0x10
 # its grid on.
 GRID_SLOTS, GRID_ON = 0x114 // 4 + 1, 0x110
 # The network game's player records (civ3/include/civ3/game/mp_player.h),
-# nine of them, by release, and their fields that the start reads: the
+# nine of them, and their fields that the start reads: the
 # custom leader's texts (0x104 bytes each), the gender, the civilization and
 # the kind of player (2 an AI, 3 a person, 4 the host).
-MP_RECORDS, MP_RECORD = 9, {"steam": 0x644, "gog": 0x63C}
+MP_RECORDS, MP_RECORD = 9, 0x63C
 MP_TEXTS, MP_TEXT, MP_GENDER, MP_CIV, MP_KIND = (0x000, 0x104, 0x208, 0x30C, 0x410), 0x104, 0x514, 0x628, 0x630
 FIRST = WORLDS
 GUESTS = {k: (("thiscall0", None), ("thiscall1", None), ("thiscall4", None), ("map_continent_count", None))
@@ -538,7 +539,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             return w["arrays"][what] + size * rng.randrange(len(records))
         return place(lay, st, w["make"][what]())
     if base == "scen-mp-records":
-        size = MP_RECORD[ctx["release"]]
+        size = MP_RECORD
         data = Sparse(size * MP_RECORDS)
         for i in range(MP_RECORDS):
             at = size * i

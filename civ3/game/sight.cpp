@@ -1,7 +1,5 @@
 // What a player knows and sees of the map (civ3/include/civ3/game/sight.h,
-// docs/re/players.md, "Sight"). The code is the same in both releases but
-// for the registers and Steam's branch for hills in building_sees_tile,
-// which ends as GOG's does.
+// docs/re/players.md, "Sight").
 //
 // The original looks the tile up again for each of its reads and writes,
 // as tile_at's index without a check; the redraws are the main screen's
@@ -131,8 +129,7 @@ void set_radar_cover(Cpu& c, Player p, int32_t x, int32_t y) { tile_there(c, x, 
 void clear_radar_cover(Cpu& c, Player p, int32_t x, int32_t y) { tile_there(c, x, y).radar_cover() &= ~bit(p); }
 
 // neighbor_offset's offsets are locals 8 and 4 below the entry esp. The
-// original asks the terrain again for an outpost off mountains (Steam to
-// tell hills, which it then treats as any other).
+// original asks the terrain again for an outpost off mountains.
 bool building_sees_tile(Cpu& c, Player p, int32_t x, int32_t y, bool radar_only) {
 	constexpr uint32_t depth = 8;
 	const gaddr<int32_t> dx(c.esp - 8), dy(c.esp - 4);

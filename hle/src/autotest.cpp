@@ -234,7 +234,7 @@ std::vector<std::string> split_words(const std::string& s) {
 }
 
 // The exe's .data section (with its uninitialised tail), rounded up to whole
-// pages, from the PE headers the loader mapped: it differs between releases.
+// pages, from the PE headers the loader mapped.
 std::pair<uint32_t, uint32_t> exe_data_section() {
 	constexpr uint32_t base = 0x400000;
 	const uint32_t pe = base + rd32(base + 0x3C);

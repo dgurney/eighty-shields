@@ -1,8 +1,8 @@
 // Intel's sample CPU-info and hyper-threading detection library, which
 // WinMain calls once, as cpu_info(0, &result) (docs/re/exe-os.md 11). It is
 // dropped rather than rewritten (tools/recomp/libraries.py): nothing in the
-// game needs what it finds. Steam never reads its result, and GOG reads only
-// its SSE2 flag, which chose a faster copy in the FLC palette loader with
+// game needs what it finds. The game reads only its SSE2 flag, which chose
+// a faster copy in the FLC palette loader with
 // the same result (civ3/engine/flc.cpp's flc_color). WinMain ignores the
 // return value, which is 1 on every CPU, and 0 only without a result to
 // fill.

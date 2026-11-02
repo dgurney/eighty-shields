@@ -1,4 +1,4 @@
-// KERNEL32: critical sections, events, mutexes, semaphores, waits, threads.
+// KERNEL32: critical sections, events, mutexes and waits.
 
 #include "hle/clock.h"
 #include "hle/hle.h"
@@ -7,7 +7,6 @@
 
 #include <chrono>
 #include <deque>
-#include <future>
 #include <thread>
 
 namespace hle {
@@ -112,18 +111,6 @@ HLE_API("kernel32", Sleep, 1) {
 	return 0;
 }
 
-HLE_API("kernel32", SleepEx, 2) {
-	const uint32_t ms = A(0);
-	if (clock::deterministic() && ms != INFINITE) {
-		clock::advance_us(ms ? ms * 1000ull : 100);
-		return 0;
-	}
-	if (ms == 0) std::this_thread::yield();
-	else if (ms != INFINITE) std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-	else for (;;) std::this_thread::sleep_for(std::chrono::hours(1));
-	return 0;
-}
-
 // ---------------------------------------------------------- sync objects
 
 template <class T> static uint32_t create_named(uint32_t name_ptr, std::function<std::shared_ptr<T>()> make) {
@@ -144,16 +131,6 @@ template <class T> static uint32_t create_named(uint32_t name_ptr, std::function
 	if (!name.empty()) exists_elsewhere = !add_named(name, obj);
 	set_last_error(exists_elsewhere ? ERROR_ALREADY_EXISTS : ERROR_SUCCESS);
 	return handle_new(obj);
-}
-
-HLE_API("kernel32", CreateEventA, 4) {
-	const bool manual = A(1), initial = A(2);
-	return create_named<Event>(A(3), [&] {
-		auto e = std::make_shared<Event>();
-		e->manual = manual;
-		e->state = initial;
-		return e;
-	});
 }
 
 HLE_API("kernel32", SetEvent, 1) {
@@ -196,36 +173,6 @@ HLE_API("kernel32", ReleaseMutex, 1) {
 	return 1;
 }
 
-HLE_API("kernel32", CreateSemaphoreA, 4) {
-	const int32_t initial = static_cast<int32_t>(A(1)), max = static_cast<int32_t>(A(2));
-	return create_named<Semaphore>(A(3), [&] {
-		auto s = std::make_shared<Semaphore>();
-		s->count = initial;
-		s->max = max;
-		return s;
-	});
-}
-
-HLE_API("kernel32", ReleaseSemaphore, 3) {
-	auto s = handle_as<Semaphore>(A(0));
-	if (!s) return 0;
-	std::lock_guard lk(dispatcher_lock());
-	wrnz32(A(2), static_cast<uint32_t>(s->count));
-	if (s->count + static_cast<int32_t>(A(1)) > s->max) return 0;
-	s->count += static_cast<int32_t>(A(1));
-	dispatcher_notify();
-	return 1;
-}
-
-HLE_API("kernel32", WaitForSingleObject, 2) {
-	auto o = handle_get(A(0));
-	if (!o) {
-		set_last_error(ERROR_INVALID_HANDLE);
-		return WAIT_FAILED;
-	}
-	return wait_for({o}, false, A(1));
-}
-
 HLE_API("kernel32", WaitForMultipleObjects, 4) {
 	const uint32_t n = A(0), arr = A(1);
 	std::vector<std::shared_ptr<KObject>> objs;
@@ -255,57 +202,4 @@ HLE_API("kernel32", CloseHandle, 1) {
 	return 1;
 }
 
-// ---------------------------------------------------------------- threads
-
-namespace {
-constexpr uint32_t CREATE_SUSPENDED = 0x4;
-}
-
-HLE_API("kernel32", CreateThread, 6) {
-	const uint32_t stack = A(1) ? A(1) : 0x100000, start = A(2), param = A(3), flags = A(4), tid_out = A(5);
-	auto obj = std::make_shared<ThreadObj>();
-	obj->suspend_count = (flags & CREATE_SUSPENDED) ? 1 : 0;
-	auto tid = std::make_shared<std::promise<uint32_t>>();
-	std::future<uint32_t> tid_ready = tid->get_future();
-	start_host_thread(host_stack_for(stack), [obj, stack, start, param, tid] {
-		rc::GuestThread* t = rc::attach_thread(stack, "guest thread");
-		obj->tid = t->id;
-		tid->set_value(t->id);
-		{
-			std::unique_lock lk(dispatcher_lock());
-			while (obj->suspend_count > 0) dispatcher_wait(lk);
-		}
-		uint32_t code = 0;
-		RC_DEBUG("thread %u starting at %08x(%08x)", t->id, start, param);
-		try {
-			code = rc::guest_call(start, {param});
-		} catch (const rc::ThreadExit& e) {
-			code = e.code;
-		}
-		RC_DEBUG("thread %u exited with %u", t->id, code);
-		{
-			std::lock_guard lk(dispatcher_lock());
-			obj->exited = true;
-			obj->exit_code = code;
-			dispatcher_notify();
-		}
-		rc::detach_thread();
-	});
-	wrnz32(tid_out, tid_ready.get());
-	return handle_new(obj);
-}
-
-HLE_API("kernel32", ExitThread, 1) { throw rc::ThreadExit{A(0)}; }
-
-HLE_API("kernel32", ResumeThread, 1) {
-	auto t = handle_as<ThreadObj>(A(0));
-	if (!t) return 0xFFFFFFFF;
-	std::lock_guard lk(dispatcher_lock());
-	const int32_t prev = t->suspend_count;
-	if (t->suspend_count > 0) --t->suspend_count;
-	dispatcher_notify();
-	return static_cast<uint32_t>(prev);
-}
-
-HLE_API("kernel32", SetThreadPriority, 2) { return 1; }
 } // namespace hle

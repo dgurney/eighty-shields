@@ -669,9 +669,9 @@ class Overrides(unittest.TestCase):
 
     def test_shared_with_unreachable(self):
         # call HELPER; ret: OTHER, which only the metadata knows, jumps into
-        # the middle of HELPER (nop; ret), as Steam's sin falls into the body
-        # that _CIsin calls, which nothing calls. Once something calls OTHER,
-        # its copy of the code runs.
+        # the middle of HELPER (nop; ret), as a C runtime function falls into
+        # the body of an entry that nothing calls. Once something calls
+        # OTHER, its copy of the code runs.
         code = {TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\x90\xc3", OTHER: jmp(OTHER, HELPER + 1)}
         prog = Program(image(code), metadata(functions=[{"entry": f"{OTHER:x}"}]))
         self.assertNotIn("void ut_helper(rc::Cpu& c) {", emitted(prog, override(HELPER)))
@@ -682,7 +682,7 @@ class Overrides(unittest.TestCase):
     def test_shared_with_stray_pointer(self):
         # call HELPER; ret, and a dword of data that points into the middle
         # of HELPER (nop; ret), which the scan for code pointers takes for an
-        # entry, as GOG's 0x004c002c in City_can_build_improvement: shared,
+        # entry, as 0x004c002c in City_can_build_improvement: shared,
         # unless the override says it is a stray; a stray that the scan does
         # not take from its code is refused.
         code = {TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\x90\xc3", DATA + 0x20: struct.pack("<I", HELPER + 1)}
@@ -703,7 +703,7 @@ class Overrides(unittest.TestCase):
 
     def test_shared_past_noreturn(self):
         # call HELPER; call OTHER; ret, and HELPER: call MID; nop, which falls
-        # into OTHER (nop; ret): shared, unless MID never returns, as GOG's
+        # into OTHER (nop; ret): shared, unless MID never returns, as
         # arena_alloc calls exit before the next function.
         prog = Program(image({TEXT: call(TEXT, HELPER) + call(TEXT + 5, OTHER) + b"\xc3",
                               HELPER: call(HELPER, MID) + b"\x90" * (OTHER - HELPER - 5), OTHER: b"\x90\xc3",
@@ -758,48 +758,53 @@ def with_levels(text: str) -> str:
 
 
 class OverridesList(unittest.TestCase):
-    def load(self, text: str, release: str = "steam", levels: bool = True) -> dict[int, Override]:
+    def load(self, text: str, levels: bool = True) -> dict[int, Override]:
         with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as f:
             f.write(with_levels(text) if levels else text)
         try:
-            return load_overrides(f.name, release)
+            return load_overrides(f.name)
         finally:
             os.unlink(f.name)
 
-    def test_per_release(self):
-        text = '[strlen]\nsteam = 0x401000\ngog = 0x402000\nargs = ["string"]\n[inlined]\nsteam = 0x403000\n'
+    def test_load(self):
+        text = '[strlen]\naddress = 0x401000\nargs = ["string"]\n[other]\naddress = 0x403000\n'
         self.assertEqual(self.load(text), {0x401000: Override("strlen", 0x401000, ("string",), "eax", level="faithful"),
-                                           0x403000: Override("inlined", 0x403000, (), "eax",
-                                                                      level="faithful")})
-        self.assertEqual(list(self.load(text, "gog")), [0x402000])
+                                           0x403000: Override("other", 0x403000, (), "eax", level="faithful")})
+
+    def test_address(self):
+        for text, error in [("[f]\n", r"\[f\] has address = None, not an address"),
+                            ("[f]\naddress = 0\n", r"\[f\] has address = 0, not an address"),
+                            ("[f]\naddress = 0x100000000\n", "address = 4294967296, not an address"),
+                            ("[f]\naddress = true\n", r"\[f\] has address = True, not an address"),
+                            ('[f]\naddress = "a"\n', r"\[f\] has address = 'a', not an address")]:
+            with self.subTest(text), self.assertRaisesRegex(RecompileError, error):
+                self.load(text)
 
     def test_frame(self):
-        self.assertTrue(self.load("[f]\nsteam = 0x401000\nframe = true\n")[0x401000].frame)
+        self.assertTrue(self.load("[f]\naddress = 0x401000\nframe = true\n")[0x401000].frame)
         with self.assertRaisesRegex(RecompileError, "frame = 1, not true or false"):
-            self.load("[f]\nsteam = 0x401000\nframe = 1\n")
+            self.load("[f]\naddress = 0x401000\nframe = 1\n")
 
     def test_keeps(self):
-        text = ('[f]\nsteam = 0x401000\ngog = 0x402000\nkeeps.frame = [[-4, 4]]\nkeeps.registers = ["ch"]\n'
-                'keeps.gog = { frame = [[-8, 2]] }\n')
-        steam, gog = self.load(text)[0x401000], self.load(text, "gog")[0x402000]
-        self.assertEqual((steam.keeps_frame, steam.keeps_registers), (((-4, 4),), ("ch",)))
-        self.assertEqual((gog.keeps_frame, gog.keeps_registers), (((-8, 2),), ()))
-        for keeps, error in [("{ frame = [[-4, 0]] }", "not a list of"),
+        text = '[f]\naddress = 0x401000\nkeeps.frame = [[-4, 4]]\nkeeps.registers = ["ch"]\n'
+        ov = self.load(text)[0x401000]
+        self.assertEqual((ov.keeps_frame, ov.keeps_registers), (((-4, 4),), ("ch",)))
+        for keeps, error in [("{ frame = [[-4, 0]] }", "keeps frame = .*, not a list of"),
                              ("{ frame = [[-4]] }", "not a list of"),
-                             ('{ registers = ["eax"] }', "not parts of ecx and edx"),
+                             ('{ registers = ["eax"] }', "keeps registers = .*, not parts of ecx and edx"),
                              ('{ registers = ["cx[0:3]"] }', "not parts of ecx and edx"),
                              ("{ stack = [] }", "not a table of frame and registers"),
-                             ("{ gog = { steam = {} } }", "keeps.gog = .* not a table")]:
+                             ("[]", "not a table of frame and registers")]:
             with self.subTest(keeps), self.assertRaisesRegex(RecompileError, error):
-                self.load(f"[f]\nsteam = 0x401000\nkeeps = {keeps}\n")
+                self.load(f"[f]\naddress = 0x401000\nkeeps = {keeps}\n")
         with self.assertRaisesRegex(RecompileError, "frame = true keeps all of it"):
-            self.load("[f]\nsteam = 0x401000\nframe = true\nkeeps = { frame = [[-4, 4]] }\n")
-        # The shared table is checked where a release has its own, and is
-        # refused where both have.
-        with self.assertRaisesRegex(RecompileError, "keeps frame"):
-            self.load("[f]\nsteam = 0x401000\nkeeps = { frame = [[-4, 0]], steam = {} }\n")
-        with self.assertRaisesRegex(RecompileError, "leave its shared ones unused"):
-            self.load("[f]\nsteam = 0x401000\nkeeps = { frame = [[-4, 4]], steam = {}, gog = {} }\n")
+            self.load("[f]\naddress = 0x401000\nframe = true\nkeeps = { frame = [[-4, 4]] }\n")
+
+    def test_stray(self):
+        self.assertEqual(self.load("[f]\naddress = 0x401000\nstray = [0x401004]\n")[0x401000].strays, (0x401004,))
+        for stray in ("{ a = [0x401004] }", "[true]", '["a"]'):
+            with self.subTest(stray), self.assertRaisesRegex(RecompileError, "not a list of addresses"):
+                self.load(f"[f]\naddress = 0x401000\nstray = {stray}\n")
 
     def test_check_keeps(self):
         from .gen_overrides import check_keeps
@@ -814,124 +819,106 @@ class OverridesList(unittest.TestCase):
         self.assertEqual(registers.part_bits(0o5), 0xFFFF00FF)
 
     def test_precision(self):
-        self.assertEqual(self.load("[f]\nsteam = 0x401000\n")[0x401000].precision, (53,))
-        self.assertEqual(self.load("[f]\nsteam = 0x401000\nreturns = \"st0\"\nprecision = [24, 64]\n")[0x401000],
+        self.assertEqual(self.load("[f]\naddress = 0x401000\n")[0x401000].precision, (53,))
+        self.assertEqual(self.load("[f]\naddress = 0x401000\nreturns = \"st0\"\nprecision = [24, 64]\n")[0x401000],
                          Override("f", 0x401000, (), "st0", precision=(24, 64), level="faithful"))
 
     def test_recompiled(self):
-        self.assertEqual(self.load("[_getptd]\nsteam = 0x401000\nrecompiled = true\n"),
+        self.assertEqual(self.load("[_getptd]\naddress = 0x401000\nrecompiled = true\n"),
                          {0x401000: Override("_getptd", 0x401000, (), "eax", True)})
-        self.assertTrue(self.load("[exit]\nsteam = 0x401000\nrecompiled = true\nnoreturn = true\n")[0x401000]
+        self.assertTrue(self.load("[exit]\naddress = 0x401000\nrecompiled = true\nnoreturn = true\n")[0x401000]
                         .noreturn)
         # A hand-written one too.
-        self.assertTrue(self.load("[exit]\nsteam = 0x401000\nnoreturn = true\n")[0x401000].noreturn)
+        self.assertTrue(self.load("[exit]\naddress = 0x401000\nnoreturn = true\n")[0x401000].noreturn)
 
     def test_dedicated(self):
         # An override that a dedicated test of the tester's covers.
-        self.assertEqual(self.load('[f]\nsteam = 0x401000\ntest = "dcl"\nframe = true\n')[0x401000],
+        self.assertEqual(self.load('[f]\naddress = 0x401000\ntest = "dcl"\nframe = true\n')[0x401000],
                          Override("f", 0x401000, (), "eax", frame=True, test="dcl", level="faithful"))
 
     def test_level(self):
         # Every hand-written function has one; a recompiled one has none.
-        self.assertEqual(self.load('[f]\nsteam = 0x401000\nlevel = "native"\n', levels=False)[0x401000].level,
+        self.assertEqual(self.load('[f]\naddress = 0x401000\nlevel = "native"\n', levels=False)[0x401000].level,
                          "native")
-        self.assertEqual(self.load("[f]\nsteam = 0x401000\nrecompiled = true\n", levels=False)[0x401000].level, "")
-        for text, error in [("[f]\nsteam = 1\n", r"\[f\] has no level, not one of faithful, readable, native"),
-                            ('[f]\nsteam = 1\nlevel = "done"\n', "level = 'done', not one of faithful"),
-                            ('[f]\nsteam = 1\ntest = "dcl"\n', "has no level"),
-                            ('[f]\nsteam = 1\nrecompiled = true\nlevel = "faithful"\n', "unknown keys level")]:
+        self.assertEqual(self.load("[f]\naddress = 0x401000\nrecompiled = true\n", levels=False)[0x401000].level, "")
+        for text, error in [("[f]\naddress = 1\n", r"\[f\] has no level, not one of faithful, readable, native"),
+                            ('[f]\naddress = 1\nlevel = "done"\n', "level = 'done', not one of faithful"),
+                            ('[f]\naddress = 1\ntest = "dcl"\n', "has no level"),
+                            ('[f]\naddress = 1\nrecompiled = true\nlevel = "faithful"\n', "unknown keys level")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.load(text, levels=False)
 
     def test_errors(self):
-        for text, error in [("[00401000]\nsteam = 1\n", "not a C identifier"),
-                            ("[f]\nsteam = 1\nsize = 4\n", "unknown keys size"),
-                            ("[f]\nsteam = 1\nreturns = \"st1\"\n", "returns 'st1'"),
-                            ("[f]\nsteam = 1\nprecision = [32]\n", r"precision = \[32\], not a list"),
-                            ("[f]\nsteam = 1\nprecision = []\n", r"precision = \[\], not a list"),
-                            ("[f]\nsteam = 1\nprecision = [24, 24]\n", "not a list of distinct"),
-                            ("[f]\nsteam = 1\nrecompiled = 1\n", "recompiled = 1, not true or false"),
-                            ("[f]\nsteam = 1\nrecompiled = true\nargs = []\n", "unknown keys args"),
-                            ("[f]\nsteam = 1\ntest = \"dcl\"\nnoreturn = true\n", "unknown keys noreturn"),
-                            ("[f]\nsteam = 1\nrecompiled = true\nnoreturn = 1\n", "noreturn = 1, not true"),
-                            ('[f]\nsteam = 1\ntest = "x"\n', "test = 'x', not one of dcl"),
-                            ('[f]\nsteam = 1\ntest = "dcl"\nargs = []\n', "unknown keys args"),
-                            ('[f]\nsteam = 1\ndropped = true\nargs = []\n', "unknown keys args"),
-                            ('[f]\nsteam = 1\ndropped = 1\n', "has dropped = 1, not true or false"),
-                            ("[f]\nsteam = 1\n[g]\nsteam = 1\n", r"\[g\] and \[f\] are both 00000001")]:
+        for text, error in [("[00401000]\naddress = 1\n", "not a C identifier"),
+                            ("[f]\naddress = 1\nsize = 4\n", "unknown keys size"),
+                            ("[f]\naddress = 1\nreturns = \"st1\"\n", "returns 'st1'"),
+                            ("[f]\naddress = 1\nprecision = [32]\n", r"precision = \[32\], not a list"),
+                            ("[f]\naddress = 1\nprecision = []\n", r"precision = \[\], not a list"),
+                            ("[f]\naddress = 1\nprecision = [24, 24]\n", "not a list of distinct"),
+                            ("[f]\naddress = 1\nrecompiled = 1\n", "recompiled = 1, not true or false"),
+                            ("[f]\naddress = 1\nrecompiled = true\nargs = []\n", "unknown keys args"),
+                            ("[f]\naddress = 1\ntest = \"dcl\"\nnoreturn = true\n", "unknown keys noreturn"),
+                            ("[f]\naddress = 1\nrecompiled = true\nnoreturn = 1\n", "noreturn = 1, not true"),
+                            ('[f]\naddress = 1\ntest = "x"\n', "test = 'x', not one of dcl"),
+                            ('[f]\naddress = 1\ntest = "dcl"\nargs = []\n', "unknown keys args"),
+                            ('[f]\naddress = 1\ndropped = true\nargs = []\n', "unknown keys args"),
+                            ('[f]\naddress = 1\ndropped = 1\n', "has dropped = 1, not true or false"),
+                            ("[f]\naddress = 1\n[g]\naddress = 1\n", r"\[g\] and \[f\] are both 00000001")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.load(text)
 
     # Addresses in the data page of image(), for names().
-    GLOBALS = (f'[globals]\nmode = {{ steam = {DATA + 0x10:#x}, gog = {DATA + 0x20:#x} }}\n'
-               f'steam_only = {{ steam = {DATA + 0x30:#x}, size = 0x40 }}\n')
+    GLOBALS = (f'[globals]\nmode = {{ address = {DATA + 0x10:#x} }}\n'
+               f'table = {{ address = {DATA + 0x30:#x}, size = 0x40 }}\n')
     IMPORTS = '[imports]\nkernel32 = ["TlsGetValue"]\n"USER32.dll" = ["MessageBoxA"]\n'
     NAMED_IMPORTS = [Import("KERNEL32.dll", "TlsGetValue", DATA + 0x800), Import("KERNEL32.dll", "TlsSetValue",
                                                                                  DATA + 0x804),
                      Import("USER32.dll", "MessageBoxA", DATA + 0x900)]
 
-    def names(self, text: str, release: str, imports: list[Import] = NAMED_IMPORTS) -> Names:
+    def names(self, text: str, imports: list[Import] = NAMED_IMPORTS) -> Names:
         img = image({})
         img.imports = imports
         with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as f:
             f.write(text)
         try:
-            return load_names(f.name, release, img)
+            return load_names(f.name, img)
         finally:
             os.unlink(f.name)
 
     def test_globals_set(self):
         # The tester sets a function's globals; the tables are not functions.
-        text = self.GLOBALS + self.IMPORTS + '[f]\nsteam = 0x401000\nglobals = { mode = "int32" }\n'
+        text = self.GLOBALS + self.IMPORTS + '[f]\naddress = 0x401000\nglobals = { mode = "int32" }\n'
         self.assertEqual(self.load(text), {0x401000: Override("f", 0x401000, (), "eax", False,
                                                               (("mode", "int32"),), level="faithful")})
-        self.assertEqual(self.load('[f]\nsteam = 0x401000\nthread = { 0x18 = "pointer-or-null" }\n'),
+        self.assertEqual(self.load('[f]\naddress = 0x401000\nthread = { 0x18 = "pointer-or-null" }\n'),
                          {0x401000: Override("f", 0x401000, (), "eax", thread=((0x18, "pointer-or-null"),),
                                              level="faithful")})
         # A dword in a global, after the global.
-        text2 = self.GLOBALS + '[f]\nsteam = 0x401000\nglobals = { steam_only = "int32", "steam_only+0x3c" = "pointer" }\n'
-        self.assertEqual(self.load(text2)[0x401000].globals, (("steam_only", "int32"), ("steam_only+0x3c", "pointer")))
-        for field_, error in [("steam_only+0x3d", "past the end of steam_only"), ("mode+4", "past the end of mode"),
-                              ("steam_only+x", "not a global or <global>\\+<offset>"),
+        text2 = self.GLOBALS + '[f]\naddress = 0x401000\nglobals = { table = "int32", "table+0x3c" = "pointer" }\n'
+        self.assertEqual(self.load(text2)[0x401000].globals, (("table", "int32"), ("table+0x3c", "pointer")))
+        for field_, error in [("table+0x3d", "past the end of table"), ("mode+4", "past the end of mode"),
+                              ("table+x", "not a global or <global>\\+<offset>"),
                               ("other+4", "which \\[globals\\] does not list")]:
             with self.subTest(field_), self.assertRaisesRegex(RecompileError, error):
-                self.load(self.GLOBALS + f'[f]\nsteam = 0x401000\nglobals = {{ "{field_}" = "int32" }}\n')
-        # A function GOG lacks may set a global GOG lacks.
-        self.assertEqual(self.load(text + '[g]\nsteam = 0x402000\nglobals = { steam_only = "int32" }\n', "gog"),
-                         {})
+                self.load(self.GLOBALS + f'[f]\naddress = 0x401000\nglobals = {{ "{field_}" = "int32" }}\n')
 
-    def test_names_per_release(self):
+    def test_names(self):
         imports = {"TlsGetValue": ("KERNEL32.dll", DATA + 0x800), "MessageBoxA": ("USER32.dll", DATA + 0x900)}
-        self.assertEqual(self.names(self.GLOBALS + self.IMPORTS, "steam"),
-                         Names({"mode": DATA + 0x10, "steam_only": DATA + 0x30}, imports, {"steam_only": 0x40}))
-        # GOG has no address for steam_only.
-        self.assertEqual(self.names(self.GLOBALS + self.IMPORTS, "gog"), Names({"mode": DATA + 0x20}, imports))
-
-    def test_imports_per_release(self):
-        # [imports.<release>] lists imports only that release has: the other
-        # release leaves them out, but still checks them.
-        text = self.IMPORTS + '[imports.gog]\nkernel32 = ["TlsSetValue"]\n'
-        steam = self.names(text, "steam", self.NAMED_IMPORTS[:1] + self.NAMED_IMPORTS[2:])
-        self.assertNotIn("TlsSetValue", steam.imports)
-        self.assertEqual(self.names(text, "gog").imports["TlsSetValue"], ("KERNEL32.dll", DATA + 0x804))
-        for bad, error in [('[imports]\ngog = ["TlsSetValue"]\n', r"\[imports.gog\] is not a table"),
-                           ('[imports.gog]\nkernel32 = ["Tls-SetValue"]\n', "import kernel32!Tls-SetValue is not")]:
-            with self.subTest(bad), self.assertRaisesRegex(RecompileError, error):
-                self.names(bad, "steam")
+        self.assertEqual(self.names(self.GLOBALS + self.IMPORTS),
+                         Names({"mode": DATA + 0x10, "table": DATA + 0x30}, imports, {"table": 0x40}))
 
     def test_names_refused(self):
-        # An import the release lacks, which both releases import, is a
-        # mistake; so is a global outside the image's data.
+        # An import that the image lacks is a mistake; so is a global outside
+        # the image's data.
         for text, imports, error in [
-                (self.IMPORTS, self.NAMED_IMPORTS[:1], "import user32!MessageBoxA is not in the steam release's"),
+                (self.IMPORTS, self.NAMED_IMPORTS[:1], "import user32!MessageBoxA is not in the image's import table"),
                 ('[imports]\nuser32 = ["TlsGetValue"]\n', self.NAMED_IMPORTS, "import user32!TlsGetValue is not"),
-                (f'[globals]\ncode = {{ steam = {TEXT:#x} }}\n', [],
-                 f"global code at {TEXT:08x} \\(steam\\) is not data"),
-                (f'[globals]\nfar = {{ steam = {DATA + 0x1000:#x} }}\n', [], "global far .* is not data"),
-                (f'[globals]\nlong = {{ steam = {DATA + 0xff0:#x}, size = 0x20 }}\n', [],
+                (f'[globals]\ncode = {{ address = {TEXT:#x} }}\n', [], f"global code at {TEXT:08x} is not data"),
+                (f'[globals]\nfar = {{ address = {DATA + 0x1000:#x} }}\n', [], "global far .* is not data"),
+                (f'[globals]\nlong = {{ address = {DATA + 0xff0:#x}, size = 0x20 }}\n', [],
                  "global long .* is not data")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
-                self.names(text, "steam", imports)
+                self.names(text, imports)
 
     def test_header(self):
         text = names_header(Names({"mode": 0x9d24e4}, {"TlsGetValue": ("KERNEL32.dll", 0x682108)},
@@ -945,30 +932,31 @@ class OverridesList(unittest.TestCase):
         for text, error in [("globals = 1\n", r"\[globals\] is not a table"),
                             ("imports = []\n", r"\[imports\] is not a table"),
                             ("[globals]\nmode = 0x9d24e4\n", "global mode is not a C identifier with a table"),
-                            ("[globals]\nmode = { steam = 1, xbox = 2 }\n", "global mode has unknown keys xbox"),
-                            ("[globals]\nmode = { steam = -1 }\n", "global mode has steam = -1, not an address"),
-                            ("[globals]\nmode = { steam = 0 }\n", "global mode has steam = 0, not an address"),
-                            ("[globals]\nmode = { gog = 0x100000000 }\n", "has gog = 4294967296, not an address"),
-                            ("[globals]\nmode = { steam = true }\n", "global mode has steam = True, not an address"),
-                            ("[globals]\nmode = { steam = 1, size = 0 }\n", "global mode has size = 0, not a size"),
-                            ('[globals]\nmode = { steam = "a" }\n', "global mode has steam = 'a', not an address"),
-                            ("[globals]\n\"a-b\" = { steam = 1 }\n", "global a-b is not a C identifier"),
+                            ("[globals]\nmode = { address = 1, xbox = 2 }\n", "global mode has unknown keys xbox"),
+                            ("[globals]\nmode = { size = 4 }\n", "global mode has no address"),
+                            ("[globals]\nmode = { address = -1 }\n", "global mode has address = -1, not an address"),
+                            ("[globals]\nmode = { address = 0 }\n", "global mode has address = 0, not an address"),
+                            ("[globals]\nmode = { address = 0x100000000 }\n",
+                             "has address = 4294967296, not an address"),
+                            ("[globals]\nmode = { address = true }\n",
+                             "global mode has address = True, not an address"),
+                            ("[globals]\nmode = { address = 1, size = 0 }\n", "global mode has size = 0, not a size"),
+                            ('[globals]\nmode = { address = "a" }\n',
+                             "global mode has address = 'a', not an address"),
+                            ("[globals]\n\"a-b\" = { address = 1 }\n", "global a-b is not a C identifier"),
                             ('[imports]\nkernel32 = "TlsGetValue"\n', "imports from kernel32 are not a list"),
                             ('[imports]\nkernel32 = ["Tls-GetValue"]\n', "import kernel32!Tls-GetValue is not a C"),
                             ('[imports]\nkernel32 = ["Sleep"]\nuser32 = ["Sleep"]\n', "import Sleep is listed twice"),
-                            ('[f]\nsteam = 1\nglobals = { mode = "int32" }\n',
+                            ('[f]\naddress = 1\nglobals = { mode = "int32" }\n',
                              r"\[f\] sets global mode, which \[globals\] does not list"),
-                            (self.GLOBALS + '[f]\nsteam = 1\nglobals = ["mode"]\n', "not a table of kinds"),
-                            (self.GLOBALS + '[f]\nsteam = 1\nglobals = { mode = 1 }\n', "not a table of kinds"),
-                            (self.GLOBALS + '[f]\ngog = 1\nglobals = { steam_only = "int32" }\n',
-                             r"\[f\] sets global steam_only, which has no gog address"),
-                            ('[f]\nsteam = 1\nrecompiled = true\nglobals = {}\n', "unknown keys globals"),
-                            ('[f]\nsteam = 1\nthread = { 0x18 = 1 }\n', "has thread = .*, not a table of kinds"),
-                            ('[f]\nsteam = 1\nthread = { x = "int32" }\n', "sets thread field 'x', not a byte"),
-                            ('[f]\nsteam = 1\nrecompiled = true\nthread = {}\n', "unknown keys thread")]:
-            release = "gog" if "gog = 1" in text else "steam"
+                            (self.GLOBALS + '[f]\naddress = 1\nglobals = ["mode"]\n', "not a table of kinds"),
+                            (self.GLOBALS + '[f]\naddress = 1\nglobals = { mode = 1 }\n', "not a table of kinds"),
+                            ('[f]\naddress = 1\nrecompiled = true\nglobals = {}\n', "unknown keys globals"),
+                            ('[f]\naddress = 1\nthread = { 0x18 = 1 }\n', "has thread = .*, not a table of kinds"),
+                            ('[f]\naddress = 1\nthread = { x = "int32" }\n', "sets thread field 'x', not a byte"),
+                            ('[f]\naddress = 1\nrecompiled = true\nthread = {}\n', "unknown keys thread")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
-                self.load(text, release)
+                self.load(text)
 
 
 class Report(unittest.TestCase):
@@ -984,11 +972,11 @@ class Report(unittest.TestCase):
                               inner: call(inner, crt) + call(inner + 5, leaked) + b"\xc3",
                               callback: b"\xc3", leaked: b"\xc3", crt: b"\xc3"}), metadata())
         prog.discover()
-        areas = {"crt": {"steam": [crt, crt + 0x100]}}
-        (got,) = libraries(prog, areas | {"libraries": {"x": {"title": "X", "steam": [lib]}}}, "steam", {})
+        areas = {"crt": [crt, crt + 0x100]}
+        (got,) = libraries(prog, areas | {"libraries": {"x": {"title": "X", "addresses": [lib]}}}, {})
         self.assertEqual((got.functions, got.leaks), ({lib, inner, callback, leaked}, {leaked: {TEXT}}))
         with self.assertRaisesRegex(RecompileError, "library x has entries 00404123, which are not functions"):
-            libraries(prog, areas | {"libraries": {"x": {"title": "X", "steam": [lib + 0x23]}}}, "steam", {})
+            libraries(prog, areas | {"libraries": {"x": {"title": "X", "addresses": [lib + 0x23]}}}, {})
 
     def test_dominators(self):
         # 0 -> 1 -> 3, 0 -> 2 -> 3, 3 -> 4: 3 joins two paths.
@@ -1007,43 +995,42 @@ class Report(unittest.TestCase):
                               f: b"\xc3", slot: struct.pack("<I", v)}), metadata())
         prog.discover()
         table = {"subsystems": {"one": {"title": "One", "entries": ["f_a*"]},
-                                "two": {"title": "Two", "steam": [b]},
-                                "three": {"title": "Three", "vtables": {"steam": [[slot, 1]]}}}}
-        subs, found = subsystems(prog, table, "steam", {"f_a": a}, set())
+                                "two": {"title": "Two", "addresses": [b]},
+                                "three": {"title": "Three", "vtables": [[slot, 1]]}}}
+        subs, found = subsystems(prog, table, {"f_a": a}, set())
         self.assertEqual([(s.name, s.seeds) for s in subs], [("one", {a}), ("two", {b}), ("three", {v})])
         self.assertEqual(found, {a: "one", b: "two", e: "two", v: "three", f: "three"})
         # What is outside, as the C runtime, is no subsystem's.
-        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a}, {e, f})[1],
+        self.assertEqual(subsystems(prog, table, {"f_a": a}, {e, f})[1],
                          {a: "one", b: "two", v: "three"})
         # A seed that two subsystems list is neither's: b is a's then.
-        table["subsystems"]["one"]["steam"] = [b]
-        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a}, set())[1],
+        table["subsystems"]["one"]["addresses"] = [b]
+        self.assertEqual(subsystems(prog, table, {"f_a": a}, set())[1],
                          {a: "one", b: "one", e: "one", v: "three", f: "three"})
         # But one that a subsystem names, rather than matches by a pattern,
         # is that one's: b is two's again.
         table["subsystems"]["one"] = {"title": "One", "entries": ["f_*"]}
         table["subsystems"]["two"] = {"title": "Two", "entries": ["f_b"]}
-        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a, "f_b": b}, set())[1],
+        self.assertEqual(subsystems(prog, table, {"f_a": a, "f_b": b}, set())[1],
                          {a: "one", b: "two", e: "two", v: "three", f: "three"})
         # Or another's address, and outside it is still no subsystem's.
-        table["subsystems"]["three"]["steam"] = [b]
-        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a, "f_b": b}, set())[1],
+        table["subsystems"]["three"]["addresses"] = [b]
+        self.assertEqual(subsystems(prog, table, {"f_a": a, "f_b": b}, set())[1],
                          {a: "one", b: "two", e: "two", v: "three", f: "three"})
-        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a, "f_b": b}, {b, e})[1],
+        self.assertEqual(subsystems(prog, table, {"f_a": a, "f_b": b}, {b, e})[1],
                          {a: "one", v: "three", f: "three"})
         # One that two subsystems name is neither's.
         table["subsystems"]["three"] = {"title": "Three", "entries": ["f_b"]}
-        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a, "f_b": b}, set())[1],
+        self.assertEqual(subsystems(prog, table, {"f_a": a, "f_b": b}, set())[1],
                          {a: "one", b: "one", e: "one"})
         with self.assertRaisesRegex(RecompileError, "subsystem one's entry g_\\* is no function"):
-            subsystems(prog, {"subsystems": {"one": {"title": "One", "entries": ["g_*"]}}}, "steam", {"f_a": a},
+            subsystems(prog, {"subsystems": {"one": {"title": "One", "entries": ["g_*"]}}}, {"f_a": a},
                        set())
         with self.assertRaisesRegex(RecompileError, "subsystem one has 00404123, which is not a function"):
-            subsystems(prog, {"subsystems": {"one": {"title": "One", "steam": [TEXT + 0x123]}}}, "steam", {},
+            subsystems(prog, {"subsystems": {"one": {"title": "One", "addresses": [TEXT + 0x123]}}}, {},
                        set())
         with self.assertRaisesRegex(RecompileError, "vtable 00405200 has 00000000 in slot 0x4"):
-            subsystems(prog, {"subsystems": {"one": {"title": "One", "vtables": {"steam": [[slot, 2]]}}}},
-                       "steam", {}, set())
+            subsystems(prog, {"subsystems": {"one": {"title": "One", "vtables": [[slot, 2]]}}}, {}, set())
 
     def test_folders(self):
         with tempfile.TemporaryDirectory() as src:
@@ -1064,8 +1051,8 @@ class DroppedLibraries(unittest.TestCase):
     LIB, INNER, CRT = TEXT + 0x100, TEXT + 0x120, TEXT + 0x200
 
     def areas(self, output=()) -> dict:
-        return {"crt": {"steam": [self.CRT, self.CRT + 0x100]},
-                "libraries": {"x": {"title": "X", "issue": 1, "entries": ["lib"], "output": {"steam": list(output)}}}}
+        return {"crt": [self.CRT, self.CRT + 0x100],
+                "libraries": {"x": {"title": "X", "issue": 1, "entries": ["lib"], "output": list(output)}}}
 
     def program(self, game: bytes = b"") -> Program:
         # The game calls the library's entry, which calls a function of its
@@ -1081,10 +1068,10 @@ class DroppedLibraries(unittest.TestCase):
 
     def test_dropped(self):
         prog = self.program()
-        self.assertEqual(dropped(prog, self.areas(), "steam", self.entry()), Dropped({self.INNER}, set()))
+        self.assertEqual(dropped(prog, self.areas(), self.entry()), Dropped({self.INNER}, set()))
         # Not until every entry has dropped = true, and not without overrides.
-        self.assertEqual(dropped(prog, self.areas(), "steam", self.entry(False)), Dropped(set(), set()))
-        self.assertEqual(dropped(prog, self.areas(), "steam", {}), Dropped(set(), set()))
+        self.assertEqual(dropped(prog, self.areas(), self.entry(False)), Dropped(set(), set()))
+        self.assertEqual(dropped(prog, self.areas(), {}), Dropped(set(), set()))
         with tempfile.TemporaryDirectory() as out:
             emit_module(prog, "ut", out, self.entry(), dropped={self.INNER})
             code = ""
@@ -1101,13 +1088,13 @@ class DroppedLibraries(unittest.TestCase):
         # address of one of its functions, keeps it.
         prog = self.program(call(TEXT + 5, self.INNER))
         with self.assertRaisesRegex(RecompileError, f"{TEXT:08x}, outside it, calls its {self.INNER:08x}"):
-            dropped(prog, self.areas(), "steam", self.entry())
+            dropped(prog, self.areas(), self.entry())
         prog = self.program(b"\x68" + struct.pack("<I", self.INNER) + b"\x58")
         with self.assertRaisesRegex(RecompileError, f"{TEXT:08x}, outside it, takes the address of its "
                                                     f"{self.INNER:08x}"):
-            dropped(prog, self.areas(), "steam", self.entry())
+            dropped(prog, self.areas(), self.entry())
         with self.assertRaisesRegex(RecompileError, r"\[crt\] has dropped = true, but it is the entry of no "):
-            dropped(prog, self.areas(), "steam",
+            dropped(prog, self.areas(),
                     self.entry() | {self.CRT: Override("crt", self.CRT, (), "eax", level="readable", dropped=True)})
 
     def test_code(self):
@@ -1120,8 +1107,8 @@ class DroppedLibraries(unittest.TestCase):
                        metadata(functions=[{"entry": f"{dead:x}"}]))
         prog.discover()
         areas = self.areas()
-        areas["libraries"]["x"] |= {"code": {"steam": [[self.LIB, self.CRT]]}, "unreachable": {"steam": [self.INNER]}}
-        self.assertEqual(dropped(prog, areas, "steam", self.entry()), Dropped({dead}, {self.INNER}))
+        areas["libraries"]["x"] |= {"code": [[self.LIB, self.CRT]], "unreachable": [self.INNER]}
+        self.assertEqual(dropped(prog, areas, self.entry()), Dropped({dead}, {self.INNER}))
         with tempfile.TemporaryDirectory() as out:
             emit_module(prog, "ut", out, self.entry(), dropped={dead}, traps={self.INNER})
             code = ""
@@ -1132,19 +1119,19 @@ class DroppedLibraries(unittest.TestCase):
         self.assertIn(f"rc::trap(c, 0x{self.INNER:08x}u, \"an entry of a dropped library", code)
         self.assertNotIn(f"ut_{dead:08x}", code)
         with self.assertRaisesRegex(RecompileError, r"\[lib\] is hand-written, but .* as an entry nothing reaches"):
-            areas["libraries"]["x"]["unreachable"]["steam"].append(self.LIB)
-            dropped(prog, areas, "steam", self.entry())
-        areas["libraries"]["x"]["unreachable"]["steam"] = [self.INNER]
-        areas["libraries"]["x"]["code"]["steam"] = [[self.INNER, self.CRT]]
+            areas["libraries"]["x"]["unreachable"].append(self.LIB)
+            dropped(prog, areas, self.entry())
+        areas["libraries"]["x"]["unreachable"] = [self.INNER]
+        areas["libraries"]["x"]["code"] = [[self.INNER, self.CRT]]
         with self.assertRaisesRegex(RecompileError, f"library x has entries {self.LIB:08x} outside its code"):
-            dropped(prog, areas, "steam", self.entry())
+            dropped(prog, areas, self.entry())
 
     def test_unhashed(self):
-        self.assertEqual(unhashed(self.areas([[0x500010, 4], [0x500000, 8]]), "steam"),
+        self.assertEqual(unhashed(self.areas([[0x500010, 4], [0x500000, 8]])),
                          [(0x500000, 8), (0x500010, 4)])
-        self.assertEqual(unhashed(self.areas(), "gog"), [])
+        self.assertEqual(unhashed(self.areas()), [])
         with self.assertRaisesRegex(RecompileError, r"library x has output \[5242880\], not"):
-            unhashed(self.areas([[0x500000]]), "steam")
+            unhashed(self.areas([[0x500000]]))
 
 
 class TesterOverrides(unittest.TestCase):
@@ -1876,20 +1863,16 @@ class RealValues(unittest.TestCase):
         from . import harness, ranges
 
         rec = ranges.Record(ranges.merge([self.session(1, 5, 0)]))
-        ranges._records["test"] = rec
-        try:
-            game = harness.game_place(0x500000)
-            st = harness.State(0, [0] * 8, 0)
-            st.write(game + 8, struct.pack("<ii", 3, 9))
-            kind = type("Kind", (), {"base": "pointer", "text": "pointer:4"})()
-            found = ranges.check(st, "test", "f", ["ecx"], [("ecx", kind)], [0], 0, False)
-            self.assertEqual({i for i, _, _ in found}, {"ecx pointer:4", "game|turn[]"})
-            # A value the generator marks as reached passes.
-            ranges.reached(st, game + 12, "the game's own")
-            ranges.reached(st, "ecx", "the game's own")
-            self.assertEqual(ranges.check(st, "test", "f", ["ecx"], [("ecx", kind)], [0], 0, False), [])
-        finally:
-            del ranges._records["test"]
+        game = harness.game_place(0x500000)
+        st = harness.State(0, [0] * 8, 0)
+        st.write(game + 8, struct.pack("<ii", 3, 9))
+        kind = type("Kind", (), {"base": "pointer", "text": "pointer:4"})()
+        found = ranges.check(st, rec, "f", ["ecx"], [("ecx", kind)], [0], 0, False)
+        self.assertEqual({i for i, _, _ in found}, {"ecx pointer:4", "game|turn[]"})
+        # A value the generator marks as reached passes.
+        ranges.reached(st, game + 12, "the game's own")
+        ranges.reached(st, "ecx", "the game's own")
+        self.assertEqual(ranges.check(st, rec, "f", ["ecx"], [("ecx", kind)], [0], 0, False), [])
 
     def test_limits(self):
         from . import harness, ranges
@@ -1911,25 +1894,24 @@ class RealValues(unittest.TestCase):
     def test_limits_name_recorded_fields(self):
         from . import ranges
 
-        # Every limit is of a field that both releases' records have, or of
-        # an input they record: a global's of some function, an argument's
-        # of its function.
-        for release in ("steam", "gog"):
-            rec = ranges.record(release)
-            if rec is None:
+        # Every limit is of a field that the record has, or of an input it
+        # records: a global's of some function, an argument's of its
+        # function.
+        rec = ranges.record()
+        if rec is None:
+            self.skipTest("no record")
+        for key in ranges.limits():
+            if key.startswith(("kind:", "input:")):
                 continue
-            for key in ranges.limits():
-                if key.startswith(("kind:", "input:")):
-                    continue
-                if key.startswith("g:"):
-                    self.assertTrue(any(key in f["inputs"] for f in rec.functions.values()), f"{release}: {key}")
-                    continue
-                if "|" not in key:
-                    fn, _, where = key.partition(":")
-                    self.assertIn(where, rec.functions.get(fn, {}).get("inputs", {}), f"{release}: {key}")
-                    continue
-                base, _, field = key.partition("|")
-                self.assertIn(field, rec.bases.get(base, {}).get("fields", {}), f"{release}: {key}")
+            if key.startswith("g:"):
+                self.assertTrue(any(key in f["inputs"] for f in rec.functions.values()), key)
+                continue
+            if "|" not in key:
+                fn, _, where = key.partition(":")
+                self.assertIn(where, rec.functions.get(fn, {}).get("inputs", {}), key)
+                continue
+            base, _, field = key.partition("|")
+            self.assertIn(field, rec.bases.get(base, {}).get("fields", {}), key)
 
 
 class Answers(unittest.TestCase):

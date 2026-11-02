@@ -1,5 +1,5 @@
 // The scenario's flavours, its FLAV section (docs/re/bic.md, "FLAV"): the
-// FLAV object's write, the same code in both releases. The writer writes
+// FLAV object's write. The writer writes
 // the section's tag, and the object the rest: no record's length, so not
 // RecordWriter's shape. The object's reset and readers stay recompiled.
 //

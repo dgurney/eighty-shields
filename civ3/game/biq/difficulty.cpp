@@ -1,6 +1,6 @@
 // The scenario's DIFF records (docs/re/bic.md, "The other sections"): their
-// reader (civ3/include/civ3/game/biq/reader.h) and write (writer.h), the
-// same code in both releases. The section's reader is in civ3/game/biq/sections.cpp.
+// reader (civ3/include/civ3/game/biq/reader.h) and write (writer.h). The
+// section's reader is in civ3/game/biq/sections.cpp.
 
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/biq/reader.h"

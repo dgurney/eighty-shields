@@ -9,7 +9,7 @@
 // game's, which read and write files through the C runtime on the same stack.
 // The library's other functions are only called from inside it; they are
 // not overrides, and follow the original's code register by register (their
-// recompiled copies stay, unused). The code is the same in both releases.
+// recompiled copies stay, unused).
 
 #include "civ3/dcl/dcl.h"
 #include "civ3/override.h"

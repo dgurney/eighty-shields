@@ -8,10 +8,10 @@
 // finder's buffer, which is where the original's frame has it, below the
 // entry esp, with the calls below it.
 //
-// Both releases' code is the same but for the folders of Civilization III
-// and Play the World (docs/re/gog.md, 3.1), where GOG's exe reads the
-// registry that its installer writes: the platform's install root stands for
-// it, as the HLE's answer to the registry does (hle/src/services.cpp).
+// The folders of Civilization III and Play the World (docs/re/exe-os.md, 3.1)
+// are where the exe reads the registry that its installer writes: the
+// platform's install root stands for it, as the HLE's answer to the registry
+// does (hle/src/services.cpp).
 
 #include "civ3/game/paths.h"
 
@@ -84,20 +84,6 @@ template <auto set> uint32_t folder(rc::Cpu& c, uint32_t field) {
 
 // ------------------------------------------------------------ the folders
 
-#ifdef CIV3_RELEASE_STEAM
-
-bool civ3::paths::civ3_folder(rc::Cpu& c, gaddr<char> buffer, uint32_t) {
-	put(c, buffer.addr, "..");
-	return true;
-}
-
-bool civ3::paths::ptw_folder(rc::Cpu& c, gaddr<char> buffer, uint32_t) {
-	put(c, buffer.addr, "..\\Civ3PTW");
-	return true;
-}
-
-#else
-
 namespace {
 
 // RegQueryValueExA's of Install_Path into `size` bytes: nothing written where
@@ -117,8 +103,6 @@ bool civ3::paths::civ3_folder(rc::Cpu& c, gaddr<char> buffer, uint32_t size) {
 bool civ3::paths::ptw_folder(rc::Cpu& c, gaddr<char> buffer, uint32_t size) {
 	return install_path(c, buffer.addr, size, std::string(platform::vfs::kInstallRoot) + "\\civ3PTW");
 }
-
-#endif
 
 civ3::gaddr<char> civ3::paths::scenario_civ3_folder(rc::Cpu& c, Scenario scenario) {
 	return folder<civ3_folder>(c, scenario.civ3_folder().addr);

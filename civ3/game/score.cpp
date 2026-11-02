@@ -1,6 +1,6 @@
 // The score and its history (civ3/include/civ3/game/score.h,
-// docs/re/players.md, "The score"), the same code in both releases but for
-// GOG's record of a turn, which tail-jumps to the turn's addition.
+// docs/re/players.md, "The score"). The record of a turn tail-jumps to the
+// turn's addition.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/game_rules.h"
@@ -202,8 +202,8 @@ void update_averages(Cpu& c, Game game) {
 
 // Game::unknown_340[2] where the GAME has unknown_1a72, else the map's width
 // and height times that as a percentage, halved and rounded to thousands,
-// from 5000 to 500000. The original's sum of the two is the other way round
-// in GOG, which an exact integer sum does not see. Its factors are the
+// from 5000 to 500000. The original sums the two the other way round, which
+// an exact integer sum does not see. Its factors are the
 // image's floats 0.01f and -0.5f.
 int32_t culture_to_win(Cpu& c, Game game) {
 	const int32_t culture = game.unknown_340()[2];
@@ -225,7 +225,8 @@ int32_t culture_to_win(Cpu& c, Game game) {
 
 namespace civ3::history {
 
-// The addition runs at this function's esp, as GOG's tail jump to it does.
+// The addition runs at this function's esp, as the original's tail jump to
+// it does.
 void record_turn(Cpu& c, History h) {
 	direct<rank_cities>(c, h);
 	add_turn(c, h);

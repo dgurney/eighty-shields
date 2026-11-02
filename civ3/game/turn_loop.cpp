@@ -2,10 +2,8 @@
 // turn between the players' (perform_interturn), with each AI's start of
 // turn and units' turns, the production phases and the world's turn; a
 // player's units' start of turn; the two most cultured cities marked; the
-// history book's years; and a turn's date. The code is the same in both
-// releases but for the compilers' arrangement of blocks and registers, and
-// perform_interturn's frame, which GOG's keeps without ebp, ending in a
-// tail jump.
+// history book's years; and a turn's date. perform_interturn's frame is
+// kept without ebp, and ends in a tail jump.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -233,8 +231,7 @@ void interturn(rc::Cpu& c) {
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	const auto done = [&] {
 		import_at(c, depth, imports::SetCursor, {cursor});
-		// From the entry esp, as GOG's tail jump to it (Steam calls it
-		// below the frame).
+		// From the entry esp, as the original's tail jump to it.
 		call_at(c, 0, civ3_pump_messages);
 	};
 	const auto human = [&](int32_t id) { return (game.human_players() & bit(id)) != 0; };

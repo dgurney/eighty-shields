@@ -1,7 +1,6 @@
 // A city's pollution (civ3/include/civ3/game/city.h, docs/re/cities.md,
 // "Pollution and culture"): what its population and its buildings make, and
-// the pollution that may appear on a tile of its area each turn. The code is
-// the same in both releases.
+// the pollution that may appear on a tile of its area each turn.
 //
 // The original inlines the tests of its buildings in the total, and the
 // tiles' index as tile_at's; neighbor_offset's offsets are locals whose

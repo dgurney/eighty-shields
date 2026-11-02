@@ -417,7 +417,7 @@ HLE_API("gdi32", SetDIBColorTable, 4) {
 // ------------------------------------------------------------- blits
 
 // A blit to the window took the original milliseconds, and some of the game's
-// loops count on it: the unit animation loop (0x004f9100 in Steam) stops after
+// loops count on it: the unit animation loop (0x004f00f0) stops after
 // 400 passes of one full-window blit each, which on a host where that blit is
 // free ends the animation early. So the blit pays a modelled cost: 1/UpdateRate
 // seconds for the whole screen, in proportion to the area copied, so screens

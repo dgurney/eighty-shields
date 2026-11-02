@@ -1,8 +1,7 @@
 // The units' queries (civ3/include/civ3/game/unit.h, docs/re/units.md, "The
 // queries"): their abilities, those of the units in an army, their moves, hit
-// points, strengths and sight, and a unit type's move points. The code is the
-// same in both releases but for the frames below and the order of a few
-// calls. Where the original passes the address of a local (the walks' next
+// points, strengths and sight, and a unit type's move points. Where the
+// original passes the address of a local (the walks' next
 // slots, neighbor_offset's offsets), it stays where the original has it, and
 // the calls are below it.
 
@@ -99,7 +98,8 @@ int32_t mean(int32_t sum, int32_t count) {
 }
 
 // attack_strength and defence_strength: an army's mean, or -1 for its type's.
-// The walk's next slot is a local 8 below the entry esp (12 in GOG's).
+// The walk's next slot is a local 8 below the entry esp (12 in the
+// original's frame).
 template <auto strength> int32_t army_strength(Cpu& c, const Unit& u) {
 	constexpr uint32_t depth = 8;
 	if (!unit_has(c, depth, u, army)) return -1;
@@ -166,7 +166,7 @@ int32_t escortee(rc::Cpu&, Unit u) { return u.escortee(); }
 // The fewest is the first unit's and then each one's that is no more than
 // the fewest so far, which the original asks again. An army without units
 // has a move less than none. The walk's next slot is a local 4 below the
-// entry esp (8 in GOG's).
+// entry esp (8 in the original's frame).
 int32_t max_move_points(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	const Stack s{c, c.esp - depth};
@@ -189,7 +189,7 @@ int32_t max_move_points(rc::Cpu& c, Unit u) {
 
 // An army's are the sum of its units', a unit's the base of its experience
 // level's; either plus its type's bonus. The walk's next slot is a local 4
-// below the entry esp (8 in GOG's).
+// below the entry esp (8 in the original's frame).
 int32_t max_hit_points(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	int32_t hp = -1;
@@ -222,8 +222,8 @@ int32_t defence_strength(rc::Cpu& c, Unit u) {
 	return u.unknown_1ed() && d > 1 ? d >> 1 : d;
 }
 
-// GOG looks up the target's tile before the unit's for the landmasses,
-// Steam after it; the look-ups change nothing, so the order doesn't matter.
+// The original looks up the target's tile before the unit's for the
+// landmasses; the look-ups change nothing, so the order doesn't matter.
 bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const int32_t ux = u.x(), uy = u.y();

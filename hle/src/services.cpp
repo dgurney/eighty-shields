@@ -1,5 +1,5 @@
-// Small system DLLs: ADVAPI32 (registry), OLE32, SHELL32, COMDLG32, the Steam
-// API, Immersion force feedback (IFC23), WSOCK32, and leftover KERNEL32 bits.
+// Small system DLLs: ADVAPI32 (registry), OLE32, COMDLG32, Immersion force
+// feedback (IFC23), WSOCK32, and leftover KERNEL32 bits.
 //
 // None of these matter for single-player play; they answer the way a machine
 // without the corresponding feature would.
@@ -17,11 +17,10 @@
 namespace hle {
 
 // ------------------------------------------------------------- ADVAPI32
-// The registry as GOG's installer leaves it. GOG's exe (the 2006 build) reads
+// The registry as GOG's installer leaves it. The exe (the 2006 build) reads
 // the folders of Civilization III and Play the World from it (Install_Path),
-// where Steam's has "..\" and "..\Civ3PTW" built in. Both read Min_Install
-// (for CD-based installs), which nothing sets: movies and music then load
-// from the install directory.
+// and Min_Install (for CD-based installs), which nothing sets: movies and
+// music then load from the install directory.
 
 namespace {
 constexpr uint32_t HKEY_LOCAL_MACHINE = 0x80000002;
@@ -75,7 +74,7 @@ HLE_API("advapi32", RegQueryValueExA, 6) {
 
 HLE_API("advapi32", RegCloseKey, 1) { return ERROR_SUCCESS; }
 
-// GOG's GameSpy code keeps a generated key under HKEY_CURRENT_USER. Without
+// The GameSpy code keeps a generated key under HKEY_CURRENT_USER. Without
 // GameSpy there is nothing to keep it for, so it is never stored.
 HLE_API("advapi32", RegCreateKeyExA, 9) {
 	RC_DEBUG("RegCreateKeyExA(%08x, %s) refused", A(0), A(1) ? cstr(A(1)).c_str() : "");
@@ -98,15 +97,7 @@ HLE_API("ole32", CoCreateGuid, 1) {
 	return 0;
 }
 
-// --------------------------------------------------------------- SHELL32
-// Used only to relaunch through Civ3Restarter.exe for Steam lobby invites.
-
-HLE_API("shell32", ShellExecuteA, 6) {
-	RC_INFO("ShellExecuteA(%s %s) ignored", A(2) ? cstr(A(2)).c_str() : "", A(3) ? cstr(A(3)).c_str() : "");
-	return 2; // SE_ERR_FNF
-}
-
-// GOG's exe imports it, and nothing in its code calls it.
+// The exe imports it, and nothing in its code calls it.
 HLE_API("kernel32", WinExec, 2) {
 	RC_INFO("WinExec(%s) ignored", cstr(A(0)).c_str());
 	return 2; // ERROR_FILE_NOT_FOUND
@@ -117,50 +108,6 @@ HLE_API("kernel32", WinExec, 2) {
 
 HLE_API("comdlg32", GetOpenFileNameA, 1) { return 0; }
 HLE_API("comdlg32", GetSaveFileNameA, 1) { return 0; }
-
-// ------------------------------------------------------------- steam_api
-// Steam is there but offline: SteamAPI_Init succeeds and the user is not
-// logged on. The game then runs like GOG's, which has no Steam code: no
-// "Steam must be running" message at start-up, and multiplayer without Steam
-// lobbies (docs/re/exe-os.md 8.1). Only ISteamUser exists, for BLoggedOn;
-// its other methods are reached only when logged on. Every other interface
-// is NULL, which the multiplayer code checks for.
-
-namespace {
-template <int Index> void steam_user_unreached(rc::Cpu& c) {
-	rc::trap(c, rd32(c.esp), ("ISteamUser method " + std::to_string(Index) + " called while offline").c_str());
-}
-uint32_t steam_user_logged_on(rc::Cpu&) { return 0; }
-
-uint32_t steam_user() {
-	static const uint32_t obj = [] {
-		const uint32_t o = galloc(4);
-		// GetHSteamUser, BLoggedOn, GetSteamID, ... DecompressVoice (11) is the
-		// last one the game uses.
-		wr32(o, make_vtable({steam_user_unreached<0>, thiscall<steam_user_logged_on, 0>, steam_user_unreached<2>,
-		                     steam_user_unreached<3>, steam_user_unreached<4>, steam_user_unreached<5>,
-		                     steam_user_unreached<6>, steam_user_unreached<7>, steam_user_unreached<8>,
-		                     steam_user_unreached<9>, steam_user_unreached<10>, steam_user_unreached<11>},
-		                    "ISteamUser"));
-		return o;
-	}();
-	return obj;
-}
-} // namespace
-
-HLE_CDECL("steam_api", SteamAPI_RestartAppIfNecessary) { return 0; }
-HLE_CDECL("steam_api", SteamAPI_Init) { return 1; }
-HLE_CDECL("steam_api", SteamAPI_Shutdown) { return 0; }
-HLE_CDECL("steam_api", SteamAPI_RunCallbacks) { return 0; }
-HLE_CDECL("steam_api", SteamAPI_RegisterCallback) { return 0; }
-HLE_CDECL("steam_api", SteamAPI_UnregisterCallback) { return 0; }
-HLE_CDECL("steam_api", SteamAPI_RegisterCallResult) { return 0; }
-HLE_CDECL("steam_api", SteamAPI_UnregisterCallResult) { return 0; }
-HLE_CDECL("steam_api", SteamUser) { return steam_user(); }
-HLE_CDECL("steam_api", SteamFriends) { return 0; }
-HLE_CDECL("steam_api", SteamMatchmaking) { return 0; }
-HLE_CDECL("steam_api", SteamNetworking) { return 0; }
-HLE_CDECL("steam_api", SteamController) { return 0; }
 
 // ----------------------------------------------------------------- IFC23
 // Immersion TouchSense mice. CreateDevice returning NULL disables it.

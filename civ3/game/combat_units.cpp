@@ -1,8 +1,7 @@
 // What a battle asks of its units (civ3/include/civ3/game/fighter.h,
 // civ3/include/civ3/game/unit.h, docs/re/combat.md): the defensive bombard's
-// round, the unit of an army that fights and a unit's retreat. The code is
-// the same in both releases but for the order of some calls of queries,
-// which read only. The originals ask some queries again (a unit's hit
+// round, the unit of an army that fights and a unit's retreat. The
+// original asks some queries again (a unit's hit
 // points, the screen player's sight of a tile); those are asked once.
 
 #include "civ3/game/animation_queue.h"

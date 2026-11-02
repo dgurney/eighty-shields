@@ -1,8 +1,7 @@
 // The resources' records (docs/re/bic.md, "PRTO, TERR and GOOD"): their
 // constructor, the scenario's resize of their array, their reader and their
 // write. The loader reads the GOOD section itself, with this reader for each
-// record, and the writer writes it with the write. The code is the same in
-// both releases.
+// record, and the writer writes it with the write.
 
 #include "civ3/game/biq/writer.h"
 #include "records.h"

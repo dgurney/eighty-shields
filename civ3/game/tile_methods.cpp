@@ -1,6 +1,5 @@
 // The tile's methods (civ3/include/civ3/game/tile.h, docs/re/map.md, "The
-// vtable" and "The tile's other methods"), the same code in both releases
-// but for scheduling and GOG's tail jumps: the vtable's slots of the tile and
+// vtable" and "The tile's other methods"): the vtable's slots of the tile and
 // its base but their constructors, resets and records (civ3/game/tile.cpp),
 // and the methods outside the vtable that the road methods and the path
 // search call.

@@ -1452,7 +1452,7 @@ class FunctionLifter:
     op_andnpd = op_andnps
 
     def op_movdqu(self, ins):
-        # GOG's exe copies palettes 16 bytes at a time once the CPU-info
+        # The exe copies palettes 16 bytes at a time once the CPU-info
         # library's probe finds SSE2.
         i = ins.i
         regs = [i.op_register(k) - R.XMM0 if i.op_kind(k) == OK.REGISTER else None for k in range(2)]

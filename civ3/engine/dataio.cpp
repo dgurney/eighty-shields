@@ -3,8 +3,6 @@
 // record's write and read, the dispatch between them (serialize), its sizes
 // and its error message. Every record of a saved game and a scenario goes
 // through them.
-//
-// The code is the same in both releases.
 
 #include "civ3/engine/dataio.h"
 #include "civ3/override.h"

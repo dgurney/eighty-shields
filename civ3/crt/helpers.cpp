@@ -7,8 +7,7 @@
 // Their __try's __finally calls __ArrayUnwind to destroy what was built when
 // a constructor or destructor throws. Guest exceptions are fatal, never
 // dispatched (docs/ARCHITECTURE.md, "Exceptions"), so that cannot happen and
-// the iterators leave it out, with their exception registrations. The code
-// is the same in both releases, at other addresses.
+// the iterators leave it out, with their exception registrations.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

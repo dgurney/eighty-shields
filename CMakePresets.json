@@ -26,7 +26,7 @@
     {
       "name": "ipad",
       "displayName": "iPad",
-      "description": "The iPadOS app, built on a Mac with Xcode. Set CIV3_DIR to the Civ3 Complete install it carries (GOG's); `ninja app` bundles and signs it (tools/bundle-ios.sh).",
+      "description": "The iPadOS app, built on a Mac with Xcode. Set CIV3_DIR to the Civ3 Complete install it carries; `ninja app` bundles and signs it (tools/bundle-ios.sh).",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build-ipad",
       "cacheVariables": {

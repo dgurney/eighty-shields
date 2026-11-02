@@ -156,7 +156,7 @@ int main() {
 	if (child == 0) {
 		create_mutex("Civ3 Test");
 		create_mutex("Civ3 Other");
-		api("CreateEventA", {0, 1, 0, gstr("Civ3 Event")});
+		create_mutex("Civ3 Third");
 		if (lock_files() != 3) std::_Exit(2);
 		api("ExitProcess", {0});
 	}

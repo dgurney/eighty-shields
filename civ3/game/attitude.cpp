@@ -3,9 +3,7 @@
 // attitude"): the player's vtable slots attitude_toward, mood_toward,
 // compare_races, relation_score, eight, would_yield_to_demand and
 // roll_to_declare_war, the answer to a meeting, the war plans of the start
-// of its turn, and the scaling of a value by the affinity of two races. The
-// code is the same in both releases but for the compilers' arrangement of
-// registers.
+// of its turn, and the scaling of a value by the affinity of two races.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

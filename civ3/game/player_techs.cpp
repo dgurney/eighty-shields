@@ -2,9 +2,7 @@
 // docs/re/players.md, "New techs and eras"): the tech given and what
 // follows from it, the cities' works and builds it changes, a new era with
 // its free techs, the barbarians' uprising at an era's second player, and
-// the person's offer of a new government. The code is the same in both
-// releases but for the compilers' arrangement of blocks and registers, and
-// three frames that GOG's keeps smaller.
+// the person's offer of a new government.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

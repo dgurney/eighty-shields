@@ -2,8 +2,6 @@
 // docs/re/diplomacy.md): what it knows of the other, the treaties it may
 // sign, the counts of its contacts, wars, pacts and alliances, whether they
 // share a landmass or a resource trade, and whether a deal's item lasts.
-// The code is the same in both releases but for the compilers' arrangement
-// of registers.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

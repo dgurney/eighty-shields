@@ -3,8 +3,7 @@
 // with float constants, one test per older version they set up records
 // for, unrounded or after storing it as a float. The code goes
 // through the x87 model as the original's instructions do, so that its
-// registers and status word end as the original's; the releases test the
-// status word in other ways, which differ only for a NaN.
+// registers and status word end as the original's.
 #pragma once
 
 #include "civ3/game/scenario.h"
@@ -45,16 +44,16 @@ public:
 
 	// `fld` of the float, `fcomp` with `limit` and `fnstsw ax`, which puts
 	// the status word in eax's low half: whether the version is below it.
-	// Steam tests it with `test ah, 1; je` and GOG with `test ah, 5; jp`,
-	// which differ only for an unordered comparison: the version is made
-	// of two integers, never a NaN.
+	// The original tests it with `test ah, 5; jp`, which agrees with C0 for
+	// every ordered comparison: the version is made of two integers, never a
+	// NaN.
 	bool below(uint32_t& eax, float limit) const {
 		rc::fpush(c_, rc::ldf32(c_.mem, slot_));
 		return unrounded_below(eax, limit);
 	}
 
-	// The same with `test ah, 0x41` (Steam's `je`, GOG's `jp`, the same
-	// for a version): whether the version is at most `limit`.
+	// The same with `test ah, 0x41; jp` (C0 or C3 for a version): whether
+	// the version is at most `limit`.
 	bool at_most(uint32_t& eax, float limit) const {
 		rc::fpush(c_, rc::ldf32(c_.mem, slot_));
 		return unrounded_at_most(eax, limit);

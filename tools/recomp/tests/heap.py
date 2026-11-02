@@ -32,10 +32,8 @@ is a guest function that returns 1 as many times as the state says, then
 After each call the driver notes in the call log the call's index, every
 register it leaves but ebp (eax, ebx, esi, edi and esp, and of ecx and edx
 what the function keeps: all of them with `frame = true`, else the parts
-its `keeps` lists) and a hash of the heap's bookkeeping: the stubs' state, and
-Steam's small-block heap's globals, its region headers, and the
-bookkeeping of the region it allocated from last with that region's group
-in use, so that a difference shows at the call that makes it. The rest of
+its `keeps` lists) and a hash of the heap's bookkeeping, the stubs' state,
+so that a difference shows at the call that makes it. The rest of
 memory, the blocks' bytes among it, is compared at the end. Each call runs
 on a stack of its own in BIG (the last WINDOWS - 1 calls; the earlier
 ones share the first), whose frames are compared as the rest of the suite
@@ -48,13 +46,9 @@ on both sides, as everywhere in the suite: hand-written code calls them by
 name, and the stubs take those names in the tester. So the scripts free
 blocks with free, and operator delete's blocks stay allocated.
 
-GOG's runtime uses the process heap alone (its __heap_select chooses it on
-Windows XP, which GetVersionExA's stub reports, as the HLE's does), so its
-states never reach the small-block heaps; Steam's always uses its
-small-block heap. Steam's regions are 1 MiB, of which the world has room
-for nine: some states fill more than one, so that new regions, decommitted
-groups and released regions come up, and some make the array of headers
-look full, so that it grows.
+The runtime uses the process heap alone (its __heap_select chooses it on
+Windows XP, which GetVersionExA's stub reports, as the HLE's does), so the
+states never reach the small-block heaps.
 """
 
 from __future__ import annotations
@@ -123,12 +117,8 @@ FNV_BASIS, FNV_PRIME = 0x811C9DC5, 0x01000193
 LIMITS = (0x80000000, 60)
 RANDOM_STATES = 48
 
-# The small-block heap's (civ3/include/civ3/crt/heap.h): its threshold,
-# block and region sizes, a header's and the region bookkeeping's.
+# The small-block heap's threshold, which the sizes are chosen around.
 THRESHOLD = 0x3F8
-HEADER_SIZE, REGION_HEAD, GROUP_SIZE = 0x14, 0x144, 0x204
-SBH_GLOBALS = ("__sbh_pHeaderList", "__sbh_cntHeaderList", "__sbh_sizeHeaderList", "__sbh_pHeaderScan",
-               "__sbh_pHeaderDefer", "__sbh_indGroupDefer")
 
 
 # ------------------------------------------------------- guest code
@@ -162,7 +152,7 @@ def carve(size: str, fail: str) -> list[str]:
 def import_stubs() -> dict:
     """The heap's imports over the world, and GetVersionExA, which reports
     Windows XP as the HLE's does, with GetEnvironmentVariableA, which finds
-    nothing (GOG's __heap_select): Guests by name."""
+    nothing (__heap_select): Guests by name."""
     from .gen_overrides import Guest
     heap_alloc = should_fail("ecx", "3f") + ["mov ecx, dword ptr [esp+12]", "push edi"] + carve("ecx", "2f") + [
         "test byte ptr [esp+12], 8", "jz 1f", "mov edi, eax", "push eax", "xor eax, eax", "rep stosb", "pop eax",
@@ -216,25 +206,12 @@ def hash_dwords(start: str, count: str, n: int) -> list[str]:
             f"imul eax, eax, {FNV_PRIME:#x}", "add esi, 4", f"dec {count}", f"jmp {n}b", f"{n + 1}:"]
 
 
-def hash_function(places: dict[str, int], sbh: bool) -> tuple[str, ...]:
+def hash_function() -> tuple[str, ...]:
     """HEAP_hash: an FNV-1a hash of the heap's bookkeeping in eax (see the
-    module's docstring), the small-block heap's if `sbh`."""
+    module's docstring)."""
     out = ["push esi", "push ebx", f"mov eax, {FNV_BASIS:#x}"]
     for a in W_HASHED:
         out += [f"xor eax, dword ptr [{a:#x}]", f"imul eax, eax, {FNV_PRIME:#x}"]
-    if sbh:
-        lst, cnt, scan = (places[n] for n in ("__sbh_pHeaderList", "__sbh_cntHeaderList", "__sbh_pHeaderScan"))
-        for n in SBH_GLOBALS:
-            out += [f"xor eax, dword ptr [{places[n]:#x}]", f"imul eax, eax, {FNV_PRIME:#x}"]
-        out += [f"mov esi, dword ptr [{lst:#x}]", "test esi, esi", "jz 9f", f"mov ecx, dword ptr [{cnt:#x}]",
-                "lea ecx, [ecx+ecx*4]"] + hash_dwords("esi", "ecx", 10)
-        # The region allocated from last, if the scan is one of the headers.
-        out += [f"mov ebx, dword ptr [{scan:#x}]", f"mov esi, dword ptr [{lst:#x}]", f"mov ecx, dword ptr [{cnt:#x}]",
-                "lea ecx, [ecx+ecx*4]", "lea ecx, [esi+ecx*4]", "cmp ebx, esi", "jb 9f", "cmp ebx, ecx", "jae 9f",
-                "mov ebx, dword ptr [ebx+16]", "mov esi, ebx", f"mov ecx, {REGION_HEAD // 4}"] + \
-            hash_dwords("esi", "ecx", 20) + \
-            ["mov ecx, dword ptr [ebx]", "cmp ecx, 32", "jae 9f", f"imul ecx, ecx, {GROUP_SIZE}",
-             f"lea esi, [ebx+ecx+{REGION_HEAD}]", f"mov ecx, {GROUP_SIZE // 4}"] + hash_dwords("esi", "ecx", 30)
     return tuple(out + ["9:", "pop ebx", "pop esi", "ret"])
 
 
@@ -301,9 +278,8 @@ class Script:
     driver uses up blocks by their results, so a guess that is wrong only
     gives a null)."""
 
-    def __init__(self, rng: random.Random, release: str):
+    def __init__(self, rng: random.Random):
         self.rng = rng
-        self.release = release
         self.ops: list[tuple[int, int, int]] = []
         self.live: list[int] = []
 
@@ -459,13 +435,12 @@ def fill(s: Script, n: int, small: bool) -> list[int]:
             for _ in range(n)]
 
 
-def edge_cases(rng: random.Random, release: str, places: dict[str, int]) -> list[Case]:
+def edge_cases(rng: random.Random, places: dict[str, int]) -> list[Case]:
     """States made for the edge cases (the module's docstring)."""
-    sbh = release == "steam"
     out: list[Case] = []
 
     def script() -> Script:
-        s = Script(rng, release)
+        s = Script(rng)
         s.init()
         return s
 
@@ -509,8 +484,7 @@ def edge_cases(rng: random.Random, release: str, places: dict[str, int]) -> list
     out.append(Case(s))
 
     # Blocks freed in every order, merging with the free blocks before and
-    # after them; with Steam's small-block heap, a few groups' worth, so that
-    # groups empty and are decommitted, and committed again.
+    # after them.
     for order in ("order", "reverse", "alternate", "random"):
         s = script()
         blocks = fill(s, 80, small=order == "random")
@@ -520,8 +494,7 @@ def edge_cases(rng: random.Random, release: str, places: dict[str, int]) -> list
         rand_ops(s, 100, places)
         out.append(Case(s))
 
-    # More than a region's worth (Steam's regions hold some 750 blocks of
-    # the threshold's size), freed, so that regions come and go.
+    # Many blocks of the threshold's size, freed.
     for order in ("random", "reverse"):
         s = script()
         blocks = fill(s, 900, small=False)
@@ -547,9 +520,7 @@ def edge_cases(rng: random.Random, release: str, places: dict[str, int]) -> list
         out.append(Case(s, fail=0x0F00F000F0F00000, newmode=newmode, handler=handler, newh=newh,
                         heap_end=HEAP + 0x40000))
 
-    # _heap_init's failures: HeapCreate's, then the small-block heap's
-    # headers' (Steam's), and in a state with nothing left to reserve,
-    # the regions'.
+    # _heap_init's failures, and a state with nothing left to reserve.
     for fail in (1, 2, 4):
         s = script()
         rand_ops(s, 20, places)
@@ -557,45 +528,12 @@ def edge_cases(rng: random.Random, release: str, places: dict[str, int]) -> list
     s = script()
     rand_ops(s, 100, places)
     out.append(Case(s, vspace_end=VSPACE + 0x80000))
-
-    if sbh:
-        # The array of region headers made to look full, so that a new region
-        # grows it, and failures of a region's bookkeeping, its reservation
-        # and its groups' commits, by the mask.
-        s = script()
-        s.set(places["__sbh_sizeHeaderList"], 0)
-        rand_ops(s, 150, places)
-        out.append(Case(s))
-        s = script()
-        s.set(places["__sbh_sizeHeaderList"], 1)
-        fill(s, 800, small=False)
-        rand_ops(s, 50, places)
-        out.append(Case(s))
-        # And the array's growth failing: every allocation fails once the
-        # first region is full (768 blocks of the threshold's size, 3 a
-        # page), so that the second region's is the first to try.
-        s = script()
-        s.set(places["__sbh_sizeHeaderList"], 1)
-        fill(s, 768, small=False)
-        s.set(W_FAIL, M32)
-        s.set(W_FAIL_HI, M32)
-        fill(s, 60, small=False)
-        s.set(W_FAIL, 0)
-        s.set(W_FAIL_HI, 0)
-        fill(s, 60, small=False)
-        rand_ops(s, 50, places)
-        out.append(Case(s))
-        for fail in (1 << 3 | 1 << 4, 1 << 5, 1 << 6 | 1 << 7 | 1 << 8, 0xF0F0F0F0F0F0F000):
-            s = script()
-            fill(s, 60, small=True)
-            rand_ops(s, 150, places)
-            out.append(Case(s, fail=fail))
     return out
 
 
-def random_case(rng: random.Random, release: str, places: dict[str, int]) -> Case:
+def random_case(rng: random.Random, places: dict[str, int]) -> Case:
     """A random script, with random settings of the world."""
-    s = Script(rng, release)
+    s = Script(rng)
     s.init(rng.randrange(2))
     rand_ops(s, rng.randrange(50, 400), places)
     r = rng.random()
@@ -607,7 +545,7 @@ def random_case(rng: random.Random, release: str, places: dict[str, int]) -> Cas
 # ------------------------------------------------------- the tests
 
 
-def heap_tests(game: dict, release: str, places: dict[str, int], prepare, copies: dict[int, Snippet], relocated,
+def heap_tests(game: dict, places: dict[str, int], prepare, copies: dict[int, Snippet], relocated,
                hand_written: dict[str, str], guest, keeps: dict) -> list[Test]:
     """The heap's tests, of the hand-written functions and of the recompiled
     ones, if overrides.toml lists them for this test: `places` are the game
@@ -629,12 +567,10 @@ def heap_tests(game: dict, release: str, places: dict[str, int], prepare, copies
     init = {}
     for f in copied:
         init.update(infos[f][4])
-    sbh = release == "steam"
-    used = ("_newmode", "_pnhHeap", "_locktable") + (SBH_GLOBALS if sbh else ())
     at = {n: relocated(a) for n, a in places.items()}
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}
     helpers = [guest("HEAP_note", Guest(len(REGS) + 2, ("ret",))),
-               guest("HEAP_hash", Guest(0, hash_function(at, sbh), recorded=False))]
+               guest("HEAP_hash", Guest(0, hash_function(), recorded=False))]
     handler = guest("HEAP_newh", Guest(1, NEW_HANDLER))
 
     # The bits of ecx and edx that each driven function keeps.
@@ -653,9 +589,10 @@ def heap_tests(game: dict, release: str, places: dict[str, int], prepare, copies
               [])]
     deps = closure_copies(copies, closure, {by_name[n][0] for n in DRIVEN})
 
-    rng = random.Random(f"heap:{release}")
-    groups = [("edge cases", edge_cases(rng, release, at)),
-              ("random", [random_case(rng, release, at) for _ in range(RANDOM_STATES)])]
+    # The states' seed, which their kept Unicorn results are of.
+    rng = random.Random("heap:gog")
+    groups = [("edge cases", edge_cases(rng, at)),
+              ("random", [random_case(rng, at) for _ in range(RANDOM_STATES)])]
     tests = []
     for desc, cases in groups:
         for who_, drv, extra in sides:

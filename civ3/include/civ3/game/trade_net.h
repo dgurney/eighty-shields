@@ -1,7 +1,7 @@
 // The trade network (C3X's Trade_Net): the path search's state and the
-// cities' connections, a static object of 0x100038 bytes (Steam 0x00b950a8,
-// GOG 0x00b72888). Its set-up (Steam 0x0058bf30, GOG 0x0057f210) gives it
-// five arrays by the map's tile count, and the path search (Steam 0x0058d270)
+// cities' connections, a static object of 0x100038 bytes (0x00b72888). Its
+// set-up (0x0057f210) gives it five arrays by the map's tile count, and the
+// path search (0x00580540)
 // keeps two pairs of them: with flag 1 it remembers the search's key (the
 // start, the unit, the player and the flags) and starts again from the
 // arrays when the next search has the same key, without, it clears the other

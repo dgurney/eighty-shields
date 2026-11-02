@@ -3,10 +3,7 @@
 // to work (slot 0x40), whether irrigating a tile pays more than mining it
 // and whether changing its terrain pays, the player's counts of workers
 // bound for a tile, and the terraformers' move function (strategy bit 12),
-// which the AI's workers and a person's automated ones go through. The
-// code is the same in both releases but for the compilers' arrangement of
-// registers and GOG's frame of the terraformers, whose path length lies
-// elsewhere.
+// which the AI's workers and a person's automated ones go through.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

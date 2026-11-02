@@ -2,9 +2,7 @@
 // (civ3/include/civ3/game/unit.h, civ3/include/civ3/game/player.h,
 // docs/re/units.md, "Huts, camps and captures"): a goody hut and its
 // outcome, a barbarian camp, a flag's unit back at its capital, the units
-// a battle's winner captures or destroys, and a pillage or bombard. The code
-// is the same in both releases but for the frames below and the order of a
-// few calls of queries.
+// a battle's winner captures or destroys, and a pillage or bombard.
 //
 // The original reads the players' fields through the player's address
 // where it has one and through the players_ globals where it indexes them
@@ -279,8 +277,8 @@ int32_t hut_kind(rc::Cpu& c, Player p) {
 	return odds(6);
 }
 
-// The offsets are locals near the top of the frame, at Steam's places
-// (GOG's are 4 lower).
+// The offsets are locals near the top of the frame (the original's are 4
+// lower).
 void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> done, Unit u) {
 	constexpr uint32_t depth = 0x38;
 	const uint32_t dx = c.esp - 0x20, dy = dx + 4;
@@ -611,9 +609,8 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 }
 
 
-// The walk's next slot is a local of the frame, at 0x20 below the entry esp
-// in both releases; the calls are below Steam's frame, a dword shorter than
-// GOG's.
+// The walk's next slot is a local of the frame, at 0x20 below the entry
+// esp; the calls are below a frame a dword shorter than the original's.
 uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) {
 	constexpr uint32_t depth = 0x38;
 	const uint32_t next = c.esp - 0x20;

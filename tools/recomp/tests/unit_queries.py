@@ -279,7 +279,7 @@ def scenario_array(st, places: dict[str, int], ctx: dict, name: str, address: in
     one with its array (ranges.ARRAY_COUNTS)."""
     w32(st, places[f"scenario_{name}"], address)
     count = places.get(COUNT_GLOBALS.get(name, "")) or \
-        ranges.static_field(ctx.get("release"), "scenario", ranges.ARRAY_COUNTS[f"scenario.{name}[]"][1])
+        ranges.static_field(ctx.get("record"), "scenario", ranges.ARRAY_COUNTS[f"scenario.{name}[]"][1])
     if count is not None:
         w32(st, count, n)
 
@@ -647,8 +647,8 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     words = [rng.choice((0, 1, 1)) | rng.choice((0, 1, 1)) << 8 | impassable() << 16 | impassable() << 24
              for _ in range(TERR_COUNT)]
     if "text_labels" in places:
-        # select_transport's label of a transport's room (Steam's 0xc6th,
-        # GOG's 0xc5th), a text of its own.
+        # select_transport's label of a transport's room (the 0xc5th; the
+        # 0xc6th after it holds it too), a text of its own.
         label = place(lay, st, rng.choice((b"room", b"", b"spaces left")) + b"\0")
         w32(st, places["text_labels"], place_strided(rng, lay, st, [label, label], 4, 0x314) - 0x314)
     if "screen_player" in places:

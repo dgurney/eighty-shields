@@ -1,7 +1,7 @@
 // The game object: the state of the game in progress that is not the map's,
 // the players' or the units' and cities' (docs/re/saves.md, "The game
-// object"). A static object, at the same offsets in both releases; its
-// record, GAME, is the second of a saved game.
+// object"). A static object; its record, GAME, is the second of a saved
+// game.
 #pragma once
 
 #include "civ3/engine/dataio.h"
@@ -237,7 +237,7 @@ inline Game the_game(const rc::Cpu& c) { return {c, globals::game}; }
 
 // The new-game setup: the choices of the setup's screens, which the game
 // keeps in conquests.ini between games (civ3/game/prefs.cpp,
-// docs/re/exe-os.md, 4) and a new game starts from (0x005590c0 / 0x0054e140
+// docs/re/exe-os.md, 4) and a new game starts from (0x0054e140
 // copies the rules, the difficulty, the limits and the victory conditions
 // into the game object). A static object right after the game object, which
 // the code reaches by its fields' addresses only; declared up to the last

@@ -1,6 +1,6 @@
 # The areas of Civ3Conquests.exe that the progress report counts
 # (tools/recomp/report.py, docs/ARCHITECTURE.md, "Levels of hand-written
-# code"), for each release.
+# code").
 #
 # The linker lays out the code as the game's and the engine's objects,
 # interleaved, then the statically linked libraries, the C runtime, the
@@ -8,38 +8,33 @@
 # (.text$x). Only the C runtime and the funclets are runs of code of their
 # own; a library is the code its entries reach, or runs of code given.
 #
-#   [crt]        the C runtime's code, [start, end): from operator delete,
+#   crt          the C runtime's code, [start, end): from operator delete,
 #                after the import thunks of the last library before it, to
 #                the import thunks after it
-#   [funclets]   where the funclets start; they run to the end of the code,
+#   funclets     where the funclets start; they run to the end of the code,
 #                and each counts in its function's area
 #   [libraries.<name>]
 #                a statically linked library: `title`, and its entries,
 #                by the names civ3/overrides.toml gives them (`entries`) or
-#                by address in each release (`steam`, `gog`). It is the
-#                functions they reach by calls, tail jumps and the code
-#                addresses its code takes, short of the C runtime, or
-#                with `code`, the functions in its runs [start, end) in each
-#                release, those that nothing reaches among them. `issue`
-#                is the issue that drops it: the report lists it apart, and
-#                as dropped once its entries are all hand-written. Once
-#                civ3/overrides.toml has each entry with `dropped = true`,
-#                but those that nothing reaches (`unreachable`, by address
-#                in each release), which get a body that traps, the
-#                recompiler leaves its other functions out
+#                by address (`addresses`). It is the functions they reach
+#                by calls, tail jumps and the code addresses its code
+#                takes, short of the C runtime, or with `code`, the
+#                functions in its runs [start, end), those that nothing
+#                reaches among them. `issue` is the issue that drops it:
+#                the report lists it apart, and as dropped once its entries
+#                are all hand-written. Once civ3/overrides.toml has each
+#                entry with `dropped = true`, but those that nothing reaches
+#                (`unreachable`, by address), which get a body that traps,
+#                the recompiler leaves its other functions out
 #                (tools/recomp/libraries.py). `output` is what its original
-#                code writes that the game doesn't need, as [address, size]
-#                in each release: the golden master's state hash takes it
-#                for zeros (rc::ModuleDesc::unhashed), as it is in a build
-#                that drops the library.
+#                code writes that the game doesn't need, as [address,
+#                size]: the golden master's state hash takes it for zeros
+#                (rc::ModuleDesc::unhashed), as it is in a build that drops
+#                the library.
 
-[crt]
-steam = [0x006683d6, 0x00674930]
-gog = [0x00649a80, 0x00656790]
+crt = [0x00649a80, 0x00656790]
 
-[funclets]
-steam = 0x006749b0
-gog = 0x00656820
+funclets = 0x00656820
 
 # PKWARE's Data Compression Library (docs/re/dcl.md).
 [libraries.dcl]
@@ -49,34 +44,31 @@ entries = ["crc32", "implode", "explode"]
 # Intel's CPU-info and hyper-threading detection library, which WinMain
 # calls once (docs/re/exe-os.md 11). Its output is the result it copies to
 # WinMain's global (0x98 bytes), its own block of .bss, which nothing else
-# refers to, and the dword its cpuid checks keep; GOG's FLC palette loader
-# read the result's SSE2 flag, which no longer matters (docs/re/gog.md 3.3).
+# refers to, and the dword its cpuid checks keep; the FLC palette loader
+# read the result's SSE2 flag, which no longer matters (docs/re/exe-os.md 11).
 [libraries.cpu_info]
 title = "Intel CPU-info"
 issue = 86
 entries = ["cpu_info"]
-output.steam = [[0x00b651b8, 0x98], [0x00ce6318, 0x8518], [0x00cf1dc0, 4]]
-output.gog = [[0x00b42998, 0x98], [0x00cc3fd8, 0x8518], [0x00ccf768, 4]]
+output = [[0x00b42998, 0x98], [0x00cc3fd8, 0x8518], [0x00ccf768, 4]]
 
 # The GameSpy SDK (docs/re/multiplayer.md): its code, its entries that
 # game code reaches, by name, and those that it reaches only behind a test
-# that never passes (a peer object that Steam never creates and GOG never
-# connects), which trap. Steam's is one run of code; GOG's was compiled
-# with the game's objects, in seven runs between them.
+# that never passes (a peer object that the game never connects), which
+# trap. It was compiled with the game's objects, in seven runs between
+# them.
 [libraries.gamespy]
 title = "GameSpy SDK"
 issue = 87
 entries = ["gamespy_qr_init", "gamespy_qr_think", "gamespy_qr_send_statechanged", "gamespy_qr_shutdown",
            "gamespy_pt_track_usage", "gamespy_peer_initialize", "gamespy_peer_set_title", "gamespy_peer_connect",
            "gamespy_peer_think", "gamespy_peer_is_connected", "gamespy_peer_shutdown"]
-code.steam = [[0x00659b40, 0x00667230]]
-code.gog = [[0x00622390, 0x00623700], [0x00625fc0, 0x00626830], [0x00626aa0, 0x00628af0], [0x00634420, 0x0063a5a0],
-            [0x0063acb0, 0x00641f60], [0x00642710, 0x00648510], [0x006486d0, 0x006488e0]]
-unreachable.steam = [0x00659bb0, 0x00659e50, 0x00659e70, 0x00659f00, 0x00659f80, 0x00659fd0, 0x0065a040]
-unreachable.gog = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0x00622d50, 0x00622d80, 0x00622ee0,
-                   0x00622f40, 0x00622fb0, 0x00623030, 0x00623080, 0x006231a0, 0x00623210, 0x00623240, 0x00623250,
-                   0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0, 0x00623540, 0x00623620, 0x00625fc0,
-                   0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
+code = [[0x00622390, 0x00623700], [0x00625fc0, 0x00626830], [0x00626aa0, 0x00628af0], [0x00634420, 0x0063a5a0],
+        [0x0063acb0, 0x00641f60], [0x00642710, 0x00648510], [0x006486d0, 0x006488e0]]
+unreachable = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0x00622d50, 0x00622d80, 0x00622ee0,
+               0x00622f40, 0x00622fb0, 0x00623030, 0x00623080, 0x006231a0, 0x00623210, 0x00623240, 0x00623250,
+               0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0, 0x00623540, 0x00623620, 0x00625fc0,
+               0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
 
 # The scan of the drives for the game's CD (docs/re/exe-os.md, 2), which the
 # victory movies and the era music ask for only where the registry's
@@ -85,8 +77,7 @@ unreachable.gog = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0
 [libraries.cd_scan]
 title = "CD scan"
 issue = 167
-unreachable.steam = [0x00557850]
-unreachable.gog = [0x0054c950]
+unreachable = [0x0054c950]
 
 # The game's subsystems, which the report counts within the game's code
 # (#112): each is the code that its seeds dominate, every path to it from
@@ -94,8 +85,8 @@ unreachable.gog = [0x0054c950]
 # holds, those nothing calls) going through one of them, the nearest
 # deciding (libraries.subsystems). A subsystem's seeds are the functions of
 # overrides.toml that its `entries` name (fnmatch patterns), its functions
-# by address in each release (`steam`, `gog`), and the slots of its
-# classes' vtables, as [address, slots] in each release (`vtables`). A
+# by address (`addresses`), and the slots of its classes' vtables, as
+# [address, slots] (`vtables`). A
 # function that one subsystem's entries name, not by a pattern, is that
 # one's, whatever else lists it; otherwise a function that several
 # subsystems list is none of theirs. Addresses are those of docs/re/ and
@@ -116,13 +107,10 @@ entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owne
            "occupier_at", "holder_at", "count_units_at"]
 # The map's (docs/re/map.md, "The object"), but the generation's slots 0x74
 # to 0x80, the tile's and the tile base's.
-vtables.steam = [[0x0068d1d0, 29], [0x0068d254, 3], [0x0068d274, 77], [0x0068d730, 77]]
-vtables.gog = [[0x00670120, 29], [0x006701a4, 3], [0x006701c8, 77], [0x00670690, 77]]
+vtables = [[0x00670120, 29], [0x006701a4, 3], [0x006701c8, 77], [0x00670690, 77]]
 # The distances (#113) and the tile's other methods (#115).
-steam = [0x00439520, 0x00443cc0, 0x00439480, 0x004283c0, 0x00579c40, 0x005f9f10, 0x005f9f30, 0x005eb3c0,
-         0x005eb4b0, 0x005eb500, 0x005e95c0]
-gog = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea6c0, 0x005ea6e0, 0x005dbe70,
-       0x005dbf60, 0x005dbfb0, 0x005da060]
+addresses = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea6c0, 0x005ea6e0, 0x005dbe70,
+             0x005dbf60, 0x005dbfb0, 0x005da060]
 
 [subsystems.units]
 title = "units"
@@ -137,15 +125,11 @@ entries = ["unit_owner_seen_by", "unit_base_construct", "unit_construct", "unit_
            "unit_army_bonus", "unit_can_pass_between", "unit_can_move_to_adjacent_tile", "unit_can_load",
            "unit_select_transport", "unit_can_disembark_anything", "unit_capacity", "unit_carried_count",
            "unit_holders_at", "unit_is_at", "unit_terrain_impassable", "unit_can_attack_ashore"]
-vtables.steam = [[0x0068add0, 28]]
-vtables.gog = [[0x0066dcf0, 28]]
+vtables = [[0x0066dcf0, 28]]
 # The unit's queries (#116, #118), its attack on a tile.
-steam = [0x005cb430, 0x005cb3b0, 0x005cb230, 0x005cb620, 0x005c1960, 0x005cd030, 0x005dceb0, 0x005cd180,
-         0x005cd2c0, 0x005cd420, 0x005c8ad0, 0x005ca190, 0x005f1bd0, 0x005dbb50, 0x005c4620, 0x005d4970,
-         0x005d4d50, 0x005d3e40, 0x005c3bf0]
-gog = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be470, 0x005cddf0, 0x005be5b0,
-       0x005be6e0, 0x005be820, 0x005ba010, 0x005bb650, 0x005e23c0, 0x005ccbb0, 0x005b5cd0, 0x005c5bd0,
-       0x005c5f70, 0x005c5160, 0x005b5280]
+addresses = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be470, 0x005cddf0, 0x005be5b0,
+             0x005be6e0, 0x005be820, 0x005ba010, 0x005bb650, 0x005e23c0, 0x005ccbb0, 0x005b5cd0, 0x005c5bd0,
+             0x005c5f70, 0x005c5160, 0x005b5280]
 
 # What a unit does once it is chosen (#176, docs/re/units.md, "Commands",
 # "Moving", "Huts, camps and captures", "Workers' jobs", "Transport and air
@@ -166,11 +150,9 @@ issue = 108
 entries = ["player_*"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's
 # (docs/re/players.md).
-vtables.steam = [[0x00689c24, 7], [0x00689c44, 13], [0x00689c80, 20], [0x00689d1c, 41]]
-vtables.gog = [[0x0066cb38, 7], [0x0066cb58, 13], [0x0066cb94, 20], [0x0066cc30, 41]]
+vtables = [[0x0066cb38, 7], [0x0066cb58, 13], [0x0066cb94, 20], [0x0066cc30, 41]]
 # The player's queries (#114).
-steam = [0x0056d5a0, 0x0056d5e0, 0x005667e0, 0x00566930, 0x005666f0, 0x004af030]
-gog = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8350]
+addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8350]
 
 [subsystems.cities]
 title = "cities and their turn"
@@ -178,21 +160,15 @@ issue = 108
 entries = ["city_*"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's
 # (docs/re/cities.md).
-vtables.steam = [[0x0068ad5c, 15], [0x0068ad9c, 6], [0x0068adb8, 5], [0x006860c0, 28]]
-vtables.gog = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
+vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
 # The city's queries (#119), and its turn (#111): yields, corruption and
 # happiness, pollution and culture, production and growth, and the
 # production phase.
-steam = [0x005ef120, 0x005ef0e0, 0x004b3af0, 0x004b3c60, 0x004b4e10, 0x004b4f70, 0x004b5010, 0x004b3dd0,
-         0x004b39f0, 0x004c2b20, 0x004b8d50, 0x004c7ab0, 0x004c7580, 0x004c86a0, 0x00579830,
-         0x004b7e30, 0x004b72f0, 0x004b7590, 0x004b7770, 0x004c4660, 0x004b8140, 0x00573ab0, 0x004c4a80,
-         0x004b8a10, 0x004b8b00, 0x004b8bc0, 0x004b9f00, 0x004b9600, 0x004b7b20,
-         0x004c7300, 0x004b6a70, 0x004c0210, 0x004c08e0, 0x004b3f20, 0x004c15d0, 0x0056c5a0]
-gog = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004adf90, 0x004ae030, 0x004acdf0,
-       0x004aca50, 0x004bb4d0, 0x004b1dc0, 0x004c04e0, 0x004bff80, 0x004c10b0, 0x0056ceb0,
-       0x004b0e80, 0x004b0330, 0x004b05d0, 0x004b07c0, 0x004bcff0, 0x004b1190, 0x005676c0, 0x004bd420,
-       0x004b1a50, 0x004b1b40, 0x004b1c10, 0x004b2f80, 0x004b2680, 0x004b0b70,
-       0x004bfd40, 0x004afab0, 0x004b8ba0, 0x004b9270, 0x004acf40, 0x004b9f60, 0x005604b0]
+addresses = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004adf90, 0x004ae030, 0x004acdf0,
+             0x004aca50, 0x004bb4d0, 0x004b1dc0, 0x004c04e0, 0x004bff80, 0x004c10b0, 0x0056ceb0,
+             0x004b0e80, 0x004b0330, 0x004b05d0, 0x004b07c0, 0x004bcff0, 0x004b1190, 0x005676c0, 0x004bd420,
+             0x004b1a50, 0x004b1b40, 0x004b1c10, 0x004b2f80, 0x004b2680, 0x004b0b70,
+             0x004bfd40, 0x004afab0, 0x004b8ba0, 0x004b9270, 0x004acf40, 0x004b9f60, 0x005604b0]
 
 # How a city comes into the game, changes hands and goes (#184,
 # docs/re/cities.md, "Founding a city", "Taking a city", "The culture flip",
@@ -247,18 +223,15 @@ title = "the trade network and the path search"
 issue = 109
 # The path search and its movement cost (#120, #121), the connection test
 # (#113), and the network's recomputation of connections and resources.
-steam = [0x0058d270, 0x0058c080, 0x005c1b80, 0x0058bdb0, 0x0058a680, 0x0058abd0, 0x0058b1a0]
-gog = [0x00580540, 0x0057f360, 0x005b3240, 0x0057f0a0, 0x0057d980, 0x0057de90, 0x0057e450]
+addresses = [0x00580540, 0x0057f360, 0x005b3240, 0x0057f0a0, 0x0057d980, 0x0057de90, 0x0057e450]
 
 [subsystems.combat]
 title = "combat"
 issue = 110
 # The battle, the choice of defender, bombardment and zones of control
 # (#123 to #126), and the unit's automatic bombardment.
-steam = [0x004ab470, 0x004ac060, 0x004a7e80, 0x004a7a90, 0x004a8140, 0x004a86e0, 0x004a88e0, 0x004a90a0,
-         0x004a9190, 0x004a9290, 0x004aa6f0, 0x004ae370, 0x004aef20, 0x00468fd0]
-gog = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
-       0x004a2550, 0x004a2650, 0x004a3a70, 0x004a76b0, 0x004a8240, 0x004669a0]
+addresses = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
+             0x004a2550, 0x004a2650, 0x004a3a70, 0x004a76b0, 0x004a8240, 0x004669a0]
 
 # Diplomacy (#199, docs/re/diplomacy.md): contact, war and peace, the
 # deals and their items, the AI's attitude and war plans, its value of a
@@ -333,8 +306,7 @@ title = "the AI"
 issue = 211
 entries = ["unit_ai_dispatch", "city_ai_choose_production", "game_city_site_ok", "player_ai_government_value",
            "player_ai_choose_war"]
-vtables.steam = [[0x0068ad98, 1], [0x0068adb4, 1], [0x00689c40, 1], [0x00689c78, 2]]
-vtables.gog = [[0x0066dcb4, 1], [0x0066dcd0, 1], [0x0066cb54, 1], [0x0066cb8c, 2]]
+vtables = [[0x0066dcb4, 1], [0x0066dcd0, 1], [0x0066cb54, 1], [0x0066cb8c, 2]]
 
 # Map generation and the new game's setup (#219, docs/re/map.md,
 # "Generation" and "A scenario's map", docs/re/players.md, "A new game's
@@ -360,16 +332,14 @@ entries = ["game_set_up", "map_generate_world", "map_set_up_scenario", "map_plac
            "player_place_camp_units", "map_place_scenario_colonies", "map_place_scenario_colony",
            "map_place_scenario_cities", "map_place_scenario_city", "map_place_scenario_units",
            "map_place_scenario_unit"]
-vtables.steam = [[0x0068d244, 4]]
-vtables.gog = [[0x00670194, 4]]
+vtables = [[0x00670194, 4]]
 
 # The interface (#239, docs/re/interface.md): the main screen's keys and
 # commands, a unit command's button and the right click on a tile; the
-# map's renderer, by its virtual table (73 slots, Steam 0x00687614, GOG
-# 0x0066a508, which agree slot by slot) and its slots by name, which the
-# map's pattern would take; the animator; the city screen, the diplomacy
-# screen and the six advisors' screens and words; popups; the main menu
-# and the Civilopedia.
+# map's renderer, by its virtual table (73 slots, 0x0066a508) and its
+# slots by name, which the map's pattern would take; the animator; the
+# city screen, the diplomacy screen and the six advisors' screens and
+# words; popups; the main menu and the Civilopedia.
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
@@ -382,5 +352,4 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "map_renderer_draw_terrain", "map_renderer_draw_forests", "map_renderer_draw_mountains",
            "map_renderer_draw_irrigation", "map_renderer_draw_rivers", "map_renderer_draw_grid",
            "map_renderer_draw_range", "map_renderer_draw_changed", "map_renderer_draw_overlays"]
-vtables.steam = [[0x00687614, 73]]
-vtables.gog = [[0x0066a508, 73]]
+vtables = [[0x0066a508, 73]]

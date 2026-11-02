@@ -1,8 +1,7 @@
 // The removals of the colonies, airbases, radar towers and outposts, an
 // airbase's change of owner and the makers of the last three
 // (civ3/include/civ3/game/tile.h, docs/re/map.md, "The buildings' removals"
-// and "The buildings' makers"). The code is the same in both releases but
-// for the frames below.
+// and "The buildings' makers").
 //
 // The original reads the owners' counts through the players_ globals,
 // indexed by the owner, where it removes a building, and through the
@@ -140,8 +139,7 @@ bool tile_has(Cpu& c, uint32_t depth, int32_t x, int32_t y, uint32_t slot) {
 		civ3::virtual_at(c, depth, civ3::direct_at<civ3::map::tile>(c, depth, map, index).addr, slot, {0})) != 0;
 }
 
-// The makers' frames: their calls are 0x1c below the entry esp in both
-// releases.
+// The makers' frames: their calls are 0x1c below the entry esp.
 constexpr uint32_t maker_depth = 0x1c;
 
 } // namespace
@@ -182,7 +180,7 @@ void add_outpost(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id) {
 	method_at(c, depth, civ3_outpost_place, obj, {u32(id), u32(x), u32(y), u32(p.id())});
 }
 
-// The offsets are the frame's top locals in both releases.
+// The offsets are the frame's top locals.
 void remove_colony(rc::Cpu& c, MapBuilding b, bool recompute) {
 	constexpr uint32_t depth = 0x20;
 	const uint32_t dx = c.esp - 8;
@@ -206,15 +204,15 @@ void remove_colony(rc::Cpu& c, MapBuilding b, bool recompute) {
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 }
 
-// The offsets are locals near the top of the frame, at GOG's places
-// (Steam's are 4 lower).
+// The offsets are locals near the top of the frame, at the original's
+// places.
 void remove_airbase(rc::Cpu& c, MapBuilding b, bool recompute) {
 	airbase_gone(c, 0x24, c.esp - 0xc, b, recompute);
 }
 
 // The offsets are locals of the frame; the loop's count, the player's
-// argument slot, which nothing reads after it. The calls are below Steam's
-// frame, 4 bytes shorter than GOG's.
+// argument slot, which nothing reads after it. The calls are below a frame
+// 4 bytes shorter than the original's.
 void transfer_airbase(rc::Cpu& c, MapBuilding b, int32_t player) {
 	constexpr uint32_t depth = 0x24;
 	const uint32_t dx = c.esp - 0x10;
@@ -231,7 +229,7 @@ void transfer_airbase(rc::Cpu& c, MapBuilding b, int32_t player) {
 	method_at(c, depth, civ3_trade_net_recompute_resources, globals::trade_net, {0});
 	const Map map = the_map(c);
 	for (int32_t k = 0; k < colony_tiles; ++k) {
-		// dy is 8 above dx in both frames.
+		// dy is 8 above dx, as in the original's frame.
 		direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx), gaddr<int32_t>(dx + 8));
 		const int32_t nx = direct_at<map::wrap_x>(c, depth, map, plus(static_cast<int32_t>(rc::rd32(c.mem, dx)), x));
 		const int32_t ny = direct_at<map::wrap_y>(c, depth, map, plus(static_cast<int32_t>(rc::rd32(c.mem, dx + 8)), y));
@@ -241,7 +239,7 @@ void transfer_airbase(rc::Cpu& c, MapBuilding b, int32_t player) {
 	}
 }
 
-// The offsets are the frame's locals at 0x24 below the entry esp in both.
+// The offsets are the frame's locals at 0x24 below the entry esp.
 void remove_radar_tower(rc::Cpu& c, MapBuilding b) {
 	constexpr uint32_t depth = 0x38;
 	const uint32_t dx = c.esp - 0x24;
@@ -273,8 +271,8 @@ void remove_radar_tower(rc::Cpu& c, MapBuilding b) {
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 }
 
-// The offsets are the frame's locals at 0xc below the entry esp in both;
-// the calls are below Steam's frame, 4 bytes shorter than GOG's.
+// The offsets are the frame's locals at 0xc below the entry esp; the calls
+// are below a frame 4 bytes shorter than the original's.
 void remove_outpost(rc::Cpu& c, MapBuilding b) {
 	constexpr uint32_t depth = 0x28;
 	const uint32_t dx = c.esp - 0xc;

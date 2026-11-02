@@ -27,8 +27,8 @@ objects the FLC owns for close, another player). After each call it notes
 the result and a hash of the FLC or of the player the call played, and
 masks ecx and edx to the parts of them that the function keeps (its
 `keeps`). The states are:
-- every FLC of the installs (the one tested and the checkout's game_steam/
-  and game_gog/), each content once, opened and decoded frame by frame,
+- every FLC of the installs (the one tested and the checkout's
+  game_gog/), each content once, opened and decoded frame by frame,
   every direction through its ring frame back to its first, each a test of
   its own;
 - FLCs made for the edge cases: every chunk type (DELTA_FLC's line skips,
@@ -51,10 +51,10 @@ masks ecx and edx to the parts of them that the function keeps (its
 The comparisons are those of the rest of the suite (gen_overrides): the
 hand-written functions and the recompiled ones, each against the originals
 under Unicorn from the same states; the memory, which holds the call log,
-and the frames below the driver. GOG's palette loader copies with SSE2 when
+and the frames below the driver. The palette loader copies with SSE2 when
 the CPU-info code has set its flag, which it does on every host, and the
-hand-written loader leaves the frame that path leaves (docs/re/gog.md,
-3.3): the states set the flag.
+hand-written loader leaves the frame that path leaves (docs/re/exe-os.md,
+11): the states set the flag.
 """
 
 from __future__ import annotations
@@ -201,15 +201,15 @@ def byte_run(rows: list[list[tuple]]) -> bytes:
     return chunk(BYTE_RUN, out)
 
 
-def rand_color(rng: random.Random, typ: int = COLOR_256, wrap: bool = False) -> bytes:
-    """Packets within the 256 entries (`wrap`: past them, which Steam's loader
-    wraps around and GOG's writes past its buffer)."""
+def rand_color(rng: random.Random, typ: int = COLOR_256) -> bytes:
+    """Packets within the 256 entries (past them, the loader writes past its
+    buffer)."""
     packets, at = [], 0
     while at < 256 and len(packets) < 6:
         skip = rng.randrange(0, 256 - at) if rng.random() < 0.3 else rng.randrange(0, 4)
-        if at + skip >= 256 and not wrap:
+        if at + skip >= 256:
             break
-        n = rng.randrange(1, 257 - min(at + skip, 255)) if not wrap else rng.randrange(1, 257)
+        n = rng.randrange(1, 257 - min(at + skip, 255))
         packets.append((skip, rng.randbytes(3 * n)))
         at += skip + n
     return color(packets or [(0, rng.randbytes(3 * 256))], typ)
@@ -344,7 +344,7 @@ def guests():
     return out
 
 
-def stubs(release: str) -> dict:
+def stubs() -> dict:
     """The game functions that the test stubs, by their overrides.toml
     names: their Guests."""
     from .gen_overrides import Guest
@@ -366,11 +366,8 @@ def stubs(release: str) -> dict:
         "flc_player_attach": Guest(2, attach, this=True, game=True,
                                    returns=answers.status("0, 7 or 0x10 (an interface error)")),
         "sprite_copy": Guest(1, ("mov eax, ecx", "ret 4"), this=True, game=True, returns=answers.this()),
+        "palette_destruct": Guest(0, ("ret",), this=True, game=True),
     }
-    if release == "steam":
-        out["palette_delete"] = Guest(1, ("mov eax, ecx", "ret 4"), this=True, game=True, returns=answers.this())
-    else:
-        out["palette_destruct"] = Guest(0, ("ret",), this=True, game=True)
     return out
 
 
@@ -474,7 +471,7 @@ class Case:
     after: bytes = b""
 
 
-def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: dict[str, int], release: str):
+def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: dict[str, int]):
     """Writes `case`'s world into the state `st`; `entries` are the guest
     functions' entries, `places` the relocated places of the named globals."""
     from . import gen_overrides as G
@@ -594,7 +591,7 @@ def corpus_case(path: str, size: int, link: str) -> Case:
     return Case(link, size, s, width, height)
 
 
-def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
+def edge_cases(rng: random.Random) -> list[tuple[str, Case]]:
     """The edge cases, by name."""
     cases = []
 
@@ -670,9 +667,6 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
                      (0x68, POOL + 9 * PALETTE_SIZE), (0x6c, OWNED_AT + 8), (0x70, OWNED_AT + 12)):
         s.set(FLC_AT + off, obj)
     add("close with owned objects", data, s.close().close(), 16, 8)
-    if release == "steam":
-        wrap = flc_file(4, 2, [frame([rand_color(rng, wrap=True), chunk(BLACK, b"")])] * 3, 1, 2)
-        add("palette packets past 256 entries", wrap, standard(1, 2), 4, 2)
     # Files cut short after a frame: the index and the decoder go on into
     # empty frames. (Cut inside a frame, the chunk sizes lead anywhere.)
     ends = [0x80]
@@ -683,7 +677,7 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
     return cases
 
 
-def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prepare, copies: dict[int, Snippet],
+def flc_tests(game: dict, entries: dict[str, int], img, prog, prepare, copies: dict[int, Snippet],
               relocated, places: dict[str, int], hand_written: dict[str, str], guest, corpus: list[str],
               data_dir: str, keeps: dict) -> list[Test]:
     """The FLC decoder's tests, of the hand-written functions and of the
@@ -699,7 +693,7 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     if set(by_name) != set(NAMES):
         raise RuntimeError(f"flc: overrides.toml has test = \"flc\" for {', '.join(sorted(by_name))}, not "
                            f"{', '.join(NAMES)}")
-    own = {entries[n]: (n, g) for n, g in stubs(release).items()}
+    own = {entries[n]: (n, g) for n, g in stubs().items()}
     who = types.SimpleNamespace(name="flc")
     closure, copied, infos, imports, stub_of = prepare([by_name[n][0] for n in DRIVEN], who, own)
     roots = {by_name[n][0] for n in DRIVEN}
@@ -741,8 +735,9 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
               [])]
 
     os.makedirs(data_dir, exist_ok=True)
-    rng = random.Random(f"flc:{release}")
-    cases: list[tuple[str, list[Case]]] = [("edge cases", [c for _, c in edge_cases(rng, release)])]
+    # The states' seed, which their kept Unicorn results are of.
+    rng = random.Random("flc:gog")
+    cases: list[tuple[str, list[Case]]] = [("edge cases", [c for _, c in edge_cases(rng)])]
     for path, size in corpus_files(corpus):
         key = hashlib.sha1(open(path, "rb").read()).hexdigest()
         link = os.path.join(data_dir, key + ".flc")
@@ -762,7 +757,7 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
                 list(objects.values()) + helpers
 
             def make(rng_, st, index, cs=cs):
-                setup(rng_, st, cs[index], {n: s.entry for n, s in objects.items()}, at, release)
+                setup(rng_, st, cs[index], {n: s.entry for n, s in objects.items()}, at)
             gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[make])
             tests.append(Test(snip, "overrides", "flc", f"{who_} {desc}", gen, opts=OPT_FUNC | OPT_NO_DEMAND,
                               nstates=len(cs), ret_label=ret, functions=tuple((EXE, f) for f in copied),

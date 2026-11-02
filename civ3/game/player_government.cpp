@@ -3,9 +3,7 @@
 // takes, the revolution and the choice of a government after it, the change
 // of government with its cities' resettlement, the person's revolution on
 // the main screen, war weariness, and the golden and scientific ages with the
-// cities' and units' upkeep of a turn. The code is the same in both releases
-// but for the compilers' arrangement of blocks and registers, a frame that
-// GOG's keeps 4 bytes larger, and a call that GOG's makes a tail jump.
+// cities' and units' upkeep of a turn.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -239,8 +237,8 @@ void choose_government(rc::Cpu& c, Player p) {
 	if (answer >= 0) direct_at<set_government>(c, depth, p, answer);
 }
 
-// The choice is called from the entry esp, as GOG's tail jump to it is
-// (Steam calls it below the frame).
+// The choice is called from the entry esp, as the original's tail jump to
+// it is.
 void start_revolution(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0xc;
 	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);

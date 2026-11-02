@@ -27,7 +27,7 @@ struct Unit;
 
 // The objects of the lists of the colonies, airbases, radar towers and
 // outposts, by the tile's `building` (docs/re/map.md, "The tile's other
-// methods"), as far as the tile reads them: the same in both releases.
+// methods"), as far as the tile reads them.
 struct MapBuildingLayout {
 	static constexpr bool partial = true;
 
@@ -113,10 +113,10 @@ bool is_water(rc::Cpu& c, Tile t);
 int32_t get_unknown_24(rc::Cpu& c, Tile t);
 uint8_t get_rivers(rc::Cpu& c, Tile t);
 uint8_t get_territory(rc::Cpu& c, Tile t);
-// The linker folded it with the same method of another class (Steam's vtable
-// at 0x00682538): the dword at 8.
+// The linker folded it with the same method of another class: the dword at
+// 8.
 int32_t get_resource(rc::Cpu& c, Tile t);
-// get_unit (slot 0xa0) is DataIO's size() in both releases, which the linker
+// get_unit (slot 0xa0) is DataIO's size(), which the linker
 // folded with it (civ3/engine/dataio.cpp): the dword at 0x0c, the tile's
 // `unit`.
 int32_t get_art(rc::Cpu& c, Tile t);

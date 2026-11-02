@@ -9,8 +9,8 @@ Kinds (README.md, "overrides"), all of them globals:
 - startup-folders: the language, 0 to 3 (2 keeps Cancel's case), with the
   world's records at Saves, Saves\\Auto and Scenarios now and then, as
   directories or files;
-- startup-labels: the labels' table, OK's and Cancel's labels (at Steam's
-  offsets and GOG's) of mixed case, code page 1252's letters, empty or long;
+- startup-labels: the labels' table, OK's and Cancel's labels (and the
+  dword after them) of mixed case, code page 1252's letters, empty or long;
 - startup-font: the default font, which the start-up passes on before it
   makes it, with the world's record at LSANS.fot now and then, a file,
   read-only or not, or a directory.
@@ -28,8 +28,8 @@ FONT_FILE = b"LSANS.fot"
 LANGUAGES = [0, 1, 2, 3]
 LABELS = [b"Cancel", b"oK", b"", b"Abbrechen \xe4\xf6", b"x" * 60]
 # The labels' table as far as OK's and Cancel's labels, and the offsets they
-# are at: Steam's Cancel and OK at 0x37c and 0x378, GOG's at 0x378 and 0x374
-# (civ3/game/install.cpp).
+# are at: Cancel and OK at 0x378 and 0x374 (civ3/game/install.cpp), and the
+# dword after them.
 SLOTS, TABLE = (0x37c, 0x378, 0x374), 0x380
 FONTS = [0, 0x12345678, 0x20001000]
 
@@ -68,8 +68,7 @@ def folders(rng: random.Random, st, w: files.World, edge: int | None) -> int:
 
 
 def labels(rng: random.Random, lay, st, edge: int | None) -> int:
-    # Labels at the three offsets that the releases read OK and Cancel at:
-    # Steam's OK is at GOG's Cancel's.
+    # Labels at the three offsets: Cancel's, OK's and the dword after them.
     table = Sparse(TABLE)
     first = LABELS[edge] if edge is not None else rng.choice(LABELS)
     for o, s in zip(SLOTS, [first, rng.choice(LABELS), rng.choice(LABELS)]):

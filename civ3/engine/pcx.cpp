@@ -4,7 +4,7 @@
 // dotted lines that the engine draws on those surfaces.
 //
 // They work on jgl's surfaces and palettes through their vtables, and call
-// small methods of the engine's that stay recompiled. GOG's compiler inlined
+// small methods of the engine's that stay recompiled. The compiler inlined
 // the small methods, strlen, memcpy and memset. The lines return nothing,
 // but each path returns what the original leaves in eax: its last call's
 // result or the value it compared last.
@@ -171,235 +171,6 @@ CIV3_RECOMPILED(fill16);
 CIV3_HAND_WRITTEN(pcx_decode16);
 CIV3_HAND_WRITTEN(pcx_decode8);
 
-#ifdef CIV3_RELEASE_STEAM
-
-CIV3_RECOMPILED(default_palette_get);
-CIV3_RECOMPILED(surface_format);
-CIV3_RECOMPILED(surface_clip);
-CIV3_RECOMPILED(surface_pitch);
-CIV3_RECOMPILED(surface_lock8);
-CIV3_RECOMPILED(surface_lock16);
-CIV3_RECOMPILED(surface_unlock);
-CIV3_RECOMPILED(surface_pixel8);
-CIV3_RECOMPILED(surface_pixel16);
-CIV3_RECOMPILED(palette_lut555);
-CIV3_RECOMPILED(palette_lut565);
-
-namespace {
-
-// The prefix the decoders skip: if the data starts with it, the data and
-// its size past it and its NUL.
-void skip_prefix(rc::Cpu& c, uint32_t magic, uint32_t& data, uint32_t& size) {
-	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::ptr(c, magic)));
-	if (std::strncmp(civ3::ptr(c, data), civ3::ptr(c, magic), n)) return;
-	data += n + 1;
-	size -= n + 1;
-}
-
-// The header copied into the frame at `to`, as memcpy copies it.
-PcxHeader copy_header(rc::Cpu& c, uint32_t to, uint32_t data) {
-	std::memcpy(civ3::ptr(c, to), civ3::ptr(c, data), PcxHeader::size);
-	return PcxHeader(c, to);
-}
-
-} // namespace
-
-// decode(data, size, palette, first, count): the PCX file in `data` decoded
-// into the surface, which it makes of the image's size: into 16 bits when the
-// surface has a delegate and the screen is not 8 bits deep, else into 8 bits
-// (the decoders below). Returns 3 without data, 0x17 for a file not of 8 bits
-// a pixel, or the decoder's result.
-CIV3_THISCALL(pcx_decode, 5) {
-	const uint32_t surface = c.ecx, palette = A(2), first = A(3), count = A(4);
-	uint32_t data = A(0), size = A(1);
-	if (!data) return 3;
-	skip_prefix(c, civ3::globals::pcx_magic, data, size);
-	if (PcxHeader(c, data).bits_per_pixel() != 8) return 0x17;
-	const bool sixteen =
-		civ3::call_virtual(c, surface, Surface::delegate) && civ3::call(c, civ3_screen_depth) != 8;
-	const Saved own(c);
-	const uint32_t r =
-	    civ3::call_method(c, sixteen ? civ3_pcx_decode16 : civ3_pcx_decode8, surface, {data, size, palette, first, count});
-	c.ebx = own.ebx;
-	c.esi = own.esi;
-	c.edi = own.edi;
-	return r;
-}
-
-// decode16(data, size, palette, first, count): the run-length coded pixels
-// converted through the lookup table of a palette that the decoder
-// constructs for itself, which has no jgl palette and so no table (null, as
-// it gives it). `first` is added to each pixel before the lookup. The
-// surface is made of the image's size with 16 bits; a line's bytes are
-// written, the rest of the surface's line skipped. Returns 3 for a file
-// that is not 8-bit PCX (or one before version 4 with a palette asked for),
-// the surface's error, 7 if its pixels cannot be had, or 0. The palette
-// given, if any, is assigned the local one.
-CIV3_THISCALL(pcx_decode16, 5) {
-	const uint32_t surface = c.ecx, to = A(2), first = A(3);
-	uint32_t data = A(0), size = A(1);
-	// The local palette and the header's copy, whose addresses the original
-	// passes on, and the calls below them.
-	constexpr uint32_t depth = 0x118;
-	const uint32_t palette = c.esp - depth, header_at = c.esp - 0x94;
-	method_at(c, depth, civ3_palette_construct, palette);
-	const uint32_t r = [&]() -> uint32_t {
-		if (!data) return 3;
-		const PixelFormat format(c, method_at(c, depth, civ3_surface_format, surface));
-		const uint32_t table =
-		    method_at(c, depth, format.rgb565() ? civ3_palette_lut565 : civ3_palette_lut555, palette);
-		skip_prefix(c, civ3::globals::pcx_magic16, data, size);
-		const PcxHeader h = copy_header(c, header_at, data);
-		if (!readable(h, to)) return 3;
-		const uint32_t height = height_of(h);
-		if (const uint32_t error = method_at(c, depth, civ3_surface_create, surface, {width_of(h), height, 16}))
-			return error;
-		if (!of_256_colours(h)) return 3;
-		const uint32_t line = line_of(h);
-		const uint32_t dst = method_at(c, depth, civ3_surface_lock16, surface);
-		if (!dst) return 7;
-		decode_runs(
-		    c, data + PcxHeader::size, dst, line, line * height, first, 2,
-		    [&](uint32_t at, uint32_t b, uint32_t count) {
-			    civ3::call_at(c, depth, civ3_fill16, {at, rd16(c, table + 2 * b), count});
-		    },
-		    [&] { return method_at(c, depth, civ3_surface_pitch, surface); });
-		method_at(c, depth, civ3_surface_unlock, surface, {1});
-		if (to) method_at(c, depth, civ3_palette_assign, to, {palette});
-		return 0;
-	}();
-	method_at(c, depth, civ3_palette_destruct, palette);
-	return r;
-}
-
-// decode8(data, size, palette, first, count): as decode16, into a surface of
-// 8 bits, each pixel plus `first`. The file's 256 colours (its last 0x300
-// bytes) are loaded as entries `first` to `first` + `count` (those past 255
-// wrap around, negative ones are written before the table) into RGBQUADs
-// after a BITMAPINFOHEADER, which with a palette are loaded into it, which
-// the surface then takes.
-CIV3_THISCALL(pcx_decode8, 5) {
-	const uint32_t surface = c.ecx, palette = A(2), first = A(3), count = A(4);
-	uint32_t data = A(0), size = A(1);
-	// The original saves ebx, esi and edi where palette entries -27 to -29
-	// write over them, and restores them from there: it returns with what
-	// they write. The calls are below them.
-	constexpr int32_t saved = -0x528;
-	constexpr uint32_t depth = 0x530;
-	wr32(c, c.esp + saved, c.ebx);
-	wr32(c, c.esp + saved - 4, c.esi);
-	wr32(c, c.esp + saved - 8, c.edi);
-	// The BITMAPINFO of the colours, which the original passes on, and the
-	// header's copy.
-	const uint32_t info = c.esp - 0x4e4, quads = c.esp - 0x4bc, header_at = c.esp - 0x88;
-	const uint32_t r = [&]() -> uint32_t {
-		if (!data) return 3;
-		skip_prefix(c, civ3::globals::pcx_magic8, data, size);
-		const PcxHeader h = copy_header(c, header_at, data);
-		if (!readable(h, palette)) return 3;
-		const uint32_t width = width_of(h), height = height_of(h);
-		if (const uint32_t error = method_at(c, depth, civ3_surface_create, surface, {width, height, 8}))
-			return error;
-		if (!of_256_colours(h)) return 3;
-		const uint32_t line = line_of(h);
-		const uint32_t dst = method_at(c, depth, civ3_surface_lock8, surface);
-		if (!dst) return 7;
-		decode_runs(
-		    c, data + PcxHeader::size, dst, line, line * height, first, 1,
-		    [&](uint32_t at, uint32_t b, uint32_t n) { std::memset(civ3::ptr(c, at), static_cast<int>(b), n); },
-		    [&] { return method_at(c, depth, civ3_surface_pitch, surface); });
-		method_at(c, depth, civ3_surface_unlock, surface, {1});
-		load_quads(c, quads, data + size - PcxHeader::palette_bytes, first, count);
-		if (!palette) return 0;
-		// The palette's load reads entries past 255 from the locals after the
-		// table: the last entry's index and the entry after it, the surface's
-		// creation's result, the height and the width.
-		if (sgn(first) < sgn(first + count)) {
-			wr32(c, c.esp - 0xbc, entry_index(first + count - 1));
-			wr32(c, c.esp - 0xb8, first + count);
-		} else {
-			wr32(c, c.esp - 0xb8, first);
-		}
-		wr32(c, c.esp - 0xb4, 0);
-		wr32(c, c.esp - 0xb0, height);
-		wr32(c, c.esp - 0xac, width);
-		method_at(c, depth, civ3_palette_set_quads, palette, {info, first, count});
-		method_at(c, depth, civ3_surface_set_palette, surface, {palette});
-		return 0;
-	}();
-	c.ebx = rd32(c, c.esp + saved);
-	c.esi = rd32(c, c.esp + saved - 4);
-	c.edi = rd32(c, c.esp + saved - 8);
-	return r;
-}
-
-namespace {
-
-// Steam's lines: the line between `a` and `b` at `across` along `axis` of
-// the clip RECT, in 16 bits (`words`) or 8, its first pixel's address from
-// `pixel`. A 16-bit line takes a palette index, which the default palette
-// converts through the lookup table of the surface's format (none for
-// another format, which draws nothing), or a pixel with bit 31 set
-// (docs/re/jgl.md, 2.4); an 8-bit line the palette index in the colour's
-// low byte. The original asks the surface for its clip RECT before each of
-// its reads of it.
-uint32_t steam_line(rc::Cpu& c, uint32_t across, uint32_t a, uint32_t b, uint32_t colour, const Axis& axis,
-                    bool words, rc::HostFn pixel) {
-	const uint32_t surface = c.ecx;
-	if (!Surface(c, surface).jgl_surface()) return surface;
-	auto clip = [&] { return Clip(c, call_method(c, civ3_surface_clip, surface)); };
-	Clip r = clip();
-	if (sgn(across) < axis.lo(r)) return r.addr;
-	r = clip();
-	if (sgn(across) >= axis.hi(r)) return r.addr;
-	if (a == b) return a;
-	if (words) {
-		if (!(colour & 0x80000000u)) {
-			if (const uint32_t palette = civ3::call(c, civ3_default_palette_get)) {
-				const PixelFormat format(c, call_method(c, civ3_surface_format, surface));
-				const uint32_t rgb565 = format.rgb565();
-				if (rgb565 > 1) return format.addr;
-				const uint32_t table = call_method(c, rgb565 ? civ3_palette_lut565 : civ3_palette_lut555, palette);
-				colour = rd16(c, table + 2 * (colour & 0xFF));
-			}
-		}
-		colour &= 0xFFFF;
-	}
-	if (sgn(a) > sgn(b)) std::swap(a, b);
-	r = clip();
-	if (sgn(a) >= axis.to(r)) return r.addr;
-	r = clip();
-	if (sgn(b) < axis.from(r)) return r.addr;
-	r = clip();
-	if (sgn(a) < axis.from(r)) a = static_cast<uint32_t>(axis.from(clip()));
-	r = clip();
-	if (sgn(b) >= axis.to(r)) b = static_cast<uint32_t>(axis.to(clip())) - 1;
-	const bool down = &axis == &vertical;
-	const uint32_t p = call_method(c, pixel, surface, {down ? across : a, down ? a : across});
-	if (!p) return 0;
-	// Every other pixel; a vertical line steps by its pitch's.
-	const uint32_t step = (down ? call_method(c, civ3_surface_pitch, surface) : 1) << (words ? 2 : 1);
-	dotted(c, p, b - a + 1, step, colour, words);
-	return call_method(c, civ3_surface_unlock, surface, {1});
-}
-
-} // namespace
-
-// The dotted lines: every other pixel of the line between a and b (either
-// way round) from its lower end, half its pixels rounded down, drawn in the
-// colour and clipped to the jgl surface's clip RECT. A line whose clipped
-// ends are the same pixel wraps its count around and writes on until it
-// faults, as the original does.
-//
-// hline16(x1, x2, y, colour) and vline16(x, y1, y2, colour).
-CIV3_THISCALL(dotted_hline16, 4) { return steam_line(c, A(2), A(0), A(1), A(3), horizontal, true, civ3_surface_pixel16); }
-CIV3_THISCALL(dotted_vline16, 4) { return steam_line(c, A(0), A(1), A(2), A(3), vertical, true, civ3_surface_pixel16); }
-
-// hline8(x1, x2, y, colour) and vline8(x, y1, y2, colour).
-CIV3_THISCALL(dotted_hline8, 4) { return steam_line(c, A(2), A(0), A(1), A(3), horizontal, false, civ3_surface_pixel8); }
-CIV3_THISCALL(dotted_vline8, 4) { return steam_line(c, A(0), A(1), A(2), A(3), vertical, false, civ3_surface_pixel8); }
-
-#else
 
 namespace {
 
@@ -421,7 +192,7 @@ PcxHeader copy_header(rc::Cpu& c, uint32_t to, uint32_t data) {
 	return PcxHeader(c, to);
 }
 
-// GOG's inlined methods of the engine's that call a jgl object at +4 of
+// The inlined methods of the engine's that call a jgl object at +4 of
 // `holder`, from `depth` below the caller's entry: without one, 0.
 uint32_t jgl_at(rc::Cpu& c, uint32_t depth, uint32_t holder, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
 	const uint32_t jgl = rd32(c, holder + 4);
@@ -430,8 +201,12 @@ uint32_t jgl_at(rc::Cpu& c, uint32_t depth, uint32_t holder, uint32_t slot, std:
 
 } // namespace
 
-// decode(data, size, palette, first, count), as Steam's (above), with strlen
-// and memcpy inlined. It gives its caller its ebx, ebp and esi back, but
+// decode(data, size, palette, first, count): the PCX file in `data` decoded
+// into the surface, which it makes of the image's size: into 16 bits when the
+// surface has a delegate and the screen is not 8 bits deep, else into 8 bits
+// (the decoders below). Returns 3 without data, 0x17 for a file not of 8 bits
+// a pixel, or the decoder's result. strlen and memcpy are inlined. It gives
+// its caller its ebx, ebp and esi back, but
 // passes on the edi a decoder returns with (decode8's below).
 CIV3_THISCALL(pcx_decode, 5) {
 	const uint32_t surface = c.ecx, palette = A(2), first = A(3), count = A(4);
@@ -452,9 +227,16 @@ CIV3_THISCALL(pcx_decode, 5) {
 	return r;
 }
 
-// decode16(data, size, palette, first, count), as Steam's (above), with the
-// surface's methods inlined. The local palette's table is null without its
-// jgl palette.
+// decode16(data, size, palette, first, count): the run-length coded pixels
+// converted through the lookup table of a palette that the decoder
+// constructs for itself, which has no jgl palette and so no table (null, as
+// it gives it). `first` is added to each pixel before the lookup. The
+// surface is made of the image's size with 16 bits; a line's bytes are
+// written, the rest of the surface's line skipped. Returns 3 for a file
+// that is not 8-bit PCX (or one before version 4 with a palette asked for),
+// the surface's error, 7 if its pixels cannot be had, or 0. The palette
+// given, if any, is assigned the local one. The surface's methods are
+// inlined.
 CIV3_THISCALL(pcx_decode16, 5) {
 	const uint32_t surface = c.ecx, to = A(2), first = A(3);
 	uint32_t data = A(0);
@@ -492,8 +274,12 @@ CIV3_THISCALL(pcx_decode16, 5) {
 	return r;
 }
 
-// decode8(data, size, palette, first, count), as Steam's (above), with the
-// surface's methods and memset inlined.
+// decode8(data, size, palette, first, count): as decode16, into a surface of
+// 8 bits, each pixel plus `first`. The file's 256 colours (its last 0x300
+// bytes) are loaded as entries `first` to `first` + `count` (those past 255
+// wrap around, negative ones are written before the table) into RGBQUADs
+// after a BITMAPINFOHEADER, which with a palette are loaded into it, which
+// the surface then takes. The surface's methods and memset are inlined.
 CIV3_THISCALL(pcx_decode8, 5) {
 	const uint32_t surface = c.ecx, palette = A(2), first = A(3), count = A(4);
 	uint32_t data = A(0), size = A(1);
@@ -544,10 +330,15 @@ CIV3_THISCALL(pcx_decode8, 5) {
 
 namespace {
 
-// GOG's lines, as Steam's (above), with the surface's and the palette's
-// methods inlined: they call jgl's surface, or have 0 without one.
-uint32_t gog_line(rc::Cpu& c, uint32_t across, uint32_t a, uint32_t b, uint32_t colour, const Axis& axis,
-                  bool words) {
+// The lines: the line between `a` and `b` at `across` along `axis` of the
+// clip RECT, in 16 bits (`words`) or 8. A 16-bit line takes a palette index,
+// which the default palette converts through the lookup table of the
+// surface's format (none for another format, which draws nothing), or a
+// pixel with bit 31 set (docs/re/jgl.md, 2.4); an 8-bit line the palette
+// index in the colour's low byte. The surface's and the palette's methods
+// are inlined: they call jgl's surface, or have 0 without one.
+uint32_t dotted_line(rc::Cpu& c, uint32_t across, uint32_t a, uint32_t b, uint32_t colour, const Axis& axis,
+                     bool words) {
 	const uint32_t surface = c.ecx;
 	const bool down = &axis == &vertical;
 	if (!Surface(c, surface).jgl_surface()) return c.eax;
@@ -601,11 +392,16 @@ uint32_t gog_line(rc::Cpu& c, uint32_t across, uint32_t a, uint32_t b, uint32_t 
 
 } // namespace
 
+// The dotted lines: every other pixel of the line between a and b (either
+// way round) from its lower end, half its pixels rounded down, drawn in the
+// colour and clipped to the jgl surface's clip RECT. A line whose clipped
+// ends are the same pixel wraps its count around and writes on until it
+// faults, as the original does.
+//
 // hline16(x1, x2, y, colour), vline16(x, y1, y2, colour), hline8(x1, x2, y,
-// colour) and vline8(x, y1, y2, colour), as Steam's (above).
-CIV3_THISCALL(dotted_hline16, 4) { return gog_line(c, A(2), A(0), A(1), A(3), horizontal, true); }
-CIV3_THISCALL(dotted_vline16, 4) { return gog_line(c, A(0), A(1), A(2), A(3), vertical, true); }
-CIV3_THISCALL(dotted_hline8, 4) { return gog_line(c, A(2), A(0), A(1), A(3), horizontal, false); }
-CIV3_THISCALL(dotted_vline8, 4) { return gog_line(c, A(0), A(1), A(2), A(3), vertical, false); }
+// colour) and vline8(x, y1, y2, colour).
+CIV3_THISCALL(dotted_hline16, 4) { return dotted_line(c, A(2), A(0), A(1), A(3), horizontal, true); }
+CIV3_THISCALL(dotted_vline16, 4) { return dotted_line(c, A(0), A(1), A(2), A(3), vertical, true); }
+CIV3_THISCALL(dotted_hline8, 4) { return dotted_line(c, A(2), A(0), A(1), A(3), horizontal, false); }
+CIV3_THISCALL(dotted_vline8, 4) { return dotted_line(c, A(0), A(1), A(2), A(3), vertical, false); }
 
-#endif

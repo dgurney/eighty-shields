@@ -25,7 +25,7 @@
 // addresses go to callees are guest memory: the header's fields that
 // save_present_with_guid freads, where a short file leaves the frame's
 // bytes, and the Save dialog's buffers, at the places the original's frames
-// have them in both releases, so that a read past what was written reads
+// have them, so that a read past what was written reads
 // what the original's would; the rest at places of their own. The DCL's
 // work buffers are allocated and freed as the original does, as the heap's
 // later blocks, and what the saves hold of stale heap memory, depend on it
@@ -331,7 +331,7 @@ namespace {
 constexpr uint32_t guid_at = 0x530, mapped_at = 0x520, path_at = 0x50c, temp_at = 0x40c;
 constexpr uint32_t frame = 0x530;
 // Where load_game and save_present_with_guid call decompress from, as the
-// originals do in both releases: explode's work buffer, whose bytes the
+// originals do: explode's work buffer, whose bytes the
 // heap keeps after it is freed, holds the address of decompress's streams
 // in its frame, as the original's holds it (the DCL keeps its state where
 // the original does for the same reason, civ3/dcl/dcl.cpp).
@@ -478,8 +478,8 @@ int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
 
 namespace {
 
-// save_present_with_guid's locals, where the original's frame has them in
-// both releases: the temporary file, and what it freads of the header, the
+// save_present_with_guid's locals, where the original's frame has them:
+// the temporary file, and what it freads of the header, the
 // magic, the 0x1a, a version (the major, then the minor) and the GUID.
 constexpr uint32_t present_temp_at = 0x40c, present_magic_at = 0x424, present_mark_at = 0x429,
                    present_number_at = 0x428, present_guid_at = 0x41c;
@@ -512,7 +512,7 @@ bool civ3::save::save_present_with_guid(rc::Cpu& c, gaddr<const char> path, gadd
 namespace {
 
 // The Save dialog's path and its copy without the extension, where the
-// original's frame has them in both releases.
+// original's frame has them.
 constexpr uint32_t dialog_path_at = 0x100, dialog_copy_at = 0x200;
 constexpr uint32_t dialog_frame = 0x200;
 constexpr uint32_t path_size = 0x100;
@@ -542,7 +542,7 @@ void civ3::save::save_game_dialog(rc::Cpu& c) {
 namespace {
 
 // The autosave's date and the listing's pattern and find data, where the
-// original's frames have them in both releases; the calls go below them.
+// original's frames have them; the calls go below them.
 constexpr uint32_t date_at = 0x7c;
 constexpr uint32_t pattern_at = 0x104, find_data_at = 0x21c;
 constexpr int32_t default_autosaves = 5;

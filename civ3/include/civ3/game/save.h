@@ -51,7 +51,7 @@ inline Field<int32_t> save_major(const rc::Cpu& c) { return {c.mem, globals::sav
 inline Field<int32_t> save_minor(const rc::Cpu& c) { return {c.mem, globals::save_minor}; }
 inline Array<Field<uint8_t>, 16> save_guid(const rc::Cpu& c) { return {c.mem, globals::save_guid}; }
 
-// The compressor's temporary file (Steam 0x006075d0 constructs one, 0x400
+// The compressor's temporary file (0x005f7800 constructs one, 0x400
 // bytes of zeros), which compress and decompress write through: its name,
 // "save<N>.tmp", once one of them has made it, and empty before. Its
 // destructor deletes the file. Nothing reads past the name's NUL.

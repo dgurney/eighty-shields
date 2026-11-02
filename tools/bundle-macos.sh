@@ -84,7 +84,7 @@ relink() {
 relink "$contents/MacOS/Civ3Remaster" "$(dirname "$(realpath "$exe")")"
 install_name_tool -add_rpath @executable_path/../Frameworks "$contents/MacOS/Civ3Remaster" 2>/dev/null
 
-# GOG's install has the game's icon; Steam's doesn't.
+# The install has the game's icon (goggame-*.ico).
 icon=""
 for ico in "$game"/goggame-*.ico; do
 	if [[ -f $ico ]] && sips -s format icns "$ico" --out "$contents/Resources/Civ3Remaster.icns" >/dev/null; then

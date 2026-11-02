@@ -1186,12 +1186,12 @@ HLE_API("user32", GetSystemMetrics, 1) {
 
 namespace {
 // sizeof(DEVMODEA): 156, or 148 in headers before Windows 2000 (without the
-// panning fields), which GOG's jgl.dll (2004) uses. Windows accepts both.
+// panning fields), which jgl.dll (2004) uses. Windows accepts both.
 constexpr uint16_t kDevModeSize = 156, kDevModeSizeOld = 148;
 // The fields up to dmDisplayFrequency, all that is filled in here.
 constexpr uint32_t kDevModeFilled = 124;
 
-// Writes no further than the size the caller declares. GOG's jgl.dll saves
+// Writes no further than the size the caller declares. jgl.dll saves
 // the current mode into a 148-byte DEVMODEA without setting dmSize, and the
 // screen width and height it reports to the exe follow it in its object.
 void write_devmode(uint32_t p, const display::Mode& m) {

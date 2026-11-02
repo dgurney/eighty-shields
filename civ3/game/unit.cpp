@@ -1,7 +1,5 @@
 // The unit's constructors and its UNIT record's write, read and size
-// (docs/re/units.md). The record functions and the unit's own constructor
-// are the same code in both releases, the base's constructor and the read
-// but for scheduling.
+// (docs/re/units.md).
 
 #include "civ3/game/save.h"
 #include "civ3/game/unit.h"

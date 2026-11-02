@@ -1,8 +1,6 @@
 // A generated map (docs/re/map.md, "Generation"): the map's slot 0x74, which
 // calls the generation's steps in order, the new game's call of it under the
-// busy cursor, and the chokepoints marked on the result. The code is the same
-// in both releases but for the compilers' arrangement of it and the places of
-// a few locals in the frames.
+// busy cursor, and the chokepoints marked on the result.
 //
 // The steps are hand-written (map_generation.cpp, map_terrain.cpp,
 // map_rivers.cpp, map_placement.cpp) and called directly, but the two the
@@ -95,7 +93,7 @@ uint32_t index_of(const Map& map, int32_t x, int32_t y) {
 }
 
 // The four tiles that share an edge with a tile, (dx, dy), as the table at
-// 0x0068d600 / 0x0067055c has them.
+// 0x0067055c has them.
 constexpr int32_t edge_dx[] = {1, 1, -1, -1}, edge_dy[] = {-1, 1, 1, -1};
 
 Tile at_xy(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
@@ -125,8 +123,7 @@ namespace civ3::map {
 // has more than 25 tiles and fewer than the landmass's less 25, the tile is
 // a chokepoint.
 //
-// The offsets are locals at GOG's places (Steam's frame is 0x10 bytes
-// deeper, its offsets lower).
+// The offsets are locals at the original's places.
 void mark_chokepoints(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x54;
 	const uint32_t dx_at = c.esp - 0x18, dy_at = c.esp - 0x14;

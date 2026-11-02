@@ -2,7 +2,7 @@
 // score"): a player's score of the turn and its parts, their averages over
 // the turns with the victory locations' points, the culture a civilization
 // needs to win, and the history of the turns' scores that the game keeps
-// (the HIST record), the same in both releases.
+// (the HIST record).
 #pragma once
 
 #include "civ3/engine/dataio.h"
@@ -12,7 +12,7 @@
 
 namespace civ3 {
 
-// A turn of the history (`new 0x28`, vtable Steam 0x0068a5e4), in a list
+// A turn of the history (`new 0x28`, vtable 0x0066d4fc), in a list
 // through `next`: per player that the turn counts (an alliance's first
 // player, its members summed into its entry where the victories go to
 // alliances), its arrays of `count` dwords.
@@ -45,7 +45,7 @@ struct HistoryTurn : View<HistoryTurn, HistoryTurnLayout> {
 	CIV3_FIELDS(vtable, next, turn, year, count, players, unknown_28, scores, cultures, victory_points)
 };
 
-// The history (Steam 0x00b5b460, GOG 0x00b38c60), the saved game's HIST
+// The history (0x00b38c60), the saved game's HIST
 // record, which the end of the game's screens show [guess: the histograph
 // and the Historical Ranking]: its turns, the players they have counted,
 // and the five cities of the most culture of their owners.

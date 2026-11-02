@@ -1,9 +1,7 @@
 // The name list (civ3/include/civ3/ui/name_list.h, docs/re/interface.md, "The
 // name list"): its constructor and its base's destructor, its cursor, its
-// staged add and sort, and its vtable's fill and free of an item. The list
-// template's code is the same in both releases but for the compilers':
-// Steam's interface methods are compiled without optimisation, and GOG's
-// sort inlines strcmp and the swap of two nodes (Steam 0x00401730).
+// staged add and sort, and its vtable's fill and free of an item. The sort
+// inlines strcmp and the swap of two nodes.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
@@ -107,23 +105,23 @@ gaddr<char> name_list_cursor_name(rc::Cpu&, NameList self) {
 }
 
 int32_t name_list_add_named(rc::Cpu& c, NameList self, gaddr<const char> name, int32_t id, uint32_t unknown_20,
-                            uint32_t tag) {
+                            uint32_t tag, uint32_t depth) {
 	self.name().set(name.addr);
 	self.unknown_20() = unknown_20;
 	self.tag() = tag;
-	return static_cast<int32_t>(call_method(c, civ3_name_list_add, self.addr, {u32(id)}));
+	return static_cast<int32_t>(method_at(c, depth, civ3_name_list_add, self.addr, {u32(id)}));
 }
 
 void name_list_sort(rc::Cpu& c, NameList self, int32_t mode) {
 	for (int32_t i = 0; i < self.count() - 1; ++i) {
 		direct<name_list_seek>(c, self, i);
-		uint32_t best = direct<name_list_cursor_name>(c, self).addr;
+		uint32_t best = name_list_cursor_name(c, self).addr;
 		int32_t best_at = i;
 		for (int32_t j = i + 1; j < self.count(); ++j) {
 			const uint32_t name = direct<name_list_next>(c, self).addr ? self.current().name().get() : 0;
 			const int order = mode == 1 ? strcasecmp(ptr(c, name), ptr(c, best)) : std::strcmp(ptr(c, name), ptr(c, best));
 			if (order < 0) {
-				best = direct<name_list_cursor_name>(c, self).addr;
+				best = name_list_cursor_name(c, self).addr;
 				best_at = self.index();
 			}
 		}
@@ -156,12 +154,8 @@ void name_list_free_item(rc::Cpu& c, NameList self, NameItem item) {
 
 CIV3_ADAPTER(name_list_construct, civ3::ui::name_list_construct);
 CIV3_ADAPTER(popup_list_destruct, civ3::ui::name_list_destruct_base);
-CIV3_ADAPTER(name_list_count, civ3::ui::name_list_count);
 CIV3_ADAPTER(name_list_seek, civ3::ui::name_list_seek);
 CIV3_ADAPTER(name_list_next, civ3::ui::name_list_next);
-CIV3_ADAPTER(name_list_cursor_id, civ3::ui::name_list_cursor_id);
-CIV3_ADAPTER(name_list_cursor_name, civ3::ui::name_list_cursor_name);
-CIV3_ADAPTER(name_list_add_named, civ3::ui::name_list_add_named);
 CIV3_ADAPTER(name_list_sort, civ3::ui::name_list_sort);
 CIV3_ADAPTER(name_list_fill_item, civ3::ui::name_list_fill_item);
 CIV3_ADAPTER(name_list_free_item, civ3::ui::name_list_free_item);

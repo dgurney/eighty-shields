@@ -3,18 +3,16 @@
 // Leader_capture_city), the barbarians' raid that takes its place, the
 // change of owner (C3X's Leader_do_capture_city), a city razed by its taker,
 // the loser's new capital and lost spaceship, the citizens' resistance and
-// the city's animation off the map. The code is the same in both releases
-// but for the order of a few reads, GOG's moves of the link's constant
-// strings where Steam has strcat, and the frames' locals, which GOG keeps
-// elsewhere and nothing reads after.
+// the city's animation off the map. The original moves the link's constant
+// strings into place inline.
 //
 // The original reads some of the players' fields through the player's
 // address and others through the players_ globals of the first player's,
-// indexed by a player, and the releases differ in which for a few (the
-// loser's treasury in the gold taken): the game has each in one place. The
-// hand-written code mostly follows Steam's, and writes where both write.
-// The locals whose addresses go to callees stay where Steam's frames have
-// them, and the calls are below them: the city order's type and id, the
+// indexed by a player: the game has each in one place, so the hand-written
+// code's choice for a few (the loser's treasury in the gold taken) differs
+// from the original's without effect. The locals whose addresses go to
+// callees stay in frames of their own, and the calls are below them: the
+// city order's type and id, the
 // change of owner's copy of the city's CTPG, a sea's direction and
 // neighbor_offset's offsets.
 
@@ -120,8 +118,8 @@ constexpr uint32_t city_points = 8, cities_to_eliminate = 0;
 // conversion refused, 16 a city razed; and what a capture adds to them.
 constexpr uint32_t taken_13 = 13, taken_14 = 14, refused = 15;
 constexpr int32_t taken_weight = 0x10;
-// The network object's pending message of a city converted (Steam
-// 0x00767364 on): its kind, the city's id, the taker, the loser and -1;
+// The network object's pending message of a city converted (0x0074cfc4
+// on): its kind, the city's id, the taker, the loser and -1;
 // the kinds of a city with a wonder and of one without.
 constexpr uint32_t mp_pending = 0x2064;
 constexpr uint32_t pending_wonder = 0x1000, pending_plain = 0x800;

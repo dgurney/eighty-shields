@@ -28,10 +28,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m recomp.tests", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam")),
-                    help="Civ3 Complete install, Steam or GOG (contains Conquests/)")
+    ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_gog")),
+                    help="Civ3 Complete install (contains Conquests/)")
     ap.add_argument("--build-dir", help="build and report directory (default: "
-                    f"{default_build_dir(ROOT, 'difftest-<release>')}, one per release so that they can run at once)")
+                    f"{default_build_dir(ROOT, 'difftest')})")
     ap.add_argument("--suites", default="forms,edge,sweep,x87,blocks,funcs,overrides")
     ap.add_argument("--states", type=int, default=48, help="random initial states per test")
     ap.add_argument("--instances", type=int, default=6, help="game instances per instruction form")
@@ -44,7 +44,7 @@ def main(argv=None) -> int:
                     help="the overrides suite's dcl, flc, pcx and text tests run over the compressed saves and "
                          "scenarios, the FLC files, the PCX files and the text files under these files and "
                          "directories (repeatable; default: the game, the "
-                         "checkout's game_steam/ and game_gog/, and its saves)")
+                         "checkout's game_gog/, and its saves)")
     ap.add_argument("-D", "--define", action="append", default=[], metavar="NAME=VALUE",
                     help="preprocessor definition for all compiled code (repeatable), e.g. "
                          "RC_HOST_ALIGNED_ATOMICS_ONLY=1 to run ARM64's unaligned-atomic code")
@@ -97,11 +97,13 @@ def main(argv=None) -> int:
         getattr(args, k) == ap.get_default(k) for k in ("suites", "states", "instances", "blocks", "funcs", "seed"))
 
     from . import known, report
-    from .gen_forms import game_release
+    from ..metadata import metadata_for
+    from ..pe import Image
 
-    # The game code to test, and the known differences, are the release's.
-    args.release = game_release(args.game)
-    args.build_dir = args.build_dir or default_build_dir(ROOT, f"difftest-{args.release}")
+    # Refuse another game's binaries before the long work.
+    for exe in ("Civ3Conquests.exe", "jgl.dll"):
+        metadata_for(Image.load(os.path.join(args.game, "Conquests", exe)))
+    args.build_dir = args.build_dir or default_build_dir(ROOT, "difftest")
 
     t0 = time.time()
     rng = random.Random(args.seed)
@@ -140,8 +142,8 @@ def main(argv=None) -> int:
         from . import gen_overrides
 
         if args.corpus is None:
-            args.corpus = [args.game] + [p for p in (os.path.join(ROOT, d) for d in ("game_steam", "game_gog"))
-                                         if os.path.isdir(p)] + \
+            gog = os.path.join(ROOT, "game_gog")
+            args.corpus = [args.game] + ([gog] if os.path.isdir(gog) else []) + \
                 sorted(os.path.join(ROOT, f) for f in os.listdir(ROOT) if f.lower().endswith(".sav"))
         # A filtered run makes only the tests the filter can pick (and
         # generate() makes the same tests whichever others it makes).
@@ -171,7 +173,7 @@ def main(argv=None) -> int:
     tests = link_variants(tests)
     for k, t in enumerate(tests):
         t.tid = k
-        t.known = known.match(t.group, t.desc, args.release)
+        t.known = known.match(t.group, t.desc)
     # The tests whose states take Unicorn longest first, the overrides suite's
     # over files, then the others as they came: Unicorn's results are kept
     # by each test's own code (Build.reference_key), which a new override's
@@ -181,8 +183,8 @@ def main(argv=None) -> int:
     snippets = list(dict.fromkeys(s for t in order for s in [t.snip] + t.snip.deps))
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
-    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release, args.fresh,
-              args.keep_specs, args.fill_check)
+    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.fresh, args.keep_specs,
+              args.fill_check)
     b.long_ok = args.long
     if "overrides" in suites:
         b.image = gen_overrides.image_data(args.game)
@@ -203,14 +205,14 @@ def main(argv=None) -> int:
         if args.ranges != "off":
             from . import ranges
 
-            ranges.preload(args.release)
+            ranges.preload()
         found_dir = os.path.join(b.dir, "ranges")
         shutil.rmtree(found_dir, ignore_errors=True)
         # A run of the whole suite, or of a large share of it, takes the
         # machine's lock for one (slots.py): a second waits rather than
         # sharing the CPUs with it.
         with (contextlib.nullcontext() if args.filter and not getattr(args, "large", False) else
-              slots.whole_run(f"{ROOT} on {args.release}" + (f", --filter {args.filter[:60]}" if args.filter else ""))):
+              slots.whole_run(ROOT + (f", --filter {args.filter[:60]}" if args.filter else ""))):
             out = b.run(exe, tests, args.states, args.seed, args.max_print)
         if args.ranges != "off":
             from . import ranges

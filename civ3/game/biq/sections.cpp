@@ -3,9 +3,7 @@
 // UNIT and WSIZ. Each reads its section's tag and count, resizes its array
 // to the count (TFRM's to 13), reads each record, and sets up what files
 // before some version lack, writing records by their index without
-// checking how many there are, as the original does. The code is the same
-// in both releases but for scheduling and the test of the version, which
-// differs only for a NaN.
+// checking how many there are, as the original does.
 //
 // A count that the loader does not expect only shows an error: the popup's
 // parameters (the count expected and the scenario's path), then the error

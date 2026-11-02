@@ -3,9 +3,7 @@
 // best government, the government's update when its timer runs out and
 // the turn's revolution and mobilization, a tech's value and the research
 // it suggests, and the value of another player's map. The person's
-// players go through them too where the person asks the advisors. The code
-// is the same in both releases but for the compilers' arrangement of
-// registers.
+// players go through them too where the person asks the advisors.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

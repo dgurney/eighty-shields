@@ -43,12 +43,12 @@ struct UnitEscorters : View<UnitEscorters, UnitEscortersLayout> {
 	CIV3_FIELDS(io, unknown_1c, count, allocator, first, last, end)
 };
 
-// A unit, the same in both releases (docs/re/units.md): a class whose base
+// A unit (docs/re/units.md): a class whose base
 // derives from DataIO, at 0, and from a class of one virtual method, at 0x1c,
 // whose objects the game's lists hold (the unit list's items point there).
 // Its methods take the unit itself, not the item. The constructor writes
-// none of the game's fields, which the spawning code sets (init, 0x005ca540 /
-// 0x005bb9e0), nor clears them: a unit made in a session saves what its
+// none of the game's fields, which the spawning code sets (init, 0x005bb9e0),
+// nor clears them: a unit made in a session saves what its
 // memory held before.
 struct UnitLayout {
 	embed<DataIO> io;                  // 0x000, "UNIT": its record is 0x20 to 0x1f7, then `escorters`
@@ -264,14 +264,14 @@ struct Unit : View<Unit, UnitLayout> {
 	uint32_t run_standing_orders(rc::Cpu& c, uint32_t pass) const { return call_virtual(c, standing_orders, {pass}); }
 };
 
-// The unit list, a static object (`Game+0x830` in Steam, `+0x828` in GOG),
+// The unit list, a static object (`Game+0x828`),
 // an IdList of the units by id, and a unit in it.
 static_assert(offsetof(UnitLayout, item_vtable) == IdList::item_base);
 inline IdList the_unit_list(const rc::Cpu& c) { return {c, globals::unit_list}; }
 inline Unit find_unit(const IdList& units, int32_t id) { return {units.mem, units.object(id)}; }
 
-// The units on each tile (C3X's TileUnits): a static list by id (Steam
-// 0x00a755d0, GOG 0x00a52dd4) laid out as an IdList, but whose slots hold
+// The units on each tile (C3X's TileUnits): a static list by id
+// (0x00a52dd4) laid out as an IdList, but whose slots hold
 // values. A tile's `unit` is the slot of its first unit, and each slot the
 // next one's, so a tile's units are a chain.
 struct TileUnitSlotLayout {

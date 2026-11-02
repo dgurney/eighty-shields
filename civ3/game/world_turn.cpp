@@ -1,8 +1,6 @@
 // The world's turn (docs/re/map.md, "The world's turn"): the plague and each
 // city's turn of it, and the resources that run out every fifth turn, which
-// perform_interturn runs after the players' production phases. The code is
-// the same in both releases but for the compilers' arrangement of blocks and
-// registers and frames that GOG's keeps 4 bytes larger.
+// perform_interturn runs after the players' production phases.
 //
 // The original reads the GAME section's plague at an address of its own
 // (game_setup_plague), past the part of the section the tester keeps; the
@@ -187,8 +185,9 @@ void map_message(Cpu& c, uint32_t depth, int32_t x, int32_t y, uint32_t key) {
 
 namespace civ3::cities {
 
-// The plague's turn in a city (`depth` 0xc, and 0x10 where Steam's keeps
-// ebx too, GOG's 0x14): its catching it at the chance's draw; then where it has it,
+// The plague's turn in a city (`depth` 0xc, and 0x10 where a register more
+// is saved; the original's frame is 0x14 there): its catching it at the
+// chance's draw; then where it has it,
 // each unit on its tile at a draw of 0x800 below the strength and five of
 // each of its losses (at most 20) dies, a land unit only and not of the
 // immune ability [guess], and a
@@ -382,8 +381,7 @@ void resource_upkeep(rc::Cpu& c) {
 // (and one), at a draw of the tiles below it, a random land tile turns to
 // the terrain it warms to, told where the person sees it. Now's date, the
 // lava's neighbours' offsets and a value for the lava's vector are locals
-// below the entry esp, at GOG's places (Steam's frame is 0xc bytes deeper,
-// the offsets elsewhere in it).
+// below the entry esp, at the original's places.
 void climate(rc::Cpu& c) {
 	constexpr uint32_t depth = 0xc0;
 	const uint32_t dx = c.esp - 0xa0, dy = c.esp - 0x9c;

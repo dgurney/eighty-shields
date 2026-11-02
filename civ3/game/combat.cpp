@@ -1,7 +1,5 @@
 // The battle's choice of defender, its odds, whether the screen shows it and
-// its set-up (civ3/include/civ3/game/fighter.h, docs/re/combat.md). The code
-// is the same in both releases but for the frame of the defensive bombard's
-// walk.
+// its set-up (civ3/include/civ3/game/fighter.h, docs/re/combat.md).
 // The originals ask some queries twice over, and some whose results they
 // drop (a unit's hit points, its army's fortification); those read and
 // write nothing, so they are asked once or not at all.
@@ -137,8 +135,8 @@ bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_mul
 // the units that can defend (x, y), each with a strength of its hit points
 // (0 to 9999), its defence and its fortification's percentage, the one
 // `prefer` takes over the best so far, from `start`; with `skip_zero`, none
-// of strength 0. The walk's next slot is a local 0xc below the entry esp in
-// both releases. The original despawns a unit with a defence and no hit
+// of strength 0. The walk's next slot is a local 0xc below the entry esp.
+// The original despawns a unit with a defence and no hit
 // points left for a network game, as fighter_can_defend does, which has
 // refused it already.
 template <class Prefer>
@@ -303,7 +301,8 @@ bool can_defend(rc::Cpu& c, Fighter, Unit u, int32_t x, int32_t y) {
 	return true;
 }
 
-// The walk's next slot is a local 4 below the entry esp (8 in GOG's).
+// The walk's next slot is a local 4 below the entry esp (8 in the
+// original's frame).
 Unit defensive_bombarder(rc::Cpu& c, Fighter, Unit attacker, Unit defender) {
 	constexpr uint32_t depth = 4;
 	const Unit none{c, 0};

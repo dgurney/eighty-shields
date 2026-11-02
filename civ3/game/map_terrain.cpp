@@ -1,9 +1,7 @@
 // Map generation's land terrain and its fixes (docs/re/map.md, "The land's
 // terrain"): hills and mountains, the regions of each landmass, their
 // climate's terrain, forests and snow-capped mountains, the bonus grassland,
-// and the map's slot 0x80, which fixes what the terrain's art can't draw. The
-// code is the same in both releases but for the compilers' arrangement of
-// it, and the places of a few locals in the frames.
+// and the map's slot 0x80, which fixes what the terrain's art can't draw.
 //
 // Each step seeds a random generator of its own from the map's seed (and a
 // tile's index or a region's) and draws from it in the original's order
@@ -89,7 +87,7 @@ Place offset_of(Cpu& c, uint32_t depth, int32_t n, uint32_t dx_at, uint32_t dy_a
 }
 
 // The four tiles that share an edge with a tile, (dx, dy), as the table at
-// 0x0068d600 / 0x0067055c has them.
+// 0x0067055c has them.
 constexpr int32_t edge_dx[] = {1, 1, -1, -1}, edge_dy[] = {-1, 1, 1, -1};
 
 Tile at_xy(Cpu& c, uint32_t depth, Map map, int32_t x, int32_t y) {
@@ -216,7 +214,7 @@ void make_regions(Cpu& c, Map map) {
 	// is called where the original calls it, so that the words it leaves at
 	// its frame's end (which it reads again, as the original does) are the
 	// last call's.
-	constexpr uint32_t depth = off(0x1c, 0x28), grow_depth = off(0x4c, 0x50);
+	constexpr uint32_t depth = 0x28, grow_depth = 0x50;
 	const Random rng(c, c.esp - depth);
 	const uint32_t dx_at = c.esp - 8, dy_at = c.esp - 4;
 	constexpr const char* fn = "map_make_regions";
@@ -402,8 +400,8 @@ void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 // volcanoes, jungle or marsh; and a mountain gets snow where a draw of 100
 // is under a chance of 50 that halves at each ring, for each tile within
 // three of it that is tundra or (within two) snow-capped.
-// The frame's locals are at Steam's places (GOG's frame is 4 bytes deeper,
-// its offsets 8 lower).
+// The frame's locals are at places of their own (the original's frame is 4
+// bytes deeper, its offsets 8 lower).
 void make_climate(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x213c;
 	const NoiseMap noise(c, c.esp - 0x20e8);
@@ -609,7 +607,7 @@ namespace {
 // Slot 0x80's chore (docs/re/dcl.md, "The game's callers"): from the year
 // 2003 on (GetLocalTime) and where Extras\Jaimo.zip can't be read,
 // Civ3XInf.dat decompressed (a temporary file) and moved there; the move
-// fails where there is no Extras folder, as in both installs. It is no
+// fails where there is no Extras folder, as in the GOG install. It is no
 // generation: it changes no game state, but explode's work buffer is the
 // heap's afterwards, so decompress is called where the original calls it,
 // with the time and the temporary file at its places in slot 0x80's frame.
@@ -693,8 +691,7 @@ void fix_tundra_and_coasts(Cpu& c, Map map) {
 // toward it, where it is land or water as the tile is, else of the tile
 // two rows up, then making the tile two rows down coast where that is
 // water; and where four still meet, set 6, picture 80.
-// The frame's locals are at GOG's places (Steam's frame is 0xc bytes
-// deeper).
+// The frame's locals are at the original's places.
 void choose_terrain_art(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x98;
 	const Random rng(c, c.esp - depth), rng2(c, c.esp - 0x78);

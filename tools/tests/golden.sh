@@ -7,16 +7,15 @@
 # when a recompiled function is replaced by hand-written code) changes it.
 # The state hashes cover guest memory (including rendered DIB sections), so
 # they are only comparable between runs on the same machine and library
-# versions, and of the same release (Steam and GOG lay out memory
-# differently). The value hashes cover the game's state as its typed views
+# versions. The value hashes cover the game's state as its typed views
 # declare it, by value (civ3/state/value_hash.cpp), which does not depend on
-# where memory is; they too are of one release, whose layouts they walk. A saved game is the game's state without most of that, so a
+# where memory is. A saved game is the game's state without most of that, so a
 # function that allocates or lays out memory differently while the game
 # behaves the same changes the state hashes but not the save. It is not free of
 # memory noise either: some records carry memory the game never initialised
-# (docs/re/saves.md, "What varies"), and the releases' saves differ there.
+# (docs/re/saves.md, "What varies").
 # The screen hashes cover what the game drew, which neither holds; its text
-# is drawn with FreeType, so they too are of one machine and release.
+# is drawn with FreeType, so they too are of one machine.
 #
 #   tools/tests/golden.sh [--watch[=<session>,...]] [--sessions=<session>,...] [build dir [save dir]] > hashes.txt
 #   tools/tests/golden.sh --list

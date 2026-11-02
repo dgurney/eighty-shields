@@ -44,8 +44,8 @@ FOURCCS = {"BIC ", "GAME", "CNSL", "WRLD", "LEAD", "UNIT", "CITY", "CLNY", "AIBS
 MAX_SIZE = 0x200000
 # The bytes of a record's data that come from memory the game never set, by
 # FOURCC and size (a record's parts share its FOURCC): what the heap poison
-# changed in the golden master's and the stack audit's saves, in both
-# releases (docs/re/heap.md, "The saves").
+# changed in the golden master's and the stack audit's saves
+# (docs/re/heap.md, "The saves").
 UNSET = {
     ("CITY", 0x10): [(0x09, 0x0b)],
     ("CITY", 0x88): [(0x09, 0x0b), (0x34, 0x37), (0x40, 0x47), (0x49, 0x4b), (0x81, 0x83)],

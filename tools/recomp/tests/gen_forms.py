@@ -18,7 +18,7 @@ import iced_x86 as ix
 from ..cfg import Program
 from ..lift import TRAP_MNEMONICS
 from ..pe import Image
-from ..variants import metadata_for
+from ..metadata import metadata_for
 from . import templates as T
 from .harness import (EAX, EBP, ECX, ESP, ESP0, OPT_NATIVE, OPT_X87, SLOT_AX, SW_ALL_CC, SW_C2, SW_CC,
                       StateGen, Test, byte_line, game_place, rand_eflags, stack_ptr)
@@ -67,19 +67,10 @@ def game_programs(game_dir: str) -> tuple[tuple[str, Image, Program], ...]:
     out = []
     for exe in GAME_FILES:
         img = Image.load(os.path.join(game_dir, "Conquests", exe))
-        prog = Program(img, metadata_for(img)[1])
+        prog = Program(img, metadata_for(img))
         prog.discover()
         out.append((exe, img, prog))
     return tuple(out)
-
-
-@functools.cache
-def game_release(game_dir: str) -> str:
-    """The release (variants.py) the install's binaries are from."""
-    releases = {metadata_for(img)[0] for _, img, _ in game_programs(game_dir)}
-    if len(releases) != 1:
-        raise ValueError(f"{game_dir}: Civ3Conquests.exe and jgl.dll are from different releases")
-    return releases.pop()
 
 
 def collect_forms(game_dir: str) -> dict[tuple, Form]:

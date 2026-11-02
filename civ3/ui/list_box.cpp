@@ -1,9 +1,8 @@
 // The list box (civ3/include/civ3/ui/list_box.h, docs/re/interface.md, "The
 // list box"): its rows' add, find and clear, the selection of a row and its
-// scrolling, its draw anew and its attach. Steam's code reads each field
-// through a getter of its own (the parent, the window's flags, the scroll
-// bar's width, the selected row) and calls the attach through a set-up of its
-// own and the window's making through a wrapper; GOG's inlines them.
+// scrolling, its draw anew and its attach. The original inlines the getters
+// of its fields (the parent, the window's flags, the scroll bar's width, the
+// selected row), the attach's set-up and the window's making.
 
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"
@@ -72,7 +71,7 @@ int32_t list_box_add(rc::Cpu& c, ListBox self, gaddr<const char> text, int32_t i
 	int32_t lines = width ? static_cast<int32_t>(surface.lines().get()) : 1;
 	self.lines() = plus(self.lines(), lines);
 	if (single & 0xff) lines = 1;
-	return direct<name_list_add_named>(c, b.rows(), text, id, 0, u32(lines));
+	return name_list_add_named(c, b.rows(), text, id, 0, u32(lines));
 }
 
 int32_t list_box_find(rc::Cpu& c, ListBox self, gaddr<const char> text) {
@@ -81,7 +80,7 @@ int32_t list_box_find(rc::Cpu& c, ListBox self, gaddr<const char> text) {
 	const int32_t at = rows.index();
 	int32_t found = -1;
 	for (int32_t k = 0; k < rows.count(); ++k) {
-		if (!strcasecmp(ptr(c, direct<name_list_next_name>(c, rows).addr), ptr(c, text.addr))) {
+		if (!strcasecmp(ptr(c, name_list_next_name(c, rows).addr), ptr(c, text.addr))) {
 			found = rows.index();
 			break;
 		}
@@ -123,7 +122,7 @@ void list_box_clear(rc::Cpu& c, ListBox self) {
 
 void list_box_select(rc::Cpu& c, ListBox self, int32_t id) {
 	const NameList rows = self.base().rows();
-	direct<list_box_select_row>(c, self, direct<name_list_find_id>(c, rows, id) ? rows.index() : -1, 1);
+	direct<list_box_select_row>(c, self, name_list_find_id(c, rows, id) ? rows.index() : -1, 1);
 }
 
 void list_box_select_row(rc::Cpu& c, ListBox self, int32_t row, int32_t notify) {
@@ -170,7 +169,7 @@ int32_t list_box_refresh(rc::Cpu& c, ListBox self) {
 	const int32_t selected = b.selected();
 	call_method(c, civ3_list_box_draw, self.addr);
 	if (layout != self.layout()) {
-		if (const int32_t error = direct<list_box_set_up>(c, self, w.window().parent(), w.window().flags()))
+		if (const int32_t error = list_box_set_up(c, self, w.window().parent(), w.window().flags()))
 			return error;
 		direct<list_box_select_row>(c, self, selected == -1 ? -1 : 0, 1);
 		call_import(c, imports::ReleaseCapture);
@@ -231,9 +230,10 @@ int32_t list_box_attach(rc::Cpu& c, ListBoxBase self, uint32_t parent, int32_t x
 	return 0;
 }
 
-int32_t list_box_set_up(rc::Cpu& c, ListBox self, uint32_t parent, uint32_t flags) {
+int32_t list_box_set_up(rc::Cpu& c, ListBox self, uint32_t parent, uint32_t flags, uint32_t depth) {
 	const ListBoxBase b = self.base();
-	return direct<list_box_attach>(c, ListBoxBase(c, self.addr + ListBox::base_at), parent, b.x(), b.y(), flags);
+	return direct_at<list_box_attach>(c, depth, ListBoxBase(c, self.addr + ListBox::base_at), parent, b.x(), b.y(),
+	                                  flags);
 }
 
 int32_t list_box_selected(rc::Cpu&, ListBoxBase self) { return self.selected(); }
@@ -243,12 +243,12 @@ int32_t list_box_selected_id(rc::Cpu& c, ListBoxBase self) { return direct<list_
 int32_t list_box_id_at(rc::Cpu& c, ListBoxBase self, int32_t row) {
 	const NameList rows = self.rows();
 	direct<name_list_seek>(c, rows, row);
-	return direct<name_list_cursor_id>(c, rows);
+	return name_list_cursor_id(c, rows);
 }
 
 gaddr<char> name_list_next_name(rc::Cpu& c, NameList self) {
 	direct<name_list_next>(c, self);
-	return self.cursor() ? direct<name_list_cursor_name>(c, self) : gaddr<char>(0);
+	return self.cursor() ? name_list_cursor_name(c, self) : gaddr<char>(0);
 }
 
 int32_t name_list_find_id(rc::Cpu&, NameList self, int32_t id) {
@@ -273,9 +273,5 @@ CIV3_ADAPTER(list_box_select, civ3::ui::list_box_select);
 CIV3_ADAPTER(list_box_select_row, civ3::ui::list_box_select_row);
 CIV3_ADAPTER(list_box_refresh, civ3::ui::list_box_refresh);
 CIV3_ADAPTER(list_box_attach, civ3::ui::list_box_attach);
-CIV3_ADAPTER(list_box_set_up, civ3::ui::list_box_set_up);
-CIV3_ADAPTER(list_box_selected, civ3::ui::list_box_selected);
 CIV3_ADAPTER(list_box_selected_id, civ3::ui::list_box_selected_id);
 CIV3_ADAPTER(list_box_id_at, civ3::ui::list_box_id_at);
-CIV3_ADAPTER(name_list_next_name, civ3::ui::name_list_next_name);
-CIV3_ADAPTER(name_list_find_id, civ3::ui::name_list_find_id);

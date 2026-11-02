@@ -537,7 +537,7 @@ namespace {
 
 // The map's art (slot 72): each file of the terrain's, its name's place in
 // the exe (in one of its three tables of names, or after the names'
-// first, art_names, which the two releases lay out alike), the renderer's
+// first, art_names), the renderer's
 // copy of the name it last read, what more the file needs, and its runs of
 // sprites.
 enum class Special : uint8_t { none, fog, territory };

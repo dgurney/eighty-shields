@@ -64,7 +64,7 @@ FIXED_SLOTS_END = 0x180
 # every address keeps its distance from every other. Pages are filled as
 # code touches them, so the room costs only what a test uses.
 ABS, ABS_SIZE = 0x21000000, 0x900000
-# The game's image base, both releases'.
+# The game's image base.
 IMAGE_BASE = 0x400000
 OUT, OUT_SIZE = 0x22000000, 0x1000  # observation slots written by the snippet scaffolding
 # The stack, from 0x8000 above ESP0 down to room for the frames of 0x2700
@@ -530,12 +530,8 @@ def default_build_dir(root: str, name: str) -> str:
 
 class Build:
     def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = (),
-                 release: str | None = None, fresh: bool = False, keep_specs: str | None = None,
-                 fill_check: bool = False):
+                 fresh: bool = False, keep_specs: str | None = None, fill_check: bool = False):
         self.root = root
-        # The game's release (variants.py), whose layouts the hand-written
-        # side is built with (civ3/include/civ3/view.h).
-        self.release = release
         self._masked: list[int] | None = None
         self.dir = build_dir
         self.jobs = jobs
@@ -716,8 +712,6 @@ class Build:
         hw_jobs = []
         planted = planted or []
         if hand:
-            if self.release is None:
-                raise ValueError("hand-written functions are built for a release: Build(release=...)")
             from . import files
             from .gen_overrides import LAST_ERROR
 
@@ -732,7 +726,7 @@ class Build:
             # As the game builds them (CMakeLists.txt), but each function in
             # a section of its own (below).
             hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections",
-                        f"-DCIV3_RELEASE_{self.release.upper()}", "-DCIV3_TESTER", "-I",
+                        "-DCIV3_TESTER", "-I",
                         os.path.join(self.root, "civ3", "include"), "-I",
                         os.path.join(self.root, "platform", "include")] + inc
             weak = hw_flags + ["-DCIV3_DEFINE=__attribute__((weak))"]
@@ -748,7 +742,7 @@ class Build:
             from .gen_overrides import TEST_TOML, TOML
             lifted_names = set(self.named.values())
             recompiled = sorted({ov.name for path in (TOML, TEST_TOML)
-                                 for ov in overrides.load(path, self.release).values()
+                                 for ov in overrides.load(path).values()
                                  if ov.recompiled and f"civ3_{ov.name}" not in lifted_names})
             fallbacks = self.write_if_changed(
                 os.path.join(self.dir, "recompiled_fallbacks.cpp"), "#include \"civ3/override.h\"\n\n" +
@@ -853,14 +847,12 @@ class Build:
         differ only in what they read apart (driver.cpp, traced_masked)."""
         from .. import heap_audit
         if self._masked is None:
-            self._masked = sorted(ip for ip, c in heap_audit.classes(self.release).items() if c == "masked") \
-                if self.release else []
+            import tomllib
+            self._masked = [ip for ip, c in heap_audit.classes().items() if c == "masked"]
             # And the readers of the stack's unset bytes whose copies nothing
             # reads (data/stack-reads.toml, each with its evidence).
-            if self.release:
-                import tomllib
-                with open(os.path.join(os.path.dirname(__file__), "..", "data", "stack-reads.toml"), "rb") as f:
-                    self._masked = sorted(set(self._masked) | set(tomllib.load(f).get(self.release, {}).get("copy", [])))
+            with open(os.path.join(os.path.dirname(__file__), "..", "data", "stack-reads.toml"), "rb") as f:
+                self._masked = sorted(set(self._masked) | set(tomllib.load(f).get("copy", [])))
         out = []
         for s in copies_of(t.snip):
             lo, entry_off, size = s.copy_of
@@ -1061,7 +1053,7 @@ class Build:
             self.image_files.append((a, path))
             salt.update(a.to_bytes(4, "little") + len(data).to_bytes(8, "little") + data)
         self.reference_salt = salt.digest()
-        saved = self.reference_dir = os.path.join(reference_root(self.release), salt.hexdigest()[:16])
+        saved = self.reference_dir = os.path.join(reference_root(), salt.hexdigest()[:16])
         os.makedirs(saved, exist_ok=True)
         self.reference_keys = {t.tid: self.reference_key(t, self.head(t)) for t in tests if not t.variant_of}
         self.coverage = defaultdict(set)
@@ -1072,7 +1064,7 @@ class Build:
         # use is no longer there to sweep. The parts of a run that failed are
         # swept in every set, not just this run's: a change to the driver
         # starts a new set, and the old sets' parts would stay for good.
-        for d in os.scandir(reference_root(self.release)):
+        for d in os.scandir(reference_root()):
             with contextlib.suppress(FileNotFoundError, NotADirectoryError):
                 if not d.is_dir():
                     continue
@@ -1210,13 +1202,13 @@ class Build:
     # checkout: a new one's first run plans its specs as a warm one does.
     def load_timings(self) -> dict[str, dict[str, float]]:
         try:
-            with open(os.path.join(reference_root(self.release), "times.json")) as f:
+            with open(os.path.join(reference_root(), "times.json")) as f:
                 return json.load(f)
         except FileNotFoundError:
             return {}
 
     def save_timings(self, timings: dict[str, dict[str, float]]):
-        path = os.path.join(reference_root(self.release), "times.json")
+        path = os.path.join(reference_root(), "times.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = f"{path}.{os.getpid():x}.tmp"
         with open(tmp, "w") as f:
@@ -1227,20 +1219,20 @@ class Build:
 # A test and the range of its states that a spec runs.
 Unit = tuple[Test, int, int]
 
-# The most that Unicorn's kept results take, per release (Build.run): a
-# release's whole suite keeps about 2 GiB, so this holds a few checkouts'
-# and drivers' sets at once. DIFFTEST_CACHE_GIB sets another.
+# The most that Unicorn's kept results take (Build.run): the whole suite
+# keeps about 2 GiB, so this holds a few checkouts' and drivers' sets at
+# once. DIFFTEST_CACHE_GIB sets another.
 REFERENCE_BYTES = int(os.environ.get("DIFFTEST_CACHE_GIB") or 16) << 30
 # A run that the plan estimates to take longer than this, in minutes, on the
 # machine's CPUs alone, needs --long (Build.check_cost).
 LONG_RUN_MINUTES = 20
 
 
-def reference_root(release: str | None) -> str:
-    """Where Unicorn's results are kept (Build.run): by release, shared by
-    every checkout, as their keys cover all they depend on."""
+def reference_root() -> str:
+    """Where Unicorn's results are kept (Build.run): shared by every
+    checkout, as their keys cover all they depend on."""
     cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-    return os.path.join(cache, "civ3-difftest", f"reference-{release or 'any'}")
+    return os.path.join(cache, "civ3-difftest", "reference")
 
 
 def host_libraries() -> list[str]:

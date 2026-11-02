@@ -2,10 +2,8 @@
 // generator"), which draws for combat, barbarians, the AI's decisions,
 // cities, units and disasters: a linear congruential generator like the C
 // runtime's rand, with other constants, whose step puts 15 bits of the state
-// on the x87 stack as a fraction from 0 to 1.
-//
-// Steam's three functions are compiled without optimisation and GOG's two with
-// it (its compiler inlined the constructor); they compute the same.
+// on the x87 stack as a fraction from 0 to 1. The compiler inlined the
+// constructor, which zeroes the state.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/random.h"
@@ -21,19 +19,13 @@ uint32_t advance(const civ3::Random& rng) {
 	return rng.state() >> 16 & 0x7FFF;
 }
 
-// The step's fraction of the bits: exact in every precision control, as are
-// Steam's quotient (`fild qword`, `fdiv 32768.0`) and GOG's product (`fild
-// dword`, `fmul 1 / 32768.0`).
+// The step's fraction of the bits: exact in every precision control, as is
+// the original's product (`fild dword`, `fmul 1 / 32768.0`).
 double fraction(uint32_t bits) { return bits * 0x1p-15; }
 
 } // namespace
 
 namespace civ3::random {
-
-Random init(rc::Cpu&, Random rng) {
-	rng.state() = 0;
-	return rng;
-}
 
 double step(rc::Cpu&, Random rng) { return fraction(advance(rng)); }
 
@@ -50,6 +42,5 @@ int32_t draw(rc::Cpu& c, Random rng, uint32_t limit) {
 
 } // namespace civ3::random
 
-CIV3_ADAPTER(random_init, civ3::random::init);
 CIV3_ADAPTER(random_step, civ3::random::step);
 CIV3_ADAPTER(random_int, civ3::random::draw);

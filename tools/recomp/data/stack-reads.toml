@@ -1,12 +1,11 @@
 # The readers of stack bytes that nothing set, whose copies the fill check
 # accepts as it does the heap audit's masked readers (heap-reads.toml): each
 # reads a byte of its own frame (or its caller's) that the original never
-# sets and copies it into a field that nothing reads, by release and
-# reading instruction, each with the documentation that says so.
+# sets and copies it into a field that nothing reads, by reading
+# instruction, each with the documentation that says so.
 #
 #   copy    copies the byte into a field nothing reads (the saves keep it)
 
-[steam]
 # The replay entry's setter (called by replay_add) copies the entry's last
 # byte from a local the caller leaves: the RPLE bytes 0x07 to 0x09 that a
 # saved game's replay holds unset (docs/re/saves.md, "What varies"). And
@@ -14,7 +13,4 @@
 # last_error (+0x04) from a stack temporary, which the constructor leaves
 # and only fail sets (docs/re/saves.md, "The object"; heap-reads.toml's copy
 # of the same field for the CITY read).
-copy = [0x00599509, 0x004b2705]
-
-[gog]
 copy = [0x0058bea9, 0x004ab7b5]

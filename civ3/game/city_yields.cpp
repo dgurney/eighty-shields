@@ -2,7 +2,7 @@
 // docs/re/cities.md, "Yields, corruption and happiness"): the yields of the
 // tiles it works, its production and commerce after corruption and waste,
 // the corruption itself, the number of cities a player's corruption rules
-// allow for, and its citizens' moods. The code is the same in both releases.
+// allow for, and its citizens' moods.
 //
 // The original reads the owner's fields at addresses of their own (the
 // players_ globals) where it indexes them by the owner, and through the

@@ -183,21 +183,20 @@ def analyze_returns(prog: Program, warnings: list[str]):
 # passes over to find who allocated a block.
 HEAP_ROLES = {"_heap_alloc": "alloc", "calloc": "calloc", "realloc": "realloc", "free": "free", "memcpy": "copy",
               "memmove": "copy"}
-HEAP_WRAPPERS = {"operator_new", "operator_delete", "malloc", "_nh_malloc", "_msize", "heap_alloc", "heap_realloc",
-                 "heap_free", "arena_new"}
+HEAP_WRAPPERS = {"operator_new", "operator_delete", "malloc", "_nh_malloc", "_msize", "arena_new"}
 
 
-def heap_functions(path: str, release: str) -> dict[int, str]:
-    """Entry -> role of the exe's heap functions in a release, from the
-    overrides list at `path` whether or not the build overrides them."""
+def heap_functions(path: str) -> dict[int, str]:
+    """Entry -> role of the exe's heap functions, from the overrides list
+    at `path` whether or not the build overrides them."""
     out = {}
-    for va, ov in load_overrides(path, release).items():
+    for va, ov in load_overrides(path).items():
         if ov.name in HEAP_ROLES:
             out[va] = HEAP_ROLES[ov.name]
-        elif ov.name in HEAP_WRAPPERS or ov.name.startswith("__sbh_"):
+        elif ov.name in HEAP_WRAPPERS:
             out[va] = "wrapper"
     if sorted(set(out.values())) != ["alloc", "calloc", "copy", "free", "realloc", "wrapper"]:
-        raise RecompileError(f"{path}: the heap audit's functions are not all there for {release}")
+        raise RecompileError(f"{path}: the heap audit's functions are not all there")
     return out
 
 

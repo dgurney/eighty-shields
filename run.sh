@@ -1,29 +1,20 @@
 #!/usr/bin/env bash
-# Builds the remaster if needed and runs it against one of the checkout's
-# installs: game_steam/ (a link to Steam's Civ3 Complete, built in build/) or
-# game_gog/ (GOG's installer extracted by tools/extract-gog.sh, built in
-# build-gog/). --steam or --gog picks one; without either, game_steam/ is used
-# if it exists. Other arguments are passed to the game.
+# Builds the remaster if needed (in build/) and runs it against the checkout's
+# game_gog/, GOG's installer extracted by tools/extract-gog.sh. The arguments
+# are passed to the game.
 #
 # --ipad installs the iPad app on the connected iPad (deploy-ipad.sh) and runs
 # it there with its output here; --ipad-sim does the same in Xcode's iPad
 # simulator.
 #
-#   ./run.sh [--steam|--gog] [game arguments]
+#   ./run.sh [game arguments]
 #   ./run.sh --ipad|--ipad-sim
 set -euo pipefail
 cd "$(dirname "$0")"
-case ${1:-} in
---steam) release=steam && shift ;;
---gog) release=gog && shift ;;
---ipad | --ipad-sim) release=gog ;;
-*) [[ -e game_steam || ! -e game_gog ]] && release=steam || release=gog ;;
-esac
-game=$PWD/game_$release
+game=$PWD/game_gog
 build=build
-[[ $release == gog ]] && build=build-gog
 if [[ ! -e $game ]]; then
-	echo "run.sh: $game not found (link the Steam install there, or run tools/extract-gog.sh)" >&2
+	echo "run.sh: $game not found (run tools/extract-gog.sh)" >&2
 	exit 1
 fi
 if [[ ! -x tools/.venv/bin/python ]]; then

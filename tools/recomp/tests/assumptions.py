@@ -365,7 +365,7 @@ def flag_lifters(prog: Program) -> dict[int, FunctionLifter]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m recomp.tests.assumptions")
-    ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam")))
+    ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_gog")))
     ap.add_argument("--limit", type=int, default=40, help="entries listed per category")
     args = ap.parse_args(argv)
     imports = hle_arg_bytes()

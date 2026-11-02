@@ -3,7 +3,7 @@
 // of victory (Game::end_kind) and its winner, the United Nations' election
 // with an AI's acceptance and vote, and its vote in a hotseat game; and
 // the end of the game that follows, and retirement ("The end of the
-// game"), the same in both releases.
+// game").
 #pragma once
 
 #include "civ3/game/player.h"

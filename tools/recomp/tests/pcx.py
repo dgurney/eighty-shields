@@ -33,8 +33,8 @@ hashes of two areas, the jgl surface's fields and the engine's surface by
 default. A later call
 writes over an earlier one's frame, which the test compares after the last,
 so most states make one call. The states are:
-- every PCX of the installs (the one tested and the checkout's game_steam/
-  and game_gog/), each content once, read through the reader as the game
+- every PCX of the installs (the one tested and the checkout's
+  game_gog/), each content once, read through the reader as the game
   reads them, with each of its palette modes, into 8 bits or (as its hash
   picks) 16 bits through a delegate, of either format and pitch;
 - PCX files made for the edge cases: runs of every count (0 among them),
@@ -289,13 +289,11 @@ def guests():
     return out
 
 
-def stubs(release: str) -> dict:
+def stubs() -> dict:
     """The game functions that the test stubs, by their overrides.toml
     names: their Guests, and the flc test's stubs of the palette's
-    constructor and destructors. The tables that the surface holds
-    are left as they are. Steam's surface_lock16 is the original's code but
-    for its tail jump through the jgl surface's vtable, which the tester
-    cannot copy, here a call."""
+    constructor and destructor. The tables that the surface holds
+    are left as they are."""
     from .gen_overrides import GAME_STUBS, Guest
     # The table's destructor is the popups' destructors' part too, which every
     # test shares (gen_overrides.POPUP_PARTS).
@@ -303,14 +301,8 @@ def stubs(release: str) -> dict:
            "table_destruct": GAME_STUBS["table_destruct"],
            "surface_reset_links": Guest(0, ("ret",), this=True, game=True),
            "surface_reset_dropdowns": Guest(0, ("ret",), this=True, game=True)}
-    if release == "steam":
-        out["palette_destruct"] = Guest(0, ("ret",), this=True, game=True)
-        out["surface_lock16"] = Guest(0, ("mov ecx, dword ptr [ecx+4]", "test ecx, ecx", "jne 1f", "xor eax, eax",
-                                          "ret", "1:", "mov eax, dword ptr [ecx]", "call dword ptr [eax+0x20]",
-                                          "ret"), this=True, game=True,
-                                    returns=answers.pointer("the jgl surface's pixels, or null", null=True))
-    shared = flc.stubs(release)
-    return out | {n: shared[n] for n in ("palette_construct", "palette_destruct", "palette_delete") if n in shared}
+    shared = flc.stubs()
+    return out | {n: shared[n] for n in ("palette_construct", "palette_destruct")}
 
 
 def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]]) -> Snippet:
@@ -590,7 +582,7 @@ def corpus_case(path: str, size: int, link: str) -> Case:
                 list_nodes=pick[6] % 3, list_arena=bool(pick[7] & 1))
 
 
-def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
+def edge_cases(rng: random.Random) -> list[tuple[str, Case]]:
     """The edge cases, by name."""
     cases = []
 
@@ -614,12 +606,11 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
         add(f"screen of {bits} bits", data, Script().decode(len(data)), delegate=True, screen_bits=bits)
     # The palette's entries: offsets that wrap around or are negative, none,
     # and no palette; the offset is added to every pixel. Entries past 255
-    # with a palette only in Steam: the palette's load reads them past the
-    # table, which in GOG's frame reaches the return address, the copy's in
-    # the test, not the game's.
-    # Entries -40 to -11 reach Steam's saved registers (which the decoder
-    # returns with), and with a palette its load would read the return
-    # address of its call, so only without one. So would a negative count:
+    # only without a palette: the palette's load reads them past the table,
+    # which in its frame reaches the return address, the copy's in the
+    # test, not the game's.
+    # Entries -40 to -11 only without a palette too, whose load would read
+    # the return address of its call. So would a negative count:
     # the load hands jgl's palette its buffer of colours unfilled, which holds
     # what the calls before it left on the stack, surface_create's return
     # addresses among it; and entries below -255, which the decoder writes
@@ -629,8 +620,7 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
                          (-40, 30)):
         for op in (OP_DECODE, OP_DECODE16):
             for palette in (PALETTE_AT, PALETTE_EMPTY, 0):
-                if palette and (first + count > 256 and release == "gog" or first == -40 or first < -255 or
-                                count < 0):
+                if palette and (first + count > 256 or first == -40 or first < -255 or count < 0):
                     continue
                 add(f"palette {palette:#x} first {first} count {count} op {op}", data,
                     Script().decode(len(data), palette, first, count, op=op))
@@ -777,7 +767,7 @@ def read_cases(rng: random.Random) -> list[tuple[str, Case]]:
         cases.append((what, Case(kw.pop("data", data), script, **kw)))
 
     own_palette = POOL + 3 * PALETTE_SIZE
-    # Entries within the 256 (GOG's load of those past them reads its return
+    # Entries within the 256 (the load of those past them reads its return
     # address: edge_cases).
     for flags in (0, OWN, FROM_LIST, OWN | FROM_LIST, 4, 0x10 | FROM_LIST):
         for palette in (0, PALETTE_AT, PALETTE_EMPTY):
@@ -818,7 +808,7 @@ def read_cases(rng: random.Random) -> list[tuple[str, Case]]:
     return cases
 
 
-def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prepare, copies: dict[int, Snippet],
+def pcx_tests(game: dict, entries: dict[str, int], img, prog, prepare, copies: dict[int, Snippet],
               relocated, places: dict[str, int], hand_written: dict[str, str], guest, corpus: list[str],
               data_dir: str, keeps: dict) -> list[Test]:
     """The PCX decoders' and the engine surface's tests, of the hand-written
@@ -834,7 +824,7 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     if set(by_name) != set(NAMES):
         raise RuntimeError(f"pcx: overrides.toml has test = \"pcx\" for {', '.join(sorted(by_name))}, not "
                            f"{', '.join(NAMES)}")
-    own = {entries[n]: (n, g) for n, g in stubs(release).items()}
+    own = {entries[n]: (n, g) for n, g in stubs().items()}
     who = types.SimpleNamespace(name="pcx")
     closure, copied, infos, imports, stub_of = prepare([by_name[n][0] for n in NAMES], who, own)
     roots = {by_name[n][0] for n in NAMES}
@@ -845,10 +835,9 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     init = {}
     for f in copied:
         init.update(infos[f][4])
-    # The reader's extension, whose address Steam's takes as an immediate,
-    # with its bytes.
+    # The reader's extension, with its bytes.
     init[relocated(places["str_pcx"])] = img.read(places["str_pcx"], 5)
-    # GOG's add of the palette list's template takes its vbtables' addresses
+    # The add of the palette list's template takes its vbtables' addresses
     # as immediates and reads the virtual base's offset through them, as the
     # flc test's open does: the image's bytes of what an address taken
     # points to.
@@ -881,8 +870,9 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
               [])]
 
     os.makedirs(data_dir, exist_ok=True)
-    rng = random.Random(f"pcx:{release}")
-    cases: list[tuple[str, list[Case]]] = [("edge cases", [c for _, c in edge_cases(rng, release)]),
+    # The states' seed, which their kept Unicorn results are of.
+    rng = random.Random("pcx:gog")
+    cases: list[tuple[str, list[Case]]] = [("edge cases", [c for _, c in edge_cases(rng)]),
                                            ("lines", [c for _, c in line_cases()]),
                                            ("surface", [c for _, c in surface_cases(rng)]),
                                            ("reader", [c for _, c in read_cases(rng)])]

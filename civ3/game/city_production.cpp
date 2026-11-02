@@ -1,8 +1,7 @@
 // A city's production and growth (civ3/include/civ3/game/city.h,
 // docs/re/cities.md, "Production and growth"): the turns its order takes,
 // changing its order, completing a unit or a building, adding or removing
-// an improvement, and growing. The code is the same in both releases but
-// for the compilers' arrangement of calls.
+// an improvement, and growing.
 //
 // The original reads the owner's fields at addresses of their own (the
 // players_ globals) where it indexes them by the owner, and through the
@@ -129,8 +128,7 @@ constexpr uint32_t rules_wonder_score = 0x26000;
 constexpr uint32_t replay_wonder = 5;
 // The text kind of a unit type's link.
 constexpr uint32_t unit_link_kind = 9;
-// The mp object's pending message of a lost wonder [guess] (Steam
-// 0x00767364).
+// The mp object's pending message of a lost wonder [guess] (0x0074cfc4).
 constexpr uint32_t mp_pending = 0x2064, mp_pending_lost_wonder = 0x10;
 // The unit's state of going to a place (unit_set_state's).
 constexpr uint32_t state_go_to = 0x10;
@@ -502,7 +500,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 			if (unit_type(c, u.type()).unit_class() == air) {
 				if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_check_rebase_target, u.addr, {u32(int32_t{rx}), u32(int32_t{ry})}))) {
 					// The original traces "CityProd" here, through a function
-					// that returns at once (Steam's 0x004a2040, GOG's debug_trace).
+					// that returns at once (debug_trace).
 					method_at(c, depth, civ3_unit_rebase, u.addr,
 					          {u32(int32_t{static_cast<int16_t>(city.rally_x().get())}), u32(int32_t{static_cast<int16_t>(city.rally_y().get())})});
 					send = multiplayer(c);

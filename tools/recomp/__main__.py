@@ -1,6 +1,6 @@
 """Static recompiler CLI.
 
-    python -m recomp --input Civ3Conquests.exe --metadata recomp/data/steam/Civ3Conquests.exe.json \
+    python -m recomp --input Civ3Conquests.exe --metadata recomp/data/Civ3Conquests.exe.json \
         --prefix civ3 --out gen/civ3
 
 `python -m recomp report` is the readable source's progress report
@@ -23,7 +23,6 @@ from . import libraries, overrides, registers
 from .cfg import Program, RecompileError
 from .emit import emit_module, heap_functions
 from .pe import Image
-from .variants import metadata_for
 
 
 def main(argv=None) -> int:
@@ -45,7 +44,7 @@ def main(argv=None) -> int:
         return value_coverage.main(argv[1:])
     ap = argparse.ArgumentParser(prog="recomp")
     ap.add_argument("--input", required=True, help="PE file to translate")
-    ap.add_argument("--metadata", required=True, help="function metadata (tools/recomp/data/<release>/*.json)")
+    ap.add_argument("--metadata", required=True, help="function metadata (tools/recomp/data/*.json)")
     ap.add_argument("--prefix", required=True, help="C++ symbol prefix for this module")
     ap.add_argument("--out", required=True, help="output directory for generated C++")
     ap.add_argument("--overrides", help="hand-written functions that take the place of recompiled ones "
@@ -83,34 +82,33 @@ def main(argv=None) -> int:
     try:
         prog = Program(img, metadata)
         prog.discover()
-        release = metadata_for(img)[0]
-        ovr = overrides.load(args.overrides, release) if args.overrides else {}
+        ovr = overrides.load(args.overrides) if args.overrides else {}
         # The exe's libraries that are dropped rather than rewritten
         # (libraries.py): what is left of them once their entries are
         # hand-written is not recompiled, and what their original code
         # writes is left out of the state hash, with overrides or without.
         exe = os.path.basename(args.input).lower() == "civ3conquests.exe"
         areas = libraries.load_areas() if exe else {}
-        dropped = libraries.dropped(prog, areas, release, ovr) if exe else libraries.Dropped(set(), set())
-        unhashed = libraries.unhashed(areas, release) if exe else []
+        dropped = libraries.dropped(prog, areas, ovr) if exe else libraries.Dropped(set(), set())
+        unhashed = libraries.unhashed(areas) if exe else []
         t1 = time.time()
         listed = args.overrides or args.names
-        heap = heap_functions(listed, release) if args.stack_audit and listed else None
+        heap = heap_functions(listed) if args.stack_audit and listed else None
         stats = emit_module(prog, args.prefix, args.out, ovr, audit=args.stack_audit, coverage=args.coverage,
                             dropped=dropped.gone, traps=dropped.traps, unhashed=unhashed, heap=heap,
                             originals=args.shadow)
         if listed:
             # The named globals and imports that hand-written code uses.
-            names = overrides.names(listed, release, img)
+            names = overrides.names(listed, img)
             with open(os.path.join(args.out, f"{args.prefix}_names.h"), "w") as f:
-                f.write(overrides.header(names, f"{os.path.basename(listed)}, {release} release"))
+                f.write(overrides.header(names, os.path.basename(listed)))
         t2 = time.time()
         # Which scratch registers callers read after each call, for the
         # hand-written code (docs/ARCHITECTURE.md).
         res = registers.analyze(prog)
-        overrides.check_returns(prog, ovr, res, release)
+        overrides.check_returns(prog, ovr, res)
         overrides.check_dead_args(prog, ovr)
-        registers.write(os.path.join(args.out, f"{args.prefix}_registers.json"), prog, res, release)
+        registers.write(os.path.join(args.out, f"{args.prefix}_registers.json"), prog, res)
     except RecompileError as e:
         print(f"error: {args.input}: {e}", file=sys.stderr)
         return 1

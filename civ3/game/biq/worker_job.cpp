@@ -1,5 +1,5 @@
 // The scenario's TFRM records (docs/re/bic.md, "The other sections"): their
-// constructor, reader and write, the same code in both releases.
+// constructor, reader and write.
 
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
@@ -20,8 +20,8 @@ CIV3_THISCALL(biq_worker_job_construct, 0) {
 	return r.addr;
 }
 
-// The record reader (civ3/include/civ3/game/biq/reader.h), the same code in
-// both releases: the name and the entry as one group, the turns and the tech
+// The record reader (civ3/include/civ3/game/biq/reader.h): the name and the
+// entry as one group, the turns and the tech
 // as another, then the resources and the order. Returns fseek's result.
 CIV3_THISCALL(biq_worker_job_read, 1) {
 	const civ3::biq::WorkerJob r(c, c.ecx);

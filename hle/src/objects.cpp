@@ -208,8 +208,6 @@ uint32_t wait_for(const std::vector<std::shared_ptr<KObject>>& objs, bool all, u
 	}
 }
 
-void dispatcher_wait(std::unique_lock<std::mutex>& lk) { g_cv.wait(lk); }
-
 void start_host_thread(size_t stack_bytes, std::function<void()> fn) {
 #ifdef _WIN32
 	auto* job = new std::function<void()>(std::move(fn));

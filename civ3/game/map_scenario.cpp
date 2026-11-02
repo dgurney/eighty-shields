@@ -1,7 +1,6 @@
 // A scenario's map at a new game (docs/re/map.md, "A scenario's map"): its
 // start locations, then what its records place once the game starts, and
-// the tiles revealed. The code is the same in both releases but for the
-// compilers' arrangement of it and the text label of the progress dialog.
+// the tiles revealed.
 //
 // The start locations and what is placed draw on the game's own generator
 // (Game::random, docs/re/rand.md), in the original's order. The records are
@@ -533,7 +532,7 @@ void place_scenario_cities(Cpu& c, Map map) {
 }
 
 // The name, for a record named automatically, is the player's next, in a
-// buffer 0x18 below the entry esp in both releases. The city's culture for
+// buffer 0x18 below the entry esp. The city's culture for
 // its owner is the record's, at least 0, and the player's total gains it,
 // at least 0 after.
 void place_scenario_city(Cpu& c, Map, int32_t player, int32_t civ, biq::City record) {
@@ -664,7 +663,7 @@ void reveal(Cpu& c, Map map, bool all) {
 
 namespace civ3::scenario {
 
-// The new record is 0x1c below the entry esp in both releases, reset once
+// The new record is 0x1c below the entry esp, reset once
 // and given anyone's owner and the tile's place for each tile; the old
 // records are destroyed and freed as the resizes do. The tiles are the
 // game's map's, unchecked.

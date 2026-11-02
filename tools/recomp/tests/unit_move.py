@@ -74,8 +74,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   (capture()): a city of it, its owner (the loser) and its taker, the
   barbarians (player 0) or another player; the players' ids, races,
   governments, treasuries, counts of cities and capitals (the loser's
-  mostly the city), also at the named globals, which the releases read
-  apart where the game has one place; their custom names, relations,
+  mostly the city), also at the named globals, which the code reads apart
+  where the game has one place; their custom names, relations,
   scores, cities lost, spaceships, cities by landmass and their vtable's
   AI's choices (slot_14, slot_18); the human players and the screen
   player as the edge's kind of capture has them (a raid of the
@@ -257,8 +257,8 @@ SEA_TERRAIN, OCEAN, JUNGLE = 0xC, 0xD, 8
 # (24 bytes each), their counts and the governors' settings; the players'
 # races, next names, city counts and flag units owed; the cities' grace,
 # names, timers' vector, citizens and population; their vtable's AI's unit
-# types (best_unit_type, method_20); the labels' table's "New" (Steam's,
-# GOG's) and the room's label before it (unit_queries'); the DIFF records'
+# types (best_unit_type, method_20); the labels' table's "New" (and the
+# dword after it) and the room's label before it (unit_queries'); the DIFF records'
 # free units (four counts), of the eight difficulties (a defender comes above
 # the third); the game's preferences and the capital's
 # governor's bit, and the modes of a defender and of the flags; the map's
@@ -304,7 +304,7 @@ BUILDINGS = {"move-colony": "colony_list", "move-airbase": "airbase_list", "move
 FOUND_WORLDS = {"found-unit": "move-unit", "found-owner": "move-owner", "found-city": "move-city"}
 # The taking of cities (city_capture.cpp): the players' fields that it reads
 # beyond the founding's, at the named globals too where those have them
-# (the releases read some of them through either, which the game keeps in
+# (the code reads some of them through either, which the game keeps in
 # one place); their vtable's AI's choices of keeping and of taking a city
 # that goes over (slot_18, slot_14); the civilizations' vtable's adjective
 # and noun; the BLDG records' names, Civilopedia entries and culture; a
@@ -356,7 +356,8 @@ CAPTURE_FIRST = ("capture-owner", "capture-loser", "capture-city", "capture-citi
 # never sets, whose dwords the dispatcher's call of Unit_ai_can_sacrifice
 # leaves (docs/re/units.md, "The AI"): the unit's address as its id, 8
 # below the entry esp, and the dispatcher's return address as its kind,
-# which the order's turns read only as none of 0 to 2 (Steam's here).
+# which the order's turns read only as none of 0 to 2 (any code address
+# is).
 LEADER_ORDER, LEADER_ORDER_KIND = ESP0 - templates.ESP_SHIFT - 8, 0x00463671
 FLIP_GAMES, CITY_STATUS, PLAYER_DIFFICULTY, PLAYER_CULTURE_TOTAL, PLAYER_CAPITAL_LOSS = 0x8000, 0x30, 0x30, 0x183C, 0x15C8
 DIFF_QUELLED = 0x78

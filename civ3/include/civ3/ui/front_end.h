@@ -44,7 +44,7 @@ struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 
 namespace ui {
 
-// The main menu (0x0055a5e0 / 0x0054f5d0), from the start of the game: the
+// The main menu (0x0054f5d0), from the start of the game: the
 // volumes from the preferences, the version and its remark (Text\version.txt),
 // the labels; then until a game starts or the game quits: the title drawn
 // (its background, the version, the copyright), the choice (a quick start
@@ -59,7 +59,7 @@ namespace ui {
 int32_t game_start(rc::Cpu& c, uint8_t quick);
 
 // The interface's art loaded as the title screen first shows
-// (0x00555ea0 / 0x0054b180): the popups' background hook set, then each
+// (0x0054b180): the popups' background hook set, then each
 // picture whose path (as the scenario resolves it) differs from the one
 // it last read: the popups' and menus' background (a surface the popups
 // take), the title's background, its three buttons and their alpha, the
@@ -69,7 +69,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick);
 // failed read of the background or a combo box's picture ends it.
 void title_load_art(rc::Cpu& c);
 
-// The player setup screen's art (0x0058e700 / 0x005819d0), its form at
+// The player setup screen's art (0x005819d0), its form at
 // `self`: the pictures of art\playersetup cut (the background, by whose
 // size the window is put in the middle of the screen, and nothing more
 // where that fails; the leader's frame, the custom leader's button, and
@@ -82,7 +82,7 @@ void title_load_art(rc::Cpu& c);
 // chosen civilization's leader animated.
 void player_setup_load_art(rc::Cpu& c, uint32_t self, uint8_t new_game);
 
-// The world setup screen's art (0x005ec4a0 / 0x005dcf70): the pictures of
+// The world setup screen's art (0x005dcf70): the pictures of
 // art\worldsetup cut (the background, by whose size the window is put in
 // the middle of the screen, and nothing more where that fails; the
 // landmass and water's nine and their buttons; the climate's, the
@@ -93,7 +93,7 @@ void player_setup_load_art(rc::Cpu& c, uint32_t self, uint8_t new_game);
 // format. The world is not read.
 void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics world, uint8_t new_game);
 
-// The world setup screen run (0x005ec280 / 0x005dcd50): its art and window
+// The world setup screen run (0x005dcd50): its art and window
 // for `world` (world_setup_load_art, `new_game`: a new game's rather than
 // a scenario's), opened, run; then its choices kept in the new game's
 // settings (conquests.ini's World*): the seed's text copied (10 bytes) and
@@ -103,7 +103,7 @@ void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics worl
 // result (-1 cancelled).
 int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world, uint8_t new_game);
 
-// A new game from the main menu (0x005599f0 / 0x0054ea40), of `mode` (0 a
+// A new game from the main menu (0x0054ea40), of `mode` (0 a
 // new game, 1, 3 a scenario's, 2 a quick start): the first two, and a
 // scenario without its own world (the scenario's 0x84c), run the world
 // setup screen, and again each time the setup (game_set_up) is cancelled;

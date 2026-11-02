@@ -154,7 +154,7 @@ inline constexpr uint32_t height = 0x34;   // ()
 
 struct Flc;
 
-// The player of an FLC (vtable Steam 0x006824c0), 0x44 bytes: the FLC it
+// The player of an FLC, 0x44 bytes: the FLC it
 // plays, and the sprite that the direction's frames decode into, one after
 // the other; with the cache, the first frame of each direction is a sprite
 // of its own, which the frame's chunks are copied from instead.
@@ -183,7 +183,7 @@ struct FlcPlayer : View<FlcPlayer, FlcPlayerLayout> {
 	Sprite sprite() const { return {mem, addr + sprite_at}; }
 };
 
-// The engine's palette (Steam 0x0060f580), 0x58 bytes, which holds one of
+// The engine's palette (0x005fbfa0), 0x58 bytes, which holds one of
 // jgl's (docs/re/jgl.md, 2.6) once its slot 0 has made it.
 struct PaletteLayout {
 	static constexpr bool partial = true;
@@ -206,7 +206,7 @@ struct Palette : View<Palette, PaletteLayout> {
 	static constexpr uint32_t entries = 0x100;
 };
 
-// The FLC (vtable Steam 0x00687740), 0x84 bytes: the file in memory, which
+// The FLC (vtable 0x0066a634), 0x84 bytes: the file in memory, which
 // plays itself as its player, and the tables of its frames.
 struct FlcLayout {
 	embed<FlcPlayer> player;           // 0x00
@@ -268,10 +268,9 @@ struct Flc : View<Flc, FlcLayout> {
 	};
 };
 
-// The engine's palette list (Steam 0x00ccd688, GOG
-// 0x00caade8): a list template's instance, whose `add` makes a node and an
-// item and has the list's slot 0 fill the item, which leaves the palette in
-// `made`. GOG's compiler inlined `add` into open; Steam's calls it.
+// The engine's palette list (0x00caade8): a list template's instance, whose
+// `add` makes a node and an item and has the list's slot 0 fill the item,
+// which leaves the palette in `made`. The compiler inlined `add` into open.
 struct PaletteListLayout {
 	uint32_t vtable;                   // 0x00, slot 0 (item): makes its palette into `made`
 	uint32_t vbtable;                  // 0x04, [1] is the virtual base's offset from here

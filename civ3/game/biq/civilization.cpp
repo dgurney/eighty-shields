@@ -3,8 +3,7 @@
 // scenario's class), destructor, lists of names, reader, assignment and
 // write, the array's resize and the section's reader, which reads each
 // record into a local one and assigns it to the scenario's at the index it
-// names. The code is the same in both releases but for the base
-// constructor's scheduling.
+// names.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"

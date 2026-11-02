@@ -2,9 +2,7 @@
 // "Moving"): its orders set, the next step of its path, its step to a
 // neighbouring tile and its move onto a tile, with what the move takes (a
 // colony, an airbase, a camp, a hut, a flag carried home) and its sight;
-// and an attack's war, the declaration it may bring and the battle. The
-// code is the same in both releases but for the frames below and the order
-// of a few calls of queries, which read only.
+// and an attack's war, the declaration it may bring and the battle.
 //
 // The original reads the players' fields through the players_ globals
 // where it indexes them by a player, and through the player's address
@@ -430,8 +428,8 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 	u.state() = state;
 }
 
-// The step's offsets are the locals at the top of the frame, at Steam's
-// places (GOG's are 4 lower).
+// The step's offsets are the locals at the top of the frame (the original's
+// are 4 lower).
 uint8_t pop_next_move(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 8;
 	const uint32_t dx = c.esp - 4, dy = dx - 4;
@@ -505,8 +503,8 @@ bool confirm_war(rc::Cpu& c, Unit u, int32_t player, bool tell) {
 	return true;
 }
 
-// The offsets and the walk's next slot are locals of the frame, at Steam's
-// places (GOG's are 4 lower).
+// The offsets and the walk's next slot are locals of the frame (the
+// original's are 4 lower).
 void update_sight(rc::Cpu& c, Unit u, bool hiding, bool from_previous, bool redraw) {
 	constexpr uint32_t depth = 0x30;
 	const uint32_t dx = c.esp - 0x1c, dy = dx + 4, next = c.esp - 0xc;
@@ -559,9 +557,9 @@ void update_sight(rc::Cpu& c, Unit u, bool hiding, bool from_previous, bool redr
 }
 
 // The defender the stealth attack picks is in a local at the top of the
-// frame, as GOG keeps it (Steam keeps it in the y argument's slot, which its
-// `ret` pops). The calls are below the frame and the registers it saves,
-// 0x14 bytes in both: the battle reads a local of its own frame that it may
+// frame, as the original keeps it. The calls are below the frame and the
+// registers it saves, 0x14 bytes: the battle reads a local of its own frame
+// that it may
 // leave unset (fight.cpp's kind_at).
 int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t direction) {
 	constexpr uint32_t depth = 0x14;
@@ -802,9 +800,9 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	call_method(c, civ3_unit_update_sight, u.addr, {0, 1, 1});
 }
 
-// The step's offsets are locals near the top of the frame, at Steam's
-// places, and the calls below GOG's frame (GOG's offsets are 4 lower, its
-// frame 4 shorter than Steam's). The argument slot of `fast` and of
+// The step's offsets are locals near the top of the frame (the original's
+// are 4 lower), and the calls below the original's frame. The argument slot
+// of `fast` and of
 // `no_ask` hold, once read, the caps lock key's state and whether the step
 // animates, which nothing reads after the original.
 int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask) {

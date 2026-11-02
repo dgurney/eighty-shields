@@ -1,5 +1,5 @@
 // The map and its tiles (docs/re/map.md). The map is part of the scenario
-// (civ3/game/scenario.h), at the same offset in both releases, and the
+// (civ3/game/scenario.h), and the
 // coordinate helpers (civ3/game/map.cpp, civ3::map) take it as `this`. The
 // tiles' methods are in civ3/game/tile.cpp and civ3/game/tile_methods.cpp
 // (civ3/game/tile.h).
@@ -12,7 +12,7 @@
 
 namespace civ3 {
 
-// A tile, the same in both releases (docs/re/map.md, "Tiles"): a class with a
+// A tile (docs/re/map.md, "Tiles"): a class with a
 // base of its own, laid out flat. The base's fields (0x04 to 0x3b) are the
 // tile's terrain and what is on it, the DataIO at 0x3c saves them with the
 // tile's own (0x58 to 0xd7), which are the players' view of it. The base's
@@ -312,7 +312,7 @@ struct MapJob : View<MapJob, MapJobLayout> {
 struct MapLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x000, the map's (0x0068d1d0 / 0x00670120) but while its base is built or destroyed
+	uint32_t vtable;                   // 0x000, the map's (0x00670120) but while its base is built or destroyed
 	embed<WorldCharacteristics> world; // 0x004, the WCHR record
 	// The generation's regions (docs/re/map.md, "The land's terrain"), while
 	// Map_impl_generate has them allocated: per landmass, the count of its
@@ -387,7 +387,7 @@ struct Map : View<Map, MapLayout> {
 	enum Slot : uint32_t {
 		// (): the list of landmasses completed, as the CONT section's reader
 		// completes it (map_finish_continents), and sorted, the land's first
-		// and the largest first (0x005e8340 / 0x005d8ea0).
+		// and the largest first (0x005d8ea0).
 		finish_sorted_continents_slot = 0x014,
 		// (Continent*): a copy of the landmass added to the list.
 		add_continent_slot = 0x018,
@@ -410,7 +410,7 @@ struct Map : View<Map, MapLayout> {
 		neighbor_index_slot = 0x070,
 		// (): the landmasses found again (map::find_landmasses).
 		find_landmasses_slot = 0x07c,
-		// (): the terrain's fixes after a reset (0x005fb6f0 / 0x005ebe80,
+		// (): the terrain's fixes after a reset (0x005ebe80,
 		// #222).
 		fix_terrain_slot = 0x080,
 		// (tag, index, void** out): the game's scenario's record accessor

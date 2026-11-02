@@ -24,7 +24,7 @@ struct PopupLayout {
 	int32_t owner_y;                   // 0x0598
 	int32_t owner_width;               // 0x059c
 	int32_t owner_height;              // 0x05a0
-	uint8_t unknown_5a4[0x18];         // 0x05a4, a member of 0x18 bytes (Steam 0x00607820, GOG 0x005f7870)
+	uint8_t unknown_5a4[0x18];         // 0x05a4, a member of 0x18 bytes (0x005f7870)
 	// The window that the popup is laid out in: itself, as the
 	// constructor sets it.
 	uint32_t frame;                      // 0x05bc
@@ -47,7 +47,7 @@ struct PopupLayout {
 	int32_t unknown_1460;              // 0x1460
 	int32_t text_style;                // 0x1464, -1 from the constructor: the line's style, or the default
 	// The list of the choices (popup_choices, a form with a virtual base,
-	// Steam 0x00639800): its vbtable is at +4, the virtual base the
+	// 0x00619150): its vbtable is at +4, the virtual base the
 	// choices' kind's list. Of it, the popup's constructor sets the texts
 	// of its states and the hook it calls as the popup is shown and hidden.
 	uint8_t choices[0x880];            // 0x1468

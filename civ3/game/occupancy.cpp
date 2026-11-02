@@ -1,7 +1,6 @@
 // Who holds a tile (civ3/include/civ3/game/map.h, docs/re/map.md, "Who holds
 // a tile"): the owners of the city, the building and the units at (x, y), and
-// the count of the units there that pass a filter. The code is the same in
-// both releases.
+// the count of the units there that pass a filter.
 
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/map.h"
@@ -187,11 +186,11 @@ int32_t occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_si
 	return found;
 }
 
-// Neither release asks again whether (x, y) is on the map where it looks up
-// the city and the building. The camp's player is the game's -1 made 0: the
-// original leaves bits above the low byte that differ by release, which
-// get_overlays drops. What the original keeps in its argument slots, which
-// differs by release too, no caller reads (overrides.toml).
+// The original does not ask again whether (x, y) is on the map where it
+// looks up the city and the building. The camp's player is the game's -1
+// made 0: the original leaves bits above the low byte, which get_overlays
+// drops. What the original keeps in its argument slots no caller reads
+// (overrides.toml).
 int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight) {
 	const Map map = the_map(c);
 	const IdList units = the_unit_list(c);

@@ -1,6 +1,6 @@
 // The scenario's resources, its GOOD section (docs/re/bic.md, "PRTO, TERR
 // and GOOD"): one record per resource, whose fields are the file's from the
-// record's length on, the same in both releases. A tile's resource is its
+// record's length on. A tile's resource is its
 // index in the scenario's array. The reader, the constructor and the write
 // are in civ3/game/biq/resource.cpp.
 #pragma once

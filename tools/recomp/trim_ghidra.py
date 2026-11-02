@@ -2,8 +2,8 @@
 the recompiler needs, so the build does not depend on Ghidra. The MD5 of the
 analysed binary is recorded so the recompiler can refuse any other file.
 
-    python -m recomp.trim_ghidra re/exports/Civ3Conquests.exe.json game_steam/Conquests/Civ3Conquests.exe \
-        tools/recomp/data/steam/Civ3Conquests.exe.json
+    python -m recomp.trim_ghidra re/exports/Civ3Conquests.exe.json game_gog/Conquests/Civ3Conquests.exe \
+        tools/recomp/data/Civ3Conquests.exe.json
 """
 
 import hashlib

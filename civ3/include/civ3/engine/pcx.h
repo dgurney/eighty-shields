@@ -52,7 +52,7 @@ struct PcxHeader : View<PcxHeader, PcxHeaderLayout> {
 	static constexpr uint8_t run = 0xc0, run_count = 0x3f;
 };
 
-// The engine's surface (vtable Steam 0x0068e2cc, GOG 0x006711d0), 0x2b8
+// The engine's surface (vtable 0x006711d0), 0x2b8
 // bytes, which holds one of jgl's surfaces and is what the decoders and the
 // dotted lines draw into, and what the PCX reader reads a file into; its
 // methods are thiscall. jgl's surface keeps it as its owner, and jgl's
@@ -61,11 +61,10 @@ struct SurfaceLayout {
 	uint32_t vtable;                   // 0x00, slots below
 	uint32_t jgl_surface;              // 0x04, or null; jgl_surface's slots below
 	uint32_t jgl_flags;                // 0x08, which the jgl surface is made with; 1 once one is made
-	// Hooks, cdecl, which the surface's own code never sets: one
-	// that the text drawing (Steam 0x00611fe0) calls with (text, x, y,
-	// length) and whose result, if not 0, it returns instead of drawing,
-	// and one that the paragraph drawing (Steam 0x00611400) calls with each
-	// paragraph's (text, kind) before it draws it.
+	// Hooks, cdecl, which the surface's own code never sets: one that the
+	// text drawing calls with (text, x, y, length) and whose result, if not
+	// 0, it returns instead of drawing, and one that the paragraph drawing
+	// calls with each paragraph's (text, kind) before it draws it.
 	uint32_t draw_text_hook;           // 0x0c
 	uint32_t paragraph_hook;           // 0x10
 	// Wrapped text: the indent of the lines after the first, which the
@@ -77,7 +76,7 @@ struct SurfaceLayout {
 	uint32_t lines;                    // 0x1c
 	uint32_t kind;                     // 0x20, surface_init's fifth argument
 	uint32_t unused_24;                // 0x24, cleared by the constructor and release; nothing in the engine reads it
-	// Whether the OpenGL renderer (Steam 0x0064e220) has set the pixel
+	// Whether the OpenGL renderer (0x0062b1a0) has set the pixel
 	// format of the window's DC that the jgl surface gives it, which it
 	// does once.
 	uint8_t pixel_format_set;          // 0x28

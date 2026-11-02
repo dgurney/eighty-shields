@@ -1,6 +1,6 @@
 // OPENGL32 and the pixel-format calls of GDI32: the part of Microsoft's
 // generic (software) OpenGL 1.1 that Civ3 uses. All of the game's GL calls are
-// in its line object, exe 0x0064e220..0x0064e6c0 (docs/opengl.md). It draws
+// in its line object, exe 0x0062b1a0..0x0062b5f0 (docs/opengl.md). It draws
 // antialiased, alpha-blended GL_LINES, some of them stippled, into the 16-bpp
 // DIB of a jgl surface. Lines are rasterised at glEnd (gl_raster.cpp), then
 // blended and dithered into the DIB. A call the game never makes traps,
@@ -159,7 +159,7 @@ HLE_API("opengl32", wglCreateContext, 1) {
 }
 
 // The game makes the context it has just created current on the same DC, and
-// releases it with (0, 0) before deleting it (exe 0x0064e220, 0x0064e450).
+// releases it with (0, 0) before deleting it (exe 0x0062b1a0, 0x0062b3d0).
 HLE_API("opengl32", wglMakeCurrent, 2) {
 	if (!A(1)) {
 		t_current.reset();
@@ -189,7 +189,7 @@ HLE_API("opengl32", wglDeleteContext, 1) {
 HLE_API("opengl32", glEnable, 1) {
 	switch (A(0)) {
 	// Lines are always drawn smooth and blended: the game enables both on
-	// every context before drawing (exe 0x0064e4a0).
+	// every context before drawing (exe 0x0062b400).
 	case GL_LINE_SMOOTH:
 	case GL_BLEND: break;
 	case GL_LINE_STIPPLE:

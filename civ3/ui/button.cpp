@@ -1,10 +1,8 @@
 // The button (civ3/include/civ3/ui/controls.h, docs/re/interface.md, "The
 // button"): its constructor, the making of its window with its text, and
-// its tooltip. The same code in both releases but for the compilers':
-// Steam's is compiled without optimisation and copies strings with the
-// engine's wrappers of strlen and strcat and its heap's, and makes the
-// window through a wrapper of its own; GOG's inlines them, and the setters
-// of the surface's text styles.
+// its tooltip. The original inlines the engine's wrappers of strlen and
+// strcat and its heap's, the making of the window and the setters of the
+// surface's text styles.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

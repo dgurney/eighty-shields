@@ -1,5 +1,5 @@
 // The trade network's test of whether two cities are connected
-// (civ3/include/civ3/game/trade_net.h), the same code in both releases.
+// (civ3/include/civ3/game/trade_net.h).
 
 #include "civ3/game/trade_net.h"
 #include "civ3/override.h"

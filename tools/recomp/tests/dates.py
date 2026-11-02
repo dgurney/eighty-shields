@@ -44,8 +44,8 @@ KINDS = {"date": len(SCALES) * 3, "turn": len(TURN_EDGES), "fighter": 2}
 # The Fighter's bytes and its fields (fighter.h).
 FIGHTER_SIZE, FIGHTER_FLAGS, FIGHTER_DIRECTIONS, FIGHTER_TILES = 0x24, 0x08, 0x0C, 0x14
 # neighbor_offset's directions (1 to 8) and their opposites: the image's
-# table path_opposite (Steam 0x0068d68c, GOG 0x006705e8), 0, 5, 6, 7, 8, 1,
-# 2, 3, 4 in both releases (overrides.toml).
+# table path_opposite (0x006705e8), 0, 5, 6, 7, 8, 1, 2, 3, 4
+# (overrides.toml).
 OPPOSITE = {1: 5, 2: 6, 3: 7, 4: 8, 5: 1, 6: 2, 7: 3, 8: 4}
 FIRST = ()
 GUESTS: dict[str, tuple] = {}

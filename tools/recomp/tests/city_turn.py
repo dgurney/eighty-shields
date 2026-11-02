@@ -1216,8 +1216,8 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
         w32(st, items + 4 * ((start + i) % 256), research if i == 0 and research != M32 else goal())
     w32(st, player + PLAYER_RING_START, start)
     w32(st, player + PLAYER_RING_COUNT, count)
-    # The labels "turn" and "turns" (the releases' table has them at 0x370
-    # and 0x374, or 0x36c and 0x370): every dword around them points to one.
+    # The labels "turn" and "turns" (the table has them at 0x36c and
+    # 0x370): every dword around them points to one.
     if "text_labels" in places:
         texts = place(lay, st, b"turns\0")
         words = [texts + rng.choice((0, 0, 4, 5)) for _ in range(LABELS_AROUND // 4)]

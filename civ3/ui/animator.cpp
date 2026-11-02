@@ -195,7 +195,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		          {place_x, place_y, rc::rd32(c.mem, a + 0x10), rc::rd32(c.mem, a + 0x14), x_flag, y_flag});
 		rc::wr32(c.mem, at_x, rc::rd32(c.mem, place_x));
 		rc::wr32(c.mem, at_y, rc::rd32(c.mem, place_y));
-		// On a volcano (0x005e9ae0 / 0x005da570, inlined), moved with its
+		// On a volcano (0x005da570, inlined), moved with its
 		// eruption.
 		if (virtual_at(c, depth, t.addr, Tile::terrain_type) == Tile::volcano)
 			method_at(c, depth, civ3_volcano_offset, t.addr, {at_x, at_y});

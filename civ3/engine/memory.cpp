@@ -1,11 +1,9 @@
 // The engine's memory helpers (docs/re/engine.md): the arena's allocation,
-// `operator new(size, arena)`, and the wrappers of the C runtime's malloc,
-// realloc, free and strcat, with the string clear that goes with them. The
-// arena compares sizes signed.
+// `operator new(size, arena)`. The arena compares sizes signed.
 //
-// GOG's compiler inlined the wrappers, and in the arena's allocation the
-// message it shows before it ends the process; the code here is GOG's for
-// both, which calls what the wrappers call.
+// The compiler inlined the engine's wrappers of the C runtime's malloc,
+// realloc and free, and in the arena's allocation the message it shows
+// before it ends the process.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
@@ -71,9 +69,8 @@ void append_number(rc::Cpu& c, uint32_t label, uint32_t bytes, uint32_t value) {
 }
 
 // The arena's message before it ends the process, in the game's temporary
-// string: what it has and what was asked of it. Steam's original builds it
-// with the temporary string's functions, which GOG's compiler inlined as
-// below; the text is the same.
+// string: what it has and what was asked of it, built with the temporary
+// string's functions, which the compiler inlined.
 [[noreturn]] void heap_shortage(rc::Cpu& c, const civ3::Arena& arena, uint32_t size) {
 	// "Heap shortage..." is copied as 33 bytes, the labels as 12 and
 	// "Requested size: " as 17, with their NULs.
@@ -91,41 +88,10 @@ void append_number(rc::Cpu& c, uint32_t label, uint32_t bytes, uint32_t value) {
 
 } // namespace
 
-// Steam's wrappers of the C runtime's functions, which GOG's compiler
-// inlined (overrides.toml has them for Steam alone).
-
-// heap_alloc(size): malloc's block, or 0.
-CIV3_CDECL(heap_alloc) { return civ3::direct<civ3::crt::malloc>(c, A(0)).addr; }
-
-// heap_realloc(block, size): realloc's block, or 0; its one caller, the
-// arena, passes a third argument, which it ignores.
-CIV3_CDECL(heap_realloc) { return civ3::direct<civ3::crt::realloc>(c, A(0), A(1)).addr; }
-
-// heap_free(block): frees a block, but for null; always 0.
-CIV3_CDECL(heap_free) {
-	if (const uint32_t block = A(0)) civ3::direct<civ3::crt::free>(c, block);
-	return 0;
-}
-
-// string_clear(s): the empty string at s, which it returns.
-CIV3_CDECL(string_clear) {
-	const uint32_t s = A(0);
-	rc::wr8(c.mem, s, 0);
-	return s;
-}
-
-// string_append(s, more): strcat's.
-CIV3_CDECL(string_append) {
-	const uint32_t s = A(0), more = A(1);
-	civ3::copy_str(c, s + static_cast<uint32_t>(std::strlen(civ3::ptr(c, s))), more);
-	return s;
-}
-
 // arena_alloc(size): the next `size` bytes of the arena. One that is short
 // grows by 0x400 bytes at a time until they fit, but for a fixed one, which
-// returns 0; a growth that fails ends the process (Steam's grows through
-// heap_realloc, which wraps realloc). The buffer can move as it grows, and
-// `next` is not moved with it.
+// returns 0; a growth that fails ends the process. The buffer can move as it
+// grows, and `next` is not moved with it.
 CIV3_THISCALL(arena_alloc, 1) {
 	const auto size = static_cast<int32_t>(A(0));
 	const civ3::Arena arena(c, c.ecx);
@@ -149,8 +115,7 @@ CIV3_THISCALL(arena_alloc, 1) {
 // arena_new(size, arena): operator new(size, arena), the block of an object
 // in the arena, or malloc's for none (0 if it fails). It leaves the arena in
 // object_arena, for the constructor to keep in the object, or 0 for malloc's
-// block (docs/re/engine.md, "Objects in an arena"). Steam's takes malloc's
-// through heap_alloc, which wraps it.
+// block (docs/re/engine.md, "Objects in an arena").
 CIV3_CDECL(arena_new) {
 	const uint32_t size = A(0), arena = A(1);
 	if (arena) {

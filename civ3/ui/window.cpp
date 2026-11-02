@@ -1,10 +1,10 @@
 // The window's methods that the controls and the forms that hold them run
 // through their vtables (civ3/include/civ3/ui/controls.h, docs/re/interface.md,
 // "The window"): its open and close, its leaving the modal windows' stack,
-// a form's refresh and the focus moved to a control. Steam's code reads the
-// hover, the style's child bit and the control list's count through getters
-// of their own, copies and offsets its rectangles with functions and tells
-// the hooks through a wrapper (0x0061ffd0); GOG's inlines them all.
+// a form's refresh and the focus moved to a control. The original inlines
+// the getters of the hover, the style's child bit and the control list's
+// count, the copies and offsets of its rectangles and the telling of the
+// hooks.
 
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
@@ -39,8 +39,8 @@ void tell(rc::Cpu& c, uint32_t depth, uint32_t hook) {
 // jgl's slot that is given the rectangle of the screen that changed, or none.
 constexpr uint32_t jgl_changed = 0x30;
 
-// The open's rectangle, which its callees read, where the shallower of the
-// originals' frames (GOG's) has it: 0x10 bytes below the return address.
+// The open's rectangle, which its callees read, where the original's frame
+// has it: 0x10 bytes below the return address.
 constexpr uint32_t rect_depth = 0x10;
 
 // The control with the focus: the one the list's cursor is on.
@@ -152,8 +152,8 @@ void window_refresh(rc::Cpu& c, Form self) {
 	if (!call_method(c, civ3_window_shown, self.addr)) return;
 	w.state() |= Window::painting;
 	set_state(c, window_state::painting, self.addr);
-	// Steam leaves the form in ecx, GOG what window_shown left there: the
-	// hook takes no `this`.
+	// The original leaves in ecx what window_shown left there: the hook
+	// takes no `this`.
 	if (const uint32_t hook = self.draw_hook()) civ3::call_indirect(c, hook);
 	call_virtual(c, self.addr, Window::paint);
 	w.state() &= ~Window::painting;
@@ -166,7 +166,7 @@ void window_focus(rc::Cpu& c, Window self, uint32_t control) {
 	const uint32_t old = focused(c, controls);
 	if (control == old) return;
 	rc::wr32(c.mem, globals::focus_lost, old);
-	if (!direct<control_list_has>(c, controls, control)) return;
+	if (!control_list_has(c, controls, control)) return;
 	if (old && controls.count() > 1) call_virtual(c, old, Window::set_focus, {0});
 	if (const uint32_t now = focused(c, controls)) call_virtual(c, now, Window::set_focus, {1});
 }

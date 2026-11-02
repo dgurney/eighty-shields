@@ -1,5 +1,4 @@
-// The game object's queries (civ3/include/civ3/game/game.h), the same code in
-// both releases.
+// The game object's queries (civ3/include/civ3/game/game.h).
 
 #include "civ3/game/game.h"
 #include "civ3/override.h"

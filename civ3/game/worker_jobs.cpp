@@ -5,7 +5,6 @@
 // reaches the job's cost; the end of the jobs that make an airfield, a radar
 // tower or an outpost; whether a player can do a job at a tile and has the
 // resources for it; the overlays a job adds, and a tile's change of terrain.
-// The code is the same in both releases but for the frames below.
 //
 // The original reads the players' fields through the players_ globals where
 // it indexes them by a player, and through the player's address where it has
@@ -218,7 +217,7 @@ int32_t job_rate(rc::Cpu& c, Unit u, int32_t) {
 // The cost, of the job's TFRM record times the tile's movement cost, less
 // the work done and the work of this turn of each unit there on the job
 // with moves left, over the units' rates: the turns, rounded up, and one
-// more. The walk's next slot is 0xc below the entry esp in both releases.
+// more. The walk's next slot is 0xc below the entry esp.
 int32_t job_turns_left(rc::Cpu& c, Unit u, int32_t job) {
 	constexpr uint32_t depth = 0x1c;
 	const uint32_t next = c.esp - 0xc;
@@ -244,7 +243,7 @@ int32_t job_turns_left(rc::Cpu& c, Unit u, int32_t job) {
 }
 
 // The frame's locals: the walks' next slot, 0x24 below the entry esp (0x28
-// in GOG's, whose frame is 4 bytes deeper), and neighbor_offset's offsets
+// in the original's, whose frame is 4 bytes deeper), and neighbor_offset's offsets
 // at 8 and 4 below it.
 void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 	constexpr uint32_t depth = 0x34;
@@ -549,7 +548,7 @@ int32_t corner_base_terrains(rc::Cpu& c, Map m, int32_t x, int32_t y) {
 // The tile's lookups but the change's own are the original's inlined ones,
 // of the game's map; the neighbours' wrap and bounds are of `m`'s.
 // neighbor_offset's offsets are the frame's locals at 0xc and 8 below the
-// entry esp in both releases.
+// entry esp.
 void change_tile_terrain(rc::Cpu& c, Map m, int32_t terrain, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x1c;
 	const uint32_t dx = c.esp - 0xc, dy = c.esp - 8;

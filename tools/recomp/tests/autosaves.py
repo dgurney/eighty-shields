@@ -16,8 +16,8 @@ Kinds (README.md, "overrides"), all of them globals:
 
 - autosaves-folder: the pointer to the folder: "s\\", "S\\" or "";
 - autosaves-prefix: the pointer to the prefix: "C" or "";
-- autosaves-labels: the labels' table, its autosave's label (at Steam's
-  offset and GOG's) "L", "" or a name longer than a file of the world has.
+- autosaves-labels: the labels' table, its autosave's label (and the
+  dword after it) "L", "" or a name longer than a file of the world has.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ from .harness import Sparse
 FOLDERS = [b"s\\", b"S\\", b""]
 PREFIXES = [b"C", b""]
 LABELS = [b"L", b"", b"a longer label"]
-# The labels' table as far as the autosave's label, and the label's offsets
-# in Steam's table and in GOG's (civ3/game/save.cpp), which both hold it.
+# The labels' table as far as the autosave's label, and the label's offset
+# (0x300, civ3/game/save.cpp) and the dword's after it, which both hold it.
 LABELS_AT, TABLE = (0x304, 0x300), 0x308
 # The letters the stubs of the date's formatters add, and the extension
 # that follows, the image's ("." and the string save_extension points to).

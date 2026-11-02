@@ -15,12 +15,10 @@
 //
 // The locals whose addresses go to the callees stay where the originals'
 // frames have them (the entries, the mapped files, the text reader, the
-// surface, fscanf's targets), and the calls go from the originals' depths:
-// the same in both releases but for the record's create and the high
-// scores, where GOG's frames are a dword deeper or shallower. What else the
-// frames hold nothing reads: the copies of the file names that the create
-// makes before it compares them, and the find data. The code is the same in
-// both releases but for what their compilers inlined.
+// surface, fscanf's targets), and the calls go from the originals' depths
+// but in the record's create, once its search has found a file. What else
+// the frames hold nothing reads: the copies of the file names that the
+// create makes before it compares them, and the find data.
 
 #include "civ3/game/hall_of_fame.h"
 
@@ -269,10 +267,10 @@ civ3::CampaignRecord civ3::hall_of_fame::record_construct(Cpu& c, CampaignRecord
 }
 
 bool civ3::hall_of_fame::record_create(Cpu& c, CampaignRecord record) {
-	// The calls are below Steam's frame (GOG's is a dword deeper once the
-	// search has found a file).
+	// The calls are below a frame of their own (the original's is a dword
+	// deeper once the search has found a file).
 	constexpr uint32_t depth = 0x910, mapped_at = 0x8f4, found_at = 0x8e0, fill_at = 0x354;
-	// The pattern: the folder of Conquests!' scenarios (0x005a1750's
+	// The pattern: the folder of Conquests!' scenarios (0x00593f30's
 	// constant), "*." and the extension, in the game's temporary string.
 	put(c, globals::temp_str,
 	    text(c, globals::str_conquests_folder) + text(c, globals::str_any_extension) +
@@ -482,8 +480,8 @@ bool civ3::hall_of_fame::screen_init(Cpu& c, CampaignScreen screen, uint8_t show
 }
 
 void civ3::hall_of_fame::scores_write(Cpu& c, HallOfFame, int32_t victory, int32_t won) {
-	// The calls are below GOG's frame (Steam's is a dword deeper: GOG saves
-	// edi only around the loop).
+	// The calls are below the original's frame, which saves edi only around
+	// the loop.
 	constexpr uint32_t depth = 0x108, name_at = 0x100;
 	const uint32_t f = direct_at<crt::fopen>(c, depth, gaddr<const char>(globals::str_high_scores),
 	                                         gaddr<const char>(globals::str_append))
@@ -511,8 +509,8 @@ void civ3::hall_of_fame::scores_write(Cpu& c, HallOfFame, int32_t victory, int32
 }
 
 void civ3::hall_of_fame::scores_read(Cpu& c, HallOfFame hall) {
-	// The calls are below GOG's frame, a dword deeper once the file is open
-	// (Steam's is 0x24c deep throughout).
+	// The calls are below the original's frame, a dword deeper once the
+	// file is open.
 	constexpr uint32_t depth = 0x244, reading = 0x248;
 	constexpr uint32_t entry_at = 0x228, name_at = 0x10c, race_at = 0x238, score_at = 0x22c, difficulty_at = 0x230,
 	                   victory_at = 0x23c, won_at = 0x234;

@@ -43,7 +43,7 @@ Kinds (README.md, "overrides"):
   item's fill and the name's free;
 - slist-civ3-root, slist-ptw-root (globals, in place): the scenario's
   folders of Civilization III and Play the World, set already (short
-  ones) or empty, which the getters then set to the release's;
+  ones) or empty, which the getters then set to the game's;
 - slist-name: the search's name, a campaign's: the name of one of the
   world's BIQ files without its extension, of one an earlier search kept,
   or of none;
@@ -95,8 +95,8 @@ FOLDERS = {0: b"Conquests\\", 1: b"Scenarios\\"}
 # The scenario's folders as it holds them: set already, or empty.
 CIV3_ROOTS = [b"c\\", b"..\\", b"c", b""]
 PTW_ROOTS = [b"p\\", b"..\\Civ3PTW\\", b"p", b""]
-# The releases' folders, which the getters set where the scenario has none.
-DEFAULT_ROOTS = {"steam": (b"..\\", b"..\\Civ3PTW\\"), "gog": (b"C:\\Civ3\\", b"C:\\Civ3\\civ3PTW\\")}
+# The game's folders, which the getters set where the scenario has none.
+DEFAULT_ROOTS = (b"C:\\Civ3\\", b"C:\\Civ3\\civ3PTW\\")
 LATEST_KEY, FORMAT_KEY = b"Latest Scenario", b"Prefs Format"
 # The game's copies in the name lists' vtable: the item's fill (slot 0) and
 # the free of its name (slot 4).
@@ -270,12 +270,12 @@ def root(rng: random.Random, edge: int | None, ctx: dict, roots: list[bytes], ke
     return out
 
 
-def effective(ctx: dict, key: str, gog: bool) -> bytes:
+def effective(ctx: dict, key: str) -> bytes:
     """A folder as its getter gives it: the scenario's with a '\\' at its
-    end, or the release's where it has none."""
+    end, or the game's where it has none."""
     r = ctx.get(key, b"")
     if not r:
-        return DEFAULT_ROOTS["gog" if gog else "steam"][0 if key == "slist-civ3" else 1]
+        return DEFAULT_ROOTS[0 if key == "slist-civ3" else 1]
     return r if r.endswith(b"\\") else r + b"\\"
 
 
@@ -283,13 +283,12 @@ def latest(rng: random.Random, st, w: files.World, edge: int | None, ctx: dict, 
     """Latest Scenario's key in place, and the preferences' table's format
     and Latest Scenario."""
     e = edge if edge is not None else rng.choices(range(6), (6, 3, 2, 1, 1, 1))[0]
-    gog = "registry_civ3_key" in places
     folder = FOLDERS[ctx.get("slist-scenarios", 1)]
     listed = ctx.get("slist-files", [])
     paths = []
     for _, _, name, tag in listed:
-        r = effective(ctx, "slist-civ3", gog) if tag == TAG_CIV3 else \
-            effective(ctx, "slist-ptw", gog) if tag == TAG_PTW else b""
+        r = effective(ctx, "slist-civ3") if tag == TAG_CIV3 else \
+            effective(ctx, "slist-ptw") if tag == TAG_PTW else b""
         paths.append(r + folder + name)
     value: bytes | None
     if e in (0, 1) and paths:

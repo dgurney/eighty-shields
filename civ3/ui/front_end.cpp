@@ -714,8 +714,8 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		jgl_format();
 		style(0x80000000);
 		method_at(c, depth, civ3_window_blit, screen);
-		// The choice: a quick start where asked (2), a game Steam or a lobby
-		// started [guess] (8), else the menu's.
+		// The choice: a quick start where asked (2), a game being joined
+		// [guess] (8), else the menu's.
 		int32_t choice;
 		if (quick) {
 			choice = 2;
@@ -847,21 +847,18 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				// The game's type: on the Internet or a LAN (Location 1, 0),
 				// hotseat (3) or by e-mail (4).
 				virtual_at(c, depth, form, Popup::text_slot, {globals::script_path, globals::str_mp_choose_gametype, none, 0, 0x40, 0});
-				int32_t location = 1;
-				if (!mp_setup::steam_location(c)) {
-					const auto r = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, form, {0, 0}));
-					if (r < 0 || r > 3) {
-						if (rc::rd32(c.mem, globals::quit_game)) return end(static_cast<int32_t>(rc::rd32(c.mem, globals::quit_game)));
-						continue;
-					}
-					location = r == 0 ? 1 : r == 1 ? 0 : -1;
-					if (r == 2) {
-						rc::wr8(c.mem, globals::mp_hotseat_chosen, 1);
-						rc::wr32(c.mem, globals::mp_game_type, 3);
-					} else if (r == 3) {
-						rc::wr8(c.mem, globals::mp_email_chosen, 1);
-						rc::wr32(c.mem, globals::mp_game_type, 4);
-					}
+				const auto r = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, form, {0, 0}));
+				if (r < 0 || r > 3) {
+					if (rc::rd32(c.mem, globals::quit_game)) return end(static_cast<int32_t>(rc::rd32(c.mem, globals::quit_game)));
+					continue;
+				}
+				const int32_t location = r == 0 ? 1 : r == 1 ? 0 : -1;
+				if (r == 2) {
+					rc::wr8(c.mem, globals::mp_hotseat_chosen, 1);
+					rc::wr32(c.mem, globals::mp_game_type, 3);
+				} else if (r == 3) {
+					rc::wr8(c.mem, globals::mp_email_chosen, 1);
+					rc::wr32(c.mem, globals::mp_game_type, 4);
 				}
 				if (location != -1) call_at(c, depth, civ3_prefs_write_int, {globals::str_location, u32(location), 0});
 			}

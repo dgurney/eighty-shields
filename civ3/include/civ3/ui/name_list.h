@@ -1,9 +1,8 @@
 // The name list (docs/re/interface.md, "The name list"): the list
 // template's instance that the interface's controls keep their rows and
 // lines in, 0x30 bytes with a cursor, its nodes and its items, and its
-// methods. Steam's small methods are functions of their own; GOG's
-// compiler inlines some of them (the count, the staged add, the cursor's
-// id and name), whose GOG callers keep their copies.
+// methods. The compiler inlines some of them (the count, the staged add,
+// the cursor's id and name), whose callers here call them as functions.
 #pragma once
 
 #include "civ3/native.h"
@@ -123,7 +122,7 @@ NameList name_list_construct(rc::Cpu& c, NameList self, int32_t complete);
 // the one being deleted (object_arena).
 void name_list_destruct_base(rc::Cpu& c, NameList self);
 
-// The count (Steam 0x00402390).
+// The count.
 int32_t name_list_count(rc::Cpu& c, NameList self);
 
 // The cursor at index `at` (from the end for a negative one), with the
@@ -134,16 +133,18 @@ int32_t name_list_seek(rc::Cpu& c, NameList self, int32_t at);
 // node's item; none for an empty list.
 gaddr<NameItem> name_list_next(rc::Cpu& c, NameList self);
 
-// The cursor's id (Steam 0x00402440), or 0 for an empty list.
+// The cursor's id, or 0 for an empty list.
 int32_t name_list_cursor_id(rc::Cpu& c, NameList self);
 
-// The cursor's name (Steam 0x006343c0), or none for an empty list.
+// The cursor's name, or none for an empty list.
 gaddr<char> name_list_cursor_name(rc::Cpu& c, NameList self);
 
 // An item of `name`, `value`'s id, `unknown_20` and `tag` added, as the
-// staged fields take it (Steam 0x00627360): add's result.
+// staged fields take it: add's result. Inlined in the original: add is
+// called from `depth` bytes below c.esp, below the caller's frame
+// (civ3::call_at).
 int32_t name_list_add_named(rc::Cpu& c, NameList self, gaddr<const char> name, int32_t id, uint32_t unknown_20,
-                            uint32_t tag);
+                            uint32_t tag, uint32_t depth = 0);
 
 // The list sorted by name, a selection sort that swaps nodes' places
 // (name_list_swap): without case for `mode` 1, else by strcmp.
@@ -160,12 +161,8 @@ void name_list_free_item(rc::Cpu& c, NameList self, NameItem item);
 
 CIV3_NATIVE(thiscall, civ3::ui::name_list_construct, name_list_construct);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_destruct_base, popup_list_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_count, name_list_count);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_seek, name_list_seek);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_next, name_list_next);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_cursor_id, name_list_cursor_id);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_cursor_name, name_list_cursor_name);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_add_named, name_list_add_named);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_sort, name_list_sort);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_fill_item, name_list_fill_item);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_free_item, name_list_free_item);

@@ -88,16 +88,16 @@ struct Civilopedia : View<Civilopedia, CivilopediaLayout> {
 
 namespace ui {
 
-// The entry of a kind's `index`th item (0x004d3be0 / 0x004cbba0), which
+// The entry of a kind's `index`th item (0x004cbba0), which
 // the game's texts link to: the kind's table (0x3618) read at `index`.
 int32_t civilopedia_link(rc::Cpu& c, Civilopedia self, int32_t index, int32_t kind);
 
-// The Civilopedia opened at the entry whose key is `key` (0x004d3e50 /
-// 0x004cbe10, C3X's Civilopedia_open), or at none (-1) where no entry has
+// The Civilopedia opened at the entry whose key is `key` (0x004cbe10,
+// C3X's Civilopedia_open), or at none (-1) where no entry has
 // it: civilopedia_show_entry with `remember`.
 void civilopedia_open(rc::Cpu& c, Civilopedia self, uint32_t key, uint8_t remember);
 
-// The Civilopedia at entry `index` (0x004d3c60 / 0x004cbc20): the page
+// The Civilopedia at entry `index` (0x004cbc20): the page
 // shown left; the entry made current where 0 <= index <= count (one past
 // the last passes too), its "more" cleared and, for the game concepts
 // (kinds 0xd to 0xf) with pages, its page kept, else none (-1). A form
@@ -107,7 +107,7 @@ void civilopedia_open(rc::Cpu& c, Civilopedia self, uint32_t key, uint8_t rememb
 // and redraws.
 void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t remember);
 
-// The Civilopedia opened (0x004d4fb0 / 0x004ccf10): its fonts; the art of
+// The Civilopedia opened (0x004ccf10): its fonts; the art of
 // art\civilopedia cut (the pages' cover-ups into globals, its eight
 // backgrounds, the sections' 17 bars, the arrows, the description box's
 // three parts and the advances' eight boxes); its window made in the
@@ -115,7 +115,7 @@ void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t
 // scroll bars; then opened (sound 0x15) and run.
 void civilopedia_show(rc::Cpu& c, Civilopedia self);
 
-// The Civilopedia's entries read (0x004d1590 / 0x004c9930), once a session
+// The Civilopedia's entries read (0x004c9930), once a session
 // where `keep` and the two files (`texts`, Text\Civilopedia.txt's, and
 // `icons`, as the scenario resolves them) are those read before: the old
 // entries freed; the game concepts' keys (GAME_CONCEPTS_KEYS) listed; the

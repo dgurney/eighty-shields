@@ -1,7 +1,6 @@
 // Checks of the typed views (civ3/include/civ3/view.h) on a small guest
-// memory, and of the game's layouts, whose static_asserts compile here for
-// the release this is built for. Built once per release (view_test_steam,
-// view_test_gog), whatever the build's own. Run with `ctest --test-dir build`.
+// memory, and of the game's layouts, whose static_asserts compile here. Run
+// with `ctest --test-dir build`.
 
 #include "civ3/view.h"
 
@@ -84,7 +83,7 @@ struct OuterLayout {
 	uint16_t grid[2][3];                    // 0x58
 	char name[8];                           // 0x64
 	char names[2][4];                       // 0x6c
-	uint32_t tail[off(1, 2)];               // 0x74
+	uint32_t tail[2];                       // 0x74
 };
 static_assert(offsetof(OuterLayout, scale) == 0x10);
 static_assert(offsetof(OuterLayout, weight) == 0x18);
@@ -95,7 +94,7 @@ static_assert(offsetof(OuterLayout, grid) == 0x58);
 static_assert(offsetof(OuterLayout, name) == 0x64);
 static_assert(offsetof(OuterLayout, names) == 0x6c);
 static_assert(offsetof(OuterLayout, tail) == 0x74);
-static_assert(sizeof(OuterLayout) == off(0x78, 0x80));
+static_assert(sizeof(OuterLayout) == 0x80);
 
 struct Outer : View<Outer, OuterLayout> {
 	using View::View;
@@ -267,9 +266,9 @@ void aggregates() {
 	CHECK(o.inners()[2] == Inner(m, kOuter + 0x50));
 	o.grid()[1][2] = 0xBEEF;
 	CHECK_EQ(rc::rd16(m, kOuter + 0x58 + 1 * 6 + 2 * 2), 0xBEEFu);
-	o.tail()[off(0, 1)] = 9;
-	CHECK_EQ(rc::rd32(m, kOuter + 0x74 + 4 * off(0, 1)), 9u);
-	CHECK(elem_size<Outer> == off(0x78, 0x80));
+	o.tail()[1] = 9;
+	CHECK_EQ(rc::rd32(m, kOuter + 0x78), 9u);
+	CHECK(elem_size<Outer> == 0x80);
 }
 
 void texts() {
@@ -714,6 +713,6 @@ int main() {
 		std::printf("%d check(s) failed\n", g_fail);
 		return 1;
 	}
-	std::printf("view_test (%s): all checks passed\n", civ3::detail::release_is_gog ? "gog" : "steam");
+	std::printf("view_test: all checks passed\n");
 	return 0;
 }

@@ -1,9 +1,9 @@
 """How far the readable source has got (docs/ARCHITECTURE.md, "Levels of
 hand-written code"): Civ3Conquests.exe's functions and instruction bytes
-by level and area, for each release, and the frontier.
+by level and area, and the frontier.
 
-    cd tools && .venv/bin/python -m recomp report ../game_steam/Conquests/Civ3Conquests.exe \\
-        ../game_gog/Conquests/Civ3Conquests.exe [--frontier N] [--json out.json]
+    cd tools && .venv/bin/python -m recomp report ../game_gog/Conquests/Civ3Conquests.exe \\
+        [--frontier N] [--json out.json]
 
 A function is hand-written at its level (civ3/overrides.toml) or
 recompiled. Its area is that of the library whose entries reach it
@@ -27,8 +27,7 @@ calls are marked, as their callees are not known.
 The platform boundary is the exe's imports: for each, the recompiled
 functions that call it (through its IAT slot, by a call, a tail jump, a
 load of the slot into a register or a call of an import thunk) and the
-files of civ3/ whose hand-written code for the release calls it through
-its slot (civ3::imports::<name>, which civ3::call_import and
+files of civ3/ whose hand-written code calls it through its slot (civ3::imports::<name>, which civ3::call_import and
 civ3::import_at take, or which the code reads to call), and apart the imports
 that nothing calls in the hand-written build, which the HLE keeps only for
 the build without overrides and for jgl.dll.
@@ -37,8 +36,8 @@ With --coverage, the call counts of a coverage build's sessions
 (tools/tests/coverage.sh) say what the sessions run: the functions and bytes
 reached by area and by session, the hand-written functions that no session
 reaches, which of the frontier they run, and the calls of each import's
-recompiled callers. A file counts for the release whose Civ3Conquests.exe
-its build was made from.
+recompiled callers. A file counts if its build was made from this
+Civ3Conquests.exe.
 """
 
 from __future__ import annotations
@@ -58,7 +57,7 @@ from . import overrides, registers
 from .cfg import FUNCINFO_MAGIC, Program, RecompileError
 from .libraries import dropped, edges, libraries, load_areas, subsystems, thunk
 from .pe import Image
-from .variants import DATA, metadata_for
+from .metadata import DATA, metadata_for
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # What later code reads of each hand-written function's frame and registers
@@ -96,36 +95,13 @@ def folders(src: str) -> dict[str, str]:
     return out
 
 
-def release_source(text: str, release: str) -> str:
-    """The lines of a hand-written file that `release`'s build compiles: the
-    other release's side of each `#ifdef CIV3_RELEASE_STEAM` left out. Other
-    conditionals are kept whole, as neither release depends on them."""
-    out, stack = [], []
-    for line in text.splitlines():
-        d = line.strip()
-        if d.startswith("#if"):
-            if d != "#ifdef CIV3_RELEASE_STEAM":
-                stack.append("other")
-            else:
-                stack.append("take" if release == "steam" else "skip")
-                continue
-        if d.startswith("#else") and stack[-1] != "other":
-            stack[-1] = "take" if stack[-1] == "skip" else "skip"
-            continue
-        if d.startswith("#endif") and stack.pop() != "other":
-            continue
-        if "skip" not in stack:
-            out.append(line)
-    return "\n".join(out)
-
-
-def handwritten_imports(src: str, release: str) -> dict[str, list[str]]:
-    """The imports that `release`'s hand-written code calls, by name, with the
-    files of civ3/ that call them."""
+def handwritten_imports(src: str) -> dict[str, list[str]]:
+    """The imports that the hand-written code calls, by name, with the files
+    of civ3/ that call them."""
     out: dict[str, set[str]] = {}
     for path in sorted(glob.glob(os.path.join(src, "**", "*.cpp"), recursive=True)):
         with open(path) as f:
-            for name in _IMPORT.findall(release_source(f.read(), release)):
+            for name in _IMPORT.findall(f.read()):
                 out.setdefault(name, set()).add(os.path.relpath(path, src).replace(os.sep, "/"))
     return {name: sorted(files) for name, files in out.items()}
 
@@ -224,22 +200,21 @@ def read_coverage(path: str) -> Session:
     return Session(os.path.splitext(os.path.basename(path))[0], md5, calls)
 
 
-def release_report(path: str, toml: str, src: str, table: dict, read_later: dict,
-                   sessions: list[Session] = ()) -> dict:
+def report(path: str, toml: str, src: str, table: dict, read_later: dict,
+           sessions: list[Session] = ()) -> dict:
     img = Image.load(path)
-    release, metadata = metadata_for(img)
-    prog = Program(img, metadata)
+    prog = Program(img, metadata_for(img))
     prog.discover()
-    ovr = overrides.load(toml, release)
+    ovr = overrides.load(toml)
     by_name = {ov.name: va for va, ov in ovr.items()}
     hand = {va: ov for va, ov in ovr.items() if not ov.recompiled}
     where = folders(src)
     for ov in hand.values():
         if ov.name not in where:
             raise RecompileError(f"{toml}: [{ov.name}] is hand-written, but nothing in {src} defines it")
-    crt = tuple(table["crt"][release])
-    funclets = table["funclets"][release]
-    libs = libraries(prog, table, release, by_name)
+    crt = tuple(table["crt"])
+    funclets = table["funclets"]
+    libs = libraries(prog, table, by_name)
     lib_of = {va: lib for lib in libs for va in lib.functions}
     parents = funclet_parents(prog, funclets)
 
@@ -256,7 +231,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
 
     size = {va: sum(ins.len for b in fn.blocks.values() for ins in b.insns) for va, fn in prog.functions.items()}
     # The dropped libraries' functions but their hand-written entries are not recompiled.
-    gone = dropped(prog, table, release, ovr)
+    gone = dropped(prog, table, ovr)
     kept = {va for va, fn in prog.functions.items()
             if not thunk(prog, fn) and va not in gone.gone and va not in gone.traps}
     third_party = {name: "third party" for name in table.get("libraries", {})}
@@ -272,7 +247,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         cell[0] += 1
         cell[1] += size[va]
     game = {va for va in kept if area(va) in ("game", "game or engine")}
-    subs, sub_of = subsystems(prog, table, release, by_name, set(prog.functions) - game)
+    subs, sub_of = subsystems(prog, table, by_name, set(prog.functions) - game)
     for va in game:
         # A funclet is its function's, as for the areas.
         if va >= funclets and va in parents:
@@ -303,7 +278,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         fn = prog.functions[va]
         for slot in import_slots(prog, fn) | {thunk_slot[t] for t in edges(prog, fn) if t in thunk_slot}:
             import_callers[slot].add(va)
-    hand_imports = handwritten_imports(src, release)
+    hand_imports = handwritten_imports(src)
     imports = [{"dll": imp.dll, "name": imp.name, "recompiled": sorted(import_callers[imp.iat]),
                 "hand_written": hand_imports.get(imp.name, [])}
                for imp in sorted(prog.iat.values(), key=lambda imp: (imp.dll.lower(), imp.name))]
@@ -328,7 +303,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
     for va, ov in sorted(hand.items(), key=lambda kv: kv[1].name):
         if ov.level != "faithful":
             continue
-        k = read_later[release].get(ov.name)
+        k = read_later["hand-written"].get(ov.name)
         if k is None:
             faithful["unaudited"].append(ov.name)
         elif k["frame"] or k["registers"]:
@@ -383,7 +358,6 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
                     "unreached": {a: unreached[a] for a in ORDER if a in unreached},
                     "calls": {f"{va:08x}": n for va, n in sorted(calls.items())}}
     return {
-        "release": release,
         "areas": {a: totals[a] for a in ORDER if a in totals},
         "subsystems": [{"name": s.name, "title": s.title, "issue": s.issue, "columns": by_sub[s.name]} for s in subs]
         + [{"name": NONE, "title": "in no subsystem", "issue": None, "columns": by_sub[NONE]}],
@@ -408,7 +382,7 @@ def _cells(columns: dict[str, list[int]]) -> str:
 
 
 def text(r: dict, limit: int) -> str:
-    out = [f"{r['release']}: functions and instruction bytes", f"{'':<16}" + "".join(
+    out = ["Functions and instruction bytes", f"{'':<16}" + "".join(
         f"{c:>17}" for c in COLUMNS) + "  hand-written"]
     total = {c: [0, 0] for c in COLUMNS}
     for a, columns in r["areas"].items():
@@ -542,7 +516,7 @@ def coverage_text(cov: dict, frontier: list[dict]) -> list[str]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m recomp report", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("exe", nargs="+", help="Civ3Conquests.exe of each release to report on")
+    ap.add_argument("exe", help="the game's Civ3Conquests.exe")
     ap.add_argument("--overrides", default=os.path.join(ROOT, "civ3", "overrides.toml"))
     ap.add_argument("--src", default=os.path.join(ROOT, "civ3"), help="the hand-written code")
     ap.add_argument("--frontier", type=int, default=30, metavar="N", help="list the N largest of the frontier")
@@ -555,16 +529,16 @@ def main(argv=None) -> int:
         kept = json.load(f)
     try:
         sessions = [read_coverage(p) for p in args.coverage]
-        reports = [release_report(path, args.overrides, args.src, table, kept, sessions) for path in args.exe]
-        md5s = {Image.load(path).md5 for path in args.exe}
+        r = report(args.exe, args.overrides, args.src, table, kept, sessions)
+        md5 = Image.load(args.exe).md5
         for path, ss in zip(args.coverage, sessions):
-            if not md5s & set(ss.md5.values()):
-                raise ValueError(f"{path} is from a build of none of the releases given")
+            if md5 not in ss.md5.values():
+                raise ValueError(f"{path} is not from a build of {args.exe}")
     except (RecompileError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    print("\n\n".join(text(r, args.frontier) for r in reports))
+    print(text(r, args.frontier))
     if args.json:
         with open(args.json, "w") as f:
-            json.dump(reports, f, indent=1)
+            json.dump(r, f, indent=1)
     return 0

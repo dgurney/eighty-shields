@@ -2,8 +2,7 @@
 // docs/re/cities.md, "Founding a city"): a unit's founding, a player's new
 // city (C3X's Leader_create_city) and its set-up, the name of a player's
 // next city, a city's grace from the culture flip and its governor's
-// settings. The code is the same in both releases but for the label of
-// "New" and the order of a few writes and calls of queries.
+// settings.
 //
 // The original reads the players' fields through the player's address
 // where it has one and through the players_ globals where it indexes them
@@ -416,9 +415,9 @@ void next_city_name(rc::Cpu& c, Player p, gaddr<char> name, City city) {
 namespace civ3::cities {
 
 // neighbor_offset's offsets are in the name's argument slot and in the slot
-// of the original's push ecx, for both rings of tiles (Steam's second ring
-// has them in other argument slots, GOG's in others still, which nothing
-// reads after it); the new citizen's index, and before it the timers'
+// of the original's push ecx, for both rings of tiles (the original's second
+// ring has them in other argument slots, which nothing reads after it); the
+// new citizen's index, and before it the timers'
 // zero, in the argument slot of recompute_borders.
 void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race,
             gaddr<const char> name, bool recompute_borders) {

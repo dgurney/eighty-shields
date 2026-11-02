@@ -2,8 +2,7 @@
 // docs/re/espionage.md, "The outcomes"): each draws against the mission's
 // chance, then for most a second draw for the result or for the spy being
 // exposed, and tells the two players; an embassy opened, and the incident
-// of a spy caught. The code is the same in both releases but for the
-// compilers' arrangement of registers and frames and GOG's string copies.
+// of a spy caught.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

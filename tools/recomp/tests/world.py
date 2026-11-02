@@ -172,8 +172,8 @@ TRIPLE_LIST, TRIPLE_NODE = 0x10, 0x18
 PLAYER_FOURCC = int.from_bytes(b"LEAD", "little")
 
 # The slots of a world's tiles' vtable whose methods the tests copy from the
-# game (overrides.toml names them: get_unit is dataio_size's code in both
-# releases), and get_overlays's, which
+# game (overrides.toml names them: get_unit is dataio_size's code), and
+# get_overlays's, which
 # gen_overrides' guest tile_overlays answers as the tile's own does: the
 # others hold random words, so that a call through one of them fails.
 TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "tile_get_city", 0x8C: "tile_is_water",

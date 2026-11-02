@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 
 from . import coverage
 from .harness import REG_NAMES, Snippet, Test
-from .known import KNOWN, Known, applies, needs_host_x87, recorded_states
+from .known import KNOWN, Known, needs_host_x87
 
 
 def regenerate_state(t: Test, index: int, seed: int):
@@ -448,9 +448,7 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     miscounted = []
     if args.default_run:
         for kn in KNOWN:
-            if not applies(kn, args.release):
-                continue
-            n, recorded = known_states.get(kn, 0), recorded_states(kn, args.release)
+            n, recorded = known_states.get(kn, 0), kn.states
             if n > recorded or (n == 0 and recorded and not args.filter):
                 miscounted.append((kn, n))
 
@@ -503,8 +501,8 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if missing:
         summary.append(f"tests without a result (driver crash?): {len(missing)}")
     for kn, n in miscounted:
-        summary.append(f"known difference in {n} states, recorded {recorded_states(kn, args.release)} for the "
-                       f"default run on {args.release} (known.py): {kn.pattern}")
+        summary.append(f"known difference in {n} states, recorded {kn.states} for the default run (known.py): "
+                       f"{kn.pattern}")
     if "needs_host_x87" in info:
         summary.append(f"x87 tests skipped, they need the x86 host CPU as the reference: {info['needs_host_x87']}")
     for t, u in misjudged_uc[:20]:
@@ -528,7 +526,7 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if "ranges" in info:
         from . import ranges
 
-        ranges_summary, ranges_lines, ranges_counts = ranges.report_lines(tests, info["ranges"], args.release)
+        ranges_summary, ranges_lines, ranges_counts = ranges.report_lines(tests, info["ranges"])
         summary += ranges_summary
         if args.ranges == "fail":
             ranges_failing = ranges_counts
@@ -555,7 +553,7 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     stale_exceptions: list[str] = []
     if "coverage" in info:
         rows = function_coverage(tests, *info["coverage"])
-        listed = coverage.exceptions(args.release)
+        listed = coverage.exceptions()
         cov_summary, coverage_detail = coverage_lines(rows, coverage.FLOOR, listed)
         summary += cov_summary
         under_floor = [r for r in rows if r[0] < coverage.FLOOR and r[1] not in listed]

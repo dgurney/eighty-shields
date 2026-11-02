@@ -131,11 +131,6 @@ void set_rdtsc_source(uint64_t (*now_ns)());
 [[noreturn]] void process_exit(uint32_t code);
 void at_process_exit(void (*fn)());
 
-// Thrown to unwind host frames when a guest thread exits.
-struct ThreadExit {
-	uint32_t code;
-};
-
 // Reports guest access violations with the guest's state; call once at startup.
 void install_fault_handler();
 

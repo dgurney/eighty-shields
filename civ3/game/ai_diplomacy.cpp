@@ -4,8 +4,6 @@
 // person, and its warnings to a person's units in its territory. These are
 // the player vtable's slots 0x70 to 0x80 and 0xa0 and the functions they
 // and the start of its turn call.
-// The code is the same in both releases but for the compilers' arrangement
-// of blocks and registers.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player; the hand-written code
@@ -101,8 +99,8 @@ constexpr uint32_t pending_kind = 4, pending_amount = 8, pending_from = 0xc, pen
                    pending_list_a = 0x14, pending_list_b = 0x24;
 // The proposal's frame: its two lists and the communications' third
 // player, whose addresses it passes on, below the entry esp. Here and in
-// the proposals below, the locals are at the same places in both releases,
-// and the calls below the shorter of the two releases' frames.
+// the proposals below, the locals are at the original's places, and the
+// calls below its frame.
 constexpr uint32_t propose_depth = 0x40, propose_first_at = 0x1c, propose_second_at = 0x2c,
                    propose_third_at = 0x30;
 // The proposals' frames: the depth of their calls, and the locals whose

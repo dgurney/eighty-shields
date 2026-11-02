@@ -2,8 +2,7 @@
 // "Upgrades, disbanding and the unit's turn"): its upgrade, disbanding,
 // joining a city, a great leader's hurry, golden age and army, a unit put
 // into an army, the start of its turn with its healing, its waking, and its
-// despawn, which takes it out of the game. The code is the same in both
-// releases but for the order of a few calls of queries, which read the same.
+// despawn, which takes it out of the game.
 //
 // The original reads the players' fields through the players_ globals where
 // it indexes them by a player, and through the player's address where it has
@@ -362,8 +361,8 @@ Unit form_army(rc::Cpu& c, Unit u) {
 // The army takes the unit's moves used where more and its damage, which the
 // unit loses, and its attack; its best defender is the unit where the
 // fighter prefers it, by defence times hit points and the fortification
-// bonus. GOG's asks the unit's strength before the best defender's, all
-// of them queries.
+// bonus. The original asks the unit's strength before the best defender's,
+// all of them queries.
 void load_into_army(rc::Cpu& c, Unit army, Unit u) {
 	constexpr uint32_t depth = 0x14;
 	if (army.moves_used() <= u.moves_used()) army.moves_used() = u.moves_used();
@@ -533,7 +532,7 @@ void start_turn(rc::Cpu& c, Unit u) {
 	u.status() &= ~turn_bits;
 }
 
-// The frame: 0x24 deep in both releases.
+// The frame: 0x24 deep.
 void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passengers, bool keep_landmass,
              bool keep_landmass_too, bool quiet, bool flag_home) {
 	constexpr uint32_t depth = 0x24;

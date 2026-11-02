@@ -2,10 +2,8 @@
 // docs/re/espionage.md): the AI's choice of a mission, the nine starts that
 // a person on the screen answers with popups and that an AI and the
 // espionage screen go through too, a mission's cost, its level of cost and
-// safety, its record and its payment. The code is the same in both
-// releases but for the compilers' arrangement of registers and frames, and
-// GOG's string copies and percentages of the cost, which it folds into its
-// code.
+// safety, its record and its payment. The original folds its string copies
+// and the percentages of the cost into its code.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -249,12 +247,12 @@ bool start_on_player(Cpu& c, Espionage e, int32_t target, int32_t m, int32_t cha
 // The thefts of a tech, the world map and plans: against the target's
 // capital, at the level the person, the screen or the AI chooses; a person
 // on the screen is told of a government immune to them. The cost and chance
-// are in the frame as Steam keeps them (GOG keeps them in its argument slots
-// of the target and the choice, which it has read by then). The calls are
+// are in the frame (the original keeps them in its argument slots of the
+// target and the choice, which it has read by then). The calls are
 // at each original's depth: the popups they build leave bytes of their
 // frames, which may be unset, in object_arena.
 bool start_theft(Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice, int32_t m, uint32_t immune_text) {
-	constexpr uint32_t depth = civ3::off(0x14, 0xc);
+	constexpr uint32_t depth = 0xc;
 	const uint32_t popup = civ3::call_at(c, depth, civ3_get_popup_form);
 	if (e.owner() == screen_player(c) && immune(c, target, m)) {
 		tell_immune(c, depth, popup, target, immune_text);
@@ -373,7 +371,7 @@ int32_t choose_level(rc::Cpu& c, Espionage e, int32_t m, int32_t city, gaddr<int
 			if (level < 0) return level;
 		} else {
 			if (e.owner() != screen_player(c)) return -1;
-			// GOG's code holds the percentages rather than the table.
+			// The original's code holds the percentages rather than the table.
 			for (uint32_t k = 0; k < 3; ++k)
 				call_at(c, depth, civ3_text_param_int, {k, u32(times(level_percent[k], full) / 100)});
 			const uint32_t popup = c.esp - popup_at;
@@ -393,7 +391,7 @@ int32_t choose_level(rc::Cpu& c, Espionage e, int32_t m, int32_t city, gaddr<int
 }
 
 // A kind other than the two doubles the chance, as the original adds it to
-// itself. GOG's starts call carry_out with the ecx it leaves, `e`, which
+// itself. The original's starts call carry_out with the ecx it leaves, `e`, which
 // nothing here changes.
 void set_up(rc::Cpu& c, Espionage e, int32_t chance, int32_t id, int32_t unknown_34, int32_t cost, int32_t m) {
 	int32_t extra = chance;
@@ -439,8 +437,7 @@ void carry_out(rc::Cpu& c, Espionage e) {
 	case mission::expose_spy: direct_at<espionage::expose_spy>(c, depth, e); break;
 	default: break;
 	}
-	// From the entry esp, as GOG's tail jump to it (Steam calls it below the
-	// frame).
+	// From the entry esp, as the original's tail jump to it.
 	method_at(c, 0, civ3_window_refresh, globals::message_log);
 }
 
@@ -538,7 +535,7 @@ bool start_propaganda(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageCh
 // the screen's, the screen's or the popup's (by name). At a level. The
 // frame is each original's, as the theft's is.
 bool start_sabotage(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice) {
-	constexpr uint32_t depth = civ3::off(0x26f0, 0x26e8);
+	constexpr uint32_t depth = 0x26e8;
 	int32_t id = -1;
 	bool chose = true;
 	if (e.owner() == screen_player(c)) {
@@ -554,7 +551,7 @@ bool start_sabotage(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 	else if (e.owner() != screen_player(c))
 		return false;
 	if (id < 0) return false;
-	const gaddr<int32_t> cost{c.esp - civ3::off(0x26d8, 0x26d0)}, chance{c.esp - civ3::off(0x26dc, 0x26d4)};
+	const gaddr<int32_t> cost{c.esp - 0x26d0}, chance{c.esp - 0x26d4};
 	if (direct_at<choose_level>(c, depth, e, mission::sabotage_production, id, cost, chance, choice) < 0) return false;
 	return go(c, depth, e, Field<int32_t>(c.mem, chance.addr), id, Field<int32_t>(c.mem, cost.addr), mission::sabotage_production);
 }

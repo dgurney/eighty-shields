@@ -8,8 +8,8 @@
 # ${XDG_DATA_HOME:-~/.local/share}/Civ3Remaster. `ninja install-user` in a
 # Linux build runs this with the default prefix, ~/.local.
 #
-# The game files are copied again only when they are of another release, so
-# installing a new build of the same one is quick.
+# The game files are copied only when the copy has none or another
+# Civ3Conquests.exe, so installing a new build is quick.
 #
 #   tools/install-linux.sh <Civ3Remaster executable> <install directory> [prefix]
 #   tools/install-linux.sh --uninstall [prefix]

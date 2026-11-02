@@ -1,8 +1,7 @@
 // The text field, a window's list of controls and the surface's markup
 // switch (civ3/include/civ3/ui/text_field.h, docs/re/interface.md, "The text
-// field"). Steam's are compiled without optimisation and copy the text with
-// the engine's string wrappers; GOG's inlines them and all but the text's
-// setter.
+// field"). The original inlines all but the text's setter, and the engine's
+// string wrappers.
 
 #include "civ3/override.h"
 #include "civ3/ui/text_field.h"
@@ -14,10 +13,10 @@ namespace civ3::ui {
 namespace {
 
 // The caret at the end of the field's text, and the field redrawn.
-void caret_to_end(rc::Cpu& c, TextField self) {
+void caret_to_end(rc::Cpu& c, TextField self, uint32_t depth = 0) {
 	self.selection() = 0;
 	self.caret() = static_cast<int32_t>(std::strlen(ptr(c, self.text().get())));
-	call_virtual(c, self.addr, TextField::redraw);
+	virtual_at(c, depth, self.addr, TextField::redraw);
 }
 
 } // namespace
@@ -36,7 +35,7 @@ void text_field_set_text(rc::Cpu& c, TextField self, gaddr<int8_t> text) {
 	caret_to_end(c, self);
 }
 
-void text_field_caret_to_end(rc::Cpu& c, TextField self) { caret_to_end(c, self); }
+void text_field_caret_to_end(rc::Cpu& c, TextField self, uint32_t depth) { caret_to_end(c, self, depth); }
 
 gaddr<int8_t> text_field_text(rc::Cpu&, TextField self) { return gaddr<int8_t>(self.text().get()); }
 
@@ -61,8 +60,3 @@ void surface_set_markup(rc::Cpu&, Surface self, uint32_t markup) { self.markup()
 } // namespace civ3::ui
 
 CIV3_ADAPTER(text_field_set_text, civ3::ui::text_field_set_text);
-CIV3_ADAPTER(text_field_caret_to_end, civ3::ui::text_field_caret_to_end);
-CIV3_ADAPTER(text_field_text, civ3::ui::text_field_text);
-CIV3_ADAPTER(control_list_current, civ3::ui::control_list_current);
-CIV3_ADAPTER(control_list_has, civ3::ui::control_list_has);
-CIV3_ADAPTER(surface_set_markup, civ3::ui::surface_set_markup);

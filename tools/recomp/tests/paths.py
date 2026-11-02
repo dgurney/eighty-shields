@@ -8,8 +8,8 @@ The world's names are 15 bytes at most, so the candidates are short: a
 scenario's folder of a letter or two, search folders of one, and the files
 `f` and `q`. The folders of Civilization III and Play the World are among
 them as the scenario holds them, set already (short ones), or as the
-releases' folders make them where they are empty: Steam's fit, and GOG's
-of Civilization III ("C:\\Civ3\\").
+game's folders make them where they are empty: that of Civilization III
+("C:\\Civ3\\") fits.
 
 Kinds (README.md, "overrides"):
 
@@ -55,7 +55,8 @@ DIRS = [b"", b"s\\", b"d\\s\\", b"s", b"\\", b"S\\"]
 # them: empty, so that the getters set them, or set already.
 CIV3_ROOTS = [b"c\\", b"c", b"..\\"]
 PTW_ROOTS = [b"p\\", b"p", b"..\\Civ3PTW\\"]
-# The releases' folders, as the getters leave them.
+# The game's folders as the getters leave them (C:\\Civ3\\ and its
+# civ3PTW\\), and relative ones of the same folders.
 DEFAULT_ROOTS = [b"..\\", b"..\\Civ3PTW\\", b"C:\\Civ3\\", b"C:\\Civ3\\civ3PTW\\"]
 SEARCH_FOLDERS = [b"", b"a", b"a;b", b"b\\;a", b"a;;b", b";a;"]
 FANTASY = [0, 1, 2]
@@ -106,7 +107,7 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
 
 def roots(p: dict, key: str) -> list[bytes]:
     """A folder of the scenario as the getter gives it: as it is, with a '\\'
-    added, or the releases' where it is empty."""
+    added, or the game's where it is empty."""
     r = p[key]
     if not r:
         return DEFAULT_ROOTS

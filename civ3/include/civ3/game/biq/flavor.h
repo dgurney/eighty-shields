@@ -1,7 +1,7 @@
 // The scenario's flavours, its FLAV section (docs/re/bic.md, "FLAV"): the
 // heap object at the scenario's `flavors`, whose std::vector holds one group
-// of flavours, each with its relations to the others. Laid out flat, the
-// same in both releases. Its write is in civ3/game/biq/flavor.cpp; its
+// of flavours, each with its relations to the others. Laid out flat. Its
+// write is in civ3/game/biq/flavor.cpp; its
 // reset and readers stay recompiled.
 #pragma once
 
@@ -48,7 +48,7 @@ struct FlavorVector : View<FlavorVector, FlavorVectorLayout> {
 	CIV3_FIELDS(allocator, first, last, end)
 };
 
-// The FLAV section's object: a class with a vtable (0x006899f0 / 0x0066c900,
+// The FLAV section's object: a class with a vtable (0x0066c900,
 // its scalar deleting destructor), the section's group version and count,
 // and the flavours.
 struct FlavorsLayout {

@@ -2,9 +2,8 @@
 // GOVT, RACE and CTZN"): a class with a vtable, laid out flat, whose fields
 // from 0x08 on are the BIQ record's, not all in the file's order (the
 // reader reads xenophobic and force_resettlement last, and relation_count
-// before the relations), with the relations in an array of their own. The
-// same in both releases; its functions are in
-// civ3/game/biq/government.cpp.
+// before the relations), with the relations in an array of their own. Its
+// functions are in civ3/game/biq/government.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"

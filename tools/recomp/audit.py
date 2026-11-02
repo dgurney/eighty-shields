@@ -2,11 +2,11 @@
 (tools/tests/stack-audit.sh) logged, by reading instruction, beside the
 static candidates of frame.py.
 
-    cd tools && .venv/bin/python -m recomp audit --release ../game_steam/Conquests/Civ3Conquests.exe <logs> \\
-        [--release <exe> <logs>]... [--markdown out.md] [--json out.json]
+    cd tools && .venv/bin/python -m recomp audit ../game_gog/Conquests/Civ3Conquests.exe <logs> \\
+        [--markdown out.md] [--json out.json] [--kept kept.json]
 
-<logs> is a directory of the runs' <session>.tsv files (rc/audit.h). For
-each release it lists:
+<logs> is a directory of the runs' <session>.tsv files (rc/audit.h). It
+lists:
 
 - the reads of dead stack, by reading instruction: the offset from its
   function's entry esp, the instructions that wrote the bytes last and those
@@ -45,7 +45,7 @@ from . import frame, overrides, registers
 from .cfg import Program, RecompileError
 from .pe import Image
 from .stack import StackDepths
-from .variants import DATA, metadata_for
+from .metadata import DATA, metadata_for
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 NEVER, HOST, SOURCE_REGISTER = 0x1FFFFFFF, 1 << 29, 30  # rc/audit.h
@@ -96,13 +96,12 @@ class RegRead:
 
 
 class Names:
-    """Function names and the function of an instruction, for a release's
-    exe and jgl.dll: overrides.toml's names, then the metadata's."""
+    """Function names and the function of an instruction, for the exe and
+    jgl.dll: overrides.toml's names, then the metadata's."""
 
-    def __init__(self, progs: list[Program], release: str):
+    def __init__(self, progs: list[Program]):
         self.progs = progs
-        self.names = {va: ov.name for va, ov in overrides.load(os.path.join(ROOT, "civ3", "overrides.toml"),
-                                                                release).items()}
+        self.names = {va: ov.name for va, ov in overrides.load(os.path.join(ROOT, "civ3", "overrides.toml")).items()}
         self.functions = {va: fn for prog in progs for va, fn in prog.functions.items()}
         self.entries = sorted(self.functions)
         self.owners: dict[int, set[int]] = defaultdict(set)
@@ -325,18 +324,17 @@ def load_logs(paths: list[str]) -> tuple[dict, dict, dict, set[int]]:
     return reads, regs, counted, stale
 
 
-def release_report(exe: str, logs: str) -> dict:
-    """The report of one release, whose jgl.dll is next to its exe."""
+def report(exe: str, logs: str) -> dict:
+    """The report of the runs of the exe, whose jgl.dll is next to it."""
     progs = []
     for path in (exe, os.path.join(os.path.dirname(exe), "jgl.dll")):
         img = Image.load(path)
-        rel, metadata = metadata_for(img)
-        prog = Program(img, metadata)
+        prog = Program(img, metadata_for(img))
         prog.discover()
-        progs.append((rel, prog))
-    release, prog = progs[0]
+        progs.append(prog)
+    prog = progs[0]
     img = prog.img
-    names = Names([p for _, p in progs], release)
+    names = Names(progs)
     paths = sorted(glob.glob(os.path.join(logs, "*.tsv")))
     if not paths:
         raise RecompileError(f"{logs} has no logs (<session>.tsv)")
@@ -345,17 +343,14 @@ def release_report(exe: str, logs: str) -> dict:
     cands, unfollowed = frame.all_candidates(prog)
     confirmed = {(c.function, c.ip) for c in cands} & reads.keys()
     with open(READS, "rb") as f:
-        all_known = tomllib.load(f)
-    if release not in all_known:
-        raise RecompileError(f"{READS} has no [{release}]")
-    known = all_known[release]
+        known = tomllib.load(f)
     save, game = set(known.get("save", ())), set(known.get("game", ()))
-    ovr = overrides.load(os.path.join(ROOT, "civ3", "overrides.toml"), release)
+    ovr = overrides.load(os.path.join(ROOT, "civ3", "overrides.toml"))
     noreturn = {va for va, ov in ovr.items() if ov.noreturn}
     by_name = {ov.name: va for va, ov in ovr.items()}
     unknown = set(known.get("restore", ())) - by_name.keys()
     if unknown:
-        raise RecompileError(f"{READS}: [{release}] restore names {', '.join(sorted(unknown))}, which "
+        raise RecompileError(f"{READS}: restore names {', '.join(sorted(unknown))}, which "
                              "civ3/overrides.toml does not have")
     restore = {by_name[n] for n in known.get("restore", ())}
 
@@ -367,7 +362,7 @@ def release_report(exe: str, logs: str) -> dict:
     for va in sorted(hand & prog.functions.keys()):
         addressed = frame.arguments_end(prog, prog.functions[va], depths)
         if addressed is None:
-            print(f"audit: {release}: {ovr[va].name}'s depths cannot be followed: its frame's bytes are only "
+            print(f"audit: {ovr[va].name}'s depths cannot be followed: its frame's bytes are only "
                   "those up to the end of the arguments its ret pops", file=sys.stderr)
         ends[va] = max(4 + overrides.popped(prog.functions[va], noreturn), addressed or 4)
 
@@ -485,7 +480,6 @@ def release_report(exe: str, logs: str) -> dict:
 
     static_regs = static_register_reads(prog, names, game, noreturn, restore)
     return {
-        "release": release,
         "md5": img.md5,
         "sessions": sessions,
         "counted": {s: dict(c) for s, c in counted.items()},
@@ -530,104 +524,100 @@ def _classes(rows: list[dict]) -> str:
     return ", ".join(f"{n} {c}" for c, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
-def markdown(reports: list[dict]) -> str:
+def markdown(r: dict) -> str:
     out = ["<!-- Generated by `python -m recomp audit` (tools/recomp/audit.py) from the stack audit's runs",
            "     (tools/tests/stack-audit.sh); docs/re/stack.md explains it. Do not edit. -->", "",
            "# Stack audit: the reading sites", ""]
-    for r in reports:
-        stack, regs, static = r["stack"], r["registers"], r["static"]
-        title = r["release"].capitalize() if r["release"] != "gog" else "GOG"
-        out += [f"## {title}", "",
-                f"Sessions: {', '.join(r['sessions'])}. {len(stack)} instructions in "
-                f"{len({s['function'] for s in stack})} functions read dead stack, "
-                f"{sum(_total(s['counts']) for s in stack):,} times; {len(regs)} read ecx or edx that another "
-                f"function left, {sum(_total(s['counts']) for s in regs):,} times. Counted apart: "
-                + "; ".join(f"{s}: " + ", ".join(f"{v:,} {k}" for k, v in sorted(c.items()))
-                            for s, c in sorted(r["counted"].items())) + ".", "",
-                "### Reads of dead stack", "",
-                "Offsets are from the entry esp of the reading function; *dead* bytes were freed "
-                "since they were written, *stale* ones hold a push of a register that a returned function "
-                f"left. A read the static candidates have is marked ✓. Classes: {_classes(stack)}.", "",
-                "| reader | offset | bytes | kind | written last by | died in | reads | sessions | static | class |",
-                "|---|---|---|---|---|---|---|---|---|---|"]
-        for s in stack:
-            out.append(f"| `{s['at']}` | {_offsets(s['offsets'])} | {', '.join(map(str, s['sizes']))} | "
-                       f"{', '.join(s['kinds'])} | {'; '.join(s['written'][:3])}"
-                       f"{' ...' if len(s['written']) > 3 else ''} | {'; '.join(s['died'][:3])}"
-                       f"{' ...' if len(s['died']) > 3 else ''} | {_total(s['counts']):,} | "
-                       f"{len(s['counts'])} | {'✓' if s['static'] else ''} | {s['class']} |")
-        out += ["", "### ecx and edx that another function left", "",
-                "*left*: written by a function that has returned since; *through*: the reader's own, or "
-                f"its caller's, kept through a call that did not write it. Classes: {_classes(regs)}.", "",
-                "| reader | parts | how | kind | left by | reads | sessions | class |",
-                "|---|---|---|---|---|---|---|---|"]
-        for s in regs:
-            out.append(f"| `{s['at']}` | {' '.join(s['parts'])} | {'push' if s['push'] else 'use'} | {s['kind']} | "
-                       f"{'; '.join(s['left'][:3])}{' ...' if len(s['left']) > 3 else ''} | "
-                       f"{_total(s['counts']):,} | {len(s['counts'])} | {s['class']} |")
-        by_fn: dict[str, list[dict]] = defaultdict(list)
-        for c in static:
-            by_fn[f"{c['name']} ({c['function']:08x})"].append(c)
-        n_conf = sum(c["confirmed"] for c in static)
-        out += ["", "### Static candidates", "",
-                f"{len(static)} reads in {len(by_fn)} functions of the exe (frame.py), {n_conf} of them confirmed "
-                f"by the runs (**bold**), of the runs' {r['exe_readers']} readers in the exe; `*` marks a slot at "
-                f"or above an address the function takes. Each is the reading instruction and its offset. "
-                f"{len(r['unfollowed'])} functions whose stack depths frame.py cannot follow are left out.", ""]
-        for fn, cs in sorted(by_fn.items(), key=lambda kv: kv[1][0]["function"]):
-            items = []
-            for c in cs:
-                item = f"{c['ip']:08x}{'*' if c['escapes'] else ''} {c['offset']:+d}"
-                items.append(f"**{item}**" if c["confirmed"] else item)
-            out.append(f"- {fn}: {', '.join(items)}")
-        sr = r["static_registers"]
-        out += ["", "### ecx and edx that callers read (registers.py)", "",
-                f"The instructions that read, in the end, the ecx or edx that a function leaves its callers, "
-                f"known reads only. Classes: {_classes(sr)}.", "",
-                "| reader | parts | how | left by | class |", "|---|---|---|---|---|"]
-        for x in sr:
-            out.append(f"| `{x['at']}` | {' '.join(x['parts'])} | {x['how']} | {', '.join(x['left_by'][:3])}"
-                       f"{' ...' if len(x['left_by']) > 3 else ''} | {x['class']} |")
-        fk, rk = r["keeps"], r["register_keeps"]
-        out += ["", "### What the hand-written functions keep", "",
-                "The bytes of each hand-written function's frames that the runs read after it returns, as "
-                "offset from its entry esp and length, and the parts of ecx and edx that its callers read as "
-                "results, by convention, pushed or in merges that change the game.", "",
-                "| function | frame bytes | registers |", "|---|---|---|"]
-        for name in sorted(fk.keys() | rk.keys()):
-            ranges = ", ".join(f"{o:+d}" + (f"..{o + n - 1:+d}" if n > 1 else "") for o, n in fk.get(name, ()))
-            out.append(f"| {name} | {ranges} | {' '.join(rk.get(name, ()))} |")
-        out.append("")
+    stack, regs, static = r["stack"], r["registers"], r["static"]
+    out += [f"Sessions: {', '.join(r['sessions'])}. {len(stack)} instructions in "
+            f"{len({s['function'] for s in stack})} functions read dead stack, "
+            f"{sum(_total(s['counts']) for s in stack):,} times; {len(regs)} read ecx or edx that another "
+            f"function left, {sum(_total(s['counts']) for s in regs):,} times. Counted apart: "
+            + "; ".join(f"{s}: " + ", ".join(f"{v:,} {k}" for k, v in sorted(c.items()))
+                        for s, c in sorted(r["counted"].items())) + ".", "",
+            "## Reads of dead stack", "",
+            "Offsets are from the entry esp of the reading function; *dead* bytes were freed "
+            "since they were written, *stale* ones hold a push of a register that a returned function "
+            f"left. A read the static candidates have is marked ✓. Classes: {_classes(stack)}.", "",
+            "| reader | offset | bytes | kind | written last by | died in | reads | sessions | static | class |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
+    for s in stack:
+        out.append(f"| `{s['at']}` | {_offsets(s['offsets'])} | {', '.join(map(str, s['sizes']))} | "
+                   f"{', '.join(s['kinds'])} | {'; '.join(s['written'][:3])}"
+                   f"{' ...' if len(s['written']) > 3 else ''} | {'; '.join(s['died'][:3])}"
+                   f"{' ...' if len(s['died']) > 3 else ''} | {_total(s['counts']):,} | "
+                   f"{len(s['counts'])} | {'✓' if s['static'] else ''} | {s['class']} |")
+    out += ["", "## ecx and edx that another function left", "",
+            "*left*: written by a function that has returned since; *through*: the reader's own, or "
+            f"its caller's, kept through a call that did not write it. Classes: {_classes(regs)}.", "",
+            "| reader | parts | how | kind | left by | reads | sessions | class |",
+            "|---|---|---|---|---|---|---|---|"]
+    for s in regs:
+        out.append(f"| `{s['at']}` | {' '.join(s['parts'])} | {'push' if s['push'] else 'use'} | {s['kind']} | "
+                   f"{'; '.join(s['left'][:3])}{' ...' if len(s['left']) > 3 else ''} | "
+                   f"{_total(s['counts']):,} | {len(s['counts'])} | {s['class']} |")
+    by_fn: dict[str, list[dict]] = defaultdict(list)
+    for c in static:
+        by_fn[f"{c['name']} ({c['function']:08x})"].append(c)
+    n_conf = sum(c["confirmed"] for c in static)
+    out += ["", "## Static candidates", "",
+            f"{len(static)} reads in {len(by_fn)} functions of the exe (frame.py), {n_conf} of them confirmed "
+            f"by the runs (**bold**), of the runs' {r['exe_readers']} readers in the exe; `*` marks a slot at "
+            f"or above an address the function takes. Each is the reading instruction and its offset. "
+            f"{len(r['unfollowed'])} functions whose stack depths frame.py cannot follow are left out.", ""]
+    for fn, cs in sorted(by_fn.items(), key=lambda kv: kv[1][0]["function"]):
+        items = []
+        for c in cs:
+            item = f"{c['ip']:08x}{'*' if c['escapes'] else ''} {c['offset']:+d}"
+            items.append(f"**{item}**" if c["confirmed"] else item)
+        out.append(f"- {fn}: {', '.join(items)}")
+    sr = r["static_registers"]
+    out += ["", "## ecx and edx that callers read (registers.py)", "",
+            f"The instructions that read, in the end, the ecx or edx that a function leaves its callers, "
+            f"known reads only. Classes: {_classes(sr)}.", "",
+            "| reader | parts | how | left by | class |", "|---|---|---|---|---|"]
+    for x in sr:
+        out.append(f"| `{x['at']}` | {' '.join(x['parts'])} | {x['how']} | {', '.join(x['left_by'][:3])}"
+                   f"{' ...' if len(x['left_by']) > 3 else ''} | {x['class']} |")
+    fk, rk = r["keeps"], r["register_keeps"]
+    out += ["", "## What the hand-written functions keep", "",
+            "The bytes of each hand-written function's frames that the runs read after it returns, as "
+            "offset from its entry esp and length, and the parts of ecx and edx that its callers read as "
+            "results, by convention, pushed or in merges that change the game.", "",
+            "| function | frame bytes | registers |", "|---|---|---|"]
+    for name in sorted(fk.keys() | rk.keys()):
+        ranges = ", ".join(f"{o:+d}" + (f"..{o + n - 1:+d}" if n > 1 else "") for o, n in fk.get(name, ()))
+        out.append(f"| {name} | {ranges} | {' '.join(rk.get(name, ()))} |")
+    out.append("")
     return "\n".join(out)
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m recomp audit", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--release", nargs=2, action="append", required=True, metavar=("EXE", "LOGS"),
-                    help="a release's Civ3Conquests.exe and the directory of its runs' logs")
+    ap.add_argument("exe", help="the game's Civ3Conquests.exe")
+    ap.add_argument("logs", help="the directory of its runs' logs")
     ap.add_argument("--markdown", help="write the tables here (docs/re/stack-sites.md)")
     ap.add_argument("--json", help="write the whole report here")
     ap.add_argument("--kept", help="write what each hand-written function keeps, and what later code reads of the "
                     "recompiled ones' frames, here (tools/recomp/data/kept.json)")
     args = ap.parse_args(argv)
     try:
-        reports = [release_report(exe, logs) for exe, logs in args.release]
+        r = report(args.exe, args.logs)
     except (RecompileError, ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    for r in reports:
-        print(f"{r['release']}: {len(r['stack'])} instructions read dead stack, {len(r['registers'])} read ecx "
-              f"or edx another function left; {len(r['static'])} static candidates, "
-              f"{sum(c['confirmed'] for c in r['static'])} confirmed")
+    print(f"{len(r['stack'])} instructions read dead stack, {len(r['registers'])} read ecx or edx another "
+          f"function left; {len(r['static'])} static candidates, {sum(c['confirmed'] for c in r['static'])} "
+          f"confirmed")
     if args.markdown:
         with open(args.markdown, "w") as f:
-            f.write(markdown(reports))
+            f.write(markdown(r))
     if args.json:
         with open(args.json, "w") as f:
-            json.dump(reports, f, indent=1)
+            json.dump(r, f, indent=1)
     if args.kept:
-        out = kept(reports)
+        out = kept(r)
         # A function to a line, which keeps the file's diffs readable.
         lines = [f" {json.dumps(k)}: {json.dumps(v)}" if isinstance(v, str) else
                  f" {json.dumps(k)}: {{\n" + ",\n".join(f"  {json.dumps(n)}: {json.dumps(e)}" for n, e in v.items())
@@ -637,22 +627,19 @@ def main(argv=None) -> int:
     return 0
 
 
-def kept(reports: list[dict]) -> dict:
+def kept(r: dict) -> dict:
     """What each hand-written function keeps of the original's frame and
-    scratch registers, by release (docs/re/stack.md): the bytes of its
+    scratch registers (docs/re/stack.md), as "hand-written": the bytes of its
     frames that the stack audit's runs read after it returns, but for
     don't-care reads, as [offset from its entry esp, length], and the parts of ecx and edx that its
     callers read as results, by convention, pushed to a slot a run reads,
-    or in merges that change the game. Then, as "<release> recompiled",
-    the bytes of the recompiled functions' frames that the runs read, by
+    or in merges that change the game. Then, as "recompiled", the bytes of the recompiled functions' frames that the runs read, by
     entry: those of a function not listed are read nowhere."""
     out = {"generated": "python -m recomp audit --kept (tools/recomp/audit.py); docs/re/stack.md explains it"}
     # Every hand-written function, so that one missing is one the runs
     # predate.
-    for r in reports:
-        fk, rk = r["keeps"], r["register_keeps"]
-        out[r["release"]] = {name: {"frame": fk.get(name, []), "registers": rk.get(name, [])}
-                             for name in r["hand_written"]}
-    for r in reports:
-        out[f"{r['release']} recompiled"] = r["recompiled_keeps"]
+    fk, rk = r["keeps"], r["register_keeps"]
+    out["hand-written"] = {name: {"frame": fk.get(name, []), "registers": rk.get(name, [])}
+                           for name in r["hand_written"]}
+    out["recompiled"] = r["recompiled_keeps"]
     return out

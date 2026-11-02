@@ -60,7 +60,7 @@ struct UnitIdList : View<UnitIdList, UnitIdListLayout> {
 };
 
 // A unit of the tile's menu (C3X's MenuUnitItem), 0xc bytes, which its
-// constructor (0x004f05a0 / 0x004e7ae0) fills from the unit, and the menu's
+// constructor (0x004e7ae0) fills from the unit, and the menu's
 // list of them (the global menu_unit_items, a vector of them: its begin and
 // end at 4 and 8).
 struct MenuUnitItemLayout {
@@ -133,7 +133,7 @@ struct MainScreenLayout {
 	uint8_t pad9[0x59d5 - 0x5454];
 	uint8_t units_control_open;        // 0x59d5, the control's 0x585, set once it opened
 	uint8_t pad9b[0x59dc - 0x59d6];
-	int32_t units_control_59dc;        // 0x59dc, which Backspace gives the control's 0x47daa0 toggled
+	int32_t units_control_59dc;        // 0x59dc, which Backspace gives the control's 0x47a880 toggled
 	uint8_t pad9c[0x2e150 - 0x59e0];
 	embed<UnitIdList> selectable;      // 0x2e150, the units that cycle, nearest first
 	uint32_t cycle_cursor;             // 0x2e160, the node the cycle is on, or null
@@ -212,7 +212,7 @@ struct CommandButton : View<CommandButton, CommandButtonLayout> {
 // The main screen's interface (C3X's Main_GUI, at the screen's 0x5450,
 // which the screen's code calls its units' control): a form with the
 // command buttons, the map's navigator and the unit's status panel, as far
-// as its hand-written methods read it, the same in both releases.
+// as its hand-written methods read it.
 struct MainGuiLayout {
 	static constexpr bool partial = true;
 
@@ -293,7 +293,7 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 namespace ui {
 
 // A message of the script's `key` shown on the map at (`x`, `y`)
-// (0x004f6140 / 0x004ed220), with the sound 0x17: in the first slot that
+// (0x004ed220), with the sound 0x17: in the first slot that
 // shows none or whose message has been shown its time (that one hidden
 // first); none where all 50 show one still. `flag` is the show's
 // (map_message_show) [guess: whether it centres the map on it].
@@ -301,13 +301,13 @@ void main_screen_map_message(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
                              int32_t flag);
 
 // A right click on the tile (`x`, `y`) at (`sx`, `sy`) on the screen
-// (0x004f3000 / 0x004ea210): with Shift on a city that the screen player
+// (0x004ea210): with Shift on a city that the screen player
 // owns, its production's menu; else the tile's menu where it has such a
 // city or a unit that the player sees or is in contact with, its info
 // otherwise. Then the map's drag state is reset (map_drag).
 void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t sx, int32_t sy);
 
-// The unit the cycle selects next (0x004e4740 / 0x004dbd70, C3X's
+// The unit the cycle selects next (0x004dbd70, C3X's
 // Main_Screen_Form_find_next_unit_for_cycling): from the cursor on, round
 // the list once, the first of the screen player's units that can move
 // (unit_can_move), or none, completed_unit_cycle set where it went round.
@@ -317,14 +317,14 @@ void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_
 // of its escort chain.
 uint32_t main_screen_next_unit(rc::Cpu& c, MainScreen self);
 
-// The list of the screen player's units that cycle built anew (0x004e4990 /
-// 0x004dbfc0, C3X's Main_Screen_Form_assemble_selectable_units): from the
+// The list of the screen player's units that cycle built anew (0x004dbfc0,
+// C3X's Main_Screen_Form_assemble_selectable_units): from the
 // middle of the tiles shown, the nearest unit not yet listed, then the one
 // nearest to it, and so on; units that can bombard first, measured by
 // map_distance_x, the others by the x difference wrapped by hand.
 void main_screen_assemble_units(rc::Cpu& c, MainScreen self);
 
-// `unit` selected (0x004e4440 / 0x004dba70, C3X's
+// `unit` selected (0x004dba70, C3X's
 // Main_Screen_Form_set_selected_unit), or none; nothing for the selected
 // one, or one that moves with others in a network game. The selection's
 // fields reset, a mode's target redone, the units' control refreshed and
@@ -334,37 +334,37 @@ void main_screen_assemble_units(rc::Cpu& c, MainScreen self);
 void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_t regroup);
 
 // Whether the screen player abandons `city` for a unit of `type` that takes
-// its last citizen (0x004e2ad0 / 0x004da120): the script's ABANDONBASE
+// its last citizen (0x004da120): the script's ABANDONBASE
 // popup with the city's and the type's names, shown on the stack; its
 // choice.
 int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen self, int32_t type, uint32_t city);
 
-// The debug key's popup (Shift+F1 with the debug bits' 4; 0x004ebed0 /
-// 0x004e3680): the unit to create, of a type the scenario has, with its
+// The debug key's popup (Shift+F1 with the debug bits' 4; 0x004e3680):
+// the unit to create, of a type the scenario has, with its
 // buttons All (a toggle [guess]), Player (main_screen_choose_player) and
 // Experience (a popup of the four levels), shown again after each; then the
 // create-unit mode (12) at the tile under the mouse. On the stack, with its
 // inline destructor, or its called one where it was cancelled.
 void main_screen_debug_key(rc::Cpu& c, MainScreen self);
 
-// A key the main screen takes (0x004e8f90 / 0x004e05f0, C3X's
-// Main_Screen_Form_handle_key_down, its vtable's slot at Steam .rdata
-// 0x00688564): `ch` its character, `key` its virtual key with the
+// A key the main screen takes (0x004e05f0, C3X's
+// Main_Screen_Form_handle_key_down): `ch` its character, `key` its virtual
+// key with the
 // modifiers' bits 0x10000 (Shift, whose letters are upper case) and
 // 0x20000 (Ctrl: Ctrl+S saves, Ctrl+Q retires). docs/re/interface.md, "The keys", lists
 // what each does. 1.
 int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t key);
 
 // What the mode does at the tile (`x`, `y`) that it was clicked on
-// (0x004ef820 / 0x004e6db0, C3X's Main_Screen_Form_perform_action_on_tile):
+// (0x004e6db0, C3X's Main_Screen_Form_perform_action_on_tile):
 // a command of the selected unit, or in a network game the message that
 // asks the host for it, by `mode`; without a unit, the debug key's unit
-// created (12) or the city's 0x1d8 (20) or 0x4c5520 (21) [guess: its rally
+// created (12) or the city's 0x1d8 (20) or 0x4bdf10 (21) [guess: its rally
 // point]. The units' control refreshed after each that did something.
 void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32_t x, int32_t y);
 
 // The menu of the tile (`x`, `y`) that was right-clicked at (`sx`, `sy`)
-// on the screen (0x004f14e0 / 0x004e8850, C3X's
+// on the screen (0x004e8850, C3X's
 // Main_Screen_Form_open_right_click_menu), opened on the menu bar's context
 // menu, and what its item chosen does (docs/re/interface.md, "The tile's
 // menu"): Terrain Info; where the units there show, the units, ordered,
@@ -375,7 +375,7 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t sx, int32_t sy);
 
 // The info box of the tile at (`sx`, `sy`) on the screen for `player`
-// (0x005b8f40 / 0x005aa820, C3X's open_tile_info, on the form tile_info):
+// (0x005aa820, C3X's open_tile_info, on the form tile_info):
 // art\TileInfo.pcx as its picture, a window of 256 by 173 beside the tile
 // (kept on the screen), its close button; where the player has explored
 // the tile or the debug bits show everything, the tile drawn with its
@@ -385,7 +385,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t player);
 
 // What the unit command `command` does for `unit`, or for none the
-// selected unit (0x004e3430 / 0x004daa70, C3X's
+// selected unit (0x004daa70, C3X's
 // Main_Screen_Form_issue_command; docs/re/interface.md, "The unit
 // commands"): nothing in a network game for a unit whose 0x248 names one
 // or that a battle holds (0); nothing where the unit cannot carry it out
@@ -396,7 +396,7 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command, Unit unit);
 
 // The upgrade of all the screen player's units of `type` that can upgrade
-// (0x004e7290 / 0x004de8b0, C3X's Main_Screen_Form_upgrade_all_units): the
+// (0x004de8b0, C3X's Main_Screen_Form_upgrade_all_units): the
 // game's popup's NO_UNITS_TO_UPGRADE_ALL where none can, its
 // NO_GOLD_TO_UPGRADE_ALL where they cost more than the treasury, else the
 // script's UPGRADE_ALL (the type, how many and the cost) on a popup on the
@@ -404,8 +404,8 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 // outside a network game.
 void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type);
 
-// A button of the main screen's interface pressed (0x00563600 /
-// 0x005577f0, C3X's Main_GUI_handle_button_press): below 0x2a a command
+// A button of the main screen's interface pressed (0x005577f0,
+// C3X's Main_GUI_handle_button_press): below 0x2a a command
 // button, whose command is issued (in a network game sent for the commands
 // that need no tile); above, the interface's own (MainGui::first_button
 // on): the map's navigator, the diplomacy, espionage [guess], palace,
@@ -414,8 +414,8 @@ void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type);
 // and their modes, and the group's moves.
 void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button);
 
-// The command buttons set up for the selected unit (0x0055bce0 /
-// 0x00550bb0, C3X's Main_GUI_set_up_unit_command_buttons): all 42 closed,
+// The command buttons set up for the selected unit (0x00550bb0,
+// C3X's Main_GUI_set_up_unit_command_buttons): all 42 closed,
 // then those of its type's commands that it can carry out now, in three
 // rows of 14, each centred: the orders at the bottom, the special actions,
 // workers' actions and air missions above, and with the preferences' bit
@@ -423,8 +423,8 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button);
 // pictures and tooltip, opened.
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 
-// A click at (`x`, `y`) in the unit's status panel (0x00561b90 /
-// 0x00555f80, C3X's Main_GUI_handle_click_in_status_panel): in its upper
+// A click at (`x`, `y`) in the unit's status panel (0x00555f80,
+// C3X's Main_GUI_handle_click_in_status_panel): in its upper
 // half, on the selected unit's picture or one of the units it carries,
 // that one woken and selected where it has moves left and is in no army;
 // in its lower half, the box of the turn's end (drawn pressed) ends the
@@ -432,14 +432,14 @@ void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 // elsewhere centres the map on the selected unit.
 void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y);
 
-// Where the tile (x, y) is drawn on the screen (0x004ec360 / 0x004e3b10,
+// Where the tile (x, y) is drawn on the screen (0x004e3b10,
 // C3X's Main_Screen_Form_tile_to_screen_coords), into `sx` and `sy`: half a
 // tile of the zoom a step from the first tile shown (the short way round
 // on a map that wraps), less the middle tile's place within its half tile.
 void main_screen_tile_to_point(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, gaddr<int32_t> sx,
                                gaddr<int32_t> sy);
 
-// The unit the screen shows on the tile (x, y) (0x004ec6e0 / 0x004e3e90,
+// The unit the screen shows on the tile (x, y) (0x004e3e90,
 // C3X's Main_Screen_Form_find_visible_unit), but `except`, or none: one
 // that moves or fights [guess] or is animated so, or the screen player's
 // selected one that is not automated, at once; else of the units its
@@ -449,12 +449,12 @@ void main_screen_tile_to_point(rc::Cpu& c, MainScreen self, int32_t x, int32_t y
 // land's first on land.
 uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, uint32_t except);
 
-// The screen's shake (0x004f9740 / 0x004f0660): a call moves the map's
+// The screen's shake (0x004f0660): a call moves the map's
 // picture by `rand() % 4 - 2` in x and in y, the next moves it back, on the
 // main screen's surface and the window's [guess] (StretchBlt).
 void screen_shake(rc::Cpu& c);
 
-// The cities' boxes on the map (0x004edeb0 / 0x004e5580, C3X's
+// The cities' boxes on the map (0x004e5580, C3X's
 // Main_Screen_Form_draw_city_hud), on `surface` (the screen's own for
 // none), unless the advisors are shown: of each city whose tile the
 // screen's player has explored (all by the debug bits' 8) and that is on

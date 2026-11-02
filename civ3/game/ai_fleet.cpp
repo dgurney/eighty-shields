@@ -396,9 +396,8 @@ int32_t ai_airdrop_value(Cpu& c, Unit u, int32_t x, int32_t y) {
 // fortifies.
 //
 // The offsets are the original's locals 0xc and 8 below the entry esp; the
-// calls are below Steam's frame, a dword shorter than GOG's. Its trace of
-// the rebase ("AirTransMove_1", through a function that does nothing, GOG's
-// debug_trace) is left out.
+// calls are below its frame. Its trace of the rebase ("AirTransMove_1",
+// through debug_trace, which does nothing) is left out.
 void ai_air_transport(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x34;
 	const Map map = the_map(c);
@@ -666,15 +665,15 @@ void ai_air_defence(Cpu& c, Unit u) {
 // steps, the first of the nearest, if that is elsewhere. Else it strikes
 // its target, or fortifies.
 //
-// The offsets are locals 8 and 4 below the entry esp, as Steam has them
-// (GOG's are 0xc and 8, in a frame 4 deeper). Its traces of the rebases
+// The offsets are locals 8 and 4 below the entry esp (the original's frame
+// has them at 0xc and 8). Its traces of the rebases
 // ("AirBombardMove_1" to 4) are left out, as the air
 // transports'.
 void ai_air_bombard(Cpu& c, Unit u) {
 	// The calls are at each original's depth: the strike's confirmation
 	// builds a popup whose destructor puts a field that may be unset, what
 	// the stack held there, into object_arena.
-	constexpr uint32_t depth = off(0x38, 0x3c);
+	constexpr uint32_t depth = 0x3c;
 	const Map map = the_map(c);
 	const auto fortify = [&] {
 		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});

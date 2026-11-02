@@ -1,7 +1,7 @@
 // Hand-written functions that take the place of recompiled ones
 // (docs/ARCHITECTURE.md, "Hand-written functions").
 //
-// civ3/overrides.toml names each one and gives its entry in each release; the
+// civ3/overrides.toml names each one and gives its entry; the
 // recompiler then emits no body for it, and direct calls, tail jumps and
 // indirect calls reach `civ3_<name>`, which one of the macros below defines.
 // Like an HLE_API, the body sees `c` (the guest CPU at the call, with the
@@ -9,11 +9,11 @@
 // result; the wrapper sets it and pops what the original's `ret` pops.
 //
 // Recompiled functions that the code calls are named in overrides.toml too
-// (`recompiled = true`), so that their name does not depend on the release:
+// (`recompiled = true`), so that code names them rather than their address:
 // CIV3_RECOMPILED declares one, and civ3::call calls it, as it calls a
 // hand-written function of another file that CIV3_HAND_WRITTEN declares. So
 // are the game globals it uses ([globals]) and the Win32 functions it calls
-// ([imports]): civ3_names.h, which the recompiler writes for the release,
+// ([imports]): civ3_names.h, which the recompiler writes,
 // has their addresses as civ3::globals::<name>, the IAT slots of the imports
 // as civ3::imports::<name>, and the entries of the functions as
 // civ3::entries::<name>. Guest function pointers (callbacks, vtables) and

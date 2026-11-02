@@ -31,8 +31,8 @@ void construct_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self);
 // popup_destruct.
 void destroy_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self);
 
-// How an original's inlined destructor (popup_destruct's, Steam
-// 0x00427180) destroys a member: by calling the member's destructor, or with
+// How an original's inlined destructor (popup_destruct's, 0x00425a60)
+// destroys a member: by calling the member's destructor, or with
 // it inlined, a level of it or all of it. The originals differ in this
 // alone, and the tester's call log has the stubs they call. A template
 // argument, so that code calls only the functions of its own variant (and

@@ -1,6 +1,6 @@
 // A city's culture (civ3/include/civ3/game/city.h, docs/re/cities.md,
 // "Pollution and culture"): what its buildings earn it a turn, and what it
-// and each of its buildings gather. The code is the same in both releases.
+// and each of its buildings gather.
 //
 // The owner's culture is the player's Culture object, which the original
 // reads at an address of its own (players_culture) indexed by the owner.

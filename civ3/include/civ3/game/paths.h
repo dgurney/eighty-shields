@@ -12,11 +12,9 @@
 
 namespace civ3::paths {
 
-// The folder of Civilization III, and of Play the World, into `buffer`:
-// Steam's are relative to the Conquests folder, "..", and "..\Civ3PTW";
-// GOG's the install root and its civ3PTW, which GOG's installer leaves in
-// the registry for the exe to read. false where the folder does not fit in
-// `size` bytes (GOG's; Steam's ignores the size).
+// The folder of Civilization III, and of Play the World, into `buffer`: the
+// install root and its civ3PTW, which the installer leaves in the registry
+// for the exe to read. false where the folder does not fit in `size` bytes.
 bool civ3_folder(rc::Cpu& c, gaddr<char> buffer, uint32_t size);
 bool ptw_folder(rc::Cpu& c, gaddr<char> buffer, uint32_t size);
 

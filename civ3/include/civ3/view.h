@@ -63,26 +63,6 @@
 
 namespace civ3 {
 
-// The release this code is built for: offsets that differ between the two
-// are chosen at compile time, so the code that uses a view is the same. It
-// is for off() alone: hand-written function bodies never test the release,
-// which the lint (tools/tests/releases.py) enforces.
-namespace detail {
-#if defined(CIV3_RELEASE_STEAM) && !defined(CIV3_RELEASE_GOG)
-inline constexpr bool release_is_gog = false;
-#elif defined(CIV3_RELEASE_GOG) && !defined(CIV3_RELEASE_STEAM)
-inline constexpr bool release_is_gog = true;
-#else
-#error "hand-written code is built for one release: define CIV3_RELEASE_STEAM or CIV3_RELEASE_GOG"
-#endif
-} // namespace detail
-
-// An offset (or a size) in a layout that differs between the releases, in
-// the layouts of civ3/include/civ3/game/. A pad that one release does not
-// have is left out with #ifdef CIV3_RELEASE_GOG, as an array cannot be
-// empty.
-consteval uint32_t off(uint32_t steam, uint32_t gog) { return detail::release_is_gog ? gog : steam; }
-
 // A four-character code as the game keeps one: the first character in the
 // low byte, as mmioStringToFOURCC makes it and as it is in the files.
 consteval uint32_t fourcc(const char (&s)[5]) {

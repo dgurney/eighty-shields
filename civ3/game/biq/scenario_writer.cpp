@@ -15,10 +15,9 @@
 // The tags and counts go to the locals whose addresses fwrite gets, where
 // the originals' frames have them: the writer's magic in its path's slot,
 // VER#'s length in its file's slot, and a section writer's count in its
-// file's slot. The calls go below them. The code is the same in both
-// releases but for scheduling. The original's debug output (the version
-// saved, a file it cannot open) is to the empty logger (0x00403a40 /
-// 0x005f9920), which is not called.
+// file's slot. The calls go below them. The original's debug output (the version
+// saved, a file it cannot open) is to the empty logger (0x005f9920),
+// which is not called.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/map_objects.h"

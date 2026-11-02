@@ -200,7 +200,7 @@ class Program:
     def _jumps_through(self, at: int, slot: int) -> bool:
         """`jmp [slot]`: Ghidra lists the pointer as the target of an import
         thunk (an IAT slot) and of jumps through a function pointer the game
-        fills in itself (the GOG exe's GetProcAddress results)."""
+        fills in itself (the exe's GetProcAddress results)."""
         ins = self.decode(at)
         return (ins is not None and ins.i.op0_kind == ix.OpKind.MEMORY and ins.i.memory_base == ix.Register.NONE
                 and ins.i.memory_index == ix.Register.NONE and ins.i.memory_displacement == slot)

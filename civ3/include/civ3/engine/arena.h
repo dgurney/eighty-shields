@@ -12,7 +12,7 @@ struct ArenaLayout {
 	uint32_t vtable;                   // 0x00
 	uint8_t flags;                     // 0x04, Arena::fixed
 	uint8_t pad0[0x08 - 0x05];
-	gaddr<uint8_t> buffer;             // 0x08, from heap_alloc
+	gaddr<uint8_t> buffer;             // 0x08, from malloc
 	gaddr<uint8_t> next;               // 0x0c, where the next allocation starts
 	int32_t size;                      // 0x10, the buffer's bytes
 	int32_t free;                      // 0x14, the bytes from next to the buffer's end

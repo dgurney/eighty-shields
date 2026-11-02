@@ -1,7 +1,6 @@
 // The scenario's LEAD records (docs/re/bic.md, "The other sections"): their
 // constructor, reset, destructor, reader, write and the setters of their
-// starting units and techs. The code is the same in both releases but for
-// the destructor's and the write's scheduling.
+// starting units and techs.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/leader.h"

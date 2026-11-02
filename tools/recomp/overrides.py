@@ -1,8 +1,8 @@
 """Hand-written functions that take the place of recompiled ones
 (docs/ARCHITECTURE.md, "Hand-written functions").
 
-civ3/overrides.toml lists them by name, with the function's entry in each
-release (variants.py) and what the tester's overrides suite needs to call it
+civ3/overrides.toml lists them by name, with the function's entry
+(`address`) and what the tester's overrides suite needs to call it
 (tests/gen_overrides.py). For an overridden function the recompiler emits no
 body: its name is `<prefix>_<name>`, which direct calls, tail jumps and the
 dispatch table (and so rc::call_indirect) reach, and civ3/ defines it.
@@ -16,9 +16,9 @@ transcription of the original (LEVELS, docs/ARCHITECTURE.md, "Levels of
 hand-written code"); report.py counts them.
 
 Two tables are not functions: [globals] names game globals, with their
-address in each release (and the size of a table, for the tester), and
-[imports] names the Win32 functions that hand-written code calls through
-the import table, by DLL. names() resolves both for one release, and
+address (and the size of a table, for the tester), and [imports] names
+the Win32 functions that hand-written code calls through the import
+table, by DLL. names() resolves both in the image, and
 header() writes them as the constants of `civ3::globals` and
 `civ3::imports` (civ3/include/civ3/override.h).
 
@@ -47,7 +47,6 @@ RETURNS = ("eax", "al", "ax", "none", "edx:eax", "st0")
 RETURNED_EAX = {"al": registers.parse(["al"]), "ax": registers.parse(["ax"]), "none": 0}
 # The x87 precision controls the tester's states can start with, in bits.
 PRECISIONS = (24, 53, 64)
-RELEASES = ("steam", "gog")
 # Tables of overrides.toml that are not functions.
 RESERVED = ("globals", "imports")
 # The tester's dedicated tests (tests/gen_overrides.py), which test an
@@ -121,8 +120,8 @@ class Override:
 
 @dataclass(frozen=True)
 class Names:
-    """The named globals and imports of one release: their addresses, and
-    for an import its IAT slot's."""
+    """The named globals and imports: their addresses, and for an import
+    its IAT slot's."""
     globals: dict[str, int]
     imports: dict[str, tuple[str, int]]  # name -> (DLL as the image names it, IAT slot)
     # The bytes of the globals that are more than a dword (tables).
@@ -151,46 +150,34 @@ def _read(path: str) -> dict:
 
 
 def _globals(path: str, table: dict) -> dict[str, dict]:
-    """[globals]: name -> {release: address, "size": bytes}, checked."""
+    """[globals]: name -> {"address": address, "size": bytes}, checked."""
     out = {}
     spec = table.get("globals", {})
     if not isinstance(spec, dict):
         raise RecompileError(f"{path}: [globals] is not a table")
     for name, where in spec.items():
         if not _NAME.fullmatch(name) or not isinstance(where, dict):
-            raise RecompileError(f"{path}: global {name} is not a C identifier with a table of addresses")
-        unknown = set(where) - {*RELEASES, "size"}
+            raise RecompileError(f"{path}: global {name} is not a C identifier with a table of its address")
+        unknown = set(where) - {"address", "size"}
         if unknown:
             raise RecompileError(f"{path}: global {name} has unknown keys {', '.join(sorted(unknown))}")
-        for rel, a in where.items():
+        if "address" not in where:
+            raise RecompileError(f"{path}: global {name} has no address")
+        for key, a in where.items():
             if not isinstance(a, int) or isinstance(a, bool) or not 0 < a < 1 << 32:
-                what = "a size" if rel == "size" else "an address"
-                raise RecompileError(f"{path}: global {name} has {rel} = {a!r}, not {what}")
+                what = "a size" if key == "size" else "an address"
+                raise RecompileError(f"{path}: global {name} has {key} = {a!r}, not {what}")
         out[name] = {"size": 4} | where
     return out
 
 
-def _imports(path: str, table: dict, release: str | None = None) -> dict[str, str]:
-    """[imports]: function name -> DLL (lower case, without .dll), checked.
-    A subtable named for a release ([imports.gog]) lists by DLL the imports
-    that only that release has, for code only that release builds; they are
-    left out for the other release (`release`), and all are checked."""
+def _imports(path: str, table: dict) -> dict[str, str]:
+    """[imports]: function name -> DLL (lower case, without .dll), checked."""
     out: dict[str, str] = {}
     spec = table.get("imports", {})
     if not isinstance(spec, dict):
         raise RecompileError(f"{path}: [imports] is not a table")
-    lists = []
     for dll, names in spec.items():
-        if dll in RELEASES:
-            if not isinstance(names, dict):
-                raise RecompileError(f"{path}: [imports.{dll}] is not a table")
-            if release in (None, dll):
-                lists += names.items()
-            else:
-                _imports(path, {"imports": names})
-        else:
-            lists.append((dll, names))
-    for dll, names in lists:
         if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
             raise RecompileError(f"{path}: imports from {dll} are not a list of names")
         for n in names:
@@ -220,39 +207,27 @@ def global_field(path: str, name: str, text: str) -> tuple[str, int]:
 Keeps = tuple[tuple[tuple[int, int], ...], tuple[str, ...]]
 
 
-def _keeps(path: str, name: str, keeps, release: str) -> Keeps:
-    """An override's `keeps` in `release`: its table for the release
-    (keeps.steam, keeps.gog), or else the shared one, each { frame =
-    [[offset, length], ...], registers = [parts] }; all of them checked."""
-    def check(what: str, t) -> Keeps:
-        if not isinstance(t, dict) or set(t) - {"frame", "registers"}:
-            raise RecompileError(f"{path}: [{name}] has {what} = {t!r}, not a table of frame and registers")
-        frame = t.get("frame", [])
-        if not isinstance(frame, list) or not all(
-                isinstance(r, list) and len(r) == 2 and all(isinstance(x, int) and not isinstance(x, bool) for x in r)
-                and r[1] > 0 for r in frame):
-            raise RecompileError(f"{path}: [{name}] {what} frame = {frame!r}, not a list of [offset, length]")
-        regs = t.get("registers", [])
-        try:
-            if not isinstance(regs, list) or registers.parse(regs) & ~registers.ECX_EDX:
-                raise ValueError
-        except ValueError:
-            raise RecompileError(f"{path}: [{name}] {what} registers = {regs!r}, not parts of ecx and edx") from None
-        return tuple((o, n) for o, n in frame), tuple(regs)
-
-    if not isinstance(keeps, dict):
+def _keeps(path: str, name: str, keeps) -> Keeps:
+    """An override's `keeps`, { frame = [[offset, length], ...], registers =
+    [parts] }, checked."""
+    if not isinstance(keeps, dict) or set(keeps) - {"frame", "registers"}:
         raise RecompileError(f"{path}: [{name}] has keeps = {keeps!r}, not a table of frame and registers")
-    own = {rel: check(f"keeps.{rel}", keeps[rel]) for rel in RELEASES if rel in keeps}
-    shared = {k: v for k, v in keeps.items() if k not in RELEASES}
-    if shared and len(own) == len(RELEASES):
-        raise RecompileError(f"{path}: [{name}] has keeps for each release, which leave its shared ones unused")
-    return own.get(release, check("keeps", shared))
+    frame = keeps.get("frame", [])
+    if not isinstance(frame, list) or not all(
+            isinstance(r, list) and len(r) == 2 and all(isinstance(x, int) and not isinstance(x, bool) for x in r)
+            and r[1] > 0 for r in frame):
+        raise RecompileError(f"{path}: [{name}] keeps frame = {frame!r}, not a list of [offset, length]")
+    regs = keeps.get("registers", [])
+    try:
+        if not isinstance(regs, list) or registers.parse(regs) & ~registers.ECX_EDX:
+            raise ValueError
+    except ValueError:
+        raise RecompileError(f"{path}: [{name}] keeps registers = {regs!r}, not parts of ecx and edx") from None
+    return tuple((o, n) for o, n in frame), tuple(regs)
 
 
-def load(path: str, release: str) -> dict[int, Override]:
-    """The overrides of one release, by entry. A function a release does not
-    have (one its compiler inlined) has no address for it and is not
-    overridden there."""
+def load(path: str) -> dict[int, Override]:
+    """The overrides, by entry."""
     table = _read(path)
     named_globals = _globals(path, table)
     _imports(path, table)
@@ -273,7 +248,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         dropped = spec.get("dropped", False)
         if dropped is not True and dropped is not False:
             raise RecompileError(f"{path}: [{name}] has dropped = {dropped!r}, not true or false")
-        unknown = set(spec) - {*RELEASES, "recompiled"} - ({"noreturn"} if recompiled else
+        unknown = set(spec) - {"address", "recompiled"} - ({"noreturn"} if recompiled else
                                                            {"dropped", "level"} if dropped else
                                                            {"test", "frame", "keeps", "level", "stray"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
@@ -291,7 +266,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         if frame is not True and frame is not False:
             raise RecompileError(f"{path}: [{name}] has frame = {frame!r}, not true or false")
         keeps = spec.get("keeps", {})
-        keeps_frame, keeps_registers = _keeps(path, name, keeps, release)
+        keeps_frame, keeps_registers = _keeps(path, name, keeps)
         if keeps and frame:
             raise RecompileError(f"{path}: [{name}] keeps parts of its frame, but frame = true keeps all of it")
         noreturn = spec.get("noreturn", False)
@@ -311,12 +286,6 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] has precision = {precision!r}, not a list of distinct "
                                  f"precision controls of {', '.join(map(str, PRECISIONS))} bits")
         sets = spec.get("globals", {})
-        # globals.steam and globals.gog add to the shared ones for one release.
-        if isinstance(sets, dict):
-            own = sets.get(release, {})
-            if not isinstance(own, dict):
-                raise RecompileError(f"{path}: [{name}] has globals.{release} = {own!r}, not a table of kinds")
-            sets = {k: v for k, v in sets.items() if k not in RELEASES} | own
         if not isinstance(sets, dict) or not all(isinstance(k, str) for k in sets.values()):
             raise RecompileError(f"{path}: [{name}] has globals = {sets!r}, not a table of kinds")
         fields = spec.get("thread", {})
@@ -328,11 +297,9 @@ def load(path: str, release: str) -> dict[int, Override]:
                 thread.append((int(off, 0), kind))
             except ValueError:
                 raise RecompileError(f"{path}: [{name}] sets thread field {off!r}, not a byte offset") from None
-        stray = spec.get("stray", {})
-        if not isinstance(stray, dict) or set(stray) - set(RELEASES) or not all(
-                isinstance(v, list) and all(isinstance(a, int) and not isinstance(a, bool) for a in v)
-                for v in stray.values()):
-            raise RecompileError(f"{path}: [{name}] has stray = {stray!r}, not a table of each release's addresses")
+        stray = spec.get("stray", [])
+        if not isinstance(stray, list) or not all(isinstance(a, int) and not isinstance(a, bool) for a in stray):
+            raise RecompileError(f"{path}: [{name}] has stray = {stray!r}, not a list of addresses")
         constants = spec.get("constants", [])
         if not isinstance(constants, list) or not all(isinstance(v, int) and not isinstance(v, bool)
                                                       for v in constants):
@@ -343,23 +310,20 @@ def load(path: str, release: str) -> dict[int, Override]:
         heap = spec.get("heap", 0)
         if not isinstance(heap, int) or isinstance(heap, bool) or heap < 0:
             raise RecompileError(f"{path}: [{name}] has heap = {heap!r}, not a number of bytes")
-        entry = spec.get(release)
+        entry = spec.get("address")
+        if not isinstance(entry, int) or isinstance(entry, bool) or not 0 < entry < 1 << 32:
+            raise RecompileError(f"{path}: [{name}] has address = {entry!r}, not an address")
         for field_ in sets:
             g, offset = global_field(path, name, field_)
             if g not in named_globals:
                 raise RecompileError(f"{path}: [{name}] sets global {g}, which [globals] does not list")
             if offset and offset + 4 > named_globals[g]["size"]:
                 raise RecompileError(f"{path}: [{name}] sets {field_}, past the end of {g}")
-            # A function the release has can only use globals it has.
-            if entry is not None and release not in named_globals[g]:
-                raise RecompileError(f"{path}: [{name}] sets global {g}, which has no {release} address")
-        if entry is None:
-            continue
         if entry in out:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
                               tuple(thread), frame, keeps_frame, keeps_registers, tuple(precision), noreturn, test,
-                              level, dropped, tuple(stray.get(release, ())), dead_args, tuple(constants), states,
+                              level, dropped, tuple(stray), dead_args, tuple(constants), states,
                               heap)
     return out
 
@@ -370,31 +334,29 @@ def stack_args(args) -> int:
     return sum("=" not in a for a in args)
 
 
-def names(path: str, release: str, img) -> Names:
-    """The named globals and imports of `img` (pe.Image), of `release`. A
-    global the release does not have is left out, as an override is. Each
-    global the release has must be data of the image, and every import must
-    be in its import table: both releases import the same Win32 functions,
-    but for those [imports.<release>] lists, so a missing one is a mistake in
-    overrides.toml (a misspelt name or another DLL)."""
+def names(path: str, img) -> Names:
+    """The named globals and imports of `img` (pe.Image). Each global must
+    be data of the image, and every import must be in its import table: a
+    missing one is a mistake in overrides.toml (a misspelt name or another
+    DLL)."""
     table = _read(path)
-    named = {n: where for n, where in _globals(path, table).items() if release in where}
+    named = _globals(path, table)
     for n, where in named.items():
-        a = where[release]
+        a = where["address"]
         sec = img.section_of(a)
         if sec is None or sec.executable or img.section_of(a + where["size"] - 1) is not sec:
-            raise RecompileError(f"{path}: global {n} at {a:08x} ({release}) is not data of the image")
+            raise RecompileError(f"{path}: global {n} at {a:08x} is not data of the image")
     slots = {}
     for imp in img.imports:
         slots.setdefault((imp.dll.lower().removesuffix(".dll"), imp.name), imp)
     im = {}
-    for n, dll in _imports(path, table, release).items():
+    for n, dll in _imports(path, table).items():
         imp = slots.get((dll, n))
         if imp is None:
-            raise RecompileError(f"{path}: import {dll}!{n} is not in the {release} release's import table")
+            raise RecompileError(f"{path}: import {dll}!{n} is not in the image's import table")
         im[n] = (imp.dll, imp.iat)
-    entries = {ov.name: va for va, ov in load(path, release).items()}
-    return Names({n: where[release] for n, where in named.items()}, im,
+    entries = {ov.name: va for va, ov in load(path).items()}
+    return Names({n: where["address"] for n, where in named.items()}, im,
                  {n: where["size"] for n, where in named.items() if where["size"] != 4}, entries)
 
 
@@ -435,7 +397,7 @@ def frame_end(fn, ov: Override, noreturn: set[int], functions: dict | None = Non
     """Where the function's frame ends, by offset from its entry esp: past
     its return address and the arguments its ret pops, and those of a
     function with dead_args, which its callers never read. One that returns
-    only through tail jumps (GOG's map_reveal) pops what their targets pop,
+    only through tail jumps (map_reveal) pops what their targets pop,
     as a tail call leaves its caller's arguments where the target's are."""
     return 4 + tail_popped(fn, noreturn, functions or {}) + (4 * stack_args(ov.args) if ov.dead_args else 0)
 
@@ -459,9 +421,8 @@ def check_dead_args(prog: Program, overrides: dict[int, Override]):
     line of code (pushes, pops, `add`/`sub esp`) without reading them (a pop
     of one into a register reads it). A call
     on that line, before the pop, may only be to a function whose own stack
-    arguments the caller pushed since: a hand-written one's by its args
-    (Steam's city_at after holder_at), a recompiled one's those it addresses
-    (frame.arguments_end; the multiplayer start's initialize_map_music after
+    arguments the caller pushed since: a hand-written one's by its args, a
+    recompiled one's those it addresses (frame.arguments_end; the multiplayer start's initialize_map_music after
     game_start_players). It reads no further."""
     from . import frame
     from .stack import StackDepths
@@ -574,7 +535,7 @@ def reachable(prog: Program, owners: dict[int, set[int]]) -> set[int]:
     export, a code pointer (in data or an immediate) or a switch table
     points into, and those that they call or tail-jump to, and so on. The
     others only the function discovery's metadata knows of, such as the C
-    runtime's math entries that nothing calls (Steam's _CIsin)."""
+    runtime's math entries that nothing calls."""
     roots = prog.code_pointers | set(prog.img.exports.values()) | {prog.img.entry}
     for fn in prog.functions.values():
         for b in fn.blocks.values():
@@ -611,13 +572,12 @@ def check(prog: Program, overrides: dict[int, Override]):
 
     Code past a call to a function that never returns (exit) is not the
     function's either: its CFG runs on into what follows, which can
-    be the next function (GOG's arena_alloc), but the original never gets
+    be the next function (arena_alloc), but the original never gets
     there.
 
     Code shared with a function that is hand-written too keeps no
     recompiled copy, and one that nothing can reach (reachable()) keeps one
-    that never runs: Steam's sin, were it hand-written, falls into the
-    body that _CIsin calls, which nothing calls."""
+    that never runs."""
     noreturn = {va for va, ov in overrides.items() if ov.noreturn}
     owners: dict[int, set[int]] = {}  # instruction -> functions whose CFG has it
     for va, fn in prog.functions.items():
@@ -673,18 +633,19 @@ def check(prog: Program, overrides: dict[int, Override]):
             raise RecompileError(f"override {ov.name}: {va:08x} {why}, which a hand-written function cannot do")
 
 
-def check_returns(prog: Program, overrides: dict[int, Override], res: registers.Result, release: str | None = None):
+def check_returns(prog: Program, overrides: dict[int, Override], res: registers.Result):
     """Refuses a hand-written function whose result is a bool in al, a word
     in ax or none when its callers read more of eax as a value (registers.py's known
     reads): what they read after an indirect call that might reach it is
     any function's (maybe), and a push that only reserves a slot does not
     read it. Nor does a merge of an upper part with a lower one the code
     wrote since (`mov al, [m]; mov ecx, eax; and ecx, 0FFh`), unless
-    data/reads.toml has it among the release's merges that change the game
+    data/reads.toml has it among the merges that change the game
     (docs/re/stack.md)."""
     eax = registers.parse(["eax"])
     reads = os.path.join(os.path.dirname(__file__), "data", "reads.toml")
-    game = set(tomllib.load(open(reads, "rb")).get(release, {}).get("game", [])) if release else set()
+    with open(reads, "rb") as f:
+        game = set(tomllib.load(f).get("game", []))
     for va, ov in sorted(overrides.items()):
         if ov.recompiled or ov.returns not in RETURNED_EAX or va not in res.ret:
             continue

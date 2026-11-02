@@ -19,7 +19,7 @@ import iced_x86 as ix
 
 from . import templates as T
 from .assumptions import Checker
-from .gen_forms import EXCLUDED, game_programs, game_release, relocate_absolute
+from .gen_forms import EXCLUDED, game_programs, relocate_absolute
 from .harness import (DATA, DATA_SIZE, ECX, ESP, ESP0, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY, OPT_SMALL_FILL, OPT_X87,
                       Snippet, StateGen, Test, byte_line, game_place)
 from .isa import mem_op, mnemonic
@@ -54,13 +54,10 @@ def simple(fn) -> bool:
 
 
 # Functions that no random initial state runs to completion, so their tests
-# would compare nothing: a recursion over a table of child indices (Steam
-# 004450d0), and a loop through word tables reached from its arguments (Steam
-# 00667790). Per release (variants.py), as are the tables below.
-NEEDS_RELATED_INPUTS = {
-    "steam": {("Civ3Conquests.exe", 0x004450d0), ("Civ3Conquests.exe", 0x00667790)},
-    "gog": {("Civ3Conquests.exe", 0x00443300), ("Civ3Conquests.exe", 0x00648e40)},
-}
+# would compare nothing: a recursion over a table of child indices
+# (00443300), and a loop through word tables reached from its arguments
+# (00648e40).
+NEEDS_RELATED_INPUTS = {("Civ3Conquests.exe", 0x00443300), ("Civ3Conquests.exe", 0x00648e40)}
 
 
 def arg_addr(k: int) -> int:
@@ -111,39 +108,20 @@ RANGE_STEP = 1680
 # lengths into a table of 16.
 EXE = "Civ3Conquests.exe"
 RELATED_INPUTS = {
-    "steam": {
-        (EXE, 0x004280c0): element_range(8, 1, 2, end=8),
-        (EXE, 0x004b2300): element_range(0x348, 1, 2, dest=3),
-        (EXE, 0x004b2370): element_range(0x348, 1, 2, dest=3),
-        (EXE, 0x004b2480): element_range(0x348, 1, 2, dest=3),
-        (EXE, 0x004b25c0): element_range(0x348, 1, 2, dest=3),
-        (EXE, 0x004f62b0): element_range(4, 1, 2),
-        (EXE, 0x004f6ac0): element_range(12, 1, 2, end=8),
-        (EXE, 0x004f6c00): element_range(12, 1, 2, dest=3),
-        (EXE, 0x004f6d40): element_range(12, 1, 2, dest=3),
-        (EXE, 0x004f6d80): element_range(12, 1, 2, dest=3),
-        (EXE, 0x004f9df0): element_range(4, 1, 2, end=8),
-        (EXE, 0x004f9e40): element_range(4, 1, 2, dest=3),
-        (EXE, 0x00599760): element_range(8, 1, 2, dest=3),
-        ("jgl.dll", 0x10063a88): small_values(1, 2, 16),
-    },
-    # The same functions in GOG's binaries (python -m recomp.match).
-    "gog": {
-        (EXE, 0x00426990): element_range(8, 1, 2, end=8),
-        (EXE, 0x004ab450): element_range(0x348, 1, 2, dest=3),
-        (EXE, 0x004ab4c0): element_range(0x348, 1, 2, dest=3),
-        (EXE, 0x004ab5c0): element_range(0x348, 1, 2, dest=3),
-        (EXE, 0x004ab6b0): element_range(0x348, 1, 2, dest=3),
-        (EXE, 0x004ed380): element_range(4, 1, 2),
-        (EXE, 0x004edb80): element_range(12, 1, 2, end=8),
-        (EXE, 0x004edcc0): element_range(12, 1, 2, dest=3),
-        (EXE, 0x004eddf0): element_range(12, 1, 2, dest=3),
-        (EXE, 0x004ede30): element_range(12, 1, 2, dest=3),
-        (EXE, 0x004f0cd0): element_range(4, 1, 2, end=8),
-        (EXE, 0x004c1e90): element_range(4, 1, 2, dest=3),
-        (EXE, 0x0058c330): element_range(8, 1, 2, dest=3),
-        ("jgl.dll", 0x10065e78): small_values(1, 2, 16),
-    },
+    (EXE, 0x00426990): element_range(8, 1, 2, end=8),
+    (EXE, 0x004ab450): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004ab4c0): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004ab5c0): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004ab6b0): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004ed380): element_range(4, 1, 2),
+    (EXE, 0x004edb80): element_range(12, 1, 2, end=8),
+    (EXE, 0x004edcc0): element_range(12, 1, 2, dest=3),
+    (EXE, 0x004eddf0): element_range(12, 1, 2, dest=3),
+    (EXE, 0x004ede30): element_range(12, 1, 2, dest=3),
+    (EXE, 0x004f0cd0): element_range(4, 1, 2, end=8),
+    (EXE, 0x004c1e90): element_range(4, 1, 2, dest=3),
+    (EXE, 0x0058c330): element_range(8, 1, 2, dest=3),
+    ("jgl.dll", 0x10065e78): small_values(1, 2, 16),
 }
 
 
@@ -424,7 +402,6 @@ def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], dic
     """The tests, and why each sampled function without a test of its own
     has none (it may still be in the call tree of a tested one)."""
     funcs = collect(game_dir)
-    release = game_release(game_dir)
     copies: dict[tuple, Snippet] = {}
 
     def closure(key):
@@ -441,7 +418,7 @@ def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], dic
     untested: dict[tuple[str, int], str] = {}
     keys = sorted(funcs)
     for key in rng.sample(keys, min(n, len(keys))):
-        why = funcs[key][5] or ("needs related inputs" if key in NEEDS_RELATED_INPUTS[release] else None)
+        why = funcs[key][5] or ("needs related inputs" if key in NEEDS_RELATED_INPUTS else None)
         if why:
             untested[key] = why
             continue
@@ -467,7 +444,7 @@ def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], dic
         # x87 arguments: a few registers may be in use on entry.
         # C1 starts clear: QEMU's compares leave it alone, the x87's clear it.
         x87 = x87_state(0, 3, c1=False) if has_x87 else None
-        related = [RELATED_INPUTS[release][key]] if key in RELATED_INPUTS[release] else []
+        related = [RELATED_INPUTS[key]] if key in RELATED_INPUTS else []
         gen = StateGen([pointer_regs, globals_init(init)] + related, x87=x87, df=False)
         # Most functions that random states do not end loop over element
         # ranges like those of RELATED_INPUTS, which the reserve states

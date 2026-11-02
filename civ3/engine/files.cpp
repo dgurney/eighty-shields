@@ -11,7 +11,7 @@
 // and CR); and a search goes from where the reader is, round to the start
 // only if the file was open already or the key's offset was known.
 //
-// GOG's compiler inlined strlen, strcpy and strcat as string instructions,
+// The compiler inlined strlen, strcpy and strcat as string instructions,
 // whose results some of its functions return.
 
 #include "civ3/crt/runtime.h"
@@ -114,8 +114,9 @@ civ3::gaddr<uint8_t> civ3::engine::mapped_file_open(rc::Cpu& c, MappedFile file,
 	}
 	file.view().set(v.address);
 	file.mapping() = v.address;
-	// The original asks GetFileSize, not its size method, which GOG lacks.
-	file.file_size() = mapped_file_size(c, file);
+	// The original asks GetFileSize: -1 where it fails.
+	const file::Position p = file::size(c, f.handle);
+	file.file_size() = p.error == file::Error::none ? static_cast<uint32_t>(p.offset) : 0xffffffff;
 	return v.address;
 }
 
@@ -163,21 +164,11 @@ void civ3::engine::mapped_file_close(rc::Cpu& c, MappedFile file) {
 	file.handle() = invalid_handle;
 }
 
-uint32_t civ3::engine::mapped_file_size(rc::Cpu& c, MappedFile file) {
-	const file::Position p = file::size(c, file.handle());
-	return p.error == file::Error::none ? static_cast<uint32_t>(p.offset) : 0xffffffff;
-}
-
-civ3::gaddr<uint8_t> civ3::engine::mapped_file_view(rc::Cpu&, MappedFile file) { return file.view().get(); }
-
 CIV3_ADAPTER(mapped_file_construct, civ3::engine::mapped_file_construct);
 CIV3_ADAPTER(mapped_file_destruct, civ3::engine::mapped_file_destruct);
 CIV3_ADAPTER(mapped_file_open, civ3::engine::mapped_file_open);
 CIV3_ADAPTER(mapped_file_create, civ3::engine::mapped_file_create);
 CIV3_ADAPTER(mapped_file_close, civ3::engine::mapped_file_close);
-// Steam's only (overrides.toml): GOG's compiler inlined them.
-CIV3_ADAPTER(mapped_file_size, civ3::engine::mapped_file_size);
-CIV3_ADAPTER(mapped_file_view, civ3::engine::mapped_file_view);
 
 // The reader's constructor: no file, its name empty.
 CIV3_THISCALL(text_reader_construct, 0) {
@@ -244,179 +235,16 @@ CIV3_CDECL(text_open) { return civ3::call_method(c, civ3_text_reader_open, civ3:
 // The global reader's read_line().
 CIV3_CDECL(text_read_line) { return civ3::call_method(c, civ3_text_reader_read_line, civ3::globals::text_reader); }
 
-#ifdef CIV3_RELEASE_STEAM
-
-CIV3_HAND_WRITTEN(string_clear);
-CIV3_HAND_WRITTEN(string_append);
-
-// trim_start(s): the white space at s's start cut off, the rest moved to the
-// start as strcpy moves it; returns s, or 0 if there was none.
-CIV3_CDECL(string_trim_start) {
-	const uint32_t s = A(0);
-	uint32_t p = s;
-	while (space(c, p)) ++p;
-	if (p == s) return 0;
-	std::memmove(civ3::ptr(c, s), civ3::ptr(c, p), length(c, p) + 1);
-	return s;
-}
-
-// ------------------------------------------------------------ the search path
 
 namespace {
 
-uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-
-// One of the search path's tries: `dir` and the name in the search buffer,
-// and whether the file is there.
-bool search_try(rc::Cpu& c, uint32_t dir, uint32_t name) {
-	civ3::call(c, civ3_string_clear, {search_buffer});
-	civ3::call(c, civ3_string_append, {search_buffer, dir});
-	civ3::call(c, civ3_string_append, {search_buffer, name});
-	return exists(c, search_buffer);
-}
-
-} // namespace
-
-// find(name): where the file `name` is, in the search buffer, or 0: a name
-// with a drive is taken as it is, if it exists; others are looked for in the
-// search folder (if set), the base folder and the last folder (if set), in
-// turn. The buffer itself is taken as found.
-CIV3_CDECL(search_path_find) {
-	const uint32_t name = A(0);
-	if (!name) return 0;
-	if (name == search_buffer) return search_buffer;
-	if (rd8(c, name + 1) == ':') {
-		civ3::call(c, civ3_string_clear, {search_buffer});
-		civ3::call(c, civ3_string_append, {search_buffer, name});
-		return exists(c, search_buffer) ? search_buffer : 0;
-	}
-	if (rd8(c, civ3::globals::search_path_folder) && search_try(c, civ3::globals::search_path_folder, name))
-		return search_buffer;
-	if (search_try(c, civ3::globals::search_path_base, name)) return search_buffer;
-	return rd8(c, civ3::globals::search_path_last) && search_try(c, civ3::globals::search_path_last, name)
-	           ? search_buffer
-	           : 0;
-}
-
-// fopen(name, mode) of where the search path finds the file, or of the name
-// itself.
-CIV3_CDECL(search_path_fopen) {
-	const uint32_t name = A(0), mode = A(1);
-	uint32_t path = civ3::call(c, civ3_search_path_find, {name});
-	if (!path) path = name;
-	return civ3::direct<civ3::crt::fopen>(c, path, mode).addr;
-}
-
-// ------------------------------------------------------------ the text reader
-
-// close(): the file closed, if one is open; returns `this`.
-CIV3_THISCALL(text_reader_close, 0) {
-	const TextReader reader(c, c.ecx);
-	if (const uint32_t stream = reader.stream().get()) {
-		civ3::direct<civ3::crt::fclose>(c, stream);
-		reader.stream() = nullptr;
-	}
-	return reader.addr;
-}
-
-namespace {
-
-// open(name, key): 0 once the reader is at the line `#key`, which `next`
-// then points to (or at once without a key), else 1. A name that is not the
-// one open (compared without case as far as the name goes, so that a prefix
-// of it is the same) is opened, with ".txt" added if it has no dot. The search
-// starts where the reader is, or at the key's offset in the key indexes; it
-// goes round from the start once if the file was open already or the offset
-// was known, and else stops at the end, which closes the file only if a read
-// fails short of it. The key's line is compared as it is when it ends the
-// file without a newline.
-//
-// "#" and a key of 0x4f bytes or more run past their buffer in the frame into
-// the locals above it: the key's offset, whose write then overwrites the
-// key's end, and whether the search may go round, `this`, the ebp it saves,
-// which its epilogue gives back, and, past the return address, the key's
-// argument, which the original reads back from the frame. So those stay in
-// the frame, and the calls are below the buffer.
-uint32_t reader_open(rc::Cpu& c) {
-	constexpr uint32_t depth = 0x60;
-	const TextReader reader(c, c.ecx);
-	const uint32_t name = A(0);
-	const uint32_t key_buffer = c.esp - depth, offset_slot = c.esp - 0x10, found = c.esp - 0xc, this_slot = c.esp - 8;
-	const uint32_t key_slot = c.esp + 8;
-	wr32(c, this_slot, reader.addr);
-	wr32(c, found, 0);
-	const uint32_t own_name = reader.addr + name_field;
-	const bool other_name =
-		name && strncasecmp(civ3::ptr(c, name), civ3::ptr(c, own_name), length(c, name)) != 0;
-	if (other_name || !reader.stream().get()) {
-		if (other_name) {
-			civ3::copy_str(c, own_name, name);
-			if (!std::strchr(civ3::ptr(c, own_name), '.'))
-				civ3::copy_str(c, own_name + length(c, own_name), civ3::globals::str_txt);
-			c.ecx = reader.addr;
-			civ3::call_at(c, depth, civ3_text_reader_close);
-		}
-		const uint32_t stream = civ3::call_at(c, depth, civ3_search_path_fopen, {own_name, civ3::globals::str_rt});
-		reader.stream().set(stream);
-		if (!stream) return 1;
-		civ3::copy_str(c, reader.addr + path_field, search_buffer);
-	} else {
-		wr32(c, found, 1);
-	}
-	if (!rd32(c, key_slot)) return 0;
-	civ3::copy_str(c, key_buffer, civ3::globals::str_hash);
-	civ3::copy_str(c, key_buffer + length(c, key_buffer), rd32(c, key_slot));
-	const TextReader self(c, rd32(c, this_slot));
-	const auto stream = [&] { return self.stream().get(); };
-	const uint32_t offset = civ3::call_at(c, depth, civ3_text_index_find, {self.addr + name_field, rd32(c, key_slot)});
-	wr32(c, offset_slot, offset);
-	if (static_cast<int32_t>(offset) >= 0) {
-		civ3::call_at(c, depth, civ3_debug_trace, {civ3::globals::str_seeking_to, rd32(c, key_slot), offset, 0, 0});
-		civ3::direct_at<crt::fseek>(c, depth, stream(), static_cast<int32_t>(offset), 0);
-		wr32(c, found, 1);
-	}
-	for (;;) {
-		if (at_eof(c, stream())) {
-			if (!rd32(c, found)) return 1;
-			wr32(c, found, 0);
-			civ3::direct_at<crt::rewind>(c, depth, stream());
-		}
-		if (!civ3::direct_at<crt::fgets>(c, depth, self.line().get(), TextReader::line_max, stream()).addr &&
-		    !at_eof(c, stream())) {
-			c.ecx = self.addr;
-			civ3::call_at(c, depth, civ3_text_reader_close);
-			return 1;
-		}
-		if (!at_eof(c, stream())) {
-			civ3::call_at(c, depth, civ3_string_strip_newline, {self.line().get()});
-			civ3::call_at(c, depth, civ3_string_trim, {self.line().get()});
-		}
-		if (!strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, self.line().get()))) break;
-	}
-	self.next().set(self.line().get());
-	return 0;
-}
-
-} // namespace
-
-CIV3_THISCALL(text_reader_open, 2) {
-	wr32(c, c.esp - 4, c.ebp);
-	const uint32_t r = reader_open(c);
-	c.ebp = rd32(c, c.esp - 4);
-	return r;
-}
-
-#else
-
-namespace {
-
-// strcat(dst, src) as GOG inlines it: src's bytes counted, with the NUL, then
+// strcat(dst, src) as the compiler inlines it: src's bytes counted, with the NUL, then
 // copied to dst's end forwards, a dword at a time and then the bytes left.
 void inline_strcat(rc::Cpu& c, uint32_t dst, uint32_t src) {
 	civ3::copy_forward(c, dst + length(c, dst), src, length(c, src) + 1);
 }
 
-// strcpy(dst, src) as GOG inlines it: a byte at a time, forwards. Returns
+// strcpy(dst, src) as the compiler inlines it: a byte at a time, forwards. Returns
 // where it stopped reading, one past the NUL.
 uint32_t inline_strcpy(rc::Cpu& c, uint32_t dst, uint32_t src) {
 	uint8_t b;
@@ -431,8 +259,9 @@ uint32_t inline_strcpy(rc::Cpu& c, uint32_t dst, uint32_t src) {
 
 // ------------------------------------------------------------ strings
 
-// trim_start(s), as Steam's (above), but strcpy inlined: it returns where
-// that stopped reading, or 0 without white space.
+// trim_start(s): the white space at s's start cut off, the rest moved to the
+// start by an inlined strcpy; returns where that stopped reading, or 0
+// without white space.
 CIV3_CDECL(string_trim_start) {
 	const uint32_t s = A(0);
 	if (!space(c, s)) return 0;
@@ -443,7 +272,11 @@ CIV3_CDECL(string_trim_start) {
 
 // ------------------------------------------------------------ the search path
 
-// find(name), as Steam's (above), with the string functions inlined.
+// find(name): where the file `name` is, in the search buffer, or 0: a name
+// with a drive is taken as it is, if it exists; others are looked for in the
+// search folder (if set), the base folder and the last folder (if set), in
+// turn. The buffer itself is taken as found. The string functions are
+// inlined.
 CIV3_CDECL(search_path_find) {
 	const uint32_t name = A(0);
 	if (!name) return 0;
@@ -479,8 +312,8 @@ CIV3_CDECL(search_path_fopen) {
 
 // ------------------------------------------------------------ the text reader
 
-// close(), as Steam's (above), but it returns what fclose returns, or 0
-// without a file.
+// close(): the file closed, if one is open; returns what fclose returns, or
+// 0 without a file.
 CIV3_THISCALL(text_reader_close, 0) {
 	const TextReader reader(c, c.ecx);
 	const uint32_t stream = reader.stream().get();
@@ -490,9 +323,17 @@ CIV3_THISCALL(text_reader_close, 0) {
 	return r;
 }
 
-// open(name, key), as Steam's (above). The key's buffer is in the frame,
-// where a long key runs past it into the return address and the arguments,
-// and the calls are below it.
+// open(name, key): 0 once the reader is at the line `#key`, which `next`
+// then points to (or at once without a key), else 1. A name that is not the
+// one open (compared without case as far as the name goes, so that a prefix
+// of it is the same) is opened, with ".txt" added if it has no dot. The search
+// starts where the reader is, or at the key's offset in the key indexes; it
+// goes round from the start once if the file was open already or the offset
+// was known, and else stops at the end, which closes the file only if a read
+// fails short of it. The key's line is compared as it is when it ends the
+// file without a newline. The key's buffer is in the frame, where a long key
+// runs past it into the return address and the arguments, and the calls are
+// below it.
 CIV3_THISCALL(text_reader_open, 2) {
 	constexpr uint32_t depth = 0x50;
 	const TextReader reader(c, c.ecx);
@@ -548,4 +389,3 @@ CIV3_THISCALL(text_reader_open, 2) {
 	return 0;
 }
 
-#endif

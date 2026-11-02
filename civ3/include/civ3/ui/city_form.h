@@ -82,34 +82,34 @@ struct CityForm : View<CityForm, CityFormLayout> {
 
 namespace ui {
 
-// The screen redrawn (0x0041d310 / 0x0041c0b0): its production list filled
+// The screen redrawn (0x0041c0b0): its production list filled
 // anew and, where the city builds a unit, the unit's animation of its
 // owner's era loaded.
 void city_form_refresh(rc::Cpu& c, CityForm self);
 
 // The yields of the city's tiles drawn on the map of the screen
-// (0x00422190 / 0x00420c40, C3X's City_Form_draw_yields_on_worked_tiles):
+// (0x00420c40, C3X's City_Form_draw_yields_on_worked_tiles):
 // of each of the 21 tiles around it on the map that its owner has explored
 // and that is in its owner's territory, those of its area by the map's
 // yields' drawing, those of another city's area marked.
 void city_form_draw_yields(rc::Cpu& c, CityForm self);
 
-// The border of the city's area on the map of the screen (0x00422480 /
-// 0x00420f20, C3X's City_Form_draw_border_around_workable_tiles): of each
+// The border of the city's area on the map of the screen (0x00420f20,
+// C3X's City_Form_draw_border_around_workable_tiles): of each
 // of the 21 tiles around it on the map in its owner's territory, a white
 // line toward each diagonal neighbour on the map that the city does not
 // control (one off its 21 tiles, or one that controls_tile denies).
 void city_form_draw_border(rc::Cpu& c, CityForm self);
 
-// The food's icons (0x00423fa0 / 0x004229f0, C3X's
+// The food's icons (0x004229f0, C3X's
 // City_Form_draw_food_income_icons): a food for each the city eats, from
 // the left of its box, and one for each of its surplus, from the right of
 // the surplus's box, each centred on its box's height and squeezed
 // together where they would overflow the box.
 void city_form_draw_food(rc::Cpu& c, CityForm self);
 
-// An improvement's row of the screen's list of them (0x004227a0 /
-// 0x00421240, C3X's draw_improv_icons_on_city_screen), the list's callback
+// An improvement's row of the screen's list of them (0x00421240,
+// C3X's draw_improv_icons_on_city_screen), the list's callback
 // that draws an item (cdecl; `unused` is not read): where the screen is
 // shown, its icon at (x, y), then four groups of small icons, each a
 // quarter of what the list's width leaves beside the icon and squeezed to
@@ -120,14 +120,14 @@ void city_form_draw_food(rc::Cpu& c, CityForm self);
 void city_form_draw_improvement_icons(rc::Cpu& c, uint32_t list, int32_t building, uint32_t unused, int32_t x,
                                       int32_t y);
 
-// The production's two lines (0x0041c610 / 0x0041b4c0, C3X's
+// The production's two lines (0x0041b4c0, C3X's
 // City_Form_print_production_info) into `out` (two of 0x100 bytes): what
 // the city builds, its name (asking its owner the cost of it first), and
 // the turns it takes, with the screen's texts around the count. The
 // callers pass the line's size, 0x100, which it does not read.
 void city_form_print_production(rc::Cpu& c, CityForm self, gaddr<char> out, uint32_t size);
 
-// The screen opened on a city (0x00422bf0 / 0x004216a0, C3X's
+// The screen opened on a city (0x004216a0, C3X's
 // City_Form_open), unless it shows one already: the main screen's state
 // kept (the message log's and two other windows' being shown, the zoom),
 // the zoom out of the map and the advisors closed, the map centred two
@@ -139,7 +139,7 @@ void city_form_print_production(rc::Cpu& c, CityForm self, gaddr<char> out, uint
 // returns as it closes.
 void city_form_show(rc::Cpu& c, CityForm self, uint32_t city, int32_t opener);
 
-// The screen's keys (0x00420b00 / 0x0041f6d0): with Shift and Ctrl stripped
+// The screen's keys (0x0041f6d0): with Shift and Ctrl stripped
 // from `key` (the character only lowered or raised, as the window's keys
 // do), nothing for another's city but Esc and Enter (unless outside a
 // network game with the debug bits' 4); Delete takes the selected order
@@ -154,7 +154,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city, int32_t opener);
 // returns 1.
 uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t character, uint32_t key);
 
-// The mouse moved over the screen (0x0041f6b0 / 0x0041e2c0, a slot of its
+// The mouse moved over the screen (0x0041e2c0, a slot of its
 // vtable): only for the player's city (or another's outside a network game
 // with the debug bits' 4), the region it is over found (the screen's map
 // of regions, where some need the city to make something of a yield, then
@@ -165,8 +165,8 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t character, uint3
 // to the game.
 void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
 
-// The screen's art read, its buttons made and its texts read (0x00418160 /
-// 0x00417520): each picture of `City Screen` that the scenario resolves to
+// The screen's art read, its buttons made and its texts read (0x00417520):
+// each picture of `City Screen` that the scenario resolves to
 // another path than the copy of its name the screen kept, read and cut into
 // the screen's sprites (a cell at a time for the icons and buttons, whole
 // for the backgrounds and bars, in arrays of the heap for the luxuries'
@@ -177,8 +177,8 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
 // arrays of sprites at 0x6548 and 0x654c are deleted.
 void city_form_load_art(rc::Cpu& c, CityForm self);
 
-// The screen drawn (0x0041a5d0 / 0x004196f0, C3X's City_Form_draw, its
-// vtable's draw at Steam .rdata 0x0068296c, GOG 0x00665908): its background
+// The screen drawn (0x004196f0, C3X's City_Form_draw, its vtable's draw at
+// .rdata 0x00665908): its background
 // and map with the city's tiles' yields and border, the citizens, the
 // header, the improvements' list; the culture with its bar, the turns to
 // the borders' expansion and its count against the next power of the

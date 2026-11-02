@@ -30,7 +30,7 @@ struct AdvisorWords : View<AdvisorWords, AdvisorWordsLayout> {
 namespace ui {
 
 // The foreign advisor's word on the diplomacy screen with `other`
-// (0x00429960 / 0x00427fc0) into `text`, of the kind its turn has (0x104):
+// (0x00427fc0) into `text`, of the kind its turn has (0x104):
 // a player not met, a liar or a betrayal (0); a trade route's goods (1,
 // what one has to spare that the other lacks, or what the other can
 // import, rand picking which and the good); the militaries (2) and the
@@ -42,7 +42,7 @@ namespace ui {
 // set first. Whether one was said.
 bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t other);
 
-// An advisor's rare quip (0x0042c4d0 / 0x0042a9b0), one time in 500 of
+// An advisor's rare quip (0x0042a9b0), one time in 500 of
 // rand: from one of eight that rand picks, then each after it, the first
 // that applies, in the advisor's word: asleep between 23 and 6 o'clock
 // (TIMESLEEP), the cultural advisor's MYSTERIOUS, the foreign advisor's
@@ -53,7 +53,7 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t 
 // advisor's ADVISORANGRY, and else ADVISORRANDDEF. Whether one was said.
 bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor);
 
-// An advisor's word on its screen (0x0042ce80 / 0x0042b310), by advisor (0
+// An advisor's word on its screen (0x0042b310), by advisor (0
 // domestic, 1 trade, 2 military, 3 foreign, 4 cultural, 5 science; 6 none):
 // its text emptied, then, until one is said: a rare quip, or the advisor's next word (its count kept, from 0 past
 // 5, 6, 4, 1, 6 and 3), which its own function picks and which draws rand;
@@ -62,8 +62,8 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor);
 // the script whose condition holds.
 void advisor_advice(rc::Cpu& c, AdvisorWords self, int32_t advisor);
 
-// The trade advisor's screen shown (0x005bb1f0 / 0x005ac900, the slot at
-// Steam .rdata 0x0068c988): its labels' sections (#TRADE_ADVISOR, 23
+// The trade advisor's screen shown (0x005ac900): its labels' sections
+// (#TRADE_ADVISOR, 23
 // lines of 0x104 bytes at 0x5b8, and #TRADE_ADVISOR_BUTTONS, 4 at 0x1d14)
 // read from Text\labels.txt where it opens; where the screen's slot 0x170
 // says another advisor than 6, its sound (0x15), the time it opened
@@ -71,8 +71,8 @@ void advisor_advice(rc::Cpu& c, AdvisorWords self, int32_t advisor);
 // advisor); its button (0x22e8) shown. It returns whether 0x22e5 is 0.
 bool trade_advisor_show(rc::Cpu& c, uint32_t self);
 
-// The science advisor's screen shown (0x005b0ef0 / 0x005a2e40, the slot
-// at Steam .rdata 0x0068be84): #SOREN_ADVISOR (14 lines at 0x5b8) and
+// The science advisor's screen shown (0x005a2e40): #SOREN_ADVISOR (14
+// lines at 0x5b8) and
 // #SOREN_ADVISOR_BUTTONS (4 at 0x13f0) read, the advisor announced as the
 // trade advisor's is; the other players in the game listed (0x25e0, their
 // count at 0x25de) from the first (0x25dc, cleared), its back button
@@ -80,8 +80,8 @@ bool trade_advisor_show(rc::Cpu& c, uint32_t self);
 // follow. It returns 1.
 bool science_advisor_show(rc::Cpu& c, uint32_t self);
 
-// The cultural advisor's screen shown (0x00503d70 / 0x004fa4f0, the slot at
-// Steam .rdata 0x00688e34): its map view's tiles redrawn and updated, the
+// The cultural advisor's screen shown (0x004fa4f0): its map view's tiles
+// redrawn and updated, the
 // advisor announced as the trade advisor's is; where it has not its art
 // (0x31c9), #CULTURE_ADVISOR (30 lines at 0x5b8) and
 // #CULTURE_ADVISOR_BUTTONS (4 at 0x2430) read and its pictures cut (the
@@ -90,8 +90,8 @@ bool science_advisor_show(rc::Cpu& c, uint32_t self);
 // the other button (0x53f0) shown. It returns whether 0x31c9 is 0.
 bool culture_advisor_show(rc::Cpu& c, uint32_t self);
 
-// The domestic advisor's screen shown (0x0052c500 / 0x00522440, the slot at
-// Steam .rdata 0x006894d8): the advisor announced as the trade advisor's
+// The domestic advisor's screen shown (0x00522440): the advisor announced
+// as the trade advisor's
 // is; where it has not its art (0x7c04), #DOMESTIC_ADVISOR (55 lines at
 // 0x5b8) read and its pictures cut (the plus's and the minus's three each,
 // three buttons' from one picture read anew each time); its parts arranged
@@ -99,8 +99,8 @@ bool culture_advisor_show(rc::Cpu& c, uint32_t self);
 // 0x7c04 is 0.
 bool domestic_advisor_show(rc::Cpu& c, uint32_t self);
 
-// The military advisor's screen shown (0x0057ae00 / 0x0056e420, the slot
-// at Steam .rdata 0x0068b1b8): its navigation's three arrows cut,
+// The military advisor's screen shown (0x0056e420): its navigation's three
+// arrows cut,
 // #MILITARY_ADVISOR (38 lines at 0x5f8) and #MILITARY_ADVISOR_BUTTONS (8
 // at 0x2c90) read, its map view's tiles redrawn and updated; the player it
 // shows (0x35c4) kept while in the game, else the first other in it that
@@ -110,8 +110,8 @@ bool domestic_advisor_show(rc::Cpu& c, uint32_t self);
 // 0x5d4) made a row per type anew. It returns whether 0x28d35 is 0.
 bool military_advisor_show(rc::Cpu& c, uint32_t self);
 
-// The foreign advisor's screen shown (0x0053d6b0 / 0x00533290, the slot at
-// Steam .rdata 0x00689b9c): where it has not its art (0x37f0),
+// The foreign advisor's screen shown (0x00533290): where it has not its art
+// (0x37f0),
 // #FOREIGN_ADVISOR (44 lines at 0x62c) and the two lines of
 // #FOREIGN_ADVISOR_BUTTONS (0x32dc, 0x33e0) read, the leader's highlight
 // cut twice; its button made anew with the two lines as text and tooltip,

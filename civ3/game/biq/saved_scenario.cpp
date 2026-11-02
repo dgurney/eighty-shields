@@ -5,7 +5,7 @@
 // 0x124 to 0x32f (biq_size, the folder and the file), and the BIQ data
 // follows it. A save has the writer write the scenario to bic__out.tmp and
 // copies the file into the saved game; a load copies the data out to
-// bic__in_.tmp and has the scenario loader (0x005a8b60 / 0x0059b030, which
+// bic__in_.tmp and has the scenario loader (0x0059b030, which
 // stays recompiled) load that, keeping the folder the record gave. The
 // files go through the platform's (platform/file.h) instead of the
 // original's CreateFileA and file mappings: the save maps its file
@@ -21,12 +21,12 @@
 // original; the overlay keeps them out of the install.
 //
 // The calls go from where the original's are, and the masks that the writer
-// and the loader get stay where the original's frames have them (in both
-// releases, whose code is the same). What else the frames hold nothing
+// and the loader get stay where the original's frames have them. What else
+// the frames hold nothing
 // reads: the read's copy of the folder before the record, which it compares
 // with the new one, the mapping's handle and the flag of a copy made. The
 // debug output (a file that cannot be written, opened, sized or mapped) is
-// to the empty logger (0x00403a40 / 0x005f9920), which is not called.
+// to the empty logger (0x005f9920), which is not called.
 
 #include "civ3/engine/dataio.h"
 #include "civ3/game/biq/scenario_file.h"
@@ -67,7 +67,7 @@ void set_block(Cpu& c, uint32_t depth, Scenario s) {
 	                {s.addr + first, s.addr + last, sizeof(civ3::ScenarioLayout::file)});
 }
 
-// Whether the default rules are those the scenario loaded last (0x005a91c0,
+// Whether the default rules are those the scenario loaded last (0x0059b680,
 // which the original inlines).
 bool default_rules_loaded(const Scenario& s) {
 	return s.loaded() && s.rules_kind() && s.default_rules_kind() == s.rules_kind();

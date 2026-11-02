@@ -34,7 +34,6 @@ from ..lift import FLAGS, FunctionLifter
 from . import harness, known, templates as T
 from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
-from .gen_forms import game_release
 from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
                       check_warnings, default_build_dir, hb, link_variants)
 from .known import FP_RANGE, M1, MEM, STATUS, Allow, Known, tols
@@ -60,7 +59,7 @@ def shld_test(allow: Allow | None) -> Test:
     """16-bit shld is not translated: the lifted code traps."""
     t = Test(T.t_plain(["shld ax, bx, 3"]), "self", "status", f"shld r16 {'with' if allow else 'without'} a trap "
              "allowed", StateGen(), nstates=4)
-    t.known = Known("", "", allow, 0, 0) if allow else None
+    t.known = Known("", "", allow, 0) if allow else None
     return t
 
 
@@ -75,7 +74,7 @@ def x87_fixed(rc: int, values: list[float]):
 
 def x87_test(code: list[str], desc: str, rc: int, values: list[float], allow: Allow | None) -> Test:
     t = Test(T.t_plain(code), "self", "x87", desc, StateGen(x87=x87_fixed(rc, values)), opts=OPT_X87, nstates=4)
-    t.known = Known("", "", allow, 0, 0) if allow else None
+    t.known = Known("", "", allow, 0) if allow else None
     return t
 
 
@@ -109,8 +108,8 @@ def endless(entry: int) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m recomp.tests.selfcheck", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam")),
-                    help="Civ3 Complete install, Steam or GOG (contains Conquests/), whose overrides are checked")
+    ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_gog")),
+                    help="Civ3 Complete install (contains Conquests/), whose overrides are checked")
     ap.add_argument("-j", "--jobs", type=int, default=len(os.sched_getaffinity(0)))
     args = ap.parse_args(argv)
     store = ["mov dword ptr [ebx], eax"]
@@ -194,11 +193,8 @@ def main(argv=None) -> int:
     for k, t in enumerate(tests):
         t.tid = k
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
-    # A build directory per release, as the tester's, so that both
-    # releases' self-checks can run at once.
     game = args.game
-    release = game_release(game) if os.path.isdir(os.path.join(game, "Conquests")) else "none"
-    b = Build(ROOT, default_build_dir(ROOT, f"difftest-selfcheck-{release}"), args.jobs)
+    b = Build(ROOT, default_build_dir(ROOT, "difftest-selfcheck"), args.jobs)
     code_bin = b.assemble(snippets)
     funcs = b.lift(code_bin, snippets)
     for t in tests:
@@ -236,7 +232,7 @@ def check_lift_warnings(b: Build) -> int:
     indirect call are a recompiler error."""
     cases = [
         ("flags read after div", T.t_setcc(["div ebx"], {"cf", "pf", "zf", "sf", "of"})[0], None, True),
-        ("shld r16, its trap allowed", T.t_plain(["shld ax, bx, 3"]), Known("", "", Allow(STATUS), 0, 0), True),
+        ("shld r16, its trap allowed", T.t_plain(["shld ax, bx, 3"]), Known("", "", Allow(STATUS), 0), True),
         ("shld r16, no allowance", T.t_plain(["shld ax, bx, 3"]), None, False),
     ]
     bad = 0
@@ -400,9 +396,8 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"""
 
 def planted_source(path: str, *changes: tuple[str, str, int]) -> str:
     """The source file at `path` (from civ3/) with a bug planted: each `old`
-    text changed to `new` in all of its `count` places (both releases' code
-    where it is theirs), so that the bug is the planted function's only
-    difference."""
+    text changed to `new` in all of its `count` places, so that the bug is
+    the planted function's only difference."""
     full = os.path.join(ROOT, "civ3", path)
     with open(full) as f:
         src = f.read()
@@ -797,32 +792,23 @@ CIV3_CDECL(is_single_player) {
 	civ3::call(c, civ3_is_multiplayer, {});
 	return s != 4 && s != 5 && s != 2;
 }"""),
-    # The heap's (the heap test), each in Steam's code and in GOG's where
-    # both have the function.
+    # The heap's (the heap test).
     ("_nh_malloc", "gives up after the new handler freed something", planted_heap(
         ("if (!A(1) || !civ3::call(c, civ3__callnewh, {size})) return 0;",
          "if (!A(1) || (civ3::call(c, civ3__callnewh, {size}), true)) return 0;", 1))),
     ("operator_new", "asks for no new handler", planted_heap(
         ("civ3__nh_malloc, {size, 1}", "civ3__nh_malloc, {size, 0}", 1))),
-    ("free", "never merges with a free block before it, or (GOG's) frees nothing", planted_heap(
-        ("const uint32_t prev_used = prev_size & 1;", "const uint32_t prev_used = 1;", 1),
+    ("free", "frees nothing", planted_heap(
         ("c.eax = block.addr ? civ3::call_import", "c.eax = !block.addr ? civ3::call_import", 1))),
-    ("realloc", "grows into a block in use, or (GOG's) leaves the size unrounded", planted_heap(
-        ("if (next_size & 1) return 0;", "if (next_size & 2) return 0;", 1),
+    ("realloc", "leaves the size unrounded", planted_heap(
         ("r = civ3::call_import(c, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size}",
          "r = civ3::call_import(c, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, A(1)}", 1))),
     ("calloc", "asks for memory that is not zeroed", planted_heap(
-        ("heap_zero_memory, size}", "0, size}", 2), ("{block, 0, product}", "{block, 0, product - 1}", 1))),
+        ("heap_zero_memory, size}", "0, size}", 1))),
     ("_msize", "passes HeapSize a flag", planted_heap(
-        ("HeapSize, {rd(c, g::_crtheap), 0, block}", "HeapSize, {rd(c, g::_crtheap), 1, block}", 1),
         ("{rd(c, g::_crtheap), 0, A(0)}", "{rd(c, g::_crtheap), 1, A(0)}", 1))),
-    ("_heap_init", "destroys another heap, or (GOG's) keeps another choice", planted_heap(
-        ("HeapDestroy, {rd(c, g::_crtheap)}", "HeapDestroy, {0}", 1),
+    ("_heap_init", "keeps another choice", planted_heap(
         ("wr(c, g::__active_heap, chosen);", "wr(c, g::__active_heap, 3);", 1))),
-    ("__sbh_alloc_block", "rounds a size of 16n + 9 one block up", planted_heap(
-        ("const uint32_t size = (A(0) + 0x17) & ~0xfu;", "const uint32_t size = (A(0) + 0x18) & ~0xfu;", 1))),
-    ("__sbh_free_block", "forgets which group it defers", planted_heap(
-        ("wr(c, g::__sbh_indGroupDefer, index);", "", 1))),
     # The test-only ones (tests/overrides), which the call log catches.
     ("virtual_c8_is_10", "calls the method twice", """CIV3_CDECL(virtual_c8_is_10) {
 	const uint32_t r = civ3::call_virtual(c, c.ecx, 0xC8);
@@ -981,26 +967,22 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("explode", "saves ebp where waste_bits saves edi", planted_dcl(
         ("\tc.esi = rd32(c, e + 4);\n\tpush(c, c.edi);\n\tc.ebx = rd32(c, e + 8);",
          "\tc.esi = rd32(c, e + 4);\n\tpush(c, c.ebp);\n\tc.ebx = rd32(c, e + 8);", 1))),
-    # The FLC decoder's (the flc test, with the edge cases only), each in
-    # Steam's code and in GOG's.
+    # The FLC decoder's (the flc test, with the edge cases only).
     ("flc_delta_flc", "fills 128 words for a count of -128", planted_flc(
-        ("k < static_cast<int8_t>(-count);", "k < -count;", 2))),
+        ("k < static_cast<int8_t>(-count);", "k < -count;", 1))),
     ("flc_decode_frame", "counts every direction below, not the mask's", planted_flc(
         ("if (mask & 1u << (i & 31)) ++below;", "++below;", 1))),
     ("flc_decode_frame", "decodes a direction's first frame into its own sprite, not the target's", planted_flc(
         ("[static_cast<uint32_t>(direction)].get());\n\t\tcall_method(c, civ3_flc_chunk, flc.addr, "
          "{player.chunk().get(), player.addr, target});",
          "[static_cast<uint32_t>(direction)].get());\n\t\tcall_method(c, civ3_flc_chunk, flc.addr, "
-         "{player.chunk().get(), player.addr, 0});", 2))),
+         "{player.chunk().get(), player.addr, 0});", 1))),
     # The text reader's, the search path's and the mapped file's (the text
-    # test, with its edge cases only), each in Steam's code and in GOG's.
+    # test, with its edge cases only).
     ("text_reader_open", "does not go round from the start", planted_files(
-        ("\t\t\tciv3::direct_at<crt::rewind>(c, depth, stream());\n", "", 1),
         ("\t\t\tciv3::direct_at<civ3::crt::rewind>(c, depth, stream());\n", "", 1))),
     ("text_reader_open", "compares keys with their case", planted_files(
         ("#include \"civ3/override.h\"\n", "#include \"civ3/override.h\"\nCIV3_HAND_WRITTEN(strcmp);\n", 1),
-        ("strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, self.line().get()))",
-         "civ3::call_at(c, depth, civ3_strcmp, {key_buffer, self.line().get()})", 1),
         ("strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, reader.line().get()))",
          "civ3::call_at(c, depth, civ3_strcmp, {key_buffer, reader.line().get()})", 1))),
     ("text_reader_read_line", "keeps the white space around a line", planted_files(
@@ -1008,10 +990,9 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("string_trim_end", "stops at the string's start", planted_files(
         ("while (space(c, p)) wr8", "while (p >= s && space(c, p)) wr8", 1))),
     ("search_path_find", "never looks in the last folder", planted_files(
-        ("search_try(c, civ3::globals::search_path_last, name)", "false", 1),
         ("found_in(civ3::globals::search_path_last)", "false", 1))),
     ("mapped_file_open", "keeps the size less one", planted_files(
-        ("file.file_size() = mapped_file_size(c, file);", "file.file_size() = mapped_file_size(c, file) - 1;", 1))),
+        ("static_cast<uint32_t>(p.offset) : 0xffffffff;", "static_cast<uint32_t>(p.offset) - 1 : 0xffffffff;", 1))),
     ("mapped_file_create", "makes the file without emptying it", planted_files(
         ("file::Disposition::create_always", "file::Disposition::open_always", 1))),
     ("mapped_file_close", "leaves the file open", planted_files(
@@ -1232,20 +1213,17 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "flavor.cpp"), ("v.first() && count < size", "v.first() && count + 1 < size", 1))),
     ("biq_civilization_write", "writes the scientific leaders before the diplomacy text", planted_source(
         os.path.join("game", "biq", "civilization.cpp"), ("r.format(), r.diplomacy_text());\n\twrite_list(w, c, r.addr, scientific_leaders);", "r.format());\n\twrite_list(w, c, r.addr, scientific_leaders);\n\tw.fields(r.diplomacy_text());", 1))),
-    # The PCX decoders' (the pcx test, with the edge cases and the lines),
-    # each in Steam's code and in GOG's.
+    # The PCX decoders' (the pcx test, with the edge cases and the lines).
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(
         ("count = b & PcxHeader::run_count;", "count = (b & PcxHeader::run_count) + 1;", 1))),
     ("pcx_decode8", "loads a negative palette entry at its low byte", planted_pcx(
         ("if (sgn(k) < 0) k = ((k - 1) | 0xFFFFFF00u) + 1;", "k &= 0xFF;", 1))),
     ("dotted_hline16", "converts through the other format's table", planted_pcx(
-        ("rgb565 ? civ3_palette_lut565 : civ3_palette_lut555", "rgb565 ? civ3_palette_lut555 : civ3_palette_lut565", 1),
         ("rgb565 ? jgl_palette::lut565 : jgl_palette::lut555);\n\t\t\t\tcolour",
          "rgb565 ? jgl_palette::lut555 : jgl_palette::lut565);\n\t\t\t\tcolour", 1))),
     # The engine surface's (the pcx test, with the surface's and the reader's
-    # cases), each in Steam's code and in GOG's.
+    # cases).
     ("surface_release", "leaves the links' names it frees in the surface", planted_surface(
-        ("civ3_heap_free, {block});\n\t\t\ts.link_names()[i] = 0;\n", "civ3_heap_free, {block});\n", 1),
         ("civ3::direct<civ3::crt::free>(c, block);\n\t\t\ts.link_names()[i] = 0;\n",
          "civ3::direct<civ3::crt::free>(c, block);\n", 1))),
     ("surface_init", "keeps the surface's jgl flags when given others", planted_surface(
@@ -1253,8 +1231,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("pcx_read", "adds the extension to a name with a dot", planted_surface(
         ("if (rd8(c, p) == '.') return true;", "if (rd8(c, p) == '.') return false;", 1))),
     ("pcx_read", "gives the jgl surface the list's palette without a palette mode", planted_surface(
-        ("} else if (flags & Surface::from_list) {", "} else {", 2),
-        ("!decoded && flags & (Surface::own_palette_mode | Surface::from_list)", "!decoded", 2))),
+        ("} else if (flags & Surface::from_list) {", "} else {", 1),
+        ("!decoded && flags & (Surface::own_palette_mode | Surface::from_list)", "!decoded", 1))),
     ("memmove", "copies forwards over a destination above its source", planted_crt(
         "string.cpp", ("CIV3_CDECL(memmove) { return move(c); }", """CIV3_CDECL(memmove) {
 	for (uint32_t k = 0; k < A(2); ++k) wr8(c, A(0) + k, rd8(c, A(1) + k));
@@ -1351,18 +1329,8 @@ def check_override_bugs(b: Build, game: str) -> int:
     the machine's slots (slots.py) bound them all."""
     if not os.path.isdir(os.path.join(game, "Conquests")):
         return report(False, "overrides suite with planted bugs", f"no game install at {game} (--game)")
-    b.release = game_release(game)
-    # A function that the release lacks (its compiler inlined it, or the
-    # function is Steam's sin) has no tests there to fail.
-    from .gen_overrides import TEST_TOML, TOML
-    from .. import overrides as overrides_toml
-    has = {ov.name for path in (TOML, TEST_TOML) for ov in overrides_toml.load(path, b.release).values()}
     # (name, what, code, whether it fails)
-    planted_bugs = [(*p, True) for p in PLANTED_OVERRIDES if p[0] in has] + \
-        [(*p, False) for p in HARMLESS_OVERRIDES if p[0] in has]
-    for name, bug, _ in PLANTED_OVERRIDES + HARMLESS_OVERRIDES:
-        if name not in has:
-            report(True, f"overrides suite, {name} {bug}", f"skipped: the {b.release} release has no {name}")
+    planted_bugs = [(*p, True) for p in PLANTED_OVERRIDES] + [(*p, False) for p in HARMLESS_OVERRIDES]
 
     rounds: list[list[tuple[str, str, str, bool]]] = []
 
@@ -1384,7 +1352,7 @@ def check_override_bugs(b: Build, game: str) -> int:
     # The rounds whose tests take longest first, by the tests' kept times
     # (Build.load_timings), so that no long one starts last.
     times = b.load_timings()
-    heap = heap_functions(b.release)
+    heap = heap_functions()
 
     def cost(r: list[tuple[str, str, str, bool]]) -> float:
         groups = {group_of(name, heap) for name, *_ in r}
@@ -1399,7 +1367,7 @@ def check_override_bugs(b: Build, game: str) -> int:
         dirs.put(w)
     results: dict[int, list[tuple[bool, str, str]]] = {}
     with ProcessPoolExecutor(workers, mp_context=ctx, initializer=_override_worker,
-                             initargs=(dirs, b.jobs, b.release, game, names)) as ex:
+                             initargs=(dirs, b.jobs, game, names)) as ex:
         futures = [ex.submit(_override_round, k, rounds[k]) for k in order]
         for f in futures:
             k, out = f.result()
@@ -1411,10 +1379,10 @@ def check_override_bugs(b: Build, game: str) -> int:
 OVERRIDE_WORKERS = 8
 
 
-def heap_functions(release: str) -> set[str]:
+def heap_functions() -> set[str]:
     from .gen_overrides import TOML
     from .. import overrides as overrides_toml
-    return {ov.name for ov in overrides_toml.load(TOML, release).values() if ov.test == "heap"}
+    return {ov.name for ov in overrides_toml.load(TOML).values() if ov.test == "heap"}
 
 
 def group_of(name: str, heap: set[str]) -> str:
@@ -1434,13 +1402,12 @@ def group_of(name: str, heap: set[str]) -> str:
 _WORKER: dict = {}
 
 
-def _override_worker(dirs, jobs: int, release: str, game: str, names: list[str]):
+def _override_worker(dirs, jobs: int, game: str, names: list[str]):
     """Sets up a worker of check_override_bugs: a build of its own (the
     first free of the worker builds, which later self-checks find warm) and
     the planted functions' tests."""
     from .gen_overrides import copy_entries, generate, image_data, resolve
-    b = Build(ROOT, default_build_dir(ROOT, f"difftest-selfcheck-{release}-{dirs.get()}"), jobs)
-    b.release = release
+    b = Build(ROOT, default_build_dir(ROOT, f"difftest-selfcheck-{dirs.get()}"), jobs)
     b.image = image_data(game)
     all_tests, hand_written, named, header, _ = generate(game, random.Random(1), names=names, data_dir=b.dir)
     # One build of every planted function's tests, which each round links
@@ -1451,8 +1418,9 @@ def _override_worker(dirs, jobs: int, release: str, game: str, names: list[str])
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     code_bin = b.assemble(snippets)
     funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
-    _WORKER.update(b=b, tests=tests, code_bin=code_bin, funcs=funcs, header=copy_entries(header, snippets),
-                   heap=heap_functions(release))
+    names_header, names_source = copy_entries(header, snippets)
+    _WORKER.update(b=b, tests=tests, code_bin=code_bin, funcs=funcs, header=names_header, source=names_source,
+                   heap=heap_functions())
 
 
 def _override_round(k: int, planted: list[tuple[str, str, str, bool]]) -> tuple[int, list]:
@@ -1471,9 +1439,10 @@ def _override_round(k: int, planted: list[tuple[str, str, str, bool]]) -> tuple[
     tests = link_variants([t for t in _WORKER["tests"] if t.group in groups])
     for j, t in enumerate(tests):
         t.tid = j
-        # The differences the originals show too are no bug (sin's).
-        t.known = known.match(t.group, t.desc, b.release)
-    exe = b.compile(_WORKER["code_bin"], _WORKER["funcs"], planted=[src], names_header=_WORKER["header"])
+        # The differences the originals show too are no bug.
+        t.known = known.match(t.group, t.desc)
+    exe = b.compile(_WORKER["code_bin"], _WORKER["funcs"], planted=[src], names_header=_WORKER["header"],
+                    names_source=_WORKER["source"])
     res = parse(b.run(exe, tests, 4, 1))[3]
     out = []
     for name, bug, _, fails in planted:

@@ -1,7 +1,6 @@
 // The zone of control (C3X's Fighter_apply_zone_of_control,
 // docs/re/combat.md, "Zones of control"): the free attack on a unit that
-// moves past enemy units. The code is the same in both releases but for the
-// frame of its walk of a tile's units. The original asks some read-only
+// moves past enemy units. The original asks some read-only
 // queries twice over (a candidate's attack strength, the unit's defence,
 // the neighbour's tile); they are asked once.
 
@@ -52,7 +51,7 @@ constexpr uint32_t unseen_wait = 500;
 constexpr int32_t neighbours = 8;
 
 // The walk of a tile's units keeps its next slot in the frame, 0x2c below
-// the entry esp (0x30 in GOG's), and neighbor_offset's dx and dy at 0x14
+// the entry esp (0x30 in the original's), and neighbor_offset's dx and dy at 0x14
 // and 0x10; the calls go below them all.
 constexpr uint32_t next_at = 0x2c, dx_at = 0x14, dy_at = 0x10, depth = next_at;
 

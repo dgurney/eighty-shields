@@ -60,7 +60,7 @@ struct Animator : View<Animator, AnimatorLayout> {
 
 namespace ui {
 
-// A frame of the animator (0x004f7be0 / 0x004eec40, C3X's Animator_update):
+// A frame of the animator (0x004eec40, C3X's Animator_update):
 // nothing while nothing runs; else the time since the last frame, the map
 // drawn anew where it moved or was asked to be, the cursor's state, the
 // spent timers dropped, each animation stepped and drawn where its tile

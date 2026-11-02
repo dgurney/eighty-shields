@@ -1,6 +1,6 @@
 // The battle (C3X's Fighter, docs/re/combat.md): a static object of 0x24
-// bytes without a vtable (Steam 0x009e9b48, GOG 0x009c7348), just before
-// the map. Fighter_begin (Steam 0x004ab470) sets it up for a battle: the
+// bytes without a vtable (0x009c7348), just before the map. Fighter_begin
+// (0x004a47c0) sets it up for a battle: the
 // attacker, the direction of its attack and the opposite one, the two
 // units' places, and the defender it chooses for the tile. Its methods
 // include the choice of the defender of a tile, which the AI's evaluation

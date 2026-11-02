@@ -3,16 +3,15 @@
 // its units, cities and colonies removed, its relations with every other
 // player started anew, and where it is in the game its arrays allocated,
 // its techs given and its first units placed at its start location. The
-// code is the same in both releases but for the compilers' arrangement of
-// it: GOG's frame is larger, and it calls the arrays' clear a second time
-// without setting ecx again, which the first call leaves as it was.
+// original calls the arrays' clear a second time without setting ecx again,
+// which the first call leaves as it was.
 //
 // The treasury's split draws on timeGetTime, as every change of it does
 // (players::split_treasury). The original reads its LEAD record, the
 // scenario's arrays and its own fields again after each call, and so does
 // this. The start units' count and type are read inline where the original
-// calls the LEAD record's two accessors (0x005f42e0 and 0x005f42f0 /
-// 0x005e4a80 and 0x005e4a90), which only read them.
+// calls the LEAD record's two accessors (0x005e4a80 and
+// 0x005e4a90), which only read them.
 
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/game_rules.h"
@@ -204,7 +203,7 @@ void reset_relations(Cpu& c, Player p, int32_t k) {
 	civ3::direct<civ3::triple_list::clear>(c, p.lists_1ed0()[q]);
 	p.unknown_11e4()[q] = 0;
 	if (p.id() != 0 && k != 0 && k != p.id()) {
-		// The header that 0x0050ab00 / 0x00500ec0 appends (a deal ending
+		// The header that 0x00500ec0 appends (a deal ending
 		// deal_header_turns from now), as diplomacy's deals have it, counting
 		// its one item.
 		civ3::direct<civ3::triple_list::append>(c, p.lists()[q], deal_header_kind, 0,

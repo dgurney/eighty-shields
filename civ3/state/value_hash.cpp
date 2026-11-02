@@ -28,26 +28,24 @@
 // - the trade network's second pair of arrays, which each search without
 //   flag 1 clears before it uses them (civ3/include/civ3/game/trade_net.h),
 //   and its per-tile array, the counts of a unit's visits to each tile as
-//   it moves, which catch a go-to that loops: the go-to (Steam 0x00464110)
-//   clears it first, and the unit's turn (0x00469965) does when it starts a
+//   it moves, which catch a go-to that loops: the go-to (0x00461c90)
+//   clears it first, and the unit's turn does when it starts a
 //   move afresh, but until the first move it holds the heap's bytes, with
 //   nothing that tells when it was cleared;
 // - the scenario's bytes from 0x743 to 0x847, a buffer of the paths of the
 //   art and sounds the game opens;
-// - the object at the scenario's 0x3e40 (Steam 0x009e9b48), the combat
-//   odds' (Steam 0x004adf40): each computation writes the units and tiles
+// - the object at the scenario's 0x3e40 (0x009c7348), the combat
+//   odds' (0x004a7280): each computation writes the units and tiles
 //   in it before it reads them;
-// - the map's object at 0x234 (Steam 0x004ca200), its renderer, with the
+// - the map's object at 0x234, its renderer, with the
 //   terrain's sprites and the city the city screen shows (at 0x40c8 of the
 //   map);
-// - the statics from Steam 0x009d4a58 to 0x009dc100 and 0x00b4eb00 to
-//   0x00b50000, the interface's forms with their timers, controls and
-//   surfaces, and 0x009d4a58, the advisor's mood that script.txt's text
-//   picks; 0x00ccd414 to 0x00ccdbf0, the engine's (its list of 0x00ccd5c4,
-//   palettes, temp_str); 0x00ce54c8 to 0x00ce6218, the interface's message
-//   pump; 0x00ceea30, the path that the file search (0x006521a0) builds;
-//   0x00cf1b14, the C runtime's count of streams; and after the replay log,
-//   from 0x00caadf0, the replay screen's.
+// - the statics of the interface's forms with their timers, controls and
+//   surfaces, and the advisor's mood that script.txt's text picks
+//   (0x009b22b0); the engine's (its lists, palettes, temp_str); the
+//   interface's message pump; the path that the file search (0x0062e6f0)
+//   builds; the C runtime's count of streams; and after the replay log,
+//   the replay screen's.
 //
 // With a dump file, each value is written there with its path, so that two
 // runs' dumps can be diffed. In a stack audit build with the heap audit on,

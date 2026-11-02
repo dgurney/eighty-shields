@@ -28,14 +28,14 @@
 // NUL in its buffer goes on into the next, so a title of 0x40 bytes or more
 // gives the path's copy, and the scenario's name, the bytes after it, and a
 // long description the temporary file its name, which is then left behind.
-// It calls decompress, the loader and itself from where the original does,
-// which differs by the releases' frames: explode leaves the address of
+// It calls decompress, the loader and itself from where the original does:
+// explode leaves the address of
 // decompress's streams in its freed work buffer, whose bytes the heap keeps
 // (docs/re/heap.md), as in save.cpp, and the loader's locals hold what was
 // there before them.
 //
 // The original's debug output of the loader and the sequence is to the empty
-// function (0x00403a40, a release build's logger), which is not called.
+// logger (0x005f9920), which is not called.
 
 #include "civ3/game/biq/scenario_file.h"
 
@@ -185,8 +185,8 @@ enum Load : int32_t { loaded = 0, truncated = 2, too_large = 3, bad_magic = 4, c
 // The largest file the loader takes, as ftell gives its size.
 constexpr uint32_t largest_file = 0xfffffffd;
 
-// The locals that fread reads into, where the original's frame has them in
-// both releases: the magic and each section's tag, and the count and the
+// The locals that fread reads into, where the original's frame has them:
+// the magic and each section's tag, and the count and the
 // record's length of a section that is skipped; the float of the version
 // that GAME's reader gets. The calls go below them.
 constexpr uint32_t tag_at = 0xb0, skip_count_at = 0xa0, skip_length_at = 0x98, version_at = 0xac;
@@ -481,13 +481,13 @@ namespace {
 constexpr int32_t no_default_rules = 5;
 
 // Its locals whose addresses go to callees, where the original's frame has
-// them in both releases: the sum that conquests.mb holds, the mask of the
+// them: the sum that conquests.mb holds, the mask of the
 // default rules' load, and the temporary file; the calls go below them.
 constexpr uint32_t expected_sum_at = 0x8f0, default_mask_at = 0x8e8, temp_at = 0x40c;
 constexpr uint32_t sequence_depth = 0x8f0;
-// Where it calls decompress, the loader and itself from, as the originals
-// do: the releases' frames differ by a dword.
-constexpr uint32_t load_at = civ3::off(0x900, 0x904);
+// Where it calls decompress, the loader and itself from, as the original
+// does.
+constexpr uint32_t load_at = 0x904;
 // The mask's words.
 constexpr uint32_t mask_words = 5;
 
@@ -504,14 +504,14 @@ constexpr uint32_t idc_wait = 0x7f02;
 constexpr uint32_t none = 0xffffffff;
 
 // The file the default rules are taken from: the scenario's rules_file, or
-// that of its rules_kind (0x005a9190 with its argument set).
+// that of its rules_kind (0x0059b650 with its argument set).
 uint32_t default_rules(const Scenario& s) {
 	if (s.rules_file().bytes()[0]) return s.rules_file().addr;
 	return s.rules_kind() == 2 ? civ3::globals::str_civ3f_bix : civ3::globals::str_conquests_biq;
 }
 
 // Whether the default rules that the scenario has are those it loaded last
-// (0x005a91c0).
+// (0x0059b680).
 bool default_rules_loaded(const Scenario& s) {
 	return s.loaded() && s.rules_kind() && s.default_rules_kind() == s.rules_kind();
 }

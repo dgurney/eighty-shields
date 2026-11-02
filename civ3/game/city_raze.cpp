@@ -2,15 +2,14 @@
 // docs/re/cities.md, "Razing and losses"): a city razed (C3X's City_raze),
 // its ships and aircraft lost with it, the trade network's routes through it
 // recomputed, its citizens taken (C3X's City_remove_population) and a
-// building sold (C3X's City_sell_improvement). The code is the same in both
-// releases but for the order of a few reads and where the frames keep their
-// locals, which nothing reads after.
+// building sold (C3X's City_sell_improvement).
 //
 // The original reads the players' fields through the players_ globals of
 // the first player's where it indexes them by a player, and through a
 // player's address where it has one; the hand-written code does the same,
 // as the tester keeps the two apart. The offsets of neighbor_offset stay
-// where Steam's frames have them, and the calls are below them, as are the
+// in frames of their own, which nothing reads after, and the calls are
+// below them, as are the
 // order's type and id that the sale asks of the city.
 
 #include "civ3/game/biq/building.h"

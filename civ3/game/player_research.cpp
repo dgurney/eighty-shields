@@ -1,8 +1,7 @@
 // A player's research (civ3/include/civ3/game/player.h, docs/re/players.md,
 // "Research"): the science of its cities, a tech's cost and the turns to
 // it, whether it may research a tech, the research of a turn and the Great
-// Library's techs. The code is the same in both releases but for the
-// compilers' arrangement of blocks and registers.
+// Library's techs.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -213,7 +212,7 @@ void append(Cpu& c, uint32_t from) {
 
 namespace civ3::players {
 
-// GOG's leaves the player in ecx, which a caller reads.
+// The original leaves the player in ecx, which a caller reads.
 int32_t cities_science(rc::Cpu& c, Player p) {
 	int32_t sum = 0;
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i)
@@ -388,10 +387,9 @@ void update_great_library(rc::Cpu& c, Player p) {
 
 // The objects of its frame whose addresses it passes, below the entry esp:
 // a popup's (constructed by research_popup_construct), a picture popup's
-// (popup_13a8's) and the list of techs, in the same places in both
-// releases. The calls are below them, at the depth of Steam's (GOG's frame
-// is 4 bytes larger), and a person's popup is built with a register saved 4
-// bytes further down.
+// (popup_13a8's) and the list of techs, at the original's places. The calls
+// are below them, below a frame 4 bytes smaller than the original's, and a
+// person's popup is built with a register saved 4 bytes further down.
 constexpr uint32_t frame_depth = 0x5718, popup_depth = frame_depth + 4;
 constexpr uint32_t research_popup_at = 0x567c, picture_at = 0x56f8, list_at = 0x34c8;
 // The list's selected item, and the turns' number as _itoa writes it.

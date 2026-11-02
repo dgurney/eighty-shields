@@ -2,9 +2,8 @@
 // text, each with an id, that the player picks one of, scrolled when they do
 // not all fit; the scenario list's box and the file browser's are ones. An
 // MSVC class with two virtual bases (C3X's Base_List_Box): the form it is
-// drawn in and its list's part, whose rows are a name list. Steam's getters
-// are functions of their own, which GOG's compiler inlines, so some are
-// Steam's alone.
+// drawn in and its list's part, whose rows are a name list. The compiler
+// inlines its getters.
 #pragma once
 
 #include "civ3/native.h"
@@ -87,7 +86,7 @@ struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	int32_t step() const { return columns() > 1 ? column_rows() : 1; }
 };
 
-// The list box (constructor Steam 0x006345e0), 0x6d8 bytes with its
+// The list box (constructor 0x00615ce0), 0x6d8 bytes with its
 // virtual bases: the form at 0x64 and the list's part at 0x5dc, which its
 // vbtable's second and third entries place from the vbptr. Its own fields
 // are its look and the rows it shows.
@@ -171,33 +170,33 @@ private:
 
 namespace ui {
 
-// A row of `text` and `id` added (0x00638bf0 / 0x00618a10): its height the
+// A row of `text` and `id` added (0x00618a10): its height the
 // lines its text wraps to in the box's width, but 1 for a `single` one (a
 // byte's worth) and where nothing is left of the width, added to the
 // box's lines either way. The rows' add's result, or 3 without a text.
 int32_t list_box_add(rc::Cpu& c, ListBox self, gaddr<const char> text, int32_t id, uint32_t single);
 
-// The row whose text is `text` but for its case (0x00638af0 / 0x006188c0),
+// The row whose text is `text` but for its case (0x006188c0),
 // or -1 (also for no text or no rows); the rows' cursor back where it was.
 int32_t list_box_find(rc::Cpu& c, ListBox self, gaddr<const char> text);
 
-// The box emptied (0x006348a0 / 0x00615e80): the cursor's refresh, the
+// The box emptied (0x00615e80): the cursor's refresh, the
 // list's part reset and the box's fields from their defaults.
 void list_box_clear(rc::Cpu& c, ListBox self);
 
-// The row of `id` selected (0x006349d0 / 0x00615f20), or none where no row
+// The row of `id` selected (0x00615f20), or none where no row
 // has it, the parent told.
 void list_box_select(rc::Cpu& c, ListBox self, int32_t id);
 
-// Row `row` selected, or none for a negative one (0x00634a40 /
-// 0x00615fa0): unless it is selected already (and the box is not
+// Row `row` selected, or none for a negative one (0x00615fa0):
+// unless it is selected already (and the box is not
 // `selecting`), the box scrolled to show it, its callback called with its
 // id, the parent told where `notify` asks (its slots 0x104 with the id and
 // 0x100 with the id and list_box_notice, and slot 0x1c of what it holds at
 // 0x94), and the box redrawn.
 void list_box_select_row(rc::Cpu& c, ListBox self, int32_t row, int32_t notify);
 
-// The box drawn anew (0x00638d40 / 0x00618af0): where its rows no longer
+// The box drawn anew (0x00618af0): where its rows no longer
 // fit as they did, attached again (whose error it returns), its first row
 // selected (or none, where none was) and the input let go; otherwise the
 // selected row selected again. Then its scroll bars' ranges, its callback
@@ -205,28 +204,29 @@ void list_box_select_row(rc::Cpu& c, ListBox self, int32_t row, int32_t notify);
 int32_t list_box_refresh(rc::Cpu& c, ListBox self);
 
 // The box made in `parent` at (`x`, `y`) with `flags` (ListBox::Flag), a
-// method of the list's part (its slot 4; 0x00635a20 / 0x00616720): its
+// method of the list's part (its slot 4; 0x00616720): its
 // window's flags, the draw (whose result 7 asks for the box's own size, and
 // other errors end it), the window made, its scroll bars set up and
 // scrolled to show the selected row, and its surface's fonts and styles. 3
 // without a parent, else 0 or an error.
 int32_t list_box_attach(rc::Cpu& c, ListBoxBase self, uint32_t parent, int32_t x, int32_t y, uint32_t flags);
 
-// The attach at the list's place (Steam 0x00639620).
-int32_t list_box_set_up(rc::Cpu& c, ListBox self, uint32_t parent, uint32_t flags);
+// The attach at the list's place, inlined in the original: attach is called
+// from `depth` bytes below c.esp, below the caller's frame (civ3::call_at).
+int32_t list_box_set_up(rc::Cpu& c, ListBox self, uint32_t parent, uint32_t flags, uint32_t depth = 0);
 
-// The selected row (Steam 0x006395e0), and its id or that of row `row`
-// (0x006270a0 / 0x0060c900, 0x00627120 / 0x0060c9e0), 0 for no rows; the
+// The selected row, and its id or that of row `row`
+// (0x0060c900, 0x0060c9e0), 0 for no rows; the
 // rows' cursor on it.
 int32_t list_box_selected(rc::Cpu& c, ListBoxBase self);
 int32_t list_box_selected_id(rc::Cpu& c, ListBoxBase self);
 int32_t list_box_id_at(rc::Cpu& c, ListBoxBase self, int32_t row);
 
-// The name list's cursor on its next node, and that node's name (Steam
-// 0x006113c0), or none for no node.
+// The name list's cursor on its next node, and that node's name, or none
+// for no node.
 gaddr<char> name_list_next_name(rc::Cpu& c, NameList self);
 
-// The cursor on the node of `id` (Steam 0x004016c0): 1, or 0 with it past
+// The cursor on the node of `id`: 1, or 0 with it past
 // the last where none has it.
 int32_t name_list_find_id(rc::Cpu& c, NameList self, int32_t id);
 
@@ -240,9 +240,5 @@ CIV3_NATIVE(thiscall, civ3::ui::list_box_select, list_box_select);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_select_row, list_box_select_row);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_refresh, list_box_refresh);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_attach, list_box_attach);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_set_up, list_box_set_up);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_selected, list_box_selected);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_selected_id, list_box_selected_id);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_id_at, list_box_id_at);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_next_name, name_list_next_name);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_find_id, name_list_find_id);

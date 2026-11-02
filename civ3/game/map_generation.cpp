@@ -1,7 +1,6 @@
 // Map generation's first steps (docs/re/map.md, "Generation"): the world's
 // settings, the land and the water from noise maps, the continents kept
-// apart, the coasts and the landmasses, and the noise maps themselves. The
-// code is the same in both releases but for the compilers' arrangement of it.
+// apart, the coasts and the landmasses, and the noise maps themselves.
 //
 // Each step seeds a random generator of its own on the stack from the map's
 // seed (docs/re/rand.md, "The map generator's seeds"), and draws from it in
@@ -354,9 +353,8 @@ void finalize_settings(Cpu& c, Map map) {
 // of the largest and the third is no land or less than a quarter of the
 // largest; a pangaea's second is no land or less than an eighth of it.
 void make_land(Cpu& c, Map map) {
-	// The noise maps, the generator and the neighbours' offsets, at the
-	// original's places (the noise maps' and the generator's are the same in
-	// both releases), and the calls below them.
+	// The noise maps and the generator at the original's places, the
+	// neighbours' offsets in the frame, and the calls below them.
 	constexpr uint32_t depth = 0x62e4;
 	const NoiseMap land(c, c.esp - 0x62b8), seams(c, c.esp - 0x41d0), detail(c, c.esp - 0x20e8);
 	const Random rng(c, c.esp - 0x62e4);
@@ -523,7 +521,7 @@ void make_coasts(Cpu& c, Map map) {
 // in the list at the walk's start, and its count of tiles.
 void find_landmasses(Cpu& c, Map map) {
 	// The local landmass and the offsets of neighbor_offset are in the frame
-	// (at the same places in both releases), and the calls below them.
+	// (at the original's places), and the calls below them.
 	constexpr uint32_t depth = 0x3c;
 	const Continent local(c, c.esp - 0x34);
 	const uint32_t dx_at = c.esp - 0x3c, dy_at = c.esp - 0x38;

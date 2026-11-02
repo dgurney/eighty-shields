@@ -22,12 +22,12 @@
 // original's calls, one for one: a search of an existing file that is no
 // folder is left open, as the original leaves it.
 //
-// The locals whose addresses go to callees stay where Steam's frames have
-// them, with the calls below them: the popup, the name being checked, the
-// popups' script and the lists. The paths given to the platform, which
-// takes guest paths, are built below the frames. The code is the same in
-// both releases: GOG's compiler inlines the getters, the list box's clear and
-// set-up, the surface's lock and unlock and the control list's search.
+// The locals whose addresses go to callees stay in frames of their own, with
+// the calls below them: the popup, the name being checked, the popups'
+// script and the lists. The paths given to the platform, which takes guest
+// paths, are built below the frames. The compiler inlines the getters, the
+// list box's clear and set-up, the surface's lock and unlock and the control
+// list's search.
 
 #include "civ3/ui/file_browser.h"
 
@@ -109,17 +109,16 @@ file::Found find_in(Cpu& c, FileBrowser self, uint32_t at, std::string_view name
 	return file::find_first(c, at);
 }
 
-// The last '.' of the string at `s` but its first byte (Steam 0x0064fda0's
-// search back from the NUL), or 0.
+// The last '.' of the string at `s` but its first byte (a search back from
+// the NUL), or 0.
 uint32_t last_dot(const Cpu& c, uint32_t s) {
 	for (uint32_t p = s + static_cast<uint32_t>(std::strlen(ptr(c, s))); p != s; --p)
 		if (rd8(c, p) == '.') return p;
 	return 0;
 }
 
-// Whether a file of `name` is left out of the list (Steam 0x0064c900): where
-// the browser has extensions, one whose name has none of them after its
-// last '.'.
+// Whether a file of `name` is left out of the list: where the browser has
+// extensions, one whose name has none of them after its last '.'.
 bool hidden(const Cpu& c, FileBrowser self, const std::string& name) {
 	if (!self.extension_count()) return false;
 	const size_t dot = name.rfind('.');
@@ -161,7 +160,7 @@ gaddr<char> run(Cpu& c, FileBrowser self, FileBrowser::State state) {
 		if (f.error != file::Error::none) {
 			if (state == FileBrowser::saving) {
 				direct_at<text_field_set_text>(c, depth, field, gaddr<int8_t>(file));
-				direct_at<text_field_caret_to_end>(c, depth, field);
+				text_field_caret_to_end(c, field, depth);
 			}
 		} else {
 			put(c, found, f.entry.name);
@@ -235,9 +234,9 @@ int32_t file_browser_list(Cpu& c, FileBrowser self, gaddr<const char> to) {
 			put(c, found, e.name);
 			if (e.directory) {
 				if (e.name == "..") above = true;
-				else if (e.name != ".") direct_at<name_list_add_named>(c, depth, folders, gaddr<const char>(found), 0, 0, 0);
+				else if (e.name != ".") name_list_add_named(c, folders, gaddr<const char>(found), 0, 0, 0, depth);
 			} else if (!hidden(c, self, e.name)) {
-				direct_at<name_list_add_named>(c, depth, files, gaddr<const char>(found), 1, 0, 0);
+				name_list_add_named(c, files, gaddr<const char>(found), 1, 0, 0, depth);
 			}
 		} while (file::find_next(c, f.search, e) == file::Error::none);
 		file::find_close(c, f.search);
@@ -246,7 +245,7 @@ int32_t file_browser_list(Cpu& c, FileBrowser self, gaddr<const char> to) {
 	}
 
 	const Surface surface = box.window().surface();
-	direct_at<surface_set_markup>(c, depth, surface, 0);
+	surface_set_markup(c, surface, 0);
 	// Each list's rows, sorted without case, their ids the lists' (0 for a
 	// folder, 1 for a file, 2 for the folder above).
 	const auto add_rows = [&](NameList list) {
@@ -254,8 +253,8 @@ int32_t file_browser_list(Cpu& c, FileBrowser self, gaddr<const char> to) {
 		direct_at<name_list_seek>(c, depth, list, -1);
 		for (int32_t k = 0; k < list.count(); ++k) {
 			direct_at<name_list_next>(c, depth, list);
-			const int32_t id = direct_at<name_list_cursor_id>(c, depth, list);
-			const gaddr<char> name = direct_at<name_list_cursor_name>(c, depth, list);
+			const int32_t id = name_list_cursor_id(c, list);
+			const gaddr<char> name = name_list_cursor_name(c, list);
 			direct_at<list_box_add>(c, depth, box, gaddr<const char>(name.addr), id, 0);
 		}
 	};
@@ -274,7 +273,7 @@ int32_t file_browser_list(Cpu& c, FileBrowser self, gaddr<const char> to) {
 	const uint32_t jgl = surface.jgl_surface();
 	if (!jgl || !virtual_at(c, depth, jgl, jgl_surface::lock)) {
 		const uint32_t settings = rc::rd32(c.mem, globals::file_browser_settings);
-		error = direct_at<list_box_set_up>(c, depth, box, self.window(), settings ? settings : default_list_flags);
+		error = list_box_set_up(c, box, self.window(), settings ? settings : default_list_flags, depth);
 	} else {
 		virtual_at(c, depth, jgl, jgl_surface::unlock, {1});
 		error = direct_at<list_box_refresh>(c, depth, box);
@@ -301,7 +300,7 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 	const ListBox box = self.list();
 	const ListBoxBase base = box.base();
 	const TextField field = self.field();
-	const bool typed = direct_at<control_list_current>(c, depth, window.controls()) == field.addr;
+	const bool typed = control_list_current(c, window.controls()) == field.addr;
 
 	// The name: the text field's (trimmed), or the chosen row's, and what
 	// the row is (its id: 0 for a folder, 1 for a file, 2 for the folder
@@ -310,14 +309,14 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 	uint32_t name;
 	if (typed || self.state() != FileBrowser::saving || direct_at<list_box_selected_id>(c, depth, base) == 1) {
 		kind = 0;
-		name = direct_at<text_field_text>(c, depth, field).addr;
-		direct_at<text_field_caret_to_end>(c, depth, field);
+		name = text_field_text(c, field).addr;
+		text_field_caret_to_end(c, field, depth);
 		call_at(c, depth, civ3_string_trim, {name});
 	} else {
-		const int32_t row = direct_at<list_box_selected>(c, depth, base);
+		const int32_t row = list_box_selected(c, base);
 		kind = direct_at<list_box_selected_id>(c, depth, base);
 		direct_at<name_list_seek>(c, depth, base.rows(), row);
-		name = direct_at<name_list_cursor_name>(c, depth, base.rows()).addr;
+		name = name_list_cursor_name(c, base.rows()).addr;
 	}
 	if (!rd8(c, name)) {
 		say(globals::str_filewin_illegalchar, text_flags);
@@ -436,7 +435,7 @@ void file_browser_clicked(Cpu& c, FileBrowser self, int32_t id) {
 	case FileBrowser::ok:
 		// The focus taken back by the text field, where it lost it.
 		if (rc::rd32(c.mem, globals::focus_lost) == self.addr + FileBrowser::field_at)
-			direct<control_list_has>(c, Window(c, self.window()).controls(), self.addr + FileBrowser::field_at);
+			control_list_has(c, Window(c, self.window()).controls(), self.addr + FileBrowser::field_at);
 		direct<file_browser_accept>(c, self);
 		break;
 	case FileBrowser::up:

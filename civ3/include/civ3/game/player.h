@@ -2,7 +2,7 @@
 // community calls Leader. Not to be confused with the scenario's LEAD
 // records (biq::Leader, civ3/include/civ3/game/biq/leader.h), from which a
 // game's players are set up.
-// The layout is the same in both releases. The constructor and the saved
+// The constructor and the saved
 // record's write, read and size are in civ3/game/player.cpp.
 #pragma once
 
@@ -420,12 +420,12 @@ struct Player : View<Player, PlayerLayout> {
 	// The relations' fields toward another player (docs/re/diplomacy.md, "The
 	// relations"), named where what writes them says what they count.
 	enum Relation : uint32_t {
-		deals_broken = 1,    // deals with it broken (0x0050a440, 0x0050d6b0) [guess]
+		deals_broken = 1,    // deals with it broken (0x00500830, 0x00503a10) [guess]
 		sneak_attacks = 3,   // wars it declared with units in the other's territory (Leader_declare_war) [guess]
 		aggression = 13,     // attacks and captures by it (player_count_aggression), halved at peace
 		aggression_now = 14, // the same this turn: cleared at peace and at each turn's start
 		units_lost = 17,     // units of this race lost to it (unit_despawn) [guess]
-		threats = 18,        // the AI's threats over its units in this territory (0x00439f00)
+		threats = 18,        // the AI's threats over its units in this territory (0x00438370)
 	};
 
 	// Bits of `contact`.

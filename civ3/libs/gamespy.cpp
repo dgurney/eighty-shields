@@ -1,15 +1,14 @@
-// The GameSpy SDK, statically linked into both releases, which is dropped
+// The GameSpy SDK, statically linked into the exe, which is dropped
 // rather than rewritten (tools/recomp/libraries.py, docs/re/multiplayer.md):
 // GameSpy's servers are gone, and LAN games are DirectPlay's. These are the
 // entries that game code reaches; the others are behind a peer that never
 // connects, and trap (tools/recomp/data/areas.toml).
 //
-// Steam's exe has only the query reporting of its staging screen: qr_init
-// succeeds wherever a UDP socket binds, as the master server's name lookup
-// ignores failure, so it succeeds here with a reporter that nobody queries.
-// Its peer object is never created, so its peer functions are never reached.
+// The staging screen's query reporting, qr_init, succeeds wherever a UDP
+// socket binds, as the master server's name lookup ignores failure, so it
+// succeeds here with a reporter that nobody queries.
 //
-// GOG's lobby connects to GameSpy on entry, Internet or LAN: peerInitialize
+// The lobby connects to GameSpy on entry, Internet or LAN: peerInitialize
 // and peerSetTitle succeed without a network, peerConnect fails at the
 // chat server's name lookup and reports it on the next peerThink, which the
 // "connecting" popup calls; the lobby then shows GAMESPY_WIN_FAILED and

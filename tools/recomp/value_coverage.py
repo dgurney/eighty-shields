@@ -2,8 +2,8 @@
 "Testing aids"): the guest memory that changes between a session's hashes
 but that the value hash's walk never reads.
 
-    cd tools && .venv/bin/python -m recomp value-coverage --release ../game_steam/Conquests/Civ3Conquests.exe <dir> \\
-        [--release <exe> <dir>]... [--json out.json] [--top 40]
+    cd tools && .venv/bin/python -m recomp value-coverage ../game_gog/Conquests/Civ3Conquests.exe <dir> \\
+        [--json out.json] [--top 40]
 
 <dir> is golden.sh's VALUE_COVERAGE_DIR from a stack audit build with the
 heap audit on (HEAP_AUDIT_DIR), a directory per session with each hash's
@@ -36,7 +36,7 @@ from . import overrides
 from .audit import ROOT, Names
 from .cfg import Program, RecompileError
 from .pe import Image
-from .variants import metadata_for
+from .metadata import metadata_for
 
 PAGE = 0x1000
 
@@ -165,17 +165,16 @@ def changed_runs(old: bytes | None, new: bytes, base: int) -> list[tuple[int, in
     return runs
 
 
-def release_report(exe: str, root: str) -> dict:
+def report(exe: str, root: str) -> dict:
     img = Image.load(exe)
     progs = []
     for path in (exe, os.path.join(os.path.dirname(exe), "jgl.dll")):
         im = Image.load(path)
-        prog = Program(im, metadata_for(im)[1])
+        prog = Program(im, metadata_for(im))
         prog.discover()
         progs.append(prog)
-    release = metadata_for(img)[0]
-    names = Names(progs, release)
-    g = overrides.names(os.path.join(ROOT, "civ3", "overrides.toml"), release, img)
+    names = Names(progs)
+    g = overrides.names(os.path.join(ROOT, "civ3", "overrides.toml"), img)
     globals_ = sorted((a, a + g.sizes.get(n, 4), n) for n, a in g.globals.items())
     gstarts = [a for a, _, _ in globals_]
     data = next(s for s in img.sections if s.name == ".data")
@@ -266,7 +265,6 @@ def release_report(exe: str, root: str) -> dict:
                 s[1] += size
                 s[2] += sum(hi - lo for lo, hi in prev.covered.covered(base, base + size))
     return {
-        "release": release,
         "sessions": {k: dict(v) for k, v in by_session.items()},
         "changed": dict(changed),
         "fresh": dict(fresh),
@@ -275,7 +273,6 @@ def release_report(exe: str, root: str) -> dict:
 
 
 def print_report(r: dict, top: int):
-    print(f"== {r['release']}")
     print("uncovered bytes that changed or are in new blocks, by session and kind:")
     for s, kinds in sorted(r["sessions"].items()):
         print(f"  {s}: " + ", ".join(f"{k} {v:,}" for k, v in sorted(kinds.items())))
@@ -296,19 +293,18 @@ def print_report(r: dict, top: int):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m recomp value-coverage", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--release", nargs=2, action="append", required=True, metavar=("EXE", "DIR"),
-                    help="a release's Civ3Conquests.exe and golden.sh's VALUE_COVERAGE_DIR of its runs")
+    ap.add_argument("exe", help="the game's Civ3Conquests.exe")
+    ap.add_argument("dir", help="golden.sh's VALUE_COVERAGE_DIR of its runs")
     ap.add_argument("--json", help="write the whole report here")
     ap.add_argument("--top", type=int, default=40, help="how many places to list")
     args = ap.parse_args(argv)
     try:
-        reports = [release_report(exe, d) for exe, d in args.release]
+        r = report(args.exe, args.dir)
     except (RecompileError, ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    for r in reports:
-        print_report(r, args.top)
+    print_report(r, args.top)
     if args.json:
         with open(args.json, "w") as f:
-            json.dump(reports, f, indent=1)
+            json.dump(r, f, indent=1)
     return 0

@@ -25,13 +25,8 @@ endif()
 
 # The game's own files are the input to the recompiler. Point this at a Civ3
 # Complete install (the directory that contains Conquests/): by default the
-# checkout's game_steam/ link, or game_gog/ (tools/extract-gog.sh) without it.
-if(EXISTS "${CMAKE_SOURCE_DIR}/game_steam" OR NOT EXISTS "${CMAKE_SOURCE_DIR}/game_gog")
-	set(default_dir "${CMAKE_SOURCE_DIR}/game_steam")
-else()
-	set(default_dir "${CMAKE_SOURCE_DIR}/game_gog")
-endif()
-set(CIV3_DIR "${default_dir}" CACHE PATH "Civilization III Complete install directory")
+# checkout's game_gog/ (tools/extract-gog.sh).
+set(CIV3_DIR "${CMAKE_SOURCE_DIR}/game_gog" CACHE PATH "Civilization III Complete install directory")
 set(CIV3_EXE "${CIV3_DIR}/Conquests/Civ3Conquests.exe")
 set(CIV3_JGL "${CIV3_DIR}/Conquests/jgl.dll")
 foreach(f ${CIV3_EXE} ${CIV3_JGL})
@@ -40,29 +35,15 @@ foreach(f ${CIV3_EXE} ${CIV3_JGL})
 	endif()
 endforeach()
 
-# The release (Steam or GOG) is the one whose recompiler metadata was made
-# from this Civ3Conquests.exe (tools/recomp/variants.py does the same).
+# The recompiler's metadata was made from one Civ3Conquests.exe, GOG's.
+set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/recomp/data")
 file(MD5 "${CIV3_EXE}" exe_md5)
-file(GLOB release_dirs LIST_DIRECTORIES true CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/recomp/data/*")
-set(CIV3_RELEASE "")
-set(known_md5s "")
-foreach(d ${release_dirs})
-	if(EXISTS "${d}/Civ3Conquests.exe.json")
-		file(READ "${d}/Civ3Conquests.exe.json" meta)
-		string(JSON md5 GET "${meta}" md5)
-		get_filename_component(release "${d}" NAME)
-		string(APPEND known_md5s "\n  ${release}: ${md5}")
-		if(md5 STREQUAL exe_md5)
-			set(CIV3_RELEASE "${release}")
-		endif()
-	endif()
-endforeach()
-if(NOT CIV3_RELEASE)
-	message(FATAL_ERROR "${CIV3_EXE} (MD5 ${exe_md5}) is not from a supported release of Civilization III "
-		"Complete (Conquests 1.22). Supported Civ3Conquests.exe files:${known_md5s}")
+file(READ "${CIV3_METADATA}/Civ3Conquests.exe.json" meta)
+string(JSON known_md5 GET "${meta}" md5)
+if(NOT exe_md5 STREQUAL known_md5)
+	message(FATAL_ERROR "${CIV3_EXE} (MD5 ${exe_md5}) is not the supported Civ3Conquests.exe: "
+		"the GOG release of Civilization III Complete (Conquests 1.22), MD5 ${known_md5}")
 endif()
-message(STATUS "Civilization III Complete release: ${CIV3_RELEASE}")
-set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/recomp/data/${CIV3_RELEASE}")
 
 # What builds share, in the user's cache: FFmpeg (cmake/FFmpeg.cmake) and
 # the recompiler's output (cmake/Recompile.cmake), each kept by what it is
@@ -225,12 +206,10 @@ endif()
 target_link_libraries(Civ3Remaster PRIVATE recompiled hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
 target_include_directories(Civ3Remaster PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
 target_compile_options(Civ3Remaster PRIVATE ${CIV3_WARNINGS})
-target_compile_definitions(Civ3Remaster PRIVATE CIV3R_RELEASE="${CIV3_RELEASE}")
 # Hand-written game code. It builds against rc/guest.h only, as it also runs
 # in the recompiler's tester (civ3/include/civ3/override.h), and the
-# release's named globals and imports, which the recompiler writes to
+# game's named globals and imports, which the recompiler writes to
 # civ3_names.h.
-string(TOUPPER "${CIV3_RELEASE}" release_upper)
 if(CIV3_OVERRIDES)
 	# The files are the recompiler's list, which the tester builds too; the
 	# glob only makes adding or removing one configure again.
@@ -244,14 +223,12 @@ if(CIV3_OVERRIDES)
 	string(REPLACE "\n" ";" CIV3_SOURCES "${CIV3_SOURCES}")
 	add_library(handwritten OBJECT ${CIV3_SOURCES})
 	target_include_directories(handwritten PRIVATE runtime/include civ3/include platform/include ${RECOMP_OUT}/civ3)
-	# The structures' layouts are the release's (civ3/include/civ3/view.h).
-	target_compile_definitions(handwritten PRIVATE CIV3_RELEASE_${release_upper})
 	target_compile_options(handwritten PRIVATE ${CIV3_WARNINGS})
 	target_link_libraries(Civ3Remaster PRIVATE handwritten platform)
 endif()
 # The golden master's state hash by value (civ3/state/value_hash.cpp), a
 # testing aid that builds without overrides too: it walks the typed views,
-# with the release's globals.
+# with the game's globals.
 # The debug overlay's view of the game (civ3/state/debug_probe.cpp) builds
 # with it, for the same reasons.
 add_library(valuehash OBJECT civ3/state/value_hash.cpp civ3/state/debug_probe.cpp)
@@ -260,7 +237,6 @@ if(CIV3_DEBUG_OVERLAY)
 	target_compile_definitions(valuehash PRIVATE CIV3R_DEBUG_OVERLAY)
 endif()
 target_link_libraries(valuehash PRIVATE rcruntime)
-target_compile_definitions(valuehash PRIVATE CIV3_RELEASE_${release_upper})
 target_compile_options(valuehash PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(Civ3Remaster PRIVATE valuehash)
 # The game's code and everything that touches guest memory under it, and so
@@ -339,26 +315,18 @@ foreach(t guest_test guest_test_arm64_paths)
 endforeach()
 target_compile_definitions(guest_test_arm64_paths PRIVATE GUEST_TEST_FORCED RC_HOST_FLIPS_NAN_SIGN=1
 	RC_HOST_ALIGNED_ATOMICS_ONLY=1)
-# The typed views of civ3/ and the game's layouts, for both releases whatever
-# this build's, and with ARM64's code paths of guest.h too.
-foreach(release steam gog)
-	string(TOUPPER "${release}" release_upper)
-	foreach(t view_test_${release} view_test_${release}_arm64_paths)
-		add_executable(${t} civ3/test/view_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp)
-		# civ3/test/ first, for its civ3_names.h: the views need no game addresses.
-		target_include_directories(${t} PRIVATE civ3/test civ3/include runtime/include)
-		target_compile_options(${t} PRIVATE ${CIV3_WARNINGS} -pedantic)
-		target_compile_definitions(${t} PRIVATE CIV3_RELEASE_${release_upper})
-		target_link_libraries(${t} PRIVATE Threads::Threads)
-		add_test(NAME ${t} COMMAND ${t})
-	endforeach()
-	target_compile_definitions(view_test_${release}_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=1
-		RC_HOST_ALIGNED_ATOMICS_ONLY=1)
+# The typed views of civ3/ and the game's layouts, and with ARM64's code
+# paths of guest.h too.
+foreach(t view_test view_test_arm64_paths)
+	add_executable(${t} civ3/test/view_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp)
+	# civ3/test/ first, for its civ3_names.h: the views need no game addresses.
+	target_include_directories(${t} PRIVATE civ3/test civ3/include runtime/include)
+	target_compile_options(${t} PRIVATE ${CIV3_WARNINGS} -pedantic)
+	target_link_libraries(${t} PRIVATE Threads::Threads)
+	add_test(NAME ${t} COMMAND ${t})
 endforeach()
-# Hand-written code names the release only in the typed views' layouts
-# (#259): the lint, with its reviewed exceptions.
-add_test(NAME release_branches COMMAND "${RECOMP_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/tests/releases.py"
-	"${CMAKE_SOURCE_DIR}")
+target_compile_definitions(view_test_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=1
+	RC_HOST_ALIGNED_ATOMICS_ONLY=1)
 add_executable(vfs_test platform/test/vfs_test.cpp)
 target_include_directories(vfs_test PRIVATE hle/test)
 target_link_libraries(vfs_test PRIVATE platform)

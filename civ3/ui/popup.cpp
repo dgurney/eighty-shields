@@ -1,11 +1,9 @@
 // The popup (civ3/include/civ3/ui/popup.h, docs/re/interface.md, "The
 // popup"): the game's popup form, the setters of its text and its list of
 // choices, its constructor, and its showing, which lays it out and runs its
-// modal loop. The same code in both releases but for the compilers':
-// Steam's is compiled without optimisation, with getters and setters of
-// one field each that GOG's inlines, as it inlines the name lists'
-// constructors (written out here for both), the engine's string copies and heap, and the button's
-// setters of its colours and settings.
+// modal loop. The original inlines the getters and setters of one field
+// each, the name lists' constructors, the engine's string copies and heap,
+// and the button's setters of its colours and settings.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
@@ -94,20 +92,20 @@ enum WindowStyle : uint32_t {
 	style_20 = 0x20,                   // the popup's flag 0x20 [guess]
 };
 
-// The colour white in the screen's pixel format (Steam 0x00491900 with 255,
-// 255, 255): jgl's slot 0xb4 gives the format, 1 for RGB565, with bit 31
+// The colour white in the screen's pixel format (an inlined getter's with
+// 255, 255, 255): jgl's slot 0xb4 gives the format, 1 for RGB565, with bit 31
 // marking the colour as RGB.
 uint32_t white(rc::Cpu& c) {
 	return call_virtual(c, rd32(c, globals::jgl), 0xb4) == 1 ? 0x8000FFFFu : 0x80007FFFu;
 }
 
 // The name list's cursor before its first node (the last), and its next
-// node's name (Steam 0x006113c0), or none past the list's end.
+// node's name, or none past the list's end.
 void list_seek_last(rc::Cpu& c, uint32_t list) { direct<name_list_seek>(c, NameList(c, list), -1); }
 uint32_t list_next_name(rc::Cpu& c, uint32_t list) {
 	const NameList l(c, list);
 	direct<name_list_next>(c, l);
-	return l.cursor() ? direct<name_list_cursor_name>(c, l).addr : 0;
+	return l.cursor() ? name_list_cursor_name(c, l).addr : 0;
 }
 constexpr uint32_t list_count = 0x10;
 

@@ -1,5 +1,5 @@
 // The game's lookup of an object in a list by id and the insert its makers
-// inline (civ3/include/civ3/game/id_list.h), the same code in both releases.
+// inline (civ3/include/civ3/game/id_list.h).
 
 #include "civ3/game/id_list.h"
 #include "civ3/override.h"

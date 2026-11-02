@@ -53,14 +53,14 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 
 namespace ui {
 
-// The other party's words (0x0051f9b0 / 0x005161c0, C3X's
+// The other party's words (0x005161c0, C3X's
 // DiploForm_set_their_message) in the text buffer, in the screen's font of
 // size 0xe: the AI's line for a message below 0x35, the others' for the
 // rest; it returns the lines they take at `width`.
 int32_t diplomacy_form_set_their_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg,
                                          int32_t width);
 
-// The screen closed (0x00517970 / 0x0050d830, C3X's DiploForm_close): the
+// The screen closed (0x0050d830, C3X's DiploForm_close): the
 // two parties' deals in progress ended (sent in a network game), the war
 // the player declared declared, or, where the other took offence, its
 // count of that raised and its roll to declare war made; in a network
@@ -69,7 +69,7 @@ int32_t diplomacy_form_set_their_message(rc::Cpu& c, DiplomacyForm self, int32_t
 // and the message log refreshed.
 void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self);
 
-// The player's choices of what to say anew (0x0051fa50 / 0x00516260,
+// The player's choices of what to say anew (0x00516260,
 // C3X's DiploForm_reset_our_message_choices), each with the lines its text
 // takes at the width of 0x1a8, by the screen's mode (0xed8): meeting (1),
 // trading (2), the other's proposal (3) or its demand (4), as
@@ -80,7 +80,7 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self);
 // the AI's mood.
 void diplomacy_form_reset_our_message_choices(rc::Cpu& c, DiplomacyForm self);
 
-// One side's list of what it can trade (0x00522380 / 0x00518aa0, C3X's
+// One side's list of what it can trade (0x00518aa0, C3X's
 // DiploForm_draw_tradeable_items), ours for `whose` 2, theirs else, in the
 // font of size 0xe: the arrows where it scrolls; then from its first row
 // shown, each of the 11 categories that is open (its name, the side's
@@ -92,7 +92,7 @@ void diplomacy_form_reset_our_message_choices(rc::Cpu& c, DiplomacyForm self);
 // game with a person, is full.
 void diplomacy_form_draw_tradeable_items(rc::Cpu& c, DiplomacyForm self, int32_t whose);
 
-// What each side can trade assembled (0x00518f00 / 0x0050ec10, C3X's
+// What each side can trade assembled (0x0050ec10, C3X's
 // DiploForm_assemble_tradable_items): of the 11 categories (the treaties,
 // alliances and embargoes against a third, the maps, contact with a third,
 // the strategic and the luxury resources, gold, the technologies, the
@@ -106,7 +106,7 @@ void diplomacy_form_draw_tradeable_items(rc::Cpu& c, DiplomacyForm self, int32_t
 // of each other.
 void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self);
 
-// The AI's words (0x0051aa50 / 0x00510730): for each of its 53 messages,
+// The AI's words (0x00510730): for each of its 53 messages,
 // the names (the two players', a third's), offers, unit or city the words
 // take as parameters, and the section of Text\diplomacy.txt that has
 // them. The section's head groups its lines by the other's civilization,
@@ -115,7 +115,7 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self);
 // name after it, with a debugging flag [guess] outside a network game).
 void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg);
 
-// The screen opened with a player (0x0050fd30 / 0x00505f40, C3X's
+// The screen opened with a player (0x00505f40, C3X's
 // DiploForm_do_diplomacy): a war the player starts confirmed first (and
 // refused while a pending deal of a network game is busy), an AI's
 // audience asked for (and refused when it won't meet), the offers copied

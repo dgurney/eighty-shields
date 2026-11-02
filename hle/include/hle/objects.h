@@ -27,7 +27,6 @@ struct KObject {
 // plenty fast for a game's handful of threads.
 std::mutex& dispatcher_lock();
 void dispatcher_notify(); // call with the lock held after changing state
-void dispatcher_wait(std::unique_lock<std::mutex>& lk);
 
 // Runs `fn` on a new detached host thread with an explicit host stack size.
 // Guest code recurses on the host stack too, so guest threads need one at
@@ -41,7 +40,7 @@ std::shared_ptr<KObject> handle_get(uint32_t h);
 template <class T> std::shared_ptr<T> handle_as(uint32_t h) { return std::dynamic_pointer_cast<T>(handle_get(h)); }
 bool handle_close(uint32_t h);
 
-// Named objects (CreateEvent/CreateMutex with a name). Names are visible to
+// Named objects (CreateMutex with a name, file mappings). Names are visible to
 // other running copies of the game, which checks for a second instance with
 // a named mutex: add_named returns false if another process holds the name.
 // As on Windows, a name is freed when the last object using it is destroyed
@@ -74,22 +73,6 @@ struct Mutex : KObject {
 		owner = tid;
 		++count;
 	}
-};
-
-struct Semaphore : KObject {
-	int32_t count = 0, max = 1;
-	const char* kind() const override { return "semaphore"; }
-	bool signalled(uint32_t) const override { return count > 0; }
-	void acquire(uint32_t) override { --count; }
-};
-
-struct ThreadObj : KObject {
-	uint32_t tid = 0;
-	bool exited = false;
-	uint32_t exit_code = 0x103; // STILL_ACTIVE
-	int32_t suspend_count = 0; // the thread waits until this is 0
-	const char* kind() const override { return "thread"; }
-	bool signalled(uint32_t) const override { return exited; }
 };
 
 // The current process/thread pseudo-handles.

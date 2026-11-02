@@ -2,8 +2,7 @@
 // docs/re/diplomacy.md, "Contact, war and peace"): the check for a meeting
 // of units, the contact it makes, a declaration of war with the wars of the
 // allies it brings in, the end of the deals between two players and the
-// peace that ends a war. The code is the same in both releases but for the
-// compilers' arrangement of blocks and registers.
+// peace that ends a war.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

@@ -20,13 +20,13 @@ path needs, as the platform's attributes do.
 Each state is a script of calls that a driver runs: the reader's
 constructor, open, read_line and close, the global reader's thunks, the
 search path's find and fopen, the mapped file's constructor, destructor,
-open, create, close and (Steam's) size and view, and writes of dwords
+open, create and close, and writes of dwords
 between them. After each call it notes the result (but the mapped file's
 close's and destructor's, which no caller reads) and hashes of
 the object the call worked on and of the reader's line; a read_all reads
 lines until read_line returns null. The states are:
 - every text file of the installs (the one tested and the checkout's
-  game_steam/ and game_gog/, with their scenarios'), each content once, each
+  game_gog/, with their scenarios'), each content once, each
   a test of its own: read whole through the global reader, then its keys
   (#KEY lines) looked up out of order with a few lines read after each, the
   first and the last among them, a key it lacks, and its keys again through
@@ -39,8 +39,7 @@ lines until read_line returns null. The states are:
   with and without a dot, in other case, a prefix of the open file's, none,
   not found, found in each of the search path's folders or with a drive;
   the key indexes' offsets, also wrong ones; a read that fails short of the
-  end; Steam's keys of 0x4f bytes and more, which run past their buffer into
-  open's locals; and the mapped file opened, not found, its mapping or view
+  end; keys as long as their buffer holds; and the mapped file opened, not found, its mapping or view
   failing, opened again and closed twice, and made new, over a file, empty,
   past the file system's room and failing to be made.
 
@@ -68,12 +67,10 @@ from .harness import BIG, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, St
 EXE = "Civ3Conquests.exe"
 NAMES = ("text_reader_construct", "text_reader_close", "text_reader_open", "text_reader_read_line", "text_open",
          "text_read_line", "search_path_find", "search_path_fopen", "mapped_file_open", "mapped_file_close",
-         "mapped_file_construct", "mapped_file_destruct", "mapped_file_create", "mapped_file_size", "mapped_file_view",
-         "string_strip_newline", "string_trim", "string_trim_end", "string_trim_start")
+         "mapped_file_construct", "mapped_file_destruct", "mapped_file_create", "string_strip_newline",
+         "string_trim", "string_trim_end", "string_trim_start")
 # The functions the driver calls; the reader calls the string functions.
-DRIVEN = NAMES[:15]
-# The mapped file's accessors that GOG's compiler inlined.
-STEAM_ONLY = {"mapped_file_size", "mapped_file_view"}
+DRIVEN = NAMES[:13]
 
 # The world, at the start of BIG: whether the mapping and the view fail.
 # The objects: a reader of the stack (as the game makes them), two mapped
@@ -101,7 +98,7 @@ INDEX_SIZE, INDEXES = 0x124, 4
 # The script: operations of OP_SIZE bytes, (op, object in ecx, three
 # arguments, two areas whose bytes the note hashes, as address and size).
 (OP_END, OP_SET, OP_CONSTRUCT, OP_OPEN, OP_READ, OP_READ_ALL, OP_CLOSE, OP_GOPEN, OP_GREAD, OP_GREAD_ALL, OP_FIND,
- OP_FOPEN, OP_MOPEN, OP_MCLOSE, OP_MCONSTRUCT, OP_MDESTRUCT, OP_MCREATE, OP_MSIZE, OP_MVIEW) = range(19)
+ OP_FOPEN, OP_MOPEN, OP_MCLOSE, OP_MCONSTRUCT, OP_MDESTRUCT, OP_MCREATE) = range(17)
 OP_SIZE = 36
 SCRIPT_MAX = (SCRIPT_END - SCRIPT) // OP_SIZE
 
@@ -162,17 +159,14 @@ CALLS = {OP_CONSTRUCT: ("text_reader_construct", 0, False, False),
          OP_MCLOSE: ("mapped_file_close", 0, False, False),
          OP_MCONSTRUCT: ("mapped_file_construct", 0, False, False),
          OP_MDESTRUCT: ("mapped_file_destruct", 0, False, False),
-         OP_MCREATE: ("mapped_file_create", 3, False, False),
-         OP_MSIZE: ("mapped_file_size", 0, False, False),
-         OP_MVIEW: ("mapped_file_view", 0, False, False)}
+         OP_MCREATE: ("mapped_file_create", 3, False, False)}
 
 
 READS = (OP_READ, OP_READ_ALL, OP_GREAD, OP_GREAD_ALL)
 
-# The operations whose result no caller reads in either release
-# (civ3_registers.json), which the driver does not note: the mapped file's
-# close and destructor, whose originals leave 1 or 0, or without a file
-# Steam's `this` and GOG's -1.
+# The operations whose result no caller reads (civ3_registers.json), which
+# the driver does not note: the mapped file's close and destructor, whose
+# originals leave 1 or 0, or without a file -1.
 UNREAD = (OP_MCLOSE, OP_MDESTRUCT)
 
 
@@ -321,12 +315,6 @@ class Script:
     def mcreate(self, mapped: int, path, size: int, sequential: int):
         return self.op(OP_MCREATE, mapped, [self.s(path), size, sequential], **self.mapped(mapped))
 
-    def msize(self, mapped: int):
-        return self.op(OP_MSIZE, mapped, **self.mapped(mapped))
-
-    def mview(self, mapped: int):
-        return self.op(OP_MVIEW, mapped, **self.mapped(mapped))
-
     def bytes(self) -> bytes:
         if len(self.ops) // OP_SIZE >= SCRIPT_MAX:
             raise ValueError(f"text: a script of {len(self.ops) // OP_SIZE} operations is too long")
@@ -471,7 +459,7 @@ def text_lines(data: bytes) -> list[bytes]:
 
 def keys_of(data: bytes) -> list[bytes]:
     """The keys of a file: its lines that are `#` and a key, whose key the
-    reader's buffer holds (Steam's runs past it from 0x4f bytes on)."""
+    reader's buffer holds."""
     return [ln[1:] for ln in text_lines(data) if ln.startswith(b"#") and 0 < len(ln) - 1 < 0x40]
 
 
@@ -491,7 +479,7 @@ def corpus_files(roots: list[str]) -> list[tuple[str, int]]:
     return [(p, n) for n, p in sorted(found.values())]
 
 
-def corpus_case(path: str, size: int, link: str, global_reader: int, release: str) -> Case:
+def corpus_case(path: str, size: int, link: str, global_reader: int) -> Case:
     """A text file of the installs, read whole, then searched for its keys out
     of order, a few lines read after each, as its hash picks."""
     with open(path, "rb") as f:
@@ -532,7 +520,7 @@ def edge_file(rng: random.Random) -> bytes:
     return b"".join(out)
 
 
-def edge_cases(rng: random.Random, release: str, at: dict[str, int]) -> list[tuple[str, Case]]:
+def edge_cases(rng: random.Random, at: dict[str, int]) -> list[tuple[str, Case]]:
     """The edge cases, by name; `at` are the relocated places of the named
     globals."""
     global_reader, buffer = at["text_reader"], at["search_path_buffer"]
@@ -650,10 +638,9 @@ def edge_cases(rng: random.Random, release: str, at: dict[str, int]) -> list[tup
     s = reader_script().construct(READER).open(READER, b"t\\a", b"B").read(READER, 2).open(READER, None, b"A")
     s.read_all(READER, 5)
     add("unbuffered", Case([File(b"t\\a.txt", small, len(small))], s, allocations=0))
-    # Keys as long as their buffer holds, and (Steam's) longer, which run
-    # into open's offset and whether the search may go round; GOG's would
-    # run into open's return address.
-    longest = 0x4e if release == "gog" else 0x56
+    # Keys as long as their buffer holds: a longer one would run into
+    # open's return address.
+    longest = 0x4e
     longs = [b"L" * n for n in range(0x3e, longest + 1, 4)] + [b"M" * longest]
     data = b"".join(b"#" + k + b"\r\nline\r\n" for k in longs)
     s = reader_script().construct(READER)
@@ -676,8 +663,6 @@ def edge_cases(rng: random.Random, release: str, at: dict[str, int]) -> list[tup
         for path, size in ((b"new.sav", 0x40), (b"t\\b.txt", 8), (b"e.sav", 0), (b"f.sav", 0x3000),
                            (b"", 0x10)):
             s.mcreate(MAPPED_A, path, size, k & 1)
-            if release == "steam":
-                s.msize(MAPPED_A).mview(MAPPED_A)
             s.mopen(MAPPED_B, path, 1).mclose(MAPPED_A).mclose(MAPPED_B)
         s.mcreate(MAPPED_B, b"g.sav", 0x20, 0).mdestruct(MAPPED_B).mdestruct(MAPPED_A)
         add(f"mapped files made {k}", Case(files_, s, map_fails=map_fails, view_fails=view_fails))
@@ -687,7 +672,7 @@ def edge_cases(rng: random.Random, release: str, at: dict[str, int]) -> list[tup
 # ------------------------------------------------------- the tests
 
 
-def text_tests(game: dict, release: str, img, prepare, copies: dict[int, Snippet],
+def text_tests(game: dict, img, prepare, copies: dict[int, Snippet],
                relocated, places: dict[str, int], hand_written: dict[str, str], guest, corpus: list[str],
                data_dir: str, keeps: dict) -> list[Test]:
     """The text test's tests, of the hand-written functions and of the
@@ -699,7 +684,7 @@ def text_tests(game: dict, release: str, img, prepare, copies: dict[int, Snippet
     by_name = {ov.name: (va, ov) for va, ov in game.items() if ov.test == "text"}
     if not by_name:
         return []
-    names = set(NAMES) - (STEAM_ONLY if release == "gog" else set())
+    names = set(NAMES)
     if set(by_name) != names:
         raise RuntimeError(f"text: overrides.toml has test = \"text\" for {', '.join(sorted(by_name))}, not "
                            f"{', '.join(sorted(names))}")
@@ -743,9 +728,10 @@ def text_tests(game: dict, release: str, img, prepare, copies: dict[int, Snippet
                                    kept), [])]
 
     os.makedirs(data_dir, exist_ok=True)
-    rng = random.Random(f"text:{release}")
+    # The states' seed, which their kept Unicorn results are of.
+    rng = random.Random("text:gog")
     reader = at["text_reader"]
-    cases: list[tuple[str, list[Case]]] = [(f"edge case {n}", [c]) for n, c in edge_cases(rng, release, at)]
+    cases: list[tuple[str, list[Case]]] = [(f"edge case {n}", [c]) for n, c in edge_cases(rng, at)]
     for path, size in corpus_files(corpus):
         key = hashlib.sha1(open(path, "rb").read()).hexdigest()
         link = os.path.join(data_dir, key + ".txt")
@@ -753,7 +739,7 @@ def text_tests(game: dict, release: str, img, prepare, copies: dict[int, Snippet
             if os.path.lexists(link):
                 os.unlink(link)
             os.symlink(os.path.abspath(path), link)
-        cases.append((os.path.relpath(path), [corpus_case(path, size, link, reader, release)]))
+        cases.append((os.path.relpath(path), [corpus_case(path, size, link, reader)]))
 
     tests = []
     for desc, cs in cases:

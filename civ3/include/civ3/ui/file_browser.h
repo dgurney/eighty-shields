@@ -14,11 +14,11 @@
 
 namespace civ3 {
 
-// The browser (constructor Steam 0x0064b8d0), 0x34bc
-// bytes, of the window (the file window's form) that it is drawn in.
+// The browser, 0x34bc bytes, of the window (the file window's form) that it
+// is drawn in.
 struct FileBrowserLayout {
 	uint32_t vtable;                   // 0x000, its slot 0 the destructor
-	uint32_t flags;                    // 0x004, FileBrowser::Flag, from its making (Steam 0x0064bb20)
+	uint32_t flags;                    // 0x004, FileBrowser::Flag, from its making
 	uint8_t pad0[0x034 - 0x008];
 	// The folder it shows while it is open: the process's current
 	// directory in the original, which its own copy of it here (scratch,
@@ -32,15 +32,15 @@ struct FileBrowserLayout {
 	// What it was closed with: the file's path, and its name alone.
 	char path[0x104];                  // 0x23c
 	char name[0x104];                  // 0x340
-	// The file it opens on: a name in start_folder (set with the folder by
-	// Steam 0x0064c740), the first extension added where it has none.
+	// The file it opens on: a name in start_folder (set with the folder),
+	// the first extension added where it has none.
 	char file[0x104];                  // 0x444
-	// The extensions it shows (Steam 0x0064c690), with their dots, up to
+	// The extensions it shows, with their dots, up to
 	// four of up to four characters; all files without one.
 	int32_t extension_count;           // 0x548
 	char extensions[0x14];             // 0x54c, of FileBrowser::extension_size bytes each
 	uint8_t pad1[0x565 - 0x560];
-	// The folder it opens in (Steam 0x0064c880): "." from its constructor,
+	// The folder it opens in: "." from its constructor,
 	// and the one it was in as it closed without being cancelled.
 	char start_folder[0x104];          // 0x565
 	uint8_t pad2[0x66c - 0x669];
@@ -98,7 +98,7 @@ struct FileBrowser : View<FileBrowser, FileBrowserLayout> {
 
 namespace ui {
 
-// The browser run to save (Steam 0x0064c160) or to load (0x0064c420) a
+// The browser run to save or to load (0x00629440) a
 // file: opened in the game's folder, it lists its start folder and selects
 // its file (to save, a file that is not there is put in its text field
 // instead), and runs its window's modal loop. Then, where it was not
@@ -109,14 +109,14 @@ gaddr<char> file_browser_load(rc::Cpu& c, FileBrowser self);
 
 // The browser moved to `folder` (from the one it shows, as Windows resolves
 // a path from the current directory) and its folders and files listed in
-// its list box (Steam 0x0064c9a0): the folders first, ".." among them where
+// its list box: the folders first, ".." among them where
 // there is a folder above (also in its text field), each sorted without
 // case, and the files with its extensions. Where `folder` is not one, the
 // folder it was in is listed anew. 1 where it moved, 0 where it did not or
 // none is given, and 1 where its list box cannot be set up.
 int32_t file_browser_list(rc::Cpu& c, FileBrowser self, gaddr<const char> folder);
 
-// The browser's OK (Steam 0x0064cef0): the name in its text field, or the
+// The browser's OK: the name in its text field, or the
 // row chosen in its list box, is a folder to move to or a file (its
 // extensions tried where it has none). A file closes the browser with its
 // path, unless it is not there to load, or is there to save but the player
@@ -124,7 +124,7 @@ int32_t file_browser_list(rc::Cpu& c, FileBrowser self, gaddr<const char> folder
 // (the script jackal.txt); the focus goes back to the control that had it.
 void file_browser_accept(rc::Cpu& c, FileBrowser self);
 
-// A control of its window clicked (Steam 0x0064d900, FileBrowser::Control):
+// A control of its window clicked (0x0062abe0, FileBrowser::Control):
 // OK accepts, Cancel closes the browser cancelled, and up moves to the
 // folder above.
 void file_browser_clicked(rc::Cpu& c, FileBrowser self, int32_t id);

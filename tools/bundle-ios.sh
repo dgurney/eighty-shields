@@ -63,7 +63,7 @@ for dir in . civ3PTW Conquests; do
 done
 find "$root/game" -name .DS_Store -delete
 
-# GOG's install has the game's icon; Steam's doesn't. iPadOS takes the 76-point
+# The install has the game's icon (goggame-*.ico). iPadOS takes the 76-point
 # icon at 2x, and the 83.5-point one of the iPad Pro.
 icon=""
 for ico in "$game"/goggame-*.ico; do

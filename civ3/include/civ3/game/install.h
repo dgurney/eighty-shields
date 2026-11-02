@@ -1,8 +1,8 @@
 // What the game asks of its install, and the files it sees to at its start
 // (civ3/game/install.cpp, docs/re/exe-os.md, 1.4, 2 and 3.4): the original
 // was installed from CDs, and a minimal install left the movies and the era
-// music on them. The remaster's install is the Steam or GOG folder, which
-// has them all.
+// music on them. The remaster's install is the GOG folder, which has them
+// all.
 #pragma once
 
 #include "civ3/native.h"

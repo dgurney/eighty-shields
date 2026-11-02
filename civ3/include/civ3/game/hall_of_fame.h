@@ -108,7 +108,7 @@ struct CampaignRecord : View<CampaignRecord, CampaignRecordLayout> {
 
 inline CampaignRecord the_campaign_record(const rc::Cpu& c) { return {c, globals::campaign_record}; }
 
-// The Campaigns screen (globals::campaign_screen, Steam 0x009dc438), as far
+// The Campaigns screen (globals::campaign_screen, 0x009b9c40), as far
 // as its set-up reads and writes it.
 struct CampaignScreenLayout {
 	static constexpr bool partial = true;
@@ -166,7 +166,7 @@ struct HighScore : View<HighScore, HighScoreLayout> {
 	CIV3_FIELDS(vtable, name, race, score, difficulty, victory, won, next)
 };
 
-// The Hall of Fame's lists of high scores (Steam 0x00b4ee78 + 0x252c): the
+// The Hall of Fame's lists of high scores (0x00b2c678 + 0x252c): the
 // first, by score, and one more, which the read empties too. Each is a
 // field, its first node and a cursor.
 struct HighScoreListLayout {

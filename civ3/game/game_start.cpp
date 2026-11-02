@@ -2,10 +2,7 @@
 // game reset, every player started anew, then the players of the game
 // matched with the map's start locations and their civilizations, the
 // seafaring ones moved to the coast, each one started at its place, and
-// their colours, alliances and embassies. The code is the same in both
-// releases but for the compilers' arrangement of it, the text labels'
-// places and the size of the network game's players' records, which a
-// hotseat game reads.
+// their colours, alliances and embassies.
 //
 // The civilizations left to chance are drawn on the C runtime's rand, in
 // the original's order. The debug printf of a player left without one, an
@@ -62,7 +59,7 @@ uint32_t bit(int32_t i) { return 1u << (u32(i) & 31); }
 
 constexpr uint32_t depth = 0;
 constexpr uint32_t idc_wait = 0x7f02;
-// The save format a new game is written in (0x005a1720 / 0x00593f00).
+// The save format a new game is written in (0x00593f00).
 constexpr int32_t current_save_major = 0x18, current_save_minor = 0xa;
 
 // The text labels of the progress dialog's steps.

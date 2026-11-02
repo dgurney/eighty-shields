@@ -1,10 +1,9 @@
 // The context menu (civ3/include/civ3/ui/context_menu.h, docs/re/interface.md,
 // "The context menu"): its items, its separators, and its opening, which
-// lays it out, places it and runs it. The same code in both releases but
-// for the compilers': Steam's is compiled without optimisation, with getters
-// of the form's and the screen's sizes, the font's line height, the window's
-// parent, its capture and release, and the item's id that GOG's inlines, as
-// it inlines the engine's string copies and heap.
+// lays it out, places it and runs it. The original inlines the getters of
+// the form's and the screen's sizes, the font's line height, the window's
+// parent, its capture and release, and the item's id, and the engine's
+// string copies and heap.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
@@ -48,7 +47,7 @@ uint32_t find_char(const rc::Cpu& c, uint32_t s, char ch) {
 // mouse's], in the interface's defaults.
 const uint32_t input_capture = globals::ui_defaults + window_state::input;
 
-// The line height of a font (Steam 0x00613590): its ascent and descent
+// The line height of a font: its ascent and descent
 // [guess], or its height where the first is negative.
 int32_t line_height(const rc::Cpu& c, uint32_t font) {
 	const auto at = [&](uint32_t o) { return static_cast<int32_t>(rd32(c, font + o)); };

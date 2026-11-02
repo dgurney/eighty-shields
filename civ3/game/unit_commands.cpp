@@ -2,8 +2,7 @@
 // (civ3/include/civ3/game/unit.h, docs/re/units.md, "Commands"): its
 // upgrade and the upgrade's cost, a captive's rescue, a great leader's
 // hurry, the airlift and the airdrop, the targets of the air missions and
-// of a rebase, the telepads and a stealth attack. The code is the same in
-// both releases but for the frames below.
+// of a rebase, the telepads and a stealth attack.
 //
 // Where the original passes the address of a local or of an argument slot
 // (the walks' next slots, a city's order, the telepad's number and its
@@ -638,8 +637,8 @@ bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // of its owner (can_carry_by_telepad), the first or, with `ask` for the
 // player at the screen, the one picked of several, whose choices name each
 // with its hit points less one. The result in `out` (none for a city's); the
-// walk's next slot is in y's argument slot (as Steam keeps it; GOG keeps it
-// in x's), which the `ret` pops, the number's text a local 0x50 below the
+// walk's next slot is in y's argument slot (the original keeps it in x's),
+// which the `ret` pops, the number's text a local 0x50 below the
 // entry esp.
 bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out) {
 	constexpr uint32_t depth = 0x58;

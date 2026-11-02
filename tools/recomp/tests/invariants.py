@@ -16,8 +16,7 @@ under test to read as a player, a unit, a city or a tile, which it names
 for what they are stay with it (a unit's army chain ends:
 unit_queries.make_world); these hold for every state.
 
-The layouts are the typed views' (civ3/include/civ3/game/), the same in
-both releases.
+The layouts are the typed views' (civ3/include/civ3/game/).
 """
 
 from __future__ import annotations

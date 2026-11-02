@@ -170,10 +170,9 @@ TEXT_BUFFER_MARK, TEXT_BUFFER_MAGIC = DATA + 0x120, 0x46554254
 # The engine's text buffer (text_buffer), its start at 8 and its size at 0x10.
 TEXT_BUFFER_SIZE = 0x24
 CHOICES_SIZE = 0x880
-# The choices' list's vbtable, as its constructor sets it (0x0068eda8 /
-# 0x00671a9c): its virtual bases' offsets from the vbtable's place, +4;
-# and all five of the class's, by where in the list each is (the same in
-# both releases).
+# The choices' list's vbtable, as its constructor sets it (0x00671a9c):
+# its virtual bases' offsets from the vbtable's place, +4; and all five of
+# the class's, by where in the list each is.
 CHOICES_VBTABLE = (-4, 0x208, 0x780)
 CHOICES_VBTABLES = {0x4: CHOICES_VBTABLE, 0x60: (0, 0x1AC, 0x724), 0x84: (0, 0x188, 0x700), 0xA0: (0, 0x16C, 0x6E4),
                     0x17C: (0, 0x90, 0x608)}
@@ -1111,7 +1110,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
           guests: dict[str, int], ctx: dict | None = None) -> int:
     """A value of one of KINDS."""
     # The interface allocates its popups' texts, strings and objects
-    # unchecked (heap_alloc, operator new): the game would crash on a failed
+    # unchecked (operator new): the game would crash on a failed
     # allocation.
     if ctx is not None:
         ctx["allocations-hold"] = True

@@ -15,9 +15,9 @@ namespace civ3::map {
 // The map's vtable's slots (thiscall) that these call or are.
 enum PlacementSlot : uint32_t {
 	// (x, y) -> the AI's value of a city site there for no player
-	// (Match_ai_eval_city_location(-1, 1, 0), 0x005e2bd0 / 0x005d3830).
+	// (Match_ai_eval_city_location(-1, 1, 0), 0x005d3830).
 	evaluate_site_slot = 0x008,
-	// (): a step of the progress dialog (0x005e0940 / 0x005d16e0).
+	// (): a step of the progress dialog (0x005d16e0).
 	progress_slot = 0x00c,
 	// camp_site_ok, resource_site_ok, hut_site_ok and city_site_blocked
 	// below; the resources' check is recompiled (map_resource_site_ok).
@@ -51,18 +51,18 @@ bool camp_site_ok(rc::Cpu& c, Map map, int32_t x, int32_t y);
 // hut within the 49 tiles around.
 bool hut_site_ok(rc::Cpu& c, Map map, int32_t x, int32_t y);
 
-// The resources (0x006020d0 / 0x005f22a0): the luxuries, each luxury's on
+// The resources (0x005f22a0): the luxuries, each luxury's on
 // one landmass in clusters, then the strategic resources, then bonus ones
 // until a round places none or there is one per 32 tiles; each at tiles in
 // an order shuffled by a generator seeded (seed + 0x180e3) × multiplier,
 // that the TERR records allow and the map's slot 0x44 accepts. They are
 // counted per GOOD record in the map's resource_counts.
 void place_resources(rc::Cpu& c, Map map, int32_t multiplier);
-// The goody huts (0x00601fd0 / 0x005f21b0): none without barbarians, else a
+// The goody huts (0x005f21b0): none without barbarians, else a
 // tile drawn tile_count / 32 times by a generator seeded (seed + 0x8ace) ×
 // multiplier, each that slot 0x48 accepts given a hut.
 void place_huts(rc::Cpu& c, Map map, int32_t multiplier);
-// The start locations (0x005fe9c0 / 0x005eeee0), the map's 32 at 0x16c:
+// The start locations (0x005eeee0), the map's 32 at 0x16c:
 // the tiles in an order shuffled by a generator seeded seed + 0x16062 +
 // `seed_offset`, sorted by their value as a site (slot 0x8), and given out
 // in up to eight passes that ask less and less of a site. With `reset` all

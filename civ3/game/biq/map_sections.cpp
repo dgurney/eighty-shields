@@ -3,8 +3,7 @@
 // writing"), which the loader calls for a scenario with a map. They read into
 // the game's map, whatever scenario the loader reads into, as the originals
 // do, and give each record to its reader, which is the map's, a tile's or a
-// landmass's and stays recompiled. The code is the same in both releases but
-// for the test of TILE's version, which differs for a NaN only.
+// landmass's and stays recompiled.
 //
 // Each reads the tag and the count with `fread(&x, 4, 1, file)` into the
 // original's frame or its argument's slot, and calls below them.

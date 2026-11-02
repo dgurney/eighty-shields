@@ -2,8 +2,6 @@
 // "The player's start of turn"): its begin_turn (the vtable's slot 0x40) and
 // the review of its units (slot 0x3c), which perform_interturn calls for
 // each player before its units move.
-// The code is the same in both releases but for the compilers' arrangement
-// of blocks and registers.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and the map's
@@ -113,10 +111,9 @@ bool above_quarter(const Player& p, uint32_t strategy) {
 }
 // The start of turn's (begin_turn's) frame: its two deals' lists, which the
 // AI's offers fill and the person's screen takes by address, and the
-// offer's amount that two of them give back, below the entry esp (GOG's
-// build keeps the amount elsewhere in the same frame).
+// offer's amount that two of them give back, below the entry esp.
 constexpr uint32_t begin_turn_depth = 0xd4, deal_a_at = 0xb0, deal_b_at = 0x9c;
-constexpr uint32_t offer_amount_at = civ3::off(0xa0, 0xb4);
+constexpr uint32_t offer_amount_at = 0xb4;
 // The unit abilities: hidden nationality and [guess: a bombard of no harm].
 constexpr int32_t hidden_nationality = 0x11, harmless_bombard = 3;
 // The threat a unit in its territory adds toward its owner: on water, a

@@ -2,8 +2,6 @@
 // docs/re/diplomacy.md, "Deals"): the lists of three-dword items that hold
 // them, a deal's record and the items it applies, ends and breaks, a map
 // revealed, and the resources exported to another player and lost.
-// The code is the same in both releases but for the compilers' arrangement
-// of blocks and registers.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

@@ -1,7 +1,6 @@
 // The tile's constructor, its base's constructor and reset, its own reset
 // (the vtable's), and its records' write, read and size (docs/re/map.md,
-// "Tiles"). The code is the same in both releases but for the constructor's
-// scheduling. The vtable's other methods are in civ3/game/tile_methods.cpp.
+// "Tiles"). The vtable's other methods are in civ3/game/tile_methods.cpp.
 //
 // The record functions are the DataIO's methods, so they get the DataIO at
 // 0x3c in ecx.

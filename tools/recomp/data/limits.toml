@@ -48,7 +48,7 @@ why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles hig
 ["kind:player-id"]
 lo = 0
 hi = 31
-why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at Steam 0x00a75698), and the tile's per-player bits and territory take any of them (docs/re/map.md)"
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and the tile's per-player bits and territory take any of them (docs/re/map.md)"
 
 ["kind:noise-x"]
 lo = 0
@@ -224,7 +224,7 @@ why = "an index of the map's tiles, (width / 2) * height of them: a map of at mo
 
 ["game|flags"]
 mask = 0x7ffff
-why = "the setup's rules, which a new game copies (civ3/game/new_game.cpp, g.flags() = ng.rules()): the player setup's reader takes them as (rules & 0x1001f) | (rules & 0x6ffe0) (player_setup_read_rules, Steam 0x00592b48 and 0x00592b67), so no bit above 18"
+why = "the setup's rules, which a new game copies (civ3/game/new_game.cpp, g.flags() = ng.rules()): the player setup's reader takes them as (rules & 0x1001f) | (rules & 0x6ffe0) (player_setup_read_rules, 0x00585913 and 0x00585932), so no bit above 18"
 
 ["game|difficulty"]
 lo = 0
@@ -252,7 +252,7 @@ why = "game|human_players as a function's global: a bit per player a person play
 
 ["input:g:game+0x24"]
 mask = 0x7ffff
-why = "the game's flags as a global, as the field game|flags: the setup's rules (player_setup_read_rules, Steam 0x00592b48 and 0x00592b67)"
+why = "the game's flags as a global, as the field game|flags: the setup's rules (player_setup_read_rules, 0x00585913 and 0x00585932)"
 
 ["game|debug_bits"]
 mask = 0xf
@@ -308,7 +308,7 @@ why = "a worker's job, the map's index of it of the 13 TFRM records, or -1 for n
 ["units[]|captive_race"]
 lo = -1
 hi = 31
-why = "the race of the captive a unit carries, a RACE index of the 32 (movsx at Steam 0x005c5859), -1 for none (0x005c5733; docs/re/units.md, Fields, captive_race)"
+why = "the race of the captive a unit carries, a RACE index of the 32 (movsx at 0x005b6e04), -1 for none (0x005b6da7; docs/re/units.md, Fields, captive_race)"
 
 ["scenario|map.tile_count"]
 lo = 0

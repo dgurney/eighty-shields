@@ -1,6 +1,6 @@
 // A scenario's TECH record, a tech (docs/re/bic.md, "BLDG, TECH, GOVT, RACE
-// and CTZN"): its fields as in the BIQ file, from the length on. The same in
-// both releases; its reader and write are civ3/game/biq/tech.cpp.
+// and CTZN"): its fields as in the BIQ file, from the length on. Its reader
+// and write are civ3/game/biq/tech.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"

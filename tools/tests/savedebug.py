@@ -7,10 +7,10 @@ Debug mode (Shift+F1 to create units, among others) helps set up a situation
 to investigate from a save that has it, but the game offers no way to turn it
 on in a game under way. It is the game object's `debug_bits` (Game+0x28,
 docs/re/saves.md, "The game object"), saved in the GAME record: this sets its
-bits 4 and 8, which the game's own debug toggle (0x004eba60 in Steam's
-release) sets together, or clears them with --off and leaves the rest. The
-scenario's GAME section has a debug flag too, but the game reads it only when
-a new game starts, so it is not what this changes.
+bits 4 and 8, which the game's own debug toggle (0x004e3210) sets together,
+or clears them with --off and leaves the rest. The scenario's GAME section
+has a debug flag too, but the game reads it only when a new game starts, so
+it is not what this changes.
 
 The save is patched in place, written uncompressed when the game compressed
 it (it loads either), after the file as it was is copied to save.SAV.bak, or

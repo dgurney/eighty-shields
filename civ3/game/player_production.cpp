@@ -3,8 +3,7 @@
 // at their camps, and for the others the end of a golden age, the AI's
 // weights, contacts, the treasury's interest, deals and maintenance,
 // research, government, culture, war weariness, rates, the palace and the
-// warning of a low treasury. The code is the same in both releases but for
-// the compilers' arrangement of blocks.
+// warning of a low treasury.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -64,7 +63,7 @@ constexpr uint32_t none = 0xFFFFFFFFu;
 // its locals whose addresses it passes.
 constexpr uint32_t depth = 0x26f4;
 constexpr uint32_t direction_at = 0x26cc, dx_at = 0x26c8, dy_at = 0x26c4, popup_at = 0x26c0;
-// The popup's part (Steam 0x0062b5a0's popup), and the vtable slot through
+// The popup's part (0x0060f760's popup), and the vtable slot through
 // which it sets its text.
 // The popup's flags of the palace's upgrade [guess: no cancel].
 constexpr uint32_t popup_flags_palace = 0x40;

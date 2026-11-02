@@ -152,9 +152,9 @@ def words(rng: random.Random, lay, st, edge: int | None) -> int:
     return place(lay, st, data)
 
 
-# The quip's frame's city, below its entry's esp: Steam's original's and
-# the hand-written code's (advisors.cpp's advisor_quip, city_at), and GOG's
-# original's, whose frame is 4 bytes deeper; both hold the same city.
+# The quip's frame's city, below its entry's esp: the hand-written code's
+# (advisors.cpp's advisor_quip, city_at), and the original's, whose frame
+# is 4 bytes deeper; both hold the same city.
 QUIP_CITY = (0x48, 0x4C)
 
 

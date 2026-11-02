@@ -1,9 +1,7 @@
 // The AI's city sites and its settlers (docs/re/players.md, "The AI's city
 // sites"): a tile's value as a site for a player's city, whether a
 // landmass has a site, whether a site is clear of another unit's claim,
-// and the settlers' move function (the dispatcher's strategy bit 13). The
-// code is the same in both releases but for the compilers' arrangement of
-// registers.
+// and the settlers' move function (the dispatcher's strategy bit 13).
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -154,13 +152,13 @@ namespace civ3::ai {
 // terrain. `details` takes the last tile's yields and the counts.
 int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool fussy, gaddr<int32_t> details) {
 	// The last tile's yields, which the details take: the original's locals
-	// (Steam's 0x40, 0x44 and 4 below the entry esp, GOG's 0x3c, 0x40 and
-	// 0x20), unset where no tile of the area reaches its yields. That takes
+	// (0x3c, 0x40 and 0x20 below the entry esp), unset where no tile of the
+	// area reaches its yields. That takes
 	// every one in a city's area, which the count of them refuses but near a
 	// corner of the map, and only the interface's advice reads the details.
-	int32_t food = Field<int32_t>(c.mem, c.esp - off(0x40, 0x3c));
-	int32_t shields = Field<int32_t>(c.mem, c.esp - off(0x44, 0x40));
-	int32_t commerce = Field<int32_t>(c.mem, c.esp - off(4, 0x20));
+	int32_t food = Field<int32_t>(c.mem, c.esp - 0x3c);
+	int32_t shields = Field<int32_t>(c.mem, c.esp - 0x40);
+	int32_t commerce = Field<int32_t>(c.mem, c.esp - 0x20);
 	constexpr uint32_t depth = 0x4c;
 	const gaddr<int32_t> dx(c.esp - 0x4c), dy(c.esp - 0x48);
 	const Map map = the_map(c);
@@ -417,13 +415,13 @@ namespace civ3::units {
 // on or stay, and with no escort near it waits for one; with nothing to do
 // it waits (state 0x1d) and fortifies where that leaves it idle.
 void ai_move_settler(Cpu& c, Unit u) {
-	// GOG's frame is 8 bytes smaller, and has the path's length and the
-	// query's bytes elsewhere. They stay at each release's places: the
-	// escorts' query may leave its bytes unset, which are then what the
-	// original's frame held there (the tester's call logs differ elsewhere).
-	constexpr uint32_t depth = off(0x4c, 0x44);
-	const gaddr<int32_t> dx(c.esp - 0x14), dy(c.esp - 0x10), length(c.esp - off(0x2c, 0x30));
-	const gaddr<uint8_t> hold(c.esp - off(0x39, 0x31)), proceed(c.esp - off(0x3a, 0x32));
+	// The path's length and the query's bytes stay where the original's
+	// frame has them: the escorts' query may leave its bytes unset, which are
+	// then what the original's frame held there (the tester's call logs
+	// differ elsewhere).
+	constexpr uint32_t depth = 0x44;
+	const gaddr<int32_t> dx(c.esp - 0x14), dy(c.esp - 0x10), length(c.esp - 0x30);
+	const gaddr<uint8_t> hold(c.esp - 0x31), proceed(c.esp - 0x32);
 	const Map map = the_map(c);
 	const TradeNet net(c, globals::trade_net);
 	const int16_t home = direct_at<map::tile_at>(c, depth, u.x(), u.y()).landmass_of(c);
