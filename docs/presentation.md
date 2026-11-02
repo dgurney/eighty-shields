@@ -99,7 +99,7 @@ Stalls that remain:
 
 On Windows a `BitBlt` to the game's window took milliseconds, and some of the
 game's loops count passes instead of time with that cost in them. The unit
-animation loop (Steam `0x004f9100`, GOG `0x004f00f0`) ticks the map, which
+animation loop (`0x004f00f0`) ticks the map, which
 blits the whole window, once per pass, and gives up after 400 passes. A
 host where the blit is free runs a pass in about 1 ms and cuts the
 animation off: the Settler's 1.16 s build animation stopped at frame 5 of 14
@@ -126,12 +126,12 @@ cost, and small charges are carried until they add up to a millisecond.
   `autotest` doesn't count the wait as work, so the game still counts as idle
   while it animates the map between looks for input.
 
-Effects measured on the benchmark save (GOG, macOS, offscreen):
+Effects measured on the benchmark save (macOS, offscreen):
 
 - Loading is unchanged (2.1 to 2.3 s).
 - The AI turn takes 18.4 to 19.0 s instead of 15.5 to 15.9 s. Nearly all of
-  its drawing is the loop that waits for pending unit moves (GOG
-  `0x005bae60`): 41 moves, each about 100 to 300 ms longer than before. A
+  its drawing is the loop that waits for pending unit moves
+  (`0x005bae60`): 41 moves, each about 100 to 300 ms longer than before. A
   move's length depends on the pass rate in a way not worked out yet;
   `UpdateRate=120` makes the turn longer still (20.3 to 20.6 s), not
   shorter. One of the player's Settler moves takes 0.70 s instead of 0.60 s.

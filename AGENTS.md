@@ -1,7 +1,7 @@
 # Civ3 remaster: notes for working on this repo
 
 Read `docs/ARCHITECTURE.md` first, then `docs/ROADMAP.md`. Reverse-engineering
-specs are in `docs/re/` (`jgl.md`, `sound.md`, `exe-os.md`, `gog.md`, `rand.md`,
+specs are in `docs/re/` (`jgl.md`, `sound.md`, `exe-os.md`, `install.md`, `rand.md`,
 `multiplayer.md`, `crt.md`, `map.md`, `bic.md`, `saves.md`, `players.md`, `units.md`, `cities.md`,
 `engine.md`, `dcl.md`, `stack.md`, `heap.md`, `combat.md`, `debug.md`,
 `diplomacy.md`, `espionage.md`, `interface.md`); subsystem docs are in `docs/*.md`.
@@ -13,7 +13,7 @@ the docs.
   random draws, combat results and saves, bugs included. Never "fix" game
   behaviour in the HLE, the recompiler or hand-written code, not even an obvious
   bug (the broken scientific golden age, `docs/re/players.md`, "The scientific
-  age"; the AI's poor handling of armies); only the platform layer is new. Integration with Steam, GameSpy and DirectPlay is
+  age"; the AI's poor handling of armies); only the platform layer is new. Integration with GameSpy and DirectPlay is
   platform code (see the roadmap's first goal).
 - "Exactly the original's" is about the game, not its memory. The goal is a clean,
   modern codebase that plays the same game. The original's memory layout, stack
@@ -29,20 +29,6 @@ the docs.
   constraint of the transition, not a goal. The golden master's verdict is the
   value hashes and the saves without their unset bytes; the memory hashes are a
   debugging aid (`docs/ARCHITECTURE.md`, "What a hand-written function keeps").
-- The two releases are the same game. Where their code differs only in how
-  each build's compiler arranged it (the order of calls, what it inlined, a
-  value read once or twice, a frame's layout), don't match it per release.
-  Hand-written function bodies never test the release: `release_is_gog` is
-  `civ3::detail`'s, for `off()` alone. The differences live in the typed
-  views' layouts (`civ3/include/civ3/game/`, `off()`) and in
-  `civ3/overrides.toml`, which gives each function and global the releases
-  that have it; a body uses one value for both (the shallower frame, the
-  value no caller reads). The `release_branches` test
-  (`tools/tests/releases.py`) enforces it, with a short reviewed list of
-  exceptions, each with its reason (an unset slot the original reads, a
-  runtime that differs); shrink the list, don't grow it. If a check flags a
-  difference that changes nothing the game reads, show that, then make the
-  check accept it.
 - Generated code (`build/gen/`) is derived from the user's game files: never
   commit it. The same goes for anything copied from the game install, `re/`
   (Ghidra project, exports) and `re/thirdparty/` (C3X has no licence: read, don't copy).
@@ -59,27 +45,24 @@ the docs.
 ## Build and run
 ```sh
 uv sync --project tools --frozen   # the recompiler's Python environment (add --extra test for its tests)
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=$PWD/game_steam
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=$PWD/game_gog
 ninja -C build
-CIV3_DIR=$PWD/game_steam ./build/Civ3Remaster
+CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
 ```
-`./run.sh [--steam|--gog] [args]` does all of this in one step. `game_steam` is a
-local symlink to the Steam install and `game_gog` GOG's installer extracted by
-`tools/extract-gog.sh` (both ignored by git); `run.sh` builds GOG in `build-gog`.
+`./run.sh [args]` does all of this in one step. `game_gog` is GOG's installer
+extracted by `tools/extract-gog.sh`, or a link to a GOG install (ignored by git).
 On macOS (Apple silicon) the dependencies come from Homebrew (README), and
-`run.sh --gog` works the same; mind its 103-byte Unix socket paths for
+`run.sh` works the same; mind its 103-byte Unix socket paths for
 `CIV3R_CONTROL` (a relative path avoids the limit).
 On Windows, from a Developer PowerShell for VS: `cmake --preset windows
 -DCIV3_DIR=<install>` and `cmake --build --preset windows` (README, "Windows");
-`.\run.ps1 [--steam|--gog]` does that from any PowerShell, with
-`game_steam`/`game_gog` as junctions.
+`.\run.ps1` does that from any PowerShell, with `game_gog` as a junction.
 On a Mac with Xcode, `./run.sh --ipad` builds the iPadOS app (`ipad` preset,
 `build-ipad`), installs it on the connected iPad and runs it with its output
 here; `--ipad-sim` uses the simulator, and `./deploy-ipad.sh` only builds
 and installs (README, "iPad").
-The two releases are different builds with different addresses (`docs/re/gog.md`):
-a build is for the release of its `CIV3_DIR`, and platform code must work for
-both. Configure reruns the recompiler when `tools/recomp/*.py`, its metadata or
+The build is made from the 1.22 files of GOG's release (`docs/re/install.md`).
+Configure reruns the recompiler when `tools/recomp/*.py`, its metadata or
 the input binaries change.
 Check that a change compiles with both GCC and Clang (where the system has GCC):
 configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`.
@@ -136,9 +119,9 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
   Historical Ranking). Replay the session with
   `CIV3R_SCRIPT=@<scratch>/session.txt`; end it with `quit`.
 - Determinism and golden master: `CIV3R_DETERMINISTIC=1` plus the `hash` script
-  command; `tools/tests/golden.sh` (compare against a baseline from the same machine
-  and release), which also hashes each session's autosave; keep the saves with its
-  second argument and compare them with `tools/tests/savediff.py`.
+  command; `tools/tests/golden.sh` (compare against a baseline from the same
+  machine), which also hashes each session's autosave; keep the saves with its second
+  argument and compare them with `tools/tests/savediff.py`.
 - Coverage of the golden master: `tools/tests/coverage.sh <build> <out>` on a
   `-DCIV3_COVERAGE=ON` build lists what its sessions run, and the hand-written
   functions they don't reach.
@@ -148,8 +131,7 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
   they leave (docs/ARCHITECTURE.md, "Testing aids"). Use it for the functions
   whose tester worlds are hard to make (those high in the call graph), beside
   the `overrides` suite.
-- Recompiler instruction tests: `tools/recomp/tests/` (differential against Unicorn;
-  `--game ../game_gog` for GOG).
+- Recompiler instruction tests: `tools/recomp/tests/` (differential against Unicorn).
 
 ## Conventions
 - C++20, tabs, comments explain why (not what), no placeholder TODOs.
@@ -157,16 +139,13 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
   `hle/src/<area>.cpp`. Guest memory through `hle::rd32/wr32`, `rc::gptr`.
 - Game structures in hand-written code are typed views (`civ3/include/civ3/view.h`,
   `docs/ARCHITECTURE.md`): a `Layout` struct with offset `static_assert`s and a view with a
-  `CIV3_FIELD` per field, in `civ3/include/civ3/game/`; never `auto` from a field. An
-  offset, size or text label that differs between the releases is an `off()` there, never
-  in a `.cpp` (`tools/tests/releases.py`).
+  `CIV3_FIELD` per field, in `civ3/include/civ3/game/`; never `auto` from a field.
 - Hand-written game code: `civ3/`, `CIV3_*` macros from `civ3/include/civ3/override.h`,
-  listed with each release's address in `civ3/overrides.toml`, which says which releases
-  have a function (no `#ifdef CIV3_RELEASE_*` around one); a code address the code passes
+  listed with its address in `civ3/overrides.toml`; a code address the code passes
   is a `recompiled = true` entry's `civ3::entries::<name>`. Check each one with the
-  tester's `overrides` suite (both releases, which can run at once) and `golden.sh`
-  against a `-DCIV3_OVERRIDES=OFF` build: `tools/tests/golden-check.sh` does all four
-  builds at once (`build`, `build-off-steam`, `build-gog`, `build-off-gog` by default).
+  tester's `overrides` suite and `golden.sh` against a `-DCIV3_OVERRIDES=OFF` build:
+  `tools/tests/golden-check.sh` does both builds at once (`build` and `build-off` by
+  default).
 - Recompiler failures show up at runtime as traps with a guest address and a host
   backtrace; the usual cause is a missed indirect-jump target (switch tables), see
   `resolve_switch` in `tools/recomp/cfg.py`.

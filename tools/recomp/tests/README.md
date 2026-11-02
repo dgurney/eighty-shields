@@ -24,13 +24,11 @@ uv sync --frozen --extra test                       # once; Unicorn provides lib
 
 Needs `g++`, Nettle's headers (`nettle-devel` on Fedora, `nettle-dev` on
 Debian), and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
-`objcopy`, `nm`). The game is read from `CIV3_DIR` (or `--game`, default `game_steam/`),
-a Steam or GOG install: the game code under test, the per-function tables of
-`gen_funcs.py` and the known differences are that release's (`docs/re/gog.md`).
+`objcopy`, `nm`). The game is read from `CIV3_DIR` (or `--game`, default `game_gog/`),
+whose binaries must be the ones `tools/recomp/data/` has metadata for.
 Everything is built outside the checkout, in
-`~/.cache/civ3-difftest/<checkout>-<hash>/difftest-<release>/` (`$XDG_CACHE_HOME` if
-set; one directory per checkout, so worktrees do not share it, and per
-release, so that the Steam and GOG runs can run at the same time; the run
+`~/.cache/civ3-difftest/<checkout>-<hash>/difftest/` (`$XDG_CACHE_HOME` if
+set; one directory per checkout, so worktrees do not share it; the run
 prints it, and `--build-dir` chooses another), but for Unicorn's kept
 results (below), which every checkout shares. Objects are rebuilt when
 their source, their compiler flags or any header they include changes (the
@@ -45,8 +43,8 @@ of the overrides tests) takes the machine's lock for one
 each take several times as long. Before running, a run says what the
 plan estimates it to take and how many tests have no kept Unicorn
 results; one estimated at over `harness.LONG_RUN_MINUTES` (20) stops
-unless given `--long`. Unicorn's kept results take at most 16 GiB per
-release (`DIFFTEST_CACHE_GIB`), and the parts that failed runs left are
+unless given `--long`. Unicorn's kept results take at most 16 GiB
+(`DIFFTEST_CACHE_GIB`), and the parts that failed runs left are
 swept from every set after a day.
 
 The tests run in driver processes, `-j` of them at a time (default: one
@@ -69,7 +67,7 @@ Unicorn's run of a state depends only on the state, the test (its spec
 lines, with the addresses of its snippets), the test's own code, the
 driver, Unicorn, and the C library and CPU (Unicorn's x87 functions call
 libm's, which glibc picks for the CPU), so its result is kept for later
-runs, in `~/.cache/civ3-difftest/reference-<release>/`, by a hash of all
+runs, in `~/.cache/civ3-difftest/reference/`, by a hash of all
 of these, the checkout's path not among them, so that checkouts share
 them. A test's own code is the pages that its snippet and the snippets it
 calls were assembled to, with their bytes (`harness.own_pages`, the spec's
@@ -384,8 +382,7 @@ state whose result is kept counts as one run anew.
 A test whose states never reach the original's interesting paths passes
 as well as one that covers them, so a function whose states reach less
 than `coverage.FLOOR` of its original's blocks fails, unless
-`coverage.EXCEPTIONS` lists it, on the releases where it holds, with its
-reason (a path the game reaches only in a session the golden master
+`coverage.EXCEPTIONS` lists it with its reason (a path the game reaches only in a session the golden master
 covers, an error path that no state can make). The fix for one under the
 floor is its generator's, not the list. A run of all the overrides tests
 fails an entry that its function no longer needs. Until the generators
@@ -406,11 +403,11 @@ tester set for it, and at each value hash and every 200000 calls (up to
 an element of an array in one (`players[]`), or an object elsewhere that
 the walk reaches (`units[]`, `scenario.map.tiles[]`,
 `scenario.buildings[]`). The sessions' records are merged into
-`tools/recomp/data/<release>/ranges.json`, the values of the user's own
+`tools/recomp/data/ranges.json`, the values of the user's own
 runs, nothing of the game's files:
 
 ```sh
-CIV3_DIR=$PWD/game_steam tools/tests/ranges.sh build-shadow-steam /tmp/ranges-steam
+CIV3_DIR=$PWD/game_gog tools/tests/ranges.sh build-shadow /tmp/ranges
 ```
 
 An input's record is how often it was null, a pointer (an address of guest
@@ -479,9 +476,8 @@ otherwise fails its test, whatever its group shows otherwise.
 
 Each entry records how many states show the difference in the default run
 (`python -m recomp.tests` with no options other than `--game`, `--filter`, `-j`
-and the report options), on each release; more fail the run, and so do none, except for entries
-recorded with 0, which only larger runs need. Entries that name a function
-apply to the release whose binary has it at that address. The counts were taken on an
+and the report options); more fail the run, and so do none, except for entries
+recorded with 0, which only larger runs need. The counts were taken on an
 AMD Zen 5 with glibc's libm: on another CPU or C library the host-CPU and
 libm results can differ, and `--ignore-known-counts` skips the comparison.
 
@@ -540,15 +536,14 @@ end code refused, a frame with ebp where the bit reader saves edi
 fills 128 words,
 every direction below one counted rather than the mask's, a direction's
 first frame decoded into the player's sprite rather than the target's (the
-FLC decoder's, with its edge cases only, each planted in Steam's code and
-in GOG's), a text reader's open whose search does not go round from the
+FLC decoder's, with its edge cases only), a text reader's open whose search does not go round from the
 start, that compares keys with their case or pushes another return address
 for `_stricmp`, a reader's constructor that returns with another ecx or edx, a
 read_line that keeps the white space around a line, a
 trim that stops at the string's start, a search path without its last
 folder, a mapped file that keeps its size less one, made without being
 emptied, or closed with its mapping kept (the text test's, with its edge
-cases only, each in Steam's code and in GOG's), a PCX run one pixel longer, a negative palette entry
+cases only), a PCX run one pixel longer, a negative palette entry
 loaded at its low byte, a try level left at 0 around a destructor, a 16-bit
 line converted through the other format's table or pushing its last call's
 own address as the return address (the PCX decoders', the same way), a
@@ -565,13 +560,9 @@ iterator that pops no arguments, a stack probe that returns with esp four
 bytes too high,
 an atexit table grown by one entry rather than 4, a `_nh_malloc` that gives up after the new handler
 freed something, an `operator new` without the new handler, a free that
-never merges with the free block before it (GOG's: that frees nothing), a
-realloc that grows into a block in use (GOG's: that leaves the size
-unrounded), a calloc whose memory is not zeroed, an `_msize` that passes
-HeapSize a flag, a `_heap_init` that destroys another heap (GOG's: that
-keeps another choice), a small-block heap that rounds a size of 16n + 9 a
-block up, forgets which group it defers or pushes another return address
-(the heap's, with the heap test),
+frees nothing, a realloc that leaves the size unrounded, a calloc whose
+memory is not zeroed, an `_msize` that passes HeapSize a flag, a
+`_heap_init` that keeps another choice (the heap's, with the heap test),
 a conversions' table without `_cropzeros`, an integer with a precision
 padded with zeros, 26 digits kept by `__strgtold12`, a tie rounded up in
 the conversion to a double, a %d read without skipping white space,
@@ -580,7 +571,7 @@ another `this`, a COM method with its arguments swapped and another global
 read) while their recompiled
 originals pass, and the
 static checks below on small programs with known answers. The planted-bug
-check needs the game, from `CIV3_DIR` or `game_steam/`.
+check needs the game, from `CIV3_DIR` or `game_gog/`.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
@@ -682,7 +673,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   compared in that function's own test, where it is the outermost. A copy of
   a recompiled function, which runs as its
   copy on the lifted side too, keeps what the stack audit's runs read of
-  its frames (`kept.json`'s `"<release> recompiled"`, `docs/re/stack.md`),
+  its frames (`kept.json`'s `"recompiled"`, `docs/re/stack.md`),
   nothing for one whose frames they never read, as a hand-written
   function's `keeps` holds what they read of it; one whose `ret`s pop
   different sizes keeps its whole frame, as does code that is no copy,
@@ -701,9 +692,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   their bits), all of them with `frame = true`, here and in the dedicated
   tests' drivers (below). The suite refuses an entry without `frame = true`
   whose `keeps` lacks what later code reads of the function's frame and
-  registers in its release, which `tools/recomp/data/kept.json` lists
-  (`docs/re/stack.md`; `tools/tests/kept.sh` writes it); a release whose frames differ has its own
-  `keeps.steam` or `keeps.gog`, which takes the place of the shared one.
+  registers, which `tools/recomp/data/kept.json` lists
+  (`docs/re/stack.md`; `tools/tests/kept.sh` writes it).
   The call log (below) holds each stub's callee and arguments, never a
   return address, and no kept byte holds one that a hand-written
   function's call pushes, so those push none of the game's. Recompiled
@@ -871,7 +861,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   would need the rest of the process for is stubbed on both sides: the Win32 functions they import (through their relocated
   IAT slots, whether a copy calls through the slot or loads it into a
   register first) and the game functions of `gen_overrides.STUBS`, by entry
-  per release (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
+  (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
   nothing copied) and `free`, whose heap is set up at startup, and
   `operator new` and `delete`, which are `malloc`'s and `free`'s,
   `_heap_init`, `_msize`, whose heap the stubs' is not,
@@ -970,7 +960,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   WideCharToMultiByte gives the queue's result. GetCursor, LoadCursorA,
   SetCursor and GetTickCount give the queue's results, and CoCreateGuid a
   GUID of four of them. lstrcpynA copies as
-  Windows' does, and the registry's stubs, for the tests that read GOG's
+  Windows' does, and the registry's stubs, for the tests that read the
   folders, answer Install_Path as the HLE does; neither is logged, as
   hand-written code copies the string and asks the platform itself. The slot is either empty, so that the C runtime
   allocates the thread's data block on the first call, or holds a block,
@@ -1045,7 +1035,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `docs/re/stack.md`, "What the reads change"), and the self-check has a
   hand-written function that calls higher, with another value held, which
   passes. Nor does it matter where it calls lower than the original's run
-  writes, as where a release's original tail-jumps to a callee with its
+  writes, as where an original tail-jumps to a callee with its
   arguments in place: the dead bytes that the run never wrote hold what
   earlier code left there, which a read that mattered would read as its
   writer's kept bytes, whose writer's calls the log has at their depths
@@ -1059,9 +1049,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   the popup (`POPUP_ARGUMENT` plus it), which the depths leave alone, so
   that a pointer to the wrong member of a popup on the stack fails (as the
   debug key's choices once were, 8 bytes off). The anchor is each side's
-  own popup's address, which memory does not compare. The releases'
-  compilers inline a popup's destructor and its text's setters to
-  different depths, so the stubs of the destructor and its parts are not
+  own popup's address, which memory does not compare. The compiler
+  inlines a popup's destructor and its text's setters to different depths,
+  so the stubs of the destructor and its parts are not
   logged and take no result, `popup_construct`'s stub gives the popup a
   vtable whose slot 0x170 (the text's) is the `popup_text` callback, which
   the stubs of `popup_set_text_key` and `popup_form_set_text` call too, and
@@ -1172,7 +1162,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   callbacks, which random states would not feed with anything to
   decompress. The `dcl` test runs them over every compressed save,
   scenario and `Civ3XInf.dat` under the `--corpus` paths (by default the
-  game, the checkout's `game_steam/` and `game_gog/` and its saves), each
+  game, the checkout's `game_gog/` and its saves), each
   content once: explode
   over the file, and implode over what it decompresses to (`dcl.decode`,
   from the image's code tables), with the file's mode and dictionary. And
@@ -1227,7 +1217,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   notes a hash of its pixels, and the jgl palette's SetRGB one of its
   entries. The scripts open and decode every FLC under the `--corpus`
   paths, each
-  content once (1576 in the installs), frame by frame and each direction
+  content once (1576 in the install), frame by frame and each direction
   through its ring frame, with a copy of the bytes, the cache or neither
   as the file's hash picks; and edge cases: FLCs made of every chunk type
   in sizes and creators that give their own header or a made-up one, odd
@@ -1238,8 +1228,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   FLC owns, headers without directions or frames (which divide by zero),
   corrupt chunk sizes, counts and lines, chunks cut short, and files cut
   after a frame, followed by empty frames that the decoder reads on into.
-  Their states leave GOG's SSE2 flag at 0, as the game does now that the
-  CPU-info library that set it is dropped (`docs/re/gog.md`, 3.3).
+  Their states leave the SSE2 flag at 0, as the game does now that the
+  CPU-info library that set it is dropped (`docs/re/exe-os.md`, 11).
 
   The C runtime's heap (`civ3/crt/heap.cpp`, `docs/re/crt.md`, "The heap";
   `test = "heap"`) has a test of its own too (`heap.py`): the heap keeps its
@@ -1259,20 +1249,16 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   block that grows, reserve 64 KiB aligned and give zeroed pages on commit;
   the allocations among their calls fail where the state's 64-bit mask has
   the bit of their count. The new handler is a guest function that says it
-  freed something as many times as the state says. Some scripts fill more
-  than one of Steam's 1 MiB regions and free them, so that groups are
-  decommitted and regions released, and some make the array of region
-  headers look full, so that it grows. After each call the driver notes its
+  freed something as many times as the state says. After each call the driver notes its
   index, eax, ebx, esi, edi and esp, the parts of ecx and edx that the
   function's `keeps` lists, and a hash of the heap's bookkeeping (the stubs'
-  state, and Steam's small-block heap's globals, region headers and the
-  bookkeeping of the region and group it allocated from last) in the call
+  state) in the call
   log, and the last 63 calls run on stacks of their own in BIG, whose dead
   bytes are compared by their writers' keeps (`dead`), so that what each
   call leaves below its stack is compared too. realloc's calls of
   malloc and free and operator delete's of free reach `GAME_STUBS`' stubs,
   as everywhere in the tester (they take those functions' names), so the
-  scripts free blocks with free. GOG's states never reach its small-block
+  scripts free blocks with free. The states never reach the small-block
   heaps: GetVersionExA's stub reports Windows XP, as the HLE's does, and
   `__heap_select` chooses the process heap.
 
@@ -1288,10 +1274,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   palettes with a jgl palette and its lookup tables (SetRGB notes a hash of
   the colours), the default font, the engine's palette list as the flc
   test's (empty or not, with an arena or its virtual base's), the file's
-  bytes, and stubs of the tables the surface holds, Steam's palette
-  destructor and Steam's LockBits of 16 bits, whose tail jump through the
-  vtable the tester cannot copy (the stub calls instead). operator new and
-  delete, and the palette's constructor and destructors are the flc
+  bytes, and stubs of the tables the surface holds. operator new and
+  delete, and the palette's constructor and destructor are the flc
   test's stubs, as stubs are shared by entry: the world keeps that test's
   places for them, and the constructor gives the palette the jgl palette of
   a world dword, none in the flc test, as the game's does. The mapped file
@@ -1302,7 +1286,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   two areas, the jgl surface's fields and the engine's surface; a call
   writes over the frame of the one before, so most states make one. The
   states read every PCX under the `--corpus` paths, each
-  content once (3349 in the installs, in tests of about 4 MiB of files
+  content once (3347 in the install, in tests of about 4 MiB of files
   each), through the reader with the surface's own palette, a new one of
   the list or the one given (or none), into 8 bits or (for one in four, by
   the file's hash) into 16 through the delegate; and edge cases: made-up files of runs of every count,
@@ -1325,7 +1309,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   same surface and into one without a jgl surface. Lines whose clipped
   ends are one pixel are left out, as the original writes on until it
   faults; so are palettes loaded from entries whose load would read a
-  return address in the frame, the copy's in the test: GOG's past 255,
+  return address in the frame, the copy's in the test: those past 255,
   those from -40 and a negative count, whose load hands jgl's palette a
   buffer it left unfilled.
 
@@ -1349,14 +1333,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   state says) and the platform's file API in the tester. A driver runs a
   script of calls (the reader's constructor, open, read_line and close, the
   global reader's thunks, the search path's find and fopen, the mapped
-  file's constructor, destructor, open, create, close and Steam's size and
-  view), with writes of dwords
+  file's constructor, destructor, open, create and close), with writes of
+  dwords
   between them, and notes each call's result, hashes of the object it
   worked on and of the reader's line, and of the ecx and edx it returns
   with the parts its `keeps` lists; a read is skipped when the reader has
   no file, which would read through a null stream. The scripts read every
-  text file under the `--corpus` paths, each content once (121 in the
-  installs), whole through the global reader, then look up its keys out of
+  text file under the `--corpus` paths, each content once (101 in the
+  install), whole through the global reader, then look up its keys out of
   order, as many as about 6 MiB of searching allows, with a few lines read
   after each, through both readers; and edge cases, each a test of its own:
   keys in other case, as prefixes of others, with white space around them
@@ -1368,7 +1352,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   buffer itself, and a folder that the name runs past the buffer from; the
   key indexes' offsets, also wrong ones; reads that fail short of the end
   and streams without a buffer; keys as long as their
-  buffer holds and, in Steam, longer; and the mapped files opened, not
+  buffer holds; and the mapped files opened, not
   found, their mappings and views failing, opened again and closed twice,
   and made new, over a file, empty, past the file system's room and failing
   to be made.
@@ -1393,7 +1377,7 @@ returns, `__except` blocks, catch continuations), returns past the caller
 diagnostics (warnings and metadata errors), the checks on flags passed
 between functions, and hand-written functions (what is emitted for them,
 which ones the recompiler refuses, the errors in `civ3/overrides.toml` it
-reports, and the named globals and imports it resolves per release, and
+reports, and the named globals and imports it resolves, and
 the `overrides` suite's checks of the argument kinds, of the test-only
 list and of relocated places, and the states it makes) on small synthetic
 images; it needs no game files or toolchain.

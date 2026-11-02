@@ -8,15 +8,14 @@ a section of a scenario's map, which share the FOURCC. The layout is
 `civ3::Unit` (`civ3/include/civ3/game/unit.h`); the constructors and the
 record's size, write and read are hand-written (`civ3/game/unit.cpp`).
 
-Evidence is instruction addresses (Steam unless marked GOG) and the
-benchmark save loaded (`saves/benchmark_civ3complete.SAV`, save format
-0x18, minor 0xa: 1107 units, ids 0 to 1164), whose units hold the same
-bytes in both releases but for pointers and vtables.
+Evidence is instruction addresses and the benchmark save loaded
+(`saves/benchmark_civ3complete.SAV`, save format 0x18, minor 0xa: 1107
+units, ids 0 to 1164).
 
 ## The object
 
-A unit is `new 0x404` (0x0059d9c9, 0x005759ae, 0x00575b97), the same
-layout in both releases: three classes, laid out flat. The unit's base
+A unit is `new 0x404` (0x0059037c, 0x0056957e, 0x00569767): three
+classes, laid out flat. The unit's base
 derives from DataIO, at 0, with the FOURCC "UNIT", and from a class with
 one virtual method (its scalar deleting destructor) at 0x1c, whose objects
 the game's lists hold: the unit list's items point at 0x1c, so the code
@@ -26,31 +25,31 @@ and 23 pure ones. Inside it are the ids of its escorters, a record of their
 own (IDLS, at 0x1f8), and its animation (0x27c, 0x188 bytes, to the end;
 below).
 
-| | Steam | GOG |
-|---|---|---|
-| the unit's vtable (28 slots), its list item's at 0x1c (1) | 0x0068add0, 0x0068adcc | 0x0066dcf0, 0x0066dce8 |
-| the base's (28, 5 to 27 `_purecall`), its list item's | 0x0068cb98, 0x0068cb94 | 0x0066fae0, 0x0066fad8 |
-| the list item's own (1), which the base's constructor stores first | 0x00686170 | 0x00669058 |
-| the escorters' (5: DataIO's slots) | 0x0068cb80 | 0x0066fac4 |
-| the unit's constructor (thiscall, returns `this`) | 0x00578230 | 0x0056be00 |
-| the base's constructor, its exception handler | 0x005c1150, 0x00680192 | 0x005b2850, 0x00661e22 |
-| the unit's destructor, scalar deleting destructor (`ret 4`), the item's thunk (`sub ecx, 0x1c; jmp`) | 0x00578310, 0x005782f0, 0x005780b0 | 0x0056bee0, 0x0056bec0, 0x0056bd00 |
-| the base's destructor (exception handler 0x006801eb / 0x00661e7b), scalar deleting destructor, thunk | 0x005c12f0, 0x005c12d0, 0x005dc7f0 | 0x005b29e0, 0x005b29c0, 0x005cd820 |
-| the record's size, write, read (slots 4, 2 and 3; thiscall, write and read `ret 4`) | 0x005dbfc0, 0x005dc000, 0x005dc050 | 0x005cd010, 0x005cd050, 0x005cd0a0 |
-| `init(id, type, owner, barbarian_tribe)` (`ret 0x10`): the game's fields, then `set_state(0)` | 0x005ca540 | 0x005bb9e0 |
-| `Leader::spawn_unit(type, x, y, barbarian_tribe, id, flag, leader_kind, race)` (`ret 0x20`, C3X's name) | 0x00575900 | 0x005694d0 |
-| the escorters' reset to ten free slots, write, read, size, scalar deleting destructor | 0x005c0c70, 0x005c0e30, 0x005c0d50, 0x005c0d20, 0x005c0a70 | 0x005b2370, 0x005b2520, 0x005b2450, 0x005b2420, 0x005b2160 |
-| `set_escortee(id)` (`ret 4`): takes the unit out of its escortee's escorters, sets `escortee` | 0x005c1840 | 0x005b2f10 |
-| `add_escorter(id)` (`ret 4`): adds an escorter, the farthest one out when there are `escorts_needed` already | 0x005c15f0 | 0x005b2cd0 |
-| `set_state(state)` (`ret 4`), `escortee()` (`mov eax, [ecx+0x1c4]`), `set_leader_kind(k)` (`ret 4`) | 0x005c1970, 0x005c1960, 0x005c4f80 | 0x005b3040, 0x005b3030, 0x005b6620 |
-| `pop_next_move_from_path()` ("Moving"), `max_move_points()`, `max_hit_points()`, `containing_army()` ("The queries") | 0x005c1be0, 0x005cd030, 0x005cd180, 0x005cb620 | 0x005b3290, 0x005be470, 0x005be5b0, 0x005bca90 |
-| `add_to_army(Unit*)` (`ret 4`, `this` the army), `move(x, y)` (`ret 8`, C3X's name, "Moving") | 0x005cb840, 0x005cbde0 | 0x005bcc90, 0x005bd220 |
-| the go-to (#63) | 0x00464110 | 0x00461c90 |
-| the animation's constructor, destructor | 0x00402720, 0x00402850 | 0x00402270, 0x004023a0 |
+| | Address |
+|---|---|
+| the unit's vtable (28 slots), its list item's at 0x1c (1) | 0x0066dcf0, 0x0066dce8 |
+| the base's (28, 5 to 27 `_purecall`), its list item's | 0x0066fae0, 0x0066fad8 |
+| the list item's own (1), which the base's constructor stores first | 0x00669058 |
+| the escorters' (5: DataIO's slots) | 0x0066fac4 |
+| the unit's constructor (thiscall, returns `this`) | 0x0056be00 |
+| the base's constructor, its exception handler | 0x005b2850, 0x00661e22 |
+| the unit's destructor, scalar deleting destructor (`ret 4`), the item's thunk (`sub ecx, 0x1c; jmp`) | 0x0056bee0, 0x0056bec0, 0x0056bd00 |
+| the base's destructor (exception handler 0x00661e7b), scalar deleting destructor, thunk | 0x005b29e0, 0x005b29c0, 0x005cd820 |
+| the record's size, write, read (slots 4, 2 and 3; thiscall, write and read `ret 4`) | 0x005cd010, 0x005cd050, 0x005cd0a0 |
+| `init(id, type, owner, barbarian_tribe)` (`ret 0x10`): the game's fields, then `set_state(0)` | 0x005bb9e0 |
+| `Leader::spawn_unit(type, x, y, barbarian_tribe, id, flag, leader_kind, race)` (`ret 0x20`, C3X's name) | 0x005694d0 |
+| the escorters' reset to ten free slots, write, read, size, scalar deleting destructor | 0x005b2370, 0x005b2520, 0x005b2450, 0x005b2420, 0x005b2160 |
+| `set_escortee(id)` (`ret 4`): takes the unit out of its escortee's escorters, sets `escortee` | 0x005b2f10 |
+| `add_escorter(id)` (`ret 4`): adds an escorter, the farthest one out when there are `escorts_needed` already | 0x005b2cd0 |
+| `set_state(state)` (`ret 4`), `escortee()` (`mov eax, [ecx+0x1c4]`), `set_leader_kind(k)` (`ret 4`) | 0x005b3040, 0x005b3030, 0x005b6620 |
+| `pop_next_move_from_path()` ("Moving"), `max_move_points()`, `max_hit_points()`, `containing_army()` ("The queries") | 0x005b3290, 0x005be470, 0x005be5b0, 0x005bca90 |
+| `add_to_army(Unit*)` (`ret 4`, `this` the army), `move(x, y)` (`ret 8`, C3X's name, "Moving") | 0x005bcc90, 0x005bd220 |
+| the go-to (#63) | 0x00461c90 |
+| the animation's constructor, destructor | 0x00402270, 0x004023a0 |
 
 The constructors put three units together: `spawn_unit` calls the unit's
-constructor for a new id (0x00575bb6), but inlines it for a given id
-(0x005759cf), and so does the load (0x0059d9ee, GOG 0x005903a1): all three
+constructor for a new id (0x00569786), but inlines it for a given id
+(0x0056959f), and so does the load (0x005903a1): all three
 call the base's constructor.
 
 ### Construction
@@ -65,7 +64,7 @@ parts are made). The escorters are a DataIO of the FOURCC "idls", whose
 vector is empty, then reset to ten free slots (-1), with 1 at their 0x1c.
 The vector's allocator, an empty class whose byte the vector keeps at 0x24,
 is copied from the top byte of a local of the constructor's frame that
-nothing writes ([esp+0x13], 0x005c119a), so it holds what the stack held
+nothing writes ([esp+0x13], 0x005b289a), so it holds what the stack held
 there. The unit's constructor then sets the unit's vtables.
 
 Neither constructor writes the game's fields (0x20 to 0x1d8 and the others
@@ -76,81 +75,80 @@ the memory held before, which its record saves: the stale bytes that
 varies") are those of the pads, the name past its NUL, the path past its
 length and `unknown_1cc`.
 
-The base's constructor and the read differ between the releases in
-scheduling and registers only, and GOG's constructor does not test the
-string's address before calling `mmioStringToFOURCCA`, as Steam's does.
+The base's constructor does not test the string's address before calling
+`mmioStringToFOURCCA`.
 
 ### Fields
 
-"init" is `init` 0x005ca540, "ctor" the base's constructor; "rec" a field
+"init" is `init` 0x005bb9e0, "ctor" the base's constructor; "rec" a field
 in the record.
 
 | Field | Offset | Type | What |
 |---|---|---|---|
 | `io` | 0x000 | DataIO | "UNIT"; the benchmark's: size 0x1d8, block +0x20 to +0x1f4 (a read's) |
 | `item_vtable` | 0x01c | ptr | the list item's vtable; the unit list points here |
-| `id` | 0x020 | int32 | rec; its index in the unit list: init 0x005ca570; the load puts the unit in the list's slot `id` (0x0059dabb); equal to the index in all 1107 units |
-| `x`, `y` | 0x024, 0x028 | int32 | rec; init -1; `move` 0x005cbe2b, 0x005cbe31; the tile is `(width / 2) * y + x / 2` (0x0059dbeb); 4 to 154 and 10 to 157 in the benchmark (160 wide) |
-| `previous_x`, `previous_y` | 0x02c, 0x030 | int32 | rec; `move` copies `x` and `y` there (0x005cbe20, 0x005cbe2e); init -1, as 736 units have |
-| `owner` | 0x034 | int32 | rec; the player, an index into the players at 0x00a75698 / 0x00a52e98 (0x20e4 apart, 0x0059dce0); 0 to 8 in the benchmark |
-| `race` | 0x038 | int32 | rec; init from the owner's `+0x20` (0x005ca591); `spawn_unit` gives its own (0x00575dc2); 0 to 31 |
-| `barbarian_tribe` | 0x03c | int32 | rec; init's argument, or 0x4b for player 0's when it is -1 (0x005ca552) |
-| `type` | 0x040 | int32 | rec; a PRTO record's index: the scenario's `unit_types` (0x009e99e0) times 0x138 (0x00578266); 1 to 140 in the benchmark, of 141 |
-| `experience` | 0x044 | int32 | rec; an EXPR record's index (0x009e68cc, 0x2c apart, whose 0x24 is the hit points, 0x005cd281); init 1; 0 to 3 |
-| `status` | 0x048 | uint32 | rec; flags: init 0; bit 2 tested (0x005c2404, C3X: attacked this turn), bit 3 set by the air recon (0x005d6341), bits 7 and 8 cleared by `clear_orders` (0x005782b3, C3X: sentry) |
-| `damage` | 0x04c | int32 | rec; hit points lost: `max_hit_points() - damage`, signed (`js`, 0x004643ed); an army's adds up its units' (0x005cb85f); init 0 |
-| `moves_used` | 0x050 | int32 | rec; `max_move_points() - moves_used` (0x0044bae0); the go-to sets it to the maximum (0x004642f2); init 0; 0 to 18 in the benchmark (thirds) |
-| `job_progress` | 0x054 | int32 | rec; a worker's turns of work on its job: 2 to 36 on the benchmark's workers at work; `set_state` and `move` zero it (0x005c1b3a, 0x005cbe34) |
-| `job` | 0x058 | int32 | rec; the worker's job, the map's index of it: state 2 has 0, 3 1, 5 3, 6 4, 9 7, 24 8 in the benchmark; `set_state` and `move` set -1 (0x005c1b33, 0x005cbe3b) |
-| `selected` | 0x05c | uint8 | rec; the unit selection (0x004e4440) clears the last one's and sets the new one's (0x004e447c, 0x004e4483); the load selects the last unit read with it (0x0059dd8c, 0x0059f1ab); init 0 |
-| `unknown_5d` | 0x05d | uint8 | rec; init 0; set and cleared in 0x005c96e0, 0x005c9990 and 0x005c9d50, read in 0x005c917a for a unit of the human player without moves |
+| `id` | 0x020 | int32 | rec; its index in the unit list: init 0x005bba0b; the load puts the unit in the list's slot `id` (0x00590470); equal to the index in all 1107 units |
+| `x`, `y` | 0x024, 0x028 | int32 | rec; init -1; `move` 0x005bd26d, 0x005bd273; the tile is `(width / 2) * y + x / 2` (0x00590598); 4 to 154 and 10 to 157 in the benchmark (160 wide) |
+| `previous_x`, `previous_y` | 0x02c, 0x030 | int32 | rec; `move` copies `x` and `y` there (0x005bd262, 0x005bd270); init -1, as 736 units have |
+| `owner` | 0x034 | int32 | rec; the player, an index into the players at 0x00a52e98 (0x20e4 apart, 0x0059068d); 0 to 8 in the benchmark |
+| `race` | 0x038 | int32 | rec; init from the owner's `+0x20` (0x005bba2c); `spawn_unit` gives its own (0x00569988); 0 to 31 |
+| `barbarian_tribe` | 0x03c | int32 | rec; init's argument, or 0x4b for player 0's when it is -1 (0x005bb9f5) |
+| `type` | 0x040 | int32 | rec; a PRTO record's index: the scenario's `unit_types` (0x009c71e0) times 0x138 (0x0056be36); 1 to 140 in the benchmark, of 141 |
+| `experience` | 0x044 | int32 | rec; an EXPR record's index (0x009c40cc, 0x2c apart, whose 0x24 is the hit points, 0x005be695); init 1; 0 to 3 |
+| `status` | 0x048 | uint32 | rec; flags: init 0; bit 2 tested (0x005b3ab4, C3X: attacked this turn), bit 3 set by the air recon (0x005c74b1), bits 7 and 8 cleared by `clear_orders` (0x0056be83, C3X: sentry) |
+| `damage` | 0x04c | int32 | rec; hit points lost: `max_hit_points() - damage`, signed (`js`, 0x00461f6b); an army's adds up its units' (0x005bccaf); init 0 |
+| `moves_used` | 0x050 | int32 | rec; `max_move_points() - moves_used` (0x00449b70); the go-to sets it to the maximum (0x00461e75); init 0; 0 to 18 in the benchmark (thirds) |
+| `job_progress` | 0x054 | int32 | rec; a worker's turns of work on its job: 2 to 36 on the benchmark's workers at work; `set_state` and `move` zero it (0x005b3220, 0x005bd276) |
+| `job` | 0x058 | int32 | rec; the worker's job, the map's index of it: state 2 has 0, 3 1, 5 3, 6 4, 9 7, 24 8 in the benchmark; `set_state` and `move` set -1 (0x005b3227, 0x005bd27d) |
+| `selected` | 0x05c | uint8 | rec; the unit selection (0x004dba70) clears the last one's and sets the new one's (0x004dbaac, 0x004dbab3); the load selects the last unit read with it (0x00590733, 0x00591b8b); init 0 |
+| `unknown_5d` | 0x05d | uint8 | rec; init 0; set and cleared in 0x005babb0, 0x005bae60 and 0x005bb210, read in 0x005ba69a for a unit of the human player without moves |
 | | 0x05e | 2 bytes | padding, in the record |
-| `container` | 0x060 | int32 | rec; the id of the army it is in, or -1: `max_move_points` adds up the units whose `container` is the army's id (0x005cd0cf), `containing_army` 0x005cb620; init -1, as all units in the benchmark; or the transport it is aboard: what a unit carries are the units on its tile with its id here (0x005cd600, `can_disembark_anything`, "Moving and transport") |
-| `state` | 0x064 | int32 | rec; its orders (below): `set_state` writes it (0x005c1b36, 0x005c1b76); the load adds 3 to a state from 0xb on in a save of minor 0 (0x0059dd75) |
-| `automated` | 0x068 | uint8 | rec; the go-to's path flags (0x00464265), the standing orders (0x0044bc1b); `clear_orders` clears it (0x005782b9); init 0 |
+| `container` | 0x060 | int32 | rec; the id of the army it is in, or -1: `max_move_points` adds up the units whose `container` is the army's id (0x005be513), `containing_army` 0x005bca90; init -1, as all units in the benchmark; or the transport it is aboard: what a unit carries are the units on its tile with its id here (0x005be9e0, `can_disembark_anything`, "Moving and transport") |
+| `state` | 0x064 | int32 | rec; its orders (below): `set_state` writes it (0x005b322e); the load adds 3 to a state from 0xb on in a save of minor 0 (0x0059071c) |
+| `automated` | 0x068 | uint8 | rec; the go-to's path flags (0x00461dea), the standing orders (0x00449ca5); `clear_orders` clears it (0x0056be89); init 0 |
 | | 0x069 | 3 bytes | padding, in the record |
-| `recon_x`, `recon_y` | 0x06c, 0x070 | int32 | rec; the tile of its last air recon (C3X's `perform_air_recon`, 0x005d6330, with `status` bit 3); init -1 |
-| `name` | 0x074 | char[0x3c] | rec; a name of its own, empty from init (0x005ca611); `spawn_unit` copies a great leader's name in (0x00575f82); the records before the format 0x12 hold its first 0x20 bytes **[guess: 0x3c bytes, to the next field]** |
-| `goto_x`, `goto_y` | 0x0b0, 0x0b4 | int32 | rec; the go-to's destination: the go-to passes it to `Trade_Net_set_unit_path` (0x0046427f to 0x004642ab) and compares it with `x` and `y` (0x004643cc); `set_state` sets -1 (0x005c1a04); -1 in 1105 units of the benchmark, the automated workers' (-1, -1) of #63 |
-| `target_x`, `target_y` | 0x0b8, 0x0bc | int32 | rec; `set_target` (slot 0x60) sets them to its tile when the type has bit 13 of PRTO+0x8c and 0x0044f4a0 agrees; `clear_orders` and init -1; read by 0x005d0d46; -1 in the benchmark **[guess: what for]** |
-| `path` | 0x0c0 | int8[0x100] | rec; the go-to's path, directions to the next tile taken from the end: `path[path_length - 1]` (`movsx`, 0x005c1c2d, 0x005c1cf5) |
-| `path_length` | 0x1c0 | int32 | rec; signed (`jg`, 0x005c1bef); `set_state` and the go-to zero it (0x005c1a12, 0x0046416c); 0 to 23 in the benchmark |
+| `recon_x`, `recon_y` | 0x06c, 0x070 | int32 | rec; the tile of its last air recon (C3X's `perform_air_recon`, 0x005c74a0, with `status` bit 3); init -1 |
+| `name` | 0x074 | char[0x3c] | rec; a name of its own, empty from init (0x005bbaac); `spawn_unit` copies a great leader's name in (0x00569b44); the records before the format 0x12 hold its first 0x20 bytes **[guess: 0x3c bytes, to the next field]** |
+| `goto_x`, `goto_y` | 0x0b0, 0x0b4 | int32 | rec; the go-to's destination: the go-to passes it to `Trade_Net_set_unit_path` (0x00461e04 to 0x00461e30) and compares it with `x` and `y` (0x00461f4a); `set_state` sets -1 (0x005b30c7); -1 in 1105 units of the benchmark, the automated workers' (-1, -1) of #63 |
+| `target_x`, `target_y` | 0x0b8, 0x0bc | int32 | rec; `set_target` (slot 0x60) sets them to its tile when the type has bit 13 of PRTO+0x8c and 0x0044d450 agrees; `clear_orders` and init -1; read by 0x005c21bc; -1 in the benchmark **[guess: what for]** |
+| `path` | 0x0c0 | int8[0x100] | rec; the go-to's path, directions to the next tile taken from the end: `path[path_length - 1]` (`movsx`, 0x005b32dd, 0x005b33af) |
+| `path_length` | 0x1c0 | int32 | rec; signed (`jg`, 0x005b329f); `set_state` and the go-to zero it (0x005b30db, 0x00461cec); 0 to 23 in the benchmark |
 | `escortee` | 0x1c4 | int32 | rec; the id of the unit it escorts, or -1: `set_escortee`, `escortee()`; in the benchmark each escortee's escorters list the unit (162 and 388, 513 and 689, 612 and 32, 1036 and 467) |
-| `ai_city` | 0x1c8 | int32 | rec; a city's id, which the AI's worker code (0x0045ea70, 0x00456430 to 0x00456f50) looks up in the city list (0x0045ebef); init and `clear_orders` -1; 6 to 262 on workers in the benchmark **[guess: the city it works for]** |
+| `ai_city` | 0x1c8 | int32 | rec; a city's id, which the AI's worker code (0x0045c750, 0x00454270 to 0x00454da0) looks up in the city list (0x0045c8ce); init and `clear_orders` -1; 6 to 262 on workers in the benchmark **[guess: the city it works for]** |
 | `unknown_1cc` | 0x1cc | int32 | rec; nothing of the unit's writes it: stale in the benchmark |
-| `army_top_defender` | 0x1d0 | int32 | rec; an army's best defender's id, which `add_to_army` sets (0x005cb9eb, 0x005cb9f9) and `move` reads (0x005cbed5); init -1 |
-| `army_size` | 0x1d4 | int32 | rec; the units added to an army (0x005cb896); init 0 |
+| `army_top_defender` | 0x1d0 | int32 | rec; an army's best defender's id, which `add_to_army` sets (0x005bce38, 0x005bce46) and `move` reads (0x005bd317); init -1 |
+| `army_size` | 0x1d4 | int32 | rec; the units added to an army (0x005bcce6); init 0 |
 | `old_escorter` | 0x1d8 | int32 | rec; the escorter of a record before the format 0x18, which the read adds again; a record of version 1 sets -1; init -1; nothing else uses it |
-| `unknown_1dc` | 0x1dc | uint8 | rec; set to 1, then 0, around calls in 0x005c1e10, 0x005c3bf0 and 0x005c5670; init and the base's destructor 0 **[guess: busy]** |
+| `unknown_1dc` | 0x1dc | uint8 | rec; set to 1, then 0, around calls in 0x005b34c0, 0x005b5280 and 0x005b6ce0; init and the base's destructor 0 **[guess: busy]** |
 | | 0x1dd | 3 bytes | padding, in the record |
-| `bombard_x`, `bombard_y` | 0x1e0, 0x1e4 | int32 | rec; the tile its automatic bombardment aims at: 0x00468fd0 (from `carry_out_orders`) checks it and bombards it; ctor and init -1 |
-| `group_move` | 0x1e8 | uint8 | rec; `take_turn` of a unit with it goes up its escortees to the first and takes that one's turn, or the go-to's (0x0046976b to 0x00469860); 0x005dc2c0 lets the group go and clears it (0x005dc43e); ctor and init 0 **[guess: it moves with the units it escorts]** |
+| `bombard_x`, `bombard_y` | 0x1e0, 0x1e4 | int32 | rec; the tile its automatic bombardment aims at: 0x004669a0 (from `carry_out_orders`) checks it and bombards it; ctor and init -1 |
+| `group_move` | 0x1e8 | uint8 | rec; `take_turn` of a unit with it goes up its escortees to the first and takes that one's turn, or the go-to's (0x0046713b to 0x0046722b); 0x005cd300 lets the group go and clears it (0x005cd47c); ctor and init 0 **[guess: it moves with the units it escorts]** |
 | | 0x1e9 | 1 byte | padding, in the record |
-| `captive_type` | 0x1ea | int16 | rec; the PRTO index of a unit it carries, which 0x005c5670 spawns where it is brought (0x005c5823 to 0x005c5850) and then sets -1; ctor and init -1 **[guess: the princesses of capture-the-princess scenarios]** |
-| `captive_race` | 0x1ec | int8 | rec; that unit's race (`movsx`, 0x005c5859), -1 for none (0x005c5733); ctor and init -1 |
-| `unknown_1ed` | 0x1ed | uint8 | rec; ctor and init 0; cleared at the start of 0x005d65b0 **[guess: the unit's turn's start]**, and by a read of a record of the format 0x12; set, it halves the type's defence above 1 (`defence_strength`, 0x005cd573) |
+| `captive_type` | 0x1ea | int16 | rec; the PRTO index of a unit it carries, which 0x005b6ce0 spawns where it is brought (0x005b6e9f to 0x005b6ed0) and then sets -1; ctor and init -1 **[guess: the princesses of capture-the-princess scenarios]** |
+| `captive_race` | 0x1ec | int8 | rec; that unit's race (`movsx`, 0x005b6ed9), -1 for none (0x005b6da7); ctor and init -1 |
+| `unknown_1ed` | 0x1ed | uint8 | rec; ctor and init 0; cleared at the start of 0x005c7700 **[guess: the unit's turn's start]**, and by a read of a record of the format 0x12; set, it halves the type's defence above 1 (`defence_strength`, 0x005be953) |
 | | 0x1ee | 2 bytes | padding, in the record |
 | `record_version` | 0x1f0 | int32 | rec; 2 (`Unit::current_record_version`) from ctor, init and write; a read of a record below 2 (signed) reads no escorters |
-| `leader_kind` | 0x1f4 | int32 | rec, the last field; bits: 1 a military great leader, 2 a scientific one (C3X's names): `set_leader_kind` (from `spawn_unit`), tested at 0x005cec70 (`& 3`) and 0x005cef11 (`& 2`); 0 in the benchmark |
+| `leader_kind` | 0x1f4 | int32 | rec, the last field; bits: 1 a military great leader, 2 a scientific one (C3X's names): `set_leader_kind` (from `spawn_unit`), tested at 0x005c00f0 (`& 3`) and 0x005c0378 (`& 2`); 0 in the benchmark |
 | `escorters` | 0x1f8 | IDLS | the escorters (below) |
-| `unknown_22c` | 0x22c | int32 | ctor 0; read by 0x005d53c4. Not in the record, nor anything after it |
+| `unknown_22c` | 0x22c | int32 | ctor 0; read by 0x005c6574. Not in the record, nor anything after it |
 | `unknown_230` | 0x230 | int32 | ctor -1 |
 | `unknown_234` to `unknown_240` | 0x234 to 0x240 | int32 | ctor 0 |
 | `unknown_244` | 0x244 | uint8 | ctor 0 (0x245 to 0x247 are padding) |
 | `unknown_248` | 0x248 | int32 | ctor -1 |
 | `unknown_24c` | 0x24c | uint8 | ctor 0; 0 or 1 in the benchmark |
-| `unknown_24d` | 0x24d | uint8 | ctor and init 0; `set_state` picks an animation by it (0x005c1b47) |
+| `unknown_24d` | 0x24d | uint8 | ctor and init 0; `set_state` picks an animation by it (0x005b31fb) |
 | `unknown_24e`, `unknown_24f`, `unknown_250` | 0x24e to 0x250 | uint8 | ctor and init 0 |
 | `unknown_254` | 0x254 | int32 | ctor -1 |
 | `unknown_258`, `unknown_259` | 0x258, 0x259 | uint8 | ctor 1 and 0 |
 | `screen_rect` | 0x25c | int32[4] | nothing of ctor or init: (740, 201, 792, 267) in some units of the benchmark, stale in others **[guess: where it was last drawn]** |
-| `unknown_26c` | 0x26c | int32[4] | init: the dwords at 0x009e9b38 and 0x009e9b3c, then 0 and 0 |
-| `animation` | 0x27c | Animation | its animation on the map (below): constructed with the unit, which the load and `spawn_unit` place at the unit's tile (its 0x10, 0x14 and 0x134, 0x0059dd35) |
+| `unknown_26c` | 0x26c | int32[4] | init: the dwords at 0x009c7338 and 0x009c733c, then 0 and 0 |
+| `animation` | 0x27c | Animation | its animation on the map (below): constructed with the unit, which the load and `spawn_unit` place at the unit's tile (its 0x10, 0x14 and 0x134, 0x005906e2) |
 
 The states that the code compares with: 0 no orders (`set_state(0)`, as
 `clear_orders` gives), 1 fortified **[guess]**, 2 to 0xe workers' jobs (the
 first pass of the standing orders, below), 0x10 go-to, 0x22 exhausted
-(`set_state` gives it to a unit without moves left, 0x005c19f0). C3X's
+(`set_state` gives it to a unit without moves left, 0x005b30b8). C3X's
 enum names the others (0xf intercept, 0x11 to 0x19 automation, 0x1a
 explore, 0x1f to 0x21 automatic bombardment).
 
@@ -169,23 +167,20 @@ explore, 0x1f to 0x21 automatic bombardment).
 
 In the benchmark every unit has 10 of 10, as the reset gives. The write
 writes the record, then `count` ids; the read reads the record, resizes the
-vector to its `count` (growing with 0x004c9430 / 0x0057aff0), then reads
+vector to its `count` (growing with 0x0057aff0), then reads
 the ids; the size is the record's and four bytes per id. The reset
-(0x005c0c70) sizes the vector to 10 and fills it with -1. `next_escorter_id`
-(0x005c1440 / 0x005b2b20) and the escorters' own iterator (0x005c0af0 /
-0x005b21e0) step over the free slots.
+(0x005b2370) sizes the vector to 10 and fills it with -1. `next_escorter_id`
+(0x005b2b20) and the escorters' own iterator (0x005b21e0) step over the free slots.
 
 ### The animation
 
 `civ3::Animation` (`civ3/include/civ3/engine/animation.h`), an object of
 the engine's of 0x188 bytes that units hold at 0x27c and cities at 0x3bc
-(`docs/re/cities.md`): vtable 0x006824b4 / 0x00665444, constructor
-0x00402720 / 0x00402270 (thiscall, returns `this`), destructor 0x00402850
-/ 0x004023a0. The constructor builds two objects of its own at 0x58 and
+(`docs/re/cities.md`): vtable 0x00665444, constructor
+0x00402270 (thiscall, returns `this`), destructor 0x004023a0. The constructor builds two objects of its own at 0x58 and
 0x9c, writes fields up to 0x186 and calls the C runtime's `rand()` once, for
 an idle timer at 0x130 (`docs/re/rand.md`). A city's set-up from its
-`animation_id` registers it with the map's animations (0x00757de8 /
-0x0073da40) and puts the city's x and y at its 0x10 and 0x14. Its fields
+`animation_id` registers it with the map's animations (0x0073da40) and puts the city's x and y at its 0x10 and 0x14. Its fields
 are not declared yet.
 
 ## The UNIT record
@@ -228,63 +223,63 @@ Each slot is thiscall; the base's are DataIO's and `_purecall`. Names from
 callers where they show it; the others' arguments are what their `ret`
 pops. C3X's names are guides where noted.
 
-| Slot | Method | Steam / GOG | What |
+| Slot | Method | Address | What |
 |---|---|---|---|
-| 0x00 | `scalar_deleting_destructor` | 0x005782f0 / 0x0056bec0 | (flags) |
-| 0x04 | `serialize` | 0x00506460 / 0x004fcab0 | DataIO's |
-| 0x08 | `write` | 0x005dc000 / 0x005cd050 | (bytes) |
-| 0x0c | `read` | 0x005dc050 / 0x005cd0a0 | (bytes) |
-| 0x10 | `record_size` | 0x005dbfc0 / 0x005cd010 | () |
-| 0x14 | `escorts_needed` | 0x0044c930 / 0x0044a990 | () -> how many escorters it wants: `add_escorter` compares its escorters with it (0x005c1784) |
-| 0x18 | `escort_worth` | 0x0044ccf0 / 0x0044ad50 | () -> its worth to escort: cost, half its capacity and twice its passengers over three times its defence (C3X: eval_cost_per_defense) |
-| 0x1c | `escort_strength` | 0x0044cda0 / 0x0044ae00 | () -> twice its defence and its air defence, each at least 1 (C3X: eval_total_defense) |
-| 0x20 | `has_enough_escorts` | 0x0044cde0 / 0x0044ae40 | () -> bool: its escorters against `escorts_needed` |
-| 0x24 | `escorts_with_it` | 0x0044cee0 / 0x0044af40 | (any*, moving*): whether an escorter is on its tile, and one there with moves left that is unhurt or cannot heal there (C3X: check_escorter_health) |
-| 0x28 | `ai_pillage_at` | 0x0044cfb0 / 0x0044b010 | (x, y): an AI's army (ability 0x12) pillages a tile of a player at war with its owner (C3X: pillage_if_ai_army) |
-| 0x2c | `unknown_2c` | 0x0044ded0 / 0x0044bef0 | (a, b, c) |
-| 0x30 | `unknown_30` | 0x0044dc40 / 0x0044bc60 | (a, b) |
-| 0x34 | `unknown_34` | 0x004690d0 / 0x00466aa0 | () (C3X: get_sea_id) |
-| 0x38 | `takes_aboard` | 0x00469160 / 0x00466b30 | (Unit*) -> bool: not a unit slower than it while it carries any; an attacker, or a defender where it carries no other (C3X: ai_is_good_army_addition) |
-| 0x3c | `is_enemy_of_player` | 0x004691e0 / 0x00466bb0 | (player, bool) -> bool **[guess, C3X's]** |
-| 0x40 | `is_enemy_of_unit` | 0x00469290 / 0x00466c60 | (Unit*, bool) -> bool, through slot 0x3c **[guess, C3X's]** |
-| 0x44 | `unknown_44` | 0x004692f0 / 0x00466cc0 | (): may upgrade the unit (0x005cf2e0) |
-| 0x48 | `unknown_48` | 0x0044c9e0 / 0x0044aa40 | (a) |
-| 0x4c | `step` | 0x00469570 / 0x00466f40 | (direction, flag): moves to the neighbouring tile (0x005c7a40); the go-to's (0x004642de, with 0) |
-| 0x50 | `teleport` | 0x00469360 / 0x00466d30 | (x, y, Unit*) **[guess, C3X's]** |
-| 0x54 | `take_turn` | 0x00469760 / 0x00467130 | (): the unit's turn (#63): the standing orders' first pass calls it for states 2 to 14 (0x0044bb35); it ends in the go-to for a unit with somewhere to go |
-| 0x58 | `standing_orders` | 0x00469bd0 / 0x00467590 | (pass, 0 to 14): through a table of the passes (0x00469e54), `take_turn` if the type's AI strategies (PRTO+0x8c) have the pass's bit; the turn loop's 15 passes (0x0044ba90 with 0) call it for each unit with moves left |
-| 0x5c | `carry_out_orders` | 0x00469e90 / 0x004677e0 | (): what `state` asks, the automatic bombardment (0x00468fd0) among it (C3X: work) |
-| 0x60 | `set_target` | 0x00578250 / 0x0056be20 | (x, y): `target_x` and `target_y`, above |
-| 0x64 | `unknown_64` | 0x0044ce70 / 0x0044aed0 | (): goes through its escorters |
-| 0x68 | `clear_orders` | 0x005782a0 / 0x0056be70 | (): `set_state(0)`, `status` bits 7 and 8 cleared, not automated, the group let go, `target` and `ai_city` -1, `set_escortee(-1)` |
-| 0x6c | `unknown_6c` | 0x0044d420 / 0x0044b470 | (Unit*): compares the two units' types' PRTO values |
+| 0x00 | `scalar_deleting_destructor` | 0x0056bec0 | (flags) |
+| 0x04 | `serialize` | 0x004fcab0 | DataIO's |
+| 0x08 | `write` | 0x005cd050 | (bytes) |
+| 0x0c | `read` | 0x005cd0a0 | (bytes) |
+| 0x10 | `record_size` | 0x005cd010 | () |
+| 0x14 | `escorts_needed` | 0x0044a990 | () -> how many escorters it wants: `add_escorter` compares its escorters with it (0x005b2e60) |
+| 0x18 | `escort_worth` | 0x0044ad50 | () -> its worth to escort: cost, half its capacity and twice its passengers over three times its defence (C3X: eval_cost_per_defense) |
+| 0x1c | `escort_strength` | 0x0044ae00 | () -> twice its defence and its air defence, each at least 1 (C3X: eval_total_defense) |
+| 0x20 | `has_enough_escorts` | 0x0044ae40 | () -> bool: its escorters against `escorts_needed` |
+| 0x24 | `escorts_with_it` | 0x0044af40 | (any*, moving*): whether an escorter is on its tile, and one there with moves left that is unhurt or cannot heal there (C3X: check_escorter_health) |
+| 0x28 | `ai_pillage_at` | 0x0044b010 | (x, y): an AI's army (ability 0x12) pillages a tile of a player at war with its owner (C3X: pillage_if_ai_army) |
+| 0x2c | `unknown_2c` | 0x0044bef0 | (a, b, c) |
+| 0x30 | `unknown_30` | 0x0044bc60 | (a, b) |
+| 0x34 | `unknown_34` | 0x00466aa0 | () (C3X: get_sea_id) |
+| 0x38 | `takes_aboard` | 0x00466b30 | (Unit*) -> bool: not a unit slower than it while it carries any; an attacker, or a defender where it carries no other (C3X: ai_is_good_army_addition) |
+| 0x3c | `is_enemy_of_player` | 0x00466bb0 | (player, bool) -> bool **[guess, C3X's]** |
+| 0x40 | `is_enemy_of_unit` | 0x00466c60 | (Unit*, bool) -> bool, through slot 0x3c **[guess, C3X's]** |
+| 0x44 | `unknown_44` | 0x00466cc0 | (): may upgrade the unit (0x005c0740) |
+| 0x48 | `unknown_48` | 0x0044aa40 | (a) |
+| 0x4c | `step` | 0x00466f40 | (direction, flag): moves to the neighbouring tile (0x005b8fc0); the go-to's (0x00461e63, with 0) |
+| 0x50 | `teleport` | 0x00466d30 | (x, y, Unit*) **[guess, C3X's]** |
+| 0x54 | `take_turn` | 0x00467130 | (): the unit's turn (#63): the standing orders' first pass calls it for states 2 to 14 (0x00449bc5); it ends in the go-to for a unit with somewhere to go |
+| 0x58 | `standing_orders` | 0x00467590 | (pass, 0 to 14): through a table of the passes (0x004677a4), `take_turn` if the type's AI strategies (PRTO+0x8c) have the pass's bit; the turn loop's 15 passes (0x00449b20 with 0) call it for each unit with moves left |
+| 0x5c | `carry_out_orders` | 0x004677e0 | (): what `state` asks, the automatic bombardment (0x004669a0) among it (C3X: work) |
+| 0x60 | `set_target` | 0x0056be20 | (x, y): `target_x` and `target_y`, above |
+| 0x64 | `unknown_64` | 0x0044aed0 | (): goes through its escorters |
+| 0x68 | `clear_orders` | 0x0056be70 | (): `set_state(0)`, `status` bits 7 and 8 cleared, not automated, the group let go, `target` and `ai_city` -1, `set_escortee(-1)` |
+| 0x6c | `unknown_6c` | 0x0044b470 | (Unit*): compares the two units' types' PRTO values |
 
 ### Teleporting
 
-Slot 0x50 and 0x005d3180 / 0x005c44e0 (thiscall, `(x, y, telepad)`, `ret
+Slot 0x50 and 0x005c44e0 (thiscall, `(x, y, telepad)`, `ret
 0xc`, with a result) are the teleport, an unfinished feature of the rules
 that only a third-party editor can turn on. The teleport is the special
 action 0x10008000 (`actions[1]` bit 15, C3X's `UCV_Teleport`); a telepad is
 a unit of a type with bit 14 (`UCV_Telepad`), or a city's building, and a
 unit can use one only where the telepad's type lists the traveller's type,
-`unit_telepads` and `building_telepads` of PRTO (0x005f4530, the list's
-search), within the traveller's type's `unknown_d8` tiles (0x005d3b50, for
-a unit telepad) or once a turn (city+0x36c, 0x004c8510 and 0x004c85f0, for a
+`unit_telepads` and `building_telepads` of PRTO (0x005e4cd0, the list's
+search), within the traveller's type's `unknown_d8` tiles (0x005c4e70, for
+a unit telepad) or once a turn (city+0x36c, 0x004c0f00 and 0x004c0ff0, for a
 building's):
 
-- `Unit_can_perform_command(0x10008000)` (0x005d0670) asks for a unit not
+- `Unit_can_perform_command(0x10008000)` (0x005c1ad0) asks for a unit not
   aboard anything (`container` -1) and a telepad from its tile
-  (`Unit_find_telepad_on_tile`, 0x005d28b0, or 0x005d26e0); the main screen
-  then sets its cursor action 0x16 (0x004e1110), whose click calls slot 0x50.
-- Slot 0x50 (0x00469360 / 0x00466d30) looks among the units on the
-  traveller's tile (0x005c1440) for a telepad it can use, and calls 0x005d3180
+  (`Unit_find_telepad_on_tile`, 0x005c3c80, or 0x005c3aa0); the main screen
+  then sets its cursor action 0x16 (0x004d8790), whose click calls slot 0x50.
+- Slot 0x50 (0x00466d30) looks among the units on the
+  traveller's tile (0x005b2b20) for a telepad it can use, and calls 0x005c44e0
   for it, which failing, for the traveller.
-- 0x005d3180 moves the unit to (x, y) as `Unit_move_to_adjacent_tile` steps:
+- 0x005c44e0 moves the unit to (x, y) as `Unit_move_to_adjacent_tile` steps:
   the zone of control (`fighter::apply_zone_of_control`), the war that a
-  foreign city or units there make (`Unit_confirm_war`'s callee 0x005c3f50),
+  foreign city or units there make (`Unit_confirm_war`'s callee 0x005b5600),
   the passengers set down for a transport (`Unit_disembark_passengers`), the
-  capture of a city (0x0056f6c0) and the move (`Unit_move`); then its moves
-  are used up, and the use is counted: the city's (0x004c85f0) or the unit
+  capture of a city (0x00563410) and the move (`Unit_move`); then its moves
+  are used up, and the use is counted: the city's (0x004c0ff0) or the unit
   telepad's `damage` plus one.
 
 The three are hand-written ("Commands"): `find_telepad` writes 0 to `out`,
@@ -292,10 +287,8 @@ and for a city telepad on (x, y) that can take the unit
 (`city_can_teleport`) gives true with `out` 0; else of the units there, its
 owner's that `can_carry_by_telepad` lets carry it, the first without
 `ask`, or with it the only one, or for the player at the screen the one it
-picks in the `SELECT_TELEPAD` popup (a popup form of its own, 0x00cc3b00 /
-0x00ca12a0, whose choices name each unit as a transport's are named, its
-hit points less one for the room). Its walk's next slot is y's argument slot
-in Steam, x's in GOG. `find_teleport_target` gives the telepad the unit's
+picks in the `SELECT_TELEPAD` popup (a popup form of its own, 0x00ca12a0, whose choices name each unit as a transport's are named, its
+hit points less one for the room). Its walk's next slot is x's argument slot. `find_teleport_target` gives the telepad the unit's
 AI likes best (its slot 0x2c, `(x, y, city or 0)`, above 0), units first,
 then cities, and whether `find_telepad` finds one there, its result in
 out_y's argument slot. `can_carry_by_telepad` is the check above, of a
@@ -309,56 +302,53 @@ has no session of it (#177).
 
 ## The unit list
 
-A static `civ3::IdList` (`civ3/include/civ3/game/id_list.h`) at 0x00a75680 /
-0x00a52e80 (`Game+0x830`, `+0x828`): `docs/re/cities.md`, "The city list",
+A static `civ3::IdList` (`civ3/include/civ3/game/id_list.h`) at 0x00a52e80 (`Game+0x828`): `docs/re/cities.md`, "The city list",
 has its fields, the lookup by id and the putting of an object at an id, which
-the city list shares. Its vtable has one slot (0x00689bd8 / 0x0066cae8, its
-scalar deleting destructor 0x00543c10 / 0x005395f0; 0x00689bd0 and
-0x00689bd4 are other lists of the same template). Its static initialiser,
-0x00542230 / 0x00537c00, sets it empty and registers its destructor,
-0x00542270 / 0x00537c40, with `atexit`.
+the city list shares. Its vtable has one slot (0x0066cae8, its
+scalar deleting destructor 0x005395f0; 0x0066cae0 and
+0x0066cae4 are other lists of the same template). Its static initialiser,
+0x00537c00, sets it empty and registers its destructor,
+0x00537c40, with `atexit`.
 
 In the benchmark `free_head` is 949, `free_count` 58, `last` 1164 and
 `capacity` 1600: 1165 ids less 58 free are the 1107 of `Game+0x34`. The code
 finds a unit by id with `IdList::object` (`civ3::find_unit`), which it calls
-on the unit list (0x0046eceb among 26 sites) or inlines, about 450 times
-(0x005c1120 / 0x005b2820 inlines it for the id at its object's 0x1c), and
+on the unit list (0x0046c4c7 among 26 sites) or inlines, about 450 times
+(0x005b2820 inlines it for the id at its object's 0x1c), and
 goes through the units with `for (id = 0; id <= last; id++)` and the same
 checks.
 
 ## The queries
 
 What the path search, combat, the AI and the sight ask of a unit, `native`
-in both releases (`civ3/game/unit_queries.cpp`, `civ3::units` in
+(`civ3/game/unit_queries.cpp`, `civ3::units` in
 `civ3/include/civ3/game/unit.h`), and the unit type's ability test and move
-points under it. All are thiscall but the type's move points (cdecl), the
-same code in both releases but for frames and registers. Names with
-`Unit_` are C3X's (`docs/research/community-re.md`), whose addresses
-agree with these in both releases.
+points under it. All are thiscall but the type's move points (cdecl).
+Names with `Unit_` are C3X's (`docs/research/community-re.md`).
 
-| Function | Steam / GOG | What |
+| Function | Address | What |
 |---|---|---|
-| `unit_type::has_ability(a)` | 0x005f4750 / 0x005e4ef0 | (`ret 4`) bit `a` of PRTO `abilities`, from 32 on of `more_abilities`, the shift's count modulo 32 (`shl edx, cl`); `setne al` leaves the record's address in the rest of eax, which callers only merge |
-| `has_ability(a)` (`Unit_has_ability`) | 0x005cb430 / 0x005bc8b0 | (`ret 4`) its type's, or for `a` other than the army's (0x12) and a unit that `army_type` gives a type, its type's or that type's |
-| `army_type()` | 0x005cb230 / 0x005bc6d0 | () the type of the units in it, or -1: below |
-| `ignores_movement_cost(t)` | 0x005cb3b0 / 0x005bc830 | (`ret 4`) PRTO `ignore_movement_cost[t]` (`[type + t + 0xc0]`, unchecked); as `has_ability` with `army_type`'s, 0 or 1 then, else the byte itself in al |
-| `containing_army()` | 0x005cb620 / 0x005bca90 | () the unit whose id is its `container` if its type has the army ability, else 0 |
-| `escortee()` | 0x005c1960 / 0x005b3030 | () `escortee` |
-| `max_move_points()` (`Unit_get_max_move_points`) | 0x005cd030 / 0x005be470 | () below |
-| `unit_type::max_move_points(type, owner)` (C3X's `get_max_move_points`) | 0x005dceb0 / 0x005cddf0 | (cdecl) `movement` times RULE's `road_movement_rate` (`[0x009e9ac8]`, the move points of a move); for an owner above 0 and a sea unit (`unit_class` 1, 0x005dcecb) a move more if it has a wonder with `wonder_flags` 8, two with 0x4000 (`count_wonders_with_flag(flags, 0)`, `docs/re/players.md`; the editor's "+1 ship movement" and "+2"), and one if its civilization's `has_trait(7)` (seafaring, C3X's RBF_Seafaring) |
-| `max_hit_points()` | 0x005cd180 / 0x005be5b0 | () EXPR `base_hit_points` of its `experience` (`[0x009e68cc] + experience * 0x2c + 0x24`), or an army's sum of its units' `max_hit_points`, plus PRTO `hit_point_bonus` (0xa4), at least 1 |
-| `attack_strength()`, `defence_strength()` (`Unit_get_attack_strength`, `_defense_`) | 0x005cd2c0, 0x005cd420 / 0x005be6e0, 0x005be820 | () PRTO `attack` (0x60) and `defence` (0x58), or an army's mean of its units': their sum plus half their count, divided by it (`cdq; idiv`), unless that is -1; the type's defence is halved (`sar`) where `unknown_1ed` is set and it is above 1 (0x005cd573), an army's mean is not |
-| `can_see_tile(x, y)` (`Unit_can_see_tile`) | 0x005c8ad0 / 0x005ba010 | (`ret 8`) below |
-| `is_visible_to(player, p)` (`Unit_is_visible_to_civ`) | 0x005ca190 / 0x005bb650 | (`ret 8`) below |
-| `owner_seen_by(player)` | 0x00536e90 / 0x0052ca00 | (`ret 4`) its `owner`, or 0 (the barbarians) for a unit of hidden nationality (ability 0x11) not the player's, unless the player is -1 or 0 (`docs/re/map.md`, "Who holds a tile") |
-| `GameSetup::civ_alliance(civ)` | 0x005f1bd0 / 0x005e23c0 | (`ret 4`) the GAME object's `civ_alliances[i]` for the `i` with `playable_civs[i] == civ`, else 0 (none playable: a count of 0 or less) |
+| `unit_type::has_ability(a)` | 0x005e4ef0 | (`ret 4`) bit `a` of PRTO `abilities`, from 32 on of `more_abilities`, the shift's count modulo 32 (`shl edx, cl`); `setne al` leaves the record's address in the rest of eax, which callers only merge |
+| `has_ability(a)` (`Unit_has_ability`) | 0x005bc8b0 | (`ret 4`) its type's, or for `a` other than the army's (0x12) and a unit that `army_type` gives a type, its type's or that type's |
+| `army_type()` | 0x005bc6d0 | () the type of the units in it, or -1: below |
+| `ignores_movement_cost(t)` | 0x005bc830 | (`ret 4`) PRTO `ignore_movement_cost[t]` (`[type + t + 0xc0]`, unchecked); as `has_ability` with `army_type`'s, 0 or 1 then, else the byte itself in al |
+| `containing_army()` | 0x005bca90 | () the unit whose id is its `container` if its type has the army ability, else 0 |
+| `escortee()` | 0x005b3030 | () `escortee` |
+| `max_move_points()` (`Unit_get_max_move_points`) | 0x005be470 | () below |
+| `unit_type::max_move_points(type, owner)` (C3X's `get_max_move_points`) | 0x005cddf0 | (cdecl) `movement` times RULE's `road_movement_rate` (`[0x009c72c8]`, the move points of a move); for an owner above 0 and a sea unit (`unit_class` 1, 0x005cde0b) a move more if it has a wonder with `wonder_flags` 8, two with 0x4000 (`count_wonders_with_flag(flags, 0)`, `docs/re/players.md`; the editor's "+1 ship movement" and "+2"), and one if its civilization's `has_trait(7)` (seafaring, C3X's RBF_Seafaring) |
+| `max_hit_points()` | 0x005be5b0 | () EXPR `base_hit_points` of its `experience` (`[0x009c40cc] + experience * 0x2c + 0x24`), or an army's sum of its units' `max_hit_points`, plus PRTO `hit_point_bonus` (0xa4), at least 1 |
+| `attack_strength()`, `defence_strength()` (`Unit_get_attack_strength`, `_defense_`) | 0x005be6e0, 0x005be820 | () PRTO `attack` (0x60) and `defence` (0x58), or an army's mean of its units': their sum plus half their count, divided by it (`cdq; idiv`), unless that is -1; the type's defence is halved (`sar`) where `unknown_1ed` is set and it is above 1 (0x005be953), an army's mean is not |
+| `can_see_tile(x, y)` (`Unit_can_see_tile`) | 0x005ba010 | (`ret 8`) below |
+| `is_visible_to(player, p)` (`Unit_is_visible_to_civ`) | 0x005bb650 | (`ret 8`) below |
+| `owner_seen_by(player)` | 0x0052ca00 | (`ret 4`) its `owner`, or 0 (the barbarians) for a unit of hidden nationality (ability 0x11) not the player's, unless the player is -1 or 0 (`docs/re/map.md`, "Who holds a tile") |
+| `GameSetup::civ_alliance(civ)` | 0x005e23c0 | (`ret 4`) the GAME object's `civ_alliances[i]` for the `i` with `playable_civs[i] == civ`, else 0 (none playable: a count of 0 or less) |
 
 The map's two helpers that the sight calls stay recompiled: half the sum
-of the distances in x and y (0x0044c870 / 0x0044a8d0, `(x1, y1, x2, y2)`,
+of the distances in x and y (0x0044a8d0, `(x1, y1, x2, y2)`,
 each the short way round where the map wraps that way) and the index of
 (x2, y2) among the first n tiles around (x1, y1), neighbor_offset's order
-(0x00603dd0 / 0x005f3f50, `(x1, y1, x2, y2, n)`, its distances wrapped
-always, through 0x005f6580).
+(0x005f3f50, `(x1, y1, x2, y2, n)`, its distances wrapped
+always, through 0x005e6d20).
 
 ### Armies
 
@@ -367,83 +357,81 @@ Its units are the units on its tile whose `container` is its id: the
 queries walk the tile's stack (`get_unit`, then `tile_units_get` and its
 inlined copies, `civ3/include/civ3/game/unit.h`) for them, from the tile
 `map_in_bounds` lets through (`army_type` tests the bounds itself and
-gives -1 off the map). `army_type` (0x005cb230) gives the type they share:
-the first one's type, -1 if another differs (0x005cb344) or there are
+gives -1 off the map). `army_type` (0x005bc6d0) gives the type they share:
+the first one's type, -1 if another differs (0x005bc7d6) or there are
 none; a unit counts if its container, looked up in the unit list, has the
 army ability (`has_ability(0x12)`, which is the type's alone: so the
 recursion ends) and is this unit, and the unit itself does not.
 
-`max_move_points` (0x005cd030) of an army is the fewest of its units'
-plus a move (`road_movement_rate`, 0x005cd140): the first unit's, then each
+`max_move_points` (0x005be470) of an army is the fewest of its units'
+plus a move (`road_movement_rate`, 0x005be569): the first unit's, then each
 unit's that is no more than the fewest so far, which the code asks a
-second time (0x005cd0eb), and for an army without units -1 plus a move.
+second time (0x005be52e), and for an army without units -1 plus a move.
 Where that sum is -1 (a rate of 0 and a unit of -1), and for a unit that is
 no army, the type's for its owner. `max_hit_points` adds its units' up, and
 the strengths take their mean (above).
 
 ### Sight
 
-`can_see_tile(x, y)` (0x005c8ad0) takes the distance (half the sum,
+`can_see_tile(x, y)` (0x005ba010) takes the distance (half the sum,
 above) first. A sea unit (`unit_class` 1) in `state` 1 or 0xf sees a
 water tile (`is_water`) up to 3 away whose `landmass` is its own tile's.
 Past 2 it sees nothing else; within 2 a unit with radar (ability 5, its
 own or its army's type's) sees the tile, and the others as its tile's
 `unknown_68` says: bit n for the n-th of the 25 tiles around it
-(0x005c8c73, 0x005c8c87), its line of sight **[likely]**.
+(0x005ba197, 0x005ba1af), its line of sight **[likely]**.
 
-`is_visible_to(player, p)` (0x005ca190): the owner sees its units; a unit
+`is_visible_to(player, p)` (0x005bb650): the owner sees its units; a unit
 in an army is seen as its army is (`p` passed on, its only use), one whose
 army is not in the unit list always; a unit not invisible (ability 7, its
 or its army's type's) is seen by every player, an invisible one by no
 player -1. Otherwise by a player of the GAME object's alliances whose
 civilization's alliance (its race, `Player+0x20`) is the owner's, when the
-owner's is not 0 (0x005ca290, three lookups); by one whose `contact` with
-the owner has bit 6 (0x005ca30b; C3X's LCF_HAVE_MILITARY_MAP); and by one
+owner's is not 0 (0x005bb743, three lookups); by one whose `contact` with
+the owner has bit 6 (0x005bb7be; C3X's LCF_HAVE_MILITARY_MAP); and by one
 with a unit on the 24 tiles around it (neighbor_offset 1 to 24, wrapped
 once inline, in bounds) that detects the invisible (ability 0x16, its own
-or its army's type's) and `can_see_tile` it. Steam tests for a null unit
-after reading its owner (0x005ca1f1), GOG does not.
+or its army's type's) and `can_see_tile` it.
 
 ### What they keep
 
 The game's date is copied from a stack temporary that nothing sets in full
 (`docs/re/stack.md`, "What the reads change"), and in the stack audit's runs
 it holds bytes of the frames of `has_ability`, `max_move_points`,
-`max_hit_points` (Steam) and the type's `max_move_points`. Nothing reads
+`max_hit_points` and the type's `max_move_points`. Nothing reads
 those bytes (`docs/re/stack.md`, "Loading the date's bytes"), so these keep
 no frame, as the other queries keep none: they call from their entry esp,
 or below the walks' `next` and `is_visible_to`'s dx and dy, locals whose
 addresses they pass on, where the original's frames have them. From #116 to
 #131 they wrote the original's frame bytes as they returned, and their
 callers called them at the original's depths with the callee-saved
-registers the original holds there. `escortee` keeps edx's top half in GOG,
-which it leaves alone.
+registers the original holds there. `escortee` keeps edx's top half, which
+it leaves alone.
 
 ## Moving and transport
 
 Whether a unit can step to a neighbouring tile, and how units board and
-leave transports, `native` in both releases (`civ3/game/unit_moves.cpp`,
+leave transports, `native` (`civ3/game/unit_moves.cpp`,
 `civ3::units`), all thiscall. The path search's cost asks
 `can_pass_between`; the unit's move asks `can_move_to_adjacent_tile`.
 A unit aboard a transport has the transport's id in `container`, as a unit
 in an army has the army's: what a unit carries is the units on its tile
 whose `container` is its id.
 
-| Function | Steam / GOG | What |
+| Function | Address | What |
 |---|---|---|
-| `can_pass_between(x, y, to_x, to_y, transport)` (`Unit_can_pass_between`) | 0x005dbb50 / 0x005ccbb0 | (`ret 0x14`) below |
-| `can_move_to_adjacent_tile(direction, amphibious)` (`Unit_can_move_to_adjacent_tile`) | 0x005c4620 / 0x005b5cd0 | (`ret 8`) below |
-| `can_load(passenger)` (`Unit_can_load`) | 0x005d4970 / 0x005c5bd0 | (`ret 4`, al) whether `passenger` can board this transport: below |
-| `select_transport(x, y, ask)` (`Unit_select_transport`) | 0x005d4d50 / 0x005c5f70 | (`ret 0xc`) a transport on (x, y) it can board, or 0: below |
-| `can_disembark_anything(x, y)` (`Unit_can_disembark_anything`) | 0x005d3e40 / 0x005c5160 | (`ret 8`, al) whether one of the units it carries can go ashore at (x, y): below |
+| `can_pass_between(x, y, to_x, to_y, transport)` (`Unit_can_pass_between`) | 0x005ccbb0 | (`ret 0x14`) below |
+| `can_move_to_adjacent_tile(direction, amphibious)` (`Unit_can_move_to_adjacent_tile`) | 0x005b5cd0 | (`ret 8`) below |
+| `can_load(passenger)` (`Unit_can_load`) | 0x005c5bd0 | (`ret 4`, al) whether `passenger` can board this transport: below |
+| `select_transport(x, y, ask)` (`Unit_select_transport`) | 0x005c5f70 | (`ret 0xc`) a transport on (x, y) it can board, or 0: below |
+| `can_disembark_anything(x, y)` (`Unit_can_disembark_anything`) | 0x005c5160 | (`ret 8`, al) whether one of the units it carries can go ashore at (x, y): below |
 
-What they call stays recompiled: the unit's capacity (0x00439ac0 /
-0x00437f20, PRTO `capacity`, one more for an army whose owner has a small
+What they call stays recompiled: the unit's capacity (0x00437f20, PRTO `capacity`, one more for an army whose owner has a small
 wonder with flag 4, `count_wonders_with_small_flag(4, 0)`), the units it
-carries (0x005cd600 / 0x005be9e0: each unit on its tile whose `container`
+carries (0x005be9e0: each unit on its tile whose `container`
 is its id, and what that one carries, recursively), the first unit on a
-tile (0x0046a290 / 0x00467be0, cdecl `(x, y, &next)`, -1 off the map), what
-a unit finds at a tile (0x005c7880 / 0x005b8e10, `(record, x, y)`: the
+tile (0x00467be0, cdecl `(x, y, &next)`, -1 off the map), what
+a unit finds at a tile (0x005b8e10, `(record, x, y)`: the
 place, `occupier_at(x, y, owner, 0)`, the owner of its city, colony or camp
 (`city_owner_at`, `building_owner_at`, or 0 for a camp, `has_camp(0)`, else
 -1) and the first of those two not -1; it returns 1 off the map), and the
@@ -476,7 +464,7 @@ nothing. In order:
 
 Why the unit cannot step to its neighbour in `direction` (neighbor_offset's
 index), 0 if it can. The target is wrapped (`map_wrap_x`, `map_wrap_y`) and
-looked at through 0x005c7880: off the map, 0x10. Then:
+looked at through 0x005b8e10: off the map, 0x10. Then:
 
 - 2 without moves left: `clamp_int(max_move_points() - moves_used, 0, 9999)`.
 - Where a city, colony or camp of another player is there: 3 for a unit
@@ -493,7 +481,7 @@ looked at through 0x005c7880: off the map, 0x10. Then:
   defence (`defence_strength`). Then 8 if it has attacked without blitz,
   unless it is amphibious with attack and has not attacked.
 - `can_pass_between(x, y, to_x, to_y, 1)`: 1, 2, 3 and 4 give 0xc, 0xd, 0xf
-  and 0x11 (a switch table, 0x005c4b30 / 0x005b61d0).
+  and 0x11 (a switch table, 0x005b61d0).
 - Else 9 for a unit not of hidden nationality going where the first of the
   holders is a player above 0 it is at peace with, and 0 otherwise.
 
@@ -516,10 +504,10 @@ transport.
 `select_transport(x, y, ask)` walks the units on (x, y) (`tile_at`) of its
 owner that it can board (`transport.can_load(this)`), and returns the
 first; with `ask` it counts them, and for the player at the screen (the
-main screen's `Player_CivID`, Steam 0x00a1fcbc, GOG 0x009fd4bc) shows the
+main screen's `Player_CivID`, 0x009fd4bc) shows the
 popup SELECT_TRANSPORT of `script.txt` with a choice for each, "name
 (label n)": the unit's name or its type's, the text label of a unit's room
-(Steam's 0xc6th, GOG's 0xc5th) and the room left, with the unit's id. It
+(the 0xc5th) and the room left, with the unit's id. It
 returns the first found for one, or for another player, else the unit of
 the id the popup returns (unchecked but by the unit list's lookup).
 
@@ -537,8 +525,8 @@ They keep no frame ("What they keep"): they call from their entry esp, or
 below the locals whose addresses they pass on, where the original's frames
 have them (`can_pass_between`'s corner offsets, `can_move_to_adjacent_tile`'s
 dx and the holders that `unit_holders_at` fills, `select_transport`'s walk
-slot and the free room's text). GOG asks a transport's room as what it
-carries, then its capacity, Steam the other way round. Where the original
+slot and the free room's text). It asks a transport's room as what it
+carries, then its capacity. Where the original
 keeps a walk's next slot in an argument slot (x's, the passenger's, the
 flag's), the hand-written walk keeps it there; the other values the
 original keeps in its argument slots (a corner's y, the army's type, the
@@ -548,33 +536,32 @@ nothing reads.
 ## Commands
 
 Whether a unit can carry out a command, and the queries under it (#178),
-`native` in both releases (`civ3/game/unit_commands.cpp`, `civ3::units` and
-`civ3::biq` in `civ3/include/civ3/game/unit.h` and `biq/unit_type.h`), the
-same code in both but for frames. A command is an action of the unit
+`native` (`civ3/game/unit_commands.cpp`, `civ3::units` and
+`civ3::biq` in `civ3/include/civ3/game/unit.h` and `biq/unit_type.h`). A command is an action of the unit
 types' `actions` (`UnitType::Actions`): its word in the top 4 bits, its bit
 below (C3X's `Unit_Command_Values` name them). All are thiscall on the
 unit; names with `Unit_` are C3X's.
 
-| Function | Steam / GOG | What |
+| Function | Address | What |
 |---|---|---|
-| `can_perform_command(command)` (`Unit_can_perform_command`) | 0x005d0670 / 0x005c1ad0 | (`ret 4`, al) below |
-| `can_upgrade()` (`Unit_can_upgrade`) | 0x005cf1c0 / 0x005c0620 | (al) not in an army (its `container`'s army ability); in a city (`city_at`) where `city_upgrade_type(type)` (0x004c7c50 / 0x004c0690, recompiled) is not -1; `upgrade_cost` no more than the treasury (`gold_rest` plus `gold_key`); and a city again whose improvements count one with the flag of its class (`city_count_improvements_with_flag`: 2 land, 0x20000 sea, 0x40000 air, none of another class) |
-| `upgrade_cost()` (`Unit_get_upgrade_cost`) | 0x005cf070 / 0x005c04d0 | (eax) 0 outside such a city; else RULE's `upgrade_cost` times the cost of the type it upgrades to less its own (`player_unit_cost(type, 0)`, the upgrade's first), halved (`/ 2`, toward 0) where its owner has a wonder of flag 0x40 (`count_wonders_with_flag`), and for an owner not among the game's `human_players` (by `players_id`'s bit) divided by 8, 6 or 4 at a difficulty above 4, 3 or 2; never below 0 |
-| `can_rescue_captive()` | 0x005cf500 / 0x005c0960 | (al) the Rescue Princess action (0x10000200): a unit without a captive (`captive_race` -1) on a tile with a unit of ability 0xd, which it rescues where the GAME section's `capture_any_flag` is set; else, with the game's flag 0x20000, where that unit's civilization's alliance (`civ_alliance`) is the unit's, or of no alliance where the races are the same; else where the races differ |
-| `can_hurry_production(city, strict)` (`Unit_can_hurry_production`) | 0x005cec20 / 0x005c00a0 | (`ret 8`, al) of `city`, or the city it is in for none: an improvement order (`city_get_order`); a great leader (ability 0x13) of no kind hurries a wonder, small wonder or spaceship part, a military one anything but a great wonder, one of the type or army's ability 0x13 that is scientific anything; `strict` refuses an ordinary improvement whose cost (`player_improvement_cost`) is below 100 (military) or 200 (scientific) |
-| `can_airlift()` (`Unit_can_airlift`) | 0x005d3c40 / 0x005c4f60 | (al) from a city with an airport (flag 0x40000) that has not airlifted this turn (`status` bit 2), or a tile with an airfield whose airbase (the airbases' list by the tile's building id) has not (its byte at 0x30) |
-| `can_airdrop()` (`Unit_can_airdrop`) | 0x005d0040 / 0x005c14b0 | (al) an aircraft that carries something (the units on its tile whose `container` is its id and what they carry), or another unit that has not moved (`moves_used` 0) in a city with an airport or on an airfield with its airbase |
-| `check_airdrop_target(x, y)` | 0x005d1fd0 / 0x005c33a0 | (`ret 8`, eax 0 or 1) not water its owner has explored, nor a tile that the tile search (`path_finder_find(1, x, y, owner, id, 0, 0xfffe, 0, 0)`) finds |
-| `check_airlift_target(x, y)` | 0x005d2090 / 0x005c3460 | (al) an airfield its owner owns, or with the path finder's building flags 0x40000 a tile the search 0x1002 finds |
-| `check_precision_strike_target(x, y)` | 0x005d23f0 / 0x005c37b0 | (al) a tile the search 2 finds; the search's argument is 0xfffe whether the unit has ability 3 or not (`neg al; sbb; and 0xfffffe00; add 0x200; or 0xfffe`) |
-| `in_rebase_range(x, y)` (`Unit_is_in_rebase_range`) | 0x005d24a0 / 0x005c3860 | (al) the distances in x and y (the short way round where the map wraps), summed and halved, no more than six times its type's `operational_range` (500 for one below 1) |
-| `check_rebase_target(x, y)` | 0x005d2540 / 0x005c3900 | (al) in that range by the map's `distance_x` and `distance_y`; then an airfield its owner owns, or a tile the search 0x403 finds |
-| `find_telepad(x, y, ask, out)` (`Unit_find_telepad_on_tile`) | 0x005d28b0 / 0x005c3c80 | (`ret 0x10`, al) "Teleporting" below |
-| `find_teleport_target(out_x, out_y)` | 0x005d26e0 / 0x005c3aa0 | (`ret 8`, al) "Teleporting" |
-| `can_carry_by_telepad(traveller)` | 0x005d3b50 / 0x005c4e70 | (`ret 4`, al) "Teleporting" |
-| `can_stealth_attack(target)` (`Unit_can_stealth_attack`) | 0x005c4e20 / 0x005b64c0 | (`ret 4`, al) of a target unit: a land unit not against water, and from water only an amphibious one with an attack that has not attacked (`status` bit 2) or has blitz; then the target's type, or the type it is a strategy of (`base_type`), among its type's `stealth_targets` |
-| `unit_type::has_action(action)` | 0x00439310 / 0x00437730 | (eax 0 or 1) the action's bit in the type's word of `actions`, read at the word's index unchecked |
-| `int_list::contains(v)` | 0x005f4530 / 0x005e4cd0 | (al) one of an `IntList`'s ints is `v` |
+| `can_perform_command(command)` (`Unit_can_perform_command`) | 0x005c1ad0 | (`ret 4`, al) below |
+| `can_upgrade()` (`Unit_can_upgrade`) | 0x005c0620 | (al) not in an army (its `container`'s army ability); in a city (`city_at`) where `city_upgrade_type(type)` (0x004c0690, recompiled) is not -1; `upgrade_cost` no more than the treasury (`gold_rest` plus `gold_key`); and a city again whose improvements count one with the flag of its class (`city_count_improvements_with_flag`: 2 land, 0x20000 sea, 0x40000 air, none of another class) |
+| `upgrade_cost()` (`Unit_get_upgrade_cost`) | 0x005c04d0 | (eax) 0 outside such a city; else RULE's `upgrade_cost` times the cost of the type it upgrades to less its own (`player_unit_cost(type, 0)`, the upgrade's first), halved (`/ 2`, toward 0) where its owner has a wonder of flag 0x40 (`count_wonders_with_flag`), and for an owner not among the game's `human_players` (by `players_id`'s bit) divided by 8, 6 or 4 at a difficulty above 4, 3 or 2; never below 0 |
+| `can_rescue_captive()` | 0x005c0960 | (al) the Rescue Princess action (0x10000200): a unit without a captive (`captive_race` -1) on a tile with a unit of ability 0xd, which it rescues where the GAME section's `capture_any_flag` is set; else, with the game's flag 0x20000, where that unit's civilization's alliance (`civ_alliance`) is the unit's, or of no alliance where the races are the same; else where the races differ |
+| `can_hurry_production(city, strict)` (`Unit_can_hurry_production`) | 0x005c00a0 | (`ret 8`, al) of `city`, or the city it is in for none: an improvement order (`city_get_order`); a great leader (ability 0x13) of no kind hurries a wonder, small wonder or spaceship part, a military one anything but a great wonder, one of the type or army's ability 0x13 that is scientific anything; `strict` refuses an ordinary improvement whose cost (`player_improvement_cost`) is below 100 (military) or 200 (scientific) |
+| `can_airlift()` (`Unit_can_airlift`) | 0x005c4f60 | (al) from a city with an airport (flag 0x40000) that has not airlifted this turn (`status` bit 2), or a tile with an airfield whose airbase (the airbases' list by the tile's building id) has not (its byte at 0x30) |
+| `can_airdrop()` (`Unit_can_airdrop`) | 0x005c14b0 | (al) an aircraft that carries something (the units on its tile whose `container` is its id and what they carry), or another unit that has not moved (`moves_used` 0) in a city with an airport or on an airfield with its airbase |
+| `check_airdrop_target(x, y)` | 0x005c33a0 | (`ret 8`, eax 0 or 1) not water its owner has explored, nor a tile that the tile search (`path_finder_find(1, x, y, owner, id, 0, 0xfffe, 0, 0)`) finds |
+| `check_airlift_target(x, y)` | 0x005c3460 | (al) an airfield its owner owns, or with the path finder's building flags 0x40000 a tile the search 0x1002 finds |
+| `check_precision_strike_target(x, y)` | 0x005c37b0 | (al) a tile the search 2 finds; the search's argument is 0xfffe whether the unit has ability 3 or not (`neg al; sbb; and 0xfffffe00; add 0x200; or 0xfffe`) |
+| `in_rebase_range(x, y)` (`Unit_is_in_rebase_range`) | 0x005c3860 | (al) the distances in x and y (the short way round where the map wraps), summed and halved, no more than six times its type's `operational_range` (500 for one below 1) |
+| `check_rebase_target(x, y)` | 0x005c3900 | (al) in that range by the map's `distance_x` and `distance_y`; then an airfield its owner owns, or a tile the search 0x403 finds |
+| `find_telepad(x, y, ask, out)` (`Unit_find_telepad_on_tile`) | 0x005c3c80 | (`ret 0x10`, al) "Teleporting" below |
+| `find_teleport_target(out_x, out_y)` | 0x005c3aa0 | (`ret 8`, al) "Teleporting" |
+| `can_carry_by_telepad(traveller)` | 0x005c4e70 | (`ret 4`, al) "Teleporting" |
+| `can_stealth_attack(target)` (`Unit_can_stealth_attack`) | 0x005b64c0 | (`ret 4`, al) of a target unit: a land unit not against water, and from water only an amphibious one with an attack that has not attacked (`status` bit 2) or has blitz; then the target's type, or the type it is a strategy of (`base_type`), among its type's `stealth_targets` |
+| `unit_type::has_action(action)` | 0x00437730 | (eax 0 or 1) the action's bit in the type's word of `actions`, read at the word's index unchecked |
+| `int_list::contains(v)` | 0x005e4cd0 | (al) one of an `IntList`'s ints is `v` |
 
 `can_perform_command` asks, in order: the moves left (`max_move_points`
 less `moves_used`, clamped to 0 to 9999) above 0; the action's bit in its
@@ -599,7 +586,7 @@ map (`in_bounds`). Then, by word:
   scientific leader in a city whose owner is not in a scientific age
   (`player_in_science_age`, `docs/re/players.md`);
 - **worker actions** (2): a colony (1) and a city (2) where the map's
-  tests (0x005e64e0 and 0x00603000, recompiled) give 0; the jobs
+  tests (0x005d7080 and 0x005f3160, recompiled) give 0; the jobs
   (`player_can_do_worker_job(job, x, y, 0)`, #181): road 3, railroad 4,
   fortress 2, mine 0, irrigation 1 (with the job's tech first), clear forest
   6, clear jungle 7, plant forest 5, clear pollution 8, airfield 9, radar
@@ -614,10 +601,10 @@ map (`in_bounds`). Then, by word:
   sentry (0x40); 2 auto-bombard (0x10000010), 0x1000 and 0x2000 automatic
   bombing (0x30000001, 0x30000010), each for a unit whose type or army has
   neither ability 0x10 nor 3; 4 the road's or else `unit_can_build_road_to_tile`
-  (0x0046a320); 8 and 0x10 the road's and the railroad's; 0x20 either, for
+  (0x00467c70); 8 and 0x10 the road's and the railroad's; 0x20 either, for
   an owner with cities; 0x40 the nearest city of its owner on its landmass
   (`find_nearest_city`) that needs no improvement to grow, near fresh water
-  (0x005e7890) or its owner's tech of flag 2, and irrigation's tech; 0x80,
+  (0x005d8400) or its owner's tech of flag 2, and irrigation's tech; 0x80,
   0x100 and 0x200 automate and clear forest's, jungle's or pollution's
   tech; 0x400 and 0x4000 automate and a nearest city; 0x800 automate; 0x8000
   for an owner with cities, a go-to (0x10) or a rebase (0x30000008); 0x10000
@@ -633,32 +620,30 @@ costs, the improvement costs, the nearest city and the popups.
 
 A unit's orders, its path's next step, its step to a neighbouring tile and
 its move onto a tile, and what an attack on another player's units brings
-(#179), `native` in both releases (`civ3/game/unit_move.cpp`, `civ3::units`
-in `civ3/include/civ3/game/unit.h`). The code is the same in both but for
-frames and, in `move`, GOG's two copies of the colony message's tail where
-Steam has one. All are thiscall on the unit.
+(#179), `native` (`civ3/game/unit_move.cpp`, `civ3::units` in
+`civ3/include/civ3/game/unit.h`). All are thiscall on the unit.
 
-| Function | Steam / GOG | What |
+| Function | Address | What |
 |---|---|---|
-| `set_state(state)` | 0x005c1970 / 0x005b3040 | (`ret 4`) below |
-| `pop_next_move()` (`Unit_pop_next_move_from_path`) | 0x005c1be0 / 0x005b3290 | (al) the direction of `path[path_length - 1]`, `path_length` one less; 0 for an empty path, and for a person's unit (`human_players` by `players_id`'s bit) where the step's `trade_net_movement_cost` (flags 0x80000000, the terrain alone) is -1, which leaves the path |
-| `may_declare_war(player, in_territory)` | 0x005c3f50 / 0x005b5600 | (`ret 8`) below |
-| `confirm_war(player, tell)` (`Unit_confirm_war`) | 0x005c40e0 / 0x005b5790 | (`ret 8`, al) below |
-| `update_sight(hiding, from_previous, redraw)` | 0x005c8cb0 / 0x005ba1d0 | (`ret 0xc`) below |
-| `attack(x, y, player, direction)` | 0x005c4b40 / 0x005b61e0 | (`ret 0x10`, eax) below |
-| `move(x, y)` (`Unit_move`) | 0x005cbde0 / 0x005bd220 | (`ret 8`) below |
-| `step(direction, fast, unused, no_ask)` (`Unit_move_to_adjacent_tile`, slot 0x4c) | 0x005c7a40 / 0x005b8fc0 | (`ret 0x10`, eax) below |
+| `set_state(state)` | 0x005b3040 | (`ret 4`) below |
+| `pop_next_move()` (`Unit_pop_next_move_from_path`) | 0x005b3290 | (al) the direction of `path[path_length - 1]`, `path_length` one less; 0 for an empty path, and for a person's unit (`human_players` by `players_id`'s bit) where the step's `trade_net_movement_cost` (flags 0x80000000, the terrain alone) is -1, which leaves the path |
+| `may_declare_war(player, in_territory)` | 0x005b5600 | (`ret 8`) below |
+| `confirm_war(player, tell)` (`Unit_confirm_war`) | 0x005b5790 | (`ret 8`, al) below |
+| `update_sight(hiding, from_previous, redraw)` | 0x005ba1d0 | (`ret 0xc`) below |
+| `attack(x, y, player, direction)` | 0x005b61e0 | (`ret 0x10`, eax) below |
+| `move(x, y)` (`Unit_move`) | 0x005bd220 | (`ret 8`) below |
+| `step(direction, fast, unused, no_ask)` (`Unit_move_to_adjacent_tile`, slot 0x4c) | 0x005b8fc0 | (`ret 0x10`, eax) below |
 
 **`set_state`** does nothing for the state it has. Outside a network game,
 any state but 0 for a unit without moves left (`max_move_points` less
 `moves_used`, clamped to 0 to 9999, asked twice) that is in no transport
 (`container` -1) and is not 0x1f, 0x20 or 0x21 becomes 0x22, which writes
-nothing else (0x005c19f0). Otherwise `goto_x`, `goto_y` are -1 and
+nothing else (0x005b30b8). Otherwise `goto_x`, `goto_y` are -1 and
 `path_length` 0; for state 0, a go-to (0x10) of the screen player's unit
 ends its group's go-to when the unit moves with its group (`group_move`):
 from the end of its `escortee` chain, each unit of the group by the
-escorters' walk (0x005c0af0, whose index is the frame's top local) leaves
-it (`unit_leave_group`, or in a network game the message 0x004764e0); then
+escorters' walk (0x005b21e0, whose index is the frame's top local) leaves
+it (`unit_leave_group`, or in a network game the message 0x004736b0); then
 `battle_animating` is set around `main_screen_show_tile` (not in a network
 game) and `animator_run` of the tile effects, and the state is 0. For
 state 0 otherwise the animation's `queued_kind` is 1 where `unknown_24d` is
@@ -668,27 +653,27 @@ set, else 0 with the animation's 0x24 set to 1. `job_progress` is 0 and
 **`may_declare_war`** does nothing for a player below 1 or the unit's own.
 A unit whose type or army has hidden nationality (ability 0x11) declares
 nothing; else its owner declares war on the player (`player_declare_war`,
-0x0050bbb0, recompiled, `(player, 0)`) unless the game is a network one and
+0x00501f20, recompiled, `(player, 0)`) unless the game is a network one and
 the owner a person, and with `in_territory` each other player in the game
 (`player_bits`) whose treaty with the player (the player's `treaties`, bit 4
 or 1) is an alliance [guess] declares war on the owner, `(owner, player +
 2)`. Either way the player's fifth field of its relations with the owner
-(`players_relations_5`) counts one more (0x005c40cd).
+(`players_relations_5`) counts one more (0x005b577d).
 
 **`confirm_war`** refuses (false) a war on a player whose treaty with the
 owner has bit 4, and with `tell` the screen player, if either of the two,
 hears of it at the unit's tile (NOALLIANCE_AGGRESSION, after the main
-screen's redraw of the tile, 0x004ef6a0). It allows (true) without asking a
+screen's redraw of the tile, 0x004e6c30). It allows (true) without asking a
 unit of hidden nationality, no player (below 1), its own owner, a war
 already (`players_at_war`), and an owner other than the screen player.
 Else the screen player answers DECLARE_WAR, a popup on the stack (at the
 frame's top, 0x26c0 below the entry), of the player's adjective and the
-owner's leader's title (0x00544d70 by the owner's government and leader's
-gender, 0x00566280; the title is one of the government's at random,
+owner's leader's title (0x0053aa50 by the owner's government and leader's
+gender, 0x0055a370; the title is one of the government's at random,
 through `rand`); a refusal is false, an acceptance true, sent to the other
-players in a network game (0x00476b30). The popup's destructor is inlined
+players in a network game (0x00473d00). The popup's destructor is inlined
 as the palace's (`civ3/game/player_production.cpp`) but for one list's
-member destructor, which it calls (0x00424990).
+member destructor, which it calls (0x004233d0).
 
 **`update_sight`** works on the 49 tiles within 3 of a place
 (`neighbor_offset` 0 to 0x30, wrapped). Without `hiding`, a unit in no
@@ -698,8 +683,8 @@ it that it sees (`can_see_tile`); then, for each tile around it, or with
 tile's visible bits of `players_id`) but it does not, the owner loses its
 sight (`sight_unsee_by_units`) unless another of its units on a tile within
 3 of it sees it. With `hiding` the same check takes the tiles around it
-that it does see. `redraw` sets the byte at Steam 0x00a4a9c5 (GOG
-0x00a281c5) for the screen player's unit. `move` calls it with (1, 0, 1)
+that it does see. `redraw` sets the byte at 0x00a281c5 for the screen
+player's unit. `move` calls it with (1, 0, 1)
 for a move off the map, before the move, and (0, 1, 1) at its end.
 
 **`attack`** first lets `may_declare_war` judge the player, in its
@@ -708,12 +693,12 @@ territory where the tile's territory is the player. A barbarian unit
 (BARBARIAN_ATTACK, the tribe's name from the first RACE record's names,
 the screen player's byte of `players_unknown_50` set). In a network game
 it stores the direction, place and player at 0x230 to 0x238 and 0x254,
-sends its animation and queues the attack (a person's, 0x0047d960, which
-then fights it, 0x0046c360) or sends it (a computer's on the host,
-0x00478aa0), and returns 1. Otherwise its stealth attack picks a target
-(0x005c5180, into the y argument's slot in Steam, a local in GOG; a debug
+sends its animation and queues the attack (a person's, 0x0047a780, which
+then fights it, 0x00469b70) or sends it (a computer's on the host,
+0x00475c20), and returns 1. Otherwise its stealth attack picks a target
+(0x005b6820, into a local; a debug
 string where it does) and `fighter_fight` fights; a win returns what
-0x005c75a0 gives (the defender's capture or the attacker's advance, 2 or
+0x005b8b50 gives (the defender's capture or the attacker's advance, 2 or
 3 [guess]), a loss 0 where the attacker died (its hit points left at most
 0), with the palace's upgrade 0x10000000 for the defender where the tile
 has a city, and 3 where it lived, with the upgrade 0x4000000 for the
@@ -742,12 +727,12 @@ happiness as above, and then:
 - a colony of another owner is taken: the aggression counted
   (`player_count_aggression(owner, 2)`), the colony's owner told if at the
   screen (COLONY_BARBS of a barbarian's tribe, COLONY_CIV with the nearest
-  city of the colony's owner on the landmass, or the label 0x7f0's text, and
+  city of the colony's owner on the landmass, or the label 0x7ec's text, and
   the taker's noun), the colony removed;
 - an airfield, radar tower or outpost of another owner at (x, y): the
   aggression counted; the airbase passes to the owner where it knows the
   airfield job's tech (TFRM 9), else is removed; the radar tower and the
-  outpost are removed (0x005e57e0, 0x005e58b0, the map's);
+  outpost are removed (0x005d6360, 0x005d6430, the map's);
 - a camp, for a player's unit: `player_capture_camp`, the palace's upgrade
   0x4000000 at difficulty up to 4, and the screen player's unit with the
   animation's byte 0x111 plays kind 9 facing its 0x20;
@@ -760,8 +745,8 @@ happiness as above, and then:
   player at the screen; the game's gold for a flag (`unknown_36c`) added to
   the treasury, split anew by `timeGetTime` as the treasury always is, the
   score `unknown_340[10]` added to the owner's 0x11cc and 0x11d8, and with
-  the setup's rule at Steam 0x009e833c the flag's unit spawned at its
-  civilization's capital (0x00577460); then no captive.
+  the setup's rule at 0x009c5b3c the flag's unit spawned at its
+  civilization's capital (0x0056afb0); then no captive.
 
 Last, the sight (`update_sight(0, 1, 1)`).
 
@@ -771,7 +756,7 @@ network game's unit with its 0x22c set, a unit of ability 0xa (type or
 army), no direction and a tile off the map give no step. It looks at the
 neighbour: who occupies it (`occupier_at`), holds it (`holder_at`) and its
 city. A sea unit onto land without a city sets down what it carries
-(0x005d4120) and returns that; a land unit onto water boards a transport
+(0x005c5420) and returns that; a land unit onto water boards a transport
 (`select_transport`, asked of the screen player outside a network game
 unless `no_ask`), or makes no step. Against another's units: the scenario's
 alliances (`civ_alliance` of the owners' races) of an ally return 10, else
@@ -816,27 +801,26 @@ airbases, the leader's title) is stubbed.
 ## Huts, camps and captures
 
 What a unit finds on a tile it enters and what it takes off one (#180),
-`native` in both releases (`civ3/game/unit_finds.cpp`, `civ3::players` and
+`native` (`civ3/game/unit_finds.cpp`, `civ3::players` and
 `civ3::units`); the buildings' removals are the map's (`docs/re/map.md`,
-"The buildings' removals"). The code is the same in both but for frames
-and GOG's shared tails of the hut's outcomes. The players' are thiscall on
+"The buildings' removals"). The players' are thiscall on
 the player, the rest on the unit.
 
-| Function | Steam / GOG | What |
+| Function | Address | What |
 |---|---|---|
-| `hut_kind()` | 0x00567740 / 0x0055b7d0 | (eax) the kind of a hut's outcome, below |
-| `hut_outcome(x, y, kind, done, unit)` | 0x00567820 / 0x0055b8b0 | (`ret 0x14`) below |
-| `take_goody_hut(x, y, unit)` | 0x00568730 / 0x0055c6b0 | (`ret 0xc`) nothing for the barbarians; else the tile's hut off (`clear_flags(0, 0x20, -1, -1)`, the main screen's redraw of it where it is on the screen and explored), the outcome of `hut_kind()`, or of a city (2) for no unit, with `done` the x argument's slot cleared; the screen player's advisor closed after |
-| `capture_camp(x, y)` | 0x00571db0 / 0x00565a00 | (`ret 8`) 25 gold, split as the treasury always is; the screen player hears CAPTURE_BARBARIAN with the tribe's name (the first RACE record's names, 0x18 bytes each, by the tile's `get_barbarian_tribe()`) and sound 6; the camp off (`clear_flags(0, 0x80, -1, -1)`), the game's byte of the tribe (0x70 on) cleared, the tile's tribe -1, and the map redrawn where its tile is on the screen and explored |
-| `spawn_at_capital(type)` | 0x00577460 / 0x0056afb0 | (`ret 4`) in a flag game (`Game::flags` 0x24000) of a player in the game, a unit of the type at its capital (`player_spawn_unit(type, x, y, -1, -1, 0, 0, -1)`), or without cities player+0x11d0 one more |
-| `can_pillage(x, y)` (`Unit_can_pillage`) | 0x005c2400 / 0x005b3ab0 | (`ret 8`, al) not after an attack (`status` bit 2) without blitz (type or army); a tile without a city or colony whose overlays (`get_overlays(0)`) have 0x1000001f |
-| `destroy_tile_improvements(bombard, x, y, player)` (`Unit_destroy_tile_improvements`) | 0x005c3710 / 0x005b4dc0 | (`ret 0x10`) below |
-| `capture_units(x, y, player)` (`Unit_do_capture_units`) | 0x005c5670 / 0x005b6ce0 | (`ret 0xc`, al) below |
+| `hut_kind()` | 0x0055b7d0 | (eax) the kind of a hut's outcome, below |
+| `hut_outcome(x, y, kind, done, unit)` | 0x0055b8b0 | (`ret 0x14`) below |
+| `take_goody_hut(x, y, unit)` | 0x0055c6b0 | (`ret 0xc`) nothing for the barbarians; else the tile's hut off (`clear_flags(0, 0x20, -1, -1)`, the main screen's redraw of it where it is on the screen and explored), the outcome of `hut_kind()`, or of a city (2) for no unit, with `done` the x argument's slot cleared; the screen player's advisor closed after |
+| `capture_camp(x, y)` | 0x00565a00 | (`ret 8`) 25 gold, split as the treasury always is; the screen player hears CAPTURE_BARBARIAN with the tribe's name (the first RACE record's names, 0x18 bytes each, by the tile's `get_barbarian_tribe()`) and sound 6; the camp off (`clear_flags(0, 0x80, -1, -1)`), the game's byte of the tribe (0x70 on) cleared, the tile's tribe -1, and the map redrawn where its tile is on the screen and explored |
+| `spawn_at_capital(type)` | 0x0056afb0 | (`ret 4`) in a flag game (`Game::flags` 0x24000) of a player in the game, a unit of the type at its capital (`player_spawn_unit(type, x, y, -1, -1, 0, 0, -1)`), or without cities player+0x11d0 one more |
+| `can_pillage(x, y)` (`Unit_can_pillage`) | 0x005b3ab0 | (`ret 8`, al) not after an attack (`status` bit 2) without blitz (type or army); a tile without a city or colony whose overlays (`get_overlays(0)`) have 0x1000001f |
+| `destroy_tile_improvements(bombard, x, y, player)` (`Unit_destroy_tile_improvements`) | 0x005b4dc0 | (`ret 0x10`) below |
+| `capture_units(x, y, player)` (`Unit_do_capture_units`) | 0x005b6ce0 | (`ret 0xc`, al) below |
 
 **`hut_kind`** draws 20 (`random_int`), then takes the level of the
 player's difficulty, one more for a civilization without trait 2 (its
 `has_trait`, vtable slot 0); a level outside 0 to 8 gives nothing (3).
-Seven tables of nine levels (0x007497b8 / 0x0072c844, `hut_odds`) give the
+Seven tables of nine levels (0x0072c844, `hut_odds`) give the
 kind: below the first a city (2, unless the game's flags have 0x400),
 then a tech (6), gold (0), a settler (4), a map (1), a unit (5), and past
 the sixth the seventh table's kind itself (3 at level 0, else 7):
@@ -862,7 +846,7 @@ landmass (`find_nearest_city`, whose distance the barbarians' check
 reads) and, with the game's flag 0x400, draws another kind for a city.
 Then, as long as `done` is 0, it tries the kind; a kind whose conditions
 fail draws another (`hut_kind`), and one that succeeds tells the player
-(the main screen's hut message 0x004e54d0, of the player, the place, a
+(the main screen's hut message 0x004dcaf0, of the player, the place, a
 tribe and the kind, with what it gave) and sets `done`. The tribe is the
 first not in use (the game's bytes from 0x70) of the 15 of the
 civilization's culture group (`culture_group` * 15), from one drawn, or
@@ -876,21 +860,21 @@ civilization's culture group (`culture_group` * 15), from one drawn, or
   the sight redrawn; sound 3;
 - **city**: a civilization of trait 2 only, with cities, but no more than
   the game's cities over the other players in it (a game of one player
-  divides by 0), the dword at 0x009e5ce4 (set by `find_nearest_city`) at
-  least 4, a site the game allows (0x00444250), and no flag 0x400; the
-  player's new city there (0x00572730, `Leader_create_city`,
+  divides by 0), the dword at 0x009c34ec (set by `find_nearest_city`) at
+  least 4, a site the game allows (0x00442480), and no flag 0x400; the
+  player's new city there (0x005663c0, `Leader_create_city`,
   `docs/re/cities.md`, "Founding a city"), sent in a
   network game; from the 51st turn a draw of 4 people more; sound 3;
 - **nothing**: the message alone;
 - **settler**: for a player without units of AI strategy 13 (both of its
   counts), and no more cities than the city's bound, RULE's first start
   unit there; sound 3;
-- **unit**: the type the player's 0x0056b840 picks, there, its experience
+- **unit**: the type the player's 0x0055f7b0 picks, there, its experience
   0; sound 3;
 - **tech**: in the first era only; of the techs the player does not know
   of an era up to its own and at most 1, all of whose prerequisites it
   knows, the one researched is kept aside; the others whose prerequisites
-  are at most 4 deep (0x0056d780) score a draw of 100 plus the player's
+  are at most 4 deep (0x00561620) score a draw of 100 plus the player's
   liking of it (vtable slot 0x54); the lowest, or else the one researched,
   is unlocked (`player_unlock_technology(tech, 0, 1, 1)`, or the network
   game's); sound 3;
@@ -902,7 +886,7 @@ civilization's culture group (`culture_group` * 15), from one drawn, or
   sound 3.
 
 **`destroy_tile_improvements`**: with `bombard`, a bombard whose roll
-(`fighter_bombard_roll`) fails plays its animation (0x005d9eb0 with 0) and
+(`fighter_bombard_roll`) fails plays its animation (0x005caf80 with 0) and
 tells the owner and the player at the screen (BOMBFAILED, BOMBARDFAILED,
 and THEIR..., by the unit's class: air bombs). Otherwise the owner's
 aggression against the player is counted (1), and of the tile's
@@ -955,9 +939,9 @@ stubbed.
 
 ## Workers' jobs
 
-A worker's jobs (#181) are `native` in both releases
-(`civ3/game/worker_jobs.cpp`, `civ3::units`, `civ3::players`, `civ3::tile`),
-the same code in both but for frames; the terrain's change and the makers
+A worker's jobs (#181) are `native`
+(`civ3/game/worker_jobs.cpp`, `civ3::units`, `civ3::players`, `civ3::tile`);
+the terrain's change and the makers
 of the buildings are the map's (`docs/re/map.md`, "The terrain's change"
 and "The buildings' makers"). The jobs are TFRM's indices
 (`biq::WorkerJob::Job`): 0 a mine, 1 irrigation, 2 a fortress, 3 a road, 4
@@ -968,15 +952,15 @@ outpost, 12 a barricade. The map holds a record of 0x14 bytes for each from
 must have, its TFRM record, and -1 or not for whether it changes the
 terrain.
 
-| Function | Steam / GOG | What |
+| Function | Address | What |
 |---|---|---|
-| `job_rate(job)` | 0x005c1d10 / 0x005b33c0 | (`ret 4`, eax) below; `job` is not read |
-| `job_turns_left(job)` (C3X's `get_worker_remaining_turns_to_complete`) | 0x005d5520 / 0x005c66d0 | (`ret 4`, eax) below |
-| `work_simple_job(job)` (`Unit_work_simple_job`) | 0x004638c0 / 0x00461470 | (`ret 4`) below |
-| `build_airfield()`, `build_radar_tower()`, `build_outpost()` | 0x005c20e0, 0x005c2190, 0x005c2240 / 0x005b3790, 0x005b3840, 0x005b38f0 | the owner's new building at the worker's place (`add_airbase(x, y, -1, 1)`, `add_radar_tower(x, y, -1)`, `add_outpost(x, y, -1)`), the map redrawn where the worker is on the screen (`main_screen_unit_on_screen`) and the screen player has explored the tile, and the worker despawned (`unit_despawn(0, 1, 0, 0, 0, 0, 0)`) |
-| player's `can_do_worker_job(job, x, y, ask)` (`Leader_can_do_worker_job`) | 0x0056b030 / 0x0055efa0 | (`ret 0x10`, al) below |
-| player's `has_resources_for_job(job, x, y)` (`Leader_has_resources_for_job_at`) | 0x0056af50 / 0x0055eeb0 | (`ret 0xc`, al) for a road always; else for each of the job's two resources (TFRM 0x4c) that is not -1, a city of the player's (by `owner`) linked to (x, y) (`trade_net_tile_connected`, 0x0058be40) that has it (`city_has_resource`) |
-| tile's `set_flags_by(kind, mask, x, y, unit)` | 0x005e97b0 / 0x005da240 | (`ret 0x14`) for kind 0, the unit's job's end for the airfield's, outpost's and radar tower's bits of the mask, in that order; then the tile's `set_flags(kind, mask, x, y)` |
+| `job_rate(job)` | 0x005b33c0 | (`ret 4`, eax) below; `job` is not read |
+| `job_turns_left(job)` (C3X's `get_worker_remaining_turns_to_complete`) | 0x005c66d0 | (`ret 4`, eax) below |
+| `work_simple_job(job)` (`Unit_work_simple_job`) | 0x00461470 | (`ret 4`) below |
+| `build_airfield()`, `build_radar_tower()`, `build_outpost()` | 0x005b3790, 0x005b3840, 0x005b38f0 | the owner's new building at the worker's place (`add_airbase(x, y, -1, 1)`, `add_radar_tower(x, y, -1)`, `add_outpost(x, y, -1)`), the map redrawn where the worker is on the screen (`main_screen_unit_on_screen`) and the screen player has explored the tile, and the worker despawned (`unit_despawn(0, 1, 0, 0, 0, 0, 0)`) |
+| player's `can_do_worker_job(job, x, y, ask)` (`Leader_can_do_worker_job`) | 0x0055efa0 | (`ret 0x10`, al) below |
+| player's `has_resources_for_job(job, x, y)` (`Leader_has_resources_for_job_at`) | 0x0055eeb0 | (`ret 0xc`, al) for a road always; else for each of the job's two resources (TFRM 0x4c) that is not -1, a city of the player's (by `owner`) linked to (x, y) (`trade_net_tile_connected`, 0x0057f130) that has it (`city_has_resource`) |
+| tile's `set_flags_by(kind, mask, x, y, unit)` | 0x005da240 | (`ret 0x14`) for kind 0, the unit's job's end for the airfield's, outpost's and radar tower's bits of the mask, in that order; then the tile's `set_flags(kind, mask, x, y)` |
 
 **`job_rate`** is the owner's government's worker rate (GOVT 0x1c0), as a
 float, half again (1.5) for a civilization of trait 5 (its `has_trait`,
@@ -998,7 +982,7 @@ A computer's worker, or an automated one (`automated`), stops for enemies
 near (`player_find_enemy_near(x, y, 1, !has_ability(0x11), 0, 1, 0, 0x31,
 0)`, the flag a `sete cl` above what ecx held). Otherwise the turn's work:
 `job_progress` plus its rate, `job` the job, `moves_used` its moves, and
-the job's animation (0x00406e40) where the screen player is in the game.
+the job's animation (0x004068e0) where the screen player is in the game.
 Once the `job_progress` of the units on the tile on the job reaches the
 cost (TFRM `turns` times `tile_movement_cost`), the job is done: those
 units' progress is 0 and job -1, and units whose orders are the job's (job
@@ -1025,16 +1009,16 @@ units' progress is 0 and job -1, and units whose orders are the job's (job
 
 The map is redrawn where the worker is on the screen and the tile
 explored, as the airfield's job, and the worker's animation idle
-(0x00406f20).
+(0x004069c0).
 
 **`can_do_worker_job`** first looks up the popup form (`get_popup_form`).
 The job's own conditions: an airfield or outpost not in another player's
 territory and allowed by the terrain (TERR 0x7c, 0x7e); a radar tower in
 the player's own territory and allowed (0x7f); a mine where the tile's
-mining bonus (0x005eb410, C3X's `Tile_get_mining_bonus`) is not 0;
+mining bonus (0x005dbec0, C3X's `Tile_get_mining_bonus`) is not 0;
 irrigation where its irrigation bonus is not 0 and fresh water is near
 (`map_near_fresh_water(x, y, 1)`) or the player knows a tech of flag 2; a
-road or railroad where its road bonus (0x005eb460) is not 0; clearing
+road or railroad where its road bonus (0x005dbf10) is not 0; clearing
 damage where the tile has pollution or craters; a fortress where the
 terrain allows forts (0x7d); a barricade where it does and the tile has a
 fortress and no barricade. Then for every job: no city on the tile; its
@@ -1047,8 +1031,7 @@ player at the screen, the player confirms (MIMIMI, `popup_show(0, 0)` not
 0) each job's improvement that the job takes off (a job whose adds have
 bits the tile has of the job's removes, its TFRM name as the text), or
 else, building an airfield, radar tower or outpost by a colony
-(`tile_has_colony`), the colony's warning (the text label 0xad0 / GOG
-0xacc).
+(`tile_has_colony`), the colony's warning (the text label 0xacc).
 
 The tester runs them in the moves' worlds (`tools/recomp/tests/unit_move.py`)
 with the TERR and TFRM records whole, the map's records of the jobs, the
@@ -1063,35 +1046,33 @@ checkerboard of four base terrains, where a change of terrain stays.
 
 ## Transport and air missions
 
-A unit's transport and air missions (#182) are `native` in both releases
-(`civ3/game/unit_air.cpp`, `civ3::units`), thiscall on the unit, the same
-code in both but for frames (GOG's `rebase` and `precision_strike` save one
-register fewer, `clear_air_recon`'s locals are 4 higher, and
-`try_flying_over_tile`'s walk has its next slot at 8 below the entry esp
-for Steam's 0xc). A network game sends most of their results instead
-(`mp_send_unit_action`, 0x00476db0, with a kind), where the message is this
+A unit's transport and air missions (#182) are `native`
+(`civ3/game/unit_air.cpp`, `civ3::units`), thiscall on the unit;
+`try_flying_over_tile`'s walk has its next slot at 8 below the entry esp.
+A network game sends most of their results instead
+(`mp_send_unit_action`, 0x00473f80, with a kind), where the message is this
 machine's: the unit's owner at the screen, or the host for a computer's.
 
-| Function | Steam / GOG | What |
+| Function | Address | What |
 |---|---|---|
-| `load(transport)` (`Unit_load`) | 0x005d3df0 / 0x005c5110 | (`ret 4`) `container` the transport's id, `set_state(1)`, and into a transport of the army ability (0x12) as one of its units (`unit_add_to_army`) |
-| `disembark(x, y)` (`Unit_disembark`) | 0x005d4740 / 0x005c59b0 | (`ret 8`) below |
-| `disembark_passengers(x, y)` (`Unit_disembark_passengers`) | 0x005d4120 / 0x005c5420 | (`ret 8`, eax 0) below |
-| `airdrop(x, y)` (`Unit_airdrop`) | 0x005d04b0 / 0x005c1920 | (`ret 8`) below |
-| `airdrop_passengers(x, y)` | 0x005d01a0 / 0x005c1610 | (`ret 8`) the `airdrop` of each unit in the unit list whose `container` is the unit, then a pause of 500 (`animator_wait`) outside a network game where the main screen watches the unit at (x, y) (0x004f6040), and a road move's cost (RULE's `road_movement_rate`) |
-| `land_airdrop(x, y)` | 0x005d0270 / 0x005c16e0 | (`ret 8`) below |
-| `airlift(x, y)` (`Unit_airlift`) | 0x005d3d20 / 0x005c5040 | (`ret 8`) the city it leaves marked airlifted (`status` bit 2), or the airbase on its tile (its byte 0x30); then `Unit_move` and its moves spent |
-| `rebase(x, y)` (`Unit_rebase`) | 0x005d6060 / 0x005c71c0 | (`ret 8`) below |
-| `air_recon(x, y)` (`Unit_perform_air_recon`) | 0x005d6330 / 0x005c74a0 | (`ret 8`) `status` bit 3, `recon_x` and `recon_y`; the owner sees neighbor_offset's 0 to 24 around (x, y) (`sight_see_by_air_recon`, wrapped, on the map); its moves spent. The offsets' dx is y's argument slot |
-| `clear_air_recon()` (`Unit_clear_air_recon_visibility`) | 0x005d6400 / 0x005c7570 | `status` bit 3 cleared; of the same 25 tiles around `recon_x` and `recon_y` (`map_wrap_x`, `map_wrap_y`), those where no other unit of the owner's has a recon out are unseen (`sight_unsee_by_air_recon`); `recon_x` and `recon_y` -1 |
-| `precision_strike(x, y)` (`Unit_do_precision_strike`) | 0x005d61f0 / 0x005c7350 | (`ret 8`) below |
-| `try_flying_over_tile(x, y)` (`Unit_try_flying_over_tile`) | 0x005d5700 / 0x005c68a0 | (`ret 8`, al) below |
+| `load(transport)` (`Unit_load`) | 0x005c5110 | (`ret 4`) `container` the transport's id, `set_state(1)`, and into a transport of the army ability (0x12) as one of its units (`unit_add_to_army`) |
+| `disembark(x, y)` (`Unit_disembark`) | 0x005c59b0 | (`ret 8`) below |
+| `disembark_passengers(x, y)` (`Unit_disembark_passengers`) | 0x005c5420 | (`ret 8`, eax 0) below |
+| `airdrop(x, y)` (`Unit_airdrop`) | 0x005c1920 | (`ret 8`) below |
+| `airdrop_passengers(x, y)` | 0x005c1610 | (`ret 8`) the `airdrop` of each unit in the unit list whose `container` is the unit, then a pause of 500 (`animator_wait`) outside a network game where the main screen watches the unit at (x, y) (0x004ed120), and a road move's cost (RULE's `road_movement_rate`) |
+| `land_airdrop(x, y)` | 0x005c16e0 | (`ret 8`) below |
+| `airlift(x, y)` (`Unit_airlift`) | 0x005c5040 | (`ret 8`) the city it leaves marked airlifted (`status` bit 2), or the airbase on its tile (its byte 0x30); then `Unit_move` and its moves spent |
+| `rebase(x, y)` (`Unit_rebase`) | 0x005c71c0 | (`ret 8`) below |
+| `air_recon(x, y)` (`Unit_perform_air_recon`) | 0x005c74a0 | (`ret 8`) `status` bit 3, `recon_x` and `recon_y`; the owner sees neighbor_offset's 0 to 24 around (x, y) (`sight_see_by_air_recon`, wrapped, on the map); its moves spent. The offsets' dx is y's argument slot |
+| `clear_air_recon()` (`Unit_clear_air_recon_visibility`) | 0x005c7570 | `status` bit 3 cleared; of the same 25 tiles around `recon_x` and `recon_y` (`map_wrap_x`, `map_wrap_y`), those where no other unit of the owner's has a recon out are unseen (`sight_unsee_by_air_recon`); `recon_x` and `recon_y` -1 |
+| `precision_strike(x, y)` (`Unit_do_precision_strike`) | 0x005c7350 | (`ret 8`) below |
+| `try_flying_over_tile(x, y)` (`Unit_try_flying_over_tile`) | 0x005c68a0 | (`ret 8`, al) below |
 
 **`disembark`**: where (x, y) is on the map, not the unit's tile, and its
-terrain impassable to it (0x005dc940: TERR 0x7a, or 0x7b for a wheeled
+terrain impassable to it (0x005cd960: TERR 0x7a, or 0x7b for a wheeled
 unit), without moves left (`unit_moves_left`), or held by another player
 (`holder_at(x, y, -1, 1)`) that it cannot attack from the transport
-(0x005dc830: amphibious, with an attack, not after an attack without
+(0x005cd860: amphibious, with an attack, not after an attack without
 blitz), it stays. Otherwise onto a neighbouring tile it steps (vtable slot
 0x4c, with the direction of `map_neighbor_index(.., 9)` and 0), or for its
 own tile or off the map it leaves the transport there (`container` -1,
@@ -1100,7 +1081,7 @@ points left queues its animation's kind 1.
 
 **`disembark_passengers`**: for the transport's owner at the screen outside
 a network game, a DISEMBARK popup lists each passenger that could go to
-(x, y) (as above, but with `unit_is_at`, 0x005dc800, for the place): a
+(x, y) (as above, but with `unit_is_at`, 0x005cd830, for the place): a
 fighting unit's experience level, and outside an army its hit points as
 "(left/max) ", then its name or its type's and ".", the choice its id plus
 2. None ends it, a unit disembarks alone, and all (1, or below) or any
@@ -1112,8 +1093,8 @@ move is sent. The labels' numbers are buffers of the frame, at 0xa0 and
 
 **`airdrop`**: an aircraft flies over the tile first (`try_flying_over_tile`,
 none on an interception) and drops its passengers (`airdrop_passengers`),
-with its animation (0x005d7160) where the main screen watches it. Another
-unit lands (`land_airdrop`), with its animation (0x005d7850) where its type
+with its animation (0x005c8280) where the main screen watches it. Another
+unit lands (`land_airdrop`), with its animation (0x005c8930) where its type
 has the airdrop action (`actions[1]` bit 5), it is in no transport and the
 screen watches. **`land_airdrop`** fails onto water or a tile held by
 another (AIRDROPFAILED to its owner at the screen, and the unit despawned);
@@ -1125,7 +1106,7 @@ spent.
 **`rebase`**: the move and a road move's cost; outside a city and its
 owner's airbase, the carrier at (x, y) it lands on (`select_transport(x, y,
 1)`) takes it as a passenger (or a unit of its army), or a network game
-sends the rebase (0x00478f90), unless the owner is a person at another
+sends the rebase (0x00476110), unless the owner is a person at another
 machine or this one is not the host.
 
 **`precision_strike`**: on a city only, with the war on its owner confirmed
@@ -1133,29 +1114,29 @@ machine or this one is not the host.
 computer's player in one (`player_declare_war`), then `may_declare_war`.
 After a flight over the tile without an interception, its animation where
 the screen watches, and a bombard of the city (`fighter_bombard_city`) of
-its buildings where it has any (0x004ba1a0), else of its people, and a
+its buildings where it has any (0x004b3220), else of its people, and a
 second one on a draw of 0 in 32; the unit has attacked (`status` bit 2) and
 spent a road move.
 
 **`try_flying_over_tile`** returns whether the aircraft's mission ends:
 
 - a city of an enemy of the unit (`player_is_enemy_unit` of its owner) with
-  air defence (0x004c87d0) draws 100 against RULE's interception chance
+  air defence (0x004c11e0) draws 100 against RULE's interception chance
   (0xbc, or 0xc0 for a stealth unit: ability 0x15 of its type or army); on
   an interception the aircraft spends a road move and draws its defence
   plus the air defence, and below its defence escapes (true), else is shot
   down;
 - the four enemy units on the tile with the best air defence (type 0x134),
-  kept in a vector of the game's (0x00cc88a8): each draws its air defence
+  kept in a vector of the game's (0x00ca6044): each draws its air defence
   plus five times the aircraft's defence times its experience level plus
   one, and at least the latter shoots it down;
 - an enemy aircraft on air superiority (orders 0xf) with moves left, within
   half its operational range (at least 1, 0 for none; the path finder's
-  0x00536c00) of (x, y), on RULE's chance, intercepts: the aircraft spends a
+  0x0052c7a0) of (x, y), on RULE's chance, intercepts: the aircraft spends a
   road move, the interceptor its moves and its orders, and they fight
-  (0x004ab1c0), or a network game sends the interception (0x00477a80).
+  (0x004a4520), or a network game sends the interception (0x00474c30).
 
-Shot down, it is shown (0x005da1d0) where the screen player sees the tile
+Shot down, it is shown (0x005cb2a0) where the screen player sees the tile
 and the unit (`unit_is_visible_to`), or with the debug bit, its owner at
 the screen hears AIRSAMINTERCEPTED or AIRFLAKINTERCEPTED, and it is
 despawned (or a network game sends the action, 5 or 9).
@@ -1171,28 +1152,27 @@ as the game's does, so that a set-down ends.
 
 ## Upgrades, disbanding and the unit's turn
 
-The rest of a unit's life (#183) is `native` in both releases
+The rest of a unit's life (#183) is `native`
 (`civ3/game/unit_life.cpp`, `civ3::units`, and `civ3::cities` for the city's
-check), thiscall on the unit, the same code in both but for GOG's
-`load_into_army`, which asks the unit's strength before its best
-defender's (queries both, and the order changes nothing). Where a function
+check), thiscall on the unit. `load_into_army` asks the unit's strength
+before its best defender's (it queries both, and the order changes nothing). Where a function
 ends with the unit's despawn, its arguments are those of `despawn` below.
 
-| Function | Steam / GOG | What |
+| Function | Address | What |
 |---|---|---|
-| `upgrade(free)` (`Unit_upgrade`) | 0x005cf2e0 / 0x005c0740 | (`ret 4`, eax) below |
-| `disband()` (`Unit_disband`) | 0x005cae50 / 0x005bc300 | below |
-| `join_city(city)` (`Unit_join_city`) | 0x005c2320 / 0x005b39d0 | (`ret 4`) for each of its type's `population_cost`, a citizen of its race where the city needs no improvement to grow (`city_requires_improvement_to_grow` -1, then `city_add_population(1, race)`); the map redrawn where it is on the screen and the screen player has explored its tile; despawn (all 0) |
-| `cities::not_capped_or_starving(city)` (C3X's `is_not_pop_capped_or_starving`) | 0x005c22f0 / 0x005b39a0 | (stdcall, `ret 4`, al) the city needs no improvement to grow and its dword at 0x250 is not below 0 |
-| `start_turn()` | 0x005d65b0 / 0x005c7700 | below |
-| `can_heal_at(x, y)` (`Unit_can_heal_at`) | 0x005cd780 / 0x005beb60 | (`ret 8`, eax 0 or 1) below |
-| `heal()` (`Unit_heal_at_start_of_turn`) | 0x005cd900 / 0x005bece0 | below |
-| `hurry_production()` (`Unit_hurry_production`) | 0x005cefc0 / 0x005c0420 | in a city: status bit 4 (shields from outside), its shields the lesser of two asks of its order's cost (`city_order_cost`) or a third, the map redrawn for the screen player's city; despawn (0, 1, ...) |
-| `start_science_age()` (`Unit_start_science_age`) | 0x005cef50 / 0x005c03b0 | in a city, the owner's scientific age (`player_set_science_age(1)`, 0x005688b0: player 0x15d0 bit 0, 0x15d4 the turn plus 20) and SUMMARY_GOLDEN_AGE where the unit's id equals the screen player's number, as the original compares them; despawn (0, 1, ...) |
-| `form_army()` (`Unit_form_army`) | 0x005cb5b0 / 0x005bca20 | (eax) RULE's army unit (0x009e9a90) at its place (`player_spawn_unit`), of its race; despawn (all 0) |
-| `load_into_army(unit)` (`Unit_load_into_army`, `unit_add_to_army`) | 0x005cb840 / 0x005bcc90 | (`ret 4`) below |
-| `despawn(killer, count_loss, lose_aircraft_passengers, keep_landmass, keep_landmass_too, quiet, flag_home)` (`Unit_despawn`) | 0x005ca720 / 0x005bbbc0 | (`ret 0x1c`) below |
-| `wake()` | 0x005cd730 / 0x005beb10 | its orders cleared (vtable slot 0x68), and a ship fortified (1) or on air superiority (0xf) sees anew (`unit_update_sight(0, 0, 1)`) |
+| `upgrade(free)` (`Unit_upgrade`) | 0x005c0740 | (`ret 4`, eax) below |
+| `disband()` (`Unit_disband`) | 0x005bc300 | below |
+| `join_city(city)` (`Unit_join_city`) | 0x005b39d0 | (`ret 4`) for each of its type's `population_cost`, a citizen of its race where the city needs no improvement to grow (`city_requires_improvement_to_grow` -1, then `city_add_population(1, race)`); the map redrawn where it is on the screen and the screen player has explored its tile; despawn (all 0) |
+| `cities::not_capped_or_starving(city)` (C3X's `is_not_pop_capped_or_starving`) | 0x005b39a0 | (stdcall, `ret 4`, al) the city needs no improvement to grow and its dword at 0x250 is not below 0 |
+| `start_turn()` | 0x005c7700 | below |
+| `can_heal_at(x, y)` (`Unit_can_heal_at`) | 0x005beb60 | (`ret 8`, eax 0 or 1) below |
+| `heal()` (`Unit_heal_at_start_of_turn`) | 0x005bece0 | below |
+| `hurry_production()` (`Unit_hurry_production`) | 0x005c0420 | in a city: status bit 4 (shields from outside), its shields the lesser of two asks of its order's cost (`city_order_cost`) or a third, the map redrawn for the screen player's city; despawn (0, 1, ...) |
+| `start_science_age()` (`Unit_start_science_age`) | 0x005c03b0 | in a city, the owner's scientific age (`player_set_science_age(1)`, 0x0055c830: player 0x15d0 bit 0, 0x15d4 the turn plus 20) and SUMMARY_GOLDEN_AGE where the unit's id equals the screen player's number, as the original compares them; despawn (0, 1, ...) |
+| `form_army()` (`Unit_form_army`) | 0x005bca20 | (eax) RULE's army unit (0x009c7290) at its place (`player_spawn_unit`), of its race; despawn (all 0) |
+| `load_into_army(unit)` (`Unit_load_into_army`, `unit_add_to_army`) | 0x005bcc90 | (`ret 4`) below |
+| `despawn(killer, count_loss, lose_aircraft_passengers, keep_landmass, keep_landmass_too, quiet, flag_home)` (`Unit_despawn`) | 0x005bbbc0 | (`ret 0x1c`) below |
+| `wake()` | 0x005beb10 | its orders cleared (vtable slot 0x68), and a ship fortified (1) or on air superiority (0xf) sees anew (`unit_update_sight(0, 0, 1)`) |
 
 **`upgrade`**: unless free, the cost (`unit_upgrade_cost`) comes off the
 owner's treasury, split anew by `timeGetTime` as `player_set_treasury`
@@ -1270,7 +1250,7 @@ its passengers go down with it (with ability 0x12, an aircraft's with
 map (`Unit_move(-1, -1)`), the game's and the owner's unit counts are one
 less, and its military count for a unit with an attack, a defence or a
 bombard (without ability 3, or with it), or ability 0x10. The owner loses
-one of its type (0x00565f30 and the count by type, and the army count for
+one of its type (0x0055a020 and the count by type, and the army count for
 an army), the animations forget it, its slot of the unit list is freed,
 the main screen selects another where it was selected, and but with
 `keep_landmass`, `keep_landmass_too` or `quiet` the owner's landmass is
@@ -1280,15 +1260,15 @@ The tester runs them in the moves' worlds (`tools/recomp/tests/unit_move.py`),
 with `move-city` for a city of the world; the game's code they call outside
 the hand-written (the animator, the network game, the player's counts and
 golden age, the city's growth and buildings) is stubbed; the fortification
-bonus runs as the game's, so that GOG's order of the army's queries reads
+bonus runs as the game's, so that the order of the army's queries reads
 the same.
 
 ## The AI
 
 The unit's turn (`take_turn`, slot 0x54) calls the dispatcher
-(0x00463630 / 0x004611f0) for a unit of an AI, or a person's automated
-one. It lets an escort follow its escortee (0x00450980), asks
-`Unit_ai_can_sacrifice` (0x005d1f20) twice for an AI's unit, and then
+(0x004611f0) for a unit of an AI, or a person's automated
+one. It lets an escort follow its escortee (0x0044e8e0), asks
+`Unit_ai_can_sacrifice` (0x005c32f0) twice for an AI's unit, and then
 calls the barbarians' AI for a unit of player 0, or the move function of
 the lowest bit set in the type's `ai_strategies` (PRTO+0x8c, C3X's names):
 offence 0, defence 1, artillery 2, explore 3, army 4, cruise missile 5,
@@ -1304,43 +1284,42 @@ What reaches the rarer ones (#212, `saves/rome_ai_units_*.SAV`):
 
 - The offence, defence and army AIs first send a unit carrying a captive
   (`captive_race` not -1) home in a flag game: with `Game::flags` 0x4000
-  (Capture the Princess) through `Unit_ai_go_to_capital` (0x004510e0 /
-  0x0044f040), with 0x20000 (Reverse Capture the Flag) through
-  0x00451800 / 0x0044f760. A save of such a game holds a fifth array per
-  entry in its HIST record (flags 0x26000, the reader 0x0054cc40), so the
+  (Capture the Princess) through `Unit_ai_go_to_capital` (0x0044f040), with 0x20000 (Reverse Capture the Flag) through
+  0x0044f760. A save of such a game holds a fifth array per
+  entry in its HIST record (flags 0x26000, the reader 0x00542450), so the
   flags can't be set in a save without it.
 - The air transport looks for an airdrop's target
-  (`Unit_ai_eval_airdrop_target`, 0x0044d840 / 0x0044b870) only while it
-  carries a unit (0x005d0040, `can_airdrop`, counts what it carries).
-- The leader's AI (0x004622a0 / 0x0045fed0) in a city hurries its
-  production (0x005cefc0, which uses the leader up) where
-  `city_turns_to_build` (0x004c7300) gives more than 10, and only
-  otherwise asks `Unit_ai_can_form_army` (0x005cb510) and
-  `Unit_ai_can_start_science_age` (0x005cee90). It passes that the
-  address of a local it never set (0x00462336: `city_turns_to_build(local[1],
-  local[0], 1)` through 0x004c72e0), whose dwords are what
+  (`Unit_ai_eval_airdrop_target`, 0x0044b870) only while it
+  carries a unit (0x005c14b0, `can_airdrop`, counts what it carries).
+- The leader's AI (0x0045fed0) in a city hurries its
+  production (0x005c0420, which uses the leader up) where
+  `city_turns_to_build` (0x004bfd40) gives more than 10, and only
+  otherwise asks `Unit_ai_can_form_army` (0x005bc980) and
+  `Unit_ai_can_start_science_age` (0x005c0300). It passes that the
+  address of a local it never set (0x0045ff66: `city_turns_to_build(local[1],
+  local[0], 1)` through 0x004bfd20), whose dwords are what
   `Unit_ai_can_sacrifice` left: the unit's address, which `push esi` saved
-  there, as the order's id, and the dispatcher's return address 0x00463671
-  (GOG's own) as its type, which is none of nothing, improvement and unit.
+  there, as the order's id, and the dispatcher's return address 0x00461231
+  as its type, which is none of nothing, improvement and unit.
   So the cost is the unit's address, less the city's shields, and an AI's
   leader in a city hurries unless the city's shields reach the address. The
   rewrite has to keep that (#217).
 - A person's city whose wonder another city has built (the game's built
-  byte, `Game+0x4fc`) chooses again through its slot 0x50 (0x00438640) at
+  byte, `Game+0x4fc`) chooses again through its slot 0x50 (0x00436bb0) at
   its turn ("A building done", `docs/re/cities.md`).
 
 ### The land units' AI
 
-`civ3/game/ai_units.cpp` (`native`, #217); Steam's addresses, then GOG's.
+`civ3/game/ai_units.cpp` (`native`, #217).
 
-- **The dispatcher** (`unit_ai_dispatch`, 0x00463630 / 0x004611f0): the
-  escort's turn (`unit_ai_escort`, 0x00450980 / 0x0044e8e0) first; then an
-  AI's unit that `Unit_ai_can_sacrifice` (0x005d1f20 / 0x005c32f0) allows
+- **The dispatcher** (`unit_ai_dispatch`, 0x004611f0): the
+  escort's turn (`unit_ai_escort`, 0x0044e8e0) first; then an
+  AI's unit that `Unit_ai_can_sacrifice` (0x005c32f0) allows
   is asked again, its turn skipped where the second answer is no, and it
-  gives itself up in a city (0x005d1a90) or waits (state 0x1d); else the
+  gives itself up in a city (0x005c2e80) or waits (state 0x1d); else the
   move functions above. It returns whether the unit has no hit points left.
 - **The escort** follows its escortee where `unit_escort_released`
-  (0x004507d0 / 0x0044e730) does not let it go: a land unit by its search
+  (0x0044e730) does not let it go: a land unit by its search
   for a city within a turn, in a game of victory locations (flag 0x2000)
   by its search for one, then by a path to the escortee; it boards the
   escortee's transport, or pillages where the escortee has no moves left.
@@ -1348,36 +1327,33 @@ What reaches the rarer ones (#212, `saves/rome_ai_units_*.SAV`):
   defender's worth of units (defenders twice, artillery and attackers
   once), a defender on a victory location with at most one defender or a
   city with none.
-- **The searches**: of a city (`unit_ai_seek_city`, 0x0044f660 /
-  0x0044d610), a victory location (0x0044fd70 / 0x0044dd00) and a colony
-  (C3X's `Unit_seek_colony`, 0x0044f9e0 / 0x0044d980) of the unit's
+- **The searches**: of a city (`unit_ai_seek_city`, 0x0044d610), a victory location (0x0044dd00) and a colony
+  (C3X's `Unit_seek_colony`, 0x0044d980) of the unit's
   landmass within `turns`: an enemy's without a defender (filter 6), the
   nearest, or with `own` an open one of its owner's first. The airbases'
-  and radar towers' (0x00450120, 0x00450370) are the same and stay
-  recompiled. `Unit_find_transport` (0x0044ee40 / 0x0044ce50) takes the
+  and radar towers' (0x0044e0a0, 0x0044e2e0) are the same and stay
+  recompiled. `Unit_find_transport` (0x0044ce50) takes the
   last transport on a coast's tile that suits the unit's strategy;
-  `Unit_ai_go_to_capital` (0x004510e0 / 0x0044f040) and the captive's way
-  home in Reverse Capture the Flag (0x00451800 / 0x0044f760, to the
-  victory location 0x004514a0 names, "The fleet's AI") airlift, walk,
+  `Unit_ai_go_to_capital` (0x0044f040) and the captive's way
+  home in Reverse Capture the Flag (0x0044f760, to the
+  victory location 0x0044f400 names, "The fleet's AI") airlift, walk,
   board a transport in the city, or head for the transport the owner's
   cities of the landmass reach soonest.
-- **The escorters' choice** (`unit_ai_seek_escortee`, 0x00450d10 /
-  0x0044ec70, the defence's and offence's): an unhurt defender joins a
+- **The escorters' choice** (`unit_ai_seek_escortee`, 0x0044ec70, the defence's and offence's): an unhurt defender joins a
   unit of a strategy as its escort, the first on its tile or the one
-  within the 4 turns of the global at 0x006a1a3c / 0x00684a48 that wants
+  within the 4 turns of the global at 0x00684a48 that wants
   the most escorters, unless the choice of defender prefers the other to
   it (but for transports).
 - **The values**: of a pillage (C3X's `Unit_ai_eval_pillage_target`,
-  0x0044e110 / 0x0044c130) and of a bombardment (C3X's
-  `Unit_ai_eval_bombard_target`, 0x0044e330 / 0x0044c340, whose
+  0x0044c130) and of a bombardment (C3X's
+  `Unit_ai_eval_bombard_target`, 0x0044c340, whose
   confirmation of war builds its popup on the stack at the original's
   depth).
-- **The move functions**: explore 0x00457850 / 0x00455690, artillery
-  0x00457310 / 0x00455140, army 0x00457990 / 0x004557d0, defence
-  0x00454600 / 0x00452510, offence 0x00452860 / 0x004507b0, barbarians
-  0x00451b80 / 0x0044fae0, leader 0x004622a0 / 0x0045fed0, king 0x00463300
-  / 0x00460ee0; and the worker jobs a unit of another strategy takes on
-  (0x00456340 / 0x00454180, through 0x00456430). Each ends, where nothing
+- **The move functions**: explore 0x00455690, artillery
+  0x00455140, army 0x004557d0, defence
+  0x00452510, offence 0x004507b0, barbarians
+  0x0044fae0, leader 0x0045fed0, king 0x00460ee0; and the worker jobs a unit of another strategy takes on
+  (0x00454180, through 0x00454270). Each ends, where nothing
   gave the unit its turn, by waiting (state 0x1d) or fortifying. The
   attack of the defence and the army is the same search of the 288 tiles
   around the unit; the offence's takes the 289th too, a lower threshold
@@ -1387,7 +1363,7 @@ What reaches the rarer ones (#212, `saves/rome_ai_units_*.SAV`):
 
 What the rewrite keeps of the original's quirks: the leader's uninitialised
 order (above), whose kind the code passes as the dispatcher's return
-address of each release; the artillery's target where it has attacked this
+address; the artillery's target where it has attacked this
 turn without blitz, which the original never sets (the unit has no moves
 left then, so the move function does not run); the barbarians' search of
 the 168 tiles around them, which wraps y from dx rather than dy; and the
@@ -1396,60 +1372,57 @@ attacks pass whole to `is_enemy_of_player`.
 
 ### The fleet's AI
 
-`civ3/game/ai_fleet.cpp` (`native`, #218); Steam's addresses, then GOG's.
+`civ3/game/ai_fleet.cpp` (`native`, #218).
 The dispatcher's move functions of the naval, air and missile strategies,
 and what they share. Each ends, where nothing gave the unit its turn, by
 waiting (state 0x1d, carrying out its orders where it can) or fortifying;
 the source's comments give the order of their choices.
 
-- **The missiles**: the cruise missile (bit 5, 0x004588f0 / 0x004566e0)
-  strikes the tile of its bombard range whose strike value (0x0044ed30 /
-  0x0044cd40: the shield cost of the enemy unit there, scaled by its
+- **The missiles**: the cruise missile (bit 5, 0x004566e0)
+  strikes the tile of its bombard range whose strike value (0x0044cd40: the shield cost of the enemy unit there, scaled by its
   experience, where it costs no more than the missile) is highest; the
-  tactical nuke (bit 15, 0x004626b0 / 0x004602c0) the enemy city of its
+  tactical nuke (bit 15, 0x004602c0) the enemy city of its
   range, else it boards a naval missile transport on its tile; the ICBM
-  (bit 16, 0x00462940 / 0x00460540) the city anywhere, by the nuclear value
-  (0x0044e8e0 / 0x0044c8e0, a name of ours: the city's citizens of its
+  (bit 16, 0x00460540) the city anywhere, by the nuclear value
+  (0x0044c8e0, a name of ours: the city's citizens of its
   owner's race, culture, commerce, shields, the units of all players
   around it and the resources its owner values there, halved by a wonder
   of small flag 0x40, over the citizens of the attacker's race; none where
   a neighbour's territory or holder is not an enemy, or, asked with
   `checked`, where the attacker's attitude is not the map's half size and
   its relations 11 and 12 toward the owner are not above 0).
-- **The aircraft**: the bombers (bit 6, 0x00458a50 / 0x00456840) strike
+- **The aircraft**: the bombers (bit 6, 0x00456840) strike
   their best target in operational range (bombardment over one more than
-  the danger there, 0x0044d240 / 0x0044b2a0) from a base near the fronts:
+  the danger there, 0x0044b2a0) from a base near the fronts:
   a city, carrier or airbase whose landmasses' cities lie within range,
   rated by its owner's cities on each landmass and the flags of
   `unknown_1600` less the bombers already there; a precision strike (air mission bit 4,
   the tech of flag 0x80) where the target is a city not its owner's city of
-  that landmass. The air defence (bit 7, 0x00459bb0 / 0x004579e0) rebases
-  to the base where enemy aircraft threaten most per fighter (0x0044d0a0 /
-  0x0044b100), and strikes as the bombers do where it can. The air
-  transport (bit 9, 0x0045bf00 / 0x00459ce0) airdrops on the tile its
-  airdrop value (C3X's `Unit_ai_eval_airdrop_target`, 0x0044d840 /
-  0x0044b870) gives the most where no danger threatens, else rebases to the
+  that landmass. The air defence (bit 7, 0x004579e0) rebases
+  to the base where enemy aircraft threaten most per fighter (0x0044b100), and strikes as the bombers do where it can. The air
+  transport (bit 9, 0x00459ce0) airdrops on the tile its
+  airdrop value (C3X's `Unit_ai_eval_airdrop_target`, 0x0044b870) gives the most where no danger threatens, else rebases to the
   city whose landmasses' cities its range reaches with the most defenders
   and artillery.
-- **The ships**: the naval power units (bit 8, 0x0045a2e0 / 0x00458120)
+- **The ships**: the naval power units (bit 8, 0x00458120)
   escort transports, attack the enemy tile of their sea with the best odds
   (at least 0x100 and eight times the civilization's aggression), bombard,
   guard tiles of feature 23, besieged cities by sea and coasts within
   bombard range of targets, guard the sea (state 0x1a) where the sea's flags
   of `unknown_1604` ask it, hunt the enemies' tiles of the sea, or wander.
-  The carriers (bit 11, 0x0045e2b0 / 0x0045bf90) take their bombers within
+  The carriers (bit 11, 0x0045bf90) take their bombers within
   range of the fronts or an enemy city on their sea; the naval missile
-  transports (bit 17, 0x00462a20 / 0x00460620) fetch missiles from a city
+  transports (bit 17, 0x00460620) fetch missiles from a city
   and take them within range of the best nuclear target. Both, without
   other ships, attack and defence and passengers, move as the naval power
-  units do. The naval transports (bit 10, 0x0045c380 / 0x0045a170) keep the
+  units do. The naval transports (bit 10, 0x0045a170) keep the
   tile they mean to set their passengers down on (`target_x`, `target_y`):
   a captive's home coast in a flag game, a settler's best city site on a
   coast of their sea (within a turn, else 8, else any), an invader's coast
   nearest to its owner's target city of each landmass (0x160c) at war;
   empty, a port of its owner by landmass.
 - **The captive's victory location** in Reverse Capture the Flag
-  (0x004514a0 / 0x0044f400), which the captive's way home and the naval
+  (0x0044f400), which the captive's way home and the naval
   transports take: the nearest of its landmass by path that its owner may
   enter, else the first of all by the length the last search left (see
   below).
@@ -1462,14 +1435,14 @@ captive's victory location's second pass compares the length of the last
 path searched, and the naval transport's port search asks whether a
 captive is on the tile its last search of the map ended on (it means the
 port city's). Where no search ran, the original reads what the frame
-held, which differs between the releases' builds.
+held.
 
 ## The terraformers
 
-`civ3/game/ai_workers.cpp` (`native`, #215); Steam's addresses, then GOG's.
+`civ3/game/ai_workers.cpp` (`native`, #215).
 The AI's workers and a person's automated ones (`automated`) go through
 the same code: the dispatcher's strategy bit 12 calls
-`Unit_ai_move_terraformer` (0x0045ea70 / 0x0045c750), and the city tells a
+`Unit_ai_move_terraformer` (0x0045c750), and the city tells a
 worker its job through its slots 0x3c and 0x40 (`docs/re/cities.md`, "The
 workers").
 
@@ -1487,7 +1460,7 @@ cities. It then tries, in turn, each try ending its turn with a state:
    the city lacks, within the city's reach by its culture level
    (`unknown_5c`), in its owner's territory, not connected
    (`trade_net_tile_connected`) and with no worker bound for it
-   (0x0044c220): standing there, a road or railroad back to the city
+   (0x0044a2a0): standing there, a road or railroad back to the city
    (states 0x11, 0x12); connected to the city, one to the resource; else
    outside a network game it goes to the city (0x10).
 3. Where irrigation needs water (no tech of flag 2), the city's food
@@ -1505,7 +1478,7 @@ cities. It then tries, in turn, each try ending its turn with a state:
    (the tile's `connected_city`) differs, else to a foreign one of a player
    at peace, without a war plotted (contact bit 0x20), whose capital is not
    connected to its owner's (`trade_net_connected`) and to which no worker
-   builds already (0x0044c300).
+   builds already (0x0044a380).
 8. The best tile of another of its owner's cities with fewer than 3 units
    of its own (`supported_units`), nearer by those units.
 9. For an AI with more than one city on the landmass, whose city reaches
@@ -1530,17 +1503,14 @@ cities. It then tries, in turn, each try ending its turn with a state:
 
 The worker's freedom to change terrain that it passes the city's slots is
 its `status` shifted right by 4 with the low byte the inverse of bit 4,
-read again at each call; the slots test the low byte. Steam's copy holds
-0x00460026, which the recompiler's scan takes for an entry (a table of
-words at 0x00756870 holds 0x0026 and 0x0046 side by side); the override
-lists it in `stray`.
+read again at each call; the slots test the low byte.
 
 **The player's counts** (all `ret 8`, over the unit list): terraformers on
 (x, y) or bound for it by the go-to (states 0x10, 0x16 to 0x19,
-0x0044c140); terraformers or units of worker action 2 building a route to
-(x, y) (states 0x11 to 0x13 and 0x15, 0x0044c220); terraformers building a
+0x0044a1c0); terraformers or units of worker action 2 building a route to
+(x, y) (states 0x11 to 0x13 and 0x15, 0x0044a2a0); terraformers building a
 road or railroad (0x11, 0x12, 0x15) to a city of a player on a landmass
-(0x0044c300).
+(0x0044a380).
 
 The idle workers of #63 stay as they are: a worker that finds nothing to do
 keeps the go-to's (-1, -1).

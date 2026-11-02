@@ -71,30 +71,26 @@ runs everything in about two minutes on eight cores.
 
 ## Coverage
 
-| Suite | What | Tests | States compared | Not compared |
-|---|---|---|---|---|
-| forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,265 | 143 |
-| edge | hand-written edge cases | 16,512 | 619,431 | 153 |
-| sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
-| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,593 | 75,404 | 0 |
-| blocks | real game basic blocks (4,000 sampled per default run) | 5,423 | 173,516 | 20 |
-| funcs | whole game functions with their callees and tail-jump targets (1,916 of the 1,977 that qualify; 2 of the other 61 run as callees, 59 are not tested) | 1,916 | 44,525 | 1,471 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 56,111 | 2,011,811 | 2,581 |
+| Suite | What |
+|---|---|
+| forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each |
+| edge | hand-written edge cases |
+| sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers |
+| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment |
+| blocks | real game basic blocks (4,000 sampled per default run) |
+| funcs | whole game functions with their callees and tail-jump targets |
 
-"Not compared" counts states that trapped the same way on both sides
-(2,091, such as the #DE cases) or were inconclusive (490, all in funcs).
-Every test compares at least one state. Of the compared states, 8,383
-differ within a known difference's bound (`known.py`): 6,624 are the
-untranslated `shld`/`shrd r16` in the sweep, 1,715 x87 values held as
-doubles in the x87 and forms suites, and 44 in five game functions (the
-Cyrix check, two parts of jgl's CRT `exp()` and the FDIV workaround, see
-below).
-
-The table is for the Steam release. On GOG's binaries
-(`python -m recomp.tests --game ../game_gog`) the default run has 56,205
-tests and compares 2,017,840 states, 8,338 of them within known differences
-(47 in the GOG counterparts of the same five functions), and every test
-passes; the release's own code adds `movdqu` to the forms (`docs/re/gog.md`).
+The default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer
+for branch variants) has 56,205 tests and compares 2,017,840 states; "not
+compared" counts states that trapped the same way on both sides (such as the
+#DE cases) or were inconclusive (all in funcs). Every test compares at least
+one state, and every test passes. Of the compared states, 8,338 differ
+within a known difference's bound (`known.py`): the untranslated
+`shld`/`shrd r16` in the sweep, x87 values held as doubles in the x87 and
+forms suites, and 47 in five game functions (the Cyrix check, two parts of
+jgl's CRT `exp()` and the FDIV workaround, see below). The exe's own code
+adds `movdqu` to the forms (the FLC palette copy, `docs/re/engine.md`, "FLC
+animations").
 
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
@@ -148,8 +144,8 @@ Unicorn but not in the lifted code; and functions that loop over element
 ranges compared no state when no random state ended their loops. With the
 descriptor page reset for every state, such returns inconclusive and
 related arguments for range loops, funcs runs with seeds 2 to 31 compare a
-state in every test but 0050a670 (a list walk) with seed 30, and fail only
-with seed 10, in 005f19a0, whose x87 products of random memory operands
+state in every test but 00500a60 (a list walk) with seed 30, and fail only
+with seed 10, in 005e2180, whose x87 products of random memory operands
 exceed the double range.
 
 Besides the default run, two longer campaigns ran with 160 states per test,
@@ -158,28 +154,26 @@ sweep, x87 and 60,000 sampled blocks: 130,780 tests, 7.35 million states)
 and seed 3 (60,000 other sampled blocks, all functions, x87: 85,268 tests,
 2.75 million states). With that round's default run, that is about 272,000
 tests and 12.1 million executed states. The campaigns found no further
-lifter bugs, only more instances of the known differences below. The exe
-now has 118,745 basic blocks and jgl.dll 15,426.
+lifter bugs, only more instances of the known differences below.
 
-**Instruction forms.** `cfg.Program.discover()` finds 10,995 functions
-(807,848 instructions, 799,546 distinct) in `Civ3Conquests.exe` and 916
-(130,944; 130,348 distinct) in `jgl.dll`; their 929,894 distinct
-instructions fall into 707 forms (iced `Code`, operand classes, addressing
-shape, prefixes, same-register flag).
+**Instruction forms.** `cfg.Program.discover()` finds about 11,000
+functions (765,000 instructions) in `Civ3Conquests.exe` and 962 (133,000)
+in `jgl.dll`; their distinct instructions fall into about 700 forms (iced
+`Code`, operand classes, addressing shape, prefixes, same-register flag).
 
-- 657 forms (762,833 instructions, 82%) are tested directly; `fnsave` and
-  `frstor` (one instruction each) through the x87 round-trip tests.
-- 41 control-flow forms (166,930 instructions: `call`, `jcc`, `jmp`,
+- All forms but the two groups below are tested directly; `fnsave` and `frstor` (one
+  instruction each) through the x87 round-trip tests.
+- The control-flow forms (`call`, `jcc`, `jmp`,
   `ret n`, `loop*`, `jecxz`, indirect calls and jumps) are exercised by the
   templates (every flag producer is followed by every `jcc`), the edge cases
   (calls through every operand kind, `ret n`, loops, a switch table, flags
   returned by and passed into callees) and the block and function suites.
-- 7 forms (129 instructions) are not tested on purpose: `int3` (padding and
+- 7 forms are not tested on purpose: `int3` (padding and
   debug-CRT breakpoints) and `int 6` (the cases for impossible operand
-  encodings in jgl's `_adj_fdiv_r` dispatch table, 0x1005d017), which trap;
+  encodings in jgl's `_adj_fdiv_r` dispatch table, 0x1005f347), which trap;
   `cpuid`/`rdtsc`, which the runtime emulates as a specific CPU; and
   `fxsave` (not translated), `orps` and `xorpd` in the CPU-feature probes
-  0x650a70, 0x659240 and 0x6592a0, behind a `cpuid` check the runtime
+  0x62d100, 0x642210 and 0x642290, behind a `cpuid` check the runtime
   answers with "no". All of these but the traps are the CPU-info library's,
   which only the build without hand-written code still runs: the others
   drop it (`docs/re/exe-os.md`, section 11). The other forms excluded before (`in`, `out`, `iretd`,
@@ -242,22 +236,21 @@ checks with ARM64's code paths too.
 **Game code** (`gen_blocks.py`, `gen_funcs.py`): straight-line runs of real
 basic blocks (absolute operands relocated, base registers pointed into
 memory filled with a mix of pointers and random values, the block's own
-conditional branch as the final consumer), and whole functions: the 1,977
+conditional branch as the final consumer), and whole functions: the
 functions whose call trees (callees and tail-jump targets) need no imports,
 switch tables or indirect calls, copied byte for byte with their callees and
 run with their real control flow
 (loops, flags across blocks, x87 code with the globals' real initial values).
-61 of them have no test of their own: 59 cannot be called from the test
-wrapper (they pop their return address, load `esp` from memory or return
-through another stack slot: case labels, epilogues and SEH helpers found by
-the code-pointer scan), and 2 loop over tables that no random state ends
-(`gen_funcs.NEEDS_RELATED_INPUTS`). Only 2 of these 61 (exe 0x4450d0 and
-jgl 0x1005d00e) are in the call tree of a tested function. The other 59 are
-not tested at all: exe 0x4e5552, 0x667790, 0x668459, 0x6685b7 and 0x6686f0;
-jgl 0x1004d7cc, 0x1004d98c, 0x1004daf8, 0x1005258b, 0x10052d30 and
-0x1005798e; and 48 fragments of
-jgl's `_adj_fdiv` dispatch table (0x1005d024 to 0x1005d4a2). The summary
-counts them and the report lists them. 14 whose loops end only for related
+Some of them have no test of their own: those that cannot be called from
+the test wrapper (they pop their return address, load `esp` from memory or
+return through another stack slot: case labels, epilogues and SEH helpers
+found by the code-pointer scan), and 2 that loop over tables that no random
+state ends (`gen_funcs.NEEDS_RELATED_INPUTS`). A few are in the call tree of
+a tested function (exe 0x443300, jgl 0x1005f33e); the others are not tested
+at all: exe 0x648e40, 0x649b03, 0x649c61 and 0x649d98; jgl 0x1004daac,
+0x1004dc6c, 0x1004ddd8, 0x10052b4b, 0x100532f0 and 0x100598ae; and the
+fragments of jgl's `_adj_fdiv` dispatch table (0x1005f354 to 0x1005f7d2).
+The summary counts them and the report lists them. 14 whose loops end only for related
 arguments (13 over element ranges, and jgl's Huffman table builder) get
 them in every state (`gen_funcs.RELATED_INPUTS`), and the reserve states of
 the others get arguments in the shape of element ranges.
@@ -297,28 +290,26 @@ turns without a trap.
        ret
    ```
 
-   In the game: jgl's `__chkesp` (0x10050180, called after `cmp esi, esp`
-   or `cmp ebp, esp` from 73 sites in 68 functions between 0x1003d810 and
-   0x1004d400) always took its failure path: the debug CRT's
-   `_CrtDbgReport` (0x10050e50) with "The value of ESP was not properly saved
+   In the game: jgl's `__chkesp` (0x10050740, called after `cmp esi, esp`
+   or `cmp ebp, esp` from 73 sites in 68 functions between 0x1003dae0 and
+   0x1004d6d0) always took its failure path: the debug CRT's
+   `_CrtDbgReport` (0x10051410) with "The value of ESP was not properly saved
    across a function call", which reports through `OutputDebugStringA` and a
-   `MessageBoxA` it loads at run time; and the exe's CRT math dispatchers
-   0x66b22d, 0x66b2ed and 0x66b39d (used by `sqrt` and the trigonometric
-   functions), which test the ZF that the CRT helpers 0x6717a8 and
-   `__fload_withFB` (0x671765) return for NaN/infinity arguments, never took
-   their special-value paths. Fix: `emit.analyze_flags` computes
+   `MessageBoxA` it loads at run time; and jgl's CRT math dispatchers (0x10050949,
+   0x10050952), which test the ZF that `__fload_withFB` (0x10059855) returns for NaN/infinity
+   arguments, never took their special-value paths. Fix: `emit.analyze_flags` computes
    `prog.flag_entry_funcs` (functions whose entry block reads flags;
    `pushfd` alone does not count); a direct call or tail jump to such a
    function materialises the flags and stores them in `c.rflags`, and the
    function loads them on entry. Calls into these functions count as flag
    readers in the liveness analysis, so a preceding call whose callee returns
-   flags (those two helpers) becomes a `flag_call_site`. See also fix 9.
+   flags (`__fload_withFB`) becomes a `flag_call_site`. See also fix 9.
 
 2. **`fsin`/`fcos` left C2 unchanged; out-of-range operands were evaluated**
    (`runtime/include/rc/guest.h`, `tools/recomp/lift.py`). The x87 clears
    C2 when the operand is in range and, for |x| >= 2^63, leaves the operand
-   alone and sets C2. The CRT's `sin`/`cos` test exactly that
-   (`fcos; fnstsw ax; sahf; jp reduce`, e.g. at 0x66b3b2), so a C2 left set
+   alone and sets C2. MSVC's CRT `sin`/`cos` test exactly that
+   (`fcos; fnstsw ax; sahf; jp reduce`), so a C2 left set
    by an earlier instruction sent them through the `fprem1` argument
    reduction. Repro: `fxam` on a normal number (sets C2), then
    `fcos; fnstsw ax; sahf; jp`. Fix: `rc::fsin`/`fcos`/`fptan`/`fsincos`
@@ -353,8 +344,8 @@ turns without a trap.
    function in `flag_return_funcs` stores its flags in `c.rflags` at `ret`,
    but the liveness analysis did not count that `ret` as a flag read, so
    flags computed in an earlier block were never materialised and the `ret`
-   published the initial `false`s. `__fload_withFB` (exe 0x671765, jgl
-   0x10057935) returned CF=PF=SF=0 instead of 1 on its normal path (its
+   published the initial `false`s. jgl's `__fload_withFB` (0x10059855)
+   returned CF=PF=SF=0 instead of 1 on its normal path (its
    callers only test ZF). A `ret` in such a function now reads all flags. A
    tail jump needs nothing extra: its target is then a flag-returning
    function too, and any flag it does not set itself it reads on entry,
@@ -374,7 +365,7 @@ turns without a trap.
     points into `.text` is a candidate, and any address ever decoded was
     accepted, also in resources and text. Such entries became tail-call
     boundaries in the functions they fell into: the string "PASSWORD" holds
-    0x0044524f, which turned `je 0x0044524f` in 0x004450d0, and five other
+    0x00443473, which turned `je 0x00443473` in 0x00443300, and five other
     branches, into tail calls. Now `.rsrc` is not scanned; a dword whose
     first three bytes and the four bytes before it are printable is text; a
     candidate is accepted only at an instruction start of a function not
@@ -383,7 +374,7 @@ turns without a trap.
     indirect calls, never splitting another function's code
     (`Program.is_boundary`). Calls out of scan-derived functions are still
     followed, because 24 exe and 3 jgl functions (e.g. jgl's `exp` helper
-    0x1005760e and `_adj_fdiv` 0x1005cf00) are only reached that way, but
+    0x1005952e and `_adj_fdiv` 0x1005f230) are only reached that way, but
     their targets count as scan-derived too. Ghidra's computed-jump targets
     that are not code (the IAT slots of `jmp [import]` thunks) are dropped.
     The exe goes from 11,295 to 10,995 functions (2,018 of them
@@ -397,7 +388,7 @@ turns without a trap.
     a plain load before the atomic operation, so `lock dec [n]; jz free`
     could see a stale value. They now use the value `__atomic_fetch_*`
     returns. The game's 12 locked instructions (`lock inc`/`lock dec` of the
-    CRT lock counters at 0xcf3128 and 0x1006c34c) do not read the flags.
+    CRT lock counters at 0xcd0ac8 and 0x10071304) do not read the flags.
 
 12. **Compares left C1 unchanged** (`guest.h`). The x87 clears it; now so
     does the runtime.
@@ -461,7 +452,7 @@ turns without a trap.
 19. **Switch-table bounds could still come from another path or slot**
     (`cfg.py`; the game's generated code is unchanged). After fix 15,
     `resolve_switch` still walked back across join points, so a compare on
-    one path bounded every path: exe 0x00518b3f (in 0x005188b0) is entered
+    one path bounded every path: exe 0x0050e8ab (in 0x0050e6a0) is entered
     from four other blocks and took its bound from the `cmp esi, 0Ah; ja` on
     one of them. And the tracked slot survived writes other than `mov` from
     a location (`inc [slot]`, `add [slot], 1`, `pop [slot]`,
@@ -473,7 +464,7 @@ turns without a trap.
     a memory slot is tracked. Switch tables are resolved once the rest of
     the function is decoded and again whenever new targets appear, since a
     switch target is a join point for another switch. Two exe switches lost
-    their bound (0x518b3f and 0x5ee4fa, whose loop back to the jump also
+    their bound (0x50e8ab and 0x5dee82, whose loop back to the jump also
     compares); both tables end after their last entry, so neither gained a
     target. `gen_edge.py` has a differential test for each case (all fail
     with the old search), and `python -m recomp.tests.unit` checks that
@@ -481,11 +472,11 @@ turns without a trap.
 
 20. **Jumps back into a running function** (`cfg.py`, `lift.py`,
     `guest.h`, `dispatch.cpp`). Lifted functions could only be entered at
-    their entry. jgl's `_longjmp` (0x100508a0) jumps to the return address
-    of `__setjmp3` in LoadPNG (0x10007b10) and png_create_read_struct
-    (0x1003d630), which trapped, so a libpng error stopped the game instead
+    their entry. jgl's `_longjmp` (0x10050e60) jumps to the return address
+    of `__setjmp3` in LoadPNG (0x10007bb0) and png_create_read_struct
+    (0x1003d900), which trapped, so a libpng error stopped the game instead
     of making LoadPNG return 1. `_except_handler3` calls an `__except`
-    block and `_JumpToContinuation` (exe 0x6683ef, jgl 0x1004d740) jumps to
+    block and `_JumpToContinuation` (exe 0x649a99, jgl 0x1004da20) jumps to
     a catch block's continuation; the code-pointer scan had made those
     addresses functions of their own, whose `ret` would return to the
     exception runtime. The recompiler now finds these resume points: the
@@ -500,7 +491,7 @@ turns without a trap.
     "Calls"). Only these functions' generated code changed; the warnings
     and the golden-master hashes did not. A temporary call of LoadPNG on
     a file that is not a PNG now logs libpng's error and returns 1 (it
-    trapped at 0x10007bbd before). The `gen_edge.py` tests "non-local jump"
+    trapped at 0x10007c5d before). The `gen_edge.py` tests "non-local jump"
     all fail without the runtime's resume, the recursive one also when the
     running call is picked by esp alone, the SEH one when `__finally`
     blocks are resume points too; `python -m recomp.tests.unit` covers
@@ -510,10 +501,10 @@ turns without a trap.
     which already ends the search, and nothing changed.
 
 21. **Returns past the caller** (`stack.py`, `emit.py`, `lift.py`,
-    `guest.h`). jgl's CRT `exp()` helper 0x1005760e handles
+    `guest.h`). jgl's CRT `exp()` helper 0x1005952e handles
     |x * log2(e)| > 32767.5 by popping its own return address (`pop eax` at
-    0x100575c0) and returning from 0x100575e2 or 0x100577ca, i.e. to its
-    caller's caller. The lifted `ret` returned to the C++ caller 0x100574c1,
+    0x100594e0) and returning from 0x10059502 or 0x100596ea, i.e. to its
+    caller's caller. The lifted `ret` returned to the C++ caller 0x100593e1,
     which carried on after the call (`fld1; faddp; ...`) with esp 4 bytes
     too high and a different x87 stack. The stack-depth analysis of
     `tests/assumptions.py` moved into the recompiler (`stack.py`, which the
@@ -528,12 +519,12 @@ turns without a trap.
     address the function pushed itself and traps with a build warning; one
     that would leave a call whose callers read the flags it returns is a
     recompiler error. In the game only those two `ret`s change and only
-    0x100574c1 gets a frame (functions share code, so the `ret` at
-    0x100577ca stays ordinary in 0x10057601, where its depth is 0); the
+    0x100593e1 gets a frame (functions share code, so the `ret` at
+    0x100596ea stays ordinary in 0x10059521, where its depth is 0); the
     warnings and the golden-master hashes did not change. The game does not
-    reach this code: 0x100574c1 is listed only in the CRT's `exp` dispatch
-    table (0x10069dfa), which no code or data in jgl.dll refers to, and
-    jgl's `pow` calls the `exp()` core 0x100578f0 directly. The `gen_edge.py`
+    reach this code: 0x100593e1 is listed only in the CRT's `exp` dispatch
+    table (0x1006ee2a), which no code or data in jgl.dll refers to, and
+    jgl's `pow` calls the `exp()` core 0x10059810 directly. The `gen_edge.py`
     tests "far return" (to the caller's caller, two calls up, with `ret 4`,
     and after a tail jump) all fail without `rc::return_far`, the last one
     also when a tail jump counts like a call in the search for the calls
@@ -585,7 +576,7 @@ turns without a trap.
     ID; the runtime took IF from the popped value and dropped NT. Found once
     the tester compared every EFLAGS bit with Unicorn in user mode (it ran
     in ring 0, where `popfd` may clear IF, and compared only the arithmetic
-    flags and DF). In the game, the 286 check 0x6593e0 sets bits 12-15 with
+    flags and DF). In the game, the 286 check 0x6423b0 sets bits 12-15 with
     `popf` and sees a 286 where none stick, which the runtime made it do;
     it is part of the CPU-info code whose output nothing reads, which is
     dropped now (`docs/re/exe-os.md`, section 11).
@@ -618,7 +609,7 @@ turns without a trap.
 
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
-(jgl 0x100578f0: `frndint`, `f2xm1`, `fld1; faddp`, `fscale`), where the
+(jgl 0x10059810: `frndint`, `f2xm1`, `fld1; faddp`, `fscale`), where the
 result differed from the host CPU in the last bit for 19 of 20,000 random
 arguments with `exp2(x) - 1` and 11 with `pow(2, x) - 1`. `expm1(x * ln 2)`
 is more accurate for `f2xm1` alone, but there it differed in about 10% of
@@ -632,13 +623,14 @@ while `expm1` carries the rounding error of `x * ln 2` into the sum.
 From `python -m recomp.tests.assumptions` and the function tests:
 
 - **A function that returns to its caller's caller.** jgl's CRT `exp()`
-  helper 0x1005760e (called from 0x100574c1) pops its own return address for
-  |x * log2(e)| > 32767.5; its two `ret`s there return from 0x100574c1
+  helper 0x1005952e (called from 0x100593e1) pops its own return address for
+  |x * log2(e)| > 32767.5; its two `ret`s there return from 0x100593e1
   through `rc::return_far` (fix 21). No other directly called function
   returns at another depth than its entry's on a path the game can take.
   The check, which knows the HLE imports' argument bytes, also lists rets
-  of 0x401210, 0x4019d0 and 0x401f70 at -4 and -8: those paths run on
-  after `push 3; call 0x668917`, the CRT's `exit`, which Ghidra does not
+  of the list templates' `add`s (0x401130, 0x4017e0, 0x401bf0 and 0x633090)
+  at -4 and -8: those paths run on
+  after `push 3; call 0x64a10e`, the CRT's `exit`, which Ghidra does not
   mark as not returning. Returns of functions entered
   only by tail jumps are not analysed by the recompiler; the check finds
   none at a depth that does not match the jump's.
@@ -651,21 +643,21 @@ From `python -m recomp.tests.assumptions` and the function tests:
   not supported; the game has no such code (one try block in the exe, none
   in jgl).
 - **Undefined flags.** Exactly one consumer in the game: the Cyrix check at
-  0x659350 tests ZF after `div cx`. The lifter treats flags after `div` as
+  0x642320 tests ZF after `div cx`. The lifter treats flags after `div` as
   unknown (false), so the check reports a non-Cyrix CPU, matching the
   Pentium III the runtime's `cpuid` describes.
-- **Flags on function entry.** 0x66b22d, 0x66b2ed, 0x66b39d and jgl's
-  0x10050180 (fix 1, handled for direct calls and tail jumps; reaching one
+- **Flags on function entry.** jgl's 0x10050952 (a CRT math dispatcher's
+  body, after `__fload_withFB`) and 0x10050740 (fix 1, handled for direct calls and tail jumps; reaching one
   indirectly would be a recompiler error, fix 9). The other
   functions that read flags on entry only save them with `pushfd` (CPU
   feature probes toggling EFLAGS.ID and AC, which are preserved).
-- **x87 precision control.** The CRT's `floor`/`ceil` (0x66a5d8/0x66babe)
+- **x87 precision control.** The CRT's `floor`/`ceil` (0x64bf08/0x64cd90)
   load 0x173F/0x1B3F (64-bit precision, round down/up) through `_control87`
-  (0x670a9d) around `frndint`, compares, loads and stores, which are exact
-  in any precision; the runtime warns once. jgl's `fabs` (0x10050270) loads
-  0x133F (64-bit precision) through its `_control87` (0x100573f0) around
+  (0x652c9f) around `frndint`, compares, loads and stores, which are exact
+  in any precision; the runtime warns once. jgl's `fabs` (0x10050830) loads
+  0x133F (64-bit precision) through its `_control87` (0x10059310) around
   clearing the sign bit with integer instructions, and its NaN handling.
-  jgl's `_adj_fdiv` (0x1005cf00, MSVC's Pentium FDIV workaround) selects
+  jgl's `_adj_fdiv` (0x1005f230, MSVC's Pentium FDIV workaround) selects
   64-bit precision but only runs on CPUs with the FDIV bug. The other
   `fldcw`/`frstor` sites restore a control word saved before (`_ftol`, the
   CRT math functions' error paths, `fnsave`/`frstor` in jgl); where random
@@ -673,8 +665,8 @@ From `python -m recomp.tests.assumptions` and the function tests:
   known statically. The rounding mode changes only around `fistp` (`_ftol`)
   and `frndint`.
 - **Faults.** The compiler drops loads whose value is unused or cannot
-  affect the result (the stack probes of `__chkstk`, 0x669020 and jgl
-  0x10059ce0; `test [mem], reg` with a zero register), a shift or rotate of
+  affect the result (the stack probes of `__chkstk`, 0x64a800 and jgl
+  0x1005bc00; `test [mem], reg` with a zero register), a shift or rotate of
   memory by an immediate 0 does not touch memory, and independent loads may be
   reordered, so a faulting access in the original may not fault, or fault at
   another address, in the recompiled code. Harmless as long as the game does

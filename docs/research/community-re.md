@@ -1,8 +1,9 @@
-# Community reverse-engineering resources for Civ3 Conquests 1.22 (Steam)
+# Community reverse-engineering resources for Civ3 Conquests 1.22
 
-Research date: 2026-10-17. Target: Steam `Conquests/Civ3Conquests.exe`, md5
-`38e79a32832e17adbfe95112ad7c9e10`, SHA-1 `01f705b1ce6f5d1cfd5a861f88ca1413764f8019`,
-3,518,464 bytes, PE timestamp 2015-03-19 (0x550A3E1F).
+Research date: 2026-10-17. Target: GOG's `Conquests/Civ3Conquests.exe`, md5
+`31c147c03035714c28e3512e5b71cfc6`, 3,417,464 bytes, linked 2006-08-29 (`docs/re/install.md`).
+Most community work names addresses of other 1.22 builds (the 2015 Steam rebuild, the
+retail/PCGames.de exe); the addresses below are GOG's where a source gives them.
 
 How to read this document:
 
@@ -12,26 +13,25 @@ How to read this document:
 
 ## 0. The most important findings
 
-1. **Someone has already statically recompiled this exact exe.** `sp00nznet/civ3`
-   (<https://github.com/sp00nznet/civ3>) lifts the Steam `Civ3Conquests.exe` (SHA-1
-   `01f705b1ce6f5d1cfd5a861f88ca1413764f8019`, the same file as ours) to C with the
-   `pcrecomp` toolkit. It reports 15,929 lifted functions, 0 lift errors, and a
+1. **Someone has already statically recompiled a 1.22 exe.** `sp00nznet/civ3`
+   (<https://github.com/sp00nznet/civ3>) lifts the Steam rebuild of `Civ3Conquests.exe`
+   (SHA-1 `01f705b1ce6f5d1cfd5a861f88ca1413764f8019`) to C with the `pcrecomp` toolkit. It reports 15,929 lifted functions, 0 lift errors, and a
    differential "oracle" test that matches the original's state for 19 turns. It also
    claims a native Linux build in which `jgl.dll` and `sound.dll` are lifted too and run
    on a Win32 HLE (Win32 reimplementation) over SDL2 and ffmpeg. The project is 16 days
    old, MIT-licensed, and has 1 star. Its bring-up notes are the most implementation-relevant
    documents found in this research (section 6.1). [reported]
-2. **There is no DirectDraw.** `jgl.dll` (the 2015 Steam build, and also the 2002/2003
-   builds in our install) imports only KERNEL32, USER32 and GDI32. It renders into GDI DIB
+2. **There is no DirectDraw.** `jgl.dll` (GOG's 2004 build)
+   imports only KERNEL32, USER32 and GDI32. It renders into GDI DIB
    sections (`CreateDIBSection`), presents with `BitBlt`/`StretchBlt`, and switches modes with
    `EnumDisplaySettingsA`/`ChangeDisplaySettingsA`. The game asks for 1024x768 at **16 bpp**.
    The DIBs are **RGB555** 16-bit, plus 8-bit DIBs with colour tables. The exe separately
    uses **OpenGL 1.1 immediate mode, only to draw lines**, into the same DIB.
    [verified: imports. reported: RGB555 and the OpenGL/GDI overlap, from Wine bug 41930,
    C3X and sp00nznet]
-3. **C3X has address tables for this exe.** `civ_prog_objects.csv` in C3X has ~1,017 Steam
-   addresses (globals, functions, call sites, vtable slots), with GOG and PCGames.de
-   equivalents for each. `Civ3Conquests.h` (6,524 lines) defines the game's structs, including
+3. **C3X has address tables for this exe.** `civ_prog_objects.csv` in C3X has ~1,017 GOG
+   addresses (globals, functions, call sites, vtable slots), with the Steam and PCGames.de
+   builds' equivalents for each. `Civ3Conquests.h` (6,524 lines) defines the game's structs, including
    the `JGL_*`, `Sprite`, `PCX_Image` and `FLC_Animation` types. The repo has **no licence**.
    [verified]
 4. **Every proprietary format has an open reader.** SAV and BIQ are PKWARE DCL
@@ -66,8 +66,8 @@ How to read this document:
 | `C3X.h` | The mod's own state; also some game-object notes. |
 | `Trade Net X/Civ3Conquests.hpp`, `convert_header_for_cpp.py` | A C++-compatible version of the header. |
 | `Ghidra scripts/Civ3TypesFromHeader.py` | Imports `Civ3Conquests.h` into a Ghidra data-type manager. Its notes say to first copy the `wingdi.h` and `WinDef.h` categories from Ghidra's `windows_vs12_32` archive. |
-| `Ghidra scripts/Copy{DataTypes-1,Functions-2,SymbolsMarksComments-3,SymbolTypes-4}.py` | Port types, functions and symbols between two open programs (GOG to Steam). |
-| `Ghidra scripts/ExportProgForPython.py`, `correlator/correlator.py` | Export functions to JSON and match them across builds by similarity. The 90 MB GOG/Steam JSON exports are not in the repo. |
+| `Ghidra scripts/Copy{DataTypes-1,Functions-2,SymbolsMarksComments-3,SymbolTypes-4}.py` | Port types, functions and symbols between two open programs (from GOG's to another build). |
+| `Ghidra scripts/ExportProgForPython.py`, `correlator/correlator.py` | Export functions to JSON and match them across builds by similarity. The 90 MB JSON exports are not in the repo. |
 | `trade_net_addresses.txt` | 282 code references to the trade-network array, per build. |
 | `Notes/*.txt` | RE notes, e.g. `Antal's Hex Patches.txt` and `interesting_object_notes.txt`. |
 | `Sound Test/sound_test.cpp` | A standalone program that drives `sound.dll` to play an AMB (section 1.4). |
@@ -81,8 +81,8 @@ How to read this document:
 
   | Build | File size | `.rdata` | `.rdata` size | CSV column |
   |---|---|---|---|---|
-  | GOG | 3,417,464 | 0x665000 | 0x1B000 | 1 |
-  | **Steam** | **3,518,464** | **0x682000** | **0x1B000** | **2** |
+  | **GOG** | **3,417,464** | **0x665000** | **0x1B000** | **1** |
+  | Steam | 3,518,464 | 0x682000 | 0x1B000 | 2 |
   | PCGames.de | 3,395,072 | 0x665000 | 0x1A400 | 3 |
 
   An exe with a `.c3x` section is reported as "Modded".
@@ -98,51 +98,49 @@ How to read this document:
   | `ext walup` | Extends work-area loops | 25 |
   | `ignore` | Entry not processed | 22 |
 
-  The special address `0x0FF` means "off for this exe". The Steam column is zero in 9 rows,
-  all `ignore` rows. Some of them are known only for GOG:
-  `PCX_Image_create_and_init_jgl_image(w, h, bit_depth, ...)` (GOG `0x5FC710`),
+  The special address `0x0FF` means "off for this exe". Some rows are known only for GOG:
+  `PCX_Image_create_and_init_jgl_image(w, h, bit_depth, ...)` (`0x5FC710`),
   `PCX_Image_draw_region_to_location`, `PCX_Image_fill` and `PCX_Image_set_color_table`.
-  These are worth locating in the Steam build ourselves.
-- Antal1987's addresses (section 2) match the **PCGames.de** column. For example,
-  `BIC_get_asset_path` is `0x5982A0` and `p_bic_data` is `0x9C34C8`. So his work was done on
-  the retail/no-CD 1.22 exe, not the Steam one. [verified]
+- Antal1987's addresses (section 2) match the **PCGames.de** column: for example his
+  `p_bic_data` is that column's, not GOG's `0x9C3508`. So his work was done on the
+  retail/no-CD 1.22 exe. [verified]
 
-### 1.3 Sample of Steam addresses (from the CSV)
+### 1.3 Sample of GOG addresses (from the CSV)
 
-Spot-checked: `0x439620`, `0x541D30`, `0x610360` and `0x64E510` all start with function
+Spot-checked: `0x437A70`, `0x537700`, `0x5FC820` and `0x62B450` all start with function
 prologues in our exe. `tile_at` computes `(map_width/2)*y + x/2`, with the map width read
-from global `0x9E9CD4`. [verified]
+from global `0x9C74D4`. [verified]
 
-| Name | Kind | Steam | GOG | PCG | Type / notes |
-|---|---|---|---|---|---|
-| `p_bic_data` | global | `0x9E5D08` | `0x9C3508` | `0x9C34C8` | `BIC *` |
-| `p_game` | global | `0xA74E50` | `0xA52658` | `0xA52618` | `Game *` |
-| `p_main_screen_form` | global | `0xA1AF00` | `0x9F8700` | `0x9F86C0` | `Main_Screen_Form *` |
-| `p_units` / `p_cities` / `leaders` | global | `0xA75680` / `0xA75668` / `0xA75698` | | | |
-| `tile_at` | fn | `0x439620` | `0x437A70` | `0x437AF0` | `Tile * __cdecl (int x, int y)` |
-| `rand_int` | fn | `0x626440` | `0x60BAB0` | `0x60B9E0` | |
-| `get_int_from_conquests_ini` | fn | `0x592D50` | `0x585B00` | `0x585860` | |
-| `do_load_game` / `do_save_game` | fn | `0x5A0490` / `0x59F1D0` | | | |
-| `load_scenario` | fn | `0x5A8660` | `0x59AB50` | `0x59A870` | |
-| `BIC_get_asset_path` | fn | `0x5A5E30` | `0x598580` | `0x5982A0` | `char * __thiscall (BIC*, char*, bool show_error_popup)` |
-| `perform_interturn_in_main_loop` | call site | `0x4FFB21` | `0x4F6759` | `0x4F6819` | |
-| `PCX_Image_construct` | fn | `0x60FC10` | `0x5FC420` | `0x5FC300` | |
-| `PCX_Image_read_file` | fn | `0x610360` | `0x5FC820` | `0x5FC700` | `(this, char *path, PCX_Color_Table *out_ct, int ct_start, int ct_count, unsigned flags)` |
-| `Sprite_construct` / `Sprite_slice_pcx` | fn | `0x608170` / `0x6083D0` | | | slice takes `(PCX_Image*, x, y, w, h, arg6, arg7)` |
-| `Sprite_draw` | fn | `0x6087E0` | `0x5F82E0` | `0x5F8210` | `(this, PCX_Image *canvas, x, y, PCX_Color_Table *ct)` |
-| `handle_cursor_change_in_jgl` | fn | `0x64B410` | `0x6268A0` | `0x624C00` | |
-| `get_font` | fn | `0x557980` | `0x54CAD0` | `0x54CB30` | `(int size, FontStyleFlags style)` |
-| `OpenGLRenderer_initialize` | fn | `0x64E220` | `0x62B1A0` | `0x6274B0` | `(this, PCX_Image *texture)` |
-| `OpenGLRenderer_draw_line` / `_set_color` / `_set_opacity` | fn | `0x64E510` / `0x64E560` / `0x64E600` | | | |
-| `play_sound_effect` | fn | `0x541D30` | `0x537700` | `0x537780` | `void __cdecl (int sound_effect)` |
-| `initialize_map_music` / `deinitialize_map_music` | fn | `0x540670` / `0x5405A0` | | | `(int civ_id, int era_id, bool)` |
-| `Units_Image_Data_load_animation` | fn | `0x406810` | `0x4062A0` | `0x4062D0` | `(this, char *asset, FLC_Animation*, civ_id, ...)` |
-| `Animator_update` | fn | `0x4F7BE0` | `0x4EEC40` | `0x4EED00` | |
-| `Timer_clear` | fn | `0x644F10` | | | |
+| Name | Kind | Address | Type / notes |
+|---|---|---|---|
+| `p_bic_data` | global | `0x9C3508` | `BIC *` |
+| `p_game` | global | `0xA52658` | `Game *` |
+| `p_main_screen_form` | global | `0x9F8700` | `Main_Screen_Form *` |
+| `p_units` / `p_cities` / `leaders` | global | `0xA52E80` / `0xA52E68` / `0xA52E98` | |
+| `tile_at` | fn | `0x437A70` | `Tile * __cdecl (int x, int y)` |
+| `rand_int` | fn | `0x60BAB0` | |
+| `get_int_from_conquests_ini` | fn | `0x585B00` | |
+| `do_load_game` / `do_save_game` | fn | `0x592D90` / `0x591BB0` | |
+| `load_scenario` | fn | `0x59AB50` | |
+| `BIC_get_asset_path` | fn | `0x598580` | `char * __thiscall (BIC*, char*, bool show_error_popup)` |
+| `perform_interturn_in_main_loop` | call site | `0x4F6759` | |
+| `PCX_Image_construct` | fn | `0x5FC420` | |
+| `PCX_Image_read_file` | fn | `0x5FC820` | `(this, char *path, PCX_Color_Table *out_ct, int ct_start, int ct_count, unsigned flags)` |
+| `Sprite_construct` / `Sprite_slice_pcx` | fn | `0x5F7E50` / `0x5F7F90` | slice takes `(PCX_Image*, x, y, w, h, arg6, arg7)` |
+| `Sprite_draw` | fn | `0x5F82E0` | `(this, PCX_Image *canvas, x, y, PCX_Color_Table *ct)` |
+| `handle_cursor_change_in_jgl` | fn | `0x6268A0` | |
+| `get_font` | fn | `0x54CAD0` | `(int size, FontStyleFlags style)` |
+| `OpenGLRenderer_initialize` | fn | `0x62B1A0` | `(this, PCX_Image *texture)` |
+| `OpenGLRenderer_draw_line` / `_set_color` / `_set_opacity` | fn | `0x62B450` / `0x62B490` / `0x62B570` | |
+| `play_sound_effect` | fn | `0x537700` | `void __cdecl (int sound_effect)` |
+| `initialize_map_music` / `deinitialize_map_music` | fn | `0x536080` / `0x535FB0` | `(int civ_id, int era_id, bool)` |
+| `Units_Image_Data_load_animation` | fn | `0x4062A0` | `(this, char *asset, FLC_Animation*, civ_id, ...)` |
+| `Animator_update` | fn | `0x4EEC40` | |
+| `Timer_clear` | fn | `0x6207B0` | |
 
-The CSV also has the Steam IAT slots for `OutputDebugStringA` (`0x68219C`),
-`GetAsyncKeyState` (`0x6822E0`), `GetProcAddress` (`0x682130`), `GetModuleHandleA`
-(`0x6820B8`) and `MessageBoxA` (`0x6822E4`).
+The CSV also has the IAT slots for `OutputDebugStringA` (`0x665188`),
+`GetAsyncKeyState` (`0x665280`), `GetProcAddress` (`0x665168`), `GetModuleHandleA`
+(`0x6650E4`) and `MessageBoxA` (`0x66527C`).
 
 ### 1.4 What C3X knows about jgl, Sprite, PCX and sound [verified, from the header and sources]
 
@@ -218,7 +216,7 @@ The CSV also has the Steam IAT slots for `OutputDebugStringA` (`0x68219C`),
 - **No IDA database (.idb) was ever published** as far as I can find. Neither thread nor the
   repo links one. The "SDK" is just the IDA local-types export. [uncertain: absence of
   evidence]
-- **Addresses target the PCGames.de/retail 1.22 exe, not Steam** (section 1.2). Use C3X's
+- **Addresses target the PCGames.de/retail 1.22 exe, not GOG's** (section 1.2). Use C3X's
   CSV to translate them.
 - Value today: C3X's `Civ3Conquests.h` is a maintained superset of Antal's header, so read
   Antal's mainly for the decompiled combat and AI routines and the `Civ3/*.h` class split.
@@ -458,16 +456,15 @@ or removing blank lines breaks the file, so the parser is line-sensitive. [verif
   - It runs its own thread with a message loop (`MsgWaitForMultipleObjects`,
     `PostThreadMessageA`). [reported, sp00nznet]
 - The exe also imports `IFC23.dll` (Immersion force-feedback mouse; 7 C++ entry points),
-  `steam_api.dll` (13 entry points; the game runs after a "Steam must be running" message if
-  `SteamAPI_Init` fails), `WSOCK32` (multiplayer), and WINMM `mmio*`/`time*`. It loads
-  `DPLAYX.dll` and `MSVFW32.dll` by name.
+  `WSOCK32` (multiplayer, GameSpy), and WINMM `mmio*`/`time*`. It loads `DPLAYX.dll` and
+  `MSVFW32.dll` by name. [verified imports]
 
 ## 5. Display handling, conquests.ini, Wine/Proton
 
 ### 5.1 How the game drives the display
 
-- **WinMain is `sub_005786F0`** in the Steam exe [reported, sp00nznet; our bytes at `0x5786F0`
-  are a prologue].
+- **WinMain** (`0x56BF90`; sp00nznet's `sub_005786F0` in the Steam rebuild) [reported,
+  sp00nznet; our bytes at `0x56BF90` are a prologue]:
   1. It reads `conquests.ini` and calls jgl's set-mode through the `JGL_Graphics` vtable
      (`[edx+0x58]`, slot 22) with 1024x768 at **16 bpp**.
   2. jgl walks its `EnumDisplaySettingsA` list for an exact width, height and 16 bpp match.
@@ -517,7 +514,7 @@ is `Video Mode`. [verified]
 | `World*`, `WorldSeed`, `BarbarianActivity` | Map generator settings |
 | `Max Autosaves`, `Latest Save`, `Latest Scenario`, `Location`, `Net Name`, `Prefs Format` | |
 
-**Other keys found in our exe:** `MainFontSize` (probably a Steam-build addition), `Yumbo`,
+**Other keys found in our exe:** `MainFontSize`, `Yumbo`,
 `ActualCiv`, `ActualWorld*`, `WorldSeedName` and `Seafaring`. sp00nznet reports that `Yumbo`
 is compared against 907 and is "a developer switch, not yet explored". [verified strings;
 semantics unknown]
@@ -539,8 +536,6 @@ centred.
 - `KeepRes=1` gives borderless desktop resolution. With Windows display scaling other than
   100% the game crashes on launch.
 - `KeepRes=1` plus `Video Mode=1152` gives a borderless window that must not be resized.
-- The Steam build is less stable: crashes when clicking to skip the intro, during AI turns,
-  and on the victory screen.
 - Diplomacy-screen audio is lost after the Windows 10 "two channel" change (fixed with
   IndirectSound).
 - The space-race screen freezes.
@@ -666,8 +661,8 @@ centred.
 - **steelwater/civ3-touch**: an Android prototype on FreeC3.
 - **IndieCiv**: <https://github.com/jimmyh77/IndieCiv>.
 - **tachigigas-sys/civ3-** (<https://github.com/tachigigas-sys/civ3->): a Japanese
-  translation and bug-fix patch for the Steam exe (no licence). It may contain
-  Steam-specific patch offsets.
+  translation and bug-fix patch for the Steam rebuild's exe (no licence); its patch offsets
+  are that build's.
 
 ## 7. Housekeeping
 

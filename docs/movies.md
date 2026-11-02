@@ -13,7 +13,7 @@ with their sound, and a key or click skips them as in the original.
 ## How the exe uses Bink
 
 See `docs/re/exe-os.md` section 7 for the call sites. In short, the player object
-(`FUN_0064ed90`) runs:
+(`FUN_0062ba10`) runs:
 
 ```
 if (lpDS) BinkSetSoundSystem(BinkOpenDirectSound, lpDS)   // never: the replacement sound.dll has no DirectSound
@@ -24,7 +24,7 @@ BinkBufferSetOffset(buf, x, y)
 ShowCursor(FALSE)
 do {
     while (BinkWait(bink)) { pump key messages; pump mouse messages }   // a key or click clears "playing"
-} while (playing && frame())                                         // frame() = FUN_0064ef00
+} while (playing && frame())                                         // frame() = FUN_0062bb00
 ShowCursor(TRUE)
 ... BinkClose(bink); BinkBufferClose(buf)  (player destructor)
 
@@ -42,7 +42,7 @@ If the switch fails it plays centred in the current screen at ((W-640)/2, (H-360
 
 The exe reads only a few public fields. Both structs are zeroed guest allocations
 (`hle::galloc`) laid out like the Bink 1.x SDK's `bink.h`. The offsets were checked against the
-exe's code (0x0064ed90..0x0064efcc) and against the original `binkw32.dll`: `BinkGetRects`
+exe's code (0x0062ba10..0x0062bb84) and against the original `binkw32.dll`: `BinkGetRects`
 writes +0x34/+0xb4, `BinkWait` reads +0x14/+0x18/+0x1c/+0xfc, and `BinkBufferSetOffset` writes
 +0x50..+0x5c and reads +0x60. The host state (`Player`, `BinkBuffer`) is kept in maps keyed by
 the struct's guest address.
@@ -149,8 +149,8 @@ window shows scaled. After the movie the exe restores the mode and redraws.
 
 ## Test evidence
 
-All runs were headless (`SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`) against the Steam
-install, with `CIV3R_SCRIPT` taking screenshots.
+All runs were headless (`SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`) against the
+game's install, with `CIV3R_SCRIPT` taking screenshots.
 
 | Test | Result |
 |---|---|

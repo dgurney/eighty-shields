@@ -3,13 +3,13 @@
 ## Goals
 
 1. **Exact game logic.** Rules, AI, RNG, combat and saves behave exactly like the
-   original Civilization III Complete (Conquests 1.22, Steam and GOG), including its
+   original Civilization III Complete (Conquests 1.22, GOG's release), including its
    bugs ("warts and all"). Saves are interchangeable with the original game.
    Exact means as far as the game is concerned: what a player sees happen, and
    what a save holds that the game reads back. The original's memory layout,
    frames and registers, and the bytes it leaves unset in memory and saves, are
    not part of the goal, and the finished program needn't reproduce them.
-   The integration with online services (Steam, GameSpy, DirectPlay) is
+   The integration with online services (GameSpy, DirectPlay) is
    platform code, not game logic: the remaster may drop or replace it, as long
    as game state and saves stay the same.
 2. **A new engine underneath.** This is where most of the work goes:
@@ -19,8 +19,8 @@
    - windowed and fullscreen modes;
    - an audio engine that doesn't depend on DirectSound hardware acceleration.
 3. **Drop-in install.** One executable placed next to `Civ3Conquests.exe` in the
-   Steam or GOG "Civ3 Complete" install. No registry or other Windows-only machinery
-   (GOG's exe reads its folders from the registry; the HLE answers for it).
+   GOG "Civ3 Complete" install. No registry or other Windows-only machinery
+   (the exe reads its folders from the registry; the HLE answers for it).
 4. **Portable.** Linux first, with macOS (including Apple Silicon) kept possible:
    portable C++ only, SDL3 / SDL_GPU / miniaudio / FFmpeg / FreeType, and no
    assumptions about the host CPU (guest memory is accessed bytewise, and x87 is
@@ -39,7 +39,7 @@ The engine work runs in phases:
 | 2 | Engine: Vulkan presenter, sound.dll replacement (miniaudio), Bink movies (FFmpeg), the game's OpenGL lines | in progress |
 | 3 | Verification: instruction-level differential testing of the lifter against Unicorn; deterministic replay mode with golden-master game-state hashes | in progress |
 | 4 | Polish: settings UI/hotkeys (fullscreen toggle, scaling), performance, robustness over long games, scenario and mod testing | |
-| 5 | macOS port (Metal via SDL_GPU, Apple Silicon) | runs on Apple silicon (GOG release), also as a self-contained app; x86-64 Macs untested |
+| 5 | macOS port (Metal via SDL_GPU, Apple Silicon) | runs on Apple silicon, also as a self-contained app; x86-64 Macs untested |
 
 The macOS port needs the engine of phase 2, and is easiest after the robustness
 work of phase 4, so that problems seen on macOS are known not to be on Linux too.
@@ -62,7 +62,7 @@ every step, as OpenRCT2 did:
    functions"). Every original function has a stable identity
    (`civ3_<address>`) and an entry in the dispatch table. The recompiler accepts
    a list of functions implemented by hand (`civ3/overrides.toml`, with each
-   one's address in each release). For those it emits no body (only a thunk
+   one's address). For those it emits no body (only a thunk
    under the address's name), and a
    hand-written C++ function with the same ABI (`void civ3_<name>(rc::Cpu&)`,
    arguments on the guest stack) takes its place, for both direct and indirect
@@ -98,14 +98,14 @@ every step, as OpenRCT2 did:
    (map, cities, combat, AI), keeping the recompiled code as the reference until
    nothing of it remains. At that point the game builds without the original exe's
    code, though it still needs the original data files. Functions that only talk
-   to Steam, GameSpy or DirectPlay are rewritten without them (goal 1), with the
-   behaviour of the GOG release, which has no Steam code, as the reference. They
-   leave different guest memory behind, so their check is the saved game, not the
+   to GameSpy or DirectPlay are rewritten without them (goal 1), with the
+   behaviour of the original when those services are unreachable (GameSpy's
+   servers are gone) as the reference. They leave different guest memory behind, so their check is the saved game, not the
    memory hashes.
 5. **From transcription to readable code.** Each hand-written function has a level,
    `faithful`, `readable` or `native` (`docs/ARCHITECTURE.md`, "Levels of
    hand-written code"), and `python -m recomp report` counts the functions and bytes
-   at each level, by release and area, and lists the frontier of recompiled
+   at each level, by area, and lists the frontier of recompiled
    functions whose callees are all hand-written.
 
 The C runtime is the exception to growing outwards. Most of it is plumbing

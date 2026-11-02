@@ -9,9 +9,7 @@ to the handle table, the file system, directory search and time functions,
 the helpers the compiler calls on its own, the end (`exit`, the atexit table
 and the runtime errors), the code pages, the wrappers of Windows' national
 language support and the environment, the heap, and the formatted output
-and input. Everything is read from the code of both releases; the two have
-the same code for all of them (`recomp.match`), at other addresses, but for
-`cvtdate` and the heap (below).
+and input.
 
 Only the functions that the golden master's sessions run are hand-written,
 in `civ3/crt/` (`civ3/overrides.toml` lists them): the rest stay
@@ -24,43 +22,39 @@ formatting of numbers).
 
 ## Addresses
 
-| Function | Steam | GOG |
-|---|---|---|
-| `toupper` / `_toupper_lk` | 0x00668da3 / 0x00668e12 | 0x0064a583 / 0x0064a5f2 |
-| `tolower` / `_tolower_lk` | 0x00668ede / 0x00668f4d | 0x0064a6be / 0x0064a72d |
-| `isdigit`, `isxdigit`, `isspace`, `isprint` | 0x0066a0d4, 0x0066a0fc, 0x0066a129, 0x0066a151 | 0x0064ba04, 0x0064ba2c, 0x0064ba59, 0x0064ba81 |
-| `_strupr` | 0x0066a34d | 0x0064bc7d |
-| `_strnicmp` | 0x0066bea0 | 0x0064cfc0 |
-| `strcspn` | 0x0066ba80 | 0x0064cc00 |
-| `wcslen` | 0x00669fcd | 0x0064b8f4 |
-| `strtok` | 0x0066bfa1 | 0x0064d1f5 |
-| `strtoul` / `strtoxl` | 0x0066afc0 / 0x0066adbb | 0x0064c907 / 0x0064c702 |
-| `_ultoa` / `xtoa` | 0x0066b060 / 0x0066b004 | 0x0064c9a7 / 0x0064c94b |
-| `_itoa` | 0x0066afd7 | 0x0064c91e |
-| `atol` / `atoi` | 0x00669938 / 0x006699c3 | 0x0064b21e / 0x0064b2a9 |
-| `memcpy` / `memmove` | 0x0066b5a0 / 0x00669270 | 0x006517d0 / 0x0064aa50 |
-| `strcpy` / `strcat` / `strncat` | 0x0066b430 / 0x0066b440 / 0x00669b90 | 0x00650350 / 0x00650360 / 0x0064b2c0 |
-| `strchr` / `strstr` | 0x00669060 / 0x00668b60 | 0x0064a840 / 0x0064a340 |
-| `_stricmp` | 0x0066bd20 | 0x0064ccc0 |
-| `_atoi64` | 0x006699ce | none |
-| `abs` | 0x0066b1fa | none (inlined) |
-| `qsort` / `shortsort` / `swap` | 0x0066a17f / 0x0066a2d3 / 0x0066a321 | 0x0064baaf / 0x0064bc03 / 0x0064bc51 |
-| `_errno` (`&_getptd()->_terrno`) | 0x0066fbae | 0x00651db0 |
-| `_isctype(c, mask)` | 0x0066be25 | 0x0064cc3e |
-| `__crtLCMapStringA` | 0x0066e45c | 0x00650100 |
-| `__crtGetStringTypeA` | 0x00671939 | 0x006536e9 |
-| `_ftol` | 0x00668a3c | 0x0064a230 |
+| Function | Address |
+|---|---|
+| `toupper` / `_toupper_lk` | 0x0064a583 / 0x0064a5f2 |
+| `tolower` / `_tolower_lk` | 0x0064a6be / 0x0064a72d |
+| `isdigit`, `isxdigit`, `isspace`, `isprint` | 0x0064ba04, 0x0064ba2c, 0x0064ba59, 0x0064ba81 |
+| `_strupr` | 0x0064bc7d |
+| `_strnicmp` | 0x0064cfc0 |
+| `strcspn` | 0x0064cc00 |
+| `wcslen` | 0x0064b8f4 |
+| `strtok` | 0x0064d1f5 |
+| `strtoul` / `strtoxl` | 0x0064c907 / 0x0064c702 |
+| `_ultoa` / `xtoa` | 0x0064c9a7 / 0x0064c94b |
+| `_itoa` | 0x0064c91e |
+| `atol` / `atoi` | 0x0064b21e / 0x0064b2a9 |
+| `memcpy` / `memmove` | 0x006517d0 / 0x0064aa50 |
+| `strcpy` / `strcat` / `strncat` | 0x00650350 / 0x00650360 / 0x0064b2c0 |
+| `strchr` / `strstr` | 0x0064a840 / 0x0064a340 |
+| `_stricmp` | 0x0064ccc0 |
+| `qsort` / `shortsort` / `swap` | 0x0064baaf / 0x0064bc03 / 0x0064bc51 |
+| `_errno` (`&_getptd()->_terrno`) | 0x00651db0 |
+| `_isctype(c, mask)` | 0x0064cc3e |
+| `__crtLCMapStringA` | 0x00650100 |
+| `__crtGetStringTypeA` | 0x006536e9 |
+| `_ftol` | 0x0064a230 |
 
-| Global | Steam | GOG |
-|---|---|---|
-| `__lc_handle[6]` (`LC_CTYPE` at +8) | 0x00cf1aec | 0x00ccf494 |
-| `__mb_cur_max` | 0x00756f0c | 0x0073ab5c |
-| `_pctype` (points to `_ctype + 2`) | 0x00756d00 → 0x00756d0a | 0x0073a950 → 0x0073a95a |
-| `__setlc_active` / `__unguarded_readlc_active` | 0x00cf3124 / 0x00cf3128 | 0x00cd0ac4 / 0x00cd0ac8 |
+| Global | Address |
+|---|---|
+| `__lc_handle[6]` (`LC_CTYPE` at +8) | 0x00ccf494 |
+| `__mb_cur_max` | 0x0073ab5c |
+| `_pctype` (points to `_ctype + 2`) | 0x0073a950 → 0x0073a95a |
+| `__setlc_active` / `__unguarded_readlc_active` | 0x00cd0ac4 / 0x00cd0ac8 |
 
-`_atoi64` is Steam's only: its one caller is WinMain's handling of
-`+connect_lobby` (the Steam lobby to join), which GOG's exe does not have.
-GOG's compiler inlined `abs`.
+The compiler inlined `abs`, and the exe has no `_atoi64`.
 
 ## The locale
 
@@ -250,8 +244,8 @@ others of issue #32 do (`tools/recomp/data/kept.json`).
 
 - `memcpy` and `memmove` are the same code (MSVC 6's `memcpy.asm`, built
   twice). Issue #32's table has their addresses the other way round:
-  0x0066b5a0 is `memcpy`, which `fread`, `fwrite`, `realloc` and
-  `__crtGetEnvironmentStringsA` call, as MSVC 6's sources do, and 0x00669270
+  0x006517d0 is `memcpy`, which `fread`, `fwrite`, `realloc` and
+  `__crtGetEnvironmentStringsA` call, as MSVC 6's sources do, and 0x0064aa50
   `memmove`, which the game calls to shift the rest of an array over the
   elements it removes (`memmove(p, p + n, len - n)`). Both copy forwards unless the destination is above
   an overlapping source (`src < dst < src + n`, unsigned), then backwards,
@@ -320,10 +314,10 @@ others of issue #32 do (`tools/recomp/data/kept.json`).
 ## _ftol
 
 MSVC 6 compiles every cast of a floating-point value to an integer to a
-call of `_ftol` (178 direct calls in Steam's code, among them the game's
+call of `_ftol` (about 170 direct calls, among them the game's
 random numbers, `docs/re/rand.md`). It takes ST(0), pops it, and returns the
 value truncated towards zero as an int64 in edx:eax; a cast to a 32-bit
-integer uses eax. Its code is the same in both releases:
+integer uses eax. Its code:
 
 ```
 push   ebp
@@ -359,34 +353,29 @@ word, but eax is the result's low dword at the end.
 
 ## Math functions
 
-MSVC 6's `floor`, `ceil` and `sin`, and the error handling they share. The
-code is the same in both releases but for `sin`, which only Steam's exe has:
-GOG's compiler emits `fsin` inline. Steam calls `sin` once, from the
-Steam-only code at 0x00657ef0 that fills a 256-entry table at 0x00cef508.
+MSVC 6's `floor` and `ceil`, and the error handling they share. The exe has
+no `sin`, `cos` or `sqrt` of the runtime: the compiler emits `fsin` and
+`fsqrt` inline.
 
-| Function | Steam | GOG | Calls from game code |
-|---|---|---|---|
-| `floor` / `ceil` | 0x0066a5d8 / 0x0066babe | 0x0064bf08 / 0x0064cd90 | 13 / 2 |
-| `sin` | 0x0066b2e4 | none | 1 |
-| `_frnd` | 0x0067092a | 0x00652b2c | |
-| `_ctrlfp` | 0x00670a9d | 0x00652c9f | |
-| `_statfp` / `_clrfp` / `_set_statfp` | 0x00670a80 / 0x00670a8e / 0x00670ac0 | 0x00652c82 / 0x00652c90 / 0x00652cc2 | |
-| `_sptype` | 0x00670965 | 0x00652b67 | |
-| `_decomp` / `_set_exp` | 0x006709bf / 0x0067093c | 0x00652bc1 / 0x00652b3e | |
-| `_handle_qnan1` / `_except1` | 0x00670272 / 0x006702c6 | 0x00652474 / 0x006524c8 | |
-| `_raise_exc` / `_handle_exc` | 0x0067035e / 0x00670611 | 0x00652560 / 0x00652813 | |
-| `_umatherr` / `_set_errno` | 0x00670828 / 0x006708b0 | 0x00652a2a / 0x00652ab2 | |
-| `_get_fname` / `_errcode` | 0x006708d8 / 0x006708fd | 0x00652ada / 0x00652aff | |
-| `_matherr` (the default) | 0x006732af | 0x006551ff | |
-| `_convertTOStoQNaN` | 0x0067174c | none | |
-| `_startOneArgErrorHandling` / `_87except` | 0x006716d7 / 0x00673771 | none | |
-
-| Global | Steam | GOG |
+| Function | Address | Calls from game code |
 |---|---|---|
-| `_matherr_flag` (9876: the program has no `matherr`) | 0x007578a0 | 0x0073d500 |
-| floor's and ceil's control words (0x173f, 0x1b3f) | 0x00756ca0, 0x00756cf0 | 0x0073a930, 0x0073ab70 |
-| the names by operation code (27 of {code, name}) | 0x00757548 | 0x0073d1e8 |
-| `_fastflag` (0: the error handling runs) | 0x00cf1a00 | none |
+| `floor` / `ceil` | 0x0064bf08 / 0x0064cd90 | 13 / 2 |
+| `_frnd` | 0x00652b2c | |
+| `_ctrlfp` | 0x00652c9f | |
+| `_statfp` / `_clrfp` / `_set_statfp` | 0x00652c82 / 0x00652c90 / 0x00652cc2 | |
+| `_sptype` | 0x00652b67 | |
+| `_decomp` / `_set_exp` | 0x00652bc1 / 0x00652b3e | |
+| `_handle_qnan1` / `_except1` | 0x00652474 / 0x006524c8 | |
+| `_raise_exc` / `_handle_exc` | 0x00652560 / 0x00652813 | |
+| `_umatherr` / `_set_errno` | 0x00652a2a / 0x00652ab2 | |
+| `_get_fname` / `_errcode` | 0x00652ada / 0x00652aff | |
+| `_matherr` (the default) | 0x006551ff | |
+
+| Global | Address |
+|---|---|
+| `_matherr_flag` (9876: the program has no `matherr`) | 0x0073d500 |
+| floor's and ceil's control words (0x173f, 0x1b3f) | 0x0073a930, 0x0073ab70 |
+| the names by operation code (27 of {code, name}) | 0x0073d1e8 |
 
 ### floor and ceil
 
@@ -445,53 +434,6 @@ recompiled code sees. Only `floor` and `ceil` of a NaN and of an inexact
 result with the precision exception unmasked reach the error path from the
 game's code, and the game runs with every exception masked.
 
-### sin
-
-Steam's `sin` is MSVC 6's x87 version:
-
-- the entry `sin` (0x0066b2e4) loads its argument with `_fload_withFB`
-  (0x00671765), which loads a NaN or an infinity as an 80-bit value without
-  quieting it and returns in ZF whether it is one, and falls into the body
-  (0x0066b2ed);
-- `_CIsin` (0x0066b2d0), the entry for an argument on the x87 stack, calls
-  `_checkTOS_withFB` (0x006717a8) and then the body. Nothing calls `_CIsin`
-  and nothing holds its address, so the body runs only as `sin`'s;
-- the body saves the control word over edx's low half below the return
-  address, loads 0x27f unless that is it, and computes `fsin`; for an
-  argument beyond its range (C2) it reduces it by 2pi (an 80-bit constant)
-  with `fprem1` until C2 clears, and computes `fsin` again. Then it returns
-  through `_math_exit` (0x006717cb), which restores the control word and
-  pops edx, or with `_fastflag` set `_fast_exit` (0x006717be). Both pop
-  `sin`'s return address: they are only jumped to. `_math_exit` reports an
-  inexact result (type 8) when the caller's control word was not 0x27f,
-  masks the precision exception and the status word has it;
-- a NaN goes to `_convertTOStoQNaN`, which quiets a signalling one (adding
-  1.0) as a domain error (1) and takes a quiet one as no error (7); an
-  infinity gives the real indefinite as a domain error. Then
-  `_startOneArgErrorHandling(type, name, op)` (0x006716d7, operation code
-  0x1E) fills an `_exception` with the result and the argument and calls
-  `_87except`, which maps the type to exceptions for `_handle_exc` and
-  `_raise_exc` as `_except1` does, and then to `matherr` or `errno`.
-
-`_fload_withFB` and `_checkTOS_withFB` return in the flags, and the exits
-return from `sin`, so a hand-written `sin` has to do their work itself;
-`sin` shares its body with `_CIsin`, which nothing reaches. The model's
-`fsin` is the host's libm `sin` of a double, as is QEMU's. Beyond 2^63 the model's `fprem1` reduces by 2pi rounded to a
-double in one exact step, so its results there are far from the x87's, as
-the recompiled code's are; the game's table needs none of that.
-
-### Not used
-
-Nothing in Steam's exe reaches these (the recompiler's `reachable`): only
-they call each other, and nothing holds their addresses. `_CIsqrt`
-0x0066b210, `sqrt` 0x0066b224 and its body 0x0066b22d, `_CIcos` 0x0066b380,
-`cos` 0x0066b394 and its body 0x0066b39d, `_CIsin` 0x0066b2d0 (above),
-`_twoToTOS` 0x00671720, `_check_overflow_exit` 0x006717f5,
-`_check_range_exit` 0x00671809, `_startTwoArgErrorHandling` 0x006716c0
-(which jumps into `_startOneArgErrorHandling`), `_load_CW` 0x00671735, and
-MSVC 6's x87 dispatch `_trandisp1` 0x006714f0 and `_trandisp2` 0x00671557.
-They stay recompiled and never run.
-
 ## Files and streams
 
 The game reads and writes its files through the C runtime's streams:
@@ -503,43 +445,43 @@ API for the hand-written low-level I/O ("The handles on the platform",
 below); the tester has an in-memory file system under both
 (`tools/recomp/tests/files.py`).
 
-| Function | Steam | GOG |
-|---|---|---|
-| `fopen` / `_fsopen` | 0x006698bf / 0x0066988e | 0x0064b09f / 0x0064b06e |
-| `fclose` / `_fclose_lk` | 0x006696d8 / 0x00669709 | 0x0064aeb8 / 0x0064aee9 |
-| `fread` / `_fread_lk` | 0x00669cf4 / 0x00669d23 | 0x0064b3e3 / 0x0064b412 |
-| `fwrite` / `_fwrite_lk` | 0x00669755 / 0x00669784 | 0x0064af35 / 0x0064af64 |
-| `fseek` / `_fseek_lk` | 0x0066ab4b / 0x0066ab77 | 0x0064c47b / 0x0064c4a7 |
-| `ftell` / `_ftell_lk` | 0x0066a9c8 / 0x0066a9ea | 0x0064c2f8 / 0x0064c31a |
-| `remove`, `_access` | 0x006698d2, 0x0066a565 | 0x0064b0b2, 0x0064be95 |
-| `_getstream`, `_openfile` | 0x0066fa73, 0x0066f903 | 0x00651c75, 0x00651b05 |
-| `_lock_file` / `_unlock_file` | 0x0066f2d0 / 0x0066f322 | 0x00651194 / 0x006511e6 |
-| `_lock_file2` / `_unlock_file2` | 0x0066f2ff / 0x0066f351 | 0x006511c3 / 0x00651215 |
-| `_filbuf`, `_flsbuf` | 0x0066fc77, 0x0066db3a | 0x00651e79, 0x0064f7de |
-| `_getbuf`, `_freebuf`, `_flush` | 0x0067278f, 0x0066f6e8, 0x0066ac61 | 0x006546e1, 0x006515ac, 0x0064c591 |
-| `_stbuf`, `_ftbuf`, `_ungetc_lk` | 0x0066fbc0, 0x0066fc4d, 0x00672ef1 | 0x00651dc2, 0x00651e4f, 0x00654e41 |
-| `_sopen` | 0x00672fe0 | 0x00654f30 |
-| `_close` / `_close_lk` | 0x0066f608 / 0x0066f665 | 0x006514cc / 0x00651529 |
-| `_read` / `_read_lk` | 0x0066fd53 / 0x0066fdb8 | 0x00651f55 / 0x00651fba |
-| `_write` / `_write_lk` | 0x0066f713 / 0x0066f778 | 0x006515d7 / 0x0065163c |
-| `_lseek` / `_lseek_lk` | 0x0066f374 / 0x0066f3d9 | 0x00651238 / 0x0065129d |
-| `_chsize_lk`, `_setmode_lk` | 0x0067414d, 0x0067431f | 0x00655fcd, 0x0065619f |
-| `_alloc_osfhnd`, `_set_osfhnd`, `_free_osfhnd` | 0x0066ff91, 0x006700b4, 0x00670130 | 0x00652193, 0x006522b6, 0x00652332 |
-| `_get_osfhandle`, `_isatty` | 0x006701af, 0x006727d3 | 0x006523b1, 0x00654725 |
-| `_lock_fhandle` / `_unlock_fhandle` | 0x006701f1 / 0x00670250 | 0x006523f3 / 0x00652452 |
-| `_errno`, `__doserrno`, `_dosmaperr` | 0x0066fbae, 0x0066fbb7, 0x0066fb3b | 0x00651db0, 0x00651db9, 0x00651d3d |
+| Function | Address |
+|---|---|
+| `fopen` / `_fsopen` | 0x0064b09f / 0x0064b06e |
+| `fclose` / `_fclose_lk` | 0x0064aeb8 / 0x0064aee9 |
+| `fread` / `_fread_lk` | 0x0064b3e3 / 0x0064b412 |
+| `fwrite` / `_fwrite_lk` | 0x0064af35 / 0x0064af64 |
+| `fseek` / `_fseek_lk` | 0x0064c47b / 0x0064c4a7 |
+| `ftell` / `_ftell_lk` | 0x0064c2f8 / 0x0064c31a |
+| `remove`, `_access` | 0x0064b0b2, 0x0064be95 |
+| `_getstream`, `_openfile` | 0x00651c75, 0x00651b05 |
+| `_lock_file` / `_unlock_file` | 0x00651194 / 0x006511e6 |
+| `_lock_file2` / `_unlock_file2` | 0x006511c3 / 0x00651215 |
+| `_filbuf`, `_flsbuf` | 0x00651e79, 0x0064f7de |
+| `_getbuf`, `_freebuf`, `_flush` | 0x006546e1, 0x006515ac, 0x0064c591 |
+| `_stbuf`, `_ftbuf`, `_ungetc_lk` | 0x00651dc2, 0x00651e4f, 0x00654e41 |
+| `_sopen` | 0x00654f30 |
+| `_close` / `_close_lk` | 0x006514cc / 0x00651529 |
+| `_read` / `_read_lk` | 0x00651f55 / 0x00651fba |
+| `_write` / `_write_lk` | 0x006515d7 / 0x0065163c |
+| `_lseek` / `_lseek_lk` | 0x00651238 / 0x0065129d |
+| `_chsize_lk`, `_setmode_lk` | 0x00655fcd, 0x0065619f |
+| `_alloc_osfhnd`, `_set_osfhnd`, `_free_osfhnd` | 0x00652193, 0x006522b6, 0x00652332 |
+| `_get_osfhandle`, `_isatty` | 0x006523b1, 0x00654725 |
+| `_lock_fhandle` / `_unlock_fhandle` | 0x006523f3 / 0x00652452 |
+| `_errno`, `__doserrno`, `_dosmaperr` | 0x00651db0, 0x00651db9, 0x00651d3d |
 
-Issue #37's table has `fread` and `fwrite` the wrong way round: 0x00669755
+Issue #37's table has `fread` and `fwrite` the wrong way round: 0x0064af35
 copies into the stream's buffer and calls `_flsbuf` and `_write`.
 
-| Global | Steam | GOG |
-|---|---|---|
-| `_iob` (20 FILEs) and `__badioinfo` after it | 0x00757138, 0x007573b8 | 0x0073cdd0, 0x0073d050 |
-| `__piob` (the streams' table) and `_nstream` | 0x00cf2104, 0x00cf3120 | 0x00ccfaa4, 0x00cd0ac0 |
-| `__pioinfo` (64 blocks of handles) and `_nhandle` | 0x00cf2000, 0x00cf2100 | 0x00ccf9a0, 0x00ccfaa0 |
-| `errtable` (45 Win32 errors and their errnos) | 0x007573e0 | 0x0073d080 |
-| `_fmode`, `_umaskval`, `_commode`, `_cflush` | 0x00cf1db0, 0x00cf1a08, 0x00cf1d78, 0x00cf1b14 | 0x00ccf758, 0x00ccf3a4, 0x00ccf720, 0x00ccf4bc |
-| `_stdbuf` (`_stbuf`'s two buffers), `__app_type` | 0x00cf1b18, 0x00756cb4 | 0x00ccf4c0, 0x0073a944 |
+| Global | Address |
+|---|---|
+| `_iob` (20 FILEs) and `__badioinfo` after it | 0x0073cdd0, 0x0073d050 |
+| `__piob` (the streams' table) and `_nstream` | 0x00ccfaa4, 0x00cd0ac0 |
+| `__pioinfo` (64 blocks of handles) and `_nhandle` | 0x00ccf9a0, 0x00ccfaa0 |
+| `errtable` (45 Win32 errors and their errnos) | 0x0073d080 |
+| `_fmode`, `_umaskval`, `_commode`, `_cflush` | 0x00ccf758, 0x00ccf3a4, 0x00ccf720, 0x00ccf4bc |
+| `_stdbuf` (`_stbuf`'s two buffers), `__app_type` | 0x00ccf4c0, 0x0073a944 |
 
 ### The structures
 
@@ -666,7 +608,7 @@ The platform's errors (`platform::file::Error`) are Windows' for errno: each
 stands for a Win32 error (`platform::file::windows_error`), which `_dosmaperr`
 maps through `errtable` as before, so `_doserrno` and errno are what the
 original's would be given that error. Only the runtime reads them: every call
-of `_errno` and `__doserrno` in both releases is the runtime's own, and of
+of `_errno` and `__doserrno` is the runtime's own, and of
 those only `_sopen` (ERROR_NEGATIVE_SEEK, an empty file) and `_chsize_lk`
 (ERROR_ACCESS_DENIED) look at `_doserrno`. The thread's last error, which the
 Win32 calls set, is not set at all: no recompiled caller of GetLastError reads
@@ -690,27 +632,26 @@ buffer of 0x200 bytes.
 
 ## File system, directory search and time
 
-| Function | Steam | GOG |
-|---|---|---|
-| `rewind`, `fgets` | 0x00669630, 0x0066a503 | 0x0064ae10, 0x0064be33 |
-| `fflush` / `_fflush_lk`, `flsall` | 0x0066ac04 / 0x0066ac33, 0x0066acc6 | 0x0064c534 / 0x0064c563, 0x0064c5f6 |
-| `_commit`, `_filelength` | 0x00670bd8, 0x00669f43 | 0x00652dda, 0x0064b829 |
-| `_chmod`, `_mkdir`, `rename` | 0x0066a6a7, 0x0066a6e6, 0x0066b07b | 0x0064bfd7, 0x0064c016, 0x0064c9c2 |
-| `_findfirst`, `_findnext`, `_findclose` | 0x0066a7af, 0x0066a87c, 0x0066a944 | 0x0064c0df, 0x0064c1ac, 0x0064c274 |
-| `__timet_from_ft`, `__loctotime_t` | 0x0066a964, 0x00670b16 | 0x0064c294, 0x00652d18 |
-| `__tzset` / `_tzset_lk` | 0x00671a82 / 0x00671ab0 | 0x0065396f / 0x0065399d |
-| `_isindst` / `_isindst_lk`, `cvtdate` | 0x00671d37 / 0x00671d58, 0x00671f04 | 0x00653c24 / 0x00653c45, 0x00653df1 |
-| `_getenv_lk` | 0x00673841 | 0x006556c1 |
-| `clock`, `time`, `_strlwr` | none | 0x0064ce5f, 0x0064ced7, 0x0064d0c1 |
+| Function | Address |
+|---|---|
+| `rewind`, `fgets` | 0x0064ae10, 0x0064be33 |
+| `fflush` / `_fflush_lk`, `flsall` | 0x0064c534 / 0x0064c563, 0x0064c5f6 |
+| `_commit`, `_filelength` | 0x00652dda, 0x0064b829 |
+| `_chmod`, `_mkdir`, `rename` | 0x0064bfd7, 0x0064c016, 0x0064c9c2 |
+| `_findfirst`, `_findnext`, `_findclose` | 0x0064c0df, 0x0064c1ac, 0x0064c274 |
+| `__timet_from_ft`, `__loctotime_t` | 0x0064c294, 0x00652d18 |
+| `__tzset` / `_tzset_lk` | 0x0065396f / 0x0065399d |
+| `_isindst` / `_isindst_lk`, `cvtdate` | 0x00653c24 / 0x00653c45, 0x00653df1 |
+| `_getenv_lk` | 0x006556c1 |
+| `clock`, `time`, `_strlwr` | 0x0064ce5f, 0x0064ced7, 0x0064d0c1 |
 
-`clock`, `time` and `_strlwr` are GOG's only: its GameSpy code calls them, and
-`strtok` in both releases. The SDK is dropped (`docs/re/multiplayer.md`), so
+The GameSpy code calls `clock`, `time`, `_strlwr` and `strtok`. The SDK is dropped (`docs/re/multiplayer.md`), so
 only the build without hand-written code still calls them.
 `_tzset_lk` calls `atol`, and `_getenv_lk` calls
 `_mbsnbicoll`, which compares with the locale's CompareString, and
 `__wtomb_environ` when there is only the wide environment (below). The time zone's
-globals are `_timezone`, `_daylight`, `_dstbias` and `_tzname` (Steam
-0x007577b0 to 0x0075783c, GOG 0x0073d418 to 0x0073d4a4), and the cached
+globals are `_timezone`, `_daylight`, `_dstbias` and `_tzname`
+(0x0073d418 to 0x0073d4a4), and the cached
 transitions `dststart` and `dstend` ({tm_year, day of the year,
 milliseconds}).
 
@@ -799,12 +740,11 @@ time with `_dstbias`, moving a day where that crosses midnight. Where the
 start comes before the end (the northern hemisphere) daylight time is from
 the start to the end; otherwise (the southern) it is outside the days
 between the end and the start. On the day of a change it compares the
-milliseconds into the day. Steam's `cvtdate` has MSVC 6's bug of comparing
-the month's first weekday with `<`: a rule for the first such weekday of a
-month that begins on it comes out a week late. GOG's compares with `<=`,
-the fixed code.
+milliseconds into the day. `cvtdate` compares the month's first weekday
+with `<=`, the fix of MSVC 6's bug (`<`, which made a rule for the first
+such weekday of a month that begins on it come out a week late).
 
-GOG's `clock` is the FILETIME now less `_start_time`, in milliseconds (the
+`clock` is the FILETIME now less `_start_time`, in milliseconds (the
 low dword of the 64-bit division); its `time` puts GetLocalTime through
 `__loctotime_t` with Windows' daylight flag, which it asks again only when
 the UTC minute changes.
@@ -816,8 +756,8 @@ adds the host's offset now, so `__timet_from_ft` gives the file's UTC time.
 In deterministic mode (`CIV3R_DETERMINISTIC`) the offset is 0, so the
 conversions are fixed; the files' own times are the host files', which it
 does not fix, but the game's only caller of `_findfirst` and `_findnext`
-(the removal of the autosaves at a new game's start, 0x005a1250, GOG
-0x00593ac0, `docs/re/saves.md`, "Autosaves") uses only their names: of the
+(the removal of the autosaves at a new game's start, 0x00593ac0,
+`docs/re/saves.md`, "Autosaves") uses only their names: of the
 `_finddata_t` it reads `name` alone.
 
 So the hand-written `__timet_from_ft` (`civ3/crt/fileops.cpp`) converts
@@ -849,21 +789,21 @@ Functions that MSVC 6 calls on its own rather than the program
 (`civ3/crt/helpers.cpp`, issue #40): the iterators that construct and
 destroy the elements of arrays of objects (the runtime's `ehvec.cpp`), the
 stack probe of large frames (`chkstk.asm`) and the handler of pure virtual
-calls (`purevirt.c`). The code is the same in both releases.
+calls (`purevirt.c`).
 
-| Function | Steam | GOG | `ret` | Direct call sites (game code) |
-|---|---|---|---|---|
-| `` `eh vector destructor iterator'(array, size, count, dtor) `` | 0x00668a63 | 0x0064a257 | `ret 10h` | 632 |
-| `` `eh vector constructor iterator'(array, size, count, ctor, dtor) `` | 0x00668ccf | 0x0064a4af | `ret 14h` | 232 |
-| `` `eh vector vbase constructor iterator'(array, size, count, ctor, dtor) `` | 0x0066a481 | 0x0064bdb1 | `ret 14h` | 3 |
-| `_chkstk` / `_alloca_probe` | 0x00669020 | 0x0064a800 | `ret` (esp lowered) | 105 (99 in game code) |
-| `_purecall` | 0x00668c07 | 0x0064a3e7 | `ret` | none, 179 vtable slots |
+| Function | Address | `ret` | Direct call sites (game code) |
+|---|---|---|---|
+| `` `eh vector destructor iterator'(array, size, count, dtor) `` | 0x0064a257 | `ret 10h` | 631 |
+| `` `eh vector constructor iterator'(array, size, count, ctor, dtor) `` | 0x0064a4af | `ret 14h` | 230 |
+| `` `eh vector vbase constructor iterator'(array, size, count, ctor, dtor) `` | 0x0064bdb1 | `ret 14h` | 3 |
+| `_chkstk` / `_alloca_probe` | 0x0064a800 | `ret` (esp lowered) | 108 |
+| `_purecall` | 0x0064a3e7 | `ret` | none, 179 vtable slots |
 
-| Global | Steam | GOG |
-|---|---|---|
-| The iterators' scope tables (destructor, constructor, vbase constructor; one entry each) | 0x006902e0, 0x00690300, 0x00690358 | 0x00672d38, 0x00672d58, 0x00672dc8 |
-| Their `__finally` blocks | 0x00668acb, 0x00668d39, 0x0066a4eb | 0x0064a2bf, 0x0064a519, 0x0064be1b |
-| `__ArrayUnwind` | 0x00668ae3 | 0x0064a2d7 |
+| Global | Address |
+|---|---|
+| The iterators' scope tables (destructor, constructor, vbase constructor; one entry each) | 0x00672d38, 0x00672d58, 0x00672dc8 |
+| Their `__finally` blocks | 0x0064a2bf, 0x0064a519, 0x0064be1b |
+| `__ArrayUnwind` | 0x0064a2d7 |
 
 The iterators are stdcall functions with an `_except_handler3` frame:
 `push ebp; mov ebp, esp`, the registration (try level -1, the scope table,
@@ -916,25 +856,25 @@ The throw and the classes it uses (the
 runtime's `throw.cpp`, `stdexcpt.cpp` and `typinfo.cpp`). Nothing in the
 game catches what it throws, so guest exceptions are fatal and the rest of
 the C++ runtime cannot run (`docs/ARCHITECTURE.md`, "Exceptions", which
-lists the throws). The code is the same in both releases.
+lists the throws).
 
-| Function | Steam | GOG | `ret` | Direct call sites (game code) |
-|---|---|---|---|---|
-| `_CxxThrowException@8(object, throw_info)` | 0x00669227 | 0x0064aa07 | `ret 8` | 15 (Steam), 12 (GOG) |
-| `exception::exception(const char* const&)` | 0x00669138 | 0x0064a918 | `ret 4` | 7 |
-| `exception::exception(const exception&)` | 0x00669175 | 0x0064a955 | `ret 4` | 2 |
-| `exception::~exception` | 0x006691bf | 0x0064a99f | `ret` | 11 (2 calls, 9 tail jumps; GOG 1 and 10) |
-| `` exception::`scalar deleting destructor'(flags) `` | 0x0066911c | 0x0064a8fc | `ret 4` | none, vtable slot 0 |
-| `exception::what` | 0x006691d5 | 0x0064a9b5 | `ret` | none, vtable slot 1 |
-| `type_info::~type_info` | 0x006691e2 | 0x0064a9c2 | `ret` | 1 |
-| `` type_info::`scalar deleting destructor'(flags) `` | 0x0066920b | 0x0064a9eb | `ret 4` | none, vtable slot 0 |
+| Function | Address | `ret` | Direct call sites (game code) |
+|---|---|---|---|
+| `_CxxThrowException@8(object, throw_info)` | 0x0064aa07 | `ret 8` | 12 |
+| `exception::exception(const char* const&)` | 0x0064a918 | `ret 4` | 7 |
+| `exception::exception(const exception&)` | 0x0064a955 | `ret 4` | 2 |
+| `exception::~exception` | 0x0064a99f | `ret` | 11 (1 call, 10 tail jumps) |
+| `` exception::`scalar deleting destructor'(flags) `` | 0x0064a8fc | `ret 4` | none, vtable slot 0 |
+| `exception::what` | 0x0064a9b5 | `ret` | none, vtable slot 1 |
+| `type_info::~type_info` | 0x0064a9c2 | `ret` | 1 |
+| `` type_info::`scalar deleting destructor'(flags) `` | 0x0064a9eb | `ret 4` | none, vtable slot 0 |
 
-| Global | Steam | GOG |
-|---|---|---|
-| `exception`'s vtable (scalar deleting destructor, `what`) | 0x00690310 | 0x00672d68 |
-| "Unknown exception" | 0x00690318 | 0x00672d70 |
-| `type_info`'s vtable | 0x00690330 | 0x00672d88 |
-| The exception record `_CxxThrowException` copies | 0x00690338 | 0x00672d90 |
+| Global | Address |
+|---|---|
+| `exception`'s vtable (scalar deleting destructor, `what`) | 0x00672d68 |
+| "Unknown exception" | 0x00672d70 |
+| `type_info`'s vtable | 0x00672d88 |
+| The exception record `_CxxThrowException` copies | 0x00672d90 |
 
 An `exception` is its vtable, its message and whether it owns the message
 (0xC bytes). Constructed from a string, it allocates a copy (`strlen` + 1
@@ -965,40 +905,39 @@ and the ThrowInfo as the other two parameters, and calls
 ThrowInfo's catchable-type array names the thrown type first, then its
 bases.
 
-Left recompiled, as nothing can reach them at run time (addresses Steam /
-GOG): `__CxxFrameHandler` (0x00668480 / 0x00649b2a, the target of every
+Left recompiled, as nothing can reach them at run time: `__CxxFrameHandler` (0x00649b2a, the target of every
 `FuncInfo` stub) and `__InternalCxxFrameHandler`, `FindHandler`,
 `CatchIt`, `CallCatchBlock`, `BuildCatchObject`, `__FrameUnwindToState`,
 `_CallSettingFrame@12`, `_JumpToContinuation`, `_UnwindNestedFrames`,
-`__CxxUnhandledExceptionFilter` (0x0066e680 / 0x00650544), `terminate`
-(0x0066c96a / 0x0064dcfa), `_except_handler3` (0x0066bc44 / 0x0064d2a4),
-`__global_unwind2`, `__local_unwind2` (0x0066871a / 0x00649dc2),
-`__NLG_Notify` and `__ArrayUnwind` (0x00668ae3 / 0x0064a2d7), with the
+`__CxxUnhandledExceptionFilter` (0x00650544), `terminate`
+(0x0064dcfa), `_except_handler3` (0x0064d2a4),
+`__global_unwind2`, `__local_unwind2` (0x00649dc2),
+`__NLG_Notify` and `__ArrayUnwind` (0x0064a2d7), with the
 validation helpers that call `IsBadReadPtr` and the like.
 
 ## The end: exit, atexit and runtime errors
 
-| Function | Steam | GOG |
-|---|---|---|
-| `_initterm` | 0x006689f0 | 0x0064a1e7 |
-| `__onexitinit`, `_onexit`, `atexit` | 0x00668ca0, 0x00668c10, 0x00668c8e | 0x0064a480, 0x0064a3f0, 0x0064a46e |
-| `exit`, `_exit`, `doexit` | 0x00668917, 0x00668928, 0x00668939 | 0x0064a10e, 0x0064a11f, 0x0064a130 |
-| `_lockexit` / `_unlockexit` | 0x006689de / 0x006689e7 | 0x0064a1d5 / 0x0064a1de |
-| `__endstdio` (`_fcloseall`), `_flushall` | 0x0066f2bc (0x00672f5f), 0x0066acbd | 0x00651180 (0x00654eaf), 0x0064c5ed |
-| `_amsg_exit`, `fast_error_exit` | 0x0066b1b1, 0x0066b1d6 | 0x0064caf8, 0x0064cb1d |
-| `_FF_MSGBANNER`, `_NMSG_WRITE`, `__crtMessageBoxA` | 0x0067135d, 0x00671396, 0x006736e8 | 0x0065355d, 0x00653596, 0x00655638 |
-| `abort`, `raise`, `siglookup` | 0x00672094, 0x006738be, 0x00673a40 | 0x00653f81, 0x0065573e, 0x006558c0 |
-| `_msize` ("The heap") | 0x0066daf5 | 0x0064f6f0 |
+| Function | Address |
+|---|---|
+| `_initterm` | 0x0064a1e7 |
+| `__onexitinit`, `_onexit`, `atexit` | 0x0064a480, 0x0064a3f0, 0x0064a46e |
+| `exit`, `_exit`, `doexit` | 0x0064a10e, 0x0064a11f, 0x0064a130 |
+| `_lockexit` / `_unlockexit` | 0x0064a1d5 / 0x0064a1de |
+| `__endstdio` (`_fcloseall`), `_flushall` | 0x00651180 (0x00654eaf), 0x0064c5ed |
+| `_amsg_exit`, `fast_error_exit` | 0x0064caf8, 0x0064cb1d |
+| `_FF_MSGBANNER`, `_NMSG_WRITE`, `__crtMessageBoxA` | 0x0065355d, 0x00653596, 0x00655638 |
+| `abort`, `raise`, `siglookup` | 0x00653f81, 0x0065573e, 0x006558c0 |
+| `_msize` ("The heap") | 0x0064f6f0 |
 
-| Global | Steam | GOG |
-|---|---|---|
-| `__onexitbegin`, `__onexitend` | 0x00cf3158, 0x00cf3154 | 0x00cd0b00, 0x00cd0afc |
-| `_C_Exit_Done`, `_C_Termination_Done`, `_exitflag` (a byte) | 0x00cf1a48, 0x00cf1a44, 0x00cf1a40 | 0x00ccf3e4, 0x00ccf3e0, 0x00ccf3dc |
-| `__xp_a..__xp_z`, `__xt_a..__xt_z` | 0x0069d3f4..0x0069d3fc, 0x0069d400..0x0069d408 | 0x006803e4..0x006803ec, 0x006803f0..0x006803f8 |
-| `__error_mode`, `_adbgmsg`, `_aexit_rtn` | 0x00cf1a54, 0x00cf1c28, 0x00756cb0 | 0x00ccf3f0, 0x00ccf5d0, 0x0073a940 |
-| `_NMSG_TEXT` (`rterrs`, 18 entries) | 0x007576e8 | 0x0073d388 |
-| MessageBoxA, GetActiveWindow, GetLastActivePopup as found | 0x00cf1d80, 0x00cf1d84, 0x00cf1d88 | 0x00ccf728, 0x00ccf72c, 0x00ccf730 |
-| SIGINT's, SIGBREAK's, SIGABRT's and SIGTERM's actions | 0x00cf1d8c, 0x00cf1d90, 0x00cf1d94, 0x00cf1d98 | 0x00ccf734, 0x00ccf738, 0x00ccf73c, 0x00ccf740 |
+| Global | Address |
+|---|---|
+| `__onexitbegin`, `__onexitend` | 0x00cd0b00, 0x00cd0afc |
+| `_C_Exit_Done`, `_C_Termination_Done`, `_exitflag` (a byte) | 0x00ccf3e4, 0x00ccf3e0, 0x00ccf3dc |
+| `__xp_a..__xp_z`, `__xt_a..__xt_z` | 0x006803e4..0x006803ec, 0x006803f0..0x006803f8 |
+| `__error_mode`, `_adbgmsg`, `_aexit_rtn` | 0x00ccf3f0, 0x00ccf5d0, 0x0073a940 |
+| `_NMSG_TEXT` (`rterrs`, 18 entries) | 0x0073d388 |
+| MessageBoxA, GetActiveWindow, GetLastActivePopup as found | 0x00ccf728, 0x00ccf72c, 0x00ccf730 |
+| SIGINT's, SIGBREAK's, SIGABRT's and SIGTERM's actions | 0x00ccf734, 0x00ccf738, 0x00ccf73c, 0x00ccf740 |
 
 The C initialisers (`__xi`) are `__onexitinit`, `__inittime`,
 `__initstdio`, `__initmbctable` and one that installs the C++ runtime's
@@ -1055,7 +994,7 @@ GUI program and nothing sets the mode, so its runtime errors come in a box.
 
 `_NMSG_WRITE` looks the number up in `_NMSG_TEXT`, 18 entries of {number,
 text}; a number that is not there reads the dword after the table as the
-number of a nineteenth (GOG's `_timezone`). On stderr it writes the text
+number of a nineteenth (`_timezone`). On stderr it writes the text
 with WriteFile, and the count written goes to its own argument's slot. In a
 box, but never for `_RT_CRNL`, the message is "Runtime Error!\n\nProgram:
 ", the program's path (GetModuleFileNameA, or "<program name unknown>"),
@@ -1086,26 +1025,26 @@ pointers cleared around the call, and for SIGFPE with the FPE code set to
 
 ## Code pages, national language support and the environment
 
-| Function | Steam | GOG |
-|---|---|---|
-| `__initmbctable` (in `__xi`) / `_setmbcp` | 0x006736cc / 0x006732f4 | 0x0065561c / 0x00655244 |
-| `getSystemCP` / `CPtoLCID` | 0x006734a1 / 0x006734eb | 0x006553f1 / 0x0065543b |
-| `setSBCS` / `setSBUpLow` | 0x0067351e / 0x00673547 | 0x0065546e / 0x00655497 |
-| `_ismbblead` / `_ismbbtype` | 0x006732b2 / 0x006732c3 | 0x00655202 / 0x00655213 |
-| `__crtLCMapStringA`, `__crtGetStringTypeA`, `__crtCompareStringA` | 0x0066e45c, 0x00671939, 0x00674380 | 0x00650100, 0x006536e9, 0x00656200 |
-| `strncnt` | 0x006745fd | 0x00650324 |
-| `_mbsnbicoll` / `_mbschr` | 0x00674272 / 0x0067486e | 0x006560f2 / 0x006566c3 |
-| `__wtomb_environ` / `__crtsetenv` | 0x006742b1 / 0x00674628 | 0x00656131 / 0x0065647d |
-| `findenv` / `copy_environ` / `_strdup` | 0x006747af / 0x00674807 / 0x00674905 | 0x00656604 / 0x0065665c / 0x0065675a |
+| Function | Address |
+|---|---|
+| `__initmbctable` (in `__xi`) / `_setmbcp` | 0x0065561c / 0x00655244 |
+| `getSystemCP` / `CPtoLCID` | 0x006553f1 / 0x0065543b |
+| `setSBCS` / `setSBUpLow` | 0x0065546e / 0x00655497 |
+| `_ismbblead` / `_ismbbtype` | 0x00655202 / 0x00655213 |
+| `__crtLCMapStringA`, `__crtGetStringTypeA`, `__crtCompareStringA` | 0x00650100, 0x006536e9, 0x00656200 |
+| `strncnt` | 0x00650324 |
+| `_mbsnbicoll` / `_mbschr` | 0x006560f2 / 0x006566c3 |
+| `__wtomb_environ` / `__crtsetenv` | 0x00656131 / 0x0065647d |
+| `findenv` / `copy_environ` / `_strdup` | 0x00656604 / 0x0065665c / 0x0065675a |
 
-| Global | Steam | GOG |
-|---|---|---|
-| `__mbcodepage` / `__ismbcodepage` / `__mblcid` | 0x00cf1dc4 / 0x00cf1ddc / 0x00cf1fe4 | 0x00ccf76c / 0x00ccf77c / 0x00ccf984 |
-| `__mbulinfo[3]` / `_mbcasemap[256]` / `_mbctype[257]` | 0x00cf1dd0 / 0x00cf1de0 / 0x00cf1ee0 | 0x00ccf770 / 0x00ccf780 / 0x00ccf880 |
-| `fSystemSet` / `__mbctype_initialized` | 0x00cf1d7c / 0x00cf3150 | 0x00ccf724 / 0x00cd0af8 |
-| `__rgctypeflag[4]` / `__rgcpinfo[5]` | 0x00757910 / 0x00757918 | 0x0073d570 / 0x0073d578 |
-| which API works: LCMapString's, GetStringType's, CompareString's | 0x00cf1b0c, 0x00cf1c2c, 0x00cf1dbc | 0x00ccf4b4, 0x00ccf5d4, 0x00ccf764 |
-| `_environ` / `__initenv` / `_wenviron` | 0x00cf1a28 / 0x00cf1a2c / 0x00cf1a30 | 0x00ccf3c4 / 0x00ccf3c8 / 0x00ccf3cc |
+| Global | Address |
+|---|---|
+| `__mbcodepage` / `__ismbcodepage` / `__mblcid` | 0x00ccf76c / 0x00ccf77c / 0x00ccf984 |
+| `__mbulinfo[3]` / `_mbcasemap[256]` / `_mbctype[257]` | 0x00ccf770 / 0x00ccf780 / 0x00ccf880 |
+| `fSystemSet` / `__mbctype_initialized` | 0x00ccf724 / 0x00cd0af8 |
+| `__rgctypeflag[4]` / `__rgcpinfo[5]` | 0x0073d570 / 0x0073d578 |
+| which API works: LCMapString's, GetStringType's, CompareString's | 0x00ccf4b4, 0x00ccf5d4, 0x00ccf764 |
+| `_environ` / `__initenv` / `_wenviron` | 0x00ccf3c4 / 0x00ccf3c8 / 0x00ccf3cc |
 
 All of them run at startup or inside other functions of the runtime; none
 is called from game code.
@@ -1208,44 +1147,39 @@ wide `main` has, and nothing calls `_putenv`.
 `operator new`, `operator delete`, `malloc`, `calloc`, `realloc`, `free`,
 `_msize` and what they share (`civ3/crt/heap.cpp`, issue #38). Everything
 the game allocates comes from here: `operator new` and `operator delete`
-have 584 and 941 direct call sites in Steam's code, `free` 339 and `malloc`
-95. Unlike the rest of the runtime, the releases' heaps differ: Steam's is
-MSVC 6's first, with one small-block heap; GOG's a later build's, which
-chooses among three heaps at startup.
+have 577 and about 950 direct call sites, `free` 430 and `malloc` 160. The
+heap is a later MSVC 6 build's: it chooses among three heaps at
+startup.
 
-| Function | Steam | GOG |
-|---|---|---|
-| `operator delete` (`free(p)`) / `operator new` (`_nh_malloc(size, 1)`) | 0x006683d6 / 0x006683e1 | 0x00649a80 / 0x00649a8b |
-| `malloc` (`_nh_malloc(size, _newmode)`) / `_nh_malloc` | 0x0066885e / 0x00668870 | 0x00649fa7 / 0x00649fb9 |
-| `_heap_alloc` / `_callnewh` | 0x0066889c / 0x0066dada | 0x00649fe5 / 0x0064f6d5 |
-| `free`, `realloc`, `calloc`, `_msize` | 0x00668816, 0x00669e0b, 0x006718ac, 0x0066daf5 | 0x00649ebe, 0x0064b4fa, 0x00653832, 0x0064f6f0 |
-| `_heap_init` | 0x0066cec0 | 0x0064e3c5 |
-| `__sbh_heap_init` | 0x0066cf9b (no arguments) | 0x0064e422 (the threshold) |
-| `__sbh_find_block`, `__sbh_free_block`, `__sbh_alloc_block` | 0x0066cfd9, 0x0066d004, 0x0066d32f | 0x0064e46a, 0x0064e495, 0x0064e7be |
-| `__sbh_alloc_new_region`, `__sbh_alloc_new_group`, `__sbh_resize_block` | 0x0066d638, 0x0066d6e9, 0x0066d7e4 | GOG's, which never run (`realloc` calls its resize at 0x0064ec73) |
-| `__heap_select`, `_GetLinkerVersion` | none | 0x0064e27d, 0x0064e250 |
-| MSVC 5's small-block heap (`__old_sbh_*`) | none | 0x0064ef69 (its set-up) to 0x0064f635 |
+| Function | Address |
+|---|---|
+| `operator delete` (`free(p)`) / `operator new` (`_nh_malloc(size, 1)`) | 0x00649a80 / 0x00649a8b |
+| `malloc` (`_nh_malloc(size, _newmode)`) / `_nh_malloc` | 0x00649fa7 / 0x00649fb9 |
+| `_heap_alloc` / `_callnewh` | 0x00649fe5 / 0x0064f6d5 |
+| `free`, `realloc`, `calloc`, `_msize` | 0x00649ebe, 0x0064b4fa, 0x00653832, 0x0064f6f0 |
+| `_heap_init` | 0x0064e3c5 |
+| `__sbh_heap_init` | 0x0064e422 (the threshold) |
+| `__sbh_find_block`, `__sbh_free_block`, `__sbh_alloc_block` | 0x0064e46a, 0x0064e495, 0x0064e7be |
+| `__sbh_alloc_new_region`, `__sbh_alloc_new_group`, `__sbh_resize_block` | never run (`realloc` calls the resize at 0x0064ec73) |
+| `__heap_select`, `_GetLinkerVersion` | 0x0064e27d, 0x0064e250 |
+| MSVC 5's small-block heap (`__old_sbh_*`) | 0x0064ef69 (its set-up) to 0x0064f635 |
 
-| Global | Steam | GOG |
-|---|---|---|
-| `_crtheap` (HeapCreate's), `_newmode`, `_pnhHeap` (the new handler) | 0x00cf3144, 0x00cf1ad8, 0x00cf1adc | 0x00cd0ae8, 0x00ccf480, 0x00ccf484 |
-| `__sbh_threshold` (0x3f8) | 0x00757014 | 0x00cd0ae4 (set by `__sbh_heap_init`) |
-| `__sbh_pHeaderList`, `__sbh_cntHeaderList`, `__sbh_sizeHeaderList` | 0x00cf3140, 0x00cf313c, 0x00cf312c | 0x00cd0ae0, 0x00cd0adc, 0x00cd0acc |
-| `__sbh_pHeaderScan`, `__sbh_pHeaderDefer`, `__sbh_indGroupDefer` | 0x00cf3134, 0x00cf3138, 0x00cf3130 | 0x00cd0ad4, 0x00cd0ad8, not read here |
-| `__active_heap` | none | 0x00cd0aec |
-| The scope tables of `free`, `_heap_alloc`, `realloc`, `_msize` and `calloc` (2 entries each) | none | 0x00672d08, 0x00672d20, 0x00672db0, 0x00672ee0, 0x00673330 |
+| Global | Address |
+|---|---|
+| `_crtheap` (HeapCreate's), `_newmode`, `_pnhHeap` (the new handler) | 0x00cd0ae8, 0x00ccf480, 0x00ccf484 |
+| `__sbh_threshold` (0x3f8) | 0x00cd0ae4 (set by `__sbh_heap_init`) |
+| `__sbh_pHeaderList`, `__sbh_cntHeaderList`, `__sbh_sizeHeaderList` | 0x00cd0ae0, 0x00cd0adc, 0x00cd0acc |
+| `__sbh_pHeaderScan`, `__sbh_pHeaderDefer`, `__sbh_indGroupDefer` | 0x00cd0ad4, 0x00cd0ad8, not read here |
+| `__active_heap` | 0x00cd0aec |
+| The scope tables of `free`, `_heap_alloc`, `realloc`, `_msize` and `calloc` (2 entries each) | 0x00672d08, 0x00672d20, 0x00672db0, 0x00672ee0, 0x00673330 |
 
-The issue's pairings are right: GOG's `realloc` (0x0064b4fa), `calloc`
-(0x00653832), `_heap_alloc` (0x00649fe5) and `_msize` (0x0064f6f0) are
-the functions their callers and their code say. `recomp.match` pairs Steam's
-`__sbh_heap_init` with GOG's 0x0064ef69, which is MSVC 5's heap's set-up;
-GOG's own is 0x0064e422. Of the issue's range for MSVC 5's heap,
-0x0064f636 on are `_mtinitlocks`, `_lock`, `_unlock`, `_callnewh` and
-`_msize`, and 0x00653954 is the `__finally` of `calloc`'s second `__try`.
+Past MSVC 5's heap, 0x0064f636 on are `_mtinitlocks`, `_lock`, `_unlock`,
+`_callnewh` and `_msize`, and 0x00653954 is the `__finally` of `calloc`'s
+second `__try`.
 
-### The heap GOG chooses
+### The heap it chooses
 
-GOG's `_heap_init(mtflag)` creates the process heap, then stores
+`_heap_init(mtflag)` creates the process heap, then stores
 `__heap_select`'s answer in `__active_heap`: 3 sets up MSVC 6's small-block
 heap (`__sbh_heap_init(0x3f8)`), 2 MSVC 5's, and anything else (1) uses the
 process heap alone. `__heap_select` asks GetVersionExA first and answers 1
@@ -1253,86 +1187,29 @@ for Windows NT 5 or later (platform 2, major version 5 or more); only
 otherwise does it read `__MSVCRT_HEAP_SELECT` (`__GLOBAL_HEAP_SELECTED` or
 the program's path, then a number after a comma, with `strtol`) and at last
 the linker version (`_GetLinkerVersion`: 3 from 6 on, else 2). The HLE's
-GetVersionExA reports Windows XP (5.1, NT), so under the HLE GOG's runtime
+GetVersionExA reports Windows XP (5.1, NT), so under the HLE the runtime
 always takes the process heap: `free` is HeapFree's, `_heap_alloc`
 HeapAlloc's of the size rounded up to 16 (1 for 0), `realloc` HeapReAlloc's,
 `calloc` HeapAlloc's with HEAP_ZERO_MEMORY and `_msize` HeapSize's. Their
 small-block heaps' paths, under `__try` blocks that the process heap's
 path does not enter, never run, nor do the small-block heaps' functions,
-which nothing else reaches. The hand-written GOG functions keep the
+which nothing else reaches. The hand-written functions keep the
 process heap's paths alone, with the `_except_handler3` registration each
 links into fs:[0]. `_heap_init` traps if
 `__heap_select` ever answers otherwise. `__heap_select` stays recompiled.
 
-### Steam's small-block heap
-
-MSVC 6's `sbheap.c` (`civ3/include/civ3/crt/heap.h`): blocks of up to
-`__sbh_threshold` bytes (0x3f8; nothing changes it) come from it, larger
-ones and those it cannot give from the process heap, rounded up to 16 (1
-for 0). A block has a dword header with its size (the size asked for, a
-header and a trailer, rounded up to 16) plus 1 while it is in use, which its
-last dword repeats; a free block links into a free list.
-
-- A region is 1 MiB of address space (VirtualAlloc, MEM_RESERVE), 32 groups
-  of 32 KiB, committed one at a time. Its header (0x14 bytes, in the array
-  at `__sbh_pHeaderList`, which grows by 16 headers with HeapReAlloc) has a
-  bit for each free-list size that some group of it has a free block of
-  (`entry_hi`/`entry_lo`, size class 0 in bit 31 of the first, 63 in bit 0
-  of the second), a bit for each uncommitted group, the address space and
-  the region's bookkeeping (0x41c4 bytes, HeapAlloc'd zeroed): the group to
-  allocate from first, a byte count for each size of the groups that have
-  it, and each group's bits and 64 free lists. Size class i holds blocks of
-  16 * (i + 1) bytes, the last 0x400 and more. A list's head is taken for an
-  entry 4 bytes before it, so that the lists are rings through their heads.
-- A group, when committed, gets 8 free blocks of 0xff0 bytes in the last
-  list, one a page from 0xc into it, between dwords of -1 at 8 and 0xffc
-  that look like the ends of blocks in use, so that no block merges across
-  pages.
-- `__sbh_alloc_block(size)` takes the size with the header and the trailer
-  up to 16 bytes,
-  and looks for a region with a list large enough from `__sbh_pHeaderScan`
-  to the end and then from the start, then for one with an uncommitted
-  group, in the same order, and commits it (`__sbh_alloc_new_group`), or
-  reserves a new region (`__sbh_alloc_new_region`); 0 if that fails. In the
-  region it takes the group it used last if that has a list large enough,
-  else the first that does, and the first block of the smallest such list.
-  The block is that block's end: what is left of it stays free, in the
-  list of its new size.
-- `__sbh_free_block(header, block)` merges the block with the free blocks
-  before and after it into the list of the merged size. A group that has
-  no block in use any more is decommitted only when the next one empties
-  (`__sbh_pHeaderDefer` and `__sbh_indGroupDefer` remember it, and an
-  allocation from it forgets it), and a region whose groups are then all
-  decommitted is released and its header taken out of the array
-  (`memmove`).
-- `__sbh_resize_block` grows a block into the free block after it, or
-  shrinks it, freeing the rest; `realloc` does that for a small-block block
-  and a size up to the threshold, else moves the block to a new one from
-  `__sbh_alloc_block` or HeapAlloc (copying what the old one holds, its
-  size less the in-use bit, at most the new size) and frees it, and takes
-  any other block to HeapReAlloc. `_msize` of a small-block block is its
-  size less 9 (the header, the trailer and the in-use bit), up to 15 bytes
-  more than was
-  asked; `calloc` clears a small-block block with `memset`.
-
-Steam's `free`, `_heap_alloc`, `realloc`, `calloc` and `_msize` take the
-heap's lock (`_HEAP_LOCK`, 9) around the small-block heap. A failed
-allocation retries through `_callnewh` while the new handler (`_pnhHeap`)
-returns nonzero: `_nh_malloc`'s for `operator new` always and for `malloc`
-when `_newmode` is set, and `realloc`'s and `calloc`'s own loops when
-`_newmode` is set; nothing in the game sets either. `_nh_malloc` fails sizes
-above 0xFFFFFFE0 at once; `realloc` and `calloc` give them to the new
+A failed allocation retries through `_callnewh` while the new handler
+(`_pnhHeap`) returns nonzero: `_nh_malloc`'s for `operator new` always and
+for `malloc` when `_newmode` is set, and `realloc`'s and `calloc`'s own loops
+when `_newmode` is set; nothing in the game sets either. `_nh_malloc` fails
+sizes above 0xFFFFFFE0 at once; `realloc` and `calloc` give them to the new
 handler too.
 
 ### Frames and registers
 
-The hand-written functions are `readable`: they keep none of the
-originals' frames (`tools/recomp/data/kept.json`), but they write the
-argument slots that the originals use as variables, which are their
-callers' memory: the header that `__sbh_alloc_block` keeps in its size's
-slot, and `__sbh_free_block`'s block's slot, which holds the list of a free
-block it merges with and in its top byte the region's old count of groups
-with the merged block's list. Of ecx and edx later code reads nothing.
+The hand-written functions keep none of the originals' frames
+(`tools/recomp/data/kept.json`), and of ecx and edx later code reads
+nothing.
 
 ## Formatted output and input
 
@@ -1340,60 +1217,59 @@ The printf and scanf families, the conversions of doubles to text and back
 that they reach, the 12-byte arithmetic those are made of and the wide
 character conversions, issue #36: MSVC 6's `output.c`, `input.c`,
 `cvt.c`, `fltout.c`, `intrncvt.c`, `strgtold.c`, `mantold.c`, `tenpow.c`,
-`x10fout.c`, `wctomb.c` and `mbtowc.c`. The code is the same in both
-releases (`recomp.match` pairs every function "same", but `_output`, below).
+`x10fout.c`, `wctomb.c` and `mbtowc.c`.
 
-| Function | Steam | GOG |
-|---|---|---|
-| `sprintf`, `vsprintf`, `_vsnprintf` | 0x00668d51, 0x0066ad6a, 0x0066a712 | 0x0064a531, 0x0064c69a, 0x0064c042 |
-| `fprintf`, `printf` | 0x006698fc, 0x00669cb3 | 0x0064b0dc, 0x0064b8b3 |
-| `_output` | 0x0066dc52 | 0x0064f8f6 |
-| `write_char`, `write_multi_char`, `write_string` | 0x0066e393, 0x0066e3c8, 0x0066e3f9 | 0x00650037, 0x0065006c, 0x0065009d |
-| `get_int_arg`, `get_int64_arg`, `get_short_arg` | 0x0066e431, 0x0066e43e, 0x0066e44e | 0x006500d5, 0x006500e2, 0x006500f2 |
-| `sscanf`, `fscanf`, `_input` | 0x006695fc, 0x0066a5ab, 0x0066e763 | 0x0064addc, 0x0064bedb, 0x00650627 |
-| `_hextodec`, `_inc`, `_un_inc`, `_whiteout` | 0x0066f188, 0x0066f1bf, 0x0066f1d9, 0x0066f1f0 | 0x0065104c, 0x00651083, 0x0065109d, 0x006510b4 |
-| `_cfltcvt_init`, `_fptrap` | 0x006687de, 0x00672786 | 0x00649e86, 0x006546d8 |
-| `_cfltcvt`, `_cftoe`, `_cftof`, `_cftog` | 0x0066ce4a, 0x0066cb98, 0x0066ccbb, 0x0066cdb7 | 0x0064e1da, 0x0064df28, 0x0064e04b, 0x0064e147 |
-| `_cftoe2`, `_cftof2`, `_shift`, `_fptostr` | 0x0066cbf9, 0x0066cd10, 0x0066ce9b, 0x006725fd | 0x0064df89, 0x0064e0a0, 0x0064e22b, 0x006544ea |
-| `_forcdecpt`, `_cropzeros`, `_positive`, `_fassign` | 0x0066ca9a, 0x0066caf4, 0x0066cb42, 0x0066cb5a | 0x0064de2a, 0x0064de84, 0x0064ded2, 0x0064deea |
-| `_fltout2`, `__dtold`, `$I10_OUTPUT` | 0x00672674, 0x006726d0, 0x00673c1e | 0x00654561, 0x006545bd, 0x00655a9e |
-| `atof`, `_fltin2`, `__strgtold12` | 0x006695a5, 0x0066e6e4, 0x006728fa | 0x0064ad85, 0x006505a8, 0x0065484a |
-| `_atodbl`, `_atoflt`, `_ld12tod`, `_ld12tof`, `_ld12cvt` | 0x006725a3, 0x006725d0, 0x00672577, 0x0067258d, 0x0067240b | 0x00654490, 0x006544bd, 0x00654464, 0x0065447a, 0x006542f8 |
-| `_ZeroTail`, `_IncMan`, `_RoundMan`, `_CopyMan` | 0x00672211, 0x0067225a, 0x006722b0, 0x0067233c | 0x006540fe, 0x00654147, 0x0065419d, 0x00654229 |
-| `_FillZeroMan`, `_IsZeroMan`, `_ShrMan` | 0x00672357, 0x00672363, 0x0067237e | 0x00654244, 0x00654250, 0x0065426b |
-| `__addl`, `___add_12`, `___shl_12`, `___shr_12` | 0x00673a7d, 0x00673a9e, 0x00673afc, 0x00673b2a | 0x006558fd, 0x0065591e, 0x0065597c, 0x006559aa |
-| `___mtold12`, `___ld12mul`, `___multtenpow12` | 0x00673b57, 0x00673eb1, 0x006740d1 | 0x006559d7, 0x00655d31, 0x00655f51 |
-| `wctomb` / `_wctomb_lk`, `mbtowc` / `_mbtowc_lk` | 0x006727fc / 0x00672855, 0x00672dcb / 0x00672e28 | 0x0065474e / 0x006547a7, 0x00654d1b / 0x00654d78 |
+| Function | Address |
+|---|---|
+| `sprintf`, `vsprintf`, `_vsnprintf` | 0x0064a531, 0x0064c69a, 0x0064c042 |
+| `fprintf`, `printf` | 0x0064b0dc, 0x0064b8b3 |
+| `_output` | 0x0064f8f6 |
+| `write_char`, `write_multi_char`, `write_string` | 0x00650037, 0x0065006c, 0x0065009d |
+| `get_int_arg`, `get_int64_arg`, `get_short_arg` | 0x006500d5, 0x006500e2, 0x006500f2 |
+| `sscanf`, `fscanf`, `_input` | 0x0064addc, 0x0064bedb, 0x00650627 |
+| `_hextodec`, `_inc`, `_un_inc`, `_whiteout` | 0x0065104c, 0x00651083, 0x0065109d, 0x006510b4 |
+| `_cfltcvt_init`, `_fptrap` | 0x00649e86, 0x006546d8 |
+| `_cfltcvt`, `_cftoe`, `_cftof`, `_cftog` | 0x0064e1da, 0x0064df28, 0x0064e04b, 0x0064e147 |
+| `_cftoe2`, `_cftof2`, `_shift`, `_fptostr` | 0x0064df89, 0x0064e0a0, 0x0064e22b, 0x006544ea |
+| `_forcdecpt`, `_cropzeros`, `_positive`, `_fassign` | 0x0064de2a, 0x0064de84, 0x0064ded2, 0x0064deea |
+| `_fltout2`, `__dtold`, `$I10_OUTPUT` | 0x00654561, 0x006545bd, 0x00655a9e |
+| `atof`, `_fltin2`, `__strgtold12` | 0x0064ad85, 0x006505a8, 0x0065484a |
+| `_atodbl`, `_atoflt`, `_ld12tod`, `_ld12tof`, `_ld12cvt` | 0x00654490, 0x006544bd, 0x00654464, 0x0065447a, 0x006542f8 |
+| `_ZeroTail`, `_IncMan`, `_RoundMan`, `_CopyMan` | 0x006540fe, 0x00654147, 0x0065419d, 0x00654229 |
+| `_FillZeroMan`, `_IsZeroMan`, `_ShrMan` | 0x00654244, 0x00654250, 0x0065426b |
+| `__addl`, `___add_12`, `___shl_12`, `___shr_12` | 0x006558fd, 0x0065591e, 0x0065597c, 0x006559aa |
+| `___mtold12`, `___ld12mul`, `___multtenpow12` | 0x006559d7, 0x00655d31, 0x00655f51 |
+| `wctomb` / `_wctomb_lk`, `mbtowc` / `_mbtowc_lk` | 0x0065474e / 0x006547a7, 0x00654d1b / 0x00654d78 |
 
-| Global | Steam | GOG |
-|---|---|---|
-| `_cfltcvt_tab` (6 entries) | 0x00756f38 | 0x0073ab98 |
-| `__decimal_point` ("."), `__mb_cur_max` (1) | 0x00756f10, 0x00756f0c | 0x0073ab60, 0x0073ab5c |
-| `__lookuptable` (printf's classes and states, ' ' to 'x') | 0x00690430 | 0x00672ef8 |
-| `__nullstring`, `__wnullstring` ("(null)", L"(null)") | 0x00757018, 0x0075701c | 0x0073cca0, 0x0073cca4 |
-| scanf's `cbrackset` ("]") and `sbrackset` (" \t-\r]") | 0x00757134, 0x0075712c | 0x0073cdc8, 0x0073cdc0 |
-| `_pow10pos`, `_pow10neg` (29 `_LDBL12`s each) | 0x00757b00, 0x00757c60 | 0x0073d760, 0x0073d8c0 |
-| `_IeeeDbl`, `_IeeeFlt` | 0x00757868, 0x00757880 | 0x0073d4d0, 0x0073d4e8 |
-| "1#QNAN", "1#INF", "1#IND", "1#SNAN", "e+000" | 0x00690934, 0x0069093c, 0x00690944, 0x0069094c, 0x00690428 | 0x006733c8, 0x006733d0, 0x006733d8, 0x006733e0, 0x00672ea8 |
-| `__setlc_active`, `__unguarded_readlc_active` | 0x00cf3124, 0x00cf3128 | 0x00cd0ac4, 0x00cd0ac8 |
+| Global | Address |
+|---|---|
+| `_cfltcvt_tab` (6 entries) | 0x0073ab98 |
+| `__decimal_point` ("."), `__mb_cur_max` (1) | 0x0073ab60, 0x0073ab5c |
+| `__lookuptable` (printf's classes and states, ' ' to 'x') | 0x00672ef8 |
+| `__nullstring`, `__wnullstring` ("(null)", L"(null)") | 0x0073cca0, 0x0073cca4 |
+| scanf's `cbrackset` ("]") and `sbrackset` (" \t-\r]") | 0x0073cdc8, 0x0073cdc0 |
+| `_pow10pos`, `_pow10neg` (29 `_LDBL12`s each) | 0x0073d760, 0x0073d8c0 |
+| `_IeeeDbl`, `_IeeeFlt` | 0x0073d4d0, 0x0073d4e8 |
+| "1#QNAN", "1#INF", "1#IND", "1#SNAN", "e+000" | 0x006733c8, 0x006733d0, 0x006733d8, 0x006733e0, 0x00672ea8 |
+| `__setlc_active`, `__unguarded_readlc_active` | 0x00cd0ac4, 0x00cd0ac8 |
 
 ### What the game formats
 
 The format strings the game passes, from the literals its calls push (the
 printf functions' and the game's own wrappers of `vsprintf` and
-`_vsnprintf`: the text of a message, a debug log, GOG's GameSpy chat) and
+`_vsnprintf`: the text of a message, a debug log, GameSpy's chat) and
 the labels of its text files that it formats with:
 
-- `sprintf` has 112 direct calls in Steam's code, the wrappers 79 more.
+- `sprintf` has 150 direct calls, the wrappers more.
   Nearly all format `%d` (156 of the conversions) and `%s` (155), with
-  `%c`, `%02d`, `%03d` (GOG), `%x` and `%02x` (GOG), `%lu`, `%ld`,
-  `%08lx`, `%I64u` (the Steam lobby's id), `%%` and `%5.1f`, the only
+  `%c`, `%02d`, `%03d`, `%x`, `%02x`, `%lu`, `%ld`, `%08lx`, `%%` and
+  `%5.1f`, the only
   floating point (the score's graph). `labels.txt` holds formats with
   `%s` and `%d`, and texts with a lone `%` before a space or a letter
   ("30-50% of surface", "% of world population:"), which the game only
   prints.
-- `sscanf` has three calls in Steam (" = %d" and "%d\n" twice) and five in
-  GOG (with "%x" twice and "HTTP/%d.%d %d %n", GameSpy's), `fscanf` one
+- `sscanf` has six calls (" = %d", "%d\n" twice, and GameSpy's "%x" twice
+  and "HTTP/%d.%d %d %n"), `fscanf` one
   ("%s %d %d %d %d %d\n"), `atof` one, `printf` two and `fprintf` two
   (debug output, of "%s %d %d %d %d %d\n" and a copy of a `sprintf`'s
   text).
@@ -1463,17 +1339,6 @@ fills it exactly, both without a terminator.
 engine reads the arguments from the guest's va_list, a double as two
 dwords copied through ecx and eax (not the x87: a signalling NaN keeps its
 bits until `_cftoe` and the others load it).
-
-#### The releases' `_output`
-
-`recomp.match` pairs `_output` "changed" with 99.8% of its instructions
-aligned. Its code is the same in both releases: every instruction and every
-jump and switch-table target lies at the same offset, and the tables it
-reads hold the same bytes. The difference `recomp.match` sees is the operand
-of `mov al, [eax+table-0x20]`, the character class lookup indexed from
-' ': the address 0x20 before `__lookuptable` falls inside a string,
-"rePresent" (of IsProcessorFeaturePresent) in Steam's and "LECT" in GOG's,
-which its normalisation compares as text. No result depends on it.
 
 ### scanf
 

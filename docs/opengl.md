@@ -14,36 +14,36 @@ FreeType and written straight into the DIB.
 ## What the game does
 
 Every GL and WGL call in the game is in its line object at exe
-0x0064e220..0x0064e6c0 (`docs/re/exe-os.md` §6). Each import has one to three
+0x0062b1a0..0x0062b5f0 (`docs/re/exe-os.md` §6). Each import has one to three
 call sites there, and jgl.dll and sound.dll make no GL calls.
 
-- `FUN_0064e130` (constructor): `GetVersionExA`; sets the flag at `this+4`
+- `FUN_0062b110` (constructor): `GetVersionExA`; sets the flag at `this+4`
   when `dwMajorVersion >= 5`. Our `GetVersionExA` reports XP 5.1, so the flag is set.
-- `FUN_0064e220(surface)` (init): takes the surface's memory DC (surface
+- `FUN_0062b1a0(surface)` (init): takes the surface's memory DC (surface
   vtbl+0x28). The first time for each surface (a flag at +0x28 of the exe's own
   surface object, not the jgl surface):
   `ChoosePixelFormat` with `PFD_DRAW_TO_BITMAP | PFD_SUPPORT_OPENGL`, RGBA,
   16 colour bits, then `SetPixelFormat`. Then `wglCreateContext`,
-  `wglMakeCurrent`, the state below (`FUN_0064e4a0`) and the projection:
-  - flag set (2000/XP): `glOrtho(0, w, 0, h, -1, 1)` (falls through at 0x0064e3a5);
-  - flag clear (9x): `glOrtho(0, w, h, 0, -1, 1)` (the branch at 0x0064e3ed).
+  `wglMakeCurrent`, the state below (`FUN_0062b400`) and the projection:
+  - flag set (2000/XP): `glOrtho(0, w, 0, h, -1, 1)` (falls through at 0x0062b305);
+  - flag clear (9x): `glOrtho(0, w, h, 0, -1, 1)` (the branch at 0x0062b357).
 
   `w` and `h` come from surface vtbl+0xd8/+0xdc. The six doubles are pushed
   stdcall as 48 bytes, `left` lowest. Then `glMatrixMode(GL_MODELVIEW)` and
   `glLoadIdentity`. If a context already exists, it is first released with
-  `wglMakeCurrent(0, 0)` and deleted (`FUN_0064e450`). The return value is
+  `wglMakeCurrent(0, 0)` and deleted (`FUN_0062b3d0`). The return value is
   ignored by every caller.
-- `FUN_0064e4a0`: `glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_FASTEST)`,
+- `FUN_0062b400`: `glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_FASTEST)`,
   `glEnable(GL_LINE_SMOOTH)`, `glHint(GL_LINE_SMOOTH_HINT, GL_NICEST)`,
   `glEnable(GL_BLEND)`, `glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)`.
   Nothing disables smoothing or blending, so every line is antialiased and blended.
-- `FUN_0064e510(x1, y1, x2, y2)`: `glBegin(GL_LINES)`, two `glVertex2i`,
+- `FUN_0062b450(x1, y1, x2, y2)`: `glBegin(GL_LINES)`, two `glVertex2i`,
   `glEnd`, `glFlush`. This is the only primitive the game draws.
-- `FUN_0064e560(color16)` / `FUN_0064e600(alpha)`: `glColor4f` with each RGB555
+- `FUN_0062b490(color16)` / `FUN_0062b570(alpha)`: `glColor4f` with each RGB555
   component as `(c5 << 3) / 255.0` (so 31 is 0.973, not 1.0) and alpha
   0x80, 0xc0 or 0xff divided by 255. Never called between `glBegin` and `glEnd`.
-- `FUN_0064e660(w)`: `glLineWidth`. All 34 call sites push a constant: 1, 2, 3, 4 or 6.
-- `FUN_0064e690` / `FUN_0064e6c0`: `glEnable(GL_LINE_STIPPLE)` followed by
+- `FUN_0062b5b0(w)`: `glLineWidth`. All 34 call sites push a constant: 1, 2, 3, 4 or 6.
+- `FUN_0062b5d0` / `FUN_0062b5f0`: `glEnable(GL_LINE_STIPPLE)` followed by
   `glLineStipple(5, 0xAAAA)` (5 pixels off, 5 on, starting off), and
   `glDisable(GL_LINE_STIPPLE)`.
 
@@ -51,14 +51,14 @@ Observed users (with `CIV3R_LOG=trace`, every line is logged as `gl line ...`):
 
 | Screen | Lines |
 |---|---|
-| Main map | The outline of each city's name label: black, alpha 1, width 1. Call site 0x004e6b8b loops over the 4 corners from the tables at 0x0068d600/0x0068d610. The GoTo path is *not* drawn with GL (it renders the same with GL stubbed out). |
+| Main map | The outline of each city's name label: black, alpha 1, width 1. Call site 0x004de1a9 loops over the 4 corners from the tables at 0x0067055c/0x0067056c. The GoTo path is *not* drawn with GL (it renders the same with GL stubbed out). |
 | Foreign Advisor (F4) | Relation lines between leaders, and the treaty legend, with the stippled "With" military-alliance line: width 3, plus width-1 end ticks in the legend, alpha 0.5. |
 | Wonders (F7) | Dark frames around the wonder pictures. |
 | Cultural Advisor (F5) | Cyan crosshair on the mini-map (alpha 0xc0). |
 | Top 5 Cities (F11) | City label outlines, as on the map. |
 
 The Histograph (F8, Score/Power/Culture) uses no GL. The replay screen
-(0x0059a4b8) was not reached in testing.
+(0x0058d089) was not reached in testing.
 
 ## Design
 

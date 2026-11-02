@@ -4,7 +4,7 @@ The C runtime's heap keeps every block where the original puts it, with its
 algorithms and bookkeeping in guest memory (`civ3/crt/heap.cpp`), because the
 game may read what a reused block still holds. This finds those reads in the
 code that runs: the heap audit (`docs/ARCHITECTURE.md`, "Testing aids") over
-the stack audit's sessions, both releases, and the heap poison, which gives
+the stack audit's sessions, and the heap poison, which gives
 the unset bytes other values and shows what that changes. Its outcome decides
 what a heap with another layout has to keep (#103): it is the stack audit's
 question (`docs/re/stack.md`) asked of the heap.
@@ -26,7 +26,7 @@ runtime, whose heap fills new blocks with 0xCD and freed ones with 0xDD
 they are. The engine's arena (`docs/re/engine.md`) hands out pieces of a
 block of the heap, and is followed as that block. The exe's only call of an
 allocator past the C runtime's heap is a GlobalAlloc for the clipboard
-(Steam 0x00649350).
+(0x00624b50).
 
 ## The audit
 
@@ -59,8 +59,8 @@ count. `tools/tests/stack-audit.sh` writes one per session to
 `<out>/heap/<session>.tsv`, beside the stack audit's, and
 
 ```sh
-cd tools && .venv/bin/python -m recomp heap-audit --release ../game_steam/Conquests/Civ3Conquests.exe /tmp/audit-steam/heap \
-    --release ../game_gog/Conquests/Civ3Conquests.exe /tmp/audit-gog/heap --markdown ../docs/re/heap-sites.md
+cd tools && .venv/bin/python -m recomp heap-audit ../game_gog/Conquests/Civ3Conquests.exe /tmp/audit/heap \
+    --markdown ../docs/re/heap-sites.md
 ```
 
 writes the tables. The audit only watches: the golden master gives the same
@@ -68,25 +68,23 @@ hashes and saves with it.
 
 ## Results
 
-| | Steam | GOG |
-|---|---|---|
-| blocks handed out in the sessions | 1,270,549 | 1,273,967 |
-| instructions that read heap bytes nothing wrote (functions) | 36 (25) | 32 (23) |
-| of them reading freed bytes | 0 | 0 |
-| of them in the game's code (not the C runtime's) | 18 | 18 |
+| | Count |
+|---|---|
+| blocks handed out in the sessions | 1,273,967 |
+| instructions that read heap bytes nothing wrote (functions) | 32 (23) |
+| of them reading freed bytes | 0 |
+| of them in the game's code (not the C runtime's) | 18 |
 
 No run reads a freed byte: what the game reads of a reused block is always
 of a block it was handed since, so the heap's own links never reach it. The
-reads are of new objects' fields before anything sets them, and they are the
-same in both releases, at the same places of the same functions.
+reads are of new objects' fields before anything sets them.
 
 ## What the reads change
 
 The heap poison (`CIV3R_HEAP_AUDIT_POISON`, `docs/ARCHITECTURE.md`, "Testing
 aids") fills every block the heap hands out, and every block `free` takes
 back, with a byte, and `tools/tests/stack-poison.sh <build> <out> heap:a5`
-compares the stack audit's sessions with and without it. In both releases
-every session plays as before: the same steps, waits and autosaves, and every
+compares the stack audit's sessions with and without it. Every session plays as before: the same steps, waits and autosaves, and every
 saved game is the same but for the bytes below, where the clean run's saves
 hold text of the game's files (`script.txt`, the `.txt` rules) and addresses
 of an earlier block, and the poisoned run's 0xa5. The saves of
@@ -103,8 +101,7 @@ other values could reach.
 ## The saves
 
 The bytes of the records that the poison changes, by record and size (a
-record's parts share its FOURCC), are the same in both releases' saves
-(`tools/tests/savediff.py`'s `UNSET`, which `--unset` leaves out, and
+record's parts share its FOURCC) (`tools/tests/savediff.py`'s `UNSET`, which `--unset` leaves out, and
 `docs/re/saves.md`, "What varies"):
 
 | Record (size) | Bytes of its data | The object's fields |
@@ -121,26 +118,25 @@ record's parts share its FOURCC), are the same in both releases' saves
 
 ## What the game reads
 
-The readers by what they read, with Steam's addresses (GOG's are in the
-tables):
+The readers by what they read:
 
 - **A new city's order** (`City+0x4c`, the id of what it builds). The order's
-  setter (0x004b6a70, `(type, id)`) returns at once when the type and the id
+  setter (0x004afab0, `(type, id)`) returns at once when the type and the id
   are what the city has: the city's set-up writes the type first, so for the
   city's first order the id it compares with is the heap's. Where that dword
   happens to be the id the city is given, the setter returns without setting
   the order; otherwise it keeps the old id (in `ebx`) for what follows. The
-  order's getters (0x004399d0, 0x004b3d30, 0x0056a680) read it in the same
+  order's getters (0x00437e30, 0x004acd70, 0x0055e5e0) read it in the same
   set-up. A later heap has to keep this: the dword's value, or at least that
   it is not the id the city's first order sets.
 - **A new city's tiles' yields** (`City+0x1c8` to `+0x1d0`). The new city's
-  set-up (0x004b3f20) and the yields' update (0x004b80a0, 0x004b7590,
-  0x004b7770) compute the city's yields from them before the tiles' yields
+  set-up (0x004acf40) and the yields' update (0x004b10f0, 0x004b05d0,
+  0x004b07c0) compute the city's yields from them before the tiles' yields
   are counted, and no saved yield differs with the poison: the counting
   overwrites them, and what was computed from them, before the runs save.
-- **A new unit's state** (`Unit+0x64`). set_state (0x005c1970, `(state)`)
+- **A new unit's state** (`Unit+0x64`). set_state (0x005b3040, `(state)`)
   returns at once when the state is the one asked for, and later compares it
-  with the go-to's (0x10); the unit's spawning (0x005ca540) calls it before
+  with the go-to's (0x10); the unit's spawning (0x005bb9e0) calls it before
   anything sets the state. Where the dword happens to be the new state, the
   go-to's destination, the path's length and the rest that set_state resets
   keep what the heap held, which is why the path's bytes reach the saves.

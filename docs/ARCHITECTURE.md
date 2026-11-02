@@ -2,7 +2,7 @@
 
 ## Goal
 
-Run Civilization III Complete (Conquests 1.22, Steam or GOG release) natively on
+Run Civilization III Complete (Conquests 1.22, GOG's release) natively on
 Linux and macOS, with a modern platform layer. Arbitrary resolutions,
 HiDPI scaling, uncapped or vsynced presentation and a new audio engine come
 from that layer. **Game logic must be exactly the original's**, bugs
@@ -33,19 +33,17 @@ and is never committed. At runtime, `Civ3Remaster` maps the original
 `Civ3Conquests.exe` and `jgl.dll` data sections from the install directory,
 after checking that they are exactly the translated files.
 
-The Steam and GOG releases are different builds of the game, with different
-addresses throughout (`docs/re/gog.md`). Each has its recompiler metadata in
-`tools/recomp/data/<release>/`; configuring picks the release whose metadata
-was made from the install's `Civ3Conquests.exe` (by MD5), so a build is for
-one release. Platform code must not hard-code addresses of either release's
-exe or jgl.dll; it reads what it needs from the mapped images (the PE
-headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
+The install is GOG's (`docs/re/install.md`): configuring checks the MD5 of
+its `Civ3Conquests.exe` against the recompiler metadata in `tools/recomp/data/`,
+which was made from it. Platform code doesn't hard-code addresses of the exe
+or jgl.dll where it can read them from the mapped images (the PE headers, for
+example), as `hle/src/autotest.cpp` does for the `.data` section.
 
 ## Repository layout
 
 | Path | What |
 |---|---|
-| `tools/recomp/` | The recompiler: `pe.py` (PE loader), `cfg.py` (function discovery, CFGs), `lift.py` (x86 to C++), `emit.py` (output). `data/<release>/*.json` holds trimmed Ghidra metadata (function entries, switch tables) per release (`steam`, `gog`; `variants.py`), so builds don't need Ghidra. `match.py` compares the two releases function by function. |
+| `tools/recomp/` | The recompiler: `pe.py` (PE loader), `cfg.py` (function discovery, CFGs), `lift.py` (x86 to C++), `emit.py` (output). `data/*.json` holds trimmed Ghidra metadata (function entries, switch tables), so builds don't need Ghidra. |
 | `tools/ghidra/` | Headless Ghidra scripts used for reverse engineering. |
 | `tools/gdb/` | gdb pretty-printers for the typed views. |
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (innoextract) into `game_gog/`. |
@@ -54,7 +52,7 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `platform/` | `platform::`, what the HLE and the hand-written code both stand on: the guest's paths on the host's (`vfs.h`), code page 1252 (`cp1252.h`) and the file system (`file.h`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the engine's memory, FLC and PCX decoders, files and surface), `dcl.md` (the saves' compression), `stack.md` (reads of dead stack and of scratch registers, with the tables of `stack-sites.md`), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
+| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md`, `install.md` (the install's files), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the engine's memory, FLC and PCX decoders, files and surface), `dcl.md` (the saves' compression), `stack.md` (reads of dead stack and of scratch registers, with the tables of `stack-sites.md`), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -209,7 +207,7 @@ An API is a host function registered under its DLL and symbol name:
 ```cpp
 HLE_API("kernel32", GetTickCount, 0) { return ...; }          // stdcall, 0 args
 HLE_API("user32", SetRect, 5) { ... A(0) ... A(4) ...; }      // A(i): i-th stack arg
-HLE_CDECL("steam_api", SteamAPI_Init) { return 1; }           // caller pops
+HLE_CDECL("user32", wsprintfA) { ... }                        // caller pops
 HLE_API_AS("binkw32", "_BinkOpen@8", BinkOpen, 2) { ... }     // decorated names
 ```
 
@@ -239,7 +237,7 @@ rules of Windows that the platform leaves to its callers (dispositions, last err
 the find data, and file mappings with their offsets and sizes, which the platform's views
 of whole files do not have). A file's handle is the platform's, which no HLE
 kernel object shares, so the Win32 functions take one whether recompiled code or
-hand-written code opened it (GOG's recompiled code asks GetFileSize of the mapped file's
+hand-written code opened it (recompiled code asks GetFileSize of the mapped file's
 handle that the hand-written open made). The standard handles are the HLE's, as only
 the C runtime's startup and its runtime-error message use them. New HLE code that needs
 a file the guest names uses the platform too. Guest paths and buffers are guest addresses
@@ -249,9 +247,7 @@ a file the guest names uses the platform too. Guest paths and buffers are guest 
 
 Readable source replaces recompiled functions one at a time (`docs/ROADMAP.md`).
 `civ3/overrides.toml` lists the functions of `Civ3Conquests.exe` that are
-hand-written, by name, with the entry of each in each release (a release
-that lacks one, because its compiler inlined it, has no address and keeps
-nothing to override). For those the recompiler emits no body, only a
+hand-written, by name, with the entry of each. For those the recompiler emits no body, only a
 dispatch-table entry for `civ3_<name>` and, where the body would have been,
 a thunk `civ3_<address>` that calls it: recompiled code calls every
 function by its address, so direct calls, tail jumps and
@@ -286,8 +282,8 @@ Hand-written code reads guest memory through `c.mem` (`civ3::ptr`,
 of its own and no HLE. A divide error
 goes through `civ3::divide_error`, which traps like a recompiled `div`.
 
-Hand-written code calls recompiled functions by name, not by address, so
-that it builds for both releases: `civ3/overrides.toml` lists each one it
+Hand-written code calls recompiled functions by name, not by address:
+`civ3/overrides.toml` lists each one it
 calls with `recompiled = true`, and the recompiler emits that function's
 body under the name `civ3_<name>` (the dispatch table uses it too, and
 recompiled callers reach it through its address's thunk). `CIV3_RECOMPILED(calloc)` declares it, and
@@ -318,10 +314,8 @@ tester compares each byte of the dead stack by what its last writer in the
 original's run keeps, so a caller's test compares its callees' kept bytes
 too, where they are (`tools/recomp/tests/README.md`).
 
-Game globals have other addresses in the two releases, so they have names
-too: `[globals]` in `civ3/overrides.toml` gives each its address in each
-release (a release without one has no key, like an inlined function), and
-the recompiler writes the release's addresses to `civ3_names.h` in its
+Game globals have names too: `[globals]` in `civ3/overrides.toml` gives
+each its address, and the recompiler writes them to `civ3_names.h` in its
 output, which `override.h` includes, as `civ3::globals::<name>`. The code
 reads and writes them in guest memory like any other address:
 
@@ -329,10 +323,7 @@ reads and writes them in guest memory like any other address:
 const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
 ```
 
-Unlike a function a release inlined, which simply keeps no override there,
-a global a release lacks has no constant in that release's `civ3_names.h`,
-so code that uses it does not compile for that release. The recompiler
-refuses a global outside the image's data.
+The recompiler refuses a global outside the image's data.
 
 Callbacks, function tables and virtual calls hold guest addresses, which
 `civ3::call_indirect(c, target, {args}, ret)` calls as the original's `call
@@ -346,10 +337,8 @@ does.
 
 Win32 imports are called the same way, through the import table, as the
 original's `call [import]` is: `[imports]` lists them by DLL, the
-recompiler finds each one's IAT slot in the release's import table
-(`civ3::imports::<name>`; both releases import the same functions, so one
-that is missing is an error, but for those `[imports.<release>]` lists for
-one release's own code, such as GOG's `time`), and `civ3::call_import(c, civ3::imports::LeaveCriticalSection, {lock})`
+recompiler finds each one's IAT slot in the exe's import table
+(`civ3::imports::<name>`; one that is missing is an error), and `civ3::call_import(c, civ3::imports::LeaveCriticalSection, {lock})`
 calls what the slot holds, the HLE's implementation in the game. The
 hand-written code never calls the HLE directly, as the tester has none.
 The C runtime's `qsort` calls its comparator this way, and its locks and
@@ -388,14 +377,12 @@ run, and the hand-written function leaves its `__try` blocks out. The
 recompiled copies of those filters stay, unreachable. Nor does code past a
 call to a function that `overrides.toml` says never returns (`noreturn =
 true`, the C runtime's `exit`, hand-written or recompiled): the CFG runs on
-past the call, into the next function where nothing else follows (GOG's arena
+past the call, into the next function where nothing else follows (the arena
 allocation), but the original never gets there. Nor does code shared with
 a function that is hand-written too, which keeps no recompiled copy, or one
 that nothing can reach (`overrides.reachable`: no entry, export, code
 pointer or switch table leads to it, nor a call or jump from code that one
-does), whose copy never runs: Steam's `sin` falls into the body that the C
-runtime's `_CIsin` calls, and nothing calls `_CIsin`. The generated code is
-the same either way.
+does), whose copy never runs. The generated code is the same either way.
 
 Configuring with `-DCIV3_OVERRIDES=OFF` builds every function from the
 recompiled code, without `civ3/`: the reference that a golden-master
@@ -406,9 +393,8 @@ difference can be bisected against. Every override is checked twice:
   code under Unicorn (`tools/recomp/tests/README.md`);
 - `tools/tests/golden.sh` gives the same hashes and saved games with
   overrides on and off (or against a baseline from before the override), on
-  the same machine, for each release. `tools/tests/golden-check.sh` brings
-  both releases' builds with and without overrides of one source tree up to
-  date, plays each one's sessions as soon as it is built and compares them:
+  the same machine. `tools/tests/golden-check.sh` brings the builds with and
+  without overrides of one source tree up to date, plays each one's sessions as soon as it is built and compares them:
   the value hashes ("Testing aids") and the saves without the bytes the game
   never set (`docs/re/heap.md`). A build whose executable, install and the
   rest that its results depend on are as in an earlier check takes that
@@ -516,8 +502,7 @@ The game's own random number generator (`civ3/game/random.cpp`,
 x87 result: its step pushes a fraction on the x87 stack, and `rand_int`
 multiplies it by the limit with the model's `fmul`, which rounds the
 product to the guest's precision control, then truncates it with `_ftol`.
-Steam's functions are compiled without optimisation
-and GOG's with it, which compute the same. Its tests run under 24-,
+Its tests run under 24-,
 53- and 64-bit precision (`precision` in `overrides.toml`); the game
 itself runs under 53 bits.
 
@@ -584,10 +569,9 @@ Where the game's files are (`civ3/game/paths.cpp`, `docs/re/exe-os.md`, 3.1 and 
 and the folders of Civilization III and Play the World, fields of the scenario that
 recompiled code reads. The resolver builds its candidates on the host and tests each
 with the C runtime's `_access`, which takes it in the scenario's result buffer, so the
-buffer holds what the original leaves there. The folders keep each release's form, a
-real difference (`docs/re/gog.md`, 3.1): Steam's relative ones, and GOG's absolute
-ones, which its exe reads from the registry and the hand-written ones take from the
-platform's install root. In the tester the scenario is one of its own, with files of
+buffer holds what the original leaves there. The folders are absolute, which the exe
+reads from the registry (`docs/re/exe-os.md`, 3.1) and the hand-written ones take from
+the platform's install root. In the tester the scenario is one of its own, with files of
 its file system at the candidates' places (`tools/recomp/tests/paths.py`), and its
 stubs of the registry answer as the HLE does.
 
@@ -632,8 +616,7 @@ methods it passes it to. The locals that `fread` fills stay where the original's
 them, as a file that ends inside a count leaves the bytes that were there for the count; so do
 the sequence's copies of the title, the path, the name and the description, one after another
 below the temporary file, which a string without its NUL runs on into. The sequence calls
-decompress, the loader and itself from where each release's original does, which differ by a
-dword. In the tester the scenario is the section readers' and the files are BIQ files of the
+decompress, the loader and itself from where the original does. In the tester the scenario is the section readers' and the files are BIQ files of the
 stdio world with the default rules' and conquests.mb (`tools/recomp/tests/scenario_file.py`);
 the section readers that the loader calls and the swap of two players are stubs, and so is what
 the map's readers call of the map, its tiles and landmasses, whose tiles' methods are callbacks
@@ -695,8 +678,7 @@ does with FindFirstFileA. The record's virtual methods, which write and read its
 DataIO records, its vector's methods, the screens' functions, fprintf and fscanf
 stay recompiled. The originals' locals whose addresses go to the callees (the
 entries, the mapped files, the text reader, the surface, fscanf's targets) stay
-where their frames have them, and the calls go from their depths, which differ
-by a dword or two in GOG's create and high scores. In the tester the record's
+where their frames have them, and the calls go from their depths. In the tester the record's
 virtual methods are callbacks, its read one that fills a few entries, its
 vector a few real entries, the files the stdio world's (the record's file, the
 scenarios a listing finds, Labels.txt, HighScores.cv3), and the screens'
@@ -735,7 +717,7 @@ one says it never is, and the start-up's folders, language, labels and fonts,
 tester logs the thread data's imports that set it). The text reader, the labels, the
 popups' defaults, the palette and the font table stay recompiled. In the tester the
 folders and the font file are files of the stdio world, or not, the labels' table has
-OK and Cancel at both releases' offsets, and the rest are stubs
+OK and Cancel at their offsets, and the rest are stubs
 (`tools/recomp/tests/startup.py`).
 
 The engine's Windows file box (`civ3/engine/file_dialog.cpp`, `docs/re/exe-os.md`, 3.6,
@@ -756,9 +738,8 @@ counts, with coordinates and indices around them.
 
 The engine's memory arena and `operator new(size, arena)`
 (`civ3/engine/memory.cpp`, `docs/re/engine.md`) serve objects all over
-the game, and Steam's wrappers of `malloc`, `realloc`, `free` and `strcat`
-go with them (GOG's compiler inlined those). They are `readable`. Where
-the arena cannot grow, they show its message and call `exit`; GOG's builds
+the game. They are `readable`. Where
+the arena cannot grow, they show its message and call `exit`, which builds
 the message with inlined string instructions and passes `_itoa` a buffer of
 its frame, which stays where the original has it. The `overrides` suite gives
 them arenas of edge sizes and flags, with sizes around their free bytes,
@@ -770,7 +751,7 @@ hand-written whole: `implode`, `explode` and the `crc32` that the game's
 callbacks run are the overrides, which are `readable` and keep none of
 their frames, and the library's other functions are C++ functions of the
 file that keep the frames of the originals, whose return addresses are
-their offsets from `crc32` (the code is the same in both releases). The library keeps all of its state in the caller's work
+their offsets from `crc32`. The library keeps all of its state in the caller's work
 buffer, which the code reads and writes through typed views
 (`civ3/include/civ3/dcl/dcl.h`) as the original does, so that the heap
 holds the same bytes afterwards. StormLib's `pklib`, a reconstruction of
@@ -780,7 +761,7 @@ library's frames, which only code that follows the original's machine
 code keeps (`docs/re/dcl.md`). Their test is the `overrides` suite's
 dcl test (`test = "dcl"` in `overrides.toml`): the callbacks stream data
 that random states of the arguments could not make, the compressed saves
-and scenarios of both installs among it.
+and scenarios of the install among it.
 
 The engine's FLC decoder (`civ3/engine/flc.cpp`, `docs/re/engine.md`,
 "FLC animations") reads the animations' files and decodes their frames into
@@ -790,12 +771,12 @@ and its handlers. It keeps the original's quirks (COLOR_64 palettes not
 scaled to 8 bits, DELTA_FLI chunks ignored, frames written without the
 sprite's pitch) and works on the engine's objects through their vtables
 (the sprites, the palettes, the mapped file) and through recompiled
-functions (the player's setup, the palette list's `add` in Steam), whose
+functions (the player's setup), whose
 code runs on the decoder's stack: so the functions are `readable`, with
-what GOG's compiler inlined (the list's `add` among it, and the palette
-copy's SSE2 path, `docs/re/gog.md`, 3.3). Its test is the `overrides` suite's flc test
+what the compiler inlined (the palette list's `add` among it, and the palette
+copy's SSE2 path, `docs/re/engine.md`, "FLC animations"). Its test is the `overrides` suite's flc test
 (`test = "flc"`): a world of guest objects and stubs around the FLC, in
-which a driver opens and decodes every FLC of both installs frame by
+which a driver opens and decodes every FLC of the install frame by
 frame, and made-up and corrupt ones (`tools/recomp/tests/README.md`).
 The tester copies the dispatcher's switch table with it.
 
@@ -809,20 +790,19 @@ mods depend on these files parsing exactly as before, so the reader keeps
 every quirk: the prefix comparison of names, lines split at 0x1fe bytes,
 the trim that reads before the buffer of an empty line, the search that
 goes round only for a file open already or a key whose offset the key
-indexes give, and Steam's open that reads its locals back from its frame,
-where a long key runs into them. They read
+indexes give, and the open's key buffer in its frame, which a long key runs
+past. They read
 through the hand-written C runtime's streams, and the search path and the
 mapped file work on the platform's files (`platform/file.h`): the search path
 asks whether a file is there, and the mapped file reads the file whole into
 a view of the platform's, which for a file it makes it writes back when it
 closes, with no file mapping of its own (#154). The mapped file's methods are
-`native`; the others are `readable`: Steam's open keeps its locals in its
-frame for the long key, and GOG's the key's buffer, where the originals have
-them.
+`native`; the others are `readable`: the open keeps the key's buffer where
+the original has it.
 Their test
 is the `overrides` suite's text test (`test = "text"`): the C runtime's
-streams over the in-memory file system, with every text file of both
-installs and their scenarios read whole and searched for its keys, and
+streams over the in-memory file system, with every text file of the
+install and its scenarios read whole and searched for its keys, and
 made-up files for the edge cases (`tools/recomp/tests/README.md`).
 
 The engine's PCX decoders (`civ3/engine/pcx.cpp`, `docs/re/engine.md`, "PCX
@@ -830,18 +810,15 @@ images") decode the game's 8-bit PCX art into the engine's surfaces: the
 front end, which skips the files' optional prefix and picks a decoder, and
 the decoders into 8 and 16 bits, with the dotted lines that the engine
 draws on the same surfaces. They work on jgl's surfaces and palettes
-through their vtables and call the engine's small methods, recompiled in
-Steam and inlined in GOG. They are `readable`: of their frames they keep
+through their vtables and inline the engine's small methods, as the originals do. They are `readable`: of their frames they keep
 the decoders' header copies, the colours that the 8-bit decoder loads and the
 locals after them that its palette's load reads, where the originals have
-them. Steam's 8-bit decoder restores ebx, esi and edi from
-where it saves them, which palette entries -27 to -29 write over, as the
-original does. The 16-bit decoder's palette lookup is the original's, through a
+them. The 16-bit decoder's palette lookup is the original's, through a
 table that its own local palette never has, which would read the guest's
 page 0; the golden master's sessions decode into 8 bits only. Its test is
 the `overrides` suite's pcx test (`test = "pcx"`): a world of guest
 objects and stubs around the decoders, in which a driver decodes every PCX
-of both installs through the front end, into 8 bits or 16, and made-up,
+of the install through the front end, into 8 bits or 16, and made-up,
 malformed and cut files, and draws lines around and across the clip RECT
 (`tools/recomp/tests/README.md`).
 
@@ -860,7 +837,7 @@ hand-written heap in the original's order. The functions are `readable`.
 Its test is the pcx test's: the world gains jgl's object and
 the delegate, the palette list and the mapped file's file, which a file
 system of the tester's holds, found by its whole name, and the states read
-every PCX of both installs through the reader with each palette mode, and
+every PCX of the install through the reader with each palette mode, and
 run the surface's methods and the reader's failures
 (`tools/recomp/tests/README.md`).
 
@@ -933,15 +910,12 @@ The C runtime's heap (`civ3/crt/heap.cpp`, `docs/re/crt.md`, "The heap"):
 `_msize`, through which everything the game allocates goes. The golden
 master hashes guest memory, and the game may read what a reused block still
 holds, so the heap keeps the original's algorithms and its bookkeeping in
-guest memory, where every block lands where it lands in the original:
-Steam's small-block heap, of regions reserved and groups committed with
-VirtualAlloc, with typed views of its region headers, regions, groups and
-blocks (`civ3/include/civ3/crt/heap.h`), and blocks above its threshold
-from the process heap, which the HLE's HeapAlloc serves. GOG's runtime
-chooses its heap at startup by the Windows version, and the HLE's Windows
-XP gets the process heap alone: its small-block heaps never run, and the
-hand-written functions keep only the process heap's paths, with a trap in
-`_heap_init` should that choice ever change. The functions are
+guest memory, where every block lands where it lands in the original. The
+runtime chooses its heap at startup by the Windows version, and the HLE's
+Windows XP gets the process heap alone, which the HLE's HeapAlloc serves:
+its small-block heaps never run, and the hand-written functions keep only
+the process heap's paths, with a trap in `_heap_init` should that choice
+ever change. The functions are
 `readable`, and keep values in their argument slots where the originals
 do. Their test is the `overrides` suite's
 heap test (`test = "heap"`): random and made-up sequences of calls over a
@@ -967,12 +941,12 @@ arguments to match, and scanf's input, beginning with the formats the game
 passes, and give `_cfltcvt_tab` the copies of the conversions
 (`tools/recomp/tests/README.md`).
 
-GOG's `write_multi_char` shares its code with an entry that the function
+`write_multi_char` shares its code with an entry that the function
 discovery took from a code-pointer scan: two units of the UTF-16 text
 L"hostname" read as 0x0065006D, an address inside it. The scan now takes
 dwords of UTF-16 text next to more of it for text (`cfg.py`, `_wide_printable`),
-as it already did for ASCII text, which drops that entry and two more like
-it (Steam's 0x0065006C, GOG's 0x00620069), none of which anything calls.
+as it already did for ASCII text, which drops that entry and another like
+it (0x00620069), neither of which anything calls.
 
 ### Dropped libraries
 
@@ -980,7 +954,7 @@ Statically linked third-party code that the game doesn't need is dropped rather 
 rewritten (`docs/ROADMAP.md`, goal 1): Intel's CPU-info library (#86) and the GameSpy
 SDK (#87). `tools/recomp/data/areas.toml` lists each with its issue and its entries,
 and its code where that is not just what the entries reach (GameSpy's has code that
-nothing reaches, and GOG's is in runs between the game's objects). `civ3/libs/`
+nothing reaches, in runs between the game's objects). `civ3/libs/`
 hand-writes each entry that game code reaches as what the original does on Windows
 today, without the library's work, and the entries that only a test that never
 passes reaches (GameSpy's behind a peer that never connects) are `unreachable` in
@@ -1022,22 +996,20 @@ an uncaught throw ends it either way; real dispatch (walking `fs:[0]`,
 unwinding, the C++ runtime's handlers on top) is only worth writing if a
 throw that is meant to be caught turns up.
 
-The evidence, from both releases' `FuncInfo` records (566 in Steam's exe,
-554 in GOG's, each the operand of a stub that jumps to
-`__CxxFrameHandler`): there is one try block, `basic_string::_Copy`'s
-`catch(...)` (Steam 0x00428110, GOG 0x004269e0), and its `try` holds only
+The evidence, from the exe's 554 `FuncInfo` records (each the operand of a
+stub that jumps to `__CxxFrameHandler`): there is one try block,
+`basic_string::_Copy`'s `catch(...)` (0x004269e0), and its `try` holds only
 a call of `operator new`, which cannot throw: MSVC 6's returns null when
 the allocation fails, and nothing sets a new handler (`docs/re/crt.md`,
 "The heap"). Every other record only unwinds (destructors). The throws,
-Steam's 15 call sites of `_CxxThrowException` and GOG's 12:
+the 12 call sites of `_CxxThrowException`:
 
-| What is thrown | Steam (function: call site) | GOG | Where |
-|---|---|---|---|
-| `out_of_range("invalid vector<T> subscript")` | 0x00427620: 0x004276f4, 0x004f6b20: 0x004f6bf4, 0x00500930: 0x00500a04, 0x00583ba0: 0x00583c74, 0x005840b0: 0x00584184, 0x00599680: 0x00599754, 0x005c0ea0: 0x005c0f5d | 0x00425ee0, 0x004edbe0, 0x004f72e0, 0x00576cd0, 0x005771d0, 0x0058c250, 0x005b2590 | the standard library's `_Xran` and `at` copies |
-| a copy of a `logic_error` or an `out_of_range` | 0x00427870: 0x00427887, 0x004278e0: 0x004278f7 | 0x00426130, 0x004261c0 | `_Doraise`, the third slot of their vtables, which nothing calls directly |
-| `int -1` | 0x0049f170: 0x0049f183 | 0x004997f0 | `_Xlen`: a string too long |
-| `int -1` | 0x004a2670: 0x004a26a1, 0x004a2830: 0x004a28ad, 0x004a28ed | none | Steam's lobby events and threads: CreateEventA or CreateThread failed |
-| `int 1`, `int 0` | 0x00537150: 0x00537209, 0x00537750: 0x005377ad | 0x0052ccc0, 0x0052d2c0 | the scenario loader (0x005a1ab0, GOG 0x00594290): a section's version is not 1 |
+| What is thrown | Function: call site | Where |
+|---|---|---|
+| `out_of_range("invalid vector<T> subscript")` | 0x00425ee0: 0x00425fb0, 0x004edbe0: 0x004edcb0, 0x004f72e0: 0x004f73b0, 0x00576cd0: 0x00576da0, 0x005771d0: 0x005772a0, 0x0058c250: 0x0058c320, 0x005b2590: 0x005b265e | the standard library's `_Xran` and `at` copies |
+| a copy of a `logic_error` or an `out_of_range` | 0x00426130: 0x00426147, 0x004261c0: 0x004261d7 | `_Doraise`, the third slot of their vtables, which nothing calls directly |
+| `int -1` | 0x004997f0: 0x00499803 | `_Xlen`: a string too long |
+| `int 1`, `int 0` | 0x0052ccc0: 0x0052cd79, 0x0052d2c0: 0x0052d31d | the scenario loader (0x00594290): a section's version is not 1 |
 
 None of them is caught: the exception reaches the C runtime's filter
 around WinMain (`_XcptFilter`, which passes on codes it does not know),
@@ -1093,15 +1065,8 @@ elsewhere: bytewise little-endian, with no unaligned host access and no
   to cast to in a debugger; and the real structure once no recompiled code is left.
   MSVC 6 aligns fields naturally, as the hosts' compilers do, and the asserts catch any
   difference.
-- **Releases.** Field offsets differ between the releases in some structures (`docs/re/gog.md`).
-  They are chosen at compile time inside the layout, with `off(steam, gog)` for a pad or
-  an array size, or `#ifdef CIV3_RELEASE_GOG` for a field or pad one release lacks, so
-  the view and the code that uses it are the same for both. The hand-written code's target defines `CIV3_RELEASE_STEAM` or
-  `CIV3_RELEASE_GOG`, as does the tester's build of it. Only the layouts and `view.h` use
-  them: function bodies never test the release, and `tools/tests/releases.py` (the
-  `release_branches` test) rejects `off()`, `release_is_gog` and the macros elsewhere in
-  `civ3/` but for its reviewed exceptions (#259). A text label's offset that differs is
-  one of `civ3/include/civ3/game/labels.h`; a frame's layout is one for both releases.
+- **Text labels** are read by their byte offset in the labels' table, which
+  `civ3/include/civ3/game/labels.h` names.
 - **C++ classes** are declared flat, as MSVC laid them out: the vfptr and any vbptr are
   `uint32_t` fields, never C++ inheritance in a layout. A view's `call_virtual(c, slot,
   {args})` calls through the vtable as `civ3::call_virtual` does. Bitfields are the
@@ -1144,9 +1109,8 @@ and another layout embeds it only as its last field. Once the shape has settled,
 code is to be generated from a schema next to `overrides.toml`, which can also write the
 `docs/re/` tables and the tester's state kinds.
 
-`ctest`'s `view_test_steam` and `view_test_gog` check the views on a small guest memory,
-with every field unaligned on the host, and compile the game's layouts for both releases
-whatever the build's own (`civ3/test/view_test.cpp`); the `_arm64_paths` variants do the
+`ctest`'s `view_test` checks the views on a small guest memory, with every field
+unaligned on the host (`civ3/test/view_test.cpp`); the `_arm64_paths` variants do the
 same with ARM64's NaN code paths. In gdb, `source
 tools/gdb/civ3_views.py` prints a proxy as the value it refers to and a view as its
 layout's fields in guest memory; by hand, `p *(civ3::MapLayout *)(map.mem + map.addr)`.
@@ -1282,7 +1246,7 @@ in `docs/re/stack.md`, "Classes". Decisions:
   saves, so a function need not write them. Some reach memory that the memory
   hashes cover, at addresses that move (heap objects), which is why the golden
   master compares by value (above). Until #102 they were kept, about 1100 bytes of
-  72 functions in Steam and 57 in GOG, mostly saved registers and locals of the
+  57 functions, mostly saved registers and locals of the
   engine's decoders and the C runtime at the depths an uninitialised local higher
   up finds (#72). `tools/recomp/data/kept.json` (`python -m recomp audit --kept`, which `tools/tests/kept.sh` runs)
   lists the bytes of the reads that matter, the save class's, and the tester
@@ -1306,7 +1270,7 @@ in `docs/re/stack.md`, "Classes". Decisions:
   variables, the hand-written function writes the same values there, and the tester
   compares them as the caller's memory, unless no caller reads them after the call
   (`dead_args` in `civ3/overrides.toml`, which the recompiler checks of each call
-  site: `holder_at`, whose releases keep different values there). A local whose address the original passes on
+  site: `holder_at`). A local whose address the original passes on
   (a buffer, a structure a callee fills, a count) stays in guest memory at the
   original's place in the frame, for the callees that reach past it (the text
   reader's long key, the 8-bit decoder's palette load); the tester checks it only
@@ -1340,15 +1304,14 @@ in `docs/re/stack.md`, "Classes". Decisions:
   callers have such paths.
 
 The report of how far this has got is a subcommand of the recompiler, as it needs the
-call graph of each release:
+call graph:
 
 ```sh
-cd tools && .venv/bin/python -m recomp report ../game_steam/Conquests/Civ3Conquests.exe \
-    ../game_gog/Conquests/Civ3Conquests.exe [--frontier N] [--json out.json] \
-    [--coverage <session>.tsv ...]
+cd tools && .venv/bin/python -m recomp report ../game_gog/Conquests/Civ3Conquests.exe \
+    [--frontier N] [--json out.json] [--coverage <session>.tsv ...]
 ```
 
-For each release given, it counts functions and instruction bytes by level (and
+It counts functions and instruction bytes by level (and
 recompiled) and by area, and lists the frontier: the recompiled functions whose
 direct callees are all hand-written, the largest first, marking those with
 indirect calls, whose callees are not known (`--json` has all of them).
@@ -1370,7 +1333,7 @@ The game's code, the game and the game or engine, is also counted by subsystem (
 the map, units, players, cities, the cities' founding, capture and loss, the player's
 turn, the trade network and the path search, combat, and the scenario data (the
 records of the rules and their readers). A subsystem is given by its seeds in `areas.toml`: names of
-`overrides.toml` (patterns), addresses in each release, and its classes' vtables. A
+`overrides.toml` (patterns), addresses, and its classes' vtables. A
 function is in the subsystem of the nearest seed that dominates it, that is, that
 every path to it from the program's roots goes through, by calls, tail jumps and the
 code addresses code takes. The roots are the entry point, the functions whose
@@ -1405,15 +1368,14 @@ instructions).
 The report also gives the platform boundary (#149): each import of the exe, by DLL and
 name, with the recompiled functions that call it in the hand-written build (through its
 IAT slot, by a call, a tail jump or a load of the slot into a register, or through an
-import thunk) and the files of `civ3/` whose hand-written code for the release calls it
+import thunk) and the files of `civ3/` whose hand-written code calls it
 through its slot (`civ3::imports::<name>`, which `civ3::call_import` and
 `civ3::import_at` take, and which a few functions read to call it themselves), and apart
 the imports that nothing calls there, which the HLE keeps only for
 `-DCIV3_OVERRIDES=OFF` and jgl.dll. The text names the first callers of each, and
 `--json` all of them; with `--coverage` it also gives the calls the sessions make of each
 import's recompiled callers. It is what tells how far the HLE can be stripped. The
-hand-written column is read from the source, without the other release's side of each
-`#ifdef CIV3_RELEASE_STEAM`.
+hand-written column is read from the source.
 
 ### Callers' reads of scratch registers
 
@@ -1463,12 +1425,12 @@ functions is not seen.
 The reads are the original's, whatever the caller is: a hand-written caller that keeps
 the original's registers passes them on as the original does. They are of three kinds
 (#71): an upper half that a 16-bit load leaves (`mov cx, [esp+4]; add eax, ecx`, in
-Steam's `tile_at`, whose callers call it back to back, so that it reads the upper half
+`tile_at`, whose callers call it back to back, so that it reads the upper half
 of the ecx it left itself) and whose result is truncated later; a private convention
 (`_chkstk` keeps ecx, and the methods with large frames that call it keep `this` in
 ecx past it); and a result (edx of the 64-bit helpers). `python -m recomp.tests.unit`
 has the rules on small images, and `python -m recomp.tests.registers` hand-picked
-functions and sites of both releases.
+functions and sites.
 
 ## Display and presentation
 
@@ -1502,8 +1464,7 @@ functions and sites of both releases.
 ## Testing aids
 
 - `CIV3_DIR=<install> ./build/Civ3Remaster`, or put the binary in `Conquests/`.
-  `./run.sh [--steam|--gog]` builds and runs against the checkout's `game_steam/`
-  link (in `build/`) or `game_gog/` (in `build-gog/`).
+  `./run.sh` builds and runs against the checkout's `game_gog/` (in `build/`).
 - `CIV3R_LOG=debug|trace` for more logging.
 - The debug overlay (`hle/include/hle/overlay.h`, Dear ImGui; the build option
   `CIV3_DEBUG_OVERLAY`, on by default) opens with the key left of 1 (` or §):
@@ -1658,14 +1619,12 @@ functions and sites of both releases.
   the walk leaves out, by heap allocation site, global or page
   (`golden.sh`'s `VALUE_COVERAGE_DIR` runs the sessions so). What the views
   don't declare is not in it:
-  of the exe's data (Steam 0x0069d000 to 0x00cf315c, GOG 0x00680000 to
-  0x00cd0b04) it walks the game object (Steam 0x00a74e50, GOG 0x00a52658,
-  0x518 bytes), the unit and city lists (0x00a75680 and 0x00a75668, GOG
-  0x00a52e80 and 0x00a52e68), the players (0x00a75698, GOG 0x00a52e98,
-  0x41c80 bytes), the scenario up to its map's first 0x1f4 bytes
-  (0x009e5d08, GOG 0x009c3508, 0x4058 bytes), the units on each tile
-  (0x00a755d0, GOG 0x00a52dd4), the trade network (0x00b950a8, GOG
-  0x00b72888) and the replay log (0x00caada8, GOG 0x00c88588), and what
+  of the exe's data (0x00680000 to 0x00cd0b04) it walks the game object
+  (0x00a52658, 0x518 bytes), the unit and city lists (0x00a52e80 and
+  0x00a52e68), the players (0x00a52e98, 0x41c80 bytes), the scenario up to
+  its map's first 0x1f4 bytes (0x009c3508, 0x4058 bytes), the units on each
+  tile (0x00a52dd4), the trade network (0x00b72888) and the replay log
+  (0x00c88588), and what
   they point to; the rest stays under the memory hash. Of what changes in
   the golden master's sessions, the walk leaves out only the platform's,
   the media's and the interface's state, freed memory and the scratch and

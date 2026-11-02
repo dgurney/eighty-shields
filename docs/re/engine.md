@@ -5,51 +5,43 @@ hand-writes it: the memory helpers (`civ3/engine/memory.cpp`), the FLC
 decoder (`civ3/engine/flc.cpp`), the files (`civ3/engine/files.cpp`), the
 PCX decoders (`civ3/engine/pcx.cpp`) and the surface with its PCX reader
 (`civ3/engine/surface.cpp`), with their structures in
-`civ3/include/civ3/engine/`. Addresses are Steam's, then GOG's
-(`docs/re/gog.md`). **[guess]** marks inference; everything else is read
-from the code of both releases. Steam's engine is compiled without
-optimisation, each function in a frame of its own; GOG's compiler inlined
-the small ones into their callers.
+`civ3/include/civ3/engine/`. **[guess]** marks inference; everything else
+is read from the code. The compiler inlined the engine's small functions
+into their callers.
 
 ## Memory
 
 The memory arena, `operator new(size, arena)` and the small wrappers of the
 C runtime's allocator and string functions around them, as far as
 `civ3/engine/memory.cpp` hand-writes them and
-`civ3/include/civ3/engine/arena.h` declares the arena. GOG's compiler
-inlined the wrappers into their callers, so GOG has only the arena's
-allocation and operator new of this table.
+`civ3/include/civ3/engine/arena.h` declares the arena. The compiler
+inlined the wrappers into their callers, so only the arena's allocation
+and operator new of this table are functions.
 
 ### The functions
 
-| Function (`civ3/engine/memory.cpp`) | Steam | GOG | Convention |
-|---|---|---|---|
-| `arena_alloc(size)`: the arena's next `size` bytes (below) | 0x00607970 | 0x005f7920 | thiscall, `ret 4` |
-| `arena_new(size, arena)`: `operator new(size, arena)` (below) | 0x00607660 | 0x00601810 | cdecl |
-| `heap_alloc(size)`: `malloc(size)` | 0x006076e0 | inlined | cdecl |
-| `heap_realloc(block, size)`: `realloc(block, size)`; the arena, its one caller, pushes a third argument, 0, which it ignores | 0x00607ae0 | inlined | cdecl |
-| `heap_free(block)`: `free(block)` unless it is null; returns 0 | 0x00607700 | inlined | cdecl |
-| `string_clear(s)`: `*s = 0`; returns s | 0x00607b20 | inlined | cdecl |
-| `string_append(s, more)`: `strcat(s, more)` | 0x00607b70 | inlined | cdecl |
-
-The pairs were checked by hand: `recomp.match` pairs both of GOG's
-functions (as "changed", the code is optimised), but its GOG partners of
-`string_clear` (0x0062c700, a search for a byte between two bounds) and
-`string_append` (0x0061b0c0, a method of an object of 0x2188 bytes or more)
-are other functions.
+| Function (`civ3/engine/memory.cpp`) | Address | Convention |
+|---|---|---|
+| `arena_alloc(size)`: the arena's next `size` bytes (below) | 0x005f7920 | thiscall, `ret 4` |
+| `arena_new(size, arena)`: `operator new(size, arena)` (below) | 0x00601810 | cdecl |
+| `heap_alloc(size)`: `malloc(size)` | inlined | cdecl |
+| `heap_realloc(block, size)`: `realloc(block, size)`; the arena, its one caller, pushes a third argument, 0, which it ignores | inlined | cdecl |
+| `heap_free(block)`: `free(block)` unless it is null; returns 0 | inlined | cdecl |
+| `string_clear(s)`: `*s = 0`; returns s | inlined | cdecl |
+| `string_append(s, more)`: `strcat(s, more)` | inlined | cdecl |
 
 Other functions of the same family stay recompiled:
 
-| Function | Steam | GOG |
-|---|---|---|
-| `operator delete(block)` of the classes that take an arena: frees the block unless `object_arena` is set, then clears it | 0x00607730 | not paired |
-| The arena's constructor: its vtable (0x0068da2c) and the reset | 0x00607820 | not paired |
-| Its reset: flags, buffer, next, size and free bytes 0 | 0x006077d0 | not paired |
-| `arena_create(size)`: a buffer of `size` bytes from `heap_alloc`, the old one freed first; returns whether it failed | 0x00607900 | not paired |
-| Its release: frees the buffer, then the reset | 0x00607890 | not paired |
-| Its destructor, and the scalar deleting one | 0x006078d0, 0x00607850 | not paired |
-| The game's temporary string `temp_str` (0x00ccdb88, 0x00cab2d8; C3X's name): cleared, a string appended, a number appended (`_itoa` in base 10 into a buffer of 0x50 bytes, then `strcat`) | 0x00607b00, 0x00607b40, 0x00607b90 | inlined |
-| A newline appended to a string | 0x00618090 | 0x00601e00 |
+| Function | Address |
+|---|---|
+| `operator delete(block)` of the classes that take an arena: frees the block unless `object_arena` is set, then clears it | inlined in the scalar deleting destructors (0x00401000) |
+| The arena's constructor: its vtable (0x00670994) and the reset | 0x005f7870 |
+| Its reset: flags, buffer, next, size and free bytes 0 | 0x005f7850 |
+| `arena_create(size)`: a buffer of `size` bytes from `malloc`, the old one freed first; returns whether it failed | 0x005f78e0 |
+| Its release: frees the buffer, then the reset | 0x005f78a0 |
+| Its destructor, and the scalar deleting one | 0x005f78d0, 0x005f7880 |
+| The game's temporary string `temp_str` (0x00cab2d8; C3X's name): cleared, a string appended, a number appended (`_itoa` in base 10 into a buffer of 0x50 bytes, then `strcat`) | inlined |
+| A newline appended to a string | 0x00601e00 |
 
 ### The arena
 
@@ -58,7 +50,7 @@ turn. Nothing is freed on its own: the buffer is freed as a whole.
 
 | Offset | Type | Field |
 |---|---|---|
-| 0x00 | vtable | 0x0068da2c (Steam) |
+| 0x00 | vtable | 0x00670994 |
 | 0x04 | byte | flags: bit 0, the arena is fixed and does not grow. Who sets it is not known |
 | 0x08 | pointer | the buffer |
 | 0x0c | pointer | the next free byte |
@@ -91,13 +83,13 @@ Requested size: <size asked for>
 
 with the size and free bytes as they are after the growths that succeeded,
 then shows it with `MessageBoxA(0, temp_str, "Heap Notice!!", MB_OK)` and calls
-`exit(3)`. Steam's code builds the message with the `temp_str` functions above.
-GOG's has them inlined: `strcat` of the labels as moves of their dwords,
+`exit(3)`. The code builds the message with the `temp_str` functions
+inlined: `strcat` of the labels as moves of their dwords,
 and the numbers through `_itoa` into a buffer of the frame (0x50 bytes
 below the entry's esp), whose arguments stay on the stack until the last
 one's are popped together.
 
-GOG's code after the call to `exit` falls through into the next function
+The code after the call to `exit` falls through into the next function
 (0x005f7b30), as nothing tells the recompiler that `exit` does not return:
 `noreturn = true` on `[exit]` in `civ3/overrides.toml` keeps that code out
 of the check of the hand-written function (`tools/recomp/overrides.py`).
@@ -110,13 +102,13 @@ from `arena_alloc`, and if that fails (a fixed arena) shows "out of heap
 space in new function" (`MessageBoxA(0, …, "Aborting", MB_OK)`) and calls
 `exit(3)`; without one it takes `malloc`'s, and returns 0 if that fails.
 
-The global `object_arena` (Steam 0x00ccd09c, GOG 0x00caa838) hands the
+The global `object_arena` (0x00caa838) hands the
 arena on. `operator new` sets it to the arena the block came from, or 0 for
 `malloc`'s block (not when `malloc` fails). The constructor of the classes'
-virtual base (vtable 0x00682428, Steam) keeps it in the object, at +4 of
-the base, and clears it (e.g. Steam 0x00401080, which keeps it at +0x20 of
-its object). The destructors put the object's arena back into it (Steam
-0x00401040), and the inlined `operator delete` that follows frees the block
+virtual base (vtable 0x006653c8) keeps it in the object, at +4 of
+the base, and clears it (e.g. 0x00401040, which keeps it at +0x20 of
+its object). The destructors put the object's arena back into it
+(0x00401000), and the inlined `operator delete` that follows frees the block
 only when it is 0, a block of `malloc`'s, then clears it: a block in an arena
 goes with the arena.
 
@@ -130,48 +122,43 @@ the decoder, and `civ3/include/civ3/engine/flc.h` declares its structures.
 
 ### The functions
 
-The FLC object (vtable 0x00687740, 0x0066a634) derives from a player of
+The FLC object (vtable 0x0066a634) derives from a player of
 FLCs (below), which it is itself after open; the functions are its methods,
 thiscall.
 
-| Function (`civ3/engine/flc.cpp`) | Steam | GOG | `ret` |
-|---|---|---|---|
-| `flc_construct()`: the player's constructor, then the FLC's fields cleared | 0x00616a50 | 0x00600cd0 | |
-| `flc_close()`: everything the FLC holds deleted, its fields cleared | 0x00616b10 | 0x00600d20 | |
-| `flc_load(flags)`: the open file's bytes and header (below) | 0x00616dd0 | 0x00600e20 | 4 |
-| `flc_index(directions, frames)`: the tables of the frames | 0x00617060 | 0x00600fc0 | 8 |
-| `flc_open(path, flags, palette, mode)`: close, open, load, index, and the player set up | 0x00617220 | 0x006010c0 | 0x10 |
-| `flc_next_frame(player, target)`: the player's next frame | 0x006174c0 | 0x00601540 | 8 |
-| `flc_decode_frame(direction, frame, player, target)` | 0x00617560 | 0x006015b0 | 0x10 |
-| `flc_chunk(chunk, player, target)`: the chunk dispatcher | 0x006176c0 | 0x00601690 | 0xc |
-| `flc_color(chunk)`: COLOR_256 and COLOR_64 | 0x006178f0 | 0x00601870 | 4 |
-| `flc_delta_flc(chunk, player, sprite)` | 0x00617ac0 | 0x006019b0 | 0xc |
-| `flc_black(chunk, player, sprite)` | 0x00617ce0 | 0x00601b10 | 0xc |
-| `flc_byte_run(chunk, player, sprite)` | 0x00617d60 | 0x00601b60 | 0xc |
-| `flc_fli_copy(chunk, player, sprite)` | 0x00617e90 | 0x00601c50 | 0xc |
-| `flc_delta_fli(chunk, player, sprite)`: returns 0 | 0x0060a980 | 0x005f9870 | 0xc |
+| Function (`civ3/engine/flc.cpp`) | Address | `ret` |
+|---|---|---|
+| `flc_construct()`: the player's constructor, then the FLC's fields cleared | 0x00600cd0 | |
+| `flc_close()`: everything the FLC holds deleted, its fields cleared | 0x00600d20 | |
+| `flc_load(flags)`: the open file's bytes and header (below) | 0x00600e20 | 4 |
+| `flc_index(directions, frames)`: the tables of the frames | 0x00600fc0 | 8 |
+| `flc_open(path, flags, palette, mode)`: close, open, load, index, and the player set up | 0x006010c0 | 0x10 |
+| `flc_next_frame(player, target)`: the player's next frame | 0x00601540 | 8 |
+| `flc_decode_frame(direction, frame, player, target)` | 0x006015b0 | 0x10 |
+| `flc_chunk(chunk, player, target)`: the chunk dispatcher | 0x00601690 | 0xc |
+| `flc_color(chunk)`: COLOR_256 and COLOR_64 | 0x00601870 | 4 |
+| `flc_delta_flc(chunk, player, sprite)` | 0x006019b0 | 0xc |
+| `flc_black(chunk, player, sprite)` | 0x00601b10 | 0xc |
+| `flc_byte_run(chunk, player, sprite)` | 0x00601b60 | 0xc |
+| `flc_fli_copy(chunk, player, sprite)` | 0x00601c50 | 0xc |
+| `flc_delta_fli(chunk, player, sprite)`: returns 0 | 0x005f9870 | 0xc |
 
-The GOG partners were checked by hand: `recomp.match` pairs the decoder's
-functions with low similarity, as GOG's compiler inlined differently, and
-its partners of Steam's palette loader (0x00601b60, the BYTE_RUN handler)
-and DELTA_FLI stub are other functions. The linker folded the DELTA_FLI
-stub with other classes' empty methods of three arguments, so it is in
-their vtables too (Steam 0x0068dbbc and 0x0068dc20).
+The linker folded the DELTA_FLI stub with other classes' empty methods of
+three arguments, so it is in their vtables too.
 
-open is called in four places: the loader of a unit's animations (Steam
-0x00404c70, which its INI's reader calls), a class with two FLCs
-(0x004cfe30, which opens both) and the end of game's rank view
-(0x00596810), each with the
+open is called in four places: the loader of a unit's animations
+(0x00404710, which its INI's reader calls), a class with two FLCs
+(0x004c8220, which opens both) and the end of game's rank view
+(0x00589370), each with the
 `flags` that the FLC's +0x50 holds, which close clears, and palette mode 0
 or 1. The
-game decodes through the player's method (Steam 0x00608030), which passes
+game decodes through the player's method (0x005f7dd0), which passes
 the player's FLC in ecx. The decoder's callees that stay recompiled are the
-player's constructor and its setup after open (Steam 0x00607c00,
-0x00607c60; GOG 0x005f7b30, 0x005f7b60), the sprite's copy (0x00609210,
-0x005f8af0), the mapped file's constructor and open (0x0064dd70,
-0x0064de20; 0x0062ae90, 0x0062aee0), the palette's constructor (0x0060f580,
-0x005fbfa0) and destructor, operator new and delete, and the palette
-list's `add` (Steam 0x006134d0, which GOG's open has inlined).
+player's constructor and its setup after open (0x005f7b30, 0x005f7b60),
+the sprite's copy (0x005f8af0), the mapped file's constructor and open
+(0x0062ae90, 0x0062aee0), the palette's constructor (0x005fbfa0) and
+destructor, and operator new and delete; open inlines the palette list's
+`add`.
 
 ### The file
 
@@ -193,7 +180,7 @@ fields after `oframe2`:
 
 Each direction's frames follow each other, with a ring frame after its last,
 a delta back to its first; in the files every direction has one. A file of
-another creator (319 of the installs' 1576 FLCs, 169 of them with creator
+another creator (319 of the install's 1576 FLCs, 169 of them with creator
 0) is always copied, and the copy gets a header of one direction
 of all its frames (0x58 = 0x1c, 0x5c = 0, the left and top 0, the sprite
 the frame's size, and the creator Civ3's).
@@ -220,7 +207,7 @@ DELTA_FLC writes the last byte of a line at the header's width less one.
 
 ### The objects
 
-The player (vtable 0x006824c0 in Steam), 0x44 bytes:
+The player (vtable 0x00665450), 0x44 bytes:
 
 | Offset | Type | Field |
 |---|---|---|
@@ -250,7 +237,7 @@ The FLC, 0x84 bytes, after its player:
 A palette (0x58 bytes) holds jgl's (`docs/re/jgl.md`, 2.6) at +4 once its
 slot 0 has made it; the colour loader reads and writes jgl's entries
 through its slots 4 and 5 (GetRGB and SetRGB). The palette list
-(Steam 0x00ccd688, GOG 0x00caade8) is an instance of a list template of the
+(0x00caade8) is an instance of a list template of the
 game's: vtable, vbptr, head, current, count, last index, an arena and the
 palette its last `add` made. `add` makes a node (0x1c bytes, in a circle
 through next and prev) and an item (0x10 bytes) in the list's arena, or
@@ -268,8 +255,7 @@ FLC:
 - the palette: with mode bit 0, one of the FLC's own (made once, 4 if new
   fails; 3 if `palette` is not null), whose slot 0 makes its jgl palette;
   with bit 1, the own one deleted and a new one from the palette list,
-  whose slot 0 makes it, which is kept in a global (Steam 0x00ccdb84, GOG
-  0x00cab2d0) that nothing reads (open's read of it is behind a test of
+  whose slot 0 makes it, which is kept in a global (0x00cab2d0) that nothing reads (open's read of it is behind a test of
   `mode & 3`, which is always 0 there); otherwise
   `palette`. Mode 3 is mode 1;
 - load(flags): the file's size (GetFileSize) and bytes; bit 2 of the
@@ -281,7 +267,7 @@ FLC:
   direction's frames are found by the size of each chunk, from the one
   before, skipping chunks that are not frames; the last direction's ring
   frame is not looked for;
-- the player's setup (Steam 0x00607c60): its sprite, with bit 1 of the
+- the player's setup (0x005f7b60): its sprite, with bit 1 of the
   flags a cache of each direction's first frame, which it decodes into the
   cache, and direction 0's first frame decoded.
 
@@ -307,35 +293,43 @@ decode_frame(direction, frame, player, target) returns the player's sprite
 The dispatcher decodes a frame's chunks in turn into `target`'s sprite, or
 the player's; while the player has a cache, is at frame 0 and has no
 target, each chunk of the frame copies the cached sprite of the direction
-instead (the sprite's copy, Steam 0x00609210). A frame inside a frame is
+instead (the sprite's copy, 0x005f8af0). A frame inside a frame is
 decoded like one.
 
-### The releases
+### Inlining and frames
 
-GOG's compiler inlined the mapped file's size and view, the palettes'
-read, write and deleting destructor, memcpy, memset and abs into the
-decoder, and the palette list's `add` (which Steam's open calls, 0x006134d0
-and the template's 0x004019d0) into open, which calls the nodes' and
-items' constructors (GOG 0x00601cb0, 0x00601cf0) but where it makes the
-list's first node in the list's own arena, whose constructor it inlined
-too. Its functions
-keep values in their argument slots (index the frames and the count
-indexed, open the blocks its constructors are called on, delta_flc and
-byte_run where the pixels go next), and decode_frame leaves its own alone,
-which Steam's overwrites with the direction and the frame it decodes.
+The compiler inlined the mapped file's size and view, the palettes' read,
+write and deleting destructor, memcpy, memset and abs into the decoder, and
+the palette list's `add` into open, which calls the nodes' and items'
+constructors (0x00601cb0, 0x00601cf0) but makes the list's first node in
+the list's own arena, whose constructor it inlined too. The functions keep
+values in their argument slots (index the frames and the count indexed,
+open the blocks its constructors are called on, delta_flc and byte_run
+where the pixels go next), and decode_frame leaves its own alone.
 
-GOG's colour loader copies each packet's entries at once from the
-packet's first, so a packet past entry 255 writes past its buffer, into
-its own frame; Steam's wraps the index around entry by entry. It copies 16
-bytes at a time with `movdqu` when the CPU-info library at start-up has
-set its SSE2 flag (0x00b429ac), and leaves what is left of the count after
-the blocks in its frame. The library is dropped, so the flag stays 0
-(`docs/re/gog.md`, 3.3): the hand-written loader copies plainly and leaves
-the packet's byte count there, as the plain path does.
+The colour loader copies each packet's entries at once from the packet's
+first, so a packet past entry 255 writes past its buffer, into its own
+frame. It copies 16 bytes at a time with `movdqu` when the SSE2 flag at
+0x00b429ac is set, and leaves what is left of the count after the blocks in
+its frame. The Intel CPU-info library that the start-up runs (0x0062ce00)
+sets the flag when its probe (0x00642290: `xorpd xmm0, xmm0` inside
+`__try`) does not fault, even though the runtime's `cpuid` reports no SSE2
+(the recompiler has `op_movdqu` in `tools/recomp/lift.py` for it). Both
+paths give the same palette. They leave different values in one slot of the
+frame, `[esp+0Ch]`: each packet stores its byte count there (`count*3`,
+0x006018ed), and the SSE2 path, when the count is at least 16, overwrites
+it with what is left after the 16-byte blocks (`count*3 & 0xF`,
+0x0060192d). The SSE2 path also leaves its last block in xmm0, which
+nothing else reads. The library is dropped (#86, `civ3/libs/cpu_info.cpp`,
+`docs/ARCHITECTURE.md`, "Dropped libraries"), so the flag stays 0: the
+hand-written loader copies plainly and leaves the packet's byte count
+there, as the plain path does, as the original does on a CPU without SSE2;
+the tester's flc test leaves the flag at 0. The build without hand-written
+code (`-DCIV3_OVERRIDES=OFF`) runs the original library and loader.
 
 The hand-written functions keep none of the originals' frames but the
 palette entries whose address the colour loaders pass on
-(`tools/recomp/data/kept.json` lists nothing of theirs). GOG's load leaves
+(`tools/recomp/data/kept.json` lists nothing of theirs). The load leaves
 ecx and edx as the original's paths do, as open pushes their high words
 with the counts it passes to index. Of the argument slots that the
 originals use as variables, which are their own frames once they return,
@@ -355,63 +349,60 @@ by the static constructor that reads `text\Labels.txt` and
 
 ### The functions
 
-| Function (`civ3/engine/files.cpp`) | Steam | GOG | Convention |
-|---|---|---|---|
-| `search_path_find(name)`: where the file is, in the search buffer, or 0 (below) | 0x006521a0 | 0x0062e6f0 | cdecl |
-| `search_path_fopen(name, mode)`: `fopen` of what find gives, or of `name` | 0x00657e80 | 0x006340b0 | cdecl |
-| `mapped_file_open(path, sequential)`: the view, or 0 (below) | 0x0064de20 | 0x0062aee0 | thiscall, `ret 8` |
-| `mapped_file_close()`: the view unmapped, the mapping and the file closed | 0x0064e0b0 | 0x0062b0c0 | thiscall |
-| `text_reader_construct()`: the vtable, an empty name, no file or buffers | 0x00629e10 | 0x0060e730 | thiscall |
-| `text_reader_close()`: `fclose` of the file, if one is open | 0x00629fd0 | 0x0060e840 | thiscall |
-| `text_reader_open(name, key)`: 0 at the key's line, else 1 (below) | 0x0062a010 | 0x0060e870 | thiscall, `ret 8` |
-| `text_reader_read_line()`: the next line (below) | 0x0062a2d0 | 0x0060eae0 | thiscall |
-| `text_open(name, key)`: the global reader's open | 0x00629d20 | 0x0060e6b0 | cdecl |
-| `text_read_line()`: the global reader's read_line | 0x00629d50 | 0x0060e6d0 | cdecl |
-| `string_strip_newline(s)`: the last LF cut off, with what follows it | 0x00618060 | 0x00601de0 | cdecl |
-| `string_trim(s)`: trim_end, then trim_start | 0x00618030 | 0x00601dc0 | cdecl |
-| `string_trim_end(s)`: white space cut off the end (below) | 0x00617fd0 | 0x00601d80 | cdecl |
-| `string_trim_start(s)`: the white space at the start cut off, the rest moved with strcpy | 0x00617f80 | 0x00601d30 | cdecl |
+| Function (`civ3/engine/files.cpp`) | Address | Convention |
+|---|---|---|
+| `search_path_find(name)`: where the file is, in the search buffer, or 0 (below) | 0x0062e6f0 | cdecl |
+| `search_path_fopen(name, mode)`: `fopen` of what find gives, or of `name` | 0x006340b0 | cdecl |
+| `mapped_file_open(path, sequential)`: the view, or 0 (below) | 0x0062aee0 | thiscall, `ret 8` |
+| `mapped_file_close()`: the view unmapped, the mapping and the file closed | 0x0062b0c0 | thiscall |
+| `text_reader_construct()`: the vtable, an empty name, no file or buffers | 0x0060e730 | thiscall |
+| `text_reader_close()`: `fclose` of the file, if one is open | 0x0060e840 | thiscall |
+| `text_reader_open(name, key)`: 0 at the key's line, else 1 (below) | 0x0060e870 | thiscall, `ret 8` |
+| `text_reader_read_line()`: the next line (below) | 0x0060eae0 | thiscall |
+| `text_open(name, key)`: the global reader's open | 0x0060e6b0 | cdecl |
+| `text_read_line()`: the global reader's read_line | 0x0060e6d0 | cdecl |
+| `string_strip_newline(s)`: the last LF cut off, with what follows it | 0x00601de0 | cdecl |
+| `string_trim(s)`: trim_end, then trim_start | 0x00601dc0 | cdecl |
+| `string_trim_end(s)`: white space cut off the end (below) | 0x00601d80 | cdecl |
+| `string_trim_start(s)`: the white space at the start cut off, the rest moved with strcpy | 0x00601d30 | cdecl |
 
-The GOG partners, which `recomp.match` pairs with low similarity, were
-checked by hand: the thunks name the global reader (Steam 0x00ccfe18, GOG
-0x00cad530) and the methods they call, and the methods' bodies are the same
-but for what GOG's compiler inlined. Steam's `string_clear` and
-`string_append` (above) build the search path's paths; GOG's compiler
-inlined them, and `strlen`, `strcpy` and `strcat` in the reader's open, as
-string instructions, which leave in esi and edi what the callees after them
-save (`civ3/engine/files.cpp` sets them so). GOG's `text_read_line`
-is `mov ecx, reader; jmp read_line`, and its `search_path_fopen` writes the
-path into its own argument's slot and jumps to `fopen`.
+The thunks name the global reader (0x00cad530) and the methods they call.
+The compiler inlined `string_clear` and `string_append` (above), which build
+the search path's paths, and `strlen`, `strcpy` and `strcat` in the
+reader's open, as string instructions, which leave in esi and edi what the
+callees after them save (`civ3/engine/files.cpp` sets them so).
+`text_read_line` is `mov ecx, reader; jmp read_line`, and
+`search_path_fopen` writes the path into its own argument's slot and jumps
+to `fopen`.
 
 Other methods of the reader stay recompiled: the constructor with a buffer
-size (Steam 0x00629e70) and `init(size)` (0x00629ee0), which allocate the
+size (0x0060e760) and `init(size)` (0x0060e7a0), which allocate the
 line and field buffers with `heap_alloc` (returning 4 if that fails), and
-their release (0x00629f50); the field reader (0x0062a3c0, GOG 0x0060eb70),
+their release (0x0060e7f0); the field reader (0x0060eb70),
 which copies the line from `next` up to a comma into the field buffer and
-trims it, and the methods that pass a line or a field on (0x0062a390,
-0x0062a480, 0x0062a4b0, 0x0062a4e0), with their thunks of the global reader
-(Steam 0x00629d70 to 0x00629df0, GOG 0x0060e6e0 to 0x0060e720, of which
+trims it, and the methods that pass a line or a field on (0x0060eb50,
+0x0060ebe0, 0x0060ec00, 0x0060ec10), with their thunks of the global reader
+(0x0060e6e0 to 0x0060e720, of which
 `civ3/overrides.toml` names those of the field, the number and the bits,
 `text_read_field`, `text_read_number` and `text_read_bits`, which the
 new-game setup's reader calls: `docs/re/exe-os.md`, 4);
-`text_index_find` (0x0062a700, GOG 0x0060ed70, below); and the mapped file's
-constructor (0x0064dd70) and its open for writing (0x0064df40).
+`text_index_find` (0x0060ed70, below); and the mapped file's
+constructor (0x0062ae90) and its open for writing (0x0062afa0).
 
 ### The search path
 
-`search_path_find(name)` returns the search buffer (Steam 0x00ceea30, GOG
-0x00ccc6f0, 0x100 bytes) holding the path that FindFirstFileA finds, or 0:
+`search_path_find(name)` returns the search buffer (0x00ccc6f0, 0x100 bytes) holding the path that FindFirstFileA finds, or 0:
 - no name gives 0, and the buffer itself is taken as found;
 - a name with a drive (its second byte `:`) is taken as it is, if it
   exists (the handle goes to FindClose even when it is
   INVALID_HANDLE_VALUE);
-- otherwise the search folder (Steam 0x00cee930, GOG 0x00ccc5f0), if it is
-  set, then the base folder (0x00ceeb30, 0x00ccc7f0), set or not, then the
-  last folder (0x00cee830, 0x00ccc4f0), if it is set, each with the name
-  appended. The game sets only the search folder (Steam 0x00652130, which
+- otherwise the search folder (0x00ccc5f0), if it is
+  set, then the base folder (0x00ccc7f0), set or not, then the
+  last folder (0x00ccc4f0), if it is set, each with the name
+  appended. The game sets only the search folder (0x0062e660, which
   puts the base folder before a relative one); nothing writes the other
   two, so the base folder's try is the name as it is, relative to the
-  working directory (or absolute, in GOG's paths, `docs/re/gog.md`, 3.1).
+  working directory (or absolute, as the game's paths are, `docs/re/exe-os.md`, 3.1).
 
 The paths are appended with `strcat`, so a folder and a name of more than
 0xff bytes run past the buffer, into the base folder.
@@ -420,7 +411,7 @@ The paths are appended with `strcat`, so a folder and a name of more than
 
 | Offset | Type | Field |
 |---|---|---|
-| 0x00 | vtable | Steam 0x0068f848, GOG 0x006724ac: slot 0 the scalar deleting destructor |
+| 0x00 | vtable | 0x006724ac: slot 0 the scalar deleting destructor |
 | 0x04 | pointer | the view, or null |
 | 0x08 | handle | the file's, INVALID_HANDLE_VALUE while none is open |
 | 0x0c | handle | the file mapping's, or 0 (on the platform the view) |
@@ -433,21 +424,19 @@ FILE_FLAG_SEQUENTIAL_SCAN for a non-zero `sequential`, else
 FILE_FLAG_RANDOM_ACCESS), maps it whole with
 CreateFileMappingA(PAGE_READONLY) and MapViewOfFile(FILE_MAP_READ), keeps
 GetFileSize's size, and returns the view. A failure returns 0 with nothing
-open: CreateFileA's after GetLastError (whose result Steam keeps in a local
-and compares with ERROR_FILE_NOT_FOUND, to return 0 either way), the
+open: CreateFileA's after GetLastError (whose result is compared with
+ERROR_FILE_NOT_FOUND, to return 0 either way), the
 mapping's and the view's after close. `close()` unmaps a view, closes a
 mapping and the file, and clears each.
 
-`create(path, size, sequential)` (Steam 0x0064df40, GOG 0x0062afa0, `ret
-0xc`), with which the game writes its saves and `CampaignRecord.hof`, closes
+`create(path, size, sequential)` (0x0062afa0, `ret 0xc`), with which the game writes its saves and `CampaignRecord.hof`, closes
 what it had, keeps the size, makes the file with CreateFileA(GENERIC_READ |
 GENERIC_WRITE, CREATE_ALWAYS), sets its end at the size (whether that works
 or not), maps it with PAGE_READWRITE and FILE_MAP_ALL_ACCESS and zeroes the
-view's `size` bytes; closing writes the view back. The constructor (Steam
-0x0064dd70, GOG 0x0062ae90) gives the fields above their empty values, the
-destructor (0x0064ddf0, 0x0062aed0) is `close`, and Steam's size (0x006106e0)
-and view (0x0060b0f0) are GetFileSize of the handle and the view, which
-GOG's compiler inlined.
+view's `size` bytes; closing writes the view back. The constructor
+(0x0062ae90) gives the fields above their empty values, the destructor
+(0x0062aed0) is `close`, and the size and the view, GetFileSize of the
+handle and the view, are inlined.
 
 On the platform (`civ3/engine/files.cpp`, all `native`, #154) the file is
 the platform's (`platform/file.h`), and its view is guest memory of the
@@ -457,7 +446,7 @@ and a writable one, `create`'s, is written back by `unmap`. There is no
 mapping object: the mapping field holds the view's address while there is
 one, which nothing reads: the field keeps the original's meaning of a
 mapping that is open, and lets the tester compare the object whole. An empty file has no view, as
-Windows maps none. Where GOG's code asks GetFileSize of an open mapped file's
+Windows maps none. Where the code asks GetFileSize of an open mapped file's
 handle (the FLC's load, the PCX reader), the hand-written code takes the
 size that open measured, which a file opened for reading keeps. The view's
 address changes nothing the game reads (#103): the golden master's value
@@ -469,7 +458,7 @@ The reader, 0x21c bytes:
 
 | Offset | Type | Field |
 |---|---|---|
-| 0x000 | vtable | Steam 0x00683270, GOG 0x00666218 |
+| 0x000 | vtable | 0x00666218 |
 | 0x004 | char[0x104] | the file's name, as open was last given it, ".txt" added if it had no dot |
 | 0x108 | char[0x104] | the search buffer's path when the file was opened |
 | 0x20c | pointer | where the field reader goes on: the line, after a read |
@@ -514,12 +503,10 @@ set to it. So:
   search may go round once (below); a closed one is opened again by the
   reader's name;
 - `#` and the key go into a local of 0x50 bytes, so a key of 0x4f bytes or
-  more runs past it: in Steam into open's other locals (the key's offset,
-  then from 0x53 bytes whether the search may go round, then `this`), which
-  it reads back from the frame; in GOG into its return address and
-  arguments. The game's keys are short; the installs' longest lines that
-  start with `#` are comments, which nothing looks up;
-- the key indexes (Steam 0x00cd0040, GOG 0x00cad758: four of 0x124 bytes, a
+  more runs past it, into open's return address and arguments. The game's
+  keys are short; the install's longest lines that start with `#` are
+  comments, which nothing looks up;
+- the key indexes (0x00cad758: four of 0x124 bytes, a
   file's name at +4, the number of its keys at +0x108 and an arena at
   +0x10c whose buffer holds them, each an offset and the key) give the
   key's offset in the file, the names and keys compared without case and
@@ -544,7 +531,7 @@ to skip; the reader knows none.
 
 The tester's text test (`tools/recomp/tests/text.py`) runs these functions
 on the C runtime's streams over its in-memory file system, with the
-installs' 121 different text files (of `Text`, `Conquests`, `civ3PTW` and
+install's 121 different text files (of `Text`, `Conquests`, `civ3PTW` and
 their scenarios) read whole and searched for their keys, and generated
 files for the cases above (`tools/recomp/tests/README.md`).
 
@@ -554,12 +541,12 @@ The engine reads files of `[section]` and `key=value` lines, such as the units'
 animations (`Art\Units\<unit>\<unit>.ini`), through an object of its own and the
 text reader, by a full path (`civ3/include/civ3/engine/ini_file.h`):
 
-| Steam | GOG | Name | What |
-|---|---|---|---|
-| 0x00428ce0 | | (recompiled) | sets the file: with a `\` in the name, the folder before it (+0x04) and the name after it (+0x08), else the name, each a copy on the heap |
-| 0x00428dc0 | | (recompiled) | sets the section (+0x20c) to a name of up to 0x40 characters, else leaves it |
-| 0x00428e10, 0x00428e70, 0x00428f90 | | (recompiled) | read an int, a float and a string of a key of the section, with a default, through 0x00429380 and 0x004295d0 (the text reader, `CINIError` for none) |
-| 0x004290f0 | 0x004278b0 | `ini_file_path` | the path the reads take, in +0x0c (0x200 bytes) |
+| Address | Name | What |
+|---|---|---|
+| 0x00427590 | (recompiled) | sets the file: with a `\` in the name, the folder before it (+0x04) and the name after it (+0x08), else the name, each a copy on the heap |
+| 0x00427660 | (recompiled) | sets the section (+0x20c) to a name of up to 0x40 characters, else leaves it |
+| 0x004276a0, 0x00427700, 0x004277c0 | (recompiled) | read an int, a float and a string of a key of the section, with a default, through 0x00427b00 and 0x00427cf0 (the text reader, `CINIError` for none) |
+| 0x004278b0 | `ini_file_path` | the path the reads take, in +0x0c (0x200 bytes) |
 
 `ini_file_path` (#169, `native`, `civ3/engine/ini_file.cpp`) fails (al 0) where the
 file has no name or no section; where it has no folder, it first takes a copy of the
@@ -587,53 +574,45 @@ the same code draws on those surfaces, and
 
 All are methods of the engine's surface, thiscall:
 
-| Function (`civ3/engine/pcx.cpp`) | Steam | GOG | `ret` |
-|---|---|---|---|
-| `pcx_decode(data, size, palette, first, count)`: the front end (below) | 0x006157e0 | 0x00600220 | 0x14 |
-| `pcx_decode16(data, size, palette, first, count)`: into a 16-bit surface | 0x006537c0 | 0x0062fda0 | 0x14 |
-| `pcx_decode8(data, size, palette, first, count)`: into an 8-bit surface | 0x00653ce0 | 0x0062fa80 | 0x14 |
-| `dotted_hline16(x1, x2, y, colour)` | 0x006531d0 | 0x0062f6c0 | 0x10 |
-| `dotted_vline16(x, y1, y2, colour)` | 0x00653370 | 0x0062f890 | 0x10 |
-| `dotted_hline8(x1, x2, y, colour)` | 0x00653570 | 0x0062f410 | 0x10 |
-| `dotted_vline8(x, y1, y2, colour)` | 0x00653690 | 0x0062f550 | 0x10 |
+| Function (`civ3/engine/pcx.cpp`) | Address | `ret` |
+|---|---|---|
+| `pcx_decode(data, size, palette, first, count)`: the front end (below) | 0x00600220 | 0x14 |
+| `pcx_decode16(data, size, palette, first, count)`: into a 16-bit surface | 0x0062fda0 | 0x14 |
+| `pcx_decode8(data, size, palette, first, count)`: into an 8-bit surface | 0x0062fa80 | 0x14 |
+| `dotted_hline16(x1, x2, y, colour)` | 0x0062f6c0 | 0x10 |
+| `dotted_vline16(x, y1, y2, colour)` | 0x0062f890 | 0x10 |
+| `dotted_hline8(x1, x2, y, colour)` | 0x0062f410 | 0x10 |
+| `dotted_vline8(x, y1, y2, colour)` | 0x0062f550 | 0x10 |
 
-The GOG partners were checked by hand: the front end calls the two
-decoders, which make surfaces of 16 and 8 bits; the 16-bit lines convert
-through the default palette, the vertical ones step by four times the
-pitch, the 8-bit ones by twice; GOG's lines read the clip RECT through
-the same sides in the same order. `recomp.match` had paired them with low
-similarity, as GOG's compiler inlined the surface's methods, strlen,
-memcpy and memset.
+The front end calls the two decoders, which make surfaces of 16 and 8
+bits; the 16-bit lines convert through the default palette, the vertical
+ones step by four times the pitch, the 8-bit ones by twice. The compiler
+inlined the surface's methods, strlen, memcpy and memset into them.
 
-The PCX reader (Steam 0x00610360, GOG 0x005fc820), the engine's method that
-the game's 377 calls go through, maps the file and calls the front end with
+The PCX reader (0x005fc820), the engine's method that
+the game's 383 calls go through, maps the file and calls the front end with
 its view and size ("The engine's surface", below). The
 lines are not PCX code: the engine draws a dotted rectangle with them
-(Steam 0x006165d0, through 0x00615700 and 0x00615770, which pick the 8-
+(0x00600aa0, through 0x00600160 and 0x006001c0, which pick the 8-
 or 16-bit line by the surface's bits), and they sit next to the decoders.
 
 The callees that stay recompiled are the screen's bits (`screen_depth`,
-Steam 0x00652f90, GOG 0x0062f2e0, 8 when its global is 0), the palette's
-constructor and destructor (0x0060f580 and 0x0060f620,
-0x005fbfa0 and 0x005fbfe0) and a method of it that does nothing
-(0x0060f650, 0x005fbff0: returns `this`), its load of a BITMAPINFO's colours
-(0x0060f820, 0x005fc0b0), the surface's taking of a palette (0x00615340,
-0x005fff10), and the fill of 16-bit pixels (0x0064fe70, 0x0062c770). Steam
-calls the surface's small methods, which GOG inlined: its pixel format, clip
-RECT, pitch, pixels and pixel addresses, and unlock (0x00609620, 0x00653190,
-0x00616920, 0x0061a090 and 0x00588110, 0x00652ef0 and 0x00653530,
-0x006168e0), the default palette (0x00608070, the global Steam 0x00ccd70c,
-GOG 0x00caae68) and the palette's lookup tables (0x00619d90, 0x00619dd0).
+0x0062f2e0, 8 when its global is 0), the palette's
+constructor and destructor (0x005fbfa0 and 0x005fbfe0) and a method of it that does nothing
+(0x005fbff0: returns `this`), its load of a BITMAPINFO's colours
+(0x005fc0b0), the surface's taking of a palette (0x005fff10), and the fill of 16-bit pixels (0x0062c770). The
+surface's small methods are inlined: its pixel format, clip RECT, pitch,
+pixels and pixel addresses, and unlock, the default palette (the global
+0x00caae68) and the palette's lookup tables.
 
 ### The front end
 
 `decode(data, size, palette, first, count)` returns 3 without data. A file
 may start with the string `monkey sweats on a tuesday` and its NUL, which
 the front end and each decoder skip (each function has a copy of the
-string: Steam 0x0074ce34, 0x007556b8, 0x007556d4; GOG 0x0072fe70,
-0x00738f34, 0x00738f18), taking its length off the size but in GOG's front
-end and 16-bit decoder, whose size is not read afterwards. None of the
-installs' files has it. A header whose bits a pixel are not 8 gives 0x17.
+string: 0x0072fe70, 0x00738f34, 0x00738f18), taking its length off the
+size but in the front end and the 16-bit decoder, whose size is not read
+afterwards. None of the install's files has it. A header whose bits a pixel are not 8 gives 0x17.
 Then it decodes into 16 bits if the surface's slot 0x10 gives another
 surface it stands for (a delegate) and the screen is not 8 bits deep, else
 into 8 bits, with the same arguments.
@@ -670,8 +649,7 @@ the lookup would read the guest's page 0. The golden master's sessions
 never get there: they decode into 8 bits only. The decoder fills the pixels
 with the fill of 16-bit pixels. With a palette given it calls the palette's
 method that does nothing, then destroys its own palette; the palette's
-construction is inside a `__try` whose handler (Steam 0x00681c7c, GOG
-0x00663aeb) destroys it, which the hand-written code registers in its frame
+construction is inside a `__try` whose handler (0x00663aeb) destroys it, which the hand-written code registers in its frame
 but leaves out otherwise.
 
 The surface's creation (`surface_create(width, height, bits)`, below) gives
@@ -682,12 +660,10 @@ loads the file's 256 colours (its last 0x300 bytes, after the 0x0c that
 marks them) into it: entries `first` to `first + count - 1`, each as an
 RGBQUAD in a BITMAPINFO on its stack, whose index is the entry modulo 256
 as C computes it, so entries past 255 wrap around and negative ones are
-written before the table, as far as the saved registers (Steam's entries
--27 to -29, GOG's -49 to -52), which the function then returns with. The
+written before the table, as far as the saved registers (entries -49 to
+-52), which the function then returns with. The
 palette's load reads the quads from `first` on, past the table where they
-wrap: in Steam's frame into the locals after it (the last entry's index,
-the entry after the last, the surface's creation's result, the height and
-the width), in GOG's as far as the return address. The surface then takes
+wrap, as far as the return address. The surface then takes
 the palette.
 
 ### The dotted lines
@@ -706,101 +682,96 @@ default palette's table of the surface's format, or nothing is drawn for a
 format other than RGB555 and RGB565. Without a default palette, the
 colour's low word is the pixel.
 
-### The releases
+### Frames
 
-Steam's functions keep every variable in their frames; GOG's keep them in
-registers, and write the pointer that the lines draw from into an argument
-slot (the hlines' y, the vlines' reserved local) and the vlines' pitch into
-x's slot. GOG's 8-bit decoder keeps the data and size past the prefix in
-their argument slots, as Steam's three do; GOG's front end and 16-bit
-decoder keep them in registers.
+The functions keep their variables in registers, and the lines write the
+pointer that they draw from into an argument slot (the hlines' y, the
+vlines' reserved local) and the vlines' pitch into x's slot. The 8-bit
+decoder keeps the data and size past the prefix in their argument slots;
+the front end and the 16-bit decoder keep them in registers.
 
 ## The engine's surface
 
 The engine's object around one of jgl's surfaces (`docs/re/jgl.md`, 2.4),
 which the PCX decoders and the dotted lines draw on and most of the game's
 art is loaded into; C3X calls it `PCX_Image`. jgl's surface keeps it as its
-owner, and the screen (Steam 0x00ccf900, `docs/re/jgl.md`, 2.3) is one.
+owner, and the screen (0x00cad030, `docs/re/jgl.md`, 2.3) is one.
 `civ3/engine/surface.cpp` hand-writes the constructor, the destructors and
 release, the making of the jgl surface and the PCX reader, and
 `civ3/include/civ3/engine/pcx.h` declares the object. The rest of the class
 (its drawing, fills and palettes, which follow the reader in the code, from
-Steam 0x00610710) stays recompiled.
+0x005fcab0) stays recompiled.
 
 ### The functions
 
 All are methods, thiscall:
 
-| Function (`civ3/engine/surface.cpp`) | Steam | GOG | `ret` |
-|---|---|---|---|
-| `surface_construct()`: the base's and the tables' constructors, the fields cleared | 0x0060fc10 | 0x005fc420 | |
-| `surface_delete(flags)`: the scalar deleting destructor (vtable slot 3) | 0x0060fea0 | 0x005fc560 | 4 |
-| `surface_destruct()`: release, and the tables' destructors | 0x0060fee0 | 0x005fc580 | |
-| `surface_release()`: everything the surface holds let go (below) | 0x0060ff60 | 0x005fc5f0 | |
-| `surface_init(width, height, bits, flags, kind, unused)`: a new jgl surface (below) | 0x006101f0 | 0x005fc710 | 0x18 |
-| `surface_create(width, height, bits)`: the decoders' (below) | 0x006102c0 | 0x005fc7b0 | 0xc |
-| `pcx_read(path, palette, first, count, flags)`: the PCX reader (below) | 0x00610360 | 0x005fc820 | 0x14 |
+| Function (`civ3/engine/surface.cpp`) | Address | `ret` |
+|---|---|---|
+| `surface_construct()`: the base's and the tables' constructors, the fields cleared | 0x005fc420 | |
+| `surface_delete(flags)`: the scalar deleting destructor (vtable slot 3) | 0x005fc560 | 4 |
+| `surface_destruct()`: release, and the tables' destructors | 0x005fc580 | |
+| `surface_release()`: everything the surface holds let go (below) | 0x005fc5f0 | |
+| `surface_init(width, height, bits, flags, kind, unused)`: a new jgl surface (below) | 0x005fc710 | 0x18 |
+| `surface_create(width, height, bits)`: the decoders' (below) | 0x005fc7b0 | 0xc |
+| `pcx_read(path, palette, first, count, flags)`: the PCX reader (below) | 0x005fc820 | 0x14 |
 
-The GOG partners were checked by hand, C3X's table's among them (its
-constructor and reader): GOG's constructor and destructor write the same
-vtable (0x006711d0), whose slots lead to GOG's functions of the table, and
-the other functions call each other as Steam's do, with GOG's compiler's
-inlining: the base's constructor, the default font (Steam's
-`default_font_get`, 0x006111f0), the mapped file's size and view, the
-palettes' deleting destructor, the reader's `strcat` and `strlen` (string
-instructions) and the palette list's `add` but for the template's (GOG
-0x004017e0, `palette_list_template_add`, Steam 0x004019d0, which Steam's
-`palette_list_add` 0x006134d0 calls).
+The constructor and destructor write the vtable (0x006711d0), whose slots
+lead to the table's functions. The compiler inlined into them the base's
+constructor, the default font's getter, the mapped file's size and view,
+the palettes' deleting destructor, the reader's `strcat` and `strlen`
+(string instructions) and the palette list's `add` but for the template's
+(0x004017e0, `palette_list_template_add`).
 
-The vtable (Steam 0x0068e2cc, GOG 0x006711d0):
+The vtable (0x006711d0):
 
-| Slot | Steam | GOG | |
-|---|---|---|---|
-| 0 | 0x00415520 | 0x00414910 | `(width, height, bits, flags)`: `surface_init` with a kind of 0 |
-| 1 | 0x00415540 | 0x00414930 | `surface_create`, Steam's through a copy of its arguments, GOG's a `jmp` |
-| 2 | 0x00415560 | 0x00414940 | `jmp surface_release` |
-| 3 | 0x0060fea0 | 0x005fc560 | `surface_delete` |
-| 4 | 0x004cf6b0 | 0x005f9930 | the delegate: `xor eax, eax; ret`, none. A derived class's gives the object it stands for, whose slot 3 makes the jgl surface |
+| Slot | Address | |
+|---|---|---|
+| 0 | 0x00414910 | `(width, height, bits, flags)`: `surface_init` with a kind of 0 |
+| 1 | 0x00414930 | a `jmp` to `surface_create` |
+| 2 | 0x00414940 | `jmp surface_release` |
+| 3 | 0x005fc560 | `surface_delete` |
+| 4 | 0x005f9930 | the delegate: `xor eax, eax; ret`, none. A derived class's gives the object it stands for, whose slot 3 makes the jgl surface |
 
-The base's vtable (Steam 0x0068e2f8, GOG 0x006711e4) has `_purecall` in
-three slots; its constructor (Steam 0x00612f20) writes it and clears the
-jgl surface.
+The base's vtable (0x006711e4) has `_purecall` in three slots; its
+constructor, inlined in `surface_construct`, writes it and clears the jgl
+surface.
 
 ### The object
 
-0x2b8 bytes (the game makes arrays of them of that size, Steam 0x00423e6b):
+0x2b8 bytes (the game makes arrays of them of that size, 0x004228bb):
 
 | Offset | Type | Field |
 |---|---|---|
 | 0x000 | vtable | |
 | 0x004 | pointer | the jgl surface, or null |
 | 0x008 | uint32 | the flags the jgl surface is made with; 0 from the constructor, 1 once one is made unless given others |
-| 0x00c | code pointer | a hook, cdecl `(text, x, y, length)`, that the text drawing (Steam 0x00611fe0) calls first: if it returns other than 0, that is returned and nothing drawn |
-| 0x010 | code pointer | a hook, cdecl `(text, kind)`, that the paragraph drawing (Steam 0x00611400) calls before each paragraph of its list |
+| 0x00c | code pointer | a hook, cdecl `(text, x, y, length)`, that the text drawing calls first: if it returns other than 0, that is returned and nothing drawn |
+| 0x010 | code pointer | a hook, cdecl `(text, kind)`, that the paragraph drawing (0x005fd420) calls before each paragraph of its list |
 | 0x014 | int32 | the indent of a wrapped text's lines after the first |
 | 0x018 | int32 | the indent still to apply: set to 0x014's as a wrapped text starts, and cleared once its first line is done, when the width shrinks by it and, in drawing, x grows by it |
 | 0x01c | uint32 | the count of lines that the last wrapped text took, drawn or measured |
 | 0x020 | uint32 | the kind, `surface_init`'s fifth argument; release clears it. The text drawing reads its bit 2 |
 | 0x024 | uint32 | cleared by the constructor and release; nothing in the engine reads it |
-| 0x028 | byte | whether the OpenGL renderer (Steam 0x0064e220) has set the pixel format of the DC that the jgl surface gives it (slot 0x28), which it does once |
+| 0x028 | byte | whether the OpenGL renderer (0x0062b1a0) has set the pixel format of the DC that the jgl surface gives it (slot 0x28), which it does once |
 | 0x02c | int32 | -1 from the constructor and release; nothing in the engine reads it |
-| 0x030, 0x034, 0x038 | uint32 | the markup style (below) that drawing, finding where a line wraps (Steam 0x00612920) and measuring (Steam 0x00612f90) are each in; Steam 0x00616440 sets all three (0 to 3, else 0) and clears 0x03c |
+| 0x030, 0x034, 0x038 | uint32 | the markup style (below) that drawing, finding where a line wraps (0x005fe1f0) and measuring (0x005fe590) are each in; a method of the surface sets all three (0 to 3, else 0) and clears 0x03c |
 | 0x03c | uint32 | the tag being read, which the three share: 1 in `$LINK<`, 2 in its target, up to `>` |
-| 0x040 | uint32 | whether text is read with markup; the global Steam 0x0074ce2c, GOG 0x0072fe68 (1) from the constructor and release |
+| 0x040 | uint32 | whether text is read with markup; the global 0x0072fe68 (1) from the constructor and release |
 | 0x044 | int32 | the index of the drop-down being drawn, the digit after `$DROPDOWN` or `$DROPLINK`; -1 from the constructor and release |
 | 0x048, 0x04c, 0x050 | uint32 | the drop-down state of finding where a line wraps, measuring and drawing: 1 in one, 2 at its closing `~` |
 | 0x054 | pointer | the sprite that the end of a drop-down is drawn with, or null, which measuring counts as 25 pixels wide (30 without it); cleared by the constructor only |
 | 0x058 | uint32 | cleared by the constructor only; nothing in the engine reads it |
-| 0x05c | 4 pointers | a font for each style: the default font (Steam 0x00ce6254, GOG 0x00cc3f20) and three nulls from the constructor and release; `surface_set_font` (Steam 0x00611210, GOG 0x005fd320) sets the four, the first only if its second dword is set. A style without a font is drawn with the first |
+| 0x05c | 4 pointers | a font for each style: the default font (0x00cc3f20) and three nulls from the constructor and release; `surface_set_font` (0x005fd320) sets the four, the first only if its second dword is set. A style without a font is drawn with the first |
 | 0x06c | 4 int32 | each style's text colour: a palette index, or with bit 31 an RGB colour; 0 and -1 three times from the constructor and release, and a style with -1 takes the first style's colour and shadow |
 | 0x07c | 4 int32 | each style's shadow colour, -1 for none, from the constructor and release |
-| 0x08c, 0x09c | 4 int32 each | each style's shadow offset, x and y, 2 from the constructor and release. Steam 0x00611290, 0x006112d0, 0x00611320 and 0x00611370 set a style's four values (C3X's `PCX_Image_set_text_effects`, the first) |
+| 0x08c, 0x09c | 4 int32 each | each style's shadow offset, x and y, 2 from the constructor and release. 0x005fd360, 0x005fd390, 0x005fd3c0 and 0x005fd3f0 set a style's four values (C3X's `PCX_Image_set_text_effects`, the first) |
 | 0x0ac | pointer | the surface's own palette (0x58 bytes, `docs/re/engine.md`, "The objects"), which the reader makes |
 | 0x0b0 | uint32 | the count of hypertext links of the text drawn since `surface_reset_links`, which clears it; past 0x28, a message box says "Maximum hypertext links exceeded" |
-| 0x0b4 | 0x60 bytes | the links' spots: a table (vtable Steam 0x0068e938, constructor 0x0062ab40, destructor 0x0062abf0) of entries of 0x20 bytes, which Steam 0x0062ad20 adds with the link's index and the rectangle it was drawn in, and `surface_reset_links` (Steam 0x006153b0) resets to 0x50 entries |
+| 0x0b4 | 0x60 bytes | the links' spots: a table (vtable 0x006716f4, constructor 0x0060eff0, destructor 0x0060f070) of entries of 0x20 bytes, which 0x0060f150 adds with the link's index and the rectangle it was drawn in, and `surface_reset_links` (0x005fff40) resets to 0x50 entries |
 | 0x114 | 0x28 int32 | each link's target: its number, or -1 for a name; -2 from the constructor, release and `surface_reset_links` |
-| 0x1b4 | 0x28 pointers | each link's name, a block of the heap, which release frees with `heap_free` (GOG's `free`) and `surface_reset_links` forgets without freeing |
-| 0x254 | 0x60 bytes | the drop-downs' spots, of their text and of their arrows (Steam 0x00615460): a table as at 0x0b4, which `surface_reset_dropdowns` (Steam 0x00615430) resets to 10 entries |
+| 0x1b4 | 0x28 pointers | each link's name, a block of the heap, which release frees with `free` (`heap_free`, inlined) and `surface_reset_links` forgets without freeing |
+| 0x254 | 0x60 bytes | the drop-downs' spots, of their text and of their arrows: a table as at 0x0b4, which `surface_reset_dropdowns` (0x005fff90) resets to 10 entries |
 | 0x2b4 | uint32 | the count of drop-down spots, which `surface_reset_dropdowns` clears; past 20, a message box says "Maximum drop down spots exceeded!" and the spot is not kept |
 
 Text read with markup (0x040) changes style at `{` (1), `[` (2) and a
@@ -814,14 +785,14 @@ hooks, the indent or the drop-down's sprite.
 
 ### Making the jgl surface
 
-jgl's object (the global `jgl`, Steam 0x00ccdb7c, GOG 0x00cab2cc,
+jgl's object (the global `jgl`, 0x00cab2cc,
 `docs/re/jgl.md`, 2.2) makes a jgl surface of an owner with its slot 0x7c
 `(owner, flags)` and destroys one with its slot 0x8c `(surface)`, whose
 destructor clears the owner's pointer to it. The surface owns its jgl
 surface and its own palette:
 
 - release destroys the jgl surface, deletes the own palette unless
-  `surface_creating` (Steam 0x00ccdb78, GOG 0x00cab2c8) is set, frees the
+  `surface_creating` (0x00cab2c8) is set, frees the
   links' names at 0x1b4, and resets the fields as the constructor does, but
   for the flags at 0x008, the tables and the fields at 0x054 and 0x058;
 - `surface_init(width, height, bits, flags, kind, unused)` releases the
@@ -835,9 +806,8 @@ surface and its own palette:
   so that release keeps the palette that the decoder is loading the file's
   colours into, and makes the jgl surface through `surface_init(width,
   height, bits, 0, kind, 0)` with the surface's kind, or, with a delegate,
-  through the delegate's slot 3 `(width, height, 1, bits)`. Steam's code
-  pushes those arguments before it asks for the delegate, MSVC's order
-  without optimisation, and GOG's after.
+  through the delegate's slot 3 `(width, height, 1, bits)`, whose
+  arguments the code pushes after it asks for the delegate.
 
 So a second read into a surface releases the first's jgl surface and makes
 another of the new image's size and bits, but keeps its own palette, and
@@ -855,9 +825,8 @@ destroyed either way:
   of 0x58 and its constructor, 4 if new fails) and its slot 0 called, which
   makes its jgl palette; with bit 1 (and not bit 0), a new one of the
   engine's palette list (the own one deleted first), whose slot 0 is called
-  too and which is kept in `pcx_list_palette` (Steam 0x00ccdb60, GOG
-  0x00cab2b0), which nothing else reads; otherwise `palette`, which may be
-  null. Most of the game's 377 direct calls (Steam; 383 in GOG) pass 1 or
+  too and which is kept in `pcx_list_palette` (0x00cab2b0), which nothing else reads; otherwise `palette`, which may be
+  null. Most of the game's 383 direct calls pass 1 or
   2, about half each, and a few 0;
 - the name is `path` copied into a local of 0x104 bytes with `strcat`, and
   ".pcx" added if the search for a dot, back from its end, does not find one
@@ -874,6 +843,6 @@ destroyed either way:
   reader's test of `flags & 3` after the two bits is always false; other
   bits are not read.
 
-GOG's reader inlines the mapped file's size (GetFileSize through the
+The reader inlines the mapped file's size (GetFileSize through the
 import table) and view, and the template's add's wrapper: it clears the
 list's `made` itself, calls the template's add and reads `made` back.

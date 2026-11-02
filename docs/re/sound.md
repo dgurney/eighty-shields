@@ -1,4 +1,4 @@
-# sound.dll interface specification (Civ3 Conquests, Steam build)
+# sound.dll interface specification (Civ3 Conquests)
 
 This is the contract between `Civ3Conquests.exe` and `sound.dll`. A native (miniaudio)
 replacement must honour it.
@@ -61,13 +61,13 @@ Notation:
 
 ## 1. How the exe loads and drives sound.dll
 
-### 1.1 Loading (`FUN_0060b510`)
+### 1.1 Loading (`FUN_005f9d80`)
 
-* Calls `LoadLibraryA(".\\sound.dll")` and stores the handle in `DAT_00ccd620`.
+* Calls `LoadLibraryA(".\\sound.dll")` and stores the handle in `DAT_00caad7c`.
 * Then calls `GetProcAddress(h, MAKEINTRESOURCE(i))` for i = 1..11, storing the results in the
-  table at `0x00ccd5cc + 4*(i-1)`.
+  table at `0x00caad2c + 4*(i-1)`.
 * If any lookup returns NULL, it calls `FreeLibrary` and leaves sound disabled
-  (`DAT_00ccd624 = 0`).
+  (`DAT_00caad80 = 0`).
 * Version check: the exe calls `get_sound_version()`. If `((v >> 8) & 0xff) != 0x0d`, it shows the
   message box "The sound header files used in the game do not match the ones used in sound.dll.
   Check all sound.h and sound device.h versions!" with the title "Sound Version Warning". The
@@ -77,17 +77,17 @@ Notation:
 
 | ord | export (all `__cdecl`) | signature | exe pointer |
 |---|---|---|---|
-| 1 | `create_sound` | `SNDERR create_sound(Sound **out, const char *path_or_NULL, int type)` | `0x00ccd5cc` |
-| 2 | `delete_sound` | `SNDERR delete_sound(Sound *s)` | `0x00ccd5d0` |
-| 3 | `init_sound_timer` | `SNDERR init_sound_timer(int, unsigned flags)`. The exe passes `(0,0)`. | `0x00ccd5d4` |
-| 4 | `release_sound` | `SNDERR release_sound(void)` | `0x00ccd5d8` |
-| 5 | `Dll_Wave_Device::create_device` | `SNDERR (Wave_Device **out, unsigned long flags)` | `0x00ccd5dc` |
-| 6 | `Dll_Wave_Device::delete_device` | `SNDERR (void)` | `0x00ccd5e0` |
-| 7 | `Dll_Midi_Device::create_device` | `SNDERR (Midi_Device **out, unsigned long flags)` | `0x00ccd5e4` |
-| 8 | `Dll_Midi_Device::delete_device` | `SNDERR (void)` | `0x00ccd5e8` |
-| 9 | `Dll_Wave_In_Device::create_device` | `SNDERR (Wave_In_Device **out, unsigned long flags)` | `0x00ccd5ec` |
-| 10 | `Dll_Wave_In_Device::delete_device` | `SNDERR (void)` | `0x00ccd5f0` |
-| 11 | `get_sound_version` | `unsigned get_sound_version(void)`, which returns `0x05000d01` | `0x00ccd5f4` |
+| 1 | `create_sound` | `SNDERR create_sound(Sound **out, const char *path_or_NULL, int type)` | `0x00caad2c` |
+| 2 | `delete_sound` | `SNDERR delete_sound(Sound *s)` | `0x00caad30` |
+| 3 | `init_sound_timer` | `SNDERR init_sound_timer(int, unsigned flags)`. The exe passes `(0,0)`. | `0x00caad34` |
+| 4 | `release_sound` | `SNDERR release_sound(void)` | `0x00caad38` |
+| 5 | `Dll_Wave_Device::create_device` | `SNDERR (Wave_Device **out, unsigned long flags)` | `0x00caad3c` |
+| 6 | `Dll_Wave_Device::delete_device` | `SNDERR (void)` | `0x00caad40` |
+| 7 | `Dll_Midi_Device::create_device` | `SNDERR (Midi_Device **out, unsigned long flags)` | `0x00caad44` |
+| 8 | `Dll_Midi_Device::delete_device` | `SNDERR (void)` | `0x00caad48` |
+| 9 | `Dll_Wave_In_Device::create_device` | `SNDERR (Wave_In_Device **out, unsigned long flags)` | `0x00caad4c` |
+| 10 | `Dll_Wave_In_Device::delete_device` | `SNDERR (void)` | `0x00caad50` |
+| 11 | `get_sound_version` | `unsigned get_sound_version(void)`, which returns `0x05000d01` | `0x00caad54` |
 
 `SNDERR` is an int: 0 = OK.
 * Observed values: 1 = not initialised or failure, 3 = needs the MIDI device, 0xb = unsupported
@@ -98,24 +98,24 @@ Notation:
 
 | address | what |
 |---|---|
-| `0x00ccd620` | HMODULE of sound.dll |
-| `0x00ccd624` | "sound initialised" flag |
-| `0x00ccd5cc..0x00ccd5f4` | export table (above) |
-| `0x00ccd3e0` | exe **Wave device manager** (exe class, vtable `0x0068daf0`, size 0x1e4). `+0x14` (`0x00ccd3f4`) holds the DLL `Wave_Device*`. It has 16 channel records at `+0x24 + ch*0x1c`: `+0` byte enabled, `+1` byte paused, `+4` volume 0..127, `+8` list of members. |
-| `0x00ccd3b8` | exe **Midi device manager** (vtable `0x0068db9c`). `+0x14` (`0x00ccd3cc`) holds the DLL `Midi_Device*`. |
-| `0x00ccd5f8` | exe **Wave-in device manager** (vtable `0x0068dc00`). `+0x14` (`0x00ccd60c`) holds the DLL `Wave_In_Device*`. It stays NULL in practice. |
-| `0x00ccd5c4` / `0x00ccd5c8` | Head and tail of the exe's global list of live sound proxies. The links are `+0x48`/`+0x4c`, and flag `+0x44` bit 1 marks membership. |
-| `0x00a74960` | DLL type-8 playlist object for map music. It is a raw DLL object with no proxy. |
-| `0x00a74964` | Previous playlist, kept while it fades out. |
-| `0x00a72ab8` | `Sound_Info_Array`: 63 wave proxies of 0x6c bytes each for UI sound effects. `play_sound_effect(i)` (`0x00541d30`) calls `Play` on element i. |
-| `0x00a747e0` / `0x00a74770` | Wave proxies for the menu music (`Sounds\menu\menu1.mp3`) and the credits music (`sounds\Credit Music mix.mp3`). |
-| `0x00a72818` | Wave proxy for diplomacy music (`Sounds\Diplomusic\*.mp3`). |
-| `0x00a72890` | Wave proxy for ambient sounds (random pan and pitch, `FUN_004e0840`). **[guess]** |
+| `0x00caad7c` | HMODULE of sound.dll |
+| `0x00caad80` | "sound initialised" flag |
+| `0x00caad2c..0x00caad54` | export table (above) |
+| `0x00caab40` | exe **Wave device manager** (exe class, vtable `0x00670a00`, size 0x1e4). `+0x14` (`0x00caab54`) holds the DLL `Wave_Device*`. It has 16 channel records at `+0x24 + ch*0x1c`: `+0` byte enabled, `+1` byte paused, `+4` volume 0..127, `+8` list of members. |
+| `0x00caab18` | exe **Midi device manager** (vtable `0x00670ab0`). `+0x14` (`0x00caab2c`) holds the DLL `Midi_Device*`. |
+| `0x00caad58` | exe **Wave-in device manager** (vtable `0x00670b18`). `+0x14` (`0x00caad6c`) holds the DLL `Wave_In_Device*`. It stays NULL in practice. |
+| `0x00caad24` / `0x00caad28` | Head and tail of the exe's global list of live sound proxies. The links are `+0x48`/`+0x4c`, and flag `+0x44` bit 1 marks membership. |
+| `0x00a52160` | DLL type-8 playlist object for map music. It is a raw DLL object with no proxy. |
+| `0x00a52164` | Previous playlist, kept while it fades out. |
+| `0x00a502b8` | `Sound_Info_Array`: 63 wave proxies of 0x6c bytes each for UI sound effects. `play_sound_effect(i)` (`0x00537700`) calls `Play` on element i. |
+| `0x00a51fe0` / `0x00a51f70` | Wave proxies for the menu music (`Sounds\menu\menu1.mp3`) and the credits music (`sounds\Credit Music mix.mp3`). |
+| `0x00a50018` | Wave proxy for diplomacy music (`Sounds\Diplomusic\*.mp3`). |
+| `0x00a50090` | Wave proxy for ambient sounds (random pan and pitch, `FUN_004d7ec0`). **[guess]** |
 
-### 1.3 Initialisation (`FUN_0060b350(HWND hwnd, unsigned flags)`, cdecl)
+### 1.3 Initialisation (`FUN_005f9c50(HWND hwnd, unsigned flags)`, cdecl)
 
-The callers are `FUN_0055a5e0` (startup) and `FUN_005786f0`. Both call it as
-`FUN_0060b350(jgl->GetHWND(), 2)`.
+The callers are `FUN_0054f5d0` (startup) and `FUN_0056bf90`. Both call it as
+`FUN_005f9c50(jgl->GetHWND(), 2)`.
 
 1. Loads the DLL (1.1).
 2. `init_sound_timer(0, 0)`.
@@ -127,18 +127,18 @@ The callers are `FUN_0055a5e0` (startup) and `FUN_005786f0`. Both call it as
    sound.
 5. `if (flags & 8)`: creates and initialises the Wave_In_Device. **This never happens**,
    because flags is always 2.
-6. Sets `DAT_00ccd624 = 1`.
+6. Sets `DAT_00caad80 = 1`.
 
-Then `FUN_00541b70` does the following:
+Then `FUN_00537540` does the following:
 * Loads the volumes. Channel 0 (music) = `trunc(MusicVolume * MainVolume/127)` and channel 1
   (SFX) = `trunc(SFXVolume * MainVolume/127)`. The settings "Main Volume", "Music Volume" and
   "SFX Volume" each range 0..127 and default to 127.
-* Loads the 63 UI sounds (`FUN_00540cf0`, wave proxies with flags 0, added to channel 1).
+* Loads the 63 UI sounds (`FUN_005366c0`, wave proxies with flags 0, added to channel 1).
 * Loads the menu and credits mp3 (wave proxies with flags 0x506, added to channel 0).
-* Mutes channel 1 if the SFX preference bit is off. The preference word is `DAT_00a74e70`:
+* Mutes channel 1 if the SFX preference bit is off. The preference word is `DAT_00a52678`:
   bit 2 = SFX on, bit 3 = music on.
 
-### 1.4 Shutdown (`FUN_0060b410`)
+### 1.4 Shutdown (`FUN_005f9cd0`)
 
 1. Calls `release_sound()` first. The original DLL stops and destroys its timer there.
 2. For every object still in the exe's global list, the exe calls `delete_sound(obj->inner)` and
@@ -152,54 +152,54 @@ Then `FUN_00541b70` does the following:
 
 ### 1.5 Device methods the exe actually calls
 
-The exe wrapper classes forward many more slots: `FUN_00609a00..FUN_0060a750` for the wave
-device, and `FUN_0060a9c0`/`FUN_0060a9f0`/`FUN_0060ac30..FUN_0060ace0` for MIDI and wave-in.
+The exe wrapper classes forward many more slots: `FUN_005f8ff0..FUN_005f9710` for the wave
+device, and `FUN_005f98c0`/`FUN_005f98e0`/`FUN_005f9a50..FUN_005f9a90` for MIDI and wave-in.
 None of those wrappers has a caller. Only the following slots are reached:
 
 | device | slot | offset | call | exe site |
 |---|---|---|---|---|
-| Wave_Device | 4 | +0x10 | `SNDERR Initialize(HWND hwnd, unsigned flags=2)` | `FUN_00609940` |
-| Wave_Device | 5 | +0x14 | `SNDERR Shutdown()` | `FUN_006099b0` |
-| Wave_Device | 29 | +0x74 | `LPDIRECTSOUND GetDirectSound()`. The result is passed to `BinkSetSoundSystem(BinkOpenDirectSound, x)` before intro and victory movies (`FUN_00609dd0` → `FUN_0064ed90`). If it returns NULL, Bink skips that call. | `FUN_004eae30`, `FUN_004eafc0` |
-| Midi_Device | 4 | +0x10 | `SNDERR Initialize(HWND hwnd, unsigned flags=0)` | `FUN_0060a8c0` |
-| Midi_Device | 5 | +0x14 | `SNDERR Shutdown()` | `FUN_0060a930` |
-| Wave_In_Device | 4/5 | +0x10/+0x14 | Initialize/Shutdown. Unreachable (flags & 8 is never set). | `FUN_0060ab80`/`FUN_0060abe0` |
+| Wave_Device | 4 | +0x10 | `SNDERR Initialize(HWND hwnd, unsigned flags=2)` | `FUN_005f8f80` |
+| Wave_Device | 5 | +0x14 | `SNDERR Shutdown()` | `FUN_005f8fc0` |
+| Wave_Device | 29 | +0x74 | `LPDIRECTSOUND GetDirectSound()`. The result is passed to `BinkSetSoundSystem(BinkOpenDirectSound, x)` before intro and victory movies (`FUN_005f9170` → `FUN_0062ba10`). If it returns NULL, Bink skips that call. | `FUN_004e26a0`, `FUN_004e2820` |
+| Midi_Device | 4 | +0x10 | `SNDERR Initialize(HWND hwnd, unsigned flags=0)` | `FUN_005f97f0` |
+| Midi_Device | 5 | +0x14 | `SNDERR Shutdown()` | `FUN_005f9840` |
+| Wave_In_Device | 4/5 | +0x10/+0x14 | Initialize/Shutdown. Unreachable (flags & 8 is never set). | `FUN_005f99e0`/`FUN_005f9a20` |
 
 ### 1.6 Exe channel manager behaviour (stays in the exe)
 
-The exe wave manager (`0x00ccd3e0`) has 16 channels, and the game uses only channel
+The exe wave manager (`0x00caab40`) has 16 channels, and the game uses only channel
 **0 (music)** and **1 (SFX)**. Its methods call the following slots on every channel member.
 A member is either an exe proxy or a raw DLL object (the map-music playlist).
 
-* `FUN_00609f50(ch, s)` (AddToChannel):
+* `FUN_005f9200(ch, s)` (AddToChannel):
   * Sets `s+0x3c = ch`.
   * Calls `s->slot30()` (+0x78, GetType). If the type is 8, it calls `s->slot35(vol)` (+0x8c).
     Otherwise it calls `s->slot16(vol)` (+0x40, SetVolume), with `vol = s->+4`
     (the stored 0..127 volume).
   * The exe proxy's SetVolume pre-scales the value: `vol = vol * chanVol / 127`.
-* `FUN_00609fd0(s)` (RemoveFromChannel): unlinks the member and sets `s+0x3c = 0x10` (none).
-* `FUN_0060a020(ch, vol)` (SetChannelVolume): stores `vol`, then re-applies the volume to every
+* `FUN_005f9260(s)` (RemoveFromChannel): unlinks the member and sets `s+0x3c = 0x10` (none).
+* `FUN_005f9300(ch, vol)` (SetChannelVolume): stores `vol`, then re-applies the volume to every
   member as above.
-* `FUN_0060a260(ch)` (disable channel):
+* `FUN_005f9480(ch)` (disable channel):
   * For every member, if the type is 8 it calls slot 8 (+0x20, Stop). Otherwise it calls
     slot 5 (+0x14, Unload).
   * Used when music or SFX is switched off.
-* `FUN_0060a0d0(ch)` (enable channel): for every member, calls slot 4 (+0x10, Load) with
+* `FUN_005f9380(ch)` (enable channel): for every member, calls slot 4 (+0x10, Load) with
   `s+0x50` (the stored file name).
-* `FUN_0060a160(ch)` / `FUN_0060a200(ch)`: pause and unpause. Pause calls slot 8 (+0x20, Stop)
+* `FUN_005f93f0(ch)` / `FUN_005f9450(ch)`: pause and unpause. Pause calls slot 8 (+0x20, Stop)
   on every member.
 
 ### 1.7 Calls into DLL sound objects
 
-`create_sound` is called with these types (`FUN_0060b690` call sites):
+`create_sound` is called with these types (`FUN_005f9e90` call sites):
 
 | type | DLL class | exe creator | used for |
 |---|---|---|---|
-| 1 | wave sample | `FUN_0060ba20`, `FUN_0060cbb0`, `FUN_0060cc20`, `FUN_0060cdd0`, `FUN_0060cfc0` (wave proxies) | UI SFX, unit `.wav` sounds, menu, credits and diplomacy `.mp3` |
-| 2 | MIDI sequence | `FUN_0060e590`, `FUN_0060e680` (MIDI proxy). Only through AMB-proxy slot 48 (+0xc0), which has no caller **[unused]**. | none in practice |
-| 5 | AMB | `FUN_0060ed10` (AMB proxy Load) | unit animation sounds (`Art\Units\*\*.amb`) |
-| 6 | "Voice Rx" stream | `FUN_0060f0c0` (proxy vtable `0x0068e210`) | multiplayer voice receive (`FUN_00656660`) |
-| 8 | playlist | `FUN_00540670` (`initialize_map_music`) | in-game soundtrack |
+| 1 | wave sample | `FUN_005fa090`, `FUN_005fa9a0`, `FUN_005faa00`, `FUN_005faae0`, `FUN_005fabf0` (wave proxies) | UI SFX, unit `.wav` sounds, menu, credits and diplomacy `.mp3` |
+| 2 | MIDI sequence | `FUN_005fb740`, `FUN_005fb7d0` (MIDI proxy). Only through AMB-proxy slot 48 (+0xc0), which has no caller **[unused]**. | none in practice |
+| 5 | AMB | `FUN_005fbad0` (AMB proxy Load) | unit animation sounds (`Art\Units\*\*.amb`) |
+| 6 | "Voice Rx" stream | `FUN_005fbce0` (proxy vtable `0x00671118`) | multiplayer voice receive, never created |
+| 8 | playlist | `FUN_00536080` (`initialize_map_music`) | in-game soundtrack |
 
 The DLL slots the exe reaches on each class are listed in section 2.4, next to the DLL method
 tables.
@@ -210,15 +210,15 @@ tables.
 
 | what | DLL vtable (slots) | DLL ctor / size | exe proxy vtable (slots) | exe proxy ctor | notes |
 |---|---|---|---|---|---|
-| Wave_Device | `0x1005a304` (43) | `FUN_1000b380` / 0x41e0 | exe manager `0x0068daf0` (static obj `0x00ccd3e0`) | `FUN_00609750` | singleton `DAT_100b3a98` |
-| Midi_Device | `0x1005a28c` (25) | inline in `create_device` / 0x4058 | exe manager `0x0068db9c` (static obj `0x00ccd3b8`) | `FUN_0060a820` | singleton `DAT_100b3a94`. Needed as the AMB clock. |
-| Wave_In_Device | `0x1005a3d4` (27) | inline / 0x4c | exe manager `0x0068dc00` (static obj `0x00ccd5f8`) | `FUN_0060aa30` | never created |
-| Sound base | `0x1005aae0` (33) | `FUN_1002bb80` / 0x58 | `0x0068dd14` (33) | `FUN_0060b760` | Shared header class. Both sides' base is a "proxy" that forwards to `+0x40`. |
-| type 1 wave sample | `0x1005b800` (61) | `FUN_1003b990(this, hwnd)` / 0x1450 | `0x0068dda0` (61) | `FUN_0060c470` (0x6c bytes) | DLL twin proxy class `0x1005ab90` (`FUN_1002c550`). Exe subclass `0x0068de94` (`FUN_0060d740`, one unused static at `0x00a74850`). |
-| type 2 MIDI sequence | `0x1005a6a8` (78) | `FUN_1001f8a0` / 0x948 | `0x0068df88` (78) | `FUN_0060d9f0` | only as the base of the AMB classes |
-| type 5 AMB | `0x1005a000` (78) | `FUN_10003fb0` / 0xa60 | `0x0068e0cc` (78) | `FUN_0060ebe0` (0x60 bytes) | Same interface as type 2. Only dtor and Load differ. |
-| type 8 playlist | `0x1005b3a4` (36) | `FUN_100307f0` / 0x10c | none: the exe holds the raw DLL object (`DAT_00a74960`) | — | base `0x1005add8` (`FUN_1002da70`) |
-| type 6 "Voice Rx" | `0x1005b450` (38) | `FUN_10030f00` / 0xe8 | `0x0068e210` (38) | `FUN_0060eed0` | multiplayer voice manager only, never instantiated |
+| Wave_Device | `0x1005a304` (43) | `FUN_1000b380` / 0x41e0 | exe manager `0x00670a00` (static obj `0x00caab40`) | `FUN_005f8da0` | singleton `DAT_100b3a98` |
+| Midi_Device | `0x1005a28c` (25) | inline in `create_device` / 0x4058 | exe manager `0x00670ab0` (static obj `0x00caab18`) | `FUN_005f97a0` | singleton `DAT_100b3a94`. Needed as the AMB clock. |
+| Wave_In_Device | `0x1005a3d4` (27) | inline / 0x4c | exe manager `0x00670b18` (static obj `0x00caad58`) | `FUN_005f9900` | never created |
+| Sound base | `0x1005aae0` (33) | `FUN_1002bb80` / 0x58 | `0x00670c20` (33) | `FUN_005f9ef0` | Shared header class. Both sides' base is a "proxy" that forwards to `+0x40`. |
+| type 1 wave sample | `0x1005b800` (61) | `FUN_1003b990(this, hwnd)` / 0x1450 | `0x00670ca8` (61) | `FUN_005fa5c0` (0x6c bytes) | DLL twin proxy class `0x1005ab90` (`FUN_1002c550`). Exe subclass `0x00670da0` (`FUN_005faf60`, one unused static at `0x00a52050`). |
+| type 2 MIDI sequence | `0x1005a6a8` (78) | `FUN_1001f8a0` / 0x948 | `0x00670e98` (78) | `FUN_005fb140` | only as the base of the AMB classes |
+| type 5 AMB | `0x1005a000` (78) | `FUN_10003fb0` / 0xa60 | `0x00670fe0` (78) | `FUN_005fba60` (0x60 bytes) | Same interface as type 2. Only dtor and Load differ. |
+| type 8 playlist | `0x1005b3a4` (36) | `FUN_100307f0` / 0x10c | none: the exe holds the raw DLL object (`DAT_00a52160`) | — | base `0x1005add8` (`FUN_1002da70`) |
+| type 6 "Voice Rx" | `0x1005b450` (38) | `FUN_10030f00` / 0xe8 | `0x00671118` (38) | `FUN_005fbb90` | multiplayer voice manager only, never instantiated |
 | type 4 PCM stream / type 7 "Voice Tx" | `0x1005a1c0` (39) / `0x1005b528` (38) | `FUN_10006080` 0xec / `FUN_10032090` 0x94 | — | — | never created by the exe |
 
 `create_sound(Sound **out, const char *path, int type)` (`0x1000137a`):
@@ -235,7 +235,7 @@ tables.
 ### 2.2 Shared base layout
 
 The exe's proxies and the DLL classes use the same first 0x58 bytes. Ctors: DLL `FUN_1002bb80`,
-exe `FUN_0060eb30` + `FUN_0060b760`.
+exe `FUN_005fba00` + `FUN_005f9ef0`.
 
 | off | field |
 |---|---|
@@ -249,7 +249,7 @@ exe `FUN_0060eb30` + `FUN_0060b760`.
 | +0x3c | exe channel index 0..15, 0x10 = none. **Written by the exe.** The wave ctor sets 0x10; the playlist ctor leaves it uninitialised. |
 | +0x40 | `Sound *inner`. Used by proxies only. Must be NULL in every DLL leaf object (see 2.3). |
 | +0x44 | flags: 0x1 loaded, 0x2 linked in the global list, 0x4 wave(1), 0x8 sequence(2/5), 0x10 type 4, 0x20 AMB(5), 0x80 type 7, 0x100 type 6 |
-| +0x48 / +0x4c | prev/next in the global list (DLL `DAT_100b418c/90`, exe `0x00ccd5c4/c8`) |
+| +0x48 / +0x4c | prev/next in the global list (DLL `DAT_100b418c/90`, exe `0x00caad24/c8`) |
 | +0x50 | `char *` file name (heap copy) |
 | +0x54 | type (create_sound type) |
 | +0x58.. | class-specific, see 2.3 |
@@ -261,14 +261,14 @@ offsets, or the recompiled exe must be patched at the listed sites.
 
 | object | offset | exe access | exe code | meaning |
 |---|---|---|---|---|
-| playlist (type 8), the only raw DLL object put in a channel | `+0x3c` u32 | write / read | `FUN_00609f50` (= ch), `FUN_00609fd0` (= 0x10), `FUN_0060d880` (read) | channel index. Initialise it to 0x10. |
-| playlist | `+0x04` u32 | read | `FUN_00609f50` / `FUN_0060a020` via `FUN_0060b0f0` | nominal volume 0..127 |
-| playlist | `+0x50` ptr | read | `FUN_0060a0d0` (passes it to slot 4 Load) | NULL for the playlist. Slot 4 must then fail harmlessly. |
-| playlist | `+0x58..+0xf7` `char *tracks[40]` | write and free | `FUN_0060d8f0` (add at the first NULL; 0x2b when full), `FUN_0060d980` (after slot 8 Stop: frees with the exe's `delete`, then zeroes) | Track paths. Allocated with the **exe's** `operator new`. The DLL only reads them. DLL-private fields follow: `+0xf8` current track, `+0xfc` pending track, `+0x104` "busy" byte (never set), `+0x108` music volume (0x7f). |
-| AMB (type 5) | `+0x58` u8 bit0 | write (before Load) | `FUN_0060e470` | resolve WAV names relative to the `.amb`'s directory. The DLL ctor sets the byte to 1. |
-| AMB | `+0x58` u8 bit1 | write (after Load) | `FUN_0060ece0` | externally clocked (animation-synced) mode |
-| AMB | `+0x5c` u32 | write (after Load) | `FUN_0060dc90` | Ms per animation frame = Civ3 FLC `u32 @0x6c` (total anim ms) / `u16 @0x62` (frames per direction), e.g. 666/10 = 66. Only used in sync mode. |
-| AMB | `+0x40` ptr | read | `FUN_0060dc90` | If non-NULL, the exe also writes `+0x5c` of that object, so it must be NULL. |
+| playlist (type 8), the only raw DLL object put in a channel | `+0x3c` u32 | write / read | `FUN_005f9200` (= ch), `FUN_005f9260` (= 0x10), `FUN_005fb030` (read) | channel index. Initialise it to 0x10. |
+| playlist | `+0x04` u32 | read | `FUN_005f9200` / `FUN_005f9300` (inline getter) | nominal volume 0..127 |
+| playlist | `+0x50` ptr | read | `FUN_005f9380` (passes it to slot 4 Load) | NULL for the playlist. Slot 4 must then fail harmlessly. |
+| playlist | `+0x58..+0xf7` `char *tracks[40]` | write and free | `FUN_005fb0a0` (add at the first NULL; 0x2b when full), `FUN_005fb100` (after slot 8 Stop: frees with the exe's `delete`, then zeroes) | Track paths. Allocated with the **exe's** `operator new`. The DLL only reads them. DLL-private fields follow: `+0xf8` current track, `+0xfc` pending track, `+0x104` "busy" byte (never set), `+0x108` music volume (0x7f). |
+| AMB (type 5) | `+0x58` u8 bit0 | write (before Load) | `FUN_005fbad0` (AMB proxy Load, inline setter) | resolve WAV names relative to the `.amb`'s directory. The DLL ctor sets the byte to 1. |
+| AMB | `+0x58` u8 bit1 | write (after Load) | `FUN_005fbad0` (inline) | externally clocked (animation-synced) mode |
+| AMB | `+0x5c` u32 | write (after Load) | `FUN_005fb2e0` | Ms per animation frame = Civ3 FLC `u32 @0x6c` (total anim ms) / `u16 @0x62` (frames per direction), e.g. 666/10 = 66. Only used in sync mode. |
+| AMB | `+0x40` ptr | read | `FUN_005fb2e0` | If non-NULL, the exe also writes `+0x5c` of that object, so it must be NULL. |
 
 ### 2.4 DLL slots the exe reaches
 
@@ -289,7 +289,7 @@ Slots not listed can be stubs that return 0xb.
 | type 1 wave | +0x04 SetFadeTime, +0x10 Load, +0x14 Unload, +0x1c Play, +0x20 Stop, +0x28 StartFade, +0x34 Ramp, +0x40 SetVolume, +0x44 SetPan, +0x48 SetLoop, +0x58 IsLooping, +0x5c IsPlaying, +0x60 IsLoaded, +0x6c SetFlags, +0x70 GetFlags, +0x9c SetPitch, +0xc8 GetLengthMs, +0xec (3D commit, called with 0), plus delete_sound |
 | type 5 AMB | +0x10 Load, +0x14 Release, +0x1c Play, +0x20 Stop, +0x40 SetVolume, +0x44 SetPan, +0x48 SetActive, +0x5c IsPlaying, +0x60 IsLoaded, +0x130 SetExternalPosition, plus delete_sound |
 | type 8 playlist | +0x10 (with NULL), +0x1c Play, +0x20 Stop, +0x28 FadeOutAndStop, +0x34 Fade, +0x5c IsPlaying, +0x78 GetType (=8), +0x84 QueueTrack, +0x88 IsBusy, +0x8c SetMusicVolume, plus delete_sound. Fields per 2.3. |
-| type 6 Voice Rx | +0x14, +0x20, +0x38, +0x5c, +0x84, +0x88, +0x8c, +0x90, +0x94. Dead code: the voice manager global `0x00ceef18` is never written. |
+| type 6 Voice Rx | +0x14, +0x20, +0x38, +0x5c, +0x84, +0x88, +0x8c, +0x90, +0x94. Dead code: the voice manager global `0x00cccbc0` is never set (only compared, read and cleared). |
 
 The exe proxy classes forward more slots. For example, wave proxy slots 0x94/0x98/0xb8..0xf0 and
 AMB/MIDI proxy slots 0x84..0x12c have no game caller that we found. A safe replacement gives each
@@ -311,7 +311,7 @@ class a full-size vtable (61 / 78 / 36 slots) with stubs that return 0xb.
   the Wave_Device and the Midi_Device.
 - `release_sound()` (0x10002699): stops the timer (timeKillEvent/timeEndPeriod), calls slot 3 (+0x0c) on each
   registered device, frees the list, deletes the critical section and the timer object. Returns 0. The exe calls it
-  first in its sound shutdown (FUN_0060b410), before destroying its sounds and devices.
+  first in its sound shutdown (FUN_005f9cd0), before destroying its sounds and devices.
 
 Thread model the exe relies on: the exe calls everything from its main thread. Play/Stop/Unload/delete are not
 executed directly; they enqueue a 16-byte command `{int type; Sound* obj; int a; int b}` into the Wave_Device ring
@@ -355,8 +355,8 @@ Created by `Dll_Wave_Device::create_device(Wave_Device** out, ulong unused)` (cd
 0x1005a8b0 -> 0x1005a914). `delete_device()` calls slot 0 (scalar deleting dtor, flag 1); the dtor calls
 Shutdown if DirectSound is still up.
 
-Exe usage (verified from exe disassembly): the exe's wave manager (static object 0x00ccd3e0, DLL pointer at
-0x00ccd3f4) only reaches **slot 4 Initialize(hwnd, 2)**, **slot 5 Shutdown()** and **slot 29 GetDirectSound()**.
+Exe usage (verified from exe disassembly): the exe's wave manager (static object 0x00caab40, DLL pointer at
+0x00caab54) only reaches **slot 4 Initialize(hwnd, 2)**, **slot 5 Shutdown()** and **slot 29 GetDirectSound()**.
 Everything else is never called at runtime.
 
 Object fields used below: +0x1a4 state flags (0x2 = device released/suspended, 0x8 = two 3D "voice"
@@ -403,7 +403,7 @@ buffers in use, 0x20 = window-subclass mode, 0x40 = initialized), +0x1a8 timer o
 | 36 | 0x90 | 1000e6e0 | 12 | unsupported | - | 0xb |
 | 37-42 | 0x94-0xa8 | 1000e700..1000e7a0 | 4 each | unsupported | - | 0xb |
 
-The exe's slot-29 result is passed to Bink: `if (p) BinkSetSoundSystem(BinkOpenDirectSound, p)` (FUN_0064ed90),
+The exe's slot-29 result is passed to Bink: `if (p) BinkSetSoundSystem(BinkOpenDirectSound, p)` (FUN_0062ba10),
 so a replacement may simply return NULL (Bink then keeps its default sound output).
 
 #### Initialize(hwnd, flags) (`FUN_1000b5d0`)
@@ -483,7 +483,7 @@ Engine summary:
 | 2 | 0x08 | 10005680 | 4 | store fade time in +0x38 only | ms (0 -> 10) | 0 / 10 |
 | 3 | 0x0c | 1002c180 | 4 | unsupported | ? | 0xb |
 | 4 | 0x10 | 1003bba0 | 4 | **Load(path)**: WAV/MP3 as above; if +0x1438 (copies) is 2, also loads a second copy | const char* | 0, 8 open failed, 0x12 not RIFF/WAVE/fmt/data, 0x2e no MP3 decoder |
-| 5 | 0x14 | 1003bdd0 | 0 | **Unload/Release**: if loaded, enqueue command 3. The sound thread stops it, frees the data and then **destroys the object** (`vt[0](1)`) unless SetFlags had 0x4 (base +0x58 bit1). The exe always forgets its pointer after this call (`FUN_0060d0e0`). | - | 0 (also when not loaded: nothing happens) / 0x13 (no device) |
+| 5 | 0x14 | 1003bdd0 | 0 | **Unload/Release**: if loaded, enqueue command 3. The sound thread stops it, frees the data and then **destroys the object** (`vt[0](1)`) unless SetFlags had 0x4 (base +0x58 bit1). The exe always forgets its pointer after this call (`FUN_005fac80`). | - | 0 (also when not loaded: nothing happens) / 0x13 (no device) |
 | 6 | 0x18 | 1002c220 | 4 | forward to inner slot 6 (no inner for type 1) | ? | 0x14 |
 | 7 | 0x1c | 1003bee0 | 0 | **Play** (reloads from +0x50 if unloaded; starts one more instance; enqueues command 1) | - | 0; 1 no device/released; 0x28 delete pending; 0x14/8 reload failed; 0xe |
 | 8 | 0x20 | 1003c1f0 | 0 | **Stop** (all instances; enqueues command 2) | - | 0; 0x14 not playing |
@@ -566,16 +566,16 @@ For a miniaudio replacement the flags that matter are 0x2 (loop) and, for behavi
 
 ### 3.4 Type-8 playlist (map music)
 
-Object: 0x10c bytes, ctor `FUN_100307f0`, vtable **0x1005b3a4** (36 slots). It derives from the playlist base `FUN_1002da70` (vtable 0x1005add8, which holds the 40 track slots and has pure-virtual Play/Fade/QueueTrack), which derives from the common sound base (vtable 0x1005aae0). The only exe creator is `FUN_00540670` (C3X `initialize_map_music`), which stores the object in `DAT_00a74960`. The previous object, while it fades out, is kept in `DAT_00a74964`.
+Object: 0x10c bytes, ctor `FUN_100307f0`, vtable **0x1005b3a4** (36 slots). It derives from the playlist base `FUN_1002da70` (vtable 0x1005add8, which holds the 40 track slots and has pure-virtual Play/Fade/QueueTrack), which derives from the common sound base (vtable 0x1005aae0). The only exe creator is `FUN_00536080` (C3X `initialize_map_music`), which stores the object in `DAT_00a52160`. The previous object, while it fades out, is kept in `DAT_00a52164`.
 
 **Fields touched directly by the exe (part of the ABI):**
 
 | off | type | meaning | who |
 |---|---|---|---|
-| +0x04 | int | nominal volume 0..127 (ctor 0x7f) | exe reads (`FUN_0060b0f0` inline getter) when (re)assigning a volume channel |
-| +0x3c | uint | exe volume-channel index, 0x10 = none | exe writes in `FUN_00609f50`/`FUN_00609fd0` and reads in `FUN_0060d880`. **The DLL ctor does not initialize it for type 8.** A reimplementation should set 0x10. |
-| +0x50 | char* | path of the base-class Load (NULL for type 8) | exe reads (`FUN_0060a3f0`) and passes it to slot 0x10 when a muted channel is re-enabled |
-| +0x58..+0xf7 | char* tracks[40] | playlist file paths | **the exe writes them** (`FUN_0060d8f0`: first NULL slot, string from the exe's operator new, returns 0x2b if full), and **the exe frees them** (`FUN_0060d980`: slot 0x20 Stop, then exe delete + zero all 40) before `delete_sound`. The DLL only reads them. The DLL dtor would free non-NULL entries with the DLL heap, but they are already NULL by then. |
+| +0x04 | int | nominal volume 0..127 (ctor 0x7f) | exe reads (inline getter) when (re)assigning a volume channel |
+| +0x3c | uint | exe volume-channel index, 0x10 = none | exe writes in `FUN_005f9200`/`FUN_005f9260` and reads in `FUN_005fb030`. **The DLL ctor does not initialize it for type 8.** A reimplementation should set 0x10. |
+| +0x50 | char* | path of the base-class Load (NULL for type 8) | exe reads (an inline getter) and passes it to slot 0x10 when a muted channel is re-enabled |
+| +0x58..+0xf7 | char* tracks[40] | playlist file paths | **the exe writes them** (`FUN_005fb0a0`: first NULL slot, string from the exe's operator new, returns 0x2b if full), and **the exe frees them** (`FUN_005fb100`: slot 0x20 Stop, then exe delete + zero all 40) before `delete_sound`. The DLL only reads them. The DLL dtor would free non-NULL entries with the DLL heap, but they are already NULL by then. |
 
 DLL-private fields: +0x08 pan, +0x30 loop flag, +0x38 (=1000), +0x40 inner proxy (NULL), +0x44 flags, +0x48/+0x4c DLL active-list links, +0x54 type (=8), **+0xf8 `WaveSound* current`**, **+0xfc `WaveSound* pending`**, +0x100 unused, +0x104 flag returned by slot 0x88 (never set by any code, so always 0), **+0x108 music volume** (ctor 0x7f, applied to each track when it starts).
 
@@ -587,7 +587,7 @@ All methods are `__thiscall` (this in ECX, callee pops). "args" is the stack-arg
 | 1 | 0x04 | 1002c360 | 4 | set +0x38 (base "time/priority", default 1000), forward to inner | int (0 → err 10) | 0/10 | no |
 | 2 | 0x08 | 10005680 | 4 | set +0x38 | int | 0/10 | no |
 | 3 | 0x0c | 1002c180 | 4 | unsupported | – | 0xb | no |
-| 4 | 0x10 | 1002be40 | 4 | base Load(path) proxy. **Gated off**: `DAT_100b419c` is never set, so it returns 1 immediately | char* | 1 | yes: `FUN_0060a0d0` calls it with obj+0x50 (NULL) when the music channel is re-enabled. Must be a harmless failure. |
+| 4 | 0x10 | 1002be40 | 4 | base Load(path) proxy. **Gated off**: `DAT_100b419c` is never set, so it returns 1 immediately | char* | 1 | yes: `FUN_005f9380` calls it with obj+0x50 (NULL) when the music channel is re-enabled. Must be a harmless failure. |
 | 5 | 0x14 | 1002c1a0 | 0 | base Unload (inner slot 0x14, own slot 0x80, clear loaded bit) | – | 0 | no (type 8 gets Stop instead) |
 | 6 | 0x18 | 1002c220 | 4 | forward to inner slot 0x18 | ? | 0x14 | no |
 | 7 | 0x1c | 10030b10 | 0 | **Play** | – | 0x14 if no current and no pending; 0 if already playing; else the track's Play result | yes |
@@ -617,8 +617,8 @@ All methods are `__thiscall` (this in ECX, callee pops). "args" is the stack-arg
 | 31 | 0x7c | 1002dca0 | 0 | link into the DLL active list (`DAT_100b418c/90`) | | 0 | no |
 | 32 | 0x80 | 1002dd20 | 0 | unlink | | 0 | no |
 | 33 | 0x84 | 10030980 | 4 | **QueueTrack(index)**, see below | uint 0..39 | 0, 0xf (a track is already pending), 10 (index>39), 0x24 (empty slot), or the load error | yes |
-| 34 | 0x88 | 100308e0 | 0 | returns `(char)(+0x104 != 0)`. Nothing sets it, so it is **always 0** | | bool in AL | yes (`FUN_00540490` advances music only when it is 0) |
-| 35 | 0x8c | 10030e30 | 4 | **SetMusicVolume**: `+0x108 = v` (applied to tracks started later), posts message 0xf, which runs `current->SetVolume(v)` | 0..127 (exe passes objVol*chanVol/127) | void | yes (`FUN_0060d880`) |
+| 34 | 0x88 | 100308e0 | 0 | returns `(char)(+0x104 != 0)`. Nothing sets it, so it is **always 0** | | bool in AL | yes (`FUN_00535ea0` advances music only when it is 0) |
+| 35 | 0x8c | 10030e30 | 4 | **SetMusicVolume**: `+0x108 = v` (applied to tracks started later), posts message 0xf, which runs `current->SetVolume(v)` | 0..127 (exe passes objVol*chanVol/127) | void | yes (`FUN_005fb030`) |
 
 **QueueTrack(i) (0x84), exact behaviour (from disassembly):**
 1. If `pending != NULL`, return 0xf. If `i >= 40`, return 10. If `tracks[i] == NULL`, return 0x24.
@@ -633,15 +633,15 @@ All methods are `__thiscall` (this in ECX, callee pops). "args" is the stack-arg
 **Handover (gapless, no crossfade).** Done in the stream refill `FUN_100376e0`, which runs on the sound timer. When the current track's decoder hits EOF and the link is set, the refill copies the successor's first PCM into the **same** DirectSound buffer right after the tail. The successor inherits the fade/volume state (+0x1c8..+0x21c) and the DS buffer. It then sets `*(&playlist->current) = successor`, `playlist->pending = NULL`, and marks the old track finished. The DLL disposes of the old WaveSound internally, through the 0x7ee window message **[guess]**. With no successor, a looping track seeks to 0 (`ASI_stream_seek(stream, 0)`) and keeps playing seamlessly. A non-looping track zero-fills and stops.
 
 **Resulting music model (exe + DLL):**
-- `FUN_00540670(civ, era, withStems)` builds the list.
-  - Optional era "stems": `sounds\build\<era>\<name>a.wav`, `b.wav`, … The count comes from the table at `0x747f00`, stride 0x1c. Only Ancient has them (7–10 stems).
-  - Then 5 × `sounds\build\<era>\<culture>Full.mp3`, rotated to start at the player's culture. Names come from `0x747ee8` (`"Ancient\\AncNA"`, …, stride 0x1c, index era*5+culture) or the Fantasy table at `0x748118`. A scenario/custom folder path comes from `FUN_005577b0`/`FUN_00540b50`.
+- `FUN_00536080(civ, era, withStems)` builds the list.
+  - Optional era "stems": `sounds\build\<era>\<name>a.wav`, `b.wav`, … The count comes from the table at `0x72af08`, stride 0x1c. Only Ancient has them (7–10 stems).
+  - Then 5 × `sounds\build\<era>\<culture>Full.mp3`, rotated to start at the player's culture. Names come from `0x72aef0` (`"Ancient\\AncNA"`, …, stride 0x1c, index era*5+culture) or the Fantasy table at `0x72b120`. A scenario/custom folder path comes from `FUN_0054c8c0`/`FUN_00536540`.
   - It then calls `QueueTrack(0)` and adds the object to volume channel 0.
-- The first `FUN_00540370` call plays. Later calls happen on game events (cities, units, workers, contact, exploration, era change; see 5.1) and from the main loop through `FUN_00540490`. Each queues `index+1`, wrapping into the 5 full tracks. If a queued track has not started yet, QueueTrack returns 0xf and the exe does not advance.
+- The first `FUN_00535d80` call plays. Later calls happen on game events (cities, units, workers, contact, exploration, era change; see 5.1) and from the main loop through `FUN_00535ea0`. Each queues `index+1`, wrapping into the 5 full tracks. If a queued track has not started yet, QueueTrack returns 0xf and the exe does not advance.
 - So each track loops until the next is queued, then plays out and continues seamlessly.
-- On music replacement the exe calls `old->FadeOutAndStop()` (0x28, 2000 ms) and keeps the object. Once `old->IsPlaying()==0` it unregisters the channel, runs `FUN_0060d980` (Stop and free paths) and calls `delete_sound`.
+- On music replacement the exe calls `old->FadeOutAndStop()` (0x28, 2000 ms) and keeps the object. Once `old->IsPlaying()==0` it unregisters the channel, runs `FUN_005fb100` (Stop and free paths) and calls `delete_sound`.
 - `delete_sound(type 8)` with the timer running posts message 0x11. On the sound thread this deletes `current` and `pending` through window message 0x7ee (code 4), then deletes the playlist.
-- Music Options off: `FUN_0060a260(0)` calls Stop (0x20) on type-8 items. Options on: `FUN_0060a0d0(0)` calls slot 0x10(obj+0x50), a no-op returning 1, then `FUN_0060a020(0, vol)`, which calls 0x8c, and finally Play (0x1c).
+- Music Options off: `FUN_005f9480(0)` calls Stop (0x20) on type-8 items. Options on: `FUN_005f9380(0)` calls slot 0x10(obj+0x50), a no-op returning 1, then `FUN_005f9300(0, vol)`, which calls 0x8c, and finally Play (0x1c).
 
 ### 3.5 MP3 decoding and streaming (type-1 samples and playlist tracks)
 
@@ -671,12 +671,12 @@ All methods are `__thiscall` (this in ECX, callee pops). "args" is the stack-arg
 ### 3.6 Units, and how the game options reach the DLL
 
 * **Options.** "Main Volume", "Music Volume" and "SFX Volume" are each 0..127 (default 127,
-  read by `FUN_00592d50`). They are applied in the exe:
+  read by `FUN_00585b00`). They are applied in the exe:
   * channel 0 = `trunc(Music*Main/127)`;
-  * channel 1 = `trunc(SFX*Main/127)` (`FUN_0055a550`, also the Preferences screen
-    `FUN_00595aa0`).
+  * channel 1 = `trunc(SFX*Main/127)` (`FUN_0054f540`, also the Preferences screen
+    `FUN_00588610`).
 * **Effective volume.** Every sound's effective volume is `own_volume * channel_volume / 127`,
-  computed by the exe's proxy `SetVolume` (`FUN_0060bff0`/`FUN_0060dbc0`). The DLL only ever
+  computed by the exe's proxy `SetVolume` (`FUN_005fa3c0`/`FUN_005fb250`). The DLL only ever
   receives the final 0..127 value:
   * slot 16 (+0x40) for samples and AMBs;
   * slot 35 (+0x8c) for the playlist.
@@ -694,11 +694,11 @@ All methods are `__thiscall` (this in ECX, callee pops). "args" is the stack-arg
 * **Pan.** -64..63 is a balance control, not constant-power. With gain G and pan p:
   * `d = G*p/63` (p > 0) or `G*p/64` (p < 0);
   * `L = min(G-d, 1)`, `R = min(G+d, 1)`.
-  * The exe only sets non-zero pan on the random ambient sounds (`FUN_004e0840`:
+  * The exe only sets non-zero pan on the random ambient sounds (`FUN_004d7ec0`:
     `rand()%127 - 63`). AMB voices ignore pan.
 * **Pitch.** Signed cents, ratio `2^(c/1200)`, range ±1200.
   * The exe uses it for random ambient sounds (`rand()%1200 - 600`) and for wave proxies
-    (`FUN_0060d170`, clamped to ±1200).
+    (`FUN_005facc0`, clamped to ±1200).
   * AMB notes get `rnd[sMin,sMax]` cents plus (key − unity) × 100.
   * In miniaudio this maps to `ma_sound_set_pitch(powf(2, c/1200.f))`.
 * **Fades.** Linear in the 0..127 (×512) volume domain, advanced in 30 ms steps. Use a per-sound
@@ -708,25 +708,25 @@ All methods are `__thiscall` (this in ECX, callee pops). "args" is the stack-arg
   30 ms tick late. The exe does not depend on this latency. It does depend on `IsPlaying`
   returning 1 for a looping or playing sound, and on `GetLengthMs` being accurate for one-shot
   sounds. For one-shots the exe computes "still playing" as
-  `timeGetTime() - start < length` (`FUN_0060ca60`).
+  `timeGetTime() - start < length` (`FUN_005fa8d0`).
 
 ## 4. AMB files and the AMB playback engine (lives in the DLL)
 
 ### 4.0 How the exe uses AMBs
 
-* **Unit INI parsing** (`FUN_00405010`, the `[Sound Effects]` loop over the 19 animation names
+* **Unit INI parsing** (`FUN_00404ab0`, the `[Sound Effects]` loop over the 19 animation names
   `BLANK`..`CAPTURE`) routes each value by `strstr(value, "amb")`:
   * **contains "amb"**: the path goes into a per-unit-type table at `+0x188[anim]`. Every unit
-    *instance* then gets its own AMB proxy (`FUN_00402930`: `new 0x60`, `FUN_0060ebe0`,
+    *instance* then gets its own AMB proxy (`FUN_00402480`: `new 0x60`, `FUN_005fba60`,
     `slot 49 (+0xc4)(path, 1)` → `create_sound(...,5)` + Load, `AddToChannel(1)`,
-    `FUN_0060dc90(ms_per_frame)`).
+    `FUN_005fb2e0(ms_per_frame)`).
   * **otherwise (a .wav)**: one type-1 wave proxy per unit *type* (`slot 36 (+0x90)(path, 0)` =
-    `FUN_0060cf70`, `AddToChannel(1)`), stored in the unit type's `+0x17c[]` list. It is played
-    with `Play` (`FUN_00405f30`) and stopped with `IsPlaying` + `Stop` (`FUN_00405fc0`).
+    `FUN_005fabb0`, `AddToChannel(1)`), stored in the unit type's `+0x17c[]` list. It is played
+    with `Play` (`FUN_00405930`) and stopped with `IsPlaying` + `Stop` (`FUN_004059b0`).
   * So the type-5 loader only ever sees `.amb` files. It rejects RIFF/WAVE with error 8.
-* **Animation start** (`FUN_00402b50`): stop the previous animation's sound (slot 8, +0x20).
+* **Animation start** (`FUN_004026a0`): stop the previous animation's sound (slot 8, +0x20).
   If the new AMB's `IsPlaying` (+0x5c) is 0, call `Play` (+0x1c).
-* **Every animation frame** (`FUN_00402e40`, `FUN_00403130`, `FUN_00403800`): if the proxy is
+* **Every animation frame** (`FUN_00402990`, `FUN_00402c80`, `FUN_00403330`): if the proxy is
   an AMB (`proxy+0x44 & 0x20`), call `slot 76 (+0x130)(frame_counter + 2)`. This forwards to
   the DLL's `SetExternalPosition`.
 * **Unit destroyed**: the proxy dtor runs `delete_sound(inner)`.
@@ -768,10 +768,10 @@ None of the `ctrl`/`trak`/`chnl` chunks appear in any shipped `.amb`.
 
 ### 4.2 Fields the exe writes directly on the DLL AMB object
 
-- **+0x3c** (dword): wave-device channel index 0..15, or 0x10 for none. Written by exe FUN_00609f50/FUN_00609fd0.
+- **+0x3c** (dword): wave-device channel index 0..15, or 0x10 for none. Written by exe FUN_005f9200/FUN_005f9260.
 - **+0x58** (byte, ctor value 1):
-  - **bit0** = resolve sample names relative to the `.amb`'s directory. The loader prefixes `dir(amb_path)` (everything up to and including the last `\`) onto each prgm name1 and kmap WAV name. If the stored name contains a `\`, the part from its last `\` is appended, which gives a doubled backslash. When the bit is clear, names are opened as given, i.e. relative to the CWD. The exe sets this bit through FUN_0060e470 before Load; the DLL method FUN_1002ee30 does the same. Both also recurse into +0x40.
-  - **bit1** = externally clocked (animation-synced) mode, set by exe FUN_0060ece0 after Load.
+  - **bit0** = resolve sample names relative to the `.amb`'s directory. The loader prefixes `dir(amb_path)` (everything up to and including the last `\`) onto each prgm name1 and kmap WAV name. If the stored name contains a `\`, the part from its last `\` is appended, which gives a doubled backslash. When the bit is clear, names are opened as given, i.e. relative to the CWD. The exe sets this bit in its AMB proxy Load (`FUN_005fbad0`) before Load; the DLL method FUN_1002ee30 does the same. Both also recurse into +0x40.
+  - **bit1** = externally clocked (animation-synced) mode, set by the exe's AMB proxy Load (`FUN_005fbad0`) after Load.
 - **+0x5c** (dword): ms per external tick, i.e. ms per animation frame. The exe computes it as `*(u32*)(flc+0x6c) / *(u16*)(flc+0x62)`. Only used when bit1 is set.
 - **+0x40** (read by the exe): the child pointer is NULL for AMB.
 
@@ -992,41 +992,41 @@ to advance, fades around diplomacy and movies, and the on/off option.
 Neither side crossfades. The only overlap is a fade-out of the old playlist and the fade-in of a
 diplomacy track.
 
-### 5.1 In-game soundtrack (exe `FUN_00540670` = C3X `initialize_map_music(civ, era, withStems)`)
+### 5.1 In-game soundtrack (exe `FUN_00536080` = C3X `initialize_map_music(civ, era, withStems)`)
 
 1. **Replace the old playlist.** If a playlist exists, `RemoveFromChannel` it, call its slot 10
-   (+0x28) **FadeOutAndStop** (2 s), and keep it in `DAT_00a74964` until it has stopped.
-2. If music is off (`DAT_00a74e70 & 8 == 0`), stop here.
-3. **Create the playlist.** `create_sound(&DAT_00a74960, NULL, 8)`.
-4. **Fill `tracks[]`.** Each entry is added by the exe inline `FUN_0060d8f0`, and every path
-   goes through the exe resolver `FUN_005a5e30(path, 1)` (Conquests → PTW → base folders).
-   * The name table is at `0x00747ee8`, `[era 0..3][culture 0..4]`, stride 0x1c, with the
+   (+0x28) **FadeOutAndStop** (2 s), and keep it in `DAT_00a52164` until it has stopped.
+2. If music is off (`DAT_00a52678 & 8 == 0`), stop here.
+3. **Create the playlist.** `create_sound(&DAT_00a52160, NULL, 8)`.
+4. **Fill `tracks[]`.** Each entry is added by the exe inline `FUN_005fb0a0`, and every path
+   goes through the exe resolver `FUN_00598580(path, 1)` (Conquests → PTW → base folders).
+   * The name table is at `0x0072aef0`, `[era 0..3][culture 0..4]`, stride 0x1c, with the
      segment count at +0x18. The cultures are NA, EC, GR, ME, OR.
      * Era 0: `Ancient\Anc??`, with 7/9/9/10/5 stems.
      * Era 1: `Middle Ages\Mid??` (0 stems). Era 2: `IndModern\Ind??` (0 stems).
      * Era 3: `IndModern\Techno Mix`, `Misc\Nightengale`, `IndModern\Stars`, `Misc\Modern`,
        `IndModern\Smash`.
-     * The fantasy ruleset (`DAT_009e6980 == 1`) uses `Fantasy\...` at `0x00748118`.
-     * Scenarios can supply a custom list (`FUN_00540b50`).
+     * The fantasy ruleset (`DAT_009c4180 == 1`) uses `Fantasy\...` at `0x0072b120`.
+     * Scenarios can supply a custom list (`FUN_00536540`).
    * When `withStems` is set, the exe first adds `sounds\build\` + name + `'a'+i` + `.wav` for each
      stem (Ancient era only).
    * Then it adds 5 × `sounds\build\` + name + `Full.mp3`. The cultures come from
-     `int order[4][5]` at `0x00747e98` (`{3,2,4,0,1}, {3,1,4,2,0}, {3,2,4,0,1}, {3,2,0,1,4}`),
+     `int order[4][5]` at `0x0072aea0` (`{3,2,4,0,1}, {3,1,4,2,0}, {3,2,4,0,1}, {3,2,0,1,4}`),
      starting at the player's culture and wrapping around.
 5. **Start.** Call `QueueTrack(0)` (+0x84), then `AddToChannel(0)`. The latter sets `+0x3c = 0`
    and calls `SetMusicVolume` (+0x8c) with the music channel volume.
 
-**Advancing.** `FUN_00540370` is called from the game events below and from the main-loop poll
-`FUN_00540490`. It does the following:
+**Advancing.** `FUN_00535d80` is called from the game events below and from the main-loop poll
+`FUN_00535ea0`. It does the following:
 * If the previous playlist's `IsPlaying` (+0x5c) is 0, it frees it: RemoveFromChannel,
-  `FUN_0060d980` (Stop, then free `tracks[]`), `delete_sound`.
+  `FUN_005fb100` (Stop, then free `tracks[]`), `delete_sound`.
 * **First call** (index -1): `Play` (+0x1c), which starts the queued track 0.
 * **Later calls:** `QueueTrack(next)`, with `next = cur+1`, wrapping from `stems+5` back to
   `stems`, so the stems play once and the five Full tracks then cycle. A custom list cycles
   through all entries.
 * If QueueTrack returns non-zero (0xf = a track is already pending), the index does not
   advance.
-* `FUN_00540490` calls it when slot 34 (+0x88) returns 0, which is **always** the case:
+* `FUN_00535ea0` calls it when slot 34 (+0x88) returns 0, which is **always** the case:
   * in the default list, only once the index is past the stems, and only if the era has stems;
   * in a custom list, every 10th poll.
   * So in the Full-track phase of the Ancient era, the main loop keeps the next track queued at
@@ -1038,21 +1038,21 @@ diplomacy track.
 average -26.4 dB rising to -13.5 dB), and only game events step through them, so the Ancient
 music grows with what the player does. Each event queues at most one stem, and events while a
 stem is pending are dropped (QueueTrack's 0xf), so the music steps up at most once per loop.
-The events, all for the human player only (`DAT_00a1fcbc`):
+The events, all for the human player only (`DAT_009fd4bc`):
 
 | event | call site |
 |---|---|
-| game start: the first call, which plays | `FUN_004ff550` (main-loop entry), before the loop |
-| a city finishes a unit | `0x004c0210` City_spawn_unit_if_done |
-| a city finishes a building | `0x004c08e0` City_add_building_if_done |
-| founding a city, building a road | `0x004e3430` Main_Screen_Form_issue_command (Build_City, Build_Road) |
-| irrigating | `FUN_004e1940` (Irrigate command) |
-| first contact with a civ | `0x0050b960` Leader_make_contact |
-| entering a tribal village | `FUN_00568730`, from Unit_move when the tile has a goody hut (tile slot 15) |
-| the 35th, 55th and 75th tile explored (leader `+0xa8`) | `0x00567100` Leader_reveal_tile |
-| the next research taken from the queue after a discovery **[guess]** | `FUN_0056e790`, from Leader_unlock_technology |
-| entering a new era: rebuilds the list with stems, then plays | `0x0056a220` Leader_enter_new_era |
-| loading a save: the list is rebuilt **without** stems | `FUN_0059f710`, from do_load_game `0x005a0490` |
+| game start: the first call, which plays | `FUN_004f61b0` (main-loop entry), before the loop |
+| a city finishes a unit | `0x004b8ba0` City_spawn_unit_if_done |
+| a city finishes a building | `0x004b9270` City_add_building_if_done |
+| founding a city, building a road | `0x004daa70` Main_Screen_Form_issue_command (Build_City, Build_Road) |
+| irrigating | `FUN_004d8fb0` (Irrigate command) |
+| first contact with a civ | `0x00501cd0` Leader_make_contact |
+| entering a tribal village | `FUN_0055c6b0`, from Unit_move when the tile has a goody hut (tile slot 15) |
+| the 35th, 55th and 75th tile explored (leader `+0xa8`) | `0x0055b1a0` Leader_reveal_tile |
+| the next research taken from the queue after a discovery **[guess]** | `FUN_005625d0`, from Leader_unlock_technology |
+| entering a new era: rebuilds the list with stems, then plays | `0x0055e190` Leader_enter_new_era |
+| loading a save: the list is rebuilt **without** stems | `FUN_005920e0`, from do_load_game `0x00592d90` |
 
 A loaded game therefore has no build-up, and neither does any era after Ancient, which has no
 stems.
@@ -1067,18 +1067,18 @@ stems.
 
 | event | exe | DLL calls |
 |---|---|---|
-| Music option off / on | `FUN_00596350` | off: channel 0 disable → playlist `Stop` (+0x20). On: channel enable → playlist slot 4 (+0x10)(NULL), a harmless no-op returning 1. Then SetMusicVolume and `Play`, or a rebuild via `FUN_00540670`. |
-| Bink movie | `FUN_004eae30`, `FUN_004eafc0` | Playlist `Fade(0,-1,2000)` (+0x34, fade to silence, keeps playing), movie, then `Fade(-1,0,2000)` (fade back in). Some paths `Stop` (+0x20) instead. |
-| Diplomacy screen opens | `FUN_0050f970` | Playlist `Fade(0,-1,3000)`. The diplomacy track (wave proxy `0x00a72818`) is loaded with `FUN_0060cf70(path, 0x102)` (loop + own DS buffer). It is added to channel 0 if `IsLoaded` (+0x60). Then `Ramp(-1,0,1500)` (+0x34, fade in) and `Play`. |
-| Diplomacy screen closes | `FUN_0050fb80` | Playlist `Fade(-1,0,2000)`. Diplomacy track `FUN_0060c270(2000)` = slot 1 (+0x04) SetFadeTime(2000) + slot 10 (+0x28) StartFade, i.e. fade out over 2 s, then stop. |
-| Main menu / credits | `FUN_00541b70` loads them; they are stopped at `0x004faa3a`, `0x0055aad1`, `0x0055b5fa`, `0x0055b6b6` | Type-1 MP3 (`Sounds\menu\menu1.mp3`, `sounds\Credit Music mix.mp3`), flags 0x506 (loop, own DS buffer, decode the whole file at load). Stopped with `FUN_0060c270(2000)`. |
+| Music option off / on | `FUN_00588ec0` | off: channel 0 disable → playlist `Stop` (+0x20). On: channel enable → playlist slot 4 (+0x10)(NULL), a harmless no-op returning 1. Then SetMusicVolume and `Play`, or a rebuild via `FUN_00536080`. |
+| Bink movie | `FUN_004e26a0`, `FUN_004e2820` | Playlist `Fade(0,-1,2000)` (+0x34, fade to silence, keeps playing), movie, then `Fade(-1,0,2000)` (fade back in). Some paths `Stop` (+0x20) instead. |
+| Diplomacy screen opens | `FUN_00505bb0` | Playlist `Fade(0,-1,3000)`. The diplomacy track (wave proxy `0x00a50018`) is loaded with `FUN_005fabb0(path, 0x102)` (loop + own DS buffer). It is added to channel 0 if `IsLoaded` (+0x60). Then `Ramp(-1,0,1500)` (+0x34, fade in) and `Play`. |
+| Diplomacy screen closes | `FUN_00505da0` | Playlist `Fade(-1,0,2000)`. Diplomacy track `FUN_005fa500(2000)` = slot 1 (+0x04) SetFadeTime(2000) + slot 10 (+0x28) StartFade, i.e. fade out over 2 s, then stop. |
+| Main menu / credits | `FUN_00537540` loads them; they are stopped at `0x004f1828`, `0x0054fa84`, `0x005504d9`, `0x00550595` | Type-1 MP3 (`Sounds\menu\menu1.mp3`, `sounds\Credit Music mix.mp3`), flags 0x506 (loop, own DS buffer, decode the whole file at load). Stopped with `FUN_005fa500(2000)`. |
 
 **Diplomacy track choice:** `Sounds\Diplomusic\Dip<C><Early|Late><War|Peace>.mp3`.
 * C is the other civ's culture group: NA, EC, GR, ME, AS.
 * The late tables use `Eu` for both EC and GR.
 * Early means the player's era is < 2.
-* The pointer tables are at `0x007481a8` (EarlyWar), `0x007481bc` (EarlyPeace), `0x007481d0`
-  (LateWar) and `0x007481e4` (LatePeace).
+* The pointer tables are at `0x0072b1b0` (EarlyWar), `0x0072b1c4` (EarlyPeace), `0x0072b1d8`
+  (LateWar) and `0x0072b1ec` (LatePeace).
 
 ## 6. MIDI and wave-in: not used in normal play
 
@@ -1086,7 +1086,7 @@ stems.
   called. No INI, exe string or code path references `.mid`/`.rmi`. The handful of `.mid` files
   under `Art/Units` (Crusader, Guerilla, Parasaur) are authoring leftovers.
   * The MIDI sound class (type 2) is reachable only through AMB/MIDI proxy slot 48 (+0xc0)
-    (`FUN_0060e680`) and MIDI proxy Load (`FUN_0060e590`). The exe never instantiates the MIDI
+    (`FUN_005fb7d0`) and MIDI proxy Load (`FUN_005fb740`). The exe never instantiates the MIDI
     proxy class, and no game code calls +0xc0.
   * **The Midi_Device still matters:** it is the AMB sequencer's clock and command queue, and
     `create_sound` types 2 and 5 return 3 without it.
@@ -1094,7 +1094,7 @@ stems.
   * `Dll_Wave_In_Device` is created only when the init flags contain 8. Both init calls pass 2,
     so it never is.
   * The type-6 ("Voice Rx") and type-7 ("Voice Tx") LPC-10 voice stack is dead code in this
-    build. The voice-manager global `0x00ceef18` is never written, and multiplayer voice uses
+    build. The voice-manager global `0x00cccbc0` is never set, and multiplayer voice uses
     DirectPlay Voice (exe strings "DirectVoice error: half duplex", "Voice Quality").
   * `WaveInDeviceMgr::call_back` (export 12) is not imported by the exe.
   * All of this can be stubbed.
@@ -1118,7 +1118,7 @@ Fields:
 | 1 | 0x04 | 1000a780 | 4 | returns 0 |
 | 2 | 0x08 | 1000a7a0 | 0 | returns 0 |
 | 3 | 0x0c | 1000b100 | 0 | clear timer ptr (+0x2c) |
-| 4 | 0x10 | 10009e90 | 8 | **Initialize(HWND, flags)**: if flags & 2, `midiOutOpen(MIDI_MAPPER)` (error 7 on failure). Registers with the timer. The exe passes flags 0 (FUN_0060b350 with init flags 2: 0x100 not set), so **midiOut is never opened** |
+| 4 | 0x10 | 10009e90 | 8 | **Initialize(HWND, flags)**: if flags & 2, `midiOutOpen(MIDI_MAPPER)` (error 7 on failure). Registers with the timer. The exe passes flags 0 (FUN_005f9c50 with init flags 2: 0x100 not set), so **midiOut is never opened** |
 | 5 | 0x14 | 10009f30 | 0 | **Shutdown**: unregister from timer, delete all playing sequences, midiOutClose, free the global instrument cache |
 | 6–9 | 0x18–0x24 | 1000a1c0, 1000a200, 1000a1e0, 1000a220 | 0/4/12/4 | stubs (0x2f / no-op) |
 | 10–13 | 0x28–0x34 | 1002afa0, 1002afc0, 1002afe0, 1002b000 | 0/4/4/0 | base stubs (return 0) |
@@ -1141,7 +1141,7 @@ midiOut usage: only `midiOutShortMsg` for note-on/off when HMIDIOUT is open (FUN
 | type | vtable | ctor / size | what | used by exe? |
 |---|---|---|---|---|
 | 4 | 0x1005a1c0 (39 slots) | `FUN_10006080` / 0xec | app-fed PCM stream. Slot 0x84(info, info2, WAVEFORMATEX*) configures; 0x8c(size) returns an MMIOINFO memory buffer to fill; 0x90 submits; 0x88(arg) starts | no (never created) |
-| 6 "Voice Rx" | 0x1005b450 (38 slots) | `FUN_10030f00` / 0xe8 | voice playback. 0x84(id, WAVEFORMATEX* or NULL = 8 kHz/16-bit/mono, ?) inits the LPC-10 decoder state (0xc00 bytes). 0x8c(packet) decodes one 54-bit frame (7 bytes, MSB first) into 180 samples and queues it. 0x88 starts. 0x90 returns the id. 0x94 returns the queued count | wrapper class exists (exe vtable 0x68e210, ctor `FUN_0060eed0`, name "Voice Rx"), created only by the voice manager, which is never instantiated |
+| 6 "Voice Rx" | 0x1005b450 (38 slots) | `FUN_10030f00` / 0xe8 | voice playback. 0x84(id, WAVEFORMATEX* or NULL = 8 kHz/16-bit/mono, ?) inits the LPC-10 decoder state (0xc00 bytes). 0x8c(packet) decodes one 54-bit frame (7 bytes, MSB first) into 180 samples and queues it. 0x88 starts. 0x90 returns the id. 0x94 returns the queued count | wrapper class exists (exe vtable 0x671118, ctor `FUN_005fbb90`, name "Voice Rx"), created only by the voice manager, which is never instantiated |
 | 7 "Voice Tx" | 0x1005b528 (38 slots) | `FUN_10032090` / 0x94 | voice capture/encode. 0x84(x) registers with the wave-in manager. Captured 360-byte buffers are LPC-10-encoded (`FUN_10032550`, 54 bits/frame). 0x88 pops the next encoded packet (MMIOINFO*). 0x8c(pkt) releases it. 0x90 resets the encoder (`FUN_1003cc80`) and starts | no (`create_sound(...,7)` is never called) |
 
 - **Codec: LPC-10e (FS-1015), 2400 bit/s.** Evidence: 54 bits per 180-sample frame at 8 kHz (22.5 ms). The `tau` pitch-lag table is at `0x10063d2c` (20,21,…,39,40,42,…,156 as int32) and `entau` at `0x100639b0`. Float synthesis is clamped to int16.
@@ -1150,9 +1150,9 @@ midiOut usage: only `midiOutShortMsg` for note-on/off when HMIDIOUT is open (FUN
   - Format: `WAVEFORMATEX{PCM, 1 ch, 8000 Hz, 16000 B/s, 2, 16}`.
   - 0x14 shuts down. 0x5c calls `waveInOpen(WAVE_MAPPER, …, CALLBACK_FUNCTION=WaveInDeviceMgr::call_back)`, then prepare/add/start. 0x60 stops and closes. 0x64 forwards. 0x68 returns 0.
   - `WaveInDeviceMgr::call_back` (export 12, `__stdcall`, 20 bytes): on MM_WIM_DATA (0x3c0) it does `PostMessage(soundHwnd, 0x7f0, WAVEHDR*, mgr)` or uses the internal queue. The window proc then encodes through the registered Tx object and re-queues the buffer.
-- **Reachability in the Steam exe:**
-  - Sound init is always `FUN_0060b350(hwnd, 2)` (both callers: `0x55ae71`, gated by a `"NoSound"` option lookup `FUN_00592d50`, and `0x578dde`; hwnd comes from the graphics object's slot 0x20(2)). Flag 8 (wave-in) is never passed. The exe's wave-in manager object (`0x00ccd5f8`, DLL pointer at `0x00ccd60c`) is referenced only by its ctor/dtor, `FUN_0060b350` and `FUN_0060b410`. Its wrapper methods for slots 0x5c..0x68 (`FUN_0060ac30/ac70/acb0/ace0`) are never called.
-  - The voice manager global `0x00ceef18` is never written (only compared and read).
+- **Reachability in the exe:**
+  - Sound init is always `FUN_005f9c50(hwnd, 2)` (both callers: `0x54fe19`, gated by a `"NoSound"` option lookup `FUN_00585b00`, and `0x56c495`; hwnd comes from the graphics object's slot 0x20(2)). Flag 8 (wave-in) is never passed. The exe's wave-in manager object (`0x00caad58`, DLL pointer at `0x00caad6c`) is referenced only by its ctor/dtor, `FUN_005f9c50` and `FUN_005f9cd0`. Its wrapper methods for slots 0x5c..0x68 (`FUN_005f98d0`, `FUN_005f9a50`, `FUN_005f9a70`, `FUN_005f9a90`) are never called.
+  - The voice manager global `0x00cccbc0` is never set (only compared, read and cleared).
   - Multiplayer voice in this build uses **DirectPlay Voice** ("DirectVoice error: half-duplex" path, `CoCreateInstance` in the exe).
   - Conclusion: wave-in, voice Rx/Tx and type 4 can be stubbed. Make `Dll_Wave_In_Device::create_device` return an object whose Init/Shutdown succeed, or never call it.
 
@@ -1161,7 +1161,7 @@ midiOut usage: only `midiOutShortMsg` for note-on/off when HMIDIOUT is open (FUN
 ### 7.1 The binary interface
 
 The recompiled exe calls the DLL in two ways:
-* through the 11 export pointers in the table at `0x00ccd5cc`;
+* through the 11 export pointers in the table at `0x00caad2c`;
 * through **guest vtables**: `call [[obj]+off]`, with `this` in ECX and the args pushed, callee
   pops.
 
@@ -1177,7 +1177,7 @@ functions with the signatures below. An object can be a small guest-visible head
 the original, or at least up to +0x10c for the playlist and +0x60 for others) backed by a host
 C++ object.
 
-Alternative: the exe's sound layer is small (`0x00609660..0x0060f300`) and the proxy pattern is
+Alternative: the exe's sound layer is small (`0x005f8da0..0x005fbe00`) and the proxy pattern is
 regular. The recompiled exe can also be patched at that layer to call a host API directly. The
 inline field accesses in 2.3 are the only places that need care.
 
@@ -1328,21 +1328,21 @@ end, rewinding when the frame counter goes backwards.
 | 0x25 | no free hardware buffers |
 | 0x28 | delete already pending |
 | 0x29 | end of track |
-| 0x2b | playlist full (exe-side `FUN_0060d8f0`) |
+| 0x2b | playlist full (exe-side `FUN_005fb0a0`) |
 | 0x2e | no MP3 (ASI) provider |
 | 0x2f | not supported (Midi_Device stubs) |
 
 ## Appendix B. Method and tooling
 
 * Exe side: `re/exports/Civ3Conquests.exe.c`, plus `objdump -M intel` of
-  `game_steam/Conquests/Civ3Conquests.exe` for argument counts and `this` values that Ghidra dropped.
+  `game_gog/Conquests/Civ3Conquests.exe` for argument counts and `this` values that Ghidra dropped.
   The proxy-to-inner slot closure was computed by scanning the exe sound layer
-  (`0x00609660..0x0060f300`) for `**(in_ECX+0x40)+off` and `*in_ECX[0x10]+off` calls.
+  (`0x005f8da0..0x005fbe00`) for `**(in_ECX+0x40)+off` and `*in_ECX[0x10]+off` calls.
 * DLL side: `re/exports/sound.dll.c`. 453 vtable/ILT targets that auto-analysis missed were
   decompiled with `tools/ghidra/Decompile.java <out.c> <entries.txt> only` (read-only headless run). Stack purge
   comes from each function's `ret N`.
-* C3X (`re/thirdparty/C3X`) gave the Steam addresses of `initialize_map_music` (`0x00540670`)
-  and `play_sound_effect` (`0x00541d30`), and its AMB editor (`AMB Editor/amb_file.c`,
+* C3X (`re/thirdparty/C3X`) gave the names `initialize_map_music` (`0x00536080`)
+  and `play_sound_effect` (`0x00537700`), and its AMB editor (`AMB Editor/amb_file.c`,
   `preview.c`) gave the initial `.amb` layout and the `create_sound` type numbers. Our DLL-faithful
   reader differs from C3X in how it treats chunk sizes (4.4).
 * Asset facts:

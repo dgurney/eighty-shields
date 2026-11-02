@@ -3,54 +3,6 @@
 
 # Heap audit: the reading sites
 
-## Steam
-
-Sessions: benchmark, defeat, doomstacked, idleworkers, load-benchmark_civ3complete, load-doomstack_almost_dead, load-doomstacked_gog, load-hiewatha_after_score_win, load-hiewatha_close_to_score_win, load-idle_workers_gog, menus, newgame, skirmish, victory. 1,270,549 blocks handed out; 37 readers in 26 functions read bytes nothing wrote, 600,079 times. Classes: 12 game, 10 string's last dword, 7 overwritten, 3 copy, 3 masked, 1 saved, 1 written to a file.
-
-Offsets are from the block's start; those at or past its size are of its last dword. A block is named by the call that allocated it (past `malloc`, `operator new` and their wrappers). *unset* bytes were never written since the block was handed out, *freed* ones since it was freed; *-copied*, `rep movs` carried them from another block.
-
-| reader | called from | state | block sizes | allocated at | offsets | reads | sessions | class |
-|---|---|---|---|---|---|---|---|---|
-| `sub_004399d0+15` | sub_00438a90+19; sub_004edeb0+496 | unset | 1348 | sub_00572730+2e8 | 0x4c-0x4f | 12 | 2 | game |
-| `sub_004b3d30+1a` | sub_0042d1e0+70 | unset | 1348 | sub_00572730+2e8 | 0x4c-0x4f | 178 | 2 | game |
-| `sub_004b3f20+d15` | sub_004b5280+2f8 | unset | 1348 | sub_00572730+2e8 | 0x1c8-0x1cb | 11 | 2 | game |
-| `sub_004b6a70+15` | sub_00438a90+36 | unset | 1348 | sub_00572730+2e8 | 0x4c-0x4f | 11 | 2 | game |
-| `sub_004b6a70+53` | sub_00438a90+2ba; sub_00438a90+36 | unset | 1348 | sub_00572730+2e8 | 0x4c-0x4f | 11 | 2 | game |
-| `sub_004b7590+a` | sub_004b3f20+d2f; sub_004b80a0+8f | unset | 1348 | sub_00572730+2e8 | 0x1cc-0x1cf | 22 | 2 | game |
-| `sub_004b7590+1c` | sub_004b3f20+d2f; sub_004b80a0+8f | unset | 1348 | sub_00572730+2e8 | 0x1cc-0x1cf | 22 | 2 | game |
-| `sub_004b7770+12` | sub_004b3f20+d36; sub_004b80a0+96 | unset | 1348 | sub_00572730+2e8 | 0x1d0-0x1d3 | 22 | 2 | game |
-| `sub_004b80a0+75` | sub_0056d420+43 | unset | 1348 | sub_00572730+2e8 | 0x1c8-0x1cb | 11 | 2 | game |
-| `city_read+42e` | sub_0059d690+8b4 | unset | 1348 | sub_0059d690+7bd | 0x278-0x27b | 1,561 | 12 | copy |
-| `sub_004fdfd0+6` | sub_00570bb0+46 | unset | 1348 | sub_0059d690+7bd | 0x38c-0x38f | 3 | 3 | copy |
-| `sub_0056a680+fc` | sub_0056d9e0+1f9 | unset | 1348 | sub_00572730+2e8 | 0x4c-0x4f | 1 | 1 | game |
-| `sub_005c1970+9` | sub_005ca540+1aa | unset | 1028 | sub_00575900+2a0 | 0x64-0x67 | 94 | 8 | game |
-| `sub_005c1970+b2` | sub_005ca540+1aa | unset | 1028 | sub_00575900+2a0 | 0x64-0x67 | 87 | 8 | game |
-| `sub_005e8c00+114` | sub_0059f450+60 | unset | 220 | sub_005e7f30+4c | 0x40-0x43 | 123,600 | 14 | copy |
-| `terrain_construct+d8` | eh_vector_constructor_iterator+3d; sub_004dadf0+7f | unset | 240; 3364 | sub_004dadf0+68; terrains_resize+65 | 0xe8-0xef, 0x1dc-0x1df, 0x2cc-0x2cf, 0x3bc-0x3bf, 0x4ac-0x4af, 0x59c-0x59f, ... | 238 | 14 | masked |
-| `sub_005f9d30+0` | sub_005fa370+3 | unset | 220 | sub_005e7f30+4c | 0x2c-0x2f | 82,400 | 14 | masked |
-| `sub_005fa380+c` | tile_base_reset+26 | unset | 220 | sub_005e7f30+4c | 0x30-0x33 | 82,400 | 14 | masked |
-| `mapped_file_close+1c (host)` | sub_0059f1d0+204 | unset-copied |  |  |  | 147,249 | 8 | written to a file |
-| `sub_00667b60+18` | sub_00667410+224 | unset | 36312 | sub_006072e0+91 | 0x37cc-0x39cf | 903 | 7 | saved |
-| `__onexitinit+21` | _initterm+12 | unset | 128 | __onexitinit+9 | 0x0-0x3 | 14 | 14 | overwritten |
-| `strchr+36` | sub_00612920+441; sub_00612f90+3bd; sub_006135d0+496 ... | unset | 1; 3; 5; 6 ... | sub_00625850+51; sub_0063d370+5f | 0x1-0x3, 0x5-0x7, 0x9-0xb, 0xd-0xf, 0x12-0x13, 0x15-0x17, ... | 510 | 13 | string's last dword |
-| `strchr+78` | sub_00612920+441; sub_00612f90+3bd; sub_006135d0+496 ... | unset | 1; 19; 27 | sub_0063d370+5f | 0x1-0x3, 0x13, 0x1b | 13 | 3 | string's last dword |
-| `strncpy+96` | sub_005ec280+bc | unset | 11 | sub_0064b220+54 | 0x2-0x3 | 1 | 1 | string's last dword |
-| `strncpy+9f` | sub_005ec280+bc | unset | 11 | sub_0064b220+54 | 0x2-0x3 | 1 | 1 | string's last dword |
-| `fgets+51` | text_reader_open+215; text_reader_read_line+4c | unset | 260; 512; 1024 | sub_00629ee0+1c | 0x2, 0x8-0x9, 0x11-0x15, 0x17-0x26, 0x28-0x2b, 0x32, ... | 2,522 | 14 | overwritten |
-| `strcat+1c` | string_append+15; sub_00607bc0+2a | unset, unset-copied | 1; 2; 3; 4 ... | sub_00572730+2e8; sub_0061c980+51; sub_00625450+44 ... | 0x1-0x3, 0x319-0x31b | 2,660 | 14 | string's last dword |
-| `strcat+34` | string_append+15; sub_00607bc0+2a | unset, unset-copied | 1; 2; 3; 4 ... | sub_00572730+2e8; sub_0061c980+51; sub_00625450+44 ... | 0x1-0x3, 0x319-0x31b | 2,660 | 14 | string's last dword |
-| `strcat+8b` | string_append+15; sub_0060ba20+120; sub_0060ed10+30 ... | unset, unset-copied | 3; 5; 6; 7 ... | sub_00405010+ba0; sub_004d1590+149f; sub_004d1590+219 ... | 0x3, 0x5-0x7, 0x9-0xb, 0xd-0xf, 0x11-0x13, 0x15-0x17, ... | 19,909 | 14 | string's last dword |
-| `strcat+94` | string_append+15; sub_0060ba20+120; sub_0060ed10+30 ... | unset, unset-copied | 3; 5; 6; 7 ... | sub_00405010+ba0; sub_004d1590+149f; sub_004d1590+219 ... | 0x3, 0x5-0x7, 0x9-0xb, 0xd-0xf, 0x11-0x13, 0x15-0x17, ... | 19,909 | 14 | string's last dword |
-| `strlen+20` | sscanf+1b; string_trim_end+11; sub_0060ba20+fb ... | unset, unset-copied | 1; 2; 3; 5 ... | _setenvp+73; sub_00418160+1710; sub_00418160+18fc ... | 0x1-0x3, 0x5-0x7, 0x9-0xb, 0xd-0xf, 0x11-0x13, 0x15-0x17, ... | 55,836 | 14 | string's last dword |
-| `strlen+38` | sscanf+1b; string_trim_end+11; sub_0060ba20+fb ... | unset, unset-copied | 1; 2; 3; 5 ... | _setenvp+73; sub_00418160+1710; sub_00418160+18fc ... | 0x1-0x3, 0x5-0x7, 0x9-0xb, 0xd-0xf, 0x11-0x13, 0x15-0x17, ... | 55,836 | 14 | string's last dword |
-| `_ioinit+3c` | WinMainCRTStartup+85 | unset | 1152 | _ioinit+12 | 0x4, 0x28, 0x4c, 0x70, 0x94, 0xb8, ... | 448 | 14 | overwritten |
-| `_ioinit+40` | WinMainCRTStartup+85 | unset | 1152 | _ioinit+12 | 0x0-0x3, 0x24-0x27, 0x48-0x4b, 0x6c-0x6f, 0x90-0x93, 0xb4-0xb7, ... | 448 | 14 | overwritten |
-| `_ioinit+43` | WinMainCRTStartup+85 | unset | 1152 | _ioinit+12 | 0x8-0xb, 0x2c-0x2f, 0x50-0x53, 0x74-0x77, 0x98-0x9b, 0xbc-0xbf, ... | 448 | 14 | overwritten |
-| `parse_cmdline+67` | _setargv+81 | unset | 44 | _setargv+5a | 0x2b | 14 | 14 | overwritten |
-| `parse_cmdline+1a7` | _setargv+81 | unset | 44 | _setargv+5a | 0x4-0x7 | 14 | 14 | overwritten |
-
-## Gog
-
 Sessions: benchmark, defeat, doomstacked, idleworkers, load-benchmark_civ3complete, load-doomstack_almost_dead, load-doomstacked_gog, load-hiewatha_after_score_win, load-hiewatha_close_to_score_win, load-idle_workers_gog, menus, newgame, skirmish, victory. 1,273,967 blocks handed out; 33 readers in 24 functions read bytes nothing wrote, 453,061 times. Classes: 12 game, 7 overwritten, 6 string's last dword, 3 copy, 3 masked, 1 saved, 1 written to a file.
 
 Offsets are from the block's start; those at or past its size are of its last dword. A block is named by the call that allocated it (past `malloc`, `operator new` and their wrappers). *unset* bytes were never written since the block was handed out, *freed* ones since it was freed; *-copied*, `rep movs` carried them from another block.
