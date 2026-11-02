@@ -22,6 +22,9 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+# Under the lock, which runs this again with the same arguments: before
+# they are parsed.
+source "$repo/tools/tests/heavy.sh"
 seeds=60 first=1
 while [[ ${1:-} == --* ]]; do
 	case $1 in
@@ -55,7 +58,6 @@ done
 # world() and returns() from the golden master's sessions, without them.
 session() { :; }
 source "$repo/tools/tests/golden-sessions.sh"
-source "$repo/tools/tests/heavy.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 [[ -n ${SEED_CHECK_KEEP:-} ]] && trap - EXIT && echo "$work" >&2

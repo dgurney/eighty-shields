@@ -20,12 +20,14 @@
 {
 set -euo pipefail
 
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+# Under the lock, which runs this again with the same arguments: before
+# they are parsed.
+source "$repo/tools/tests/heavy.sh"
 build=${1:?usage: $0 <build> <out> [<poison>...]}
 out=${2:?usage: $0 <build> <out> [<poison>...]}
 shift 2
 (($# == 0)) && set -- stack:a5 registers:a5
-repo=$(cd "$(dirname "$0")/../.." && pwd)
-source "$repo/tools/tests/heavy.sh"
 mkdir -p "$out"
 
 run() {

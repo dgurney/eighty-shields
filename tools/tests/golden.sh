@@ -68,6 +68,14 @@
 {
 set -euo pipefail
 
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+# Under the lock, which runs this again with the same arguments, so before
+# they are parsed; listing the sessions plays none and needs no lock.
+case " $* " in
+*" --list "*) ;;
+*) source "$repo/tools/tests/heavy.sh" ;;
+esac
+
 watch= only= list=
 while (($#)); do
 	case $1 in
@@ -81,7 +89,6 @@ while (($#)); do
 done
 build=${1:-build}
 saves=${2:-}
-repo=$(cd "$(dirname "$0")/../.." && pwd)
 
 # The sessions, in golden-sessions.sh's order: each one's arguments
 # (session_*[k]), and the line that --list prints for it.
@@ -122,7 +129,6 @@ if [[ -n $list ]]; then
 fi
 
 : "${CIV3_DIR:?set CIV3_DIR to the Civilization III Complete install}"
-source "$repo/tools/tests/heavy.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
