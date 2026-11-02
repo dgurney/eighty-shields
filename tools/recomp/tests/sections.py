@@ -7,6 +7,9 @@ docs/re/bic.md, "The other sections").
 
 Kinds (README.md, "overrides"):
 
+- biq-record:<tag>: a record of a section whose memory is the file's
+  fields (real_biq.SIMPLE), a real scenario's;
+- biq-records:<tag>: conquests.biq's array of such records;
 - section-object:<record>: a record of OBJECTS (or the GAME or RULE object) of
   random bytes, its arrays allocated (a small one, an empty one or none)
   with their counts, or a count without one;
@@ -36,7 +39,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import files, world
+from . import files, real_biq, world
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -125,18 +128,23 @@ SECTIONS = {
     "world_size": ("world_size_count", "world_sizes", 0x54, False),
 }
 # The versions the edge states give the scenario: on each side of every
-# version the readers compare (major, minor), the current, and those whose
-# minor is negative as a signed dword or major is, which the readers' `fild
-# qword` and `fiadd` take as unsigned and signed.
+# version the readers compare (major, minor), and the current; of the files
+# the loader takes, whose major is 2 to 12 (bic.md, VER#).
 VERSIONS = [(12, 8), (2, 5), (2, 6), (2, 7), (2, 8), (2, 9), (2, 10), (3, 5), (3, 6), (3, 99), (4, 0), (11, 6),
-            (11, 7), (11, 14), (11, 15), (11, 18), (11, 19), (11, 20), (12, 4), (12, 5), (12, 7), (0, 0),
-            (2, 0x80000000), (11, 0xFFFFFFF0), (M32, 50)]
+            (11, 7), (11, 14), (11, 15), (11, 18), (11, 19), (11, 20), (12, 4), (12, 5), (12, 7), (2, 0)]
 # The float versions of section-version: each side of 11.19, and others. No
 # NaN: the loader makes the version of two integers, and the releases'
 # tests of it differ only for a NaN (civ3/game/biq/version.h). The GAME
 # reader's edge states reach each of the first four with each record and
 # cut of section-file:game.
-FLOAT_VERSIONS = [12.08, 11.19, 11.190001, 11.189999, 12.8, 2.0, 0.0, -1.0]
+FLOAT_VERSIONS = [12.08, 11.19, 11.190001, 11.189999, 12.8, 2.0, 2.09, 4.0]
+# The scenario's old_format byte and its RULE object (scenario.h), and its
+# objects in place: VER#, GAME and RULE.
+OLD_FORMAT, RULES = 0xBA0, 0x3CDC
+IN_SCENARIO = {"version": 0x8CC, "game": 0xBC8, "rules": RULES}
+# The scenario's other sections' counts and arrays (bic.md's Sections table).
+OTHER_ARRAYS = {"BLDG": (0x878, 0xBA4), "CTZN": (0x880, 0xBA8), "GOOD": (0x89C, 0x3CCC), "TECH": (0x8B4, 0x3E18),
+                "GOVT": (0x8A0, 0x3CD0), "RACE": (0x8AC, 0x3CC8), "PRTO": (0x8A8, 0x3CD8), "TERR": (0x8BC, 0x3E20)}
 LABELS = 0x314  # the labels' table, as far as TFRM's reader indexes it
 
 # The counts of section-count: few, those the loader expects or allocates,
@@ -153,7 +161,7 @@ OBJECTS = {
     "version": (0x2D4, []),
 } | {k: (v[2], []) for k, v in SECTIONS.items() if k not in ("city", "leader")}
 
-KINDS = {"section-object": 6, "section-scenario": len(VERSIONS), "section-file": 64, "section-version": len(FLOAT_VERSIONS),
+KINDS = {"biq-record": 4, "biq-records": 1, "section-object": 6, "section-scenario": len(VERSIONS), "section-file": 64, "section-version": len(FLOAT_VERSIONS),
          "section-labels": 1, "section-count": len(COUNTS)}
 
 
@@ -164,14 +172,51 @@ def dword(rng: random.Random) -> int:
     return rng.randrange(8) if r < 0.5 else rng.choice((0, M32, 6, 1)) if r < 0.8 else rng.getrandbits(32)
 
 
-def array(lay, st, n: int, size: int, cookie: bool = False) -> int:
-    """n elements of random bytes, the driver's fill (a count before them
-    for new[] of objects), or 0 for none."""
+def place_bytes(lay, st, data: bytes) -> int:
+    a = lay.place(len(data), 0)
+    st.write(a, data)
+    return a
+
+
+def array(lay, st, n: int, size: int, cookie: bool = False, rng: random.Random | None = None) -> int:
+    """n elements: the driver's fill (a count before them for new[] of
+    objects), or with `rng` random bytes, for those a writer writes or a
+    search reads; or 0 for none."""
     if cookie:
         a = lay.place(4 + n * size, 0)
         st.write(a, n.to_bytes(4, "little"))
         return a + 4
-    return lay.place(max(4, n * size), 0)
+    a = lay.place(max(4, n * size), 0)
+    if rng is not None and n:
+        st.write(a, rng.randbytes(n * size))
+    return a
+
+
+def biq_record(rng: random.Random, lay, st, tag: str, edge: int | None) -> int:
+    """A record of a section whose memory is its file's fields
+    (real_biq.SIMPLE), as its reader leaves it: a real scenario's, where
+    the install has them; else of random bytes, as before. The edge states
+    are a scenario's first records of the section."""
+    size = real_biq.SIMPLE[tag]
+    real = real_biq.file_records(tag)
+    a = lay.place(size, 0)
+    if real:
+        body = real[edge % len(real)] if edge is not None else rng.choice(real)
+        st.write(a, real_biq.memory(tag, body))
+    return a
+
+
+def biq_records(rng: random.Random, lay, st, tag: str) -> int:
+    """The array of a section whose memory is its file's fields
+    (real_biq.SIMPLE): conquests.biq's records (the first of the install's
+    files), as its reader leaves them, or random bytes of five records
+    where the install has none."""
+    size = real_biq.SIMPLE[tag]
+    real = real_biq.first_file_records(tag)
+    a = lay.place(size * max(len(real), 5), 0)
+    for i, body in enumerate(real):
+        st.write(a + size * i, real_biq.memory(tag, body))
+    return a
 
 
 def record_object(rng: random.Random, lay, st, name: str, edge: int | None) -> int:
@@ -187,12 +232,56 @@ def record_object_bytes(rng: random.Random, lay, st, name: str, edge: int | None
     placed."""
     size, arrays = OBJECTS[name]
     data = Sparse(size)
+    # A real scenario's record as its reader leaves it (real_biq), where the
+    # install has one; its arrays below.
+    tag = TAGS[name].decode()
+    real = real_biq.file_records(tag)
+    if real and tag in real_biq.SIMPLE:
+        data[:size] = real_biq.memory(tag, rng.choice(real))
+    elif real and tag == "RULE":
+        r = None
+        for _ in range(8):
+            r = real_biq.rules(rng.choice(real))
+            if r:
+                break
+        # Its vtable is the constructor's, which the tests leave.
+        if r:
+            data[4:size] = bytes(r[0][4:])
+    elif real and tag == "LEAD":
+        r = None
+        for _ in range(8):
+            r = real_biq.leader(rng.choice(real))
+            if r:
+                break
+        # Its own arrays, as its reader allocates them (but in the edge
+        # states, below).
+        if r and edge is None:
+            data[:size] = bytes(r[0])
+            units, techs = r[1], r[2]
+            data.pack_into("<I", 0x34, place_bytes(lay, st, units) if units else 0)
+            data.pack_into("<I", 0x3C, place_bytes(lay, st, techs) if techs else 0)
+            return data
+    # A record of real_biq.MAPPED as its reader leaves a real one, its
+    # arrays below: in the edge states their own counts, else the record's.
+    elif real and tag in real_biq.MAPPED:
+        g = None
+        for _ in range(8):
+            g = real_biq.mapped(tag, rng.choice(real))
+            if g:
+                break
+        if g:
+            data[:size] = bytes(g[0])
+            if edge is None or not arrays:
+                for (ptr, cnt, elem), ints in zip(arrays, g[1]):
+                    data.pack_into("<I", ptr, place_bytes(lay, st, struct.pack(f"<{len(ints)}i", *ints))
+                                   if ints else 0)
+                return data
     for ptr, cnt, elem in arrays:
         # A count without its array (4) is a failed allocation's, now and
         # then (README.md, "Reachable states").
         e = edge if edge is not None else rng.choices(range(KINDS["section-object"]), (3, 3, 3, 3, 1, 6))[0]
         n = [0, 1, 3, 2, 0, rng.randrange(1, 4)][e]
-        a = array(lay, st, n, elem) if e not in (0, 4) else 0
+        a = array(lay, st, n, elem, rng=rng) if e not in (0, 4) else 0
         data.pack_into("<I", ptr, a)
         data.pack_into("<I", cnt, n if e != 4 else 5)
     return data
@@ -206,7 +295,13 @@ def scenario_object(rng: random.Random, lay, st, edge: int | None, ctx: dict | N
     obj = lay.place(s.size, 0)
     data = Sparse(s.size)
     major, minor = VERSIONS[edge] if edge is not None else rng.choice(VERSIONS) if rng.random() < 0.8 else \
-        (rng.randrange(13), rng.randrange(100))
+        (rng.randrange(2, 13), rng.randrange(100))
+    # Its VER# object a real scenario's (its title and description, which
+    # a save writes), of the version chosen.
+    ver = real_biq.records(rng, "VER#", 1)
+    if ver:
+        at = IN_SCENARIO["version"]
+        data[at:at + real_biq.SIMPLE["VER#"]] = ver[0]
     s.set(data, "major", major)
     s.set(data, "minor", minor)
     if ctx is not None:
@@ -217,17 +312,58 @@ def scenario_object(rng: random.Random, lay, st, edge: int | None, ctx: dict | N
         a = 0 if r < 0.1 or name == "worker_job" else array(lay, st, n, size, cookie)
         if name == "worker_job":
             # TFRM's array is never smaller than the 13 jobs the reset makes
-            # and its reader resizes to at the least; a file of more than 13
-            # it reads into that array, with room for TOO_MANY's.
-            n = rng.choice((13, 14))
+            # and its reader resizes to at the least, its count 13 (bic.md);
+            # a file of more than 13 it reads into that array, with room for
+            # TOO_MANY's.
+            n = 13
             a = array(lay, st, TOO_MANY[name], size, cookie)
         # No count without its array: the resize allocates the array for its
         # count unchecked, so only a failed allocation leaves one, on which
         # the game crashes first.
         s.set(data, count, n)
         s.set(data, field, a)
+        # A record's own arrays (a city's buildings, a leader's start units
+        # and techs), which the reader's destructors of the old records
+        # free: none, or those that a reading allocated, with their counts.
+        if a and name in OBJECTS and OBJECTS[name][1]:
+            for i in range(n):
+                for ptr, cnt, elem in OBJECTS[name][1]:
+                    k = rng.randrange(4)
+                    at = a + size * i
+                    st.write(at + ptr, (array(lay, st, k, elem) if k or rng.random() < 0.5 else 0).to_bytes(4, "little"))
+                    st.write(at + cnt, k.to_bytes(4, "little"))
     if rng.random() < 0.3:
         s.set(data, "lowest_culture_ratio_index", -1)
+    # The other sections' arrays, which a load's resizes free: none, as the
+    # reset leaves them (the sections above have the old arrays).
+    for tag, (count_off, array_off) in OTHER_ARRAYS.items():
+        data.pack_into("<i", count_off, 0)
+        data.pack_into("<I", array_off, 0)
+    # Whether the version is before 12.03, which the loader sets from it
+    # (scenario.h's old_format) before the sections' readers.
+    data[OLD_FORMAT] = int(version(major, minor) < 12.03)
+    # The RULE object a real scenario's (but its vtable, the constructor's),
+    # which a save writes; its arrays, which its reader's reset frees: none
+    # (the constructor's) or those of a reading before, with their counts.
+    recs = real_biq.file_records("RULE")
+    for _ in range(8 if recs else 0):
+        r = real_biq.rules(rng.choice(recs))
+        if r:
+            data[RULES + 4:RULES + OBJECTS["rules"][0]] = bytes(r[0][4:])
+            break
+    for ptr, cnt, elem in OBJECTS["rules"][1]:
+        n = rng.randrange(4)
+        a = array(lay, st, n, elem) if n or rng.random() < 0.5 else 0
+        data.pack_into("<I", RULES + ptr, a)
+        data.pack_into("<i", RULES + cnt, n)
+    # The GAME object's two arrays of its playable civilisations, which
+    # the resize frees: none, or those of a reading, of its count.
+    game = IN_SCENARIO["game"]
+    n = rng.randrange(4)
+    for ptr, cnt, elem in OBJECTS["game"][1]:
+        a = array(lay, st, n, elem, rng=rng) if n or rng.random() < 0.5 else 0
+        data.pack_into("<I", game + ptr, a)
+        data.pack_into("<i", game + cnt, n)
     st.write(obj, data)
     return obj
 
@@ -377,15 +513,25 @@ def value(rng: random.Random, lay, st, w: files.World | None, text: str, edge: i
     base, _, param = text.partition(":")
     # The readers and the resize functions allocate their arrays
     # unchecked: the game would crash where an allocation failed.
-    if base in ("section-file", "section-count"):
+    if base in ("section-file", "section-count", "section-scenario"):
         ctx["allocations-hold"] = True
+    if base == "biq-record":
+        return biq_record(rng, lay, st, param, edge)
+    if base == "biq-records":
+        return biq_records(rng, lay, st, param)
     if base == "section-object":
+        # The scenario's own objects are where the game has them, in a
+        # scenario (as its loader passes them).
+        if param in IN_SCENARIO:
+            obj = scenario_object(rng, lay, st, None, ctx)
+            st.write(obj + IN_SCENARIO[param], record_object_bytes(rng, lay, st, param, edge))
+            return obj + IN_SCENARIO[param]
         return record_object(rng, lay, st, param, edge)
     if base == "section-scenario":
         return scenario_object(rng, lay, st, edge, ctx)
     if base == "section-version":
         v = FLOAT_VERSIONS[edge] if edge is not None else rng.choice(FLOAT_VERSIONS) if rng.random() < 0.7 else \
-            rng.uniform(0, 13)
+            rng.uniform(2, 12.99)
         return struct.unpack("<I", struct.pack("<f", v))[0]
     if base == "section-file":
         name, _, section = param.partition(":")

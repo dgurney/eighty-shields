@@ -146,15 +146,17 @@ KNOWN: list[Known] = [
           "kind_at) and which holds what earlier code left there, the hand-written callees' leftovers on this "
           "side; only the animator reads the kind, and the UNIT record saves no animation (docs/re/combat.md, "
           "\"The battle\")",
-          Allow(MEM), 3, 0),
+          # 4 on Steam since the move worlds' escorters are the units that
+          # escort, as a game's are (#268).
+          Allow(MEM), 4, 0),
     Known(r"^override replay_(construct|add|destruct) \| civ3_replay_(construct|add|destruct) against ",
           "the replay log's constructor and the turns that replay_add and the log's clear make take a byte of the "
           "original's frame that nothing set (the log's 0x1c and each turn's 0x24), which neither the game nor a "
           "save reads (docs/re/saves.md, \"The replay log\"); the hand-written ones write none, and GOG's clear "
           "tail-jumps to the turn's addition, which takes it from another place",
-          # Steam's 941 since the replays' states that crashed the original
-          # compare (#267).
-          Allow(MEM), 941, 991),
+          # Steam's 943 since the replays' states that crashed the original
+          # or read unset bytes compare (#267, #268).
+          Allow(MEM), 943, 991),
     Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX, ANY, 0, 24, "gog"),
     Known(r"^function jgl\.dll:100574c1 \|", EXP_TABLE, ANY, 3, 0, "steam"),
     Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, ANY, 0, 4, "gog"),

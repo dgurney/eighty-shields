@@ -1368,7 +1368,20 @@ class TesterOverrides(unittest.TestCase):
                 shapes.add((width, height, count, tiles != 0))
                 xs.add((x - width) & M32)
         self.assertEqual(shapes, {(w, h, (w >> 1) * h, True) for w, h, _ in MAP_EDGES})
-        self.assertLessEqual({M32, 0, 1}, xs)  # width - 1, width, width + 1
+        # On the map (width - 1 the last), and with map-x:off just off it too
+        # (width, width + 1).
+        self.assertIn(M32, xs)
+        self.assertTrue(all(v >= 1 << 31 for v in xs), xs)
+        f, _ = make_args(self.kinds("ecx=map", "map-x:off", "map-y"), wide=True)
+        off = set()
+        for index in range(enumerated + 64):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            mem = {a + k: v for a, data in st.writes for k, v in enumerate(data)}
+            rd = lambda a: int.from_bytes(bytes(mem[a + k] for k in range(4)), "little")
+            if index < enumerated:
+                off.add((rd(arg_addr(1)) - rd(st.regs[ECX] + MAP_WIDTH)) & M32)
+        self.assertLessEqual({M32, 0, 1}, off)
         f, _ = make_args(self.kinds("map-x", sets=(("g", "map"),)))
         st = State(seed=0, regs=[0] * 8, eflags=0)
         f(rng, st, 0)
@@ -1415,8 +1428,9 @@ class TesterOverrides(unittest.TestCase):
         # last-element points to the array's last element (or the one before
         # an empty array), element to one of its elements.
         import random
-        from .gen_overrides import ARRAY_MAX, M32, TEXT_LINES, arg_addr, make_args
+        from .gen_overrides import ARRAY_MAX, M32, TEXT_LINES, UNITS_COUNTED, arg_addr, make_args
         from .harness import State
+        from .ui import TEXT_BUFFER_MARK
         rng = random.Random(2)
         for kinds in (("array", "last-element", "element-size"), ("array", "element", "element-size"),
                       ("element", "element", "element-size")):
@@ -1429,8 +1443,9 @@ class TesterOverrides(unittest.TestCase):
                 array, at, size = (int.from_bytes(writes[arg_addr(k)], "little") for k in range(1, 4))
                 if kinds[0] == "element":
                     # The tester's own array, the one placement that is not an
-                    # argument (nor the text reader's stub's lines, none).
-                    array = next(a for a in writes if a not in (arg_addr(1), arg_addr(2), arg_addr(3), TEXT_LINES))
+                    # argument (nor the stubs' globals every state clears).
+                    array = next(a for a in writes if a not in (arg_addr(1), arg_addr(2), arg_addr(3), TEXT_LINES,
+                                                                  UNITS_COUNTED, TEXT_BUFFER_MARK))
                 n = len(writes[array]) // size if size else 0
                 self.assertLessEqual(n * size, ARRAY_MAX)
                 if kinds[1] == "last-element":
@@ -1875,6 +1890,46 @@ class RealValues(unittest.TestCase):
             self.assertEqual(ranges.check(st, "test", "f", ["ecx"], [("ecx", kind)], [0], 0, False), [])
         finally:
             del ranges._records["test"]
+
+    def test_limits(self):
+        from . import harness, ranges
+
+        # A value outside the record passes inside the game's limit, and an
+        # odd map width fails where the game makes them even.
+        f = {"type": "i", "size": 4, "offset": 0, "dims": [], "n": 1, "lo": 60, "hi": 60}
+        mem = ranges.Memory([(0x1000, struct.pack("<iii", 20, 21, 10))])
+        limit = {"lo": 16, "hi": 362, "even": True, "why": "the setup"}
+        self.assertIsNone(ranges._field_finding(mem, 0x1000, 4, "i", f, limit))
+        self.assertIsNotNone(ranges._field_finding(mem, 0x1004, 4, "i", f, limit))
+        self.assertIsNotNone(ranges._field_finding(mem, 0x1008, 4, "i", f, limit))
+        # A pointer field holding a number fails.
+        p = {"type": "p", "size": 4, "offset": 0, "dims": [], "n": 2, "nulls": 1}
+        self.assertIsNotNone(ranges._field_finding(mem, 0x1000, 4, "p", p))
+        mem = ranges.Memory([(0x1000, struct.pack("<I", harness.DATA + 0x100))])
+        self.assertIsNone(ranges._field_finding(mem, 0x1000, 4, "p", p))
+
+    def test_limits_name_recorded_fields(self):
+        from . import ranges
+
+        # Every limit is of a field that both releases' records have, or of
+        # an input they record: a global's of some function, an argument's
+        # of its function.
+        for release in ("steam", "gog"):
+            rec = ranges.record(release)
+            if rec is None:
+                continue
+            for key in ranges.limits():
+                if key.startswith(("kind:", "input:")):
+                    continue
+                if key.startswith("g:"):
+                    self.assertTrue(any(key in f["inputs"] for f in rec.functions.values()), f"{release}: {key}")
+                    continue
+                if "|" not in key:
+                    fn, _, where = key.partition(":")
+                    self.assertIn(where, rec.functions.get(fn, {}).get("inputs", {}), f"{release}: {key}")
+                    continue
+                base, _, field = key.partition("|")
+                self.assertIn(field, rec.bases.get(base, {}).get("fields", {}), f"{release}: {key}")
 
 
 class Answers(unittest.TestCase):

@@ -83,7 +83,9 @@ import random
 import struct
 import zlib
 
-from . import biq, files, rules, sections
+from . import biq, files, real_biq, rules, sections
+from . import ranges as value_ranges
+from .unit_queries import read32
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -149,14 +151,21 @@ WRITTEN_RECORDS = {0x8A0: lambda rng, lay, st: biq.government_bytes(rng, lay, st
                    sections.SCENARIO.offset("city_count"):
                        lambda rng, lay, st: sections.record_object_bytes(rng, lay, st, "city", None),
                    LEADER_COUNT: lambda rng, lay, st: sections.record_object_bytes(rng, lay, st, "leader", None)}
+# And the other sections' records, real scenarios' (real_biq) where the
+# install has them.
+for _at, _tag in ((0x878, "BLDG"), (0x880, "CTZN"), (0x89C, "GOOD"), (0x8B4, "TECH")):
+    WRITTEN_RECORDS.setdefault(_at, lambda rng, lay, st, tag=_tag: (real_biq.records(rng, tag, 1) or
+                                                                     [rng.randbytes(real_biq.SIMPLE[tag])])[0])
+for _name, (_count, _, _, _) in sections.SECTIONS.items():
+    WRITTEN_RECORDS.setdefault(sections.SCENARIO.offset(_count),
+                               lambda rng, lay, st, name=_name: sections.record_object_bytes(rng, lay, st, name, None))
 # The GAME and RULE objects, which the writer writes from the scenario, and
 # the pointer to FLAV's.
 GAME_OBJECT, RULES_OBJECT, FLAVORS = 0xBC8, 0x3CDC, 0x3E2C
 # The counts of biqfile-written's edge states: none, one and a few records
-# of every section (its tests' states are wide, gen_overrides.WIDE_KINDS),
-# and negative ones without an array, which the resizes store of a file's
-# count (resize.cpp) and the writers write without records.
-WRITTEN_COUNTS = [0, 1, 3, M32, 0x80000000]
+# of every section (its tests' states are wide, gen_overrides.WIDE_KINDS);
+# never negative, which no file's count the editor wrote is.
+WRITTEN_COUNTS = [0, 1, 3, 2]
 
 # The temporary files of a saved game's scenario, and what the world has of
 # each in the edge states: none, a file, a read-only one, a directory.
@@ -337,14 +346,18 @@ class File:
         self.versions.append((start, len(self.data), before))
 
     def cut(self, where: str):
-        """The file cut after a section, or inside a record (or its
-        length)."""
+        """The file cut after a section, or inside a record, past its
+        length: the loader reads a record's length into a local and walks a
+        section it skips by it unchecked, so a file that ends before the
+        length's last byte has it take what its frame held there (as after
+        a failed read, path())."""
         rng = self.rng
+        records = [(lo, hi) for lo, hi in self.records if hi > lo + 4]
         if where == "section" and self.sections:
             del self.data[rng.choice(self.sections):]
-        elif where == "record" and self.records:
-            lo, hi = rng.choice(self.records)
-            del self.data[rng.randrange(lo, hi):]
+        elif where == "record" and records:
+            lo, hi = rng.choice(records)
+            del self.data[rng.randrange(lo + 4, hi):]
         else:
             return
         # The version the sections before the cut leave; none known where
@@ -456,25 +469,42 @@ def string(rng: random.Random, lay, st, s: bytes) -> int:
     return a
 
 
+# The bits of the sections loaded that a load sets, by word (bic.md's
+# Sections table and the other sections').
+LOADED_BITS = (0x1FFFF, 0xFF, 0x3, 0, 0x1)
+
+
 def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
     obj = sections.scenario_object(rng, lay, st, edge)
     major, minor = sections.VERSIONS[edge] if edge is not None else \
         rng.choice(sections.VERSIONS) if rng.random() < 0.8 else (rng.randrange(2, 13), rng.randrange(100))
     st.write(obj + MAJOR, d(major) + d(minor))
-    kind = rng.choice((0, 1, 1, 2, rng.getrandbits(8)))
+    # The default rules it has (conquests.biq's, civ3F.bix's or others) and
+    # those the load sequence loaded last, and whether that load worked.
+    kind = rng.choice((0, 1, 1, 2))
     loaded_kind = kind if rng.random() < 0.5 else rng.choice((0, 1, 2))
     st.write(obj + RULES_KIND, bytes([kind, loaded_kind, rng.choice((0, 1, 1))]))
+    for at, v in ((obj + RULES_KIND, kind), (obj + RULES_KIND + 1, loaded_kind)):
+        if v == 2:
+            value_ranges.reached(st, at, "civ3F.bix's default rules (scenario.h's rules_kind 2)", 1)
     rules_name = rng.choice(RULES_FILES)
     st.write(obj + RULES_FILE, rules_name + b"\0")
-    st.write(obj + FIRST_HUMAN_PLAYER, d(rng.choice((-1, 0, 1, 2, 3))))
-    st.write(obj + SECTIONS_LOADED, b"".join(d(rng.choice((0, M32, rng.getrandbits(32)))) for _ in range(5)))
+    # The first human LEAD record of the scenario's, or -1.
+    leaders = read32(st, obj + LEADER_COUNT)
+    first = rng.randrange(-1, max(leaders, 0)) if leaders else -1
+    st.write(obj + FIRST_HUMAN_PLAYER, d(first))
+    if first > 0:
+        value_ranges.reached(st, obj + FIRST_HUMAN_PLAYER, "a scenario's first human leader past its first")
+    # The sections loaded, of their bits (bic.md's table).
+    st.write(obj + SECTIONS_LOADED, b"".join(d(rng.getrandbits(32) & m if rng.random() < 0.7 else m * rng.randrange(2))
+                                             for m in LOADED_BITS))
     ctx["biqfile"] = {"version": (major, minor), "rules-file": rules_name}
     return obj
 
 
 def written(rng: random.Random, lay, st, edge: int | None) -> int:
     """The scenario that the writer writes: every section's count small, 0
-    or negative (each WRITTEN_COUNTS[edge] in the edge states), its arrays
+    (each WRITTEN_COUNTS[edge] in the edge states), its arrays
     as many records of random bytes (WRITTEN), with
     their own arrays and lists where they have them, the RULE and GAME objects' arrays of a few elements or none, FLAV's
     object, the first human player one of the LEAD records, or -1, and the
@@ -498,12 +528,12 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
             for k in range(records):
                 st.write(a + k * size, WRITTEN_RECORDS[at](rng, lay, st))
         else:
-            a = sections.array(lay, st, records, size)
+            a = sections.array(lay, st, records, size, rng=rng)
         st.write(obj + array, d(a))
     # The RULE object's arrays, as section-object:rules has them.
     for ptr, cnt, elem in sections.OBJECTS["rules"][1]:
         n = rng.randrange(4)
-        a = sections.array(lay, st, n, elem) if n and rng.random() < 0.9 else 0
+        a = sections.array(lay, st, n, elem, rng=rng) if n and rng.random() < 0.9 else 0
         st.write(obj + RULES_OBJECT + ptr, d(a))
         st.write(obj + RULES_OBJECT + cnt, d(n))
     # The GAME object's two arrays of its one count, as section-object:game
@@ -513,13 +543,21 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
     # write's insert copies an allocator byte from below the writer's frame,
     # which differs from the original's, and which nothing reads.
     st.write(obj + FLAVORS, d(biq.flavors(rng, lay, st, None, as_read=True)))
-    st.write(obj + FIRST_HUMAN_PLAYER, d(rng.choice((-1, 0, 1, 2, 0x80000000))))
+    # The first human LEAD record of the written ones, or -1.
+    leaders = read32(st, obj + LEADER_COUNT)
+    first = rng.randrange(-1, leaders) if leaders else -1
+    st.write(obj + FIRST_HUMAN_PLAYER, d(first))
+    if first > 0:
+        value_ranges.reached(st, obj + FIRST_HUMAN_PLAYER, "a scenario's first human leader past its first")
     # The default rules' kind, the kind the load sequence loaded last and
     # whether that load worked, by which the save asks for the rules'
     # sections (the default rules loaded last) or not.
     kind = rng.choice((0, 1, 1, 2))
-    st.write(obj + RULES_KIND, bytes([kind, kind if rng.random() < 0.5 else rng.choice((0, 1, 2)),
-                                      rng.choice((0, 1, 1))]))
+    loaded_kind = kind if rng.random() < 0.5 else rng.choice((0, 1, 2))
+    st.write(obj + RULES_KIND, bytes([kind, loaded_kind, rng.choice((0, 1, 1))]))
+    for at, v in ((obj + RULES_KIND, kind), (obj + RULES_KIND + 1, loaded_kind)):
+        if v == 2:
+            value_ranges.reached(st, at, "civ3F.bix's default rules (scenario.h's rules_kind 2)", 1)
     return obj
 
 

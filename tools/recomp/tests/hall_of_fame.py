@@ -281,8 +281,9 @@ def record(rng: random.Random, lay, st, places: dict[str, int], edge: int | None
 
 
 def labels_text(rng: random.Random, key: bool) -> bytes:
-    lines = [files.text_bytes(rng, rng.randrange(6)).replace(b"\r", b"").replace(b"\n", b"").replace(b"\x1a", b"")
-             for _ in range(LABEL_COUNT + 1)]
+    # Each label a word or two, as Labels.txt's are (none empty or of
+    # spaces alone, which its reader's trim walks back past).
+    lines = [bytes(rng.choice(b"abcXYZ") for _ in range(rng.randrange(1, 6))) for _ in range(LABEL_COUNT + 1)]
     head = [b"x", LABELS_KEY if key else b"#OTHER"]
     return b"".join(line + b"\r\n" for line in head + lines)
 

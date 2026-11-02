@@ -67,14 +67,16 @@ LAND = (2, 2, 2, 2, 2, 1, 0, 3, 5, 6, 7, 8, 9, 10)
 WATER = (11, 12, 13, 13)
 # The edge maps: width, height, wrap flags, and the final age, temperature
 # and climate.
-TERRAIN_EDGES = [(8, 6, 1, 0, 0, 0), (10, 8, 3, 1, 1, 1), (12, 6, 0, 2, 2, 2), (6, 10, 2, 0, 2, 1),
-                 (14, 8, 1, 2, 0, 2), (4, 4, 3, 1, 1, 0), (16, 12, 1, 1, 2, 0)]
+TERRAIN_EDGES = [(16, 16, 1, 0, 0, 0), (18, 16, 3, 1, 1, 1), (20, 16, 0, 2, 2, 2), (16, 20, 2, 0, 2, 1),
+                 (22, 16, 1, 2, 0, 2), (16, 16, 3, 1, 1, 0), (24, 18, 1, 1, 2, 0)]
 # Room around the regions' words, which a landmass outside the list reads.
 SLACK = 0x40
 
 KINDS = {"terrain-map": len(TERRAIN_EDGES), "terrain-x": 3, "terrain-y": 3, "terrain-region": 4,
          "terrain-type": 6, "terrain-visited": 2}
 FIRST = ("terrain-map",)
+# The kinds whose tiles take more than the data region (gen_overrides.WIDE_KINDS).
+WIDE = ("terrain-map",)
 GUESTS = {"terrain-map": tuple((g, None) for g in sorted(set(MAP_GUESTS.values()) | set(TILE_GUESTS.values())))}
 
 
@@ -92,7 +94,7 @@ def terrain_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict
     if edge is not None:
         width, height, wrap, age, temperature, aridity = TERRAIN_EDGES[edge]
     else:
-        width, height = rng.randrange(2, 9) * 2, rng.randrange(2, 11)
+        width, height = gen.map_side(rng, 20), gen.map_side(rng, 20)
         wrap = rng.randrange(4)
         age, temperature, aridity = rng.randrange(3), rng.randrange(3), rng.randrange(3)
     count = (width >> 1) * height
@@ -126,7 +128,7 @@ def terrain_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict
         objects.TILE.set(data, "landmass", landmass)
         data[TILE_RESOURCE:TILE_RESOURCE + 4] = ((-1 if rng.random() < 0.8 else rng.randrange(8)) & M32) \
             .to_bytes(4, "little")
-        tiles.append(gen.place(lay, st, data))
+        tiles.append(gen.place_big(lay, st, data))
         places.append((x, y))
         if high:
             land.append((x, y))

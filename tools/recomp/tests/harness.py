@@ -99,6 +99,9 @@ OPT_NO_DEMAND = 2048  # no demand pages: accesses outside the fixed regions faul
 # Note the blocks Unicorn runs, kept with each state's reference (driver.cpp):
 # the overrides suite's, for its coverage of the originals (report.function_coverage).
 OPT_COVER = 4096
+# The region pages start with the image's initialised data (Build.image)
+# where they hold it, the fill elsewhere (driver.cpp): the overrides suite's.
+OPT_IMAGE = 8192
 
 # x87 status word bits each instruction defines (compared); C0-C3 are
 # undefined after the others.
@@ -242,10 +245,16 @@ class State:
     writes: list[tuple[int, bytes]] = field(default_factory=list)
     x87: tuple | None = None  # (cw, sw, tag, [8 x double bits]) in physical order
     files: list[tuple[int, str]] = field(default_factory=list)  # (address, path): written before `writes`
+    zeros: list[tuple[int, int]] = field(default_factory=list)  # (address, size): after `files`, before `writes`
     # The values that ranges.reached marks as edge cases the game reaches,
     # and what ranges.check found outside the real games' values.
     reached: list[tuple[int | str, int, str]] = field(default_factory=list)
     ranges: list[tuple[str, str, bool]] = field(default_factory=list)
+    # The parts of records of which the code reads those alone, placed apart
+    # (unit_queries.place_strided), (lo, hi) or (lo, hi, the record's start):
+    # the range check takes a record that has any as those parts, the bytes
+    # between them other objects'.
+    parts: list[tuple[int, ...]] = field(default_factory=list)
 
     def write(self, addr: int, data: bytes | Sparse):
         """Writes `data` at `addr`, of a Sparse the bytes it sets. A byte
@@ -263,6 +272,11 @@ class State:
         if any(c.isspace() for c in path):
             raise ValueError(f"the driver cannot read a path with white space: {path!r}")
         self.files.append((addr & M32, path))
+
+    def write_zeros(self, addr: int, size: int):
+        """`size` zero bytes at `addr`, before the writes: for a large
+        buffer that the game's memory holds cleared."""
+        self.zeros.append((addr & M32, size))
 
 
 EDGE32 = [0, 1, 2, 3, 7, 8, 0x1F, 0x20, 0x21, 0x7F, 0x80, 0x81, 0xFF, 0x100, 0x7FFF, 0x8000, 0x8001, 0xFFFF,
@@ -516,11 +530,13 @@ def default_build_dir(root: str, name: str) -> str:
 
 class Build:
     def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = (),
-                 release: str | None = None, fresh: bool = False, keep_specs: str | None = None):
+                 release: str | None = None, fresh: bool = False, keep_specs: str | None = None,
+                 fill_check: bool = False):
         self.root = root
         # The game's release (variants.py), whose layouts the hand-written
         # side is built with (civ3/include/civ3/view.h).
         self.release = release
+        self._masked: list[int] | None = None
         self.dir = build_dir
         self.jobs = jobs
         self.verbose = verbose
@@ -549,6 +565,14 @@ class Build:
         # states' runs and kept references (driver.cpp, opt_cover): (start,
         # size) by test id, set by run.
         self.coverage: dict[int, set[tuple[int, int]]] = defaultdict(set)
+        # Run each overrides test's original again on its states with another
+        # fill of the bytes they do not write (driver.cpp: check_fill). Not
+        # part of the tests' keys: Unicorn's runs do not change with it.
+        self.fill_check = fill_check
+        # The image's initialised data, as (address, bytes) spans, that the
+        # tests with OPT_IMAGE start from (gen_overrides.image_data): the
+        # spec's R lines, from files written once per run.
+        self.image: list[tuple[int, bytes]] = []
 
     def log(self, msg: str):
         print(msg, file=sys.stderr, flush=True)
@@ -821,6 +845,28 @@ class Build:
         head.append("I " + " ".join(f"{p:x}" for p in own_pages(t)))
         return head
 
+    def masked_readers(self, t: Test) -> list[int]:
+        """Where the test's copies have the readers of new heap memory that
+        the heap audit lists as masked (data/heap-reads.toml, docs/re/heap.md,
+        "Classes"), whose fields keep some of the heap's bits, which the game
+        masks out of every decision: the fill check counts the states that
+        differ only in what they read apart (driver.cpp, traced_masked)."""
+        from .. import heap_audit
+        if self._masked is None:
+            self._masked = sorted(ip for ip, c in heap_audit.classes(self.release).items() if c == "masked") \
+                if self.release else []
+            # And the readers of the stack's unset bytes whose copies nothing
+            # reads (data/stack-reads.toml, each with its evidence).
+            if self.release:
+                import tomllib
+                with open(os.path.join(os.path.dirname(__file__), "..", "data", "stack-reads.toml"), "rb") as f:
+                    self._masked = sorted(set(self._masked) | set(tomllib.load(f).get(self.release, {}).get("copy", [])))
+        out = []
+        for s in copies_of(t.snip):
+            lo, entry_off, size = s.copy_of
+            out += [s.entry - entry_off + g - lo for g in self._masked if lo <= g < lo + size]
+        return sorted(set(out))
+
     def reference_key(self, t: Test, head: list[str]) -> str:
         """What Unicorn's runs of the test depend on but its states
         (driver.cpp: state_key), which its references are kept by: of the
@@ -844,6 +890,8 @@ class Build:
             raise ValueError("a spec's tests all use the BIG region or none does")
         seconds = {}
         f.write((self.layout_line(big == {True}) + "\n").encode())
+        for a, path in self.image_files:
+            f.write(f"R {a:x} {path}\n".encode())
         for t, first, end in units:
             rng = t.state_rng(seed)
             head = self.head(t)
@@ -851,6 +899,11 @@ class Build:
             head[0] = f"T {t.tid:x} " + head[0][2:] + (f" {first:x}" if first else "")
             head.append(f"U {self.reference_keys[t.tid]} {'-' if self.fresh else saved + '.bin'} "
                         f"{saved}.{self.run_tag}.{t.tid:x}.{first:x}.part")
+            # Only where the test's own lifted code is the original's: a
+            # dedicated test of the hand-written side (gen_overrides.SIDES)
+            # runs the hand-written functions themselves.
+            if self.fill_check and t.suite == "overrides" and not t.desc.startswith("hand-written "):
+                head.append(" ".join(["Z"] + [f"{a:x}" for a in self.masked_readers(t)]))
             for v in t.variants:
                 head.append(f"D {v.tid:x} " + " ".join(f"{a.entry:x} {b.entry:x}" for a, b in v.redirect))
                 if v.known:
@@ -865,7 +918,14 @@ class Build:
                 if k == first:
                     # The test's time is that of the states it runs.
                     start = time.perf_counter()
-                st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng, k)
+                try:
+                    st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng, k)
+                except NoRoom as e:
+                    raise NoRoom(f"{t.group} | {t.desc}, state {k}: {e}") from e
+                except ValueError as e:
+                    # An invariant the state breaks (invariants.InvalidState),
+                    # named with its test and state.
+                    raise RuntimeError(f"{t.group} | {t.desc}, state {k}: {e}") from e
                 if k >= first:
                     states.append(st)
             # The writes that every state starts with (the game's
@@ -900,6 +960,8 @@ class Build:
                     f.write((f"X {cw:x} {sw:x} {tag:x} " + " ".join(f"{v:x}" for v in regs) + "\n").encode())
                 for a, p in st.files:
                     f.write(f"F {a:x} {p}\n".encode())
+                for a, size in st.zeros:
+                    f.write(f"0 {a:x} {size:x}\n".encode())
                 for a, data in st.writes[shared:]:
                     f.write(b"W %x %x\n" % (a, len(data)))
                     f.write(data)
@@ -988,6 +1050,16 @@ class Build:
             data = open(p, "rb").read()
             salt.update(len(data).to_bytes(8, "little") + data)
         salt.update(next(line for line in open("/proc/cpuinfo") if line.startswith(("flags", "Features"))).encode())
+        # The image's data, which the states with OPT_IMAGE start from.
+        if any(t.opts & OPT_IMAGE for t in tests) and not self.image:
+            raise ValueError("tests start from the image's data, which the build has none of (Build.image)")
+        self.image_files = []
+        for a, data in self.image:
+            path = os.path.join(self.dir, f"image-{a:08x}.bin")
+            with open(path, "wb") as f:
+                f.write(data)
+            self.image_files.append((a, path))
+            salt.update(a.to_bytes(4, "little") + len(data).to_bytes(8, "little") + data)
         self.reference_salt = salt.digest()
         saved = self.reference_dir = os.path.join(reference_root(self.release), salt.hexdigest()[:16])
         os.makedirs(saved, exist_ok=True)
@@ -1072,7 +1144,7 @@ class Build:
             for tag, ls in lines[t.tid].items():
                 # Every state not compared, which the report sums up by
                 # where the original stopped.
-                merged += ls if tag == "Z" else ls[:max_print]
+                merged += ls if tag in "ZGW" else ls[:max_print]
             merged.append(f"R {t.tid:x} " + " ".join(f"{v:x}" for v in r))
         timings = self.load_timings()
         for t in tests:

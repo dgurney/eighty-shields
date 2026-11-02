@@ -102,17 +102,11 @@ def copy_spans(tests: list[Test]) -> list[tuple[int, int, int, str]]:
 _Z = re.compile(r"^Z ([0-9a-f]+) [0-9a-f]+ (\w+) status=(.*)/(.*) fault=[0-9a-f]+/([0-9a-f]+) eip=([0-9a-f]+)$")
 
 
-def uncompared(tests: list[Test], skipped: dict[int, list[str]]) -> list[str]:
-    """The overrides tests' states not compared, summed by how the original
-    ended (its status, and for a fault whether it was near the stack's
-    end) and the game address where it stopped, with the tests they are
-    in: a state that the original does not run to its end is one that the
-    game does not make (README.md, "Reachable states")."""
-    from .harness import DEEP_STACK, STACK
-
+def game_address(tests: list[Test]):
+    """The game address of an address in the tests' code, from the copies'
+    places, or the check of a guest's answer, or the tester's."""
     spans = copy_spans(tests)
     starts = [s[0] for s in spans]
-    by_id = {t.tid: t for t in tests}
     # The guests whose traps are the checks of their answers (answers.py).
     checks = sorted({s.span + (s.name,) for t in tests for s in t.snip.deps if s.answers})
     check_starts = [c[0] for c in checks]
@@ -126,6 +120,97 @@ def uncompared(tests: list[Test], skipped: dict[int, list[str]]) -> list[str]:
             return f"the check of {checks[k][2]}'s answer (answers.py)"
         return f"tester {eip:08x}"
 
+    return where
+
+
+def parse_fills(out: list[str]) -> tuple[dict[int, list[str]], dict[int, list[int]]]:
+    """The second fill's lines (driver.cpp: check_fill): the G lines by
+    test, and per test (states checked, failing, copies only)."""
+    lines: dict[int, list[str]] = defaultdict(list)
+    counts: dict[int, list[int]] = {}
+    for line in out:
+        p = line.split()
+        if p[0] == "G":
+            lines[int(p[1], 16)].append(line)
+        elif p[0] == "W":
+            c = counts.setdefault(int(p[1], 16), [0, 0, 0, 0])
+            for k, v in enumerate(p[2:6]):
+                c[k] += int(v, 16)
+    return lines, counts
+
+
+_G_FIELD = re.compile(r" (branch|read|write)=([0-9a-f]+)(?:@\[([0-9a-f]+)\])?")
+
+
+def fill_sums(tests: list[Test], lines: dict[int, list[str]], named) -> list[str]:
+    """The overrides states whose outcome depends on the bytes they do not
+    write, summed by what differs and where the original's runs on the two
+    fills went apart (the game address of the block before the first that
+    differs, and of the last read of the fill before it, with what it
+    read), or, where they ran the same code, where the first differing
+    byte was written; with the groups they are in. States the trace did not
+    run for (all but the first of a test's) count under "untraced"."""
+    from .harness import BIG, BIG_SIZE, DATA, DATA_SIZE, DEEP_STACK, ESP0, OUT, OUT_SIZE
+
+    where = game_address(tests)
+    by_id = {t.tid: t for t in tests}
+
+    def place(addr: str) -> str:
+        """An address, with its global's name, or the tester's region."""
+        a = int(addr, 16)
+        text = named(f" [{a:08x}]")
+        if text != f" [{a:08x}]":
+            return text
+        for lo, hi, what in ((DEEP_STACK, ESP0, "stack below the entry"), (ESP0, ESP0 + 0x1000, "stack above the entry"),
+                             (DATA, DATA + DATA_SIZE, "data"), (BIG, BIG + BIG_SIZE, "BIG"),
+                             (OUT, OUT + OUT_SIZE, "tester's slots")):
+            if lo <= a < hi:
+                return f" [{a:08x} {what}]"
+        return text
+
+    sums: dict[tuple[str, str], list] = {}
+    for tid, gs in lines.items():
+        t = by_id.get(tid)
+        if t is None:
+            continue
+        for g in gs:
+            cause = g.split()[3]
+            if cause in ("copy", "masked"):
+                continue
+            found = {m[1]: (m[2], m[3]) for m in _G_FIELD.finditer(g)}
+            parts = []
+            if "branch" in found:
+                parts.append(f"branch at {where(int(found['branch'][0], 16))}")
+            if "write" in found:
+                eip, addr = found["write"]
+                parts.append(f"written at {where(int(eip, 16))}{place(addr)}")
+            if "read" in found:
+                eip, addr = found["read"]
+                parts.append(f"read at {where(int(eip, 16))}{place(addr)}")
+            if " unicorn=" in g:
+                parts.append("Unicorn " + g.split(" unicorn=")[1].split()[0])
+            at = ", ".join(parts) if parts else "untraced"
+            entry = sums.setdefault((cause, at), [0, Counter()])
+            entry[0] += 1
+            entry[1][t.group] += 1
+    out = []
+    for (cause, at), (n, groups) in sorted(sums.items(), key=lambda x: (-x[1][0], x[0])):
+        names = ", ".join(f"{g.removeprefix('override ')} ({c})" for g, c in groups.most_common(4))
+        more = f" and {len(groups) - 4} more" if len(groups) > 4 else ""
+        out.append(f"  {n:6}  {cause:10} {at}  in {names}{more}")
+    return out
+
+
+def uncompared(tests: list[Test], skipped: dict[int, list[str]]) -> list[str]:
+    """The overrides tests' states not compared, summed by how the original
+    ended (its status, and for a fault whether it was near the stack's
+    end) and the game address where it stopped, with the tests they are
+    in: a state that the original does not run to its end is one that the
+    game does not make (README.md, "Reachable states")."""
+    from .harness import DEEP_STACK, STACK
+
+    where = game_address(tests)
+    by_id = {t.tid: t for t in tests}
     sums: dict[tuple[str, str], list] = {}
     for tid, zs in skipped.items():
         t = by_id.get(tid)
@@ -288,6 +373,8 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
           warnings: tuple[Counter, list[tuple[str, list[Test]]]]) -> int:
     """Writes the report; returns the exit status."""
     fails, diffs, skipped, res = parse(out)
+    fill_lines, fill_counts = parse_fills(out)
+    named = namer(info.get("places", []))
     expected_warnings, unexpected_warnings = warnings
     missing = [t for t in tests if t.tid not in res]
 
@@ -341,6 +428,19 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     for n, t in counts_of:
         by_group[t.group] += n
     uncompared_groups = [(g, n) for g, n in sorted(by_group.items()) if n]
+
+    # The overrides tests' states whose outcome depends on the bytes they do
+    # not write (driver.cpp: check_fill), by group: each reads garbage, which
+    # no game gives the code, and fails its group.
+    by_fill_group: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
+    fill_causes: dict[str, Counter] = defaultdict(Counter)
+    for t in tests:
+        if t.tid in fill_counts:
+            for k, v in enumerate(fill_counts[t.tid]):
+                by_fill_group[t.group][k] += v
+        for g in fill_lines.get(t.tid, []):
+            fill_causes[t.group][g.split()[3]] += 1
+    fill_groups = [(g, c) for g, c in sorted(by_fill_group.items()) if c[1]]
 
     # In the default run, a known difference that shows up in more states
     # than recorded is a regression, and one that no longer shows up is a
@@ -436,6 +536,20 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
                 summary.append(f"{n} states with values outside the real games': [overrides] {g}")
             if len(ranges_counts) > 20:
                 summary.append(f"  ... {len(ranges_counts) - 20} more")
+    if fill_counts:
+        for g, c in fill_groups[:20]:
+            causes = ", ".join(f"{k} {n}" for k, n in sorted(fill_causes[g].items()) if k not in ("copy", "masked"))
+            summary.append(f"{c[1]} states whose outcome depends on the bytes they do not write: [overrides] {g} "
+                           f"({causes}; see where below)")
+        if len(fill_groups) > 20:
+            summary.append(f"  ... {len(fill_groups) - 20} more")
+        checked = sum(c[0] for c in by_fill_group.values())
+        summary.append(f"overrides states run again with another fill: {checked}; whose outcome depends on it: "
+                       f"{sum(c[1] for c in by_fill_group.values())} in {len(fill_groups)} groups; that differ "
+                       f"only in copies of it: {sum(c[2] for c in by_fill_group.values())}; only in the bits of new "
+                       f"heap memory that the heap audit's masked readers keep (heap-reads.toml), or in a stack byte's copy that "
+                       f"nothing reads (stack-reads.toml): "
+                       f"{sum(c[3] for c in by_fill_group.values())}")
     coverage_detail = []
     under_floor: list[tuple] = []
     stale_exceptions: list[str] = []
@@ -501,6 +615,24 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         for line in uncompared(tests, skipped):
             w(line)
         w("")
+    if fill_groups or any(c[2] or c[3] for c in by_fill_group.values()):
+        w("## overrides tests by their states whose outcome depends on the bytes they do not write (README.md, "
+          "\"Reachable states\")")
+        for g, c in sorted(by_fill_group.items(), key=lambda x: (-x[1][1], -x[1][2], x[0])):
+            if not c[1] and not c[2] and not c[3]:
+                continue
+            causes = ", ".join(f"{k} {n}" for k, n in sorted(fill_causes[g].items()))
+            w(f"  {c[1] / c[0] if c[0] else 0:6.1%} {c[1]:5} failing {c[2]:5} copies only {c[3]:5} masked only of {c[0]:5}  {g}  ({causes})")
+        w("")
+        w("## overrides states whose outcome depends on the bytes they do not write, by what differs and where")
+        lines.extend(fill_sums(tests, fill_lines, named))
+        w("")
+        w("## the second fill's failing states")
+        for t in tests:
+            for g in fill_lines.get(t.tid, [])[:args.max_print]:
+                if g.split()[3] not in ("copy", "masked"):
+                    w(f"  {t.group} | {t.desc}: {named(g)}")
+        w("")
     if unexpected_warnings:
         w("## unexpected lifter warnings")
         for wl, users in unexpected_warnings:
@@ -525,7 +657,6 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             w("      " + line)
         w("")
 
-    named = namer(info.get("places", []))
     if groups_fail or args.all_failures and groups_known:
         w("Failing states: what differs, as the compiled code's value / Unicorn's run of the original's, "
           "an address with the named global or tester's dword it is in")
@@ -570,5 +701,5 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if len(shown) > 40:
         print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
-    return 1 if groups_fail or groups_none or uncompared_groups or missing or miscounted or unexpected_warnings or \
-        misjudged_uc or under_floor or stale_exceptions or ranges_failing else 0
+    return 1 if groups_fail or groups_none or uncompared_groups or fill_groups or missing or miscounted or \
+        unexpected_warnings or misjudged_uc or under_floor or stale_exceptions or ranges_failing else 0

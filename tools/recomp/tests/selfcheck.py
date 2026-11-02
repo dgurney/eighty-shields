@@ -1438,9 +1438,10 @@ def _override_worker(dirs, jobs: int, release: str, game: str, names: list[str])
     """Sets up a worker of check_override_bugs: a build of its own (the
     first free of the worker builds, which later self-checks find warm) and
     the planted functions' tests."""
-    from .gen_overrides import copy_entries, generate, resolve
+    from .gen_overrides import copy_entries, generate, image_data, resolve
     b = Build(ROOT, default_build_dir(ROOT, f"difftest-selfcheck-{release}-{dirs.get()}"), jobs)
     b.release = release
+    b.image = image_data(game)
     all_tests, hand_written, named, header, _ = generate(game, random.Random(1), names=names, data_dir=b.dir)
     # One build of every planted function's tests, which each round links
     # its planted code into and runs its own tests of: the lifted code is

@@ -42,8 +42,8 @@ combine:
 - city-unbuilt: the bytes of a city before its constructor, whose
   allocations then do not fail;
 - city-bitmap, city-bit: a bitmap (city.h) of random bytes with room
-  around it, and a bit of it, mostly of its 256, else of the bytes after
-  them or before them (a negative index).
+  around it, and a bit of it, of its 256, a building's index as the game's
+  callers pass.
 
 The kinds but the first of each pair need it first among the arguments
 (ecx, or x)."""
@@ -65,7 +65,7 @@ CITY_SIZE, CITY_ITEM = 0x3C0, 0x1C
 CITY_OBJECT_SIZE = 0x544
 CITY = {"id": (0x20, "<i"), "x": (0x24, "<H"), "y": (0x26, "<H"), "owner": (0x28, "B"), "status": (0x30, "<I"),
         "shields": (0x44, "<i"), "resources": (0x9C, "<I"), "size": (0x138, "<I")}
-CITY_YIELDS, CITY_IMPROVEMENTS = 0x244, 0x274 + 0x1C
+CITY_YIELDS, CITY_IMPROVEMENTS, CITY_IMPROVEMENTS_TOO = 0x244, 0x274 + 0x1C, 0x2B8 + 0x1C
 # A player's fields (player.h), and their named globals, which hold the
 # first player's: the code reads each player's at that one plus its index
 # times the size, where the tester keeps them apart from `players`.
@@ -87,9 +87,9 @@ BUILDING = {"doubles_happiness_of": 0x84, "gain_in_every_city": 0x88, "gain_on_c
             "spaceship_part": 0xD8, "obsolete_by": 0xE0, "required_resources": 0xE4, "flags": 0xEC,
             "characteristics": 0xF0, "small_wonder_flags": 0xF4, "wonder_flags": 0xF8}
 # The bits of those that the queries and what they call test.
-FLAGS = (0, 11, 12, 14, 15, 19, 20, 21, 31)
+FLAGS = (0, 5, 6, 11, 12, 13, 14, 15, 19, 20, 21, 31)
 CHARACTERISTICS = (0, 2, 3, 6)
-SMALL_WONDER_FLAGS, WONDER_FLAGS = (1, 2, 5), (7, 12)
+SMALL_WONDER_FLAGS, WONDER_FLAGS = (1, 2, 5), (7, 10, 12)
 # A PRTO record (biq/unit_type.h): its upgrade, resources, abilities and
 # class.
 TYPE_SIZE = 0x138
@@ -105,6 +105,7 @@ KNOWN = 20
 CONTINENT_SIZE, CONTINENT_TILES, CONTINENTS = 0x28, 0x24, 8
 # The city list's slots and last (id_list.h).
 LIST_SLOTS, LIST_LAST = 0x04, 0x10
+LIST_FREE_HEAD, LIST_FREE_COUNT, LIST_CAPACITY = 0x08, 0x0C, 0x14
 CITIES = 6
 # The edge states' worlds: the building count, the owner's capital (none,
 # the city or another), its table of improvements without building them
@@ -161,19 +162,25 @@ def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool, t
         at = BUILDING_SIZE * i
         values = {"doubles_happiness_of": rng.randrange(-1, max(n, 1)),
                   "required_building": M32 if rng.random() < 0.6 else rng.randrange(n),
-                  "bombard_defence": rng.choice((0, 0, 0, 1, 2, M32)), "defence_bonus": rng.choice((0, 25, 50, 100)),
-                  "maintenance": rng.randrange(-1, 5), "required_building_count": rng.choice((1, 1, 0, 2)),
+                  "bombard_defence": rng.choice((0, 0, 0, 1, 2, 8)), "defence_bonus": rng.choice((0, 25, 50, 100)),
+                  "maintenance": rng.randrange(5), "required_building_count": rng.choice((1, 1, 2, 5)),
                   "required_government": M32 if rng.random() < 0.7 else rng.randrange(4),
                   "spaceship_part": M32 if rng.random() < 0.8 else rng.randrange(3),
                   "obsolete_by": M32 if rng.random() < 0.5 or not techs else techs if rng.random() < 0.1 else
                   rng.randrange(techs),
-                  "flags": few(rng, FLAGS, 0.25), "characteristics": few(rng, CHARACTERISTICS, 0.25),
+                  # Bit 31 of its flags, which the reader moves (docs/re/bic.md,
+                  # BLDG), on its own as real games' records have it.
+                  "flags": few(rng, FLAGS[:-1], 0.25) if rng.random() < 0.9 else 1 << 31,
+                  "characteristics": few(rng, CHARACTERISTICS, 0.25),
                   "small_wonder_flags": few(rng, SMALL_WONDER_FLAGS, 0.3), "wonder_flags": few(rng, WONDER_FLAGS, 0.4)}
         # The records it names (an improvement it gives each city or each of
         # the landmass's, the tech it needs and the unit it makes), a cost and
         # the armies it needs, as the editor allows them.
-        values |= {"gain_in_every_city": M32 if rng.random() < 0.85 else rng.randrange(n),
-                   "gain_on_continent": M32 if rng.random() < 0.85 else rng.randrange(n),
+        # The stock rules' (all real games' records): a wonder's gift is the
+        # improvement 3 in every city, or one of a few on its landmass.
+        values |= {"gain_in_every_city": M32 if rng.random() < 0.85 or n <= 3 else 3,
+                   "gain_on_continent": M32 if rng.random() < 0.85 else
+                   rng.choice([g for g in (1, 2, 3, 7, 15, 17, 20) if g < n] or [M32]),
                    "required_tech": M32 if rng.random() < 0.5 or not techs else rng.randrange(techs),
                    "unit_produced": M32 if rng.random() < 0.8 or not types else rng.randrange(types),
                    "cost": rng.choice((1, 4, 10, 30)), "armies_required": rng.choice((0, 0, 0, 1, 2))}
@@ -183,7 +190,7 @@ def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool, t
             "culture", "happy_all_cities", "happy", "unhappy_all_cities", "unhappy", "air_power", "naval_power",
             "pollution", "production")}
         values |= {"naval_bombard_defence": rng.choice((0, 0, 25, 50)),
-                   "naval_defence_bonus": rng.choice((0, 0, 25, 50)), "unit_frequency": rng.choice((0, 1, 2, 5))}
+                   "naval_defence_bonus": rng.choice((0, 0, 25, 50)), "unit_frequency": rng.choice((1, 1, 2, 5))}
         for field, v in values.items():
             data.pack_into("<I", at + BUILDING[field], v & M32)
         for k in range(2):
@@ -206,8 +213,9 @@ def unit_types(rng: random.Random, n: int, goods: int) -> harness.Sparse:
         at = TYPE_SIZE * i
         later = list(range(i + 1, n))
         values = {"upgrade_to": rng.choice(later) if later and rng.random() < 0.6 else M32,
-                  "abilities": few(rng, ABILITIES, 0.3), "more_abilities": rng.getrandbits(32),
-                  "unit_class": rng.choice((0, 0, 1, 1, 2)) if rng.random() < 0.95 else rng.getrandbits(32),
+                  # No PRTO field sets more_abilities: 0 everywhere (docs/re/bic.md).
+                  "abilities": few(rng, ABILITIES, 0.3), "more_abilities": 0,
+                  "unit_class": rng.choice((0, 0, 1, 1, 2)),
                   "population_cost": rng.choice((0, 0, 0, 1, 2))}
         for field, v in values.items():
             data.pack_into("<I", at + TYPE[field], v & M32)
@@ -218,26 +226,35 @@ def unit_types(rng: random.Random, n: int, goods: int) -> harness.Sparse:
 
 
 def hash_table(rng: random.Random, lay, st, kind: str, n: int, vtable: int) -> bytes:
-    """A player's table of improvements without building them: its vtable,
-    and buckets (none for `none`) of a power of two, whose keys are those of
-    buildings of all cities and of the two landmasses, and others."""
-    count = rng.choice((4, 8, 16))
-    buckets = 0
+    """A player's table of improvements without building them (player.h's
+    PlayerHash): its vtable, and none (`none`, as the constructor leaves
+    it, with its mask 0x1f) or the 32 buckets that real games' tables have,
+    of which a few hold keys (`keys`: a building's for all cities, or of
+    one of the two landmasses, as many as real games' have, up to 2), the
+    others free (-1), as `empty`'s all are."""
+    count = 0 if kind == "none" else HASH_BUCKETS
+    buckets, used = 0, 0
     if kind != "none":
-        keys = []
-        for _ in range(count):
-            r = rng.random()
-            if kind == "empty" or r < 0.3:
-                keys.append(rng.choice((M32, rng.getrandbits(32))))
-            elif r < 0.65:
-                keys.append(rng.randrange(max(n, 1)))
-            else:
-                keys.append((rng.randrange(1, 3)) * n + rng.randrange(max(n, 1)))
+        keys = [M32] * count
+        if kind != "empty":
+            for i in rng.sample(range(count), rng.randrange(1, 3)):
+                keys[i] = rng.randrange(max(n, 1)) if rng.random() < 0.5 else \
+                    rng.randrange(1, 3) * n + rng.randrange(max(n, 1))
+                used += 1
         # And a bucket past the end with a building's key, which a look-up
         # that probes one too far finds.
         keys.append(rng.randrange(max(n, 1)))
         buckets = place(lay, st, b"".join(struct.pack("<II", k & M32, rng.getrandbits(32)) for k in keys))
-    return struct.pack("<IIiiI", vtable, buckets, rng.randrange(count + 1), count, count - 1)
+    return struct.pack("<IIiiI", vtable, buckets, used, count, HASH_MASK)
+
+
+# The buckets of a player's table that real games have, and its mask, the
+# constructor's (player.h).
+HASH_BUCKETS, HASH_MASK = 32, 0x1F
+
+
+# A city's status flags as real games' cities have them.
+CITY_STATUSES = (0, 0, 1, 2, 8, 10, 16, 18, 20, 24, 32, 33, 34, 40, 42)
 
 
 def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int, n: int, goods: int) -> harness.Sparse:
@@ -245,10 +262,10 @@ def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int, n: int
     improvements a few of the n buildings, its resources a few of the GOODs'
     and its size around the city levels' (3 to 12)."""
     data = harness.Sparse(CITY_SIZE)
-    values = {"id": cid, "x": x, "y": y, "owner": owner, "status": rng.getrandbits(32),
+    values = {"id": cid, "x": x, "y": y, "owner": owner, "status": rng.choice(CITY_STATUSES),
               "shields": rng.choice((0, 1, 2, 10)),
               "resources": sum(1 << g for g in range(min(goods, 32)) if rng.random() < 0.4),
-              "size": rng.choice((1, 3, 4, 7, 8, 12, 13)) if rng.random() < 0.95 else rng.choice((0, 30, 40))}
+              "size": rng.choice((1, 3, 4, 7, 8, 12, 13)) if rng.random() < 0.95 else rng.choice((0, 30, 35))}
     for field, v in values.items():
         off, fmt = CITY[field]
         data.pack_into(fmt, off, v if fmt == "<i" else v & {"B": 0xFF, "<H": 0xFFFF}.get(fmt, M32))
@@ -260,6 +277,8 @@ def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int, n: int
         if rng.random() < 0.5:
             bits[b >> 3] |= 1 << (b & 7)
     data[CITY_IMPROVEMENTS:CITY_IMPROVEMENTS + 32] = bits
+    # And its copy, which the game sets with it (city.h's improvements_too).
+    data[CITY_IMPROVEMENTS_TOO:CITY_IMPROVEMENTS_TOO + 32] = bits
     return data
 
 
@@ -352,11 +371,19 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     items = []
     for cid in range(count):
         items.append(0 if rng.random() < 0.05 and not (needed and cid in (own, (own + 1) % count)) else addresses[cid] + CITY_ITEM)
-    w32(st, places["city_list"] + LIST_SLOTS, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
     # The last slot in use, none below a city's.
     top = max((cid for cid in range(count) if items[cid]), default=-1)
     last = count - 1 if rng.random() < 0.95 or needed else rng.randrange(top, count)
+    # The free slots below the last chained, each to the next (id_list.h),
+    # and the list's room past its slots (unit_queries.capacity).
+    free = [cid for cid in range(last) if not items[cid]]
+    nexts = {f: (free[k + 1] if k + 1 < len(free) else -1) for k, f in enumerate(free)}
+    w32(st, places["city_list"] + LIST_SLOTS, place(lay, st, b"".join(
+        struct.pack("<iI", nexts.get(cid, -1), i) for cid, i in enumerate(items)) + unit_queries.spare_slots(count)))
     w32(st, places["city_list"] + LIST_LAST, last)
+    for off_, v in ((LIST_FREE_HEAD, free[0] if free else -1), (LIST_FREE_COUNT, len(free)),
+                    (LIST_CAPACITY, unit_queries.capacity(count))):
+        w32(st, places["city_list"] + off_, v)
     # The tiles' territory: mostly the city's owner's.
     city_owner = owners[own]
     for t in m["pool"] + [m["dummy"]]:
@@ -374,13 +401,21 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, places["map_continents"], continents)
     if units:
         return addresses[own]
-    sizes = [rng.choice((4, 6, 8)), rng.choice((8, 12, 16)), 1000]
+    # The city levels' largest sizes (RULE's, which the editor gives 0 to
+    # 1000; the rules' 6 and 12), small now and then, as a scenario's, so
+    # that a city's citizens are over them.
+    small_levels = rng.random() < 0.4
+    sizes = [rng.choice((2, 3)), rng.choice((4, 5)), 1000] if small_levels else \
+        [rng.choice((4, 6, 8)), rng.choice((8, 12, 16)), 1000]
     for k, v in enumerate(sizes):
         w32(st, places["scenario_city_level_max_size"] + 4 * k, v)
         w32(st, places["scenario_city_level_defence_bonus"] + 4 * k, rng.choice((0, 50, 100)))
     w32(st, places["scenario_fortress_defence_bonus"], rng.choice((0, 50, 100)))
     game = places["game"]
-    w32(st, game + GAME_KNOWN, place(lay, st, rng.randbytes(4 * KNOWN)))
+    # Who knows each tech, a bit per player (game.h's per_tech_1), of the
+    # world's players.
+    w32(st, game + GAME_KNOWN, place(lay, st, b"".join(rng.getrandbits(PLAYERS).to_bytes(4, "little")
+                                                         for _ in range(KNOWN))))
     w32(st, game + GAME_WONDER_CITIES, place(lay, st, unit_queries.city_ids(rng, n)))
     # The players in the game: of the first, which the world sets up, as
     # the game's are; the city's owner mostly among them.
@@ -404,8 +439,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             else rng.choice(mine + [-1])
         set_player(st, places, k, "capital", cap)
         set_player(st, places, k, "golden_age_end", M32 if rng.random() < 0.5 else rng.randrange(100))
-        set_player(st, places, k, "unknown_15d0", rng.getrandbits(32))
-        set_player(st, places, k, "unknown_15d4", rng.randrange(100))
+        # A bool and a small count, as real games' players have them.
+        set_player(st, places, k, "unknown_15d0", rng.randrange(2))
+        set_player(st, places, k, "unknown_15d4", rng.randrange(26))
         set_player(st, places, k, "unknown_15e8", place(lay, st, unit_queries.city_ids(rng, n)))
         data = hash_table(rng, lay, st, table if k == city_owner else rng.choice(("none", "keys")), n, vtable)
         st.write(places["players"] + PLAYER_SIZE * k + PLAYER_HASH, data)
@@ -431,7 +467,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return a
     if base == "city-bit":
         e = edge if edge is not None else rng.choices(range(BIT_EDGES + 1), (1,) * BIT_EDGES + (12,))[0]
-        return [0, 7, 8, 0xFF, M32, -8 & M32, -0x100 & M32, 0x7FF, rng.randrange(0x100)][e]
+        # A building's index, of the bitmap's 256 bits, as the game's
+        # callers pass (cities' improvements are BLDG records).
+        return [0, 7, 8, 0xFF, 1, 0x80, 0x7F, 0xF8, rng.randrange(0x100)][e]
     if base == "city-at-x":
         make_world(rng, lay, st, places, guests, ctx, None, False)
     q = ctx.get("city-query")
@@ -451,16 +489,22 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         # Or none (-1), a BLDG record's requirement of none, which whether a
         # city has an improvement answers.
         e = edge if edge is not None else rng.choices(range(BUILDING_EDGES + 2), (1,) * (BUILDING_EDGES + 1) + (10,))[0]
-        return [M32, 0, q["n"] - 1, rng.randrange(q["n"])][e]
+        # None only where real games' callers pass it (ranges.recorded_outside).
+        none = M32 if base in ctx.get("negative-kinds", ()) else rng.randrange(q["n"])
+        return [none, 0, q["n"] - 1, rng.randrange(q["n"])][e]
     if base == "city-resource":
         e = edge if edge is not None else rng.choices(range(RESOURCE_EDGES + 1), (1,) * RESOURCE_EDGES + (10,))[0]
-        return [M32, 0, q["goods"] - 1, q["goods"], 0x80000000, rng.randrange(q["goods"])][e] & M32
+        # And past the GOODs only so where real games' callers pass it.
+        neg = base in ctx.get("negative-kinds", ())
+        return [M32 if neg else 0, 0, q["goods"] - 1, q["goods"], 0x80000000 if neg else rng.randrange(q["goods"]),
+                rng.randrange(q["goods"])][e] & M32
     if base == "city-unit-type":
         e = edge if edge is not None else rng.choices(range(TYPE_EDGES + 1), (1, 1, 8))[0]
         return [0, q["types"] - 1, rng.randrange(q["types"])][e]
     if base == "city-neighbor":
         e = edge if edge is not None else rng.choices(range(NEIGHBOR_EDGES + 1), (1,) * NEIGHBOR_EDGES + (12,))[0]
-        return [0, 1, 8, 20, 21, M32, 0x80000000, rng.randrange(1, 21)][e]
+        # One of the city's 21 tiles (0 its own), as the game's callers pass.
+        return [0, 1, 8, 20, 19, 10, 5, rng.randrange(1, 21)][e]
     # city-player
     e = edge if edge is not None else rng.choices(range(PLAYER_EDGES + 1), (1,) * PLAYER_EDGES + (8,))[0]
     return [M32, 0, 31, 32, -2 & M32, rng.getrandbits(32), rng.choice(q["owners"])][e]

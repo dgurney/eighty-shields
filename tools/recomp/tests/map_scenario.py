@@ -83,9 +83,16 @@ BLDG_SIZE, BLDG_FLAGS, BLDG_CHARACTERISTICS = 0x110, 0xEC, 0xF0
 PRTO_SIZE, PRTO_STRATEGIES, PRTO_BASE = 0x138, 0x8C, 0xA0
 RACE_SIZE, RACE_NAMES, RACE_NAME_COUNT, RACE_ID, RACE_KING = 0x974, 0x14, 0x928, 0x91C, 0x95C
 RACE_SLOTS = 9
+RACE_COLOURS = 0x930
+# NewGame's custom leader (new_game.h).
+NEW_GAME_LEADER, NEW_GAME_LEADER_SIZE = 0xE4, 0xB8
+# The map's start tiles (map.h's start_locations).
+MAP_START_TILES = 0x16C
+# Its landmasses' count and range (map.h).
+MAP_LANDMASS_LOW, MAP_LANDMASS_HIGH, MAP_LANDMASS_COUNT = 0x224, 0x228, 0x230
 # The players (player.h): their size and the fields read.
 PLAYER_SIZE, PLAYER_ID, PLAYER_RACE, PLAYER_TILES = 0x20E4, 0x1C, 0x20, 0xA8
-PLAYER_NEXT_NAME, PLAYER_SMALL_WONDERS, PLAYER_CULTURE = 0x1308, 0x15E8, 0x183C
+PLAYER_NEXT_NAME, PLAYER_SMALL_WONDERS, PLAYER_CULTURE, PLAYER_ERA = 0x1308, 0x15E8, 0x183C, 0xF4
 # The game's (game.h): its generator, players, civilizations and tribes.
 GAME_RANDOM, GAME_PLAYERS, GAME_RACES, GAME_TRIBES, GAME_LAST_PLAYER = 0x5C, 0x68, 0x6C, 0x70, 0x144
 # The cities (city.h) and their vtable's guests.
@@ -221,6 +228,27 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for slot, name in TILE_GUESTS.items():
         w32(st, m["vtable"] + slot, guests[name].entry)
 
+    # The map's start tiles by player, which its generation or a scenario's
+    # map gives and the players' start reads: a tile of the map each, or
+    # none (-1, from WMAP's reset) for a player without one.
+    st.write(places["map"] + MAP_START_TILES, b"".join(
+        struct.pack("<i", -1 if rng.random() < 0.2 else rng.randrange(count)) for _ in range(32)))
+
+    # The map's landmasses (CONT records), of which the tiles' are, with
+    # their counts of tiles, which the players' start compares with 20.
+    if "map_continents" in places:
+        w32(st, places["map_continents"], place(lay, st, unit_move.continent_records(rng, (1, 20, 21, 300))))
+        # Their count and range, the map's own (map+0x230, +0x224 and +0x228,
+        # map.h) and at the globals the tester places them apart at.
+        n = unit_move.CONTINENTS
+        st.write(places["map"] + MAP_LANDMASS_COUNT, struct.pack("<H", n))
+        w32(st, places["map"] + MAP_LANDMASS_LOW, 0)
+        w32(st, places["map"] + MAP_LANDMASS_HIGH, n - 1)
+        for name, data in (("map_landmass_count", struct.pack("<H", n)), ("map_landmass_low", bytes(4)),
+                           ("map_landmass_high", struct.pack("<i", n - 1))):
+            if name in places:
+                st.write(places[name], data)
+
     # The victory locations, one of them at a tile with its id.
     victories, victory_spots = [], []
     for k in range(rng.randrange(4)):
@@ -277,6 +305,17 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # A new game's setup draws civilizations among those past the
     # barbarians': every scenario has one at least (setup-mode).
     setup = "setup-mode" in ctx.get("unit-kinds", ())
+    # The custom leader that the setup's screens and conquests.ini give the
+    # screen player (new_game.h's CustomLeader, NewGame 0xe4 to 0x19b): none,
+    # mostly (its texts empty), else a leader's, its gender 0 or 1.
+    if setup and "new_game" in places:
+        custom = rng.random() < 0.2
+        leader = Sparse(NEW_GAME_LEADER_SIZE)
+        for off, size, text in ((0x00, 0x20, b"Bob"), (0x20, 0x18, b"Chief"), (0x38, 0x28, b"Bobland"),
+                                (0x60, 0x28, b"Bobs"), (0x88, 0x28, b"Bobbish")):
+            leader[off:off + size] = (text if custom else b"").ljust(size, b"\0")
+        leader.pack_into("<ii", 0xB0, rng.choice((0, 1)), 0)
+        st.write(places["new_game"] + NEW_GAME_LEADER, leader)
     ncivs = rng.randrange(2 if setup else 1, 5)
     ntypes = many(6)
     nbuildings = many(5)
@@ -290,9 +329,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         names = [rng.choice(NAMES) for _ in range(rng.randrange(1, 4))]
         data.pack_into("<I", RACE_NAMES, place(lay, st, b"".join(name_field(n) for n in names)))
         data.pack_into("<i", RACE_NAME_COUNT, len(names))
-        data.pack_into("<i", RACE_ID, k if rng.random() < 0.9 else rng.randrange(32))
-        data.pack_into("<i", RACE_KING, rng.choice((-1, ntypes)) if rng.random() < 0.2 or not ntypes else
-                       rng.randrange(ntypes))
+        # Its id the index the section's reader stores it at, its king a
+        # PRTO record or none, and its colours (the PLTE's 32), which the
+        # start gives its player.
+        data.pack_into("<i", RACE_ID, k)
+        data.pack_into("<i", RACE_KING, -1 if rng.random() < 0.2 or not ntypes else rng.randrange(ntypes))
+        data.pack_into("<ii", RACE_COLOURS, rng.randrange(28), rng.randrange(32))
         civs.append(data)
         civ_ids.append(data.unpack_from("<i", RACE_ID)[0])
     civ_array = counted(lay, st, civs)
@@ -422,12 +464,16 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
                   PLAYER_RACE: races[p],
                   PLAYER_TILES: rng.randrange(80), PLAYER_NEXT_NAME: rng.randrange(4),
                   PLAYER_CULTURE: rng.choice((0, 3, 100)),
+                  # Its era, one of the four, which the setup reads of the
+                  # screen's player after the players' start (a new game's
+                  # player keeps the last game's until its start sets it).
+                  PLAYER_ERA: rng.randrange(4),
                   PLAYER_SMALL_WONDERS: place(lay, st, b"".join(
                       struct.pack("<i", rng.choice((-1, -1, 0, 2))) for _ in range(max(nbuildings, 1))))}
         for off, v in values.items():
             w32(st, at + off, v)
             for name, field in (("players_id", PLAYER_ID), ("players_race", PLAYER_RACE),
-                                ("players_small_wonder_cities", PLAYER_SMALL_WONDERS)):
+                                ("players_small_wonder_cities", PLAYER_SMALL_WONDERS), ("players_era", PLAYER_ERA)):
                 if field == off and name in places and places[name] != players + off:
                     w32(st, places[name] + PLAYER_SIZE * p, v)
     game = places["game"]

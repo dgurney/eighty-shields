@@ -49,8 +49,9 @@ from __future__ import annotations
 
 import random
 
+from . import ranges
 from . import world as objects
-from .harness import Sparse
+from .harness import BIG, NoRoom, Sparse
 
 M32 = 0xFFFFFFFF
 
@@ -59,9 +60,21 @@ NOISE_SIZE = 0x20E8
 NOISE_WIDTH, NOISE_HEIGHT, NOISE_FLAGS, NOISE_RANDOM, NOISE_SCALE_X, NOISE_SCALE_Y, NOISE_CELLS = \
     0x00, 0x04, 0x08, 0x0C, 0x10, 0x18, 0x20
 CELLS_X, CELLS_Y = 129, 65
+# The sides of the maps the game makes: the new game's setup clamps a
+# generated map's width and height to 16..362 and makes them even
+# (tools/recomp/data/limits.toml). The generators' maps are of those sizes,
+# mostly the smallest, for speed.
+SIDE_MIN, SIDE_MAX = 16, 362
+
+
+def map_side(rng: random.Random, most: int = 24) -> int:
+    """A width or height of a map the game makes, of at most `most`."""
+    return rng.randrange(SIDE_MIN // 2, most // 2 + 1) * 2
+
+
 # The edge noise maps: the map's width and height, the flags and the cells.
-NOISE_EDGES = [(100, 50, 0x03, "random"), (20, 10, 0x09, "random"), (362, 362, 0x1B, "random"),
-               (16, 16, 0x04, "flat"), (1, 1, 0x00, "two"), (130, 64, 0x17, "slope"), (2, 3, 0x08, "zero"),
+NOISE_EDGES = [(100, 50, 0x03, "random"), (20, 16, 0x09, "random"), (362, 362, 0x1B, "random"),
+               (16, 16, 0x04, "flat"), (16, 16, 0x00, "two"), (130, 64, 0x17, "slope"), (16, 18, 0x08, "zero"),
                (256, 256, 0x1F, "full")]
 SIZE_EDGES = [1, 0, 2, 100, 362, -1, 0x7FFFFFFF, -0x80000000]
 FREQUENCY_EDGES = [0, 2, 3, 6, 7, -1, -0x80000000, 0x7FFFFFFF]
@@ -97,7 +110,8 @@ TILE_LANDMASS, TILE_TERRAIN, TILE_FEATURES = 0x1E, 0x2C, 0x30
 FEATURE_DEEP = 1 << 22
 # The edge maps: width, height, wrap flags, final landmass and ocean
 # coverage.
-GEN_EDGES = [(8, 6, 1, 0, 0), (8, 6, 3, 1, 1), (10, 6, 0, 2, 2), (6, 4, 2, 1, 4), (12, 4, 1, 2, 1), (4, 4, 3, 0, 2)]
+GEN_EDGES = [(16, 16, 1, 0, 0), (16, 16, 3, 1, 1), (18, 16, 0, 2, 2), (16, 18, 2, 1, 2), (20, 16, 1, 2, 1),
+             (16, 20, 3, 0, 2)]
 
 # The land's step's limits (gen_overrides.LIMITS): each noise map takes
 # some 10^5 of Unicorn's blocks, and a state up to ten maps of up to fifteen
@@ -122,6 +136,22 @@ def place(lay, st, data: bytes | Sparse) -> int:
     return a
 
 
+def place_big(lay, st, data: bytes | Sparse) -> int:
+    """`data` placed in the BIG region's room of a wide test (the Layout's
+    wide_end), where a map's tiles fit: a map the game makes has 128 tiles
+    or more."""
+    a = lay.first_fit(BIG, lay.wide_end, len(data), 0)
+    if a is None:
+        raise NoRoom(f"no room in the BIG region for {len(data):#x} bytes")
+    lay.used.append((a, a + len(data)))
+    st.write(a, data)
+    return a
+
+
+# The kinds whose tiles take more than the data region (gen_overrides.WIDE_KINDS).
+WIDE = ("gen-map",)
+
+
 def cells(rng: random.Random, pattern: str) -> bytes:
     """A noise map's cells of the pattern (NOISE_EDGES)."""
     n = CELLS_X * CELLS_Y
@@ -143,7 +173,7 @@ def noise_map(rng: random.Random, lay, st, edge: int | None) -> tuple[int, int, 
     if edge is not None:
         width, height, flags, pattern = NOISE_EDGES[edge]
     else:
-        width, height = rng.randrange(1, 400), rng.randrange(1, 400)
+        width, height = map_side(rng, SIDE_MAX), map_side(rng, SIDE_MAX)
         flags = rng.randrange(32) if rng.random() < 0.9 else rng.getrandbits(32)
         pattern = rng.choices(("random", "flat", "two", "slope", "zero", "full"), (20, 1, 1, 1, 1, 1))[0]
     data = Sparse(NOISE_SIZE)
@@ -164,9 +194,10 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
     if edge is not None:
         width, height, wrap, landmass, ocean = GEN_EDGES[edge]
     else:
-        width, height = rng.randrange(2, 7) * 2, rng.randrange(2, 9)
+        width, height = map_side(rng, 20), map_side(rng, 20)
         wrap, landmass = rng.randrange(4), rng.randrange(3)
-        ocean = rng.choice((0, 1, 2, 2, 4)) if rng.random() < 0.95 else rng.randrange(-1, 6)
+        # The final ocean coverage, of the world setup's three.
+        ocean = rng.choice((0, 1, 2, 2))
     count = (width >> 1) * height
 
     # The tiles, each its own, with the vtable of the methods the steps ask.
@@ -190,9 +221,8 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
         objects.TILE.set(data, "flags", terrain, 1)
         features = rng.getrandbits(32) & ~FEATURE_DEEP | (FEATURE_DEEP if rng.random() < 0.2 else 0)
         objects.TILE.set(data, "flags", features, 2)
-        objects.TILE.set(data, "landmass", rng.choice((-1, 0, 0, 1, 1, 2)) if rng.random() < 0.95 else
-                  rng.getrandbits(16))
-        tiles.append(place(lay, st, data))
+        objects.TILE.set(data, "landmass", rng.choice((-1, 0, 0, 1, 1, 2)))
+        tiles.append(place_big(lay, st, data))
     array = place(lay, st, b"".join(t.to_bytes(4, "little") for t in tiles))
 
     # The landmasses: sizes that suit the final landmass mostly (the land's
@@ -221,12 +251,19 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
 
     data = Sparse(MAP_BYTES)
     # The settings: each chosen one 0 to 2 or random (3), the barbarians -1
-    # to 4 (4 is theirs random), now and then another; the final ones the
-    # land's step reads.
+    # to 4 (4 is theirs random), now and then another, which the settings'
+    # finalization clamps; the final ones the land's step reads.
+    hand_edited = []
     for k in range(6):
-        v = (rng.randrange(-1, 5) if k == 1 else rng.randrange(4)) if rng.random() < 0.9 else rng.randrange(-2, 7)
+        v = rng.randrange(-1, 5) if k == 1 else rng.randrange(4)
+        if rng.random() < 0.1:
+            v = rng.randrange(-2, 7)
+            hand_edited.append(MAP_SETTINGS + 8 * k)
         data.pack_into("<i", MAP_SETTINGS + 8 * k, v)
     data.pack_into("<ii", MAP_SETTINGS + 0x14, landmass, rng.randrange(4))
+    # The final aridity, temperature and age, of the setup's three.
+    for off in (0x04, 0x24, 0x2C):
+        data.pack_into("<i", MAP_SETTINGS + off, rng.randrange(3))
     data.pack_into("<i", MAP_SETTINGS + 0x1C, ocean)
     data.pack_into("<I", 0, own)
     data.pack_into("<H", MAP_TILE_COUNT, count)
@@ -237,17 +274,16 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
     data.pack_into("<I", MAP_WRAP, wrap | rng.choice((0, 4)))
     data.pack_into("<I", MAP_CONTINENTS, continents)
     n = CONTINENTS if rng.random() < 0.8 else rng.randrange(0, CONTINENTS + 1)
-    if rng.random() < 0.7:
-        # Where the word is 0 the count is the last index less the first plus
-        # one: none, as the list's indices are then.
-        low = rng.getrandbits(31)
-        data.pack_into("<ii", MAP_LOW, low, rng.getrandbits(31) if n else low - 1)
-        data.pack_into("<H", MAP_COUNT, n)
-    else:
-        low = rng.randrange(3)
-        data.pack_into("<ii", MAP_LOW, low, low + n - 1)
-        data.pack_into("<H", MAP_COUNT, 0)
-    return place(lay, st, data)
+    # The landmasses' indices from 0 (map.h's unknown_224, 0 in every game)
+    # to the last; the count, or where that is 0 the last less the first
+    # plus one.
+    data.pack_into("<ii", MAP_LOW, 0, n - 1)
+    data.pack_into("<H", MAP_COUNT, n if rng.random() < 0.7 else 0)
+    a = place(lay, st, data)
+    for off in hand_edited:
+        ranges.reached(st, a + off, "a hand-edited conquests.ini World* setting, which the settings' "
+                       "finalization clamps (civ3/game/map_generation.cpp, finalize_settings)")
+    return a
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],

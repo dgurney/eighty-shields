@@ -38,17 +38,18 @@ import random
 import struct
 
 from . import files as F
+from . import real_biq
 from . import world
 from .harness import DATA, DATA_SIZE, FIXED_SLOTS_END, Sparse
 
 M32 = 0xFFFFFFFF
 
-# The counts the resizes take: none, a few, the terrains' and resources',
-# negative ones, and one that no allocation gives.
-RECORD_COUNT_EDGES = [0, 1, 2, 3, 14, 26, M32, 0x80000000, 0x10000]
-# The terrains' counts of resources: none, around a byte's bits, the
-# scenario's 26, and negative ones whose bytes round to none.
-RESOURCE_COUNT_EDGES = [0, 1, 7, 8, 9, 26, 64, M32, (-7) & M32]
+# The counts the resizes take: none, a few, the terrains' and resources'
+# (a file's counts, which no editor writes negative).
+RECORD_COUNT_EDGES = [0, 1, 2, 3, 14, 26]
+# The terrains' counts of resources: none, around a byte's bits and the
+# scenario's 26.
+RESOURCE_COUNT_EDGES = [0, 1, 7, 8, 9, 26]
 NUMERIC = {"record-count": RECORD_COUNT_EDGES, "resource-count": RESOURCE_COUNT_EDGES}
 
 
@@ -72,7 +73,7 @@ TERRAIN_EDGES = [(0, False, 0), (26, True, 0), (26, True, 1), (9, True, 0), (1, 
 # 11.01, 11.03 and 11.05 (PRTO).
 VERSION_EDGES = [(12, 8), (12, 3), (12, 2), (12, 1), (12, 0), (11, 12), (11, 11), (11, 10), (11, 5), (11, 4),
                  (11, 3), (11, 2), (11, 1), (11, 0), (10, 0), (9, 99), (3, 13), (3, 12), (3, 9), (3, 8), (2, 11),
-                 (2, 10), (0, 0), (M32, 0), (12, M32), (11, 103)]
+                 (2, 10), (2, 0)]
 # The scenario's old arrays: the unit types' and terrains' records.
 SCENARIO_EDGES = [(v, old) for v in VERSION_EDGES for old in (0, 2)]
 # The sections: their counts of records, and whether the file ends before
@@ -211,13 +212,13 @@ STREAM_KINDS = {"unit-type-stream", "terrain-stream", "resource-stream", "int-li
                 "terrains-stream"}
 
 
-def vector(rng: random.Random, lay, st, state) -> tuple[int, int, int]:
+def vector(rng: random.Random, lay, st, state, room: int = 0) -> tuple[int, int, int]:
     """A vector's first, last and end: null, or a block of `capacity` ints
-    holding `size`."""
+    holding `size` (with ints past it, to `room`, for a count past it)."""
     if state is None:
         return 0, 0, 0
     capacity, size = state
-    block = place(lay, st, b"".join(i32(small(rng)) for _ in range(max(capacity, 1))))
+    block = place(lay, st, b"".join(i32(small(rng)) for _ in range(max(capacity, room, 1))))
     return block, block + 4 * size, block + 4 * capacity
 
 
@@ -228,28 +229,43 @@ def random_list_state(rng: random.Random):
     return capacity, rng.randrange(capacity + 1)
 
 
-def list_bytes(rng: random.Random, lay, st, state, data: Sparse | None = None, at: int = 0) -> Sparse:
+def list_bytes(rng: random.Random, lay, st, state, data: Sparse | None = None, at: int = 0,
+               unknown_0: int = 0) -> Sparse:
     """A list as its reader leaves it (at `at` of `data`, or on its own):
     the count its vector's size (none for no block), or now and then
     another of a block's (README.md, "Reachable states": the record's write
     goes by the count, and reads past a vector that holds fewer)."""
-    first, last, end = vector(rng, lay, st, state)
+    size = state[1] if state else 0
+    count = size if state is None or rng.random() < 0.85 else rng.choice((0, 1, 3, size + 1, size + 2))
+    # The ints past the vector's that a count past its size reads are what
+    # the heap holds after it: any.
+    first, last, end = vector(rng, lay, st, state, count)
     data = Sparse(world.INT_LIST.size) if data is None else data
     s = world.INT_LIST
+    s.set(data, "unknown_0", unknown_0, at=at)
     s.set(data, "first", first, at=at)
     s.set(data, "last", last, at=at)
     s.set(data, "end", end, at=at)
-    size = state[1] if state else 0
-    count = size if state is None or rng.random() < 0.85 else rng.choice((0, 1, 3, size + 1, size + 2))
     s.set(data, "count", count, at=at)
     return data
 
 
 def unit_type(rng: random.Random, lay, st, edge: int | None) -> Sparse:
+    """A unit type as its reader leaves it: a real scenario's PRTO record
+    (real_biq.unit_type) where the install has one, with lists of the edge
+    case's or any shape."""
     lists = UNIT_EDGES[edge] if edge is not None else tuple(random_list_state(rng) for _ in range(3))
     data = Sparse(world.UNIT_TYPE.size)
-    for at, state in zip(world.UNIT_TYPE_LISTS, lists):
-        list_bytes(rng, lay, st, state, data, at)
+    real = None
+    recs = real_biq.file_records("PRTO")
+    for _ in range(8 if recs else 0):
+        real = real_biq.unit_type(rng.choice(recs))
+        if real:
+            break
+    if real:
+        data[:world.UNIT_TYPE.size] = real[0]
+    for i, (at, state) in enumerate(zip(world.UNIT_TYPE_LISTS, lists)):
+        list_bytes(rng, lay, st, state, data, at, real[1][i] if real else 0)
     return data
 
 
@@ -258,10 +274,36 @@ def terrain(rng: random.Random, lay, st, edge: int | None) -> Sparse:
         (rng.choice(RESOURCE_COUNT_EDGES[:7]), rng.random() < 0.7, rng.random() < 0.2)
     t = world.TERRAIN
     data = Sparse(t.size)
+    # A real scenario's record as its reader leaves it (real_biq), which
+    # the writer writes whole; in the random states with its own resources'
+    # bits.
+    real = None
+    recs = real_biq.file_records("TERR")
+    for _ in range(8 if recs else 0):
+        real = real_biq.terrain(rng.choice(recs))
+        if real:
+            break
+    if real:
+        data[:t.size] = bytes(real[0])
+        if edge is None:
+            n = t.get(data, "resource_count")
+            t.set(data, "resource_bits", place(lay, st, real[1]) if n else 0)
+            t.set(data, "resource_bits_borrowed", 0)
+            t.set(data, "unread", 0)
+            return data
     t.set(data, "resource_count", count)
     n = (count + 7 >> 3) if count < 0x80000000 else 0
     t.set(data, "resource_bits", place(lay, st, rng.randbytes(n)) if has_bits else 0)
     t.set(data, "resource_bits_borrowed", borrowed)
+    # Its flags, which a record of an old format keeps but for the bits the
+    # reader sets: those of a reading before, of the defined bits
+    # (biq::Terrain::Flags).
+    t.set(data, "flags", rng.choice((0, 0, 1, 2, 3, 4, 0xC)))
+    # And its bytes of whether cities, colonies and units may be on it
+    # (biq/terrain.h, 0x78 to 0x7b), which a record of an old format that
+    # ends before them keeps: as a reading leaves them, 0 or 1.
+    for name in ("allow_cities", "allow_colonies", "impassable", "impassable_by_wheeled"):
+        t.set(data, name, rng.choice((0, 0, 1)))
     return data
 
 
@@ -352,28 +394,39 @@ def scenario(rng: random.Random, lay, st, edge: int | None) -> int:
     that the code reads and writes them there; the rest of the scenario is
     other placements, which the code does not touch."""
     (major, minor), old = SCENARIO_EDGES[edge] if edge is not None else \
-        ((rng.choice(VERSION_EDGES) if rng.random() < 0.8 else (rng.randrange(13), rng.randrange(20))),
+        ((rng.choice(VERSION_EDGES) if rng.random() < 0.8 else (rng.randrange(2, 13), rng.randrange(20))),
          rng.choice((0, 1, 2)))
     last = max(o + n for o, n in world.SCENARIO_FIELDS.values())
     for _ in range(4000):
         base = DATA + rng.randrange(FIXED_SLOTS_END, DATA_SIZE - 0x100 - last) & ~3
-        if all(lay.free(base + o, base + o + n) for o, n in world.SCENARIO_FIELDS.values()):
+        if lay.free(base, base + 4) and \
+                all(lay.free(base + o, base + o + n) for o, n in world.SCENARIO_FIELDS.values()):
             break
     else:
         raise RuntimeError("no room in the data region for the scenario's fields")
+    # Its start too, so that no other object is where it starts (which the
+    # range check would take for its first fields).
+    lay.used.append((base, base + 4))
     for o, n in world.SCENARIO_FIELDS.values():
         lay.used.append((base + o, base + o + n))
+        # The scenario is those fields alone (ranges.check's parts).
+        st.parts.append((base + o, base + o + n))
     f = world.SCENARIO_FIELDS
     path = b"C:\\Civ3\\Conquests\\Scenarios\\x.biq"[:rng.randrange(1, 40)]
     st.write(base + f["load_path"][0], path + b"\0")
     st.write(base + f["version_major"][0], i32(major))
     st.write(base + f["version_minor"][0], i32(minor))
-    for field in ("base_unit_type_count", "unit_type_count", "terrain_count", "old_format"):
-        st.write(base + f[field][0], i32(small(rng)))
-    # GOOD's count, which its reader read before: the terrains' readers
-    # allocate a bit for each resource unchecked, and a negative count's
-    # bits round to none.
-    st.write(base + f["resource_count"][0], i32(numeric(rng, "resource-count")))
+    # The counts of the old arrays as their reading left them (the base
+    # unit types among the unit types), and the old format by the version
+    # (scenario.h: before 12.03).
+    st.write(base + f["unit_type_count"][0], i32(old))
+    st.write(base + f["base_unit_type_count"][0], i32(rng.randrange(old + 1)))
+    st.write(base + f["terrain_count"][0], i32(old))
+    st.write(base + f["old_format"][0], i32(int(major + minor * 0.01 < 12.03)))
+    # GOOD's count, which its reader read before (the terrains' readers
+    # allocate a bit for each resource): a scenario's.
+    st.write(base + f["resource_count"][0], i32(rng.choice((0, 1, 7, 8, 9, 26)) if rng.random() < 0.3 else
+                                                rng.randrange(27)))
     units = old_array(rng, lay, st, old, world.UNIT_TYPE.size, lambda: unit_type(rng, lay, st, None))
     terrains = old_array(rng, lay, st, old, world.TERRAIN.size, lambda: terrain(rng, lay, st, None))
     st.write(base + f["unit_types"][0], i32(units))

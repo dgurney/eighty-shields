@@ -132,7 +132,7 @@ def map_view(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
 
 
 def renderer(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], places: dict[str, int],
-             ctx: dict) -> int:
+             ctx: dict, at: int | None = None) -> int:
     m = world_map(ctx, "map-renderer")
     vtable = table(lay, st, {at: guests[f"thiscall{n}"] for at, n in RENDERER_SLOTS.items()})
     data = Sparse(RENDERER_SIZE)
@@ -142,8 +142,16 @@ def renderer(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
     rx = rng.randrange(-1, m["width"] + 1) if e != 2 else rng.getrandbits(32)
     ry = rng.randrange(-1, m["height"] + 1) if e != 2 else rng.getrandbits(32)
     data.pack_into("<ii", RENDERER_GRID, grid, shown)
+    # The grid's and the range's colours as the renderer's init sets them
+    # (0x00604320), each with its 1 after it, by whether jgl is RGB565.
+    rgb565 = rng.randrange(2)
+    data.pack_into("<IIII", RENDERER_GRID_COLOR, 0x8000630C if rgb565 else 0x8000318C, 1,
+                   0x8000F800 if rgb565 else 0x80007C00, 1)
     data.pack_into("<IIIII", RENDERER_RANGE, rng.choice((0, 1, 2, 3, M32)), rx & M32, ry & M32,
                      rng.getrandbits(32), places["map"])
+    if at is not None:
+        st.write(at, data)
+        return at
     return place(lay, st, data)
 
 
@@ -160,7 +168,17 @@ def jgl_surface(rng: random.Random, lay, st, edge: int | None, guests: dict[str,
 def art_renderer(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], places: dict[str, int],
                  ctx: dict) -> int:
     from . import gen_overrides, hall_of_fame
-    a = renderer(rng, lay, st, edge, guests, places, ctx)
+    # The game's renderer, a global object (map_grid_object) larger than the
+    # data region, whose sprites its art's load cuts at offsets up to
+    # 0x21000 (map_renderer.cpp's runs).
+    a = renderer(rng, lay, st, edge, guests, places, ctx, at=places["map_grid_object"])
+    # Its pictures are the game's, which it reads unchecked (a failed read
+    # leaves no picture to copy into): read as they are.
+    ctx["pcx-reads-hold"] = True
+    # The load cuts the resources' sprites into the arrays it allocates
+    # unchecked (map_renderer_load_images), as the game's code would only
+    # with memory run out: its allocations hold.
+    ctx["allocations-hold"] = True
     image = table(lay, st, {0x10: guests["art_pixels"], 0xD8: guests["art_size"], 0xDC: guests["art_size"]})
     st.write(hall_of_fame.HOF_IMAGE, d(place(lay, st, d(image) + bytes(0x3C))))
     st.write(gen_overrides.ART_PIXELS, d(places["fog_pixels"]))
@@ -218,6 +236,9 @@ def city_hud(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
         st.write(city + CITY_FOOD, d(rng.choice((0, 3, 10, 40, -5))))
         st.write(city + CITY_SURPLUS, d(rng.choice((0, 1, 2, 5, -1, -3))))
         st.write(city + CITY_SIZE, d(rng.choice((1, 3, 7, 12, 25))))
+        # Its shields toward an improvement beyond its order's (city.h,
+        # 0x3b8), which the turns to build an improvement add.
+        st.write(city + 0x3B8, d(rng.choice((0, 0, 0, 10, 24, 48))))
         # Its order, whose name the box shows: of a record the world has, an
         # improvement (1) only where it has buildings, else a unit (2) or
         # none (0), as city_screen's.

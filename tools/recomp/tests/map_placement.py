@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import random
 
+from . import map_generation as gen
 from . import world as objects
 from .harness import Sparse
 
@@ -94,7 +95,7 @@ FEATURE_START = 1 << 19
 POOL = 16
 # The edge maps: width, height and wrap flags; the last is wide enough
 # that the camps' reaches are at their largest.
-SITE_EDGES = [(8, 6, 1), (8, 6, 3), (10, 6, 0), (6, 4, 2), (12, 10, 1), (4, 3, 3), (196, 6, 1)]
+SITE_EDGES = [(16, 16, 1), (16, 16, 3), (18, 16, 0), (16, 18, 2), (20, 18, 1), (16, 20, 3), (196, 16, 1)]
 # On that wide map, around its middle tile, which is clear land on a large
 # landmass, the tiles are clear but at the last of the reaches the checks
 # look at, west of it (neighbor_offset's last of a ring): a hut at the last
@@ -165,7 +166,7 @@ def site_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict) -
     if edge is not None:
         width, height, wrap = SITE_EDGES[edge]
     else:
-        width, height, wrap = rng.randrange(2, 9) * 2, rng.randrange(3, 10), rng.randrange(4)
+        width, height, wrap = gen.map_side(rng, 20), gen.map_side(rng, 20), rng.randrange(4)
     count = (width >> 1) * height
     goods = rng.randrange(1, 9)
     rings = edge == RINGS_EDGE
@@ -235,19 +236,19 @@ def site_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict) -
     data.pack_into("<I", MAP_RESOURCE_COUNTS, lay.place(4 * goods, 0))
     data.pack_into("<i", MAP_HEIGHT, height)
     data.pack_into("<i", MAP_CIV_DISTANCE, rng.randrange(0, 12) if rng.random() < 0.95 else -3)
-    data.pack_into("<i", MAP_CIV_COUNT, rng.randrange(0, 9) if rng.random() < 0.95 else rng.randrange(-1, 31))
+    # Its players, which the new game's setup clamps to 1 to 31.
+    data.pack_into("<i", MAP_CIV_COUNT, rng.randrange(1, 9) if rng.random() < 0.95 else rng.randrange(1, 32))
     starts = [-1 if rng.random() < 0.6 else rng.randrange(count) for _ in range(32)]
     data.pack_into("<32i", MAP_STARTS, *starts)
     data.pack_into("<i", MAP_WIDTH, width)
     data.pack_into("<I", MAP_SEED, 0 if rng.random() < 0.1 else rng.getrandbits(32))
     data.pack_into("<I", MAP_WRAP, wrap | rng.choice((0, 4)))
     data.pack_into("<I", MAP_CONTINENTS, continents)
-    if rng.random() < 0.7:
-        data.pack_into("<ii", MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
-        data.pack_into("<H", MAP_COUNT, CONTINENTS)
-    else:
-        data.pack_into("<ii", MAP_LOW, 0, CONTINENTS - 1)
-        data.pack_into("<H", MAP_COUNT, 0)
+    # The landmasses' indices from 0 (map.h's unknown_224, 0 in every game)
+    # to the last; the count, or where that is 0 the last less the first
+    # plus one.
+    data.pack_into("<ii", MAP_LOW, 0, CONTINENTS - 1)
+    data.pack_into("<H", MAP_COUNT, CONTINENTS if rng.random() < 0.7 else 0)
     data.pack_into("<iIiI", SITE_RECORDS, goods, goods_at, TERRAINS, terrains_at)
     ctx["site"] = {"width": width, "height": height, "count": count}
     # The steps allocate their blocks unchecked, as the game does.

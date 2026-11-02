@@ -605,6 +605,26 @@ PROFILE_VALUES = [b"1", b"2", b"0", b"12abc", b"  -7", b"\t+5", b"4294967296", b
 # texts' offsets and sizes, the custom names' and the seed's name's.
 NEW_GAME_SIZE = 0x264
 NEW_GAME_TEXTS = [(0xe4, 0x20), (0x104, 0x18), (0x11c, 0x28), (0x144, 0x28), (0x16c, 0x28), (0x1bc, 10)]
+# A world setting as the set-up's screen chooses it (0 to 3, the last
+# random), or now and then as a preferences file edited by hand has it,
+# which the new game's start clamps (main_menu_new_game).
+WORLD_SETTING = (1, 0, 2, 3) * 3 + (-1, 6)
+# The set-up's numbers that the preferences keep, by their places, each the
+# default (civ3/game/prefs.cpp's keys) or others its screens choose; the
+# factions' and the final civilizations' (0x10, 0x1e4) apart.
+NEW_GAME_NUMBERS = [
+    (0x000, (1, 0, 2, 3)), (0x004, (0x0198A7FE, 0x0198A7FC, 0x01000000)), (0x008, (0, 1, 3, 5, 7)),
+    (0x00C, (0x000481DF, 0x000481DE, 0x00048000)), (0x08C, (540, 200, 0)), (0x090, (50000, 10000)),
+    (0x094, (1, 3)), (0x098, (20000, 10000)), (0x09C, (100000, 50000)), (0x0A0, (66, 50)), (0x0A4, (66, 50)),
+    (0x0A8, (10, 5)), (0x0AC, (10, 5)), (0x0B0, (5, 2)), (0x0B4, (100, 50)), (0x0B8, (25, 10)),
+    (0x0BC, (1000, 500)), (0x0C4, (2, 0, 4)), (0x0C8, (127, 0, 64)), (0x0CC, (127, 0, 64)), (0x0D0, (127, 0, 64)),
+    (0x0D4, (0x0001AE80, 0)), (0x0D8, (0, 0x41)), (0x0DC, (0x18, 0)), (0x0E0, (0, 0x6)), (0x194, (0, 1)),
+    (0x19C, WORLD_SETTING), (0x1A0, (1, 0, 2, 3, 4, 1, 0, 2, 3, 4, -1, 7)), (0x1A4, WORLD_SETTING),
+    (0x1A8, WORLD_SETTING), (0x1AC, WORLD_SETTING), (0x1B0, WORLD_SETTING), (0x1B4, (2, 0, 4, 5)),
+    (0x1B8, (0, 12345, 0x7FFFFFFF)),
+    (0x1C8, (1, 0, 2)), (0x1CC, (1, 0, 4)), (0x1D0, (1, 0, 2)), (0x1D4, (1, 0, 2)), (0x1D8, (1, 0, 2)),
+    (0x1DC, (1, 0, 2)), (0x1E0, (2, 0, 5)), (0x260, (0, 1, 0x80000002)),
+]
 
 
 class World:
@@ -620,6 +640,7 @@ class World:
         self.closed_fhs: list[int] = []
         self.nhandle = 0
         self.streams: list[int] = []  # in use
+        self.read_streams: list[int] = []  # in use for reading (_IOREAD)
         self.idle_streams: list[int] = []
         self.iob_streams: list[int] = []  # _iob's
         self.std_streams: list[int] = []  # stdin, stdout and stderr
@@ -822,6 +843,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
             # fields are one run of the state's writes.
             block[e + IOINFO_PIPECH + 1:e + IOINFO_LOCKINIT] = bytes(IOINFO_LOCKINIT - IOINFO_PIPECH - 1)
             block.pack_into("<I", e + IOINFO_LOCKINIT, rng.choice((0, 1)))
+            # Its lock, a critical section the first lock initialises, which
+            # holds what the heap held in the block _ioinit allocated, or the
+            # section's: the state's own random bytes.
+            block[e + IOINFO_LOCKINIT + 4:e + IOINFO_SIZE] = rng.randbytes(IOINFO_SIZE - IOINFO_LOCKINIT - 4)
         pioinfo[b] = table + b * len(block)
         st.write(pioinfo[b], block)
     if every:
@@ -924,6 +949,8 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
                            (S_BUFSIZ, size), (S_TMPFNAME, tmpfname)):
                 f.pack_into("<I", at + off, v & M32)
             w.streams.append(a)
+            if flag & IOREAD:
+                w.read_streams.append(a)
         else:
             # Its last handle stays in the table, open again or not.
             base = a + S_CHARBUF if rng.random() < 0.2 else 0
@@ -933,6 +960,9 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
                 f.pack_into("<I", at + off, v & M32)
             w.idle_streams.append(a)
         f.pack_into("<I", at + S_FLAG, flag)
+        # Its one-byte buffer (and the padding after it), which holds the
+        # last byte an unbuffered stream moved: the state's own.
+        f[at + S_CHARBUF:at + S_CHARBUF + 4] = rng.randbytes(4)
         if i >= IOB_ENTRIES:
             st.write(a, f)
     w.table = table

@@ -89,8 +89,10 @@ def offer_list(rng: random.Random, lay, st, guests: dict[str, int]) -> bytes:
     for k, a in enumerate(places):
         data = Sparse(0x18)
         data[0:4] = d(item_vtable)
-        data[4:8] = d(rng.choice((0, 0, 1, 3, 5, 7, 7, 8, 10)))
-        data[8:0xC] = d(rng.choice((0, 0, 1, 2)))
+        kind = rng.choice((0, 0, 1, 3, 5, 7, 7, 8, 10))
+        data[4:8] = d(kind)
+        # One of its category's items, which the form's lists have.
+        data[8:0xC] = d(rng.choice((0, 0, 1, 2)) % ITEM_COUNTS[kind])
         data[0xC:0x10] = d(rng.choice((0, 10, 1000)))
         data[0x10:0x14] = d(places[k + 1] if k + 1 < n else 0)
         data[0x14:0x18] = d(places[k - 1] if k else 0)
@@ -171,6 +173,22 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
     else:
         other = rng.choice((1, 2, 3)) if edge is None else edge % 4
     data[OTHER:OTHER + 4] = d(other)
+    # The players' flags of each other (player.h, 0x11e4: 0 from the
+    # constructor, which a hotseat game's deals set), and the scenario's
+    # technologies' flags (TECH's 0x68), which what each side can trade
+    # asks, where the world leaves them unset.
+    from . import invariants
+    mem = invariants.Memory(st.writes)
+    for p in range(32):
+        at = places["players"] + invariants.PLAYER_SIZE * p + 0x11E4
+        if mem.read(at, 32) is None:
+            st.write(at, bytes(1 if rng.random() < 0.05 else 0 for _ in range(32)))
+    techs, count = mem.read(places["scenario_techs"], 4), mem.read(places["scenario_tech_count"], 4)
+    if techs is not None and count is not None:
+        techs, count = int.from_bytes(techs, "little"), int.from_bytes(count, "little", signed=True)
+        for t in range(max(0, min(count, 128))):
+            if mem.read(techs + 0x74 * t + 0x68, 4) is None:
+                st.write(techs + 0x74 * t + 0x68, d(sum(1 << b for b in range(32) if rng.random() < 0.08)))
     data[MEETING] = rng.randrange(2)
     data[OUTCOME:OUTCOME + 4] = d(rng.choice((0, 1, 4, 5, 2)))
     data[MODE:MODE + 4] = d(edge if edge is not None else rng.choice((1, 2, 3, 4, 0)))
@@ -190,21 +208,36 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
         data[EXPANDED + k] = rng.randrange(2)
         data[OUR_OPEN + k] = rng.choice((0, 1, 1))
         data[THEIR_OPEN + k] = rng.choice((0, 1, 1))
-        for at in (OUR_COUNTS, THEIR_COUNTS):
-            data[at + 4 * k:at + 4 * k + 4] = d(rng.choice((0, 1, 2, 4)))
     names = Sparse(12 * 11)
     for k in range(11):
         names[12 * k:12 * k + 4] = d(place(lay, st, rng.choice((b"Gold\0", b"Maps\0", b"\0"))))
     data[CATEGORIES:CATEGORIES + 4] = d(place(lay, st, names))
+    # Each category's items (12 bytes: their object, ours and theirs to
+    # trade at 4 and 6, tradeable by us and them at 5 and 7, the bits of
+    # the sides that offered them at 8), and the counts of each side's that
+    # it has and has not offered, as the assembly counts them, which the
+    # list's drawing walks the items until it has shown.
+    # The resources' items are the world's GOOD records, by their index (the
+    # sides' spare copies of each are by it too): the assembly marks none
+    # past them.
+    from . import invariants
+    goods = invariants.Memory(st.writes).read(places["scenario_good_count"], 4)
+    goods = int.from_bytes(goods, "little") if goods is not None else 6
     for k in range(11):
         n = ITEM_COUNTS[k]
         items = Sparse(12 * n)
+        ours = theirs = 0
         for j in range(min(n, 6)):
             items[12 * j:12 * j + 4] = d(rng.randrange(4))
             for b in range(4, 8):
-                items[12 * j + b] = rng.choice((0, 1, 1))
-            items[12 * j + 8] = rng.randrange(4)
+                items[12 * j + b] = rng.choice((0, 1, 1)) if k not in (5, 6) or j < goods else 0
+            offered = rng.choice((0, 0, 1, 2, 3))
+            items[12 * j + 8:12 * j + 12] = d(offered)
+            ours += items[12 * j + 4] != 0 and not offered & 2
+            theirs += items[12 * j + 6] != 0 and not offered & 1
         data[ITEMS + 4 * k:ITEMS + 4 * k + 4] = d(place(lay, st, items))
+        data[OUR_COUNTS + 4 * k:OUR_COUNTS + 4 * k + 4] = d(ours)
+        data[THEIR_COUNTS + 4 * k:THEIR_COUNTS + 4 * k + 4] = d(theirs)
     return place(lay, st, data)
 
 

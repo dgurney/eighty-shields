@@ -83,11 +83,12 @@ order and register arguments as "<register>=<kind>":
 - map: a map (civ3/include/civ3/game/map.h), its fields up to the wrap flags
   (MAP_SIZE bytes) and its tiles, as many as its size gives, mostly a
   small one, and among the edge cases the maps of MAP_EDGES: wrapping
-  either way, both or neither, of one tile, and the largest; an argument
+  either way, both or neither (with the constructor's bit 2 or without),
+  the smallest the game makes, and the largest; an argument
   points to one, a global is one;
 - map-tiles[:<callback>@<offset>,...]: a map (a global: map_tiles_object)
-  as map's, whose tiles, MAP_TILES_EDGES of them and a few at random, are a
-  few of world.method_tile's with one vtable of those callbacks at those
+  as map's, of the sizes of MAP_TILES_EDGES or a small one, whose tiles,
+  as many as its size gives, are a few of world.method_tile's with one vtable of those callbacks at those
   offsets, which the map's reader of its TILE section calls, and its
   fields on to the landmasses' count (MAP_TILES_SIZE bytes: map.h's
   continent_count, from none to a few or negative), which the CONT section's
@@ -102,12 +103,14 @@ order and register arguments as "<register>=<kind>":
   building's owners), on mostly one landmass, some with a barbarian camp
   and a few with a city or a building, and the players' sight of them; the
   dummy tile is one too;
-- map-x, map-y, tile-index: a coordinate around the map's width or height,
-  or an index around its tile count: on the map or just off it, and among
-  the edge cases -1, 0, 1, the size and one less or more, twice the size,
-  its negation and one less, half of it (coordinates), 0xFFFF and 0x10000
-  (indices), INT32_MIN and INT32_MAX; they need one map, whose edge cases
-  they combine with;
+- map-x, map-y, tile-index: a coordinate within the map's width or height,
+  or an index of its tiles, as the game's callers pass them, with 0, 1, the
+  last and the middle among the edge cases; map-x:off and so on, of a
+  function that the game also calls off the map (the record of real games,
+  ranges.py), one on the map or a few tiles off it, with -1, -2, the size
+  and one more among the edge cases, and map-x:none, of one whose callers
+  pass -1 for none, one on the map or -1; they need one map, whose edge
+  cases they combine with;
 - arena, arena-or-null: the address of an arena (civ3/include/civ3/engine/arena.h),
   mostly one with some of its buffer free, now and then fixed or with
   random flags, and among the edge cases the arenas of ARENA_EDGES:
@@ -260,6 +263,10 @@ order and register arguments as "<register>=<kind>":
 - world-player: the address of a player of a world (world.player_object):
   of index 0, 1 or 31 among the edge cases, mostly one of the first four,
   at war with most others;
+- within:<lo>:<hi>: a value from lo to hi, as a whole dword, with both
+  ends, the middle and the values next to the ends among the edge cases:
+  what the game's callers pass (an index or -1 for none, a level);
+- player-id: a player's index, 0 to 31, as within:0:31;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), as a whole dword, each
   of them among the edge cases: the game's callers pass no other;
 - records:<n>: a count from 0 to n (n up to 256), each of them among the edge
@@ -614,8 +621,9 @@ from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, fi
                unit_commands, unit_move, unit_queries)
 from . import map_terrain
 from . import ranges as value_ranges
+from . import real_biq
 from . import map_rivers
-from . import tile_rules
+from . import dates, tile_rules
 from . import map_scenario
 from . import replay
 from . import ui
@@ -626,7 +634,7 @@ from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
 from .harness import (ABS_SIZE, BIG, CODE_BASE, DATA, DATA_SIZE, FIXED_SLOTS_END, EAX, ECX, EDX, ESP0, IMAGE_BASE, M32, OPT_FP_FILL, OPT_FUNC,
-                      OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, OUT, SLOT_CALL, SLOT_CHOICES_VBTABLES,
+                      OPT_IMAGE, OPT_NAN_ANY, OPT_NO_DEMAND, NoRoom, OPT_X87, OUT, SLOT_CALL, SLOT_CHOICES_VBTABLES,
                       SLOT_POPUP_CHOICES, POPUP_CHOICES_MAX, SLOT_POPUP_VTABLE, STACK, STACK_SIZE, DEEP_STACK, Snippet, Sparse, StateGen,
                       Test, game_place, hb)
 from .values import dbits, rand_double, x87_state
@@ -656,8 +664,8 @@ COPY_MAX = 0x10000
 # the commands' world of units, cities, techs and airbases, and the moves'
 # on it; and the production phase's world with the units that the review of
 # a player's units reads (city_turn's phase-reviewer).
-WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-negotiator", "phase-valuer", "phase-trader", "trader-screen", "phase-spy", "phase-spy-player"} | set(unit_move.FIRST)
-WIDE_KINDS |= set(map_rivers.WIDE)
+WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-dealer", "phase-negotiator", "phase-valuer", "phase-trader", "trader-screen", "phase-spy", "phase-spy-player"} | set(unit_move.FIRST)
+WIDE_KINDS |= set(map_rivers.WIDE) | set(map_generation.WIDE) | set(map_terrain.WIDE)
 # The scenario a load reads a file into: its stream's buffer and the
 # sections' arrays take a heap that the data region has no room for beside
 # the scenario and the files (a heap that fills starts again at its start,
@@ -681,17 +689,31 @@ WIDE_KINDS |= {"city-form"}
 WIDE_KINDS |= {"advisor-form"}
 # The diplomacy screen, of 0x39e0 bytes and more (diplomacy_screen.py).
 WIDE_KINDS |= {"diplomacy-form"}
+# The turn's label tables (0x600 bytes of pointers), beside a phase world
+# that fills the data region.
+WIDE_KINDS |= {"turn-labels", "end-labels"}
+# And the phase worlds, whose players' arrays, records and lists fill the
+# data region beside the city world they are made over.
+WIDE_KINDS |= {k for k in city_turn.KINDS if k.startswith("phase-")}
 # The bombards' worlds, with the text labels' table of a bombard's messages.
 WIDE_KINDS |= set(bombard.FIRST)
 # The text labels' table (ui.py), of 0x3000 bytes, which a world beside it
 # has no room for in the data region.
 WIDE_KINDS |= {"label-table"}
+# A section's object: GAME's (0x3100 bytes, its arrays and every field set)
+# beside its file's record of up to 0x2d10 bytes and the reader's stream.
+WIDE_KINDS |= {"section-object"}
+# A popup of 0x2140 bytes with its choices' buttons (0x6d4 bytes each).
+WIDE_KINDS |= {"popup-show"}
 WIDE_ROOM = 0x80000
 # The tests whose states run long by design, with limits of their own
 # (Unicorn's translation blocks, the lifted code's CPU seconds): the land's
 # step, which fills two or three noise maps for each of its maps and may
 # make several (map_generation.py).
 LIMITS = {"map_make_land": map_generation.LIMITS}
+# And the Civilopedia's reading of the install's file, line by line through
+# its hundreds of sections (front_end.PEDIA).
+LIMITS["civilopedia_read"] = (0x40000000, 600)
 # And the rivers' steps, which trace up to a few rivers of up to 20 edges,
 # each edge weighing the 98 tiles around three ahead of it (map_rivers.py).
 LIMITS |= {name: map_rivers.LIMITS for name in ("map_make_rivers", "map_river_course", "map_river_fork")}
@@ -699,6 +721,11 @@ LIMITS |= {name: map_rivers.LIMITS for name in ("map_make_rivers", "map_river_co
 # each land tile of a river-world, and the regions' walks over a
 # terrain-map's landmasses.
 LIMITS |= {name: map_rivers.LIMITS for name in ("map_mark_chokepoints", "map_make_regions")}
+# And the passes over a whole map the game makes, of 128 tiles at least
+# (map_generation.SIDE_MIN): the borders' recomputation, which weighs every
+# city's claim on each tile, and the start locations' search of the tiles.
+LIMITS |= {name: (0x1000000, 30) for name in ("territory_recompute_borders", "scenario_start_locations_from_tiles",
+                                                "map_place_scenario_start_locations")}
 
 INT32_EDGES = [0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF]
 INDEX_EDGES = [0, 1, 31, 32, 0x7FF]
@@ -713,7 +740,9 @@ ID_LIST_SLOTS = 16
 ID_LIST_LASTS = [M32, 0, 7, 15]
 # Where an object's list-item base is, whose address a slot holds, and the
 # slots of id-slots, whose objects are larger.
-ID_LIST_ITEM, ID_SLOTS = 0x1C, 8
+# The slots of id-slots' lists: room for a unit list's last at 8, the
+# least of real games' (a game starts with its players' units).
+ID_LIST_ITEM, ID_SLOTS = 0x1C, 9
 # The owner of the objects of the lists whose objects have one: a city's
 # byte and a unit's dword (city.h, unit.h).
 ID_LIST_OWNERS = {"city_list": (0x28, 1), "unit_list": (0x34, 4)}
@@ -738,9 +767,10 @@ RADIX_EDGES = [10, 37, M32, 0x80000000] + [r for r in range(2, 37) if r != 10]
 # The character functions' arguments: every byte, EOF and 256, then the
 # bytes that toupper, tolower and the classes change or pick out, above
 # 255 and negative.
-CHAR_LOW_BYTES = b"AZaz09 "
-CHAR_EDGES = list(range(0x100)) + [0x100, M32] + [high | b for high in (0x100, 0xFFFFFF00, 0x80000000)
-                                                   for b in CHAR_LOW_BYTES]
+# A character as the game's callers pass one: a byte of a text, unsigned
+# (0 to 255) or sign-extended (-128 to -1, which a movsx of a byte above
+# 0x7f gives), or EOF (-1).
+CHAR_EDGES = list(range(0x100)) + [M32, 0xFFFFFF80, 0xFFFFFFC1, 0xFFFFFFE9, 0xFFFFFFFE]
 # The game's random number generator (docs/re/rand.md): the step, and states
 # whose next step gives each of its edge results, 0, 1, 0x4001 and 0x7FFF
 # (with and without the state's top bit), with 0 and 0xFFFFFFFF.
@@ -835,7 +865,7 @@ LEAD_BYTES = {932: b"\x81\x9f\xe0\xfc", 20932: b"\x8e\x8e\xa1\xfe", 936: b"\x81\
               950: b"\x81\xfe", 54936: b"\x81\xfe", 1361: b"\x84\xd3\xd8\xde\xe0\xf9"}
 # The kinds that need the stdio world (files.make_world): handles, streams
 # and file names.
-WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "write-stream": 1, "stream-index": 6, "path": 6,
+WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "write-stream": 1, "input-stream": 1, "stream-index": 6, "path": 6,
                "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 4, "find-data": 1, "filetime": 4,
                "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6, "prefs-setup": 4}
 # Edge cases of the other kinds, gone through in turn.
@@ -877,24 +907,26 @@ MAP_SIZE = 0x1F4
 # The map's world size (map.h's 0x34).
 MAP_WORLD_SIZE = 0x34
 MAP_TILE_COUNT, MAP_TILES, MAP_HEIGHT, MAP_WIDTH, MAP_WRAP = 0x40, 0x148, 0x154, 0x168, 0x1F0
+MAP_SEED = 0x1EC
+GAME_RANDOM = 0x5C
 # The edge maps: width, height and the wrap flags, with as many tiles as
-# they give. Small maps that wrap either way, both or neither, one of a
-# single tile, and the largest the game makes (362, whose tile count fills
-# the word; its tiles take the BIG region, WIDE_KINDS). The game's maps have
-# an even width, as many tiles as their size gives and their tiles: one
-# without tiles, of an odd width or whose size overflows the index
-# arithmetic no game makes.
-MAP_EDGES = [(20, 10, 1), (20, 10, 2), (20, 10, 3), (20, 10, 0), (2, 1, 3), (64, 40, 7), (362, 362, 0xFC),
-             (100, 50, 0x100)]
+# they give. Small maps that wrap either way, both or neither, the smallest
+# the game makes, and the largest (362, whose tile count fills the word; its
+# tiles take the BIG region, WIDE_KINDS). The game's maps have an even width
+# and height of 16 to 362 (map_generation.SIDE_MIN), as many tiles as their
+# size gives and their tiles: one without tiles, smaller, of an odd side or
+# whose size overflows the index arithmetic no game makes.
+MAP_EDGES = [(20, 16, 1), (20, 16, 2), (20, 16, 3), (20, 16, 0), (16, 16, 3), (64, 40, 7), (362, 362, 4),
+             (100, 50, 5)]
 # A world's map (map-world): width, height and wrap flags, as many tiles as
 # they give, each one of a pool of tiles of world.TILE.
-WORLD_MAP_EDGES = [(10, 10, 0), (10, 10, 1), (10, 10, 2), (10, 10, 3), (8, 6, 3), (4, 4, 3), (24, 12, 1)]
+WORLD_MAP_EDGES = [(16, 16, 0), (16, 16, 1), (16, 16, 2), (16, 16, 3), (18, 16, 3), (16, 18, 3), (24, 16, 1)]
 # A map of tiles with a vtable of callbacks (map-tiles): its tile counts,
 # and its bytes, on to the fields of its landmasses' count (map.h's
 # unknown_224, unknown_228 and unknown_230); its resources' counts (as many
 # ints as map_record's count can be) and its landmasses (as many as their
 # count can be, 0x28 bytes each).
-MAP_TILES_EDGES = [0, 1, 2, 5]
+MAP_TILES_EDGES = [(16, 16), (18, 16), (16, 20), (24, 18)]
 MAP_TILES_SIZE = 0x234
 MAP_LANDMASS_LOW, MAP_LANDMASS_HIGH, MAP_LANDMASS_COUNT = 0x224, 0x228, 0x230
 MAP_RESOURCE_COUNTS, MAP_RESOURCES = 0x14C, 8
@@ -923,7 +955,7 @@ CAT_LENGTH_EDGES = [0, 1, 2, 3, 4, 5, 8, 33]
 CAT_COUNT_EDGES = 8
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
-DWORD_KINDS = {"int32", "index", "enum", "records", "char", "one-of", "pointer", "pointer-or-null", "callback",
+DWORD_KINDS = {"int32", "index", "enum", "records", "within", "player-id", "span", "count-out", "pioinfo-start", "char", "one-of", "pointer", "pointer-or-null", "callback",
                "callback-or-null", "object", "id-slots", "tile", "command-line", "environment", "rand-hit"} | \
     set(FILE_NUMERIC)
 THREAD_KINDS = DWORD_KINDS | {"string"}
@@ -1014,7 +1046,7 @@ COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KI
     scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS | ini_file.KINDS | file_dialog.KINDS | \
     territory.KINDS | unit_commands.KINDS | unit_move.KINDS | map_generation.KINDS | \
     map_placement.KINDS | map_terrain.KINDS | map_rivers.KINDS | map_scenario.KINDS | replay.KINDS | ui.KINDS | \
-    file_browser.KINDS | tile_rules.KINDS
+    file_browser.KINDS | tile_rules.KINDS | dates.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1081,6 +1113,9 @@ POINTED_TABLE = DATA + 0x74
 # give, of a city's world (city_turn.py).
 SPAWNED_UNIT, POPUP_FORM, NEAREST_CITY = city_turn.SPAWNED_UNIT, city_turn.POPUP_FORM, city_turn.NEAREST_CITY
 NO_OCCUPIERS = city_turn.NO_OCCUPIERS
+# The last count of count_units_at's stub, which occupier_at's keeps to
+# (0 in every state at its start).
+UNITS_COUNTED = DATA + 0x130
 SPY_CITIES = city_turn.SPY_CITIES
 FNV_BASIS, FNV_PRIME = 0x811C9DC5, 0x01000193
 # Results that the queue starts with in the first states, in turn.
@@ -1111,6 +1146,11 @@ SURFACE_BITS = OUT + 0x7C0
 # reader reads it into the buffer that prefs_value points to. With no lines
 # (none, 0) the stub gives the queue's result.
 TEXT_LINES, TEXT_LEFT, TEXT_LINE_AT = DATA + 0xF0, DATA + 0xF4, DATA + 0xF8
+# Where a state's world has the game's pictures as its files give them
+# (ctx "pcx-reads-hold": the map renderer's art, whose original writes into
+# the picture it read unchecked), pcx_read's stub reads them: this slot holds
+# PCX_HOLD_MAGIC, which the data region's fill never has.
+PCX_HOLD, PCX_HOLD_MAGIC = DATA + 0xFC, 0x444C4F48
 # The map's art's picture (map_view.py's art-renderer): the pixels its jgl
 # surface gives, and its width and height.
 ART_PIXELS, ART_SIZE = DATA + 0xB8, DATA + 0xBC
@@ -1166,6 +1206,13 @@ RESULT = (f"mov eax, dword ptr [{RESULTS:#x}]", f"add dword ptr [{RESULTS:#x}], 
           f"mov edx, dword ptr [{RESULTS:#x}]", f"cmp edx, dword ptr [{RESULTS_END:#x}]", "jb 2f",
           f"mov edx, dword ptr [{RESULTS_START:#x}]", f"mov dword ptr [{RESULTS:#x}], edx", "2:", "pop edx",
           "mov eax, dword ptr [eax]")
+
+# A sprite's cut from a surface, after RESULT: success for most of the
+# queue's results, which sets the sprite's width and height (+0x18) to the
+# cut's (the stack's fourth and fifth arguments), else the failure 3 or 7.
+SPRITE_CUT = ("test al, 7", "jz 2f", "push edx", "mov edx, dword ptr [esp+20]", "mov dword ptr [ecx+0x18], edx",
+              "mov edx, dword ptr [esp+24]", "mov dword ptr [ecx+0x1c], edx", "pop edx", "xor eax, eax", "jmp 3f",
+              "2:", "and eax, 8", "shr eax, 1", "or eax, 3", "3:")
 
 # The stub of a player's name (its formal name, adjective or noun): a text
 # of its own in the tester's slots, its letter and a digit by the result, as
@@ -1233,7 +1280,8 @@ def counted(wide: bool, string: int, count: int) -> tuple[str, ...]:
             "xor ecx, ecx", "30:", f"cmp {unit} ptr [esi+ecx{scale}], 0", "lea ecx, [ecx+1]", "jne 30b", "31:")
 
 
-def nls_copy(wide_in: bool, wide_out: bool, cch: int, nargs: int, sortkey: int | None = None) -> tuple[str, ...]:
+def nls_copy(wide_in: bool, wide_out: bool, cch: int, nargs: int, sortkey: int | None = None,
+             fails: bool = True) -> tuple[str, ...]:
     """The body of a conversion or mapping with the arguments (..., src,
     cch, dst, cchDst) at [esp+cch-4] on (MultiByteToWideChar, LCMapStringA
     and LCMapStringW): it fails when the queue's next result is 0 (the queue
@@ -1241,12 +1289,13 @@ def nls_copy(wide_in: bool, wide_out: bool, cch: int, nargs: int, sortkey: int |
     gives the count, with cchDst 0 the count needed, with a cchDst below it
     0, and else copies the units as they are (bytes to words, for a sort
     key of LCMapStringW, where the flags' byte at [esp+sortkey] has
-    LCMAP_SORTKEY, words to bytes)."""
+    LCMAP_SORTKEY, words to bytes). Without `fails`, the queue's result
+    is taken but never fails it, as Windows' doesn't for valid arguments."""
     unit_in, step_in = ("word", 2) if wide_in else ("byte", 1)
     copy = [f"movzx edx, {unit_in} ptr [esi]", f"add esi, {step_in}"]
     words = ["mov word ptr [edi], dx", "add edi, 2"]
     byte_ = ["mov byte ptr [edi], dl", "inc edi"]
-    out = list(RESULT) + ["test eax, eax", "jz 39f", "push esi", "push edi"]
+    out = list(RESULT) + ([] if fails else ["mov eax, 1"]) + ["test eax, eax", "jz 39f", "push esi", "push edi"]
     out += counted(wide_in, cch + 4, cch + 8)
     out += ["xor eax, eax", "test ecx, ecx", "jle 38f", "mov eax, ecx", f"mov edx, dword ptr [esp+{cch + 16}]",
             "test edx, edx", "jz 38f", "cmp edx, ecx", "jb 37f", f"mov edi, dword ptr [esp+{cch + 12}]"]
@@ -1257,13 +1306,13 @@ def nls_copy(wide_in: bool, wide_out: bool, cch: int, nargs: int, sortkey: int |
     return tuple(out + ["37:", "xor eax, eax", "38:", "pop edi", "pop esi", "39:", f"ret {4 * nargs}"])
 
 
-def string_type(wide: bool, src: int, nargs: int) -> tuple[str, ...]:
+def string_type(wide: bool, src: int, nargs: int, fails: bool = True) -> tuple[str, ...]:
     """GetStringTypeW(info, src, cch, types) or GetStringTypeA(lcid, info,
     src, cch, types), src at [esp+src]: it fails when the queue's next result
     is 0 or for a count of 0 or below, else gives each unit the type of its
     low two bits (C1_UPPER, C1_LOWER, both or neither), and 1."""
     unit, step = ("word", 2) if wide else ("byte", 1)
-    return tuple(list(RESULT) + ["test eax, eax", "jz 39f", "push esi", "push edi"]
+    return tuple(list(RESULT) + ([] if fails else ["mov eax, 1"]) + ["test eax, eax", "jz 39f", "push esi", "push edi"]
                  + list(counted(wide, src + 8, src + 12))
                  + ["xor eax, eax", "test ecx, ecx", "jle 38f", f"mov edi, dword ptr [esp+{src + 16}]",
                     "32:", f"movzx edx, {unit} ptr [esi]", "and edx, 3", "mov word ptr [edi], dx", f"add esi, {step}",
@@ -1563,10 +1612,12 @@ TEST_IMPORT_STUBS = {
     # And a load, which maps its file along the search path.
     "load_game": {name: Guest(nargs, body, recorded=False)
                   for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
-    # Whether the mouse is over a rectangle (the city screen's regions):
-    # what the queue gives; the other tests' windows test their rectangles
-    # in their hand-written code.
-    "city_form_mouse_move": {"PtInRect": Guest(3, RESULT + ("ret 12",))},
+    # PtInRect(rect, point by value) as Windows answers it: whether the point
+    # is in the rectangle, its right and bottom edges out.
+    "city_form_mouse_move": {"PtInRect": Guest(3, (
+        "mov eax, dword ptr [esp+4]", "mov ecx, dword ptr [esp+8]", "cmp ecx, dword ptr [eax]", "jl 1f",
+        "cmp ecx, dword ptr [eax+8]", "jge 1f", "mov ecx, dword ptr [esp+12]", "cmp ecx, dword ptr [eax+4]", "jl 1f",
+        "cmp ecx, dword ptr [eax+12]", "jge 1f", "mov eax, 1", "ret 12", "1:", "xor eax, eax", "ret 12"))},
     # And the city screen's art, which resolves its pictures and labels
     # along it.
     "city_form_load_art": {name: Guest(nargs, body, recorded=False)
@@ -1582,6 +1633,16 @@ TEST_IMPORT_STUBS |= {test: {name: Guest(nargs, body, recorded=False)
                                    "diplomacy_form_print_ai_message", "game_start", "civilopedia_read",
                                    "civilopedia_show", "world_setup_load_art", "player_setup_load_art",
                                    "title_load_art")}
+# The single-byte case tables' set-up (setSBUpLow) maps the code page's
+# 256 bytes, which Windows does for a code page GetCPInfo gave: its
+# mappings and types never fail (the C runtime's own tests fail them).
+TEST_IMPORT_STUBS["setSBUpLow"] = {
+    "MultiByteToWideChar": Guest(6, nls_copy(False, True, 16, 6, fails=False)),
+    "WideCharToMultiByte": Guest(8, nls_copy(True, False, 16, 8, fails=False)),
+    "LCMapStringA": Guest(6, nls_copy(False, False, 16, 6, fails=False)),
+    "LCMapStringW": Guest(6, nls_copy(True, True, 16, 6, sortkey=9, fails=False)),
+    "GetStringTypeW": Guest(4, string_type(True, 8, 4, fails=False)),
+    "GetStringTypeA": Guest(5, string_type(False, 12, 5, fails=False))}
 # The campaigns' record's tests (hall_of_fame.py) list a folder with
 # FindFirstFileA's wildcards, as the platform's directory search does, and
 # find files along the search path, as the platform's attributes tell the
@@ -1615,11 +1676,11 @@ TEST_IMPORT_STUBS["min_install"] = {
     "RegQueryValueExA": Guest(6, ("mov eax, 2", "ret 24"), recorded=False),
     "RegCloseKey": Guest(1, ("xor eax, eax", "ret 4"), recorded=False),
 }
-# The terrain's fixes' slot (map_terrain.py): a year before 2003, so that
-# its Extras chore, which needs the files, ends at once; the shadow check
-# runs the chore (docs/re/map.md, "The land's terrain").
+# The terrain's fixes' clock (map_terrain.py): a year of today's, 2003 on,
+# as every game's is, so that its Extras chore runs (docs/re/map.md, "The
+# land's terrain").
 TEST_IMPORT_STUBS["map_fix_terrain"] = {
-    "GetLocalTime": Guest(1, ("mov eax, dword ptr [esp+4]", "mov word ptr [eax], 2002", "ret 4")),
+    "GetLocalTime": Guest(1, ("mov eax, dword ptr [esp+4]", "mov word ptr [eax], 2026", "ret 4")),
 }
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
@@ -2039,9 +2100,12 @@ GAME_STUBS = {
     "building_owner_at": Guest(2, RESULT + OWNER + ("ret",), game=True),
     "combat_occupier_at": Guest(4, RESULT + OWNER + ("ret",), game=True),
     # The occupier: none where the world says that no one is around
-    # (NO_OCCUPIERS is 1), else as the others.
+    # (NO_OCCUPIERS is 1), else as the others, but a player (the
+    # barbarians) where the units' count before it found some: the game's
+    # finds the owner of a tile's first unit (occupancy.cpp).
     "occupier_at": Guest(4, (f"cmp dword ptr [{NO_OCCUPIERS:#x}], 1", "jne 4f", "or eax, -1", "ret", "4:") + RESULT
-                         + OWNER + ("ret",), game=True),
+                         + OWNER + ("cmp eax, -1", "jne 7f", f"cmp dword ptr [{UNITS_COUNTED:#x}], 0", "je 7f",
+                                    "xor eax, eax", "7:", "ret"), game=True),
     # The units on a tile, of a player and kinds: 0 to 3, around the counts
     # its callers compare with, or with bit 8 of the queue's a larger one,
     # never negative. Those of the strategy of air defence (filter 2 of 7),
@@ -2049,7 +2113,8 @@ GAME_STUBS = {
     # (by which it divides), at least 1.
     "count_units_at": Guest(6, RESULT + ("test eax, 0x100", "jnz 5f", "and eax, 3",
                                          "cmp dword ptr [esp+12], 2", "jne 6f", "cmp dword ptr [esp+16], 7",
-                                         "jne 6f", "inc eax", "6:", "ret", "5:", "and eax, 0xffff", "ret"),
+                                         "jne 6f", "inc eax", "6:", f"mov dword ptr [{UNITS_COUNTED:#x}], eax", "ret",
+                                         "5:", "and eax, 0xffff", f"mov dword ptr [{UNITS_COUNTED:#x}], eax", "ret"),
                             game=True),
     # What the units' functions call (civ3/game/unit.cpp): the escorters'
     # reset and the animation's constructor, which allocate, and an
@@ -2242,9 +2307,19 @@ GAME_STUBS = {
     "fighter_animate_end": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "fighter_animate_start": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     # The nearest city: none, or the world's (NEAREST_CITY), as the queue's
-    # bit 0 says.
+    # bit 0 says. The function leaves its distance in unknown_009e5ce4 and
+    # its steps in nearest_city_steps, 0x7fffffff where it finds none (its
+    # start sets both so); a city's are the world's, which its kinds set, at
+    # least 1 (no two players' cities share a tile), which the stub keeps to.
     "find_nearest_city": Guest(7, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f",
-                                            *world_object(NEAREST_CITY), "5:", "ret"), game=True),
+                                            *world_object(NEAREST_CITY), "5:", "test eax, eax", "jnz 6f",
+                                            "mov dword ptr [{unknown_009e5ce4}], 0x7fffffff",
+                                            "mov dword ptr [{nearest_city_steps}], 0x7fffffff", "ret",
+                                            "6:", "cmp dword ptr [{unknown_009e5ce4}], 0", "jg 7f",
+                                            "mov dword ptr [{unknown_009e5ce4}], 1",
+                                            "7:", "cmp dword ptr [{nearest_city_steps}], 0", "jg 8f",
+                                            "mov dword ptr [{nearest_city_steps}], 1", "8:", "ret"),
+                               game=True),
     "mp_send_battle": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "mp_send_defensive_bombard": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     # A surface without a jgl surface yet, as the constructor leaves it.
@@ -2304,8 +2379,14 @@ GAME_STUBS = {
     "main_screen_wonder_started": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "city_form_refresh": Guest(0, RESULT + ("ret",), this=True, game=True),
     "main_screen_confirm_population_unit": Guest(2, RESULT + ("ret 8",), this=True, game=True),
-    "player_spawn_unit": Guest(8, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f", *world_object(SPAWNED_UNIT),
-                                            "5:", "ret 32"), this=True, game=True),
+    # The game's spawn (0x00575900) makes no unit of no type (-1), and none
+    # with its unit list full (8192 units) or where another player's unit
+    # stands on the tile, unless told to (its sixth argument), which none of
+    # the stub's callers' worlds have: else it makes one, here the world's.
+    # The queue's result is taken all the same, so that the calls after it
+    # get the results they had.
+    "player_spawn_unit": Guest(8, RESULT + ("cmp dword ptr [esp+4], -1", "mov eax, 0", "je 5f",
+                                            *world_object(SPAWNED_UNIT), "5:", "ret 32"), this=True, game=True),
     "city_unit_experience": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "city_raze": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     # Its flag of a king lost in regicide is read as a byte (GOG's despawn
@@ -2334,7 +2415,15 @@ GAME_STUBS = {
     # rest of the game: the type a city upgrades a unit to and its telepad,
     # the worker jobs (#181) and a unit's road to a tile, and the map's tests
     # of a colony's and a city's place and of fresh water.
-    "city_upgrade_type": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    # The type a city upgrades a unit's type to (or none, -1): the same for
+    # the same city and type at each call, as the game's is, so that a
+    # check that allowed an upgrade and the upgrade agree; the queue's
+    # result is taken all the same.
+    "city_upgrade_type": Guest(1, RESULT + (
+        "mov eax, ecx", "xor eax, dword ptr [esp+4]", "imul eax, eax, 0x9E3779B1", "shr eax, 8", "test al, 3",
+        "jnz 1f", "or eax, -1", "ret 4", "1:", "push edx", "push ecx", "xor edx, edx",
+        "mov ecx, dword ptr [{scenario_unit_type_count}]", "test ecx, ecx", "jle 2f", "div ecx", "mov eax, edx",
+        "jmp 3f", "2:", "or eax, -1", "3:", "pop ecx", "pop edx", "ret 4"), this=True, game=True),
     "city_can_teleport": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "player_can_do_worker_job": Guest(4, RESULT + ("ret 16",), this=True, game=True),
     "player_has_resources_for_job": Guest(3, RESULT + ("ret 12",), this=True, game=True),
@@ -2565,7 +2654,11 @@ GAME_STUBS = {
     # it as POPUP_ANCHOR.
     "popup_part_destruct": Guest(0, DROP_POPUP + RESULT + ("ret",), this=True, game=True),
     "popup_destruct": Guest(0, DROP_POPUP + RESULT + ("ret",), this=True, game=True),
-    "get_popup_form": Guest(0, (*world_object(POPUP_FORM), "ret"), game=True),
+    # The popup form's getter (0x004a6790 / 0x0049fc50) is `mov eax,
+    # 0x009d9d48; ret`: how many times code asks it changes nothing the
+    # game reads, so its calls are not logged (the main menu's network game
+    # asks it again for the form it holds).
+    "get_popup_form": Guest(0, (*world_object(POPUP_FORM), "ret"), game=True, recorded=False),
     "player_civ_adjective": Guest(0, player_name(0, "A"), this=True, game=True),
     "player_civ_noun": Guest(0, player_name(1, "N"), this=True, game=True),
     "message_log_add_summary": Guest(2, RESULT + ("ret 8",), this=True, game=True),
@@ -2655,7 +2748,14 @@ GAME_STUBS = {
     "message_log_progress": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "units_set_animations": Guest(0, RESULT + ("ret",), game=True),
     "flush_paint_messages": Guest(0, RESULT + ("ret",), game=True),
-    "save_file_dialog": Guest(2, RESULT + ("ret",), game=True),
+    # The save dialog (0x0059f9d0) leaves the saves' folder it browsed in
+    # temp_str, and where it succeeds (0; its answer, 0 or 1, fitted here
+    # before the test) the file chosen in its buffer: "Saves\" and
+    # "Saves\Game1.SAV".
+    "save_file_dialog": Guest(2, RESULT + (
+        "mov dword ptr [{temp_str}], 0x65766153", "mov dword ptr [{temp_str}+4], 0x5c73", "and eax, 1", "jnz 3f",
+        "push eax", "mov eax, dword ptr [esp+8]", "mov dword ptr [eax], 0x65766153", "mov dword ptr [eax+4], 0x61475c73",
+        "mov dword ptr [eax+8], 0x2e31656d", "mov dword ptr [eax+12], 0x564153", "pop eax", "3:", "ret"), game=True),
     "save_game": Guest(3, RESULT + ("ret",), game=True),
     # The autosaves' formatters of a date (civ3/game/save.cpp): they add a
     # letter of two (autosaves.DATES) to the path, so that the path is one
@@ -3010,10 +3110,13 @@ GAME_STUBS = {
     "research_popup_clear": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "research_popup_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
     "popup_13a8_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
-    "picker_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # The picker's selection (its +0x1c), as the game's constructor and
+    # select set it: none (-1) at first, then the item selected but -1.
+    "picker_construct": Guest(0, RESULT + ("mov dword ptr [ecx+0x1c], -1", "ret"), this=True, game=True),
     "picker_set_parent": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "picker_add": Guest(2, RESULT + ("ret 8",), this=True, game=True),
-    "picker_select": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "picker_select": Guest(1, RESULT + ("push edx", "mov edx, dword ptr [esp+8]", "cmp edx, -1", "je 3f",
+                                        "mov dword ptr [ecx+0x1c], edx", "3:", "pop edx", "ret 4"), this=True, game=True),
     "picker_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
     "text_param_list": Guest(3, RESULT + ("ret",), game=True),
     "popup_reset_list": Guest(0, RESULT + ("ret",), game=True),
@@ -3050,15 +3153,32 @@ GAME_STUBS = {
     # leader's name, its slot's (HOF_LEADER). The call log has them with
     # their objects and arguments.
     "scenario_resolve": Guest(2, ("mov eax, dword ptr [esp+4]", "ret 8"), this=True, game=True),
-    # A resource's icon (the city screen's): a sprite of the image, the
-    # map's object's own bytes.
-    "map_resource_sprite": Guest(2, ("mov eax, ecx", "ret 8"), this=True, game=True),
+    # A resource's icon (the city screen's), as the game's gives it: the
+    # icon's sprite (0x2c bytes) among the map's of the resources, the small
+    # ones (0x3eb0) for a nonzero second argument, else the map's (0x3eac).
+    "map_resource_sprite": Guest(2, ("mov eax, dword ptr [esp+4]", "lea edx, [eax+eax*4]", "lea eax, [eax+edx*2]",
+                                     "cmp byte ptr [esp+8], 0", "je 2f", "mov ecx, dword ptr [ecx+0x3eb0]", "jmp 3f",
+                                     "2:", "mov ecx, dword ptr [ecx+0x3eac]", "3:", "lea eax, [ecx+eax*4]", "ret 8"),
+                                 this=True, game=True),
     "surface_init": Guest(6, RESULT + ("ret 24",), this=True, game=True),
     "surface_release": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "pcx_read": Guest(5, ("push eax", f"mov eax, dword ptr [{hall_of_fame.HOF_IMAGE:#x}]",
-                          "mov dword ptr [ecx+4], eax", "pop eax") + RESULT + ("ret 20",), this=True, game=True),
-    "sprite_copy_surface": Guest(7, RESULT + ("ret 28",), this=True, game=True),
-    "sprite_from_surface": Guest(7, RESULT + ("ret 28",), this=True, game=True),
+    # A read decodes into the surface (its jgl surface the slot's image) only
+    # where it succeeds; a failure leaves the surface as it was
+    # (docs/re/engine.md, "The reader").
+    "pcx_read": Guest(5, RESULT + (f"cmp dword ptr [{PCX_HOLD:#x}], {PCX_HOLD_MAGIC:#x}", "jne 5f", "xor eax, eax", "5:",
+                                   "test eax, eax", "jnz 3f", "push eax", f"mov eax, dword ptr [{hall_of_fame.HOF_IMAGE:#x}]",
+                                   "mov dword ptr [ecx+4], eax", "pop eax", "3:", "ret 20"), this=True, game=True),
+    # A sprite cut from a surface (0x006083d0) has the width and height it
+    # was cut at where the cut succeeds (0x00652980), which its users lay
+    # out by; else one of its failures: no jgl surface (7), or the jgl's
+    # error for a cut outside the surface (3). A copy of the surface
+    # (0x00608500) takes the surface's own palette (+0xac) too, which the
+    # surface no longer holds.
+    "sprite_from_surface": Guest(7, RESULT + SPRITE_CUT + ("ret 28",), this=True, game=True),
+    "sprite_copy_surface": Guest(7, RESULT + SPRITE_CUT + (
+        "push eax", "mov eax, dword ptr [esp+8]", "push edx", "mov edx, dword ptr [eax+0xac]",
+        "mov dword ptr [ecx+0xc], edx", "mov dword ptr [eax+0xac], 0", "pop edx", "pop eax", "ret 28"),
+                                 this=True, game=True),
     "window_set_rect": Guest(6, RESULT + ("ret 24",), this=True, game=True),
     "window_draw": Guest(1, RESULT + ("ret",), game=True),
     "window_show": Guest(1, RESULT + ("ret",), game=True),
@@ -3902,6 +4022,17 @@ for _steam, _gog, _name, _n, _this in UI_STUBS:
     STUBS["steam"][_steam] = STUBS["gog"][_gog] = _name
     _pops = 4 * _n if _this else 0
     GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {_pops}" if _pops else "ret",), this=_this, game=True)
+# The main menu's run leaves the player's choice in main_menu_choice, which
+# the game's start goes on by: one of its eleven (0 to 10, the last the
+# exit), or none (-1).
+GAME_STUBS["main_menu_choose"] = Guest(0, RESULT + ("and eax, 0xf", "cmp eax, 10", "jbe 4f", "or eax, -1", "4:",
+                                                    "mov dword ptr [{main_menu_choice}], eax", "ret"), game=True)
+# The diplomacy screen's printing of a message (the AI's, or any of the
+# script's) leaves its text in temp_str, which the screen then takes: here
+# a text of its own, of two dwords.
+for _name in ("diplomacy_form_print_ai_message", "diplomacy_form_print_message", "diplomacy_form_print_any_message"):
+    GAME_STUBS[_name] = Guest(2, RESULT + ("mov dword ptr [{temp_str}], 0x6c6c6557", "mov dword ptr [{temp_str}+4], 0x2e",
+                                           "ret 8"), this=True, game=True)
 # The third player whose regard of a player tips the advisors' words
 # (player_third_of_relation_1) is a player, 1 to 31, or none (-1), as the
 # search's (diplomacy_value.cpp's third_of) is, which its callers index the
@@ -3964,11 +4095,40 @@ for _name, _at in (("world_setup_run", 1), ("world_setup_load_art", 1), ("player
     GAME_STUBS[_name] = dataclasses.replace(GAME_STUBS[_name], bytes=(_at,))
 # The Civilopedia's entries' constructors: the entry, its vtable the
 # callbacks' (its 8 and 0x14 among them).
-for _name, _n in (("civilopedia_section_construct", 4), ("civilopedia_building_construct", 1),
-                  ("civilopedia_good_construct", 1), ("civilopedia_worker_job_construct", 2),
-                  ("civilopedia_terrain_construct", 2)):
-    GAME_STUBS[_name] = Guest(_n, ("mov dword ptr [ecx], offset 91f", "mov eax, ecx", f"ret {4 * _n}", "91:",
-                                   ".long C_thiscall0, C_thiscall0, C_thiscall0, C_thiscall0, C_thiscall0, C_thiscall0"),
+# Each sets its kind (+0x10c) and the index of its record or section
+# (+0x110), which the reading files it under in its kind's table, the links
+# (+0x114 to +0x120) none, and a record's its name and Civilopedia key (+4
+# and +0x44, at most 0x3f bytes each), as the constructors do (0x004de430:
+# a section's kind is its font's, its index its own kind; a building's an
+# improvement's, 5; a good's a bonus resource's, 0xd; a worker job's 7; a
+# terrain's 8, each indexed by its record; a job's or terrain's of its
+# flag none of a record's, its texts here empty).
+
+
+def _pedia_text(src: str, dst: int) -> tuple[str, ...]:
+    """Code that copies the text at esi+src to ecx+dst, at most 0x3f bytes
+    and its NUL, keeping every register but eax and the flags."""
+    return ("push esi", "push edi", f"lea esi, [esi+{src}]", f"lea edi, [ecx+{dst}]", "push ecx", "mov ecx, 0x3f",
+            "81:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "test al, al", "jz 82f", "inc esi", "inc edi",
+            "dec ecx", "jnz 81b", "mov byte ptr [edi], 0", "82:", "pop ecx", "pop edi", "pop esi")
+
+
+for _name, _n, _kind, _record in (("civilopedia_section_construct", 4, "dword ptr [esp+16]", None),
+                                  ("civilopedia_building_construct", 1, "5", ("scenario_buildings", 0x110, 0x44, 0x64)),
+                                  ("civilopedia_good_construct", 1, "0xd", ("scenario_goods", 0x5C, 4, 0x1C)),
+                                  ("civilopedia_worker_job_construct", 2, "7", ("scenario_worker_jobs", 0x74, 4, 0x24)),
+                                  ("civilopedia_terrain_construct", 2, "8", ("scenario_terrains", 0xF0, 4, 0x2C))):
+    _body = ["mov dword ptr [ecx], offset 91f", f"mov eax, {_kind}", "mov dword ptr [ecx+0x10c], eax",
+             "mov eax, dword ptr [esp+4]", "mov dword ptr [ecx+0x110], eax", "mov dword ptr [ecx+0x114], 0",
+             "mov dword ptr [ecx+0x118], -1", "mov dword ptr [ecx+0x11c], 0", "mov dword ptr [ecx+0x120], -1",
+             "mov byte ptr [ecx+4], 0", "mov byte ptr [ecx+0x44], 0"]
+    if _record is not None:
+        _global, _size, _name_at, _key_at = _record
+        _body += ["cmp dword ptr [esp+8], 0" if _n == 2 else "cmp eax, eax", "jne 83f", "push esi",
+                  f"imul esi, eax, {_size}", f"add esi, dword ptr [{{{_global}}}]"]
+        _body += list(_pedia_text(f"{_name_at:#x}", 4)) + list(_pedia_text(f"{_key_at:#x}", 0x44)) + ["pop esi", "83:"]
+    GAME_STUBS[_name] = Guest(_n, tuple(_body) + ("mov eax, ecx", f"ret {4 * _n}", "91:",
+                                                  ".long C_thiscall0, C_thiscall0, C_thiscall0, C_thiscall0, C_thiscall0, C_thiscall0"),
                               this=True, callbacks=("thiscall0",), game=True)
 # Whom the player meets: one of the first players, or none (-1).
 GAME_STUBS["diplomacy_form_choose_player"] = Guest(1, RESULT + ("and eax, 3", "dec eax", "ret 4"), this=True,
@@ -4323,6 +4483,13 @@ class Kind:
             return list(range(self.n))
         if self.base == "records":
             return list(range(self.n + 1))
+        if self.base in ("within", "player-id"):
+            lo, hi = self.values
+            return [v & M32 for v in sorted({lo, lo + 1, (lo + hi) // 2, hi - 1, hi} & set(range(lo, hi + 1)))]
+        if self.base == "span":
+            # Its ends and its middle.
+            lo, hi = self.values
+            return sorted({lo & M32, hi & M32, (lo + hi) // 2 & M32})
         return NUMERIC.get(self.base)
 
     def edge_count(self) -> int:
@@ -4355,6 +4522,14 @@ def parse_kind(text: str) -> Kind:
     if base in ("count", "cch") and param == "reads":
         return Kind(text, base, reads=True)
     # only-of: a one-of whose random states take no other value either (n).
+    if base in ("map-x", "map-y", "tile-index") and param in ("off", "none"):
+        return Kind(text, base, n=1 if param == "off" else 2)
+    # span:<lo>,<hi>: a number the game gives from lo to hi, both included.
+    if base == "span" and param:
+        lo, hi = (int(v, 0) for v in param.split(","))
+        if not -0x80000000 <= lo <= hi <= 0x7FFFFFFF:
+            raise ValueError(text)
+        return Kind(text, base, values=(lo, hi))
     if base in ("one-of", "only-of") and param:
         return Kind(text, "one-of", values=tuple(int(v, 0) & M32 for v in param.split(",")), n=int(base == "only-of"))
     # A map of tiles without callbacks for its tiles has its own vtable's
@@ -4388,6 +4563,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, map_rivers.GUESTS.get(base, ()))
     if base in tile_rules.KINDS and not param:
         return Kind(text, base, tile_rules.GUESTS.get(base, ()))
+    if base in dates.KINDS and not param:
+        return Kind(text, base)
     if base in map_scenario.KINDS and not param:
         return Kind(text, base, map_scenario.GUESTS.get(base, ()))
     if base in unit_commands.KINDS and not param:
@@ -4444,6 +4621,13 @@ def parse_kind(text: str) -> Kind:
         if not 1 <= n <= 0x8000:
             raise ValueError(text)
         return Kind(text, base, n=n)
+    if base == "within" and param.count(":") == 1:
+        lo, hi = (int(v, 0) for v in param.split(":"))
+        if not -(1 << 31) <= lo <= hi < 1 << 32:
+            raise ValueError(text)
+        return Kind(text, base, values=(lo, hi))
+    if base == "player-id" and not param:
+        return Kind(text, base, values=(0, 31))
     if base in ("enum", "records"):
         n = int(param, 0)
         if not 1 <= n <= ENUM_MAX:
@@ -4479,7 +4663,7 @@ def parse_kind(text: str) -> Kind:
         if not 1 <= k.n <= TABLE_MAX or k.entry.base not in DWORD_KINDS:
             raise ValueError(text)
         return k
-    if base in ("stdio-world", "cfltcvt-table") and not param:
+    if base in ("stdio-world", "cfltcvt-table", "count-out", "pioinfo-start", "mbctype") and not param:
         return Kind(text, base)
     if base == "image":
         if not param:
@@ -4727,6 +4911,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
     """A random value of a numeric kind."""
     if k.base == "int32":
         return rng.getrandbits(32)
+    if k.base == "span":
+        return rng.randint(*k.values) & M32
     if k.base == "index":
         return rng.randrange(0x800)
     if k.base == "neighbor-index":
@@ -4737,13 +4923,12 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.randrange(k.n + 1)
     if k.base == "enum":
         return rng.randrange(k.n)
+    if k.base in ("within", "player-id"):
+        return rng.randint(*k.values) & M32
     if k.base == "char":
         r = rng.random()
-        # A char the game sign-extends, or a high word of CHAR_EDGES': the
-        # classes index their table by the whole int, which takes no other
-        # value from a char.
-        return rng.randrange(0x100) if r < 0.75 else rng.randrange(0xFFFFFF80, 1 << 32) if r < 0.9 else \
-            rng.choice((0x100, 0xFFFFFF00, 0x80000000)) | rng.choice(CHAR_LOW_BYTES)
+        # A byte of a text, unsigned or sign-extended (CHAR_EDGES).
+        return rng.randrange(0x100) if r < 0.8 else rng.randrange(0xFFFFFF80, 1 << 32)
     if k.base == "code-page":
         return rng.choice(CODE_PAGE_EDGES) if rng.random() < 0.85 else rng.getrandbits(16)
     if k.base == "random-state":
@@ -4818,6 +5003,10 @@ def command_line(rng: random.Random) -> bytes:
     out = b'"' + text(rng, rng.randrange(8)) if rng.random() < 0.5 else bytearray()
     for _ in range(rng.randrange(24)):
         out += rng.choice(pieces)
+    # Windows gives whole characters: a double-byte code page's line ends in
+    # no lone lead byte, which the parsing would take its NUL as the trail of.
+    if out and out[-1] >= 0x80:
+        out += b"a"
     return bytes(out) + b"\0"
 
 
@@ -4849,13 +5038,25 @@ def function_table(rng: random.Random, lay: Layout, st, guests: dict[str, Snippe
 
 
 def startup_info(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
-    """A STARTUPINFO: random, but its size, and as a parent C runtime leaves
+    """A STARTUPINFO as Windows fills it, and as a parent C runtime leaves
     it for its child (lpReserved2) half the time: a number of handles, a byte
     of osfile flags for each (mostly open ones) and the handles (some -1),
     at and beyond _NHANDLE_ now and then. The edge states go through
     STARTUP_HANDLES."""
+    # As Windows fills it: its size, the desktop's and title's texts or
+    # none, the window's place and size and the console's fields unused (0),
+    # its flags (STARTF_USESHOWWINDOW or none) and the window's show command
+    # (SW_SHOWNORMAL, SW_SHOWMINIMIZED, SW_SHOWMAXIMIZED, SW_SHOWMINNOACTIVE).
     info = Sparse(0x44)
+    info[0:0x44] = bytes(0x44)
     info[0:4] = (0x44).to_bytes(4, "little")
+    for off, text in ((8, b"WinSta0\\Default\0"), (0xC, b"Civ3Conquests\0")):
+        if rng.random() < 0.8:
+            t = lay.place(len(text), 0)
+            st.write(t, text)
+            info[off:off + 4] = t.to_bytes(4, "little")
+    info[0x2C:0x30] = rng.choice((0, 1)).to_bytes(4, "little")
+    info[0x30:0x32] = rng.choice((1, 1, 2, 3, 7)).to_bytes(2, "little")
     reserved = 0
     n = STARTUP_HANDLES[edge] if edge is not None else \
         (rng.randrange(0x7F0, 0xa00) if rng.random() < 0.1 else rng.randrange(0x60)) if rng.random() < 0.5 else None
@@ -4900,6 +5101,34 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         return rand_hit(rng, k.n)
     if k.base in ("pointer-or-null", "callback-or-null") and null:
         return 0
+    if k.base == "pioinfo-start":
+        # The handle table's first block as the start-up's _ioinit leaves
+        # it: the parent's handles (the standard three among them: a handle,
+        # or none, -1, where the parent gave none) open as devices or files,
+        # the rest closed (-1, no flags).
+        block = Sparse(files.IOINFO_SIZE * files.IOINFO_BLOCK)
+        for i in range(files.IOINFO_BLOCK):
+            e = i * files.IOINFO_SIZE
+            if i < 3 and rng.random() < 0.85:
+                handle, flags = rng.choice((files.HANDLE_BASE + i, rng.randrange(1, 0x400) * 4)), \
+                    files.FOPEN | rng.choice((files.FDEV, files.FDEV, 0, files.FPIPE))
+            else:
+                handle, flags = M32 if i < 3 or rng.random() < 0.9 else 0, 0
+            block[e:e + 4] = handle.to_bytes(4, "little")
+            block[e + files.IOINFO_OSFILE] = flags
+            block[e + files.IOINFO_PIPECH] = 10
+            block[e + files.IOINFO_PIPECH + 1:e + files.IOINFO_LOCKINIT + 4] = bytes(files.IOINFO_LOCKINIT + 3
+                                                                                     - files.IOINFO_PIPECH)
+        a = lay.place(len(block), 0)
+        st.write(a, block)
+        return a
+    if k.base == "count-out":
+        # The count of the characters a format wrote or read so far, which
+        # its caller keeps (_output's and _input's locals): from 0 up, or -1
+        # once a write failed.
+        a = lay.place(4, 0)
+        st.write(a, (rng.choice((0, 0, 1, 5, 40, 0x1FF)) if rng.random() < 0.9 else M32).to_bytes(4, "little"))
+        return a
     if k.base in ("pointer", "pointer-or-null"):
         # Random bytes, with dwords of 0 and -1 now and then, which the C
         # runtime takes for none (a handle).
@@ -4946,15 +5175,22 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         block = lay.place(size * ID_SLOTS, 0)
         words = []
         for i in range(ID_SLOTS):
-            data = objects.random_object(rng, objects.Struct("object", size, {}))
+            # The fields the code reads; the others are the fill, which the
+            # fill check finds read.
+            data = Sparse(size)
             if vtable:
                 data[0:4] = vtable.to_bytes(4, "little")
             data[ID_LIST_ITEM + 4:ID_LIST_ITEM + 8] = i.to_bytes(4, "little")
             if owner:
                 data[owner[0]:owner[0] + owner[1]] = rng.randrange(32).to_bytes(owner[1], "little")
             st.write(block + size * i, data)
+            # Each object a placement of its own in the block, for the range
+            # check, which reads no field past it (ranges.check).
+            lay.used.append((block + size * i, block + size * (i + 1)))
+            # A free slot links to the next free one, -1 at the last
+            # (id_list.h), a slot in use has -1 there.
             item = 0 if rng.random() < 0.2 else block + size * i + ID_LIST_ITEM
-            words += [M32 if item else rng.getrandbits(32), item]
+            words += [M32 if item else rng.choice((M32, rng.randrange(ID_SLOTS))), item]
         a = lay.place(4 * len(words), 0)
         st.write(a, b"".join(w.to_bytes(4, "little") for w in words))
         return a
@@ -5079,6 +5315,49 @@ def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: in
     return out
 
 
+# The globals whose overrides.toml values are of games that the real games'
+# sessions (single-player games of today's saves) do not play: older saves'
+# and scenarios' formats, which the readers take (docs/re/saves.md,
+# docs/re/bic.md), and network games' states and queues
+# (docs/re/multiplayer.md): an edge case the game reaches.
+REACHED_INPUTS = {
+    "g:multiplayer_state": "a network game's state (docs/re/multiplayer.md)",
+    "g:mp_object+0x3a268": "a network game's queue of messages (docs/re/multiplayer.md)",
+    "g:mp_object+0x6a268": "a network game's queue of moves (docs/re/multiplayer.md)",
+    "g:language": "a localized install's language (the cities' \"New\" in its tongue, unit_move.py's NEW_LABELS)",
+    "g:game+0x28": "the debug mode's bits (game.h's debug_bits; city_founding.cpp, combat_units.cpp)",
+    "g:save_major": "an older save's format, which the load reads (docs/re/saves.md)",
+    "g:save_minor": "an older save's format, which the load reads (docs/re/saves.md)",
+    "g:scenario_old_format": "a scenario of an older format (PTW's, the original's), which the BIC reader takes "
+                             "(docs/re/bic.md)",
+}
+
+
+# The kinds of which some values are of games that the real games'
+# sessions do not play, an edge case the game reaches, by which values and
+# why: a stealth attack's target, which the attack passes the battle; a
+# city that the barbarians (player 0) capture; a network game's city id,
+# the host's, that a founding passes.
+REACHED_KINDS = {
+    "battle-rival": (lambda v: v != 0, "a stealth attack's target (civ3/game/unit_move.cpp, "
+                                       "unit_choose_stealth_target)"),
+    "capture-player": (lambda v: v == 0, "a city that the barbarians capture (player 0)"),
+    "found-name": (lambda v: v == 0, "a city made without a name, which the game names (civ3/game/player_end.cpp, "
+                                     "civ3/game/unit_finds.cpp: create_city's null name)"),
+    "found-id": (lambda v: v != M32, "a network game's city id, the host's (civ3/game/city_founding.cpp, "
+                                     "found_city)"),
+}
+
+
+# One function's arguments of which some values are of games that the
+# real games' sessions do not play, by the function and the input: which
+# values, and the caller that passes them.
+REACHED_ARGS = {
+    ("airfield_remove", "s0"): (lambda v: v & 0xFF == 0, "a player's elimination removes its airfields with 0 "
+                                                         "(player_check_elimination, Steam 0x00574fec)"),
+}
+
+
 def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = False, recorded: bool = False,
               guests: dict[str, Snippet] | None = None, process: frozenset[str] = frozenset(),
               places: dict[str, int] | None = None, heap_size: int = HEAP_SIZE, then=None,
@@ -5132,6 +5411,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                          * (CAT_COUNT_EDGES if "cat-count" in bases else 1))
 
     check_ranges = bool(name) and value_ranges.mode() != "off"
+    negative = {k.base for where, (_, k) in zip(inputs, args)
+                if where and any(v < 0 for v in value_ranges.recorded_outside(release, name, where, ()))}
 
     def f(rng: random.Random, st, index: int):
         edge = index < enumerated
@@ -5140,10 +5421,16 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         lay = Layout(rng, compact="files" in process, wide=wide)
         # What one kind tells those after it, and the release, whose
         # layouts a few kinds follow.
-        ctx: dict[str, object] = {"release": release}
+        # And the kinds of the inputs that real games pass negative values
+        # (-1 for none) to this function (ranges.recorded_outside).
+        ctx: dict[str, object] = {"release": release, "negative-kinds": negative}
         # No script's lines for the text reader's stub, unless a kind sets
         # them.
         st.write(TEXT_LINES, bytes(4))
+        st.write(UNITS_COUNTED, bytes(4))
+        # Nor the text buffer's mark (ui.TEXT_BUFFER_MARK), unless a kind
+        # sets it: its stub reads it.
+        st.write(ui.TEXT_BUFFER_MARK, bytes(4))
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
         heap = lay.place(heap_size, 0) if thread else 0
@@ -5258,12 +5545,18 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     b = 0 if e == 1 else first[0]
                 vals[j] = rng.getrandbits(24) << 8 | b
             elif k.base == "bool":
-                # Now and then with the high bytes set, which the code ignores.
+                # Now and then with the high bytes set, which the code
+                # ignores, where real games' callers leave them so (the
+                # record's values past 1), one they pass with that low byte.
                 v = apart & 1 if edge else rng.randrange(2)
                 apart >>= 1
-                vals[j] = v | (rng.getrandbits(24) << 8 if rng.random() < 0.25 else 0)
+                high = [h & M32 for h in value_ranges.recorded_outside(
+                    release, name, inputs[j] if j < len(inputs) else None, (0, 1)) if h & 0xFF == v]
+                vals[j] = rng.choice(high) if high and rng.random() < 0.25 else v
             elif k.base == "one-of":
-                vals[j] = one_of(rng, k, apart % len(k.values) if edge else None)
+                other = value_ranges.recorded_outside(release, name, inputs[j] if j < len(inputs) else None,
+                                                      k.values)
+                vals[j] = one_of(rng, k, apart % len(k.values) if edge else None, other)
                 apart //= len(k.values)
             elif k.base == "world-player":
                 vals[j] = lay.place(objects.PLAYER.size, 0)
@@ -5300,12 +5593,16 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                                                      rng.randrange(2 * n + 9), n + rng.randrange(17, 201)][e])
                 if k.reads and first_slot and first_slot[1] and n + 1 < vals[j] != M32:
                     # The buffer the string is in has that many bytes: the
-                    # game's code reads no further than its buffer.
+                    # game's code reads no further than its buffer, whose
+                    # bytes past the terminator hold what it held before (an
+                    # earlier text's).
                     a = lay.place(vals[j], vals[first_slot[0]] % 4)
-                    st.write(a, first + b"\0")
+                    st.write(a, first + b"\0" + bytes(text(rng, vals[j] - len(first) - 1)))
                     vals[first_slot[0]] = a
             elif k.base == "table":
                 vals[j] = [dword(rng, st, lay, k.entry, guests, rng.random() < 0.5) for _ in range(k.n)]
+            elif k.base == "mbctype":
+                vals[j] = mbctype(rng)
             elif k.base == "function-table":
                 n = FUNCTION_TABLE_EDGES[index % EDGES[k.base]] if edge else rng.randrange(12)
                 vals[j] = function_table(rng, lay, st, guests, n)
@@ -5346,9 +5643,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 st.write(vals[j], data)
             for j2, (_, k2) in enumerate(args):
                 if k2.base in ("map-x", "map-y"):
-                    vals[j2] = coordinate(rng, width if k2.base == "map-x" else height, picks[j2])
+                    vals[j2] = coordinate(rng, width if k2.base == "map-x" else height, picks[j2], k2.n)
                 elif k2.base == "tile-index":
-                    vals[j2] = tile_index(rng, tiles, picks[j2])
+                    vals[j2] = tile_index(rng, tiles, picks[j2], k2.n)
         for j, (_, k) in enumerate(args):
             if k.base not in ("arena", "arena-or-null"):
                 continue
@@ -5472,6 +5769,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in enumerate(args):
             if k.base in tile_rules.KINDS:
                 vals[j] = tile_rules.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+            if k.base in dates.KINDS:
+                vals[j] = dates.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
         # And of the commands'.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_commands.FIRST):
             if k.base in unit_commands.KINDS:
@@ -5735,6 +6034,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 block = Sparse(PTD_SIZE)
                 state = INT32_EDGES[e - 1] if edge else rng.getrandbits(32)
                 block[HOLDRAND:HOLDRAND + 4] = state.to_bytes(4, "little")
+                # Its errno and _doserrno (0x8, 0xc): the C runtime's block
+                # starts zeroed (_calloc_crt), then holds the last failure's
+                # (ENOENT and ERROR_FILE_NOT_FOUND, EACCES and
+                # ERROR_ACCESS_DENIED); by the state's index, as no random
+                # number may be drawn here.
+                block[8:0x10] = ((0, 0), (2, 2), (13, 5))[index % 3][0].to_bytes(4, "little") + \
+                    ((0, 0), (2, 2), (13, 5))[index % 3][1].to_bytes(4, "little")
                 for off, v in fields.items():
                     block[off:off + 4] = v.to_bytes(4, "little")
                 st.write(ptd, block)
@@ -5765,7 +6071,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             st.write(queue, b"".join(r.to_bytes(4, "little") for r in results))
             for a, v in ((LOG_COUNT, 0), (LOG_HASH, FNV_BASIS), (LOG_PTR, log), (LOG_END, log + LOG_SIZE),
                          (RESULTS, queue), (RESULTS_START, queue), (RESULTS_END, queue + RESULTS_SIZE),
-                         (POPUP_ANCHOR, 0), (SLOT_POPUP_CHOICES, 0), (POPUP_CHOICES_LIST, 0)):
+                         (POPUP_ANCHOR, 0), (SLOT_POPUP_CHOICES, 0), (POPUP_CHOICES_LIST, 0),
+                         (MENU_TEXT_HASH, FNV_BASIS)):
                 st.write(a, v.to_bytes(4, "little"))
         if "startup" in process and startup_edge is not None:
             st.write(ALLOC_LEFT, STARTUP_ALLOCS[index // len(STARTUP_HANDLES)].to_bytes(4, "little"))
@@ -5795,12 +6102,92 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 st.write(slot, a.to_bytes(4, "little"))
         if then:
             then(rng, lay, st, index, world)
+        search_folders(st, places)
+        game_random(st, places)
+        # The game's version (version_text, 0x20 bytes), which its start
+        # reads from Text\version.txt: a text where nothing else set it.
+        if places and "version_text" in places and \
+                not any(a <= places["version_text"] < a + len(d) for a, d in st.writes):
+            st.write(places["version_text"], b"1.22 F".ljust(0x20, b"\0"))
+        # The address a network game is joined at (mp_join_address, 0x104
+        # bytes), which the join's dialog writes and a joining start copies:
+        # an address where nothing else set it, by the state's index (no
+        # random number drawn, which would move every test's states).
+        if places and "mp_join_address" in places and \
+                not any(a <= places["mp_join_address"] < a + len(d) for a, d in st.writes):
+            address = (b"", b"192.168.1.20", b"civ3.example.net")[index % 3]
+            st.write(places["mp_join_address"], address.ljust(0x104, b"\0"))
+        if ctx.get("pcx-reads-hold"):
+            st.write(PCX_HOLD, PCX_HOLD_MAGIC.to_bytes(4, "little"))
+        # No text buffer's mark where no kind set one (ui.TEXT_BUFFER_MARK):
+        # text_buffer_check_ptr's stub then takes labels as they are.
+        if not any(a <= ui.TEXT_BUFFER_MARK < a + len(d) for a, d in st.writes):
+            st.write(ui.TEXT_BUFFER_MARK, bytes(4))
         invariants.settle(st, places)
         invariants.check(st, places, lay.used)
         if check_ranges:
-            st.ranges = value_ranges.check(st, release, name, list(inputs), args, vals, own, edge)
+            for where in inputs:
+                if where in REACHED_INPUTS:
+                    value_ranges.reached(st, where, REACHED_INPUTS[where])
+            for where, (_, k), v in zip(inputs, args, vals):
+                if where and k.base in REACHED_KINDS and isinstance(v, int) and REACHED_KINDS[k.base][0](v):
+                    value_ranges.reached(st, where, REACHED_KINDS[k.base][1])
+                if (name, where) in REACHED_ARGS and isinstance(v, int) and REACHED_ARGS[(name, where)][0](v):
+                    value_ranges.reached(st, where, REACHED_ARGS[(name, where)][1])
+            st.ranges = value_ranges.check(st, release, name, list(inputs), args, vals, own, edge, lay.used)
 
     return f, enumerated
+
+
+# The search path's folders as the game sets them at its start, where a
+# state leaves them unwritten: no scenario's folder, the expansion's folder,
+# which is the working directory the game runs in (so its paths are as
+# relative ones: empty), and the original game's, the one above it, each
+# ending in its separator where it has one, as the search appends a name to
+# it (civ3/engine/files.cpp, search_path_find), in buffers of 0x100 bytes of
+# the loader's zeros that a copy wrote into.
+SEARCH_FOLDERS = (("search_path_folder", b""), ("search_path_base", b""), ("search_path_last", b"..\\"))
+
+
+def mbctype(rng: random.Random) -> list[int]:
+    """The C runtime's _mbctype table (257 bytes, padded to dwords) as
+    _setmbcp leaves it for a code page: a single-byte one's (1252: its
+    letters' cases, _SBUP 0x10 and _SBLOW 0x20) or a double-byte one's (932:
+    its lead bytes, _M1 4, and trail bytes, _M2 8, besides ASCII's cases)."""
+    t = bytearray(0x104)
+    for c in range(256):
+        f = 0x10 if 0x41 <= c <= 0x5A else 0x20 if 0x61 <= c <= 0x7A else 0
+        t[c + 1] = f
+    if rng.random() < 0.7:
+        for c in range(0xC0, 0x100):
+            if c not in (0xD7, 0xF7):
+                t[c + 1] |= 0x10 if c < 0xDF else 0x20
+    else:
+        for c in range(256):
+            if 0x81 <= c <= 0x9F or 0xE0 <= c <= 0xFC:
+                t[c + 1] |= 4
+            if 0x40 <= c <= 0x7E or 0x80 <= c <= 0xFC:
+                t[c + 1] |= 8
+    return [int.from_bytes(t[k:k + 4], "little") for k in range(0, len(t), 4)]
+
+
+def game_random(st, places: dict[str, int] | None):
+    """The game's random number generator's state (game.h, random at
+    0x5c), which every game has, any of its LCG's: where a state leaves it
+    unwritten, from the state's seed, so that the draws after it stay."""
+    if places and "game" in places:
+        at = places["game"] + GAME_RANDOM
+        if not any(a <= at < a + len(d) for a, d in st.writes):
+            st.write(at, (st.seed * 0x9E3779B97F4A7C15 >> 32 & M32).to_bytes(4, "little"))
+
+
+def search_folders(st, places: dict[str, int] | None):
+    if not places:
+        return
+    written = {a for a, _ in st.writes}
+    for name, folder in SEARCH_FOLDERS:
+        if name in places and places[name] not in written:
+            st.write(places[name], folder.ljust(0x100, b"\0"))
 
 
 def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base: str, edge: int | None) -> int:
@@ -5847,6 +6234,11 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
         edge = edge if edge is not None else rng.choices(range(2), (3, 1))[0]
     if base == "write-stream":
         return files.write_stream(rng, lay, st, w, roomy=lay.wide_end is not None)
+    if base == "input-stream":
+        # A stream that the input functions read (_input's, _inc's): one
+        # reading, or one not in use, which their first read sets up.
+        pool = w.read_streams + w.idle_streams or w.streams
+        return rng.choice(pool) if pool else w.iob + rng.randrange(files.IOB_ENTRIES) * files.FILE_STRUCT
     if base == "stream-or-null":
         if edge == 4 or edge is None and rng.random() < 0.15:
             return 0
@@ -5863,7 +6255,9 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
             return rng.choice(w.open_fhs)
         if e == 1 and w.closed_fhs:
             return rng.choice(w.closed_fhs)
-        return [M32, w.nhandle, 0x7FFFFFFF][e - 2] if 2 <= e <= 4 else rng.randrange(w.nhandle)
+        # Else -1, a stream's _file where it is not open, or a handle of
+        # the table that is neither (the game's handles are its streams').
+        return M32 if 2 <= e <= 4 else rng.randrange(w.nhandle)
     elif base == "stream":
         e = edge if edge is not None and edge < 4 else rng.choices(range(4), (14, 3, 2, 1))[0]
         pools = [w.streams, w.idle_streams, [s for s in w.streams + w.idle_streams if s in w.std_streams],
@@ -5907,16 +6301,26 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
         b = Sparse(files.NEW_GAME_SIZE)
         for at, n in files.NEW_GAME_TEXTS:
             short = files.text_bytes(rng, rng.randrange(1, 8)).replace(b"\0", b".")[:n - 1]
-            s = [short, b"n" * n, b" a, b ", b""][e]
+            # The longest the set-up's text fields take, with their NUL.
+            s = [short, b"n" * (n - 1), b" a, b ", b""][e]
             b[at:at + len(s)] = s
             if len(s) < n:
                 b[at + len(s)] = 0
+        # Its numbers (game.h, NewGameLayout), each key's that the writing
+        # saves: the defaults or others the set-up's screens choose.
+        for at, choices in files.NEW_GAME_NUMBERS:
+            b[at:at + 4] = (rng.choice(choices) & M32).to_bytes(4, "little")
+        for at in (0x10, 0x1E4):
+            for k in range(31):
+                b[at + 4 * k:at + 4 * k + 4] = (rng.choice((-1, -1, rng.randrange(1, 32))) & M32).to_bytes(4, "little")
         return b
     elif base in ("prefs-text", "prefs-line"):
         if base == "prefs-line" and w.prefs_text and (edge == 0 or edge is None and rng.random() < 0.8):
             return w.prefs_text
-        a = lay.place(0x100, rng.randrange(4))
-        st.write(a, files.text_bytes(rng, 0xff) + b"\0")
+        # A block of the heap, as the game's is, with its header's size
+        # before it (which a trim of an empty value reads the last byte of).
+        a = lay.place(0x104, rng.randrange(4)) + 4
+        st.write(a - 4, (0x111).to_bytes(4, "little") + files.text_bytes(rng, 0xff) + b"\0")
         if base == "prefs-text":
             w.prefs_text = a
         return a
@@ -6050,6 +6454,12 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
     st.write(io, files.text_bytes(rng, SEQ_IO + 0x400))
     weights = [SEQUENCE_WEIGHTS.get(f, 1) for f in names]
     opened: list[int] = []  # the operations that are fopen's
+    # Whether each stream (by its fopen's operation) last wrote or read
+    # through its buffer: C wants an fflush or a seek between a write and a
+    # read, and a seek between a read and a write (the game's files are
+    # read or written, never both without one), without which the buffer's
+    # bytes past what it held are read.
+    last: dict[int, str] = {}
     ops = bytearray()
     for i in range(n):
         f = names.index("fopen") if "fopen" in names and (i < 2 or not opened and rng.random() < 0.5) else \
@@ -6065,6 +6475,27 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
             elif k.base == "stream":
                 v = TAG_RESULT | rng.choice(opened) if opened and rng.random() < 0.85 else \
                     world_value(rng, lay, st, w, "stream", None)
+                # A read of one of the world's streams, one that reads (its
+                # streams that last wrote ask for a seek first, as above).
+                if STREAM_IO.get(names[f]) == "r" and v & ~0xFF & M32 != TAG_RESULT and w.read_streams and \
+                        v in w.streams and v not in w.read_streams:
+                    v = rng.choice(w.read_streams)
+                if v & ~0xFF & M32 == TAG_RESULT:
+                    use, was = STREAM_IO.get(names[f], "-"), last.get(v & 0xFF)
+                    if use in ("r", "w") and was not in (None, use) and "rewind" in names:
+                        # The seek C asks for between them, in its place
+                        # (the stream is each such call's last argument).
+                        f, vals = names.index("rewind"), []
+                        use = None
+                    if use != "-":
+                        last[v & 0xFF] = use
+            elif k.base == "stream-or-null" and names[f] == "fflush":
+                v = TAG_RESULT | rng.choice(opened) if opened and rng.random() < 0.85 else \
+                    world_value(rng, lay, st, w, k.base, None)
+                if v & ~0xFF & M32 == TAG_RESULT:
+                    last[v & 0xFF] = None
+                elif v == 0:
+                    last.clear()
             elif k.base == "fh":
                 v = TAG_FILE | rng.choice(opened) if opened and rng.random() < 0.7 else \
                     world_value(rng, lay, st, w, "fh", None)
@@ -6076,11 +6507,24 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
                 v = numeric(rng, k)
                 if k.base in ("io-size", "io-elements") and rng.random() < 0.7:
                     v = rng.choice((1, 2, 4, 0x10)) if k.base == "io-size" else rng.randrange(0x40)
-                if v & 0xFFFFFE00 in (TAG_RESULT, TAG_FILE):
+                if v & 0xFFFFFF00 in (TAG_RESULT, TAG_FILE):
                     v = 0
             vals.append(v & M32)
+        # No more bytes than the buffer has (SEQ_IO past its place), as the
+        # game's callers pass their buffers' sizes.
+        kinds = [parse_kind(x).base for x in SEQUENCE[names[f]]][:len(vals)]
+        if "io-count" in kinds and vals[kinds.index("io-count")] > SEQ_IO:
+            vals[kinds.index("io-count")] = rng.randrange(SEQ_IO + 1)
+        if "io-size" in kinds and "io-elements" in kinds:
+            size, count = kinds.index("io-size"), kinds.index("io-elements")
+            if vals[size] * vals[count] > SEQ_IO:
+                vals[count] = SEQ_IO // vals[size]
         if names[f] == "fopen":
             opened.append(i)
+        # A closed stream is no more used (its FILE may be the next fopen's).
+        if names[f] == "fclose" and vals and vals[0] & ~0xFF == TAG_RESULT and vals[0] & 0xFF in opened:
+            opened.remove(vals[0] & 0xFF)
+            last.pop(vals[0] & 0xFF, None)
         vals += [rng.getrandbits(32) for _ in range(SEQ_ARGS - len(vals))]
         ops += b"".join(v.to_bytes(4, "little") for v in [f] + vals)
     at = lay.place(len(ops), 0)
@@ -6088,6 +6532,11 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
     slots = lay.place(4 * SEQ_MAX, 0)
     for a, v in ((SEQ_OPS, at), (SEQ_COUNT, n), (SEQ_SLOTS, slots)):
         st.write(a, v.to_bytes(4, "little"))
+
+
+# How a stream's call uses its buffer: reads, writes, or neither (a seek or
+# an fflush, after which either may follow).
+STREAM_IO = {"fread": "r", "fgets": "r", "fwrite": "w", "fseek": None, "rewind": None}
 
 
 def signed(v: int) -> int:
@@ -6101,9 +6550,11 @@ def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[S
     if edge is not None:
         width, height, flags = MAP_EDGES[edge]
     else:
-        width = rng.randrange(1, 33) * 2 if rng.random() < 0.8 else rng.randrange(1, 41) * 2
-        height = rng.randrange(1, 41) if rng.random() < 0.85 else rng.randrange(1, 4)
-        flags = rng.randrange(8) if rng.random() < 0.8 else rng.getrandbits(32)
+        width = map_generation.map_side(rng, 64 if rng.random() < 0.8 else 80)
+        height = map_generation.map_side(rng, 40 if rng.random() < 0.85 else 16)
+        # The wrap flags' bits (map.h): the world setup's two and the
+        # constructor's bit 2.
+        flags = rng.randrange(8)
     count = (width >> 1) * height
     data = Sparse(MAP_SIZE)
     # Whose words are the driver's fill.
@@ -6137,12 +6588,21 @@ def id_list_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int
     return a
 
 
+# The game's victory conditions (game.h's unknown_340, the GAME section's
+# from cities to eliminate on, docs/re/bic.md): the stock rules' values.
+GAME_VICTORY_CONDITIONS, VICTORY_CONDITIONS = 0x340, (1, 20000, 100000, 66, 66, 10, 10, 5, 100, 25, 1000)
+
+
 def game_object(rng: random.Random, lay: Layout, st) -> int:
     """A game object (game): random bytes, but for its arrays of GAME_ARRAY
-    random dwords each."""
+    random dwords each and its victory conditions, the stock rules' or now
+    and then others of the real games'."""
     data = Sparse(GAME_SIZE)
     for off in GAME_ARRAYS:
         data[off:off + 4] = lay.place(4 * GAME_ARRAY, 0).to_bytes(4, "little")
+    for i, v in enumerate(VICTORY_CONDITIONS):
+        data.pack_into("<i", GAME_VICTORY_CONDITIONS + 4 * i,
+                       v if rng.random() < 0.8 else rng.choice((0, 1, 5, 10, 25, 100, 1000)))
     a = lay.place(GAME_SIZE, 0)
     st.write(a, data)
     return a
@@ -6157,6 +6617,11 @@ def history_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int
     turns = [lay.place(HISTORY_TURN_SIZE, 0) for _ in range(n)]
     for i, t in enumerate(turns):
         st.write(t + 4, (turns[i + 1] if i + 1 < n else 0).to_bytes(4, "little"))
+    # Its count of turns and the players they have counted, which a turn's
+    # addition adds to, and its top cities, which their ranking sets.
+    data[0x1C:0x20] = (n + rng.choice((0, 0, 5, 100))).to_bytes(4, "little")
+    data[0x20:0x24] = (rng.getrandbits(8) << 1 if n else 0).to_bytes(4, "little")
+    data[0x2C:0x40] = b"".join(rng.choice((-1, 0, 1, 2)).to_bytes(4, "little", signed=True) for _ in range(5))
     data[0x24:0x28] = (turns[0] if turns else 0).to_bytes(4, "little")
     data[0x28:0x2c] = (turns[-1] if turns else 0).to_bytes(4, "little")
     a = lay.place(HISTORY_SIZE, 0)
@@ -6195,14 +6660,17 @@ def trade_city_object(rng: random.Random, lay: Layout, st) -> int:
 def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: Kind,
                      guests: dict[str, Snippet]) -> tuple[Sparse, int, int, int]:
     """A map whose tiles' vtable holds the callbacks of `k` (map-tiles), as
-    map_object's: MAP_TILES_EDGES[edge] tiles, or a few, each one of a pool
+    map_object's: of MAP_TILES_EDGES[edge]'s size or a small one, with as
+    many tiles as its size gives, each one of a pool
     of world.method_tile's, and random bytes but for its tile count and
-    tiles, its landmasses' count: none, a few or negative, by
+    tiles, its landmasses' count: none or a few, by
     unknown_230, or where that is 0 by unknown_228 - unknown_224 + 1, and
     its landmasses (MAP_CONTINENTS_MAX of random bytes); its own vtable has
     map_record at 0x8c, and its resources' counts are MAP_RESOURCES random
     ints or now and then null."""
-    count = MAP_TILES_EDGES[edge] if edge is not None else rng.randrange(9)
+    width, height = MAP_TILES_EDGES[edge] if edge is not None else \
+        (map_generation.map_side(rng, 20), map_generation.map_side(rng, 20))
+    count = (width >> 1) * height
     table = vtable_words(rng, k, guests)
     vtable = lay.place(4 * len(table), 0)
     st.write(vtable, b"".join(w.to_bytes(4, "little") for w in table))
@@ -6215,14 +6683,26 @@ def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: K
     tiles = lay.place(4 * max(count, 1), 0)
     st.write(tiles, b"".join(rng.choice(pool).to_bytes(4, "little") for _ in range(max(count, 1))))
     data = Sparse(MAP_TILES_SIZE)
+    # Its other fields: those of WMAP, which its writer writes, a real
+    # scenario's (real_biq) but for the size, the others 0.
+    data[:MAP_TILES_SIZE] = bytes(MAP_TILES_SIZE)
+    wmap = real_biq.file_records("WMAP")
+    if wmap:
+        body = rng.choice(wmap)
+        n = int.from_bytes(body[:4], "little")
+        fields = body[4 + 4 * n:]
+        if n < 0x100 and len(fields) >= 0xA4:
+            data[0x150:0x154] = fields[:4]
+            data[0x158:0x168] = fields[8:0x18]
+            data[0x16C:0x1F4] = fields[0x1C:0xA4]
     data[MAP_TILE_COUNT:MAP_TILE_COUNT + 2] = count.to_bytes(2, "little")
     data[MAP_TILES:MAP_TILES + 4] = tiles.to_bytes(4, "little")
-    # Its width and height random, which a test's coordinates are around.
-    width, height = signed(rng.getrandbits(32)), signed(rng.getrandbits(32))
     data[MAP_WIDTH:MAP_WIDTH + 4] = (width & M32).to_bytes(4, "little")
     data[MAP_HEIGHT:MAP_HEIGHT + 4] = (height & M32).to_bytes(4, "little")
-    low = rng.choice((0, 0, 1, 5, 0x7FFFFFFF))
-    high = low + rng.choice((-2, -1, 0, 1, 2, 3))
+    # The landmasses' range as the game's maps have it, from 0 or none
+    # (-1), and no more than the map's landmasses below.
+    low = 0
+    high = rng.randrange(-1, MAP_CONTINENTS_MAX)
     landmasses = 0 if rng.random() < 0.6 else rng.choice((1, 2, 3))
     data[MAP_LANDMASS_LOW:MAP_LANDMASS_LOW + 4] = low.to_bytes(4, "little")
     data[MAP_LANDMASS_HIGH:MAP_LANDMASS_HIGH + 4] = (high & M32).to_bytes(4, "little")
@@ -6232,9 +6712,13 @@ def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: K
     slot = lay.place(4, 0)
     st.write(slot, guests["map_record"].entry.to_bytes(4, "little"))
     own = slot - 0x8C
-    # The resources' counts and the landmasses are the driver's fill.
+    # The resources' counts and the landmasses: any, as their writers write
+    # them.
     counts = 0 if rng.random() < 0.2 else lay.place(4 * MAP_RESOURCES, 0)
+    if counts:
+        st.write(counts, rng.randbytes(4 * MAP_RESOURCES))
     continents = lay.place(MAP_CONTINENT_SIZE * MAP_CONTINENTS_MAX, 0)
+    st.write(continents, rng.randbytes(MAP_CONTINENT_SIZE * MAP_CONTINENTS_MAX))
     for off, v in ((0, own), (MAP_RESOURCE_COUNTS, counts), (MAP_CONTINENTS, continents)):
         data[off:off + 4] = v.to_bytes(4, "little")
     return data, width, height, count
@@ -6252,7 +6736,7 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
     if edge is not None:
         width, height, flags = WORLD_MAP_EDGES[edge]
     else:
-        width, height, flags = rng.randrange(2, 13) * 2, rng.randrange(2, 13), rng.randrange(4)
+        width, height, flags = map_generation.map_side(rng), map_generation.map_side(rng), rng.randrange(4)
     count = (width >> 1) * height
     # The other slots are the driver's fill, which a call through faults.
     words: dict[int, int] = {}
@@ -6295,34 +6779,49 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
     for off, v, size in ((MAP_TILE_COUNT, count, 2), (MAP_TILES, tiles, 4), (MAP_HEIGHT, height, 4),
                          (MAP_WIDTH, width, 4), (MAP_WRAP, flags, 4)):
         data[off:off + size] = v.to_bytes(size, "little")
+    # Its seed, which the renderers vary the art by, in the real games'
+    # range: from the tiles' place, so that the other draws stay as they were.
+    data[MAP_SEED:MAP_SEED + 4] = (tiles * 0x9E3779B1 % 187637349).to_bytes(4, "little")
     # And its world size, a WSIZ index of the five (city_turn.py).
     data[MAP_WORLD_SIZE:MAP_WORLD_SIZE + 4] = rng.randrange(5).to_bytes(4, "little")
     return data, width, height, count
 
 
-def coordinate(rng: random.Random, size: int, edge: int | None) -> int:
-    """A coordinate on a map `size` tiles across (its width or height): one
-    of the edge cases around it, the edge'th in an edge state, or mostly
-    one on the map or just off it."""
-    edges = [v & M32 for v in (-1, 0, 1, size - 1, size, size + 1, 2 * size, -size, -size - 1, -(1 << 31),
-                               (1 << 31) - 1, size // 2)]
+def coordinate(rng: random.Random, size: int, edge: int | None, off: int = 0) -> int:
+    """A coordinate on a map `size` tiles across (its width or height): on
+    the map, as the game's callers pass them (the record of real games has
+    no other, ranges.py), its edges and middle among the edge cases; with
+    `off` 1 (map-x:off), of a function that the game also calls off the map
+    (a neighbour of an edge tile to wrap, a test of the bounds), one on the
+    map or a few tiles off it; with `off` 2 (map-x:none), of one whose
+    callers pass -1 for none, on the map or -1."""
+    on = [v for v in (0, 1, size - 1, size // 2) if 0 <= v < size] or [0]
+    if off == 2:
+        edges = on + [M32]
+        return edges[edge % len(edges)] if edge is not None else \
+            rng.randrange(max(size, 1)) if rng.random() < 0.85 else M32
+    if not off:
+        return on[edge % len(on)] if edge is not None else rng.randrange(max(size, 1))
+    edges = [v & M32 for v in (-1, 0, 1, size - 1, size, size + 1, size // 2, -2)]
     if edge is not None:
-        return edges[edge]
-    r = rng.random()
-    if r < 0.7 and -8 <= size < 0x10000:
-        return rng.randrange(-3, max(size, 0) + 3) & M32
-    return rng.choice(edges) if r < 0.85 else rng.getrandbits(32)
+        return edges[edge % len(edges)]
+    return rng.randrange(-3, max(size, 0) + 3) & M32 if rng.random() < 0.85 else rng.choice(edges)
 
 
-def tile_index(rng: random.Random, count: int, edge: int | None) -> int:
-    """An index of a map's tiles, around its tile count, as coordinate()."""
-    edges = [v & M32 for v in (-1, 0, 1, count - 1, count, count + 1, 0xFFFF, 0x10000, -(1 << 31), (1 << 31) - 1)]
+def tile_index(rng: random.Random, count: int, edge: int | None, off: int = 0) -> int:
+    """An index of a map's tiles, as coordinate(): one of them, with `off`
+    1 one of them or just past either end, with 2 one of them or -1."""
+    on = [v for v in (0, 1, count - 1, count // 2) if 0 <= v < count] or [0]
+    if off == 2:
+        edges = on + [M32]
+        return edges[edge % len(edges)] if edge is not None else \
+            rng.randrange(max(count, 1)) if rng.random() < 0.85 else M32
+    if not off:
+        return on[edge % len(on)] if edge is not None else rng.randrange(max(count, 1))
+    edges = [v & M32 for v in (-1, 0, 1, count - 1, count, count + 1)]
     if edge is not None:
-        return edges[edge]
-    r = rng.random()
-    if r < 0.7:
-        return rng.randrange(-2, count + 3) & M32
-    return rng.choice(edges) if r < 0.85 else rng.getrandbits(32)
+        return edges[edge % len(edges)]
+    return rng.randrange(-2, count + 3) & M32 if rng.random() < 0.85 else rng.choice(edges)
 
 
 def arena_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[int, int]:
@@ -6338,8 +6837,11 @@ def arena_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple
         flags = rng.randrange(0x100) & ~1 | (rng.random() < 0.2)
     data = Sparse(ARENA_SIZE)
     buffer = rng.getrandbits(32) if size else 0
-    for off, v, n in ((ARENA_FLAGS, flags, 1), (ARENA_BUFFER, buffer, 4), (ARENA_BYTES, size, 4),
-                      (ARENA_FREE, free & M32, 4)):
+    # Its next free byte, the buffer's after the bytes in use (0x00607970
+    # hands it out and moves it on).
+    used = buffer + (size - free) & M32
+    for off, v, n in ((ARENA_FLAGS, flags, 1), (ARENA_BUFFER, buffer, 4), (ARENA_NEXT, used, 4),
+                      (ARENA_BYTES, size & M32, 4), (ARENA_FREE, free & M32, 4)):
         data[off:off + n] = v.to_bytes(n, "little")
     a = lay.place(ARENA_SIZE, 0)
     st.write(a, data)
@@ -6425,7 +6927,9 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
     t = objects.TILE
     data = objects.random_object(rng, t)
     has_effect = edge == 1 if edge is not None else rng.random() < 0.5
-    t.set(data, "effect", rng.getrandbits(32) | 1 if has_effect else 0)
+    # An effect on it is an object of the tile effects' (map.h), which the
+    # record's read passes to their removal, a stub.
+    t.set(data, "effect", lay.place(0x20, 0) if has_effect else 0)
     fourcc = objects.TILE_FOURCC if rng.random() < 0.8 else rng.getrandbits(32)
     t.set(data, "io", fourcc, objects.DATAIO.offset("fourcc") // 4)
     vtable = lay.place(4 * len(words := vtable_words(rng, k, guests)), 0)
@@ -6464,11 +6968,13 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
     return obj + objects.TILE_IO, records
 
 
-def one_of(rng: random.Random, k: Kind, edge: int | None) -> int:
-    """A value of a one-of kind: its edge-th, or mostly one of them."""
+def one_of(rng: random.Random, k: Kind, edge: int | None, other: list[int] = ()) -> int:
+    """A value of a one-of kind: its edge-th, or mostly one of them, else
+    (one-of, not only-of) one of `other`, the values outside them that real
+    games pass (ranges.recorded_outside)."""
     if edge is not None:
         return k.values[edge]
-    return rng.choice(k.values) if k.n or rng.random() < 0.9 else rng.getrandbits(32)
+    return rng.choice(k.values) if k.n or not other or rng.random() < 0.9 else rng.choice(other) & M32
 
 
 def unit_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[str, Snippet], edge: int | None,
@@ -6580,6 +7086,96 @@ def import_calls(prog, ov, funcs: list[int]) -> dict[int, str]:
     return out
 
 
+class ImageData:
+    """The image's initialised data, as the game's memory holds it from its
+    start and as the copies see it (README.md, "Reachable states"): the raw
+    data of every section but code and resources, at its relocated place,
+    with each of its dwords that points into the image's data relocated as
+    the copies' references are (data_refs). Pointers to code stay the
+    game's, as the copies' immediates do. Every overrides state starts with
+    these bytes (harness.OPT_IMAGE), but where it writes others; the
+    uninitialised data after a section's raw data (.bss) is the generators'
+    and the fill's, which the game sets at run time. The image has no
+    relocations: a dword points into the data where its value is an address
+    of the data, which no number the game's data holds there is (the
+    sections' aligned dwords; MSVC aligns its pointers), but for text."""
+
+    def __init__(self, img, gnames: overrides_toml.Names | None = None):
+        def data(v: int) -> bool:
+            sec = img.section_of(v)
+            return sec is not None and not sec.executable
+
+        def printable(b: int) -> bool:
+            return 0x20 <= b < 0x7F
+
+        def textual(d: bytes) -> bool:
+            return len(d) == 4 and all(printable(b) or not b for b in d) and sum(map(printable, d)) >= 2
+
+        def text(raw: bytes, o: int, v: int) -> bool:
+            # A string's last three letters and its NUL ("ion\0" is
+            # 0x006e6f69) look like an address of the data: such a dword is
+            # text inside a string, or among other strings, or where it is
+            # no address MSVC gives the data it points to (all aligned).
+            return all(printable(b) for b in raw[o:o + 3]) and \
+                (o > 0 and printable(raw[o - 1]) or textual(raw[o - 4:o]) or textual(raw[o + 4:o + 8]) or v % 4)
+
+        self.spans: list[tuple[int, bytes]] = []  # (game address, bytes as relocated)
+        for sec in img.sections:
+            if sec.executable or sec.name == ".rsrc" or not sec.raw_size:
+                continue
+            raw = bytearray(img.read(sec.va, min(sec.raw_size, sec.vsize)))
+            orig = bytes(raw)
+            for o in range(0, len(raw) - 3, 4):
+                v = int.from_bytes(orig[o:o + 4], "little")
+                if data(v) and not text(orig, o, v):
+                    raw[o:o + 4] = game_place(v).to_bytes(4, "little")
+            self.spans.append((sec.va, bytes(raw)))
+        # The uninitialised globals that the game never writes hold the
+        # loader's zeros for good.
+        for name, upto in UNWRITTEN if gnames is not None else ():
+            a, end = gnames.globals[name], gnames.globals[upto]
+            if any(lo < end and a < lo + len(d) for lo, d in self.spans) or not a < end <= a + 0x10:
+                raise RuntimeError(f"UNWRITTEN's {name} up to {upto} is not a few bytes of the uninitialised data")
+            self.spans.append((a, bytes(end - a)))
+        self.img = img
+
+    def read(self, va: int, n: int) -> bytes:
+        """The game's bytes at [va, va + n) as the states start with them:
+        relocated where the data is initialised, the image's (zeros, for the
+        uninitialised data) elsewhere."""
+        out = bytearray(self.img.read(va, n))
+        for a, data in self.spans:
+            lo, hi = max(a, va), min(a + len(data), va + n)
+            if lo < hi:
+                out[lo - va:hi - va] = data[lo - a:hi - a]
+        return bytes(out)
+
+    def placed(self) -> list[tuple[int, bytes]]:
+        """The spans at their places in the tester (harness.Build.image)."""
+        return [(game_place(a), data) for a, data in self.spans]
+
+
+# Globals of the image's uninitialised data that the game's code never
+# writes, which keep the loader's zeros (ImageData): each from its start up
+# to the next global, with its evidence.
+UNWRITTEN = (
+    # The empty string: each of its 64 references (each release's) loads
+    # its address as a string to read: the source of strcpy (Steam
+    # 0x00669a90) and of the string setters, strlen's repne scasb, and the
+    # C runtime's CompareStringA and LCMapStringA arguments; none writes it.
+    # No instruction references the seven bytes after it, before
+    # advisor_words, which strcpy's dword reads load with it.
+    ("ansi_empty", "advisor_words"),
+)
+
+
+def image_data(game_dir: str) -> list[tuple[int, bytes]]:
+    """The image's initialised data at its places in the tester, which the
+    overrides suite's states start from (harness.Build.image)."""
+    _, img, _ = next(p for p in game_programs(game_dir) if p[0] == EXE)
+    return ImageData(img, game_names(game_release(game_dir), img)).placed()
+
+
 class Relocation:
     """Where the tester keeps the game's data: each address of the image at
     harness.game_place's, a fixed distance from the game's, so that every
@@ -6662,10 +7258,10 @@ def data_refs(img, i: ix.Instruction, constants: tuple[int, ...] = ()) -> tuple[
 
 
 def relocate(img, i: ix.Instruction, raw: bytes, relocated: Relocation,
-             constants: tuple[int, ...] = ()) -> tuple[bytes, dict[int, bytes]]:
+             constants: tuple[int, ...] = (), image: ImageData | None = None) -> tuple[bytes, dict[int, bytes]]:
     """function_info's relocation for the copies (data_refs): the bytes of
     `i` with its references relocated, and the game's initial values of the
-    globals it reads absolutely."""
+    globals it reads absolutely, as `image` holds them."""
     disps, imms = data_refs(img, i, constants)
     if not disps and not imms:
         return raw, {}
@@ -6674,7 +7270,7 @@ def relocate(img, i: ix.Instruction, raw: bytes, relocated: Relocation,
     if disps:
         d = disps[0]
         if i.memory_base == i.memory_index == ix.Register.NONE and img.contains(d):
-            init[relocated(d)] = img.read(d, max(ix.MemorySizeExt.size(i.memory_size), 4))
+            init[relocated(d)] = (image or img).read(d, max(ix.MemorySizeExt.size(i.memory_size), 4))
         i.memory_displacement = relocated(d)
     if imms:
         i.immediate32 = relocated(imms[0])
@@ -6737,7 +7333,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     and the text files under the paths of `corpus`, and keep their larger
     inputs under `data_dir`."""
     release = game_release(game_dir)
+    # The real scenarios' records, which the generators take as the base of
+    # theirs: read here, before the workers fork.
+    real_biq.load(game_dir)
     _, img, prog = next(p for p in game_programs(game_dir) if p[0] == EXE)
+    from . import front_end
+    front_end.pedia_text(game_dir, data_dir)
     ch = Checker(prog, EXE, {})
     if data_dir is not None:
         bombard.keep_zeros(os.path.join(data_dir, "bombard"))
@@ -6834,6 +7435,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     for n, a in gnames.globals.items():
         sizes_at[a] = max(sizes_at.get(a, 0), gnames.sizes.get(n, 4))
     relocated = Relocation(img)
+    image = ImageData(img, gnames)
     globals_at = {n: relocated(a) for n, a in gnames.globals.items()}
     # The hand-written functions' return addresses are the game's: the tests
     # compare them as the copies' (Test.keeps).
@@ -6878,7 +7480,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         copied = [f for f in closure if f not in stubbed]
         imports = import_calls(prog, ov, copied)
         infos = {f: sealed(prog.functions[f], function_info(img, prog.functions[f], ch,
-                                                             lambda *a, f=f: relocate(*a, relocated, constants(f)),
+                                                             lambda *a, f=f: relocate(*a, relocated, constants(f), image),
                                                              COPY_MAX, frame_lea=True, pointers=by_game_entry))
                  for f in copied}
         # A function that its callers only tail-jump to returns from them
@@ -7031,7 +7633,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                     data[o:o + 4] = relocated(v).to_bytes(4, "little")
                 init[where] = bytes(data)
             elif k.base == "image" and k.span is None:
-                init[where] = img.read(a, named_places[a])
+                init[where] = image.read(a, named_places[a])
             elif k.base == "image":
                 # The global points into the image's data, which the test
                 # copies to its relocated place, and points there.
@@ -7042,7 +7644,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                     raise RuntimeError(f"override {ov.name}: global {g} points to {v:08x}, which with "
                                        f"{k.text} is not data of the image")
                 init[where] = relocated(v).to_bytes(4, "little")
-                init[relocated(lo)] = img.read(lo, hi - lo)
+                init[relocated(lo)] = image.read(lo, hi - lo)
         stubbed = [f for f in closure if f in stubs]
         thread = bool(stubbed or imports)
         # The game's code runs after the start-up's _mtinitlocks, which has
@@ -7177,6 +7779,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     # the report.
     places = sorted([(a, gnames.sizes.get(n, 4), n) for n, a in globals_at.items()] +
                     [(a, 4, n) for a, n in TESTER_SLOTS.items()])
+    # Every state starts from the image's initialised data (ImageData).
+    for t in tests:
+        t.opts |= OPT_IMAGE
     return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release"), \
         places
 

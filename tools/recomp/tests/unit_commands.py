@@ -41,7 +41,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_queries, harness, unit_queries
+from . import city_queries, harness, ranges, unit_queries
 
 M32 = 0xFFFFFFFF
 
@@ -77,6 +77,10 @@ COMMANDS = ([1 << b for b in range(7)] +
             [0x30000000 | 1 << b for b in range(5)] +
             [0x40000000 | 1 << b for b in range(17)])
 COMMAND_EDGES = 6
+# A city's order: its record and its kind (city.h).
+CITY_ORDER = 0x4C
+# Why a unit type has telepads and their range (ranges.reached).
+TELEPADS = "a scenario's PRTO record's telepads, which its reader reads (docs/re/bic.md)"
 KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "command-x": 5, "command-y": 1, "command-target": 4,
          "command-carried": 4, "command-city": 3, "command-list": 3, "command-list-int": 3, "command-type": 2}
 FIRST = ("command-unit", "command-list")
@@ -95,9 +99,14 @@ def place(lay, st, data: bytes) -> int:
     return a
 
 
-def int_list(rng: random.Random, lay, st, at: int, ints: list[int]):
-    """An IntList at `at` holding `ints` in a vector of its own."""
-    first = place(lay, st, b"".join((v & M32).to_bytes(4, "little") for v in ints) or bytes(4))
+def int_list(rng: random.Random, lay, st, at: int, ints: list[int], why: str = ""):
+    """An IntList at `at` holding `ints` in a vector of its own; with `why`,
+    a list that real games never had but the game reaches so (its reason,
+    ranges.reached)."""
+    # An empty list's vector has no block (as the reset leaves it).
+    first = place(lay, st, b"".join((v & M32).to_bytes(4, "little") for v in ints)) if ints else 0
+    if why:
+        ranges.reached(st, at, why, 0x18)
     w32(st, at, 1)
     w32(st, at + LIST_COUNT, len(ints))
     w32(st, at + LIST_FIRST, first)
@@ -111,13 +120,19 @@ def types(rng: random.Random, lay, st, r: dict):
     for t in range(n):
         at = r["types"] + TYPE_SIZE * t
         pick = lambda: [rng.randrange(n) for _ in range(rng.choice((0, 0, 1, 2, 3)))]
-        int_list(rng, lay, st, at + TYPE_TELEPADS, pick())
+        # Its telepads and their range: real games' rules have none, but the
+        # PRTO record holds them, which a scenario's file gives (docs/re/bic.md).
+        telepads = pick()
+        int_list(rng, lay, st, at + TYPE_TELEPADS, telepads, TELEPADS if telepads else "")
         int_list(rng, lay, st, at + TYPE_STEALTH, pick())
         w32(st, at + TYPE_BASE, M32 if rng.random() < 0.7 else rng.randrange(n))
-        w32(st, at + TYPE_D8, rng.choice((0, 1, 2, 5, M32)))
+        d8 = rng.choice((0, 0, 1, 2, 5))
+        w32(st, at + TYPE_D8, d8)
+        if d8:
+            ranges.reached(st, at + TYPE_D8, TELEPADS)
         # The operational range: mostly small, else up to what the AI's walks
         # of the tiles in range end in.
-        w32(st, at + TYPE_RANGE, rng.choice((0, 0, 1, 3, 8, M32)) if rng.random() < 0.95 else rng.randrange(20))
+        w32(st, at + TYPE_RANGE, rng.choice((0, 0, 1, 3, 8)) if rng.random() < 0.95 else rng.randrange(20))
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
@@ -131,6 +146,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, city_turn.NEAREST_CITY, city)
     owner = q["owner"]
     m = ctx["world-map"]
+    # The cities' orders (city.h's order: its kind, 1 an improvement, 2 a
+    # unit, and the record), which a leader's hurry asks.
+    for a in cq["cities"]:
+        kind = rng.choice((1, 1, 2, 0))
+        st.write(a + CITY_ORDER, struct.pack("<ii", rng.randrange(max(cq["n"] if kind == 1 else cq["types"], 1)), kind))
 
     # The unit: its vtable's liking of a telepad a callback, its moves used
     # mostly none or few, its leader kind and captive's race.
@@ -144,8 +164,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for a in q["ids"]:
         w32(st, a + UNIT_VTABLE, vtable)
     w32(st, u + UNIT_MOVES, [0, 0, 1, rng.choice((0, 0, 1, 2, 3, 9, 30))][e])
-    w32(st, u + UNIT_KIND, rng.choice((0, 0, 1, 2, 3)) if rng.random() < 0.9 else rng.getrandbits(32))
-    st.write(u + UNIT_CAPTIVE_RACE, bytes([0xFF if rng.random() < 0.8 else rng.randrange(256)]))
+    # A great leader's kind (unit.h's bits, one of them: spawn_unit sets
+    # one), and a captive's race, a RACE index, or -1 for none.
+    w32(st, u + UNIT_KIND, rng.choice((0, 0, 1, 2)))
+    st.write(u + UNIT_CAPTIVE_RACE, bytes([0xFF if rng.random() < 0.8 else rng.randrange(32)]))
     # The units on its tile mostly its owner's, so that its telepads and
     # captives are there; those around it now and then of another player.
     for v in q["stack"]:
@@ -171,7 +193,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     items = []
     for _ in range(AIRBASES):
         obj = harness.Sparse(AIRBASE_SIZE)
-        obj[AIRBASE_AIRLIFTED] = 0 if rng.random() < 0.7 else rng.randrange(1, 256)
+        obj[AIRBASE_AIRLIFTED] = 0 if rng.random() < 0.7 else 1
         items.append(0 if rng.random() < 0.1 else place(lay, st, obj) + ITEM)
     w32(st, places["airbase_list"] + 4, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
     w32(st, places["airbase_list"] + 0x10, AIRBASES - 1 if rng.random() < 0.9 else rng.randrange(-1, AIRBASES))
@@ -182,8 +204,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         off = PLAYER_SIZE * k
         w32(st, places["players_city_count"] + off, rng.choice((0, 1, 2, 5, 9)))
         st.write(places["players_unknown_188"] + off, struct.pack("<h", rng.choice((0, 0, 1, 2, -1))))
-        gold = rng.choice((0, 10, 100, 1000, 0x7FFFFFFF)) if rng.random() < 0.95 else rng.getrandbits(31)
-        key = rng.getrandbits(16) - 0x8000
+        # Its treasury, as a key and the rest (player.h), small or a rich
+        # player's.
+        gold = rng.choice((0, 10, 100, 1000, 20000)) if rng.random() < 0.95 else rng.randrange(100000)
+        key = rng.randrange(-0x4000, 0x4000)
         w32(st, places["players_gold_key"] + off, key)
         w32(st, places["players_gold_rest"] + off, gold - key)
     # The players' governments and tables of the improvements they have
@@ -198,23 +222,32 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         st.write(places["players_hash"] + PLAYER_SIZE * k, data)
     # The game's flags, difficulty and human players, and the techs.
     game = places["game"]
-    w32(st, game + GAME_FLAGS, rng.choice((0, 0, 0x20000, 0x24000, rng.getrandbits(32))))
-    w32(st, game + GAME_DIFFICULTY, rng.randrange(7))
-    w32(st, game + GAME_HUMANS, rng.getrandbits(PLAYERS) if rng.random() < 0.9 else rng.getrandbits(32))
+    # The setup's rules (game.h, 19 bits), its difficulty, and the players
+    # played by a person, none of them the barbarians.
+    w32(st, game + GAME_FLAGS, rng.choice((0, 0, 0x20000, 0x24000, rng.getrandbits(19))))
+    w32(st, game + GAME_DIFFICULTY, rng.randrange(unit_queries.DIFFS))
+    w32(st, game + GAME_HUMANS, rng.getrandbits(PLAYERS) & ~1)
     w32(st, places["scenario_tech_count"], TECHS)
-    w32(st, game + GAME_KNOWN, place(lay, st, rng.randbytes(4 * (TECHS + 1))))
+    # Who knows each tech, a bit per player (game.h's per_tech_1), of the
+    # players in the game, and its last dword past them.
+    w32(st, game + GAME_KNOWN, place(lay, st, b"".join(rng.getrandbits(PLAYERS).to_bytes(4, "little")
+                                                         for _ in range(TECHS + 1))))
     # The techs' and the jobs' records as far as the code reads them (their
     # flags and techs), the rest other objects'.
     flags = [unit_queries.few(rng, (1, 7, 20), 0.3) for _ in range(TECHS)]
-    w32(st, places["scenario_techs"], unit_queries.place_strided(rng, lay, st, flags, TECH_SIZE) - TECH_FLAGS)
+    unit_queries.scenario_array(st, places, ctx, "techs",
+                                unit_queries.place_strided(rng, lay, st, flags, TECH_SIZE, TECH_FLAGS) - TECH_FLAGS, TECHS)
     job_techs = [M32 if rng.random() < 0.3 else rng.randrange(TECHS + 1) for _ in range(JOBS)]
-    w32(st, places["scenario_worker_jobs"],
-        unit_queries.place_strided(rng, lay, st, job_techs, JOB_SIZE) - JOB_TECH)
+    unit_queries.scenario_array(st, places, ctx, "worker_jobs",
+                                unit_queries.place_strided(rng, lay, st, job_techs, JOB_SIZE, JOB_TECH) - JOB_TECH, JOBS)
     # The rules.
-    w32(st, places["scenario_cities_per_army"], rng.choice((0, 1, 4, 4, M32)))
-    w32(st, places["scenario_upgrade_cost"], rng.choice((0, 1, 3, 3, M32)))
+    # The rules: cities per army (the reset clamps it to 1 at least) and the
+    # upgrade's cost per shield, as real games' rules have them, the army's
+    # unit, and the setup's flag of capturing any flag, a bool.
+    w32(st, places["scenario_cities_per_army"], rng.choice((1, 4, 4, 10)))
+    w32(st, places["scenario_upgrade_cost"], rng.choice((1, 2, 3, 3)))
     w32(st, places["scenario_build_army_unit"], rng.randrange(r["n"]))
-    st.write(places["game_setup_capture_any_flag"], bytes([0 if rng.random() < 0.8 else rng.randrange(1, 256)]))
+    st.write(places["game_setup_capture_any_flag"], bytes([0 if rng.random() < 0.8 else 1]))
     ctx["command"] = {"city": city}
     return u
 
@@ -246,7 +279,21 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "command":
         e = edge if edge is not None else rng.choices(range(COMMAND_EDGES), (1, 1, 1, 1, 1, 20))[0]
-        return [0, M32, 0x50000001, 0x10000003, 0x20020000, rng.choice(COMMANDS)][e] if rng.random() < 0.97 or \
+        # Mostly one of the unit's type's actions, as the game's commands
+        # are those its buttons and keys offer for the unit (the interface
+        # sets up its buttons by them), which its check then mostly allows.
+        own = []
+        q = ctx.get("query")
+        # (Of a world whose query knows its unit's type; another world's
+        # commands are any of them.)
+        if q and "type" in q and "unit-rules" in ctx:
+            from . import invariants
+            mem = invariants.Memory(st.writes)
+            at = ctx["unit-rules"]["types"] + TYPE_SIZE * q["type"] + TYPE_ACTIONS
+            words = [mem.read32(at + 4 * w) or 0 for w in range(5)]
+            own = [c for c in COMMANDS if words[c >> 28] & c & 0x0FFFFFFF]
+        pick = rng.choice(own) if own and rng.random() < 0.6 else rng.choice(COMMANDS)
+        return [0, M32, 0x50000001, 0x10000003, 0x20020000, pick][e] if rng.random() < 0.97 or \
             edge is not None else rng.getrandbits(32)
     if base == "command-list":
         n = [0, 1, 4][edge] if edge is not None else rng.choice((0, 1, 2, 3, 6))

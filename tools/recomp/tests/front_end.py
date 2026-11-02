@@ -54,6 +54,26 @@ RECORDS = {"pedia-techs": (0x74, 4, 0x24), "pedia-buildings": (0x110, 0x44, 0x64
            "pedia-units": (0x138, 8, 0x28), "pedia-jobs": (0x74, 4, 0x24), "pedia-terrains": (0xf0, 4, 0x2c),
            "pedia-governments": (0x1e8, 0x2c, 0x6c)}
 LEAD_SIZE = 0x6c
+# The install's Civilopedia.txt (Conquests\Text), which civilopedia_read's
+# states read where pedia_text found it: a link to it under the build's data
+# folder (whose path has no white space, for the driver) and its size, put
+# at BIG + PEDIA_AT by the driver; and its name in the file system.
+PEDIA: dict[str, tuple[str, int] | None] = {"texts": None}
+PEDIA_AT, PEDIA_TEXTS = 0x200000, b"c.txt"
+
+
+def pedia_text(game_dir: str, data_dir: str | None):
+    """Finds the install's Civilopedia.txt for the reading's states."""
+    import os
+    path = os.path.join(game_dir, "Conquests", "Text", "Civilopedia.txt")
+    if not data_dir or not os.path.isfile(path):
+        return
+    link = os.path.join(data_dir, "civilopedia.txt")
+    if not os.path.islink(link) or os.readlink(link) != os.path.abspath(path):
+        if os.path.lexists(link):
+            os.unlink(link)
+        os.symlink(os.path.abspath(path), link)
+    PEDIA["texts"] = (link, os.path.getsize(path))
 PEDIA_ROWS, PEDIA_KINDS = (0, 1, 2, 7), (0, 1, 6, 0xd, 0x10)
 KINDS = {"world-setup": 5, "player-setup": 5, "civilopedia": 5, "pedia-key": 5, "pedia-file": 5,
          "pedia-row": len(PEDIA_ROWS), "pedia-kind": len(PEDIA_KINDS), "setup-leaders": 2,
@@ -63,7 +83,7 @@ GUESTS = {"world-setup": (("thiscall0", None), ("thiscall1", None), ("thiscall2"
                           ("art_size", None)),
           "player-setup": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
                            ("art_size", None)),
-          "civilopedia": (("thiscall0", None), ("thiscall3", None), ("art_size", None)),
+          "civilopedia": (("thiscall0", None), ("thiscall2", None), ("thiscall3", None), ("art_size", None)),
           "title-art": (("art_size", None),),
           "main-loop": (("thiscall0", None), ("thiscall1", None), ("popup_text", None))}
 KEYS = (b"TECH_Bronze_Working", b"PRTO_Warrior", b"GCON_Cities", b"BLDG_Palace")
@@ -136,6 +156,9 @@ def player_setup(rng: random.Random, lay, st, guests) -> int:
     for at in (0xf20, 0xf24):
         data[at:at + 4] = d(rng.choice((0x66, 0x11, 0)))
     surfaces(rng, lay, st, guests, data, (0x778, 0x2b60))
+    # Its list of the scenario's civilizations and their count (0x6ca2c and
+    # 0x6ca30), which the art's load deletes and makes anew: none yet.
+    data[0x6CA2C:0x6CA34] = bytes(8)
     return place(lay, st, data)
 
 
@@ -147,6 +170,13 @@ def civilopedia(rng: random.Random, lay, st, guests, places) -> int:
         st.write(places[g], d(bar))
     data = Sparse(0x9200)
     data[0:4] = d(table(lay, st, {0x110: guests["window_run"], 0x124: guests["thiscall0"]}))
+    # Its arrows' sprites (back, next and up: 0x3480, 0x3504 and 0x3588, 0x2c
+    # bytes apart), whose sizes (0x18) its buttons are laid out by and a
+    # failed cut leaves as they were: none yet, or as the art cuts them.
+    for at, size in ((0x3480, (0x10, 0x18)), (0x3504, (0x10, 0x18)), (0x3588, (0x18, 0x10))):
+        for k in range(3):
+            w, h = size if rng.random() < 0.6 else (0, 0)
+            data[at + 0x2C * k + 0x18:at + 0x2C * k + 0x20] = d(w) + d(h)
     count = rng.choice((0, 1, 3, 5))
     entry_vtable = table(lay, st, {0x8: guests["thiscall0"], 0x14: guests["thiscall0"]})
     entries = Sparse(4 * (count + 1))
@@ -174,6 +204,11 @@ def civilopedia(rng: random.Random, lay, st, guests, places) -> int:
                  + d(rng.randrange(-1, 3)) + d(rng.randrange(3)))
     data[0x6628:0x662c] = d(steps[0])
     data[0x68e4] = rng.randrange(2)
+    # Its surface (0x662c), which its reading sets up and fills: its jgl
+    # surface, whose fill (slot 0x44) is a callback, as the first opening's
+    # set-up left it.
+    jgl = place(lay, st, d(table(lay, st, {0x44: guests["thiscall2"]})) + bytes(0x3C))
+    data[0x662C + 4:0x662C + 8] = d(jgl)
     # The files it read last: those pedia-file gives, which its reading
     # keeps.
     data[0x574:0x574 + 5] = b"none\0"
@@ -190,9 +225,10 @@ def records(rng: random.Random, lay, st, base: str) -> int:
     for k in range(n):
         name = rng.choice((b"Bronze Working", b"Warrior", b"x"))
         data[size * k + name_at:size * k + name_at + len(name) + 1] = name + b"\0"
-        if rng.random() < 0.7:
-            key = rng.choice(KEYS)
-            data[size * k + key_at:size * k + key_at + len(key) + 1] = key + b"\0"
+        # A key, or none (empty), which the reading takes the invalid entry
+        # of the record for.
+        key = rng.choice(KEYS) if rng.random() < 0.7 else b""
+        data[size * k + key_at:size * k + key_at + len(key) + 1] = key + b"\0"
         if base == "pedia-units":
             data[size * k + 0xa0:size * k + 0xa4] = d(rng.choice((-1, -1, 0)))
     return place(lay, st, data)
@@ -239,7 +275,25 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "pedia-key":
         return place(lay, st, rng.choice(KEYS + (b"NONE",)) + b"\0")
     if base == "pedia-file":
-        return place(lay, st, b"none\0")
+        # The texts' file, then the icons': the ones it read last (none),
+        # which its reading keeps, or the install's Civilopedia (PEDIA, at
+        # the test's run, never committed) and another, which it reads.
+        if "pedia-read" not in ctx:
+            # Few states read it: a reading looks each concept up through
+            # the whole file, hundreds of millions of Unicorn's blocks.
+            e = edge if edge is not None else rng.choices(range(KINDS[base]), (60, 1, 10, 10, 10))[0]
+            if e == 1 and edge is not None and rng.random() >= 0.05:
+                e = 0
+            ctx["pedia-read"] = e == 1 and PEDIA["texts"] is not None
+            if ctx["pedia-read"]:
+                from . import files
+                from .harness import BIG
+                path, size = PEDIA["texts"]
+                st.write_file(BIG + PEDIA_AT, path)
+                fs = bytearray(files.one_file(PEDIA_TEXTS, BIG + PEDIA_AT, size, True))
+                st.write(files.FS_PTR, d(place(lay, st, bytes(fs))))
+            return place(lay, st, (PEDIA_TEXTS if ctx["pedia-read"] else b"none") + b"\0")
+        return place(lay, st, (b"i.txt" if ctx["pedia-read"] else b"none") + b"\0")
     if base in RECORDS:
         return records(rng, lay, st, base)
     raise ValueError(base)

@@ -77,11 +77,106 @@ STACK_ARGS = 12
 ID_LISTS = {"units[]": ("unit_list", None), "cities[]": ("city_list", None),
             "cities[].citizen_objects[]": (None, "citizens")}
 POINTER_ARRAYS = {"scenario.map.tiles[]": ("map.tiles", "map.tile_count")}
+# The arrays that a pointer field points to whose element count is a field
+# of the game's: by the array's base, the base that holds the count (None
+# for the array's parent), the count's field, and the elements per count
+# (the views' comments: civ3/include/civ3/game/scenario.h, game.h,
+# player.h). The check reads no element past it where the state writes the
+# count, as the bytes after an array are the layout's next object's.
+_SCENARIO_ARRAYS = {"buildings": "building_count", "cities": "city_count", "citizens": "citizen_count",
+                    "civilizations": "civilization_count", "colonies": "colony_count",
+                    "cultures": "culture_count", "difficulties": "difficulty_count", "eras": "era_count",
+                    "espionage": "espionage_count", "experience": "experience_count",
+                    "governments": "government_count", "leaders": "leader_count",
+                    "resources": "resource_count", "start_locations": "start_location_count",
+                    "techs": "tech_count", "terrains": "terrain_count", "unit_types": "unit_type_count",
+                    "units": "unit_count", "worker_jobs": "worker_job_count",
+                    "world_sizes": "world_size_count", "game_setup.playable_civs": "game_setup.playable_civ_count",
+                    "rules.spaceship_parts": "rules.spaceship_part_count",
+                    "rules.culture_level_names": "rules.culture_level_count"}
+ARRAY_COUNTS: dict[str, tuple[str | None, str, int]] = {
+    **{f"scenario.{a}[]": (None, c, 1) for a, c in _SCENARIO_ARRAYS.items()},
+    **{f"game.per_tech_{k}[]": ("scenario", "tech_count", 1) for k in (1, 2)},
+    **{f"game.per_building_{k}[]": ("scenario", "building_count", 1) for k in (1, 2, 3, 4)},
+    **{f"game.per_unit_type_{k}[]": ("scenario", "unit_type_count", 1) for k in (1, 2)},
+    "game.per_continent[]": (None, "continent_count", 1),
+    **{f"players[].{a}[]": ("scenario", "building_count", 1)
+       for a in ("building_counts", "unknown_15e0", "unknown_15e4", "unknown_15e8", "unknown_15ec")},
+    **{f"players[].{a}[]": ("scenario", "unit_type_count", 1)
+       for a in ("unit_type_counts", "unknown_15f4", "unknown_15f8")},
+    "players[].spaceship_parts[]": ("scenario", "rules.spaceship_part_count", 1),
+    **{f"players[].{a}[]": (None, "landmass_count", 1)
+       for a in ("unknown_1600", "unknown_1604", "unknown_1608", "unknown_160c", "cities_on_landmass")},
+    "players[].unknown_1614[]": ("scenario", "resource_count", 32 * 3),
+    "players[].unknown_1618[]": ("scenario", "resource_count", 1),
+    "scenario.cities[].buildings[]": (None, "building_count", 1),
+    "scenario.civilizations[].city_names[]": (None, "city_name_count", 1),
+    "scenario.civilizations[].military_leaders[]": (None, "military_leader_count", 1),
+    "scenario.civilizations[].scientific_leaders[]": (None, "scientific_leader_count", 1),
+    "scenario.governments[].relations[]": (None, "relation_count", 1),
+    "scenario.leaders[].start_techs[]": (None, "start_tech_count", 1),
+    "scenario.leaders[].start_units[]": (None, "start_unit_count", 1),
+    "replay.turns[]": (None, "turn_count", 1),
+    "replay.turns[].entries[]": (None, "entry_count", 1),
+    "cities[].timers[]": (None, "timer_count", 1),
+    "cities[].buildings.entries[]": (None, "buildings.count", 1),
+    # A list's slots, as many as its capacity (id_list.h).
+    "cities[].citizens.slots[]": (None, "citizens.capacity", 1),
+    "city_list.slots[]": (None, "capacity", 1),
+    "unit_list.slots[]": (None, "capacity", 1),
+    "tile_units.slots[]": (None, "capacity", 1),
+    "units[].escorters.ids[]": (None, "escorters.count", 1),
+}
 # id_list.h: a list's slots and last, a slot's size and item, and the item
 # base in each object.
 LIST_SLOTS, LIST_LAST, SLOT_SIZE, SLOT_ITEM, ITEM_BASE = 0x04, 0x10, 8, 4, 0x1C
 # The most elements of an array that the check follows.
 MOST_ELEMENTS = 4096
+
+
+LIMITS_PATH = os.path.join(DATA_DIR, "limits.toml")
+CRT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "civ3", "crt"))
+_crt: set[str] | None = None
+
+
+def crt_functions() -> set[str]:
+    """The hand-written functions of the C runtime (civ3/crt/), by their
+    overrides.toml names."""
+    global _crt
+    if _crt is None:
+        import re
+        _crt = set()
+        for n in os.listdir(CRT_DIR):
+            if n.endswith(".cpp"):
+                for m in re.finditer(r"CIV3_(?!RECOMPILED)[A-Z_]+\(\s*([A-Za-z_0-9]+)", open(os.path.join(CRT_DIR, n)).read()):
+                    _crt.add(m.group(1))
+    return _crt
+_limits: dict[str, dict] | None = None
+
+
+def limits() -> dict[str, dict]:
+    """The game's own limits of fields (data/limits.toml), by the check's
+    label, each with its reason."""
+    global _limits
+    if _limits is None:
+        import tomllib
+
+        with open(LIMITS_PATH, "rb") as f:
+            _limits = tomllib.load(f)
+        for key, e in _limits.items():
+            kinds = [k for k in ("mask", "values", "lo") if k in e]
+            if set(e) - {"lo", "hi", "even", "mask", "values", "why"} or not e.get("why") or len(kinds) != 1 or \
+                    kinds == ["lo"] and not e["lo"] <= e.get("hi", e["lo"] - 1) or \
+                    kinds != ["lo"] and {"lo", "hi", "even"} & set(e):
+                raise ValueError(f"{LIMITS_PATH}: [{key}] needs lo <= hi, a mask of the game's bits or the values "
+                                 "the game sets, and its why, and nothing else")
+    return _limits
+
+
+def bits(label: str) -> int:
+    """The bits the game defines of the flag word of `label` (a mask of
+    data/limits.toml), which the generators set only of."""
+    return limits()[label]["mask"]
 
 
 def mode() -> str:
@@ -343,6 +438,9 @@ class Record:
 
 
 _records: dict[str, Record | None] = {}
+# A debugging aid: where check() found each field outside the record, by its
+# label, when set to a dict (tools that trace a generator's writes).
+WHERE: dict[str, int] | None = None
 
 
 def record(release: str) -> Record | None:
@@ -365,6 +463,31 @@ def preload(release: str):
             rec.flat(key)
 
 
+def static_field(release: str | None, base: str, field: str) -> int | None:
+    """The tester's address of a field of a static object of the record (a
+    count of the scenario's that no global names), or None without a
+    record."""
+    rec = record(release) if release else None
+    if rec is None or base not in rec.bases or field not in rec.bases[base]["fields"]:
+        return None
+    return harness.game_place(rec.bases[base]["addr"]) + rec.bases[base]["fields"][field]["offset"]
+
+
+def recorded_outside(release: str | None, name: str, where: str | None, values) -> list[int]:
+    """The values of the input `where` (an input's record name) of the
+    function `name` that real games passed outside `values`: its least and
+    greatest, or the recorded values, of those outside; none without a
+    record. What a generator gives beyond a kind's usual values."""
+    rec = record(release) if release and where else None
+    fs = rec.functions.get(name) if rec is not None else None
+    r = fs["inputs"].get(where) if fs is not None else None
+    if r is None or not r.get("scalars"):
+        return []
+    inside = {signed(v, 4) for v in values}
+    candidates = r.get("values") or [r["lo"], r["hi"]]
+    return [v for v in candidates if v not in inside]
+
+
 def reached(st, at: int | str, why: str, size: int = 4):
     """Marks a value of the state as an edge case the game reaches, for the
     reason `why` (a comment of the generator's, said shortly): at an address
@@ -385,10 +508,16 @@ def _marked(st, at: int | str, size: int = 4) -> bool:
     return False
 
 
-def _input_finding(rec: dict, v: int) -> str | None:
-    """Why the value v of an input is outside its record, or None."""
+def _input_finding(rec: dict, v: int, limit: dict | None = None) -> str | None:
+    """Why the value v of an input is outside its record and its limit
+    (data/limits.toml: the input's, `g:<global>` or `<function>:<input>`, or
+    `input:<input>`, or its kind's, `kind:<kind>`), or None."""
     v &= M32
+    if _in_limit(limit, signed(v, 4)):
+        return None
     if v == 0 and rec["nulls"]:
+        return None
+    if limit is not None and not tester_pointer(v) and _in_limit(limit, signed(v, 4)):
         return None
     if v and tester_pointer(v) and rec["pointers"]:
         return None
@@ -405,7 +534,25 @@ def _input_finding(rec: dict, v: int) -> str | None:
     return f"{signed(v, 4)}, outside {rec['lo']}..{rec['hi']}"
 
 
-def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict) -> tuple[str, int | float] | None:
+def _in_limit(limit: dict | None, v: int | float) -> bool:
+    if limit is not None and "mask" in limit:
+        return not int(v) & M32 & ~limit["mask"]
+    if limit is not None and "values" in limit:
+        return v in limit["values"]
+    return limit is not None and limit["lo"] <= v <= limit["hi"] and not (limit.get("even") and v % 2)
+
+
+def _limit_text(limit: dict) -> str:
+    if "values" in limit:
+        return "the game's " + ",".join(str(v) for v in limit["values"])
+    return f"the game's bits {limit['mask']:#x}" if "mask" in limit else f"the game's {limit['lo']}..{limit['hi']}"
+
+
+def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict,
+                   limit: dict | None = None) -> tuple[str, int | float] | None:
+    """Why the field at a is outside its record and its limit (data/limits.toml),
+    with its value, or None. Pointers are strict: null where the games
+    never had null, a number where they had pointers."""
     b = mem.read(a, size)
     if b is None:
         return None
@@ -415,6 +562,8 @@ def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict) -> tuple[str
             return "null, never in the games", v
         if v and f["nulls"] == f["n"]:
             return "not null, always null in the games", v
+        if v and not tester_pointer(v):
+            return "a number where the games have pointers", v
         return None
     if t == "f":
         x = struct.unpack("<f" if size == 4 else "<d", b)[0]
@@ -422,7 +571,9 @@ def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict) -> tuple[str
             return (None if f.get("nans") else ("NaN, never in the games", x))
         if not f["n"]:
             return None
-        return None if f["lo"] <= x <= f["hi"] else (f"{x!r}, outside {f['lo']!r}..{f['hi']!r}", x)
+        if f["lo"] <= x <= f["hi"] or _in_limit(limit, x):
+            return None
+        return f"{x!r}, outside {f['lo']!r}..{f['hi']!r}", x
     v = int.from_bytes(b, "little", signed=t == "i")
     # A number that holds an address (a vtable's) is one of the tester's.
     if size == 4 and v and tester_pointer(v & M32):
@@ -433,73 +584,43 @@ def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict) -> tuple[str
         return None
     if not f["n"]:
         return f"{v}, where the games have addresses", v
-    return None if f["lo"] <= v <= f["hi"] else (f"{v}, outside {f['lo']}..{f['hi']}", v)
+    if limit is not None and limit.get("even") and v % 2:
+        return f"{v}, odd, where the game makes it even", v
+    if f["lo"] <= v <= f["hi"] or _in_limit(limit, v):
+        return None
+    return f"{v}, outside {f['lo']}..{f['hi']}" + (f" and {_limit_text(limit)}" if limit else ""), v
 
 
-def check(st, release: str | None, name: str, inputs: list[str | None], args: list, vals: list,
-          start: int, edge: bool) -> list[tuple[str, str, bool]]:
-    """The state's values outside the record of the function `name`'s
-    inputs (`inputs`: each of `args`' record name, or None for one the
-    record has not) and of the game's objects, as (input, why, edge), edge
-    for the test's edge states, but for those `reached` marks: the first
-    of each input or field (of every player's, say), which is what the
-    report counts, as the states are kept until their test's are all made.
-    Its writes from `start` on are the state's own, after the image's
-    globals."""
-    rec = record(release) if release else None
-    if rec is None:
-        return []
-    out: dict[str, str] = {}
-    mem = Memory(st.writes[start:])
-    fs = rec.functions.get(name)
-    checked: set[tuple[str, int]] = set()
+def array_count(rec: Record, mem: Memory, objects, key: str, parent_at: int) -> int | None:
+    """The elements of the array `key` (ARRAY_COUNTS) of the parent object at
+    `parent_at`, where the state writes its count, else None."""
+    entry = ARRAY_COUNTS.get(key)
+    if entry is None:
+        return None
+    holder, field, per = entry
+    base = holder or rec.bases[key]["parent"]
+    f = rec.bases.get(base, {}).get("fields", {}).get(field)
+    if f is None:
+        return None
+    ats = [parent_at] if holder is None else objects(holder)
+    if not ats:
+        return None
+    b = mem.read(ats[0] + f["offset"], f["size"])
+    if b is None:
+        return None
+    return max(0, int.from_bytes(b, "little", signed=f["type"] == "i")) * per
 
-    def fields_of(base: str, at: int, label: str = ""):
-        """The fields of the object of `base` at the tester's address `at`
-        that the state writes, but for those marked."""
-        if (base, at) in checked or base not in rec.bases:
-            return
-        checked.add((base, at))
-        offs, fields = rec.flat(base)
-        size = rec.bases[base]["size"]
-        if not mem.written(at, size):
-            return
-        first = max(0, bisect.bisect_right(mem.starts, at) - 1)
-        for lo, hi in itertools.islice(mem.runs, first, None):
-            if lo >= at + size:
-                break
-            if hi <= at:
-                continue
-            k = bisect.bisect_left(offs, max(lo, at) - at)
-            while k < len(fields) and at + fields[k][0] < min(hi, at + size):
-                off, n, t, flabel, f = fields[k]
-                k += 1
-                if label + flabel in out:
-                    continue
-                found = _field_finding(mem, at + off, n, t, f)
-                if found and not _marked(st, at + off, n):
-                    out[label + flabel] = found[0]
 
-    if fs is not None:
-        for where, (_, k), v in zip(inputs, args, vals):
-            if where is None or not isinstance(v, int) or k.base in ("int64", "divisor64", "double"):
-                continue
-            ri = fs["inputs"].get(where)
-            if ri is None:
-                continue
-            why = _input_finding(ri, v)
-            if why and not _marked(st, where):
-                out.setdefault(f"{where} {k.text}", why)
-            # The object a pointer points to, where the games' pointers all
-            # point to one kind, at one offset.
-            pointees = ri.get("pointees", {})
-            if v and tester_pointer(v) and pointees:
-                (top, n), total = max(pointees.items(), key=lambda x: x[1]), sum(pointees.values())
-                base, _, off = top.rpartition("+")
-                if n == total:
-                    fields_of(base, (v - int(off, 16)) & M32, f"{where}->")
-    # The static objects, and what they lead to.
+def walker(rec: Record, mem: Memory, end=None):
+    """The function that gives the tester's objects of a base (a key of the
+    record's) that the state with the memory `mem` has: the static objects,
+    and what they lead to. `end(at)`, where given, is where the placement
+    an object at `at` starts in ends: a field past it is another object's,
+    which leads nowhere of the object's."""
     addrs: dict[str, list[int]] = {}
+
+    def has(o: int, off: int) -> bool:
+        return end is None or o + off + 4 <= end(o)
 
     def objects(key: str) -> list[int]:
         """The tester's objects of the base `key` that the state has."""
@@ -511,13 +632,21 @@ def check(st, release: str | None, name: str, inputs: list[str | None], args: li
         if b["kind"] == "r":
             if harness.IMAGE_BASE <= b["addr"] < harness.IMAGE_BASE + harness.ABS_SIZE:
                 found = [harness.game_place(b["addr"])]
+        elif b["kind"] == "e" and b["parent"] in rec.bases:
+            # Elements in place in their parent: those the state writes.
+            for o in objects(b["parent"]):
+                for idx in itertools.product(*(range(n) for _, n in b["dims"])):
+                    at = o + b["offset"] + sum(i * s for i, (s, _) in zip(idx, b["dims"]))
+                    if mem.written(at, b["size"]):
+                        found.append(at)
         elif b["kind"] == "h" and key in ID_LISTS:
             static, field = ID_LISTS[key]
             if static is not None:
                 lists = [harness.game_place(rec.bases[static]["addr"])] if static in rec.bases else []
             else:
                 pf = rec.bases[b["parent"]]["fields"].get(field + ".slots")
-                lists = [o + pf["offset"] - LIST_SLOTS for o in objects(b["parent"])] if pf else []
+                lists = [o + pf["offset"] - LIST_SLOTS for o in objects(b["parent"])
+                         if has(o, pf["offset"] - LIST_SLOTS + LIST_LAST)] if pf else []
             for lst in lists:
                 slots, last = mem.u32(lst + LIST_SLOTS), mem.u32(lst + LIST_LAST)
                 if not slots or last is None:
@@ -530,6 +659,8 @@ def check(st, release: str | None, name: str, inputs: list[str | None], args: li
             ptr, count = POINTER_ARRAYS[key]
             parent = rec.bases[b["parent"]]["fields"]
             for o in objects(b["parent"]):
+                if ptr in parent and not has(o, parent[ptr]["offset"]):
+                    continue
                 tiles = mem.u32(o + parent[ptr]["offset"]) if ptr in parent else None
                 n = mem.u32(o + parent[count]["offset"]) if count in parent else None
                 if tiles and n is not None:
@@ -544,18 +675,138 @@ def check(st, release: str | None, name: str, inputs: list[str | None], args: li
             pf = rec.bases[b["parent"]]["fields"].get(name)
             if pf and pf["type"] == "p" and b["size"]:
                 for o in objects(b["parent"]):
+                    if not has(o, pf["offset"]):
+                        continue
                     first = mem.u32(o + pf["offset"])
-                    for i in range(MOST_ELEMENTS if first else 0):
+                    most = array_count(rec, mem, objects, key, o)
+                    for i in range(min(MOST_ELEMENTS, most if most is not None else MOST_ELEMENTS) if first else 0):
                         if not mem.written(first + i * b["size"], b["size"]):
                             break
                         found.append(first + i * b["size"])
         addrs[key] = found
         return found
 
+    return objects
+
+
+def check(st, release: str | None, name: str, inputs: list[str | None], args: list, vals: list,
+          start: int, edge: bool, used: list[tuple[int, int]] = ()) -> list[tuple[str, str, bool]]:
+    """The state's values outside the record of the function `name`'s
+    inputs (`inputs`: each of `args`' record name, or None for one the
+    record has not) and of the game's objects, as (input, why, edge), edge
+    for the test's edge states, but for those `reached` marks: the first
+    of each input or field (of every player's, say), which is what the
+    report counts, as the states are kept until their test's are all made.
+    Its writes from `start` on are the state's own, after the image's
+    globals. An object that starts in one of the layout's placements
+    (`used`) ends with it: a generator places a shorter one than the game's
+    where the code reads only its first fields, and what follows is
+    another object's."""
+    rec = record(release) if release else None
+    if rec is None:
+        return []
+    out: dict[str, str] = {}
+    lims = limits()
+    mem = Memory(st.writes[start:])
+    fs = rec.functions.get(name)
+    checked: set[tuple[str, int]] = set()
+    spans = sorted(used)
+    span_starts = [lo for lo, _ in spans]
+    parts = sorted(getattr(st, "parts", ()))
+    part_starts = [p[0] for p in parts]
+
+    def end(at: int) -> int:
+        """Where the innermost placement that `at` is in ends (records
+        placed in a block have their own inside the block's), or past any
+        object for one outside the layout's placements."""
+        k = bisect.bisect_right(span_starts, at)
+        ends = [hi for lo, hi in spans[:k] if lo <= at < hi]
+        return min(ends) if ends else M32 + 1
+
+    def fields_of(base: str, at: int, label: str = "", start: int | None = None):
+        """The fields of the object of `base` at the tester's address `at`
+        that the state writes, but for those marked; with `start`, an
+        address in it that a pointer gives (a part of the object that the
+        state places on its own, a map in the scenario), those of the part
+        from there to its placement's end."""
+        if (base, at) in checked or base not in rec.bases:
+            return
+        checked.add((base, at))
+        offs, fields = rec.flat(base)
+        lo_at = at if start is None else start
+        # A record of parts placed apart (State.parts) is those parts alone,
+        # whatever lies between them; another ends with its placement.
+        full = rec.bases[base]["size"]
+        k = bisect.bisect_left(part_starts, at)
+        own = [p for p in parts[k:bisect.bisect_left(part_starts, at + full)]
+               if p[1] <= at + full and (len(p) < 3 or p[2] == at)]
+        size = full if own else min(full, end(lo_at) - at)
+        if not mem.written(lo_at, at + size - lo_at):
+            return
+        first = max(0, bisect.bisect_right(mem.starts, lo_at) - 1)
+        for lo, hi in itertools.islice(mem.runs, first, None):
+            if lo >= at + size:
+                break
+            if hi <= lo_at:
+                continue
+            k = bisect.bisect_left(offs, max(lo, lo_at) - at)
+            while k < len(fields) and at + fields[k][0] < min(hi, at + size):
+                off, n, t, flabel, f = fields[k]
+                k += 1
+                if label + flabel in out:
+                    continue
+                if own and not any(p[0] <= at + off and at + off + n <= p[1] for p in own):
+                    continue
+                found = _field_finding(mem, at + off, n, t, f, lims.get(flabel))
+                if found and not _marked(st, at + off, n):
+                    out[label + flabel] = found[0]
+                    if WHERE is not None:
+                        WHERE[label + flabel] = at + off
+
+    objects = walker(rec, mem, end)
     for key, b in rec.bases.items():
         if b["kind"] in ("r", "h"):
             for at in objects(key):
                 fields_of(key, at)
+    # The arguments, after the objects, whose kinds a pointer's is told by.
+    kind_of: dict[int, set[str]] = {}
+    for key in rec.bases:
+        for at in objects(key):
+            kind_of.setdefault(at, set()).add(key)
+    if fs is not None:
+        for where, (_, k), v in zip(inputs, args, vals):
+            if where is None or not isinstance(v, int) or k.base in ("int64", "divisor64", "double"):
+                continue
+            ri = fs["inputs"].get(where)
+            if ri is None:
+                continue
+            label = f"{where} {k.text}"
+            why = _input_finding(ri, v, lims.get(where if where.startswith("g:") else f"{name}:{where}")
+                                 or lims.get(f"input:{where}") or lims.get(f"kind:{k.base}"))
+            if why and not _marked(st, where):
+                out.setdefault(label, why)
+            pointees = ri.get("pointees", {})
+            # The C runtime's functions are generic: a string, buffer or
+            # stream argument is any of its kind, whatever the sessions
+            # happened to pass (_stricmp's strings were all cities' names),
+            # so only its kind is theirs to check (null or a pointer, above),
+            # not the object it points to. The game's functions keep the rule.
+            if not (v and tester_pointer(v) and pointees) or name in crt_functions():
+                continue
+            # A pointer to an object of another kind than the games' (one
+            # the state has as another base's, at none of the games' offsets).
+            places = [(base, int(off, 16)) for base, _, off in (p.rpartition("+") for p in pointees)]
+            if not any(base in kind_of.get((v - off) & M32, ()) for base, off in places):
+                other = sorted(kind_of.get(v & M32, ()))
+                if other and not _marked(st, where):
+                    out.setdefault(label, f"a pointer to {other[0]}, where the games' point to "
+                                          f"{', '.join(sorted({b for b, _ in places}))}")
+            # The object a pointer points to, where the games' pointers all
+            # point to one kind, at one offset.
+            (top, n), total = max(pointees.items(), key=lambda x: x[1]), sum(pointees.values())
+            base, _, off = top.rpartition("+")
+            if n == total:
+                fields_of(base, (v - int(off, 16)) & M32, f"{where}->", v & M32 if int(off, 16) else None)
     # objects calls itself, a cycle through its closure that would keep the
     # state's memory until the collector, which counts objects, not bytes.
     del objects, fields_of

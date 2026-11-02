@@ -436,7 +436,12 @@ def setup(rng: random.Random, st, case: Case, places: dict[str, int], pctype: tu
     st.write(reader, bytes(READER_SIZE))
     w32(reader, rng.getrandbits(32))
     w32(reader + 0x214, GLOBAL_LINE, GLOBAL_FIELD)
+    # The local reader's bytes and the four buffers, which the note hashes
+    # whole, are the state's own random bytes, where the code leaves them,
+    # so that the hashes are the state's, not the driver's fill.
+    st.write(READER, rng.randbytes(READER_SIZE))
     for buf in (LOCAL_LINE, LOCAL_FIELD, GLOBAL_LINE, GLOBAL_FIELD):
+        st.write(buf, rng.randbytes(BUFFER_SIZE))
         st.write(buf - 0x20, (b"\0" * 0x20 + case.before)[-0x20:])
     st.write(STRINGS, bytes(case.script.strings.data))
     st.write(SCRIPT, case.script.bytes())

@@ -85,7 +85,7 @@ TILE_GUESTS = {0xC8: "tile_terrain_type", 0xC4: "tile_base_terrain", 0x11C: "til
 COPIED = tuple(MAP_COPIED.values()) + tuple(TILE_COPIED.values())
 COPYING = ("river-map", "river-world")
 # The edge maps: width, height and wrap flags.
-MAP_EDGES = [(8, 6, 1), (12, 8, 3), (16, 10, 0), (22, 14, 2), (6, 4, 1), (20, 12, 0)]
+MAP_EDGES = [(16, 16, 1), (18, 16, 3), (16, 18, 0), (22, 16, 2), (16, 20, 1), (20, 16, 0)]
 WORLD_EDGES = [(40, 24, 1), (32, 20, 3), (24, 16, 0), (36, 22, 2)]
 # The land's terrains (desert to volcano) and the water's (coast to ocean).
 LAND = (0, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7, 8, 9, 10)
@@ -119,7 +119,7 @@ FIRST = ("river-map", "river-world")
 _GUESTS = tuple((g, None) for g in sorted(set(MAP_GUESTS.values()) | set(TILE_GUESTS.values())))
 GUESTS = {"river-map": _GUESTS, "river-world": _GUESTS}
 # The kinds whose tiles take more than the data region (gen_overrides.WIDE_KINDS).
-WIDE = ("river-world",)
+WIDE = ("river-map", "river-world")
 
 
 def w32(st, a: int, v: int):
@@ -189,9 +189,9 @@ def river_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict, 
     if edge is not None:
         width, height, wrap = (WORLD_EDGES if world else MAP_EDGES)[edge]
     elif world:
-        width, height, wrap = rng.randrange(12, 21) * 2, rng.randrange(14, 25), rng.randrange(4)
+        width, height, wrap = gen.map_side(rng, 40), gen.map_side(rng, 24), rng.randrange(4)
     else:
-        width, height, wrap = rng.randrange(3, 12) * 2, rng.randrange(4, 15), rng.randrange(4)
+        width, height, wrap = gen.map_side(rng, 22), gen.map_side(rng, 20), rng.randrange(4)
     ctx["river"] = {"width": width, "height": height}
     # The steps use the blocks they allocate unchecked.
     ctx["allocations-hold"] = True
@@ -239,7 +239,7 @@ def river_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict, 
         t.set(tiles, "flags", rng.getrandbits(32), 2, at)
         t.set(tiles, "rivers", 0 if rng.random() < 0.95 else rng.getrandbits(8), at=at)
         t.set(tiles, "landmass", found[(x, y)], at=at)
-    first = (place_big if world else place)(lay, st, tiles)
+    first = place_big(lay, st, tiles)
     array = place(lay, st, b"".join((first + size * i).to_bytes(4, "little") for i in range(count)))
 
     # The steps index their lists by the tiles' landmasses unchecked: the
@@ -267,13 +267,9 @@ def river_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict, 
     data.pack_into("<I", gen.MAP_CONTINENTS, continents)
     # The landmasses' count: the word at 0x230, or where it is 0 the last
     # index less the first plus one (map.h's continent_count).
-    if rng.random() < 0.7:
-        data.pack_into("<ii", gen.MAP_LOW, rng.getrandbits(31), rng.getrandbits(31))
-        data.pack_into("<H", gen.MAP_COUNT, n)
-    else:
-        low = rng.randrange(3)
-        data.pack_into("<ii", gen.MAP_LOW, low, low + n - 1)
-        data.pack_into("<H", gen.MAP_COUNT, 0)
+    # From 0 (unknown_224, 0 in every game) to the last.
+    data.pack_into("<ii", gen.MAP_LOW, 0, n - 1)
+    data.pack_into("<H", gen.MAP_COUNT, n if rng.random() < 0.7 else 0)
     return place(lay, st, data)
 
 

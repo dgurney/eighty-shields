@@ -1,0 +1,1070 @@
+# The game's own limits of fields and inputs, for the overrides suite's
+# check of its states against real games' values (tools/recomp/tests/
+# ranges.py, README.md, "Real values"): a value inside its field's limit
+# passes even where no session had it. Each entry is where the game allows
+# the range: a reader's or a reset's clamp (the scenario editor's limits,
+# which the resets give the defaults through clamp_int), or the code that
+# makes the value. A limit needs the game's own evidence: one that only
+# makes findings go away does not belong here.
+#
+# The key is the check's label: `<base>|<field>` for a field of an object
+# (the record's base, `scenario.unit_types[]`, and the field's path in it,
+# `[]` for the elements of an array in place), whichever pointer argument
+# or static object the check reaches it through; an input's, `g:<global>`
+# for a global (whichever function reads it) and `<function>:<input>` for an
+# argument (`s0` the first stack dword, `ecx`). `lo` and `hi` are
+# inclusive; `even` asks for an even value; `values` lists the only values
+# the game sets.
+
+# The map. A generated map is the world size's (WSIZ) width and height,
+# which the new game's setup clamps; no smaller map is made.
+
+["scenario|map.width"]
+lo = 16
+hi = 362
+even = true
+why = "the new game's setup clamps a generated map's width and height to 16..362 and makes them even (docs/re/players.md, the new game's setup, step 2)"
+
+["scenario|map.height"]
+lo = 16
+hi = 362
+even = true
+why = "the new game's setup clamps a generated map's width and height to 16..362 and makes them even (docs/re/players.md, the new game's setup, step 2)"
+
+# Inputs by their overrides.toml kind (`kind:<kind>`): a function's
+# argument or global of that kind passes inside its limit, whichever
+# function it is; `input:<input>` (g:<global>) is one input's.
+
+["kind:map-x"]
+lo = 0
+hi = 361
+why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
+
+["kind:map-y"]
+lo = 0
+hi = 361
+why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
+
+["kind:player-id"]
+lo = 0
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at Steam 0x00a75698), and the tile's per-player bits and territory take any of them (docs/re/map.md)"
+
+["kind:noise-x"]
+lo = 0
+hi = 361
+why = "a place of a noise map, which the map's generation makes of the map's size (civ3/game/map_generation.cpp, docs/re/map.md): a map 16..362 tiles across (the new game's setup, docs/re/players.md, step 2)"
+
+["kind:noise-y"]
+lo = 0
+hi = 361
+why = "a place of a noise map, which the map's generation makes of the map's size (civ3/game/map_generation.cpp, docs/re/map.md): a map 16..362 tiles across (the new game's setup, docs/re/players.md, step 2)"
+
+["scenario|map.seed"]
+lo = -2147483648
+hi = 2147483647
+why = "the world setup's seed: its number, or a hash of its text (h * 33 + c) that wraps 32 bits (docs/re/interface.md, world_setup_run; conquests.ini's WorldSeed)"
+
+["scenario|map.civ_count"]
+lo = 1
+hi = 31
+why = "the new game's setup clamps the map's players to 1..31 (civ3/game/new_game.cpp, players_max)"
+
+["kind:move-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:move-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:query-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:query-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:query-at-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:query-at-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:query-here-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:query-here-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:query-step-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:query-step-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:command-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:command-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:city-at-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:city-at-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:claim-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:claim-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:site-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:site-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:terrain-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:terrain-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:turn-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:turn-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:path-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:path-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:path-to-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:path-to-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:attack-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:attack-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+
+["kind:move-state"]
+lo = 0
+hi = 34
+why = "a unit's orders: 0 to 0x22, the exhausted state that set_state gives a unit without moves (docs/re/units.md, Fields, state)"
+
+["kind:tile-index"]
+lo = 0
+hi = 65521
+why = "an index of the map's tiles, (width / 2) * height of them: a map of at most 362 by 362 tiles (docs/re/players.md, the new game's setup, step 2) has 65522"
+
+# The GAME object's.
+
+["game|flags"]
+mask = 0x7ffff
+why = "the setup's rules, which a new game copies (civ3/game/new_game.cpp, g.flags() = ng.rules()): the player setup's reader takes them as (rules & 0x1001f) | (rules & 0x6ffe0) (player_setup_read_rules, Steam 0x00592b48 and 0x00592b67), so no bit above 18"
+
+["game|difficulty"]
+lo = 0
+hi = 7
+why = "the setup's difficulty, a DIFF record's index (civ3/game/new_game.cpp, g.difficulty() = ng.difficulty(); invariants.game checks it is one of the scenario's DIFF records): real games' scenarios have 8 (the record's scenario|difficulty_count)"
+
+["players[]|difficulty"]
+lo = 0
+hi = 7
+why = "a player's difficulty, a DIFF record's index (civ3/include/civ3/game/player.h): real games' scenarios have 8 DIFF records (the record's scenario|difficulty_count)"
+
+["players[]|luxury_rate"]
+lo = 0
+hi = 10
+why = "a rate in tenths of the whole, 0 to 10 (civ3/include/civ3/game/player.h, luxury_rate)"
+
+["scenario.governments[]|corruption"]
+lo = 0
+hi = 6
+why = "the government's corruption, 0 (minimal) to 6 (civ3/include/civ3/game/biq/government.h)"
+
+["input:g:game+0x64"]
+mask = 0xfffffffe
+why = "game|human_players as a function's global: a bit per player a person plays, any but the barbarians' (the field's limit)"
+
+["input:g:game+0x24"]
+mask = 0x7ffff
+why = "the game's flags as a global, as the field game|flags: the setup's rules (player_setup_read_rules, Steam 0x00592b48 and 0x00592b67)"
+
+["game|debug_bits"]
+mask = 0xf
+why = "the game's debug bits: bits 2 and 3 a debug game's seeing of everything, which a network game clears (civ3/game/city_founding.cpp see_everything, civ3/game/combat_units.cpp reveal_all, network_cleared 0xc), and the low two real games have"
+
+["game|random.state"]
+lo = 1
+hi = 4294967295
+why = "the game's random number generator's state, any dword, which every draw changes (docs/re/rand.md: state * 0x41c64e6d + 0x3039)"
+
+["game|human_players"]
+mask = 0xfffffffe
+why = "a bit per player played by a person (civ3/include/civ3/game/game.h): a hot seat or network game has several, any but the barbarians (player 0)"
+
+# A city's.
+
+["cities[]|founded.unit"]
+lo = 0
+hi = 2
+why = "a Date's unit, years, months or weeks (civ3/include/civ3/game/game.h, Date::Unit), the scenario's time scale"
+
+["cities[]|founded.month"]
+lo = 0
+hi = 11
+why = "a Date's month, of the 12 that date_set_turn splits a scenario's months into (civ3/game/turn_loop.cpp)"
+
+["cities[]|founded.week"]
+lo = 0
+hi = 51
+why = "a Date's week, of the 52 that date_set_turn splits a scenario's weeks into (civ3/game/turn_loop.cpp)"
+
+["cities[]|rally_x"]
+lo = -1
+hi = 361
+why = "a city's rally point, a tile of the map or -1 for none (civ3/include/civ3/game/city.h), which a player sets for its units"
+
+["cities[]|rally_y"]
+lo = -1
+hi = 361
+why = "a city's rally point, a tile of the map or -1 for none (civ3/include/civ3/game/city.h), which a player sets for its units"
+
+# A unit's fields.
+
+["units[]|status"]
+mask = 0x1ff
+why = "a unit's status flags (docs/re/units.md, Fields, status): bit 2 the attack this turn, bit 3 the air recon's, bits 7 and 8 the sentry's, with bits 1 and 4 to 6, which real games' units have"
+
+["units[]|job"]
+lo = -1
+hi = 12
+why = "a worker's job, the map's index of it of the 13 TFRM records, or -1 for none (docs/re/units.md, Fields, job)"
+
+["units[]|captive_race"]
+lo = -1
+hi = 31
+why = "the race of the captive a unit carries, a RACE index of the 32 (movsx at Steam 0x005c5859), -1 for none (0x005c5733; docs/re/units.md, Fields, captive_race)"
+
+["scenario|map.tile_count"]
+lo = 0
+hi = 65522
+why = "(width / 2) * height of a map of at most 362 by 362 tiles, which the new game's setup clamps them to (docs/re/players.md, the new game's setup, step 2)"
+
+["scenario|map.wrap_flags"]
+mask = 0x7
+why = "the map's bits: wraps_x and wraps_y (bits 0 and 1, the world setup's wrapping), and bit 2, which the map's constructor sets with them, 5 (civ3/include/civ3/game/map.h, wrap_flags)"
+
+# GAME, the scenario's setup: what the install's scenarios' GAME records
+# hold (real_biq.game_setup, the tester's states of them), where the
+# sessions, all of the stock rules, kept one value.
+
+["scenario|game_setup.victory_point_limit"]
+lo = 5500
+hi = 60000
+why = "the install's scenarios' GAME records hold 5500..60000 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.one_city_culture_win_limit"]
+lo = 2000
+hi = 20000
+why = "the install's scenarios' GAME records hold 2000..20000 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.all_cities_culture_win_limit"]
+lo = 7000
+hi = 100000
+why = "the install's scenarios' GAME records hold 7000..100000 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.domination_terrain_percent"]
+lo = 20
+hi = 66
+why = "the install's scenarios' GAME records hold 20..66 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.domination_population_percent"]
+lo = 25
+hi = 66
+why = "the install's scenarios' GAME records hold 25..66 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.capture_special_unit_vp"]
+lo = 0
+hi = 10000
+why = "the install's scenarios' GAME records hold 0..10000 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.gold_for_capture"]
+lo = 0
+hi = 500
+why = "the install's scenarios' GAME records hold 0..500 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.plague_variation"]
+lo = 0
+hi = 50
+why = "the install's scenarios' GAME records hold 0..50 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.plague_strength"]
+lo = 0
+hi = 100
+why = "the install's scenarios' GAME records hold 0..100 (Conquests' scenarios, real_biq.game_setup)"
+
+
+["scenario|game_setup.mp_base_time"]
+lo = 16
+hi = 24
+why = "the install's scenarios' GAME records hold 16..24 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.mp_city_time"]
+lo = 2
+hi = 5
+why = "the install's scenarios' GAME records hold 2..5 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.mp_unit_time"]
+lo = 0
+hi = 1
+why = "the install's scenarios' GAME records hold 0..1 (Conquests' scenarios, real_biq.game_setup)"
+
+["scenario|game_setup.respawn_flag_units"]
+lo = 0
+hi = 1
+why = "the GAME section's flag that capture-the-flag units respawn, a bool, 1 from the reset (civ3/include/civ3/game/biq/game_rules.h)"
+
+["scenario|game_setup.capture_any_flag"]
+lo = 0
+hi = 1
+why = "the GAME section's flag that any unit captures a flag, a bool (civ3/include/civ3/game/biq/game_rules.h, capture_any_flag)"
+
+["scenario|game_setup.retain_culture"]
+lo = 0
+hi = 1
+why = "the GAME section's flag that a captured city keeps its culture, a bool (civ3/include/civ3/game/biq/game_rules.h, retain_culture)"
+
+# PRTO, the unit types: the reset's clamps (civ3/game/biq/unit_type.cpp, unit_type_reset).
+# A flag word's limit is the mask of the bits the game defines.
+
+["scenario.unit_types[]|actions[]"]
+mask = 0x0fffffff
+why = "an action's id has its word in its top 4 bits and its bit in the low 28 (civ3/include/civ3/game/biq/unit_type.h, action_bits; docs/re/bic.md, PRTO actions): no action is a word's bit 28 to 31, and the constructor's orders are 0x0fffffff, all of them"
+
+["scenario.unit_types[]|ai_strategies"]
+mask = 0x000fffff
+why = "a bit per AI strategy, of the 20 that the AI's production choice counts units and wants by (civ3/game/ai_production.cpp, strategies; docs/re/bic.md, PRTO ai_strategies)"
+
+
+["scenario.unit_types[]|bombard_strength"]
+lo = 0
+hi = 1000
+why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+["scenario.unit_types[]|bombard_range"]
+lo = 0
+hi = 362
+why = "unit_type_reset clamps it to 0..362 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+["scenario.unit_types[]|capacity"]
+lo = 0
+hi = 100
+why = "unit_type_reset clamps it to 0..100 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+["scenario.unit_types[]|shield_cost"]
+lo = 0
+hi = 1000
+why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+["scenario.unit_types[]|defence"]
+lo = 0
+hi = 1000
+why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+["scenario.unit_types[]|attack"]
+lo = 0
+hi = 1000
+why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+["scenario.unit_types[]|operational_range"]
+lo = 0
+hi = 362
+why = "unit_type_reset clamps it to 0..362 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+["scenario.unit_types[]|population_cost"]
+lo = 0
+hi = 255
+why = "unit_type_reset clamps it to 0..255 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+["scenario.unit_types[]|rate_of_fire"]
+lo = 0
+hi = 10
+why = "unit_type_reset clamps it to 0..10 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+["scenario.unit_types[]|movement"]
+lo = 1
+hi = 100
+why = "unit_type_reset clamps it to 1..100 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+
+# BLDG, the buildings: the init's clamps, the editor's limits (civ3/game/biq/building.cpp, biq_building_init).
+
+["scenario.buildings[]|cost"]
+lo = 0
+hi = 1000
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|culture"]
+lo = -100
+hi = 100
+why = "biq_building_init clamps it to -100..100, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|bombard_defence"]
+lo = 0
+hi = 1000
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|naval_bombard_defence"]
+lo = 0
+hi = 1000
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|defence_bonus"]
+lo = 0
+hi = 1000
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|maintenance"]
+lo = 0
+hi = 100
+why = "biq_building_init clamps it to 0..100, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|happy_all_cities"]
+lo = 0
+hi = 255
+why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|happy"]
+lo = 0
+hi = 255
+why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|unhappy_all_cities"]
+lo = 0
+hi = 255
+why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|unhappy"]
+lo = 0
+hi = 255
+why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|required_building_count"]
+lo = 1
+hi = 25
+why = "biq_building_init clamps it to 1..25, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|air_power"]
+lo = 0
+hi = 1000
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|naval_power"]
+lo = 0
+hi = 1000
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|pollution"]
+lo = -100
+hi = 100
+why = "biq_building_init clamps it to -100..100, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+["scenario.buildings[]|production"]
+lo = 0
+hi = 100
+why = "biq_building_init clamps it to 0..100, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+
+# TERR, the terrains: the constructor's clamps (civ3/game/biq/terrain.cpp, terrain_construct).
+
+["scenario.terrains[]|irrigation_bonus"]
+lo = 0
+hi = 25
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+
+["scenario.terrains[]|mining_bonus"]
+lo = 0
+hi = 25
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+
+["scenario.terrains[]|road_bonus"]
+lo = 0
+hi = 25
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+
+["scenario.terrains[]|defence_bonus"]
+lo = -100
+hi = 1000
+why = "terrain_construct clamps it to -100..1000 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+
+["scenario.terrains[]|movement_cost"]
+lo = 0
+hi = 1000
+why = "terrain_construct clamps it to 0..1000 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+
+["scenario.terrains[]|food"]
+lo = 0
+hi = 25
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+
+["scenario.terrains[]|shields"]
+lo = 0
+hi = 25
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+
+["scenario.terrains[]|commerce"]
+lo = 0
+hi = 25
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+
+# DIFF, the difficulties: the 2.06 fix-up clamps these to 0..100 (civ3/game/biq/sections.cpp, read_difficulties; docs/re/bic.md, DIFF).
+
+["scenario.difficulties[]|max_government_transition"]
+lo = 0
+hi = 100
+why = "the DIFF reader's fix-up of files before 2.06 clamps it to 0..100 (civ3/game/biq/sections.cpp, read_difficulties)"
+
+["scenario.difficulties[]|ai_defensive_start_units"]
+lo = 0
+hi = 100
+why = "the DIFF reader's fix-up of files before 2.06 clamps it to 0..100 (civ3/game/biq/sections.cpp, read_difficulties)"
+
+["scenario.difficulties[]|ai_offensive_start_units"]
+lo = 0
+hi = 100
+why = "the DIFF reader's fix-up of files before 2.06 clamps it to 0..100 (civ3/game/biq/sections.cpp, read_difficulties)"
+
+["scenario.difficulties[]|extra_start_unit_1"]
+lo = 0
+hi = 100
+why = "the DIFF reader's fix-up of files before 2.06 clamps it to 0..100 (civ3/game/biq/sections.cpp, read_difficulties)"
+
+["scenario.difficulties[]|extra_start_unit_2"]
+lo = 0
+hi = 100
+why = "the DIFF reader's fix-up of files before 2.06 clamps it to 0..100 (civ3/game/biq/sections.cpp, read_difficulties)"
+
+["scenario.difficulties[]|additional_free_support"]
+lo = 0
+hi = 100
+why = "the DIFF reader's fix-up of files before 2.06 clamps it to 0..100 (civ3/game/biq/sections.cpp, read_difficulties)"
+
+["scenario.difficulties[]|bonus_per_city"]
+lo = 0
+hi = 100
+why = "the DIFF reader's fix-up of files before 2.06 clamps it to 0..100 (civ3/game/biq/sections.cpp, read_difficulties)"
+
+# TFRM, the worker jobs.
+
+["scenario.worker_jobs[]|turns"]
+lo = 1
+hi = 1000
+why = "the job's reset clamps the airfield's turns to 1..1000 (civ3/game/biq/sections.cpp)"
+
+# CITY, a scenario's cities.
+
+["scenario.cities[]|size"]
+lo = 1
+hi = 255
+why = "the CITY record's reset clamps its size to 1..255 (civ3/game/biq/map_objects.cpp, max_city_size)"
+
+# RACE.
+
+["scenario.terrains[]|disease_strength"]
+lo = 0
+hi = 50
+why = "the TERR record's disease strength: 50 where its file lacks it (terrain_read's default), and 0 in some of the install's scenarios' records (real_biq.terrain)"
+
+["scenario.civilizations[]|governor_settings"]
+mask = 0x7F
+why = "the RACE record's governor bits: the install's scenarios' records set 0x75 of them, the sessions' 17..21 (real_biq.civilization)"
+
+["scenario.civilizations[]|build_never"]
+mask = 0x7FFF
+why = "the RACE record's building-kind bits, as build_often's 15: the install's scenarios' set 0x4020 of them (real_biq.civilization)"
+
+["scenario.civilizations[]|default_colour"]
+lo = 0
+hi = 31
+why = "a colour of the 32 the civilizations' colours index (unique_colour's 0..31); the install's scenarios' records hold 0..30 (real_biq.civilization)"
+
+["scenario.civilizations[]|aggression"]
+lo = -2
+hi = 2
+why = "the RACE reset and copy clamp it to -2..2 (civ3/game/biq/civilization.cpp)"
+
+# RULE, the rules: the reset's clamps (civ3/game/biq/game_rules.cpp, biq_rules_reset).
+
+["scenario|rules.future_tech_cost"]
+lo = 0
+hi = 600
+why = "the RULE record's future tech cost: the install's scenarios' records hold 200, 400 and 600 (real_biq.rules)"
+
+["scenario|rules.air_intercept_chance"]
+lo = 0
+hi = 100
+why = "biq_rules_reset clamps it to 0..100 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.stealth_intercept_chance"]
+lo = 0
+hi = 100
+why = "biq_rules_reset clamps it to 0..100 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.road_movement_rate"]
+lo = 1
+hi = 1000
+why = "biq_rules_reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.cities_per_army"]
+lo = 1
+hi = 1000
+why = "biq_rules_reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.hurry_turn_penalty"]
+lo = 0
+hi = 100
+why = "biq_rules_reset clamps it to 0..100 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.draft_turn_penalty"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.citizens_per_happy_face"]
+lo = 1
+hi = 1000
+why = "biq_rules_reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.riot_chance"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.love_king_min_population"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.border_expansion_multiplier"]
+lo = 1
+hi = 1000000
+why = "biq_rules_reset clamps it to 1..1000000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.forest_shields"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.starting_treasury"]
+lo = 0
+hi = 1000000
+why = "biq_rules_reset clamps it to 0..1000000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.food_per_citizen"]
+lo = 1
+hi = 100
+why = "biq_rules_reset clamps it to 1..100 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.building_defence_bonus"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.citizen_defence_bonus"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.fortress_defence_bonus"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.fortification_defence_bonus"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.river_defence_bonus"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.city_level_defence_bonus[]"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.city_level_max_size[]"]
+lo = 0
+hi = 1000
+why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.shield_value_in_gold"]
+lo = 1
+hi = 1000
+why = "biq_rules_reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp)"
+
+["scenario|rules.spaceship_part_count"]
+lo = 0
+hi = 100
+why = "biq_rules_reset clamps it to 0..100 (civ3/game/biq/game_rules.cpp); the RULE reader clamps the count too (docs/re/bic.md)"
+
+# GAME, the game setup: the reset's clamps (civ3/game/biq/game_rules.cpp).
+
+["scenario|game_setup.start_month"]
+lo = 1
+hi = 12
+why = "the GAME reset clamps it to 1..12 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+
+["scenario|game_setup.start_week"]
+lo = 1
+hi = 52
+why = "the GAME reset clamps it to 1..52 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+
+["scenario|game_setup.start_year"]
+lo = -10000
+hi = 10000
+why = "the GAME reset clamps it to -10000..10000 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+
+["scenario|game_setup.minute_time_limit"]
+lo = 0
+hi = 1440
+why = "the GAME reset clamps it to 0..1440 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+
+["scenario|game_setup.turn_limit"]
+lo = 1
+hi = 1000
+why = "the GAME reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+
+["scenario|game_setup.turns_per_timescale_part[]"]
+lo = 0
+hi = 1000
+why = "the GAME reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+
+["scenario|game_setup.time_units_per_turn[]"]
+lo = 0
+hi = 1000
+why = "the GAME reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+
+# Cities stand on any row of the map, its first and last too: the settler's
+# command (unit_can_perform_command's 0x20000002, map_city_site_blocked)
+# refuses a site by its tile and the tiles around, not by its row, and a
+# scenario's CITY records found their cities where they say
+# (map_place_scenario_city, docs/re/map.md). A generated map's land keeps
+# off its first and last rows [likely], so that real games had none there.
+
+["cities[]|x"]
+lo = 0
+hi = 361
+why = "a city stands on any tile of the map, of up to 362 columns: the settler's command (unit_can_perform_command, map_city_site_blocked) and a scenario's CITY records (map_place_scenario_city) check no column or row"
+
+["cities[]|y"]
+lo = 0
+hi = 361
+why = "a city stands on any tile of the map, its first and last rows too, of up to 362 rows: the settler's command (unit_can_perform_command, map_city_site_blocked) and a scenario's CITY records (map_place_scenario_city) check no row"
+
+["scenario.cities[]|x"]
+lo = 0
+hi = 361
+why = "map_place_scenario_city founds the record's city where it says, of any column of a map of up to 362 (docs/re/map.md)"
+
+["scenario.cities[]|y"]
+lo = 0
+hi = 361
+why = "map_place_scenario_city founds the record's city where it says, on any row of a map of up to 362 (docs/re/map.md)"
+
+# The scenario's version (VER#). The loader takes a file whose major is 2
+# to 12, and fails it with "bad version" (7) otherwise (docs/re/bic.md,
+# "Loading and writing", and VER#'s table); the readers compare `major +
+# minor * 0.01` with 2.08, 2.09, 4.00, 11.18, 11.19, 12.03 and 12.08, the
+# versions of older editors' files, whose minors are below 100 as that sum
+# reads them.
+["scenario|version.major"]
+lo = 2
+hi = 12
+why = "the loader fails a file of a major version outside 2..12 (bic.md, VER#)"
+
+["scenario|version.minor"]
+lo = 0
+hi = 99
+why = "the readers compare major + minor * 0.01 with older editors' versions (2.08 to 12.08; bic.md, VER#)"
+
+# The interface's settings, which the golden master's sessions (single
+# player games at one resolution, the map not zoomed out, no debug mode)
+# have one value of.
+
+["g:multiplayer_state"]
+lo = 0
+hi = 6
+why = "the network layer's state, 0 to 6, each set by the layer's code: 0 single player, 1 set up, 2 hosting, 3 joining, 4 the host's, 5 another's session, 6 closing (docs/re/multiplayer.md, The state)"
+
+["g:screen_width"]
+lo = 1024
+hi = 8192
+why = "the start-up's resolution: 1024x768, a video mode's (1152, 1280, 1600 wide), or with KeepRes the desktop's clamped to 1024..8192 by 768..8192 (docs/re/exe-os.md, the start-up's step 12)"
+
+["g:screen_height"]
+lo = 768
+hi = 8192
+why = "the start-up's resolution: 1024x768, a video mode's (864, 1024, 1200 high), or with KeepRes the desktop's clamped to 1024..8192 by 768..8192 (docs/re/exe-os.md, the start-up's step 12)"
+
+["g:map_zoomed"]
+lo = 0
+hi = 1
+why = "whether the map is zoomed out, a byte that the zoom key toggles and the zoom commands set to 0 or 1 (civ3/ui/main_screen.cpp, the Z key and the zoom's command; the city screen clears it while it shows)"
+
+["g:game+0x28"]
+values = [0, 1, 2, 3, 12, 13, 14, 15]
+why = "the game's debug_bits: 1 Clean Map and 2 the turn's units moved, each by the main screen, and 4 and 8 together, which only the debug toggle sets, at a new game's start of a scenario with its debug flag (docs/re/debug.md, The bits, and how the game turns it on)"
+
+# The C runtime's arguments of characters, counts and handles, which the
+# sessions pass few of, by what the game's callers pass.
+
+["toupper:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["tolower:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["isdigit:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["isspace:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["_ismbblead:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["_ismbbtype:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["_ismbbtype:s2"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["_flsbuf:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["_ungetc_lk:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["write_char:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["write_multi_char:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["_un_inc:s0"]
+lo = -128
+hi = 255
+why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
+
+["strncpy:s2"]
+lo = 0
+hi = 4096
+why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
+
+["memset:s2"]
+lo = 0
+hi = 4096
+why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
+
+["strncmp:s2"]
+lo = 0
+hi = 4096
+why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
+
+["memchr:s2"]
+lo = 0
+hi = 4096
+why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
+
+["_strnicmp:s2"]
+lo = 0
+hi = 4096
+why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
+
+["strncnt:s1"]
+lo = 0
+hi = 4096
+why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
+
+["write_string:s1"]
+lo = 0
+hi = 4096
+why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
+
+["_read:s2"]
+lo = 0
+hi = 4096
+why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
+
+["_read_lk:s2"]
+lo = 0
+hi = 4096
+why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
+
+["_write:s2"]
+lo = 0
+hi = 4096
+why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
+
+["_write_lk:s2"]
+lo = 0
+hi = 4096
+why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
+
+["fgets:s1"]
+lo = 0
+hi = 4096
+why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
+
+["_get_osfhandle:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_set_osfhnd:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_free_osfhnd:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_lock_fhandle:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_unlock_fhandle:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_close:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_close_lk:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_lseek:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_lseek_lk:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_read:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_read_lk:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_write:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["_write_lk:s0"]
+lo = -1
+hi = 2047
+why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"

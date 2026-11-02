@@ -224,6 +224,8 @@ TILE_POOL = 12
 # other than desert, and hills, mountains, jungle, marsh and volcano
 # grassland.
 TERRAINS = 14
+# The tile record's version that the reset gives (map.h's Tile::current_version).
+TILE_VERSION = 6
 DESERT, GRASSLAND, FLOOD_PLAIN, FOREST, VOLCANO = 0, 2, 4, 7, 10
 
 
@@ -234,17 +236,31 @@ def world_tile(rng: random.Random, vtable: int) -> Sparse:
     as bits of a few players; no resource, unit, camp's tribe, city or city
     area nor unknown_22 (-1), which the worlds that have them give their tiles (an id here
     would be one of none the world has); its features random, and the rest
-    the driver's fill."""
+    the reset's."""
     t = TILE
     data = Sparse(t.size)
     t.set(data, "vtable", vtable)
     for field in ("resource", "unit", "barbarian_tribe", "city_area", "city", "unknown_22"):
         t.set(data, field, -1)
+    # What the tile's reset gives the rest (civ3/game/tile.cpp, reset): no
+    # territory, art, old flags or effect, the record's version, its
+    # unknown_24, _34, _38 and _68 0, no radar cover nor connected cities;
+    # and a few rivers now and then, a bit per side.
+    for field, v in (("territory", 0), ("art", 0), ("old_flags", 0), ("unknown_24", 0), ("unknown_34", 0),
+                     ("unknown_38", 0), ("unknown_68", 0), ("radar_cover", 0), ("effect", 0),
+                     ("version", TILE_VERSION)):
+        t.set(data, field, v)
+    for k in range(32):
+        t.set(data, "connected_city", -1, k)
+    t.set(data, "rivers", 0 if rng.random() < 0.7 else rng.choice((1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 3, 0x88)))
     terrain = rng.randrange(TERRAINS)
     base = terrain if terrain < FLOOD_PLAIN or terrain > VOLCANO else DESERT if terrain == FLOOD_PLAIN else \
         rng.choice((1, 2, 3)) if terrain == FOREST else GRASSLAND
     t.set(data, "flags", rng.getrandbits(32) & ~0xFF00 | terrain << 12 | base << 8, 1)
-    t.set(data, "flags", rng.getrandbits(32), 2)
+    # Its features, bits 15 to 31 (map.h's Tile::features: rivers, landmarks,
+    # pine forests, chokepoints...), a few of them, as a map's tiles have;
+    # not bit 17, a city's area's (ai_city_sites.cpp), as it is no city's.
+    t.set(data, "flags", sum(1 << b for b in range(15, 32) if b != 17 and rng.random() < 0.08), 2)
     t.set(data, "landmass", rng.choice((0, 0, 0, 1)))
     # And no building mostly, else one of a few.
     t.set(data, "building", -1 if rng.random() < 0.6 else rng.randrange(8))
@@ -271,12 +287,17 @@ def method_tile(rng: random.Random) -> Sparse:
     of it."""
     t = TILE
     data = Sparse(t.size)
-    small = lambda n: -1 if rng.random() < 0.4 else rng.randrange(n) if rng.random() < 0.9 else rng.getrandbits(16)
-    t.set(data, "version", rng.randrange(-1, 8) if rng.random() < 0.9 else rng.getrandbits(8))
+    small = lambda n: -1 if rng.random() < 0.4 else rng.randrange(n)
+    t.set(data, "version", rng.randrange(-1, 8))
     for field in ("barbarian_tribe", "city", "building", "landmass", "unknown_22", "city_area"):
         t.set(data, field, small(8))
-    t.set(data, "unknown_24", rng.choice((0, 0, 1, rng.getrandbits(32))))
-    t.set(data, "rivers", rng.choice((0, 0, 1, 2, 3, rng.getrandbits(8))))
+    t.set(data, "unknown_24", rng.choice((0, 0, 1)))
+    # And the other fields of its BIQ record, which the TILE writer writes:
+    # a resource (none mostly), its art and unknown_34.
+    t.set(data, "resource", -1 if rng.random() < 0.7 else rng.randrange(8))
+    t.set(data, "art", rng.randrange(8))
+    t.set(data, "unknown_34", rng.choice((0, 0, 0, 1)))
+    t.set(data, "rivers", rng.choice((0, 0, 1, 2, 3, 0x88)))
     # None, else a player's (invariants.tile).
     t.set(data, "territory", rng.choice((0, 0, 1, 2, rng.randrange(32))))
     terrain = rng.randrange(15) << 12 | rng.randrange(15) << 8
@@ -284,7 +305,7 @@ def method_tile(rng: random.Random) -> Sparse:
     bits = lambda: sum(1 << b for b in range(32) if rng.random() < 0.15) if rng.random() < 0.8 else rng.getrandbits(32)
     t.set(data, "flags", bits(), 0)
     t.set(data, "flags", bits(), 2)
-    t.set(data, "old_flags", rng.getrandbits(32))
+    t.set(data, "old_flags", 0 if rng.random() < 0.8 else rng.getrandbits(32))
     players = lambda: sum(1 << p for p in range(8) if rng.random() < 0.3) if rng.random() < 0.8 else rng.getrandbits(32)
     for k in range(3):
         t.set(data, "visible", players() if rng.random() < 0.5 else 0, k)
@@ -304,9 +325,10 @@ def player_object(rng: random.Random, edge: int | None) -> Sparse:
     # The tiles explored, now and then one short of a count at which the
     # main screen's player's advisor closes.
     p.set(data, "tiles_discovered", rng.choice((34, 54, 74)) if rng.random() < 0.3 else rng.randrange(200))
-    # At war with others only (invariants.relations).
+    # At war with others only (invariants.relations), a bool as the game
+    # keeps it.
     for k in range(32):
-        p.set(data, "at_war", 0 if k == index else rng.choice((0, 1, 1)) if rng.random() < 0.9 else rng.getrandbits(8), k)
+        p.set(data, "at_war", 0 if k == index else rng.choice((0, 1, 1)), k)
     return data
 
 # A unit (civ3/include/civ3/game/unit.h): the fields its record functions
@@ -320,6 +342,36 @@ UNIT = Struct("Unit", 0x404, {
     "animation": (0x27C, "I", 1),
 })
 UNIT_ESCORTERS = UNIT.offset("escorters")
+# What a spawned unit holds in the game's fields that its constructors and
+# `init` set (docs/re/units.md, "Fields": "ctor" and "init"), as (offset,
+# struct format, value): where a generator gives nothing else, a unit has
+# these, not random bytes. Its id, place, owner, race, tribe, type and
+# experience are the spawn's, which each generator picks.
+UNIT_INIT = (
+    (0x2C, "i", -1), (0x30, "i", -1),  # previous_x, previous_y
+    (0x48, "I", 0), (0x4C, "i", 0), (0x50, "i", 0), (0x54, "i", 0), (0x58, "i", -1),  # status to job
+    (0x5C, "B", 0), (0x5D, "B", 0), (0x60, "i", -1), (0x64, "i", 0), (0x68, "B", 0),  # selected to automated
+    (0x6C, "i", -1), (0x70, "i", -1), (0xB0, "i", -1), (0xB4, "i", -1), (0xB8, "i", -1), (0xBC, "i", -1),
+    (0x1C0, "i", 0), (0x1C4, "i", -1), (0x1C8, "i", -1), (0x1D0, "i", -1), (0x1D4, "i", 0), (0x1D8, "i", -1),
+    (0x1DC, "B", 0), (0x1E0, "i", -1), (0x1E4, "i", -1), (0x1E8, "B", 0), (0x1EA, "h", -1), (0x1EC, "b", -1),
+    (0x1ED, "B", 0), (0x1F0, "i", 2), (0x1F4, "i", 0),  # unknown_1ed, record_version, leader_kind
+    (0x22C, "i", 0), (0x230, "i", -1), (0x234, "i", 0), (0x238, "i", 0), (0x23C, "i", 0), (0x240, "i", 0),
+    (0x244, "B", 0), (0x248, "i", -1), (0x24C, "B", 0), (0x24D, "B", 0), (0x24E, "B", 0), (0x24F, "B", 0),
+    (0x250, "B", 0), (0x254, "i", -1), (0x258, "B", 1), (0x259, "B", 0),
+)
+
+
+def unit_init(data, size: int | None = None):
+    """Writes UNIT_INIT's fields into a unit's bytes (a Sparse or a
+    bytearray), those of its first `size` bytes (a generator's unit can be
+    shorter than the game's)."""
+    n = len(data) if size is None else size
+    for off, fmt, v in UNIT_INIT:
+        if off + struct.calcsize("<" + fmt) <= n:
+            if isinstance(data, Sparse):
+                data.pack_into("<" + fmt, off, v)
+            else:
+                struct.pack_into("<" + fmt, data, off, v)
 UNIT_OWNER = 0x34
 UNIT_FOURCC = int.from_bytes(b"UNIT", "little")
 # The UNIT record of today: its first field and its bytes; the older formats'
@@ -400,8 +452,15 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
     its vector has (escorter_objects)."""
     u = UNIT
     data = random_object(rng, u)
-    # Its owner is a player (invariants.unit_record).
-    data[UNIT_OWNER:UNIT_OWNER + 4] = rng.randrange(32).to_bytes(4, "little")
+    # A spawned unit's fields (UNIT_INIT), and the spawn's: an id, a tile, a
+    # player as its owner (invariants.unit_record) and a civilization's
+    # race, no tribe, a type and a level of experience.
+    unit_init(data)
+    owner = rng.randrange(32)
+    for off, v in ((0x20, rng.randrange(64)), (0x24, rng.randrange(100)), (0x28, rng.randrange(100)),
+                   (UNIT_OWNER, owner), (0x38, rng.randrange(32)), (0x3C, -1 if owner else 0x4B),
+                   (0x40, rng.randrange(16)), (0x44, rng.randrange(4))):
+        data.pack_into("<i", off, v)
     version, ids = UNIT_EDGES[edge] if edge is not None else (
         2 if rng.random() < 0.7 else rng.choice((0, 1, 3, -1, rng.getrandbits(32))),
         rng.choice(("none", "free", "free", "ids", "ids", "empty", "ids")))
@@ -470,7 +529,8 @@ TERRAIN = Struct("Terrain", 0xF0, {
     "mining_bonus": (0x50, "i", 1), "road_bonus": (0x54, "i", 1), "defence_bonus": (0x58, "i", 1),
     "movement_cost": (0x5C, "i", 1), "resource_count": (0x60, "i", 1), "food": (0x64, "i", 1),
     "shields": (0x68, "i", 1), "commerce": (0x6C, "i", 1), "worker_job": (0x70, "i", 1),
-    "pollution_effect": (0x74, "i", 1), "allow_cities": (0x78, "B", 1), "impassable": (0x7A, "B", 1),
+    "pollution_effect": (0x74, "i", 1), "allow_cities": (0x78, "B", 1), "allow_colonies": (0x79, "B", 1),
+    "impassable": (0x7A, "B", 1),
     "impassable_by_wheeled": (0x7B, "B", 1), "allow_radar_towers": (0x7F, "B", 1), "unknown_80": (0x80, "i", 1),
     "landmark_enabled": (0x84, "B", 1), "landmark_food": (0x88, "i", 1), "landmark_defence_bonus": (0xA4, "i", 1),
     "landmark_name": (0xA8, "B", 32), "landmark_civilopedia_entry": (0xC8, "B", 32), "flags": (0xE8, "I", 1),

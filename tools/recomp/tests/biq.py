@@ -34,8 +34,8 @@ from __future__ import annotations
 
 import random
 
-from . import files, world
-from .harness import DATA, DATA_SIZE, Sparse
+from . import files, real_biq, world
+from .harness import DATA, DATA_SIZE, FIXED_SLOTS_END, Sparse
 
 M32 = 0xFFFFFFFF
 TAGS = ("BLDG", "TECH", "CTZN", "GOVT", "RACE")
@@ -45,11 +45,9 @@ COUNT = {"BLDG": 0x878, "CTZN": 0x880, "GOVT": 0x8A0, "RACE": 0x8AC, "TECH": 0x8
 ARRAY = {"BLDG": 0xBA4, "CTZN": 0xBA8, "GOVT": 0x3CD0, "RACE": 0x3CC8, "TECH": 0x3E18}
 WINDOW = (0x848, 0x8E0)
 VERSION_MAJOR, VERSION_MINOR = 0x8D8, 0x8DC
-# Versions (major, minor) around 2.08 and 11.18, the game's 12.8, and those
-# whose major or minor is negative as a signed dword (`fiadd` takes the
-# major as signed, `fild qword` the minor as unsigned).
-VERSIONS = [(12, 8), (2, 7), (2, 8), (2, 9), (11, 17), (11, 18), (11, 19), (0, 0), (4, 0), (0x80000000, 5),
-            (2, 0x80000000), (11, 0xFFFFFFF0)]
+# Versions (major, minor) around 2.08 and 11.18, the game's 12.8 and 4.00:
+# files the loader takes, whose major is 2 to 12 (bic.md, VER#).
+VERSIONS = [(12, 8), (2, 7), (2, 8), (2, 9), (11, 17), (11, 18), (11, 19), (4, 0), (2, 0), (12, 0)]
 
 COUNT_EDGES = [0, 1, 2, 3, 5, 8, M32, 0x80000000, 0xFFFFFFF0]
 RECORD_EDGES = 3
@@ -102,6 +100,12 @@ def d(v: int) -> bytes:
     return (v & M32).to_bytes(4, "little")
 
 
+def place_bytes(lay, st, data: bytes) -> int:
+    a = lay.place(len(data), 0)
+    st.write(a, data)
+    return a
+
+
 def names(rng: random.Random, lay, st, n: int, size: int) -> int:
     a = lay.place(max(n * size, 4), 0)
     st.write(a, b"".join(text(rng, size) for _ in range(n)))
@@ -131,8 +135,9 @@ def government_bytes(rng: random.Random, lay, st, edge: int | None) -> Sparse:
 
 
 def civilization(rng: random.Random, lay, st, edge: int | None, vtable: int | None = None) -> int:
-    """A civilization record: random bytes, its lists null, of its own or
-    borrowed (the edge cases: each kind for all three lists), with names."""
+    """A civilization record: texts and random numbers, its lists null, of
+    its own or borrowed (the edge cases: each kind for all three lists),
+    with names."""
     data = civilization_bytes(rng, lay, st, edge, vtable)
     obj = lay.place(len(data), 0)
     st.write(obj, data)
@@ -144,6 +149,38 @@ def civilization_bytes(rng: random.Random, lay, st, edge: int | None, vtable: in
     placed."""
     c = world.CIVILIZATION
     data = Sparse(c.size)
+    # A real scenario's record as its reader leaves it (real_biq), whose
+    # texts a copy reads up to their NULs; in the random states its own
+    # lists, at most a few names of each.
+    real = None
+    recs = real_biq.file_records("RACE")
+    for _ in range(8 if recs else 0):
+        real = real_biq.civilization(rng.choice(recs))
+        if real:
+            break
+    if real:
+        data[:c.size] = bytes(real[0])
+    else:
+        data[:c.size] = b"".join(d(dword(rng)) for _ in range(c.size // 4))
+        for field in ("leader_name", "leader_title", "civilopedia", "adjective", "name", "noun"):
+            at, n = c.offset(field), c.fields[field][2]
+            data[at:at + n] = text(rng, n)
+        for field in ("forward_animations", "reverse_animations"):
+            at = c.offset(field)
+            data[at:at + 0x410] = b"".join(text(rng, 0x104) for _ in range(4))
+    # Its vtable: the caller's, or one of random words, as nothing these
+    # tests run calls it (the games' records have the constructor's).
+    if vtable is None:
+        vtable = place_bytes(lay, st, rng.randbytes(0x20))
+    if real and edge is None:
+        for (names_field, borrowed, counted, size), names_ in zip(world.CIVILIZATION_LISTS, real[1]):
+            n = min(len(names_) // size, rng.randrange(1, 5))
+            c.set(data, names_field, place_bytes(lay, st, names_[:n * size]) if n else 0)
+            c.set(data, counted, n)
+            c.set(data, borrowed, 0)
+        if vtable is not None:
+            c.set(data, "vtable", vtable)
+        return data
     for names_field, borrowed, counted, size in world.CIVILIZATION_LISTS:
         e = edge if edge is not None else rng.choices(range(RECORD_EDGES), (1, 3, 1))[0]
         n = rng.randrange(1, 4)
@@ -206,8 +243,11 @@ def scenario(rng: random.Random, lay, st, tag: str, edge: int | None, vtable: in
     """The scenario's fields that the section's code uses, at `this` and
     the window's and the array's offsets, the rest of it in other data or
     unmapped; with an old array (none, one or two records) and a version."""
+    # The old array's count, as its last reading left it (a count without
+    # its array only where an allocation failed, which the game meets only
+    # out of memory).
     old = rng.randrange(3)
-    count_ = old if rng.random() < 0.9 else rng.choice((0, M32))
+    count_ = old
     if old == 0:
         array = 0
     elif tag == "GOVT":
@@ -227,15 +267,20 @@ def scenario(rng: random.Random, lay, st, tag: str, edge: int | None, vtable: in
     else:
         array = lay.place(0x20, 0)
     major, minor = VERSIONS[edge] if edge is not None else \
-        rng.choice(VERSIONS) if rng.random() < 0.6 else (rng.randrange(13), rng.randrange(100))
+        rng.choice(VERSIONS) if rng.random() < 0.6 else (rng.randrange(2, 13), rng.randrange(100))
     for _ in range(10000):
-        this = DATA + rng.randrange(0, DATA_SIZE - 0x4000) & ~3
-        spans = [(this + WINDOW[0], this + WINDOW[1]), (this + ARRAY[tag], this + ARRAY[tag] + 4)]
+        # Past the tester's fixed slots, which would be its first fields.
+        this = DATA + rng.randrange(FIXED_SLOTS_END, DATA_SIZE - 0x4000) & ~3
+        # Its start too, so that no other object is where it starts (which
+        # the range check would take for its first fields).
+        spans = [(this, this + 4), (this + WINDOW[0], this + WINDOW[1]), (this + ARRAY[tag], this + ARRAY[tag] + 4)]
         if all(lay.free(lo, hi) and DATA <= lo and hi <= DATA + DATA_SIZE for lo, hi in spans):
             break
     else:
         raise RuntimeError("no room in the data region for the scenario's fields")
     lay.used += spans
+    # The scenario is those spans alone (ranges.check's parts).
+    st.parts += spans
     window = Sparse(WINDOW[1] - WINDOW[0])
     for off, v in ((COUNT[tag], count_), (VERSION_MAJOR, major), (VERSION_MINOR, minor)):
         window[off - WINDOW[0]:off - WINDOW[0] + 4] = d(v)
@@ -249,8 +294,14 @@ def record_bytes(rng: random.Random, lay, st) -> Sparse:
     the bytes it sets."""
     c = world.CIVILIZATION
     data = Sparse(c.size)
-    for names_field, borrowed, _, _ in world.CIVILIZATION_LISTS:
-        c.set(data, borrowed, rng.choice((0, 1)))
+    # Its lists as a reading leaves them, its own (or none) or borrowed,
+    # with their counts.
+    for names_field, borrowed, counted, size in world.CIVILIZATION_LISTS:
+        own = rng.random() < 0.6
+        n = rng.randrange(1, 4) if own else 0
+        c.set(data, names_field, names(rng, lay, st, n, size) if own else 0)
+        c.set(data, counted, n)
+        c.set(data, borrowed, 0 if own else rng.choice((0, 1)))
     return data
 
 
@@ -417,6 +468,8 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
         st.write(vtable, b"".join(d(x) for x in words))
         return civilization(rng, lay, st, edge, vtable)
     if base == "biq-scenario":
+        # Its resizes allocate the new array unchecked.
+        ctx["allocations-hold"] = True
         vtable = lay.place(4, 0)
         st.write(vtable, d(entry["thiscall1"] if param == "GOVT" else rng.getrandbits(32)))
         return scenario(rng, lay, st, param, edge, vtable)

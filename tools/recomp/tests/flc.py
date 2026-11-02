@@ -490,6 +490,21 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
         st.write(IN + case.size, case.after)
     st.write(FS_AT, F.one_file(PATH_NAME, IN, case.size, case.opens))
     w32(F.FS_PTR, FS_AT)
+    # The objects that the notes hash whole (driver: FLC_hash) start with
+    # the bytes an allocation leaves, which the code sets or never reads but
+    # the hash does (the FLC's padding at 0x80, the bytes of a player's
+    # sprite that the attach leaves): the state's, not the fill, so that the
+    # notes do not change with it.
+    for obj in (FLC_AT, PLAYER_AT, TARGET_AT):
+        st.write(obj, rng.randbytes(FLC_SIZE))
+    # The jgl sprites' pixels, which the notes hash whole too, where a frame
+    # writes only those it changes: cleared, as a new sprite's are.
+    st.write_zeros(PIX_MAIN, case.width * case.height)
+    st.write_zeros(PIX_TARGET, case.target[0] * case.target[1])
+    # The jgl palette's colours, which GetRGB gives the decoder and SetRGB's
+    # note hashes back, where a colour chunk changes some: the colours an
+    # earlier palette left, which no decision reads.
+    st.write(PAL_STORE, rng.randbytes(0x300))
     # The mapped file's vtable, whose slot 0 the FLC's close calls.
     w32(places["mapped_file_vtable"], entries["file_delete"])
     w32(W_POOL, POOL)
@@ -529,7 +544,7 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     # The generic stubs' thread, heap, call log and queue of results.
     for a, v in ((G.TLS, 0), (G.LAST_ERROR, 0), (G.THREAD_ID, 1), (G.HEAP, HEAP), (G.HEAP_START, HEAP),
                  (G.HEAP_END, HEAP_END), (G.ALLOC_LEFT, case.news_left),
-                 (G.TLS_FAILS, 0), (G.LOG_COUNT, 0), (G.LOG_HASH, G.FNV_BASIS), (G.LOG_PTR, LOG_AREA),
+                 (G.TLS_FAILS, 0), (G.POPUP_ANCHOR, 0), (G.LOG_COUNT, 0), (G.LOG_HASH, G.FNV_BASIS), (G.LOG_PTR, LOG_AREA),
                  (G.LOG_END, LOG_AREA + LOG_AREA_SIZE), (G.RESULTS, QUEUE), (G.RESULTS_START, QUEUE),
                  (G.RESULTS_END, QUEUE + 0x40)):
         w32(a, v)

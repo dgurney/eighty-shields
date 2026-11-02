@@ -8,6 +8,8 @@
 // initial states:
 //
 //   L <code base> <code file> <fs base> <region base> <size> ...   memory layout
+//   R <addr> <file>                                       the image's initialised data at <addr>: the file's bytes, which
+//                                                         the region pages of the tests with opt_image start with
 //   T <id> <entry> <opts> [<first>]                       begin a test; its states are numbered from <first> (default 0)
 //   K <addr> <mask>                                       compare only these bits of a memory dword
 //   G <reg> <mask>                                        compare only these bits of a register
@@ -21,6 +23,8 @@
 //   X <cw> <sw> <tag> <st0> ... <st7>                    x87 state (physical registers, double bits)
 //   W <addr> <size>                                       memory override, as H
 //   F <addr> <file>                                       memory override: the file's bytes
+//   0 <addr> <size>                                       memory override: <size> zero bytes, after the F lines and
+//                                                         before the H and W lines
 //   N <hex bytes>                                         x87 instruction for the native oracle
 //   C <mask>                                              x87 status word bits to compare
 //   Y <addr> <slot>                                       a whole function's return address, and where the call pushes it
@@ -42,6 +46,8 @@
 //                                                         Unicorn's runs of them, against the lifted code with its calls of each
 //                                                         <from> going to the function at <to>; the A, P, Q and J lines after it
 //                                                         are its own
+//   Z [<addr> ...]                                        run the original's lifted code again on each state the first
+//                                                         variant compared, with another fill (check_fill)
 //   E                                                     end of test
 //
 // All numbers are hexadecimal, and all but the H and W lines' bytes text. Output, one line per failing state (up to a
@@ -58,6 +64,11 @@
 //   P <id> <microseconds> <cached> <rerun> <foreign>      how long the test's states took, how many had Unicorn's result
 //                                                         from the cache, how many of those ran again, and how many
 //                                                         reached other code, whose results are not kept
+//   G <id> <state> <cause> <field>=<first>/<second> ...  a state whose outcome differs with another fill (Z line), and
+//                                                         for the first ones where the original's runs went apart
+//   W <id> <checked> <failed> <copies> <masked>           the states run with another fill, those whose outcome
+//                                                         differed, those that differed only in copies of it, and
+//                                                         those only in what masked readers kept (traced_masked)
 //
 // A variant prints its own F, D, Z and R lines, under its id. Passed, failed
 // and known states are the ones whose final states were compared.
@@ -145,6 +156,11 @@ enum Opt : uint32_t {
 	// each state's reference, and print them (C lines): the overrides
 	// suite's coverage of the originals (report.function_coverage).
 	opt_cover = 4096,
+	// The region pages start with the image's initialised data (R lines)
+	// where they hold it, as the game's memory does, and with the fill
+	// elsewhere: the overrides suite's, whose copies read the image's
+	// constants and initialised globals in place.
+	opt_image = 8192,
 };
 
 struct Region {
@@ -162,6 +178,7 @@ struct State {
 	uint64_t st[8] = {};
 	std::vector<std::pair<uint32_t, std::string>> writes;
 	std::vector<std::pair<uint32_t, std::string>> files; // F lines: address, path
+	std::vector<std::pair<uint32_t, uint32_t>> zeros;    // 0 lines: address, size
 };
 
 // Known differences (tests/known.py): what a state may differ in and still
@@ -264,6 +281,8 @@ struct Test {
 	size_t reserve = SIZE_MAX; // index of the first reserve state
 	uint64_t max_blocks = kUnicornBlocks; // M line
 	time_t max_seconds = kLiftedSeconds;
+	bool fill_check = false; // Z line (check_fill)
+	std::vector<uint32_t> masked; // Z line's addresses: the copies' readers that the heap audit lists as masked (check_fill)
 };
 
 const char* const kRegNames[8] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
@@ -271,6 +290,8 @@ const int kUcRegs[8] = {UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_R
                         UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_ESI, UC_X86_REG_EDI};
 
 std::vector<Region> g_regions;
+// The image's initialised data (R lines): its address and bytes, in order.
+std::vector<std::pair<uint32_t, std::vector<uint8_t>>> g_image;
 std::vector<uint8_t> g_code;
 uint32_t g_code_base = 0;
 uint32_t g_code_size = 0; // in whole pages
@@ -356,6 +377,12 @@ std::string f80_str(const F80& v) {
 	return buf;
 }
 
+std::string hex8(uint32_t v) {
+	char buf[12];
+	std::snprintf(buf, sizeof buf, "%08x", v);
+	return buf;
+}
+
 std::string hex(uint64_t v) {
 	char buf[24];
 	std::snprintf(buf, sizeof buf, "%llx", static_cast<unsigned long long>(v));
@@ -415,8 +442,8 @@ bool fixed_page(uint32_t page) {
 }
 
 // A demand page's initial words.
-void fill_demand_words(uint8_t* p, uint32_t page) {
-	Rng rng{g_fill_seed ^ (static_cast<uint64_t>(page) * 0xD1B54A32D192ED03ull)};
+void fill_demand_words(uint8_t* p, uint32_t page, uint64_t seed = g_fill_seed) {
+	Rng rng{seed ^ (static_cast<uint64_t>(page) * 0xD1B54A32D192ED03ull)};
 	fill_words(reinterpret_cast<uint32_t*>(p), kPage / 4, rng, g_fill_opts, g_fill_small);
 }
 
@@ -480,10 +507,16 @@ const Region* filled_region(uint32_t page) {
 	return nullptr;
 }
 
-// A region page's initial words.
-void region_words(uint8_t* p, const Region& r, uint32_t page) {
-	Rng rng{g_fill_seed + (r.words + (page - r.base) / 4) * kRngStep};
+// A region page's initial words: the image's data where the test starts
+// from it, which the state holds whatever its fill, and the fill elsewhere.
+void region_words(uint8_t* p, const Region& r, uint32_t page, uint64_t seed = g_fill_seed) {
+	Rng rng{seed + (r.words + (page - r.base) / 4) * kRngStep};
 	fill_words(reinterpret_cast<uint32_t*>(p), kPage / 4, rng, g_fill_opts, g_fill_small);
+	if (!(g_fill_opts & opt_image)) return;
+	for (const auto& [addr, bytes] : g_image) {
+		const uint64_t lo = std::max<uint64_t>(addr, page), hi = std::min<uint64_t>(uint64_t{addr} + bytes.size(), uint64_t{page} + kPage);
+		if (lo < hi) std::memcpy(p + (lo - page), bytes.data() + (lo - addr), hi - lo);
+	}
 }
 
 // Without `fill` the caller writes the whole page.
@@ -694,12 +727,14 @@ void release_unicorn_pages() {
 	release_pages(g_upages);
 }
 
-void fill_regions(const Test& t, const State& s) {
+// With `seed`, the bytes that the state does not write are filled from it
+// rather than from the state's seed (check_fill).
+void fill_regions(const Test& t, const State& s, uint64_t seed) {
 	release_pages(g_lpages);
 	release_unicorn_pages();
 	release_region_pages(g_lregion);
 	release_region_pages(g_uregion);
-	g_fill_seed = s.seed;
+	g_fill_seed = seed;
 	g_fill_opts = t.opts;
 	g_no_demand = t.opts & opt_no_demand;
 	g_fill_small = (t.opts & opt_small_fill) && s.seed % 4 == 0;
@@ -710,6 +745,10 @@ void fill_regions(const Test& t, const State& s) {
 	for (const auto& [addr, path] : s.files) {
 		const std::vector<uint8_t> bytes = read_file(path);
 		write(addr, bytes.data(), bytes.size());
+	}
+	for (const auto& [addr, size] : s.zeros) {
+		fill_region_range(g_lregion, addr, size);
+		std::memset(g_lmem + addr, 0, size);
 	}
 	for (const auto& [addr, bytes] : t.writes) write(addr, bytes.data(), bytes.size());
 	for (const auto& [addr, bytes] : s.writes) write(addr, bytes.data(), bytes.size());
@@ -736,6 +775,8 @@ void fill_regions(const Test& t, const State& s) {
 		std::memcpy(m + kUserFrame, user_frame, sizeof user_frame);
 	}
 }
+
+void fill_regions(const Test& t, const State& s) { fill_regions(t, s, s.seed); }
 
 Final run_lifted(const Test& t, const State& s, rc::HostFn fn) {
 	Final f;
@@ -1480,6 +1521,7 @@ std::string state_key(const Test& t, const State& s) {
 		const std::vector<uint8_t> bytes = read_file(path);
 		h.add(addr).add(Sha256().add(bytes.data(), bytes.size()).digest());
 	}
+	for (const auto& [addr, size] : s.zeros) h.add(addr).add(size);
 	for (const auto* writes : {&t.writes, &s.writes})
 		for (const auto& [addr, bytes] : *writes) h.add(addr).add(uint64_t{bytes.size()}).add(bytes.data(), bytes.size());
 	const Digest d = h.digest();
@@ -1671,6 +1713,497 @@ void load_references(const std::string& path) {
 	}
 }
 
+// ------------------------------------------------------- the second fill
+//
+// The bytes a state does not write hold the fill (fill_regions), random
+// words that no game gives the code. A state whose outcome depends on them
+// reads garbage, whether or not the original crashes on it (README.md,
+// "Reachable states"). With the Z line, each state that the test's first
+// variant compared (the original's lifted code against Unicorn's run of the
+// original) runs that lifted code again, once with the state's fill and once
+// with another, and fails where the two runs end otherwise: in how they
+// ended, their registers, the x87 results, or a byte of memory that either
+// run changed or that the state wrote (G line). The lifted code stands for
+// the original: it was just found to run this state as the original does,
+// it is the recompiler's, which the other suites test instruction by
+// instruction, and it is native, so the check costs two lifted runs, not
+// two of Unicorn's. A byte that both runs left as its fill differs between
+// them and is no outcome; a byte that each run copied from the same place
+// of its fill is a copy, not a decision (copied_from), and fails nothing.
+// For the first failing states of a test, Unicorn runs the original on both
+// fills with a trace, which gives where the runs went apart and the last
+// read of a byte of the fill before it.
+
+constexpr uint64_t kSecondFill = 0xC2B2AE3D27D4EB4Full;
+
+using PageBytes = std::vector<uint8_t>;
+
+struct FillRun {
+	uint64_t seed = 0;
+	Final f;
+	std::unordered_map<uint32_t, PageBytes> start; // the pages fill_regions wrote, as it left them
+	std::unordered_map<uint32_t, PageBytes> end;   // the pages the run touched, as it left them
+	void initial(uint32_t page, uint8_t* out) const {
+		if (const auto it = start.find(page); it != start.end()) std::memcpy(out, it->second.data(), kPage);
+		else if (const Region* r = filled_region(page)) region_words(out, *r, page, seed);
+		else fill_demand_words(out, page, seed);
+	}
+	void final_bytes(uint32_t page, uint8_t* out) const {
+		if (const auto it = end.find(page); it != end.end()) std::memcpy(out, it->second.data(), kPage);
+		else initial(page, out);
+	}
+	bool ended() const { return f.status == "ok" || (f.status == "fault" && f.fault == kExit); }
+};
+
+void snap(std::unordered_map<uint32_t, PageBytes>& m, uint32_t page) {
+	m[page].assign(g_lmem + page, g_lmem + page + kPage);
+}
+
+FillRun run_fill(const Test& t, const State& s, rc::HostFn fn, uint64_t seed) {
+	FillRun r;
+	r.seed = seed;
+	fill_regions(t, s, seed);
+	for (size_t k = 0; k < g_lregion.count; ++k) snap(r.start, g_lregion.pages[k]);
+	snap(r.start, kMagic), snap(r.start, kGdt);
+	g_redirect = nullptr;
+	r.f = run_lifted(t, s, fn);
+	for (size_t k = 0; k < g_lregion.count; ++k) snap(r.end, g_lregion.pages[k]);
+	for (size_t k = 0; k < g_lpages.count; ++k) snap(r.end, g_lpages.pages[k]);
+	snap(r.end, kMagic), snap(r.end, kGdt);
+	return r;
+}
+
+// Each page either run touched: the initial and final bytes of both.
+struct FillPage {
+	std::array<uint8_t, kPage> ia, ib, fa, fb;
+};
+
+struct FillDiff {
+	std::string cause; // status, registers, x87, memory, copy, or none
+	std::string fields;
+	std::vector<uint32_t> bytes; // differing bytes that are no copies
+	size_t copied = 0;           // differing bytes that are copies
+	bool more = false;           // more bytes than `bytes` differ, which are no copies
+};
+
+// Splits the differing bytes `d` (sorted) into copies of the fill, bytes
+// that each run holds from the same other place of its own initial bytes,
+// and the others. A copy starts where four differing bytes, none more than
+// 16 apart (a struct copied whole, with its padding between fields the
+// state wrote, which differ in neither run), are the initial bytes of one
+// place in both runs, so that a computed value matches a place of the
+// fill by chance once in 2^64, and goes on while the bytes after it are
+// at the same shift; fewer bytes are copies only at a shift found so for
+// the state, as the tail of a copy whose other bytes the state wrote.
+// The differing bytes that no copy explains kept of a state (split_copies).
+constexpr size_t kShownBytes = 64;
+
+void split_copies(const std::unordered_map<uint32_t, FillPage>& pages, const std::vector<uint32_t>& d,
+                  std::vector<uint32_t>& others, size_t& copied, bool& more) {
+	if (d.empty()) return;
+	uint32_t cached_page = 1;
+	const FillPage* cached = nullptr;
+	auto at = [&](uint32_t a) -> const FillPage* {
+		if ((a & ~(kPage - 1)) != cached_page) {
+			cached_page = a & ~(kPage - 1);
+			const auto it = pages.find(cached_page);
+			cached = it == pages.end() ? nullptr : &it->second;
+		}
+		return cached;
+	};
+	auto match = [&](uint32_t x, uint32_t shift) {
+		if (!shift) return false;
+		const FillPage* src = at(x + shift);
+		if (!src) return false;
+		const uint8_t ia = src->ia[(x + shift) & (kPage - 1)], ib = src->ib[(x + shift) & (kPage - 1)];
+		const FillPage* dst = at(x);
+		return ia == dst->fa[x & (kPage - 1)] && ib == dst->fb[x & (kPage - 1)];
+	};
+	// The places of the fill, by their initial bytes in both runs: those
+	// where the fills differ, which a differing byte's copy is from. Made
+	// at the first search.
+	std::vector<uint32_t> starts, offsets;
+	auto index = [&] {
+		starts.assign(0x10001, 0);
+		for (const auto& [page, p] : pages)
+			for (uint32_t o = 0; o < kPage; ++o)
+				if (p.ia[o] != p.ib[o]) ++starts[(uint32_t{p.ia[o]} << 8 | p.ib[o]) + 1];
+		for (size_t k = 1; k < starts.size(); ++k) starts[k] += starts[k - 1];
+		offsets.resize(starts.back());
+		std::vector<uint32_t> next(starts.begin(), starts.end() - 1);
+		for (const auto& [page, p] : pages)
+			for (uint32_t o = 0; o < kPage; ++o)
+				if (p.ia[o] != p.ib[o]) offsets[next[uint32_t{p.ia[o]} << 8 | p.ib[o]]++] = page + o;
+	};
+	std::vector<uint32_t> known;
+	auto search = [&](size_t i) -> uint32_t {
+		if (i + 4 > d.size()) return 0;
+		for (size_t k = i + 1; k < i + 4; ++k)
+			if (d[k] - d[k - 1] > 16) return 0;
+		if (starts.empty()) index();
+		const FillPage* p = at(d[i]);
+		const uint32_t o = d[i] & (kPage - 1), key = uint32_t{p->fa[o]} << 8 | p->fb[o];
+		for (uint32_t c = starts[key]; c < starts[key + 1]; ++c) {
+			const uint32_t shift = offsets[c] - d[i];
+			bool all = true;
+			for (size_t k = i; all && k < i + 4; ++k) all = match(d[k], shift);
+			if (all) return shift;
+		}
+		return 0;
+	};
+	for (size_t i = 0; i < d.size();) {
+		uint32_t shift = search(i);
+		if (shift) {
+			if (std::find(known.begin(), known.end(), shift) == known.end()) known.push_back(shift);
+		} else {
+			for (const uint32_t k : known)
+				if (match(d[i], k)) {
+					shift = k;
+					break;
+				}
+		}
+		if (!shift) {
+			// The state fails: no more is shown of it than its first bytes.
+			others.push_back(d[i++]);
+			if (others.size() == kShownBytes) {
+				more = true;
+				return;
+			}
+			continue;
+		}
+		size_t j = i + 1;
+		while (j < d.size() && d[j] - d[j - 1] <= 16 && match(d[j], shift)) ++j;
+		copied += j - i;
+		i = j;
+	}
+}
+
+FillDiff compare_fills(const Test& t, const State& s, const FillRun& a, const FillRun& b,
+                       std::unordered_map<uint32_t, FillPage>& pages) {
+	FillDiff out;
+	auto add = [&](const std::string& field, const std::string& av, const std::string& bv) {
+		out.fields += " " + field + "=" + av + "/" + bv;
+	};
+	if (a.f.status != b.f.status || (a.f.status == "fault" && a.f.fault != b.f.fault)) {
+		out.cause = "status";
+		add("status", a.f.status, b.f.status);
+		if (a.f.status == "fault" || b.f.status == "fault") add("fault", hex(a.f.fault), hex(b.f.fault));
+		return out;
+	}
+	if (!a.ended()) {
+		out.cause = "none"; // both trapped alike, which only a test that expects it compares
+		return out;
+	}
+	if (a.f.status == "ok") {
+		for (int k = 0; k < 8; ++k)
+			if ((a.f.regs[k] ^ b.f.regs[k]) & t.gpr_mask[k]) {
+				if (out.cause.empty()) out.cause = "registers";
+				add(kRegNames[k], hex(a.f.regs[k]), hex(b.f.regs[k]));
+			}
+		if (t.opts & opt_x87) {
+			// What the function leaves on the x87 stack: the values it pushed
+			// beyond what it was given, its TOP, control word and the
+			// condition codes the test compares. Popped values are dead.
+			const uint32_t ta = (a.f.sw >> 11) & 7, tb = (b.f.sw >> 11) & 7, t0 = (s.sw >> 11) & 7;
+			bool x87 = false;
+			if (ta != tb) x87 = true, add("top", hex(ta), hex(tb));
+			if ((a.f.sw ^ b.f.sw) & t.sw_mask) x87 = true, add("fsw", hex(a.f.sw), hex(b.f.sw));
+			if (a.f.cw != b.f.cw) x87 = true, add("fcw", hex(a.f.cw), hex(b.f.cw));
+			if (ta == tb)
+				for (uint32_t k = 0; k < ((t0 - ta) & 7); ++k) {
+					const F80& va = a.f.st[(ta + k) & 7];
+					const F80& vb = b.f.st[(ta + k) & 7];
+					if (!(va == vb) && !((t.opts & opt_nan_any) && is_nan(va) && is_nan(vb)))
+						x87 = true, add("st" + std::to_string(k), f80_str(va), f80_str(vb));
+				}
+			if (x87 && out.cause.empty()) out.cause = "x87";
+		}
+	}
+	// Memory, byte by byte: a byte differs where its final values do, unless
+	// each run left its initial value there (the fill, which differs). The
+	// dead frame below the stack is not compared: what a returned function
+	// left there is a local, and one that decided something shows in what
+	// it decided.
+	std::vector<uint32_t> list;
+	for (const auto* m : {&a.end, &b.end})
+		for (const auto& [page, _] : *m) list.push_back(page);
+	std::sort(list.begin(), list.end());
+	list.erase(std::unique(list.begin(), list.end()), list.end());
+	std::unordered_map<uint32_t, uint32_t> masks(t.masks.begin(), t.masks.end());
+	std::vector<uint32_t> differ;
+	for (const uint32_t page : list) {
+		FillPage& p = pages[page];
+		a.initial(page, p.ia.data()), b.initial(page, p.ib.data());
+		a.final_bytes(page, p.fa.data()), b.final_bytes(page, p.fb.data());
+		if (p.fa == p.fb) continue;
+		for (uint32_t o = 0; o < kPage; ++o) {
+			if (!(o & 7)) {
+				// Eight bytes at a time where none differs.
+				uint64_t fa, fb, ia, ib;
+				std::memcpy(&fa, &p.fa[o], 8), std::memcpy(&fb, &p.fb[o], 8);
+				std::memcpy(&ia, &p.ia[o], 8), std::memcpy(&ib, &p.ib[o], 8);
+				if (fa == fb || (fa == ia && fb == ib)) {
+					o += 7;
+					continue;
+				}
+			}
+			const uint32_t x = page + o;
+			if (x >= t.dead_lo && x < t.dead_hi) continue;
+			uint8_t m = 0xFF;
+			if (const auto it = masks.find(x & ~3u); it != masks.end()) m = static_cast<uint8_t>(it->second >> 8 * (x & 3));
+			if (!((p.fa[o] ^ p.fb[o]) & m)) continue;
+			if (!((p.fa[o] ^ p.ia[o]) & m) && !((p.fb[o] ^ p.ib[o]) & m)) continue;
+			differ.push_back(x);
+		}
+	}
+	bool more = false;
+	split_copies(pages, differ, out.bytes, out.copied, more);
+	out.more = more;
+	int shown = 0;
+	uint32_t last = 1;
+	for (const uint32_t x : out.bytes) {
+		const uint32_t w = x & ~3u;
+		if (w == last) continue;
+		last = w;
+		if (shown++ == 4) break;
+		const FillPage& p = pages[w & ~(kPage - 1)];
+		const uint32_t o = w & (kPage - 1);
+		add("[" + hex8(w) + "]", hex(rc::rd32(p.fa.data(), o)), hex(rc::rd32(p.fb.data(), o)));
+	}
+	if (!out.bytes.empty()) out.fields += " bytes=" + std::to_string(out.bytes.size()) + (more ? "+" : "");
+	if (out.copied) out.fields += " copied=" + std::to_string(out.copied);
+	if (out.cause.empty()) out.cause = !out.bytes.empty() ? "memory" : out.copied ? "copy" : "none";
+	return out;
+}
+
+// Unicorn's run of the original with a trace (trace_fills): the blocks it
+// ran, its reads of bytes that differ between the fills and that the run had
+// not written yet, and the last writer of each byte.
+struct FillTrace {
+	const FillRun* a = nullptr;
+	const FillRun* b = nullptr;
+	std::unordered_map<uint32_t, std::pair<PageBytes, PageBytes>> init; // initial bytes of both, by page
+	struct Write {
+		uint32_t eip = 0; // 0: not written
+		uint32_t reads = 0; // the reads before it
+		uint32_t copy_reads = 0; // the copy_reads before it
+	};
+	std::unordered_map<uint32_t, std::vector<Write>> writer; // by page, per byte: its last write
+	std::vector<uint32_t> blocks;
+	struct Read {
+		size_t at; // the number of blocks run so far: the read is in blocks[at - 1]
+		uint32_t eip, addr; // addr: its first byte of the fill
+		uint32_t base, size; // the access
+	};
+	std::vector<Read> reads;
+	// The reads that take a byte of the fill, those that also take bytes the
+	// run wrote among them: a struct copied a dword at a time takes its
+	// padding with the fields beside it (traced_copies).
+	std::vector<Read> copy_reads;
+	bool unset(uint32_t x) {
+		const uint32_t page = x & ~(kPage - 1), o = x & (kPage - 1);
+		if (in_code_region(x)) return false;
+		if (const auto w = writer.find(page); w != writer.end() && w->second[o].eip) return false;
+		auto it = init.find(page);
+		if (it == init.end()) {
+			PageBytes ia(kPage), ib(kPage);
+			a->initial(page, ia.data()), b->initial(page, ib.data());
+			it = init.emplace(page, std::pair{std::move(ia), std::move(ib)}).first;
+		}
+		return it->second.first[o] != it->second.second[o];
+	}
+} * g_fill_trace = nullptr;
+
+void trace_on_block(uc_engine*, uint64_t address, uint32_t, void*) {
+	g_fill_trace->blocks.push_back(static_cast<uint32_t>(address));
+}
+
+// A read that also takes bytes the run wrote is left out: the compiler loads
+// a byte it just stored as a dword and masks the rest (`and eax, 0xff`).
+void trace_on_read(uc_engine* uc, uc_mem_type, uint64_t address, int size, int64_t, void*) {
+	FillTrace& tr = *g_fill_trace;
+	if (tr.copy_reads.size() >= (1u << 22)) return;
+	int unset = -1;
+	bool wrote = false;
+	for (int k = 0; k < size; ++k) {
+		const uint32_t x = static_cast<uint32_t>(address + k);
+		if (const auto w = tr.writer.find(x & ~(kPage - 1)); w != tr.writer.end() && w->second[x & (kPage - 1)].eip)
+			wrote = true;
+		else if (unset < 0 && tr.unset(x))
+			unset = k;
+	}
+	if (unset < 0) return;
+	uint32_t eip = 0;
+	uc_reg_read(uc, UC_X86_REG_EIP, &eip);
+	const FillTrace::Read r{tr.blocks.size(), eip, static_cast<uint32_t>(address + unset), static_cast<uint32_t>(address),
+	                        static_cast<uint32_t>(size)};
+	tr.copy_reads.push_back(r);
+	if (!wrote) tr.reads.push_back(r);
+}
+
+void trace_on_write(uc_engine* uc, uc_mem_type, uint64_t address, int size, int64_t, void*) {
+	uint32_t eip = 0;
+	uc_reg_read(uc, UC_X86_REG_EIP, &eip);
+	for (int k = 0; k < size; ++k) {
+		const uint32_t x = static_cast<uint32_t>(address + k);
+		std::vector<FillTrace::Write>& w = g_fill_trace->writer[x & ~(kPage - 1)];
+		if (w.empty()) w.resize(kPage);
+		w[x & (kPage - 1)] = {eip, static_cast<uint32_t>(g_fill_trace->reads.size()),
+		                      static_cast<uint32_t>(g_fill_trace->copy_reads.size())};
+	}
+}
+
+Final trace_fill(const Test& t, const State& s, const FillRun& a, const FillRun& b, uint64_t seed, FillTrace& tr) {
+	tr.a = &a, tr.b = &b;
+	fill_regions(t, s, seed);
+	g_fill_trace = &tr;
+	uc_engine* uc = g_uc;
+	uc_hook h[3];
+	uc_hook_add(uc, &h[0], UC_HOOK_BLOCK, reinterpret_cast<void*>(trace_on_block), nullptr, 1, 0);
+	uc_hook_add(uc, &h[1], UC_HOOK_MEM_READ, reinterpret_cast<void*>(trace_on_read), nullptr, 1, 0);
+	uc_hook_add(uc, &h[2], UC_HOOK_MEM_WRITE, reinterpret_cast<void*>(trace_on_write), nullptr, 1, 0);
+	const Final u = run_unicorn(t, s);
+	if (uc == g_uc)
+		for (uc_hook x : h) uc_hook_del(uc, x);
+	g_fill_trace = nullptr;
+	return u;
+}
+
+// Where the original's runs on the two fills went apart (the block before
+// the first that differs) and the last read of the fill before it; where
+// they ran the same blocks, the last write of the first byte that differs
+// and the last read of the fill before it, or for registers alone the last
+// read of the fill. Also whether Unicorn's run on the second
+// fill ends as the lifted one did.
+std::string trace_fills(const Test& t, const State& s, const FillRun& a, const FillRun& b, const FillDiff& d) {
+	FillTrace ta, tb;
+	const Final ua = trace_fill(t, s, a, b, a.seed, ta);
+	const Final ub = trace_fill(t, s, a, b, b.seed, tb);
+	std::string out;
+	const size_t n = std::min(ta.blocks.size(), tb.blocks.size());
+	size_t i = 0;
+	while (i < n && ta.blocks[i] == tb.blocks[i]) ++i;
+	auto read = [&](const FillTrace::Read& r) { out += " read=" + hex(r.eip) + "@[" + hex8(r.addr) + "]"; };
+	if (i < n || ta.blocks.size() != tb.blocks.size()) {
+		if (i) out += " branch=" + hex(ta.blocks[i - 1]);
+		const auto r = std::find_if(ta.reads.rbegin(), ta.reads.rend(), [&](const FillTrace::Read& x) { return x.at <= i; });
+		if (r != ta.reads.rend()) read(*r);
+	} else {
+		size_t before = ta.reads.size();
+		if (!d.bytes.empty()) {
+			const uint32_t x = d.bytes[0];
+			const auto w = ta.writer.find(x & ~(kPage - 1));
+			if (w != ta.writer.end() && w->second[x & (kPage - 1)].eip) {
+				const FillTrace::Write& wr = w->second[x & (kPage - 1)];
+				out += " write=" + hex(wr.eip) + "@[" + hex8(x & ~3u) + "]";
+				before = wr.reads;
+			}
+		}
+		if (before) read(ta.reads[before - 1]);
+	}
+	// The lifted code stands for the original (check_fill): where Unicorn's
+	// run on the second fill ends otherwise, it does not.
+	const bool ua_ok = ua.status == a.f.status, ub_ok = ub.status == b.f.status;
+	if (!ua_ok || !ub_ok) out += " unicorn=" + ua.status + "/" + ub.status;
+	return out;
+}
+
+// Whether each differing byte that split_copies could not tell a copy by its
+// values (too few bytes at one shift, or one place copied to several, as a
+// local's padding into each element of an array it fills) is one by
+// Unicorn's run of the original on the state's fill: the last read of the
+// fill before the byte's last write took, at one of its bytes, the byte's
+// final values of both runs.
+bool traced_copies(const Test& t, const State& s, const FillRun& a, const FillRun& b, const FillDiff& d) {
+	FillTrace tr;
+	trace_fill(t, s, a, b, a.seed, tr);
+	for (const uint32_t x : d.bytes) {
+		const auto w = tr.writer.find(x & ~(kPage - 1));
+		if (w == tr.writer.end() || !w->second[x & (kPage - 1)].eip || !w->second[x & (kPage - 1)].copy_reads) return false;
+		const FillTrace::Read& r = tr.copy_reads[w->second[x & (kPage - 1)].copy_reads - 1];
+		PageBytes fa(kPage), fb(kPage);
+		a.final_bytes(x & ~(kPage - 1), fa.data()), b.final_bytes(x & ~(kPage - 1), fb.data());
+		bool found = false;
+		for (uint32_t k = 0; !found && k < r.size; ++k) {
+			const uint32_t src = r.base + k;
+			if (src == x) continue;
+			PageBytes ia(kPage), ib(kPage);
+			a.initial(src & ~(kPage - 1), ia.data()), b.initial(src & ~(kPage - 1), ib.data());
+			found = ia[src & (kPage - 1)] == fa[x & (kPage - 1)] && ib[src & (kPage - 1)] == fb[x & (kPage - 1)];
+		}
+		if (!found) return false;
+	}
+	return true;
+}
+
+// Whether each differing byte is one that a reader the heap audit lists as
+// masked (tools/recomp/data/heap-reads.toml, the test's Z line), or one
+// of an unset stack byte whose copy nothing reads (stack-reads.toml), read of
+// the fill in the original's run on the first: a field of new heap memory
+// whose bits the code changes some of and keeps the rest of as the heap
+// held them, which the game masks out of every decision (docs/re/heap.md,
+// "Classes"). Such states are counted apart, not hidden.
+bool traced_masked(const Test& t, const State& s, const FillRun& a, const FillRun& b, const FillDiff& d) {
+	if (t.masked.empty() || d.bytes.empty() || d.more) return false;
+	FillTrace tr;
+	trace_fill(t, s, a, b, a.seed, tr);
+	const auto listed = [&](uint32_t eip) { return std::find(t.masked.begin(), t.masked.end(), eip) != t.masked.end(); };
+	for (const uint32_t x : d.bytes) {
+		bool read = false;
+		for (const FillTrace::Read& r : tr.reads)
+			if (r.base <= x && x - r.base < r.size && listed(r.eip)) {
+				read = true;
+				break;
+			}
+		// Or a byte that a listed reader's copy wrote: its last write's read
+		// before it is such a reader's (data/stack-reads.toml).
+		if (!read) {
+			const uint32_t page = x & ~(kPage - 1), o = x & (kPage - 1);
+			if (const auto w = tr.writer.find(page); w != tr.writer.end() && w->second[o].eip && w->second[o].reads &&
+			                                          listed(tr.reads[w->second[o].reads - 1].eip))
+				read = true;
+		}
+		if (!read) return false;
+	}
+	return true;
+}
+
+struct FillCounts {
+	int checked = 0, failed = 0, copies = 0, masked = 0;
+	int traced = 0;
+};
+
+void check_fill(const Test& t, const State& s, size_t index, rc::HostFn fn, FillCounts& n, int max_print) {
+	const FillRun a = run_fill(t, s, fn, s.seed);
+	const FillRun b = run_fill(t, s, fn, s.seed ^ kSecondFill);
+	std::unordered_map<uint32_t, FillPage> pages;
+	FillDiff d = compare_fills(t, s, a, b, pages);
+	++n.checked;
+	if (d.cause == "memory" && !d.more && traced_copies(t, s, a, b, d)) {
+		d.copied += d.bytes.size();
+		d.bytes.clear();
+		d.cause = "copy";
+		d.fields = " copied=" + std::to_string(d.copied);
+	}
+	if (d.cause == "memory" && traced_masked(t, s, a, b, d)) {
+		d.cause = "masked";
+		d.fields += " masked=" + std::to_string(d.bytes.size());
+	}
+	if (d.cause == "none") return;
+	if (d.cause == "copy") {
+		++n.copies;
+	} else if (d.cause == "masked") {
+		++n.masked;
+	} else {
+		++n.failed;
+	}
+	// DIFFTEST_FILL_TRACES: how many of a test's failing states are traced.
+	static const int traces = std::getenv("DIFFTEST_FILL_TRACES") ? std::atoi(std::getenv("DIFFTEST_FILL_TRACES")) : max_print;
+	std::string where;
+	if (d.cause != "copy" && d.cause != "masked" && n.traced++ < traces) where = trace_fills(t, s, a, b, d);
+	std::printf("G %x %zx %s%s%s\n", t.variants[0].id, index, d.cause.c_str(), d.fields.c_str(), where.c_str());
+}
+
 // -------------------------------------------------------------- spec
 
 std::vector<uint8_t> read_file(const std::string& path) {
@@ -1799,6 +2332,7 @@ void run_test(const Test& t, int max_print) {
 	std::vector<Counts> counts(t.variants.size());
 	int cached = 0, rerun = 0; // states whose reference was in the cache, and runs of them again
 	int foreign = 0;           // states whose Unicorn run reached other tests' code
+	FillCounts fills;
 	set_own(t.own);
 	g_cover = t.opts & opt_cover;
 	auto compared = [&](const Counts& n) { return n.pass + n.fail + n.known + ((t.opts & opt_traps) ? n.trapped : 0); };
@@ -1824,6 +2358,7 @@ void run_test(const Test& t, int max_print) {
 		// through a pointer to no function: a state whose garbage the
 		// original calls, which the others are not compared on either.
 		bool garbage_call = false;
+		const int compared_before = counts[0].pass + counts[0].known;
 		for (size_t v = 0; v < t.variants.size(); ++v) {
 			const Test::Variant& var = t.variants[v];
 			Counts& n = counts[v];
@@ -1964,7 +2499,10 @@ void run_test(const Test& t, int max_print) {
 				if (n.fail++ < max_print) std::printf("F %x %zx%s\n", var.id, t.first + k, d.c_str());
 			}
 		}
+		if (t.fill_check && counts[0].pass + counts[0].known > compared_before) check_fill(t, s, t.first + k, fn, fills, max_print);
 	}
+	if (t.fill_check)
+		std::printf("W %x %x %x %x %x\n", t.variants[0].id, fills.checked, fills.failed, fills.copies, fills.masked);
 	for (size_t v = 0; v < t.variants.size(); ++v) {
 		const Counts& n = counts[v];
 		std::printf("R %x %x %x %x %x %x %x\n", t.variants[v].id, n.pass, n.fail, n.trapped, n.inconclusive, n.uc_wrong,
@@ -2057,6 +2595,10 @@ int run(int argc, char** argv) {
 		if (tag == "L") {
 			setup(line);
 			have_layout = true;
+		} else if (tag == "R") {
+			std::string a, path;
+			ls >> a >> path;
+			g_image.emplace_back(static_cast<uint32_t>(hx(a)), read_file(path));
 		} else if (tag == "T") {
 			if (!have_layout) die("spec has no layout line");
 			std::string id, entry, opts, first = "0";
@@ -2066,6 +2608,7 @@ int run(int argc, char** argv) {
 			t.variants.push_back({static_cast<uint32_t>(hx(id)), {}, {}});
 			t.entry = static_cast<uint32_t>(hx(entry));
 			t.opts = static_cast<uint32_t>(hx(opts));
+			if ((t.opts & opt_image) && g_image.empty()) die("a test starts from the image's data, which the spec has no R line of");
 			t.first = hx(first);
 		} else if (tag == "K") {
 			std::string a, m;
@@ -2153,6 +2696,9 @@ int run(int argc, char** argv) {
 				v.redirect.emplace_back(static_cast<uint32_t>(hx(from)), static_cast<uint32_t>(hx(to)));
 			if (v.redirect.empty()) die(("D line without a redirect: " + line).c_str());
 			t.variants.push_back(std::move(v));
+		} else if (tag == "Z") {
+			t.fill_check = true;
+			for (std::string p; ls >> p;) t.masked.push_back(static_cast<uint32_t>(hx(p)));
 		} else if (tag == "I") {
 			for (std::string p; ls >> p;) t.own.push_back(static_cast<uint32_t>(hx(p)));
 		} else if (tag == "N") {
@@ -2168,6 +2714,10 @@ int run(int argc, char** argv) {
 			std::string a, path;
 			ls >> a >> path;
 			t.states.back().files.emplace_back(static_cast<uint32_t>(hx(a)), path);
+		} else if (tag == "0") {
+			std::string a, n;
+			ls >> a >> n;
+			t.states.back().zeros.emplace_back(static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(n)));
 		} else if (tag == "U") {
 			// A trace needs Unicorn's runs, and so does DIFFTEST_REACHES.
 			if (std::getenv("DIFFTEST_TRACE") || std::getenv("DIFFTEST_REACHES")) continue;

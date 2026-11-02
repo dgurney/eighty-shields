@@ -52,6 +52,10 @@ def main(argv=None) -> int:
     ap.add_argument("--all-failures", action="store_true", help="also list known differences in detail")
     ap.add_argument("--ignore-known-counts", action="store_true",
                     help="do not compare the number of known-difference states with the default run's (known.py)")
+    ap.add_argument("--fill-traces", type=int, default=None, metavar="N",
+                    help="trace the first N states of each test that fail the fill check under Unicorn, to show "
+                         "where they read the fill (default 0: tracing runs Unicorn twice with a hook on every "
+                         "instruction, which can take a run from minutes to an hour; DIFFTEST_FILL_TRACES too)")
     ap.add_argument("--long", action="store_true",
                     help="run even where the plan estimates the run to take longer than harness.LONG_RUN_MINUTES "
                          "(Build.check_cost); else such a run stops before it starts")
@@ -74,8 +78,17 @@ def main(argv=None) -> int:
                     help="check the overrides suite's states against the values of real games (ranges.py): off, "
                          "report what is outside them, or fail the tests whose states have such values "
                          "(default: DIFFTEST_RANGES, else off)")
+    ap.add_argument("--fill-check", action="store_true",
+                    help="run the overrides tests' originals again with another fill of the bytes their states do "
+                         "not write, and fail a state whose outcome depends on them (README.md, \"Reachable "
+                         "states\"; off by default until the generators pass it, #268)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
+    # The drivers read it (driver.cpp); traces are off unless asked for.
+    if args.fill_traces is not None:
+        os.environ["DIFFTEST_FILL_TRACES"] = str(args.fill_traces)
+    else:
+        os.environ.setdefault("DIFFTEST_FILL_TRACES", "0")
     # The spec processes, which make the states, read it.
     os.environ["DIFFTEST_RANGES"] = args.ranges
     # The recorded known-difference counts hold for the default test set
@@ -169,8 +182,10 @@ def main(argv=None) -> int:
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
     b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release, args.fresh,
-              args.keep_specs)
+              args.keep_specs, args.fill_check)
     b.long_ok = args.long
+    if "overrides" in suites:
+        b.image = gen_overrides.image_data(args.game)
     print(f"building in {b.dir}", file=sys.stderr)
     t1 = time.time()
     code = b.assemble(snippets)

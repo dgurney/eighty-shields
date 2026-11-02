@@ -558,6 +558,9 @@ def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) 
         return place(lay, st, struct.pack("<6I", *f), 0)
     if base == "float-text":
         return place(lay, st, float_text(rng, edge) + b"\0", rng=rng)
-    # va-pointer: a va_list's place, pointing into arguments.
-    block = place(lay, st, b"", 0, room=0x40)
+    # va-pointer: a va_list's place, pointing into arguments: the numbers a
+    # format's caller pushed, small ones and others.
+    args = b"".join(struct.pack("<I", rng.choice((rng.randrange(-9, 100) & 0xFFFFFFFF, rng.getrandbits(32))))
+                    for _ in range(0x10))
+    block = place(lay, st, args, 0)
     return place(lay, st, (block + 4 * rng.randrange(12)).to_bytes(4, "little"), 0)

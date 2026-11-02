@@ -80,7 +80,12 @@ class InvalidState(ValueError):
     def __init__(self, invariant: str, what: str, at: int | None = None):
         super().__init__(f"{invariant}: {what}")
         # The invariant's name, and the address of the field that breaks it.
-        self.invariant, self.at = invariant, at
+        self.invariant, self.what, self.at = invariant, what, at
+
+    # So that a worker's error reaches the run whole (pickle rebuilds an
+    # exception from its arguments).
+    def __reduce__(self):
+        return InvalidState, (self.invariant, self.what, self.at)
 
 
 PAGE = 0x1000
@@ -457,8 +462,12 @@ def mutual(draw, players: int = PLAYERS, itself: int = 0, own=None, bits: int = 
 
 def wars(rng, share: float = 1 / 3, players: int = PLAYERS) -> list[bytes]:
     """The players' `at_war` rows: each pair at war both ways with a chance
-    of `share`, none with itself."""
-    return [bytes(r) for r in mutual(lambda: int(rng.random() < share), players)]
+    of `share`, none with itself, and every player at war with the
+    barbarians (player 0), as a game's are (docs/re/players.md, at_war)."""
+    rows = mutual(lambda: int(rng.random() < share), players)
+    for p in range(1, players):
+        rows[p][0] = rows[0][p] = 1
+    return [bytes(r) for r in rows]
 
 
 def contacts(rng, own, share: float = 0.75, players: int = PLAYERS) -> list[list[int]]:
@@ -500,7 +509,17 @@ def settle(st, places: dict[str, int] | None):
     a world or an entry's globals choose, are among those in the game,
     which another world sets up (a choice of all of them is of all in the
     game); and the players' cities (settle_cities)."""
-    if not places or "game" not in places:
+    if not places:
+        return
+    # Every player's id is its index, all 32 of them (docs/re/players.md):
+    # those a state leaves unwritten too.
+    if "players" in places:
+        mem = Memory(st.writes)
+        for k in range(PLAYERS):
+            at = places["players"] + PLAYER_SIZE * k + PLAYER_ID
+            if mem.read(at, 4) is None:
+                st.write(at, struct.pack("<i", k))
+    if "game" not in places:
         return
     game = places["game"]
     bits, humans = None, None

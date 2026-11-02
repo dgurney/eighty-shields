@@ -445,7 +445,7 @@ def setup(rng: random.Random, st, case: Case, places: dict[str, int], handler: i
     # The generic stubs' thread, heap, call log and queue of results (the
     # critical sections' functions return 0).
     for a, v in ((G.TLS, 0), (G.LAST_ERROR, 0), (G.THREAD_ID, 1), (G.HEAP, STUB_HEAP), (G.HEAP_START, STUB_HEAP),
-                 (G.HEAP_END, STUB_HEAP + STUB_HEAP_SIZE), (G.ALLOC_LEFT, M32), (G.TLS_FAILS, 0), (G.LOG_COUNT, 0),
+                 (G.HEAP_END, STUB_HEAP + STUB_HEAP_SIZE), (G.ALLOC_LEFT, M32), (G.TLS_FAILS, 0), (G.POPUP_ANCHOR, 0), (G.LOG_COUNT, 0),
                  (G.LOG_HASH, G.FNV_BASIS), (G.LOG_PTR, LOG_AREA), (G.LOG_END, LOG_AREA + LOG_AREA_SIZE), (G.RESULTS, QUEUE),
                  (G.RESULTS_START, QUEUE), (G.RESULTS_END, QUEUE + 0x40)):
         w32(a, v)

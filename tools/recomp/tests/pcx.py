@@ -493,11 +493,29 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
         st.write(at, bytes(fields))
     width, height, bits = case.surface
     clip = case.clip or (0, 0, width, height)
+    # The jgl surface's pixels, which its unlock's note hashes whole, where
+    # the decoder writes only some (or none, where it fails): cleared, as a
+    # new DIB section's are, as many as the surface holds now or as the
+    # file's image makes it, at two bytes a pixel.
+    if isinstance(case.data, bytes):
+        head = case.data[:12]
+    else:
+        with open(case.data, "rb") as f:
+            head = f.read(12)
+    x0, y0, x1, y1 = struct.unpack_from("<4H", head.ljust(12, b"\0"), 4)
+    image = ((x1 - x0 + 1 & 0xFFFF) + case.pitch_extra) * (y1 - y0 + 1 & 0xFFFF)
+    st.write_zeros(PIX, min(PIX_SIZE, 2 * max((width + case.pitch_extra) * height, image)))
     w32(JGL_SURF, VT_JGL, PIX, width, height, width + case.pitch_extra, bits, case.rgb565, *clip,
         PIX if case.locks else 0, SURF_AT)
     w32(PALETTE_AT, VT_PALETTE, JGL_PAL)
     w32(PALETTE_EMPTY, VT_PALETTE, 0)
     w32(JGL_PAL, VT_JGLPAL, LUTS, LUTS + 0x200)
+    # Its lookup tables as its SetRGB leaves them: each entry its colour in
+    # RGB555, then in RGB565 (docs/re/jgl.md, "Palettes"), of the colours it
+    # was given last, which the world's SetRGB, a hash, leaves as they were.
+    rgb = [(rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(256)]
+    st.write(LUTS, b"".join(struct.pack("<H", (r >> 3) << 10 | (g >> 3) << 5 | b >> 3) for r, g, b in rgb)
+             + b"".join(struct.pack("<H", (r >> 3) << 11 | (g >> 2) << 5 | b >> 3) for r, g, b in rgb))
     w32(JGL_OBJECT, VT_JGL_OBJECT)
     w32(DELEGATE_AT, VT_DELEGATE)
     for name, (_, slot, vtable) in guests().items():
@@ -532,7 +550,7 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     # The generic stubs' thread, heap, call log and queue of results.
     for a, v in ((G.TLS, 0), (G.LAST_ERROR, 0), (G.THREAD_ID, 1), (G.HEAP, HEAP), (G.HEAP_START, HEAP),
                  (G.HEAP_END, HEAP_END), (G.ALLOC_LEFT, case.news_left),
-                 (G.TLS_FAILS, 0), (G.LOG_COUNT, 0), (G.LOG_HASH, G.FNV_BASIS), (G.LOG_PTR, LOG_AREA),
+                 (G.TLS_FAILS, 0), (G.POPUP_ANCHOR, 0), (G.LOG_COUNT, 0), (G.LOG_HASH, G.FNV_BASIS), (G.LOG_PTR, LOG_AREA),
                  (G.LOG_END, LOG_AREA + LOG_AREA_SIZE), (G.RESULTS, QUEUE), (G.RESULTS_START, QUEUE),
                  (G.RESULTS_END, QUEUE + 0x40)):
         w32(a, v)

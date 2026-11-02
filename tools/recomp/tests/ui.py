@@ -119,7 +119,8 @@ Kinds (README.md, "overrides"):
   whether it is open and its turn's end shown; and its status panel, a
   rectangle at the bottom right of the screen as the game lays it out, a
   small one now and then; gui-button, a button it takes: one of the 42
-  command buttons mostly, one of its own (0x2a to 0x3b), or one past them;
+  command buttons mostly (the last among them), one of its own (0x2a to
+  0x3b), or one past them;
   gui-x and gui-y, a click about its status panel: on its edges and boxes'
   edges, inside, or outside; gui-unit (a global), the selected unit: the
   command world's unit mostly, or none; gui-icons (a global), the units'
@@ -196,6 +197,10 @@ SHOW_SLOTS = {0x4: "thiscall1", 0x8: "thiscall0", 0x58: "thiscall0", 0x110: "win
               0x170: "thiscall0", 0x174: "thiscall0", 0x184: "thiscall0_ok", 0x18C: "thiscall0", 0x190: "thiscall0",
               0x198: "thiscall3", 0x19C: "popup_can_show"}
 
+# A line of a popup's text as the game's scripts give them: plain, or
+# after the marks of a new paragraph (^), of an indented one (^^) or of a
+# centred one (^^^), or the mark alone.
+POPUP_LINES = (b"Some text", b"^A new paragraph", b"^^Indented", b"^^^Centred", b"^", b"^^", b"")
 KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1, "context-menu": len(MENU_EDGES),
          "menu-text": len(MENU_TEXTS) + 1, "popup-show": len(SHOW_FLAGS), "ui-font": 1,
          "button-tooltip": 2, "game-popup": 4, "name-list": 5, "name-item": 2,
@@ -204,11 +209,12 @@ KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1
          "window": 3, "window-control": 3, "main-screen": 3, "main-screen-units": 3, "main-screen-unit": 3,
          "main-screen-keys": 2, "main-screen-menu": 2, "main-gui": 3, "gui-button": 4,
          "gui-x": 5, "gui-y": 5, "gui-unit": 2, "gui-icons": 1, "key-code": 8, "key-char": 4, "tile-info": 1, "label-table": 1, "text-buffer": 1,
-         "short-names": 1}
+         "short-names": 1, "popup-line": len(POPUP_LINES) + 1, "debug-unit-types": 1, "debug-experience": 1}
 ORDER = ["popup-texts", "popup-choices", "popup-object", "context-menu", "menu-text", "popup-show", "ui-font", "button-tooltip", "game-popup", "name-list", "name-item", "name-list-memory", "text-field",
          "control-list", "text-field-made", "list-box", "list-box-base", "list-box-parent", "list-box-text",
          "window", "window-control", "main-screen", "main-screen-units", "main-screen-unit", "main-screen-keys",
-         "main-screen-menu", "main-gui", "gui-button", "gui-x", "gui-y", "gui-unit", "gui-icons", "key-code", "key-char", "tile-info", "label-table", "text-buffer", "short-names"]
+         "main-screen-menu", "main-gui", "gui-button", "gui-x", "gui-y", "gui-unit", "gui-icons", "key-code", "key-char", "tile-info", "label-table", "text-buffer", "short-names", "popup-line",
+         "debug-unit-types", "debug-experience"]
 GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "game-popup": (("thiscall0", None), ("thiscall1", None)),
           "text-field": (("thiscall0", None),), "text-field-made": (("thiscall0", None),),
@@ -285,7 +291,11 @@ def choices(rng: random.Random, lay, st, edge: int | None) -> int:
 
 
 def popup(rng: random.Random, lay, st) -> int:
+    # A popup before its constructor runs: one of the game's static ones,
+    # of the loader's zeros (the constructors set some bits of words they
+    # keep the rest of).
     a = lay.place(POPUP_SIZE, 0)
+    st.write_zeros(a, POPUP_SIZE)
     st.write(a + CHOICES + 4, d(choices_vbtable(lay, st)))
     return a
 
@@ -314,7 +324,8 @@ def menu(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int]) 
         else:
             # A random word between the text and the id, set so that they
             # are one write.
-            item = d(0) + d(rng.getrandbits(32)) + d(-1 if free and (k == used or rng.random() < 0.9) else k + 0x1000)
+            item = d(0) + d(rng.getrandbits(32)) + d(-1 if free and (k == used or rng.random() < 0.9) else k + 0x1000) \
+                + d(0)
         obj[at:at + len(item)] = item
     obj[0x2184:0x2188] = d(used)
     obj[0x2188:0x218C] = d(rng.choice((0, 1, 40, 41, 300)))
@@ -370,6 +381,12 @@ def sprite(rng: random.Random, lay, st) -> int:
     return a
 
 
+def button_settings(rng: random.Random) -> bytes:
+    """A button's settings (controls.h, 0x5fc to 0x610: a byte's worth,
+    then five words), which each return the old value as they are set."""
+    return d(rng.randrange(2)) + b"".join(d(rng.choice((0, 0, 1, 2, 3))) for _ in range(5))
+
+
 def maybe(rng: random.Random, chance: float, make) -> int:
     """None, or what `make` makes."""
     return make() if rng.random() < chance else 0
@@ -380,9 +397,12 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
     obj = Sparse(POPUP_SIZE)
     obj[0:4] = d(vtable_of(lay, st, SHOW_SLOTS, guests))
     button_slots = {0x4: "thiscall1", 0x8: "thiscall0", 0x124: "thiscall0", 0x170: "thiscall0"}
+    # Its two buttons (0x6d4 bytes each), and their settings (controls.h,
+    # 0x5fc to 0x610), which the showing swaps for its own.
     for at in (0x5DC, 0xCB0):
         obj[at:at + 4] = d(vtable_of(lay, st, button_slots, guests))
         obj[at + 0x130:at + 0x134] = d(rng.choice((0, rng.getrandbits(32) | 1)))
+        obj[at + 0x5FC:at + 0x614] = button_settings(rng)
     def jgl_surface() -> int:
         sv = vtable_of(lay, st, {0xD8: "surface_width", 0xDC: "surface_height"}, guests)
         surface = lay.place(8, 0)
@@ -397,6 +417,10 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
     else:
         owner = 0
     obj[0x590:0x594] = d(owner)
+    # The owner's rectangle (0x594: x, y, width, height), the defaults'
+    # with their owner.
+    obj[0x594:0x5A4] = (d(rng.randrange(0, 200)) + d(rng.randrange(0, 200)) + d(rng.choice((640, 824)))
+                        + d(rng.choice((480, 568)))) if owner else bytes(16)
     # Its frame: itself, or another form it is drawn in, with its jgl
     # surface, style and rectangle.
     if rng.random() < 0.85:
@@ -405,13 +429,38 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
         frame = lay.place(0x274 + 0x2B8, 0)
         st.write(frame + 0x278, d(jgl_surface()))
         st.write(frame + 0x0A0, d(rng.choice((0, 2))))
+        fx, fy = rng.randrange(0, 400), rng.randrange(0, 300)
+        st.write(frame + 0x1BC, d(fx) + d(fy) + d(fx + rng.choice((400, 600))) + d(fy + rng.choice((300, 450))))
     obj[0x5BC:0x5C0] = d(frame)
+    # Where it is on the screen (0x1bc, its window's place).
+    # Where it is on the screen (0x1bc, its window's rectangle: left, top,
+    # right and bottom), which the showing sizes its lines by.
+    x, y = rng.randrange(0, 600), rng.randrange(0, 400)
+    obj[0x1BC:0x1CC] = d(x) + d(y) + d(x + rng.choice((200, 320, 424))) + d(y + rng.choice((100, 180, 360)))
+    # The choice its window's run leaves (0x5c0), which the showing returns:
+    # the run's stub chooses none, so as a run ends, by a choice or none.
+    obj[0x5C0:0x5C4] = d(rng.choice((-1, 0, 0, 1, 2)))
+    # The frame's sizes from the window's defaults (controls.h: its width,
+    # top and bottom at 0x180, its margin at 0x194), which the showing lays
+    # its lines out by.
+    for at in (a,) if frame == a else (a, frame):
+        sizes = d(rng.choice((0, 2, 4))) + d(rng.choice((0, 16, 24))) + d(rng.choice((0, 2, 4)))
+        margin = d(rng.choice((0, 4, 8)))
+        if at == a:
+            obj[0x180:0x18C] = sizes
+            obj[0x194:0x198] = margin
+        else:
+            st.write(at + 0x180, sizes)
+            st.write(at + 0x194, margin)
     # The buttons of its choices of an earlier showing, which a showing
     # that makes none draws: buttons whose vtables' slots are callbacks.
     for k in range(8):
-        btn = lay.place(0x10, 0)
-        st.write(btn, d(vtable_of(lay, st, {0x4: "thiscall1", 0x8: "thiscall0"}, guests)))
-        obj[0x1388 + 4 * k:0x138C + 4 * k] = d(btn)
+        btn = Sparse(0x6D4)
+        btn[0:4] = d(vtable_of(lay, st, {0x4: "thiscall1", 0x8: "thiscall0"}, guests))
+        btn[0x5FC:0x614] = button_settings(rng)
+        at = lay.place(len(btn), 0)
+        st.write(at, btn)
+        obj[0x1388 + 4 * k:0x138C + 4 * k] = d(at)
     obj[0x5C8:0x5CC] = d(0)
     flags = SHOW_FLAGS[edge] if edge is not None else rng.getrandbits(32) & rng.choice((0x1FF0FFF, 0x4140, 0))
     obj[0x1F80:0x1F84] = d(flags)
@@ -434,6 +483,30 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
         obj[at:at + 4] = d(maybe(rng, 1.0 if first else 0.8, lambda: font(rng, lay, st)))
     for at in range(0x1F88, 0x1FD0, 4):
         obj[at:at + 4] = d(rng.choice((0, 1, 2, 30, -5)))
+    # Its texts' shadows (popup.h, 0x2008): four colours and their offsets,
+    # as the start-up's style sets them, and the three words after them.
+    for k in range(4):
+        obj[0x2008 + 4 * k:0x200C + 4 * k] = d(rng.choice((0, 0x7FFF, 0x2108, rng.getrandbits(15))))
+        obj[0x2018 + 4 * k:0x201C + 4 * k] = d(rng.choice((0, 1, 2, -1)))
+        obj[0x2028 + 4 * k:0x202C + 4 * k] = d(rng.choice((0, 1, 2, -1)))
+    for k in range(3):
+        obj[0x2038 + 4 * k:0x203C + 4 * k] = d(rng.choice((0, 0, 1)))
+    # Its text's styles' colours (0x1ff8), the words after where it wants
+    # to be (0x1fd8 to 0x1fe8) and its flags' neighbour (0x1f84), from the
+    # defaults; its buttons' text colours (palette indexes, 0x2050) and
+    # their shadows' colours and offsets (0x2054 to 0x2078).
+    obj[0x1F84:0x1F88] = d(rng.choice((0, 0, 1)))
+    obj[0x1FD8:0x1FE8] = b"".join(d(rng.choice((0, 0, 1, 4))) for _ in range(4))
+    for k in range(4):
+        obj[0x1FF8 + 4 * k:0x1FFC + 4 * k] = d(rng.choice((0, 0x7FFF, 0x2108, rng.getrandbits(15))))
+    obj[0x2050:0x2054] = bytes(rng.choice((0, 15, 72, 255)) for _ in range(3)) + b"\0"
+    for k in range(3):
+        obj[0x2054 + 4 * k:0x2058 + 4 * k] = d(rng.choice((0, 0x7FFF, 0x2108, rng.getrandbits(15))))
+        obj[0x2060 + 4 * k:0x2064 + 4 * k] = d(rng.choice((0, 1, 2, -1)))
+        obj[0x206C + 4 * k:0x2070 + 4 * k] = d(rng.choice((0, 1, 2, -1)))
+    # Its buttons' colours (0x20a8: ten of three each, popup_button_colors).
+    for k in range(30):
+        obj[0x20A8 + 4 * k:0x20AC + 4 * k] = d(rng.choice((0, 0x7FFF, 0x2108, rng.getrandbits(15))))
     obj[0x1FD0:0x1FD4] = d(rng.choice((0x1000, -40, 0, 70)))
     obj[0x1FD4:0x1FD8] = d(rng.choice((0x1000, -40, 0, 70)))
     obj[0x1464:0x1468] = d(rng.choice((-1, 0, 3)))
@@ -444,12 +517,29 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
     first, second = CHOICES + CHOICES_FIRST, CHOICES + CHOICES_SECOND
     obj[first:first + 4] = d(vtable_of(lay, st, {0x4: "thiscall1"}, guests))
     obj[second + 0xD0:second + 0xD4] = d(rng.choice((0, 1, 3)))
+    # The second base's window flags (0x24), whose first bit the showing
+    # sets or clears.
+    obj[second + 0x24:second + 0x28] = d(rng.choice((0, 1)))
     obj[0x1468 + 0xA0 + 0x88:0x1468 + 0xA0 + 0x8C] = d(rng.choice((0, 1, 2)))
     obj[0x1F18:0x1F1C] = d(guests["cdecl2"] if rng.random() < 0.5 else 0)
+    # Its window's style, from popup_style, which the game only ever sets
+    # to 0; the settings its buttons get (popup.h, 0x2078 and 0x207c to
+    # 0x208c); and its parent by default (0x2130, popup_parent's), which it
+    # is shown in where it has no owner: none, or a window.
+    obj[0x1F7C:0x1F80] = d(0)
+    obj[0x2078:0x2090] = button_settings(rng)
+    parent = 0
+    if rng.random() < 0.5:
+        parent = lay.place(0x20, 0)
+        st.write(parent, d(vtable_of(lay, st, {0x110: "window_run"}, guests)))
+    obj[0x2130:0x2134] = d(parent)
     b = scenario_list.constructed(rng, places)
     n = rng.choice((0, 0, 1, 2, 3))
     scenario_list.nodes(rng, lay, st, places, [(k, b"Choice", 0) for k in range(n)], b)
     obj[0x13E8:0x13E8 + scenario_list.LIST_SIZE] = b
+    # The choices added (0x1384), which each one's adding (0x0062cf10)
+    # counts from the constructor's 0.
+    obj[0x1384:0x1388] = d(n)
     st.write(a, obj)
     return a
 
@@ -471,7 +561,18 @@ def game_popup(rng: random.Random, lay, st, edge: int | None, places: dict[str, 
     obj[0x2138:0x213C] = d(vtable_of(lay, st, {0x4: "thiscall1", 0x128: "thiscall0"}, guests))
     obj[0x26AC:0x26B0] = d(rng.randrange(7))
     obj[0x26B0:0x26B4] = d(rng.randrange(4))
+    # Its size (popup.h, 0x1f94), which the showing centres it by.
+    obj[0x1F94:0x1F9C] = d(rng.choice((300, 400, 512))) + d(rng.choice((120, 200, 300)))
     st.write(a, obj)
+    # The players' eras, whose art the popup's background is of, where
+    # nothing else sets them.
+    from . import invariants
+    if "players" in places:
+        mem = invariants.Memory(st.writes)
+        for k in range(invariants.PLAYERS):
+            at = places["players"] + invariants.PLAYER_SIZE * k + 0xF4
+            if mem.read(at, 4) is None:
+                st.write(at, d(rng.randrange(4)))
     return a
 
 
@@ -495,7 +596,25 @@ def name_list(rng: random.Random, lay, st, edge: int | None, places: dict[str, i
         staged = lay.place(8, 0)
         st.write(staged, b"Staged\0")
     b[0x1C:0x20] = d(staged)
-    b[0x18:0x1C] = d(0)
+    # Its arena (0x18), which its names are copied into where it has one
+    # (a list made in an arena, as the game's object_arena lists are): of a
+    # buffer of the state, some of it used; else none, the heap's.
+    arena = 0
+    if rng.random() < 0.3:
+        from .gen_overrides import ARENA_BUFFER, ARENA_BYTES, ARENA_FLAGS, ARENA_FREE, ARENA_NEXT, ARENA_SIZE
+        size = 0x400
+        # Room for the names (the game's arenas are made for their lists;
+        # one too full to take a name ends the game, out of memory).
+        used = rng.choice((0, 0x40, 0x200))
+        buffer = lay.place(size, 0)
+        obj = bytearray(ARENA_SIZE)
+        obj[ARENA_FLAGS] = rng.choice((0, 1))
+        for off, v in ((ARENA_BUFFER, buffer), (ARENA_NEXT, buffer + used), (ARENA_BYTES, size),
+                       (ARENA_FREE, size - used)):
+            obj[off:off + 4] = d(v)
+        arena = lay.place(ARENA_SIZE, 0)
+        st.write(arena, bytes(obj))
+    b[0x18:0x1C] = d(arena)
     a = lay.place(len(b), 0)
     st.write(a, bytes(b))
     return a
@@ -633,10 +752,19 @@ def window(rng: random.Random, lay, st, edge: int | None, places: dict[str, int]
 MAIN_SCREEN_SIZE = 0x2FAD0
 
 
-def main_screen(rng: random.Random, lay, st, edge: int | None) -> int:
+def main_screen(rng: random.Random, lay, st, edge: int | None, ctx: dict | None = None) -> int:
     # Random bytes but the fields below: the driver's fill's, as the
     # object is too large to write whole into every state.
     a = lay.place(MAIN_SCREEN_SIZE, 0)
+    main_screen_view(rng, st, a, (ctx or {}).get("world-map"))
+    # Whether J or X is issuing its command and with Ctrl (0x4e95, set and
+    # cleared by the keys), the units' control's toggle that Backspace flips
+    # (0x59dc), and the mouse's place on the screen (0x2e1b0).
+    st.write(a + 0x4E95, bytes([rng.randrange(2), rng.randrange(2)]))
+    # The animator's flags (0x2facc, its 0x1914's copy): 1 while it waits.
+    st.write(a + 0x2FACC, d(rng.choice((0, 0, 1))))
+    st.write(a + 0x59DC, d(rng.randrange(2)))
+    st.write(a + 0x2E1B0, d(rng.randrange(1024)) + d(rng.randrange(768)))
     shown = [0.0, 1.0, 0.7][edge] if edge is not None else rng.random()
     for k in range(50):
         m = a + 0x590 + 0x170 * k
@@ -650,14 +778,46 @@ def main_screen(rng: random.Random, lay, st, edge: int | None) -> int:
     return a
 
 
+# The map's view on the main screen (main_screen.h): the tiles shown
+# (0x4e70, x then y, from the least to the greatest) and the pixel the view
+# is scrolled to (0x4e98), as its scroll (0x004e80e0) leaves them, and the
+# map's area of the screen, the whole 1024x768 one.
+VIEW_TILES, VIEW_CENTER, VIEW_W, VIEW_H = 0x4E70, 0x4E98, 1024, 768
+
+
+def main_screen_view(rng: random.Random, st, a: int, m: dict | None):
+    """The view of a main screen at `a` centred on a tile of the map `m` (or
+    of a map of the standard size where the state has none yet), at the
+    zoom of the game's start (tiles of 128x64, steps of half a tile)."""
+    width, height = (m["width"], m["height"]) if m else (100, 100)
+    tx, ty = rng.randrange(width), rng.randrange(height)
+    if (tx ^ ty) & 1:
+        tx = tx - 1 if tx & 1 else tx + 1
+    px = (tx + 1) * 64 - VIEW_W // 2
+    py = (ty + 1) * 32 - VIEW_H // 2
+    # Scrolled within the map where it does not wrap, by the scroll's clamp.
+    flags = m["flags"] if m else 1
+    span_x, span_y = width * 64 - VIEW_W, height * 32 - VIEW_H
+    if not flags & 1:
+        px = px if 64 <= px <= span_x else (64 if px < 64 or span_x < 64 else span_x)
+    elif px < 0:
+        px += width * 64
+    if not flags & 2:
+        py = py if 32 <= py <= span_y else (32 if py < 32 or span_y < 32 else span_y)
+    elif py < 0:
+        py += height * 32
+    st.write(a + VIEW_TILES, d(px // 64 - 1) + d((px + VIEW_W) // 64 + 1) + d(py // 32 - 1) + d((py + VIEW_H) // 32 + 1))
+    st.write(a + VIEW_CENTER, d(px) + d(py))
+
+
 UNIT_SIZE, UNIT_ITEM, UNIT_TYPE_SIZE = 0x270, 0x1C, 0x138
 # The units of the main screen that was made last, for main-screen-unit.
 _screen_units: list[int] = []
 
 
 def main_screen_units(rng: random.Random, lay, st, edge: int | None, places: dict[str, int],
-                      guests: dict[str, int]) -> int:
-    a = main_screen(rng, lay, st, None)
+                      guests: dict[str, int], ctx: dict | None = None) -> int:
+    a = main_screen(rng, lay, st, None, ctx)
     n = [0, 1, 8][edge] if edge is not None else rng.randrange(9)
     at_types = lay.place(UNIT_TYPE_SIZE * 3, 0)
     for t in range(3):
@@ -722,7 +882,7 @@ KEY_CHARS = b" ,.<>[]{}-_+=$" + bytes(range(0x61, 0x7B))
 
 def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict | None,
                      places: dict[str, int]) -> int:
-    a = main_screen(rng, lay, st, None)
+    a = main_screen(rng, lay, st, None, ctx)
     # The map's renderer (map_grid_object, a global object), whose redraw of
     # the whole map (its slot 0x110) a key asks for.
     st.write(places["map_grid_object"], d(vtable_of(lay, st, {0x110: "thiscall0"}, guests)))
@@ -749,9 +909,24 @@ def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict
     # calls, callbacks.
     if unit:
         st.write(unit, d(vtable_of(lay, st, {0x2C: "unit_count_2c", 0x50: "thiscall3"}, guests)))
+    rules = (ctx or {}).get("unit-rules")
+    # A bombard's odds divide by the bombarder's strength plus the city's
+    # defence, the RULE's citizen or building bonus times its tiles' bonuses
+    # (docs/re/combat.md, "Bombardment"): a rules file whose bombarding unit
+    # has no strength and whose city no defence is one in which the game
+    # cannot bombard a city. Where the unit's type has none, the city's
+    # defence is the standard rules' (16, docs/re/bic.md).
+    if unit and rules:
+        from . import invariants, unit_queries
+        mem = invariants.Memory(st.writes)
+        kind = mem.s32(unit + unit_queries.UNIT["type"])
+        if kind is not None and 0 <= kind < rules["n"] and \
+                not mem.s32(rules["types"] + UNIT_TYPE_SIZE * kind + unit_queries.TYPE["bombard_strength"]):
+            for name in ("scenario_citizen_defence_bonus", "scenario_building_defence_bonus"):
+                if name in places:
+                    st.write(places[name], d(16))
     # The unit that a player's new unit's stub gives (city_turn.SPAWNED_UNIT,
     # an upgrade's or a rescued captive's): of a type of a units' world.
-    rules = (ctx or {}).get("unit-rules")
     if rules:
         from . import city_turn, unit_queries
         spawned = Sparse(unit_queries.FULL_UNIT_SIZE)
@@ -776,9 +951,35 @@ def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict
         st.write(a + 0x4EAC, d(rng.choice(listed)))
     keep = [True, False][edge] if edge is not None else rng.random() < 0.85
     st.write(a + 0x4D74, d(unit if keep else 0))
+    # The menu bar of the main screen, with the game's menu's items.
+    if "menu_bar" in places:
+        menu_bar(rng, lay, st, places, rng.randrange(1, 13))
     for k in range(50):
         st.write(a + 0x590 + 0x170 * k + 4, b"\0")
     return a
+
+
+MENU_ITEMS, MENU_ITEM, MENU_COUNT = 0x578, 0x1C, 0x2184
+
+
+def menu_bar(rng: random.Random, lay, st, places: dict[str, int], n: int):
+    """The menu bar's context menu (context_menu.h) with `n` items, as its
+    adds leave them: each a text of the heap, an id of its own (the drag's
+    item -2 among them now and then) and flags, the free slots after them
+    without a text and of id -1, as the menu's clear leaves them."""
+    ids = rng.sample(range(0x100, 0x200), n)
+    if n and rng.random() < 0.5:
+        ids[rng.randrange(n)] = -2
+    items = bytearray()
+    for k in range(0x100):
+        if k < n:
+            text = lay.place(8, 0)
+            st.write(text, b"Item%02x\0" % k)
+            items += struct.pack("<IIiIIii", text, 0, ids[k], rng.choice((0, 0, 1, 2)), 0, 0, 0)
+        else:
+            items += struct.pack("<IIiIIii", 0, 0, -1, 0, 0, 0, 0)
+    st.write(places["menu_bar"] + MENU_ITEMS, bytes(items))
+    st.write(places["menu_bar"] + MENU_COUNT, d(n))
 
 
 def main_screen_menu(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict,
@@ -799,9 +1000,46 @@ def main_screen_menu(rng: random.Random, lay, st, edge: int | None, guests: dict
         st.write(types + UNIT_TYPE_SIZE * t + 0xA0, d(-1 if rng.random() < 0.8 else rng.randrange(n)))
     st.write(places["menu_unit_items"], bytes(0x10))
     # The menu empty, as its clear leaves it, for the stubs to add to.
-    st.write(places["menu_bar"] + 0x2184, d(0))
+    menu_bar(rng, lay, st, places, 0)
+    # The units' own names (unit.h, 0x74), which the menu sorts them by:
+    # empty, as their init leaves them, or one the player gave.
+    from . import invariants
+    mem = invariants.Memory(st.writes)
+    for u in {q["unit"], *q.get("stack", ()), *q.get("near", ())}:
+        if u and mem.read(u + 0x74, 1) is None:
+            st.write(u + 0x74, rng.choice((b"\0", b"\0", b"Explorer\0")))
+    # The world's cities are records of the few fields the units' queries
+    # read (player_queries.CITY_SIZE); the menu of a city's tile reads its
+    # rally point too (city.h, 0x1d8 and 0x1dc), which it offers to clear:
+    # each city whole, its owner kept, and its rally point -1, as a new city
+    # has and an improvement's order leaves, or a tile of the map.
+    from . import player_queries as pq
+    lst = places.get("city_list")
+    slots = lst and mem.read(lst + pq.CITY_LIST_SLOTS, 4)
+    last = lst and mem.read(lst + pq.CITY_LIST_LAST, 4)
+    if slots and last:
+        slots = int.from_bytes(slots, "little")
+        for k in range(int.from_bytes(last, "little", signed=True) + 1):
+            item = mem.read(slots + 8 * k + 4, 4)
+            owner = item and mem.read(int.from_bytes(item, "little") - pq.CITY_ITEM + pq.CITY_OWNER, 1)
+            if owner is None:
+                continue
+            city = Sparse(CITY_SIZE)
+            city[pq.CITY_OWNER] = owner[0]
+            # Its slot (0x20), place (0x24), status (0x30: disorder,
+            # celebration) and name (0x1e0), which the menu's lines show.
+            city[0x20:0x28] = d(k) + struct.pack("<hh", rng.randrange(8), rng.randrange(8))
+            city[0x30:0x34] = d(rng.choice((0, 0, 0, 1, 2)) | rng.choice((0, 0, 0x100, 0x10000)))
+            city[0x1E0:0x1E0 + 24] = (b"City %d" % k).ljust(24, b"\0")
+            at = (-1, -1) if rng.random() < 0.6 else (rng.randrange(8), rng.randrange(8))
+            city[0x1D8:0x1E0] = d(at[0]) + d(at[1])
+            c = lay.place(CITY_SIZE, 0)
+            st.write(c, city)
+            st.write(slots + 8 * k + 4, d(c + pq.CITY_ITEM))
     return a
 
+
+CITY_SIZE = 0x544  # city.h
 
 GUI_SIZE = 0x16CE4 + 42 * 0x6DC
 GUI_COMMANDS, GUI_TEXTS, GUI_LABELS = 0x16CE4, 0x4258, 0x1294
@@ -908,16 +1146,29 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base in front_end.KINDS:
         return front_end.value(rng, lay, st, base, edge, places, guests, ctx)
     if base == "main-screen":
-        return main_screen(rng, lay, st, edge)
+        return main_screen(rng, lay, st, edge, ctx)
     if base == "main-screen-keys":
         return main_screen_keys(rng, lay, st, edge, guests, ctx, places)
     if base == "main-screen-menu":
         return main_screen_menu(rng, lay, st, edge, guests, ctx, places)
     if base == "main-gui":
         return main_gui(rng, lay, st, edge, guests, ctx, places)
+    if base in ("debug-unit-types", "debug-experience"):
+        # The scenario's unit types (PRTO, 0x138 bytes, its name at 8) or
+        # experience levels (EXPR, 0x2c bytes, its name at 4), as many as
+        # the debug menu lists at most, each its name.
+        size, name_at, n = (UNIT_TYPE_SIZE, 8, 3) if base == "debug-unit-types" else (0x2C, 4, 4)
+        data = Sparse(size * n)
+        for k in range(n):
+            data[size * k + name_at:size * k + name_at + 32] = (b"Level %d" % k if name_at == 4 else b"Type%d" % k).ljust(32, b"\0")
+        a = lay.place(len(data), 0)
+        st.write(a, data)
+        return a
     if base == "gui-button":
         e = edge if edge is not None else rng.choices(range(4), (12, 6, 1, 1))[0]
-        return [rng.randrange(42), rng.randrange(0x2A, 0x3C), 0x3C + rng.randrange(8), M32][e]
+        # The buttons pass their own ids, never a negative one, which the
+        # original would take for a command button before the first.
+        return [rng.randrange(42), rng.randrange(0x2A, 0x3C), 0x3C + rng.randrange(8), 41][e]
     if base in ("gui-x", "gui-y"):
         return gui_point(rng, ctx, 0 if base == "gui-x" else 1, edge)
     if base == "gui-unit":
@@ -942,6 +1193,13 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         # The map's grid object, a global object whose vtable's slot 0x118
         # draws the tile.
         st.write(places["map_grid_object"], d(vtable_of(lay, st, {0x118: "thiscall6"}, guests)))
+        return a
+    if base == "popup-line":
+        e = edge if edge is not None else rng.randrange(len(POPUP_LINES) + 1)
+        if e == len(POPUP_LINES):
+            return 0
+        a = lay.place(len(POPUP_LINES[e]) + 1, rng.randrange(4))
+        st.write(a, POPUP_LINES[e] + b"\0")
         return a
     if base == "short-names":
         a = lay.place(0x1000, 0)
@@ -979,7 +1237,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         e = edge if edge is not None else rng.randrange(4)
         return rng.randrange(256) if not e else rng.choice(KEY_CHARS[:14] if e > 1 else KEY_CHARS)
     if base == "main-screen-units":
-        return main_screen_units(rng, lay, st, edge, places, guests)
+        return main_screen_units(rng, lay, st, edge, places, guests, ctx)
     if base == "main-screen-unit":
         e = edge if edge is not None else rng.randrange(3)
         if e == 1 or not _screen_units:

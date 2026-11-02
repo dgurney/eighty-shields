@@ -41,7 +41,25 @@ _INLINED_LIST = ("GOG's build inlines the list's seek and item accessors, whose 
 # The functions that no state can take to the floor, by name (overrides.toml):
 # the paths they miss are ones no game takes, each with its reason, on the
 # releases where it holds.
+_RACE_RESIZE = ("its only caller is the scenario's reset (Steam 0x005a1980, GOG 0x00594160), which resizes every "
+                "section to 0; RACE's reader inlines its own resize (docs/re/bic.md, Sections), so the new array's "
+                "allocation and construction never run")
+_RACE_LISTS = ("its only callers (Steam 0x005a3b82 and 0x005a904d, GOG 0x00596362 and 0x0059b50d, and the same "
+               "two for each list) pass a count of 0 and borrowed 1, the clean-up of a local RACE record and of the "
+               "records' constructor; the readers set the lists inline, so the allocation for a count never runs")
+
+
 EXCEPTIONS: dict[str, Listed] = {
+    "unit_type_has_ability": Listed("every caller asks for an ability below 31: the constants of its 150-odd calls "
+                                    "and of the unit's has_ability (Steam 0x005cb430), which passes its own on, "
+                                    "and the general tile search's filter (0x00536a4b), its object's +0x18 (Steam "
+                                    "0x00a69158, GOG 0x00a46958), which only the object's static initialiser sets, "
+                                    "to 0 (Steam 0x00536211, GOG 0x0052bdd1); more_abilities, which abilities from 32 "
+                                    "read, is 0 in every scenario too (docs/re/bic.md, PRTO)"),
+    "scenario_resize_civilizations": Listed(_RACE_RESIZE),
+    "biq_civilization_set_city_names": Listed(_RACE_LISTS),
+    "biq_civilization_set_military_leaders": Listed(_RACE_LISTS),
+    "biq_civilization_set_scientific_leaders": Listed(_RACE_LISTS),
     "toupper": Listed(_LOCALE),
     "tolower": Listed(_LOCALE),
     "_strupr": Listed(_LOCALE),
@@ -51,6 +69,17 @@ EXCEPTIONS: dict[str, Listed] = {
                           "multibyte locale never runs"),
     "isspace": Listed("__mb_cur_max is 1 in the image and nothing writes it, so the _isctype call for a "
                           "multibyte locale never runs"),
+    "_set_osfhnd": Listed("its mirroring of handles 0 to 2 to SetStdHandle is a console program's only (__app_type "
+                          "1); the game is a GUI program (docs/re/crt.md, \"Not used, or not by the game\")"),
+    "_free_osfhnd": Listed("its clearing of handles 0 to 2 with SetStdHandle is a console program's only (__app_type "
+                           "1); the game is a GUI program (docs/re/crt.md, \"Not used, or not by the game\")"),
+    "civilopedia_read": Listed("its entries' allocations failing (the e == 0 branch of each, which adds a null entry): "
+                               "its later passes call methods of every entry, which a null one crashes, so the "
+                               "states hold their allocations, as the game's do but out of memory"),
+    "ini_file_path": Listed("3 of its 14 blocks no game reaches: the free of a folder it has just found unset "
+                            "(dead code), an empty working directory (GetCurrentDirectory gives the game's own) and a "
+                            "folder and name longer than 0x200 (Windows' paths are at most 260); GOG's build "
+                            "reaches the floor all the same", ("steam",)),
     "sprintf": Listed("the string's count starts at 0x7FFFFFFF: _flsbuf runs only after 2 GiB of output"),
     "realloc": Listed(_SMALL_BLOCKS + "; and the size-0 blocks before HeapAlloc and HeapReAlloc are dead, as "
                           "realloc frees and returns at a size of 0 on entry", ("gog",)),

@@ -235,6 +235,20 @@ the stack holds, the new game's setup's of 0x6cc20 bytes, reaches memory
 there; their dead stack starts at it, and the call log masks addresses in
 it as it does the stack's.
 
+Every state starts with the image's initialised data, as the game's
+memory does from its start (`gen_overrides.ImageData`, the driver's
+`opt_image`): the raw data of the image's sections but code and
+resources, at its relocated place in ABS, each aligned dword that points
+into the image's data relocated as the copies' references are, which the
+spec's R lines give the driver once (it overlays them on the fill of the
+ABS pages it fills). What a state writes takes their place. The
+uninitialised data after a section's raw data (the globals the game sets
+at run time) is the generators' and the fill's, but for a short reviewed
+list of its globals that the game never writes (`gen_overrides.UNWRITTEN`,
+each with its evidence), which keep the loader's zeros. A buffer that the
+game holds cleared and that is too large for the spec (a surface's
+pixels) is a state's zero span (`State.write_zeros`, the 0 lines).
+
 A state that the original does not run to its end (trapped on both
 sides, or inconclusive) is one that no game makes: the game's code does
 not crash on what the game gives it. Such a state fails its test, in
@@ -245,6 +259,33 @@ group and sums them by where the original stopped (the game address, from
 the copies' places), with the groups they are in. A test whose states all
 trap (`Test.traps`, a #DE that it checks) compares the trap's kind, and its
 states count as compared.
+
+A state whose outcome depends on the bytes it does not write reads
+garbage, which no game gives the code, whether or not the original crashes
+on it. So each state that the test compared (the original's lifted code
+against Unicorn's run of the original) runs the lifted original twice more,
+with the state's fill and with another one (`driver.cpp`: `check_fill`),
+and fails where the two runs end otherwise: in how they ended, the
+registers (as compared), the values the function left on the x87 stack and
+the x87 control and condition bits, or a byte of memory either run changed
+or the state wrote (the call log among them), but for the dead frame below
+the stack. A byte that both runs left as their fill is no outcome; one that
+each run holds from the same other place of its fill is a copy (a struct
+copied whole with its padding, a buffer copied as it is), which decides
+nothing and fails nothing: four differing bytes or more at one shift, or
+fewer at a shift found so in the same state; the bytes left, Unicorn's traced run of the original on the first fill tells a copy of: where the last read of the fill before a byte's last write took both runs' values of the byte (a local's padding copied into each element of an array it fills, which a dword read takes with the fields beside it). Nor does a byte of new heap memory that a reader the heap audit lists as masked (`tools/recomp/data/heap-reads.toml`, `docs/re/heap.md`, "Classes") read of the fill: a field whose bits the code changes some of and keeps the rest of as the heap held them, which the game masks out of every decision (a new terrain record's flags); Unicorn's traced run on the first fill says which reader read it (the spec's `Z` line has their places in the copies), and the report counts such states apart ("masked only"). So does a byte that a reader of an unset stack byte copied into a field nothing reads (`tools/recomp/data/stack-reads.toml`, each with its documentation: the replay entry's last bytes, `docs/re/saves.md`), whose write the trace finds after that reader's read. The lifted code stands for the
+original here: it was just found to run the state as the original does, the
+other suites test it instruction by instruction, and it is native, so the
+check takes no run of Unicorn's (and keeps none: the switch is not part of
+the tests' keys). With `--fill-traces N` (or `DIFFTEST_FILL_TRACES`; none by
+default, as a trace runs Unicorn twice with a hook on every instruction and
+can take a run from minutes to an hour), for the first N failing states of
+each test Unicorn runs the original on both fills with a trace, which gives where its runs went apart and the last
+read of the fill before (or the last write of the first differing byte and
+the read before it), and says where Unicorn's run on the second fill ends
+otherwise than the lifted one. The report sums the failing states by group,
+by what differs and by those places. `--fill-check` runs the check; it is
+off by default until the generators pass it (#268).
 
 Invariants that every state of the game keeps are checked as each state is
 made (`invariants.py`, at the end of `gen_overrides.make_args`), from the
@@ -394,6 +435,17 @@ a value outside the record by group, and each group's by input, apart for
 the random states and the edge states; `fail` fails their tests, `report`
 only lists them, and `off`, the default until the generators keep the
 record, checks nothing.
+
+Pointers and kinds are strict: an input or field that is null where the
+games never had it null, a number where they always had a pointer (a
+vtable, a pointer field), or a pointer argument to an object of another
+kind than the games passed fails. A number passes inside its record or
+inside the game's own limit of it, `tools/recomp/data/limits.toml`: the
+range the game's code allows, each with where (a reader's or a reset's
+clamp, the editor's limits that the resets give, the code that makes the
+value), such as a map's width and height, which the new game's setup
+clamps to 16..362 and makes even. A limit needs the game's evidence; none
+is added only to pass a generator's values.
 
 A value outside the record that the game reaches all the same is an edge
 case, which its generator marks with `ranges.reached(state, where, why)`,

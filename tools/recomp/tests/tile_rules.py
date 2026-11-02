@@ -7,6 +7,10 @@ vtable"). gen_overrides registers the kinds among its combined ones:
   scenario's TECHS or now and then its count (which the check of a tech
   takes for one no one has); the scenario's tech count, and the game's
   mask of the players who know each tech (game.h's 0x4f4), random;
+- rule-terrains: the scenario's terrains (a global, scenario_terrains), the
+  14 TERR records whole as the constructor's clamps and the reader leave
+  them (terrains(); civ3/game/biq/terrain.cpp, docs/re/bic.md, TERR), and
+  their count;
 - rule-map: the map that the tiles' terrain rules ask for a terrain's TERR
   record (a global, tile_map): random bytes but for its vtable, whose slot
   0x8c (Map::scenario_record) writes the record of the terrain asked for,
@@ -47,7 +51,16 @@ RECORD = ("push edx", "mov eax, dword ptr [esp+12]", f"imul eax, eax, {TERR_SIZE
           f"add eax, dword ptr [ecx+{MAP_RECORDS:#x}]", "mov edx, dword ptr [esp+16]", "mov dword ptr [edx], eax",
           "pop edx", "ret 12")
 
-KINDS = {"rule-jobs": 1, "rule-map": 1}
+KINDS = {"rule-jobs": 1, "rule-map": 1, "rule-terrains": 1}
+# A TERR record's fields (civ3/include/civ3/game/biq/terrain.h).
+TERR = {"unread": 0x04, "resource_bits": 0x08, "irrigation_bonus": 0x4C, "mining_bonus": 0x50, "road_bonus": 0x54,
+        "defence_bonus": 0x58, "movement_cost": 0x5C, "resource_count": 0x60, "food": 0x64, "shields": 0x68,
+        "commerce": 0x6C, "worker_job": 0x70, "pollution_effect": 0x74, "allow": 0x78, "unknown_80": 0x80,
+        "landmark_enabled": 0x84, "landmark_yields": 0x88, "landmark_defence_bonus": 0xA4, "flags": 0xE8,
+        "disease_strength": 0xEC}
+# The resources the terrains' bits are of (GOOD records), and the jobs that
+# change a terrain (planting and clearing a forest, clearing wetlands).
+GOODS, TERRAIN_JOBS = 26, (5, 6, 7)
 FIRST = ()
 GUESTS = {"rule-map": (("rule_terrain_record", None),)}
 
@@ -93,9 +106,57 @@ def rule_map(rng: random.Random, lay, st, guests) -> int:
     return place(lay, st, data)
 
 
+def landmark(rng: random.Random) -> list[int]:
+    """A TERR record's landmark's yields (food, shields, commerce), bonuses
+    (irrigation, mining, road), movement cost and defence, as real rules'
+    landmarks have them (the reader leaves them as the file has them)."""
+    return [rng.randrange(4), rng.randrange(4), rng.randrange(3), rng.randrange(2), rng.randrange(3),
+            rng.randrange(3), rng.choice((1, 1, 2, 3)), rng.choice((0, 10, 25, 50, 100))]
+
+
+def terrains(rng: random.Random, lay, st, places: dict[str, int], ctx: dict) -> int:
+    """The TERR records (the module's doc): their address, with their count
+    written. Each field of the game's ranges: the bonuses and yields the
+    constructor clamps (0 to 25, the defence -100 to 1000) as real rules
+    have them, the impassabilities and what may be built a byte each, the
+    flags' four low bits, which the default derives (bit 0 and 1 from the
+    impassabilities), and the resources it may have, a bit each of its own
+    block, which no terrain borrows."""
+    data = Sparse(TERR_SIZE * TERRAINS)
+    for k in range(TERRAINS):
+        at = TERR_SIZE * k
+        impassable, wheeled = rng.random() < 0.1, rng.random() < 0.2
+        # A few resources' bits a byte, as real rules' terrains have them.
+        bits = bytes(sum(1 << b for b in rng.sample((0, 1, 2, 3, 4, 6, 7), rng.randrange(4)))
+                     for _ in range((GOODS + 7) // 8))
+        values = {"unread": 0, "resource_bits": place(lay, st, bits), "irrigation_bonus": rng.randrange(2),
+                  "mining_bonus": rng.randrange(3), "road_bonus": rng.randrange(2),
+                  "defence_bonus": rng.choice((0, 10, 25, 50, 100)), "movement_cost": rng.choice((1, 1, 2, 3)),
+                  "resource_count": GOODS, "food": rng.randrange(4), "shields": rng.randrange(4),
+                  "commerce": rng.randrange(3), "worker_job": rng.choice((M32, M32) + TERRAIN_JOBS),
+                  "pollution_effect": M32 if rng.random() < 0.6 else rng.randrange(TERRAINS),
+                  "unknown_80": 3, "landmark_defence_bonus": rng.choice((0, 25, 50)),
+                  "flags": int(impassable) | int(wheeled) << 1 | rng.randrange(2) << 2, "disease_strength": 50}
+        for field, v in values.items():
+            data.pack_into("<I", at + TERR[field], v & M32)
+        data[at + TERR["allow"]:at + TERR["allow"] + 8] = bytes(
+            (rng.choice((0, 1, 1)), rng.choice((0, 1, 1)), int(impassable), int(wheeled),
+             rng.choice((0, 1)), rng.choice((0, 1)), rng.choice((0, 1)), rng.choice((0, 1))))
+        data[at + TERR["landmark_enabled"]] = rng.choice((0, 0, 1))
+        data.pack_into("<I", at, 0)
+        for i, v in enumerate(landmark(rng)[:7]):
+            data.pack_into("<i", at + TERR["landmark_yields"] + 4 * i, v)
+    a = place(lay, st, data)
+    w32(st, places["scenario_terrains"], a)
+    w32(st, places["scenario_terrain_count"], TERRAINS)
+    return a
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS."""
     if base == "rule-jobs":
         return jobs(rng, lay, st, places)
+    if base == "rule-terrains":
+        return terrains(rng, lay, st, places, ctx)
     return rule_map(rng, lay, st, guests)
