@@ -39,7 +39,6 @@ from .. import overrides
 from ..cfg import Program
 from ..emit import ModuleInfo, analyze_flags, analyze_returns
 from ..pe import Image, Section
-from .slots import slot
 
 if TYPE_CHECKING:
     from .known import Known
@@ -782,8 +781,7 @@ class Build:
             deps = open(depfile).read().replace("\\\n", " ").split(":", 1)[1].split()
             if all(os.path.exists(d) and os.path.getmtime(d) <= os.path.getmtime(obj) for d in deps):
                 return obj, False
-        with slot():
-            self.sh([self.cxx] + flags + ["-MMD", "-MF", depfile, "-c", src, "-o", obj])
+        self.sh([self.cxx] + flags + ["-MMD", "-MF", depfile, "-c", src, "-o", obj])
         with open(stamp, "w") as f:
             f.write(key)
         return obj, True
@@ -1264,14 +1262,7 @@ class _Tee:
 
 def _run_spec(k: int) -> tuple[list[str], dict[int, float]]:
     """Runs a driver on spec k, which it reads from a pipe as it is made: a
-    full run's specs take tens of gigabytes, which no file holds. The driver
-    and the making of its states take one of the machine's slots
-    (slots.py), which every test run shares."""
-    with slot():
-        return _drive_spec(k)
-
-
-def _drive_spec(k: int) -> tuple[list[str], dict[int, float]]:
+    full run's specs take tens of gigabytes, which no file holds."""
     b, exe, specs, nstates, seed, max_print = _RUN
     p = subprocess.Popen([exe, "-", str(max_print)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, bufsize=1 << 20)

@@ -72,10 +72,8 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
 - Before anything else, check: are running the tests actually needed? Can the change be verified without a lengthy test cycle?
 - Headless: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`.
 - The tester (`tools/recomp/tests`): work with `--filter` runs of the tests your change
-  touches. Run the whole suite once, at the end, and only when the change needs it: the
-  machine runs one whole-suite run at a time, a filter that picks over a quarter of the
-  overrides tests counting as one (a second waits), and a run estimated at over 20
-  minutes stops unless given `--long`. A change to `driver.cpp` discards every kept
+  touches. Run the whole suite once, at the end, and only when the change needs it; a
+  run estimated at over 20 minutes stops unless given `--long`. A change to `driver.cpp` discards every kept
   Unicorn result, so every state runs anew: land it on its own. Don't end a turn while a
   run you need is still going.
 - A new or changed overrides test must make states the game makes (the tester's README,
@@ -83,14 +81,16 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
   --coverage-floor --ranges=report`, with no state that fails the fill check, no function
   under the coverage floor that `coverage.EXCEPTIONS` doesn't list with its reason, and no
   range finding of a kind (null, number or pointer where real games had another).
-- Work split across agents: at most three at once that run tests; they use filtered runs,
-  and whoever merges their work runs the whole suite on the merge.
-- The test scripts (`golden.sh`, `stack-audit.sh` and those that run them) start
-  their sessions through `tools/tests/slots.sh`, which runs at most `CIV3R_JOBS`
-  (default: the CPU count) games at once across every script on the machine. The
-  tester's drivers and compiles take the same slots (`tools/recomp/tests/slots.py`),
-  so a tester run beside another, or beside `golden-check.sh`, shares the CPUs
-  rather than each taking all of them.
+- One heavy run at a time on the machine: every tester run (filtered too) and every
+  script that plays the game's sessions (`golden.sh`, `golden-check.sh`, `stack-audit.sh`,
+  `seed-check.sh` and those that run them) takes one lock (`tools/recomp/tests/heavy.py`,
+  `tools/tests/heavy.sh`) for its whole run, uses every CPU (`CIV3R_JOBS`, default all)
+  and runs at nice 19; another run waits for it. A script that another one runs goes on
+  under its parent's lock. Don't work around the lock, and don't start heavy work
+  detached from your session (`setsid`, `nohup`, `systemd-run`): it must end when you
+  are stopped.
+- Work split across agents: they use filtered runs, which queue on the lock, and whoever
+  merges their work runs the whole suite on the merge.
 - Always set `CIV3R_OVERLAY=<scratch dir>` for test runs, so the install is never
   written. Don't run two instances without separate overlays: the game deletes and
   recreates files in its folder at startup.

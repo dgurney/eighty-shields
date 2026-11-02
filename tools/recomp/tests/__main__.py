@@ -8,7 +8,6 @@ See README.md.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import shutil
 import os
 import random
@@ -16,12 +15,9 @@ import re
 import sys
 import time
 
-from . import slots
+from . import heavy
 from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_warnings, default_build_dir, link_variants
 
-# The share of the overrides suite's tests above which a filtered run takes
-# the lock of a whole run.
-LARGE_SHARE = 0.25
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 
@@ -38,7 +34,7 @@ def main(argv=None) -> int:
     ap.add_argument("--blocks", type=int, default=4000, help="sampled game basic blocks")
     ap.add_argument("--funcs", type=int, default=3000, help="sampled game functions (whole call trees)")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("-j", "--jobs", type=int, default=len(os.sched_getaffinity(0)))
+    ap.add_argument("-j", "--jobs", type=int, default=heavy.jobs())
     ap.add_argument("--filter", help="only run tests whose group or description matches this regex")
     ap.add_argument("--corpus", action="append", metavar="PATH",
                     help="the overrides suite's dcl, flc, pcx and text tests run over the compressed saves and "
@@ -84,6 +80,11 @@ def main(argv=None) -> int:
                          "states\"; off by default until the generators pass it, #268)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
+    # Every run, filtered or not, takes the machine's lock for heavy work
+    # (heavy.py) before it makes its tests: it uses every CPU from there on,
+    # and a second run waits for it rather than sharing them.
+    what = "recomp.tests" + (f" --filter {args.filter[:60]}" if args.filter else "") + f" in {ROOT}"
+    lock = heavy.acquire(what)
     # The drivers read it (driver.cpp); traces are off unless asked for.
     if args.fill_traces is not None:
         os.environ["DIFFTEST_FILL_TRACES"] = str(args.fill_traces)
@@ -148,10 +149,6 @@ def main(argv=None) -> int:
         # A filtered run makes only the tests the filter can pick (and
         # generate() makes the same tests whichever others it makes).
         names = gen_overrides.matching(args.game, re.compile(args.filter)) if args.filter else None
-        # A filter that picks a large share of the overrides runs as long as
-        # the whole suite, and is one for the machine's lock (below).
-        args.large = names is not None and \
-            len(names) > LARGE_SHARE * len(gen_overrides.matching(args.game, re.compile("")))
         ft, hand_written, named, names_header, info["places"] = gen_overrides.generate(
             args.game, rng, names=names, corpus=args.corpus, data_dir=_mk(args.build_dir))
         tests += ft
@@ -208,12 +205,7 @@ def main(argv=None) -> int:
             ranges.preload()
         found_dir = os.path.join(b.dir, "ranges")
         shutil.rmtree(found_dir, ignore_errors=True)
-        # A run of the whole suite, or of a large share of it, takes the
-        # machine's lock for one (slots.py): a second waits rather than
-        # sharing the CPUs with it.
-        with (contextlib.nullcontext() if args.filter and not getattr(args, "large", False) else
-              slots.whole_run(ROOT + (f", --filter {args.filter[:60]}" if args.filter else ""))):
-            out = b.run(exe, tests, args.states, args.seed, args.max_print)
+        out = b.run(exe, tests, args.states, args.seed, args.max_print)
         if args.ranges != "off":
             from . import ranges
 
@@ -229,8 +221,11 @@ def main(argv=None) -> int:
         if not args.again:
             return status
         print("Return runs the tests again (end of input stops)", file=sys.stderr)
+        # Not while it waits for the input: another run may take the machine.
+        heavy.release(lock)
         if not sys.stdin.readline():
             return status
+        lock = heavy.acquire(what)
         t1 = t2 = time.time()
 
 

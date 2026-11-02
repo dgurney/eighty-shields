@@ -37,25 +37,23 @@ runs (the recompiler's function discovery runs once per run, about 3 s, and
 is shared by the forms, blocks and funcs suites), so a change to the
 recompiler is always tested.
 
-A run of the whole suite (no `--filter`, or one that picks over a quarter
-of the overrides tests) takes the machine's lock for one
-(`slots.whole_run`): a second waits for it, as two side by side would
-each take several times as long. Before running, a run says what the
+Every run, filtered or not, takes the machine's lock for heavy work
+(`heavy.py`, which the game's test scripts take too, `tools/tests/heavy.sh`)
+before it makes its tests, and runs at the lowest priority (nice 19): a
+second run waits for it, as two side by side would each take all the CPUs
+and finish no sooner together than one after the other. The kernel lets go
+of the lock when the run ends, however it ends. Before running, a run says what the
 plan estimates it to take and how many tests have no kept Unicorn
 results; one estimated at over `harness.LONG_RUN_MINUTES` (20) stops
 unless given `--long`. Unicorn's kept results take at most 16 GiB
 (`DIFFTEST_CACHE_GIB`), and the parts that failed runs left are
 swept from every set after a day.
 
-The tests run in driver processes, `-j` of them at a time (default: one
-per CPU), each from a spec that a process of its own makes (making the
+The tests run in driver processes, `-j` of them at a time (default:
+`CIV3R_JOBS`, or one per CPU), each from a spec that a process of its own makes (making the
 states takes long too) and streams to the driver through a pipe, a test at
 a time, so that the driver runs a test while the next one's states are
-made. Each driver, and each compile of the build, takes one of the
-machine's `CIV3R_JOBS` slots (`slots.py`, the protocol of
-`tools/tests/slots.sh`), which every tester run and the game's test
-scripts share: runs started side by side wait for each other rather than
-each taking all the CPUs. No spec is stored: a full run's would take tens
+made. No spec is stored: a full run's would take tens
 of gigabytes (`--keep-specs` keeps a copy, below). The specs
 are planned so that the processes finish together: from the time each test
 took in earlier runs (`times.json`, kept with Unicorn's results, below), tests that take long have their

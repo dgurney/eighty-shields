@@ -55,7 +55,7 @@ done
 # world() and returns() from the golden master's sessions, without them.
 session() { :; }
 source "$repo/tools/tests/golden-sessions.sh"
-source "$repo/tools/tests/slots.sh"
+source "$repo/tools/tests/heavy.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 [[ -n ${SEED_CHECK_KEEP:-} ]] && trap - EXIT && echo "$work" >&2
@@ -77,7 +77,7 @@ play() {
 	: >"$dir/overlay/Conquests/HighScores.cv3"
 	: >"$dir/overlay/Conquests/CampaignRecord.hof"
 	printf '[Conquests]\r\n' >"$dir/overlay/Conquests/conquests.ini"
-	if ! in_slot env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
+	if ! env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
 		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$(world $(settings "$k"));quit" \
 		CIV3_DIR="$(cached "${builds[b]}" CIV3_DIR)" "${builds[b]}/Civ3Remaster" >"$dir/log" 2>&1; then
 		echo "the game failed" >"$dir/result"
@@ -92,7 +92,7 @@ play() {
 		>"$dir/result"
 }
 
-# No more sessions waiting than there are slots: a waiting shell each for
+# No more sessions waiting than there are CPUs: a waiting shell each for
 # hundreds of seeds and four builds is memory the games and a build need.
 for b in "${!builds[@]}"; do
 	for ((k = first; k < first + seeds; k++)); do

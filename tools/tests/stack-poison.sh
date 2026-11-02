@@ -3,7 +3,8 @@
 # change"), and the heap audit's (docs/re/heap.md): runs
 # tools/tests/stack-audit.sh's sessions on a stack audit build without poison
 # and with each poison given (CIV3R_STACK_AUDIT_POISON, or for heap:<byte>,
-# CIV3R_HEAP_AUDIT_POISON=<byte>, rc/audit.h), all at once, and compares each
+# CIV3R_HEAP_AUDIT_POISON=<byte>, rc/audit.h), one after another (each uses
+# every CPU, under the machine's lock for heavy work, tools/tests/heavy.sh), and compares each
 # poisoned run's golden-master hashes and saved games with the clean run's.
 # The heap poison changes guest memory wherever the heap hands out or takes
 # back a block, and so every state hash: its saves are what tells.
@@ -24,6 +25,7 @@ out=${2:?usage: $0 <build> <out> [<poison>...]}
 shift 2
 (($# == 0)) && set -- stack:a5 registers:a5
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+source "$repo/tools/tests/heavy.sh"
 mkdir -p "$out"
 
 run() {
@@ -40,16 +42,10 @@ run() {
 	fi
 }
 
-pids=()
-run clean "" &
-pids+=($!)
-for p in "$@"; do
-	run "${p//:/-}" "$p" &
-	pids+=($!)
-done
 failed=0
-for pid in "${pids[@]}"; do
-	wait "$pid" || failed=1
+run clean "" || failed=1
+for p in "$@"; do
+	run "${p//:/-}" "$p" || failed=1
 done
 ((failed)) && exit 1
 

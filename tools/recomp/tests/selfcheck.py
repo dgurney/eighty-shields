@@ -31,7 +31,7 @@ import iced_x86 as ix
 from ..cfg import Program, RecompileError
 from ..emit import analyze_flags
 from ..lift import FLAGS, FunctionLifter
-from . import harness, known, templates as T
+from . import harness, heavy, known, templates as T
 from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
 from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
@@ -110,8 +110,10 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_gog")),
                     help="Civ3 Complete install (contains Conquests/), whose overrides are checked")
-    ap.add_argument("-j", "--jobs", type=int, default=len(os.sched_getaffinity(0)))
+    ap.add_argument("-j", "--jobs", type=int, default=heavy.jobs())
     args = ap.parse_args(argv)
+    # The machine's lock for heavy work (heavy.py), for the whole check.
+    heavy.acquire(f"recomp.tests.selfcheck in {ROOT}")
     store = ["mov dword ptr [ebx], eax"]
     code = [f"mov dword ptr [{CODE_BASE:#x}], eax"]
     fst = [f"fst dword ptr [{hb(M1)}]"]
@@ -1325,8 +1327,8 @@ def check_override_bugs(b: Build, game: str) -> int:
     civ3/'s. The rounds run a few at a time (OVERRIDE_WORKERS), the longest
     first, each worker with a build of its own of every planted function's
     tests (lifted and compiled once, kept for later self-checks), which a
-    round links its planted code into and runs its own groups' tests of;
-    the machine's slots (slots.py) bound them all."""
+    round links its planted code into and runs its own groups' tests of
+    with its share of the run's CPUs."""
     if not os.path.isdir(os.path.join(game, "Conquests")):
         return report(False, "overrides suite with planted bugs", f"no game install at {game} (--game)")
     # (name, what, code, whether it fails)
@@ -1366,8 +1368,10 @@ def check_override_bugs(b: Build, game: str) -> int:
     for w in range(workers):
         dirs.put(w)
     results: dict[int, list[tuple[bool, str, str]]] = {}
+    # The workers share the run's CPUs: each runs its drivers a share of
+    # them at a time.
     with ProcessPoolExecutor(workers, mp_context=ctx, initializer=_override_worker,
-                             initargs=(dirs, b.jobs, game, names)) as ex:
+                             initargs=(dirs, max(1, b.jobs // workers), game, names)) as ex:
         futures = [ex.submit(_override_round, k, rounds[k]) for k in order]
         for f in futures:
             k, out = f.result()

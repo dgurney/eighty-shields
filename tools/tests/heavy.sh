@@ -1,0 +1,20 @@
+# The machine's lock for heavy work (tools/recomp/tests/heavy.py), sourced
+# by each script that runs the game's sessions, before anything else it
+# does: the script runs again under the lock, at the lowest priority, unless
+# it already holds it (a script another one runs). One heavy run at a time
+# takes every CPU; another waits for it.
+#
+# It also gives limit_jobs, which waits while the script has civ3r_jobs
+# (CIV3R_JOBS, by default one per CPU) jobs in the background: the outermost
+# script runs its sessions that many at a time, and a script it runs plays
+# its own one after another, so that the run never has more games than CPUs.
+
+civ3r_jobs=${CIV3R_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
+
+if [[ ${CIV3R_HEAVY_PID:-} != "$$" ]]; then
+	exec python3 "$repo/tools/recomp/tests/heavy.py" "$(basename "$0") $*" -- "$BASH" "$0" "$@"
+fi
+
+limit_jobs() {
+	while (($(jobs -rp | wc -l) >= civ3r_jobs)); do sleep 0.2; done
+}

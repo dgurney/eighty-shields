@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that the hand-written functions change nothing the golden master
 # sees: brings each pair of builds, one with overrides and one without
-# (-DCIV3_OVERRIDES=OFF), up to date, runs golden.sh on all of them at once,
+# (-DCIV3_OVERRIDES=OFF), up to date, runs golden.sh on each in turn,
 # and compares each pair's hashes and saved games (docs/ARCHITECTURE.md,
 # "Hand-written functions").
 #
@@ -19,7 +19,8 @@
 # too, and a pair whose memory and value hashes disagree fails: the check
 # for a change that should leave memory as it was.
 #
-# A build's sessions start as soon as it is built, while the next builds.
+# The builds and their sessions run one after another, each using every CPU,
+# under the machine's lock for heavy work (tools/tests/heavy.sh).
 # Their results are kept in ~/.cache/civ3-remaster/golden (in
 # $XDG_CACHE_HOME if set), by a hash of what they depend on
 # (tools/tests/golden_key.py: the executable without its debug information,
@@ -34,6 +35,7 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+source "$repo/tools/tests/heavy.sh"
 (($# == 0)) && set -- build build-off
 if (($# % 2)); then
 	echo "usage: $0 [<build with overrides> <build without>]..." >&2
@@ -83,10 +85,10 @@ if [[ ${GOLDEN_BY:-value} == memory ]]; then
 	by_value=0 unset_bytes=
 fi
 results=${XDG_CACHE_HOME:-$HOME/.cache}/civ3-remaster/golden
-# The builds one at a time, as each uses every CPU, each one's sessions
-# starting once it is built. A build without overrides is up to date unless
-# the recompiler, its metadata or the code it compiles changed.
-pids=() keys=()
+# The builds one at a time, as each uses every CPU, and each one's sessions
+# once it is built. A build without overrides is up to date unless the
+# recompiler, its metadata or the code it compiles changed.
+status=() keys=()
 for k in "${!builds[@]}"; do
 	b=${builds[k]}
 	ninja -C "$b"
@@ -99,17 +101,17 @@ for k in "${!builds[@]}"; do
 		touch "$kept"
 		echo "$b: the results of an earlier check, whose executable (without debug information), install," \
 			"saves, golden.sh, unset-bytes mode and system libraries were the same ($kept)"
-		pids[k]=
+		status[k]=
 		continue
 	fi
+	status[k]=0
 	CIV3_DIR=$install GOLDEN_UNSET=$unset_bytes \
-		"$repo/tools/tests/golden.sh" "$b" "$work/$k" >"$work/$k.txt" 2>"$work/$k.err" &
-	pids[k]=$!
+		"$repo/tools/tests/golden.sh" "$b" "$work/$k" >"$work/$k.txt" 2>"$work/$k.err" || status[k]=$?
 done
 failed=0
 for k in "${!builds[@]}"; do
-	[[ -z ${pids[k]} ]] && continue
-	if ! wait "${pids[k]}"; then
+	[[ -z ${status[k]} ]] && continue
+	if ((status[k])); then
 		cat "$work/$k.err" >&2
 		echo "golden-check.sh: golden.sh failed for ${builds[k]}" >&2
 		failed=1
