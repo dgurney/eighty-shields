@@ -334,7 +334,8 @@ RETURNS: dict[str, Returns] = {
     "player_war_weariness": count("a weariness"),
     "player_count_resource_offers": count("a count of offers"),
     "player_improvement_cost": span(1, MOST, "a cost, at least 1"),
-    "player_unit_cost": span(1, MOST, "a cost, at least 1"),
+    "player_unit_cost": span(1, 2000, "a cost, at least 1: a PRTO's shield cost (1000 at most, data/limits.toml) "
+                                      "times its difficulty's cost factor / 10 (20 at most in the install's files)"),
     "player_optimal_city_count": span(1, MOST, "at least 1 (players::optimal_city_count)"),
     "player_research_turns": span(0, 9999, "0 for no tech, else at least 1, 9999 without science"),
     "player_tech_depth": count("a tech's depth"),
@@ -499,6 +500,7 @@ CALLBACK_RETURNS: dict[str, Returns] = {
     "tile_overlays_any": span(-(1 << 31), MOST, "a tile's overlays as a player knows them, a dword of flags"),
     "tile_dword0": span(-(1 << 31), MOST, "a tile's dword field (its features' flags, ...)"),
     "tile_byte0": span(-128, 127, "a tile's byte field (its rivers, its territory), in al", part="al"),
+    "tile_territory": span(0, 31, "the tile's territory, a player or none (0), in al", part="al"),
     "tile_word0": span(-0x8000, 0x7FFF, "a tile's word field (an id, -1 for none), in ax", part="ax"),
     "tile_nibble0": span(0, 15, "four bits of a tile's terrain"),
     "tile_stage": one_of(0, 2, 3, 4, why="`version` where it is 2 to 4, else 0"),
@@ -539,7 +541,7 @@ CALLBACK_RETURNS: dict[str, Returns] = {
     "thiscall2_type": span(-1, 2, "a city's choice of a unit type: none, or one of the world's first three"),
     "city_unit_type_choice": one_of(-1, 0, 1, why="a city's choice of a unit type: none, or one of the first two"),
     "thiscall0_landmass": span(0, 3, "a unit's sea: one of the world's four landmasses"),
-    "player_choice_of_research": span(-1, 6, "an AI's choice of research: a tech of the world's, or none"),
+    "player_choice_of_research": span(-1, 5, "an AI's choice of research: a tech of the world's, its count, or none"),
     "player_unit_to_disband": pointer("a unit to disband, or none", null=True),
     "map_record": span(0, 7, "the scenario's GOOD count, as the map's resources' counts hold"),
     "map_site_value": one_of(-1, *range(1, 13), why="a site's value, -1 for none, else above 0 "

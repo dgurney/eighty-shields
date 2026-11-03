@@ -18,13 +18,16 @@ Kinds (README.md, "overrides"), all of them globals:
 - autosaves-prefix: the pointer to the prefix: "C" or "";
 - autosaves-labels: the labels' table, its autosave's label (and the
   dword after it) "L", "" or a name longer than a file of the world has.
+
+The first of them also gives the GAME section's time scale
+(dates.timescale), on which the date in a name counts the game's turn.
 """
 
 from __future__ import annotations
 
 import random
 
-from . import files
+from . import dates, files
 from .harness import Sparse
 
 FOLDERS = [b"s\\", b"S\\", b""]
@@ -95,10 +98,16 @@ def labels(rng: random.Random, lay, st, w: files.World, edge: int | None, ctx: d
     return at
 
 
-def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: int | None, ctx: dict) -> int:
+def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: int | None, ctx: dict,
+          places: dict[str, int] | None = None) -> int:
     """A value of one of KINDS."""
     if w is None:
         raise RuntimeError(f"a {base} global needs the stdio world")
+    # The GAME section's time scale, which the date of the turn in an
+    # autosave's name is counted on (dates.timescale), once.
+    if places and not ctx.get("autosaves-timescale"):
+        ctx["autosaves-timescale"] = True
+        dates.timescale(rng, st, places)
     if base == "autosaves-folder":
         return folder(rng, lay, st, w, edge, ctx)
     if base == "autosaves-prefix":

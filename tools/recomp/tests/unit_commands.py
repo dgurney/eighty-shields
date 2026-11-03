@@ -6,11 +6,13 @@ registers the kinds among its combined ones, whose edge cases combine:
   city-world-units, around unit_queries.py's query-unit), with what the
   commands read made as the game makes it: its types' telepad and stealth
   lists (a few types each, or none), the types they are strategies of and
-  their ranges; its moves used mostly few, its great leader's kind, its
-  captive's race mostly none, its vtable callbacks' (its AI's liking of a
-  telepad, unit_count_2c, and its clearing of its orders, thiscall0); the
-  nearest city find_nearest_city's stub gives (the world's own); the
-  players' cities, armies and gold, the game's flags, difficulty and human
+  their ranges and bombard ranges; the units as large as the game's, with
+  their animation's unknown_24; its moves used mostly few, its great
+  leader's kind, its captive's race mostly none, its vtable callbacks' (its
+  AI's liking of a telepad, unit_count_2c, and its clearing of its orders,
+  thiscall0); the nearest city find_nearest_city's stub gives (the world's
+  own) with its steps and distance; the players' cities, armies, gold,
+  treaties and wars, the game's flags, difficulty and human
   players, the techs the players know with their flags, the worker jobs'
   techs, the rules' cities per army and upgrade cost, the GAME section's
   capture-any-flag flag, and the airbases' list whose objects the tiles'
@@ -41,13 +43,13 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_queries, harness, ranges, unit_queries
+from . import city_queries, harness, invariants, ranges, unit_queries
 
 M32 = 0xFFFFFFFF
 
 # The unit types' fields that the commands read (biq/unit_type.h).
 TYPE_SIZE = 0x138
-TYPE_RANGE, TYPE_ACTIONS, TYPE_BASE, TYPE_D8 = 0x64, 0xA8, 0xA0, 0xD8
+TYPE_RANGE, TYPE_ACTIONS, TYPE_BASE, TYPE_D8, TYPE_BOMBARD_RANGE, TYPE_AIR_DEFENCE = 0x64, 0xA8, 0xA0, 0xD8, 0x4C, 0x134
 TYPE_TELEPADS, TYPE_STEALTH = 0xDC, 0xF8
 # An IntList: its first field, count, and the vector's first, last and end.
 LIST_COUNT, LIST_FIRST, LIST_LAST, LIST_END = 0x04, 0x0C, 0x10, 0x14
@@ -55,9 +57,14 @@ LIST_COUNT, LIST_FIRST, LIST_LAST, LIST_END = 0x04, 0x0C, 0x10, 0x14
 # and container.
 UNIT_VTABLE, UNIT_MOVES, UNIT_KIND, UNIT_CAPTIVE_RACE, UNIT_CONTAINER = 0x00, 0x50, 0x1F4, 0x1EC, 0x60
 UNIT_SLOTS = 0x70 // 4
+UNIT_ANIMATION_24, ANIMATION_24 = 0x27C + 0x24, (1, 1, 2, 3, 4, 6, 7, 8, 10, 12, 13, 14, 15, 16, 17, 18)
 AI_LIKES_SLOT, CLEAR_ORDERS_SLOT = 0x2C, 0x68
 # The players' fields the commands read, by their named globals.
 PLAYER_SIZE = 0x20E4
+# Their treaties (a dword by other) and wars (a byte by other).
+PLAYER_TREATIES, PLAYER_AT_WAR = 0xF30, 0xD30
+# Its scientific age and the turn it ends, and its tiles discovered.
+PLAYER_SCIENCE_AGE, PLAYER_TILES_DISCOVERED = 0x15D0, 0xA8
 PLAYERS = 4
 # The game's flags, difficulty, human players and techs' masks (game.h).
 GAME_FLAGS, GAME_DIFFICULTY, GAME_HUMANS, GAME_KNOWN = 0x24, 0x2C, 0x64, 0x4F4
@@ -133,6 +140,11 @@ def types(rng: random.Random, lay, st, r: dict):
         # The operational range: mostly small, else up to what the AI's walks
         # of the tiles in range end in.
         w32(st, at + TYPE_RANGE, rng.choice((0, 0, 1, 3, 8)) if rng.random() < 0.95 else rng.randrange(20))
+        # Its bombard range, which a bombard's command asks (real games' 0
+        # to 6).
+        w32(st, at + TYPE_BOMBARD_RANGE, rng.choice((0, 0, 0, 1, 2, 4, 6)))
+        # And its air defence, which an interception's message asks (0 to 4).
+        w32(st, at + TYPE_AIR_DEFENCE, rng.choice((0, 0, 0, 1, 2, 3, 4)))
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
@@ -141,9 +153,16 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 9))[0]
     types(rng, lay, st, r)
     # The city that find_nearest_city's stub gives (gen_overrides): one of
-    # the world's list, as the game's search finds, here the world's own.
+    # the world's list, as the game's search finds, here the world's own;
+    # and its distance and steps, which the stub leaves as the world has
+    # them, at least 1.
     from . import city_turn
     w32(st, city_turn.NEAREST_CITY, city)
+    if "nearest_city_steps" in places:
+        steps = rng.choice((1, 1, 2, 3, 7))
+        w32(st, places["nearest_city_steps"], steps)
+        if city_turn.NEAREST_DISTANCE in places:
+            w32(st, places[city_turn.NEAREST_DISTANCE], steps + rng.choice((0, 0, 1, 3)))
     owner = q["owner"]
     m = ctx["world-map"]
     # The cities' orders (city.h's order: its kind, 1 an improvement, 2 a
@@ -160,9 +179,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     words[CLEAR_ORDERS_SLOT // 4] = guests["thiscall0"].entry
     vtable = place(lay, st, b"".join(w.to_bytes(4, "little") for w in words))
     u = q["unit"]
-    # The class's vtable, every unit's (a search for a telepad calls each's).
+    # The class's vtable, every unit's (a search for a telepad calls each's),
+    # and its animation's unknown_24 (1 to 18 in the games), which the
+    # main screen's choice of a unit at a place asks.
     for a in q["ids"]:
         w32(st, a + UNIT_VTABLE, vtable)
+        w32(st, a + UNIT_ANIMATION_24, rng.choice(ANIMATION_24))
     w32(st, u + UNIT_MOVES, [0, 0, 1, rng.choice((0, 0, 1, 2, 3, 9, 30))][e])
     # A great leader's kind (unit.h's bits, one of them: spawn_unit sets
     # one), and a captive's race, a RACE index, or -1 for none.
@@ -200,6 +222,27 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     # The players.
     unit_queries.player_ids(st, places)
+    # Their treaties and wars, both ways and none with itself
+    # (invariants.relations), which a command against another's unit asks.
+    treaties = invariants.mutual(lambda: rng.choice((0, 0, 1, 4, 5, 2)), 32)
+    wars = invariants.wars(rng)
+    invariants.toward(st, places["players"], PLAYER_TREATIES, treaties, range(PLAYERS))
+    invariants.toward(st, places["players"], PLAYER_AT_WAR, wars, range(PLAYERS), 1)
+    for k in range(PLAYERS):
+        row = b"".join(t.to_bytes(4, "little") for t in treaties[k])
+        st.write(places["players"] + PLAYER_SIZE * k + PLAYER_TREATIES, row)
+        if "players_treaties" in places:
+            st.write(places["players_treaties"] + PLAYER_SIZE * k, row)
+        st.write(places["players"] + PLAYER_SIZE * k + PLAYER_AT_WAR, wars[k])
+        if "players_at_war" in places:
+            st.write(places["players_at_war"] + PLAYER_SIZE * k, wars[k])
+        # Its scientific age (player.h's 0x15d0, 0 or 1 in the games) and the
+        # turn it ends (0x15d4, 0 without one).
+        # Its tiles discovered, which a hut's or a camp's capture counts up.
+        w32(st, places["players"] + PLAYER_SIZE * k + PLAYER_TILES_DISCOVERED, rng.choice((0, 10, 150, 800, 3000)))
+        age = rng.choice((0, 0, 0, 1))
+        st.write(places["players"] + PLAYER_SIZE * k + PLAYER_SCIENCE_AGE,
+                 struct.pack("<ii", age, rng.choice((25, rng.randrange(1, 26))) if age else 0))
     for k in range(PLAYERS):
         off = PLAYER_SIZE * k
         w32(st, places["players_city_count"] + off, rng.choice((0, 1, 2, 5, 9)))

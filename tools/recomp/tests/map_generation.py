@@ -88,6 +88,7 @@ MAP_BYTES = 0x234
 MAP_SETTINGS, MAP_TILE_COUNT, MAP_TILES, MAP_UNKNOWN_164 = 0x04, 0x40, 0x148, 0x164
 MAP_HEIGHT, MAP_WIDTH, MAP_SEED, MAP_WRAP = 0x154, 0x168, 0x1EC, 0x1F0
 MAP_CONTINENTS, MAP_LOW, MAP_HIGH, MAP_COUNT = 0x214, 0x224, 0x228, 0x230
+MAP_REGIONS = 0x38
 CONTINENT_SIZE, CONTINENT_IS_LAND, CONTINENT_TILES = 0x28, 0x20, 0x24
 CONTINENTS = 5
 # The map's vtable's slots that the steps call, and the guests or copies
@@ -222,6 +223,9 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
         features = rng.getrandbits(32) & ~FEATURE_DEEP | (FEATURE_DEEP if rng.random() < 0.2 else 0)
         objects.TILE.set(data, "flags", features, 2)
         objects.TILE.set(data, "landmass", rng.choice((-1, 0, 0, 1, 1, 2)))
+        # Its rivers, a bit per side: none mostly, as the steps before the
+        # rivers' leave them.
+        objects.TILE.set(data, "rivers", 0 if rng.random() < 0.8 else rng.choice((1, 2, 4, 8, 3, 0x88)))
         tiles.append(place_big(lay, st, data))
     array = place(lay, st, b"".join(t.to_bytes(4, "little") for t in tiles))
 
@@ -279,6 +283,10 @@ def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
     # plus one.
     data.pack_into("<ii", MAP_LOW, 0, n - 1)
     data.pack_into("<H", MAP_COUNT, n if rng.random() < 0.7 else 0)
+    # No regions' arrays, which only the generation's regions step holds and
+    # which it frees and clears after it (map.h's landmass_regions and
+    # tile_regions).
+    data.pack_into("<II", MAP_REGIONS, 0, 0)
     a = place(lay, st, data)
     for off in hand_edited:
         ranges.reached(st, a + off, "a hand-edited conquests.ini World* setting, which the settings' "

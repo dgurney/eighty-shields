@@ -20,7 +20,7 @@ its combined ones, whose edge cases combine:
   addresses kept past the map's fields (SITE_RECORDS). The tiles' terrains
   are of the 14, water from 11, now and then a city, a building, a unit, a
   resource, a hut, a camp, a start location's bit or another's territory;
-  the landmasses five, of sizes around the thresholds the code compares
+  the landmasses eight, of sizes around the thresholds the code compares
   with (20, 37, 75); the GOOD records one to eight, of each kind, the
   appearance ratio 0 now and then (drawn); the TERR records' resource bits
   and whether they allow cities; the map's civ_count and civ_distance
@@ -61,7 +61,10 @@ MAP_HEIGHT, MAP_CIV_DISTANCE, MAP_CIV_COUNT, MAP_WIDTH, MAP_STARTS = 0x154, 0x15
 MAP_SEED, MAP_WRAP, MAP_CONTINENTS, MAP_LOW, MAP_HIGH, MAP_COUNT = 0x1EC, 0x1F0, 0x214, 0x224, 0x228, 0x230
 SITE_RECORDS = 0x240
 CONTINENT_SIZE, CONTINENT_IS_LAND, CONTINENT_TILES = 0x28, 0x20, 0x24
-CONTINENTS = 5
+# As many as the stub of the largest sea beside a tile gives
+# (gen_overrides.OWNER: none or one of 0 to 7), which the start locations
+# look up.
+CONTINENTS = 8
 CONTINENT_SIZES = (1, 5, 20, 21, 36, 37, 74, 75, 76, 200)
 # The records (biq/resource.h, biq/terrain.h): a GOOD's type and appearance
 # ratio; a TERR's resource bits and whether it allows cities.
@@ -151,6 +154,9 @@ def site_tile(rng: random.Random, vtable: int, goods: int, share: float, clear: 
     put("unit", rng.randrange(8) if some() else -1)
     put("city", rng.randrange(8) if some() else -1)
     put("building", rng.randrange(8) if some() else -1)
+    # Its victory point's id (unknown_22), mostly none, whose low bits the
+    # world's building_owner answers.
+    put("unknown_22", rng.randrange(4) if some() else -1)
     put("landmass", 0 if clear else rng.randrange(CONTINENTS))
     overlays = 0 if clear else rng.getrandbits(32) if rng.random() < share / 2 else \
         sum(b for b in (HUT, CAMP, AIRFIELD, RADAR, OUTPOST, 1, 4) if rng.random() < share)

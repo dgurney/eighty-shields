@@ -226,7 +226,7 @@ TILE_POOL = 12
 TERRAINS = 14
 # The tile record's version that the reset gives (map.h's Tile::current_version).
 TILE_VERSION = 6
-DESERT, GRASSLAND, FLOOD_PLAIN, FOREST, VOLCANO = 0, 2, 4, 7, 10
+DESERT, GRASSLAND, FLOOD_PLAIN, MOUNTAINS, FOREST, VOLCANO = 0, 2, 4, 6, 7, 10
 
 
 def world_tile(rng: random.Random, vtable: int) -> Sparse:
@@ -279,8 +279,8 @@ def world_tile(rng: random.Random, vtable: int) -> Sparse:
 
 
 def method_tile(rng: random.Random) -> Sparse:
-    """A tile for its methods' tests: random bytes (the driver's fill), but
-    for the fields they test, mostly as the game has them: a record version
+    """A tile for its methods' tests, its fields but the vtable and DataIO
+    (the driver's fill) mostly as the game has them: a record version
     around the stages (2 to 4) and today's, small ids or none (-1), a
     terrain type and base of the 14 (or the 15th, any, now and then), few
     rivers, overlays and features, and what a few players see and last saw
@@ -304,12 +304,27 @@ def method_tile(rng: random.Random) -> Sparse:
     t.set(data, "flags", terrain | (rng.getrandbits(32) & ~0xFF00 if rng.random() < 0.3 else 0), 1)
     bits = lambda: sum(1 << b for b in range(32) if rng.random() < 0.15) if rng.random() < 0.8 else rng.getrandbits(32)
     t.set(data, "flags", bits(), 0)
-    t.set(data, "flags", bits(), 2)
+    # Mountains are snow-capped (bit 20) now and then, which no other
+    # terrain is.
+    snow = 1 << 20 if terrain >> 12 == MOUNTAINS and rng.random() < 0.5 else 0
+    t.set(data, "flags", bits() | snow, 2)
     t.set(data, "old_flags", 0 if rng.random() < 0.8 else rng.getrandbits(32))
     players = lambda: sum(1 << p for p in range(8) if rng.random() < 0.3) if rng.random() < 0.8 else rng.getrandbits(32)
     for k in range(3):
         t.set(data, "visible", players() if rng.random() < 0.5 else 0, k)
     t.set(data, "visible_by_recon", players() if rng.random() < 0.5 else 0)
+    # The rest as a game's tile has it: who explored it and has radar over
+    # it, a unit on it or none, the cities it connects to, mostly none, and
+    # the overlays each player last saw there (bit 7, a camp's, now and
+    # then); no effect, and the fields that the reset clears 0.
+    t.set(data, "explored", players())
+    t.set(data, "radar_cover", players() if rng.random() < 0.2 else 0)
+    t.set(data, "unit", small(8))
+    for k in range(32):
+        t.set(data, "connected_city", -1 if rng.random() < 0.9 else rng.randrange(8), k)
+        t.set(data, "seen_overlays", sum(1 << b for b in range(8) if rng.random() < 0.15), k)
+    for field in ("unknown_06", "unknown_21", "unknown_38", "unknown_68", "effect"):
+        t.set(data, field, 0)
     return data
 
 
@@ -351,7 +366,8 @@ UNIT_INIT = (
     (0x2C, "i", -1), (0x30, "i", -1),  # previous_x, previous_y
     (0x48, "I", 0), (0x4C, "i", 0), (0x50, "i", 0), (0x54, "i", 0), (0x58, "i", -1),  # status to job
     (0x5C, "B", 0), (0x5D, "B", 0), (0x60, "i", -1), (0x64, "i", 0), (0x68, "B", 0),  # selected to automated
-    (0x6C, "i", -1), (0x70, "i", -1), (0xB0, "i", -1), (0xB4, "i", -1), (0xB8, "i", -1), (0xBC, "i", -1),
+    (0x6C, "i", -1), (0x70, "i", -1), (0x74, "B", 0),  # recon_x, recon_y, the name (empty)
+    (0xB0, "i", -1), (0xB4, "i", -1), (0xB8, "i", -1), (0xBC, "i", -1),
     (0x1C0, "i", 0), (0x1C4, "i", -1), (0x1C8, "i", -1), (0x1D0, "i", -1), (0x1D4, "i", 0), (0x1D8, "i", -1),
     (0x1DC, "B", 0), (0x1E0, "i", -1), (0x1E4, "i", -1), (0x1E8, "B", 0), (0x1EA, "h", -1), (0x1EC, "b", -1),
     (0x1ED, "B", 0), (0x1F0, "i", 2), (0x1F4, "i", 0),  # unknown_1ed, record_version, leader_kind
@@ -490,14 +506,15 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
         size, version, other = UNIT_RECORD_EDGES[e] if e is not None else (
             UNIT_RECORD[1] if rng.random() < 0.6 else rng.choice((0x1CE, 0x1CD, 0x74, rng.randrange(0x200))),
             2 if rng.random() < 0.6 else rng.choice((0, 1, 1, 3)), rng.random() < 0.1)
-        # The room after the record is the driver's fill.
+        # The room after the record holds the file's next bytes, which a
+        # read of an older or shorter record copies on into the unit.
         body = bytearray(rng.randbytes(size))
         if size >= 0x1D4:
             struct.pack_into("<i", body, u.offset("record_version") - UNIT_RECORD[0], version)
         fourcc = own ^ (rng.getrandbits(32) | 1 if other else 0)
         out = fourcc.to_bytes(4, "little") + size.to_bytes(4, "little") + bytes(body)
         records.append(place(len(out) + UNIT_RECORD_ROOM, rng.randrange(4)))
-        write(records[-1], out)
+        write(records[-1], out + rng.randbytes(UNIT_RECORD_ROOM))
     return obj, records
 
 # The scenario's records (civ3/include/civ3/game/biq/): a unit type with its

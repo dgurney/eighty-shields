@@ -97,6 +97,7 @@ PLAYER_NEXT_NAME, PLAYER_SMALL_WONDERS, PLAYER_CULTURE, PLAYER_ERA = 0x1308, 0x1
 GAME_RANDOM, GAME_PLAYERS, GAME_RACES, GAME_TRIBES, GAME_LAST_PLAYER = 0x5C, 0x68, 0x6C, 0x70, 0x144
 # The cities (city.h) and their vtable's guests.
 CITY_OBJECT, CITY_ID, CITY_X, CITY_Y, CITY_OWNER, CITY_NAME = 0x544, 0x20, 0x24, 0x26, 0x28, 0x1E0
+CITY_5C = 0x5C
 CITY_SLOTS = 0x70 // 4
 CITY_GUESTS = {0x38: "thiscall1", 0x58: "thiscall1"}
 # A victory location (a map building, tile.h): its x and y.
@@ -287,6 +288,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         data.pack_into("<I", 0, city_vtable)
         data.pack_into("<i", CITY_ID, cid)
         data.pack_into("<hhB", CITY_X, x, y, rng.randrange(PLAYERS + 1))
+        # Its unknown_5c, which the map view's refresh of its tile takes:
+        # small, as the real games' cities have it.
+        data.pack_into("<i", CITY_5C, rng.choice((0, 0, 1, 2, 3)))
         data[CITY_NAME:CITY_NAME + 24] = name_field(rng.choice(NAMES + (b"Ff", b"Gg")))
         cities.append(place(lay, st, data))
         city_spots.append((x, y))
@@ -295,9 +299,14 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, places["city_list"] + LIST_SLOTS, place(lay, st, b"".join(
         struct.pack("<iI", -1, 0 if rng.random() < 0.05 else a + 0x1C) for a in cities)))
     w32(st, places["city_list"] + LIST_LAST, len(cities) - 1)
+    # The city that the stub of a new city gives: as player_create_city
+    # leaves it, the next slot of the list, on a tile, named.
     hut = Sparse(CITY_OBJECT)
     hut.pack_into("<I", 0, city_vtable)
-    hut[CITY_OWNER] = rng.randrange(32)
+    hut.pack_into("<i", CITY_ID, len(cities))
+    hut.pack_into("<i", CITY_5C, 0)
+    hut.pack_into("<hhB", CITY_X, *spot(rng.randrange(count)), rng.randrange(32))
+    hut[CITY_NAME:CITY_NAME + 24] = name_field(rng.choice(NAMES))
     w32(st, unit_move.HUT_CITY, place(lay, st, hut))
     w32(st, city_turn.SPAWNED_UNIT, lay.place(0x404, 0))
 
@@ -379,13 +388,16 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     # Now and then a player's beyond the game's eight, as far as the 31st
     # (the placements index the players by it, one past a player's), never
-    # past the players: the editor gives an owner of the records it shows.
-    # A civilization's is one of the RACE records where the placements
-    # index them by it unchecked (CLNY, CITY and UNIT: an id without its
-    # record), else around them (SLOC, whose owner is only compared).
-    owner = lambda kind, indexed=True: (
-        (rng.randrange(ncivs) if indexed else rng.randrange(-1, ncivs + 1)) if kind == 2
-        else rng.randrange(-2, PLAYERS + 1) if rng.random() < 0.97 else rng.randrange(-1, 31))
+    # past the players: the editor gives an owner of the records it shows,
+    # a player's none below 0 (the real scenarios' have none: the
+    # placements would take slot -1, below the players' array). A
+    # civilization's is one of the RACE records, which the placements index
+    # by it unchecked (CLNY, CITY and UNIT: an id without its record; SLOC:
+    # the byte of the civilizations taken).
+    owner = lambda kind: (
+        rng.randrange(ncivs) if kind == 2
+        else rng.randrange(0 if kind == 3 else -2, PLAYERS + 1) if rng.random() < 0.97 else
+        rng.randrange(0 if kind == 3 else -1, 31))
     kind = lambda kinds: rng.choice(kinds) if rng.random() < 0.95 else rng.getrandbits(32) - (1 << 31)
 
     def where(off_map: bool = True) -> tuple[int, int]:
@@ -400,7 +412,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for _ in range(0 if e == 1 or rng.random() < 0.15 else many(8)):
         k = kind((0, 0, 2, 3, 3, 7))
         x, y = where()
-        slocs.append(struct.pack("<iiii", k, owner(k, False), x, y))
+        # The start locations take any record's owner but anyone's for a
+        # civilization where a player may have any, indexing the bytes of
+        # those taken unchecked: the real scenarios' owners are below their
+        # count of civilizations, which their 31 RACE records always keep.
+        slocs.append(struct.pack("<iiii", k, 0 if k == 0 else owner(2), x, y))
     colonies = []
     for _ in range(many(6)):
         k = kind((2, 3, 3, 7))

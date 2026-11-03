@@ -2781,7 +2781,7 @@ level = "native"
 
 [tile_reset]
 address = 0x005dc280
-args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "enum:0x10"]
+args = ["ecx=tile:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "enum:0x10"]
 returns = "none"
 globals = { tile_map = "object:thiscall2@0x3c" }
 level = "native"
@@ -3071,7 +3071,7 @@ level = "native"
 
 [tile_get_overlays]
 address = 0x005dc300
-args = ["ecx=tile", "enum:0x40"]
+args = ["ecx=tile", "player-id"]
 level = "native"
 
 [tile_base_get_overlays]
@@ -3350,7 +3350,7 @@ level = "native"
 
 [tile_has_road_for]
 address = 0x005da060
-args = ["ecx=tile:tile_bool1@0x64,tile_byte0@0x98", "enum:4"]
+args = ["ecx=tile:tile_bool1@0x64,tile_territory@0x98", "enum:4"]
 returns = "al"
 level = "native"
 
@@ -3584,14 +3584,17 @@ level = "native"
 # constructors' arrays of lists are zeroed by the tester's stub of the C++
 # runtime's vector constructor.
 
+# The players' array is in the image's uninitialised data, which the loader
+# zeroes, and the static constructor (0x00537d40) constructs it once: what
+# the constructor keeps of the flags at 0x15d0 is 0.
 [player_construct]
 address = 0x00539990
-args = ["ecx=pointer:0x20e4"]
+args = ["ecx=zeros:0x20e4"]
 level = "readable"
 
 [player_base_construct]
 address = 0x00558c20
-args = ["ecx=pointer:0x20e4"]
+args = ["ecx=zeros:0x20e4"]
 level = "readable"
 
 [player_record_size]
@@ -6620,7 +6623,7 @@ level = "native"
 
 [city_add_happiness_from_buildings]
 address = 0x004bd420
-args = ["ecx=turn-city", "pointer:4", "pointer:4"]
+args = ["ecx=turn-city", "turn-faces", "turn-faces"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -7131,7 +7134,7 @@ level = "native"
 
 [player_tech_cost]
 address = 0x00569c10
-args = ["ecx=phase-player", "phase-tech", "bool"]
+args = ["ecx=phase-player", "phase-tech-costed", "bool"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8462,7 +8465,7 @@ level = "native"
 
 [player_tech_to_make_up]
 address = 0x0043a4a0
-args = ["ecx=phase-valuer", "phase-other", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4", "bool"]
+args = ["ecx=phase-valuer", "phase-other", "deal-tech-out", "deal-value", "deal-value", "bool"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -8687,7 +8690,7 @@ level = "native"
 
 [history_years_since]
 address = 0x004f73e0
-args = ["ecx=pointer:0x2760"]
+args = ["ecx=history-book"]
 level = "native"
 
 [date_set_turn]
@@ -9246,6 +9249,9 @@ address = 0x0055dfd0
 args = ["ecx=phase-player"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
+# Enough states for a person's disbanding for want of gold, which takes a
+# player short of its units' upkeep with a unit to disband on the screen.
+states = 1024
 level = "native"
 
 [player_improvements_maintenance]
@@ -9675,13 +9681,13 @@ level = "readable"
 
 [unit_type_has_ability]
 address = 0x005e4ef0
-args = ["ecx=pointer:0x138", "enum:31"]
+args = ["ecx=unit-type", "enum:31"]
 returns = "al"
 level = "native"
 
 [unit_type_upgrade_actions]
 address = 0x005e5ab0
-args = ["ecx=pointer:0x138"]
+args = ["ecx=unit-type"]
 level = "readable"
 
 [terrains_read]
@@ -9722,12 +9728,12 @@ level = "readable"
 
 [terrain_default_landmark]
 address = 0x005e8e30
-args = ["ecx=pointer:0xf0", "enum:0x10"]
+args = ["ecx=terrain", "enum:0x10"]
 level = "readable"
 
 [terrain_set_causes_disease]
 address = 0x005e8d20
-args = ["ecx=pointer:0xf0", "int32"]
+args = ["ecx=terrain", "int32"]
 level = "readable"
 
 [terrain_set_disease_strength]
@@ -9737,7 +9743,7 @@ level = "readable"
 
 [terrain_set_disease_cured]
 address = 0x005e8d80
-args = ["ecx=pointer:0xf0", "int32"]
+args = ["ecx=terrain", "int32"]
 level = "readable"
 
 [resource_read]
@@ -9876,9 +9882,12 @@ address = 0x005e3e80
 args = ["ecx=biq-government", "biq-stream:GOVT"]
 level = "readable"
 
+# Neither caller reads what it leaves in eax, which a path takes from the
+# exception list's head (fs:0).
 [scenario_resize_governments]
 address = 0x0059be40
 args = ["ecx=biq-scenario:GOVT", "only-of:0,1,2,3,6,8"]
+returns = "none"
 level = "readable"
 
 [scenario_read_governments]
@@ -11123,7 +11132,7 @@ level = "native"
 
 [dcl_write_file]
 address = 0x005f7500
-args = ["buffer:0x1000", "saves-count", "saves-streams"]
+args = ["saves-data", "saves-count", "saves-streams"]
 globals.dcl_crc_table = "image"
 level = "native"
 
@@ -11162,10 +11171,13 @@ args = ["saves-name", "bool", "saves-guid-or-null"]
 globals = { str_civ3 = "image", str_dot = "image", save_extension = "image:strings", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings" }
 level = "native"
 
+# The screen player's era (players_era by its id, the screen players'
+# here), which the load's music asks, and the main screen's unit, which it
+# centres the map on.
 [load_game]
 address = 0x005920e0
 args = ["saves-path"]
-globals = { str_civ3 = "image", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", search_path_folder = "image", search_path_base = "image", search_path_last = "image", main_screen_unit = "pointer-or-null:0x30", screen_player = "only-of:0,1,2,3,7", dcl_crc_table = "image", explode_dist_bits = "image", explode_dist_codes = "image", explode_ex_len_bits = "image", explode_len_base = "image", explode_len_bits = "image", explode_len_codes = "image", explode_ascii_bits = "image", explode_ascii_codes = "image" }
+globals = { str_civ3 = "image", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", search_path_folder = "image", search_path_base = "image", search_path_last = "image", main_screen_unit = "saves-unit", screen_player = "only-of:0,1,2,3,7", players_era = "enum:4", "players+0x21d8" = "enum:4", "players+0x42bc" = "enum:4", "players+0x63a0" = "enum:4", "players+0xe730" = "enum:4", dcl_crc_table = "image", explode_dist_bits = "image", explode_dist_codes = "image", explode_ex_len_bits = "image", explode_len_base = "image", explode_len_bits = "image", explode_len_codes = "image", explode_ascii_bits = "image", explode_ascii_codes = "image" }
 heap = 0x6000
 level = "native"
 
@@ -11709,7 +11721,7 @@ level = "native"
 
 [continent_write]
 address = 0x005e0f50
-args = ["ecx=pointer:0x28", "write-stream"]
+args = ["ecx=continent", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
@@ -13749,7 +13761,7 @@ level = "native"
 
 [map_renderer_draw_irrigation]
 address = 0x005f61a0
-args = ["ecx=map-renderer", "one-of:0,1,2,0xffffffff", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+args = ["ecx=map-renderer", "one-of:0,1,2", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
 globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "none"
 level = "native"

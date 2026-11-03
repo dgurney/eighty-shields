@@ -20,13 +20,14 @@ registers the kinds among its combined ones, whose edge cases combine:
   them. The other units are on the tiles around it;
 - query-unit-type, query-owner: one of the world's unit types, mostly made
   a sea unit's, and an owner:
-  one of the first four players mostly, -1, 31 and one with high bits now
-  and then (and the unit's own, or one of its world's, for a query-unit);
+  one of the first four players mostly, -1 and 31 now and then, as the
+  game passes (and the unit's own, or one of its world's, for a query-unit);
   query-mover, the same but one of the first four or -1 (the players the
   world sets up, whose race and wonders a type's moves read);
 - query-ability: an ability, mostly one the queries test, and now and then
   one from 32 on, a negative one or any;
-- query-terrain: a terrain of the 14, now and then one past them, -1 or any;
+- query-terrain: a terrain of the 14 (-1 now and then where real games'
+  callers pass it);
 - query-x, query-y: a place around the unit: mostly within 3 of it, now
   and then on the map's edges, -1 or any;
 - query-game-setup, query-civ: a GAME object of its own, its playable
@@ -111,7 +112,10 @@ M32 = 0xFFFFFFFF
 # its fields and its list item at 0x1c, and the rest random bytes; in the
 # zone of control's worlds (zoc()) as far as its animation's byte at 0x111.
 UNIT_SIZE, ZOC_UNIT_SIZE, UNIT_ITEM = 0x230, 0x390, 0x1C
-# The game's size of a unit, which the moves' worlds have (full()).
+TYPE_NAME = 0x08
+UNIT_NAME, UNIT_NAME_SIZE = 0x74, 0x3C
+# The game's size of a unit, which the moves' worlds have (full()), and
+# the commands' (unit_commands.py), whose screen reads its animation.
 FULL_UNIT_SIZE = 0x404
 UNIT = {"id": 0x20, "x": 0x24, "y": 0x28, "owner": 0x34, "race": 0x38, "barbarian_tribe": 0x3C, "type": 0x40, "experience": 0x44, "status": 0x48,
         "damage": 0x4C, "moves_used": 0x50, "container": 0x60, "state": 0x64, "escortee": 0x1C4,
@@ -130,8 +134,9 @@ TYPE_SIZE = 0x138
 # The tile's word whose bits 12 to 15 are its terrain (the stub of its
 # terrain_type, gen_overrides.CALLBACKS).
 TILE_TERRAIN = 0x2C
-TYPE = {"bombard_strength": 0x48, "capacity": 0x50, "defence": 0x58, "attack": 0x60, "movement": 0x70, "abilities": 0x88, "unit_class": 0x9C,
-        "hit_point_bonus": 0xA4, "more_abilities": 0x130}
+TYPE = {"bombard_strength": 0x48, "rate_of_fire": 0x6C, "capacity": 0x50, "defence": 0x58, "attack": 0x60, "movement": 0x70, "abilities": 0x88, "unit_class": 0x9C,
+        "hit_point_bonus": 0xA4, "more_abilities": 0x130, "shield_cost": 0x54, "zone_of_control": 0x04,
+        "requires_support": 0xD0}
 # Its words of which the moves' worlds change some bits (unit_move.py), and
 # keep the others: its strategies and its special and worker actions.
 # Its five words of actions (orders, special and worker actions, air
@@ -140,6 +145,11 @@ TYPE_WORDS = (0x8C, 0xA8, 0xAC, 0xB0, 0xB4, 0xB8)
 TYPE_WORD_BITS = {0x8C: ranges.bits("scenario.unit_types[]|ai_strategies")} | \
     {off: ranges.bits("scenario.unit_types[]|actions[]") for off in (0xA8, 0xAC, 0xB0, 0xB4, 0xB8)}
 TYPE_UPGRADE_TO, TYPE_RESOURCES = 0x78, 0x7C
+TYPE_REQUIRED_TECH, TYPE_AVAILABLE_TO, TYPE_BASE_TYPE = 0x74, 0x90, 0xA0
+ALL_BUT_BARBARIANS = 0xFFFFFFFE
+# The unit types every civilization can build from the start (unit_types),
+# and the AI strategy of a defender (PRTO's ai_strategies bit 1).
+STARTING, AI_DEFENCE = 2, 2
 TYPE_IGNORES, TERRAINS = 0xC0, 14
 ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN = 0x12, 5, 7, 0x16, 0x11
 # Those of the count's filters too: blitz, amphibious, 0xd and 0x1d.
@@ -159,6 +169,10 @@ TERRAINS = 14
 # Their defence bonuses (biq/terrain.h's and its landmark's).
 TERR_DEFENCE = (0x58, 0xA4)
 TESTED = (ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN)
+# The abilities under which player_can_build_unit (0x0056a7c0) asks more
+# than a unit type's tech, race and resources: a king's, an army's and
+# 0x10's.
+ALWAYS_EXCLUDED = (1 << 0x1D) | (1 << ARMY) | (1 << 0x10)
 # The navy's abilities that the AI's production counts its rivals' ships by
 # (ai_production.cpp, rivals_navy: 0x10, and 0x14 the armed ones).
 NAVY = (0x10, 0x14)
@@ -176,17 +190,20 @@ DEFENCE_BONUSES = ("scenario_river_defence_bonus", "scenario_fortification_defen
                    "scenario_fortress_defence_bonus", "scenario_citizen_defence_bonus",
                    "scenario_building_defence_bonus")
 CITY_DEFENCE_BONUSES = ("scenario_citizen_defence_bonus", "scenario_building_defence_bonus")
-# The experience levels (EXPR, 0x2c bytes) and their hit points.
-EXPR_SIZE, EXPR_HP = 0x2C, 0x24
+# The experience levels (EXPR, 0x2c bytes): their names, hit points and
+# retreat bonuses.
+EXPR_SIZE, EXPR_NAME, EXPR_HP = 0x2C, 0x04, 0x24
+EXPR_NAMES = (b"Conscript", b"Regular", b"Veteran", b"Elite")
 LEVELS = 4
 # The DIFF records: their size, barbarians' attack bonus, and the eight of
 # the rules of Conquests (Chieftain to Sid), which a difficulty indexes.
-DIFF_SIZE, DIFF_BARBARIAN, DIFFS = 0x7C, 0x64, 8
+DIFF_SIZE, DIFF_FREE_SUPPORT, DIFF_BARBARIAN, DIFFS = 0x7C, 0x5C, 0x64, 8
 # A player's fields that the queries read (player.h), the scenario's
 # civilizations (0x974 bytes, a vtable first), and how many of them the
 # world has.
 PLAYER_SIZE = 0x20E4
-PLAYER_UNIT_COUNT, PLAYER_RELATIONS = 0x18C, 0x1B0
+PLAYER_UNIT_COUNT, PLAYER_RELATIONS, PLAYER_WEARINESS, PLAYER_IN_PRODUCTION = 0x18C, 0x1B0, 0xCB0, 0x148
+PLAYER_LUXURY_RATE, PLAYER_BY_STRATEGY, PLAYER_GOLDEN_AGE_END, PLAYER_MOBILIZED = 0x1A4, 0x108, 0x3C, 0xA4
 GAME_RANDOM_STATE = 0x5C
 PLAYER_RACE_FIELD, PLAYER_FLAGS = 0x20, 0x40
 # The sea's terrain (map.h's Map::Terrain), on its own base.
@@ -215,7 +232,7 @@ SETUP_CIVS, SETUP_ALLIANCES, SETUP_COUNT = 0x08, 0x0C, 0x10
 UNIT_WORLDS = [(False, True, 0, True, False, 3), (True, False, 2, True, False, 3), (True, True, 0, True, False, 3),
                (True, True, 1, True, False, 3), (True, True, 3, True, False, 3), (True, True, 3, False, False, 3),
                (True, True, 2, True, True, 3), (True, True, 1, True, False, 1)]
-OWNER_EDGES, ABILITY_EDGES, TERRAIN_EDGES, PLACE_EDGES = 6, 8, 5, 6
+OWNER_EDGES, ABILITY_EDGES, TERRAIN_EDGES, PLACE_EDGES = 6, 8, 2, 6
 SETUP_COUNTS = (0, 1, 3, M32)
 CIV_EDGES = 3
 # The count's filters, the last of them past those it has, and their
@@ -361,24 +378,53 @@ def unit_types(rng: random.Random, n: int) -> harness.Sparse:
         at = TYPE_SIZE * i
         # A PRTO record's values, as the editor allows them: none negative,
         # and one of the three classes.
-        values = {"bombard_strength": rng.randrange(3), "capacity": rng.choice((0, 0, 0, 1, 2, 4)),
+        values = {"bombard_strength": rng.randrange(3), "rate_of_fire": rng.randrange(4), "capacity": rng.choice((0, 0, 0, 1, 2, 4)),
                   "defence": rng.randrange(13), "attack": rng.randrange(13), "movement": rng.randrange(1, 5),
                   "unit_class": rng.choice((0, 0, SEA, SEA, 2)),
+                  "shield_cost": rng.choice((10, 10, 20, 30, 40, 60, 100)), "zone_of_control": rng.choice((0, 1, 1)),
+                  "requires_support": rng.choice((0, 1, 1, 1)),
                   "hit_point_bonus": rng.randrange(2), "abilities": few(rng, TESTED + FILTERED + MOVING + PATH + NAVY + LEADERS, 0.25),
                   # No PRTO field sets it: 0 everywhere (docs/re/bic.md).
                   "more_abilities": 0}
         for field, v in values.items():
             data.pack_into("<I", at + TYPE[field], v & M32)
+        # Its name, which a unit without one of its own shows.
+        data[at + TYPE_NAME:at + TYPE_NAME + 32] = (b"Unit type %d" % i).ljust(32, b"\0")
         # What it upgrades to, mostly none, else a later type (a chain that
         # ends), and the resources it needs, none: a type's are records'.
         data.pack_into("<i", at + TYPE_UPGRADE_TO, -1 if i == n - 1 or rng.random() < 0.7 else rng.randrange(i + 1, n))
         data.pack_into("<iii", at + TYPE_RESOURCES, -1, -1, -1)
+        # The civilizations that can build it: every one but the barbarians
+        # (RACE 0), as most PRTO records have it, or a few of them, as a
+        # civilization's unique unit's; it needs no tech unless a world
+        # gives it one (unit_move.found).
+        data.pack_into("<I", at + TYPE_AVAILABLE_TO, ALL_BUT_BARBARIANS if rng.random() < 0.7 else rng.getrandbits(32) & ~1)
+        data.pack_into("<i", at + TYPE_REQUIRED_TECH, -1)
         # Of the bits the game defines (data/limits.toml).
         for off in TYPE_WORDS:
             data.pack_into("<I", at + off, rng.getrandbits(32) & TYPE_WORD_BITS[off])
         for t in range(TERRAINS):
             data[at + TYPE_IGNORES + t] = rng.choice((0, 0, 0, 1))
+        if i < STARTING:
+            # Every real scenario has units that every civilization can
+            # build from the start, of no tech, resource or upgrade, land
+            # units of no special kind (docs/re/cities.md, "Units it can
+            # build"): its Workers (the first type here) and a defender (the
+            # second, of the AI's defence strategy, which the cheapest
+            # defender looks for), so a city can always build both.
+            data.pack_into("<I", at + TYPE["abilities"], data.unpack_from("<I", at + TYPE["abilities"])[0] & ~ALWAYS_EXCLUDED)
+            data.pack_into("<i", at + TYPE["unit_class"], 0)
+            data.pack_into("<I", at + TYPE_AVAILABLE_TO, ALL_BUT_BARBARIANS)
+            data.pack_into("<i", at + TYPE_BASE_TYPE, -1)
+            data.pack_into("<i", at + TYPE_UPGRADE_TO, -1)
+            if i == 1:
+                data.pack_into("<I", at + TYPE_WORDS[0], data.unpack_from("<I", at + TYPE_WORDS[0])[0] | AI_DEFENCE)
     return data
+
+
+def race_of(rng: random.Random, k: int) -> int:
+    """Player k's race: the barbarians' (RACE 0) for player 0 alone."""
+    return 0 if k == 0 else rng.randrange(1, CIVS)
 
 
 def owner(rng: random.Random) -> int:
@@ -448,6 +494,10 @@ def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntype
     data.pack_into("<i", UNIT["barbarian_tribe"], tribe(rng, owner_))
     # A captive's race now and then, a civilization's, -1 for none.
     data[UNIT_CAPTIVE_RACE] = 0xFF if rng.random() < 0.8 else rng.randrange(CIVS)
+    # Its name of its own, mostly none (its type's is shown then), a
+    # leader's or a renamed unit's now and then.
+    name = b"" if rng.random() < 0.85 else rng.choice((b"Hannibal", b"Old Ironsides", b"1st Army"))
+    data[UNIT_NAME:UNIT_NAME + UNIT_NAME_SIZE] = name.ljust(UNIT_NAME_SIZE, b"\0")
     return data
 
 
@@ -506,6 +556,20 @@ def wonders(rng: random.Random, lay, st, places: dict[str, int]) -> int:
                   "wonder_flags": few(rng, (0, 3, 14), 0.6), "small_wonder_flags": rng.choice(SMALL_WONDER_FLAGS)}
         for field, v in values.items():
             data.pack_into("<I", at + pq.BUILDING[field], v & M32)
+        # And the defences that a city's defence adds of its buildings: a
+        # wonder's none mostly, now and then a wall's (the Great Wall).
+        for field, v in (("bombard_defence", 0), ("defence_bonus", rng.choice((0, 0, 0, 100)))):
+            data.pack_into("<I", at + city_queries.BUILDING[field], v)
+        # Its air and naval power, which a city's defence against them adds,
+        # mostly none.
+        for field in ("air_power", "naval_power"):
+            data.pack_into("<I", at + city_queries.BUILDING[field], rng.choice((0, 0, 0, 1, 2)))
+        # What a city's building of it asks besides: no resources, and its
+        # flags (bit 31 alone now and then, as the reader moves it).
+        cq = city_queries
+        data.pack_into("<ii", at + cq.BUILDING["required_resources"], -1, -1)
+        data.pack_into("<I", at + cq.BUILDING["flags"],
+                       few(rng, cq.FLAGS[:-1], 0.15) if rng.random() < 0.9 else 1 << 31)
     w32(st, places["scenario_building_count"], n)
     w32(st, places["scenario_buildings"], place(lay, st, data))
     w32(st, places["game"] + pq.GAME_WONDER_CITIES, place(lay, st, city_ids(rng, n)))
@@ -545,6 +609,31 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
     invariants.toward(st, places["players"], invariants.PLAYER_CONTACT, contacts, range(PLAYERS))
     for k in range(PLAYERS):
         at = places["players"] + PLAYER_SIZE * k
+        # Its luxury, science and tax rates, in tenths, together ten, at
+        # their named globals too (some science in real games).
+        lux = rng.choice((0, 0, 1, 2))
+        sci = rng.randrange(1, 10 - lux + 1)
+        for off, name, v in ((PLAYER_LUXURY_RATE, "players_luxury_rate", lux),
+                             (PLAYER_LUXURY_RATE + 4, "players_science_rate", sci),
+                             (PLAYER_LUXURY_RATE + 8, "players_tax_rate", 10 - lux - sci)):
+            w32(st, at + off, v)
+            if name in places:
+                w32(st, places[name] + PLAYER_SIZE * k, v)
+        # Its units by AI strategy and those in production (player.h's
+        # units_by_strategy and unknown_148), few; and the turn its golden
+        # age ends, mostly none (-1), at its named global too.
+        for off in (PLAYER_BY_STRATEGY, PLAYER_IN_PRODUCTION):
+            st.write(at + off, b"".join(struct.pack("<h", rng.choice((0, 0, 0, 1, 2, 5))) for _ in range(32)))
+        golden = -1 if rng.random() < 0.8 else rng.randrange(20, 200)
+        # Whether it is mobilized (player.h's 0xa4): not, as in most games.
+        w32(st, at + PLAYER_MOBILIZED, 0)
+        w32(st, at + PLAYER_GOLDEN_AGE_END, golden)
+        if "players_golden_age_end" in places:
+            w32(st, places["players_golden_age_end"] + PLAYER_SIZE * k, golden)
+        # Its war weariness by other player (player.h's 0xcb0), mostly none:
+        # the code that indexes the wars after it by a holder of none (-1)
+        # reads the last one's top byte (unit_ai_bombard_value).
+        st.write(at + PLAYER_WEARINESS, b"".join(struct.pack("<i", rng.choice((0, 0, 0, 1, 3))) for _ in range(32)))
         # Its counts by other player of each of the 19 kinds (player.h's
         # relations, units lost and destroyed among them, which a unit's
         # death adds to), small as a game's are.
@@ -561,8 +650,9 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
         if "players_flags" in places:
             w32(st, places["players_flags"] + PLAYER_SIZE * k, flags)
         # The code indexes these from the first player's, which the tester
-        # keeps at places of their own (players_race, players_contact).
-        w32(st, places["players_race"] + PLAYER_SIZE * k, rng.randrange(CIVS))
+        # keeps at places of their own (players_race, players_contact). The
+        # barbarians' race (RACE 0) is player 0's alone, as in every game.
+        w32(st, places["players_race"] + PLAYER_SIZE * k, race_of(rng, k))
         for o in range(PLAYERS):
             w32(st, places["players_contact"] + PLAYER_SIZE * k + 4 * o, contacts[k][o])
         # Its table of the improvements it has without building them (a
@@ -572,6 +662,11 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
         st.write(at + PLAYER_HASH, table)
         if "players_hash" in places:
             st.write(places["players_hash"] + PLAYER_SIZE * k, table)
+    # No contact between the world's players and the others, nor among the
+    # others, as a game keeps players that are not in it.
+    for k in range(32):
+        first = 0 if k >= PLAYERS else PLAYERS
+        st.write(places["players_contact"] + PLAYER_SIZE * k + 4 * first, bytes(4 * (32 - first)))
     # And every other player's civilization (a player's race, its RACE
     # record), which the code looks up of any player it is given, and its
     # counts of the units it has lost and destroyed (the relations' kinds 5
@@ -579,7 +674,7 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
     # and killer are of; the original indexes those from the first
     # player's too (players_race, players_relations, places of their own).
     for k in range(PLAYERS, 32):
-        race = rng.randrange(CIVS)
+        race = race_of(rng, k)
         w32(st, places["players"] + PLAYER_SIZE * k + PLAYER_RACE_FIELD, race)
         w32(st, places["players_race"] + PLAYER_SIZE * k, race)
         for o in range(32):
@@ -609,13 +704,20 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     w32(st, places["scenario_unit_type_count"], n)
     levels = harness.Sparse(EXPR_SIZE * LEVELS)
     for i in range(LEVELS):
-        # Its hit points, as real games' levels have them, 2 to 5.
-        levels.pack_into("<i", EXPR_SIZE * i + EXPR_HP, rng.randrange(2, 6))
+        # Its name, the stock rules', which a unit's description shows; its
+        # hit points, as real games' levels have them, 2 to 5, and its
+        # retreat bonus.
+        levels[EXPR_SIZE * i + EXPR_NAME:EXPR_SIZE * i + EXPR_HP] = EXPR_NAMES[i].ljust(32, b"\0")
+        levels.pack_into("<ii", EXPR_SIZE * i + EXPR_HP, rng.randrange(2, 6), rng.choice((34, 50, 66)))
     scenario_array(st, places, ctx, "experience", place(lay, st, levels), LEVELS)
     if "scenario_difficulties" in places:
         diffs = harness.Sparse(DIFF_SIZE * DIFFS)
         for i in range(DIFFS):
-            diffs.pack_into("<i", DIFF_SIZE * i + DIFF_BARBARIAN, rng.choice((0, 25, 50, 100)))
+            # Its free support beyond the government's, and per city, as the
+            # stock rules' (more at the lower levels), and the barbarians'
+            # attack bonus.
+            diffs.pack_into("<iii", DIFF_SIZE * i + DIFF_FREE_SUPPORT, rng.choice((0, 2, 4, 6)),
+                            rng.choice((0, 0, 1, 2)), rng.choice((0, 25, 50, 100)))
         scenario_array(st, places, ctx, "difficulties", place(lay, st, diffs), DIFFS)
     if "players_difficulty" in places:
         for k in range(PLAYERS):
@@ -731,6 +833,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     battle = battle_world(ctx)
     if battle:
         members, on_map, nested = max(members, 1), True, False
+        # The nearest city that a retreat asks for (find_nearest_city's
+        # stub): none of a battle's world, whose cities have their owners
+        # alone; a city's world gives one of its own.
+        from . import city_turn
+        w32(st, city_turn.NEAREST_CITY, 0)
     r = rules(rng, lay, st, places, guests, ctx, rate)
     # A move's army without units (on its tile) has the road rate less one
     # move points (max_move_points), none at a rate of 1, by which the moves
@@ -752,7 +859,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     ids = rng.sample(range(UNIT_IDS), UNIT_IDS)
     uid, rest = ids[0], ids[1:]
     new = lambda i, x, y, container: unit_object(rng, i, x, y, owner(rng), r["n"], container, zoc(ctx),
-                                                    FULL_UNIT_SIZE if full(ctx) else None)
+                                                    FULL_UNIT_SIZE if full(ctx) or "command-unit" in ctx.get("unit-kinds", ())
+                                                    else None)
     units = {uid: new(uid, ux, uy, -1 if rng.random() < 0.9 else rest[-1])}
     # A founder is a civilization's, never the barbarians' (player 0).
     if FOUND_WORLDS & set(ctx.get("unit-kinds", ())) and units[uid].unpack_from("<I", UNIT["owner"])[0] == 0:
@@ -1236,14 +1344,17 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         # wonders a unit type's moves read.
         if base == "query-mover" and e in (2, 3):
             e = 4
-        return [M32, 0, 31, 0x101, PLAYERS - 1, 1, rng.choice(q["owners"])][e] & M32
+        return [M32, 0, 31, 2, PLAYERS - 1, 1, rng.choice(q["owners"])][e] & M32
     if base == "query-ability":
         e = edge if edge is not None else rng.choices(range(ABILITY_EDGES + 1), (1,) * ABILITY_EDGES + (8,))[0]
         return [ARMY, RADAR, INVISIBLE, DETECTS, 32 + rng.randrange(3), M32, rng.getrandbits(32),
                 rng.randrange(32), rng.choice(TESTED)][e] & M32
     if base == "query-terrain":
         e = edge if edge is not None else rng.choices(range(TERRAIN_EDGES + 1), (1,) * TERRAIN_EDGES + (6,))[0]
-        return [0, TERRAINS - 1, TERRAINS, M32, rng.getrandbits(8), rng.randrange(TERRAINS)][e] & M32
+        # A tile's terrain, as the callers pass (none, -1, only where real
+        # games' callers pass it, ranges.recorded_outside).
+        none = "query-terrain" in ctx.get("negative-kinds", ()) and rng.random() < 0.1
+        return [0, TERRAINS - 1, M32 if none else rng.randrange(TERRAINS)][e] & M32
     # query-x, query-y: around the unit.
     m = ctx["world-map"]
     if "x" not in q:

@@ -44,14 +44,18 @@ front end" and "The Civilopedia"):
 from __future__ import annotations
 
 import random
+import struct
 
+from . import real_biq
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
 # The records' sizes and their names' and keys' offsets.
+# The text files' key indexes (text.py's): how many, their size and count.
+TEXT_INDEXES, TEXT_INDEX_SIZE, TEXT_INDEX_COUNT = 4, 0x124, 0x108
 RECORDS = {"pedia-techs": (0x74, 4, 0x24), "pedia-buildings": (0x110, 0x44, 0x64), "pedia-goods": (0x5c, 4, 0x1c),
-           "pedia-units": (0x138, 8, 0x28), "pedia-jobs": (0x74, 4, 0x24), "pedia-terrains": (0xf0, 4, 0x2c),
+           "pedia-units": (0x138, 8, 0x28), "pedia-jobs": (0x74, 4, 0x24), "pedia-terrains": (0xf0, 0xc, 0x2c),
            "pedia-governments": (0x1e8, 0x2c, 0x6c)}
 LEAD_SIZE = 0x6c
 # The install's Civilopedia.txt (Conquests\Text), which civilopedia_read's
@@ -75,6 +79,8 @@ def pedia_text(game_dir: str, data_dir: str | None):
         os.symlink(os.path.abspath(path), link)
     PEDIA["texts"] = (link, os.path.getsize(path))
 PEDIA_ROWS, PEDIA_KINDS = (0, 1, 2, 7), (0, 1, 6, 0xd, 0x10)
+# NewGame's world seed's name (game.h), 10 bytes.
+NEW_GAME_SEED_NAME = 0x1BC
 KINDS = {"world-setup": 5, "player-setup": 5, "civilopedia": 5, "pedia-key": 5, "pedia-file": 5,
          "pedia-row": len(PEDIA_ROWS), "pedia-kind": len(PEDIA_KINDS), "setup-leaders": 2,
          "setup-human-leader": 2, "main-loop": 2, "title-art": 2} | {k: 5 for k in RECORDS}
@@ -164,6 +170,12 @@ def player_setup(rng: random.Random, lay, st, guests) -> int:
 
 def civilopedia(rng: random.Random, lay, st, guests, places) -> int:
     picture(rng, lay, st, guests)
+    # The text files' key indexes (text_indexes, four of 0x124 bytes): none
+    # made, their counts 0, so that the reading of the Civilopedia's text
+    # seeks its keys line by line.
+    if "text_indexes" in places:
+        for k in range(TEXT_INDEXES):
+            st.write(places["text_indexes"] + TEXT_INDEX_SIZE * k + TEXT_INDEX_COUNT, d(0))
     # Its scroll bars, in place: their vtables' 8 that shows them.
     bar = table(lay, st, {0x8: guests["thiscall0"]})
     for g in ("civilopedia_text_scroll", "civilopedia_list_scroll"):
@@ -222,7 +234,16 @@ def records(rng: random.Random, lay, st, base: str) -> int:
     # assumes (it makes those up to 17).
     n = 14 if base == "pedia-terrains" else 3
     data = Sparse(size * n)
+    terrains = real_biq.first_file_records("TERR")
     for k in range(n):
+        # A terrain record whole, conquests.biq's k'th as its reader leaves it
+        # (real_biq.terrain), which the Civilopedia's terrain entry copies,
+        # its resources' bits its own.
+        real = real_biq.terrain(terrains[k]) if base == "pedia-terrains" and k < len(terrains) else None
+        if real:
+            rec, bits = real
+            struct.pack_into("<III", rec, 0, 0, 0, place(lay, st, bits) if bits else 0)
+            data[size * k:size * (k + 1)] = bytes(rec)
         name = rng.choice((b"Bronze Working", b"Warrior", b"x"))
         data[size * k + name_at:size * k + name_at + len(name) + 1] = name + b"\0"
         # A key, or none (empty), which the reading takes the invalid entry
@@ -237,6 +258,12 @@ def records(rng: random.Random, lay, st, base: str) -> int:
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
           guests: dict[str, int], ctx: dict) -> int:
     if base == "world-setup":
+        # The world seed's name (conquests.ini's WorldSeedName, game.h's
+        # NewGame seed_name), which the screen shows with a seed: none, or a
+        # short one.
+        if "new_game" in places:
+            name = rng.choice((b"", b"", b"Pangaea", b"1234"))
+            st.write(places["new_game"] + NEW_GAME_SEED_NAME, name.ljust(10, b"\0"))
         return world_setup(rng, lay, st, guests)
     if base == "player-setup":
         return player_setup(rng, lay, st, guests)

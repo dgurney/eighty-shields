@@ -41,9 +41,9 @@ combine:
   -1, 31, 32 or any;
 - city-unbuilt: the bytes of a city before its constructor, whose
   allocations then do not fail;
-- city-bitmap, city-bit: a bitmap (city.h) of random bytes with room
-  around it, and a bit of it, of its 256, a building's index as the game's
-  callers pass.
+- city-bitmap, city-bit: a bitmap (city.h) of 256 random bits and their
+  counts, with room around it, and a bit of it, a building's index as the
+  game's callers pass.
 
 The kinds but the first of each pair need it first among the arguments
 (ecx, or x)."""
@@ -64,6 +64,7 @@ CITY_SIZE, CITY_ITEM = 0x3C0, 0x1C
 # The whole object, as operator new gives it to the constructor.
 CITY_OBJECT_SIZE = 0x544
 CITY = {"id": (0x20, "<i"), "x": (0x24, "<H"), "y": (0x26, "<H"), "owner": (0x28, "B"), "status": (0x30, "<I"),
+        "build_never": (0x38, "<I"), "build_often": (0x3C, "<I"),
         "shields": (0x44, "<i"), "resources": (0x9C, "<I"), "size": (0x138, "<I")}
 CITY_YIELDS, CITY_IMPROVEMENTS, CITY_IMPROVEMENTS_TOO = 0x244, 0x274 + 0x1C, 0x2B8 + 0x1C
 # A player's fields (player.h), and their named globals, which hold the
@@ -126,9 +127,10 @@ FIRST = ("city-world", "city-world-units", "city-at-x", "city-bitmap")
 GUESTS = {"city-world": (("hash_key_index", None),), "city-at-x": (("hash_key_index", None),),
           "city-world-units": (("hash_key_index", None), ("thiscall1", None))}
 # The bitmap's room before it, its bytes with those a bit index of 0x800
-# reaches, and its own 256 bits, which the state draws (the room is the
+# reaches, and its own 256 bits after its DataIO, which the state draws,
+# with their counts (city.h's Bitmap; the room and the DataIO are the
 # driver's fill).
-BITMAP_BEFORE, BITMAP_ROOM, BITMAP_BYTES = 0x40, 0x140, 0x20
+BITMAP_BEFORE, BITMAP_ROOM, BITMAP_BYTES, BITMAP_BITS = 0x40, 0x140, 0x20, 0x1C
 
 
 def w32(st, a: int, v: int):
@@ -166,8 +168,7 @@ def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool, t
                   "maintenance": rng.randrange(5), "required_building_count": rng.choice((1, 1, 2, 5)),
                   "required_government": M32 if rng.random() < 0.7 else rng.randrange(4),
                   "spaceship_part": M32 if rng.random() < 0.8 else rng.randrange(3),
-                  "obsolete_by": M32 if rng.random() < 0.5 or not techs else techs if rng.random() < 0.1 else
-                  rng.randrange(techs),
+                  "obsolete_by": M32 if rng.random() < 0.5 or not techs else rng.randrange(techs),
                   # Bit 31 of its flags, which the reader moves (docs/re/bic.md,
                   # BLDG), on its own as real games' records have it.
                   "flags": few(rng, FLAGS[:-1], 0.25) if rng.random() < 0.9 else 1 << 31,
@@ -264,6 +265,9 @@ def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int, n: int
     data = harness.Sparse(CITY_SIZE)
     values = {"id": cid, "x": x, "y": y, "owner": owner, "status": rng.choice(CITY_STATUSES),
               "shields": rng.choice((0, 1, 2, 10)),
+              # The governor's kinds of builds it never makes and makes often,
+              # mostly none.
+              "build_never": rng.choice((0, 0, 0, 1, 2, 3)), "build_often": rng.choice((0, 0, 0, 1, 4, 0x10)),
               "resources": sum(1 << g for g in range(min(goods, 32)) if rng.random() < 0.4),
               "size": rng.choice((1, 3, 4, 7, 8, 12, 13)) if rng.random() < 0.95 else rng.choice((0, 30, 35))}
     for field, v in values.items():
@@ -359,7 +363,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
                 if (w >> 1) * y + (x >> 1) not in taken:
                     break
             taken.add((w >> 1) * y + (x >> 1))
-        owner = rng.randrange(PLAYERS)
+        # Never the barbarians (player 0), who raid a city rather than take
+        # it (docs/re/cities.md, "The barbarians' raid") and own none in any
+        # of the install's scenarios.
+        owner = rng.randrange(1, PLAYERS)
         addresses.append(place(lay, st, city_object(rng, cid, x, y, owner, n, goods)))
         owners.append(owner)
         tiles.append(None)
@@ -462,7 +469,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return lay.place(CITY_OBJECT_SIZE, 0)
     if base == "city-bitmap":
         a = lay.place(BITMAP_BEFORE + BITMAP_ROOM, 0) + BITMAP_BEFORE
-        st.write(a, rng.randbytes(BITMAP_BYTES))
+        st.write(a + BITMAP_BITS, rng.randbytes(BITMAP_BYTES) + struct.pack("<ii", 8 * BITMAP_BYTES, BITMAP_BYTES))
         ctx["city-bitmap"] = a
         return a
     if base == "city-bit":

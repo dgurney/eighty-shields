@@ -1415,8 +1415,9 @@ class TesterOverrides(unittest.TestCase):
         # last-element points to the array's last element (or the one before
         # an empty array), element to one of its elements.
         import random
-        from .gen_overrides import ARRAY_MAX, M32, TEXT_LINES, UNITS_COUNTED, arg_addr, make_args
+        from .gen_overrides import ARRAY_MAX, M32, NO_OCCUPIERS, TEXT_LINES, UNITS_COUNTED, arg_addr, make_args
         from .harness import State
+        from .map_scenario import RACE_SEARCH_AT
         from .ui import TEXT_BUFFER_MARK
         rng = random.Random(2)
         for kinds in (("array", "last-element", "element-size"), ("array", "element", "element-size"),
@@ -1432,7 +1433,8 @@ class TesterOverrides(unittest.TestCase):
                     # The tester's own array, the one placement that is not an
                     # argument (nor the stubs' globals every state clears).
                     array = next(a for a in writes if a not in (arg_addr(1), arg_addr(2), arg_addr(3), TEXT_LINES,
-                                                                  UNITS_COUNTED, TEXT_BUFFER_MARK))
+                                                                  UNITS_COUNTED, TEXT_BUFFER_MARK, RACE_SEARCH_AT,
+                                                                  NO_OCCUPIERS))
                 n = len(writes[array]) // size if size else 0
                 self.assertLessEqual(n * size, ARRAY_MAX)
                 if kinds[1] == "last-element":

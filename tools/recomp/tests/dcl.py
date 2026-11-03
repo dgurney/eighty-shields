@@ -20,7 +20,8 @@ and the frames are compared.
 
 The data is in the BIG region (harness.BIG), whose tests run in driver
 processes of their own: the stream (STREAM), the call log (LOG), the work
-buffer (WORK, of random bytes as operator new leaves them, at alignments
+buffer (WORK, of the random bytes operator new leaves, which the state
+writes as the original reads them, at alignments
 of 0 to 3), the input (IN) and the output after it. Inputs too large for
 the spec are files in the build directory that the driver reads.
 
@@ -454,6 +455,12 @@ def setup(rng: random.Random, st, fn: str, data: bytes | str, size: int, chunk: 
     """A state that calls `fn` over `data` (bytes, or the path of a file of
     `size` bytes)."""
     work = WORK + rng.randrange(4)
+    # The stale bytes operator new leaves in the work buffer are the state's,
+    # not the fill's: the original reads them where the game's does, past the
+    # input in implode's window and before the output in explode's
+    # (docs/re/dcl.md, "Behaviour that the code keeps"), and its outcome
+    # depends on them as the game's does.
+    st.write(work, rng.randbytes(WORK_SIZE[fn]) if fn in WORK_SIZE else b"")
     out = IN + size + 0x1000 & ~0xFFF
     if out + 0x1000 > BIG + BIG_SIZE:
         raise RuntimeError(f"dcl: {size:#x} bytes of input leave no room for the output")

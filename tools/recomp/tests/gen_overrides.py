@@ -39,8 +39,9 @@ order and register arguments as "<register>=<kind>":
 - count: a byte count around the first string's length (0, 1, the length
   and one less or more, up to 200 more); count:reads, of a function that
   reads that many bytes whatever they hold: the string is in a buffer of
-  that many, so that one past the terminator moves it from the region's
-  end, where the others keep it to catch a read past the terminator;
+  that many, whose bytes past the terminator the state writes (an
+  earlier text's), and which moves it from the region's end, where the
+  others keep it to catch a read past the terminator;
 - int32: a 32-bit value;
 - random-state: the address of the game's random number generator, a dword
   of state, which among the edge cases is 0, 0xFFFFFFFF or one whose next
@@ -48,7 +49,8 @@ order and register arguments as "<register>=<kind>":
 - limit: rand_int's limit, small mostly, with 0x7FFF, 0xFFFE, 0xFFFF,
   0x10000 and values with the high word set among the edge cases;
 - map: a map (civ3/include/civ3/game/map.h), its fields up to the wrap flags
-  (MAP_SIZE bytes) and its tiles, as many as its size gives, mostly a
+  (MAP_SIZE bytes) and its tiles, as many as its size gives (each one of
+  a few of world.method_tile's), mostly a
   small one, and among the edge cases the maps of MAP_EDGES: wrapping
   either way, both or neither (with the constructor's bit 2 or without),
   the smallest the game makes, and the largest; an argument
@@ -121,6 +123,9 @@ order and register arguments as "<register>=<kind>":
   those four) and owner (mostly a player's index); trade-city is null now
   and then, and a second one is now and then the first, among the edge
   cases too;
+- continent: a landmass (map.h's continents, a CONT record): its DataIO
+  of random bytes, whether it is land and its count of tiles, as a map's
+  are;
 - query-player, query-tech, query-flags, query-building, query-city: a
   player with the rules and game state its queries of techs and wonders
   read, and their arguments (player_queries.py);
@@ -258,6 +263,9 @@ order and register arguments as "<register>=<kind>":
 - pointer, pointer-or-null: 0x20 random bytes (or as many as a parameter
   gives: pointer-or-null:0x800) with dwords of 0 and -1 now and then, or
   for pointer-or-null 0 in some states;
+- zeros:<n>: n bytes of zeros, an object of the image's uninitialised
+  data, which the loader zeroes, as its static constructor gets it (the
+  players' array, whose constructor keeps bits of a flags word);
 - array, elements, element-size: an array of `elements` elements of
   `element-size` bytes each (qsort's), random bytes whose first byte of
   each element is a key from 0 to 7, the keys random, all equal, sorted,
@@ -278,19 +286,22 @@ order and register arguments as "<register>=<kind>":
   words elsewhere; object:<size>:<guest>@<offset>,... one of <size> bytes,
   0x20 without, with dwords of 0 and -1 now and then (world.random_object);
 - tile[:<guest>@<offset>,...]: a tile (world.method_tile), its fields
-  mostly as the game has them, whose vtable has those guests;
+  mostly as the game has them, now and then with an effect, whose vtable
+  has those guests;
 - id-slots:<size>[:<guest>@<offset>,...]: the slots of a list by id
   (id_list.h), for its global's +4: ID_SLOTS of them, each in use,
   with the address of an object of <size> random bytes at its list-item
   base (0x1c), whose vtable has those guests if it lists any, or now and
   then empty; an object's id is its slot, and in the city and unit lists
-  its owner a player (as large an object as those fields need);
+  and those of the map's buildings its owner a player (as large an object
+  as those fields need);
 - tile-io: the address of a tile's DataIO (world.TILE, at its `io`), the
-  ecx of the tile's record functions: a tile of random bytes whose vtable
-  has callbacks where the record's upgrade calls (terrain_type,
+  ecx of the tile's record functions: a world's tile (world.world_tile)
+  whose vtable has callbacks where the record's upgrade calls (terrain_type,
   set_water_base, set_terrain), with an effect or none among the edge cases;
 - tile-records: the address of a tile's four records (`fourcc, size,
-  bytes`, world.TILE_BLOCKS), one after the other, with room for them: of
+  bytes`, world.TILE_BLOCKS), one after the other, with room for them, their
+  bodies a saved tile's (record_tile): of
   the tile's FOURCC and their sizes but in the edge cases of TILE_RECORD_EDGES,
   which go through the versions in the first record, each record a byte
   shorter, longer or empty, another FOURCC in each, and the 12 bytes that
@@ -314,7 +325,8 @@ order and register arguments as "<register>=<kind>":
   unit there with escorters of its own at ids its vector has
   (world.escorter_objects);
 - unit-record: the address of a UNIT record (`fourcc, size, bytes`) with
-  room after it for what the oldest formats copy without a header: of the
+  room after it, the file's next bytes, for what the oldest formats copy
+  without a header: of the
   unit's FOURCC and today's size but in the edge cases of
   world.UNIT_RECORD_EDGES, the older formats' sizes, a byte shorter or
   longer, empty, of version 1 and of another FOURCC. It needs one unit,
@@ -693,8 +705,9 @@ ID_LIST_LASTS = [M32, 0, 7, 15]
 # least of real games' (a game starts with its players' units).
 ID_LIST_ITEM, ID_SLOTS = 0x1C, 9
 # The owner of the objects of the lists whose objects have one: a city's
-# byte and a unit's dword (city.h, unit.h).
-ID_LIST_OWNERS = {"city_list": (0x28, 1), "unit_list": (0x34, 4)}
+# byte, a unit's dword and a map building's byte (city.h, unit.h, tile.h).
+ID_LIST_OWNERS = {"city_list": (0x28, 1), "unit_list": (0x34, 4)} | \
+    {name: (0x2C, 1) for name in ("colony_list", "airbase_list", "radar_tower_list", "outpost_list")}
 LIST_ID_EDGES = [0x80000000, M32, 0, 1, 7, 8, 15, 16, 0x7FFFFFFF]
 # Arrays (qsort's): none, one element, around qsort's cutoff of 8 below
 # which it sorts by insertion, and more; elements of any size.
@@ -786,11 +799,11 @@ WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "wri
                "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6, "prefs-setup": 4}
 # Edge cases of the other kinds, gone through in turn.
 EDGES = {"string": 32, "string-or-null": 32, "count": 8,
-         "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "callback": 1,
+         "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "zeros": 1, "callback": 1,
          "callback-or-null": 1, "object": 1, "id-slots": 1, "tile": 1,
          "io-buffer": 4,
          "world-player": 3, "bool": 2, "game": 1, "trade-net": 1,
-         "trade-city": 3, "history": 2} | WORLD_KINDS
+         "trade-city": 3, "history": 2, "continent": 1} | WORLD_KINDS
 # The atexit table's numbers of entries among the edge cases (which _onexit
 # grows past 32; never none, as __onexitinit ends the process without one);
 # the callbacks it holds, which take no arguments, as the terminators take
@@ -805,6 +818,22 @@ CFLTCVT_TABLE = ("_cfltcvt", "_cropzeros", "_fassign", "_forcdecpt", "_positive"
 # The game object (game.h): its size, and its arrays by continent, tech,
 # building and unit type, which point to GAME_ARRAY dwords each.
 GAME_SIZE, GAME_ARRAYS, GAME_ARRAY = 0x518, range(0x4F0, 0x514, 4), 16
+# Their elements, by array, in the real games' ranges: a count by
+# continent, a bit per player that knows a tech (0x4f4) and the per-tech
+# masks (0x510), the id of the city that has a wonder or none (0x4f8), a
+# byte by building (0x4fc, 0 or 1), the two other words by building, and
+# the masks by unit type.
+GAME_PER_BUILDING_FLAGS = 0x4FC
+GAME_ELEMENTS = {
+    0x4F0: lambda rng: rng.choice((0, 0, 1, 3, rng.randrange(133))),
+    0x4F4: lambda rng: rng.choice((0, rng.getrandbits(10) << 1)),
+    0x4F8: lambda rng: rng.choice((-1, -1, -1, rng.randrange(115))),
+    0x500: lambda rng: rng.choice((0, 0, rng.randrange(1, 28705))),
+    0x504: lambda rng: rng.choice((1, rng.randrange(1, 28705))),
+    0x508: lambda rng: rng.choice((0, 0, 1, 2, 4, 8, 16, 32, 64, 8192)),
+    0x50C: lambda rng: rng.choice((0, 0, 1, 4, 36, 64, 96, 136, 7568, 8192, 8193, 8194, 8224)),
+    0x510: lambda rng: rng.choice((0, rng.randrange(29730))),
+}
 # The history (score.h): its list of turns, by its first and last, and a
 # turn's size.
 HISTORY_SIZE, HISTORY_TURN_SIZE = 0x40, 0x28
@@ -857,7 +886,7 @@ MAP_STATES_MAX = 2048
 STRINGS = ("string", "string-or-null")
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
-DWORD_KINDS = {"int32", "index", "enum", "records", "player-id", "span", "count-out", "char", "one-of", "pointer", "pointer-or-null", "callback",
+DWORD_KINDS = {"int32", "index", "enum", "records", "player-id", "span", "count-out", "char", "one-of", "pointer", "pointer-or-null", "zeros", "callback",
                "callback-or-null", "object", "id-slots", "tile", "rand-hit"} | \
     set(FILE_NUMERIC)
 THREAD_KINDS = DWORD_KINDS | {"string"}
@@ -889,6 +918,8 @@ HEAP_END, ALLOC_LEFT, TLS_FAILS = DATA + 0x3C, DATA + 0x40, DATA + 0x44
 HEAP_SIZE = 0x2000
 # Where the heap starts again when it is full (alloc()).
 HEAP_START = DATA + 0x5C
+# The bytes before the heap's first block, a block header's (alloc()).
+HEAP_HEADER = 8
 # The edge arenas: size, free bytes and flags. Roomy, empty, new (no buffer),
 # fixed short and with room, with every flag but fixed, one whose growth is a
 # block larger than the stubs' heap gives and one whose growth is a size of
@@ -1558,6 +1589,8 @@ CALLBACKS = {
     "tile_overlays_any": Guest(1, RESULT + ("ret 4",), this=True),
     "tile_dword0": Guest(0, RESULT + ("ret",), this=True),
     "tile_byte0": Guest(0, RESULT + ("ret",), this=True),
+    # A tile's territory (get_territory, slot 0x98): a player or none, 0.
+    "tile_territory": Guest(0, RESULT + ("and eax, 31", "ret"), this=True),
     "tile_word0": Guest(0, RESULT + ("ret",), this=True),
     "tile_nibble0": Guest(0, RESULT + ("ret",), this=True),
     "tile_stage": Guest(0, RESULT + ("ret",), this=True),
@@ -1577,6 +1610,13 @@ CALLBACKS = {
     # city's levels (is_metropolis, is_city_or_larger), its slots 0x44 and
     # 0x6c, its supported units and its instruction of a worker (city.h).
     "unit_escorts_needed": Guest(0, RESULT + ("ret",), this=True),
+    # Its slot 0x24 (escorts_with_it), which sets both its flags always:
+    # whether an escorter is with it (any of the result's bits 0 to 2), and
+    # one of them that may move on (bit 0 or 1), mostly.
+    "unit_escorts_with_it": Guest(2, RESULT + ("push edx", "push ecx", "mov edx, dword ptr [esp+12]", "test al, 7",
+                                               "setnz cl", "mov byte ptr [edx], cl", "mov edx, dword ptr [esp+16]",
+                                               "test al, 3", "setnz cl", "mov byte ptr [edx], cl", "pop ecx", "pop edx",
+                                               "ret 8"), this=True),
     "unit_count_2c": Guest(3, RESULT + ("ret 12",), this=True),
     # And its value of a tile (its slot 0x30): slot 0x2c's count, halved and
     # raised by 2 or 4.
@@ -1641,7 +1681,7 @@ CALLBACKS = {
     # SPAWNED_UNIT), as the queue's bit 0 says.
     # An AI's choice of research (player.h's choose_research, slot 0x58): a
     # tech of the phase-player's world's five, its count or -1.
-    "player_choice_of_research": Guest(1, RESULT + ("and eax, 7", "cmp eax, 7", "jne 5f", "mov eax, -1", "5:", "ret 4"),
+    "player_choice_of_research": Guest(1, RESULT + ("and eax, 7", "cmp eax, 6", "jb 5f", "mov eax, -1", "5:", "ret 4"),
                                        this=True),
     "player_unit_to_disband": Guest(0, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f",
                                                  *world_object(SPAWNED_UNIT), "5:", "ret"), this=True),
@@ -1805,7 +1845,9 @@ def alloc(zero: bool) -> tuple[str, ...]:
     new one until the heap is full; then the heap starts again at its start,
     and the blocks overlap, alike on both sides, so that a function that
     allocates more than the heap holds (_ioinit's 64 blocks of handles) gets
-    as far as in the game. It keeps every register but eax, ecx, edx and the
+    as far as in the game. The byte before each block is 0, as a heap
+    header's last byte is (the slack after the block before, or the heap's
+    HEAP_HEADER). It keeps every register but eax, ecx, edx and the
     flags."""
     clear = ("push edi", "push eax", "mov edi, eax", "xor eax, eax", "rep stosb", "pop eax", "pop edi")
     # A size above the heap's would wrap around the end.
@@ -1815,7 +1857,7 @@ def alloc(zero: bool) -> tuple[str, ...]:
              "ja 3f", f"mov eax, dword ptr [{HEAP:#x}]", "lea edx, [eax+ecx+8]", "and edx, -8",
              f"cmp edx, dword ptr [{HEAP_END:#x}]", "jbe 5f", f"mov eax, dword ptr [{HEAP_START:#x}]",
              "lea edx, [eax+ecx+8]", "and edx, -8", "5:",
-             f"mov dword ptr [{HEAP:#x}], edx")
+             f"mov dword ptr [{HEAP:#x}], edx", "mov byte ptr [eax-1], 0")
             + (clear if zero else ()) + ("jmp 4f", "3:", "xor eax, eax", "4:"))
 
 
@@ -1914,16 +1956,18 @@ GAME_STUBS = {
     "map_refresh_tile": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "city_recompute_yields_and_happiness": Guest(0, RESULT + ("ret",), this=True, game=True),
     # Who holds a tile, which the game finds in its lists of units, cities
-    # and buildings: -1 for none or a player, as the queue gives.
+    # and buildings: -1 for none or a player, as the queue gives; the units
+    # none where the world says that no one is around (NO_OCCUPIERS is 1).
     "city_owner_at": Guest(2, RESULT + OWNER + ("ret",), game=True),
     "building_owner_at": Guest(2, RESULT + OWNER + ("ret",), game=True),
-    "combat_occupier_at": Guest(4, RESULT + OWNER + ("ret",), game=True),
+    "combat_occupier_at": Guest(4, (f"cmp dword ptr [{NO_OCCUPIERS:#x}], 1", "jne 4f", "or eax, -1", "ret", "4:")
+                                + RESULT + OWNER + ("ret",), game=True),
     # The occupier: none where the world says that no one is around
     # (NO_OCCUPIERS is 1), else as the others, but a player (the
-    # barbarians) where the units' count before it found some: the game's
-    # finds the owner of a tile's first unit (occupancy.cpp).
-    "occupier_at": Guest(4, (f"cmp dword ptr [{NO_OCCUPIERS:#x}], 1", "jne 4f", "or eax, -1", "ret", "4:") + RESULT
-                         + OWNER + ("cmp eax, -1", "jne 7f", f"cmp dword ptr [{UNITS_COUNTED:#x}], 0", "je 7f",
+    # barbarians) where the units' count before it found some, either way:
+    # the game's finds the owner of a tile's first unit (occupancy.cpp).
+    "occupier_at": Guest(4, (f"cmp dword ptr [{NO_OCCUPIERS:#x}], 1", "jne 4f", "or eax, -1", "jmp 8f", "4:") + RESULT
+                         + OWNER + ("8:", "cmp eax, -1", "jne 7f", f"cmp dword ptr [{UNITS_COUNTED:#x}], 0", "je 7f",
                                     "xor eax, eax", "7:", "ret"), game=True),
     # The units on a tile, of a player and kinds: 0 to 3, around the counts
     # its callers compare with, or with bit 8 of the queue's a larger one,
@@ -2050,7 +2094,13 @@ GAME_STUBS = {
     "player_uses_received_resource": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "player_count_resource_offers": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "player_is_enemy_unit": Guest(1, RESULT + ("ret 4",), this=True, game=True),
-    "player_can_build_unit": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    # Whether the player can build a unit type (thiscall, type, a,
+    # allow_kings): what the queue gives, but always for the worlds' first
+    # two types, which stand for the Workers and the defender that every
+    # civilization can build from the start in every real scenario
+    # (unit_queries.unit_types), so that a city can always build both.
+    "player_can_build_unit": Guest(3, (f"cmp dword ptr [esp+4], {unit_queries.STARTING}", "jb 1f") + RESULT +
+                                   ("and eax, 1", "ret 0xc", "1:", "mov eax, 1", "ret 0xc"), this=True, game=True),
     "player_can_build_improvement": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "city_largest_adjacent_sea": Guest(0, RESULT + OWNER + ("ret",), this=True, game=True),
     "city_resisting_citizens": Guest(1, RESULT + ("ret 4",), this=True, game=True),
@@ -2380,7 +2430,13 @@ GAME_STUBS = {
     # nothing reads, from code below create_city's that is the original's
     # on one side and hand-written on the other.
     "city_base_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
-    "city_set_up": Guest(7, RESULT + ("ret 28",), this=True, game=True, bytes=(6,)),
+    # The set-up's stub sets the new city's id, place and owner from its
+    # arguments as the set-up does, which create_city reads of it after.
+    "city_set_up": Guest(7, ("mov eax, dword ptr [esp+4]", "mov dword ptr [ecx+0x20], eax",
+                             "mov eax, dword ptr [esp+8]", "mov word ptr [ecx+0x24], ax",
+                             "mov eax, dword ptr [esp+12]", "mov word ptr [ecx+0x26], ax",
+                             "mov eax, dword ptr [esp+16]", "mov byte ptr [ecx+0x28], al") + RESULT + ("ret 28",),
+                         this=True, game=True, bytes=(6,)),
     "city_add_or_remove_improvement": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "territory_recompute_borders": Guest(0, RESULT + ("ret",), this=True, game=True),
     "map_view_refresh": Guest(3, RESULT + ("ret 12",), this=True, game=True),
@@ -2911,8 +2967,9 @@ GAME_STUBS = {
     "tile_start_effect": Guest(5, RESULT + ("ret 20",), this=True, game=True),
     "tile_stop_effect": Guest(0, RESULT + ("ret",), this=True, game=True),
     "volcano_lava": Guest(2, RESULT + ("ret",), game=True),
-    # A terrain's name: its record, which holds bytes the callers copy.
-    "terrain_name": Guest(0, RESULT + ("mov eax, ecx", "ret"), this=True, game=True),
+    # A terrain's name: the record's, at 0xc (biq/terrain.h), as the game's
+    # gives it.
+    "terrain_name": Guest(0, RESULT + ("lea eax, [ecx+0xc]", "ret"), this=True, game=True),
     # And what its research calls: the next research, a person's on a popup,
     # and the network's message of it.
     "player_choose_research": Guest(1, RESULT + ("ret 4",), this=True, game=True),
@@ -4202,7 +4259,7 @@ def parse_kind(text: str) -> Kind:
         if not 1 <= n <= BUFFER_MAX:
             raise ValueError(text)
         return Kind(text, base, n=n)
-    if base in ("pointer", "pointer-or-null") and param:
+    if base in ("pointer", "pointer-or-null", "zeros") and param:
         n = int(param, 0)
         if not 0 < n <= ARRAY_MAX:
             raise ValueError(text)
@@ -4645,6 +4702,10 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         a = lay.place(4, 0)
         st.write(a, (rng.choice((0, 0, 1, 5, 40, 0x1FF)) if rng.random() < 0.9 else M32).to_bytes(4, "little"))
         return a
+    if k.base == "zeros":
+        a = lay.place(k.n, 0)
+        st.write(a, bytes(k.n))
+        return a
     if k.base in ("pointer", "pointer-or-null"):
         # Random bytes, with dwords of 0 and -1 now and then, which the C
         # runtime takes for none (a handle).
@@ -4662,6 +4723,10 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         # A tile with its vtable's guests, if any, and random words in the
         # vtable's other slots.
         data = objects.method_tile(rng)
+        # Now and then an effect on it, an object of the tile effects'
+        # (map.h), which its reset hands to their removal, a stub.
+        if rng.random() < 0.3:
+            objects.TILE.set(data, "effect", lay.place(0x20, 0))
         table = vtable_words(rng, k, guests) if k.guests else [rng.getrandbits(32)]
         vtable = lay.place(4 * len(table), 0)
         st.write(vtable, b"".join(w.to_bytes(4, "little") for w in table))
@@ -4771,6 +4836,25 @@ REACHED_ARGS = {
 }
 
 
+# The functions whose outcome depends on what the heap held before their
+# allocations, or the stack below their caller's frame, in the game as in
+# the tester, whose stale bytes are the state's rather than the fill's:
+# compress_file's implode reads past its input in the work buffer operator
+# new gives it (docs/re/dcl.md, "Behaviour that the code keeps"); a BLDG
+# and a RACE record whose format reads as 0 (a record cut short) have the
+# old flavour bits ORed into flavours, which neither the new building
+# record nor the reader's civilization on the stack sets (docs/re/bic.md);
+# map_grow_region's regions around a tile at the edge of a map that does not
+# wrap are the words an earlier call left (civ3/game/map_terrain.cpp).
+STALE_HEAP = {"compress_file", "scenario_read_buildings"}
+STALE_STACK, STALE_STACK_SIZE = {"scenario_read_civilizations", "map_grow_region"}, 0x4000
+# Functions that add 1 to a tally of players[-1], before the players' array,
+# where a unit's or citizen's race is one no player plays (0x00539d60 gives
+# -1): the 32 dwords there, one per owner, are another global's, which the
+# state holds (the tally's offset in a player, and a row's size).
+STALE_BELOW_PLAYERS, PLAYER_TALLY, TALLY_ROW = {"city_remove_population", "unit_despawn"}, 0x1F4, 0x4C
+
+
 def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = False, recorded: bool = False,
               guests: dict[str, Snippet] | None = None, process: frozenset[str] = frozenset(),
               places: dict[str, int] | None = None, heap_size: int = HEAP_SIZE, then=None,
@@ -4836,9 +4920,28 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # Nor the text buffer's mark (ui.TEXT_BUFFER_MARK), unless a kind
         # sets it: its stub reads it.
         st.write(ui.TEXT_BUFFER_MARK, bytes(4))
+        # Nor a scenario map's search of races (race_player's stub), unless
+        # its kind sets the mark; and units or territory of someone's on the
+        # map (occupier_at's stub), unless a capture's world says otherwise.
+        st.write(map_scenario.RACE_SEARCH_AT, bytes(4))
+        st.write(NO_OCCUPIERS, bytes(4))
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
-        heap = lay.place(heap_size, 0) if thread else 0
+        heap = lay.place(HEAP_HEADER + heap_size, 0) + HEAP_HEADER if thread else 0
+        # Before its first block, a heap block's header, whose last byte is
+        # no blank (alloc() keeps the byte before each later block so): the
+        # trim of an empty string reads the byte before it (string_trim_end).
+        if heap:
+            st.write(heap - HEAP_HEADER, bytes(HEAP_HEADER))
+        # Whose stale bytes the function's outcome depends on in the game too
+        # (STALE_HEAP) are the state's, not the fill's.
+        if heap and name in STALE_HEAP:
+            st.write(heap, rng.randbytes(heap_size))
+        if name in STALE_STACK:
+            st.write(ESP0 - T.ESP_SHIFT - STALE_STACK_SIZE, rng.randbytes(STALE_STACK_SIZE))
+        if name in STALE_BELOW_PLAYERS and places and "players" in places:
+            for k in range(32):
+                st.write(places["players"] - city_queries.PLAYER_SIZE + PLAYER_TALLY + TALLY_ROW * k, rng.randbytes(4))
         # A heap larger than the suite's takes the room of the world's large
         # files (the DCL's work buffers), but in a wide test, whose files
         # have room of their own.
@@ -4938,7 +5041,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = history_object(rng, lay, st, apart % EDGES[k.base] if edge else None)
                 apart //= EDGES[k.base]
             elif k.base == "trade-net":
-                vals[j] = trade_net_object(rng, lay, st)
+                vals[j] = trade_net_object(rng, lay, st, places)
+            elif k.base == "continent":
+                vals[j] = continent_object(rng, lay, st)
             elif k.base == "trade-city":
                 e = apart % EDGES[k.base] if edge else rng.choices(range(EDGES[k.base]), (6, 1, 1))[0]
                 apart //= EDGES[k.base]
@@ -4949,7 +5054,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 e = index % EDGES[k.base] if edge else rng.randrange(EDGES[k.base])
                 vals[j] = max(0, [0, 1, n - 1, n, n + 1, n + rng.randrange(2, 17), rng.randrange(2 * n + 9),
                                   n + rng.randrange(17, 201)][e])
-                if k.reads and first_slot and first_slot[1] and n + 1 < vals[j]:
+                if k.reads and first_slot and n + 1 < vals[j]:
                     # The buffer the string is in has that many bytes: the
                     # game's code reads no further than its buffer, whose
                     # bytes past the terminator hold what it held before (an
@@ -5172,7 +5277,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for base in autosaves.ORDER:
             for j, (_, k) in enumerate(args):
                 if k.base == base:
-                    vals[j] = autosaves.value(rng, lay, st, world, base, picks[j], ctx)
+                    vals[j] = autosaves.value(rng, lay, st, world, base, picks[j], ctx, places)
         # The scenario file: the scenario's version and the mask before the
         # file, whose sections depend on them.
         for base in scenario_file.ORDER:
@@ -5440,6 +5545,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # text_buffer_check_ptr's stub then takes labels as they are.
         if not any(a <= ui.TEXT_BUFFER_MARK < a + len(d) for a, d in st.writes):
             st.write(ui.TEXT_BUFFER_MARK, bytes(4))
+        # The players' wars where no kind wrote any (the tile's has_road_for
+        # indexes them by its territory), as a game's are.
+        if places and "players_at_war" in places:
+            rows = [places["players_at_war"] + invariants.PLAYER_SIZE * p for p in range(invariants.PLAYERS)]
+            if not any(a < r + invariants.PLAYERS and r < a + len(d) for a, d in st.writes for r in rows):
+                for r, row in zip(rows, invariants.wars(rng)):
+                    st.write(r, row)
         invariants.settle(st, places)
         invariants.check(st, places, lay.used)
         if check_ranges:
@@ -5851,8 +5963,15 @@ def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[S
         flags = rng.randrange(8)
     count = (width >> 1) * height
     data = Sparse(MAP_SIZE)
-    # Whose words are the driver's fill.
+    # A game's map has every tile pointer set (the largest map's tiles are
+    # too many to place each): each one of a small pool of tiles, whose
+    # bytes the coordinate helpers never read.
+    pool = []
+    for _ in range(min(count, 4)):
+        pool.append(lay.place(objects.TILE.size, 0))
+        st.write(pool[-1], objects.method_tile(rng))
     tiles = lay.place(4 * count, 0)
+    st.write(tiles, b"".join(rng.choice(pool).to_bytes(4, "little") for _ in range(count)))
     for off, v, size in ((MAP_TILE_COUNT, count, 2), (MAP_TILES, tiles, 4), (MAP_HEIGHT, height, 4),
                          (MAP_WIDTH, width, 4), (MAP_WRAP, flags, 4)):
         data[off:off + size] = v.to_bytes(size, "little")
@@ -5889,11 +6008,19 @@ GAME_VICTORY_CONDITIONS, VICTORY_CONDITIONS = 0x340, (1, 20000, 100000, 66, 66, 
 
 def game_object(rng: random.Random, lay: Layout, st) -> int:
     """A game object (game): random bytes, but for its arrays of GAME_ARRAY
-    random dwords each and its victory conditions, the stock rules' or now
-    and then others of the real games'."""
+    elements each (GAME_ELEMENTS) and its victory conditions, the stock
+    rules' or now and then others of the real games'."""
     data = Sparse(GAME_SIZE)
     for off in GAME_ARRAYS:
-        data[off:off + 4] = lay.place(4 * GAME_ARRAY, 0).to_bytes(4, "little")
+        at = lay.place(4 * GAME_ARRAY, 0)
+        data[off:off + 4] = at.to_bytes(4, "little")
+        # Their elements as the real games have them (ranges.json): those
+        # the code reads decide (the city that has a wonder, who knows a
+        # tech).
+        if off == GAME_PER_BUILDING_FLAGS:
+            st.write(at, bytes(rng.choice((0, 0, 1)) for _ in range(4 * GAME_ARRAY)))
+        else:
+            st.write(at, b"".join(GAME_ELEMENTS[off](rng).to_bytes(4, "little", signed=True) for _ in range(GAME_ARRAY)))
     for i, v in enumerate(VICTORY_CONDITIONS):
         data.pack_into("<i", GAME_VICTORY_CONDITIONS + 4 * i,
                        v if rng.random() < 0.8 else rng.choice((0, 1, 5, 10, 25, 100, 1000)))
@@ -5923,10 +6050,15 @@ def history_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int
     return a
 
 
-def trade_net_object(rng: random.Random, lay: Layout, st) -> int:
+def trade_net_object(rng: random.Random, lay: Layout, st, places: dict[str, int]) -> int:
     """The trade network (trade-net): random bytes, and as its connections
     of the first TRADE_CITIES cities, mostly none, a player's bit or two, or
-    random bits."""
+    random bits; and the 32 players' wars, which the removal of a city's
+    connections asks of each player in the game, both ways as a game's
+    (invariants.wars)."""
+    wars = invariants.wars(rng, players=32)
+    for k in range(32):
+        st.write(places["players"] + invariants.PLAYER_SIZE * k + invariants.PLAYER_AT_WAR, wars[k])
     data = Sparse(TRADE_NET_SIZE)
     for row in range(TRADE_CITIES):
         for column in range(TRADE_CITIES):
@@ -5936,6 +6068,16 @@ def trade_net_object(rng: random.Random, lay: Layout, st) -> int:
             off = TRADE_CONNECTIONS + 4 * (512 * row + column)
             data[off:off + 4] = v.to_bytes(4, "little")
     a = lay.place(TRADE_NET_SIZE, 0)
+    st.write(a, data)
+    return a
+
+
+def continent_object(rng: random.Random, lay: Layout, st) -> int:
+    """A landmass (continent): random bytes but for whether it is land and
+    its count of tiles, of the sizes the map's code compares with."""
+    data = Sparse(MAP_CONTINENT_SIZE)
+    data.pack_into("<ii", 0x20, rng.randrange(2), rng.choice((1, 5, 20, 21, 37, 75, 200, 1500)))
+    a = lay.place(MAP_CONTINENT_SIZE, 0)
     st.write(a, data)
     return a
 
@@ -6184,13 +6326,14 @@ def dataio_object(rng: random.Random, lay: Layout, st, edge: int | None,
         sizes.append(rsize)
         fourccs.append(fourcc ^ change)
     overlap = edge is None and record_edges and rng.random() < 0.25
-    # The block's bytes and the records' but their headers are the driver's
-    # fill.
+    # The block's bytes and the records' after their headers are random
+    # ones of the state's (a save's data, which the copies take whole).
     records = []
     if overlap:
         # One region that holds the block and the first record, each at an
         # offset of its own, so that they overlap either way.
         region = lay.place(RECORD_HEADER + n + 24, 0)
+        st.write(region, rng.randbytes(RECORD_HEADER + n + 24))
         # Half of them with the block 1 to 4 bytes above the record's
         # bytes, which a copy that is not forwards gets wrong.
         records.append(region + rng.randrange(17))
@@ -6198,10 +6341,12 @@ def dataio_object(rng: random.Random, lay: Layout, st, edge: int | None,
             region + rng.randrange(RECORD_HEADER + 17)
     else:
         block = lay.place(max(n, 1), rng.randrange(4))
+        st.write(block, rng.randbytes(max(n, 1)))
     for _ in range(len(records), len(record_edges)):
         room = RECORD_HEADER + n + rng.randrange(9)
         end = DATA_END - rng.randrange(4) if edge is None and rng.random() < 0.25 else None
         records.append(lay.place(room, rng.randrange(4), end=end))
+        st.write(records[-1], rng.randbytes(room))
     for a, rsize, rfourcc in zip(records, sizes, fourccs):
         st.write(a, rfourcc.to_bytes(4, "little") + rsize.to_bytes(4, "little"))
     data = Sparse(DATAIO_SIZE)
@@ -6214,12 +6359,14 @@ def dataio_object(rng: random.Random, lay: Layout, st, edge: int | None,
 
 def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[str, Snippet], edge: int | None,
                    record_edges: list[int | None]) -> tuple[int, list[int]]:
-    """A tile (world.TILE) placed in the data region, with the callbacks of
-    `k` in its vtable, and the address of its DataIO; and its four records
-    for each of `record_edges` (TILE_RECORD_EDGES, or random ones), one
-    after the other with room after them."""
+    """A tile (world.TILE) placed in the data region, a world's
+    (world.world_tile; a read's tile is a new one, reset, which is such a
+    tile too), with the callbacks of `k` in its vtable, and the address of
+    its DataIO; and its four records for each of `record_edges`
+    (TILE_RECORD_EDGES, or random ones), one after the other with room
+    after them."""
     t = objects.TILE
-    data = objects.random_object(rng, t)
+    data = objects.world_tile(rng, 0)
     has_effect = edge == 1 if edge is not None else rng.random() < 0.5
     # An effect on it is an object of the tile effects' (map.h), which the
     # record's read passes to their removal, a stub.
@@ -6241,16 +6388,19 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
             delta = rng.choice((-1, 1, "empty", rng.randrange(-4, 9)))
             other = rng.randrange(4) if rng.random() < 0.1 else None
             gap = rng.random() < 0.3
-        # Each block's header and the record version: the bodies, a gap and
-        # the room after them are the driver's fill.
+        # Each block's header and body, a saved tile's bytes (record_tile)
+        # with the record version: a gap and the room after them are the
+        # driver's fill, which nothing reads; a longer body's last byte too.
+        body = record_tile(rng)
         parts, at = [], 0
-        for n, (_, size) in enumerate(objects.TILE_BLOCKS):
+        for n, (start, size) in enumerate(objects.TILE_BLOCKS):
             if n == 3 and gap:
                 at += 12
             if n == changed:
                 size = 0 if delta == "empty" else max(0, size + delta)
             parts.append((at, (fourcc ^ (rng.getrandbits(32) | 1 if n == other else 0)).to_bytes(4, "little")
                           + size.to_bytes(4, "little")))
+            parts.append((at + 8, body[start:min(start + size, objects.TILE.size)]))
             if n == 0 and size > 0x1C:
                 parts.append((at + 8 + 0x1C, bytes([version & 0xFF])))
             at += 8 + size
@@ -6260,6 +6410,21 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
         records.append(lay.place(len(out), rng.randrange(4)))
         st.write(records[-1], out)
     return obj + objects.TILE_IO, records
+
+
+def record_tile(rng: random.Random) -> bytes:
+    """A tile's bytes as a save has them, for its records' bodies: a
+    world's tile (world.world_tile), the two fields nothing writes as 0, and
+    its old flags the flags it had before version 4 (overlays, terrain and
+    features in one word) or, now and then, as the reset leaves them, 0;
+    the padding after its seen overlays 0."""
+    t = objects.TILE
+    data = objects.world_tile(rng, 0)
+    t.set(data, "unknown_06", 0)
+    t.set(data, "unknown_21", 0)
+    old = t.get(data, "flags", 0) & 0xE00000FF | t.get(data, "flags", 1) & 0xFF00 | t.get(data, "flags", 2) & 0x5FFF8000
+    t.set(data, "old_flags", old if rng.random() < 0.8 else 0)
+    return bytes(data.data)
 
 
 def one_of(rng: random.Random, k: Kind, edge: int | None, other: list[int] = ()) -> int:

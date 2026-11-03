@@ -30,8 +30,12 @@ Kinds (README.md, "overrides"):
 - saves-temp: the temporary file (its first 0x40 bytes): no name, also
   with bytes after its NUL, a world file's name, a name no file has, a
   directory's;
+- saves-data: the buffer that implode gives the write callback, 0x1000
+  bytes of its output (random bytes, as compressed data is);
+- saves-unit (a global): the main screen's unit, which a load centres the
+  map on: none, or one (as far as its place, 0x30 bytes) on a map's tile;
 - saves-count: a callback's &size: 0, 1, 7, 0x800, 0x1000 or any up to it,
-  as large as its buffer (buffer:0x1000);
+  as large as its buffer (buffer:0x1000, saves-data);
 - saves-streams: a callback's streams, the file a save reads and the one
   it writes (files.read_stream and write_stream), and a CRC;
 - saves-vtable (a global): the vtable of an object that the global
@@ -89,13 +93,17 @@ PATHS = len(SAVES) + 3
 OUTS = [None, "file", b"o.sav", b""]
 NAMES = [b"s", b"t.sav", "file", b"", b"a long name for a save"]
 COUNTS = [0, 1, 7, 0x800, 0x1000]
+# The bytes of implode's buffer that the write callback writes, at most.
+DATA_BYTES = 0x1000
+# A unit's bytes as far as its place, and its place (unit.h).
+UNIT_BYTES, UNIT_X = 0x30, 0x24
 
 KINDS = {"saves-path": PATHS, "saves-guid": 2, "saves-guid-or-null": 3, "saves-out": len(OUTS),
          "saves-name": len(NAMES), "saves-temp": 5, "saves-count": len(COUNTS) + 1, "saves-streams": 4,
-         "saves-popup": 1, "saves-vtable": 1}
+         "saves-popup": 1, "saves-vtable": 1, "saves-data": 1, "saves-unit": 2}
 # The order the kinds are made in: the saved game before its GUID.
-ORDER = ["saves-path", "saves-guid", "saves-guid-or-null", "saves-out", "saves-name", "saves-temp", "saves-count",
-         "saves-streams", "saves-popup", "saves-vtable"]
+ORDER = ["saves-path", "saves-guid", "saves-guid-or-null", "saves-out", "saves-name", "saves-temp", "saves-data",
+         "saves-count", "saves-streams", "saves-popup", "saves-vtable", "saves-unit"]
 # The kinds whose files and streams are the stdio world's.
 WORLD = {"saves-path", "saves-out", "saves-name", "saves-temp", "saves-streams"}
 GUESTS = {"saves-popup": (("thiscall6", None),), "saves-vtable": (("record_size", None),)}
@@ -259,6 +267,18 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
                 g = bytes([g[0] ^ 1]) + g[1:]
         a = lay.place(GUID, rng.randrange(4))
         st.write(a, g)
+        return a
+    if base == "saves-unit":
+        if (edge == 0) if edge is not None else rng.random() < 0.2:
+            return 0
+        unit = Sparse(UNIT_BYTES)
+        unit.pack_into("<ii", UNIT_X, rng.randrange(0, 200, 2), rng.randrange(100))
+        a = lay.place(UNIT_BYTES, 0)
+        st.write(a, unit)
+        return a
+    if base == "saves-data":
+        a = lay.place(DATA_BYTES, rng.randrange(4))
+        st.write(a, rng.randbytes(DATA_BYTES))
         return a
     if base == "saves-count":
         e = edge if edge is not None else rng.randrange(KINDS[base])

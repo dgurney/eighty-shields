@@ -165,8 +165,10 @@ def browser(rng: random.Random, lay, st, w: files.World | None, edge: int | None
     b[STATE:STATE + 4] = d(rng.choice((SAVING, LOADING)))
     # The text field: its redraw, its buffer of a name and its length.
     b[FIELD:FIELD + 4] = d(ui.vtable_of(lay, st, {0x124: "thiscall0"}, guests))
-    buffer = lay.place(PATH_SIZE, 0)
-    st.write(buffer, rng.choice(TEXTS) + b"\0")
+    # The buffer is a heap block (text_field_init's), after a header whose
+    # last byte is no blank, which the trim of an empty name reads.
+    buffer = lay.place(4 + PATH_SIZE, 0) + 4
+    st.write(buffer - 4, bytes(4) + rng.choice(TEXTS) + b"\0")
     b[FIELD + FIELD_TEXT:FIELD + FIELD_TEXT + 4] = d(buffer)
     b[FIELD + FIELD_LENGTH:FIELD + FIELD_LENGTH + 4] = d(rng.choice((PATH_SIZE - 1, PATH_SIZE - 1, 4, 0x10)))
     # The list box, its rows the folder's: its folders, ".." now and then,

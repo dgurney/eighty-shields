@@ -177,6 +177,9 @@ def record(rng: random.Random, fields: list[bytes], length: int | None) -> bytes
 # The edge records of each stream: the lists' or resources' counts and
 # the record's length (None: its fields').
 UNIT_LISTS = [(0, 0, 0), (2, 0, 1), (0, 3, 0)]
+# A unit type's fields to the end of the group that holds its old orders
+# and air missions (unit_type_fields: to hit_point_bonus).
+OLD_ACTIONS_END = 25
 TERRAIN_COUNTS = [26, 0, 9, 1, (-1) & M32]
 
 
@@ -347,16 +350,22 @@ def record_stream_data(rng: random.Random, base: str, edge: int | None) -> bytes
     return data if early else data + tail
 
 
-def section_data(rng: random.Random, base: str, edge: int | None) -> bytes:
+def section_data(rng: random.Random, base: str, edge: int | None, old_actions: bool = False) -> bytes:
     """A section: its tag, its count and the records, each mostly whole, the
     others of a shorter or longer length, each ending where its length says,
-    so that the next one starts there."""
+    so that the next one starts there. With `old_actions` (a scenario before
+    10.0, whose reader translates the old orders and air missions), a unit
+    type's record is never cut before its old fields' group ends: the files
+    of those versions have them, and are shorter at their last fields."""
     edges = UNIT_SECTION_EDGES if base == "unit-types-stream" else TERRAIN_SECTION_EDGES
     count, short = edges[edge] if edge is not None else (rng.choice([c for c, _ in edges]), rng.random() < 0.05)
     # Not a TERR section with fewer records than its count: the record after
     # its last would read its length and count of resources from the bytes
-    # after the file's or the allocator's, and allocate as many bits.
-    short = short and base == "unit-types-stream"
+    # after the file's or the allocator's, and allocate as many bits. Nor a
+    # PRTO section of a version before 10.0 with fewer: the translation of
+    # the old actions would make the missing record's actions of the
+    # allocator's bytes (#268).
+    short = short and base == "unit-types-stream" and not old_actions
     n = count if count < 0x80000000 else 0
     tag = b"PRTO" if base == "unit-types-stream" else b"TERR"
     out = tag + i32(count)
@@ -371,7 +380,8 @@ def section_data(rng: random.Random, base: str, edge: int | None) -> bytes:
             # what the allocator left (no constructor sets it), for which a
             # record without one allocates its bits, and old files' records
             # are shorter at their last fields.
-            length = rng.choice([c for c in cuts(fields) if base == "unit-types-stream" or c >= 4])
+            least = len(b"".join(fields[:OLD_ACTIONS_END])) if old_actions and base == "unit-types-stream" else 0
+            length = rng.choice([c for c in cuts(fields) if (base == "unit-types-stream" or c >= 4) and c >= least])
         rec = record(rng, fields, length)
         out += rec if length is None else (rec + rng.randbytes(9))[:4 + length]
     return out + rng.randbytes(16)
@@ -388,7 +398,7 @@ def old_array(rng: random.Random, lay, st, n: int, size: int, make) -> int:
     return a + 4
 
 
-def scenario(rng: random.Random, lay, st, edge: int | None) -> int:
+def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict | None = None) -> int:
     """The scenario's fields where the scenario would have them: an address
     whose fields (world.SCENARIO_FIELDS) are all free in the data region, so
     that the code reads and writes them there; the rest of the scenario is
@@ -416,6 +426,8 @@ def scenario(rng: random.Random, lay, st, edge: int | None) -> int:
     st.write(base + f["load_path"][0], path + b"\0")
     st.write(base + f["version_major"][0], i32(major))
     st.write(base + f["version_minor"][0], i32(minor))
+    if ctx is not None:
+        ctx["rules-old-actions"] = major + minor * 0.01 < 10.0
     # The counts of the old arrays as their reading left them (the base
     # unit types among the unit types), and the old format by the version
     # (scenario.h: before 12.03).
@@ -448,7 +460,7 @@ def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int |
         ctx["allocations-hold"] = True
         return place(lay, st, terrain(rng, lay, st, edge))
     if base == "rules-scenario":
-        return scenario(rng, lay, st, edge)
+        return scenario(rng, lay, st, edge, ctx)
     if base == "int-list-stream":
         # Its reader allocates the list unchecked.
         ctx["allocations-hold"] = True
@@ -466,5 +478,5 @@ def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int |
     # unchecked.
     ctx["allocations-hold"] = True
     if base in ("unit-types-stream", "terrains-stream"):
-        return F.read_stream(rng, lay, st, w, section_data(rng, base, edge))
+        return F.read_stream(rng, lay, st, w, section_data(rng, base, edge, ctx.get("rules-old-actions", False)))
     return F.read_stream(rng, lay, st, w, record_stream_data(rng, base, edge))

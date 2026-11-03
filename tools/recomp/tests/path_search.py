@@ -15,8 +15,9 @@ registers the kinds among its combined ones, whose edge cases combine:
   the game's masks of who knows them; in a third of the worlds a unit of a
   sea unit type that sinks at sea or in the ocean, on a map mostly of water;
   the scenario's TERR records, whose
-  costs and irrigation bonuses are small (0 now and then) and whose terrains
-  are mostly passable; and the tiles' territories, mostly of the first
+  costs and irrigation bonuses are small (0 now and then), whose defence
+  bonuses are the game's (10 to 100 percent) and whose terrains are mostly
+  passable; and the tiles' territories, mostly of the first
   players or none, and always of one of the 32, and their terrains, a third
   of them water. Its wonders include those of safe sea travel,
   and its unit types the abilities of moving and sinking that the cost asks
@@ -96,13 +97,13 @@ TECH_BITS = (2, 13, 14)
 KNOWN = player_queries.KNOWN
 # The tile's territory and its terrain (map.h): the type in bits 12 to 15,
 # the base in 8 to 11; the water types.
-TILE_TERRITORY, TILE_TERRAIN = 0x05, 0x2C
+TILE_TERRITORY, TILE_TERRAIN, TILE_CITY_OWNER = 0x05, 0x2C, 0x21
 WATER = (11, 12, 13)
 # The scenario's terrains (TERR, biq/terrain.h), as many as a tile's type
 # gives, and the fields the cost and what it calls read.
 TERR_SIZE, TERR_COUNT = 0xF0, 16
-TERR = {"irrigation_bonus": 0x4C, "movement_cost": 0x5C, "landmark_irrigation_bonus": 0x94,
-        "landmark_movement_cost": 0xA0}
+TERR = {"irrigation_bonus": 0x4C, "defence_bonus": 0x58, "movement_cost": 0x5C, "landmark_irrigation_bonus": 0x94,
+        "landmark_movement_cost": 0xA0, "landmark_defence_bonus": 0xA4}
 TERR_IMPASSABLE, TERR_IMPASSABLE_BY_WHEELED = 0x7A, 0x7B
 # The flags' bits (PathFlag), and terrain_only.
 FLAGS = (0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000)
@@ -160,24 +161,43 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
         width = m["width"]
     # The steps first, the largest, while the region has room for them in
     # one piece.
-    step_count = (max(width, m["width"]) // 2 + 1) * (m["height"] + 1) + 4
+    # A search's arrays are the net's, one record per tile of the map.
+    step_count = (m["width"] >> 1) * m["height"] if search else \
+        (max(width, m["width"]) // 2 + 1) * (m["height"] + 1) + 4
     data = Sparse(STEP_SIZE * step_count)
     for i in range(step_count):
         data[STEP_SIZE * i + STEP_MOVES_LEFT] = rng.choice((0, 1, 2, 3, 3, 6, 9)) if rng.random() < 0.9 else \
             rng.randrange(256)
-    steps = place(lay, st, data)
     arrays = {}
     if search:
         # A search uses one pair, the kept one or the other: both are the
-        # same pair here, as the data region has no room for two.
-        frontier = lay.place(len(data), 0)
+        # same pair here, as the data region has no room for two. The net's
+        # set-up allocates its arrays one after the other (0x0057f210: the
+        # kept pair, then this one), so that the steps follow the end of a
+        # frontier, which each new search clears whole, and the frontier
+        # follows the steps: the search's look at the step of a destination
+        # off the map, (-1, -1) as real games' callers pass it, 1 + width / 2
+        # records before the first, reads those. The heap's own bytes
+        # between blocks are left out; a few records after the frontier
+        # are room for the free records its list can run past it to.
+        before, after = STEP_SIZE * (m["width"] // 2 + 1), STEP_SIZE * 4
+        block = lay.place(before + 2 * len(data) + after, 0)
+        st.write(block, bytes(before))
+        st.write(block + before + 2 * len(data), bytes(after))
+        steps = block + before
+        st.write(steps, data)
+        frontier = steps + len(data)
         arrays = {"kept_steps": steps, "kept_frontier": frontier, "steps": steps, "frontier": frontier}
+    else:
+        steps = place(lay, st, data)
     terrains = Sparse(TERR_SIZE * TERR_COUNT)
     for i in range(TERR_COUNT):
         at = TERR_SIZE * i
-        for field, v in (("irrigation_bonus", rng.choice((0, 0, 1, 2))), ("movement_cost", rng.choice((1, 1, 2, 3))),
+        for field, v in (("irrigation_bonus", rng.choice((0, 0, 1, 2))), ("defence_bonus", rng.choice((10, 25, 50, 100))),
+                         ("movement_cost", rng.choice((1, 1, 2, 3))),
                          ("landmark_irrigation_bonus", rng.choice((0, 1, 2))),
-                         ("landmark_movement_cost", rng.choice((1, 2, 3)))):
+                         ("landmark_movement_cost", rng.choice((1, 2, 3))),
+                         ("landmark_defence_bonus", rng.choice((10, 25, 50, 100)))):
             terrains.pack_into("<i", at + TERR[field], v)
         terrains[at + TERR_IMPASSABLE] = 0 if rng.random() < 0.85 else 1
         terrains[at + TERR_IMPASSABLE_BY_WHEELED] = 0 if rng.random() < 0.85 else 1
@@ -243,7 +263,9 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
         records.pack_into("<I", player_queries.TECH_SIZE * i + player_queries.TECH_FLAGS, flags)
     w32(st, places["scenario_tech_count"], n)
     w32(st, places["scenario_techs"], place(lay, st, records))
-    w32(st, places["game"] + player_queries.GAME_KNOWN, lay.place(4 * KNOWN, 0))
+    # Each tech's mask of the players who know it, of the first players.
+    known = b"".join(rng.getrandbits(PLAYERS).to_bytes(4, "little") for _ in range(KNOWN))
+    w32(st, places["game"] + player_queries.GAME_KNOWN, place(lay, st, known))
 
     # The tiles' territories, of players the treaties have: the tester
     # keeps the treaties apart from `players`, where the code reads them
@@ -261,6 +283,17 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
         net.pack_into("<I", NET_ARRAYS[name], a)
     for name in ("kept_count", "count"):
         net.pack_into("<I", NET_ARRAYS[name], rng.choice((0, 2, rng.randrange(min(step_count, 200)))))
+    # The key of the last search that kept its arrays: the set-up's
+    # (0x0057f210: -1, -1, none, -1, 0), else another search's of the world
+    # (finish() gives it the search's own now and then).
+    if rng.random() < 0.3:
+        key = {"x": -1, "y": -1, "unit": 0, "player": -1, "flags": 0}
+    else:
+        key = {"x": rng.randrange(m["width"]), "y": rng.randrange(m["height"]),
+               "unit": rng.choice([0, q["unit"]] + q["stack"] + q["near"]), "player": rng.randrange(PLAYERS),
+               "flags": rng.choice((KEEP_ARRAYS, KEEP_ARRAYS | ROADS_ONLY, KEEP_ARRAYS | UNKNOWN_CAPPED))}
+    for name, v in key.items():
+        net.pack_into("<I", NET_KEY[name], v & M32)
     at = place(lay, st, net)
     ctx["path"] = {"steps": steps, "map": m, "net": at, "arrays": arrays, "step_count": step_count,
                    "negative": ctx.get("negative-kinds", ())}
@@ -277,12 +310,15 @@ def finish(rng: random.Random, st, ctx: dict, vals: dict[str, int]):
         return
     # The search along roads is the trade network's from a city (a city's
     # connections), which it marks the tiles with: a city of the world's
-    # list on the start's tile.
+    # list on the start's tile, with its owner's byte (map.h's unknown_21,
+    # which the tiles' world answers the owner of their city from), the
+    # player's whose connections they are.
     m = p["map"]
     x, y = (v - (1 << 32) if v >= 0x80000000 else v for v in (vals["path-x"], vals["path-y"]))
     if vals["path-flags"] & ROADS_ONLY and 0 <= x < m["width"] and 0 <= y < m["height"]:
-        st.write(unit_queries.tile_of(m, x, y) + unit_queries.TILE_CITY,
-                 rng.randrange(unit_queries.CITIES).to_bytes(2, "little"))
+        t = unit_queries.tile_of(m, x, y)
+        st.write(t + unit_queries.TILE_CITY, rng.randrange(unit_queries.CITIES).to_bytes(2, "little"))
+        st.write(t + TILE_CITY_OWNER, bytes([vals["path-player"] & 0xFF]))
     if not vals["path-flags"] & KEEP_ARRAYS:
         return
     if rng.random() < 0.5:

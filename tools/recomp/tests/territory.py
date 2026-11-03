@@ -34,17 +34,19 @@ combined ones, whose edge cases combine:
   set_flags, clear_flags and set_territory (TILE_COPIED), their camps,
   goody huts, airfields, radar towers, outposts, colonies' ids and
   resources now and then; the lists of colonies, airbases, radar towers and
-  outposts, a few objects each; a few units on the tiles, some of an air
-  type; the scenario's worker jobs (the airfield's, 9, of a tech of a few or
-  none), resources and their techs, and the techs the players know; the
-  players' ids and wars, the game's players and the main screen's player;
-  and the city nearest a tile, which find_nearest_city's stub gives (none
-  or one of the cities);
+  outposts, a colony and one or two of the others, each on a tile of a
+  player's, and the players' and the game's counts of them; a few units on
+  the tiles, some of an air type; the scenario's worker jobs (real
+  scenarios' records, each of a tech of a few or none), resources and their
+  techs, and the players that know each tech; the players' ids, wars and
+  tiles discovered, the game's players and the main screen's player; and
+  the city nearest a tile, which find_nearest_city's stub gives (none or one
+  of the cities), with the distance it leaves;
 - bounce-player, bounce-other: the player of a unit of a world of units
   (unit_queries.py's query-unit), which stands in the territory of a
   player, mostly bounce-other, the tiles' territory mostly none, the
   player's or that one's; and that player, else another of the first or
-  any.
+  any; the city nearest a tile is one of that world's.
 
 The kinds but the first need it first among the arguments (ecx)."""
 
@@ -53,7 +55,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_turn, invariants, unit_queries
+from . import city_turn, invariants, real_biq, unit_queries
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -103,7 +105,13 @@ CAMP, HUT, AIRFIELD, RADAR, OUTPOST = 1 << 7, 1 << 5, 1 << 29, 1 << 30, 1 << 31
 # The building lists by their globals, their slots and last (id_list.h),
 # and a building's size.
 LISTS = ("colony_list", "airbase_list", "radar_tower_list", "outpost_list")
-BUILDINGS, BUILDING_SIZE = 4, 0x40
+BUILDINGS, BUILDING_SIZE = 2, 0x40
+# A building's id (tile.h's MapBuilding, its place and owner after it), and
+# the players' and the game's counts of each kind (player.h, game.h).
+BUILDING_ID = 0x20
+BUILDING_COUNTS = {"colony_list": (0x198, 0x3C), "airbase_list": (0x11C8, 0x148),
+                   "radar_tower_list": (0x11DC, 0x150), "outpost_list": (0x11E0, 0x154)}
+PLAYER_TILES_DISCOVERED = 0xA8
 # The units: their id, place, owner and type (unit.h), and the unit types'
 # class (biq/unit_type.h).
 UNIT_SIZE, UNIT_ID, UNIT_X, UNIT_Y, UNIT_OWNER, UNIT_TYPE = 0x404, 0x20, 0x24, 0x28, 0x34, 0x40
@@ -217,7 +225,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         total = rng.choice((0, 5))
         for p in (owners[0], owners[1]):
             w32(st, places["players"] + PLAYER_SIZE * p + PLAYER_CULTURE_TOTAL, total)
-    extras(rng, lay, st, places, m)
+    extras(rng, lay, st, places, ctx, m)
     # The city nearest an airfield's tile, whose stub gives none or this one:
     # find_nearest_city gives a city of the list.
     w32(st, city_turn.NEAREST_CITY, rng.choice(cities))
@@ -234,18 +242,35 @@ def id_slots(rng: random.Random, lay, st, places: dict[str, int], name: str, obj
     w32(st, places[name] + LIST_LAST, len(objects) - 1 if rng.random() < 0.95 else rng.randrange(-1, len(objects)))
 
 
-def extras(rng: random.Random, lay, st, places: dict[str, int], m: dict):
+def extras(rng: random.Random, lay, st, places: dict[str, int], ctx: dict, m: dict):
     """What a tile's change of hands and the borders' recomputation read
     beyond the claims (the module's doc)."""
     w, h = m["width"], m["height"]
     for t in m["pool"] + [m["dummy"]]:
         bits = sum(b for b in (CAMP, HUT, AIRFIELD, RADAR, OUTPOST) if rng.random() < 0.25)
         w32(st, t + TILE_OVERLAYS, rng.getrandbits(32) & ~(CAMP | HUT | AIRFIELD | RADAR | OUTPOST) | bits)
-        st.write(t + TILE_BUILDING, struct.pack("<h", -1 if rng.random() < 0.4 else rng.randrange(BUILDINGS + 1)))
+        st.write(t + TILE_BUILDING, struct.pack("<h", -1 if rng.random() < 0.4 else rng.randrange(BUILDINGS)))
         st.write(t + TILE_UNKNOWN_22, bytes([rng.getrandbits(8)]))
         w32(st, t + TILE_RESOURCE, M32 if rng.random() < 0.5 else rng.randrange(GOODS))
+    # The buildings, each at a tile of the map, mostly of the world's
+    # players; the players' and the game's counts of each kind are those of
+    # the lists, as the makers and the removals keep them: a colony, one or
+    # two of the others, as many as the real games have.
+    owned: dict[str, list[int]] = {}
     for name in LISTS:
-        id_slots(rng, lay, st, places, name, [lay.place(BUILDING_SIZE, 0) for _ in range(BUILDINGS)])
+        objs = []
+        for bid in range(1 if name == "colony_list" else rng.randrange(1, BUILDINGS + 1)):
+            data = Sparse(BUILDING_SIZE)
+            x, y = rng.randrange(w), rng.randrange(h)
+            owner = rng.randrange(PLAYERS) if rng.random() < 0.9 else rng.randrange(32)
+            data.pack_into("<iHHHHB", BUILDING_ID, bid, (x - (x + y) % 2) & 0xFFFF, 0, y, 0, owner)
+            objs.append(place(lay, st, data))
+            owned.setdefault(name, []).append(owner)
+        id_slots(rng, lay, st, places, name, objs)
+    for name, (player_off, game_off) in BUILDING_COUNTS.items():
+        for p in range(32):
+            w32(st, places["players"] + PLAYER_SIZE * p + player_off, owned[name].count(p))
+        w32(st, places["game"] + game_off, len(owned[name]))
     # The units, some of an air type, mostly on the tiles of buildings.
     types = Sparse(TYPE_SIZE * TYPES)
     for k in range(TYPES):
@@ -261,16 +286,25 @@ def extras(rng: random.Random, lay, st, places: dict[str, int], m: dict):
         units.append(place(lay, st, data))
     id_slots(rng, lay, st, places, "unit_list", units)
     # The rules: the worker jobs, the resources and the techs.
-    jobs = lay.place(JOB_SIZE * JOBS, 0)
-    w32(st, jobs + JOB_SIZE * AIRFIELD_JOB + JOB_TECH, rng.choice((-1, TECHS)) if rng.random() < 0.2 else
-        rng.randrange(TECHS))
-    w32(st, places["scenario_worker_jobs"], jobs)
+    # The jobs are the real scenarios' records (their turns and names), of
+    # the world's techs and resources: a few or none.
+    real = real_biq.records(rng, "TFRM", JOBS) or [bytes(JOB_SIZE)] * JOBS
+    jobs = Sparse(JOB_SIZE * JOBS)
+    for k, record in enumerate(real):
+        jobs[JOB_SIZE * k:JOB_SIZE * (k + 1)] = record
+        jobs.pack_into("<iii", JOB_SIZE * k + JOB_TECH,
+                       rng.choice((-1, TECHS)) if rng.random() < 0.2 else rng.randrange(TECHS),
+                       *(-1 if rng.random() < 0.7 else rng.randrange(GOODS) for _ in range(2)))
+    unit_queries.scenario_array(st, places, ctx, "worker_jobs", place(lay, st, jobs), JOBS)
     goods = Sparse(GOOD_SIZE * GOODS)
     for k in range(GOODS):
         goods.pack_into("<i", GOOD_SIZE * k + GOOD_TECH, -1 if rng.random() < 0.2 else rng.randrange(TECHS))
     w32(st, places["scenario_goods"], place(lay, st, goods))
     w32(st, places["scenario_tech_count"], TECHS)
-    w32(st, places["game"] + GAME_KNOWN, lay.place(4 * TECHS, 0))
+    # Who knows each tech: a few of the players, as a game's of up to 10
+    # civilizations has them.
+    known = [sum(1 << p for p in range(1, 11) if rng.random() < 0.3) for _ in range(TECHS)]
+    w32(st, places["game"] + GAME_KNOWN, place(lay, st, b"".join(v.to_bytes(4, "little") for v in known)))
     # The players: their ids, wars (both ways, none with itself), the game's
     # players and the main screen's.
     wars = invariants.wars(rng)
@@ -278,8 +312,25 @@ def extras(rng: random.Random, lay, st, places: dict[str, int], m: dict):
         base = places["players"] + PLAYER_SIZE * p
         w32(st, base + PLAYER_ID, p)
         st.write(base + PLAYER_AT_WAR, wars[p])
+        w32(st, base + PLAYER_TILES_DISCOVERED, tiles_discovered(rng, m))
     w32(st, places["game"] + GAME_PLAYER_BITS, rng.getrandbits(32) if rng.random() < 0.8 else M32)
     w32(st, places["screen_player"], rng.choice((0, 1, 2, 31)))
+    nearest_distance(rng, st, places)
+
+
+def tiles_discovered(rng: random.Random, m: dict) -> int:
+    """A player's count of the tiles it has discovered (player.h), which a
+    tile it comes to see adds to: up to the map's, now and then one short of
+    a count at which the game's advisor speaks."""
+    return rng.choice((34, 54, 74)) if rng.random() < 0.3 else rng.randrange(len(m["tiles"]) + 1)
+
+
+def nearest_distance(rng: random.Random, st, places: dict[str, int]):
+    """The distance and steps to the nearest city that find_nearest_city
+    leaves, which its stub keeps where it gives a city: a few tiles."""
+    for name in ("nearest_city_steps", "unknown_009e5ce4"):
+        if name in places:
+            w32(st, places[name], rng.choice((1, 1, 2, 4, 9)))
 
 
 def bounce_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
@@ -295,6 +346,12 @@ def bounce_world(rng: random.Random, lay, st, places: dict[str, int], guests, ct
     if 0 <= q["x"] < m["width"] and 0 <= q["y"] < m["height"]:
         st.write(m["tiles"][(m["width"] >> 1) * q["y"] + (q["x"] >> 1)] + TILE_TERRITORY, bytes([other]))
     ctx["bounce"] = other
+    # The city that find_nearest_city's stub gives: one of the world's list
+    # (unit_queries.wonders).
+    slots = unit_queries.read32(st, places["city_list"] + LIST_SLOTS)
+    w32(st, city_turn.NEAREST_CITY,
+        unit_queries.read32(st, slots + 8 * rng.randrange(unit_queries.CITIES) + 4) - CITY_ITEM)
+    nearest_distance(rng, st, places)
     return places["players"] + PLAYER_SIZE * owner
 
 

@@ -22,8 +22,8 @@ its combined ones, whose edge cases combine:
 - bombard-rate: a least rate of fire: 0 or 1 mostly, else 3, -1 or any;
 - mp-queue: the network game's queue of animations (the global mp_object's
   arrays, at an offset of it: bombard.cpp's queue): a few entries, their
-  times rising with gaps among them, some started, and mostly the rest
-  empty, else random; as the dword at its first time. mp-move-queue is the
+  times rising with gaps among them, some started, and the rest empty; as
+  the dword at its first time. mp-move-queue is the
   same of the queue of moves after it, which has no started flags.
 
 The kinds but the first need it first among the arguments (ecx, or x)."""
@@ -49,13 +49,16 @@ KINDS = {"bombard-unit": 4, "bombard-unit-or-null": 4, "bombard-city": 3, "bomba
 FIRST = ("bombard-unit", "bombard-unit-or-null")
 GUESTS = {"bombard-unit": city_queries.GUESTS["city-world-units"],
           "bombard-unit-or-null": city_queries.GUESTS["city-world-units"]}
-# The queue's arrays (bombard.cpp's queue), by their offsets in mp_object
-# from its first time, where the kind writes: the times and the started
-# flags; the others are the driver's random fill. 0x2000 entries each.
+# The queue's arrays (bombard.cpp's queue), by their offsets in mp_object:
+# the times and the started flags, and the entries' other dwords and bytes,
+# which an insertion moves up with them. 0x2000 entries each.
 QUEUE_ENTRIES = 0x2000
 QUEUE_TIME, QUEUE_STARTED = 0x3A268, 0x2268
-# The queue of moves after it (animation_queue.cpp's queue_move): its times.
+QUEUE_DWORDS, QUEUE_BYTES = (0x4268, 0xC268, 0x14268, 0x28268, 0x30268, 0x72268), (0x1C268, 0x1E268, 0x38268)
+# The queue of moves after it (animation_queue.cpp's queue_move): its times
+# and its other arrays.
 MOVE_TIME = 0x6A268
+MOVE_DWORDS, MOVE_BYTES = (0x44268, 0x4C268, 0x54268, 0x5C268), (0x64268, 0x66268, 0x68268)
 # A file of zeros as large as the queue's times, which a state's driver reads
 # (its F line) rather than the spec, where generate() keeps the tests'
 # inputs (keep_zeros); the spec's writers are forked from it.
@@ -173,8 +176,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
 def queue(rng: random.Random, st, places: dict[str, int], edge: int | None, moves: bool = False) -> int:
     """The queue's entries (the module's doc), of animations or of moves:
     none, or a few whose times rise, mostly around the stubs' timeGetTime
-    (the queue's results, mostly small), the rest 0 or random. Its first
-    time, which the global's dword is."""
+    (the queue's results, mostly small), the rest 0. Its first time, which
+    the global's dword is."""
     base = places["mp_object"]
     time, started = (MOVE_TIME, None) if moves else (QUEUE_TIME, QUEUE_STARTED)
     e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 6))[0]
@@ -184,13 +187,20 @@ def queue(rng: random.Random, st, places: dict[str, int], edge: int | None, move
         t = (t + rng.choice((0, 1, 1, 2, 3, 10, 200))) & M32
         times.append(t if rng.random() < 0.95 else 0)
     room = n + 2
-    # Mostly no more entries than those; else the random words of the
-    # tester's memory, whose last is near the arrays' end.
-    if rng.random() < 0.7:
-        if zeros:
-            st.write_file(base + time, zeros)
-        else:
-            st.write(base + time, bytes(4 * QUEUE_ENTRIES))
+    # No more entries than those: the game's queue ends at its first time
+    # of 0 (mp_object is cleared at the start, and a removal moves the
+    # entries after it down).
+    if zeros:
+        st.write_file(base + time, zeros)
+    else:
+        st.write(base + time, bytes(4 * QUEUE_ENTRIES))
+    # The entries' other fields, which nothing here decides by: what earlier
+    # entries left.
+    dwords, small = (MOVE_DWORDS, MOVE_BYTES) if moves else (QUEUE_DWORDS, QUEUE_BYTES)
+    for off in dwords:
+        st.write(base + off, rng.randbytes(4 * room))
+    for off in small:
+        st.write(base + off, rng.randbytes(room))
     if started is not None:
         st.write(base + started, bytes(rng.choice((0, 0, 1)) for _ in range(room)))
     st.write(base + time, b"".join(v.to_bytes(4, "little") for v in times) + bytes(4 * 2))

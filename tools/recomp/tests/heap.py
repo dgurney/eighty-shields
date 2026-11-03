@@ -44,7 +44,12 @@ realloc's calls of malloc (for a null block) and free (for a size of 0),
 and operator delete's of free, reach the stubs of gen_overrides.GAME_STUBS
 on both sides, as everywhere in the suite: hand-written code calls them by
 name, and the stubs take those names in the tester. So the scripts free
-blocks with free, and operator delete's blocks stay allocated.
+blocks with free, operator delete's blocks stay allocated, and no call
+gets the block of a realloc of a null one, which has no header of the
+process heap's.
+
+The thread's exception list (fs:0), which the runtime's functions link
+their frames to and leave in ecx, is a record up the stack, as the game's.
 
 The runtime uses the process heap alone (its __heap_select chooses it on
 Windows XP, which GetVersionExA's stub reports, as the HLE's does), so the
@@ -60,7 +65,7 @@ from dataclasses import dataclass
 from .. import registers
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init
-from .harness import BIG, BIG_SIZE, DEEP_STACK, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, STACK_SIZE, Snippet, StateGen, Test
+from .harness import BIG, BIG_SIZE, DEEP_STACK, ESP0, FS_BASE, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, STACK_SIZE, Snippet, StateGen, Test
 
 EXE = "Civ3Conquests.exe"
 # The functions the driver calls; it reaches the others through them.
@@ -222,7 +227,7 @@ def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]])
     each call (HEAP_note) with its index, the registers it left (REGS, of
     ecx and edx the bits kept[fn]) and HEAP_hash's hash. A block argument
     is an earlier result, which free and delete use up, and realloc too
-    unless it fails; a used one is null. _msize of a null block is not
+    unless it fails; a used one is null, as is a realloc's of a null one. _msize of a null block is not
     called (its result is -1). It stops after a failed _heap_init, and
     returns the number of operations run."""
     lines = [f"{name}:", "push ebx", "push esi", "push edi", "push ebp", f"mov dword ptr [{W_ESP:#x}], esp",
@@ -255,6 +260,12 @@ def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]])
               "15:", *(f"mov dword ptr [{W_REGS + 4 * k:#x}], {r}" for k, r in enumerate(REGS)),
               f"mov esp, dword ptr [{W_ESP:#x}]",
               f"mov dword ptr [{SLOTS:#x}+ebp*4], eax",
+              # A realloc of a null block is malloc's, whose stub's block has
+              # no header of the process heap's, where the game's has one: a
+              # later call on it would read the header from what no game has
+              # there, so none gets it.
+              f"cmp dword ptr [esi], {OP_REALLOC}", "jne 20f", "test edi, edi", "jnz 20f",
+              f"mov dword ptr [{SLOTS:#x}+ebp*4], 0", "20:",
               # The block used up.
               "mov ecx, dword ptr [esi]", f"cmp ecx, {OP_FREE}", "je 16f", f"cmp ecx, {OP_DELETE}", "je 16f",
               f"cmp ecx, {OP_REALLOC}", "jne 17f", "test eax, eax", "jnz 16f", "cmp dword ptr [esi+8], 0", "jne 17f",
@@ -426,6 +437,7 @@ def setup(rng: random.Random, st, case: Case, places: dict[str, int], handler: i
                  (G.RESULTS_START, QUEUE), (G.RESULTS_END, QUEUE + 0x40)):
         w32(a, v)
     st.write(QUEUE, bytes(0x40))
+    w32(FS_BASE, ESP0 + 0x100)
 
 
 def fill(s: Script, n: int, small: bool) -> list[int]:

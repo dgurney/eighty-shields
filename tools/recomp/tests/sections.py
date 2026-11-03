@@ -15,7 +15,8 @@ Kinds (README.md, "overrides"):
   with their counts, or a count without one;
 - section-scenario: the scenario object as far as the RULE object (SCENARIO),
   of random bytes but the counts and arrays of the sections here, from none
-  to a few records, the arrays of the map's sections with their count
+  to a few records (real scenarios' where their memory is the file's
+  fields, with the cultures' lowest ratio as a reading leaves it), the arrays of the map's sections with their count
   before them (new[] of objects with a destructor), and a version that is
   among the edge cases at each version the readers compare, or has a minor
   or major that is negative as a signed dword;
@@ -127,6 +128,11 @@ SECTIONS = {
     "worker_job": ("worker_job_count", "worker_jobs", 0x74, False), "unit": ("unit_count", "units", 0x7C, True),
     "world_size": ("world_size_count", "world_sizes", 0x54, False),
 }
+# The sections above whose records are their file's fields, by their tags
+# (real_biq.SIMPLE), and a CULT record's ratio.
+SIMPLE_TAGS = {"culture": "CULT", "difficulty": "DIFF", "era": "ERAS", "espionage": "ESPN", "experience": "EXPR",
+               "world_size": "WSIZ"}
+CULTURE_RATIO = 0x48
 # The versions the edge states give the scenario: on each side of every
 # version the readers compare (major, minor), and the current; of the files
 # the loader takes, whose major is 2 to 12 (bic.md, VER#).
@@ -254,9 +260,10 @@ def record_object_bytes(rng: random.Random, lay, st, name: str, edge: int | None
             if r:
                 break
         # Its own arrays, as its reader allocates them (but in the edge
-        # states, below).
-        if r and edge is None:
+        # states, below, the record's other fields its own all the same).
+        if r:
             data[:size] = bytes(r[0])
+        if r and edge is None:
             units, techs = r[1], r[2]
             data.pack_into("<I", 0x34, place_bytes(lay, st, units) if units else 0)
             data.pack_into("<I", 0x3C, place_bytes(lay, st, techs) if techs else 0)
@@ -306,6 +313,7 @@ def scenario_object(rng: random.Random, lay, st, edge: int | None, ctx: dict | N
     s.set(data, "minor", minor)
     if ctx is not None:
         ctx["scenario-version"] = version(major, minor)
+    cultures = None
     for name, (count, field, size, cookie) in SECTIONS.items():
         r = rng.random()
         n = 0 if r < 0.2 else rng.randrange(1, 4)
@@ -322,6 +330,15 @@ def scenario_object(rng: random.Random, lay, st, edge: int | None, ctx: dict | N
         # the game crashes first.
         s.set(data, count, n)
         s.set(data, field, a)
+        # Records of a section whose memory is its file's fields:
+        # conquests.biq's, as a reading before left them (the culture's
+        # lowest ratio searches them, the games' 0 or 33).
+        pool = real_biq.first_file_records(SIMPLE_TAGS[name]) if name in SIMPLE_TAGS else []
+        recs = [real_biq.memory(SIMPLE_TAGS[name], rng.choice(pool)) for _ in range(n)] if a and n and pool else None
+        if recs:
+            st.write(a, b"".join(recs))
+        if name == "culture":
+            cultures = recs
         # A record's own arrays (a city's buildings, a leader's start units
         # and techs), which the reader's destructors of the old records
         # free: none, or those that a reading allocated, with their counts.
@@ -332,8 +349,18 @@ def scenario_object(rng: random.Random, lay, st, edge: int | None, ctx: dict | N
                     at = a + size * i
                     st.write(at + ptr, (array(lay, st, k, elem) if k or rng.random() < 0.5 else 0).to_bytes(4, "little"))
                     st.write(at + cnt, k.to_bytes(4, "little"))
-    if rng.random() < 0.3:
+    # The lowest ratio of the cultures and its record, as the reading of
+    # the whole section left them (conquests.biq's lowest, the games' 33),
+    # its record one of those here; or none (-1), as the reset leaves it,
+    # now and then.
+    if cultures and rng.random() < 0.7:
+        pool = real_biq.first_file_records("CULT")
+        lowest = min(struct.unpack_from("<i", real_biq.memory("CULT", r), CULTURE_RATIO)[0] for r in pool)
+        s.set(data, "lowest_culture_ratio_index", rng.randrange(len(cultures)))
+        s.set(data, "lowest_culture_ratio", lowest)
+    else:
         s.set(data, "lowest_culture_ratio_index", -1)
+        s.set(data, "lowest_culture_ratio", 0)
     # The other sections' arrays, which a load's resizes free: none, as the
     # reset leaves them (the sections above have the old arrays).
     for tag, (count_off, array_off) in OTHER_ARRAYS.items():

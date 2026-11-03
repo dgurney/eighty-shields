@@ -90,13 +90,15 @@ def double_bits(rng: random.Random, edge: int | None = None) -> int:
 # input": the literals in the exe and in its text files), each with the
 # arguments' kinds: i an int, s a string, c a character, u an unsigned
 # int, q an int64, f a double.
+# (The game passes the two texts with "% o" no argument: their conversion
+# takes the caller's next dword, which the state gives as an int.)
 GAME_PRINTF = [(b"%d", "i"), (b"%s", "s"), (b"%s: %d", "si"), (b"%s %s", "ss"), (b"+%d", "i"),
                (b"%s: $LINK<%s=%d>", "ssi"), (b"%d / %d", "ii"), (b"%d.%02d%c", "iic"), (b"%I64u", "q"),
                (b"%d.%02d", "ii"), (b"%5.1f", "f"), (b"{%d}", "i"), (b"%lu", "u"), (b"%ld wants to contact us", "i"),
                (b"X%08lxX", "u"), (b"%d%%", "i"), (b"%02x", "u"), (b"%03d", "i"), (b"%s=", "s"),
                (b"\\Player_%d\\%s", "is"), (b"%d.%d.%d.%d", "iiii"), (b"%s %s (%s)", "sss"),
-               (b"^%d%% %s", "is"), (b"Our %s defeated %s near %s.", "sss"), (b"30-50% of surface", ""),
-               (b"% of world population:", ""), (b"%s(%s)", "ss"), (b"%s|%d", "si"), (b"MODE %s +b *!*@%s", "ss")]
+               (b"^%d%% %s", "is"), (b"Our %s defeated %s near %s.", "sss"), (b"30-50% of surface", "i"),
+               (b"% of world population:", "i"), (b"%s(%s)", "ss"), (b"%s|%d", "si"), (b"MODE %s +b *!*@%s", "ss")]
 # Edge cases of the syntax: formats that end inside a conversion, lone and
 # repeated parts, flags in every order, '*' widths and precisions (w and p,
 # small ones: a fixed double of a precision of 512, the most, overruns
@@ -211,7 +213,7 @@ def printf_conversion(rng: random.Random) -> tuple[bytes, str]:
         spec += b"." + (str(rng.choice((0, 1, 2, 3, 5, 6, 10, 15, 16, 17, 18, 20, 30, 60))).encode()
                         if rng.random() < 0.9 else b"")
     size = rng.choices(("", "h", "l", "w", "I64", "L"), (30, 3, 5, 1, 2, 1))[0]
-    if conv in "diuxXo" and size == "I64":
+    if conv in "diuxXop" and size == "I64":
         kinds += "q"
     elif conv in "diuxXopcC":
         kinds += "i"
