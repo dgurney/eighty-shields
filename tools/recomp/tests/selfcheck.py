@@ -113,8 +113,9 @@ def main(argv=None) -> int:
     ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_gog")),
                     help="Civ3 Complete install (contains Conquests/), whose overrides are checked")
     ap.add_argument("-j", "--jobs", type=int, default=heavy.jobs())
-    ap.add_argument("--long", action="store_true", help="allow rounds estimated to take over 20 minutes")
+    ap.add_argument("--long", action="store_true", help="allow tracing or measured rounds estimated over 20 minutes")
     args = ap.parse_args(argv)
+    harness.check_tracing(args.long)
     # The machine's lock for heavy work (heavy.py), for the whole check.
     heavy.acquire(f"recomp.tests.selfcheck in {ROOT}")
     store = ["mov dword ptr [ebx], eax"]

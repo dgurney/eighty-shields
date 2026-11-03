@@ -967,34 +967,37 @@ class Build:
             f.flush()
         return seconds
 
-    def check_cost(self, tests: list[Test], specs: list[list[Unit]], costs: list[float]):
-        """Says what the run will cost before it starts, from the plan's
-        estimates (earlier runs' times, and whether each test's Unicorn
-        results are kept), and stops a long one without --long: a run that
-        has no kept results (after a change to the driver, or of a new
-        checkout's tests) takes Unicorn's time for every state, and shares
-        the machine's CPUs with every other run."""
-        kept = set() if self.fresh else set(os.listdir(self.reference_dir))
+    def check_cost(self, tests: list[Test], costs: list[float], measured_costs: list[float]):
+        """Guesses warn; measured work exceeding the budget needs --long,
+        even when other parts of the run have no timings yet."""
+        check_tracing(self.long_ok)
+        kept = set() if self.fresh or any(name in os.environ for name in ("DIFFTEST_TRACE", "DIFFTEST_REACHES")) \
+            else set(os.listdir(self.reference_dir))
         tests = [t for t in tests if not t.variant_of]
         anew = sum(1 for t in tests if self.reference_keys[t.tid] + ".bin" not in kept)
         minutes = max(sum(costs) / max(self.jobs, 1), max(costs, default=0)) / 60
+        measured_minutes = max(sum(measured_costs) / max(self.jobs, 1), max(measured_costs, default=0)) / 60
         print(f"estimated {minutes:.0f} min on {self.jobs} CPUs; {anew} of {len(tests)} tests without "
               f"Unicorn's kept results run every state under Unicorn", file=sys.stderr)
-        if minutes > LONG_RUN_MINUTES and not self.long_ok:
-            raise SystemExit(f"this run would take about {minutes:.0f} min (over {LONG_RUN_MINUTES}): pick the tests "
-                             f"you need with --filter, or pass --long to run it anyway")
+        if measured_minutes > LONG_RUN_MINUTES and not self.long_ok:
+            raise SystemExit(f"measured work would take about {measured_minutes:.0f} min (over {LONG_RUN_MINUTES}): "
+                             "pick the tests you need with --filter, or pass --long to run it anyway")
+        if minutes > LONG_RUN_MINUTES and measured_minutes <= LONG_RUN_MINUTES:
+            print("warning: the long estimate includes guesses; continuing without requiring --long", file=sys.stderr)
 
-    def plan(self, tests: list[Test], nstates: int) -> tuple[list[list[Unit]], list[float]]:
+    def plan(self, tests: list[Test], nstates: int) -> tuple[list[list[Unit]], list[float], list[float]]:
         """The specs to run the tests in: so that `jobs` drivers taking them
         longest first finish together, the tests that take long have their
         states split over several, and the others share them. A test's times
         are from earlier runs (times.json), as long as it keeps its suite,
         group and description, else guesses: making a state, and running
         one, with Unicorn or with its result kept, as this run will. Returns
-        the specs and their estimated times."""
+        the specs, their estimated times and the portions measured before."""
         timings = self.load_timings()
-        kept = set() if self.fresh else set(os.listdir(self.reference_dir))
+        kept = set() if self.fresh or any(name in os.environ for name in ("DIFFTEST_TRACE", "DIFFTEST_REACHES")) \
+            else set(os.listdir(self.reference_dir))
         make, run, measured_make = {}, {}, set()
+        measured_run = {}
         tests = [t for t in tests if not t.variant_of]  # they run in theirs
         for t in tests:
             times = timings.get(timing_key(t), {})
@@ -1004,13 +1007,15 @@ class Build:
             # A test with limits of its own runs long by design.
             guess = 0.5 if t.limits else 2e-3 if t.big else 2e-4
             make[t.tid] = times.get("make", 0.0) * n
-            run[t.tid] = (self.reference_keys[t.tid] + ".bin" in kept and times.get("kept")
-                          or times.get("unicorn", guess)) * n
+            mode = "kept" if self.reference_keys[t.tid] + ".bin" in kept else "unicorn"
+            run[t.tid] = times.get(mode, times.get("unicorn", guess)) * n
+            measured_run[t.tid] = times.get(mode, 0.0) * n
         target = max((sum(make.values()) + sum(run.values())) / (4 * self.jobs), 0.25)
         specs: list[list[Unit]] = []
         costs: list[float] = []
+        measured_costs: list[float] = []
         for big in (False, True):
-            spec, spec_cost = [], 0.0
+            spec, spec_cost, spec_measured = [], 0.0, 0.0
             for t in (t for t in tests if t.big == big):
                 n = state_count(t, nstates)
                 cost = make[t.tid] + run[t.tid]
@@ -1026,17 +1031,21 @@ class Build:
                         end = n * (k + 1) // pieces
                         specs.append([(t, n * k // pieces, end)])
                         costs.append(run[t.tid] / pieces + make[t.tid] * end / n)
+                        measured_costs.append(measured_run[t.tid] / pieces + make[t.tid] * end / n)
                     continue
                 if spec and spec_cost + cost > target:
                     specs.append(spec)
                     costs.append(spec_cost)
-                    spec, spec_cost = [], 0.0
+                    measured_costs.append(spec_measured)
+                    spec, spec_cost, spec_measured = [], 0.0, 0.0
                 spec.append((t, 0, n))
                 spec_cost += cost
+                spec_measured += make[t.tid] + measured_run[t.tid]
             if spec:
                 specs.append(spec)
                 costs.append(spec_cost)
-        return specs, costs
+                measured_costs.append(spec_measured)
+        return specs, costs, measured_costs
 
     def run(self, exe: str, tests: list[Test], nstates: int, seed: int, max_print: int = 4) -> list[str]:
         """Runs the tests in specs (plan) of `jobs` driver processes at a
@@ -1083,8 +1092,8 @@ class Build:
                     with contextlib.suppress(FileNotFoundError):
                         if e.name.endswith((".part", ".tmp")) and time.time() - e.stat().st_mtime > 86400:
                             os.unlink(e.path)  # from a run that failed
-        specs, costs = self.plan(tests, nstates)
-        self.check_cost(tests, specs, costs)
+        specs, costs, measured_costs = self.plan(tests, nstates)
+        self.check_cost(tests, costs, measured_costs)
         # The copies of an earlier run's specs (keep_specs), and the spec
         # files that runs before the specs were streamed left.
         for f in os.listdir(self.dir):
@@ -1234,9 +1243,24 @@ Unit = tuple[Test, int, int]
 # keeps about 2 GiB, so this holds a few checkouts' and drivers' sets at
 # once. DIFFTEST_CACHE_GIB sets another.
 REFERENCE_BYTES = int(os.environ.get("DIFFTEST_CACHE_GIB") or 16) << 30
-# A run that the plan estimates to take longer than this, in minutes, on the
-# machine's CPUs alone, needs --long (Build.check_cost).
+# Measured work estimated beyond this many minutes needs --long;
+# guesses alone only warn (Build.check_cost).
 LONG_RUN_MINUTES = 20
+
+
+def check_tracing(long_ok: bool):
+    """Called by the CLIs before costly preparation, and by Build.run for
+    callers that use the harness directly."""
+    if long_ok:
+        return
+    if "DIFFTEST_TRACE" in os.environ:
+        raise SystemExit("instruction tracing (DIFFTEST_TRACE) requires --long")
+    try:
+        fill_traces = int(os.environ.get("DIFFTEST_FILL_TRACES") or "0")
+    except ValueError:
+        raise SystemExit("DIFFTEST_FILL_TRACES must be an integer") from None
+    if fill_traces > 0:
+        raise SystemExit("fill tracing (DIFFTEST_FILL_TRACES > 0) requires --long")
 
 
 def reference_root() -> str:

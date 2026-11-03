@@ -49,8 +49,14 @@ second run waits for it, as two side by side would each take all the CPUs
 and finish no sooner together than one after the other. The kernel lets go
 of the lock when the run ends, however it ends. Before running, a run says what the
 plan estimates it to take and how many tests have no kept Unicorn
-results; one estimated at over `harness.LONG_RUN_MINUTES` (20) stops
-unless given `--long`. Unicorn's kept results take at most 16 GiB
+results. A run whose measured work alone is estimated at over
+`harness.LONG_RUN_MINUTES` (20) stops unless given `--long`. Estimates
+that exceed it only because of guesses warn and continue. Measurements
+must match the reference mode: a kept run's time cannot be inferred from
+its Unicorn time. Explicit instruction tracing (`DIFFTEST_TRACE`) or fill
+tracing (`--fill-traces N` or `DIFFTEST_FILL_TRACES=N`, with N above zero)
+always requires `--long`, checked before compilation. Unicorn's kept
+results take at most 16 GiB
 (`DIFFTEST_CACHE_GIB`), and the parts that failed runs left are
 swept from every set after a day.
 
@@ -575,8 +581,9 @@ check needs the game, from `CIV3_DIR` or `game_gog/`.
 Its common code is generated and compiled once with all CPUs, then forked
 workers share those objects and link only their own planted changes.
 Their executables, specs and image files stay in separate directories.
-Like the main tester, selfcheck accepts `--long` to permit rounds whose
-estimates exceed the 20-minute guard (fresh timing estimates are coarse).
+Like the main tester, selfcheck requires `--long` for explicit tracing or
+rounds whose measured work exceeds the 20-minute estimate. Cold guesses
+alone only warn.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,

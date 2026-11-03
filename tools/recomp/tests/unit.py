@@ -6,11 +6,14 @@ images (no game files, assembler or compiler needed).
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import re
 import struct
 import tempfile
 import unittest
+from unittest import mock
 
 from ..cfg import Program, RecompileError
 from ..emit import emit_module
@@ -1182,7 +1185,7 @@ class TesterOverrides(unittest.TestCase):
         for times, split in (({}, False), ({"make": 1e-6, "unicorn": 0.01}, True),
                              ({"make": 1.0, "unicorn": 0.01}, False)):
             b.load_timings = lambda: {timing_key(t): times}
-            specs, _ = b.plan([t], 48)
+            specs, _, _ = b.plan([t], 48)
             units = [unit for spec in specs for unit in spec]
             self.assertEqual(len(units) > 1, split)
             self.assertEqual([(a, z) for _, a, z in units],
@@ -1901,6 +1904,131 @@ class Cache(unittest.TestCase):
             cache.keep(kept, "k", out, "summary")
             self.assertEqual(cache.restore(kept, "k", back), "summary")
             self.assertEqual(os.listdir(back), ["f.cpp"])
+
+
+class RunCosts(unittest.TestCase):
+    def setUp(self):
+        from .harness import Build, Snippet, StateGen, Test
+        self.enterContext(mock.patch.dict(os.environ, {"DIFFTEST_FILL_TRACES": "0"}))
+        for name in ("DIFFTEST_TRACE", "DIFFTEST_REACHES"):
+            os.environ.pop(name, None)
+        self.stderr = io.StringIO()
+        self.enterContext(contextlib.redirect_stderr(self.stderr))
+        self.b = Build.__new__(Build)
+        self.b.jobs, self.b.fresh, self.b.long_ok = 1, True, False
+        self.b.reference_dir = self.enterContext(tempfile.TemporaryDirectory())
+        self.b.reference_keys = {0: "known", 1: "unknown"}
+        self.timings = {}
+        self.b.load_timings = lambda: self.timings
+        self.t = Test(Snippet(["ret"]), "self", "cost", "known", StateGen(),
+                      nstates=4000, big=True, limits=(1, 1), tid=0)
+
+    def check(self, tests=None):
+        tests = [self.t] if tests is None else tests
+        _, costs, measured = self.b.plan(tests, 48)
+        self.b.check_cost(tests, costs, measured)
+        return costs, measured
+
+    def test_guesses_only_warn(self):
+        costs, measured = self.check()
+        self.assertGreater(sum(costs), 20 * 60)
+        self.assertEqual(sum(measured), 0)
+        self.assertIn("includes guesses", self.stderr.getvalue())
+
+    def test_measured_long_work_requires_long(self):
+        from .harness import timing_key
+        self.timings[timing_key(self.t)] = {"make": 0.0, "unicorn": 1.0}
+        with self.assertRaisesRegex(SystemExit, "measured work"):
+            self.check()
+        self.b.long_ok = True
+        _, measured = self.check()
+        self.assertEqual(sum(measured), 4000)
+
+    def test_an_unknown_test_does_not_bypass_measured_work(self):
+        from dataclasses import replace
+        from .harness import timing_key
+        self.timings[timing_key(self.t)] = {"make": 0.0, "unicorn": 1.0}
+        unknown = replace(self.t, desc="unknown", tid=1)
+        with self.assertRaisesRegex(SystemExit, "measured work"):
+            self.check([self.t, unknown])
+
+    def test_measured_work_at_the_budget_can_run(self):
+        from .harness import timing_key
+        self.timings[timing_key(self.t)] = {"make": 0.0, "unicorn": 0.3}
+        self.check()
+
+    def test_measured_generation_alone_can_exceed_budget(self):
+        from .harness import timing_key
+        self.timings[timing_key(self.t)] = {"make": 1.0}
+        with self.assertRaisesRegex(SystemExit, "measured work"):
+            self.check()
+
+    def test_unknown_reference_time_does_not_inflate_measured_work(self):
+        from .harness import timing_key
+        self.timings[timing_key(self.t)] = {"make": 0.001}
+        _, measured = self.check()
+        self.assertLess(sum(measured), 20 * 60)
+        self.assertIn("includes guesses", self.stderr.getvalue())
+
+    def test_slow_unsplittable_test_still_requires_long(self):
+        from .harness import timing_key
+        self.b.jobs = 8
+        self.t.reserve = 1
+        self.timings[timing_key(self.t)] = {"make": 0.0, "unicorn": 1.0}
+        with self.assertRaisesRegex(SystemExit, "measured work"):
+            self.check()
+
+    def test_cached_runs_need_cached_reference_timings(self):
+        from .harness import timing_key
+        self.b.fresh = False
+        with open(os.path.join(self.b.reference_dir, "known.bin"), "wb"):
+            pass
+        times = self.timings[timing_key(self.t)] = {"make": 0.0, "unicorn": 1.0}
+        _, measured = self.check()
+        self.assertEqual(sum(measured), 0)
+        times["kept"] = 1.0
+        with self.assertRaisesRegex(SystemExit, "measured work"):
+            self.check()
+        times["kept"] = 0.0
+        costs, measured = self.check()
+        self.assertEqual(sum(costs), 0)
+        self.assertEqual(sum(measured), 0)
+
+    def test_reaches_runs_unicorn_despite_kept_references(self):
+        from .harness import timing_key
+        self.b.fresh = False
+        with open(os.path.join(self.b.reference_dir, "known.bin"), "wb"):
+            pass
+        self.timings[timing_key(self.t)] = {"make": 0.0, "unicorn": 1.0, "kept": 0.001}
+        os.environ["DIFFTEST_REACHES"] = "30000000"
+        with self.assertRaisesRegex(SystemExit, "measured work"):
+            self.check()
+
+    def test_explicit_tracing_requires_long(self):
+        from .harness import check_tracing
+        for env in ({"DIFFTEST_TRACE": "1"}, {"DIFFTEST_TRACE": "0"}, {"DIFFTEST_FILL_TRACES": "1"}):
+            with self.subTest(env=env), mock.patch.dict(os.environ, env):
+                with self.assertRaisesRegex(SystemExit, "requires --long"):
+                    check_tracing(False)
+                with self.assertRaisesRegex(SystemExit, "requires --long"):
+                    self.check()
+                check_tracing(True)
+        for n in ("", "0", "-1"):
+            with mock.patch.dict(os.environ, {"DIFFTEST_FILL_TRACES": n}):
+                check_tracing(False)
+
+    def test_tracing_cli_guard_runs_before_the_heavy_lock(self):
+        from . import __main__, heavy, selfcheck
+        with mock.patch.object(heavy, "acquire", side_effect=AssertionError("lock reached")):
+            for main in (__main__.main, selfcheck.main):
+                with self.subTest(main=main), mock.patch.dict(os.environ, {"DIFFTEST_FILL_TRACES": "1"}):
+                    with self.assertRaisesRegex(SystemExit, "requires --long"):
+                        main([])
+                    with self.assertRaisesRegex(AssertionError, "lock reached"):
+                        main(["--long"])
+            with mock.patch.dict(os.environ, {"DIFFTEST_FILL_TRACES": "1"}):
+                with self.assertRaisesRegex(AssertionError, "lock reached"):
+                    __main__.main(["--fill-traces", "0"])
 
 
 class RealValues(unittest.TestCase):

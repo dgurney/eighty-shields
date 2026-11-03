@@ -16,7 +16,7 @@ import sys
 import time
 
 from . import heavy
-from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_warnings, default_build_dir, link_variants
+from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_tracing, check_warnings, default_build_dir, link_variants
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
@@ -53,8 +53,7 @@ def main(argv=None) -> int:
                          "where they read the fill (default 0: tracing runs Unicorn twice with a hook on every "
                          "instruction, which can take a run from minutes to an hour; DIFFTEST_FILL_TRACES too)")
     ap.add_argument("--long", action="store_true",
-                    help="run even where the plan estimates the run to take longer than harness.LONG_RUN_MINUTES "
-                         "(Build.check_cost); else such a run stops before it starts")
+                    help="allow tracing or measured work estimated over 20 minutes; guesses alone only warn")
     ap.add_argument("--fresh", action="store_true",
                     help="run Unicorn for every state instead of taking its results from earlier runs")
     ap.add_argument("--coverage-floor", action="store_true",
@@ -76,16 +75,17 @@ def main(argv=None) -> int:
                          "(default: DIFFTEST_RANGES, else off)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
+    # Reject expensive tracing before waiting for the lock or compiling.
+    if args.fill_traces is not None:
+        os.environ["DIFFTEST_FILL_TRACES"] = str(args.fill_traces)
+    else:
+        os.environ.setdefault("DIFFTEST_FILL_TRACES", "0")
+    check_tracing(args.long)
     # Every run, filtered or not, takes the machine's lock for heavy work
     # (heavy.py) before it makes its tests: it uses every CPU from there on,
     # and a second run waits for it rather than sharing them.
     what = "recomp.tests" + (f" --filter {args.filter[:60]}" if args.filter else "") + f" in {ROOT}"
     lock = heavy.acquire(what)
-    # The drivers read it (driver.cpp); traces are off unless asked for.
-    if args.fill_traces is not None:
-        os.environ["DIFFTEST_FILL_TRACES"] = str(args.fill_traces)
-    else:
-        os.environ.setdefault("DIFFTEST_FILL_TRACES", "0")
     # The spec processes, which make the states, read it.
     os.environ["DIFFTEST_RANGES"] = args.ranges
     # The recorded known-difference counts hold for the default test set

@@ -73,7 +73,10 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
 - Headless: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`.
 - The tester (`tools/recomp/tests`): work with `--filter` runs of the tests your change
   touches. Run the whole suite once, at the end, and only when the change needs it; a
-  run estimated at over 20 minutes stops unless given `--long`. A change to `driver.cpp` discards every kept
+  run whose measured work is estimated at over 20 minutes, or that explicitly
+  enables instruction or fill tracing, stops unless given `--long`. Estimates
+  exceeding the limit only because of guesses warn and continue.
+  A change to `driver.cpp` discards every kept
   Unicorn result, so every state runs anew: land it on its own. Don't end a turn while a
   run you need is still going.
 - A new or changed overrides test must make states the game makes (the tester's README,
