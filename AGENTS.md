@@ -78,7 +78,7 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
   run you need is still going.
 - A new or changed overrides test must make states the game makes (the tester's README,
   "Reachable states"; #284): its groups pass a filtered run with `--coverage-floor
-  --ranges=report`, with no state that fails the fill check (on by default) beyond what
+  --ranges=report`, with no state that fails the fill check (part of every run) beyond what
   `fill.EXCEPTIONS` lists, no function under the coverage floor that `coverage.EXCEPTIONS`
   doesn't list with its reason, and no range finding of a kind (null, number or pointer
   where real games had another).
