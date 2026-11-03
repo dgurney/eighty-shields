@@ -571,6 +571,7 @@ class Build:
         # tests with OPT_IMAGE start from (gen_overrides.image_data): the
         # spec's R lines, from files written once per run.
         self.image: list[tuple[int, bytes]] = []
+        self.reference_inputs: dict[str, list[str]] = {}
 
     def log(self, msg: str):
         print(msg, file=sys.stderr, flush=True)
@@ -898,8 +899,10 @@ class Build:
             head = self.head(t)
             saved = os.path.join(self.reference_dir, self.reference_keys[t.tid])
             head[0] = f"T {t.tid:x} " + head[0][2:] + (f" {first:x}" if first else "")
-            head.append(f"U {self.reference_keys[t.tid]} {'-' if self.fresh else saved + '.bin'} "
-                        f"{saved}.{self.run_tag}.{t.tid:x}.{first:x}.part")
+            inputs = [] if self.fresh else self.reference_inputs.get(self.reference_keys[t.tid], [])
+            for path in inputs or ["-"]:
+                head.append(f"U {self.reference_keys[t.tid]} {path} "
+                            f"{saved}.{self.run_tag}.{t.tid:x}.{first:x}.part")
             # Only where the test's own lifted code is the original's: a
             # dedicated test of the hand-written side (gen_overrides.SIDES)
             # runs the hand-written functions themselves.
@@ -975,9 +978,9 @@ class Build:
         even when other parts of the run have no timings yet."""
         check_tracing(self.long_ok)
         kept = set() if self.fresh or any(name in os.environ for name in ("DIFFTEST_TRACE", "DIFFTEST_REACHES")) \
-            else set(os.listdir(self.reference_dir))
+            else set(reference_inputs(self.reference_dir))
         tests = [t for t in tests if not t.variant_of]
-        anew = sum(1 for t in tests if self.reference_keys[t.tid] + ".bin" not in kept)
+        anew = sum(1 for t in tests if self.reference_keys[t.tid] not in kept)
         minutes = max(sum(costs) / max(self.jobs, 1), max(costs, default=0)) / 60
         measured_minutes = max(sum(measured_costs) / max(self.jobs, 1), max(measured_costs, default=0)) / 60
         print(f"estimated {minutes:.0f} min on {self.jobs} CPUs; {anew} of {len(tests)} tests without "
@@ -998,7 +1001,7 @@ class Build:
         the specs, their estimated times and the portions measured before."""
         timings = self.load_timings()
         kept = set() if self.fresh or any(name in os.environ for name in ("DIFFTEST_TRACE", "DIFFTEST_REACHES")) \
-            else set(os.listdir(self.reference_dir))
+            else set(reference_inputs(self.reference_dir))
         make, run, measured_make = {}, {}, set()
         measured_run = {}
         tests = [t for t in tests if not t.variant_of]  # they run in theirs
@@ -1010,7 +1013,7 @@ class Build:
             # A test with limits of its own runs long by design.
             guess = 0.5 if t.limits else 2e-3 if t.big else 2e-4
             make[t.tid] = times.get("make", 0.0) * n
-            mode = "kept" if self.reference_keys[t.tid] + ".bin" in kept else "unicorn"
+            mode = "kept" if self.reference_keys[t.tid] in kept else "unicorn"
             run[t.tid] = times.get(mode, times.get("unicorn", guess)) * n
             measured_run[t.tid] = times.get(mode, 0.0) * n
         target = max((sum(make.values()) + sum(run.values())) / (4 * self.jobs), 0.25)
@@ -1095,6 +1098,8 @@ class Build:
                     with contextlib.suppress(FileNotFoundError):
                         if e.name.endswith((".part", ".tmp")) and time.time() - e.stat().st_mtime > 86400:
                             os.unlink(e.path)  # from a run that failed
+        prune_references(reference_root())
+        self.reference_inputs = reference_inputs(saved)
         specs, costs, measured_costs = self.plan(tests, nstates)
         self.check_cost(tests, costs, measured_costs)
         # The copies of an earlier run's specs (keep_specs), and the spec
@@ -1178,7 +1183,7 @@ class Build:
         # Each spec saved the references of its part of a test.
         parts = defaultdict(list)
         for f in os.listdir(saved):
-            if f.endswith(".part") and f.split(".")[1] == self.run_tag:
+            if f.endswith(".ready") and f.split(".")[1] == self.run_tag:
                 parts[f.split(".")[0]].append(os.path.join(saved, f))
         for key, paths in parts.items():
             path = os.path.join(saved, key + ".bin")
@@ -1189,6 +1194,11 @@ class Build:
             os.replace(f"{path}.{self.run_tag}.tmp", path)
             for p in paths:
                 os.unlink(p)
+            # A successful run compacts the sealed inputs it reused too.
+            # They stay available if the coordinator dies before publishing.
+            for p in self.reference_inputs.get(key, []):
+                if p.endswith(".ready"):
+                    os.unlink(p)
         # The tests' results are kept by their own code, so a change to the
         # code leaves most of them: those used last are kept, of every set
         # (a change to the driver makes a set anew), up to REFERENCE_BYTES.
@@ -1199,26 +1209,25 @@ class Build:
             except FileNotFoundError:
                 pass
         os.utime(saved)
-        top = os.path.dirname(saved)
-        kept = []
-        for d in os.scandir(top):
-            with contextlib.suppress(FileNotFoundError):
-                if d.is_dir():
-                    for e in os.scandir(d.path):
-                        if e.name.endswith(".bin"):
-                            with contextlib.suppress(FileNotFoundError):
-                                kept.append((e.stat().st_mtime, e.stat().st_size, e.path))
-        total = 0
-        for _, size, path in sorted(kept, reverse=True):
-            total += size
-            if total > REFERENCE_BYTES:
-                with contextlib.suppress(FileNotFoundError):
-                    os.unlink(path)
-        for d in os.scandir(top):
+        prune_references(reference_root())
+        for d in os.scandir(reference_root()):
             with contextlib.suppress(FileNotFoundError, OSError):
                 if d.is_dir() and d.path != saved and not any(os.scandir(d.path)):
                     os.rmdir(d.path)
         return merged
+
+    def seal_references(self, units: list[Unit], complete: bool):
+        """Publish only files the driver finished writing before it exited."""
+        paths = []
+        for t, first, _ in units:
+            path = os.path.join(self.reference_dir,
+                                f"{self.reference_keys[t.tid]}.{self.run_tag}.{t.tid:x}.{first:x}.part")
+            if os.path.exists(path):
+                paths.append(path)
+        # On an abnormal exit the last file may have been cut short. Every
+        # preceding file was closed and checked before the next was opened.
+        for path in paths if complete else paths[:-1]:
+            os.replace(path, path.removesuffix(".part") + ".ready")
 
     # The tests' times are kept with Unicorn's results, which they follow
     # (a kept result's state takes the lifted run's time), for every
@@ -1271,6 +1280,35 @@ def reference_root() -> str:
     checkout, as their keys cover all they depend on."""
     cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     return os.path.join(cache, "civ3-difftest", "reference")
+
+
+def reference_inputs(directory: str) -> dict[str, list[str]]:
+    """Compacted references and sealed shards left by interrupted runs."""
+    found = defaultdict(list)
+    for e in os.scandir(directory):
+        if e.name.endswith((".bin", ".ready")):
+            with contextlib.suppress(FileNotFoundError):
+                found[e.name.split(".")[0]].append((e.stat().st_mtime_ns, e.path))
+    return {key: [path for _, path in sorted(paths)] for key, paths in found.items()}
+
+
+def prune_references(root: str):
+    """Sealed shards count toward the same budget as compacted files."""
+    kept = []
+    for d in os.scandir(root):
+        with contextlib.suppress(FileNotFoundError):
+            if d.is_dir():
+                for e in os.scandir(d.path):
+                    if e.name.endswith((".bin", ".ready")):
+                        with contextlib.suppress(FileNotFoundError):
+                            st = e.stat()
+                            kept.append((st.st_mtime_ns, st.st_size, e.path))
+    total = 0
+    for _, size, path in sorted(kept, reverse=True):
+        total += size
+        if total > REFERENCE_BYTES:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(path)
 
 
 def host_libraries() -> list[str]:
@@ -1332,6 +1370,7 @@ def _run_spec(k: int) -> tuple[list[str], dict[int, float]]:
         code = p.wait()
         for r in readers:
             r.join()
+        b.seal_references(specs[k], complete=code == 0)
     lines = out["stdout"].decode(errors="replace").splitlines()
     if code != 0:
         # The test it failed in: the first without its results.

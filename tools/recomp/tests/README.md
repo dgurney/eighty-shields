@@ -57,8 +57,13 @@ its Unicorn time. Explicit instruction tracing (`DIFFTEST_TRACE`) or fill
 tracing (`--fill-traces N` or `DIFFTEST_FILL_TRACES=N`, with N above zero)
 always requires `--long`, checked before compilation. Unicorn's kept
 results take at most 16 GiB
-(`DIFFTEST_CACHE_GIB`), and the parts that failed runs left are
-swept from every set after a day.
+(`DIFFTEST_CACHE_GIB`), including sealed files from interrupted runs.
+Each finished driver workload seals its output before its worker returns,
+so a failed state generator or stopped coordinator does not discard that
+work: the next run reads those files alongside its existing cache. An abnormal
+driver exit can leave its last file incomplete; that file is excluded,
+and unsealed parts are swept from every set after a day. A successful run
+compacts the results it used into the usual cache files.
 
 The tests run in driver processes, `-j` of them at a time (default:
 `CIV3R_JOBS`, or one per CPU), each from a spec that a process of its own makes (making the
@@ -1371,6 +1376,14 @@ reports, and the named globals and imports it resolves, and
 the `overrides` suite's checks of the argument kinds, of the test-only
 list and of relocated places, and the states it makes) on small synthetic
 images; it needs no game files or toolchain.
+
+```sh
+.venv/bin/python -m recomp.tests.cache_test
+```
+
+checks that interrupted runs reuse completed reference results, including
+alongside an existing cache. It builds a small driver and runs Unicorn under
+the heavy-work lock; it needs the toolchain but no game files.
 
 ## Static checks
 

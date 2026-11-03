@@ -1897,6 +1897,49 @@ class Filter(unittest.TestCase):
 
 
 class Cache(unittest.TestCase):
+    def test_interrupted_reference_inputs(self):
+        from .harness import reference_inputs
+
+        with tempfile.TemporaryDirectory() as d:
+            for n, name in enumerate(("key.bin", "key.older.0.0.ready", "key.newer.0.4.ready",
+                                      "key.incomplete.0.8.part", "key.tmp")):
+                path = os.path.join(d, name)
+                with open(path, "wb") as f:
+                    f.write(b"cached")
+                os.utime(path, (n, n))
+            self.assertEqual(reference_inputs(d), {"key": [os.path.join(d, name) for name in
+                             ("key.bin", "key.older.0.0.ready", "key.newer.0.4.ready")]})
+
+    def test_driver_failure_does_not_seal_its_last_file(self):
+        from types import SimpleNamespace
+        from .harness import Build, reference_inputs
+
+        with tempfile.TemporaryDirectory() as d:
+            b = Build.__new__(Build)
+            b.reference_dir, b.reference_keys, b.run_tag = d, {0: "a", 1: "b"}, "run"
+            units = [(SimpleNamespace(tid=k), 0, 1) for k in range(2)]
+            for tid, key in b.reference_keys.items():
+                with open(os.path.join(d, f"{key}.run.{tid:x}.0.part"), "wb") as f:
+                    f.write(b"possibly incomplete")
+            b.seal_references(units, complete=False)
+            self.assertEqual(reference_inputs(d), {"a": [os.path.join(d, "a.run.0.0.ready")]})
+            self.assertTrue(os.path.exists(os.path.join(d, "b.run.1.0.part")))
+
+    def test_sealed_references_share_the_cache_budget(self):
+        from . import harness
+
+        with tempfile.TemporaryDirectory() as d:
+            folder = os.path.join(d, "set")
+            os.mkdir(folder)
+            for n, name in enumerate(("old.bin", "new.run.0.0.ready", "unfinished.part")):
+                path = os.path.join(folder, name)
+                with open(path, "wb") as f:
+                    f.write(b"1234")
+                os.utime(path, (n, n))
+            with mock.patch.object(harness, "REFERENCE_BYTES", 4):
+                harness.prune_references(d)
+            self.assertEqual(set(os.listdir(folder)), {"new.run.0.0.ready", "unfinished.part"})
+
     def test_kept_by_contents(self):
         from .. import cache
 
