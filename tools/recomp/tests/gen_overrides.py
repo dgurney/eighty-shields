@@ -262,7 +262,9 @@ order and register arguments as "<register>=<kind>":
   combination;
 - pointer, pointer-or-null: 0x20 random bytes (or as many as a parameter
   gives: pointer-or-null:0x800) with dwords of 0 and -1 now and then, or
-  for pointer-or-null 0 in some states;
+  for pointer-or-null 0 in some states; pointer:<n>:whole writes every
+  byte (the others leave the rest to the fill), for a record that a
+  writer copies into its file;
 - zeros:<n>: n bytes of zeros, an object of the image's uninitialised
   data, which the loader zeroes, as its static constructor gets it (the
   players' array, whose constructor keeps bits of a flags word);
@@ -4223,6 +4225,7 @@ class Kind:
     values: tuple[int, ...] = ()  # one-of:<value>,...
     strings: bool = False  # image:strings
     reads: bool = False  # count:reads, cch:reads
+    whole: bool = False  # pointer:<n>:whole
 
     def callbacks(self) -> set[str]:
         return {g for g, _ in self.guests} | (self.entry.callbacks() if self.entry else set())
@@ -4260,10 +4263,11 @@ def parse_kind(text: str) -> Kind:
             raise ValueError(text)
         return Kind(text, base, n=n)
     if base in ("pointer", "pointer-or-null", "zeros") and param:
-        n = int(param, 0)
-        if not 0 < n <= ARRAY_MAX:
+        size, _, option = param.partition(":")
+        n = int(size, 0)
+        if not 0 < n <= ARRAY_MAX or option not in ("", "whole") or (option and base == "zeros"):
             raise ValueError(text)
-        return Kind(text, base, n=n)
+        return Kind(text, base, n=n, whole=bool(option))
     if base == "onexit" and not param:
         return Kind(text, base, FUNCTIONS)
     if base == "count" and param == "reads":
@@ -4708,8 +4712,10 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         return a
     if k.base in ("pointer", "pointer-or-null"):
         # Random bytes, with dwords of 0 and -1 now and then, which the C
-        # runtime takes for none (a handle).
-        data = Sparse(k.n or BLOCK_SIZE)
+        # runtime takes for none (a handle); with `whole`, every one the
+        # state's, as a record of the game's that a writer copies into its
+        # file whole holds no byte that nothing set.
+        data = bytearray(rng.randbytes(k.n or BLOCK_SIZE)) if k.whole else Sparse(k.n or BLOCK_SIZE)
         for o in range(0, len(data) - 3, 4):
             r = rng.random()
             if r < 0.25:
@@ -4847,7 +4853,7 @@ REACHED_ARGS = {
 # map_grow_region's regions around a tile at the edge of a map that does not
 # wrap are the words an earlier call left (civ3/game/map_terrain.cpp).
 STALE_HEAP = {"compress_file", "scenario_read_buildings"}
-STALE_STACK, STALE_STACK_SIZE = {"scenario_read_civilizations", "map_grow_region"}, 0x4000
+STALE_STACK, STALE_STACK_SIZE = {"scenario_read_civilizations", "map_grow_region", "unit_ai_captive_home"}, 0x4000
 # Functions that add 1 to a tally of players[-1], before the players' array,
 # where a unit's or citizen's race is one no player plays (0x00539d60 gives
 # -1): the 32 dwords there, one per owner, are another global's, which the
@@ -5795,7 +5801,11 @@ SEQ_OP = 1 + SEQ_ARGS
 # _file of the stream it returned (TAG_FILE | k); an operation whose
 # argument is such a null stream is skipped, with -1 as its result.
 TAG_RESULT, TAG_FILE = 0xF5F5F500, 0xF6F6F600
-SEQ_HEAP = 0x4000
+# The heap of a sequence, and the fopens a sequence makes at most, whose
+# buffers, FILEs and handle blocks it holds (the stub's heap reuses no
+# block, and one that starts again at its start would overwrite the handles'
+# table under the streams still open, which the game's heap never does).
+SEQ_HEAP, SEQ_FOPENS = 0x4000, 3
 SEQ_IO = 0x2000  # the buffer that the reads and writes use
 SEQ_STATES = 384
 # The modes the call sequence's fopens mostly take.
@@ -5860,6 +5870,7 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
     st.write(io, files.text_bytes(rng, SEQ_IO + 0x400))
     weights = [SEQUENCE_WEIGHTS.get(f, 1) for f in names]
     opened: list[int] = []  # the operations that are fopen's
+    fopens = 0
     # Whether each stream (by its fopen's operation) last wrote or read
     # through its buffer: C wants an fflush or a seek between a write and a
     # read, and a seek between a read and a write (the game's files are
@@ -5870,6 +5881,9 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
     for i in range(n):
         f = names.index("fopen") if "fopen" in names and (i < 2 or not opened and rng.random() < 0.5) else \
             rng.choices(range(len(names)), weights)[0]
+        if names[f] == "fopen" and fopens >= SEQ_FOPENS:
+            f = rng.choices(range(len(names)), [0 if n == "fopen" else wt for n, wt in zip(names, weights)])[0]
+        fopens += names[f] == "fopen"
         vals = []
         for kind in SEQUENCE[names[f]]:
             k = parse_kind(kind)

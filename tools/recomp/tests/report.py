@@ -8,7 +8,7 @@ import re
 import struct
 from collections import Counter, defaultdict
 
-from . import coverage
+from . import coverage, fill
 from .harness import REG_NAMES, Snippet, Test
 from .known import KNOWN, Known, needs_host_x87
 
@@ -441,6 +441,16 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         for g in fill_lines.get(t.tid, []):
             fill_causes[t.group][g.split()[3]] += 1
     fill_groups = [(g, c) for g, c in sorted(by_fill_group.items()) if c[1]]
+    # The groups that fill.EXCEPTIONS lets have as many such states as it
+    # lists, and in a whole run its entries whose groups have fewer (stale).
+    # A filtered run lays the tester's code out otherwise (README.md,
+    # "Debugging a failure"), so its counts of a listed group can differ: it
+    # fails an unlisted group alone.
+    fill_failing = [(g, c) for g, c in fill_groups if g not in fill.EXCEPTIONS or
+                    (not args.filter and c[1] > fill.EXCEPTIONS[g][0])]
+    stale_fills = []
+    if fill_counts and not args.filter:
+        stale_fills = [g for g, (n, _) in fill.EXCEPTIONS.items() if by_fill_group.get(g, [0, 0])[1] < n]
 
     # In the default run, a known difference that shows up in more states
     # than recorded is a regression, and one that no longer shows up is a
@@ -537,8 +547,9 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if fill_counts:
         for g, c in fill_groups[:20]:
             causes = ", ".join(f"{k} {n}" for k, n in sorted(fill_causes[g].items()) if k not in ("copy", "masked"))
-            summary.append(f"{c[1]} states whose outcome depends on the bytes they do not write: [overrides] {g} "
-                           f"({causes}; see where below)")
+            listed = "" if (g, c) in fill_failing else f"listed (fill.EXCEPTIONS, {fill.EXCEPTIONS[g][0]}): "
+            summary.append(f"{listed}{c[1]} states whose outcome depends on the bytes they do not write: "
+                           f"[overrides] {g} ({causes}; see where below)")
         if len(fill_groups) > 20:
             summary.append(f"  ... {len(fill_groups) - 20} more")
         checked = sum(c[0] for c in by_fill_group.values())
@@ -548,6 +559,8 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
                        f"heap memory that the heap audit's masked readers keep (heap-reads.toml), or in a stack byte's copy that "
                        f"nothing reads (stack-reads.toml): "
                        f"{sum(c[3] for c in by_fill_group.values())}")
+        for g in stale_fills:
+            summary.append(f"fill.EXCEPTIONS lists {g} with {fill.EXCEPTIONS[g][0]} states, and it has fewer")
     coverage_detail = []
     under_floor: list[tuple] = []
     stale_exceptions: list[str] = []
@@ -699,5 +712,5 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if len(shown) > 40:
         print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
-    return 1 if groups_fail or groups_none or uncompared_groups or fill_groups or missing or miscounted or \
+    return 1 if groups_fail or groups_none or uncompared_groups or fill_failing or stale_fills or missing or miscounted or \
         unexpected_warnings or misjudged_uc or under_floor or stale_exceptions or ranges_failing else 0

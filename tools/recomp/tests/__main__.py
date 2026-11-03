@@ -74,10 +74,10 @@ def main(argv=None) -> int:
                     help="check the overrides suite's states against the values of real games (ranges.py): off, "
                          "report what is outside them, or fail the tests whose states have such values "
                          "(default: DIFFTEST_RANGES, else off)")
-    ap.add_argument("--fill-check", action="store_true",
+    ap.add_argument("--fill-check", action=argparse.BooleanOptionalAction, default=True,
                     help="run the overrides tests' originals again with another fill of the bytes their states do "
-                         "not write, and fail a state whose outcome depends on them (README.md, \"Reachable "
-                         "states\"; off by default until the generators pass it, #268)")
+                         "not write, and fail a state whose outcome depends on them, beyond what fill.EXCEPTIONS "
+                         "lists (README.md, \"Reachable states\"; on by default)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     # Every run, filtered or not, takes the machine's lock for heavy work

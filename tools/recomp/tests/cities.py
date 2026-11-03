@@ -139,7 +139,9 @@ def city_records(rng: random.Random, edge: int | None, size: int, timers: int, p
         version = 4 if rng.random() < 0.6 else rng.choice((0, 1, 2, 3, 5, -1))
         order = rng.choice(ORDERS)
         fail = rng.choice(FAILURES) if rng.random() < 0.2 else None
-        count = timers if rng.random() < 0.8 else rng.choice((0, timers + 1, rng.randrange(20)))
+        # As many timers as the city's vector holds, which the save wrote
+        # (the read writes its count's into the vector as it is).
+        count = timers
         capacity = 8 if rng.random() < 0.7 else rng.randrange(1, 11)
         buildings = rng.choice((0, 1, 83, rng.randrange(100)))
     w32(st, places["save_major"], major)

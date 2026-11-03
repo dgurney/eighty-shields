@@ -285,8 +285,11 @@ each test Unicorn runs the original on both fills with a trace, which gives wher
 read of the fill before (or the last write of the first differing byte and
 the read before it), and says where Unicorn's run on the second fill ends
 otherwise than the lifted one. The report sums the failing states by group,
-by what differs and by those places. `--fill-check` runs the check; it is
-off by default until the generators pass it (#268).
+by what differs and by those places. The check is on by default
+(`--no-fill-check` turns it off). The groups that `fill.EXCEPTIONS` lists, each with its
+cause, may have as many such states as it says: a whole run fails one with more and an
+entry whose group has fewer, so that the list only shrinks, and a filtered run, whose
+layout differs, fails the unlisted groups alone.
 
 Invariants that every state of the game keeps are checked as each state is
 made (`invariants.py`, at the end of `gen_overrides.make_args`), from the

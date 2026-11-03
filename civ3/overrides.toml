@@ -11596,19 +11596,19 @@ level = "native"
 
 [biq_era_write]
 address = 0x005e16a0
-args = ["ecx=pointer:0x10c", "write-stream"]
+args = ["ecx=pointer:0x10c:whole", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
 [biq_espionage_write]
 address = 0x005e1860
-args = ["ecx=pointer:0xec", "write-stream"]
+args = ["ecx=pointer:0xec:whole", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
 [biq_experience_write]
 address = 0x005e1a20
-args = ["ecx=pointer:0x2c", "write-stream"]
+args = ["ecx=pointer:0x2c:whole", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
@@ -11626,7 +11626,7 @@ level = "native"
 
 [biq_worker_job_write]
 address = 0x005e8800
-args = ["ecx=pointer:0x74", "write-stream"]
+args = ["ecx=pointer:0x74:whole", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
@@ -11703,7 +11703,7 @@ recompiled = true
 
 [world_characteristics_write]
 address = 0x005eb040
-args = ["ecx=pointer:0x34", "write-stream"]
+args = ["ecx=pointer:0x34:whole", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
