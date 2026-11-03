@@ -127,8 +127,12 @@ def explode(data: bytes) -> bytes:
         dist = (decode(distances) << low) + bits(low) + 1
         if dist > len(out):
             raise ValueError("a distance before the start")
-        for _ in range(length):
-            out.append(out[-dist])
+        start = len(out) - dist
+        if length <= dist:
+            out += out[start:start + length]
+        else:
+            # An overlapping backreference repeats its initial period.
+            out += (out[start:] * ((length + dist - 1) // dist))[:length]
 
 
 def load(path: str) -> bytes | None:
@@ -151,7 +155,7 @@ def records(a: bytes, b: bytes) -> list[tuple[int, str, int]]:
     out = []
     # The ranges of UNSET found so far, sorted, which do not overlap.
     unset: list[tuple[int, int]] = []
-    for m in re.finditer(rb"(?=[A-Z][A-Z0-9 ]{3})", a):
+    for m in re.finditer(rb"[A-Z](?=[A-Z0-9 ]{3})", a):
         p = m.start()
         tag = a[p:p + 4].decode()
         if tag in FOURCCS and a[p:p + 8] == b[p:p + 8]:

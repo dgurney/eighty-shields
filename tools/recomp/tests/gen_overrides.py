@@ -4564,6 +4564,7 @@ class Layout:
         self._indexed_used: list[tuple[int, int]] = []
         self._starts: list[int] = []
         self._ends: list[int] = []
+        self._disjoint = True
         # Placed one after another (first fit) rather than at random: the
         # stdio world's states fill most of the region.
         self.compact = compact
@@ -4576,6 +4577,20 @@ class Layout:
     def first_fit(self, base: int, end: int, size: int, align: int) -> int | None:
         self._refresh_index()
         lo = base + (FIXED_SLOTS_END if base == DATA else 0x100) | align
+        if self._disjoint:
+            if self._free(lo, lo + size):
+                return lo if lo + size <= end - 0x100 else None
+            k = bisect.bisect_left(self._starts, base)
+            stop = bisect.bisect_left(self._starts, end)
+            while k < stop:
+                lo = self._ends[k] + 4 + 3 & ~3 | align
+                n = bisect.bisect_left(self._starts, lo + size + 4)
+                if not n or self._ends[n - 1] + 4 <= lo:
+                    return lo if lo + size <= end - 0x100 else None
+                # Every intervening candidate still overlaps this blocker.
+                # Keep its last few bytes: alignment can round past it.
+                k = bisect.bisect_left(self._ends, self._ends[n - 1] - 7, k + 1, stop)
+            return None
         for a, b in sorted(u for u in self.used if base <= u[0] < end):
             if self._free(lo, lo + size):
                 break
@@ -4593,7 +4608,9 @@ class Layout:
             self._starts = [a for a, _ in spans]
             self._ends = []
             end = 0
-            for _, b in spans:
+            self._disjoint = True
+            for a, b in spans:
+                self._disjoint &= a >= end
                 end = max(end, b)
                 self._ends.append(end)
 
@@ -4626,7 +4643,15 @@ class Layout:
                 if lo is None:
                     raise NoRoom(f"no room in the data region for {size:#x} bytes: "
                                        + ", ".join(f"{a:#x}+{b - a:#x}" for a, b in sorted(self.used)))
-        self.used.append((lo, lo + size))
+        span = (lo, lo + size)
+        self.used.append(span)
+        if self._disjoint:
+            # place() just proved this span free. Keep the sorted index
+            # instead of sorting all earlier placements on the next call.
+            k = bisect.bisect_left(self._starts, lo)
+            self._starts.insert(k, lo)
+            self._ends.insert(k, lo + size)
+            self._indexed_used.append(span)
         return lo
 
 

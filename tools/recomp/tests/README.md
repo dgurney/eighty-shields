@@ -19,7 +19,7 @@ is inexact.
 ```sh
 cd tools
 uv sync --frozen --extra test                       # once; Unicorn provides libunicorn and its headers
-.venv/bin/python -m recomp.tests                     # all suites, about 2 minutes on 8 cores
+.venv/bin/python -m recomp.tests                     # all suites
 ```
 
 Needs `g++`, Nettle's headers (`nettle-devel` on Fedora, `nettle-dev` on
@@ -36,6 +36,11 @@ compiler's dependency files). Nothing the recompiler makes is cached between
 runs (the recompiler's function discovery runs once per run, about 3 s, and
 is shared by the forms, blocks and funcs suites), so a change to the
 recompiler is always tested.
+
+To measure cold performance, use `--fresh` and an empty `--build-dir`, with
+`CCACHE_DISABLE=1` if the compiler uses ccache. This rebuilds the test code
+and runs every reference under Unicorn; previous timings can still guide
+scheduling without skipping any work.
 
 Every run, filtered or not, takes the machine's lock for heavy work
 (`heavy.py`, which the game's test scripts take too, `tools/tests/heavy.sh`)
@@ -59,7 +64,9 @@ are planned so that the processes finish together: from the time each test
 took in earlier runs (`times.json`, kept with Unicorn's results, below), tests that take long have their
 states split over several specs and the others share specs, and the specs
 that take longest run first. Which spec a state runs in changes nothing in
-its outcome.
+its outcome. A test without generation timings stays whole: splitting it
+would regenerate its earlier states in every part before the run knows
+how expensive that is.
 
 Unicorn's run of a state depends only on the state, the test (its spec
 lines, with the addresses of its snippets), the test's own code, the
@@ -163,7 +170,10 @@ The fixed regions (data, relocated globals, scratch slots, stack, and the
 BIG region of the tests that have it) start every state filled from the
 state's seed, a page at a time as either side first touches it, with the
 words a fill of the whole region would put there. A page that neither side
-touched holds the same words on both and is not compared.
+touched holds the same words on both and is not compared. Full pages that
+the state's input overwrites need no fill, and contiguous input pages are
+made accessible together. Code is read-only on both sides: stores fault,
+so its unchanged bytes need no comparison after each state.
 
 Memory outside the fixed regions (and the code) is mapped on demand: the first access to such a page maps it on
 that side, filled from the state's seed and the page address, so wild
@@ -259,8 +269,9 @@ states count as compared.
 A state whose outcome depends on the bytes it does not write reads
 garbage, which no game gives the code, whether or not the original crashes
 on it. So each state that the test compared (the original's lifted code
-against Unicorn's run of the original) runs the lifted original twice more,
-with the state's fill and with another one (`driver.cpp`: `check_fill`),
+against Unicorn's run of the original) keeps that native run's initial and
+final memory and runs the lifted original once with another fill
+(`driver.cpp`: `check_fill`),
 and fails where the two runs end otherwise: in how they ended, the
 registers (as compared), the values the function left on the x87 stack and
 the x87 control and condition bits, or a byte of memory either run changed
@@ -561,6 +572,11 @@ read) while their recompiled
 originals pass, and the
 static checks below on small programs with known answers. The planted-bug
 check needs the game, from `CIV3_DIR` or `game_gog/`.
+Its common code is generated and compiled once with all CPUs, then forked
+workers share those objects and link only their own planted changes.
+Their executables, specs and image files stay in separate directories.
+Like the main tester, selfcheck accepts `--long` to permit rounds whose
+estimates exceed the 20-minute guard (fresh timing estimates are coarse).
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,

@@ -62,7 +62,8 @@
 # modified: the save and all of the game's writes live in a temporary overlay.
 # The sessions run at the same time, each in its own overlay, as many at once
 # as there are CPUs, under the machine's lock for heavy work
-# (tools/tests/heavy.sh).
+# (tools/tests/heavy.sh). Each worker hashes its session's saves before
+# taking another session; the final report stays in the sessions' order.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -155,10 +156,18 @@ play() {
 	skipped "${session_name[$1]}" && return
 	if [[ -z $watch ]]; then
 		limit_jobs
-		play_session "$1" &
+		play_report "$1" &
 	else
-		play_session "$1"
+		play_report "$1"
 	fi
+}
+
+play_report() {
+	play_session "$1"
+	# Hash saves while other sessions run, within the same job limit. Keep
+	# the output per session so its order does not depend on completion.
+	report "$1" >"$work/${session_name[$1]}.hashes"
+	printf '%s\n' "$failed" >"$work/${session_name[$1]}.status"
 }
 
 # Plays the session's script over its save, unless it has none, with an
@@ -276,7 +285,15 @@ for k in "${!session_name[@]}"; do
 done
 wait
 for k in "${!session_name[@]}"; do
-	report "$k"
+	name=${session_name[k]}
+	skipped "$name" && continue
+	if [[ ! -f $work/$name.status ]]; then
+		echo "golden.sh: $name: session did not finish reporting" >&2
+		failed=1
+		continue
+	fi
+	cat "$work/$name.hashes"
+	[[ $(<"$work/$name.status") == 0 ]] || failed=1
 done
 exit $failed
 exit

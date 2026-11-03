@@ -210,8 +210,11 @@ def decode(t: Tables, data: bytes) -> bytes | None:
             dist = (prefix(dists) << shift | get(shift)) + 1
             if dist > len(out):
                 return None
-            for _ in range(length):
-                out.append(out[-dist])
+            start = len(out) - dist
+            if length <= dist:
+                out += out[start:start + length]
+            else:
+                out += (out[start:] * ((length + dist - 1) // dist))[:length]
     except (EOFError, ValueError):
         return None
 

@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
+import gc
 import multiprocessing
 import os
 import random
@@ -111,6 +113,7 @@ def main(argv=None) -> int:
     ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_gog")),
                     help="Civ3 Complete install (contains Conquests/), whose overrides are checked")
     ap.add_argument("-j", "--jobs", type=int, default=heavy.jobs())
+    ap.add_argument("--long", action="store_true", help="allow rounds estimated to take over 20 minutes")
     args = ap.parse_args(argv)
     # The machine's lock for heavy work (heavy.py), for the whole check.
     heavy.acquire(f"recomp.tests.selfcheck in {ROOT}")
@@ -197,6 +200,7 @@ def main(argv=None) -> int:
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     game = args.game
     b = Build(ROOT, default_build_dir(ROOT, "difftest-selfcheck"), args.jobs)
+    b.long_ok = args.long
     code_bin = b.assemble(snippets)
     funcs = b.lift(code_bin, snippets)
     for t in tests:
@@ -219,6 +223,7 @@ def main(argv=None) -> int:
                   f"{b.cached_states} of {b.run_states} states from it, {b.rerun_states} of them run again, "
                   f"output {'the same' if out == fresh else 'different'}")
     bad += check_lift_warnings(b) + check_rebuild(b) + check_flag_passing(b) + check_assumptions(b)
+    bad += check_fills(b)
     bad += check_override_bugs(b, game)
     return 1 if bad else 0
 
@@ -226,6 +231,77 @@ def main(argv=None) -> int:
 def report(ok: bool, what: str, detail: object = "") -> int:
     print(f"{'ok  ' if ok else 'FAIL'} {what}" + (f": {detail}" if detail != "" else ""))
     return int(not ok)
+
+
+def check_fills(b: Build) -> int:
+    """Reusing the original run must still find fill-dependent outcomes,
+    including when a later variant overwrites them or a hashed page differs."""
+    path = os.path.join(b.dir, "fill-input.bin")
+    with open(path, "wb") as f:
+        f.write(bytes(range(256)) * 33)
+
+    def inputs(rng, st):
+        st.write(DATA + 3, rng.randbytes(0x2100))
+        st.write_zeros(DATA + 0x3003, 0x2100)
+        st.write_file(DATA + 0x6003, path)
+
+    def case(desc, code, **kw):
+        return Test(T.t_plain(code), "overrides", "fill-selfcheck", desc, StateGen([inputs]), nstates=4, **kw)
+
+    cases = [
+        (case("written inputs, full and partial pages", [f"mov eax, dword ptr [{DATA + 0x1000:#x}]",
+                                                      f"add eax, dword ptr [{DATA + 0x4000:#x}]",
+                                                      f"add eax, dword ptr [{DATA + 0x7000:#x}]"]), 0),
+        (case("unset register result", [f"mov eax, dword ptr [{DATA + 0xe000:#x}]"]), 4),
+        (case("computed unset memory", [f"mov eax, dword ptr [{DATA + 0xe000:#x}]", "add eax, 1",
+                                       f"mov dword ptr [{DATA + 0xf000:#x}], eax", "xor eax, eax"]), 4),
+        (case("copied padding", [f"mov eax, dword ptr [{DATA + 0xe000:#x}]",
+                                 f"mov dword ptr [{DATA + 0xf000:#x}], eax", "xor eax, eax"]), 0),
+        (case("masked register", [f"mov eax, dword ptr [{DATA + 0xe000:#x}]"], gpr_masks={harness.EAX: 0}), 0),
+        (case("dead frame", [f"mov eax, dword ptr [{DATA + 0xe000:#x}]", "mov dword ptr [esp-8], eax",
+                             "xor eax, eax"], dead=(harness.STACK, harness.ESP0)), 0),
+    ]
+    original = Snippet(["fill_original:", f"mov eax, dword ptr [{DATA + 0xe000:#x}]", "ret"], name="fill_original")
+    replacement = Snippet(["fill_replacement:", "mov eax, 7", "ret"], name="fill_replacement")
+    slot = harness.SLOT_CALL
+    first = case("first variant reads unset bytes", [f"mov dword ptr [{slot:#x}], offset fill_original",
+                                                    f"call dword ptr [{slot:#x}]"])
+    first.snip.deps = [original, replacement]
+    later = Test(first.snip, "self", "fill-selfcheck", "later variant replaces the result", first.gen,
+                 variant_of=first, redirect=((original, replacement),))
+    cases.append((first, 4))
+    dense = Snippet(["fill_dense:", "cld", f"mov edi, {DATA + 0x9000:#x}", "mov ecx, 0x800", "mov eax, 7",
+                     "rep stosd", "ret"], name="fill_dense")
+    changed = Snippet(["fill_changed:"] + dense.lines[1:-1] + [f"mov dword ptr [{DATA + 0xaffc:#x}], 8", "ret"],
+                      name="fill_changed")
+    hashed = case("dense page restored before a differing variant", [f"mov dword ptr [{slot:#x}], offset fill_dense",
+                                                                    f"call dword ptr [{slot:#x}]"],
+                  dead=(harness.STACK, harness.ESP0))
+    hashed.snip.deps = [dense, changed]
+    different = Test(hashed.snip, "self", "fill-selfcheck", "last word of hashed page differs", hashed.gen,
+                     variant_of=hashed, redirect=((dense, changed),))
+    cases.append((hashed, 0))
+    tests = link_variants([t for t, _ in cases] + [later, different])
+    for k, t in enumerate(tests):
+        t.tid = k
+    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
+    funcs = b.lift(b.assemble(snippets), snippets)
+    exe = b.compile(b.code, funcs)
+    bad = 0
+    with mock.patch.object(b, "fill_check", True):
+        for fresh in (True, False):
+            b.fresh = fresh
+            out = b.run(exe, tests, 4, 1)
+            counts = {int(v[1], 16): [int(x, 16) for x in v[2:]]
+                      for line in out if (v := line.split())[0] == "W"}
+            for t, failures in cases:
+                got = counts[t.tid]
+                bad += report(got[:2] == [4, failures], f"fill check, {t.desc}, fresh={fresh}", got)
+            _, _, _, res = parse(out)
+            bad += report(res[different.tid][1] == 4 and b.rerun_states == (4 if fresh else 0),
+                          f"a differing hashed page reruns Unicorn, fresh={fresh}",
+                          (res[different.tid], b.rerun_states))
+    return bad
 
 
 def check_lift_warnings(b: Build) -> int:
@@ -1063,10 +1139,9 @@ def check_override_bugs(b: Build, game: str) -> int:
     several bugs is built once for each, in rounds, and one apart from the
     planted functions it calls or that call it; the functions they call are
     civ3/'s. The rounds run a few at a time (OVERRIDE_WORKERS), the longest
-    first, each worker with a build of its own of every planted function's
-    tests (lifted and compiled once, kept for later self-checks), which a
-    round links its planted code into and runs its own groups' tests of
-    with its share of the run's CPUs."""
+    first. Their code is generated, lifted and compiled once, then each
+    worker links its own planted code ahead of that shared build and runs
+    its groups' tests with its share of the run's CPUs."""
     if not os.path.isdir(os.path.join(game, "Conquests")):
         return report(False, "overrides suite with planted bugs", f"no game install at {game} (--game)")
     # (name, what, code, whether it fails)
@@ -1101,19 +1176,29 @@ def check_override_bugs(b: Build, game: str) -> int:
 
     order = sorted(range(len(rounds)), key=lambda k: cost(rounds[k]), reverse=True)
     workers = max(1, min(len(rounds), OVERRIDE_WORKERS))
-    ctx = multiprocessing.get_context("spawn")
-    dirs = ctx.Queue()
+    prepare_override_build(game, names, b.jobs, b.long_ok)
+    # The state makers contain closures. Fork shares them and the lifted
+    # program without regenerating either in every worker. SimpleQueue
+    # starts no feeder thread before the fork.
+    ctx = multiprocessing.get_context("fork")
+    dirs = ctx.SimpleQueue()
     for w in range(workers):
         dirs.put(w)
     results: dict[int, list[tuple[bool, str, str]]] = {}
     # The workers share the run's CPUs: each runs its drivers a share of
     # them at a time.
-    with ProcessPoolExecutor(workers, mp_context=ctx, initializer=_override_worker,
-                             initargs=(dirs, max(1, b.jobs // workers), game, names)) as ex:
-        futures = [ex.submit(_override_round, k, rounds[k]) for k in order]
-        for f in futures:
-            k, out = f.result()
-            results[k] = out
+    gc.freeze()
+    try:
+        with ProcessPoolExecutor(workers, mp_context=ctx, initializer=_override_worker,
+                                 initargs=(dirs, max(1, b.jobs // workers))) as ex:
+            futures = [ex.submit(_override_round, k, rounds[k]) for k in order]
+            for f in futures:
+                k, out = f.result()
+                results[k] = out
+    finally:
+        gc.unfreeze()
+        _WORKER.clear()
+        dirs.close()
     return sum(report(ok, what, detail) for k in sorted(results) for ok, what, detail in results[k])
 
 
@@ -1144,12 +1229,12 @@ def group_of(name: str, heap: set[str]) -> str:
 _WORKER: dict = {}
 
 
-def _override_worker(dirs, jobs: int, game: str, names: list[str]):
-    """Sets up a worker of check_override_bugs: a build of its own (the
-    first free of the worker builds, which later self-checks find warm) and
-    the planted functions' tests."""
+def prepare_override_build(game: str, names: list[str], jobs: int, long_ok: bool = False):
+    """Builds the originals and unmodified hand-written code once for every
+    round, using all the run's CPUs."""
     from .gen_overrides import copy_entries, generate, image_data, resolve
-    b = Build(ROOT, default_build_dir(ROOT, f"difftest-selfcheck-{dirs.get()}"), jobs)
+    b = Build(ROOT, default_build_dir(ROOT, "difftest-selfcheck-overrides"), jobs)
+    b.long_ok = long_ok
     b.image = image_data(game)
     all_tests, hand_written, named, header, _ = generate(game, random.Random(1), names=names, data_dir=b.dir)
     # One build of every planted function's tests, which each round links
@@ -1161,8 +1246,25 @@ def _override_worker(dirs, jobs: int, game: str, names: list[str]):
     code_bin = b.assemble(snippets)
     funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
     names_header, names_source = copy_entries(header, snippets)
-    _WORKER.update(b=b, tests=tests, code_bin=code_bin, funcs=funcs, header=names_header, source=names_source,
-                   heap=heap_functions())
+    b.compile(code_bin, funcs, names_header=names_header, names_source=names_source)
+    _WORKER.update(b=b, tests=tests, heap=heap_functions())
+
+
+def _override_worker(dirs, jobs: int):
+    b = copy.copy(_WORKER["b"])
+    common = b.dir
+    b.dir = default_build_dir(ROOT, f"difftest-selfcheck-{dirs.get()}")
+    b.jobs = jobs
+    os.makedirs(b.dir, exist_ok=True)
+    # run() reads these in its own directory; every other common object is
+    # linked from the shared build. Specs, image files and executables stay
+    # private, so that a worker cannot truncate a file another is reading.
+    for name in ("code.bin", "driver.cpp.o"):
+        dest = os.path.join(b.dir, name)
+        if os.path.exists(dest):
+            os.unlink(dest)
+        os.link(os.path.join(common, name), dest)
+    _WORKER["b"] = b
 
 
 def _override_round(k: int, planted: list[tuple[str, str, str, bool]]) -> tuple[int, list]:
@@ -1183,8 +1285,9 @@ def _override_round(k: int, planted: list[tuple[str, str, str, bool]]) -> tuple[
         t.tid = j
         # The differences the originals show too are no bug.
         t.known = known.match(t.group, t.desc)
-    exe = b.compile(_WORKER["code_bin"], _WORKER["funcs"], planted=[src], names_header=_WORKER["header"],
-                    names_source=_WORKER["source"])
+    obj, _ = b.compile_object(src, b.planted_flags)
+    exe = os.path.join(b.dir, "difftest")
+    b.link(exe, [obj])
     res = parse(b.run(exe, tests, 4, 1))[3]
     out = []
     for name, bug, _, fails in planted:

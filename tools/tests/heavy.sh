@@ -16,5 +16,14 @@ if [[ ${CIV3R_HEAVY_PID:-} != "$$" ]]; then
 fi
 
 limit_jobs() {
-	while (($(jobs -rp | wc -l) >= civ3r_jobs)); do sleep 0.2; done
+	# Refill a slot as soon as its child ends. The caller collects failures;
+	# a failed child must not stop scheduling the remaining sessions.
+	while (($(jobs -rp | wc -l) >= civ3r_jobs)); do
+		if ((BASH_VERSINFO[0] > 4 || BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 3)); then
+			wait -n || true
+		else
+			# macOS's system Bash predates wait -n.
+			sleep 0.2
+		fi
+	done
 }

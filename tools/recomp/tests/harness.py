@@ -729,6 +729,7 @@ class Build:
                         os.path.join(self.root, "civ3", "include"), "-I",
                         os.path.join(self.root, "platform", "include")] + inc
             weak = hw_flags + ["-DCIV3_DEFINE=__attribute__((weak))"]
+            self.planted_flags = weak
             if names_source:
                 jobs.append((self.write_if_changed(os.path.join(self.dir, "civ3_entry_copies.cpp"), names_source),
                              hw_flags))
@@ -763,12 +764,19 @@ class Build:
             self.sh(["ar", "rcs", archive[0]] + objs[len(jobs):])
             objs = objs[:len(jobs)]
         exe = os.path.join(self.dir, "difftest")
-        self.sh([self.cxx, "-o", exe] + objs + archive + ["-Wl,--gc-sections", "-L", self.uc_lib,
-                                                          "-l:libunicorn.so.2", f"-Wl,-rpath,{self.uc_lib}",
-                                                          "-lnettle", "-lpthread", "-lm"])
+        self.link_objects = objs + archive
+        self.link(exe)
         with open(os.path.join(self.dir, "code.bin"), "wb") as f:
             f.write(code_bin)
         return exe
+
+    def link(self, exe: str, planted: list[str] = ()):
+        """Links against the common build, with a round's planted bugs
+        before its weak definitions. Workers can share the read-only
+        objects while keeping their sources and executables separate."""
+        self.sh([self.cxx, "-o", exe] + list(planted) + self.link_objects +
+                ["-Wl,--gc-sections", "-L", self.uc_lib, "-l:libunicorn.so.2", f"-Wl,-rpath,{self.uc_lib}",
+                 "-lnettle", "-lpthread", "-lm"])
 
     def compile_object(self, src: str, flags: list[str]) -> tuple[str, bool]:
         """Compiles `src` unless its object is newer than it and every header
@@ -986,10 +994,12 @@ class Build:
         the specs and their estimated times."""
         timings = self.load_timings()
         kept = set() if self.fresh else set(os.listdir(self.reference_dir))
-        make, run = {}, {}
+        make, run, measured_make = {}, {}, set()
         tests = [t for t in tests if not t.variant_of]  # they run in theirs
         for t in tests:
             times = timings.get(timing_key(t), {})
+            if "make" in times:
+                measured_make.add(t.tid)
             n = state_count(t, nstates)
             # A test with limits of its own runs long by design.
             guess = 0.5 if t.limits else 2e-3 if t.big else 2e-4
@@ -1007,7 +1017,10 @@ class Build:
                 # The reserve states run only while no state was compared,
                 # which a spec cannot know of the others. A part of a test
                 # makes the states before it too.
-                pieces = 1 if t.reserve else max(1, min(n, round(run[t.tid] / target)))
+                # With no generation timing, splitting can multiply an
+                # expensive prefix's work across every cold worker.
+                pieces = 1 if t.reserve or t.tid not in measured_make else max(
+                    1, min(n, round(run[t.tid] / target)))
                 if pieces > 1:
                     for k in range(pieces):
                         end = n * (k + 1) // pieces

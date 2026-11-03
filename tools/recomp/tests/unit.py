@@ -1137,6 +1137,84 @@ class DroppedLibraries(unittest.TestCase):
 class TesterOverrides(unittest.TestCase):
     """The overrides suite's checks of overrides.toml (tests/gen_overrides.py)."""
 
+    def test_layout_first_fit(self):
+        import random
+        from .gen_overrides import DATA, DATA_END, FIXED_SLOTS_END, Layout
+
+        def original(lay, base, end, size, align):
+            lo = base + (FIXED_SLOTS_END if base == DATA else 0x100) | align
+            for a, b in sorted(u for u in lay.used if base <= u[0] < end):
+                if lay.free(lo, lo + size):
+                    break
+                lo = b + 4 + 3 & ~3 | align
+            return lo if lay.free(lo, lo + size) and lo + size <= end - 0x100 else None
+
+        rng = random.Random(1)
+        for overlaps in (False, True):
+            for _ in range(80):
+                lay = Layout(rng)
+                at = DATA + FIXED_SLOTS_END
+                for _ in range(200):
+                    at += rng.randrange(0, 100)
+                    size = rng.randrange(0, 150 if overlaps else 8)
+                    lay.used.append((at, at + size))
+                    if not overlaps:
+                        at += size
+                rng.shuffle(lay.used)
+                lay._refresh_index()
+                self.assertEqual(lay._disjoint, not overlaps)
+                for align in range(4):
+                    for size in (0, 1, 4, 16, 100, 1000, 0x10000):
+                        for base in (DATA, DATA + 0x100):
+                            self.assertEqual(lay.first_fit(base, DATA_END, size, align),
+                                             original(lay, base, DATA_END, size, align))
+                # Index invalidation includes trimming speculative placements.
+                del lay.used[1:100]
+                self.assertEqual(lay.first_fit(DATA, DATA_END, 500, 3),
+                                 original(lay, DATA, DATA_END, 500, 3))
+
+    def test_cold_plan_does_not_rebuild_state_prefixes(self):
+        from .harness import Build, Snippet, StateGen, Test, timing_key
+        b = Build.__new__(Build)
+        b.jobs, b.fresh = 8, True
+        t = Test(Snippet(["ret"]), "self", "plan", "many states", StateGen(), nstates=4096, big=True, tid=0)
+        b.reference_keys = {0: "key"}
+        for times, split in (({}, False), ({"make": 1e-6, "unicorn": 0.01}, True),
+                             ({"make": 1.0, "unicorn": 0.01}, False)):
+            b.load_timings = lambda: {timing_key(t): times}
+            specs, _ = b.plan([t], 48)
+            units = [unit for spec in specs for unit in spec]
+            self.assertEqual(len(units) > 1, split)
+            self.assertEqual([(a, z) for _, a, z in units],
+                             [(4096 * k // len(units), 4096 * (k + 1) // len(units))
+                              for k in range(len(units))])
+
+    def test_layout_keeps_index_after_placement(self):
+        import random
+        from .gen_overrides import BIG, Layout
+
+        class Rebuilt(Layout):
+            def place(self, *args, **kw):
+                result = super().place(*args, **kw)
+                self._indexed_used = []
+                return result
+
+        for seed in range(8):
+            a = Layout(random.Random(seed), wide=True)
+            b = Rebuilt(random.Random(seed), wide=True)
+            picks = random.Random(seed)
+            for i in range(120):
+                if i % 20 == 0:
+                    span = (BIG + 0x100 + 16 * i, BIG + 0x108 + 16 * i)
+                    a.used.append(span)
+                    b.used.append(span)
+                size, align = picks.randrange(0, 800), picks.randrange(4)
+                self.assertEqual(a.place(size, align), b.place(size, align))
+                self.assertEqual(a.rng.getstate(), b.rng.getstate())
+                a._refresh_index()
+                b._refresh_index()
+                self.assertEqual((a._starts, a._ends), (b._starts, b._ends))
+
     def kinds(self, *args: str, sets: tuple[tuple[str, str], ...] = (), thread: tuple[tuple[int, str], ...] = ()):
         from .gen_overrides import parse_args
         return parse_args(Override("f", 1, args, "eax", False, sets, thread), "x.toml", {"g": 0x21000010})
