@@ -9,8 +9,8 @@ combined ones, whose edge cases combine:
   (world.INT_LIST) are null or hold a few ints in the data region, by
   LIST_EDGES each;
 - int-list: one such list on its own;
-- terrain: a terrain of random bytes whose resource bits are null or a
-  block of the bytes its count needs, its own or borrowed (TERRAIN_EDGES);
+- terrain: a terrain whose resource bits are its own block of the bytes
+  its count needs, or null for no resources (TERRAIN_EDGES);
 - unit-type-stream, terrain-stream, resource-stream: a stream on a file
   that holds a record, its length and its fields, with what follows it:
   each record of every length up to its fields' and beyond, cut at each
@@ -38,7 +38,7 @@ import random
 import struct
 
 from . import files as F
-from . import real_biq
+from . import ranges, real_biq
 from . import world
 from .harness import DATA, DATA_SIZE, FIXED_SLOTS_END, Sparse
 
@@ -63,10 +63,10 @@ def numeric(rng: random.Random, base: str) -> int:
 LIST_EDGES = [None, (0, 0), (2, 2), (3, 1), (5, 5), (8, 3)]
 # Unit types' lists: the three lists' states.
 UNIT_EDGES = [(None, None, None), ((0, 0), None, (3, 1)), ((2, 2), (5, 5), (8, 3)), ((8, 3), (0, 0), (2, 2))]
-# Terrains: the count of resources, whether it has bits and whether they
-# are borrowed.
-TERRAIN_EDGES = [(0, False, 0), (26, True, 0), (26, True, 1), (9, True, 0), (1, False, 1), (64, True, 0),
-                 ((-1) & M32, True, 0)]
+# Terrains: the count of resources and unknown_80 (0 after reading a
+# record without it). Readers allocate their bits; set_resource_count's
+# callers pass allocate = 1, so none leaves borrowed bits.
+TERRAIN_EDGES = [(0, 3), (26, 3), (9, 3), (1, 3), (64, 3), ((-1) & M32, 3), (26, 0)]
 # The versions the readers tell apart, (major, minor), and those next to
 # them: the readers compare major + minor * 0.01f with 12.03, 12.0 and
 # 12.02 (TERR), 3.09, 3.13, 11.10 and 11.12 (TERR), and 10.0, 2.11, 11.0,
@@ -273,8 +273,7 @@ def unit_type(rng: random.Random, lay, st, edge: int | None) -> Sparse:
 
 
 def terrain(rng: random.Random, lay, st, edge: int | None) -> Sparse:
-    count, has_bits, borrowed = TERRAIN_EDGES[edge] if edge is not None else \
-        (rng.choice(RESOURCE_COUNT_EDGES[:7]), rng.random() < 0.7, rng.random() < 0.2)
+    count, unknown = TERRAIN_EDGES[edge] if edge is not None else (rng.choice(RESOURCE_COUNT_EDGES[:7]), 3)
     t = world.TERRAIN
     data = Sparse(t.size)
     # A real scenario's record as its reader leaves it (real_biq), which
@@ -296,8 +295,8 @@ def terrain(rng: random.Random, lay, st, edge: int | None) -> Sparse:
             return data
     t.set(data, "resource_count", count)
     n = (count + 7 >> 3) if count < 0x80000000 else 0
-    t.set(data, "resource_bits", place(lay, st, rng.randbytes(n)) if has_bits else 0)
-    t.set(data, "resource_bits_borrowed", borrowed)
+    t.set(data, "resource_bits", place(lay, st, rng.randbytes(n)) if count else 0)
+    t.set(data, "resource_bits_borrowed", 0)
     # Its flags, which a record of an old format keeps but for the bits the
     # reader sets: those of a reading before, of the defined bits
     # (biq::Terrain::Flags).
@@ -307,6 +306,14 @@ def terrain(rng: random.Random, lay, st, edge: int | None) -> Sparse:
     # ends before them keeps: as a reading leaves them, 0 or 1.
     for name in ("allow_cities", "allow_colonies", "impassable", "impassable_by_wheeled"):
         t.set(data, name, rng.choice((0, 0, 1)))
+    t.set(data, "unknown_80", unknown)
+    if not unknown:
+        # terrain_read (0x005e9300) defaults this missing field to zero,
+        # recomputes the low flags and defaults disease_strength; the
+        # landmark fields keep what an earlier read left in the object.
+        t.set(data, "flags", (t.get(data, "flags") & ~0xF) | t.get(data, "impassable") |
+              t.get(data, "impassable_by_wheeled") << 1)
+        t.set(data, "disease_strength", 50)
     return data
 
 
@@ -450,7 +457,14 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict | None = N
 def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int | None, ctx: dict) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
     if base == "unit-type":
-        return place(lay, st, unit_type(rng, lay, st, edge))
+        data = unit_type(rng, lay, st, edge)
+        at = place(lay, st, data)
+        for offset in world.UNIT_TYPE_LISTS:
+            pointer = offset + world.INT_LIST.offset("first")
+            if data.unpack_from("<I", pointer)[0]:
+                ranges.reached(st, at + pointer,
+                               "unit_type_read reads each PRTO list with int_list_read, which allocates its items")
+        return at
     if base == "int-list":
         return place(lay, st, list_bytes(rng, lay, st, LIST_EDGES[edge] if edge is not None else
                                          random_list_state(rng)))
@@ -458,7 +472,12 @@ def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int |
         # Its resources' bits are allocated unchecked: the game would crash
         # where the allocation failed.
         ctx["allocations-hold"] = True
-        return place(lay, st, terrain(rng, lay, st, edge))
+        data = terrain(rng, lay, st, edge)
+        at = place(lay, st, data)
+        if world.TERRAIN.get(data, "unknown_80") == 0:
+            ranges.reached(st, at + world.TERRAIN.offset("unknown_80"),
+                           "terrain_read defaults unknown_80 to 0 when the record ends before it")
+        return at
     if base == "rules-scenario":
         return scenario(rng, lay, st, edge, ctx)
     if base == "int-list-stream":

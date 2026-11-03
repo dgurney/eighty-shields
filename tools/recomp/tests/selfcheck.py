@@ -457,14 +457,14 @@ civ3::Tile tile(rc::Cpu& c, civ3::Map map, int32_t index) {{
 CIV3_NATIVE(thiscall, planted_map_tile::tile, map_tile);
 CIV3_ADAPTER(map_tile, planted_map_tile::tile);"""
 
-# tile_at, with its half of x and the mask of its index planted.
+# tile_at, with its row stride and half of x planted.
 TILE_AT = """#include "civ3/game/map.h"
 namespace planted_tile_at {{
 civ3::Tile tile_at(rc::Cpu& c, int32_t x_, int32_t y_) {{
 	const auto x = static_cast<uint32_t>(x_), y = static_cast<uint32_t>(y_);
 	const civ3::Map map = civ3::the_map(c);
-	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
-	const uint32_t index = (half_width * y + ({x})) & {mask};
+	const uint32_t half_width = static_cast<uint32_t>({width});
+	const uint32_t index = (half_width * y + ({x})) & 0xFFFF;
 	return civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
 }}
 }}
@@ -690,15 +690,20 @@ CIV3_ADAPTER(random_step, planted_random_step::step);"""),
     ("_ftol", "leaves ST(0) on the stack", FTOL.format(convert="rc::fist_trunc<int64_t>(c, FST(0))", pop="")),
     ("map_tile", "reads the tile count as a dword", MAP_TILE.format(sign=" || index < 0",
                                                                     count="rc::rd32(c.mem, map.addr + 0x40)")),
-    ("map_tile", "takes a negative index", MAP_TILE.format(sign="", count="map.tile_count()")),
-    ("tile_at", "halves x before taking its low word", TILE_AT.format(x="x >> 1 & 0xFFFF", mask="0xFFFF")),
-    ("tile_at", "keeps the index's high word", TILE_AT.format(x="(x & 0xFFFF) >> 1", mask="0xFFFFFFFF")),
-    ("map_wrap_x", "wraps modulo the width", """#include "civ3/game/map.h"
+    # The reachable indices are nonnegative and below 65522 (limits.toml),
+    # so dropping their sign check or high-word mask changes nothing.
+    ("map_tile", "rejects tile zero", MAP_TILE.format(sign=" || index <= 0", count="map.tile_count()")),
+    ("tile_at", "does not halve x", TILE_AT.format(width="map.width() >> 1", x="x & 0xFFFF")),
+    ("tile_at", "uses the full width as its row stride", TILE_AT.format(
+        width="map.width()", x="(x & 0xFFFF) >> 1")),
+    # Neighbours cross an edge by a few tiles, never by a whole map's width
+    # again: modulo agrees there, but missing x == width does not.
+    ("map_wrap_x", "does not wrap the far edge", """#include "civ3/game/map.h"
 namespace planted_map_wrap_x {
 int32_t wrap_x(rc::Cpu&, civ3::Map map, int32_t x) {
 	const int32_t w = map.width();
 	if (!(map.wrap_flags() & 1)) return x;
-	return x < 0 ? w + x : x % w;
+	return x < 0 ? w + x : x > w ? x - w : x;
 }
 }
 CIV3_NATIVE(thiscall, planted_map_wrap_x::wrap_x, map_wrap_x);
@@ -741,8 +746,11 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         ("\tio.reserved() = 0;\n", "", 1))),
     ("dataio_set_block", "compares begin and last unsigned", planted_dataio(
         ("static_cast<int32_t>(begin) > static_cast<int32_t>(last)", "begin > last", 1))),
-    ("dataio_serialize", "tests the whole flag", planted_dataio(
-        ("const bool write = static_cast<uint8_t>(A(0)) != 0;", "const bool write = A(0) != 0;", 1))),
+    # Save and load pass a bool, 1 and 0 (docs/re/saves.md), so testing its
+    # whole dword instead of its low byte cannot distinguish their paths.
+    ("dataio_serialize", "swaps reading and writing", planted_dataio(
+        ("const bool write = static_cast<uint8_t>(A(0)) != 0;",
+         "const bool write = static_cast<uint8_t>(A(0)) == 0;", 1))),
     ("dataio_write", "writes the size with the header", planted_dataio(
         ("rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()));",
          "rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()) + DataIO::header);", 1))),
@@ -1019,8 +1027,11 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "world_size.cpp"), ("r.tech_rate(), r.unknown_0c(), r.name()", "r.tech_rate(), r.name()", 1))),
     ("biq_government_write", "writes the relations without their array's test", planted_source(
         os.path.join("game", "biq", "government.cpp"), ("n && g.relations())", "n)", 1))),
-    ("unit_type_write", "writes the lists' ints whatever the length", planted_source(
-        os.path.join("game", "biq", "unit_type.cpp"), ("if (w.written() < 4) continue;", "", 1))),
+    # The writer's streams take every byte, so its length is already at
+    # least four when a list starts. Skipping an item changes a real list.
+    ("unit_type_write", "skips the first int of each list", planted_source(
+        os.path.join("game", "biq", "unit_type.cpp"),
+        ("for (int32_t i = 0; i < l.count(); ++i) {", "for (int32_t i = 1; i < l.count(); ++i) {", 1))),
     ("terrain_write", "leaves unknown_80 as it was", planted_source(
         os.path.join("game", "biq", "terrain.cpp"), ("\tt.unknown_80() = 3;\n\tw.fields(", "\tw.fields(", 1))),
     ("world_characteristics_write", "leaves out the world size", planted_source(
@@ -1120,6 +1131,11 @@ PLANTED_OVERRIDES += [
          "Popup(c, popup).choices().addr + 8, {globals::temp_str, u32(j)})", 1))),
 ]
 HARMLESS_OVERRIDES += [
+    # On-map x has no high word, so halving it before truncating agrees.
+    # This must pass even in a run that plants a bug in map_tile, which
+    # tile_at calls through civ3::map::tile rather than civ3_map_tile.
+    ("tile_at", "halves on-map x before taking its low word", TILE_AT.format(
+        width="map.width() >> 1", x="x >> 1 & 0xFFFF")),
     # What the original's run never wrote below the stack is what earlier
     # code left there, which no read that matters reads: a call made lower
     # passes.
@@ -1131,6 +1147,18 @@ HARMLESS_OVERRIDES += [
     ("fighter_fight", "starts the attack's animation as not started", planted_source(
         os.path.join("game", "fight.cpp"), ("bool started = began;", "bool started = false;", 1))),
 ]
+
+
+def native_names() -> dict[str, str]:
+    """The C++ spellings of native functions, for calls in planted code."""
+    names = {}
+    for folder, _, files in os.walk(os.path.join(ROOT, "civ3", "include")):
+        for name in sorted(files):
+            if name.endswith(".h"):
+                with open(os.path.join(folder, name)) as f:
+                    for cpp, guest in re.findall(r"CIV3_NATIVE\(\w+,\s*([\w:]+),\s*(\w+)\)", f.read()):
+                        names[guest] = cpp
+    return names
 
 
 def check_override_bugs(b: Build, game: str) -> int:
@@ -1149,6 +1177,7 @@ def check_override_bugs(b: Build, game: str) -> int:
     planted_bugs = [(*p, True) for p in PLANTED_OVERRIDES] + [(*p, False) for p in HARMLESS_OVERRIDES]
 
     rounds: list[list[tuple[str, str, str, bool]]] = []
+    native = native_names()
 
     def apart(a: tuple[str, str, str, bool], b: tuple[str, str, str, bool]) -> bool:
         # Neither calls the other, whose bug would show in its test too, nor
@@ -1156,8 +1185,10 @@ def check_override_bugs(b: Build, game: str) -> int:
         # CIV3_*(name, nargs)); nor are both whole files, whose own names may
         # be the same.
         whole = ("namespace {" in a[2]) + ("namespace {" in b[2])
-        return a[0] != b[0] and whole < 2 and not any(f"{p}{x[0]}{q}" in y[2] for x, y in ((a, b), (b, a))
-                                        for p, q in (("civ3_", ""), ("(", ")"), ("(", ",")))
+        return a[0] != b[0] and whole < 2 and not any(
+            (x[0] in native and native[x[0]] in y[2]) or
+            any(f"{p}{x[0]}{q}" in y[2] for p, q in (("civ3_", ""), ("(", ")"), ("(", ",")))
+            for x, y in ((a, b), (b, a)))
 
     for planted in planted_bugs:
         r = next((r for r in rounds if all(apart(planted, p) for p in r)), None)

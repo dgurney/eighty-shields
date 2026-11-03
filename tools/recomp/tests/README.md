@@ -526,15 +526,15 @@ call's return address pushed as the call's own address, a random step that
 takes the bits from the state before it, a float-to-integer conversion
 that rounds to nearest or leaves ST(0) on the stack, random numbers multiplied
 whatever the precision control or of the limit's high word too, a tile
-lookup that reads the tile count as a dword or takes a negative index, a
-tile index of x halved before its low word is taken or with its high word
-kept, a coordinate wrapped modulo the size or by the other axis's flag, a
+lookup that reads the tile count as a dword or rejects tile zero, a
+tile index with x not halved or the full width as its row stride, a
+coordinate left unwrapped at the far edge or wrapped by the other axis's flag, a
 coordinate on the far edge taken as in bounds, an arena that compares sizes
 unsigned, grows when fixed or shows the size asked for as its free bytes,
 an `operator new` that clears `object_arena` when `malloc` fails or shows
 its message with the caption for the text, a DataIO constructor that leaves
 its reserved field, a `set_block` that compares unsigned, a `serialize` that
-tests the whole flag, a record written with the header in its size, read
+swaps reading and writing, a record written with the header in its size, read
 with only the FOURCCs' low bytes compared, a byte past the block from a
 longer record, the bytes it copied returned, or copied as `memmove` does
 over an overlapping block, an error message that takes the code without
@@ -581,6 +581,13 @@ check needs the game, from `CIV3_DIR` or `game_gog/`.
 Its common code is generated and compiled once with all CPUs, then forked
 workers share those objects and link only their own planted changes.
 Their executables, specs and image files stay in separate directories.
+Rounds keep native C++ callers apart from the functions they call too:
+the harmless change that halves on-map x before truncating it must pass
+without inheriting a planted bug in its tile lookup. The terrain writer's
+states include the reader's default of zero for a missing `unknown_80`,
+which the writer must replace with 3.
+Its PRTO writer mutation skips the first item of each list; omitting the
+length check changes nothing on the writer's streams, which take every byte.
 Like the main tester, selfcheck requires `--long` for explicit tracing or
 rounds whose measured work exceeds the 20-minute estimate. Cold guesses
 alone only warn.

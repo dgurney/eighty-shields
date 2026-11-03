@@ -9721,7 +9721,9 @@ level = "readable"
 
 [terrain_set_resource_count]
 address = 0x005e8db0
-args = ["ecx=terrain", "resource-count", "bool"]
+# Every caller allocates: the destructor (0x00403690), the info form's
+# cleanup (0x004d2d50) and the resource site check (0x005f33f4).
+args = ["ecx=terrain", "resource-count", "only-of:1"]
 level = "readable"
 
 [terrain_share_resource_count]
