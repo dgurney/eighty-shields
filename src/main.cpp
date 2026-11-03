@@ -218,6 +218,12 @@ int run(int argc, char** argv) {
 	                                       : ((in_bundle ? *overlay : self_dir()) / "civ3remaster.ini").string());
 	hle::autotest::init();
 	SDL_SetAppMetadata("Civilization III Remaster", "0.1", "dev.gurney.civ3remaster");
+	// Touch screens come as themselves, and a pen as touches, without the mouse
+	// SDL would make of either, so that the HLE's gestures can tell a right
+	// click from a left one before the game sees a button (platform/touch.h).
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+	SDL_SetHint(SDL_HINT_PEN_MOUSE_EVENTS, "0");
+	SDL_SetHint(SDL_HINT_PEN_TOUCH_EVENTS, "1");
 	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
 		std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
 		return 1;

@@ -15,6 +15,7 @@
 #include "hle/autotest.h"
 #include "hle/clock.h"
 #include "platform/cp1252.h"
+#include "platform/touch.h"
 #include "hle/display.h"
 #include "hle/gdi.h"
 #include "hle/hle.h"
@@ -30,6 +31,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <vector>
 
 namespace hle::user {
 
@@ -107,6 +109,10 @@ std::deque<std::pair<uint32_t, uint32_t>> g_sent; // message, wParam
 // Input state
 uint8_t g_keys[256] = {};       // as seen by GetKeyState (updated on retrieval)
 uint8_t g_async_keys[256] = {}; // physical: 0x80 while held
+// The inputs that hold each mouse button down (by its VK, 1 to 4), as both a
+// mouse and a touch screen may: the button is down while either holds it.
+enum : uint8_t { kFromMouse = 1, kFromTouch = 2 };
+uint8_t g_button_holders[5] = {};
 int32_t g_mouse_x = 0, g_mouse_y = 0; // screen coordinates
 uint32_t g_last_click_time = 0, g_last_click_msg = 0;
 int32_t g_last_click_x = 0, g_last_click_y = 0;
@@ -413,7 +419,7 @@ void on_key(const SDL_KeyboardEvent& e) {
 	enqueue_input(m);
 }
 
-void on_button(const SDL_MouseButtonEvent& e) {
+void on_button(const SDL_MouseButtonEvent& e, uint8_t from = kFromMouse) {
 	int32_t sx, sy;
 	display::window_to_screen(e.x, e.y, &sx, &sy);
 	g_mouse_x = sx;
@@ -425,6 +431,9 @@ void on_button(const SDL_MouseButtonEvent& e) {
 	case SDL_BUTTON_MIDDLE: vk = 4; down_msg = WM_MBUTTONDOWN; up_msg = WM_MBUTTONUP; dbl_msg = WM_MBUTTONDBLCLK; break;
 	default: return;
 	}
+	const uint8_t held = g_button_holders[vk];
+	g_button_holders[vk] = e.down ? held | from : held & ~from;
+	if ((held != 0) == (g_button_holders[vk] != 0)) return; // the other input holds it too
 	g_async_keys[vk] = e.down ? 0x80 : 0;
 	auto w = win(g_main);
 	if (!w) return;
@@ -472,12 +481,48 @@ void on_wheel(const SDL_MouseWheelEvent& e) {
 	enqueue_input(m);
 }
 
+// Touch and pen input, as the mouse platform/touch.h makes of it.
+void touch_mouse(const std::vector<SDL_Event>& evs) {
+	for (const SDL_Event& e : evs) {
+		if (e.type == SDL_EVENT_MOUSE_MOTION) on_motion(e.motion);
+		else on_button(e.button, kFromTouch);
+	}
+}
+
+// When a touch event happened, on hle::clock: a stall in the game's pumping
+// must not make a quick tap a long press, nor a long press a tap. In
+// deterministic mode the virtual clock's now, so that host timing stays out of
+// the session (scripted touches are handled as they are pushed).
+uint64_t touch_event_us(const SDL_Event& ev) {
+	const uint64_t now = clock::now_us();
+	if (clock::deterministic() || !ev.common.timestamp) return now;
+	const uint64_t host = SDL_GetTicksNS();
+	const uint64_t age = host > ev.common.timestamp ? (host - ev.common.timestamp) / 1000 : 0;
+	return now > age ? now - age : 0;
+}
+
+void touch_tick() {
+	if (platform::touch::deadline_us() == UINT64_MAX) return;
+	// A touch event SDL left for its next poll cycle may have come before the
+	// deadline (a lift that makes this a tap): it decides at its own time first.
+	if (SDL_HasEvents(SDL_EVENT_FINGER_DOWN, SDL_EVENT_FINGER_CANCELED)) return;
+	std::vector<SDL_Event> out;
+	platform::touch::tick(clock::now_us(), out);
+	touch_mouse(out);
+}
+
 void on_focus(bool gained) {
 	// Every gain: on Wayland the lock keys' state only arrives once focused.
 	if (gained) sync_lock_keys();
 	if (gained == g_focus) return;
 	g_focus = gained;
-	if (!gained) std::memset(g_async_keys, 0, sizeof g_async_keys); // keys released elsewhere never come up here
+	if (!gained) {
+		std::vector<SDL_Event> out;
+		platform::touch::cancel(out); // its buttons come up as the game knows them, then all are forgotten
+		touch_mouse(out);
+		std::memset(g_async_keys, 0, sizeof g_async_keys); // keys released elsewhere never come up here
+		std::memset(g_button_holders, 0, sizeof g_button_holders);
+	}
 	g_sent.emplace_back(WM_ACTIVATEAPP, gained ? 1 : 0);
 	g_sent.emplace_back(WM_ACTIVATE, gained ? 1 : 0);
 }
@@ -508,6 +553,10 @@ bool host_input(const SDL_Event& ev) {
 	case SDL_EVENT_MOUSE_WHEEL:
 	case SDL_EVENT_WINDOW_FOCUS_GAINED:
 	case SDL_EVENT_WINDOW_FOCUS_LOST: return true;
+	case SDL_EVENT_FINGER_DOWN:
+	case SDL_EVENT_FINGER_MOTION:
+	case SDL_EVENT_FINGER_UP:
+	case SDL_EVENT_FINGER_CANCELED: return ev.tfinger.touchID != autotest::kScriptDevice;
 	default: return false;
 	}
 }
@@ -541,7 +590,13 @@ void handle_event(const SDL_Event& ev) {
 	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 		RC_INFO("window closed; exiting");
 		rc::process_exit(0);
-	default: break;
+	default:
+		if (platform::touch::is_input(ev)) {
+			std::vector<SDL_Event> out;
+			platform::touch::handle(ev, touch_event_us(ev), out);
+			touch_mouse(out);
+		}
+		break;
 	}
 }
 
@@ -554,6 +609,7 @@ void pump_host_events() {
 	autotest::tick();
 	SDL_Event ev;
 	while (SDL_PollEvent(&ev)) handle_event(ev);
+	touch_tick();
 }
 
 // --------------------------------------------------------------- queues
@@ -633,7 +689,7 @@ void wait_for_input(const rc::Cpu& c, uint32_t tid) {
 		uint64_t next = now + 16000;
 		const uint64_t user_due = next_timer_due(tid);
 		if (user_due != UINT64_MAX) next = std::min(next, user_due * 1000);
-		next = std::min({next, timers::next_due_us(), autotest::next_due_us()});
+		next = std::min({next, timers::next_due_us(), autotest::next_due_us(), platform::touch::deadline_us()});
 		clock::advance_us(next > now ? next - now : 1000);
 		pump_host_events();
 		display::present();
@@ -642,11 +698,18 @@ void wait_for_input(const rc::Cpu& c, uint32_t tid) {
 	}
 	display::present();
 	const uint64_t t = ticks_ms(), due = next_timer_due(tid);
-	const int32_t wait = due <= t ? 0 : static_cast<int32_t>(std::min<uint64_t>(due - t, 16));
+	int32_t wait = due <= t ? 0 : static_cast<int32_t>(std::min<uint64_t>(due - t, 16));
+	// A long press comes due with the finger still, so with no event to wake for.
+	if (const uint64_t touch_due = platform::touch::deadline_us(); touch_due != UINT64_MAX) {
+		const uint64_t now = clock::now_us();
+		wait = std::min<int32_t>(wait, touch_due <= now ? 0 : static_cast<int32_t>((touch_due - now + 999) / 1000));
+	}
 	SDL_Event ev;
 	if (SDL_WaitEventTimeout(&ev, wait)) {
 		handle_event(ev);
 		pump_host_events();
+	} else {
+		touch_tick();
 	}
 	display::present();
 	autotest::wait_end();

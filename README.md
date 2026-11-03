@@ -130,7 +130,10 @@ one if missing, which needs Xcode signed in and the iPad registered.
 copies the full 1.8 GB app.
 
 The game runs in landscape fullscreen at the screen's size in points (scaled to fit
-below 1024×768). A tap is a left click; keyboards, mice and trackpads work as on a
+below 1024×768). A tap is a left click, dragging a left drag (a unit's go-to), and
+holding still for half a second a right click. The Apple Pencil works the same
+way; while it touches the screen, fingers are ignored, so a resting hand doesn't
+click. Keyboards, mice and trackpads work as on a
 computer (two-finger click = right click). The key left of 1 opens the debug overlay.
 
 ## Settings

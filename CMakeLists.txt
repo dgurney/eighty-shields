@@ -12,6 +12,7 @@ project(civ3remaster LANGUAGES C CXX)
 # tools/bundle-ios.sh makes the iPad app out of a plain executable.
 if(IOS)
 	set(CMAKE_MACOSX_BUNDLE OFF)
+	enable_language(OBJCXX) # platform/src/haptic_ios.mm
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -177,7 +178,14 @@ target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS})
 
 # The platform under the HLE and the hand-written code: the file system on
 # the host's files and the INI files on it (platform/include/platform/).
-add_library(platform STATIC platform/src/cp1252.cpp platform/src/dialog.cpp platform/src/file.cpp platform/src/ini.cpp platform/src/vfs.cpp)
+add_library(platform STATIC platform/src/cp1252.cpp platform/src/dialog.cpp platform/src/file.cpp platform/src/gesture.cpp
+	platform/src/ini.cpp platform/src/touch.cpp platform/src/vfs.cpp)
+# The long press's haptic tap.
+if(IOS)
+	target_sources(platform PRIVATE platform/src/haptic_ios.mm)
+	set_source_files_properties(platform/src/haptic_ios.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+	target_link_libraries(platform PRIVATE "-framework UIKit")
+endif()
 target_include_directories(platform PUBLIC platform/include)
 target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
@@ -346,6 +354,10 @@ add_executable(ini_test platform/test/ini_test.cpp)
 target_include_directories(ini_test PRIVATE hle/test)
 target_link_libraries(ini_test PRIVATE platform)
 add_test(NAME ini COMMAND ini_test)
+add_executable(gesture_test platform/test/gesture_test.cpp)
+target_link_libraries(gesture_test PRIVATE platform)
+target_compile_options(gesture_test PRIVATE ${CIV3_WARNINGS})
+add_test(NAME gesture COMMAND gesture_test)
 # Link all of the HLE: the kernel32 APIs need its kernel objects, threads and clock.
 add_executable(sync_test hle/test/sync_test.cpp)
 target_link_libraries(sync_test PRIVATE hle rcruntime)

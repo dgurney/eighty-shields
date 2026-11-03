@@ -5,6 +5,9 @@
 //   pshot /tmp/p.png [w h]      save the presented image (window or w x h pixels)
 //   move 300 400                move the mouse (game screen coordinates)
 //   click 300 400 [right]       click (left by default)
+//   touch down 1 300 400        put a finger (its id: any number) on a touch
+//                               screen, move it or lift it (`move`, `up`), as
+//                               the iPad's: its gestures (platform/gesture.h)
 //   key shift+RETURN            press and release a key (SDL key name, optional
 //                               shift+/ctrl+/alt+ modifiers)
 //   type hello                  type letters and digits
@@ -104,6 +107,7 @@ struct Step {
 	std::string text; // shot/pshot path, type text
 	int x = 0, y = 0; // move/click position, pshot size (0: window size)
 	int button = SDL_BUTTON_LEFT;
+	uint64_t finger = 0; // touch: the finger's id
 	SDL_Keycode key = SDLK_UNKNOWN;
 	SDL_Keymod mod = SDL_KMOD_NONE;
 	std::vector<SDL_Keycode> mods; // held down around `key`
@@ -180,6 +184,11 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 			if (a[2] == "right") st.button = SDL_BUTTON_RIGHT;
 			else if (a[2] != "left") return "click: the button must be left or right";
 		}
+	} else if (st.cmd == "touch") {
+		const char* usage = "usage: touch down|move|up <finger> <x> <y>";
+		if (a.size() != 4 || (a[0] != "down" && a[0] != "move" && a[0] != "up")) return usage;
+		if (!to_num(a[1], st.finger) || !to_num(a[2], st.x) || !to_num(a[3], st.y)) return usage;
+		st.text = a[0];
 	} else if (st.cmd == "key") {
 		if (a.size() != 1) return "usage: key [shift+|ctrl+|alt+]<SDL key name>";
 		std::string name = a[0];
@@ -452,6 +461,24 @@ void push_mouse(int sx, int sy, int button, bool down, bool move_only) {
 	SDL_PushEvent(&ev);
 }
 
+// A touch screen's finger, at a screen position: the HLE makes its mouse of
+// it (platform/touch.h), so that scripts can try the gestures.
+void push_finger(const std::string& phase, uint64_t finger, int sx, int sy) {
+	float wx, wy;
+	display::screen_to_window(sx, sy, &wx, &wy);
+	int w = 1, h = 1;
+	SDL_GetWindowSize(display::window(), &w, &h);
+	SDL_Event ev{};
+	ev.type = phase == "down" ? SDL_EVENT_FINGER_DOWN : phase == "up" ? SDL_EVENT_FINGER_UP : SDL_EVENT_FINGER_MOTION;
+	ev.tfinger.windowID = SDL_GetWindowID(display::window());
+	ev.tfinger.touchID = kScriptDevice;
+	ev.tfinger.fingerID = finger;
+	ev.tfinger.x = wx / static_cast<float>(std::max(w, 1));
+	ev.tfinger.y = wy / static_cast<float>(std::max(h, 1));
+	ev.tfinger.pressure = phase == "up" ? 0.0f : 1.0f;
+	SDL_PushEvent(&ev);
+}
+
 void push_key(SDL_Keycode key, bool down, SDL_Keymod mod = SDL_KMOD_NONE) {
 	SDL_Event ev{};
 	ev.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
@@ -652,6 +679,10 @@ void start(Step st) {
 		push_mouse(st.x, st.y, 0, false, true);
 		push_mouse(st.x, st.y, st.button, true, false);
 		push_mouse(st.x, st.y, st.button, false, false);
+		input_queued();
+		finish(st, now, true, {});
+	} else if (st.cmd == "touch") {
+		push_finger(st.text, st.finger, st.x, st.y);
 		input_queued();
 		finish(st, now, true, {});
 	} else if (st.cmd == "key") {
