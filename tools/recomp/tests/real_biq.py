@@ -314,6 +314,32 @@ CIVILIZATION_FIELDS = [("list", 24), ("list", 32), (0x1C, 0x8F0), (0x90C, 0x1C),
                        (0x948, 0x1C), (0x964, 4), (0x968, 4), ("list", 32)]
 
 
+def government(body: bytes) -> tuple[bytearray, bytes] | None:
+    """A GOVT record's fields and its relations, without host pointers."""
+    m = bytearray(0x1E8)
+    at = 0
+    for off, size in ((0x0C, 0x18), (0x2C, 0x160), (0x18C, 0x10)):
+        if len(body) < at + size:
+            return None
+        m[off:off + size] = body[at:at + size]
+        at += size
+    if len(body) < at + 4:
+        return None
+    n = struct.unpack_from("<i", body, at)[0]
+    if not 0 <= n <= 0x100 or len(body) < at + 4 + 12 * n:
+        return None
+    struct.pack_into("<i", m, 0x1B0, n)
+    at += 4
+    relations = body[at:at + 12 * n]
+    at += 12 * n
+    for off, size in ((0x1A0, 0x10), (0x1B4, 0x1C), (0x1D0, 0x18), (0x24, 8)):
+        if len(body) < at + size:
+            return None
+        m[off:off + size] = body[at:at + size]
+        at += size
+    return m, relations
+
+
 def civilization(body: bytes) -> tuple[bytearray, list[bytes]] | None:
     """A RACE record as its reader leaves it, but for its lists, whose
     names it gives; None for a record of another shape."""

@@ -5,6 +5,8 @@ scenario's arrays of them, and records in memory with lists of their own.
 gen_overrides.py's docstring lists the kinds:
 
 - biq-count: an array's or list's count;
+- biq-tech: a constructed TECH record, including the heap bytes its init
+  leaves intact and a short read can retain;
 - biq-length: the count of a record's own array, for the setters that
   allocate it, as their readers pass them a count of a file the editor
   wrote: none to a few, mostly, and up to 0x100 (README.md, "Reachable
@@ -66,6 +68,7 @@ FLAVOR_EDGES = [(7, (7, 7)), (0, None), (0, (0, 0)), (1, (1, 1)), (2, (3, 3)), (
                 (2, None)]
 FLAVOR_SIZE, FLAVOR_RELATIONS = 0x118, 0x108
 KINDS = {"biq-count": len(COUNT_EDGES), "biq-length": len(LENGTH_EDGES), "biq-government": RECORD_EDGES,
+         "biq-tech": 1,
          "biq-civilization": RECORD_EDGES, "biq-civilization-source": RECORD_EDGES, "biq-flavors": len(FLAVOR_EDGES),
          "biq-scenario": SCENARIO_EDGES, "biq-stream": STREAM_EDGES}
 # The getters of a civilization that an assignment calls: texts, which the
@@ -126,6 +129,12 @@ def government_bytes(rng: random.Random, lay, st, edge: int | None) -> Sparse:
     placed."""
     g = world.GOVERNMENT
     data = Sparse(g.size)
+    # Writers serialize these fields too. Leaving them to the fill can
+    # copy just one unwritten dword where another allocation overlaps the
+    # old scenario's records, too little for the copy check to recognize.
+    recs = real_biq.file_records("GOVT")
+    real = real_biq.government(rng.choice(recs)) if recs else None
+    data[:g.size] = bytes(real[0]) if real else rng.randbytes(g.size)
     e = edge if edge is not None else rng.choices(range(RECORD_EDGES), (1, 3, 1))[0]
     n = rng.randrange(1, 5)
     g.set(data, "relations", 0 if e == 0 else names(rng, lay, st, n, world.GOVERNMENT_RELATION))
@@ -442,6 +451,16 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
     base, _, param = text_.partition(":")
     if base == "biq-count":
         return count(rng, edge)
+    if base == "biq-tech":
+        # init sets the fields below, but leaves icon, flavours and format
+        # as the heap held them. A short read can retain part of flavours.
+        data = bytearray(0x74)
+        data[4:13] = b"Tech Name"
+        data[0x48:0x4C] = d(-1)
+        data[0x58:0x68] = d(-1) * 4
+        for at in (0x4C, 0x6C, 0x70):
+            data[at:at + 4] = rng.randbytes(4)
+        return place_bytes(lay, st, bytes(data))
     if base == "biq-length":
         # The setters allocate it unchecked.
         ctx["allocations-hold"] = True

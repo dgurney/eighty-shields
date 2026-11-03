@@ -283,11 +283,16 @@ def record_object_bytes(rng: random.Random, lay, st, name: str, edge: int | None
                     data.pack_into("<I", ptr, place_bytes(lay, st, struct.pack(f"<{len(ints)}i", *ints))
                                    if ints else 0)
                 return data
+    counts = {}
     for ptr, cnt, elem in arrays:
         # A count without its array (4) is a failed allocation's, now and
         # then (README.md, "Reachable states").
-        e = edge if edge is not None else rng.choices(range(KINDS["section-object"]), (3, 3, 3, 3, 1, 6))[0]
-        n = [0, 1, 3, 2, 0, rng.randrange(1, 4)][e]
+        # GAME's two arrays share a count. Drawing it twice can leave the
+        # first allocation shorter than the count the writer copies.
+        if cnt not in counts:
+            e = edge if edge is not None else rng.choices(range(KINDS["section-object"]), (3, 3, 3, 3, 1, 6))[0]
+            counts[cnt] = e, [0, 1, 3, 2, 0, rng.randrange(1, 4)][e]
+        e, n = counts[cnt]
         a = array(lay, st, n, elem, rng=rng) if e not in (0, 4) else 0
         data.pack_into("<I", ptr, a)
         data.pack_into("<I", cnt, n if e != 4 else 5)

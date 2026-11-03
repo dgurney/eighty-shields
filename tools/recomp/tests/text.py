@@ -399,6 +399,9 @@ def setup(rng: random.Random, st, case: Case, places: dict[str, int], pctype: tu
     w32(places["_pctype"], value)
     st.write(table_at, table)
     # The search path.
+    # The script watches the whole result buffer, including bytes past its
+    # string; in the game it starts as a zero-initialized global.
+    st.write(places["search_path_buffer"], bytes(0x100))
     for g, folder in zip(("search_path_folder", "search_path_base", "search_path_last"), case.folders):
         st.write(places[g], folder + b"\0")
     # The key indexes: a file's name, the number of keys and the arena whose

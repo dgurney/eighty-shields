@@ -929,6 +929,9 @@ def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict
     if rules:
         from . import city_turn, unit_queries
         spawned = Sparse(unit_queries.FULL_UNIT_SIZE)
+        from . import world
+        world.unit_init(spawned)
+        spawned[0x38D] = 0
         spawned.pack_into("<i", unit_queries.UNIT["type"], rng.randrange(rules["n"]))
         spawned.pack_into("<i", unit_queries.UNIT["owner"], rng.randrange(4))
         at = lay.place(len(spawned), 0)

@@ -21,6 +21,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   mostly its owner's;
 - command: an action: mostly one of those the check knows (COMMANDS), else
   an action of a word past them, another bit of a word, 0 or any;
+- type-action: an action in one of the type's five words, as callers pass
+  to unit_type_has_action's unchecked lookup;
 - command-x, command-y: a target: mostly the unit's place, a unit's around
   it or the city's, else one off the map or any;
 - command-target: another unit of the world, mostly one on its tile or
@@ -88,7 +90,7 @@ COMMAND_EDGES = 6
 CITY_ORDER = 0x4C
 # Why a unit type has telepads and their range (ranges.reached).
 TELEPADS = "a scenario's PRTO record's telepads, which its reader reads (docs/re/bic.md)"
-KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "command-x": 5, "command-y": 1, "command-target": 4,
+KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "type-action": len(COMMANDS), "command-x": 5, "command-y": 1, "command-target": 4,
          "command-carried": 4, "command-city": 3, "command-list": 3, "command-list-int": 3, "command-type": 2}
 FIRST = ("command-unit", "command-list")
 GUESTS = {"command-unit": city_queries.GUESTS["city-world-units"] + (("thiscall3", None), ("thiscall0", None),
@@ -320,6 +322,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     """A value of one of KINDS, with the edge'th case in edge states."""
     if base == "command-unit":
         return make_world(rng, lay, st, places, guests, ctx, edge)
+    if base == "type-action":
+        return COMMANDS[edge] if edge is not None else rng.choice(COMMANDS)
     if base == "command":
         e = edge if edge is not None else rng.choices(range(COMMAND_EDGES), (1, 1, 1, 1, 1, 20))[0]
         # Mostly one of the unit's type's actions, as the game's commands

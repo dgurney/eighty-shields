@@ -1157,13 +1157,12 @@ below them; callers read nothing else of it, nor of what `add_path_step`
 leaves in eax (`this`).
 
 The tester runs the search over the cost's worlds (`path-search-net`),
-from places on the map to any (now and then the start itself or off the
-map), with the net's kept pair and the other the same two arrays, and with
-`keep_arrays` now and then the net's key the search's, so that it goes on
-from what the arrays hold. The direction tables keep the image's bytes
-(`image`). A net of width 0, whose search divides by it, is in random
-states only; a roads' search with no city at its start faults, as the
-original does.
+from tiles on the map to another tile, the start itself or (-1, -1).
+Coordinates have their row's parity. The net's kept pair and the other
+are the same two arrays, with the reset key so the search clears them
+first. The test does not invent cached paths: their directions back must
+form a tree from a previous search. A roads' search has a city at its
+start. The direction tables keep the image's bytes (`image`).
 
 ## The world's turn
 

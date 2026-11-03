@@ -41,8 +41,7 @@ so most states make one call. The states are:
   literal bytes, runs across the ends of lines and of the image, odd widths,
   the optional prefix, headers that are not 8-bit RLE PCX or of another
   version, bits and planes, palettes loaded at offsets that wrap around or
-  are negative, the surface's creation or its pixels failing, and files cut
-  short;
+  are negative, and the surface's creation or its pixels failing;
 - the lines: horizontal and vertical, of both depths, either way round, out
   of the clip RECT, clipped, empty, outside the surface, of palette indices
   through each format's table or of pixels, and without a jgl surface;
@@ -461,6 +460,9 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     if case.after:
         st.write(IN + size, case.after)
     st.write(IN2, case.data2)
+    # The observer hashes the whole surface after construction, including
+    # fields the constructor leaves as the allocator held them.
+    st.write(SURF_B, rng.randbytes(SURFACE_SIZE))
     # The flc test's places, then this test's.
     st.write(FS_AT, files.one_file(case.name, IN, size, case.opens, case.map_fails, case.view_fails))
     w32(files.FS_PTR, FS_AT)
@@ -469,8 +471,8 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     w32(W_LOCAL_JGL, JGL_PAL if case.local_jgl else 0)
     w32(W_DELEGATE, DELEGATE_AT if case.delegate else 0, case.create, case.pitch_extra)
     # The engine's surfaces as their constructor leaves them, but for their
-    # jgl surface and what the case says; the one for the constructor (at
-    # SURF_B) of random bytes, the driver's fill's.
+    # jgl surface and what the case says; the constructor's surface at
+    # SURF_B keeps the state's heap bytes until construction.
     for at, jgl in ((SURF_AT, JGL_SURF), (SURF_NONE, 0)):
         fields = bytearray(SURFACE_SIZE)
         struct.pack_into("<IIII", fields, 0, VT_SURF, jgl, case.jgl_flags, 0)
@@ -654,18 +656,17 @@ def edge_cases(rng: random.Random) -> list[tuple[str, Case]]:
                     **kw)
             add(f"no pixels op {op} {local_jgl}", data, Script().decode(len(data), op=op), locks=False, **kw)
             add(f"lines of no bytes op {op} {local_jgl}", no_lines, Script().decode(len(no_lines), op=op), **kw)
-    # Files cut short: the decoder reads on into what follows, here runs
-    # that end the image. Runs past the image's end, and of every count.
+    # A file shorter than its palette makes the decoder read before its
+    # mapping: no supplied game image has that shape. Omit those states.
+    # Runs past the image's end, and of every count. The supplied length
+    # is the mapped file's size; a larger one invents palette bytes past it.
     rows = [bytes([k]) * 64 for k in range(4)]
     every = bytes(b for n in range(64) for b in (0xC0 | n, n))
     for op in (OP_DECODE, OP_DECODE16):
-        for cut in (0x80, 0x90, 0xc0):
-            d = data[:cut]
-            add(f"cut at {cut:#x} op {op}", d, Script().decode(len(d), op=op), after=bytes([0xFF, 0x12]) * 64)
-        add(f"runs of every count op {op}", pcx(64, 34, every + encode(rows), rng.randbytes(0x300)),
-            Script().decode(0x2000, op=op))
-        add(f"a run past the end op {op}", pcx(5, 2, bytes([0xC0 | 63, 7]), rng.randbytes(0x300)),
-            Script().decode(0x400, op=op))
+        d = pcx(64, 34, every + encode(rows), rng.randbytes(0x300))
+        add(f"runs of every count op {op}", d, Script().decode(len(d), op=op))
+        d = pcx(5, 2, bytes([0xC0 | 63, 7]), rng.randbytes(0x300))
+        add(f"a run past the end op {op}", d, Script().decode(len(d), op=op))
     return cases
 
 
@@ -804,7 +805,6 @@ def read_cases(rng: random.Random) -> list[tuple[str, Case]]:
             add(f"into 16 bits format {rgb565} flags {flags}", Script().read(NAME, flags), delegate=True,
                 rgb565=rgb565)
     add("into a surface without a jgl surface", Script().read(NAME, OWN, obj=SURF_NONE))
-    add("cut short", Script().read(NAME, FROM_LIST), data=data[:0x90], after=bytes([0xFF, 0x12]) * 64)
     return cases
 
 

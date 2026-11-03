@@ -24,7 +24,7 @@ from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
-KINDS = {"advisor-form": 1, "advisor-words": 11, "quip-advisor": 6}
+KINDS = {"advisor-form": 1, "advisor-words": 11, "quip-advisor": 48}
 ORDER = ["advisor-form", "advisor-words", "quip-advisor"]
 GUESTS = {"advisor-form": (("thiscall0", None), ("thiscall1", None), ("thiscall4", None), ("advisor_kind", None),
                            ("art_size", None))}
@@ -163,6 +163,7 @@ QUIP_CITY = (0x48, 0x4C)
 # fills in, and an empty one now and then.
 QUIP_LINES = (b"#Our people grow restless.", b"#$LEADER0 sends greetings.", b"#Good news from $CITY0!",
               b"The treasury is full.", b"#", b"")
+QUIP_HEADS = (b"#advisor Domestic Angry", b"#advisor Military Happy", b"#advisor Science Sad")
 
 
 def quip_lines(rng: random.Random, lay, st, places: dict[str, int]) -> None:
@@ -170,7 +171,8 @@ def quip_lines(rng: random.Random, lay, st, places: dict[str, int]) -> None:
     its lines and how many, and the reader's line, which prefs_value
     points to in the game."""
     from .gen_overrides import TEXT_LEFT, TEXT_LINE_AT, TEXT_LINES
-    lines = [rng.choice(QUIP_LINES) for _ in range(rng.randrange(1, 12))]
+    lines = [rng.choice(QUIP_HEADS) for _ in range(rng.randrange(4))]
+    lines += [rng.choice(QUIP_LINES) for _ in range(rng.randrange(1, 12))]
     data = b"".join(x + b"\0" for x in lines)
     at = lay.place(len(data), 0)
     st.write(at, data)
@@ -194,6 +196,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             st.write(places["players"] + invariants.PLAYER_SIZE * p + 0x190, d(rng.choice((0, 1, 4, 12, 40, 150))))
         return words(rng, lay, st, edge)
     if base == "quip-advisor":
+        from . import city_queries
         from .gen_overrides import ESP0
         from .templates import ESP_SHIFT
         q = ctx.get("city-query")
@@ -202,6 +205,15 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         city = 0 if rng.random() < 0.4 else rng.choice(q["cities"])
         for below in QUIP_CITY:
             st.write(ESP0 - ESP_SHIFT - below, d(city))
+        advisor = edge % 6 if edge is not None else rng.randrange(6)
+        if advisor == 2 and q["n"]:
+            # A scenario's nuclear-weapons wonder, which the military
+            # advisor has a quip for (BLDG's wonder flag 0x100).
+            building = q["buildings_at"]
+            flags = city_queries.unit_queries.read32(st, building + 0xF8)
+            st.write(building + 0xF8, d(flags | 0x100))
+            flags = city_queries.unit_queries.read32(st, building + 0xF0)
+            st.write(building + 0xF0, d(flags & ~8 | 4))
         quip_lines(rng, lay, st, places)
-        return edge if edge is not None else rng.randrange(6)
+        return advisor
     raise ValueError(base)

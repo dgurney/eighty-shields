@@ -16,6 +16,8 @@ civ3/ui/city_form.cpp, docs/re/interface.md, "The city screen"):
   small icons' sizes;
 - city-form-key: a key of the screen's (its cases, others now and then),
   with Shift or Ctrl now and then;
+- city-form-city: a city of that screen's world, whose orders and yields
+  the screen's setup has initialized;
 - city-form-x, city-form-y: a place on the screen, mostly in one of its
   boxes;
 - city-form-building: a building of the improvements' list, whose icons
@@ -35,12 +37,12 @@ from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
-KINDS = {"city-form": 3, "city-form-key": 16, "city-form-x": 4, "city-form-y": 4, "city-form-building": 1, "city-form-goods": 1,
-         "city-form-good-count": 4}
+KINDS = {"city-form": 3, "city-form-key": 16, "city-form-x": 10, "city-form-y": 4, "city-form-building": 1, "city-form-goods": 1,
+         "city-form-good-count": 4, "city-form-city": 2}
 ORDER = ["city-form", "city-form-key", "city-form-x", "city-form-y", "city-form-building", "city-form-goods",
-         "city-form-good-count"]
+         "city-form-good-count", "city-form-city"]
 GUESTS = {"city-form": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("thiscall6", None),
-                        ("art_size", None))}
+                        ("art_size", None), ("hash_key_index", None))}
 
 FORM_SIZE = 0x99E0
 SURFACE = 0x274
@@ -130,6 +132,7 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
         slots = place(lay, st, b"".join(d(k + 1 if k + 1 < n else -1) + d(k) for k in range(n))) if n else 0
         for off, v in ((unit_queries.LIST_SLOTS, slots), (unit_queries.LIST_LAST, n - 1), (unit_queries.NO_UNIT, -1)):
             st.write(places["tile_units"] + off, d(v))
+        st.write(places["tile_units"] + 0x14, d(n))
         if n:
             st.write(tile + unit_queries.TILE_UNIT, d(0))
     m = ctx.get("world-map")
@@ -175,8 +178,9 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
     # Its citizens, whose specialists' shields the turns to build a unit add
     # (city_turns_to_build), and the CTZN records they are of.
     st.write(city + city_turn.CITY_CITIZENS, citizens(rng, lay, st))
-    st.write(places["scenario_citizens"], d(place(lay, st, city_turn.records(
-        rng, city_turn.CTZNS, city_turn.CTZN_SIZE, ((city_turn.CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, 2))),)))))
+    unit_queries.scenario_array(st, places, ctx, "citizens", place(lay, st, city_turn.records(
+        rng, city_turn.CTZNS, city_turn.CTZN_SIZE, ((city_turn.CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, 2))),))),
+        city_turn.CTZNS)
     small_numbers(rng, st, q)
     # The world's PRTO records' count, which the city-world leaves alone:
     # what the production's checks go through.
@@ -324,7 +328,7 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
     levels = Sparse(0x7C * 8)
     for k in range(8):
         levels[0x7C * k + 0x68:0x7C * k + 0x6C] = d(rng.choice((0, 1, 10, 20)))
-    st.write(places["scenario_difficulties"], d(place(lay, st, levels)))
+    unit_queries.scenario_array(st, places, ctx, "difficulties", place(lay, st, levels), 8)
     st.write(places["game"] + 0x2C, d(rng.randrange(8)))
     # The players' spare copies of each resource (their 0x1618), which the
     # strategic resources' counts show.
@@ -381,7 +385,7 @@ def citizens(rng: random.Random, lay, st) -> bytes:
         st.write(block + city_turn.CITIZEN_SIZE * i, data)
         items.append(0 if rng.random() < 0.05 else block + city_turn.CITIZEN_SIZE * i + city_turn.CITIZEN_ITEM)
     slots = place(lay, st, b"".join(d(-1) + d(i) for i in items)) if items else 0
-    return d(rng.getrandbits(32)) + d(slots) + d(-1) + d(0) + d(count - 1) + d(max(count, 1))
+    return d(lay.place(0x20, 0)) + d(slots) + d(-1) + d(0) + d(count - 1) + d(max(count, 1))
 
 
 def small_numbers(rng: random.Random, st, q: dict) -> None:
@@ -423,6 +427,17 @@ def point(rng: random.Random, ctx: dict, axis: int, edge: int | None) -> int:
     f = ctx.get("city-form")
     if f is None:
         raise RuntimeError("a city-form point needs a city-form before it")
+    if axis == 0 and edge is not None and edge >= 4:
+        # The fixed panels are placed relative to the background picture,
+        # rather than any of the form's stored boxes (mouse_move).
+        data = f["data"]
+        left = (1024 - int.from_bytes(bytes(data[CITIZENS_SIZE:CITIZENS_SIZE + 4]), "little")) // 2
+        top = (768 - int.from_bytes(bytes(data[CITIZENS_SIZE + 4:CITIZENS_SIZE + 8]), "little")) // 2
+        x, y = ((0xE0, 0x210), (0xA0, 0x210), (0x120, 0x210), (0x120, 0x240),
+                (0xA0, 0x2D0), (1, 1))[edge - 4]
+        f["fixed-point"] = (left + x, top + y)
+    if "fixed-point" in f:
+        return f["fixed-point"][axis] & M32
     e = edge if edge is not None else rng.choices(range(4), (3, 2, 2, 1))[0]
     if e == 3:
         # Anywhere, or now and then in one of its mouse's regions (the same
@@ -450,6 +465,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
           guests: dict[str, int], ctx: dict) -> int:
     if base == "city-form":
         return form(rng, lay, st, edge, guests, places, ctx)
+    if base == "city-form-city":
+        q = ctx["city-query"]
+        return q["cities"][q["own"]] if edge == 0 else rng.choice(q["cities"])
     if base == "city-form-key":
         k = KEYS[edge] if edge is not None else rng.choice(KEYS)
         return k | rng.choice((0, 0, 0, 0x10000, 0x20000))

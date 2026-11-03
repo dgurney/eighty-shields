@@ -6339,7 +6339,7 @@ recompiled = true
 
 [unit_type_has_action]
 address = 0x00437730
-args = ["ecx=query-unit-type", "command"]
+args = ["ecx=query-unit-type", "type-action"]
 level = "native"
 
 [int_list_contains]
@@ -7858,7 +7858,7 @@ recompiled = true
 # and upgrades).
 [city_ai_choose_production]
 address = 0x0042c8a0
-args = ["ecx=found-city", "pointer"]
+args = ["ecx=production-city", "pointer"]
 globals = { map = "map-world" }
 returns = "none"
 precision = [24, 53, 64]
@@ -7866,8 +7866,8 @@ level = "native"
 
 [city_ai_set_production]
 address = 0x00436fe0
-args = ["ecx=found-city", "bool"]
-globals = { map = "map-world" }
+args = ["ecx=production-city", "bool"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
 returns = "none"
 precision = [24, 53, 64]
 level = "native"
@@ -7906,7 +7906,7 @@ level = "native"
 
 [city_build_costliest]
 address = 0x00436bb0
-args = ["ecx=move-city"]
+args = ["ecx=production-city"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -8232,6 +8232,7 @@ level = "native"
 
 [unit_ai_icbm]
 address = 0x00460540
+states = 512
 args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
@@ -8720,8 +8721,9 @@ recompiled = true
 [player_begin_turn]
 address = 0x00446840
 args = ["ecx=phase-reviewer"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
-states = 2048
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "only-of:0,4,5", triple_node_vtable = "callback:thiscall1" }
+# Meetings and the offers within them each have their own rare draws.
+states = 8192
 returns = "none"
 level = "native"
 
@@ -8882,6 +8884,7 @@ recompiled = true
 # loop of starts and turns, which the tester runs on its stubs.
 [game_people_turns]
 address = 0x004f5550
+states = 512
 args = []
 globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", jgl = "object:jgl_is_rgb565@0xb4", turn_panel_1 = "turn-panels", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
@@ -9180,8 +9183,8 @@ recompiled = true
 
 [city_form_show]
 address = 0x004216a0
-args = ["ecx=city-form", "city-world", "only-of:0"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "one-of:0,1,2", achievements_on = "one-of:0,1" }
+args = ["ecx=city-form", "city-form-city", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2,3", achievements_on = "one-of:0,1" }
 returns = "none"
 level = "native"
 
@@ -9839,7 +9842,9 @@ level = "readable"
 
 [biq_tech_read]
 address = 0x005e85b0
-args = ["ecx=pointer:0x74", "biq-stream:TECH"]
+# A file cut inside flavours keeps the heap's remaining bytes: init does
+# not set that field (docs/re/bic.md). Those bytes belong to the state.
+args = ["ecx=biq-tech", "biq-stream:TECH"]
 level = "readable"
 
 [scenario_resize_techs]
@@ -14099,7 +14104,7 @@ recompiled = true
 [city_form_mouse_move]
 address = 0x0041e2c0
 args = ["ecx=city-form", "city-form-x", "city-form-y"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "one-of:0,1,2", "game+0x20" = "one-of:0,0x80000" }
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2,3", "game+0x20" = "only-of:0x198a7fe,0x190a7fe", screen_width = "only-of:1024", screen_height = "only-of:768", scenario_goods = "city-form-goods", scenario_good_count = "city-form-good-count" }
 returns = "none"
 level = "native"
 

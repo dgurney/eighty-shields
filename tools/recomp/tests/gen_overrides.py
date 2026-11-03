@@ -561,6 +561,7 @@ a hand-written game override has no test-only one.
 
 from __future__ import annotations
 
+import bisect
 import dataclasses
 import json
 import math
@@ -1541,7 +1542,13 @@ TEST_IMPORT_STUBS["min_install"] = {
 # as every game's is, so that its Extras chore runs (docs/re/map.md, "The
 # land's terrain").
 TEST_IMPORT_STUBS["map_fix_terrain"] = {
-    "GetLocalTime": Guest(1, ("mov eax, dword ptr [esp+4]", "mov word ptr [eax], 2026", "ret 4")),
+    # SYSTEMTIME is fully written by Windows. In particular, the advisors
+    # read its hour to choose their sleeping quip.
+    "GetLocalTime": Guest(1, ("mov eax, dword ptr [esp+4]", "push edx",
+                              f"mov edx, dword ptr [{THREAD_ID:#x}]", "and edx, 31", "cmp edx, 24", "jb 3f",
+                              "sub edx, 24", "3:", "mov dword ptr [eax], 0x000b07ea",
+                              "mov dword ptr [eax+4], 0x00030002", "mov dword ptr [eax+8], edx",
+                              "mov dword ptr [eax+12], 0", "pop edx", "ret 4")),
 }
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
@@ -1668,8 +1675,12 @@ CALLBACKS = {
     # A city's choice of a unit type (city.h's best_attacker, best_defender
     # and best_warship): -1 or one of the world's first three types, by the
     # queue's two low bits.
-    "thiscall0_type": Guest(0, RESULT + ("and eax, 3", "dec eax", "ret"), this=True),
-    "thiscall2_type": Guest(2, RESULT + ("and eax, 3", "dec eax", "ret 8"), this=True),
+    "thiscall0_type": Guest(0, RESULT + ("and eax, 3", "dec eax",
+                                         "cmp eax, dword ptr [{scenario_unit_type_count}]", "jl 3f",
+                                         "or eax, -1", "3:", "ret"), this=True),
+    "thiscall2_type": Guest(2, RESULT + ("and eax, 3", "dec eax",
+                                         "cmp eax, dword ptr [{scenario_unit_type_count}]", "jl 3f",
+                                         "or eax, -1", "3:", "ret 8"), this=True),
     # A city's choice of a unit type (its slot 0x24, which a player's review
     # of its units asks): one of the first two (every world has them) or
     # none (-1), by the result.
@@ -2719,7 +2730,12 @@ GAME_STUBS = {
     "palace_can_upgrade": Guest(0, RESULT + ("ret",), this=True, game=True),
     "palace_upgrade": Guest(0, RESULT + ("ret",), this=True, game=True),
     "palace_view_show": Guest(1, RESULT + ("ret 4",), this=True, game=True),
-    "player_in_game": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # Membership is the game's bit of this player's id. A random bool
+    # invents active players beyond the world's and makes callers read
+    # their fields, which a real game's membership check skips.
+    "player_in_game": Guest(0, ("mov ecx, dword ptr [ecx+0x1c]", "mov eax, 1", "shl eax, cl",
+                                 "and eax, dword ptr [{game}+0x68]", "neg eax", "sbb eax, eax", "neg eax", "ret"),
+                            this=True, game=True),
     "player_cities_gold": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_cities_corruption": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_gold_paid": Guest(0, RESULT + ("ret",), this=True, game=True),
@@ -3626,7 +3642,6 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x0041BAE0, "city_form_next_city", 0, True),
             (0x0041C170, "city_form_queue_set", 4, True),
             (0x00474E60, "mp_send_clear_queue", 1, True),
-            (0x0060F240, "region_map_at", 4, True),
             (0x0060BD90, "sounds_on", 0, False),
             (0x0060BD20, "play_named_sound", 1, False),
             (0x004BEC50, "city_citizen_at", 3, True),
@@ -3681,7 +3696,6 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x005356B0, "foreign_advice_pending", 0, True),
             (0x00535680, "foreign_advice_arg", 0, True),
             (0x00534CF0, "foreign_advice_text", 2, True),
-            (0x0049FC70, "script_line_condition", 1, False),
             (0x0049DCA0, "advisors_evaluate", 3, True),
             (0x0061BCA0, "process_text_snippet", 2, False),
             (0x00522890, "domestic_advisor_arrange", 0, True),
@@ -3791,9 +3805,10 @@ for _name in ("diplomacy_form_print_ai_message", "diplomacy_form_print_message",
 # The third player whose regard of a player tips the advisors' words
 # (player_third_of_relation_1) is a player, 1 to 31, or none (-1), as the
 # search's (diplomacy_value.cpp's third_of) is, which its callers index the
-# players by: the result's remainder by 32, 0 for none.
+# players by. Only the world's players can be named: a random index of an
+# absent player makes the caller read a relation no game has.
 GAME_STUBS["player_third_of_relation_1"] = Guest(1, RESULT + (
-    "push edx", "xor edx, edx", "mov ecx, 32", "div ecx", "mov eax, edx", "test eax, eax", "jnz 3f", "or eax, -1",
+    "push edx", "xor edx, edx", f"mov ecx, {city_queries.PLAYERS}", "div ecx", "mov eax, edx", "test eax, eax", "jnz 3f", "or eax, -1",
     "3:", "pop edx", "ret 4"), this=True, game=True)
 # The animator's (animator.cpp): an animation's place on the screen into
 # its two outputs, two results, and the flags of where the view wraps,
@@ -3981,15 +3996,40 @@ GAME_STUBS["terrain_landmark_name"] = Guest(0, RESULT + ("mov eax, ecx", "ret"),
 GAME_STUBS["list_box_draw"] = Guest(0, RESULT + ("test al, 1", "jz 4f", "inc dword ptr [ecx+0x14]", "4:", "shr eax, 1",
                                                  "and eax, 3", "jz 5f", "cmp eax, 3", "je 6f", "mov eax, 7", "5:",
                                                  "ret", "6:", "mov eax, 0x13", "ret"), this=True, game=True)
+# A citizen under the mouse is in this city's list. An arbitrary count as
+# an id almost always misses it, leaving the screen's citizen paths untested.
+GAME_STUBS["city_citizen_at"] = Guest(3, RESULT + (
+    "push edx", "push ecx", "mov ecx, dword ptr [ecx+0xec]", "add ecx, 2", "xor edx, edx", "div ecx",
+    "lea eax, [edx-1]", "test eax, eax", "js 3f", "mov ecx, dword ptr [esp]",
+    "mov edx, dword ptr [ecx+0xe0]", "cmp dword ptr [edx+eax*8+4], 0", "jne 3f", "or eax, -1",
+    "3:", "pop ecx", "pop edx", "ret 12"), this=True, game=True)
+# Successful demands and gifts name the third player in their last
+# out-parameter (0043dbc0, 0043de10); begin_turn passes that on to the UI.
+for _name in ("player_ai_offer_demand", "player_ai_offer_gift"):
+    item = 1 if _name == "player_ai_offer_demand" else 2
+    nodes = []
+    for off, arg in ((0, "esi"), (24, "edi")):
+        nodes += [f"lea ecx, [eax+{off}]", f"mov dword ptr [ecx], {{triple_node_vtable}}",
+                  f"mov dword ptr [ecx+4], {item}", "mov dword ptr [ecx+8], ebx",
+                  "mov dword ptr [ecx+12], 0", "mov dword ptr [ecx+16], 0", "mov dword ptr [ecx+20], 0",
+                  f"mov dword ptr [{arg}+4], 1", f"mov dword ptr [{arg}+8], ecx", f"mov dword ptr [{arg}+12], ecx"]
+    GAME_STUBS[_name] = dataclasses.replace(GAME_STUBS[_name], body=RESULT + (
+        "test al, al", "jz 107f", "push ecx", "push edx", "mov edx, dword ptr [ecx+0x1c]", "mov eax, 1",
+        "103:", f"cmp eax, {city_queries.PLAYERS}", "jge 105f", "cmp eax, edx", "je 104f",
+        "cmp eax, dword ptr [esp+20]", "je 104f", "bt dword ptr [{game}+0x68], eax", "jc 106f",
+        "104:", "inc eax", "jmp 103b", "105:", "xor eax, eax", "jmp 108f",
+        "106:", "mov ecx, dword ptr [esp+32]", "test ecx, ecx", "jz 109f",
+        "cmp dword ptr [esp+12], 0", "je 109f", "cmp dword ptr [esp+16], 0", "je 109f",
+        "mov dword ptr [ecx], eax", "push ebx", "push esi", "push edi", "mov ebx, eax",
+        "mov esi, dword ptr [esp+24]", "mov edi, dword ptr [esp+28]", "mov ecx, 48") + alloc(False) +
+        ("test eax, eax", "jz 110f") + tuple(nodes) +
+        ("110:", "pop edi", "pop esi", "pop ebx", "109:", "mov eax, 1", "108:", "pop edx", "pop ecx",
+         "107:", "ret 24"))
 # The FLC's constructor, which the end's Historical Ranking passes to an
 # iterator, calls the FLC player's: the flc test's stub of it (flc.stubs),
 # which every test shares.
 STUBS[0x005F7B30] = "flc_player_construct"
 GAME_STUBS["flc_player_construct"] = Guest(0, ("mov eax, ecx", "ret"), this=True, game=True)
-# A script line's condition is the index of its keyword (one of eight) or
-# -1 for none, which ends the scripts' loops over their lines.
-GAME_STUBS["script_line_condition"] = Guest(1, RESULT + ("and eax, 0xf", "cmp eax, 8", "jb 3f", "or eax, -1", "3:",
-                                                         "ret"), game=True)
 # A surface's line height is its font's ascent and descent, or its height,
 # which every font has (1 to 32 pixels here): never 0, which the lists of
 # the diplomacy screen divide their room by.
@@ -4521,6 +4561,9 @@ class Layout:
         # The fixed slots (harness.FIXED_SLOTS_END), which no placement takes,
         # wherever it looks for room (free() keeps 4 bytes from each).
         self.used: list[tuple[int, int]] = [(DATA, DATA + FIXED_SLOTS_END - 4)]
+        self._indexed_used: list[tuple[int, int]] = []
+        self._starts: list[int] = []
+        self._ends: list[int] = []
         # Placed one after another (first fit) rather than at random: the
         # stdio world's states fill most of the region.
         self.compact = compact
@@ -4531,24 +4574,46 @@ class Layout:
         self.wide_end = BIG + WIDE_ROOM if wide else None
 
     def first_fit(self, base: int, end: int, size: int, align: int) -> int | None:
+        self._refresh_index()
         lo = base + (FIXED_SLOTS_END if base == DATA else 0x100) | align
         for a, b in sorted(u for u in self.used if base <= u[0] < end):
-            if self.free(lo, lo + size):
+            if self._free(lo, lo + size):
                 break
             lo = b + 4 + 3 & ~3 | align
-        return lo if self.free(lo, lo + size) and lo + size <= end - 0x100 else None
+        return lo if self._free(lo, lo + size) and lo + size <= end - 0x100 else None
+
+    def _refresh_index(self):
+        # Hundreds of failed random probes can share these placements.
+        # Keep the same choices and random draws without scanning them in
+        # Python for each probe. Callers also append strided records and
+        # trim speculative placements, so compare the list itself.
+        if self._indexed_used != self.used:
+            self._indexed_used = self.used.copy()
+            spans = sorted(self.used)
+            self._starts = [a for a, _ in spans]
+            self._ends = []
+            end = 0
+            for _, b in spans:
+                end = max(end, b)
+                self._ends.append(end)
+
+    def _free(self, lo: int, hi: int) -> bool:
+        n = bisect.bisect_left(self._starts, hi + 4)
+        return not n or self._ends[n - 1] + 4 <= lo
 
     def free(self, lo: int, hi: int) -> bool:
-        return all(hi + 4 <= a or b + 4 <= lo for a, b in self.used)
+        self._refresh_index()
+        return self._free(lo, hi)
 
     def place(self, size: int, align: int, end: int | None = None) -> int:
         """Start of `size` bytes ending at `end` if that is free, else starting
         at `align` (mod 4)."""
+        self._refresh_index()
         lo = end - size if end is not None else None
-        if lo is None or not self.free(lo, lo + size):
+        if lo is None or not self._free(lo, lo + size):
             for _ in range(0 if self.compact or size > DATA_SIZE - 0x200 else 1000):
                 lo = DATA + self.rng.randrange(FIXED_SLOTS_END, DATA_SIZE - 0x100 - size) & ~3 | align
-                if self.free(lo, lo + size):
+                if self._free(lo, lo + size):
                     break
             else:
                 lo = self.first_fit(DATA, DATA_END, size, align)
@@ -5200,6 +5265,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in city_queries.FIRST):
             if k.base in city_queries.KINDS:
                 vals[j] = city_queries.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # A city screen needs a world even when none of the function's
+        # inputs names a city. Do not store that prerequisite in an unused
+        # game global, whose real value the range check also checks.
+        if "city-form" in ctx["unit-kinds"] and "city-query" not in ctx:
+            city_queries.make_world(rng, lay, st, places, guests, ctx, None, False)
         # And of a city's turn.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in city_turn.FIRST):
             if k.base in city_turn.KINDS:

@@ -47,6 +47,8 @@ registers the kinds among its combined ones, whose edge cases combine:
 - move-other: another unit of the world, of the unit's stack or near it,
   now and then the unit itself.
 - move-city: a city of the world, which makes the world as move-unit does.
+- production-city: a found-city with a basic worker and defender available,
+  citizens up to a metropolis's size, and a large sea for naval choices.
 - move-unit-type, move-unit-type-or-none: a PRTO record of such a world,
   the first, the last or any, and for the second none (-1) too.
 - found-unit, found-owner, found-city: a move-unit, move-owner or
@@ -378,9 +380,9 @@ KINDS = {"move-unit": 4, "strike-unit": 4, "attack-unit": 4, "air-defence-unit":
          "found-name": 5, "found-id": 7, "found-race": 2, "found-player": 2, "found-own-id": 2,
          "found-turns": 5, "capture-owner": 4, "capture-loser": 2, "capture-city": 3, "capture-unit": 3,
          "capture-player": 3, "capture-citizen": 2, "flip-city": 4, "leader-unit": 4, "move-unit-type": 2,
-         "move-unit-type-or-none": 3} | {k: 2 for k in BUILDINGS}
+         "move-unit-type-or-none": 3, "production-city": 160} | {k: 2 for k in BUILDINGS}
 # The kinds that make the world, which a world's first argument is.
-FIRST = ("move-unit", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS) + \
+FIRST = ("move-unit", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city", "production-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS) + \
     CAPTURE_FIRST + ("flip-city", "leader-unit")
 GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None),
                                                     ("thiscall0_type", None), ("thiscall2_type", None),
@@ -583,6 +585,8 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     for k in range(unit_queries.CIVS):
         civs.pack_into("<I", CIV_SIZE * k, has_trait)
         civs.pack_into("<i", CIV_SIZE * k + CIV_GROUP, rng.randrange(5) if rng.random() < 0.95 else -1)
+        # A regicide game's respawn asks this civilization's king type.
+        civs.pack_into("<i", CIV_SIZE * k + 0x95C, rng.randrange(r["n"]))
     civs.pack_into("<I", CIV_NAMES, lay.place(0x18, 0))
     unit_queries.scenario_array(st, places, ctx, "civilizations", place(lay, st, civs), unit_queries.CIVS)
     # The scenario's resources, which a tile's resource names: their kinds
@@ -655,6 +659,9 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     city[0x28] = rng.randrange(PLAYERS)
     w32(st, HUT_CITY, place(lay, st, city))
     spawned = Sparse(unit_queries.FULL_UNIT_SIZE)
+    from . import world
+    world.unit_init(spawned)
+    spawned[0x38D] = 0
     spawned.pack_into("<i", unit_queries.UNIT["type"], rng.randrange(r["n"]))
     spawned.pack_into("<i", unit_queries.UNIT["owner"], rng.randrange(PLAYERS))
     w32(st, city_turn.SPAWNED_UNIT, place(lay, st, spawned))
@@ -886,6 +893,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         if "players_capital" in places:
             w32(st, places["players_capital"] + off, capital)
         st.write(places["players"] + off + PLAYER_TREATIES, b"".join(t.to_bytes(4, "little") for t in treaties[k]))
+        # A nuclear target's diplomatic value counts alliances against
+        # each player. These worlds start with no such alliances.
+        st.write(places["players"] + off + city_turn.PLAYER_ALLIANCES, bytes(4 * 32))
+        st.write(places["players"] + off + city_turn.PLAYER_EMBARGOES, bytes(4 * 32))
+        st.write(places["players"] + off + city_turn.PLAYER_EMBASSY, bytes(32))
+        st.write(places["players"] + off + city_turn.PLAYER_SPY, bytes(32))
         if "players_at_war" in places:
             st.write(places["players_at_war"] + off, wars[k])
         if "players_unknown_50" in places:
@@ -917,6 +930,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         govs = Sparse(GOVERNMENT_SIZE * GOVERNMENTS)
         for g in range(GOVERNMENTS):
             govs.pack_into("<i", GOVERNMENT_SIZE * g + GOVERNMENT_POLICE, rng.choice((0, 0, 1, 3)))
+            govs.pack_into("<i", GOVERNMENT_SIZE * g + 0x1A0, rng.choice((0, 1, 2)))
             govs.pack_into("<I", GOVERNMENT_SIZE * g + GOVERNMENT_WORKER_RATE, rng.choice((1, 1, 2, 3, 4)))
             # Its free units, in all and per town, city and metropolis, and
             # its units' cost in gold, as the stock rules' are.
@@ -945,9 +959,16 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             counts = place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2))) for _ in range(n)))
             w32(st, places["players"] + PLAYER_SIZE * k + PLAYER_BUILDING_COUNTS, counts)
             w32(st, places["players_building_counts"] + PLAYER_SIZE * k, counts)
-    # The network game's queue of moves holds the unit now and then.
-    if "mp_object" in places and rng.random() < 0.3:
-        w32(st, places["mp_object"] + MOVE_IDS + 4 * rng.randrange(4), unit_queries.read32(st, u + 0x20))
+    # The queues start empty, as the network object's reset leaves them.
+    # A random time in an unwritten slot makes insertion shift thousands
+    # of nonexistent animations and copy their unset fields.
+    if "mp_object" in places:
+        net = places["mp_object"]
+        for at in (0x3A268, 0x6A268):
+            st.write(net + at, bytes(4 * 0x2000))
+        st.write(net + MOVE_IDS, b"\xff" * (4 * 0x2000))
+        if rng.random() < 0.3:
+            w32(st, net + MOVE_IDS + 4 * rng.randrange(4), unit_queries.read32(st, u + 0x20))
     jobs(rng, lay, st, places, guests, ctx)
     air(rng, lay, st, places, ctx)
     # The time scale that a new city's founding date is counted on.
@@ -1146,6 +1167,7 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         at = unit_queries.DIFF_SIZE * i
         diffs.pack_into("<i", at + unit_queries.DIFF_BARBARIAN, rng.choice((0, 25, 50, 100)))
         diffs.pack_into("<4i", at + DIFF_FREE_UNITS, *(rng.choice((0, 0, 1, 2)) for _ in range(4)))
+        diffs.pack_into("<ii", at + city_turn.DIFF_FREE_SUPPORT, rng.choice((0, 1, 4)), rng.choice((0, 1, 2)))
     unit_queries.scenario_array(st, places, ctx, "difficulties", place(lay, st, diffs), FOUND_DIFFS)
     game = places["game"]
     w32(st, game + unit_commands.GAME_DIFFICULTY, rng.randrange(FOUND_DIFFS))
@@ -1188,12 +1210,17 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         w32(st, ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * t + TYPE_BOMBARD_RANGE, rng.choice((0, 1, 1, 2, 3)))
         # And what each type upgrades to, which the AI's production follows:
         # a later type or none, so that the chains end, as a PRTO record has.
-        later = list(range(t + 1, types))
+        # Keep the starting worker and defender available. An arbitrary
+        # upgrade into a different strategy can leave no buildable defender.
+        later = list(range(t + 1, types)) if t >= unit_queries.STARTING else []
         w32(st, ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * t + TYPE_UPGRADE_TO,
             rng.choice(later) if later and rng.random() < 0.5 else M32)
     shorts = lambda count: place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2, 5))) for _ in range(max(count, 1))))
     for k in range(PLAYERS):
         at = players + PLAYER_SIZE * k
+        # A city's production weighs what this player pays all the others.
+        st.write(at + city_turn.PLAYER_E30, b"".join(struct.pack("<i", rng.choice((0, 0, 0, 3, 50)))
+                                                    for _ in range(32)))
         w32(st, at + PLAYER_LANDMASS_FLAGS, place(lay, st, b"".join(
             struct.pack("<i", rng.choice((0, 0, 1, 2, 3))) for _ in range(LANDMASSES))))
         w32(st, at + PLAYER_LANDMASS_FLAGS + 4, place(lay, st, b"".join(
@@ -1349,6 +1376,11 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     edge's kind of capture has them (CAPTURE_FIRST's)."""
     q, r, m, cq = ctx["query"], ctx["unit-rules"], ctx["world-map"], ctx["city-query"]
     players, game = places["players"], places["game"]
+    # The network records name game players, including unused (-1) slots.
+    # Elimination walks all eight, even when this world's loser has no slot.
+    if "mp_player_records" in places:
+        for slot in range(1, 9):
+            w32(st, places["mp_player_records"] + 0x63C * slot + 0x62C, rng.choice((-1, *range(1, PLAYERS))))
     kind = edge if edge is not None else rng.randrange(4)
     taker = 0 if kind == 0 else rng.randrange(1, PLAYERS)
     loser = rng.choice([k for k in range(1, PLAYERS) if k != taker])
@@ -1822,6 +1854,34 @@ def checkerboard(rng: random.Random, st, ctx: dict):
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
+    if base == "production-city":
+        city = value(rng, lay, st, "found-city", edge % 2 if edge is not None else None, ctx, places, guests)
+        q = ctx["city-query"]
+        # Include cities and metropolises, with their citizens: the movement
+        # worlds' few citizens otherwise exercise only town production.
+        city_turn.city_turn(rng, lay, st, city, False, 20, q["n"], q["types"])
+        r = ctx["unit-rules"]
+        # Movement worlds can turn all of their types into transports or
+        # aircraft. A production world also needs the scenario's basic
+        # worker and defender, which a city can always choose.
+        for i in range(unit_queries.STARTING):
+            t = r["types"] + unit_queries.TYPE_SIZE * i
+            abilities = unit_queries.read32(st, t + unit_queries.TYPE["abilities"])
+            w32(st, t + unit_queries.TYPE["abilities"], abilities & ~unit_queries.ALWAYS_EXCLUDED)
+            w32(st, t + unit_queries.TYPE["unit_class"], 0)
+            w32(st, t + unit_queries.TYPE_UPGRADE_TO, M32)
+            st.write(t + unit_queries.TYPE_RESOURCES, b"\xff" * 12)
+            if i == 1:
+                w32(st, t + TYPE_STRATEGIES, unit_queries.read32(st, t + TYPE_STRATEGIES) | unit_queries.AI_DEFENCE)
+        for k in range(PLAYERS):
+            w32(st, places["players"] + PLAYER_SIZE * k + 0x130C, rng.randrange(2))
+        # The sea lookup callbacks return the first three landmasses. Put
+        # a large sea among them, so naval production is exercised too.
+        continents = place(lay, st, continent_records(rng, (1, 75, 300, 10, 11, 74)))
+        w32(st, places["map"] + MAP_CONTINENTS, continents)
+        if "map_continents" in places:
+            w32(st, places["map_continents"], continents)
+        return city
     if base == "leader-unit":
         v = value(rng, lay, st, "found-unit", edge, ctx, places, guests)
         st.write(LEADER_ORDER, struct.pack("<II", v, LEADER_ORDER_KIND))

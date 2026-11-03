@@ -442,11 +442,11 @@ def zoc(ctx: dict) -> bool:
 # The kinds of unit_move.py whose worlds are a move's.
 MOVE_WORLDS = {"move-unit", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city", "move-colony", "move-airbase",
                "move-radar-tower", "move-outpost", "found-unit", "found-owner", "found-city", "capture-owner",
-               "capture-loser", "capture-city", "capture-citizen", "flip-city", "leader-unit"}
+               "capture-loser", "capture-city", "capture-citizen", "flip-city", "leader-unit", "production-city"}
 
 
 # The kinds of unit_move.py whose worlds are the founding's and the AI's.
-FOUND_WORLDS = {"found-unit", "found-owner", "found-city", "air-defence-unit", "leader-unit"}
+FOUND_WORLDS = {"found-unit", "found-owner", "found-city", "air-defence-unit", "leader-unit", "production-city"}
 
 
 def battle_world(ctx: dict) -> bool:
@@ -469,6 +469,10 @@ def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntype
     the states up to 0x22) and whom it escorts."""
     data = harness.Sparse(size or (ZOC_UNIT_SIZE if animated else UNIT_SIZE))
     world.unit_init(data)
+    if len(data) >= 0x38E:
+        # The animation is idle until its art is loaded. Commands can reach
+        # any unit in the list, not just the world's selected unit.
+        data[0x38D] = 0
     values = {"id": uid, "x": x, "y": y, "owner": owner_, "type": rng.randrange(ntypes),
               "experience": rng.randrange(LEVELS), "container": container,
               # Its flag of an attack this turn now and then.

@@ -292,7 +292,6 @@ RETURNS: dict[str, Returns] = {
     "tile_resource_visible_to": index("scenario_good_count", "the resource the player sees, or none", none=True),
     "culture_opinion": span(0, 3, "an opinion of the CULT records (five in the rules), as the moods' worlds have"),
     "civilopedia_link": count("an entry's index in its civilopedia's table"),
-    "script_line_condition": span(-1, 7, "the index of its keyword, of eight, or none"),
     # Counts, amounts and strengths.
     "city_air_defence": count("a strength"),
     "city_bombard_defence": count("a strength"),
@@ -380,10 +379,9 @@ RETURNS: dict[str, Returns] = {
     "player_ai_tech_value": count("a tech's value"),
     "player_can_research": span(0, 1, "whether the player can research the tech"),
     "player_setup_screen_run": span(0, 1, "1 when done, else cancelled (new_game.cpp's screen_done)"),
-    "player_third_of_relation_1": count("a third of a relation's count"),
+    "player_third_of_relation_1": player("a third player with the relation, or none (diplomacy_value.cpp's third_of)"),
     "popup_show": span(-(1 << 31), MOST, "a choice's value, as its caller added them, or -1, 0 or an error "
                                          "(ui::popup_show)"),
-    "region_map_at": span(-1, MOST, "a region's index, or none"),
     "scenario_load": span(-1, 1, "whether the scenario loaded [guess: -1 and 0 failures]"),
     "scenario_load_default": span(-1, 1, "the default rules' load, as scenario_load"),
     "scenario_reload": span(-1, 1, "the scenario's load, as scenario_load"),

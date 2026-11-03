@@ -23,10 +23,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   and its unit types the abilities of moving and sinking that the cost asks
   about (unit_queries.py);
 - path-search-net: the same for the search, with its arrays (the kept pair
-  and the other the same two, of random bytes) and their next free records,
-  its width the map's; where the flags keep the arrays, now and then the
-  key is the search's (finish()), and the kept steps a finished search's,
-  none in its empty frontier;
+  and the other the same two) and their next free records, its width the
+  map's and the reset key, so the search clears the arrays;
 - path-x, path-y: a place on the map, the unit's or any (with a city there
   for a search along roads, finish());
 - path-to-x, path-to-y: a neighbour of that place on the map, around its
@@ -119,10 +117,7 @@ KINDS = {"path-net": 3, "path-search-net": 2, "path-x": 2, "path-y": 1, "path-to
 NET_KEY = {"x": 0x08, "y": 0x0C, "unit": 0x10, "player": 0x14, "flags": 0x18}
 NET_ARRAYS = {"kept_steps": 0x20, "kept_frontier": 0x24, "kept_count": 0x28, "steps": 0x2C, "frontier": 0x30,
               "count": 0x34}
-STEP_NEXT = 0x0E
 KEEP_ARRAYS, ROADS_ONLY, NEW_PATH = 0x1, 0x4, 0x100
-# A step's flag of a tile in the frontier (PathStep).
-IN_FRONTIER = 1 << 30
 # A unit's path and its length (unit.h), and the lengths of the path-walker
 # kind's edge cases, around the path's 0x100.
 UNIT_PATH, UNIT_PATH_LENGTH, WALKER_SIZE = 0xC0, 0x1C0, 0x1C4
@@ -283,10 +278,10 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
         net.pack_into("<I", NET_ARRAYS[name], a)
     for name in ("kept_count", "count"):
         net.pack_into("<I", NET_ARRAYS[name], rng.choice((0, 2, rng.randrange(min(step_count, 200)))))
-    # The key of the last search that kept its arrays: the set-up's
-    # (0x0057f210: -1, -1, none, -1, 0), else another search's of the world
-    # (finish() gives it the search's own now and then).
-    if rng.random() < 0.3:
+    # A search starts from the net's reset key. Random cached steps are
+    # not a path tree: following their directions back can leave the map
+    # and read beyond the array, which no completed search leaves behind.
+    if search or rng.random() < 0.3:
         key = {"x": -1, "y": -1, "unit": 0, "player": -1, "flags": 0}
     else:
         key = {"x": rng.randrange(m["width"]), "y": rng.randrange(m["height"]),
@@ -301,10 +296,7 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
 
 
 def finish(rng: random.Random, st, ctx: dict, vals: dict[str, int]):
-    """For the search, with keep_arrays now and then the net's key the
-    search's, so that it goes on from the kept arrays: their steps hold
-    what they hold (random bytes, of which a step's state, reached or not,
-    and its direction back count) and the frontier is empty."""
+    """Put a city at a roads-only search's start, as its caller does."""
     p = ctx.get("path")
     if not p or not p["arrays"] or "path-flags" not in vals:
         return
@@ -319,25 +311,6 @@ def finish(rng: random.Random, st, ctx: dict, vals: dict[str, int]):
         t = unit_queries.tile_of(m, x, y)
         st.write(t + unit_queries.TILE_CITY, rng.randrange(unit_queries.CITIES).to_bytes(2, "little"))
         st.write(t + TILE_CITY_OWNER, bytes([vals["path-player"] & 0xFF]))
-    if not vals["path-flags"] & KEEP_ARRAYS:
-        return
-    if rng.random() < 0.5:
-        return
-    # The key's flags the search's, new_path either way, but beside
-    # unknown_capped (real games' keys have none with both).
-    flags = vals["path-flags"] ^ (NEW_PATH if rng.random() < 0.5 else 0)
-    key = {"x": vals["path-x"], "y": vals["path-y"], "unit": vals["path-unit"], "player": vals["path-player"],
-           "flags": flags & ~NEW_PATH if flags & UNKNOWN_CAPPED else flags}
-    for name, v in key.items():
-        w32(st, p["net"] + NET_KEY[name], v)
-    st.write(p["arrays"]["kept_frontier"] + STEP_NEXT, bytes(2))
-    # A finished search leaves no step in its frontier, which is empty: the
-    # steps' random bytes but for that flag, and their moves left small.
-    data = bytearray(rng.randbytes(STEP_SIZE * p["step_count"]))
-    for i in range(p["step_count"]):
-        data[STEP_SIZE * i + 3] &= ~(IN_FRONTIER >> 24) & 0xFF
-        data[STEP_SIZE * i + STEP_MOVES_LEFT] = rng.choice((0, 1, 2, 3, 3, 6, 9))
-    st.write(p["arrays"]["kept_steps"], bytes(data))
 
 
 def from_place(rng: random.Random, p: dict, q: dict, edge: int | None) -> tuple[int, int]:
@@ -350,8 +323,12 @@ def from_place(rng: random.Random, p: dict, q: dict, edge: int | None) -> tuple[
         return rng.choice(((-1, 0), (w, 0), (0, -1), (0, h), (rng.getrandbits(31), rng.randrange(h))))
     e = edge if edge is not None else rng.randrange(2)
     if e == 0 and 0 <= q["x"] < w and 0 <= q["y"] < h:
-        return q["x"], q["y"]
-    return rng.randrange(w), rng.randrange(h)
+        x, y = q["x"], q["y"]
+    else:
+        x, y = rng.randrange(w), rng.randrange(h)
+    # Tile coordinates have the row's parity. An arbitrary x can name the
+    # same tile initially but make the walk back miss its start.
+    return ((x & ~1) | (y & 1), y) if p["arrays"] else (x, y)
 
 
 def to_place(rng: random.Random, p: dict, edge: int | None) -> tuple[int, int]:
@@ -414,6 +391,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         # Off the map, none (-1), where real games' callers pass it.
         p["goal"] = [(rng.randrange(w), rng.randrange(h)), p["from"],
                      (-1, -1) if "path-goal-x" in p["negative"] else p["from"]][e]
+        x, y = p["goal"]
+        if x >= 0 and y >= 0:
+            p["goal"] = (x & ~1) | (y & 1), y
         return p["goal"][0] & M32
     if base == "path-goal-y":
         return p["goal"][1] & M32
