@@ -171,7 +171,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # unit, and the record), which a leader's hurry asks.
     for a in cq["cities"]:
         kind = rng.choice((1, 1, 2, 0))
+        if kind == 1 and not cq["n"]:
+            kind = 2
         st.write(a + CITY_ORDER, struct.pack("<ii", rng.randrange(max(cq["n"] if kind == 1 else cq["types"], 1)), kind))
+    for b in range(cq["n"]):
+        at = unit_queries.read32(st, places["scenario_buildings"]) + city_queries.BUILDING_SIZE * b
+        w32(st, at + city_queries.BUILDING["spaceship_part"], rng.choice((M32, M32, M32, 0, 1, 2)))
 
     # The unit: its vtable's liking of a telepad a callback, its moves used
     # mostly none or few, its leader kind and captive's race.
@@ -191,6 +196,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # A great leader's kind (unit.h's bits, one of them: spawn_unit sets
     # one), and a captive's race, a RACE index, or -1 for none.
     w32(st, u + UNIT_KIND, rng.choice((0, 0, 1, 2)))
+    # Leaders hurry production in their own right, as well as through an
+    # army's member type. The query world's army setup otherwise replaces
+    # the main type's leader ability with movement abilities alone.
+    leader_type = r["types"] + TYPE_SIZE * q["type"] + unit_queries.TYPE["abilities"]
+    if not q["army"] and rng.random() < 0.5:
+        w32(st, leader_type, unit_queries.read32(st, leader_type) | 1 << unit_queries.LEADERS[0])
     st.write(u + UNIT_CAPTIVE_RACE, bytes([0xFF if rng.random() < 0.8 else rng.randrange(32)]))
     # The units on its tile mostly its owner's, so that its telepads and
     # captives are there; those around it now and then of another player.
@@ -281,10 +292,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # flags and techs), the rest other objects'.
     flags = [unit_queries.few(rng, (1, 7, 20), 0.3) for _ in range(TECHS)]
     unit_queries.scenario_array(st, places, ctx, "techs",
-                                unit_queries.place_strided(rng, lay, st, flags, TECH_SIZE, TECH_FLAGS) - TECH_FLAGS, TECHS)
+                                unit_queries.place_strided(rng, lay, st, flags, TECH_SIZE, TECH_FLAGS,
+                                                           "scenario.techs[]") - TECH_FLAGS, TECHS)
     job_techs = [M32 if rng.random() < 0.3 else rng.randrange(TECHS + 1) for _ in range(JOBS)]
     unit_queries.scenario_array(st, places, ctx, "worker_jobs",
-                                unit_queries.place_strided(rng, lay, st, job_techs, JOB_SIZE, JOB_TECH) - JOB_TECH, JOBS)
+                                unit_queries.place_strided(rng, lay, st, job_techs, JOB_SIZE, JOB_TECH,
+                                                           "scenario.worker_jobs[]") - JOB_TECH, JOBS)
     # The rules.
     # The rules: cities per army (the reset clamps it to 1 at least) and the
     # upgrade's cost per shield, as real games' rules have them, the army's
@@ -370,7 +383,25 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         # A unit to carry is one (its callers walk a tile's units).
         if base == "command-carried" and e == 0:
             e = 2
-        return [0, q["unit"], rng.choice(q["stack"] or [q["unit"]]), rng.choice(q["near"] or [q["unit"]])][e]
+        chosen = [0, q["unit"], rng.choice(q["stack"] or [q["unit"]]), rng.choice(q["near"] or [q["unit"]])][e]
+        if base == "command-carried" and chosen != q["unit"] and rng.random() < 0.6:
+            # A scenario can provide matching telepads and travellers.
+            # Independent random lists rarely put a traveller's own pad in
+            # its list, so never exercise the hit-point and range checks.
+            r = ctx["unit-rules"]
+            pad = r["types"] + TYPE_SIZE * q["type"]
+            traveller = r["types"] + TYPE_SIZE * unit_queries.read32(st, chosen + unit_queries.UNIT["type"])
+            for at, bit in ((pad, 0x4000), (traveller, 0x8000)):
+                w32(st, at + TYPE_ACTIONS + 4, unit_queries.read32(st, at + TYPE_ACTIONS + 4) | bit)
+            int_list(rng, lay, st, traveller + TYPE_TELEPADS, [q["type"]], TELEPADS)
+            w32(st, q["unit"] + unit_queries.UNIT["damage"], 0)
+            if not q["army"] and rng.random() < 0.5:
+                level = unit_queries.read32(st, q["unit"] + unit_queries.UNIT["experience"])
+                levels = unit_queries.read32(st, places["scenario_experience"])
+                hp = unit_queries.read32(st, levels + unit_queries.EXPR_SIZE * level + unit_queries.EXPR_HP) + \
+                    unit_queries.read32(st, pad + unit_queries.TYPE["hit_point_bonus"])
+                w32(st, q["unit"] + unit_queries.UNIT["damage"], hp - 1)
+        return chosen
     if base == "command-type":
         popup_form(rng, lay, st, guests)
         e = edge if edge is not None else rng.choices(range(2), (3, 1))[0]

@@ -15,10 +15,6 @@ reason."""
 # The share of an original's blocks that its function's states must reach.
 FLOOR = 0.8
 
-# Whether a function under the floor fails the run (--coverage-floor makes
-# it fail regardless), off until the generators under it are fixed.
-FAILS = False
-
 _SMALL_BLOCKS = ("the runtime picks its heap at run time (__heap_select), and on the platform's Windows version it "
                  "picks the process heap: the small-block heaps' paths (__active_heap 2 and 3) never run "
                  "(docs/re/crt.md, \"The heap it chooses\")")
@@ -48,9 +44,6 @@ EXCEPTIONS: dict[str, str] = {
                           "1); the game is a GUI program (docs/re/crt.md, \"Not used, or not by the game\")"),
     "_free_osfhnd": ("its clearing of handles 0 to 2 with SetStdHandle is a console program's only (__app_type "
                            "1); the game is a GUI program (docs/re/crt.md, \"Not used, or not by the game\")"),
-    "civilopedia_read": ("its entries' allocations failing (the e == 0 branch of each, which adds a null entry): "
-                               "its later passes call methods of every entry, which a null one crashes, so the "
-                               "states hold their allocations, as the game's do but out of memory"),
     "sprintf": ("the string's count starts at 0x7FFFFFFF: _flsbuf runs only after 2 GiB of output"),
     "realloc": _SMALL_BLOCKS + ("; and the size-0 blocks before HeapAlloc and HeapReAlloc are dead, as realloc "
                                 "frees and returns at a size of 0 on entry"),

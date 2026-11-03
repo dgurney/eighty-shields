@@ -491,7 +491,34 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "city-building":
         e = edge if edge is not None else rng.choices(range(BUILDING_EDGES + 1), (1,) * BUILDING_EDGES + (10,))[0]
         # One the scenario has: the game asks of none past its count.
-        return [0, q["n"] - 1, rng.randrange(q["n"])][e]
+        b = [0, q["n"] - 1, rng.randrange(q["n"])][e]
+        if ctx.get("function") == "city_can_build_improvement" and rng.random() < 0.7:
+            # Ask about an unbuilt improvement with one requirement at a
+            # time. Independent requirements usually reject it before the
+            # city checks its coast, water, size and worked resources.
+            city = q["cities"][q["own"]]
+            for off in (CITY_IMPROVEMENTS, CITY_IMPROVEMENTS_TOO):
+                at = city + off + 4 * (b >> 5)
+                w32(st, at, unit_queries.read32(st, at) & ~(1 << (b & 31)))
+            owner = places["players"] + PLAYER_SIZE * q["owner"] + PLAYER_HASH
+            st.write(owner + 4, bytes(12))
+            if "players_hash" in places:
+                st.write(places["players_hash"] + PLAYER_SIZE * q["owner"] + 4, bytes(12))
+            at = q["buildings_at"] + BUILDING_SIZE * b
+            mode = rng.randrange(11)
+            fields = {"obsolete_by": M32, "required_government": M32, "required_building": M32,
+                      "bombard_defence": int(mode == 8), "small_wonder_flags": 1 << 5 if mode == 9 else 0,
+                      "characteristics": 8 if mode == 9 else int(mode == 7),
+                      "flags": 1 << (0, 11, 12, 14, 15, 19, 31)[mode] if mode < 7 else 0}
+            if mode == 10 and q["n"] > 1:
+                fields["required_building"] = (b + 1) % q["n"]
+                fields["required_building_count"] = 1
+            for field, v in fields.items():
+                w32(st, at + BUILDING[field], v)
+            st.write(at + BUILDING["required_resources"], struct.pack("<ii", 0 if mode == 6 else -1, -1))
+            if mode == 6:
+                w32(st, city + CITY["resources"][0], unit_queries.read32(st, city + CITY["resources"][0]) | 1)
+        return b
     if base == "city-building-or-none":
         # Or none (-1), a BLDG record's requirement of none, which whether a
         # city has an improvement answers.

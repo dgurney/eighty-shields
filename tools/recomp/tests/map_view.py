@@ -134,6 +134,12 @@ def map_view(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
 def renderer(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], places: dict[str, int],
              ctx: dict, at: int | None = None) -> int:
     m = world_map(ctx, "map-renderer")
+    if ctx.get("function") == "map_renderer_draw_terrain":
+        from . import gen_overrides
+        # Generated maps can draw polar icecaps (map.h's flag 4), on their
+        # first and last two rows when they do not wrap north to south.
+        m["flags"] |= 4
+        ctx.setdefault("map-words", {})[gen_overrides.MAP_WRAP // 4] = m["flags"]
     vtable = table(lay, st, {at: guests[f"thiscall{n}"] for at, n in RENDERER_SLOTS.items()})
     data = Sparse(RENDERER_SIZE)
     data[0:4] = d(vtable)

@@ -154,7 +154,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import advisors, city_screen, diplomacy_screen, front_end, map_view, scenario_list
+from . import advisors, city_screen, diplomacy_screen, front_end, map_view, scenario_list, unit_commands
 from .harness import DATA, Sparse
 
 M32 = 0xFFFFFFFF
@@ -225,7 +225,8 @@ GUESTS = {"context-menu": (("menu_run", None), ("thiscall0", None)),
           "main-screen-units": (("thiscall0", None), ("thiscall1", None)),
           "main-screen-keys": (("thiscall0", None), ("thiscall1", None), ("popup_text", None), ("thiscall3", None)),
           "main-screen-menu": (("thiscall0", None), ("thiscall1", None), ("popup_text", None), ("thiscall3", None)),
-          "main-gui": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None)),
+          "main-gui": unit_commands.GUESTS["command-unit"] +
+                      (("thiscall0", None), ("thiscall1", None), ("thiscall3", None)),
           "tile-info": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("thiscall6", None)),
           "popup-show": (("thiscall0", None), ("thiscall0_ok", None), ("thiscall1", None), ("thiscall3", None),
                          ("cdecl2", None), ("popup_can_show", None))}
@@ -1065,7 +1066,6 @@ def button_at(rng: random.Random, lay, st, a: int, guests: dict[str, int]):
 
 def main_gui(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], ctx: dict | None,
              places: dict[str, int]) -> int:
-    from . import unit_commands
     # The advisors (a global object, its vtable its first word), whose run
     # (slot 0x110) a button opens.
     st.write(places["advisors"], d(vtable_of(lay, st, {0x110: "window_run"}, guests)))
@@ -1100,6 +1100,12 @@ def gui_point(rng: random.Random, ctx: dict | None, axis: int, edge: int | None)
     if not ctx or "gui" not in ctx:
         raise RuntimeError("a gui-x or gui-y needs a main-gui before it")
     left, top, right, bottom = ctx["gui"]
+    if ctx.get("function") == "main_gui_click_status_panel" and rng.random() < 0.5:
+        # Click the unit picture as well as the panel's unrelated boxes.
+        # All generated icons are 32..64 pixels high, so the middle of the
+        # smallest one's visible band also lies inside each larger one.
+        return (left + 0x1B + rng.randrange(32) if axis == 0 else
+                top + (bottom - top) // 4 - 0x14 - 4) & M32
     lo, hi = (left, right) if axis == 0 else (top, bottom)
     middle = (bottom - top) // 2 + top
     edges = [left, left + 0x2F, left + 0x30, left + 0x1B, right - 0x1B] if axis == 0 else \
@@ -1107,6 +1113,38 @@ def gui_point(rng: random.Random, ctx: dict | None, axis: int, edge: int | None)
     e = edge if edge is not None else rng.choices(range(5), (3, 6, 1, 1, 1))[0]
     return [rng.choice(edges) + rng.choice((-1, 0, 0, 1)), rng.randrange(lo, hi + 1), lo - rng.randrange(1, 50),
             hi + rng.randrange(1, 50), rng.randrange(-100, 1200)][e] & M32
+
+
+def map_cities(rng: random.Random, lay, st, places: dict[str, int], ctx: dict, x: int, y: int):
+    """Put a listed city on an on-map lookup's tile, as founding does."""
+    from . import gen_overrides, unit_queries, world
+    m = ctx["world-map"]
+    if not 0 <= x < m["width"] or not 0 <= y < m["height"] or (x + y) & 1 or rng.random() < 0.3:
+        return
+    slots = unit_queries.read32(st, places["city_list"] + 4)
+    last = unit_queries.read32(st, places["city_list"] + 0x10)
+    if last == M32:
+        return
+    cities = [i for i in range(gen_overrides.ID_SLOTS) if i <= last and
+              unit_queries.read32(st, slots + 8 * i + 4)]
+    if not cities:
+        return
+    cid = rng.choice(cities)
+    item = unit_queries.read32(st, slots + 8 * cid + 4)
+    st.write(item - gen_overrides.ID_LIST_ITEM + 0x24, struct.pack("<HH", x, y))
+    owner_at = item - gen_overrides.ID_LIST_ITEM + 0x28
+    owner = next(data[owner_at - at] for at, data in reversed(st.writes) if at <= owner_at < at + len(data))
+    index = (m["width"] // 2) * y + x // 2
+    data = world.world_tile(rng, m["vtable"])
+    flags = world.TILE.get(data, "flags", 1)
+    world.TILE.set(data, "flags", flags & ~0xFF00 | 2 << 12 | 2 << 8, 1)
+    tile = lay.place(len(data), 0)
+    st.write(tile, data)
+    m["tiles"][index] = tile
+    st.write(m["array"] + 4 * index, d(tile))
+    st.write(tile + world.TILE.offset("city"), struct.pack("<h", cid))
+    st.write(tile + world.TILE.offset("territory"), bytes([owner]))
+    st.write(tile + 0x21, bytes([owner]))
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],

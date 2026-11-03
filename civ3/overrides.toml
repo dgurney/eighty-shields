@@ -4781,9 +4781,10 @@ level = "native"
 [main_gui_click_status_panel]
 address = 0x00555f80
 args = ["ecx=main-gui", "gui-x", "gui-y"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", turn_waiting = "one-of:0,1", "game+0x28" = "one-of:0,2,0xe", unit_icons = "gui-icons" }
+globals = { map = "map-world", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", turn_waiting = "one-of:0,1", "game+0x28" = "one-of:0,2,0xe", unit_icons = "gui-icons" }
 returns = "none"
 level = "native"
+states = 512
 
 [mp_send_unit_command]
 address = 0x004714c0
@@ -4999,6 +5000,7 @@ args = ["ecx=query-unit", "query-passenger"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
+states = 512
 
 [unit_select_transport]
 address = 0x005c5f70
@@ -5142,6 +5144,7 @@ args = ["ecx=move-unit", "move-state"]
 globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
 returns = "none"
 level = "native"
+states = 512
 
 [unit_pop_next_move]
 address = 0x005b3290
@@ -5383,6 +5386,7 @@ args = ["ecx=move-unit", "move-x", "move-y", "move-player"]
 globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x3a268" = "mp-queue", str_units_captured = "image", str_unit_captured = "image", str_units_destroyed = "image", str_unit_destroyed = "image", str_their_units_captured = "image", str_their_unit_captured = "image" }
 returns = "al"
 level = "native"
+states = 1024
 
 # What they call: the main screen's drawing of a tile (its kind 3 a city's
 # [guess]) and its message of a hut's outcome (cdecl, by the outcome's
@@ -5391,6 +5395,7 @@ level = "native"
 # Leader_create_city), the unit a hut gives it and the depth of a tech's
 # prerequisites [guess]; a network game's messages of a new city, its owner
 # and its name [guess].
+
 [main_screen_draw_tile]
 address = 0x004e6b50
 recompiled = true
@@ -5521,6 +5526,7 @@ args = ["ecx=move-unit", "move-job"]
 globals = { map = "map-world", float_1_5 = "image", float_half = "image", str_harvest_forest = "image" }
 returns = "none"
 level = "native"
+states = 1024
 
 [unit_build_airfield]
 address = 0x005b3790
@@ -5862,6 +5868,7 @@ args = ["ecx=move-unit"]
 globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", "mp_object+0x3a268" = "mp-queue", str_ship_sunk = "image", str_jungle_disease = "image" }
 returns = "none"
 level = "native"
+states = 1024
 
 [unit_can_heal_at]
 address = 0x005beb60
@@ -5889,6 +5896,7 @@ args = ["ecx=move-unit"]
 globals = { map = "map-world", str_summary_golden_age = "image" }
 returns = "none"
 level = "native"
+states = 512
 
 [unit_form_army]
 address = 0x005bca20
@@ -6562,6 +6570,7 @@ globals = { map = "map-world" }
 returns = "al"
 stray = [0x004c002c]
 level = "native"
+states = 512
 
 [city_building_defence_bonus]
 address = 0x004c10b0
@@ -6620,6 +6629,7 @@ address = 0x004b1190
 args = ["ecx=turn-city", "turn-yield", "bool"]
 globals = { map = "map-world" }
 level = "native"
+states = 512
 
 [city_add_happiness_from_buildings]
 address = 0x004bd420
@@ -6633,7 +6643,7 @@ level = "native"
 # names), of such a city; the tester keeps the image's 0.51.
 [city_pollution_from_population]
 address = 0x004b1a50
-args = ["ecx=turn-city"]
+args = ["ecx=metropolis-city"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -6645,7 +6655,7 @@ level = "native"
 
 [city_total_pollution]
 address = 0x004b1c10
-args = ["ecx=turn-city"]
+args = ["ecx=metropolis-city"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -6712,6 +6722,7 @@ args = ["ecx=turn-city-unit"]
 globals = { map = "map-world", screen_player = "only-of:1", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
+states = 512
 
 [city_add_building_if_done]
 address = 0x004b9270
@@ -7062,11 +7073,13 @@ recompiled = true
 [player_unlock_technology]
 address = 0x00561860
 args = ["ecx=phase-player", "phase-tech", "bool", "bool", "bool"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
+states = 512
 
 # the trade network's connections (C3X's Trade_Net_recompute_city_cons_and_res).
+
 [trade_net_recompute_city_connections]
 address = 0x0057de90
 recompiled = true
@@ -7634,10 +7647,11 @@ level = "native"
 # value among its words: "L1D\0" at 0x00730a68.
 [game_city_site_ok]
 address = 0x00442480
-args = ["ecx=move-unit", "move-x", "move-y", "move-player", "bool", "pointer-or-null"]
+args = ["ecx=move-game", "move-x", "move-y", "move-player", "bool", "pointer-or-null"]
 globals = { map = "map-world" }
 stray = [0x0044314c]
 level = "native"
+states = 1024
 
 [player_landmass_has_site]
 address = 0x00449cf0
@@ -7652,6 +7666,7 @@ args = ["ecx=move-unit", "move-x", "move-y"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
+states = 1024
 
 [unit_ai_move_settler]
 address = 0x0045f630
@@ -7659,6 +7674,7 @@ args = ["ecx=move-unit"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
+states = 2048
 
 # What the sites and the settlers call: the map's checks of a site, the
 # sea, fresh water, a river and a lake within reach, the resources' kinds,
@@ -7831,10 +7847,12 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
+states = 4096
 
 # What the workers call: a tile's food and commerce before its
 # improvements [guess: the landmark's or the terrain's], the map's yields of
 # a tile for a city, and the unit's end of its moves.
+
 [tile_base_food]
 address = 0x005dbd80
 recompiled = true
@@ -7863,6 +7881,7 @@ globals = { map = "map-world" }
 returns = "none"
 precision = [24, 53, 64]
 level = "native"
+states = 512
 
 [city_ai_set_production]
 address = 0x00436fe0
@@ -7923,6 +7942,7 @@ args = ["ecx=move-city"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
+states = 1024
 
 [city_ai_manage]
 address = 0x00433ee0
@@ -8058,6 +8078,7 @@ args = ["ecx=move-unit"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
+states = 1024
 
 [unit_ai_escort]
 address = 0x0044e8e0
@@ -8065,6 +8086,7 @@ args = ["ecx=move-unit"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
+states = 1024
 
 [unit_ai_can_sacrifice]
 address = 0x005c32f0
@@ -8132,6 +8154,7 @@ args = ["ecx=move-unit", "move-x", "move-y"]
 globals = { map = "map-world" }
 returns = "eax"
 level = "native"
+states = 2048
 
 # What the dispatcher and the escort call: the move functions of the AI's
 # strategies (those of #218 too), the barbarians' and the king's (C3X's
@@ -8141,11 +8164,6 @@ level = "native"
 # escorters (index, first), whether it may stand on a tile, its sacrifice in
 # a city, its wait in a state, and its attack on a tile (C3X's
 # Unit_attack_tile).
-
-
-
-
-
 
 [unit_ai_cruise_missile]
 address = 0x004566e0
@@ -8186,6 +8204,7 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", nearest_city_steps = "one-of:0,1,5,12" }
 returns = "none"
 level = "native"
+states = 2048
 
 [unit_ai_air_transport]
 address = 0x00459ce0
@@ -8200,6 +8219,7 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
+states = 1024
 
 [unit_ai_carrier]
 address = 0x0045bf90
@@ -8207,6 +8227,7 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
+states = 1024
 
 [unit_ai_wait_for_aircraft]
 address = 0x0044e520
@@ -8218,6 +8239,7 @@ address = 0x0044c8e0
 args = ["ecx=found-unit", "found-city", "bool"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
+states = 1024
 
 [unit_ai_strike_value]
 address = 0x0044cd40
@@ -8232,11 +8254,11 @@ level = "native"
 
 [unit_ai_icbm]
 address = 0x00460540
-states = 512
 args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
+states = 1024
 
 [unit_ai_naval_missile]
 address = 0x00460620
@@ -8244,6 +8266,7 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
+states = 1024
 
 [unit_wake_passengers]
 address = 0x005c5ae0
@@ -8316,6 +8339,7 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
+states = 2048
 
 [unit_ai_barbarian]
 address = 0x0044fae0
@@ -8323,6 +8347,7 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", nearest_city_steps = "one-of:0,1,5,12" }
 returns = "none"
 level = "native"
+states = 1024
 
 [unit_ai_army]
 address = 0x004557d0
@@ -8330,6 +8355,7 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
+states = 1024
 
 [unit_ai_defence]
 address = 0x00452510
@@ -8337,6 +8363,7 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
+states = 4096
 
 [unit_ai_offence]
 address = 0x004507b0
@@ -8344,6 +8371,7 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
+states = 2048
 
 [unit_ai_seek_escortee]
 address = 0x0044ec70
@@ -8496,6 +8524,7 @@ address = 0x00440ee0
 args = ["ecx=phase-valuer", "trade-list", "trade-list", "phase-rival", "bool", "bool", "bool", "bool", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4"]
 globals = { map = "map-world" }
 level = "native"
+states = 512
 
 # What the AI's value of a deal calls (docs/re/diplomacy.md): whether a
 # GOOD record is a luxury or a strategic resource (type 1 or 2), and a
@@ -8971,10 +9000,11 @@ level = "native"
 [game_check_victory]
 address = 0x004f1b60
 args = ["bool"]
-globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x24" = "one-of:0x42209,0x42219,0x4811f,0x4815f,0x481db,0x481df,0x489df,0x4a400,0x4c1df,0x5811f,0x5a000,0x681df,0x48000,0x48001,0x48002,0x48004,0x48008,0x48010,0x58000,0x58015,0x66000,0x5601f", "game+0x48" = "one-of:0xffffffff,0xffffffff,0xffffffff,0,5", "game+0x50" = "one-of:0,0,1,10", "game+0x339" = "one-of:0,0,0,1", game_setup_alliance_victory_type = "one-of:0,1,1", turn_limit_warned = "bool", quit_game = "one-of:0,0,0,0,0,0,0,1", game_setup = "game-setup", text_labels = "turn-labels" }
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x24" = "one-of:0x42209,0x42219,0x4811f,0x4815f,0x481db,0x481df,0x489df,0x4a400,0x4c1df,0x5811f,0x5a000,0x681df,0x48000,0x48001,0x48002,0x48004,0x48008,0x48010,0x58000,0x58015,0x66000,0x5601f", "game+0x48" = "one-of:0xffffffff,0xffffffff,0xffffffff,0,5", "game+0x50" = "one-of:0,0,1,10", "game+0x339" = "one-of:0,0,0,1", game_setup_alliance_victory_type = "one-of:0,1,1", turn_limit_warned = "bool", quit_game = "one-of:0,0,0,0,0,0,0,1", game_setup = "victory-setup", text_labels = "turn-labels" }
 returns = "al"
 precision = [24, 53, 64]
 level = "native"
+states = 512
 
 [game_united_nations_vote]
 address = 0x004f6810
@@ -9069,9 +9099,11 @@ recompiled = true
 [game_start]
 address = 0x0054f5d0
 args = ["bool"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4,jgl_hwnd@0x20", text_labels = "label-table", text_buffer = "text-buffer", script_file = "image:strings", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "buffer:0x200", str_version_file = "image", str_remark = "image", str_version_number = "image", str_dash = "image", mp_join_pending = "one-of:0,0,1", mp_join_direct = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", quit_game = "main-loop", "new_game+4" = "one-of:0,8" }
+# The adjacent direct/pending join bytes share one generated dword.
+globals = { jgl = "object:jgl_is_rgb565@0xb4,jgl_hwnd@0x20", text_labels = "label-table", text_buffer = "text-buffer", script_file = "image:strings", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "buffer:0x200", str_version_file = "image", str_remark = "image", str_version_number = "image", str_dash = "image", mp_join_direct = "one-of:0,1,0x100,0x101", "popup_vtable+0x170" = "callback:thiscall6", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", quit_game = "main-loop", "new_game+4" = "one-of:0,8" }
 returns = "eax"
 level = "native"
+states = 512
 
 [main_screen_start_turns]
 address = 0x004eb8a0
@@ -9148,9 +9180,10 @@ level = "native"
 [city_plague_turn]
 address = 0x004b3c30
 args = ["ecx=phase-city"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3,7" }
+globals = { map = "map-world", zoom_to_city = "bool", screen_player = "only-of:1,2,3,7" }
 returns = "none"
 level = "native"
+states = 512
 
 [city_plague_end]
 address = 0x004b4090
@@ -12316,7 +12349,7 @@ level = "native"
 [player_propose_treaties]
 address = 0x0043e470
 args = ["ecx=phase-trader", "phase-rival"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 # Enough states for the AI's draws and moods to reach its paths.
 states = 2048
@@ -12325,7 +12358,7 @@ level = "native"
 [player_negotiate_with]
 address = 0x0043f3f0
 args = ["ecx=phase-trader", "phase-other"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 # Enough states for the AI's draws and moods to reach its paths.
 states = 2048
@@ -12348,7 +12381,7 @@ level = "native"
 [player_ai_propose_trade]
 address = 0x00439a10
 args = ["ecx=phase-trader", "phase-other", "bool"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
 states = 1024
@@ -12555,12 +12588,14 @@ args = ["phase-spy", "ecx=spy-owner", "spy-target"]
 globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
+states = 1024
 
 # What espionage calls: the culture opinion of two cultures, a CULT record
 # (on an object it does not read [guess]), the AI's cities to spread
 # propaganda in and to sabotage (the player's slots 0x68 and 0x6c, called
 # directly), the network's mission sent to the host, and the missions'
 # outcomes (#210, at the end).
+
 [culture_opinion]
 address = 0x004f8c50
 recompiled = true
@@ -13118,7 +13153,7 @@ level = "native"
 address = 0x005a0050
 args = ["ecx=scen-map", "scen-count", "scen-civs", "scen-civ", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "bool"]
 dead_args = true
-globals = { map = "map-world", cursor_busy_flag = "only-of:0,0,1", "game_setup+0x10" = "only-of:0,0xffffffff,0x80000000", str_space = "image", str_ellipsis = "image", str_none = "image", mp_player_records = "scen-mp-records", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { map = "map-world", cursor_busy_flag = "only-of:0,0,1", "game_setup+0x10" = "scen-alliance-count", str_space = "image", str_ellipsis = "image", str_none = "image", mp_player_records = "scen-mp-records", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -14436,9 +14471,10 @@ recompiled = true
 [foreign_advisor_word]
 address = 0x00427fc0
 args = ["ecx=advisor-words", "buffer:0x100", "diplomacy-other"]
-globals = { map = "map-world", script_file = "image:strings", prefs_value = "prefs-text", screen_player = "trader-screen", str_dipl_fear = "image", str_dipl_their_science_equal = "image", str_dipl_their_science_more = "image", str_dipl_their_science_less = "image", str_dipl_their_cultural = "image", str_dipl_act_of_aggression = "image", str_dipl_best_unit = "image", str_dipl_cultural = "image", str_dipl_science_equal = "image", str_dipl_science_less = "image", str_dipl_science_more = "image", str_dipl_military_equal = "image", str_dipl_military_less = "image", str_dipl_military_more = "image", str_dipl_trade_has_route_surplus = "image", str_dipl_trade_has_route_them = "image", str_dipl_trade_has_route = "image", str_dipl_foreign_betrayal = "image", str_dipl_foreign_liar = "image", str_dipl_foreign_have_not_met = "image" }
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_dipl_fear = "image", str_dipl_their_science_equal = "image", str_dipl_their_science_more = "image", str_dipl_their_science_less = "image", str_dipl_their_cultural = "image", str_dipl_act_of_aggression = "image", str_dipl_best_unit = "image", str_dipl_cultural = "image", str_dipl_science_equal = "image", str_dipl_science_less = "image", str_dipl_science_more = "image", str_dipl_military_equal = "image", str_dipl_military_less = "image", str_dipl_military_more = "image", str_dipl_trade_has_route_surplus = "image", str_dipl_trade_has_route_them = "image", str_dipl_trade_has_route = "image", str_dipl_foreign_betrayal = "image", str_dipl_foreign_liar = "image", str_dipl_foreign_have_not_met = "image" }
 returns = "al"
 level = "native"
+states = 512
 
 [surface_line_height]
 address = 0x005fe8a0
@@ -14532,7 +14568,7 @@ args = ["ecx=civilopedia", "pedia-file", "pedia-file", "one-of:1"]
 # Its reading of the install's Civilopedia makes some 130 entries and nodes
 # on the heap.
 heap = 0x60000
-globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_game_concepts_keys = "image", str_civilopedia_file = "image", __lc_handle = "image", scenario_tech_count = "only-of:0,1,2", scenario_techs = "pedia-techs", scenario_building_count = "only-of:0,1,2", scenario_buildings = "pedia-buildings", scenario_good_count = "only-of:0,1,2", scenario_goods = "pedia-goods", scenario_unit_type_count = "only-of:0,1,2", scenario_unit_types = "pedia-units", scenario_worker_job_count = "only-of:0,1,2", scenario_worker_jobs = "pedia-jobs", scenario_terrain_count = "only-of:14", scenario_terrains = "pedia-terrains", scenario_government_count = "only-of:0,1,2", scenario_governments = "pedia-governments", scenario_civilization_count = "only-of:1", "civilopedia_concept_vtable+8" = "callback:thiscall0", "civilopedia_invalid_vtable+8" = "callback:thiscall0", "civilopedia_tech_vtable+8" = "callback:thiscall0", "civilopedia_unit_vtable+8" = "callback:thiscall0", "civilopedia_government_vtable+8" = "callback:thiscall0" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_game_concepts_keys = "image", str_civilopedia_file = "image", __lc_handle = "image", scenario_tech_count = "only-of:1,2", scenario_techs = "pedia-techs", scenario_building_count = "only-of:1,2", scenario_buildings = "pedia-buildings", scenario_good_count = "only-of:1,2", scenario_goods = "pedia-goods", scenario_unit_type_count = "only-of:1,2", scenario_unit_types = "pedia-units", scenario_worker_job_count = "only-of:1,2", scenario_worker_jobs = "pedia-jobs", scenario_terrain_count = "only-of:14", scenario_terrains = "pedia-terrains", scenario_government_count = "only-of:1,2", scenario_governments = "pedia-governments", scenario_civilization_count = "only-of:1,2,3", scenario_civilizations = "pedia-civilizations", "civilopedia_concept_vtable+8" = "callback:thiscall0", "civilopedia_invalid_vtable+8" = "callback:thiscall0", "civilopedia_tech_vtable+8" = "callback:thiscall0", "civilopedia_unit_vtable+8" = "callback:thiscall0", "civilopedia_government_vtable+8" = "callback:thiscall0" }
 returns = "none"
 level = "native"
 

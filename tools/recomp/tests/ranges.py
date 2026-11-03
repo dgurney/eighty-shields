@@ -611,15 +611,24 @@ def array_count(rec: Record, mem: Memory, objects, key: str, parent_at: int) -> 
     return max(0, int.from_bytes(b, "little", signed=f["type"] == "i")) * per
 
 
-def walker(rec: Record, mem: Memory, end=None):
+def walker(rec: Record, mem: Memory, end=None, parts=(), typed_parts=None):
     """The function that gives the tester's objects of a base (a key of the
     record's) that the state with the memory `mem` has: the static objects,
     and what they lead to. `end(at)`, where given, is where the placement
     an object at `at` starts in ends: a field past it is another object's,
     which leads nowhere of the object's."""
     addrs: dict[str, list[int]] = {}
+    typed_spans = {(lo, hi, at) for (_, at), spans in (typed_parts or {}).items() for lo, hi in spans}
+    record_parts: dict[int, list[tuple[int, int]]] = {}
+    for part in parts:
+        if len(part) == 3 and part not in typed_spans:
+            record_parts.setdefault(part[2], []).append((part[0], part[1]))
+    owned: dict[tuple[str, int], list[tuple[int, int]]] = dict(typed_parts or {})
 
-    def has(o: int, off: int) -> bool:
+    def has(base: str, o: int, off: int) -> bool:
+        spans = owned.get((base, o), record_parts.get(o))
+        if spans is not None:
+            return any(lo <= o + off and o + off + 4 <= hi for lo, hi in spans)
         return end is None or o + off + 4 <= end(o)
 
     def objects(key: str) -> list[int]:
@@ -637,7 +646,17 @@ def walker(rec: Record, mem: Memory, end=None):
             for o in objects(b["parent"]):
                 for idx in itertools.product(*(range(n) for _, n in b["dims"])):
                     at = o + b["offset"] + sum(i * s for i, (s, _) in zip(idx, b["dims"]))
-                    if mem.written(at, b["size"]):
+                    parent_parts = owned.get((b["parent"], o), record_parts.get(o))
+                    if parent_parts is not None:
+                        spans = [(max(lo, at), min(hi, at + b["size"])) for lo, hi in parent_parts
+                                 if lo < at + b["size"] and at < hi]
+                    else:
+                        stop = min(at + b["size"], end(o)) if end is not None else at + b["size"]
+                        spans = [(at, stop)] if at < stop else []
+                    if not spans:
+                        continue
+                    owned[(key, at)] = spans
+                    if any(mem.written(lo, hi - lo) for lo, hi in spans):
                         found.append(at)
         elif b["kind"] == "h" and key in ID_LISTS:
             static, field = ID_LISTS[key]
@@ -646,7 +665,7 @@ def walker(rec: Record, mem: Memory, end=None):
             else:
                 pf = rec.bases[b["parent"]]["fields"].get(field + ".slots")
                 lists = [o + pf["offset"] - LIST_SLOTS for o in objects(b["parent"])
-                         if has(o, pf["offset"] - LIST_SLOTS + LIST_LAST)] if pf else []
+                         if has(b["parent"], o, pf["offset"] - LIST_SLOTS + LIST_LAST)] if pf else []
             for lst in lists:
                 slots, last = mem.u32(lst + LIST_SLOTS), mem.u32(lst + LIST_LAST)
                 if not slots or last is None:
@@ -659,7 +678,7 @@ def walker(rec: Record, mem: Memory, end=None):
             ptr, count = POINTER_ARRAYS[key]
             parent = rec.bases[b["parent"]]["fields"]
             for o in objects(b["parent"]):
-                if ptr in parent and not has(o, parent[ptr]["offset"]):
+                if ptr in parent and not has(b["parent"], o, parent[ptr]["offset"]):
                     continue
                 tiles = mem.u32(o + parent[ptr]["offset"]) if ptr in parent else None
                 n = mem.u32(o + parent[count]["offset"]) if count in parent else None
@@ -675,14 +694,20 @@ def walker(rec: Record, mem: Memory, end=None):
             pf = rec.bases[b["parent"]]["fields"].get(name)
             if pf and pf["type"] == "p" and b["size"]:
                 for o in objects(b["parent"]):
-                    if not has(o, pf["offset"]):
+                    if not has(b["parent"], o, pf["offset"]):
                         continue
                     first = mem.u32(o + pf["offset"])
                     most = array_count(rec, mem, objects, key, o)
+                    stop = end(first) if first and end is not None and first not in record_parts and \
+                        (key, first) not in owned else None
                     for i in range(min(MOST_ELEMENTS, most if most is not None else MOST_ELEMENTS) if first else 0):
-                        if not mem.written(first + i * b["size"], b["size"]):
+                        at = first + i * b["size"]
+                        if stop is not None and at >= stop:
                             break
-                        found.append(first + i * b["size"])
+                        size = min(b["size"], stop - at) if stop is not None else b["size"]
+                        if not mem.written(at, size):
+                            break
+                        found.append(at)
         addrs[key] = found
         return found
 
@@ -711,7 +736,8 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
     checked: set[tuple[str, int]] = set()
     spans = sorted(used)
     span_starts = [lo for lo, _ in spans]
-    parts = sorted(getattr(st, "parts", ()))
+    typed_spans = {(lo, hi, at) for (_, at), spans in st.typed_parts.items() for lo, hi in spans}
+    parts = sorted(p for p in st.parts if p not in typed_spans)
     part_starts = [p[0] for p in parts]
 
     def end(at: int) -> int:
@@ -739,6 +765,9 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
         k = bisect.bisect_left(part_starts, at)
         own = [p for p in parts[k:bisect.bisect_left(part_starts, at + full)]
                if p[1] <= at + full and (len(p) < 3 or p[2] == at)]
+        typed = st.typed_parts.get((base, at))
+        if typed is not None:
+            own = typed
         size = full if own else min(full, end(lo_at) - at)
         if not mem.written(lo_at, at + size - lo_at):
             return
@@ -762,15 +791,25 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
                     if WHERE is not None:
                         WHERE[label + flabel] = at + off
 
-    objects = walker(rec, mem, end)
+    objects = walker(rec, mem, end, parts, st.typed_parts)
     for key, b in rec.bases.items():
         if b["kind"] in ("r", "h"):
             for at in objects(key):
                 fields_of(key, at)
     # The arguments, after the objects, whose kinds a pointer's is told by.
     kind_of: dict[int, set[str]] = {}
+    anchored = {p[2] for p in parts if len(p) == 3 and p[0] <= p[2] < p[1]}
+    partial = {p[2] for p in parts if len(p) == 3}
     for key in rec.bases:
         for at in objects(key):
+            # A strided record may own only its late fields. Its nominal
+            # base is free for another allocation, so it does not identify
+            # the kind of an unrelated pointer to those bytes.
+            typed = st.typed_parts.get((key, at))
+            if typed is not None and not any(lo <= at < hi for lo, hi in typed):
+                continue
+            if typed is None and at in partial and at not in anchored:
+                continue
             kind_of.setdefault(at, set()).add(key)
     if fs is not None:
         for where, (_, k), v in zip(inputs, args, vals):

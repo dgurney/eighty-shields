@@ -692,6 +692,24 @@ def file_size(rng: random.Random, cap: int) -> int:
     return rng.randrange(cap + 1)
 
 
+def text_read_boundary(lay, st, w, fh: int, case: int) -> int:
+    """A disk text read ending on CR, with LF, another byte or EOF next."""
+    payload, count = ((b"\r\n", 1), (b"a\r\n", 2), (b"\rX", 1), (b"a\rX", 2),
+                      (b"a\r", 2), (b"\r", 1))[case % 6]
+    data = lay.place(len(payload), 0)
+    st.write(data, payload)
+    for off, value in ((F_ATTR, ATTR_NORMAL), (F_DATA, data), (F_SIZE, len(payload)), (F_CAP, len(payload)),
+                       (F_TYPE, TYPE_DISK), (F_SIZE_HIGH, 0)):
+        st.write(w.fs + off, value.to_bytes(4, "little"))
+    for off, value in ((H_FILE, w.fs), (H_POS, 0), (H_ACCESS, GENERIC_READ), (H_KIND, 1)):
+        st.write(w.fs + FS_HANDLES + off, value.to_bytes(4, "little"))
+    st.write(w.fs + FS_FAIL, M32.to_bytes(4, "little"))
+    entry = w.pioinfo[fh >> 5] + IOINFO_SIZE * (fh & 31)
+    st.write(entry, HANDLE_BASE.to_bytes(4, "little"))
+    st.write(entry + IOINFO_OSFILE, bytes([FOPEN | FTEXT, 10]))
+    return count
+
+
 def one_file(name: bytes, data: int, size: int, exists: bool, map_fails: bool = False,
              view_fails: bool = False) -> bytes:
     """A file system of one file (the first record), for the tests whose

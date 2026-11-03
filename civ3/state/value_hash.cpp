@@ -620,11 +620,8 @@ public:
 // An MSVC 6 std::vector's allocator is an empty class's byte, copied from
 // the stack where the vector is made: not the game's.
 void visit(Hasher& h, const biq::IntVector& v) { h.vector("items", v.first(), v.last()); }
-// `relations_borrowed` and the terrain's `resource_bits_borrowed` hold
-// another record's pointer, or 0.
 void visit(Hasher& h, const biq::Government& v) {
-	h.fields(v, {"relations_borrowed", "relations"});
-	h.pointer("relations_borrowed", v.relations_borrowed());
+	h.fields(v, {"relations"});
 	h.array("relations", v.relations(), v.relation_count());
 }
 void visit(Hasher& h, const biq::Civilization& v) {
@@ -653,8 +650,7 @@ void visit(Hasher& h, const biq::Rules& v) {
 	h.array("culture_level_names", v.culture_level_names(), v.culture_level_count());
 }
 void visit(Hasher& h, const biq::Terrain& v) {
-	h.fields(v, {"resource_bits_borrowed", "resource_bits"});
-	h.pointer("resource_bits_borrowed", v.resource_bits_borrowed());
+	h.fields(v, {"resource_bits"});
 	h.array("resource_bits", v.resource_bits(), (static_cast<int64_t>(v.resource_count()) + 7) / 8);
 }
 

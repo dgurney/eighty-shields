@@ -639,7 +639,7 @@ WIDE_KINDS |= {"biqfile-scenario"}
 WIDE_KINDS |= {"map"}
 WIDE_KINDS |= set(map_scenario.WORLDS)
 # The main screen, a form of 0x2e000 bytes and more (ui.py).
-WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys", "main-screen-menu"}
+WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys", "main-screen-menu", "main-gui"}
 # The tile's info form, with the text labels' table.
 WIDE_KINDS |= {"tile-info"}
 # The map's renderer (0x3eb4 bytes), the cities' boxes' main screen and the
@@ -656,9 +656,9 @@ WIDE_KINDS |= {"diplomacy-form"}
 # The turn's label tables (0x600 bytes of pointers), beside a phase world
 # that fills the data region.
 WIDE_KINDS |= {"turn-labels", "end-labels"}
-# And the phase worlds, whose players' arrays, records and lists fill the
-# data region beside the city world they are made over.
-WIDE_KINDS |= {k for k in city_turn.KINDS if k.startswith("phase-")}
+# Phase worlds, metropolises and the multi-civilization production world
+# need room for their citizens, players and scenario records together.
+WIDE_KINDS |= {k for k in city_turn.FIRST if k.startswith("phase-")} | {"metropolis-city", "turn-city-unit"}
 # The bombards' worlds, with the text labels' table of a bombard's messages.
 WIDE_KINDS |= set(bombard.FIRST)
 # The text labels' table (ui.py), of 0x3000 bytes, which a world beside it
@@ -1563,8 +1563,11 @@ CALLBACKS = {
     "stdcall3": Guest(3, RESULT + ("ret 12",)),
     "stdcall4": Guest(4, RESULT + ("ret 16",)),
     "thiscall0": Guest(0, RESULT + ("ret",), this=True),
+    "civilization_name": Guest(0, ("lea eax, [ecx+0x9c]", "ret"), this=True, recorded=False),
     "thiscall1": Guest(1, RESULT + ("ret 4",), this=True),
     "thiscall2": Guest(2, RESULT + ("ret 8",), this=True),
+    "unit_wartime_enemy": Guest(2, ("mov eax, [esp+4]", "cmp eax, [ecx+0x34]", "setne al",
+                                   "movzx eax, al", "ret 8"), this=True),
     "thiscall3": Guest(3, RESULT + ("ret 12",), this=True),
     "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
     "thiscall5": Guest(5, RESULT + ("ret 20",), this=True),
@@ -2135,8 +2138,14 @@ GAME_STUBS = {
     "unit_army_bonus": Guest(1, RESULT + ("and eax, 0x1f", "ret 4"), this=True, game=True),
     # The preferences mostly show the battles of the unit class (0x400), which
     # the bombard's animation needs.
-    "game_preferences_for": Guest(1, RESULT + ("test al, 3", "jz 5f", "or eax, 0x400", "5:", "ret 4"), this=True,
-                                  game=True),
+    # A fighter's animation choices read the same preferences throughout
+    # its battle; the world's marker opts into the original's getter.
+    "game_preferences_for": Guest(1, RESULT + (
+        f"cmp dword ptr [{unit_queries.BATTLE_PREFS_MARK:#x}], {unit_queries.BATTLE_PREFS_MAGIC:#x}", "jne 4f",
+        "mov eax, dword ptr [ecx+0x20]", "cmp dword ptr [esp+4], 2", "jne 5f",
+        "cmp dword ptr [{multiplayer_state}], 2", "je 5f", "cmp dword ptr [{multiplayer_state}], 4", "je 5f",
+        "and eax, 0xfe7ff80f", "jmp 5f",
+        "4:", "test al, 3", "jz 5f", "or eax, 0x400", "5:", "ret 4"), this=True, game=True),
     "mp_despawn": Guest(6, RESULT + ("ret 24",), this=True, game=True),
     # What bombardment calls (civ3/game/bombard.cpp) that works on the rest of
     # the game: the players' relations, the units' and cities' changes, the
@@ -2268,7 +2277,12 @@ GAME_STUBS = {
     # The queue's result is taken all the same, so that the calls after it
     # get the results they had.
     "player_spawn_unit": Guest(8, RESULT + ("cmp dword ptr [esp+4], -1", "mov eax, 0", "je 5f",
-                                            *world_object(SPAWNED_UNIT), "5:", "ret 32"), this=True, game=True),
+                                            *world_object(SPAWNED_UNIT), "test eax, eax", "jz 5f",
+                                            "mov edx, dword ptr [ecx+0x1c]", "mov dword ptr [eax+0x34], edx",
+                                            "mov edx, dword ptr [esp+4]", "mov dword ptr [eax+0x40], edx",
+                                            "mov edx, dword ptr [esp+8]", "mov dword ptr [eax+0x24], edx",
+                                            "mov edx, dword ptr [esp+12]", "mov dword ptr [eax+0x28], edx",
+                                            "5:", "ret 32"), this=True, game=True),
     "city_unit_experience": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "city_raze": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     # Its flag of a king lost in regicide is read as a byte (the despawn
@@ -2528,6 +2542,7 @@ GAME_STUBS = {
                                  "push dword ptr [{object_arena}]", "pop dword ptr [ecx+0x13e8+0x2c]",
                                  "push edx", "lea edx, [ecx+0x13f0]", "mov dword ptr [edx+4], 0x24",
                                  "mov dword ptr [ecx+0x13ec], edx", "mov dword ptr [ecx+0x141c], edx",
+                                 "mov dword ptr [ecx+0x13f0], 0", "mov dword ptr [ecx+0x1420], 0",
                                  "mov dword ptr [ecx+0x13f8], 0", "mov dword ptr [ecx+0x1428], 0",
                                  f"mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 0",
                                  *(line for n, (at, table) in enumerate(ui.CHOICES_VBTABLES.items())
@@ -2704,12 +2719,18 @@ GAME_STUBS = {
     "scenario_load_from_stream": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "scenario_load": Guest(4, RESULT + ("ret 16",), this=True, game=True),
     # What a player's production phase calls (civ3/game/player_production.cpp):
-    # the direction toward the sea, which it writes (0 to 7, from the
-    # result's second byte) through its fourth argument, and the others, which
+    # the direction toward the sea and its landmass, through the fourth and
+    # fifth arguments (0/-1 if absent, directions 1..8 if found), and the others, which
     # work on the game's players, cities, units and screens. The call log has
     # them with their objects and arguments.
-    "map_sea_direction": Guest(5, RESULT + ("mov edx, dword ptr [esp+16]", "test edx, edx", "jz 71f", "mov ecx, eax",
-                                        "shr ecx, 8", "and ecx, 7", "mov dword ptr [edx], ecx", "71:", "ret 20"),
+    "map_sea_direction": Guest(5, RESULT + ("push eax", "and eax, 1", "mov edx, dword ptr [esp+20]",
+                                        "test edx, edx", "jz 72f", "xor ecx, ecx", "test eax, eax", "jz 71f",
+                                        "mov ecx, dword ptr [esp]", "shr ecx, 8", "and ecx, 7", "inc ecx",
+                                        "71:", "mov dword ptr [edx], ecx", "72:",
+                                        "mov edx, dword ptr [esp+24]", "test edx, edx", "jz 74f",
+                                        "or ecx, -1", "test eax, eax", "jz 73f", "mov ecx, dword ptr [esp]",
+                                        "shr ecx, 16", "and ecx, 3", "73:", "mov dword ptr [edx], ecx",
+                                        "74:", "add esp, 4", "ret 20"),
                                this=True, game=True),
     "player_place_barbarian_camp": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_check_contact": Guest(1, RESULT + ("ret 4",), this=True, game=True),
@@ -3682,7 +3703,6 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x0050EA50, "surface_wrap_line", 2, True),
             (0x0042B310, "advisor_advice", 1, True),
             (0x0042A9B0, "advisor_quip", 1, True),
-            (0x00517B10, "script_line_skip", 1, True),
             (0x0055A130, "player_leader_possessive", 2, True),
             (0x005010E0, "player_third_of_relation_1", 1, True),
             (0x00448B00, "player_best_unit", 0, True),
@@ -4929,6 +4949,12 @@ REACHED_KINDS = {
 REACHED_ARGS = {
     ("airfield_remove", "s0"): (lambda v: v & 0xFF == 0, "a player's elimination removes its airfields with 0 "
                                                          "(player_check_elimination)"),
+    ("game_city_site_ok", "s4"): (lambda v: v != 0, "the city-site advice passes its 11-word details buffer "
+                                                   "(civ3/game/ai_city_sites.cpp)"),
+    ("main_gui_click_status_panel", "g:main_screen_unit"): (lambda v: v == 0,
+        "the main screen has no selected unit after deselection (civ3/ui/main_gui.cpp)"),
+    ("main_gui_click_status_panel", "g:turn_waiting"): (lambda v: v == 0,
+        "the status panel is also clickable while the turn runs (civ3/ui/main_gui.cpp)"),
 }
 
 
@@ -5008,7 +5034,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # values (ranges.py), which a few kinds follow.
         # And the kinds of the inputs that real games pass negative values
         # (-1 for none) to this function (ranges.recorded_outside).
-        ctx: dict[str, object] = {"record": rec, "negative-kinds": negative}
+        ctx: dict[str, object] = {"record": rec, "negative-kinds": negative, "function": name}
         # No script's lines for the text reader's stub, unless a kind sets
         # them.
         st.write(TEXT_LINES, bytes(4))
@@ -5021,6 +5047,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # map (occupier_at's stub), unless a capture's world says otherwise.
         st.write(map_scenario.RACE_SEARCH_AT, bytes(4))
         st.write(NO_OCCUPIERS, bytes(4))
+        st.write(unit_queries.BATTLE_PREFS_MARK, bytes(4))
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
         heap = lay.place(HEAP_HEADER + heap_size, 0) + HEAP_HEADER if thread else 0
@@ -5283,6 +5310,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # The kinds that make a unit's world first, which the zone of
         # control's kinds make otherwise (unit_queries.zoc).
         ctx["unit-kinds"] = {k.base for _, k in args}
+        if "main-gui" in bases:
+            ctx["unit-kinds"].add("command-unit")
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_queries.FIRST):
             if k.base in unit_queries.KINDS:
                 vals[j] = unit_queries.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
@@ -5333,10 +5362,26 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_commands.FIRST):
             if k.base in unit_commands.KINDS:
                 vals[j] = unit_commands.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # The interface needs a selected unit's world even when no input
+        # names one; keep prerequisites out of unrelated game globals.
+        if "main-gui" in bases and "command-unit" not in bases:
+            unit_commands.make_world(rng, lay, st, places, guests, ctx, None)
         # And of the moves'.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_move.FIRST):
             if k.base in unit_move.KINDS:
                 vals[j] = unit_move.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        if name == "game_city_site_ok" and index % 2 == 0:
+            from . import city_sites
+            site = city_sites.prepare(rng, lay, st, places, ctx)
+            if site is not None:
+                for j, (_, k) in enumerate(args):
+                    if k.base == "move-x":
+                        vals[j] = site[0]
+                    elif k.base == "move-y":
+                        vals[j] = site[1]
+        if name == "city_sell_replaced":
+            city = next(v for (dest, _), v in zip(args, vals) if dest == "ecx")
+            unit_move.production_replacements(rng, lay, st, places, ctx, city, index % 2 == 0)
         # And of a scenario's map, whose map global's words follow.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in map_scenario.FIRST):
             if k.base in map_scenario.KINDS:
@@ -5498,6 +5543,15 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                                     end=DATA_END if at_end else None)
             elif k.base == "array":
                 vals[j] = array
+        if name == "_read_lk" and index % 2 == 0:
+            fh = next(v for (_, k), v in zip(args, vals) if k.base == "fh-in-table")
+            count = files.text_read_boundary(lay, st, world, fh, index // 2)
+            for j, (_, k) in enumerate(args):
+                if k.base == "io-count":
+                    vals[j] = count
+                elif k.base == "io-buffer":
+                    vals[j] = lay.place(count, 0)
+                    st.write(vals[j], bytes(count))
         nth = 0  # of the element arguments, whose edge cases combine
         for j, (_, k) in enumerate(args):
             if k.base == "last-element":
@@ -5625,6 +5679,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 st.write(a, v.to_bytes(4, "little"))
         if then:
             then(rng, lay, st, index, world)
+        if name in ("city_at", "main_screen_right_click_tile"):
+            coordinates = {k.base: v for (_, k), v in zip(args, vals) if k.base in ("map-x", "map-y")}
+            ui.map_cities(rng, lay, st, places, ctx, coordinates["map-x"], coordinates["map-y"])
         search_folders(st, places)
         game_random(st, places)
         # The game's version (version_text, 0x20 bytes), which its start

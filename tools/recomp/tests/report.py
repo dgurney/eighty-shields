@@ -576,9 +576,8 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         if not args.filter and any(t.suite == "overrides" for t in tests):
             shares = {r[1]: r[0] for r in rows}
             stale_exceptions = [n for n in listed if shares.get(n, 1.0) >= coverage.FLOOR]
-        floor_fails = coverage.FAILS or args.coverage_floor
         for r in under_floor[:40]:
-            summary.append(f"{'' if floor_fails else 'not failing yet (coverage.FAILS): '}[overrides] {r[1]} "
+            summary.append(f"[overrides] {r[1]} "
                            f"({r[2]:08x}) reaches {r[0]:.1%} of its original's blocks, under the floor of "
                            f"{coverage.FLOOR:.0%} (its states miss the original's paths; see the blocks never "
                            f"reached below)")
@@ -586,8 +585,6 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             summary.append(f"  ... {len(under_floor) - 40} more")
         for n in stale_exceptions:
             summary.append(f"coverage.EXCEPTIONS lists {n}, which reaches the floor or has no test")
-        if not floor_fails:
-            under_floor = []
     summary.append(f"failing groups: {len(groups_fail)}, groups with known differences: {len(groups_known)} "
                    f"({sum(known_states.values())} states), groups that compared no state: {len(groups_none)}")
 

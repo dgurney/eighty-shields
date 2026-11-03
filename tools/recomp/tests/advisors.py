@@ -194,6 +194,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         from . import invariants
         for p in range(32):
             st.write(places["players"] + invariants.PLAYER_SIZE * p + 0x190, d(rng.choice((0, 1, 4, 12, 40, 150))))
+        if ctx.get("function") == "foreign_advisor_word":
+            # Give the text-reader stub real section lines, so its
+            # inlined parsing and condition handling can run.
+            quip_lines(rng, lay, st, places)
         return words(rng, lay, st, edge)
     if base == "quip-advisor":
         from . import city_queries

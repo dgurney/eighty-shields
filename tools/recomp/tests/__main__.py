@@ -57,9 +57,7 @@ def main(argv=None) -> int:
     ap.add_argument("--fresh", action="store_true",
                     help="run Unicorn for every state instead of taking its results from earlier runs")
     ap.add_argument("--coverage-floor", action="store_true",
-                    help="fail the hand-written functions whose states reach less of their originals' blocks "
-                         "under Unicorn than coverage.FLOOR and that coverage.EXCEPTIONS does not list, also "
-                         "while coverage.FAILS is off")
+                    help="retained for existing scripts; the coverage floor is always enforced")
     ap.add_argument("--keep-specs", nargs="?", const="", default=None, metavar="REGEX",
                     help="keep a copy of each spec the drivers read, spec_<n>.bin in the build directory, for "
                          "DIFFTEST_TRACE (README.md, \"Debugging a failure\"); with --filter, of the tests it picks; "

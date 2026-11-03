@@ -1457,6 +1457,18 @@ class TesterOverrides(unittest.TestCase):
         self.assertEqual([int.from_bytes(bytes(mem[0x21000010 + o + k] for k in range(4)), "little")
                           for o in (MAP_WIDTH, MAP_HEIGHT)], list(MAP_EDGES[0][:2]))
 
+    def test_command_coordinates_share_the_selected_destination(self):
+        import random
+        from . import unit_commands
+
+        ctx = {"command": {}, "query": {"x": 4, "y": 6, "near_units": [(1, 8, 10, 1)]},
+               "city-query": {"x": 12, "y": 14}, "world-map": {"height": 24}}
+        rng = random.Random(2)
+        for edge, expected in enumerate(((4, 6), (8, 10), (12, 14))):
+            x = unit_commands.value(rng, None, None, "command-x", edge, ctx, {}, {})
+            y = unit_commands.value(rng, None, None, "command-y", None, ctx, {}, {})
+            self.assertEqual((x, y), expected)
+
     def test_arena_states(self):
         # An arena argument points to an arena, whose free bytes the sizes are
         # around; the edge states go through every edge arena with every size,
@@ -1500,6 +1512,7 @@ class TesterOverrides(unittest.TestCase):
         from .harness import State
         from .map_scenario import RACE_SEARCH_AT
         from .ui import TEXT_BUFFER_MARK
+        from .unit_queries import BATTLE_PREFS_MARK
         rng = random.Random(2)
         for kinds in (("array", "last-element", "element-size"), ("array", "element", "element-size"),
                       ("element", "element", "element-size")):
@@ -1515,7 +1528,7 @@ class TesterOverrides(unittest.TestCase):
                     # argument (nor the stubs' globals every state clears).
                     array = next(a for a in writes if a not in (arg_addr(1), arg_addr(2), arg_addr(3), TEXT_LINES,
                                                                   UNITS_COUNTED, TEXT_BUFFER_MARK, RACE_SEARCH_AT,
-                                                                  NO_OCCUPIERS))
+                                                                  NO_OCCUPIERS, BATTLE_PREFS_MARK))
                 n = len(writes[array]) // size if size else 0
                 self.assertLessEqual(n * size, ARRAY_MAX)
                 if kinds[1] == "last-element":
@@ -2085,6 +2098,155 @@ class RealValues(unittest.TestCase):
         self.assertIsNotNone(ranges._field_finding(mem, 0x1000, 4, "p", p))
         mem = ranges.Memory([(0x1000, struct.pack("<I", harness.DATA + 0x100))])
         self.assertIsNone(ranges._field_finding(mem, 0x1000, 4, "p", p))
+
+    def test_embedded_walk_keeps_neighbouring_objects_apart(self):
+        from types import SimpleNamespace
+        from . import harness, ranges
+
+        lst = harness.game_place(0x500000)
+        slots, city, entries = (harness.DATA + off for off in (0x100, 0x200, 0x400))
+        rec = SimpleNamespace(bases={
+            "city_list": {"kind": "r", "addr": 0x500000, "size": 0x18},
+            "cities[]": {"kind": "h", "parent": "city_list", "size": 0x80},
+            "cities[].queue": {"kind": "e", "parent": "cities[]", "offset": 0x20, "size": 0x10,
+                                  "dims": [], "fields": {"entries": {"offset": 0, "type": "p"}}},
+            "cities[].queue.entries[]": {"kind": "h", "parent": "cities[].queue", "size": 4},
+        })
+        mem = ranges.Memory([(lst + 4, struct.pack("<I", slots)), (lst + 0x10, bytes(4)),
+                             (slots, struct.pack("<iI", -1, city + 0x1C)), (city + 4, bytes(4)),
+                             (city + 0x20, struct.pack("<I", entries) + bytes(12)), (entries, bytes(4))])
+        for disjoint in (False, True):
+            for extent in (0x10, 0x24, 0x80):
+                with self.subTest(disjoint=disjoint, extent=extent):
+                    # A short city's neighbour has pointer-shaped bytes at
+                    # the place a full city's queue would occupy. Moving
+                    # those bytes into the city's own allocation makes
+                    # the queue real, even when only its pointer prefix
+                    # is placed, and its entries must be followed.
+                    present = extent >= 0x24
+                    stop = city + extent
+                    end = lambda at: stop if city <= at < stop and not disjoint else 0xFFFFFFFF
+                    parts = [(city + 4, city + 8, city)] if disjoint else []
+                    if disjoint and present:
+                        parts.append((city + 0x20, city + min(0x30, extent), city))
+                    objects = ranges.walker(rec, mem, end, parts)
+                    self.assertEqual(objects("cities[].queue"), [city + 0x20] if present else [])
+                    self.assertEqual(objects("cities[].queue.entries[]"), [entries] if present else [])
+
+    def test_embedded_array_keeps_every_element(self):
+        from types import SimpleNamespace
+        from . import harness, ranges
+
+        at = harness.game_place(0x500000)
+        rec = SimpleNamespace(bases={
+            "players": {"kind": "r", "addr": 0x500000, "size": 0x20},
+            "players[]": {"kind": "e", "parent": "players", "offset": 0, "size": 0x10, "dims": [[0x10, 2]]},
+        })
+        objects = ranges.walker(rec, ranges.Memory([(at, bytes(0x20))]), lambda _: at + 0x20)
+        self.assertEqual(objects("players[]"), [at, at + 0x10])
+
+    def test_borrowed_flags_are_recorded_as_integers(self):
+        from . import harness, ranges
+
+        rec = ranges.record()
+        if rec is None:
+            self.skipTest("no record")
+        for base, field in (("scenario.terrains[]", "resource_bits_borrowed"),
+                            ("scenario.governments[]", "relations_borrowed")):
+            with self.subTest(base=base):
+                f = rec.bases[base]["fields"][field]
+                self.assertEqual(f["type"], "u")
+                # Both setters use 1 to mark borrowed storage, rather
+                # than storing its address. It can be outside the sample
+                # while remaining a number, never a pointer-kind error.
+                mem = ranges.Memory([(harness.DATA, struct.pack("<I", 1))])
+                finding = ranges._field_finding(mem, harness.DATA, 4, f["type"], f)
+                if finding:
+                    self.assertIn("outside", finding[0])
+
+    def test_array_walk_stops_before_neighbour_allocation(self):
+        from types import SimpleNamespace
+        from . import harness, ranges
+
+        at, slots = harness.game_place(0x500000), harness.DATA + 0x100
+        rec = SimpleNamespace(bases={
+            "city_list": {"kind": "r", "addr": 0x500000, "size": 0x18,
+                          "fields": {"slots": {"offset": 4, "type": "p"}}},
+            "city_list.slots[]": {"kind": "h", "parent": "city_list", "size": 8},
+        })
+        mem = ranges.Memory([(at + 4, struct.pack("<I", slots)), (slots, bytes(8)), (slots + 8, bytes(8))])
+        for count in (1, 2):
+            with self.subTest(count=count):
+                end = lambda p: slots + 8 * count if slots <= p < slots + 8 * count else 0xFFFFFFFF
+                objects = ranges.walker(rec, mem, end)
+                self.assertEqual(objects("city_list.slots[]"), [slots + 8 * i for i in range(count)])
+
+    def test_partial_record_does_not_claim_another_pointer(self):
+        from . import harness, ranges
+
+        root, item = harness.game_place(0x500000), harness.DATA + 0x200
+        rec = ranges.Record({"bases": {
+            "scenario": {"kind": "r", "addr": 0x500000, "size": 8, "dims": [], "fields": {
+                "terrains": {"type": "p", "offset": 4, "size": 4, "dims": [], "n": 1, "nulls": 0}}},
+            "scenario.terrains[]": {"kind": "h", "parent": "scenario", "size": 12, "dims": [], "fields": {
+                "value": {"type": "u", "offset": 8, "size": 4, "dims": [], "n": 1, "lo": 0, "hi": 0}}}},
+            "functions": {"f": {"inputs": {"ecx": {
+                "n": 1, "nulls": 0, "pointers": 1, "scalars": 0, "pointees": {"scenario+0x0": 1}}}}}})
+        kind = type("Kind", (), {"base": "pointer", "text": "fighter"})()
+        for anchored in (False, True):
+            with self.subTest(anchored=anchored):
+                st = harness.State(0, [0] * 8, 0)
+                st.write(root + 4, struct.pack("<I", item))
+                st.write(item + 8, struct.pack("<I", 9))
+                st.parts.append((item + 8, item + 12, item))
+                if anchored:
+                    st.write(item, bytes(4))
+                    st.parts.append((item, item + 4, item))
+                found = ranges.check(st, rec, "f", ["ecx"], [("ecx", kind)], [item], 0, False)
+                # Its late fields still get checked, but only owning its
+                # base makes it evidence of an argument's pointer kind.
+                labels = {i for i, _, _ in found}
+                self.assertIn("scenario.terrains[]|value", labels)
+                self.assertEqual("ecx fighter" in labels, anchored)
+
+    def test_partial_records_with_same_base_keep_their_own_fields(self):
+        from . import harness, ranges
+
+        root, item, table = harness.game_place(0x500000), harness.DATA + 0x200, harness.DATA + 0x800
+        pointer = {"type": "p", "offset": 0, "size": 4, "dims": [], "n": 1, "nulls": 0}
+        number = {"type": "u", "offset": 0, "size": 4, "dims": [], "n": 1, "lo": 0, "hi": 0}
+        rec = ranges.Record({"bases": {
+            "scenario": {"kind": "r", "addr": 0x500000, "size": 8, "dims": [], "fields": {
+                "jobs": pointer, "peers": pointer | {"offset": 4}}},
+            "scenario.jobs[]": {"kind": "h", "parent": "scenario", "size": 12, "dims": [], "fields": {
+                "unread": number, "value": number | {"offset": 8}}},
+            "scenario.peers[]": {"kind": "h", "parent": "scenario", "size": 12, "dims": [], "fields": {
+                "vtable": pointer, "neighbour": number | {"offset": 8}}}},
+            "functions": {"f": {"inputs": {"ecx": {
+                "n": 1, "nulls": 0, "pointers": 1, "scalars": 0, "pointees": {"scenario+0x0": 1}}}}}})
+        st = harness.State(0, [0] * 8, 0)
+        st.write(root, struct.pack("<II", item, item))
+        st.write(item, struct.pack("<I", table))
+        st.write(item + 8, struct.pack("<I", 9))
+        st.parts = [(item, item + 4, item), (item + 8, item + 12, item)]
+        st.typed_parts = {("scenario.jobs[]", item): [(item + 8, item + 12)],
+                          ("scenario.peers[]", item): [(item, item + 4)]}
+        kind = type("Kind", (), {"base": "pointer", "text": "fighter"})()
+        found = {i: why for i, why, _ in ranges.check(st, rec, "f", ["ecx"], [("ecx", kind)], [item], 0, False)}
+        self.assertIn("scenario.jobs[]|value", found)
+        self.assertNotIn("scenario.jobs[]|unread", found)
+        self.assertNotIn("scenario.peers[]|neighbour", found)
+        self.assertIn("pointer to scenario.peers[]", found["ecx fighter"])
+        # A normal short allocation sharing that nominal base also ends
+        # with its own bytes, before the partial record's late field.
+        st.typed_parts.pop(("scenario.peers[]", item))
+        st.parts = [(item + 8, item + 12, item)]
+        found = {i: why for i, why, _ in ranges.check(st, rec, "f", ["ecx"], [("ecx", kind)], [item], 0, False,
+                                                    [(item, item + 4), (item + 8, item + 12)])}
+        self.assertIn("scenario.jobs[]|value", found)
+        self.assertNotIn("scenario.jobs[]|unread", found)
+        self.assertNotIn("scenario.peers[]|neighbour", found)
+        self.assertIn("pointer to scenario.peers[]", found["ecx fighter"])
 
     def test_limits_name_recorded_fields(self):
         from . import ranges

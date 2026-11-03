@@ -17,6 +17,7 @@ registers the kinds among its combined ones, whose edge cases combine:
   treaties, wars, reported barbarian attacks and races, the game's players,
   flags' rewards and unknown_514, the setup's flag rule, and the
   governments' military police;
+- move-game: the game object of the same world, for its city-site check;
 - strike-unit: a move-unit whose type has a bombard strength, as one that
   may strike from the air has; attack-unit: a move-unit whose world is a
   battle's too (unit_queries.py's battle-unit), for an attack;
@@ -139,7 +140,7 @@ import random
 import struct
 
 from . import city_queries, city_turn, dates, invariants, ranges, real_biq, territory, tile_rules, templates, unit_commands, \
-    unit_queries
+    unit_queries, world as objects
 from .harness import DATA, DATA_SIZE, ESP0, SLOT_GOODS, Sparse
 
 M32 = 0xFFFFFFFF
@@ -371,7 +372,7 @@ CAPTURE_FIRST = ("capture-owner", "capture-loser", "capture-city", "capture-citi
 LEADER_ORDER, LEADER_ORDER_KIND = ESP0 - templates.ESP_SHIFT - 8, 0x00463671
 FLIP_GAMES, CITY_STATUS, PLAYER_DIFFICULTY, PLAYER_CULTURE_TOTAL, PLAYER_CAPITAL_LOSS = 0x8000, 0x30, 0x30, 0x183C, 0x15C8
 DIFF_QUELLED = 0x78
-KINDS = {"move-unit": 4, "strike-unit": 4, "attack-unit": 4, "air-defence-unit": 4, "attack-x": 2, "attack-y": 1,
+KINDS = {"move-unit": 4, "move-game": 4, "strike-unit": 4, "attack-unit": 4, "air-defence-unit": 4, "attack-x": 2, "attack-y": 1,
          "attack-toward": 1, "move-x": 5, "move-y": 1, "move-in-x": 3, "move-in-y": 1, "move-direction": 3,
          "move-player": 4, "move-killer": 4, "move-state": len(STATES),
          "move-owner": 2, "move-map": 1, "move-hut-kind": 8, "move-done": 2, "move-finder": 2, "move-type": 3,
@@ -382,7 +383,7 @@ KINDS = {"move-unit": 4, "strike-unit": 4, "attack-unit": 4, "air-defence-unit":
          "capture-player": 3, "capture-citizen": 2, "flip-city": 4, "leader-unit": 4, "move-unit-type": 2,
          "move-unit-type-or-none": 3, "production-city": 160} | {k: 2 for k in BUILDINGS}
 # The kinds that make the world, which a world's first argument is.
-FIRST = ("move-unit", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city", "production-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS) + \
+FIRST = ("move-unit", "move-game", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city", "production-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS) + \
     CAPTURE_FIRST + ("flip-city", "leader-unit")
 GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None),
                                                     ("thiscall0_type", None), ("thiscall2_type", None),
@@ -399,6 +400,7 @@ for _kind in GUESTS:
                                                "unit_tile_value"))
     GUESTS[_kind] += tuple((g, None) for g in sorted(set(city_turn.PLAYER_TURN_SLOTS.values()))
                            if not g.startswith("thiscall"))
+GUESTS["found-unit"] += (("unit_wartime_enemy", None),)
 
 
 def w32(st, a: int, v: int):
@@ -975,7 +977,219 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if unit_queries.FOUND_WORLDS & set(ctx.get("unit-kinds", ())):
         dates.timescale(rng, st, places)
     ctx["move"] = {"unit": u}
+    if ctx.get("function") == "unit_set_state" and q["owner"] and on_map(m, ux, uy):
+        # Cancelling a human group's go-to walks from its lead unit back
+        # through its escorters, sending leave-group messages in a network
+        # game. Independent orders rarely make that combination together.
+        own_type = r["types"] + unit_queries.TYPE_SIZE * q["type"]
+        slots = unit_queries.read32(st, places["unit_list"] + unit_queries.LIST_SLOTS)
+        last = unit_queries.read32(st, places["unit_list"] + unit_queries.LIST_LAST)
+        def independent(v):
+            return unit_queries.read32(st, v + UNIT_ESCORTEE) == M32 and read_bytes(
+                st, unit_queries.read32(st, v + UNIT_ESCORTERS_FIRST), 4 * unit_queries.ESCORTER_SLOTS) == \
+                b"\xff" * (4 * unit_queries.ESCORTER_SLOTS)
+        peers = [v for v in q["stack"] if unit_queries.read32(st, v + unit_queries.UNIT["owner"]) == q["owner"] and
+                 slots and last != M32 and q["ids"][v] <= last and
+                 unit_queries.read32(st, slots + 8 * q["ids"][v] + 4) and independent(v) and
+                 unit_queries.read32(st, v + unit_queries.UNIT["container"]) == M32 and
+                 unit_queries.read32(st, r["types"] + unit_queries.TYPE_SIZE *
+                                    unit_queries.read32(st, v + unit_queries.UNIT["type"]) +
+                                    unit_queries.TYPE["unit_class"]) == 0]
+        destinations = [(n, x, y) for n, (x, y) in enumerate(neighbours((ux & ~1) | (uy & 1), uy), 1)
+                        if on_map(m, x, y) and
+                        unit_queries.read32(st, unit_queries.tile_of(m, x, y) + TILE_TERRAIN) >> 12 & 15 < 11]
+        if peers and destinations and independent(u) and unit_queries.read32(st, own_type + unit_queries.TYPE["unit_class"]) == 0 and \
+                unit_queries.read32(st, u + unit_queries.UNIT["container"]) == M32 and \
+                unit_queries.read32(st, unit_queries.tile_of(m, ux, uy) + TILE_TERRAIN) >> 12 & 15 < 11:
+            peer = peers[0]
+            direction, tx, ty = destinations[0]
+            for v in [u] + q["stack"] + q["near"]:
+                x, y = struct.unpack("<ii", read_bytes(st, v + unit_queries.UNIT["x"], 8))
+                if (x >> 1, y) == (ux >> 1, uy):
+                    w32(st, v + unit_queries.UNIT["x"], (ux & ~1) | (uy & 1))
+            q["x"] = (ux & ~1) | (uy & 1)
+            w32(st, u + UNIT_ESCORTEE, q["ids"][peer])
+            w32(st, unit_queries.read32(st, peer + UNIT_ESCORTERS_FIRST), q["ids"][u])
+            for v in (u, peer):
+                w32(st, v + UNIT_STATE, 0x10)
+                w32(st, v + UNIT_MOVES_USED, 0)
+                st.write(v + 0xB0, struct.pack("<ii", tx, ty))
+                w32(st, v + UNIT_PATH_LENGTH, 1)
+                st.write(v + UNIT_PATH, bytes([direction]))
+            st.write(u + UNIT_GROUP_MOVE, b"\1")
+            w32(st, places["screen_player"], q["owner"])
+            for off in (unit_commands.GAME_HUMANS, GAME_PLAYERS):
+                w32(st, places["game"] + off, unit_queries.read32(st, places["game"] + off) | (1 << q["owner"]))
+            ctx["cancel-group"] = True
+    if ctx.get("function") == "unit_start_science_age" and 0 < q["ids"][u] < PLAYERS:
+        # The original compares the unit ID with the screen player's ID,
+        # rather than its owner, before showing the leader's summary.
+        w32(st, places["screen_player"], q["ids"][u])
+    if ctx.get("function") == "unit_find_transport" and not q["army"]:
+        # Attacker, defender and settler boarding have separate capacity
+        # rules. Multiple strategy bits always select the attacker first.
+        w32(st, r["types"] + unit_queries.TYPE_SIZE * q["type"] + TYPE_STRATEGIES,
+            1 << rng.choice((0, 1, 12, 13)))
+    if ctx.get("function") == "unit_start_turn" and on_map(m, ux, uy) and rng.random() < 0.25:
+        # Jungle disease is only drawn for a fortified unit outside a
+        # container whose type costs no population. Include that ordinary
+        # combination, and both sides of its one-in-1000 draw. The LCG's
+        # inverse seed below advances to 0x10000 (fraction 1/32768), not a
+        # stubbed draw or a change to the game's chance.
+        w32(st, u + UNIT_STATE, 1)
+        w32(st, u + unit_queries.UNIT["container"], M32)
+        t = r["types"] + unit_queries.TYPE_SIZE * q["type"]
+        w32(st, t + TYPE_POPULATION_COST, 0)
+        w32(st, t + unit_queries.TYPE["unit_class"], 0)
+        abilities = unit_queries.read32(st, t + unit_queries.TYPE["abilities"])
+        w32(st, t + unit_queries.TYPE["abilities"], abilities & ~((1 << SINKS_AT_SEA) | (1 << SINKS_IN_OCEAN)))
+        tile = unit_queries.tile_of(m, ux, uy)
+        w32(st, tile + TILE_TERRAIN,
+            unit_queries.read32(st, tile + TILE_TERRAIN) & ~0xFF00 | JUNGLE << 12 | 2 << 8)
+        if rng.randrange(2):
+            w32(st, places["game"] + unit_queries.GAME_RANDOM_STATE, 0xE7DCA683)
+    if ctx.get("function") == "unit_site_unclaimed":
+        # Settlers and their transports keep the tile selected by slot
+        # 0x60 in target_x/y. Constructor defaults alone never exercise a
+        # claim's distance or the map's wrap at either edge.
+        for other in q["stack"] + q["near"]:
+            if unit_queries.read32(st, other + unit_queries.UNIT["owner"]) != q["owner"]:
+                continue
+            t = r["types"] + unit_queries.TYPE_SIZE * unit_queries.read32(st, other + unit_queries.UNIT["type"])
+            w32(st, t + TYPE_STRATEGIES, 1 << rng.choice((10, 13)))
+            tx, ty = rng.choice(((ux, uy), (0, 0), (m["width"] - 1, m["height"] - 1),
+                                 (rng.randrange(m["width"]), rng.randrange(m["height"]))))
+            if on_map(m, tx, ty):
+                tx = (tx & ~1) | (ty & 1)
+            st.write(other + 0xB8, struct.pack("<ii", tx, ty))
+    if not {"found-unit", "found-owner", "found-city"} & ctx.get("unit-kinds", set()):
+        ai_turn(rng, st, ctx)
     return u
+
+
+def ai_turn(rng: random.Random, st, ctx: dict):
+    """Include idle, unhurt units whose AI must choose a new task."""
+    name = ctx.get("function", "")
+    if name not in {"unit_ai_move_terraformer", "unit_ai_defence", "unit_ai_offence", "unit_ai_carrier",
+                    "unit_ai_army", "unit_ai_naval_transport", "unit_ai_dispatch", "unit_ai_naval_power",
+                    "unit_ai_naval_missile", "unit_ai_escort", "unit_ai_barbarian"}:
+        return
+    u, q = ctx["query"]["unit"], ctx["query"]
+    # A pending path, damage and a captive each end many move functions
+    # before their search. Real turns also start with none of those: keep
+    # that combination together instead of hoping independent draws do.
+    profile = rng.randrange(4)
+    ctx["ai-profile"] = profile
+    if name in ("unit_ai_move_terraformer", "unit_ai_naval_power", "unit_ai_defence", "unit_ai_offence") and profile < 3 and \
+            on_map(ctx["world-map"], q["x"], q["y"]):
+        # The two x values in a staggered map's pair name one tile.
+        # Choose its valid parity without changing its tile-unit chain.
+        x, y = q["x"], q["y"]
+        nx = (x & ~1) | (y & 1)
+        for v in q["ids"]:
+            vx, vy = struct.unpack("<ii", read_bytes(st, v + unit_queries.UNIT["x"], 8))
+            if (vx >> 1, vy) == (x >> 1, y):
+                w32(st, v + unit_queries.UNIT["x"], nx)
+        q["x"] = nx
+    selected = [v for v in q["ids"] if struct.unpack("<ii", read_bytes(st, v + unit_queries.UNIT["x"], 8)) ==
+                (q["x"], q["y"])]
+    ctx["ai-stack"] = selected
+    allied = all(unit_queries.read32(st, v + unit_queries.UNIT["owner"]) == q["owner"] for v in selected)
+    def compatible_near(unit_class):
+        return all(unit_queries.read32(st, ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE *
+                                      unit_queries.read32(st, v + unit_queries.UNIT["type"]) +
+                                      unit_queries.TYPE["unit_class"]) == unit_class for v in q["near"] if v in selected)
+    if profile < 3:
+        w32(st, u + UNIT_PATH_LENGTH, 0)
+        w32(st, u + unit_queries.UNIT["damage"], 0)
+        w32(st, u + UNIT_STATUS, unit_queries.read32(st, u + UNIT_STATUS) & ~4)
+        st.write(u + UNIT_CAPTIVE_RACE, b"\xff")
+    if profile == 0:
+        # No nearby enemy, aircraft still moving or escort to wait for:
+        # the stubbed predicates' false answers lead to the new-task scan.
+        ctx["first-results"] = [0] * 64
+        # A coast can have no transport at all. The find's pointer source
+        # must permit that case too, not merely its random predicate.
+        w32(st, TRANSPORT, 0)
+    if name == "unit_ai_move_terraformer" and profile == 1 and not q["army"] and allied and compatible_near(0):
+        r = ctx["unit-rules"]
+        workers = [i for i in range(r["n"]) if
+                   unit_queries.read32(st, r["types"] + unit_queries.TYPE_SIZE * i + unit_queries.TYPE["unit_class"]) == 0 and
+                   not unit_queries.read32(st, r["types"] + unit_queries.TYPE_SIZE * i + unit_queries.TYPE["abilities"]) &
+                   (1 << unit_queries.ARMY) and
+                   unit_queries.read32(st, r["types"] + unit_queries.TYPE_SIZE * i + TYPE_STRATEGIES) & (1 << 12)]
+        if workers:
+            q["type"] = rng.choice(workers)
+            w32(st, r["types"] + unit_queries.TYPE_SIZE * q["type"] + TYPE_STRATEGIES, 1 << 12)
+            for v in selected:
+                if unit_queries.read32(st, v + unit_queries.UNIT["owner"]) == q["owner"]:
+                    w32(st, v + unit_queries.UNIT["type"], q["type"])
+                    w32(st, v + unit_queries.UNIT["container"], M32)
+                    w32(st, v + unit_queries.UNIT["damage"], 0)
+            ctx["ai-home-terrain"] = 2
+            ctx["worker-road"] = True
+    own_type = ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * q["type"]
+    land_here = unit_queries.read32(st, own_type + unit_queries.TYPE["unit_class"]) == 0 or all(
+        unit_queries.read32(st, v + unit_queries.UNIT["type"]) != q["type"] for v in q["near"] if v not in selected)
+    if name in ("unit_ai_defence", "unit_ai_offence") and profile < 3 and not q["army"] and allied and compatible_near(0) and land_here:
+        # A garrison with several independent defenders may release one
+        # to search for a task. Random armies, passengers and escorters
+        # otherwise leave every city with its last defender only.
+        t = ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * q["type"]
+        w32(st, t + TYPE_STRATEGIES, 1 << int(name == "unit_ai_defence"))
+        w32(st, t + unit_queries.TYPE["unit_class"], 0)
+        w32(st, t + unit_queries.TYPE["defence"], max(1, unit_queries.read32(st, t + unit_queries.TYPE["defence"])))
+        for v in [u] + q["stack"] + q["near"]:
+            w32(st, v + UNIT_ESCORTEE, M32)
+            first = unit_queries.read32(st, v + UNIT_ESCORTERS_FIRST)
+            st.write(first, b"\xff" * (4 * unit_queries.ESCORTER_SLOTS))
+        for v in selected:
+            if unit_queries.read32(st, v + unit_queries.UNIT["owner"]) == q["owner"]:
+                w32(st, v + unit_queries.UNIT["type"], q["type"])
+                w32(st, v + unit_queries.UNIT["container"], M32)
+                w32(st, v + unit_queries.UNIT["damage"], 0)
+        ctx["ai-home-terrain"] = 2
+        if profile == 2:
+            # No early boarding or special mission need not mean every
+            # later task fails too: leave the later searches independent.
+            ctx["first-results"] = [0] * 8
+            w32(st, TRANSPORT, 0)
+    tile = unit_queries.tile_of(ctx["world-map"], q["x"], q["y"])
+    if name == "unit_ai_naval_power" and profile in (1, 2) and not q["army"] and allied and compatible_near(1) and \
+            read_bytes(st, tile + unit_queries.TILE_CITY, 2) == b"\xff\xff" and \
+            read_bytes(st, tile + TILE_BUILDING, 2) == b"\xff\xff" and \
+            not unit_queries.read32(st, tile + TILE_OVERLAYS) & (AIRFIELD | RADAR | OUTPOST):
+        r = ctx["unit-rules"]
+        ships = [i for i in range(r["n"]) if
+                 unit_queries.read32(st, r["types"] + unit_queries.TYPE_SIZE * i + unit_queries.TYPE["unit_class"]) == 1 and
+                 not unit_queries.read32(st, r["types"] + unit_queries.TYPE_SIZE * i + unit_queries.TYPE["abilities"]) &
+                 (1 << unit_queries.ARMY)]
+        if not ships:
+            return
+        q["type"] = rng.choice(ships)
+        # A fleet can have no transport or carrier to escort. Its first
+        # virtual query returns the sea it is actually sailing on.
+        for i in range(ctx["unit-rules"]["n"]):
+            at = ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * i + TYPE_STRATEGIES
+            w32(st, at, unit_queries.read32(st, at) & ~((1 << 10) | (1 << 11)))
+        t = ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * q["type"]
+        w32(st, t + TYPE_STRATEGIES, 1 << 8)
+        # Naval combat compares armed ships. A pair of unarmed random
+        # types would give fighter_odds a zero denominator.
+        for field in ("attack", "defence"):
+            w32(st, t + unit_queries.TYPE[field], max(1, unit_queries.read32(st, t + unit_queries.TYPE[field])))
+        for v in selected:
+            w32(st, v + unit_queries.UNIT["type"], q["type"])
+            w32(st, v + unit_queries.UNIT["container"], M32)
+            w32(st, v + unit_queries.UNIT["damage"], 0)
+        ctx["first-results"] = [int.from_bytes(read_bytes(st, tile + TILE_LANDMASS, 2), "little")]
+        ctx["naval-sea"] = ctx["first-results"][0]
+        ctx["ai-home-terrain"] = 11
+    if name == "unit_ai_dispatch":
+        # A single strategy is the normal PRTO form. Multiple random bits
+        # otherwise almost always dispatch only the lowest few strategies.
+        t = ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * q["type"]
+        w32(st, t + TYPE_STRATEGIES, 1 << rng.randrange(20) if profile else 0)
 
 
 def air(rng: random.Random, lay, st, places: dict[str, int], ctx: dict):
@@ -1267,6 +1481,224 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     if not unit_queries.full(ctx):
         raise RuntimeError("a found- world needs units as large as the game's (unit_queries.MOVE_WORLDS)")
     st.write(ctx["query"]["unit"] + 0x38D, bytes([rng.choice((0, 1, 1))]))
+    ai_turn(rng, st, ctx)
+    if "ai-home-terrain" in ctx:
+        ai_home(lay, st, places, ctx)
+    if "naval-sea" in ctx:
+        naval_blockade(rng, lay, st, places, ctx)
+    if ctx.get("function") == "unit_ai_move_terraformer" and ctx["ai-profile"] < 3:
+        # A worker's normal peacetime turn can reach its road and job
+        # choices instead of fleeing an enemy. Give its nearest-city
+        # search an owned, listed city, as that search's owner filter does.
+        for k in range(32):
+            st.write(players + PLAYER_SIZE * k + PLAYER_AT_WAR, bytes(32))
+            if "players_at_war" in places:
+                st.write(places["players_at_war"] + PLAYER_SIZE * k, bytes(32))
+        for i in range(r["n"]):
+            at = r["types"] + unit_queries.TYPE_SIZE * i + unit_queries.TYPE["abilities"]
+            w32(st, at, unit_queries.read32(st, at) & ~(1 << unit_queries.HIDDEN))
+        slots = unit_queries.read32(st, places["city_list"] + 4)
+        last = unit_queries.read32(st, places["city_list"] + unit_queries.LIST_LAST)
+        owned = [a for a in cities if slots and read_bytes(st, a + CITY_OWNER, 1)[0] == q["owner"] and
+                 last != M32 and unit_queries.read32(st, a + CITY_ID) <= last and
+                 unit_queries.read32(st, slots + 8 * unit_queries.read32(st, a + CITY_ID) + 4)]
+        if owned:
+            city = rng.choice(owned)
+            w32(st, city_turn.NEAREST_CITY, city)
+            w32(st, u + UNIT_AI_CITY, rng.choice((M32, unit_queries.read32(st, city + CITY_ID))))
+            w32(st, city + 0x250, 3 if ctx["ai-profile"] == 2 else 0)
+            if ctx.get("worker-road") and ctx["city-query"]["goods"] > 1:
+                # A worker can already stand on the resource for the
+                # road it is choosing, next to its city's centre.
+                m = ctx["world-map"]
+                tile = unit_queries.tile_of(m, q["x"], q["y"])
+                occupied = occupied_places(st, ctx)
+                candidates = [(x, y) for x, y in neighbours(q["x"], q["y"]) if on_map(m, x, y) and not (x - y) & 1 and
+                              (x, y) not in occupied]
+                if candidates:
+                    x, y = rng.choice(candidates)
+                    old_x, old_y = struct.unpack("<hh", read_bytes(st, city + CITY_X, 4))
+                    cid = unit_queries.read32(st, city + CITY_ID)
+                    old = unit_queries.tile_of(m, old_x, old_y)
+                    if read_bytes(st, old + unit_commands.TILE_CITY, 2) == struct.pack("<h", cid):
+                        w16(st, old + unit_commands.TILE_CITY, -1)
+                    st.write(city + CITY_X, struct.pack("<hh", x, y))
+                    # A new land tile keeps this city at one coordinate;
+                    # its old pool tile can name many unrelated positions.
+                    data = objects.world_tile(rng, m["vtable"])
+                    data.pack_into("<I", TILE_TERRAIN, 2 << 12 | 2 << 8)
+                    data.pack_into("<I", unit_queries.TILE_UNIT, M32)
+                    data.pack_into("<hhH", unit_queries.TILE_CITY, cid, -1,
+                                   int.from_bytes(read_bytes(st, tile + TILE_LANDMASS, 2), "little"))
+                    for off in (TILE_OVERLAYS, TILE_FEATURES):
+                        data.pack_into("<I", off, 0)
+                    data.pack_into("<I", TILE_RESOURCE, M32)
+                    data[TILE_TERRITORY] = q["owner"]
+                    data[0x21] = q["owner"]
+                    at = place(lay, st, data)
+                    index = (m["width"] >> 1) * y + (x >> 1)
+                    m["tiles"][index] = at
+                    m["pool"].append(at)
+                    w32(st, m["array"] + 4 * index, at)
+                    cq["city_tiles"][cq["cities"].index(city)] = at
+                    if cq["cities"][cq["own"]] == city:
+                        cq["x"], cq["y"] = x, y
+                    good = rng.randrange(1, min(ctx["city-query"]["goods"], 4))
+                    w32(st, tile + TILE_RESOURCE, good)
+                    w32(st, tile + TILE_OVERLAYS, unit_queries.read32(st, tile + TILE_OVERLAYS) & ~3)
+                    st.write(tile + TILE_TERRITORY, bytes([q["owner"]]))
+                    w32(st, city + 0x9C, unit_queries.read32(st, city + 0x9C) & ~(1 << good))
+        if ctx["ai-profile"] == 2:
+            # A scenario with only bonus resources has no trade-resource
+            # road to choose; a fed city then needs ordinary improvements.
+            goods = unit_queries.read32(st, places["scenario_goods"])
+            for i in range(GOODS_MAX):
+                w32(st, goods + city_turn.GOOD_SIZE * i + city_turn.GOOD_TYPE, 0)
+        # Scenarios can make the road and railroad available from the
+        # start; those records use the ordinary no-tech/no-resource values.
+        jobs = unit_queries.read32(st, places["scenario_worker_jobs"])
+        for j in rng.sample(range(JOBS), rng.randrange(JOBS + 1)):
+            st.write(jobs + TFRM_SIZE * j + TFRM_TURNS + 4, b"\xff" * 12)
+    if ctx.get("function") in {"unit_ai_nuke", "unit_ai_icbm", "unit_ai_nuke_value", "unit_ai_naval_missile"}:
+        # Nuclear targeting asks attitude_toward, which compares the
+        # players' accumulated culture. A game with no razed cities can
+        # have exactly the culture retained in these cities' records.
+        for k in range(PLAYERS):
+            total = sum(unit_queries.read32(st, city + CITY_CULTURE + 4 * k) for city in cities)
+            w32(st, players + PLAYER_SIZE * k + PLAYER_CULTURE_TOTAL, total)
+    if ctx.get("function") in {"unit_ai_nuke", "unit_ai_icbm", "unit_ai_nuke_value", "unit_ai_naval_missile", "unit_ai_naval_power",
+                               "unit_ai_naval_transport", "unit_ai_offence", "unit_ai_defence"} and rng.random() < 0.75:
+        # At war with every other active player, the target's neighbours
+        # can all be enemies. Independent random answers at every tile
+        # made that ordinary wartime case exponentially unlikely, and
+        # could even answer that the unit was its own enemy.
+        wars = [[int(a != b and a < PLAYERS and b < PLAYERS) for b in range(32)] for a in range(32)]
+        for k, row in enumerate(wars):
+            st.write(players + PLAYER_SIZE * k + PLAYER_AT_WAR, bytes(row))
+            if "players_at_war" in places:
+                st.write(places["players_at_war"] + PLAYER_SIZE * k, bytes(row))
+        vtable = unit_queries.read32(st, u)
+        w32(st, vtable + 0x3C, guests["unit_wartime_enemy"].entry)
+
+
+def ai_home(lay, st, places, ctx):
+    """Give the selected stack its own tile and exact-coordinate chain."""
+    q, m = ctx["query"], ctx["world-map"]
+    old = unit_queries.tile_of(m, q["x"], q["y"])
+    data = Sparse(objects.TILE.size)
+    # Copy initialized fields only; holes stay subject to the fill check.
+    for at, chunk in st.writes:
+        lo, hi = max(at, old), min(at + len(chunk), old + len(data))
+        if lo < hi:
+            data[lo - old:hi - old] = chunk[lo - at:hi - at]
+    terrain = ctx["ai-home-terrain"]
+    data.pack_into("<I", TILE_TERRAIN, terrain << 12 | terrain << 8)
+    if terrain == 11:
+        data.pack_into("<I", TILE_OVERLAYS, 0)
+        data.pack_into("<I", TILE_FEATURES, 0)
+        data.pack_into("<h", TILE_TRIBE, -1)
+    city_slots = unit_queries.read32(st, places["city_list"] + unit_queries.LIST_SLOTS)
+    city_last = unit_queries.read32(st, places["city_list"] + unit_queries.LIST_LAST)
+    actual_city = next((city for city in ctx["city-query"]["cities"] if city_slots and city_last != M32 and
+                        unit_queries.read32(st, city + CITY_ID) <= city_last and
+                        unit_queries.read32(st, city_slots + 8 * unit_queries.read32(st, city + CITY_ID) + 4) and
+                        struct.unpack("<hh", read_bytes(st, city + CITY_X, 4)) == (q["x"], q["y"])), None)
+    if actual_city is None:
+        data.pack_into("<h", unit_queries.TILE_CITY, -1)
+    else:
+        data.pack_into("<h", unit_queries.TILE_CITY, unit_queries.read32(st, actual_city + CITY_ID))
+        data[0x21] = read_bytes(st, actual_city + CITY_OWNER, 1)[0]
+    fleet = [q["ids"][v] for v in ctx["ai-stack"]]
+    lst = places["tile_units"]
+    slots = unit_queries.read32(st, lst + unit_queries.LIST_SLOTS)
+    remaining, selected = [], []
+    head = unit_queries.read32(st, old + unit_queries.TILE_UNIT)
+    while head != M32:
+        index = head
+        head, uid = struct.unpack("<II", read_bytes(st, slots + 8 * index, 8))
+        (selected if uid in fleet else remaining).append(index)
+    # Partition the existing nodes, preserving insertion order and one
+    # live slot per unit. Other tiles never pointed into this chain.
+    def chain(nodes):
+        for index, following in zip(nodes, nodes[1:] + [M32]):
+            w32(st, slots + 8 * index, following)
+        return nodes[0] if nodes else M32
+    w32(st, old + unit_queries.TILE_UNIT, chain(remaining))
+    data.pack_into("<I", unit_queries.TILE_UNIT, chain(selected))
+    tile = place(lay, st, data)
+    index = (m["width"] >> 1) * q["y"] + (q["x"] >> 1)
+    m["tiles"][index] = tile
+    m["pool"].append(tile)
+    w32(st, m["array"] + 4 * index, tile)
+    if actual_city is not None:
+        cq = ctx["city-query"]
+        cq["city_tiles"][cq["cities"].index(actual_city)] = tile
+
+
+def occupied_places(st, ctx):
+    """Actual occupied coordinates, independent of the map's pool aliases."""
+    q, cq, m = ctx["query"], ctx["city-query"], ctx["world-map"]
+    occupied = {struct.unpack("<ii", read_bytes(st, v + unit_queries.UNIT["x"], 8))
+                for v in [q["unit"]] + q["stack"] + q["near"]}
+    occupied |= {struct.unpack("<hh", read_bytes(st, city + CITY_X, 4)) for city in cq["cities"]}
+    for buildings in ctx["buildings"].values():
+        occupied |= {(int.from_bytes(read_bytes(st, b + BUILDING_X, 2), "little"),
+                      int.from_bytes(read_bytes(st, b + BUILDING_Y, 2), "little")) for b in buildings}
+    return {((x & ~1) | (y & 1), y) for x, y in occupied if on_map(m, x, y)}
+
+
+def naval_blockade(rng, lay, st, places, ctx):
+    """A fleet's enemy target city with a harbour on its sea."""
+    q, cq, m = ctx["query"], ctx["city-query"], ctx["world-map"]
+    if not cq["n"]:
+        return
+    slots = unit_queries.read32(st, places["city_list"] + 4)
+    last = unit_queries.read32(st, places["city_list"] + unit_queries.LIST_LAST)
+    targets = [city for city in cq["cities"] if slots and read_bytes(st, city + CITY_OWNER, 1)[0] != q["owner"] and
+               on_its_tile(st, m, city) and last != M32 and unit_queries.read32(st, city + CITY_ID) <= last and
+               unit_queries.read32(st, slots + 8 * unit_queries.read32(st, city + CITY_ID) + 4)]
+    occupied = occupied_places(st, ctx)
+    rng.shuffle(targets)
+    for city in targets:
+        cx, cy = struct.unpack("<hh", read_bytes(st, city + CITY_X, 4))
+        city_tile = unit_queries.tile_of(m, cx, cy)
+        land = int.from_bytes(read_bytes(st, city_tile + TILE_LANDMASS, 2), "little")
+        if (cx - cy) & 1 or (cx, cy) == (q["x"], q["y"]) or land == ctx["naval-sea"] or \
+                unit_queries.read32(st, city_tile + TILE_TERRAIN) >> 12 & 15 >= 11:
+            continue
+        coast = [(x, y) for x, y in neighbours(cx, cy) if on_map(m, x, y) and (x, y) not in occupied]
+        if not coast:
+            continue
+        # A fresh tile avoids changing every other map coordinate that
+        # shares a pool tile, or moving a city's or a unit's existing tile.
+        x, y = rng.choice(coast)
+        data = objects.world_tile(rng, m["vtable"])
+        data.pack_into("<I", TILE_TERRAIN, 11 << 12 | 11 << 8)
+        data.pack_into("<I", unit_queries.TILE_UNIT, M32)
+        data.pack_into("<hhH", unit_queries.TILE_CITY, -1, -1, ctx["naval-sea"])
+        data.pack_into("<I", TILE_OVERLAYS, 0)
+        data.pack_into("<I", TILE_FEATURES, 0)
+        data.pack_into("<I", TILE_RESOURCE, M32)
+        data[TILE_TERRITORY] = read_bytes(st, city + CITY_OWNER, 1)[0]
+        tile = place(lay, st, data)
+        index = (m["width"] >> 1) * y + (x >> 1)
+        m["tiles"][index] = tile
+        m["pool"].append(tile)
+        w32(st, m["array"] + 4 * index, tile)
+        owner = places["players"] + PLAYER_SIZE * q["owner"]
+        flags = unit_queries.read32(st, owner + PLAYER_LANDMASS_FLAGS)
+        w32(st, flags + 4 * land, unit_queries.read32(st, flags + 4 * land) | 2)
+        targets_at = unit_queries.read32(st, owner + PLAYER_LANDMASS_FLAGS + 8)
+        w32(st, targets_at + 4 * land, unit_queries.read32(st, city + CITY_ID))
+        # Its harbour permits the sea trade a fleet can cut off. Keep both
+        # copies of the city's actual improvements in agreement.
+        rules = unit_queries.read32(st, places["scenario_buildings"])
+        w32(st, rules + city_queries.BUILDING["flags"], 1 << 20)
+        w32(st, rules + city_queries.BUILDING["obsolete_by"], M32)
+        for off in (city_queries.CITY_IMPROVEMENTS, city_queries.CITY_IMPROVEMENTS_TOO):
+            bits = read_bytes(st, city + off, 32)
+            st.write(city + off, bytes([bits[0] | 1]) + bits[1:])
+        break
 
 
 def found_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int]) -> int:
@@ -1851,6 +2283,42 @@ def checkerboard(rng: random.Random, st, ctx: dict):
         w32(st, m["array"] + 4 * i, t)
 
 
+def irrigation_tie(rng: random.Random, st, ctx: dict, places: dict[str, int]):
+    """Equal irrigation and mining yields, where the AI asks neighbours."""
+    if ctx.get("function") != "city_ai_prefers_irrigation" or rng.random() >= 0.5:
+        return
+    m = ctx["world-map"]
+    points = [(x, 0) for x in (0, m["width"] - 2) if all(
+        read_bytes(st, unit_queries.tile_of(m, (x + dx) % m["width"], dy % m["height"]) +
+                   unit_queries.TILE_CITY, 2) == b"\xff\xff"
+        for dx, dy in ((0, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)))]
+    if not points:
+        return
+    records = unit_queries.read32(st, places["scenario_terrains"])
+    for k in range(unit_queries.TERRAINS):
+        at = records + TERR_SIZE * k
+        for off, v in ((0x4C, 1), (0x50, 1), (0x64, 2), (0x68, 1),
+                       (0x88, 2), (0x8C, 1), (0x94, 1), (0x98, 1)):
+            w32(st, at + off, v)
+    for t in m["pool"] + [m["dummy"]]:
+        w32(st, t + TILE_OVERLAYS, unit_queries.read32(st, t + TILE_OVERLAYS) & ~0xC)
+        w32(st, t + TILE_RESOURCE, M32)
+    techs = unit_queries.read32(st, places["scenario_techs"])
+    w32(st, techs + unit_commands.TECH_FLAGS, unit_queries.read32(st, techs + unit_commands.TECH_FLAGS) | 2)
+    known = unit_queries.read32(st, places["game"] + unit_commands.GAME_KNOWN)
+    w32(st, known, unit_queries.read32(st, known) | 0xF)
+    jobs = unit_queries.read32(st, places["scenario_worker_jobs"])
+    st.write(jobs + TFRM_SIZE + 0x48, b"\xff" * 12)
+    for i, v in enumerate((8, 0, 0, 1, M32)):
+        ctx["map-words"][(MAP_JOBS + MAP_JOB_SIZE) // 4 + i] = v
+    w32(st, places["scenario_food_per_citizen"], 2)
+    # The mining stub and the worker-job check must agree with the rules:
+    # mining adds one and irrigation is allowed. Keep those answers stable
+    # through the recursive calls, including an even-row map edge.
+    ctx["first-results"] = [1] * 64
+    ctx["move-to"] = rng.choice(points)
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
@@ -1905,8 +2373,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return capture_value(rng, lay, st, base, edge, ctx, places, guests)
     if base == "flip-city":
         return flip(rng, lay, st, places, guests, ctx, edge)
-    if base == "move-unit":
-        return make_world(rng, lay, st, places, guests, ctx, edge)
+    if base in ("move-unit", "move-game"):
+        u = make_world(rng, lay, st, places, guests, ctx, edge)
+        return places["game"] if base == "move-game" else u
     if base == "attack-unit":
         # A move's world with a battle's (unit_queries.py's battle-unit).
         return make_world(rng, lay, st, places, guests, ctx, edge)
@@ -1980,6 +2449,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         objects = ctx["buildings"][BUILDINGS[base]]
         return objects[0] if edge == 0 else rng.choice(objects)
     if base == "move-state":
+        if ctx.get("cancel-group"):
+            return 0
         e = edge if edge is not None else rng.randrange(len(STATES) + 2)
         return STATES[e] if e < len(STATES) else rng.randrange(0x23)
     if "move" not in ctx:
@@ -1997,6 +2468,39 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         none = (-1, -1) if "move-x" in ctx.get("negative-kinds", ()) else here
         ctx["move-to"] = [rng.choice(near), here, none,
                           (rng.randrange(m["width"]), rng.randrange(m["height"])), (cq["x"], cq["y"])][e]
+        if ctx.get("function") == "unit_capture_units" and on_map(m, q["x"], q["y"]) and rng.random() < 0.75:
+            victims = [v for v in q["near"] if unit_queries.read32(st, v + unit_queries.UNIT["owner"]) != q["owner"]]
+            if victims:
+                victim = rng.choice(victims)
+                ctx["move-to"] = struct.unpack("<ii", read_bytes(st, victim + unit_queries.UNIT["x"], 8))
+                ctx["capture-victim-player"] = unit_queries.read32(st, victim + unit_queries.UNIT["owner"])
+                # Captures follow an attack on civilians, artillery or
+                # flags. Random military defenders otherwise reject the
+                # capture before any of those paths can run.
+                r = ctx["unit-rules"]
+                types = [i for i in range(r["n"]) if i != q["type"] and not
+                         unit_queries.read32(st, r["types"] + unit_queries.TYPE_SIZE * i + unit_queries.TYPE["abilities"])
+                         & (1 << unit_queries.ARMY)]
+                if types:
+                    i = rng.choice(types)
+                    t = r["types"] + unit_queries.TYPE_SIZE * i
+                    kind = rng.randrange(4)
+                    w32(st, victim + unit_queries.UNIT["type"], i)
+                    w32(st, victim + unit_queries.UNIT["container"], M32)
+                    w32(st, t + unit_queries.TYPE["defence"], 0)
+                    tx, ty = ctx["move-to"]
+                    terrain = unit_queries.read32(st, unit_queries.tile_of(m, tx, ty) + TILE_TERRAIN) >> 12 & 15
+                    w32(st, t + unit_queries.TYPE["unit_class"], int(11 <= terrain <= 13))
+                    w32(st, t + TYPE_POPULATION_COST, int(kind == 0))
+                    abilities = unit_queries.read32(st, t + unit_queries.TYPE["abilities"])
+                    w32(st, t + unit_queries.TYPE["abilities"], abilities & ~((1 << 0xD) | (1 << 0x10) | (1 << 0x13)) |
+                        ((1 << 0xD) if kind >= 2 else 0))
+                    flags = unit_queries.read32(st, places["game"] + unit_commands.GAME_FLAGS) & ~FLAG_GAMES
+                    w32(st, places["game"] + unit_commands.GAME_FLAGS,
+                        flags | ((0x4000 if kind == 2 else 0x20000) if kind >= 2 else 0))
+                    if "game_setup_capture_any_flag" in places:
+                        st.write(places["game_setup_capture_any_flag"], bytes([rng.randrange(2)]))
+        irrigation_tie(rng, st, ctx, places)
         x, y = ctx["move-to"]
         # The city that a founding there makes (the stubs' new city, whose
         # set-up gives it its place).
@@ -2037,6 +2541,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         dx, dy = unit_queries.NEIGHBOURS[ctx["attack-to"] - 1]
         return {"attack-x": q["x"] + dx, "attack-y": q["y"] + dy, "attack-toward": ctx["attack-to"]}[base] & M32
     if base in ("move-player", "move-killer"):
+        if base == "move-player" and "capture-victim-player" in ctx:
+            return ctx["capture-victim-player"]
         e = edge if edge is not None else rng.choices(range(4), (2, 2, 2, 12))[0]
         # A killer is a player as its callers give it, by which the score
         # and the sight index the players: the barbarians (0) for none. Any
@@ -2068,3 +2574,32 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             e = 0
         return [q["unit"], 0][e]
     raise RuntimeError(f"unknown kind {base}")
+
+
+def production_replacements(rng, lay, st, places, ctx, city, inherited):
+    """A wonder's free factory beside a city's own production buildings."""
+    q = ctx["city-query"]
+    n = q["n"]
+    buildings = unit_queries.read32(st, places["scenario_buildings"])
+    # The movement world's wonders only need their defence and travel
+    # effects. Selling production buildings also reads these rule fields.
+    for b in range(n):
+        at = buildings + city_queries.BUILDING_SIZE * b
+        for field, v in (("production", rng.choice((0, 1, 2, 3))),
+                         ("maintenance", rng.randrange(4)), ("pollution", rng.randrange(4))):
+            w32(st, at + city_queries.BUILDING[field], v)
+    if n < 2 or not inherited:
+        return
+    for b in range(n):
+        at = buildings + city_queries.BUILDING_SIZE * b
+        w32(st, at + city_queries.BUILDING["flags"], 0x2000)
+        w32(st, at + city_queries.BUILDING["obsolete_by"], M32)
+    owner = read_bytes(st, city + 0x28, 1)[0]
+    table = places["players"] + PLAYER_SIZE * owner + city_queries.PLAYER_HASH
+    buckets = place(lay, st, struct.pack("<II", 0, 1) + struct.pack("<II", M32, 0) * 31)
+    st.write(table + 4, struct.pack("<IIII", buckets, 1, 32, 31))
+    # Building zero is inherited, and at least building one was built in
+    # the city. The two copies of its improvement bits stay in agreement.
+    bits = bytes([2]) + bytes(31)
+    for at in (city_queries.CITY_IMPROVEMENTS, city_queries.CITY_IMPROVEMENTS_TOO):
+        st.write(city + at, bits)

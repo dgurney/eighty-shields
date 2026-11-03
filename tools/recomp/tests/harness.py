@@ -254,6 +254,9 @@ class State:
     # the range check takes a record that has any as those parts, the bytes
     # between them other objects'.
     parts: list[tuple[int, ...]] = field(default_factory=list)
+    # A partial record's nominal base can coincide with another's. Where
+    # known, keep its kind too so the range walk cannot merge their fields.
+    typed_parts: dict[tuple[str, int], list[tuple[int, int]]] = field(default_factory=dict)
 
     def write(self, addr: int, data: bytes | Sparse):
         """Writes `data` at `addr`, of a Sparse the bytes it sets. A byte

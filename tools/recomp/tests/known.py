@@ -102,18 +102,16 @@ KNOWN: list[Known] = [
           "compares the length of a path search that never ran, a local that holds what earlier code left there "
           "(the game's bug); the hand-written one finds none then, and the way home with "
           "it (docs/re/units.md, \"The fleet's AI\")",
-          # 75 since the AI's worlds keep their units on the map with whole
-          # chains of units (#267), whose searches more of the states run.
-          ANY, 75),
+          # 61 with the reachable AI profiles and complete sea outputs (#271).
+          ANY, 61),
     Known(r"^override unit_ai_(army|defence|offence|naval_transport) \| "
           r"civ3_unit_ai_(army|defence|offence|naval_transport) against ",
           "the same, for the move functions of the attackers, the defenders and the armies, which take a captive "
           "they carry home (bring_captive, in a game of Reverse Capture the Flag) through the captive's search, "
           "and of the transports, which head for its home's landmass",
-          # 26 since the stubs answer as the game does (#270): the transports'
-          # states, on the worlds that keep the invariants (#272), reach the
-          # captive's home landmass in 3 of them.
-          ANY, 26),
+          # 325 with the larger reachable AI worlds and complete sea outputs
+          # (#271): army 47, defence 165, offence 98 and transport 15.
+          ANY, 325),
     Known(r"^override map_make_regions \| civ3_map_make_regions against ",
           "a region's first choice at the map's edge reads the words its frame's end holds before any choice of "
           "the map wrote them, what the shuffle's last draw left there; a generated map "

@@ -407,9 +407,9 @@ than `coverage.FLOOR` of its original's blocks fails, unless
 `coverage.EXCEPTIONS` lists it with its reason (a path the game reaches only in a session the golden master
 covers, an error path that no state can make). The fix for one under the
 floor is its generator's, not the list. A run of all the overrides tests
-fails an entry that its function no longer needs. Until the generators
-under it are fixed, `coverage.FAILS` is off and the report only names
-them; `--coverage-floor` fails them anyway.
+fails an entry that its function no longer needs. The floor is enforced in
+every run, including filtered runs; `--coverage-floor` remains accepted
+for existing scripts.
 
 ## Real values
 
@@ -454,6 +454,11 @@ a value outside the record by group, and each group's by input, apart for
 the random states and the edge states; `fail` fails their tests, `report`
 only lists them, and `off`, the default until the generators keep the
 record, checks nothing.
+
+When placing only some fields of a record array, give `place_strided` or
+`place_records` its base in `ranges.json` (`base="scenario.worker_jobs[]"`,
+for example). An unused record address can coincide with another
+allocation; the base keeps the check from combining their fields.
 
 Pointers and kinds are strict: an input or field that is null where the
 games never had it null, a number where they always had a pointer (a

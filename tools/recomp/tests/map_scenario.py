@@ -52,7 +52,11 @@ combine:
   place), as its setup leaves them: each one's texts none or a short name,
   its gender, its kind (none, an AI, a person or the host) and its
   civilization, one of the world's (but the barbarians' where it has
-  others).
+  others), the random choice (the RACE count), or none (-1);
+- scen-alliance-count: the count of the setup's playable civilizations,
+  with its civilization and alliance arrays, and a peaceful alliance-war
+  matrix. Starting-player worlds also include scenarios' LEAD records
+  with custom leaders, colours and starting embassies.
 
 The kinds but the first three need one of those first among the
 arguments (ecx)."""
@@ -62,7 +66,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_turn, unit_move
+from . import city_turn, ranges, unit_move
 from .harness import DATA, Sparse
 from .unit_queries import read32
 
@@ -130,7 +134,7 @@ NAMES = (b"Aa", b"Bbb", b"Cc", b"Tokyo", b"Dd", b"Ee")
 
 KINDS = {"scen-map": 3, "scen-scenario": 2, "scen-barbarians": 1, "scen-count": 3, "scen-civs": 3,
          "scen-player": 4, "scen-civ": 2, "scen-colony": 2, "scen-city": 2, "scen-unit": 2, "scen-tribe": 2,
-         "scen-mp-records": 1, "setup-mode": 3}
+         "scen-mp-records": 1, "scen-alliance-count": 2, "setup-mode": 3}
 # What the stub of the screen of the players' choices gives (setup-mode):
 # the address of its result, the screen player's civilization and the 32
 # other players' civilizations, one after the other.
@@ -326,7 +330,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             leader[off:off + size] = (text if custom else b"").ljust(size, b"\0")
         leader.pack_into("<ii", 0xB0, rng.choice((0, 1)), 0)
         st.write(places["new_game"] + NEW_GAME_LEADER, leader)
-    ncivs = rng.randrange(2 if setup else 1, 5)
+    starting = ctx.get("function") == "game_start_players"
+    ncivs = rng.randrange(2 if setup or starting else 1, 9 if starting else 5)
     ntypes = many(6)
     nbuildings = many(5)
     civs, civ_ids = [], []
@@ -343,11 +348,43 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         # PRTO record or none, and its colours (the PLTE's 32), which the
         # start gives its player.
         data.pack_into("<i", RACE_ID, k)
+        if starting:
+            data.pack_into("<i", 0x90C, rng.randrange(5))
         data.pack_into("<i", RACE_KING, -1 if rng.random() < 0.2 or not ntypes else rng.randrange(ntypes))
         data.pack_into("<ii", RACE_COLOURS, rng.randrange(28), rng.randrange(32))
         civs.append(data)
         civ_ids.append(data.unpack_from("<i", RACE_ID)[0])
-    civ_array = counted(lay, st, civs)
+    if starting:
+        ranges.reached(st, "g:cursor_busy_flag", "game_start_players starts a progress log when cursor_busy_flag is zero")
+        # The cultural-neighbours search reads the culture group of RACE
+        # -1 while the other players are not started yet (game_start.cpp).
+        before = Sparse(RACE_SIZE)
+        before.pack_into("<i", 0x90C, rng.randrange(-1, 5))
+        before.pack_into("<i", RACE_SIZE - 4, len(civs))
+        civ_array = array(lay, st, civs, before) + RACE_SIZE
+    else:
+        civ_array = counted(lay, st, civs)
+    if starting:
+        # Scenarios with LEAD records choose custom names, colours and
+        # starting embassies. An ordinary generated map has no records.
+        custom = rng.random() < 0.6
+        leaders = []
+        for k in range(PLAYERS):
+            record = Sparse(0x6C)
+            record.pack_into("<ii", 4, rng.randrange(2), int(k == 0))
+            record[0x0C:0x34] = name_field(rng.choice((b"", b"Leader")), 40)
+            record.pack_into("<i", 0x38, rng.randrange(2))
+            record.pack_into("<i", 0x5C, rng.randrange(4))
+            record[0x68] = rng.randrange(2)
+            leaders.append(record)
+        # The barbarian slot's start_embassies is LEAD[-1]+0x68, exactly
+        # the new[] count four bytes before the first record.
+        before = bytearray(0x6C)
+        struct.pack_into("<i", before, 0x68, len(leaders))
+        at = array(lay, st, leaders, before) + len(before)
+        w32(st, scenario + 0x86C, 0 if custom else M32)
+        w32(st, scenario + 0x8A4, len(leaders) if custom else 0)
+        w32(st, scenario + 0x3CD4, at if custom else 0)
     # The players' races, the game's players and its last player's index,
     # which the start sets before the placements (game_start.cpp): the
     # count of the players' bits less one, as far as which the lookup of a
@@ -467,13 +504,24 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         units.append(data)
     for off, coff, recs in ((SC_SLOCS, SC_SLOC_COUNT, slocs), (SC_COLONIES, SC_COLONY_COUNT, colonies),
                             (SC_CITIES, SC_CITY_COUNT, city_records), (SC_UNITS, SC_UNIT_COUNT, units)):
-        w32(st, scenario + off, counted(lay, st, recs))
+        at = counted(lay, st, recs)
+        w32(st, scenario + off, at)
         w32(st, scenario + coff, len(recs))
+        if off == SC_CITIES:
+            for i, record in enumerate(recs):
+                if record.unpack_from("<I", 0x20)[0] == 0:
+                    ranges.reached(st, at + CITY_SIZE * i + 0x20,
+                                   "a scenario CITY record with no buildings has an empty array (docs/re/bic.md, CITY)")
 
     # The players, the game and the labels.
     players = places["players"]
     for p in range(32):
         at = players + PLAYER_SIZE * p
+        if starting:
+            # The start's player-reset stub has no world to reset; these
+            # are the empty relations that the real reset leaves for the
+            # alliances and embassies to add to.
+            st.write(at + 0xEB0, bytes(32 * 4 * 2))
         # A player's id is its index (invariants.players), and its race one
         # of the scenario's civilizations, whose city names the placements
         # take (the new game gives every player one).
@@ -494,6 +542,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
                 if field == off and name in places and places[name] != players + off:
                     w32(st, places[name] + PLAYER_SIZE * p, v)
     game = places["game"]
+    if starting:
+        # Random civilization selection reads the culturally-linked start
+        # setting before the player's start stubs have changed anything.
+        w32(st, game + 0x24, rng.choice((0x4801F, 0x4805F)))
     w32(st, game + GAME_RANDOM, rng.getrandbits(32))
     w32(st, game + GAME_PLAYERS, player_bits)
     w32(st, game + GAME_LAST_PLAYER, last_player)
@@ -533,12 +585,18 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if w is None:
         raise RuntimeError(f"a {base} argument needs a scen- world before it")
     if base == "scen-count":
+        if ctx.get("function") == "game_start_players":
+            return [1, 1, PLAYERS][edge] if edge is not None else rng.randrange(1, PLAYERS + 1)
         return [0, 1, PLAYERS][edge] if edge is not None else rng.randrange(1, PLAYERS + 1)
     if base == "scen-civs":
         pick = lambda: (rng.randrange(w["ncivs"]) if rng.random() < 0.6 else
                         rng.choice((-2, -2, -1, w["ncivs"])))
         civs = [[-2] * 9, [k % w["ncivs"] for k in range(9)], None][edge] if edge is not None else None
         civs = civs or [pick() for _ in range(9)]
+        if "scen-mp-records" in ctx.get("unit-kinds", ()):
+            # The setup resolves its random choice (the RACE count) at
+            # start, whereas -2 is the scenario owner's "any" sentinel.
+            civs = [w["ncivs"] if c == -2 else c for c in civs]
         return place(lay, st, b"".join(struct.pack("<i", c) for c in civs))
     if base == "scen-player":
         # A player of the game: the placements' callers give one whose bit
@@ -546,6 +604,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return ([1, 0, 2, 31][edge] if edge is not None else
                 rng.randrange(1, PLAYERS + 1) if rng.random() < 0.9 else rng.choice((0, 31)))
     if base == "scen-civ":
+        if ctx.get("function") == "game_start_players":
+            return [1, M32][edge] if edge is not None else rng.randrange(1, w["ncivs"]) if rng.random() < 0.9 else M32
         return [0, M32][edge] if edge is not None else rng.randrange(w["ncivs"]) if rng.random() < 0.9 else M32
     if base in ("scen-colony", "scen-city", "scen-unit"):
         what = base[5:]
@@ -567,9 +627,19 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             # start resolves for an AI only where it has a start location,
             # and uses anyway, is the setup screen's to resolve before.
             kind = rng.choice((0, 2, 2, 3, 4))
-            data.pack_into("<i", at + MP_CIV, rng.randrange(1, w["ncivs"]) if w["ncivs"] > 1 else 0)
+            civs = list(range(1, w["ncivs"])) + [-1]
+            if i and kind == 2 and read32(st, places["map"] + MAP_START_TILES + 4 * i) != M32:
+                civs.append(w["ncivs"])
+            data.pack_into("<i", at + MP_CIV, rng.choice(civs))
             data.pack_into("<i", at + MP_KIND, kind)
         return data
+    if base == "scen-alliance-count":
+        n = 0 if edge == 0 else w["ncivs"] - 1
+        setup = places["game_setup"]
+        w32(st, setup + 8, place(lay, st, b"".join(struct.pack("<i", k) for k in range(1, n + 1))) if n else 0)
+        w32(st, setup + 12, place(lay, st, b"".join(struct.pack("<i", rng.randrange(3)) for _ in range(n))) if n else 0)
+        st.write(setup + 0x1A04, bytes(5 * 5 * 4))
+        return n
     if base == "setup-mode":
         mode = [2, 0, 3][edge] if edge is not None else rng.choice((2, 0, 3))
         # The C runtime's data of the thread, which rand allocates at its

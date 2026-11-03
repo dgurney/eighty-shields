@@ -46,7 +46,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import real_biq
+from . import ranges, real_biq
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -56,7 +56,7 @@ M32 = 0xFFFFFFFF
 TEXT_INDEXES, TEXT_INDEX_SIZE, TEXT_INDEX_COUNT = 4, 0x124, 0x108
 RECORDS = {"pedia-techs": (0x74, 4, 0x24), "pedia-buildings": (0x110, 0x44, 0x64), "pedia-goods": (0x5c, 4, 0x1c),
            "pedia-units": (0x138, 8, 0x28), "pedia-jobs": (0x74, 4, 0x24), "pedia-terrains": (0xf0, 0xc, 0x2c),
-           "pedia-governments": (0x1e8, 0x2c, 0x6c)}
+           "pedia-governments": (0x1e8, 0x2c, 0x6c), "pedia-civilizations": (0x974, 0x9c, 0x54)}
 LEAD_SIZE = 0x6c
 # The install's Civilopedia.txt (Conquests\Text), which civilopedia_read's
 # states read where pedia_text found it: a link to it under the build's data
@@ -90,6 +90,7 @@ GUESTS = {"world-setup": (("thiscall0", None), ("thiscall1", None), ("thiscall2"
           "player-setup": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
                            ("art_size", None)),
           "civilopedia": (("thiscall0", None), ("thiscall2", None), ("thiscall3", None), ("art_size", None)),
+          "pedia-civilizations": (("civilization_name", None),),
           "title-art": (("art_size", None),),
           "main-loop": (("thiscall0", None), ("thiscall1", None), ("popup_text", None))}
 KEYS = (b"TECH_Bronze_Working", b"PRTO_Warrior", b"GCON_Cities", b"BLDG_Palace")
@@ -228,12 +229,14 @@ def civilopedia(rng: random.Random, lay, st, guests, places) -> int:
     return place(lay, st, data)
 
 
-def records(rng: random.Random, lay, st, base: str) -> int:
+def records(rng: random.Random, lay, st, base: str, guests) -> int:
     size, name_at, key_at = RECORDS[base]
     # The terrains are the game's 14, which the count of the entries
     # assumes (it makes those up to 17).
     n = 14 if base == "pedia-terrains" else 3
     data = Sparse(size * n)
+    if base == "pedia-civilizations":
+        vtable = place(lay, st, bytes(0xc) + d(guests["civilization_name"]))
     terrains = real_biq.first_file_records("TERR")
     for k in range(n):
         # A terrain record whole, conquests.biq's k'th as its reader leaves it
@@ -252,6 +255,11 @@ def records(rng: random.Random, lay, st, base: str) -> int:
         data[size * k + key_at:size * k + key_at + len(key) + 1] = key + b"\0"
         if base == "pedia-units":
             data[size * k + 0xa0:size * k + 0xa4] = d(rng.choice((-1, -1, 0)))
+        if base == "pedia-civilizations":
+            # The reader skips the barbarian record, then asks each
+            # civilization's name through slot 0xc. A world containing
+            # only the barbarians never exercises either entry kind.
+            data[size * k:size * k + 4] = d(vtable)
     return place(lay, st, data)
 
 
@@ -283,13 +291,32 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "setup-human-leader":
         return (-1, 0)[edge if edge is not None else rng.randrange(2)] & M32
     if base == "main-loop":
-        from . import city_turn, gen_overrides, ui
+        from . import city_turn, files, gen_overrides, ui
+        ranges.reached(st, "s0", "prepare_start passes loaded=1 after successfully loading a saved game (turn_loop.cpp)")
+        ranges.reached(st, "g:new_game+4", "the preferences screen can turn the credits/menu music bit 8 off")
+        ranges.reached(st, "g:mp_join_direct", "two adjacent bool bytes: direct join at byte 0, pending join at byte 1")
         form = ui.game_popup(rng, lay, st, None, places, guests)
         st.write(form, d(ui.vtable_of(lay, st, {0x170: "popup_text", 0x184: "thiscall0"}, guests)))
         st.write(city_turn.POPUP_FORM, d(form))
         st.write(gen_overrides.GAME_QUIT_AT, d(places["quit_game"]))
         st.write(gen_overrides.GAME_JOIN_AT, d(places["mp_join_pending"]))
         st.write(gen_overrides.GAME_QUIT_MARK, d(gen_overrides.GAME_QUIT_MAGIC + rng.randrange(4)))
+        # WinMain's GameSpy Arcade +name/+room/+type options fill these
+        # zero-initialized globals before a pending join copies them.
+        for name, address, text in (("mp_join_name", 0xB42724, b"Player"),
+                                    ("mp_join_address", 0xB42828, b"Civilization game")):
+            st.write(places.get(name, address), text.ljust(0x104, b"\0"))
+        st.write(places.get("mp_join_type", 0xB4292C), d(0))
+        # These preferences select real startup paths absent from the
+        # general INI world's keys: the default-rules choice and opening
+        # sound on entry to multiplayer (docs/re/interface.md, The menu).
+        profile = city_turn.read32(st, files.FS_PTR) + files.FS_PROFILE
+        if rng.random() < 0.5:
+            st.write(profile, b"GrandChoice\0".ljust(files.PROFILE_KEY, b"\0")
+                     + b"3419\0".ljust(files.PROFILE_VALUE, b"\0"))
+        if rng.random() < 0.5:
+            st.write(profile + files.PROFILE_ENTRY, b"NoSound\0".ljust(files.PROFILE_KEY, b"\0")
+                     + b"1\0".ljust(files.PROFILE_VALUE, b"\0"))
         return edge if edge is not None else int(rng.random() < 0.2)
     if base == "title-art":
         picture(rng, lay, st, guests)
@@ -322,5 +349,5 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             return place(lay, st, (PEDIA_TEXTS if ctx["pedia-read"] else b"none") + b"\0")
         return place(lay, st, (b"i.txt" if ctx["pedia-read"] else b"none") + b"\0")
     if base in RECORDS:
-        return records(rng, lay, st, base)
+        return records(rng, lay, st, base, guests)
     raise ValueError(base)
