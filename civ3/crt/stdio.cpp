@@ -13,7 +13,6 @@
 
 namespace file = platform::file;
 
-CIV3_HAND_WRITTEN(memcpy);
 CIV3_HAND_WRITTEN(_errno);
 CIV3_HAND_WRITTEN(__doserrno);
 CIV3_HAND_WRITTEN(_dosmaperr);
@@ -170,7 +169,7 @@ CIV3_CDECL(_fread_lk) {
 		const uint32_t buffered = rd(c, stream + file_cnt);
 		if (rd(c, stream + file_flag) & anybuf && buffered) {
 			const uint32_t n = left < buffered ? left : buffered;
-			civ3::call(c, civ3_memcpy, {dest, rd(c, stream + file_ptr), n});
+			std::memmove(civ3::ptr(c, dest), civ3::ptr(c, rd(c, stream + file_ptr)), n);
 			left -= n;
 			wr(c, stream + file_cnt, rd(c, stream + file_cnt) - n);
 			wr(c, stream + file_ptr, rd(c, stream + file_ptr) + n);
@@ -231,7 +230,7 @@ CIV3_CDECL(_fwrite_lk) {
 		const uint32_t room = rd(c, stream + file_cnt);
 		if (buffered && room) {
 			const uint32_t n = left < room ? left : room;
-			civ3::call(c, civ3_memcpy, {rd(c, stream + file_ptr), data, n});
+			std::memmove(civ3::ptr(c, rd(c, stream + file_ptr)), civ3::ptr(c, data), n);
 			wr(c, stream + file_cnt, rd(c, stream + file_cnt) - n);
 			wr(c, stream + file_ptr, rd(c, stream + file_ptr) + n);
 			left -= n;

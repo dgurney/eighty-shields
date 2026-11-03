@@ -1,6 +1,7 @@
 // The main screen's methods (civ3/include/civ3/ui/main_screen.h,
 // docs/re/interface.md, "The main screen").
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/id_list.h"
@@ -39,8 +40,6 @@ CIV3_RECOMPILED(main_screen_mode_path);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(toupper);
-CIV3_HAND_WRITTEN(tolower);
 CIV3_HAND_WRITTEN(tile_has_city);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(window_open);
@@ -123,7 +122,6 @@ CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(pcx_read);
 CIV3_HAND_WRITTEN(scenario_resolve);
 CIV3_HAND_WRITTEN(button_create);
-CIV3_HAND_WRITTEN(_itoa);
 CIV3_RECOMPILED(sprite_from_surface);
 CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(window_create);
@@ -145,7 +143,6 @@ CIV3_HAND_WRITTEN(player_sees_tile);
 CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(string_trim);
-CIV3_HAND_WRITTEN(_stricmp);
 CIV3_RECOMPILED(game_has_debug_bit);
 CIV3_RECOMPILED(tile_first_unit_at);
 CIV3_RECOMPILED(main_screen_hides_unit);
@@ -751,7 +748,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 		copy_str(c, end, text);
 	};
 	const auto number = [&](int32_t v) {
-		call_at(c, depth, civ3__itoa, {u32(v), digits, 10});
+		civ3::crt::write_decimal(c, digits, v);
 		append(digits);
 	};
 	const auto clear = [&] { rc::wr8(c.mem, globals::temp_str, 0); };
@@ -1004,7 +1001,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 				for (int32_t i = 0; ok && i <= cities.last(); ++i) {
 					const uint32_t other = cities.object(i);
 					if (other && other != city.addr && rc::rd8(c.mem, globals::entered_text) &&
-					    !call_at(c, depth, civ3__stricmp, {City(c, other).name().addr, globals::entered_text}))
+					    crt::same_ignoring_case(c, City(c, other).name().addr, globals::entered_text))
 						ok = false;
 				}
 				if (ok) break;
@@ -1191,7 +1188,7 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 		copy_str(c, end, text);
 	};
 	const auto number = [&](int32_t v) {
-		call_at(c, depth, civ3__itoa, {u32(v), digits, 10});
+		civ3::crt::write_decimal(c, digits, v);
 		append(digits);
 	};
 	const auto draw = [&](int32_t at_left, int32_t at_top) {
@@ -1359,9 +1356,9 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	if (key & 0x20000) ctrl = true;
 	if (key & 0x10000) shift = true;
 	key &= ~0x30000;
-	ch = static_cast<int32_t>(call_at(c, depth, civ3_toupper, {u32(key >= 'A' && key <= 'Z' ? key : ch)}));
+	ch = static_cast<int32_t>(crt::to_upper(u32(key >= 'A' && key <= 'Z' ? key : ch)));
 	if (!shift) {
-		ch = static_cast<int32_t>(call_at(c, depth, civ3_tolower, {u32(ch)}));
+		ch = static_cast<int32_t>(crt::to_lower(u32(ch)));
 		method_at(c, depth, civ3_menu_bar_key_reset, globals::menu_bar);
 	}
 	if (rc::rd8(c.mem, globals::key_swallowed)) {

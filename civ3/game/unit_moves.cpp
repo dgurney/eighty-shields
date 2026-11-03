@@ -8,6 +8,7 @@
 // stays where the original has it, and the calls are below it; what else the
 // original keeps in its argument slots, which its `ret` pops, nothing reads.
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/labels.h"
@@ -26,7 +27,6 @@ CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(_itoa);
 
 namespace {
 
@@ -366,7 +366,7 @@ Unit select_transport(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask) {
 				append(c, globals::str_space);
 				int32_t left = room(c, depth, v);
 				left = left >= 0 ? room(c, depth, v) : 0;
-				call_at(c, depth, civ3__itoa, {static_cast<uint32_t>(left), number, 10});
+				civ3::crt::write_decimal(c, number, left);
 				append(c, number);
 				append(c, globals::str_close_paren);
 				method_at(c, depth, civ3_popup_add_choice, globals::popup_choices,

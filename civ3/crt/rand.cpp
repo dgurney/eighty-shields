@@ -4,7 +4,9 @@
 //
 // The state stays where the original keeps it, in guest memory: a thread's
 // first call allocates the block, and other threads, the deterministic mode
-// and the state hashes see it as they see the original's.
+// and the state hashes see it as they see the original's. Hand-written game
+// code draws from it; srand, which only recompiled code calls, stays
+// recompiled.
 
 #include "civ3/override.h"
 
@@ -16,13 +18,6 @@ namespace {
 constexpr uint32_t holdrand = 0x14; // offset in the thread's data block
 
 } // namespace
-
-// srand returns nothing, but leaves the block in eax, as the original does.
-CIV3_CDECL(srand) {
-	const uint32_t ptd = civ3::call(c, civ3__getptd);
-	rc::wr32(c.mem, ptd + holdrand, A(0));
-	return ptd;
-}
 
 CIV3_CDECL(rand) {
 	const uint32_t ptd = civ3::call(c, civ3__getptd);

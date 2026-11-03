@@ -35,46 +35,13 @@ order and register arguments as "<register>=<kind>":
   and bytes from 0x80 up, which the CRT compares as unsigned);
 - string-or-null: a string as above, or null in an edge state and an
   eighth of the others;
-- similar-string: a string like the previous one: equal, shorter, longer, or
-  with one byte changed (now and then only its case, across 0x80, or a
-  letter to one of the bytes between the upper and lower case letters,
-  [ \\ ] ^ _ `, which sort on the other side of the letter when it is
-  folded to upper case instead of lower);
-- number: a string that strtoul and atoi read: white space, a sign, a
-  prefix (0, 0x, 0X), digits and letters of the bases up to 36 and random
-  bytes after them, with values around the limits of 32 and 64 bits, and
-  bytes from 0x80 up where white space, a sign or digits would be, among
-  the edge cases;
-- substring: a needle for strstr in the previous string: empty, one of its
-  characters or one it lacks, two or more of them in a run, such a run
-  with its last or a middle byte changed, all of it and more, or random;
 - buffer: a destination of `count` bytes; buffer:<n> of n bytes;
-- move-dest, move-source, move-count: memcpy's and memmove's destination,
-  source and count, the source apart or at an offset from the destination
-  (overlap_args): every offset from -8 to 8 at every alignment with each
-  count of MOVE_COUNT_EDGES among the edge cases, and in half of the random
-  states anywhere they overlap;
-- copy-dest or cat-dest, cat-source, cat-count: a string copy's
-  destination (strcpy's, or a string strcat and strncat append to),
-  source string and count, the source apart or at an offset from where the
-  copy writes, as for move-dest, with each source length of
-  CAT_LENGTH_EDGES and counts around it;
-- byte: an int whose low byte is the value: one in the string, its first,
-  0 or one it lacks, with random high bytes;
 - count: a byte count around the first string's length (0, 1, the length
-  and one less or more, up to 200 more); cch: the same, or -1, which the
-  national language functions take for the length with the terminator;
-  count:reads and cch:reads, of a function that reads that many bytes
-  whatever they hold (memchr's, GetStringTypeA's): the string is in a
-  buffer of that many, so that one past the terminator moves it from the
-  region's end, where the others keep it to catch a read past the
-  terminator;
-- code-page: a code page of CODE_PAGE_EDGES (_setmbcp's pseudo ones, the C
-  runtime's own, single-byte ones and double-byte ones it asks GetCPInfo
-  about), or now and then any;
+  and one less or more, up to 200 more); count:reads, of a function that
+  reads that many bytes whatever they hold: the string is in a buffer of
+  that many, so that one past the terminator moves it from the region's
+  end, where the others keep it to catch a read past the terminator;
 - int32: a 32-bit value;
-- radix: a radix of _itoa's, from 2 to 36, now and then an invalid one
-  (37 and above; not 0 or 1, which the game never passes);
 - random-state: the address of the game's random number generator, a dword
   of state, which among the edge cases is 0, 0xFFFFFFFF or one whose next
   step gives 0, 1, 0x4001 or 0x7FFF;
@@ -278,8 +245,6 @@ order and register arguments as "<register>=<kind>":
   enum:256, and among the edge cases also values above 255 and negative
   ones whose low byte is a letter, a digit or a space, which a function
   that looks at the low byte only gets wrong;
-- int64, divisor64: 64-bit values, divisor64 never 0 (the game divides
-  by none) and with 1, -1 and INT64_MIN;
 - double: a double on the stack (two dwords) or the x87 stack's top
   (st0=double): zeros, halves, values at and next to integers and to the
   limits of 32 and 64 bits, the largest exact integers, denormals, the
@@ -293,11 +258,6 @@ order and register arguments as "<register>=<kind>":
 - pointer, pointer-or-null: 0x20 random bytes (or as many as a parameter
   gives: pointer-or-null:0x800) with dwords of 0 and -1 now and then, or
   for pointer-or-null 0 in some states;
-- command-line: a NUL-terminated command line of words, blanks, quotes,
-  backslashes and bytes from 0x80 up, the first word quoted or not;
-- environment: an environment block, NUL-terminated "name=value" strings
-  (some starting with '=', as Windows' current directories of the drives)
-  and an empty one at the end;
 - array, elements, element-size: an array of `elements` elements of
   `element-size` bytes each (qsort's), random bytes whose first byte of
   each element is a key from 0 to 7, the keys random, all equal, sorted,
@@ -313,15 +273,6 @@ order and register arguments as "<register>=<kind>":
   overlaps it; without an array argument the tester places one;
 - callback:<guest>, callback-or-null:<guest>: the address of the guest
   function CALLBACKS names (or 0 in some states);
-- stack-size: the bytes _chkstk allocates (eax=stack-size): none, a dword,
-  around a page, and as many as fit below the tests' stack or more, whose
-  touches fault (STACK_SIZE_EDGES);
-- function-table, function-table-end: a table of function pointers (the C
-  runtime's initialisers' and terminators'): each null now and then or one
-  of the callbacks cdecl0 and stdcall0, which take no arguments and whose
-  calls the call log tells apart, so that their order shows, with a null after them; among the edge
-  cases none, one, a few and more than 32; function-table-end is its end,
-  and now and then its start, one entry short or before its start;
 - object:<guest>@<offset>[,<guest>@<offset>...]: an object of random bytes
   whose vtable has the guest functions at those byte offsets, and random
   words elsewhere; object:<size>:<guest>@<offset>,... one of <size> bytes,
@@ -485,15 +436,10 @@ order and register arguments as "<register>=<kind>":
   io-size, io-elements, io-count and file-offset, numbers around their
   limits (FILE_NUMERIC); io-buffer, a buffer of text as large as the
   io-count or io-size times io-elements;
-- the formatted output's and input's (formats.py): printf-format,
-  printf-varargs (the arguments on the stack) and printf-va-list (a
-  va_list of them), and scanf-format, scanf-varargs, scanf-va-list,
-  scanf-input (the text) and scanf-stream (a string stream over it), which
-  share one format per state with its arguments, input and targets; the
-  values of the conversions: ld12, man12 (a 96-bit mantissa),
-  mantissa-digits, fp-format (_IeeeDbl's or _IeeeFlt's descriptor),
-  float-text and va-pointer; and the numbers write-count, pow10,
-  digit-count, mantissa-bit and scale.
+- the formatted output's (formats.py): printf-format, printf-varargs (the
+  arguments on the stack) and printf-va-list (a va_list of them), which
+  share one format per state with its arguments; va-pointer; and the
+  number write-count.
 
 An entry's `globals` sets named globals ([globals] in overrides.toml) the
 same way, to a value of a kind, in every state, in the order it lists them,
@@ -520,9 +466,12 @@ kinds of their own:
   places, and the dwords to those (what printf's %s and %S print for a null
   pointer);
 - onexit: the C runtime's atexit table: the global (__onexitend) and the
-  one after it (__onexitbegin) are its end and its start, a function-table
-  with room for one more entry, of none to more than 32 entries among the
-  edge cases (never null: __onexitinit ends the process without a table);
+  one after it (__onexitbegin) are its end and its start, a table of
+  function pointers (each null now and then or one of the callbacks cdecl0
+  and stdcall0, which take no arguments and whose calls the call log tells
+  apart, so that their order shows) with room for one more entry, of none
+  to more than 32 entries among the edge cases (never null: __onexitinit
+  ends the process without a table);
 - stdio-world: nothing of its own, but the state gets the stdio world,
   which writes the handle table's and the streams' globals (for functions
   that take none of the world's kinds);
@@ -543,7 +492,7 @@ iterator's constructor and destructor), which the iterators' stubs call by
 the entries that both sides pass (POINTED_TABLE); except for what needs the
 rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
-end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
+end the process, _msize, the heap's set-up, sprintf, the tiles'
 effects' removal, the queries of who holds a tile, which search the
 game's lists, what the units'
 functions call on other objects, a city's animation's set-up and the deferred
@@ -747,26 +696,10 @@ ID_LIST_ITEM, ID_SLOTS = 0x1C, 9
 # byte and a unit's dword (city.h, unit.h).
 ID_LIST_OWNERS = {"city_list": (0x28, 1), "unit_list": (0x34, 4)}
 LIST_ID_EDGES = [0x80000000, M32, 0, 1, 7, 8, 15, 16, 0x7FFFFFFF]
-INT64_EDGES = [0, 1, M64, 1 << 63, (1 << 63) - 1, 0xFFFFFFFF, 1 << 32, -(1 << 32) & M64]
-# No 0: the game's 64-bit divisions never divide by it (the helpers' #DE).
-DIVISOR64_EDGES = [1, M64, 1 << 63, 2, -2 & M64, 0xFFFFFFFF, 1 << 32, 3]
 # Arrays (qsort's): none, one element, around qsort's cutoff of 8 below
 # which it sorts by insertion, and more; elements of any size.
 ELEMENTS_EDGES = [0, 1, 2, 3, 7, 8, 9, 40]
 ELEMENT_SIZE_EDGES = [0, 1, 2, 3, 4, 8, 12, 0x34]
-# Stack that _chkstk allocates: none, a dword, around one page and the
-# largest that fits below the tests' entry esp (harness.STACK, ESP0 and
-# templates.ESP_SHIFT leave 0x2000 bytes, and its return address goes below
-# what it allocates); beyond that, its touches and its push fault on both
-# sides, as they would below a thread's stack in the game.
-STACK_SIZE_EDGES = [0, 4, 0xFFF, 0x1000, 0x1001, 0x1FFC, 0x2000, 0x3000]
-# _itoa's and _ultoa's radices: 10, which _itoa gives a sign, invalid ones
-# (beyond 36 the digits go past 'z'), then the others. Not 0, which divides
-# by zero, nor 1, which never ends: the game passes neither.
-RADIX_EDGES = [10, 37, M32, 0x80000000] + [r for r in range(2, 37) if r != 10]
-# The character functions' arguments: every byte, EOF and 256, then the
-# bytes that toupper, tolower and the classes change or pick out, above
-# 255 and negative.
 # A character as the game's callers pass one: a byte of a text, unsigned
 # (0 to 255) or sign-extended (-128 to -1, which a movsx of a byte above
 # 0x7f gives), or EOF (-1).
@@ -796,22 +729,14 @@ DOUBLE_EDGES = [dbits(v) for v in (0.0, -0.0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, m
                                    math.inf, -math.inf)] + [0x7FF8000000000000, 0xFFF8000000000000, 0x7FF0000000000001]
 # The rounding controls: to nearest, down, up and towards zero.
 ROUNDING_EDGES = [0, 1, 2, 3]
-NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "divisor64": DIVISOR64_EDGES,
+NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES,
            "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES, "element-size": ELEMENT_SIZE_EDGES,
-           "stack-size": STACK_SIZE_EDGES, "radix": RADIX_EDGES, "char": CHAR_EDGES,
+           "char": CHAR_EDGES,
            "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES, "double": DOUBLE_EDGES,
            "rounding": ROUNDING_EDGES, "neighbor-index": NEIGHBOR_INDEX_EDGES, "list-id": LIST_ID_EDGES}
 # Where the x87 kinds go: the stack's top, and the control word's rounding
 # control.
 X87_ARGS = {"st0": ("double",), "cw": ("rounding",)}
-# Numbers that strtoul and atoi read: the limits of 32 and 64 bits, signed
-# and unsigned, from both sides, prefixes and signs without digits, octal
-# digits that are not, and white space.
-NUMBER_EDGES = [b"0", b"1", b"-1", b"+7", b"4294967295", b"4294967296", b"2147483647", b"2147483648",
-                b"-2147483648", b"-2147483649", b"0xffffffff", b"0X100000000", b"0x7FFFFFFF", b"0x", b"0X", b"x1",
-                b"077", b"08", b"zz", b"Zz", b" \t\n\v\f\r12", b"\xa0" b"5", b"- 1", b"+-1", b"", b"-",
-                b"9223372036854775807", b"9223372036854775808", b"-9223372036854775808", b"18446744073709551615",
-                b"18446744073709551616", b"1" * 40, b"\xb2", b"\x85" b"1", b"12\xb3", b"-\xb9"]
 # The C runtime's file functions' numbers (files.py): _open's flags (each
 # access, invalid ones, text and binary, appending, creating, truncating,
 # exclusive, temporary and the hints), share flags, permission modes, seek
@@ -846,19 +771,10 @@ NUMERIC |= FILE_NUMERIC
 FOPEN_MODES = [b"r", b"rb", b"w", b"wb", b"a", b"ab", b"r+", b"r+b", b"rb+", b"w+", b"w+b", b"a+", b"a+b", b"rt",
                b"wt", b"at", b"r+t", b"rbt", b"rbb", b"r++", b"wc", b"rn", b"wS", b"rR", b"wT", b"wD", b"rSR",
                b"wTT", b"x", b"", b"+r", b"rq"]
-# Code pages: _setmbcp's pseudo ones (_MB_CP_OEM, _MB_CP_ANSI and
-# _MB_CP_LOCALE), none, the C runtime's own East Asian ones (__rgcpinfo),
-# Western, US and UTF-8, and double-byte ones it does not know (EUC-JP and
-# GB18030), whose lead bytes it asks GetCPInfo for.
-CODE_PAGE_EDGES = [M32 - 1, M32 - 2, M32 - 3, 0, 932, 936, 949, 950, 1361, 1252, 437, 65001, 20932, 54936]
-NUMERIC["code-page"] = CODE_PAGE_EDGES
-# The formatted output's and input's numbers (formats.py).
+# The formatted output's numbers (formats.py).
 NUMERIC |= formats.NUMERIC
 # The scenario's rules' counts (rules.py).
 NUMERIC |= rules.NUMERIC
-# The code pages GetACP and GetOEMCP report (code_pages()): Windows' own, and
-# then any of CODE_PAGE_EDGES but the pseudo ones.
-SYSTEM_CODE_PAGES = [1252, 437, 932, 936, 949, 950, 1361, 65001, 20932, 54936, 0]
 # The lead-byte ranges GetCPInfo gives a double-byte code page, as Windows
 # does, and those of the code pages it gives no lead bytes.
 LEAD_BYTES = {932: b"\x81\x9f\xe0\xfc", 20932: b"\x8e\x8e\xa1\xfe", 936: b"\x81\xfe", 949: b"\x81\xfe",
@@ -869,22 +785,19 @@ WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "wri
                "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 4, "find-data": 1, "filetime": 4,
                "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6, "prefs-setup": 4}
 # Edge cases of the other kinds, gone through in turn.
-EDGES = {"string": 32, "string-or-null": 32, "similar-string": 16, "substring": 32, "number": len(NUMBER_EDGES), "byte": 4, "count": 8,
+EDGES = {"string": 32, "string-or-null": 32, "count": 8,
          "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "callback": 1,
-         "callback-or-null": 1, "object": 1, "id-slots": 1, "tile": 1, "command-line": 1, "environment": 1,
+         "callback-or-null": 1, "object": 1, "id-slots": 1, "tile": 1,
          "io-buffer": 4,
-         "function-table-end": 4, "cch": 9, "world-player": 3, "bool": 2, "game": 1, "trade-net": 1,
+         "world-player": 3, "bool": 2, "game": 1, "trade-net": 1,
          "trade-city": 3, "history": 2} | WORLD_KINDS
-# Function tables: their numbers of entries among the edge cases (_initterm's
-# tables, of none to more than a few), and the atexit table's (which _onexit
+# The atexit table's numbers of entries among the edge cases (which _onexit
 # grows past 32; never none, as __onexitinit ends the process without one);
-# the callbacks they hold, which take no arguments, as the initialisers and
-# terminators take none: what is above their return addresses is their
-# callers' frames.
-FUNCTION_TABLE_EDGES = [0, 1, 2, 3, 8, 33]
+# the callbacks it holds, which take no arguments, as the terminators take
+# none: what is above their return addresses is their callers' frames.
 ONEXIT_EDGES = [0, 1, 2, 31, 32, 33, 40]
 FUNCTIONS = (("cdecl0", None), ("stdcall0", None))
-EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGES),
+EDGES |= {"onexit": len(ONEXIT_EDGES),
           "id-list": 2 * len(ID_LIST_LASTS)} | formats.KINDS
 # The functions that _cfltcvt_init puts in printf's and scanf's table of
 # conversions (_cfltcvt_tab), whose copies the cfltcvt-table kind gives it.
@@ -941,22 +854,11 @@ ARENA_GROWTH = 0x400
 # The edge states of a test with a map go through every combination of its
 # edge maps and coordinates, up to this many.
 MAP_STATES_MAX = 2048
-STRINGS = ("string", "string-or-null", "similar-string", "number", "substring")
-# Copies whose source and destination can overlap (overlap_args): memcpy's
-# and memmove's (move-dest, move-source, move-count), and strcpy's, strcat's
-# and strncat's (copy-dest or cat-dest, cat-source and cat-count). Their edge
-# states go through each offset of the source from where the copy writes,
-# both ways, and apart, at each alignment, with each count or length.
-MOVE_KINDS = ("move-dest", "move-source", "move-count")
-CAT_KINDS = ("copy-dest", "cat-dest", "cat-source", "cat-count")
-OVERLAP_OFFSETS = list(range(-8, 9)) + [None]
-MOVE_COUNT_EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 15, 16, 17, 31, 32, 33, 35, 36, 64, 100]
-CAT_LENGTH_EDGES = [0, 1, 2, 3, 4, 5, 8, 33]
-CAT_COUNT_EDGES = 8
+STRINGS = ("string", "string-or-null")
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
-DWORD_KINDS = {"int32", "index", "enum", "records", "player-id", "span", "count-out", "pioinfo-start", "char", "one-of", "pointer", "pointer-or-null", "callback",
-               "callback-or-null", "object", "id-slots", "tile", "command-line", "environment", "rand-hit"} | \
+DWORD_KINDS = {"int32", "index", "enum", "records", "player-id", "span", "count-out", "char", "one-of", "pointer", "pointer-or-null", "callback",
+               "callback-or-null", "object", "id-slots", "tile", "rand-hit"} | \
     set(FILE_NUMERIC)
 THREAD_KINDS = DWORD_KINDS | {"string"}
 ENUM_MAX, TABLE_MAX, IMAGE_MAX, VTABLE_MAX, BUFFER_MAX = 0x100, 0x400, 0x1000, 0x1000, 0x1000
@@ -1047,25 +949,6 @@ COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KI
     territory.KINDS | unit_commands.KINDS | unit_move.KINDS | map_generation.KINDS | \
     map_placement.KINDS | map_terrain.KINDS | map_rivers.KINDS | map_scenario.KINDS | replay.KINDS | ui.KINDS | \
     file_browser.KINDS | tile_rules.KINDS | dates.KINDS
-# The process's environment blocks, which GetEnvironmentStrings and
-# GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
-# 0 (environment()).
-ENV_A, ENV_W = DATA + 0x48, DATA + 0x4C
-# The ANSI and the OEM code page, which GetACP and GetOEMCP return
-# (code_pages()).
-ACP, OEMCP = DATA + 0x6C, DATA + 0x70
-# GetStartupInfoA's STARTUPINFO and GetCommandLineA's command line
-# (startup_info(), command_line()).
-STARTUP, CMDLINE = DATA + 0x50, DATA + 0x54
-# The edge states' numbers of handles a parent passes in the STARTUPINFO
-# (None: none), around a block of the C runtime's 32 and its most,
-# _NHANDLE_ (0x800), and the numbers of allocations left with each, so
-# that _ioinit's later blocks fail too. A failure ends the start-up
-# (_amsg_exit, fast_error_exit) but for those blocks, after which the
-# environment's copy fails, which _setenvp does not check: none is left
-# for after _ioinit's first block (the second of WinMainCRTStartup's).
-STARTUP_HANDLES = [None, 0, 1, 32, 33, 64, 65, 0x7FF, 0x800, 0x900, M32]
-STARTUP_ALLOCS = [M32, 0, 1]
 # Where the stubs of functions that end the process (exit) read, unmapped on
 # both sides: the driver compares the states of a run that faults there as
 # those of one that returned (driver.cpp, kExit).
@@ -1168,7 +1051,7 @@ THREAD_STATES = 3 * THREAD_EDGES
 # The functions that end the process besides those overrides.toml calls
 # noreturn, whose tests' stubs end the state (EXIT): nothing reads a frame
 # after them.
-ENDS = ("_amsg_exit", "fast_error_exit")
+ENDS = ("_amsg_exit",)
 
 
 @dataclass(frozen=True)
@@ -1421,8 +1304,6 @@ IMPORT_STUBS = {
                              "mov eax, dword ptr [esp+8]", f"mov dword ptr [{TLS:#x}], eax", "mov eax, 1", "3:",
                              "ret 8")),
     "GetCurrentThreadId": Guest(0, (f"mov eax, dword ptr [{THREAD_ID:#x}]", "ret")),
-    # An index, or TLS_OUT_OF_INDEXES among the edge results.
-    "TlsAlloc": Guest(0, RESULT + ("ret",)),
     # These return nothing: eax is whatever the HLE leaves, which a caller
     # may pass on as its own result.
     "InitializeCriticalSection": Guest(1, RESULT + ("ret 4",)),
@@ -1431,24 +1312,9 @@ IMPORT_STUBS = {
     "GetModuleHandleA": Guest(1, RESULT + ("ret 4",)),
     # The program's path, as much of it as fits, and its length.
     "GetModuleFileNameA": Guest(3, copy_out(b"C:\\Civ 3\\civ3.exe\0", 8, 12) + ("ret 12",)),
-    "GetEnvironmentStrings": Guest(0, (f"mov eax, dword ptr [{ENV_A:#x}]", "ret")),
-    "GetEnvironmentStringsW": Guest(0, (f"mov eax, dword ptr [{ENV_W:#x}]", "ret")),
-    "FreeEnvironmentStringsA": Guest(1, RESULT + ("ret 4",)),
-    "FreeEnvironmentStringsW": Guest(1, RESULT + ("ret 4",)),
+    "GetVersion": Guest(0, RESULT + ("ret",)),
     # The size or length the queue gives, without converting.
     "WideCharToMultiByte": Guest(8, RESULT + ("ret 32",)),
-    "GetVersion": Guest(0, RESULT + ("ret",)),
-    "GetCommandLineA": Guest(0, (f"mov eax, dword ptr [{CMDLINE:#x}]", "ret")),
-    "GetStartupInfoA": Guest(1, ("push esi", "push edi", f"mov esi, dword ptr [{STARTUP:#x}]",
-                                 "mov edi, dword ptr [esp+12]", "mov ecx, 0x11", "rep movsd", "pop edi", "pop esi",
-                                 "ret 4")),
-    # Two results of the queue as the FILETIME.
-    "GetSystemTimeAsFileTime": Guest(1, ("push edx", "mov edx, dword ptr [esp+8]") + RESULT
-                                     + ("mov dword ptr [edx], eax",) + RESULT + ("mov dword ptr [edx+4], eax",
-                                                                                 "pop edx", "ret 4")),
-    "GetStdHandle": Guest(1, RESULT + ("ret 4",)),
-    "SetHandleCount": Guest(1, RESULT + ("ret 4",)),
-    "UnhandledExceptionFilter": Guest(1, RESULT + ("ret 4",)),
     # OK, or what the queue gives.
     "MessageBoxA": Guest(4, RESULT + ("ret 16",)),
     "OutputDebugStringA": Guest(1, RESULT + ("ret 4",)),
@@ -1460,31 +1326,13 @@ IMPORT_STUBS = {
     # A key's state that the queue gives.
     "GetKeyState": Guest(1, RESULT + ("ret 4",)),
     "GetAsyncKeyState": Guest(1, RESULT + ("ret 4",)),
-    # No procedure (a zero result), or one that takes a dword.
-    "GetProcAddress": Guest(2, RESULT + ("test eax, eax", "jz 3f", "mov eax, offset C_stdcall1", "3:", "ret 8"),
-                            callbacks=("stdcall1",)),
-    # Returns, as a handler that continues execution would make it.
-    "RaiseException": Guest(4, RESULT + ("ret 16",)),
-    # Ends the process, as the stubs of exit do (EXIT); TerminateProcess
-    # only the current one (GetCurrentProcess's -1, one of its results),
-    # and otherwise returns what the queue gives. The load's result is
-    # returned, so that the lifter does not drop it as dead.
-    "ExitProcess": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret 4")),
-    "TerminateProcess": Guest(2, ("cmp dword ptr [esp+4], -1", "jne 3f", f"mov eax, dword ptr [{EXIT:#x}]", "ret 8",
-                                  "3:") + RESULT + ("ret 8",)),
-    "GetCurrentProcess": Guest(0, RESULT + ("ret",)),
-    # A module handle or none (0).
-    "LoadLibraryA": Guest(1, RESULT + ("ret 4",)),
     "DeleteCriticalSection": Guest(1, RESULT + ("ret 4",)),
     # The count after the change (wctomb's and mbtowc's locale read lock).
     "InterlockedIncrement": Guest(1, ("mov ecx, dword ptr [esp+4]", "mov eax, 1", "lock xadd dword ptr [ecx], eax",
                                       "inc eax", "ret 4")),
     "InterlockedDecrement": Guest(1, ("mov ecx, dword ptr [esp+4]", "mov eax, -1", "lock xadd dword ptr [ecx], eax",
                                       "dec eax", "ret 4")),
-    # The code pages and the national language support (code_pages(),
-    # cp_info(), nls_copy(), string_type(), compare_string()).
-    "GetACP": Guest(0, (f"mov eax, dword ptr [{ACP:#x}]", "ret")),
-    "GetOEMCP": Guest(0, (f"mov eax, dword ptr [{OEMCP:#x}]", "ret")),
+    # The code pages and the national language support (cp_info(), nls_copy(), string_type(), compare_string()).
     "GetCPInfo": Guest(2, cp_info()),
     # MultiByteToWideChar(cp, flags, src, cb, dst, cch).
     "MultiByteToWideChar": Guest(6, nls_copy(False, True, 16, 6)),
@@ -1556,13 +1404,6 @@ IMPORT_STUBS = {
                            "4:", "mov byte ptr [edi], 0", "5:", "pop edi", "pop esi", "ret 12"), recorded=False),
 } | {name: Guest(nargs, body, recorded=name not in files.PLATFORM_STUBS)
      for name, (body, nargs) in files.stub_bodies(LAST_ERROR, RESULT).items()}
-# The C runtime's locale locks, which it takes only outside the C locale,
-# which the game never leaves (civ3/crt/c_locale.h): the states keep the C
-# locale, so no test calls them, and one that did would fail against a
-# hand-written function, which has no such path, by the call log.
-LOCALE_LOCKS = {name: Guest(1, ("xor eax, eax", "ret 4"))
-                for name in ("EnterCriticalSection", "LeaveCriticalSection", "InterlockedIncrement",
-                             "InterlockedDecrement")}
 
 
 def lock_race(places: dict[str, int]) -> Guest:
@@ -1584,16 +1425,13 @@ def lock_race(places: dict[str, int]) -> Guest:
 # The file system and the stdio world over it (files.py) are there for the
 # stubs of the file functions but GetFileType, which _ioinit asks of the
 # standard handles too, and SetStdHandle.
-PROCESS = {"environment": {"GetEnvironmentStrings", "GetEnvironmentStringsW"}, "startup": {"GetStartupInfoA"},
-           "command-line": {"GetCommandLineA"}, "code-page": {"GetACP", "GetOEMCP"},
-           "files": set(files.stub_bodies(0, ())) - {"SetStdHandle", "GetFileType"}}
+PROCESS = {"files": set(files.stub_bodies(0, ())) - {"SetStdHandle", "GetFileType"}}
 
 
 # Imports stubbed otherwise for some overrides' tests, by the override's
 # name, as the stub or as a function of the places of the named globals
-# (civ3_names.h) that makes it: _lock's EnterCriticalSection, and the
-# locale locks of the C runtime's character functions, so that a copy of
-# another function that takes those is refused rather than stubbed
+# (civ3_names.h) that makes it: _lock's EnterCriticalSection, so that a
+# copy of another function that takes it is refused rather than stubbed
 # unawares.
 TEST_IMPORT_STUBS = {
     # The FLC decoder's test (flc.py), the text test (text.py) and the pcx
@@ -1622,7 +1460,7 @@ TEST_IMPORT_STUBS = {
     # along it.
     "city_form_load_art": {name: Guest(nargs, body, recorded=False)
                            for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
-} | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "_stricmp")}
+}
 # The advisors' screens read their labels along the search path too, and
 # the AI's words on the diplomacy screen their script.
 TEST_IMPORT_STUBS |= {test: {name: Guest(nargs, body, recorded=False)
@@ -1633,16 +1471,6 @@ TEST_IMPORT_STUBS |= {test: {name: Guest(nargs, body, recorded=False)
                                    "diplomacy_form_print_ai_message", "game_start", "civilopedia_read",
                                    "civilopedia_show", "world_setup_load_art", "player_setup_load_art",
                                    "title_load_art")}
-# The single-byte case tables' set-up (setSBUpLow) maps the code page's
-# 256 bytes, which Windows does for a code page GetCPInfo gave: its
-# mappings and types never fail (the C runtime's own tests fail them).
-TEST_IMPORT_STUBS["setSBUpLow"] = {
-    "MultiByteToWideChar": Guest(6, nls_copy(False, True, 16, 6, fails=False)),
-    "WideCharToMultiByte": Guest(8, nls_copy(True, False, 16, 8, fails=False)),
-    "LCMapStringA": Guest(6, nls_copy(False, False, 16, 6, fails=False)),
-    "LCMapStringW": Guest(6, nls_copy(True, True, 16, 6, sortkey=9, fails=False)),
-    "GetStringTypeW": Guest(4, string_type(True, 8, 4, fails=False)),
-    "GetStringTypeA": Guest(5, string_type(False, 12, 5, fails=False))}
 # The campaigns' record's tests (hall_of_fame.py) list a folder with
 # FindFirstFileA's wildcards, as the platform's directory search does, and
 # find files along the search path, as the platform's attributes tell the
@@ -2030,7 +1858,7 @@ def date_format(bit: tuple[str, ...]) -> tuple[str, ...]:
 # Game functions that need the rest of the process, by name: the C
 # runtime's allocator needs the small-block heap that startup sets up, and
 # _amsg_exit(code) ends the process after a runtime error such as a failed
-# allocation, which the start-up and the per-thread data do not check: its
+# allocation, which the per-thread data and the locks do not check: its
 # stub ends the state as exit's does (EXIT), with the call in the log.
 # _amsg_exit and the functions that end the process are hand-written too:
 # their own tests copy them (generate).
@@ -2048,12 +1876,6 @@ GAME_STUBS = {
     # blocks are not the game's, so there is nothing to copy.
     "realloc": Guest(2, ("mov ecx, dword ptr [esp+8]",) + alloc(False) + ("ret",), game=True),
     "_amsg_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
-    # The code page's case tables (civ3/crt/mbctype.cpp), which the original
-    # fills from its conversions whether or not they work, then with what
-    # the stack holds below its callers' frames: its callers' tests, which
-    # reach it below frames other than the original's, have the call in the
-    # log. Its own test runs it at the original's place.
-    "setSBUpLow": Guest(0, ("ret",), game=True),
     # The size of a block, which the heap's blocks do not keep: what the
     # queue gives.
     "_msize": Guest(1, RESULT + ("ret",), game=True),
@@ -2062,9 +1884,6 @@ GAME_STUBS = {
     # These end the process.
     "exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
     "_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
-    "fast_error_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
-    # The game.
-    "WinMain": Guest(4, RESULT + ("ret 16",), game=True),
     # The C runtime's sprintf, which DataIO's message formats with: the
     # call log has the buffer, the format and the first argument, whose
     # bytes the tests compare where they are, and it writes nothing, but for
@@ -3251,9 +3070,8 @@ GAME_STUBS = {
 # Their entries.
 STUBS = {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
          0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
-         0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
+         0x0064caf8: "_amsg_exit",
          0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
-         0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
          0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove",
          0x005da7d0: "tile_destruct", 0x005d6500: "map_refresh_tile",
          0x004b0e80: "city_recompute_yields_and_happiness", 0x0057def0: "trade_net_road_changed",
@@ -4389,11 +4207,9 @@ def parse_kind(text: str) -> Kind:
         if not 0 < n <= ARRAY_MAX:
             raise ValueError(text)
         return Kind(text, base, n=n)
-    if base in ("function-table", "onexit") and not param:
+    if base == "onexit" and not param:
         return Kind(text, base, FUNCTIONS)
-    if base == "function-table-end" and not param:
-        return Kind(text, base)
-    if base in ("count", "cch") and param == "reads":
+    if base == "count" and param == "reads":
         return Kind(text, base, reads=True)
     # only-of: a one-of whose random states take no other value either (n).
     if base in ("map-x", "map-y", "tile-index") and param in ("off", "none"):
@@ -4484,7 +4300,7 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base)
     if base in replay.KINDS and not param:
         return Kind(text, base, replay.GUESTS.get(base, ()))
-    if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
+    if base in COMBINED_KINDS and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object", "id-slots", "tile"):
         if param:
@@ -4532,7 +4348,7 @@ def parse_kind(text: str) -> Kind:
         if not 1 <= k.n <= TABLE_MAX or k.entry.base not in DWORD_KINDS:
             raise ValueError(text)
         return k
-    if base in ("stdio-world", "cfltcvt-table", "count-out", "pioinfo-start", "mbctype") and not param:
+    if base in ("stdio-world", "cfltcvt-table", "count-out") and not param:
         return Kind(text, base)
     if base == "image":
         if not param:
@@ -4592,8 +4408,6 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
                          "one elements or last-element")
     if bases.count("array") > 1 or "array" not in bases and {"elements", "last-element"} & set(bases):
         raise ValueError(f"{path}: [{ov.name}] has elements of an array, but not one array")
-    if bases.count("function-table-end") > bases.count("function-table") or bases.count("function-table") > 1:
-        raise ValueError(f"{path}: [{ov.name}] has a function-table-end without its function-table, or two tables")
     if "element" in bases and bases.count("element-size") != 1:
         raise ValueError(f"{path}: [{ov.name}] has elements, which need one element-size argument")
     if sum(where in X87_ARGS for where, _ in parsed) != len({where for where, _ in parsed if where in X87_ARGS}):
@@ -4601,16 +4415,6 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
     maps = bases.count("map") + bases.count("map-world") + bases.count("map-tiles")
     if maps > 1 or set(bases) & set(MAP_KINDS) and not maps:
         raise ValueError(f"{path}: [{ov.name}] has coordinates or maps, which need one map")
-    moves = [bases.count(b) for b in MOVE_KINDS]
-    if any(moves) and moves != [1, 1, 1]:
-        raise ValueError(f"{path}: [{ov.name}] has a copy's {', '.join(b for b in MOVE_KINDS if b in bases)}, "
-                         f"which needs one each of {', '.join(MOVE_KINDS)}")
-    cats = [bases.count(b) for b in CAT_KINDS]
-    if any(cats) and (cats[0] + cats[1] != 1 or cats[2] != 1 or cats[3] > 1):
-        raise ValueError(f"{path}: [{ov.name}] has a string copy's {', '.join(b for b in CAT_KINDS if b in bases)}"
-                         ", which needs one copy-dest or cat-dest, one cat-source and at most one cat-count")
-    if any(k.base in MOVE_KINDS + CAT_KINDS and where is not None for where, k in parsed):
-        raise ValueError(f"{path}: [{ov.name}] has a copy's argument elsewhere than on the stack")
     arenas = bases.count("arena") + bases.count("arena-or-null")
     if arenas > 1 or "arena-size" in bases and not arenas:
         raise ValueError(f"{path}: [{ov.name}] has arena sizes or arenas, which need one arena")
@@ -4709,71 +4513,10 @@ def text(rng: random.Random, n: int) -> bytearray:
     return out
 
 
-DIGITS = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-
-
-def number_text(rng: random.Random, edge: int | None) -> bytearray:
-    """A number kind's string: NUMBER_EDGES[edge], or random white space
-    (now and then 0xA0, which the C locale's isspace is false for), a sign,
-    a prefix, digits of a random base, mostly decimal, and random bytes;
-    or now and then one of NUMBER_EDGES, with random bases."""
-    if edge is None and rng.random() < 0.4:
-        edge = rng.randrange(len(NUMBER_EDGES))
-    if edge is not None:
-        return bytearray(NUMBER_EDGES[edge])
-    out = bytearray(rng.choice(b" \t\n\v\f\r\xa0") for _ in range(rng.choice((0, 0, 0, 1, 3))))
-    out += rng.choice((b"", b"", b"-", b"+"))
-    out += rng.choice((b"", b"", b"0", b"0x", b"0X"))
-    base = rng.choice((10, 10, 16, 8, 2, 36))
-    alphabet = DIGITS[:base] + DIGITS[36:26 + base] if base > 10 else DIGITS[:base]
-    r = rng.random()
-    n = rng.randrange(1, 8) if r < 0.4 else rng.randrange(8, 24) if r < 0.9 else rng.randrange(24, 64)
-    out += bytes(rng.choice(alphabet) for _ in range(n))
-    return out + text(rng, rng.choice((0, 0, 1, 4)))
-
-
-def substring(rng: random.Random, s: bytes, edge: int | None) -> bytearray:
-    """A needle for strstr in `s`, by edge case: empty, a character of it or
-    one it lacks (which strchr finds), two of its characters, more of them,
-    such a run with its last or a middle byte changed (a near miss), or all
-    of it and more; random ones are any of those or random text."""
-    e = edge if edge is not None else rng.randrange(9)
-    i = rng.randrange(len(s)) if s else 0
-    run = bytearray(s[i:i + [0, 1, 1, 2, rng.randrange(3, 9)][min(e, 4)]] if e != 2 else b"")
-    if e == 2:
-        run = bytearray([next((x for x in rng.sample(range(1, 256), 255) if x not in s), 1)])
-    elif e in (5, 6) and len(run) >= 2:
-        p = len(run) - 1 if e == 5 else rng.randrange(1, len(run))
-        run[p] = (run[p] + rng.randrange(1, 255)) % 256 or 1
-    elif e == 7:
-        run = bytearray(s) + text(rng, rng.randrange(1, 4))
-    elif e == 8:
-        run = text(rng, rng.randrange(1, 4))
-    return run
-
-
 def length(rng: random.Random) -> int:
     r = rng.random()
     return 0 if r < 0.1 else rng.randrange(1, 9) if r < 0.4 else rng.randrange(9, 65) if r < 0.8 else \
         rng.randrange(65, 300)
-
-
-def int64(rng: random.Random, divisor: bool) -> int:
-    r = rng.random()
-    if r < 0.15:
-        v = rng.randint(-20, 20)
-    elif r < 0.4:
-        v = rng.getrandbits(32)  # high dword 0, the helpers' fast path
-    elif r < 0.55:
-        v = (1 << rng.randrange(64)) - rng.randrange(2)
-    else:
-        v = rng.getrandbits(64) >> rng.choice((0, 0, 8, 24, 40))
-    if rng.random() < 0.5:
-        v = -v
-    v &= M64
-    if divisor and not v:
-        v = rng.getrandbits(32) | 1
-    return v
 
 
 def numeric(rng: random.Random, k: Kind) -> int:
@@ -4796,8 +4539,6 @@ def numeric(rng: random.Random, k: Kind) -> int:
         r = rng.random()
         # A byte of a text, unsigned or sign-extended (CHAR_EDGES).
         return rng.randrange(0x100) if r < 0.8 else rng.randrange(0xFFFFFF80, 1 << 32)
-    if k.base == "code-page":
-        return rng.choice(CODE_PAGE_EDGES) if rng.random() < 0.85 else rng.getrandbits(16)
     if k.base == "random-state":
         return rng.getrandbits(32)
     if k.base == "limit":
@@ -4806,12 +4547,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
             rng.choice(LIMIT_EDGES) if r < 0.85 else rng.getrandbits(32)
     if k.base in ("elements", "last-element"):
         return rng.randrange(10) if rng.random() < 0.3 else rng.randrange(10, 160)
-    if k.base == "radix":
-        return rng.randrange(2, 37) if rng.random() < 0.95 else rng.choice(RADIX_EDGES[1:4])
     if k.base == "element-size":
         return rng.choice((1, 2, 4, 8, 12, 16)) if rng.random() < 0.7 else rng.randrange(1, 0x40)
-    if k.base == "stack-size":
-        return rng.randrange(0x1FFD) if rng.random() < 0.9 else rng.randrange(0x1FFD, 0x4000)
     if k.base in FILE_NUMERIC:
         return file_numeric(rng, k.base)
     if k.base in formats.NUMERIC:
@@ -4826,9 +4563,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
             # Around the integer limits, whole or with a fraction.
             return dbits(math.ldexp(1.0 + rng.random(), rng.randrange(29, 66)) * rng.choice((1, -1)))
         return rng.getrandbits(64) if r < 0.4 else dbits(rand_double(rng, rng.choice((None, "class", "range"))))
-    if k.base == "rounding":
-        return rng.randrange(4)
-    return int64(rng, k.base == "divisor64")
+    # rounding
+    return rng.randrange(4)
 
 
 def file_numeric(rng: random.Random, base: str) -> int:
@@ -4861,38 +4597,10 @@ def file_numeric(rng: random.Random, base: str) -> int:
     return rng.randrange(-0x100, 0x1C80) & M32 if r < 0.85 else rng.getrandbits(32)
 
 
-def command_line(rng: random.Random) -> bytes:
-    """A command line: the program's name, quoted now and then, and words
-    with the blanks, quotes and backslashes the C runtime's parsing treats
-    specially, and bytes that may lead double-byte characters."""
-    pieces = [b"abc", b"x y", b'"', b'""', b"\\", b'\\"', b'\\\\"', b" ", b"  ", b"\t", b"=",
-              bytes([rng.randrange(0x80, 0x100)]), bytes([rng.randrange(0x80, 0x100), rng.randrange(1, 0x100)])]
-    out = b'"' + text(rng, rng.randrange(8)) if rng.random() < 0.5 else bytearray()
-    for _ in range(rng.randrange(24)):
-        out += rng.choice(pieces)
-    # Windows gives whole characters: a double-byte code page's line ends in
-    # no lone lead byte, which the parsing would take its NUL as the trail of.
-    if out and out[-1] >= 0x80:
-        out += b"a"
-    return bytes(out) + b"\0"
 
 
-def environment(rng: random.Random) -> bytes:
-    """An environment block, empty now and then (text() has no NULs)."""
-    out = bytearray()
-    for _ in range(0 if rng.random() < 0.15 else rng.randrange(1, 10)):
-        name = b"=C:" if rng.random() < 0.2 else text(rng, rng.randrange(1, 8)).replace(b"=", b"a")
-        out += name + b"=" + text(rng, rng.randrange(24)) + b"\0"
-    return bytes(out) + b"\0"
 
 
-def code_pages(rng: random.Random, edge: int | None) -> tuple[int, int]:
-    """The ANSI and the OEM code page Windows reports (GetACP, GetOEMCP):
-    the edge states go through SYSTEM_CODE_PAGES for both."""
-    if edge is not None:
-        cp = SYSTEM_CODE_PAGES[edge % len(SYSTEM_CODE_PAGES)]
-        return cp, cp
-    return tuple(rng.choice(SYSTEM_CODE_PAGES) if rng.random() < 0.9 else rng.getrandbits(16) for _ in range(2))
 
 
 def function_table(rng: random.Random, lay: Layout, st, guests: dict[str, Snippet], n: int) -> int:
@@ -4904,44 +4612,6 @@ def function_table(rng: random.Random, lay: Layout, st, guests: dict[str, Snippe
     return a
 
 
-def startup_info(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
-    """A STARTUPINFO as Windows fills it, and as a parent C runtime leaves
-    it for its child (lpReserved2) half the time: a number of handles, a byte
-    of osfile flags for each (mostly open ones) and the handles (some -1),
-    at and beyond _NHANDLE_ now and then. The edge states go through
-    STARTUP_HANDLES."""
-    # As Windows fills it: its size, the desktop's and title's texts or
-    # none, the window's place and size and the console's fields unused (0),
-    # its flags (STARTF_USESHOWWINDOW or none) and the window's show command
-    # (SW_SHOWNORMAL, SW_SHOWMINIMIZED, SW_SHOWMAXIMIZED, SW_SHOWMINNOACTIVE).
-    info = Sparse(0x44)
-    info[0:0x44] = bytes(0x44)
-    info[0:4] = (0x44).to_bytes(4, "little")
-    for off, text in ((8, b"WinSta0\\Default\0"), (0xC, b"Civ3Conquests\0")):
-        if rng.random() < 0.8:
-            t = lay.place(len(text), 0)
-            st.write(t, text)
-            info[off:off + 4] = t.to_bytes(4, "little")
-    info[0x2C:0x30] = rng.choice((0, 1)).to_bytes(4, "little")
-    info[0x30:0x32] = rng.choice((1, 1, 2, 3, 7)).to_bytes(2, "little")
-    reserved = 0
-    n = STARTUP_HANDLES[edge] if edge is not None else \
-        (rng.randrange(0x7F0, 0xa00) if rng.random() < 0.1 else rng.randrange(0x60)) if rng.random() < 0.5 else None
-    if n is not None:
-        # A count below 0 has no handles.
-        shown = n if n < 1 << 31 else 0
-        flags = bytes(rng.choice((0x01, 0x09, 0x41, 0x81, 0x00, rng.randrange(256))) for _ in range(shown))
-        handles = b"".join((M32 if rng.random() < 0.2 else rng.getrandbits(32)).to_bytes(4, "little")
-                           for _ in range(shown))
-        reserved = lay.place(4 + 5 * shown + 0x100, 0)
-        st.write(reserved, n.to_bytes(4, "little") + flags + handles)
-    info[0x32:0x34] = (rng.randrange(1, 0x10000) if reserved else rng.choice((0, rng.randrange(0x10000)))).to_bytes(
-        2, "little")
-    # Windows passes no block but a parent's (lpReserved2 null).
-    info[0x34:0x38] = reserved.to_bytes(4, "little")
-    a = lay.place(len(info), 0)
-    st.write(a, info)
-    return a
 
 
 def rand_hit(rng: random.Random, n: int) -> int:
@@ -4968,30 +4638,9 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         return rand_hit(rng, k.n)
     if k.base in ("pointer-or-null", "callback-or-null") and null:
         return 0
-    if k.base == "pioinfo-start":
-        # The handle table's first block as the start-up's _ioinit leaves
-        # it: the parent's handles (the standard three among them: a handle,
-        # or none, -1, where the parent gave none) open as devices or files,
-        # the rest closed (-1, no flags).
-        block = Sparse(files.IOINFO_SIZE * files.IOINFO_BLOCK)
-        for i in range(files.IOINFO_BLOCK):
-            e = i * files.IOINFO_SIZE
-            if i < 3 and rng.random() < 0.85:
-                handle, flags = rng.choice((files.HANDLE_BASE + i, rng.randrange(1, 0x400) * 4)), \
-                    files.FOPEN | rng.choice((files.FDEV, files.FDEV, 0, files.FPIPE))
-            else:
-                handle, flags = M32 if i < 3 or rng.random() < 0.9 else 0, 0
-            block[e:e + 4] = handle.to_bytes(4, "little")
-            block[e + files.IOINFO_OSFILE] = flags
-            block[e + files.IOINFO_PIPECH] = 10
-            block[e + files.IOINFO_PIPECH + 1:e + files.IOINFO_LOCKINIT + 4] = bytes(files.IOINFO_LOCKINIT + 3
-                                                                                     - files.IOINFO_PIPECH)
-        a = lay.place(len(block), 0)
-        st.write(a, block)
-        return a
     if k.base == "count-out":
         # The count of the characters a format wrote or read so far, which
-        # its caller keeps (_output's and _input's locals): from 0 up, or -1
+        # its caller keeps (_output's locals): from 0 up, or -1
         # once a write failed.
         a = lay.place(4, 0)
         st.write(a, (rng.choice((0, 0, 1, 5, 40, 0x1FF)) if rng.random() < 0.9 else M32).to_bytes(4, "little"))
@@ -5005,11 +4654,6 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
             if r < 0.25:
                 data[o:o + 4] = (0 if r < 0.125 else M32).to_bytes(4, "little")
         a = lay.place(len(data), 0)
-        st.write(a, data)
-        return a
-    if k.base in ("command-line", "environment"):
-        data = command_line(rng) if k.base == "command-line" else environment(rng)
-        a = lay.place(len(data), rng.randrange(4))
         st.write(a, data)
         return a
     if k.base in ("callback", "callback-or-null"):
@@ -5084,104 +4728,6 @@ def vtable_words(rng: random.Random, k: Kind, guests: dict[str, Snippet]) -> lis
     return words
 
 
-def string_copy_overruns(d: bytes, s: bytes, off: int, cat: bool, count: int | None) -> bool:
-    """Whether a string copy (overlap_args) of source `s` at `off` from
-    where it writes reads a byte it wrote, with `d` the destination's string
-    before it (strcat's and strncat's), as overlap_args lays them out and
-    with strncat's `count`: where it writes is the first NUL from the
-    destination's start, which the source can move down."""
-    mem = {i - len(d): c for i, c in enumerate(d)}
-    mem.update({off + i: c for i, c in enumerate(s + b"\0")})
-    if cat:
-        mem[0] = 0
-    w = -len(d) if cat else 0
-    while cat and mem.get(w, 0):
-        w += 1
-    written = set()
-    for i in range(len(s) + 1 if count is None else min(len(s) + 1, count + 1)):
-        if count is not None and i == count:
-            break
-        if off + i in written:
-            return True
-        c = mem[off + i]
-        mem[w + i] = c
-        written.add(w + i)
-        if not c:
-            break
-    return False
-
-
-def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: int | None) -> dict[int, int]:
-    """The arguments of a copy whose source and destination can overlap, by
-    their index in `bases`: memcpy's and memmove's (MOVE_KINDS), or a string
-    copy's (CAT_KINDS), whose destination is where it writes (copy-dest) or
-    a string it appends to (cat-dest). The source starts at an offset from
-    where the copy writes, in the edge states each of OVERLAP_OFFSETS (None:
-    apart) with the source at each alignment and each count of
-    MOVE_COUNT_EDGES or length of CAT_LENGTH_EDGES, and with each of
-    CAT_COUNT_EDGES counts around that length; in half of the random states
-    it overlaps. A string copy's source written over the destination's
-    string ends that string earlier. A string copy that would write over
-    its source before it read it (where it writes above its source and
-    within it) reads what it wrote until it faults past the data region:
-    the game's copies that overlap move a string down (a shift to its
-    left), so such a state's source is apart (string_copy_overruns)."""
-    at = {b: j for j, b in enumerate(bases) if b in MOVE_KINDS or b in CAT_KINDS}
-    if edge is not None:
-        off = OVERLAP_OFFSETS[edge % len(OVERLAP_OFFSETS)]
-        align = edge // len(OVERLAP_OFFSETS) % 4
-        rest = edge // (4 * len(OVERLAP_OFFSETS))
-    else:
-        off, align, rest = None, rng.randrange(4), 0
-    slack = rng.randrange(9)
-    # Now and then a source that ends at the data region's last bytes.
-    end = DATA_END - rng.randrange(4) if edge is None and rng.random() < 0.2 else None
-    if "move-dest" in at:
-        n = MOVE_COUNT_EDGES[rest % len(MOVE_COUNT_EDGES)] if edge is not None else length(rng)
-        if edge is None and rng.random() < 0.5:
-            off = rng.randint(-n - 4, n + 4)
-        # What they hold is the driver's fill.
-        if off is None:
-            dst = lay.place(n + slack + 1, rng.randrange(4))
-            src = lay.place(n + 1, align, end=end)
-        else:
-            span = n + abs(off) + 1
-            base = lay.place(span, (align - max(-off, 0)) % 4, end=end)
-            src, dst = base + max(-off, 0), base + max(off, 0)
-        return {at["move-dest"]: dst, at["move-source"]: src, at["move-count"]: n}
-    cat = "cat-dest" in at
-    n = CAT_LENGTH_EDGES[rest % len(CAT_LENGTH_EDGES)] if edge is not None else length(rng)
-    s = bytes(text(rng, n))
-    d = bytes(text(rng, rng.randrange(13))) if cat else b""
-    if edge is None and rng.random() < 0.5:
-        off = rng.randint(-n - len(d) - 4, n + 4)
-    e = rest // len(CAT_LENGTH_EDGES) % CAT_COUNT_EDGES if edge is not None else rng.randrange(CAT_COUNT_EDGES)
-    count = [0, 1, max(n - 1, 0), n, n + 1, n + rng.randrange(2, 17), rng.randrange(2 * n + 9), M32][e]
-    if off is not None and string_copy_overruns(d, s, off, cat, count if "cat-count" in at else None):
-        off = None
-    # Places from where the copy writes: the destination's, and the source's
-    # unless it is apart.
-    to = -len(d)
-    lo, hi = min(to, off if off is not None else 0), max(n + 1, (off or 0) + n + 1) + slack
-    base = lay.place(hi - lo, (align - (off - lo)) % 4 if off is not None else rng.randrange(4),
-                     end=end if off is not None else None)
-    data = Sparse(hi - lo)
-    data[to - lo:-lo] = d
-    if off is None:
-        src = lay.place(n + 1, align, end=end)
-        st.write(src, s + b"\0")
-    else:
-        src = base + off - lo
-        data[off - lo:off - lo + n + 1] = s + b"\0"
-    if cat:
-        data[-lo] = 0
-    st.write(base, data)
-    out = {at["cat-dest" if cat else "copy-dest"]: base + to - lo, at["cat-source"]: src}
-    if "cat-count" in at:
-        out[at["cat-count"]] = count
-    return out
-
-
 # The globals whose overrides.toml values are of games that the real games'
 # sessions (single-player games of today's saves) do not play: older saves'
 # and scenarios' formats, which the readers take (docs/re/saves.md,
@@ -5233,8 +4779,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     """The indexed state constraint that sets up the arguments, globals and
     thread fields `args` (parse_args), with `thread` the stubs' thread, with
     `recorded` the call log and the queue of results, and the parts of the
-    process that `process` names: "environment" (ENV_A, ENV_W), "startup"
-    (STARTUP), "command-line" (CMDLINE) and "files" (the file system and the
+    process that `process` names: "files" (the file system and the
     stdio world, files.make_world, which writes the named globals of the
     handle table and the streams at their `places`). `guests` are the
     snippets of the guest functions the kinds name, whose entries are known
@@ -5269,13 +4814,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                          EDGES["element"] ** bases.count("element"))
     if any(k.base == "callback-or-null" for _, k in args):
         enumerated = max(enumerated, 2 * len(RESULT_EDGES))
-    if "startup" in process:
-        enumerated = max(enumerated, len(STARTUP_HANDLES) * len(STARTUP_ALLOCS))
-    if "move-dest" in bases:
-        enumerated = max(enumerated, len(OVERLAP_OFFSETS) * 4 * len(MOVE_COUNT_EDGES))
-    if "cat-source" in bases:
-        enumerated = max(enumerated, len(OVERLAP_OFFSETS) * 4 * len(CAT_LENGTH_EDGES)
-                         * (CAT_COUNT_EDGES if "cat-count" in bases else 1))
 
     check_ranges = bool(name) and value_ranges.mode() != "off"
     negative = {k.base for where, (_, k) in zip(inputs, args)
@@ -5308,11 +4846,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if "files" in process else None
         if thread and not world:
             st.write(files.FS_PTR, bytes(4))
-        # The edge states go through each number of a parent's handles with
-        # each number of allocations left.
-        startup_edge = index % len(STARTUP_HANDLES) if index < len(STARTUP_HANDLES) * len(STARTUP_ALLOCS) else None
-        if "startup" in process:
-            st.write(STARTUP, startup_info(rng, lay, st, startup_edge).to_bytes(4, "little"))
         vals: list[int | list[int] | None] = [None] * len(args)
         strings: list[bytes] = []
         # The first string's argument, and whether it ends at the region's end.
@@ -5325,50 +4858,20 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base == "string-or-null" and (e == 1 if edge else rng.random() < 0.125):
                 vals[j] = 0
                 continue
-            if k.base == "substring" and strings:
-                s = substring(rng, strings[0], e % 8 if edge else None)
-                a = lay.place(len(s) + 1, (e // 8) % 4 if edge else rng.randrange(4))
-            elif k.base not in ("similar-string", "substring") or not strings:
-                s = number_text(rng, e if edge else None) if k.base == "number" else text(rng, length(rng))
-                # Bytes to align the end with, which end a number in any base.
-                pad = b".;:" if k.base == "number" else b"xyz"
-                # Each number ends at the region's end in one edge state.
-                at_end = (index // EDGES[k.base] % 2 if k.base == "number" else e >= 16) if edge else \
-                    rng.random() < 0.2
-                start_al = e % 4 if edge else rng.randrange(4)
-                if at_end:
-                    # The terminator in the last dword of the region, at every alignment.
-                    nul = DATA_END - 1 - (3 - (e // 4) % 4 if edge else rng.randrange(4))
-                    while (nul - len(s)) % 4 != start_al:
-                        s.append(rng.choice(pad))
-                    a = lay.place(len(s) + 1, start_al, end=nul + 1)
-                else:
-                    if edge:
-                        while (start_al + len(s)) % 4 != (e // 4) % 4:
-                            s.append(rng.choice(pad))
-                    a = lay.place(len(s) + 1, start_al)
+            s = text(rng, length(rng))
+            at_end = e >= 16 if edge else rng.random() < 0.2
+            start_al = e % 4 if edge else rng.randrange(4)
+            if at_end:
+                # The terminator in the last dword of the region, at every alignment.
+                nul = DATA_END - 1 - (3 - (e // 4) % 4 if edge else rng.randrange(4))
+                while (nul - len(s)) % 4 != start_al:
+                    s.append(rng.choice(b"xyz"))
+                a = lay.place(len(s) + 1, start_al, end=nul + 1)
             else:
-                base = strings[0]
-                rel = e % 4 if edge else rng.randrange(4)
-                s = bytearray(base)
-                if rel == 1 and s:
-                    del s[rng.randrange(len(s)):]
-                elif rel == 2:
-                    s += text(rng, rng.randrange(1, 9))
-                elif rel == 3 and s:
-                    p = rng.randrange(len(s))
-                    # Across 0x80 now and then, as the bytes compare as
-                    # unsigned, or another case, which _strnicmp ignores for
-                    # letters only, or a letter to a byte between the cases'
-                    # letters, which the letter is on one side of when
-                    # folded to lower case and on the other when folded to
-                    # upper case. The edge states make each change in turn.
-                    change = index // EDGES[k.base] % 4 if edge else rng.choices(range(4), (3, 3, 3, 1))[0]
-                    if change == 2:
-                        p = rng.choice([q for q, x in enumerate(s) if chr(x).isalpha() and x < 0x80] or [p])
-                    s[p] = [s[p] ^ 0x80, s[p] ^ 0x20, rng.randrange(0x5B, 0x61),
-                            (s[p] + rng.randrange(1, 255)) % 256][change] or 1
-                a = lay.place(len(s) + 1, (e // 4) % 4 if edge else rng.randrange(4))
+                if edge:
+                    while (start_al + len(s)) % 4 != (e // 4) % 4:
+                        s.append(rng.choice(b"xyz"))
+                a = lay.place(len(s) + 1, start_al)
             st.write(a, bytes(s) + b"\0")
             if not strings:
                 first_slot = (j, a + len(s) + 1 > DATA_END - 4)
@@ -5400,17 +4903,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             elif k.base in COMBINED_KINDS and j not in picks:
                 picks[j] = digit % COMBINED_KINDS[k.base] if edge else None
                 digit //= COMBINED_KINDS[k.base]
-            elif k.base == "byte":
-                e = index % EDGES[k.base] if edge else rng.randrange(4)
-                if not first:
-                    b = 0 if e == 1 else rng.randrange(256)
-                elif e == 0:
-                    b = rng.choice(first)
-                elif e == 2:
-                    b = next((x for x in rng.sample(range(1, 256), 255) if x not in first), 0)
-                else:
-                    b = 0 if e == 1 else first[0]
-                vals[j] = rng.getrandbits(24) << 8 | b
             elif k.base == "bool":
                 # Now and then with the high bytes set, which the code
                 # ignores, where real games' callers leave them so (the
@@ -5453,12 +4945,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 cities_ = ctx.setdefault("trade-city", [])
                 vals[j] = 0 if e == 1 else cities_[0] if e == 2 and cities_ else trade_city_object(rng, lay, st)
                 cities_.append(vals[j])
-            elif k.base in ("count", "cch"):
-                # A cch is -1 too, for a string with its terminator.
+            elif k.base == "count":
                 e = index % EDGES[k.base] if edge else rng.randrange(EDGES[k.base])
-                vals[j] = M32 if e == 8 else max(0, [0, 1, n - 1, n, n + 1, n + rng.randrange(2, 17),
-                                                     rng.randrange(2 * n + 9), n + rng.randrange(17, 201)][e])
-                if k.reads and first_slot and first_slot[1] and n + 1 < vals[j] != M32:
+                vals[j] = max(0, [0, 1, n - 1, n, n + 1, n + rng.randrange(2, 17), rng.randrange(2 * n + 9),
+                                  n + rng.randrange(17, 201)][e])
+                if k.reads and first_slot and first_slot[1] and n + 1 < vals[j]:
                     # The buffer the string is in has that many bytes: the
                     # game's code reads no further than its buffer, whose
                     # bytes past the terminator hold what it held before (an
@@ -5468,12 +4959,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     vals[first_slot[0]] = a
             elif k.base == "table":
                 vals[j] = [dword(rng, st, lay, k.entry, guests, rng.random() < 0.5) for _ in range(k.n)]
-            elif k.base == "mbctype":
-                vals[j] = mbctype(rng)
-            elif k.base == "function-table":
-                n = FUNCTION_TABLE_EDGES[index % EDGES[k.base]] if edge else rng.randrange(12)
-                vals[j] = function_table(rng, lay, st, guests, n)
-                ctx["function-table"] = (vals[j], n)
             elif k.base == "onexit":
                 n = ONEXIT_EDGES[index % EDGES[k.base]] if edge else rng.randrange(48)
                 begin = function_table(rng, lay, st, guests, n)
@@ -5747,12 +5232,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base == "file-dialog":
                 vals[j] = file_dialog.value(rng, lay, st, picks[j])
         for j, (_, k) in enumerate(args):
-            if k.base == "function-table-end":
-                table, n = ctx["function-table"]
-                e = index // EDGES["function-table"] % EDGES[k.base] if edge else \
-                    rng.choices(range(EDGES[k.base]), (5, 1, 1, 1))[0]
-                vals[j] = [table + 4 * n, table, table + 4 * n - 4, table - 4][e] & M32
-        for j, (_, k) in enumerate(args):
             if k.base == "random-state":
                 # The generator, whose state is its one dword.
                 a = lay.place(4, 0)
@@ -5813,9 +5292,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                                     end=DATA_END if at_end else None)
             elif k.base == "array":
                 vals[j] = array
-        if any(b in MOVE_KINDS or b in CAT_KINDS for b in bases):
-            for j, v in overlap_args(rng, lay, st, bases, index if edge else None).items():
-                vals[j] = v
         nth = 0  # of the element arguments, whose edge cases combine
         for j, (_, k) in enumerate(args):
             if k.base == "last-element":
@@ -5838,7 +5314,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     v & 0x000FFFFFFFFFFFFF and not v & 0x0008000000000000:
                 v |= 0x0008000000000000  # quieted
             words = v if isinstance(v, list) else [v & 0xFFFFFFFF, v >> 32] \
-                if k.base in ("int64", "divisor64", "double") else [v]
+                if k.base == "double" else [v]
             if dest == "edx:eax":
                 st.regs[EAX], st.regs[EDX] = v & 0xFFFFFFFF, v >> 32
             elif dest in X87_ARGS:
@@ -5941,32 +5417,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                          (POPUP_ANCHOR, 0), (SLOT_POPUP_CHOICES, 0), (POPUP_CHOICES_LIST, 0),
                          (MENU_TEXT_HASH, FNV_BASIS)):
                 st.write(a, v.to_bytes(4, "little"))
-        if "startup" in process and startup_edge is not None:
-            st.write(ALLOC_LEFT, STARTUP_ALLOCS[index // len(STARTUP_HANDLES)].to_bytes(4, "little"))
-        if "command-line" in process:
-            line = command_line(rng)
-            a = lay.place(len(line), rng.randrange(4))
-            st.write(a, line)
-            st.write(CMDLINE, a.to_bytes(4, "little"))
-        if "code-page" in process:
-            for slot, cp in zip((ACP, OEMCP), code_pages(rng, index if edge else None)):
-                st.write(slot, cp.to_bytes(4, "little"))
-        if "environment" in process:
-            block = environment(rng)
-            # The start-up's _setenvp reads the block that
-            # __crtGetEnvironmentStringsA returns unchecked, which Windows
-            # always gives: there the bytes' block, as the stub of
-            # WideCharToMultiByte gives a result of the queue rather than
-            # the wide block's conversion. The getter's own test has either,
-            # both or neither.
-            given = [True, False] if "startup" in process else [rng.random() < 0.75 for _ in range(2)]
-            block_w = b"".join(bytes([b, 0]) for b in block)
-            for slot, data, has in ((ENV_A, block, given[0]), (ENV_W, block_w, given[1])):
-                a = 0
-                if has:
-                    a = lay.place(len(data), 0)
-                    st.write(a, data)
-                st.write(slot, a.to_bytes(4, "little"))
         if then:
             then(rng, lay, st, index, world)
         search_folders(st, places)
@@ -6014,28 +5464,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
 # it (civ3/engine/files.cpp, search_path_find), in buffers of 0x100 bytes of
 # the loader's zeros that a copy wrote into.
 SEARCH_FOLDERS = (("search_path_folder", b""), ("search_path_base", b""), ("search_path_last", b"..\\"))
-
-
-def mbctype(rng: random.Random) -> list[int]:
-    """The C runtime's _mbctype table (257 bytes, padded to dwords) as
-    _setmbcp leaves it for a code page: a single-byte one's (1252: its
-    letters' cases, _SBUP 0x10 and _SBLOW 0x20) or a double-byte one's (932:
-    its lead bytes, _M1 4, and trail bytes, _M2 8, besides ASCII's cases)."""
-    t = bytearray(0x104)
-    for c in range(256):
-        f = 0x10 if 0x41 <= c <= 0x5A else 0x20 if 0x61 <= c <= 0x7A else 0
-        t[c + 1] = f
-    if rng.random() < 0.7:
-        for c in range(0xC0, 0x100):
-            if c not in (0xD7, 0xF7):
-                t[c + 1] |= 0x10 if c < 0xDF else 0x20
-    else:
-        for c in range(256):
-            if 0x81 <= c <= 0x9F or 0xE0 <= c <= 0xFC:
-                t[c + 1] |= 4
-            if 0x40 <= c <= 0x7E or 0x80 <= c <= 0xFC:
-                t[c + 1] |= 8
-    return [int.from_bytes(t[k:k + 4], "little") for k in range(0, len(t), 4)]
 
 
 def game_random(st, places: dict[str, int] | None):
@@ -6242,10 +5670,9 @@ TESTER_SLOTS = {
     LOG_PTR: "tester.LOG_PTR", LOG_END: "tester.LOG_END", RESULTS: "tester.RESULTS (the stubs' next result)",
     RESULTS_START: "tester.RESULTS_START", RESULTS_END: "tester.RESULTS_END", HEAP_END: "tester.HEAP_END",
     POPUP_ANCHOR: "tester.POPUP_ANCHOR", POPUP_CHOICES_LIST: "tester.POPUP_CHOICES_LIST",
-    ALLOC_LEFT: "tester.ALLOC_LEFT", TLS_FAILS: "tester.TLS_FAILS", ENV_A: "tester.ENV_A", ENV_W: "tester.ENV_W",
-    STARTUP: "tester.STARTUP", CMDLINE: "tester.CMDLINE", files.FS_PTR: "tester.FS_PTR",
+    ALLOC_LEFT: "tester.ALLOC_LEFT", TLS_FAILS: "tester.TLS_FAILS", files.FS_PTR: "tester.FS_PTR",
     HEAP_START: "tester.HEAP_START", SEQ_OPS: "tester.SEQ_OPS", SEQ_COUNT: "tester.SEQ_COUNT",
-    SEQ_SLOTS: "tester.SEQ_SLOTS", ACP: "tester.ACP", OEMCP: "tester.OEMCP", POINTED_TABLE: "tester.POINTED_TABLE",
+    SEQ_SLOTS: "tester.SEQ_SLOTS", POINTED_TABLE: "tester.POINTED_TABLE",
     city_turn.SPAWNED_UNIT: "tester.SPAWNED_UNIT", city_turn.POPUP_FORM: "tester.POPUP_FORM",
     hall_of_fame.HOF_LEADER: "tester.HOF_LEADER", hall_of_fame.HOF_IMAGE: "tester.HOF_IMAGE",
     file_dialog.DIALOG_ANSWER: "tester.DIALOG_ANSWER", city_turn.NEAREST_CITY: "tester.NEAREST_CITY",

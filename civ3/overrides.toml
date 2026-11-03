@@ -36,8 +36,9 @@
 #               must hold what later code reads (tools/recomp/data/kept.json,
 #               docs/re/stack.md)
 #   recompiled  true for a recompiled function that hand-written ones call
-#               (CIV3_RECOMPILED): it keeps its body, under the name
-#               `civ3_<name>`, and has no args, returns, globals or thread
+#               (CIV3_RECOMPILED), or that tools know by name: it keeps its
+#               body, under the name `civ3_<name>`, and has no args,
+#               returns, globals or thread
 #   stray       the places in it that the recompiler's scan for code
 #               pointers takes for entries of their own from data that holds
 #               no pointer, as [addresses]: the check that no recompiled
@@ -104,7 +105,8 @@ multiplayer_state = { address = 0x009afd74 }
 # the table of 257, which starts with EOF's).
 _pctype = { address = 0x0073a950 }
 # The C runtime's locale handles, by category: 0 for the C locale, which
-# nothing changes (civ3/crt/c_locale.h). The tester keeps the image's.
+# nothing changes (docs/re/crt.md, "The locale"). The tester keeps the
+# image's.
 __lc_handle = { address = 0x00ccf494, size = 0x18 }
 # The C runtime's TLS index, whose slot holds each thread's data block.
 __tlsindex = { address = 0x0073ab90 }
@@ -113,49 +115,6 @@ _locktable = { address = 0x0073cbe0, size = 0xc0 }
 # What the C runtime does for each exception (signal handlers), 10 entries
 # of 12 bytes; each thread's data block points to it.
 _XcptActTab = { address = 0x0073d300, size = 0x78 }
-# Whether the CPU has the Pentium's flawed FDIV, which _fpmath stores.
-_adjust_fdiv = { address = 0x00ccf3a0 }
-# The strings _ms_p5_mp_test_fdiv asks Windows with.
-str_KERNEL32 = { address = 0x00672e94, size = 9 }
-str_IsProcessorFeaturePresent = { address = 0x00672e78, size = 26 }
-# The command line (GetCommandLineA's) and the environment block's copy.
-_acmdln = { address = 0x00cd0af0 }
-_aenvptr = { address = 0x00ccf3e8 }
-# argc, argv, environ, and the program's path (_pgmptr, which points to
-# the buffer _pgmname).
-__argc = { address = 0x00ccf3b8 }
-__argv = { address = 0x00ccf3bc }
-_environ = { address = 0x00ccf3c4 }
-_pgmptr = { address = 0x00ccf3d4 }
-_pgmname = { address = 0x00ccf4c8, size = 0x104 }
-# Whether environ is set up.
-__env_initialized = { address = 0x00cd0af4 }
-# The code page tables: whether they are set up, and each byte's type
-# (_mbctype[257], whose entries from 1 on are the bytes').
-__mbctype_initialized = { address = 0x00cd0af8 }
-_mbctype = { address = 0x00ccf880, size = 0x101 }
-# Which environment function works (__crtGetEnvironmentStringsA's f_use):
-# 0 not known yet, 1 the wide one, 2 the ANSI one.
-f_use_env = { address = 0x00ccf5cc }
-# The Windows version (GetVersion's): the build, (major << 8) + minor, major
-# and minor.
-_osver = { address = 0x00ccf3a8 }
-_winver = { address = 0x00ccf3ac }
-_winmajor = { address = 0x00ccf3b0 }
-_winminor = { address = 0x00ccf3b4 }
-# The entry's __try: its scope table, and the SEH handler its frame
-# registers.
-entry_scopetable = { address = 0x00672de0, size = 0xc }
-# _cinit's: the floating-point initialisation (_fpmath, if the program uses
-# floating point), and the tables of C initialisers and C++ constructors
-# with their ends.
-_FPinit = { address = 0x0073a8fc }
-__xi_a = { address = 0x006803c8, size = 0x18 }
-__xi_z = { address = 0x006803e0 }
-__xc_a = { address = 0x00680000, size = 0x3d4 }
-__xc_z = { address = 0x006803c4 }
-# The time the program started (clock()'s), a 64-bit FILETIME count.
-_start_time = { address = 0x00ccf3f8, size = 8 }
 # The low-level I/O handles: the table of blocks of 32 ioinfo entries
 # (__pioinfo), 64 of them, and how many handles they hold.
 __pioinfo = { address = 0x00ccf9a0, size = 0x100 }
@@ -1469,40 +1428,16 @@ str_requested_size = { address = 0x0072fdf4, size = 17 }
 str_heap_notice = { address = 0x0072fde4, size = 14 }
 str_out_of_heap = { address = 0x00680400, size = 34 }
 str_aborting = { address = 0x00680424, size = 9 }
-# The locale's code page (LC_CTYPE's), which the national language support
-# wrappers and getSystemCP fall back on.
-__lc_codepage = { address = 0x00ccf4ac }
-# The code page tables' (civ3/crt/mbctype.cpp): the code page and whether it
-# has lead bytes (__ismbcodepage), its locale, its __mbulinfo (three dwords
-# of the case map's information), the case map of each byte, whether
-# _setmbcp's code page was Windows' own (fSystemSet), the runtime's table of
-# the East Asian code pages (five entries of the code page, its __mbulinfo
-# and four kinds of lead-byte ranges) and the flags of each kind, and the
-# ctype table itself (EOF's entry first), which _ismbbtype reads directly.
-__mbcodepage = { address = 0x00ccf76c }
-__ismbcodepage = { address = 0x00ccf77c }
-__mblcid = { address = 0x00ccf984 }
-__mbulinfo = { address = 0x00ccf770, size = 0xc }
-_mbcasemap = { address = 0x00ccf780, size = 0x100 }
-fSystemSet = { address = 0x00ccf724 }
-__rgcpinfo = { address = 0x0073d578, size = 0xf0 }
-__rgctypeflag = { address = 0x0073d570, size = 4 }
-_ctype = { address = 0x0073a958, size = 0x202 }
-# The national language support wrappers' (civ3/crt/nls.cpp): which API
-# each found works (0 not known yet, 1 the wide one, 2 the ANSI one), the
-# empty strings they ask with, wide and ANSI, and the scope tables of their
-# __try blocks.
-lcmap_use = { address = 0x00ccf4b4 }
-stringtype_use = { address = 0x00ccf5d4 }
-wide_empty = { address = 0x00672f6c, size = 2 }
+# The empty string that the national language support wrappers ask
+# Windows with, which game code uses as its own, and the scope tables of the
+# wrappers' __try blocks.
 ansi_empty = { address = 0x0074a808, size = 1 }
 lcmap_scopetable = { address = 0x00672f70, size = 0xc }
 stringtype_scopetable = { address = 0x00673320, size = 0xc }
-# The formatted output's and input's (civ3/crt/output.cpp, input.cpp,
-# cvt.cpp and ld12.cpp): the table of the floating-point
+# The formatted output's and input's (civ3/crt/output.cpp, and the
+# recompiled scanf and float conversions): the table of the floating-point
 # conversions that _cfltcvt_init fills (_cfltcvt, _cropzeros, _fassign,
-# _forcdecpt, _positive, _cldcvt), the decimal point (".", which only
-# setlocale changes) and the largest multibyte character (1);
+# _forcdecpt, _positive, _cldcvt) and the largest multibyte character (1);
 # printf's character classes and states (__lookuptable, from ' ' to 'x'),
 # what %s and %S print for a null pointer (the pointers, and the strings,
 # "(null)" and L"(null)"), and scanf's scan sets of %c and %s ("]" and
@@ -1511,7 +1446,6 @@ stringtype_scopetable = { address = 0x00673320, size = 0xc }
 # exponent bits, total bits, bias}, the names of the infinities and NaNs
 # and %e's exponent.
 _cfltcvt_tab = { address = 0x0073ab98, size = 0x18 }
-__decimal_point = { address = 0x0073ab60 }
 __mb_cur_max = { address = 0x0073ab5c }
 __lookuptable = { address = 0x00672ef8, size = 0x59 }
 __nullstring = { address = 0x0073cca0 }
@@ -2147,181 +2081,66 @@ ole32 = ["CoCreateGuid"]
 
 # The statically linked C runtime (MSVC 6).
 
+# Recompiled functions that the audits know by name: the string functions
+# that read a dword past a terminator (tools/recomp/heap_audit.py,
+# STRING_SCANS), the copies of the heap audit (tools/recomp/emit.py,
+# HEAP_ROLES) and the stack probe, which restores ecx
+# (tools/recomp/data/reads.toml).
 [strlen]
 address = 0x00650440
-args = ["string"]
-level = "readable"
+recompiled = true
+
+[strcpy]
+address = 0x00650350
+recompiled = true
+
+[strcat]
+address = 0x00650360
+recompiled = true
+
+[strchr]
+address = 0x0064a840
+recompiled = true
+
+[strrchr]
+address = 0x0064a3c0
+recompiled = true
+
+[strstr]
+address = 0x0064a340
+recompiled = true
+
+[strcmp]
+address = 0x006504c0
+recompiled = true
+
+[strncmp]
+address = 0x0064ae80
+recompiled = true
+
+[memchr]
+address = 0x0064cb50
+recompiled = true
+
+[memcpy]
+address = 0x006517d0
+recompiled = true
+
+[memmove]
+address = 0x0064aa50
+recompiled = true
+
+[_chkstk]
+address = 0x0064a800
+recompiled = true
 
 [strncpy]
 address = 0x0064b120
 args = ["buffer", "string", "count"]
 level = "readable"
 
-[memset]
-address = 0x00654680
-args = ["buffer", "byte", "count"]
-level = "readable"
-
-[strncmp]
-address = 0x0064ae80
-args = ["string", "similar-string", "count"]
-level = "readable"
-
-[strrchr]
-address = 0x0064a3c0
-args = ["string", "byte"]
-level = "readable"
-
-[strcmp]
-address = 0x006504c0
-args = ["string", "similar-string"]
-level = "readable"
-
-[memchr]
-address = 0x0064cb50
-args = ["string", "byte", "count:reads"]
-level = "readable"
-
-# memcpy and memmove are the same code, which copies backwards over an
-# overlapping destination above its source.
-[memcpy]
-address = 0x006517d0
-args = ["move-dest", "move-source", "move-count"]
-level = "readable"
-
-[memmove]
-address = 0x0064aa50
-args = ["move-dest", "move-source", "move-count"]
-level = "readable"
-
-# strcpy jumps into strcat's copy, and strstr into strchr for a needle of one
-# character: each pair is hand-written together.
-[strcpy]
-address = 0x00650350
-args = ["copy-dest", "cat-source"]
-level = "readable"
-
-[strcat]
-address = 0x00650360
-args = ["cat-dest", "cat-source"]
-level = "readable"
-
-[strncat]
-address = 0x0064b2c0
-args = ["cat-dest", "cat-source", "cat-count"]
-level = "readable"
-
-[strchr]
-address = 0x0064a840
-args = ["string", "byte"]
-level = "readable"
-
-[strstr]
-address = 0x0064a340
-args = ["string", "substring"]
-level = "readable"
-
-[_allmul]
-address = 0x0064b9d0
-args = ["int64", "int64"]
-returns = "edx:eax"
-keeps.registers = ["edx"]
-level = "readable"
-
-[_alldiv]
-address = 0x0064b920
-args = ["int64", "divisor64"]
-returns = "edx:eax"
-keeps.registers = ["edx"]
-level = "readable"
-
-[_aulldiv]
-address = 0x00652e70
-args = ["int64", "divisor64"]
-returns = "edx:eax"
-keeps.registers = ["edx"]
-level = "readable"
-
-[_aullrem]
-address = 0x00652ee0
-args = ["int64", "divisor64"]
-returns = "edx:eax"
-level = "readable"
-
-[_allshl]
-address = 0x0064c0c0
-recompiled = true
-
-[srand]
-address = 0x0064a201
-args = ["int32"]
-level = "readable"
-
 [rand]
 address = 0x0064a20e
-level = "readable"
-
-# The C runtime's character functions, in the C locale (civ3/crt/c_locale.h).
-
-[toupper]
-address = 0x0064a583
-args = ["char"]
-globals = { __lc_handle = "image" }
-level = "readable"
-
-[tolower]
-address = 0x0064a6be
-args = ["char"]
-globals = { __lc_handle = "image" }
-level = "readable"
-
-[isdigit]
-address = 0x0064ba04
-args = ["char"]
-globals = { _pctype = "image:-2:0x202" }
-level = "readable"
-
-[isspace]
-address = 0x0064ba59
-args = ["char"]
-globals = { _pctype = "image:-2:0x202" }
-level = "readable"
-
-[_strupr]
-address = 0x0064bc7d
-args = ["string"]
-globals = { __lc_handle = "image" }
-level = "readable"
-
-[_strnicmp]
-address = 0x0064cfc0
-args = ["string", "similar-string", "count"]
-globals = { __lc_handle = "image" }
-level = "readable"
-
-[_stricmp]
-address = 0x0064ccc0
-args = ["string", "similar-string"]
-globals = { __lc_handle = "image" }
-level = "readable"
-
-# Conversions.
-
-[_itoa]
-address = 0x0064c91e
-args = ["int32", "buffer:33", "radix"]
-level = "readable"
-
-[atol]
-address = 0x0064b21e
-args = ["number"]
-globals = { _pctype = "image:-2:0x202" }
-level = "readable"
-
-[atoi]
-address = 0x0064b2a9
-args = ["number"]
-globals = { _pctype = "image:-2:0x202" }
 level = "readable"
 
 # qsort and its helpers.
@@ -2342,8 +2161,7 @@ args = ["element", "element", "element-size"]
 level = "readable"
 
 # Helpers the compiler calls on its own (civ3/crt/helpers.cpp): the
-# iterators over arrays of objects, the stack probe and the handler of pure
-# virtual calls.
+# iterators over arrays of objects.
 
 [eh_vector_destructor_iterator]
 address = 0x0064a257
@@ -2355,25 +2173,6 @@ address = 0x0064a4af
 args = ["array", "element-size", "elements", "callback:thiscall0", "callback-or-null:thiscall0"]
 level = "native"
 
-# Its constructors take 1 and pop it.
-[eh_vector_vbase_constructor_iterator]
-address = 0x0064bdb1
-args = ["array", "element-size", "elements", "callback:thiscall1", "callback-or-null:thiscall1"]
-level = "readable"
-
-# The stack probe touches each page of a large frame in turn (eax bytes)
-# and returns with esp below it.
-[_chkstk]
-address = 0x0064a800
-args = ["eax=stack-size"]
-keeps.registers = ["ecx"]
-level = "readable"
-
-# The C++ runtime's throw and the members of exception and type_info
-# (civ3/crt/eh.cpp). Strings are any bytes; an exception owns its message,
-# borrows it or has none, and new can fail. The type_info destructor's lock
-# exists, as it does after startup.
-
 # Per-thread data and locks.
 
 [_initptd]
@@ -2384,16 +2183,6 @@ level = "readable"
 [_getptd]
 address = 0x0064dc93
 globals = { __tlsindex = "int32" }
-level = "readable"
-
-[_mtinitlocks]
-address = 0x0064f636
-globals = { _locktable = "table:0x30:pointer-or-null" }
-level = "readable"
-
-[_mtinit]
-address = 0x0064dc2c
-globals = { _locktable = "table:0x30:pointer-or-null", __tlsindex = "int32" }
 level = "readable"
 
 # The lock-table lock (0x11) always has its critical section, as in the
@@ -2410,41 +2199,6 @@ args = ["enum:0x30"]
 globals = { _locktable = "table:0x30:pointer-or-null" }
 level = "readable"
 
-# Floating-point initialisation, the control word and the float-to-integer
-# conversion.
-
-[_fpmath]
-address = 0x00649e6e
-level = "readable"
-
-[_setdefaultprecision]
-address = 0x0064ddb1
-level = "readable"
-
-[_ms_p5_mp_test_fdiv]
-address = 0x0064de01
-level = "readable"
-
-[_control87]
-address = 0x00653f98
-args = ["int32", "int32"]
-level = "readable"
-
-[_controlfp]
-address = 0x00653fcd
-args = ["int32", "int32"]
-level = "readable"
-
-[_abstract_cw]
-address = 0x00653fe3
-args = ["int32"]
-level = "readable"
-
-[_hw_cw]
-address = 0x00654075
-args = ["int32"]
-level = "readable"
-
 # The float-to-integer conversion of every cast, which truncates ST(0) and
 # pops it, result in edx:eax, under any rounding and precision control.
 [_ftol]
@@ -2454,70 +2208,6 @@ returns = "edx:eax"
 precision = [24, 53, 64]
 keeps.registers = ["edx"]
 level = "native"
-
-# The math functions and their error handling (docs/re/crt.md, "Math
-# functions"). The compiler emits fsin inline, and the helpers that return
-# in the flags are part of the math functions.
-
-# The command line and the environment.
-
-[_wincmdln]
-address = 0x006530cd
-globals = { _acmdln = "command-line", __mbctype_initialized = "enum:2", _mbctype = "mbctype" }
-level = "readable"
-
-[_setenvp]
-address = 0x00653125
-globals = { _aenvptr = "environment", __mbctype_initialized = "enum:2" }
-level = "readable"
-
-[parse_cmdline]
-address = 0x00653277
-args = ["command-line", "pointer-or-null:0x800", "pointer-or-null:0x800", "pointer", "pointer"]
-globals = { _mbctype = "mbctype" }
-level = "readable"
-
-[_setargv]
-address = 0x006531de
-globals = { _acmdln = "command-line", __mbctype_initialized = "enum:2", _mbctype = "mbctype" }
-level = "readable"
-
-[__crtGetEnvironmentStringsA]
-address = 0x0065342b
-globals = { f_use_env = "enum:3" }
-level = "readable"
-
-# The startup: the initialisers, the I/O handles and streams, the entry and
-# the filter of its __try.
-
-[_cinit]
-address = 0x0064a0e1
-globals = { _FPinit = "callback-or-null:cdecl0", __xi_a = "table:6:callback-or-null:cdecl0", __xc_a = "table:0xf5:callback-or-null:cdecl0" }
-level = "readable"
-
-[__inittime]
-address = 0x0064cea2
-level = "readable"
-
-[__initstdio]
-address = 0x006510d8
-globals = { _nstream = "enum:0x40", __pioinfo = "pioinfo-start" }
-level = "readable"
-
-[_ioinit]
-address = 0x00651310
-level = "readable"
-
-# The lock table's static locks (1, 9, 13 and the lock-table lock, 0x11)
-# have their critical sections, which _mtinitlocks initialises, as in the
-# game: _lock takes the lock-table lock to make the others. The process
-# starts with the environment's getter's choice not made (f_use_env 0),
-# which a choice of the wide block where there is none would return null
-# to _setenvp.
-[WinMainCRTStartup]
-address = 0x0064c9f0
-globals = { _FPinit = "callback-or-null:cdecl0", __xi_a = "table:6:callback-or-null:cdecl0", __xc_a = "table:0xf5:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x4" = "pointer", "_locktable+0x24" = "pointer", "_locktable+0x34" = "pointer", "_locktable+0x44" = "pointer", __mbctype_initialized = "enum:2", f_use_env = "enum:1", _mbctype = "mbctype" }
-level = "readable"
 
 # errno, the low-level I/O handle table and the locks of handles and
 # streams (civ3/crt/osfhandle.cpp).
@@ -2837,20 +2527,10 @@ args = ["filetime"]
 globals = { days_before_month = "image" }
 level = "native"
 
-# The time functions: a file's time as a time_t, the time zone and the
-# daylight-saving test, and clock, time and _strlwr, which only the
-# GameSpy code calls.
-
-# The end: the atexit table, exit and what it runs (civ3/crt/onexit.cpp and
-# exit.cpp), the runtime errors (exit.cpp and message.cpp) and the signals
-# (signal.cpp). The exit lock's entry (0xd) is the lock table's; the
+# The atexit table (civ3/crt/onexit.cpp), and exit and the runtime errors,
+# which stay recompiled. The exit lock's entry (0xd) is the lock table's; the
 # lock-table lock (0x11) always has its critical section, as in _lock's
 # tests.
-
-[_initterm]
-address = 0x0064a1e7
-args = ["function-table", "function-table-end"]
-level = "readable"
 
 [_lockexit]
 address = 0x0064a1d5
@@ -2860,10 +2540,6 @@ level = "readable"
 [_unlockexit]
 address = 0x0064a1de
 globals = { _locktable = "table:0x30:pointer-or-null" }
-level = "readable"
-
-[__onexitinit]
-address = 0x0064a480
 level = "readable"
 
 [_onexit]
@@ -2886,72 +2562,6 @@ recompiled = true
 [_amsg_exit]
 address = 0x0064caf8
 recompiled = true
-
-[fast_error_exit]
-address = 0x0064cb1d
-recompiled = true
-
-# The code page tables, set up at startup for the ANSI code page that
-# Windows reports (civ3/crt/mbctype.cpp), and the wrappers of Windows'
-# national language support (civ3/crt/nls.cpp).
-[_ismbblead]
-address = 0x00655202
-args = ["char"]
-globals = { _mbctype = "mbctype" }
-level = "readable"
-
-[_ismbbtype]
-address = 0x00655213
-args = ["char", "int32", "char"]
-globals = { _mbctype = "mbctype", _ctype = "image" }
-level = "readable"
-
-[getSystemCP]
-address = 0x006553f1
-args = ["code-page"]
-globals = { __lc_codepage = "code-page" }
-level = "readable"
-
-[CPtoLCID]
-address = 0x0065543b
-recompiled = true
-
-[setSBCS]
-address = 0x0065546e
-recompiled = true
-
-[setSBUpLow]
-address = 0x00655497
-globals = { __mbcodepage = "code-page", __mblcid = "int32", _mbctype = "mbctype", lcmap_use = "enum:3", stringtype_use = "enum:3", __lc_codepage = "code-page", __lc_handle = "image" }
-level = "readable"
-
-[_setmbcp]
-address = 0x00655244
-args = ["code-page"]
-globals = { __mbcodepage = "code-page", __lc_codepage = "code-page", lcmap_use = "enum:3", stringtype_use = "enum:3", __rgcpinfo = "image", __rgctypeflag = "image", __lc_handle = "image", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
-
-[__initmbctable]
-address = 0x0065561c
-globals = { __mbctype_initialized = "enum:2", __mbcodepage = "code-page", __lc_codepage = "code-page", lcmap_use = "enum:3", stringtype_use = "enum:3", __rgcpinfo = "image", __rgctypeflag = "image", __lc_handle = "image", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
-
-[__crtLCMapStringA]
-address = 0x00650100
-args = ["int32", "int32", "string", "cch", "buffer:0x800", "cch", "code-page", "enum:2"]
-globals = { lcmap_use = "enum:3", __lc_codepage = "code-page" }
-level = "readable"
-
-[__crtGetStringTypeA]
-address = 0x006536e9
-args = ["int32", "string", "cch:reads", "buffer:0x800", "code-page", "int32", "enum:2"]
-globals = { stringtype_use = "enum:3", __lc_codepage = "code-page", __lc_handle = "image" }
-level = "readable"
-
-[strncnt]
-address = 0x00650324
-args = ["string", "cch"]
-level = "readable"
 
 # Game code.
 
@@ -10770,25 +10380,16 @@ args = ["char", "stream"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 level = "readable"
 
-[_ungetc_lk]
-address = 0x00654e41
-args = ["char", "stream"]
-globals = { _cflush = "int32" }
-level = "readable"
-
 [_openfile]
 address = 0x00651b05
 args = ["path", "fopen-mode", "shflag", "stream"]
 globals = { _cflush = "int32", _commode = "int32" }
 level = "readable"
 
-# The C runtime's formatted output and input (civ3/crt/output.cpp,
-# input.cpp, cvt.cpp, ld12.cpp and wchar.cpp, docs/re/crt.md, "Formatted
-# output and input"): the printf and scanf families and their engines, the
-# conversions of doubles to text and back with the 12-byte arithmetic they
-# use, and the wide character conversions. The tester makes formats of
-# MSVC 6's syntax with arguments and input to match (the printf- and
-# scanf- kinds), and gives _cfltcvt_tab the copies of the conversions.
+# The C runtime's formatted output (civ3/crt/output.cpp, docs/re/crt.md,
+# "Formatted output and input"): sprintf and its engine. The tester makes
+# formats of MSVC 6's syntax with arguments to match (the printf- kinds),
+# and gives _cfltcvt_tab the copies of the conversions.
 
 [sprintf]
 address = 0x0064a531
@@ -10837,110 +10438,12 @@ recompiled = true
 address = 0x006500f2
 recompiled = true
 
-[_cfltcvt_init]
-address = 0x00649e86
-args = []
-globals = { _cfltcvt_tab = "table:6:int32" }
-level = "readable"
-
+# The conversions that _cfltcvt_init puts in _cfltcvt_tab, which _output
+# calls through it: the tester copies them by name for the table it gives
+# (tools/recomp/tests/gen_overrides.py, CFLTCVT_TABLE).
 [_cfltcvt]
 address = 0x0064e1da
 recompiled = true
-
-[___ld12mul]
-address = 0x00655d31
-args = ["ld12", "ld12"]
-level = "readable"
-
-[___multtenpow12]
-address = 0x00655f51
-args = ["ld12", "pow10", "enum:2"]
-globals = { _pow10pos = "image", _pow10neg = "image" }
-level = "readable"
-
-[___mtold12]
-address = 0x006559d7
-args = ["mantissa-digits", "digit-count", "buffer:0xc"]
-level = "readable"
-
-[__addl]
-address = 0x006558fd
-args = ["int32", "int32", "buffer:4"]
-level = "readable"
-
-[___add_12]
-address = 0x0065591e
-args = ["man12", "man12"]
-level = "readable"
-
-[___shl_12]
-address = 0x0065597c
-args = ["man12"]
-level = "readable"
-
-[___shr_12]
-address = 0x006559aa
-recompiled = true
-
-[_ZeroTail]
-address = 0x006540fe
-recompiled = true
-
-[_IncMan]
-address = 0x00654147
-recompiled = true
-
-[_RoundMan]
-address = 0x0065419d
-args = ["man12", "mantissa-bit"]
-level = "readable"
-
-[_CopyMan]
-address = 0x00654229
-args = ["man12", "man12"]
-level = "readable"
-
-[_FillZeroMan]
-address = 0x00654244
-recompiled = true
-
-[_IsZeroMan]
-address = 0x00654250
-recompiled = true
-
-[_ShrMan]
-address = 0x0065426b
-args = ["man12", "mantissa-bit"]
-level = "readable"
-
-[_ld12cvt]
-address = 0x006542f8
-args = ["ld12", "buffer:8", "fp-format"]
-level = "readable"
-
-[_ld12tod]
-address = 0x00654464
-args = ["ld12", "buffer:8"]
-globals = { _IeeeDbl = "image" }
-level = "readable"
-
-[__strgtold12]
-address = 0x0065484a
-args = ["buffer:0xc", "buffer:4", "float-text", "enum:2", "scale", "scale", "enum:2"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image" }
-level = "readable"
-
-[_fltin2]
-address = 0x006505a8
-args = ["buffer:0x18", "float-text", "int32", "scale", "scale"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
-level = "readable"
-
-[atof]
-address = 0x0064ad85
-args = ["float-text"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
-level = "readable"
 
 [_fassign]
 address = 0x0064deea
@@ -10961,47 +10464,6 @@ recompiled = true
 [wctomb]
 address = 0x0065474e
 recompiled = true
-
-[mbtowc]
-address = 0x00654d1b
-recompiled = true
-
-[sscanf]
-address = 0x0064addc
-args = ["scanf-input", "scanf-format", "scanf-varargs"]
-globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
-level = "readable"
-
-[_input]
-address = 0x00650627
-args = ["scanf-stream", "scanf-format", "scanf-va-list"]
-globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
-level = "readable"
-
-[_hextodec]
-address = 0x0065104c
-recompiled = true
-
-[_inc]
-address = 0x00651083
-args = ["input-stream"]
-globals = { _cflush = "int32", __badioinfo = "image" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[_un_inc]
-address = 0x0065109d
-args = ["char", "input-stream"]
-globals = { _cflush = "int32" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[_whiteout]
-address = 0x006510b4
-args = ["count-out", "input-stream"]
-globals = { _cflush = "int32", __badioinfo = "image", _pctype = "image:-2:0x202" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
 
 # Intel's CPU-info library (civ3/libs/cpu_info.cpp), which is dropped: what
 # its entry leaves out, the golden master's saved games check, and its state
@@ -11412,22 +10874,9 @@ level = "readable"
 
 # Recompiled functions that hand-written ones call.
 
-# WinMain, the SEH handler of the runtime's __try blocks, and the choice
-# of its heap at startup (civ3/crt/heap.cpp).
+# The C runtime's choice of its heap at startup (civ3/crt/heap.cpp).
 [__heap_select]
 address = 0x0064e27d
-recompiled = true
-
-[WinMain]
-address = 0x0056bf90
-recompiled = true
-
-[_except_handler3]
-address = 0x0064d2a4
-recompiled = true
-
-[xtoa]
-address = 0x0064c94b
 recompiled = true
 
 # The game's temporary string (temp_str): appending a newline to a string.

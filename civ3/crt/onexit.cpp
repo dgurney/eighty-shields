@@ -1,19 +1,17 @@
-// The C runtime's start and end tables (MSVC 6, multithreaded): the C
-// initialisers' loop and the atexit table.
+// The C runtime's atexit table (MSVC 6, multithreaded), which hand-written
+// game code adds to (the scenario list's destructor). Its set-up at startup
+// (__onexitinit) and the initialisers' loop (_initterm) stay recompiled.
 //
-// The atexit table is in the guest heap, where the static constructors'
-// atexit calls at startup grow it with realloc, so later blocks land where
-// they land in the original. The functions of the initialisers' tables are
-// guest code, reached through civ3::call_indirect.
+// The table is in the guest heap, where the static constructors' atexit
+// calls at startup grow it with realloc, so later blocks land where they
+// land in the original; the recompiled exit calls its functions.
 
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(realloc);
 CIV3_HAND_WRITTEN(_msize);
 CIV3_HAND_WRITTEN(_lock);
 CIV3_HAND_WRITTEN(_unlock);
-CIV3_RECOMPILED(_amsg_exit);
 CIV3_HAND_WRITTEN(_lockexit);
 CIV3_HAND_WRITTEN(_unlockexit);
 CIV3_HAND_WRITTEN(_onexit);
@@ -22,46 +20,18 @@ namespace {
 
 // exit's lock (_EXIT_LOCK1).
 constexpr uint32_t exit_lock = 0xd;
-// The runtime error of no memory for the atexit table (_RT_ONEXIT).
-constexpr uint32_t rt_onexit = 0x18;
 
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 
 } // namespace
-
-// The C initialisers' and terminators' loop: each entry of a table of
-// function pointers that is not null, in order. The end is read from its
-// argument slot each time. Returns what the last call or entry leaves in eax.
-CIV3_CDECL(_initterm) {
-	uint32_t r = c.eax;
-	for (uint32_t entry = A(0); entry < A(1); entry += 4) {
-		r = rd(c, entry);
-		if (r) r = civ3::call_indirect(c, r);
-	}
-	return r;
-}
 
 // Returns what _lock leaves in eax.
 CIV3_CDECL(_lockexit) { return civ3::call(c, civ3__lock, {exit_lock}); }
 
 CIV3_CDECL(_unlockexit) { return civ3::call(c, civ3__unlock, {exit_lock}); }
 
-// The atexit table, [__onexitbegin, __onexitend), for the C++ static
-// constructors' destructors: 32 entries in a block of 0x80 bytes, which
-// _onexit grows by 4 entries when it is full.
-CIV3_CDECL(__onexitinit) {
-	constexpr uint32_t begin = civ3::globals::__onexitbegin;
-	const uint32_t table = civ3::call(c, civ3_malloc, {0x80});
-	rc::wr32(c.mem, begin, table);
-	if (!table) civ3::call(c, civ3__amsg_exit, {rt_onexit});
-	rc::wr32(c.mem, rd(c, begin), 0);
-	const uint32_t first = rd(c, begin);
-	rc::wr32(c.mem, civ3::globals::__onexitend, first);
-	return first;
-}
-
-// Appends a function to the atexit table, which grows by 4 entries when
-// its block (_msize) has no room for one more. Returns the function, or 0
+// Appends a function to the atexit table, [__onexitbegin, __onexitend),
+// which grows by 4 entries when its block (_msize) has no room for one more. Returns the function, or 0
 // if the table cannot grow.
 CIV3_CDECL(_onexit) {
 	constexpr uint32_t begin = civ3::globals::__onexitbegin, end = civ3::globals::__onexitend;

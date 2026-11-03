@@ -10,6 +10,7 @@
 // what else the original keeps in its argument slots, which its `ret` pops,
 // nothing reads.
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/unit_type.h"
@@ -44,7 +45,6 @@ CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(_itoa);
 
 namespace {
 
@@ -680,7 +680,7 @@ bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint
 		                    {rc::rd32(c.mem, labels + civ3::labels::space_available)}));
 		append(c, globals::str_space);
 		const int32_t left = hit_points_left(c, depth, v) - 1 > 0 ? hit_points_left(c, depth, v) - 1 : 0;
-		call_at(c, depth, civ3__itoa, {u32(left), number, 10});
+		civ3::crt::write_decimal(c, number, left);
 		append(c, number);
 		append(c, globals::str_close_paren);
 		method_at(c, depth, civ3_popup_add_choice, globals::telepad_popup_choices, {globals::temp_str, u32(v.id())});

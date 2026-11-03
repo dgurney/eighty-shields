@@ -207,8 +207,7 @@ def this(why: str = "") -> Returns:
 # shows only some of its results (the rest passed on from deeper calls), the
 # range is those it shows, each one the game gives.
 RETURNS: dict[str, Returns] = {
-    # The C runtime and the start.
-    "WinMain": span(0, 0, "0 at each of its returns"),
+    # The C runtime.
     "_heap_init": span(0, 1, "1 with the heap made, else 0"),
     "_msize": count("a block's size"),
     # Who holds a tile.

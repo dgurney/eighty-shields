@@ -19,8 +19,6 @@ FLOOR = 0.8
 # it fail regardless), off until the generators under it are fixed.
 FAILS = False
 
-_LOCALE = ("the C locale: __lc_handle[LC_CTYPE] is 0 in the image and nothing writes it (setlocale is not linked, "
-           "docs/re/crt.md, \"The locale\"), so the other locale's path never runs")
 _SMALL_BLOCKS = ("the runtime picks its heap at run time (__heap_select), and on the platform's Windows version it "
                  "picks the process heap: the small-block heaps' paths (__active_heap 2 and 3) never run "
                  "(docs/re/crt.md, \"The heap it chooses\")")
@@ -46,15 +44,6 @@ EXCEPTIONS: dict[str, str] = {
     "biq_civilization_set_city_names": (_RACE_LISTS),
     "biq_civilization_set_military_leaders": (_RACE_LISTS),
     "biq_civilization_set_scientific_leaders": (_RACE_LISTS),
-    "toupper": (_LOCALE),
-    "tolower": (_LOCALE),
-    "_strupr": (_LOCALE),
-    "_stricmp": (_LOCALE),
-    "_strnicmp": (_LOCALE),
-    "isdigit": ("__mb_cur_max is 1 in the image and nothing writes it, so the _isctype call for a "
-                          "multibyte locale never runs"),
-    "isspace": ("__mb_cur_max is 1 in the image and nothing writes it, so the _isctype call for a "
-                          "multibyte locale never runs"),
     "_set_osfhnd": ("its mirroring of handles 0 to 2 to SetStdHandle is a console program's only (__app_type "
                           "1); the game is a GUI program (docs/re/crt.md, \"Not used, or not by the game\")"),
     "_free_osfhnd": ("its clearing of handles 0 to 2 with SetStdHandle is a console program's only (__app_type "

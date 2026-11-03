@@ -493,19 +493,12 @@ lifter's flag passing (tail jumps, or only conditional ones, that do not
 publish entry flags, flag returns not passed on to tail-jump targets,
 entry flags not passed on through calls), also with Unicorn's results all
 kept from the run without a bug, that the `overrides` suite fails
-hand-written functions with planted bugs (an off-by-one, a missed `ret n`,
-a clobbered callee-saved register, signed byte compares, a 64-bit
-division that drops the dividend's high dword, a read past the terminator, a character folded by its low byte,
-the ctype table's other byte, a comparator called with its arguments
-swapped, an argument slot the original writes left alone,
-unsigned compares, predicates of a global true or false in one state too
-many or reading it as a byte or a word, imports called in another order, a
-block another thread's lock made unneeded not freed, the last error lost, a
-failed TLS index kept out of its global, another ecx on return, a call's return address pushed as the call's own
-address, swapped rounding modes, 64-bit precision, x87 exception flags not
-cleared, OS handle 0 taken
-for a handle, the blanks after the program's name kept, a host strlen's ecx
-and edx, constructors run before the C initialisers, the start time's dwords swapped, a random step that
+hand-written functions with planted bugs (an off-by-one, a comparator
+called with its arguments swapped, an argument slot the original writes
+left alone, unsigned compares, predicates of a global true or false in one
+state too many or reading it as a byte or a word, a block another thread's
+lock made unneeded not freed, the last error lost, another ecx on return, a
+call's return address pushed as the call's own address, a random step that
 takes the bits from the state before it, a float-to-integer conversion
 that rounds to nearest or leaves ST(0) on the stack, random numbers multiplied
 whatever the precision control or of the limit's high word too, a tile
@@ -525,9 +518,7 @@ over an overlapping block, an error message that takes the code without
 (`_unlock_fhandle`), a Win32 error at the end of the EACCES range taken for
 EINVAL, a text-mode read that keeps the CR of a CR LF, the end of a file
 taken for an error, an append that seeks to the start, SEEK_END refused,
-a code page's lead-byte
-ranges without their last byte, GetACP called rather than jumped to, a try
-level left after an allocation, a CRC-32 inverted before,
+a CRC-32 inverted before,
 repetitions extended only from 12 bytes, data that ends right after the
 end code refused, a frame with ebp where the bit reader saves edi
 (the DCL's, with its edge cases only), a DELTA_FLC count of -128 that
@@ -535,8 +526,7 @@ fills 128 words,
 every direction below one counted rather than the mask's, a direction's
 first frame decoded into the player's sprite rather than the target's (the
 FLC decoder's, with its edge cases only), a text reader's open whose search does not go round from the
-start, that compares keys with their case or pushes another return address
-for `_stricmp`, a reader's constructor that returns with another ecx or edx, a
+start, that compares keys with their case, a reader's constructor that returns with another ecx or edx, a
 read_line that keeps the white space around a line, a
 trim that stops at the string's start, a search path without its last
 folder, a mapped file that keeps its size less one, made without being
@@ -549,21 +539,15 @@ release that leaves the blocks it frees in the surface, an init that keeps
 the surface's jgl flags when given others, a create that pushes its first
 call's return address for the delegate's, a reader that adds the extension
 to a name with a dot or gives the jgl surface the list's palette without a
-palette mode (the engine surface's, the same way), a
-`memmove` that copies forwards over a destination above its source, a
-`strncat` that writes no terminator when the count runs out, an `atol`
-that saturates,
+palette mode (the engine surface's, the same way),
 an array's destructors run from its first element, an array
-iterator that pops no arguments, a stack probe that returns with esp four
-bytes too high,
+iterator that pops no arguments,
 an atexit table grown by one entry rather than 4, a `_nh_malloc` that gives up after the new handler
 freed something, an `operator new` without the new handler, a free that
 frees nothing, a realloc that leaves the size unrounded, a calloc whose
 memory is not zeroed, an `_msize` that passes HeapSize a flag, a
 `_heap_init` that keeps another choice (the heap's, with the heap test),
-a conversions' table without `_cropzeros`, an integer with a precision
-padded with zeros, 26 digits kept by `__strgtold12`, a tie rounded up in
-the conversion to a double, a %d read without skipping white space,
+an integer with a precision padded with zeros,
 and in the test-only overrides a virtual method called twice or with
 another `this`, a COM method with its arguments swapped and another global
 read) while their recompiled
@@ -716,35 +700,20 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   maps take some 10^5 of Unicorn's blocks each). Where the code uses the
   x87, the states start with a few registers in use, as in `funcs`, and the
   x87 stack, control word and condition codes C0, C2 and C3 are compared
-  too; where the original clears the exception flags (`fnclex` in
-  `_fpmath`), the states start with some of them set and they are compared
-  as well (the model does not set them, so they are not compared
-  elsewhere). The states start with 53-bit precision, Windows', and an
+  too. The states start with 53-bit precision, Windows', and an
   entry's `precision` can list others (24 and 64 bits), with a pair of
   tests for each: the game's random numbers, whose product of the step and
   the limit 24-bit precision rounds. There are no demand pages, so a read
   past the end of the data region faults, as one into unmapped memory
   would in the game.
-  Arguments come from the kinds each entry lists (strings, also of 16-bit
-  units, and buffers at every alignment and ending at the last dword of the
-  data region, strings that differ only in case or in a byte between the
-  cases' letters, needles that are in a string, nearly or not, numbers to
-  parse with white space, signs, prefixes, bytes from 0x80 up and values
-  around the limits of 32 and 64 bits, counts around their lengths, copies
-  whose source is at every offset from where they write, both ways, and
-  apart, at every alignment (but where a string copy would write over
-  its source before it read it, which no game does), radices also
-  invalid (but not 0 or 1, which the game never passes), 64-bit edge
-  values, divisors including ±1 and INT64_MIN (never 0, which the game
-  never divides by), shift counts
-  from 0 to 255, enumerations through all their values, counts of records
+  Arguments come from the kinds each entry lists (strings and buffers at
+  every alignment and ending at the last dword of the data region, counts
+  around their lengths, enumerations through all their values, counts of records
   from none to their most, characters also above 255 and negative with a letter,
   digit or space in the low byte, arrays of elements of any size, sorted,
   reversed, all equal or laid out for qsort's pivot, and pointers to their
   elements, constructors and destructors for them that log `this`, the
-  sizes of stack `_chkstk` allocates (around a page, and as much as the
-  tests' stack holds or more, whose touches fault), command lines, environment blocks, exception codes and action
-  tables, the game's random number generator with states whose next step
+  game's random number generator with states whose next step
   gives its edge results and limits around 16 bits, and the C runtime's
   `rand` with states whose next number is a multiple of n in half of them
   (`rand-hit:<n>`, for a draw of one in n), maps with edge widths,
@@ -834,18 +803,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `fld` does not quiet) and the rounding control
   (`cw=rounding`), each double under every rounding control, null pointers, and the
   file functions' handles, streams, file names, fopen modes, open flags,
-  byte counts, offsets, seek origins, Win32 errors, tables of
-  function pointers (the C runtime's initialisers' and terminators', and
-  its atexit table of none to more than 32 entries, never without one), whose callbacks the
-  call log tells apart so that their order shows, code pages
-  (the pseudo ones of `_setmbcp`, those the C runtime knows, single-byte
-  ones and double-byte ones it asks GetCPInfo about), string counts that
-  can be -1, printf and scanf formats of MSVC 6's syntax, the formats the
-  game passes first, with the arguments and the input that go with them
-  (`formats.py`: every conversion with flags, widths, precisions and `*`,
-  integers at their limits, doubles at the edges of each conversion's
-  rounding, infinities, NaNs and denormals, scanf's targets, sets and malformed fields), the 96-bit numbers of the C runtime's arithmetic and numbers' text; the
-  list is in
+  byte counts, offsets, seek origins, Win32 errors, the C runtime's atexit
+  table of function pointers (none to more than 32 entries, never without
+  one), whose callbacks the call log tells apart so that their order shows,
+  printf formats of MSVC 6's syntax, the formats the game passes first,
+  with the arguments that go with them (`formats.py`: every conversion with
+  flags, widths, precisions and `*`, integers at their limits, doubles at
+  the edges of each conversion's rounding, infinities, NaNs and
+  denormals); the list is in
   `gen_overrides.py`): the first states of each test go through the edge
   cases, the others are random. States in which the original traps
   (#DE on a zero divisor) must trap the same way. A copy holds a
@@ -862,12 +827,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
   nothing copied) and `free`, whose heap is set up at startup, and
   `operator new` and `delete`, which are `malloc`'s and `free`'s,
-  `_heap_init`, `_msize`, whose heap the stubs' is not,
-  `setSBUpLow`, which fills the code page's case tables from conversions
-  whether or not they work, so that where they fail its callers' tests
-  would compare what the stack holds below frames other than the
-  original's,
-  WinMain, which is the game, `sprintf`, whose call the log keeps (DataIO's
+  `_heap_init`, `_msize`, whose heap the stubs' is not, `sprintf`, whose call the log keeps (DataIO's
   error message) and which formats only the temporary file's names that
   compress and decompress try ("%s%d%s" of two strings and a digit), the
   records' writer and reader and the sizes of the objects' records that a
@@ -919,14 +879,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   world's, and a player's leader's name, a slot's), what the scenario
   list calls of the screen (the list box's clear, rows and selection, its
   window's bounds, font and colour, a font, the scenario's load for a
-  description and the screen's description), and `exit`, `_exit`,
-  `fast_error_exit` and `_amsg_exit` (the C runtime's runtime errors, such
-  as an allocation that the start-up does not check failing), which end
+  description and the screen's description), and `exit`, `_exit` and
+  `_amsg_exit` (the C runtime's runtime errors, such as an allocation that
+  the per-thread data does not check failing), which end
   the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers, esp among them,
-  which nothing sees once the process ends, as do those of ExitProcess and
-  of TerminateProcess of the current process);
+  which nothing sees once the process ends);
   hand-written code that calls one of those calls its stub. Those that are hand-written (the allocator's, which the heap
   test runs) are copied for their own tests,
   where other copies that call one reach its stub, as hand-written code
@@ -935,19 +894,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   tests, and each hand-written function's tests call it as
   `civ3_tested_<name>`, an entry that `override.h`'s macros add for the
   tester (`CIV3_TESTER`). A copy that ends in a call that does not return
-  (ExitProcess, `_exit`) ends in a jump to itself: the tester's lifter does
+  (`_exit`) ends in a jump to itself: the tester's lifter does
   not know that the call does not return, and would lift on into the
   padding after the copy. The stubs keep one thread's TLS slot, last error and id, and a
-  small heap, which starts again at its start when it is full (so that
-  `_ioinit` can allocate the blocks of 0x800 handles), and what the process
-  starts with: its environment blocks, which `GetEnvironmentStrings` and
-  `GetEnvironmentStringsW` return, its command line, `GetCommandLineA`'s,
-  and its STARTUPINFO, `GetStartupInfoA`'s, with handles from a parent C
-  runtime half the time (the edge states go through numbers of handles up
-  to beyond 0x800, each with no allocation failing or the first, second or
-  third), and its ANSI and OEM code pages, `GetACP`'s and `GetOEMCP`'s
-  (the edge states go through Windows' own, the C runtime's East Asian
-  ones and others of one byte and two). The national language functions'
+  small heap, which starts again at its start when it is full (so that a
+  function can allocate more than it holds). The national language functions'
   stubs work on the strings as Windows' do where the C runtime sees it,
   and fail when the queue's next result is 0: GetCPInfo gives the lead
   bytes of the double-byte code pages, MultiByteToWideChar,
@@ -1002,13 +953,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   are `image:strings`, like `image` with the strings its dwords point to,
   and `onexit`, the C runtime's atexit table. The tests keep the C runtime in the C
   locale, which the game never leaves: the stubs of the other locales'
-  functions, and of the locks they take (for the character functions' tests
-  only), are never called, and a test that called one would fail by the
+  functions are never called, and a test that called one would fail by the
   call log. The stubs (`IMPORT_STUBS`, by name, `TEST_IMPORT_STUBS`, which
   replace some of them for one override's tests, such as `_lock`'s
   `EnterCriticalSection`, which fills the empty entries of the lock table as
   other threads would while `_lock` waits for the lock-table lock, and
-  `GAME_STUBS`; `GetProcAddress` gives no procedure or a callback) and the
+  `GAME_STUBS`) and the
   callbacks that
   arguments and globals point to (`CALLBACKS`: `callback:<name>`,
   `callback-or-null:<name>`, and `object:<name>@<offset>,...` for an object

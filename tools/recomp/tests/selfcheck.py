@@ -412,8 +412,8 @@ def planted_source(path: str, *changes: tuple[str, str, int]) -> str:
         if src.count(old) != count:
             raise RuntimeError(f"civ3/{path} has {src.count(old)} of {old!r}, not {count}")
         src = src.replace(old, new)
-    # The copy is compiled elsewhere: headers beside the file (crt/'s
-    # c_locale.h) by their full path.
+    # The copy is compiled elsewhere: headers beside the file by their full
+    # path.
     here = os.path.dirname(os.path.join(ROOT, "civ3", path))
     return re.sub(r'^#include "([^/"]+)"', lambda m: f'#include "{os.path.join(here, m[1])}"', src, flags=re.M)
 
@@ -422,18 +422,8 @@ def planted_memory(*changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("engine", "memory.cpp"), *changes)
 
 
-def planted_math(*changes: tuple[str, str, int]) -> str:
-    return planted_source(os.path.join("crt", "math.cpp"), *changes)
-
-
 def planted_crt(name: str, *changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("crt", name), *changes)
-
-
-def planted_mbctype(*changes: tuple[str, str, int]) -> str:
-    # Weak, as planted_heap's: setSBUpLow's stub (gen_overrides.STUBS) takes
-    # its name.
-    return "#define CIV3_DEFINE __attribute__((weak))\n" + planted_source(os.path.join("crt", "mbctype.cpp"), *changes)
 
 
 def planted_dcl(*changes: tuple[str, str, int]) -> str:
@@ -472,42 +462,6 @@ PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", planted_crt("string.cpp", (
         "void pad(rc::Cpu& c, uint32_t d, uint32_t n) {\n", "void pad(rc::Cpu& c, uint32_t d, uint32_t n) {\n\tif (n) --n;\n",
         1))),
-    ("strlen", "reads 4 bytes past the terminator", """CIV3_CDECL(strlen) {
-	const uint32_t s = A(0);
-	uint32_t p = s;
-	c.ecx = s;
-	for (; p & 3; ++p)
-		if (!rc::rd8(c.mem, p)) return p - s;
-	for (;; p += 4) {
-		const uint32_t x = rc::rd32(c.mem, p);
-		c.edx = x + 0x7EFEFEFFu;
-		if (!((~x ^ c.edx) & 0x81010100u)) continue;
-		for (uint32_t k = 0; k < 4; ++k)
-			if (!(x >> 8 * k & 0xFF)) {
-				static_cast<const volatile char*>(civ3::ptr(c, 0))[p + k + 4];
-				return p + k - s;
-			}
-	}
-}"""),
-    ("strncmp", "compares the bytes as signed", planted_crt("string.cpp", (
-        "CIV3_CDECL(strncmp) { return sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)), A(2))); }",
-        """CIV3_CDECL(strncmp) {
-	const signed char* a = civ3::ptr<signed char>(c, A(0));
-	const signed char* b = civ3::ptr<signed char>(c, A(1));
-	for (uint32_t k = 0; k < A(2); ++k)
-		if (a[k] != b[k] || !a[k]) return sign(a[k] - b[k]);
-	return 0;
-}""", 1))),
-    ("strcmp", "clobbers esi", """CIV3_CDECL(strcmp) {
-	const int r = std::strcmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)));
-	c.esi = 0;
-	return r < 0 ? 0xFFFFFFFFu : r > 0;
-}"""),
-    ("_alldiv", "pops no arguments", planted_crt("int64.cpp", ("CIV3_STDCALL64(_alldiv, 4)",
-                                                              "CIV3_STDCALL64(_alldiv, 0)", 1))),
-    ("_aulldiv", "drops the dividend's high dword for a divisor of 32 bits", """CIV3_STDCALL64(_aulldiv, 4) {
-	return A64(2) >> 32 ? A64(0) / A64(2) : uint64_t(uint32_t(A64(0)) / uint32_t(A64(2)));
-}"""),
     ("rand", "keeps its state in host memory", """CIV3_HAND_WRITTEN(_getptd);
 CIV3_CDECL(rand) {
 	static uint32_t state = 1;
@@ -515,26 +469,6 @@ CIV3_CDECL(rand) {
 	state = state * 214013u + 2531011u;
 	return state >> 16 & 0x7FFF;
 }"""),
-    ("srand", "returns the seed", """CIV3_HAND_WRITTEN(_getptd);
-CIV3_CDECL(srand) {
-	rc::wr32(c.mem, civ3::call(c, civ3__getptd, {}) + 0x14, A(0));
-	c.ecx = A(0);
-	return A(0);
-}"""),
-    ("tolower", "folds the argument's low byte", planted_crt("ctype.cpp", (
-        "CIV3_CDECL(tolower) { return to_lower(A(0)); }",
-        "CIV3_CDECL(tolower) { return to_lower(A(0) & 0xFF) + (A(0) & ~0xFFu); }", 1))),
-    # _stricmp has the same loop, which returns rather than breaks.
-    ("_strnicmp", "compares the bytes as signed", planted_crt("string.cpp", (
-        "if (x != y) return x < y ? 0xFFFFFFFFu : 1;\n\t\tif (!x) break;",
-        "if (x != y) return static_cast<int8_t>(x) < static_cast<int8_t>(y) ? 0xFFFFFFFFu : 1;\n\t\tif (!x) break;",
-        1))),
-    ("_strnicmp", "folds the letters to upper case", planted_crt("string.cpp", (
-        "k < n; ++k) {\n\t\tconst uint32_t x = civ3::crt::to_lower(a[k]), y = civ3::crt::to_lower(b[k]);",
-        "k < n; ++k) {\n\t\tconst uint32_t x = civ3::crt::to_upper(a[k]), y = civ3::crt::to_upper(b[k]);", 1))),
-    ("isspace", "reads the table's high byte", planted_crt("ctype.cpp", (
-        "return ctype_byte(c, A(0)) & space;",
-        "return rc::rd8(c.mem, rc::rd32(c.mem, civ3::globals::_pctype) + 2 * A(0) + 1) & space;", 1))),
     ("qsort", "compares the pivot with the element, not the element with the pivot", planted_crt("qsort.cpp", (
         "comp, loguy, lo));\n\t\t\t\t\tif (static_cast<int32_t>(left) > 0) break;",
         "comp, lo, loguy));\n\t\t\t\t\tif (static_cast<int32_t>(left) < 0) break;", 1))),
@@ -543,15 +477,6 @@ CIV3_CDECL(srand) {
         "if (higuy - lo - 1 >= hi - loguy) {", 1))),
     ("shortsort", "leaves its argument slot of hi alone", planted_crt(
         "qsort.cpp", ("\trc::wr32(c.mem, c.esp + 8, first);\n", "", 1))),
-    ("_mtinitlocks", "initializes the heap lock before the exit lock", """CIV3_CDECL(_mtinitlocks) {
-	civ3::push(c, c.esi);
-	c.esi = rc::rd32(c.mem, civ3::imports::InitializeCriticalSection);
-	uint32_t r = 0;
-	for (const uint32_t lock : {0x11u, 9u, 0xDu, 1u})
-		r = civ3::call_indirect(c, c.esi, {rc::rd32(c.mem, civ3::globals::_locktable + 4 * lock)});
-	c.esi = civ3::pop(c);
-	return r;
-}"""),
     ("_lock", "does not free the block another thread's lock made unneeded", """CIV3_RECOMPILED(malloc);
 CIV3_RECOMPILED(_amsg_exit);
 CIV3_HAND_WRITTEN(_unlock);
@@ -611,170 +536,6 @@ CIV3_CDECL(_getptd) {
 	c.edi = civ3::pop(c);
 	c.esi = civ3::pop(c);
 	return ptd;
-}"""),
-    ("_mtinit", "keeps a failed TLS index from TlsAlloc out of the global", """CIV3_RECOMPILED(calloc);
-CIV3_HAND_WRITTEN(_mtinitlocks);
-CIV3_HAND_WRITTEN(_initptd);
-CIV3_CDECL(_mtinit) {
-	civ3::push(c, c.esi);
-	civ3::call(c, civ3__mtinitlocks, {});
-	const uint32_t index = civ3::call_import(c, civ3::imports::TlsAlloc, {});
-	uint32_t r = 0;
-	if (index != 0xFFFFFFFFu) {
-		rc::wr32(c.mem, civ3::globals::__tlsindex, index);
-		c.esi = civ3::call(c, civ3_calloc, {1, 0x74});
-		c.ecx = 0x74;
-		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {index, c.esi})) {
-			civ3::call(c, civ3__initptd, {c.esi});
-			c.ecx = c.esi;
-			const uint32_t id = civ3::call_import(c, civ3::imports::GetCurrentThreadId, {});
-			rc::wr32(c.mem, c.esi + 4, 0xFFFFFFFFu);
-			rc::wr32(c.mem, c.esi, id);
-			civ3::push(c, 1);
-			r = civ3::pop(c);
-		}
-	}
-	c.esi = civ3::pop(c);
-	return r;
-}"""),
-    ("_hw_cw", "swaps rounding down and up", """CIV3_CDECL(_hw_cw) {
-	const uint32_t a = A(0);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	uint32_t r = 0;
-	if (a & 0x10) {
-		civ3::push(c, 1);
-		r = civ3::pop(c);
-	}
-	if (a & 4) r |= 8;
-	if (a & 8) r |= 4;
-	if (a & 2) r |= 0x10;
-	if (a & 1) r |= 0x20;
-	if (a & 0x80000) r |= 2;
-	const uint32_t rcs[] = {0, 0x800, 0x400, 0xC00};
-	r |= rcs[a >> 8 & 3];
-	if (!(a & 0x30000)) r |= 0x300;
-	else if ((a & 0x30000) == 0x10000) r |= 0x200;
-	if (a & 0x40000) r |= 0x1000;
-	c.esp += 8;
-	c.ecx = a & 0x30000;
-	c.edx = 0x300;
-	return r;
-}"""),
-    ("_fpmath", "leaves the x87's exception flags", """CIV3_RECOMPILED(_cfltcvt_init);
-CIV3_HAND_WRITTEN(_ms_p5_mp_test_fdiv);
-CIV3_HAND_WRITTEN(_setdefaultprecision);
-CIV3_CDECL(_fpmath) {
-	civ3::call(c, civ3__cfltcvt_init, {});
-	rc::wr32(c.mem, civ3::globals::_adjust_fdiv, civ3::call(c, civ3__ms_p5_mp_test_fdiv, {}));
-	return civ3::call(c, civ3__setdefaultprecision, {});
-}"""),
-    ("__initstdio", "takes OS handle 0 for one", """CIV3_RECOMPILED(calloc);
-CIV3_RECOMPILED(_amsg_exit);
-CIV3_CDECL(__initstdio) {
-	constexpr uint32_t iob = civ3::globals::_iob;
-	c.eax = rc::rd32(c.mem, civ3::globals::_nstream);
-	civ3::push(c, c.esi);
-	civ3::push(c, 20);
-	c.esi = civ3::pop(c);
-	if (!c.eax) {
-		c.eax = 0x200;
-		rc::wr32(c.mem, civ3::globals::_nstream, c.eax);
-	} else if (static_cast<int32_t>(c.eax) < static_cast<int32_t>(c.esi)) {
-		c.eax = c.esi;
-		rc::wr32(c.mem, civ3::globals::_nstream, c.eax);
-	}
-	uint32_t piob = civ3::call(c, civ3_calloc, {c.eax, 4});
-	rc::wr32(c.mem, civ3::globals::__piob, piob);
-	if (!piob) {
-		rc::wr32(c.mem, civ3::globals::_nstream, c.esi);
-		piob = civ3::call(c, civ3_calloc, {c.esi, 4});
-		rc::wr32(c.mem, civ3::globals::__piob, piob);
-		if (!piob) {
-			civ3::call(c, civ3__amsg_exit, {0x1a});
-		}
-	}
-	c.ecx = 0;
-	c.eax = iob;
-	do {
-		c.edx = rc::rd32(c.mem, civ3::globals::__piob);
-		rc::wr32(c.mem, c.ecx + c.edx, c.eax);
-		c.eax += 0x20;
-		c.ecx += 4;
-	} while (static_cast<int32_t>(c.eax) < static_cast<int32_t>(iob + 20 * 0x20));
-	c.ecx = 0;
-	c.edx = iob + 0x10;
-	do {
-		c.esi = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(c.ecx) >> 5));
-		c.eax = rc::rd32(c.mem, c.esi + (c.ecx & 31) * 0x24);
-		if (c.eax == 0xFFFFFFFFu) rc::wr32(c.mem, c.edx, 0xFFFFFFFFu);
-		c.edx += 0x20;
-		++c.ecx;
-	} while (static_cast<int32_t>(c.edx) < static_cast<int32_t>(iob + 0x10 + 3 * 0x20));
-	c.esi = civ3::pop(c);
-	return c.eax;
-}"""),
-    ("_setdefaultprecision", "sets 64-bit precision", """CIV3_HAND_WRITTEN(_controlfp);
-CIV3_CDECL(_setdefaultprecision) {
-	const uint32_t r = civ3::call(c, civ3__controlfp, {0, 0x30000});
-	return r;
-}"""),
-    ("_wincmdln", "keeps the blanks after the program's name", """CIV3_RECOMPILED(__initmbctable);
-CIV3_RECOMPILED(_ismbblead);
-CIV3_CDECL(_wincmdln) {
-	if (!rc::rd32(c.mem, civ3::globals::__mbctype_initialized)) civ3::call(c, civ3___initmbctable, {});
-	civ3::push(c, c.esi);
-	c.esi = rc::rd32(c.mem, civ3::globals::_acmdln);
-	uint8_t ch = rc::rd8(c.mem, c.esi);
-	if (ch == '"') {
-		for (;;) {
-			ch = rc::rd8(c.mem, ++c.esi);
-			if (ch == '"' || ch == 0) break;
-			c.eax = ch;
-			const uint32_t lead = civ3::call(c, civ3__ismbblead, {ch});
-			if (lead) ++c.esi;
-		}
-		if (rc::rd8(c.mem, c.esi) == '"') ++c.esi;
-	} else if (ch > ' ') {
-		do ++c.esi;
-		while (rc::rd8(c.mem, c.esi) > ' ');
-	}
-	const uint32_t p = c.esi;
-	c.esi = civ3::pop(c);
-	return p;
-}"""),
-    ("__inittime", "stores the time's dwords swapped", """CIV3_HAND_WRITTEN(_allmul);
-CIV3_CDECL(__inittime) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	const uint32_t time = c.ebp - 8;
-	c.eax = time;
-	civ3::push(c, c.esi);
-	civ3::call_import(c, civ3::imports::GetSystemTimeAsFileTime, {time});
-	civ3::call(c, civ3__allmul, {rc::rd32(c.mem, time + 4), 0, 0, 1});
-	c.ecx = rc::rd32(c.mem, time);
-	c.eax += c.ecx;
-	rc::wr32(c.mem, civ3::globals::_start_time, c.edx);
-	rc::wr32(c.mem, civ3::globals::_start_time + 4, c.eax);
-	c.esi = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return c.eax;
-}"""),
-    ("_cinit", "runs the constructors before the C initialisers", """CIV3_RECOMPILED(_initterm);
-CIV3_CDECL(_cinit) {
-	c.eax = rc::rd32(c.mem, civ3::globals::_FPinit);
-	if (c.eax) civ3::call_indirect(c, c.eax, {});
-	civ3::push(c, civ3::globals::__xc_z);
-	civ3::push(c, civ3::globals::__xc_a);
-	civ3::call(c, civ3__initterm, {});
-	civ3::push(c, civ3::globals::__xi_z);
-	civ3::push(c, civ3::globals::__xi_a);
-	const uint32_t r = civ3::call(c, civ3__initterm, {});
-	c.esp += 0x10;
-	return r;
 }"""),
     # Game code, whose global the tests give every state (enum:7).
     ("clamp_int", "compares unsigned", planted_source(os.path.join("game", "clamp.cpp"), (
@@ -943,8 +704,6 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         "stdio.cpp", ("origin != seek_cur && origin != seek_end", "origin != seek_cur", 1))),
     ("_onexit", "grows the atexit table by one entry, not 4", planted_crt(
         "onexit.cpp", ("civ3__msize, {first}) + 0x10;", "civ3__msize, {first}) + 4;", 1))),
-    ("_setmbcp", "leaves the last byte of GetCPInfo's lead-byte ranges out", planted_mbctype(
-        ("b <= rd8(c, p + 1); ++b) set_flags(c, b, m1);", "b < rd8(c, p + 1); ++b) set_flags(c, b, m1);", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", planted_crt("osfhandle.cpp", (
         "\treturn civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock});\n",
         "\tciv3::call_import(c, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock});\n\treturn 0;\n",
@@ -957,8 +716,6 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
                         """CIV3_REGISTERS(eh_vector_destructor_iterator) {
 	c.eax = civ3::crt::eh_vector_destructor_iterator(c, A(0), A(1), static_cast<int32_t>(A(2)), A(3));
 }""", 1))),
-    ("_chkstk", "returns with esp four bytes too high", planted_crt(
-        "helpers.cpp", ("\tc.esp = top;\n", "\tc.esp = top + 4;\n", 1))),
     # The DCL's (the dcl test, with the edge cases only).
     ("crc32", "inverts the CRC before", planted_dcl(
         ("uint32_t crc = rd32(c, A(2));", "uint32_t crc = ~rd32(c, A(2));", 1))),
@@ -1235,27 +992,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("pcx_read", "gives the jgl surface the list's palette without a palette mode", planted_surface(
         ("} else if (flags & Surface::from_list) {", "} else {", 1),
         ("!decoded && flags & (Surface::own_palette_mode | Surface::from_list)", "!decoded", 1))),
-    ("memmove", "copies forwards over a destination above its source", planted_crt(
-        "string.cpp", ("CIV3_CDECL(memmove) { return move(c); }", """CIV3_CDECL(memmove) {
-	for (uint32_t k = 0; k < A(2); ++k) wr8(c, A(0) + k, rd8(c, A(1) + k));
-	return A(0);
-}""", 1))),
-    ("strncat", "writes no terminator when the count runs out", planted_crt(
-        "string.cpp", ("if (!--n) {\n\t\t\twr8(c, d, 0);\n", "if (!--n) {\n", 1),
-        ("\t}\n\twr8(c, d, 0);\n\treturn dst;\n}", "\t}\n\treturn dst;\n}", 1))),
-    ("atol", "saturates on overflow", planted_crt(
-        "convert.cpp", ("total = total * 10 + ch - '0';",
-                        "total = total > 214748364 ? 0x7FFFFFFF : total * 10 + ch - '0';", 1))),
-    ("_cfltcvt_init", "leaves _cropzeros out of the table", planted_crt(
-        "cvt.cpp", ("\twr32(c, tab + 4, civ3::entries::_cropzeros);\n", "", 1))),
     ("_output", "keeps the 0 flag of an integer with a precision", planted_crt(
         "output.cpp", ("flags &= ~fl_leadzero;", "", 1))),
-    ("__strgtold12", "keeps 26 digits", planted_crt("ld12.cpp", ("manlen < 25", "manlen < 26", 2))),
-    ("_RoundMan", "rounds a tie up", planted_crt("ld12.cpp", (
-        "&& !civ3::call(c, civ3__ZeroTail, {man, nbit + 1}))",
-        "&& (civ3::call(c, civ3__ZeroTail, {man, nbit + 1}), true))", 1))),
-    ("_input", "reads %d's first character without skipping white space", planted_crt(
-        "input.cpp", ("comchr == 'c' || comchr == '{' ?", "comchr == 'c' || comchr == '{' || comchr == 'd' ?", 1))),
 ]
 
 # Changes that the overrides suite must pass, as they change only what

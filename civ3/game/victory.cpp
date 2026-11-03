@@ -64,7 +64,6 @@ CIV3_RECOMPILED(popup_14cc_destruct);
 CIV3_RECOMPILED(name_list_clear);
 CIV3_RECOMPILED(popup_13a8_destruct);
 CIV3_HAND_WRITTEN(rand);
-CIV3_HAND_WRITTEN(strrchr);
 CIV3_RECOMPILED(close_popups);
 CIV3_RECOMPILED(timer_stop);
 CIV3_RECOMPILED(sound_play);
@@ -519,13 +518,14 @@ void add_campaign_win(Cpu& c, uint32_t depth, const Game& game) {
 	const int32_t campaign = Field<int32_t>(c.mem, globals::game_setup_unknown_1b94);
 	if (!campaign) return;
 	const uint32_t name = c.esp - campaign_name_at;
-	uint32_t from = civ3::call_at(c, depth, civ3_strrchr, {globals::scenario_file, '\\'}) + 1;
+	// The scenario's path always has a backslash: the folder it is in.
+	uint32_t from = civ3::addr(c, std::strrchr(civ3::ptr(c, globals::scenario_file), '\\')) + 1;
 	for (uint32_t to = name;; ++from, ++to) {
 		const uint8_t b = rc::rd8(c.mem, from);
 		rc::wr8(c.mem, to, b);
 		if (!b) break;
 	}
-	if (const uint32_t dot = civ3::call_at(c, depth, civ3_strrchr, {name, '.'})) rc::wr8(c.mem, dot, 0);
+	if (char* dot = std::strrchr(civ3::ptr(c, name), '.')) *dot = 0;
 	int32_t score;
 	if (game.flags() & point_games) {
 		score = of_player<int32_t>(c, globals::players_victory_points, screen);

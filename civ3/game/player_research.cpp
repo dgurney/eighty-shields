@@ -11,6 +11,7 @@
 #include <bit>
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/biq/game_rules.h"
@@ -55,7 +56,6 @@ CIV3_RECOMPILED(popup_picture_set);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(advisors_open);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(_itoa);
 
 namespace {
 
@@ -455,7 +455,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 				if (turns == never) {
 					append(c, globals::str_dash_dash);
 				} else {
-					call_at(c, depth, civ3__itoa, {u32(turns), frame - turns_text_at, 10});
+					civ3::crt::write_decimal(c, frame - turns_text_at, turns);
 					append(c, frame - turns_text_at);
 				}
 				append(c, globals::str_space);

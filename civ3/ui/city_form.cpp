@@ -1,6 +1,7 @@
 // The city screen (civ3/include/civ3/ui/city_form.h, docs/re/interface.md,
 // "The city screen").
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/labels.h"
@@ -38,7 +39,6 @@ CIV3_RECOMPILED(city_tourism);
 CIV3_RECOMPILED(culture_building_points);
 CIV3_RECOMPILED(player_improvement_cost);
 CIV3_RECOMPILED(player_unit_cost);
-CIV3_HAND_WRITTEN(_itoa);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_RECOMPILED(game_has_debug_bit);
@@ -52,8 +52,6 @@ CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(city_draw_citizens);
 CIV3_RECOMPILED(tutorial_step);
 CIV3_RECOMPILED(close_popups);
-CIV3_HAND_WRITTEN(toupper);
-CIV3_HAND_WRITTEN(tolower);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_RECOMPILED(tooltip_hide);
@@ -370,7 +368,7 @@ void city_form_print_production(rc::Cpu& c, CityForm self, gaddr<char> out, uint
 	append(rc::rd32(c.mem, self.addr + CityForm::turns_text_at));
 	append(globals::str_space);
 	const auto turns = [&] { return direct_at<cities::turns_to_build>(c, depth, City(c, self.city()), type, id, true); };
-	call_at(c, depth, civ3__itoa, {u32(turns()), digits, 10});
+	civ3::crt::write_decimal(c, digits, turns());
 	append(digits);
 	append(globals::str_space);
 	append(rc::rd32(c.mem, self.addr + (turns() == 1 ? CityForm::turn_text_at : CityForm::turns_after_text_at)));
@@ -446,12 +444,13 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 	call_virtual(c, self.addr, CityForm::modal_slot, {0, 0, 0});
 }
 
-uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t character, uint32_t key) {
+// The original folds the character's case, or the key's for a letter, and
+// then reads neither: the keys are told apart by `key` alone.
+uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 	call(c, civ3_tooltip_hide);
 	const bool shift = (key >> 16) & 1, ctrl = (key >> 17) & 1;
 	key &= 0xfffcffffu;
 	const auto k = static_cast<int32_t>(key);
-	call(c, shift ? civ3_toupper : civ3_tolower, {k >= 'A' && k <= 'Z' ? key : character});
 	const auto city = [&] { return City(c, self.city()); };
 	const auto multiplayer = [&] { return static_cast<uint8_t>(call(c, civ3_is_multiplayer)) != 0; };
 	const auto redraw = [&] { call_virtual(c, self.addr, CityForm::redraw_slot); };
@@ -1138,7 +1137,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	};
 	const auto append = [&](uint32_t text) { copy_str(c, temp + u32(std::strlen(ptr(c, temp))), text); };
 	const auto append_number = [&](int32_t v) {
-		call_at(c, depth, civ3__itoa, {u32(v), digits, 10});
+		civ3::crt::write_decimal(c, digits, v);
 		append(digits);
 	};
 	const auto label = [&](uint32_t offset) {

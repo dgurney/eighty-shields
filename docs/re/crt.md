@@ -11,14 +11,53 @@ and the runtime errors), the code pages, the wrappers of Windows' national
 language support and the environment, the heap, and the formatted output
 and input.
 
-Only the functions that the golden master's sessions run are hand-written,
-in `civ3/crt/` (`civ3/overrides.toml` lists them): the rest stay
-recompiled, whatever they do, until a hand-written caller needs them. What
-is said here of those is the reference for that rewrite. A rewrite of the
-callers will mostly use the host's C library, with the original's quirks
-only where game state or files depend on them (`qsort`'s order, `rand`,
-the heap's addresses while the golden master hashes guest memory, the
-formatting of numbers).
+Only the functions with a practical reason are hand-written, in
+`civ3/crt/` (`civ3/overrides.toml` lists them, and "What is hand-written,
+and why" below gives each one's reason): the rest stay recompiled, which
+is exact by construction, whatever they do and however often the game runs
+them. What is said here of those is the reference for when a caller needs
+one. A rewrite of the callers will mostly use the host's C library, with
+the original's quirks only where game state or files depend on them
+(`qsort`'s order, `rand`, the heap's addresses while the golden master
+hashes guest memory, the formatting of numbers).
+
+## What is hand-written, and why
+
+A runtime function is hand-written only if the platform needs it or a
+hand-written caller does, directly or through other runtime functions that
+are hand-written for that reason. A hand-written caller that can use the
+host's C library, with nothing in game state or files depending on the
+original's quirks, does (`docs/ARCHITECTURE.md`, "Native functions"):
+case folding, case-blind comparison, `_itoa` and `atoi` in
+`civ3/include/civ3/crt/strings.h`, and `strrchr`, `memmove` and `strncpy`
+of strings that don't overlap from the host. 87 functions are
+hand-written:
+
+| Functions | Reason |
+|---|---|
+| `fopen`, `fclose`, `fread`, `fwrite`, `fseek`, `ftell`, `fflush`, `rewind`, `fgets`, `remove`, `rename`, `_access`, `_chmod`, `_mkdir`, `_findfirst`, `_findnext`, `_findclose` (`stdio.cpp`, `fileops.cpp`) | the platform: the game's files go through the platform's (`platform/file.h`), and hand-written game code calls them (`native`) |
+| `_sopen`, `_close_lk`, `_lseek_lk`, `_read_lk`, `_write_lk`, `_chsize_lk`, `_commit` (`lowio.cpp`) | the platform: the low-level I/O on the platform's files ("The handles on the platform") |
+| `__timet_from_ft` (`fileops.cpp`) | the directory search's conversion of the platform's times, which `_findfirst` and `_findnext` call |
+| `_fsopen`, `_fclose_lk`, `_fread_lk`, `_fwrite_lk`, `_fseek_lk`, `_ftell_lk`, `_fflush_lk`, `_openfile`, `_getbuf`, `_freebuf`, `_flush`, `_filbuf`, `_flsbuf`, `_close`, `_lseek`, `_read`, `_write`, `_getstream`, `_lock_file`, `_unlock_file`, `_lock_file2`, `_alloc_osfhnd`, `_set_osfhnd`, `_free_osfhnd`, `_get_osfhandle`, `_lock_fhandle`, `_unlock_fhandle`, `_errno`, `__doserrno`, `_dosmaperr` (`stdio.cpp`, `stdbuf.cpp`, `lowio.cpp`, `osfhandle.cpp`) | what the stream functions above call down to the platform's handles |
+| `operator new`, `operator delete`, `malloc`, `free`, `realloc` (`heap.cpp`) | hand-written code allocates with them (`native`); the heap's bookkeeping stays in guest memory, so that blocks land where the original's do ("The heap") |
+| `calloc`, `_msize`, `_nh_malloc`, `_heap_alloc` (`heap.cpp`) | the heap above calls them, and so do `_getptd` and `_onexit` |
+| `_heap_init` (`heap.cpp`) | it makes the process heap, the only one the hand-written heap implements, and traps if the runtime ever chose another |
+| `rand` (`rand.cpp`) | hand-written game code draws from it, and the draws decide the game (`docs/re/rand.md`) |
+| `_getptd`, `_initptd` (`mt.cpp`) | `rand`'s state and errno are in the thread's data block |
+| `_lock`, `_unlock` (`mt.cpp`) | the stream functions and atexit take the runtime's locks |
+| `qsort`, `shortsort`, `swap` (`qsort.cpp`) | the civilopedia sorts with it, and the order of equal elements is the original's ("qsort") |
+| `sprintf`, `_output`, `write_char`, `write_multi_char`, `write_string`, `get_int_arg` (`output.cpp`) | hand-written game code formats with it, mostly with the formats of the game's text files, as the original formats them ("Formatted output and input") |
+| `strncpy` (`string.cpp`) | the scenario loader's copy of its name can overlap its source, so the original's order of reads and writes decides the bytes |
+| `atexit`, `_onexit`, `_lockexit`, `_unlockexit` (`onexit.cpp`) | the scenario list registers its destructor, in the atexit table that the recompiled `exit` runs |
+| `_ftol` (`fp.cpp`) | every float-to-integer cast in hand-written code (`native`) |
+| `eh_vector_constructor_iterator`, `eh_vector_destructor_iterator` (`helpers.cpp`) | hand-written code constructs and destroys arrays of objects with them (`native`) |
+
+The startup (the entry, its initialisers, the command line, the
+environment, the code pages and the floating-point set-up), the other
+string, character and number functions, the 64-bit helpers, `_chkstk`,
+`srand`, scanf and the conversions between text and doubles are recompiled
+(#286): their only callers are recompiled code, or hand-written callers
+that use the host's functions instead.
 
 ## Addresses
 
@@ -74,9 +113,10 @@ in `_stricmp` and `_strnicmp` too, which only compares `[eax+8]`), no data
 holds their addresses, and `setlocale` is not linked (`_setmbcp` is, but it
 sets up only the multibyte tables, below). The
 image has the handles 0, `__mb_cur_max` 1 and `_pctype` pointing into the
-C locale's table, so the game always runs the C locale's path. The
-hand-written functions implement only that path; the tester keeps the
-same values in its states (`globals = { __lc_handle = "image" }`).
+C locale's table, so the game always runs the C locale's path. The host
+code that hand-written callers use in their place
+(`civ3/include/civ3/crt/strings.h`) implements only that path; the tester
+keeps the same values in its states (`globals = { __lc_handle = "image" }`).
 
 The table (`_ctype`, 257 words, EOF's first) has the bits `_UPPER` 1,
 `_LOWER` 2, `_DIGIT` 4, `_SPACE` 8, `_PUNCT` 0x10, `_CONTROL` 0x20,
@@ -135,9 +175,9 @@ a hand-written function writes the same values:
 What these functions leave below their return address and in ecx and edx,
 on the C locale's path, which later code can read (`docs/ARCHITECTURE.md`,
 "What a hand-written function keeps"). Pushes are listed from the return
-address down. The hand-written string, character and sort functions keep
-none of it: later code reads nothing of theirs that matters
-(`tools/recomp/data/kept.json`).
+address down. Later code reads nothing of theirs that matters
+(`tools/recomp/data/kept.json`), so the hand-written `strncpy` and sort
+functions keep none of it, and host code can stand for the others.
 
 - `toupper` and `tolower` push ebx; `_toupper_lk` ebp, ecx (a local) and
   ebx; `_tolower_lk` ebp, ecx, ebx, esi and edi. None changes ecx or edx.
@@ -183,8 +223,8 @@ none of it: later code reads nothing of theirs that matters
   high one is 0, else the high one times the first estimate of the
   quotient. `_allshl` and `_aullshr` leave cl & 31 in cl for counts from
   32 to 63. Later code reads none of this of the 64-bit helpers, only
-  their results (`tools/recomp/data/kept.json`), so the hand-written ones
-  leave nothing else.
+  their results (`tools/recomp/data/kept.json`), so `_output`'s digits
+  are the host's division.
 - `swap` pushes esi, and ebx when it swaps; it leaves its pointers past the
   elements in eax and ecx (the elements themselves if `a == b`) and the
   width less one in edx, with the first element's last byte in dl.
@@ -238,9 +278,10 @@ depends on this exact sequence of comparisons and swaps.
 
 ## Copies, searches and the other conversions
 
-The hand-written file and FLC functions call `memcpy`, `strcpy`,
-`strcat`, `_itoa` and `atol`, which keep none of their frames, as the
-others of issue #32 do (`tools/recomp/data/kept.json`).
+The hand-written file and FLC functions use the host's copies and
+conversions instead of `memcpy`, `strcpy`, `strcat`, `_itoa` and `atol`,
+which stay recompiled; later code reads nothing of those calls' frames
+(`tools/recomp/data/kept.json`).
 
 - `memcpy` and `memmove` are the same code (MSVC 6's `memcpy.asm`, built
   twice). Issue #32's table has their addresses the other way round:
@@ -1119,11 +1160,9 @@ Positive counts go through `strncnt` (the bytes before the terminator, at
 most n), whose result is written back into the count's argument slot; the
 code page's slot gets `__lc_codepage` where it was 0. Each `_alloca` is in
 a `__try` whose `__except` makes the buffer null; it runs only on a stack
-overflow, which guest exceptions cannot report, so the hand-written
-functions leave it out (`docs/ARCHITECTURE.md`, "Hand-written functions"),
-with the exception registration and the try levels, of which later code
-reads nothing. The buffers are where the originals have them, and the
-calls below them.
+overflow, which guest exceptions cannot report, so a rewrite can leave it
+out (`docs/ARCHITECTURE.md`, "Hand-written functions"), with the exception
+registration and the try levels, of which later code reads nothing.
 
 ### The environment setters
 
@@ -1398,29 +1437,19 @@ null one. Both take the locale's read lock around their `_lk` function:
 
 ### Frames and registers
 
-The printf and scanf functions (`output.cpp`, `input.cpp`) keep none of
-the originals' frames (`kept.json`) but what their callees read or write
-through pointers, which stays at its place in the frame: `_output`'s 512-byte buffer, the
-double, the wide character's bytes, the prefix and the count of characters
-written, `_input`'s text of a floating-point field, the scan set, the
-multibyte character, its wide one and the count of characters read, and the
-string functions' FILE. A conversion with no text of its own writes the
-last one's again, which before the first is what the frame held there, as
-`_input`'s last character is before it reads one; and the engines read the
-stream and the format's place from their argument slots where the originals
-do, as callees can write there.
-
-The conversions of `cvt.cpp` (`_fltin2` and `atof`) keep none of their
-frames (`tools/recomp/data/kept.json`) but the locals their callees fill,
-which are where the originals have them. The double `_fltin2` stores passes through the x87
-model (`fld`, `fstp`), as in the original. Of the recompiled conversions,
-`_fptostr` keeps its counter in an argument slot and `_fassign` a float. Later code reads
-nothing of the 12-byte arithmetic's frames (`ld12.cpp`,
-`tools/recomp/data/kept.json`). Its functions
-write the argument slots the originals use as variables, which their
-callers see: `___mtold12` its counter in the slot of its result,
-`___ld12mul` the exponent sum and a counter, `_RoundMan` a pointer,
-`_ld12cvt` the sign, `__strgtold12` the place to go back to (and the
-recompiled `$I10_OUTPUT` its digit count and pointer and a copy of the
-number, `__dtold` the sign). They keep the numbers whose addresses they pass on at their
-places in the frames.
+The hand-written printf functions (`output.cpp`) keep none of the
+originals' frames (`kept.json`) but what their callees read or write
+through pointers, which stays at its place in the frame: `_output`'s
+512-byte buffer, the double, the wide character's bytes, the prefix and the
+count of characters written, and `sprintf`'s FILE. A conversion with no
+text of its own writes the last one's again, which before the first is what
+the frame held there; and the engine reads the stream and the format's
+place from its argument slots where the original does, as callees can
+write there. Of the recompiled conversions, `_fptostr` keeps its counter in
+an argument slot and `_fassign` a float; the scanf functions, the
+conversions of text to doubles and the 12-byte arithmetic are recompiled
+(the originals write the argument slots they use as variables: `___mtold12`
+its counter in the slot of its result, `___ld12mul` the exponent sum and a
+counter, `_RoundMan` a pointer, `_ld12cvt` the sign, `__strgtold12` the
+place to go back to, `$I10_OUTPUT` its digit count and pointer and a copy
+of the number, `__dtold` the sign).

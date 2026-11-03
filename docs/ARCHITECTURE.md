@@ -259,21 +259,15 @@ reason). It is defined with a macro from
 `civ3/include/civ3/override.h`, in the manner of `HLE_API`:
 
 ```cpp
-CIV3_CDECL(strcmp) { return sign(std::strcmp(civ3::ptr(c, A(0)), ...)); } // result in eax, caller pops
-CIV3_STDCALL(eh_vector_destructor_iterator, 4) { ... }                  // pops 4 dwords, result in eax
-CIV3_STDCALL64(_alldiv, 4) { ... A64(0) ... A64(2) ...; }              // pops 4 dwords, result in edx:eax
-CIV3_REGISTERS(_ftol) { ... c.eax, c.edx ...; }                         // registers in and out
-CIV3_ESP(_chkstk) { ... c.esp = ...; }                                  // esp too: the body returns
+CIV3_CDECL(rand) { ... return state >> 16 & 0x7FFF; }                  // result in eax, caller pops
+CIV3_STDCALL(name, 4) { ... }                                           // pops 4 dwords, result in eax
+CIV3_REGISTERS(name) { ... c.eax, c.edx ...; }                          // registers in and out
 CIV3_THISCALL(biq_building_read, 1) { ... c.ecx ... A(0) ...; }        // this in ecx, pops 1 dword
-CIV3_CDECL_X87(atof) { ... rc::fpush(c, ...) ...; }                      // result left on the x87 stack
 CIV3_ADAPTER(map_tile, civ3::map::tile);                                 // a native function's adapter
 ```
 
 The body sees `c` at the call, with the return address at esp; the
-wrapper sets the result and pops what the original's `ret` pops. A result
-in ST(0) is pushed onto the x87 model's stack, rounded by the body as the
-original's arithmetic rounds it, under the guest's precision control
-(`rc::fprec`, or the model's own operations such as `rc::farith`). A
+wrapper sets the result and pops what the original's `ret` pops. A
 function with a C++ signature instead (`native`, "Native functions" below)
 gets its wrapper from `CIV3_ADAPTER`.
 Hand-written code reads guest memory through `c.mem` (`civ3::ptr`,
@@ -414,49 +408,33 @@ layout has to keep of the original's is in `docs/re/heap.md`, "What the game
 reads". The `overrides` suite compares guest state under Unicorn, which
 holds until whole subsystems are native.
 
-The first overrides are the statically linked C runtime's string functions
-and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library but
-for those that follow the originals' loops (below). They return what MSVC 6's
-return: comparisons give -1, 0 or 1, comparing bytes as unsigned, `strncpy` pads
-with NULs and copies forwards a dword at a time as the original does, so that a
-destination that overlaps its source gets the original's bytes, and the 64-bit
-helpers give 0 for shift counts from 64 on, divide the magnitudes (INT64_MIN / -1
-is INT64_MIN, as in the original) and trap on a zero divisor. The originals read a
-dword at a time past a terminator but never across a page, and so does the host's
-C library. They leave in edx only what later code reads
-(`tools/recomp/data/kept.json`): the 64-bit helpers' results in edx:eax.
+The statically linked C runtime (`civ3/crt/`) is hand-written only where
+there is a practical reason (`docs/re/crt.md`, "What is hand-written, and
+why"): the platform's files, the heap, and the functions that hand-written
+code calls whose results the game depends on as the original gives them
+(`rand`'s draws, `qsort`'s order of equal elements, `sprintf` with the
+game's formats, `strncpy` over a copy that can overlap, the atexit table),
+with the runtime functions that those call. The rest, the startup among it,
+is recompiled: `src/main.cpp` starts the entry's address, and the recompiled
+entry reaches the hand-written functions it calls (`_heap_init`, the
+allocator) through the dispatch table. Hand-written callers of the other
+string, character and number functions use host code that gives the
+originals' results (below, and `civ3/include/civ3/crt/strings.h`).
 
-The C runtime's `rand` and `srand` call `_getptd`. Their state is in the
-calling thread's data block, which `_getptd` returns (and allocates on the
-thread's first call), so it stays in guest memory where the original
-keeps it (`docs/re/rand.md`). `_getptd`, `_initptd` and the locks
-(`_lock`, `_unlock`, `_mtinitlocks`, and `_mtinit`, which makes the
-startup thread's block) are in `civ3/crt/mt.cpp`. They are `readable`
-(below). The floating-point initialisation (`civ3/crt/fp.cpp`)
-writes the x87 control word through the model (`rc::fldcw`), as the
-recompiled `fldcw` does, and runs the Pentium FDIV check with the model's
-x87 operations, so the x87 registers and status word are the recompiled
-code's. The command line and environment (`_setargv`,
-`_setenvp`, `_wincmdln`, `__crtGetEnvironmentStringsA`,
-`civ3/crt/cmdline.cpp`) allocate their copies in the guest heap in the
-original's order.
+`strncpy` pads with NULs and copies forwards a dword at a time as the
+original does, so that a destination that overlaps its source gets the
+original's bytes. The originals read a dword at a time past a terminator
+but never across a page, and so does the host's C library.
 
-The rest of the startup is in `civ3/crt/startup.cpp`, the entry
-(`WinMainCRTStartup`) among it: `src/main.cpp` starts the entry's address
-as before, which with overrides reaches the hand-written entry and with
-`-DCIV3_OVERRIDES=OFF` the recompiled one. It takes the original's steps in
-the original's order and calls WinMain, then `exit`, which ends the
-process. Its `__try` around WinMain is gone with its `__except` (above), but
-its frame keeps the original's exception registration, linked into
-`fs:[0]`: the frames that later `__try` blocks register below it (the CPU
-probes') save that link.
-Of their frames, the startup's functions keep only that and the locals
-whose addresses they pass (the STARTUPINFO, `_setargv`'s counts), and the
-entry calls WinMain below the STARTUPINFO (`readable`, below).
+The C runtime's `rand` calls `_getptd`. Its state is in the calling
+thread's data block, which `_getptd` returns (and allocates on the thread's
+first call), so it stays in guest memory where the original keeps it
+(`docs/re/rand.md`). `_getptd`, `_initptd` and the locks (`_lock` and
+`_unlock`, which the stdio functions and atexit take) are in
+`civ3/crt/mt.cpp`. They are `readable` (below).
 
-The C runtime's character, conversion and sorting functions (`ctype.cpp`,
-`convert.cpp`, `qsort.cpp` and more of `string.cpp` in `civ3/crt/`) show
-what else a caller can see (`docs/re/crt.md`):
+`qsort` and its helpers (`civ3/crt/qsort.cpp`) show what else a caller can
+see (`docs/re/crt.md`):
 
 - Some originals use their own argument slots as variables (`qsort` its
   stack pointers, `shortsort` its first pointer). For a cdecl function those slots are in
@@ -464,29 +442,8 @@ what else a caller can see (`docs/re/crt.md`):
   function writes the same values there.
 - A function that returns nothing still leaves something in eax, which the
   tester compares: `qsort` and its helpers return what the originals leave.
-- The C runtime runs in the C locale only, as nothing in the game changes
-  the locale, so the hand-written functions have only that path. They read
-  the ctype table in guest memory through its pointer
-  (`civ3::globals::_pctype`), not the host's `<cctype>`
-  (`civ3/crt/c_locale.h`).
 - `qsort` calls the game's comparator with `civ3::call_indirect` in the
-  original's order, which decides the order of equal elements. `_itoa`
-  calls the recompiled `xtoa` by name.
-
-The C runtime's other number functions (`_itoa`, `atol` and `atoi`,
-`docs/re/crt.md`) and its other string and memory functions (`memcpy`,
-`memmove`, `strcpy`, `strcat`, `strncat`, `strchr`, `strstr` and `_stricmp`)
-keep only what later code reads too. Those that copy as they read
-(`strcpy`, `strcat` and `strncat`) follow the originals' loops; `memcpy` and
-`memmove`, which are the same code and copy backwards over an overlapping
-destination above its source, copy with the host's `memmove` (never the
-host's `memcpy`, whose overlapping copies are undefined). `strcpy` jumps into `strcat`'s copy, and `strstr` into
-`strchr` for a needle of one character, so each pair is hand-written
-together (the recompiler's check allows code shared with a hand-written
-function, above). The tester's copies
-of `memcpy` and `memmove` hold their switch tables, which some of their jumps
-index back from the table's end or past an entry they never take, with the
-targets the game's metadata gives (`tools/recomp/tests/README.md`).
+  original's order, which decides the order of equal elements.
 
 The first game code is the integer clamp (`civ3/game/`) and the network
 layer's predicates (`civ3/net/`): whether a multiplayer game is on, and
@@ -842,54 +799,31 @@ run the surface's methods and the reader's failures
 (`tools/recomp/tests/README.md`).
 
 The helpers that the compiler calls on its own (`civ3/crt/helpers.cpp`,
-`docs/re/crt.md`, "Compiler helpers") are the iterators that construct and
-destroy arrays of objects and the stack probe `_chkstk`. The
-iterators are stdcall functions (`CIV3_STDCALL`) that call each element's
-constructor or destructor, the destructors from the last element to the
-first. They leave out their `__try` and its `__finally`, which destroys
-what was built only when a constructor throws, which guest exceptions
-never do. `_chkstk` returns with esp lowered by the
-size it is asked for, its return address moved to the new top, so its body
-sets esp itself (`CIV3_ESP`, whose wrapper pops nothing); it reads the
-pages it touches as the original does, and its callers' stack depths are
-followed by its first bytes in the image (`tools/recomp/stack.py`), which
-the override does not change. The tester gives the iterators arrays of 0 to 40
+`docs/re/crt.md`, "Compiler helpers") that hand-written code calls are the
+iterators that construct and destroy arrays of objects: stdcall functions
+that call each element's constructor or destructor, the destructors from
+the last element to the first. They leave out their `__try` and its
+`__finally`, which destroys what was built only when a constructor throws,
+which guest exceptions never do. The tester gives them arrays of 0 to 40
 elements, also of sizes that are not multiples of 4, with constructors and
-destructors that log ecx at each call, and `_chkstk` sizes around a page
-and as large as its stack holds or larger.
+destructors that log ecx at each call. The stack probe `_chkstk` stays
+recompiled.
 
-The C runtime's start and end tables (`civ3/crt/onexit.cpp`,
-`docs/re/crt.md`, "The end"): `_initterm`, which runs the C initialisers and
-the 244 C++ static constructors at startup, and the atexit table, which
-those constructors fill with their destructors. The table stays in the
-guest heap, grown with `realloc` and `_msize` as the original grows it, so
-later blocks land where they do in the original; the functions in the
-initialisers' tables are guest code, called through `civ3::call_indirect`.
-They are `readable`. `exit` and the
-runtime errors stay recompiled: the process ends in the imported
-`ExitProcess`, which the HLE never returns from (`rc::process_exit` ends
-the host process without unwinding the host's stack), so the hand-written
-code that calls them traps after the call, as after any call that cannot
-return. The tester's
-`overrides` suite keeps stubbing `exit`, `_exit`, `fast_error_exit` and
-`_amsg_exit` for their callers' tests: it builds `civ3/` with weak
-definitions, so that the stubs take their names, and each hand-written
-function's own tests call it as `civ3_tested_<name>`, an entry that the
-tester's build of `override.h`'s macros adds (`CIV3_TESTER`).
-
-The C runtime's code page tables (`civ3/crt/mbctype.cpp`) and its wrappers of
-Windows' national language support (`civ3/crt/nls.cpp`, `docs/re/crt.md`,
-"Code pages, national language support and the environment") run at startup: `_setmbcp` sets up `_mbctype` for the code
-page GetACP reports, and asks `__crtGetStringTypeA` and `__crtLCMapStringA`
-for each byte's case. The wrappers allocate their buffers with `_alloca` in
-a `__try` whose `__except` only a stack overflow enters; the hand-written
-functions leave the `__try` out (above), and with it the exception
-registration, of which later code reads nothing. `getSystemCP` tail-jumps to GetACP: it
-calls the import with esp at its own return address, so that the import
-returns as if called by `getSystemCP`'s caller. Their tests run over stubs of the code page and national
-language functions that convert and copy the strings, classify them and
-compare them without ASCII case, give code pages of one byte and of two
-(GetCPInfo's lead bytes), and fail now and then.
+The C runtime's atexit table (`civ3/crt/onexit.cpp`, `docs/re/crt.md`, "The
+end"), which the 244 C++ static constructors fill with their destructors at
+startup, and which hand-written game code adds to (the scenario list's
+destructor). The table stays in the guest heap, grown with `realloc` and
+`_msize` as the original grows it, so later blocks land where they do in
+the original. The functions are `readable`. `exit` and the runtime errors
+stay recompiled: the process ends in the imported `ExitProcess`, which the
+HLE never returns from (`rc::process_exit` ends the host process without
+unwinding the host's stack), so the hand-written code that calls them traps
+after the call, as after any call that cannot return. The tester's
+`overrides` suite keeps stubbing `exit`, `_exit` and `_amsg_exit` for their
+callers' tests: it builds `civ3/` with weak definitions, so that the stubs
+take their names, and each hand-written function's own tests call it as
+`civ3_tested_<name>`, an entry that the tester's build of `override.h`'s
+macros adds (`CIV3_TESTER`).
 
 The serialisation base class, DataIO (`civ3/engine/dataio.cpp`,
 `docs/re/saves.md`, "Records"), writes and reads every record of a saved
@@ -922,24 +856,20 @@ heap test (`test = "heap"`): random and made-up sequences of calls over a
 heap of its own, with stubs of the heap's imports, compared after every
 call (`tools/recomp/tests/README.md`).
 
-The C runtime's formatted output and input (`civ3/crt/output.cpp`,
-`input.cpp`, `cvt.cpp` and `ld12.cpp`, `docs/re/crt.md`, "Formatted output
-and input"): `sprintf` and `sscanf`, their engines `_output` and `_input`,
-the conversion of text to doubles, and the 12-byte arithmetic it is made
-of. MSVC 6 formats
-differently from the hosts' C libraries (three-digit exponents, 17
-significant digits and zeros after them, `1.#INF` and `-1.#IND`, `%p` as
-eight upper-case digits, `_vsnprintf`'s -1 without a terminator), so
-nothing here calls the host's printf, strtod or `std::to_chars`: the
-numbers read come from `__strgtold12` with its tables of powers of ten, as
-in the original, and the conversions of doubles to text stay recompiled. The
-arguments are the guest's va_list, which the engines walk in guest memory.
-The floating-point conversions are reached only through `_cfltcvt_tab`,
-which `_cfltcvt_init` fills, and are called through it with
-`civ3::call_indirect`. Their tests make formats of MSVC 6's syntax with
-arguments to match, and scanf's input, beginning with the formats the game
-passes, and give `_cfltcvt_tab` the copies of the conversions
-(`tools/recomp/tests/README.md`).
+The C runtime's formatted output (`civ3/crt/output.cpp`, `docs/re/crt.md`,
+"Formatted output and input"): `sprintf` and its engine `_output`, which
+hand-written game code formats with, mostly with the formats of the game's
+text files. MSVC 6 formats differently from the hosts' C libraries
+(three-digit exponents, 17 significant digits and zeros after them, `1.#INF`
+and `-1.#IND`, `%p` as eight upper-case digits), so nothing here calls the
+host's printf: the conversions of doubles to text stay recompiled, reached
+only through `_cfltcvt_tab`, which the startup's `_cfltcvt_init` fills, and
+called through it with `civ3::call_indirect`. The arguments are the guest's
+va_list, which the engine walks in guest memory. The tests make formats of
+MSVC 6's syntax with arguments to match, beginning with the formats the
+game passes, and give `_cfltcvt_tab` the copies of the conversions
+(`tools/recomp/tests/README.md`). The rest of the printf family, and scanf
+with the conversion of text to doubles, stay recompiled.
 
 `write_multi_char` shares its code with an entry that the function
 discovery took from a code-pointer scan: two units of the UTF-16 text
@@ -1219,17 +1149,21 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
 The self-check's planted bugs in native functions are native functions with adapters
 too, so it checks the adapters' conversions.
 
-Hand-written callers of the C runtime's string, memory and character functions call
-the host's C library instead (#102): such as `std::memset`, `std::strchr` and
-`strcasecmp`, and the typed views' `Text::set` (the original's `strncpy(field, s, N -
-1); field[N - 1] = 0`) and `Text::strncpy`. For the arguments these callers pass (the
-C locale, strings that don't overlap, comparisons only tested for zero, `_itoa` in
-decimal) they do what the runtime's do; what the original's calls leave on the stack
-only don't-care reads read. Those runtime functions are `readable` again, with their
-guest ABI, for recompiled callers. The heap, the streams (which go through the HLE's
-file system and the runtime's `FILE` in guest memory), `_ftol` (the x87 stack, and
-its edx, which callers read), the array iterators (which call guest constructors)
-and `sprintf` stay the original's, called with `civ3::direct`.
+Hand-written callers of the C runtime's string, memory, character and number
+functions call the host's C library instead (#102, #286): such as `std::memset`,
+`std::strchr` and `std::strrchr`, the typed views' `Text::set` (the original's
+`strncpy(field, s, N - 1); field[N - 1] = 0`) and `Text::strncpy`, and
+`civ3/include/civ3/crt/strings.h`'s case folding, case-blind comparison, `_itoa` in
+decimal and `atoi`. For the arguments these callers pass (the C locale, strings that
+don't overlap, comparisons only tested for zero) they do what the runtime's do; what
+the original's calls leave on the stack only don't-care reads read. Those runtime
+functions stay recompiled for recompiled callers. The heap, the streams (which go
+through the HLE's file system and the runtime's `FILE` in guest memory), `_ftol` (the
+x87 stack, and its edx, which callers read), the array iterators (which call guest
+constructors) and `sprintf` stay the original's, called with `civ3::direct`, and so
+do `rand`, `qsort`, `atexit` and the scenario loader's `strncpy`, whose results the
+game depends on as the original gives them (`docs/re/crt.md`, "What is hand-written,
+and why").
 
 ### What a hand-written function keeps
 

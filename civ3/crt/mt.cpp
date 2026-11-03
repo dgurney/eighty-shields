@@ -1,4 +1,7 @@
-// The C runtime's per-thread data and locks (MSVC 6, multithreaded).
+// The C runtime's per-thread data and locks (MSVC 6, multithreaded), which
+// the hand-written runtime functions call: rand's state and errno are in a
+// thread's block, and the stdio functions and atexit lock. Their set-up at
+// startup (_mtinit, _mtinitlocks) stays recompiled.
 //
 // Each thread's data block (_tiddata, 0x74 bytes) stays in guest memory, in
 // the TLS slot the runtime allocates at startup: rand's state, strtok's
@@ -14,7 +17,6 @@ CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(free);
 CIV3_RECOMPILED(_amsg_exit);
 CIV3_HAND_WRITTEN(_initptd);
-CIV3_HAND_WRITTEN(_mtinitlocks);
 CIV3_HAND_WRITTEN(_lock);
 CIV3_HAND_WRITTEN(_unlock);
 
@@ -29,12 +31,6 @@ constexpr uint32_t rt_thread = 0x10, rt_lock = 0x11;
 // The lock that guards the lock table (_LOCKTAB_LOCK), and the size of a
 // CRITICAL_SECTION.
 constexpr uint32_t locktab_lock = 0x11, critical_section_size = 0x18;
-// The locks that are not made on first use: the lock-table, exit, heap and
-// signal locks (_LOCKTAB_LOCK, _EXIT_LOCK1, _HEAP_LOCK and _SIGNAL_LOCK),
-// whose critical sections are the runtime's own data, in the original's
-// order.
-constexpr uint32_t static_locks[] = {locktab_lock, 0xD, 9, 1};
-
 uint32_t tls_index(const rc::Cpu& c) { return rc::rd32(c.mem, civ3::globals::__tlsindex); }
 
 uint32_t lock_slot(uint32_t n) { return civ3::globals::_locktable + 4 * n; }
@@ -74,29 +70,6 @@ CIV3_CDECL(_getptd) {
 	}
 	import(civ3::imports::SetLastError, {error});
 	return ptd;
-}
-
-// Returns what the last InitializeCriticalSection leaves in eax, as the
-// original does.
-CIV3_CDECL(_mtinitlocks) {
-	const uint32_t initialize = rc::rd32(c.mem, civ3::imports::InitializeCriticalSection);
-	uint32_t r = 0;
-	for (const uint32_t n : static_locks) r = civ3::call_indirect(c, initialize, {rc::rd32(c.mem, lock_slot(n))});
-	return r;
-}
-
-// The startup thread's TLS slot and block: 1, or 0 if there is none, which
-// the entry reports as a runtime error.
-CIV3_CDECL(_mtinit) {
-	civ3::call(c, civ3__mtinitlocks);
-	const uint32_t index = civ3::call_indirect(c, rc::rd32(c.mem, civ3::imports::TlsAlloc));
-	rc::wr32(c.mem, civ3::globals::__tlsindex, index);
-	if (index == 0xFFFFFFFFu) return 0; // TLS_OUT_OF_INDEXES
-	const uint32_t ptd = civ3::call(c, civ3_calloc, {1, ptd_size});
-	if (!ptd || !civ3::call_indirect(c, rc::rd32(c.mem, civ3::imports::TlsSetValue), {tls_index(c), ptd}))
-		return 0;
-	own_block(c, ptd);
-	return 1;
 }
 
 // A lock's critical section is made on its first use, under the lock-table

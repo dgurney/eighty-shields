@@ -1,7 +1,8 @@
 // Helpers that MSVC 6 calls on its own (docs/re/crt.md, "Compiler helpers"):
 // the iterators that construct and destroy the elements of arrays of
-// objects (its runtime's ehvec.cpp) and the stack probe that functions with
-// large frames call (chkstk.asm).
+// objects (its runtime's ehvec.cpp), which hand-written code calls
+// (civ3/crt/runtime.h). The iterator of classes with virtual bases and the
+// stack probe stay recompiled: only recompiled code calls them.
 //
 // The iterators call the elements' constructors and destructors, game code.
 // Their __try's __finally calls __ArrayUnwind to destroy what was built when
@@ -14,34 +15,6 @@
 
 namespace {
 
-// _chkstk's page: it touches the stack a page at a time.
-constexpr uint32_t page = 0x1000;
-
-// The constructor iterators: (array, element size, count, constructor,
-// destructor), the destructor for __ArrayUnwind only. The constructor is a
-// thiscall function; a virtual base's takes 1, which tells it to construct
-// its virtual bases too. The elements are constructed from the first to the
-// last; the count is signed, and none is constructed for one below 1.
-// Returns the count of the elements constructed.
-uint32_t construct(rc::Cpu& c, bool vbase, uint32_t array, uint32_t size, int32_t count, uint32_t ctor) {
-	int32_t index = 0;
-	for (uint32_t element = array; index < count; element += size, ++index) {
-		c.ecx = element;
-		if (vbase)
-			civ3::call_indirect(c, ctor, {1});
-		else
-			civ3::call_indirect(c, ctor);
-	}
-	return static_cast<uint32_t>(index);
-}
-
-// One page of the stack, read as _chkstk's `test` reads it: for Windows'
-// guard page, which the runtime's stack, mapped in full, does not have, but
-// a read outside the stack faults as the original's does.
-void touch(const rc::Cpu& c, uint32_t a) {
-	volatile uint32_t v = rc::rd32(c.mem, a);
-	static_cast<void>(v);
-}
 
 } // namespace
 
@@ -62,37 +35,19 @@ uint32_t civ3::crt::eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array,
 }
 
 // `eh vector constructor iterator'(array, element size, count, constructor,
-// destructor).
+// destructor), the destructor for __ArrayUnwind only. The constructor is a
+// thiscall function. The elements are constructed from the first to the
+// last; the count is signed, and none is constructed for one below 1.
+// Returns the count of the elements constructed.
 uint32_t civ3::crt::eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
                                                    uint32_t ctor, uint32_t) {
-	return construct(c, false, array.addr, size, count, ctor);
+	int32_t index = 0;
+	for (uint32_t element = array.addr; index < count; element += size, ++index) {
+		c.ecx = element;
+		civ3::call_indirect(c, ctor);
+	}
+	return static_cast<uint32_t>(index);
 }
 
 CIV3_ADAPTER(eh_vector_destructor_iterator, civ3::crt::eh_vector_destructor_iterator);
 CIV3_ADAPTER(eh_vector_constructor_iterator, civ3::crt::eh_vector_constructor_iterator);
-
-// `eh vector vbase constructor iterator'(array, element size, count,
-// constructor, destructor), for classes with virtual bases.
-CIV3_STDCALL(eh_vector_vbase_constructor_iterator, 5) {
-	return construct(c, true, A(0), A(1), static_cast<int32_t>(A(2)), A(3));
-}
-
-// _chkstk (_alloca_probe): allocates eax bytes of stack for its caller's
-// frame, touching each page from the top down, and returns with esp lowered
-// by that many bytes, its return address moved down to the new top. It
-// keeps ecx, which its callers rely on, and leaves the return address in
-// eax. tools/recomp/stack.py follows the stack depth across its calls by its
-// first bytes, which the image keeps.
-CIV3_ESP(_chkstk) {
-	const uint32_t ret = rc::rd32(c.mem, c.esp);
-	uint32_t top = c.esp + 4; // the caller's esp after the return
-	uint32_t size = c.eax;
-	for (; size >= page; size -= page) {
-		top -= page;
-		touch(c, top);
-	}
-	top -= size;
-	touch(c, top);
-	c.eax = ret;
-	c.esp = top;
-}

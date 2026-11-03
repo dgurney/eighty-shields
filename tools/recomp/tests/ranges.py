@@ -228,7 +228,7 @@ def inputs(ov) -> list[str | None]:
         if reg:
             out.append(reg if reg in ("eax", "ecx", "edx") else None)
             continue
-        wide = kind.partition(":")[0] in ("int64", "divisor64", "double")
+        wide = kind.partition(":")[0] == "double"
         out.append(None if wide or slot >= STACK_ARGS else f"s{slot}")
         slot += 2 if wide else 1
     out += [f"g:{g}" for g, _ in ov.globals]
@@ -774,7 +774,7 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
             kind_of.setdefault(at, set()).add(key)
     if fs is not None:
         for where, (_, k), v in zip(inputs, args, vals):
-            if where is None or not isinstance(v, int) or k.base in ("int64", "divisor64", "double"):
+            if where is None or not isinstance(v, int) or k.base == "double":
                 continue
             ri = fs["inputs"].get(where)
             if ri is None:

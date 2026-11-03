@@ -1,6 +1,6 @@
 // The C runtime's stream buffering (MSVC 6, multithreaded): filling and
-// flushing a stream's buffer, allocating and freeing it, ungetc's work, and
-// opening a stream on a file.
+// flushing a stream's buffer, allocating and freeing it, and opening a
+// stream on a file.
 //
 // The FILE entries stay in guest memory (_iob, and those __piob points to
 // beyond it), and their buffers in the guest heap, where the game's other
@@ -241,36 +241,6 @@ CIV3_CDECL(_flsbuf) {
 		return eof;
 	}
 	return rd32(c, ch_at) & 0xFF;
-}
-
-// Puts a character back into a stream that is read, or a read-write one not
-// being written, giving it a buffer if it has none. At the start of the
-// buffer there is room only if it is empty; a string (sscanf's) only takes
-// back the character that is there. Returns the character as an unsigned
-// byte, or EOF (also for an EOF character).
-CIV3_CDECL(_ungetc_lk) {
-	const uint32_t ch = A(0), stream = A(1);
-	if (ch == eof) return eof;
-	const uint32_t flags = get(c, stream, f_flag);
-	if (!(flags & ioread) && (!(flags & iorw) || (flags & iowrt))) return eof;
-	if (!get(c, stream, f_base)) civ3::call(c, civ3__getbuf, {stream});
-	const uint32_t ptr = get(c, stream, f_ptr);
-	if (ptr == get(c, stream, f_base)) {
-		if (get(c, stream, f_cnt)) return eof;
-		set(c, stream, f_ptr, ptr + 1);
-	}
-	set(c, stream, f_ptr, get(c, stream, f_ptr) - 1);
-	const uint32_t at = get(c, stream, f_ptr);
-	if (!(get(c, stream, f_flag) & iostrg)) {
-		rc::wr8(c.mem, at, static_cast<uint8_t>(ch));
-	} else if (rc::rd8(c.mem, at) != static_cast<uint8_t>(ch)) {
-		set(c, stream, f_ptr, at + 1);
-		return eof;
-	}
-	const uint32_t now = get(c, stream, f_flag);
-	set(c, stream, f_cnt, get(c, stream, f_cnt) + 1);
-	set(c, stream, f_flag, (now & ~ioeof) | ioread);
-	return ch & 0xFF;
 }
 
 // Opens a file for fopen and _fsopen, with the share flag given, on a free

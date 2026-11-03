@@ -8,6 +8,7 @@
 #include <string_view>
 #include <tuple>
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/attitude.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/resource.h"
@@ -47,7 +48,6 @@ CIV3_RECOMPILED(surface_draw_text);
 CIV3_RECOMPILED(surface_line_height);
 CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(_itoa);
 CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(diplomacy_form_print_tradable_item_name);
 CIV3_RECOMPILED(resource_is_strategic);
@@ -92,7 +92,6 @@ CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_RECOMPILED(script_line_condition);
 CIV3_RECOMPILED(process_text_snippet);
-CIV3_HAND_WRITTEN(atoi);
 
 namespace civ3::ui {
 
@@ -453,7 +452,7 @@ void diplomacy_form_draw_tradeable_items(rc::Cpu& c, DiplomacyForm self, int32_t
 					append(globals::str_space);
 					append(globals::str_open_paren);
 					const Player p = player(c, me_or_other());
-					call_at(c, depth, civ3__itoa, {u32(p.gold_rest() + p.gold_key()), gold_digits, 10});
+					civ3::crt::write_decimal(c, gold_digits, p.gold_rest() + p.gold_key());
 					append(gold_digits);
 					append(globals::str_space);
 					append(label(labels::in_treasury));
@@ -486,7 +485,7 @@ void diplomacy_form_draw_tradeable_items(rc::Cpu& c, DiplomacyForm self, int32_t
 							append(globals::str_space);
 							append(globals::str_open_paren);
 							const uint32_t spare = player(c, me_or_other()).unknown_1618().get();
-							call_at(c, depth, civ3__itoa, {rc::rd8(c.mem, spare + u32(j)), spare_digits, 10});
+							civ3::crt::write_decimal(c, spare_digits, static_cast<int32_t>(rc::rd8(c.mem, spare + u32(j))));
 							append(spare_digits);
 							append(globals::str_space);
 							append(label(labels::extra));
@@ -1325,7 +1324,7 @@ void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t mes
 		rc::wr32(c.mem, line_at, line);
 		if (rc::rd8(c.mem, line) != '#') break;
 		rc::wr32(c.mem, line_at, line + 1);
-		const auto value = [&] { return static_cast<int32_t>(call_at(c, depth, civ3_atoi, {rc::rd32(c.mem, line_at)})); };
+		const auto value = [&] { return crt::read_decimal(c, rc::rd32(c.mem, line_at)); };
 		switch (static_cast<int32_t>(call_at(c, depth, civ3_script_line_condition, {line_at}))) {
 		case 1: by_civ = value() == 1; break;
 		case 2: by_power = value() == 1; break;

@@ -8,6 +8,7 @@
 #include <iterator>
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/labels.h"
@@ -37,7 +38,6 @@ CIV3_HAND_WRITTEN(text_reader_read_line);
 CIV3_HAND_WRITTEN(text_reader_close);
 CIV3_RECOMPILED(text_reader_base_destruct);
 CIV3_RECOMPILED(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(_stricmp);
 CIV3_HAND_WRITTEN(qsort);
 CIV3_HAND_WRITTEN(surface_init);
 CIV3_RECOMPILED(surface_fill);
@@ -251,8 +251,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 	copy_str(c, icons_path, resolve(icons));
 	copy_str(c, texts_path, resolve(texts));
 	// The same files read before are kept, where `keep`.
-	if (keep && !call_at(c, depth, civ3__stricmp, {texts_at, texts_path}) &&
-	    !call_at(c, depth, civ3__stricmp, {icons_at, icons_path})) {
+	if (keep && crt::same_ignoring_case(c, texts_at, texts_path) && crt::same_ignoring_case(c, icons_at, icons_path)) {
 		Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
 		method_at(c, depth, civ3_text_reader_base_destruct, reader);
 		return;
@@ -372,7 +371,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 	for (uint32_t node = head; node;) {
 		const uint32_t key = rc::rd32(c.mem, node + 0xc);
 		uint32_t failed = open(texts_at, key);
-		if (failed && call_at(c, depth, civ3__stricmp, {texts_at, globals::str_civilopedia_file}))
+		if (failed && !crt::same_ignoring_case(c, texts_at, globals::str_civilopedia_file))
 			failed = open(globals::str_civilopedia_file, key);
 		uint32_t line = 0;
 		if (!failed) line = read_line();

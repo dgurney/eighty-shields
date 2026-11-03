@@ -3,6 +3,7 @@
 // the screen shows on a tile, a city's box on the map and the screen's
 // shake.
 
+#include "civ3/crt/strings.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/biq/building.h"
@@ -23,7 +24,6 @@ CIV3_HAND_WRITTEN(clamp_int);
 CIV3_RECOMPILED(unit_has_escorters);
 CIV3_RECOMPILED(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(_itoa);
 CIV3_RECOMPILED(game_has_debug_bit);
 CIV3_RECOMPILED(player_has_explored_tile);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
@@ -234,7 +234,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		if (v == never) {
 			append(to, globals::str_dash_dash);
 		} else {
-			call_at(c, depth, civ3__itoa, {u32(v), digits, 10});
+			civ3::crt::write_decimal(c, digits, v);
 			append(to, digits);
 		}
 	};
@@ -382,7 +382,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		}
 		// Its size, shadowed, in the colour of its growth.
 		rc::wr8(c.mem, size_text, 0);
-		call_at(c, depth, civ3__itoa, {u32(city.population().size()), size_digits, 10});
+		civ3::crt::write_decimal(c, size_digits, city.population().size());
 		append(size_text, size_digits);
 		if (game.preferences() & 0x2000000) {
 			shadow_font(1);

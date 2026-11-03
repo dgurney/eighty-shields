@@ -10,7 +10,6 @@
 
 #include <bit>
 
-CIV3_HAND_WRITTEN(memmove);
 CIV3_HAND_WRITTEN(window_refresh);
 CIV3_RECOMPILED(map_renderer_draw_changed);
 CIV3_RECOMPILED(map_renderer_draw_overlays);
@@ -172,7 +171,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		const uint32_t t = rc::rd32(c.mem, at);
 		if (!t || static_cast<int32_t>(rc::rd32(c.mem, t + 0x20)) >= 0) continue;
 		if (k < self.timer_count() - 1)
-			call_at(c, depth, civ3_memmove, {at, at + 4, u32(self.timer_count() - k - 1) * 4});
+			std::memmove(ptr(c, at), ptr(c, at + 4), u32(self.timer_count() - k - 1) * 4);
 		self.timer_count() = self.timer_count() - 1;
 		--k;
 	}

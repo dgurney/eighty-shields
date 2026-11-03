@@ -16,7 +16,8 @@ rules. Both are linear congruential generators with the same output
 | `_getptd()`: the thread's data block (`_tiddata`, 0x74 bytes) | 0x0064dc93 |
 | `_initptd(ptd)`: sets `holdrand = 1` (and `+0x50`) | 0x0064dc80 |
 
-MSVC 6's multithreaded CRT, hand-written in `civ3/crt/rand.cpp`:
+MSVC 6's multithreaded CRT, `rand` hand-written in `civ3/crt/rand.cpp` for the
+hand-written game code that draws from it (`srand` stays recompiled):
 
 ```
 holdrand = holdrand * 214013 + 2531011        (mod 2^32, at offset 0x14 of the thread's block)

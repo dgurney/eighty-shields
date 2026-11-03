@@ -884,47 +884,7 @@ why = "the game's debug_bits: 1 Clean Map and 2 the turn's units moved, each by 
 # The C runtime's arguments of characters, counts and handles, which the
 # sessions pass few of, by what the game's callers pass.
 
-["toupper:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
-["tolower:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
-["isdigit:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
-["isspace:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
-["_ismbblead:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
-["_ismbbtype:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
-["_ismbbtype:s2"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
 ["_flsbuf:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
-["_ungetc_lk:s0"]
 lo = -128
 hi = 255
 why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
@@ -939,37 +899,7 @@ lo = -128
 hi = 255
 why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
 
-["_un_inc:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
 ["strncpy:s2"]
-lo = 0
-hi = 4096
-why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
-
-["memset:s2"]
-lo = 0
-hi = 4096
-why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
-
-["strncmp:s2"]
-lo = 0
-hi = 4096
-why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
-
-["memchr:s2"]
-lo = 0
-hi = 4096
-why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
-
-["_strnicmp:s2"]
-lo = 0
-hi = 4096
-why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
-
-["strncnt:s1"]
 lo = 0
 hi = 4096
 why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"

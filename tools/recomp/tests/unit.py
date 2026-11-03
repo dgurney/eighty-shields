@@ -1040,7 +1040,7 @@ class Report(unittest.TestCase):
             self.assertEqual(folders(src), {"strlen": "C runtime", "f": "C runtime"})
             os.makedirs(os.path.join(src, "misc"))
             with open(os.path.join(src, "misc", "b.cpp"), "w") as f:
-                f.write("CIV3_ESP(g) {\n}\n")
+                f.write("CIV3_REGISTERS(g) {\n}\n")
             with self.assertRaisesRegex(RecompileError, "g is in civ3/misc, which has no area"):
                 folders(src)
 
@@ -1143,10 +1143,10 @@ class TesterOverrides(unittest.TestCase):
 
     def test_kinds(self):
         from .gen_overrides import M32
-        got = self.kinds("string", "ecx=object:thiscall0@0", "edx:eax=int64", sets=(("g", "int32"),),
+        got = self.kinds("string", "ecx=object:thiscall0@0", "edx:eax=int32", sets=(("g", "int32"),),
                          thread=((0x18, "pointer-or-null"),))
         self.assertEqual([(where, k.text) for where, k in got],
-                         [(None, "string"), ("ecx", "object:thiscall0@0"), ("edx:eax", "int64"),
+                         [(None, "string"), ("ecx", "object:thiscall0@0"), ("edx:eax", "int32"),
                           (0x21000010, "int32"), (("thread", 0x18), "pointer-or-null")])
         (where, k), = self.kinds(sets=(("g+0x44", "pointer"),))
         self.assertEqual((where, k.base), (0x21000054, "pointer"))
@@ -1161,7 +1161,7 @@ class TesterOverrides(unittest.TestCase):
         self.assertIsNone(image.span)
         for kind in ("object:thiscall0@0x0", "callback:cdecl1", "callback-or-null:cdecl1", "callback:compare",
                      "enum:0x100", "pointer-or-null", "pointer", "callback:cdecl0", "pointer-or-null:0x800",
-                     "command-line", "environment", "number", "buffer:33", "radix", "char"):
+                     "buffer:33", "char"):
             with self.subTest(kind):
                 self.kinds(kind)
         self.kinds("array", "elements", "element-size", "callback:compare")
@@ -1173,7 +1173,7 @@ class TesterOverrides(unittest.TestCase):
         for kind in ("strings", "object:thiscall0", "object:thiscall0@2", "object:thiscall0@x", "callback:cdecl1@4",
                      "callback:cdecl9", "callback", "esi=int32", "int32:1", "enum:0", "enum:0x101",
                      "object:thiscall0@0,cdecl1@0", "object:thiscall0@0x1000", "pointer:0", "pointer:0x4000",
-                     "command-line:1", "buffer:0", "buffer:0x1001", "radix:2", "st1=double", "st0=int32",
+                     "buffer:0", "buffer:0x1001", "st1=double", "st0=int32",
                      "cw=enum:4", "rounding", "eax=double", "cw=double", "st0=rounding", "double:1"):
             with self.subTest(kind), self.assertRaisesRegex(ValueError, r"\[f\] has (a kind|an argument)"):
                 self.kinds(kind)
@@ -1185,7 +1185,7 @@ class TesterOverrides(unittest.TestCase):
         for args, sets, thread, error in [
                 (("table:4:int32",), (), (), "which only a global can have"),
                 (("image:0:4",), (), (), "which only a global can have"),
-                ((), (), ((0x18, "int64"),), "which a thread field cannot have"),
+                ((), (), ((0x18, "double"),), "which a thread field cannot have"),
                 ((), (), ((0x74, "int32"),), "sets thread field 0x74, not a dword of the block"),
                 ((), (), ((0x1a, "int32"),), "sets thread field 0x1a"),
                 (("image",), (), (), "which only a global can have"),
@@ -1459,19 +1459,6 @@ class TesterOverrides(unittest.TestCase):
             if b < a:
                 before.add("overlapping" if a - b < size else "apart")
         self.assertEqual(before, {"overlapping", "apart"})
-
-    def test_string_states(self):
-        # Numbers start with their edge cases.
-        import random
-        from .gen_overrides import NUMBER_EDGES, arg_addr, make_args
-        from .harness import State
-        rng = random.Random(3)
-        f, _ = make_args(self.kinds("number"))
-        for index, want in enumerate(NUMBER_EDGES):
-            st = State(seed=0, regs=[0] * 8, eflags=0)
-            f(rng, st, index)
-            writes = dict(st.writes)
-            self.assertTrue(writes[int.from_bytes(writes[arg_addr(1)], "little")].startswith(want))
 
     def test_both_lists(self):
         from .gen_overrides import check_test_only

@@ -66,9 +66,9 @@ every step, as OpenRCT2 did:
    under the address's name), and a
    hand-written C++ function with the same ABI (`void civ3_<name>(rc::Cpu&)`,
    arguments on the guest stack) takes its place, for both direct and indirect
-   calls. The first ones are the C runtime's string and 64-bit helpers,
-   `rand` and `srand`, and the runtime's startup down to the entry, with its
-   per-thread data, locks and floating-point initialisation.
+   calls. The first ones were the C runtime's string and 64-bit helpers,
+   `rand` and `srand`, and the runtime's startup down to the entry, most of
+   which are recompiled again (#286, below).
 2. **Typed views of guest memory** (done, `docs/ARCHITECTURE.md`, "Typed views of
    game structures"). Game structures get C++ declarations laid out exactly like the
    original, so readable code works with `city.owner()` instead of offsets: the tiles,
@@ -114,8 +114,11 @@ runtime errors, exceptions, signals, the environment, locales), and where its
 results do matter, a rewrite of its callers can mostly use the host's C
 library, with the original's quirks only where game state or files depend on
 them (`qsort`'s order of equal elements, `rand`, the formatting of numbers).
-So the hand-written C runtime is limited to functions that the golden
-master's sessions run, and a new one is written only when the platform or a
-hand-written caller needs it. The rest stays recompiled, which is exact by
-construction, and `docs/re/crt.md` keeps what it does for when a caller
-needs it.
+So a runtime function is hand-written only for a practical reason: the
+platform needs it (the files, the heap), or a hand-written caller needs the
+original's behaviour where it cannot use the host's, directly or through
+runtime functions hand-written for that reason. How often the game runs a
+function is no reason: the recompiled code is exact by construction, and
+every hand-written copy is code to test and keep. `docs/re/crt.md`, "What
+is hand-written, and why", gives each one's reason, and keeps what the rest
+does for when a caller needs it.

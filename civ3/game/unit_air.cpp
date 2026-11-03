@@ -12,6 +12,7 @@
 // slot, neighbor_offset's offsets, the labels' numbers, a fill value) stay
 // where its frame has them, and the calls are below them.
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
@@ -69,7 +70,6 @@ CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_HAND_WRITTEN(unit_move);
 CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(clamp_int);
-CIV3_HAND_WRITTEN(_itoa);
 
 namespace {
 
@@ -319,10 +319,10 @@ int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 				append(c, globals::str_open_paren);
 				const int32_t left = minus(direct_at<max_hit_points>(c, depth, v), v.damage());
 				const uint32_t clamped = call_at(c, depth, civ3_clamp_int, {u32(left), 0, u32(most_hp)});
-				call_at(c, depth, civ3__itoa, {clamped, hp, 10});
+				civ3::crt::write_decimal(c, hp, static_cast<int32_t>(clamped));
 				append(c, hp);
 				append(c, globals::str_slash);
-				call_at(c, depth, civ3__itoa, {u32(direct_at<max_hit_points>(c, depth, v)), max_hp, 10});
+				civ3::crt::write_decimal(c, max_hp, direct_at<max_hit_points>(c, depth, v));
 				append(c, max_hp);
 				append(c, globals::str_close_paren);
 				append(c, globals::str_space);

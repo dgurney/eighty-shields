@@ -81,9 +81,10 @@ Conventions
 | WinMain | @0064cacb | `FUN_0056bf90(GetModuleHandleA(0), 0, lpCmdLine, nShow)` |
 | exit | @0064cad4 `FUN_0064a10e` | atexit table, then ExitProcess |
 
-The C runtime's part of this is hand-written (`civ3/crt/startup.cpp`,
-`mt.cpp`, `fp.cpp`, `cmdline.cpp` and `onexit.cpp`) but for `exit`, which
-stays recompiled (`docs/re/crt.md`, "The end"). Details found on the way:
+The C runtime's part of this is recompiled but for the heap's set-up
+(`_heap_init`, `civ3/crt/heap.cpp`), which the hand-written heap depends on
+(`docs/re/crt.md`, "What is hand-written, and why"). Details found on the
+way:
 
 - The entry registers an `_except_handler3` frame (scope table 00672de0, handler 0064d2a4) and links it into fs:[0]; the try
   level becomes 0 after `_mtinit`. Its 0x58 bytes of locals hold the

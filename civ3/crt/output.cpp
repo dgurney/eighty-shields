@@ -1,18 +1,20 @@
 // The C runtime's formatted output (MSVC 6's output.c and the printf
 // family): _output, the engine behind sprintf and the rest of the family,
-// with its helpers.
+// with its helpers. Hand-written game code formats with sprintf, mostly
+// with the formats of the game's text files, so with the original's
+// printf; the rest of the family stays recompiled.
 //
 // The format is MSVC 6's: flags "-+ #0", a width and a precision of digits
 // or '*', the sizes h, l, w, I64 (a lone I is written out as text), and the
 // conversions c C d i o u x X e E f g G n p s S Z, each parsed by the
 // original's table of character classes and states (__lookuptable), so
 // that malformed formats come out as they do in the game. Integers are
-// converted with the C runtime's 64-bit division (_aullrem, _aulldiv),
-// floating point through _cfltcvt_tab (cvt.cpp), never the host's printf:
-// %p is eight upper-case hex digits, %e has three exponent digits, and so
-// on. The arguments are the guest's va_list, a pointer into the guest
-// stack, which the engine walks as the original does (a double is two
-// slots).
+// converted by 64-bit division, as the C runtime's _aullrem and _aulldiv
+// divide, floating point through _cfltcvt_tab (which the startup's
+// _cfltcvt_init fills), never the host's printf: %p is eight upper-case
+// hex digits, %e has three exponent digits, and so on. The arguments are
+// the guest's va_list, a pointer into the guest stack, which the engine
+// walks as the original does (a double is two slots).
 //
 // sprintf writes through a FILE of its own on the stack (_IOWRT | _IOSTRG,
 // the count left in _cnt). What the callees pass to each other stays in
@@ -20,7 +22,9 @@
 // FILE, _output's buffer of a conversion's text and the count of characters
 // written).
 
-#include "c_locale.h"
+#include "civ3/override.h"
+
+#include <cstring>
 
 CIV3_HAND_WRITTEN(_output);
 CIV3_HAND_WRITTEN(write_char);
@@ -30,9 +34,6 @@ CIV3_HAND_WRITTEN(get_int_arg);
 CIV3_RECOMPILED(get_int64_arg);
 CIV3_RECOMPILED(get_short_arg);
 CIV3_RECOMPILED(wctomb);
-CIV3_HAND_WRITTEN(strlen);
-CIV3_HAND_WRITTEN(_aullrem);
-CIV3_HAND_WRITTEN(_aulldiv);
 CIV3_HAND_WRITTEN(_flsbuf);
 
 namespace {
@@ -167,7 +168,7 @@ CIV3_CDECL(_output) {
 	const auto write = [&](uint32_t s, uint32_t n) {
 		civ3::call_at(c, depth, civ3_write_string, {s, n, stream(), charsout});
 	};
-	const auto length = [&](uint32_t s) { return civ3::call_at(c, depth, civ3_strlen, {s}); };
+	const auto length = [&](uint32_t s) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, s))); };
 
 	// The conversion's state. A conversion that has no text of its own
 	// writes the last one's again, which before the first is whatever the
@@ -408,11 +409,9 @@ CIV3_CDECL(_output) {
 			for (;;) {
 				const uint32_t digits_left = precision--;
 				if (s32(digits_left) <= 0 && !v) break;
-				// The radix's high half is 0 (the original's cdq of 8, 10 or 16).
-				const uint32_t lo = static_cast<uint32_t>(v), hi = static_cast<uint32_t>(v >> 32);
-				uint32_t digit = civ3::call_at(c, depth, civ3__aullrem, {lo, hi, radix, 0}) + '0';
-				v = civ3::call_at(c, depth, civ3__aulldiv, {lo, hi, radix, 0}) |
-				    uint64_t{c.edx} << 32;
+				// The original's _aullrem and _aulldiv, of a radix of 8, 10 or 16.
+				uint32_t digit = static_cast<uint32_t>(v % radix) + '0';
+				v /= radix;
 				if (s32(digit) > '9') digit += hexadd;
 				wr8(c, text--, digit);
 			}

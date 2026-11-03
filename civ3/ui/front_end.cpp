@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/game.h"
@@ -46,7 +47,6 @@ CIV3_RECOMPILED(popup_13a8_construct);
 CIV3_RECOMPILED(popup_load_art);
 CIV3_RECOMPILED(combo_set_topbar);
 CIV3_RECOMPILED(combo_set_buttons);
-CIV3_HAND_WRITTEN(_stricmp);
 CIV3_RECOMPILED(game_setup_is_playable);
 CIV3_RECOMPILED(player_setup_list_civs);
 CIV3_RECOMPILED(player_setup_fill_lists);
@@ -127,7 +127,6 @@ CIV3_RECOMPILED(world_setup_construct);
 CIV3_RECOMPILED(world_setup_destruct);
 CIV3_RECOMPILED(window_open);
 CIV3_RECOMPILED(close_popups);
-CIV3_HAND_WRITTEN(strncpy);
 CIV3_RECOMPILED(strtoul);
 CIV3_HAND_WRITTEN(world_setup_run);
 
@@ -446,7 +445,7 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 	settings.age() = self.age();
 	settings.world_size() = self.world_size();
 	const uint32_t text = self.seed_text();
-	call_at(c, depth, civ3_strncpy, {settings.seed_name().addr, text, 10});
+	std::strncpy(ptr(c, settings.seed_name().addr), ptr(c, text), 10);
 	auto seed = static_cast<int32_t>(call_at(c, depth, civ3_strtoul, {self.seed_text(), 0, 10}));
 	if (seed == 0) {
 		const char* s = ptr(c, text);
@@ -480,7 +479,7 @@ void title_load_art(rc::Cpu& c) {
 	const auto changed = [&](uint32_t name, uint32_t loaded) -> uint32_t {
 		const uint32_t path =
 		    direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(name), true).addr;
-		if (!call_at(c, depth, civ3__stricmp, {path, loaded})) return 0;
+		if (crt::same_ignoring_case(c, path, loaded)) return 0;
 		copy_str(c, loaded, path);
 		return path;
 	};

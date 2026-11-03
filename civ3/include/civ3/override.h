@@ -61,8 +61,6 @@
 namespace civ3 {
 
 inline uint32_t arg(const rc::Cpu& c, int i) { return rc::rd32(c.mem, c.esp + 4 + 4 * static_cast<uint32_t>(i)); }
-// A 64-bit argument in stack slots i and i + 1.
-inline uint64_t arg64(const rc::Cpu& c, int i) { return arg(c, i) | uint64_t{arg(c, i + 1)} << 32; }
 
 // Guest memory at a guest address, and back. Guest memory is one flat block,
 // so host functions such as std::strlen work on it directly.
@@ -240,7 +238,6 @@ inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initia
 } // namespace civ3
 
 #define A(i) ::civ3::arg(c, (i))
-#define A64(i) ::civ3::arg64(c, (i))
 
 #define CIV3_CAT2(a, b) a##b
 #define CIV3_CAT(a, b) CIV3_CAT2(a, b)
@@ -312,21 +309,6 @@ void run(::rc::Cpu& c, const char* name, ::rc::HostFn hand_written);
 	}                                                             \
 	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
 
-// Pops `nargs` stack dwords (`ret 4 * nargs`), result in edx:eax: the CRT's
-// 64-bit arithmetic helpers.
-#define CIV3_STDCALL64(name, nargs)                               \
-	static uint64_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
-	CIV3_ENTRY(name) {                                            \
-		const uint64_t r_ = CIV3_CAT(impl_, name)(c);             \
-		c.eax = static_cast<uint32_t>(r_);                        \
-		c.edx = static_cast<uint32_t>(r_ >> 32);                  \
-		c.esp += 4 + 4 * (nargs);                                 \
-	}                                                             \
-	static uint64_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
-
-// cdecl, result in edx:eax: the caller pops the arguments.
-#define CIV3_CDECL64(name) CIV3_STDCALL64(name, 0)
-
 // thiscall, result in eax: `this` in ecx, and the wrapper pops `nargs` stack
 // dwords (`ret 4 * nargs`).
 #define CIV3_THISCALL(name, nargs)                                \
@@ -349,17 +331,6 @@ void run(::rc::Cpu& c, const char* name, ::rc::HostFn hand_written);
 	}                                                             \
 	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
 
-// cdecl, result in ST(0) that the body leaves on the x87 model's stack itself,
-// as the original's last load or a callee leaves it there; eax is what the
-// body leaves in it. The C runtime's math functions.
-#define CIV3_CDECL_X87(name)                                      \
-	static void CIV3_CAT(impl_, name)(::rc::Cpu & c);             \
-	CIV3_ENTRY(name) {                                            \
-		CIV3_CAT(impl_, name)(c);                                 \
-		c.esp += 4;                                               \
-	}                                                             \
-	static void CIV3_CAT(impl_, name)(::rc::Cpu & c)
-
 // Arguments and results in registers: the body reads and sets c's registers
 // itself, and the wrapper pops only the return address.
 #define CIV3_REGISTERS(name)                                      \
@@ -367,16 +338,5 @@ void run(::rc::Cpu& c, const char* name, ::rc::HostFn hand_written);
 	CIV3_ENTRY(name) {                                            \
 		CIV3_CAT(impl_, name)(c);                                 \
 		c.esp += 4;                                               \
-	}                                                             \
-	static void CIV3_CAT(impl_, name)(::rc::Cpu & c)
-
-// Arguments and results in registers, esp among them: the body leaves esp
-// where the original's `ret` leaves it, which need not be above the return
-// address the call pushed (the C runtime's _chkstk, which returns with the
-// stack lowered by the size it is asked for).
-#define CIV3_ESP(name)                                            \
-	static void CIV3_CAT(impl_, name)(::rc::Cpu & c);             \
-	CIV3_ENTRY(name) {                                            \
-		CIV3_CAT(impl_, name)(c);                                 \
 	}                                                             \
 	static void CIV3_CAT(impl_, name)(::rc::Cpu & c)

@@ -13,6 +13,7 @@
 // esp), as do the cost and chance whose addresses they pass to
 // choose_level, and the calls go below them.
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/culture.h"
 #include "civ3/game/biq/espionage.h"
 #include "civ3/game/biq/government.h"
@@ -28,7 +29,6 @@
 #include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(_itoa);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(popup_form_set_text);
@@ -183,7 +183,7 @@ void choice_text(Cpu& c, uint32_t depth, const Espionage& e, uint32_t name, int3
 	append(c, globals::str_space);
 	append(c, globals::str_open_paren);
 	const uint32_t digits = c.esp - at;
-	civ3::call_at(c, depth, civ3__itoa, {u32(civ3::direct_at<civ3::espionage::cost>(c, depth, e, m, city)), digits, 10});
+	civ3::crt::write_decimal(c, digits, civ3::direct_at<civ3::espionage::cost>(c, depth, e, m, city));
 	append(c, digits);
 	append(c, globals::str_space);
 	append(c, civ3::method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,

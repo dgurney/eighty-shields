@@ -72,7 +72,7 @@ COLUMNS = (*overrides.LEVELS, "recompiled")
 NONE = "none"
 # The macros that define a hand-written function (civ3/include/civ3/override.h,
 # and the adapter of a native one, civ3/include/civ3/native.h).
-_DEFINITION = re.compile(r"^CIV3_(?:CDECL|CDECL64|CDECL_X87|STDCALL|STDCALL64|THISCALL|REGISTERS|ESP|ADAPTER)"
+_DEFINITION = re.compile(r"^CIV3_(?:CDECL|STDCALL|THISCALL|REGISTERS|ADAPTER)"
                          r"\((\w+)", re.M)
 # An import that hand-written code calls through its IAT slot
 # (civ3/include/civ3/override.h, civ3::call_import and civ3::import_at).

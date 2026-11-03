@@ -1,19 +1,15 @@
-"""The overrides suite's kinds for the C runtime's formatted output and
-input (civ3/crt/output.cpp, input.cpp, cvt.cpp, ld12.cpp):
-printf and scanf formats of MSVC 6's syntax with the arguments and the
-input that go with them, and the values of the conversions between doubles
-and text, from the 12-byte numbers to the digit strings.
+"""The overrides suite's kinds for the C runtime's formatted output
+(civ3/crt/output.cpp): printf formats of MSVC 6's syntax with the arguments
+that go with them.
 
 A test's printf- kinds share one format per state (printf_case): the
 format string, its arguments (as the dwords of a va_list, which the
 printf-varargs kind puts on the stack and printf-va-list in the data
-region). The scanf- kinds likewise share a format, the input it
-reads (scanf-input, a string, or scanf-stream, a string stream over it) and
-the pointers its conversions assign through. The first states go through
-the formats the game passes (the survey of docs/re/crt.md), then edge cases
-of the syntax; the others are random, with every conversion, flag, width,
-precision and size, '*', integers at their limits and doubles at the edges
-of each conversion's rounding, infinities, NaNs and denormals.
+region). The first states go through the formats the game passes (the
+survey of docs/re/crt.md), then edge cases of the syntax; the others are
+random, with every conversion, flag, width, precision and size, '*',
+integers at their limits and doubles at the edges of each conversion's
+rounding, infinities, NaNs and denormals.
 """
 
 from __future__ import annotations
@@ -35,18 +31,6 @@ def dbits(v: float) -> int:
 NUMERIC = {
     # write_multi_char's counts: none, a few, negative.
     "write-count": [0, 1, 2, 3, 0x10, M32, 0x80000000],
-    # ___multtenpow12's powers: each octal digit's table entries, the
-    # extended range and the most __strgtold12 passes.
-    "pow10": [v & M32 for v in (0, 1, 7, 8, 9, 63, 64, 65, 511, 512, 4096, 4932, 5200, -1, -7, -8, -64, -4096,
-                                -4932, -5200)],
-    # ___mtold12's digit counts: at least one digit, as many as
-    # __strgtold12 keeps.
-    "digit-count": [1, 2, 9, 10, 17, 19, 20, 24, 25],
-    # Bit numbers of a 96-bit mantissa, from the top: a float's and a
-    # double's precision and the dwords' edges.
-    "mantissa-bit": [0, 1, 23, 24, 25, 31, 32, 33, 52, 53, 54, 63, 64, 65, 95, 96, M32],
-    # __strgtold12's scale and decpt.
-    "scale": [v & M32 for v in (0, 1, -1, 5, -5, 300, -300, 0x1450, -0x1450, 0x1451, -0x1451)],
 }
 
 
@@ -54,16 +38,8 @@ def numeric(rng: random.Random, base: str) -> int:
     r = rng.random()
     if r < 0.2:
         return rng.choice(NUMERIC[base])
-    if base == "write-count":
-        return rng.randrange(0x41)
-    if base == "pow10":
-        return rng.randrange(-5300, 5301) & M32 if r < 0.7 else rng.randrange(-400, 401) & M32
-    if base == "digit-count":
-        return rng.randrange(1, 26)
-    if base == "mantissa-bit":
-        return rng.randrange(97)
-    # scale
-    return rng.randrange(-40, 41) & M32 if r < 0.9 else rng.randrange(-6000, 6001) & M32
+    # write-count
+    return rng.randrange(0x41)
 
 
 # ------------------------------------------------------------- doubles
@@ -106,99 +82,6 @@ def double_bits(rng: random.Random, edge: int | None = None) -> int:
     if b & 0x7FF0000000000000 == 0x7FF0000000000000 and b & 0x000FFFFFFFFFFFFF:
         b |= 0x0008000000000000
     return b
-
-
-EDGE_DOUBLE_COUNT = len(EDGE_DOUBLES) + len(NAN_BITS)
-
-
-def ldouble_bytes(rng: random.Random, edge: int | None) -> bytes:
-    """An 80-bit extended value: a double's (as the runtime's __dtold makes
-    them), or zero, denormals, unnormals, pseudo-infinities, the extended
-    range, infinities and the NaNs ($I10_OUTPUT's 1#SNAN, 1#IND, 1#QNAN)."""
-    specials = [(0, 0, 0), (0x8000, 0, 0), (0, 0, 1), (0, 0x40000000, 0), (0x7FFF, 0x80000000, 0),
-                (0xFFFF, 0x80000000, 0), (0x7FFF, 0xC0000000, 0), (0xFFFF, 0xC0000000, 0),
-                (0x7FFF, 0xC0000000, 1), (0x7FFF, 0x80000000, 1), (0x7FFF, 0xA0000000, 0),
-                (0x3FFF, 0x80000000, 0), (0x3FFE, 0xFFFFFFFF, 0xFFFFFFFF), (0x7FFE, 0xFFFFFFFF, 0xFFFFFFFF),
-                (0x0001, 0x80000000, 0), (0x4000, 0x40000000, 0), (0x43FF, 0x80000000, 0x12345678),
-                (0x3BFF, 0xFFFFFFFF, 0)]
-    if edge is not None and edge < len(specials) or edge is None and rng.random() < 0.2:
-        se, hi, lo = specials[edge] if edge is not None else rng.choice(specials)
-    elif rng.random() < 0.5 and edge is None or edge is not None:
-        b = double_bits(rng, None if edge is None else edge - len(specials))
-        sign, e, f = b >> 63, b >> 52 & 0x7FF, b & ((1 << 52) - 1)
-        if e == 0x7FF:
-            se, m = sign << 15 | 0x7FFF, 1 << 63 | f << 11
-        elif e == 0:
-            # A denormal double, normalised.
-            se, m = sign << 15, 0
-            if f:
-                n = f.bit_length()
-                se, m = sign << 15 | 0x3C01 - (53 - n), f << (64 - n)
-        else:
-            se, m = sign << 15 | e + 0x3C00, 1 << 63 | f << 11
-        hi, lo = m >> 32, m & M32
-    else:
-        se = rng.getrandbits(16) if rng.random() < 0.3 else rng.getrandbits(1) << 15 | rng.randrange(0x3F00, 0x4100)
-        hi, lo = rng.getrandbits(32) | (0x80000000 if rng.random() < 0.9 else 0), rng.getrandbits(32)
-    return struct.pack("<IIH", lo, hi, se)
-
-
-def ld12_bytes(rng: random.Random, edge: int | None) -> bytes:
-    """A 12-byte _LDBL12 as __strgtold12 and the multiplications make them:
-    a 16-bit extension of the mantissa below an LDOUBLE (ldouble_bytes)."""
-    ext = rng.getrandbits(16) if rng.random() < 0.7 else rng.choice((0, 0x8000, 0x7FFF, 0xFFFF))
-    return struct.pack("<H", ext) + ldouble_bytes(rng, edge)
-
-
-def man12_bytes(rng: random.Random, edge: int | None) -> bytes:
-    """A mantissa of three dwords: zero, single bits at the dwords' edges,
-    all ones, top bits set, random."""
-    edges = [(0, 0, 0), (0x80000000, 0, 0), (0, 0, 1), (1, 0, 0), (0, 0x80000000, 0), (M32, M32, M32),
-             (0x80000000, 0, 0x80000000), (0xFFFFFFFF, 0, 0), (0, 0, 0x800), (0x80000000, 0x400, 0)]
-    if edge is not None and edge < len(edges):
-        words = edges[edge]
-    elif rng.random() < 0.3:
-        words = rng.choice(edges)
-    else:
-        words = [rng.getrandbits(32) if rng.random() < 0.8 else rng.choice((0, M32)) for _ in range(3)]
-    return struct.pack("<III", *words)
-
-
-# ------------------------------------------------------------- text
-
-def float_text(rng: random.Random, edge: int | None) -> bytes:
-    """Text for __strgtold12, atof and scanf's floating point: numbers with
-    signs, points, exponents (e, E, d, D, and the implicit E of a sign),
-    leading and trailing zeros, more digits than are kept, exponents out of
-    range, white space (some that only isspace skips) and the forms that end
-    early."""
-    edges = [b"0", b"1", b"-1", b"+1.5", b"1.5e10", b"1e308", b"1.8e308", b"1e-308", b"4.9e-324", b"2e-324",
-             b"1e400", b"1e-400", b"123456789012345678901234567890", b"0.000000000000000000000000000001",
-             b"1.2345678901234567890123456789e5", b"99999999999999999999999999", b"9999999999999999999999995",
-             b"1234567890123456789012345", b"12345678901234567890123456", b".5", b"-.5", b"5.", b".", b"-", b"+",
-             b"e5", b"1e", b"1e+", b"1e-", b"1E+05", b"1d5", b"1D-5", b"1+5", b"1-5", b"  \t\n\r12.5",
-             b"\v1", b"\f1", b"00001.0000", b"0x10", b"inf", b"nan", b"1e5201", b"1e-5201", b"1e99999",
-             b"0e99999", b"0.0", b"-0", b"1.e5", b"--1", b"1..5", b"3.14159265358979323846", b"2.5", b"0.1",
-             b"65.5", b"1e-5200"]
-    if edge is not None:
-        return edges[edge % len(edges)]
-    if rng.random() < 0.25:
-        return rng.choice(edges)
-    out = bytearray(rng.choice((b"", b"", b" ", b"\t ", b"\n")))
-    out += rng.choice((b"", b"", b"-", b"+"))
-    n = rng.choice((0, 1, 1, 2, 3, 5, 10, 17, 20, 26, 40))
-    out += bytes(rng.choice(b"0123456789") for _ in range(n))
-    if rng.random() < 0.6:
-        out += b"." + bytes(rng.choice(b"0123456789") for _ in range(rng.choice((0, 1, 2, 4, 8, 20, 30))))
-    if rng.random() < 0.4:
-        out += rng.choice(b"eEdD").to_bytes(1, "little") + rng.choice((b"", b"-", b"+"))
-        out += str(rng.choice((rng.randrange(10), rng.randrange(400), rng.randrange(6000)))).encode()
-    if rng.random() < 0.3:
-        out += rng.choice((b"x", b"e", b"+", b" 5", b"\x80", b".5", b"-1"))
-    return bytes(out)
-
-
-FLOAT_TEXT_EDGES = 60
 
 
 # ------------------------------------------------------------- printf
@@ -251,12 +134,11 @@ def text_value(rng: random.Random, n: int) -> bytes:
 
 class Case:
     """A format with the data it needs in place: `fmt` its address, `words`
-    the dwords of its arguments, `input` the scanned text (scanf)."""
+    the dwords of its arguments."""
 
     def __init__(self):
         self.fmt = 0
         self.words: list[int] = []
-        self.input = b""
 
 
 def place(lay, st, data: bytes, align: int | None = None, rng: random.Random | None = None, room: int = 0) -> int:
@@ -390,135 +272,19 @@ def printf_case(rng: random.Random, lay, st, edge: int | None) -> Case:
     return case
 
 
-# ------------------------------------------------------------- scanf
-
-# The game's formats (docs/re/crt.md) with input for them.
-GAME_SCANF = [(b" = %d", b" = 12"), (b" = %d", b"=-7"), (b"%d\n", b"42\n"), (b"%d\n", b"x"),
-              (b"%s %d %d %d %d %d\n", b"name 1 2 3 4 5\n"), (b"%s %d %d %d %d %d\n", b"name 1 2"),
-              (b"%x", b"ffFF"), (b"%x", b"0x1a"), (b"HTTP/%d.%d %d %n", b"HTTP/1.1 200 OK"),
-              (b"HTTP/%d.%d %d %n", b"HTTP/1.0 404")]
-EDGE_SCANF = [(b"", b"abc"), (b"%d", b""), (b"%d", b"   "), (b"%%", b"%"), (b"%%", b"x"), (b"%5d", b"1234567"),
-              (b"%0d", b"5"), (b"%*d %d", b"1 2"), (b"%i %i %i", b"0x10 010 -10"), (b"%o %o", b"777 8"),
-              (b"%u %u", b"-1 4294967296"), (b"%I64d %I64x", b"-9223372036854775808 ffffffffffffffff"),
-              (b"%hd %ld %Ld", b"70000 70000 1"), (b"%c%c%3c", b"abcdef"), (b"%s", b"word rest"),
-              (b"%3s %s", b"abcdef g"), (b"%[a-z]%[^a-z]", b"abcXYZ"), (b"%[]abc]", b"]a]b"),
-              (b"%[z-a]", b"mmm"), (b"%[^]]", b"abc]"), (b"%[", b"x"), (b"%e %f %g", b"1.5 -2e3 .5"),
-              (b"%lf %Lf %le", b"1e308 1e-400 3.5e"), (b"%5f", b"123.456"), (b"%f", b"-"), (b"%f", b"1e+x"),
-              (b"%p %n", b"12345678 "), (b"%d%n%d", b"1 2"), (b"abc%d", b"abd5"), (b" %d", b"\t\n\v\f 9"),
-              (b"%x", b"0x"), (b"%i", b"0x"), (b"%i", b"09"), (b"%X%d", b"ag"), (b"%2x", b"abc"),
-              (b"%1i", b"-5"), (b"%2i", b"0x5"), (b"%lc %C %S %ls", b"ab cd"), (b"%w", b"1"), (b"%y", b"y"),
-              (b"%*s%*c%*[a-z]", b"ab c def"), (b"%d %d", b"5"), (b"%F%N%d", b"7"), (b"%I6d", b"1"),
-              (b"%n", b""), (b"%d%%", b"5%"), (b"%\x80", b"\x80")]
-SCANF_EDGES = len(GAME_SCANF) + len(EDGE_SCANF)
-
-
-def scanf_conversion(rng: random.Random) -> tuple[bytes, bytes]:
-    """A random conversion and input for it (or not quite)."""
-    conv = rng.choices("dixXoupcsSCefgn[%", (12, 3, 4, 1, 2, 2, 1, 3, 6, 1, 1, 2, 3, 2, 1, 3, 1))[0]
-    spec = bytearray(b"%")
-    if rng.random() < 0.15:
-        spec += b"*"
-    width = rng.choice((None, None, None, 1, 2, 3, 5, 10, 400))
-    if width is not None:
-        spec += str(width).encode()
-    if conv in "dixXoun":
-        spec += rng.choice((b"", b"", b"h", b"l", b"I64", b"L", b"F", b"N"))
-    elif conv in "efg":
-        spec += rng.choice((b"", b"l", b"L", b"h"))
-    elif conv in "csCS[":
-        spec += rng.choice((b"", b"", b"l", b"h", b"w"))
-    if conv == "[":
-        sets = [b"a-z]", b"^a-z]", b"]a-c]", b"^]]", b"0-9.]", b"-a]", b"a-]", b"z-a]", b"^ \t]", b"abc"]
-        spec += b"[" + rng.choice(sets)
-    else:
-        spec += conv.encode()
-    if conv in "di":
-        text = rng.choice((b"", b"-", b"+")) + str(rng.choice((0, 1, 7, 42, 2147483647, 2147483648, 99999999999,
-                                                               rng.randrange(10 ** 6)))).encode()
-        if conv == "i" and rng.random() < 0.4:
-            text = rng.choice((b"0x1F", b"017", b"0X", b"08", b"-0x10"))
-    elif conv in "xXp":
-        text = rng.choice((b"", b"0x", b"0X")) + b"%x" % rng.getrandbits(rng.choice((4, 16, 32, 40)))
-    elif conv == "o":
-        text = b"%o" % rng.getrandbits(20) + rng.choice((b"", b"8", b"9"))
-    elif conv == "u":
-        text = rng.choice((b"", b"-")) + str(rng.getrandbits(33)).encode()
-    elif conv in "efg":
-        text = float_text(rng, None).strip()
-    elif conv in "cC":
-        text = text_value(rng, rng.randrange(1, 6))
-    elif conv in "sS[":
-        text = bytes(rng.choice(b"abcxyz019.-]^ \t") for _ in range(rng.randrange(0, 12)))
-    else:
-        text = b""
-    if rng.random() < 0.1:
-        text = text_value(rng, 3)
-    return bytes(spec), text
-
-
-def scanf_targets(rng: random.Random, lay, st, fmt: bytes, words: list[int]):
-    """A pointer to room enough for each assignment of `fmt` (a field of the
-    widest kind, or a string of the input's length and more), in place."""
-    k = 0
-    while (k := fmt.find(b"%", k)) >= 0:
-        k += 1
-        if fmt[k:k + 1] == b"%":
-            k += 1
-            continue
-        if fmt[k:k + 1] == b"*":
-            continue
-        words.append(place(lay, st, b"", 0, room=0x1A0))
-
-
-def scanf_case(rng: random.Random, lay, st, edge: int | None) -> Case:
-    """A scanf format, its input and the pointers it assigns through, in
-    place."""
-    case = Case()
-    if edge is not None:
-        fmt, text = (GAME_SCANF + EDGE_SCANF)[edge % SCANF_EDGES]
-    elif rng.random() < 0.2:
-        fmt, text = rng.choice(GAME_SCANF + EDGE_SCANF)
-    else:
-        fmt, text = bytearray(), bytearray()
-        for _ in range(rng.choice((1, 1, 2, 3, 4, 6))):
-            r = rng.random()
-            if r < 0.15:
-                lit = rng.choice((b",", b"x", b"=", b"ab"))
-                fmt += lit
-                text += lit if rng.random() < 0.85 else b"?"
-            elif r < 0.3:
-                fmt += rng.choice((b" ", b"\t", b"\n"))
-            spec, t = scanf_conversion(rng)
-            fmt += spec
-            text += rng.choice((b"", b" ", b"  ", b"\t", b"\n")) + t
-        fmt, text = bytes(fmt), bytes(text)
-    scanf_targets(rng, lay, st, fmt, case.words)
-    case.input = text
-    case.fmt = place(lay, st, fmt + b"\0", rng=rng)
-    return case
-
-
 # ------------------------------------------------------------- placed kinds
 
 # The kinds of arguments that this module places (value()), with their
 # numbers of edge cases.
-KINDS = {"printf-format": PRINTF_EDGES, "printf-varargs": 1, "printf-va-list": 1,
-         "scanf-format": SCANF_EDGES, "scanf-varargs": 1, "scanf-va-list": 1, "scanf-input": 1, "scanf-stream": 1,
-         "ld12": 18 + EDGE_DOUBLE_COUNT, "man12": 10, "mantissa-digits": 4, "fp-format": 2,
-         "float-text": FLOAT_TEXT_EDGES, "va-pointer": 1}
+KINDS = {"printf-format": PRINTF_EDGES, "printf-varargs": 1, "printf-va-list": 1, "va-pointer": 1}
 # Those that are lists of stack dwords.
-LISTS = {"printf-varargs", "scanf-varargs"}
-# The IEEE formats' descriptors, as _IeeeDbl and _IeeeFlt hold them.
-FP_FORMATS = [(0x400, -0x3FF & M32, 0x35, 0xB, 0x40, 0x3FF), (0x80, -0x7F & M32, 0x18, 8, 0x20, 0x7F)]
-# A string FILE for reading (_IOREAD | _IOSTRG), sscanf's.
-STRING_READ = 0x49
+LISTS = {"printf-varargs"}
 
 
 def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) -> int | list[int]:
     """A value of one of KINDS: an address of what it places, or for LISTS
     the dwords themselves. `index` is the state's in its edge states, else
-    None; `ctx` holds the state's printf or scanf case."""
-    edge = None if index is None else index % KINDS[base]
+    None; `ctx` holds the state's printf case."""
     if base.startswith("printf-"):
         case = ctx.get("printf") or ctx.setdefault("printf", printf_case(
             rng, lay, st, None if index is None else index % PRINTF_EDGES))
@@ -528,36 +294,6 @@ def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) 
             return list(case.words)
         # Room after the arguments: a malformed format reads on.
         return place(lay, st, b"".join(w.to_bytes(4, "little") for w in case.words), 0, room=0x20)
-    if base.startswith("scanf-"):
-        case = ctx.get("scanf") or ctx.setdefault("scanf", scanf_case(
-            rng, lay, st, None if index is None else index % SCANF_EDGES))
-        if base == "scanf-format":
-            return case.fmt
-        if base == "scanf-varargs":
-            return list(case.words)
-        if base == "scanf-va-list":
-            return place(lay, st, b"".join(w.to_bytes(4, "little") for w in case.words), 0, room=0x20)
-        text = place(lay, st, case.input + b"\0", rng=rng)
-        if base == "scanf-input":
-            return text
-        # _ptr, _cnt, _base, _flag, _file, _charbuf, _bufsiz, _tmpfname.
-        return place(lay, st, struct.pack("<IiIIIIII", text, len(case.input), text, STRING_READ, M32,
-                                          rng.getrandbits(32), 0, 0), 0)
-    if base == "ld12":
-        return place(lay, st, ld12_bytes(rng, edge), 0, room=4)
-    if base == "man12":
-        return place(lay, st, man12_bytes(rng, edge), 0, room=0x14)
-    if base == "mantissa-digits":
-        # The first digit nonzero: ___mtold12 of zeros never ends.
-        data = bytes([rng.randrange(1, 10)]) + bytes(
-            [0] * 0x1F if edge == 1 else [9] * 0x1F if edge == 2 else
-            [rng.randrange(10) if rng.random() < 0.8 else 0 for _ in range(0x1F)])
-        return place(lay, st, data, rng=rng)
-    if base == "fp-format":
-        f = FP_FORMATS[edge % 2 if edge is not None else rng.randrange(2)]
-        return place(lay, st, struct.pack("<6I", *f), 0)
-    if base == "float-text":
-        return place(lay, st, float_text(rng, edge) + b"\0", rng=rng)
     # va-pointer: a va_list's place, pointing into arguments: the numbers a
     # format's caller pushed, small ones and others.
     args = b"".join(struct.pack("<I", rng.choice((rng.randrange(-9, 100) & 0xFFFFFFFF, rng.getrandbits(32))))
