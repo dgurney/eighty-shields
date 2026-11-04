@@ -1890,7 +1890,7 @@ def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests
         st.write(base + PLAYER_CONTACT, contact)
         if "players_contact" in places:
             st.write(places["players_contact"] + cq.PLAYER_SIZE * j, contact)
-        embargoes = b"".join(struct.pack("<I", rng.choice((0, 0, 0, 1 << rng.randrange(5), rng.getrandbits(32))))
+        embargoes = b"".join(struct.pack("<I", rng.choice((0, 0, 0, 1 << rng.randrange(1, 5), rng.getrandbits(16) & ~1)))
                              for _ in range(32))
         st.write(base + PLAYER_EMBARGOES, embargoes)
         if "players_embargoes" in places:

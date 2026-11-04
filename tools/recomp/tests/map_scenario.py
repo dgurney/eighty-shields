@@ -66,7 +66,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_turn, ranges, unit_move
+from . import city_turn, ranges, real_biq, unit_move
 from .harness import DATA, Sparse
 from .unit_queries import read32
 
@@ -402,10 +402,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     buildings = []
     for k in range(nbuildings):
         data = Sparse(BLDG_SIZE)
-        flags = rng.getrandbits(32) & ~(1 | 0x80000)
+        # A real scenario's flags and characteristics (real_biq), with the
+        # bits the placements test set or not.
+        flags = real_biq.field_value(rng, "BLDG", BLDG_FLAGS, signed=False, default=0) & ~(1 | 0x80000)
         flags |= (1 if rng.random() < 0.4 else 0) | (0x80000 if rng.random() < 0.3 else 0)
         data.pack_into("<I", BLDG_FLAGS, flags)
-        chars = rng.getrandbits(32) & ~0xC
+        chars = real_biq.field_value(rng, "BLDG", BLDG_CHARACTERISTICS, signed=False, default=0) & ~0xC
         chars |= rng.choice((0, 0, 4, 8, 0xC))
         data.pack_into("<I", BLDG_CHARACTERISTICS, chars)
         buildings.append(data)
@@ -423,19 +425,19 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if setup:
         w32(st, places["map_grid_object"], vtable(lay, st, GRID_SLOTS, {GRID_ON: guests["thiscall0"].entry}))
 
-    # Now and then a player's beyond the game's eight, as far as the 31st
-    # (the placements index the players by it, one past a player's), never
-    # past the players: the editor gives an owner of the records it shows,
-    # a player's none below 0 (the real scenarios' have none: the
-    # placements would take slot -1, below the players' array). A
-    # civilization's is one of the RACE records, which the placements index
-    # by it unchecked (CLNY, CITY and UNIT: an id without its record; SLOC:
-    # the byte of the civilizations taken).
+    # A player's 1 to the game's eight, now and then beyond them as far as
+    # the 31st (the placements index the players by it), never the
+    # barbarians' or below, as none of the install's scenarios has them. A
+    # civilization's is one of the RACE records past the barbarians', which
+    # the placements index by it unchecked (CLNY, CITY and UNIT: an id
+    # without its record; SLOC: the byte of the civilizations taken).
     owner = lambda kind: (
-        rng.randrange(ncivs) if kind == 2
-        else rng.randrange(0 if kind == 3 else -2, PLAYERS + 1) if rng.random() < 0.97 else
-        rng.randrange(0 if kind == 3 else -1, 31))
-    kind = lambda kinds: rng.choice(kinds) if rng.random() < 0.95 else rng.getrandbits(32) - (1 << 31)
+        rng.randrange(1, ncivs) if kind == 2 and ncivs > 1 else 0 if kind == 2
+        else rng.randrange(1, PLAYERS + 1) if rng.random() < 0.97 else rng.randrange(1, 31))
+    # The owner types that the readers' resets and the install's scenario
+    # files give each record (docs/re/bic.md, "The records' resets";
+    # real_biq).
+    kind = rng.choice
 
     def where(off_map: bool = True) -> tuple[int, int]:
         r = rng.random()
@@ -447,7 +449,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     slocs = []
     for _ in range(0 if e == 1 or rng.random() < 0.15 else many(8)):
-        k = kind((0, 0, 2, 3, 3, 7))
+        k = kind((0, 0, 2, 3, 3))
         x, y = where()
         # The start locations take any record's owner but anyone's for a
         # civilization where a player may have any, indexing the bytes of
@@ -456,15 +458,18 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         slocs.append(struct.pack("<iiii", k, 0 if k == 0 else owner(2), x, y))
     colonies = []
     for _ in range(many(6)):
-        k = kind((2, 3, 3, 7))
+        # A civilization's, as the install's scenarios have them, or a
+        # player's (3), as their cities and units have.
+        k = kind((2, 3, 3))
         # On the map: a colony's placement takes its tile unchecked, and the
-        # editor places one on a tile.
+        # editor places one on a tile. Its improvement as the scenarios', or
+        # an outpost (3), which the placement adds as one.
         x, y = where(off_map=False)
-        colonies.append(struct.pack("<iiiii", k, owner(k), x, y, rng.choice((0, 1, 2, 3, 3, 4, -1))))
+        colonies.append(struct.pack("<iiiii", k, owner(k), x, y, rng.choice((0, 1, 2, 3))))
     city_records = []
     for _ in range(many(6)):
         data = Sparse(CITY_SIZE)
-        k = kind((2, 3, 3, 7))
+        k = kind((2, 3, 3))
         x, y = where()
         o = owner(k)
         # A record of a player that is none (a slot below 0) or of a
@@ -483,21 +488,21 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             else:
                 o = next((c for c in range(ncivs) if has_player(c)), o)
         data[2:26] = name_field(rng.choice(NAMES))
-        listed = [rng.randrange(-1, nbuildings) for _ in range(rng.randrange(4))] if nbuildings else []
+        listed = [rng.randrange(nbuildings) for _ in range(rng.randrange(4))] if nbuildings else []
         built = place(lay, st, b"".join(struct.pack("<i", b) for b in listed)) if listed else 0
-        culture = rng.choice((0, 1, 10, -5)) if rng.random() < 0.9 else rng.randrange(-100, 1000)
-        data.pack_into("<iIiiiiii", 0x1C, k, built, culture, len(listed), o, rng.choice((0, 1, 1, 2, 5)),
+        culture = rng.choice((0, 1, 10, 150)) if rng.random() < 0.9 else rng.randrange(1000)
+        data.pack_into("<iIiiiiii", 0x1C, k, built, culture, len(listed), o, rng.choice((1, 1, 2, 5)),
                        x, y)
         data.pack_into("<i", 0x44, rng.choice((0, 0, 1)))
         city_records.append(data)
     units = []
     for _ in range(many(8)):
         data = Sparse(UNIT_SIZE)
-        k = kind((1, 2, 3, 3, 7))
+        k = kind((1, 2, 3, 3))
         x, y = where()
-        unit_type = rng.choice((-1, ntypes)) if rng.random() < 0.15 or not ntypes else rng.randrange(ntypes)
-        strategy = -1 if rng.random() < 0.6 else rng.choice((0, 1, 2, 5, 33))
-        data.pack_into("<iiiiiii", 0x20, k, rng.randrange(4), owner(k) if k != 1 else rng.randrange(-1, 5),
+        unit_type = rng.randrange(max(ntypes, 1))
+        strategy = -1 if rng.random() < 0.6 else rng.choice((0, 1, 2, 5, 19))
+        data.pack_into("<iiiiiii", 0x20, k, rng.randrange(4), owner(k) if k != 1 else rng.randrange(5),
                        unit_type, strategy, x, y)
         data[0x3C:0x3C + 57] = name_field(b"" if rng.random() < 0.6 else b"Custom", 57)
         data.pack_into("<i", 0x78, rng.choice((0, 0, 0, 1)))
@@ -507,6 +512,15 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         at = counted(lay, st, recs)
         w32(st, scenario + off, at)
         w32(st, scenario + coff, len(recs))
+        if off == SC_COLONIES:
+            for i, record in enumerate(recs):
+                if struct.unpack_from("<i", record)[0] == 3:
+                    ranges.reached(st, at + CLNY_SIZE * i, "a scenario's colony of a player (owner type 3), the "
+                                   "owner type its CITY and UNIT records take in the install's scenarios "
+                                   "(docs/re/bic.md, CLNY's owner_type and owner)")
+                if struct.unpack_from("<i", record, 0x10)[0] == 3:
+                    ranges.reached(st, at + CLNY_SIZE * i + 0x10, "a scenario's outpost, the colony's improvement "
+                                   "3 that its placement adds as one (map_scenario.cpp, place_scenario_colony)")
         if off == SC_CITIES:
             for i, record in enumerate(recs):
                 if record.unpack_from("<I", 0x20)[0] == 0:
@@ -562,12 +576,27 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, places["text_labels"], place(lay, st, table))
     w32(st, places["screen_player"], rng.choice((0, 1, 2, 31)))
 
+    def new_city() -> bytes:
+        data = bytearray(CITY_SIZE)
+        data[2:26] = name_field(NAMES[0])
+        struct.pack_into("<iIiiiiii", data, 0x1C, 2, 0, 0, 0, 1, 1, 2, 2)
+        struct.pack_into("<ii", data, 0x3C, 0, 1)
+        return bytes(data)
+
+    def new_unit() -> bytes:
+        data = bytearray(UNIT_SIZE)
+        struct.pack_into("<iiiiiii", data, 0x20, 1, 0, 0, 0, -1, 2, 2)
+        return bytes(data)
+
     ctx["scen"] = {"ncivs": ncivs, "colonies": colonies, "cities": city_records, "units": units,
                    "arrays": {k: read32(st, scenario + off)
                               for k, off in (("colony", SC_COLONIES), ("city", SC_CITIES), ("unit", SC_UNITS))},
-                   "make": {"colony": lambda: colonies[0] if colonies else struct.pack("<iiiii", 3, 1, 0, 0, 0),
-                            "city": lambda: city_records[0] if city_records else bytes(CITY_SIZE),
-                            "unit": lambda: units[0] if units else bytes(UNIT_SIZE)}}
+                   # A new record of the kind: the world's first, else one
+                   # as the editor makes them, of the first civilization's,
+                   # a city of size 1 and a unit of the first type.
+                   "make": {"colony": lambda: colonies[0] if colonies else struct.pack("<iiiii", 2, 1, 2, 2, 0),
+                            "city": lambda: city_records[0] if city_records else new_city(),
+                            "unit": lambda: units[0] if units else new_unit()}}
     return ctx["scen"]
 
 

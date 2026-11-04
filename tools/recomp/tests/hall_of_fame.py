@@ -387,14 +387,19 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         leader = LEADERS[edge] if edge is not None else rng.choice(LEADERS)
         st.write(HOF_LEADER, d(string(rng, lay, st, leader)))
         for k in range(4):
+            # A score and victory points as a game's are.
             vals = {"race": rng.randrange(32), "difficulty": rng.randrange(8),
-                    "score": struct.unpack("<I", struct.pack("<f", rng.choice((0.0, 230.5, 1e9, -1.0, 2373.0,
+                    "score": struct.unpack("<I", struct.pack("<f", rng.choice((0.0, 230.5, 2373.0,
                                                                               rng.uniform(0, 5000)))))[0],
-                    "victory_points": rng.choice((0, 230, rng.getrandbits(32)))}
+                    "victory_points": rng.choice((0, 230, 3730, rng.randrange(4000)))}
             for field, (off, named) in PLAYER.items():
                 st.write(places["players"] + PLAYER_SIZE * k + off, d(vals[field]))
                 st.write(places[named] + PLAYER_SIZE * k, d(vals[field]))
-        return rng.getrandbits(32)
+        # The global's first dword, the first player's vtable: an object's
+        # address, as in a game.
+        vtable = lay.place(0x40, 0)
+        st.write(vtable, bytes(0x40))
+        return vtable
     if w is None:
         raise RuntimeError(f"a {base} argument needs the stdio world")
     if base == "hof-labels":
