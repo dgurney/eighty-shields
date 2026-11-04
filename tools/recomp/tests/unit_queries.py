@@ -219,6 +219,8 @@ CONTACT_OTHERS = (0, 0, 2, 4, 8, 12, 14, 24, 28, 32)
 PLAYER_HASH = 0x20D0
 PLAYERS, CIVS, CIV_SIZE = 4, 3, 0x974
 CITIES = 4
+# A city's name (city.h).
+CITY_NAME = 0x1E0
 # The lists by id (unit_list) and of the tiles' units (tile_units).
 LIST_SLOTS, LIST_LAST, NO_UNIT = 0x04, 0x10, 0x18
 LIST_FREE_HEAD, LIST_FREE_COUNT, LIST_CAPACITY, SPARE_SLOTS = 0x08, 0x0C, 0x14, 8
@@ -594,10 +596,22 @@ def wonders(rng: random.Random, lay, st, places: dict[str, int]) -> int:
     w32(st, places["scenario_buildings"], place(lay, st, data))
     w32(st, places["game"] + pq.GAME_WONDER_CITIES, place(lay, st, city_ids(rng, n)))
     items = []
+    cq = city_queries
     for _ in range(CITIES):
-        city = harness.Sparse(pq.CITY_SIZE)
+        city = harness.Sparse(max(cq.CITY_IMPROVEMENTS_TOO + 32, CITY_NAME + 24))
         # A player's, now and then any of the 32.
         city[pq.CITY_OWNER] = rng.randrange(1, PLAYERS) if rng.random() < 0.9 else rng.randrange(32)
+        # A few of the buildings built, which a city's defences ask of it,
+        # and their copy, which the game sets with them (city.h).
+        bits = bytearray(32)
+        for b in range(n):
+            if rng.random() < 0.15:
+                bits[b >> 3] |= 1 << (b & 7)
+        city[cq.CITY_IMPROVEMENTS:cq.CITY_IMPROVEMENTS + 32] = bits
+        city[cq.CITY_IMPROVEMENTS_TOO:cq.CITY_IMPROVEMENTS_TOO + 32] = bits
+        # And its name, which a message about it copies.
+        name = b"City %d" % len(items)
+        city[CITY_NAME:CITY_NAME + 24] = name.ljust(24, b"\0")
         items.append(place(lay, st, city) + pq.CITY_ITEM)
     w32(st, places["city_list"] + pq.CITY_LIST_SLOTS,
         place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))

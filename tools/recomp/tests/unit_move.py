@@ -2368,6 +2368,14 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         v = value(rng, lay, st, FOUND_WORLDS[base], edge, ctx, places, guests)
         found(rng, lay, st, places, guests, ctx)
         ctx["found"] = v if base == "found-city" else ctx["city-query"]["cities"][0]
+        if ctx.get("function") == "unit_ai_move_artillery":
+            # Artillery that attacked this turn without blitz (ability 2) has
+            # no moves left, and the AI moves no unit without them
+            # (ai_units.cpp, ai_move_artillery).
+            at = ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * unit_queries.read32(
+                st, v + unit_queries.UNIT["type"]) + unit_queries.TYPE["abilities"]
+            if not unit_queries.read32(st, at) & 1 << 2:
+                w32(st, v + UNIT_STATUS, unit_queries.read32(st, v + UNIT_STATUS) & ~4)
         return v
     if base.startswith("found-"):
         return found_value(rng, lay, st, base, edge, ctx, places)

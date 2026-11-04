@@ -410,6 +410,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         w32(st, continents + CONTINENT_SIZE * i + CONTINENT_TILES, rng.choice((1, 20, 21, 300)))
     w32(st, places["map_continents"], continents)
     if units:
+        # Each player's capital, its first city in the list or none, as a
+        # player has one where it has cities (invariants.cities).
+        for k in range(PLAYERS):
+            mine = [c for c in range(count) if owners[c] == k and items[c] and c <= last]
+            set_player(st, places, k, "capital", mine[0] if mine else -1)
         return addresses[own]
     # The city levels' largest sizes (RULE's, which the editor gives 0 to
     # 1000; the rules' 6 and 12), small now and then, as a scenario's, so

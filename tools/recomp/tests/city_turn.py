@@ -1484,9 +1484,9 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
         # unit's turn clears and the military test reads.
         u = Sparse(UNIT_1ED + 1)
         world.unit_init(u)
-        # Its owner, its race (the first RACE record, which every world
-        # here has) and 0.
-        u.pack_into("<iii", UNIT_OWNER, k if rng.random() < 0.6 else rng.randrange(cq.PLAYERS), 0, 0)
+        # Its owner, its race (the owner's, as a player's units are) and 0.
+        owner_ = k if rng.random() < 0.6 else rng.randrange(cq.PLAYERS)
+        u.pack_into("<iii", UNIT_OWNER, owner_, read32(st, places["players"] + cq.PLAYER_SIZE * owner_ + PLAYER_RACE), 0)
         u[UNIT_1ED] = 0
         # Its name, empty as init leaves it, and its id, its slot's.
         u[UNIT_NAME] = 0
@@ -1946,8 +1946,10 @@ def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests
         from . import biq
         w32(st, places["scenario"] + SCENARIO_FLAVORS, game_flavors(rng, lay, st, biq))
     for u in units:
-        # Its race, one of the three RACE records.
-        w32(st, u + UNIT_RACE, rng.choice((0, 1, 1)))
+        # Its race, its owner's, of the civilizations' records.
+        owner_ = read32(st, u + UNIT_OWNER)
+        w32(st, u + UNIT_RACE, read32(st, places["players"] + cq.PLAYER_SIZE * owner_ + PLAYER_RACE)
+            if 0 <= owner_ < cq.PLAYERS else 1)
     game = places["game"]
     st.write(game + GAME_BY_RANK, b"".join(struct.pack("<i", rng.randrange(cq.PLAYERS)) for _ in range(32)))
     players_less_one(st, places)
@@ -2445,9 +2447,11 @@ def government_world(rng: random.Random, lay, st, places: dict[str, int], q: dic
             # of an invisible army.
             v = real_biq.field_value(rng, "PRTO", TYPE_ABILITIES, signed=False, default=rng.getrandbits(31))
             w32(st, a, v & ~(ARMY_INVISIBLE if rng.random() < 0.95 else 0))
+    # The players' races at their named global too, as at `players`.
     if "players_race" in places:
         for j in range(cq.PLAYERS):
-            w32(st, places["players_race"] + cq.PLAYER_SIZE * j, 1)
+            w32(st, places["players_race"] + cq.PLAYER_SIZE * j,
+                read32(st, places["players"] + cq.PLAYER_SIZE * j + PLAYER_RACE))
     w32(st, player + PLAYER_MOBILIZED, rng.choice((0, 0, 1)))
     turn = q["turn"]
     # A scientific age (bit 0) and its last turn, which its start sets to
@@ -2626,7 +2630,7 @@ def plague_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, c
             value_ranges.reached(st, a + CITY_LOSSES, "each unit the plague kills counts one")
         # Its animation's id, as real games' cities have it (docs/re/cities.md,
         # animation_id), or the plague's in an infected city.
-        animation = rng.choice((0, 0, 2, -1, PLAGUE_ANIMATION) if infected else (0, 0, 2, -1))
+        animation = PLAGUE_ANIMATION if infected and rng.random() < 0.8 else rng.choice((0, 0, 2, -1))
         w32(st, a + CITY_ANIMATION, animation)
         if animation == PLAGUE_ANIMATION:
             value_ranges.reached(st, a + CITY_ANIMATION, plague)

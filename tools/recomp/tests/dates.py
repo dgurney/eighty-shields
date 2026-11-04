@@ -31,7 +31,7 @@ from __future__ import annotations
 import random
 import struct
 
-from .harness import Sparse
+from .harness import Sparse, game_place
 
 M32 = 0xFFFFFFFF
 
@@ -98,6 +98,11 @@ def date(rng: random.Random, lay, st, places: dict[str, int], edge: int | None) 
     return a
 
 
+# The list that unit_retreat (0x005bfb60) adds to: 0x2000 entries at
+# 0x007b51c8, a free one 0, beside six arrays of as many from 0x0078f1c8 and
+# a flag at 0x007bd1c8, the image's uninitialised data.
+RETREAT_LIST, RETREAT_LIST_SIZE = 0x0078F1C8, 0x2E004
+
 def fighter(rng: random.Random, fought: bool) -> bytes:
     """The fighter's bytes (the kind's): the start's zeros, or with `fought`
     the last battle's."""
@@ -131,5 +136,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "fighter":
         a = lay.place(FIGHTER_SIZE, 0)
         st.write(a, fighter(rng, (edge == 1) if edge is not None else rng.random() < 0.7))
+        # The list that a defender's retreat adds to (unit_retreat), empty
+        # as the loader leaves it.
+        st.write_zeros(game_place(RETREAT_LIST), RETREAT_LIST_SIZE)
         return a
     return TURN_EDGES[edge] if edge is not None else rng.randrange(650)
