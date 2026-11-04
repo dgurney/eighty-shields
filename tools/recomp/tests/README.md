@@ -67,10 +67,12 @@ compacts the results it used into the usual cache files.
 
 The tests run in driver processes, `-j` of them at a time (default:
 `CIV3R_JOBS`, or one per CPU), each from a spec that a process of its own makes (making the
-states takes long too) and streams to the driver through a pipe, a test at
-a time, so that the driver runs a test while the next one's states are
-made. No spec is stored: a full run's would take tens
-of gigabytes (`--keep-specs` keeps a copy, below). The specs
+states takes long too) and streams to the driver through a pipe, a state at
+a time, so that the driver runs a state while the next one is made. Neither
+side holds a test's states together (a part of a test can have thousands of
+states of a world each, hundreds of megabytes), and no spec is stored: a
+full run's would take tens of gigabytes (`--keep-specs` keeps a copy,
+below). The specs
 are planned so that the processes finish together: from the time each test
 took in earlier runs (`times.json`, kept with Unicorn's results, below), tests that take long have their
 states split over several specs and the others share specs, and the specs
