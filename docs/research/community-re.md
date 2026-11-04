@@ -39,7 +39,7 @@ How to read this document:
    RIFF-like chunks plus an embedded SMF MIDI, fully documented. FLC is standard FLIC with a
    Civ3 header extension. Bink 1 (`BIKi`) decodes with FFmpeg: all 10 movies in our install
    decode with no errors under FFmpeg 8.1.2 (the system build used for this check; the
-   remaster builds its own n8.0.3). [verified]
+   remaster builds its own n9.0.2). [verified]
 
 ## 1. C3X (Flintlock / maxpetul)
 

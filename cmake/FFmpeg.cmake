@@ -8,7 +8,7 @@
 # user's cache (CIV3_CACHE_ROOT), keyed on the tag, the configure flags and
 # the compiler: a build directory whose key is there uses them and builds
 # nothing, and the first one to build a key adds it.
-set(FFMPEG_TAG n8.0.3)
+set(FFMPEG_TAG n9.0.2)
 set(FFMPEG_FLAGS
 	--disable-everything --disable-autodetect --disable-programs --disable-doc
 	--disable-network --disable-avdevice --disable-avfilter --disable-swscale
