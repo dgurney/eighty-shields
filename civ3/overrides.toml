@@ -5211,7 +5211,7 @@ level = "native"
 [unit_step]
 address = 0x005b8fc0
 args = ["ecx=attack-unit", "move-direction", "only-of:0", "only-of:0", "bool"]
-globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image" }
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image", text_labels = "label-table", text_buffer = "text-buffer" }
 level = "native"
 
 # What the moves call: the escorters' walk (index, first), a stealth
@@ -5573,7 +5573,7 @@ level = "native"
 [player_can_do_worker_job]
 address = 0x0055efa0
 args = ["ecx=move-owner", "move-job", "move-x", "move-y", "bool"]
-globals = { map = "map-world", multiplayer_state = "only-of:0,0,0,4,5", str_mimimi = "image" }
+globals = { map = "map-world", multiplayer_state = "only-of:0,0,0,4,5", str_mimimi = "image", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 

@@ -2369,6 +2369,14 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         v = value(rng, lay, st, FOUND_WORLDS[base], edge, ctx, places, guests)
         found(rng, lay, st, places, guests, ctx)
         ctx["found"] = v if base == "found-city" else ctx["city-query"]["cities"][0]
+        if ctx.get("function") == "unit_ai_naval_power":
+            # A naval power's type has an attack: the install's PRTO
+            # records of strategy bit 8 all have one (121 of them), and the
+            # AI's odds of its battles divide by it and the defence.
+            at = ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * unit_queries.read32(
+                st, v + unit_queries.UNIT["type"]) + unit_queries.TYPE["attack"]
+            if not unit_queries.read32(st, at):
+                w32(st, at, rng.randrange(1, 13))
         if ctx.get("function") == "unit_ai_move_artillery":
             # Artillery that attacked this turn without blitz (ability 2) has
             # no moves left, and the AI moves no unit without them
