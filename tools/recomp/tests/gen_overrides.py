@@ -4975,6 +4975,11 @@ REACHED_ARGS = {
 # map_grow_region's regions around a tile at the edge of a map that does not
 # wrap are the words an earlier call left (civ3/game/map_terrain.cpp).
 STALE_HEAP = {"compress_file", "scenario_read_buildings"}
+# The main screen's functions that read the selected unit's world (the
+# commands' world, unit_commands.make_world) though no input names a unit.
+COMMAND_WORLDS = {"main_screen_unit_at", "main_screen_perform_action", "main_screen_open_right_click_menu",
+                  "main_screen_key_down", "main_screen_issue_command", "main_screen_upgrade_all_units",
+                  "main_gui_button_press", "main_gui_set_up_command_buttons"}
 STALE_STACK, STALE_STACK_SIZE = {"scenario_read_civilizations", "map_grow_region", "unit_ai_captive_home"}, 0x4000
 # Functions that add 1 to a tally of players[-1], before the players' array,
 # where a unit's or citizen's race is one no player plays (0x00539d60 gives
@@ -5316,7 +5321,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # The kinds that make a unit's world first, which the zone of
         # control's kinds make otherwise (unit_queries.zoc).
         ctx["unit-kinds"] = {k.base for _, k in args}
-        if "main-gui" in bases:
+        command_world = "main-gui" in bases or name in COMMAND_WORLDS
+        if command_world:
             ctx["unit-kinds"].add("command-unit")
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_queries.FIRST):
             if k.base in unit_queries.KINDS:
@@ -5364,12 +5370,15 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = tile_rules.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
             if k.base in dates.KINDS:
                 vals[j] = dates.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # The interface needs a selected unit's world even when no input
+        # names one; keep prerequisites out of unrelated game globals. The
+        # main screen's functions' command kinds take it.
+        if name in COMMAND_WORLDS and "command-unit" not in bases:
+            unit_commands.make_world(rng, lay, st, places, guests, ctx, None)
         # And of the commands'.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_commands.FIRST):
             if k.base in unit_commands.KINDS:
                 vals[j] = unit_commands.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
-        # The interface needs a selected unit's world even when no input
-        # names one; keep prerequisites out of unrelated game globals.
         if "main-gui" in bases and "command-unit" not in bases:
             unit_commands.make_world(rng, lay, st, places, guests, ctx, None)
         # And of the moves'.
@@ -7218,6 +7227,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         stubs_ = import_stubs(ov, globals_at)
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
+                                     | (parse_kind("command-unit").callbacks() if ov.name in COMMAND_WORLDS else set())
                                      | {g for n in stub_of for g in stubs_[n].callbacks}
                                      | {g for f in closure if f in stubs for g in GAME_STUBS[stubs[f]].callbacks})}
         deps = [copies[-f if f == va and f in stubs else f] for f in closure] + list(stub_of.values()) + \
@@ -7307,7 +7317,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             {f"copy:{n}": copies[f] for n, f in zip(map_scenario.COPIED, scenario_methods)} | \
             {f"copy:{n}": copies[f] for n, f in zip(city_turn.CIV_COPIED.values(), civ_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))
-        wide = any(k.base in WIDE_KINDS for _, k in args_)
+        wide = any(k.base in WIDE_KINDS for _, k in args_) or ov.name in COMMAND_WORLDS
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
                                      process=process, places=globals_at, heap_size=ov.heap or HEAP_SIZE,
                                      pushed=pushed, wide=wide, failures=crt[0] <= va < crt[1], rec=value_ranges.record(),

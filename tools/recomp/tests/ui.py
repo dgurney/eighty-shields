@@ -902,6 +902,9 @@ def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict
     st.write(a + 0x2E198, bytes([rng.randrange(2)]))
     st.write(a + 0x4ECC, d(rng.choice((0, 0, 1, 0x7F00))) + bytes([rng.choice((0, 0, 1))]))
     st.write(a + 0x4E98, d(rng.randrange(20)) + d(rng.randrange(20)))
+    # The flag that selecting a unit clears (main_screen.h, unknown_4e80),
+    # which a key's path reads.
+    st.write(a + 0x4E80, bytes([rng.randrange(2)]))
     st.write(a + 0x2E150, bytes(0x14))
     unit = (ctx or {}).get("query", {}).get("unit", 0)
     # The unit's vtable: its AI's liking of a telepad (0x2c, as the commands'

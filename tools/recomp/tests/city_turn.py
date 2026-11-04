@@ -2143,12 +2143,16 @@ def espionage_world(rng: random.Random, lay, st, places: dict[str, int], guests,
         words[CIV_FREE_TECH // 4] = q["civ_free_tech"]
     words[CIV_LEADER_TITLE // 4] = guests["thiscall0"].entry
     words[CIV_AGGRESSION // 4] = guests["thiscall0"].entry
-    civ = Sparse(CIV_SIZE)
-    civ.pack_into("<I", 0, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
-    civ.pack_into("<I", CIV_TITLE, place(lay, st, b"Leader\0"))
-    civ.pack_into("<I", CIV_LEADER_GENDER, rng.randrange(2))
-    # The one record, which the players' race 0 is of, and its count.
-    cq.unit_queries.scenario_array(st, places, {}, "civilizations", place(lay, st, civ), 1)
+    civ = Sparse(CIV_SIZE * 2)
+    vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+    title = place(lay, st, b"Leader\0")
+    for i in range(2):
+        civ.pack_into("<I", CIV_SIZE * i, vtable)
+        civ.pack_into("<I", CIV_SIZE * i + CIV_TITLE, title)
+        civ.pack_into("<I", CIV_SIZE * i + CIV_LEADER_GENDER, rng.randrange(2))
+    # The barbarians' record and the civilization's, which the players'
+    # race 1 is of, and their count.
+    cq.unit_queries.scenario_array(st, places, {}, "civilizations", place(lay, st, civ), 2)
     kind = rng.choice((1, 2))
     e = player + PLAYER_ESPIONAGE + ESPIONAGE_SIZE * rng.randrange(2)
     st.write(e + 0x1C, struct.pack("<iBxxxiiiiii", k, rng.choice((0, 50, 75, 95, 100)), rng.randrange(9), kind,

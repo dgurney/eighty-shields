@@ -4175,7 +4175,7 @@ level = "native"
 [main_screen_unit_at]
 address = 0x004e3e90
 args = ["ecx=main-screen-keys", "command-x", "command-y", "command-target"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", main_screen_unit = "command-target", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd" }
+globals = { map = "map-world", main_screen_unit = "command-target", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd" }
 level = "native"
 
 [main_screen_production_menu]
@@ -4367,7 +4367,7 @@ level = "native"
 [main_screen_perform_action]
 address = 0x004e6db0
 args = ["ecx=main-screen-keys", "only-of:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23", "command-x", "command-y"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
 states = 1024
 returns = "none"
 level = "native"
@@ -4440,7 +4440,7 @@ recompiled = true
 [main_screen_open_right_click_menu]
 address = 0x004e8850
 args = ["ecx=main-screen-menu", "command-x", "command-y", "span:125,577", "span:186,525"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", "popup_vtable+0x170" = "callback:thiscall6", multiplayer_state = "enum:7", "game+0x24" = "one-of:0,0,0x400", "game+0x28" = "one-of:0,1,0xc,0xd", "text_param_colors+0x24" = "one-of:0,1,4,31", game_setup_unknown_1a72 = "one-of:0,0,1", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", _pctype = "image:-2:0x202" }
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", multiplayer_state = "enum:7", "game+0x24" = "one-of:0,0,0x400", "game+0x28" = "one-of:0,1,0xc,0xd", "text_param_colors+0x24" = "one-of:0,1,4,31", game_setup_unknown_1a72 = "one-of:0,0,1", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", _pctype = "image:-2:0x202" }
 returns = "none"
 level = "native"
 
@@ -4509,7 +4509,7 @@ recompiled = true
 address = 0x004e05f0
 args = ["ecx=main-screen-keys", "key-char", "key-code"]
 states = 4096
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,0xc,0xf", screen_player = "only-of:1,2", "game+0x15c" = "one-of:0,1", "game+0x339" = "one-of:0,1", quit_game = "one-of:0,0,0,0,0,0,0,1", console_open = "one-of:0,0,0,0,0,0,0,1", key_swallowed = "one-of:0,0,0,0,0,0,0,1", keys_off = "one-of:0,0,0,0,0,0,0,1", "map_drag+8" = "one-of:0,1", zoom_city = "one-of:0xffffffff,0,1", map_zoomed = "one-of:0,1", game_setup_unknown_1a72 = "one-of:0,0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_zero = "image", str_one = "image" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,0xc,0xf", screen_player = "only-of:1,2", "game+0x15c" = "one-of:0,1", "game+0x339" = "one-of:0,1", quit_game = "one-of:0,0,0,0,0,0,0,1", console_open = "one-of:0,0,0,0,0,0,0,1", key_swallowed = "one-of:0,0,0,0,0,0,0,1", keys_off = "one-of:0,0,0,0,0,0,0,1", "map_drag+8" = "one-of:0,1", zoom_city = "one-of:0xffffffff,0,1", map_zoomed = "one-of:0,1", game_setup_unknown_1a72 = "one-of:0,0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_zero = "image", str_one = "image" }
 level = "native"
 
 [tutorial_key_check]
@@ -4567,7 +4567,7 @@ recompiled = true
 [main_screen_issue_command]
 address = 0x004daa70
 args = ["ecx=main-screen-keys", "command", "command-target"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", achievements_on = "one-of:0,1" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", achievements_on = "one-of:0,1" }
 states = 4096
 returns = "al"
 level = "native"
@@ -4773,7 +4773,7 @@ recompiled = true
 [main_screen_upgrade_all_units]
 address = 0x004de8b0
 args = ["ecx=main-screen-keys", "command-type"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_upgrade_all = "image", str_no_units_to_upgrade_all = "image", str_no_gold_to_upgrade_all = "image" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_upgrade_all = "image", str_no_units_to_upgrade_all = "image", str_no_gold_to_upgrade_all = "image" }
 returns = "none"
 level = "native"
 
@@ -4784,14 +4784,14 @@ level = "native"
 [main_gui_button_press]
 address = 0x005577f0
 args = ["ecx=main-gui", "gui-button"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", game_setup_unknown_1a72 = "one-of:0,0,1", str_menu_main = "image", jgl = "object:jgl_hwnd@0x20" }
+globals = { map = "map-world", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", game_setup_unknown_1a72 = "one-of:0,0,1", str_menu_main = "image", jgl = "object:jgl_hwnd@0x20" }
 returns = "none"
 level = "native"
 
 [main_gui_set_up_command_buttons]
 address = 0x00550bb0
 args = ["ecx=main-gui"]
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", "game+0x20" = "one-of:0,0x10000000" }
+globals = { map = "map-world", multiplayer_state = "enum:7", main_screen_unit = "gui-unit", "game+0x20" = "one-of:0,0x10000000" }
 returns = "none"
 level = "native"
 
