@@ -87,9 +87,9 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   what the AI's value of a deal reads too (dealer_world, value_world), for
   the AI's negotiations (civ3/game/ai_diplomacy.cpp);
 - deal-list: a list of a deal's items (a TripleList) of such a world;
-- deal-kind, deal-sub: an item's kind and sub-kind: mostly of those the
-  deals know, for a sub-kind a treaty's, a player, a resource, a tech, a
-  city's or a unit's id, else -1 or one past them;
+- deal-kind, deal-sub: an item's kind and sub-kind, of those the deals
+  know (docs/re/diplomacy.md): for a sub-kind a treaty's, a map's or
+  gold's, a player, a resource, a tech, a city's or a unit's id;
 - deal-good: a GOOD record of such a world, now and then -1;
 - triple-list: a TripleList of a few nodes, on its own, whose nodes'
   deletion is a callback; triple-node: one of its nodes, or none;
@@ -2155,15 +2155,17 @@ def deal_sub(rng: random.Random, q: dict, kind: int | None = None) -> int:
     or a unit's id."""
     if kind is None:
         kind = rng.randrange(DEAL_KINDS)
-    if kind in (0, 7, 3):
-        return rng.choice((0, 0, 1, 2, -1))
+    if kind == 0:
+        return rng.choice((0, 0, 1, 2))
+    if kind in (3, 7):
+        return rng.choice((0, 0, 1))
     if kind in (1, 2, 4):
         return rng.randrange(cq.PLAYERS)
     if kind in (5, 6):
         return rng.randrange(max(q["goods"], 1))
     if kind == 8:
         return rng.randrange(q["techs"])
-    return rng.choice((0, 1, 2, 3, -1))
+    return rng.choice((0, 1, 2, 3))
 
 
 def deal_sub_edge(q: dict, kind: int | None, edge: int) -> int:
@@ -2174,7 +2176,7 @@ def deal_sub_edge(q: dict, kind: int | None, edge: int) -> int:
         return (0, max(q["goods"], 1) - 1)[edge]
     if kind == 8:
         return (0, q["techs"] - 1)[edge]
-    return (-1, 3 if kind not in (0, 7, 3) else 2)[edge]
+    return (0, {0: 2, 3: 1, 7: 1}.get(kind, 3))[edge]
 
 
 def dealer_world(rng: random.Random, lay, st, places: dict[str, int], guests, q: dict, k: int):

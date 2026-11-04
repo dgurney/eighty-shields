@@ -11,10 +11,11 @@ registers the kinds among its combined ones, whose edge cases combine:
 - noise-carve, noise-carve-or-null: another such noise map, whose cells at
   x = 32 and 96 the carve reads, or (the fill's) none;
 - noise-width, noise-height, noise-frequency, noise-flags, noise-seed: the
-  fill's arguments: a map's size, mostly small, else 0, 1, the game's
-  largest, negative ones or the limits; the frequency, mostly 0 to 7, else
-  around the limits, whose subtraction from 6 wraps; the flags, the five
-  bits mostly, else random; a seed, 0 now and then (timeGetTime's);
+  fill's arguments as its callers (map_generation.cpp, map_terrain.cpp)
+  pass them: the map's width and height, mostly small, else the game's
+  least and largest; a frequency of 2, 3 or 5; the flags of a map that
+  wraps one way or both, its poles low and its seams one or two; a seed,
+  0 now and then (timeGetTime's);
 - noise-x, noise-y: a tile of the noise-map's map: its first, last or
   middle row or column, else any;
 - noise-percent: the threshold's share, 0 to 100 mostly (the land's
@@ -76,9 +77,12 @@ def map_side(rng: random.Random, most: int = 24) -> int:
 NOISE_EDGES = [(100, 50, 0x03, "random"), (20, 16, 0x09, "random"), (362, 362, 0x1B, "random"),
                (16, 16, 0x04, "flat"), (16, 16, 0x00, "two"), (130, 64, 0x17, "slope"), (16, 18, 0x08, "zero"),
                (256, 256, 0x1F, "full")]
-SIZE_EDGES = [1, 0, 2, 100, 362, -1, 0x7FFFFFFF, -0x80000000]
-FREQUENCY_EDGES = [0, 2, 3, 6, 7, -1, -0x80000000, 0x7FFFFFFF]
-FLAG_EDGES = [0, 1, 2, 3, 8, 9, 0x10, 0x19, 0x1F, M32]
+# The map's sizes (16 to 362 and even, the new game's setup's), and the
+# frequencies and flags that the fill's callers pass: wraps_x and wraps_y or
+# low_poles, two_seams, and a seams map's wraps_y alone.
+SIZE_EDGES = [16, 18, 60, 100, 160, 362]
+FREQUENCY_EDGES = [2, 3, 5]
+FLAG_EDGES = [0, 1, 2, 3, 9, 0x13, 0x19]
 SEED_EDGES = [0, 1, M32, 0x7FFFFFFF]
 PERCENT_EDGES = [0, 1, 0x1B, 0x52, 0x60, 100, 101, 255, 0xFFFFFF60]
 
@@ -187,7 +191,7 @@ def noise_map(rng: random.Random, lay, st, edge: int | None) -> tuple[int, int, 
 def size(rng: random.Random, edge: int | None) -> int:
     if edge is not None:
         return SIZE_EDGES[edge] & M32
-    return rng.randrange(1, 400) if rng.random() < 0.9 else rng.choice(SIZE_EDGES) & M32
+    return 2 * rng.randrange(8, 60) if rng.random() < 0.9 else rng.choice(SIZE_EDGES)
 
 
 def gen_map(rng: random.Random, lay, st, guests, edge: int | None) -> int:
@@ -311,11 +315,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base in ("noise-width", "noise-height"):
         return size(rng, edge)
     if base == "noise-frequency":
-        return (FREQUENCY_EDGES[edge] if edge is not None else
-                rng.randrange(-1, 8) if rng.random() < 0.9 else rng.choice(FREQUENCY_EDGES)) & M32
+        return FREQUENCY_EDGES[edge] if edge is not None else rng.choice(FREQUENCY_EDGES)
     if base == "noise-flags":
-        return FLAG_EDGES[edge] if edge is not None else \
-            rng.randrange(32) if rng.random() < 0.9 else rng.getrandbits(32)
+        return FLAG_EDGES[edge] if edge is not None else rng.choice(FLAG_EDGES)
     if base == "noise-seed":
         return SEED_EDGES[edge] if edge is not None else 0 if rng.random() < 0.15 else rng.getrandbits(32)
     if base == "noise-percent":

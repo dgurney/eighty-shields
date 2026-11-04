@@ -1039,6 +1039,27 @@ why = "the orders in the city's queue, of its 9 (civ3/include/civ3/game/city.h, 
 values = [1, 10]
 why = "RULE's border factor (game_rules.h, border_factor), as real games' scenario objects hold it: the walks' scenario|rules.border_factor, 1 and 10 (10 in every scenario file of the install)"
 
+["game|player_bits"]
+mask = 0xffffffff
+why = "a bit per player in the game: the barbarians (0) and up to 31 civilizations, as the new game's setup clamps the players to 1..31 (civ3/game/new_game.cpp, players_max), any of whom a game can have lost"
+
+["kind:noise-width"]
+lo = 16
+hi = 362
+even = true
+why = "the noise fill's callers pass the map's width (map_generation.cpp, map_terrain.cpp), which the new game's setup clamps to 16..362 and makes even (docs/re/players.md, the new game's setup, step 2)"
+
+["kind:noise-height"]
+lo = 16
+hi = 362
+even = true
+why = "the noise fill's callers pass the map's height (map_generation.cpp, map_terrain.cpp), which the new game's setup clamps to 16..362 and makes even (docs/re/players.md, the new game's setup, step 2)"
+
+["kind:deal-kind"]
+lo = 0
+hi = 10
+why = "a deal item's kind, of the jump tables of its application (0x0050357c) and end (0x00503804): 0 a treaty to 10 a unit (docs/re/diplomacy.md, the deals' kinds)"
+
 ["scenario.governments[]|immune_to"]
 lo = -1
 hi = 8

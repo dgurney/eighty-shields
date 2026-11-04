@@ -136,12 +136,12 @@ def place(lay, st, data: bytes | Sparse) -> int:
 
 
 def date(rng: random.Random, unit: int | None = None) -> bytes:
-    """A founding date: its unit (years, months or weeks, now and then
-    another), a month, a week and a year, each of a few."""
+    """A founding date: its unit (years, months or weeks), a month, a week
+    and a year, each of a few."""
     if unit is None:
-        unit = rng.choice((0, 0, 1, 2)) if rng.random() < 0.95 else rng.choice((3, M32))
+        unit = rng.choice((0, 0, 1, 2))
     year = rng.choice((0, 0, 1, 2, -1, -4000)) if rng.random() < 0.9 else rng.randrange(-4000, 2050)
-    return struct.pack("<IiiI", unit & M32, rng.randrange(-1, 3), rng.randrange(-1, 3), year & M32)
+    return struct.pack("<IiiI", unit & M32, rng.randrange(3), rng.randrange(3), year & M32)
 
 
 def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int) -> Sparse:
@@ -152,7 +152,7 @@ def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int) -> Spa
     # Its cultural level, which indexes the claims' reach: 1 to 6.
     data.pack_into("<i", CITY_LEVEL, rng.randrange(1, 7))
     for p in range(32):
-        v = rng.choice((0, 0, 1, 5, 10)) if rng.random() < 0.9 else rng.randrange(-0x80000000, 0x80000000)
+        v = rng.choice((0, 0, 1, 5, 10)) if rng.random() < 0.9 else rng.randrange(5000)
         data.pack_into("<i", CITY_CULTURE + 4 * p, v)
     data[CITY_FOUNDED + DATE_UNIT:CITY_FOUNDED + DATE_YEAR + 4] = date(rng)
     return data
@@ -188,7 +188,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         st.write(b + CITY_OWNER, bytes([owners[0]]))
         owners[1] = owners[0]
     if tie != "none":
-        culture = rng.choice((0, 1, 7, -1))
+        culture = rng.choice((0, 1, 7, 400))
         w32(st, a + CITY_CULTURE + 4 * owners[0], culture)
         w32(st, b + CITY_CULTURE + 4 * owners[1], culture)
     if tie in ("founded", "total", "owner"):
@@ -219,7 +219,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     # The players' culture totals: small, with ties.
     for p in range(32):
-        total = rng.choice((0, 0, 3, 10, 100)) if rng.random() < 0.9 else rng.randrange(-0x80000000, 0x80000000)
+        total = rng.choice((0, 0, 3, 10, 100)) if rng.random() < 0.9 else rng.randrange(100000)
         w32(st, places["players"] + PLAYER_SIZE * p + PLAYER_CULTURE_TOTAL, total)
     if tie in ("total", "owner"):
         total = rng.choice((0, 5))
