@@ -1484,9 +1484,12 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
         # unit's turn clears and the military test reads.
         u = Sparse(UNIT_1ED + 1)
         world.unit_init(u)
-        # Its owner, its race (the owner's, as a player's units are) and 0.
+        # Its owner, its race (the owner's, as a player's units are; in a
+        # spy's world every player's is the first civilization's, which
+        # espionage_world gives them after this) and 0.
         owner_ = k if rng.random() < 0.6 else rng.randrange(cq.PLAYERS)
-        u.pack_into("<iii", UNIT_OWNER, owner_, read32(st, places["players"] + cq.PLAYER_SIZE * owner_ + PLAYER_RACE), 0)
+        race = 1 if ctx.get("spy-world") else read32(st, places["players"] + cq.PLAYER_SIZE * owner_ + PLAYER_RACE)
+        u.pack_into("<iii", UNIT_OWNER, owner_, race, 0)
         u[UNIT_1ED] = 0
         # Its name, empty as init leaves it, and its id, its slot's.
         u[UNIT_NAME] = 0
