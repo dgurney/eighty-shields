@@ -2270,18 +2270,17 @@ class RealValues(unittest.TestCase):
         self.assertIsNone(ranges._field_finding(mem, 0x1000, 4, "p", p))
 
     def test_embedded_walk_keeps_neighbouring_objects_apart(self):
-        from types import SimpleNamespace
         from . import harness, ranges
 
         lst = harness.game_place(0x500000)
         slots, city, entries = (harness.DATA + off for off in (0x100, 0x200, 0x400))
-        rec = SimpleNamespace(bases={
+        rec = ranges.Record({"bases": {
             "city_list": {"kind": "r", "addr": 0x500000, "size": 0x18},
             "cities[]": {"kind": "h", "parent": "city_list", "size": 0x80},
             "cities[].queue": {"kind": "e", "parent": "cities[]", "offset": 0x20, "size": 0x10,
                                   "dims": [], "fields": {"entries": {"offset": 0, "type": "p"}}},
             "cities[].queue.entries[]": {"kind": "h", "parent": "cities[].queue", "size": 4},
-        })
+        }, "functions": {}})
         mem = ranges.Memory([(lst + 4, struct.pack("<I", slots)), (lst + 0x10, bytes(4)),
                              (slots, struct.pack("<iI", -1, city + 0x1C)), (city + 4, bytes(4)),
                              (city + 0x20, struct.pack("<I", entries) + bytes(12)), (entries, bytes(4))])
@@ -2304,14 +2303,13 @@ class RealValues(unittest.TestCase):
                     self.assertEqual(objects("cities[].queue.entries[]"), [entries] if present else [])
 
     def test_embedded_array_keeps_every_element(self):
-        from types import SimpleNamespace
         from . import harness, ranges
 
         at = harness.game_place(0x500000)
-        rec = SimpleNamespace(bases={
+        rec = ranges.Record({"bases": {
             "players": {"kind": "r", "addr": 0x500000, "size": 0x20},
             "players[]": {"kind": "e", "parent": "players", "offset": 0, "size": 0x10, "dims": [[0x10, 2]]},
-        })
+        }, "functions": {}})
         objects = ranges.walker(rec, ranges.Memory([(at, bytes(0x20))]), lambda _: at + 0x20)
         self.assertEqual(objects("players[]"), [at, at + 0x10])
 

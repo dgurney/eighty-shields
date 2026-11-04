@@ -463,10 +463,20 @@ class Record:
         self.bases = data["bases"]
         self.functions = data["functions"]
         self._flat: dict[str, tuple[list[int], list[tuple]]] = {}
+        self._elements: dict[str, tuple[tuple[int, ...], int, int]] = {}
         self.children: dict[str, list[str]] = {}
         for key, b in self.bases.items():
             if b["kind"] in ("e", "h") and b["parent"]:
                 self.children.setdefault(b["parent"], []).append(key)
+
+    def elements(self, key: str) -> tuple[tuple[int, ...], int, int]:
+        """Embedded element offsets and the span containing all of them."""
+        if key not in self._elements:
+            b = self.bases[key]
+            offsets = tuple(b["offset"] + sum(i * s for i, (s, _) in zip(idx, b["dims"]))
+                            for idx in itertools.product(*(range(n) for _, n in b["dims"])))
+            self._elements[key] = (offsets, min(offsets, default=0), max(offsets, default=0) + b["size"])
+        return self._elements[key]
 
     def flat(self, key: str) -> tuple[list[int], list[tuple]]:
         if key not in self._flat:
@@ -515,6 +525,8 @@ def preload():
     if rec is not None:
         for key in rec.bases:
             rec.flat(key)
+            if rec.bases[key]["kind"] == "e":
+                rec.elements(key)
         scenario_limits(rec)
 
 
@@ -700,9 +712,12 @@ def walker(rec: Record, mem: Memory, end=None, parts=(), typed_parts=None):
                 found = [harness.game_place(b["addr"])]
         elif b["kind"] == "e" and b["parent"] in rec.bases:
             # Elements in place in their parent: those the state writes.
+            offsets, lo, hi = rec.elements(key)
             for o in objects(b["parent"]):
-                for idx in itertools.product(*(range(n) for _, n in b["dims"])):
-                    at = o + b["offset"] + sum(i * s for i, (s, _) in zip(idx, b["dims"]))
+                if not mem.written(o + lo, hi - lo):
+                    continue
+                for off in offsets:
+                    at = o + off
                     parent_parts = owned.get((b["parent"], o), record_parts.get(o))
                     if parent_parts is not None:
                         spans = [(max(lo, at), min(hi, at + b["size"])) for lo, hi in parent_parts
