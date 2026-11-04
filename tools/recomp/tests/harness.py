@@ -882,9 +882,9 @@ class Build:
 
     def write_spec(self, f, units: list[Unit], nstates: int, seed: int) -> dict[int, float]:
         """Writes a spec of `units` to the binary stream `f`: tests, each
-        with the range of its states to run, each test as soon as its states
-        are made, for the driver to run it while the next one's are made.
-        Returns how long making each test's states took."""
+        with the range of its states to run, each state as soon as it is
+        made, for the driver to run it while the next one is made. Returns
+        how long making each test's states took."""
         from .known import spec_lines  # known imports this module
 
         big = {t.big for t, _, _ in units}
@@ -914,14 +914,17 @@ class Build:
                     head += spec_lines(v.known.allow, v.places)
             f.write("".join(line + "\n" for line in head).encode())
             n = t.nstates or nstates
-            # Each state is made from the ones before it (their random
-            # numbers), so the states before `first` are made too.
-            states = []
-            start = time.perf_counter()
+            # Each state goes to the driver as soon as it is made, as the
+            # driver runs it as soon as it is read: a part of a test can have
+            # thousands of states of a world each, which neither side holds.
+            # The states before `first` are made too, as each state is made
+            # from the ones before it (their random numbers).
+            seconds[t.tid] = 0.0
+            rf = None
+            # The why of an input only the first time (ranges.read_findings).
+            said: set[str] = set()
             for k in range(end):
-                if k == first:
-                    # The test's time is that of the states it runs.
-                    start = time.perf_counter()
+                start = time.perf_counter()
                 try:
                     st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng, k)
                 except NoRoom as e:
@@ -930,31 +933,18 @@ class Build:
                     # An invariant the state breaks (invariants.InvalidState),
                     # named with its test and state.
                     raise RuntimeError(f"{t.group} | {t.desc}, state {k}: {e}") from e
-                if k >= first:
-                    states.append(st)
-            # The writes that every state starts with (the game's
-            # globals, the same in every state) are written once.
-            shared = min((len(st.writes) for st in states), default=0)
-            for st in states[1:]:
-                shared = next((i for i in range(shared) if st.writes[i] != states[0].writes[i]), shared)
-            # Not the writing's, which waits while the driver runs the
-            # tests before.
-            seconds[t.tid] = time.perf_counter() - start
-            for a, data in states[0].writes[:shared] if states else ():
-                f.write(b"H %x %x\n" % (a, len(data)))
-                f.write(data)
-            found = [(k, st.ranges) for k, st in enumerate(states, first) if st.ranges]
-            if found:
-                os.makedirs(os.path.join(self.dir, "ranges"), exist_ok=True)
-                # The why of an input only the first time (ranges.read_findings).
-                said: set[str] = set()
-                with open(os.path.join(self.dir, "ranges", f"{t.tid:x}.{first:x}.tsv"), "w") as rf:
-                    for k, lst in found:
-                        for input_, why, edge in lst:
-                            rf.write(f"{t.tid:x}\t{k:x}\t{int(edge)}\t{input_}\t"
-                                     f"{'' if input_ in said else why}\t{t.group}\n")
-                            said.add(input_)
-            for k, st in enumerate(states, first):
+                if k < first:
+                    continue
+                # The time of the states it runs, without the writing's, which
+                # waits while the driver runs the states before.
+                seconds[t.tid] += time.perf_counter() - start
+                if st.ranges and rf is None:
+                    os.makedirs(os.path.join(self.dir, "ranges"), exist_ok=True)
+                    rf = open(os.path.join(self.dir, "ranges", f"{t.tid:x}.{first:x}.tsv"), "w")
+                for input_, why, edge in st.ranges:
+                    rf.write(f"{t.tid:x}\t{k:x}\t{int(edge)}\t{input_}\t"
+                             f"{'' if input_ in said else why}\t{t.group}\n")
+                    said.add(input_)
                 if k == n:
                     f.write(b"V\n")
                 vals = [st.seed] + st.regs + [st.eflags]
@@ -966,9 +956,11 @@ class Build:
                     f.write(f"F {a:x} {p}\n".encode())
                 for a, size in st.zeros:
                     f.write(f"0 {a:x} {size:x}\n".encode())
-                for a, data in st.writes[shared:]:
+                for a, data in st.writes:
                     f.write(b"W %x %x\n" % (a, len(data)))
                     f.write(data)
+            if rf:
+                rf.close()
             f.write(b"E\n")
             f.flush()
         return seconds
