@@ -1,6 +1,11 @@
 from libc.stdint cimport int64_t, uint64_t
 
 cdef extern from "memory.h" namespace "difftest":
+    cdef cppclass Placements:
+        Placements() except +
+        void add(int64_t, int64_t) except +
+        void seal() except +
+        int64_t end(int64_t)
     cdef cppclass Memory:
         Memory() except +
         void write(int64_t, const char*, size_t) except +

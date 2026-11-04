@@ -71,10 +71,12 @@ if cython.compiled:
     from cython.cimports.cpython.bytes import PyBytes_AS_STRING
     from cython.cimports.cpython.bytes import PyBytes_FromStringAndSize
     from cython.cimports.recomp.tests.memory import Memory as NativeMemory
+    from cython.cimports.recomp.tests.memory import Placements as NativePlacements
     from cython.cimports.recomp.tests.fields import FieldRule as NativeFieldRule, FieldRules as NativeFieldRules
     from cython.cimports.recomp.tests.fields import FieldTable as NativeFieldTable, FieldState as NativeFieldState
 else:
     NativeMemory = object
+    NativePlacements = object
     NativeFieldRule = NativeFieldRules = NativeFieldTable = NativeFieldState = object
 
 from . import harness, real_biq
@@ -667,13 +669,14 @@ class FieldTable:
     entries = cython.declare(list)
 
     @cython.locals(rules=FieldRules, entry=FieldEntry)
-    def __init__(self, rules, entries):
+    def __init__(self, rules, entries, base_id, object_size):
         self.entries = entries
         if cython.compiled:
+            self.core.base_id, self.core.object_size = base_id, object_size
             for entry in entries:
                 if entry.fast.native_slot < 0:
                     entry.fast.native_slot = rules.add(entry.fast)
-                self.core.add(entry.offset, entry.fast.native_slot)
+                self.core.add(entry.offset, entry.fast.native_slot, entry.size)
 
 
 @cython.cclass
@@ -690,6 +693,8 @@ class Record:
     def __init__(self, data: dict):
         self.data = data
         self.bases = data["bases"]
+        self._base_names = list(self.bases)
+        self._base_ids = {key: i for i, key in enumerate(self.bases)}
         self.functions = data["functions"]
         self._flat: dict[str, tuple[list[int], list[FieldEntry]]] = {}
         self._native_flat = {}
@@ -739,7 +744,8 @@ class Record:
 
     def native_flat(self, key):
         if key not in self._native_flat:
-            self._native_flat[key] = FieldTable(self._native_rules, self.flat(key)[1])
+            self._native_flat[key] = FieldTable(self._native_rules, self.flat(key)[1], self._base_ids[key],
+                                                self.bases[key]["size"])
         return self._native_flat[key]
 
 
@@ -1045,7 +1051,30 @@ def walker(rec: Record, mem: Memory, end=None, parts=(), typed_parts=None):
     return Walker(rec, mem, end, parts, typed_parts)
 
 
+@cython.cclass
+class PlacementEnds:
+    core = cython.declare(NativePlacements)
+
+    @cython.locals(lo=cython.longlong, hi=cython.longlong)
+    def __init__(self, spans):
+        if cython.compiled:
+            for lo, hi in spans:
+                self.core.add(lo, hi)
+            self.core.seal()
+
+    @cython.locals(at=cython.longlong)
+    def __call__(self, at):
+        if cython.compiled:
+            return self.core.end(at)
+
+
 def placement_ends(spans):
+    if cython.compiled:
+        return PlacementEnds(spans)
+    return _python_placement_ends(spans)
+
+
+def _python_placement_ends(spans):
     """The innermost placement's end at each address, including overlaps.
 
     A world can have thousands of placements and query each many times.
@@ -1089,17 +1118,30 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
     scens = scenario_limits(rec)
     mem = cython.declare(Memory, Memory(st.writes[start:]))
     fs = rec.functions.get(name)
-    checked: set[tuple[str, int]] = set()
     native = cython.declare(cython.bint, cython.compiled and native_fields)
+    checked = None if native else set()
     token = None if native else object()
     native_rules = cython.declare(FieldRules)
     native_state = cython.declare(FieldState)
     if native:
         native_rules, native_state = rec._native_rules, FieldState()
-    end = placement_ends(used)
+    end = cython.declare(PlacementEnds, placement_ends(used))
     typed_spans = {(lo, hi, at) for (_, at), spans in st.typed_parts.items() for lo, hi in spans}
     parts = sorted(p for p in st.parts if p not in typed_spans)
     part_starts = [p[0] for p in parts]
+    if native:
+        for p in parts:
+            native_state.core.part(p[0], p[1], p[2] if len(p) >= 3 else 0, len(p) >= 3)
+        native_state.core.seal_parts()
+        for (base, at), spans in st.typed_parts.items():
+            if base not in rec._base_ids:
+                continue
+            native_state.core.typed_begin(rec._base_ids[base], at)
+            for lo, hi in spans:
+                native_state.core.typed_part(rec._base_ids[base], at, lo, hi)
+        for p in parts:
+            if len(p) == 3:
+                native_state.core.partial_at(p[2], p[0] <= p[2] < p[1])
 
     def fields_of(base: str, at: int, label: str = "", start: int | None = None):
         """The fields of the object of `base` at the tester's address `at`
@@ -1107,9 +1149,6 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
         address in it that a pointer gives (a part of the object that the
         state places on its own, a map in the scenario), those of the part
         from there to its placement's end."""
-        if (base, at) in checked or base not in rec.bases:
-            return
-        checked.add((base, at))
         entry = cython.declare(FieldEntry)
         native_table = cython.declare(FieldTable)
         base_at = cython.declare(cython.longlong, at)
@@ -1120,8 +1159,38 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
         hi = cython.declare(cython.longlong)
         stop_at = cython.declare(cython.longlong)
         fields = cython.declare(list)
+        lo_at = cython.declare(cython.longlong)
+        if native:
+            if base not in rec.bases:
+                return
+            native_table = rec.native_flat(base)
+            lo_at = base_at if start is None else start
+            if not native_state.core.prepare(native_table.core, base_at, lo_at, mem.core, end.core):
+                return
+            k = native_table.core.first(lo_at - base_at)
+            while k < native_table.core.size():
+                k = native_state.core.next(native_table.core, native_rules.core, mem.core,
+                                           base_at, native_state.core.object_stop(), k, not label)
+                if k == native_table.core.size():
+                    break
+                entry = native_table.entries[k]
+                k += 1
+                off, n, flabel = entry.offset, entry.size, entry.label
+                if label + flabel in out:
+                    continue
+                found = _field_finding(mem, base_at + off, n, entry.kind, entry.field, lims.get(flabel), scens.get(flabel))
+                if found and not _marked(st, base_at + off, n):
+                    out[label + flabel] = found[0]
+                    if not label:
+                        native_state.core.mark(entry.fast.native_slot)
+                    if WHERE is not None:
+                        WHERE[label + flabel] = base_at + off
+            return
+        if (base, at) in checked or base not in rec.bases:
+            return
+        checked.add((base, at))
         offs, fields = rec.flat(base)
-        lo_at = cython.declare(cython.longlong, base_at if start is None else start)
+        lo_at = base_at if start is None else start
         # A record of parts placed apart (State.parts) is those parts alone,
         # whatever lies between them; another ends with its placement.
         full = cython.declare(cython.longlong, rec.bases[base]["size"])
@@ -1133,29 +1202,6 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
             own = typed
         size = cython.declare(cython.longlong, full if own else min(full, end(lo_at) - base_at))
         if not mem.written(lo_at, base_at + size - lo_at):
-            return
-        if native:
-            native_table = rec.native_flat(base)
-            k = native_table.core.first(lo_at - base_at)
-            while k < native_table.core.size():
-                k = native_state.core.next(native_table.core, native_rules.core, mem.core,
-                                           base_at, base_at + size, k, not label)
-                if k == native_table.core.size():
-                    break
-                entry = native_table.entries[k]
-                k += 1
-                off, n, flabel = entry.offset, entry.size, entry.label
-                if label + flabel in out:
-                    continue
-                if own and not any(p[0] <= base_at + off and base_at + off + n <= p[1] for p in own):
-                    continue
-                found = _field_finding(mem, base_at + off, n, entry.kind, entry.field, lims.get(flabel), scens.get(flabel))
-                if found and not _marked(st, base_at + off, n):
-                    out[label + flabel] = found[0]
-                    if not label:
-                        native_state.core.mark(entry.fast.native_slot)
-                    if WHERE is not None:
-                        WHERE[label + flabel] = base_at + off
             return
         first = cython.declare(cython.Py_ssize_t, mem.first_run(lo_at))
         stop = cython.declare(cython.Py_ssize_t, mem.stop_run(base_at + size))
@@ -1194,20 +1240,30 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
             for at in objects(key):
                 fields_of(key, at)
     # The arguments, after the objects, whose kinds a pointer's is told by.
-    kind_of: dict[int, set[str]] = {}
-    anchored = {p[2] for p in parts if len(p) == 3 and p[0] <= p[2] < p[1]}
-    partial = {p[2] for p in parts if len(p) == 3}
-    for key in rec.bases:
-        for at in objects(key):
-            # A strided record may own only its late fields. Its nominal
-            # base is free for another allocation, so it does not identify
-            # the kind of an unrelated pointer to those bytes.
-            typed = st.typed_parts.get((key, at))
-            if typed is not None and not any(lo <= at < hi for lo, hi in typed):
-                continue
-            if typed is None and at in partial and at not in anchored:
-                continue
-            kind_of.setdefault(at, set()).add(key)
+    kind_of = None
+    if native:
+        base_id = cython.declare(cython.size_t)
+        object_at = cython.declare(cython.longlong)
+        for key in rec.bases:
+            base_id = rec._base_ids[key]
+            for object_at in objects(key):
+                native_state.core.kind(base_id, object_at)
+        native_state.core.seal_kinds()
+    else:
+        kind_of: dict[int, set[str]] = {}
+        anchored = {p[2] for p in parts if len(p) == 3 and p[0] <= p[2] < p[1]}
+        partial = {p[2] for p in parts if len(p) == 3}
+        for key in rec.bases:
+            for at in objects(key):
+                # A strided record may own only its late fields. Its nominal
+                # base is free for another allocation, so it does not identify
+                # the kind of an unrelated pointer to those bytes.
+                typed = st.typed_parts.get((key, at))
+                if typed is not None and not any(lo <= at < hi for lo, hi in typed):
+                    continue
+                if typed is None and at in partial and at not in anchored:
+                    continue
+                kind_of.setdefault(at, set()).add(key)
     if fs is not None:
         for where, (_, k), v in zip(inputs, args, vals):
             if where is None or not isinstance(v, int) or k.base == "double":
@@ -1235,8 +1291,14 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
             # A pointer to an object of another kind than the games' (one
             # the state has as another base's, at none of the games' offsets).
             places = [(base, int(off, 16)) for base, _, off in (p.rpartition("+") for p in pointees)]
-            if not any(base in kind_of.get((v - off) & M32, ()) for base, off in places):
+            if native:
+                matches = any(native_state.core.has_kind((v - off) & M32,
+                              rec._base_ids.get(base, len(rec._base_names))) for base, off in places)
+                other = [] if matches else sorted(rec._base_names[i] for i in native_state.core.kinds_at(v & M32))
+            else:
+                matches = any(base in kind_of.get((v - off) & M32, ()) for base, off in places)
                 other = sorted(kind_of.get(v & M32, ()))
+            if not matches:
                 if other and not _marked(st, where):
                     out.setdefault(label, f"a pointer to {other[0]}, where the games' point to "
                                           f"{', '.join(sorted({b for b, _ in places}))}")

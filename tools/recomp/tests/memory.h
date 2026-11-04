@@ -5,11 +5,45 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <functional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace difftest {
+
+class Placements {
+	using Point = std::pair<int64_t, int64_t>;
+	std::vector<Point> events, points;
+public:
+	void add(int64_t lo, int64_t hi) { events.emplace_back(lo, hi); events.emplace_back(hi, 0); }
+	void seal() {
+		std::sort(events.begin(), events.end());
+		std::vector<int64_t> active;
+		for (size_t i = 0; i < events.size();) {
+			const int64_t at = events[i].first;
+			do {
+				if (events[i].second > at) {
+					active.push_back(events[i].second);
+					std::push_heap(active.begin(), active.end(), std::greater<>{});
+				}
+				++i;
+			} while (i < events.size() && events[i].first == at);
+			while (!active.empty() && active.front() <= at) {
+				std::pop_heap(active.begin(), active.end(), std::greater<>{});
+				active.pop_back();
+			}
+			points.emplace_back(at, active.empty() ? 4294967296LL : active.front());
+		}
+		events.clear();
+		events.shrink_to_fit();
+	}
+	int64_t end(int64_t at) const {
+		const auto p = std::upper_bound(points.begin(), points.end(), at,
+		                                [](int64_t a, const Point& p) { return a < p.first; });
+		return p == points.begin() ? 4294967296LL : (p - 1)->second;
+	}
+};
 
 // Only known bytes may be read. Unset data needs neither initialization
 // nor a Python object for each page, mask, address and temporary scalar.
