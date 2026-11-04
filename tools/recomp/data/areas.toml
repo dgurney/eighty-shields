@@ -108,19 +108,24 @@ unreachable = [0x0054c950]
 [subsystems.scenario]
 title = "the scenario data: the rules' records and readers"
 issue = 81
-entries = ["biq_*", "scenario_*", "terrain*", "unit_type*", "resource*", "int_list_*"]
+entries = ["biq_*", "scenario_*", "terrain*", "unit_type*", "resource*", "int_list_*", "flavor_vector_*"]
+# The texts and art read again after a scenario loads, and the scenario
+# screen's list.
+addresses = [0x0059a760, 0x0059fc70]
 
 [subsystems.map]
 title = "the map and its tiles"
 issue = 108
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
-           "occupier_at", "holder_at", "count_units_at"]
+           "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
+           "path_finder_*"]
 # The map's (docs/re/map.md, "The object"), but the generation's slots 0x74
 # to 0x80, the tile's and the tile base's.
 vtables = [[0x00670120, 29], [0x006701a4, 3], [0x006701c8, 77], [0x00670690, 77]]
-# The distances (#113) and the tile's other methods (#115).
+# The distances (#113), the tile's other methods (#115) and the rest of
+# the tile search (path_finder_*).
 addresses = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea6c0, 0x005ea6e0, 0x005dbe70,
-             0x005dbf60, 0x005dbfb0, 0x005da060]
+             0x005dbf60, 0x005dbfb0, 0x005da060, 0x0052be00, 0x0052c070, 0x0052c260, 0x0052c9e0, 0x0052ca30]
 
 [subsystems.units]
 title = "units"
@@ -135,11 +140,13 @@ entries = ["unit_owner_seen_by", "unit_base_construct", "unit_construct", "unit_
            "unit_army_bonus", "unit_can_pass_between", "unit_can_move_to_adjacent_tile", "unit_can_load",
            "unit_select_transport", "unit_can_disembark_anything", "unit_capacity", "unit_carried_count",
            "unit_holders_at", "unit_is_at", "unit_terrain_impassable", "unit_can_attack_ashore"]
-vtables = [[0x0066dcf0, 28]]
-# The unit's queries (#116, #118), its attack on a tile.
+# The unit's and its escorters' (docs/re/units.md, "The object").
+vtables = [[0x0066dcf0, 28], [0x0066fac4, 5]]
+# The unit's queries (#116, #118), its attack on a tile, and the unit
+# types' art loader.
 addresses = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be470, 0x005cddf0, 0x005be5b0,
              0x005be6e0, 0x005be820, 0x005ba010, 0x005bb650, 0x005e23c0, 0x005ccbb0, 0x005b5cd0, 0x005c5bd0,
-             0x005c5f70, 0x005c5160, 0x005b5280]
+             0x005c5f70, 0x005c5160, 0x005b5280, 0x00598e60]
 
 # What a unit does once it is chosen (#176, docs/re/units.md, "Commands",
 # "Moving", "Huts, camps and captures", "Workers' jobs", "Transport and air
@@ -152,22 +159,26 @@ title = "unit actions"
 issue = 176
 entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simple_job", "unit_load",
            "unit_disembark_passengers", "unit_airdrop", "unit_rebase", "unit_upgrade", "unit_disband",
-           "unit_join_city", "unit_start_turn", "unit_destroy_tile_improvements"]
+           "unit_join_city", "unit_start_turn", "unit_destroy_tile_improvements", "unit_rescue_captive",
+           "unit_sacrifice"]
 
 [subsystems.players]
 title = "players"
 issue = 108
-entries = ["player_*"]
+entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's
 # (docs/re/players.md).
-vtables = [[0x0066cb38, 7], [0x0066cb58, 13], [0x0066cb94, 20], [0x0066cc30, 41]]
-# The player's queries (#114).
+# The player setup screen's.
+vtables = [[0x0066cb38, 7], [0x0066cb58, 13], [0x0066cb94, 20], [0x0066cc30, 41], [0x0066e2dc, 5],
+           [0x0066e2f0, 92]]
+# The player's queries (#114), the races' and the governments' (by name
+# below), and the palace's levels.
 addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8350]
 
 [subsystems.cities]
 title = "cities and their turn"
 issue = 108
-entries = ["city_*"]
+entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's
 # (docs/re/cities.md).
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
@@ -178,7 +189,10 @@ addresses = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004ad
              0x004aca50, 0x004bb4d0, 0x004b1dc0, 0x004c04e0, 0x004bff80, 0x004c10b0, 0x0056ceb0,
              0x004b0e80, 0x004b0330, 0x004b05d0, 0x004b07c0, 0x004bcff0, 0x004b1190, 0x005676c0, 0x004bd420,
              0x004b1a50, 0x004b1b40, 0x004b1c10, 0x004b2f80, 0x004b2680, 0x004b0b70,
-             0x004bfd40, 0x004afab0, 0x004b8ba0, 0x004b9270, 0x004acf40, 0x004b9f60, 0x005604b0]
+             0x004bfd40, 0x004afab0, 0x004b8ba0, 0x004b9270, 0x004acf40, 0x004b9f60, 0x005604b0,
+             # The citizens' handlers that the city screen and the domestic
+             # advisor share, and 0x0042b670.
+             0x004bed80, 0x004bb950, 0x004bf080, 0x0042b670]
 
 # How a city comes into the game, changes hands and goes (#184,
 # docs/re/cities.md, "Founding a city", "Taking a city", "The culture flip",
@@ -209,14 +223,16 @@ issue = 190
 entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_turn", "player_review_units",
            "player_compute_income", "player_pay_unit_maintenance", "player_advance_research",
            "player_unlock_technology", "player_enter_new_era", "player_start_revolution",
-           "player_choose_government", "player_start_golden_age", "world_plague", "world_climate"]
+           "player_choose_government", "player_start_golden_age", "world_plague", "world_climate",
+           # The calendar.
+           "date_construct", "date_format", "date_units_at_turn"]
 
 # The end of the game (#227, docs/re/players.md, "A player's end" to "The
 # end of the game", and docs/re/saves.md, "The replay log"): the victory
 # check and the United Nations' vote, a player's elimination, the end and
 # retirement, the score and its history, and the replay log and its
-# records. They are named here, so the players' `player_*` don't take
-# them; the end's screens are the interface's.
+# records, the end-of-game screen and the campaign records' list. They are
+# named here, so the players' `player_*` don't take them.
 [subsystems.game_end]
 title = "the end of the game"
 issue = 227
@@ -226,7 +242,9 @@ entries = ["game_check_victory", "game_united_nations_vote", "player_accepts_un_
            "history_add_turn", "history_construct_turn", "replay_construct", "replay_destruct", "replay_clear",
            "replay_add", "replay_write", "replay_read", "replay_record_size", "replay_turn_write",
            "replay_turn_read", "replay_turn_size", "replay_entry_write", "replay_entry_read",
-           "replay_entry_size"]
+           "replay_entry_size", "campaign_entries_*"]
+# The end-of-game screen's (its draw, 0x005ce920, is slot 0x16).
+vtables = [[0x0066b870, 5], [0x0066b888, 92]]
 
 [subsystems.trade]
 title = "the trade network and the path search"
@@ -241,7 +259,11 @@ issue = 110
 # The battle, the choice of defender, bombardment and zones of control
 # (#123 to #126), and the unit's automatic bombardment.
 addresses = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
-             0x004a2550, 0x004a2650, 0x004a3a70, 0x004a76b0, 0x004a8240, 0x004669a0]
+             0x004a2550, 0x004a2650, 0x004a3a70, 0x004a76b0, 0x004a8240, 0x004669a0, 0x004a2b40, 0x004a3320]
+# The fighters' bombardment and their tiles' vulnerability, and the
+# winner's kill and what follows.
+entries = ["fighter_bombard_defender", "fighter_eval_tile_vulnerability", "unit_score_kill", "unit_after_win",
+           "unit_check_bombard_target"]
 
 # Diplomacy (#199, docs/re/diplomacy.md): contact, war and peace, the
 # deals and their items, the AI's attitude and war plans, its value of a
@@ -294,6 +316,9 @@ entries = ["espionage_start", "espionage_carry_out", "player_choose_espionage", 
            "espionage_plant_spy", "espionage_steal_plans", "espionage_spread_propaganda",
            "espionage_sabotage_production", "espionage_expose_spy", "player_establish_embassy",
            "player_spy_caught"]
+# The spy's and the diplomat's mission choices: slots 0x14 and 0x18 of
+# their vtables, 0x0066dc38 and 0x0066dc54, whose other slots are DataIO's.
+addresses = [0x005a5fd0, 0x005a5a40, 0x005043c0, 0x00503ce0]
 
 # Territory and visibility (#171, docs/re/map.md, "Territory", and
 # docs/re/players.md, "Sight" and "Trespassers"): the borders'
@@ -362,4 +387,17 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "map_renderer_draw_terrain", "map_renderer_draw_forests", "map_renderer_draw_mountains",
            "map_renderer_draw_irrigation", "map_renderer_draw_rivers", "map_renderer_draw_grid",
            "map_renderer_draw_range", "map_renderer_draw_changed", "map_renderer_draw_overlays"]
-vtables = [[0x0066a508, 73]]
+# A window class has two vtables, of 5 slots and of 92 or 108, the
+# second right after the first; its own methods are among the engine's
+# and the stubs that other classes share, which are no subsystem's seeds.
+# The map renderer's; the main screen's (its DataIO's too) and its map
+# messages'; the main GUI's; the game popups' (the multiplayer setup's and
+# two more) and the file window's (#169); the world setup screen's.
+vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92], [0x0066b22c, 5],
+           [0x0066b240, 92], [0x0066b558, 5], [0x0066b570, 92], [0x00667364, 5], [0x00667378, 108],
+           [0x00668a2c, 5], [0x00668a40, 108], [0x0066d010, 5], [0x0066d028, 108], [0x00668bf4, 5],
+           [0x00668c08, 92], [0x00670378, 5], [0x00670390, 92]]
+# The main screen's constructor and its static constructor, the main GUI's
+# status panel and unit and tile box, the tutorial, the production menu
+# and the map renderer's constructor.
+addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050, 0x004c2980]
