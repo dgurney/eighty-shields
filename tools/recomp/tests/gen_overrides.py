@@ -5733,7 +5733,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # indexes them by its territory), as a game's are.
         if places and "players_at_war" in places:
             rows = [places["players_at_war"] + invariants.PLAYER_SIZE * p for p in range(invariants.PLAYERS)]
-            if not any(a < r + invariants.PLAYERS and r < a + len(d) for a, d in st.writes for r in rows):
+            if not wars_written(st, places["players_at_war"]):
                 for r, row in zip(rows, invariants.wars(rng)):
                     st.write(r, row)
         mem = invariants.settle(st, places, lay.used)
@@ -5751,6 +5751,19 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             st.ranges = value_ranges.check(st, rec, name, list(inputs), args, vals, own, edge, lay.used)
 
     return f, enumerated
+
+
+def wars_written(st, first: int) -> bool:
+    """Whether any write overlaps a player's war row, as the worlds check.
+
+    The rows have a fixed stride: only the first whose end is past a write
+    can overlap it, so there is no need to test every player for each write.
+    """
+    for a, data in st.writes:
+        p = max(0, (a - first - invariants.PLAYERS) // invariants.PLAYER_SIZE + 1)
+        if p < invariants.PLAYERS and first + p * invariants.PLAYER_SIZE < a + len(data):
+            return True
+    return False
 
 
 # The search path's folders as the game sets them at its start, where a

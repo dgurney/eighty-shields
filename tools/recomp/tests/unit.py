@@ -1220,6 +1220,21 @@ class TesterOverrides(unittest.TestCase):
                     else:
                         self.assertEqual(st.read_written(addr, size), expected, (k, addr, size))
 
+    def test_war_row_intersections(self):
+        import random
+        from . import gen_overrides, invariants
+        from .harness import State
+
+        first = 0x21000000
+        rows = [first + p * invariants.PLAYER_SIZE for p in range(invariants.PLAYERS)]
+        rng = random.Random(1)
+        for a in [x + d for r in rows for x in (r, r + invariants.PLAYERS) for d in (-1, 0, 1)] + \
+                [first + rng.randrange(-0x10000, 0x50000) for _ in range(100)]:
+            for n in (0, 1, 4, 32, 0x2100):
+                st = State(0, [], 0, writes=[(a, bytes(n))])
+                self.assertEqual(gen_overrides.wars_written(st, first),
+                                 any(a < r + invariants.PLAYERS and r < a + n for r in rows), (a, n))
+
     def test_layout_first_fit(self):
         import random
         from .gen_overrides import DATA, DATA_END, FIXED_SLOTS_END, Layout
