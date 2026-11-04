@@ -5325,7 +5325,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # A city screen needs a world even when none of the function's
         # inputs names a city. Do not store that prerequisite in an unused
         # game global, whose real value the range check also checks.
-        if "city-form" in ctx["unit-kinds"] and "city-query" not in ctx:
+        if {"city-form", "city-hud"} & ctx["unit-kinds"] and "city-query" not in ctx:
             city_queries.make_world(rng, lay, st, places, guests, ctx, None, False)
         # And of a city's turn.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in city_turn.FIRST):

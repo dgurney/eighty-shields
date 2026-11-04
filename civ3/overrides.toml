@@ -4449,7 +4449,7 @@ level = "native"
 [open_tile_info]
 address = 0x005aa820
 args = ["ecx=tile-info", "span:384,700", "span:370,500", "only-of:0,1,2"]
-globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:0,1,2", map_zoomed = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200", text_labels = "label-table", scenario_terrains = "short-names", scenario_goods = "short-names", scenario_good_count = "only-of:0,26", close_button_sprites = "image", jgl = "object:jgl_is_rgb565@0xb4", text_buffer = "text-buffer" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2", map_zoomed = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200", text_labels = "label-table", scenario_terrains = "short-names", scenario_goods = "short-names", scenario_good_count = "only-of:0,26", close_button_sprites = "image", jgl = "object:jgl_is_rgb565@0xb4", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -4509,7 +4509,7 @@ recompiled = true
 address = 0x004e05f0
 args = ["ecx=main-screen-keys", "key-char", "key-code"]
 states = 4096
-globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,0xc,0xf", screen_player = "only-of:0,1,2", "game+0x15c" = "one-of:0,1", "game+0x339" = "one-of:0,1", quit_game = "one-of:0,0,0,0,0,0,0,1", console_open = "one-of:0,0,0,0,0,0,0,1", key_swallowed = "one-of:0,0,0,0,0,0,0,1", keys_off = "one-of:0,0,0,0,0,0,0,1", "map_drag+8" = "one-of:0,1", zoom_city = "one-of:0xffffffff,0,1", map_zoomed = "one-of:0,1", game_setup_unknown_1a72 = "one-of:0,0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_zero = "image", str_one = "image" }
+globals = { map = "map-world", "map_drag+0x10" = "command-unit", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,0xc,0xf", screen_player = "only-of:1,2", "game+0x15c" = "one-of:0,1", "game+0x339" = "one-of:0,1", quit_game = "one-of:0,0,0,0,0,0,0,1", console_open = "one-of:0,0,0,0,0,0,0,1", key_swallowed = "one-of:0,0,0,0,0,0,0,1", keys_off = "one-of:0,0,0,0,0,0,0,1", "map_drag+8" = "one-of:0,1", zoom_city = "one-of:0xffffffff,0,1", map_zoomed = "one-of:0,1", game_setup_unknown_1a72 = "one-of:0,0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_zero = "image", str_one = "image" }
 level = "native"
 
 [tutorial_key_check]
@@ -5270,14 +5270,14 @@ recompiled = true
 [player_make_contact]
 address = 0x00501cd0
 args = ["ecx=phase-diplomat", "phase-other", "bool"]
-globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", screen_player = "one-of:0,1,2,3" }
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", screen_player = "one-of:1,2,3" }
 returns = "none"
 level = "native"
 
 [player_make_peace]
 address = 0x005025b0
 args = ["ecx=phase-reviewer", "phase-other"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3" }
 states = 512
 returns = "none"
 level = "native"
@@ -5291,7 +5291,7 @@ recompiled = true
 [player_declare_war]
 address = 0x00501f20
 args = ["ecx=phase-reviewer", "phase-other", "only-of:0,1,2,3,4,0x22,0x23,0x24"]
-globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", screen_player = "only-of:0,1,2,3" }
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", screen_player = "only-of:1,2,3" }
 states = 512
 returns = "none"
 level = "native"
@@ -5969,7 +5969,7 @@ recompiled = true
 [player_set_science_age]
 address = 0x0055c830
 args = ["ecx=phase-player", "bool"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7" }
 returns = "none"
 level = "native"
 
@@ -6279,7 +6279,7 @@ level = "native"
 [main_screen_retire]
 address = 0x004e0130
 args = ["ecx=phase-retire-screen"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x48" = "one-of:0xffffffff,0xffffffff,5", "game+0x64" = "one-of:0xffffffff,0,2,0xfe", "game+0x144" = "one-of:31,7,3,1,0,0xffffffff", "game+0x339" = "one-of:0,1,1", map_music = "object:thiscall0@0x20" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x48" = "one-of:0xffffffff,0xffffffff,5", "game+0x64" = "one-of:0xffffffff,0,2,0xfe", "game+0x144" = "one-of:31,7,3,1,0,0xffffffff", "game+0x339" = "one-of:0,1,1", map_music = "object:thiscall0@0x20" }
 returns = "none"
 level = "native"
 
@@ -7194,7 +7194,7 @@ level = "native"
 [player_choose_research]
 address = 0x005625d0
 args = ["ecx=phase-player", "goal-reached"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
 
 # What a person's choice calls: the AI's suggestion, the era's name, the
@@ -7293,7 +7293,7 @@ level = "native"
 [player_enter_new_era]
 address = 0x0055e190
 args = ["ecx=phase-player", "bool", "bool"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -7306,14 +7306,14 @@ level = "native"
 [player_barbarian_uprising]
 address = 0x0055fd00
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [main_screen_new_government_available]
 address = 0x004dc8e0
 args = ["ecx=phase-main-screen", "phase-tech"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -7439,42 +7439,42 @@ level = "native"
 [player_deal_holds]
 address = 0x00500a60
 args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "al"
 level = "native"
 
 [player_reveal_map]
 address = 0x0055b3a0
 args = ["ecx=phase-dealer", "phase-other", "bool"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
 [player_can_export]
 address = 0x0055eae0
 args = ["ecx=phase-dealer", "phase-other", "deal-good", "bool", "int32", "bool"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "al"
 level = "native"
 
 [player_record_export]
 address = 0x0055ec80
 args = ["ecx=phase-dealer", "phase-other", "deal-good"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "al"
 level = "native"
 
 [player_erase_export]
 address = 0x0055ed60
 args = ["ecx=phase-dealer", "phase-other", "deal-good"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "al"
 level = "native"
 
 [player_apply_deal_item]
 address = 0x00502d90
 args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "int32"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 # Enough states for the AI's draws and moods to reach its paths.
 states = 1024
@@ -7483,21 +7483,21 @@ level = "native"
 [player_end_deal_item]
 address = 0x005035b0
 args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "int32"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
 [player_apply_trade]
 address = 0x00503830
 args = ["ecx=phase-dealer", "phase-other", "deal-list", "deal-list"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
 [player_cancel_pact]
 address = 0x00503a10
 args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "bool"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
@@ -7620,7 +7620,7 @@ level = "native"
 [player_update_government]
 address = 0x00444970
 args = ["ecx=phase-valuer"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -8610,14 +8610,14 @@ level = "native"
 [player_start_golden_age]
 address = 0x0055c8c0
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7" }
 returns = "none"
 level = "native"
 
 [main_screen_confirm_revolution]
 address = 0x004dc5c0
 args = ["ecx=phase-main-screen"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -8671,7 +8671,7 @@ level = "native"
 [player_do_production_phase]
 address = 0x005604b0
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", mp_game_type = "one-of:0,2,4", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", mp_game_type = "one-of:0,2,4", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -9219,7 +9219,7 @@ level = "native"
 [map_resource_runs_out]
 address = 0x005d5d00
 args = ["ecx=phase-map", "tile-x", "tile-y", "bool"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7" }
 returns = "none"
 level = "native"
 
@@ -9300,7 +9300,7 @@ level = "native"
 [player_pay_unit_maintenance]
 address = 0x0055dfd0
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 # Enough states for a person's disbanding for want of gold, which takes a
 # player short of its units' upkeep with a unit to disband on the screen.
@@ -9341,7 +9341,7 @@ level = "native"
 [player_update_cities_and_units]
 address = 0x00560050
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7" }
 returns = "none"
 level = "native"
 
@@ -9351,7 +9351,7 @@ level = "native"
 [player_choose_government]
 address = 0x0055cbb0
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -9364,7 +9364,7 @@ level = "native"
 [player_start_revolution]
 address = 0x0055ce50
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -12350,7 +12350,7 @@ level = "native"
 [player_expire_deals]
 address = 0x0043a790
 args = ["ecx=phase-dealer"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 # Enough states for the AI's draws and moods to reach its paths.
 states = 2048
@@ -12359,7 +12359,7 @@ level = "native"
 [player_hold_meeting]
 address = 0x0043dfd0
 args = ["ecx=phase-trader", "phase-other", "bool"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
@@ -12455,14 +12455,14 @@ level = "native"
 [player_ai_warn_intruder]
 address = 0x004380f0
 args = ["ecx=phase-reviewer", "phase-other"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
 [player_ai_threaten_intruder]
 address = 0x00438370
 args = ["ecx=phase-negotiator", "phase-other"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
@@ -12632,35 +12632,35 @@ recompiled = true
 [espionage_establish_embassy]
 address = 0x00526870
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [espionage_investigate_city]
 address = 0x00526c00
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [espionage_steal_tech]
 address = 0x00526da0
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [espionage_steal_world_map]
 address = 0x00527470
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [espionage_plant_spy]
 address = 0x00527870
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -12669,28 +12669,28 @@ level = "native"
 [espionage_steal_plans]
 address = 0x00527bb0
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_exposed = "image", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_exposed = "image", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
 [espionage_spread_propaganda]
 address = 0x00527fc0
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [espionage_sabotage_production]
 address = 0x005283e0
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_exposed = "image" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_exposed = "image" }
 returns = "none"
 level = "native"
 
 [espionage_expose_spy]
 address = 0x00528800
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image" }
 returns = "none"
 level = "native"
 
@@ -12698,14 +12698,14 @@ level = "native"
 [player_establish_embassy]
 address = 0x0056b7d0
 args = ["ecx=phase-spy-player", "spy-target"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "al"
 level = "native"
 
 [player_spy_caught]
 address = 0x00502cc0
 args = ["ecx=phase-spy-player", "spy-target", "bool"]
-globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -13945,7 +13945,7 @@ address = 0x004eec40
 args = ["ecx=animator"]
 # StretchBlt's SRCCOPY, 0xcc0020, which is no address.
 constants = [0x00cc0020]
-globals = { map = "map-world", map_zoomed = "map-view", turn_waiting = "one-of:0,1", "main_screen+0x4e98" = "one-of:0,1,2", "main_screen+0x4e9c" = "one-of:0,1,2", "main_screen+0x4ecc" = "one-of:0,1,0x12,0x7f00", "main_screen+0x4e80" = "one-of:0,1", focus_window = "object:surface_dc@0x28,surface_color_key@0xc0", screen_player = "one-of:0,1,2", animator_frames = "one-of:0,3,7", "main_screen+0x278" = "object:surface_dc@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200" }
+globals = { map = "map-world", map_zoomed = "map-view", turn_waiting = "one-of:0,1", "main_screen+0x4e98" = "one-of:0,1,2", "main_screen+0x4e9c" = "one-of:0,1,2", "main_screen+0x4ecc" = "one-of:0,1,0x12,0x7f00", "main_screen+0x4e80" = "one-of:0,1", focus_window = "object:surface_dc@0x28,surface_color_key@0xc0", screen_player = "one-of:1,2", animator_frames = "one-of:0,3,7", "main_screen+0x278" = "object:surface_dc@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200" }
 returns = "none"
 level = "native"
 
@@ -14004,7 +14004,7 @@ recompiled = true
 [main_screen_draw_city_hud]
 address = 0x004e5580
 args = ["ecx=city-hud", "map-surface"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", screen_player = "only-of:0,1,2", jgl = "object:jgl_is_rgb565@0xb4" }
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", screen_player = "only-of:1,2", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"
 
@@ -14037,28 +14037,28 @@ recompiled = true
 [city_form_refresh]
 address = 0x0041c0b0
 args = ["ecx=city-form"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world" }
+globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "none"
 level = "native"
 
 [city_form_draw_yields]
 address = 0x00420c40
 args = ["ecx=city-form"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world" }
+globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "none"
 level = "native"
 
 [city_form_draw_border]
 address = 0x00420f20
 args = ["ecx=city-form"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", jgl = "object:jgl_is_rgb565@0xb4" }
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"
 
 [city_form_draw_food]
 address = 0x004229f0
 args = ["ecx=city-form"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world" }
+globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "none"
 level = "native"
 
@@ -14073,7 +14073,7 @@ level = "native"
 [city_form_print_production]
 address = 0x0041b4c0
 args = ["ecx=city-form", "buffer:0x200", "only-of:0x100"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world" }
+globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "none"
 level = "native"
 
@@ -14116,7 +14116,7 @@ recompiled = true
 [city_form_key_down]
 address = 0x0041f6d0
 args = ["ecx=city-form", "key-char", "city-form-key"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:0,1,2", __lc_handle = "image" }
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2", __lc_handle = "image" }
 level = "native"
 
 [region_map_at]
@@ -14169,7 +14169,7 @@ recompiled = true
 [city_form_load_art]
 address = 0x00417520
 args = ["ecx=city-form"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", text_labels = "label-table", screen_width = "one-of:1024,1152", screen_height = "one-of:768,864", __pioinfo = "stdio-world" }
+globals = { map = "map-world", map_zoomed = "map-view", text_labels = "label-table", screen_width = "one-of:1024,1152", screen_height = "one-of:768,864", __pioinfo = "stdio-world" }
 returns = "none"
 level = "native"
 
@@ -14240,7 +14240,7 @@ recompiled = true
 [city_form_draw]
 address = 0x004196f0
 args = ["ecx=city-form"]
-globals = { map = "map-world", map_zoomed = "map-view", "map_drag+0x10" = "city-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_culture_count = "image", scenario_border_factor = "one-of:0,1,2,10", scenario_good_count = "city-form-good-count", scenario_goods = "city-form-goods", game_setup_unknown_1a72 = "one-of:0,1", _pctype = "image:-2:0x202", __lookuptable = "image", __nullstring = "image:strings", screen_width = "one-of:1024,1152", screen_height = "one-of:768,864" }
+globals = { map = "map-world", map_zoomed = "map-view", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_culture_count = "image", scenario_border_factor = "one-of:1,10", scenario_good_count = "city-form-good-count", scenario_goods = "city-form-goods", game_setup_unknown_1a72 = "one-of:0,1", _pctype = "image:-2:0x202", __lookuptable = "image", __nullstring = "image:strings", screen_width = "one-of:1024,1152", screen_height = "one-of:768,864" }
 returns = "none"
 level = "native"
 
@@ -14380,7 +14380,7 @@ recompiled = true
 [military_advisor_show]
 address = 0x0056e420
 args = ["ecx=advisor-form"]
-globals = { labels_file = "image:strings", str_art_military_nav = "image", str_military_advisor = "image", str_military_advisor_buttons = "image", screen_player = "only-of:0,1,2", "game+0x68" = "only-of:0,0xffffffff,0x7,0x16", "game+0x28" = "only-of:0,1,0xc,0xd", multiplayer_state = "enum:7", scenario_unit_type_count = "only-of:0,1,4" }
+globals = { labels_file = "image:strings", str_art_military_nav = "image", str_military_advisor = "image", str_military_advisor_buttons = "image", screen_player = "only-of:1,2", "game+0x68" = "only-of:0,0xffffffff,0x7,0x16", "game+0x28" = "only-of:0,1,0xc,0xd", multiplayer_state = "enum:7", scenario_unit_type_count = "only-of:0,1,4" }
 returns = "al"
 level = "native"
 
@@ -14407,7 +14407,7 @@ recompiled = true
 [foreign_advisor_show]
 address = 0x00533290
 args = ["ecx=advisor-form"]
-globals = { labels_file = "image:strings", str_foreign_advisor = "image", str_foreign_advisor_buttons = "image", str_art_leader_highlight = "image", str_none = "image", screen_player = "only-of:0,1,2", "game+0x68" = "only-of:0,0xffffffff,0x7,0x16" }
+globals = { labels_file = "image:strings", str_foreign_advisor = "image", str_foreign_advisor_buttons = "image", str_art_leader_highlight = "image", str_none = "image", screen_player = "only-of:1,2", "game+0x68" = "only-of:0,0xffffffff,0x7,0x16" }
 returns = "al"
 level = "native"
 

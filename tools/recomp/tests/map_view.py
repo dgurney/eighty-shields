@@ -88,7 +88,8 @@ GUESTS = {"map-view": (("map_zoom", None),),
           "art-renderer": tuple((f"thiscall{n}", None) for n in sorted(set(RENDERER_SLOTS.values()) | {1}))
                           + (("art_pixels", None), ("art_size", None)),
           "map-surface": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None)),
-          "city-hud": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None)),
+          # And the city world's that it makes (city_queries.GUESTS).
+          "city-hud": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("hash_key_index", None)),
           "animator": (("thiscall3", None),)}
 
 

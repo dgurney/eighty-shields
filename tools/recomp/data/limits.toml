@@ -1003,6 +1003,28 @@ why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or 
 mask = 0x1fbbefff
 why = "the player's preferences (conquests.ini's, which the new game's setup or's in, docs/re/exe-os.md, 4): the bits of real games' (0x17b9afff together) and those the game's code tests, each a preference the player sets or clears: autosaves (bit 1, game.h), waking units at an enemy near or seen (0x4000, 0x8000, player_turn.cpp), the advisor's (0x10000, city_production.cpp), 0x20000 (ai_production.cpp), the capital's governor (bit 20, game.h), the map's 0x200000 and 0x2000000 (map_view.cpp) and renewing all deals (0x8000000, ai_diplomacy.cpp)"
 
+["g:screen_player"]
+lo = 1
+hi = 31
+why = "the main screen's player (docs/re/interface.md, the main screen's 0x4dbc): the person's, player 1 of a single-player game, where the load moves the human first (docs/re/bic.md, first_human_player), any of the people of a hot seat, PBEM or network game (docs/re/multiplayer.md), as game|human_players' bits are"
+
+["g:game+0x50"]
+lo = 0
+hi = 10
+why = "the turns to the United Nations' next election, which count from 10 down to 0 (game.h, un_countdown)"
+
+["g:quit_game"]
+values = [0, 1]
+why = "set to 1 where the game ends or the player quits (turn_loop.cpp, victory.cpp, player_end.cpp), which the loops then read"
+
+["game|is_offline_mp"]
+values = [0, 1]
+why = "an offline (hot seat or PBEM) multiplayer game (game.h, is_offline_mp; docs/re/multiplayer.md)"
+
+["g:game+0x339"]
+values = [0, 1]
+why = "game.h's is_offline_mp: an offline (hot seat or PBEM) multiplayer game (docs/re/multiplayer.md)"
+
 ["players[]|tax_rate"]
 lo = 0
 hi = 10
@@ -1012,6 +1034,10 @@ why = "a rate in tenths of the whole, 0 to 10, each at most the government's rat
 lo = 0
 hi = 9
 why = "the orders in the city's queue, of its 9 (civ3/include/civ3/game/city.h, queue_count), which a person fills from the city screen"
+
+["g:scenario_border_factor"]
+values = [1, 10]
+why = "RULE's border factor (game_rules.h, border_factor), as real games' scenario objects hold it: the walks' scenario|rules.border_factor, 1 and 10 (10 in every scenario file of the install)"
 
 ["scenario.governments[]|immune_to"]
 lo = -1
