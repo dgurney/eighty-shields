@@ -65,6 +65,10 @@ import os
 import struct
 import sys
 import cython
+from array import array
+
+if cython.compiled:
+    from cython.cimports.cpython.bytearray import PyByteArray_AS_STRING
 
 from . import harness, real_biq
 
@@ -383,6 +387,10 @@ class Memory:
     pages = cython.declare(dict, visibility="public")
     runs = cython.declare(list, visibility="public")
     starts = cython.declare(list, visibility="public")
+    cached = cython.declare(cython.bint)
+    cached_page = cython.declare(cython.longlong)
+    cached_data = cython.declare(cython.p_uchar)
+    cached_mask = cython.declare(cython.p_uchar)
     __weakref__ = cython.declare(object)
 
     def __init__(self, writes: list[tuple[int, bytes]]):
@@ -444,11 +452,57 @@ class Memory:
         b = self.read(a, 4)
         return None if b is None else struct.unpack("<I", b)[0]
 
+    @cython.ccall
+    @cython.returns(cython.ulonglong)
+    @cython.locals(a=cython.longlong, size=cython.int, off=cython.int, i=cython.int,
+                   value=cython.uint, data=bytearray, mask=bytearray,
+                   dp=cython.p_uchar, mp=cython.p_uchar)
+    def word32(self, a: int, size: int) -> int:
+        """Up to four input bytes, with bit 32 saying every byte is set."""
+        if cython.compiled:
+            off = a & 0xFFF
+            if off + size <= 0x1000:
+                if not self.cached or self.cached_page != a >> 12:
+                    page = self.pages.get(a >> 12)
+                    if page is None:
+                        return 0
+                    data, mask = page
+                    # Input pages never resize after construction. The
+                    # dictionary owns both buffers for this snapshot's life.
+                    self.cached_page = a >> 12
+                    self.cached_data = cython.cast(cython.p_uchar, PyByteArray_AS_STRING(data))
+                    self.cached_mask = cython.cast(cython.p_uchar, PyByteArray_AS_STRING(mask))
+                    self.cached = True
+                dp, mp = self.cached_data, self.cached_mask
+                value = 0
+                for i in range(size):
+                    if not mp[off + i]:
+                        return 0
+                    value |= cython.cast(cython.uint, dp[off + i]) << (8 * i)
+                return (cython.cast(cython.ulonglong, 1) << 32) | value
+        b = self.read(a, size)
+        return 0 if b is None else (1 << 32) | int.from_bytes(b, "little")
+
 
 _TESTER = tuple((lo, lo + n) for lo, n in harness.REGIONS + [(harness.BIG, harness.BIG_SIZE),
                                                               (harness.DEEP_STACK, harness.DEEP_STACK_SIZE),
                                                               (harness.CODE_BASE, 0x1000000)])
 _TESTER_STARTS, _TESTER_ENDS = zip(*sorted(_TESTER))
+_POINTER_WORDS = cython.declare(cython.uint[:], array("I", [v for pair in _TESTER for v in pair]))
+_POINTER_MIN = cython.declare(cython.uint, min(_TESTER_STARTS))
+_POINTER_MAX = cython.declare(cython.uint, max(_TESTER_ENDS))
+
+
+@cython.ccall
+@cython.returns(cython.bint)
+@cython.locals(v=cython.uint, k=cython.Py_ssize_t)
+def pointer32(v: int) -> bool:
+    if v < _POINTER_MIN or v >= _POINTER_MAX:
+        return False
+    for k in range(0, len(_POINTER_WORDS), 2):
+        if _POINTER_WORDS[k] <= v < _POINTER_WORDS[k + 1]:
+            return True
+    return False
 
 
 def tester_pointer(v: int) -> bool:
@@ -461,6 +515,87 @@ def tester_pointer(v: int) -> bool:
 def signed(v: int, size: int) -> int:
     v &= (1 << 8 * size) - 1
     return v - (1 << 8 * size) if v >> (8 * size - 1) else v
+
+
+@cython.cclass
+class FieldCheck:
+    """A native fast path for passing integer fields; findings still use
+    _field_finding, including every case this path does not handle."""
+
+    supported = cython.declare(cython.bint)
+    pointer = cython.declare(cython.bint)
+    signed = cython.declare(cython.bint)
+    known = cython.declare(cython.bint)
+    addresses = cython.declare(cython.bint)
+    zero = cython.declare(cython.bint)
+    all_null = cython.declare(cython.bint)
+    even = cython.declare(cython.bint)
+    limited = cython.declare(cython.bint)
+    masked = cython.declare(cython.bint)
+    scenario = cython.declare(cython.bint)
+    size = cython.declare(cython.int)
+    lo = cython.declare(cython.longlong)
+    hi = cython.declare(cython.longlong)
+    limit_lo = cython.declare(cython.longlong)
+    limit_hi = cython.declare(cython.longlong)
+    scenario_lo = cython.declare(cython.longlong)
+    scenario_hi = cython.declare(cython.longlong)
+    mask = cython.declare(cython.uint)
+
+    def __init__(self, size, kind, field, limit, scenarios):
+        self.supported = kind in ("i", "u", "p") and size in (1, 2, 4)
+        if not self.supported:
+            return
+        self.size, self.pointer, self.signed = size, kind == "p", kind == "i"
+        self.known, self.addresses = bool(field["n"]), bool(field.get("addresses"))
+        self.zero, self.all_null = bool(field.get("nulls")), field.get("nulls") == field["n"]
+        self.lo, self.hi = field.get("lo") or 0, field.get("hi") or 0
+        self.even = bool(limit and limit.get("even"))
+        self.masked = limit is not None and "mask" in limit
+        self.mask = limit["mask"] & M32 if self.masked else 0
+        self.limited = limit is not None and "lo" in limit and "hi" in limit and not self.masked and \
+            "values" not in limit and isinstance(limit["lo"], int) and isinstance(limit["hi"], int) and \
+            -0x8000000000000000 <= limit["lo"] <= limit["hi"] <= 0x7FFFFFFFFFFFFFFF
+        self.limit_lo, self.limit_hi = (limit["lo"], limit["hi"]) if self.limited else (0, 0)
+        self.scenario = scenarios is not None
+        self.scenario_lo, self.scenario_hi = scenarios if scenarios is not None else (0, 0)
+
+    @cython.ccall
+    @cython.returns(cython.bint)
+    @cython.locals(mem=Memory, at=cython.longlong, word=cython.ulonglong, raw=cython.uint, value=cython.longlong)
+    def passes(self, mem, at):
+        if not self.supported:
+            return False
+        word = mem.word32(at, self.size)
+        if not word:
+            return True
+        raw = word & 0xFFFFFFFF
+        value = raw
+        if self.signed and raw & (cython.cast(cython.longlong, 1) << (8 * self.size - 1)):
+            value -= cython.cast(cython.longlong, 1) << (8 * self.size)
+        if self.pointer:
+            return self.zero if not raw else not self.all_null and pointer32(raw)
+        if self.size == 4 and raw and pointer32(raw):
+            return self.addresses or self.known and self.lo <= value <= self.hi
+        if not self.known or self.even and value % 2:
+            return False
+        return self.lo <= value <= self.hi or self.masked and not (raw & ~self.mask) or \
+            self.limited and self.limit_lo <= value <= self.limit_hi or \
+            self.scenario and self.scenario_lo <= value <= self.scenario_hi
+
+
+@cython.cclass
+class FieldEntry:
+    offset = cython.declare(cython.longlong, visibility="public")
+    size = cython.declare(cython.int)
+    kind = cython.declare(object)
+    label = cython.declare(object)
+    field = cython.declare(object)
+    fast = cython.declare(FieldCheck)
+
+    def __init__(self, offset, size, kind, label, field, fast):
+        self.offset, self.size, self.kind = offset, size, kind
+        self.label, self.field, self.fast = label, field, fast
 
 
 class Record:
@@ -496,9 +631,11 @@ class Record:
             for name, f in b["fields"].items():
                 if not f["n"] and not f.get("addresses"):
                     continue
+                label = f"{key}|{name}"
+                fast = FieldCheck(f["size"], f["type"], f, limits().get(label), scenario_limits(self).get(label))
                 for idx in itertools.product(*(range(c) for _, c in f["dims"])):
                     off = f["offset"] + sum(i * s for i, (s, _) in zip(idx, f["dims"]))
-                    out.append((off, f["size"], f["type"], f"{key}|{name}", f))
+                    out.append(FieldEntry(off, f["size"], f["type"], label, f, fast))
             for child in self.children.get(key, ()):
                 c = self.bases[child]
                 if c["kind"] != "e":
@@ -506,9 +643,12 @@ class Record:
                 _, fields = self.flat(child)
                 for idx in itertools.product(*(range(n) for _, n in c["dims"])):
                     at = c["offset"] + sum(i * s for i, (s, _) in zip(idx, c["dims"]))
-                    out += [(at + off, size, t, label, f) for off, size, t, label, f in fields]
-            out.sort(key=lambda x: x[0])
-            self._flat[key] = ([x[0] for x in out], out)
+                    entry = cython.declare(FieldEntry)
+                    for entry in fields:
+                        out.append(FieldEntry(at + entry.offset, entry.size, entry.kind, entry.label,
+                                              entry.field, entry.fast))
+            out.sort(key=lambda x: x.offset)
+            self._flat[key] = ([x.offset for x in out], out)
         return self._flat[key]
 
 
@@ -871,38 +1011,53 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
         if (base, at) in checked or base not in rec.bases:
             return
         checked.add((base, at))
+        entry = cython.declare(FieldEntry)
+        base_at = cython.declare(cython.longlong, at)
+        off = cython.declare(cython.longlong)
+        n = cython.declare(cython.int)
+        k = cython.declare(cython.Py_ssize_t)
+        lo = cython.declare(cython.longlong)
+        hi = cython.declare(cython.longlong)
+        stop_at = cython.declare(cython.longlong)
+        fields = cython.declare(list)
         offs, fields = rec.flat(base)
-        lo_at = at if start is None else start
+        lo_at = cython.declare(cython.longlong, base_at if start is None else start)
         # A record of parts placed apart (State.parts) is those parts alone,
         # whatever lies between them; another ends with its placement.
-        full = rec.bases[base]["size"]
+        full = cython.declare(cython.longlong, rec.bases[base]["size"])
         k = bisect.bisect_left(part_starts, at)
         own = [p for p in parts[k:bisect.bisect_left(part_starts, at + full)]
                if p[1] <= at + full and (len(p) < 3 or p[2] == at)]
         typed = st.typed_parts.get((base, at))
         if typed is not None:
             own = typed
-        size = full if own else min(full, end(lo_at) - at)
-        if not mem.written(lo_at, at + size - lo_at):
+        size = cython.declare(cython.longlong, full if own else min(full, end(lo_at) - base_at))
+        if not mem.written(lo_at, base_at + size - lo_at):
             return
         first = max(0, bisect.bisect_right(mem.starts, lo_at) - 1)
-        stop = bisect.bisect_left(mem.starts, at + size)
+        stop = bisect.bisect_left(mem.starts, base_at + size)
         for lo, hi in mem.runs[first:stop]:
             if hi <= lo_at:
                 continue
             k = bisect.bisect_left(offs, max(lo, lo_at) - at)
-            while k < len(fields) and at + fields[k][0] < min(hi, at + size):
-                off, n, t, flabel, f = fields[k]
+            stop_at = min(hi, base_at + size)
+            while k < len(fields):
+                entry = fields[k]
+                if base_at + entry.offset >= stop_at:
+                    break
+                off, n, flabel = entry.offset, entry.size, entry.label
                 k += 1
+                if entry.fast.passes(mem, base_at + off):
+                    continue
                 if label + flabel in out:
                     continue
-                if own and not any(p[0] <= at + off and at + off + n <= p[1] for p in own):
+                if own and not any(p[0] <= base_at + off and base_at + off + n <= p[1] for p in own):
                     continue
-                found = _field_finding(mem, at + off, n, t, f, lims.get(flabel), scens.get(flabel))
-                if found and not _marked(st, at + off, n):
+                found = _field_finding(mem, base_at + off, n, entry.kind, entry.field, lims.get(flabel), scens.get(flabel))
+                if found and not _marked(st, base_at + off, n):
                     out[label + flabel] = found[0]
                     if WHERE is not None:
-                        WHERE[label + flabel] = at + off
+                        WHERE[label + flabel] = base_at + off
 
     objects = walker(rec, mem, end, parts, st.typed_parts)
     for key, b in rec.bases.items():

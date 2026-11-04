@@ -1,0 +1,95 @@
+"""The tester's Python-compatible draws, using the standard MT19937 engine."""
+
+import random
+import operator
+from libc.stdint cimport uint64_t, int64_t
+from libcpp.string cimport string
+from cpython.sequence cimport PySequence_GetItem
+
+SOURCE_RANDOM = random.Random
+
+cdef extern from "rng.h" namespace "difftest":
+    cdef cppclass Random:
+        Random() except +
+        void load(const string&) except +
+        string state() except +
+        uint64_t bits(unsigned)
+        uint64_t below(uint64_t)
+        int64_t range(int64_t, int64_t)
+        double real()
+        string bytes(size_t) except +
+
+
+cdef class NativeRandom:
+    cdef Random core
+    cdef object gaussian
+
+    def __init__(self, seed=None):
+        self.seed(seed)
+
+    def seed(self, a=None, version=2):
+        reference = SOURCE_RANDOM(a)
+        if version != 2:
+            reference.seed(a, version)
+        self.setstate(reference.getstate())
+
+    def getstate(self):
+        cdef bytes state = self.core.state()
+        return 3, tuple(map(int, state.split())), self.gaussian
+
+    def setstate(self, state):
+        reference = SOURCE_RANDOM(0)
+        reference.setstate(state)
+        version, words, self.gaussian = reference.getstate()
+        self.core.load(" ".join(map(str, words)).encode())
+
+    cpdef double random(self):
+        return self.core.real()
+
+    def getrandbits(self, k):
+        k = operator.index(k)
+        if k < 0:
+            raise ValueError("number of bits must be non-negative")
+        if k <= 64:
+            return self.core.bits(k)
+        return int.from_bytes(self.core.bytes(k), "little")
+
+    def _randbelow(self, n):
+        if 0 < n <= 0xFFFFFFFFFFFFFFFF:
+            return self.core.below(n)
+        return SOURCE_RANDOM._randbelow(self, n)
+
+    def randrange(self, start, stop=None, step=1):
+        if isinstance(start, int) and isinstance(step, int) and step == 1:
+            if stop is None:
+                if 0 < start <= 0xFFFFFFFFFFFFFFFF:
+                    return self.core.below(start)
+            elif isinstance(stop, int) and -0x8000000000000000 <= start < stop <= 0x7FFFFFFFFFFFFFFF:
+                return self.core.range(start, stop)
+        return SOURCE_RANDOM.randrange(self, start, stop, step)
+
+    def randint(self, a, b):
+        return self.randrange(a, b + 1)
+
+    def choice(self, seq):
+        if not len(seq):
+            raise IndexError("Cannot choose from an empty sequence")
+        return PySequence_GetItem(seq, self.core.below(len(seq)))
+
+    def choices(self, population, weights=None, *, cum_weights=None, k=1):
+        return SOURCE_RANDOM.choices(self, population, weights, cum_weights=cum_weights, k=k)
+
+    def sample(self, population, k, *, counts=None):
+        return SOURCE_RANDOM.sample(self, population, k, counts=counts)
+
+    def shuffle(self, x):
+        return SOURCE_RANDOM.shuffle(self, x)
+
+    def uniform(self, a, b):
+        return a + (b - a) * self.random()
+
+    def randbytes(self, n):
+        n = operator.index(n)
+        if n < 0:
+            return SOURCE_RANDOM.randbytes(self, n)
+        return self.core.bytes(n * 8)

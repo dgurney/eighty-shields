@@ -17,7 +17,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-MODULES = ("state", "ranges", "invariants", "gen_overrides", "unit_queries", "unit_move", "city_queries",
+MODULES = ("rng", "state", "ranges", "invariants", "gen_overrides", "unit_queries", "unit_move", "city_queries",
            "city_turn", "player_queries", "unit_commands", "world", "ui")
 
 
@@ -37,25 +37,36 @@ def prepare(build_dir: str, jobs: int):
         flags += ["-undefined", "dynamic_lookup"]
     version = subprocess.check_output(cc + ["--version"])
     directives = ["-3", "-X", "annotation_typing=False", "-X", "infer_types=False"]
+    if os.environ.get("DIFFTEST_PROFILE") == "1":
+        directives += ["-X", "profile=True"]
     salt = repr((sys.version, Cython.__version__, cc, flags, directives)).encode() + version
 
     def compile_module(name):
-        source = here / (name + ".py")
+        cpp = name == "rng"
+        source = here / (name + (".pyx" if cpp else ".py"))
         text = source.read_text()
         # Several modules locate metadata and the game from their source
         # directory. An extension's normal __file__ is in the build instead.
         text = text.replace("from __future__ import annotations\n",
                             "from __future__ import annotations\n\n__file__ = " + repr(str(source)) + "\n", 1)
-        key = hashlib.sha256(salt + text.encode()).hexdigest()
+        compiler, options, cython_options = cc, flags, directives
+        extra = b""
+        if cpp:
+            compiler = shlex.split(os.environ.get("CXX", "g++"))
+            options = flags + ["-std=c++20", "-I", str(here)]
+            cython_options = directives + ["--cplus"]
+            extra = repr((compiler, options, cython_options)).encode() + \
+                subprocess.check_output(compiler + ["--version"]) + (here / "rng.h").read_bytes()
+        key = hashlib.sha256(salt + extra + text.encode()).hexdigest()
         extension = out / (name + sysconfig.get_config_var("EXT_SUFFIX"))
         stamp = out / (name + ".key")
         if extension.exists() and stamp.exists() and stamp.read_text() == key:
             return False
-        pyx, c = out / (name + ".py"), out / (name + ".c")
+        pyx, c = out / (name + (".pyx" if cpp else ".py")), out / (name + (".cpp" if cpp else ".c"))
         pyx.write_text(text)
-        commands = [[sys.executable, "-m", "cython"] + directives + ["--module-name", "recomp.tests." + name,
+        commands = [[sys.executable, "-m", "cython"] + cython_options + ["--module-name", "recomp.tests." + name,
                      "-o", str(c), str(pyx)],
-                    cc + flags + [str(c), "-o", str(extension) + ".tmp"]]
+                    compiler + options + [str(c), "-o", str(extension) + ".tmp"]]
         for command in commands:
             result = subprocess.run(command, capture_output=True, text=True)
             if result.returncode:
@@ -76,4 +87,10 @@ def prepare(build_dir: str, jobs: int):
     sys.modules.pop("recomp.tests.state", None)
     state = importlib.import_module("recomp.tests.state")
     harness.Sparse, harness.State = state.Sparse, state.State
+    from .rng import NativeRandom, SOURCE_RANDOM
+    import random
+    # C++ libraries need not use Python's MT19937 stream representation.
+    # Keep Python's engine where its state cannot be transferred exactly.
+    if NativeRandom(0).getstate() == SOURCE_RANDOM(0).getstate():
+        random.Random = NativeRandom
     print(f"tester Python: {compiled} modules compiled in {time.monotonic() - start:.1f}s", file=sys.stderr)

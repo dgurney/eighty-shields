@@ -561,6 +561,8 @@ a hand-written game override has no test-only one.
 
 from __future__ import annotations
 
+import cython
+
 import bisect
 import dataclasses
 import json
@@ -4580,11 +4582,22 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
 # combat's (unit_move.TRANSPORT, 0x140; others from 0x144).
 
 
+@cython.cclass
 class Layout:
     """Disjoint placements in the data region, and with `wide` (a test of
     WIDE_KINDS, Test.big) in the first WIDE_ROOM bytes of the BIG region
     once the data region is full, and in the next WIDE_ROOM bytes for an
     object that the first have no room left for."""
+
+    rng = cython.declare(object, visibility="public")
+    used = cython.declare(list, visibility="public")
+    _indexed_used = cython.declare(list, visibility="public")
+    _starts = cython.declare(list, visibility="public")
+    _ends = cython.declare(list, visibility="public")
+    _disjoint = cython.declare(cython.bint, visibility="public")
+    compact = cython.declare(cython.bint, visibility="public")
+    wide = cython.declare(cython.bint, visibility="public")
+    wide_end = cython.declare(object, visibility="public")
 
     def __init__(self, rng: random.Random, compact: bool = False, wide: bool = False):
         self.rng = rng
@@ -4644,9 +4657,15 @@ class Layout:
                 end = max(end, b)
                 self._ends.append(end)
 
+    @cython.ccall
+    @cython.returns(cython.bint)
+    @cython.locals(lo=cython.longlong, hi=cython.longlong, n=cython.Py_ssize_t, last=cython.longlong)
     def _free(self, lo: int, hi: int) -> bool:
         n = bisect.bisect_left(self._starts, hi + 4)
-        return not n or self._ends[n - 1] + 4 <= lo
+        if not n:
+            return True
+        last = self._ends[n - 1]
+        return last + 4 <= lo
 
     def free(self, lo: int, hi: int) -> bool:
         self._refresh_index()
@@ -4658,8 +4677,10 @@ class Layout:
         self._refresh_index()
         lo = end - size if end is not None else None
         if lo is None or not self._free(lo, lo + size):
-            for _ in range(0 if self.compact or size > DATA_SIZE - 0x200 else 1000):
-                lo = DATA + self.rng.randrange(FIXED_SLOTS_END, DATA_SIZE - 0x100 - size) & ~3 | align
+            probes = 0 if self.compact or size > DATA_SIZE - 0x200 else 1000
+            width = DATA_SIZE - 0x100 - size - FIXED_SLOTS_END if probes else 0
+            for _ in range(probes):
+                lo = DATA + FIXED_SLOTS_END + self.rng._randbelow(width) & ~3 | align
                 if self._free(lo, lo + size):
                     break
             else:

@@ -40,13 +40,20 @@ recompiler is always tested.
 For overrides, the hot state generators and checks are compiled from their
 Python sources with Cython into `<build dir>/python/`. Game values keep
 Python's arithmetic (`annotation_typing=False`, `infer_types=False`);
-only buffer offsets use explicitly bounded native integers. The game and
+bounded indexing and integer range predicates use native integers. The game and
 the recompiler's generated code are unchanged. The local
 extensions rebuild when their source, compiler, Python or Cython changes.
 Two compiler processes at most keep that build's memory bounded; state
 workers still use all the requested CPUs. `DIFFTEST_PYTHON=1` runs the source
 modules instead, for debugging and comparison. Both modes make and check
 the same states, and use the same Unicorn reference keys.
+The generators' random draws use `std::mt19937`, seeded through Python's
+own `Random`, on libraries whose stream representation matches Python's
+state. Python remains the fallback elsewhere. Mixed draws and the complete
+engine state are checked against Python in the unit suite. This is only
+the tester's input generator; the game's random number generators are unchanged.
+`DIFFTEST_PROFILE=1` enables Cython's function profiling in a separate build
+directory for profiling the generators.
 
 To measure cold performance, use `--fresh` and an empty `--build-dir`, with
 `CCACHE_DISABLE=1` if the compiler uses ccache. This rebuilds the test code

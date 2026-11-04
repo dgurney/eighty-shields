@@ -1235,6 +1235,34 @@ class TesterOverrides(unittest.TestCase):
                 self.assertEqual(gen_overrides.wars_written(st, first),
                                  any(a < r + invariants.PLAYERS and r < a + n for r in rows), (a, n))
 
+    def test_native_random_draws(self):
+        import random
+        if random.Random.__module__ != "recomp.tests.rng":
+            self.skipTest("native tester mode")
+        from .rng import NativeRandom, SOURCE_RANDOM
+
+        for seed in (1, -123, "a test's seed", b"bytes", 0.125):
+            a, b = SOURCE_RANDOM(seed), NativeRandom(seed)
+            for k in range(100):
+                for method, args, kwargs in (
+                    ("getrandbits", (k % 130,), {}), ("randbytes", (k % 35,), {}),
+                    ("random", (), {}), ("uniform", (-1e4, 1e-5), {}),
+                    ("randrange", (-100, 100), {}), ("randrange", (1 << 100,), {}),
+                    ("randrange", (-40, 40, 3), {}), ("randrange", (40, -40, -3), {}),
+                    ("randint", (-(1 << 40), 1 << 50), {}), ("choice", ((0, 1, 7, 20),), {}),
+                    ("choices", ((0, 1, 7), (1, 3, 5)), {"k": 7}),
+                    ("sample", (range(50), 20), {}),
+                    ("sample", (("a", "b"), 5), {"counts": [4, 8]}),
+                ):
+                    self.assertEqual(getattr(a, method)(*args, **kwargs), getattr(b, method)(*args, **kwargs),
+                                     (seed, k, method))
+                    self.assertEqual(a.getstate(), b.getstate(), (seed, k, method))
+                x, y = list(range(20)), list(range(20))
+                a.shuffle(x)
+                b.shuffle(y)
+                self.assertEqual(x, y)
+                self.assertEqual(a.getstate(), b.getstate())
+
     def test_layout_first_fit(self):
         import random
         from .gen_overrides import DATA, DATA_END, FIXED_SLOTS_END, Layout
@@ -2206,6 +2234,28 @@ class RealValues(unittest.TestCase):
         finally:
             if enabled:
                 gc.enable()
+
+    def test_native_field_passes_match_the_full_check(self):
+        from . import ranges
+
+        values = (0, 1, 2, 3, 4, -1, -10, -11, 30, 31, 40, 50, 51, 0x7FFFFFFF, 0x80000000,
+                  0x20000000, 0x20000001, 0x21000100, 0x23000000, 0x2F000000, 0xFFFFFFFF)
+        for size in (1, 2, 4):
+            for kind in ("i", "u", "p") if size == 4 else ("i", "u"):
+                for n, addresses, nulls in ((5, 0, 0), (5, 0, 5), (5, 2, 1), (0, 1, 0)):
+                    field = {"n": n, "addresses": addresses, "nulls": nulls, "lo": -10, "hi": 30}
+                    for limit in (None, {"lo": -20, "hi": 40}, {"mask": 15}, {"values": [4, 40]},
+                                  {"lo": -20, "hi": 40, "even": True}, {"lo": 0.5, "hi": 40.5}):
+                        for scenarios in (None, (40, 50)):
+                            fast = ranges.FieldCheck(size, kind, field, limit, scenarios)
+                            for value in values:
+                                data = (value & ((1 << (8 * size)) - 1)).to_bytes(size, "little")
+                                for at, written in ((0x1000, data), (0xFFF, data), (0x1000, data[:-1])):
+                                    mem = ranges.Memory([(at, written)])
+                                    if fast.passes(mem, at):
+                                        self.assertIsNone(ranges._field_finding(mem, at, size, kind, field,
+                                                                               limit, scenarios),
+                                                          (kind, size, field, limit, value, at, written))
 
     def test_placement_ends(self):
         import random
