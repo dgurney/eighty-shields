@@ -4307,7 +4307,7 @@ class Kind:
         if self.base in ("span", "player-id"):
             # Its ends, the values next to them and its middle.
             lo, hi = self.values
-            return [v & M32 for v in sorted({lo, lo + 1, (lo + hi) // 2, hi - 1, hi} & set(range(lo, hi + 1)))]
+            return [v & M32 for v in sorted({lo, lo + 1, (lo + hi) // 2, hi - 1, hi}) if lo <= v <= hi]
         return NUMERIC.get(self.base)
 
     def edge_count(self) -> int:

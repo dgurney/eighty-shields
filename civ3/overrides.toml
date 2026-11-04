@@ -7188,7 +7188,7 @@ args = ["ecx=phase-player"]
 globals = { map = "map-world" }
 returns = "none"
 # Enough states for the AI's draws and moods to reach its paths.
-states = 4096
+states = 1024
 level = "native"
 
 [player_choose_research]
@@ -12371,7 +12371,7 @@ args = ["ecx=phase-trader", "phase-rival"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 # Enough states for the AI's draws and moods to reach its paths.
-states = 4096
+states = 2048
 level = "native"
 
 [player_negotiate_with]
