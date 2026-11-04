@@ -48,6 +48,10 @@ State writes use native records with inline scalars and immutable byte
 buffers. Snapshots and wire encoding read those records directly; Sparse
 writes copy only their initialized runs. Range field and ownership checks
 use native tables, with the source checker retained as a unit-test oracle.
+On CPUs with AVX-512 integer multiplication, the driver's ordinary fill
+generates eight consecutive SplitMix words together. Other CPUs, floating
+fill and non-power-of-two data regions use the scalar algorithm. Both
+paths produce the same bytes and leave the same generator counter.
 Two compiler processes at most keep that build's memory bounded. Lifted and
 hand-written C++ use at most sixteen compilers; state workers still use all
 the requested CPUs. `DIFFTEST_PYTHON=1` runs the source

@@ -81,6 +81,8 @@
 #include <nettle/version.h>
 #include <unicorn/unicorn.h>
 
+#include "fill.h"
+
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -416,7 +418,8 @@ bool g_fill_small = false;
 // (or, with `small`, small unsigned) words.
 void fill_words(uint32_t* p, uint32_t n, Rng& rng, uint32_t opts, bool small) {
 	const Region& data = g_regions[0];
-	for (uint32_t k = 0; k < n; ++k) {
+	uint32_t k = (opts & opt_fp_fill) ? 0 : difftest::vector_fill(p, n, rng.s, kRngStep, data.base, data.size / 4, small);
+	for (; k < n; ++k) {
 		const uint64_t x = rng.next();
 		if ((opts & opt_fp_fill) && (k & 1) && (x & 4)) {
 			// sign, exponent 2^-40..2^40, random mantissa bits

@@ -1201,6 +1201,19 @@ class Strays(unittest.TestCase):
 class TesterOverrides(unittest.TestCase):
     """The overrides suite's checks of overrides.toml (tests/gen_overrides.py)."""
 
+    def test_vector_fill_matches_scalar(self):
+        import shlex
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as out:
+            exe = os.path.join(out, "fill-unit")
+            source = Path(__file__).with_name("fill_unit.cpp")
+            compiler = shlex.split(os.environ.get("CXX", "g++"))
+            subprocess.run(compiler + ["-std=c++20", "-O2", "-Wall", "-Wextra", str(source), "-o", exe], check=True)
+            subprocess.run([exe], check=True)
+
     def test_state_wire_bytes(self):
         from .state import State, write_state
         st = State(9 + (1 << 90), [-1, 0, 1, 15, 16, 0xFFFFFFFF, 1 << 70, 8], 0x202)
