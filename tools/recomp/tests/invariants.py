@@ -96,7 +96,15 @@ class Memory:
 
     def __init__(self, writes: list[tuple[int, bytes]], placed=()):
         self.pages: dict[int, tuple[bytearray, bytearray]] = {}
-        for a, data in writes:
+        self.nwrites = 0
+        self.update(writes)
+        spans = sorted(placed)
+        self.starts = [lo for lo, _ in spans]
+        self.ends = [hi for _, hi in spans]
+
+    def update(self, writes: list[tuple[int, bytes]]):
+        """Apply the writes appended since the previous settling step."""
+        for a, data in writes[self.nwrites:]:
             k, n = 0, len(data)
             while k < n:
                 at = a + k
@@ -106,13 +114,19 @@ class Memory:
                 buf[off:off + m] = data[k:k + m]
                 mask[off:off + m] = b"\1" * m
                 k += m
-        spans = sorted(placed)
-        self.starts = [lo for lo, _ in spans]
-        self.ends = [hi for _, hi in spans]
+        self.nwrites = len(writes)
 
     def read(self, a: int, n: int) -> bytes | None:
         """The `n` bytes at `a`, or None where the state leaves one of them
         to the fill."""
+        if not n:
+            return b""
+        page, off = a & ~(PAGE - 1), a & (PAGE - 1)
+        if off + n <= PAGE:
+            p = self.pages.get(page)
+            if p is None or p[1].find(0, off, off + n) >= 0:
+                return None
+            return bytes(p[0][off:off + n])
         out = bytearray()
         while n:
             page, off = a & ~(PAGE - 1), a & (PAGE - 1)
@@ -502,7 +516,7 @@ def toward(st, players: int, field: int, m: list[list[int]], rows, size: int = 4
             st.write(players + PLAYER_SIZE * o + field + size * j, (m[o][j] & (1 << 8 * size) - 1).to_bytes(size, "little"))
 
 
-def settle(st, places: dict[str, int] | None):
+def settle(st, places: dict[str, int] | None, placed=()) -> Memory | None:
     """Makes the state keep the invariants that its kinds write the parts of
     apart, in whatever order they come: the players played by people, which
     a world or an entry's globals choose, are among those in the game,
@@ -510,16 +524,17 @@ def settle(st, places: dict[str, int] | None):
     game); and the players' cities (settle_cities)."""
     if not places:
         return
+    mem = Memory(st.writes, placed)
     # Every player's id is its index, all 32 of them (docs/re/players.md):
     # those a state leaves unwritten too.
     if "players" in places:
-        mem = Memory(st.writes)
         for k in range(PLAYERS):
             at = places["players"] + PLAYER_SIZE * k + PLAYER_ID
             if mem.read(at, 4) is None:
                 st.write(at, struct.pack("<i", k))
     if "game" not in places:
-        return
+        mem.update(st.writes)
+        return mem
     game = places["game"]
     bits, humans = None, None
     for a, data in st.writes:
@@ -534,10 +549,13 @@ def settle(st, places: dict[str, int] | None):
     if bits is not None and humans is not None and humans & ~(bits & ~1):
         st.write(game + GAME_HUMAN_PLAYERS, struct.pack("<I", humans & bits & ~1))
     if "players" in places and "city_list" in places:
-        settle_cities(st, places)
+        mem.update(st.writes)
+        settle_cities(st, places, mem)
+    mem.update(st.writes)
+    return mem
 
 
-def settle_cities(st, places: dict[str, int]):
+def settle_cities(st, places: dict[str, int], mem: Memory):
     """The players' cities (`cities`), which a world of cities lists and the
     worlds over it count and choose capitals among: a player's count is at
     least the cities the list holds of it, and a capital that is no city of
@@ -545,7 +563,6 @@ def settle_cities(st, places: dict[str, int]):
     whose count the list raises from none has that first city as its
     capital. A count or a capital that keeps the invariant stays the
     world's."""
-    mem = Memory(st.writes)
     a = places["city_list"]
     slots, last = mem.read32(a + LIST_SLOTS), mem.s32(a + LIST_LAST)
     whole = bool(slots) and last is not None
@@ -575,12 +592,12 @@ def settle_cities(st, places: dict[str, int]):
         st.write(base + PLAYER_CAPITAL, struct.pack("<i", own[0] if own else -1))
 
 
-def check(st, places: dict[str, int] | None, placed=()):
+def check(st, places: dict[str, int] | None, placed=(), mem: Memory | None = None):
     """Raises InvalidState for the first invariant the state breaks, of its
     writes and its layout's placements (`placed`, Layout.used)."""
     if not places:
         return
-    w = World(Memory(st.writes, placed), places)
+    w = World(mem if mem is not None else Memory(st.writes, placed), places)
     w.cities = {a for kind, a in st.__dict__.get("objects", ()) if kind == "city"}
     for needs, f in CHECKS:
         if all(n in places for n in needs):

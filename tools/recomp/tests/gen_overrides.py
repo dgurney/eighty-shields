@@ -5736,8 +5736,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if not any(a < r + invariants.PLAYERS and r < a + len(d) for a, d in st.writes for r in rows):
                 for r, row in zip(rows, invariants.wars(rng)):
                     st.write(r, row)
-        invariants.settle(st, places)
-        invariants.check(st, places, lay.used)
+        mem = invariants.settle(st, places, lay.used)
+        invariants.check(st, places, lay.used, mem)
+        del mem
         if check_ranges:
             for where in inputs:
                 if where in REACHED_INPUTS:

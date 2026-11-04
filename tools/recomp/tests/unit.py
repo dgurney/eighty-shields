@@ -2482,6 +2482,23 @@ class Invariants(unittest.TestCase):
 
     PLAYERS, GAME, SCENARIO, CITIES = 0x21100000, 0x21200000, 0x21300000, 0x21400000
 
+    def test_incremental_memory(self):
+        import random
+        from .invariants import Memory
+
+        rng = random.Random(1)
+        writes, expected = [], {}
+        mem = Memory(writes)
+        for _ in range(100):
+            at, data = rng.randrange(0xFF0, 0x1010), rng.randbytes(rng.randrange(20))
+            writes.append((at, data))
+            expected.update((at + k, v) for k, v in enumerate(data))
+            mem.update(writes)
+            for a in range(0xFEF, 0x1021):
+                for n in (0, 1, 2, 4, 8):
+                    want = bytes(expected[a + k] for k in range(n)) if all(a + k in expected for k in range(n)) else None
+                    self.assertEqual(mem.read(a, n), want)
+
     def state(self):
         from .harness import State
         return State(seed=0, regs=[0] * 8, eflags=0)
