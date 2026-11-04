@@ -3789,6 +3789,8 @@ level = "native"
 address = 0x005bca90
 args = ["ecx=query-unit"]
 globals = { map = "map-world" }
+# Its army needs a unit in a container whose type is an army's.
+states = 192
 level = "native"
 
 [unit_escortee]
@@ -5049,6 +5051,8 @@ level = "native"
 address = 0x005c0620
 args = ["ecx=command-unit"]
 globals = { map = "map-world" }
+# Its upgrade needs a city that builds the next type, with the class's improvement and gold enough.
+states = 256
 returns = "al"
 level = "native"
 
@@ -5891,6 +5895,8 @@ states = 1024
 address = 0x005beb60
 args = ["ecx=move-unit", "move-x", "move-y"]
 globals = { map = "map-world" }
+# Its army's path needs a unit of an army in another's land.
+states = 192
 level = "native"
 
 [unit_heal]
@@ -7635,6 +7641,8 @@ level = "native"
 address = 0x00444b80
 args = ["ecx=phase-valuer"]
 globals = { map = "map-world" }
+# Its mobilization needs a known tech of the flag, a capital and enemies on its landmass.
+states = 512
 returns = "none"
 level = "native"
 
