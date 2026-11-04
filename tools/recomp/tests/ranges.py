@@ -619,7 +619,7 @@ class Record:
         self.data = data
         self.bases = data["bases"]
         self.functions = data["functions"]
-        self._flat: dict[str, tuple[list[int], list[tuple]]] = {}
+        self._flat: dict[str, tuple[list[int], list[FieldEntry]]] = {}
         self._elements: dict[str, tuple[tuple[int, ...], int, int]] = {}
         self.children: dict[str, list[str]] = {}
         for key, b in self.bases.items():
@@ -635,7 +635,7 @@ class Record:
             self._elements[key] = (offsets, min(offsets, default=0), max(offsets, default=0) + b["size"])
         return self._elements[key]
 
-    def flat(self, key: str) -> tuple[list[int], list[tuple]]:
+    def flat(self, key: str) -> tuple[list[int], list[FieldEntry]]:
         if key not in self._flat:
             out = []
             b = self.bases[key]
