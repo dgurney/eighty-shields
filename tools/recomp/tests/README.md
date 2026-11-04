@@ -43,8 +43,9 @@ Python's arithmetic (`annotation_typing=False` and Cython's safe inference);
 bounded indexing and integer range predicates use native integers. The game and
 the recompiler's generated code are unchanged. The local
 extensions rebuild when their source, compiler, Python or Cython changes.
-Two compiler processes at most keep that build's memory bounded; state
-workers still use all the requested CPUs. `DIFFTEST_PYTHON=1` runs the source
+Two compiler processes at most keep that build's memory bounded. Lifted and
+hand-written C++ use at most sixteen compilers; state workers still use all
+the requested CPUs. `DIFFTEST_PYTHON=1` runs the source
 modules instead, for debugging and comparison. Both modes make and check
 the same states, and use the same Unicorn reference keys.
 The generators' random draws use `std::mt19937`, seeded through Python's

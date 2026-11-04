@@ -645,7 +645,9 @@ class Build:
                 "".join(f"__attribute__((weak)) void civ3_{n}(rc::Cpu& c) "
                         f"{{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n" for n in recompiled))
             jobs.append((fallbacks, hw_flags))
-        with ThreadPoolExecutor(self.jobs) as ex:
+        # Hand-written translation units can each approach a GiB. Compile
+        # fewer together without reducing the state workers' parallelism.
+        with ThreadPoolExecutor(min(self.jobs, 16)) as ex:
             objs = [obj for obj, _ in ex.map(lambda job: self.compile_object(*job), jobs + hw_jobs)]
         # The hand-written objects in an archive: the linker takes the ones
         # the table names, and drops the functions in them that nothing
