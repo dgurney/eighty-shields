@@ -13,8 +13,8 @@ combined ones:
   record_read and record0); its cursor random;
 - replay-turn: a turn of such a log, of the game's layout but for its
   DataIO's vtable, its FOURCC RPLT;
-- replay-entry: an entry, its FOURCC RPLE mostly, its text none, empty or
-  a few characters;
+- replay-entry: an entry, its FOURCC RPLE, its text none, empty or a few
+  characters;
 - replay-room: the room the log's constructor makes a log in, the
   driver's fill;
 - replay-bytes: room for what the writes write, holding the record that
@@ -42,6 +42,7 @@ LOG_SIZE, TURN_SIZE, ENTRY_SIZE, NODE_SIZE = 0x2C, 0x34, 0x28, 0xC
 # block_begin, block_end.
 DATAIO_FOURCC, DATAIO_SIZE, DATAIO_BEGIN, DATAIO_END = 0x8, 0xC, 0x14, 0x18
 FOURCCS = {"replay": b"RPLS", "replay-turn": b"RPLT", "replay-entry": b"RPLE"}
+RECORD_SIZES = {b"RPLS": (0,), b"RPLT": (0, 5), b"RPLE": (0, 10)}
 # The bytes the writes get at least.
 ROOM = 0x400
 # The vtable of the nested turns and entries.
@@ -58,14 +59,13 @@ def w32(st, a: int, v: int):
 
 
 def dataio(rng: random.Random, data: Sparse, fourcc: bytes, vtable: int):
-    """A DataIO's fields: the vtable, FOURCC (another now and then), a small
-    size and no block, which the functions' set_block give it."""
+    """A DataIO's fields: the vtable, its own FOURCC, which its constructor
+    sets, its record's size as real games' are (none for the log, a turn's
+    5 and an entry's 10, else none: RECORD_SIZES) and no block, which the
+    functions' set_block give it."""
     data[0:4] = vtable.to_bytes(4, "little")
-    # Its own FOURCC, which its constructor sets: one of another would have
-    # every read of its record fail as a record of another (read_bytes).
-    data[DATAIO_FOURCC:DATAIO_FOURCC + 4] = fourcc if rng.random() < 0.9 or fourcc != FOURCCS["replay-entry"] \
-        else rng.randbytes(4)
-    data[DATAIO_SIZE:DATAIO_SIZE + 4] = rng.choice((0, 1, 4, 8, 0x20)).to_bytes(4, "little")
+    data[DATAIO_FOURCC:DATAIO_FOURCC + 4] = fourcc
+    data[DATAIO_SIZE:DATAIO_SIZE + 4] = rng.choice(RECORD_SIZES[fourcc]).to_bytes(4, "little")
 
 
 def place_list(rng: random.Random, lay, st, values: list[int]) -> int:

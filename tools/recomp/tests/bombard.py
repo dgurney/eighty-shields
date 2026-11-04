@@ -15,11 +15,10 @@ its combined ones, whose edge cases combine:
 - bombard-defender: another unit of the world, mostly one around it, which
   is now and then moved onto the city's place (its x and y only);
 - bombard-x, bombard-y: a target: mostly a unit's around it or the city's
-  place, else the unit's own, -500 for both (the neighbour of the direction)
-  or one off the map;
-- bombard-direction: neighbor_offset's index of a neighbour, 1 to 8
-  mostly, else 0, 9 or -1;
-- bombard-rate: a least rate of fire: 0 or 1 mostly, else 3, -1 or any;
+  place, else the unit's own or -500 for both (the neighbour of the
+  direction, which unit_bombard passes at 0x005c1481);
+- bombard-direction: neighbor_offset's index of a neighbour, 1 to 8;
+- bombard-rate: a least rate of fire, 0 or 1, as the callers pass;
 - mp-queue: the network game's queue of animations (the global mp_object's
   arrays, at an offset of it: bombard.cpp's queue): a few entries, their
   times rising with gaps among them, some started, and the rest empty; as
@@ -97,12 +96,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         st.write(places["players_hash"] + city_queries.PLAYER_SIZE * k, data)
     e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 12))[0]
     for t in range(r["n"]):
-        rate = rng.choice((1, 1, 2, 3)) if rng.random() < 0.85 else rng.choice((0, M32, 6))
+        # (Of the install's PRTO records' rates, 0 to 3.)
+        rate = rng.choice((1, 1, 2, 3)) if rng.random() < 0.85 else 0
         w32(st, r["types"] + TYPE_SIZE * t + RATE, rate)
-    # The units' damage small, so that most can defend and some die.
+    # The units' damage small, as real games' (0 to 4), so that most can
+    # defend and some die.
     for u in [q["unit"]] + q["stack"] + q["near"]:
-        st.write(u + UNIT_DAMAGE, struct.pack("<i", rng.choice((0, 0, 1, 2, 3)) if rng.random() < 0.95 else
-                                              rng.randrange(-5, 20)))
+        st.write(u + UNIT_DAMAGE, struct.pack("<i", rng.choice((0, 0, 1, 2, 3, 4))))
     own = r["types"] + TYPE_SIZE * q["type"]
     # A type without a bombard strength only for the roll, which checks for
     # one: the game's other bombards come from a bombard order or a battle's
@@ -142,10 +142,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return make_world(rng, lay, st, places, guests, ctx, edge, base == "bombard-unit-or-null")
     if base == "bombard-direction":
         e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 12))[0]
-        return [0, 9, M32, rng.randrange(1, 9)][e]
+        return [1, 8, 4, rng.randrange(1, 9)][e]
     if base == "bombard-rate":
         e = edge if edge is not None else rng.choices(range(5), (6, 6, 1, 1, 1))[0]
-        return [0, 1, 3, M32, rng.getrandbits(32)][e]
+        return [0, 1, 0, 1, rng.randrange(2)][e]
     if base in ("mp-queue", "mp-move-queue"):
         return queue(rng, st, places, edge, base == "mp-move-queue")
     b = ctx.get("bombard")
@@ -165,7 +165,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         e = edge if edge is not None else rng.choices(range(5), (5, 8, 2, 2, 1))[0]
         near = [(x, y) for _, x, y, _ in q["near_units"]]
         b["target"] = [(b["x"], b["y"]), rng.choice(near) if near else (q["x"], q["y"]), (q["x"], q["y"]),
-                       (NEIGHBOUR, NEIGHBOUR), (-1, rng.randrange(3))][e]
+                       (NEIGHBOUR, NEIGHBOUR), (NEIGHBOUR, NEIGHBOUR)][e]
         return b["target"][0] & M32
     # bombard-y
     if "target" not in b:

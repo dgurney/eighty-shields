@@ -1441,3 +1441,33 @@ why = "a key's flag that 0x0062baa4 sets to 1 and the main screen's keys and tur
 lo = 0
 hi = 22
 why = "the main screen's mode: 0 for none, else one of the actions at a tile, 1 to 22 (docs/re/interface.md, main_screen_perform_action)"
+
+["kind:phase-tech-known"]
+lo = 0
+hi = 83
+why = "a TECH record's index, of up to the install's files' 84 (scenario|tech_count)"
+
+["g:city_list+0x10"]
+lo = -1
+hi = 279
+why = "the city list's last id (docs/re/cities.md, the list): -1 while it is empty, as at a game's start before the first city, else a city's id, as the cities' records have them (cities[]|id, up to 279)"
+
+["kind:city-form-x"]
+lo = 0
+hi = 1023
+why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+
+["kind:city-form-y"]
+lo = 0
+hi = 767
+why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+
+["kind:bombard-x"]
+lo = -500
+hi = 361
+why = "a bombard's target: -500 for the neighbour of the direction, which unit_bombard passes (0x005c1481), or a tile of the map (0..361), which the network game's bombard passes (0x00478aff)"
+
+["kind:bombard-y"]
+lo = -500
+hi = 361
+why = "a bombard's target: -500 for the neighbour of the direction, which unit_bombard passes (0x005c1481), or a tile of the map (0..361), which the network game's bombard passes (0x00478aff)"
