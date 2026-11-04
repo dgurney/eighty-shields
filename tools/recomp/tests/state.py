@@ -9,9 +9,87 @@ from dataclasses import dataclass, field
 if cython.compiled:
     from cython.cimports.cpython.bytearray import PyByteArray_AS_STRING
     from cython.cimports.cpython.bytes import PyBytes_AS_STRING
+    from cython.cimports.cpython.bytes import PyBytes_FromStringAndSize
+    from cython.cimports.cpython.unicode import PyUnicode_AsUTF8AndSize
     from cython.cimports.libc.string import memcpy, memset
+    from cython.cimports.recomp.tests.wire import Wire
+else:
+    Wire = object
 
 M32 = 0xFFFFFFFF
+
+
+@cython.locals(wire=Wire, a=cython.ulonglong, n=cython.Py_ssize_t, data=bytes, path=str,
+               encoded=cython.p_const_char, length=cython.Py_ssize_t)
+def write_state(f, st):
+    """The existing wire records, with bounded native buffering."""
+    if cython.compiled:
+        wire.text(b"S", 1)
+        for v in [st.seed] + st.regs + [st.eflags]:
+            wire.byte(32)
+            wire.hex(v & 0xFFFFFFFFFFFFFFFF)
+        wire.byte(10)
+        if st.x87 is not None:
+            cw, sw, tag, regs = st.x87
+            wire.text(b"X ", 2)
+            wire.hex(cw)
+            for v in (sw, tag):
+                wire.byte(32)
+                wire.hex(v)
+            for v in regs:
+                wire.byte(32)
+                wire.hex(v)
+            wire.byte(10)
+        for a, path in st.files:
+            wire.text(b"F ", 2)
+            wire.hex(a)
+            wire.byte(32)
+            encoded = PyUnicode_AsUTF8AndSize(path, cython.address(length))
+            wire.text(encoded, length)
+            wire.byte(10)
+        for a, size in st.zeros:
+            wire.text(b"0 ", 2)
+            wire.hex(a)
+            wire.byte(32)
+            wire.hex(size)
+            wire.byte(10)
+        for a, data in st.writes:
+            n = len(data)
+            wire.text(b"W ", 2)
+            wire.hex(a)
+            wire.byte(32)
+            wire.hex(n)
+            wire.byte(10)
+            # Forward large payloads directly. The extra buffer stays at
+            # most 128 KiB even for the codec tests' very large states.
+            if n > 65536:
+                f.write(PyBytes_FromStringAndSize(wire.data(), wire.size()))
+                wire.clear()
+                f.write(data)
+            else:
+                wire.text(PyBytes_AS_STRING(data), n)
+                if wire.size() >= 65536:
+                    f.write(PyBytes_FromStringAndSize(wire.data(), wire.size()))
+                    wire.clear()
+        if wire.size():
+            f.write(PyBytes_FromStringAndSize(wire.data(), wire.size()))
+        return
+    _source_write_state(f, st)
+
+
+def _source_write_state(f, st):
+    vals = [st.seed] + st.regs + [st.eflags]
+    f.write(("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n").encode())
+    if st.x87 is not None:
+        cw, sw, tag, regs = st.x87
+        f.write((f"X {cw:x} {sw:x} {tag:x} " + " ".join(f"{v:x}" for v in regs) + "\n").encode())
+    for a, p in st.files:
+        f.write(f"F {a:x} {p}\n".encode())
+    for a, size in st.zeros:
+        f.write(f"0 {a:x} {size:x}\n".encode())
+    for a, data in st.writes:
+        f.write(b"W %x %x\n" % (a, len(data)))
+        f.write(data)
 
 
 def choice_bytes(rng, fmt: str, population, count: int) -> bytes:

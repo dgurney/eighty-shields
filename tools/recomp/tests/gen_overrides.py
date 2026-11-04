@@ -572,9 +572,13 @@ import random
 import re
 import types
 import zlib
+from array import array
 from dataclasses import dataclass
 
 import iced_x86 as ix
+
+if cython.compiled:
+    from .rng import interval_scan
 
 from .state import choice_bytes
 from .. import frame, libraries
@@ -4599,6 +4603,9 @@ class Layout:
     compact = cython.declare(cython.bint, visibility="public")
     wide = cython.declare(cython.bint, visibility="public")
     wide_end = cython.declare(object, visibility="public")
+    _native_stale = cython.declare(cython.bint)
+    _start_words = cython.declare(object)
+    _end_words = cython.declare(object)
 
     def __init__(self, rng: random.Random, compact: bool = False, wide: bool = False):
         self.rng = rng
@@ -4609,6 +4616,7 @@ class Layout:
         self._starts: list[int] = []
         self._ends: list[int] = []
         self._disjoint = True
+        self._native_stale = True
         # Placed one after another (first fit) rather than at random: the
         # stdio world's states fill most of the region.
         self.compact = compact
@@ -4647,6 +4655,7 @@ class Layout:
         # Python for each probe. Callers also append strided records and
         # trim speculative placements, so compare the list itself.
         if self._indexed_used != self.used:
+            self._native_stale = True
             self._indexed_used = self.used.copy()
             spans = sorted(self.used)
             self._starts = [a for a, _ in spans]
@@ -4657,6 +4666,36 @@ class Layout:
                 self._disjoint &= a >= end
                 end = max(end, b)
                 self._ends.append(end)
+
+    def _native_index(self):
+        if self._native_stale:
+            self._start_words = array("q", self._starts)
+            self._end_words = array("q", self._ends)
+            self._native_stale = False
+
+    def probe(self, low: int, width: int, align: int, stride: int, count: int, length: int, tries: int = 1000,
+              rng=None):
+        """The same random candidates, testing all fragments without Python calls."""
+        self._refresh_index()
+        rng = self.rng if rng is None else rng
+        native = getattr(rng, "interval_probe", None)
+        if native is not None:
+            self._native_index()
+            return native(self._start_words, self._end_words, low, width, align, stride, count, length, tries)
+        for _ in range(tries):
+            at = low + rng._randbelow(width) & ~3 | align
+            if all(self._free(at + stride * i, at + stride * i + length) for i in range(count)):
+                return at
+        return None
+
+    def scan(self, low: int, stop: int, step: int, stride: int, count: int, length: int):
+        self._refresh_index()
+        if cython.compiled:
+            self._native_index()
+            return interval_scan(self._start_words, self._end_words, low, stop, step, stride, count, length)
+        else:
+            return next((at for at in range(low, stop, step)
+                         if all(self._free(at + stride * i, at + stride * i + length) for i in range(count))), None)
 
     @cython.ccall
     @cython.returns(cython.bint)
@@ -4680,11 +4719,8 @@ class Layout:
         if lo is None or not self._free(lo, lo + size):
             probes = 0 if self.compact or size > DATA_SIZE - 0x200 else 1000
             width = DATA_SIZE - 0x100 - size - FIXED_SLOTS_END if probes else 0
-            for _ in range(probes):
-                lo = DATA + FIXED_SLOTS_END + self.rng._randbelow(width) & ~3 | align
-                if self._free(lo, lo + size):
-                    break
-            else:
+            lo = self.probe(DATA + FIXED_SLOTS_END, width, align, 0, 1, size, probes)
+            if lo is None:
                 lo = self.first_fit(DATA, DATA_END, size, align)
                 if lo is None and self.wide:
                     lo = self.first_fit(BIG, BIG + WIDE_ROOM, size, align)
@@ -4697,6 +4733,7 @@ class Layout:
                                        + ", ".join(f"{a:#x}+{b - a:#x}" for a, b in sorted(self.used)))
         span = (lo, lo + size)
         self.used.append(span)
+        self._native_stale = True
         if self._disjoint:
             # place() just proved this span free. Keep the sorted index
             # instead of sorting all earlier placements on the next call.

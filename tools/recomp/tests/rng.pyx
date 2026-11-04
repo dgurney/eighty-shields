@@ -20,6 +20,16 @@ cdef extern from "rng.h" namespace "difftest":
         double real()
         string bytes(size_t) except +
         string choices(const string&, size_t, size_t, size_t) except +
+    int64_t probe_intervals(Random&, const int64_t*, const int64_t*, size_t, int64_t, uint64_t,
+                            int64_t, int64_t, size_t, int64_t, size_t)
+    int64_t scan_intervals(const int64_t*, const int64_t*, size_t, int64_t, int64_t, int64_t,
+                           int64_t, size_t, int64_t)
+
+
+def interval_scan(const int64_t[::1] starts, const int64_t[::1] ends, int64_t low, int64_t stop,
+                  int64_t step, int64_t stride, size_t count, int64_t length):
+    cdef int64_t found = scan_intervals(&starts[0], &ends[0], len(starts), low, stop, step, stride, count, length)
+    return None if found < 0 else found
 
 
 cdef class NativeRandom:
@@ -104,3 +114,9 @@ cdef class NativeRandom:
             raise IndexError("Cannot choose from an empty sequence")
         pool = b"".join(struct.pack(fmt, v) for v in population)
         return self.core.choices(pool, struct.calcsize(fmt), len(population), n)
+
+    def interval_probe(self, const int64_t[::1] starts, const int64_t[::1] ends, int64_t low, uint64_t width,
+                       int64_t align, int64_t stride, size_t count, int64_t length, size_t tries):
+        cdef int64_t found = probe_intervals(self.core, &starts[0], &ends[0], len(starts), low, width,
+                                             align, stride, count, length, tries)
+        return None if found < 0 else found

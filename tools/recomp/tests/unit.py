@@ -1201,6 +1201,51 @@ class Strays(unittest.TestCase):
 class TesterOverrides(unittest.TestCase):
     """The overrides suite's checks of overrides.toml (tests/gen_overrides.py)."""
 
+    def test_state_wire_bytes(self):
+        from .state import State, write_state
+        st = State(9 + (1 << 90), [-1, 0, 1, 15, 16, 0xFFFFFFFF, 1 << 70, 8], 0x202)
+        st.x87 = (0x27F, 0, 0xFFFF, tuple(range(8)))
+        st.write_file(0x21000000, "/tmp/ä.bin")
+        st.write_zeros(0x22000000, 0x123)
+        for n in (0, 1, 65535, 65536, 65537, 200000, 7):
+            st.write(0x23000000 + n, b"x" * n)
+        expected = bytearray(b"S 9 ffffffffffffffff 0 1 f 10 ffffffff 0 8 202\n")
+        expected += b"X 27f 0 ffff 0 1 2 3 4 5 6 7\n"
+        expected += "F 21000000 /tmp/ä.bin\n0 22000000 123\n".encode()
+        for a, data in st.writes:
+            expected += b"W %x %x\n" % (a, len(data)) + data
+        out = io.BytesIO()
+        write_state(out, st)
+        self.assertEqual(out.getvalue(), expected)
+
+    def test_interval_probes_keep_first_fit_and_rng(self):
+        import random
+        from .gen_overrides import Layout
+        reference_type = random.Random
+        if random.Random.__module__ == "recomp.tests.rng":
+            from .rng import SOURCE_RANDOM
+            reference_type = SOURCE_RANDOM
+        for seed in range(20):
+            rng, original = random.Random(seed), reference_type(seed)
+            lay = Layout(rng)
+            lay.used += [(0x1000 + k * 0x200, 0x1000 + k * 0x200 + 0x180) for k in range(32)]
+            for stride, count, length in ((0, 1, 0), (0, 1, 4), (0x200, 5, 4), (0x210, 17, 4), (4, 0, 4)):
+                for low, width in ((0x1000, 0x180), (0x1100, 0x3000), (0x1000, 16)):
+                    want = None
+                    for _ in range(1000):
+                        at = low + original.randrange(width) & ~3
+                        if all(not any(at + stride * i < b + 4 and a < at + stride * i + length + 4
+                                       for a, b in lay.used) for i in range(count)):
+                            want = at
+                            break
+                    self.assertEqual(lay.probe(low, width, 0, stride, count, length), want)
+                    self.assertEqual(rng.getstate(), original.getstate())
+                    want = next((at for at in range(low, low + width, 16)
+                                 if all(not any(at + stride * i < b + 4 and a < at + stride * i + length + 4
+                                                for a, b in lay.used) for i in range(count))), None)
+                    self.assertEqual(lay.scan(low, low + width, 16, stride, count, length), want)
+
+
     def test_sparse_packed_bytes_and_mask(self):
         from .harness import Sparse
 

@@ -66,4 +66,31 @@ public:
 	}
 };
 
+inline bool intervals_fit(const int64_t* starts, const int64_t* ends, size_t n, int64_t at,
+                          int64_t stride, size_t count, int64_t length) {
+	for (size_t i = 0; i < count; ++i) {
+		const int64_t lo = at + stride * static_cast<int64_t>(i);
+		const auto p = std::lower_bound(starts, starts + n, lo + length + 4);
+		if (p != starts && ends[p - starts - 1] + 4 > lo) return false;
+	}
+	return true;
+}
+
+inline int64_t probe_intervals(Random& rng, const int64_t* starts, const int64_t* ends, size_t n,
+                               int64_t low, uint64_t width, int64_t align, int64_t stride, size_t count,
+                               int64_t length, size_t tries) {
+	for (size_t i = 0; i < tries; ++i) {
+		const int64_t at = ((low + static_cast<int64_t>(rng.below(width))) & ~int64_t{3}) | align;
+		if (intervals_fit(starts, ends, n, at, stride, count, length)) return at;
+	}
+	return -1;
+}
+
+inline int64_t scan_intervals(const int64_t* starts, const int64_t* ends, size_t n, int64_t low,
+                              int64_t stop, int64_t step, int64_t stride, size_t count, int64_t length) {
+	for (int64_t at = low; at < stop; at += step)
+		if (intervals_fit(starts, ends, n, at, stride, count, length)) return at;
+	return -1;
+}
+
 }

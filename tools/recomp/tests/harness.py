@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING
 
 import iced_x86 as ix
 
-from .state import Sparse, State
+from .state import Sparse, State, write_state
 
 from .. import overrides
 from ..cfg import Program
@@ -841,18 +841,7 @@ class Build:
                     said.add(input_)
                 if k == n:
                     f.write(b"V\n")
-                vals = [st.seed] + st.regs + [st.eflags]
-                f.write(("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n").encode())
-                if st.x87 is not None:
-                    cw, sw, tag, regs = st.x87
-                    f.write((f"X {cw:x} {sw:x} {tag:x} " + " ".join(f"{v:x}" for v in regs) + "\n").encode())
-                for a, p in st.files:
-                    f.write(f"F {a:x} {p}\n".encode())
-                for a, size in st.zeros:
-                    f.write(f"0 {a:x} {size:x}\n".encode())
-                for a, data in st.writes:
-                    f.write(b"W %x %x\n" % (a, len(data)))
-                    f.write(data)
+                write_state(f, st)
             if rf:
                 rf.close()
             f.write(b"E\n")

@@ -44,8 +44,8 @@ def prepare(build_dir: str, jobs: int):
     salt = repr((sys.version, Cython.__version__, cc, flags, directives)).encode() + version
 
     def compile_module(name):
-        cpp = name == "rng"
-        source = here / (name + (".pyx" if cpp else ".py"))
+        cpp = name in ("rng", "state")
+        source = here / (name + (".pyx" if name == "rng" else ".py"))
         text = source.read_text()
         # Several modules locate metadata and the game from their source
         # directory. An extension's normal __file__ is in the build instead.
@@ -57,8 +57,9 @@ def prepare(build_dir: str, jobs: int):
             compiler = shlex.split(os.environ.get("CXX", "g++"))
             options = flags + ["-std=c++20", "-I", str(here)]
             cython_options = directives + ["--cplus"]
+            headers = ("rng.h",) if name == "rng" else ("wire.h", "wire.pxd")
             extra = repr((compiler, options, cython_options)).encode() + \
-                subprocess.check_output(compiler + ["--version"]) + (here / "rng.h").read_bytes()
+                subprocess.check_output(compiler + ["--version"]) + b"".join((here / h).read_bytes() for h in headers)
         key = hashlib.sha256(salt + extra + text.encode()).hexdigest()
         extension = out / (name + sysconfig.get_config_var("EXT_SUFFIX"))
         stamp = out / (name + ".key")
@@ -66,7 +67,7 @@ def prepare(build_dir: str, jobs: int):
             return False
         pyx, c = out / (name + (".pyx" if cpp else ".py")), out / (name + (".cpp" if cpp else ".c"))
         pyx.write_text(text)
-        commands = [[sys.executable, "-m", "cython"] + cython_options + ["--module-name", "recomp.tests." + name,
+        commands = [[sys.executable, "-m", "cython", "-I", str(here.parent.parent)] + cython_options + ["--module-name", "recomp.tests." + name,
                      "-o", str(c), str(pyx)],
                     compiler + options + [str(c), "-o", str(extension) + ".tmp"]]
         for command in commands:
@@ -89,6 +90,7 @@ def prepare(build_dir: str, jobs: int):
     sys.modules.pop("recomp.tests.state", None)
     state = importlib.import_module("recomp.tests.state")
     harness.Sparse, harness.State = state.Sparse, state.State
+    harness.write_state = state.write_state
     from .rng import NativeRandom, SOURCE_RANDOM
     import random
     # C++ libraries need not use Python's MT19937 stream representation.

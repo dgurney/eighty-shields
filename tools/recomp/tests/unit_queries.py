@@ -315,14 +315,10 @@ def place_strided(rng: random.Random, lay, st, words: list[int], stride: int, of
         regions.append((harness.BIG, lay.wide_end))
     for lo, hi in regions:
         floor = harness.FIXED_SLOTS_END if lo == harness.DATA else 0x100
-        fits = lambda a: all(lay.free(a + stride * i, a + stride * i + 4) for i in range(len(words)))
-        for _ in range(1000):
-            a = lo + rng.randrange(floor, hi - lo - 0x100 - stride * len(words)) & ~3
-            if fits(a):
-                break
-        else:
+        a = lay.probe(lo + floor, hi - lo - 0x100 - stride * len(words) - floor, 0, stride, len(words), 4, rng=rng)
+        if a is None:
             # A crowded region: the first place that fits, if any.
-            a = next((a for a in range(lo + floor, hi - 0x100 - stride * len(words), 0x10) if fits(a)), None)
+            a = lay.scan(lo + floor, hi - 0x100 - stride * len(words), 0x10, stride, len(words), 4)
             if a is None:
                 continue
         break
