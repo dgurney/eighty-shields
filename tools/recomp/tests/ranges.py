@@ -186,6 +186,13 @@ def scenario_limits(rec: "Record") -> dict[str, tuple[int, int]]:
                 vals = [v for o in offs for v in real_biq.field_values(tag, o, f["size"], f["type"] == "i")]
                 if vals:
                     _scenario_limits[f"{key}|{name}"] = (min(vals), max(vals))
+        # And the arrays those records point to.
+        for key in real_biq.NESTED:
+            for name, f in rec.bases.get(key, {}).get("fields", {}).items():
+                vals = real_biq.nested_values(key, f["offset"], f["size"], f["type"] == "i") \
+                    if f["type"] in ("i", "u") and not f["dims"] else ()
+                if vals:
+                    _scenario_limits[f"{key}|{name}"] = (min(vals), max(vals))
         # And the scenario's counts of them, each file's.
         for array, count in _SCENARIO_ARRAYS.items():
             n = real_biq.counts(SCENARIO_RECORDS.get(f"scenario.{array}[]", ""))

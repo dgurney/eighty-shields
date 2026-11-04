@@ -530,8 +530,9 @@ def settle(st, places: dict[str, int] | None):
                     bits = v
                 else:
                     humans = v
-    if bits is not None and humans is not None and humans & ~bits:
-        st.write(game + GAME_HUMAN_PLAYERS, struct.pack("<I", humans & bits))
+    # People among the players in the game, never the barbarians (player 0).
+    if bits is not None and humans is not None and humans & ~(bits & ~1):
+        st.write(game + GAME_HUMAN_PLAYERS, struct.pack("<I", humans & bits & ~1))
     if "players" in places and "city_list" in places:
         settle_cities(st, places)
 

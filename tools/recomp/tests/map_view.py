@@ -44,7 +44,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_queries, city_screen, city_turn
+from . import city_queries, city_screen, city_turn, world
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -252,7 +252,7 @@ def city_hud(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
         st.write(city + CITY_ORDER, d(rng.randrange(q["n"]) if kind == 1 else
                                       rng.randrange(q["types"]) if kind == 2 else 0) + d(kind))
         # Its citizens, whose specialists' shields the turns to build add.
-        st.write(city + city_turn.CITY_CITIZENS, city_screen.citizens(rng, lay, st))
+        st.write(city + city_turn.CITY_CITIZENS, city_turn.citizens(rng, lay, st, 6, city))
     st.write(places["scenario_citizens"], d(place(lay, st, city_turn.records(
         rng, city_turn.CTZNS, city_turn.CTZN_SIZE, ((city_turn.CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, 2))),)))))
     # The players' second espionage (player.h's espionage[1]), whose slot
@@ -261,7 +261,7 @@ def city_hud(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
         st.write(places["players"] + city_queries.PLAYER_SIZE * k + PLAYER_ESPIONAGE_2,
                  d(table(lay, st, {0x14: guests["thiscall0"]})))
     game = places["game"]
-    st.write(game + GAME_PREFERENCES, d(rng.choice((0, 0x200000, 0x2000000, 0x2200000)) | rng.getrandbits(32) & ~0x2200000))
+    st.write(game + GAME_PREFERENCES, d(world.preferences(rng)))
     st.write(game + GAME_DEBUG_BITS, d(rng.choice((0, 4, 8, 0xC))))
     st.write(game + GAME_DIFFICULTY, d(rng.randrange(3)))
     difficulties = Sparse(0x7C * 3)

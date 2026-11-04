@@ -26,19 +26,21 @@ civ3/ui/city_form.cpp, docs/re/interface.md, "The city screen"):
   contentment of the editor's range;
 - city-form-goods, city-form-good-count: the scenario's GOOD records whose
   names, kinds (bonus, luxury or strategic) and icons the screen shows
-  (GOODS of them), and how many there are: none, one, four or all.
+  (GOODS of them), and how many there are: as many as the install's
+  scenarios have (17 to 26).
 """
 
 from __future__ import annotations
 
 import random
 
+from . import ranges, real_biq
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
 KINDS = {"city-form": 3, "city-form-key": 16, "city-form-x": 10, "city-form-y": 4, "city-form-building": 1, "city-form-goods": 1,
-         "city-form-good-count": 4, "city-form-city": 2}
+         "city-form-good-count": 3, "city-form-city": 2}
 ORDER = ["city-form", "city-form-key", "city-form-x", "city-form-y", "city-form-building", "city-form-goods",
          "city-form-good-count", "city-form-city"]
 GUESTS = {"city-form": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("thiscall6", None),
@@ -70,7 +72,7 @@ HOVER, CURSOR_SET, TIP_SHOWN, CITIZENS_DUE, HOVER_CITIZEN, HOVER_ROW = 0x96C0, 0
 LIST_BOX, PANEL_BOX, MODEL_BOX, SCROLL = 0x684C, 0x683C, 0x670C, 0x96AC
 BUILDING_CULTURE, BUILDING_HAPPY = 0x98, 0xB4
 PLAYER_QUEUE, PLAYER_ERA, PLAYER_RATES = 0x10B0, 0xF4, 0x1A4
-GOOD_SIZE, GOOD_TYPE, GOODS, GOOD_COUNTS = 0x5C, 0x3C, 12, (0, 1, 4, 12)
+GOOD_SIZE, GOOD_TYPE, GOODS, GOOD_COUNTS = 0x5C, 0x3C, 26, (17, 18, 26)
 KEYS = (0x2E, 0x1B, 0x0D, 0x25, 0x64, 0x70, 0x75, 0x27, 0x66, ord("G"), ord("Q"), ord("S"), ord("A"), ord("B"),
         ord("H"), ord("X"))
 
@@ -119,8 +121,9 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
     # world leaves them in none.
     # The tiles' lists of units (unit_queries' tile_units), which a city's
     # world without units leaves as the image has it, unconstructed (zeros):
-    # empty as constructed, its slots none, its last and its no-unit -1, so
-    # that a tile's walk of its units ends at once rather than at none.
+    # as a game's, its slots to its capacity, its last and its no-unit -1
+    # where it is empty, so that a tile's walk of its units ends at once
+    # rather than at none.
     from . import invariants, unit_queries
     no_unit = "tile_units" in places and invariants.Memory(st.writes).read(places["tile_units"] + unit_queries.NO_UNIT, 4)
     # The city's own tile has a stack of a few (whose units the screen's
@@ -129,10 +132,11 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
     if "tile_units" in places and no_unit in (None, bytes(4)):
         tile = q["city_tiles"][q["cities"].index(city)]
         n = rng.randrange(1, 5) if tile is not None else 0
-        slots = place(lay, st, b"".join(d(k + 1 if k + 1 < n else -1) + d(k) for k in range(n))) if n else 0
+        slots = place(lay, st, b"".join(d(k + 1 if k + 1 < n else -1) + d(k) for k in range(n))
+                      + unit_queries.spare_slots(n))
         for off, v in ((unit_queries.LIST_SLOTS, slots), (unit_queries.LIST_LAST, n - 1), (unit_queries.NO_UNIT, -1)):
             st.write(places["tile_units"] + off, d(v))
-        st.write(places["tile_units"] + 0x14, d(n))
+        unit_queries.list_room(st, places["tile_units"], n)
         if n:
             st.write(tile + unit_queries.TILE_UNIT, d(0))
     m = ctx.get("world-map")
@@ -177,7 +181,7 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
     st.write(city + 0x138, d(rng.choice((1, 3, 4, 7, 8, 12, 13, 20, 31))))
     # Its citizens, whose specialists' shields the turns to build a unit add
     # (city_turns_to_build), and the CTZN records they are of.
-    st.write(city + city_turn.CITY_CITIZENS, citizens(rng, lay, st))
+    st.write(city + city_turn.CITY_CITIZENS, city_turn.citizens(rng, lay, st, 6, city))
     unit_queries.scenario_array(st, places, ctx, "citizens", place(lay, st, city_turn.records(
         rng, city_turn.CTZNS, city_turn.CTZN_SIZE, ((city_turn.CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, 2))),))),
         city_turn.CTZNS)
@@ -200,6 +204,8 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
     for p in range(3):
         for k in range(9):
             st.write(places["players"] + player_size * p + PLAYER_QUEUE + 8 * k, order((1, 2)))
+        ranges.reached(st, places["players"] + player_size * p + PLAYER_QUEUE, "a production queue copied from the "
+                       "city screen's list (docs/re/players.md, unknown_10b0)", 9 * 8)
     # The surface's jgl surface: its state (slot 0xc0), clip's reset (0xc4)
     # and width (0xd8), or none.
     jgl = 0 if rng.random() < 0.1 else place(lay, st, d(table(lay, st, {0xC0: guests["surface_color_key"],
@@ -327,7 +333,7 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
     # food cost factor reads by the game's level (its 0x2c).
     levels = Sparse(0x7C * 8)
     for k in range(8):
-        levels[0x7C * k + 0x68:0x7C * k + 0x6C] = d(rng.choice((0, 1, 10, 20)))
+        levels[0x7C * k + 0x68:0x7C * k + 0x6C] = d(rng.choice((1, 4, 10, 20)))
     unit_queries.scenario_array(st, places, ctx, "difficulties", place(lay, st, levels), 8)
     st.write(places["game"] + 0x2C, d(rng.randrange(8)))
     # The players' spare copies of each resource (their 0x1618), which the
@@ -362,30 +368,6 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
         data[at:at + 4] = d(0 if rng.random() < 0.5 else place(lay, st, d(old)))
     ctx["city-form"] = {"boxes": [CITIZENS_BOX, LIST_BOX, PANEL_BOX], "data": data, "regions": rects}
     return place(lay, st, data)
-
-
-def citizens(rng: random.Random, lay, st) -> bytes:
-    """A city's citizens' id list (id_list.h, as city_turn.citizens makes
-    them), each of one of the CTZN records: none past them, which the turns
-    to build would add the shields of."""
-    from . import city_turn
-    count = rng.randrange(7)
-    block = lay.place(city_turn.CITIZEN_SIZE * count, 0) if count else 0
-    items = []
-    for i in range(count):
-        data = Sparse(city_turn.CITIZEN_SIZE)
-        data[0x20] = 0 if rng.random() < 0.8 else rng.randrange(1, 256)
-        # Its two bytes after (0 when made; the first the tile it works,
-        # by its index about the city, which the screen's tip reads), its
-        # mood (1 when made), its slot, and the rest as made (city.h).
-        data[0x21:0x23] = bytes((rng.choice((0, 0, rng.randrange(1, 21))), 0))
-        data[0x128:0x13C] = d(rng.choice((0, 1, 1, 2))) + d(0) + d(0) + d(-1) + d(i)
-        data[0x13C:0x140] = d(rng.randrange(city_turn.CTZNS))
-        data[0x140:0x148] = d(rng.randrange(4)) + d(-1)
-        st.write(block + city_turn.CITIZEN_SIZE * i, data)
-        items.append(0 if rng.random() < 0.05 else block + city_turn.CITIZEN_SIZE * i + city_turn.CITIZEN_ITEM)
-    slots = place(lay, st, b"".join(d(-1) + d(i) for i in items)) if items else 0
-    return d(lay.place(0x20, 0)) + d(slots) + d(-1) + d(0) + d(count - 1) + d(max(count, 1))
 
 
 def small_numbers(rng: random.Random, st, q: dict) -> None:
@@ -483,7 +465,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             data[at + 4:at + 0x1C] = (b"Good %d" % g).ljust(24, b"\0")
             data[at + 0x1C:at + 0x3C] = (b"GOOD_%d" % g).ljust(32, b"\0")
             data[at + GOOD_TYPE:at + GOOD_TYPE + 4] = d(rng.randrange(3))
-            data[at + 0x40:at + 0x48] = d(rng.choice((0, 160, 400))) + d(rng.choice((0, 10, 300)))
+            # Its appearance and disappearance ratios, as the install's
+            # scenarios have them.
+            data[at + 0x40:at + 0x48] = d(real_biq.field_value(rng, "GOOD", 0x40, default=160)) + \
+                d(real_biq.field_value(rng, "GOOD", 0x44, default=10))
             data[at + 0x48:at + 0x4C] = d(rng.choice((g, rng.randrange(GOODS))))
             data[at + 0x4C:at + 0x50] = d(rng.choice((-1, -1, 3)))
             for f in (0x50, 0x54, 0x58):

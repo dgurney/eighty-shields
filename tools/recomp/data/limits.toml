@@ -998,3 +998,30 @@ why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or 
 lo = -1
 hi = 2047
 why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
+
+["game|preferences"]
+mask = 0x1fbbefff
+why = "the player's preferences (conquests.ini's, which the new game's setup or's in, docs/re/exe-os.md, 4): the bits of real games' (0x17b9afff together) and those the game's code tests, each a preference the player sets or clears: autosaves (bit 1, game.h), waking units at an enemy near or seen (0x4000, 0x8000, player_turn.cpp), the advisor's (0x10000, city_production.cpp), 0x20000 (ai_production.cpp), the capital's governor (bit 20, game.h), the map's 0x200000 and 0x2000000 (map_view.cpp) and renewing all deals (0x8000000, ai_diplomacy.cpp)"
+
+["players[]|tax_rate"]
+lo = 0
+hi = 10
+why = "a rate in tenths of the whole, 0 to 10, each at most the government's rate cap, 10 in the default rules (player_economy.cpp, limit_rates, which raises tax first to the cap)"
+
+["cities[]|queue_count"]
+lo = 0
+hi = 9
+why = "the orders in the city's queue, of its 9 (civ3/include/civ3/game/city.h, queue_count), which a person fills from the city screen"
+
+["scenario.governments[]|immune_to"]
+lo = -1
+hi = 8
+why = "the espionage mission a government is immune to, -1 for none or an ESPN record's index, of the scenario's 9 (biq/government.h, immune_to; docs/re/espionage.md), which every mission's start compares its own with (espionage_missions.cpp, immune)"
+
+["players[]|embargoes[]"]
+mask = 0xffffffff
+why = "a player's embargoes against another, a bit per player of the deals' (docs/re/diplomacy.md, kind 2), of a game's barbarians and up to 31 civilizations (civ3/game/new_game.cpp, players_max)"
+
+["g:game+0x68"]
+mask = 0xffffffff
+why = "game.h's player_bits, a bit per player in the game: the barbarians and up to 31 civilizations (civ3/game/new_game.cpp, players_max)"

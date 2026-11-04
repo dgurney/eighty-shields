@@ -691,8 +691,6 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         raise RuntimeError("no room in the data region for the popup form")
 
 
-# Real games' preferences (game.h; the new game's setup's of conquests.ini).
-PREFERENCES = (26781694, 93890558, 297381887)
 # Why a RULE section's unit or resource is any record (ranges.reached).
 RULE_RECORD = "a scenario's RULE section names any of its PRTO and GOOD records (docs/re/bic.md, RULE)"
 
@@ -1386,7 +1384,7 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     game = places["game"]
     w32(st, game + unit_commands.GAME_DIFFICULTY, rng.randrange(FOUND_DIFFS))
     # The preferences of conquests.ini, as real games' players have them.
-    preferences = rng.choice(PREFERENCES) & ~CAPITAL_GOVERNOR
+    preferences = rng.choice(objects.PREFERENCES) & ~CAPITAL_GOVERNOR
     governor = rng.random() < 0.5
     w32(st, game + GAME_PREFERENCES, preferences | (CAPITAL_GOVERNOR if governor else 0))
     if not governor:
@@ -2342,7 +2340,11 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             if i == 1:
                 w32(st, t + TYPE_STRATEGIES, unit_queries.read32(st, t + TYPE_STRATEGIES) | unit_queries.AI_DEFENCE)
         for k in range(PLAYERS):
-            w32(st, places["players"] + PLAYER_SIZE * k + 0x130C, rng.randrange(2))
+            at = places["players"] + PLAYER_SIZE * k + 0x130C
+            w32(st, at, rng.randrange(2))
+            if unit_queries.read32(st, at):
+                ranges.reached(st, at, "a network game's person whose cities build on (unknown_130c, "
+                               "docs/re/cities.md, the city's slot 0x58)", 1)
         # The sea lookup callbacks return the first three landmasses. Put
         # a large sea among them, so naval production is exercised too.
         continents = place(lay, st, continent_records(rng, (1, 75, 300, 10, 11, 74)))

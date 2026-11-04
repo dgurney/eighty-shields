@@ -20,6 +20,7 @@ generators keep their own records then).
 
 from __future__ import annotations
 
+import functools
 import glob
 import importlib.util
 import os
@@ -91,6 +92,8 @@ def load(game_dir: str):
     _files.clear()
     _first.clear()
     _counts.clear()
+    field_values.cache_clear()
+    nested_values.cache_clear()
     explode = None
     conquests = os.path.join(game_dir, "Conquests")
     paths = [os.path.join(conquests, "conquests.biq")] + sorted(glob.glob(os.path.join(conquests, "Scenarios", "*.biq")))
@@ -444,16 +447,52 @@ DECODED = {
 }
 
 
-def field_values(tag: str, offset: int, size: int, signed: bool) -> list[int]:
+@functools.cache
+def field_values(tag: str, offset: int, size: int = 4, signed: bool = True) -> tuple[int, ...]:
     """The values that the real scenarios' records of the section hold in the
     field at `offset` (`size` bytes), as their reader leaves it in memory;
     none where the decoder does not set the field."""
     decode, spans = DECODED[tag]
     if not any(lo <= offset and offset + size <= lo + n for lo, n in spans):
-        return []
+        return ()
     out = []
     for body in file_records(tag):
         m = decode(body)
         if m is not None and offset + size <= len(m):
             out.append(int.from_bytes(m[offset:offset + size], "little", signed=signed))
-    return out
+    return tuple(out)
+
+
+def field_value(rng: random.Random, tag: str, offset: int, size: int = 4, signed: bool = True,
+                default: int | None = None) -> int:
+    """A value of the field that a real scenario's record of the section
+    holds (field_values), or `default` where the install has none."""
+    values = field_values(tag, offset, size, signed)
+    if not values:
+        if default is None:
+            raise ValueError(f"no {tag} records in the install for the field at {offset:#x}")
+        return default
+    return rng.choice(values)
+
+
+# The arrays that a section's records point to, by the record's base of
+# their elements: the section, the decoder's part that holds them and an
+# element's size.
+NESTED = {"scenario.leaders[].start_units[]": ("LEAD", leader, 1, 8),
+          "scenario.leaders[].start_techs[]": ("LEAD", leader, 2, 4)}
+
+
+@functools.cache
+def nested_values(key: str, offset: int, size: int = 4, signed: bool = True) -> tuple[int, ...]:
+    """The values that the real scenarios' records hold in the field at
+    `offset` of each element of the array `key` (NESTED)."""
+    tag, decode, part, stride = NESTED[key]
+    out = []
+    for body in file_records(tag):
+        r = decode(body)
+        if r is None:
+            continue
+        data = r[part]
+        out += [int.from_bytes(data[at + offset:at + offset + size], "little", signed=signed)
+                for at in range(0, len(data) - stride + 1, stride)]
+    return tuple(out)

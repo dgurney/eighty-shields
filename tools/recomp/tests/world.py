@@ -565,3 +565,19 @@ SCENARIO_FIELDS = {"load_path": (0x63F, 0x104), "base_unit_type_count": (0x874, 
                    "unit_type_count": (0x8A8, 4), "terrain_count": (0x8BC, 4), "version_major": (0x8D8, 4),
                    "version_minor": (0x8DC, 4), "old_format": (0xBA0, 4), "resources": (0x3CCC, 4),
                    "unit_types": (0x3CD8, 4), "terrains": (0x3E20, 4)}
+
+
+# Real games' preferences (game.h's Game::preferences, which the new game's
+# setup of conquests.ini or's in), and the bits of them that the game's code
+# tests (data/limits.toml, game|preferences).
+PREFERENCES = (26781694, 93890558, 297381887)
+PREFERENCE_BITS = (1 << 1, 0x4000, 0x8000, 0x10000, 0x20000, 1 << 20, 0x200000, 0x2000000, 0x8000000)
+
+
+def preferences(rng: random.Random, bits: tuple[int, ...] = PREFERENCE_BITS) -> int:
+    """A real game's preferences with each of `bits`, preferences that the
+    player sets, set or clear at random."""
+    v = rng.choice(PREFERENCES)
+    for b in bits:
+        v = v | b if rng.random() < 0.5 else v & ~b
+    return v
