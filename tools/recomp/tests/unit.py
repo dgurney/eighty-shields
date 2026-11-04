@@ -2185,6 +2185,28 @@ class RunCosts(unittest.TestCase):
 class RealValues(unittest.TestCase):
     """The record of real games' values and the check against it (ranges.py)."""
 
+    def test_walk_releases_memory_without_collection(self):
+        import gc
+        import weakref
+        from . import ranges
+
+        rec = ranges.Record({"bases": {
+            "root": {"kind": "r", "addr": 0x400000, "size": 0x20, "fields": {}},
+            "root[]": {"kind": "e", "parent": "root", "offset": 0, "size": 4, "dims": [[4, 8]], "fields": {}},
+        }, "functions": {}})
+        enabled = gc.isenabled()
+        gc.disable()
+        try:
+            mem = ranges.Memory([(0x21000000, bytes(4))])
+            ref = weakref.ref(mem)
+            walk = ranges.walker(rec, mem)
+            self.assertEqual(walk("root[]"), [0x21000000])
+            del walk, mem
+            self.assertIsNone(ref())
+        finally:
+            if enabled:
+                gc.enable()
+
     def test_placement_ends(self):
         import random
         from .ranges import M32, placement_ends

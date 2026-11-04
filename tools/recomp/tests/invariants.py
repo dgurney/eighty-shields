@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import bisect
 import struct
+import cython
 
 from .harness import (ABS, ABS_SIZE, BIG, BIG_SIZE, CODE_BASE, DATA, DATA_SIZE, DEEP_STACK, DEEP_STACK_SIZE, OUT,
                       OUT_SIZE, STACK, STACK_SIZE)
@@ -90,9 +91,15 @@ class InvalidState(ValueError):
 PAGE = 0x1000
 
 
+@cython.cclass
 class Memory:
     """The bytes a state writes, the last write of each, and the placements
     of its layout."""
+
+    pages = cython.declare(dict, visibility="public")
+    starts = cython.declare(list, visibility="public")
+    ends = cython.declare(list, visibility="public")
+    nwrites = cython.declare(cython.Py_ssize_t)
 
     def __init__(self, writes: list[tuple[int, bytes]], placed=()):
         self.pages: dict[int, tuple[bytearray, bytearray]] = {}
@@ -116,6 +123,9 @@ class Memory:
                 k += m
         self.nwrites = len(writes)
 
+    @cython.ccall
+    @cython.locals(a=cython.longlong, n=cython.Py_ssize_t, page=cython.longlong, off=cython.Py_ssize_t,
+                   m=cython.Py_ssize_t)
     def read(self, a: int, n: int) -> bytes | None:
         """The `n` bytes at `a`, or None where the state leaves one of them
         to the fill."""
@@ -138,22 +148,27 @@ class Memory:
             a, n = a + m, n - m
         return bytes(out)
 
+    @cython.ccall
     def read32(self, a: int) -> int | None:
         b = self.read(a, 4)
         return None if b is None else struct.unpack("<I", b)[0]
 
+    @cython.ccall
     def s32(self, a: int) -> int | None:
         b = self.read(a, 4)
         return None if b is None else struct.unpack("<i", b)[0]
 
+    @cython.ccall
     def s16(self, a: int) -> int | None:
         b = self.read(a, 2)
         return None if b is None else struct.unpack("<h", b)[0]
 
+    @cython.ccall
     def u16(self, a: int) -> int | None:
         b = self.read(a, 2)
         return None if b is None else struct.unpack("<H", b)[0]
 
+    @cython.ccall
     def u8(self, a: int) -> int | None:
         b = self.read(a, 1)
         return None if b is None else b[0]
@@ -237,7 +252,8 @@ def players(w: World):
     its bit, and a player played by a person is in the game. Its
     civilization, government and difficulty are records' indices, its
     research a tech's, the future techs' (the tech count) or none."""
-    mem, base = w.mem, w.places["players"]
+    mem = cython.declare(Memory, w.mem)
+    base = w.places["players"]
     if w.bits is not None:
         for k in range(PLAYERS):
             if w.bits >> k & 1 and mem.read32(base + PLAYER_SIZE * k + PLAYER_ID) not in (k, None):
@@ -256,7 +272,7 @@ def players(w: World):
 
 
 def player_record(w: World, a: int, who: str):
-    mem = w.mem
+    mem = cython.declare(Memory, w.mem)
     pid = mem.s32(a + PLAYER_ID)
     if pid is not None and not 0 <= pid < PLAYERS:
         raise InvalidState("player-id", f"{who}'s id is {pid}", a + PLAYER_ID)
@@ -273,7 +289,8 @@ def player_record(w: World, a: int, who: str):
 def relations(w: World):
     """No player is at war with itself, and wars, contact and treaties are
     the same both ways."""
-    mem, base = w.mem, w.places["players"]
+    mem = cython.declare(Memory, w.mem)
+    base = w.places["players"]
     ks = range(PLAYERS)
     war = [[mem.u8(base + PLAYER_SIZE * p + PLAYER_AT_WAR + q) for q in ks] for p in ks]
     contact = [[mem.read32(base + PLAYER_SIZE * p + PLAYER_CONTACT + 4 * q) for q in ks] for p in ks]
@@ -524,7 +541,7 @@ def settle(st, places: dict[str, int] | None, placed=()) -> Memory | None:
     game); and the players' cities (settle_cities)."""
     if not places:
         return
-    mem = Memory(st.writes, placed)
+    mem = cython.declare(Memory, Memory(st.writes, placed))
     # Every player's id is its index, all 32 of them (docs/re/players.md):
     # those a state leaves unwritten too.
     if "players" in places:

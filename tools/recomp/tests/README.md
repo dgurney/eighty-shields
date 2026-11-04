@@ -38,9 +38,10 @@ is shared by the forms, blocks and funcs suites), so a change to the
 recompiler is always tested.
 
 For overrides, the hot state generators and checks are compiled from their
-Python sources with Cython into `<build dir>/python/`. They keep Python's
-objects and arithmetic (`annotation_typing=False`, `infer_types=False`);
-the game and the recompiler's generated code are unchanged. The local
+Python sources with Cython into `<build dir>/python/`. Game values keep
+Python's arithmetic (`annotation_typing=False`, `infer_types=False`);
+only buffer offsets use explicitly bounded native integers. The game and
+the recompiler's generated code are unchanged. The local
 extensions rebuild when their source, compiler, Python or Cython changes.
 Two compiler processes at most keep that build's memory bounded; state
 workers still use all the requested CPUs. `DIFFTEST_PYTHON=1` runs the source

@@ -7,6 +7,7 @@ DIFFTEST_PYTHON=1 uses the source modules for comparison and debugging.
 from __future__ import annotations
 
 import hashlib
+import importlib
 import os
 import shlex
 import subprocess
@@ -16,7 +17,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-MODULES = ("ranges", "invariants", "gen_overrides", "unit_queries", "unit_move", "city_queries",
+MODULES = ("state", "ranges", "invariants", "gen_overrides", "unit_queries", "unit_move", "city_queries",
            "city_turn", "player_queries", "unit_commands", "world", "ui")
 
 
@@ -35,7 +36,8 @@ def prepare(build_dir: str, jobs: int):
     if sys.platform == "darwin":
         flags += ["-undefined", "dynamic_lookup"]
     version = subprocess.check_output(cc + ["--version"])
-    salt = repr((sys.version, Cython.__version__, cc, flags)).encode() + version + Path(__file__).read_bytes()
+    directives = ["-3", "-X", "annotation_typing=False", "-X", "infer_types=False"]
+    salt = repr((sys.version, Cython.__version__, cc, flags, directives)).encode() + version
 
     def compile_module(name):
         source = here / (name + ".py")
@@ -51,8 +53,7 @@ def prepare(build_dir: str, jobs: int):
             return False
         pyx, c = out / (name + ".py"), out / (name + ".c")
         pyx.write_text(text)
-        commands = [[sys.executable, "-m", "cython", "-3", "-X", "annotation_typing=False",
-                     "-X", "infer_types=False", "--module-name", "recomp.tests." + name,
+        commands = [[sys.executable, "-m", "cython"] + directives + ["--module-name", "recomp.tests." + name,
                      "-o", str(c), str(pyx)],
                     cc + flags + [str(c), "-o", str(extension) + ".tmp"]]
         for command in commands:
@@ -68,4 +69,11 @@ def prepare(build_dir: str, jobs: int):
     with ThreadPoolExecutor(min(jobs, 2)) as pool:
         compiled = sum(pool.map(compile_module, MODULES))
     recomp.tests.__path__.insert(0, str(out))
+    # Argument parsing imports the harness before the extensions exist.
+    # No states have been made yet; its generators resolve these globals
+    # when they run. Keep the harness's public names for its other callers.
+    from . import harness
+    sys.modules.pop("recomp.tests.state", None)
+    state = importlib.import_module("recomp.tests.state")
+    harness.Sparse, harness.State = state.Sparse, state.State
     print(f"tester Python: {compiled} modules compiled in {time.monotonic() - start:.1f}s", file=sys.stderr)

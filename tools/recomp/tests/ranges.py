@@ -64,6 +64,7 @@ import json
 import os
 import struct
 import sys
+import cython
 
 from . import harness, real_biq
 
@@ -375,8 +376,14 @@ def merge(records: list[dict]) -> dict:
 # ------------------------------------------------------------------- check
 
 
+@cython.cclass
 class Memory:
     """The bytes a state writes, the last write of each, by page."""
+
+    pages = cython.declare(dict, visibility="public")
+    runs = cython.declare(list, visibility="public")
+    starts = cython.declare(list, visibility="public")
+    __weakref__ = cython.declare(object)
 
     def __init__(self, writes: list[tuple[int, bytes]]):
         self.pages: dict[int, tuple[bytearray, bytearray]] = {}
@@ -406,6 +413,8 @@ class Memory:
         self.runs = merged
         self.starts = [lo for lo, _ in merged]
 
+    @cython.ccall
+    @cython.locals(a=cython.longlong, n=cython.Py_ssize_t, p=cython.longlong, off=cython.Py_ssize_t)
     def read(self, a: int, n: int) -> bytes | None:
         """The n bytes at a, or None where the state leaves one to the
         driver's fill."""
@@ -424,11 +433,13 @@ class Memory:
             return None
         return bytes(page[0][off:off + n])
 
+    @cython.ccall
     def written(self, a: int, n: int) -> bool:
         """Whether the state writes any byte of [a, a + n)."""
         k = bisect.bisect_left(self.starts, a + n) - 1
         return n > 0 and k >= 0 and self.runs[k][1] > a
 
+    @cython.ccall
     def u32(self, a: int) -> int | None:
         b = self.read(a, 4)
         return None if b is None else struct.unpack("<I", b)[0]
@@ -615,6 +626,7 @@ def _limit_text(limit: dict) -> str:
     return f"the game's bits {limit['mask']:#x}" if "mask" in limit else f"the game's {limit['lo']}..{limit['hi']}"
 
 
+@cython.locals(mem=Memory)
 def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict, limit: dict | None = None,
                    scenarios: tuple[int, int] | None = None) -> tuple[str, int | float] | None:
     """Why the field at a is outside its record, its limit (data/limits.toml)
@@ -660,6 +672,7 @@ def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict, limit: dict 
         (f" and the scenarios' {scenarios[0]}..{scenarios[1]}" if scenarios else ""), v
 
 
+@cython.locals(mem=Memory)
 def array_count(rec: Record, mem: Memory, objects, key: str, parent_at: int) -> int | None:
     """The elements of the array `key` (ARRAY_COUNTS) of the parent object at
     `parent_at`, where the state writes its count, else None."""
@@ -680,28 +693,36 @@ def array_count(rec: Record, mem: Memory, objects, key: str, parent_at: int) -> 
     return max(0, int.from_bytes(b, "little", signed=f["type"] == "i")) * per
 
 
-def walker(rec: Record, mem: Memory, end=None, parts=(), typed_parts=None):
-    """The function that gives the tester's objects of a base (a key of the
-    record's) that the state with the memory `mem` has: the static objects,
-    and what they lead to. `end(at)`, where given, is where the placement
-    an object at `at` starts in ends: a field past it is another object's,
-    which leads nowhere of the object's."""
-    addrs: dict[str, list[int]] = {}
-    typed_spans = {(lo, hi, at) for (_, at), spans in (typed_parts or {}).items() for lo, hi in spans}
-    record_parts: dict[int, list[tuple[int, int]]] = {}
-    for part in parts:
-        if len(part) == 3 and part not in typed_spans:
-            record_parts.setdefault(part[2], []).append((part[0], part[1]))
-    owned: dict[tuple[str, int], list[tuple[int, int]]] = dict(typed_parts or {})
+class Walker:
+    """Objects reached through a state's writes, without a recursive closure.
 
-    def has(base: str, o: int, off: int) -> bool:
-        spans = owned.get((base, o), record_parts.get(o))
+    Keeping the walk on an object releases its memory as soon as the check
+    ends, rather than retaining whole states until cyclic collection runs.
+    """
+
+    def __init__(self, rec: Record, mem: Memory, end, parts, typed_parts):
+        self.rec, self.mem, self.end = rec, mem, end
+        self.addrs = {}
+        typed_spans = {(lo, hi, at) for (_, at), spans in (typed_parts or {}).items() for lo, hi in spans}
+        record_parts: dict[int, list[tuple[int, int]]] = {}
+        for part in parts:
+            if len(part) == 3 and part not in typed_spans:
+                record_parts.setdefault(part[2], []).append((part[0], part[1]))
+        self.owned = dict(typed_parts or {})
+        self.record_parts = record_parts
+
+    def has(self, base: str, o: int, off: int) -> bool:
+        spans = self.owned.get((base, o), self.record_parts.get(o))
         if spans is not None:
             return any(lo <= o + off and o + off + 4 <= hi for lo, hi in spans)
-        return end is None or o + off + 4 <= end(o)
+        return self.end is None or o + off + 4 <= self.end(o)
 
-    def objects(key: str) -> list[int]:
+    def __call__(self, key: str) -> list[int]:
         """The tester's objects of the base `key` that the state has."""
+        mem = cython.declare(Memory, self.mem)
+        rec, end = self.rec, self.end
+        addrs, owned, record_parts = self.addrs, self.owned, self.record_parts
+        objects, has = self, self.has
         if key in addrs:
             return addrs[key]
         addrs[key] = []
@@ -783,7 +804,12 @@ def walker(rec: Record, mem: Memory, end=None, parts=(), typed_parts=None):
         addrs[key] = found
         return found
 
-    return objects
+
+
+def walker(rec: Record, mem: Memory, end=None, parts=(), typed_parts=None):
+    """Objects of each recorded base that the state writes, within its
+    placements and the parts of records it owns."""
+    return Walker(rec, mem, end, parts, typed_parts)
 
 
 def placement_ends(spans):
@@ -828,7 +854,7 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
     out: dict[str, str] = {}
     lims = limits()
     scens = scenario_limits(rec)
-    mem = Memory(st.writes[start:])
+    mem = cython.declare(Memory, Memory(st.writes[start:]))
     fs = rec.functions.get(name)
     checked: set[tuple[str, int]] = set()
     end = placement_ends(used)
@@ -936,9 +962,6 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
             base, _, off = top.rpartition("+")
             if n == total:
                 fields_of(base, (v - int(off, 16)) & M32, f"{where}->", v & M32 if int(off, 16) else None)
-    # objects calls itself, a cycle through its closure that would keep the
-    # state's memory until the collector, which counts objects, not bytes.
-    del objects, fields_of
     return [(sys.intern(i), sys.intern(why), edge) for i, why in out.items()]
 
 
