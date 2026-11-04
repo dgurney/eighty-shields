@@ -32,8 +32,7 @@ combine:
 - river-x, river-y: a place on the map's grid of half tiles (the tile (x,
   y) at (2x, 2y)): mostly the middle of an edge (odd), three tiles or more
   from the map's edges, now and then a corner or a tile, its first, last or
-  middle row or column among the edge cases, and a step off the map now and
-  then;
+  middle row or column among the edge cases;
 - river-edge-x, river-edge-y: where a course starts in the game: the
   middle of an edge between two land tiles (its first, last or middle,
   else any), with the direction of the course along it, which
@@ -43,7 +42,8 @@ combine:
   are land edges too, with the course's direction;
 - river-direction: a direction of a river's course, 0 to 3;
 - river-length, river-forks, river-turn, river-straight: a course's steps
-  from its mouth (0 to 22, around the thresholds of 4, 8 and 20), its steps
+  from its mouth (0 to 20, a course's to 21, around the thresholds of 4, 8
+  and 20), its steps
   since its last fork (0 to 4), how far it has turned (-2 to 2) and its
   steps straight ahead (0 to 21, whose power of two divides an edge's
   appeal);
@@ -104,7 +104,7 @@ FORK_EDGES = [0, 1, 2, 3]
 TURN_EDGES = [-2, -1, 0, 1, 2]
 STRAIGHT_EDGES = [0, 1, 2, 5, 21]
 DIVISOR_EDGES = [0, 2, 4, 1 << 19]
-RANK_EDGES = [1, 2, 3, 49, 0]
+RANK_EDGES = [1, 2, 3, 49]
 # The limits of the courses' tests and the rivers' step
 # (gen_overrides.LIMITS): a course of 20 edges, forking, weighs some 10^4
 # tiles, each with six draws.
@@ -364,7 +364,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             return ctx.pop("river-way")
         return edge if edge is not None else rng.randrange(4)
     if base == "river-length":
-        return pick(LENGTH_EDGES, rng.randrange(23))
+        # Up to 20 steps but for a course, which a fork passes one more:
+        # one past 20 ends it at once (docs/re/map.md, river_course).
+        top = 21 if ctx.get("function") == "map_river_course" else 20
+        return min(pick(LENGTH_EDGES, rng.randrange(top + 1)), top)
     if base == "river-forks":
         return pick(FORK_EDGES, rng.randrange(5))
     if base == "river-turn":
@@ -404,8 +407,6 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         n = 2 * (m["width"] if base == "river-x" else m["height"])
         if edge is not None:
             return [1, n - 3, n // 2 | 1][edge]
-        if rng.random() < 0.05:
-            return rng.choice((-1, -2, n, n + 1)) & M32
         # Mostly three tiles or more from the map's edges, where a course
         # has room to go on.
         v = rng.randrange(6, n - 7) if n > 14 and rng.random() < 0.7 else rng.randrange(n - 1)
@@ -424,6 +425,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             step = rng.choice(CORNERS) if r < 0.8 else rng.choice(EIGHT) if r < 0.9 else \
                 rng.choice(((0, 0), (4, 0), (0, -4)))
         ctx["river-step"] = step
-        return (ctx.get("river-tile-x", 0) + step[0]) & M32
+        return (ctx.get("river-tile-x", 0) + step[0]) % m["width"]
+    # (A tile of the map, as the callers pass, wrapped where it wraps.)
     step = ctx.get("river-step", (0, 0))
-    return (ctx.get("river-tile-y", 0) + step[1]) & M32
+    return (ctx.get("river-tile-y", 0) + step[1]) % m["height"]

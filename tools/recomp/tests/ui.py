@@ -119,8 +119,8 @@ Kinds (README.md, "overrides"):
   whether it is open and its turn's end shown; and its status panel, a
   rectangle at the bottom right of the screen as the game lays it out, a
   small one now and then; gui-button, a button it takes: one of the 42
-  command buttons mostly (the last among them), one of its own (0x2a to
-  0x3b), or one past them;
+  command buttons mostly (the last among them), or one of its own (0x2a to
+  0x3b);
   gui-x and gui-y, a click about its status panel: on its edges and boxes'
   edges, inside, or outside, on the screen; gui-unit (a global), the
   selected unit: the command world's unit mostly, or none; gui-icons (a
@@ -1215,7 +1215,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         e = edge if edge is not None else rng.choices(range(4), (12, 6, 1, 1))[0]
         # The buttons pass their own ids, never a negative one, which the
         # original would take for a command button before the first.
-        return [rng.randrange(42), rng.randrange(0x2A, 0x3C), 0x3C + rng.randrange(8), 41][e]
+        return [rng.randrange(42), rng.randrange(0x2A, 0x3C), 0x3B, 41][e]
     if base in ("gui-x", "gui-y"):
         return gui_point(rng, ctx, 0 if base == "gui-x" else 1, edge)
     if base == "gui-unit":

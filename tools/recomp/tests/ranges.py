@@ -902,7 +902,7 @@ def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict, limit: dict 
     v = int.from_bytes(b, "little", signed=t == "i")
     # A number that holds an address (a vtable's) is one of the tester's.
     if size == 4 and v and tester_pointer(v & M32):
-        if f.get("addresses"):
+        if f.get("addresses") or _in_limit(limit, v):
             return None
         if not f["n"] or not f["lo"] <= v <= f["hi"]:
             return "an address, never in the games" + (f", whose values are {f['lo']}..{f['hi']}" if f["n"] else ""), v

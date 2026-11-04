@@ -17,7 +17,8 @@ its combined ones, whose edge cases combine:
 - bombard-x, bombard-y: a target: mostly a unit's around it or the city's
   place, else the unit's own or -500 for both (the neighbour of the
   direction, which unit_bombard passes at 0x005c1481);
-- bombard-direction: neighbor_offset's index of a neighbour, 1 to 8;
+- bombard-direction: neighbor_offset's index of a tile around, in the
+  bombard's range: a neighbour mostly, else one two tiles away;
 - bombard-rate: a least rate of fire, 0 or 1, as the callers pass;
 - mp-queue: the network game's queue of animations (the global mp_object's
   arrays, at an offset of it: bombard.cpp's queue): a few entries, their
@@ -142,7 +143,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return make_world(rng, lay, st, places, guests, ctx, edge, base == "bombard-unit-or-null")
     if base == "bombard-direction":
         e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 12))[0]
-        return [1, 8, 4, rng.randrange(1, 9)][e]
+        return [1, 8, 24, rng.randrange(1, 9)][e]
     if base == "bombard-rate":
         e = edge if edge is not None else rng.choices(range(5), (6, 6, 1, 1, 1))[0]
         return [0, 1, 0, 1, rng.randrange(2)][e]

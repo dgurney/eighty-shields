@@ -51,7 +51,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import files
+from . import files, ranges
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -275,6 +275,8 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         unit.pack_into("<ii", UNIT_X, rng.randrange(0, 200, 2), rng.randrange(100))
         a = lay.place(UNIT_BYTES, 0)
         st.write(a, unit)
+        ranges.reached(st, "g:main_screen_unit", "a game loaded during another's play (the game menu's Load), "
+                       "whose screen has a unit selected, which the load clears (docs/re/saves.md, load_game)")
         return a
     if base == "saves-data":
         a = lay.place(DATA_BYTES, rng.randrange(4))

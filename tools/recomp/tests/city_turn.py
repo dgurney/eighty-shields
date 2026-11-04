@@ -2187,8 +2187,8 @@ def deal_item(rng: random.Random, q: dict) -> tuple[int, int, int]:
 
 def deal_sub(rng: random.Random, q: dict, kind: int | None = None) -> int:
     """A sub-kind for the kind (any where None): a treaty's or gold's, a
-    player of the world, a resource or a tech of the scenario's, a city's
-    or a unit's id."""
+    civilization of the world, a resource or a tech of the scenario's, a
+    city's or a unit's id."""
     if kind is None:
         kind = rng.randrange(DEAL_KINDS)
     if kind == 0:
@@ -2196,7 +2196,8 @@ def deal_sub(rng: random.Random, q: dict, kind: int | None = None) -> int:
     if kind in (3, 7):
         return rng.choice((0, 0, 1))
     if kind in (1, 2, 4):
-        return rng.randrange(cq.PLAYERS)
+        # A civilization's: the barbarians make no deals.
+        return rng.randrange(1, cq.PLAYERS)
     if kind in (5, 6):
         return rng.randrange(max(q["goods"], 1))
     if kind == 8:
@@ -2207,7 +2208,7 @@ def deal_sub(rng: random.Random, q: dict, kind: int | None = None) -> int:
 def deal_sub_edge(q: dict, kind: int | None, edge: int) -> int:
     """The least (edge 0) or the most (1) sub-kind of the kind (deal_sub's)."""
     if kind in (1, 2, 4):
-        return (0, cq.PLAYERS - 1)[edge]
+        return (1, cq.PLAYERS - 1)[edge]
     if kind in (5, 6):
         return (0, max(q["goods"], 1) - 1)[edge]
     if kind == 8:
@@ -2876,6 +2877,25 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
         if edge is not None:
             return (ctx["phase-id"] or others[0], others[-1])[edge]
         ctx["phase-other"] = rng.choice(others) if rng.random() < 0.85 else ctx["phase-id"] or others[0]
+        if ctx["function"] == "player_ai_warn_intruder" and rng.random() < 0.5:
+            # The warning is to a person (it does nothing for an AI): the
+            # other one a human player's half the time.
+            humans = places["game"] + GAME_HUMANS
+            w32(st, humans, read32(st, humans) | 1 << ctx["phase-other"])
+        if ctx["function"] == "player_ai_warn_intruder" and ctx["city-query"].get("types_at"):
+            # Intruders of the kinds real rules have: now and then one whose
+            # nationality is hidden (ability 0x11, a privateer's) and one
+            # without an attack, a defence or a bombard (a worker's), which
+            # the warning weighs apart.
+            q = ctx["city-query"]
+            for i in range(q["types"]):
+                at = q["types_at"] + TYPE_SIZE * i
+                r = rng.random()
+                if r < 0.2:
+                    w32(st, at + 0x88, read32(st, at + 0x88) | 1 << 0x11)
+                elif r < 0.4:
+                    for off in (0x48, 0x58, 0x60):
+                        w32(st, at + off, 0)
         return ctx["phase-other"]
     if base in ("end-labels", "turn-labels"):
         if "phase-id" not in ctx:

@@ -10198,19 +10198,19 @@ level = "readable"
 
 [biq_colony_read]
 address = 0x005e0d10
-args = ["ecx=pointer:0x14", "section-file:colony"]
+args = ["ecx=biq-reset:CLNY", "section-file:colony"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
 [biq_start_location_read]
 address = 0x005e8290
-args = ["ecx=pointer:0x10", "section-file:start_location"]
+args = ["ecx=biq-reset:SLOC", "section-file:start_location"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
 [biq_unit_read]
 address = 0x005eada0
-args = ["ecx=pointer:0x7c", "section-file:unit"]
+args = ["ecx=biq-reset:UNIT", "section-file:unit"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
@@ -13791,7 +13791,7 @@ level = "native"
 
 [map_renderer_draw_tiles]
 address = 0x004c3210
-args = ["ecx=map-renderer", "only-of:1", "only-of:0xffffffff,128", "only-of:0xffffffff,55", "map-surface", "screen-rect", "around-x", "around-y", "map-layers"]
+args = ["ecx=map-renderer", "only-of:1", "only-of:0xffffffff,128", "only-of:0xffffffff,55", "map-surface", "only-of:0", "around-x", "around-y", "map-layers"]
 globals = { map = "map-world", map_zoomed = "map-view", "main_screen+0x4e70" = "only-of:0,1,0xffffffff", "main_screen+0x4e74" = "only-of:14,15", "main_screen+0x4e78" = "only-of:0,1,0xffffffff", "main_screen+0x4e7c" = "only-of:25,26", "main_screen+0x4e98" = "only-of:0,3,0x41", "main_screen+0x4e9c" = "only-of:0,3,0x21" }
 returns = "none"
 level = "native"

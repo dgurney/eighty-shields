@@ -63,7 +63,7 @@ why = "a place of a noise map, which the map's generation makes of the map's siz
 ["scenario|map.seed"]
 lo = -2147483648
 hi = 2147483647
-why = "the world setup's seed: its number, or a hash of its text (h * 33 + c) that wraps 32 bits (docs/re/interface.md, world_setup_run; conquests.ini's WorldSeed)"
+why = "the world setup's seed: its number, or a hash of its text (h * 33 + c) that wraps 32 bits (docs/re/interface.md, world_setup_run; conquests.ini's WorldSeed), or for 0 timeGetTime()'s milliseconds (civ3/game/map_generate.cpp, generate_world)"
 
 ["scenario|map.civ_count"]
 lo = 1
@@ -1489,3 +1489,79 @@ why = "a player's slot for the scenario's placements, of a game's 32 players: th
 lo = 1
 hi = 31
 why = "a CITY record's owner, by its owner_type a civilization's RACE index or a player's slot (docs/re/bic.md, owner types), never the barbarians' (the install's records' are 1 to 19), of up to 32 RACE records and 32 players"
+
+["kind:command"]
+values = [1, 2, 4, 8, 16, 32, 64, 268435457, 268435458, 268435460, 268435464, 268435472, 268435488, 268435520, 268435584, 268435712, 268435968, 268468224, 269484032, 270532608, 536870913, 536870914, 536870916, 536870920, 536870928, 536870944, 536870976, 536871040, 536871168, 536871424, 536871936, 536872960, 536875008, 536879104, 536887296, 536903680, 536936448, 805306369, 805306370, 805306372, 805306376, 805306384, 1073741825, 1073741826, 1073741828, 1073741832, 1073741840, 1073741856, 1073741888, 1073741952, 1073742080, 1073742336, 1073742848, 1073743872, 1073745920, 1073750016, 1073758208, 1073774592, 1073807360]
+why = "an action the commands' check knows (unit_commands.COMMANDS, UnitType::Actions: a word in the top 4 bits and one bit below), which the game's callers pass as constants (main_screen_issue_command's and unit_can_perform_command's call sites pass each word's bits)"
+
+["kind:gui-button"]
+lo = 0
+hi = 59
+why = "a button of the main interface: one of the 42 command buttons (0 to 41) or one of its own (0x2a to 0x3b), as the buttons pass their own ids (docs/re/interface.md, the main interface)"
+
+["g:game_setup_unknown_1a72"]
+values = [0, 1]
+why = "a byte of the GAME record's (docs/re/bic.md, unknown_1a72), 0 in the install's files, which the new game's setup sets to 1 (0x005a2954) and the single-player setup to its own (0x0054e6a6)"
+
+["kind:river-length"]
+lo = 0
+hi = 21
+why = "a river's course's steps from its mouth: a fork passes its branches one more, and a course of more than 20 steps ends at once (docs/re/map.md, river_course), so the course sees up to 21 and what it calls up to 20"
+
+["kind:river-straight"]
+lo = 0
+hi = 21
+why = "a course's steps straight on, one more for each straight branch of a fork and at most its length (docs/re/map.md, river_fork), which ends past 20"
+
+["kind:river-divisor"]
+lo = 0
+hi = 1048576
+why = "an edge appeal's divisor, 2^(straight - 1) after two or more steps straight (docs/re/map.md, river_course), of up to 21 steps, or 0 or 2"
+
+["kind:river-rank"]
+lo = 1
+hi = 49
+why = "the place around a tile that river_edge_appeal passes, n + 1 for neighbor_offset 0 to 48 (docs/re/map.md, river_edge_appeal)"
+
+["kind:river-x"]
+lo = 0
+hi = 723
+why = "a place on the map's grid of half tiles, twice a map's width of up to 362 (docs/re/map.md, the rivers' places)"
+
+["kind:river-y"]
+lo = 0
+hi = 723
+why = "a place on the map's grid of half tiles, twice a map's height of up to 362 (docs/re/map.md, the rivers' places)"
+
+["kind:river-edge-y"]
+lo = 0
+hi = 723
+why = "the middle of an edge where a course starts, a place on the map's grid of half tiles, twice a map's height of up to 362"
+
+["kind:river-corner-x"]
+lo = 0
+hi = 723
+why = "the corner where a fork starts, a place on the map's grid of half tiles, twice a map's width of up to 362"
+
+["kind:river-corner-y"]
+lo = 0
+hi = 723
+why = "the corner where a fork starts, a place on the map's grid of half tiles, twice a map's height of up to 362"
+
+["kind:river-near-y"]
+lo = 0
+hi = 361
+why = "a tile around another, as the rivers' code passes it on the map (a map is 16..362 tiles high)"
+
+["g:scenario_fantasy"]
+values = [0, 1]
+why = "the GAME record's unknown_b0 (docs/re/bic.md), a flag the scenario's file holds: 1 makes the resolver (scenario_resolve, 0x00598580) search \"Fantasy\" too; the install's files have it 0, a scenario made in the editor either way"
+
+["scenario|game_setup.unknown_b0"]
+values = [0, 1]
+why = "the GAME record's unknown_b0 (docs/re/bic.md), a flag the scenario's file holds: 1 makes the resolver (scenario_resolve, 0x00598580) search \"Fantasy\" too; the install's files have it 0, a scenario made in the editor either way"
+
+["kind:bombard-direction"]
+lo = 1
+hi = 1088
+why = "neighbor_offset's index of the target around the bombarder, in rings: 1 to 8 its neighbours, on to its reach, a type's bombard range (up to 6 in the install's PRTO records) or an aircraft's operational range (up to 16): 1088 for the 33 by 33 tiles of 16 (the recorded games' reach 439)"

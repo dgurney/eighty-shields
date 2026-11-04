@@ -10,6 +10,8 @@ Kinds (README.md, "overrides"):
 - biq-record:<tag>: a record of a section whose memory is the file's
   fields (real_biq.SIMPLE), a real scenario's;
 - biq-records:<tag>: conquests.biq's array of such records;
+- biq-reset:<tag>: a map object's record (UNIT, CLNY, SLOC) as its reset
+  leaves it, which its section's reader reads into (RESETS);
 - section-object:<record>: a record of OBJECTS (or the GAME or RULE object) of
   random bytes, its arrays allocated (a small one, an empty one or none)
   with their counts, or a count without one;
@@ -167,7 +169,7 @@ OBJECTS = {
     "version": (0x2D4, []),
 } | {k: (v[2], []) for k, v in SECTIONS.items() if k not in ("city", "leader")}
 
-KINDS = {"biq-record": 4, "biq-records": 1, "section-object": 6, "section-scenario": len(VERSIONS), "section-file": 64, "section-version": len(FLOAT_VERSIONS),
+KINDS = {"biq-record": 4, "biq-records": 1, "biq-reset": 1, "section-object": 6, "section-scenario": len(VERSIONS), "section-file": 64, "section-version": len(FLOAT_VERSIONS),
          "section-labels": 1, "section-count": len(COUNTS)}
 
 
@@ -222,6 +224,28 @@ def biq_records(rng: random.Random, lay, st, tag: str) -> int:
     a = lay.place(size * max(len(real), 5), 0)
     for i, body in enumerate(real):
         st.write(a + size * i, real_biq.memory(tag, body))
+    return a
+
+
+# A record as its reset leaves it (civ3/game/biq/map_objects.cpp), which its
+# section's reader reads into: its size and its fields (offset, format,
+# value); the names (UNIT's 32 bytes at 0 and 57 at 0x3c) empty.
+RESETS = {
+    "UNIT": (0x7C, ((0x00, "32s", b""), (0x20, "<iiiiiii", (1, 1, 75, 0, -1, -1, -1)), (0x3C, "57s", b""),
+                    (0x78, "<i", 0))),
+    "CLNY": (0x14, ((0x00, "<iiiii", (2, 0, -1, -1, 0)),)),
+    "SLOC": (0x10, ((0x00, "<iiii", (0, 0, -1, -1)),)),
+}
+
+
+def reset_record(lay, st, tag: str) -> int:
+    """A record of `tag` (RESETS) as its constructor's reset leaves it."""
+    size, fields = RESETS[tag]
+    data = Sparse(size)
+    for at, fmt, v in fields:
+        data.pack_into(fmt, at, *(v if isinstance(v, tuple) else (v,)))
+    a = lay.place(size, 0)
+    st.write(a, data)
     return a
 
 
@@ -551,6 +575,8 @@ def value(rng: random.Random, lay, st, w: files.World | None, text: str, edge: i
         return biq_record(rng, lay, st, param, edge)
     if base == "biq-records":
         return biq_records(rng, lay, st, param)
+    if base == "biq-reset":
+        return reset_record(lay, st, param)
     if base == "section-object":
         # The scenario's own objects are where the game has them, in a
         # scenario (as its loader passes them).

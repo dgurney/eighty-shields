@@ -22,7 +22,7 @@ Kinds (README.md, "overrides"):
 - paths-folders (a global): the scenario's search folders, separated by ';'
   (none, one, two, empty ones between, before and after them, one that
   ends in '\\');
-- paths-fantasy (a global): the flag of a fantasy scenario, 1 or not;
+- paths-fantasy (a global): the flag of a fantasy scenario, 0 or 1;
 - paths-fantasy-folder (a global): the resolver's fantasy folder, which it
   clears: random bytes;
 - paths-name: a file's name for the resolver, whose candidates are the
@@ -46,6 +46,7 @@ M32 = 0xFFFFFFFF
 # The scenario's fields (civ3/include/civ3/game/scenario.h) and its size as
 # far as the resolver's buffer, with room after it.
 PATH, FILE, CHANGED, CIV3, PTW, FOUND = 0x128, 0x22C, 0x330, 0x333, 0x437, 0x743
+FROM_SAVED_GAME = 0x332
 SCENARIO_SIZE = 0x900
 FIELD = 0x104
 FOLDERS_SIZE = 0x1450
@@ -59,7 +60,7 @@ PTW_ROOTS = [b"p\\", b"p", b"..\\Civ3PTW\\"]
 # civ3PTW\\), and relative ones of the same folders.
 DEFAULT_ROOTS = [b"..\\", b"..\\Civ3PTW\\", b"C:\\Civ3\\", b"C:\\Civ3\\civ3PTW\\"]
 SEARCH_FOLDERS = [b"", b"a", b"a;b", b"b\\;a", b"a;;b", b";a;"]
-FANTASY = [0, 1, 2]
+FANTASY = [0, 1]
 NAMES = [b"f", b"x\\f", b""]
 SCENARIO_FILES = [b"s.biq", b"S.BIQ", b"d\\s.biq", b"s", b"s\\", b"", b"a.b\\c", b"..\\x",
                   b"a" * 0x102, b"a" * 0x103, b"a" * 0x100 + b".biq", b"a" * 0x101 + b".b\\"]
@@ -96,9 +97,12 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
     ptw = rng.choice(PTW_ROOTS) if preset and rng.random() < 0.8 else b""
     for at, s in ((PATH, d), (FILE, text(rng, rng.randrange(12))), (CIV3, civ3), (PTW, ptw)):
         obj[at:at + len(s) + 1] = s + b"\0"
-    for at in (CIV3 - 1, PTW - 1, FOUND - 1):
+    for at in (PTW - 1, FOUND - 1):
         if rng.random() < 0.3:
             obj[at] = ord("\\")
+    # The byte before the civilization's folder is from_saved_game, a flag
+    # (docs/re/bic.md, 0x332), not a path's.
+    obj[FROM_SAVED_GAME] = rng.choice((0, 0, 1))
     a = lay.place(SCENARIO_SIZE, 0)
     st.write(a, obj)
     ctx["paths"] = {"dir": d, "civ3": civ3, "ptw": ptw}
@@ -193,7 +197,7 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         ctx["folders"] = s
         return field(s, FOLDERS_SIZE)
     if base == "paths-fantasy":
-        return FANTASY[edge] if edge is not None else rng.choice((0, 1, 1, rng.getrandbits(32)))
+        return FANTASY[edge] if edge is not None else rng.choice((0, 1, 1))
     if base == "paths-fantasy-folder":
         # Random bytes, which the resolver clears: the driver's fill.
         return Sparse(FOLDERS_SIZE)

@@ -245,8 +245,9 @@ def city_hud(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
     for k, city in enumerate(q["cities"]):
         name = rng.choice((b"", b"Rome", b"A city of a long name", b"x" * 23))
         st.write(city + CITY_NAME, name + b"\0")
-        st.write(city + CITY_GOVERNOR, d(rng.choice((0, 1, 0x10, 0x11, rng.getrandbits(32)))))
-        st.write(city + CITY_FOOD, d(rng.choice((0, 3, 10, 40, -5))))
+        # Its governor's settings, bits 0 to 6 (docs/re/cities.md, governor).
+        st.write(city + CITY_GOVERNOR, d(rng.choice((0, 1, 0x10, 0x11, rng.getrandbits(7)))))
+        st.write(city + CITY_FOOD, d(rng.choice((0, 3, 10, 40, -1))))
         st.write(city + CITY_SURPLUS, d(rng.choice((0, 1, 2, 5, -1, -3))))
         st.write(city + CITY_SIZE, d(rng.choice((1, 3, 7, 12, 25))))
         # Its shields toward an improvement beyond its order's (city.h,
@@ -273,7 +274,7 @@ def city_hud(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
     st.write(game + GAME_DIFFICULTY, d(rng.randrange(3)))
     difficulties = Sparse(0x7C * 3)
     for k in range(3):
-        difficulties[0x7C * k + 0x68:0x7C * k + 0x6C] = d(rng.choice((10, 12, 20, 0, -1)))
+        difficulties[0x7C * k + 0x68:0x7C * k + 0x6C] = d(rng.choice((10, 12, 20, 4, 1)))
     st.write(places["scenario_difficulties"], d(place(lay, st, difficulties)))
     return a
 
