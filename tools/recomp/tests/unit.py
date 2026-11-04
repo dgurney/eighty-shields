@@ -1542,7 +1542,7 @@ class TesterOverrides(unittest.TestCase):
         from . import unit_commands
 
         ctx = {"command": {}, "query": {"x": 4, "y": 6, "near_units": [(1, 8, 10, 1)]},
-               "city-query": {"x": 12, "y": 14}, "world-map": {"height": 24}}
+               "city-query": {"x": 12, "y": 14}, "world-map": {"width": 24, "height": 24}}
         rng = random.Random(2)
         for edge, expected in enumerate(((4, 6), (8, 10), (12, 14))):
             x = unit_commands.value(rng, None, None, "command-x", edge, ctx, {}, {})
