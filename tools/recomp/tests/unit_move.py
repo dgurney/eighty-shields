@@ -1208,9 +1208,10 @@ def air(rng: random.Random, lay, st, places: dict[str, int], ctx: dict):
             abilities = abilities & ~(1 << b) | (1 << b if rng.random() < 0.2 else 0)
         w32(st, at + unit_queries.TYPE["abilities"], abilities)
         w32(st, at + TYPE_AIR_DEFENCE, rng.choice((0, 0, 1, 4)))
-        # Its operational range, mostly small, else up to what the AI's
-        # walks of the tiles in range end in.
-        w32(st, at + TYPE_RANGE, rng.choice((0, 1, 4, 8)) if rng.random() < 0.95 else rng.randrange(20))
+        # Its operational range, mostly small, else up to real games'
+        # largest, 16 (the recorded sessions' PRTO records; the AI's walks
+        # of the tiles in a longer one outlast Unicorn's limit).
+        w32(st, at + TYPE_RANGE, rng.choice((0, 1, 4, 8)) if rng.random() < 0.95 else rng.randrange(17))
     # A king's game now and then, the unit selected on the main screen, and
     # its tile at sea, in the ocean or in the jungle.
     game = places["game"] + unit_commands.GAME_FLAGS

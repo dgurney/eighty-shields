@@ -696,6 +696,10 @@ LIMITS |= {name: map_rivers.LIMITS for name in ("map_mark_chokepoints", "map_mak
 # city's claim on each tile, and the start locations' search of the tiles.
 LIMITS |= {name: (0x1000000, 30) for name in ("territory_recompute_borders", "scenario_start_locations_from_tiles",
                                                 "map_place_scenario_start_locations")}
+# And the bombers' AI, which weighs each tile of its operational range, up to
+# real games' 16 (a square of 33 tiles a side), by its bombardment value and
+# the enemies' air danger there (unit_move.py).
+LIMITS["unit_ai_air_bombard"] = (0x1000000, 30)
 
 INT32_EDGES = [0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF]
 INDEX_EDGES = [0, 1, 31, 32, 0x7FF]
