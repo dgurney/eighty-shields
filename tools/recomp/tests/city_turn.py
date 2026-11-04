@@ -357,7 +357,10 @@ GAME_OCCURRENCES, GAME_START_YEAR, GAME_CHECKED_YEAR = 0x400, 0x408 + 0x68, 0x47
 CITY_INFECTED, CITY_LOSSES, CITY_ANIMATION = 0x3B0, 0x3B4, 0xA4
 GAME_OFFLINE_MP, GAME_PBEM, GAME_HOTSEAT_PLAYER, GAME_MASTER_PASSWORD, PLAYER_PASSWORD = 0x339, 0x15C, 0x158, 0x15D, 0x1204
 GAME_DATE_UNIT, GAME_DATE_YEAR, GAME_UNKNOWN_040, TILE_STAGE, TILE_TERRAIN_FLAGS = 0x370 + 0x5C, 0x370 + 0x68, 0x40, 0x34, 0x2C
-MAP_VTABLE_SLOTS, MAP_TILE_XY, MAP_TILE_UNCHECKED, MAP_RESOURCE_SITE = 0x12, 0x30, 0x34, 0x44
+MAP_VTABLE_SLOTS, MAP_TILE_XY, MAP_TILE_UNCHECKED, MAP_RESOURCE_SITE = 0x21, 0x30, 0x34, 0x44
+# The terrain's fixes (map::fix_terrain), which a change of a tile's base
+# terrain calls (docs/re/map.md, "The terrain's change").
+MAP_FIX_TERRAIN = 0x80
 # And the resources: a tile's resource and unit, the GOOD records' chance
 # of running out and tech, and the map's count of each.
 TILE_RESOURCE, TILE_UNIT, GOOD_CHANCE, GOOD_TECH, MAP_RESOURCE_COUNTS = 0x08, 0x0C, 0x44, 0x4C, 0x14C
@@ -3025,7 +3028,8 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
         return city
     if base in ("phase-map", "phase-map-id"):
         # The game's map, with a vtable of the tile lookups (copies of the
-        # game's) and a resource's site check (a callback). The tiles'
+        # game's), a resource's site check and the terrain's fixes
+        # (callbacks). The tiles'
         # shuffle is a block from operator new that the game never checks,
         # so no allocation fails (gen_overrides.make_args).
         ctx["allocations-hold"] = True
@@ -3034,6 +3038,7 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
         words[MAP_TILE_XY // 4] = guests["copy:map_tile_xy"].entry
         words[MAP_TILE_UNCHECKED // 4] = guests["copy:map_tile_unchecked"].entry
         words[MAP_RESOURCE_SITE // 4] = guests["thiscall4"].entry
+        words[MAP_FIX_TERRAIN // 4] = guests["thiscall0"].entry
         mw = ctx.setdefault("map-words", {})
         mw[0] = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
         q = ctx["city-query"]
