@@ -37,6 +37,16 @@ runs (the recompiler's function discovery runs once per run, about 3 s, and
 is shared by the forms, blocks and funcs suites), so a change to the
 recompiler is always tested.
 
+For overrides, the hot state generators and checks are compiled from their
+Python sources with Cython into `<build dir>/python/`. They keep Python's
+objects and arithmetic (`annotation_typing=False`, `infer_types=False`);
+the game and the recompiler's generated code are unchanged. The local
+extensions rebuild when their source, compiler, Python or Cython changes.
+Two compiler processes at most keep that build's memory bounded; state
+workers still use all the requested CPUs. `DIFFTEST_PYTHON=1` runs the source
+modules instead, for debugging and comparison. Both modes make and check
+the same states, and use the same Unicorn reference keys.
+
 To measure cold performance, use `--fresh` and an empty `--build-dir`, with
 `CCACHE_DISABLE=1` if the compiler uses ccache. This rebuilds the test code
 and runs every reference under Unicorn; previous timings can still guide

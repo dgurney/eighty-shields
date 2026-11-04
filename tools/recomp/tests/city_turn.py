@@ -998,7 +998,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
         # (unknown_bb0, by which the AI waits toward another before peace,
         # mostly 0.)
         st.write(base + PLAYER_RELATIONS + 4 * 32 * 19, b"".join(
-            struct.pack("<i", rng.choice((0, 0, 0, 0, 0, 1, 3) if a == 1 else (0, 0, 1, 2, 5)))
+            struct.pack("<i", rng.choice([0, 0, 0, 0, 0, 1, 3] if a == 1 else [0, 0, 1, 2, 5]))
             for a in range(4) for _ in range(32)))
         paid = b"".join(struct.pack("<i", rng.choice((0, 0, 0, 3, 50))) for _ in range(32))
         st.write(base + PLAYER_E30, paid)
@@ -1607,7 +1607,7 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
     # goal after a research of none).
     start = rng.choice((0, 0, 1))
     research = read32(st, player + PLAYER_RESEARCH)
-    count = rng.choice((1, 1, 2, 3, 5) if research != M32 else (0, 0, 1, 2))
+    count = rng.choice([1, 1, 2, 3, 5] if research != M32 else [0, 0, 1, 2])
     goal = lambda: rng.randrange(techs) if rng.random() < 0.8 else techs
     st.write(player + PLAYER_RING_ITEMS, b"".join(struct.pack("<I", goal() & M32 if rng.random() < 0.3 else 0)
                                                   for _ in range(256)))
@@ -1912,7 +1912,7 @@ def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests
         # both players' divides it.
         values = {"race": rng.randrange(1, 3), "unknown_24": rng.choice((0, 1, 27, 30, 31, 31)),
                   "unknown_28": rng.choice((0, 10, 100, 1000, 30000)),
-                  "city_count": rng.choice((0, 1, 3, 8) if j == k else (1, 3, 8)),
+                  "city_count": rng.choice([0, 1, 3, 8] if j == k else [1, 3, 8]),
                   "government": rng.randrange(govs), "culture": rng.choice((0, 1, 50, 100, 201, 5000))}
         for field, v in values.items():
             off, named = NEGOTIATOR[field]

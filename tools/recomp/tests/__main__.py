@@ -100,6 +100,10 @@ def main(argv=None) -> int:
         metadata_for(Image.load(os.path.join(args.game, "Conquests", exe)))
     args.build_dir = args.build_dir or default_build_dir(ROOT, "difftest")
 
+    if "overrides" in args.suites.split(","):
+        from .accelerate import prepare
+        prepare(args.build_dir, args.jobs)
+
     t0 = time.time()
     rng = random.Random(args.seed)
     tests: list[Test] = []

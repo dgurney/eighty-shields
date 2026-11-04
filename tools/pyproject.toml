@@ -11,5 +11,6 @@ dependencies = [
 [project.optional-dependencies]
 # Differential tests (recomp/tests): Unicorn provides the reference CPU.
 test = [
+    "cython>=3.2,<3.3",
     "unicorn>=2.1",
 ]

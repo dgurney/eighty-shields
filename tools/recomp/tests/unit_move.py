@@ -2111,7 +2111,7 @@ def flip(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict,
         # owner's plus one is a divisor) and turns of a lost capital.
         at = players + PLAYER_SIZE * k
         level = rng.randrange(FOUND_DIFFS)
-        culture = rng.choice((0, 0, 5, 40) if k == loser else (40, 100, 1000)) if rng.random() < 0.8 else \
+        culture = rng.choice([0, 0, 5, 40] if k == loser else [40, 100, 1000]) if rng.random() < 0.8 else \
             rng.choice((0, 5, 40, 100, 1000, 100000))
         if strong:
             culture = 0 if k == loser else 1000
