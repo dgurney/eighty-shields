@@ -5206,7 +5206,7 @@ level = "native"
 
 [unit_step]
 address = 0x005b8fc0
-args = ["ecx=attack-unit", "move-direction", "only-of:0", "only-of:0", "only-of:0"]
+args = ["ecx=attack-unit", "move-direction", "only-of:0", "only-of:0", "bool"]
 globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image" }
 level = "native"
 
@@ -6111,7 +6111,7 @@ level = "native"
 
 [citizen_set_resisting]
 address = 0x004ac000
-args = ["ecx=capture-citizen", "only-of:0"]
+args = ["ecx=capture-citizen", "bool"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -11938,7 +11938,7 @@ level = "native"
 
 [campaign_screen_init]
 address = 0x004a9df0
-args = ["ecx=hof-screen", "only-of:0"]
+args = ["ecx=hof-screen", "bool"]
 globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", campaign_record = "hof-record-global", screen_width = "int32", screen_height = "int32", "ok_button_sprites+0x18" = "int32", "ok_button_sprites+0x1c" = "int32", "close_button_sprites+0x18" = "int32", "close_button_sprites+0x1c" = "int32" }
 thread = { 8 = "int32", 0xc = "int32" }
 heap = 0x3000
@@ -12360,7 +12360,7 @@ level = "native"
 
 [player_hold_meeting]
 address = 0x0043dfd0
-args = ["ecx=phase-trader", "phase-other", "only-of:1"]
+args = ["ecx=phase-trader", "phase-other", "bool"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"

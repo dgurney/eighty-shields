@@ -1135,3 +1135,19 @@ why = "a flag that the game's direct callers pass both ways: 0 and 1 are constan
 ["civilopedia_show_entry:s1"]
 values = [0, 1]
 why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["unit_step:s3"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["campaign_screen_init:s0"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["player_hold_meeting:s1"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["citizen_set_resisting:s0"]
+values = [0, 1]
+why = "its one caller, citizen_update_resistance, passes a flag of its frame that it clears at its entry and sets to 1 at 0x004abfda"

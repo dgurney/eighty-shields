@@ -31,6 +31,13 @@ _RACE_LISTS = ("its only callers (0x00596362 and 0x0059b50d, and the same two fo
 
 
 EXCEPTIONS: dict[str, str] = {
+    "prefs_read_int": ("its flag to take the default without asking the file is 0 at all 68 of its call sites: the "
+                       "paths with it set run in no game"),
+    "prefs_read_string": ("its flag to take the default without asking the file is 0 at all 20 of its call sites "
+                          "(0x005501b6 and 0x00592f20 push it after xor eax, eax): the paths with it set run in "
+                          "no game"),
+    "prefs_read_setup": ("every call (0x00471024, 0x004868c8, 0x004c8db4, 0x0054f64b, 0x0054f76c) passes reset 0: "
+                         "the defaults' paths of a reset run in no game"),
     "player_limit_rates": ("its stop with every rate at the government's cap and the rates short of the whole "
                            "needs a cap of 3 or less, which no scenario file of the install has (their GOVT "
                            "records' rate_cap is 5 to 10, real games' 10)"),
