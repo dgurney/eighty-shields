@@ -2159,7 +2159,7 @@ def espionage_world(rng: random.Random, lay, st, places: dict[str, int], guests,
     e = player + PLAYER_ESPIONAGE + ESPIONAGE_SIZE * rng.randrange(2)
     st.write(e + 0x1C, struct.pack("<iBxxxiiiiii", k, rng.choice((0, 50, 75, 95, 100)), rng.randrange(9), kind,
                                    rng.choice(listed), rng.randrange(cq.PLAYERS), -1,
-                                   rng.choice((0, 10, 100, 1000, 30000))))
+                                   rng.choice((0, 10, 100, 1000, 5290))))
     return e
 
 

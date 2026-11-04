@@ -122,10 +122,10 @@ Kinds (README.md, "overrides"):
   command buttons mostly (the last among them), one of its own (0x2a to
   0x3b), or one past them;
   gui-x and gui-y, a click about its status panel: on its edges and boxes'
-  edges, inside, or outside; gui-unit (a global), the selected unit: the
-  command world's unit mostly, or none; gui-icons (a global), the units'
-  icons, eight sprites of their sizes, which unit_icon_index's stub picks
-  from;
+  edges, inside, or outside, on the screen; gui-unit (a global), the
+  selected unit: the command world's unit mostly, or none; gui-icons (a
+  global), the units' icons, eight sprites of their sizes, which
+  unit_icon_index's stub picks from;
 - tile-info: the tile's info form (ecx), random bytes but its vtable's
   open and modal loop and its close button's vtable's open and close
   (callbacks), the world map's vtable's slot 0x28 and the map grid
@@ -1055,6 +1055,7 @@ COMMAND_BUTTON_SIZE = 0x6DC
 # The status panel's rectangles: the game's at 1024 by 768 and another,
 # and a small one.
 GUI_STATUS = ((700, 560, 1024, 768), (690, 600, 1000, 740), (0, 0, 40, 30))
+GUI_SCREEN = (1024, 768)
 
 
 def button_at(rng: random.Random, lay, st, a: int, guests: dict[str, int]):
@@ -1115,8 +1116,10 @@ def gui_point(rng: random.Random, ctx: dict | None, axis: int, edge: int | None)
     edges = [left, left + 0x2F, left + 0x30, left + 0x1B, right - 0x1B] if axis == 0 else \
         [middle, middle + 1, middle + 0x1C, middle + 0x1D, top + (bottom - top) // 4 - 0x14]
     e = edge if edge is not None else rng.choices(range(5), (3, 6, 1, 1, 1))[0]
-    return [rng.choice(edges) + rng.choice((-1, 0, 0, 1)), rng.randrange(lo, hi + 1), lo - rng.randrange(1, 50),
-            hi + rng.randrange(1, 50), rng.randrange(-100, 1200)][e] & M32
+    v = [rng.choice(edges) + rng.choice((-1, 0, 0, 1)), rng.randrange(lo, hi + 1), lo - rng.randrange(1, 50),
+         hi + rng.randrange(1, 50), rng.randrange(GUI_SCREEN[axis])][e]
+    # A click is on the screen (1024 by 768, as GUI_STATUS's).
+    return min(max(v, 0), GUI_SCREEN[axis] - 1)
 
 
 def map_cities(rng: random.Random, lay, st, places: dict[str, int], ctx: dict, x: int, y: int):

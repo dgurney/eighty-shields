@@ -4451,7 +4451,7 @@ level = "native"
 [open_tile_info]
 address = 0x005aa820
 args = ["ecx=tile-info", "span:384,700", "span:370,500", "only-of:1"]
-globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2", map_zoomed = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200", text_labels = "label-table", scenario_terrains = "short-names", scenario_goods = "short-names", scenario_good_count = "only-of:0,26", close_button_sprites = "image", jgl = "object:jgl_is_rgb565@0xb4", text_buffer = "text-buffer" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2", map_zoomed = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200", text_labels = "label-table", scenario_terrains = "rule-terrains", scenario_goods = "short-names", scenario_good_count = "only-of:0,26", close_button_sprites = "image", jgl = "object:jgl_is_rgb565@0xb4", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -7526,7 +7526,7 @@ recompiled = true
 [diplomacy_by_affinity]
 address = 0x00440750
 args = ["only-of:0,1,29,30,31,50,59,60,61,99,100", "only-of:0,1,2,5,10,0xffffffff,0xfffffffb,0xffffffe2", "bool"]
-globals = { flavor_relation_type = "one-of:0,1,2,3,4,5,-1", flavor_relation_portion = "one-of:0x3f666666,0x3f800000,0,0x3e99999a" }
+globals = { flavor_relation_type = "one-of:0,1,2,3,4", flavor_relation_portion = "one-of:0x3f666666,0x3f800000,0,0x3e99999a" }
 precision = [24, 53, 64]
 level = "native"
 
@@ -9200,7 +9200,7 @@ recompiled = true
 [world_climate]
 address = 0x004f4380
 args = []
-globals = { map = "map-world", screen_player = "phase-map-id", multiplayer_state = "enum:7", scenario_terrains = "pointer:0xd20" }
+globals = { map = "map-world", screen_player = "phase-map-id", multiplayer_state = "enum:7", scenario_terrains = "rule-terrains" }
 returns = "none"
 level = "native"
 
@@ -11113,13 +11113,13 @@ level = "native"
 [prefs_read_setup]
 address = 0x00585bc0
 args = ["only-of:0"]
-globals = { _pctype = "image:-2:0x202", __lc_handle = "image", str_zero = "image", str_one = "image", ansi_empty = "image", new_game_keys = "image", str_main_volume = "image", str_music_volume = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "prefs-text", map_world_size = "int32", "game+0x20" = "int32" }
+globals = { _pctype = "image:-2:0x202", __lc_handle = "image", str_zero = "image", str_one = "image", ansi_empty = "image", new_game_keys = "image", str_main_volume = "image", str_music_volume = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "prefs-text", map_world_size = "int32", "game+0x20" = "span:0,0x7fffffff" }
 returns = "none"
 level = "native"
 
 [prefs_write_setup]
 address = 0x00587090
-globals = { str_zero = "image", str_one = "image", new_game_keys = "image", str_main_volume = "image", str_music_volume = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", new_game = "prefs-setup", "game+0x20" = "int32" }
+globals = { str_zero = "image", str_one = "image", new_game_keys = "image", str_main_volume = "image", str_music_volume = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", new_game = "prefs-setup", "game+0x20" = "span:0,0x7fffffff" }
 returns = "none"
 level = "native"
 
@@ -11274,13 +11274,13 @@ level = "native"
 
 [autosave]
 address = 0x00593c30
-globals = { "game+0x20" = "one-of:2,0xffffffff,0,0xfffffffd", "game+0x54" = "one-of:0,1,4,5,6,7,0x7fffffff,0x80000000", _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_max_autosaves = "image", str_space = "image", str_dot = "image", save_extension = "image:strings", autosave_folder = "autosaves-folder", autosave_prefix = "autosaves-prefix", text_labels = "autosaves-labels" }
+globals = { "game+0x20" = "one-of:2,0x7fffffff,0,0x7ffffffd", "game+0x54" = "one-of:0,1,4,5,6,7,0x7fffffff,0x80000000", _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_max_autosaves = "image", str_space = "image", str_dot = "image", save_extension = "image:strings", autosave_folder = "autosaves-folder", autosave_prefix = "autosaves-prefix", text_labels = "autosaves-labels" }
 returns = "none"
 level = "native"
 
 [remove_autosaves]
 address = 0x00593ac0
-globals = { "game+0x20" = "only-of:2,0xffffffff,0,0xfffffffd", days_before_month = "image", str_all_files = "image", autosave_folder = "autosaves-folder" }
+globals = { "game+0x20" = "only-of:2,0x7fffffff,0,0x7ffffffd", days_before_month = "image", str_all_files = "image", autosave_folder = "autosaves-folder" }
 returns = "none"
 level = "native"
 
@@ -11947,7 +11947,7 @@ level = "native"
 [campaign_screen_init]
 address = 0x004a9df0
 args = ["ecx=hof-screen", "bool"]
-globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", campaign_record = "hof-record-global", screen_width = "int32", screen_height = "int32", "ok_button_sprites+0x18" = "int32", "ok_button_sprites+0x1c" = "int32", "close_button_sprites+0x18" = "int32", "close_button_sprites+0x1c" = "int32" }
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", campaign_record = "hof-record-global", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", "ok_button_sprites+0x18" = "only-of:20", "ok_button_sprites+0x1c" = "only-of:20", "close_button_sprites+0x18" = "only-of:16", "close_button_sprites+0x1c" = "only-of:20" }
 thread = { 8 = "int32", 0xc = "int32" }
 heap = 0x3000
 returns = "al"
@@ -12138,8 +12138,8 @@ globals.scenario_ptw_root = "slist-ptw-root"
 globals.str_conquests_folder = "image"
 globals.str_scenarios = "image"
 globals.jgl = "object:jgl_is_rgb565@0xb4"
-globals."scenario_icon_bic+0x18" = "int32"
-globals."scenario_icon_bix+0x18" = "int32"
+globals."scenario_icon_bic+0x18" = "only-of:16"
+globals."scenario_icon_bix+0x18" = "only-of:16"
 globals.str_none = "image"
 globals.str_latest_scenario = "slist-latest"
 globals._pctype = "image:-2:0x202"
@@ -12245,7 +12245,7 @@ level = "native"
 
 [fonts_init]
 address = 0x0054d3e0
-globals = { default_font = "startup-font", screen_width = "one-of:800,1024,640", jgl = "object:jgl_is_rgb565@0xb4", script_file = "image:strings", str_lsans_fot = "image", str_lsans_ttf = "image", str_lucida_sans = "image", str_font_error = "image" }
+globals = { default_font = "startup-font", screen_width = "one-of:1024,1280,1600", jgl = "object:jgl_is_rgb565@0xb4", script_file = "image:strings", str_lsans_fot = "image", str_lsans_ttf = "image", str_lucida_sans = "image", str_font_error = "image" }
 returns = "none"
 level = "native"
 
@@ -13159,7 +13159,7 @@ level = "native"
 [map_generate_world]
 address = 0x005d16f0
 args = ["ecx=scen-map", "span:0,55555", "bool"]
-globals = { map = "map-world", cursor_busy_flag = "only-of:0x1000000,0x1000001", multiplayer_state = "enum:7", "game+0x338" = "only-of:0" }
+globals = { map = "map-world", cursor_busy_flag = "only-of:0,1", multiplayer_state = "enum:7", "game+0x338" = "only-of:0" }
 returns = "none"
 level = "native"
 

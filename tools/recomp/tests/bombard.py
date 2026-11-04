@@ -115,8 +115,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if "screen_player" in places and rng.random() < 0.5:
         w32(st, places["screen_player"], q["owner"])
     # The abilities' top byte, which holds the lethal ones, random but for
-    # them.
-    top = rng.getrandbits(8)
+    # them, and never bit 31, which no PRTO record of the install has.
+    top = rng.getrandbits(7)
     for a in LETHAL:
         top = top & ~(1 << a - 24) | (rng.random() < 0.5) << a - 24
     st.write(own + ABILITIES + 3, bytes([top]))

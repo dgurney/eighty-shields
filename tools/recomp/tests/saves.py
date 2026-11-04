@@ -41,9 +41,9 @@ Kinds (README.md, "overrides"):
 - saves-vtable (a global): the vtable of an object that the global
   starts, random words with record_size at its record size's slot (0x10):
   the network game's queue's, which save_size asks;
-- saves-popup (a global): the global keeps a random dword, and the popup
-  that get_popup_form's stub gives (gen_overrides.POPUP_FORM) is an object
-  whose vtable has thiscall6 at its text slot (0x170).
+- saves-popup (a global): the global keeps its path's first dword, and
+  the popup that get_popup_form's stub gives (gen_overrides.POPUP_FORM) is
+  an object whose vtable has thiscall6 at its text slot (0x170).
 """
 
 from __future__ import annotations
@@ -299,7 +299,9 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         st.write(at, struct.pack("<I", vtable))
         from .gen_overrides import POPUP_FORM
         st.write(POPUP_FORM, at.to_bytes(4, "little"))
-        return rng.getrandbits(32)
+        # The global's first dword: the script's path, which the popups
+        # are given, starts "text" (the game's text\\script.txt).
+        return int.from_bytes(b"text", "little")
     if w is None:
         raise RuntimeError(f"a {base} argument needs the stdio world")
     if base == "saves-path":

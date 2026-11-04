@@ -1000,8 +1000,8 @@ hi = 2047
 why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
 
 ["game|preferences"]
-mask = 0x1fbbefff
-why = "the player's preferences (conquests.ini's, which the new game's setup or's in, docs/re/exe-os.md, 4): the bits of real games' (0x17b9afff together) and those the game's code tests, each a preference the player sets or clears: autosaves (bit 1, game.h), waking units at an enemy near or seen (0x4000, 0x8000, player_turn.cpp), the advisor's (0x10000, city_production.cpp), 0x20000 (ai_production.cpp), the capital's governor (bit 20, game.h), the map's 0x200000 and 0x2000000 (map_view.cpp) and renewing all deals (0x8000000, ai_diplomacy.cpp)"
+mask = 0x7fffffff
+why = "the player's preferences: the preferences dialog (0x005882e0) sets or clears each of its checkboxes' bits, a single bit each from its table at 0x0066e480, which between them are bits 0 to 30 (0x7fffffff); conquests.ini keeps them, and the new game's setup or's them in (docs/re/exe-os.md, 4)"
 
 ["g:screen_player"]
 lo = 1
@@ -1210,7 +1210,7 @@ mask = 0xfffffffe
 why = "the history's players (score.h, History::players): a bit per player slot that a turn has counted, which add_turn (civ3/game/score.cpp) sets for each player in the game but the barbarians (id 0)"
 
 ["g:new_game+4"]
-mask = 0x1fbbefff
+mask = 0x7fffffff
 why = "the new game's setup's preferences (game.h, NewGame::preferences), bits of Game::preferences, which a new game copies: the same bits as game|preferences"
 
 ["g:game_end_running"]
@@ -1306,3 +1306,78 @@ why = "the id of the browser's control clicked, which its window passes on (0x00
 lo = 0
 hi = 450
 why = "an index of the Civilopedia's entries, from 0 (docs/re/interface.md, civilopedia_show_entry), up to the recorded games' 450"
+
+["scenario.cities[]|use_auto_name"]
+values = [0, 1]
+why = "a CITY record's flag that the scenario's file holds (docs/re/bic.md, CITY 0x44, read and written as the others): with it set the placement names the city with the player's next city name, else the record's (docs/re/map.md, place_scenario_city); the install's files have it 0, a scenario made in the editor either way"
+
+["scenario.units[]|use_civ_king"]
+values = [0, 1]
+why = "a UNIT record's flag that the scenario's file holds (docs/re/bic.md, UNIT 0x78): with it set the placement makes the civilization's king of the record's type (docs/re/map.md, the units); the install's files have it 0, a scenario made in the editor either way"
+
+["scenario.colonies[]|owner"]
+lo = 0
+hi = 31
+why = "a CLNY record's owner, by its owner_type a civilization's RACE index or a player's slot (docs/re/bic.md, owner types), of a game's 32 players and up to 32 RACE records (the install's files have 6 to 32)"
+
+["scenario.techs[]|flags"]
+mask = 0x7fffff
+why = "a TECH record's flags, a bit each (docs/re/bic.md, TECH): the install's 1077 TECH records use bits 0 to 22 between them (0x7fffff), any set of which a scenario's tech can have"
+
+["players[]|gold_key"]
+lo = -33333
+hi = 2147483647
+why = "the treasury's split that set_treasury (0x004c2350) draws: timeGetTime() % amount - 0x3039 for an amount above 0, else timeGetTime() % 0xd431 - 0x8235, so -0x8235 (-33333) at least, and below the amount (docs/re/players.md, gold_key)"
+
+["players[]|unknown_11e4[]"]
+values = [0, 1]
+why = "a byte per other player, 0 from the constructor (0x004c2fcc), that the diplomacy screen's handler (0x00507600, at 0x0050b506, 0x0050b5f0 and 0x0050b61c) toggles between 0 and 1 through 0x0051c940"
+
+["cities[]|ctpg.losses"]
+lo = 0
+hi = 2147483647
+why = "a count, 0 when the city is set up (city.h, CityCtpg::losses), that catching the plague sets to one and the plague's turn makes one more for each unit it kills (docs/re/map.md, city_plague_turn)"
+
+["scenario.unit_types[]|abilities"]
+mask = 0x7fffffff
+why = "a PRTO record's abilities, a bit each (docs/re/bic.md, PRTO): the install's records use bits 0 to 30 between them (0x7fffffff), any set of which a scenario's unit type can have"
+
+["g:flavor_relation_type"]
+lo = 0
+hi = 4
+why = "conquests.ini's FlavorRelationType, which its reader (0x004406e0) keeps to 0..4, else 4 (docs/re/diplomacy.md, diplomacy_by_affinity)"
+
+["g:flavor_relation_portion"]
+values = [1063675494, 1065353216, 0, 1050253722]
+why = "conquests.ini's FlavorRelationPortion, a whole percent that its reader (0x004406e0) multiplies by 0.01 unclamped: these are the floats of 90 (its default), 100, 0 and 30"
+
+["g:game+0x20"]
+mask = 0x7fffffff
+why = "game.h's Game::preferences: the same bits as game|preferences"
+
+["game.per_tech_2[]|"]
+mask = 0x7fff
+why = "a tech's mask that the AI's value of the tech ands with its civilization's build_often (civ3/game/player_ai.cpp; docs/re/players.md, the tech's value), the governor's kinds of builds: the install's RACE records' build_often use bits 0 to 14 (0x7fff)"
+
+["kind:gui-x"]
+lo = 0
+hi = 1023
+why = "a click's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+
+["kind:gui-y"]
+lo = 0
+hi = 767
+why = "a click's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+
+["g:cursor_busy_flag"]
+values = [0, 1]
+why = "the busy cursor's byte, which the game sets and clears around its long work (docs/re/map.md, place_scenario_things' busy cursor; docs/re/exe-os.md, the wait cursor of the AI's turns, saves and loads)"
+
+["kind:hof-civ"]
+lo = 1
+hi = 31
+why = "the campaign's civilization, a RACE index of a civilization (not the barbarians' 0) of up to 32 RACE records (the install's files have 6 to 32)"
+
+["kind:espionage-choice"]
+values = [0]
+why = "a mission's choice, or none (0), which espionage_start (0x00528ca0) passes on to the mission's start: ten of its eleven call sites pass 0 (the record's calls of it pass none 9 times of 18); none makes the mission ask a popup (docs/re/espionage.md, starting a mission)"

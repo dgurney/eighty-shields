@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import random
 
+from . import real_biq
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -58,6 +59,8 @@ TERR = {"unread": 0x04, "resource_bits": 0x08, "irrigation_bonus": 0x4C, "mining
         "commerce": 0x6C, "worker_job": 0x70, "pollution_effect": 0x74, "allow": 0x78, "unknown_80": 0x80,
         "landmark_enabled": 0x84, "landmark_yields": 0x88, "landmark_defence_bonus": 0xA4, "flags": 0xE8,
         "disease_strength": 0xEC}
+# A terrain's name (biq/terrain.h).
+TERR_NAME = 0x0C
 # The resources the terrains' bits are of (GOOD records), and the jobs that
 # change a terrain (planting and clearing a forest, clearing wetlands).
 GOODS, TERRAIN_JOBS = 26, (5, 6, 7)
@@ -123,6 +126,8 @@ def terrains(rng: random.Random, lay, st, places: dict[str, int], ctx: dict) -> 
     impassabilities), and the resources it may have, a bit each of its own
     block, which no terrain borrows."""
     data = Sparse(TERR_SIZE * TERRAINS)
+    names = [bytes(r[0][TERR_NAME:TERR_NAME + 32]).split(b"\0")[0]
+             for r in map(real_biq.terrain, real_biq.first_file_records("TERR")) if r]
     for k in range(TERRAINS):
         at = TERR_SIZE * k
         impassable, wheeled = rng.random() < 0.1, rng.random() < 0.2
@@ -144,6 +149,10 @@ def terrains(rng: random.Random, lay, st, places: dict[str, int], ctx: dict) -> 
              rng.choice((0, 1)), rng.choice((0, 1)), rng.choice((0, 1)), rng.choice((0, 1))))
         data[at + TERR["landmark_enabled"]] = rng.choice((0, 0, 1))
         data.pack_into("<I", at, 0)
+        # Its name, conquests.biq's k'th terrain's, which the tile's info
+        # shows.
+        name = names[k] if k < len(names) else b"Terrain"
+        data[at + TERR_NAME:at + TERR_NAME + 32] = name.ljust(32, b"\0")[:32]
         for i, v in enumerate(landmark(rng)[:7]):
             data.pack_into("<i", at + TERR["landmark_yields"] + 4 * i, v)
     a = place(lay, st, data)
