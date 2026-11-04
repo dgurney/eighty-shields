@@ -1471,3 +1471,21 @@ why = "a bombard's target: -500 for the neighbour of the direction, which unit_b
 lo = -500
 hi = 361
 why = "a bombard's target: -500 for the neighbour of the direction, which unit_bombard passes (0x005c1481), or a tile of the map (0..361), which the network game's bombard passes (0x00478aff)"
+
+["scenario.buildings[]|characteristics"]
+mask = 0xfff
+why = "a BLDG record's characteristics, a bit each (Building::Characteristic): the install's records use bits 0 to 11 between them (0xfff)"
+
+["scenario.buildings[]|flags"]
+mask = 0xebffffff
+why = "a BLDG record's flags, a bit each (Building::Flag): the install's records use these bits between them (0xebffffff)"
+
+["kind:scen-player"]
+lo = 0
+hi = 31
+why = "a player's slot for the scenario's placements, of a game's 32 players: the placements' callers give one whose bit is in the game's"
+
+["scenario.cities[]|owner"]
+lo = 1
+hi = 31
+why = "a CITY record's owner, by its owner_type a civilization's RACE index or a player's slot (docs/re/bic.md, owner types), never the barbarians' (the install's records' are 1 to 19), of up to 32 RACE records and 32 players"

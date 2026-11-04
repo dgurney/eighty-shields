@@ -98,6 +98,8 @@ MAP_LANDMASS_LOW, MAP_LANDMASS_HIGH, MAP_LANDMASS_COUNT = 0x224, 0x228, 0x230
 # The players (player.h): their size and the fields read.
 PLAYER_SIZE, PLAYER_ID, PLAYER_RACE, PLAYER_TILES = 0x20E4, 0x1C, 0x20, 0xA8
 PLAYER_NEXT_NAME, PLAYER_SMALL_WONDERS, PLAYER_CULTURE, PLAYER_ERA = 0x1308, 0x15E8, 0x183C, 0xF4
+# Its capital, none at a new game's start, before its first city.
+PLAYER_CAPITAL = 0x2C
 # The game's (game.h): its generator, players, civilizations and tribes.
 GAME_RANDOM, GAME_PLAYERS, GAME_RACES, GAME_TRIBES, GAME_LAST_PLAYER = 0x5C, 0x68, 0x6C, 0x70, 0x144
 # The cities (city.h) and their vtable's guests.
@@ -442,7 +444,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # real_biq).
     kind = rng.choice
 
-    def where(off_map: bool = True) -> tuple[int, int]:
+    # A record's place is on the map, as the install's files' are (2..133).
+    def where(off_map: bool = False) -> tuple[int, int]:
         r = rng.random()
         if r < 0.5 and city_spots:
             return rng.choice(city_spots)
@@ -492,7 +495,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
                 o = next((c for c in range(ncivs) if has_player(c)), o)
         data[2:26] = name_field(rng.choice(NAMES))
         listed = [rng.randrange(nbuildings) for _ in range(rng.randrange(4))] if nbuildings else []
-        built = place(lay, st, b"".join(struct.pack("<i", b) for b in listed)) if listed else 0
+        # (The reader reallocates the block for the count, so a record without
+        # buildings has one too.)
+        built = place(lay, st, b"".join(struct.pack("<i", b) for b in listed) or struct.pack("<i", -1))
         culture = rng.choice((0, 1, 10, 150)) if rng.random() < 0.9 else rng.randrange(1000)
         data.pack_into("<iIiiiiii", 0x1C, k, built, culture, len(listed), o, rng.choice((1, 1, 2, 5)),
                        x, y)
@@ -549,12 +554,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
                   # Its era, one of the four, which the setup reads of the
                   # screen's player after the players' start (a new game's
                   # player keeps the last game's until its start sets it).
-                  PLAYER_ERA: rng.randrange(4),
+                  PLAYER_ERA: rng.randrange(4), PLAYER_CAPITAL: -1,
                   PLAYER_SMALL_WONDERS: place(lay, st, b"".join(
                       struct.pack("<i", rng.choice((-1, -1, 0, 2))) for _ in range(max(nbuildings, 1))))}
         for off, v in values.items():
             w32(st, at + off, v)
             for name, field in (("players_id", PLAYER_ID), ("players_race", PLAYER_RACE),
+                                ("players_capital", PLAYER_CAPITAL),
                                 ("players_small_wonder_cities", PLAYER_SMALL_WONDERS), ("players_era", PLAYER_ERA)):
                 if field == off and name in places and places[name] != players + off:
                     w32(st, places[name] + PLAYER_SIZE * p, v)

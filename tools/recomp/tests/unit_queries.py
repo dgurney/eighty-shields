@@ -29,7 +29,7 @@ registers the kinds among its combined ones, whose edge cases combine:
 - query-terrain: a terrain of the 14 (-1 now and then where real games'
   callers pass it);
 - query-x, query-y: a place around the unit: mostly within 3 of it, now
-  and then on the map's edges, -1 or any;
+  and then on the map's edges, always a tile of the map;
 - query-game-setup, query-civ: a GAME object of its own, its playable
   civilizations and their alliances (none, a few, a negative count), and a
   civilization: mostly a playable one, else one it lacks or any;
@@ -1222,7 +1222,7 @@ def past_a_unit(rng: random.Random, st, ctx: dict, places: dict[str, int]) -> tu
         others = [k for k in range(1, PLAYERS) if k != q["owner"]]
         w32(st, unit + UNIT["owner"], rng.choice(others))
         w32(st, q["unit"] + UNIT["damage"], 0)
-        w32(st, mover + TYPE["hit_point_bonus"], 3)
+        w32(st, mover + TYPE["hit_point_bonus"], 1)
         w32(st, mover + TYPE["defence"], rng.randrange(1, 4))
         if read32(st, mover + TYPE["unit_class"]) not in (0, SEA):
             w32(st, mover + TYPE["unit_class"], rng.choice((0, SEA)))
@@ -1373,10 +1373,13 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
                 [rng.choice(NEIGHBOURS), (rng.randrange(-4, 5), rng.randrange(-4, 5))][e - 1]
         x, y = ctx["place"]
         dx, dy = ctx["pass"]
-        return (x + dx if base == "query-pass-x" else y + dy) & M32
+        m = ctx["world-map"]
+        # A tile of the map: the callers wrap a neighbour's place (on_map).
+        return (x + dx) % m["width"] if base == "query-pass-x" else (y + dy) % m["height"]
     if base == "query-strength":
+        # A unit's strength, small as real games' (0 to 112).
         e = edge if edge is not None else rng.choices(range(4), (12, 1, 1, 1))[0]
-        return [rng.randrange(3), 0, M32, rng.getrandbits(32)][e]
+        return [rng.randrange(3), 0, 1, rng.randrange(113)][e]
     if base == "query-direction":
         # A battle's: one of the eight, to a tile with a unit to defend it.
         defended = ctx.get("query", {}).get("defended") if battle_world(ctx) else None
@@ -1385,8 +1388,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         # A battle's is one of the eight, as an attack's always is.
         if battle_world(ctx):
             return rng.randrange(1, 9)
+        # One of the eight neighbours, as the callers pass.
         e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 12))[0]
-        return [0, 9, rng.randrange(10, 25), rng.randrange(1, 9)][e]
+        return [1, 8, 4, rng.randrange(1, 9)][e]
     if base == "attack-direction":
         # The direction of an attack, which a retreat takes: one of the eight.
         return [1, 8][edge] if edge is not None else rng.randrange(1, 9)
@@ -1398,6 +1402,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             ctx["step"] = [(0, 0), (rng.randrange(-4, 5), rng.randrange(-4, 5)), rng.choice(NEIGHBOURS)][e]
         x, y = ctx["place"]
         dx, dy = ctx.get("step", (0, 0))
+        m = ctx.get("world-map")
         # A ship's step mostly from water to water, as the game moves ships
         # (the step between two tiles at sea that a diagonal passes between
         # two others): both tiles, and the corners, a sea's.
@@ -1409,6 +1414,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
                     if 0 <= tx < m["width"] and 0 <= ty < m["height"]:
                         t = tile_of(m, tx, ty)
                         w32(st, t + TILE_TERRAIN, read32(st, t + TILE_TERRAIN) & ~0xFF00 | SEA_TERRAIN * 0x1100)
+        # A tile of the map: the callers wrap a neighbour's place.
+        if m:
+            return (x + dx) % m["width"] if base == "query-step-x" else (y + dy) % m["height"]
         return (x + dx if base == "query-step-x" else y + dy) & M32
     at = base in ("query-at-x", "query-at-y", "query-here-x", "query-here-y")
     if base in ("query-here-x", "query-here-y"):
@@ -1450,7 +1458,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if at:
         edge = None if edge is None else rng.randrange(PLACE_EDGES + 1)
     e = edge if edge is not None else rng.choices(range(PLACE_EDGES + 1), (1,) * PLACE_EDGES + (10,))[0]
-    v = [centre, centre + 3, centre - 4, 0, size - 1, M32, centre + rng.randrange(-3, 4)][e] & M32
+    # A tile of the map, as the callers pass (wrapped where the map wraps).
+    v = [centre, centre + 3, centre - 4, 0, size - 1, size // 2, centre + rng.randrange(-3, 4)][e] % size
     where = ctx.setdefault("place", [0, 0])
-    where[0 if base == "query-x" else 1] = v - (1 << 32) if v >= 0x80000000 else v
+    where[0 if base == "query-x" else 1] = v
     return v
