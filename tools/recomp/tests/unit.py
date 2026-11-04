@@ -2182,6 +2182,23 @@ class RealValues(unittest.TestCase):
                 expected = min((hi for lo, hi in spans if lo <= at < hi), default=M32 + 1)
                 self.assertEqual(end(at), expected, (spans, at))
 
+    def test_pointer_boundaries(self):
+        from .ranges import _TESTER, tester_pointer
+
+        for lo, hi in _TESTER:
+            for v in (lo - 1, lo, lo + 1, hi - 1, hi, hi + 1, 0, -1, 0xFFFFFFFF):
+                self.assertEqual(tester_pointer(v), any(a <= v < b for a, b in _TESTER))
+
+    def test_written_spans(self):
+        from .ranges import Memory
+
+        writes = [(0xFFF, b"ab"), (0x1008, b"c"), (0x1001, b"de"), (0x1002, b"fgh")]
+        mem = Memory(writes)
+        for a in range(0xFFC, 0x100B):
+            for n in range(10):
+                self.assertEqual(mem.written(a, n),
+                                 any(a <= at + k < a + n for at, data in writes for k in range(len(data))))
+
     @staticmethod
     def session(lo: int, hi: int, nulls: int) -> dict:
         field = {"type": "i", "size": 4, "offset": 8, "dims": [[4, 2]], "n": 2, "addresses": 0, "lo": lo, "hi": hi,

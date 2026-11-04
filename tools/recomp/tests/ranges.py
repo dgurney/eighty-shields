@@ -437,15 +437,14 @@ class Memory:
 _TESTER = tuple((lo, lo + n) for lo, n in harness.REGIONS + [(harness.BIG, harness.BIG_SIZE),
                                                               (harness.DEEP_STACK, harness.DEEP_STACK_SIZE),
                                                               (harness.CODE_BASE, 0x1000000)])
+_TESTER_STARTS, _TESTER_ENDS = zip(*sorted(_TESTER))
 
 
 def tester_pointer(v: int) -> bool:
     """Whether v is an address of the tester's memory: what it gives for a
     pointer."""
-    for lo, hi in _TESTER:
-        if lo <= v < hi:
-            return True
-    return False
+    k = bisect.bisect_right(_TESTER_STARTS, v) - 1
+    return k >= 0 and v < _TESTER_ENDS[k]
 
 
 def signed(v: int, size: int) -> int:
