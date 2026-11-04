@@ -102,6 +102,7 @@ from __future__ import annotations
 import random
 import struct
 
+from .state import choice_bytes
 from . import city_queries, harness, invariants, player_queries, world
 from . import ranges
 
@@ -654,7 +655,7 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
         # units_by_strategy and unknown_148), few; and the turn its golden
         # age ends, mostly none (-1), at its named global too.
         for off in (PLAYER_BY_STRATEGY, PLAYER_IN_PRODUCTION):
-            st.write(at + off, b"".join(struct.pack("<h", rng.choice((0, 0, 0, 1, 2, 5))) for _ in range(32)))
+            st.write(at + off, choice_bytes(rng, "<h", (0, 0, 0, 1, 2, 5), 32))
         golden = -1 if rng.random() < 0.8 else rng.randrange(20, 200)
         # Whether it is mobilized (player.h's 0xa4): not, as in most games.
         w32(st, at + PLAYER_MOBILIZED, 0)
@@ -664,11 +665,11 @@ def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int)
         # Its war weariness by other player (player.h's 0xcb0), mostly none:
         # the code that indexes the wars after it by a holder of none (-1)
         # reads the last one's top byte (unit_ai_bombard_value).
-        st.write(at + PLAYER_WEARINESS, b"".join(struct.pack("<i", rng.choice((0, 0, 0, 1, 3))) for _ in range(32)))
+        st.write(at + PLAYER_WEARINESS, choice_bytes(rng, "<i", (0, 0, 0, 1, 3), 32))
         # Its counts by other player of each of the 19 kinds (player.h's
         # relations, units lost and destroyed among them, which a unit's
         # death adds to), small as a game's are.
-        rows = b"".join(struct.pack("<i", rng.choice((0, 0, 0, 1, 3, 12))) for _ in range(32 * 19))
+        rows = choice_bytes(rng, "<i", (0, 0, 0, 1, 3, 12), 32 * 19)
         st.write(at + PLAYER_RELATIONS, rows)
         if "players_relations" in places:
             st.write(places["players_relations"] + PLAYER_SIZE * k, rows)

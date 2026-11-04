@@ -52,6 +52,8 @@ own `Random`, on libraries whose stream representation matches Python's
 state. Python remains the fallback elsewhere. Mixed draws and the complete
 engine state are checked against Python in the unit suite. This is only
 the tester's input generator; the game's random number generators are unchanged.
+Constant numeric rows batch those same choices and pack their bytes in the
+native generator, preserving every rejection draw and the final engine state.
 `DIFFTEST_PROFILE=1` enables Cython's function profiling in a separate build
 directory for profiling the generators.
 

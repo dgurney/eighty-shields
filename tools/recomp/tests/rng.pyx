@@ -2,6 +2,7 @@
 
 import random
 import operator
+import struct
 from libc.stdint cimport uint64_t, int64_t
 from libcpp.string cimport string
 from cpython.sequence cimport PySequence_GetItem
@@ -18,6 +19,7 @@ cdef extern from "rng.h" namespace "difftest":
         int64_t range(int64_t, int64_t)
         double real()
         string bytes(size_t) except +
+        string choices(const string&, size_t, size_t, size_t) except +
 
 
 cdef class NativeRandom:
@@ -93,3 +95,12 @@ cdef class NativeRandom:
         if n < 0:
             return SOURCE_RANDOM.randbytes(self, n)
         return self.core.bytes(n * 8)
+
+    def choice_bytes(self, fmt, population, n):
+        n = operator.index(n)
+        if n <= 0:
+            return b""
+        if not len(population):
+            raise IndexError("Cannot choose from an empty sequence")
+        pool = b"".join(struct.pack(fmt, v) for v in population)
+        return self.core.choices(pool, struct.calcsize(fmt), len(population), n)

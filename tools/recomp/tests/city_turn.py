@@ -153,6 +153,7 @@ from __future__ import annotations
 import random
 import struct
 
+from .state import choice_bytes
 from . import city_queries, invariants, ranges
 from . import ranges as value_ranges
 from . import real_biq, world
@@ -630,8 +631,7 @@ def city_turn(rng: random.Random, lay, st, a: int, capital_edge: bool, most: int
                                rng.choice((0, 1, 5, 40, 300))) if built else struct.pack("<iii", 0, -1, 0)
     w32(st, a + CITY_ENTRIES, place(lay, st, entries))
     w32(st, a + CITY_ENTRIES + 4, n)
-    st.write(a + CITY_CULTURE_INCOME, b"".join(struct.pack("<i", rng.choice((0, 0, 1, 3, 12, 40)))
-                                               for _ in range(33)))
+    st.write(a + CITY_CULTURE_INCOME, choice_bytes(rng, "<i", (0, 0, 1, 3, 12, 40), 33))
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None,
@@ -653,7 +653,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         # A completed wonder checks the other players' spies; an
         # improvement can also replace the owner's current research.
         base = places["players"] + cq.PLAYER_SIZE * k
-        st.write(base + PLAYER_SPY, bytes(rng.choice((0, 0, 1)) for _ in range(32)))
+        st.write(base + PLAYER_SPY, choice_bytes(rng, "<B", (0, 0, 1), 32))
         w32(st, base + PLAYER_RESEARCH, M32)
     # Every player's count of its people lost toward each other (player.h's
     # relations, kind 17), small as a game's are, which a city's loss of a
@@ -768,8 +768,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         values = {"race": k if production_races else rng.randrange(1, CIVS),
                   "difficulty": rng.randrange(DIFFS), "luxury_rate": rng.randrange(11),
                   "science_rate": rng.randrange(11), "city_count": rng.randrange(20),
-                  "building_counts": place(lay, st, b"".join(
-                      struct.pack("<h", rng.choice((0, 0, 1, 2))) for _ in range(max(n, 1)))),
+                  "building_counts": place(lay, st, choice_bytes(rng, "<h", (0, 0, 1, 2), max(n, 1))),
                   "small_wonder_cities": place(lay, st, cq.unit_queries.city_ids(rng, n))}
         for i, field in enumerate(WORD_ARRAYS):
             values[field] = words + width * (len(WORD_ARRAYS) * k + i)
@@ -991,21 +990,21 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
         # Its relations toward each (player.h's 19 dwords by other) and the
         # four arrays by other after them (0xb30 to 0xcb0), small as a game's (the worlds
         # below set the fields their code compares); never negative.
-        rows = b"".join(struct.pack("<i", rng.choice((0, 0, 0, 1, 3, 10, 40))) for _ in range(32 * 19))
+        rows = choice_bytes(rng, "<i", (0, 0, 0, 1, 3, 10, 40), 32 * 19)
         st.write(base + PLAYER_RELATIONS, rows)
         if "players_relations" in places:
             st.write(places["players_relations"] + cq.PLAYER_SIZE * j, rows)
         # (unknown_bb0, by which the AI waits toward another before peace,
         # mostly 0.)
         st.write(base + PLAYER_RELATIONS + 4 * 32 * 19, b"".join(
-            struct.pack("<i", rng.choice([0, 0, 0, 0, 0, 1, 3] if a == 1 else [0, 0, 1, 2, 5]))
-            for a in range(4) for _ in range(32)))
-        paid = b"".join(struct.pack("<i", rng.choice((0, 0, 0, 3, 50))) for _ in range(32))
+            choice_bytes(rng, "<i", [0, 0, 0, 0, 0, 1, 3] if a == 1 else [0, 0, 1, 2, 5], 32)
+            for a in range(4)))
+        paid = choice_bytes(rng, "<i", (0, 0, 0, 3, 50), 32)
         st.write(base + PLAYER_E30, paid)
         st.write(places["players_unknown_e30"] + cq.PLAYER_SIZE * j, paid)
         # Contact is both ways (invariants.relations): bit 1 of `contacts`.
         st.write(base + PLAYER_CONTACT, b"".join(struct.pack("<I", c) for c in contacts[j]))
-        st.write(base + PLAYER_D90, bytes(rng.choice((0, 0, 1)) for _ in range(32)))
+        st.write(base + PLAYER_D90, choice_bytes(rng, "<B", (0, 0, 1), 32))
         # Its score, a float of a number the game sums from integers (the
         # end of the game adds the turns left times the difficulty to it),
         # and the averages of its parts (game_update_score_averages': happy
@@ -1014,8 +1013,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
         score = struct.pack("<f", rng.choice((0.0, 0.0, 1.0, 12.5, 250.75, 1830.0, 5000.0)))
         st.write(base + PLAYER_SCORE, score)
         st.write(places["players_score"] + cq.PLAYER_SIZE * j, score)
-        st.write(base + PLAYER_SCORE_PARTS, b"".join(
-            struct.pack("<f", rng.choice((0.0, 0.0, 1.0, 3.5, 40.25, 300.0))) for _ in range(4)))
+        st.write(base + PLAYER_SCORE_PARTS, choice_bytes(rng, "<f", (0.0, 0.0, 1.0, 3.5, 40.25, 300.0), 4))
     # Every player's tiles discovered, which a map's reveal counts on, the
     # AI's government timer, its era and its count of techs known (which a
     # tech's unlock counts on), as a game's.
@@ -1081,7 +1079,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     # a hotseat game (mostly not), the votes (0 in every game), and the
     # candidates of the last election (two of the world's players, or none).
     picks = {rng.randrange(1, cq.PLAYERS), rng.randrange(1, cq.PLAYERS)} if rng.random() < 0.7 else set()
-    st.write(game + GAME_UN_VOTED, bytes(rng.choice((0, 0, 0, 1)) for _ in range(32)) + bytes(4 * 32) +
+    st.write(game + GAME_UN_VOTED, choice_bytes(rng, "<B", (0, 0, 0, 1), 32) + bytes(4 * 32) +
              bytes(int(j in picks) for j in range(32)))
     # The first hotseat turn sets its players' passwords. Sampling it only
     # one time in a hundred seldom combines with a human's offline turn.
@@ -1093,8 +1091,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     # Every player's units by type, one per PRTO record: the players' in
     # the game have theirs (the world's are of the first).
     for j in range(cq.PLAYERS):
-        w32(st, places["players"] + cq.PLAYER_SIZE * j + PHASE["unit_type_counts"], place(lay, st, b"".join(
-            struct.pack("<h", rng.choice((0, 0, 1, 3))) for _ in range(max(q["types"], 1)))))
+        w32(st, places["players"] + cq.PLAYER_SIZE * j + PHASE["unit_type_counts"], place(lay, st, choice_bytes(rng, "<h", (0, 0, 1, 3), max(q["types"], 1))))
     for i in range(GOVS):
         w32(st, q["governments"] + GOV_SIZE * i + GOV_WAR_WEARINESS, rng.choice((0, 1, 2, 2)))
     government = q["government"] if not barbarians else rng.randrange(GOVS)
@@ -1149,7 +1146,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     # which a camp's barbarians are named by, and unknown_060 (0 in every
     # game) before them.
     w32(st, game + GAME_60, 0)
-    st.write(game + GAME_TRIBES, bytes(rng.choice((0, 0, 1)) for _ in range(TRIBES)))
+    st.write(game + GAME_TRIBES, choice_bytes(rng, "<B", (0, 0, 1), TRIBES))
     # And its bit per RACE record of a player (game.h's races), which a
     # civilization of culture group -1 reads as tribes too.
     races = 0
@@ -1180,8 +1177,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     w32(st, IMPORTS_MARK_AT, 0)
     # Every player's units by AI strategy (two arrays of 32 words).
     for j in range(cq.PLAYERS):
-        st.write(places["players"] + cq.PLAYER_SIZE * j + PLAYER_UNITS_BY_STRATEGY, b"".join(
-            struct.pack("<h", rng.choice((0, 0, 1, 2, 5))) for _ in range(64)))
+        st.write(places["players"] + cq.PLAYER_SIZE * j + PLAYER_UNITS_BY_STRATEGY, choice_bytes(rng, "<h", (0, 0, 1, 2, 5), 64))
     # The players' arrays by landmass (0x1600 to 0x1610, of landmass_count
     # each, which a player's start frees and makes anew), the worlds below
     # setting those their code reads.
@@ -1855,7 +1851,7 @@ def game_setup_list(rng: random.Random, lay, st, places: dict[str, int]):
     if "game_setup" in places:
         n = rng.choice((0, 1, 2, 3, 3))
         civs = place(lay, st, b"".join(struct.pack("<i", rng.randrange(1, CIVS)) for _ in range(n)) or bytes(4))
-        alliances = place(lay, st, b"".join(struct.pack("<i", rng.choice((0, 1, 2))) for _ in range(max(n, 1))))
+        alliances = place(lay, st, choice_bytes(rng, "<i", (0, 1, 2), max(n, 1)))
         st.write(places["game_setup"] + 8, struct.pack("<IIi", civs, alliances, n))
 
 
@@ -1866,7 +1862,7 @@ def game_flavors(rng: random.Random, lay, st, biq) -> int:
     n = rng.choice((0, 3, 7, 7))
     first = lay.place(biq.FLAVOR_SIZE * max(n, 1), 0)
     for i in range(n):
-        rel = place(lay, st, b"".join(struct.pack("<i", rng.choice((0, 25, 50, 75, 100))) for _ in range(max(n, 1))))
+        rel = place(lay, st, choice_bytes(rng, "<i", (0, 25, 50, 75, 100), max(n, 1)))
         flav = bytearray(biq.FLAVOR_SIZE)
         struct.pack_into("<I", flav, 0, 1)
         struct.pack_into("<i", flav, 0x104, n)
@@ -1905,8 +1901,7 @@ def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests
         if "players_relations" in places:
             st.write(places["players_relations"] + cq.PLAYER_SIZE * j, rows)
         for off in (PLAYER_BB0, PLAYER_C30):
-            st.write(base + off, b"".join(struct.pack("<i", rng.choice((0, 0, 0, 1, 3, 4, 5, 6, 20)))
-                                          for _ in range(32)))
+            st.write(base + off, choice_bytes(rng, "<i", (0, 0, 0, 1, 3, 4, 5, 6, 20), 32))
         # Its cities, never a negative count, and of the others one at
         # least: a rival whose peace the AI weighs has cities, the sum of
         # both players' divides it.
@@ -1920,7 +1915,7 @@ def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests
             name, _, extra = named.partition("+")
             if name in places:
                 w32(st, places[name] + int(extra or "0", 0) + cq.PLAYER_SIZE * j, v)
-        strength = b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2, 5, 9))) for _ in range(2))
+        strength = choice_bytes(rng, "<h", (0, 0, 1, 2, 5, 9), 2)
         st.write(base + PLAYER_UNITS_BY_STRATEGY, strength)
         if "players_units_by_strategy" in places:
             st.write(places["players_units_by_strategy"] + cq.PLAYER_SIZE * j, strength)
@@ -1995,8 +1990,8 @@ def diplomacy_world(rng: random.Random, lay, st, places: dict[str, int], q: dict
         base = places["players"] + cq.PLAYER_SIZE * j
         fields = {
             PLAYER_EMBASSY: bytes(int(j != 0 and o not in (0, j) and rng.random() < embassy_chance) for o in range(32)),
-            PLAYER_SPY: bytes(rng.choice((0, 0, 0, 1)) for _ in range(32)),
-            PLAYER_DB0: b"".join(struct.pack("<i", rng.choice((0, 0, 0x1FF, 0x200, 0x240))) for _ in range(32)),
+            PLAYER_SPY: choice_bytes(rng, "<B", (0, 0, 0, 1), 32),
+            PLAYER_DB0: choice_bytes(rng, "<i", (0, 0, 0x1FF, 0x200, 0x240), 32),
             # Wars and treaties both ways, none with itself (invariants.relations).
             PLAYER_AT_WAR: wars[j],
             PLAYER_TREATIES: b"".join(struct.pack("<I", t) for t in treaties[j]),
@@ -2014,8 +2009,7 @@ def diplomacy_world(rng: random.Random, lay, st, places: dict[str, int], q: dict
             if name in places:
                 st.write(places[name] + cq.PLAYER_SIZE * j, fields[off])
         w32(st, base + PLAYER_LANDMASSES, landmasses)
-        cities = place(lay, st, b"".join(struct.pack("<i", rng.choice((0, 0, 1, 2, 5)))
-                                         for _ in range(max(landmasses, 1))))
+        cities = place(lay, st, choice_bytes(rng, "<i", (0, 0, 1, 2, 5), max(landmasses, 1)))
         w32(st, base + PLAYER_CITIES_ON_LANDMASS, cities)
         if "players_cities_on_landmass" in places:
             w32(st, places["players_cities_on_landmass"] + cq.PLAYER_SIZE * j, cities)
@@ -2298,7 +2292,7 @@ def dealer_world(rng: random.Random, lay, st, places: dict[str, int], guests, q:
         w32(st, base + PLAYER_TRADES, at)
         if "players_unknown_1614" in places:
             w32(st, places["players_unknown_1614"] + cq.PLAYER_SIZE * j, at)
-        w32(st, base + PLAYER_SPARE, place(lay, st, bytes(rng.choice((0, 0, 1, 2)) for _ in range(goods))))
+        w32(st, base + PLAYER_SPARE, place(lay, st, choice_bytes(rng, "<B", (0, 0, 1, 2), goods)))
         for o in range(cq.PLAYERS):
             v = rng.choice((0, 0, 1, 3))
             w32(st, base + PLAYER_RELATIONS + RELATION_SIZE * o + RELATION_BROKEN, v)
@@ -2382,7 +2376,7 @@ def value_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, k:
             w32(st, base + off, v)
             if name in places:
                 w32(st, places[name] + cq.PLAYER_SIZE * j, v)
-        w32(st, base + PLAYER_1618, place(lay, st, bytes(rng.choice((0, 0, 1)) for _ in range(goods))))
+        w32(st, base + PLAYER_1618, place(lay, st, choice_bytes(rng, "<B", (0, 0, 1), goods)))
         for f in DEALER_RELATIONS:
             for o in range(32):
                 v = rng.choice((0, 0, 1, 3, 10, 40, 1000))
@@ -2471,8 +2465,7 @@ def government_world(rng: random.Random, lay, st, places: dict[str, int], q: dic
         value_ranges.reached(st, player + PLAYER_15D4, "a science age ends 20 turns after its start")
     # 1 once another takes its capital, then 0 after its cities' turns.
     w32(st, player + PLAYER_CAPITAL_LOSS, rng.choice((0, 0, 1)))
-    st.write(player + PLAYER_WEARINESS, b"".join(
-        struct.pack("<i", rng.choice((0, 0, 1, 19, 30, 31, 100, -1, 2000))) for _ in range(32)))
+    st.write(player + PLAYER_WEARINESS, choice_bytes(rng, "<i", (0, 0, 1, 19, 30, 31, 100, -1, 2000), 32))
     # Its treaties with each are the other's with it, and wars are both
     # ways, none with itself (invariants.relations).
     invariants.row_both_ways(st, places["players"], k, PLAYER_TREATIES,
@@ -3045,8 +3038,7 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
         mw = ctx.setdefault("map-words", {})
         mw[0] = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
         q = ctx["city-query"]
-        mw[MAP_RESOURCE_COUNTS // 4] = place(lay, st, b"".join(
-            struct.pack("<i", rng.choice((0, 1, 2, 5))) for _ in range(max(q["goods"], 1))))
+        mw[MAP_RESOURCE_COUNTS // 4] = place(lay, st, choice_bytes(rng, "<i", (0, 1, 2, 5), max(q["goods"], 1)))
         return places["map"] if base == "phase-map" else ctx["phase-id"]
     if base in ("phase-tech", "phase-tech-known", "phase-tech-costed"):
         if "phase-id" not in ctx:

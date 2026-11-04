@@ -1282,6 +1282,24 @@ class TesterOverrides(unittest.TestCase):
                 self.assertEqual(x, y)
                 self.assertEqual(a.getstate(), b.getstate())
 
+    def test_batched_choices_preserve_bytes_and_draws(self):
+        import random
+        from .state import choice_bytes
+        reference_type = random.Random
+        if random.Random.__module__ == "recomp.tests.rng":
+            from .rng import SOURCE_RANDOM
+            reference_type = SOURCE_RANDOM
+
+        for seed in (1, "choice batches"):
+            a, b = reference_type(seed), random.Random(seed)
+            for fmt, population in (("<b", (-128, -1, 0, 1, 127)), ("<B", b"abcXYZ"),
+                                    ("<h", (-32768, 0, 0, 1, 32767)), ("<I", (0, 0xFFFFFFFF)),
+                                    ("<i", (0, 0, 0, 1, 3, 10, 40)), ("<f", (0.0, 1.25, -100.5))):
+                for count in (-1, 0, 1, 2, 32, 608):
+                    expected = b"".join(struct.pack(fmt, a.choice(population)) for _ in range(count))
+                    self.assertEqual(choice_bytes(b, fmt, population, count), expected)
+                    self.assertEqual(a.getstate(), b.getstate())
+
     def test_layout_first_fit(self):
         import random
         from .gen_overrides import DATA, DATA_END, FIXED_SLOTS_END, Layout

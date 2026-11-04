@@ -154,6 +154,7 @@ from __future__ import annotations
 import random
 import struct
 
+from .state import choice_bytes
 from . import advisors, city_screen, diplomacy_screen, front_end, map_view, scenario_list, unit_commands
 from .harness import DATA, Sparse
 
@@ -275,7 +276,7 @@ def choices_vbtable(lay, st) -> int:
 def texts(rng: random.Random, lay, st, places: dict[str, int], edge: int | None) -> int:
     b = scenario_list.constructed(rng, places)
     n = [0, 1, 3][edge] if edge is not None else rng.choice((0, 1, 2, 3, 4))
-    names = [bytes(rng.choice(b"abcXYZ ^") for _ in range(rng.randrange(1, 9))) for _ in range(n)]
+    names = [choice_bytes(rng, "<B", b"abcXYZ ^", rng.randrange(1, 9)) for _ in range(n)]
     scenario_list.nodes(rng, lay, st, places, [(k, name, 0) for k, name in enumerate(names)], b)
     a = lay.place(TEXTS + scenario_list.LIST_SIZE, 0)
     st.write(a + TEXTS, bytes(b))
@@ -315,7 +316,7 @@ def menu(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int]) 
     obj[0x574:0x578] = d(rng.choice((0, 2, 0xFFFFFFFD, 0xFFFFFFFF)))
     texts = [lay.place(8, 0) for _ in range(min(used, 8))]
     for t in texts:
-        st.write(t, bytes(rng.choice(b"abcXYZ") for _ in range(7)) + b"\0")
+        st.write(t, choice_bytes(rng, "<B", b"abcXYZ", 7) + b"\0")
     for k in range(MENU_CAPACITY):
         at = MENU_ITEMS + MENU_ITEM_SIZE * k
         if k < used:
@@ -499,7 +500,7 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
     obj[0x1FD8:0x1FE8] = b"".join(d(rng.choice((0, 0, 1, 4))) for _ in range(4))
     for k in range(4):
         obj[0x1FF8 + 4 * k:0x1FFC + 4 * k] = d(rng.choice((0, 0x7FFF, 0x2108, rng.getrandbits(15))))
-    obj[0x2050:0x2054] = bytes(rng.choice((0, 15, 72, 255)) for _ in range(3)) + b"\0"
+    obj[0x2050:0x2054] = choice_bytes(rng, "<B", (0, 15, 72, 255), 3) + b"\0"
     for k in range(3):
         obj[0x2054 + 4 * k:0x2058 + 4 * k] = d(rng.choice((0, 0x7FFF, 0x2108, rng.getrandbits(15))))
         obj[0x2060 + 4 * k:0x2064 + 4 * k] = d(rng.choice((0, 1, 2, -1)))

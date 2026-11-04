@@ -576,6 +576,7 @@ from dataclasses import dataclass
 
 import iced_x86 as ix
 
+from .state import choice_bytes
 from .. import frame, libraries
 from .. import overrides as overrides_toml
 from .. import registers
@@ -5900,7 +5901,7 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
         name = rng.choice(named or files.OTHER_NAMES)
     elif base == "fopen-mode":
         name = FOPEN_MODES[edge] if edge is not None else rng.choice(FOPEN_MODES) if rng.random() < 0.9 else \
-            bytes(rng.choice(b"rwab+tcnSRTDx") for _ in range(rng.randrange(1, 6)))
+            choice_bytes(rng, "<B", b"rwab+tcnSRTDx", rng.randrange(1, 6))
     elif base == "find-pattern":
         e = edge if edge is not None else rng.choices(range(7), (4, 3, 2, 3, 1, 1, 1))[0]
         names = [n for n, attr, _ in w.files if attr]
@@ -6245,7 +6246,7 @@ def game_object(rng: random.Random, lay: Layout, st) -> int:
         # the code reads decide (the city that has a wonder, who knows a
         # tech).
         if off == GAME_PER_BUILDING_FLAGS:
-            st.write(at, bytes(rng.choice((0, 0, 1)) for _ in range(4 * GAME_ARRAY)))
+            st.write(at, choice_bytes(rng, "<B", (0, 0, 1), 4 * GAME_ARRAY))
         else:
             st.write(at, b"".join(GAME_ELEMENTS[off](rng).to_bytes(4, "little", signed=True) for _ in range(GAME_ARRAY)))
     for i, v in enumerate(VICTORY_CONDITIONS):

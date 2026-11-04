@@ -14,6 +14,18 @@ if cython.compiled:
 M32 = 0xFFFFFFFF
 
 
+def choice_bytes(rng, fmt: str, population, count: int) -> bytes:
+    """Pack repeated choices from an already valid numeric population.
+
+    Rejection draws and their order stay Python's; the native path packs
+    the constant choices once instead of allocating a scalar per draw.
+    """
+    native = getattr(rng, "choice_bytes", None)
+    if native is not None:
+        return native(fmt, population, count)
+    return b"".join(struct.pack(fmt, rng.choice(population)) for _ in range(count))
+
+
 @cython.cclass
 class Sparse:
     """An object of `size` bytes of which a state sets some: State.write

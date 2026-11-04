@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdint>
+#include <cstring>
 #include <locale>
 #include <random>
 #include <sstream>
@@ -52,6 +53,14 @@ public:
 			const unsigned n = static_cast<unsigned>(std::min<size_t>(32, nbits - 8 * at));
 			const uint32_t word = static_cast<uint32_t>(bits(n));
 			for (unsigned k = 0; k < (n + 7) / 8; ++k) out[at + k] = static_cast<char>(word >> (8 * k));
+		}
+		return out;
+	}
+	std::string choices(const std::string& pool, size_t width, size_t count, size_t n) {
+		std::string out(width * n, '\0');
+		for (size_t i = 0; i < n; ++i) {
+			const size_t choice = below(count);
+			std::memcpy(out.data() + width * i, pool.data() + width * choice, width);
 		}
 		return out;
 	}

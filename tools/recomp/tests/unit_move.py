@@ -139,6 +139,7 @@ from __future__ import annotations
 import random
 import struct
 
+from .state import choice_bytes
 from . import city_queries, city_turn, dates, invariants, ranges, real_biq, territory, tile_rules, templates, unit_commands, \
     unit_queries, world as objects
 from .harness import DATA, DATA_SIZE, ESP0, SLOT_GOODS, Sparse
@@ -617,7 +618,7 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     game = places["game"]
     w32(st, game + GAME_TURN, rng.choice((0, 10, 50, 51, 200)))
     w32(st, game + GAME_CITIES, rng.choice((0, 1, 4, 9)))
-    st.write(game + GAME_TRIBES, bytes(rng.choice((0, 0, 1)) for _ in range(TRIBES)))
+    st.write(game + GAME_TRIBES, choice_bytes(rng, "<B", (0, 0, 1), TRIBES))
     # The game's unknown_060 (0 in every game), whose bytes a hut of a
     # civilization of culture group -1 reads as its tribes' (the table less
     # 15 bytes).
@@ -635,8 +636,8 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         # Its flag units owed (victory_points[1]), which a spawn at its
         # capital counts up.
         w32(st, places["players"] + PLAYER_SIZE * k + PLAYER_FLAG_UNITS, rng.choice((0, 0, 0, 1, 2)))
-        counts = b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2, 5, 30) if s < 32 else (0, 0, 1, 2, 5, 25)))
-                          for s in range(64))
+        counts = choice_bytes(rng, "<h", (0, 0, 1, 2, 5, 30), 32) + \
+            choice_bytes(rng, "<h", (0, 0, 1, 2, 5, 25), 32)
         st.write(places["players"] + PLAYER_SIZE * k + PLAYER_UNITS_BY_STRATEGY, counts)
         if "players_units_by_strategy" in places:
             st.write(places["players_units_by_strategy"] + PLAYER_SIZE * k, counts[:0x40])
@@ -779,7 +780,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # ones past its length a path's before.
     length = rng.choice((0, 0, 1, 2, 5, 85)) if rng.random() < 0.95 else rng.randrange(86)
     w32(st, u + UNIT_PATH_LENGTH, length)
-    st.write(u + UNIT_PATH, bytes(rng.choice((1, 2, 3, 4, 5, 6, 7, 8, 8)) for _ in range(0x100)))
+    st.write(u + UNIT_PATH, choice_bytes(rng, "<B", (1, 2, 3, 4, 5, 6, 7, 8, 8), 0x100))
     px, py = rng.choice([(x, y) for x, y in neighbours(ux, uy) if on_map(m, x, y)] + [(ux, uy), (-1, -1)])
     st.write(u + UNIT_PREVIOUS, struct.pack("<ii", px, py))
     if rng.random() < 0.25:
@@ -899,7 +900,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         if "players_at_war" in places:
             st.write(places["players_at_war"] + off, wars[k])
         if "players_unknown_50" in places:
-            st.write(places["players_unknown_50"] + off, bytes(rng.choice((0, 0, 1)) for _ in range(0x4C)))
+            st.write(places["players_unknown_50"] + off, choice_bytes(rng, "<B", (0, 0, 1), 0x4C))
         if "players_race" in places:
             w32(st, places["players_race"] + off, rng.randrange(unit_queries.CIVS))
     # The tiles each has discovered, which a tile it comes to see adds to.
@@ -953,7 +954,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if "players_building_counts" in places:
         n = max(ctx["city-query"]["n"], 1)
         for k in range(PLAYERS):
-            counts = place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2))) for _ in range(n)))
+            counts = place(lay, st, choice_bytes(rng, "<h", (0, 0, 1, 2), n))
             w32(st, places["players"] + PLAYER_SIZE * k + PLAYER_BUILDING_COUNTS, counts)
             w32(st, places["players_building_counts"] + PLAYER_SIZE * k, counts)
     # The queues start empty, as the network object's reset leaves them.
@@ -1194,7 +1195,7 @@ def air(rng: random.Random, lay, st, places: dict[str, int], ctx: dict):
     selected unit and the unit's tile at sea now and then."""
     q, r = ctx["query"], ctx["unit-rules"]
     for k in range(PLAYERS):
-        counts = place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 0, 1, 3))) for _ in range(r["n"])))
+        counts = place(lay, st, choice_bytes(rng, "<h", (0, 0, 1, 3), r["n"]))
         w32(st, places["players"] + PLAYER_SIZE * k + PLAYER_UNIT_TYPE_COUNTS, counts)
     for t in range(r["n"]):
         at = r["types"] + unit_queries.TYPE_SIZE * t
@@ -1403,7 +1404,7 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         st.write(places["map_landmass_count"], struct.pack("<H", LANDMASSES if by_count else 0))
         w32(st, places["map_landmass_low"], 0)
         w32(st, places["map_landmass_high"], LANDMASSES - 1)
-    counts = lambda: place(lay, st, b"".join(struct.pack("<i", rng.choice((0, 0, 1, 3))) for _ in range(LANDMASSES)))
+    counts = lambda: place(lay, st, choice_bytes(rng, "<i", (0, 0, 1, 3), LANDMASSES))
     w32(st, game + GAME_PER_CONTINENT, counts())
     for k in range(PLAYERS):
         w32(st, players + PLAYER_SIZE * k + PLAYER_CITIES_ON_LANDMASS, counts())
@@ -1425,16 +1426,13 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         later = list(range(t + 1, types)) if t >= unit_queries.STARTING else []
         w32(st, ctx["unit-rules"]["types"] + unit_queries.TYPE_SIZE * t + TYPE_UPGRADE_TO,
             rng.choice(later) if later and rng.random() < 0.5 else M32)
-    shorts = lambda count: place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2, 5))) for _ in range(max(count, 1))))
+    shorts = lambda count: place(lay, st, choice_bytes(rng, "<h", (0, 0, 1, 2, 5), max(count, 1)))
     for k in range(PLAYERS):
         at = players + PLAYER_SIZE * k
         # A city's production weighs what this player pays all the others.
-        st.write(at + city_turn.PLAYER_E30, b"".join(struct.pack("<i", rng.choice((0, 0, 0, 3, 50)))
-                                                    for _ in range(32)))
-        w32(st, at + PLAYER_LANDMASS_FLAGS, place(lay, st, b"".join(
-            struct.pack("<i", rng.choice((0, 0, 1, 2, 3))) for _ in range(LANDMASSES))))
-        w32(st, at + PLAYER_LANDMASS_FLAGS + 4, place(lay, st, b"".join(
-            struct.pack("<i", rng.choice((0, 0, 1, 3, 2, 4, 6))) for _ in range(LANDMASSES))))
+        st.write(at + city_turn.PLAYER_E30, choice_bytes(rng, "<i", (0, 0, 0, 3, 50), 32))
+        w32(st, at + PLAYER_LANDMASS_FLAGS, place(lay, st, choice_bytes(rng, "<i", (0, 0, 1, 2, 3), LANDMASSES)))
+        w32(st, at + PLAYER_LANDMASS_FLAGS + 4, place(lay, st, choice_bytes(rng, "<i", (0, 0, 1, 3, 2, 4, 6), LANDMASSES)))
         # Its targets by landmass (players.md's unknown_1608) are other
         # players' cities, which a change of owner clears.
         targets = [-1, -1] + [i for i, o, a in zip(ids[2:], ctx["city-query"]["city_owners"],
@@ -1457,8 +1455,8 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         # Its arrays by GOOD record (player.h): the resources traded with
         # each player (3 bytes each), mostly none, and its spare copies.
         goods = max(ctx["city-query"]["goods"], 1)
-        w32(st, at + 0x1614, place(lay, st, bytes(rng.choice((0, 0, 0, 1)) for _ in range(0x60 * goods))))
-        w32(st, at + 0x1618, place(lay, st, bytes(rng.choice((0, 0, 1, 2)) for _ in range(goods))))
+        w32(st, at + 0x1614, place(lay, st, choice_bytes(rng, "<B", (0, 0, 0, 1), 0x60 * goods)))
+        w32(st, at + 0x1618, place(lay, st, choice_bytes(rng, "<B", (0, 0, 1, 2), goods)))
     # And the game's arrays by improvement and unit type (game.h, 0x4fc to
     # 0x50c), of which the choice reads the governor's categories of each:
     # a bool, and masks of one category at least, as real games' have.
@@ -1848,12 +1846,11 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
         for off in (PLAYER_CUSTOM_NAME, PLAYER_CUSTOM_NOUN, PLAYER_CUSTOM_ADJECTIVE):
             st.write(at + off, b"Custom\0" if rng.random() < 0.2 else b"\0")
         w32(st, at + PLAYER_CUSTOM_GENDER, rng.randrange(2))
-        st.write(at + PLAYER_RELATIONS, b"".join(struct.pack("<i", rng.choice((0, 0, 1, 3, 0x10)))
-                                                 for _ in range(32 * 19)))
+        st.write(at + PLAYER_RELATIONS, choice_bytes(rng, "<i", (0, 0, 1, 3, 0x10), 32 * 19))
         for off in (PLAYER_SCORE, PLAYER_SCORE_3):
             w32(st, at + off, rng.choice((0, 5, 100)))
         w32(st, at + PLAYER_LOST, rng.choice((0, 0, 1, 2, 4)))
-        ship = b"".join(struct.pack("<h", rng.choice((0, 0, 1))) for _ in range(max(parts, 1)))
+        ship = choice_bytes(rng, "<h", (0, 0, 1), max(parts, 1))
         w32(st, at + PLAYER_SPACESHIP, place(lay, st, ship))
         for off in (PLAYER_1608, PLAYER_160C):
             w32(st, at + off, place(lay, st, b"".join(struct.pack("<I", rng.choice(landmass_cities))
@@ -1971,7 +1968,7 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     # Every city's culture by player, mostly none of the taker's, as the
     # taking of another reads it too.
     for c in cities:
-        st.write(c + CITY_CULTURE, b"".join(struct.pack("<i", rng.choice((0, 0, 0, 3, 40))) for _ in range(32)))
+        st.write(c + CITY_CULTURE, choice_bytes(rng, "<i", (0, 0, 0, 3, 40), 32))
     # Every city's animation and plague (city.h's CityCtpg: its DataIO, of
     # its block of 0x20 to 0x2f, then as set up, 1, 0 and year 1, else the
     # year it caught it and its losses; the others free of it), which a
@@ -1995,8 +1992,7 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     st.write(city + CITY_ORDER, struct.pack("<ii", rng.randrange(max(cq["n"] if kind == 1 else r["n"], 1)), kind))
     for name, off in ORDERED.items():
         for k in range(PLAYERS):
-            counts = place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 1, 2, 7)))
-                                             for _ in range(max(cq["n"], r["n"], 1))))
+            counts = place(lay, st, choice_bytes(rng, "<h", (0, 1, 2, 7), max(cq["n"], r["n"], 1)))
             w32(st, players + PLAYER_SIZE * k + off, counts)
             if name in places:
                 w32(st, places[name] + PLAYER_SIZE * k, counts)
@@ -2157,7 +2153,7 @@ def jobs(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict)
                 terrs.pack_into("<I", at + cost, rng.choice((1, 1, 2, 3)))
             terrs.pack_into("<I", at + TERR_CITIES, rng.choice((0, 1, 1)) | rng.choice((0, 1, 1)) << 8
                             | impassable() << 16 | impassable() << 24)
-            terrs[at + TERR_ALLOW:at + TERR_ALLOW + 4] = bytes(rng.choice((0, 1, 1)) for _ in range(4))
+            terrs[at + TERR_ALLOW:at + TERR_ALLOW + 4] = choice_bytes(rng, "<B", (0, 1, 1), 4)
             # Its bonuses and yields, as the constructor clamps them and
             # real rules have them (tile_rules.terrains'), which the AI's
             # worth of a terraforming weighs.
