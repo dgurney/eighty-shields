@@ -556,19 +556,24 @@ def wonders(rng: random.Random, lay, st, places: dict[str, int]) -> int:
     queries' count_wonders_with_flag, player_queries.py): a few buildings,
     great and small wonders mostly, whose flags are mostly the ships' moves
     and safe sea travel (path_search.py), none obsolete, the cities of the great ones and the city list, of
-    cities mostly of the first players. The buildings' count."""
+    cities mostly of the first players: as many buildings as a scenario has
+    (city_queries.BUILDING_COUNTS), the others plain improvements. The
+    buildings' count."""
     pq = player_queries
-    n = rng.randrange(1, 4) if rng.random() < 0.85 else 0
-    data = harness.Sparse(pq.BUILDING_SIZE * max(n, 1))
+    n = rng.choice(city_queries.BUILDING_COUNTS)
+    wonders = set(rng.sample(range(n), rng.randrange(1, 4) if rng.random() < 0.85 else 0))
+    data = harness.Sparse(pq.BUILDING_SIZE * n)
     for i in range(n):
         at = pq.BUILDING_SIZE * i
-        kind = rng.choice((pq.WONDER, pq.WONDER, pq.WONDER, pq.SMALL_WONDER, pq.WONDER | pq.SMALL_WONDER, 0))
+        kind = rng.choice((pq.WONDER, pq.WONDER, pq.WONDER, pq.SMALL_WONDER, pq.WONDER | pq.SMALL_WONDER, 0)) \
+            if i in wonders else 0
         values = {"required_government": M32 if rng.random() < 0.8 else rng.randrange(4), "obsolete_by": M32,
                   # Its other characteristics and its small wonder's flags
                   # as real games' buildings have them (bits 0 to 10, and
                   # one of the flags, two of them together).
                   "characteristics": rng.getrandbits(11) & ~(pq.WONDER | pq.SMALL_WONDER) | kind,
-                  "wonder_flags": few(rng, (0, 3, 14), 0.6), "small_wonder_flags": rng.choice(SMALL_WONDER_FLAGS)}
+                  "wonder_flags": few(rng, (0, 3, 14), 0.6) if kind else 0,
+                  "small_wonder_flags": rng.choice(SMALL_WONDER_FLAGS) if kind else 0}
         for field, v in values.items():
             data.pack_into("<I", at + pq.BUILDING[field], v & M32)
         # And the defences that a city's defence adds of its buildings: a

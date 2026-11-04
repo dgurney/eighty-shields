@@ -165,7 +165,8 @@ read32 = city_queries.unit_queries.read32
 
 # The records: GOVT (biq/government.h) and its corruption and police limit,
 # DIFF (biq/difficulty.h), WSIZ (biq/world_size.h), RACE (0x974 bytes, a
-# vtable first; one, as the tester's data has no room for more), CTZN (biq/citizen.h) and GOOD (biq/resource.h).
+# vtable first; the barbarians' and three civilizations', whose races the
+# players are), CTZN (biq/citizen.h) and GOOD (biq/resource.h).
 GOV_SIZE, GOV_CORRUPTION, GOV_POLICE, GOV_XENOPHOBIC, GOV_WAR_WEARINESS = 0x1E8, 0x18C, 0x1AC, 0x24, 0x1E4
 GOV_MAINTENANCE, GOV_RATE_CAP, GOV_FREE_UNITS, GOV_UNIT_COST = 0x14, 0x1BC, 0x1D0, 0x1E0
 GOVS = 4
@@ -175,7 +176,7 @@ DIFFS = 4
 DIFF_TRANSITION = 0x48
 WSIZE_SIZE, WSIZE_OPTIMAL, WSIZE_TECH_RATE = 0x54, 0x04, 0x08
 WSIZES = 5
-CIV_SIZE, CIVS = 0x974, 1
+CIV_SIZE, CIVS = 0x974, 4
 CTZN_SIZE, CTZN_LUXURY, CTZN_CORRUPTION, CTZN_CONSTRUCTION, CTZN_TECH = 0x80, 0x6C, 0x78, 0x7C, 0x68
 CTZNS = 3
 GOOD_SIZE, GOOD_TYPE = 0x5C, 0x3C
@@ -695,13 +696,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if q["civ_free_tech"]:
         words[CIV_FREE_TECH // 4] = q["civ_free_tech"]
     vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
-    # The record (its vtable; the other fields the driver's fill, which the
-    # data region has no room to keep apart), at least the record's bytes
-    # before the region's end, as the AI's attitude and the governments'
-    # values read fields of it.
-    # Its culture group too, of the CULT records' or none (-1), and its
-    # leader gender and government preferences. Reserve their bytes as
-    # well: the AI compares governments even in a world without names.
+    # The records (their vtable; the other fields the driver's fill), whole,
+    # as the AI's attitude and the governments' values read fields of them:
+    # their culture groups too, of the CULT records' or none (-1), and their
+    # leader genders and government preferences.
     if "unit-rules" in ctx:
         # A units' world's civilizations (unit_queries.rules), which its
         # units' and players' races are of: their vtables this one.
@@ -717,15 +715,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             [{0: struct.pack("<I", vtable), CIV_CULTURE_GROUP: bytes(CIV_SHUNNED + 8 - CIV_CULTURE_GROUP)}
              for _ in range(cq.PLAYERS)], CIV_SIZE)
         q["civ_count"] = cq.PLAYERS
-    for _ in range(64 if not q["civ"] else 0):
-        end = DATA + FIXED_SLOTS_END + 4 + rng.randrange(DATA_SIZE - FIXED_SLOTS_END - 0x100 - CIV_SIZE) & ~3
-        if lay.free(end - 4, end) and lay.free(end - 4 + CIV_CULTURE_GROUP, end - 4 + CIV_SHUNNED + 8):
-            q["civ"] = lay.place(4, 0, end=end)
-            break
     if not q["civ"]:
-        q["civ"] = lay.place(CIV_SHUNNED + 8, 0)
-    elif "unit-rules" not in ctx and not production_races:
-        lay.place(CIV_SHUNNED + 8 - CIV_CULTURE_GROUP, 0, end=q["civ"] + CIV_SHUNNED + 8)
+        q["civ"] = lay.place(CIV_SIZE * q["civ_count"], 0)
     if "unit-rules" not in ctx:
         for i in range(q["civ_count"]):
             at = q["civ"] + CIV_SIZE * i
@@ -771,7 +762,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # The spaceship's parts (RULE's count), as many as the arrays hold.
     w32(st, places["scenario_spaceship_part_count"], width // 2)
     for k in range(cq.PLAYERS):
-        values = {"race": k if production_races else rng.randrange(CIVS),
+        values = {"race": k if production_races else rng.randrange(1, CIVS),
                   "difficulty": rng.randrange(DIFFS), "luxury_rate": rng.randrange(11),
                   "science_rate": rng.randrange(11), "city_count": rng.randrange(20),
                   "building_counts": place(lay, st, b"".join(
@@ -1208,12 +1199,12 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
         w32(st, places["players"] + cq.PLAYER_SIZE * j + PLAYER_CAPITAL, cap)
         if "players_capital" in places:
             w32(st, places["players_capital"] + cq.PLAYER_SIZE * j, cap)
-    # Where the test has the RACE getters' copies (CIV_COPYING), a whole
-    # record with its names, which they read (the Great Library's gift notes
-    # its civilizations' nouns), its getters the game's.
+    # Where the test has the RACE getters' copies (CIV_COPYING), whole
+    # records with their names, which they read (the Great Library's gift
+    # notes its civilizations' nouns), their getters the game's.
     if f"copy:{CIV_COPIED[0x18]}" in guests and "unit-rules" not in ctx:
         try:
-            rec = lay.place(CIV_SIZE, 0)
+            rec = lay.place(CIV_SIZE * CIVS, 0)
         except NoRoom:
             rec = 0
         if rec:
@@ -1232,9 +1223,10 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
             for off, text in CIV_TEXTS.items():
                 t = rng.choice(text) + b"\0"
                 data[off:off + len(t)] = t
-            st.write(rec, data)
-            q["civ"] = rec
-            cq.unit_queries.scenario_array(st, places, ctx, "civilizations", rec, 1)
+            for i in range(CIVS):
+                st.write(rec + CIV_SIZE * i, data)
+            q["civ"], q["civ_count"] = rec, CIVS
+            cq.unit_queries.scenario_array(st, places, ctx, "civilizations", rec, CIVS)
     # The distance and steps to the nearest city that find_nearest_city's
     # stub gives (gen_overrides), at least 1, the steps no more than it.
     if "nearest_city_steps" in places:
@@ -1371,6 +1363,43 @@ def great_library(rng: random.Random, lay, st, places: dict[str, int], q: dict, 
             ids.append(M32)
     ids[b] = rng.choice(mine)
     w32(st, places["game"] + cq.GAME_WONDER_CITIES, place(lay, st, b"".join(struct.pack("<I", v) for v in ids)))
+    if rng.random() < 0.5:
+        library_gift(rng, st, places, q, k)
+
+
+def library_gift(rng: random.Random, st, places: dict[str, int], q: dict, k: int):
+    """A tech that the Great Library gives the player k, which it researches:
+    of the first era, needing none, and known by two other players in the
+    game that have contact with it both ways (player_research.cpp,
+    update_great_library)."""
+    try:
+        techs, n = read32(st, places["scenario_techs"]), read32(st, places["scenario_tech_count"])
+        known = read32(st, places["game"] + cq.GAME_KNOWN)
+    except KeyError:
+        return
+    others = [j for j in range(1, cq.PLAYERS) if j != k]
+    if not techs or not known or not 0 < n <= 0x100 or len(others) < 2:
+        return
+    t = rng.randrange(n)
+    at = techs + TECH_SIZE * t
+    w32(st, at + TECH_ERA, 0)
+    st.write(at + TECH_PREREQUISITES, struct.pack("<4i", -1, -1, -1, -1))
+    knowers = rng.sample(others, 2)
+    w32(st, known + 4 * t, sum(1 << j for j in knowers))
+    game_bits = places["game"] + cq.GAME_PLAYER_BITS
+    w32(st, game_bits, read32(st, game_bits) | sum(1 << j for j in knowers) | 1 << k)
+    for j in knowers:
+        for a, b in ((j, k), (k, j)):
+            for base in (places["players"] + PLAYER_CONTACT, places.get("players_contact")):
+                if base is None:
+                    continue
+                at = base + cq.PLAYER_SIZE * a + 4 * b
+                try:
+                    v = read32(st, at)
+                except KeyError:
+                    v = 0
+                w32(st, at, v | 1)
+    w32(st, places["players"] + cq.PLAYER_SIZE * k + PLAYER_RESEARCH, t)
 
 
 def players_less_one(st, places: dict[str, int]):
@@ -1633,7 +1662,9 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
     cq.unit_queries.scenario_array(st, places, ctx, "worker_jobs", place(lay, st, jobs), JOBS)
     words = [q["civ_has_trait"]] + [rng.getrandbits(32) for _ in range(CIV_SLOTS - 1)]
     words[CIV_FREE_TECH // 4] = q["civ_free_tech"]
-    w32(st, q["civ"], place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
+    civ_vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+    for i in range(q["civ_count"]):
+        w32(st, q["civ"] + CIV_SIZE * i, civ_vtable)
     scenario = places["scenario"]
     leads = rng.choice((0, 0, cq.PLAYERS))
     w32(st, scenario + SCENARIO_LEAD_COUNT, leads)
@@ -1775,16 +1806,18 @@ def reviewer_world(rng: random.Random, lay, st, places: dict[str, int], guests, 
     for j in range(32):
         w32(st, player + PLAYER_B30 + 4 * j, rng.choice((0, 0, 0, 1, 0x20)))
         w32(st, player + PLAYER_DB0 + 4 * j, rng.choice((0, 0, 0x1F0, 0x1FF, 0x200, 0x60)))
-    # The civilization's vtable with its effective aggression (slot 0x20),
-    # of the player's race, the world's one record.
+    # The civilizations' vtable with its effective aggression (slot 0x20),
+    # the player's race the world's first civilization (1).
     # And its free techs (slot 0x1c), which a player's start asks, as the
     # world's vtable before has them.
     words = [guests["civ_has_trait"].entry] + [rng.getrandbits(32) for _ in range(CIV_FULL_SLOTS - 1)]
     words[CIV_AGGRESSION // 4] = guests["civ_aggression"].entry
     if q["civ_free_tech"]:
         words[CIV_FREE_TECH // 4] = q["civ_free_tech"]
-    w32(st, q["civ"], place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
-    w32(st, player + PLAYER_RACE, 0)
+    civ_vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+    for i in range(q["civ_count"]):
+        w32(st, q["civ"] + CIV_SIZE * i, civ_vtable)
+    w32(st, player + PLAYER_RACE, 1)
     w32(st, places["game"] + GAME_PREFERENCES, world.preferences(rng))
 
 
@@ -1815,7 +1848,7 @@ def game_setup_list(rng: random.Random, lay, st, places: dict[str, int]):
     world's races, alliances 0 to 2), a count with its arrays."""
     if "game_setup" in places:
         n = rng.choice((0, 1, 2, 3, 3))
-        civs = place(lay, st, b"".join(struct.pack("<i", rng.randrange(CIVS)) for _ in range(n)) or bytes(4))
+        civs = place(lay, st, b"".join(struct.pack("<i", rng.randrange(1, CIVS)) for _ in range(n)) or bytes(4))
         alliances = place(lay, st, b"".join(struct.pack("<i", rng.choice((0, 1, 2))) for _ in range(max(n, 1))))
         st.write(places["game_setup"] + 8, struct.pack("<IIi", civs, alliances, n))
 
@@ -1843,7 +1876,7 @@ def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests
     world beyond a reviewer's (the module's doc): the players' relations
     (small, now and then large), waits, grudges, cultures, power
     ranks and points, city counts, units by strategy and races, by player and
-    at their named globals; two RACE records with the aggression's callback,
+    at their named globals; three RACE records with the aggression's callback,
     culture groups, favourite and shunned governments and flavours; the
     units' races; the game's players by rank and its 0x144; and the
     scenario's flavours (game_flavors)."""
@@ -1871,7 +1904,7 @@ def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests
         # Its cities, never a negative count, and of the others one at
         # least: a rival whose peace the AI weighs has cities, the sum of
         # both players' divides it.
-        values = {"race": rng.randrange(2), "unknown_24": rng.choice((0, 1, 27, 30, 31, 31)),
+        values = {"race": rng.randrange(1, 3), "unknown_24": rng.choice((0, 1, 27, 30, 31, 31)),
                   "unknown_28": rng.choice((0, 10, 100, 1000, 30000)),
                   "city_count": rng.choice((0, 1, 3, 8) if j == k else (1, 3, 8)),
                   "government": rng.randrange(govs), "culture": rng.choice((0, 1, 50, 100, 201, 5000))}
@@ -1894,25 +1927,26 @@ def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests
         st.write(base + PLAYER_EMBARGOES, embargoes)
         if "players_embargoes" in places:
             st.write(places["players_embargoes"] + cq.PLAYER_SIZE * j, embargoes)
-    # Two RACE records whose vtables answer the aggression (slot 0x20).
+    # Three RACE records whose vtables answer the aggression (slot 0x20): the
+    # barbarians' and two civilizations', the players' races.
     words = [guests["civ_has_trait"].entry] + [rng.getrandbits(32) for _ in range(CIV_FULL_SLOTS - 1)]
     words[CIV_AGGRESSION // 4] = guests["civ_aggression"].entry
     vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
     q["civ_vtable"] = vtable
-    civs = bytearray(2 * CIV_SIZE)
-    for i in range(2):
+    civs = bytearray(3 * CIV_SIZE)
+    for i in range(3):
         struct.pack_into("<I", civs, CIV_SIZE * i, vtable)
         struct.pack_into("<i", civs, CIV_SIZE * i + CIV_CULTURE_GROUP, rng.choice((0, 0, 1, -1)))
         struct.pack_into("<ii", civs, CIV_SIZE * i + CIV_SHUNNED, rng.choice((-1, 0, 1, 2)), rng.choice((-1, 0, 1, 3)))
         struct.pack_into("<I", civs, CIV_SIZE * i + CIV_FLAVOURS, rng.choice((0, 1, 2, 3, 0x41)))
     q["civs_at"] = place(lay, st, bytes(civs))
-    # The two records and their count (the players' races are of them).
-    cq.unit_queries.scenario_array(st, places, ctx, "civilizations", q["civs_at"], 2)
+    # The records and their count.
+    cq.unit_queries.scenario_array(st, places, ctx, "civilizations", q["civs_at"], 3)
     if "scenario" in places:
         from . import biq
         w32(st, places["scenario"] + SCENARIO_FLAVORS, game_flavors(rng, lay, st, biq))
     for u in units:
-        # Its race, one of the two RACE records.
+        # Its race, one of the three RACE records.
         w32(st, u + UNIT_RACE, rng.choice((0, 1, 1)))
     game = places["game"]
     st.write(game + GAME_BY_RANK, b"".join(struct.pack("<i", rng.randrange(cq.PLAYERS)) for _ in range(32)))
@@ -2038,7 +2072,7 @@ def espionage_world(rng: random.Random, lay, st, places: dict[str, int], guests,
         # The spy's owner has culture, which its palace has given it every
         # turn since its first city; another may have none yet.
         values = {"unknown_1a0": rng.choice((0, 3, 10, 40)), "unit_count": rng.choice((0, 1, 5, 40)),
-                  "race": 0,
+                  "race": 1,
                   "culture": rng.choice((1, 100, 2000, 30000)) if j == k or rng.random() < 0.97 else 0}
         for field, (off, named) in SPY_FIELDS.items():
             w32(st, base + off, values[field])
@@ -2270,9 +2304,8 @@ def dealer_world(rng: random.Random, lay, st, places: dict[str, int], guests, q:
     for i in range(max(q["goods"], 1)):
         w32(st, q["goods_at"] + GOOD_SIZE * i + GOOD_TECH,
             M32 if rng.random() < 0.5 else rng.randrange(q["techs"]) if rng.random() < 0.9 else q["techs"])
-    # Who knows each tech: some of the world's players, or all of them.
-    known = place(lay, st, b"".join(struct.pack("<I", rng.getrandbits(cq.PLAYERS) if rng.random() < 0.8 else
-                                                (1 << cq.PLAYERS) - 1) for _ in range(q["techs"] + 1)))
+    known = place(lay, st, b"".join(struct.pack("<I", rng.getrandbits(cq.PLAYERS) if rng.random() < 0.8 else M32)
+                                    for _ in range(q["techs"] + 1)))
     w32(st, places["game"] + cq.GAME_KNOWN, known)
     # The people in the game: one, mostly, or none, as a game's (a hotseat
     # game's several now and then).
@@ -2346,10 +2379,10 @@ def value_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, k:
                     w32(st, places["players_relations"] + cq.PLAYER_SIZE * j + RELATION_SIZE * o + 4 * f, v)
     players_less_one(st, places)
     # The game's masks per tech (Game+0x510), which a tech's value tests
-    # against the civilization's build_often (player_ai.cpp), one past the
-    # techs for a tech of the count.
+    # against the civilization's build_often (player_ai.cpp), of its 15
+    # bits, one past the techs for a tech of the count.
     w32(st, places["game"] + GAME_TECH_MASKS, place(lay, st, b"".join(
-        struct.pack("<I", rng.getrandbits(32) & rng.choice((0, 0, 1, M32))) for _ in range(techs + 1))))
+        struct.pack("<I", rng.getrandbits(15) & rng.choice((0, 0, 1, 0x7FFF))) for _ in range(techs + 1))))
     if NEAREST_DISTANCE in places:
         w32(st, places[NEAREST_DISTANCE], rng.choice((1, 2, 3, 7)))
 
@@ -2410,7 +2443,7 @@ def government_world(rng: random.Random, lay, st, places: dict[str, int], q: dic
             w32(st, a, v & ~(ARMY_INVISIBLE if rng.random() < 0.95 else 0))
     if "players_race" in places:
         for j in range(cq.PLAYERS):
-            w32(st, places["players_race"] + cq.PLAYER_SIZE * j, 0)
+            w32(st, places["players_race"] + cq.PLAYER_SIZE * j, 1)
     w32(st, player + PLAYER_MOBILIZED, rng.choice((0, 0, 1)))
     turn = q["turn"]
     # A scientific age (bit 0) and its last turn, which its start sets to
@@ -2727,12 +2760,12 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
             for at in (game + cq.GAME_PLAYER_BITS, game + GAME_HUMANS):
                 w32(st, at, cq.unit_queries.read32(st, at) | 1 << me)
             ctx["screen-player"] = me
-            # The two RACE records' names, and their getters the game's
+            # The three RACE records' names, and their getters the game's
             # (CIV_COPIED), which the screen's words and the advisors' read.
             q = ctx["city-query"]
             for slot, name in CIV_COPIED.items():
                 w32(st, q["civ_vtable"] + slot, guests[f"copy:{name}"].entry)
-            for i in range(2):
+            for i in range(3):
                 for off, text in CIV_TEXTS.items():
                     st.write(q["civs_at"] + CIV_SIZE * i + off, rng.choice(text) + b"\0")
             return me
@@ -2764,7 +2797,7 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
         # code does where only running out of memory fails one.
         ctx["allocations-hold"] = True
         if (edge == 0) if edge is not None else rng.random() < 0.75:
-            return rng.randrange(CIVS)
+            return rng.randrange(1, CIVS)
         bits = places["game"] + cq.GAME_PLAYER_BITS
         w32(st, bits, cq.unit_queries.read32(st, bits) & ~(1 << ctx["phase-id"]))
         return M32

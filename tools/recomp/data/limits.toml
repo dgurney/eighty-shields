@@ -1107,3 +1107,7 @@ why = "a scenario record's tile, any of its map's (the install's scenarios' reco
 lo = 0
 hi = 361
 why = "a scenario record's tile, any of its map's (the install's scenarios' records span 2 to 135 of maps up to 362 tiles across, docs/re/players.md, the new game's setup, step 2)"
+
+["game.per_tech_1[]|"]
+mask = 0xffffffff
+why = "a bit per player that knows the tech (game.h, per_tech_1), of a game's barbarians and up to 31 civilizations (civ3/game/new_game.cpp, players_max)"

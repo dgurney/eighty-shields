@@ -662,6 +662,9 @@ WIDE_KINDS |= {k for k in city_turn.FIRST if k.startswith("phase-")} | {"metropo
 # A city's world, whose BLDG records are as many as a scenario's (20 and
 # more, city_queries.CITY_WORLDS), beside the cities' arrays of them.
 WIDE_KINDS |= set(city_queries.KINDS) | set(city_turn.KINDS)
+# And the units' worlds and the path search's, whose BLDG records are a
+# scenario's too (unit_queries.wonders).
+WIDE_KINDS |= set(unit_queries.KINDS) | set(path_search.KINDS)
 # The bombards' worlds, with the text labels' table of a bombard's messages.
 WIDE_KINDS |= set(bombard.FIRST)
 # The text labels' table (ui.py), of 0x3000 bytes, which a world beside it
