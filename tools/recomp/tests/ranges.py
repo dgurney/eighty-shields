@@ -243,8 +243,10 @@ def data_path() -> str:
 def probes(game_dir: str) -> list[str]:
     """CIV3R_RANGES_PROBES's lines: `<function> <global> <address> <size>`
     for each global that overrides.toml has the tester set for a
-    hand-written function, as the tester writes it (a dword), but for the
-    image's data, which every state has as the image does."""
+    hand-written function, a dword or the global's own bytes where it is
+    narrower (the tester's value is the global's, the bytes after it other
+    globals'), but for the image's data, which every state has as the image
+    does."""
     from .. import overrides as overrides_toml
     from ..pe import Image
     from ..metadata import metadata_for
@@ -259,7 +261,8 @@ def probes(game_dir: str) -> list[str]:
             if kind.partition(":")[0] in ("image", "table", "vtable", "cfltcvt-table", "onexit", "stdio-world"):
                 continue
             name, offset = overrides_toml.global_field(TOML, ov.name, g)
-            out.append(f"{ov.name} {g} {names.globals[name] + offset:x} 4")
+            size = min(names.sizes.get(name, 4), 4) if not offset else 4
+            out.append(f"{ov.name} {g} {names.globals[name] + offset:x} {size}")
     return out
 
 
