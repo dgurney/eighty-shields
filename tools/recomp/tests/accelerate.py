@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import importlib.abc
+import importlib.machinery
 import os
 import shlex
 import subprocess
@@ -17,15 +19,63 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from .options import default_build_dir
+
 MODULES = ("rng", "store", "state", "ranges", "invariants", "gen_overrides", "unit_queries", "unit_move", "city_queries",
            "city_turn", "player_queries", "unit_commands", "world", "ui")
+SOURCE = os.environ.get("DIFFTEST_PYTHON") == "1"
+NAMES = frozenset(f"{__package__}.{name}" for name in MODULES)
+
+
+class ExtensionLoader(importlib.machinery.ExtensionFileLoader):
+    def exec_module(self, module):
+        super().exec_module(module)
+        if module.__name__ == f"{__package__}.rng":
+            import random
+
+            # C++ libraries need not use Python's MT19937 stream representation.
+            if module.NativeRandom(0).getstate() == module.SOURCE_RANDOM(0).getstate():
+                random.Random = module.NativeRandom
+
+
+class CompiledModules(importlib.abc.MetaPathFinder):
+    directory = None
+
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname not in NAMES:
+            return None
+        if self.directory is None:
+            from .heavy import jobs
+
+            root = str(Path(__file__).resolve().parents[3])
+            _build(default_build_dir(root, "difftest"), jobs())
+        if fullname != f"{__package__}.rng":
+            importlib.import_module(f"{__package__}.rng")
+        spec = importlib.machinery.PathFinder.find_spec(fullname, [self.directory])
+        if spec is None or not isinstance(spec.loader, importlib.machinery.ExtensionFileLoader):
+            raise ImportError(f"compiled tester module {fullname} missing from {self.directory}")
+        spec.loader = ExtensionLoader(fullname, spec.origin)
+        return spec
+
+
+finder = CompiledModules()
+
+
+def install():
+    # Package initialization precedes every tester submodule, including
+    # imports through the harness or a generator's dependencies.
+    if not SOURCE:
+        sys.meta_path.insert(0, finder)
 
 
 def prepare(build_dir: str, jobs: int):
-    if os.environ.get("DIFFTEST_PYTHON") == "1":
-        return
+    if not SOURCE:
+        _build(build_dir, jobs)
+        importlib.import_module(f"{__package__}.rng")
+
+
+def _build(build_dir: str, jobs: int):
     import Cython
-    import recomp.tests
 
     start = time.monotonic()
     here = Path(__file__).resolve().parent
@@ -85,19 +135,5 @@ def prepare(build_dir: str, jobs: int):
     # tester's memory budget, independently of its state-run parallelism.
     with ThreadPoolExecutor(min(jobs, 2)) as pool:
         compiled = sum(pool.map(compile_module, MODULES))
-    recomp.tests.__path__.insert(0, str(out))
-    # Argument parsing imports the harness before the extensions exist.
-    # No states have been made yet; its generators resolve these globals
-    # when they run. Keep the harness's public names for its other callers.
-    from . import harness
-    sys.modules.pop("recomp.tests.state", None)
-    state = importlib.import_module("recomp.tests.state")
-    harness.Sparse, harness.State = state.Sparse, state.State
-    harness.write_state = state.write_state
-    from .rng import NativeRandom, SOURCE_RANDOM
-    import random
-    # C++ libraries need not use Python's MT19937 stream representation.
-    # Keep Python's engine where its state cannot be transferred exactly.
-    if NativeRandom(0).getstate() == SOURCE_RANDOM(0).getstate():
-        random.Random = NativeRandom
+    finder.directory = str(out)
     print(f"tester Python: {compiled} modules compiled in {time.monotonic() - start:.1f}s", file=sys.stderr)

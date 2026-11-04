@@ -16,7 +16,7 @@ import sys
 import time
 
 from . import heavy
-from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_tracing, check_warnings, default_build_dir, link_variants
+from .options import check_tracing, default_build_dir
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
@@ -86,12 +86,6 @@ def main(argv=None) -> int:
     lock = heavy.acquire(what)
     # The spec processes, which make the states, read it.
     os.environ["DIFFTEST_RANGES"] = args.ranges
-    # The recorded known-difference counts hold for the default test set
-    # (--filter only removes tests) with the x86 host CPU as a reference.
-    args.default_run = HOST_X86 and not args.ignore_known_counts and all(
-        getattr(args, k) == ap.get_default(k) for k in ("suites", "states", "instances", "blocks", "funcs", "seed"))
-
-    from . import known, report
     from ..metadata import metadata_for
     from ..pe import Image
 
@@ -99,10 +93,17 @@ def main(argv=None) -> int:
     for exe in ("Civ3Conquests.exe", "jgl.dll"):
         metadata_for(Image.load(os.path.join(args.game, "Conquests", exe)))
     args.build_dir = args.build_dir or default_build_dir(ROOT, "difftest")
-
     if "overrides" in args.suites.split(","):
         from .accelerate import prepare
         prepare(args.build_dir, args.jobs)
+
+    from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_warnings, link_variants
+    from . import known, report
+
+    # The recorded known-difference counts hold for the default test set
+    # (--filter only removes tests) with the x86 host CPU as a reference.
+    args.default_run = HOST_X86 and not args.ignore_known_counts and all(
+        getattr(args, k) == ap.get_default(k) for k in ("suites", "states", "instances", "blocks", "funcs", "seed"))
 
     t0 = time.time()
     rng = random.Random(args.seed)

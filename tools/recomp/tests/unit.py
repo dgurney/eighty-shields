@@ -11,8 +11,12 @@ import io
 import os
 import re
 import struct
+import subprocess
+import sys
 import tempfile
+import textwrap
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from ..cfg import Program, RecompileError
@@ -1196,6 +1200,99 @@ class Strays(unittest.TestCase):
         self.assertEqual(shared(prog, found, {b}), {d, e})
         _, found = subsystems(prog, table, {}, set(), {b})
         self.assertEqual(found, {a: "one", c: "two"})
+
+
+class CompiledImports(unittest.TestCase):
+    def imports(self, first: str, source: bool = False):
+        from . import accelerate, state
+        from .options import default_build_dir
+
+        if not source and accelerate.SOURCE:
+            self.skipTest("native tester mode")
+        root = str(Path(__file__).resolve().parents[3])
+        with tempfile.TemporaryDirectory() as cache:
+            env = dict(os.environ, XDG_CACHE_HOME=cache, DIFFTEST_PYTHON="1" if source else "0")
+            with mock.patch.dict(os.environ, env):
+                build = Path(default_build_dir(root, "difftest"))
+            build.mkdir(parents=True)
+            selected = Path(cache) / "selected-build"
+            selected.mkdir()
+            if not accelerate.SOURCE:
+                for directory in (build, selected):
+                    (directory / "python").symlink_to(Path(state.__spec__.origin).parent, target_is_directory=True)
+            code = textwrap.dedent('''
+                import importlib, io, os, random, sys
+                from collections import defaultdict
+                from types import SimpleNamespace
+                early = importlib.import_module(sys.argv[1])
+                saved = getattr(early, "Sparse", None)
+                from recomp.tests import accelerate
+                source = accelerate.SOURCE
+                # Mode is a process choice, even if the environment changes later.
+                os.environ["DIFFTEST_PYTHON"] = "0" if source else "1"
+                accelerate.prepare(sys.argv[2], 2)
+                assert importlib.import_module(sys.argv[1]) is early
+                from recomp.tests import harness, gen_overrides as g, state, world
+                assert harness.Sparse is g.Sparse is world.Sparse is state.Sparse
+                assert saved is None or saved is state.Sparse
+                assert harness.State is state.State
+                assert harness.write_state is state.write_state
+                for name in accelerate.MODULES:
+                    if source and name in ("rng", "store"):
+                        assert "recomp.tests." + name not in sys.modules
+                        continue
+                    module = importlib.import_module("recomp.tests." + name)
+                    loader = module.__spec__.loader
+                    assert isinstance(loader, importlib.machinery.SourceFileLoader if source else
+                                      importlib.machinery.ExtensionFileLoader), (name, loader)
+                if source:
+                    assert random.Random.__module__ == "random"
+                else:
+                    native = sys.modules["recomp.tests.rng"]
+                    compatible = native.NativeRandom(0).getstate() == native.SOURCE_RANDOM(0).getstate()
+                    assert random.Random is (native.NativeRandom if compatible else native.SOURCE_RANDOM)
+                rng = random.Random(1)
+                lay = g.Layout(rng)
+                st = state.State(1, [0] * 8, 0)
+                guests = defaultdict(lambda: SimpleNamespace(entry=0x30000100))
+                places = {"dummy_tile": lay.place(world.TILE.size, 0)}
+                data, width, height, count = g.map_world_object(rng, lay, st, 0, guests, places, {})
+                assert isinstance(data, state.Sparse)
+                assert count == (width >> 1) * height
+                encoded = io.BytesIO()
+                state.write_state(encoded, st)
+                assert encoded.getvalue().startswith(b"S ")
+            ''')
+            result = subprocess.run([sys.executable, "-c", code, first, str(selected)], env=env,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_early_state(self):
+        self.imports("recomp.tests.state")
+
+    def test_early_generator(self):
+        self.imports("recomp.tests.gen_overrides")
+
+    def test_early_world(self):
+        self.imports("recomp.tests.world")
+
+    def test_early_rng(self):
+        self.imports("recomp.tests.rng")
+
+    def test_source_with_extensions_available(self):
+        self.imports("recomp.tests.gen_overrides", source=True)
+
+    def test_cli_before_compilation(self):
+        env = dict(os.environ, CC="no-such-tester-compiler", CXX="no-such-tester-compiler")
+        result = subprocess.run([sys.executable, "-m", "recomp.tests", "--help"], env=env,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        env["DIFFTEST_TRACE"] = "1"
+        result = subprocess.run([sys.executable, "-m", "recomp.tests"], env=env,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("instruction tracing (DIFFTEST_TRACE) requires --long", result.stderr)
+        self.assertNotIn("tester Python:", result.stderr)
 
 
 class TesterOverrides(unittest.TestCase):

@@ -71,6 +71,16 @@ directly, keeping the existing wire bytes and bounded memory.
 `DIFFTEST_PROFILE=1` enables Cython's function profiling in a separate build
 directory for profiling the generators.
 
+The package installs its native import finder before any tester submodule
+loads. An early import of a generator, the harness or `state` builds the
+extensions in the default build directory and imports them directly; no
+source module is later swapped out. `accelerate.prepare(build_dir, jobs)`
+selects another build directory without replacing modules already imported.
+The CLI prepares its selected directory after taking the heavy lock.
+Set `DIFFTEST_PYTHON=1` before starting Python to use source modules throughout
+the process, including when extensions already exist. Changing that variable
+after importing the package does not change the process's mode.
+
 To measure cold performance, use `--fresh` and an empty `--build-dir`, with
 `CCACHE_DISABLE=1` if the compiler uses ccache. This rebuilds the test code
 and runs every reference under Unicorn; previous timings can still guide
@@ -1415,7 +1425,12 @@ which ones the recompiler refuses, the errors in `civ3/overrides.toml` it
 reports, and the named globals and imports it resolves, and
 the `overrides` suite's checks of the argument kinds, of the test-only
 list and of relocated places, and the states it makes) on small synthetic
-images; it needs no game files or toolchain.
+images; it needs no game files.
+
+Native mode also checks imports in fresh interpreters, including a generator
+imported before `accelerate.prepare`, and requires the native build toolchain.
+Use `DIFFTEST_PYTHON=1` to run the source checks without building extensions
+(the vector-fill oracle still needs a C++ compiler).
 
 ```sh
 .venv/bin/python -m recomp.tests.cache_test

@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING
 
 import iced_x86 as ix
 
+from .options import check_tracing, default_build_dir
 from .state import Sparse, State, write_state
 
 from .. import overrides
@@ -410,16 +411,6 @@ def flags_mask(undef: set[str]) -> int:
 
 
 # --------------------------------------------------------- build and run
-
-
-def default_build_dir(root: str, name: str) -> str:
-    """Where a checkout's tester builds by default: in the user's cache
-    directory, outside the checkout (whose build/ is CMake's), one per
-    checkout so that worktrees do not share objects or specs."""
-    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-    root = os.path.realpath(root)
-    tag = hashlib.sha256(root.encode()).hexdigest()[:8]
-    return os.path.join(cache, "civ3-difftest", f"{os.path.basename(root)}-{tag}", name)
 
 
 class Build:
@@ -1133,21 +1124,6 @@ REFERENCE_BYTES = int(os.environ.get("DIFFTEST_CACHE_GIB") or 16) << 30
 # Measured work estimated beyond this many minutes needs --long;
 # guesses alone only warn (Build.check_cost).
 LONG_RUN_MINUTES = 20
-
-
-def check_tracing(long_ok: bool):
-    """Called by the CLIs before costly preparation, and by Build.run for
-    callers that use the harness directly."""
-    if long_ok:
-        return
-    if "DIFFTEST_TRACE" in os.environ:
-        raise SystemExit("instruction tracing (DIFFTEST_TRACE) requires --long")
-    try:
-        fill_traces = int(os.environ.get("DIFFTEST_FILL_TRACES") or "0")
-    except ValueError:
-        raise SystemExit("DIFFTEST_FILL_TRACES must be an integer") from None
-    if fill_traces > 0:
-        raise SystemExit("fill tracing (DIFFTEST_FILL_TRACES > 0) requires --long")
 
 
 def reference_root() -> str:
