@@ -43,6 +43,7 @@ Python's arithmetic (`annotation_typing=False` and Cython's safe inference);
 bounded indexing and integer range predicates use native integers. The game and
 the recompiler's generated code are unchanged. The local
 extensions rebuild when their source, compiler, Python or Cython changes.
+Native headers and Cython bindings are included in their build keys too.
 Two compiler processes at most keep that build's memory bounded. Lifted and
 hand-written C++ use at most sixteen compilers; state workers still use all
 the requested CPUs. `DIFFTEST_PYTHON=1` runs the source
@@ -55,6 +56,10 @@ engine state are checked against Python in the unit suite. This is only
 the tester's input generator; the game's random number generators are unchanged.
 Constant numeric rows batch those same choices and pack their bytes in the
 native generator, preserving every rejection draw and the final engine state.
+Placement probes, memory snapshots and the scan of passing fields operate
+over native buffers. Findings retain the scalar check and its diagnostics.
+Spec encoding batches records in at most 128 KiB and forwards larger payloads
+directly, keeping the existing wire bytes and bounded memory.
 `DIFFTEST_PROFILE=1` enables Cython's function profiling in a separate build
 directory for profiling the generators.
 

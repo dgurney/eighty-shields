@@ -68,9 +68,14 @@ import cython
 from array import array
 
 if cython.compiled:
-    from cython.cimports.cpython.bytearray import PyByteArray_AS_STRING
     from cython.cimports.cpython.bytes import PyBytes_AS_STRING
-    from cython.cimports.libc.string import memcpy, memset
+    from cython.cimports.cpython.bytes import PyBytes_FromStringAndSize
+    from cython.cimports.recomp.tests.memory import Memory as NativeMemory
+    from cython.cimports.recomp.tests.fields import FieldRule as NativeFieldRule, FieldRules as NativeFieldRules
+    from cython.cimports.recomp.tests.fields import FieldTable as NativeFieldTable, FieldState as NativeFieldState
+else:
+    NativeMemory = object
+    NativeFieldRule = NativeFieldRules = NativeFieldTable = NativeFieldState = object
 
 from . import harness, real_biq
 
@@ -389,16 +394,21 @@ class Memory:
     pages = cython.declare(dict, visibility="public")
     runs = cython.declare(list, visibility="public")
     starts = cython.declare(list, visibility="public")
-    cached = cython.declare(cython.bint)
-    cached_page = cython.declare(cython.longlong)
-    cached_data = cython.declare(cython.p_uchar)
-    cached_mask = cython.declare(cython.p_uchar)
     __weakref__ = cython.declare(object)
+    core = cython.declare(NativeMemory)
 
     @cython.locals(a=cython.longlong, n=cython.Py_ssize_t, at=cython.Py_ssize_t,
                    p=cython.longlong, off=cython.Py_ssize_t, k=cython.Py_ssize_t,
                    data=bytes, buf=bytearray, mask=bytearray)
     def __init__(self, writes: list[tuple[int, bytes]]):
+        if cython.compiled:
+            for a, data in writes:
+                self.core.write(a, PyBytes_AS_STRING(data), len(data))
+            self.core.seal()
+        else:
+            self._python_init(writes)
+
+    def _python_init(self, writes):
         self.pages: dict[int, tuple[bytearray, bytearray]] = {}
         self.runs: list[tuple[int, int]] = []
         for a, data in writes:
@@ -413,13 +423,8 @@ class Memory:
                 page = self.pages.get(p)
                 if page is None:
                     page = self.pages[p] = (bytearray(0x1000), bytearray(0x1000))
-                if cython.compiled:
-                    buf, mask = page
-                    memcpy(PyByteArray_AS_STRING(buf) + off, PyBytes_AS_STRING(data) + at, k)
-                    memset(PyByteArray_AS_STRING(mask) + off, 1, k)
-                else:
-                    page[0][off:off + k] = data[at:at + k]
-                    page[1][off:off + k] = b"\1" * k
+                page[0][off:off + k] = data[at:at + k]
+                page[1][off:off + k] = b"\1" * k
                 at += k
         # Merged, so that an object's runs are found by bisection.
         merged: list[tuple[int, int]] = []
@@ -436,6 +441,11 @@ class Memory:
     def read(self, a: int, n: int) -> bytes | None:
         """The n bytes at a, or None where the state leaves one to the
         driver's fill."""
+        if cython.compiled:
+            if not n:
+                return b"" if self.core.has_page(a) else None
+            value = cython.declare(bytes, PyBytes_FromStringAndSize(cython.NULL, n))
+            return value if self.core.read(a, PyBytes_AS_STRING(value), n) else None
         p, off = a >> 12, a & 0xFFF
         if off + n <= 0x1000:
             page = self.pages.get(p)
@@ -452,46 +462,64 @@ class Memory:
         return bytes(page[0][off:off + n])
 
     @cython.ccall
+    @cython.locals(a=cython.longlong, n=cython.longlong)
     def written(self, a: int, n: int) -> bool:
         """Whether the state writes any byte of [a, a + n)."""
+        if cython.compiled:
+            return self.core.written(a, n)
         k = bisect.bisect_left(self.starts, a + n) - 1
         return n > 0 and k >= 0 and self.runs[k][1] > a
 
     @cython.ccall
+    @cython.locals(a=cython.longlong, word=cython.ulonglong)
     def u32(self, a: int) -> int | None:
+        if cython.compiled:
+            word = self.core.word(a, 4)
+            return None if not word else word & 0xFFFFFFFF
         b = self.read(a, 4)
         return None if b is None else struct.unpack("<I", b)[0]
 
     @cython.ccall
     @cython.returns(cython.ulonglong)
-    @cython.locals(a=cython.longlong, size=cython.int, off=cython.int, i=cython.int,
-                   value=cython.uint, data=bytearray, mask=bytearray,
-                   dp=cython.p_uchar, mp=cython.p_uchar)
+    @cython.locals(a=cython.longlong, size=cython.int)
     def word32(self, a: int, size: int) -> int:
         """Up to four input bytes, with bit 32 saying every byte is set."""
         if cython.compiled:
-            off = a & 0xFFF
-            if off + size <= 0x1000:
-                if not self.cached or self.cached_page != a >> 12:
-                    page = self.pages.get(a >> 12)
-                    if page is None:
-                        return 0
-                    data, mask = page
-                    # Input pages never resize after construction. The
-                    # dictionary owns both buffers for this snapshot's life.
-                    self.cached_page = a >> 12
-                    self.cached_data = cython.cast(cython.p_uchar, PyByteArray_AS_STRING(data))
-                    self.cached_mask = cython.cast(cython.p_uchar, PyByteArray_AS_STRING(mask))
-                    self.cached = True
-                dp, mp = self.cached_data, self.cached_mask
-                value = 0
-                for i in range(size):
-                    if not mp[off + i]:
-                        return 0
-                    value |= cython.cast(cython.uint, dp[off + i]) << (8 * i)
-                return (cython.cast(cython.ulonglong, 1) << 32) | value
+            return self.core.word(a, size)
         b = self.read(a, size)
         return 0 if b is None else (1 << 32) | int.from_bytes(b, "little")
+
+    @cython.ccall
+    @cython.returns(cython.Py_ssize_t)
+    @cython.locals(a=cython.longlong)
+    def first_run(self, a):
+        if cython.compiled:
+            return self.core.first_run(a)
+        return max(0, bisect.bisect_right(self.starts, a) - 1)
+
+    @cython.ccall
+    @cython.returns(cython.Py_ssize_t)
+    @cython.locals(a=cython.longlong)
+    def stop_run(self, a):
+        if cython.compiled:
+            return self.core.stop_run(a)
+        return bisect.bisect_left(self.starts, a)
+
+    @cython.ccall
+    @cython.returns(cython.longlong)
+    @cython.locals(k=cython.Py_ssize_t)
+    def run_lo(self, k):
+        if cython.compiled:
+            return self.core.run_lo(k)
+        return self.runs[k][0]
+
+    @cython.ccall
+    @cython.returns(cython.longlong)
+    @cython.locals(k=cython.Py_ssize_t)
+    def run_hi(self, k):
+        if cython.compiled:
+            return self.core.run_hi(k)
+        return self.runs[k][1]
 
 
 _TESTER = tuple((lo, lo + n) for lo, n in harness.REGIONS + [(harness.BIG, harness.BIG_SIZE),
@@ -534,6 +562,7 @@ class FieldCheck:
 
     supported = cython.declare(cython.bint)
     seen_token = cython.declare(object)
+    native_slot = cython.declare(cython.Py_ssize_t)
     pointer = cython.declare(cython.bint)
     signed = cython.declare(cython.bint)
     known = cython.declare(cython.bint)
@@ -554,6 +583,7 @@ class FieldCheck:
     mask = cython.declare(cython.uint)
 
     def __init__(self, size, kind, field, limit, scenarios):
+        self.native_slot = -1
         self.supported = kind in ("i", "u", "p") and size in (1, 2, 4)
         if not self.supported:
             return
@@ -609,6 +639,48 @@ class FieldEntry:
         self.label, self.field, self.fast = label, field, fast
 
 
+@cython.cclass
+class FieldRules:
+    core = cython.declare(NativeFieldRules)
+
+    def __init__(self):
+        if cython.compiled:
+            for lo, hi in _TESTER:
+                self.core.region(lo, hi)
+
+    @cython.locals(fast=FieldCheck, rule=NativeFieldRule)
+    def add(self, fast):
+        if cython.compiled:
+            rule.flags = fast.supported | fast.pointer << 1 | fast.signed << 2 | fast.known << 3 | \
+                fast.addresses << 4 | fast.zero << 5 | fast.all_null << 6 | fast.even << 7 | \
+                fast.limited << 8 | fast.masked << 9 | fast.scenario << 10
+            rule.size, rule.mask = fast.size, fast.mask
+            rule.lo, rule.hi = fast.lo, fast.hi
+            rule.limit_lo, rule.limit_hi = fast.limit_lo, fast.limit_hi
+            rule.scenario_lo, rule.scenario_hi = fast.scenario_lo, fast.scenario_hi
+            return self.core.add(rule)
+
+
+@cython.cclass
+class FieldTable:
+    core = cython.declare(NativeFieldTable)
+    entries = cython.declare(list)
+
+    @cython.locals(rules=FieldRules, entry=FieldEntry)
+    def __init__(self, rules, entries):
+        self.entries = entries
+        if cython.compiled:
+            for entry in entries:
+                if entry.fast.native_slot < 0:
+                    entry.fast.native_slot = rules.add(entry.fast)
+                self.core.add(entry.offset, entry.fast.native_slot)
+
+
+@cython.cclass
+class FieldState:
+    core = cython.declare(NativeFieldState)
+
+
 class Record:
     """The record (ranges.json), with each base's fields laid out
     for the check as FieldEntry objects by offset, the fields
@@ -620,6 +692,9 @@ class Record:
         self.bases = data["bases"]
         self.functions = data["functions"]
         self._flat: dict[str, tuple[list[int], list[FieldEntry]]] = {}
+        self._native_flat = {}
+        if cython.compiled:
+            self._native_rules = FieldRules()
         self._elements: dict[str, tuple[tuple[int, ...], int, int]] = {}
         self.children: dict[str, list[str]] = {}
         for key, b in self.bases.items():
@@ -662,6 +737,11 @@ class Record:
             self._flat[key] = ([x.offset for x in out], out)
         return self._flat[key]
 
+    def native_flat(self, key):
+        if key not in self._native_flat:
+            self._native_flat[key] = FieldTable(self._native_rules, self.flat(key)[1])
+        return self._native_flat[key]
+
 
 _record: list[Record | None] = []
 # A debugging aid: where check() found each field outside the record, by its
@@ -687,6 +767,8 @@ def preload():
     if rec is not None:
         for key in rec.bases:
             rec.flat(key)
+            if cython.compiled:
+                rec.native_flat(key)
             if rec.bases[key]["kind"] == "e":
                 rec.elements(key)
         scenario_limits(rec)
@@ -988,7 +1070,7 @@ def placement_ends(spans):
 
 
 def check(st, rec: Record | None, name: str, inputs: list[str | None], args: list, vals: list,
-          start: int, edge: bool, used: list[tuple[int, int]] = ()) -> list[tuple[str, str, bool]]:
+          start: int, edge: bool, used: list[tuple[int, int]] = (), native_fields: bool = True) -> list[tuple[str, str, bool]]:
     """The state's values outside the record `rec` of the function `name`'s
     inputs (`inputs`: each of `args`' record name, or None for one the
     record has not) and of the game's objects, as (input, why, edge), edge
@@ -1008,7 +1090,12 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
     mem = cython.declare(Memory, Memory(st.writes[start:]))
     fs = rec.functions.get(name)
     checked: set[tuple[str, int]] = set()
-    token = object()
+    native = cython.declare(cython.bint, cython.compiled and native_fields)
+    token = None if native else object()
+    native_rules = cython.declare(FieldRules)
+    native_state = cython.declare(FieldState)
+    if native:
+        native_rules, native_state = rec._native_rules, FieldState()
     end = placement_ends(used)
     typed_spans = {(lo, hi, at) for (_, at), spans in st.typed_parts.items() for lo, hi in spans}
     parts = sorted(p for p in st.parts if p not in typed_spans)
@@ -1024,6 +1111,7 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
             return
         checked.add((base, at))
         entry = cython.declare(FieldEntry)
+        native_table = cython.declare(FieldTable)
         base_at = cython.declare(cython.longlong, at)
         off = cython.declare(cython.longlong)
         n = cython.declare(cython.int)
@@ -1046,12 +1134,37 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
         size = cython.declare(cython.longlong, full if own else min(full, end(lo_at) - base_at))
         if not mem.written(lo_at, base_at + size - lo_at):
             return
-        first = max(0, bisect.bisect_right(mem.starts, lo_at) - 1)
-        stop = bisect.bisect_left(mem.starts, base_at + size)
-        for lo, hi in mem.runs[first:stop]:
+        if native:
+            native_table = rec.native_flat(base)
+            k = native_table.core.first(lo_at - base_at)
+            while k < native_table.core.size():
+                k = native_state.core.next(native_table.core, native_rules.core, mem.core,
+                                           base_at, base_at + size, k, not label)
+                if k == native_table.core.size():
+                    break
+                entry = native_table.entries[k]
+                k += 1
+                off, n, flabel = entry.offset, entry.size, entry.label
+                if label + flabel in out:
+                    continue
+                if own and not any(p[0] <= base_at + off and base_at + off + n <= p[1] for p in own):
+                    continue
+                found = _field_finding(mem, base_at + off, n, entry.kind, entry.field, lims.get(flabel), scens.get(flabel))
+                if found and not _marked(st, base_at + off, n):
+                    out[label + flabel] = found[0]
+                    if not label:
+                        native_state.core.mark(entry.fast.native_slot)
+                    if WHERE is not None:
+                        WHERE[label + flabel] = base_at + off
+            return
+        first = cython.declare(cython.Py_ssize_t, mem.first_run(lo_at))
+        stop = cython.declare(cython.Py_ssize_t, mem.stop_run(base_at + size))
+        run = cython.declare(cython.Py_ssize_t)
+        for run in range(first, stop):
+            lo, hi = mem.run_lo(run), mem.run_hi(run)
             if hi <= lo_at:
                 continue
-            k = bisect.bisect_left(offs, max(lo, lo_at) - at)
+            k = bisect.bisect_left(offs, max(lo, lo_at) - base_at)
             stop_at = min(hi, base_at + size)
             while k < len(fields):
                 entry = fields[k]

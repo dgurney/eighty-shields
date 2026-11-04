@@ -26,9 +26,11 @@ import struct
 import cython
 
 if cython.compiled:
-    from cython.cimports.cpython.bytearray import PyByteArray_AS_STRING
     from cython.cimports.cpython.bytes import PyBytes_AS_STRING
-    from cython.cimports.libc.string import memcpy, memset
+    from cython.cimports.cpython.bytes import PyBytes_FromStringAndSize
+    from cython.cimports.recomp.tests.memory import Memory as NativeMemory
+else:
+    NativeMemory = object
 
 from .harness import (ABS, ABS_SIZE, BIG, BIG_SIZE, CODE_BASE, DATA, DATA_SIZE, DEEP_STACK, DEEP_STACK_SIZE, OUT,
                       OUT_SIZE, STACK, STACK_SIZE)
@@ -105,6 +107,7 @@ class Memory:
     starts = cython.declare(list, visibility="public")
     ends = cython.declare(list, visibility="public")
     nwrites = cython.declare(cython.Py_ssize_t)
+    core = cython.declare(NativeMemory)
 
     def __init__(self, writes: list[tuple[int, bytes]], placed=()):
         self.pages: dict[int, tuple[bytearray, bytearray]] = {}
@@ -119,6 +122,11 @@ class Memory:
                    data=bytes, buf=bytearray, mask=bytearray)
     def update(self, writes: list[tuple[int, bytes]]):
         """Apply the writes appended since the previous settling step."""
+        if cython.compiled:
+            for a, data in writes[self.nwrites:]:
+                self.core.write(a, PyBytes_AS_STRING(data), len(data))
+            self.nwrites = len(writes)
+            return
         for a, data in writes[self.nwrites:]:
             k, n = 0, len(data)
             while k < n:
@@ -126,12 +134,8 @@ class Memory:
                 page, off = at & ~(PAGE - 1), at & (PAGE - 1)
                 m = min(n - k, PAGE - off)
                 buf, mask = self.pages.get(page) or self.pages.setdefault(page, (bytearray(PAGE), bytearray(PAGE)))
-                if cython.compiled:
-                    memcpy(PyByteArray_AS_STRING(buf) + off, PyBytes_AS_STRING(data) + k, m)
-                    memset(PyByteArray_AS_STRING(mask) + off, 1, m)
-                else:
-                    buf[off:off + m] = data[k:k + m]
-                    mask[off:off + m] = b"\1" * m
+                buf[off:off + m] = data[k:k + m]
+                mask[off:off + m] = b"\1" * m
                 k += m
         self.nwrites = len(writes)
 
@@ -143,6 +147,9 @@ class Memory:
         to the fill."""
         if not n:
             return b""
+        if cython.compiled:
+            value = cython.declare(bytes, PyBytes_FromStringAndSize(cython.NULL, n))
+            return value if self.core.read(a, PyBytes_AS_STRING(value), n) else None
         page, off = a & ~(PAGE - 1), a & (PAGE - 1)
         if off + n <= PAGE:
             p = self.pages.get(page)
@@ -162,32 +169,57 @@ class Memory:
 
     @cython.ccall
     def read32(self, a: int) -> int | None:
+        if cython.compiled:
+            return self._number(a, 4, False)
         b = self.read(a, 4)
         return None if b is None else struct.unpack("<I", b)[0]
 
     @cython.ccall
     def s32(self, a: int) -> int | None:
+        if cython.compiled:
+            return self._number(a, 4, True)
         b = self.read(a, 4)
         return None if b is None else struct.unpack("<i", b)[0]
 
     @cython.ccall
     def s16(self, a: int) -> int | None:
+        if cython.compiled:
+            return self._number(a, 2, True)
         b = self.read(a, 2)
         return None if b is None else struct.unpack("<h", b)[0]
 
     @cython.ccall
     def u16(self, a: int) -> int | None:
+        if cython.compiled:
+            return self._number(a, 2, False)
         b = self.read(a, 2)
         return None if b is None else struct.unpack("<H", b)[0]
 
     @cython.ccall
     def u8(self, a: int) -> int | None:
+        if cython.compiled:
+            return self._number(a, 1, False)
         b = self.read(a, 1)
         return None if b is None else b[0]
 
     def written(self, a: int) -> bool:
+        if cython.compiled:
+            return self.core.byte_written(a)
         p = self.pages.get(a & ~(PAGE - 1))
         return p is not None and p[1][a & (PAGE - 1)] == 1
+
+    @cython.cfunc
+    @cython.locals(a=cython.longlong, n=cython.int, is_signed=cython.bint, word=cython.ulonglong,
+                   value=cython.longlong)
+    def _number(self, a, n, is_signed):
+        if cython.compiled:
+            word = self.core.word(a, n)
+            if not word:
+                return None
+            value = word & 0xFFFFFFFF
+            if is_signed and value & (cython.cast(cython.longlong, 1) << (8 * n - 1)):
+                value -= cython.cast(cython.longlong, 1) << (8 * n)
+            return value
 
     def placed(self, a: int, n: int = 1) -> bool:
         """Whether the `n` bytes at `a` hold some of an object the state

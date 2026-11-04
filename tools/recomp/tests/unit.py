@@ -2295,6 +2295,61 @@ class RunCosts(unittest.TestCase):
 class RealValues(unittest.TestCase):
     """The record of real games' values and the check against it (ranges.py)."""
 
+    def test_native_snapshots_keep_known_bytes(self):
+        import random
+        from . import ranges, invariants
+        rng = random.Random(7)
+        writes, expected = [], {}
+        inv = invariants.Memory(writes)
+        for k in range(80):
+            at = rng.choice((0x3D, 0x3F, 0x7F, 0xFFD, 0xFFF, 0x1001))
+            data = rng.randbytes(rng.randrange(1, 12))
+            writes.append((at, data))
+            expected.update((at + j, v) for j, v in enumerate(data))
+            inv.update(writes)
+            mem = ranges.Memory(writes)
+            for a in range(at - 1, at + len(data) + 1):
+                for n in (1, 2, 4, 8):
+                    want = bytes(expected[a + j] for j in range(n)) if all(a + j in expected for j in range(n)) else None
+                    self.assertEqual(inv.read(a, n), want)
+                    self.assertEqual(mem.read(a, n), want)
+                b = inv.read(a, 4)
+                self.assertEqual(inv.read32(a), None if b is None else struct.unpack("<I", b)[0])
+                self.assertEqual(inv.s32(a), None if b is None else struct.unpack("<i", b)[0])
+                self.assertEqual(mem.u32(a), inv.read32(a))
+                for n in (1, 2, 4):
+                    b = inv.read(a, n)
+                    self.assertEqual(mem.word32(a, n), 0 if b is None else (1 << 32) | int.from_bytes(b, "little"))
+        self.assertEqual(invariants.Memory([]).read(0, 0), b"")
+        self.assertIsNone(ranges.Memory([]).read(0, 0))
+
+    def test_native_field_scan_matches_scalar_loop(self):
+        import random
+        from . import harness, ranges
+        rng = random.Random(11)
+        fields = {}
+        for name, off, size, kind, count in (("byte", 0, 1, "i", 8), ("word", 8, 2, "u", 8),
+                                            ("int", 24, 4, "i", 8), ("ptr", 56, 4, "p", 8),
+                                            ("float", 88, 4, "f", 8), ("wide", 120, 8, "i", 4)):
+            fields[name] = {"offset": off, "size": size, "type": kind, "dims": [[size, count]],
+                            "n": 5, "lo": -10, "hi": 30, "nulls": 1, "addresses": 1}
+        rec = ranges.Record({"bases": {"root": {"kind": "r", "addr": 0x500000, "size": 160,
+                                                "fields": fields}}, "functions": {}})
+        base = harness.game_place(0x500000)
+        for k in range(100):
+            st = harness.State(0, [0] * 8, 0)
+            for _ in range(20):
+                off, n = rng.randrange(160), rng.randrange(1, 12)
+                st.write(base + off, rng.randbytes(n))
+            if k % 3:
+                st.typed_parts[("root", base)] = [(base + 4, base + 40), (base + 60, base + 148)]
+            if k % 2:
+                ranges.reached(st, base, "a marked byte", 12)
+            used = [(base, base + rng.randrange(80, 161))]
+            actual = ranges.check(st, rec, "f", [], [], [], 0, False, used)
+            expected = ranges.check(st, rec, "f", [], [], [], 0, False, used, native_fields=False)
+            self.assertEqual(actual, expected, k)
+
     def test_walk_releases_memory_without_collection(self):
         import gc
         import weakref

@@ -44,7 +44,7 @@ def prepare(build_dir: str, jobs: int):
     salt = repr((sys.version, Cython.__version__, cc, flags, directives)).encode() + version
 
     def compile_module(name):
-        cpp = name in ("rng", "state")
+        cpp = name in ("rng", "state", "ranges", "invariants")
         source = here / (name + (".pyx" if name == "rng" else ".py"))
         text = source.read_text()
         # Several modules locate metadata and the game from their source
@@ -57,7 +57,9 @@ def prepare(build_dir: str, jobs: int):
             compiler = shlex.split(os.environ.get("CXX", "g++"))
             options = flags + ["-std=c++20", "-I", str(here)]
             cython_options = directives + ["--cplus"]
-            headers = ("rng.h",) if name == "rng" else ("wire.h", "wire.pxd")
+            headers = ("rng.h",) if name == "rng" else ("wire.h", "wire.pxd") if name == "state" else \
+                ("memory.h", "memory.pxd", "fields.h", "fields.pxd") if name == "ranges" else \
+                ("memory.h", "memory.pxd")
             extra = repr((compiler, options, cython_options)).encode() + \
                 subprocess.check_output(compiler + ["--version"]) + b"".join((here / h).read_bytes() for h in headers)
         key = hashlib.sha256(salt + extra + text.encode()).hexdigest()
