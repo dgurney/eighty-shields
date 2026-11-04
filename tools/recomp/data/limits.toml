@@ -1381,3 +1381,63 @@ why = "the campaign's civilization, a RACE index of a civilization (not the barb
 ["kind:espionage-choice"]
 values = [0]
 why = "a mission's choice, or none (0), which espionage_start (0x00528ca0) passes on to the mission's start: ten of its eleven call sites pass 0 (the record's calls of it pass none 9 times of 18); none makes the mission ask a popup (docs/re/espionage.md, starting a mission)"
+
+["g:game+0x64"]
+mask = 0xfffffffe
+why = "game.h's human_players: a bit per player played by a person, any but the barbarians (player 0), as game|human_players"
+
+["g:game+0x48"]
+lo = -1
+hi = 8
+why = "game.h's end_kind: -1 before the game's end, else one of Game::EndKind's 0 (domination) to 8 (victory points)"
+
+["g:game+0x4c"]
+lo = 1
+hi = 31
+why = "game.h's winner, the player who won: a civilization's slot, 1 to 31 of a game's 32 (the barbarians win nothing)"
+
+["g:game+0x144"]
+lo = 1
+hi = 31
+why = "the game's last player's index, which the new game's start sets: the players are up to 31 civilizations after the barbarians (civ3/game/new_game.cpp, players_max), as game|unknown_144"
+
+["g:game_setup_unknown_1b94"]
+values = [0, 1, 3]
+why = "the GAME record's campaign (docs/re/bic.md, unknown_1b94): 0 for none, 1 in Conquests!, 1 and 3 in Mesopotamia and Fall of Rome"
+
+["scenario|game_setup.unknown_1b94"]
+values = [0, 1, 3]
+why = "the GAME record's campaign (docs/re/bic.md, unknown_1b94): 0 for none, 1 in Conquests!, 1 and 3 in Mesopotamia and Fall of Rome"
+
+["g:game_setup_debug_mode"]
+values = [0, 1]
+why = "the GAME record's debug_mode (docs/re/bic.md, 0x24), a flag the scenario's file holds and the game reads both ways: set, a new game starts the main screen's debug mode (civ3/game/turn_loop.cpp) and the end clears it (civ3/game/victory.cpp); the install's files have it 0"
+
+["scenario|game_setup.debug_mode"]
+values = [0, 1]
+why = "the GAME record's debug_mode (docs/re/bic.md, 0x24), a flag the scenario's file holds and the game reads both ways: set, a new game starts the main screen's debug mode (civ3/game/turn_loop.cpp) and the end clears it (civ3/game/victory.cpp); the install's files have it 0"
+
+["g:menu_border"]
+values = [1, 2]
+why = "the menus' border: the image's 2, which the start-up's setup (0x0054cc30) sets anew at 0x0054d214; the recorded games' is 1"
+
+["g:shake_x_back"]
+values = [0, 1]
+why = "the screen shake's flag of its x, which each shake (0x004f0660) toggles between 0 and 1 (0x004f0764)"
+
+["g:shake_y_back"]
+values = [0, 1]
+why = "the screen shake's flag of its y, which each shake (0x004f0660) toggles between 0 and 1 (0x004f076a)"
+
+["g:console_open"]
+values = [0, 1]
+why = "the console's flag, which game_start sets to 1 and 0 (0x0054fa6d, 0x0054faad, 0x005504b3, 0x005504bf)"
+
+["g:key_swallowed"]
+values = [0, 1]
+why = "a key's flag that 0x0062baa4 sets to 1 and the main screen's keys and turn clear (0x004e0797, 0x004eb1ec, 0x004e27e9)"
+
+["g:main_screen+0x4ecc"]
+lo = 0
+hi = 22
+why = "the main screen's mode: 0 for none, else one of the actions at a tile, 1 to 22 (docs/re/interface.md, main_screen_perform_action)"

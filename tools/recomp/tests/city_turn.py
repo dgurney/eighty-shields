@@ -311,9 +311,6 @@ END_LABELS = 0x960
 # vote's "votes for".
 TURN_LABELS = 0x5A0
 MAIN_SCREEN_PLAYER = 0x4DBC
-# The main screen's turn timer and the end of the flag after it that
-# retirement clears (civ3/game/victory.cpp).
-MAIN_SCREEN_TURN_TIMER, MAIN_SCREEN_RETIRE_END = 0x2E164, 0x2E19C
 PLAYER_SCORE, PLAYER_SCORE_PARTS = 0x4C, 0x11B8
 PLAYER_TILES_DISCOVERED, PLAYER_GOVERNMENT_TIMER = 0xA8, 0x34
 # A city's culture a turn and its culture by player (city.h).
@@ -2680,23 +2677,26 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
     if base == "phase-player":
         return phase_world(rng, lay, st, places, guests, ctx, edge)
     if base == "phase-main-screen":
-        # The main screen, of which only its player (+0x4dbc) is read: the
-        # world's player or the screen player.
+        # The main screen, the game's (its global, as the game passes it),
+        # of which only its player (+0x4dbc) is read: the world's player or
+        # another civilization's on the screen.
         phase_world(rng, lay, st, places, guests, ctx, edge)
-        who = ctx["phase-id"] if rng.random() < 0.7 else rng.choice((0, 1, 2, 3, 7))
-        return place(lay, st, struct.pack("<i", who)) - MAIN_SCREEN_PLAYER
+        who = ctx["phase-id"] if rng.random() < 0.7 else rng.choice((1, 2, 3, 7))
+        w32(st, places["main_screen"] + MAIN_SCREEN_PLAYER, who)
+        return places["main_screen"]
     if base == "phase-retire-screen":
         # The players' scores, which retirement's winner compares, are
         # numbers, as averages of integers always are; ties among them.
         phase_world(rng, lay, st, places, guests, ctx, edge)
         for k in range(32):
-            score = struct.pack("<f", rng.choice((0.0, 0.0, 1.0, 12.5, 12.5, 250.75, 1e6)))
+            score = struct.pack("<f", rng.choice((0.0, 0.0, 1.0, 12.5, 12.5, 250.75, 5000.5)))
             st.write(places["players"] + cq.PLAYER_SIZE * k + PLAYER_SCORE, score)
             st.write(places["players_score"] + cq.PLAYER_SIZE * k, score)
         # The popup on its frame as popup_construct, whose stub builds
         # nothing, leaves its list's table of virtual bases.
         w32(st, ESP0 - ESP_SHIFT - RETIRE_POPUP + POPUP_LIST_VBPTR, place(lay, st, struct.pack("<ii", 0, NAME_LIST_VBASE)))
-        return lay.place(MAIN_SCREEN_RETIRE_END - MAIN_SCREEN_TURN_TIMER, 0) - MAIN_SCREEN_TURN_TIMER
+        # The main screen, the game's (its global, as the game passes it).
+        return places["main_screen"]
     if base == "phase-id":
         screen = ctx["function"] in ("game_check_victory", "world_resource_upkeep", "game_people_turns")
         if screen:

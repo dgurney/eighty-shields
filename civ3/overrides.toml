@@ -4511,7 +4511,7 @@ recompiled = true
 address = 0x004e05f0
 args = ["ecx=main-screen-keys", "key-char", "key-code"]
 states = 4096
-globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,0xc,0xf", screen_player = "only-of:1,2", "game+0x15c" = "one-of:0,1", "game+0x339" = "one-of:0,1", quit_game = "one-of:0,0,0,0,0,0,0,1", console_open = "one-of:0,0,0,0,0,0,0,1", key_swallowed = "one-of:0,0,0,0,0,0,0,1", keys_off = "one-of:0,0,0,0,0,0,0,1", "map_drag+8" = "only-of:0", zoom_city = "one-of:0xffffffff,0,1", map_zoomed = "one-of:0,1", game_setup_unknown_1a72 = "one-of:0,0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_zero = "image", str_one = "image" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,0xc,0xf", screen_player = "only-of:1,2", "game+0x15c" = "one-of:0,1", "game+0x339" = "one-of:0,1", quit_game = "one-of:0,0,0,0,0,0,0,1", console_open = "one-of:0,0,0,0,0,0,0,1", key_swallowed = "one-of:0,0,0,0,0,0,0,1", keys_off = "only-of:0", "map_drag+8" = "only-of:0", zoom_city = "one-of:0xffffffff,0,1", map_zoomed = "one-of:0,1", game_setup_unknown_1a72 = "one-of:0,0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_zero = "image", str_one = "image" }
 level = "native"
 
 [tutorial_key_check]
@@ -6277,7 +6277,7 @@ level = "native"
 [game_end]
 address = 0x004f0e60
 args = ["only-of:0,1,2,3,4,5,6,7,8", "phase-other"]
-globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "game+0x24" = "only-of:0,0x26000,0x2000,1", "game+0x28" = "only-of:0,4,8,0xc,0xfffffff3", "game+0x48" = "only-of:0,1,5,6,8,0xffffffff", "game+0x4c" = "only-of:0,1,2,3,7", "game+0x64" = "only-of:0xffffffff,0,2,0xfe", "game+0x339" = "only-of:0,0,1", game_setup_debug_mode = "only-of:0,0,0,1", game_setup_unknown_1a72 = "only-of:0,1", game_setup_unknown_1b94 = "only-of:0,0,1,3", game_end_running = "only-of:0,0,1", "history+0x20" = "only-of:2,6,0x22,0xfe,0x80000002,0xfffffffe", "new_game+4" = "only-of:0,1,8,9", map_music = "object:thiscall0@0x20", save_minor = "only-of:4,5,6", scenario_file = "hof-scenario-file", text_labels = "end-labels" }
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "game+0x24" = "only-of:0,0x26000,0x2000,1", "game+0x28" = "only-of:0,4,8,0xc", "game+0x48" = "only-of:0,1,5,6,8,0xffffffff", "game+0x4c" = "only-of:1,2,3,7", "game+0x64" = "only-of:0xfffffffe,0,2,0xfe", "game+0x339" = "only-of:0,0,1", game_setup_debug_mode = "only-of:0,0,0,1", game_setup_unknown_1a72 = "only-of:0,1", game_setup_unknown_1b94 = "only-of:0,0,1,3", game_end_running = "only-of:0,0,1", "history+0x20" = "only-of:2,6,0x22,0xfe,0x80000002,0xfffffffe", "new_game+4" = "only-of:0,1,8,9", map_music = "object:thiscall0@0x20", save_minor = "only-of:4,5,6", scenario_file = "hof-scenario-file", text_labels = "end-labels" }
 returns = "none"
 precision = [24, 53, 64]
 level = "native"
@@ -6285,7 +6285,7 @@ level = "native"
 [main_screen_retire]
 address = 0x004e0130
 args = ["ecx=phase-retire-screen"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x48" = "one-of:0xffffffff,0xffffffff,5", "game+0x64" = "one-of:0xffffffff,0,2,0xfe", "game+0x144" = "one-of:31,7,3,1,0,0xffffffff", "game+0x339" = "one-of:0,1,1", map_music = "object:thiscall0@0x20" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x48" = "one-of:0xffffffff,0xffffffff,5", "game+0x64" = "one-of:0xfffffffe,0,2,0xfe", "game+0x144" = "one-of:31,7,3,1", "game+0x339" = "one-of:0,1,1", map_music = "object:thiscall0@0x20" }
 returns = "none"
 level = "native"
 
@@ -13391,7 +13391,7 @@ level = "native"
 [context_menu_open]
 address = 0x0061a480
 args = ["ecx=context-menu", "span:50,577", "span:186,538", "only-of:0"]
-globals = { jgl = "object:jgl_width@0xa8,jgl_height@0xac", font_14 = "ui-font", menu_margin = "one-of:0,1,4", menu_border = "one-of:0,2,3", "ui_defaults+0x68" = "one-of:0,0,1" }
+globals = { jgl = "object:jgl_width@0xa8,jgl_height@0xac", font_14 = "ui-font", menu_margin = "only-of:10", menu_border = "only-of:1,2", "ui_defaults+0x68" = "only-of:0" }
 level = "native"
 
 [context_menu_find]
@@ -13956,7 +13956,7 @@ address = 0x004eec40
 args = ["ecx=animator"]
 # StretchBlt's SRCCOPY, 0xcc0020, which is no address.
 constants = [0x00cc0020]
-globals = { map = "map-world", map_zoomed = "map-view", turn_waiting = "one-of:0,1", "main_screen+0x4e98" = "one-of:0,1,2", "main_screen+0x4e9c" = "one-of:0,1,2", "main_screen+0x4ecc" = "one-of:0,1,0x12,0x7f00", "main_screen+0x4e80" = "one-of:0,1", focus_window = "object:surface_dc@0x28,surface_color_key@0xc0", screen_player = "one-of:1,2", animator_frames = "one-of:0,3,7", "main_screen+0x278" = "object:surface_dc@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200" }
+globals = { map = "map-world", map_zoomed = "map-view", turn_waiting = "one-of:0,1", "main_screen+0x4e98" = "one-of:0,1,2", "main_screen+0x4e9c" = "one-of:0,1,2", "main_screen+0x4ecc" = "one-of:0,1,0x12,0x16", "main_screen+0x4e80" = "one-of:0,1", focus_window = "object:surface_dc@0x28,surface_color_key@0xc0", screen_player = "one-of:1,2", animator_frames = "one-of:0,3,7", "main_screen+0x278" = "object:surface_dc@0x28", shake_x_back = "one-of:0,1", shake_y_back = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200" }
 returns = "none"
 level = "native"
 
