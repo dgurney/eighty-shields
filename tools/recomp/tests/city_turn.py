@@ -636,7 +636,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     popup_at = lay.place(POPUP_SHOWN if shown else POPUP_SIZE, 0)
     if ctx.get("function") == "city_compute_corrupted_yield":
         ctx["cities-needed"] = True
-    city = cq.make_world(rng, lay, st, places, guests, ctx, None, False, turn=True)
+    city = cq.make_world(rng, lay, st, places, guests, ctx, None, False)
     q = ctx["city-query"]
     n, goods = q["n"], q["goods"]
     # Every player's treasury, which a sale adds to, and whether it is

@@ -659,6 +659,9 @@ WIDE_KINDS |= {"turn-labels", "end-labels"}
 # Phase worlds, metropolises and the multi-civilization production world
 # need room for their citizens, players and scenario records together.
 WIDE_KINDS |= {k for k in city_turn.FIRST if k.startswith("phase-")} | {"metropolis-city", "turn-city-unit"}
+# A city's world, whose BLDG records are as many as a scenario's (20 and
+# more, city_queries.CITY_WORLDS), beside the cities' arrays of them.
+WIDE_KINDS |= set(city_queries.KINDS) | set(city_turn.KINDS)
 # The bombards' worlds, with the text labels' table of a bombard's messages.
 WIDE_KINDS |= set(bombard.FIRST)
 # The text labels' table (ui.py), of 0x3000 bytes, which a world beside it

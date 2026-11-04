@@ -112,8 +112,12 @@ CITIES = 6
 # the city or another), its table of improvements without building them
 # (none, empty, or with keys) and its government's requirements.
 CAPITALS = ("none", "city", "other")
-CITY_WORLDS = [(4, "other", "keys"), (0, "city", "keys"), (1, "none", "none"), (6, "city", "empty"),
-               (8, "other", "keys"), (3, "none", "keys")]
+# A city's buildings are as many as the scenario's BLDG records, which every
+# scenario file of the install has 20 to 83 of (real_biq.counts): the world
+# has the fewest of them, as the cities' arrays and the tables have room for.
+CITY_WORLDS = [(20, "other", "keys"), (25, "city", "keys"), (20, "none", "none"), (27, "city", "empty"),
+               (20, "other", "keys"), (25, "none", "keys")]
+BUILDING_COUNTS = (20, 20, 25, 27)
 BUILDING_EDGES, RESOURCE_EDGES, TYPE_EDGES, NEIGHBOR_EDGES, PLAYER_EDGES, BIT_EDGES = 2, 5, 2, 7, 6, 8
 KINDS = {"city-world": len(CITY_WORLDS), "city-world-units": len(CITY_WORLDS), "city-building": BUILDING_EDGES,
          "city-building-or-none": BUILDING_EDGES + 1,
@@ -162,7 +166,9 @@ def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool, t
     data = harness.Sparse(BUILDING_SIZE * max(n, 1))
     for i in range(n):
         at = BUILDING_SIZE * i
-        values = {"doubles_happiness_of": rng.randrange(-1, max(n, 1)),
+        # The improvement it doubles the happiness of, mostly none, as the
+        # install's scenarios name only their first 20.
+        values = {"doubles_happiness_of": M32 if rng.random() < 0.5 else rng.randrange(min(n, 20)),
                   "required_building": M32 if rng.random() < 0.6 else rng.randrange(n),
                   "bombard_defence": rng.choice((0, 0, 0, 1, 2, 8)), "defence_bonus": rng.choice((0, 25, 50, 100)),
                   "maintenance": rng.randrange(5), "required_building_count": rng.choice((1, 1, 2, 5)),
@@ -276,9 +282,10 @@ def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int, n: int
     for k in range(12):
         data.pack_into("<i", CITY_YIELDS + 4 * k, rng.randrange(-2, 40) if rng.random() < 0.95 else
                          rng.choice((0, 200, 1000)))
+    # A few of them built, as many as a young city has.
     bits = bytearray(rng.randbytes(32)) if rng.random() < 0.1 else bytearray(32)
     for b in range(n):
-        if rng.random() < 0.5:
+        if rng.random() < 0.15:
             bits[b >> 3] |= 1 << (b & 7)
     data[CITY_IMPROVEMENTS:CITY_IMPROVEMENTS + 32] = bits
     # And its copy, which the game sets with it (city.h's improvements_too).
@@ -295,7 +302,7 @@ def set_player(st, places: dict[str, int], k: int, field: str, v: int):
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None,
-               units: bool, turn: bool = False) -> int:
+               units: bool) -> int:
     """A city's world (the module's doc), and the city."""
     m = ctx.get("world-map")
     if m is None:
@@ -305,12 +312,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if edge is not None:
         n, capital, table = CITY_WORLDS[edge]
     else:
-        n = rng.randrange(1, 10) if rng.random() < 0.9 else rng.choice((0, 1))
+        n = rng.choice(BUILDING_COUNTS)
         capital, table = rng.choice(CAPITALS), rng.choice(("none", "empty", "keys", "keys", "keys"))
-    # A world of no buildings has none to ask about, nor to build: the game's
-    # callers loop over the scenario's count, and a city's turn has an order.
-    if n == 0 and (turn or {"city-building", "city-building-or-none", "turn-order-id"} & ctx.get("unit-kinds", set())):
-        n = 1
     # A world whose kinds need a city the list has (a spy's target's
     # capital): its own city and the next in their slots, the list whole.
     needed = ctx.get("cities-needed", False)
