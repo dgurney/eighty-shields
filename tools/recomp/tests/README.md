@@ -39,7 +39,7 @@ recompiler is always tested.
 
 For overrides, the hot state generators and checks are compiled from their
 Python sources with Cython into `<build dir>/python/`. Game values keep
-Python's arithmetic (`annotation_typing=False`, `infer_types=False`);
+Python's arithmetic (`annotation_typing=False` and Cython's safe inference);
 bounded indexing and integer range predicates use native integers. The game and
 the recompiler's generated code are unchanged. The local
 extensions rebuild when their source, compiler, Python or Cython changes.
