@@ -2197,6 +2197,9 @@ class RealValues(unittest.TestCase):
         self.assertIsNone(ranges._field_finding(mem, 0x1000, 4, "i", f, limit))
         self.assertIsNotNone(ranges._field_finding(mem, 0x1004, 4, "i", f, limit))
         self.assertIsNotNone(ranges._field_finding(mem, 0x1008, 4, "i", f, limit))
+        # Or inside the scenario files' values of it.
+        self.assertIsNone(ranges._field_finding(mem, 0x1008, 4, "i", f, None, (5, 20)))
+        self.assertIsNotNone(ranges._field_finding(mem, 0x1004, 4, "i", f, None, (5, 20)))
         # A pointer field holding a number fails.
         p = {"type": "p", "size": 4, "offset": 0, "dims": [], "n": 2, "nulls": 1}
         self.assertIsNotNone(ranges._field_finding(mem, 0x1000, 4, "p", p))

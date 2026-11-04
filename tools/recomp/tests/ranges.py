@@ -39,7 +39,10 @@ values outside the record:
   point to.
 A field or input that the record has nothing of (a function no session
 calls, a field no walk reached) is not checked; the report counts the
-functions without a record.
+functions without a record. A field of a scenario's record (a GOVT
+record's, `scenario.governments[]`) also passes inside what the install's
+own scenario files hold of it (real_biq): the game that loads one holds
+those values, which the sessions, all of the default rules, never had.
 
 A value outside the record that the game reaches all the same is an edge
 case, which the generator that makes it marks with `reached`, with its
@@ -61,7 +64,7 @@ import os
 import struct
 import sys
 
-from . import harness
+from . import harness, real_biq
 
 M32 = 0xFFFFFFFF
 DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data"))
@@ -152,6 +155,43 @@ def crt_functions() -> set[str]:
                     _crt.add(m.group(1))
     return _crt
 _limits: dict[str, dict] | None = None
+# The bases of the scenario's arrays of records that the install's scenario
+# files have (real_biq.DECODED), by their section.
+SCENARIO_RECORDS = {"scenario.buildings[]": "BLDG", "scenario.citizens[]": "CTZN", "scenario.cultures[]": "CULT",
+                    "scenario.difficulties[]": "DIFF", "scenario.eras[]": "ERAS", "scenario.espionage[]": "ESPN",
+                    "scenario.experience[]": "EXPR", "scenario.resources[]": "GOOD", "scenario.techs[]": "TECH",
+                    "scenario.worker_jobs[]": "TFRM", "scenario.world_sizes[]": "WSIZ",
+                    "scenario.governments[]": "GOVT", "scenario.leaders[]": "LEAD",
+                    "scenario.unit_types[]": "PRTO", "scenario.civilizations[]": "RACE",
+                    "scenario.terrains[]": "TERR", "scenario.cities[]": "CITY", "scenario.units[]": "UNIT",
+                    "scenario.colonies[]": "CLNY", "scenario.start_locations[]": "SLOC"}
+_scenario_limits: dict[str, tuple[int, int]] | None = None
+
+
+def scenario_limits(rec: "Record") -> dict[str, tuple[int, int]]:
+    """The least and greatest value of each integer field of the scenario's
+    records (SCENARIO_RECORDS) among the install's scenario files, and of
+    the scenario's count of each, by the check's label; none where real_biq
+    has not read them."""
+    global _scenario_limits
+    if _scenario_limits is None:
+        _scenario_limits = {}
+        for key, tag in SCENARIO_RECORDS.items():
+            for name, f in rec.bases.get(key, {}).get("fields", {}).items():
+                if f["type"] not in ("i", "u"):
+                    continue
+                offs = [f["offset"]]
+                for stride, count in f["dims"]:
+                    offs = [o + stride * i for o in offs for i in range(count)]
+                vals = [v for o in offs for v in real_biq.field_values(tag, o, f["size"], f["type"] == "i")]
+                if vals:
+                    _scenario_limits[f"{key}|{name}"] = (min(vals), max(vals))
+        # And the scenario's counts of them, each file's.
+        for array, count in _SCENARIO_ARRAYS.items():
+            n = real_biq.counts(SCENARIO_RECORDS.get(f"scenario.{array}[]", ""))
+            if n:
+                _scenario_limits[f"scenario|{count}"] = (min(n), max(n))
+    return _scenario_limits
 
 
 def limits() -> dict[str, dict]:
@@ -461,6 +501,7 @@ def preload():
     if rec is not None:
         for key in rec.bases:
             rec.flat(key)
+        scenario_limits(rec)
 
 
 def static_field(rec: Record | None, base: str, field: str) -> int | None:
@@ -548,11 +589,12 @@ def _limit_text(limit: dict) -> str:
     return f"the game's bits {limit['mask']:#x}" if "mask" in limit else f"the game's {limit['lo']}..{limit['hi']}"
 
 
-def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict,
-                   limit: dict | None = None) -> tuple[str, int | float] | None:
-    """Why the field at a is outside its record and its limit (data/limits.toml),
-    with its value, or None. Pointers are strict: null where the games
-    never had null, a number where they had pointers."""
+def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict, limit: dict | None = None,
+                   scenarios: tuple[int, int] | None = None) -> tuple[str, int | float] | None:
+    """Why the field at a is outside its record, its limit (data/limits.toml)
+    and the scenario files' values of it (scenario_limits), with its value,
+    or None. Pointers are strict: null where the games never had null, a
+    number where they had pointers."""
     b = mem.read(a, size)
     if b is None:
         return None
@@ -586,9 +628,10 @@ def _field_finding(mem: Memory, a: int, size: int, t: str, f: dict,
         return f"{v}, where the games have addresses", v
     if limit is not None and limit.get("even") and v % 2:
         return f"{v}, odd, where the game makes it even", v
-    if f["lo"] <= v <= f["hi"] or _in_limit(limit, v):
+    if f["lo"] <= v <= f["hi"] or _in_limit(limit, v) or scenarios and scenarios[0] <= v <= scenarios[1]:
         return None
-    return f"{v}, outside {f['lo']}..{f['hi']}" + (f" and {_limit_text(limit)}" if limit else ""), v
+    return f"{v}, outside {f['lo']}..{f['hi']}" + (f" and {_limit_text(limit)}" if limit else "") + \
+        (f" and the scenarios' {scenarios[0]}..{scenarios[1]}" if scenarios else ""), v
 
 
 def array_count(rec: Record, mem: Memory, objects, key: str, parent_at: int) -> int | None:
@@ -731,6 +774,7 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
         return []
     out: dict[str, str] = {}
     lims = limits()
+    scens = scenario_limits(rec)
     mem = Memory(st.writes[start:])
     fs = rec.functions.get(name)
     checked: set[tuple[str, int]] = set()
@@ -785,7 +829,7 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
                     continue
                 if own and not any(p[0] <= at + off and at + off + n <= p[1] for p in own):
                     continue
-                found = _field_finding(mem, at + off, n, t, f, lims.get(flabel))
+                found = _field_finding(mem, at + off, n, t, f, lims.get(flabel), scens.get(flabel))
                 if found and not _marked(st, at + off, n):
                     out[label + flabel] = found[0]
                     if WHERE is not None:

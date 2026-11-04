@@ -36,6 +36,8 @@ TAGS = (b"VER#", b"BLDG", b"CTZN", b"CULT", b"DIFF", b"ERAS", b"ESPN", b"EXPR", 
         b"CLNY", b"GAME", b"LEAD")
 
 _files: dict[str, list[bytes]] = {}
+# Each file's count of records of each section it has.
+_counts: dict[str, list[int]] = {}
 # The first file's (conquests.biq's) records alone, by section.
 _first: dict[str, list[bytes]] = {}
 _loaded: str | None = None
@@ -88,6 +90,7 @@ def load(game_dir: str):
     _loaded = game_dir
     _files.clear()
     _first.clear()
+    _counts.clear()
     explode = None
     conquests = os.path.join(game_dir, "Conquests")
     paths = [os.path.join(conquests, "conquests.biq")] + sorted(glob.glob(os.path.join(conquests, "Scenarios", "*.biq")))
@@ -108,11 +111,17 @@ def load(game_dir: str):
             _first.update(parsed)
         for tag, recs in parsed.items():
             _files.setdefault(tag, []).extend(recs)
+            _counts.setdefault(tag, []).append(len(recs))
 
 
 def file_records(tag: str) -> list[bytes]:
     """The real scenarios' records of the section, as the file has them."""
     return _files.get(tag, [])
+
+
+def counts(tag: str) -> list[int]:
+    """Each real scenario file's count of records of the section."""
+    return _counts.get(tag, [])
 
 
 def memory(tag: str, body: bytes) -> bytes:
@@ -410,3 +419,41 @@ def first_file_records(tag: str) -> list[bytes]:
     """The section's records of the first file read (conquests.biq), as a
     scenario's own array of them."""
     return _first.get(tag, [])
+
+
+def _mapped_spans(tag: str) -> list[tuple[int, int]]:
+    return [(f[1], 4) if f[0] == "count" else f for f in MAPPED[tag][1] if f[0] != "array"]
+
+
+# Each section's records as their readers leave them in memory, and the
+# spans of a record that the decoder sets (not the vectors and pointers it
+# leaves to its caller).
+DECODED = {
+    **{tag: (lambda body, tag=tag: memory(tag, body), [(0, size)]) for tag, size in SIMPLE.items() if tag != "VER#"},
+    "GOVT": (lambda body: (government(body) or (None,))[0],
+             [(0x0C, 0x18), (0x24, 8), (0x2C, 0x160), (0x18C, 0x10), (0x1A0, 0x10), (0x1B0, 4), (0x1B4, 0x1C),
+              (0x1D0, 0x18)]),
+    "LEAD": (lambda body: (leader(body) or (None,))[0], [(0x04, 8), (0x0C, 0x28), (0x38, 4), (0x40, 0x28), (0x68, 1)]),
+    "PRTO": (lambda body: (unit_type(body) or (None,))[0],
+             [(0x04, 0xCA), (0xD0, UNIT_TYPE_FIELDS - 0xD0), (UNIT_TYPE_ENSLAVE, 4), (0x128, 1), (0x12C, 0xC)]),
+    "RACE": (lambda body: (civilization(body) or (None,))[0], [f for f in CIVILIZATION_FIELDS if f[0] != "list"]),
+    "TERR": (lambda body: (terrain(body) or (None,))[0],
+             [(0x60, 4)] + [f for f in TERRAIN_FIELDS if f[0] is not None]),
+    **{tag: (lambda body, tag=tag: (mapped(tag, body) or (None,))[0], _mapped_spans(tag))
+       for tag in ("CITY", "UNIT", "CLNY", "SLOC")},
+}
+
+
+def field_values(tag: str, offset: int, size: int, signed: bool) -> list[int]:
+    """The values that the real scenarios' records of the section hold in the
+    field at `offset` (`size` bytes), as their reader leaves it in memory;
+    none where the decoder does not set the field."""
+    decode, spans = DECODED[tag]
+    if not any(lo <= offset and offset + size <= lo + n for lo, n in spans):
+        return []
+    out = []
+    for body in file_records(tag):
+        m = decode(body)
+        if m is not None and offset + size <= len(m):
+            out.append(int.from_bytes(m[offset:offset + size], "little", signed=signed))
+    return out

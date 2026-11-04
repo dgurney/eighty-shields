@@ -474,7 +474,11 @@ range the game's code allows, each with where (a reader's or a reset's
 clamp, the editor's limits that the resets give, the code that makes the
 value), such as a map's width and height, which the new game's setup
 clamps to 16..362 and makes even. A limit needs the game's evidence; none
-is added only to pass a generator's values.
+is added only to pass a generator's values. The sessions all play the
+default rules, so a field of a scenario's records (`scenario.governments[]`,
+`scenario.unit_types[]`) and the scenario's count of them also pass inside
+what the install's own scenario files hold (`real_biq.field_values`,
+`real_biq.counts`): a game that loads one of them holds those values.
 
 A value outside the record that the game reaches all the same is an edge
 case, which its generator marks with `ranges.reached(state, where, why)`,
