@@ -572,13 +572,12 @@ import random
 import re
 import types
 import zlib
-from array import array
 from dataclasses import dataclass
 
 import iced_x86 as ix
 
 if cython.compiled:
-    from .rng import interval_scan
+    from .rng import IntervalIndex, NativeRandom
 
 from .state import choice_bytes
 from .. import frame, libraries
@@ -4604,8 +4603,7 @@ class Layout:
     wide = cython.declare(cython.bint, visibility="public")
     wide_end = cython.declare(object, visibility="public")
     _native_stale = cython.declare(cython.bint)
-    _start_words = cython.declare(object)
-    _end_words = cython.declare(object)
+    _intervals = cython.declare(object)
 
     def __init__(self, rng: random.Random, compact: bool = False, wide: bool = False):
         self.rng = rng
@@ -4629,6 +4627,9 @@ class Layout:
     def first_fit(self, base: int, end: int, size: int, align: int) -> int | None:
         self._refresh_index()
         lo = base + (FIXED_SLOTS_END if base == DATA else 0x100) | align
+        if cython.compiled and self._disjoint:
+            self._native_index()
+            return self._intervals.first_fit(base, end, lo, size, align)
         if self._disjoint:
             if self._free(lo, lo + size):
                 return lo if lo + size <= end - 0x100 else None
@@ -4669,8 +4670,7 @@ class Layout:
 
     def _native_index(self):
         if self._native_stale:
-            self._start_words = array("q", self._starts)
-            self._end_words = array("q", self._ends)
+            self._intervals = IntervalIndex(self._starts, self._ends)
             self._native_stale = False
 
     def probe(self, low: int, width: int, align: int, stride: int, count: int, length: int, tries: int = 1000,
@@ -4678,10 +4678,9 @@ class Layout:
         """The same random candidates, testing all fragments without Python calls."""
         self._refresh_index()
         rng = self.rng if rng is None else rng
-        native = getattr(rng, "interval_probe", None)
-        if native is not None:
+        if cython.compiled and isinstance(rng, NativeRandom):
             self._native_index()
-            return native(self._start_words, self._end_words, low, width, align, stride, count, length, tries)
+            return self._intervals.probe(rng, low, width, align, stride, count, length, tries)
         for _ in range(tries):
             at = low + rng._randbelow(width) & ~3 | align
             if all(self._free(at + stride * i, at + stride * i + length) for i in range(count)):
@@ -4692,7 +4691,7 @@ class Layout:
         self._refresh_index()
         if cython.compiled:
             self._native_index()
-            return interval_scan(self._start_words, self._end_words, low, stop, step, stride, count, length)
+            return self._intervals.scan(low, stop, step, stride, count, length)
         else:
             return next((at for at in range(low, stop, step)
                          if all(self._free(at + stride * i, at + stride * i + length) for i in range(count))), None)
@@ -4733,7 +4732,6 @@ class Layout:
                                        + ", ".join(f"{a:#x}+{b - a:#x}" for a, b in sorted(self.used)))
         span = (lo, lo + size)
         self.used.append(span)
-        self._native_stale = True
         if self._disjoint:
             # place() just proved this span free. Keep the sorted index
             # instead of sorting all earlier placements on the next call.
@@ -4741,6 +4739,10 @@ class Layout:
             self._starts.insert(k, lo)
             self._ends.insert(k, lo + size)
             self._indexed_used.append(span)
+            if cython.compiled and not self._native_stale:
+                self._intervals.insert(k, lo, lo + size)
+        else:
+            self._native_stale = True
         return lo
 
 

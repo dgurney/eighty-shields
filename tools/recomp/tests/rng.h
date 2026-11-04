@@ -117,4 +117,38 @@ inline int64_t scan_intervals(const int64_t* starts, const int64_t* ends, size_t
 	return -1;
 }
 
+class Intervals {
+	std::vector<int64_t> starts, ends;
+public:
+	void add(int64_t lo, int64_t hi) { starts.push_back(lo); ends.push_back(hi); }
+	void insert(size_t k, int64_t lo, int64_t hi) {
+		starts.insert(starts.begin() + k, lo);
+		ends.insert(ends.begin() + k, hi);
+	}
+	int64_t probe(Random& rng, int64_t low, uint64_t width, int64_t align, int64_t stride,
+	              size_t count, int64_t length, size_t tries) const {
+		return probe_intervals(rng, starts.data(), ends.data(), starts.size(), low, width,
+		                       align, stride, count, length, tries);
+	}
+	int64_t scan(int64_t low, int64_t stop, int64_t step, int64_t stride, size_t count, int64_t length) const {
+		return scan_intervals(starts.data(), ends.data(), starts.size(), low, stop, step, stride, count, length);
+	}
+	bool free(int64_t lo, int64_t hi) const {
+		const auto p = std::lower_bound(starts.begin(), starts.end(), hi + 4);
+		return p == starts.begin() || ends[p - starts.begin() - 1] + 4 <= lo;
+	}
+	int64_t first_fit(int64_t base, int64_t end, int64_t lo, int64_t size, int64_t align) const {
+		if (free(lo, lo + size)) return lo + size <= end - 0x100 ? lo : -1;
+		size_t k = std::lower_bound(starts.begin(), starts.end(), base) - starts.begin();
+		const size_t stop = std::lower_bound(starts.begin(), starts.end(), end) - starts.begin();
+		while (k < stop) {
+			lo = ((ends[k] + 7) & ~int64_t{3}) | align;
+			const size_t n = std::lower_bound(starts.begin(), starts.end(), lo + size + 4) - starts.begin();
+			if (!n || ends[n - 1] + 4 <= lo) return lo + size <= end - 0x100 ? lo : -1;
+			k = std::lower_bound(ends.begin() + k + 1, ends.begin() + stop, ends[n - 1] - 7) - ends.begin();
+		}
+		return -1;
+	}
+};
+
 }

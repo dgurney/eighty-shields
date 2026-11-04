@@ -28,6 +28,14 @@ cdef extern from "rng.h" namespace "difftest":
     int64_t scan_intervals(const int64_t*, const int64_t*, size_t, int64_t, int64_t, int64_t,
                            int64_t, size_t, int64_t)
 
+    cdef cppclass Intervals:
+        Intervals() except +
+        void add(int64_t, int64_t) except +
+        void insert(size_t, int64_t, int64_t) except +
+        int64_t probe(Random&, int64_t, uint64_t, int64_t, int64_t, size_t, int64_t, size_t)
+        int64_t scan(int64_t, int64_t, int64_t, int64_t, size_t, int64_t)
+        int64_t first_fit(int64_t, int64_t, int64_t, int64_t, int64_t)
+
 
 def interval_scan(const int64_t[::1] starts, const int64_t[::1] ends, int64_t low, int64_t stop,
                   int64_t step, int64_t stride, size_t count, int64_t length):
@@ -125,4 +133,28 @@ cdef class NativeRandom:
                        int64_t align, int64_t stride, size_t count, int64_t length, size_t tries):
         cdef int64_t found = probe_intervals(self.core, &starts[0], &ends[0], len(starts), low, width,
                                              align, stride, count, length, tries)
+        return None if found < 0 else found
+
+cdef class IntervalIndex:
+    cdef Intervals core
+
+    def __init__(self, starts, ends):
+        cdef int64_t lo, hi
+        for lo, hi in zip(starts, ends):
+            self.core.add(lo, hi)
+
+    def insert(self, size_t k, int64_t lo, int64_t hi):
+        self.core.insert(k, lo, hi)
+
+    def probe(self, NativeRandom rng, int64_t low, uint64_t width, int64_t align, int64_t stride,
+              size_t count, int64_t length, size_t tries):
+        cdef int64_t found = self.core.probe(rng.core, low, width, align, stride, count, length, tries)
+        return None if found < 0 else found
+
+    def scan(self, int64_t low, int64_t stop, int64_t step, int64_t stride, size_t count, int64_t length):
+        cdef int64_t found = self.core.scan(low, stop, step, stride, count, length)
+        return None if found < 0 else found
+
+    def first_fit(self, int64_t base, int64_t end, int64_t lo, int64_t size, int64_t align):
+        cdef int64_t found = self.core.first_fit(base, end, lo, size, align)
         return None if found < 0 else found
