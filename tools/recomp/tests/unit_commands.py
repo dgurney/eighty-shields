@@ -19,12 +19,12 @@ registers the kinds among its combined ones, whose edge cases combine:
   buildings name, their airlift byte set now and then. The unit's tile now
   and then has an airfield and a city of the world, and the units on it are
   mostly its owner's;
-- command: an action: mostly one of those the check knows (COMMANDS), else
-  an action of a word past them, another bit of a word, 0 or any;
+- command: an action the check knows (COMMANDS), mostly one of the
+  unit's type's, as the game's callers pass;
 - type-action: an action in one of the type's five words, as callers pass
   to unit_type_has_action's unchecked lookup;
 - command-x, command-y: a target: mostly the unit's place, a unit's around
-  it or the city's, else one off the map or any;
+  it or the city's, else the map's first column or any tile of it;
 - command-target: another unit of the world, mostly one on its tile or
   around it, else none or the unit itself; command-carried, the same but
   never none (a unit a telepad would carry);
@@ -52,7 +52,7 @@ M32 = 0xFFFFFFFF
 # The unit types' fields that the commands read (biq/unit_type.h).
 TYPE_SIZE = 0x138
 TYPE_RANGE, TYPE_ACTIONS, TYPE_BASE, TYPE_D8, TYPE_BOMBARD_RANGE, TYPE_AIR_DEFENCE = 0x64, 0xA8, 0xA0, 0xD8, 0x4C, 0x134
-TYPE_TELEPADS, TYPE_STEALTH = 0xDC, 0xF8
+TYPE_TELEPADS, TYPE_STEALTH, TYPE_MOVEMENT = 0xDC, 0xF8, 0x70
 # An IntList: its first field, count, and the vector's first, last and end.
 LIST_COUNT, LIST_FIRST, LIST_LAST, LIST_END = 0x04, 0x0C, 0x10, 0x14
 # The unit's (unit.h): its vtable, moves used, leader kind, captive's race
@@ -192,7 +192,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for a in q["ids"]:
         w32(st, a + UNIT_VTABLE, vtable)
         w32(st, a + UNIT_ANIMATION_24, rng.choice(ANIMATION_24))
-    w32(st, u + UNIT_MOVES, [0, 0, 1, rng.choice((0, 0, 1, 2, 3, 9, 30))][e])
+    # Its moves used, in thirds: none, a few, or all its type's (its
+    # movement's thirds, which the go-to sets at 0x00461e75; real types'
+    # movement is 1 to 8).
+    full = 3 * unit_queries.read32(st, ctx["unit-rules"]["types"] + TYPE_SIZE * q["type"] + TYPE_MOVEMENT)
+    w32(st, u + UNIT_MOVES, [0, 0, 1, rng.choice((0, 0, 1, 2, 3, 9, full))][e])
     # A great leader's kind (unit.h's bits, one of them: spawn_unit sets
     # one), and a captive's race, a RACE index, or -1 for none.
     w32(st, u + UNIT_KIND, rng.choice((0, 0, 1, 2)))
@@ -314,8 +318,10 @@ def target(rng: random.Random, ctx: dict, edge: int | None) -> tuple[int, int]:
     q, cq, m = ctx["query"], ctx["city-query"], ctx["world-map"]
     e = edge if edge is not None else rng.choices(range(5), (6, 5, 4, 1, 1))[0]
     near = [(x, y) for _, x, y, _ in q["near_units"]]
+    # (Always a tile of the map: the game's callers pass a click's tile or
+    # a unit's or city's place.)
     return [(q["x"], q["y"]), rng.choice(near) if near else (q["x"] + 1, q["y"] + 1), (cq["x"], cq["y"]),
-            (-1, rng.randrange(m["height"])), (rng.getrandbits(32), rng.getrandbits(32))][e]
+            (0, rng.randrange(m["height"])), (rng.randrange(m["width"]), rng.randrange(m["height"]))][e]
 
 
 def popup_form(rng: random.Random, lay, st, guests):
@@ -352,9 +358,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             at = ctx["unit-rules"]["types"] + TYPE_SIZE * q["type"] + TYPE_ACTIONS
             words = [mem.read32(at + 4 * w) or 0 for w in range(5)]
             own = [c for c in COMMANDS if words[c >> 28] & c & 0x0FFFFFFF]
+        # Else any action the check knows: the game's callers pass a single
+        # action, never none, two bits or a word past the five.
         pick = rng.choice(own) if own and rng.random() < 0.6 else rng.choice(COMMANDS)
-        return [0, M32, 0x50000001, 0x10000003, 0x20020000, pick][e] if rng.random() < 0.97 or \
-            edge is not None else rng.getrandbits(32)
+        return [COMMANDS[0], COMMANDS[-1], 0x10000001, 0x20000001, 0x30000001, pick][e]
     if base == "command-list":
         n = [0, 1, 4][edge] if edge is not None else rng.choice((0, 1, 2, 3, 6))
         ints = [rng.randrange(8) for _ in range(n)]
@@ -380,8 +387,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return ctx["command-target"][1] & M32
     if base in ("command-target", "command-carried"):
         e = edge if edge is not None else rng.choices(range(4), (1, 1, 6, 4))[0]
-        # A unit to carry is one (its callers walk a tile's units).
-        if base == "command-carried" and e == 0:
+        # A unit to carry is one (its callers walk a tile's units), and so
+        # is a stealth attack's target (unit_choose_stealth_target's walk
+        # of the tile, 0x005b6981).
+        if e == 0 and (base == "command-carried" or ctx.get("function") == "unit_can_stealth_attack"):
             e = 2
         chosen = [0, q["unit"], rng.choice(q["stack"] or [q["unit"]]), rng.choice(q["near"] or [q["unit"]])][e]
         if base == "command-carried" and chosen != q["unit"] and rng.random() < 0.6:
@@ -401,6 +410,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
                 hp = unit_queries.read32(st, levels + unit_queries.EXPR_SIZE * level + unit_queries.EXPR_HP) + \
                     unit_queries.read32(st, pad + unit_queries.TYPE["hit_point_bonus"])
                 w32(st, q["unit"] + unit_queries.UNIT["damage"], hp - 1)
+        if chosen and ctx.get("function") == "main_screen_issue_command":
+            ranges.reached(st, "s1", "the city's right-click menu orders the unit it names (0x00422805)")
         return chosen
     if base == "command-type":
         popup_form(rng, lay, st, guests)

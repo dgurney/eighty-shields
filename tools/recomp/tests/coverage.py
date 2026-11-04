@@ -38,6 +38,9 @@ EXCEPTIONS: dict[str, str] = {
                           "no game"),
     "prefs_read_setup": ("every call (0x00471024, 0x004868c8, 0x004c8db4, 0x0054f64b, 0x0054f76c) passes reset 0: "
                          "the defaults' paths of a reset run in no game"),
+    "map_reset_terrain": ("the map's generation passes it ocean (13) and no renumbering, its only caller in a game; "
+                          "the other terrains (14 to 23's jump table) and the renumbering are for callers through "
+                          "the vtable that no session reaches (docs/re/map.md, reset_terrain)"),
     "player_limit_rates": ("its stop with every rate at the government's cap and the rates short of the whole "
                            "needs a cap of 3 or less, which no scenario file of the install has (their GOVT "
                            "records' rate_cap is 5 to 10, real games' 10)"),

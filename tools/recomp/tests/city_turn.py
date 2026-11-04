@@ -3013,7 +3013,10 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
         return deal_sub(rng, q, ctx.get("deal-kind")) & M32
     if base == "deal-good":
         q = ctx["city-query"]
-        return M32 if edge == 0 else rng.randrange(max(q["goods"], 1))
+        # A good of the world: the deals' callers pass one of the goods'
+        # indexes, never none.
+        n = max(q["goods"], 1)
+        return n - 1 if edge == 0 else rng.randrange(n)
     if base == "phase-city":
         # A city of the world, mostly its player's.
         phase_world(rng, lay, st, places, guests, ctx, edge)

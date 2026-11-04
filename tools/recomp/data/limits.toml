@@ -1151,3 +1151,158 @@ why = "a flag that the game's direct callers pass both ways: 0 and 1 are constan
 ["citizen_set_resisting:s0"]
 values = [0, 1]
 why = "its one caller, citizen_update_resistance, passes a flag of its frame that it clears at its entry and sets to 1 at 0x004abfda"
+
+# Players' indexes by the input's kind: the recorded games had 2 to 11
+# players, a game may have 32.
+
+["kind:phase-other"]
+lo = 1
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and another civilization in a game of 32 may be any but the barbarians (0), which make no deals"
+
+["kind:phase-rival"]
+lo = 1
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and a rival in a game of 32 may be any civilization but the barbarians (0)"
+
+["kind:spy-target"]
+lo = 1
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and a mission's target in a game of 32 may be any civilization but the barbarians (0), which have no capital"
+
+["kind:spy-target-asks"]
+lo = 1
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and a mission's target in a game of 32 may be any civilization but the barbarians (0), which have no capital"
+
+["kind:diplomacy-other"]
+lo = 1
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and the diplomacy screen's other party in a game of 32 may be any civilization but the barbarians (0)"
+
+["kind:move-player"]
+lo = -1
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98); -1, none, is what the recorded games' callers also pass"
+
+["kind:query-owner"]
+lo = -1
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98); -1, none, is what the recorded games' callers also pass"
+
+["kind:city-player"]
+lo = -1
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98); -1, none, is what the recorded games' callers also pass"
+
+["kind:capture-player"]
+lo = 0
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and a city may change hands between any two of them"
+
+["kind:claim-owner"]
+lo = 0
+hi = 31
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and a tile's claim may be any player's (docs/re/map.md, territory)"
+
+["g:history+0x20"]
+mask = 0xfffffffe
+why = "the history's players (score.h, History::players): a bit per player slot that a turn has counted, which add_turn (civ3/game/score.cpp) sets for each player in the game but the barbarians (id 0)"
+
+["g:new_game+4"]
+mask = 0x1fbbefff
+why = "the new game's setup's preferences (game.h, NewGame::preferences), bits of Game::preferences, which a new game copies: the same bits as game|preferences"
+
+["g:game_end_running"]
+values = [0, 1]
+why = "the end of the game's flag that it runs (docs/re/players.md, the end, step 1): in a network game the end sets it and clears it when done, so a second call while its screens run (the network game's end, 0x00479370) finds it set"
+
+["kind:hof-difficulty"]
+lo = 0
+hi = 7
+why = "a DIFF record's index: the install's scenarios have 8 (scenario|difficulty_count), and a campaign is played at any of them"
+
+["g:_cflush"]
+lo = 0
+hi = 2387
+why = "the C runtime's count of the streams' buffers made, which only the three increments at 0x00651c59, 0x00651deb (_getbuf) and 0x006546e1 change, from its static's 0, up to the recorded games' 2387; nothing reads it to decide anything"
+
+["g:achievements_on"]
+values = [0, 1]
+why = "the byte at 0x00c9c45c of the TUTR object (0x00c9c440), which the preferences dialog's checkbox -2 (0x0058839e) turns on or off through 0x005b0b00: on, 0x005b0b50 reads text\\tutorial.txt's #Variables (the install's has them) and sets it at 0x005b0c7d"
+
+["g:game+0x15c"]
+values = [0, 1]
+why = "game.h's is_pbem: a play-by-email game (docs/re/multiplayer.md)"
+
+["game|is_pbem"]
+values = [0, 1]
+why = "game.h's is_pbem: a play-by-email game (docs/re/multiplayer.md)"
+
+["g:zoom_city"]
+lo = -1
+hi = 279
+why = "the city that Enter zooms to (docs/re/interface.md, the keys): a city's id, which the zoom key sets (0x004e24d7), as the cities' ids are in real games (cities[]|id, -1..279), or -1, which the turn's resets write (0x004eb1e1, 0x004eb491)"
+
+["map_place_start_locations:s0"]
+values = [0, 1]
+why = "a flag that the game's two callers pass as the constants 0 and 1"
+
+["unit_can_move_to_adjacent_tile:s1"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["save_game:s1"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 1 is a constant at its call sites, and the recorded games passed 0"
+
+["popup_form_set_text:s2"]
+values = [-1, 1, 200, 228, 255, 259]
+why = "the constants that the game's call sites pass (-1 in the recorded games, 1, 200, 228, 255 and 259 at its direct callers)"
+
+["kind:key-code"]
+mask = 0x700ff
+why = "a key as the window system gives it: its virtual key (a byte) and the modifier bits that 0x00630280 adds from GetKeyState, 0x10000 Shift, 0x20000 Ctrl and 0x40000 Alt (docs/re/exe-os.md, 9; docs/re/interface.md, the keys)"
+
+["kind:city-form-key"]
+mask = 0x700ff
+why = "a key as the window system gives it: its virtual key (a byte) and the modifier bits that 0x00630280 adds from GetKeyState, 0x10000 Shift, 0x20000 Ctrl and 0x40000 Alt (docs/re/exe-os.md, 9; docs/re/interface.md, the keys)"
+
+["kind:key-char"]
+lo = 0
+hi = 255
+why = "a key's character, a byte of the window's ANSI code page: 0 for none, and above 127 for the letters of other keyboard layouts (code page 1252's)"
+
+["kind:scen-tribe"]
+lo = 0
+hi = 75
+why = "a camp's tribe: the first not in use of its nearest city's owner's culture group's 15 (the group times 15 plus one, 0 to 74), or 0x4b for none (docs/re/map.md, the camps; add_improvement's 0x4b)"
+
+["kind:scen-count"]
+lo = 1
+hi = 31
+why = "the players besides the barbarians, which the new game's setup clamps to 1..31 (civ3/game/new_game.cpp, players_max)"
+
+["game_start_players:s2"]
+lo = -1
+hi = 31
+why = "the screen player's civilization, a RACE index, or -1 from the multiplayer setup (0x0048dde0), which takes the players from the network game's records (docs/re/players.md, the start)"
+
+["map_place_scenario_unit:s0"]
+lo = 0
+hi = 31
+why = "the player whose unit the scenario places: the barbarians (0) too, as the install's scenario files have UNIT records of owner_type 1 (26 of them), besides civilizations' and players'"
+
+["main_screen_perform_action:s0"]
+lo = 1
+hi = 22
+why = "the main screen's mode at the click (its 0x4ecc): 1 to 22, each an action at the tile (docs/re/interface.md, main_screen_perform_action)"
+
+["file_browser_clicked:s0"]
+values = [-1, -2, 3]
+why = "the id of the browser's control clicked, which its window passes on (0x004a07e0): OK (-1), Cancel (-2) and 3 (docs/re/interface.md, the file browser)"
+
+["civilopedia_show_entry:s0"]
+lo = 0
+hi = 450
+why = "an index of the Civilopedia's entries, from 0 (docs/re/interface.md, civilopedia_show_entry), up to the recorded games' 450"

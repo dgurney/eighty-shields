@@ -46,7 +46,7 @@ Kinds (README.md, "overrides"):
 - hof-civ, hof-difficulty, hof-player: the index of one of the scenario's
   civilizations, of its difficulties and of one of the first four players
   (a global, screen_player): never another, which the arrays do not have
-  and the game never passes;
+  and the game never passes, nor the barbarians', which no one plays;
 - hof-civs, hof-difficulties (globals): the scenario's civilizations, four,
   each a vtable of the getter (which answers with the object, whose first
   bytes are then its noun), and its difficulties, eight, with short names or
@@ -143,7 +143,7 @@ KINDS = {"hof-record": len(RECORD_EDGES), "hof-record-global": len(RECORD_EDGES)
          "hof-folder": len(FOLDERS), "hof-labels": len(LABEL_EDGES), "hof-labels-file": 3,
          "hof-name": len(ENTRY_NAMES), "hof-civs": 1, "hof-difficulties": 2, "hof-screen": 2,
          "hof-scores-out": 3, "hof-scores-in": 2, "hof-hall": 3, "hof-players": len(LEADERS),
-         "hof-civ": CIVS, "hof-difficulty": DIFFICULTIES, "hof-player": 4,
+         "hof-civ": CIVS - 1, "hof-difficulty": DIFFICULTIES, "hof-player": 3,
          "hof-scenario-file": len(SCENARIO_FILES)}
 # The order the kinds are made in: the labels, which name the world's files,
 # before the record, whose entries take their names.
@@ -307,8 +307,12 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
     # check, and the C runtime's streams need the thread's data: neither an
     # allocation nor TlsSetValue fails (gen_overrides.make_args).
     ctx["allocations-hold"] = True
-    if base in ("hof-civ", "hof-difficulty", "hof-player"):
+    if base == "hof-difficulty":
         return edge if edge is not None else rng.randrange(KINDS[base])
+    if base in ("hof-civ", "hof-player"):
+        # Never the barbarians' (0): no one plays them, so they are neither
+        # a campaign's civilization nor the screen's player.
+        return edge + 1 if edge is not None else rng.randrange(1, KINDS[base] + 1)
     if base == "hof-folder":
         return words((FOLDERS[edge] if edge is not None else rng.choice(FOLDERS)).ljust(12, b"\0"))
     if base == "hof-scenario-file":

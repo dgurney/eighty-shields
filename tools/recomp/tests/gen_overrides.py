@@ -5040,6 +5040,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     negative = {k.base for where, (_, k) in zip(inputs, args)
                 if where and any(v < 0 for v in value_ranges.recorded_outside(rec, name, where, ()))}
 
+    # A phase player that is the screen player (its global's kind) is a
+    # civilization's: the barbarians are no one's on the screen.
+    screen_phase = any(where == "g:screen_player" and k.base in ("phase-id", "phase-map-id")
+                       for where, (_, k) in zip(inputs, args))
+
     def f(rng: random.Random, st, index: int):
         edge = index < enumerated
         # The state's own writes, after the image's globals.
@@ -5050,6 +5055,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # And the kinds of the inputs that real games pass negative values
         # (-1 for none) to this function (ranges.recorded_outside).
         ctx: dict[str, object] = {"record": rec, "negative-kinds": negative, "function": name}
+        if screen_phase:
+            ctx["civ-world"] = True
         # No script's lines for the text reader's stub, unless a kind sets
         # them.
         st.write(TEXT_LINES, bytes(4))

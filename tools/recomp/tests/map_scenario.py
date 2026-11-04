@@ -30,12 +30,13 @@ combine:
   that the stubs of a new city and unit give; the basic barbarian type.
 - scen-scenario, scen-barbarians: the same world, as the scenario and the
   barbarian player (players[0]);
-- scen-count: the players the setup asks start locations for (none, one,
-  eight, else a few);
+- scen-count: the players the setup asks start locations for (one, two,
+  eight, else a few: the setup has one at least);
 - scen-civs: their civilizations, nine of them, of the world's, -2 (any),
   -1 or one past them;
-- scen-player: a player's slot, mostly 1 to 8, else 0 or 31;
-- scen-civ: a civilization, mostly the world's, else -1;
+- scen-player: a player's slot, mostly 1 to 8, else 31, or 0 for a unit;
+- scen-civ: a civilization of the world's (a scenario city's, never the
+  barbarians'), or for the start's screen player -1 now and then;
 - scen-colony, scen-city, scen-unit: a record of the world's, else a new
   one of the same kind;
 - scen-tribe: a camp's tribe: a few, else 0x4b;
@@ -331,7 +332,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         leader.pack_into("<ii", 0xB0, rng.choice((0, 1)), 0)
         st.write(places["new_game"] + NEW_GAME_LEADER, leader)
     starting = ctx.get("function") == "game_start_players"
-    ncivs = rng.randrange(2 if setup or starting else 1, 9 if starting else 5)
+    # The barbarians and a civilization at least, as every scenario has
+    # (the install's files have 6 RACE records or more).
+    ncivs = rng.randrange(2, 9 if starting else 5)
     ntypes = many(6)
     nbuildings = many(5)
     civs, civ_ids = [], []
@@ -616,7 +619,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "scen-count":
         if ctx.get("function") == "game_start_players":
             return [1, 1, PLAYERS][edge] if edge is not None else rng.randrange(1, PLAYERS + 1)
-        return [0, 1, PLAYERS][edge] if edge is not None else rng.randrange(1, PLAYERS + 1)
+        return [1, 2, PLAYERS][edge] if edge is not None else rng.randrange(1, PLAYERS + 1)
     if base == "scen-civs":
         pick = lambda: (rng.randrange(w["ncivs"]) if rng.random() < 0.6 else
                         rng.choice((-2, -2, -1, w["ncivs"])))
@@ -630,12 +633,18 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "scen-player":
         # A player of the game: the placements' callers give one whose bit
         # is in the game's, or the civilization's player, never -1.
-        return ([1, 0, 2, 31][edge] if edge is not None else
-                rng.randrange(1, PLAYERS + 1) if rng.random() < 0.9 else rng.choice((0, 31)))
+        # The barbarians (0) only for a unit: the scenario files' cities
+        # and colonies are civilizations' and players' (owner types 2 and
+        # 3), their units the barbarians' too (owner type 1).
+        low = 0 if ctx.get("function") == "map_place_scenario_unit" else 1
+        return ([1, low, 2, 31][edge] if edge is not None else
+                rng.randrange(1, PLAYERS + 1) if rng.random() < 0.9 else rng.choice((low, 31)))
     if base == "scen-civ":
         if ctx.get("function") == "game_start_players":
             return [1, M32][edge] if edge is not None else rng.randrange(1, w["ncivs"]) if rng.random() < 0.9 else M32
-        return [0, M32][edge] if edge is not None else rng.randrange(w["ncivs"]) if rng.random() < 0.9 else M32
+        # A scenario city's: a civilization's, never the barbarians' nor
+        # none (the install's CITY records' owners are 1 to 19).
+        return [1, w["ncivs"] - 1][edge] if edge is not None else rng.randrange(1, w["ncivs"])
     if base in ("scen-colony", "scen-city", "scen-unit"):
         what = base[5:]
         records = w[{"colony": "colonies", "city": "cities", "unit": "units"}[what]]

@@ -19,8 +19,8 @@ docs/re/interface.md, "The map's renderer"):
 - map-surface: a surface (pcx.h) whose jgl surface's slots that the
   drawing calls (the clip's reset and copy, the tint) are callbacks, or
   that has none now and then;
-- map-layers: the layers of a tile to draw (slot 19's), all, a tile's
-  parity's or a few;
+- map-layers: the layers of a tile to draw (slot 19's), those real games
+  draw (LAYERS);
 - view-x, view-y: a tile of the map-world to draw, as the renderer's slots
   are called with wrapped places on the map: mostly any, else on an edge;
   around-x and around-y, the tile that slot 21 draws around, the same or
@@ -49,7 +49,7 @@ from .harness import Sparse
 
 M32 = 0xFFFFFFFF
 
-KINDS = {"map-view": 2, "map-renderer": 3, "art-renderer": 3, "map-surface": 2, "map-layers": 4, "view-x": 3, "view-y": 3, "around-x": 4, "around-y": 4,
+KINDS = {"map-view": 2, "map-renderer": 3, "art-renderer": 3, "map-surface": 2, "map-layers": 5, "view-x": 3, "view-y": 3, "around-x": 4, "around-y": 4,
          "city-hud": 3, "animator": 3, "screen-rect": 3}
 ORDER = ["map-view", "map-renderer", "art-renderer", "map-surface", "map-layers", "view-x", "view-y", "around-x", "around-y", "city-hud", "animator", "screen-rect"]
 
@@ -202,9 +202,15 @@ def surface(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int
     return place(lay, st, data)
 
 
+# The layers that real games draw (docs/re/interface.md, slot 19's bits):
+# the rivers' 2 or 4 (slot 15's, by what blocks them), 9, the units' 0x100,
+# and the info dialog's tile, 0x1fef0 (0x005f461b), which between them set
+# and clear each layer's bit.
+LAYERS = (2, 4, 9, 0x100, 0x1FEF0)
+
+
 def layers(rng: random.Random, edge: int | None) -> int:
-    e = edge if edge is not None else rng.randrange(4)
-    return [M32, 0xFFFE000F, 0xFFFFFFF0, rng.getrandbits(32) & rng.getrandbits(32)][e]
+    return LAYERS[edge] if edge is not None else rng.choice(LAYERS)
 
 
 def city_hud(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], places: dict[str, int],
