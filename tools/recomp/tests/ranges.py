@@ -69,6 +69,8 @@ from array import array
 
 if cython.compiled:
     from cython.cimports.cpython.bytearray import PyByteArray_AS_STRING
+    from cython.cimports.cpython.bytes import PyBytes_AS_STRING
+    from cython.cimports.libc.string import memcpy, memset
 
 from . import harness, real_biq
 
@@ -393,6 +395,9 @@ class Memory:
     cached_mask = cython.declare(cython.p_uchar)
     __weakref__ = cython.declare(object)
 
+    @cython.locals(a=cython.longlong, n=cython.Py_ssize_t, at=cython.Py_ssize_t,
+                   p=cython.longlong, off=cython.Py_ssize_t, k=cython.Py_ssize_t,
+                   data=bytes, buf=bytearray, mask=bytearray)
     def __init__(self, writes: list[tuple[int, bytes]]):
         self.pages: dict[int, tuple[bytearray, bytearray]] = {}
         self.runs: list[tuple[int, int]] = []
@@ -408,8 +413,13 @@ class Memory:
                 page = self.pages.get(p)
                 if page is None:
                     page = self.pages[p] = (bytearray(0x1000), bytearray(0x1000))
-                page[0][off:off + k] = data[at:at + k]
-                page[1][off:off + k] = b"\1" * k
+                if cython.compiled:
+                    buf, mask = page
+                    memcpy(PyByteArray_AS_STRING(buf) + off, PyBytes_AS_STRING(data) + at, k)
+                    memset(PyByteArray_AS_STRING(mask) + off, 1, k)
+                else:
+                    page[0][off:off + k] = data[at:at + k]
+                    page[1][off:off + k] = b"\1" * k
                 at += k
         # Merged, so that an object's runs are found by bisection.
         merged: list[tuple[int, int]] = []
@@ -523,6 +533,7 @@ class FieldCheck:
     _field_finding, including every case this path does not handle."""
 
     supported = cython.declare(cython.bint)
+    seen_token = cython.declare(object)
     pointer = cython.declare(cython.bint)
     signed = cython.declare(cython.bint)
     known = cython.declare(cython.bint)
@@ -600,7 +611,7 @@ class FieldEntry:
 
 class Record:
     """The record (ranges.json), with each base's fields laid out
-    for the check: (offset, size, type, label, field) by offset, the fields
+    for the check as FieldEntry objects by offset, the fields
     of the elements in place with their own indices, and those of the bases
     in place in it (players[] in players)."""
 
@@ -997,6 +1008,7 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
     mem = cython.declare(Memory, Memory(st.writes[start:]))
     fs = rec.functions.get(name)
     checked: set[tuple[str, int]] = set()
+    token = object()
     end = placement_ends(used)
     typed_spans = {(lo, hi, at) for (_, at), spans in st.typed_parts.items() for lo, hi in spans}
     parts = sorted(p for p in st.parts if p not in typed_spans)
@@ -1047,6 +1059,8 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
                     break
                 off, n, flabel = entry.offset, entry.size, entry.label
                 k += 1
+                if not label and entry.fast.seen_token is token:
+                    continue
                 if entry.fast.passes(mem, base_at + off):
                     continue
                 if label + flabel in out:
@@ -1056,6 +1070,8 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
                 found = _field_finding(mem, base_at + off, n, entry.kind, entry.field, lims.get(flabel), scens.get(flabel))
                 if found and not _marked(st, base_at + off, n):
                     out[label + flabel] = found[0]
+                    if not label:
+                        entry.fast.seen_token = token
                     if WHERE is not None:
                         WHERE[label + flabel] = base_at + off
 

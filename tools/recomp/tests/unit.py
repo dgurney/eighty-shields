@@ -1201,6 +1201,25 @@ class Strays(unittest.TestCase):
 class TesterOverrides(unittest.TestCase):
     """The overrides suite's checks of overrides.toml (tests/gen_overrides.py)."""
 
+    def test_sparse_packed_bytes_and_mask(self):
+        from .harness import Sparse
+
+        sparse = Sparse(12)
+        sparse.pack_into("<Ih", 3, 0xFEDCBA98, -123)
+        self.assertEqual(sparse.runs(), [(3, struct.pack("<Ih", 0xFEDCBA98, -123))])
+        self.assertEqual(sparse.unpack_from("<Ih", 3), (0xFEDCBA98, -123))
+        with self.assertRaises(KeyError):
+            sparse[2:9]
+        for offset in (-2, 11, 13):
+            before = sparse.runs()
+            with self.assertRaises(ValueError):
+                sparse.pack_into("<I", offset, 7)
+            self.assertEqual(sparse.runs(), before)
+        with self.assertRaises(struct.error):
+            sparse.pack_into("<B", 0, 256)
+        sparse.pack_into("", 12)
+        self.assertEqual(sparse.runs(), [(3, struct.pack("<Ih", 0xFEDCBA98, -123))])
+
     def test_written_lookup(self):
         import random
         from .harness import State
@@ -2256,6 +2275,24 @@ class RealValues(unittest.TestCase):
                                         self.assertIsNone(ranges._field_finding(mem, at, size, kind, field,
                                                                                limit, scenarios),
                                                           (kind, size, field, limit, value, at, written))
+
+    def test_repeated_field_findings_stay_with_their_state(self):
+        from . import harness, ranges
+
+        rec = ranges.Record({"bases": {
+            "root": {"kind": "r", "addr": 0x500000, "size": 8, "fields": {}},
+            "root[]": {"kind": "e", "parent": "root", "offset": 0, "size": 4, "dims": [[4, 2]],
+                       "fields": {"value": {"offset": 0, "size": 4, "type": "i", "dims": [],
+                                            "n": 1, "lo": 1, "hi": 1}}},
+        }, "functions": {}})
+        at = harness.game_place(0x500000)
+        for first, marked, expected in ((5, False, 5), (7, False, 7), (9, True, 10)):
+            st = harness.State(0, [], 0)
+            st.write(at, struct.pack("<ii", first, first + 1))
+            if marked:
+                ranges.reached(st, at, "first element's edge case")
+            found = ranges.check(st, rec, "f", [], [], [], 0, False)
+            self.assertEqual(found, [("root[]|value", f"{expected}, outside 1..1", False)])
 
     def test_placement_ends(self):
         import random

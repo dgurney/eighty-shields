@@ -36,7 +36,9 @@ def prepare(build_dir: str, jobs: int):
     if sys.platform == "darwin":
         flags += ["-undefined", "dynamic_lookup"]
     version = subprocess.check_output(cc + ["--version"])
-    directives = ["-3", "-X", "annotation_typing=False", "-X", "infer_types=False"]
+    # Safe inference specializes containers and bounded loop indices;
+    # arithmetic that may overflow still uses Python integers.
+    directives = ["-3", "-X", "annotation_typing=False"]
     if os.environ.get("DIFFTEST_PROFILE") == "1":
         directives += ["-X", "profile=True"]
     salt = repr((sys.version, Cython.__version__, cc, flags, directives)).encode() + version

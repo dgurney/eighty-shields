@@ -25,6 +25,11 @@ import bisect
 import struct
 import cython
 
+if cython.compiled:
+    from cython.cimports.cpython.bytearray import PyByteArray_AS_STRING
+    from cython.cimports.cpython.bytes import PyBytes_AS_STRING
+    from cython.cimports.libc.string import memcpy, memset
+
 from .harness import (ABS, ABS_SIZE, BIG, BIG_SIZE, CODE_BASE, DATA, DATA_SIZE, DEEP_STACK, DEEP_STACK_SIZE, OUT,
                       OUT_SIZE, STACK, STACK_SIZE)
 
@@ -109,6 +114,9 @@ class Memory:
         self.starts = [lo for lo, _ in spans]
         self.ends = [hi for _, hi in spans]
 
+    @cython.locals(a=cython.longlong, n=cython.Py_ssize_t, k=cython.Py_ssize_t,
+                   at=cython.longlong, page=cython.longlong, off=cython.Py_ssize_t, m=cython.Py_ssize_t,
+                   data=bytes, buf=bytearray, mask=bytearray)
     def update(self, writes: list[tuple[int, bytes]]):
         """Apply the writes appended since the previous settling step."""
         for a, data in writes[self.nwrites:]:
@@ -118,8 +126,12 @@ class Memory:
                 page, off = at & ~(PAGE - 1), at & (PAGE - 1)
                 m = min(n - k, PAGE - off)
                 buf, mask = self.pages.get(page) or self.pages.setdefault(page, (bytearray(PAGE), bytearray(PAGE)))
-                buf[off:off + m] = data[k:k + m]
-                mask[off:off + m] = b"\1" * m
+                if cython.compiled:
+                    memcpy(PyByteArray_AS_STRING(buf) + off, PyBytes_AS_STRING(data) + k, m)
+                    memset(PyByteArray_AS_STRING(mask) + off, 1, m)
+                else:
+                    buf[off:off + m] = data[k:k + m]
+                    mask[off:off + m] = b"\1" * m
                 k += m
         self.nwrites = len(writes)
 

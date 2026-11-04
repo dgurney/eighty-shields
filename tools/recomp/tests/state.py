@@ -6,6 +6,11 @@ import struct
 import cython
 from dataclasses import dataclass, field
 
+if cython.compiled:
+    from cython.cimports.cpython.bytearray import PyByteArray_AS_STRING
+    from cython.cimports.cpython.bytes import PyBytes_AS_STRING
+    from cython.cimports.libc.string import memcpy, memset
+
 M32 = 0xFFFFFFFF
 
 
@@ -58,7 +63,14 @@ class Sparse:
 
     def pack_into(self, fmt: str, offset: int, *values):
         """struct.pack_into into this object."""
-        data = struct.pack(fmt, *values)
+        data = cython.declare(bytes, struct.pack(fmt, *values))
+        n = cython.declare(cython.Py_ssize_t, len(data))
+        at = cython.declare(cython.Py_ssize_t)
+        if cython.compiled and 0 <= offset <= len(self.data) - n:
+            at = offset
+            memcpy(PyByteArray_AS_STRING(self.data) + at, PyBytes_AS_STRING(data), n)
+            memset(PyByteArray_AS_STRING(self.set) + at, 1, n)
+            return
         self[offset:offset + len(data)] = data
 
     def unpack_from(self, fmt: str, offset: int = 0) -> tuple:
