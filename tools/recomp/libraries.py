@@ -6,7 +6,8 @@ that are dropped rather than rewritten, which the recompiler leaves out
 
 The game's subsystems (data/areas.toml, `subsystems`) are what the report
 counts the game's code by: the code that each one's seeds dominate in the
-call graph (subsystems()).
+call graph (subsystems()), and apart the code that only theirs reaches
+(shared()).
 
 A library is dropped once each of its entries is either in overrides.toml
 with `dropped = true` or one that areas.toml says nothing reaches
@@ -178,8 +179,29 @@ def dominators(succ: dict[int, set[int]], root: int) -> dict[int, int]:
     return idom
 
 
-def subsystems(prog: Program, table: dict, entries: dict[str, int],
-               outside: set[int]) -> tuple[list[Subsystem], dict[int, str]]:
+ROOT = -1
+
+
+def graph(prog: Program, strays: set[int]) -> dict[int, set[int]]:
+    """The call graph that subsystems() and shared() walk: each function's
+    calls, tail jumps and the code addresses it takes, and a root (ROOT)
+    that reaches the program's entry point, the functions whose addresses
+    data holds and those nothing calls. `strays` (overrides.toml) are no
+    functions in it."""
+    succ: dict[int, set[int]] = {ROOT: {prog.img.entry} | stored(prog)}
+    called: set[int] = set()
+    for va, fn in prog.functions.items():
+        if va in strays:
+            continue
+        succ[va] = {t for t in edges(prog, fn) | set(taken(fn)) if t in prog.functions and t != va} - strays
+        called |= succ[va]
+    succ[ROOT] |= {va for va in prog.functions if va not in called}
+    succ[ROOT] &= set(prog.functions) - strays
+    return succ
+
+
+def subsystems(prog: Program, table: dict, entries: dict[str, int], outside: set[int],
+               strays: set[int] = frozenset()) -> tuple[list[Subsystem], dict[int, str]]:
     """The game's subsystems of data/areas.toml, and the
     subsystem of each function that one's seeds dominate: every path to it
     from the program's roots (its entry point, the functions whose
@@ -227,15 +249,8 @@ def subsystems(prog: Program, table: dict, entries: dict[str, int],
     seed_of = {va: next(iter(names)) for va, names in seeds.items() if len(names) == 1}
     for s in out:
         s.seeds = {va for va, n in seed_of.items() if n == s.name}
-    root = -1
-    succ: dict[int, set[int]] = {root: {prog.img.entry} | stored(prog)}
-    called: set[int] = set()
-    for va, fn in prog.functions.items():
-        succ[va] = {t for t in edges(prog, fn) | set(taken(fn)) if t in prog.functions and t != va}
-        called |= succ[va]
-    succ[root] |= {va for va in prog.functions if va not in called}
-    succ[root] &= set(prog.functions)
-    idom = dominators(succ, root)
+    root = ROOT
+    idom = dominators(graph(prog, strays), root)
     owner: dict[int, str | None] = {root: None}
 
     def of(va: int) -> str | None:
@@ -252,6 +267,21 @@ def subsystems(prog: Program, table: dict, entries: dict[str, int],
 
     found = {va: n for va in idom if va != root and va not in outside and (n := of(va)) is not None}
     return out, found
+
+
+def shared(prog: Program, found: dict[int, str], strays: set[int]) -> set[int]:
+    """The functions that only the subsystems' code reaches, of those that
+    no subsystem's seeds dominate (`found`, from subsystems()): every path
+    to them from the program's roots goes through a subsystem's code, if
+    through no one subsystem's seeds."""
+    succ = graph(prog, strays)
+    seen, work = {ROOT}, [ROOT]
+    while work:
+        for t in succ.get(work.pop(), ()):
+            if t not in seen and t not in found:
+                seen.add(t)
+                work.append(t)
+    return set(prog.functions) - strays - seen - found.keys()
 
 
 def dropped(prog: Program, table: dict, overrides: dict) -> Dropped:

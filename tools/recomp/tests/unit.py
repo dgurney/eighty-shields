@@ -17,11 +17,11 @@ from unittest import mock
 
 from ..cfg import Program, RecompileError
 from ..emit import emit_module
-from ..overrides import Names, Override, check_dead_args, check_returns, header as names_header, load as load_overrides, \
-    names as load_names
+from ..overrides import Names, Override, check_dead_args, check_returns, check_strays, header as names_header, \
+    load as load_overrides, load_strays, names as load_names
 from ..pe import Image, Import, Section
 from .. import registers
-from ..libraries import Dropped, dominators, dropped, libraries, subsystems, unhashed
+from ..libraries import Dropped, dominators, dropped, libraries, shared, subsystems, unhashed
 from ..report import folders
 from ..stack import StackDepths
 
@@ -1135,6 +1135,67 @@ class DroppedLibraries(unittest.TestCase):
         self.assertEqual(unhashed(self.areas()), [])
         with self.assertRaisesRegex(RecompileError, r"library x has output \[5242880\], not"):
             unhashed(self.areas([[0x500000]]))
+
+
+class Strays(unittest.TestCase):
+    """overrides.toml's [strays] (load_strays, check_strays) and the report's
+    shared code (libraries.shared)."""
+    FN = TEXT + 0x100
+
+    def load(self, text):
+        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as f:
+            f.write(text)
+        try:
+            return load_strays(f.name)
+        finally:
+            os.unlink(f.name)
+
+    def test_load(self):
+        self.assertEqual(self.load("[strays]\n0x00401000 = [0x401004]\n"), {0x401000: (0x401004,)})
+        self.assertEqual(self.load("[f]\naddress = 1\n"), {})
+        for bad, err in (("[strays]\nf = [1]\n", "not the address"), ("[strays]\n0x0g = [1]\n", "not the address"),
+                         ("[strays]\n0x401000 = []\n", "not a list"), ("[strays]\n0x401000 = [true]\n", "not a list"),
+                         ("strays = 1\n", "not a table")):
+            with self.subTest(bad), self.assertRaisesRegex(RecompileError, err):
+                self.load(bad)
+
+    def test_check(self):
+        # FN: mov eax, imm32; ret. Data points at its second byte (inside the
+        # mov) and at its ret.
+        fn = self.FN
+        code = {TEXT: call(TEXT, fn) + b"\xc3", fn: b"\xb8\x01\x02\x03\x04\xc3",
+                DATA + 0x20: struct.pack("<II", fn + 1, fn + 5)}
+        prog = Program(image(code), metadata())
+        prog.discover()
+        self.assertIn(fn + 5, prog.scanned)
+        # The scan takes none inside an instruction of a function it knows,
+        # but one it builds later can cover it (0x00544450); as if it did:
+        prog.scanned.add(fn + 1)
+        check_strays(prog, {fn: (fn + 1, fn + 5)}, {})
+        for strays, err in (({fn: (fn,)}, "no entry"), ({TEXT: (fn + 5,)}, "no entry"),
+                            ({fn + 2: (fn + 5,)}, "not the entry of a function")):
+            with self.subTest(strays), self.assertRaisesRegex(RecompileError, err):
+                check_strays(prog, strays, {})
+        with self.assertRaisesRegex(RecompileError, "hand-written"):
+            check_strays(prog, {fn: (fn + 5,)}, {fn: Override("helper", fn, (), "eax")})
+
+    def test_shared(self):
+        # main calls a and c; a and c call d; d calls e; b, which nothing
+        # calls, calls e too. d is reached only through the subsystems' a and
+        # c; e also through b, which no subsystem has.
+        a, b, c, d, e = (TEXT + 0x100 + 0x20 * k for k in range(5))
+        prog = Program(image({TEXT: call(TEXT, a) + call(TEXT + 5, c) + b"\xc3", a: call(a, d) + b"\xc3",
+                              c: call(c, d) + b"\xc3", d: call(d, e) + b"\xc3", b: call(b, e) + b"\xc3",
+                              e: b"\xc3", DATA + 0x40: struct.pack("<I", b)}), metadata())
+        prog.discover()
+        table = {"subsystems": {"one": {"title": "One", "addresses": [a]}, "two": {"title": "Two", "addresses": [c]}}}
+        _, found = subsystems(prog, table, {}, set())
+        self.assertEqual(found, {a: "one", c: "two"})
+        self.assertEqual(shared(prog, found, set()), {d})
+        # Without b, e is shared too; as a stray, b is no function.
+        self.assertEqual(shared(prog, found, {b}), {d, e})
+        _, found = subsystems(prog, table, {}, set(), {b})
+        self.assertEqual(found, {a: "one", c: "two"})
 
 
 class TesterOverrides(unittest.TestCase):

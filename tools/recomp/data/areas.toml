@@ -2,12 +2,20 @@
 # (tools/recomp/report.py, docs/ARCHITECTURE.md, "Levels of hand-written
 # code").
 #
-# The linker lays out the code as the game's and the engine's objects,
-# interleaved, then the statically linked libraries, the C runtime, the
-# import thunks and last the compiler's exception-handling funclets
-# (.text$x). Only the C runtime and the funclets are runs of code of their
-# own; a library is the code its entries reach, or runs of code given.
+# The linker lays out the code as the game's objects, with a few of the
+# engine's among them (DataIO, the ini file's path), then the engine's,
+# with the GameSpy SDK and Intel's CPU-info among them, then the other
+# statically linked libraries, the C runtime, the import thunks and last
+# the compiler's exception-handling funclets (.text$x). The engine, the C
+# runtime and the funclets are runs of code of their own; a library is the
+# code its entries reach, or runs of code given.
 #
+#   engine       the engine's code (#275), [start, end): from the arena,
+#                after the save's compression and its temporary file, to
+#                the last function before the GameSpy SDK's last run; the
+#                libraries' code in it is theirs, and its hand-written
+#                functions are the engine's whatever folder of civ3/ holds
+#                them
 #   crt          the C runtime's code, [start, end): from operator delete,
 #                after the import thunks of the last library before it, to
 #                the import thunks after it
@@ -31,6 +39,8 @@
 #                size]: the golden master's state hash takes it for zeros
 #                (rc::ModuleDesc::unhashed), as it is in a build that drops
 #                the library.
+
+engine = [0x005f7850, 0x006486d0]
 
 crt = [0x00649a80, 0x00656790]
 

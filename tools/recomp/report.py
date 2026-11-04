@@ -7,18 +7,22 @@ by level and area, and the frontier.
 
 A function is hand-written at its level (civ3/overrides.toml) or
 recompiled. Its area is that of the library whose entries reach it
-(data/areas.toml); for a hand-written one, the folder of civ3/ that defines
-it; otherwise the C runtime's within its run of code, its function's for an
-exception-handling funclet, and the game's or the engine's for the rest,
-which are interleaved and not told apart. The libraries that an issue drops
-are listed apart and left out of the totals. Import thunks are not
-functions here. A function's bytes are those of the instructions of its
-CFG, so code that two functions share counts in both.
+(data/areas.toml); the engine's within the engine's run of code; for a
+hand-written one, the folder of civ3/ that defines it; otherwise the C
+runtime's within its run of code, its function's for an exception-handling
+funclet, and the game's or the engine's for the rest, which are interleaved
+and not told apart. The libraries that an issue drops are listed apart and
+left out of the totals. Import thunks are not functions here, and nor are
+the strays of overrides.toml, data that the scan for code pointers takes
+for entries. A function's bytes are those of the instructions of its CFG,
+so code that two functions share counts in both.
 
 The game's code (the game's area and the game's or the engine's) is
 also counted by subsystem (data/areas.toml, libraries.subsystems): a
 function is in the subsystem whose seeds dominate it, the nearest of them
-on every path to it from the program's roots, and the rest is in none.
+on every path to it from the program's roots; the rest is shared, where
+those paths all go through some subsystem's code (libraries.shared), or in
+none.
 
 The frontier is the recompiled functions whose direct callees are all
 hand-written: those that call nothing among them, and those whose indirect
@@ -55,7 +59,7 @@ import iced_x86 as ix
 
 from . import overrides, registers
 from .cfg import FUNCINFO_MAGIC, Program, RecompileError
-from .libraries import dropped, edges, libraries, load_areas, subsystems, thunk
+from .libraries import dropped, edges, libraries, load_areas, shared, subsystems, thunk
 from .pe import Image
 from .metadata import DATA, metadata_for
 
@@ -68,7 +72,10 @@ ORDER = ("C runtime", "engine", "game", "game or engine", "third party")
 FOLDERS = {"crt": "C runtime", "engine": "engine", "game": "game", "net": "game", "ui": "game",
            "dcl": "third party", "libs": "third party"}
 COLUMNS = (*overrides.LEVELS, "recompiled")
-# The game's code that no subsystem's seeds dominate.
+# The game's code that no subsystem's seeds dominate, but that only the
+# subsystems' code reaches.
+SHARED = "shared"
+# The rest of it.
 NONE = "none"
 # The macros that define a hand-written function (civ3/include/civ3/override.h,
 # and the adapter of a native one, civ3/include/civ3/native.h).
@@ -213,7 +220,10 @@ def report(path: str, toml: str, src: str, table: dict, read_later: dict,
         if ov.name not in where:
             raise RecompileError(f"{toml}: [{ov.name}] is hand-written, but nothing in {src} defines it")
     crt = tuple(table["crt"])
+    engine = tuple(table["engine"])
     funclets = table["funclets"]
+    strays = {f for ov in ovr.values() for f in ov.strays} | \
+        {f for places in overrides.load_strays(toml).values() for f in places}
     libs = libraries(prog, table, by_name)
     lib_of = {va: lib for lib in libs for va in lib.functions}
     parents = funclet_parents(prog, funclets)
@@ -221,6 +231,8 @@ def report(path: str, toml: str, src: str, table: dict, read_later: dict,
     def area(va: int) -> str:
         if va in lib_of:
             return lib_of[va].name
+        if engine[0] <= va < engine[1]:
+            return "engine"
         if va in hand:
             return where[hand[va].name]
         if crt[0] <= va < crt[1]:
@@ -233,7 +245,7 @@ def report(path: str, toml: str, src: str, table: dict, read_later: dict,
     # The dropped libraries' functions but their hand-written entries are not recompiled.
     gone = dropped(prog, table, ovr)
     kept = {va for va, fn in prog.functions.items()
-            if not thunk(prog, fn) and va not in gone.gone and va not in gone.traps}
+            if not thunk(prog, fn) and va not in gone.gone and va not in gone.traps and va not in strays}
     third_party = {name: "third party" for name in table.get("libraries", {})}
     totals: dict[str, dict[str, list[int]]] = {}
     apart: dict[str, dict[str, list[int]]] = {}
@@ -247,7 +259,8 @@ def report(path: str, toml: str, src: str, table: dict, read_later: dict,
         cell[0] += 1
         cell[1] += size[va]
     game = {va for va in kept if area(va) in ("game", "game or engine")}
-    subs, sub_of = subsystems(prog, table, by_name, set(prog.functions) - game)
+    subs, sub_of = subsystems(prog, table, by_name, set(prog.functions) - game, strays)
+    common = shared(prog, sub_of, strays)
     for va in game:
         # A funclet is its function's, as for the areas.
         if va >= funclets and va in parents:
@@ -255,10 +268,19 @@ def report(path: str, toml: str, src: str, table: dict, read_later: dict,
                 sub_of[va] = s
             else:
                 sub_of.pop(va, None)
+            if parents[va] in common:
+                common.add(va)
+            else:
+                common.discard(va)
+
+    def subsystem(va: int) -> str:
+        return sub_of.get(va) or (SHARED if va in common else NONE)
+
     by_sub: dict[str, dict[str, list[int]]] = {s.name: {c: [0, 0] for c in COLUMNS} for s in subs}
+    by_sub[SHARED] = {c: [0, 0] for c in COLUMNS}
     by_sub[NONE] = {c: [0, 0] for c in COLUMNS}
     for va in game:
-        cell = by_sub[sub_of.get(va, NONE)][hand[va].level if va in hand else "recompiled"]
+        cell = by_sub[subsystem(va)][hand[va].level if va in hand else "recompiled"]
         cell[0] += 1
         cell[1] += size[va]
     frontier = []
@@ -330,7 +352,7 @@ def report(path: str, toml: str, src: str, table: dict, read_later: dict,
                                             "hand-written reached": [0, 0]})
             cells = [cell]
             if va in game:
-                cells.append(cov_sub.setdefault(sub_of.get(va, NONE), {c: [0, 0] for c in cell}))
+                cells.append(cov_sub.setdefault(subsystem(va), {c: [0, 0] for c in cell}))
             for col, inside in (("all", True), ("reached", va in everywhere), ("hand-written", va in hand),
                                 ("hand-written reached", va in hand and va in everywhere)):
                 if inside:
@@ -360,7 +382,9 @@ def report(path: str, toml: str, src: str, table: dict, read_later: dict,
     return {
         "areas": {a: totals[a] for a in ORDER if a in totals},
         "subsystems": [{"name": s.name, "title": s.title, "issue": s.issue, "columns": by_sub[s.name]} for s in subs]
-        + [{"name": NONE, "title": "in no subsystem", "issue": None, "columns": by_sub[NONE]}],
+        + [{"name": SHARED, "title": "reached only through the subsystems' code", "issue": None,
+            "columns": by_sub[SHARED]},
+           {"name": NONE, "title": "in no subsystem", "issue": None, "columns": by_sub[NONE]}],
         "apart": [{"name": lib.name, "title": lib.title, "issue": lib.issue,
                    "dropped": all(e in hand or e in lib.unreachable for e in lib.entries), "columns": apart.get(lib.name, {}),
                    "entries": lib.entries} for lib in libs if lib.issue is not None],

@@ -83,6 +83,8 @@ def main(argv=None) -> int:
         prog = Program(img, metadata)
         prog.discover()
         ovr = overrides.load(args.overrides) if args.overrides else {}
+        if args.overrides:
+            overrides.check_strays(prog, overrides.load_strays(args.overrides), ovr)
         # The exe's libraries that are dropped rather than rewritten
         # (libraries.py): what is left of them once their entries are
         # hand-written is not recompiled, and what their original code

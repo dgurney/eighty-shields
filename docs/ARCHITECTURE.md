@@ -1249,13 +1249,19 @@ It counts functions and instruction bytes by level (and
 recompiled) and by area, and lists the frontier: the recompiled functions whose
 direct callees are all hand-written, the largest first, marking those with
 indirect calls, whose callees are not known (`--json` has all of them).
-Import thunks are not counted, and code that two functions share counts in
-both. The areas (`tools/recomp/data/areas.toml`):
+Import thunks are not counted, nor the strays of `overrides.toml` (a hand-written
+function's `stray`, and `[strays]` for recompiled ones): places inside a function that the
+scan for code pointers takes for entries from data that holds no pointer. Code that two
+functions share counts in both. The areas (`tools/recomp/data/areas.toml`):
 
 - **the C runtime**: its run of code, from operator delete to the import thunks after it;
-- **the engine** and **the game**: for hand-written functions, the folder of `civ3/` that
-  defines them (`engine/`; `game/` and `net/`). The linker interleaved the two, so
-  the recompiled rest is one area, **game or engine**;
+- **the engine**: its run of code after the game's (#275), from the arena to the last
+  function before the GameSpy SDK's last run, but the libraries' code in it, hand-written
+  functions included;
+- **the engine** and **the game** elsewhere: for hand-written functions, the folder of
+  `civ3/` that defines them (`engine/`; `game/`, `net/` and `ui/`). A few of the engine's
+  objects (DataIO, the ini file's path) are among the game's, so the recompiled rest is
+  one area, **game or engine**;
 - **third party**: PKWARE's DCL, the functions that its entries (`crc32`, `implode`,
   `explode`) reach, short of the C runtime, and `civ3/libs/`, the dropped libraries'
   entries, which the report lists apart;
@@ -1280,8 +1286,10 @@ one's, whatever other subsystems' patterns, addresses or vtables list it (the ci
 founding, capture and loss and the player's turn, which the cities' `city_*` and the
 players' `player_*` would take too). Otherwise a function that several subsystems list as a seed, such as
 DataIO's slots in every object's vtable, or one that two name, is none of them, and
-funclets go with their function. The rest is in "none". The rows add up to the two
-areas' rows; with `--coverage` the report also gives what the sessions reach of each
+funclets go with their function. The rest is "shared" where every path to it goes through
+some subsystem's code, if through no one subsystem's seeds (a helper that two subsystems
+call), and in "none" otherwise: code that something outside the subsystems reaches,
+which no issue plans yet. The rows add up to the two areas' rows; with `--coverage` the report also gives what the sessions reach of each
 subsystem, and the frontier gives each function's subsystem.
 
 Intel's CPU-info library and the GameSpy SDK are dropped rather than rewritten (#86,

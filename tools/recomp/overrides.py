@@ -15,12 +15,14 @@ Each hand-written function has a `level`, how far it is from a
 transcription of the original (LEVELS, docs/ARCHITECTURE.md, "Levels of
 hand-written code"); report.py counts them.
 
-Two tables are not functions: [globals] names game globals, with their
+Three tables are not functions: [globals] names game globals, with their
 address (and the size of a table, for the tester), and [imports] names
 the Win32 functions that hand-written code calls through the import
 table, by DLL. names() resolves both in the image, and
 header() writes them as the constants of `civ3::globals` and
-`civ3::imports` (civ3/include/civ3/override.h).
+`civ3::imports` (civ3/include/civ3/override.h). [strays] lists the strays
+of recompiled functions (load_strays()), as a hand-written function's
+`stray` does its own.
 
 sources() lists the hand-written code's files, for the game's build
 (`python -m recomp handwritten-sources`, CMakeLists.txt) and the tester's.
@@ -48,7 +50,7 @@ RETURNED_EAX = {"al": registers.parse(["al"]), "ax": registers.parse(["ax"]), "n
 # The x87 precision controls the tester's states can start with, in bits.
 PRECISIONS = (24, 53, 64)
 # Tables of overrides.toml that are not functions.
-RESERVED = ("globals", "imports")
+RESERVED = ("globals", "imports", "strays")
 # The tester's dedicated tests (tests/gen_overrides.py), which test an
 # override with `test = "<name>"` instead of states made from its args.
 TESTS = ("dcl", "flc", "heap", "pcx", "text")
@@ -328,6 +330,28 @@ def load(path: str) -> dict[int, Override]:
     return out
 
 
+def load_strays(path: str) -> dict[int, tuple[int, ...]]:
+    """[strays]: the places in recompiled functions that the scan for code
+    pointers takes for entries of their own from data that holds no
+    pointer, as `0x<function> = [addresses]`. The report leaves them out."""
+    spec = _read(path).get("strays", {})
+    if not isinstance(spec, dict):
+        raise RecompileError(f"{path}: [strays] is not a table")
+    out = {}
+    for key, places in spec.items():
+        try:
+            va = int(key, 16) if key.startswith("0x") else -1
+        except ValueError:
+            va = -1
+        if not 0 < va < 1 << 32:
+            raise RecompileError(f"{path}: [strays] has {key}, not the address of a function")
+        if not isinstance(places, list) or not places or \
+                not all(isinstance(a, int) and not isinstance(a, bool) for a in places):
+            raise RecompileError(f"{path}: [strays] has {key} = {places!r}, not a list of addresses")
+        out[va] = tuple(places)
+    return out
+
+
 def stack_args(args) -> int:
     """How many of an override's args (its kinds in overrides.toml) are on
     the stack: those not in a register or the x87 stack."""
@@ -554,6 +578,32 @@ def reachable(prog: Program, owners: dict[int, set[int]]) -> set[int]:
     return live
 
 
+def stray_of(prog: Program, fn, code: list, f: int) -> bool:
+    """Whether `f` is an entry that the scan for code pointers takes from
+    within `code`, the instructions of `fn` past its entry: at one of
+    them, or inside one, where the bytes it takes for a pointer happen to
+    fall."""
+    return f != fn.entry and f in prog.scanned and any(ins.ip <= f < ins.ip + ins.len for ins in code)
+
+
+def check_strays(prog: Program, strays: dict[int, tuple[int, ...]], overrides: dict[int, Override]):
+    """Refuses a stray of [strays] (load_strays()) that is no entry the scan
+    for code pointers takes from its function's code, and one of a
+    hand-written function, whose `stray` has it."""
+    noreturn = {va for va, ov in overrides.items() if ov.noreturn}
+    for va, places in sorted(strays.items()):
+        fn = prog.functions.get(va)
+        if fn is None:
+            raise RecompileError(f"[strays] has {va:08x}, which is not the entry of a function")
+        if va in overrides and not overrides[va].recompiled:
+            raise RecompileError(f"[strays] has {va:08x}, which is hand-written: its `stray` lists them")
+        code = runs(fn, noreturn)
+        for f in places:
+            if not stray_of(prog, fn, code, f):
+                raise RecompileError(f"[strays]: {f:08x} is no entry that the scan for code pointers takes "
+                                     f"from {va:08x}'s code")
+
+
 def check(prog: Program, overrides: dict[int, Override]):
     """Refuses overrides whose calling convention a hand-written function
     cannot keep: it reads and writes the Cpu at its entry and return only.
@@ -620,9 +670,10 @@ def check(prog: Program, overrides: dict[int, Override]):
             # that are hand-written too or that nothing reaches. So may the
             # entries of its `stray`: data that the scan for code pointers
             # takes for pointers into it, whose copies never run.
-            code = {ins.ip for ins in runs(fn, noreturn)}
+            insns = runs(fn, noreturn)
+            code = {ins.ip for ins in insns}
             for f in ov.strays:
-                if f not in prog.scanned or f not in code:
+                if not stray_of(prog, fn, insns, f):
                     raise RecompileError(f"override {ov.name}: its stray {f:08x} is no entry that the scan for "
                                          "code pointers takes from its code")
             shared = sorted(f for f in {f for ip in code for f in owners[ip]}

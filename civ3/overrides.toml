@@ -85,7 +85,7 @@
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/.
 #
-# Two tables are not functions:
+# Three tables are not functions:
 #   [globals]   game globals that hand-written code uses, or that the
 #               tester sets for it (`globals` above), as
 #               <name> = { address = <address> }. The code reads them at
@@ -95,6 +95,8 @@
 #               <dll> = ["<function>", ...]; the import table has their
 #               IAT slots, civ3::imports::<function>, for
 #               civ3::call_import.
+#   [strays]    the `stray` of recompiled functions, as
+#               0x<function> = [addresses]
 
 # Named game globals and imports.
 
@@ -2078,6 +2080,21 @@ user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", 
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
 gdi32 = ["StretchBlt"]
 ole32 = ["CoCreateGuid"]
+
+# The strays of recompiled functions, as a hand-written function's `stray`
+# lists its own: places in them that the scan for code pointers takes for
+# entries from data that holds no pointer, which the progress report leaves
+# out, as 0x<function> = [addresses] (overrides.check_strays).
+[strays]
+# The victory status and histograph's draw: "PDT" in the C runtime's time
+# zone names (.data 0x0073d464), which points inside an instruction, and
+# "_TT" in the end-of-game table (.data 0x0072966c).
+0x00545950 = [0x00544450, 0x0054545f]
+# Two of the 16-bit pairs of tables at .data 0x0073a23c and 0x0073a6d4.
+0x0047f560 = [0x00480110]
+# Bytes of .data 0x00672f34, and an import's hint and name at 0x0067e52c.
+0x00606000 = [0x00606060]
+0x0061ff50 = [0x00620000]
 
 # The statically linked C runtime (MSVC 6).
 
