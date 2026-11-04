@@ -14589,15 +14589,15 @@ returns = "none"
 level = "native"
 
 # The read allocates a table of as many entries as the scenario's counts
-# sum, and never checks it: each count is one that its records hold, never
-# a random word (only-of), as the scenario's read makes them.
+# sum, and never checks it: each count is its records' (the pedia kinds
+# write them), as the scenario's read makes them.
 [civilopedia_read]
 address = 0x004c9930
-args = ["ecx=civilopedia", "pedia-file", "pedia-file", "one-of:1"]
+args = ["ecx=civilopedia", "pedia-file", "pedia-file", "only-of:0"]
 # Its reading of the install's Civilopedia makes some 130 entries and nodes
 # on the heap.
 heap = 0x60000
-globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_game_concepts_keys = "image", str_civilopedia_file = "image", __lc_handle = "image", scenario_tech_count = "only-of:1,2", scenario_techs = "pedia-techs", scenario_building_count = "only-of:1,2", scenario_buildings = "pedia-buildings", scenario_good_count = "only-of:1,2", scenario_goods = "pedia-goods", scenario_unit_type_count = "only-of:1,2", scenario_unit_types = "pedia-units", scenario_worker_job_count = "only-of:1,2", scenario_worker_jobs = "pedia-jobs", scenario_terrain_count = "only-of:14", scenario_terrains = "pedia-terrains", scenario_government_count = "only-of:1,2", scenario_governments = "pedia-governments", scenario_civilization_count = "only-of:1,2,3", scenario_civilizations = "pedia-civilizations", "civilopedia_concept_vtable+8" = "callback:thiscall0", "civilopedia_invalid_vtable+8" = "callback:thiscall0", "civilopedia_tech_vtable+8" = "callback:thiscall0", "civilopedia_unit_vtable+8" = "callback:thiscall0", "civilopedia_government_vtable+8" = "callback:thiscall0" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_game_concepts_keys = "image", str_civilopedia_file = "image", __lc_handle = "image", scenario_techs = "pedia-techs", scenario_buildings = "pedia-buildings", scenario_goods = "pedia-goods", scenario_unit_types = "pedia-units", scenario_worker_jobs = "pedia-jobs", scenario_terrain_count = "only-of:14", scenario_terrains = "pedia-terrains", scenario_governments = "pedia-governments", scenario_civilizations = "pedia-civilizations", "civilopedia_concept_vtable+8" = "callback:thiscall0", "civilopedia_invalid_vtable+8" = "callback:thiscall0", "civilopedia_tech_vtable+8" = "callback:thiscall0", "civilopedia_unit_vtable+8" = "callback:thiscall0", "civilopedia_government_vtable+8" = "callback:thiscall0" }
 returns = "none"
 level = "native"
 

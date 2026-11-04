@@ -37,8 +37,9 @@ front end" and "The Civilopedia"):
   the tester's heap. The golden master's menus and interface sessions
   check the whole reading, by the pages it draws.
 - pedia-<kind>: the scenario's records that the Civilopedia's reading
-  makes entries of, three of each (14 terrains, as the game's) with a name
-  and a key or none, at their sizes and offsets.
+  makes entries of, as many as a scenario file with the fewest has (14
+  terrains, as the game's), with their count (COUNTS), each with a name and
+  a key or none, at their sizes and offsets.
 """
 
 from __future__ import annotations
@@ -229,11 +230,28 @@ def civilopedia(rng: random.Random, lay, st, guests, places) -> int:
     return place(lay, st, data)
 
 
-def records(rng: random.Random, lay, st, base: str, guests) -> int:
+# The scenario's count of each kind's records (a global the read sums
+# entries by) and its section, whose counts in the install's scenario files
+# are the real ones.
+COUNTS = {"pedia-techs": ("scenario_tech_count", "TECH"), "pedia-buildings": ("scenario_building_count", "BLDG"),
+          "pedia-goods": ("scenario_good_count", "GOOD"), "pedia-units": ("scenario_unit_type_count", "PRTO"),
+          "pedia-jobs": ("scenario_worker_job_count", "TFRM"),
+          "pedia-governments": ("scenario_government_count", "GOVT"),
+          "pedia-civilizations": ("scenario_civilization_count", "RACE")}
+
+
+def records(rng: random.Random, lay, st, base: str, guests, places: dict[str, int]) -> int:
     size, name_at, key_at = RECORDS[base]
     # The terrains are the game's 14, which the count of the entries
-    # assumes (it makes those up to 17).
-    n = 14 if base == "pedia-terrains" else 3
+    # assumes (it makes those up to 17). The others are as many as one of
+    # the scenario files with the fewest has (the reading's work grows
+    # with them), and their count says so.
+    if base == "pedia-terrains":
+        n = 14
+    else:
+        name, tag = COUNTS[base]
+        n = rng.choice(sorted(set(real_biq.counts(tag)))[:2] or [3])
+        st.write(places[name], d(n))
     data = Sparse(size * n)
     if base == "pedia-civilizations":
         vtable = place(lay, st, bytes(0xc) + d(guests["civilization_name"]))
@@ -349,5 +367,5 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             return place(lay, st, (PEDIA_TEXTS if ctx["pedia-read"] else b"none") + b"\0")
         return place(lay, st, (b"i.txt" if ctx["pedia-read"] else b"none") + b"\0")
     if base in RECORDS:
-        return records(rng, lay, st, base, guests)
+        return records(rng, lay, st, base, guests, places)
     raise ValueError(base)

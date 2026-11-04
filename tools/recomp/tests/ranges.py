@@ -97,6 +97,13 @@ _SCENARIO_ARRAYS = {"buildings": "building_count", "cities": "city_count", "citi
                     "world_sizes": "world_size_count", "game_setup.playable_civs": "game_setup.playable_civ_count",
                     "rules.spaceship_parts": "rules.spaceship_part_count",
                     "rules.culture_level_names": "rules.culture_level_count"}
+# The globals that hold a copy of the scenario's count of a section's
+# records (the loader sets both), by the scenario's field.
+SCENARIO_COUNT_GLOBALS = {"scenario_good_count": "resource_count", "scenario_building_count": "building_count",
+                          "scenario_civilization_count": "civilization_count",
+                          "scenario_government_count": "government_count", "scenario_tech_count": "tech_count",
+                          "scenario_unit_type_count": "unit_type_count",
+                          "scenario_worker_job_count": "worker_job_count"}
 ARRAY_COUNTS: dict[str, tuple[str | None, str, int]] = {
     **{f"scenario.{a}[]": (None, c, 1) for a, c in _SCENARIO_ARRAYS.items()},
     **{f"game.per_tech_{k}[]": ("scenario", "tech_count", 1) for k in (1, 2)},
@@ -198,6 +205,9 @@ def scenario_limits(rec: "Record") -> dict[str, tuple[int, int]]:
             n = real_biq.counts(SCENARIO_RECORDS.get(f"scenario.{array}[]", ""))
             if n:
                 _scenario_limits[f"scenario|{count}"] = (min(n), max(n))
+        for g, count in SCENARIO_COUNT_GLOBALS.items():
+            if f"scenario|{count}" in _scenario_limits:
+                _scenario_limits[f"g:{g}"] = _scenario_limits[f"scenario|{count}"]
     return _scenario_limits
 
 
@@ -873,8 +883,12 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
             if ri is None:
                 continue
             label = f"{where} {k.text}"
+            # (A global's copy of a scenario's count passes at the counts of
+            # the install's scenario files, as the scenario's field does.)
+            scen = scens.get(where) if where.startswith("g:") else None
             why = _input_finding(ri, v, lims.get(where if where.startswith("g:") else f"{name}:{where}")
-                                 or lims.get(f"input:{where}") or lims.get(f"kind:{k.base}"))
+                                 or lims.get(f"input:{where}") or lims.get(f"kind:{k.base}")
+                                 or (scen and {"lo": scen[0], "hi": scen[1]}))
             if why and not _marked(st, where):
                 out.setdefault(label, why)
             pointees = ri.get("pointees", {})

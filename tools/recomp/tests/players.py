@@ -29,7 +29,7 @@ import copy
 import random
 import struct
 
-from . import harness, world
+from . import harness, real_biq, world
 
 P = world.PLAYER
 # The save formats, (major, minor): the current, the oldest (minor 0) with
@@ -50,12 +50,12 @@ GLOBALS = ("save_major", "save_minor", "scenario_biq_major", "scenario_biq_minor
 # records' write, read and size.
 GUESTS = (("thiscall1", 0x00), ("record1", 0x08), ("record1", 0x0C), ("record0", 0x10))
 DEFAULT = {"format": 0, "flag": 1, "record": "exact", "version": 4, "fails": None, "lists": "some",
-           "counts": "small", "landmasses": 2, "ring": "some", "biq": 0}
+           "counts": "files", "landmasses": 2, "ring": "some", "biq": 0}
 EDGES = ([{"format": f} for f in range(1, len(FORMATS))] + [{"flag": 0}, {"flag": 0x80}]
          + [{"record": r} for r in ("short", "long", "empty", "fourcc")]
          + [{"version": v} for v in (0, 1, 2, 3, 5, -1)] + [{"fails": k} for k in range(3)]
          + [{"lists": m} for m in ("empty", "negative", "fewer")]
-         + [{"counts": m} for m in ("zero", "game", "bases")] + [{"landmasses": n} for n in (0, 1, 4)]
+         + [{"counts": m} for m in ("least", "game", "bases")] + [{"landmasses": n} for n in (0, 1, 4)]
          + [{"ring": m} for m in ("empty", "wraps", "below", "below-empty")]
          + [{"format": 1, "biq": b} for b in range(1, len(BIQ_VERSIONS))])
 M32 = 0xFFFFFFFF
@@ -71,20 +71,36 @@ def choices(rng: random.Random, edge: int | None) -> dict:
             "version": rng.choice((4, 4, 4, 0, 1, 2, 3, 5, -1)),
             "fails": rng.randrange(3) if rng.random() < 0.15 else None,
             "lists": rng.choice(("some", "some", "empty", "negative", "fewer")),
-            "counts": rng.choice(("small", "small", "small", "zero", "game", "bases")),
+            "counts": rng.choice(("files", "files", "files", "least", "game", "bases")),
             "landmasses": rng.choice((0, 1, 2, 3, 4)), "ring": rng.choice(("some", "empty", "wraps", "below", "below-empty")),
             "biq": rng.randrange(len(BIQ_VERSIONS))}
 
 
+# The sections whose records the counts count (but the base unit types'):
+# the install's scenario files' counts of them are the real ones.
+COUNT_TAGS = {"scenario_building_count": "BLDG", "scenario_good_count": "GOOD"}
+# The strategy copies the load adds to a file's PRTO records, which the
+# unit types' count has and the base count has not: real games' are 2 to
+# 17 more (20 and 22, 124 and 141).
+STRATEGY_COPIES = (0, 2, 5, 17)
+
+
 def counts(rng: random.Random, mode: str) -> dict[str, int]:
-    if mode == "zero":
-        return dict.fromkeys(COUNT_GLOBALS, 0)
+    """The scenario's counts, as the install's scenario files have them: the
+    least of each ("least"), the game's ("game"), any file's ("files"), or
+    with many strategy copies ("bases"), so that the read's choice of the
+    two unit counts shows."""
     if mode == "game":
         return dict(zip(COUNT_GLOBALS, GAME_COUNTS))
-    out = {g: rng.choice((0, 1, 2, 3, 5, 8)) for g in COUNT_GLOBALS}
-    if mode == "bases":
-        out["scenario_base_unit_type_count"] = out["scenario_unit_type_count"] + rng.randrange(1, 4)
-    return out
+    files = {g: real_biq.counts(t) or [n] for (g, t), n in zip(COUNT_TAGS.items(), (83, 26))}
+    bases = real_biq.counts("PRTO") or [124]
+    pick = min if mode == "least" else rng.choice
+    out = {g: pick(n) for g, n in files.items()}
+    base = pick(bases)
+    copies = STRATEGY_COPIES[-1] if mode == "bases" else 0 if mode == "least" else rng.choice(STRATEGY_COPIES)
+    # Ten spaceship parts, the rules' (RULE) in every file.
+    return out | {"scenario_base_unit_type_count": base, "scenario_unit_type_count": base + copies,
+                  "scenario_spaceship_part_count": 10}
 
 
 def units_read(g: dict[str, int]) -> int:
