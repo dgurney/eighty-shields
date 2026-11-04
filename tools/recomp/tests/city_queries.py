@@ -166,9 +166,9 @@ def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool, t
     data = harness.Sparse(BUILDING_SIZE * max(n, 1))
     for i in range(n):
         at = BUILDING_SIZE * i
-        # The improvement it doubles the happiness of, mostly none, as the
-        # install's scenarios name only their first 20.
-        values = {"doubles_happiness_of": M32 if rng.random() < 0.5 else rng.randrange(min(n, 20)),
+        # The improvement it doubles the happiness of, or none, one of the
+        # first 20, as the install's scenarios name.
+        values = {"doubles_happiness_of": rng.randrange(-1, max(min(n, 20), 1)),
                   "required_building": M32 if rng.random() < 0.6 else rng.randrange(n),
                   "bombard_defence": rng.choice((0, 0, 0, 1, 2, 8)), "defence_bonus": rng.choice((0, 25, 50, 100)),
                   "maintenance": rng.randrange(5), "required_building_count": rng.choice((1, 1, 2, 5)),
@@ -282,10 +282,9 @@ def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int, n: int
     for k in range(12):
         data.pack_into("<i", CITY_YIELDS + 4 * k, rng.randrange(-2, 40) if rng.random() < 0.95 else
                          rng.choice((0, 200, 1000)))
-    # A few of them built, as many as a young city has.
     bits = bytearray(rng.randbytes(32)) if rng.random() < 0.1 else bytearray(32)
     for b in range(n):
-        if rng.random() < 0.15:
+        if rng.random() < 0.5:
             bits[b >> 3] |= 1 << (b & 7)
     data[CITY_IMPROVEMENTS:CITY_IMPROVEMENTS + 32] = bits
     # And its copy, which the game sets with it (city.h's improvements_too).
@@ -312,7 +311,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if edge is not None:
         n, capital, table = CITY_WORLDS[edge]
     else:
-        n = rng.choice(BUILDING_COUNTS)
+        # One of BUILDING_COUNTS, by a draw of 0 to 9.
+        n = BUILDING_COUNTS[(rng.randrange(1, 10) if rng.random() < 0.9 else rng.choice((0, 1))) % len(BUILDING_COUNTS)]
         capital, table = rng.choice(CAPITALS), rng.choice(("none", "empty", "keys", "keys", "keys"))
     # A world whose kinds need a city the list has (a spy's target's
     # capital): its own city and the next in their slots, the list whole.

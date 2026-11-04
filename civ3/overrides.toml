@@ -5278,7 +5278,7 @@ level = "native"
 address = 0x005025b0
 args = ["ecx=phase-reviewer", "phase-other"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3" }
-states = 512
+states = 1024
 returns = "none"
 level = "native"
 
@@ -8155,6 +8155,8 @@ level = "native"
 address = 0x0044b010
 args = ["ecx=move-unit", "move-x", "move-y"]
 globals = { map = "map-world" }
+# Its pillage needs an AI's unit of the ability beside an enemy's land.
+states = 192
 returns = "none"
 level = "native"
 

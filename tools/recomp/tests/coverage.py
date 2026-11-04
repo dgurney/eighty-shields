@@ -31,6 +31,9 @@ _RACE_LISTS = ("its only callers (0x00596362 and 0x0059b50d, and the same two fo
 
 
 EXCEPTIONS: dict[str, str] = {
+    "player_limit_rates": ("its stop with every rate at the government's cap and the rates short of the whole "
+                           "needs a cap of 3 or less, which no scenario file of the install has (their GOVT "
+                           "records' rate_cap is 5 to 10, real games' 10)"),
     "unit_type_has_ability": ("every caller asks for an ability below 31: the constants of its 150-odd calls and of "
                               "the unit's has_ability (0x005bc8b0), which passes its own on, and the general tile "
                               "search's filter, its object's +0x18 (0x00a46958), which only the object's static "

@@ -1811,12 +1811,11 @@ def negotiations_world(rng: random.Random, lay, st, places: dict[str, int], gues
 
 
 def game_setup_list(rng: random.Random, lay, st, places: dict[str, int]):
-    """The game setup's playable civilizations and their alliances (RACE
-    records' indexes past the barbarians', alliances 0 to 2), a count with
-    its arrays."""
+    """The game setup's playable civilizations and their alliances (of the
+    world's races, alliances 0 to 2), a count with its arrays."""
     if "game_setup" in places:
         n = rng.choice((0, 1, 2, 3, 3))
-        civs = place(lay, st, b"".join(struct.pack("<i", rng.randrange(1, 32)) for _ in range(n)) or bytes(4))
+        civs = place(lay, st, b"".join(struct.pack("<i", rng.randrange(CIVS)) for _ in range(n)) or bytes(4))
         alliances = place(lay, st, b"".join(struct.pack("<i", rng.choice((0, 1, 2))) for _ in range(max(n, 1))))
         st.write(places["game_setup"] + 8, struct.pack("<IIi", civs, alliances, n))
 
