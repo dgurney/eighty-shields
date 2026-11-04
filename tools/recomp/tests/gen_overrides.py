@@ -5355,9 +5355,15 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             # The unit list's slots and last where the test sets them.
             listed = {dest - places["unit_list"]: vals[j2] for j2, (dest, _) in enumerate(args)
                       if places and isinstance(dest, int) and dest - places.get("unit_list", 0) in (4, 0x10)}
+            # The read's unit is a new one, as the load's (docs/re/units.md,
+            # "The UNIT record"), and its records are of the save's format.
+            major = next((vals[j2] for j2, (dest, _) in enumerate(args)
+                          if places and dest == places.get("save_major")), None)
             vals[j], record = unit_object(rng, lay, st, k, guests, picks[j], [picks[j2] for j2 in records],
-                                          (listed[4], listed[0x10]) if len(listed) == 2 else None)
-            invariants.register(st, "unit", vals[j])
+                                          (listed[4], listed[0x10]) if len(listed) == 2 else None,
+                                          name == "unit_read", major)
+            if name != "unit_read":
+                invariants.register(st, "unit", vals[j])
             for j2, a in zip(records, record):
                 vals[j2] = a
         for j, (_, k) in enumerate(args):
@@ -6699,10 +6705,15 @@ def one_of(rng: random.Random, k: Kind, edge: int | None, other: list[int] = ())
 
 
 def unit_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[str, Snippet], edge: int | None,
-                record_edges: list[int | None], unit_list: tuple[int, int] | None) -> tuple[int, list[int]]:
+                record_edges: list[int | None], unit_list: tuple[int, int] | None, loaded: bool = False,
+                major: int | None = None) -> tuple[int, list[int]]:
     """A unit (world.unit_object) with the callbacks of `k` in its
     escorters' vtable, its records, and escorters in the unit list whose
-    slots and last are `unit_list`."""
+    slots and last are `unit_list`; with `loaded`, a new one that the load
+    reads a record of the save format `major` into."""
+    if loaded:
+        return objects.loaded_unit(rng, lay.place, st.write, vtable_words(rng, k, guests), record_edges,
+                                   unit_list, major)
     return objects.unit_object(rng, lay.place, st.write, vtable_words(rng, k, guests), edge, record_edges,
                                unit_list)
 

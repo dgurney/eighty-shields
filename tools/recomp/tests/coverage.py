@@ -41,6 +41,9 @@ EXCEPTIONS: dict[str, str] = {
     "map_reset_terrain": ("the map's generation passes it ocean (13) and no renumbering, its only caller in a game; "
                           "the other terrains (14 to 23's jump table) and the renumbering are for callers through "
                           "the vtable that no session reaches (docs/re/map.md, reset_terrain)"),
+    "unit_read": ("the load reads each UNIT record into a new unit (docs/re/units.md, the UNIT record), whose "
+                  "escorters are the ten free slots its constructor gives: the loop that lets go of the units "
+                  "they list (0x005cd0d1) runs in no game"),
     "player_limit_rates": ("its stop with every rate at the government's cap and the rates short of the whole "
                            "needs a cap of 3 or less, which no scenario file of the install has (their GOVT "
                            "records' rate_cap is 5 to 10, real games' 10)"),

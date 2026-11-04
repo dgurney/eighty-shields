@@ -3722,7 +3722,7 @@ level = "readable"
 [unit_read]
 address = 0x005cd0a0
 args = ["ecx=unit", "unit-record"]
-globals = { save_major = "enum:0x1a", save_minor = "one-of:0,1,0x10000", "unit_list+4" = "pointer-or-null:0x80", "unit_list+0x10" = "only-of:0xffffffff,0,7,15" }
+globals = { save_major = "enum:0x1a", save_minor = "one-of:0,1,0x10000", "unit_list+4" = "pointer:0x80", "unit_list+0x10" = "only-of:0,7,15" }
 level = "readable"
 
 # What the units' functions call: the escorters' reset to ten free slots,

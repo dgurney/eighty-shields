@@ -517,6 +517,84 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
         write(records[-1], out + rng.randbytes(UNIT_RECORD_ROOM))
     return obj, records
 
+IDLS_FOURCC = int.from_bytes(b"IDLS", "little")
+# The base's constructor's block, set_block(+0x20, +0x1ed, 1) (docs/re/units.md,
+# "Construction"): its last byte and its size.
+UNIT_CTOR_BLOCK_LAST, UNIT_CTOR_BLOCK_SIZE = 0x1ED, 0x1CE
+
+
+def unit_record_size(major: int) -> int:
+    """The size of the UNIT record's block in a save of the format `major`
+    (docs/re/units.md, the read): today's 0x1d8 from 0x18 on, 0x1ce for
+    0x13 to 0x17, 0x1cd for 0x12, and before that the 0x74 bytes of the
+    first block, after which the read copies the file's next bytes."""
+    m = major - (1 << 32) if major >= 0x80000000 else major
+    return 0x1D8 if m >= 0x18 else 0x1CE if m >= 0x13 else 0x1CD if m == 0x12 else 0x74
+
+
+def unit_record_body(rng: random.Random, size: int, version: int) -> bytes:
+    """A unit's fields from 0x20 as a saved game holds them: a spawned unit's
+    (UNIT_INIT), at a place, of an owner, race, type and experience the
+    game gives, with the record's version where the block has it."""
+    data = bytearray(UNIT_RECORD[0] + max(size, UNIT_RECORD[1]))
+    unit_init(data)
+    owner = rng.randrange(32)
+    for off, v in ((0x20, rng.randrange(64)), (0x24, rng.randrange(100)), (0x28, rng.randrange(100)),
+                   (UNIT_OWNER, owner), (0x38, rng.randrange(32)), (0x3C, -1 if owner else 0x4B),
+                   (0x40, rng.randrange(16)), (0x44, rng.randrange(4))):
+        struct.pack_into("<i", data, off, v)
+    struct.pack_into("<i", data, UNIT.offset("record_version"), version)
+    return bytes(data[UNIT_RECORD[0]:UNIT_RECORD[0] + size])
+
+
+def loaded_unit(rng: random.Random, place, write, vtable: list[int], record_edges: list[int | None],
+                unit_list: tuple[int, int] | None, major: int | None) -> tuple[int, list[int]]:
+    """A unit as the load makes one to read a record into (docs/re/units.md,
+    "Construction"): the constructors' parts only, its game's fields and
+    animation what the memory held (the driver's fill). Its DataIO is
+    "UNIT" with the base's block (+0x20 to +0x1ed), its escorters an
+    "IDLS" DataIO of ten free slots, its escorters' vtable `vtable`
+    (words); the unit list (`unit_list`'s slots and last) has it not yet. Its records, one for each of
+    `record_edges`, are of the save format `major`: today's of version 2
+    mostly, else 0 or 1 (saves before the escorters' record), or an older
+    format's block, each with the file's next bytes after it."""
+    u = UNIT
+    data = Sparse(u.size)
+    obj = place(u.size, 0)
+    table = place(4 * len(vtable), 0)
+    write(table, b"".join(w.to_bytes(4, "little") for w in vtable))
+    for k, v in enumerate((table, 0, UNIT_FOURCC, UNIT_CTOR_BLOCK_SIZE, 0, obj + UNIT_RECORD[0],
+                           obj + UNIT_CTOR_BLOCK_LAST)):
+        data.pack_into("<I", 4 * k, v & 0xFFFFFFFF)
+    item = place(4, 0)
+    write(item, table.to_bytes(4, "little"))
+    u.set(data, "item_vtable", item)
+    first = place(40, 0)
+    write(first, b"\xff" * 40)
+    for k, v in enumerate((table, 0, IDLS_FOURCC, 0, 0, first, first)):
+        data.pack_into("<I", UNIT_ESCORTERS + 4 * k, v)
+    u.set(data, "escorters_unknown_1c", 1)
+    u.set(data, "escorters_count", 10)
+    u.set(data, "escorters_first", first)
+    u.set(data, "escorters_last", first + 40)
+    u.set(data, "escorters_end", first + 40)
+    write(obj, data)
+    # The list's slots, all free: the load puts the unit at its id after
+    # the read.
+    if unit_list and unit_list[0]:
+        write(unit_list[0], struct.pack("<iI", -1, 0) * UNIT_LIST_SLOTS)
+    size = unit_record_size(major if major is not None else 0x18)
+    records = []
+    for e in record_edges:
+        version = (2, 1, 0)[e % 3] if e is not None else rng.choice((2, 2, 2, 1, 0))
+        out = UNIT_FOURCC.to_bytes(4, "little") + size.to_bytes(4, "little") + unit_record_body(rng, size, version)
+        # The file's next bytes: an older format's rest of the unit, which
+        # the read copies on, or the escorters' record.
+        records.append(place(len(out) + UNIT_RECORD_ROOM, rng.randrange(4)))
+        write(records[-1], out + unit_record_body(rng, UNIT_RECORD_ROOM, version))
+    return obj, records
+
+
 # The scenario's records (civ3/include/civ3/game/biq/): a unit type with its
 # three lists, a list on its own (MSVC 6's vector<int> at its `items`), a
 # terrain and a resource.
