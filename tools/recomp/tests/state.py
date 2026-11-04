@@ -13,8 +13,10 @@ if cython.compiled:
     from cython.cimports.cpython.unicode import PyUnicode_AsUTF8AndSize
     from cython.cimports.libc.string import memcpy, memset
     from cython.cimports.recomp.tests.wire import Wire
+    from cython.cimports.recomp.tests.writes import WriteIndex as NativeWriteIndex
 else:
     Wire = object
+    NativeWriteIndex = object
 
 M32 = 0xFFFFFFFF
 
@@ -181,6 +183,45 @@ class Sparse:
         return out
 
 
+@cython.cclass
+class WriteIndex:
+    core = cython.declare(NativeWriteIndex)
+    writes = cython.declare(list)
+    count = cython.declare(cython.Py_ssize_t)
+
+    def __init__(self, writes):
+        self.writes = writes
+
+    @cython.cfunc
+    @cython.locals(k=cython.Py_ssize_t, at=cython.longlong, data=bytes)
+    def update(self):
+        if cython.compiled:
+            for k in range(self.count, len(self.writes)):
+                at, data = self.writes[k]
+                self.core.add(at, PyBytes_AS_STRING(data), len(data))
+            self.count = len(self.writes)
+
+    @cython.ccall
+    @cython.locals(at=cython.longlong, n=cython.Py_ssize_t, data=cython.p_const_char)
+    def read(self, at, n):
+        if cython.compiled:
+            self.update()
+            data = self.core.read(at, n)
+            if data != cython.NULL:
+                return PyBytes_FromStringAndSize(data, n)
+            raise KeyError(f"the state writes no {n} bytes at {at:08x}")
+
+    @cython.ccall
+    @cython.locals(at=cython.longlong, value=cython.ulonglong)
+    def word32(self, at):
+        if cython.compiled:
+            self.update()
+            value = self.core.word32(at)
+            if not value:
+                raise KeyError(f"the state writes no 4 bytes at {at:08x}")
+            return value & 0xFFFFFFFF
+
+
 @dataclass
 class State:
     seed: int
@@ -210,6 +251,11 @@ class State:
         world's repeated lookups do not scan all its earlier objects.
         Partial later writes are deliberately not combined with that write.
         """
+        if cython.compiled:
+            index = cython.declare(WriteIndex, getattr(self, "_native_reads", None))
+            if index is None:
+                index = self._native_reads = WriteIndex(self.writes)
+            return index.read(addr, size)
         if not hasattr(self, "_write_pages"):
             self._write_pages = {}
             self._indexed_writes = 0
@@ -223,6 +269,14 @@ class State:
             if at <= addr and addr + size <= at + len(data):
                 return data[addr - at:addr - at + size]
         raise KeyError(f"the state writes no {size} bytes at {addr:08x}")
+
+    def read_word32(self, addr: int) -> int:
+        if cython.compiled:
+            index = cython.declare(WriteIndex, getattr(self, "_native_reads", None))
+            if index is None:
+                index = self._native_reads = WriteIndex(self.writes)
+            return index.word32(addr)
+        return struct.unpack("<I", self.read_written(addr, 4))[0]
 
     def write(self, addr: int, data: bytes | Sparse):
         """Writes `data` at `addr`, of a Sparse the bytes it sets. A byte

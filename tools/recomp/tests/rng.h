@@ -8,6 +8,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace difftest {
 
@@ -62,6 +63,29 @@ public:
 			const size_t choice = below(count);
 			std::memcpy(out.data() + width * i, pool.data() + width * choice, width);
 		}
+		return out;
+	}
+	std::string text_bytes(size_t n, const std::string& chars, const std::vector<std::string>& endings,
+	                       const std::vector<double>& cumulative) {
+		if (real() < 0.2) return bytes(n * 8);
+		if (!n) return {};
+		std::string out;
+		out.reserve(n + 32);
+		while (out.size() < n) {
+			const size_t length = 1 + below(23);
+			size_t accepted = 0;
+			while (accepted < length) {
+				const uint32_t ch = engine() >> 28;
+				if (ch < chars.size()) {
+					out.push_back(chars[ch]);
+					++accepted;
+				}
+			}
+			const double choice = real() * cumulative.back();
+			const size_t k = std::upper_bound(cumulative.begin(), cumulative.end() - 1, choice) - cumulative.begin();
+			out += endings[k];
+		}
+		out.resize(n);
 		return out;
 	}
 };

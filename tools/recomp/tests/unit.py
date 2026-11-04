@@ -1281,8 +1281,13 @@ class TesterOverrides(unittest.TestCase):
                     if expected is None:
                         with self.assertRaises(KeyError):
                             st.read_written(addr, size)
+                        if size == 4:
+                            with self.assertRaises(KeyError):
+                                st.read_word32(addr)
                     else:
                         self.assertEqual(st.read_written(addr, size), expected, (k, addr, size))
+                        if size == 4:
+                            self.assertEqual(st.read_word32(addr), int.from_bytes(expected, "little"))
 
     def test_war_row_intersections(self):
         import random
@@ -1325,6 +1330,19 @@ class TesterOverrides(unittest.TestCase):
                 a.shuffle(x)
                 b.shuffle(y)
                 self.assertEqual(x, y)
+                self.assertEqual(a.getstate(), b.getstate())
+
+    def test_native_text_bytes_preserve_draws(self):
+        import random
+        from . import files
+        reference_type = random.Random
+        if random.Random.__module__ == "recomp.tests.rng":
+            from .rng import SOURCE_RANDOM
+            reference_type = SOURCE_RANDOM
+        for seed in range(20):
+            a, b = reference_type(seed), random.Random(seed)
+            for n in (0, 1, 5, 23, 24, 100, 1024, 8192):
+                self.assertEqual(files.text_bytes(a, n), files.text_bytes(b, n))
                 self.assertEqual(a.getstate(), b.getstate())
 
     def test_batched_choices_preserve_bytes_and_draws(self):

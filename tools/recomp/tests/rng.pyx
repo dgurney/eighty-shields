@@ -3,8 +3,10 @@
 import random
 import operator
 import struct
+import itertools
 from libc.stdint cimport uint64_t, int64_t
 from libcpp.string cimport string
+from libcpp.vector cimport vector
 from cpython.sequence cimport PySequence_GetItem
 
 SOURCE_RANDOM = random.Random
@@ -20,6 +22,7 @@ cdef extern from "rng.h" namespace "difftest":
         double real()
         string bytes(size_t) except +
         string choices(const string&, size_t, size_t, size_t) except +
+        string text_bytes(size_t, const string&, const vector[string]&, const vector[double]&) except +
     int64_t probe_intervals(Random&, const int64_t*, const int64_t*, size_t, int64_t, uint64_t,
                             int64_t, int64_t, size_t, int64_t, size_t)
     int64_t scan_intervals(const int64_t*, const int64_t*, size_t, int64_t, int64_t, int64_t,
@@ -114,6 +117,9 @@ cdef class NativeRandom:
             raise IndexError("Cannot choose from an empty sequence")
         pool = b"".join(struct.pack(fmt, v) for v in population)
         return self.core.choices(pool, struct.calcsize(fmt), len(population), n)
+
+    def text_bytes(self, n, chars, endings, weights):
+        return self.core.text_bytes(operator.index(n), chars, endings, list(itertools.accumulate(weights)))
 
     def interval_probe(self, const int64_t[::1] starts, const int64_t[::1] ends, int64_t low, uint64_t width,
                        int64_t align, int64_t stride, size_t count, int64_t length, size_t tries):

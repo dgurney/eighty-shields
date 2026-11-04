@@ -656,6 +656,9 @@ def text_bytes(rng: random.Random, n: int) -> bytes:
     """Contents of a file or a buffer: words and the bytes the C runtime's
     text mode treats apart, mostly as lines ending in CR LF or LF, with a
     lone CR and a Ctrl-Z now and then; or now and then any bytes."""
+    native = getattr(rng, "text_bytes", None)
+    if native is not None:
+        return native(n, TEXT_CHARS, TEXT_ENDINGS, TEXT_WEIGHTS)
     if rng.random() < 0.2:
         return rng.randbytes(n)
     out = bytearray()
@@ -669,11 +672,13 @@ def text_bytes(rng: random.Random, n: int) -> bytes:
             got = rng.getrandbits(32 * m).to_bytes(4 * m, "little")[3::4].translate(_TEXT_BY_TOP, _TEXT_REJECTED)
             out += got
             m -= len(got)
-        out += rng.choices((b"\r\n", b"\n", b"\r", b" ", b"\x1a", b"\r\r\n"), (8, 5, 2, 4, 1, 1))[0]
+        out += rng.choices(TEXT_ENDINGS, TEXT_WEIGHTS)[0]
     return bytes(out[:n])
 
 
 TEXT_CHARS = b"abcdefXYZ 01"
+TEXT_ENDINGS = (b"\r\n", b"\n", b"\r", b" ", b"\x1a", b"\r\r\n")
+TEXT_WEIGHTS = (8, 5, 2, 4, 1, 1)
 # By the top byte of a 32-bit number: the character its top 4 bits choose.
 _TEXT_BY_TOP = bytes(TEXT_CHARS[b >> 4] if b >> 4 < len(TEXT_CHARS) else 0 for b in range(256))
 _TEXT_REJECTED = bytes(b for b in range(256) if b >> 4 >= len(TEXT_CHARS))

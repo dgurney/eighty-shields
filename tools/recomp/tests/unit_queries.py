@@ -275,7 +275,7 @@ def w32(st, a: int, v: int):
 
 def read32(st, a: int) -> int:
     """The dword at `a` as the state's last write of it leaves it."""
-    return struct.unpack("<I", st.read_written(a, 4))[0]
+    return st.read_word32(a)
 
 
 def place(lay, st, data: bytes) -> int:

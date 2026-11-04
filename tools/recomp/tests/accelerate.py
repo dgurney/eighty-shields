@@ -57,7 +57,7 @@ def prepare(build_dir: str, jobs: int):
             compiler = shlex.split(os.environ.get("CXX", "g++"))
             options = flags + ["-std=c++20", "-I", str(here)]
             cython_options = directives + ["--cplus"]
-            headers = ("rng.h",) if name == "rng" else ("wire.h", "wire.pxd") if name == "state" else \
+            headers = ("rng.h",) if name == "rng" else ("wire.h", "wire.pxd", "writes.h", "writes.pxd") if name == "state" else \
                 ("memory.h", "memory.pxd", "fields.h", "fields.pxd") if name == "ranges" else \
                 ("memory.h", "memory.pxd")
             extra = repr((compiler, options, cython_options)).encode() + \
