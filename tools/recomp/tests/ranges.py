@@ -70,11 +70,13 @@ from array import array
 if cython.compiled:
     from cython.cimports.cpython.bytes import PyBytes_AS_STRING
     from cython.cimports.cpython.bytes import PyBytes_FromStringAndSize
+    from cython.cimports.recomp.tests.store import WriteList
     from cython.cimports.recomp.tests.memory import Memory as NativeMemory
     from cython.cimports.recomp.tests.memory import Placements as NativePlacements
     from cython.cimports.recomp.tests.fields import FieldRule as NativeFieldRule, FieldRules as NativeFieldRules
     from cython.cimports.recomp.tests.fields import FieldTable as NativeFieldTable, FieldState as NativeFieldState
 else:
+    WriteList = object
     NativeMemory = object
     NativePlacements = object
     NativeFieldRule = NativeFieldRules = NativeFieldTable = NativeFieldState = object
@@ -402,13 +404,17 @@ class Memory:
     @cython.locals(a=cython.longlong, n=cython.Py_ssize_t, at=cython.Py_ssize_t,
                    p=cython.longlong, off=cython.Py_ssize_t, k=cython.Py_ssize_t,
                    data=bytes, buf=bytearray, mask=bytearray)
-    def __init__(self, writes: list[tuple[int, bytes]]):
+    def __init__(self, writes: list[tuple[int, bytes]], start=0):
         if cython.compiled:
-            for a, data in writes:
-                self.core.write(a, PyBytes_AS_STRING(data), len(data))
+            if isinstance(writes, WriteList):
+                flat = cython.declare(WriteList, writes)
+                flat.core.copy_to(self.core, start)
+            else:
+                for a, data in writes[start:]:
+                    self.core.write(a, PyBytes_AS_STRING(data), len(data))
             self.core.seal()
         else:
-            self._python_init(writes)
+            self._python_init(writes[start:])
 
     def _python_init(self, writes):
         self.pages: dict[int, tuple[bytearray, bytearray]] = {}
@@ -1054,6 +1060,7 @@ def walker(rec: Record, mem: Memory, end=None, parts=(), typed_parts=None):
 @cython.cclass
 class PlacementEnds:
     core = cython.declare(NativePlacements)
+    fallback = cython.declare(object)
 
     @cython.locals(lo=cython.longlong, hi=cython.longlong)
     def __init__(self, spans):
@@ -1061,17 +1068,18 @@ class PlacementEnds:
             for lo, hi in spans:
                 self.core.add(lo, hi)
             self.core.seal()
+        else:
+            self.fallback = _python_placement_ends(spans)
 
     @cython.locals(at=cython.longlong)
     def __call__(self, at):
         if cython.compiled:
             return self.core.end(at)
+        return self.fallback(at)
 
 
 def placement_ends(spans):
-    if cython.compiled:
-        return PlacementEnds(spans)
-    return _python_placement_ends(spans)
+    return PlacementEnds(spans)
 
 
 def _python_placement_ends(spans):
@@ -1116,7 +1124,7 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
     out: dict[str, str] = {}
     lims = limits()
     scens = scenario_limits(rec)
-    mem = cython.declare(Memory, Memory(st.writes[start:]))
+    mem = cython.declare(Memory, Memory(st.writes, start))
     fs = rec.functions.get(name)
     native = cython.declare(cython.bint, cython.compiled and native_fields)
     checked = None if native else set()

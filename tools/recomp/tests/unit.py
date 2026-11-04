@@ -1218,6 +1218,55 @@ class TesterOverrides(unittest.TestCase):
         write_state(out, st)
         self.assertEqual(out.getvalue(), expected)
 
+    def test_flat_state_writes(self):
+        import random
+        from .state import State, Sparse, _source_write_state, write_state
+        from .invariants import Memory
+        from .ranges import Memory as RangeMemory
+
+        st = State(1, [0] * 8, 0, writes=[(0xFFF, b"initial")])
+        expected, memory = list(st.writes), Memory(st.writes)
+        rng = random.Random(9)
+        for k in range(200):
+            at = rng.randrange(0xFF0, 0x1020)
+            if k % 2:
+                value = rng.randrange(-(1 << 65), 1 << 65)
+                st.write32(at + (1 << 32), value)
+                data = (value & 0xFFFFFFFF).to_bytes(4, "little")
+            else:
+                data = rng.randbytes(rng.randrange(40))
+                st.write(at, data)
+            expected.append((at, data))
+            self.assertEqual(list(st.writes), expected)
+            self.assertEqual(list(reversed(st.writes)), expected[::-1])
+            self.assertEqual(st.writes[-5:], expected[-5:])
+            memory.update(st.writes)
+            start = len(expected) // 2
+            ranged = RangeMemory(st.writes, start)
+            reference = Memory(expected)
+            range_reference = RangeMemory(expected[start:])
+            for addr in range(0xFEF, 0x1025):
+                self.assertEqual(memory.read(addr, 4), reference.read(addr, 4))
+                self.assertEqual(ranged.read(addr, 4), range_reference.read(addr, 4))
+                self.assertEqual(st.contains_write(addr), any(a <= addr < a + len(d) for a, d in expected))
+                self.assertEqual(st.starts_write(addr), any(a == addr for a, _ in expected))
+                word = next((d[addr-a:addr-a+4] for a, d in reversed(expected)
+                             if a <= addr and addr + 4 <= a + len(d)), None)
+                self.assertEqual(st.maybe_written32(addr), int.from_bytes(word, "little") if word is not None else None)
+        sparse = Sparse(200000)
+        for at, data in ((0, b"a"), (20, b"x" * 15), (40, b"y" * 199960)):
+            sparse[at:at + len(data)] = data
+        before = sparse.runs()
+        st.write(0xFFFFFFFF, sparse)
+        expected.extend(((0xFFFFFFFF + off) & 0xFFFFFFFF, data) for off, data in before)
+        sparse[0] = 99
+        sparse[40:50] = b"z" * 10
+        self.assertEqual(list(st.writes), expected)
+        native, source = io.BytesIO(), io.BytesIO()
+        write_state(native, st)
+        _source_write_state(source, st)
+        self.assertEqual(native.getvalue(), source.getvalue())
+
     def test_interval_probes_keep_first_fit_and_rng(self):
         import random
         from .gen_overrides import Layout

@@ -270,7 +270,7 @@ GUESTS = {"query-unit": (("thiscall1", None),), "query-bombarder": (("thiscall1"
 
 
 def w32(st, a: int, v: int):
-    st.write(a, (v & M32).to_bytes(4, "little"))
+    st.write32(a, v)
 
 
 def read32(st, a: int) -> int:

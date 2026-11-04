@@ -13,10 +13,10 @@ if cython.compiled:
     from cython.cimports.cpython.unicode import PyUnicode_AsUTF8AndSize
     from cython.cimports.libc.string import memcpy, memset
     from cython.cimports.recomp.tests.wire import Wire
-    from cython.cimports.recomp.tests.writes import WriteIndex as NativeWriteIndex
+    from cython.cimports.recomp.tests.store import WriteList
 else:
     Wire = object
-    NativeWriteIndex = object
+    WriteList = object
 
 M32 = 0xFFFFFFFF
 
@@ -55,10 +55,12 @@ def write_state(f, st):
             wire.byte(32)
             wire.hex(size)
             wire.byte(10)
-        for a, data in st.writes:
-            n = len(data)
+        writes = cython.declare(WriteList, st.writes)
+        k = cython.declare(cython.size_t)
+        for k in range(writes.core.size()):
+            n = writes.core.length(k)
             wire.text(b"W ", 2)
-            wire.hex(a)
+            wire.hex(writes.core.address(k))
             wire.byte(32)
             wire.hex(n)
             wire.byte(10)
@@ -67,9 +69,12 @@ def write_state(f, st):
             if n > 65536:
                 f.write(PyBytes_FromStringAndSize(wire.data(), wire.size()))
                 wire.clear()
-                f.write(data)
+                if writes.core.external(k):
+                    f.write(writes.owners[writes.core.owner(k)])
+                else:
+                    f.write(PyBytes_FromStringAndSize(writes.core.data(k), n))
             else:
-                wire.text(PyBytes_AS_STRING(data), n)
+                wire.text(writes.core.data(k), n)
                 if wire.size() >= 65536:
                     f.write(PyBytes_FromStringAndSize(wire.data(), wire.size()))
                     wire.clear()
@@ -183,45 +188,6 @@ class Sparse:
         return out
 
 
-@cython.cclass
-class WriteIndex:
-    core = cython.declare(NativeWriteIndex)
-    writes = cython.declare(list)
-    count = cython.declare(cython.Py_ssize_t)
-
-    def __init__(self, writes):
-        self.writes = writes
-
-    @cython.cfunc
-    @cython.locals(k=cython.Py_ssize_t, at=cython.longlong, data=bytes)
-    def update(self):
-        if cython.compiled:
-            for k in range(self.count, len(self.writes)):
-                at, data = self.writes[k]
-                self.core.add(at, PyBytes_AS_STRING(data), len(data))
-            self.count = len(self.writes)
-
-    @cython.ccall
-    @cython.locals(at=cython.longlong, n=cython.Py_ssize_t, data=cython.p_const_char)
-    def read(self, at, n):
-        if cython.compiled:
-            self.update()
-            data = self.core.read(at, n)
-            if data != cython.NULL:
-                return PyBytes_FromStringAndSize(data, n)
-            raise KeyError(f"the state writes no {n} bytes at {at:08x}")
-
-    @cython.ccall
-    @cython.locals(at=cython.longlong, value=cython.ulonglong)
-    def word32(self, at):
-        if cython.compiled:
-            self.update()
-            value = self.core.word32(at)
-            if not value:
-                raise KeyError(f"the state writes no 4 bytes at {at:08x}")
-            return value & 0xFFFFFFFF
-
-
 @dataclass
 class State:
     seed: int
@@ -244,6 +210,10 @@ class State:
     # known, keep its kind too so the range walk cannot merge their fields.
     typed_parts: dict[tuple[str, int], list[tuple[int, int]]] = field(default_factory=dict)
 
+    def __post_init__(self):
+        if cython.compiled:
+            self.writes = WriteList(self.writes)
+
     def read_written(self, addr: int, size: int) -> bytes:
         """The latest write containing the whole span, as generators read it.
 
@@ -252,10 +222,8 @@ class State:
         Partial later writes are deliberately not combined with that write.
         """
         if cython.compiled:
-            index = cython.declare(WriteIndex, getattr(self, "_native_reads", None))
-            if index is None:
-                index = self._native_reads = WriteIndex(self.writes)
-            return index.read(addr, size)
+            writes = cython.declare(WriteList, self.writes)
+            return writes.read(addr, size)
         if not hasattr(self, "_write_pages"):
             self._write_pages = {}
             self._indexed_writes = 0
@@ -272,21 +240,68 @@ class State:
 
     def read_word32(self, addr: int) -> int:
         if cython.compiled:
-            index = cython.declare(WriteIndex, getattr(self, "_native_reads", None))
-            if index is None:
-                index = self._native_reads = WriteIndex(self.writes)
-            return index.word32(addr)
+            writes = cython.declare(WriteList, self.writes)
+            return writes.read32(addr)
         return struct.unpack("<I", self.read_written(addr, 4))[0]
 
     def write(self, addr: int, data: bytes | Sparse):
         """Writes `data` at `addr`, of a Sparse the bytes it sets. A byte
         that no state writes is the driver's random fill: write only those
         that the state sets."""
+        if cython.compiled and isinstance(data, Sparse):
+            sparse = cython.declare(Sparse, data)
+            flat = cython.declare(WriteList, self.writes)
+            flat.sparse(addr & M32, sparse.data, sparse.set)
+            return
         if isinstance(data, Sparse):
             for off, run in data.runs():
-                self.writes.append(((addr + off) & M32, run))
+                self.write(addr + off, run)
             return
-        self.writes.append((addr & M32, bytes(data)))
+        if cython.compiled:
+            writes = cython.declare(WriteList, self.writes)
+            writes.append_bytes(addr & M32, bytes(data))
+        else:
+            self.writes.append((addr & M32, bytes(data)))
+
+    def write32(self, addr: int, value: int):
+        if cython.compiled:
+            writes = cython.declare(WriteList, self.writes)
+            writes.word32(addr & M32, value & M32)
+        else:
+            self.write(addr, (value & M32).to_bytes(4, "little"))
+
+    def contains_write(self, addr: int) -> bool:
+        if cython.compiled:
+            writes = cython.declare(WriteList, self.writes)
+            return writes.contains(addr)
+        else:
+            return any(a <= addr < a + len(d) for a, d in self.writes)
+
+    def starts_write(self, addr: int) -> bool:
+        if cython.compiled:
+            writes = cython.declare(WriteList, self.writes)
+            return writes.starts(addr)
+        else:
+            return any(a == addr for a, _ in self.writes)
+
+    def overlaps_rows(self, first: int, stride: int, count: int, width: int) -> bool:
+        if cython.compiled:
+            writes = cython.declare(WriteList, self.writes)
+            return writes.overlaps_rows(first, stride, count, width)
+        for a, data in self.writes:
+            p = max(0, (a - first - width) // stride + 1)
+            if p < count and first + p * stride < a + len(data):
+                return True
+        return False
+
+    def maybe_written32(self, addr: int) -> int | None:
+        if cython.compiled:
+            writes = cython.declare(WriteList, self.writes)
+            return writes.maybe32(addr)
+        try:
+            return self.read_word32(addr)
+        except KeyError:
+            return None
 
     def write_file(self, addr: int, path: str):
         """The bytes of the file at `path`, which the driver reads, at `addr`:

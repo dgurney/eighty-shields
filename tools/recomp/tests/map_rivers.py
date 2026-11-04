@@ -123,7 +123,7 @@ WIDE = ("river-map", "river-world")
 
 
 def w32(st, a: int, v: int):
-    st.write(a, (v & M32).to_bytes(4, "little"))
+    st.write32(a, v)
 
 
 def place(lay, st, data: bytes | Sparse) -> int:

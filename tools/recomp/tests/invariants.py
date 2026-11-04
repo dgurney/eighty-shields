@@ -28,8 +28,10 @@ import cython
 if cython.compiled:
     from cython.cimports.cpython.bytes import PyBytes_AS_STRING
     from cython.cimports.cpython.bytes import PyBytes_FromStringAndSize
+    from cython.cimports.recomp.tests.store import WriteList
     from cython.cimports.recomp.tests.memory import Memory as NativeMemory
 else:
+    WriteList = object
     NativeMemory = object
 
 from .harness import (ABS, ABS_SIZE, BIG, BIG_SIZE, CODE_BASE, DATA, DATA_SIZE, DEEP_STACK, DEEP_STACK_SIZE, OUT,
@@ -123,8 +125,12 @@ class Memory:
     def update(self, writes: list[tuple[int, bytes]]):
         """Apply the writes appended since the previous settling step."""
         if cython.compiled:
-            for a, data in writes[self.nwrites:]:
-                self.core.write(a, PyBytes_AS_STRING(data), len(data))
+            if isinstance(writes, WriteList):
+                flat = cython.declare(WriteList, writes)
+                flat.core.copy_to(self.core, self.nwrites)
+            else:
+                for a, data in writes[self.nwrites:]:
+                    self.core.write(a, PyBytes_AS_STRING(data), len(data))
             self.nwrites = len(writes)
             return
         for a, data in writes[self.nwrites:]:
@@ -597,15 +603,8 @@ def settle(st, places: dict[str, int] | None, placed=()) -> Memory | None:
         mem.update(st.writes)
         return mem
     game = places["game"]
-    bits, humans = None, None
-    for a, data in st.writes:
-        for at in (game + GAME_PLAYER_BITS, game + GAME_HUMAN_PLAYERS):
-            if a <= at and at + 4 <= a + len(data):
-                v = struct.unpack_from("<I", data, at - a)[0]
-                if at == game + GAME_PLAYER_BITS:
-                    bits = v
-                else:
-                    humans = v
+    bits = st.maybe_written32(game + GAME_PLAYER_BITS)
+    humans = st.maybe_written32(game + GAME_HUMAN_PLAYERS)
     # People among the players in the game, never the barbarians (player 0).
     if bits is not None and humans is not None and humans & ~(bits & ~1):
         st.write(game + GAME_HUMAN_PLAYERS, struct.pack("<I", humans & bits & ~1))

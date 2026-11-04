@@ -1110,13 +1110,10 @@ def _game_file(rng: random.Random, st, w: World, i: int, blob: int, size: int, c
 
 def st_read32(st, a: int) -> int:
     """The dword at `a` of the state's last writes there."""
-    v = None
-    for at, data in st.writes:
-        if at <= a and a + 4 <= at + len(data):
-            v = int.from_bytes(data[a - at:a - at + 4], "little")
-    if v is None:
-        raise RuntimeError(f"the state does not write {a:#x}")
-    return v
+    try:
+        return st.read_word32(a)
+    except KeyError:
+        raise RuntimeError(f"the state does not write {a:#x}") from None
 
 
 def st_file_of(st, w: World, fh: int) -> int:

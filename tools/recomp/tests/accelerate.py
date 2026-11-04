@@ -17,7 +17,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-MODULES = ("rng", "state", "ranges", "invariants", "gen_overrides", "unit_queries", "unit_move", "city_queries",
+MODULES = ("rng", "store", "state", "ranges", "invariants", "gen_overrides", "unit_queries", "unit_move", "city_queries",
            "city_turn", "player_queries", "unit_commands", "world", "ui")
 
 
@@ -44,8 +44,8 @@ def prepare(build_dir: str, jobs: int):
     salt = repr((sys.version, Cython.__version__, cc, flags, directives)).encode() + version
 
     def compile_module(name):
-        cpp = name in ("rng", "state", "ranges", "invariants")
-        source = here / (name + (".pyx" if name == "rng" else ".py"))
+        cpp = name in ("rng", "store", "state", "ranges", "invariants")
+        source = here / (name + (".pyx" if name in ("rng", "store") else ".py"))
         text = source.read_text()
         # Several modules locate metadata and the game from their source
         # directory. An extension's normal __file__ is in the build instead.
@@ -57,9 +57,10 @@ def prepare(build_dir: str, jobs: int):
             compiler = shlex.split(os.environ.get("CXX", "g++"))
             options = flags + ["-std=c++20", "-I", str(here)]
             cython_options = directives + ["--cplus"]
-            headers = ("rng.h",) if name == "rng" else ("wire.h", "wire.pxd", "writes.h", "writes.pxd") if name == "state" else \
-                ("memory.h", "memory.pxd", "fields.h", "fields.pxd") if name == "ranges" else \
-                ("memory.h", "memory.pxd")
+            store_headers = ("store.h", "store.pxd", "memory.h", "memory.pxd")
+            headers = ("rng.h",) if name == "rng" else store_headers if name == "store" else \
+                ("wire.h", "wire.pxd") + store_headers if name == "state" else \
+                ("fields.h", "fields.pxd") + store_headers if name == "ranges" else store_headers
             extra = repr((compiler, options, cython_options)).encode() + \
                 subprocess.check_output(compiler + ["--version"]) + b"".join((here / h).read_bytes() for h in headers)
         key = hashlib.sha256(salt + extra + text.encode()).hexdigest()

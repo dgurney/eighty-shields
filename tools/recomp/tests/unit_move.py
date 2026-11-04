@@ -405,7 +405,7 @@ GUESTS["found-unit"] += (("unit_wartime_enemy", None),)
 
 
 def w32(st, a: int, v: int):
-    st.write(a, (v & M32).to_bytes(4, "little"))
+    st.write32(a, v)
 
 
 def w16(st, a: int, v: int):

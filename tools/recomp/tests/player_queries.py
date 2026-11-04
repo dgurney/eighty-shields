@@ -58,7 +58,7 @@ CITY_SIZE, CITY_ITEM, CITY_OWNER = 0x2C, 0x1C, 0x28
 
 
 def w32(st, a: int, v: int):
-    st.write(a, (v & M32).to_bytes(4, "little"))
+    st.write32(a, v)
 
 
 def place(lay, st, data: bytes) -> int:

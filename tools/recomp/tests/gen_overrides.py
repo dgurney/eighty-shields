@@ -5772,21 +5772,21 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # The game's version (version_text, 0x20 bytes), which its start
         # reads from Text\version.txt: a text where nothing else set it.
         if places and "version_text" in places and \
-                not any(a <= places["version_text"] < a + len(d) for a, d in st.writes):
+                not st.contains_write(places["version_text"]):
             st.write(places["version_text"], b"1.22 F".ljust(0x20, b"\0"))
         # The address a network game is joined at (mp_join_address, 0x104
         # bytes), which the join's dialog writes and a joining start copies:
         # an address where nothing else set it, by the state's index (no
         # random number drawn, which would move every test's states).
         if places and "mp_join_address" in places and \
-                not any(a <= places["mp_join_address"] < a + len(d) for a, d in st.writes):
+                not st.contains_write(places["mp_join_address"]):
             address = (b"", b"192.168.1.20", b"civ3.example.net")[index % 3]
             st.write(places["mp_join_address"], address.ljust(0x104, b"\0"))
         if ctx.get("pcx-reads-hold"):
             st.write(PCX_HOLD, PCX_HOLD_MAGIC.to_bytes(4, "little"))
         # No text buffer's mark where no kind set one (ui.TEXT_BUFFER_MARK):
         # text_buffer_check_ptr's stub then takes labels as they are.
-        if not any(a <= ui.TEXT_BUFFER_MARK < a + len(d) for a, d in st.writes):
+        if not st.contains_write(ui.TEXT_BUFFER_MARK):
             st.write(ui.TEXT_BUFFER_MARK, bytes(4))
         # The players' wars where no kind wrote any (the tile's has_road_for
         # indexes them by its territory), as a game's are.
@@ -5818,11 +5818,7 @@ def wars_written(st, first: int) -> bool:
     The rows have a fixed stride: only the first whose end is past a write
     can overlap it, so there is no need to test every player for each write.
     """
-    for a, data in st.writes:
-        p = max(0, (a - first - invariants.PLAYERS) // invariants.PLAYER_SIZE + 1)
-        if p < invariants.PLAYERS and first + p * invariants.PLAYER_SIZE < a + len(data):
-            return True
-    return False
+    return st.overlaps_rows(first, invariants.PLAYER_SIZE, invariants.PLAYERS, invariants.PLAYERS)
 
 
 # The search path's folders as the game sets them at its start, where a
@@ -5841,16 +5837,15 @@ def game_random(st, places: dict[str, int] | None):
     unwritten, from the state's seed, so that the draws after it stay."""
     if places and "game" in places:
         at = places["game"] + GAME_RANDOM
-        if not any(a <= at < a + len(d) for a, d in st.writes):
+        if not st.contains_write(at):
             st.write(at, (st.seed * 0x9E3779B97F4A7C15 >> 32 & M32).to_bytes(4, "little"))
 
 
 def search_folders(st, places: dict[str, int] | None):
     if not places:
         return
-    written = {a for a, _ in st.writes}
     for name, folder in SEARCH_FOLDERS:
-        if name in places and places[name] not in written:
+        if name in places and not st.starts_write(places[name]):
             st.write(places[name], folder.ljust(0x100, b"\0"))
 
 

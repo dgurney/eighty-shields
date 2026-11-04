@@ -54,7 +54,7 @@ GUESTS = {k: VTABLE for k in ("replay", "replay-turn", "replay-entry")}
 
 
 def w32(st, a: int, v: int):
-    st.write(a, (v & M32).to_bytes(4, "little"))
+    st.write32(a, v)
 
 
 def dataio(rng: random.Random, data: Sparse, fourcc: bytes, vtable: int):

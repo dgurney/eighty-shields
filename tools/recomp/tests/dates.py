@@ -67,7 +67,7 @@ GUESTS: dict[str, tuple] = {}
 
 
 def w32(st, a: int, v: int):
-    st.write(a, (v & M32).to_bytes(4, "little"))
+    st.write32(a, v)
 
 
 def timescale(rng: random.Random, st, places: dict[str, int], edge: int | None = None):

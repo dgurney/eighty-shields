@@ -138,7 +138,7 @@ BITMAP_BEFORE, BITMAP_ROOM, BITMAP_BYTES, BITMAP_BITS = 0x40, 0x140, 0x20, 0x1C
 
 
 def w32(st, a: int, v: int):
-    st.write(a, (v & M32).to_bytes(4, "little"))
+    st.write32(a, v)
 
 
 def place(lay, st, data: bytes) -> int:

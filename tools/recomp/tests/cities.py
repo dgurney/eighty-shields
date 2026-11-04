@@ -58,7 +58,7 @@ PART_BLOCKS = {"population": (0x1C, 8), "buildings": (0x20, 4), "improvements": 
 
 
 def w32(st, a: int, v: int):
-    st.write(a, (v & M32).to_bytes(4, "little"))
+    st.write32(a, v)
 
 
 def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, record_edges: list[int | None],
