@@ -258,6 +258,27 @@ class State:
     # known, keep its kind too so the range walk cannot merge their fields.
     typed_parts: dict[tuple[str, int], list[tuple[int, int]]] = field(default_factory=dict)
 
+    def read_written(self, addr: int, size: int) -> bytes:
+        """The latest write containing the whole span, as generators read it.
+
+        Writes only append during construction. Index new ones by page so a
+        world's repeated lookups do not scan all its earlier objects.
+        Partial later writes are deliberately not combined with that write.
+        """
+        if not hasattr(self, "_write_pages"):
+            self._write_pages = {}
+            self._indexed_writes = 0
+        for k in range(self._indexed_writes, len(self.writes)):
+            at, data = self.writes[k]
+            for page in range(at >> 12, ((at + len(data) - 1) >> 12) + 1):
+                self._write_pages.setdefault(page, []).append(self.writes[k])
+        self._indexed_writes = len(self.writes)
+        candidates = self._write_pages.get(addr >> 12, ()) if size else self.writes
+        for at, data in reversed(candidates):
+            if at <= addr and addr + size <= at + len(data):
+                return data[addr - at:addr - at + size]
+        raise KeyError(f"the state writes no {size} bytes at {addr:08x}")
+
     def write(self, addr: int, data: bytes | Sparse):
         """Writes `data` at `addr`, of a Sparse the bytes it sets. A byte
         that no state writes is the driver's random fill: write only those

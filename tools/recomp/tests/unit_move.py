@@ -413,10 +413,7 @@ def w16(st, a: int, v: int):
 
 def read_bytes(st, a: int, n: int) -> bytes:
     """The n bytes at `a` as the state's last write of them leaves them."""
-    for at, data in reversed(st.writes):
-        if at <= a and a + n <= at + len(data):
-            return bytes(data[a - at:a - at + n])
-    raise KeyError(f"the state writes no {n} bytes at {a:08x}")
+    return st.read_written(a, n)
 
 
 def place(lay, st, data: bytes | Sparse) -> int:

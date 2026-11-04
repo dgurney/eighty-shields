@@ -1201,6 +1201,25 @@ class Strays(unittest.TestCase):
 class TesterOverrides(unittest.TestCase):
     """The overrides suite's checks of overrides.toml (tests/gen_overrides.py)."""
 
+    def test_written_lookup(self):
+        import random
+        from .harness import State
+
+        st = State(0, [], 0)
+        rng = random.Random(1)
+        for k in range(100):
+            at = rng.randrange(0xFF0, 0x1010)
+            st.write(at, rng.randbytes(rng.randrange(20)))
+            for addr in range(0xFF0, 0x1020):
+                for size in (0, 1, 4, 8):
+                    expected = next((data[addr - a:addr - a + size] for a, data in reversed(st.writes)
+                                     if a <= addr and addr + size <= a + len(data)), None)
+                    if expected is None:
+                        with self.assertRaises(KeyError):
+                            st.read_written(addr, size)
+                    else:
+                        self.assertEqual(st.read_written(addr, size), expected, (k, addr, size))
+
     def test_layout_first_fit(self):
         import random
         from .gen_overrides import DATA, DATA_END, FIXED_SLOTS_END, Layout
@@ -2150,6 +2169,18 @@ class RunCosts(unittest.TestCase):
 
 class RealValues(unittest.TestCase):
     """The record of real games' values and the check against it (ranges.py)."""
+
+    def test_placement_ends(self):
+        import random
+        from .ranges import M32, placement_ends
+
+        rng = random.Random(1)
+        for spans in ([], [(2, 10), (4, 7), (6, 12), (12, 15), (4, 7)],
+                      [(rng.randrange(100), rng.randrange(100)) for _ in range(200)]):
+            end = placement_ends(spans)
+            for at in range(-1, 102):
+                expected = min((hi for lo, hi in spans if lo <= at < hi), default=M32 + 1)
+                self.assertEqual(end(at), expected, (spans, at))
 
     @staticmethod
     def session(lo: int, hi: int, nulls: int) -> dict:

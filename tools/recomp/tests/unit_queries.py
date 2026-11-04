@@ -274,10 +274,7 @@ def w32(st, a: int, v: int):
 
 def read32(st, a: int) -> int:
     """The dword at `a` as the state's last write of it leaves it."""
-    for at, data in reversed(st.writes):
-        if at <= a and a + 4 <= at + len(data):
-            return struct.unpack_from("<I", data, a - at)[0]
-    raise KeyError(f"the state writes no dword at {a:08x}")
+    return struct.unpack("<I", st.read_written(a, 4))[0]
 
 
 def place(lay, st, data: bytes) -> int:

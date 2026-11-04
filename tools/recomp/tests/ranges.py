@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import heapq
 import itertools
 import json
 import os
@@ -425,14 +426,8 @@ class Memory:
 
     def written(self, a: int, n: int) -> bool:
         """Whether the state writes any byte of [a, a + n)."""
-        for p in range(a >> 12, ((a + n - 1) >> 12) + 1):
-            page = self.pages.get(p)
-            if page is None:
-                continue
-            lo, hi = max(a, p << 12) - (p << 12), min(a + n, (p + 1) << 12) - (p << 12)
-            if page[1].find(1, lo, hi) >= 0:
-                return True
-        return False
+        k = bisect.bisect_left(self.starts, a + n) - 1
+        return n > 0 and k >= 0 and self.runs[k][1] > a
 
     def u32(self, a: int) -> int | None:
         b = self.read(a, 4)
@@ -777,6 +772,30 @@ def walker(rec: Record, mem: Memory, end=None, parts=(), typed_parts=None):
     return objects
 
 
+def placement_ends(spans):
+    """The innermost placement's end at each address, including overlaps.
+
+    A world can have thousands of placements and query each many times.
+    Index their boundaries once rather than searching every earlier span.
+    """
+    events = sorted([(lo, hi) for lo, hi in spans] + [(hi, 0) for _, hi in spans])
+    starts, ends, active = [], [], []
+    for at, group in itertools.groupby(events, key=lambda e: e[0]):
+        for _, hi in group:
+            if hi > at:
+                heapq.heappush(active, hi)
+        while active and active[0] <= at:
+            heapq.heappop(active)
+        starts.append(at)
+        ends.append(active[0] if active else M32 + 1)
+
+    def end(at):
+        k = bisect.bisect_right(starts, at) - 1
+        return ends[k] if k >= 0 else M32 + 1
+
+    return end
+
+
 def check(st, rec: Record | None, name: str, inputs: list[str | None], args: list, vals: list,
           start: int, edge: bool, used: list[tuple[int, int]] = ()) -> list[tuple[str, str, bool]]:
     """The state's values outside the record `rec` of the function `name`'s
@@ -798,19 +817,10 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
     mem = Memory(st.writes[start:])
     fs = rec.functions.get(name)
     checked: set[tuple[str, int]] = set()
-    spans = sorted(used)
-    span_starts = [lo for lo, _ in spans]
+    end = placement_ends(used)
     typed_spans = {(lo, hi, at) for (_, at), spans in st.typed_parts.items() for lo, hi in spans}
     parts = sorted(p for p in st.parts if p not in typed_spans)
     part_starts = [p[0] for p in parts]
-
-    def end(at: int) -> int:
-        """Where the innermost placement that `at` is in ends (records
-        placed in a block have their own inside the block's), or past any
-        object for one outside the layout's placements."""
-        k = bisect.bisect_right(span_starts, at)
-        ends = [hi for lo, hi in spans[:k] if lo <= at < hi]
-        return min(ends) if ends else M32 + 1
 
     def fields_of(base: str, at: int, label: str = "", start: int | None = None):
         """The fields of the object of `base` at the tester's address `at`
@@ -836,9 +846,8 @@ def check(st, rec: Record | None, name: str, inputs: list[str | None], args: lis
         if not mem.written(lo_at, at + size - lo_at):
             return
         first = max(0, bisect.bisect_right(mem.starts, lo_at) - 1)
-        for lo, hi in itertools.islice(mem.runs, first, None):
-            if lo >= at + size:
-                break
+        stop = bisect.bisect_left(mem.starts, at + size)
+        for lo, hi in mem.runs[first:stop]:
             if hi <= lo_at:
                 continue
             k = bisect.bisect_left(offs, max(lo, lo_at) - at)
