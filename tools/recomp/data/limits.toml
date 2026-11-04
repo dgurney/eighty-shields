@@ -1111,3 +1111,27 @@ why = "a scenario record's tile, any of its map's (the install's scenarios' reco
 ["game.per_tech_1[]|"]
 mask = 0xffffffff
 why = "a bit per player that knows the tech (game.h, per_tech_1), of a game's barbarians and up to 31 civilizations (civ3/game/new_game.cpp, players_max)"
+
+["unit_despawn:s6"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["unit_despawn:s4"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["player_check_elimination:s2"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["city_turns_to_build:s2"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["prefs_write_int:s2"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"
+
+["civilopedia_show_entry:s1"]
+values = [0, 1]
+why = "a flag that the game's direct callers pass both ways: 0 and 1 are constants at its call sites"

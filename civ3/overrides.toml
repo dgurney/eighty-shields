@@ -2250,7 +2250,7 @@ level = "readable"
 
 [_set_osfhnd]
 address = 0x006522b6
-args = ["fh", "int32"]
+args = ["fh", "span:1342177280,1342178336"]
 # The game is a GUI program (docs/re/crt.md, "Not used, or not by the game").
 globals = { __app_type = "only-of:2" }
 level = "readable"
@@ -2561,13 +2561,13 @@ level = "readable"
 
 [_onexit]
 address = 0x0064a3f0
-args = ["int32"]
+args = ["callback:cdecl0"]
 globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 level = "readable"
 
 [atexit]
 address = 0x0064a46e
-args = ["int32"]
+args = ["callback:cdecl0"]
 globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 level = "readable"
 
@@ -2585,7 +2585,7 @@ recompiled = true
 # Clamps a signed value to [low, high]; low where high < low.
 [clamp_int]
 address = 0x00426710
-args = ["int32", "int32", "int32"]
+args = ["span:-4000,800", "only-of:0xffffd8f0,0xffffff9c,0xfffffffe,0,1,16,156,254", "span:2,1000000"]
 level = "readable"
 
 # The network layer's predicates (docs/re/multiplayer.md). Most callers reach
@@ -3144,7 +3144,7 @@ level = "native"
 
 [tile_base_clear_flags]
 address = 0x005eab40
-args = ["ecx=tile", "enum:3", "int32", "int32", "int32"]
+args = ["ecx=tile", "enum:3", "span:-2147483648,1610612752", "span:-1,134", "span:-1,142"]
 returns = "none"
 level = "native"
 
@@ -3174,7 +3174,7 @@ level = "native"
 
 [tile_base_set_flags]
 address = 0x005eabf0
-args = ["ecx=tile", "enum:3", "int32", "int32", "int32"]
+args = ["ecx=tile", "enum:3", "span:-2147483648,1073741824", "span:-1,134", "span:-1,149"]
 returns = "none"
 level = "native"
 
@@ -3663,7 +3663,7 @@ level = "native"
 
 [triple_list_append]
 address = 0x00441d50
-args = ["ecx=triple-list", "int32", "int32", "int32"]
+args = ["ecx=triple-list", "only-of:0xffffffff,0,1,2,3,4,5,6,7,8", "span:0,71", "span:0,24910"]
 returns = "none"
 level = "native"
 
@@ -3835,7 +3835,7 @@ level = "native"
 
 [unit_is_visible_to]
 address = 0x005bb650
-args = ["ecx=query-unit", "query-owner", "int32"]
+args = ["ecx=query-unit", "query-owner", "only-of:0,1"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -4155,7 +4155,7 @@ recompiled = true
 # its 50 messages, shown or not, with their times; the show is a stub.
 [main_screen_map_message]
 address = 0x004ed220
-args = ["ecx=main-screen", "int32", "int32", "pointer:8", "one-of:0,1"]
+args = ["ecx=main-screen", "span:1,115", "span:12,114", "pointer:8", "one-of:0,1"]
 returns = "none"
 level = "native"
 
@@ -5007,7 +5007,7 @@ level = "native"
 
 [unit_can_move_to_adjacent_tile]
 address = 0x005b5cd0
-args = ["ecx=query-unit", "query-direction", "bool"]
+args = ["ecx=query-unit", "query-direction", "only-of:0,1"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -5068,7 +5068,7 @@ level = "native"
 
 [unit_can_hurry_production]
 address = 0x005c00a0
-args = ["ecx=command-unit", "command-city", "bool"]
+args = ["ecx=command-unit", "command-city", "only-of:0"]
 globals = { map = "map-world" }
 returns = "al"
 states = 512
@@ -5206,7 +5206,7 @@ level = "native"
 
 [unit_step]
 address = 0x005b8fc0
-args = ["ecx=attack-unit", "move-direction", "bool", "int32", "bool"]
+args = ["ecx=attack-unit", "move-direction", "only-of:0", "only-of:0", "only-of:0"]
 globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image" }
 level = "native"
 
@@ -5278,7 +5278,7 @@ level = "native"
 address = 0x005025b0
 args = ["ecx=phase-reviewer", "phase-other"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3" }
-states = 1024
+states = 2048
 returns = "none"
 level = "native"
 
@@ -5468,7 +5468,7 @@ recompiled = true
 # removal of the radar tower or outpost at a place.
 [colony_remove]
 address = 0x005daa90
-args = ["ecx=move-colony", "bool"]
+args = ["ecx=move-colony", "only-of:0,1"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -5854,7 +5854,7 @@ recompiled = true
 # Unit_load_into_army and Unit_despawn, and the unit's waking.
 [unit_upgrade]
 address = 0x005c0740
-args = ["ecx=move-unit", "bool"]
+args = ["ecx=move-unit", "only-of:0"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -5968,7 +5968,7 @@ recompiled = true
 
 [player_set_science_age]
 address = 0x0055c830
-args = ["ecx=phase-player", "bool"]
+args = ["ecx=phase-player", "only-of:1"]
 globals = { map = "map-world", screen_player = "one-of:1,2,3,7" }
 returns = "none"
 level = "native"
@@ -6097,7 +6097,7 @@ level = "native"
 
 [city_release_animation]
 address = 0x004c0bb0
-args = ["ecx=capture-city", "bool"]
+args = ["ecx=capture-city", "only-of:0"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -6111,7 +6111,7 @@ level = "native"
 
 [citizen_set_resisting]
 address = 0x004ac000
-args = ["ecx=capture-citizen", "bool"]
+args = ["ecx=capture-citizen", "only-of:0"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -6218,7 +6218,7 @@ level = "native"
 
 [trade_net_remove_city]
 address = 0x0057e3d0
-args = ["ecx=trade-net", "int32", "one-of:1,2,3,0,31"]
+args = ["ecx=trade-net", "span:0,45", "one-of:1,2,3,0,31"]
 returns = "none"
 level = "native"
 
@@ -7049,7 +7049,7 @@ recompiled = true
 # a player's treasury (C3X's Leader_set_treasury).
 [player_set_treasury]
 address = 0x004c2350
-args = ["ecx=phase-player", "int32"]
+args = ["ecx=phase-player", "span:0,20050016"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -7170,7 +7170,7 @@ level = "native"
 
 [player_research_cost]
 address = 0x00569e80
-args = ["ecx=phase-player", "phase-tech", "bool"]
+args = ["ecx=phase-player", "phase-tech", "only-of:0"]
 globals = { map = "map-world" }
 precision = [24, 53, 64]
 level = "native"
@@ -7188,7 +7188,7 @@ args = ["ecx=phase-player"]
 globals = { map = "map-world" }
 returns = "none"
 # Enough states for the AI's draws and moods to reach its paths.
-states = 1024
+states = 4096
 level = "native"
 
 [player_choose_research]
@@ -7292,14 +7292,14 @@ level = "native"
 
 [player_enter_new_era]
 address = 0x0055e190
-args = ["ecx=phase-player", "bool", "bool"]
+args = ["ecx=phase-player", "only-of:1", "bool"]
 globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [player_era_free_tech]
 address = 0x0055e470
-args = ["ecx=phase-player", "bool"]
+args = ["ecx=phase-player", "only-of:1"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -7327,7 +7327,7 @@ recompiled = true
 
 [civilopedia_open]
 address = 0x004cbe10
-args = ["ecx=civilopedia", "pedia-key", "bool"]
+args = ["ecx=civilopedia", "pedia-key", "only-of:1"]
 returns = "none"
 level = "native"
 
@@ -7380,7 +7380,7 @@ level = "native"
 
 [player_can_sign_passage]
 address = 0x005019f0
-args = ["ecx=phase-diplomat", "phase-other", "int32"]
+args = ["ecx=phase-diplomat", "phase-other", "only-of:0,1"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -7429,7 +7429,7 @@ level = "native"
 
 [diplomacy_item_lasts]
 address = 0x00502d40
-args = ["one-of:0,1,2,3,4,5,6,7,8,9,10,11,-1", "one-of:0,1,2,-1", "int32"]
+args = ["one-of:0,1,2,3,4,5,6,7,8,9,10,11,-1", "one-of:0,1,2,-1", "span:0,800"]
 returns = "al"
 level = "native"
 
@@ -7452,7 +7452,7 @@ level = "native"
 
 [player_can_export]
 address = 0x0055eae0
-args = ["ecx=phase-dealer", "phase-other", "deal-good", "bool", "int32", "bool"]
+args = ["ecx=phase-dealer", "phase-other", "deal-good", "bool", "only-of:0,1", "bool"]
 globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "al"
 level = "native"
@@ -7473,7 +7473,7 @@ level = "native"
 
 [player_apply_deal_item]
 address = 0x00502d90
-args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "int32"]
+args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "only-of:0,1,2,5,8,20,25,39,47,800"]
 globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 # Enough states for the AI's draws and moods to reach its paths.
@@ -7482,7 +7482,7 @@ level = "native"
 
 [player_end_deal_item]
 address = 0x005035b0
-args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "int32"]
+args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "only-of:0,1,5,16,35,75,120,195,322,634"]
 globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
@@ -8107,7 +8107,7 @@ states = 1024
 
 [unit_ai_can_sacrifice]
 address = 0x005c32f0
-args = ["ecx=move-unit", "bool"]
+args = ["ecx=move-unit", "only-of:0"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -8326,7 +8326,7 @@ level = "native"
 
 [unit_ai_work]
 address = 0x00454180
-args = ["ecx=move-unit", "int32"]
+args = ["ecx=move-unit", "only-of:0,1,2,3"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -8407,7 +8407,7 @@ level = "native"
 
 [unit_ai_bombard_value]
 address = 0x0044c340
-args = ["ecx=found-unit", "move-x", "move-y", "int32"]
+args = ["ecx=found-unit", "move-x", "move-y", "only-of:0,1"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 precision = [24, 53, 64]
 level = "native"
@@ -8513,7 +8513,7 @@ level = "native"
 
 [player_tech_to_make_up]
 address = 0x0043a4a0
-args = ["ecx=phase-valuer", "phase-other", "deal-tech-out", "deal-value", "deal-value", "bool"]
+args = ["ecx=phase-valuer", "phase-other", "deal-tech-out", "deal-value", "deal-value", "only-of:1"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -8540,7 +8540,7 @@ level = "native"
 # itself, where its capital is the other's and the distance between them 0.
 [player_consider_trade]
 address = 0x00440ee0
-args = ["ecx=phase-valuer", "trade-list", "trade-list", "phase-rival", "bool", "bool", "bool", "bool", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4"]
+args = ["ecx=phase-valuer", "trade-list", "trade-list", "phase-rival", "only-of:0", "only-of:1", "bool", "bool", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4"]
 globals = { map = "map-world" }
 level = "native"
 states = 512
@@ -8915,7 +8915,7 @@ level = "native"
 
 [history_construct_turn]
 address = 0x00541d80
-args = ["ecx=pointer:0x28", "int32", "int32", "only-of:0,1,3,32"]
+args = ["ecx=pointer:0x28", "span:0,541", "span:-4000,2324", "only-of:0,1,3,32"]
 globals = { map = "map-world", screen_player = "phase-id", "game+0x24" = "one-of:0,0x20000,0x26000", game_setup_alliance_victory_type = "one-of:0,0,1" }
 level = "native"
 
@@ -8999,7 +8999,7 @@ recompiled = true
 
 [diplomacy_form_do_diplomacy]
 address = 0x00505f40
-args = ["ecx=diplomacy-form", "only-of:0xffffffff,0xffffffff,0,2,5,6,7,8,0x34,0x40", "only-of:0,1,2", "diplomacy-civ", "diplomacy-no-audience", "bool", "bool", "diplomacy-offers", "diplomacy-offers"]
+args = ["ecx=diplomacy-form", "only-of:0xffffffff,0xffffffff,0,2,5,6,7,8,0x34,0x40", "only-of:0,1,2", "diplomacy-civ", "diplomacy-no-audience", "only-of:0", "bool", "diplomacy-offers", "diplomacy-offers"]
 globals = { map = "map-world", text_labels = "label-table", "popup_vtable+0x170" = "callback:thiscall6", triple_node_vtable = "callback:thiscall1", screen_player = "trader-screen", multiplayer_state = "enum:7", mp_diplomacy_busy = "only-of:0,0,1", "game+0x24" = "only-of:0,0x400", "game+0x339" = "only-of:0,0,1" }
 returns = "none"
 level = "native"
@@ -9220,7 +9220,7 @@ level = "native"
 
 [map_resource_runs_out]
 address = 0x005d5d00
-args = ["ecx=phase-map", "tile-x", "tile-y", "bool"]
+args = ["ecx=phase-map", "tile-x", "tile-y", "only-of:0"]
 globals = { map = "map-world", screen_player = "one-of:1,2,3,7" }
 returns = "none"
 level = "native"
@@ -9660,7 +9660,7 @@ level = "native"
 
 [unit_add_path_step]
 address = 0x005b3240
-args = ["ecx=path-walker", "int32"]
+args = ["ecx=path-walker", "only-of:1,2,3,4,5,6,7,8"]
 returns = "none"
 level = "native"
 
@@ -9701,7 +9701,7 @@ level = "native"
 
 [unit_type_read]
 address = 0x005e54b0
-args = ["ecx=unit-type", "unit-type-stream", "int32"]
+args = ["ecx=unit-type", "unit-type-stream", "only-of:0x41411eb8,0x414147ae"]
 level = "readable"
 
 [int_list_read]
@@ -9933,7 +9933,7 @@ level = "readable"
 
 [biq_government_set_relations]
 address = 0x005e3980
-args = ["ecx=biq-government", "only-of:0,1,2,3,6,8", "bool"]
+args = ["ecx=biq-government", "only-of:0,1,2,3,6,8", "only-of:1"]
 level = "readable"
 
 [biq_government_read]
@@ -10385,7 +10385,7 @@ level = "readable"
 
 [dataio_set_block]
 address = 0x004fcad0
-args = ["ecx=pointer", "int32", "int32", "int32"]
+args = ["ecx=pointer", "pointer", "pointer", "only-of:1,2,4,8,12,32,36,88,128,260"]
 level = "readable"
 
 [dataio_serialize]
@@ -11063,19 +11063,19 @@ recompiled = true
 
 [prefs_read_int]
 address = 0x00585b00
-args = ["prefs-key", "int32", "bool"]
+args = ["prefs-key", "only-of:0,1,2,4,5,16,30,90,127,255", "only-of:0"]
 globals = { _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
 level = "native"
 
 [prefs_read_string]
 address = 0x00585a30
-args = ["prefs-key", "prefs-default", "bool"]
+args = ["prefs-key", "prefs-default", "only-of:0"]
 globals = { _pctype = "image:-2:0x202", str_zero = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
 level = "native"
 
 [prefs_write_int]
 address = 0x00586fd0
-args = ["prefs-key", "int32", "bool"]
+args = ["prefs-key", "only-of:0,1", "bool"]
 globals = { str_zero = "image", str_one = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
 level = "native"
 
@@ -11104,7 +11104,7 @@ level = "native"
 
 [prefs_read_setup]
 address = 0x00585bc0
-args = ["bool"]
+args = ["only-of:0"]
 globals = { _pctype = "image:-2:0x202", __lc_handle = "image", str_zero = "image", str_one = "image", ansi_empty = "image", new_game_keys = "image", str_main_volume = "image", str_music_volume = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "prefs-text", map_world_size = "int32", "game+0x20" = "int32" }
 returns = "none"
 level = "native"
@@ -11226,7 +11226,7 @@ level = "native"
 
 [save_game]
 address = 0x00591bb0
-args = ["saves-name", "bool", "saves-guid-or-null"]
+args = ["saves-name", "only-of:0,1", "saves-guid-or-null"]
 globals = { str_civ3 = "image", str_dot = "image", save_extension = "image:strings", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings" }
 level = "native"
 
@@ -11929,7 +11929,7 @@ level = "native"
 
 [campaign_record_add]
 address = 0x004a97a0
-args = ["ecx=hof-record", "int32", "hof-name", "hof-civ", "int32", "hof-difficulty", "int32", "int32"]
+args = ["ecx=hof-record", "only-of:1", "hof-name", "hof-civ", "only-of:230", "hof-difficulty", "only-of:8", "only-of:6"]
 globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", scenario_civilizations = "hof-civs", scenario_difficulties = "hof-difficulties" }
 thread = { 8 = "int32", 0xc = "int32" }
 heap = 0x3000
@@ -11938,7 +11938,7 @@ level = "native"
 
 [campaign_screen_init]
 address = 0x004a9df0
-args = ["ecx=hof-screen", "bool"]
+args = ["ecx=hof-screen", "only-of:0"]
 globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", campaign_record = "hof-record-global", screen_width = "int32", screen_height = "int32", "ok_button_sprites+0x18" = "int32", "ok_button_sprites+0x1c" = "int32", "close_button_sprites+0x18" = "int32", "close_button_sprites+0x1c" = "int32" }
 thread = { 8 = "int32", 0xc = "int32" }
 heap = 0x3000
@@ -11947,7 +11947,7 @@ level = "native"
 
 [high_scores_write]
 address = 0x00540710
-args = ["ecx=pointer", "int32", "int32"]
+args = ["ecx=pointer", "only-of:0,1,2,3,4,5,6,7", "only-of:0,1"]
 globals = { str_high_scores = "hof-scores-out", str_append = "image", str_high_score_format = "image", screen_player = "hof-player", "game+0x24" = "one-of:0,0x2000,0x26000,0x20000,0x4000,1", players = "hof-players", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 returns = "none"
@@ -12360,7 +12360,7 @@ level = "native"
 
 [player_hold_meeting]
 address = 0x0043dfd0
-args = ["ecx=phase-trader", "phase-other", "bool"]
+args = ["ecx=phase-trader", "phase-other", "only-of:1"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
@@ -12371,7 +12371,7 @@ args = ["ecx=phase-trader", "phase-rival"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
 returns = "none"
 # Enough states for the AI's draws and moods to reach its paths.
-states = 2048
+states = 4096
 level = "native"
 
 [player_negotiate_with]
@@ -12408,14 +12408,14 @@ level = "native"
 
 [player_ai_propose_luxury]
 address = 0x0043c700
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "only-of:1"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
 [player_ai_propose_tech]
 address = 0x0043c480
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "only-of:1"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -12458,6 +12458,8 @@ level = "native"
 address = 0x004380f0
 args = ["ecx=phase-reviewer", "phase-other"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7" }
+# Its warnings need an AI with a person's units in its land.
+states = 256
 returns = "none"
 level = "native"
 
@@ -12756,7 +12758,7 @@ level = "native"
 
 [map_reset_terrain]
 address = 0x005eb440
-args = ["ecx=gen-map", "one-of:13,0,2,11,14,15,16,17,18,19,20,21,22,23,24,0xffffffff", "bool"]
+args = ["ecx=gen-map", "one-of:13,0,2,11,14,15,16,17,18,19,20,21,22,23,24,0xffffffff", "only-of:0"]
 returns = "none"
 level = "native"
 
@@ -12798,7 +12800,7 @@ level = "native"
 # in the placement's world (tools/recomp/tests/map_placement.py).
 [map_city_site_blocked]
 address = 0x005f3160
-args = ["ecx=site-map", "site-x", "site-y", "site-player", "bool"]
+args = ["ecx=site-map", "site-x", "site-y", "site-player", "only-of:1"]
 level = "native"
 
 [map_camp_site_ok]
@@ -12827,7 +12829,7 @@ level = "native"
 
 [map_place_start_locations]
 address = 0x005eeee0
-args = ["ecx=site-map", "bool", "site-seed", "site-slot", "bool", "site-coastal"]
+args = ["ecx=site-map", "only-of:0,1", "site-seed", "site-slot", "only-of:1", "site-coastal"]
 returns = "none"
 level = "native"
 
@@ -13140,7 +13142,7 @@ recompiled = true
 # which compares the state after the start, check them in real games.
 [map_generate]
 address = 0x005eb580
-args = ["ecx=gen-map", "int32", "bool", "int32"]
+args = ["ecx=gen-map", "only-of:1,22,333,4444,55555,0xf4734,0xf71c3", "only-of:0", "only-of:0,1"]
 # Bit 22's mask is a number, not an address of the image.
 constants = [0x00400000]
 returns = "none"
@@ -13170,7 +13172,7 @@ level = "native"
 
 [game_start_players]
 address = 0x005a0050
-args = ["ecx=scen-map", "scen-count", "scen-civs", "scen-civ", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "bool"]
+args = ["ecx=scen-map", "scen-count", "scen-civs", "scen-civ", "only-of:0,1", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "bool"]
 dead_args = true
 globals = { map = "map-world", cursor_busy_flag = "only-of:0,0,1", "game_setup+0x10" = "scen-alliance-count", str_space = "image", str_ellipsis = "image", str_none = "image", mp_player_records = "scen-mp-records", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
@@ -13306,24 +13308,24 @@ level = "native"
 
 [popup_set_text_key]
 address = 0x00495840
-args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "int32", "int32", "int32"]
+args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "only-of:0xffffffff,1,22,23,255", "only-of:0", "only-of:0,64,68"]
 level = "native"
 
 [popup_form_set_text]
 address = 0x0047a430
-args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "int32", "int32", "int32", "int32"]
+args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "only-of:0xffffffff,1,200,228,255,259", "only-of:0,0x73da38", "only-of:0,64,65,68,16384,0x1200000", "only-of:0"]
 level = "native"
 
 [popup_add_text]
 address = 0x00610b30
-args = ["ecx=popup-texts", "popup-line", "bool"]
+args = ["ecx=popup-texts", "popup-line", "only-of:0"]
 globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
 heap = 0x3000
 level = "native"
 
 [popup_add_choice]
 address = 0x006193a0
-args = ["ecx=popup-choices", "pointer", "int32"]
+args = ["ecx=popup-choices", "pointer", "span:0,476"]
 level = "native"
 
 [popup_construct]
@@ -13371,7 +13373,7 @@ recompiled = true
 # choice and closing are the stubs'.
 [context_menu_add_item]
 address = 0x00619e70
-args = ["ecx=context-menu", "span:0,694", "menu-text", "bool", "one-of:0,0,1,2"]
+args = ["ecx=context-menu", "span:0,694", "menu-text", "only-of:0", "one-of:0,0,1,2"]
 level = "native"
 
 [context_menu_add_separator]
@@ -13590,7 +13592,7 @@ level = "native"
 
 [list_box_attach]
 address = 0x00616720
-args = ["ecx=list-box-base", "list-box-parent", "int32", "int32", "one-of:0,4,8,0x20,0x40,0x8c"]
+args = ["ecx=list-box-base", "list-box-parent", "only-of:2,14,54,73,193,386,530,661,719,797", "span:42,692", "one-of:0,4,8,0x20,0x40,0x8c"]
 level = "native"
 
 [list_box_selected_id]
@@ -13782,7 +13784,7 @@ level = "native"
 
 [map_renderer_draw_tiles]
 address = 0x004c3210
-args = ["ecx=map-renderer", "only-of:0,1,2,0xffffffff", "int32", "int32", "map-surface", "screen-rect", "around-x", "around-y", "map-layers"]
+args = ["ecx=map-renderer", "only-of:0,1,2,0xffffffff", "only-of:0xffffffff,128", "only-of:0xffffffff,55", "map-surface", "screen-rect", "around-x", "around-y", "map-layers"]
 globals = { map = "map-world", map_zoomed = "map-view", "main_screen+0x4e70" = "only-of:0,1,0xffffffff", "main_screen+0x4e74" = "only-of:2,5,9", "main_screen+0x4e78" = "only-of:0,1,0xffffffff", "main_screen+0x4e7c" = "only-of:2,5,9", "main_screen+0x4e98" = "only-of:0,3,0x41", "main_screen+0x4e9c" = "only-of:0,3,0x21" }
 returns = "none"
 level = "native"
@@ -14645,7 +14647,7 @@ level = "native"
 
 [world_setup_run]
 address = 0x005dcd50
-args = ["ecx=world-setup", "buffer:0x34", "bool"]
+args = ["ecx=world-setup", "buffer:0x34", "only-of:0"]
 globals = { _pctype = "image:-2:0x202" }
 returns = "eax"
 level = "native"
@@ -14660,7 +14662,7 @@ recompiled = true
 
 [world_setup_load_art]
 address = 0x005dcf70
-args = ["ecx=world-setup", "buffer:0x34", "bool"]
+args = ["ecx=world-setup", "buffer:0x34", "only-of:0"]
 globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_world_setup_background = "image", str_world_setup_landmass_large = "image", str_world_setup_landmass_small = "image", str_world_setup_landmass_lit = "image", str_world_setup_landmass_pressed = "image", str_world_setup_climate = "image", str_world_setup_temperature = "image", str_world_setup_age = "image", str_world_setup_lit = "image", str_world_setup_pressed = "image", str_widest_letter = "image", str_zero = "image", "new_game+0x1b8" = "one-of:0,0,77" }
 returns = "none"
 level = "native"
@@ -14671,7 +14673,7 @@ recompiled = true
 
 [player_setup_load_art]
 address = 0x005819d0
-args = ["ecx=player-setup", "bool"]
+args = ["ecx=player-setup", "only-of:0"]
 globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_player_setup_background = "image", str_player_setup_leader = "image", str_player_setup_custom_leader = "image", str_civilopedia_description_box = "image", scenario_civilization_count = "only-of:0,3,8", scenario_leader_count = "only-of:0,0,1", scenario_human_leader = "setup-human-leader", scenario_leaders = "setup-leaders" }
 returns = "none"
 level = "native"
