@@ -1593,3 +1593,20 @@ why = "count_units_at's filter, one of its 23 (0 to 0x16): its callers pass 0 to
 ["kind:query-filter-arg"]
 values = [1, 2, 4, 8, 16, 32, 64, 268435457, 268435458, 268435460, 268435464, 268435472, 268435488, 268435520, 268435584, 268435712, 268435968, 268468224, 269484032, 270532608, 536870913, 536870914, 536870916, 536870920, 536870928, 536870944, 536870976, 536871040, 536871168, 536871424, 536871936, 536872960, 536875008, 536879104, 536887296, 536903680, 536936448, 805306369, 805306370, 805306372, 805306376, 805306384, 1073741825, 1073741826, 1073741828, 1073741832, 1073741840, 1073741856, 1073741888, 1073741952, 1073742080, 1073742336, 1073742848, 1073743872, 1073745920, 1073750016, 1073758208, 1073774592, 1073807360]
 why = "an action a filter of count_units_at tests for (UnitType::Actions, a word in the top 4 bits and one bit below), as kind:command's; its other arguments, -1, players and small numbers, are the recorded games'"
+
+["g:zoom_to_city"]
+values = [0, 1]
+why = "the plague's and the production's flag to zoom to the city, which they set to 1 (0x004b39a9, 0x004b430d, 0x004b8a1b, 0x004b94ad) and clear (0x004b3fcc, 0x004be973)"
+
+["g:online_rand_noise"]
+values = [0, 1]
+why = "the diplomacy's byte that the AI's values of a deal add noise, which the diplomacy screen sets to 1 (0x00507c07, 0x00507dd0, 0x005080bb, 0x00508182, 0x00508240, 0x0050d9b8) and clears (0x00507da3)"
+
+["random_int:s0"]
+lo = 1
+hi = 65535
+why = "rand_int's limit, of which it reads the low word: its callers pass constants from 2 to 65535 (0xffff) and computed counts of 1 and more"
+
+["g:popup_depth"]
+values = [0, 1]
+why = "the count of the popups whose modal loops run, which popup_show raises around its loop (0x00612a23) and lowers after (0x00612ade): 0 for the first, 1 for a popup another's loop shows (the Civilopedia's link from a popup, 0x0049f0e0)"

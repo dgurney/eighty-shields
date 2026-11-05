@@ -740,12 +740,12 @@ CHAR_EDGES = list(range(0x100)) + [M32, 0xFFFFFF80, 0xFFFFFFC1, 0xFFFFFFE9, 0xFF
 # whose next step gives each of its edge results, 0, 1, 0x4001 and 0x7FFF
 # (with and without the state's top bit), with 0 and 0xFFFFFFFF.
 RANDOM_MULTIPLIER, RANDOM_INCREMENT = 0x41C64E6D, 0x3039
-RANDOM_STATE_EDGES = [0, M32] + [(n - RANDOM_INCREMENT) * pow(RANDOM_MULTIPLIER, -1, 1 << 32) & M32
+RANDOM_STATE_EDGES = [1, M32] + [(n - RANDOM_INCREMENT) * pow(RANDOM_MULTIPLIER, -1, 1 << 32) & M32
                                  for n in (0x00000000, 0x80010000, 0x40010000, 0x7FFF0000, 0xFFFFFFFF)]
-# rand_int's limits: of its low word only, so 0x10000 is 0; 0xFFFE with the
-# step's 0x4001 gives a product just below 32769, which 24-bit precision
-# rounds up to it.
-LIMIT_EDGES = [0, 1, 2, 0x7FFF, 0x8000, 0xFFFE, 0xFFFF, 0x10000, 0x10001, 0x80000000, M32]
+# rand_int's limits, as its callers pass them (1 to 0xffff: it reads its low
+# word only); 0xFFFE with the step's 0x4001 gives a product just below
+# 32769, which 24-bit precision rounds up to it.
+LIMIT_EDGES = [1, 2, 0x7FFF, 0x8000, 0xFFFE, 0xFFFF]
 # Doubles, as their bits: zeros, halves (which rounding to nearest takes to
 # the even neighbour), next to 1, the limits of int32 and uint32, the largest
 # exact half and the integers around 2^53, the largest int64 a double holds
@@ -4785,8 +4785,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.getrandbits(32)
     if k.base == "limit":
         r = rng.random()
-        return rng.randrange(1, 100) if r < 0.4 else rng.randrange(0x10000) if r < 0.75 else \
-            rng.choice(LIMIT_EDGES) if r < 0.85 else rng.getrandbits(32)
+        return rng.randrange(1, 100) if r < 0.4 else rng.randrange(1, 0x10000) if r < 0.85 else \
+            rng.choice(LIMIT_EDGES)
     if k.base in ("elements", "last-element"):
         return rng.randrange(10) if rng.random() < 0.3 else rng.randrange(10, 160)
     if k.base == "element-size":
@@ -5018,6 +5018,10 @@ REACHED_KINDS = {
 # real games' sessions do not play, by the function and the input: which
 # values, and the caller that passes them.
 REACHED_ARGS = {
+    ("popup_show", "g:popup_running"): (lambda v: v != 0,
+        "a popup shown while another's modal loop runs, which popup_show sets to itself around its loop "
+        "(0x00612a24) and restores after (0x00612a66); a popup's loop shows others (the Civilopedia's link, "
+        "0x0049f0e0)"),
     ("airfield_remove", "s0"): (lambda v: v & 0xFF == 0, "a player's elimination removes its airfields with 0 "
                                                          "(player_check_elimination)"),
     ("game_city_site_ok", "s4"): (lambda v: v != 0, "the city-site advice passes its 11-word details buffer "

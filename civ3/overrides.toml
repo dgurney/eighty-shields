@@ -2360,8 +2360,8 @@ level = "native"
 
 [_sopen]
 address = 0x00654f30
-args = ["path", "oflag", "shflag", "pmode"]
-globals = { _fmode = "file-mode", _umaskval = "pmode" }
+args = ["path", "only-of:0,0x109,0x4000,0x8000,0x8301", "only-of:0x40", "only-of:0x1a4"]
+globals = { _fmode = "only-of:0", _umaskval = "only-of:0" }
 thread = { 8 = "int32", 0xC = "int32" }
 level = "native"
 
@@ -2383,7 +2383,7 @@ level = "native"
 
 [_fsopen]
 address = 0x0064b06e
-args = ["path", "fopen-mode", "shflag"]
+args = ["path", "fopen-mode", "only-of:0x40"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
@@ -2499,7 +2499,7 @@ level = "native"
 
 [_chmod]
 address = 0x0064bfd7
-args = ["path", "pmode"]
+args = ["path", "only-of:0x100,0x180"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
@@ -10458,8 +10458,8 @@ level = "readable"
 
 [_openfile]
 address = 0x00651b05
-args = ["path", "fopen-mode", "shflag", "stream"]
-globals = { _cflush = "span:0,2387", _commode = "int32" }
+args = ["path", "fopen-mode", "only-of:0x40", "stream"]
+globals = { _cflush = "span:0,2387", _commode = "only-of:0" }
 level = "readable"
 
 # The C runtime's formatted output (civ3/crt/output.cpp, docs/re/crt.md,
@@ -12239,7 +12239,7 @@ level = "native"
 
 [startup_init]
 address = 0x00550760
-globals = { language = "startup-folders", text_labels = "startup-labels", no_game_running = "int32", _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x20c" = "prefs-line", "text_reader+0x218" = "buffer:0x200", str_saves = "image", str_saves_auto = "image", str_scenarios_folder = "image", str_language_key = "image", str_version_txt = "image", str_language = "image" }
+globals = { language = "startup-folders", text_labels = "startup-labels", no_game_running = "only-of:1", _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x20c" = "prefs-line", "text_reader+0x218" = "buffer:0x200", str_saves = "image", str_saves_auto = "image", str_scenarios_folder = "image", str_language_key = "image", str_version_txt = "image", str_language = "image" }
 returns = "al"
 level = "native"
 
@@ -13438,7 +13438,7 @@ recompiled = true
 [popup_show]
 address = 0x00611530
 args = ["ecx=popup-show", "only-of:0", "only-of:0"]
-globals = { jgl = "object:jgl_width@0xa8,jgl_height@0xac,jgl_is_rgb565@0xb4", button_fonts = "ui-font", button_vtable = "vtable:thiscall1@0x4,thiscall0@0x8,thiscall0@0x124,thiscall0@0x170", window_topmost = "one-of:0,1", "ui_defaults+0x8c" = "one-of:0,0,1", popup_running = "one-of:0,0,1", popup_depth = "one-of:0,1,5", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+globals = { jgl = "object:jgl_width@0xa8,jgl_height@0xac,jgl_is_rgb565@0xb4", button_fonts = "ui-font", button_vtable = "vtable:thiscall1@0x4,thiscall0@0x8,thiscall0@0x124,thiscall0@0x170", window_topmost = "pointer", "ui_defaults+0x8c" = "pointer-or-null", popup_running = "pointer-or-null", popup_depth = "only-of:0,1", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
 heap = 0x8000
 level = "native"
 

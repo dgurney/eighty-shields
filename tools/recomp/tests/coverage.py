@@ -48,6 +48,9 @@ EXCEPTIONS: dict[str, str] = {
                            "an airbase of a given id run in no game"),
     "button_create": ("every caller makes the button in its window, its parent (the 8707 recorded calls all give "
                       "one): the null parent's error 3 runs in no game (docs/re/interface.md, button_create)"),
+    "_sopen": ("its one caller (_openfile, 0x00651c44, fopen's) passes the sharing _SH_DENYNO (0x40), the "
+               "permission 0x1a4 and the open flags of the game's fopen modes, with _fmode and _umaskval 0: the C "
+               "runtime's paths of the other sharings, permissions and flags run in no game"),
     "player_limit_rates": ("its stop with every rate at the government's cap and the rates short of the whole "
                            "needs a cap of 3 or less, which no scenario file of the install has (their GOVT "
                            "records' rate_cap is 5 to 10, real games' 10)"),
