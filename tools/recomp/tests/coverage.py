@@ -79,6 +79,14 @@ EXCEPTIONS: dict[str, Unreachable] = {
         ("the load reads each UNIT record into a new unit (docs/re/units.md, the UNIT record), whose "
          "escorters are the ten free slots its constructor gives: the loop that lets go of the units "
          "they list (0x005cd0d1) runs in no game")),
+    "biq_leader_set_start_unit_count": Unreachable(
+        (0x005E4AE5, 0x005E4AFD, 0x005E4B00),
+        ("its four calls (the destructor's at 0x0040357e, and 0x00599ed0) pass 0, and no table holds its address: "
+         "the allocation of a count's starting units runs in no game (the reader allocates them itself)")),
+    "biq_leader_set_start_tech_count": Unreachable(
+        (0x005E4A05, 0x005E4A1D),
+        ("its two calls (the destructor's at 0x00403575, and 0x00599ec5) pass 0, and no table holds its address: "
+         "the allocation of a count's starting techs runs in no game (the reader allocates them itself)")),
     "player_add_airbase": Unreachable(
         (0x00566DB7, 0x00566DBB, 0x00566DC3, 0x00566DCB, 0x00566DD2, 0x00566DD9, 0x00566DEF, 0x00566DF8,
          0x00566E08, 0x00566E11, 0x00566E1D, 0x00566E27, 0x00566E34, 0x00566E4B, 0x00566E55, 0x00566E6A,

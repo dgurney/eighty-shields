@@ -66,7 +66,7 @@ UNIT_EDGES = [(None, None, None), ((0, 0), None, (3, 1)), ((2, 2), (5, 5), (8, 3
 # Terrains: the count of resources and unknown_80 (0 after reading a
 # record without it). Readers allocate their bits; set_resource_count's
 # callers pass allocate = 1, so none leaves borrowed bits.
-TERRAIN_EDGES = [(0, 3), (26, 3), (9, 3), (1, 3), (64, 3), ((-1) & M32, 3), (26, 0)]
+TERRAIN_EDGES = [(0, 3), (26, 3), (9, 3), (1, 3), (64, 3), (2, 3), (26, 0)]
 # The versions the readers tell apart, (major, minor), and those next to
 # them: the readers compare major + minor * 0.01f with 12.03, 12.0 and
 # 12.02 (TERR), 3.09, 3.13, 11.10 and 11.12 (TERR), and 10.0, 2.11, 11.0,

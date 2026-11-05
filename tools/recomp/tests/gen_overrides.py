@@ -831,7 +831,7 @@ ACCESS_MODE_EDGES = [0, 2, 4, 6, 1, 3, 8, 0x102, M32]
 # constants 1, 4, 5, 16 and 256, and fputs' (0x0064838d), which it compares
 # with 1 first; never 0.
 IO_SIZE_EDGES = [1, 4, 5, 16, 256]
-IO_ELEMENTS_EDGES = [1, 0, 2, 3, 0x10, 0x100, 0x1000, 0x2000, M32]
+IO_ELEMENTS_EDGES = [1, 0, 2, 3, 0x10, 0x100, 0x1000, 0x2000, 0x10000]
 IO_COUNT_EDGES = [0, 1, 2, 0x3FF, 0x400, 0x401, 0x800, 0xFFF, 0x1000, 0x1001, 0x1800, 0x2000]
 FILE_OFFSET_EDGES = [0, 1, M32, 0x10, 0xFFF, 0x1000, 0x1001, 0x1800, -0x1000 & M32, 0x7FFFFFFF, 0x80000000]
 # The most bytes of an io-buffer: more would leave the files no room.

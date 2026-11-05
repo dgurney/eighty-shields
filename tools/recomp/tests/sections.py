@@ -13,8 +13,8 @@ Kinds (README.md, "overrides"):
 - biq-reset:<tag>: a map object's record (UNIT, CLNY, SLOC) as its reset
   leaves it, which its section's reader reads into (RESETS);
 - section-object:<record>: a record of OBJECTS (or the GAME or RULE object) of
-  random bytes, its arrays allocated (a small one, an empty one or none)
-  with their counts, or a count without one;
+  random bytes, its arrays allocated with their counts (a few, or none for
+  a count of 0, as the readers leave them);
 - section-scenario: the scenario object as far as the RULE object (SCENARIO),
   of random bytes but the counts and arrays of the sections here, from none
   to a few records (real scenarios' where their memory is the file's
@@ -42,7 +42,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import files, real_biq, world
+from . import files, ranges, real_biq, world
 from .harness import Sparse
 
 M32 = 0xFFFFFFFF
@@ -250,10 +250,15 @@ def reset_record(lay, st, tag: str) -> int:
 
 
 def record_object(rng: random.Random, lay, st, name: str, edge: int | None) -> int:
-    """A record of `name` (OBJECTS) of random bytes, its arrays (allocated
-    with their counts, none, or a count without one in the edge states)."""
+    """A record of `name` (OBJECTS) of random bytes, its arrays allocated
+    with their counts, or none for a count of 0."""
     obj = lay.place(OBJECTS[name][0], 0)
-    st.write(obj, record_object_bytes(rng, lay, st, name, edge))
+    data = record_object_bytes(rng, lay, st, name, edge)
+    st.write(obj, data)
+    for ptr, cnt, _ in OBJECTS[name][1]:
+        if not data.unpack_from("<I", ptr)[0] and not data.unpack_from("<I", cnt)[0]:
+            ranges.reached(st, obj + ptr, "a reader allocates no array for a count of 0 (civ3/game/biq/leader.cpp, "
+                                          "counted; map_objects.cpp, the city's buildings)")
     return obj
 
 
@@ -309,17 +314,19 @@ def record_object_bytes(rng: random.Random, lay, st, name: str, edge: int | None
                 return data
     counts = {}
     for ptr, cnt, elem in arrays:
-        # A count without its array (4) is a failed allocation's, now and
-        # then (README.md, "Reachable states").
+        # As many as the count, as the readers allocate them, or none for a
+        # count of 0, where the readers allocate none (leader.cpp's
+        # counted; a count without its array is a failed allocation's, which
+        # the reader then writes through: the game would crash).
         # GAME's two arrays share a count. Drawing it twice can leave the
         # first allocation shorter than the count the writer copies.
         if cnt not in counts:
             e = edge if edge is not None else rng.choices(range(KINDS["section-object"]), (3, 3, 3, 3, 1, 6))[0]
-            counts[cnt] = e, [0, 1, 3, 2, 0, rng.randrange(1, 4)][e]
+            counts[cnt] = e, [0, 1, 3, 2, 4, rng.randrange(1, 4)][e]
         e, n = counts[cnt]
-        a = array(lay, st, n, elem, rng=rng) if e not in (0, 4) else 0
+        a = array(lay, st, n, elem, rng=rng) if n else 0
         data.pack_into("<I", ptr, a)
-        data.pack_into("<I", cnt, n if e != 4 else 5)
+        data.pack_into("<I", cnt, n)
     return data
 
 

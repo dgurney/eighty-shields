@@ -10032,7 +10032,7 @@ level = "readable"
 
 [biq_city_set_building_count]
 address = 0x005e0c60
-args = ["ecx=section-object:city", "biq-length"]
+args = ["ecx=section-object:city", "only-of:0"]
 level = "readable"
 
 [biq_city_construct]
@@ -10082,12 +10082,12 @@ level = "readable"
 
 [biq_leader_set_start_tech_count]
 address = 0x005e49e0
-args = ["ecx=section-object:leader", "biq-length"]
+args = ["ecx=section-object:leader", "only-of:0"]
 level = "readable"
 
 [biq_leader_set_start_unit_count]
 address = 0x005e4ac0
-args = ["ecx=section-object:leader", "biq-length"]
+args = ["ecx=section-object:leader", "only-of:0"]
 level = "readable"
 
 [biq_leader_construct]

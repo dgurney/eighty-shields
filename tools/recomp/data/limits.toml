@@ -1809,3 +1809,33 @@ why = "the constants its calls pass: 0, 0x40, 0x41, 0x44, 0x4000 and 0x1200000 (
 lo = 0
 hi = 2147483646
 why = "a terrain type, a TERR record's index: its four calls pass a terrain a job or a scenario gives (0x00461833, 0x004f4a9f, 0x0056681d, 0x005b48e9), and the TERR reader takes their count from the file (docs/re/bic.md, TERR: past the 14 for more than 14)"
+
+["fwrite:s2"]
+lo = 0
+hi = 2147483647
+why = "the elements written: explode's last write (civ3/dcl/dcl.cpp, expand) passes what is left after its 0x1000-byte writes, 0 where the output is a multiple of 0x1000, which its write callback hands fwrite whole (0x005f7518, fwrite(buf, 1, size)); the BIQ writers' 13 calls of a list (0x005e0b6d to 0x005f404d) test the count first"
+
+["_fwrite_lk:s2"]
+lo = 0
+hi = 2147483647
+why = "fwrite's count, which it passes on (fwrite:s2): 0 from explode's last write of an output a multiple of 0x1000"
+
+["terrain_set_resource_count:s0"]
+lo = 0
+hi = 2147483647
+why = "a terrain's count of resources: 0 from its destructor and the info form's cleanup, else the scenario's GOOD records (the resource site check, 0x005f33f4, takes it from the scenario's GOOD count), whose count the GOOD reader takes from the file unbounded"
+
+["scenario.terrains[]|resource_count"]
+lo = 0
+hi = 2147483647
+why = "a terrain's count of resources, the scenario's GOOD records (the TERR reader sizes its bits by it), whose count the GOOD reader takes from the file unbounded"
+
+["scenario.leaders[]|start_unit_count"]
+lo = 0
+hi = 2147483647
+why = "a LEAD record's count of starting units, which its reader takes from the file and allocates for unbounded (civ3/game/biq/leader.cpp, read)"
+
+["scenario.leaders[]|start_tech_count"]
+lo = 0
+hi = 2147483647
+why = "a LEAD record's count of starting techs, which its reader takes from the file and allocates for unbounded (civ3/game/biq/leader.cpp, read)"

@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import random
 
-from . import files, real_biq, world
+from . import files, ranges, real_biq, world
 from .harness import DATA, DATA_SIZE, FIXED_SLOTS_END, Sparse
 
 M32 = 0xFFFFFFFF
@@ -154,13 +154,22 @@ def government_bytes(rng: random.Random, lay, st, edge: int | None, vtable: int 
     return data
 
 
-def civilization(rng: random.Random, lay, st, edge: int | None, vtable: int | None = None) -> int:
+def civilization(rng: random.Random, lay, st, edge: int | None, vtable: int | None = None,
+                 written: bool = False) -> int:
     """A civilization record: texts and random numbers, its lists null, of
     its own or borrowed (the edge cases: each kind for all three lists),
     with names."""
+    if written and edge == 2:
+        # The scenario's records, which the writer writes, borrow no list.
+        edge = 0
     data = civilization_bytes(rng, lay, st, edge, vtable)
     obj = lay.place(len(data), 0)
     st.write(obj, data)
+    c = world.CIVILIZATION
+    for _, borrowed, _, _ in world.CIVILIZATION_LISTS:
+        if c.get(data, borrowed):
+            ranges.reached(st, obj + c.offset(borrowed), "a local RACE record that its reader's caller cleans up "
+                           "with set_*(0, borrowed 1) (0x00596340, 0x0059b4f0; coverage._RACE_LISTS)")
     return obj
 
 
@@ -204,12 +213,16 @@ def civilization_bytes(rng: random.Random, lay, st, edge: int | None, vtable: in
     for names_field, borrowed, counted, size in world.CIVILIZATION_LISTS:
         e = edge if edge is not None else rng.choices(range(RECORD_EDGES), (1, 3, 1))[0]
         n = rng.randrange(1, 4)
-        c.set(data, names_field, 0 if e == 0 else names(rng, lay, st, n, size))
+        # None, or of its own; borrowed only where none, as the readers'
+        # clean-up of a local record leaves it (set_*(0, borrowed 1),
+        # coverage._RACE_LISTS: no caller borrows a list it has).
+        c.set(data, names_field, 0 if e != 1 else names(rng, lay, st, n, size))
         # A null list has no count: only a failed allocation leaves one, and
         # the reader allocates its lists unchecked.
-        c.set(data, counted, 0 if e == 0 else n)
+        c.set(data, counted, 0 if e != 1 else n)
         c.set(data, borrowed, int(e == 2))
-    c.set(data, "aggression", rng.choice((-3, -2, 0, 1, 2, 3, rng.getrandbits(32))))
+    # -2 to 2, to which assign clamps it (bic.md, RACE).
+    c.set(data, "aggression", rng.choice((-2, -1, 0, 1, 2)))
     if vtable is not None:
         c.set(data, "vtable", vtable)
     return data
@@ -484,7 +497,7 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
         return government(rng, lay, st, edge, ctx.get("government-vtable", GOVERNMENT_VTABLE))
     if base == "biq-civilization":
         ctx["allocations-hold"] = True
-        return civilization(rng, lay, st, edge)
+        return civilization(rng, lay, st, edge, written=ctx.get("function") == "biq_civilization_write")
     if base == "biq-flavors":
         # The writer's default flavour's relations, and the vectors it
         # grows, are allocated unchecked too.
