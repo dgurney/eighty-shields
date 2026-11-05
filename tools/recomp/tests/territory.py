@@ -25,8 +25,11 @@ combined ones, whose edge cases combine:
 - claim-tile-index: an index of the map's tiles, mostly any, else the
   first or the last;
 - claim-neighbor: neighbor_offset's index of one of the 8 around a tile: 0
-  mostly (the borders' recomputation's), else one of the four the
-  hole-filling pass looks at, another, 9 or -1;
+  mostly (the borders' recomputation's), else one of the four diagonals the
+  hole-filling pass looks at, as its two other calls pass (0x004ddb24,
+  0x004ddc8a): the index among the first nine of the signs of a move's
+  differences, each divided by its magnitude (0x005e6d20), which are the
+  diagonals 1, 3, 5 and 7;
 - claim-owner: a player: 0, one of the cities' owners, or another of the
   first 32;
 - claim-map also makes what a tile's change of hands and the borders'
@@ -91,7 +94,7 @@ MARK, OCEAN = 1 << 18, 13
 # unit for a tie on it.
 TIES = [("none", 0), ("culture", 0), ("founded", 0), ("founded", 1), ("founded", 2), ("total", 0), ("total", 1),
         ("owner", 0)]
-TILE_INDEX_EDGES, NEIGHBOR_EDGES, OWNER_EDGES, PLACE_EDGES = 3, 9, 4, 6
+TILE_INDEX_EDGES, NEIGHBOR_EDGES, OWNER_EDGES, PLACE_EDGES = 3, 5, 4, 6
 KINDS = {"claim-map": len(TIES), "claim-city": 3, "claim-x": PLACE_EDGES, "claim-y": 2,
          "claim-tile-index": TILE_INDEX_EDGES, "claim-neighbor": NEIGHBOR_EDGES, "claim-owner": OWNER_EDGES,
          "bounce-player": 4, "bounce-other": 3}
@@ -418,8 +421,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         e = edge if edge is not None else rng.choices(range(TILE_INDEX_EDGES), (1, 1, 10))[0]
         return [0, n - 1, rng.randrange(n)][e]
     if base == "claim-neighbor":
-        e = edge if edge is not None else rng.choices(range(NEIGHBOR_EDGES), (12, 2, 2, 2, 2, 1, 1, 1, 1))[0]
-        return [0, 1, 3, 5, 7, 2, 8, 9, M32][e]
+        e = edge if edge is not None else rng.choices(range(NEIGHBOR_EDGES), (12, 2, 2, 2, 2))[0]
+        return [0, 1, 3, 5, 7][e]
     # claim-owner
     e = edge if edge is not None else rng.choices(range(OWNER_EDGES), (2, 6, 1, 1))[0]
     return [0, rng.choice(q["owners"]), rng.randrange(32), rng.choice(q["owners"])][e]

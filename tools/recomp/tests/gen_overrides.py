@@ -5134,6 +5134,19 @@ REACHED_ARGS = {
     ("game_turn_score", "s4"): (lambda v: v == 0,
         "three of its calls push 0 for each of its outputs (0x005475a4, 0x005475f4, 0x005476dd)"),
     ("colony_remove", "s0"): (lambda v: v == 0, "the call at 0x00568b7e pushes 0"),
+    ("government_unit_support", "s0"): (lambda v: v == 0,
+        "its nine calls (0x0055d0ce to 0x0055e006) pass the id of the player whose maintenance runs, the player's "
+        "own, and nothing before them keeps the barbarians out"),
+    ("player_anarchy_length", "s0"): (lambda v: v == 0,
+        "its one call (0x0055ce89) passes the id of the player that starts a revolution (player_start_revolution, "
+        "0x0055ce50), which checks only the transition government, not the barbarians"),
+    ("diplomacy_form_print_ai_message", "s0"): (lambda v: v == 0,
+        "0x0051876a and 0x00518a52 pass the message the diplomacy form keeps at 0x1390, and 0x005177fe one computed "
+        "before its block, which nothing shown keeps from 0; its constant calls push 21, 24, 25 and 41"),
+    ("civilopedia_link", "s1"): (lambda v: v == 0,
+        "37 of its 71 calls push constants 4 to 13 and many building_text_kind's 5, 10 or 11 (0x004c9860) or "
+        "0x004c9820's 1 to 3, but others push a kind computed before their blocks (0x004b88b2, 0x0050bb2e, "
+        "0x0052a19a, 0x0052b556, 0x005a47f7 and more), which nothing shown keeps from 0"),
     ("eh_vector_constructor_iterator", "s2"): (lambda v: v == 0,
         "the FLC player's setup (0x005f7b60) constructs an array of as many as its FLC header's word at 0x60 says, "
         "a file's, with no check of 0"),

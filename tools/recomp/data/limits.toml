@@ -2097,3 +2097,13 @@ why = "fseek's offset as _fseek_lk passes it on, less the buffered bytes for SEE
 lo = -2147483648
 hi = 2147483647
 why = "_lseek's offset, which it passes on, and so any (_lseek:s1)"
+
+["civilopedia_link:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "a kind: 37 of its 71 calls push constants 4 to 13, many pass building_text_kind's 5, 10 or 11 (0x004c9860) or 0x004c9820's 1 to 3, and others a kind computed before their blocks (0x004b88b2, 0x0050bb2e, 0x0052a19a, 0x0052b556, 0x005a47f7 and more) that nothing shown bounds"
+
+["diplomacy_form_print_ai_message:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a message: its calls push 21, 24, 25 and 41, set_their_message passes on its own (0x005161f8: 3 to 77, diplomacy_form_set_their_message:s0), and 0x0051876a and 0x00518a52 the one the form keeps at 0x1390, 0x005177fe one computed before its block, which nothing shown bounds"
