@@ -321,8 +321,10 @@ def target(rng: random.Random, ctx: dict, edge: int | None) -> tuple[int, int]:
     e = edge if edge is not None else rng.choices(range(5), (6, 5, 4, 1, 1))[0]
     near = [(x, y) for _, x, y, _ in q["near_units"]]
     # (Always a tile of the map: the game's callers pass a click's tile or
-    # a unit's or city's place.)
-    return [(q["x"], q["y"]), rng.choice(near) if near else (q["x"] + 1, q["y"] + 1), (cq["x"], cq["y"]),
+    # a unit's or city's place, the city's where the query's unit is off the
+    # map, -1 and -1.)
+    here = (q["x"], q["y"]) if q["x"] >= 0 and q["y"] >= 0 else (cq["x"], cq["y"])
+    return [here, rng.choice(near) if near else (q["x"] + 1, q["y"] + 1), (cq["x"], cq["y"]),
             (0, rng.randrange(m["height"])), (rng.randrange(m["width"]), rng.randrange(m["height"]))][e]
 
 
