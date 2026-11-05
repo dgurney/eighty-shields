@@ -13,5 +13,7 @@ struct WindowInfo {
 bool window_info(uint32_t hwnd, WindowInfo* out);
 // The IDC_ id of the system cursor the game shows, 0 if it shows none.
 uint32_t cursor_id();
+// Queue the same activation messages as a host focus change, for replays.
+void queue_focus(bool gained);
 
 } // namespace hle::user

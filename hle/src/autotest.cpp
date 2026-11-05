@@ -5,11 +5,15 @@
 //   pshot /tmp/p.png [w h]      save the presented image (window or w x h pixels)
 //   move 300 400                move the mouse (game screen coordinates)
 //   click 300 400 [right]       click (left by default)
+//   mouse down|up 300 400 [right] hold or release a mouse button, for dragging
+//   wheel -3                   scroll down three notches (positive: up)
+//   focus lost|gained          lose or regain the game's input focus
 //   touch down 1 300 400        put a finger (its id: any number) on a touch
 //                               screen, move it or lift it (`move`, `up`), as
 //                               the iPad's: its gestures (platform/gesture.h)
 //   key shift+RETURN            press and release a key (SDL key name, optional
 //                               shift+/ctrl+/alt+ modifiers)
+//   keydown shift              hold a key across steps; keyup releases it
 //   type hello                  type letters and digits
 //   hash                        log a hash of the game's memory, one of its
 //                               state by value and one of the game screen
@@ -116,6 +120,7 @@ struct Step {
 	bool control = false;         // from CIV3R_CONTROL, answered there
 };
 std::deque<Step> g_steps;
+SDL_Keymod g_held_mod = SDL_KMOD_NONE;
 
 struct Frame {
 	uint32_t width = 0, height = 0;
@@ -176,6 +181,22 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 		st.text = a[0];
 		if (a.size() == 3 && !(to_num(a[1], st.x) && to_num(a[2], st.y) && st.x > 0 && st.y > 0))
 			return "pshot: width and height must be positive integers";
+	} else if (st.cmd == "mouse") {
+		const char* usage = "usage: mouse down|up <x> <y> [left|right]";
+		if (a.size() < 3 || a.size() > 4 || (a[0] != "down" && a[0] != "up") ||
+		    !to_num(a[1], st.x) || !to_num(a[2], st.y)) return usage;
+		st.text = a[0];
+		if (a.size() == 4) {
+			if (a[3] == "right") st.button = SDL_BUTTON_RIGHT;
+			else if (a[3] != "left") return usage;
+		}
+	} else if (st.cmd == "wheel") {
+		// A Windows wheel message carries a signed 16-bit delta, 120 per notch.
+		if (a.size() != 1 || !to_num(a[0], st.y) || st.y < -273 || st.y > 273)
+			return "usage: wheel <notches in -273..273>";
+	} else if (st.cmd == "focus") {
+		if (a.size() != 1 || (a[0] != "lost" && a[0] != "gained")) return "usage: focus lost|gained";
+		st.text = a[0];
 	} else if (st.cmd == "move" || st.cmd == "click") {
 		const size_t max = st.cmd == "click" ? 3 : 2;
 		if (a.size() < 2 || a.size() > max || !to_num(a[0], st.x) || !to_num(a[1], st.y))
@@ -189,7 +210,7 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 		if (a.size() != 4 || (a[0] != "down" && a[0] != "move" && a[0] != "up")) return usage;
 		if (!to_num(a[1], st.finger) || !to_num(a[2], st.x) || !to_num(a[3], st.y)) return usage;
 		st.text = a[0];
-	} else if (st.cmd == "key") {
+	} else if (st.cmd == "key" || st.cmd == "keydown" || st.cmd == "keyup") {
 		if (a.size() != 1) return "usage: key [shift+|ctrl+|alt+]<SDL key name>";
 		std::string name = a[0];
 		for (size_t plus; (plus = name.find('+')) != std::string::npos && plus + 1 < name.size();) {
@@ -200,8 +221,12 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 			else if (m == "alt") { st.mod |= SDL_KMOD_LALT; st.mods.push_back(SDLK_LALT); }
 			else return "key: unknown modifier " + m;
 		}
-		st.key = SDL_GetKeyFromName(name.c_str());
+		if (name == "shift") st.key = SDLK_LSHIFT;
+		else if (name == "ctrl") st.key = SDLK_LCTRL;
+		else if (name == "alt") st.key = SDLK_LALT;
+		else st.key = SDL_GetKeyFromName(name.c_str());
 		if (st.key == SDLK_UNKNOWN) return "key: unknown key name " + name;
+		if (st.cmd != "key" && !st.mods.empty()) return "keydown/keyup: give one key without modifiers";
 	} else if (st.cmd == "type") {
 		if (a.size() != 1) return "usage: type <text>";
 		for (char ch : a[0])
@@ -479,6 +504,20 @@ void push_finger(const std::string& phase, uint64_t finger, int sx, int sy) {
 	SDL_PushEvent(&ev);
 }
 
+SDL_Keymod modifier_for(SDL_Keycode key) {
+	switch (key) {
+	case SDLK_LSHIFT: return SDL_KMOD_LSHIFT;
+	case SDLK_RSHIFT: return SDL_KMOD_RSHIFT;
+	case SDLK_LCTRL: return SDL_KMOD_LCTRL;
+	case SDLK_RCTRL: return SDL_KMOD_RCTRL;
+	case SDLK_LALT: return SDL_KMOD_LALT;
+	case SDLK_RALT: return SDL_KMOD_RALT;
+	case SDLK_LGUI: return SDL_KMOD_LGUI;
+	case SDLK_RGUI: return SDL_KMOD_RGUI;
+	default: return SDL_KMOD_NONE;
+	}
+}
+
 void push_key(SDL_Keycode key, bool down, SDL_Keymod mod = SDL_KMOD_NONE) {
 	SDL_Event ev{};
 	ev.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
@@ -486,7 +525,7 @@ void push_key(SDL_Keycode key, bool down, SDL_Keymod mod = SDL_KMOD_NONE) {
 	ev.key.which = kScriptDevice;
 	ev.key.key = key;
 	ev.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
-	ev.key.mod = mod;
+	ev.key.mod = mod | g_held_mod;
 	ev.key.down = down;
 	SDL_PushEvent(&ev);
 }
@@ -681,15 +720,43 @@ void start(Step st) {
 		push_mouse(st.x, st.y, st.button, false, false);
 		input_queued();
 		finish(st, now, true, {});
+	} else if (st.cmd == "mouse") {
+		push_mouse(st.x, st.y, 0, false, true);
+		push_mouse(st.x, st.y, st.button, st.text == "down", false);
+		input_queued();
+		finish(st, now, true, {});
+	} else if (st.cmd == "wheel") {
+		SDL_Event ev{};
+		ev.type = SDL_EVENT_MOUSE_WHEEL;
+		ev.wheel.windowID = SDL_GetWindowID(display::window());
+		ev.wheel.which = kScriptDevice;
+		ev.wheel.y = static_cast<float>(st.y);
+		SDL_PushEvent(&ev);
+		input_queued();
+		finish(st, now, true, {});
 	} else if (st.cmd == "touch") {
 		push_finger(st.text, st.finger, st.x, st.y);
 		input_queued();
 		finish(st, now, true, {});
+	} else if (st.cmd == "focus") {
+		user::queue_focus(st.text == "gained");
+		if (st.text == "lost") g_held_mod = SDL_KMOD_NONE;
+		input_queued();
+		finish(st, now, true, {});
 	} else if (st.cmd == "key") {
-		for (SDL_Keycode m : st.mods) push_key(m, true, st.mod);
+		for (SDL_Keycode m : st.mods)
+			if (!(g_held_mod & modifier_for(m))) push_key(m, true, st.mod);
 		push_key(st.key, true, st.mod);
 		push_key(st.key, false, st.mod);
-		for (SDL_Keycode m : st.mods) push_key(m, false);
+		for (SDL_Keycode m : st.mods)
+			if (!(g_held_mod & modifier_for(m))) push_key(m, false);
+		input_queued();
+		finish(st, now, true, {});
+	} else if (st.cmd == "keydown" || st.cmd == "keyup") {
+		const SDL_Keymod mod = modifier_for(st.key);
+		if (st.cmd == "keydown") g_held_mod |= mod;
+		else g_held_mod &= ~mod;
+		push_key(st.key, st.cmd == "keydown");
 		input_queued();
 		finish(st, now, true, {});
 	} else if (st.cmd == "type") {

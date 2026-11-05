@@ -1425,6 +1425,13 @@ functions and sites.
   [timeout]`, `wait change [timeout]` (until the screen differs from the
   last `shot`) and `wait stable [ms [timeout]]`. F12 saves a screenshot in
   the Conquests folder.
+  `mouse down|up <x> <y> [right]` holds or releases a button for dragging,
+  `wheel <notches>` scrolls (positive up), and `keydown`/`keyup` hold a key
+  across steps (`shift`, `ctrl` and `alt` name the left modifier keys).
+  Keep a modifier down through a wait when the control queries its
+  asynchronous state; `key shift+END` queues its release with the key.
+  `focus lost|gained` queues activation messages through the host input's
+  handler, keeping a replay's lock keys independent of the host keyboard.
 - `wait idle` returns once the game has been waiting for input for 500 ms of
   game time. The main thread waits for input when it blocks in `WaitMessage`
   with nothing queued (the modal loops) or polls `PeekMessage` over key or

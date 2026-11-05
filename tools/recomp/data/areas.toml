@@ -404,3 +404,11 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
 # status panel and unit and tile box, the tutorial, the production menu
 # and the map renderer's constructor.
 addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050, 0x004c2980]
+
+# The game's sound choices and preferences (#275): era and map music,
+# sound setup and the preferences dialog. The engine's sound proxies are
+# in the engine run; these callers lie in the game's code.
+[subsystems.sound]
+title = "sound and preferences"
+issue = 275
+addresses = [0x00536080, 0x005366c0, 0x00537540, 0x005882e0, 0x00588610]

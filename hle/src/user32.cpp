@@ -511,9 +511,9 @@ void touch_tick() {
 	touch_mouse(out);
 }
 
-void on_focus(bool gained) {
+void on_focus(bool gained, bool host = true) {
 	// Every gain: on Wayland the lock keys' state only arrives once focused.
-	if (gained) sync_lock_keys();
+	if (gained && host) sync_lock_keys();
 	if (gained == g_focus) return;
 	g_focus = gained;
 	if (!gained) {
@@ -550,7 +550,7 @@ bool host_input(const SDL_Event& ev) {
 	case SDL_EVENT_MOUSE_MOTION: return ev.motion.which != autotest::kScriptDevice;
 	case SDL_EVENT_MOUSE_BUTTON_DOWN:
 	case SDL_EVENT_MOUSE_BUTTON_UP: return ev.button.which != autotest::kScriptDevice;
-	case SDL_EVENT_MOUSE_WHEEL:
+	case SDL_EVENT_MOUSE_WHEEL: return ev.wheel.which != autotest::kScriptDevice;
 	case SDL_EVENT_WINDOW_FOCUS_GAINED:
 	case SDL_EVENT_WINDOW_FOCUS_LOST: return true;
 	case SDL_EVENT_FINGER_DOWN:
@@ -743,6 +743,9 @@ bool pace_empty_poll() {
 uint32_t cursor_id() {
 	return g_cursor_count >= 0 && g_cursor ? g_cursor - 0x00CC0000 : 0;
 }
+
+// A watched replay keeps its lock keys, independent of the watcher's keyboard.
+void queue_focus(bool gained) { on_focus(gained, false); }
 
 bool window_info(uint32_t hwnd, WindowInfo* out) {
 	auto w = win(hwnd);

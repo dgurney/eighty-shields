@@ -311,6 +311,14 @@
 #   unit's command button and the status panel, opens a tile's info (a
 #   right click on the sea), the Civilopedia's entry of the Archer and the
 #   five other advisors, and ends two turns. A hash takes each screen.
+# - engineinput: the same save, with Pasargadae renamed through its popup:
+#   typing, held-Shift selection, copy, cut, paste and caret editing. The
+#   domestic advisor's city list scrolls by wheel and by dragging its bar.
+#   A turn ends, so the renamed city is checked in the autosave (#275).
+#   The game loses and regains focus before the rename.
+# - enginesound: the same save, with all three volume sliders dragged and
+#   music, effects and all sounds toggled off and on in Preferences. A
+#   turn ends with the restored sound settings (#275).
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -828,6 +836,32 @@ interface+="$turn$turn;hash;quit"
 
 session menus 12 autosaves=6 script="$menus"
 session interface 13 save=saves/xerxes_espionage.SAV script="$interface"
+
+# This save's unaltered production needs more answers than `interface`,
+# which changes production and upgrades units before ending the turn.
+engine_turn=";key shift+RETURN;wait idle$(returns 24)"
+engineinput="$load;hash;focus lost;wait 100;focus gained;wait idle;hash"
+engineinput+=";click 511 412 right;wait idle;click 590 538;wait idle;type Engine275;wait idle"
+engineinput+=";key HOME;wait idle;keydown shift;key END;wait idle;keyup shift;wait idle;hash"
+engineinput+=";keydown ctrl;key c;wait idle;keyup ctrl;wait idle;key END;wait idle"
+engineinput+=";keydown ctrl;key v;wait idle;keyup ctrl;wait idle;hash"
+engineinput+=";key HOME;wait idle;keydown shift;key END;wait idle;keyup shift;wait idle"
+engineinput+=";keydown ctrl;key x;wait idle;keyup ctrl;wait idle;hash"
+engineinput+=";keydown ctrl;key v;wait idle;keyup ctrl;wait idle;key BACKSPACE;key LEFT;key DELETE;type 6;wait idle;hash"
+engineinput+=";key RETURN;wait idle;key F1;wait idle;move 500 450;wheel -3;wait idle;hash"
+engineinput+=";mouse down 965 350;wait 100;move 965 530;wait 100;mouse up 965 530;wait idle;hash"
+engineinput+=";key ESCAPE;wait idle$engine_turn;hash;quit"
+session engineinput 9 save=saves/xerxes_espionage.SAV script="$engineinput"
+
+enginesound="$load;hash;key ctrl+p;wait idle"
+for slider in '562 450' '591 370' '622 520'; do
+	read -r y x <<<"$slider"
+	enginesound+=";mouse down 635 $y;wait 100;move $x $y;wait 100;mouse up $x $y;wait idle"
+done
+enginesound+=";hash;click 110 592;wait idle;hash;click 110 622;wait idle;click 110 561;wait idle;hash"
+enginesound+=";click 110 561;wait idle;click 110 592;wait idle;click 110 622;wait idle;key ESCAPE;wait idle"
+enginesound+="$engine_turn;hash;quit"
+session enginesound 5 save=saves/xerxes_espionage.SAV script="$enginesound"
 
 # Nuclear strikes (#281): Washington's population and units, an empty
 # sea tile, then a tile whose blast removes the neighbouring airfield and
