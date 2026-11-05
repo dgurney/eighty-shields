@@ -1280,7 +1280,8 @@ tactical nuke 15, ICBM 16, naval missile transport 17, flag unit 18
 only army, the ICBM the only ICBM and the 36 civilizations' kings the
 kings, so the strategies run only where an AI has such a unit.
 
-What reaches the rarer ones (#212, `saves/rome_ai_units_*.SAV`):
+What reaches the rarer ones (#212; the saves that showed them, edited
+by hand, are gone since #293):
 
 - The offence, defence and army AIs first send a unit carrying a captive
   (`captive_race` not -1) home in a flag game: with `Game::flags` 0x4000
@@ -1497,6 +1498,33 @@ of it is "4 MP Middle Ages.biq" (#292, `saves/middle_ages_flags.SAV`).
   search after a carrier on the tile its last search of the map ended on.
   Where no search of the map ran that turn, that tile is again a local
   never set (0x0045b809).
+
+### Capture the Princess
+
+How the mode plays (`Game::flags` 0x4000, a rule of the Player Setup;
+the Civilopedia's GCON_Short_Game_Modes), beside Reverse Capture the Flag
+above. The golden master plays one (#293, `saves/rome_princess_captured.SAV`).
+
+- **The Princess**: each player starts with one, RULE's `flag_unit`
+  (PRTO 76, ability 0xd), on its start tile. It has no moves of its own.
+- **Taking one**: an enemy unit that takes the tile of an undefended
+  Princess of another race captures it (`capture_units`): it becomes a
+  unit of the taker's player that keeps its race. One of the taker's own
+  race goes to the taker's capital instead, unless the GAME section's
+  `capture_any_flag` lets any be captured.
+- **Carrying one**: the Rescue action (0x005c0960, 0x005c0b70) puts a
+  Princess into a unit's `captive_type` and `captive_race`, but in this
+  mode only one that a player of another race owns, on the unit's own
+  tile. A captured Princess is owned by its taker, so the taker's units
+  never qualify, and no unit shares a tile with another player's. We
+  found no way a single-player game gives a unit a captive in this mode.
+  So the AI's carrier going home (`Unit_ai_go_to_capital`, 0x0044f040,
+  from the attackers', defenders' and armies' move functions) is not
+  reached by play.
+- **Delivering one**: a carrier that reaches its owner's capital (`move`,
+  above) scores the GAME section's `capture_special_unit_vp` (1000 by
+  default), and the Princess comes back at its civilization's capital
+  where the setup respawns flags.
 
 ## The terraformers
 

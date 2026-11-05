@@ -224,20 +224,11 @@
 #   (which fails, as it does against any city of a late game), sabotage
 #   and exposing Greece's spy; propaganda against Japan, a Democracy and so
 #   immune, which the screen refuses to set up. The turn ends.
-# - aiprincess: saves/rome_ai_units_princess.SAV, the unit actions' save
-#   set up again with American units that no AI of the other sessions
-#   builds or keeps (#212): a Helicopter carrying a Paratrooper, another
-#   Paratrooper, a military and a scientific Leader, an Army, an ICBM and
-#   Lincoln, the king, all in Washington; and edited to play Capture the
-#   Princess, with two of America's units carrying a Roman princess, the
-#   Pyramids built once and lost, which Veii builds, and Washington's
-#   shields high enough for a Leader to pass the hurry (saves/README.md).
-#   Two turns end, into 3650 BC: the army, air transport, airdrop, ICBM,
-#   king, Leader's army and science age and go-to-capital AIs run, and
-#   Veii, whose wonder is gone, chooses again (the advisor's popup, whose
-#   Sounds Good the session clicks).
-# - aiprincess2: saves/rome_ai_units_princess_2.SAV, the same with another
-#   random state.
+# - princess: saves/rome_princess_captured.SAV, a game of Capture the
+#   Princess (#293) a few turns in, whose Chinese hold Rome's captured
+#   Princess and keep a Helicopter in Beijing (saves/README.md). Two
+#   turns, the first answering the palace's offer: the air transport's AI
+#   and the AIs' turns of a princess game.
 # - aiflag: saves/middle_ages_flags.SAV, a game of Reverse Capture the Flag
 #   ("4 MP Middle Ages.biq", #292) whose AIs carry relics: Germany's in
 #   a city on Sicily, in one on the mainland and aboard a Galley, none of
@@ -661,12 +652,8 @@ spies+=";click 200 233;wait idle;click 413 119;wait idle$(spy 205 118);key RETUR
 spies+="$(spy 237 118);key RETURN;wait idle"
 for mission in 269 333 365 397 429; do spies+=";click 540 119;wait idle$(spy $mission 118);key RETURN;wait idle"; done
 spies+=";key ESCAPE;wait idle;hash$turn$turn;hash;quit"
-# Two turns: Sounds Good dismisses the domestic advisor's report of Veii's
-# new production (its Return would zoom to the city), two Returns its
-# treasury warning and the map's message, and the AIs' second turn, which
-# the intruders' threat opens, takes 20.
-aiunits="$load;hash;key shift+RETURN;wait idle;click 735 270;wait idle$(returns 2);hash"
-aiunits+=";key shift+RETURN;wait idle$(returns 20);hash;quit"
+# Two turns; Escape declines the palace's offer in the first.
+princess="$load;hash;key shift+RETURN;wait idle;key ESCAPE;wait idle;hash;key shift+RETURN;wait idle;hash;quit"
 # Six turns, which ask nothing of the person.
 flagturn=";key shift+RETURN;wait idle"
 aiflag="$load;hash$flagturn$flagturn;hash$flagturn$flagturn$flagturn$flagturn;hash;quit"
@@ -707,8 +694,7 @@ session intruders 2 save=saves/rome_city_wonders.SAV script="$intruders"
 session spyai 2 save=saves/xerxes_rich_rivals_spies.SAV script="$spyai"
 session spyexpose 2 autosaves=2 save=saves/xerxes_rich_rivals_spies_expose.SAV script="$spyexpose"
 session spies 3 save=saves/xerxes_espionage.SAV script="$spies"
-session aiprincess 3 autosaves=2 save=saves/rome_ai_units_princess.SAV script="$aiunits"
-session aiprincess2 3 autosaves=2 save=saves/rome_ai_units_princess_2.SAV script="$aiunits"
+session princess 3 autosaves=2 save=saves/rome_princess_captured.SAV script="$princess"
 session aiflag 3 autosaves=5 save=saves/middle_ages_flags.SAV script="$aiflag"
 
 # Main menu -> New Game -> the Custom game's World Setup: its world size and
