@@ -221,7 +221,8 @@ def vector(rng: random.Random, lay, st, state, room: int = 0) -> tuple[int, int,
     if state is None:
         return 0, 0, 0
     capacity, size = state
-    block = place(lay, st, b"".join(i32(small(rng)) for _ in range(max(capacity, room, 1))))
+    # Each a PRTO record's index, as the lists hold unit types.
+    block = place(lay, st, b"".join(i32(rng.randrange(32)) for _ in range(max(capacity, room, 1))))
     return block, block + 4 * size, block + 4 * capacity
 
 

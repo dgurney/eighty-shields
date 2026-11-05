@@ -5108,6 +5108,12 @@ REACHED_ARGS = {
     ("startup_init", "g:text_labels"): (lambda v: v != 0,
         "the table that labels_load (0x005506a0, a stub here) loads before startup_init reads OK's and Cancel's "
         "labels from it (civ3/game/install.cpp); the game enters with none"),
+    ("government_unit_support", "s2"): (lambda v: v == 0,
+        "its calls pass a local's address for one output and 0 for the other, which output varies by call "
+        "(0x0055d0ce, 0x0055d341)"),
+    ("government_unit_support", "s3"): (lambda v: v != 0,
+        "its calls pass a local's address for one output and 0 for the other, which output varies by call "
+        "(0x0055d0ce, 0x0055d341)"),
     ("save_game", "s2"): (lambda v: v != 0,
         "a network game's save passes the GUID of its caller's structure (0x0046fc5b; docs/re/saves.md)"),
     ("decompress_file", "s1"): (lambda v: v != 0,

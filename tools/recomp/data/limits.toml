@@ -1447,10 +1447,6 @@ lo = 0
 hi = 83
 why = "a TECH record's index, of up to the install's files' 84 (scenario|tech_count)"
 
-["g:city_list+0x10"]
-lo = -1
-hi = 279
-why = "the city list's last id (docs/re/cities.md, the list): -1 while it is empty, as at a game's start before the first city, else a city's id, as the cities' records have them (cities[]|id, up to 279)"
 
 ["kind:city-form-x"]
 lo = 0
@@ -1839,3 +1835,43 @@ why = "a LEAD record's count of starting units, which its reader takes from the 
 lo = 0
 hi = 2147483647
 why = "a LEAD record's count of starting techs, which its reader takes from the file and allocates for unbounded (civ3/game/biq/leader.cpp, read)"
+
+["g:__tlsindex"]
+lo = 0
+hi = 1087
+why = "the C runtime's thread data's TLS index, which _mtinit takes from TlsAlloc: an index below TLS_MINIMUM_AVAILABLE + 1024 (1088), and the runtime does not start on TLS_OUT_OF_INDEXES"
+
+["g:unit_list+0x10"]
+lo = -1
+hi = 209715199
+why = "the id list's last slot in use, or -1 for none (id_list.h): a list starts with 100 slots and id_list_grow (0x004c22c0) doubles them, 8 bytes a slot, so at most 100 * 2^21 in the game's 2 GB"
+
+["g:colony_list+0x10"]
+lo = -1
+hi = 209715199
+why = "the id list's last slot in use, or -1 for none (id_list.h): a list starts with 100 slots and id_list_grow (0x004c22c0) doubles them, 8 bytes a slot, so at most 100 * 2^21 in the game's 2 GB"
+
+["g:airbase_list+0x10"]
+lo = -1
+hi = 209715199
+why = "the id list's last slot in use, or -1 for none (id_list.h): a list starts with 100 slots and id_list_grow (0x004c22c0) doubles them, 8 bytes a slot, so at most 100 * 2^21 in the game's 2 GB"
+
+["g:outpost_list+0x10"]
+lo = -1
+hi = 209715199
+why = "the id list's last slot in use, or -1 for none (id_list.h): a list starts with 100 slots and id_list_grow (0x004c22c0) doubles them, 8 bytes a slot, so at most 100 * 2^21 in the game's 2 GB"
+
+["g:radar_tower_list+0x10"]
+lo = -1
+hi = 209715199
+why = "the id list's last slot in use, or -1 for none (id_list.h): a list starts with 100 slots and id_list_grow (0x004c22c0) doubles them, 8 bytes a slot, so at most 100 * 2^21 in the game's 2 GB"
+
+["g:city_list+0x10"]
+lo = -1
+hi = 209715199
+why = "the id list's last slot in use, or -1 for none (id_list.h): a list starts with 100 slots and id_list_grow (0x004c22c0) doubles them, 8 bytes a slot, so at most 100 * 2^21 in the game's 2 GB"
+
+["g:victory_location_list+0x10"]
+lo = -1
+hi = 209715199
+why = "the id list's last slot in use, or -1 for none (id_list.h): a list starts with 100 slots and id_list_grow (0x004c22c0) doubles them, 8 bytes a slot, so at most 100 * 2^21 in the game's 2 GB"

@@ -21,8 +21,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   mostly its owner's;
 - command: an action the check knows (COMMANDS), mostly one of the
   unit's type's, as the game's callers pass;
-- type-action: an action in one of the type's five words, as callers pass
-  to unit_type_has_action's unchecked lookup;
+- type-action: an action unit_type_has_action's five calls ask about
+  (ASKED_ACTIONS);
 - command-x, command-y: a target: mostly the unit's place, a unit's around
   it or the city's, else the map's first column or any tile of it;
 - command-target: another unit of the world, mostly one on its tile or
@@ -90,9 +90,11 @@ COMMAND_EDGES = 6
 CITY_ORDER = 0x4C
 # Why a unit type has telepads and their range (ranges.reached).
 TELEPADS = "a scenario's PRTO record's telepads, which its reader reads (docs/re/bic.md)"
-KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "type-action": len(COMMANDS), "command-x": 5, "command-y": 1, "command-target": 4,
+KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "type-action": 4, "command-x": 5, "command-y": 1, "command-target": 4,
          "command-carried": 4, "command-city": 3, "command-list": 3, "command-list-int": 3, "command-type": 2}
 FIRST = ("command-unit", "command-list")
+# unit_type_has_action's actions, as its five calls pass them.
+ASKED_ACTIONS = (0x10000004, 0x10000020, 0x10008000, 0x30000010)
 GUESTS = {"command-unit": city_queries.GUESTS["city-world-units"] + (("thiscall3", None), ("thiscall0", None),
                                                                     ("unit_count_2c", None)),
           "command-type": (("thiscall6", None),)}
@@ -342,7 +344,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "command-unit":
         return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "type-action":
-        return COMMANDS[edge] if edge is not None else rng.choice(COMMANDS)
+        # The actions its five calls ask about.
+        return ASKED_ACTIONS[edge % len(ASKED_ACTIONS)] if edge is not None else rng.choice(ASKED_ACTIONS)
     if base == "command":
         e = edge if edge is not None else rng.choices(range(COMMAND_EDGES), (1, 1, 1, 1, 1, 20))[0]
         # Mostly one of the unit's type's actions, as the game's commands

@@ -1200,14 +1200,28 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return main_screen_menu(rng, lay, st, edge, guests, ctx, places)
     if base == "main-gui":
         return main_gui(rng, lay, st, edge, guests, ctx, places)
-    if base in ("debug-unit-types", "debug-experience"):
-        # The scenario's unit types (PRTO, 0x138 bytes, its name at 8) or
-        # experience levels (EXPR, 0x2c bytes, its name at 4), as many as
-        # the debug menu lists at most, each its name.
-        size, name_at, n = (UNIT_TYPE_SIZE, 8, 3) if base == "debug-unit-types" else (0x2C, 4, 4)
+    if base == "debug-unit-types":
+        # The scenario's unit types (PRTO), three, as their reader leaves
+        # real scenarios' (rules.unit_type).
+        from . import ranges, rules, world
+        records = [rules.unit_type(rng, lay, st, None) for _ in range(3)]
+        size = world.UNIT_TYPE.size
+        a = lay.place(size * len(records), 0)
+        st.write(a, b"".join(bytes(r) for r in records))
+        for k, r in enumerate(records):
+            for at in (world.UNIT_TYPE_LISTS[0], world.UNIT_TYPE_LISTS[2]):
+                if r.unpack_from("<I", at + world.INT_LIST.offset("first"))[0]:
+                    ranges.reached(st, a + size * k + at + world.INT_LIST.offset("first"),
+                                   "a telepad list the PRTO reader allocated for a count the file gives "
+                                   "(bic.md, PRTO), which the teleport reads (docs/re/units.md)")
+        return a
+    if base == "debug-experience":
+        # The scenario's experience levels (EXPR, 0x2c bytes, its name at 4),
+        # as many as the debug menu lists at most, each its name.
+        size, name_at, n = 0x2C, 4, 4
         data = Sparse(size * n)
         for k in range(n):
-            data[size * k + name_at:size * k + name_at + 32] = (b"Level %d" % k if name_at == 4 else b"Type%d" % k).ljust(32, b"\0")
+            data[size * k + name_at:size * k + name_at + 32] = (b"Level %d" % k).ljust(32, b"\0")
         a = lay.place(len(data), 0)
         st.write(a, data)
         return a

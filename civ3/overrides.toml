@@ -2199,7 +2199,7 @@ level = "readable"
 
 [_getptd]
 address = 0x0064dc93
-globals = { __tlsindex = "int32" }
+globals = { __tlsindex = "span:0,1087" }
 level = "readable"
 
 # The lock-table lock (0x11) always has its critical section, as in the
@@ -4353,7 +4353,7 @@ recompiled = true
 [main_screen_confirm_population_unit]
 address = 0x004da120
 args = ["ecx=main-screen", "one-of:0,1,2", "pointer:0x200"]
-globals = { scenario_unit_types = "pointer:0x400", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { scenario_unit_types = "debug-unit-types", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
 
 # The main screen's keys (main-screen-keys: the screen with a world of

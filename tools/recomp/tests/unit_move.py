@@ -73,7 +73,8 @@ registers the kinds among its combined ones, whose edge cases combine:
 - found-race, found-player, found-own-id: a race (-1 or a civilization), a
   player of the world (mostly the unit's owner), and the city's id (mostly
   its own);
-- found-turns: a city's grace from the culture flip.
+- found-turns: a city's grace from the culture flip, 10 or 1, as its calls
+  pass.
 - capture-owner, capture-loser, capture-city, capture-citizen: a found-owner
   world with what the taking of a city reads beyond the founding's
   (capture()): a city of it, its owner (the loser) and its taker, the
@@ -1741,9 +1742,9 @@ def found_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: d
     if base == "found-own-id":
         e = edge if edge is not None else rng.choices(range(2), (6, 1))[0]
         return [unit_queries.read32(st, ctx["found"] + 0x20), rng.randrange(8)][e]
-    # found-turns
-    e = edge if edge is not None else rng.choices(range(5), (1, 1, 1, 1, 6))[0]
-    return [10, 0, M32, 0x7FFFFFFF, rng.randrange(30)][e]
+    # found-turns: 10, or 1, as its two calls pass (0x00564faa's 1 or 10).
+    e = edge if edge is not None else rng.randrange(5)
+    return [10, 1, 10, 1, 10][e]
 
 
 def capture_player(st, places: dict[str, int], k: int, field: str, v: int):
