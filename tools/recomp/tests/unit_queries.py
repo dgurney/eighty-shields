@@ -238,7 +238,10 @@ UNIT_WORLDS = [(False, True, 0, True, False, 3), (True, False, 2, True, False, 3
                (True, True, 1, True, False, 3), (True, True, 3, True, False, 3), (True, True, 3, False, False, 3),
                (True, True, 2, True, True, 3), (True, True, 1, True, False, 1)]
 OWNER_EDGES, ABILITY_EDGES, TERRAIN_EDGES, PLACE_EDGES = 6, 8, 2, 6
-SETUP_COUNTS = (0, 1, 3, M32)
+# (A count past the 31 civilizations a file can hold, but never a negative
+# one: set_playable_civ_count's arrays of a negative count are more than the
+# game's memory, and the load ends.)
+SETUP_COUNTS = (0, 1, 3, 32)
 CIV_EDGES = 3
 # The count's filters, the last of them past those it has, and their
 # arguments' edge cases.
@@ -1272,7 +1275,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return t
     if base in ("query-game-setup", "game-setup"):
         e = edge if edge is not None else rng.randrange(len(SETUP_COUNTS))
-        count = SETUP_COUNTS[e] if edge is not None else rng.choice((0, 1, 2, 3, 3, M32))
+        count = SETUP_COUNTS[e] if edge is not None else rng.choice((0, 1, 2, 3, 3, 32))
         # The game's own: a scenario's count and alliances, 0 (none) to 4,
         # by which the victory check indexes its five sums.
         own = base == "game-setup"
@@ -1294,7 +1297,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         e = edge if edge is not None else rng.choices(range(CIV_EDGES), (6, 2, 1))[0]
         if e == 0 and civ_ids:
             return rng.choice(civ_ids)
-        return rng.choice([v for v in range(9) if v not in civ_ids] or [8]) if e < 2 else rng.getrandbits(32)
+        # (A RACE index, as the callers pass a civilization's.)
+        return rng.choice([v for v in range(9) if v not in civ_ids] or [8]) if e < 2 else rng.randrange(32)
     if base == "query-filter":
         # One the callers pass (CALLED_FILTERS).
         v = edge if edge is not None else rng.randrange(CALLED_FILTERS)

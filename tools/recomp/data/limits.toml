@@ -1977,3 +1977,13 @@ why = "a CLNY record's owner type, as the file has it: the placement tells 0 to 
 lo = 0
 hi = 3
 why = "a CLNY record's improvement, as the file has it: the placement makes a colony, an airfield, a radar tower or an outpost for 0 to 3 and nothing for others (docs/re/map.md, map::place_scenario_colony)"
+
+["biq_game_setup_set_playable_civ_count:s0"]
+lo = 0
+hi = 268435455
+why = "the GAME record's count of playable civilizations, the file's, which its reader takes unbounded but for its allocation: set_playable_civ_count (0x005e3610) allocates an array of 4 bytes each for the civilizations and the alliances (docs/re/bic.md, GAME), so a negative count, or one past the game's 2 GB, ends the load"
+
+["scenario|game_setup.playable_civ_count"]
+lo = 0
+hi = 268435455
+why = "the GAME record's count of playable civilizations, the file's, which its reader takes unbounded but for its allocation: set_playable_civ_count (0x005e3610) allocates an array of 4 bytes each for the civilizations and the alliances (docs/re/bic.md, GAME), so a negative count, or one past the game's 2 GB, ends the load"
