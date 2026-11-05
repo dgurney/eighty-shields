@@ -1997,3 +1997,8 @@ why = "the scenario's VER# major (scenario|version.major, at 0x009c3508 + 0x8cc 
 lo = -2147483648
 hi = 2147483647
 why = "the scenario's VER# minor (scenario|version.minor, at 0x009c3508 + 0x8cc + 0x10), the file's 32 bits, which the VER# reader takes unchecked (docs/re/bic.md, VER#)"
+
+["g:new_game+0x1b8"]
+lo = -2147483648
+hi = 2147483647
+why = "the new game's seed, conquests.ini's WorldSeed (docs/re/exe-os.md, the preferences; civ3/game/prefs.cpp), a number the file holds that prefs_read_int takes as it is"

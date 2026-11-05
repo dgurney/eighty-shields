@@ -13362,10 +13362,12 @@ address = 0x006193a0
 args = ["ecx=popup-choices", "pointer", "span:0,476"]
 level = "native"
 
+# The popups' owner: none before the map view's start-up sets the main
+# screen (0x004e2b5b).
 [popup_construct]
 address = 0x0060f760
 args = ["ecx=popup-object"]
-globals = { popup_owner = "one-of:0,0,1", jgl = "object:jgl_width@0xa8", name_list_vbtable = "image" }
+globals = { popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8", name_list_vbtable = "image" }
 heap = 0x3000
 level = "native"
 
