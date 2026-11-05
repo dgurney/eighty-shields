@@ -444,12 +444,14 @@ str_global_warming_forest_jungle = { address = 0x007296b4, size = 28 }
 # 0x2758 is the year it last came, and the message of the trade network's
 # turn.
 history_book = { address = 0x00b29ce8 }
-# The GAME section's start month, week and year and its time units a turn
-# by part of the time scale, which a turn's date reads at their own
-# addresses (and the units in its loop through auto_place_kings's).
+# The GAME section's start month, week and year, its turns and its time
+# units a turn by part of the time scale, which a turn's date reads at their
+# own addresses (and the turns and units in its loop through
+# auto_place_kings's).
 game_setup_start_month = { address = 0x009c4100 }
 game_setup_start_week = { address = 0x009c4104 }
 game_setup_start_year = { address = 0x009c4108 }
+game_setup_turns_per_timescale_part = { address = 0x009c4114, size = 0x1c }
 game_setup_time_units = { address = 0x009c4130, size = 0x1c }
 # The people's turns' and the game loop's: the window beside the main
 # screen [guess: the advisors' bar], the text a popup's field gave, the
@@ -6467,7 +6469,10 @@ level = "readable"
 [city_read]
 address = 0x004bbed0
 args = ["ecx=city", "city-records"]
-globals = { citizen_vtable = "vtable:citizen_read@0xc" }
+# The founding date's set-up reads the game's turns and time units by part
+# of the time scale (bic.md, GAME's turns_per_timescale_part and
+# time_units_per_turn), conquests.biq's here.
+globals = { citizen_vtable = "vtable:citizen_read@0xc", game_setup_turns_per_timescale_part = "only-of:25", "game_setup_turns_per_timescale_part+0x4" = "only-of:25", "game_setup_turns_per_timescale_part+0x8" = "only-of:40", "game_setup_turns_per_timescale_part+0xc" = "only-of:50", "game_setup_turns_per_timescale_part+0x10" = "only-of:100", "game_setup_turns_per_timescale_part+0x14" = "only-of:100", "game_setup_turns_per_timescale_part+0x18" = "only-of:100", game_setup_time_units = "only-of:50", "game_setup_time_units+0x4" = "only-of:40", "game_setup_time_units+0x8" = "only-of:25", "game_setup_time_units+0xc" = "only-of:20", "game_setup_time_units+0x10" = "only-of:10", "game_setup_time_units+0x14" = "only-of:5", "game_setup_time_units+0x18" = "only-of:2" }
 level = "readable"
 
 # What the cities' functions call: the parts' set-ups, the dates', the

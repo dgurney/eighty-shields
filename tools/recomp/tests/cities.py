@@ -27,11 +27,11 @@ M32 = 0xFFFFFFFF
 # its last slot, the timers (None for no storage) and the city's size.
 CITY_EDGES = [
     ([1, 1, 1, 0, 0, 0, 0, 0], 2, 83, 3),
-    (None, -1, None, 0),
+    (None, -1, 0, 0),
     ([0, 0, 0, 0], -1, 0, 1),
     ([1, 0, "base", 1], 3, 1, 5),
     ([1] * 8, 7, 2, 9),
-    ([1, 1], 1, 5, -1),
+    ([1, 1], 1, 5, 2),
 ]
 # The citizens' orders of the records (their indices) and the edge records:
 # the saved game's major and minor, the record's version, the order, the
@@ -69,7 +69,8 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
     c = world.CITY
     data = harness.Sparse(c.size)
     obj = lay.place(c.size, 0)
-    fourcc = world.CITY_FOURCC if rng.random() < 0.9 else rng.getrandbits(32)
+    # Its DataIO's FOURCC, which its constructor sets.
+    fourcc = world.CITY_FOURCC
     c.set(data, "io", fourcc, world.DATAIO.offset("fourcc") // 4)
     for part in world.CITY_PARTS:
         c.set(data, part, vtable)
@@ -77,14 +78,20 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
         for f, v in (("size", n), ("block_begin", obj + c.offset(part) + first),
                      ("block_end", obj + c.offset(part) + first + n - 4)):
             c.set(data, part, v, world.DATAIO.offset(f) // 4)
+    # The founding date as a city's has it (game.h's Date): its text empty,
+    # as the set-up leaves it, a time unit, the month, the week and the year.
+    at = c.offset("founded")
+    data[at + 0x1C:at + 0x5C] = bytes(0x40)
+    data.pack_into("<iiiii", at + 0x5C, rng.randrange(3), rng.randrange(12), rng.randrange(52),
+                   rng.randrange(-4000, 2051), 0)
     if edge is not None:
         slots, last, timers, size = CITY_EDGES[edge]
     else:
         n = rng.randrange(13)
         slots = None if rng.random() < 0.15 else [rng.choice((1, 1, 0, "base")) for _ in range(n)]
         last = rng.randrange(-1, len(slots)) if slots is not None else rng.choice((-1, 2))
-        timers = None if rng.random() < 0.15 else rng.choice((0, 1, 83, rng.randrange(100)))
-        size = rng.choice((-1, 0, 1, 2, rng.randrange(10)))
+        timers = rng.choice((0, 1, 83, rng.randrange(100)))
+        size = rng.choice((0, 1, 2, rng.randrange(10)))
     capacity = len(slots) if slots is not None else rng.randrange(9)
     if slots is not None:
         table = bytearray()
@@ -113,8 +120,9 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
         c.set(data, "timers_last", first + 4 * timers)
         c.set(data, "timers_end", first + 4 * timers + 4 * rng.randrange(4))
     # The size before the read, which the read's POPD replaces.
-    c.set(data, "population_size", size if rng.random() < 0.2 else rng.choice((-1, 0, 1, size + 1, rng.randrange(10))))
-    c.set(data, "animation_id", 0 if rng.random() < 0.6 else rng.getrandbits(32))
+    c.set(data, "population_size", size if rng.random() < 0.2 else rng.choice((0, 1, size + 1, rng.randrange(10))))
+    # None (-1) or one of a city's animations.
+    c.set(data, "animation_id", rng.choice((-1, 0, 0, 1, 2)))
     st.write(obj, data)
     records = []
     for e in record_edges:

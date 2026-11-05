@@ -1880,3 +1880,8 @@ why = "the id list's last slot in use, or -1 for none (id_list.h): a list starts
 lo = 0
 hi = 9998
 why = "the distance find_nearest_city (0x0056d040) leaves for the city it found, the least of its candidates', which it starts from 9999 (0x7fffffff where it found none: ranges.reached)"
+
+["scenario|building_count"]
+lo = 0
+hi = 2147483647
+why = "the scenario's BLDG records, whose count the BLDG reader takes from the file unbounded"
