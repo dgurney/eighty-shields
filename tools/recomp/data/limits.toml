@@ -2077,3 +2077,23 @@ why = "its calls' counts: constants, a BIQ section's count from the file, and 0x
 lo = 0
 hi = 2147483647
 why = "fread's count, which it passes on (0x0064b3fb)"
+
+["fseek:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "an offset that nothing bounds: the scenario reader's seeks past a section's records by a length the file holds (civ3/game/biq/scenario_file.cpp, its 32-bit lengths as read, and the VER# record's rest), which nothing bounds"
+
+["_fseek_lk:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "fseek's offset, which it passes on, and so any of the scenario reader's (fseek:s1)"
+
+["_lseek:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "fseek's offset as _fseek_lk passes it on, less the buffered bytes for SEEK_CUR, and so any: the scenario reader's seeks past a section's records by a length the file holds (civ3/game/biq/scenario_file.cpp, its 32-bit lengths as read, and the VER# record's rest), which nothing bounds"
+
+["_lseek_lk:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "_lseek's offset, which it passes on, and so any (_lseek:s1)"
