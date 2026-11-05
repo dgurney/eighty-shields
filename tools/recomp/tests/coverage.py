@@ -46,6 +46,22 @@ _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city
 
 
 EXCEPTIONS: dict[str, Unreachable] = {
+    "unit_score_kill": Unreachable(
+        (0x005BF30E, 0x005BF32F, 0x005BF334, 0x005BF337, 0x005BF33E, 0x005BF34C, 0x005BF351,
+         0x005BF35D, 0x005BF36B, 0x005BF377, 0x005BF37F, 0x005BF386, 0x005BF3FF, 0x005BF407,
+         0x005BF457, 0x005BF463, 0x005BF46F),
+        ("the animation queue at 0x005bf30e requires multiplayer at 0x005bf301, inside the "
+         "single-player promotion branch entered at 0x005bf10e; the intervening text parameter, "
+         "map message, unit-count, tile and preferences queries do not change multiplayer_state, "
+         "so this queue insertion runs in no game")),
+    "fighter_missile_bombard": Unreachable(
+        (0x004A2C42, 0x004A2C4E, 0x004A2C61, 0x004A2C6E, 0x004A2C97, 0x004A2C9C, 0x004A2C9F,
+         0x004A2CA6, 0x004A2CB7, 0x004A2CBC, 0x004A2CC4, 0x004A2CD0, 0x004A2CE0, 0x004A2CEA,
+         0x004A2CF1, 0x004A2D6A, 0x004A2D6E, 0x004A2DCA, 0x004A2DCE, 0x004A2DDA, 0x004A2DE2,
+         0x004A2E40, 0x004A2E51, 0x004A2E62),
+        ("the branch at 0x004a2c3a requires fighter_odds (0x004a0ed0, called at 0x004a2be6) to "
+         "return 0; every non-trapping return of fighter_odds clamps its result to 1..1023 "
+         "(0x004a11c6..0x004a11df), so this duplicate death/animation path runs in no game")),
     "prefs_read_int": Unreachable(
         (0x00585B56, 0x00585B61, 0x00585B6B),
         ("its flag to take the default without asking the file is 0 at all 68 of its call sites: the "

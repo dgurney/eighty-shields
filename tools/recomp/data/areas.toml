@@ -263,7 +263,10 @@ addresses = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1
 # The fighters' bombardment and their tiles' vulnerability, and the
 # winner's kill and what follows.
 entries = ["fighter_bombard_defender", "fighter_eval_tile_vulnerability", "unit_score_kill", "unit_after_win",
-           "unit_check_bombard_target"]
+           "unit_check_bombard_target", "unit_bombard_tile", "unit_prepare_bombard", "unit_bombard_direction",
+           "unit_prepare_nuke", "unit_nuke", "unit_nuke_blast", "unit_nuke_intercepted", "unit_cruise_missile",
+           "unit_animate_cruise_missile", "unit_animate_nuke_launch", "unit_animate_sdi", "fighter_air_combat",
+           "fighter_finish_air_combat"]
 
 # Diplomacy (#199, docs/re/diplomacy.md): contact, war and peace, the
 # deals and their items, the AI's attitude and war plans, its value of a

@@ -675,3 +675,187 @@ army defender (its queue's player), the fortified defender's facing in a
 network game, and the boundaries of a draw equal to the odds or one below
 a retreat's limit. The golden master's battles, amphibious, doomstacked and
 skirmish sessions fight its battles in single-player games.
+
+## Strikes on a tile
+
+`unit_bombard_tile` (0x005c1410) is the order's wrapper. Its callee
+`unit_prepare_bombard` (0x005c0e20) is the dispatcher: it refuses another
+attack without blitz, sends nuclear weapons to `unit_nuke` and cruise
+missiles to `unit_cruise_missile`, and handles an ordinary bombard's
+victim, alliance, declaration of war and interception. With no victim, or
+the unit's own, it calls `unit_attack_tile` to bombard the tile's
+improvements. Against a foreign defender it checks the lethal land and
+sea abilities; without a defender a city still counts as a target.
+
+An ordinary bombard that gets through calls `unit_bombard_direction`
+(0x005c1210). The range is the PRTO operational range for an aircraft,
+otherwise the bombard range; `map_neighbor_index` searches the square of
+twice the range plus one. This lookup takes the shortest coordinate
+differences even on a map that does not wrap. An aircraft first animates
+its strike; a network game's host sends the bombard, clears byte 0x258
+and returns -1. A ground unit's attack animation runs only when its
+origin is visible, revealed by debug or shown by military-map contact,
+and the preferences show its battles in a single-player game. The
+wrapper then calls the fighter's ordinary or special bombard, sets
+status bit 4 and uses one road movement rate of move points.
+
+`unit_check_bombard_target` (0x005c3510) handles a nuclear target separately:
+it refuses an owned or allied city, or an owned or allied **first** unit
+on the tile, then accepts it. It does not walk the remaining units.
+Other weapons ask `path_finder_find`, flags 0x2007 for a cruise missile
+and 0x2207 otherwise, with the unit's owner and id.
+
+### The bombardment's defender and the missile
+
+`fighter_bombard_defender` (0x004a1fa0) searches classes in order. A sea
+unit, or a PRTO with AI strategy bit 5, tries sea, air, land; an aircraft
+tries air, sea, land. A land unit tries only sea on water, otherwise only
+land. The bit at PRTO 0x8c is an AI strategy, not the radar ability at
+0x88. It returns the best unit of the first class it finds, rather than
+comparing strengths between classes.
+
+A candidate must be outside an army, defend, be visible to the observer,
+and have at least two hit points where the weapon lacks lethal
+bombardment against its class. Land units cannot defend on water; ships
+on land and aircraft need a city. Within a class it uses
+`fighter_prefer_defender` with defence times remaining hit points and the
+fortification percentage, including the moves-left query of a fortified
+land unit. The remaining hit points are clamped to 0..9999.
+
+`unit_cruise_missile` (0x005b4bb0) looks up its target's direction using
+that range. It detaches from a transport before its animation. Against no
+victim, or its own, a single-player missile calls `unit_attack_tile` and
+is removed; the network game sends that order. Against a foreign victim
+it confirms war (or declares it in the network game), counts the
+aggression in the victim's territory, and calls
+`fighter_missile_bombard` (0x004a2b40), or sends that bombard.
+
+The fighter chooses its defender with both lethal flags. With no
+defender it bombards a city's population or buildings by a draw of 2.
+Otherwise each successful round adds a point of damage, with the same
+odds and rate of fire as bombardment. It removes a killed defender, and
+finally the missile, without kill credit. The battle's animation flag is
+set to **1** at both its start and end. Its separate zero-odds death path
+(0x004a2c42..0x004a2e62) is unreachable: `fighter_odds` clamps every
+non-trapping result to 1..1023 at 0x004a11c6..0x004a11df.
+
+The special bombard (0x004a3320, `fighter_special_bombard`) requires a
+city to have a building of flag 0x04000000 before bombarding it. A draw of
+3 then picks population, buildings or the units. The latter case walks
+visible land units outside armies, rolls the weapon's rate of fire
+against each one's bombard odds, and sets byte 0x1ed on a hit. That byte
+halves its defence until its next turn. These are the action's actual
+effects; it does not apply ordinary hit-point damage.
+
+### Air combat and the AI's estimate
+
+The interception at 0x004a4520 (`fighter_air_combat`) returns early only
+when the interceptor's attack **and the bomber's defence** are zero.
+Otherwise it rolls the usual odds without terrain bonuses until either
+aircraft has no hit points. Each round draws 1024 from the game generator;
+a roll below the odds damages the interceptor, the other rolls damage
+the bomber. A watched single-player battle animates, then
+`fighter_finish_air_combat` (0x004a46a0) reports AIRINTERCEPTSUCCESS or
+AIRINTERCEPTFAILURE to the interceptor's owner, AIRINTERCEPTED or
+AIRINTERCEPTORDESTROYED to the bomber's, gives the winner kill credit and
+removes the loser. The network game sends action kind 6 from the
+interceptor's owner, or the host for an AI. Its result and eighth
+argument are byte fields of the packet (0x00473f80).
+
+`fighter_eval_tile_vulnerability` (0x004a7280) sets up the target and its
+defender without an attack direction. With none it returns 1024. It
+clamps the units' remaining hit points to 0..9999, subtracts a likely
+defensive bombard's hit from the attacker (at least one remains), and
+scales the larger count to at most 16. It sums integer probability terms
+and binomial coefficients for the chance of a win, truncating each
+multiplication by a probability at 1024. Moving that truncation to the
+end would change the AI's choices.
+
+`unit_after_win` (0x005b8b50) advances into a tile with no defenders in a
+single-player game only if its city is absent or an enemy's. It captures
+the units there and returns 2, otherwise 3. The network game first walks
+the remaining living defenders, ignoring its recorded opponent at
+0x248, aircraft and ships on land; one prevents the advance (3).
+Otherwise it returns 2 or 4 according to `unit_capture_units`.
+
+### Nuclear strikes and SDI
+
+`unit_prepare_nuke` (0x005b3bb0) clears the 32 victim flags and visits the
+target and its eight neighbours, wrapping each coordinate and rejecting
+tiles outside the map. A foreign non-barbarian territory or holder marks
+its player. In a single-player game every affected living player must
+pass the attacker's war confirmation.
+
+`unit_nuke` (0x005b3d10) draws 4 before checking for SDI, even when nobody
+has it. For each affected living player it handles war and aggression,
+then asks for small-wonder flag 0x40. The first SDI owner ends that whole
+loop, including the remaining players' war handling. SDI intercepts
+unless the earlier draw was zero. The launch animation runs either way.
+In a network game the attacker's owner, or the host for an AI, sends the
+unit, target, SDI owner, victim flags and draw.
+
+Affected players increment relation field 11 toward the attacker. An
+unaffected player at peace with any affected living player increments
+field 12 once, and an AI with contact can roll to declare war on the
+attacker. The alliance tests and the order of these loops are retained;
+they can matter when a blast affects several players.
+
+`unit_nuke_intercepted` (0x005b4a00) removes the weapon and shows
+OURNUKEFAILED to the attacker, THEIRNUKEFAILEDBYUS to the SDI owner, or
+THEIRNUKEFAILEDBYOTHERS to another observer, with the players' adjectives.
+The single-player path first detaches a transported weapon and animates
+the interception when watched.
+
+`unit_nuke_blast` (0x005b4070) removes the weapon and increments GAME
+0x40, the climate's count of nuclear explosions. Each unprotected building
+at the centre is destroyed on a draw of 2 equal to zero. The centre's
+city loses half its population; adjacent cities lose one, each only above
+size one. The nine tiles lose colonies, airfields and their aircraft,
+radar towers, outposts and camps; roads and railways remain under cities.
+Land without a city gains pollution. Nuclear weapons and units inside
+armies are spared. A defending unit normally dies; on a draw of 3 equal
+to zero it keeps half its remaining hit points, at least one. Land and
+sea units with fewer than two hit points, and non-defending units, die
+without that draw. The terrain's nuclear effect (TERR 0x74) changes the
+terrain when it is neither -1 nor at least 4. Finally the attacker sees
+the affected tiles and counts aggression kind 8 against each victim.
+
+The three strike animations are native too: the cruise missile's approach
+and destruction (0x005c8b30), the nuclear launch (0x005c92f0) and SDI's
+interception (0x005c98d0). They retain the map-seam adjustments, battle
+vectors, visibility updates, animation preferences and network handling.
+The blast and the aircraft battle's art routines remain with the units'
+general animations (#280).
+
+### Kill credit
+
+`unit_score_kill` (0x005bef00) records aggression kind 2, a victorious
+army's flag, and a unique unit's golden age. Promotion draws use 2, 4
+and 8 for conscript, regular and veteran, doubled against barbarians and
+halved for a militaristic civilization. Status bit 2 guarantees the next
+promotion; a failed roll sets it. An eligible elite land unit can create
+the RULE battle-created unit, with odds 1/16 or 1/12 with the Heroic Epic,
+doubled in denominator when defending. Creation sets status bit 0x20.
+The message and new unit use the loser's place only for an advancing
+winner with at most one defender left there. Multiplayer sends the
+experience or status update through the host.
+
+Enslavement uses the unit type's action and result type. A naval victory
+in a flag game can capture a ship carrying units with captured flags;
+otherwise a draw below 33 out of 100 creates the enslaved unit. An elite
+naval winner also sets player flag 0x100. The original's promotion
+animation queue branch requires multiplayer inside its single-player
+branch, with no intervening change of mode, so it is omitted.
+
+### Real strike replays
+
+The golden master's `nuclear`, `sdi`, `airstrikes`, `nuclearai` and `aisdi`
+sessions start from the game-written Roman saves in `saves/` (their
+README records their creation). The nuclear session hits Washington,
+water and land beside the airfield. The SDI session intercepts Rome's
+launch. The air-strike session fires a cruise missile, puts fighters on
+air superiority, and sends bombers against Washington, including two
+interceptions. America's surviving missiles retaliate with two ICBMs and
+a tactical nuclear weapon in `nuclearai`; Rome's SDI stops all three in
+`aisdi`. These were recorded and checked against the original routines
+before the rewrites.

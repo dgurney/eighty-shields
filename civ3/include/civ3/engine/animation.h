@@ -14,7 +14,8 @@ struct AnimationLayout {
 	uint32_t summary_vtable;           // 0x004, of an object of its own (C3X's AnimationSummary)
 	int32_t direction;                 // 0x008, neighbor_offset's 1 to 8, where it faces [C3X's name]
 	int32_t queued_kind;               // 0x00c, the next Animation::Kind to play [C3X's name]
-	uint8_t pad0[0x018 - 0x010];
+	int32_t tile_x;                    // 0x010, a free effect's tile, used by SDI
+	int32_t tile_y;                    // 0x014
 	int32_t x;                         // 0x018, where it is drawn, in the map's pixels: the tile's x * 64 + 64
 	int32_t y;                         // 0x01c, the tile's y * 32 + 32
 	int32_t unknown_20;                // 0x020, a direction the camp's capture faces it in [guess]
@@ -25,25 +26,30 @@ struct AnimationLayout {
 	gaddr<void> info;                  // 0x0e4, the unit's art (C3X's Animation_Info): its 0x13c, a table of its kinds' animations
 	uint8_t pad1[0x111 - 0x0e8];
 	uint8_t unknown_111;               // 0x111, the zone of control animates only a unit with it set
-	uint8_t pad2[0x186 - 0x112];
+	uint8_t pad2[0x184 - 0x112];
+	uint8_t unknown_184;               // 0x184, cleared after SDI's destruction animation
+	uint8_t pad5;
 	uint8_t unknown_186;               // 0x186, set while the step animates [guess]
 	uint8_t pad4[0x188 - 0x187];
 };
 static_assert(offsetof(AnimationLayout, summary_vtable) == 0x004);
 static_assert(offsetof(AnimationLayout, direction) == 0x008);
+static_assert(offsetof(AnimationLayout, tile_x) == 0x010);
+static_assert(offsetof(AnimationLayout, tile_y) == 0x014);
 static_assert(offsetof(AnimationLayout, queued_kind) == 0x00c);
 static_assert(offsetof(AnimationLayout, x) == 0x018);
 static_assert(offsetof(AnimationLayout, to_x) == 0x028);
 static_assert(offsetof(AnimationLayout, to_y) == 0x02c);
 static_assert(offsetof(AnimationLayout, info) == 0x0e4);
 static_assert(offsetof(AnimationLayout, unknown_186) == 0x186);
+static_assert(offsetof(AnimationLayout, unknown_184) == 0x184);
 static_assert(offsetof(AnimationLayout, unknown_111) == 0x111);
 static_assert(sizeof(AnimationLayout) == 0x188);
 
 struct Animation : View<Animation, AnimationLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, x, y, unknown_20, unknown_24, to_x, to_y, info,
-	            unknown_111, unknown_186)
+	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, tile_x, tile_y, x, y, unknown_20, unknown_24, to_x, to_y, info,
+	            unknown_111, unknown_184, unknown_186)
 
 	// The kinds of animation, by C3X's AnimationType, of those the code plays.
 	enum Kind : int32_t {

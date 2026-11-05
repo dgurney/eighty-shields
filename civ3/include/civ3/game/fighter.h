@@ -98,6 +98,8 @@ void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_
 // takes, by a strength of their hit points, defence and fortification; none
 // off the map or without one.
 Unit choose_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y);
+Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y, int32_t observer,
+                      bool lethal_land, bool lethal_sea);
 // The same for a stealth attack in a network game: the weakest, not of
 // strength 0.
 Unit choose_weakest_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y);
@@ -119,6 +121,17 @@ void begin_against(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, int32_t 
 // Whether the attacker won; true without a defender, false for a network
 // game's battle that is not fought here.
 bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candidate);
+
+// The attacker's chance of winning against the defender of (x, y), out
+// of 1024. The original scales the larger hit-point count to at most 16
+// and truncates each term of its integer probability calculation.
+int32_t eval_tile_vulnerability(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y);
+
+// An interception: rounds without terrain bonuses until either aircraft
+// dies, followed by its animation, message, kill credit and removal.
+void air_combat(rc::Cpu& c, Fighter f, Unit interceptor, Unit bomber, int32_t x, int32_t y);
+void finish_air_combat(rc::Cpu& c, Fighter f, Unit interceptor, Unit bomber, int32_t x, int32_t y,
+                      bool interceptor_won);
 
 // Bombardment (civ3/game/bombard.cpp, docs/re/combat.md, "Bombardment").
 // Whether a unit's bombard of (x, y) wins one of its rate of fire's rounds
@@ -145,6 +158,8 @@ bool bombard_city(rc::Cpu& c, Fighter f, Unit u, City city, int32_t kind, int32_
 // population where the tile has none. In a network game, a tile whose
 // battle is still being shown instead tells the player to wait.
 void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, int32_t y);
+void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction);
+void special_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction);
 // The defensive bombard of an attacker before its battle
 // (civ3/game/combat_units.cpp, docs/re/combat.md, "The defensive bombard"):
 // one round of the bombarder's odds without the defensive bonuses, a hit
@@ -162,13 +177,19 @@ CIV3_NATIVE(thiscall, civ3::fighter::can_defend, fighter_can_defend);
 CIV3_NATIVE(thiscall, civ3::fighter::defensive_bombarder, fighter_defensive_bombarder);
 CIV3_NATIVE(thiscall, civ3::fighter::shows_battle, fighter_shows_battle);
 CIV3_NATIVE(thiscall, civ3::fighter::choose_defender, fighter_choose_defender);
+CIV3_NATIVE(thiscall, civ3::fighter::bombard_defender, fighter_bombard_defender);
 CIV3_NATIVE(thiscall, civ3::fighter::choose_weakest_defender, fighter_choose_weakest_defender);
 CIV3_NATIVE(thiscall, civ3::fighter::begin, fighter_begin);
 CIV3_NATIVE(thiscall, civ3::fighter::begin_against, fighter_begin_against);
 CIV3_NATIVE(thiscall, civ3::fighter::fight, fighter_fight);
+CIV3_NATIVE(thiscall, civ3::fighter::eval_tile_vulnerability, fighter_eval_tile_vulnerability);
+CIV3_NATIVE(thiscall, civ3::fighter::air_combat, fighter_air_combat);
+CIV3_NATIVE(thiscall, civ3::fighter::finish_air_combat, fighter_finish_air_combat);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_roll, fighter_bombard_roll);
 CIV3_NATIVE(thiscall, civ3::fighter::collateral_damage, fighter_collateral_damage);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_city, fighter_bombard_city);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_tile, fighter_bombard_tile);
+CIV3_NATIVE(thiscall, civ3::fighter::missile_bombard, fighter_missile_bombard);
+CIV3_NATIVE(thiscall, civ3::fighter::special_bombard, fighter_special_bombard);
 CIV3_NATIVE(thiscall, civ3::fighter::defensive_bombard_damage, fighter_defensive_bombard_damage);
 CIV3_NATIVE(thiscall, civ3::fighter::apply_zone_of_control, fighter_apply_zone_of_control);

@@ -23,7 +23,6 @@
 
 CIV3_RECOMPILED(player_count_aggression);
 CIV3_HAND_WRITTEN(unit_set_state);
-CIV3_RECOMPILED(unit_score_kill);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(unit_play_attack_animation);
 CIV3_RECOMPILED(unit_animate_battle_move);
@@ -475,7 +474,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 					b.die(defending, -1);
 					if (b.has(b.def(), army)) b.die(b.def(), b.att().owner());
 				}
-				method_at(c, depth, civ3_unit_score_kill, fighting.addr, {defending.addr, 1});
+				direct_at<units::score_kill>(c, depth, fighting, defending, true);
 				if (b.multiplayer())
 					method_at(c, depth, civ3_mp_despawn, globals::mp_object,
 					          {static_cast<uint32_t>(b.def().id().get()), static_cast<uint32_t>(b.att().owner().get()), 0,
@@ -550,7 +549,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 					b.die(fighting, -1);
 					if (b.has(b.att(), army)) b.die(b.att(), b.def().owner());
 				}
-				method_at(c, depth, civ3_unit_score_kill, defending.addr, {fighting.addr, 0});
+				direct_at<units::score_kill>(c, depth, defending, fighting, false);
 				if (b.multiplayer())
 					method_at(c, depth, civ3_mp_despawn, globals::mp_object,
 					          {static_cast<uint32_t>(b.att().id().get()), static_cast<uint32_t>(b.def().owner().get()), 0,

@@ -101,6 +101,31 @@
 # Named game globals and imports.
 
 [globals]
+nuke_victims = { address = 0x00ca6024, size = 32 }
+players_relations_11 = { address = 0x00a53074, size = 4 }
+players_relations_12 = { address = 0x00a53078, size = 4 }
+scenario_battle_created_unit = { address = 0x009c728c, size = 4 }
+players_unit_type_counts = { address = 0x00a54488, size = 4 }
+battle_units = { address = 0x00a281b4, size = 16 }
+battle_effects = { address = 0x00a281a4, size = 16 }
+screen_tile_left = { address = 0x009fd570, size = 4 }
+screen_tile_right = { address = 0x009fd574, size = 4 }
+screen_tile_top = { address = 0x009fd578, size = 4 }
+screen_tile_bottom = { address = 0x009fd57c, size = 4 }
+str_our_nuke_failed = { address = 0x0072ee44, size = 14 }
+str_their_nuke_failed_by_us = { address = 0x0072ee30, size = 20 }
+str_their_nuke_failed_by_others = { address = 0x0072ee18, size = 24 }
+str_unit_promotion_regular = { address = 0x00684df0, size = 17 }
+str_unit_promotion_veteran = { address = 0x00684e04, size = 17 }
+str_unit_promotion_elite = { address = 0x00684e18, size = 19 }
+str_new_military_leader = { address = 0x0072f070, size = 13 }
+str_prince_enslave = { address = 0x0072f060, size = 15 }
+str_normal_enslave = { address = 0x0072f050, size = 13 }
+str_sdi_animation = { address = 0x0072f138, size = 27 }
+str_air_intercept_success = { address = 0x00686034, size = 20 }
+str_air_intercept_failure = { address = 0x00686010, size = 20 }
+str_air_intercepted = { address = 0x00686024, size = 15 }
+str_air_interceptor_destroyed = { address = 0x00685ff8, size = 24 }
 # The network layer's state, from 0 to 6 (docs/re/multiplayer.md).
 multiplayer_state = { address = 0x009afd74 }
 # The C runtime's pointer to its ctype table (the entry of character 0 in
@@ -4129,15 +4154,89 @@ recompiled = true
 
 [unit_score_kill]
 address = 0x005bef00
-recompiled = true
+args = ["ecx=credit-unit", "credit-loser", "bool"]
+states = 1024
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", str_unit_promotion_regular = "image", str_unit_promotion_veteran = "image", str_unit_promotion_elite = "image", str_new_military_leader = "image", str_prince_enslave = "image", str_normal_enslave = "image" }
+returns = "none"
+level = "native"
 
 [unit_check_bombard_target]
 address = 0x005c3510
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_bombard_tile]
 address = 0x005c1410
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+returns = "none"
+level = "native"
+
+[unit_prepare_bombard]
+address = 0x005c0e20
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", str_noalliance_aggression = "image" }
+returns = "al"
+level = "native"
+
+[unit_bombard_direction]
+address = 0x005c1210
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+level = "native"
+
+[unit_nuke]
+address = 0x005b3d10
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", nuke_victims = "nuke-victim-flags" }
+returns = "none"
+level = "native"
+
+[unit_cruise_missile]
+address = 0x005b4bb0
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[fighter_missile_bombard]
+address = 0x004a2b40
+args = ["ecx=fighter", "strike-order-unit", "bombard-direction"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", "mp_object+0x3a268" = "mp-queue" }
+returns = "none"
+level = "native"
+
+[fighter_special_bombard]
+address = 0x004a3320
+args = ["ecx=fighter", "strike-order-unit", "bombard-direction"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_has_special_bombard_defence]
+address = 0x004c0dc0
 recompiled = true
+
+[mp_send_air_bombard]
+address = 0x00474d10
+recompiled = true
+
+[mp_send_missile_tile]
+address = 0x00474a90
+recompiled = true
+
+[mp_send_missile_bombard]
+address = 0x00474b60
+recompiled = true
+
+[unit_animate_cruise_missile]
+address = 0x005c8b30
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+returns = "none"
+level = "native"
 
 [city_destroy_building]
 address = 0x004c1590
@@ -4165,7 +4264,9 @@ recompiled = true
 
 [fighter_bombard_defender]
 address = 0x004a1fa0
-recompiled = true
+args = ["ecx=fighter", "query-unit", "query-x", "query-y", "player-id", "bool", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 [main_screen_tile_on_screen]
 address = 0x004e69f0
@@ -5252,7 +5353,9 @@ recompiled = true
 
 [unit_after_win]
 address = 0x005b8b50
-recompiled = true
+args = ["ecx=move-unit", "move-x", "move-y", "move-player"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+level = "native"
 
 [tile_has_units]
 address = 0x005ea9f0
@@ -5826,6 +5929,20 @@ recompiled = true
 
 [fighter_air_combat]
 address = 0x004a4520
+args = ["ecx=fighter", "air-unit", "air-rival", "air-x", "air-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+returns = "none"
+level = "native"
+
+[fighter_finish_air_combat]
+address = 0x004a46a0
+args = ["ecx=fighter", "air-unit", "air-rival", "air-x", "air-y", "bool"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", str_air_intercept_success = "image", str_air_intercept_failure = "image", str_air_intercepted = "image", str_air_interceptor_destroyed = "image" }
+returns = "none"
+level = "native"
+
+[unit_animate_air_combat]
+address = 0x005c9f10
 recompiled = true
 
 [unit_animate_interception]
@@ -7759,7 +7876,9 @@ recompiled = true
 # fight (C3X's Fighter_eval_tile_vulnerability, docs/re/combat.md).
 [fighter_eval_tile_vulnerability]
 address = 0x004a7280
-recompiled = true
+args = ["ecx=fighter", "query-unit", "query-x", "query-y"]
+globals = { map = "map-world" }
+level = "native"
 
 # A unit's rescue of the captives on its tile, and whether a tile of the
 # nine around (x, y) is a player's territory.
@@ -14947,4 +15066,84 @@ recompiled = true
 
 [text_field_set_limit]
 address = 0x00625f40
+recompiled = true
+
+
+[unit_prepare_nuke]
+address = 0x005b3bb0
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[unit_nuke_intercepted]
+address = 0x005b4a00
+args = ["ecx=strike-order-unit", "strike-x", "strike-y", "nuke-sdi", "nuke-victims"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", str_our_nuke_failed = "image", str_their_nuke_failed_by_us = "image", str_their_nuke_failed_by_others = "image" }
+returns = "none"
+level = "native"
+
+[unit_nuke_blast]
+address = 0x005b4070
+args = ["ecx=strike-order-unit", "strike-x", "strike-y", "nuke-victims"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+returns = "none"
+level = "native"
+
+[unit_animate_nuke_launch]
+address = 0x005c92f0
+args = ["ecx=strike-order-unit"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+returns = "none"
+level = "native"
+
+[unit_animate_nuke_blast]
+address = 0x005c9460
+recompiled = true
+
+[unit_animate_sdi]
+address = 0x005c98d0
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", str_sdi_animation = "image" }
+returns = "none"
+level = "native"
+
+[mp_send_nuke]
+address = 0x00474990
+recompiled = true
+
+[mp_send_unit_experience]
+address = 0x00475940
+recompiled = true
+
+[mp_send_unit_status]
+address = 0x00475a60
+recompiled = true
+
+[main_screen_name_unit]
+address = 0x004da770
+recompiled = true
+
+[animation_destruct]
+address = 0x004023a0
+recompiled = true
+
+[animation_has_launch]
+address = 0x004033f0
+recompiled = true
+
+[animation_has_death]
+address = 0x00403430
+recompiled = true
+
+[animation_complete]
+address = 0x00403c70
+recompiled = true
+
+[animation_play_sound]
+address = 0x004059b0
+recompiled = true
+
+[unit_update_strike_sight]
+address = 0x005c7e90
 recompiled = true

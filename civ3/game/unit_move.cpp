@@ -38,7 +38,6 @@ CIV3_RECOMPILED(unit_escorters_next);
 CIV3_RECOMPILED(unit_leave_group);
 CIV3_RECOMPILED(unit_send_animation);
 CIV3_RECOMPILED(unit_choose_stealth_target);
-CIV3_RECOMPILED(unit_after_win);
 CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_disembark_passengers);
 CIV3_HAND_WRITTEN(unit_add_to_army);
@@ -596,7 +595,7 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 	method_at(c, depth, civ3_unit_choose_stealth_target, u.addr, {u32(player), u32(x), u32(y), 1, target});
 	if (rc::rd32(c.mem, target)) import_at(c, depth, imports::OutputDebugStringA, {globals::str_assassin_target});
 	if (direct_at<fighter::fight>(c, depth, the_fighter(c), u, direction, Unit{c, rc::rd32(c.mem, target)}))
-		return static_cast<int32_t>(method_at(c, depth, civ3_unit_after_win, u.addr, {u32(x), u32(y), u32(player)}));
+		return direct_at<after_win>(c, depth, u, x, y, player);
 	if (minus(direct_at<max_hit_points>(c, depth, u), u.damage()) <= 0) {
 		if (direct_at<tile::has_city>(c, depth, tile_there(c, depth, x, y)))
 			method_at(c, depth, civ3_palace_earn_upgrade, globals::palaces + u32(player) * 0xb0, {palace_city_battle});

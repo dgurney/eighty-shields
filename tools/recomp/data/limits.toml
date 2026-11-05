@@ -19,6 +19,11 @@
 # The map. A generated map is the world size's (WSIZ) width and height,
 # which the new game's setup clamps; no smaller map is made.
 
+["game|unknown_040"]
+lo = -2147483648
+hi = 2147483647
+why = "the saved GAME nuclear-strike count starts at 0 and unit_nuke_blast (0x005b4070) increments it in 32 bits for every explosion, without a cap; the original stores the wrapped dword, which the climate code squares (docs/re/map.md, warming)"
+
 ["scenario|map.width"]
 lo = 16
 hi = 362

@@ -475,6 +475,20 @@ void may_declare_war(rc::Cpu& c, Unit u, int32_t player, bool in_territory);
 // its own, a war already or an owner not at the screen, else as the screen
 // player answers DECLARE_WAR (and a network game hears of it).
 bool confirm_war(rc::Cpu& c, Unit u, int32_t player, bool tell);
+bool check_bombard_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool prepare_bombard(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+int32_t bombard_direction(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void bombard(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void cruise_missile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool prepare_nuke(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void nuke(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void nuke_intercepted(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims);
+void nuke_blast(rc::Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims);
+void score_kill(rc::Cpu& c, Unit u, Unit loser, bool advancing);
+void animate_nuke_launch(rc::Cpu& c, Unit u);
+void animate_cruise_missile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void animate_sdi(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+int32_t after_win(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t victim);
 // Its owner's sight of the 49 tiles within 3 of it, by what it sees
 // (can_see_tile): added around it, outside a transport, and for each tile
 // its owner sees but it does not, around it or with `from_previous` around
@@ -646,6 +660,20 @@ CIV3_NATIVE(thiscall, civ3::units::set_state, unit_set_state);
 CIV3_NATIVE(thiscall, civ3::units::pop_next_move, unit_pop_next_move);
 CIV3_NATIVE(thiscall, civ3::units::may_declare_war, unit_may_declare_war);
 CIV3_NATIVE(thiscall, civ3::units::confirm_war, unit_confirm_war);
+CIV3_NATIVE(thiscall, civ3::units::check_bombard_target, unit_check_bombard_target);
+CIV3_NATIVE(thiscall, civ3::units::prepare_bombard, unit_prepare_bombard);
+CIV3_NATIVE(thiscall, civ3::units::bombard_direction, unit_bombard_direction);
+CIV3_NATIVE(thiscall, civ3::units::bombard, unit_bombard_tile);
+CIV3_NATIVE(thiscall, civ3::units::cruise_missile, unit_cruise_missile);
+CIV3_NATIVE(thiscall, civ3::units::prepare_nuke, unit_prepare_nuke);
+CIV3_NATIVE(thiscall, civ3::units::nuke, unit_nuke);
+CIV3_NATIVE(thiscall, civ3::units::nuke_intercepted, unit_nuke_intercepted);
+CIV3_NATIVE(thiscall, civ3::units::nuke_blast, unit_nuke_blast);
+CIV3_NATIVE(thiscall, civ3::units::score_kill, unit_score_kill);
+CIV3_NATIVE(thiscall, civ3::units::animate_nuke_launch, unit_animate_nuke_launch);
+CIV3_NATIVE(thiscall, civ3::units::animate_cruise_missile, unit_animate_cruise_missile);
+CIV3_NATIVE(thiscall, civ3::units::animate_sdi, unit_animate_sdi);
+CIV3_NATIVE(thiscall, civ3::units::after_win, unit_after_win);
 CIV3_NATIVE(thiscall, civ3::units::update_sight, unit_update_sight);
 CIV3_NATIVE(thiscall, civ3::units::attack, unit_attack);
 CIV3_NATIVE(thiscall, civ3::units::move, unit_move);

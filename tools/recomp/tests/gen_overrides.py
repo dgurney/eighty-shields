@@ -1877,6 +1877,11 @@ CALLBACKS = {
     # with: one of the 14, or none (-1), by the result.
     "tile_terrain_rule": Guest(0, RESULT + ("push edx", "push ecx", "xor edx, edx", "mov ecx, 15", "div ecx",
                                             "lea eax, [edx-1]", "pop ecx", "pop edx", "ret"), this=True),
+    # Nuclear damage repeats this pure query. All TERR records in its
+    # world have the same pollution effect, so repeated calls read the
+    # same field and neither consume an answer nor produce a call effect.
+    "nuke_terrain_rule": Guest(0, ("mov eax, dword ptr [{scenario_terrains}]",
+                                    "mov eax, dword ptr [eax+0x74]", "ret"), this=True, recorded=False),
     # Whether a world's tile has a building, and the owners of its city and
     # building, for the queries of who holds a tile (civ3/game/occupancy.cpp):
     # -1 where it has none, else one of the first four players by a byte of
@@ -2493,12 +2498,15 @@ GAME_STUBS = {
     "city_air_defence": Guest(0, RESULT + ("ret",), this=True, game=True),
     "path_finder_in_range": Guest(5, RESULT + ("ret 20",), this=True, game=True),
     "fighter_air_combat": Guest(4, RESULT + ("ret 16",), this=True, game=True),
+    "fighter_finish_air_combat": Guest(5, RESULT + ("ret 20",), this=True, game=True, bytes=(4,)),
+    "unit_animate_air_combat": Guest(4, RESULT + ("ret 16",), this=True, game=True, bytes=(3,)),
     "unit_animate_interception": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "unit_animate_strike": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "unit_animate_air_drop": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "unit_animate_paradrop": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "vector_out_of_range": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "mp_send_unit_action": Guest(9, RESULT + ("ret 36",), this=True, game=True),
+    # 0x00473f80 copies arguments 4 and 8 into byte fields of its packet.
+    "mp_send_unit_action": Guest(9, RESULT + ("ret 36",), this=True, game=True, bytes=(3, 7)),
     "mp_send_rebase": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "mp_send_interception": Guest(4, RESULT + ("ret 16",), this=True, game=True),
     "mp_send_unit_moved": Guest(2, RESULT + ("ret 8",), this=True, game=True),
@@ -3353,6 +3361,49 @@ STUBS.update({0x005b2f10: "unit_set_escortee", 0x0044ce50: "unit_find_transport"
               0x004b4dd0: "city_can_draft", 0x004b4f70: "city_draft", 0x004b6010: "city_hurry",
               0x00566140: "player_research_turns", 0x005b5280: "unit_attack_tile", 0x00466a60: "unit_wait", 0x0044d610: "unit_ai_seek_city", 0x0044dd00: "unit_ai_seek_victory_location",
               0x0044fae0: "unit_ai_barbarian", 0x004507b0: "unit_ai_offence", 0x00452510: "unit_ai_defence", 0x00455140: "unit_ai_move_artillery", 0x00455690: "unit_ai_explore", 0x004557d0: "unit_ai_army", 0x004566e0: "unit_ai_cruise_missile", 0x00456840: "unit_ai_air_bombard", 0x004579e0: "unit_ai_air_defence", 0x00458120: "unit_ai_naval_power", 0x00459ce0: "unit_ai_air_transport", 0x0045a170: "unit_ai_naval_transport", 0x0045bf90: "unit_ai_carrier", 0x0045fed0: "unit_ai_move_leader", 0x004602c0: "unit_ai_nuke", 0x00460540: "unit_ai_icbm", 0x00460620: "unit_ai_naval_missile", 0x00460ee0: "unit_ai_king", 0x005c2e80: "unit_sacrifice"})
+
+
+STUBS.update({0x004a46a0: "fighter_finish_air_combat", 0x005c9f10: "unit_animate_air_combat"})
+
+# The strike order's effects and animations are compared as calls; each
+# rewritten callee is checked as a root, with its real queries and RNG.
+for _addr, _name, _n, _this, _bytes in (
+    (0x005c0e20, "unit_prepare_bombard", 2, True, ()),
+    (0x005c1210, "unit_bombard_direction", 2, True, ()),
+    (0x005b3d10, "unit_nuke", 2, True, ()),
+    (0x005b4bb0, "unit_cruise_missile", 2, True, ()),
+    (0x005c8b30, "unit_animate_cruise_missile", 2, True, ()),
+    (0x00474a90, "mp_send_missile_tile", 3, True, ()),
+    (0x00474b60, "mp_send_missile_bombard", 2, True, ()),
+    (0x00474d10, "mp_send_air_bombard", 4, True, ()),
+    (0x004a2b40, "fighter_missile_bombard", 2, True, ()),
+    (0x004a3320, "fighter_special_bombard", 2, True, ()),
+    (0x004a3a70, "fighter_bombard_tile", 4, True, ()),
+    (0x004c0dc0, "city_has_special_bombard_defence", 0, True, ()),
+    (0x0052c850, "path_finder_tile_defended", 4, False, (2, 3)),
+    (0x005b3bb0, "unit_prepare_nuke", 2, True, ()),
+    (0x005b4070, "unit_nuke_blast", 3, True, ()),
+    (0x005b4a00, "unit_nuke_intercepted", 4, True, ()),
+    (0x005c92f0, "unit_animate_nuke_launch", 0, True, ()),
+    (0x005c9460, "unit_animate_nuke_blast", 2, True, ()),
+    (0x005c98d0, "unit_animate_sdi", 2, True, ()),
+    (0x00474990, "mp_send_nuke", 6, True, ()),
+    (0x004b3290, "city_has_unprotected_improvement", 1, True, ()),
+    (0x005d59e0, "map_change_tile_terrain", 3, True, ()),
+    (0x0055b1a0, "sight_reveal_tile", 2, True, ()),
+    (0x00475940, "mp_send_unit_experience", 2, True, ()),
+    (0x00475a60, "mp_send_unit_status", 2, True, ()),
+    (0x004da770, "main_screen_name_unit", 2, True, (1,)),
+    (0x004023a0, "animation_destruct", 0, True, ()),
+    (0x00403c70, "animation_complete", 0, True, ()),
+    (0x004059b0, "animation_play_sound", 2, True, ()),
+    (0x005c7e90, "unit_update_strike_sight", 2, True, ()),
+    (0x0055ad90, "sight_see_by_units", 2, True, ()),
+    (0x00440b60, "player_roll_to_declare_war", 1, True, ()),
+):
+    GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {4 * _n}" if _n else "ret",),
+                              this=_this, game=True, bytes=_bytes)
+    STUBS[_addr] = _name
 
 
 # A scenario's map (map_scenario.py, #225): what its functions call that
@@ -5564,6 +5615,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # The kinds that make a unit's world first, which the zone of
         # control's kinds make otherwise (unit_queries.zoc).
         ctx["unit-kinds"] = {k.base for _, k in args}
+        if ctx["unit-kinds"] & {"strike-order-unit", "credit-unit"}:
+            ctx["unit-kinds"].add("move-unit")
         command_world = "main-gui" in bases or name in COMMAND_WORLDS
         if command_world:
             ctx["unit-kinds"].add("command-unit")
@@ -7545,7 +7598,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # and a resource's new site's (city_turn's phase-map), its vtable's
         # lookups.
         map_methods = [all_names[n] for n in territory.COPIED] \
-            if any(k.base in territory.COPYING or k.base in unit_move.FIRST or k.base in ("phase-map", "phase-map-id", "map-view")
+            if any(k.base in territory.COPYING or k.base in unit_move.FIRST or k.base in ("phase-map", "phase-map-id", "map-view", "strike-order-unit", "credit-unit")
                    for _, k in args_) \
             else []
         # And the map generation's map, its own and its tiles' methods.

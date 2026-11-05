@@ -40,7 +40,6 @@ CIV3_HAND_WRITTEN(clamp_int);
 CIV3_RECOMPILED(tile_resource_visible_to);
 CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(resource_is_luxury);
-CIV3_RECOMPILED(fighter_bombard_defender);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_naval_bombard_defence);
 CIV3_RECOMPILED(city_has_improvements);
@@ -48,7 +47,6 @@ CIV3_RECOMPILED(path_finder_tile_defended);
 CIV3_RECOMPILED(unit_ai_city_cut_off);
 CIV3_RECOMPILED(player_unit_cost);
 CIV3_HAND_WRITTEN(unit_ai_barbarian);
-CIV3_RECOMPILED(fighter_eval_tile_vulnerability);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_HAND_WRITTEN(unit_ai_offence);
 CIV3_RECOMPILED(unit_may_teleport);
@@ -65,7 +63,6 @@ CIV3_RECOMPILED(city_count_improvements_with_flag);
 CIV3_RECOMPILED(player_units_in_state_on);
 CIV3_HAND_WRITTEN(unit_ai_move_artillery);
 CIV3_RECOMPILED(unit_release_escorters);
-CIV3_RECOMPILED(unit_bombard_tile);
 CIV3_RECOMPILED(unit_ai_seek_best_tile);
 CIV3_HAND_WRITTEN(unit_ai_explore);
 CIV3_HAND_WRITTEN(unit_ai_army);
@@ -545,10 +542,9 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 			if (stops) walls = 1000000;
 		}
 		float share = 1.0f;
-		const uint32_t c_ = static_cast<uint8_t>(direct<has_ability>(c, u, 0x1c));
-		const uint32_t b_ = static_cast<uint8_t>(direct<has_ability>(c, u, 0x1b));
-		const Unit defender{c.mem, call_method(c, civ3_fighter_bombard_defender, globals::fighter,
-		                                       {u.addr, u32(x), u32(y), u32(u.owner()), b_, c_})};
+		const bool sea_lethal = direct<has_ability>(c, u, 0x1c);
+		const bool land_lethal = direct<has_ability>(c, u, 0x1b);
+		const Unit defender = direct<fighter::bombard_defender>(c, the_fighter(c), u, x, y, u.owner(), land_lethal, sea_lethal);
 		if (defender && direct<defence_strength>(c, defender) > 0) {
 			rc::fpush(c, static_cast<double>(direct<defence_strength>(c, defender)));
 			rc::farith(c, 0, static_cast<double>(bombard), '/', true);
@@ -1131,7 +1127,7 @@ void ai_move_artillery(Cpu& c, Unit u) {
 	const auto bombard_or_fortify = [&] {
 		if (!inside(tx, ty)) return fortify(c, u, depth);
 		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
-		method_at(c, depth, civ3_unit_bombard_tile, u.addr, {u32(tx), u32(ty)});
+		direct_at<units::bombard>(c, depth, u, tx, ty);
 	};
 	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city.addr) {
 		const auto artillery = static_cast<int32_t>(call_at(c, depth, civ3_count_units_at_unit, {u.addr, 2, 2, ~0u, ~0u}));
@@ -1270,7 +1266,7 @@ void ai_barbarian(Cpu& c, Unit u) {
 		for (int32_t n = 1; n < 0x19; ++n) {
 			const auto [x, y] = near(n, false);
 			if (!on_land(x, y) || !enemy_at(x, y)) continue;
-			if (static_cast<int32_t>(method_at(c, depth, civ3_fighter_eval_tile_vulnerability, globals::fighter, {u.addr, u32(x), u32(y)})) != 0x400)
+			if (direct_at<fighter::eval_tile_vulnerability>(c, depth, the_fighter(c), u, x, y) != 0x400)
 				continue;
 			if (path(x, y, 0x81u, length) <= 0) continue;
 			const int32_t len = Field<int32_t>(c.mem, length.addr);
@@ -1303,7 +1299,7 @@ void ai_barbarian(Cpu& c, Unit u) {
 			}
 			if (inside(bx, by)) {
 				method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
-				method_at(c, depth, civ3_unit_bombard_tile, u.addr, {u32(bx), u32(by)});
+				direct_at<units::bombard>(c, depth, u, bx, by);
 				return;
 			}
 		}
@@ -1387,7 +1383,7 @@ int32_t attack_target(Cpu& c, Unit u, int32_t land, gaddr<int32_t> dx, gaddr<int
 		if (holder == -1) continue;
 		if (!static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::is_enemy_of_player, {u32(holder), city_dword(c, tile_at(x, y), depth)})))
 			continue;
-		int32_t value = static_cast<int32_t>(method_at(c, depth, civ3_fighter_eval_tile_vulnerability, globals::fighter, {u.addr, u32(x), u32(y)}));
+		int32_t value = direct_at<fighter::eval_tile_vulnerability>(c, depth, the_fighter(c), u, x, y);
 		if (static_cast<uint8_t>(tile_at(x, y).call_virtual(c, Tile::has_building))) value = plus(value, 0x40);
 		bool held = false;
 		if (direct_at<tile::has_city>(c, depth, tile_at(x, y))) held = true, value = plus(value, 0x80);
@@ -1452,7 +1448,7 @@ void ai_army(Cpu& c, Unit u) {
 		if (!take_order(c, u, 0x1d, depth)) fortify(c, u, depth);
 	};
 	const auto odds = [&](int32_t x, int32_t y) {
-		return static_cast<int32_t>(method_at(c, depth, civ3_fighter_eval_tile_vulnerability, globals::fighter, {u.addr, u32(x), u32(y)}));
+		return direct_at<fighter::eval_tile_vulnerability>(c, depth, the_fighter(c), u, x, y);
 	};
 	const auto lost_third = [&] { return quotient(c, direct_at<max_hit_points>(c, depth, u), 3, "unit_ai_army"); };
 
@@ -2075,7 +2071,7 @@ void ai_offence(Cpu& c, Unit u) {
 				if (holder == -1) continue;
 				if (!static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::is_enemy_of_player, {u32(holder), city_dword(c, tile_at(x, y), depth)})))
 					continue;
-				int32_t value = static_cast<int32_t>(method_at(c, depth, civ3_fighter_eval_tile_vulnerability, globals::fighter, {u.addr, u32(x), u32(y)}));
+				int32_t value = direct_at<fighter::eval_tile_vulnerability>(c, depth, the_fighter(c), u, x, y);
 				if (static_cast<uint8_t>(tile_at(x, y).call_virtual(c, Tile::has_building))) value = plus(value, 0x40);
 				const bool city = direct_at<tile::has_city>(c, depth, tile_at(x, y));
 				if (city) value = plus(value, 0x80);
@@ -2172,7 +2168,7 @@ void ai_offence(Cpu& c, Unit u) {
 				const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, u.owner(), true);
 				if (holder == -1 || (holder == 0 && (owner.unknown_1600()[u32(land)] & 2))) continue;
 				if (!static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::is_enemy_of_player, {u32(holder), 1}))) continue;
-				int32_t value = static_cast<int32_t>(method_at(c, depth, civ3_fighter_eval_tile_vulnerability, globals::fighter, {u.addr, u32(x), u32(y)})) / 64;
+				int32_t value = direct_at<fighter::eval_tile_vulnerability>(c, depth, the_fighter(c), u, x, y) / 64;
 				if (static_cast<uint8_t>(tile_at(column, row).call_virtual(c, Tile::has_building))) value = plus(value, 1);
 				const bool city = direct_at<tile::has_city>(c, depth, tile_at(column, row));
 				if (city) value = plus(value, 2);

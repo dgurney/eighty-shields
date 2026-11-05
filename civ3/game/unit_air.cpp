@@ -49,7 +49,6 @@ CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(city_air_defence);
 CIV3_RECOMPILED(city_has_improvements);
 CIV3_RECOMPILED(path_finder_in_range);
-CIV3_RECOMPILED(fighter_air_combat);
 CIV3_RECOMPILED(unit_animate_interception);
 CIV3_RECOMPILED(unit_animate_strike);
 CIV3_RECOMPILED(unit_animate_air_drop);
@@ -660,7 +659,7 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 				          {u32(v.id()), u32(u.id()), u32(x), u32(y)});
 			return true;
 		}
-		method_at(c, depth, civ3_fighter_air_combat, globals::fighter, {v.addr, u.addr, u32(x), u32(y)});
+		direct_at<fighter::air_combat>(c, depth, the_fighter(c), v, u, x, y);
 		return true;
 	}
 	return false;

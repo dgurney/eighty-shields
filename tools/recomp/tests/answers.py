@@ -370,6 +370,8 @@ RETURNS: dict[str, Returns] = {
     "map_city_site_blocked": one_of(0, 2, 3, 4, 5, why="a SiteBlocked code (map_placement.h)"),
     "map_colony_blocked": span(0, 6, "1, 6, or map_city_site_blocked's code"),
     "map_direction": span(1, 8, "a direction, 1 to 8"),
+    "unit_bombard_direction": span(-1, MOST, "-1 for a network air strike, otherwise map_neighbor_index's "
+                                             "0x005e6d20 search index below the computed range squared, or -1"),
     "mp_lobby_run": span(0, 3, "the lobby's result, 0 to 3 (ui::game_start's cases)"),
     "mp_session_run": span(0, 5, "the session's result, 0 to 5 (ui::game_start's cases)"),
     "path_finder_find": span(-1, MOST, "a path's length, or -1 for none"),
@@ -458,7 +460,7 @@ BOOLS = (
     "campaign_record_all_won", "citizen_update_resistance", "city_can_conduct_espionage", "city_can_draft",
     "city_can_take_outside_shields", "city_can_teleport", "city_confirm_production_switch", "city_destroy_building",
     "city_draft", "city_draw_units", "city_form_draw_highlighted_yields", "city_form_hover_lists",
-    "city_has_improvements", "city_next_in_queue", "city_reaches_capital", "city_tile_in_area",
+    "animation_complete", "city_has_improvements", "city_has_special_bombard_defence", "city_has_unprotected_improvement", "city_next_in_queue", "city_reaches_capital", "city_tile_in_area",
     "culture_advisor_advice", "domestic_advisor_advice", "foreign_advice_text", "game_check_victory",
     "game_has_setup_kind", "game_setup_has_alliances", "game_wonder_built", "gamespy_connect", "hash_table_look_up",
     "labels_load", "main_menu_new_game", "main_screen_confirm_disband", "main_screen_confirm_sacrifice",
@@ -467,16 +469,16 @@ BOOLS = (
     "main_screen_unit_on_screen", "main_screen_watches_unit_at", "map_camp_site_ok", "map_has_fresh_water",
     "map_lake_within", "map_near_fresh_water", "map_resource_site_ok", "map_river_within", "map_sea_direction",
     "military_advisor_advice", "mp_check_current_combat", "mp_fight", "mp_holds_unit", "mp_unit_busy",
-    "navigator_draw", "palace_can_upgrade", "path_finder_in_range", "player_ai_demand_tribute",
+    "navigator_draw", "palace_can_upgrade", "path_finder_in_range", "path_finder_tile_defended", "player_ai_demand_tribute",
     "player_ai_offer_demand", "player_ai_offer_gift", "player_ai_offer_peace", "player_ai_offer_trade",
     "player_ai_propose_trade", "player_ai_would_meet_with", "player_can_build_improvement", "player_can_build_unit",
     "player_can_do_worker_job", "player_can_import_from", "player_capture_city", "player_exchanges_resource_with",
     "player_has_resources_for_job", "player_has_wonder", "player_imports_resource", "player_in_game",
-    "player_is_enemy_unit", "player_trade_route_to", "player_uses_received_resource", "player_would_trade_tech",
+    "player_is_enemy_unit", "player_roll_to_declare_war", "player_trade_route_to", "player_uses_received_resource", "player_would_trade_tech",
     "science_advisor_advice", "screens_busy", "trade_advisor_advice", "trade_net_connected",
     "trade_net_tile_connected", "unit_add_escorter", "unit_ai_wait_for_escorts", "unit_can_build_road_to_tile",
     "unit_can_move", "unit_can_pillage", "unit_check_bombard_target", "unit_check_rebase_target",
-    "unit_has_military_ability", "unit_in_contact_with", "unit_site_unclaimed",
+    "unit_has_military_ability", "unit_in_contact_with", "unit_prepare_bombard", "unit_prepare_nuke", "unit_site_unclaimed",
 )
 RETURNS |= {n: boolean("a C++ bool, of which its callers read al") for n in BOOLS}
 
@@ -549,6 +551,8 @@ CALLBACK_RETURNS: dict[str, Returns] = {
     "tile_terrain_index": span(0, 13, "one of the 14 terrains"),
     "tile_player_index": span(-1, 31, "the owner of the tile's city or building, or none"),
     "tile_terrain_rule": span(-1, 13, "a terrain to turn it into, or none"),
+    "nuke_terrain_rule": span(-(1 << 31), MOST, "TERR's pollution_effect (0x74), read as a signed dword "
+                                               "without a clamp by its reader and tile_terrain_rule_74"),
     "record_write": span(0, 0x3C, "the bytes a record's write wrote"),
     "dataio_write": count("the bytes written, or 0 (player.h's write)"),
     "dataio_read": count("the bytes read, or 0 (player.h's read)"),

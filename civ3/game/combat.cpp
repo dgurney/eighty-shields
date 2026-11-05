@@ -15,7 +15,9 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <array>
 
 CIV3_RECOMPILED(unit_carried_count);
 CIV3_RECOMPILED(map_river_defence_bonus);
@@ -361,6 +363,60 @@ Unit choose_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y) {
 	});
 }
 
+Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y, int32_t observer,
+                      bool lethal_land, bool lethal_sea) {
+	constexpr uint32_t depth = 0x4c;
+	const Unit none{c, 0};
+	const City city = direct<map::city_at>(c, x, y);
+	const UnitType type = type_of(c, attacker);
+	std::array<int32_t, 3> classes;
+	if (type.ai_strategies() & (1u << 5) || type.unit_class() == UnitType::sea)
+		classes = {1, 2, 0};
+	else if (type.unit_class() == UnitType::land)
+		classes = is_water(c, tile_there(c, x, y)) ? std::array<int32_t, 3>{1, -1, -1}
+		                                           : std::array<int32_t, 3>{0, -1, -1};
+	else if (type.unit_class() == UnitType::air)
+		classes = {2, 1, 0};
+	else
+		return none;
+	const units::Stack stack{c, c.esp - depth};
+	for (const int32_t unit_class : classes) {
+		if (unit_class == -1) return none;
+		Unit best = none;
+		int32_t best_strength = 0;
+		int32_t slot = direct_at<map::in_bounds>(c, depth, the_map(c), x, y)
+		                   ? stack.first(direct_at<map::tile_at>(c, depth, x, y), depth) : -1;
+		for (; slot != -1; slot = stack.after()) {
+			const Unit u = find_unit(the_unit_list(c), slot);
+			if (!u || direct_at<units::containing_army>(c, depth, u) ||
+			    direct_at<units::defence_strength>(c, depth, u) <= 0) continue;
+			const int32_t kind = class_of(c, u);
+			const int32_t hp = std::clamp(plus(direct_at<units::max_hit_points>(c, depth, u), -u.damage()), 0, 9999);
+			if ((kind == UnitType::land && !lethal_land && hp < 2) ||
+			    (kind == UnitType::sea && !lethal_sea && hp < 2)) continue;
+			if (!direct_at<units::is_visible_to>(c, depth, u, observer, 1) || kind != unit_class) continue;
+			const bool water = is_water(c, tile_there(c, x, y));
+			if ((kind != UnitType::sea && water) || (kind == UnitType::sea && !water && !city) ||
+			    (kind == UnitType::air && !city)) continue;
+			int32_t fortified = 0;
+			if (const Unit army_unit = direct_at<units::containing_army>(c, depth, u)) {
+				fortified = static_cast<int32_t>(method_at(c, depth, civ3_unit_fortification_bonus, army_unit.addr));
+			} else if (kind == UnitType::land && !is_water(c, tile_there(c, u.x(), u.y())) &&
+			           u.state() == Unit::fortified &&
+			           static_cast<int32_t>(method_at(c, depth, civ3_unit_moves_left, u.addr)) > 0) {
+				fortified = Field<int32_t>(c.mem, globals::scenario_fortification_defence_bonus);
+			}
+			const int32_t strength = times(times(direct_at<units::defence_strength>(c, depth, u), plus(fortified, 100)), hp) / 100;
+			if (direct_at<prefer_defender>(c, depth, f, u, strength, best, best_strength, true)) {
+				best = u;
+				best_strength = strength;
+			}
+		}
+		if (best) return best;
+	}
+	return none;
+}
+
 Unit choose_weakest_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y) {
 	return walk_defenders(c, f, x, y, weakest_start, true,
 	                      [&](uint32_t depth, Unit u, int32_t strength, Unit best, int32_t best_strength) {
@@ -412,6 +468,7 @@ CIV3_ADAPTER(fighter_can_defend, civ3::fighter::can_defend);
 CIV3_ADAPTER(fighter_defensive_bombarder, civ3::fighter::defensive_bombarder);
 CIV3_ADAPTER(fighter_shows_battle, civ3::fighter::shows_battle);
 CIV3_ADAPTER(fighter_choose_defender, civ3::fighter::choose_defender);
+CIV3_ADAPTER(fighter_bombard_defender, civ3::fighter::bombard_defender);
 CIV3_ADAPTER(fighter_choose_weakest_defender, civ3::fighter::choose_weakest_defender);
 CIV3_ADAPTER(fighter_begin, civ3::fighter::begin);
 CIV3_ADAPTER(fighter_begin_against, civ3::fighter::begin_against);

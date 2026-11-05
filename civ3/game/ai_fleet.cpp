@@ -14,6 +14,7 @@
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
+#include "civ3/game/fighter.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
@@ -29,7 +30,6 @@
 #include <utility>
 
 CIV3_RECOMPILED(unit_set_escortee);
-CIV3_RECOMPILED(unit_bombard_tile);
 CIV3_RECOMPILED(unit_ai_strike_value);
 CIV3_RECOMPILED(city_count_citizens_of_race);
 CIV3_RECOMPILED(tile_resource_visible_to);
@@ -54,7 +54,6 @@ CIV3_RECOMPILED(city_on_sea);
 CIV3_RECOMPILED(tile_first_unit_at);
 CIV3_RECOMPILED(unit_wake_passengers);
 CIV3_RECOMPILED(unit_ai_seek_escortee);
-CIV3_RECOMPILED(fighter_eval_tile_vulnerability);
 CIV3_RECOMPILED(map_military_owner_at);
 CIV3_RECOMPILED(map_territory_near);
 CIV3_RECOMPILED(count_units_at_unit);
@@ -246,7 +245,7 @@ void ai_cruise_missile(Cpu& c, Unit u) {
 	    [&] { return type_of(c, u.type()).bombard_range(); },
 	    [&](int32_t tx, int32_t ty) { return static_cast<int32_t>(method_at(c, depth, civ3_unit_ai_strike_value, u.addr, {u32(tx), u32(ty)})); });
 	method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
-	if (x != -1) method_at(c, depth, civ3_unit_bombard_tile, u.addr, {u32(x), u32(y)});
+	if (x != -1) direct_at<units::bombard>(c, depth, u, x, y);
 	else direct_at<set_state>(c, depth, u, 1);
 }
 
@@ -268,7 +267,7 @@ void ai_nuke(Cpu& c, Unit u) {
 	    });
 	if (x != -1) {
 		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
-		method_at(c, depth, civ3_unit_bombard_tile, u.addr, {u32(x), u32(y)});
+		direct_at<units::bombard>(c, depth, u, x, y);
 		return;
 	}
 	if (direct_at<map::in_bounds>(c, depth, map, u.x(), u.y())) {
@@ -312,7 +311,7 @@ void ai_icbm(Cpu& c, Unit u) {
 		if (value > best) best = value, x = city.x(), y = city.y();
 	}
 	method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
-	if (inside(the_map(c), x, y)) method_at(c, depth, civ3_unit_bombard_tile, u.addr, {u32(x), u32(y)});
+	if (inside(the_map(c), x, y)) direct_at<units::bombard>(c, depth, u, x, y);
 	else direct_at<set_state>(c, depth, u, 1);
 }
 
@@ -546,7 +545,7 @@ void strike(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t depth) {
 		}
 	}
 	method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
-	method_at(c, depth, civ3_unit_bombard_tile, u.addr, {u32(x), u32(y)});
+	direct_at<units::bombard>(c, depth, u, x, y);
 }
 
 // The air defence units' move function (strategy bit 7), which clears its
@@ -751,7 +750,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 		if (!here(tx, ty)) return rebase_to(tx, ty);
 		if (!inside(map, bx, by)) return fortify();
 		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
-		method_at(c, depth, civ3_unit_bombard_tile, u.addr, {u32(bx), u32(by)});
+		direct_at<units::bombard>(c, depth, u, bx, by);
 	};
 	const auto carrier_takes = [&](Unit carrier) {
 		return carrier && carrier.owner() == u.owner() && direct_at<can_load>(c, depth, carrier, u) &&
@@ -1326,7 +1325,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 				if (!around(n, u.x(), u.y(), x, y) || land_of(x, y) != sea) continue;
 				const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, u.owner(), true);
 				if (holder == -1 || !enemy0(holder)) continue;
-				int32_t value = static_cast<int32_t>(method_at(c, depth, civ3_fighter_eval_tile_vulnerability, globals::fighter, {u.addr, u32(x), u32(y)}));
+				int32_t value = direct_at<fighter::eval_tile_vulnerability>(c, depth, the_fighter(c), u, x, y);
 				const bool held = flag_place(c, u, x, y, depth);
 				if (held) value = plus(value, 0x100);
 				const biq::Civilization civ =
@@ -1358,7 +1357,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 			}
 			if (inside(map, tx, ty)) {
 				method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
-				method_at(c, depth, civ3_unit_bombard_tile, u.addr, {u32(tx), u32(ty)});
+				direct_at<units::bombard>(c, depth, u, tx, ty);
 				return -2;
 			}
 		}
@@ -1491,7 +1490,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 			const int32_t mx = x & 0xFFFF, my = y & 0xFFFF;
 			const int32_t holder = direct_at<map::holder_at>(c, depth, mx, my, u.owner(), true);
 			if (holder == -1 || !enemy0(holder)) return true;
-			const int32_t odds = static_cast<int32_t>(method_at(c, depth, civ3_fighter_eval_tile_vulnerability, globals::fighter, {u.addr, u32(mx), u32(my)}));
+			const int32_t odds = direct_at<fighter::eval_tile_vulnerability>(c, depth, the_fighter(c), u, mx, my);
 			int32_t value = odds / 64;
 			if (flag_place(c, u, mx, my, depth)) {
 				value = plus(value, 4);
