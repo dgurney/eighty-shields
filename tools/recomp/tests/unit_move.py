@@ -398,7 +398,7 @@ for _kind in GUESTS:
     GUESTS[_kind] += tuple((g, None) for g in ("unit_count_2c", "unit_escorts_needed", "unit_escorts_with_it",
                                                "city_level", "city_method_6c",
                                                "city_count_44", "city_supported_units", "city_instruct_worker",
-                                               "unit_tile_value"))
+                                               "unit_tile_value", "unit_is_enemy_of_player"))
     GUESTS[_kind] += tuple((g, None) for g in sorted(set(city_turn.PLAYER_TURN_SLOTS.values()))
                            if not g.startswith("thiscall"))
 GUESTS["found-unit"] += (("unit_wartime_enemy", None),)
@@ -726,7 +726,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     slots[0x14 // 4] = guests["unit_escorts_needed"].entry
     slots[0x30 // 4] = guests["unit_tile_value"].entry
     slots[0x34 // 4] = guests["thiscall0_landmass"].entry
-    slots[0x3C // 4] = guests["thiscall2"].entry
+    slots[0x3C // 4] = guests["unit_is_enemy_of_player"].entry
     slots[0x40 // 4] = guests["thiscall2"].entry
     # Its other methods (Unit::VirtualSlot) callbacks of their arguments,
     # which the AI asks of the units around it (whether one has enough

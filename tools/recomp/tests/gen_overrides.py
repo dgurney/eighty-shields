@@ -1582,8 +1582,13 @@ CALLBACKS = {
     "civilization_name": Guest(0, ("lea eax, [ecx+0x9c]", "ret"), this=True, recorded=False),
     "thiscall1": Guest(1, RESULT + ("ret 4",), this=True),
     "thiscall2": Guest(2, RESULT + ("ret 8",), this=True),
+    # A unit's is_enemy_of_player (0x00466bb0), its flag by its low byte: the
+    # method reads it as al, and the attacks pass what get_city left above it
+    # (docs/re/units.md, "The AI"). At war with every other player, or any
+    # answer.
     "unit_wartime_enemy": Guest(2, ("mov eax, [esp+4]", "cmp eax, [ecx+0x34]", "setne al",
-                                   "movzx eax, al", "ret 8"), this=True),
+                                   "movzx eax, al", "ret 8"), this=True, bytes=(1,)),
+    "unit_is_enemy_of_player": Guest(2, RESULT + ("ret 8",), this=True, bytes=(1,)),
     "thiscall3": Guest(3, RESULT + ("ret 12",), this=True),
     "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
     "thiscall5": Guest(5, RESULT + ("ret 20",), this=True),
