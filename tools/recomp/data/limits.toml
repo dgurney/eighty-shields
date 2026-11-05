@@ -1967,3 +1967,13 @@ why = "hit points lost, never below 0 (docs/re/units.md, Fields, damage): below 
 lo = 0
 hi = 1000
 why = "a turn of the game: the game's turn, a city's founding turn (or year_to_turn of the year an older save kept for it), the oldest autosave's turn, a history's turns or the turn limit (civ3/game/city.cpp, city_founding.cpp, save.cpp, world_turn.cpp, victory.cpp), none past the turn limit, which the GAME reset clamps to 1..1000 (scenario|game_setup.turn_limit)"
+
+["scenario.colonies[]|owner_type"]
+lo = 0
+hi = 3
+why = "a CLNY record's owner type, as the file has it: the placement tells 0 to 3 apart (anyone, the barbarians, a civilization, a player) and places nothing for others (docs/re/map.md, the scenario's records' owner_type)"
+
+["scenario.colonies[]|improvement"]
+lo = 0
+hi = 3
+why = "a CLNY record's improvement, as the file has it: the placement makes a colony, an airfield, a radar tower or an outpost for 0 to 3 and nothing for others (docs/re/map.md, map::place_scenario_colony)"

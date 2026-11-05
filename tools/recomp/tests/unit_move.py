@@ -1706,8 +1706,8 @@ def found_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: d
         if e == 0:
             return 0
         name = [b"", b"Babylon", read_bytes(st, rng.choice(cq["cities"]) + CITY_NAME, CITY_NAME_SIZE).split(b"\0")[0]
-                .swapcase(), b"A name far too long for the field of 24"][e - 1]
-        return place(lay, st, name + b"\0")
+                .swapcase()[:SCEN_CITY_NAME_SIZE - 1], b"A name filling the field"][e - 1]
+        return scenario_city_name(rng, lay, st, name)
     if base == "found-id":
         lst = places["city_list"]
         last, capacity = unit_queries.read32(st, lst + 0x10), unit_queries.read32(st, lst + 0x14)
@@ -2311,6 +2311,25 @@ def irrigation_tie(rng: random.Random, st, ctx: dict, places: dict[str, int]):
     # through the recursive calls, including an even-row map edge.
     ctx["first-results"] = [1] * 64
     ctx["move-to"] = rng.choice(points)
+
+
+# A scenario's CITY record (docs/re/bic.md): its name of 24 bytes at 2, and
+# its buildings' array at 0x20.
+SCEN_CITY_NAME, SCEN_CITY_NAME_SIZE, SCEN_CITY_BUILDINGS = 0x02, 0x18, 0x20
+
+
+def scenario_city_name(rng: random.Random, lay, st, name: bytes) -> int:
+    """The name of a city of a scenario's that the game founds: the field of
+    a CITY record of the install's scenarios (real_biq), as its reader leaves
+    it, holding `name` (24 bytes fill it, its end the next field's bytes)."""
+    records = [r for r in (real_biq.mapped("CITY", b) for b in real_biq.file_records("CITY")) if r]
+    record, arrays = rng.choice(records)
+    record[SCEN_CITY_NAME:SCEN_CITY_NAME + SCEN_CITY_NAME_SIZE] = name.ljust(SCEN_CITY_NAME_SIZE, b"\0")
+    a = place(lay, st, bytes(record))
+    # (The reader allocates the array for a count of 0 too.)
+    ints = arrays[0] if arrays else []
+    w32(st, a + SCEN_CITY_BUILDINGS, place(lay, st, struct.pack(f"<{len(ints)}i", *ints) or bytes(4)))
+    return a + SCEN_CITY_NAME
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
