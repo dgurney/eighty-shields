@@ -5134,6 +5134,12 @@ REACHED_ARGS = {
     ("game_turn_score", "s4"): (lambda v: v == 0,
         "three of its calls push 0 for each of its outputs (0x005475a4, 0x005475f4, 0x005476dd)"),
     ("colony_remove", "s0"): (lambda v: v == 0, "the call at 0x00568b7e pushes 0"),
+    ("eh_vector_constructor_iterator", "s2"): (lambda v: v == 0,
+        "the FLC player's setup (0x005f7b60) constructs an array of as many as its FLC header's word at 0x60 says, "
+        "a file's, with no check of 0"),
+    ("eh_vector_destructor_iterator", "s2"): (lambda v: v == 0,
+        "an array's count kept before it, 0 for one the FLC player's setup made of an FLC header's word of 0 "
+        "(0x005f7b60)"),
     ("fread", "s2"): (lambda v: v == 0,
         "0x00493300's calls (0x004933dc, 0x00493552, 0x0049367e) read a whole file, as many bytes as "
         "_filelength gives, 0 for an empty one"),
