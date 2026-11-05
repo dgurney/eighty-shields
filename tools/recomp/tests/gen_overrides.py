@@ -161,7 +161,7 @@ order and register arguments as "<register>=<kind>":
   arrays), a place on its map, a neighbour of it and a destination, the
   world's unit or none, a player, the flags, a direction, the search's
   steps, and a unit's path (path_search.py);
-- bombard-unit, bombard-unit-or-null, bombard-city, bombard-defender,
+- bombard-unit, bombard-city, bombard-defender,
   bombard-x, bombard-y, bombard-direction, bombard-rate, mp-queue,
   mp-move-queue: a unit that bombards in a units' world with cities around
   it (or none), its city, another unit, a target, a direction and a least

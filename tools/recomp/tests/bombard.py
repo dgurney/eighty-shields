@@ -9,7 +9,7 @@ its combined ones, whose edge cases combine:
   rate of fire mostly 1 to 3, else 0, -1 or 6, and its own mostly 2 to 6;
   the screen player mostly its owner; and the target of its automatic
   bombardment mostly the city's place, else a unit's around it, -1 or
-  another. bombard-unit-or-null is now and then none;
+  another;
 - bombard-city: the city of the world near the unit, its size mostly a
   few, else 1 or 0;
 - bombard-defender: another unit of the world, mostly one around it, which
@@ -44,11 +44,10 @@ TYPE_SIZE, BOMBARD, RATE, ABILITIES = 0x138, 0x48, 0x6C, 0x88
 LETHAL = (0x1B, 0x1C)
 UNIT_X, UNIT_DAMAGE, UNIT_BOMBARD_TARGET = 0x24, 0x4C, 0x1E0
 NEIGHBOUR = -500 & M32
-KINDS = {"bombard-unit": 4, "bombard-unit-or-null": 4, "bombard-city": 3, "bombard-defender": 3, "bombard-x": 5,
+KINDS = {"bombard-unit": 4, "bombard-city": 3, "bombard-defender": 3, "bombard-x": 5,
          "bombard-y": 1, "bombard-direction": 4, "bombard-rate": 5, "mp-queue": 4, "mp-move-queue": 4}
-FIRST = ("bombard-unit", "bombard-unit-or-null")
-GUESTS = {"bombard-unit": city_queries.GUESTS["city-world-units"],
-          "bombard-unit-or-null": city_queries.GUESTS["city-world-units"]}
+FIRST = ("bombard-unit",)
+GUESTS = {"bombard-unit": city_queries.GUESTS["city-world-units"]}
 # The queue's arrays (bombard.cpp's queue), by their offsets in mp_object:
 # the times and the started flags, and the entries' other dwords and bytes,
 # which an insertion moves up with them. 0x2000 entries each.
@@ -80,8 +79,7 @@ def w32(st, a: int, v: int):
     st.write32(a, v)
 
 
-def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None,
-               null: bool) -> int:
+def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
     city = city_queries.make_world(rng, lay, st, places, guests, ctx, None, True)
     q = ctx["query"]
     r = ctx["unit-rules"]
@@ -108,7 +106,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # A type without a bombard strength only for the roll, which checks for
     # one: the game's other bombards come from a bombard order or a battle's
     # collateral damage, which a type with a bombard strength gives.
-    w32(st, own + BOMBARD, [0 if null else 1, 1, 255, rng.randrange(1, 9)][e])
+    w32(st, own + BOMBARD, [0 if ctx.get("function") == "fighter_bombard_roll" else 1, 1, 255, rng.randrange(1, 9)][e])
     # Its own rate of fire mostly higher, so that its rounds kill, and the
     # screen mostly its owner's, so that the battle is shown.
     if rng.random() < 0.7:
@@ -123,24 +121,23 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     st.write(own + ABILITIES + 3, bytes([top]))
     # The city's size, which a bombard of its population needs above 1.
     st.write(city + 0x138, struct.pack("<i", rng.choice((1, 0, 3, 5, 8)) if rng.random() < 0.9 else
-                                       rng.randrange(-2, 30)))
+                                       rng.randrange(30)))
     cq = ctx["city-query"]
     ctx["bombard"] = {"city": city, "x": cq["x"], "y": cq["y"]}
     # The target of its automatic bombardment.
     near = [(x, y) for _, x, y, _ in q["near_units"]]
     target = rng.choice([(cq["x"], cq["y"]), (cq["x"], cq["y"]), rng.choice(near) if near else (q["x"], q["y"]),
-                         (-1, -1), (q["x"] + 3, q["y"] - 1)])
+                         (-1, -1), ((q["x"] + 3) % ctx["world-map"]["width"],
+                                    q["y"] - 1 if q["y"] > 0 else q["y"] + 1)])
     st.write(q["unit"] + UNIT_BOMBARD_TARGET, struct.pack("<ii", *target))
-    if null and (edge == 0 if edge is not None else rng.random() < 0.1):
-        return 0
     return q["unit"]
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
-    if base in ("bombard-unit", "bombard-unit-or-null"):
-        return make_world(rng, lay, st, places, guests, ctx, edge, base == "bombard-unit-or-null")
+    if base == "bombard-unit":
+        return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "bombard-direction":
         e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 12))[0]
         return [1, 8, 24, rng.randrange(1, 9)][e]

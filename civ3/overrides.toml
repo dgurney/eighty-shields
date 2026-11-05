@@ -4047,9 +4047,11 @@ recompiled = true
 # Fighter_do_bombard_tile) and a unit's automatic bombardment. The worlds are
 # the unit queries' with cities around the unit (bombard.py); the Fighter in
 # ecx is not read but for the defender's choice, which is the original's.
+# Its one caller passes its own unit, `this` (0x005b4de1, from ecx at
+# 0x005b4dcc): never none.
 [fighter_bombard_roll]
 address = 0x004a2460
-args = ["ecx=pointer", "bombard-unit-or-null", "bombard-x", "bombard-y"]
+args = ["ecx=pointer", "bombard-unit", "bombard-x", "bombard-y"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"

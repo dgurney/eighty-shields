@@ -795,7 +795,7 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         # none negative); the bytes between are other objects'.
         # The worlds whose code weighs a defence: a battle's, a move's, the
         # zone of control's and a bombard's.
-        if zoc(ctx) or {"bombard-unit", "bombard-unit-or-null"} & set(ctx.get("unit-kinds", ())):
+        if zoc(ctx) or "bombard-unit" in ctx.get("unit-kinds", ()):
             records = [{off: struct.pack("<i", rng.choice((0, 0, 10, 25, 50, 100))) for off in TERR_DEFENCE} |
                        {TERR_IMPASSABLE - 2: struct.pack("<I", w)} for w in words]
             scenario_array(st, places, ctx, "terrains",
