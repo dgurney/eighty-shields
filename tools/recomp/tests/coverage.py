@@ -46,11 +46,18 @@ EXCEPTIONS: dict[str, str] = {
                   "they list (0x005cd0d1) runs in no game"),
     "player_add_airbase": ("both of its callers (0x005b37b8, 0x005d254f) pass -1 for a new airbase: the paths for "
                            "an airbase of a given id run in no game"),
+    "player_add_radar_tower": ("both of its callers (0x005b3866, 0x005d258a) pass -1 for a new radar tower: the "
+                               "paths of the id list's insertion at a given id run in no game"),
+    "player_add_outpost": ("both of its callers (0x005b3916, 0x005d25c5) pass -1 for a new outpost: the paths of "
+                           "the id list's insertion at a given id run in no game"),
+    "_findclose": ("its one caller (0x00593ac0) closes the search that _findfirst returned, which it compared with "
+                   "-1: FindClose's failure, and the error it sets, run in no game"),
     "button_create": ("every caller makes the button in its window, its parent (the 8707 recorded calls all give "
                       "one): the null parent's error 3 runs in no game (docs/re/interface.md, button_create)"),
     "_sopen": ("its one caller (_openfile, 0x00651c44, fopen's) passes the sharing _SH_DENYNO (0x40), the "
-               "permission 0x1a4 and the open flags of the game's fopen modes, with _fmode and _umaskval 0: the C "
-               "runtime's paths of the other sharings, permissions and flags run in no game"),
+               "permission 0x1a4 and the open flags of the game's fopen modes (r, rt, rb, a, a+ and wb: 0, "
+               "0x4000, 0x8000, 0x109, 0x10a and 0x8301), with _fmode and _umaskval 0: the C runtime's paths of "
+               "the other sharings, permissions and flags run in no game"),
     "player_limit_rates": ("its stop with every rate at the government's cap and the rates short of the whole "
                            "needs a cap of 3 or less, which no scenario file of the install has (their GOVT "
                            "records' rate_cap is 5 to 10, real games' 10)"),

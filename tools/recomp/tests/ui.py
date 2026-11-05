@@ -1109,8 +1109,8 @@ def gui_point(rng: random.Random, ctx: dict | None, axis: int, edge: int | None)
         # Click the unit picture as well as the panel's unrelated boxes.
         # All generated icons are 32..64 pixels high, so the middle of the
         # smallest one's visible band also lies inside each larger one.
-        return (left + 0x1B + rng.randrange(32) if axis == 0 else
-                top + (bottom - top) // 4 - 0x14 - 4) & M32
+        v = left + 0x1B + rng.randrange(32) if axis == 0 else top + (bottom - top) // 4 - 0x14 - 4
+        return min(max(v, 0), GUI_SCREEN[axis] - 1)
     lo, hi = (left, right) if axis == 0 else (top, bottom)
     middle = (bottom - top) // 2 + top
     edges = [left, left + 0x2F, left + 0x30, left + 0x1B, right - 0x1B] if axis == 0 else \

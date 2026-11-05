@@ -38,8 +38,8 @@ Kinds (README.md, "overrides"):
   folder the game's (the current directory as the game leaves it), its
   start folder one of START_FOLDERS, and none of its window in an edge
   state.
-- browser-folder: what the list moves to: none, or one of MOVES (among
-  them folders of FOLDER_MAX bytes and one more).
+- browser-folder: what the list moves to: one of MOVES (among them
+  folders of FOLDER_MAX bytes and one more).
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ EXTENSIONS_SEEN = [b".SAV", b".sav", b".txt", b".BIQ"]
 WINDOW_SLOTS = {0x8: "thiscall0", 0x100: "thiscall2", 0x104: "thiscall1", 0x110: "window_run", 0x114: "thiscall0",
                 0x130: "thiscall1"}
 
-KINDS = {"file-browser": 4, "file-browser-open": 4, "browser-folder": len(MOVES) + 1}
+KINDS = {"file-browser": 4, "file-browser-open": 4, "browser-folder": len(MOVES)}
 ORDER = list(KINDS)
 WORLD = {"file-browser", "file-browser-open"}
 GUESTS = {"file-browser": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
@@ -205,9 +205,9 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
     if base in ("file-browser", "file-browser-open"):
         return browser(rng, lay, st, w, edge, places, guests, base == "file-browser-open")
     if base == "browser-folder":
-        e = edge if edge is not None else rng.randrange(len(MOVES) + 1)
-        if e == len(MOVES):
-            return 0
+        # Never none: the callers pass the start folder, a constant, a
+        # buffer of their own, or a name that the click read a byte of.
+        e = edge if edge is not None else rng.randrange(len(MOVES))
         a = lay.place(len(MOVES[e]) + 1, 0)
         st.write(a, MOVES[e] + b"\0")
         return a

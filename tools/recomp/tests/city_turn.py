@@ -67,8 +67,7 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   where the phase-player before it researches none;
 - deal-tech-out, deal-value: the address of a local of an AI's deal: the
   tech it gives (-1 for none yet, or one of the world's), or a value it
-  has or wants (0, small or up to some thousands); null among the edge
-  cases;
+  has or wants (0, small or up to some thousands);
 - un-candidates: the United Nations' candidates, a byte by player, of
   the world's players;
 - victory-setup: the GAME section's unique playable civilizations and
@@ -97,10 +96,10 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   deal reads (value_world), and the game's per-tech masks that a tech's
   value reads (civ3/game/player_ai.cpp);
 - trade-list: a deal's list of items (player.h's TripleList) of such a
-  world, now and then none or empty;
+  world, now and then empty;
 - phase-good: a GOOD record of such a world, mostly in its range;
 - phase-city-id, phase-unit-id: the id of a city or a unit of such a
-  world, now and then -1 or the count;
+  world;
 - phase-main-screen: the main screen of such a world, whose player is the
   world's or another;
 - phase-retire-screen: the main screen of such a world as retirement reaches it:
@@ -364,7 +363,7 @@ MAP_FIX_TERRAIN = 0x80
 TILE_RESOURCE, TILE_UNIT, GOOD_CHANCE, GOOD_TECH, MAP_RESOURCE_COUNTS = 0x08, 0x0C, 0x44, 0x4C, 0x14C
 SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
 KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES = 3, 7, 2, 2, 2, 3
-# A trade-list's edge cases: no list, and an empty one.
+# A trade-list's edge cases: an empty one, and one of items.
 TRADE_EDGES = 2
 # The other players' edge cases: the player itself and the barbarians.
 OTHER_EDGES = 2
@@ -2394,10 +2393,10 @@ def value_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, k:
 def trade_list(rng: random.Random, lay, st, q: dict, edge: int | None) -> int:
     """A deal's list of items (the module's doc): each item's kind, mostly
     one of the eleven, and a sub-kind and amount of its kind's."""
-    if edge == 0:
-        return 0
-    paired_maps = q.get("paired-maps") and edge != 1
-    n = 2 if paired_maps else 0 if edge == 1 else rng.choice((0, 1, 1, 2, 3, 4))
+    # Never none: player_consider_trade's one caller (0x00440ee0's wrapper)
+    # returns before the call where either list is null.
+    paired_maps = q.get("paired-maps") and edge != 0
+    n = 2 if paired_maps else 0 if edge == 0 else rng.choice((0, 1, 1, 2, 3, 4))
     goods, count = max(q["goods"], 1), len(q["cities"])
     nodes = []
     for i in range(n):
@@ -2926,16 +2925,16 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
             return 0
         return edge if edge is not None else rng.randrange(2)
     if base in ("deal-tech-out", "deal-value"):
-        # A local of the AI's deal that it passes by its address: the tech
-        # it gives (none yet, -1, or one it found before), or a value it has
-        # or wants, as its sums of the deal's items make them; null at the
-        # edge, which the callee checks for.
-        if edge == 0:
-            return 0
+        # A local of the AI's deal that it passes by its address, never
+        # null (each of its seven callers passes its own): the tech it gives
+        # (none yet, -1, or one it found before), or a value it has or
+        # wants, as its sums of the deal's items make them.
         if base == "deal-tech-out":
-            v = M32 if rng.random() < 0.7 else rng.randrange(max(ctx["city-query"]["techs"], 1))
+            v = M32 if edge == 0 or edge is None and rng.random() < 0.7 else \
+                rng.randrange(max(ctx["city-query"]["techs"], 1))
         else:
-            v = rng.choice((0, 0, rng.randrange(1, 40), rng.randrange(40, 2000), rng.randrange(2000, 30000)))
+            v = 0 if edge == 0 else \
+                rng.choice((0, 0, rng.randrange(1, 40), rng.randrange(40, 2000), rng.randrange(2000, 30000)))
         return place(lay, st, struct.pack("<I", v & M32))
     if base == "un-candidates":
         # The United Nations' candidates, a byte by player (the game's
@@ -3119,6 +3118,7 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
         e = edge if edge is not None else rng.choices(range(ORDER_EDGES + 1), (1,) * ORDER_EDGES + (12,))[0]
         most = max(min(q["n"], q["types"]), 1)
         return [0, most - 1, rng.randrange(most)][e]
-    # turn-yield
+    # turn-yield; the large ones within the recorded games' (whose yields
+    # reach about +-1.7e9), where the corruption's products overflow.
     e = edge if edge is not None else rng.choices(range(YIELD_EDGES + 1), (1,) * YIELD_EDGES + (12,))[0]
-    return [0, 1, M32, 2, 100, 0x7FFFFFFF, 0x80000000, rng.randrange(1, 40)][e]
+    return [0, 1, M32, 2, 100, 1 << 30, -(1 << 30) & M32, rng.randrange(1, 40)][e]

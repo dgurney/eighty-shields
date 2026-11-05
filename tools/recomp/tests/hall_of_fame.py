@@ -49,9 +49,8 @@ Kinds (README.md, "overrides"):
   and the game never passes, nor the barbarians', which no one plays;
 - hof-civs, hof-difficulties (globals): the scenario's civilizations, four,
   each a vtable of the getter (which answers with the object, whose first
-  bytes are then its noun), and its difficulties, eight, with short names or
-  empty ones; the arrays are sparse, as only the vtables and the names are
-  read;
+  bytes are then its noun), sparse, as only the vtables are read, and its
+  difficulties, conquests.biq's eight;
 - hof-screen: the Campaigns screen (ecx), of random bytes but the Next
   button's vtable (thiscall0 at 8) and the background's size, and the image
   that pcx_read's stub gives the surface (HOF_IMAGE): none, or one whose
@@ -81,7 +80,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import files, saves
+from . import files, real_biq, saves
 from .harness import DATA, FIXED_SLOTS_END, Sparse
 
 M32 = 0xFFFFFFFF
@@ -141,7 +140,7 @@ LEADERS = [b"Attila", b"Julius Caesar", b"", b"a  b ", b"\xe9l\xe8ve"]
 
 KINDS = {"hof-record": len(RECORD_EDGES), "hof-record-global": len(RECORD_EDGES), "hof-file": len(FILE_EDGES),
          "hof-folder": len(FOLDERS), "hof-labels": len(LABEL_EDGES), "hof-labels-file": 3,
-         "hof-name": len(ENTRY_NAMES), "hof-civs": 1, "hof-difficulties": 2, "hof-screen": 2,
+         "hof-name": len(ENTRY_NAMES), "hof-civs": 1, "hof-difficulties": 1, "hof-screen": 2,
          "hof-scores-out": 3, "hof-scores-in": 2, "hof-hall": 3, "hof-players": len(LEADERS),
          "hof-civ": CIVS - 1, "hof-difficulty": DIFFICULTIES, "hof-player": 3,
          "hof-scenario-file": len(SCENARIO_FILES)}
@@ -338,18 +337,19 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         st.write(places["scenario"] + SCENARIO_CIVILIZATIONS, d(first))
         return first
     if base == "hof-difficulties":
+        # conquests.biq's DIFF records, whole, as its reader leaves them.
+        real = real_biq.first_file_records("DIFF")
+        if len(real) < DIFFICULTIES:
+            raise RuntimeError("conquests.biq has fewer DIFF records than a game's eight")
+        size = DIFFICULTIES * DIFFICULTY_SIZE
         for _ in range(1000):
-            first = DATA + rng.randrange(FIXED_SLOTS_END, 0x10000 - 0x100 - DIFFICULTIES * DIFFICULTY_SIZE) & ~3
-            spans = [(first + k * DIFFICULTY_SIZE + DIFFICULTY_NAME, first + k * DIFFICULTY_SIZE + DIFFICULTY_NAME + 0x10)
-                     for k in range(DIFFICULTIES)]
-            if all(lay.free(lo, hi) for lo, hi in spans):
+            first = DATA + rng.randrange(FIXED_SLOTS_END, 0x10000 - 0x100 - size) & ~3
+            if lay.free(first, first + size):
                 break
         else:
             raise RuntimeError("no room in the data region for the difficulties")
-        lay.used += spans
-        for lo, _ in spans:
-            name = b"" if (edge == 1 or rng.random() < 0.2) else rng.choice((b"Regent", b"Chieftain", b"x"))
-            st.write(lo, name.ljust(0x10, b"\0"))
+        lay.used.append((first, first + size))
+        st.write(first, b"".join(real_biq.memory("DIFF", body) for body in real[:DIFFICULTIES]))
         # The scenario's field too, which the hand-written code reads, where
         # the global has a place of its own.
         st.write(places["scenario"] + SCENARIO_DIFFICULTIES, d(first))

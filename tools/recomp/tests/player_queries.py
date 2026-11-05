@@ -8,15 +8,14 @@ ones, whose edge cases combine:
   state its queries read, which the kind writes to their named globals: the
   scenario's TECH count and records, and its BLDG count and records, of a
   few or none each (QUERY_WORLDS); the game's masks of the players that
-  know each tech and its great wonders' cities; and the city list, with or
-  without slots, whose cities are mostly the player's. Its id is mostly one
+  know each tech and its great wonders' cities (a listed city's id or
+  none); and the city list, whose cities are mostly the player's. Its id is mostly one
   of the first four, and among the edge cases 0, 31 and 1;
-- query-tech: a tech: one of the world's, -1, the tech count, and indexes
-  whose scaled offset wraps to just before or at the known masks;
-- query-flags: a mask of the TECH or BLDG records' flags: none, one or two
-  of their low bits, all or random;
+- query-tech: a tech: one of the world's, or none (-1);
+- query-flags: one of the TECH or BLDG records' flags that the function's
+  callers pass (CALLED_FLAGS), a single bit;
 - query-building: a building whose happiness a wonder doubles: mostly one
-  the world's wonders name, -1 now and then;
+  the world's wonders name, else one of the first;
 - query-city: a city to count only, mostly none (0), else one of the city
   list's or one it lacks.
 
@@ -34,8 +33,12 @@ M32 = 0xFFFFFFFF
 # The worlds of the edge states: tech count, building count, whether the
 # city list has slots, and its last slot. A section's count is never
 # negative (invariants.scenario_sections).
-QUERY_WORLDS = [(4, 6, True, 7), (0, 0, True, 7), (1, 1, True, 0), (4, 6, True, 3), (4, 6, False, 7),
+QUERY_WORLDS = [(4, 6, True, 7), (0, 0, True, 7), (1, 1, True, 0), (4, 6, True, 3), (4, 6, True, 1),
                 (4, 6, True, M32), (8, 12, True, 15)]
+# The flags the queries' callers pass, a single bit each (their constants).
+CALLED_FLAGS = {"player_count_wonders_with_flag": (1, 2, 4, 8, 16, 32, 64, 128, 512, 2048, 4096, 8192, 16384),
+                "player_count_wonders_with_small_flag": (1, 2, 4, 8, 16, 32, 64, 128, 256),
+                "player_knows_tech_with_flags": tuple(1 << b for b in range(21))}
 # The player's id in the edge states: random, 0, 31 and 1.
 PLAYER_IDS = (None, 0, 31, 1)
 # The known masks the world has room for, with two dwords before them that
@@ -68,10 +71,8 @@ def place(lay, st, data: bytes) -> int:
 
 
 def few_bits(rng: random.Random) -> int:
-    """Flags of a record: a few of the low bits mostly, else any."""
-    if rng.random() < 0.8:
-        return sum(1 << b for b in range(8) if rng.random() < 0.3)
-    return rng.getrandbits(32)
+    """Flags of a record: a few of the low bits, as real records' are."""
+    return sum(1 << b for b in range(8) if rng.random() < 0.3)
 
 
 def records(n: int) -> int:
@@ -80,11 +81,11 @@ def records(n: int) -> int:
 
 
 def city_id(rng: random.Random, last: int) -> int:
-    """An id to look up in the city list: mostly one of its slots, else -1,
-    one past its last or any."""
-    r = rng.random()
-    top = last if last < 0x80000000 else 0
-    return rng.randrange(top + 1) if r < 0.7 else M32 if r < 0.8 else top + 1 if r < 0.9 else rng.getrandbits(32)
+    """An id to look up in the city list: mostly one of its slots, else -1
+    (none), as the game's ids are."""
+    if last >= 0x80000000:
+        return M32
+    return rng.randrange(last + 1) if rng.random() < 0.8 else M32
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | None) -> dict:
@@ -96,7 +97,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | 
     else:
         techs = rng.randrange(9)
         buildings = rng.randrange(13)
-        has_slots, last = rng.random() < 0.9, rng.randrange(-1, 16) & M32
+        has_slots, last = True, rng.randrange(-1, 16) & M32
         pid = None
     if pid is None:
         r = rng.random()
@@ -125,7 +126,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | 
                 a = place(lay, st, city)
                 cities.append(a)
                 items.append(a + CITY_ITEM)
-        slots = place(lay, st, b"".join(struct.pack("<II", rng.getrandbits(32), i) for i in items))
+        # (Each slot's next free one none, -1: the list's own links.)
+        slots = place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items))
     w32(st, places["city_list"] + CITY_LIST_SLOTS, slots)
     w32(st, places["city_list"] + CITY_LIST_LAST, last)
 
@@ -148,7 +150,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], edge: int | 
         kind = rng.choice((WONDER, WONDER, SMALL_WONDER, SMALL_WONDER, WONDER | SMALL_WONDER, 0))
         values = {"doubles_happiness_of": rng.randrange(-1, 4), "obsolete_by": tech(),
                   "required_government": rng.choice((M32, M32, government, government, rng.randrange(4))),
-                  "characteristics": rng.getrandbits(32) & ~(WONDER | SMALL_WONDER) | kind,
+                  "characteristics": rng.getrandbits(12) & ~(WONDER | SMALL_WONDER) | kind,
                   "small_wonder_flags": few_bits(rng), "wonder_flags": few_bits(rng)}
         for field, v in values.items():
             data.pack_into("<I", at + BUILDING[field], v & M32)
@@ -177,15 +179,19 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "query-tech":
         e = edge if edge is not None else rng.choices(range(TECH_EDGES + 1), (1, 1, 1, 1, 1, 1, 1, 8))[0]
         own = rng.randrange(min(w["nt"], KNOWN)) if w["nt"] else 0
-        return [M32, 0, w["techs"], w["techs"] - 1, 0x80000000, 0x7FFFFFFF, 0x40000001, own][e] & M32
+        # None (-1), the first or last, or one of the world's.
+        return [M32, 0, max(w["techs"] - 1, 0), own, own, own, own, own][e] & M32
     if base == "query-flags":
-        e = edge if edge is not None else rng.randrange(FLAG_EDGES)
-        one = 1 << rng.randrange(8)
-        return [0, one, one | 1 << rng.randrange(8), M32, rng.getrandbits(32)][e]
+        # A single bit, one its callers pass.
+        called = CALLED_FLAGS.get(ctx.get("function"), tuple(1 << b for b in range(8)))
+        return called[edge % len(called)] if edge is not None else rng.choice(called)
     if base == "query-building":
         e = edge if edge is not None else rng.choices(range(BUILDING_EDGES + 1), (1, 1, 1, 1, 1, 1, 6))[0]
-        named = rng.choice(w["doubled"]) if w["doubled"] else 0
-        return [M32, 0, 1, 2, 3, rng.getrandbits(32), named][e] & M32
+        # A building a wonder doubles (none's field is -1, which no caller
+        # passes).
+        doubled = [b for b in w["doubled"] if b >= 0]
+        named = rng.choice(doubled) if doubled else 0
+        return [0, 0, 1, 2, 3, 3, named][e]
     e = edge if edge is not None else rng.choices(range(CITY_EDGES), (5, 4, 1))[0]
     if e == 1 and w["cities"]:
         return rng.choice(w["cities"])

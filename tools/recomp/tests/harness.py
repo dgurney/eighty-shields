@@ -814,9 +814,10 @@ class Build:
                     st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng, k)
                 except NoRoom as e:
                     raise NoRoom(f"{t.group} | {t.desc}, state {k}: {e}") from e
-                except ValueError as e:
+                except (ValueError, OverflowError) as e:
                     # An invariant the state breaks (invariants.InvalidState),
-                    # named with its test and state.
+                    # or a value out of its field's range, named with its
+                    # test and state.
                     raise RuntimeError(f"{t.group} | {t.desc}, state {k}: {e}") from e
                 if k < first:
                     continue

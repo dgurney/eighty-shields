@@ -742,10 +742,12 @@ CHAR_EDGES = list(range(0x100)) + [M32, 0xFFFFFF80, 0xFFFFFFC1, 0xFFFFFFE9, 0xFF
 RANDOM_MULTIPLIER, RANDOM_INCREMENT = 0x41C64E6D, 0x3039
 RANDOM_STATE_EDGES = [1, M32] + [(n - RANDOM_INCREMENT) * pow(RANDOM_MULTIPLIER, -1, 1 << 32) & M32
                                  for n in (0x00000000, 0x80010000, 0x40010000, 0x7FFF0000, 0xFFFFFFFF)]
-# rand_int's limits, as its callers pass them (1 to 0xffff: it reads its low
-# word only); 0xFFFE with the step's 0x4001 gives a product just below
-# 32769, which 24-bit precision rounds up to it.
-LIMIT_EDGES = [1, 2, 0x7FFF, 0x8000, 0xFFFE, 0xFFFF]
+# rand_int's limits: of its low word only, so 0x10000 is 0 (66 of its 259
+# callers pass a computed count or sum, which nothing bounds to a word; the
+# random ones above a word go to 0x3ffff, a few high words being enough);
+# 0xFFFE with the step's 0x4001 gives a product just below 32769, which
+# 24-bit precision rounds up to it.
+LIMIT_EDGES = [1, 2, 0x7FFF, 0x8000, 0xFFFE, 0xFFFF, 0x10000, 0x10001]
 # Doubles, as their bits: zeros, halves (which rounding to nearest takes to
 # the even neighbour), next to 1, the limits of int32 and uint32, the largest
 # exact half and the integers around 2^53, the largest int64 a double holds
@@ -813,8 +815,8 @@ LEAD_BYTES = {932: b"\x81\x9f\xe0\xfc", 20932: b"\x8e\x8e\xa1\xfe", 936: b"\x81\
               950: b"\x81\xfe", 54936: b"\x81\xfe", 1361: b"\x84\xd3\xd8\xde\xe0\xf9"}
 # The kinds that need the stdio world (files.make_world): handles, streams
 # and file names.
-WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "write-stream": 1, "input-stream": 1, "stream-index": 6, "path": 6,
-               "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 4, "find-data": 1, "filetime": 4,
+WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "write-stream": 1, "input-stream": 1, "stream-index": 4, "path": 6,
+               "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 2, "find-data": 1, "filetime": 4,
                "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6, "prefs-setup": 4}
 # Edge cases of the other kinds, gone through in turn.
 EDGES = {"string": 32, "string-or-null": 32, "count": 8,
@@ -4790,8 +4792,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.getrandbits(32)
     if k.base == "limit":
         r = rng.random()
-        return rng.randrange(1, 100) if r < 0.4 else rng.randrange(1, 0x10000) if r < 0.85 else \
-            rng.choice(LIMIT_EDGES)
+        return rng.randrange(1, 100) if r < 0.4 else rng.randrange(1, 0x10000) if r < 0.8 else \
+            rng.randrange(0x10000, 0x40000) if r < 0.85 else rng.choice(LIMIT_EDGES)
     if k.base in ("elements", "last-element"):
         return rng.randrange(10) if rng.random() < 0.3 else rng.randrange(10, 160)
     if k.base == "element-size":
@@ -5000,6 +5002,8 @@ REACHED_INPUTS = {
     "g:save_minor": "an older save's format, which the load reads (docs/re/saves.md)",
     "g:scenario_old_format": "a scenario of an older format (PTW's, the original's), which the BIC reader takes "
                              "(docs/re/bic.md)",
+    "g:conquests_scenario_list_made": "Conquests!' search's list, made at the search's first call: the Campaigns "
+                                      "screen's draw searches again at each draw (docs/re/exe-os.md, \"The search\")",
 }
 
 
@@ -5035,6 +5039,14 @@ REACHED_ARGS = {
         "the main screen has no selected unit after deselection (civ3/ui/main_gui.cpp)"),
     ("main_gui_click_status_panel", "g:turn_waiting"): (lambda v: v == 0,
         "the status panel is also clickable while the turn runs (civ3/ui/main_gui.cpp)"),
+    ("startup_init", "g:text_labels"): (lambda v: v != 0,
+        "the table that labels_load (0x005506a0, a stub here) loads before startup_init reads OK's and Cancel's "
+        "labels from it (civ3/game/install.cpp); the game enters with none"),
+    ("save_game", "s2"): (lambda v: v != 0,
+        "a network game's save passes the GUID of its caller's structure (0x0046fc5b; docs/re/saves.md)"),
+    ("decompress_file", "s1"): (lambda v: v != 0,
+        "the multiplayer transfers decompress MPSave.tmp, MPRules.tmp and MPScenario.tmp to their own names "
+        "(0x00493357, 0x004934dd, 0x00493604; docs/re/saves.md, docs/re/dcl.md)"),
 }
 
 
@@ -5877,16 +5889,16 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
       one beyond _iob; stream-or-null also null; write-stream the stream
       that the game's writers of a scenario's or a save's records write to
       (files.write_stream);
-    - stream-index: the index in __piob of a stream in use, 19, 20, the
-      last, -1 or INT32_MAX;
+    - stream-index: the index in __piob of a stream there, in use or not
+      (1, 19, 20 and the last among the edge states);
     - path: the name of a file, one that no file has, a directory, a
       read-only file, another name, or "";
     - fopen-mode: one of FOPEN_MODES, or random letters;
     - find-pattern: a pattern of a directory search, a file's name, "*",
       "*.*", one with wildcards in the middle, a name no file has, one too
       long for a file's or "", now and then after a directory;
-    - find-handle: a search under way (or at its end), a file's handle, -1
-      or any;
+    - find-handle: a search under way (or at its end), as _findfirst
+      returns it;
     - find-data: a _finddata_t of random bytes;
     - filetime: a FILETIME of a file's, 0, one of 2^63 or more, which
       FileTimeToSystemTime refuses, or one at the ends of a time_t's
@@ -5920,11 +5932,15 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
             return 0
         base = "stream"
     if base == "stream-index":
-        e = edge if edge is not None else rng.choices(range(6), (12, 1, 1, 1, 1, 1))[0]
-        used = [i for i, a in enumerate(w.table) if a in w.streams]
-        if e == 0 and used:
-            return rng.choice(used)
-        return [0, 19, 20, len(w.table) - 1, M32, 0x7FFFFFFF][e] & M32
+        # The index in __piob of a stream there, in use or not: _getstream
+        # (0x00651c75) locks each from 3 on to look for a free one, _flsall
+        # (0x0064c5f6) each from 0, and 0x0064b8b3 stdout's, 1. The edge
+        # states are each side of _iob's 20, which _lock_file2 tells apart.
+        made = [i for i, a in enumerate(w.table) if a]
+        if not made:
+            return 1
+        want = [1, 19, 20, made[-1]][edge % 4] if edge is not None else None
+        return want if want in made else rng.choice(made)
     if base == "fh":
         e = edge if edge is not None else rng.choices(range(6), (12, 3, 1, 1, 1, 2))[0]
         if e == 0 and w.open_fhs:
@@ -5959,10 +5975,15 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
         if rng.random() < 0.3:
             name = b"dir\\" + name
     elif base == "find-handle":
-        e = edge if edge is not None else rng.choices(range(4), (10, 2, 1, 1))[0]
-        if e == 0 and w.find_handles:
-            return rng.choice(w.find_handles)
-        return [files.HANDLE_BASE, M32, rng.getrandbits(32)][max(e - 1, 0)]
+        # The one caller (0x00593ac0) passes the search that _findfirst
+        # returned, which it compared with -1.
+        if not w.find_handles:
+            fs = bytearray(files.HANDLE_SIZE)
+            files.search(rng, fs, 0)
+            st.write(w.fs + files.FS_HANDLES + w.free_handle * files.HANDLE_SIZE, bytes(fs))
+            w.find_handles.append(files.HANDLE_BASE + w.free_handle)
+            w.free_handle += 1
+        return w.find_handles[edge % len(w.find_handles)] if edge is not None else rng.choice(w.find_handles)
     elif base == "find-data":
         return lay.place(files.FIND_T, rng.randrange(4))
     elif base == "prefs-key":

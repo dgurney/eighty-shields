@@ -29,7 +29,7 @@ Kinds (README.md, "overrides"):
   ending before it, and counts of arrays and sections at their edges (a
   section's records each ending where its length says, but for the last);
 - section-version: a float version, as the loader passes the GAME reader:
-  those on each side of 11.19, and others;
+  that of each of VERSIONS;
 - section-count: a count of records for a resize function: mostly a few, and
   among the edge cases those the loader expects or allocates, negative ones
   and one too many to allocate;
@@ -140,12 +140,12 @@ CULTURE_RATIO = 0x48
 # the loader takes, whose major is 2 to 12 (bic.md, VER#).
 VERSIONS = [(12, 8), (2, 5), (2, 6), (2, 7), (2, 8), (2, 9), (2, 10), (3, 5), (3, 6), (3, 99), (4, 0), (11, 6),
             (11, 7), (11, 14), (11, 15), (11, 18), (11, 19), (11, 20), (12, 4), (12, 5), (12, 7), (2, 0)]
-# The float versions of section-version: each side of 11.19, and others. No
-# NaN: the loader makes the version of two integers
-# (civ3/game/biq/version.h). The GAME
-# reader's edge states reach each of the first four with each record and
-# cut of section-file:game.
-FLOAT_VERSIONS = [12.08, 11.19, 11.190001, 11.189999, 12.8, 2.0, 2.09, 4.0]
+# The float versions of section-version: the loader passes the GAME reader
+# major + minor * 0.01 of the file's VER# record (civ3/game/biq/version.h),
+# so those of VERSIONS, which have both sides of 11.19 (11.18, 11.19, 11.20)
+# and of 12.08. The GAME reader's edge states reach each with each record
+# and cut of section-file:game.
+FLOAT_VERSIONS = sorted({struct.unpack("<f", struct.pack("<f", major + minor * 0.01))[0] for major, minor in VERSIONS})
 # The scenario's old_format byte and its RULE object (scenario.h), and its
 # objects in place: VER#, GAME and RULE.
 OLD_FORMAT, RULES = 0xBA0, 0x3CDC
@@ -588,8 +588,7 @@ def value(rng: random.Random, lay, st, w: files.World | None, text: str, edge: i
     if base == "section-scenario":
         return scenario_object(rng, lay, st, edge, ctx)
     if base == "section-version":
-        v = FLOAT_VERSIONS[edge] if edge is not None else rng.choice(FLOAT_VERSIONS) if rng.random() < 0.7 else \
-            rng.uniform(2, 12.99)
+        v = FLOAT_VERSIONS[edge] if edge is not None else rng.choice(FLOAT_VERSIONS)
         return struct.unpack("<I", struct.pack("<f", v))[0]
     if base == "section-file":
         name, _, section = param.partition(":")

@@ -588,7 +588,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     def new_city() -> bytes:
         data = bytearray(CITY_SIZE)
         data[2:26] = name_field(NAMES[0])
-        struct.pack_into("<iIiiiiii", data, 0x1C, 2, 0, 0, 0, 1, 1, 2, 2)
+        # (Its buildings' block, which the reader reallocates for no count.)
+        struct.pack_into("<iIiiiiii", data, 0x1C, 2, place(lay, st, struct.pack("<i", -1)), 0, 0, 1, 1, 2, 2)
         struct.pack_into("<ii", data, 0x3C, 0, 1)
         return bytes(data)
 

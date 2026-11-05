@@ -13,7 +13,9 @@ gen_overrides.py's docstring lists the kinds:
   states": the setters allocate for any count unchecked and fill as many
   elements, which a negative count, or one whose size overflows, writes
   past, as the original does);
-- biq-government, biq-civilization: a record whose relations or lists are
+- biq-government: a real scenario's record as its reader leaves it, with
+  its relations;
+- biq-civilization: a record whose lists are
   null, the record's own or borrowed, with their counts; the source of an
   assignment (biq-civilization-source) also has a vtable of callbacks for
   its getters, those of texts returning the record itself;
@@ -53,6 +55,9 @@ VERSIONS = [(12, 8), (2, 7), (2, 8), (2, 9), (11, 17), (11, 18), (11, 19), (4, 0
 
 COUNT_EDGES = [0, 1, 2, 3, 5, 8, M32, 0x80000000, 0xFFFFFFF0]
 RECORD_EDGES = 3
+# The governments' vtable (bic.md, GOVT), and edge states of as many records.
+GOVERNMENT_VTABLE = 0x00665454
+GOVERNMENT_EDGES = 8
 LENGTH_EDGES = [0, 1, 2, 3, 5, 8, 0x20, 0x100]
 # The index of a RACE record's id among its fields (fields()).
 RACE_ID = 16
@@ -67,7 +72,7 @@ STREAM_EDGES = len(LENGTHS) * 3
 FLAVOR_EDGES = [(7, (7, 7)), (0, None), (0, (0, 0)), (1, (1, 1)), (2, (3, 3)), (3, (2, 2)), (3, (4, 1)),
                 (2, None)]
 FLAVOR_SIZE, FLAVOR_RELATIONS = 0x118, 0x108
-KINDS = {"biq-count": len(COUNT_EDGES), "biq-length": len(LENGTH_EDGES), "biq-government": RECORD_EDGES,
+KINDS = {"biq-count": len(COUNT_EDGES), "biq-length": len(LENGTH_EDGES), "biq-government": GOVERNMENT_EDGES,
          "biq-tech": 1,
          "biq-civilization": RECORD_EDGES, "biq-civilization-source": RECORD_EDGES, "biq-flavors": len(FLAVOR_EDGES),
          "biq-scenario": SCENARIO_EDGES, "biq-stream": STREAM_EDGES}
@@ -116,8 +121,7 @@ def names(rng: random.Random, lay, st, n: int, size: int) -> int:
 
 
 def government(rng: random.Random, lay, st, edge: int | None) -> int:
-    """A government record: random bytes, with no relations, relations of
-    its own, or borrowed ones."""
+    """A government record as its reader leaves it."""
     data = government_bytes(rng, lay, st, edge)
     obj = lay.place(len(data), 0)
     st.write(obj, data)
@@ -126,20 +130,26 @@ def government(rng: random.Random, lay, st, edge: int | None) -> int:
 
 def government_bytes(rng: random.Random, lay, st, edge: int | None) -> Sparse:
     """The bytes of government()'s record that it sets, its relations
-    placed."""
+    placed: a real scenario's record (real_biq), with the vtable its
+    constructor sets and the relations its reader allocates. Every call of
+    set_relations allocates (bic.md, GOVT), so none is borrowed, and the
+    reader allocates for the count it reads, so none is null where it
+    counts some."""
     g = world.GOVERNMENT
     data = Sparse(g.size)
     # Writers serialize these fields too. Leaving them to the fill can
     # copy just one unwritten dword where another allocation overlaps the
     # old scenario's records, too little for the copy check to recognize.
-    recs = real_biq.file_records("GOVT")
-    real = real_biq.government(rng.choice(recs)) if recs else None
-    data[:g.size] = bytes(real[0]) if real else rng.randbytes(g.size)
-    e = edge if edge is not None else rng.choices(range(RECORD_EDGES), (1, 3, 1))[0]
-    n = rng.randrange(1, 5)
-    g.set(data, "relations", 0 if e == 0 else names(rng, lay, st, n, world.GOVERNMENT_RELATION))
-    g.set(data, "relation_count", 0 if e == 0 and rng.random() < 0.9 else n)
-    g.set(data, "relations_borrowed", int(e == 2))
+    recs = [r for r in map(real_biq.government, real_biq.file_records("GOVT")) if r]
+    if not recs:
+        raise RuntimeError("the install's scenarios have no GOVT records")
+    fields, relations = recs[edge % len(recs)] if edge is not None else rng.choice(recs)
+    data[:g.size] = bytes(fields)
+    g.set(data, "vtable", GOVERNMENT_VTABLE)
+    n = len(relations) // world.GOVERNMENT_RELATION
+    g.set(data, "relations", place_bytes(lay, st, relations) if n else 0)
+    g.set(data, "relation_count", n)
+    g.set(data, "relations_borrowed", 0)
     return data
 
 

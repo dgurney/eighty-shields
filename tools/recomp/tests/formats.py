@@ -29,8 +29,11 @@ def dbits(v: float) -> int:
 # The numeric kinds: their edge values (the first states go through them),
 # and random ones (numeric()).
 NUMERIC = {
-    # write_multi_char's counts: none, a few, negative.
-    "write-count": [0, 1, 2, 3, 0x10, M32, 0x80000000],
+    # write_multi_char's counts, a field's width less its text's length:
+    # none, a few, the widest field's (the image's format strings' widest
+    # is %32S's) and negative ones, of texts longer than their width (the
+    # recorded games' to -28).
+    "write-count": [0, 1, 2, 3, 0x10, 32, M32, (-28) & M32],
 }
 
 
@@ -39,7 +42,7 @@ def numeric(rng: random.Random, base: str) -> int:
     if r < 0.2:
         return rng.choice(NUMERIC[base])
     # write-count
-    return rng.randrange(0x41)
+    return rng.randrange(-28, 33) & M32
 
 
 # ------------------------------------------------------------- doubles

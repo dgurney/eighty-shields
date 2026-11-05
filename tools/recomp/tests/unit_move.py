@@ -28,8 +28,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   else its own, a city's, any tile, or none (-1);
 - move-in-x, move-in-y: a place on the map: mostly a neighbour of the
   unit, else its own or a city's, which the AI's values look at;
-- move-direction: a direction (neighbor_offset's): mostly 1 to 8, else 0
-  for none;
+- move-direction: a direction (neighbor_offset's): 1 to 8, as the callers
+  pass;
 - move-player: a player: mostly one of the world's, else -1 (where real
   games' callers pass it, else the world's last), 0, the unit's owner or
   any of the 32; move-killer, one of the world's, 0 or the unit's
@@ -43,8 +43,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   overlays) and a mask of a few overlay bits, the airfield's, radar tower's
   and outpost's now and then;
 - move-terrain: a terrain type, mostly one of the 14, more often a base;
-- move-building-id: a building's id: mostly -1, else one of its list's, one
-  past its last or any small one;
+- move-building-id: a new airbase's, radar tower's or outpost's id, -1, as
+  their callers pass it;
 - move-other: another unit of the world, of the unit's stack or near it,
   now and then the unit itself.
 - move-city: a city of the world, which makes the world as move-unit does.
@@ -378,7 +378,7 @@ KINDS = {"move-unit": 4, "move-game": 4, "strike-unit": 4, "attack-unit": 4, "ai
          "move-player": 4, "move-killer": 4, "move-state": len(STATES),
          "move-owner": 2, "move-map": 1, "move-hut-kind": 8, "move-done": 2, "move-finder": 2, "move-type": 3,
          "move-job": 3, "move-tile": 2, "move-flags-kind": 3, "move-flags": len(JOB_ADDS), "move-terrain": 2,
-         "move-building-id": 4, "move-other": 2, "move-city": 2, "found-unit": 4, "found-owner": 2, "found-city": 2,
+         "move-building-id": 1, "move-other": 2, "move-city": 2, "found-unit": 4, "found-owner": 2, "found-city": 2,
          "found-name": 5, "found-id": 7, "found-race": 2, "found-player": 2, "found-own-id": 2,
          "found-turns": 5, "capture-owner": 4, "capture-loser": 2, "capture-city": 3, "capture-unit": 3,
          "capture-player": 3, "capture-citizen": 2, "flip-city": 4, "leader-unit": 4, "move-unit-type": 2,
@@ -2400,8 +2400,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         w32(st, t, rng.randrange(1, 9))
         return u
     if base == "move-direction":
+        # One of the eight neighbours, as the callers pass.
         e = edge if edge is not None else rng.choices(range(3), (1, 1, 30))[0]
-        return [0, 8, rng.randrange(1, 9)][e]
+        return [1, 8, rng.randrange(1, 9)][e]
     if base == "move-hut-kind":
         w32(st, CITY_MADE, CITY_MADE_MARK)
         return edge if edge is not None else rng.randrange(8)
@@ -2573,12 +2574,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         # A new airbase's, radar tower's or outpost's list grows unchecked,
         # as the game's code does, which only running out of memory fails.
         ctx["allocations-hold"] = True
-        # A new airbase is none's (-1): both of player_add_airbase's callers
-        # pass that.
-        if ctx.get("function") == "player_add_airbase":
-            return M32
-        e = edge if edge is not None else rng.choices(range(4), (8, 3, 2, 1))[0]
-        return [M32, rng.randrange(COLONIES), COLONIES, rng.randrange(COLONIES + 8)][e]
+        # A new airbase, radar tower or outpost is none's (-1): each of
+        # their adders' two callers passes that (0x005b3840 and 0x005d24b0,
+        # 0x005b38f0 and 0x005d24b0 for the towers and the outposts).
+        return M32
     if base == "move-other":
         e = edge if edge is not None else rng.choices(range(2), (6, 1))[0]
         return [rng.choice(q["stack"] + q["near"] or [q["unit"]]), q["unit"]][e]

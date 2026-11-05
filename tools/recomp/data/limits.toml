@@ -1604,9 +1604,88 @@ why = "the diplomacy's byte that the AI's values of a deal add noise, which the 
 
 ["random_int:s0"]
 lo = 1
-hi = 65535
-why = "rand_int's limit, of which it reads the low word: its callers pass constants from 2 to 65535 (0xffff) and computed counts of 1 and more"
+hi = 2147483647
+why = "rand_int's limit, of which it reads the low word: its callers pass constants from 2 to 65535 (0xffff), and 66 of the 259 a computed count or sum that nothing in their code bounds below an int's range, so any positive int (the recorded games' are 1 and more; the limit takes in no 0 or negative one, which no state has)"
 
 ["g:popup_depth"]
 values = [0, 1]
 why = "the count of the popups whose modal loops run, which popup_show raises around its loop (0x00612a23) and lowers after (0x00612ade): 0 for the first, 1 for a popup another's loop shows (the Civilopedia's link from a popup, 0x0049f0e0)"
+
+["game_set_up:s0"]
+lo = 0
+hi = 3
+why = "the setup's mode (civ3/game/new_game.cpp, mode_new 0, mode_automatic 2, mode_scenario 3; docs/re/players.md, the setup): 0 for a new game whose players' choices the screen asks, as the recorded games' 1 to 3 have the others"
+
+["units[]|owner"]
+lo = 0
+hi = 31
+why = "a unit's player, an index into the game's 32 players (docs/re/units.md, owner)"
+
+["kind:site-seed"]
+lo = 0
+hi = 65534
+why = "the start locations' seed offset: 0 from the map's generation, random_int(0xffff) from a scenario with too few start locations (docs/re/map.md, place_start_locations)"
+
+["kind:site-slot"]
+values = [-1, 1]
+why = "the middle start's slot: the generation passes -1 or 1, a scenario's -1 (docs/re/map.md, place_start_locations)"
+
+["kind:site-coastal"]
+lo = 0
+hi = 31
+why = "the coastal starts' count: the generation passes the count of players whose civilization is seafaring (civ3/game/new_game.cpp), of up to 31, a scenario's 0 (docs/re/map.md, place_start_locations)"
+
+["biq_game_setup_read:s1"]
+lo = 1073741824
+hi = 1094797230
+why = "the version the loader passes the GAME reader, major + minor * 0.01 of the file's VER# record (docs/re/bic.md, VER#: the loader takes majors 2 to 12): 2.00 to 12.08, as the install's files have (Play the World's scenarios of 2.05 to 11.18, Conquests' of 12.06 to 12.08); the recorded games load only 11.18 to 12.08"
+
+["_findnext:s0"]
+lo = 256
+hi = 279
+why = "a directory search's handle as _findfirst returned it, which the one caller (0x00593ac0) compared with -1: FindFirstFileA's, the HLE's from 0x58000000 or the tester's stdio world's, its handle records 0x100 to 0x117 (files.py, HANDLE_BASE and NHANDLES)"
+
+["_findclose:s0"]
+lo = 256
+hi = 279
+why = "a directory search's handle as _findfirst returned it, which the one caller (0x00593ac0) compared with -1: FindFirstFileA's, the HLE's from 0x58000000 or the tester's stdio world's, its handle records 0x100 to 0x117 (files.py, HANDLE_BASE and NHANDLES)"
+
+["_lock_file2:s0"]
+lo = 0
+hi = 511
+why = "the index in __piob of a stream there: _getstream (0x00651c75) locks each from 3 on as it looks for a free one, adding streams up to _nstream (512), _flsall (0x0064c5f6) each from 0, and 0x0064b8b3 stdout's, 1"
+
+["write_multi_char:s1"]
+lo = 0
+hi = 32
+why = "_output's padding, a field's width less its text's length: the widest field of the image's format strings is %32S's (the DirectPlay providers' list), and none takes its width from an argument (*)"
+
+["g:new_game+0x1b4"]
+lo = 0
+hi = 5
+why = "the setup's world size (game.h, \"WorldSize\"), which the world setup screen and the preferences' setup give: a WSIZ record of the five (0 to 4) or 5 for a random one, which main_menu_new_game draws (civ3/ui/front_end.cpp)"
+
+["g:map_world_size"]
+lo = 0
+hi = 4
+why = "the map's world size (its world's world_size), the index of one of the scenario's five WSIZ records (docs/re/bic.md, WSIZ), as scenario|map.world.world_size has it in the recorded games"
+
+["main_screen_upgrade_all_units:s0"]
+lo = 0
+hi = 141
+why = "the selected unit's type, which the main screen's U key passes (civ3/ui/main_screen.cpp, its one caller, 0x004e1c36): a PRTO record's index, below the scenario's unit types (the install's scenarios have up to 142)"
+
+["scenario.leaders[]|difficulty"]
+lo = -2
+hi = 7
+why = "a LEAD record's difficulty: -2 where the player chooses (the reset's, and an old record's 6, bic.md LEAD), else one of the scenario's eight DIFF records, which the player setup takes for its difficulty where it is not -2 (civ3/ui/front_end.cpp, player_setup_load_art)"
+
+["scenario.unit_types[]|unit_telepads.count"]
+lo = 0
+hi = 2147483647
+why = "the unit types a telepad of this type carries (docs/re/units.md, the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios have none, but the game's teleport reads them"
+
+["scenario.unit_types[]|building_telepads.count"]
+lo = 0
+hi = 2147483647
+why = "the buildings that act as a telepad for this type (docs/re/units.md, the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios have none, but the game's teleport reads them"

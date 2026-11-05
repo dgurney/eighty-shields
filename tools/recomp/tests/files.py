@@ -627,6 +627,15 @@ NEW_GAME_NUMBERS = [
 ]
 
 
+def search(rng: random.Random, fs, h: int):
+    """A directory search under way at handle record `h` of `fs`, as
+    _findfirst leaves it (or at its end)."""
+    pattern = rng.choice((b"*", b"*.*", b"?", b"*t*", b"b*", b"x"))
+    fs[h + H_KIND:h + H_KIND + 4] = (2).to_bytes(4, "little")
+    fs[h + H_NEXT:h + H_NEXT + 4] = rng.randrange(NFILES + 1).to_bytes(4, "little")
+    fs[h + H_PATTERN:h + H_PATTERN + len(pattern)] = pattern
+
+
 class World:
     """One state's stdio world, as the argument kinds pick from it."""
 
@@ -647,6 +656,7 @@ class World:
         self.table: list[int] = []  # __piob's entries
         self.iob = 0  # _iob's place, whose streams are there whatever __piob holds
         self.find_handles: list[int] = []  # directory searches, some at their end
+        self.free_handle = 0  # the handle table's first free record
         self.pioinfo: list[int] = []  # __pioinfo's blocks of ioinfo entries, by fh >> 5
         self.now = b""  # the SYSTEMTIME of the time now, in UTC
         self.times: list[int] = []  # the files' FILETIMEs
@@ -817,14 +827,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
                for i in range(NFILES) for off in (F_CTIME, F_ATIME, F_MTIME)]
     # Directory searches under way, as _findfirst leaves them.
     for _ in range(rng.choice((0, 1, 2))):
-        h = FS_HANDLES + handles * HANDLE_SIZE
-        pattern = rng.choice((b"*", b"*.*", b"?", b"*t*", b"b*", b"x"))
-        nxt = rng.randrange(NFILES + 1)
-        fs[h + H_KIND:h + H_KIND + 4] = (2).to_bytes(4, "little")
-        fs[h + H_NEXT:h + H_NEXT + 4] = nxt.to_bytes(4, "little")
-        fs[h + H_PATTERN:h + H_PATTERN + len(pattern)] = pattern
+        search(rng, fs, FS_HANDLES + handles * HANDLE_SIZE)
         w.find_handles.append(HANDLE_BASE + handles)
         handles += 1
+    w.free_handle = handles
     if rng.random() < 0.15:
         fs[FS_FAIL:FS_FAIL + 4] = rng.randrange(1, 5).to_bytes(4, "little")
         fs[FS_FAIL_ERROR:FS_FAIL_ERROR + 4] = rng.choice(FAIL_ERRORS).to_bytes(4, "little")

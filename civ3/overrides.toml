@@ -2360,7 +2360,7 @@ level = "native"
 
 [_sopen]
 address = 0x00654f30
-args = ["path", "only-of:0,0x109,0x4000,0x8000,0x8301", "only-of:0x40", "only-of:0x1a4"]
+args = ["path", "only-of:0,0x109,0x10a,0x4000,0x8000,0x8301", "only-of:0x40", "only-of:0x1a4"]
 globals = { _fmode = "only-of:0", _umaskval = "only-of:0" }
 thread = { 8 = "int32", 0xC = "int32" }
 level = "native"
@@ -11113,7 +11113,7 @@ level = "native"
 [prefs_read_setup]
 address = 0x00585bc0
 args = ["only-of:0"]
-globals = { _pctype = "image:-2:0x202", __lc_handle = "image", str_zero = "image", str_one = "image", ansi_empty = "image", new_game_keys = "image", str_main_volume = "image", str_music_volume = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "prefs-text", map_world_size = "int32", "game+0x20" = "span:0,0x7fffffff" }
+globals = { _pctype = "image:-2:0x202", __lc_handle = "image", str_zero = "image", str_one = "image", ansi_empty = "image", new_game_keys = "image", str_main_volume = "image", str_music_volume = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "prefs-text", map_world_size = "only-of:0,1,2,3,4", "game+0x20" = "span:0,0x7fffffff" }
 returns = "none"
 level = "native"
 
@@ -11274,7 +11274,7 @@ level = "native"
 
 [autosave]
 address = 0x00593c30
-globals = { "game+0x20" = "one-of:2,0x7fffffff,0,0x7ffffffd", "game+0x54" = "one-of:0,1,4,5,6,7,0x7fffffff,0x80000000", _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_max_autosaves = "image", str_space = "image", str_dot = "image", save_extension = "image:strings", autosave_folder = "autosaves-folder", autosave_prefix = "autosaves-prefix", text_labels = "autosaves-labels" }
+globals = { "game+0x20" = "one-of:2,0x7fffffff,0,0x7ffffffd", "game+0x54" = "one-of:0,1,4,5,6,7,540,541", _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_max_autosaves = "image", str_space = "image", str_dot = "image", save_extension = "image:strings", autosave_folder = "autosaves-folder", autosave_prefix = "autosaves-prefix", text_labels = "autosaves-labels" }
 returns = "none"
 level = "native"
 
@@ -11663,19 +11663,19 @@ level = "native"
 
 [biq_era_write]
 address = 0x005e16a0
-args = ["ecx=pointer:0x10c:whole", "write-stream"]
+args = ["ecx=biq-record:ERAS", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
 [biq_espionage_write]
 address = 0x005e1860
-args = ["ecx=pointer:0xec:whole", "write-stream"]
+args = ["ecx=biq-record:ESPN", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
 [biq_experience_write]
 address = 0x005e1a20
-args = ["ecx=pointer:0x2c:whole", "write-stream"]
+args = ["ecx=biq-record:EXPR", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
@@ -11693,7 +11693,7 @@ level = "native"
 
 [biq_worker_job_write]
 address = 0x005e8800
-args = ["ecx=pointer:0x74:whole", "write-stream"]
+args = ["ecx=biq-record:TFRM", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
@@ -13700,28 +13700,28 @@ level = "native"
 [file_browser_save]
 address = 0x00629210
 args = ["ecx=file-browser-open"]
-globals = { file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 level = "native"
 
 [file_browser_load]
 address = 0x00629440
 args = ["ecx=file-browser-open"]
-globals = { file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 level = "native"
 
 [file_browser_list]
 address = 0x006298d0
 args = ["ecx=file-browser", "browser-folder"]
-globals = { file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 level = "native"
 
 [file_browser_accept]
 address = 0x00629ee0
 args = ["ecx=file-browser"]
-globals = { _pctype = "image:-2:0x202", file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 returns = "none"
 level = "native"
@@ -13729,7 +13729,7 @@ level = "native"
 [file_browser_clicked]
 address = 0x0062abe0
 args = ["ecx=file-browser", "one-of:-1,-2,3"]
-globals = { _pctype = "image:-2:0x202", file_browser_settings = "one-of:0,0x80060,0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 returns = "none"
 level = "native"

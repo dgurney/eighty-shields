@@ -35,8 +35,8 @@ its combined ones, whose edge cases combine:
 - site-multiplier, site-seed, site-slot, site-coastal: the steps' arguments:
   the seed's multiplier (1 from the generation), the start locations' seed
   offset (0 from the generation, a draw of 0xffff from a scenario's), the
-  slot of the middle start (-1 or 1 from the generation) and the count of
-  coastal starts.
+  slot of the middle start (-1 or 1) and the count of coastal starts (the
+  seafaring players', 0 to 31).
 
 The kinds but the first need it first among the arguments (ecx)."""
 
@@ -241,7 +241,8 @@ def site_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict) -
     data.pack_into("<I", MAP_TILES, array)
     data.pack_into("<I", MAP_RESOURCE_COUNTS, lay.place(4 * goods, 0))
     data.pack_into("<i", MAP_HEIGHT, height)
-    data.pack_into("<i", MAP_CIV_DISTANCE, rng.randrange(0, 12) if rng.random() < 0.95 else -3)
+    # (The new game's setup clamps it to 1..362, docs/re/players.md.)
+    data.pack_into("<i", MAP_CIV_DISTANCE, rng.randrange(1, 12))
     # Its players, which the new game's setup clamps to 1 to 31.
     data.pack_into("<i", MAP_CIV_COUNT, rng.randrange(1, 9) if rng.random() < 0.95 else rng.randrange(1, 32))
     starts = [-1 if rng.random() < 0.6 else rng.randrange(count) for _ in range(32)]
@@ -273,12 +274,14 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "site-multiplier":
         return [1, 0, 2][edge] if edge is not None else 1 if rng.random() < 0.7 else rng.getrandbits(32)
     if base == "site-seed":
-        return [0, 0xFFFE, M32][edge] if edge is not None else 0 if rng.random() < 0.5 else rng.randrange(0x10000)
+        # 0 from the generation, random_int(0xffff) from a scenario's.
+        return [0, 0xFFFE, 1][edge] if edge is not None else 0 if rng.random() < 0.5 else rng.randrange(0xFFFF)
     if base == "site-slot":
-        return ([M32, 1, 0, 2][edge] if edge is not None else
-                rng.choice((M32, 1)) if rng.random() < 0.7 else rng.randrange(-1, 10) & M32)
+        # -1 (none) or 1, as the generation and a scenario pass.
+        return [M32, 1, M32, 1][edge] if edge is not None else rng.choice((M32, 1))
     if base == "site-coastal":
-        return [0, 1, 2, 8][edge] if edge is not None else rng.randrange(5) if rng.random() < 0.9 else rng.getrandbits(32)
+        # The seafaring players' count (civ3/game/new_game.cpp), 0 to 31.
+        return [0, 1, 2, 8][edge] if edge is not None else rng.randrange(5) if rng.random() < 0.9 else rng.randrange(32)
     # site-x, site-y
     m = ctx.get("site")
     if m is None:
