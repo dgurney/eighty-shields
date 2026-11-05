@@ -200,7 +200,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         other = bytearray(founded)
         if rng.random() < 0.3:
             k = rng.choice((DATE_MONTH, DATE_WEEK)) - DATE_UNIT
-            struct.pack_into("<i", other, k, struct.unpack_from("<i", other, k)[0] + rng.choice((1, -1)))
+            # A step the other way at 0, as a date's month and week are never negative.
+            v = struct.unpack_from("<i", other, k)[0]
+            struct.pack_into("<i", other, k, v + (1 if v == 0 else rng.choice((1, -1))))
         if rng.random() < 0.2 and struct.unpack_from("<i", other, 12)[0] in (0, 1):
             struct.pack_into("<i", other, 12, 1 - struct.unpack_from("<i", other, 12)[0])
         st.write(b + CITY_FOUNDED + DATE_UNIT, bytes(other))
