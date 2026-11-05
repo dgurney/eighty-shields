@@ -5763,7 +5763,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             elif k.base == "buffer":
                 e = index % EDGES[k.base] if edge else rng.randrange(8)
                 at_end = e >= 4 if edge else rng.random() < 0.2
-                vals[j] = lay.place(k.n or count, e % 4 if edge else rng.randrange(4),
+                # (A byte at least: a buffer for none is still the caller's,
+                # never past the memory.)
+                vals[j] = lay.place(k.n or max(count, 1), e % 4 if edge else rng.randrange(4),
                                     end=DATA_END if at_end else None)
             elif k.base == "array":
                 vals[j] = array
