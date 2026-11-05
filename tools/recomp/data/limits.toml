@@ -2017,3 +2017,8 @@ why = "a deal item's kind, which its four calls read from the item (0x0044131a, 
 lo = 0
 hi = 2147483647
 why = "sums that start at 0 and only grow (civ3/game/player_start.cpp, score.cpp, player_techs.cpp, city_capture.cpp): by the GAME record's points for a tech, a city, a victory location or a unit (docs/re/bic.md, GAME, victory_point_limit to capture_special_unit_vp), a file's values, and the flag units owed; the victory point limit ends a game only where that victory is on"
+
+["trade_net_connected:s2"]
+lo = -1
+hi = 31
+why = "the player whose connection counts: -1 for either city's owner, or a city's owner byte (0x004ade19, 0x004adea3), one of the game's 32 players"

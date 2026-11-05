@@ -9671,10 +9671,11 @@ level = "native"
 
 # The trade network's test of two cities' connection
 # (civ3/game/trade_net.cpp) and the city that has a wonder
-# (civ3/game/game.cpp).
+# (civ3/game/game.cpp). The player is -1 or a city's owner, its byte
+# (0x004ade19, 0x004adea3).
 [trade_net_connected]
 address = 0x0057f0a0
-args = ["ecx=trade-net", "trade-city", "trade-city", "one-of:0xffffffff,0,1,7,31,32,0x80000000"]
+args = ["ecx=trade-net", "trade-city", "trade-city", "one-of:0xffffffff,0,1,7,31"]
 returns = "al"
 level = "native"
 

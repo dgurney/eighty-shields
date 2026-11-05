@@ -5130,6 +5130,8 @@ REACHED_ARGS = {
     ("game_turn_score", "s4"): (lambda v: v == 0,
         "three of its calls push 0 for each of its outputs (0x005475a4, 0x005475f4, 0x005476dd)"),
     ("colony_remove", "s0"): (lambda v: v == 0, "the call at 0x00568b7e pushes 0"),
+    ("trade_net_connected", "s1"): (lambda v: v == 0,
+        "city_reaches_capital (0x004addc0) passes 0 for a capital whose slot of the city list is empty"),
     ("name_list_sort", "s0"): (lambda v: v == 0, "the call at 0x004ec064 pushes 0"),
     ("prefs_read_int", "s1"): (lambda v: v == 0xFFFFFFFF, "the call at 0x00586f58 pushes -1"),
     ("save_game", "s2"): (lambda v: v != 0,
@@ -5365,7 +5367,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 e = apart % EDGES[k.base] if edge else rng.choices(range(EDGES[k.base]), (6, 1, 1))[0]
                 apart //= EDGES[k.base]
                 cities_ = ctx.setdefault("trade-city", [])
-                vals[j] = 0 if e == 1 else cities_[0] if e == 2 and cities_ else trade_city_object(rng, lay, st)
+                # None only for the second: city_reaches_capital's is its
+                # capital's slot, which can be empty (0x004addc0); no call
+                # shows a first of none (0x004ade27 and 0x004adeb1 pass their
+                # own city).
+                vals[j] = 0 if e == 1 and cities_ else cities_[0] if e == 2 and cities_ else \
+                    trade_city_object(rng, lay, st)
                 cities_.append(vals[j])
             elif k.base == "count":
                 e = index % EDGES[k.base] if edge else rng.randrange(EDGES[k.base])
