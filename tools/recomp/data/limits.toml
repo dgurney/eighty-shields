@@ -2142,3 +2142,13 @@ why = "an index that nothing bounds before the call: 317 of its 326 calls push o
 lo = -2147483648
 hi = 2147483647
 why = "the player that moves the type's unit: its 24 calls pass a unit's owner (its 0x34), a city's owner byte (its 0x28) or one computed before (20 of them), which nothing bounds before the call; the save's unit record holds the owner unchecked (civ3/game/unit.cpp)"
+
+["scenario.map.tiles[]|resource"]
+lo = -2147483648
+hi = 2147483647
+why = "the tile's word at 0x08, which dataio_size's only callers, the tiles' (a tile's DataIO), hold across nearly all of its 32 bits in real games: from -1986151512 to 2145058816 in 46 million tiles, so nothing in the game bounds it"
+
+["scenario.map.tiles[]|unit"]
+lo = -2147483648
+hi = 2147483647
+why = "the tile's word at 0x0c, which dataio_size's only callers, the tiles' (a tile's DataIO), hold across nearly all of its 32 bits in real games: from -2071683066 to 2088506992 in 46 million tiles, so nothing in the game bounds it"
