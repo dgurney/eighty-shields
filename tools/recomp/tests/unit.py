@@ -1678,7 +1678,8 @@ class TesterOverrides(unittest.TestCase):
                           sets=(("g", "table:4:object:thiscall0@0,cdecl1@8"),), thread=((0x18, "pointer-or-null"),))
         guests = {g: SimpleNamespace(entry=0x30000000 + 0x100 * k) for k, g in enumerate(("compare", "thiscall0",
                                                                                            "cdecl1"))}
-        f, enumerated = make_args(args, thread=True, recorded=True, guests=guests)
+        # (qsort's arguments, whose element sizes its callers' are.)
+        f, enumerated = make_args(args, thread=True, recorded=True, guests=guests, name="qsort")
         rng = random.Random(1)
         tokens, nulls = set(), 0
         for index in range(enumerated + 64):
