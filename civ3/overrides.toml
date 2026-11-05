@@ -2482,7 +2482,7 @@ level = "native"
 
 [fflush]
 address = 0x0064c534
-args = ["stream-or-null"]
+args = ["flush-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 

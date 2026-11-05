@@ -66,6 +66,11 @@ EXCEPTIONS: dict[str, Unreachable] = {
          0x0058694F, 0x005869D8, 0x005869E3, 0x005869ED, 0x00586B9E, 0x00586BA3, 0x00586BAD),
         ("every call (0x00471024, 0x004868c8, 0x004c8db4, 0x0054f64b, 0x0054f76c) passes reset 0: "
          "the defaults' paths of a reset run in no game")),
+    "fflush": Unreachable(
+        (0x0064C53D,),
+        ("its one caller is the BIQ writer (0x00597745 in 0x00597070), which passes the stream it opened, having "
+         "returned where the open failed (0x005970b2, its test of fopen's result), so the flush of every stream for "
+         "none (_flsall) runs in no game")),
     "map_reset_terrain": Unreachable(
         (0x005EB457, 0x005EB45F, 0x005EB466, 0x005EB475, 0x005EB484, 0x005EB493, 0x005EB497, 0x005EB49E,
          0x005EB4A5, 0x005EB4AC, 0x005EB4B3, 0x005EB4BA, 0x005EB4BF, 0x005EB4F6, 0x005EB507, 0x005EB534),

@@ -2067,3 +2067,13 @@ why = "a city's animation, an id of the map's animations list, which grows with 
 lo = 1
 hi = 2147483647
 why = "the size asked: its calls' constant sizes of their classes (3 to 100, arena_new's 16 and 28, 0x00601810) or a string's length and its NUL (the strings' copies into an arena), 1 for an empty string and as long as a text the game holds"
+
+["fread:s2"]
+lo = 0
+hi = 2147483647
+why = "its calls' counts: constants, a BIQ section's count from the file, and 0x00493300's (0x004933dc, 0x00493552, 0x0049367e) a whole file's length (_filelength), 0 for an empty file and as long as the file"
+
+["_fread_lk:s2"]
+lo = 0
+hi = 2147483647
+why = "fread's count, which it passes on (0x0064b3fb)"

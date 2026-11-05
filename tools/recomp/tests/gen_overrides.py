@@ -443,7 +443,7 @@ order and register arguments as "<register>=<kind>":
   whose paths, and the folder's with the names of a listing, are files of
   the stdio world;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
-  stream-or-null, write-stream, stream-index, path, fopen-mode, find-pattern,
+  flush-stream, write-stream, stream-index, path, fopen-mode, find-pattern,
   find-handle, find-data, filetime and the preferences' prefs-key,
   prefs-text, prefs-line, prefs-default and prefs-setup (the new-game
   setup, a global) from the state's stdio world (world_value), which any
@@ -861,7 +861,7 @@ LEAD_BYTES = {932: b"\x81\x9f\xe0\xfc", 20932: b"\x8e\x8e\xa1\xfe", 936: b"\x81\
               950: b"\x81\xfe", 54936: b"\x81\xfe", 1361: b"\x84\xd3\xd8\xde\xe0\xf9"}
 # The kinds that need the stdio world (files.make_world): handles, streams
 # and file names.
-WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "write-stream": 1, "input-stream": 1, "stream-index": 4, "path": 6,
+WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "flush-stream": 2, "write-stream": 1, "input-stream": 1, "stream-index": 4, "path": 6,
                "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 2, "find-data": 1, "filetime": 4,
                "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6, "prefs-setup": 4}
 # Edge cases of the other kinds, gone through in turn.
@@ -5134,6 +5134,10 @@ REACHED_ARGS = {
     ("game_turn_score", "s4"): (lambda v: v == 0,
         "three of its calls push 0 for each of its outputs (0x005475a4, 0x005475f4, 0x005476dd)"),
     ("colony_remove", "s0"): (lambda v: v == 0, "the call at 0x00568b7e pushes 0"),
+    ("fread", "s2"): (lambda v: v == 0,
+        "0x00493300's calls (0x004933dc, 0x00493552, 0x0049367e) read a whole file, as many bytes as "
+        "_filelength gives, 0 for an empty one"),
+    ("_fread_lk", "s2"): (lambda v: v == 0, "fread's elements, which it passes on (0x0064b3fb)"),
     ("trade_net_connected", "s0"): (lambda v: v == 0,
         "the calls at 0x0045daae and 0x0055eaba pass a player's capital as the first, 0 where the capital's slot "
         "of the city list is empty, which nothing checks before the call"),
@@ -6015,7 +6019,9 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
       _nhandle; fh-in-table an open or a closed one only (for the functions
       that do not check);
     - stream: one in use, one not, a standard one (_iob's first three) or
-      one beyond _iob; stream-or-null also null; write-stream the stream
+      one beyond _iob; flush-stream one in use that fopen gave, as fflush's
+      one caller passes the stream it opened, having returned where the open
+      failed (0x00597070); write-stream the stream
       that the game's writers of a scenario's or a save's records write to
       (files.write_stream);
     - stream-index: the index in __piob of a stream there, in use or not
@@ -6056,10 +6062,14 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
         # reading, or one not in use, which their first read sets up.
         pool = w.read_streams + w.idle_streams or w.streams
         return rng.choice(pool) if pool else w.iob + rng.randrange(files.IOB_ENTRIES) * files.FILE_STRUCT
-    if base == "stream-or-null":
-        if edge == 4 or edge is None and rng.random() < 0.15:
-            return 0
-        base = "stream"
+    if base == "flush-stream":
+        # A stream in use that fopen gave: none of the standard ones, in _iob
+        # or past it.
+        e = edge if edge is not None else rng.randrange(2)
+        opened = [s for s in w.streams if s not in w.std_streams]
+        pools = [[s for s in opened if s in w.iob_streams], [s for s in opened if s not in w.iob_streams]]
+        pool = pools[e] or opened or w.streams
+        return rng.choice(pool) if pool else w.iob + rng.randrange(3, files.IOB_ENTRIES) * files.FILE_STRUCT
     if base == "stream-index":
         # The index in __piob of a stream there, in use or not: _getstream
         # (0x00651c75) locks each from 3 on to look for a free one, _flsall
@@ -6180,7 +6190,7 @@ SEQUENCE = {
     "_lseek": ("fh", "file-offset", "seek-origin"),
     "rewind": ("stream",),
     "fgets": ("io-buffer", "io-count", "stream"),
-    "fflush": ("stream-or-null",),
+    "fflush": ("flush-stream",),
     "_chmod": ("path", "pmode"),
     "_mkdir": ("path",),
     "rename": ("path", "path"),
@@ -6358,13 +6368,11 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
                         use = None
                     if use != "-":
                         last[key] = use
-            elif k.base == "stream-or-null" and names[f] == "fflush":
+            elif k.base == "flush-stream":
                 v = TAG_RESULT | rng.choice(opened) if opened and rng.random() < 0.85 else \
-                    0 if not live or rng.random() < 0.15 else rng.choice(live)
+                    rng.choice(live) if live else world_value(rng, lay, st, w, "stream", None)
                 if v & ~0xFF & M32 == TAG_RESULT:
                     last[v & 0xFF] = None
-                elif v == 0:
-                    last = {key: None for key in last} | {s: None for s in live}
                 else:
                     last[v] = None
             elif k.base == "fh":
