@@ -18,9 +18,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   0 now and then (timeGetTime's);
 - noise-x, noise-y: a tile of the noise-map's map: its first, last or
   middle row or column, else any;
-- noise-percent: the threshold's share, 0 to 100 mostly (the land's
-  steps pass 0x60, 0x52 and the like), else above 100 or with the high
-  bytes set, which the threshold leaves out;
+- noise-percent: the threshold's share, one of those its calls pass
+  (PERCENTS);
 - gen-map: a map for the generation's steps, small, wrapping either way,
   both or neither, each tile one of its own (map.h's tiles), whose vtable
   holds copies of the game's methods that the steps ask (is_water,
@@ -84,7 +83,10 @@ SIZE_EDGES = [16, 18, 60, 100, 160, 362]
 FREQUENCY_EDGES = [2, 3, 5]
 FLAG_EDGES = [0, 1, 2, 3, 9, 0x13, 0x19]
 SEED_EDGES = [0, 1, M32, 0x7FFFFFFF]
-PERCENT_EDGES = [0, 1, 0x1B, 0x52, 0x60, 100, 101, 255, 0xFFFFFF60]
+# The thresholds' shares its calls pass: constants, and the land's and the
+# sea's shares by the land setting (docs/re/map.md, the land's thresholds).
+PERCENTS = (18, 20, 21, 24, 25, 27, 28, 42, 47, 55, 57, 62, 63, 65, 66, 70, 72, 74, 77, 96, 100)
+PERCENT_EDGES = [18, 27, 47, 72, 96, 100]
 
 # A map (map.h): its vtable, world settings, tiles, size, seed, wrapping
 # and landmasses (the list's count by 0x230, else 0x228 - 0x224 + 1).
@@ -321,8 +323,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "noise-seed":
         return SEED_EDGES[edge] if edge is not None else 0 if rng.random() < 0.15 else rng.getrandbits(32)
     if base == "noise-percent":
-        return PERCENT_EDGES[edge] if edge is not None else \
-            rng.randrange(101) if rng.random() < 0.85 else rng.getrandbits(32)
+        return PERCENT_EDGES[edge] if edge is not None else rng.choice(PERCENTS)
     # noise-x, noise-y
     m = ctx.get("noise")
     if m is None:

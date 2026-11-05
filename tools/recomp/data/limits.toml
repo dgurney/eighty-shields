@@ -1917,3 +1917,13 @@ why = "the constants its five calls push: 9999 at 0x0042266e, 0 at the others"
 ["diplomacy_form_set_their_message:s0"]
 values = [3, 4, 9, 10, 11, 12, 13, 18, 43, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 60, 62, 63, 64, 65, 66, 67, 70, 73, 74, 76, 77]
 why = "the messages that 42 of its 46 calls push (the other four, 0x0050814b, 0x00508435, 0x0051669e and 0x005168e7, push theirs before their blocks)"
+
+["_lock:s0"]
+lo = 1
+hi = 47
+why = "the runtime's locks its calls take: constants from 1 to 27 at its direct calls, and a stream's, 0x1c plus its index of _iob's 20 streams (_lock_file and _unlock_file, 0x006511ad and 0x006511cc)"
+
+["_unlock:s0"]
+lo = 1
+hi = 47
+why = "the runtime's locks its calls take: constants from 1 to 27 at its direct calls, and a stream's, 0x1c plus its index of _iob's 20 streams (_lock_file and _unlock_file, 0x006511ad and 0x006511cc)"

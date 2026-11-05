@@ -2205,16 +2205,19 @@ globals = { __tlsindex = "span:0,1087" }
 level = "readable"
 
 # The lock-table lock (0x11) always has its critical section, as in the
-# game: _lock takes it to make the others.
+# game: _lock takes it to make the others. The locks its calls take are
+# constants 1 to 27, and a stream's, 0x1c and the stream's index of _iob's
+# 20 (_lock_file, 0x006511ad).
 [_lock]
 address = 0x0064f65f
-args = ["enum:0x30"]
+args = ["span:1,47"]
 globals = { _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 level = "readable"
 
+# The same locks as _lock's (_unlock_file's, 0x006511cc).
 [_unlock]
 address = 0x0064f6c0
-args = ["enum:0x30"]
+args = ["span:1,47"]
 globals = { _locktable = "table:0x30:pointer-or-null" }
 level = "readable"
 
@@ -9783,9 +9786,11 @@ address = 0x005e9300
 args = ["ecx=terrain", "terrain-stream"]
 level = "readable"
 
+# 14 or 0: the TERR reader's two calls push 14 (0x00596500, and 0x005964d2
+# before its jump for a file's 12), and the scenario's reset 0.
 [terrains_resize]
 address = 0x0059c420
-args = ["ecx=rules-scenario", "record-count"]
+args = ["ecx=rules-scenario", "only-of:0,14"]
 level = "readable"
 
 [terrain_construct]

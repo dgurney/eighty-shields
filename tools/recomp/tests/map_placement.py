@@ -33,7 +33,8 @@ its combined ones, whose edge cases combine:
   row or column, else any;
 - site-player: a player, mostly one of the first four, else -1 or any;
 - site-multiplier, site-seed, site-slot, site-coastal: the steps' arguments:
-  the seed's multiplier (1 from the generation), the start locations' seed
+  the seed's multiplier (1, as the generation's one call of each step
+  pushes), the start locations' seed
   offset (0 from the generation, a draw of 0xffff from a scenario's), the
   slot of the middle start (-1 or 1) and the count of coastal starts (the
   seafaring players', 0 to 31).
@@ -108,7 +109,7 @@ SITE_EDGES = [(16, 16, 1), (16, 16, 3), (18, 16, 0), (16, 18, 2), (20, 18, 1), (
 RINGS_EDGE = len(SITE_EDGES) - 1
 RINGS = {"hut": (-6, 0), "camp": (-12, 0), "territory": (4, -2)}
 
-KINDS = {"site-map": len(SITE_EDGES), "site-x": 3, "site-y": 3, "site-player": 3, "site-multiplier": 3,
+KINDS = {"site-map": len(SITE_EDGES), "site-x": 3, "site-y": 3, "site-player": 3, "site-multiplier": 1,
          "site-seed": 3, "site-slot": 4, "site-coastal": 4}
 FIRST = ("site-map",)
 GUESTS = {"site-map": tuple((g, None) for g in sorted(set(MAP_GUESTS.values()) | set(TILE_GUESTS.values())))}
@@ -272,7 +273,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return ([0, 1, M32][edge] if edge is not None else
                 rng.randrange(4) if rng.random() < 0.85 else rng.choice((M32, rng.getrandbits(32))))
     if base == "site-multiplier":
-        return [1, 0, 2][edge] if edge is not None else 1 if rng.random() < 0.7 else rng.getrandbits(32)
+        return 1
     if base == "site-seed":
         # 0 from the generation, random_int(0xffff) from a scenario's.
         return [0, 0xFFFE, 1][edge] if edge is not None else 0 if rng.random() < 0.5 else rng.randrange(0xFFFF)
