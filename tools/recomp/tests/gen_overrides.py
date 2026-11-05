@@ -296,7 +296,9 @@ order and register arguments as "<register>=<kind>":
   base (0x1c), whose vtable has those guests if it lists any, or now and
   then empty; an object's id is its slot, and in the city and unit lists
   and those of the map's buildings its owner a player (as large an object
-  as those fields need);
+  as those fields need); then free slots, as the list's reset leaves
+  them, to its first capacity, ID_CAPACITY; the tiles' units' slots
+  (tile_units) hold units' ids instead;
 - tile-io: the address of a tile's DataIO (world.TILE, at its `io`), the
   ecx of the tile's record functions: a world's tile (world.world_tile)
   whose vtable has callbacks where the record's upgrade calls (terrain_type,
@@ -722,7 +724,7 @@ ID_LIST_LASTS = [M32, 0, 7, 15]
 # slots of id-slots, whose objects are larger.
 # The slots of id-slots' lists: room for a unit list's last at 8, the
 # least of real games' (a game starts with its players' units).
-ID_LIST_ITEM, ID_SLOTS = 0x1C, 9
+ID_LIST_ITEM, ID_SLOTS, ID_CAPACITY = 0x1C, 9, 100
 # The owner of the objects of the lists whose objects have one: a city's
 # byte, a unit's dword and a map building's byte (city.h, unit.h, tile.h).
 ID_LIST_OWNERS = {"city_list": (0x28, 1), "unit_list": (0x34, 4)} | \
@@ -742,6 +744,32 @@ CHAR_EDGES = list(range(0x100)) + [M32, 0xFFFFFF80, 0xFFFFFFC1, 0xFFFFFFE9, 0xFF
 RANDOM_MULTIPLIER, RANDOM_INCREMENT = 0x41C64E6D, 0x3039
 RANDOM_STATE_EDGES = [1, M32] + [(n - RANDOM_INCREMENT) * pow(RANDOM_MULTIPLIER, -1, 1 << 32) & M32
                                  for n in (0x00000000, 0x80010000, 0x40010000, 0x7FFF0000, 0xFFFFFFFF)]
+def round24(p: int) -> int:
+    """p rounded to 24 significant bits, to nearest even, as the x87 rounds a
+    product with its precision control at 24 bits."""
+    n = p.bit_length() - 24
+    if n <= 0:
+        return p
+    q, r = divmod(p, 1 << n)
+    half = 1 << n - 1
+    return (q + (r > half or r == half and q & 1)) << n
+
+
+def rounding_state(rng: random.Random, limit: int, state: int) -> int:
+    """A generator's state whose next step's 15 bits b make b * limit / 32768
+    one that 24-bit precision rounds up past an integer (random_int's draw
+    then one more than in double precision), or `state` where the limit has
+    none."""
+    low = limit & 0xFFFF
+    bits = [b for b in range(1, 0x8000) if round24(b * low) >> 15 != (b * low) >> 15]
+    if not bits:
+        return state
+    # The state after the step is any with those 15 bits; the one before it
+    # by the step's inverse.
+    after = (rng.getrandbits(1) << 31) | (rng.choice(bits) << 16) | rng.getrandbits(16)
+    return (after - RANDOM_INCREMENT) * pow(RANDOM_MULTIPLIER, -1, 1 << 32) & M32
+
+
 # rand_int's limits: of its low word only, so 0x10000 is 0 (66 of its 259
 # callers pass a computed count or sum, which nothing bounds to a word; the
 # random ones above a word go to 0x3ffff, a few high words being enough);
@@ -4940,6 +4968,17 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         # The list's objects keep what every list's do (invariants.id_list):
         # an object's id is its slot, and a city's or a unit's owner is a
         # player; each object is at least as large as those fields.
+        if list_name == "tile_units":
+            # The tiles' units (unit.h's TileUnits): slots of values, a
+            # unit's id and the slot of the tile's next unit, or -1.
+            words = []
+            for i in range(ID_SLOTS):
+                used = rng.random() < 0.8
+                words += [rng.choice((M32, rng.randrange(ID_SLOTS))), rng.randrange(1165) if used else 0]
+            words += [M32, 0] * (ID_CAPACITY - ID_SLOTS)
+            a = lay.place(4 * len(words), 0)
+            st.write(a, b"".join(w.to_bytes(4, "little") for w in words))
+            return a
         owner = ID_LIST_OWNERS.get(list_name)
         size = max(k.n, ID_LIST_ITEM + 8, sum(owner) if owner else 0)
         block = lay.place(size * ID_SLOTS, 0)
@@ -4953,6 +4992,11 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
             data[ID_LIST_ITEM + 4:ID_LIST_ITEM + 8] = i.to_bytes(4, "little")
             if owner:
                 data[owner[0]:owner[0] + owner[1]] = rng.randrange(32).to_bytes(owner[1], "little")
+            if list_name == "city_list":
+                # A city's tile (city.h's x and y, words), which its lookups
+                # read: one of a map's, x + y even.
+                y = rng.randrange(50)
+                data[0x24:0x28] = (2 * rng.randrange(25) + (y & 1)).to_bytes(2, "little") + y.to_bytes(2, "little")
             st.write(block + size * i, data)
             # Each object a placement of its own in the block, for the range
             # check, which reads no field past it (ranges.check).
@@ -4961,6 +5005,9 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
             # (id_list.h), a slot in use has -1 there.
             item = 0 if rng.random() < 0.2 else block + size * i + ID_LIST_ITEM
             words += [M32 if item else rng.choice((M32, rng.randrange(ID_SLOTS))), item]
+        # The slots past them as the list's reset leaves them, to its
+        # capacity (id_list.cpp's start_capacity, 100).
+        words += [M32, 0] * (ID_CAPACITY - ID_SLOTS)
         a = lay.place(4 * len(words), 0)
         st.write(a, b"".join(w.to_bytes(4, "little") for w in words))
         return a
@@ -5516,6 +5563,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base != "section-scenario"):
             if k.base in sections.KINDS:
                 vals[j] = sections.value(rng, lay, st, world, k.text, picks[j], ctx)
+        # The governments' vtable where the tester relocates the image.
+        if places and "government_vtable" in places:
+            ctx["government-vtable"] = places["government_vtable"]
         for j, (_, k) in enumerate(args):
             if k.base in biq.KINDS:
                 vals[j] = biq.value(rng, lay, st, k.text, picks[j], world, {g: guests[g].entry for g, _ in k.guests},
@@ -5596,7 +5646,14 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = ini_file.value(rng, lay, st, picks[j])
             if k.base == "file-dialog":
                 vals[j] = file_dialog.value(rng, lay, st, picks[j])
+        limit = next((vals[j] for j, (_, k) in enumerate(args) if k.base == "limit"), None)
         for j, (_, k) in enumerate(args):
+            if k.base == "random-state" and limit is not None and not edge and rng.random() < 0.3:
+                # Now and then the state whose draw a precision of 24 bits
+                # rounds up to the next integer, where the product's 31 bits
+                # do not fit (a limit's low word above 0x200), as such a
+                # limit's draws do in a game.
+                vals[j] = rounding_state(rng, limit, vals[j])
             if k.base == "random-state":
                 # The generator, whose state is its one dword.
                 a = lay.place(4, 0)

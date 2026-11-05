@@ -2720,15 +2720,15 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
     if base == "triple-list":
         # Its nodes are allocated unchecked.
         ctx["allocations-hold"] = True
-        # A list of a few nodes (none among the edge cases), whose count is
-        # now and then not theirs.
+        # A list of a few nodes (none among the edge cases), counted, with a
+        # vtable as the list's constructor leaves one (the list's own
+        # slots are not called here).
         vtable = place(lay, st, guests["thiscall1"].entry.to_bytes(4, "little"))
         n = 0 if edge == 0 else rng.choice((0, 1, 1, 2, 3, 4))
         head, tail, nodes = deal_nodes(rng, lay, st, vtable,
                                        [tuple(rng.choice((0, 1, -1, rng.getrandbits(32))) for _ in range(3)) for _ in range(n)])
         ctx["triple-nodes"] = nodes
-        count = n if rng.random() < 0.9 else rng.choice((0, n + 1, -1))
-        return place(lay, st, struct.pack("<IiII", rng.getrandbits(32), count, head, tail))
+        return place(lay, st, struct.pack("<IiII", vtable, n, head, tail))
     if base == "triple-node":
         if "triple-nodes" not in ctx:
             raise RuntimeError("a triple-node argument needs a triple-list before it")

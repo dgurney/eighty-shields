@@ -2686,7 +2686,7 @@ level = "native"
 [city_at]
 address = 0x0056d2c0
 args = ["map-x", "map-y"]
-globals = { map = "map-world", "city_list+4" = "id-slots:0x30", "city_list+0x10" = "only-of:0xffffffff,0,7" }
+globals = { map = "map-world", "city_list+4" = "id-slots:0x30", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 # The map's vtable's lookups (slots 0x34 and 0x30), which check nothing,
@@ -3252,7 +3252,7 @@ level = "native"
 [tile_city_owner]
 address = 0x005d9e90
 args = ["ecx=tile:tile_word0@0xb4"]
-globals = { "city_list+4" = "id-slots:0x30", "city_list+0x10" = "only-of:0xffffffff,0,7" }
+globals = { "city_list+4" = "id-slots:0x30", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_base_city_owner]
@@ -3263,7 +3263,7 @@ level = "native"
 [tile_building_owner]
 address = 0x005d9ef0
 args = ["ecx=tile:tile_bool0@0x68,tile_bool1@0x18,tile_bool1@0x84,tile_bool1@0x4c,tile_word0@0xbc"]
-globals = { "airbase_list+4" = "id-slots:0x30", "airbase_list+0x10" = "only-of:0xffffffff,0,7", "radar_tower_list+4" = "id-slots:0x30", "radar_tower_list+0x10" = "only-of:0xffffffff,0,7", "outpost_list+4" = "id-slots:0x30", "outpost_list+0x10" = "only-of:0xffffffff,0,7", "colony_list+4" = "id-slots:0x30", "colony_list+0x10" = "only-of:0xffffffff,0,7" }
+globals = { "airbase_list+4" = "id-slots:0x30", "airbase_list+0x14" = "only-of:100", "airbase_list+0x10" = "only-of:0xffffffff,0,7", "radar_tower_list+4" = "id-slots:0x30", "radar_tower_list+0x14" = "only-of:100", "radar_tower_list+0x10" = "only-of:0xffffffff,0,7", "outpost_list+4" = "id-slots:0x30", "outpost_list+0x14" = "only-of:100", "outpost_list+0x10" = "only-of:0xffffffff,0,7", "colony_list+4" = "id-slots:0x30", "colony_list+0x14" = "only-of:100", "colony_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_base_building_owner]
@@ -3293,7 +3293,7 @@ level = "native"
 address = 0x005d9d90
 args = ["ecx=tile:tile_bool0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "span:0,13", "map-x:none", "map-y:none"]
 returns = "none"
-globals = { map = "map", tile_map = "object:thiscall2@0x3c", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "only-of:0xffffffff,0,7" }
+globals = { map = "map", tile_map = "object:thiscall2@0x3c", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 # The tile's own flag methods and set_resource, which tell the trade network
@@ -3305,21 +3305,21 @@ level = "native"
 address = 0x005da2a0
 args = ["ecx=tile:tile_overlays_any@0xa8", "enum:3", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x:none", "map-y:none"]
 returns = "none"
-globals = { map = "map-world", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "only-of:0xffffffff,0,7" }
+globals = { map = "map-world", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_clear_flags]
 address = 0x005da3e0
 args = ["ecx=tile:tile_overlays_any@0xa8", "enum:3", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x:none", "map-y:none"]
 returns = "none"
-globals = { map = "map-world", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "only-of:0xffffffff,0,7" }
+globals = { map = "map-world", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_set_resource]
 address = 0x005da1f0
 args = ["ecx=tile", "span:-1,25"]
 returns = "none"
-globals = { "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "only-of:0xffffffff,0,7" }
+globals = { "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_base_set_terrain_at]
@@ -3528,7 +3528,7 @@ level = "native"
 address = 0x0055b4b0
 args = ["ecx=world-player"]
 returns = "none"
-globals = { screen_player = "only-of:1", "game+0x68" = "one-of:0,0xffffffff,1,0x80000000", "unit_list+4" = "id-slots:0x40", "unit_list+0x10" = "only-of:0xffffffff,0,7" }
+globals = { screen_player = "only-of:1", "game+0x68" = "one-of:0,0xffffffff,1,0x80000000", "unit_list+4" = "id-slots:0x40", "unit_list+0x14" = "only-of:100", "unit_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 # The main screen's redraw of a tile and its widening of the part of the
@@ -4168,7 +4168,7 @@ recompiled = true
 [main_screen_right_click_tile]
 address = 0x004ea210
 args = ["ecx=main-screen", "map-x", "map-y", "span:125,700", "span:186,525"]
-globals = { map = "map-world", "city_list+4" = "id-slots:0x30", "city_list+0x10" = "only-of:0xffffffff,0,7", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd" }
+globals = { map = "map-world", "city_list+4" = "id-slots:0x30", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd" }
 returns = "none"
 level = "native"
 
@@ -11229,7 +11229,7 @@ level = "native"
 # slots are of those real games had (a game always has units).
 [save_size]
 address = 0x00591e20
-globals = { str_civ3 = "image", "unit_list+4" = "id-slots:0x20:record_size@0x10", "unit_list+0x10" = "only-of:8", "city_list+4" = "id-slots:0x20:record_size@0x10", "city_list+0x10" = "only-of:0xffffffff,0,7", "colony_list+4" = "id-slots:0x20:record_size@0x10", "colony_list+0x10" = "only-of:0xffffffff,0", "airbase_list+4" = "id-slots:0x20:record_size@0x10", "airbase_list+0x10" = "only-of:0xffffffff,0,2", "victory_location_list+4" = "id-slots:0x20:record_size@0x10", "victory_location_list+0x10" = "only-of:0xffffffff,0,7", "radar_tower_list+4" = "id-slots:0x20:record_size@0x10", "radar_tower_list+0x10" = "only-of:0xffffffff,0,6", "outpost_list+4" = "id-slots:0x20:record_size@0x10", "outpost_list+0x10" = "only-of:0xffffffff,0,2", "mp_object+0x216c" = "saves-vtable", "mp_object+0xc" = "only-of:0x18", "faxx+0xc" = "only-of:0x58", "tutorial+0xc" = "only-of:0x5c", "cnsl+0xc" = "only-of:0xe4", "palaces+0xc" = "only-of:0x94", "palaces+0xbc" = "only-of:0x94", "palaces+0x16c" = "only-of:0x94", "palaces+0x21c" = "only-of:0x94", "palaces+0x2cc" = "only-of:0x94", "palaces+0x37c" = "only-of:0x94", "palaces+0x42c" = "only-of:0x94", "palaces+0x4dc" = "only-of:0x94", "palaces+0x58c" = "only-of:0x94", "palaces+0x63c" = "only-of:0x94", "palaces+0x6ec" = "only-of:0x94", "palaces+0x79c" = "only-of:0x94", "palaces+0x84c" = "only-of:0x94", "palaces+0x8fc" = "only-of:0x94", "palaces+0x9ac" = "only-of:0x94", "palaces+0xa5c" = "only-of:0x94", "palaces+0xb0c" = "only-of:0x94", "palaces+0xbbc" = "only-of:0x94", "palaces+0xc6c" = "only-of:0x94", "palaces+0xd1c" = "only-of:0x94", "palaces+0xdcc" = "only-of:0x94", "palaces+0xe7c" = "only-of:0x94", "palaces+0xf2c" = "only-of:0x94", "palaces+0xfdc" = "only-of:0x94", "palaces+0x108c" = "only-of:0x94", "palaces+0x113c" = "only-of:0x94", "palaces+0x11ec" = "only-of:0x94", "palaces+0x129c" = "only-of:0x94", "palaces+0x134c" = "only-of:0x94", "palaces+0x13fc" = "only-of:0x94", "palaces+0x14ac" = "only-of:0x94", "palaces+0x155c" = "only-of:0x94" }
+globals = { str_civ3 = "image", "unit_list+4" = "id-slots:0x20:record_size@0x10", "unit_list+0x14" = "only-of:100", "unit_list+0x10" = "only-of:8", "city_list+4" = "id-slots:0x20:record_size@0x10", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7", "colony_list+4" = "id-slots:0x20:record_size@0x10", "colony_list+0x14" = "only-of:100", "colony_list+0x10" = "only-of:0xffffffff,0", "airbase_list+4" = "id-slots:0x20:record_size@0x10", "airbase_list+0x14" = "only-of:100", "airbase_list+0x10" = "only-of:0xffffffff,0,2", "victory_location_list+4" = "id-slots:0x20:record_size@0x10", "victory_location_list+0x14" = "only-of:100", "victory_location_list+0x10" = "only-of:0xffffffff,0,7", "radar_tower_list+4" = "id-slots:0x20:record_size@0x10", "radar_tower_list+0x14" = "only-of:100", "radar_tower_list+0x10" = "only-of:0xffffffff,0,6", "outpost_list+4" = "id-slots:0x20:record_size@0x10", "outpost_list+0x14" = "only-of:100", "outpost_list+0x10" = "only-of:0xffffffff,0,2", "mp_object+0x216c" = "saves-vtable", "mp_object+0xc" = "only-of:0x18", "faxx+0xc" = "only-of:0x58", "tutorial+0xc" = "only-of:0x5c", "cnsl+0xc" = "only-of:0xe4", "palaces+0xc" = "only-of:0x94", "palaces+0xbc" = "only-of:0x94", "palaces+0x16c" = "only-of:0x94", "palaces+0x21c" = "only-of:0x94", "palaces+0x2cc" = "only-of:0x94", "palaces+0x37c" = "only-of:0x94", "palaces+0x42c" = "only-of:0x94", "palaces+0x4dc" = "only-of:0x94", "palaces+0x58c" = "only-of:0x94", "palaces+0x63c" = "only-of:0x94", "palaces+0x6ec" = "only-of:0x94", "palaces+0x79c" = "only-of:0x94", "palaces+0x84c" = "only-of:0x94", "palaces+0x8fc" = "only-of:0x94", "palaces+0x9ac" = "only-of:0x94", "palaces+0xa5c" = "only-of:0x94", "palaces+0xb0c" = "only-of:0x94", "palaces+0xbbc" = "only-of:0x94", "palaces+0xc6c" = "only-of:0x94", "palaces+0xd1c" = "only-of:0x94", "palaces+0xdcc" = "only-of:0x94", "palaces+0xe7c" = "only-of:0x94", "palaces+0xf2c" = "only-of:0x94", "palaces+0xfdc" = "only-of:0x94", "palaces+0x108c" = "only-of:0x94", "palaces+0x113c" = "only-of:0x94", "palaces+0x11ec" = "only-of:0x94", "palaces+0x129c" = "only-of:0x94", "palaces+0x134c" = "only-of:0x94", "palaces+0x13fc" = "only-of:0x94", "palaces+0x14ac" = "only-of:0x94", "palaces+0x155c" = "only-of:0x94" }
 level = "native"
 
 [save_game]
@@ -13188,7 +13188,7 @@ level = "native"
 
 [game_reset]
 address = 0x0059fd80
-globals = { "unit_list+4" = "id-slots:0x20", "unit_list+0x14" = "only-of:8,1,7", "tile_units+4" = "id-slots:0x20", "tile_units+0x14" = "only-of:8,1,7", "city_list+4" = "id-slots:0x20", "city_list+0x14" = "only-of:8,1,7", "colony_list+4" = "id-slots:0x20", "colony_list+0x14" = "only-of:8,1,7", "airbase_list+4" = "id-slots:0x20", "airbase_list+0x14" = "only-of:8,1,7" }
+globals = { "unit_list+4" = "id-slots:0x20", "unit_list+0x14" = "only-of:100", "tile_units+4" = "id-slots:0x20", "tile_units+0x14" = "only-of:100", "city_list+4" = "id-slots:0x20", "city_list+0x14" = "only-of:100", "colony_list+4" = "id-slots:0x20", "colony_list+0x14" = "only-of:100", "airbase_list+4" = "id-slots:0x20", "airbase_list+0x14" = "only-of:100" }
 returns = "none"
 level = "native"
 
@@ -13560,8 +13560,8 @@ level = "native"
 # stubs.
 [list_box_add]
 address = 0x00618a10
-args = ["ecx=list-box", "string-or-null", "span:0,477", "one-of:0,1,0x100"]
-globals = { scroll_bar_width = "one-of:0,0x10,0x200", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+args = ["ecx=list-box", "string", "span:0,477", "only-of:0,1"]
+globals = { scroll_bar_width = "only-of:10,20", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
 heap = 0x3000
 level = "native"
 

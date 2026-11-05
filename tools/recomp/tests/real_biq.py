@@ -41,6 +41,8 @@ _files: dict[str, list[bytes]] = {}
 _counts: dict[str, list[int]] = {}
 # The first file's (conquests.biq's) records alone, by section.
 _first: dict[str, list[bytes]] = {}
+# Each file's (PRTO records, base types).
+_unit_counts: list[tuple[int, int]] = []
 _loaded: str | None = None
 
 
@@ -115,11 +117,23 @@ def load(game_dir: str):
         for tag, recs in parsed.items():
             _files.setdefault(tag, []).extend(recs)
             _counts.setdefault(tag, []).append(len(recs))
+        # The file's unit types and its base types among them, those whose
+        # base_type (0xa0 in memory, 0x9c in the record) is -1.
+        prto = parsed.get("PRTO", [])
+        if prto:
+            bases = sum(1 for r in prto if len(r) >= 0xA0 and struct.unpack_from("<i", r, 0x9C)[0] == -1)
+            _unit_counts.append((len(prto), bases))
 
 
 def file_records(tag: str) -> list[bytes]:
     """The real scenarios' records of the section, as the file has them."""
     return _files.get(tag, [])
+
+
+def unit_counts() -> list[tuple[int, int]]:
+    """Each real scenario file's count of PRTO records and of its base types
+    among them (bic.md, base_unit_type_count)."""
+    return list(_unit_counts)
 
 
 def counts(tag: str) -> list[int]:

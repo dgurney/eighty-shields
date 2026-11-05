@@ -1689,3 +1689,18 @@ why = "the unit types a telepad of this type carries (docs/re/units.md, the tele
 lo = 0
 hi = 2147483647
 why = "the buildings that act as a telepad for this type (docs/re/units.md, the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios have none, but the game's teleport reads them"
+
+["g:scenario_base_unit_type_count"]
+lo = 16
+hi = 124
+why = "the scenario's base unit types, its PRTO records whose base_type is -1 (docs/re/bic.md, base_unit_type_count): the install's files have 16 to 124 (real_biq.unit_counts)"
+
+["scenario|base_unit_type_count"]
+lo = 16
+hi = 124
+why = "the scenario's base unit types, its PRTO records whose base_type is -1 (docs/re/bic.md, base_unit_type_count): the install's files have 16 to 124 (real_biq.unit_counts)"
+
+["espionage_choose_level:s1"]
+lo = 0
+hi = 209715199
+why = "the target city's id, a slot of the city list (docs/re/espionage.md, espionage_choose_level's city): the list starts with 100 slots (id_list.cpp's start_capacity) and id_list_grow (0x004c22c0) doubles them each time it is full, allocating 8 bytes a slot, so in the game's 2 GB of address space it holds at most 100 * 2^21 = 209715200"

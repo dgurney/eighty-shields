@@ -1440,8 +1440,11 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return [M32, 0, 31, 2, PLAYERS - 1, 1, rng.choice(q["owners"])][e] & M32
     if base == "query-ability":
         e = edge if edge is not None else rng.choices(range(ABILITY_EDGES + 1), (1,) * ABILITY_EDGES + (8,))[0]
-        return [ARMY, RADAR, INVISIBLE, DETECTS, 32 + rng.randrange(3), M32, rng.getrandbits(32),
-                rng.randrange(32), rng.choice(TESTED)][e] & M32
+        # An ability's index, as the callers pass: 0 to 30, the constants
+        # of unit_has_ability's 311 calls, but for 0x005a66f0's 0xd and
+        # 0x0052c629's tile search's +0x18, which every write (0x0052bdd1,
+        # 0x0052ce6e, 0x0052cf7e) sets to 0.
+        return [ARMY, RADAR, INVISIBLE, DETECTS, 0, 30, 1, rng.randrange(31), rng.choice(TESTED)][e]
     if base == "query-terrain":
         e = edge if edge is not None else rng.choices(range(TERRAIN_EDGES + 1), (1,) * TERRAIN_EDGES + (6,))[0]
         # A tile's terrain, as the callers pass (none, -1, only where real

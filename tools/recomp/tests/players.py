@@ -79,30 +79,26 @@ def choices(rng: random.Random, edge: int | None) -> dict:
 # The sections whose records the counts count (but the base unit types'):
 # the install's scenario files' counts of them are the real ones.
 COUNT_TAGS = {"scenario_building_count": "BLDG", "scenario_good_count": "GOOD"}
-# The strategy copies among a file's PRTO records, which the unit types'
-# count has and the base count has not: real games' are 2 to 17 (20 and
-# 22, 124 and 141).
-STRATEGY_COPIES = (0, 2, 5, 17)
 
 
 def counts(rng: random.Random, mode: str) -> dict[str, int]:
     """The scenario's counts, as the install's scenario files have them: the
     least of each ("least"), the game's ("game"), any file's ("files"), or
     with many strategy copies ("bases"), so that the read's choice of the
-    two unit counts shows. The PRTO records of a file are its unit types,
-    their base types fewer by the strategies' copies."""
+    two unit counts shows: a file's unit types and its base types among
+    them."""
     if mode == "game":
         return dict(zip(COUNT_GLOBALS, GAME_COUNTS))
     files = {g: real_biq.counts(t) or [n] for (g, t), n in zip(COUNT_TAGS.items(), (83, 26))}
-    prto = real_biq.counts("PRTO") or [141]
     pick = min if mode == "least" else rng.choice
     out = {g: pick(n) for g, n in files.items()}
-    # A file's PRTO records are its unit types, the strategies' copies too;
-    # the base types are those less the copies.
-    units = pick(prto)
-    copies = STRATEGY_COPIES[-1] if mode == "bases" else 0 if mode == "least" else rng.choice(STRATEGY_COPIES)
+    # A file's unit types (its PRTO records) and its base types among them,
+    # those that are no strategy's copy (real_biq.unit_counts).
+    pairs = real_biq.unit_counts() or [(141, 124)]
+    units, bases = (min(pairs) if mode == "least" else
+                    max(pairs, key=lambda p: p[0] - p[1]) if mode == "bases" else rng.choice(pairs))
     # Ten spaceship parts, the rules' (RULE) in every file.
-    return out | {"scenario_base_unit_type_count": max(units - copies, 1), "scenario_unit_type_count": units,
+    return out | {"scenario_base_unit_type_count": bases, "scenario_unit_type_count": units,
                   "scenario_spaceship_part_count": 10}
 
 

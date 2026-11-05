@@ -120,15 +120,16 @@ def names(rng: random.Random, lay, st, n: int, size: int) -> int:
     return a
 
 
-def government(rng: random.Random, lay, st, edge: int | None) -> int:
-    """A government record as its reader leaves it."""
-    data = government_bytes(rng, lay, st, edge)
+def government(rng: random.Random, lay, st, edge: int | None, vtable: int = 0) -> int:
+    """A government record as its reader leaves it, with the vtable at
+    `vtable` (the image's, relocated)."""
+    data = government_bytes(rng, lay, st, edge, vtable)
     obj = lay.place(len(data), 0)
     st.write(obj, data)
     return obj
 
 
-def government_bytes(rng: random.Random, lay, st, edge: int | None) -> Sparse:
+def government_bytes(rng: random.Random, lay, st, edge: int | None, vtable: int = 0) -> Sparse:
     """The bytes of government()'s record that it sets, its relations
     placed: a real scenario's record (real_biq), with the vtable its
     constructor sets and the relations its reader allocates. Every call of
@@ -145,7 +146,7 @@ def government_bytes(rng: random.Random, lay, st, edge: int | None) -> Sparse:
         raise RuntimeError("the install's scenarios have no GOVT records")
     fields, relations = recs[edge % len(recs)] if edge is not None else rng.choice(recs)
     data[:g.size] = bytes(fields)
-    g.set(data, "vtable", GOVERNMENT_VTABLE)
+    g.set(data, "vtable", vtable or GOVERNMENT_VTABLE)
     n = len(relations) // world.GOVERNMENT_RELATION
     g.set(data, "relations", place_bytes(lay, st, relations) if n else 0)
     g.set(data, "relation_count", n)
@@ -480,7 +481,7 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
     # an allocation failed.
     if base == "biq-government":
         ctx["allocations-hold"] = True
-        return government(rng, lay, st, edge)
+        return government(rng, lay, st, edge, ctx.get("government-vtable", GOVERNMENT_VTABLE))
     if base == "biq-civilization":
         ctx["allocations-hold"] = True
         return civilization(rng, lay, st, edge)
