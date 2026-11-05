@@ -656,12 +656,13 @@ def embedded(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
 
 
 def record_scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
-    """The scenario of a "BIC " record: random bytes but its FOURCC, the
+    """The scenario of a "BIC " record: random bytes but its FOURCC (its
+    constructor's), the
     default rules' kinds and whether the last load worked, and its folder
     and file; the edge states with the default rules loaded last, with
     other rules, or with none of its own."""
     data = Sparse(RECORD_END)
-    data[8:12] = b"BIC " if rng.random() < 0.9 else rng.randbytes(4)
+    data[8:12] = b"BIC "
     kinds = [(1, 1, 1), (2, 1, 1), (0, 0, rng.getrandbits(1))][edge] if edge is not None else \
         (rng.choice((0, 1, 2)), rng.choice((0, 1, 2)), rng.getrandbits(1))
     data[0x1C:0x1F] = bytes(kinds)
@@ -670,6 +671,12 @@ def record_scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) ->
     data[FILE:FILE + 0x104] = (path + b"s.biq").ljust(0x104, b"\0")
     a = lay.place(len(data), 0)
     st.write(a, data)
+    value_ranges.reached(st, a + 8, "the scenario's FOURCC, \"BIC \" (docs/re/bic.md), whose 0x20434942 the record "
+                         "of real games took for an address")
+    for k, v in enumerate(kinds[:2]):
+        if v == 2:
+            value_ranges.reached(st, a + 0x1C + k, "civ3F.bix's default rules (scenario.h's rules_kind 2), which a "
+                                 "network game's set-up chooses (0x0054f5d0)", 1)
     ctx.setdefault("biqfile", {})["record-path"] = path
     return a
 

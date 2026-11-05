@@ -854,9 +854,9 @@ hi = 12
 why = "the loader fails a file of a major version outside 2..12 (bic.md, VER#)"
 
 ["scenario|version.minor"]
-lo = 0
-hi = 99
-why = "the readers compare major + minor * 0.01 with older editors' versions (2.08 to 12.08; bic.md, VER#)"
+lo = -2147483648
+hi = 2147483647
+why = "the file's 32 bits, which the VER# reader takes unchecked (it ends the load only for the major; docs/re/bic.md, VER#); the readers compare major + minor * 0.01 with older editors' versions (2.08 to 12.08)"
 
 # The interface's settings, which the golden master's sessions (single
 # player games at one resolution, the map not zoomed out, no debug mode)
@@ -1987,3 +1987,13 @@ why = "the GAME record's count of playable civilizations, the file's, which its 
 lo = 0
 hi = 268435455
 why = "the GAME record's count of playable civilizations, the file's, which its reader takes unbounded but for its allocation: set_playable_civ_count (0x005e3610) allocates an array of 4 bytes each for the civilizations and the alliances (docs/re/bic.md, GAME), so a negative count, or one past the game's 2 GB, ends the load"
+
+["g:scenario_biq_major"]
+lo = 2
+hi = 12
+why = "the scenario's VER# major (scenario|version.major, at 0x009c3508 + 0x8cc + 0xc): the loader ends the load with 7 for one outside 2..12 (docs/re/bic.md, VER#)"
+
+["g:scenario_biq_minor"]
+lo = -2147483648
+hi = 2147483647
+why = "the scenario's VER# minor (scenario|version.minor, at 0x009c3508 + 0x8cc + 0x10), the file's 32 bits, which the VER# reader takes unchecked (docs/re/bic.md, VER#)"
