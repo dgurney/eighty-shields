@@ -29,9 +29,9 @@ edge cases combine:
 - terrain-x, terrain-y: a place on the terrain-map: mostly a land tile's,
   else any tile's, or now and then one at its edges;
 - terrain-region: a region of the place's landmass: mostly 0 to 3, else
-  any word;
-- terrain-type: a terrain to spread: mostly one of the steps' (desert,
-  plains, grassland, tundra, jungle, marsh), else any of the 14;
+  any word but 0xffff;
+- terrain-type: a terrain to spread: one of the steps' (desert, plains,
+  grassland, tundra, jungle, marsh), as its callers pass;
 - terrain-visited: a byte per tile of the map, 0 mostly, 1 now and then.
 
 The kinds but the first need it first among the arguments (ecx)."""
@@ -210,13 +210,16 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base in ("terrain-x", "terrain-y"):
         return coordinate(rng, m, base, edge)
     if base == "terrain-region":
+        # The landmass's count of regions, a word that is never 0xffff where
+        # it is passed (docs/re/map.md, map::make_regions).
         if edge is not None:
-            return (0, 1, 3, 0xFFFF)[edge]
-        return rng.randrange(4) if rng.random() < 0.85 else rng.getrandbits(32)
+            return (0, 1, 3, 0xFFFE)[edge]
+        return rng.randrange(4) if rng.random() < 0.85 else rng.randrange(0xFFFF)
     if base == "terrain-type":
         if edge is not None:
             return (0, 1, 2, 3, 8, 9)[edge]
-        return rng.choice((0, 1, 2, 3, 8, 9)) if rng.random() < 0.85 else rng.randrange(14)
+        # Its only callers' (map::make_climate's steps).
+        return rng.choice((0, 1, 2, 3, 8, 9))
     # terrain-visited
     n = m["count"]
     if edge is not None:

@@ -315,6 +315,11 @@ lo = 0
 hi = 65522
 why = "(width / 2) * height of a map of at most 362 by 362 tiles, which the new game's setup clamps them to (docs/re/players.md, the new game's setup, step 2)"
 
+["scenario|map.unknown_228"]
+lo = -1
+hi = 32767
+why = "the highest landmass index in use, -1 after the landmasses' clear (docs/re/map.md, unknown_228): an index a tile holds in its int16 landmass (civ3/game/tile_methods.cpp, set_landmass)"
+
 ["scenario|map.wrap_flags"]
 mask = 0x7
 why = "the map's bits: wraps_x and wraps_y (bits 0 and 1, the world setup's wrapping), and bit 2, which the map's constructor sets with them, 5 (civ3/include/civ3/game/map.h, wrap_flags)"
@@ -1890,6 +1895,11 @@ why = "the scenario's BLDG records, whose count the BLDG reader takes from the f
 lo = 0
 hi = 12
 why = "a worker job's index, of the 13 TFRM records the loader always resizes the array to (docs/re/bic.md, a count the loader does not expect), which the jobs' callers walk"
+
+["map_grow_region:s2"]
+lo = 0
+hi = 65534
+why = "the region, its landmass's count of regions so far, a word that map::make_regions passes only where it is not 0xffff (docs/re/map.md, map::make_regions)"
 
 ["units[]|path_length"]
 lo = 0
