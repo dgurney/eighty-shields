@@ -87,11 +87,11 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
   Unicorn result, so every state runs anew: land it on its own. Don't end a turn while a
   run you need is still going.
 - A new or changed overrides test must make states the game makes (the tester's README,
-  "Reachable states"; #284): its groups pass a filtered run with `--coverage-floor
-  --ranges=report`, with no state that fails the fill check (part of every run) beyond what
-  `fill.EXCEPTIONS` lists, no function under the coverage floor that `coverage.EXCEPTIONS`
-  doesn't list with its reason, and no range finding of a kind (null, number or pointer
-  where real games had another).
+  "Reachable states"; #284): its groups pass a filtered run with `--coverage-floor`,
+  with no state that fails the fill check or the check against real games' values (both
+  part of every run) beyond what `fill.EXCEPTIONS`, `limits.toml` and `ranges.reached`
+  allow, and no function under the coverage floor that `coverage.EXCEPTIONS` doesn't list
+  with its reason.
 - Evidence, not samples. A limit, a coverage exception, a planted bug's replacement or
   a claim that a path is unreachable rests on what the game allows: its code, its
   readers' and the editor's bounds, its call sites. What the install's files or the

@@ -494,21 +494,19 @@ and what the pointers pointed into, of the last walk's objects
 was null, how often an integer held an address (a vtable's), and the least
 and greatest of its other values.
 
-With `--ranges=report` or `--ranges=fail` (or `DIFFTEST_RANGES`), each state
-of an overrides test is checked as it is made, after the invariants, on
-what it writes after the image's globals: its function's arguments and
-globals (null where the games never had them null, a pointer where they
-never passed one, another value outside theirs), the fields of the object
-a pointer argument points to where the games' pointers all pointed to one
-kind at one offset, the static objects' fields, and the objects those lead
-to: the units and cities of the lists by id, a city's citizens, the map's
-tiles and the arrays that pointer fields point to. What the record has
-nothing of (a function no session calls, a field no walk reached) is not
-checked; the report lists the functions. The report counts the states with
-a value outside the record by group, and each group's by input, apart for
-the random states and the edge states; `fail` fails their tests, `report`
-only lists them, and `off`, the default until the generators keep the
-record, checks nothing.
+Each state of an overrides test is checked as it is made, after the
+invariants, on what it writes after the image's globals: its function's
+arguments and globals (null where the games never had them null, a pointer
+where they never passed one, another value outside theirs), the fields of
+the object a pointer argument points to where the games' pointers all
+pointed to one kind at one offset, the static objects' fields, and the
+objects those lead to: the units and cities of the lists by id, a city's
+citizens, the map's tiles and the arrays that pointer fields point to.
+What the record has nothing of (a function no session calls, a field no
+walk reached) is not checked; the report lists the functions. The report
+counts the states with a value outside the record by group, and each
+group's by input, apart for the random states and the edge states, and
+fails their tests.
 
 When placing only some fields of a record array, give `place_strided` or
 `place_records` its base in `ranges.json` (`base="scenario.worker_jobs[]"`,

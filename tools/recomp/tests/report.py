@@ -538,12 +538,11 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
 
         ranges_summary, ranges_lines, ranges_counts = ranges.report_lines(tests, info["ranges"])
         summary += ranges_summary
-        if args.ranges == "fail":
-            ranges_failing = ranges_counts
-            for g, n in sorted(ranges_counts.items())[:20]:
-                summary.append(f"{n} states with values outside the real games': [overrides] {g}")
-            if len(ranges_counts) > 20:
-                summary.append(f"  ... {len(ranges_counts) - 20} more")
+        ranges_failing = ranges_counts
+        for g, n in sorted(ranges_counts.items())[:20]:
+            summary.append(f"{n} states with values outside the real games': [overrides] {g}")
+        if len(ranges_counts) > 20:
+            summary.append(f"  ... {len(ranges_counts) - 20} more")
     if fill_counts:
         for g, c in fill_groups[:20]:
             causes = ", ".join(f"{k} {n}" for k, n in sorted(fill_causes[g].items()) if k not in ("copy", "masked"))

@@ -67,10 +67,6 @@ def main(argv=None) -> int:
                          "changed and run the same tests again, until the input ends: for a change to "
                          "hand-written code, without making the tests again (a change to the tests or to "
                          "overrides.toml needs a new run)")
-    ap.add_argument("--ranges", choices=("off", "report", "fail"), default=os.environ.get("DIFFTEST_RANGES", "off"),
-                    help="check the overrides suite's states against the values of real games (ranges.py): off, "
-                         "report what is outside them, or fail the tests whose states have such values "
-                         "(default: DIFFTEST_RANGES, else off)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     # Reject expensive tracing before waiting for the lock or compiling.
@@ -84,8 +80,6 @@ def main(argv=None) -> int:
     # and a second run waits for it rather than sharing them.
     what = "recomp.tests" + (f" --filter {args.filter[:60]}" if args.filter else "") + f" in {ROOT}"
     lock = heavy.acquire(what)
-    # The spec processes, which make the states, read it.
-    os.environ["DIFFTEST_RANGES"] = args.ranges
     from ..metadata import metadata_for
     from ..pe import Image
 
@@ -198,17 +192,13 @@ def main(argv=None) -> int:
         exe = b.compile(code, funcs, names_header=names_header, names_source=names_source)
         t3 = time.time()
         print(f"lifted in {t2 - t1:.1f}s, compiled in {t3 - t2:.1f}s", file=sys.stderr)
-        if args.ranges != "off":
-            from . import ranges
+        from . import ranges
 
-            ranges.preload()
+        ranges.preload()
         found_dir = os.path.join(b.dir, "ranges")
         shutil.rmtree(found_dir, ignore_errors=True)
         out = b.run(exe, tests, args.states, args.seed, args.max_print)
-        if args.ranges != "off":
-            from . import ranges
-
-            info["ranges"] = ranges.read_findings(found_dir)
+        info["ranges"] = ranges.read_findings(found_dir)
         t4 = time.time()
         print(f"ran in {t4 - t3:.1f}s (Unicorn's results of {b.cached_states} of {b.run_states} states from "
               f"earlier runs, {b.rerun_states} of them run again; {b.foreign_states} not kept, as they reached "

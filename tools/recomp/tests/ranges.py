@@ -48,10 +48,9 @@ A value outside the record that the game reaches all the same is an edge
 case, which the generator that makes it marks with `reached`, with its
 reason (README.md, "Reachable states"); the check passes it.
 
-DIFFTEST_RANGES (the tester's --ranges) switches the check: `off` (the
-default until the generators keep the record), `report`, which lists what
-it finds in the report without failing, and `fail`, which fails the tests
-whose states have a value outside the record.
+The check is part of every run of the overrides suite: it fails the tests
+whose states have a value outside the record that neither a limit nor a
+`reached` mark allows.
 """
 
 from __future__ import annotations
@@ -86,7 +85,6 @@ from . import harness, real_biq
 M32 = 0xFFFFFFFF
 DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data"))
 TOML = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "civ3", "overrides.toml"))
-MODES = ("off", "report", "fail")
 # The stack dwords that the record has of each call (value_hash.cpp's
 # stack_args).
 STACK_ARGS = 12
@@ -251,13 +249,6 @@ def bits(label: str) -> int:
     """The bits the game defines of the flag word of `label` (a mask of
     data/limits.toml), which the generators set only of."""
     return limits()[label]["mask"]
-
-
-def mode() -> str:
-    m = os.environ.get("DIFFTEST_RANGES", "off")
-    if m not in MODES:
-        raise ValueError(f"DIFFTEST_RANGES={m!r}: not one of {', '.join(MODES)}")
-    return m
 
 
 def data_path() -> str:
@@ -1356,7 +1347,7 @@ def report_lines(tests, findings: tuple) -> tuple[list[str], list[str], dict[str
     counts, by_input = findings
     unrecorded = sorted({t.group for t in tests if t.suite == "overrides" and t.group.startswith("override ")
                          and rec is not None and t.group.removeprefix("override ") not in rec.functions})
-    summary = [f"overrides states with values outside the real games' (ranges.py, {mode()}): "
+    summary = [f"overrides states with values outside the real games' (ranges.py): "
                f"{sum(counts.values())} in {len(counts)} groups; functions no session calls: {len(unrecorded)}"
                + ("" if rec is not None else " (no record)")]
     lines = ["## overrides states with values outside the real games' (ranges.py): by group and input, "

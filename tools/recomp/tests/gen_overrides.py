@@ -5234,10 +5234,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     `heap_size` bytes. `then(rng, layout, state, index, world)` sets up the
     rest of the state (a call sequence's operations). `pushed` are the game
     entries that the code passes for others to call, with their copies, for
-    the array iterators' stubs (POINTED_TABLE). With DIFFTEST_RANGES on,
-    each state's values are checked against the real games' of the
-    hand-written function `name`, whose record names its args `inputs`
-    (ranges.check)."""
+    the array iterators' stubs (POINTED_TABLE). Each state's values are
+    checked against the real games' of the hand-written function `name`,
+    whose record names its args `inputs` (ranges.check)."""
     # Every combination of the numeric kinds' edge values, up to 128 of them
     # (any one kind's all), or with the x87 state's control word up to as
     # many as the edge states of a map.
@@ -5262,7 +5261,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     if any(k.base == "callback-or-null" for _, k in args):
         enumerated = max(enumerated, 2 * len(RESULT_EDGES))
 
-    check_ranges = bool(name) and value_ranges.mode() != "off"
+    check_ranges = bool(name)
     negative = {k.base for where, (_, k) in zip(inputs, args)
                 if where and any(v < 0 for v in value_ranges.recorded_outside(rec, name, where, ()))}
 
