@@ -5732,6 +5732,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 numeric(rng, Kind("elements", "elements"))
             if size:
                 num = min(num, ARRAY_MAX // size)
+            # qsort's nine calls sort one element at least: the players in
+            # the game, the screen player's among them (0x0053ec40's and
+            # 0x00545fc0's callers), the Civilopedia's 17 or more entries
+            # (0x004cb810's) and a list its caller sorts only from one
+            # (0x00541880).
+            if name == "qsort":
+                num = max(num, 1)
             if elements is not None:
                 vals[elements] = num
             # Random bytes, ordered by the first byte of each element
