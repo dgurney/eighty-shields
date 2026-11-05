@@ -29,6 +29,13 @@ the docs.
   constraint of the transition, not a goal. The golden master's verdict is the
   value hashes and the saves without their unset bytes; the memory hashes are a
   debugging aid (`docs/ARCHITECTURE.md`, "What a hand-written function keeps").
+- A read of a local or memory that nothing set, whose leftover value does decide
+  something (the captive's way home, `docs/re/units.md`; `map_make_regions`,
+  `docs/re/map.md`), isn't reproduced: what it holds depends on the original's stack
+  layout, not on the game. The rewrite takes the sensible reading (nothing found), and
+  the departure is documented in `docs/re` with the path that reaches it, and allowed
+  by a known difference narrowed to exactly those states and outputs. This is
+  decided: apply it to each new case without asking.
 - Generated code (`build/gen/`) is derived from the user's game files: never
   commit it. The same goes for anything copied from the game install, `re/`
   (Ghidra project, exports) and `re/thirdparty/` (C3X has no licence: read, don't copy).
@@ -85,6 +92,25 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
   `fill.EXCEPTIONS` lists, no function under the coverage floor that `coverage.EXCEPTIONS`
   doesn't list with its reason, and no range finding of a kind (null, number or pointer
   where real games had another).
+- Evidence, not samples. A limit, a coverage exception, a planted bug's replacement or
+  a claim that a path is unreachable rests on what the game allows: its code, its
+  readers' and the editor's bounds, its call sites. What the install's files or the
+  golden master's sessions happen to hold is a sample of that, not a bound. Not finding
+  a writer isn't evidence that a value is constant (writes through pointers count).
+  Where the evidence can't be found, leave the value as it was and record it as open.
+- No waiver is a blanket. Every `known.KNOWN`, `coverage.EXCEPTIONS`, `limits.toml`
+  and `ranges.reached` entry names its evidence and is as narrow as that evidence
+  allows: only the states where its condition holds, only the outputs it explains,
+  only the blocks its reason makes unreachable. A selfcheck planted bug that the states
+  stop catching is fixed by reaching its path again, not by swapping the bug, unless
+  the old path is shown unreachable.
+- Golden-master sessions start from states a game makes (a real game's save, set up
+  through the game's own actions), and each one must reach code no other session does.
+- A checkpoint is verified from a frozen copy of the commit (`git worktree add` or
+  `git archive` into a scratch directory), never from a worktree being edited: the
+  overrides suite and the full selfcheck.
+- When one item needs a decision that isn't covered here, record it on its issue and
+  keep working on the others; don't stop the whole task for it.
 - One heavy run at a time on the machine: every tester run (filtered too) and every
   script that plays the game's sessions (`golden.sh`, `golden-check.sh`, `stack-audit.sh`,
   `seed-check.sh` and those that run them) takes one lock (`tools/recomp/tests/heavy.py`,
