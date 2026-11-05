@@ -11133,13 +11133,13 @@ level = "native"
 
 [civ3_folder]
 address = 0x0054ca10
-args = ["buffer:0x20", "enum:0x20"]
+args = ["buffer:0x20", "only-of:260"]
 dead_args = true
 level = "native"
 
 [ptw_folder]
 address = 0x0054ca70
-args = ["buffer:0x20", "enum:0x20"]
+args = ["buffer:0x20", "only-of:260"]
 dead_args = true
 level = "native"
 
@@ -12890,7 +12890,7 @@ level = "native"
 
 [map_add_bonus_grassland]
 address = 0x005f2090
-args = ["ecx=terrain-map", "one-of:1,0,2,3,0xffffffff,0x10001"]
+args = ["ecx=terrain-map", "only-of:1"]
 returns = "none"
 level = "native"
 

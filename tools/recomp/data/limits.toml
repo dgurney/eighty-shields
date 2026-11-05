@@ -1777,3 +1777,35 @@ why = "the player that takes the airfield, the barbarians or one of up to 31 civ
 
 
 
+
+["kind:phase-good"]
+lo = 0
+hi = 2147483646
+why = "a GOOD record's index: the GOOD reader takes their count from the file unbounded"
+
+["kind:phase-city-id"]
+lo = 0
+hi = 209715199
+why = "a city's id, a slot of the city list: the list starts with 100 slots (id_list.cpp's start_capacity) and id_list_grow (0x004c22c0) doubles them each time it is full, allocating 8 bytes a slot, so in the game's 2 GB of address space it holds at most 100 * 2^21 = 209715200"
+
+["kind:phase-government"]
+lo = 0
+hi = 2147483646
+why = "a GOVT record's index: the GOVT reader takes their count from the file unbounded"
+
+["unit_ai_work:s0"]
+values = [0, 1, 2, 3]
+why = "the constants its six calls pass, 0 to 3"
+
+["popup_form_set_text:s3"]
+values = [0, 7592504]
+why = "the constants its calls pass: 0, or 0x73da38 (the 45 of its 64 calls whose argument is known)"
+
+["popup_form_set_text:s4"]
+values = [0, 64, 65, 68, 16384, 18874368]
+why = "the constants its calls pass: 0, 0x40, 0x41, 0x44, 0x4000 and 0x1200000 (the 35 of its 64 calls whose argument is known)"
+
+["map_change_tile_terrain:s0"]
+lo = 0
+hi = 2147483646
+why = "a terrain type, a TERR record's index: its four calls pass a terrain a job or a scenario gives (0x00461833, 0x004f4a9f, 0x0056681d, 0x005b48e9), and the TERR reader takes their count from the file (docs/re/bic.md, TERR: past the 14 for more than 14)"

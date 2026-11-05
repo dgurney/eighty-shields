@@ -417,7 +417,8 @@ def point(rng: random.Random, ctx: dict, axis: int, edge: int | None) -> int:
         top = (768 - int.from_bytes(bytes(data[CITIZENS_SIZE + 4:CITIZENS_SIZE + 8]), "little")) // 2
         x, y = ((0xE0, 0x210), (0xA0, 0x210), (0x120, 0x210), (0x120, 0x240),
                 (0xA0, 0x2D0), (1, 1))[edge - 4]
-        f["fixed-point"] = (left + x, top + y)
+        # On the screen, where the mouse is.
+        f["fixed-point"] = (min(max(left + x, 0), 1023), min(max(top + y, 0), 767))
     if "fixed-point" in f:
         return f["fixed-point"][axis] & M32
     e = edge if edge is not None else rng.choices(range(4), (3, 2, 2, 1))[0]
