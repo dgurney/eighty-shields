@@ -43,11 +43,14 @@
 //                                                         keeps <size> bytes)
 //   r <mask>                                              general registers that may differ, by kRegNames' bit
 //   m <base> <offset> <size>                              memory that may differ: [offset, offset + size) from 0 (base a),
-//                                                         from register k's value in the state (base r<k>), or from the dword
-//                                                         at <addr> after Unicorn's run (base p<addr>)
+//                                                         from register k's value in the state (base r<k>), from the dword
+//                                                         at <addr> after Unicorn's run (base p<addr>), from the dword at
+//                                                         register k's value plus <d> after it (base i<k>:<d>), or from any
+//                                                         object whose first dword is <vtable> on both sides (base o<vtable>)
 //   c <addr>... / <addr>...                               the allowance holds only in states whose Unicorn run ran every
 //                                                         address before the slash and none after it (any c line of the
-//                                                         variant; without one, every state)
+//                                                         variant; without one, every state); =<addr> is one that a block
+//                                                         started at, which a jump to it gives and a fall-through does not
 //   D <id> <from> <to> ...                                a variant of the test, reported as test <id>: the same states and
 //                                                         Unicorn's runs of them, against the lifted code with its calls of each
 //                                                         <from> going to the function at <to>; the A, P, Q, J, r, m and c
@@ -224,8 +227,9 @@ struct Calls {
 // Memory that may differ (m lines): [offset, offset + size) from a base
 // that the state or Unicorn's run gives.
 struct MemRange {
-	enum Base : uint32_t { absolute, reg, ptr } base = absolute;
-	uint32_t at = 0; // the register's index, or the pointer's address
+	enum Base : uint32_t { absolute, reg, ptr, reg_ptr, object } base = absolute;
+	uint32_t at = 0;    // the register's index, the pointer's address, or the objects' vtable
+	uint32_t at_off = 0; // reg_ptr: the pointer's offset from the register's value
 	uint32_t offset = 0, size = 0;
 };
 
@@ -233,7 +237,7 @@ struct MemRange {
 // the allowance to hold in it (c lines): a game's bug whose precondition the
 // original's own run shows.
 struct Ran {
-	std::vector<uint32_t> all, none;
+	std::vector<uint32_t> all, none, starts;
 };
 
 struct Allow {
@@ -1391,9 +1395,29 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 	auto range_bytes = [&](uint32_t w) {
 		uint32_t bytes = 0;
 		for (const MemRange& r : a.ranges) {
-			const uint32_t base = r.base == MemRange::reg   ? s.regs[r.at]
-			                      : r.base == MemRange::ptr ? rc::rd32(g_umem, r.at)
-			                                                : 0;
+			if (r.base == MemRange::object) {
+				// The byte's object starts `offset` (to `offset + size`) below
+				// it, on pages both sides have (the rest of the space is not
+				// mapped).
+				const auto readable = [](uint32_t a) {
+					const uint32_t p = a & ~(kPage - 1), q = (a + 3) & ~(kPage - 1);
+					const auto both = [](uint32_t page) {
+						return (g_lpages.has(page) || g_lregion.has(page)) && (g_upages.has(page) || g_uregion.has(page));
+					};
+					return both(p) && both(q);
+				};
+				for (uint32_t b = 0; b < 4; ++b)
+					for (uint32_t k = 0; k < r.size; ++k) {
+						const uint32_t base = w + b - r.offset - k;
+						if (readable(base) && rc::rd32(g_lmem, base) == r.at && rc::rd32(g_umem, base) == r.at)
+							bytes |= 0xFFu << 8 * b;
+					}
+				continue;
+			}
+			const uint32_t base = r.base == MemRange::reg       ? s.regs[r.at]
+			                      : r.base == MemRange::ptr     ? rc::rd32(g_umem, r.at)
+			                      : r.base == MemRange::reg_ptr ? rc::rd32(g_umem, s.regs[r.at] + r.at_off)
+			                                                    : 0;
 			for (uint32_t b = 0; b < 4; ++b)
 				if (w + b - (base + r.offset) < r.size) bytes |= 0xFFu << 8 * b;
 		}
@@ -2568,7 +2592,11 @@ void TestRun::run_state(const State& s, size_t k) {
 			const auto did = [&](uint32_t a) {
 				return std::any_of(ran.begin(), ran.end(), [&](const auto& b) { return a - b.first < b.second; });
 			};
-			return std::all_of(r.all.begin(), r.all.end(), did) && std::none_of(r.none.begin(), r.none.end(), did);
+			const auto started = [&](uint32_t a) {
+				return std::any_of(ran.begin(), ran.end(), [&](const auto& b) { return b.first == a; });
+			};
+			return std::all_of(r.all.begin(), r.all.end(), did) && std::all_of(r.starts.begin(), r.starts.end(), started) &&
+			       std::none_of(r.none.begin(), r.none.end(), did);
 		}) ? var.allow : strict;
 		std::string d;
 		bool bad = true;
@@ -2831,8 +2859,14 @@ int run(int argc, char** argv) {
 			MemRange r;
 			if (base[0] == 'r') r.base = MemRange::reg, r.at = static_cast<uint32_t>(hx(base.substr(1)));
 			else if (base[0] == 'p') r.base = MemRange::ptr, r.at = static_cast<uint32_t>(hx(base.substr(1)));
-			else if (base != "a") die(("m line with an unknown base: " + line).c_str());
-			if (r.base == MemRange::reg && r.at >= 8) die(("m line with no such register: " + line).c_str());
+			else if (base[0] == 'o') r.base = MemRange::object, r.at = static_cast<uint32_t>(hx(base.substr(1)));
+			else if (base[0] == 'i' && base.find(':') != std::string::npos) {
+				r.base = MemRange::reg_ptr;
+				r.at = static_cast<uint32_t>(hx(base.substr(1, base.find(':') - 1)));
+				r.at_off = static_cast<uint32_t>(hx(base.substr(base.find(':') + 1)));
+			} else if (base != "a") die(("m line with an unknown base: " + line).c_str());
+			if ((r.base == MemRange::reg || r.base == MemRange::reg_ptr) && r.at >= 8)
+				die(("m line with no such register: " + line).c_str());
 			r.offset = static_cast<uint32_t>(hx(off));
 			r.size = static_cast<uint32_t>(hx(size));
 			t.variants.back().allow.ranges.push_back(r);
@@ -2841,6 +2875,7 @@ int run(int argc, char** argv) {
 			bool after = false;
 			for (std::string w; ls >> w;) {
 				if (w == "/") after = true;
+				else if (w[0] == '=' && !after) r.starts.push_back(static_cast<uint32_t>(hx(w.substr(1))));
 				else (after ? r.none : r.all).push_back(static_cast<uint32_t>(hx(w)));
 			}
 			if (!after) die(("c line without a slash: " + line).c_str());
