@@ -4324,9 +4324,11 @@ heap = 0x3000
 returns = "none"
 level = "native"
 
+# Regroup, 0 or 1: 46 of its 52 calls push them; of the others, 0x004deb41
+# pushes 0 before an upgrade's call and 0x0046895b the 0 of no unit.
 [main_screen_select_unit]
 address = 0x004dba70
-args = ["ecx=main-screen-units", "main-screen-unit", "one-of:0,1,0x100"]
+args = ["ecx=main-screen-units", "main-screen-unit", "one-of:0,1"]
 globals = { multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
