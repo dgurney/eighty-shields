@@ -86,10 +86,10 @@ order and register arguments as "<register>=<kind>":
   roomy, empty, new, fixed with and without room, ones whose growth
   realloc cannot give, and one with less than nothing free; arena-or-null
   is 0 in some states;
-- arena-size: a size asked of the arena, around what it has free: the edge
-  cases are 0, 1, the free bytes and one less or more, a growth or more
-  beyond them, INT32_MIN, INT32_MAX and -1; it needs one arena, whose edge
-  cases it combines with;
+- arena-size: a size asked of the arena, around what it has free, never 0
+  or negative: the edge cases are 1, 2, the free bytes and one less or
+  more, a growth or more beyond them, 3, 100 and a long string's; it needs
+  one arena, whose edge cases it combines with;
 - dataio: the address of a DataIO object (civ3/include/civ3/engine/dataio.h),
   of random bytes but its FOURCC, size and block, mostly a block of a few
   hundred bytes, and among the edge cases the sizes of DATAIO_EDGES: 0 to 8
@@ -6759,14 +6759,17 @@ def arena_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple
 def arena_size(rng: random.Random, free: int, edge: int | None) -> int:
     """A size asked of an arena with `free` bytes free: the edge'th of the
     edge cases around it in an edge state, or mostly one around it."""
-    edges = [v & M32 for v in (0, 1, free - 1, free, free + 1, free + ARENA_GROWTH, free + ARENA_GROWTH + 1,
-                               free + 4 * ARENA_GROWTH, -(1 << 31), (1 << 31) - 1, -1)]
+    # Never 0 or negative: its calls ask for their classes' constant sizes
+    # (3 to 100, arena_new's 16 and 28) or a string's length and its NUL
+    # (0x00601810's callers, the strings' copies).
+    edges = [max(v, 1) for v in (1, 2, free - 1, free, free + 1, free + ARENA_GROWTH, free + ARENA_GROWTH + 1,
+                                 free + 4 * ARENA_GROWTH, 3, 100, 1 << 20)]
     if edge is not None:
         return edges[edge]
     r = rng.random()
     if r < 0.7:
-        return free + rng.randrange(-4, 3 * ARENA_GROWTH) & M32
-    return rng.randrange(0x40) if r < 0.85 else rng.getrandbits(32)
+        return max(free + rng.randrange(-4, 3 * ARENA_GROWTH), 1)
+    return rng.randrange(1, 0x40) if r < 0.85 else rng.randrange(1, 1 << 20)
 
 
 def dataio_object(rng: random.Random, lay: Layout, st, edge: int | None,

@@ -2062,3 +2062,8 @@ why = "a city's size, which nothing keeps in a range: the population's removal l
 lo = -1
 hi = 2147483647
 why = "a city's animation, an id of the map's animations list, which grows with the game's animations, or -1 for none; the founding, the capture and the world's turn set 0 (civ3/game/city_founding.cpp, city_capture.cpp, world_turn.cpp)"
+
+["arena_alloc:s0"]
+lo = 1
+hi = 2147483647
+why = "the size asked: its calls' constant sizes of their classes (3 to 100, arena_new's 16 and 28, 0x00601810) or a string's length and its NUL (the strings' copies into an arena), 1 for an empty string and as long as a text the game holds"
