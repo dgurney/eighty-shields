@@ -2791,16 +2791,21 @@ args = ["ecx=pointer:0xdc"]
 globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", tile_map = "object:thiscall2@0x3c" }
 level = "readable"
 
+# Ocean (13), as the tile's reset passes its own (0x005dc2e6) and its other
+# call pushes (docs/re/map.md, map::reset_terrain's one caller passes 13).
 [tile_base_reset]
 address = 0x005e98a0
-args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "enum:0x10"]
+args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "only-of:13"]
 returns = "none"
 globals = { tile_map = "object:thiscall2@0x3c" }
 level = "native"
 
+# Ocean (13): its calls through slot 0x12c push 13 (0x005ea213, 0x005f3d3e)
+# or pass map::reset_terrain's, whose one caller passes 13 (0x005eb4e7;
+# docs/re/map.md).
 [tile_reset]
 address = 0x005dc280
-args = ["ecx=tile:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "enum:0x10"]
+args = ["ecx=tile:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "only-of:13"]
 returns = "none"
 globals = { tile_map = "object:thiscall2@0x3c" }
 level = "native"
@@ -2904,9 +2909,11 @@ args = ["ecx=tile"]
 returns = "al"
 level = "native"
 
+# 0 (0x00596d39) or the base reset's 6 (0x005e98a5): the code's only calls
+# through a slot 0x2c with one argument.
 [tile_set_stage]
 address = 0x005ea6a0
-args = ["ecx=tile", "enum:8"]
+args = ["ecx=tile", "only-of:0,6"]
 returns = "none"
 level = "native"
 
@@ -3324,9 +3331,11 @@ returns = "none"
 globals = { "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
+# One of the 14 TERR records' terrains, as the generation, the rivers, the
+# worker jobs and the reset pass (bic.md, TERR's 14).
 [tile_base_set_terrain_at]
 address = 0x005e9940
-args = ["ecx=tile:tile_bool0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:0x10", "one-of:0xffffffff,0,5", "one-of:0xffffffff,0,7"]
+args = ["ecx=tile:tile_bool0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:14", "one-of:0xffffffff,0,5", "one-of:0xffffffff,0,7"]
 returns = "none"
 globals = { tile_map = "object:thiscall2@0x3c" }
 level = "native"
