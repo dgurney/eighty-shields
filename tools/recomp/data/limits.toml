@@ -2022,3 +2022,13 @@ why = "sums that start at 0 and only grow (civ3/game/player_start.cpp, score.cpp
 lo = -1
 hi = 31
 why = "the player whose connection counts: -1 for either city's owner, or a city's owner byte (0x004ade19, 0x004adea3), one of the game's 32 players"
+
+["kind:noise-seed"]
+lo = -2147483648
+hi = 2147483647
+why = "a noise map's seed: the map's seed plus a step's constant, its complement or plus 113 a retry (docs/re/map.md, the land's maps), where the map's seed is the world seed, conquests.ini's WorldSeed as it is, or timeGetTime() for 0 (docs/re/map.md, map::generate): any 32 bits"
+
+["_dosmaperr:s0"]
+lo = 0
+hi = 2000
+why = "a Win32 error the platform gives: the files' errors (platform/include/platform/file.h, windows_error: 0 to 6, 18, 80, 87, 112, 123, 131, 183) and the last errors the HLE sets (hle/src/, set_last_error: those and 8, 120, 122, 126, 127, 203, 1006 and 2000, ERROR_INVALID_PIXEL_FORMAT), which _getptd's SetLastError only puts back (0x0064dcee, civ3/crt/mt.cpp)"

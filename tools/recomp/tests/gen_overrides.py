@@ -825,7 +825,9 @@ PMODE_EDGES = [0x180, 0x80, 0x100, 0, M32]
 SEEK_EDGES = [0, 1, 2]
 DOS_ERRORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 33, 53, 65, 67, 80, 82, 83, 84, 86, 87, 89,
               108, 109, 112, 114, 128, 129, 130, 131, 132, 145, 158, 161, 164, 167, 183, 206, 215]
-DOS_ERROR_EDGES = DOS_ERRORS + [0, 14, 19, 36, 37, 187, 188, 202, 203, 0x7FFFFFFF, M32]
+# (Around the table's ranges, and the largest error the platform sets,
+# ERROR_INVALID_PIXEL_FORMAT: limits.toml's _dosmaperr.)
+DOS_ERROR_EDGES = DOS_ERRORS + [0, 14, 19, 36, 37, 187, 188, 202, 203, 1006, 2000]
 FILE_MODE_EDGES = [0x4000, 0x8000, 0, 0xC000, 0x18000, M32]
 ACCESS_MODE_EDGES = [0, 2, 4, 6, 1, 3, 8, 0x102, M32]
 # fread's and fwrite's element sizes among the edge states: their callers'
@@ -4872,7 +4874,7 @@ def file_numeric(rng: random.Random, base: str) -> int:
     if base == "seek-origin":
         return rng.randrange(3)
     if base == "dos-error":
-        return rng.choice(DOS_ERRORS) if r < 0.7 else rng.randrange(300) if r < 0.9 else rng.getrandbits(32)
+        return rng.choice(DOS_ERRORS) if r < 0.7 else rng.randrange(300) if r < 0.9 else rng.randrange(2001)
     if base == "file-mode":
         return rng.choice((0x4000, 0x8000)) if r < 0.9 else rng.getrandbits(32)
     if base == "access-mode":
