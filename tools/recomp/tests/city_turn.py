@@ -1455,8 +1455,12 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
         g = q["governments"] + GOV_SIZE * i
         w32(st, g + GOV_MAINTENANCE, rng.choice((0, 1, 1)))
         # The rate cap and the field before the free units as the install's
-        # scenarios have them (5 to 10, and -1 or 0).
-        w32(st, g + GOV_RATE_CAP, rng.choice((5, 6, 8, 10)))
+        # scenarios have them (5 to 10, and -1 or 0), and for the odd
+        # governments' 6 a cap of 3 or 4, which a scenario can hold (the
+        # GOVT reader reads it unclamped), where player_limit_rates raises
+        # the third rate (no draw of its own, so the draws after it stay).
+        cap = rng.choice((5, 6, 8, 10))
+        w32(st, g + GOV_RATE_CAP, 3 + (i >> 1 & 1) if cap == 6 and i & 1 else cap)
         w32(st, g + GOV_FREE_UNITS, rng.choice((M32, 0)))
         for j in range(3):
             w32(st, g + GOV_FREE_UNITS + 4 + 4 * j, rng.choice((0, 1, 2, 3)))

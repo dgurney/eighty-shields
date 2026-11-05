@@ -212,7 +212,9 @@ template <class Byte> Transfer write_with(rc::Cpu& c, Handle h, uint32_t count, 
 	const uint32_t n = std::min(cap > pos ? cap - pos : 0, count);
 	for (uint32_t k = 0; k < n; ++k) rc::wr8(c.mem, data + pos + k, byte(k));
 	wr(c, r + tf::H_POS, pos + n);
-	if (pos + n > rd(c, file + tf::F_SIZE)) wr(c, file + tf::F_SIZE, pos + n);
+	// The size grows to the end of what was written, never past the
+	// capacity (a write from past it writes nothing).
+	if (pos + n <= cap && pos + n > rd(c, file + tf::F_SIZE)) wr(c, file + tf::F_SIZE, pos + n);
 	return {n, n == count ? Error::none : fail(c, error_disk_full)};
 }
 

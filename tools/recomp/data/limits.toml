@@ -1704,3 +1704,8 @@ why = "the scenario's base unit types, its PRTO records whose base_type is -1 (d
 lo = 0
 hi = 209715199
 why = "the target city's id, a slot of the city list (docs/re/espionage.md, espionage_choose_level's city): the list starts with 100 slots (id_list.cpp's start_capacity) and id_list_grow (0x004c22c0) doubles them each time it is full, allocating 8 bytes a slot, so in the game's 2 GB of address space it holds at most 100 * 2^21 = 209715200"
+
+["scenario.governments[]|rate_cap"]
+lo = -2147483648
+hi = 2147483647
+why = "a government's rate cap, which the GOVT reader reads as the file has it, unclamped (civ3/game/biq/government.cpp, read; the constructor's 5 is the only other write): a scenario can hold a cap of 4 or less, where player_limit_rates raises the third rate; the install's files have 5 to 10"

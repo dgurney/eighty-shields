@@ -124,14 +124,6 @@ EXCEPTIONS: dict[str, Unreachable] = {
          "runtime's paths of the other sharings, permissions and flags run in no game; and a file CreateFileA "
          "opened is a disk file to the platform's GetFileType (hle/src/k32_file.cpp), so its unknown, "
          "character and pipe types never come back")),
-    # Reachable: kept only until the generator gives governments such caps (#291).
-    "player_limit_rates": Unreachable(
-        (0x0056043D, 0x00560447, 0x0056045A, 0x00560460, 0x00560464, 0x00560468, 0x0056046C, 0x00560474,
-         0x0056047B, 0x00560485, 0x00560496),
-        ("raising the third rate with the other two at the government's cap and the rates short of the whole "
-         "needs a cap of 4 or less, which the GOVT reader does not rule out (it reads rate_cap unclamped, "
-         "docs/re/bic.md, GOVT): these blocks run in a game whose rules have such a cap, and the entry stays only "
-         "until the tester's governments have one (#291)")),
     "unit_type_has_ability": Unreachable(
         (0x005E4F0E,),
         ("every caller asks for an ability below 31: the constants of its 150-odd calls and of "

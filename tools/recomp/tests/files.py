@@ -363,6 +363,9 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "27:", "mov edx, dword ptr [esp+28]", "mov dword ptr [edx], ecx", "push ecx", "push esi",
         f"mov edi, dword ptr [esi+{F_DATA}]", f"add edi, dword ptr [ebx+{H_POS}]", "mov esi, dword ptr [esp+28]",
         "rep movsb", "pop esi", "pop ecx", f"add dword ptr [ebx+{H_POS}], ecx", f"mov eax, dword ptr [ebx+{H_POS}]",
+        # The size grows to the end of what was written, never past the
+        # capacity (a write from past it writes nothing).
+        f"cmp eax, dword ptr [esi+{F_CAP}]", "ja 28f",
         f"cmp eax, dword ptr [esi+{F_SIZE}]", "jbe 28f", f"mov dword ptr [esi+{F_SIZE}], eax",
         "28:", "mov eax, 1", "cmp ecx, dword ptr [esp+24]", "je 30f", f"mov ecx, {ERROR_DISK_FULL}",
         f"mov dword ptr [{last:#x}], ecx", "xor eax, eax", "jmp 30f",
@@ -650,6 +653,7 @@ class World:
         self.nhandle = 0
         self.streams: list[int] = []  # in use
         self.read_streams: list[int] = []  # in use for reading (_IOREAD)
+        self.unbuffered: list[int] = []  # in use without a buffer yet, which _getbuf allocates
         self.idle_streams: list[int] = []
         self.iob_streams: list[int] = []  # _iob's
         self.std_streams: list[int] = []  # stdin, stdout and stderr
@@ -978,6 +982,8 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
                            (S_BUFSIZ, size), (S_TMPFNAME, tmpfname)):
                 f.pack_into("<I", at + off, v & M32)
             w.streams.append(a)
+            if not size:
+                w.unbuffered.append(a)
             if flag & IOREAD:
                 w.read_streams.append(a)
         else:

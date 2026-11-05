@@ -811,13 +811,18 @@ OFLAG_EDGES = [0, 1, 2, 3, 0x8000, 0x4000, 0x8001, 0x4002, 0x8108, 0x301, 0x8501
 OFLAG_BITS = [0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x1000, 0x4000, 0x8000]
 SHFLAG_EDGES = [0x40, 0x10, 0x20, 0x30, 0, 0x50, M32]
 PMODE_EDGES = [0x180, 0x80, 0x100, 0, M32]
-SEEK_EDGES = [0, 1, 2, 3, M32]
+# A seek's origin, as every caller passes one (fseek's 90 and _lseek's 6):
+# SEEK_SET, SEEK_CUR or SEEK_END.
+SEEK_EDGES = [0, 1, 2]
 DOS_ERRORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 33, 53, 65, 67, 80, 82, 83, 84, 86, 87, 89,
               108, 109, 112, 114, 128, 129, 130, 131, 132, 145, 158, 161, 164, 167, 183, 206, 215]
 DOS_ERROR_EDGES = DOS_ERRORS + [0, 14, 19, 36, 37, 187, 188, 202, 203, 0x7FFFFFFF, M32]
 FILE_MODE_EDGES = [0x4000, 0x8000, 0, 0xC000, 0x18000, M32]
 ACCESS_MODE_EDGES = [0, 2, 4, 6, 1, 3, 8, 0x102, M32]
-IO_SIZE_EDGES = [1, 0, 2, 4, 0x10, 0x400, 0x1000, 0x1001, M32]
+# fread's and fwrite's element sizes among the edge states: their callers'
+# constants 1, 4, 5, 16 and 256, and fputs' (0x0064838d), which it compares
+# with 1 first; never 0. Nine of them, the sequence's edge states as before.
+IO_SIZE_EDGES = [1, 4, 5, 16, 256]
 IO_ELEMENTS_EDGES = [1, 0, 2, 3, 0x10, 0x100, 0x1000, 0x2000, M32]
 IO_COUNT_EDGES = [0, 1, 2, 0x3FF, 0x400, 0x401, 0x800, 0xFFF, 0x1000, 0x1001, 0x1800, 0x2000]
 FILE_OFFSET_EDGES = [0, 1, M32, 0x10, 0xFFF, 0x1000, 0x1001, 0x1800, -0x1000 & M32, 0x7FFFFFFF, 0x80000000]
@@ -4856,7 +4861,7 @@ def file_numeric(rng: random.Random, base: str) -> int:
     if base == "pmode":
         return rng.choice((0x80, 0x100, 0x180)) if r < 0.9 else rng.getrandbits(32)
     if base == "seek-origin":
-        return rng.randrange(3) if r < 0.9 else rng.getrandbits(32)
+        return rng.randrange(3)
     if base == "dos-error":
         return rng.choice(DOS_ERRORS) if r < 0.7 else rng.randrange(300) if r < 0.9 else rng.getrandbits(32)
     if base == "file-mode":
@@ -5049,6 +5054,12 @@ REACHED_INPUTS = {
     "g:save_minor": "an older save's format, which the load reads (docs/re/saves.md)",
     "g:scenario_old_format": "a scenario of an older format (PTW's, the original's), which the BIC reader takes "
                              "(docs/re/bic.md)",
+    "g:popups_off": "the diplomacy form's open byte (the form at 0x00a35200, +0xea7), which its opening sets "
+                    "(0x0050722e, 0x0050b451) and its close clears (0x005056c4, 0x00505daa): a tech, an era or a "
+                    "government that a deal gives while the form is open",
+    "g:mp_diplomacy_busy": "player 11's byte of the per-player flags at 0x0074d092, which a click on the screen "
+                           "player's box toggles (0x00555e18, indexed by screen_player) in a game of 12 players "
+                           "or more",
     "g:conquests_scenario_list_made": "Conquests!' search's list, made at the search's first call: the Campaigns "
                                       "screen's draw searches again at each draw (docs/re/exe-os.md, \"The search\")",
 }
@@ -6203,6 +6214,14 @@ SEQ_HASH = Guest(3, ("mov eax, dword ptr [esp+12]", "mov ecx, dword ptr [esp+4]"
                  recorded=False)
 
 
+def allows(mode: bytes | None, use: str) -> bool:
+    """Whether a stream fopen opened with `mode` reads (`use` "r") or writes
+    ("w"): "+" both, else "r" reads and "w" and "a" write."""
+    if mode is None:
+        return False
+    return b"+" in mode or mode[:1] == (b"r" if use == "r" else mode[:1] if mode[:1] in b"wa" else b"?")
+
+
 def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: list[str]):
     """A random call sequence of the functions `names` (indices into the
     driver's targets) over the world `w`, written to SEQ_OPS."""
@@ -6219,6 +6238,13 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
     # bytes past what it held are read.
     last: dict[int, str] = {}
     ops = bytearray()
+    # The world's streams in use that the sequence has not closed (a closed
+    # one is free for an fopen to take), and that have their buffers: the
+    # fopens' buffers take the heap (SEQ_HEAP), as they do in a game, where
+    # the heap has room for as many as are open.
+    live = [s for s in w.streams if s not in w.unbuffered]
+    # The modes of the fopens that took one of SEQ_MODES, by operation.
+    modes: dict[int, bytes] = {}
     for i in range(n):
         f = names.index("fopen") if "fopen" in names and (i < 2 or not opened and rng.random() < 0.5) else \
             rng.choices(range(len(names)), weights)[0]
@@ -6231,32 +6257,55 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
             if names[f] == "fopen" and k.base in ("path", "fopen-mode") and rng.random() < 0.8:
                 # Mostly an fopen that works, so that the stream functions
                 # have streams to work on.
-                v = world_value(rng, lay, st, w, k.base, 0 if k.base == "path" else
-                                FOPEN_MODES.index(rng.choice(SEQ_MODES)))
+                mode = rng.choice(SEQ_MODES) if k.base == "fopen-mode" else None
+                if mode is not None:
+                    modes[i] = mode
+                v = world_value(rng, lay, st, w, k.base, 0 if k.base == "path" else FOPEN_MODES.index(mode))
             elif k.base == "stream":
-                v = TAG_RESULT | rng.choice(opened) if opened and rng.random() < 0.85 else \
-                    world_value(rng, lay, st, w, "stream", None)
+                # An fopen's stream that its mode lets the call read or write
+                # (the game reads only what it opened for reading and writes
+                # what it opened for writing), or one of the world's streams
+                # in use, which no fopen takes: an idle one an fopen can make
+                # its own, which the sequence then reaches as the fopen's
+                # (and the calls on it wait for the seek C asks for between
+                # a read and a write).
+                use = STREAM_IO.get(names[f])
+                fit = [o for o in opened if use not in ("r", "w") or allows(modes.get(o), use)]
+                v = TAG_RESULT | rng.choice(fit) if fit and rng.random() < 0.85 else \
+                    rng.choice(live) if live else world_value(rng, lay, st, w, "stream", None)
                 # A read of one of the world's streams, one that reads (its
                 # streams that last wrote ask for a seek first, as above).
                 if STREAM_IO.get(names[f]) == "r" and v & ~0xFF & M32 != TAG_RESULT and w.read_streams and \
                         v in w.streams and v not in w.read_streams:
-                    v = rng.choice(w.read_streams)
-                if v & ~0xFF & M32 == TAG_RESULT:
-                    use, was = STREAM_IO.get(names[f], "-"), last.get(v & 0xFF)
+                    v = rng.choice([s for s in w.read_streams if s in live] or w.read_streams)
+                # A write to one that does not read, as C asks for a seek
+                # between a read and a write, which the world's streams in
+                # the middle of a read have had none of.
+                if STREAM_IO.get(names[f]) == "w" and v & ~0xFF & M32 != TAG_RESULT and v in w.read_streams:
+                    writers = [s for s in live if s not in w.read_streams]
+                    v = rng.choice(writers) if writers else TAG_RESULT | rng.choice(opened) if opened else v
+                # The world's streams too, which last read where they are
+                # reading (read_streams) and else wrote.
+                key = v & 0xFF if v & ~0xFF & M32 == TAG_RESULT else v if v in w.streams else None
+                if key is not None:
+                    use = STREAM_IO.get(names[f], "-")
+                    was = last.get(key, None if key == v & 0xFF else "r" if v in w.read_streams else "w")
                     if use in ("r", "w") and was not in (None, use) and "rewind" in names:
                         # The seek C asks for between them, in its place
                         # (the stream is each such call's last argument).
                         f, vals = names.index("rewind"), []
                         use = None
                     if use != "-":
-                        last[v & 0xFF] = use
+                        last[key] = use
             elif k.base == "stream-or-null" and names[f] == "fflush":
                 v = TAG_RESULT | rng.choice(opened) if opened and rng.random() < 0.85 else \
-                    world_value(rng, lay, st, w, k.base, None)
+                    0 if not live or rng.random() < 0.15 else rng.choice(live)
                 if v & ~0xFF & M32 == TAG_RESULT:
                     last[v & 0xFF] = None
                 elif v == 0:
-                    last.clear()
+                    last = {key: None for key in last} | {s: None for s in live}
+                else:
+                    last[v] = None
             elif k.base == "fh":
                 v = TAG_FILE | rng.choice(opened) if opened and rng.random() < 0.7 else \
                     world_value(rng, lay, st, w, "fh", None)
@@ -6282,6 +6331,8 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
                 vals[count] = SEQ_IO // vals[size]
         if names[f] == "fopen":
             opened.append(i)
+        if names[f] == "fclose" and vals and vals[0] in live:
+            live.remove(vals[0])
         # A closed stream is no more used (its FILE may be the next fopen's).
         if names[f] == "fclose" and vals and vals[0] & ~0xFF == TAG_RESULT and vals[0] & 0xFF in opened:
             opened.remove(vals[0] & 0xFF)
