@@ -829,7 +829,10 @@ DOS_ERRORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 33, 53,
 # ERROR_INVALID_PIXEL_FORMAT: limits.toml's _dosmaperr.)
 DOS_ERROR_EDGES = DOS_ERRORS + [0, 14, 19, 36, 37, 187, 188, 202, 203, 1006, 2000]
 FILE_MODE_EDGES = [0x4000, 0x8000, 0, 0xC000, 0x18000, M32]
-ACCESS_MODE_EDGES = [0, 2, 4, 6, 1, 3, 8, 0x102, M32]
+# _access's modes, as its calls pass: 0 (existence) at 0x0054c9c2,
+# 0x005f7834 and 0x0062a2d7, else 4 (read), at the scenario resolver's
+# callers too (0x00598c18, 0x00598fef).
+ACCESS_MODE_EDGES = [0, 4]
 # fread's and fwrite's element sizes among the edge states: their callers'
 # constants 1, 4, 5, 16 and 256, and fputs' (0x0064838d), which it compares
 # with 1 first; never 0.
@@ -4878,7 +4881,7 @@ def file_numeric(rng: random.Random, base: str) -> int:
     if base == "file-mode":
         return rng.choice((0x4000, 0x8000)) if r < 0.9 else rng.getrandbits(32)
     if base == "access-mode":
-        return rng.choice((0, 2, 4, 6)) if r < 0.9 else rng.getrandbits(32)
+        return rng.choice(ACCESS_MODE_EDGES)
     if base == "io-size":
         return rng.choice(IO_SIZE_EDGES)
     if base == "io-elements":
