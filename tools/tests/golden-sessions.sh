@@ -828,3 +828,59 @@ interface+="$turn$turn;hash;quit"
 
 session menus 12 autosaves=6 script="$menus"
 session interface 13 save=saves/xerxes_espionage.SAV script="$interface"
+
+# Nuclear strikes (#281): Washington's population and units, an empty
+# sea tile, then a tile whose blast removes the neighbouring airfield and
+# its aircraft. The third selection is still visible after the sea
+# strike centres the map, so selecting it does not centre the map again.
+nuclear="$load;hash;click 511 380 right;wait idle;click 621 458;wait idle"
+nuclear+=";key b;wait idle;move 642 450;wait idle;click 642 450;wait idle"
+nuclear+=";click 603 226;key RETURN;wait idle;hash"
+nuclear+=";click 511 380 right;wait idle;click 621 458;wait idle"
+nuclear+=";key b;wait idle;move 256 380;wait idle;click 256 380;wait idle;hash"
+nuclear+=";click 767 380 right;wait idle;click 861 458;wait idle"
+nuclear+=";key b;wait idle;move 895 380;wait idle;click 895 380;wait idle;hash"
+nuclear+=";key shift+RETURN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit"
+session nuclear 5 save=saves/rome_nuclear_strikes.SAV script="$nuclear"
+
+# The same launch is intercepted by America's Strategic Missile Defense.
+sdi="$load;hash;click 511 380 right;wait idle;click 621 458;wait idle"
+sdi+=";key b;wait idle;move 642 450;wait idle;click 642 450;wait idle"
+sdi+=";click 603 226;key RETURN;wait idle;key RETURN;wait idle;hash"
+sdi+=";key shift+RETURN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit"
+session sdi 3 save=saves/rome_nuclear_sdi.SAV script="$sdi"
+
+# A cruise missile starts the war. Rome's fighters go on air superiority;
+# after the AI turn America's jets intercept Rome's bombing missions. America's
+# expanding borders take the airfield; Rome's aircraft rebase to Veii.
+airstrikes="$load;hash;click 511 380 right;wait idle;click 630 526;wait idle"
+airstrikes+=";key b;wait idle;move 642 450;wait idle;click 642 450;wait idle"
+airstrikes+=";click 603 246;key RETURN;wait idle;hash;key s;wait idle"
+airstrikes+=";click 511 380 right;wait idle;click 625 491;wait idle;key s;wait idle"
+airstrikes+=";click 511 380 right;wait idle;click 625 509;wait idle;key s;wait idle"
+airstrikes+=";key shift+RETURN;wait idle$(returns 2);hash"
+for row in 368 385 402 419; do
+	airstrikes+=";click 512 380 right;wait idle;click 630 $row;wait idle"
+	airstrikes+=";key b;wait idle;move 384 316;wait idle;click 384 316;wait idle"
+	[[ $row == 368 ]] && airstrikes+=";hash"
+done
+# Spain's offer interrupts the next AI turn; a timed map message then
+# yields with an arrow cursor before the treasury warning appears.
+airstrikes+=";hash;key shift+RETURN;wait idle;click 400 681;wait idle;wait 2000;wait idle"
+airstrikes+=";key RETURN;wait idle;hash;quit"
+session airstrikes 6 autosaves=2 save=saves/rome_air_missile_strikes.SAV script="$airstrikes"
+
+# America's nuclear missiles survive the strike on Washington and answer
+# with two ICBMs and a tactical nuke in the AI turn.
+nuclearai="$load;hash;click 511 380 right;wait idle;click 630 577;wait idle"
+nuclearai+=";key b;wait idle;move 642 450;wait idle;click 642 450;wait idle"
+nuclearai+=";click 603 246;key RETURN;wait idle;hash"
+nuclearai+=";key shift+RETURN;wait idle$(returns 2);hash;quit"
+session nuclearai 3 save=saves/rome_air_missile_strikes.SAV script="$nuclearai"
+
+# Rome's Strategic Missile Defense intercepts all three retaliations.
+aisdi="$load;key c;wait idle;hash;click 511 380 right;wait idle;click 630 577;wait idle"
+aisdi+=";key b;wait idle;move 642 450;wait idle;click 642 450;wait idle"
+aisdi+=";click 603 246;key RETURN;wait idle;hash;key shift+RETURN;wait idle"
+aisdi+="$(returns 3);wait 2000;wait idle$(returns 2);hash;quit"
+session aisdi 3 save=saves/rome_air_missile_sdi.SAV script="$aisdi"
