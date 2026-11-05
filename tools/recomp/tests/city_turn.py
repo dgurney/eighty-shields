@@ -363,7 +363,7 @@ MAP_FIX_TERRAIN = 0x80
 # of running out and tech, and the map's count of each.
 TILE_RESOURCE, TILE_UNIT, GOOD_CHANCE, GOOD_TECH, MAP_RESOURCE_COUNTS = 0x08, 0x0C, 0x44, 0x4C, 0x14C
 SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
-KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES = 6, 7, 2, 2, 2, 3
+KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES = 3, 7, 2, 2, 2, 3
 # A trade-list's edge cases: no list, and an empty one.
 TRADE_EDGES = 2
 # The other players' edge cases: the player itself and the barbarians.
@@ -2849,7 +2849,10 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
             raise RuntimeError("a spy-owner argument needs a phase-spy before it")
         return places["players"] + cq.PLAYER_SIZE * ctx["phase-id"]
     if base == "espionage-mission":
-        ctx["espionage-mission"] = (0, 8)[edge] if edge is not None else rng.randrange(9)
+        # One of the nine; the level's choice is asked only for the missions
+        # its callers pass (2, 3, 5, 7 and 8).
+        missions = (2, 3, 5, 7, 8) if ctx["function"] == "espionage_choose_level" else tuple(range(9))
+        ctx["espionage-mission"] = (missions[0], missions[-1])[edge] if edge is not None else rng.choice(missions)
         return ctx["espionage-mission"]
     if base == "espionage-choice":
         if "phase-id" not in ctx:
@@ -2865,9 +2868,10 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
             return trade_list(rng, lay, st, q, edge)
         n = {"phase-good": max(q["goods"], 1), "phase-city-id": len(q["cities"]),
              "phase-unit-id": max(q.get("units", 0), 1)}[base]
+        # One of the world's, as the callers pass: never none or one past.
         if edge is not None:
-            return (M32, n)[edge]
-        return rng.randrange(n) if rng.random() < 0.9 else rng.choice((M32, n))
+            return (0, n - 1)[edge]
+        return rng.randrange(n)
     if base == "phase-other":
         # Another civilization, or the player itself where a query checks
         # for it. The barbarians are never a diplomatic target.
@@ -3086,8 +3090,8 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
     if q is None:
         raise RuntimeError(f"a {base} argument needs a turn-city before it")
     if base == "turn-kind":
-        e = edge if edge is not None else rng.choices(range(KIND_EDGES + 1), (1,) * KIND_EDGES + (12,))[0]
-        return [0, 1, 2, 3, M32, 0x80000000, rng.randrange(3)][e]
+        # A yield's kind, 0 to 2, as the callers pass.
+        return edge if edge is not None else rng.randrange(KIND_EDGES)
     if base == "tile-x":
         m = ctx["world-map"]
         half = m["width"] >> 1
@@ -3104,7 +3108,11 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
         centre = q["x"] if base == "turn-x" else q["y"]
         if edge == 0 or edge is None and rng.random() < 0.3:
             return centre & M32
-        return (centre + rng.randrange(-3, 4)) & M32
+        # A tile of the map around it, as the callers pass (wrapped where
+        # the map wraps).
+        m = ctx.get("world-map")
+        v = centre + rng.randrange(-3, 4)
+        return v % (m["width"] if base == "turn-x" else m["height"]) if m else max(v, 0)
     if base == "turn-order-id":
         # An improvement or a unit type that the world has, of either kind
         # of order.

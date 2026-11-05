@@ -377,7 +377,7 @@ KINDS = {"move-unit": 4, "move-game": 4, "strike-unit": 4, "attack-unit": 4, "ai
          "attack-toward": 1, "move-x": 5, "move-y": 1, "move-in-x": 3, "move-in-y": 1, "move-direction": 3,
          "move-player": 4, "move-killer": 4, "move-state": len(STATES),
          "move-owner": 2, "move-map": 1, "move-hut-kind": 8, "move-done": 2, "move-finder": 2, "move-type": 3,
-         "move-job": 3, "move-tile": 2, "move-flags-kind": 3, "move-flags": 2, "move-terrain": 2,
+         "move-job": 3, "move-tile": 2, "move-flags-kind": 3, "move-flags": len(JOB_ADDS), "move-terrain": 2,
          "move-building-id": 4, "move-other": 2, "move-city": 2, "found-unit": 4, "found-owner": 2, "found-city": 2,
          "found-name": 5, "found-id": 7, "found-race": 2, "found-player": 2, "found-own-id": 2,
          "found-turns": 5, "capture-owner": 4, "capture-loser": 2, "capture-city": 3, "capture-unit": 3,
@@ -2419,9 +2419,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         ctx["move-flags-kind"] = [0, 1, 2][e]
         return ctx["move-flags-kind"]
     if base == "move-flags":
-        e = edge if edge is not None else rng.choices(range(2), (4, 1))[0]
-        ctx["move-flags"] = sum(b for b in JOB_BITS if rng.random() < 0.2) | \
-            (rng.choice((AIRFIELD, RADAR, OUTPOST)) if e else 0)
+        # A worker job's adds (TFRM's, JOB_ADDS), which its end passes
+        # (docs/re/units.md, set_flags_by(0, adds, x, y, unit)).
+        ctx["move-flags"] = JOB_ADDS[edge] if edge is not None else rng.choice(JOB_ADDS)
         return ctx["move-flags"]
     if base == "move-terrain":
         e = edge if edge is not None else rng.choices(range(2), (9, 1))[0]
@@ -2573,15 +2573,22 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         # A new airbase's, radar tower's or outpost's list grows unchecked,
         # as the game's code does, which only running out of memory fails.
         ctx["allocations-hold"] = True
+        # A new airbase is none's (-1): both of player_add_airbase's callers
+        # pass that.
+        if ctx.get("function") == "player_add_airbase":
+            return M32
         e = edge if edge is not None else rng.choices(range(4), (8, 3, 2, 1))[0]
         return [M32, rng.randrange(COLONIES), COLONIES, rng.randrange(COLONIES + 8)][e]
     if base == "move-other":
         e = edge if edge is not None else rng.choices(range(2), (6, 1))[0]
         return [rng.choice(q["stack"] + q["near"] or [q["unit"]]), q["unit"]][e]
     if base == "move-finder":
+        # The worker whose job ends, which the job's end passes to
+        # tile_set_flags_by; the unit that builds an airfield, a radar tower
+        # or an outpost, or none from the callers that set none of those.
+        if ctx.get("function") == "tile_set_flags_by":
+            return q["unit"]
         e = edge if edge is not None else rng.choices(range(2), (4, 1))[0]
-        # The unit that builds an airfield, a radar tower or an outpost: the
-        # game's callers that set none of those overlays pass none.
         if ctx.get("move-flags-kind", 0) == 0 and ctx.get("move-flags", 0) & (AIRFIELD | RADAR | OUTPOST):
             e = 0
         return [q["unit"], 0][e]

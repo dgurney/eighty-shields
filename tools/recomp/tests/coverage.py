@@ -44,6 +44,10 @@ EXCEPTIONS: dict[str, str] = {
     "unit_read": ("the load reads each UNIT record into a new unit (docs/re/units.md, the UNIT record), whose "
                   "escorters are the ten free slots its constructor gives: the loop that lets go of the units "
                   "they list (0x005cd0d1) runs in no game"),
+    "player_add_airbase": ("both of its callers (0x005b37b8, 0x005d254f) pass -1 for a new airbase: the paths for "
+                           "an airbase of a given id run in no game"),
+    "button_create": ("every caller makes the button in its window, its parent (the 8707 recorded calls all give "
+                      "one): the null parent's error 3 runs in no game (docs/re/interface.md, button_create)"),
     "player_limit_rates": ("its stop with every rate at the government's cap and the rates short of the whole "
                            "needs a cap of 3 or less, which no scenario file of the install has (their GOVT "
                            "records' rate_cap is 5 to 10, real games' 10)"),

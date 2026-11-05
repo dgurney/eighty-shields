@@ -65,8 +65,8 @@ Kinds (README.md, "overrides"):
   them, none or past the last; the box's selecting, layout, first row
   shown, rows shown (at least one), lines and callback (none, or a
   callback); list-box-base, its list's part, the attach's `this`;
-- list-box-parent: a list box's parent: none in an edge state, else random
-  bytes but its vtable (callbacks at the slots a selection tells), its
+- list-box-parent: a list box's parent, as its callers always give one:
+  random bytes but its vtable (callbacks at the slots a selection tells), its
   flags (with and without the bit that the attach reads) and what it holds
   at 0x94 (none, or an object whose vtable's slot 0x1c is a callback);
 - list-box-text: a text that a list box's rows may have: none, one of
@@ -205,7 +205,7 @@ KINDS = {"popup-texts": 3, "popup-choices": len(CHOICE_KINDS), "popup-object": 1
          "menu-text": len(MENU_TEXTS) + 1, "popup-show": len(SHOW_FLAGS), "ui-font": 1,
          "button-tooltip": 2, "game-popup": 4, "name-list": 5, "name-item": 2,
          "name-list-memory": 1, "text-field": 3, "control-list": 4,
-         "text-field-made": 2, "list-box": 4, "list-box-base": 4, "list-box-parent": 2, "list-box-text": 5,
+         "text-field-made": 2, "list-box": 4, "list-box-base": 4, "list-box-parent": 1, "list-box-text": 5,
          "window": 3, "window-control": 3, "main-screen": 3, "main-screen-units": 3, "main-screen-unit": 3,
          "main-screen-keys": 2, "main-screen-menu": 2, "main-gui": 3, "gui-button": 4,
          "gui-x": 5, "gui-y": 5, "gui-unit": 2, "gui-icons": 1, "key-code": 8, "key-char": 4, "tile-info": 1, "label-table": 1, "text-buffer": 1,
@@ -1296,7 +1296,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             return rng.choice(_window_controls)
         return control(rng, lay, st, guests) if e < 2 else 0
     if base == "list-box-parent":
-        return list_box_parent(rng, lay, st, guests) if (edge if edge is not None else rng.randrange(8)) else 0
+        # A list box always has its window, as the callers attach it.
+        return list_box_parent(rng, lay, st, guests)
     if base == "list-box-text":
         text = LIST_BOX_TEXTS[edge if edge is not None else rng.randrange(len(LIST_BOX_TEXTS))]
         if text is None:

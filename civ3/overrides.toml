@@ -3584,7 +3584,7 @@ level = "native"
 # containers, states and actions (a word in the top 4 bits).
 [count_units_at]
 address = 0x005a6060
-args = ["query-at-x", "query-at-y", "query-filter", "query-filter-arg", "query-filter-arg", "query-filter-arg"]
+args = ["query-at-x", "query-at-y", "query-filter", "query-filter-arg", "query-filter-arg", "only-of:0xffffffff"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -5586,7 +5586,7 @@ level = "native"
 
 [tile_set_flags_by]
 address = 0x005da240
-args = ["ecx=move-tile", "move-flags-kind", "move-flags", "move-x", "move-y", "move-finder"]
+args = ["ecx=move-tile", "only-of:0", "move-flags", "move-x", "move-y", "move-finder"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -13284,7 +13284,7 @@ level = "native"
 
 [button_create]
 address = 0x0060b050
-args = ["ecx=object:0x6d4:thiscall0@0x170,thiscall1@0x4", "string-or-null", "span:-2,551", "span:0,995", "span:0,762", "span:10,148", "span:6,95", "pointer-or-null", "only-of:0"]
+args = ["ecx=object:0x6d4:thiscall0@0x170,thiscall1@0x4", "string-or-null", "span:-2,551", "span:0,995", "span:0,762", "span:10,148", "span:6,95", "pointer", "only-of:0"]
 globals = { button_fonts = "ui-font" }
 level = "native"
 
@@ -14515,7 +14515,7 @@ recompiled = true
 [diplomacy_form_draw_tradeable_items]
 address = 0x00518aa0
 args = ["ecx=diplomacy-form", "only-of:1,2"]
-globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", chat_lines = "only-of:0,2", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", chat_lines = "only-of:20", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
 returns = "none"
 level = "native"
 

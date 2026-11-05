@@ -243,6 +243,9 @@ CIV_EDGES = 3
 # The count's filters, the last of them past those it has, and their
 # arguments' edge cases.
 FILTERS = 0x17
+# The filters the count's callers pass: 0 to 19 directly, 20 to 22 through
+# the count at a unit's tile (0x005a6030), all of its 23.
+CALLED_FILTERS = FILTERS
 FILTER_ARGS = (M32, 1, 0x1D, 0x20000004)
 # Which of its three arguments each filter takes as the player who sees the
 # unit (civ3/game/occupancy.cpp's counted): 0, 1 or 2 for a, b or d.
@@ -253,7 +256,7 @@ KINDS = {"query-unit": len(UNIT_WORLDS), "query-bombarder": len(UNIT_WORLDS), "q
          "query-ability": ABILITY_EDGES, "query-terrain": TERRAIN_EDGES, "query-x": PLACE_EDGES,
          "query-y": PLACE_EDGES, "query-game-setup": len(SETUP_COUNTS), "game-setup": len(SETUP_COUNTS),
          "query-civ": CIV_EDGES,
-         "query-at-x": 2, "query-at-y": 2, "query-filter": FILTERS + 1,
+         "query-at-x": 2, "query-at-y": 2, "query-filter": CALLED_FILTERS,
          "query-filter-arg": len(FILTER_ARGS), "query-passenger": 3, "query-direction": 3, "query-step-x": 3,
          "query-step-y": 3, "query-here-x": 2, "query-here-y": 2, "query-rival": 3, "query-strength": 4,
          "query-near": 3, "attack-direction": 2, "query-pass-x": 1, "query-pass-y": 1, "battle-unit": len(UNIT_WORLDS),
@@ -1293,11 +1296,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             return rng.choice(civ_ids)
         return rng.choice([v for v in range(9) if v not in civ_ids] or [8]) if e < 2 else rng.getrandbits(32)
     if base == "query-filter":
-        e = edge if edge is not None else rng.choices(range(FILTERS + 2), (1,) * (FILTERS + 1) + (FILTERS * 4,))[0]
-        if e < FILTERS + 1:
-            ctx["filter"] = [e, 0]
-            return e
-        v = rng.randrange(FILTERS) if rng.random() < 0.95 else rng.choice((M32, rng.getrandbits(32)))
+        # One the callers pass (CALLED_FILTERS).
+        v = edge if edge is not None else rng.randrange(CALLED_FILTERS)
         ctx["filter"] = [v, 0]
         return v
     if base == "query-filter-arg":
@@ -1313,9 +1313,12 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             return rng.choice((M32, M32, rng.randrange(PLAYERS), rng.randrange(PLAYERS), rng.randrange(32)))
         if edge is not None:
             return FILTER_ARGS[edge]
+        # -1 (any), a player, an ability, a small number (the recorded games'
+        # are -1 to 696 and 1158) or an action the commands' check knows, as the
+        # callers pass.
+        from .unit_commands import COMMANDS
         return rng.choice((M32, M32, rng.randrange(PLAYERS), rng.randrange(PLAYERS), rng.randrange(0x20),
-                           rng.choice(TESTED + FILTERED), rng.randrange(5) << 28 | 1 << rng.randrange(28),
-                           rng.getrandbits(32)))
+                           rng.choice(TESTED + FILTERED), rng.randrange(697), rng.choice(COMMANDS)))
     if base == "query-passenger":
         q = ctx.get("query")
         if q is None or "unit" not in q:
@@ -1453,8 +1456,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     # The queries of who holds a tile mostly look at the unit's own, where
     # its stack is: their edge states at it or at one of query-x's places.
     if at and (edge == 0 or edge is None and rng.random() < 0.6):
+        # (The unit's place, on the map.)
+        centre %= size
         ctx.setdefault("place", [0, 0])[0 if base == "query-x" else 1] = centre
-        return centre & M32
+        return centre
     if at:
         edge = None if edge is None else rng.randrange(PLACE_EDGES + 1)
     e = edge if edge is not None else rng.choices(range(PLACE_EDGES + 1), (1,) * PLACE_EDGES + (10,))[0]

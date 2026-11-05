@@ -1565,3 +1565,31 @@ why = "the GAME record's unknown_b0 (docs/re/bic.md), a flag the scenario's file
 lo = 1
 hi = 1088
 why = "neighbor_offset's index of the target around the bombarder, in rings: 1 to 8 its neighbours, on to its reach, a type's bombard range (up to 6 in the install's PRTO records) or an aircraft's operational range (up to 16): 1088 for the 33 by 33 tiles of 16 (the recorded games' reach 439)"
+
+["player_cancel_pact:s2"]
+lo = 0
+hi = 31
+why = "a treaty's or a player's deal item's sub-kind (docs/re/diplomacy.md, the deals' kinds): kind 0's treaties are 0 (peace) to 2 (a right of passage), kinds 1 and 2 name a player, 1 to 31; its callers pass kinds 0 to 2"
+
+["player_deal_holds:s2"]
+lo = 0
+hi = 31
+why = "a treaty's or a player's deal item's sub-kind (docs/re/diplomacy.md, the deals' kinds): kind 0's treaties are 0 (peace) to 2 (a right of passage), kinds 1 and 2 name a player, 1 to 31; its callers pass kinds 0 and 1"
+
+["g:mp_game_type"]
+lo = 0
+hi = 4
+why = "the network game's type: 0 for none, 3 or 4 that the network setups set (0x0048673a, 0x0048674e, 0x0054ff2d, 0x0054ff40), or the setup's own choice (0x00486724, 0x0054ffa0)"
+
+["g:city_form_open"]
+values = [0, 1]
+why = "the city screen's flag that it shows: a production chosen in the city screen is set while it does, and city_set_production then refreshes the screen (civ3/game/city_production.cpp)"
+
+["kind:query-filter"]
+lo = 0
+hi = 22
+why = "count_units_at's filter, one of its 23 (0 to 0x16): its callers pass 0 to 19 as constants, and the count at a unit's tile (0x005a6030) passes on its callers' 20, 21 and 22"
+
+["kind:query-filter-arg"]
+values = [1, 2, 4, 8, 16, 32, 64, 268435457, 268435458, 268435460, 268435464, 268435472, 268435488, 268435520, 268435584, 268435712, 268435968, 268468224, 269484032, 270532608, 536870913, 536870914, 536870916, 536870920, 536870928, 536870944, 536870976, 536871040, 536871168, 536871424, 536871936, 536872960, 536875008, 536879104, 536887296, 536903680, 536936448, 805306369, 805306370, 805306372, 805306376, 805306384, 1073741825, 1073741826, 1073741828, 1073741832, 1073741840, 1073741856, 1073741888, 1073741952, 1073742080, 1073742336, 1073742848, 1073743872, 1073745920, 1073750016, 1073758208, 1073774592, 1073807360]
+why = "an action a filter of count_units_at tests for (UnitType::Actions, a word in the top 4 bits and one bit below), as kind:command's; its other arguments, -1, players and small numbers, are the recorded games'"
