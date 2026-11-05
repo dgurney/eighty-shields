@@ -1927,3 +1927,33 @@ why = "the runtime's locks its calls take: constants from 1 to 27 at its direct 
 lo = 1
 hi = 47
 why = "the runtime's locks its calls take: constants from 1 to 27 at its direct calls, and a stream's, 0x1c plus its index of _iob's 20 streams (_lock_file and _unlock_file, 0x006511ad and 0x006511cc)"
+
+["trade_net_remove_city:s1"]
+lo = 0
+hi = 31
+why = "the owner of the city its one caller razes (city_raze, civ3/game/city_raze.cpp): the barbarians or one of up to 31 civilizations (civ3/game/new_game.cpp, players_max)"
+
+["kind:city-bit"]
+lo = 0
+hi = 2147483646
+why = "a BLDG record's index, a bit of a city's bitmaps of the scenario's buildings (docs/re/cities.md, The parts), whose count the BLDG reader takes from the file unbounded (scenario|building_count)"
+
+["map_in_bounds:s0"]
+lo = -32
+hi = 393
+why = "a tile's x plus the x offset of a tile around it that its callers add, off the map by up to 32: a map is at most 362 tiles across (docs/re/players.md, the new game's setup, step 2) and neighbor_offset's offsets reach 2 tiles a ring, 16 rings for the largest index the game passes (the bombard reach's 1088, kind:bombard-direction)"
+
+["map_in_bounds:s1"]
+lo = -32
+hi = 393
+why = "a tile's y plus the y offset of a tile around it that its callers add, off the map by up to 32: a map is at most 362 tiles high (docs/re/players.md, the new game's setup, step 2) and neighbor_offset's offsets reach 2 tiles a ring, 16 rings for the largest index the game passes (the bombard reach's 1088, kind:bombard-direction)"
+
+["map_wrap_x:s0"]
+lo = -32
+hi = 393
+why = "a tile's x plus the x offset of a tile around it that its callers add, off the map by up to 32: a map is at most 362 tiles across (docs/re/players.md, the new game's setup, step 2) and neighbor_offset's offsets reach 2 tiles a ring, 16 rings for the largest index the game passes (the bombard reach's 1088, kind:bombard-direction)"
+
+["map_wrap_y:s0"]
+lo = -32
+hi = 393
+why = "a tile's y plus the y offset of a tile around it that its callers add, off the map by up to 32: a map is at most 362 tiles high (docs/re/players.md, the new game's setup, step 2) and neighbor_offset's offsets reach 2 tiles a ring, 16 rings for the largest index the game passes (the bombard reach's 1088, kind:bombard-direction)"
