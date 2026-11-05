@@ -1909,3 +1909,11 @@ why = "the steps of a unit's go-to path: set_state and the go-to set 0 (docs/re/
 ["unit_type_has_action:s0"]
 values = [0x10000004, 0x10000020, 0x10008000, 0x30000010]
 why = "the actions its five calls push, constants: 0x10000004 (0x00431222, 0x0043157a), 0x10000020 (0x00431238), 0x30000010 (0x004321f4) and 0x10008000 (the call at 0x005c1ebc)"
+
+["context_menu_add_separator:s0"]
+values = [0, 9999]
+why = "the constants its five calls push: 9999 at 0x0042266e, 0 at the others"
+
+["diplomacy_form_set_their_message:s0"]
+values = [3, 4, 9, 10, 11, 12, 13, 18, 43, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 60, 62, 63, 64, 65, 66, 67, 70, 73, 74, 76, 77]
+why = "the messages that 42 of its 46 calls push (the other four, 0x0050814b, 0x00508435, 0x0051669e and 0x005168e7, push theirs before their blocks)"

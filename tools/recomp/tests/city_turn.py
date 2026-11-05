@@ -2703,7 +2703,9 @@ def kind_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: di
         return places["main_screen"]
     if base == "phase-id":
         screen = ctx["function"] in ("game_check_victory", "world_resource_upkeep", "game_people_turns")
-        if screen:
+        # The score's callers pass the players from 1 (0x00538480) or the
+        # screen's (0x00546cb0): never the barbarians.
+        if screen or ctx["function"] == "game_turn_score":
             ctx["civ-world"] = True
         phase_world(rng, lay, st, places, guests, ctx, edge)
         if screen:

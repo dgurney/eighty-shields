@@ -8316,21 +8316,24 @@ address = 0x005c5ae0
 recompiled = true
 
 
+# The reasons its seven calls push: 1, 3 and 12.
 [unit_ai_seek_city]
 address = 0x0044d610
-args = ["ecx=move-unit", "bool", "one-of:0,1,2,3,5"]
+args = ["ecx=move-unit", "bool", "one-of:1,3,12"]
 globals = { map = "map-world" }
 level = "native"
 
+# The reasons its six calls push: 1, 3 and 18.
 [unit_ai_seek_victory_location]
 address = 0x0044dd00
-args = ["ecx=move-unit", "bool", "one-of:0,1,2,3,5"]
+args = ["ecx=move-unit", "bool", "one-of:1,3,18"]
 globals = { map = "map-world" }
 level = "native"
 
+# The reasons its six calls push: 1, 2, 3 and 6.
 [unit_seek_colony]
 address = 0x0044d980
-args = ["ecx=found-unit", "bool", "one-of:0,1,2,3,5"]
+args = ["ecx=found-unit", "bool", "one-of:1,2,3,6"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -13399,9 +13402,10 @@ address = 0x00619e70
 args = ["ecx=context-menu", "span:0,694", "menu-text", "only-of:0", "only-of:0"]
 level = "native"
 
+# Its five calls push 0 or 9999.
 [context_menu_add_separator]
 address = 0x0061a160
-args = ["ecx=context-menu", "one-of:0xffffffff,7,0x1001"]
+args = ["ecx=context-menu", "one-of:0,9999"]
 level = "native"
 
 [context_menu_open]
@@ -13515,9 +13519,10 @@ recompiled = true
 # staged add, and its sort inlines strcmp and the swap of two nodes. The list (name-list) has
 # nodes and items as the scenario list's (scenario_list.py); the add, the
 # arena list's destructor and the arena's allocation are the game's.
+# Its four calls push 1.
 [name_list_construct]
 address = 0x0059cb60
-args = ["ecx=name-list-memory", "one-of:0,1"]
+args = ["ecx=name-list-memory", "one-of:1"]
 globals = { name_list_vbtable = "image", object_arena = "one-of:0,0x21000000" }
 level = "native"
 
@@ -13537,9 +13542,10 @@ address = 0x004016c0
 args = ["ecx=name-list"]
 level = "native"
 
+# Its seven calls push 0 or 1.
 [name_list_sort]
 address = 0x0061b990
-args = ["ecx=name-list", "one-of:0,1,2"]
+args = ["ecx=name-list", "one-of:0,1"]
 globals = { name_list_vbtable = "image" }
 returns = "none"
 level = "native"
@@ -13672,9 +13678,11 @@ recompiled = true
 # window"). The window (window) is a form as the game makes one, with its
 # style, state, rectangles, hooks and controls (callbacks at the slots it
 # calls), and the window system's globals on it now and then.
+# 49 of its 51 calls push 0 or 2; the recorded games' 1 and 3 come from the
+# other two (0x0049d182, 0x00505d92).
 [window_open]
 address = 0x00605010
-args = ["ecx=window", "one-of:0,1,2,3,4,7"]
+args = ["ecx=window", "one-of:0,1,2,3"]
 globals = { jgl = "object:thiscall1@0x30" }
 returns = "none"
 level = "native"
@@ -14292,9 +14300,11 @@ recompiled = true
 address = 0x005fe1f0
 recompiled = true
 
+# The messages its calls push, 42 of its 46 (those of 0x0050814b,
+# 0x00508435, 0x0051669e and 0x005168e7 are pushed before their blocks).
 [diplomacy_form_set_their_message]
 address = 0x005161c0
-args = ["ecx=diplomacy-form", "one-of:0,1,0x34,0x35,0x40", "only-of:0xffffffff,0,7", "only-of:0x1a8"]
+args = ["ecx=diplomacy-form", "one-of:3,4,9,10,11,12,13,18,43,45,46,47,48,49,50,51,52,53,54,55,56,57,58,60,62,63,64,65,66,67,70,73,74,76,77", "only-of:0xffffffff,0,7", "only-of:0x1a8"]
 globals = { text_wrap_state = "image" }
 returns = "eax"
 level = "native"
