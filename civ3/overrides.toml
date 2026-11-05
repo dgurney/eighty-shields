@@ -14371,9 +14371,10 @@ globals = { map = "map-world", screen_player = "trader-screen" }
 returns = "none"
 level = "native"
 
+# One of the six advisors (docs/re/interface.md, advisor_advice).
 [advisor_advice]
 address = 0x0042b310
-args = ["ecx=advisor-words", "only-of:0,1,2,3,3,3,4,5,6"]
+args = ["ecx=advisor-words", "only-of:0,1,2,3,3,3,4,5"]
 globals = { script_file = "image:strings", str_foreign_advice_rank = "image", prefs_value = "prefs-text" }
 returns = "none"
 level = "native"

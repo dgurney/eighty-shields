@@ -2012,3 +2012,8 @@ why = "the player whose city or building the site is for, -1 for none, as real g
 lo = 0
 hi = 10
 why = "a deal item's kind, which its four calls read from the item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): 0 a treaty to 10 a unit (kind:deal-kind)"
+
+["players[]|victory_points[]"]
+lo = 0
+hi = 2147483647
+why = "sums that start at 0 and only grow (civ3/game/player_start.cpp, score.cpp, player_techs.cpp, city_capture.cpp): by the GAME record's points for a tech, a city, a victory location or a unit (docs/re/bic.md, GAME, victory_point_limit to capture_special_unit_vp), a file's values, and the flag units owed; the victory point limit ends a game only where that victory is on"
