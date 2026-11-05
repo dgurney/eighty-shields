@@ -121,7 +121,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     st.write(own + ABILITIES + 3, bytes([top]))
     # The city's size, which a bombard of its population needs above 1.
     st.write(city + 0x138, struct.pack("<i", rng.choice((1, 0, 3, 5, 8)) if rng.random() < 0.9 else
-                                       rng.randrange(30)))
+                                       rng.randrange(-2, 30)))
     cq = ctx["city-query"]
     ctx["bombard"] = {"city": city, "x": cq["x"], "y": cq["y"]}
     # The target of its automatic bombardment.

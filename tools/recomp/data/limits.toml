@@ -2052,3 +2052,8 @@ why = "an id that nothing bounds before the lookup, which checks it against the 
 lo = -2147483648
 hi = 2147483647
 why = "a player's civilization, which the alliance's calls read from players[].race (0x00a52eb8 + 0x20e4 a player, at its 84 calls) with nothing bounding it before the call: the save's player record holds it, and its reader takes it unchecked (civ3/game/player.cpp)"
+
+["cities[]|population.size"]
+lo = -2147483648
+hi = 2147483647
+why = "a city's size, which nothing keeps in a range: the population's removal lowers it by one a citizen without a floor (civ3/game/city_raze.cpp, less_one), the growth raises it up to INT32_MAX (city_production.cpp, city_founding.cpp), and the save's city record holds it as written"
