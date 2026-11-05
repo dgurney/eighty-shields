@@ -2002,3 +2002,8 @@ why = "the scenario's VER# minor (scenario|version.minor, at 0x009c3508 + 0x8cc 
 lo = -2147483648
 hi = 2147483647
 why = "the new game's seed, conquests.ini's WorldSeed (docs/re/exe-os.md, the preferences; civ3/game/prefs.cpp), a number the file holds that prefs_read_int takes as it is"
+
+["kind:site-player"]
+lo = -1
+hi = 31
+why = "the player whose city or building the site is for, -1 for none, as real games pass: one of the game's 32 players (kind:player-id)"
