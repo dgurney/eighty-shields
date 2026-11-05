@@ -228,13 +228,13 @@ why = "the setup's rules, which a new game copies (civ3/game/new_game.cpp, g.fla
 
 ["game|difficulty"]
 lo = 0
-hi = 7
-why = "the setup's difficulty, a DIFF record's index (civ3/game/new_game.cpp, g.difficulty() = ng.difficulty(); invariants.game checks it is one of the scenario's DIFF records): real games' scenarios have 8 (the record's scenario|difficulty_count)"
+hi = 2147483646
+why = "the setup's difficulty, a DIFF record's index (civ3/game/new_game.cpp, g.difficulty() = ng.difficulty(); invariants.game checks it is one of the scenario's DIFF records): one of the scenario's DIFF records, whose count the section reader takes from the file (docs/re/bic.md, DIFF, 0x005952c0; only EXPR, ERAS, ESPN, WSIZ and TFRM are checked), so from 0 to any count less one"
 
 ["players[]|difficulty"]
 lo = 0
-hi = 7
-why = "a player's difficulty, a DIFF record's index (civ3/include/civ3/game/player.h): real games' scenarios have 8 DIFF records (the record's scenario|difficulty_count)"
+hi = 2147483646
+why = "a player's difficulty, a DIFF record's index (civ3/include/civ3/game/player.h): one of the scenario's DIFF records, whose count the section reader takes from the file (docs/re/bic.md, DIFF, 0x005952c0; only EXPR, ERAS, ESPN, WSIZ and TFRM are checked), so from 0 to any count less one"
 
 ["players[]|luxury_rate"]
 lo = 0
@@ -297,8 +297,8 @@ why = "a city's rally point, a tile of the map or -1 for none (civ3/include/civ3
 # A unit's fields.
 
 ["units[]|status"]
-mask = 0x1ff
-why = "a unit's status flags (docs/re/units.md, Fields, status): bit 2 the attack this turn, bit 3 the air recon's, bits 7 and 8 the sentry's, with bits 1 and 4 to 6, which real games' units have"
+mask = 0x3ff
+why = "a unit's status flags (docs/re/units.md, Fields, status): bit 2 the attack this turn, bit 3 the air recon's, bits 7 and 8 the sentry's; the code ORs bits 0 to 9 into words at 0x48, of units and of objects not told apart from them, and sets none above"
 
 ["units[]|job"]
 lo = -1
@@ -324,75 +324,75 @@ why = "the highest landmass index in use, -1 after the landmasses' clear (docs/r
 mask = 0x7
 why = "the map's bits: wraps_x and wraps_y (bits 0 and 1, the world setup's wrapping), and bit 2, which the map's constructor sets with them, 5 (civ3/include/civ3/game/map.h, wrap_flags)"
 
-# GAME, the scenario's setup: what the install's scenarios' GAME records
-# hold (real_biq.game_setup, the tester's states of them), where the
-# sessions, all of the stock rules, kept one value.
+# GAME, the scenario's setup: the fields its reader takes from the file
+# unchecked, where the sessions, all of the stock rules, kept one value (the
+# tester's states take the install's records, real_biq.game_setup).
 
 ["scenario|game_setup.victory_point_limit"]
-lo = 5500
-hi = 60000
-why = "the install's scenarios' GAME records hold 5500..60000 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's victory_point_limit, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.one_city_culture_win_limit"]
-lo = 2000
-hi = 20000
-why = "the install's scenarios' GAME records hold 2000..20000 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's one_city_culture_win_limit, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.all_cities_culture_win_limit"]
-lo = 7000
-hi = 100000
-why = "the install's scenarios' GAME records hold 7000..100000 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's all_cities_culture_win_limit, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.domination_terrain_percent"]
-lo = 20
-hi = 66
-why = "the install's scenarios' GAME records hold 20..66 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's domination_terrain_percent, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.domination_population_percent"]
-lo = 25
-hi = 66
-why = "the install's scenarios' GAME records hold 25..66 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's domination_population_percent, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.capture_special_unit_vp"]
-lo = 0
-hi = 10000
-why = "the install's scenarios' GAME records hold 0..10000 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's capture_special_unit_vp, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.gold_for_capture"]
-lo = 0
-hi = 500
-why = "the install's scenarios' GAME records hold 0..500 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's gold_for_capture, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.plague_variation"]
-lo = 0
-hi = 50
-why = "the install's scenarios' GAME records hold 0..50 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's plague_variation, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.plague_strength"]
-lo = 0
-hi = 100
-why = "the install's scenarios' GAME records hold 0..100 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's plague_strength, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 
 ["scenario|game_setup.mp_base_time"]
-lo = 16
-hi = 24
-why = "the install's scenarios' GAME records hold 16..24 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's mp_base_time, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.mp_city_time"]
-lo = 2
-hi = 5
-why = "the install's scenarios' GAME records hold 2..5 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's mp_city_time, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.mp_unit_time"]
-lo = 0
-hi = 1
-why = "the install's scenarios' GAME records hold 0..1 (Conquests' scenarios, real_biq.game_setup)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's mp_unit_time, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.respawn_flag_units"]
-lo = 0
-hi = 1
-why = "the GAME section's flag that capture-the-flag units respawn, a bool, 1 from the reset (civ3/include/civ3/game/biq/game_rules.h)"
+lo = -2147483648
+hi = 2147483647
+why = "the GAME section's flag that capture-the-flag units respawn, 1 from the reset (civ3/include/civ3/game/biq/game_rules.h), an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME)"
 
 ["scenario|game_setup.capture_any_flag"]
 lo = 0
@@ -639,22 +639,22 @@ why = "the CITY record's reset clamps its size to 1..255 (civ3/game/biq/map_obje
 # RACE.
 
 ["scenario.terrains[]|disease_strength"]
-lo = 0
-hi = 50
-why = "the TERR record's disease strength: 50 where its file lacks it (terrain_read's default), and 0 in some of the install's scenarios' records (real_biq.terrain)"
+lo = -2147483648
+hi = 2147483647
+why = "the TERR record's disease strength: 50 where its file lacks it (terrain_read's default), else the file's int32, which the reader takes unchecked (civ3/game/biq/terrain.cpp)"
 
 ["scenario.civilizations[]|governor_settings"]
-mask = 0x7F
-why = "the RACE record's governor bits: the install's scenarios' records set 0x75 of them, the sessions' 17..21 (real_biq.civilization)"
+mask = 0xFFFFFFFF
+why = "the RACE record's governor bits, 0x11 from the reset, else the file's dword, which the reader takes unchecked (civ3/game/biq/civilization.cpp)"
 
 ["scenario.civilizations[]|build_never"]
-mask = 0x7FFF
-why = "the RACE record's building-kind bits, as build_often's 15: the install's scenarios' set 0x4020 of them (real_biq.civilization)"
+mask = 0xFFFFFFFF
+why = "the RACE record's building-kind bits, 0 from the reset, else the file's dword, which the reader takes unchecked (civ3/game/biq/civilization.cpp)"
 
 ["scenario.civilizations[]|default_colour"]
-lo = 0
-hi = 31
-why = "a colour of the 32 the civilizations' colours index (unique_colour's 0..31); the install's scenarios' records hold 0..30 (real_biq.civilization)"
+lo = -2147483648
+hi = 2147483647
+why = "the RACE record's colour, 0 from the reset, else the file's int32, which the reader takes unchecked (civ3/game/biq/civilization.cpp)"
 
 ["scenario.civilizations[]|aggression"]
 lo = -2
@@ -664,9 +664,9 @@ why = "the RACE reset and copy clamp it to -2..2 (civ3/game/biq/civilization.cpp
 # RULE, the rules: the reset's clamps (civ3/game/biq/game_rules.cpp, biq_rules_reset).
 
 ["scenario|rules.future_tech_cost"]
-lo = 0
-hi = 600
-why = "the RULE record's future tech cost: the install's scenarios' records hold 200, 400 and 600 (real_biq.rules)"
+lo = -2147483648
+hi = 2147483647
+why = "the RULE record's future tech cost, 0 from the reset, else the file's int32, which the reader takes unchecked (civ3/game/biq/game_rules.cpp; the reset clamps others)"
 
 ["scenario|rules.air_intercept_chance"]
 lo = 0
@@ -1041,8 +1041,9 @@ hi = 9
 why = "the orders in the city's queue, of its 9 (civ3/include/civ3/game/city.h, queue_count), which a person fills from the city screen"
 
 ["g:scenario_border_factor"]
-values = [1, 10]
-why = "RULE's border factor (game_rules.h, border_factor), as real games' scenario objects hold it: the walks' scenario|rules.border_factor, 1 and 10 (10 in every scenario file of the install)"
+lo = -2147483648
+hi = 2147483647
+why = "RULE's border factor (game_rules.h, border_factor), 1 from the reset, else the file's int32, which the RULE reader takes unchecked (civ3/game/biq/game_rules.cpp)"
 
 ["game|player_bits"]
 mask = 0xffffffff
@@ -1084,34 +1085,34 @@ hi = 31
 why = "the game's last player's index (map_scenario.py's GAME_LAST_PLAYER, which the new game's start sets): the players are up to 31 civilizations after the barbarians (civ3/game/new_game.cpp, players_max)"
 
 ["scenario.colonies[]|x"]
-lo = 0
-hi = 361
-why = "a scenario record's tile, any of its map's (the install's scenarios' records span 2 to 135 of maps up to 362 tiles across, docs/re/players.md, the new game's setup, step 2)"
+lo = -2147483648
+hi = 2147483647
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
 
 ["scenario.colonies[]|y"]
-lo = 0
-hi = 361
-why = "a scenario record's tile, any of its map's (the install's scenarios' records span 2 to 135 of maps up to 362 tiles across, docs/re/players.md, the new game's setup, step 2)"
+lo = -2147483648
+hi = 2147483647
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
 
 ["scenario.units[]|x"]
-lo = 0
-hi = 361
-why = "a scenario record's tile, any of its map's (the install's scenarios' records span 2 to 135 of maps up to 362 tiles across, docs/re/players.md, the new game's setup, step 2)"
+lo = -2147483648
+hi = 2147483647
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
 
 ["scenario.units[]|y"]
-lo = 0
-hi = 361
-why = "a scenario record's tile, any of its map's (the install's scenarios' records span 2 to 135 of maps up to 362 tiles across, docs/re/players.md, the new game's setup, step 2)"
+lo = -2147483648
+hi = 2147483647
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
 
 ["scenario.start_locations[]|x"]
-lo = 0
-hi = 361
-why = "a scenario record's tile, any of its map's (the install's scenarios' records span 2 to 135 of maps up to 362 tiles across, docs/re/players.md, the new game's setup, step 2)"
+lo = -2147483648
+hi = 2147483647
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
 
 ["scenario.start_locations[]|y"]
-lo = 0
-hi = 361
-why = "a scenario record's tile, any of its map's (the install's scenarios' records span 2 to 135 of maps up to 362 tiles across, docs/re/players.md, the new game's setup, step 2)"
+lo = -2147483648
+hi = 2147483647
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
 
 ["game.per_tech_1[]|"]
 mask = 0xffffffff
@@ -1224,13 +1225,13 @@ why = "the end of the game's flag that it runs (docs/re/players.md, the end, ste
 
 ["kind:hof-difficulty"]
 lo = 0
-hi = 7
-why = "a DIFF record's index: the install's scenarios have 8 (scenario|difficulty_count), and a campaign is played at any of them"
+hi = 2147483646
+why = "a DIFF record's index, at any of which a campaign is played: one of the scenario's DIFF records, whose count the section reader takes from the file (docs/re/bic.md, DIFF, 0x005952c0; only EXPR, ERAS, ESPN, WSIZ and TFRM are checked), so from 0 to any count less one"
 
 ["g:_cflush"]
 lo = 0
-hi = 2387
-why = "the C runtime's count of the streams' buffers made, which only the three increments at 0x00651c59, 0x00651deb (_getbuf) and 0x006546e1 change, from its static's 0, up to the recorded games' 2387; nothing reads it to decide anything"
+hi = 2147483647
+why = "the C runtime's count of the streams' buffers made, which only the three increments at 0x00651c59, 0x00651deb (_getbuf) and 0x006546e1 change, from its static's 0, with no bound but the game's running time; nothing reads it to decide anything"
 
 ["g:achievements_on"]
 values = [0, 1]
@@ -1246,8 +1247,8 @@ why = "game.h's is_pbem: a play-by-email game (docs/re/multiplayer.md)"
 
 ["g:zoom_city"]
 lo = -1
-hi = 279
-why = "the city that Enter zooms to (docs/re/interface.md, the keys): a city's id, which the zoom key sets (0x004e24d7), as the cities' ids are in real games (cities[]|id, -1..279), or -1, which the turn's resets write (0x004eb1e1, 0x004eb491)"
+hi = 2147483646
+why = "the city that Enter zooms to (docs/re/interface.md, the keys): a city's id, which the zoom key sets (0x004e24d7), a slot of the city list, which grows as cities are founded (id_list_grow), or -1, which the turn's resets write (0x004eb1e1, 0x004eb491)"
 
 ["map_place_start_locations:s0"]
 values = [0, 1]
@@ -1296,7 +1297,7 @@ why = "the screen player's civilization, a RACE index, or -1 from the multiplaye
 ["map_place_scenario_unit:s0"]
 lo = 0
 hi = 31
-why = "the player whose unit the scenario places: the barbarians (0) too, as the install's scenario files have UNIT records of owner_type 1 (26 of them), besides civilizations' and players'"
+why = "the player whose unit the scenario places, one of the game's 32: the barbarians (0) for a UNIT record of owner_type 1, a civilization's or a player's slot otherwise (docs/re/map.md, the records' owner_type)"
 
 ["main_screen_perform_action:s0"]
 lo = 1
@@ -1309,25 +1310,27 @@ why = "the id of the browser's control clicked, which its window passes on (0x00
 
 ["civilopedia_show_entry:s0"]
 lo = 0
-hi = 450
-why = "an index of the Civilopedia's entries, from 0 (docs/re/interface.md, civilopedia_show_entry), up to the recorded games' 450"
+hi = 2147483647
+why = "an index of the Civilopedia's entries, from 0 (docs/re/interface.md, civilopedia_show_entry), whose count grows with the scenario's records, counts that their readers take from the file"
 
 ["scenario.cities[]|use_auto_name"]
-values = [0, 1]
-why = "a CITY record's flag that the scenario's file holds (docs/re/bic.md, CITY 0x44, read and written as the others): with it set the placement names the city with the player's next city name, else the record's (docs/re/map.md, place_scenario_city); the install's files have it 0, a scenario made in the editor either way"
+lo = -2147483648
+hi = 2147483647
+why = "a CITY record's flag that the scenario's file holds (docs/re/bic.md, CITY 0x44, read and written as the others): with it set the placement names the city with the player's next city name, else the record's (docs/re/map.md, place_scenario_city); the file's int32, which the reader takes unchecked"
 
 ["scenario.units[]|use_civ_king"]
-values = [0, 1]
-why = "a UNIT record's flag that the scenario's file holds (docs/re/bic.md, UNIT 0x78): with it set the placement makes the civilization's king of the record's type (docs/re/map.md, the units); the install's files have it 0, a scenario made in the editor either way"
+lo = -2147483648
+hi = 2147483647
+why = "a UNIT record's flag that the scenario's file holds (docs/re/bic.md, UNIT 0x78): with it set the placement makes the civilization's king of the record's type (docs/re/map.md, the units); the file's int32, which the reader takes unchecked"
 
 ["scenario.colonies[]|owner"]
-lo = 0
-hi = 31
-why = "a CLNY record's owner, by its owner_type a civilization's RACE index or a player's slot (docs/re/bic.md, owner types), of a game's 32 players and up to 32 RACE records (the install's files have 6 to 32)"
+lo = -2147483648
+hi = 2147483647
+why = "a CLNY record's owner, by its owner_type a civilization's RACE index or a player's slot (docs/re/bic.md, owner types): the file's int32, which the reader takes unchecked"
 
 ["scenario.techs[]|flags"]
-mask = 0x7fffff
-why = "a TECH record's flags, a bit each (docs/re/bic.md, TECH): the install's 1077 TECH records use bits 0 to 22 between them (0x7fffff), any set of which a scenario's tech can have"
+mask = 0xffffffff
+why = "a TECH record's flags, a bit each (docs/re/bic.md, TECH): the file's dword, which the reader takes unchecked"
 
 ["players[]|gold_key"]
 lo = -33333
@@ -1344,8 +1347,8 @@ hi = 2147483647
 why = "a count, 0 when the city is set up (city.h, CityCtpg::losses), that catching the plague sets to one and the plague's turn makes one more for each unit it kills (docs/re/map.md, city_plague_turn)"
 
 ["scenario.unit_types[]|abilities"]
-mask = 0x7fffffff
-why = "a PRTO record's abilities, a bit each (docs/re/bic.md, PRTO): the install's records use bits 0 to 30 between them (0x7fffffff), any set of which a scenario's unit type can have"
+mask = 0xffffffff
+why = "a PRTO record's abilities, a bit each (docs/re/bic.md, PRTO): the file's dword, which the reader takes unchecked"
 
 ["g:flavor_relation_type"]
 lo = 0
@@ -1361,8 +1364,8 @@ mask = 0x7fffffff
 why = "game.h's Game::preferences: the same bits as game|preferences"
 
 ["game.per_tech_2[]|"]
-mask = 0x7fff
-why = "a tech's mask that the AI's value of the tech ands with its civilization's build_often (civ3/game/player_ai.cpp; docs/re/players.md, the tech's value), the governor's kinds of builds: the install's RACE records' build_often use bits 0 to 14 (0x7fff)"
+mask = 0xffffffff
+why = "a tech's mask that the AI's value of the tech ands with its civilization's build_often (civ3/game/player_ai.cpp; docs/re/players.md, the tech's value): RACE's build_often is the file's dword, which its reader takes unchecked (civ3/game/biq/civilization.cpp)"
 
 ["kind:gui-x"]
 lo = 0
@@ -1380,8 +1383,8 @@ why = "the busy cursor's byte, which the game sets and clears around its long wo
 
 ["kind:hof-civ"]
 lo = 1
-hi = 31
-why = "the campaign's civilization, a RACE index of a civilization (not the barbarians' 0) of up to 32 RACE records (the install's files have 6 to 32)"
+hi = 2147483646
+why = "the campaign's civilization, a RACE index of a civilization (not the barbarians' 0), one of the scenario's RACE records, whose count the section reader takes from the file"
 
 ["kind:espionage-choice"]
 values = [0]
@@ -1449,8 +1452,8 @@ why = "the main screen's mode: 0 for none, else one of the actions at a tile, 1 
 
 ["kind:phase-tech-known"]
 lo = 0
-hi = 83
-why = "a TECH record's index, of up to the install's files' 84 (scenario|tech_count)"
+hi = 2147483646
+why = "a TECH record's index, one of the scenario's, whose count the section reader takes from the file (scenario|tech_count)"
 
 
 ["kind:city-form-x"]
@@ -1474,12 +1477,12 @@ hi = 361
 why = "a bombard's target: -500 for the neighbour of the direction, which unit_bombard passes (0x005c1481), or a tile of the map (0..361), which the network game's bombard passes (0x00478aff)"
 
 ["scenario.buildings[]|characteristics"]
-mask = 0xfff
-why = "a BLDG record's characteristics, a bit each (Building::Characteristic): the install's records use bits 0 to 11 between them (0xfff)"
+mask = 0xffffffff
+why = "a BLDG record's characteristics, a bit each (Building::Characteristic): the file's dword, which the reader takes unchecked"
 
 ["scenario.buildings[]|flags"]
-mask = 0xebffffff
-why = "a BLDG record's flags, a bit each (Building::Flag): the install's records use these bits between them (0xebffffff)"
+mask = 0xffffffff
+why = "a BLDG record's flags, a bit each (Building::Flag): the file's dword, which the reader takes unchecked"
 
 ["kind:scen-player"]
 lo = 0
@@ -1487,9 +1490,9 @@ hi = 31
 why = "a player's slot for the scenario's placements, of a game's 32 players: the placements' callers give one whose bit is in the game's"
 
 ["scenario.cities[]|owner"]
-lo = 1
-hi = 31
-why = "a CITY record's owner, by its owner_type a civilization's RACE index or a player's slot (docs/re/bic.md, owner types), never the barbarians' (the install's records' are 1 to 19), of up to 32 RACE records and 32 players"
+lo = -2147483648
+hi = 2147483647
+why = "a CITY record's owner, by its owner_type a civilization's RACE index or a player's slot (docs/re/bic.md, owner types): the file's int32, which the reader takes unchecked"
 
 ["kind:command"]
 values = [1, 2, 4, 8, 16, 32, 64, 268435457, 268435458, 268435460, 268435464, 268435472, 268435488, 268435520, 268435584, 268435712, 268435968, 268468224, 269484032, 270532608, 536870913, 536870914, 536870916, 536870920, 536870928, 536870944, 536870976, 536871040, 536871168, 536871424, 536871936, 536872960, 536875008, 536879104, 536887296, 536903680, 536936448, 805306369, 805306370, 805306372, 805306376, 805306384, 1073741825, 1073741826, 1073741828, 1073741832, 1073741840, 1073741856, 1073741888, 1073741952, 1073742080, 1073742336, 1073742848, 1073743872, 1073745920, 1073750016, 1073758208, 1073774592, 1073807360]
@@ -1501,8 +1504,9 @@ hi = 59
 why = "a button of the main interface: one of the 42 command buttons (0 to 41) or one of its own (0x2a to 0x3b), as the buttons pass their own ids (docs/re/interface.md, the main interface)"
 
 ["g:game_setup_unknown_1a72"]
-values = [0, 1]
-why = "a byte of the GAME record's (docs/re/bic.md, unknown_1a72), 0 in the install's files, which the new game's setup sets to 1 (0x005a2954) and the single-player setup to its own (0x0054e6a6)"
+lo = 0
+hi = 255
+why = "a byte of the GAME record's (docs/re/bic.md, unknown_1a72), the file's, which its reader takes unchecked, and which the new game's setup sets to 1 (0x005a2954) and the single-player setup to its own (0x0054e6a6)"
 
 ["kind:river-length"]
 lo = 0
@@ -1564,8 +1568,8 @@ why = "the GAME record's unknown_b0 (docs/re/bic.md), a flag the scenario's file
 
 ["kind:bombard-direction"]
 lo = 1
-hi = 1088
-why = "neighbor_offset's index of the target around the bombarder, in rings: 1 to 8 its neighbours, on to its reach, a type's bombard range (up to 6 in the install's PRTO records) or an aircraft's operational range (up to 16): 1088 for the 33 by 33 tiles of 16 (the recorded games' reach 439)"
+hi = 2147483647
+why = "neighbor_offset's index of the target around the bombarder, in rings: 1 to 8 its neighbours, on to its reach, a type's bombard range or an aircraft's operational range, PRTO fields that the reader takes from the file unchecked, so any ring"
 
 ["player_cancel_pact:s2"]
 lo = 0
@@ -1939,24 +1943,24 @@ hi = 2147483646
 why = "a BLDG record's index, a bit of a city's bitmaps of the scenario's buildings (docs/re/cities.md, The parts), whose count the BLDG reader takes from the file unbounded (scenario|building_count)"
 
 ["map_in_bounds:s0"]
-lo = -32
-hi = 393
-why = "a tile's x plus the x offset of a tile around it that its callers add, off the map by up to 32: a map is at most 362 tiles across (docs/re/players.md, the new game's setup, step 2) and neighbor_offset's offsets reach 2 tiles a ring, 16 rings for the largest index the game passes (the bombard reach's 1088, kind:bombard-direction)"
+lo = -2147483648
+hi = 2147483647
+why = "a tile's x plus the x offset of a tile around it that its callers add, neighbor_offset's of an index that nothing bounds (neighbor_offset:s0, kind:bombard-direction), so off the map by any amount"
 
 ["map_in_bounds:s1"]
-lo = -32
-hi = 393
-why = "a tile's y plus the y offset of a tile around it that its callers add, off the map by up to 32: a map is at most 362 tiles high (docs/re/players.md, the new game's setup, step 2) and neighbor_offset's offsets reach 2 tiles a ring, 16 rings for the largest index the game passes (the bombard reach's 1088, kind:bombard-direction)"
+lo = -2147483648
+hi = 2147483647
+why = "a tile's y plus the y offset of a tile around it that its callers add, neighbor_offset's of an index that nothing bounds (neighbor_offset:s0, kind:bombard-direction), so off the map by any amount"
 
 ["map_wrap_x:s0"]
-lo = -32
-hi = 393
-why = "a tile's x plus the x offset of a tile around it that its callers add, off the map by up to 32: a map is at most 362 tiles across (docs/re/players.md, the new game's setup, step 2) and neighbor_offset's offsets reach 2 tiles a ring, 16 rings for the largest index the game passes (the bombard reach's 1088, kind:bombard-direction)"
+lo = -2147483648
+hi = 2147483647
+why = "a tile's x plus the x offset of a tile around it that its callers add, neighbor_offset's of an index that nothing bounds (neighbor_offset:s0, kind:bombard-direction), so off the map by any amount"
 
 ["map_wrap_y:s0"]
-lo = -32
-hi = 393
-why = "a tile's y plus the y offset of a tile around it that its callers add, off the map by up to 32: a map is at most 362 tiles high (docs/re/players.md, the new game's setup, step 2) and neighbor_offset's offsets reach 2 tiles a ring, 16 rings for the largest index the game passes (the bombard reach's 1088, kind:bombard-direction)"
+lo = -2147483648
+hi = 2147483647
+why = "a tile's y plus the y offset of a tile around it that its callers add, neighbor_offset's of an index that nothing bounds (neighbor_offset:s0, kind:bombard-direction), so off the map by any amount"
 
 ["units[]|damage"]
 lo = 0
@@ -1969,14 +1973,14 @@ hi = 1000
 why = "a turn of the game: the game's turn, a city's founding turn (or year_to_turn of the year an older save kept for it), the oldest autosave's turn, a history's turns or the turn limit (civ3/game/city.cpp, city_founding.cpp, save.cpp, world_turn.cpp, victory.cpp), none past the turn limit, which the GAME reset clamps to 1..1000 (scenario|game_setup.turn_limit)"
 
 ["scenario.colonies[]|owner_type"]
-lo = 0
-hi = 3
-why = "a CLNY record's owner type, as the file has it: the placement tells 0 to 3 apart (anyone, the barbarians, a civilization, a player) and places nothing for others (docs/re/map.md, the scenario's records' owner_type)"
+lo = -2147483648
+hi = 2147483647
+why = "a CLNY record's owner type, the file's int32, which the reader takes unchecked: the placement tells 0 to 3 apart (anyone, the barbarians, a civilization, a player) and places nothing for others (docs/re/map.md, the scenario's records' owner_type)"
 
 ["scenario.colonies[]|improvement"]
-lo = 0
-hi = 3
-why = "a CLNY record's improvement, as the file has it: the placement makes a colony, an airfield, a radar tower or an outpost for 0 to 3 and nothing for others (docs/re/map.md, map::place_scenario_colony)"
+lo = -2147483648
+hi = 2147483647
+why = "a CLNY record's improvement, the file's int32, which the reader takes unchecked: the placement makes a colony, an airfield, a radar tower or an outpost for 0 to 3 and nothing for others (docs/re/map.md, map::place_scenario_colony)"
 
 ["biq_game_setup_set_playable_civ_count:s0"]
 lo = 0
@@ -2011,12 +2015,12 @@ why = "the player whose city the site is for: its six calls (0x0044249d, 0x0045f
 ["diplomacy_item_lasts:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "a deal item's kind, which its four calls read from the item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): the deals' lists are the player record's, whose reader takes each item's three dwords from the save unchecked (civ3/game/player.cpp, the lists' read), so nothing bounds it"
+why = "a deal item's kind, which its four calls read from the item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): the items' dwords come from triple_list_append's 89 calls, which push values computed before their blocks, and nothing shown bounds them"
 
 ["diplomacy_item_lasts:s1"]
 lo = -2147483648
 hi = 2147483647
-why = "a deal item's sub-kind, which its four calls read from the item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): the deals' lists are the player record's, whose reader takes each item's three dwords from the save unchecked (civ3/game/player.cpp, the lists' read), so nothing bounds it"
+why = "a deal item's sub-kind, which its four calls read from the item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): the items' dwords come from triple_list_append's 89 calls, which push values computed before their blocks, and nothing shown bounds them"
 
 ["players[]|victory_points[]"]
 lo = 0
@@ -2046,17 +2050,17 @@ why = "a row that nothing bounds before the call: the grid's click computes it f
 ["kind:list-id"]
 lo = -2147483648
 hi = 2147483647
-why = "an id that nothing bounds before the lookup, which checks it against the list's slots itself: tile_units_get's 91 and id_list_object's 93 calls pass ids read from fields, such as a player's capital (0x00a52ec4, 0x004b1190, 0x004b3c30), a tile's unit or a unit's next, which the saves' records hold as written and their readers take unchecked (civ3/game/player.cpp, unit.cpp)"
+why = "an id that nothing bounds before the lookup, which checks it against the list's slots itself: tile_units_get's 91 and id_list_object's 93 calls pass ids read from fields, such as a player's capital (0x00a52ec4, 0x004b1190, 0x004b3c30), a tile's unit or a unit's next"
 
 ["kind:query-civ"]
 lo = -2147483648
 hi = 2147483647
-why = "a player's civilization, which the alliance's calls read from players[].race (0x00a52eb8 + 0x20e4 a player, at its 84 calls) with nothing bounding it before the call: the save's player record holds it, and its reader takes it unchecked (civ3/game/player.cpp)"
+why = "a player's civilization, which the alliance's 84 calls read from players[].race (0x00a52eb8 + 0x20e4 a player) with nothing bounding it before the call; a scenario's LEAD record's civ sets it, the file's, which the reader takes unchecked (docs/re/bic.md, LEAD)"
 
 ["cities[]|population.size"]
 lo = -2147483648
 hi = 2147483647
-why = "a city's size, which nothing keeps in a range: the population's removal lowers it by one a citizen without a floor (civ3/game/city_raze.cpp, less_one), the growth raises it up to INT32_MAX (city_production.cpp, city_founding.cpp), and the save's city record holds it as written"
+why = "a city's size, which nothing keeps in a range: the population's removal lowers it by one a citizen without a floor (civ3/game/city_raze.cpp, less_one), and the growth raises it up to INT32_MAX (city_production.cpp, city_founding.cpp)"
 
 ["cities[]|animation_id"]
 lo = -1
@@ -2111,7 +2115,7 @@ why = "a message: its calls push 21, 24, 25 and 41, set_their_message passes on 
 ["int_list_contains:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "a unit type its calls ask about: a unit's type (its 0x40, 0x005b660d, 0x005c4ec0), which the save's unit record holds unchecked (civ3/game/unit.cpp), or one found before (0x004c0faf, 0x005b65de); a PRTO index of a file's count, 0 the first"
+why = "a unit type its calls ask about: a unit's type (its 0x40, 0x005b660d, 0x005c4ec0), which a scenario's UNIT record's unit_type gives, the file's, which the reader takes unchecked (docs/re/bic.md, UNIT), or one found before (0x004c0faf, 0x005b65de)"
 
 ["tile_set_land_base:s0"]
 lo = -2147483648
@@ -2141,7 +2145,7 @@ why = "an index that nothing bounds before the call: 317 of its 326 calls push o
 ["unit_type_max_move_points:s1"]
 lo = -2147483648
 hi = 2147483647
-why = "the player that moves the type's unit: its 24 calls pass a unit's owner (its 0x34), a city's owner byte (its 0x28) or one computed before (20 of them), which nothing bounds before the call; the save's unit record holds the owner unchecked (civ3/game/unit.cpp)"
+why = "the player that moves the type's unit: its 24 calls pass a unit's owner (its 0x34), a city's owner byte (its 0x28) or one computed before (20 of them), which nothing bounds before the call; a scenario's UNIT record's owner gives a unit's, the file's, which the reader takes unchecked (docs/re/bic.md, UNIT)"
 
 ["scenario.map.tiles[]|resource"]
 lo = -2147483648

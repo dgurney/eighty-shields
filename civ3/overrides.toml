@@ -7459,8 +7459,8 @@ returns = "al"
 level = "native"
 
 # A deal item's kind and sub-kind, as its four calls read them from the
-# item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84), which a save's
-# player record holds unchecked (limits.toml).
+# item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84), whose appends push
+# values nothing shown bounds (limits.toml).
 [diplomacy_item_lasts]
 address = 0x00502d40
 args = ["one-of:0,1,2,3,4,5,6,7,8,9,10,11,-1", "one-of:0,1,2,-1", "span:0,800"]

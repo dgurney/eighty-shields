@@ -523,9 +523,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         if off == SC_COLONIES:
             for i, record in enumerate(recs):
                 if struct.unpack_from("<i", record)[0] == 3:
-                    ranges.reached(st, at + CLNY_SIZE * i, "a scenario's colony of a player (owner type 3), the "
-                                   "owner type its CITY and UNIT records take in the install's scenarios "
-                                   "(docs/re/bic.md, CLNY's owner_type and owner)")
+                    ranges.reached(st, at + CLNY_SIZE * i, "a scenario's colony of a player (owner type 3), which "
+                                   "the placement handles (docs/re/map.md, the records' owner_type) and the CLNY "
+                                   "reader takes from the file (docs/re/bic.md, CLNY's owner_type and owner)")
                 if struct.unpack_from("<i", record, 0x10)[0] == 3:
                     ranges.reached(st, at + CLNY_SIZE * i + 0x10, "a scenario's outpost, the colony's improvement "
                                    "3 that its placement adds as one (map_scenario.cpp, place_scenario_colony)")
