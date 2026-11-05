@@ -5114,6 +5114,12 @@ REACHED_ARGS = {
     ("government_unit_support", "s3"): (lambda v: v != 0,
         "its calls pass a local's address for one output and 0 for the other, which output varies by call "
         "(0x0055d0ce, 0x0055d341)"),
+    ("player_war_target_value", "g:unknown_009e5ce4"): (lambda v: v == 0x7FFFFFFF,
+        "what find_nearest_city (0x0056d040) leaves where it found no city, which it sets first"),
+    ("player_ai_choose_war", "g:unknown_009e5ce4"): (lambda v: v == 0x7FFFFFFF,
+        "what find_nearest_city (0x0056d040) leaves where it found no city, which it sets first"),
+    ("player_alliance_value", "g:unknown_009e5ce4"): (lambda v: v == 0x7FFFFFFF,
+        "what find_nearest_city (0x0056d040) leaves where it found no city, which it sets first"),
     ("save_game", "s2"): (lambda v: v != 0,
         "a network game's save passes the GUID of its caller's structure (0x0046fc5b; docs/re/saves.md)"),
     ("decompress_file", "s1"): (lambda v: v != 0,

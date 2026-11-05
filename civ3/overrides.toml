@@ -7595,13 +7595,13 @@ level = "native"
 [player_war_target_value]
 address = 0x00439510
 args = ["ecx=phase-negotiator", "phase-rival"]
-globals = { map = "map-world", unknown_009e5ce4 = "only-of:1,2,3,7,64,-1" }
+globals = { map = "map-world", unknown_009e5ce4 = "only-of:1,2,3,7,64,0x7fffffff" }
 level = "native"
 
 [player_ai_choose_war]
 address = 0x004397f0
 args = ["ecx=phase-negotiator"]
-globals = { map = "map-world", unknown_009e5ce4 = "one-of:1,2,3,7,64,-1" }
+globals = { map = "map-world", unknown_009e5ce4 = "one-of:1,2,3,7,64,0x7fffffff" }
 returns = "none"
 level = "native"
 
@@ -8480,7 +8480,7 @@ level = "native"
 [player_alliance_value]
 address = 0x004389a0
 args = ["ecx=phase-valuer", "phase-rival", "phase-other"]
-globals = { map = "map-world", unknown_009e5ce4 = "only-of:1,2,3,7,64,-1" }
+globals = { map = "map-world", unknown_009e5ce4 = "only-of:1,2,3,7,64,0x7fffffff" }
 level = "native"
 
 [player_embargo_value]
