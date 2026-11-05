@@ -2112,3 +2112,33 @@ why = "a message: its calls push 21, 24, 25 and 41, set_their_message passes on 
 lo = -2147483648
 hi = 2147483647
 why = "a unit type its calls ask about: a unit's type (its 0x40, 0x005b660d, 0x005c4ec0), which the save's unit record holds unchecked (civ3/game/unit.cpp), or one found before (0x004c0faf, 0x005b65de); a PRTO index of a file's count, 0 the first"
+
+["tile_set_land_base:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the land base's type: a virtual method of the tile (slot 0x4, docs/re/map.md, the vtable), and of the code's 318 calls through a slot 0x4, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 0 to 3"
+
+["tile_set_water_base:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the water base's type: a virtual method of the tile (slot 0x8, docs/re/map.md, the vtable), and of the code's 424 calls through a slot 0x8, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 2 and 11 to 13"
+
+["tile_set_terrain:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the terrain type: a virtual method of the tile (slot 0xc, docs/re/map.md, the vtable), and of the code's 146 calls through a slot 0xc, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 0 to 13"
+
+["tile_scalar_deleting_destructor:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the deleting destructor's flags: a virtual method of the tile (slot 0x10, docs/re/map.md, the vtable), and of the code's 114 calls through a slot 0x10, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 1"
+
+["neighbor_offset:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "an index that nothing bounds before the call: 317 of its 326 calls push one computed (loop counters to a reach, draws, a city's worked tile byte, a direction), and the function itself finds a ring for any (docs/re/map.md, neighbor_offset)"
+
+["unit_type_max_move_points:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the player that moves the type's unit: its 24 calls pass a unit's owner (its 0x34), a city's owner byte (its 0x28) or one computed before (20 of them), which nothing bounds before the call; the save's unit record holds the owner unchecked (civ3/game/unit.cpp)"

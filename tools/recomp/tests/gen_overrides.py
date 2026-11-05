@@ -5134,6 +5134,10 @@ REACHED_ARGS = {
     ("game_turn_score", "s4"): (lambda v: v == 0,
         "three of its calls push 0 for each of its outputs (0x005475a4, 0x005475f4, 0x005476dd)"),
     ("colony_remove", "s0"): (lambda v: v == 0, "the call at 0x00568b7e pushes 0"),
+    ("name_list_construct", "g:object_arena"): (lambda v: v != 0,
+        "the arena operator new left for the object (docs/re/engine.md, object_arena), which a complete name list's "
+        "construction takes and clears as 0x006010c0's do; its four calls (0x0059cb00, 0x0059cbd0, 0x0059cc30, "
+        "0x0059e870) construct objects whose allocation nothing shows to be malloc's"),
     ("popup_add_text", "s0"): (lambda v: v == 0,
         "the people's turns' call (0x004f5550) passes a text of the lookup at 0x0060f6a0, which gives 0 for an index "
         "past its table"),
