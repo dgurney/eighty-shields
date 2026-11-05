@@ -2057,3 +2057,8 @@ why = "a player's civilization, which the alliance's calls read from players[].r
 lo = -2147483648
 hi = 2147483647
 why = "a city's size, which nothing keeps in a range: the population's removal lowers it by one a citizen without a floor (civ3/game/city_raze.cpp, less_one), the growth raises it up to INT32_MAX (city_production.cpp, city_founding.cpp), and the save's city record holds it as written"
+
+["cities[]|animation_id"]
+lo = -1
+hi = 2147483647
+why = "a city's animation, an id of the map's animations list, which grows with the game's animations, or -1 for none; the founding, the capture and the world's turn set 0 (civ3/game/city_founding.cpp, city_capture.cpp, world_turn.cpp)"

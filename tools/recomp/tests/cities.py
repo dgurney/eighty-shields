@@ -20,6 +20,7 @@ import random
 import struct
 
 from . import harness, world
+from . import ranges as value_ranges
 
 M32 = 0xFFFFFFFF
 # The lists of the edge cities: the slots of their citizens' list (None for
@@ -27,11 +28,11 @@ M32 = 0xFFFFFFFF
 # its last slot, the timers (None for no storage) and the city's size.
 CITY_EDGES = [
     ([1, 1, 1, 0, 0, 0, 0, 0], 2, 83, 3),
-    (None, -1, 0, 0),
+    (None, -1, None, 0),
     ([0, 0, 0, 0], -1, 0, 1),
     ([1, 0, "base", 1], 3, 1, 5),
     ([1] * 8, 7, 2, 9),
-    ([1, 1], 1, 5, 2),
+    ([1, 1], 1, 5, -1),
 ]
 # The citizens' orders of the records (their indices) and the edge records:
 # the saved game's major and minor, the record's version, the order, the
@@ -90,8 +91,8 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
         n = rng.randrange(13)
         slots = None if rng.random() < 0.15 else [rng.choice((1, 1, 0, "base")) for _ in range(n)]
         last = rng.randrange(-1, len(slots)) if slots is not None else rng.choice((-1, 2))
-        timers = rng.choice((0, 1, 83, rng.randrange(100)))
-        size = rng.choice((0, 1, 2, rng.randrange(10)))
+        timers = None if rng.random() < 0.15 else rng.choice((0, 1, 83, rng.randrange(100)))
+        size = rng.choice((-1, 0, 1, 2, rng.randrange(10)))
     capacity = len(slots) if slots is not None else rng.randrange(9)
     if slots is not None:
         table = bytearray()
@@ -120,10 +121,16 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
         c.set(data, "timers_last", first + 4 * timers)
         c.set(data, "timers_end", first + 4 * timers + 4 * rng.randrange(4))
     # The size before the read, which the read's POPD replaces.
-    c.set(data, "population_size", size if rng.random() < 0.2 else rng.choice((0, 1, size + 1, rng.randrange(10))))
-    # None (-1) or one of a city's animations.
-    c.set(data, "animation_id", rng.choice((-1, 0, 0, 1, 2)))
+    c.set(data, "population_size",
+          size if rng.random() < 0.2 else rng.choice((-1, 0, 1, size + 1, rng.randrange(10))))
+    # None (-1), 0 as the founding and the capture set, or an id of the map's
+    # animations.
+    c.set(data, "animation_id", rng.choice((-1, 0, 0, 1, 2, rng.randrange(1 << 20))))
     st.write(obj, data)
+    if timers is None:
+        value_ranges.reached(st, obj + c.offset("timers"), "a city's timers before any storage: the construction "
+                             "empties the vector (civ3/game/city.cpp) and it grows to the scenario's BLDG count, "
+                             "which the reader takes from the file, 0 among them")
     records = []
     for e in record_edges:
         out = city_records(rng, e, size, timers or 0, places, st)
