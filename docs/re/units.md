@@ -1437,6 +1437,67 @@ captive is on the tile its last search of the map ended on (it means the
 port city's). Where no search ran, the original reads what the frame
 held.
 
+### Reverse Capture the Flag
+
+How the mode plays (`Game::flags` 0x20000, from a scenario's GAME section
+only; the Civilopedia's GCON_Short_Game_Modes). Conquests' only scenario
+of it is "4 MP Middle Ages.biq" (#292, `saves/middle_ages_flags.SAV`).
+
+- **The flags** are units of ability 0xd (AI strategy 18). They have no
+  moves of their own and belong to a civilization. RULE's `flag_unit` is
+  the type the game hands out itself. In the Middle Ages they are four
+  relics (PRTO 42 to 45): Germany's Splinter of True Cross, the Franks'
+  Crown of Thorns, England's Holy Grail, and the Shroud of Turin, which
+  the scenario's map does not place.
+- **Picking one up** is the Rescue Princess action (`can_rescue_captive`,
+  0x005c0960; the rescue, 0x005c0b70). A unit carrying none, on the flag's
+  tile, may take it: any unit where the GAME section's `capture_any_flag`
+  is set (the Middle Ages sets it), otherwise one of the flag's alliance,
+  or of its race where there are no alliances. The carrier's
+  `captive_type` and `captive_race` become the flag's, the replay gets
+  entry 9, and the flag unit is gone.
+- **Losing one**: a carrier killed or captured gives up its flag
+  (`capture_units`, `despawn`): at sea it goes home to its civilization's
+  capital, on land it stays on the map as a flag unit. A flag left
+  undefended goes to an enemy that takes its tile where any flag may be
+  captured, else it goes home unless the taker is of its alliance or race.
+- **Delivering one**: a carrier that moves onto a victory location
+  (`move`, above) gives its owner the GAME section's `gold_for_capture`
+  (500 in the Middle Ages) and `capture_special_unit_vp` victory points
+  (10000). The replay gets entry 8, the owner and the flag's civilization
+  hear of it where they are at the screen, and the carrier is empty again.
+- **Respawning** (`respawn_flag_units`, 0 in the Middle Ages): a delivered
+  flag comes back as a new flag unit at its civilization's capital
+  (`spawn_at_capital`). A player without cities is owed it
+  (`victory_points[1]`) and gets it in its next first city.
+- **Victory locations** are the scenario's map buildings (the list at
+  0x00a52df0); with the GAME section's `auto_place_victory_locations`
+  **[community]** each player's start is one (the Civilopedia). The Middle
+  Ages has that off and one location, the Abbasid city of Jerusalem
+  (86,106). Each turn, a location with a defending unit on it is held by
+  that unit's owner, who scores the location's points (25)
+  (`score::update_averages`, `docs/re/players.md`). Victory points (flag
+  0x26000) win at the `victory_point_limit` (30000), otherwise by the most
+  points at the game's end.
+- **The AI**: the attackers', defenders' and armies' move functions first
+  pick up a flag they may, and a carrier then goes home (0x0044f760). Home
+  is the victory location that 0x0044f400 names: the nearest by path on
+  the carrier's landmass among those its owner may enter. With alliances
+  it may enter one whose holder is of its alliance; otherwise one no one
+  holds, or its owner's own with at most one defender. A city's holder is
+  its owner, so in the Middle Ages only the Abbasids may enter Jerusalem,
+  and every other carrier, on the mainland too, has no home there.
+  0x0044f400 then searches no path, but the original still compares the
+  path's length, a local no search set (0x0044f715), and may take the
+  first location of all. The rewrite takes none, and the carrier carries
+  on as the unit it is (the Middle Ages' carriers stay fortified). A naval
+  transport with a carrier aboard takes it to the coast of its home's
+  landmass, or of its owner's capital without one. An empty transport goes
+  for a carrier in a city off the capital's landmass, and asks in its port
+  search after a carrier on the tile its last search of the map ended on.
+  Where no search of the map ran that turn, that tile is again a local
+  never set (0x0045b809).
+
 ## The terraformers
 
 `civ3/game/ai_workers.cpp` (`native`, #215).

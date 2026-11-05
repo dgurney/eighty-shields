@@ -238,11 +238,17 @@
 #   Sounds Good the session clicks).
 # - aiprincess2: saves/rome_ai_units_princess_2.SAV, the same with another
 #   random state.
-# - aiflag: saves/rome_ai_units_flag.SAV, the same save playing Reverse
-#   Capture the Flag instead, whose units carrying a flag go home through
-#   0x0044f760 rather than the go-to-capital.
-# - aiflag2: saves/rome_ai_units_flag_2.SAV, the same with another random
-#   state.
+# - aiflag: saves/middle_ages_flags.SAV, a game of Reverse Capture the Flag
+#   ("4 MP Middle Ages.biq", #292) whose AIs carry relics: Germany's in
+#   a city on Sicily, in one on the mainland and aboard a Galley, none of
+#   which may enter Jerusalem, its only victory location, and an Abbasid
+#   one, which may (saves/README.md). Six turns: the carriers' way home
+#   (0x0044f760, to the victory location 0x0044f400 names, and the naval
+#   transport's), Germany's empty Galley's search of a port while its
+#   captive is in a city, and in the fifth the Abbasid relic delivered to
+#   Jerusalem. There is no second seed: the scenario's rules don't keep the
+#   random seed (Game::flags 0x100), so a load draws its own and the save's
+#   random state changes nothing (docs/re/rand.md).
 # - tinyworld, smallworld, largeworld, hugeworld, randomworld: the Custom
 #   game from the main menu's New Game, whose World Setup generates a map
 #   from the seed typed in and the settings chosen, which the player plays
@@ -661,6 +667,9 @@ spies+=";key ESCAPE;wait idle;hash$turn$turn;hash;quit"
 # the intruders' threat opens, takes 20.
 aiunits="$load;hash;key shift+RETURN;wait idle;click 735 270;wait idle$(returns 2);hash"
 aiunits+=";key shift+RETURN;wait idle$(returns 20);hash;quit"
+# Six turns, which ask nothing of the person.
+flagturn=";key shift+RETURN;wait idle"
+aiflag="$load;hash$flagturn$flagturn;hash$flagturn$flagturn$flagturn$flagturn;hash;quit"
 
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
@@ -700,8 +709,7 @@ session spyexpose 2 autosaves=2 save=saves/xerxes_rich_rivals_spies_expose.SAV s
 session spies 3 save=saves/xerxes_espionage.SAV script="$spies"
 session aiprincess 3 autosaves=2 save=saves/rome_ai_units_princess.SAV script="$aiunits"
 session aiprincess2 3 autosaves=2 save=saves/rome_ai_units_princess_2.SAV script="$aiunits"
-session aiflag 3 autosaves=2 save=saves/rome_ai_units_flag.SAV script="$aiunits"
-session aiflag2 3 autosaves=2 save=saves/rome_ai_units_flag_2.SAV script="$aiunits"
+session aiflag 3 autosaves=5 save=saves/middle_ages_flags.SAV script="$aiflag"
 
 # Main menu -> New Game -> the Custom game's World Setup: its world size and
 # barbarians by their buttons (from the top, then Random), the land and its
