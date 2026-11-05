@@ -1046,25 +1046,7 @@ class Build:
         self.run_states = sum(p + f + z + i + k for p, f, z, i, _, k in res.values())
         self.cached_states, self.rerun_states, self.foreign_states = sum(cached.values()), rerun, foreign
 
-        # Each spec saved the references of its part of a test.
-        parts = defaultdict(list)
-        for f in os.listdir(saved):
-            if f.endswith(".ready") and f.split(".")[1] == self.run_tag:
-                parts[f.split(".")[0]].append(os.path.join(saved, f))
-        for key, paths in parts.items():
-            path = os.path.join(saved, key + ".bin")
-            with open(f"{path}.{self.run_tag}.tmp", "wb") as f:
-                for p in paths:
-                    with open(p, "rb") as part:
-                        f.write(part.read())
-            os.replace(f"{path}.{self.run_tag}.tmp", path)
-            for p in paths:
-                os.unlink(p)
-            # A successful run compacts the sealed inputs it reused too.
-            # They stay available if the coordinator dies before publishing.
-            for p in self.reference_inputs.get(key, []):
-                if p.endswith(".ready"):
-                    os.unlink(p)
+        self.compact_references(saved)
         # The tests' results are kept by their own code, so a change to the
         # code leaves most of them: those used last are kept, of every set
         # (a change to the driver makes a set anew), up to REFERENCE_BYTES.
@@ -1081,6 +1063,29 @@ class Build:
                 if d.is_dir() and d.path != saved and not any(os.scandir(d.path)):
                     os.rmdir(d.path)
         return merged
+
+    def compact_references(self, saved: str):
+        """Each spec saved the references of its part of a test: joins this
+        run's parts of each test into its kept file, and drops them and the
+        sealed inputs the run reused, which stay available if the
+        coordinator dies before this. Other runs compact at the same time,
+        and may reuse the same sealed inputs or prune this run's parts: a file
+        that another run removed first is one that run consumed, and a part
+        pruned away leaves its states to run under Unicorn again."""
+        parts = defaultdict(list)
+        for f in os.listdir(saved):
+            if f.endswith(".ready") and f.split(".")[1] == self.run_tag:
+                parts[f.split(".")[0]].append(os.path.join(saved, f))
+        for key, paths in parts.items():
+            path = os.path.join(saved, key + ".bin")
+            with open(f"{path}.{self.run_tag}.tmp", "wb") as f:
+                for p in paths:
+                    with contextlib.suppress(FileNotFoundError), open(p, "rb") as part:
+                        f.write(part.read())
+            os.replace(f"{path}.{self.run_tag}.tmp", path)
+            for p in paths + [p for p in self.reference_inputs.get(key, []) if p.endswith(".ready")]:
+                with contextlib.suppress(FileNotFoundError):
+                    os.unlink(p)
 
     def seal_references(self, units: list[Unit], complete: bool):
         """Publish only files the driver finished writing before it exited."""

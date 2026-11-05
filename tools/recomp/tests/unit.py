@@ -2307,6 +2307,45 @@ class Cache(unittest.TestCase):
             self.assertEqual(reference_inputs(d), {"a": [os.path.join(d, "a.run.0.0.ready")]})
             self.assertTrue(os.path.exists(os.path.join(d, "b.run.1.0.part")))
 
+    def test_runs_compact_the_same_sealed_inputs(self):
+        # Two runs that reused the same sealed shard of an interrupted run
+        # each drop it once they have compacted: the second finds it gone.
+        from .harness import Build, reference_inputs
+
+        with tempfile.TemporaryDirectory() as d:
+            shard = os.path.join(d, "key.interrupted.0.0.ready")
+            with open(shard, "wb") as f:
+                f.write(b"old")
+            runs = []
+            for tag in ("one", "two"):
+                b = Build.__new__(Build)
+                b.run_tag = tag
+                with open(os.path.join(d, f"key.{tag}.0.0.ready"), "wb") as f:
+                    f.write(tag.encode())
+                b.reference_inputs = reference_inputs(d)
+                runs.append(b)
+            for b in runs:
+                b.compact_references(d)
+            self.assertEqual(os.listdir(d), ["key.bin"])
+            with open(os.path.join(d, "key.bin"), "rb") as f:
+                self.assertEqual(f.read(), b"two")
+
+    def test_compaction_skips_a_pruned_part(self):
+        # Another run's pruning may drop this run's part between the listing
+        # and its reading: its states are not kept, the others are.
+        from .harness import Build
+
+        with tempfile.TemporaryDirectory() as d:
+            b = Build.__new__(Build)
+            b.run_tag, b.reference_inputs = "run", {}
+            names = ["key.run.0.0.ready", "key.run.0.8.ready"]
+            with open(os.path.join(d, names[1]), "wb") as f:
+                f.write(b"kept")
+            with mock.patch("os.listdir", return_value=names):
+                b.compact_references(d)
+            with open(os.path.join(d, "key.bin"), "rb") as f:
+                self.assertEqual(f.read(), b"kept")
+
     def test_sealed_references_share_the_cache_budget(self):
         from . import harness
 
