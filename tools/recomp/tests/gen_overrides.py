@@ -729,7 +729,8 @@ ID_LIST_ITEM, ID_SLOTS, ID_CAPACITY = 0x1C, 9, 100
 # byte, a unit's dword and a map building's byte (city.h, unit.h, tile.h).
 ID_LIST_OWNERS = {"city_list": (0x28, 1), "unit_list": (0x34, 4)} | \
     {name: (0x2C, 1) for name in ("colony_list", "airbase_list", "radar_tower_list", "outpost_list")}
-LIST_ID_EDGES = [0x80000000, M32, 0, 1, 7, 8, 15, 16, 0x7FFFFFFF]
+# The ids the lists' callers pass: an object's, or -1 for none.
+LIST_ID_EDGES = [M32, 0, 1, 7, 8, 15, 16, 17]
 # Arrays (qsort's): none, one element, around qsort's cutoff of 8 below
 # which it sorts by insertion, and more; elements of any size.
 ELEMENTS_EDGES = [0, 1, 2, 3, 7, 8, 9, 40]
@@ -4818,7 +4819,7 @@ def numeric(rng: random.Random, k: Kind) -> int:
     if k.base == "neighbor-index":
         return rng.randrange(0x800) if rng.random() < 0.9 else rng.getrandbits(31) | 0x80000000
     if k.base == "list-id":
-        return rng.randrange(-2, ID_LIST_SLOTS + 2) & M32 if rng.random() < 0.9 else rng.getrandbits(32)
+        return rng.randrange(-1, ID_LIST_SLOTS + 2) & M32
     if k.base == "records":
         return rng.randrange(k.n + 1)
     if k.base == "enum":
@@ -5398,7 +5399,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 else:
                     null = index % 2 == 1 if edge else rng.random() < 0.25
                 vals[j] = dword(rng, st, lay, k, guests, null,
-                                next((n for n in ID_LIST_OWNERS if places and places.get(n, -1) + 4 == args[j][0]), None))
+                                next((n for n in (*ID_LIST_OWNERS, "tile_units")
+                                      if places and places.get(n, -1) + 4 == args[j][0]), None))
         for j, (_, k) in enumerate(args):
             if k.base in rules.KINDS:
                 vals[j] = rules.value(rng, lay, st, world, k.base, picks[j], ctx)
@@ -6425,23 +6427,19 @@ def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[S
 
 
 def id_list_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
-    """A list by id (id-list), with the tile units' no_unit after it: with
-    ID_LIST_SLOTS slots of random words, 0 now and then, or none, and its
-    last slot ID_LIST_LASTS[edge // 2], with slots for an even edge; random
-    ones mostly have slots, and a last from -1 to the end of them."""
-    if edge is not None:
-        has_slots, last = edge % 2 == 0, ID_LIST_LASTS[edge // 2]
-    else:
-        has_slots, last = rng.random() < 0.9, rng.randrange(-1, ID_LIST_SLOTS) & M32
-    slots = 0
-    if has_slots:
-        words = [0 if rng.random() < 0.2 else rng.getrandbits(32) for _ in range(2 * ID_LIST_SLOTS)]
-        slots = lay.place(4 * len(words), 0)
-        st.write(slots, b"".join(w.to_bytes(4, "little") for w in words))
+    """A list by id (id-list), with the tile units' no_unit after it, -1:
+    with ID_LIST_SLOTS slots of random words, 0 now and then, as every list
+    has its slots from its construction (id_list.h), and its last slot
+    ID_LIST_LASTS[edge // 2]; random ones a last from -1 to the end of
+    them."""
+    last = ID_LIST_LASTS[edge // 2] if edge is not None else rng.randrange(-1, ID_LIST_SLOTS) & M32
+    words = [0 if rng.random() < 0.2 else rng.getrandbits(32) for _ in range(2 * ID_LIST_SLOTS)]
+    slots = lay.place(4 * len(words), 0)
+    st.write(slots, b"".join(w.to_bytes(4, "little") for w in words))
     data = Sparse(0x1C)
     data[0x04:0x08] = slots.to_bytes(4, "little")
     data[0x10:0x14] = last.to_bytes(4, "little")
-    data[0x18:0x1C] = (M32 if rng.random() < 0.9 else rng.getrandbits(32)).to_bytes(4, "little")
+    data[0x18:0x1C] = M32.to_bytes(4, "little")
     a = lay.place(len(data), 0)
     st.write(a, data)
     return a
