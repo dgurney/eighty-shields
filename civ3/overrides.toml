@@ -4324,8 +4324,9 @@ heap = 0x3000
 returns = "none"
 level = "native"
 
-# Regroup, 0 or 1: 46 of its 52 calls push them; of the others, 0x004deb41
-# pushes 0 before an upgrade's call and 0x0046895b the 0 of no unit.
+# Regroup, 0 or 1: 46 of its 52 calls push them, and the other six 0
+# before their blocks (0x00468962, 0x004689a1, 0x004deb4f, 0x004dfc63,
+# 0x004dfcbd, 0x0056af88).
 [main_screen_select_unit]
 address = 0x004dba70
 args = ["ecx=main-screen-units", "main-screen-unit", "one-of:0,1"]
@@ -7458,11 +7459,11 @@ returns = "al"
 level = "native"
 
 # A deal item's kind and sub-kind, as its four calls read them from the
-# item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): a kind of the 11
-# (kind:deal-kind's limit).
+# item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84), which a save's
+# player record holds unchecked (limits.toml).
 [diplomacy_item_lasts]
 address = 0x00502d40
-args = ["one-of:0,1,2,3,4,5,6,7,8,9,10", "one-of:0,1,2", "span:0,800"]
+args = ["one-of:0,1,2,3,4,5,6,7,8,9,10,11,-1", "one-of:0,1,2,-1", "span:0,800"]
 returns = "al"
 level = "native"
 
@@ -13550,8 +13551,9 @@ args = ["ecx=name-list"]
 returns = "none"
 level = "native"
 
-# Its calls' indices: a sort's from 0 (0x0061bb15, 0x0061bb24), and -1,
-# the last, which real games pass too.
+# Its calls' indices: a sort's from 0 (0x0061bb15, 0x0061bb24), and
+# list_box_find's cursor index back (civ3/ui/list_box.cpp), which the list's
+# methods set from 0 (civ3/ui/name_list.cpp) or -1, as real games have it.
 [name_list_seek]
 address = 0x00401650
 args = ["ecx=name-list", "one-of:0,1,2,3,4,5,-1"]
@@ -13649,10 +13651,10 @@ address = 0x0060c900
 args = ["ecx=list-box-base"]
 level = "native"
 
-# A row, or -1 as real games pass.
+# A row, which nothing bounds before the call (limits.toml).
 [list_box_id_at]
 address = 0x0060c9e0
-args = ["ecx=list-box-base", "one-of:0,1,2,5,-1"]
+args = ["ecx=list-box-base", "one-of:0,1,2,5,-1,-3,0x80000000"]
 level = "native"
 
 # What the list box calls: the surface's wrap of a text to a width (its
@@ -14321,11 +14323,12 @@ recompiled = true
 address = 0x005fe1f0
 recompiled = true
 
-# The messages its calls push, 42 of its 46 (those of 0x0050814b,
-# 0x00508435, 0x0051669e and 0x005168e7 are pushed before their blocks).
+# The messages its 46 calls push: 0x0050814b's 16 and 0x00508435's 28
+# before their blocks, and 0x0051669e's and 0x005168e7's one of the
+# constants 0x00516260 sets.
 [diplomacy_form_set_their_message]
 address = 0x005161c0
-args = ["ecx=diplomacy-form", "one-of:3,4,9,10,11,12,13,18,43,45,46,47,48,49,50,51,52,53,54,55,56,57,58,60,62,63,64,65,66,67,70,73,74,76,77", "only-of:0xffffffff,0,7", "only-of:0x1a8"]
+args = ["ecx=diplomacy-form", "one-of:3,4,9,10,11,12,13,16,18,28,43,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,70,71,73,74,76,77", "only-of:0xffffffff,0,7", "only-of:0x1a8"]
 globals = { text_wrap_state = "image" }
 returns = "eax"
 level = "native"
@@ -14372,7 +14375,9 @@ globals = { map = "map-world", screen_player = "trader-screen" }
 returns = "none"
 level = "native"
 
-# One of the six advisors (docs/re/interface.md, advisor_advice).
+# One of the six advisors: its calls pass what their screen's slot 0x170
+# gives, which names one of them (docs/re/interface.md, the advisors'
+# screens).
 [advisor_advice]
 address = 0x0042b310
 args = ["ecx=advisor-words", "only-of:0,1,2,3,3,3,4,5"]

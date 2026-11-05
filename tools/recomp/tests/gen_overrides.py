@@ -729,8 +729,7 @@ ID_LIST_ITEM, ID_SLOTS, ID_CAPACITY = 0x1C, 9, 100
 # byte, a unit's dword and a map building's byte (city.h, unit.h, tile.h).
 ID_LIST_OWNERS = {"city_list": (0x28, 1), "unit_list": (0x34, 4)} | \
     {name: (0x2C, 1) for name in ("colony_list", "airbase_list", "radar_tower_list", "outpost_list")}
-# The ids the lists' callers pass: an object's, or -1 for none.
-LIST_ID_EDGES = [M32, 0, 1, 7, 8, 15, 16, 17]
+LIST_ID_EDGES = [0x80000000, M32, 0, 1, 7, 8, 15, 16, 0x7FFFFFFF]
 # Arrays (qsort's): none, one element, around qsort's cutoff of 8 below
 # which it sorts by insertion, and more; elements of any size.
 ELEMENTS_EDGES = [0, 1, 2, 3, 7, 8, 9, 40]
@@ -4824,7 +4823,7 @@ def numeric(rng: random.Random, k: Kind) -> int:
     if k.base == "neighbor-index":
         return rng.randrange(0x800) if rng.random() < 0.9 else rng.getrandbits(31) | 0x80000000
     if k.base == "list-id":
-        return rng.randrange(-1, ID_LIST_SLOTS + 2) & M32
+        return rng.randrange(-2, ID_LIST_SLOTS + 2) & M32 if rng.random() < 0.9 else rng.getrandbits(32)
     if k.base == "records":
         return rng.randrange(k.n + 1)
     if k.base == "enum":
@@ -5135,8 +5134,12 @@ REACHED_ARGS = {
     ("game_turn_score", "s4"): (lambda v: v == 0,
         "three of its calls push 0 for each of its outputs (0x005475a4, 0x005475f4, 0x005476dd)"),
     ("colony_remove", "s0"): (lambda v: v == 0, "the call at 0x00568b7e pushes 0"),
+    ("trade_net_connected", "s0"): (lambda v: v == 0,
+        "the calls at 0x0045daae and 0x0055eaba pass a player's capital as the first, 0 where the capital's slot "
+        "of the city list is empty, which nothing checks before the call"),
     ("trade_net_connected", "s1"): (lambda v: v == 0,
-        "city_reaches_capital (0x004addc0) passes 0 for a capital whose slot of the city list is empty"),
+        "city_reaches_capital (0x004addc0) and the calls at 0x0045daae and 0x0055eaba pass a capital, 0 where its "
+        "slot of the city list is empty, which nothing checks before the call"),
     ("name_list_sort", "s0"): (lambda v: v == 0, "the call at 0x004ec064 pushes 0"),
     ("prefs_read_int", "s1"): (lambda v: v == 0xFFFFFFFF, "the call at 0x00586f58 pushes -1"),
     ("save_game", "s2"): (lambda v: v != 0,
@@ -5372,12 +5375,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 e = apart % EDGES[k.base] if edge else rng.choices(range(EDGES[k.base]), (6, 1, 1))[0]
                 apart //= EDGES[k.base]
                 cities_ = ctx.setdefault("trade-city", [])
-                # None only for the second: city_reaches_capital's is its
-                # capital's slot, which can be empty (0x004addc0); no call
-                # shows a first of none (0x004ade27 and 0x004adeb1 pass their
-                # own city).
-                vals[j] = 0 if e == 1 and cities_ else cities_[0] if e == 2 and cities_ else \
-                    trade_city_object(rng, lay, st)
+                vals[j] = 0 if e == 1 else cities_[0] if e == 2 and cities_ else trade_city_object(rng, lay, st)
                 cities_.append(vals[j])
             elif k.base == "count":
                 e = index % EDGES[k.base] if edge else rng.randrange(EDGES[k.base])
@@ -6448,21 +6446,30 @@ def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[S
 
 
 def id_list_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
-    """A list by id (id-list), with the tile units' no_unit after it, -1:
-    with ID_LIST_SLOTS slots of random words, 0 now and then, as every list
-    has its slots from its construction (id_list.h), and its last slot
-    ID_LIST_LASTS[edge // 2]; random ones a last from -1 to the end of
-    them."""
-    last = ID_LIST_LASTS[edge // 2] if edge is not None else rng.randrange(-1, ID_LIST_SLOTS) & M32
-    words = [0 if rng.random() < 0.2 else rng.getrandbits(32) for _ in range(2 * ID_LIST_SLOTS)]
-    slots = lay.place(4 * len(words), 0)
-    st.write(slots, b"".join(w.to_bytes(4, "little") for w in words))
+    """A list by id (id-list), with the tile units' no_unit after it, -1,
+    which only its static initialiser writes: with ID_LIST_SLOTS slots of
+    random words, 0 now and then, or none (id_list.h's slots), and its last
+    slot ID_LIST_LASTS[edge // 2], with slots for an even edge; random ones
+    mostly have slots, and a last from -1 to the end of them."""
+    if edge is not None:
+        has_slots, last = edge % 2 == 0, ID_LIST_LASTS[edge // 2]
+    else:
+        has_slots, last = rng.random() < 0.9, rng.randrange(-1, ID_LIST_SLOTS) & M32
+    slots = 0
+    if has_slots:
+        words = [0 if rng.random() < 0.2 else rng.getrandbits(32) for _ in range(2 * ID_LIST_SLOTS)]
+        slots = lay.place(4 * len(words), 0)
+        st.write(slots, b"".join(w.to_bytes(4, "little") for w in words))
     data = Sparse(0x1C)
     data[0x04:0x08] = slots.to_bytes(4, "little")
     data[0x10:0x14] = last.to_bytes(4, "little")
     data[0x18:0x1C] = M32.to_bytes(4, "little")
     a = lay.place(len(data), 0)
     st.write(a, data)
+    if not slots:
+        value_ranges.reached(st, a + 4, "a list's slots before its first allocation: the tile units' global, zero "
+                             "until the game's reset allocates them (0x004c8da0), or a city's citizens, which its "
+                             "construction leaves without (civ3/game/city.cpp); the lookups check for none")
     return a
 
 

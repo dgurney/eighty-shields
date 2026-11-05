@@ -1915,8 +1915,8 @@ values = [0, 9999]
 why = "the constants its five calls push: 9999 at 0x0042266e, 0 at the others"
 
 ["diplomacy_form_set_their_message:s0"]
-values = [3, 4, 9, 10, 11, 12, 13, 18, 43, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 60, 62, 63, 64, 65, 66, 67, 70, 73, 74, 76, 77]
-why = "the messages that 42 of its 46 calls push (the other four, 0x0050814b, 0x00508435, 0x0051669e and 0x005168e7, push theirs before their blocks)"
+values = [3, 4, 9, 10, 11, 12, 13, 16, 18, 28, 43, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 70, 71, 73, 74, 76, 77]
+why = "the messages its 46 calls push: constants, 0x0050814b's 16 and 0x00508435's 28 before their blocks, and 0x0051669e's and 0x005168e7's one of the constants 0x00516260 sets"
 
 ["_lock:s0"]
 lo = 1
@@ -2009,9 +2009,14 @@ hi = 31
 why = "the player whose city or building the site is for, -1 for none, as real games pass: one of the game's 32 players (kind:player-id)"
 
 ["diplomacy_item_lasts:s0"]
-lo = 0
-hi = 10
-why = "a deal item's kind, which its four calls read from the item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): 0 a treaty to 10 a unit (kind:deal-kind)"
+lo = -2147483648
+hi = 2147483647
+why = "a deal item's kind, which its four calls read from the item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): the deals' lists are the player record's, whose reader takes each item's three dwords from the save unchecked (civ3/game/player.cpp, the lists' read), so nothing bounds it"
+
+["diplomacy_item_lasts:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "a deal item's sub-kind, which its four calls read from the item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): the deals' lists are the player record's, whose reader takes each item's three dwords from the save unchecked (civ3/game/player.cpp, the lists' read), so nothing bounds it"
 
 ["players[]|victory_points[]"]
 lo = 0
@@ -2032,3 +2037,13 @@ why = "a noise map's seed: the map's seed plus a step's constant, its complement
 lo = 0
 hi = 2000
 why = "a Win32 error the platform gives: the files' errors (platform/include/platform/file.h, windows_error: 0 to 6, 18, 80, 87, 112, 123, 131, 183) and the last errors the HLE sets (hle/src/, set_last_error: those and 8, 120, 122, 126, 127, 203, 1006 and 2000, ERROR_INVALID_PIXEL_FORMAT), which _getptd's SetLastError only puts back (0x0064dcee, civ3/crt/mt.cpp)"
+
+["list_box_id_at:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a row that nothing bounds before the call: the grid's click computes it from the click's coordinates by divisions (0x0061ed40), 0x00615fa0, 0x0061ccf0 and 0x0061e6e0 pass their own callers' row on, and the hand-written list box passes its row and selection (civ3/ui/list_box.cpp); the lookup itself checks the row"
+
+["kind:list-id"]
+lo = -2147483648
+hi = 2147483647
+why = "an id that nothing bounds before the lookup, which checks it against the list's slots itself: tile_units_get's 91 and id_list_object's 93 calls pass ids read from fields, such as a player's capital (0x00a52ec4, 0x004b1190, 0x004b3c30), a tile's unit or a unit's next, which the saves' records hold as written and their readers take unchecked (civ3/game/player.cpp, unit.cpp)"
