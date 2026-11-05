@@ -3190,9 +3190,10 @@ args = ["ecx=tile", "enum:3", "span:-2147483648,1073741824", "span:-1,134", "spa
 returns = "none"
 level = "native"
 
+# Its calls pass -1 (none) or a city's id as a city is placed (0x00566270).
 [tile_set_city]
 address = 0x005eac80
-args = ["ecx=tile", "one-of:0xffffffff,0xffff,0,1,0x10005"]
+args = ["ecx=tile", "one-of:0xffffffff,0,1"]
 returns = "none"
 level = "native"
 
@@ -3220,9 +3221,11 @@ args = ["ecx=tile:tile_terrain_type@0xc8,thiscall1@0xc", "only-of:1,2,4,8,0x10,0
 returns = "none"
 level = "native"
 
+# Its calls pass -1 (none) or an airfield's, radar tower's or outpost's id
+# as it is placed.
 [tile_set_building]
 address = 0x005eacf0
-args = ["ecx=tile", "one-of:0xffffffff,0xffff,0,1,0x10005"]
+args = ["ecx=tile", "one-of:0xffffffff,0,1"]
 returns = "none"
 level = "native"
 
