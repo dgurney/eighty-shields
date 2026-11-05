@@ -1957,3 +1957,13 @@ why = "a tile's x plus the x offset of a tile around it that its callers add, of
 lo = -32
 hi = 393
 why = "a tile's y plus the y offset of a tile around it that its callers add, off the map by up to 32: a map is at most 362 tiles high (docs/re/players.md, the new game's setup, step 2) and neighbor_offset's offsets reach 2 tiles a ring, 16 rings for the largest index the game passes (the bombard reach's 1088, kind:bombard-direction)"
+
+["units[]|damage"]
+lo = 0
+hi = 2147483647
+why = "hit points lost, never below 0 (docs/re/units.md, Fields, damage): below the unit's hit points, its EXPR record's base_hit_points plus its type's hit_point_bonus, both a file's values that their readers take unbounded (docs/re/bic.md), and an army's the sum of its units' (0x005bccaf)"
+
+["date_set_turn:s0"]
+lo = 0
+hi = 1000
+why = "a turn of the game: the game's turn, a city's founding turn (or year_to_turn of the year an older save kept for it), the oldest autosave's turn, a history's turns or the turn limit (civ3/game/city.cpp, city_founding.cpp, save.cpp, world_turn.cpp, victory.cpp), none past the turn limit, which the GAME reset clamps to 1..1000 (scenario|game_setup.turn_limit)"

@@ -2088,7 +2088,8 @@ def flip(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict,
     # change shows in: the owner in disorder, of no culture and without
     # its capital last turn, no units quelling.
     strong = e == 3 and rng.random() < 0.4
-    w32(st, city + CITY_GRACE, rng.choice((1, 3, 0x7FFFFFFF)) if e == 0 else
+    # (A grace the game sets, 1 or 10, or one counted down from them.)
+    w32(st, city + CITY_GRACE, rng.choice((1, 3, 10)) if e == 0 else
         (0 if rng.random() < 0.9 else rng.choice((-1, -5))))
     flags = unit_queries.read32(st, game + unit_commands.GAME_FLAGS) & ~FLIP_GAMES
     w32(st, game + unit_commands.GAME_FLAGS, flags | (0 if e == 1 else FLIP_GAMES))
