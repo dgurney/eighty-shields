@@ -552,7 +552,13 @@ with its arguments, to be in the call log more or fewer times, anywhere
 (`known.Call`, the battle's round pauses): the logs compare as the same
 with every such call left out and as many others, where neither ran out
 of room, and the stub takes no result from the queue, so that the calls
-after it get the same results. TOP, the control word, the other status bits and
+after it get the same results. An entry may name the registers and the memory
+that may differ (`known.Range`: from 0, from a register's value in the state, or
+from a pointer that Unicorn's run left), and may hold only in the states whose
+original run shows a game bug's precondition (`known.Ran`: Unicorn ran some of
+the original's addresses and none of others, by the blocks it ran; the
+captive's way home, docs/re/units.md, "The fleet's AI"); in every other state
+the test compares exactly. TOP, the control word, the other status bits and
 registers, and all other memory stay exact. A state that differs
 otherwise fails its test, whatever its group shows otherwise.
 

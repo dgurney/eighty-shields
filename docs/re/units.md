@@ -1426,17 +1426,55 @@ the source's comments give the order of their choices.
   (0x0044f400), which the captive's way home and the naval
   transports take: the nearest of its landmass by path that its owner may
   enter, else the first of all by the length the last search left (see
-  below).
+  "A deliberate departure" below).
 
 What the rewrite keeps of the original's quirks: the airdrop value's count
 of unoccupied neighbours, which asks whether the dropped tile, not the
-neighbour, is on the map. Two of the game's bugs read locals that may
-never have been set, which the rewrite takes as nothing found: the
-captive's victory location's second pass compares the length of the last
-path searched, and the naval transport's port search asks whether a
-captive is on the tile its last search of the map ended on (it means the
-port city's). Where no search ran, the original reads what the frame
-held.
+neighbour, is on the map.
+
+**A deliberate departure.** Two of the game's bugs read locals that may
+never have been set. The rewrite takes them as nothing found, which the
+user chose over reproducing what the frame held (#291); the game differs
+from the original there.
+
+1. The captive's victory location (0x0044f400). Its first pass searches a
+   path (`trade_net_set_unit_path`, the call at 0x0044f5b5) only to the
+   victory locations of the unit's landmass that it may enter and doesn't
+   stand on. Where none is found, the second pass (its body at 0x0044f637)
+   goes over every place the unit may enter and compares the length the last
+   search left (0x0044f715). Where no search ran in the call, that is what
+   earlier code left at the frame's depth: the original takes the first such
+   place whose leftover is under 9999 (signed), the rewrite none, and it
+   skips the second pass's queries, which change nothing. The result
+   decides the move that follows. `take_captive_home` (0x0044f760) returns 0
+   instead of going home, and the attackers, the defenders and the armies,
+   which take it with a captive (`bring_captive`), go on with the rest of
+   their move. A naval transport, which asks with itself as the unit (always
+   at sea, so never with a search), heads for its owner's capital instead.
+2. The naval transport's port search (0x0045a170). With a captive in a
+   city, its first search weighs a port by a quarter where a captive is on
+   the tile its last scan of the map ended on (meaning the port's, the
+   in-bounds check at 0x0045b809). The tile's x and y are unset where none
+   of its three scans ran (their stores at 0x0045a759, 0x0045aa43 and
+   0x0045b06d). The rewrite takes no tile, which decides the port and the
+   transport's move.
+
+Real games reach both. Of the install's scenarios only `4 MP Middle
+Ages.biq` plays Reverse Capture the Flag ("Reverse Capture the Flag"
+above): its GAME `rules` 0x2b209 reach `Game::flags` (bits 0x6ffe0, where
+`use_default_rules` is 0, 0x00494000), and its map's one victory point
+(TILE `unknown_22`, tile 5873, Jerusalem) is on landmass 0 of 40, with
+`auto_place_victory_locations` 0. An AI's carrier that may not enter
+Jerusalem, or that is on another landmass, and every transport carrying
+one, takes the second pass with nothing searched. The golden master's
+aiflag session plays it (`saves/middle_ages_flags.SAV`, #292).
+
+The tester's `overrides` suite allows these differences only in the states
+whose original run shows the precondition, from the blocks Unicorn ran
+(`known.py`'s `CAPTIVE_UNSEARCHED` and `PORT_UNSCANNED`). Every other state
+of these functions compares exactly. For `unit_ai_captive_home` only the
+result and its stubs' traces may differ; for the others, whatever the move
+that follows writes.
 
 ### Reverse Capture the Flag
 

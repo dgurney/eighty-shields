@@ -36,9 +36,9 @@ from ..lift import FLAGS, FunctionLifter
 from . import harness, heavy, known, templates as T
 from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
-from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
+from .harness import (CODE_BASE, DATA, EBX, OPT_COVER, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
                       check_warnings, default_build_dir, hb, link_variants)
-from .known import FP_RANGE, M1, MEM, STATUS, Allow, Known, tols
+from .known import FP_RANGE, M1, MEM, STATUS, Allow, Known, Ran, Range, tols
 from .report import compared_nothing, parse
 from .values import dbits
 
@@ -77,6 +77,19 @@ def x87_fixed(rc: int, values: list[float]):
 def x87_test(code: list[str], desc: str, rc: int, values: list[float], allow: Allow | None) -> Test:
     t = Test(T.t_plain(code), "self", "x87", desc, StateGen(x87=x87_fixed(rc, values)), opts=OPT_X87, nstates=4)
     t.known = Known("", "", allow, 0) if allow else None
+    return t
+
+
+# The game address that copied_test's code stands for.
+COPIED = 0x00400000
+
+
+def copied_test(code: list[str], desc: str, allow: Allow) -> Test:
+    """`code` as a copy of a game function at COPIED, whose blocks Unicorn's
+    runs record (known.Ran), on an x87 stack rounding down."""
+    t = x87_test(code, desc, 1, [0.1], allow)
+    t.snip.copy_of = (COPIED, 0, 0x100)
+    t.opts |= OPT_COVER
     return t
 
 
@@ -150,6 +163,18 @@ def main(argv=None) -> int:
          (0, 4, 0, 0, 0, 0), False),
         (x87_test(fst, "fst m32 rounding down, another address allowed", 1, [0.1], Allow(mem=((M1 + 4, 1),))),
          (0, 4, 0, 0, 0, 0), False),
+        # float(0.1) rounded down, and its bits in eax.
+        (x87_test(fst + [f"mov eax, dword ptr [{hb(M1)}]"], "fst m32 rounding down, eax and the float allowed", 1,
+                  [0.1], Allow(regs=("eax",), ranges=(Range(None, M1, 4),))), (0, 0, 0, 0, 0, 4), False),
+        (x87_test(fst + [f"mov eax, dword ptr [{hb(M1)}]"], "fst m32 rounding down, another register allowed", 1,
+                  [0.1], Allow(regs=("ebx",), ranges=(Range(None, M1, 4),))), (0, 4, 0, 0, 0, 0), False),
+        (x87_test(fst + [f"mov eax, dword ptr [{hb(M1)}]"], "fst m32 rounding down, another range allowed", 1,
+                  [0.1], Allow(regs=("eax",), ranges=(Range(None, M1 + 4, 4),))), (0, 4, 0, 0, 0, 0), False),
+        (copied_test(fst, "fst m32 rounding down, in states that ran the copy",
+                     Allow(ranges=(Range(None, M1, 4),), when=(Ran((COPIED,)),))), (0, 0, 0, 0, 0, 4), False),
+        (copied_test(fst, "fst m32 rounding down, in states that did not run the copy",
+                     Allow(ranges=(Range(None, M1, 4),), when=(Ran((COPIED,), (COPIED,)),))), (0, 4, 0, 0, 0, 0),
+         False),
         (nan_test([f"fstp dword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m32 without the NaN rule", False),
          (0, 4, 0, 0, 0, 0), False),
         (nan_test([f"fstp dword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m32 (unaligned)", True),

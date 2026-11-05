@@ -728,7 +728,7 @@ class Build:
                 kept = " all" if keeps is None else " keep" + "".join(f" {o & M32:x} {n:x}" for o, n in keeps)
                 head.append(f"O {s.entry - entry_off:x} {size:x} {lo:x} {s.entry:x} {end:x}{kept}")
         if t.known:
-            head += spec_lines(t.known.allow, t.places)
+            head += spec_lines(t.known.allow, t.places, copies_of(t.snip))
         if t.limits:
             head.append(f"M {t.limits[0]:x} {t.limits[1]:x}")
         head.append("I " + " ".join(f"{p:x}" for p in own_pages(t)))
@@ -796,7 +796,7 @@ class Build:
             for v in t.variants:
                 head.append(f"D {v.tid:x} " + " ".join(f"{a.entry:x} {b.entry:x}" for a, b in v.redirect))
                 if v.known:
-                    head += spec_lines(v.known.allow, v.places)
+                    head += spec_lines(v.known.allow, v.places, copies_of(t.snip))
             f.write("".join(line + "\n" for line in head).encode())
             n = t.nstates or nstates
             # Each state goes to the driver as soon as it is made, as the

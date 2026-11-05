@@ -13,6 +13,7 @@ memory stay exact unless an entry allows them.
 
 from __future__ import annotations
 
+import itertools
 import re
 import zlib
 from dataclasses import dataclass
@@ -61,6 +62,28 @@ class Call:
     args: tuple[int, ...]
 
 
+REG_NAMES = ("eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi")  # driver.cpp: kRegNames
+
+
+@dataclass(frozen=True)
+class Range:
+    """Memory that may differ: `size` bytes from `offset` past a base, which
+    is 0 (None), a register's value in the state (its name), or the dword
+    at an address after the original's run (an int)."""
+    base: str | int | None
+    offset: int
+    size: int
+
+
+@dataclass(frozen=True)
+class Ran:
+    """A precondition of the allowance, shown by the original's own run of
+    a state: it ran every game address of `all` and none of `none`, in any
+    copy of their functions in the test's code."""
+    all: tuple[int, ...]
+    none: tuple[int, ...] = ()
+
+
 @dataclass(frozen=True)
 class Allow:
     kinds: int = 0
@@ -68,6 +91,15 @@ class Allow:
     st: tuple[Tol, ...] = ()
     mem: tuple[tuple[int, int], ...] = ()  # (address of a float, ulps)
     calls: tuple[Call, ...] = ()
+    regs: tuple[str, ...] = ()  # general registers that may differ
+    ranges: tuple[Range, ...] = ()
+    # What a game function's stubs leave of the calls they took
+    # (gen_overrides.record): the call log, its header, the queue's next
+    # result and count_units_at's last count.
+    stub_traces: bool = False
+    # The states the allowance holds in: those that one of these shows the
+    # precondition in (all states where there is none).
+    when: tuple[Ran, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -85,6 +117,12 @@ def tols(regs, mode: str, ulps: int = 0) -> tuple[Tol, ...]:
 
 
 ANY = Allow(REGS | MEM | STATUS | ST | X87CTL, 0xFFFF)
+# The captive's victory location (0x0044f400) ran its second pass's body
+# with no path searched in the call (docs/re/units.md, "The fleet's AI").
+CAPTIVE_UNSEARCHED = Ran((0x0044F637,), (0x0044F5B5,))
+# The naval transport's port search (0x0045a170) asked after the tile of
+# the last scan of the map, and none of its three scans ran.
+PORT_UNSCANNED = Ran((0x0045B809,), (0x0045A759, 0x0045AA43, 0x0045B06D))
 CYRIX = "Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one"
 EXP_TABLE = "CRT exp() entry in the unused exp dispatch table: fscale results beyond the double exponent range"
 EXP_CORE = "CRT exp() core: fscale results beyond the double exponent range"
@@ -97,21 +135,25 @@ TRANSCENDENTAL = ("transcendental functions are computed with libm in double pre
 KNOWN: list[Known] = [
     Known(r"^(shld|shrd) r16, r16, imm \|", "shld/shrd with 16-bit operands are not translated (lift error, traps); "
           "the game has none", Allow(STATUS), 6624),
-    Known(r"^override unit_ai_(take_)?captive_home \| civ3_unit_ai_(take_)?captive_home against ",
-          "where no path to a victory location of the captive's landmass was searched, the original's second pass "
-          "compares the length of a path search that never ran, a local that holds what earlier code left there "
-          "(the game's bug); the hand-written one finds none then, and the way home with "
-          "it (docs/re/units.md, \"The fleet's AI\")",
-          # 61 with the reachable AI profiles and complete sea outputs (#271).
-          ANY, 61),
-    Known(r"^override unit_ai_(army|defence|offence|naval_transport) \| "
-          r"civ3_unit_ai_(army|defence|offence|naval_transport) against ",
-          "the same, for the move functions of the attackers, the defenders and the armies, which take a captive "
-          "they carry home (bring_captive, in a game of Reverse Capture the Flag) through the captive's search, "
-          "and of the transports, which head for its home's landmass",
-          # 325 with the larger reachable AI worlds and complete sea outputs
-          # (#271): army 47, defence 165, offence 98 and transport 15.
-          ANY, 325),
+    Known(r"^override unit_ai_captive_home \| civ3_unit_ai_captive_home against ",
+          "the game's bug: where no path to a victory location of the unit's landmass was searched, the original's "
+          "second pass compares the length a search that never ran left in its local; the hand-written one finds "
+          "none then and asks nothing more (a departure the user chose, docs/re/units.md, \"The fleet's AI\"), "
+          "which changes its result and the calls of count_units_at's stub that the second pass makes",
+          Allow(regs=("eax",), stub_traces=True, when=(CAPTIVE_UNSEARCHED,)), 35),
+    Known(r"^override unit_ai_(take_captive_home|army|defence|offence) \| "
+          r"civ3_unit_ai_(take_captive_home|army|defence|offence) against ",
+          "the same bug, through the captive's way home (take_captive_home, which the attackers, the defenders and "
+          "the armies take with a captive in Reverse Capture the Flag): its choice decides the move that follows, "
+          "the go-to's or the rest of the move function's",
+          # take_captive_home 28, army 52, defence 153 and offence 88.
+          Allow(REGS | MEM, when=(CAPTIVE_UNSEARCHED,)), 321),
+    Known(r"^override unit_ai_naval_transport \| civ3_unit_ai_naval_transport against ",
+          "the same bug, where a transport carrying a captive heads for its home; and the port search's, which asks "
+          "whether a captive is on the tile the last scan of the map ended on, unset where no scan ran, which the "
+          "hand-written one takes as no tile (docs/re/units.md, \"The fleet's AI\"): either decides the move that "
+          "follows",
+          Allow(REGS | MEM, when=(CAPTIVE_UNSEARCHED, PORT_UNSCANNED)), 11),
     Known(r"^override map_make_regions \| civ3_map_make_regions against ",
           "a region's first choice at the map's edge reads the words its frame's end holds before any choice of "
           "the map wrote them, what the shuffle's last draw left there; a generated map "
@@ -208,12 +250,39 @@ def match(group: str, desc: str) -> Known | None:
     return None
 
 
-def spec_lines(a: Allow, places: dict[str, int] | None = None) -> list[str]:
+def spec_lines(a: Allow, places: dict[str, int] | None = None, copies=()) -> list[str]:
     """The driver's spec lines for an allowance, with `places` the named
-    globals' places in the tester (Call.this)."""
+    globals' places in the tester (Call.this) and `copies` the copies of
+    game functions in the test's code (harness.copies_of), where Ran's
+    addresses are."""
     out = [f"A {a.kinds:x} {a.fsw:x}"]
     out += [f"P {t.st:x} {MODES[t.mode]:x} {t.ulps:x}" for t in a.st]
     out += [f"Q {addr:x} {ulps:x}" for addr, ulps in a.mem]
+    if a.regs:
+        out.append(f"r {sum(1 << REG_NAMES.index(r) for r in a.regs):x}")
+    ranges = list(a.ranges)
+    if a.stub_traces:
+        # Imported here, once the tester has put its compiled modules in place.
+        from .gen_overrides import LOG_COUNT, LOG_END, LOG_SIZE, RESULTS, UNITS_COUNTED
+
+        ranges += [Range(None, LOG_COUNT, 0xC), Range(LOG_END, -LOG_SIZE, LOG_SIZE), Range(None, RESULTS, 4),
+                   Range(None, UNITS_COUNTED, 4)]
+    for r in ranges:
+        base = "a" if r.base is None else f"r{REG_NAMES.index(r.base):x}" if isinstance(r.base, str) else f"p{r.base:x}"
+        out.append(f"m {base} {r.offset & 0xFFFFFFFF:x} {r.size:x}")
+    for r in a.when:
+        def code(game: int) -> list[int]:
+            return [s.entry - s.copy_of[1] + game - s.copy_of[0] for s in copies
+                    if s.copy_of[0] <= game < s.copy_of[0] + s.copy_of[2]]
+        need = [code(g) for g in r.all]
+        # A precondition whose code the test has no copy of holds in no
+        # state; a ruled-out address without a copy never runs.
+        if any(not c for c in need):
+            raise ValueError(f"no copy of {[hex(g) for g, c in zip(r.all, need) if not c]} in the test's code")
+        # Any copy may be the one the state runs: a c line for each, and the
+        # ruled-out addresses in none of them.
+        none = " ".join(f"{x:x}" for g in r.none for x in code(g))
+        out += ["c " + " ".join(f"{x:x}" for x in pick) + " / " + none for pick in itertools.product(*need)]
     if a.calls:
         from .gen_overrides import LOG_COUNT, LOG_SIZE
 
