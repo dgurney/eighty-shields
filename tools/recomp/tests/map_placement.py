@@ -31,8 +31,7 @@ its combined ones, whose edge cases combine:
   territory at the ends of the checks' reaches from its middle (RINGS).
 - site-x, site-y: a place of the site-map's map: its first, last or middle
   row or column, else any;
-- site-player: a player, mostly one of the first four, else -1 or any of
-  the 32;
+- site-player: a player, mostly one of the first four, else -1 or any;
 - site-multiplier, site-seed, site-slot, site-coastal: the steps' arguments:
   the seed's multiplier (1, as the generation's one call of each step
   pushes), the start locations' seed
@@ -272,7 +271,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return site_map(rng, lay, st, guests, edge, ctx)
     if base == "site-player":
         return ([0, 1, M32][edge] if edge is not None else
-                rng.randrange(4) if rng.random() < 0.85 else rng.choice((M32, rng.randrange(32))))
+                rng.randrange(4) if rng.random() < 0.85 else rng.choice((M32, rng.getrandbits(32))))
     if base == "site-multiplier":
         return 1
     if base == "site-seed":

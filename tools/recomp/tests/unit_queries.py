@@ -1297,8 +1297,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         e = edge if edge is not None else rng.choices(range(CIV_EDGES), (6, 2, 1))[0]
         if e == 0 and civ_ids:
             return rng.choice(civ_ids)
-        # (A RACE index, as the callers pass a civilization's.)
-        return rng.choice([v for v in range(9) if v not in civ_ids] or [8]) if e < 2 else rng.randrange(32)
+        return rng.choice([v for v in range(9) if v not in civ_ids] or [8]) if e < 2 else rng.getrandbits(32)
     if base == "query-filter":
         # One the callers pass (CALLED_FILTERS).
         v = edge if edge is not None else rng.randrange(CALLED_FILTERS)

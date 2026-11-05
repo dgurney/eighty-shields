@@ -2004,9 +2004,9 @@ hi = 2147483647
 why = "the new game's seed, conquests.ini's WorldSeed (docs/re/exe-os.md, the preferences; civ3/game/prefs.cpp), a number the file holds that prefs_read_int takes as it is"
 
 ["kind:site-player"]
-lo = -1
-hi = 31
-why = "the player whose city or building the site is for, -1 for none, as real games pass: one of the game's 32 players (kind:player-id)"
+lo = -2147483648
+hi = 2147483647
+why = "the player whose city the site is for: its six calls (0x0044249d, 0x0045f687, 0x00476239, 0x004db0a9, 0x004dd9cd, 0x005c20ca) push a player passed on or read from a unit's or the screen's fields, with nothing bounding it before the call, and the test itself compares it only with a building's owner (docs/re/map.md, map::city_site_blocked)"
 
 ["diplomacy_item_lasts:s0"]
 lo = -2147483648
@@ -2047,3 +2047,8 @@ why = "a row that nothing bounds before the call: the grid's click computes it f
 lo = -2147483648
 hi = 2147483647
 why = "an id that nothing bounds before the lookup, which checks it against the list's slots itself: tile_units_get's 91 and id_list_object's 93 calls pass ids read from fields, such as a player's capital (0x00a52ec4, 0x004b1190, 0x004b3c30), a tile's unit or a unit's next, which the saves' records hold as written and their readers take unchecked (civ3/game/player.cpp, unit.cpp)"
+
+["kind:query-civ"]
+lo = -2147483648
+hi = 2147483647
+why = "a player's civilization, which the alliance's calls read from players[].race (0x00a52eb8 + 0x20e4 a player, at its 84 calls) with nothing bounding it before the call: the save's player record holds it, and its reader takes it unchecked (civ3/game/player.cpp)"
