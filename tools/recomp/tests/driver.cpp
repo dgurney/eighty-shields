@@ -41,10 +41,17 @@
 //   J <header> <size> <word>...                           a call that may be in the call log more or fewer times, as these
 //                                                         words (at <header> the log's count, hash, next dword and end; it
 //                                                         keeps <size> bytes)
+//   r <mask>                                              general registers that may differ, by kRegNames' bit
+//   m <base> <offset> <size>                              memory that may differ: [offset, offset + size) from 0 (base a),
+//                                                         from register k's value in the state (base r<k>), or from the dword
+//                                                         at <addr> after Unicorn's run (base p<addr>)
+//   c <addr>... / <addr>...                               the allowance holds only in states whose Unicorn run ran every
+//                                                         address before the slash and none after it (any c line of the
+//                                                         variant; without one, every state)
 //   D <id> <from> <to> ...                                a variant of the test, reported as test <id>: the same states and
 //                                                         Unicorn's runs of them, against the lifted code with its calls of each
-//                                                         <from> going to the function at <to>; the A, P, Q and J lines after it
-//                                                         are its own
+//                                                         <from> going to the function at <to>; the A, P, Q, J, r, m and c
+//                                                         lines after it are its own
 //   Z [<addr> ...]                                        run the original's lifted code again on each state the first
 //                                                         variant compared, with another fill (check_fill)
 //   E                                                     end of test
@@ -214,11 +221,29 @@ struct Calls {
 	std::vector<std::vector<uint32_t>> records;
 };
 
+// Memory that may differ (m lines): [offset, offset + size) from a base
+// that the state or Unicorn's run gives.
+struct MemRange {
+	enum Base : uint32_t { absolute, reg, ptr } base = absolute;
+	uint32_t at = 0; // the register's index, or the pointer's address
+	uint32_t offset = 0, size = 0;
+};
+
+// The code that a state's Unicorn run must have run, and must not have, for
+// the allowance to hold in it (c lines): a game's bug whose precondition the
+// original's own run shows.
+struct Ran {
+	std::vector<uint32_t> all, none;
+};
+
 struct Allow {
 	uint32_t kinds = 0;
 	uint16_t fsw = 0;
+	uint32_t regs = 0; // by kRegNames' index
 	std::vector<Tol> st;
 	std::vector<MemTol> mem;
+	std::vector<MemRange> ranges;
+	std::vector<Ran> when;
 	Calls calls;
 };
 
@@ -1336,7 +1361,7 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 	};
 	for (int k = 0; k < 8; ++k)
 		if ((l.regs[k] ^ u.regs[k]) & t.gpr_mask[k])
-			add(kRegNames[k], hex(l.regs[k]), hex(u.regs[k]), a.kinds & kind_regs);
+			add(kRegNames[k], hex(l.regs[k]), hex(u.regs[k]), (a.kinds & kind_regs) || ((a.regs >> k) & 1));
 	// The call log, where it differs only in the calls the J lines allow:
 	// then its words and its header's count, hash and pointer are not
 	// compared word by word.
@@ -1362,6 +1387,18 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 	static const int show = std::getenv("DIFFTEST_SHOW") ? std::atoi(std::getenv("DIFFTEST_SHOW")) : 4;
 	int shown = 0;
 	bool words_ok = true; // every differing memory word is allowed
+	// The bytes of the word at w that the m lines allow to differ.
+	auto range_bytes = [&](uint32_t w) {
+		uint32_t bytes = 0;
+		for (const MemRange& r : a.ranges) {
+			const uint32_t base = r.base == MemRange::reg   ? s.regs[r.at]
+			                      : r.base == MemRange::ptr ? rc::rd32(g_umem, r.at)
+			                                                : 0;
+			for (uint32_t b = 0; b < 4; ++b)
+				if (w + b - (base + r.offset) < r.size) bytes |= 0xFFu << 8 * b;
+		}
+		return bytes;
+	};
 	auto in_mem_tol = [&](uint32_t addr) {
 		for (const MemTol& m : a.mem)
 			if (addr + 3 >= m.addr && addr < m.addr + 4) return true;
@@ -1422,7 +1459,7 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 			const StoreBytes sb = store_bytes(w);
 			lv &= ~sb.nan, uv &= ~sb.nan;
 			if (lv == uv) continue;
-			const bool ok = (a.kinds & kind_mem) || !((lv ^ uv) & ~sb.range);
+			const bool ok = (a.kinds & kind_mem) || !((lv ^ uv) & ~(sb.range | range_bytes(w)));
 			words_ok &= ok;
 			if (shown++ < show) add("[" + hex(w) + "]", hex(lv), hex(uv), ok);
 		}
@@ -2422,6 +2459,9 @@ void TestRun::run_state(const State& s, size_t k) {
 	// Unicorn's run that the first variant made, which the others are
 	// compared against as against a kept one.
 	std::optional<Reference> made;
+	// The blocks of Unicorn's run of the state, which a variant's c lines
+	// ask after.
+	std::vector<std::pair<uint32_t, uint32_t>> ran = earlier ? earlier->blocks : std::vector<std::pair<uint32_t, uint32_t>>{};
 	// Whether the first variant's lifted run, the original's, called
 	// through a pointer to no function: a state whose garbage the
 	// original calls, which the others are not compared on either.
@@ -2452,6 +2492,7 @@ void TestRun::run_state(const State& s, size_t k) {
 			std::vector<std::pair<uint32_t, uint32_t>> blocks(g_run_covered.begin(), g_run_covered.end());
 			std::sort(blocks.begin(), blocks.end());
 			add_blocks(g_covered, blocks);
+			ran = blocks;
 			if (g_reached) std::printf("Q %x %zx\n", t.variants[0].id, t.first + k);
 			if (v == 0) foreign += u.foreign;
 			// A run that reached other tests' code is not kept, but
@@ -2520,6 +2561,15 @@ void TestRun::run_state(const State& s, size_t k) {
 			}
 			u = nat;
 		}
+		// Where the original's run shows no precondition of a c line, the
+		// variant's allowance does not hold.
+		static const Allow strict;
+		const Allow& allow = var.allow.when.empty() || std::any_of(var.allow.when.begin(), var.allow.when.end(), [&](const Ran& r) {
+			const auto did = [&](uint32_t a) {
+				return std::any_of(ran.begin(), ran.end(), [&](const auto& b) { return a - b.first < b.second; });
+			};
+			return std::all_of(r.all.begin(), r.all.end(), did) && std::none_of(r.none.begin(), r.none.end(), did);
+		}) ? var.allow : strict;
 		std::string d;
 		bool bad = true;
 		const bool no_function = l.status.find(":indirect call to an address with no function") != std::string::npos;
@@ -2546,9 +2596,9 @@ void TestRun::run_state(const State& s, size_t k) {
 		if (l.status != u.status) {
 			d = " status=" + l.status + "/" + u.status;
 			if (l.status == "fault" || u.status == "fault") d += " fault=" + hex(l.fault) + "/" + hex(u.fault);
-			bad = !(var.allow.kinds & kind_status);
+			bad = !(allow.kinds & kind_status);
 		} else if (l.status == "ok") {
-			bad = diff(t, s, l, u, &var.allow, d);
+			bad = diff(t, s, l, u, &allow, d);
 		} else {
 			// Both trapped the same way. Fault addresses are not compared:
 			// the compiled code may reorder independent loads.
@@ -2771,6 +2821,30 @@ int run(int argc, char** argv) {
 			std::string a, n;
 			ls >> a >> n;
 			t.variants.back().allow.mem.push_back({static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(n))});
+		} else if (tag == "r") {
+			std::string m;
+			ls >> m;
+			t.variants.back().allow.regs = static_cast<uint32_t>(hx(m));
+		} else if (tag == "m") {
+			std::string base, off, size;
+			ls >> base >> off >> size;
+			MemRange r;
+			if (base[0] == 'r') r.base = MemRange::reg, r.at = static_cast<uint32_t>(hx(base.substr(1)));
+			else if (base[0] == 'p') r.base = MemRange::ptr, r.at = static_cast<uint32_t>(hx(base.substr(1)));
+			else if (base != "a") die(("m line with an unknown base: " + line).c_str());
+			if (r.base == MemRange::reg && r.at >= 8) die(("m line with no such register: " + line).c_str());
+			r.offset = static_cast<uint32_t>(hx(off));
+			r.size = static_cast<uint32_t>(hx(size));
+			t.variants.back().allow.ranges.push_back(r);
+		} else if (tag == "c") {
+			Ran r;
+			bool after = false;
+			for (std::string w; ls >> w;) {
+				if (w == "/") after = true;
+				else (after ? r.none : r.all).push_back(static_cast<uint32_t>(hx(w)));
+			}
+			if (!after) die(("c line without a slash: " + line).c_str());
+			t.variants.back().allow.when.push_back(std::move(r));
 		} else if (tag == "J") {
 			std::string h, n;
 			ls >> h >> n;
