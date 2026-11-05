@@ -2278,6 +2278,27 @@ class Filter(unittest.TestCase):
             self.assertIsNone(literal_prefix(re.compile(p)), p)
 
 
+class CoverageExceptions(unittest.TestCase):
+    def test_floor_applies_to_the_blocks_not_excused(self):
+        from .coverage import Unreachable, share
+
+        blocks = set(range(10))
+        entry = Unreachable((8, 9), "unreachable")
+        # 7 of the 8 blocks not excused reached.
+        self.assertEqual(share(7, blocks, {7, 8, 9}, entry), 7 / 8)
+        # A reached excused block does not count toward the rest.
+        self.assertEqual(share(7, blocks, {6, 7, 8}, entry), 6 / 8)
+        self.assertEqual(share(0, {8, 9}, {8, 9}, entry), 1.0)
+
+    def test_every_listed_function_has_blocks(self):
+        from . import coverage
+
+        for name, entry in coverage.EXCEPTIONS.items():
+            with self.subTest(name=name):
+                self.assertTrue(entry.blocks)
+                self.assertEqual(len(entry.blocks), len(set(entry.blocks)))
+
+
 class Cache(unittest.TestCase):
     def test_interrupted_reference_inputs(self):
         from .harness import reference_inputs

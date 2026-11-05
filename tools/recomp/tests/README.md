@@ -454,11 +454,15 @@ state whose result is kept counts as one run anew.
 
 A test whose states never reach the original's interesting paths passes
 as well as one that covers them, so a function whose states reach less
-than `coverage.FLOOR` of its original's blocks fails, unless
-`coverage.EXCEPTIONS` lists it with its reason (a path the game reaches only in a session the golden master
-covers, an error path that no state can make). The fix for one under the
-floor is its generator's, not the list. A run of all the overrides tests
-fails an entry that its function no longer needs. The floor is enforced in
+than `coverage.FLOOR` of its original's blocks fails. `coverage.EXCEPTIONS`
+lists the blocks of a function that no state can reach, with the reason
+(a path no caller in the game takes, an error path that no state can make):
+the function's other blocks must then reach the floor, and a state that
+reaches a listed block, or a listed address that starts none of its blocks,
+fails the entry. A reason rests on the code and on what the readers and
+the editor allow, not on what the install's files happen to hold. The fix
+for one under the floor is its generator's, not the list. A run of all the
+overrides tests fails an entry that its function no longer needs. The floor is enforced in
 every run, including filtered runs; `--coverage-floor` remains accepted
 for existing scripts.
 

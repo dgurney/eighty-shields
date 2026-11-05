@@ -343,7 +343,7 @@ def function_coverage(tests: list[Test], prog, covered: dict[int, set[tuple[int,
         frontier = sorted({(game(x), game(b.start)) for b in fn.blocks.values() if game(b.start) in got
                            for x in set(b.succs) if x in fn.blocks and game(x) not in got})
         n, m = len(blocks), len(blocks & got)
-        rows.append((m / n if n else 1.0, names[va], va, m, n, both, one, branches, missed, frontier))
+        rows.append((m / n if n else 1.0, names[va], va, m, n, both, one, branches, missed, frontier, blocks))
     rows.sort(key=lambda r: (r[0], r[1]))
     return rows
 
@@ -569,7 +569,21 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         listed = coverage.exceptions()
         cov_summary, coverage_detail = coverage_lines(rows, coverage.FLOOR, listed)
         summary += cov_summary
-        under_floor = [r for r in rows if r[0] < coverage.FLOOR and r[1] not in listed]
+        # A listed function's blocks but those its entry excuses reach the
+        # floor, and a state that reaches an excused block, or an excused
+        # address that is no block of the function, makes the entry wrong.
+        wrong_exceptions = []
+        for r in rows:
+            if r[1] in listed:
+                excused = set(listed[r[1]].blocks)
+                if excused - r[10]:
+                    wrong_exceptions.append(f"coverage.EXCEPTIONS excuses addresses of {r[1]} that start none of its "
+                                            f"blocks: {' '.join(f'{a:08x}' for a in sorted(excused - r[10]))}")
+                if reached := excused & r[10] - set(r[8]):
+                    wrong_exceptions.append(f"coverage.EXCEPTIONS excuses blocks of {r[1]} that its states reach: "
+                                            f"{' '.join(f'{a:08x}' for a in sorted(reached))}")
+        under_floor = [r for r in rows if r[0] < coverage.FLOOR and (
+            r[1] not in listed or coverage.share(r[3], r[10], set(r[8]), listed[r[1]]) < coverage.FLOOR)]
         # A listed function that its states now take over the floor, or that
         # no longer has tests, is a stale entry (a filtered run has only some
         # of a function's tests).
@@ -577,14 +591,18 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             shares = {r[1]: r[0] for r in rows}
             stale_exceptions = [n for n in listed if shares.get(n, 1.0) >= coverage.FLOOR]
         for r in under_floor[:40]:
+            what = "of its original's blocks" if r[1] not in listed else "of the blocks coverage.EXCEPTIONS does not excuse"
+            share = r[0] if r[1] not in listed else coverage.share(r[3], r[10], set(r[8]), listed[r[1]])
             summary.append(f"[overrides] {r[1]} "
-                           f"({r[2]:08x}) reaches {r[0]:.1%} of its original's blocks, under the floor of "
+                           f"({r[2]:08x}) reaches {share:.1%} {what}, under the floor of "
                            f"{coverage.FLOOR:.0%} (its states miss the original's paths; see the blocks never "
                            f"reached below)")
         if len(under_floor) > 40:
             summary.append(f"  ... {len(under_floor) - 40} more")
         for n in stale_exceptions:
             summary.append(f"coverage.EXCEPTIONS lists {n}, which reaches the floor or has no test")
+        summary += wrong_exceptions
+        stale_exceptions += wrong_exceptions
     summary.append(f"failing groups: {len(groups_fail)}, groups with known differences: {len(groups_known)} "
                    f"({sum(known_states.values())} states), groups that compared no state: {len(groups_none)}")
 
