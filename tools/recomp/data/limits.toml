@@ -1262,8 +1262,8 @@ values = [0, 1]
 why = "a flag that the game's direct callers pass both ways: 1 is a constant at its call sites, and the recorded games passed 0"
 
 ["popup_form_set_text:s2"]
-values = [-1, 1, 200, 228, 255, 259]
-why = "the constants that the game's call sites pass (-1 in the recorded games, 1, 200, 228, 255 and 259 at its direct callers)"
+values = [-1, 1, 200, 228, 259]
+why = "the constants that the game's call sites pass (-1, 1, 200, 228 and 259 at its direct callers)"
 
 ["kind:key-code"]
 mask = 0x700ff

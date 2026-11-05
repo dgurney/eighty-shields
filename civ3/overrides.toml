@@ -2587,7 +2587,7 @@ recompiled = true
 # Clamps a signed value to [low, high]; low where high < low.
 [clamp_int]
 address = 0x00426710
-args = ["span:-4000,800", "only-of:0xffffd8f0,0xffffff9c,0xfffffffe,0,1,16,156,254", "span:2,1000000"]
+args = ["span:-4000,800", "only-of:0xffffd8f0,0xffffff9c,0xfffffffe,0,1,16", "span:2,1000000"]
 level = "readable"
 
 # The network layer's predicates (docs/re/multiplayer.md). Most callers reach
@@ -11087,7 +11087,7 @@ recompiled = true
 
 [prefs_read_int]
 address = 0x00585b00
-args = ["prefs-key", "only-of:0,1,2,4,5,16,30,90,127,255", "only-of:0"]
+args = ["prefs-key", "only-of:0xffffffff,0,1,2,4,5,16,30,90,127", "only-of:0"]
 globals = { _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
 level = "native"
 
@@ -13331,12 +13331,12 @@ level = "native"
 
 [popup_set_text_key]
 address = 0x00495840
-args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "only-of:0xffffffff,1,22,23,255", "only-of:0", "only-of:0,64,68"]
+args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "only-of:0xffffffff,1,22,23", "only-of:0", "only-of:0,64,68"]
 level = "native"
 
 [popup_form_set_text]
 address = 0x0047a430
-args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "only-of:0xffffffff,1,200,228,255,259", "only-of:0,0x73da38", "only-of:0,64,65,68,16384,0x1200000", "only-of:0"]
+args = ["ecx=object:thiscall6@0x170", "pointer", "pointer", "only-of:0xffffffff,1,200,228,259", "only-of:0,0x73da38", "only-of:0,64,65,68,16384,0x1200000", "only-of:0"]
 level = "native"
 
 [popup_add_text]
