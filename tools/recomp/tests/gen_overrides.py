@@ -5134,6 +5134,23 @@ REACHED_ARGS = {
     ("game_turn_score", "s4"): (lambda v: v == 0,
         "three of its calls push 0 for each of its outputs (0x005475a4, 0x005475f4, 0x005476dd)"),
     ("colony_remove", "s0"): (lambda v: v == 0, "the call at 0x00568b7e pushes 0"),
+    ("popup_add_text", "s0"): (lambda v: v == 0,
+        "the people's turns' call (0x004f5550) passes a text of the lookup at 0x0060f6a0, which gives 0 for an index "
+        "past its table"),
+    ("text_field_set_text", "s0"): (lambda v: v == 0,
+        "0x0061f610 passes the text its window keeps (its tenth word), which nothing before the call tests"),
+    ("context_menu_add_item", "s1"): (lambda v: v == 0,
+        "0x004bf104 passes a text of the lookup at 0x0060f6a0, which gives 0 for an index past its table"),
+    ("window_focus", "s0"): (lambda v: v == 0,
+        "0x00621ed0 passes its own form's control base, 0 where its this is none (in_ECX 0x68), through slot 0x130"),
+    ("triple_list_remove", "s0"): (lambda v: v == 0,
+        "12 of its 14 calls remove the node their walk is at, read or tested before, but the diplomacy screen's "
+        "(0x0050ae23, 0x0050ae51 in 0x00507600) remove nodes it found earlier, which nothing before the calls tests"),
+    ("button_set_tooltip", "s0"): (lambda v: v == 0,
+        "0x00528f20's two calls pass a text of the lookup at 0x0060f6a0, which gives 0 for an index past its table"),
+    ("int_list_contains", "s0"): (lambda v: v == 0,
+        "its calls ask about a unit type, a PRTO index of which 0 is the first: a unit's type (its 0x40, 0x005b660d, "
+        "0x005c4ec0) or one found before (0x004c0faf, 0x005b65de)"),
     ("government_unit_support", "s0"): (lambda v: v == 0,
         "its nine calls (0x0055d0ce to 0x0055e006) pass the id of the player whose maintenance runs, the player's "
         "own, and nothing before them keeps the barbarians out"),

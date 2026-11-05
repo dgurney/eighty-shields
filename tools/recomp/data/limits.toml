@@ -2107,3 +2107,8 @@ why = "a kind: 37 of its 71 calls push constants 4 to 13, many pass building_tex
 lo = -2147483648
 hi = 2147483647
 why = "a message: its calls push 21, 24, 25 and 41, set_their_message passes on its own (0x005161f8: 3 to 77, diplomacy_form_set_their_message:s0), and 0x0051876a and 0x00518a52 the one the form keeps at 0x1390, 0x005177fe one computed before its block, which nothing shown bounds"
+
+["int_list_contains:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a unit type its calls ask about: a unit's type (its 0x40, 0x005b660d, 0x005c4ec0), which the save's unit record holds unchecked (civ3/game/unit.cpp), or one found before (0x004c0faf, 0x005b65de); a PRTO index of a file's count, 0 the first"

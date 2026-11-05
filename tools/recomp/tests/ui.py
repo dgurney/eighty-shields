@@ -623,7 +623,9 @@ def name_list(rng: random.Random, lay, st, edge: int | None, places: dict[str, i
 
 # The list box's class: its size and its virtual bases' places.
 LIST_BOX_SIZE, LIST_BOX_FORM, LIST_BOX_BASE = 0x6D8, 0x64, 0x5DC
-LIST_BOX_TEXTS = (None, b"apple", b"APPLE", b"Cherry", b"missing")
+# The names its two calls look for, a found file's cFileName, never none
+# (0x0062934a, 0x0062957a).
+LIST_BOX_TEXTS = (b"apple", b"APPLE", b"Cherry", b"missing", b"")
 
 
 def list_box_parent(rng: random.Random, lay, st, guests: dict[str, int]) -> int:
@@ -1314,8 +1316,6 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return list_box_parent(rng, lay, st, guests)
     if base == "list-box-text":
         text = LIST_BOX_TEXTS[edge if edge is not None else rng.randrange(len(LIST_BOX_TEXTS))]
-        if text is None:
-            return 0
         a = lay.place(len(text) + 1, 0)
         st.write(a, text + b"\0")
         return a
