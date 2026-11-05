@@ -46,14 +46,6 @@ _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city
 
 
 EXCEPTIONS: dict[str, Unreachable] = {
-    "unit_score_kill": Unreachable(
-        (0x005BF30E, 0x005BF32F, 0x005BF334, 0x005BF337, 0x005BF33E, 0x005BF34C, 0x005BF351,
-         0x005BF35D, 0x005BF36B, 0x005BF377, 0x005BF37F, 0x005BF386, 0x005BF3FF, 0x005BF407,
-         0x005BF457, 0x005BF463, 0x005BF46F),
-        ("the animation queue at 0x005bf30e requires multiplayer at 0x005bf301, inside the "
-         "single-player promotion branch entered at 0x005bf10e; the intervening text parameter, "
-         "map message, unit-count, tile and preferences queries do not change multiplayer_state, "
-         "so this queue insertion runs in no game")),
     "fighter_missile_bombard": Unreachable(
         (0x004A2C42, 0x004A2C4E, 0x004A2C61, 0x004A2C6E, 0x004A2C97, 0x004A2C9C, 0x004A2C9F,
          0x004A2CA6, 0x004A2CB7, 0x004A2CBC, 0x004A2CC4, 0x004A2CD0, 0x004A2CE0, 0x004A2CEA,

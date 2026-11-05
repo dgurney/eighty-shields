@@ -884,8 +884,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if full(ctx) and is_army and read32(st, places["scenario_road_movement_rate"]) == 1:
         members, on_map = max(members, 1), True
     # The AI moves (and founds cities with) units on the map, whose places
-    # its counts of the units there find.
-    if FOUND_WORLDS & set(ctx.get("unit-kinds", ())):
+    # its counts of the units there find. Strike orders also start on it.
+    if FOUND_WORLDS & set(ctx.get("unit-kinds", ())) or "strike-order-unit" in ctx.get("unit-kinds", ()):
         on_map = True
     w, h = m["width"], m["height"]
     if on_map:

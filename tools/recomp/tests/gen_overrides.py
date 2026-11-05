@@ -3389,7 +3389,6 @@ for _addr, _name, _n, _this, _bytes in (
     (0x005c98d0, "unit_animate_sdi", 2, True, ()),
     (0x00474990, "mp_send_nuke", 6, True, ()),
     (0x004b3290, "city_has_unprotected_improvement", 1, True, ()),
-    (0x005d59e0, "map_change_tile_terrain", 3, True, ()),
     (0x0055b1a0, "sight_reveal_tile", 2, True, ()),
     (0x00475940, "mp_send_unit_experience", 2, True, ()),
     (0x00475a60, "mp_send_unit_status", 2, True, ()),
@@ -5149,6 +5148,29 @@ REACHED_KINDS = {
 # real games' sessions do not play, by the function and the input: which
 # values, and the caller that passes them.
 REACHED_ARGS = {
+    **{("load_game", field): (lambda v: 0 <= v < 4,
+        "loading from an existing game after research has advanced a player's era (0..3); "
+        "load_game uses the era after serialize_game_data, stubbed here, for map music "
+        "(civ3/game/save.cpp, load_game)")
+       for field in ("g:players_era", "g:players+0x21d8", "g:players+0x42bc", "g:players+0x63a0", "g:players+0xe730")},
+    ("city_force_resettlement", "g:scenario_city_level_max_size"): (lambda v: 0 <= v <= 1000,
+        "the scenario editor's city-size rule, clamped to 0..1000 by biq_rules_reset "
+        "(civ3/game/biq/game_rules.cpp); the replay's town limit is 6"),
+    ("city_force_resettlement", "g:scenario_city_level_max_size+4"): (lambda v: 0 <= v <= 1000,
+        "the scenario editor's second city-size rule, clamped to 0..1000 by biq_rules_reset "
+        "(civ3/game/biq/game_rules.cpp); the replay's city limit is 12"),
+    ("main_screen_open_right_click_menu", "g:text_param_colors+0x24"): (lambda v: v in (0, 1, 4, 31),
+        "diplomacy_form_print_ai_message case 0x1f writes parameter 9 (AIALLIANCEGREETINGS); "
+        "its name queries set the default grammar from RACE's raw gender/leader_gender "
+        "words (biq_civilization_read, 0x910/0x914, no clamp), and text_param_string "
+        "stores it at 0x00cb8b34 (0x0061c5a0..0x0061c5d0); this misnamed colour word "
+        "can remain from that earlier text before opening the menu"),
+    ("sight_refresh_unit_sight", "g:unit_list+0x14"): (lambda v: v == 100,
+        "IdList starts with capacity 100 before its first growth (civ3/game/id_list.cpp, "
+        "start_capacity and insert); the replay's unit lists had already grown"),
+    ("fighter_finish_air_combat", "s4"): (lambda v: v == 0,
+        "fighter_air_combat passes false when the interceptor loses its last hit point "
+        "(0x004a4520, civ3/game/air_combat.cpp); the replay's interceptors all won"),
     ("popup_show", "g:popup_running"): (lambda v: v != 0,
         "a popup shown while another's modal loop runs, which popup_show sets to itself around its loop "
         "(0x00612a24) and restores after (0x00612a66); a popup's loop shows others (the Civilopedia's link, "

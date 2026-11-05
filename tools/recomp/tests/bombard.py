@@ -43,7 +43,7 @@ import os
 import random
 import struct
 
-from . import city_queries, unit_move, unit_queries
+from . import city_queries, ranges, unit_move, unit_queries
 
 M32 = 0xFFFFFFFF
 
@@ -158,16 +158,17 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
     if base == "credit-unit":
+        ctx["unit-kinds"].add("battle-unit")
         make_world(rng, lay, st, places, guests, ctx, edge, True)
         return credit_world(rng, lay, st, places, ctx)
     if base == "credit-loser":
         q = ctx["query"]
-        if "credit-loser" in ctx and edge != 0:
+        if "credit-loser" in ctx:
             return ctx["credit-loser"]
         winner = ctx["credit-winner"]
         others = [u for u in [q["unit"]] + q["stack"] + q["near"] if u != winner and
                   unit_queries.read32(st, u + 0x34) != unit_queries.read32(st, winner + 0x34)]
-        return 0 if edge == 0 or not others else rng.choice(others)
+        return others[0] if edge == 0 else others[-1] if edge == 1 else rng.choice(others)
     if base == "nuke-victim-flags":
         a = victims(lay, st, places, ctx)
         return [unit_queries.read32(st, a + i * 4) for i in range(8)]
@@ -211,6 +212,11 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         target = [(b["x"], b["y"]), (q["x"], q["y"]), rng.choice(near) if near else (q["x"], q["y"]),
                   ((q["x"] + 2) % ctx["world-map"]["width"], q["y"])][e]
         ctx["strike-target"] = target
+        # The replay's coordinates are samples. An order can target any
+        # valid map tile within its weapon's range, including row/column 0.
+        for slot in ("s0", "s1"):
+            ranges.reached(st, slot, "a valid strike target selected on the world's map "
+                           "(unit_check_bombard_target and the strike order, docs/re/combat.md)")
         if ctx["function"] == "unit_nuke" and rng.random() < 0.5:
             sdi_world(rng, st, places, ctx, None)
         return target[0] & M32
@@ -220,6 +226,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return air_world(rng, lay, st, places, guests, ctx, edge)
     if base.startswith("air-"):
         q = ctx["air"]
+        if base in ("air-x", "air-y"):
+            ranges.reached(st, "s2" if base == "air-x" else "s3",
+                           "an interception at the bomber's valid map tile, passed by "
+                           "unit_try_flying_over_tile (0x005c68a0) to fighter_air_combat")
         return q[{"air-rival": "rival", "air-x": "x", "air-y": "y"}[base]]
     if base == "bombard-unit":
         return make_world(rng, lay, st, places, guests, ctx, edge)
@@ -306,6 +316,12 @@ def credit_world(rng, lay, st, places, ctx):
     if rng.random() < 0.5:
         w32(st, winner + 0x44, 3)
         w32(st, winner + 0x48, unit_queries.read32(st, winner + 0x48) & ~0x20)
+    # Kill credit is given to the survivor, including when a scenario's
+    # elite level has fewer hit points than another experience level.
+    levels = unit_queries.read32(st, places["scenario_experience"])
+    hp = unit_queries.read32(st, levels + unit_queries.EXPR_SIZE * unit_queries.read32(st, winner + 0x44) + unit_queries.EXPR_HP)
+    hp += unit_queries.read32(st, t + unit_queries.TYPE["hit_point_bonus"])
+    w32(st, winner + UNIT_DAMAGE, min(unit_queries.read32(st, winner + UNIT_DAMAGE), hp - 1))
     leader = rng.randrange(r["n"])
     w32(st, places["scenario_battle_created_unit"], leader)
     counts = [[0] * r["n"] for _ in range(32)]
