@@ -228,6 +228,11 @@ void make_regions(Cpu& c, Map map) {
 		map.landmass_regions()[k & 0xffff] = 0;
 	rng.state() = u32(map.seed()) + 0xd431;
 	shuffle_words(c, depth, map, rng, order);
+	// The words grow_region keeps at its frame's end (8 below its entry esp,
+	// its return address after its three arguments): no region before the
+	// map's first look, where the original's hold what the shuffle left at
+	// that depth (docs/re/map.md, "A deliberate departure").
+	for (uint32_t q = 0; q < 4; ++q) rc::wr16(c.mem, c.esp - grow_depth - 0x10 - 8 + q * 2, 0xffff);
 
 	const auto at = [&](uint32_t j) { return uint32_t{rc::rd16(c.mem, order + (j & 0xffff) * 2)}; };
 	const auto region_of = [&](uint32_t index) { return uint16_t{map.tile_regions()[index & 0xffff]}; };
@@ -293,8 +298,9 @@ void make_regions(Cpu& c, Map map) {
 // four tiles joined, it gives tiles away again (below): the four words at
 // the end of the frame hold the regions of the tiles around one, set only
 // for those on the map, so that one off the map keeps the last value
-// there, of an earlier look or call, as in the original (make_regions
-// gives a map's first look what the original's callees leave there).
+// there, of an earlier look or call, as in the original; before the map's
+// first look make_regions sets them to no region (docs/re/map.md, "A
+// deliberate departure").
 void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 	constexpr uint32_t depth = 0x24;
 	const Random rng(c, c.esp - 0x24);

@@ -1497,15 +1497,65 @@ region), until the count stops changing; the four words of that choice
 are the frame's last eight bytes, and only those of tiles on the map are
 written, so a tile at the map's edge reads what the last choice, of this
 call or an earlier one, left there, which the rewrite keeps at the same
-place. Before a map's first choice, the words are what the regions' shuffle
-left at that depth (its last draw's, `random_int(1)`: `_ftol`'s result's
-upper half and control words). The rewrite doesn't reproduce those: a
-generated map never wraps north to south, and its land's noise map has low
-poles (`map::make_land`), which keeps its land off the first and last rows
-**[likely]**, so that no tile of a region has a neighbour off the map. In 600 maps of `seed-check.sh` no
-choice skipped a neighbour, and with the words poisoned (0x7777, 0 and
-0xffff) every one of 600 maps came out as the original's; only
-the tester's maps, with land on their edges, read them (`known.py`).
+place. Before a map's first choice the words hold nothing of the map's:
+they are what the regions' shuffle left at that depth (its last draw's,
+`random_int(1)`: `_ftol`'s result's upper half and control words).
+
+**A deliberate departure.** Where the map's first choice has a neighbour
+off the map, the original takes that leftover word as a region (0x027f
+and 0x0e7f in the tester's runs, the control words), which decides the
+tile's region. The rewrite doesn't reproduce it (AGENTS.md, the unset-read
+rule): `make_regions` sets the four words to no region (0xffff) before the
+map's first look, so that a neighbour off the map counts as none, and the
+choices after it read what the earlier ones left, as the original's do.
+
+Every new game resets the map before it generates one (0x0048e320,
+0x004949f6 and 0x0054e850 call the map's reset, 0x005d8a90, whose base's,
+0x005f3c40, sets `wrap_flags` 5): a generated map wraps east to west and
+never north to south, so only its first and last rows have neighbours off
+the map. Nothing after `make_land` (0x005eceb0) clears them: it reads the
+height only for `noise::fill`, and `separate_continents`, `make_coasts`
+and `make_hills` test no row. What keeps them water is the noise:
+
+- The first row samples the land's noise at `fy = 0`, the row that
+  `low_poles` makes 0, and land needs a value above the land's cut: never
+  land.
+- The last row samples it at `fy = 64 (h - 1) / h`, between rows 62, 63
+  and 64. `noise::fill` sets row 64 to 0 before every level, and each
+  finer cell is the average of the level above's plus an offset that
+  halves each level, so the rows by the pole are bounded: row 61, 62 and
+  63 at most 116, 85 and 46 for the land's map (frequency 2), 188, 141
+  and 78 for frequency 3 (an archipelago's, and the detail map that
+  continents average in), 152, 113 and 62 for continents. The last row's
+  value is then at most:
+
+| Height | Pangaea | Continents | Archipelago |
+|---|---|---|---|
+| 160 (Huge) | 18 | 24 | 31 |
+| 130 (Large) | 22 | 30 | 38 |
+| 100 (Standard) | 29 | 39 | 49 |
+| 80 (Small) | 36 | 49 | 62 |
+| 60 (Tiny) | 48 | 65 | 82 |
+| 40 | 69 | 92 | 115 |
+| 32 | 85 | 113 | 141 |
+
+`make_land` takes a noise map only where its land's cut is 70 to 130 (the
+first ten) or 80 to 120 (the next five), so with the shipped world sizes the
+last row holds no land, but for three gaps the bound leaves:
+
+1. a Tiny archipelago, whose bound of 82 is above a cut of 70;
+2. a sixteenth noise map or later, which `make_land` takes with any cut;
+3. a world size of a scenario's or a mod's rules: the WSIZ reader doesn't
+   clamp its height, and the new game's setup (`game_set_up`,
+   0x0054e140) only to 16 to 362, so a height of 40 or less puts land on
+   the last row by the arithmetic alone.
+
+The third makes the read reachable. The tester's `overrides` suite allows
+the difference only in the states where the original's run skipped a
+neighbour off the map (a block starting at 0x005ee99d, which only the
+bounds checks jump to; the choice's own skips run into it from 0x005ee995),
+and there only in the tiles' regions and the landmasses' counts
+(`known.py`).
 The landmass's count is one more where the region kept a tile.
 
 `map::make_climate` (0x005f1480): the final temperature (the

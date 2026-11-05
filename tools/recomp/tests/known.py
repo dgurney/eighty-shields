@@ -171,14 +171,15 @@ KNOWN: list[Known] = [
           "follows",
           Allow(REGS | MEM, when=(CAPTIVE_UNSEARCHED, PORT_UNSCANNED)), 11),
     Known(r"^override map_make_regions \| civ3_map_make_regions against ",
-          "a region's first choice at the map's edge reads the words its frame's end holds before any choice of "
-          "the map wrote them, what the shuffle's last draw left there; a generated map "
-          "has no land on its edge rows, and the hand-written one leaves what is there (docs/re/map.md, \"The "
-          "land's terrain\"): in the states whose original skipped a neighbour off the map (a check's jump to "
+          "a deliberate departure (docs/re/map.md, \"The land's terrain\", \"A deliberate departure\"): the "
+          "map's first choice of a region with a neighbour off the map reads the words its frame's end holds "
+          "before any choice of the map wrote them, what the shuffle's last draw left there, which the "
+          "hand-written one takes as no region: in the states whose original skipped a neighbour off the map (a "
+          "check's jump to "
           "0x005ee99d, which the choice's own skips enter at 0x005ee995), the regions of the tiles and the "
           "landmasses' counts of them (the map's words at 0x3c and 0x38)",
           Allow(ranges=(Range(("ecx", 0x3C), 0, 0x20000), Range(("ecx", 0x38), 0, 0x20000)),
-                when=(Ran((), starts=(0x005EE99D,)),)), 10),
+                when=(Ran((), starts=(0x005EE99D,)),)), 8),
     Known(r"^override replay_(construct|add|destruct) \| civ3_replay_(construct|add|destruct) against ",
           "the replay log's constructor and the turns that replay_add and the log's clear make take a byte of the "
           "original's frame that nothing set (the log's 0x1c and each turn's 0x24), which neither the game nor a "
