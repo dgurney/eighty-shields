@@ -19,6 +19,7 @@ import zlib
 from dataclasses import dataclass
 
 from .gen_x87 import M1
+from .templates import ESP_SHIFT
 
 # Kinds of differences an entry may allow wholesale.
 REGS = 1  # general registers
@@ -68,9 +69,11 @@ REG_NAMES = ("eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi")  # driver.c
 @dataclass(frozen=True)
 class Range:
     """Memory that may differ: `size` bytes from `offset` past a base, which
-    is 0 (None), a register's value in the state (its name), or the dword
-    at an address after the original's run (an int)."""
-    base: str | int | None
+    is 0 (None), a register's value in the state (its name), the dword at an
+    address after the original's run (an int), the dword at a register's
+    value plus an offset after it ((name, offset)), or any object whose
+    vtable is a named global's place in the tester ("vtable:<global>")."""
+    base: str | int | tuple[str, int] | None
     offset: int
     size: int
 
@@ -82,6 +85,9 @@ class Ran:
     copy of their functions in the test's code."""
     all: tuple[int, ...]
     none: tuple[int, ...] = ()
+    # Addresses that a block it ran starts at: reached by a jump, not by
+    # running on from the code before.
+    starts: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -123,12 +129,22 @@ CAPTIVE_UNSEARCHED = Ran((0x0044F637,), (0x0044F5B5,))
 # The naval transport's port search (0x0045a170) asked after the tile of
 # the last scan of the map, and none of its three scans ran.
 PORT_UNSCANNED = Ran((0x0045B809,), (0x0045A759, 0x0045AA43, 0x0045B06D))
-CYRIX = "Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one"
-EXP_TABLE = "CRT exp() entry in the unused exp dispatch table: fscale results beyond the double exponent range"
+CYRIX = ("Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one, which the "
+         "function returns in eax and keeps in its frame (the flags word it pushes with pushfw, and its local at "
+         "[ebp-4])")
+EXP_TABLE = ("CRT exp() entry in the unused exp dispatch table: fscale results beyond the double exponent range, and "
+             "in range the double model's rounding of x * log2(e) before its split into an integer and a fraction, "
+             "an error of about |x| ulps, which a result a double holds keeps under 768 (|x| < 745)")
 EXP_CORE = "CRT exp() core: fscale results beyond the double exponent range"
-FDIV = ("MSVC's Pentium FDIV workaround (_adj_fdiv, and %s, which spills two x87 operands as 80-bit values and "
-        "calls it; inactive on correct CPUs): runs with 64-bit precision control and takes its operands on the x87 "
-        "stack")
+FDIV = ("MSVC's Pentium FDIV workaround (_adj_fdiv's divide), which the game never runs: its only way in, exp's "
+        "divide (0x1005940f, through 0x1005fa21), takes it only where _adjust_fdiv (0x10070f54) is 1, which "
+        "IsProcessorFeaturePresent(0) or the CRT's test divide (0x10051b30) makes only on a Pentium with the FDIV "
+        "bug. The tester gives it two 80-bit operands from its random stack, which the double model cannot hold: "
+        "unnormals, which the x87 rejects with its default NaN and the model reads as numbers, and exponents "
+        "beyond the double range, which overflow or underflow; any value in ST(0)")
+FDIV_SPILL = ("MSVC's Pentium FDIV workaround's entry that spills two x87 operands as 80-bit values and divides them "
+              "(0x1005fa21, never run, as _adj_fdiv's divide): the divide runs with 64-bit precision control, "
+              "which the double model rounds to 53 bits")
 TRANSCENDENTAL = ("transcendental functions are computed with libm in double precision; the x87 keeps 64-bit "
                   "results and reduces large arguments with its own approximation of pi")
 
@@ -158,33 +174,26 @@ KNOWN: list[Known] = [
           "a region's first choice at the map's edge reads the words its frame's end holds before any choice of "
           "the map wrote them, what the shuffle's last draw left there; a generated map "
           "has no land on its edge rows, and the hand-written one leaves what is there (docs/re/map.md, \"The "
-          "land's terrain\")",
-          # 26 since the generation's maps are ones the game makes (#267).
-          Allow(MEM), 26),
-    Known(r"^override fighter_fight \| civ3_fighter_fight against ",
-          "whether the attack's animation has started is a local the original tests before it first sets it, which "
-          "the build keeps in the slot of its copy of began; the hand-written one starts it as began, and it decides only the animator's round pauses "
-          "(docs/re/combat.md, \"The battle\")",
-          Allow(calls=(Call("animator_wait", "tile_effects", (0x28A, 0)),)), 0),
-    Known(r"^override unit_step \| civ3_unit_step against ",
-          "a defender in state 0xf gets as its animation's next kind a local of the battle's frame that the "
-          "original never sets, which the hand-written battle reads where the original has it (fight.cpp's "
-          "kind_at) and which holds what earlier code left there, the hand-written callees' leftovers on this "
-          "side; only the animator reads the kind, and the UNIT record saves no animation (docs/re/combat.md, "
-          "\"The battle\")",
-          Allow(MEM), 0),
+          "land's terrain\"): in the states whose original skipped a neighbour off the map (a check's jump to "
+          "0x005ee99d, which the choice's own skips enter at 0x005ee995), the regions of the tiles and the "
+          "landmasses' counts of them (the map's words at 0x3c and 0x38)",
+          Allow(ranges=(Range(("ecx", 0x3C), 0, 0x20000), Range(("ecx", 0x38), 0, 0x20000)),
+                when=(Ran((), starts=(0x005EE99D,)),)), 10),
     Known(r"^override replay_(construct|add|destruct) \| civ3_replay_(construct|add|destruct) against ",
           "the replay log's constructor and the turns that replay_add and the log's clear make take a byte of the "
           "original's frame that nothing set (the log's 0x1c and each turn's 0x24), which neither the game nor a "
           "save reads (docs/re/saves.md, \"The replay log\"); the hand-written ones write none, and the clear "
-          "tail-jumps to the turn's addition, which takes it from another place",
-          # 991 since the replays' states that crashed the original or read
-          # unset bytes compare (#267, #268).
-          Allow(MEM), 991),
-    Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX, ANY, 24),
-    Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, ANY, 4),
-    Known(r"^function jgl\.dll:10059810 \|", EXP_CORE, ANY, 3),
-    Known(r"^function jgl\.dll:(1005f230|1005fa21) \|", FDIV % "1005fa21", ANY, 16),
+          "tail-jumps to the turn's addition, which takes it from another place: those bytes only",
+          # replay_add 847 and replay_construct 82.
+          Allow(ranges=(Range("ecx", 0x1C, 1), Range("vtable:replay_turn_vtable", 0x24, 1))), 929),
+    # The function's frame is below the tests' shifted stack (templates.ESP_SHIFT): its local and the flags
+    # word, 0xc and 8 below the return address the call pushes there.
+    Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX,
+          Allow(regs=("eax",), ranges=(Range("esp", -(ESP_SHIFT + 0xC), 8),)), 24),
+    Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, Allow(st=tols([0], "range") + tols([0], "ulps", 768)), 4),
+    Known(r"^function jgl\.dll:10059810 \|", EXP_CORE, Allow(st=tols([0], "range")), 3),
+    Known(r"^function jgl\.dll:1005f230 \|", FDIV, Allow(st=tols([0], "any")), 12),
+    Known(r"^function jgl\.dll:1005fa21 \|", FDIV_SPILL, Allow(st=tols([0], "ulps", 1)), 1),
     Known(r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
           "double model (and results outside the double range)",
           Allow(FP_RANGE, st=tols(range(8), "ulps", 1) + tols(range(8), "range")), 0),
@@ -268,13 +277,25 @@ def spec_lines(a: Allow, places: dict[str, int] | None = None, copies=()) -> lis
         ranges += [Range(None, LOG_COUNT, 0xC), Range(LOG_END, -LOG_SIZE, LOG_SIZE), Range(None, RESULTS, 4),
                    Range(None, UNITS_COUNTED, 4)]
     for r in ranges:
-        base = "a" if r.base is None else f"r{REG_NAMES.index(r.base):x}" if isinstance(r.base, str) else f"p{r.base:x}"
+        if r.base is None:
+            base = "a"
+        elif isinstance(r.base, tuple):
+            base = f"i{REG_NAMES.index(r.base[0]):x}:{r.base[1]:x}"
+        elif isinstance(r.base, int):
+            base = f"p{r.base:x}"
+        elif r.base.startswith("vtable:"):
+            # A test without the global has no such object.
+            if r.base[7:] not in (places or {}):
+                continue
+            base = f"o{places[r.base[7:]]:x}"
+        else:
+            base = f"r{REG_NAMES.index(r.base):x}"
         out.append(f"m {base} {r.offset & 0xFFFFFFFF:x} {r.size:x}")
     for r in a.when:
         def code(game: int) -> list[int]:
             return [s.entry - s.copy_of[1] + game - s.copy_of[0] for s in copies
                     if s.copy_of[0] <= game < s.copy_of[0] + s.copy_of[2]]
-        need = [code(g) for g in r.all]
+        need = [code(g) for g in r.all] + [code(g) for g in r.starts]
         # A precondition whose code the test has no copy of holds in no
         # state; a ruled-out address without a copy never runs.
         if any(not c for c in need):
@@ -282,7 +303,8 @@ def spec_lines(a: Allow, places: dict[str, int] | None = None, copies=()) -> lis
         # Any copy may be the one the state runs: a c line for each, and the
         # ruled-out addresses in none of them.
         none = " ".join(f"{x:x}" for g in r.none for x in code(g))
-        out += ["c " + " ".join(f"{x:x}" for x in pick) + " / " + none for pick in itertools.product(*need)]
+        out += ["c " + " ".join(f"{x:x}" if k < len(r.all) else f"={x:x}" for k, x in enumerate(pick)) + " / " + none
+                for pick in itertools.product(*need)]
     if a.calls:
         from .gen_overrides import LOG_COUNT, LOG_SIZE
 

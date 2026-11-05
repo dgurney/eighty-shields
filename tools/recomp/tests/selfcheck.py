@@ -1153,8 +1153,7 @@ HARMLESS_OVERRIDES = [
             1))),
 ]
 PLANTED_OVERRIDES += [
-    # The battle's known difference allows its round pauses more or fewer
-    # (known.py), and no other call.
+    # The battle's round pauses, which its call log compares.
     ("fighter_fight", "leaves out the pause at a change of attacker", planted_source(
         os.path.join("game", "fight.cpp"), ("if (!b.multiplayer()) b.wait(attacker_changed);", "", 1))),
     ("fighter_fight", "pauses its rounds for another time", planted_source(

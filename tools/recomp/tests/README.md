@@ -547,17 +547,20 @@ results outside the double exponent range. Others allow a float in memory
 to differ by ulps, a float or double stored in the subnormal range to differ
 by one step (the x87 rounds such results twice; x87 game blocks), the
 status-word bits of `fprem` quotients (and for partial remainders C2 and
-ST(0)), or a trap on one side (`shld r16`). One allows a call of a stub,
-with its arguments, to be in the call log more or fewer times, anywhere
-(`known.Call`, the battle's round pauses): the logs compare as the same
+ST(0)), or a trap on one side (`shld r16`). An entry may allow a call of a
+stub, with its arguments, to be in the call log more or fewer times,
+anywhere (`known.Call`): the logs compare as the same
 with every such call left out and as many others, where neither ran out
 of room, and the stub takes no result from the queue, so that the calls
 after it get the same results. An entry may name the registers and the memory
-that may differ (`known.Range`: from 0, from a register's value in the state, or
-from a pointer that Unicorn's run left), and may hold only in the states whose
-original run shows a game bug's precondition (`known.Ran`: Unicorn ran some of
-the original's addresses and none of others, by the blocks it ran; the
-captive's way home, docs/re/units.md, "The fleet's AI"); in every other state
+that may differ (`known.Range`: from 0, from a register's value in the state,
+from a pointer that Unicorn's run left at an address or in a field of a
+register's object, or in any object of a class, by its vtable), and may hold
+only in the states whose original run shows a game bug's precondition
+(`known.Ran`: Unicorn ran some of the original's addresses and none of
+others, or a block of its run started at one, which a jump to it gives and
+running on from the code before does not; the captive's way home,
+docs/re/units.md, "The fleet's AI"); in every other state
 the test compares exactly. TOP, the control word, the other status bits and
 registers, and all other memory stay exact. A state that differs
 otherwise fails its test, whatever its group shows otherwise.
