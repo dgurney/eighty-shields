@@ -69,9 +69,11 @@ EXCEPTIONS: dict[str, Unreachable] = {
     "map_reset_terrain": Unreachable(
         (0x005EB457, 0x005EB45F, 0x005EB466, 0x005EB475, 0x005EB484, 0x005EB493, 0x005EB497, 0x005EB49E,
          0x005EB4A5, 0x005EB4AC, 0x005EB4B3, 0x005EB4BA, 0x005EB4BF, 0x005EB4F6, 0x005EB507, 0x005EB534),
-        ("the map's generation passes it ocean (13) and no renumbering, its only caller in a game; "
-         "the other terrains (14 to 23's jump table) and the renumbering are for callers through "
-         "the vtable that no session reaches (docs/re/map.md, reset_terrain)")),
+        ("its one caller is the map's generation (0x005eb58a), which passes ocean (13) and no renumbering: it is "
+         "slot 0x78 of the map's vtable and its base's (0x00670120, 0x006707d0) and no function's address else, "
+         "and of the code's 45 calls through a slot 0x78 every other one is a tile's or another class's, so the "
+         "other terrains (14 to 23's jump table) and the renumbering run in no game (docs/re/map.md, "
+         "reset_terrain)")),
     "unit_read": Unreachable(
         (0x005CD0D1, 0x005CD0D5, 0x005CD0D9, 0x005CD0E1, 0x005CD0E9, 0x005CD0F0),
         ("the load reads each UNIT record into a new unit (docs/re/units.md, the UNIT record), whose "

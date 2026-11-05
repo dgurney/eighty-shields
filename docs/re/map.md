@@ -1364,9 +1364,10 @@ grassland with features bit 16 (the bonus shield, "The land's terrain"), 15 snow
 mountains (bit 20), 16 a pine forest (bit 21), each set with `set_flags(2,
 bits)`, and 17 to 23 desert, plains, grassland, hills, mountains, forest
 and sea with `set_landmark(1)`. With `renumber` it then calls slots 0x7c
-and 0x80. The generation passes `(13, 0)`; the other terrains and
-`renumber` are for callers through the vtable that no session reaches,
-which the rewrite keeps.
+and 0x80. Its one caller is the generation, which passes `(13, 0)`: of the
+code's 45 calls through a slot 0x78 every other one is a tile's or another
+class's, and nothing else holds its address, so the other terrains and
+`renumber` run in no game; the rewrite keeps them.
 
 `map::make_land` (0x005eceb0): its generator is seeded with
 the seed plus 0xcc98 and stepped twice. By the final ocean coverage it
