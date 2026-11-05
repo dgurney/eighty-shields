@@ -2007,3 +2007,8 @@ why = "the new game's seed, conquests.ini's WorldSeed (docs/re/exe-os.md, the pr
 lo = -1
 hi = 31
 why = "the player whose city or building the site is for, -1 for none, as real games pass: one of the game's 32 players (kind:player-id)"
+
+["diplomacy_item_lasts:s0"]
+lo = 0
+hi = 10
+why = "a deal item's kind, which its four calls read from the item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): 0 a treaty to 10 a unit (kind:deal-kind)"

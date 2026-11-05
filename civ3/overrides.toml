@@ -7455,9 +7455,12 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
+# A deal item's kind and sub-kind, as its four calls read them from the
+# item (0x0044131a, 0x004417fa, 0x00519c98, 0x00519e84): a kind of the 11
+# (kind:deal-kind's limit).
 [diplomacy_item_lasts]
 address = 0x00502d40
-args = ["one-of:0,1,2,3,4,5,6,7,8,9,10,11,-1", "one-of:0,1,2,-1", "span:0,800"]
+args = ["one-of:0,1,2,3,4,5,6,7,8,9,10", "one-of:0,1,2", "span:0,800"]
 returns = "al"
 level = "native"
 
@@ -7700,9 +7703,11 @@ stray = [0x0044314c]
 level = "native"
 states = 1024
 
+# Its one call passes the landmass of the city's tile (0x0042c8e6 to
+# 0x0042c908), a land tile's: never -1.
 [player_landmass_has_site]
 address = 0x00449cf0
-args = ["ecx=found-owner", "one-of:0,1,2,3,0xffffffff"]
+args = ["ecx=found-owner", "one-of:0,1,2,3"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
