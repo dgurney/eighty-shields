@@ -1885,3 +1885,17 @@ why = "the distance find_nearest_city (0x0056d040) leaves for the city it found,
 lo = 0
 hi = 2147483647
 why = "the scenario's BLDG records, whose count the BLDG reader takes from the file unbounded"
+
+["kind:move-job"]
+lo = 0
+hi = 12
+why = "a worker job's index, of the 13 TFRM records the loader always resizes the array to (docs/re/bic.md, a count the loader does not expect), which the jobs' callers walk"
+
+["units[]|path_length"]
+lo = 0
+hi = 256
+why = "the steps of a unit's go-to path: set_state and the go-to set 0 (docs/re/units.md, Fields), set_unit_path sets 0 and adds steps by add_path_step, which stops counting at the path's 0x100 bytes (civ3/game/path_search.cpp), and pop_next_move takes one only above 0"
+
+["unit_type_has_action:s0"]
+values = [0x10000004, 0x10000020, 0x10008000, 0x30000010]
+why = "the actions its five calls push, constants: 0x10000004 (0x00431222, 0x0043157a), 0x10000020 (0x00431238), 0x30000010 (0x004321f4) and 0x10008000 (the call at 0x005c1ebc)"

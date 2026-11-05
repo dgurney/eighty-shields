@@ -119,9 +119,10 @@ NET_ARRAYS = {"kept_steps": 0x20, "kept_frontier": 0x24, "kept_count": 0x28, "st
               "count": 0x34}
 KEEP_ARRAYS, ROADS_ONLY, NEW_PATH = 0x1, 0x4, 0x100
 # A unit's path and its length (unit.h), and the lengths of the path-walker
-# kind's edge cases, around the path's 0x100.
+# kind's edge cases, up to the path's 0x100, where add_path_step stops
+# counting.
 UNIT_PATH, UNIT_PATH_LENGTH, WALKER_SIZE = 0xC0, 0x1C0, 0x1C4
-WALKER_LENGTHS = (0, 1, 0xFE, 0xFF, 0x100, 0x101, 0x7FFFFFFF, M32)
+WALKER_LENGTHS = (0, 1, 2, 0x7F, 0x80, 0xFE, 0xFF, 0x100)
 # The flags that end the cost early for most steps, drawn less often, but
 # for sea trade, whose rules are many.
 NARROW, SEA_TRADE = (0x4, 0x10), 0x8
@@ -368,7 +369,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "path-walker":
         # A unit's path: random bytes but for its length.
         a = lay.place(WALKER_SIZE, 0)
-        v = WALKER_LENGTHS[edge] if edge is not None else rng.choice(WALKER_LENGTHS + (rng.randrange(0x100),) * 4)
+        v = WALKER_LENGTHS[edge] if edge is not None else rng.choice(WALKER_LENGTHS + (rng.randrange(0x101),) * 4)
         w32(st, a + UNIT_PATH_LENGTH, v)
         return a
     p = ctx.get("path")
