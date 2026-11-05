@@ -769,8 +769,16 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
          "abort_with(c, civ3::globals::str_aborting, civ3::globals::str_out_of_heap);", 1))),
     ("dataio_construct", "leaves the reserved field", planted_dataio(
         ("\tio.reserved() = 0;\n", "", 1))),
-    ("dataio_set_block", "compares begin and last unsigned", planted_dataio(
-        ("static_cast<int32_t>(begin) > static_cast<int32_t>(last)", "begin > last", 1))),
+    # Not an unsigned compare of the bounds, which no game can tell apart:
+    # each of the 136 calls passes the addresses of two fields of its
+    # object (a lea from the object's register; 0x005389e9's from the lea
+    # at 0x00538983), and the game's memory is below 0x80000000
+    # (Civ3Conquests.exe is not large-address aware, characteristics
+    # 0x10f; the runtime's dynamic regions end at 0x7f000000), where
+    # signed and unsigned compares agree.
+    ("dataio_set_block", "leaves the last element's size out of the block's", planted_dataio(
+        ("io.size() = static_cast<int32_t>(last - begin + last_size);",
+         "io.size() = static_cast<int32_t>(last - begin);", 1))),
     # Save and load pass a bool, 1 and 0 (docs/re/saves.md), so testing its
     # whole dword instead of its low byte cannot distinguish their paths.
     ("dataio_serialize", "swaps reading and writing", planted_dataio(
@@ -907,8 +915,12 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("fonts_init", "keeps the stale font file", planted_source(
         os.path.join("game", "install.cpp"),
         ("\tciv3::direct<crt::remove>(c, gaddr<const char>(globals::str_lsans_fot));\n", "", 1))),
-    ("fonts_init", "makes an 800-pixel screen's smaller italic font as large as the others", planted_source(
-        os.path.join("game", "install.cpp"), ("set_font(c, 7, size, 2);", "set_font(c, 7, 16, 2);", 1))),
+    # Not an 800-pixel screen's fonts: the screen's width (0x009c7338, the
+    # game object 0x009c3508's 0x3e30) has one writer, 0x004c9170, whose
+    # one caller, WinMain (0x0056c2d3 on), passes 1024 (the default),
+    # GetSystemMetrics' width clamped to 1024..8192, 1152, 1280 or 1600.
+    ("fonts_init", "makes the bold font of the screen's size plain", planted_source(
+        os.path.join("game", "install.cpp"), ("set_font(c, 6, size, 1);", "set_font(c, 6, size, 0);", 1))),
     # Where the game's files are (paths.py).
     ("scenario_resolve", "looks in Civilization III's folder before Play the World's", planted_source(
         os.path.join("game", "paths.cpp"), ("direct<scenario_ptw_folder>(c, scenario).addr))) return found;\n"
@@ -1050,8 +1062,17 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "tech.cpp"), ("t.flags(),\n\t         t.flavours()", "t.flavours(),\n\t         t.flags()", 1))),
     ("biq_world_size_write", "leaves out the unknown bytes", planted_source(
         os.path.join("game", "biq", "world_size.cpp"), ("r.tech_rate(), r.unknown_0c(), r.name()", "r.tech_rate(), r.name()", 1))),
-    ("biq_government_write", "writes the relations without their array's test", planted_source(
-        os.path.join("game", "biq", "government.cpp"), ("n && g.relations())", "n)", 1))),
+    # Not the relations written without their array's test: a government
+    # has a count of relations without the array only where set_relations'
+    # allocation failed (every caller passes allocate, and the game sets no
+    # new handler, docs/re/crt.md). For a positive count its loop then
+    # zeroes the modifiers through null, so the game does not go on to a
+    # write; the other counts, negative ones (a size _nh_malloc refuses),
+    # are in no scenario (the install's GOVT records count 3 to 8).
+    ("biq_government_write", "writes one relation fewer", planted_source(
+        os.path.join("game", "biq", "government.cpp"),
+        ("w.field(g.relations().get(), n * relation_size);", "w.field(g.relations().get(), (n - 1) * relation_size);",
+         1))),
     # The writer's streams take every byte, so its length is already at
     # least four when a list starts. Skipping an item changes a real list.
     ("unit_type_write", "skips the first int of each list", planted_source(
@@ -1138,16 +1159,20 @@ PLANTED_OVERRIDES += [
         os.path.join("game", "fight.cpp"), ("if (!b.multiplayer()) b.wait(attacker_changed);", "", 1))),
     ("fighter_fight", "pauses its rounds for another time", planted_source(
         os.path.join("game", "fight.cpp"), ("round_pause = 0x28a", "round_pause = 0x28b", 1))),
-    # A call that passes one function's argument to another (the menu bar's
-    # highlight once was given only its item, and the find its leftover 0),
-    # which the callee pops otherwise than it was given (override.h's
-    # check_pops).
-    ("main_screen_key_down", "passes the highlight's flag to the find", planted_source(
-        os.path.join("ui", "main_screen.cpp"),
-        ("civ3_context_menu_find, globals::menu_bar, {0xfffffffe});",
-         "civ3_context_menu_find, globals::menu_bar, {0xfffffffe, 0});", 1),
-        ("civ3_menu_bar_highlight, globals::menu_bar, {item, 0});",
-         "civ3_menu_bar_highlight, globals::menu_bar, {item});", 1))),
+    # Not the call that passed one function's argument to another (the menu
+    # bar's highlight once was given only its item, and the find its
+    # leftover 0, which override.h's check_pops catches): the highlight and
+    # the find run only with Shift down and map_drag+8 (0x009f86ec) set, and
+    # its writers (0x004e7a52, bl after xor ebx, ebx; 0x004e997d; 0x004ea3e0;
+    # the hand-written reset in main_screen.cpp) store 0, and no instruction
+    # takes an address in map_drag. The least certain part: of the writes at
+    # [reg-0x14] that could reach it through the main screen (0x009f8700),
+    # 0x004235e0 stores 0 and the other three (0x004943fb, 0x0057b4ea,
+    # 0x005d0791) are taken, by their base registers, to be other objects'.
+    # The other calls of the key handler's paths go to recompiled code, which
+    # an extra argument leaves as it was, so the bug is in the Ctrl key's test.
+    ("main_screen_key_down", "takes no key for one with Ctrl", planted_source(
+        os.path.join("ui", "main_screen.cpp"), ("if (key & 0x20000) ctrl = true;", "if (key & 0x40000) ctrl = true;", 1))),
     # A popup's choices given another member than its list (the spy
     # missions' once were, 8 bytes past it), which the popup does not show.
     ("espionage_start_embassy", "adds its choices 8 bytes past the popup's list", planted_source(

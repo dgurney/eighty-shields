@@ -599,7 +599,7 @@ coordinate on the far edge taken as in bounds, an arena that compares sizes
 unsigned, grows when fixed or shows the size asked for as its free bytes,
 an `operator new` that clears `object_arena` when `malloc` fails or shows
 its message with the caption for the text, a DataIO constructor that leaves
-its reserved field, a `set_block` that compares unsigned, a `serialize` that
+its reserved field, a `set_block` that leaves the last element's size out, a `serialize` that
 swaps reading and writing, a record written with the header in its size, read
 with only the FOURCCs' low bytes compared, a byte past the block from a
 longer record, the bytes it copied returned, or copied as `memmove` does
