@@ -36,9 +36,9 @@ combine:
 - city-neighbor: neighbor_offset's index of one of the 21 tiles of a
   city, mostly, else 0, 21, -1 or any;
 - city-at-x, city-at-y: a city-world's (which the first makes), and a place
-  of it, mostly its city's, else around it or off the map;
+  of it, mostly its city's, else around it or another of the map;
 - city-player: a player whose sight of a tile counts: one of the first,
-  -1, 31, 32 or any;
+  -1, 0, 31 or any;
 - city-unbuilt: the bytes of a city before its constructor, whose
   allocations then do not fail;
 - city-bitmap, city-bit: a bitmap (city.h) of 256 random bits and their
@@ -495,7 +495,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             (q["y"], ctx["world-map"]["height"])
         if edge == 0 or edge is None and rng.random() < 0.6:
             return centre & M32
-        return rng.choice((centre + 1, centre - 2, 0, size - 1, size, M32, centre + rng.randrange(-3, 4))) & M32
+        # Else another tile of the map, as the callers pass (wrapped).
+        return rng.choice((centre + 1, centre - 2, 0, size - 1, centre + rng.randrange(-3, 4))) % size
     if base == "city-building":
         e = edge if edge is not None else rng.choices(range(BUILDING_EDGES + 1), (1,) * BUILDING_EDGES + (10,))[0]
         # One the scenario has: the game asks of none past its count.
@@ -549,4 +550,5 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return [0, 1, 8, 20, 19, 10, 5, rng.randrange(1, 21)][e]
     # city-player
     e = edge if edge is not None else rng.choices(range(PLAYER_EDGES + 1), (1,) * PLAYER_EDGES + (8,))[0]
-    return [M32, 0, 31, 32, -2 & M32, rng.getrandbits(32), rng.choice(q["owners"])][e]
+    # A player, or none (-1).
+    return [M32, 0, 31, 1, rng.randrange(32), rng.randrange(32), rng.choice(q["owners"])][e]

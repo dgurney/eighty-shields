@@ -43,10 +43,11 @@ combined ones, whose edge cases combine:
   the city nearest a tile, which find_nearest_city's stub gives (none or one
   of the cities), with the distance it leaves;
 - bounce-player, bounce-other: the player of a unit of a world of units
-  (unit_queries.py's query-unit), which stands in the territory of a
-  player, mostly bounce-other, the tiles' territory mostly none, the
-  player's or that one's; and that player, else another of the first or
-  any; the city nearest a tile is one of that world's.
+  (unit_queries.py's query-unit), which stands in the territory of
+  bounce-other, another civilization (never the barbarians, as a deal's
+  other side is), the tiles' territory mostly none, the player's or that
+  one's; and that civilization, else another of the first or any; the
+  city nearest a tile is one of that world's.
 
 The kinds but the first need it first among the arguments (ecx)."""
 
@@ -340,7 +341,11 @@ def bounce_world(rng: random.Random, lay, st, places: dict[str, int], guests, ct
     m = ctx["world-map"]
     owner = q["owner"] & 31
     e = edge if edge is not None else rng.choices(range(4), (6, 1, 1, 1))[0]
-    other = [rng.choice([p for p in range(4) if p != owner] or [0]), 0, owner, rng.randrange(32)][e]
+    # Another civilization: the deal's other side (docs/re/players.md,
+    # "Trespassers"), never the barbarians nor the player itself.
+    near = [p for p in range(1, 4) if p != owner] or [1]
+    far = [p for p in range(1, 32) if p != owner]
+    other = [rng.choice(near), near[0], near[-1], rng.choice(far)][e]
     for t in m["pool"] + [m["dummy"]]:
         st.write(t + TILE_TERRITORY, bytes([rng.choice((0, 0, owner, other, other))]))
     if 0 <= q["x"] < m["width"] and 0 <= q["y"] < m["height"]:
@@ -365,8 +370,13 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "bounce-other":
         if "bounce" not in ctx:
             raise RuntimeError("a bounce-other argument needs a bounce-player before it")
+        # A civilization, never the barbarians: the other side of a deal
+        # (the diplomacy's cases 0x4b and 0x47) or of a network game's
+        # message (docs/re/players.md, "Trespassers").
         e = edge if edge is not None else rng.choices(range(3), (8, 1, 1))[0]
-        return [ctx["bounce"], rng.randrange(4), rng.getrandbits(32)][e]
+        owner = ctx["query"]["owner"] & 31
+        return [ctx["bounce"], rng.choice([p for p in range(1, 4) if p != owner] or [1]),
+                rng.choice([p for p in range(1, 32) if p != owner])][e]
     q = ctx.get("claim")
     if q is None:
         raise RuntimeError(f"a {base} argument needs a claim-map before it")

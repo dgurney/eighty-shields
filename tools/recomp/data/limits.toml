@@ -911,23 +911,23 @@ why = "a count of bytes within one of the game's text buffers, the largest of wh
 
 ["_read:s2"]
 lo = 0
-hi = 4096
-why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
+hi = 2147483647
+why = "the bytes a stream's read asks for: its buffer's size (_filbuf, 0x00651ec1) or fread's count less its remainder by the buffer's size (0x0064b4a2), as large as fread's caller's count"
 
 ["_read_lk:s2"]
 lo = 0
-hi = 4096
-why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
+hi = 2147483647
+why = "the bytes a stream's read asks for: its buffer's size (_filbuf) or fread's count less its remainder by the buffer's size, as large as fread's caller's count"
 
 ["_write:s2"]
 lo = 0
-hi = 4096
-why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
+hi = 2147483647
+why = "the bytes a stream's write passes: its buffer's (fflush and _flsbuf, up to its size), or fwrite's count less its remainder by the buffer's size (0x0064b006), as large as fwrite's caller's count"
 
 ["_write_lk:s2"]
 lo = 0
-hi = 4096
-why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
+hi = 2147483647
+why = "the bytes a stream's write passes: its buffer's (fflush and _flsbuf, up to its size), or fwrite's count less its remainder by the buffer's size, as large as fwrite's caller's count"
 
 ["fgets:s1"]
 lo = 0
@@ -1637,8 +1637,8 @@ why = "the coastal starts' count: the generation passes the count of players who
 
 ["biq_game_setup_read:s1"]
 lo = 1073741824
-hi = 1094797230
-why = "the version the loader passes the GAME reader, major + minor * 0.01 of the file's VER# record (docs/re/bic.md, VER#: the loader takes majors 2 to 12): 2.00 to 12.08, as the install's files have (Play the World's scenarios of 2.05 to 11.18, Conquests' of 12.06 to 12.08); the recorded games load only 11.18 to 12.08"
+hi = 1277417229
+why = "the version the loader passes the GAME reader, major + minor * 0.01 of the file's VER# record as a float: the loader takes majors 2 to 12 (docs/re/bic.md, VER#) and any minor, a uint32, so 2.0 to 12 + 0xffffffff * 0.01"
 
 ["_findnext:s0"]
 lo = 256
@@ -1661,24 +1661,24 @@ hi = 32
 why = "_output's padding, a field's width less its text's length: the widest field of the image's format strings is %32S's (the DirectPlay providers' list), and none takes its width from an argument (*)"
 
 ["g:new_game+0x1b4"]
-lo = 0
-hi = 5
-why = "the setup's world size (game.h, \"WorldSize\"), which the world setup screen and the preferences' setup give: a WSIZ record of the five (0 to 4) or 5 for a random one, which main_menu_new_game draws (civ3/ui/front_end.cpp)"
+lo = -2147483648
+hi = 2147483647
+why = "the setup's world size (game.h, \"WorldSize\"), which the preferences' setup reads as the file has it (civ3/game/prefs.cpp, read_key: a number key, text_read_number, no bound); main_menu_new_game clamps it only where it uses it (civ3/ui/front_end.cpp)"
 
 ["g:map_world_size"]
-lo = 0
-hi = 4
-why = "the map's world size (its world's world_size), the index of one of the scenario's five WSIZ records (docs/re/bic.md, WSIZ), as scenario|map.world.world_size has it in the recorded games"
+lo = -2147483648
+hi = 2147483647
+why = "the map's world size, which the scenario's WCHR record gives as the file has it: the record's reader (0x005eb1e0) freads it, its last dword (map+0x34), with no bound (docs/re/bic.md, WCHR); the setup screen's path clamps it to 0..4 (civ3/ui/front_end.cpp)"
 
 ["main_screen_upgrade_all_units:s0"]
 lo = 0
-hi = 141
-why = "the selected unit's type, which the main screen's U key passes (civ3/ui/main_screen.cpp, its one caller, 0x004e1c36): a PRTO record's index, below the scenario's unit types (the install's scenarios have up to 142)"
+hi = 2147483646
+why = "the selected unit's type, which the main screen's U key passes (civ3/ui/main_screen.cpp, its one caller): an index of the scenario's PRTO records, whose count the PRTO reader takes from the file unbounded"
 
 ["scenario.leaders[]|difficulty"]
-lo = -2
-hi = 7
-why = "a LEAD record's difficulty: -2 where the player chooses (the reset's, and an old record's 6, bic.md LEAD), else one of the scenario's eight DIFF records, which the player setup takes for its difficulty where it is not -2 (civ3/ui/front_end.cpp, player_setup_load_art)"
+lo = -2147483648
+hi = 2147483647
+why = "a LEAD record's difficulty, which its reader reads as the file has it (docs/re/bic.md, LEAD: only an old record's 6 turns into -2); the player setup takes it where it is not -2 (civ3/ui/front_end.cpp, player_setup_load_art)"
 
 ["scenario.unit_types[]|unit_telepads.count"]
 lo = 0
@@ -1691,14 +1691,14 @@ hi = 2147483647
 why = "the buildings that act as a telepad for this type (docs/re/units.md, the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios have none, but the game's teleport reads them"
 
 ["g:scenario_base_unit_type_count"]
-lo = 16
-hi = 124
-why = "the scenario's base unit types, its PRTO records whose base_type is -1 (docs/re/bic.md, base_unit_type_count): the install's files have 16 to 124 (real_biq.unit_counts)"
+lo = 0
+hi = 2147483647
+why = "the scenario's base unit types, the PRTO records whose base_type is -1 (docs/re/bic.md, base_unit_type_count), of a count the PRTO reader takes from the file unbounded"
 
 ["scenario|base_unit_type_count"]
-lo = 16
-hi = 124
-why = "the scenario's base unit types, its PRTO records whose base_type is -1 (docs/re/bic.md, base_unit_type_count): the install's files have 16 to 124 (real_biq.unit_counts)"
+lo = 0
+hi = 2147483647
+why = "the scenario's base unit types, the PRTO records whose base_type is -1 (docs/re/bic.md, base_unit_type_count), of a count the PRTO reader takes from the file unbounded"
 
 ["espionage_choose_level:s1"]
 lo = 0
@@ -1709,3 +1709,71 @@ why = "the target city's id, a slot of the city list (docs/re/espionage.md, espi
 lo = -2147483648
 hi = 2147483647
 why = "a government's rate cap, which the GOVT reader reads as the file has it, unclamped (civ3/game/biq/government.cpp, read; the constructor's 5 is the only other write): a scenario can hold a cap of 4 or less, where player_limit_rates raises the third rate; the install's files have 5 to 10"
+
+["kind:tile-x"]
+lo = 0
+hi = 361
+why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
+
+["kind:tile-y"]
+lo = 0
+hi = 361
+why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
+
+["g:list_box_notice"]
+values = [0, 1]
+why = "its only writes set it to 1 around a list box's selection through its vtable (0x006187a0 before the call at 0x006187c2, 0x00616af0 before 0x00616b12) and back to 0 after (0x006187c8, 0x00616b15)"
+
+["list_box_select:s0"]
+lo = -1
+hi = 2147483647
+why = "a row of the box, or -1 for none: the box's rows are as many as list_box_add was given (civ3/ui/list_box.cpp), with no bound"
+
+["unit_work_simple_job:s0"]
+lo = 0
+hi = 2147483647
+why = "a worker job, a TFRM record's index: 12 of its 14 calls pass constants (1, 2, 3, 4, 6, 7, 8 and 12), the other two (0x004641e5, 0x004677f8) a unit's job, an index of the scenario's TFRM records, whose count the reader takes from the file unbounded"
+
+["eh_vector_destructor_iterator:s1"]
+values = [8, 16, 20, 24, 28, 32, 40, 44, 64, 68, 72, 108, 124, 132, 176, 240, 292, 300, 312, 368, 488, 696, 1596, 1684, 1748, 1756, 2420, 5056, 8420, 13504, 13508, 13528]
+why = "an element's size, a constant at each of its 632 calls (and at the constructor's 230): these"
+
+["eh_vector_constructor_iterator:s1"]
+values = [8, 16, 20, 24, 28, 32, 40, 44, 64, 68, 72, 108, 124, 132, 176, 240, 292, 300, 312, 368, 488, 696, 1596, 1684, 1748, 1756, 2420, 5056, 8420, 13504, 13508, 13528]
+why = "an element's size, a constant at each of its 230 calls (and at the destructor's 632): these"
+
+["territory_bounce_trespassers:s0"]
+lo = 1
+hi = 31
+why = "the civilization whose territory the player's units leave: the other side of a deal (the diplomacy's cases 0x4b and 0x47) or of a network game's message (docs/re/players.md, \"Trespassers\"), one of up to 31 civilizations (civ3/game/new_game.cpp, players_max), never the barbarians"
+
+
+
+
+["kind:move-in-x"]
+lo = 0
+hi = 361
+why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
+
+["kind:move-in-y"]
+lo = 0
+hi = 361
+why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
+
+["kind:turn-order-id"]
+lo = 0
+hi = 2147483646
+why = "an improvement's or a unit type's index for an order, a BLDG or PRTO record's, of counts their readers take from the file unbounded"
+
+["kind:deal-good"]
+lo = -1
+hi = 2147483646
+why = "a GOOD record's index, or none (-1): the GOOD reader takes their count from the file unbounded"
+
+["airfield_transfer:s0"]
+lo = 0
+hi = 31
+why = "the player that takes the airfield, the barbarians or one of up to 31 civilizations (civ3/game/new_game.cpp, players_max)"
+
+
+

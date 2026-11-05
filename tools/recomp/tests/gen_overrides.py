@@ -733,7 +733,15 @@ LIST_ID_EDGES = [0x80000000, M32, 0, 1, 7, 8, 15, 16, 0x7FFFFFFF]
 # Arrays (qsort's): none, one element, around qsort's cutoff of 8 below
 # which it sorts by insertion, and more; elements of any size.
 ELEMENTS_EDGES = [0, 1, 2, 3, 7, 8, 9, 40]
-ELEMENT_SIZE_EDGES = [0, 1, 2, 3, 4, 8, 12, 0x34]
+# An element's size, as every caller passes a constant one: the vector
+# iterators' 862 calls 8 to 13528 (EH_SIZES), qsort's 4 or 8 (QSORT_SIZES;
+# shortsort and swap take qsort's).
+EH_SIZES = (8, 16, 20, 24, 28, 32, 40, 44, 64, 68, 72, 108, 124, 132, 176, 240, 292, 300, 312, 368, 488, 696, 1596,
+            1684, 1748, 1756, 2420, 5056, 8420, 13504, 13508, 13528)
+QSORT_SIZES = (4, 8)
+FGETS_COUNTS = (260, 511)
+ELEMENT_SIZES = {"qsort": QSORT_SIZES, "shortsort": QSORT_SIZES, "swap": QSORT_SIZES}
+ELEMENT_SIZE_EDGES = [8, 16, 24, 72, 312, 1596, 13528]
 # A character as the game's callers pass one: a byte of a text, unsigned
 # (0 to 255) or sign-extended (-128 to -1, which a movsx of a byte above
 # 0x7f gives), or EOF (-1).
@@ -5670,6 +5678,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 a = lay.place(4, 0)
                 st.write(a, vals[j].to_bytes(4, "little"))
                 vals[j] = a
+        for j, (_, k) in enumerate(args):
+            if k.base == "element-size":
+                sizes = ELEMENT_SIZES.get(name, EH_SIZES)
+                vals[j] = sizes[index % len(sizes)] if edge else rng.choice(sizes)
         count = next((vals[j] for j, (_, k) in enumerate(args) if k.base == "count"), 0)
         # The number of the array's elements: an argument's (elements, or
         # last-element until the array is placed), or the tester's own.
@@ -5707,6 +5719,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 data[i * size] = key
             array = lay.place(len(data), rng.randrange(4))
             st.write(array, bytes(data))
+        # fgets' count, as its three callers pass it (260 and 511).
+        if name == "fgets":
+            for j, (_, k) in enumerate(args):
+                if k.base == "io-count":
+                    vals[j] = FGETS_COUNTS[index % 2] if edge else rng.choice(FGETS_COUNTS)
         # An io-buffer is as large as the io-count, or io-size times
         # io-elements, as far as IO_BUFFER_MAX.
         io_bytes = next((vals[j] for j, (_, k) in enumerate(args) if k.base == "io-count"), None)

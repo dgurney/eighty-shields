@@ -2187,7 +2187,7 @@ level = "native"
 
 [eh_vector_constructor_iterator]
 address = 0x0064a4af
-args = ["array", "element-size", "elements", "callback:thiscall0", "callback-or-null:thiscall0"]
+args = ["array", "element-size", "elements", "callback:thiscall0", "callback:thiscall0"]
 level = "native"
 
 # Per-thread data and locks.
@@ -13580,21 +13580,21 @@ level = "native"
 [list_box_select]
 address = 0x00615f20
 args = ["ecx=list-box", "one-of:0,1,2,5,-1,0x99"]
-globals = { list_box_notice = "int32" }
+globals = { list_box_notice = "only-of:0,1" }
 returns = "none"
 level = "native"
 
 [list_box_select_row]
 address = 0x00615fa0
 args = ["ecx=list-box", "only-of:0,1,2,4,5,-1", "only-of:1"]
-globals = { list_box_notice = "int32" }
+globals = { list_box_notice = "only-of:0,1" }
 returns = "none"
 level = "native"
 
 [list_box_refresh]
 address = 0x00618af0
 args = ["ecx=list-box"]
-globals = { list_box_notice = "int32" }
+globals = { list_box_notice = "only-of:0,1" }
 level = "native"
 
 [list_box_attach]
