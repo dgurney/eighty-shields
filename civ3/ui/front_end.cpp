@@ -826,8 +826,8 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			rc::wr8(c.mem, globals::mp_email_chosen, 0);
 			rc::wr32(c.mem, globals::mp_game_type + 8, 0);
 			if (!rc::rd8(c.mem, globals::sound_opened) && prefs_int(globals::str_no_sound, 0)) {
-				const uint32_t device = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0x20, {2});
-				call_at(c, depth, civ3_sound_open_device, {device});
+				const uint32_t device = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0x20);
+				call_at(c, depth, civ3_sound_open_device, {device, 2});
 				method_at(c, depth, civ3_sound_set_up, globals::sound_system);
 				rc::wr8(c.mem, globals::sound_opened, 1);
 			}

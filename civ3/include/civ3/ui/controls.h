@@ -21,14 +21,16 @@ struct ControlListLayout {
 	uint32_t cursor;                   // 0x08
 	int32_t count;                     // 0x0c
 	int32_t index;                     // 0x10
+	uint32_t arena;                    // 0x14, null for malloc-owned nodes
 };
 static_assert(offsetof(ControlListLayout, cursor) == 0x08);
 static_assert(offsetof(ControlListLayout, index) == 0x10);
-static_assert(sizeof(ControlListLayout) == 0x14);
+static_assert(offsetof(ControlListLayout, arena) == 0x14);
+static_assert(sizeof(ControlListLayout) == 0x18);
 
 struct ControlList : View<ControlList, ControlListLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, first, cursor, count, index)
+	CIV3_FIELDS(vtable, first, cursor, count, index, arena)
 
 	static constexpr uint32_t node_control = 0x04, node_next = 0x0c;
 };
@@ -45,25 +47,35 @@ struct WindowLayout {
 	uint32_t event_hooks[34];          // 0x014, optional notification objects
 	uint32_t flags;                    // 0x09c, window_create's (a list box's, ListBox::Flag)
 	uint32_t style;                    // 0x0a0, Window::Style
-	uint8_t pad2a[0x0bc - 0x0a4];
+	uint32_t routing_args[3];          // 0x0a4
+	uint32_t routing_root;             // 0x0b0, the owner of the drawing coordinates
+	uint32_t routing_related[2];       // 0x0b4
 	embed<RegionMap> regions;           // 0x0bc, hit targets for pointer events
-	uint8_t pad2b[0x130 - 0x11c];
+	uint32_t frame_surfaces[4];        // 0x11c, owned drawing surfaces for the frame
+	uint32_t unknown_12c;              // 0x12c
 	uint32_t parent;                   // 0x130, the window it is drawn in, or null for one of its own
 	embed<ControlList> controls;       // 0x134, the cursor on the one with the focus
-	uint8_t pad3[0x14c - 0x148];
+
 	gaddr<int8_t> title;               // 0x14c, a block of the heap, or null
-	uint8_t pad4[0x15c - 0x150];
+	uint32_t caption_buttons[3];       // 0x150, owned window buttons or null
 	uint32_t refreshed_with;           // 0x15c, a window refreshed as it opens, or null [guess]
-	uint8_t pad5[0x180 - 0x160];
+	uint32_t unknown_160;              // 0x160
+	uint32_t title_font;               // 0x164
+	uint32_t background_sprite;        // 0x168
+	uint32_t background_color;         // 0x16c
+	int32_t title_colors[4];           // 0x170, surface text style
 	// The frame's sizes, from the window's defaults [guess: the border's
 	// width and height, and the title's height], which a popup lays its own
 	// out by.
 	int32_t frame_width;               // 0x180
 	int32_t frame_top;                 // 0x184
 	int32_t frame_bottom;              // 0x188
-	uint8_t pad6[0x194 - 0x18c];
+	uint32_t frame_light;              // 0x18c
+	uint32_t frame_dark;               // 0x190
 	int32_t frame_margin;              // 0x194
-	uint8_t pad7[0x1a4 - 0x198];
+	int32_t title_indent;              // 0x198
+	uint32_t unknown_19c;              // 0x19c
+	uint32_t unknown_1a0;              // 0x1a0
 	int32_t minimum_frame_width;       // 0x1a4, combined corner sprite widths
 	int32_t minimum_frame_height;      // 0x1a8, combined corner sprite heights
 	// The rectangle it is made with, whose size it opens at, and the one it
@@ -76,14 +88,27 @@ struct WindowLayout {
 	int32_t top;                       // 0x1c0
 	int32_t right;                     // 0x1c4
 	int32_t bottom;                    // 0x1c8
-	uint8_t pad8[0x220 - 0x1cc];
+	embed<UiRect> initial_area;        // 0x1cc, creation-time client rectangle
+	embed<UiRect> clip_area;           // 0x1dc, parent or screen clipping rectangle
+	int32_t caption_hit_height;        // 0x1ec
+	int32_t resize_hit_width;          // 0x1f0
+	int32_t resize_parameters[4];      // 0x1f4
+	uint32_t cursor_flags;             // 0x204
+	uint32_t cursor_image;             // 0x208, optional Sprite
+	int32_t cursor_x;                  // 0x20c, hotspot
+	int32_t cursor_y;                  // 0x210
+	uint32_t cursor_214;               // 0x214
+	uint32_t system_cursor;            // 0x218
+	uint32_t layout_state;             // 0x21c
 	uint32_t state;                    // 0x220, Window::State
 	gaddr<uint32_t> descendants;       // 0x224, owned window pointers
 	int32_t descendant_capacity;       // 0x228
 	int32_t descendant_count;          // 0x22c
-	uint8_t pad9[0x23c - 0x230];
+	uint32_t resize_callback;          // 0x230, cdecl (width, height)
+	uint32_t unknown_234;              // 0x234
+	uint32_t unknown_238;              // 0x238
 	uint32_t input_callbacks[11];      // 0x23c, cdecl callbacks before virtual dispatch
-	uint8_t pad10[0x26c - 0x268];
+	uint32_t unknown_268;              // 0x268
 	// Its scroll bars, or null: the vertical one's and the horizontal
 	// one's [guess], whose setters (window_scroll_*) do nothing without one.
 	uint32_t scroll_v;                 // 0x26c
@@ -116,13 +141,46 @@ static_assert(offsetof(WindowLayout, descendant_capacity) == 0x228);
 static_assert(offsetof(WindowLayout, descendant_count) == 0x22c);
 static_assert(offsetof(WindowLayout, scroll_v) == 0x26c);
 static_assert(offsetof(WindowLayout, scroll_h) == 0x270);
+static_assert(offsetof(WindowLayout, routing_args) == 0x0a4);
+static_assert(offsetof(WindowLayout, routing_root) == 0x0b0);
+static_assert(offsetof(WindowLayout, routing_related) == 0x0b4);
+static_assert(offsetof(WindowLayout, frame_surfaces) == 0x11c);
+static_assert(offsetof(WindowLayout, unknown_12c) == 0x12c);
+static_assert(offsetof(WindowLayout, caption_buttons) == 0x150);
+static_assert(offsetof(WindowLayout, unknown_160) == 0x160);
+static_assert(offsetof(WindowLayout, title_font) == 0x164);
+static_assert(offsetof(WindowLayout, background_sprite) == 0x168);
+static_assert(offsetof(WindowLayout, background_color) == 0x16c);
+static_assert(offsetof(WindowLayout, title_colors) == 0x170);
+static_assert(offsetof(WindowLayout, frame_light) == 0x18c);
+static_assert(offsetof(WindowLayout, frame_dark) == 0x190);
+static_assert(offsetof(WindowLayout, title_indent) == 0x198);
+static_assert(offsetof(WindowLayout, unknown_19c) == 0x19c);
+static_assert(offsetof(WindowLayout, unknown_1a0) == 0x1a0);
+static_assert(offsetof(WindowLayout, initial_area) == 0x1cc);
+static_assert(offsetof(WindowLayout, clip_area) == 0x1dc);
+static_assert(offsetof(WindowLayout, caption_hit_height) == 0x1ec);
+static_assert(offsetof(WindowLayout, resize_hit_width) == 0x1f0);
+static_assert(offsetof(WindowLayout, resize_parameters) == 0x1f4);
+static_assert(offsetof(WindowLayout, cursor_flags) == 0x204);
+static_assert(offsetof(WindowLayout, cursor_image) == 0x208);
+static_assert(offsetof(WindowLayout, cursor_x) == 0x20c);
+static_assert(offsetof(WindowLayout, cursor_y) == 0x210);
+static_assert(offsetof(WindowLayout, cursor_214) == 0x214);
+static_assert(offsetof(WindowLayout, system_cursor) == 0x218);
+static_assert(offsetof(WindowLayout, layout_state) == 0x21c);
+static_assert(offsetof(WindowLayout, resize_callback) == 0x230);
+static_assert(offsetof(WindowLayout, unknown_234) == 0x234);
+static_assert(offsetof(WindowLayout, unknown_238) == 0x238);
+static_assert(offsetof(WindowLayout, unknown_268) == 0x268);
 static_assert(sizeof(WindowLayout) == 0x274);
 
 struct Window : View<Window, WindowLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, opened_hook, closed_hook, event_hooks, flags, style, regions, parent, controls, title, refreshed_with, frame_width,
 	            frame_top, frame_bottom, frame_margin, minimum_frame_width, minimum_frame_height, area_left, area_top, area_right, area_bottom, left, top, right,
-            bottom, state, descendants, descendant_capacity, descendant_count, input_callbacks, scroll_v, scroll_h)
+	            bottom, state, descendants, descendant_capacity, descendant_count, input_callbacks, scroll_v, scroll_h,
+	            routing_args, routing_root, routing_related, frame_surfaces, unknown_12c, caption_buttons, unknown_160, title_font, background_sprite, background_color, title_colors, frame_light, frame_dark, title_indent, unknown_19c, unknown_1a0, initial_area, clip_area, caption_hit_height, resize_hit_width, resize_parameters, cursor_flags, cursor_image, cursor_x, cursor_y, cursor_214, system_cursor, layout_state, resize_callback, unknown_234, unknown_238, unknown_268)
 
 	// `style`'s bits: open, drawn in its parent [guess] and made.
 	enum Style : uint32_t {

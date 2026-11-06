@@ -8,14 +8,21 @@ from __future__ import annotations
 import random
 import struct
 
-KINDS = {"engine-timer": 8, "engine-timer-configured": 8, "timer-tick-object": 8, "timer-selected": 3, "engine-jgl": 2,
+KINDS = {"engine-timer": 8, "engine-timer-configured": 8, "timer-tick-object": 8, "engine-jgl": 2,
          "window-tree": 4, "window-tree-target": 3, "window-array": 6, "window-array-full": 3,
-         "window-array-shrink": 6, "window-array-target": 3, "window-new-child": 2, "window-with-scrollbars": 6, "window-scroll-position": 6, "window-key-input": 4, "window-pointer-input": 8, "window-region-x": 1, "window-region-y": 1, "window-title": 4, "window-capture": 4, "window-capture-rect": 2, "window-captured": 2, "window-raw-key-input": 4, "engine-form": 4, "engine-form-surface": 4, "engine-form-frame": 6, "window-focus-ring": 5, "window-show-target": 5, "engine-jgl-loader": 4,
+         "window-array-shrink": 6, "window-array-target": 3, "window-new-child": 1, "window-with-scrollbars": 6, "window-scroll-position": 6, "window-key-input": 4, "window-pointer-input": 8, "window-region-x": 1, "window-region-y": 1, "window-title": 4, "window-capture": 4, "window-capture-rect": 2, "window-captured": 2, "window-raw-key-input": 4, "engine-form": 4, "engine-form-surface": 4, "engine-form-frame": 6, "window-focus-ring": 5, "window-show-target": 4, "engine-jgl-loader": 4,
          "engine-jgl-name": 1, "engine-jgl-release": 2, "engine-jgl-module": 2, "window-pixel": 8, "window-extent": 6, "window-rectangle": 8, "window-control-list": 5, "window-control-member": 5, "window-focus-member": 4, "window-lifetime": 6,
          "window-hover-primary": 2, "window-hover-secondary": 2, "window-input-primary": 2,
          "window-input-secondary": 2, "window-lifetime-reference": 3, "window-resource-defaults": 2, "window-scroll-width": 2}
-ORDER = ["engine-timer", "engine-timer-configured", "timer-tick-object", "timer-selected", "engine-jgl", "window-tree", "window-tree-target", "window-array", "window-array-full", "window-array-shrink", "window-array-target", "window-new-child", "window-with-scrollbars", "window-scroll-position", "window-key-input", "window-pointer-input", "window-region-x", "window-region-y", "window-title", "window-capture", "window-capture-rect", "window-captured", "window-raw-key-input", "engine-form", "engine-form-surface", "engine-form-frame", "window-focus-ring", "window-show-target", "engine-jgl-loader", "engine-jgl-name", "engine-jgl-release", "engine-jgl-module", "window-pixel", "window-extent", "window-rectangle", "window-control-list", "window-control-member", "window-focus-member", "window-lifetime", "window-hover-primary", "window-hover-secondary", "window-input-primary", "window-input-secondary", "window-lifetime-reference", "window-resource-defaults", "window-scroll-width"]
+ORDER = ["engine-timer", "engine-timer-configured", "timer-tick-object", "engine-jgl", "window-tree", "window-tree-target", "window-array", "window-array-full", "window-array-shrink", "window-array-target", "window-new-child", "window-with-scrollbars", "window-scroll-position", "window-key-input", "window-pointer-input", "window-region-x", "window-region-y", "window-title", "window-capture", "window-capture-rect", "window-captured", "window-raw-key-input", "engine-form", "engine-form-surface", "engine-form-frame", "window-focus-ring", "window-show-target", "engine-jgl-loader", "engine-jgl-name", "engine-jgl-release", "engine-jgl-module", "window-pixel", "window-extent", "window-rectangle", "window-control-list", "window-control-member", "window-focus-member", "window-lifetime", "window-hover-primary", "window-hover-secondary", "window-input-primary", "window-input-secondary", "window-lifetime-reference", "window-resource-defaults", "window-scroll-width"]
 GUESTS = {k: (("cdecl0", None), ("cdecl1", None), ("thiscall0", None)) for k in KINDS}
+for _kind in ("engine-timer", "engine-timer-configured", "timer-tick-object"):
+    GUESTS[_kind] += (("cdecl2", None),)
+for _kind in ("engine-timer-caret", "engine-timer-plain", "engine-timer-method",
+              "timer-start-periodic", "timer-start-window"):
+    KINDS[_kind] = 8
+    ORDER.insert(3, _kind)
+    GUESTS[_kind] = GUESTS["engine-timer"]
 GUESTS["engine-jgl-loader"] = (("thiscall0", None), ("engine_jgl_factory", None))
 GUESTS["engine-jgl-release"] = (("thiscall0", None),)
 GUESTS["window-show-target"] = (("thiscall0", None), ("thiscall4", None), ("drawing_height", None))
@@ -25,7 +32,7 @@ GUESTS["window-control-list"] = GUESTS["window-focus-ring"]
 GUESTS["window-control-member"] = GUESTS["window-focus-ring"]
 GUESTS["window-focus-member"] = GUESTS["window-focus-ring"]
 GUESTS["window-lifetime"] = (("thiscall0", None), ("thiscall1", None), ("window_detach_bar", None))
-GUESTS["engine-form"] = (("thiscall1", None),)
+GUESTS["engine-form"] = (("thiscall0", None), ("thiscall1", None), ("window_detach_bar", None))
 GUESTS["engine-form-surface"] = GUESTS["engine-form"]
 GUESTS["engine-form-frame"] = GUESTS["engine-form"]
 GUESTS["window-raw-key-input"] = (("thiscall0", None), ("window_key_one", None), ("window_key_two", None), ("window_hook_one", None), ("window_hook_two", None))
@@ -55,9 +62,27 @@ ORDER.insert(0, "window-manager-self")
 ORDER.remove("window-scroll-width")
 ORDER.append("window-scroll-width")
 
+for _kind, _edges in (("timer-method-user", 4), ("timer-window-user", 2),
+                      ("timer-repeat-user", 2), ("timer-method-argument", 1),
+                      ("timer-method-interval", 4),
+                      ("timer-plain-user", 1), ("timer-plain-interval", 5), ("timer-message-window", 1),
+                      ("timer-clock", 1)):
+    KINDS[_kind] = _edges
+    ORDER.append(_kind)
+    GUESTS[_kind] = ()
+
 KINDS["engine-frame-defaults"] = 1
 ORDER.append("engine-frame-defaults")
 GUESTS["engine-frame-defaults"] = ()
+
+for _kind, _edges in (("window-dispatch-initial", 1), ("window-pump-hover-primary", 3),
+                      ("window-pump-hover-secondary", 1), ("window-pointer-alternate", 2), ("window-scroll-limit", 5),
+                      ("window-scroll-h-position", 6), ("window-scroll-page", 3)):
+    KINDS[_kind] = _edges
+    ORDER.append(_kind)
+    GUESTS[_kind] = GUESTS["window-tree"] if "hover" in _kind else ()
+ORDER.remove("window-scroll-width")
+ORDER.append("window-scroll-width")
 
 def _window(rng, lay, st, guests, edge, ctx):
     from .ui import vtable_of
@@ -88,12 +113,13 @@ def _window(rng, lay, st, guests, edge, ctx):
         put(0xa0, 4 | (2 if flags & 0x1d else 0) | rng.randrange(2))
         put(0x130, addresses[k - 1] if k else 0)
         put(0x15c, hook if rng.randrange(2) else 0)
-        # Image defaults are (24,8,-1); startup54d3e0 replaces them
-        # with (35,3,3). The actual border setters at56.../635...
-        # subsequently install0/1, and56... installs a zero bottom.
-        put(0x180, rng.choice((24, 35)))
-        put(0x184, rng.choice((0, 1, 3, 8)))
-        put(0x188, rng.choice((-1, 0, 3)))
+        # Image defaults(24,8,-1), then startup54d3e0's(35,3,3).
+        # Setter callers subsequently use border0/1 and bottom0.
+        title, border, bottom = rng.choice(((24, 8, -1), (35, 3, 3), (35, 0, 0),
+                                            (35, 1, 3), (35, 0, 3)))
+        put(0x180, title)
+        put(0x184, border)
+        put(0x188, bottom)
         put(0xb0, a)
         border = struct.unpack_from("<I", fields, 0x184)[0]
         title = struct.unpack_from("<I", fields, 0x180)[0]
@@ -161,7 +187,7 @@ def _manager(rng, lay, st, guests, edge, places, ctx):
     st.write(spare + 0x9c, struct.pack("<I", rng.choice((0, 0x2000000))))
     st.write(spare + 0xa0, struct.pack("<I", 4))
     st.write(spare + 0xb0, struct.pack("<I", spare))
-    top = rng.choice([0, *all_windows])
+    top = 0
     drawing = []
     def shown(a):
         while a:
@@ -231,6 +257,7 @@ def _pointer_input(rng, lay, st, guests, edge, places, ctx):
     for offset in range(0x23c, 0x25c, 4):
         struct.pack_into("<I", data, offset, guests["cdecl2"] if rng.randrange(2) else 0)
     st.write(obj, data)
+    ctx["window-dispatch-initial"] = obj
     return obj
 
 
@@ -267,6 +294,8 @@ def _key_input(rng, lay, st, guests, edge, ctx=None, raw=False):
         struct.pack_into("<I", data, 0x25c, guests["window_hook_two"] if rng.randrange(2) else 0)
         struct.pack_into("<I", data, 0x264, guests["window_hook_one"] if rng.randrange(2) else 0)
         st.write(obj, data)
+    if ctx is not None:
+        ctx["window-dispatch-initial"] = windows[0]
     return windows[0]
 
 
@@ -291,6 +320,12 @@ def _lifetime(rng, lay, st, guests, edge, places, ctx):
     struct.pack_into("<I", region, 0x48, 5)
     struct.pack_into("<I", region, 0x5c, 1000)
     st.write(obj + 0xbc, region)
+    for child in children:
+        st.write(child, struct.pack("<I", vt))
+        st.write(child + 0xbc, region)
+        st.write(child + 0x134, struct.pack("<I", places["control_list_vtable"]))
+        st.write(child + 0xb0, struct.pack("<I", child))
+        st.write(child + 0x220, struct.pack("<I", 2))
     if children:
         array = lay.place(40, 0)
         st.write(array, struct.pack("<10I", *(children + [0] * (10 - len(children)))))
@@ -376,6 +411,100 @@ def _array(rng, lay, st, guests, edge, ctx, shrink, full=False):
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
           guests: dict[str, int], ctx: dict | None = None) -> int:
+    if base in ("timer-method-user", "timer-window-user", "timer-repeat-user"):
+        from . import ranges
+        mode = edge if edge is not None else rng.randrange(KINDS[base])
+        if base == "timer-window-user":
+            mode = 1 if mode == 0 else 3
+        elif base == "timer-repeat-user":
+            mode += 1
+        ctx["timer-method-mode"] = mode
+        ctx["timer-method-user-base"] = base
+        argument = lay.place(4, 0)
+        st.write(argument, bytes(4))
+        ctx["timer-method-argument"] = argument
+        if mode == 3:
+            user = lay.place(4, 0)
+            st.write(user, bytes(4))
+            ctx["timer-method-argument"] = 37
+            ranges.reached(st, "s1", "map delayed selection4eb469/4eb6d7 forwards its MainScreen context to timer_set_window and timer_configure_method")
+        else:
+            user = mode
+        if mode and mode != 3:
+            ranges.reached(st, "s1", "region_map_hover60f4fb forwards any matched index below count; button repeat60b48e/60b508/60b777/60b9ea forwards1/2")
+        intervals = (250, 500) if mode == 3 else (50,) if base != "timer-method-user" else (
+            (500, 1000) if mode == 0 else (50, 500, 1000))
+        configured_interval = rng.choice(intervals)
+        ctx["timer-method-interval"] = configured_interval
+        obj = ctx["timer-configuring-object"]
+        if struct.unpack("<I", st.read_written(obj + 0x14, 4))[0]:
+            # A configured timer is reused by the same owner. Region indices
+            # and repeat phases may change, but the owning context does not.
+            st.write(obj + 0x18, struct.pack("<II", ctx["timer-method-argument"], user))
+            st.write(obj + 0x20, struct.pack("<I", configured_interval))
+            if configured_interval != 50:
+                st.write(obj + 8, struct.pack("<I", 1))
+        return user
+    if base == "timer-method-argument":
+        from . import ranges
+        ranges.reached(st, "s2", "map delayed selection4eb469/4eb6d7 pass a16-bit linear tile index; button repeat60b48e/60b508 instead passes its Control pointer and region hover60f4fb passes its Map pointer")
+        return ctx["timer-method-argument"]
+    if base == "timer-plain-interval":
+        from . import ranges
+        obj = ctx["timer-configuring-object"]
+        previous = struct.unpack("<I", st.read_written(obj + 0x20, 4))[0]
+        intervals = (66,) if previous == 66 else (1000, 4000) if previous in (1000, 4000) else (
+            (30000, 59999) if previous >= 30000 else (66, 1000, 4000, 30000, 59999))
+        interval = intervals[edge % len(intervals)] if edge is not None else rng.choice(intervals)
+        if interval > 59081:
+            ranges.reached(st, "s2", "ambience4d7f60 computes rand()%30000+30000; rand's0..32767 domain permits every30000..59999 interval")
+        return interval
+    if base == "timer-plain-user":
+        obj = ctx["timer-configuring-object"]
+        user = struct.unpack("<I", st.read_written(obj + 0x1c, 4))[0]
+        if not user:
+            user = lay.place(4, 0)
+            st.write(user, bytes(4))
+        return user
+    if base == "timer-method-interval":
+        from . import ranges
+        interval = ctx["timer-method-interval"]
+        if interval == 50:
+            ranges.reached(st, "s3", "scrollbar_create60d03a/60d1a7 sets its buttons' repeat interval50; button60b48e/60b508 forwards it through timer_set_window into timer_configure_method")
+        return interval
+    if base == "timer-message-window":
+        from . import ranges
+        ranges.reached(st, "s0", "the platform's jgl window handle is1; timer dispatch user32.cpp forwards that opaque HWND to the callback")
+        return 1
+    if base == "timer-clock":
+        from . import ranges
+        ranges.reached(st, "s3", "DispatchMessage forwards the WM_TIMER message timestamp from tick_count; elapsed milliseconds are not bounded by recorded session durations")
+        return 100000
+    if base == "window-dispatch-initial":
+        return ctx["window-dispatch-initial"]
+    if base == "window-pointer-alternate":
+        from . import ranges
+        mode = edge if edge is not None else rng.randrange(2)
+        if mode:
+            ranges.reached(st, "s2", "window_at_pointer609110 sets mode1 for captured secondary input or a frame hit selected by608d50; it forwards that mode through608a40..608c50")
+        return mode
+    if base == "window-pump-hover-primary":
+        from . import ranges
+        obj = _window(rng, lay, st, guests, None, ctx)
+        for a in ctx["window-tree-targets"]:
+            style = struct.unpack("<I", st.read_written(a + 0xa0, 4))[0]
+            st.write(a + 0xa0, struct.pack("<I", style | 1))
+        which = edge if edge is not None else rng.randrange(3)
+        ctx["window-pump-hover-secondary"] = obj if which == 2 else 0
+        if which == 1:
+            ranges.reached(st, "g:engine_hovered_window", "raw button down608a40/608bd0 stores the shown window until button up; a held mouse button leaves it nonnull between pump iterations")
+        return obj if which == 1 else 0
+    if base == "window-pump-hover-secondary":
+        from . import ranges
+        obj = ctx["window-pump-hover-secondary"]
+        if obj:
+            ranges.reached(st, "g:engine_hovered_window2", "raw button down608a40/608bd0 stores the shown window for secondary/frame input until button up; this excludes the primary hovered window")
+        return obj
     if base == "engine-frame-defaults":
         return places["window_frame_initial"]
     if base == "window-drawing-start":
@@ -470,15 +599,32 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         from . import engine_controls
         return engine_controls.value(rng, lay, st, "engine-rect", edge, places, guests, ctx)
     if base in ("window-region-x", "window-region-y"):
+        from . import ranges
+        ranges.reached(st, "s1" if base.endswith("-y") else "s0",
+                       "window_at_pointer609110 keeps captured input routed to the window outside its bounds;604ba0/604c70 translate signed screen coordinates without clamping")
         return ctx["engine-region-query"][base.endswith("-y")] & 0xffffffff
-    if base == "window-scroll-position":
-        low, high = ctx["engine-scroll-bounds"]
-        values = (low - 1, low, (low + high) // 2, high, high + 1, 0)
-        return (values[edge] if edge is not None else rng.choice(values)) & 0xffffffff
+    if base in ("window-scroll-position", "window-scroll-h-position"):
+        from . import ranges
+        low, high = ctx["window-scroll-v-bounds" if base == "window-scroll-position" else "window-scroll-h-bounds"]
+        values = (-1 if base == "window-scroll-position" else 0, 0, high // 2,
+                  high, max(0, high - 1), 1 if high else 0)
+        position = values[edge] if edge is not None else rng.choice(values)
+        if position >= 0:
+            ranges.reached(st, "s0", "listbox_select615fa0 and listbox_wheel618f10 compute a top item from runtime list/file counts; they do not impose the recorded86-item bound")
+        return position & 0xffffffff
+    if base == "window-scroll-limit":
+        from . import ranges
+        maximum = (-1, 0, 1, 4, 127)[edge] if edge is not None else rng.randrange(-1, 128)
+        ranges.reached(st, "s1", "listbox_initialize616720/refresh618af0 pass itemcount-1 (or itemcount/rows-1); file/list enumeration is not bounded by the recorded123 items")
+        return maximum & 0xffffffff
+    if base == "window-scroll-page":
+        from . import ranges
+        page = (1, 4, 10)[edge] if edge is not None else rng.choice((1, 4, 10))
+        if page == 1:
+            ranges.reached(st, "s0", "listbox_initialize616720/refresh618af0 pass visibleRows-1; visibleRows comes from widget geometry/font height, and two visible rows are permitted")
+        return page
     if base == "window-show-target":
-        if edge == 0 or edge is None and rng.randrange(4) == 0:
-            return 0
-        return _window(rng, lay, st, guests, edge - 1 if edge is not None else None, ctx)
+        return _window(rng, lay, st, guests, edge, ctx)
     if base == "engine-jgl-name":
         # Startup0x56c... passes this literal through0x620310 to the loader.
         name = lay.place(8, 0)
@@ -490,9 +636,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         obj = lay.place(4, 0)
         st.write(obj, struct.pack("<I", vtable_of(lay, st, {0xc: "thiscall0"}, guests)))
         if base == "engine-jgl-release":
-            value = obj if edge == 1 or edge is None and rng.randrange(2) else 0
-            ctx["engine-jgl-module"] = 0x10000 if value or rng.randrange(2) else 0
-            return value
+            released = obj if edge == 1 or edge is None and rng.randrange(2) else 0
+            ctx["engine-jgl-module"] = 0x10000 if released or rng.randrange(2) else 0
+            return released
         which = edge if edge is not None else rng.randrange(4)
         # Slots0x178/17c are the last two reserved tester dwords, after
         # BATTLE_PREFS_MARK0x174 and before Layout's allocation region0x180.
@@ -502,11 +648,13 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "engine-jgl-module":
         return ctx["engine-jgl-module"]
     if base == "window-scroll-width":
-        return ctx["window-scroll-width"]
+        from . import ranges
+        value_width = ctx["window-scroll-width"]
+        if value_width == 10:
+            ranges.reached(st, "g:scroll_bar_width", "ui_styles_init54d3e0 copies the loaded scrollbar Sprite's width fromb3ef20/b3eef4; PCX input dimensions are not bounded by the recorded20 pixels")
+        return value_width
     if base == "window-captured":
         return ctx.get("window-captured", 0)
-    if base == "timer-selected":
-        return ctx.get("timer-selection", 0)
     if base == "engine-jgl":
         if edge == 0 or edge is None and rng.randrange(2):
             return 0
@@ -592,11 +740,13 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "window-raw-key-input":
         return _key_input(rng, lay, st, guests, edge, ctx, True)
     if base == "window-key-input":
-        return _key_input(rng, lay, st, guests, edge)
+        return _key_input(rng, lay, st, guests, edge, ctx)
     if base == "window-with-scrollbars":
         from . import engine_controls
         bars = [engine_controls.value(rng, lay, st, "engine-scrollbar", edge, places, guests, ctx)
                 for _ in range(2)]
+        for axis, bar in zip(("v", "h"), bars):
+            ctx[f"window-scroll-{axis}-bounds"] = struct.unpack("<2i", st.read_written(bar + 0x580, 8))
         obj = lay.place(0x274, 0)
         st.write(obj, bytes(0x274))
         st.write(obj + 0x26c, struct.pack("<II", *(bar if rng.randrange(2) else 0 for bar in bars)))
@@ -604,41 +754,52 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base in ("window-array", "window-array-full", "window-array-shrink"):
         return _array(rng, lay, st, guests, edge, ctx, base.endswith("-shrink"), base.endswith("-full"))
     if base == "window-new-child":
-        return rng.choice((0, ctx["window-array-targets"][-1]))
+        return ctx["window-array-targets"][-1]
     if base == "window-array-target":
-        return rng.choice([0] + ctx["window-array-targets"])
+        return rng.choice(ctx["window-array-targets"])
     if base == "window-tree":
         return _window(rng, lay, st, guests, edge, ctx)
     if base == "window-tree-target":
         return rng.choice([0] + ctx["window-tree-targets"])
     a = lay.place(0x30, 0)
-    interval = (1, 49, 50, 51, 66, 1000, 30000, 500)[edge] if edge is not None else rng.choice(
-        (1, 5, 49, 50, 51, 66, 1000, 30000))
     # 0x006238b0 configures a text caret before 0x00625890 starts it;
     # the other starts are called by the configuring wrappers. Reset and
     # newly constructed timers occur in stop/destruction, but not start.
-    kind = rng.randrange(1, 3)
-    if base == "engine-timer" and rng.randrange(4) == 0:
+    kind = 1 if base in ("engine-timer-caret", "engine-timer-plain") else 2 if base in (
+        "engine-timer-method", "timer-start-window") else rng.randrange(1, 3)
+    intervals = (66, 500, 1000, 4000, 30000, 59999, 500, 66) if kind == 1 else (
+        50, 250, 500, 1000, 50, 250, 500, 1000)
+    interval = intervals[edge] if edge is not None else rng.choice(intervals)
+    if base == "engine-timer-caret":
+        interval = 500
+    elif base == "engine-timer-plain" and interval == 500:
+        interval = 66
+    elif base == "timer-start-periodic" and kind == 2:
+        interval = 50
+    if base in ("engine-timer", "engine-timer-caret", "engine-timer-plain", "engine-timer-method") and rng.randrange(4) == 0:
         kind = 0
         interval = 0
-    flags = rng.randrange(2) if interval >= 50 and kind else 0
     running = rng.randrange(2) if kind else 0
+    flags = (rng.choice((1, 3)) if running and interval != 50 else rng.choice((0, 1, 3))) if kind == 2 else 0
+    if base == "timer-start-window" or base == "timer-start-periodic" and (kind == 2 or interval != 500):
+        running = 0
+    if base in ("timer-start-periodic", "timer-start-window"):
+        flags = 0
     callback = guests["cdecl1"] if kind == 1 else 0
-    method = guests["thiscall0"] if kind == 2 else 0
+    method = guests["cdecl2"] if kind == 2 else 0
     receiver = lay.place(4, 0)
     st.write(receiver, bytes(4))
-    fields = [places["timer_vtable"], 0, flags, (a if interval >= 50 else 1) if running else 0,
-              callback, method, receiver if method else 0, 1 if kind else 0,
+    user = receiver if kind == 1 else rng.choice((1, 2)) if interval == 50 else rng.randrange(3) if kind == 2 else 0
+    if base == "timer-start-window" and interval == 50:
+        user = 1
+    if kind == 2 and (interval == 250 or interval == 500 and rng.randrange(2)):
+        user, receiver = receiver, 37
+    fields = [places["timer_vtable"], 0, flags, a if running else 0,
+              callback, method, receiver if method else 0, user,
               interval, rng.randrange(2) if running else 0, 5, 0]
     st.write(a, struct.pack("<12I", *fields))
-    # The selected timer is held while the engine dispatches it. A pending
-    # callback of another timer is ignored until that dispatch ends.
-    other = lay.place(0x30, 0)
-    other_fields = list(fields)
-    if running and interval >= 50:
-        other_fields[3] = other
-    st.write(other, struct.pack("<12I", *other_fields))
-    ctx["timer-selection"] = rng.choice((0, 0, a, other))
+    if base in ("engine-timer-caret", "engine-timer-plain", "engine-timer-method"):
+        ctx["timer-configuring-object"] = a
     return a
 
 

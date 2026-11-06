@@ -46,7 +46,78 @@ _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city
 
 
 EXCEPTIONS: dict[str, Unreachable] = {
+    "timer_start_periodic": Unreachable(
+        (0x00620671,),
+        ("both configuring wrappers start immediately after setting a callback; "
+         "the only other caller6258a1 starts the caret configured at623993. "
+         "The entry has no function-pointer escape "
+         "(docs/re/engine-windows.md, Timers)")),
+    "timer_start_window": Unreachable(
+        (0x006206F1,),
+        ("the configuring wrapper sets the callback immediately before start; "
+         "the only other callers60acc0/60f502 follow their own configure_method. "
+         "The entry has no function-pointer escape "
+         "(docs/re/engine-windows.md, Timers)")),
+    "window_destruct": Unreachable(
+        (0x00603D67, 0x00603D72, 0x00603D7E, 0x00603D94,
+         0x00603D9D, 0x00603DB0, 0x00603DB9, 0x00603DD0),
+        ("reset already closes the window and clears its control ring; late Surface "
+         "timer flushes cannot refill that base Window: local caret/tooltip callbacks "
+         "do not register controls, repeat's74/7c/62c callbacks remain zero and parent "
+         "virtuals are base no-ops, while singleton destruction follows jgl release "
+         "(docs/re/engine-windows.md, Destruction and timer reentry)")),
+    "flc_player_attach": Unreachable(
+        (0x005f7c35, 0x005f7c64, 0x005f7c80, 0x005f7c82, 0x005f7c95, 0x005f7cab,
+         0x005f7cad, 0x005f7cb5, 0x005f7cc6, 0x005f7cea, 0x005f7d3c, 0x005f7d78, 0x005f7d85),
+        "all eight direct callers pass0, or flc_open's flags&2; its four callers pass0, "
+        "including404710's fresh private FLC whose constructor clears load_flags before any callback/publication. "
+        "Neither address escapes to a callback/vtable (docs/re/engine-drawing.md, FLC cache flags; issue302). "
+        "0x005f7d78 and 0x005f7d85, the loop's failed frame and failed decode, are reached only from it"),
+    "flc_player_release": Unreachable(
+        (0x005f7dad,),
+        "the constructor clears cache and only Attach's nonzero-flag arm writes it; all game Attach callers "
+        "supply0 (docs/re/engine-drawing.md, FLC cache flags; issue302)"),
+    "sprite_draw_scaled": Unreachable(
+        (0x005f8169, 0x005f8187),
+        "defer_file releases the existing jgl sprite before installing its path; destruction clears the owner pointer. "
+        "Capture/create also release first, and copy can only copy an already-live source with no deferred path. "
+        "ScaledDraw tests the jgl pointer before the path, so its deferred-file arm cannot run "
+        "(docs/re/engine-drawing.md, Deferred scaled sprites)"),
+    "timer_callback_tick": Unreachable(
+        (0x0062084F,),
+        ("selected-timer cell0xcc37cc starts zero and its only code references are "
+         "loads6207e9/620846/630650; no address escape, data pointer or containing "
+         "object spans it (docs/re/engine-windows.md, Timers)")),
+    "region_entry_delete": Unreachable(
+        (0x0060EF78, 0x0060EF8A, 0x0060EF93),
+        ("entries are constructed only by the array iterators in region_map_grow/reset; "
+         "their only deleting virtual calls are the owning map's clear/grow, both passing3. "
+         "The scalar-deletion arm has no instance/caller "
+         "(docs/re/engine-controls.md, Hit regions)")),
+    "list_set_default_text_style": Unreachable(
+        (0x0060CB5D,),
+        ("the sole caller0x0054ce8c passes EBP, zeroed at0x0054cc38 and never reassigned; "
+         "the setter address does not escape, so its invalid style-index path cannot run "
+         "(docs/re/engine-controls.md, List text styles)")),
 
+    'sound_is_playing': Unreachable((0x005fa8e4,0x005fa8eb,0x005fa8fd,0x005fa904),
+        'Wave Open callers pass only0/0x102/0x506, producing internal flags0/0x20/0x62; no writer sets timed-deferred bit0x10 (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+    'sound_play': Unreachable((0x005fa715,0x005fa73e,0x005fa74c,0x005fa760),
+        'no Wave Open caller requests flag0x80, the only producer of internal timed-deferred bit0x10; the constructor clears it and no field address escapes (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+    'sound_flags': Unreachable((0x005fad93,0x005fad9a,0x005fada8,0x005fadaf),
+        'Wave Open callers0/0x102/0x506 produce only internal modes0/0x20/0x62, excluding internal flags1/8/4/0x10 (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+    'sound_wave_deferred_load': Unreachable((0x005fab17,0x005fab31,0x005fab38,0x005fab3f,0x005fab46,0x005faba2),
+        'explicit unit playback calls DeferredLoad after Configure saves a nonnull name; its only game creation flags0/0x102/0x506 exclude internal modes1/4/8/0x10 (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+    'sound_object_delete': Unreachable((0x005f9eb9,),
+        'all callers delete an object from a successful CreateSound; failed startup owns no sounds, and shutdown deletes before clearing initialized (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+    'sound_input_device_shutdown': Unreachable((0x005f9a2a,),
+        'the static wave-input manager obtains a DLL device only through SoundOpenDevice flag8, but both callers pass2; its inner stays null (docs/re/engine-audio.md, Unused legacy devices)'),
+    'text_sprite_first_destroy': Unreachable((0x0061c718,),
+        'the first text sprite has one CRT startup initializer and one atexit registration; its own bit1 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
+    'text_sprite_third_destroy': Unreachable((0x0061c778,),
+        'the third text sprite has one CRT startup initializer and one atexit registration; its own bit2 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
+    'text_sprite_second_destroy': Unreachable((0x0061c7d8,),
+        'the second text sprite has one CRT startup initializer and one atexit registration; its own bit4 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
     'feedback_initialize': Unreachable((0x0060baee,0x0060bb2a,0x0060bb47,0x0060bb51,0x0060bb53,0x0060bb80,0x0060bb96),
         'platform::feedback::create_device always returns null; project starts zero, its only nonzero writer0x60bb53 is behind that capability test, and its cell does not escape (docs/re/engine-audio.md, Optional IFC force feedback)'),
     'feedback_shutdown': Unreachable((0x0060bcda,0x0060bd01),

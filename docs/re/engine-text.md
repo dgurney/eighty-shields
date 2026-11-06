@@ -81,6 +81,36 @@ at `0x00562a49` and `0x00562c86`. The list setter has two callers, both
 passing slot zero (`0x004b8905` and `0x00562a4c`). Their argument fixtures
 therefore use those slots, rather than the arrays' unused capacity.
 
+The integer values have no narrower general bound. Worker completion at
+`0x00461af3..0x00461afc` passes the scenario's forest-shield rule directly;
+`biq_rules_read` reads that signed 32-bit RULE field without a clamp. The
+reset routine's clamp only initializes its default before the file read.
+Slot fourteen is explicitly passed at `0x00491f53..0x00491f55`.
+
+Link and list IDs come from `civilopedia_link` (`0x004cbba0`). Its maps start
+at -1 and construction replaces present entries with their sorted row
+index, so zero is a valid ID. The fixtures use -1 and small existing row
+indices, rather than arbitrary integer bit patterns.
+
+All 915 direct calls to the string setter pass -1 for both grammar
+arguments. A backwards stack walk resolves literal pushes and the sixteen
+calls that reuse a constant register. Five calls retain the -1 pushes
+across civilization name queries: `0x0042ac26/0x0042ac5c` use vtable slot
+0x0c (`0x0059c680`), `0x0042b161` uses 0x14 (`0x0059c6c0`), and
+`0x0054df49/0x0054df94` use 0x08/0x18 (`0x00403630/0x0059c6e0`). Those
+getters take no stack arguments. The call at `0x00564153` retains the
+pushes at `0x00564140/0x00564142` across `government_leader_title`, which
+pops only its own two arguments. No executable immediate or raw data word
+takes the string setter's address, so there are no additional indirect
+callers. The fixture therefore always inherits the defaults.
+
+Those defaults can still select all three genders. Civilization noun and
+adjective getters write RACE.gender (+0x914) and plural (+0x958); leader
+name getters write RACE.leader_gender (+0x910) and singular. Custom player
+leader getters at `0x0055a290/0x0055a2ea` instead use Player +0x11ac. These
+file-backed fields, and their Save/Restore copies, supply the per-string
+grammar used by snippet selectors.
+
 The tester's higher numeric slots come from a concrete snapshot history,
 rather than arbitrary integers: the 31-character name of a BIQ building
 (`BuildingLayout::name[32]`, passed to the link setter by `0x004dd420`)
@@ -99,3 +129,15 @@ String-setter callers include all ten slots (slot nine at `0x00513457`), so
 the higher string genders and plurals can be set normally. The link setter
 only has callers for slots zero and one; the remaining link entries retain
 the loader's zeros, including across Save and Restore.
+
+## Static text sprites
+
+The three sprites at `0x00cc36ac` have CRT startup initializer/constructor/
+atexit-register thunks at `0x0061c6c0`, `0x0061c720`, and `0x0061c780`.
+They construct indices zero, two, and one, respectively. Each initializer
+runs once in the CRT's process startup and registers its matching exit
+callback once. The guard byte at `0x00cc36a8` starts zero; only these exit
+callbacks set its bits one, two, and four. Atexit invokes them in reverse
+registration order, so their prior guard values are six, four, and zero.
+Their own bit is always clear on entry; there is no second destructor call
+or reinitialization of these process-static objects.

@@ -37,12 +37,20 @@ cannot be reached with this fixed interface; the version query remains.
 ## Unused legacy devices
 
 Both callers of `sound_open_device` (`0x0054f5d0`, `0x0056bf90`) pass flags 2.
+At `0x0054fe11` and `0x0056c48d`, that argument is pushed before the
+argumentless JGL HWND query, then retained below the HWND for the sound
+call. The handwritten front-end passes HWND and flags explicitly.
 Wave-input creation requires flag 8 in `0x005f9c50`; it is never taken.
 The MIDI manager is created with flags 0, so there is no MIDI-file
 playback. The DLL's AMB sequencer still uses its own MIDI-event semantics;
 that is separate from opening a MIDI output device. The wave-input global
 has no writer of an object except its gated creation call. Constructors
 and exit destructors of its empty static manager are still reached.
+
+A successful sound initialization retains its Wave device even when no
+individual sample is loaded. Muting a channel and unloading its samples do
+not close that device. The differential worlds preserve this relationship
+and initialize each constructed channel's embedded list vtable.
 
 Only device Initialize, Shutdown and Wave GetDirectSound are called by
 the exe. The latter is passed to Bink and may be null. Other inherited
@@ -134,3 +142,155 @@ floats without a lower clamp. At `0x0058a05d`, a score of -5000 produces
 pitch -1500; a score of -1e9 produces index -4000001, whose wrapped
 multiplication by 1000 is 294966296, followed by the stored float 1/14 and
 truncation to 21069022. Those inputs reach both pitch clamps.
+
+## Wave creation modes and retained ownership
+
+Wave Open (`0x005fabb0`) receives flags zero from the interface and unit
+sample loaders, `0x102` from diplomacy (`0x00505c16`/`0x00505d45`), and
+`0x506` from the menu and credits setup (`0x00537540`). Configure's only
+exe-proxy virtual caller is Open's `+0x88` call at `0x005fabc2`. The other
+indirect `+0x88` sites act on Unit/Tile, DirectPlay, containers, window and
+jgl objects; the two sound forwards at `0x005fb469` and `0x005fbd99` take
+raw DLL stream/voice receivers. The map-music poll at `0x00535eac` uses the
+raw type-eight playlist's no-argument IsBusy slot.
+
+These modes produce internal wave flags zero, `0x20`, or `0x62`. Neither
+constructor nor another writer takes the address of that field outside the
+proxy methods. In particular no game requests the timed deferred flag
+`0x10`, nor modes `1`, `4` or `8`. Play's tick-count branch, IsPlaying's
+elapsed-time branches, and the flag translations for those modes therefore
+have no game caller. DeferredLoad is also called explicitly by unit-sound
+playback, which supplies the name saved by Configure; its mode translations
+still obey the same bounds.
+
+The stored `0x506` objects remain in the global list when muted, although
+their inner pointer is cleared. Their exe loaded bit remains zero because
+Open skips the exe Load method. Ordinary loaded samples have flags seven;
+unloading them removes the global-list membership and clears their inner.
+Tests derive those fields from these histories instead of varying their
+bits independently.
+
+Failure to open the host audio device is allowed. Subsequent WaveLoad or
+AMBLoad reaches CreateSound while initialized is zero, and gets error one
+without creating an inner object. DeleteSound has a stricter precondition:
+map-music cleanup checks the pointer returned by a successful CreateSound;
+wave/AMB cleanup deletes only a successfully created inner. SoundShutdown
+performs deletion before closing the library and clearing initialized.
+Failed startup owns no DLL sounds. Thus the DeleteSound initialized-zero
+arm has no caller with an owned object.
+
+## Music and preferences
+
+The game-level policy keeps the original two playlist pointers: the current
+map music and a removed playlist fading out until it stops. Custom
+`text\music.txt` lines are trimmed and added in order; their count keeps
+increasing even when the forty-slot playlist rejects extra entries. The
+original leaves the successful text stream open. Built-in tracks retain
+the era/culture ordering and introduction sequence, without new random
+draws. Replacing map music does not update the saved scenario-name buffer;
+that original omission is retained.
+
+Preferences previews retain both the live slider doubles and the saved
+integer settings. On cancellation the original restores the music double
+from the global setting but the slider position from its saved value; it
+also keeps the preview's main-volume fraction when recomputing channel
+volumes. These details affect subsequent callbacks and are preserved.
+The effect and music toggles update channels one and zero independently,
+and combine their checked states for the All Sounds checkbox. Multiplayer
+polling and the preference packet remain reachable service boundaries.
+
+## Remaining exe sound entry points
+
+The audit follows the exe's objects, rather than treating the DLL's slots
+or the absence of a replay call as an invocation of an exe wrapper. There
+are three kinds of published proxy: static Wave headers, heap Wave headers
+created by the unit-art loader, and heap AMB headers belonging to animation
+instances. The separate type-eight playlist returned by `create_sound` is
+a DLL object, not an instance of the unused exe playlist proxy.
+
+The static Wave headers are the interface array, the five unit sounds,
+menu/credits/title music, diplomacy, notification and ambient sounds.
+Their addresses are used directly by the loading/playback functions and
+stored in the mixer's member lists or window sound hooks. A raw-data scan
+finds no stored pointers into these headers. The hook writers in game
+setup (`0x0055196c`, `0x005519c8`), preferences (`0x00588912`) and the replay
+list (`0x0058cea3`) publish Wave headers; window open/close/input dispatch
+uses the hook's fixed no-argument `+0x1c` Play method.
+
+The heap Wave creator is `0x0040561f`: allocate `0x6c`, construct at
+`0x0040563b`, then call `+0x90` Open at `0x00405675` with flags zero. It
+adds the result to effects channel one and stores it in the unit-art
+sound vector (`+0x17c`, count `+0x184`). Play/stop/query at
+`0x0040598e`, `0x004059a5`, `0x004059c6` and `0x004059d1` use `+0x1c`,
+`+0x5c` and `+0x20`. Destruction at `0x00404579` uses deleting slot zero
+with flag one. The vector is not handed to the sound DLL.
+
+The AMB creator is `0x00402480`: allocate `0x60`, call its constructor at
+`0x00402512`, invoke the derived `+0xc4` Open at `0x00402535`, add it to
+channel one, set frame duration at `0x00402597`, and publish it in the
+animation's nineteen pointers at `+0x138`. The relevant dispatch sites are:
+
+| Exe receiver | Sites | Slots |
+|---|---|---|
+| AMB instance | `0x004027f5`, `0x0040293c`, `0x0040294f` | Stop `0x20`, IsPlaying `0x5c`, Play `0x1c` |
+| AMB frame synchronization | `0x00402b88`, `0x00402d13`, `0x004033b9` | `0x130`, after the AMB type-bit test |
+| AMB lifetime | `0x004023f5`, `0x004025bc`, `0x004025dd`, `0x004025f1`, `0x00403108` | deleting slot zero, flag one |
+| Mixer member | Add/SetVolume, Enable, Pause, Disable | GetType `0x78`; volume `0x40` or raw-playlist `0x8c`; Load `0x10`; Stop `0x20`; Unload `0x14` |
+| Global live list | Unload/destruction/shutdown | unlink `0x80`, or deletion of its raw DLL inner |
+
+The other indirect calls in the animation code have different receivers:
+for example `0x0040634e`/`0x00406b9f` call a named-art item's `+0x18` and
+immediately read the returned string; `0x00406466` calls the two-argument
+method of the object made by `0x004046c0`. These cannot invoke a sound's
+one-argument fade-field setter. Calls made inside live proxy methods also
+have fixed slots: flag/configuration helpers, loop/pitch/pan/volume,
+loaded/playing queries, fades, filename loading and unlinking. None selects
+a virtual slot from an asset or a user's integer.
+
+Only an inner-pointer output cell, a raw DLL sound/device, filenames and
+scalar settings cross the sound DLL boundary. The DLL never receives an
+exe proxy or exe manager pointer. It therefore cannot call an inherited
+exe method that these game consumers do not dispatch. This distinction
+also rules out using a raw playlist's `+0x84`/`+0x88` operations as evidence
+for the exe stream wrappers at the same offsets.
+
+The Wave/MIDI/input manager address audit is smaller and complete: all
+references to their full global ranges are direct known-method receivers
+(`mov ecx,<manager>`), apart from the music-enabled byte write at
+`0x0053760d` and the three scalar channel-volume reads at `0x005fa3f6`,
+`0x005fb053`, `0x005fb286`. There are no stored manager pointers or data
+references to them. Constructor results are consumed by their derived
+constructor/static startup wrapper and never published. The live virtual
+self-calls are Wave Initialize's Create/Delete (`+4`, `+8`); calls through
+`inner` use the DLL's Initialize/Shutdown/GetDirectSound (`+0x10`, `+0x14`,
+`+0x74`). The other 32 inherited manager methods have no consumer.
+
+The channel list's sole vtable method, deleting destructor `0x005f9b00`,
+is unused too. All its instances are embedded at `+8` in the manager's
+sixteen channels. The channel destructor clears the list directly and
+never invokes its deleting slot. The unused exe playlist is likewise one
+static object at `0x00a52050`; only its explicit startup/exit thunks use
+it. Its deleting destructor `0x005faf90` has no heap instance.
+
+The base, proxy and MIDI-file-stream vtables are assigned only during
+construction/destruction of the published derived objects. The only
+stream-constructor caller is the AMB constructor (`0x005fba63`), which
+replaces that table before publishing the object. Thus the stream-only
+Load/Open entries `0x005fb740`/`0x005fb7a0` have no receiver. No temporary
+base object escapes its synchronous lifecycle call. In particular
+`0x005fa1c0` (shared `+8` fade-field setter) has no invocation: no published
+sound consumer uses that slot, and a base vtable has no published instance.
+The helper `0x005fb6c0` is called only by the unused stream/AMB `+0xbc`
+wrapper at `0x005fb660`.
+
+This leaves 124 original entries outside the readable implementations:
+32 unused manager slots, six input-device entries, one embedded-list
+and one static-playlist deleting destructor, 67 unused Wave/AMB/shared
+proxy slots, two stream-only Load/Open entries, their one unused helper,
+eleven dead Voice receiver entries, two IFC helpers behind the absent
+capability, and the fixed-version warning. For every one, the remaining
+address references are its known receiver vtables or the explicitly
+listed dead callers; none has another immediate code-address escape or a
+raw-data reference outside those tables. The input, Voice, IFC and DLL
+version bounds are described above. These entries are excluded for those
+receiver/caller reasons, not because golden sessions did not call them.

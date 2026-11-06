@@ -146,3 +146,75 @@ The font default setter at 0x0062c7b0 writes 0x00cc3fd0, a different
 global from the drawing default font at 0x00cc3f20. Its only caller,
 0x0054d3e0, passes a font from the table. There is no reader of the former
 global in the executable.
+
+## Inline text and unset reads
+
+The boundary scanners keep a caller-owned remaining-byte count. Their cdecl
+argument slots themselves are dead: every caller discards them, as
+`overrides.check_dead_args` verifies. Drawing, measuring and wrapping retain
+separate style/dropdown states on each surface. A doubled delimiter draws
+one literal character. Link targets end at `>`; dropdown labels end at `~`.
+Measuring reserves 25 pixels for a supplied dropdown arrow or 30 for the default
+arrow; its final-state path always reserves 30. Wrapping reserves none of that
+arrow width. These differences are the original's.
+
+`process_text_snippet` (0x0061bca0) copies the selected dropdown label into its
+output verbatim and appends `~`; no reader rejects `=` in a file-provided label.
+The drawing parser's shared tag/dropdown handling can consequently repeat the
+nine-byte command skip at a delimiter inside the label. For example,
+`$DROPLINK1choice=target>~` has 25 bytes before its NUL. The `=` is byte 16;
+measurement (0x005fe745) and wrapping (0x005fe3fa) advance nine more bytes,
+then one, so their search for `>` starts at byte 26, past that NUL. Both the
+search and the subsequent font measurement/wrapping can read unset memory
+and decide a width, line split or remaining width from it.
+
+The rewrite ends processing when a token advances beyond the original text's
+terminator, clears the pending dropdown state, and uses only the measured
+prefix. This is the required departure for an original unset read that decides
+an output. The differential allowance requires the exact example bytes,
+including their NUL, and the original's repeated-skip/tag-target path. It permits
+only the returned width/split, wrapping's remaining/cumulative width and dropdown state,
+and the measurement-call log. The fill check uses those same predicates and
+outputs; other outputs remain strict. A longer string with the same prefix
+keeps initialized text at byte 26and is compared exactly.
+
+A concrete owned-buffer path is the paragraph list: its filler
+`text_list_fill_item` (0x005f8c70) allocates exactly `strlen(text)+1` bytes
+(with `malloc`, or the list's arena), then copies exactly that length including
+the NUL. It does not initialize anything beyond that allocation. The paragraph
+renderer (0x005fd420) passes the copied item text into the incremental drawing
+flow, whose measurement/wrapping paths use these same token parsers. For the
+example, that owned text is 26 bytes; the repeated skip reads byte 26 and later,
+which the text allocation has never set. Heap/arena padding or a later allocation
+cannot supply a character belonging to the label. The fixture likewise writes
+exactly those 26 bytes and lets both fill runs vary the following bytes.
+
+## FLC cache flags
+
+Every direct game call to `flc_player_attach` passes 0, including the setup
+inside `flc_open`, which forwards `flags&2`. Open has four direct call sites:
+0x004c8277, 0x004c82b0 and 0x005895a9 pass0; 0x00404786 reads `load_flags`
+from a newly allocated FLC still private in EBP. Its constructor 0x00600cd0
+calls only player construction 0x005f7b30 and sprite construction 0x005f7e50,
+then clears `load_flags` at +0x50. None calls a callback or publishes the
+pointer before open. Neither open's nor attach's address occurs as an aligned
+data pointer, so neither has a vtable/callback route around those callers.
+The apparently variable EBP argument at 0x004c8282 is 0, cleared at 0x004c8241.
+
+Consequently attach's cache-allocation/first-frame loop is dormant, and the
+player release's cache-deletion arm has no cache to delete. The new engine
+worlds use flags 0. The older dedicated FLC worlds' unsupported flags 2/4 are
+tracked in [issue 302](https://github.com/dgurney/civ3-slop/issues/302); copying
+non-Civ3 creator files remains reachable with flags 0 and stays tested.
+
+## Deferred scaled sprites
+
+`defer_file` calls Sprite release before assigning its owned PCX name. The
+backend's sprite destruction clears the Sprite's owner pointer at +4; the
+resulting deferred sprite therefore has a path and no jgl sprite. Capture
+(0x0062ee8f, and the scaled capture) and both create methods likewise release
+before replacing the jgl sprite. Copy requires a live source and cannot
+introduce a deferred path into a live sprite. The scaled draw method tests
+both live jgl pointers before considering the deferred path, so its file-load
+arm 0x005f8169..0x005f81b1 cannot be entered by these lifetimes. Unscaled draw
+checks the path first and keeps its working deferred-file path.

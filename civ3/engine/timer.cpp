@@ -37,8 +37,7 @@ uint32_t start(rc::Cpu& c, civ3::EngineTimer timer, bool periodic) {
 void post_tick(rc::Cpu& c, uint32_t address) {
 	if (!address) return;
 	const civ3::EngineTimer timer(c, address);
-	const uint32_t selected = rc::rd32(c.mem, civ3::globals::timer_selected);
-	if ((!selected || selected == address) && !timer.posted()) {
+	if (!timer.posted()) {
 		platform::timer::post(c, window_handle(c), 0x401, address, 0);
 		timer.posted() = 1;
 	}

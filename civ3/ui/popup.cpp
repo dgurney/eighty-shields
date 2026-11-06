@@ -15,7 +15,7 @@
 #include <cstring>
 
 CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_5a4_construct);
+CIV3_RECOMPILED(arena_construct);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(sprite_release);
 CIV3_RECOMPILED(name_list_add);
@@ -220,7 +220,7 @@ int32_t popup_add_choice(rc::Cpu& c, gaddr<void> choices, gaddr<const char> text
 
 Popup popup_construct(rc::Cpu& c, Popup self) {
 	call_method(c, civ3_popup_part_construct, self.addr);
-	call_method(c, civ3_popup_5a4_construct, self.addr + Popup::unknown_5a4_at);
+	call_method(c, civ3_arena_construct, self.addr + Popup::unknown_5a4_at);
 	direct<button_construct>(c, self.ok_button());
 	direct<button_construct>(c, self.cancel_button());
 	call_method(c, civ3_sprite_construct, self.addr + Popup::unknown_13a8_at);

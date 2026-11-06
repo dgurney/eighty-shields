@@ -89,6 +89,23 @@ title = "CD scan"
 issue = 167
 unreachable = [0x0054c950]
 
+# The AVI poller's array is permanently empty; only its tick entry has an
+# outside caller, behind that count check (docs/re/engine-legacy.md).
+[libraries.legacy_avi]
+title = "Unused AVI player"
+issue = 301
+code = [[0x0063a5d0, 0x0063acb0]]
+unreachable = [0x0063a5d0]
+
+# The older engine network/voice managers have no producer. The three
+# UI bridges and the poll callback retain their live zero-manager paths.
+# docs/re/engine-legacy.md records the cells, aliases and class instances.
+[libraries.legacy_network]
+title = "Unused engine networking"
+issue = 301
+code = [[0x006306a0, 0x00633700], [0x00642500, 0x00642710]]
+unreachable = [0x00630780, 0x006307d0, 0x00630820, 0x00632ed0]
+
 # The game's subsystems, which the report counts within the game's code
 # (#112): each is the code that its seeds dominate, every path to it from
 # the program's roots (its entry point, the functions whose addresses data

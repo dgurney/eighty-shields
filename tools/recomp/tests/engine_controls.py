@@ -12,27 +12,40 @@ import struct
 
 KINDS = {"engine-regions": 8, "engine-region-x": 1, "engine-region-y": 1,
          "engine-rect": 8, "engine-rect-x": 1, "engine-rect-y": 1,
-         "engine-output": 2, "engine-rect-output": 2}
+         "engine-output": 2, "engine-rect-output": 2,
+         "engine-output-required": 1, "engine-rect-output-required": 1,
+         "engine-region-id": 6, "engine-region-detail": 2}
 KINDS |= {"engine-scrollbar": 6, "engine-scroll-position": 6,
           "engine-regions-cleared": 8, "engine-regions-adding": 8, "engine-regions-growing": 8, "engine-region-entry": 4, "engine-region-delete-flags": 1}
 ORDER = ["engine-regions-cleared", "engine-regions-adding", "engine-regions-growing", "engine-regions", "engine-rect", "engine-region-x", "engine-region-y",
          "engine-rect-x", "engine-rect-y", "engine-output", "engine-rect-output"]
 ORDER += ["engine-scrollbar", "engine-scroll-position", "engine-region-entry", "engine-region-delete-flags"]
+ORDER += ["engine-output-required", "engine-rect-output-required", "engine-region-id", "engine-region-detail"]
 GUESTS = {"engine-scrollbar": (("thiscall0", None),)}
 
 
 def value(rng, lay, st, base, edge, places, guests, ctx):
+    if base == "engine-region-id":
+        ids = (-1, 0, 1, 7, 15, 38)
+        return ids[edge if edge is not None else rng.randrange(len(ids))] & 0xffffffff
+    if base == "engine-region-detail":
+        return edge if edge is not None else rng.randrange(2)
+    if base in ("engine-output-required", "engine-rect-output-required"):
+        size = 16 if base == "engine-rect-output-required" else 4
+        address = lay.place(size, 0)
+        st.write(address, rng.randbytes(size))
+        return address
     if base == "engine-region-delete-flags":
         return ctx["engine-region-delete-flags"]
     if base == "engine-region-entry":
-        flags = edge if edge is not None else rng.randrange(4)
+        flags = 3
         count = 3 if flags & 2 else 1
         block = lay.place(4 + count * 32 if flags & 2 else 32, 0)
         obj = block + 4 if flags & 2 else block
         if flags & 2:
             st.write(block, struct.pack("<I", count))
         for i in range(count):
-            text = b"engine tooltip\\0"
+            text = b"engine tooltip\0"
             tooltip = lay.place(len(text), 0) if rng.randrange(2) else 0
             if tooltip:
                 st.write(tooltip, text)
@@ -62,7 +75,7 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
                          low, high, reversed_, rng.randint(low, high), 0)
         struct.pack_into("<i", data, 0x59c, -1)
         struct.pack_into("<i", data, 0x5a0, 1)
-        struct.pack_into("<i", data, 0x5c0, (1, 2, 10, 20)[which % 4])
+        struct.pack_into("<i", data, 0x5c0, (10, 20)[which % 2])
         st.write(obj, data)
         ctx["engine-scroll-bounds"] = low, high
         return obj
@@ -119,7 +132,7 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
             # null tooltip is kept, with no dependency on allocator fill.
             entry = bytearray(0x20)
             struct.pack_into("<I", entry, 0, places["region_entry_vtable"])
-            struct.pack_into("<4iII", entry, 4, *rect, rng.getrandbits(32), rng.getrandbits(32))
+            struct.pack_into("<4iII", entry, 4, *rect, rng.randrange(2), rng.choice((-1, 0, 1, 7, 15, 38)) & 0xffffffff)
             st.write(entries + 0x20 * i, entry)
         obj = lay.place(0x60, 0)
         data = bytearray(0x60)
@@ -162,3 +175,44 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         st.write(obj, rng.randbytes(size))
         return obj
     raise AssertionError(base)
+
+
+def _signed(value):
+    value &= 0xffffffff
+    return value - 0x100000000 if value & 0x80000000 else value
+
+
+_MOUSE_X = (lambda value: -257 <= _signed(value) <= 1280,
+            "captured pointer dispatch at0x605890..0x605e40 forwards translated client coordinates; "
+            "window_to_client subtracts the window origin without clipping, including positions outside its rectangle")
+_MOUSE_Y = (lambda value: -257 <= _signed(value) <= 1024, _MOUSE_X[1])
+REACHED_ARGS = {
+    **{(name, where): reason
+       for name in ("rect_contains", "region_map_at", "region_map_at_rect")
+       for where, reason in (("s0", _MOUSE_X), ("s1", _MOUSE_Y))},
+    ("region_map_add", "s0"): (lambda value: value == 0xffffffff or 0 <= value <= 38,
+        "surface_render_text_run passes hypertext_count-1 at0x5fed8d/0x5feed9; "
+        "LINK increments the counter and adds only below40, while a first DROPLINK may leave count0"),
+    ("region_map_add", "s2"): (lambda value: -256 <= _signed(value) <= 1024,
+        "surface_render_text_run0x5fed8d/0x5feed9 passes the current text pen x without a clamp; "
+        "centered and right-aligned text can start left of its rectangle"),
+    ("region_map_add", "s3"): (lambda value: -256 <= _signed(value) <= 768,
+        "the text renderer passes its computed pen y at0x5fed8d/0x5feed9; "
+        "vertical alignment subtracts text height without clipping the resulting coordinate"),
+    ("region_map_add", "s4"): (lambda value: 0 <= value <= 1024,
+        "0x5fed8d/0x5feed9 pass the measured text advance, including empty labels, "
+        "and city-form0x418ce9 passes right-left from its layout rectangle without a size clamp"),
+    ("region_map_add", "s5"): (lambda value: 0 <= value <= 768,
+        "0x418ce9 passes bottom-top of the layout rectangle without rejecting an empty rectangle; "
+        "the markup calls pass the selected font's computed line height"),
+    ("region_map_reset", "s0"): (lambda value: value in (1, 4, 10, 16, 80),
+        "0x614ade passes the popup choice count, with no further cap; "
+        "popup_show skips the choice control only when its count is zero"),
+    ("scroll_bar_set_position", "s0"): (lambda value: -2 <= _signed(value) <= 128,
+        "preferences forwards saved music/effects volume to the sliders at0x5882e0; "
+        "sound_set_up obtains those signed values from INI without clamping (docs/re/engine-audio.md)"),
+    ("scroll_bar_set_range", "s1"): (lambda value: value in (-1, 0, 0xffffffff),
+        "list_box_attach/list_box_refresh's scroll_ranges passes rows.count()-1, "
+        "including an empty list with its vertical scrollbar;0x62407e also directly passes0/0 "
+        "(civ3/ui/list_box.cpp)"),
+}

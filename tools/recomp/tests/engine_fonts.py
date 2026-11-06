@@ -2,10 +2,11 @@
 from __future__ import annotations
 import random
 import struct
-from . import answers, drawing
+from . import answers, drawing, ranges
 
 KINDS = {name: 4 for name in ("engine-font", "engine-font-memory", "engine-font-table", "engine-font-table-memory",
                               "engine-font-width", "engine-font-delete", "engine-font-delete-flags", "engine-font-or-null", "engine-font-state", "engine-font-file", "engine-font-face", "engine-font-default-face", "engine-font-text", "engine-font-text-count")}
+KINDS["engine-font-query-size"] = 8
 ORDER = list(KINDS)
 NAMES = ("font_new", "font_destroy", "font_measure", "font_make", "font_make_file")
 GUESTS = {name: tuple((g, None) for g in drawing.GUEST_NAMES + NAMES) for name in KINDS}
@@ -73,6 +74,10 @@ def world(rng, lay, st, guests, places, ctx, pool_count=4):
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places, guests, ctx):
+    if base == "engine-font-query-size":
+        ranges.reached(st, "s0", "tech chooser56c82b/56c9f0 reads its font size through read_ini_int585b00 and forwards EDI unchanged at56c837/847/857 and56c9fc/ca0c/ca1c; no clamp bounds the INI integer")
+        values = (-2147483648, -1, 6, 8, 16, 24, 43, 2147483647)
+        return (values[edge % len(values)] if edge is not None else rng.choice(values)) & 0xffffffff
     if base in ("engine-font-table", "engine-font-delete"):
         lay.compact = True
     world(rng, lay, st, guests, places, ctx, 320 if base == "engine-font-table" else 4)

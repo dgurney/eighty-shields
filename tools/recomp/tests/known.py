@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 from .gen_x87 import M1
 from .templates import ESP_SHIFT
+from .harness import game_place
 
 # Kinds of differences an entry may allow wholesale.
 REGS = 1  # general registers
@@ -164,6 +165,23 @@ TRANSCENDENTAL = ("transcendental functions are computed with libm in double pre
                   "results and reduces large arguments with its own approximation of pi")
 
 KNOWN: list[Known] = [
+    Known(r"^override surface_text_width_n \| civ3_surface_text_width_n against ",
+          "the short dropdown label repeats the nine-byte command skip at '=' and advances past its NUL; "
+          "the original measures unset bytes, while the rewrite ends the label at the text's end "
+          "(docs/re/engine-drawing.md); only the width and measurement-call log can change",
+          Allow(regs=("eax",), stub_traces=True, when=(Ran((0x005fe745, 0x005fe780)),),
+                initial=(InitialBytes(("esp", 4 - ESP_SHIFT), b"$DROPLINK1choice=target>~\0"),),
+                known_fill=True), 0),
+    Known(r"^override surface_wrap_text \| civ3_surface_wrap_text against ",
+          "the same exact short dropdown-label overrun, after the prefix fit on the line: end the label "
+          "instead of wrapping unset bytes; only the returned split, remaining/cumulative width, dropdown state "
+          "and measurement-call log can change (docs/re/engine-drawing.md)",
+          Allow(regs=("eax",), stub_traces=True,
+                ranges=(Range(("esp", 8 - ESP_SHIFT), 0, 4), Range("ecx", 0x48, 4),
+                        Range(None, game_place(0x00cab2c0), 4)),
+                when=(Ran((0x005fe3fa, 0x005fe41e)),),
+                initial=(InitialBytes(("esp", 4 - ESP_SHIFT), b"$DROPLINK1choice=target>~\0"),),
+                known_fill=True), 0),
     Known(r"^override process_text_snippet \| civ3_process_text_snippet against ",
           "a numeric plural selector's first gender-dependent choice reads its unset gender local "
           "(0x0061c025); use masculine/0, docs/re/engine-text.md; these generated "

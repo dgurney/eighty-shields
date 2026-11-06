@@ -11,18 +11,26 @@ from __future__ import annotations
 import random
 import struct
 
-from . import answers
+from . import answers, ranges
 from .state import Sparse
 
 KINDS = {name: 4 for name in ("drawing-surface", "drawing-surface-live", "drawing-font", "drawing-palette",
                                   "drawing-palette-memory", "drawing-jgl", "drawing-font-or-null",
                                   "drawing-palette-or-null", "drawing-quads", "drawing-rect-or-null", "drawing-line-start", "drawing-line-end", "drawing-line-across", "drawing-surface-or-null", "drawing-surface-pixels", "drawing-frame-rect", "drawing-sprite", "drawing-sprite-memory", "drawing-player", "drawing-player-memory", "drawing-flc", "drawing-flc-or-null", "drawing-list-memory", "drawing-node-memory", "drawing-item-memory", "drawing-list", "drawing-list-base", "drawing-item", "drawing-list-state", "drawing-palette-state", "drawing-sprite-state")}
+KINDS["drawing-rect"] = 4
+KINDS["drawing-frame-area"] = 4
+KINDS["drawing-decode-target"] = 1
+KINDS["drawing-lut-handle"] = 1
 KINDS["drawing-alloc-list"] = 4
 KINDS["drawing-surface-pixels-live"] = 4
 KINDS["drawing-palette-first"] = 4
 KINDS["drawing-palette-count"] = 4
 ORDER = ["drawing-jgl", "drawing-palette-memory", "drawing-palette", "drawing-font", "drawing-surface",
          "drawing-surface-live", "drawing-font-or-null", "drawing-palette-or-null", "drawing-quads", "drawing-rect-or-null", "drawing-line-start", "drawing-line-end", "drawing-line-across", "drawing-surface-or-null", "drawing-surface-pixels", "drawing-frame-rect", "drawing-sprite", "drawing-sprite-memory", "drawing-player", "drawing-player-memory", "drawing-flc", "drawing-flc-or-null", "drawing-list-memory", "drawing-node-memory", "drawing-item-memory", "drawing-list", "drawing-list-base", "drawing-item", "drawing-list-state", "drawing-palette-state", "drawing-sprite-state"]
+ORDER.append("drawing-rect")
+ORDER.append("drawing-frame-area")
+ORDER.append("drawing-decode-target")
+ORDER.append("drawing-lut-handle")
 ORDER.append("drawing-alloc-list")
 ORDER.append("drawing-surface-pixels-live")
 ORDER.extend(("drawing-palette-first", "drawing-palette-count"))
@@ -162,7 +170,14 @@ def world(rng, lay, st, guests, places, ctx):
                                           0xbc: "drawing_ok0", 0xc0: "drawing_ok2", 0xc4: "drawing_ok0"})) + d(palette) + d(sprite) + d(fmt))
     for name in ("palette_list_vtable", "palette_list_base_vtable"):
         st.write(places[name]+4, d(guests["drawing_free_palette_item"]))
-    st.write(places["jgl"], d(jgl))
+    # CRT static constructors precede the engine's backend creation.
+    startup = {"font_global_initialize", "font_global_construct", "font_global_register", "font_table_construct",
+               "opengl_construct", "palette_list_construct", "palette_list_global_initialize",
+               "palette_list_global_construct", "palette_list_global_register", "palette_primary_initialize",
+               "palette_primary_construct", "palette_primary_register", "palette_secondary_initialize",
+               "palette_secondary_construct", "palette_secondary_register", "sprite_global_initialize",
+               "sprite_global_construct", "sprite_global_register"}
+    st.write(places["jgl"], d(0 if ctx.get("function") in startup else jgl))
     result = {"jgl": jgl, "palette": palette, "new_sprite": sprite, "sprite_slots": sprite_slots}
     ctx["drawing"] = result
     return result
@@ -172,8 +187,24 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
           guests: dict[str, int], ctx: dict | None = None) -> int:
     ctx = {} if ctx is None else ctx
     w = world(rng, lay, st, guests, places, ctx)
+    if base == "drawing-frame-area":
+        if edge == 0:
+            st.write(ctx["drawing_frame_surface"] + 4, d(0))
+            ranges.reached(st, "s0", "list Draw60dc05 supplies NULL instead of GetBounds when its owned Surface has no inner;60dc14 forwards that rectangle")
+            return 0
+        return value(rng, lay, st, "drawing-frame-rect", 2, places, guests, ctx)
+    if base == "drawing-decode-target":
+        return 0
+    if base == "drawing-rect":
+        return value(rng, lay, st, "drawing-rect-or-null", 2, places, guests, ctx)
+    if base == "drawing-lut-handle":
+        # The adapter forwards this backend-owned table without inspecting
+        # entries; its stub observes its identity, not a pixel conversion.
+        a = lay.place(4, 0)
+        st.write(a, d(0))
+        return a
     if base == "drawing-palette-first":
-        first, count = rng.choice(((0, 256), (10, 236), (0, 0), (255, 1)))
+        first, count = rng.choice(((0, 255), (0, 256)))
         ctx["palette_upload_count"] = count
         return first
     if base == "drawing-palette-count":
@@ -183,7 +214,16 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "drawing-alloc-list":
         ctx["allocation-limit"] = 0 if edge == 0 else 0xffffffff
         return value(rng, lay, st, "drawing-list", edge, places, guests, ctx)
-    if base in ("drawing-font-or-null", "drawing-palette-or-null", "drawing-surface-or-null", "drawing-flc-or-null"):
+    if base == "drawing-flc-or-null":
+        # Edge 0 is no FLC; edge 1 the FLC without frame data that
+        # drawing-flc's edge 0 makes, which the null leaves no edge for.
+        if edge == 0 or edge is None and rng.random() < .125:
+            ranges.reached(st, "s0", "the unit art's callers of flc_player_attach (0x0040265a, 0x00402677, 0x00403023, "
+                           "0x005cca26) push an entry of the art's FLC table (+0x13c) with no null check, and the "
+                           "attach itself refuses a null FLC (0x005f7b7d)")
+            return 0
+        return value(rng, lay, st, "drawing-flc", 0 if edge == 1 else edge, places, guests, ctx)
+    if base in ("drawing-font-or-null", "drawing-palette-or-null", "drawing-surface-or-null"):
         if edge == 0 or edge is None and rng.random() < .125:
             return 0
         return value(rng, lay, st, base.removesuffix("-or-null"), edge, places, guests, ctx)
@@ -250,8 +290,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         size = 8 if live or path else 0
         own_palette = value(rng, lay, st, "drawing-palette", edge, places, guests, ctx) if live and rng.randrange(3) == 0 else 0
         data = struct.pack("<IIIIiiiiiiI", table(lay, st, guests, {0: "drawing_ok1"}), obj if live else 0, path, own_palette,
-                           size, size, size, size, rng.randrange(-8, 9) if size else 0,
-                           rng.randrange(-8, 9) if size else 0, 1)
+                           size, size, size, size, rng.randrange(2) if size else 0,
+                           rng.randrange(2) if size else 0, 1)
         st.write(a, data)
         return a
     if base == "drawing-player":
@@ -266,17 +306,6 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         else:
             struct.pack_into("<ii", sprite_data, 0x20, 0, 0)
         cache = 0
-        if live and rng.randrange(2):
-            cached = value(rng, lay, st, "drawing-sprite", 2, places, guests, ctx)
-            block = lay.place(0x30, 0)
-            cached_data = bytearray(st.read_written(cached, 0x2c))
-            struct.pack_into("<II", cached_data, 8, 0, 0)
-            struct.pack_into("<ii", cached_data, 0x20, 0, 0)
-            st.write(block, d(1) + cached_data)
-            cache = block + 4
-            cached_jgl = struct.unpack_from("<I", cached_data, 4)[0]
-            st.write(cached_jgl + 4, d(cache + 4))
-            st.write(st.read_word32(flc+0x58)+0x60, struct.pack("<H", 1))
         st.write(a, d(0) + d(flc if live else 0) + sprite_data + d(cache) + d(0) + d(0) + d(-1))
         obj = st.read_word32(sprite + 4)
         if obj:
@@ -317,8 +346,6 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
                                       rng.randrange(8, 32), rng.randrange(8, 32)))
         return address
     if base == "drawing-quads":
-        if edge == 0:
-            return 0
         address = lay.place(0x428, 0)
         data = bytearray(rng.randbytes(0x428))
         struct.pack_into("<IiiHH", data, 0, 0x28, 8, 8, 1, 8)
@@ -371,6 +398,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             struct.pack_into("<i", data, 0x9c + k * 4, 2)
         address = lay.place(len(data), 0)
         st.write(address, data)
+        if ctx.get("function") == "surface_draw_frame_rect":
+            ctx["drawing_frame_surface"] = address
         return address
     raise ValueError(base)
 

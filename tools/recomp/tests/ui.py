@@ -251,6 +251,18 @@ GUESTS |= diplomacy_screen.GUESTS
 KINDS |= front_end.KINDS
 ORDER += front_end.ORDER
 GUESTS |= front_end.GUESTS
+from . import engine_drawing_helpers
+KINDS |= engine_drawing_helpers.KINDS
+ORDER += engine_drawing_helpers.ORDER
+GUESTS |= engine_drawing_helpers.GUESTS
+from . import engine_surface_text
+KINDS |= engine_surface_text.KINDS
+ORDER += engine_surface_text.ORDER
+GUESTS |= engine_surface_text.GUESTS
+from . import engine_list_controls
+KINDS |= engine_list_controls.KINDS
+ORDER += engine_list_controls.ORDER
+GUESTS |= engine_list_controls.GUESTS
 from . import engine_controls
 KINDS |= engine_controls.KINDS
 ORDER += engine_controls.ORDER
@@ -279,6 +291,10 @@ from . import engine_audio
 KINDS |= engine_audio.KINDS
 ORDER += engine_audio.ORDER
 GUESTS |= engine_audio.GUESTS
+from . import engine_audio_policy
+KINDS |= engine_audio_policy.KINDS
+ORDER += engine_audio_policy.ORDER
+GUESTS |= engine_audio_policy.GUESTS
 from . import engine_text
 KINDS |= engine_text.KINDS
 ORDER += engine_text.ORDER
@@ -1226,6 +1242,12 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return diplomacy_screen.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in front_end.KINDS:
         return front_end.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_drawing_helpers.KINDS:
+        return engine_drawing_helpers.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_surface_text.KINDS:
+        return engine_surface_text.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_list_controls.KINDS:
+        return engine_list_controls.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_controls.KINDS:
         return engine_controls.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_windows.KINDS:
@@ -1240,6 +1262,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_fonts.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_audio.KINDS:
         return engine_audio.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_audio_policy.KINDS:
+        return engine_audio_policy.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_text.KINDS:
         return engine_text.value(rng, lay, st, base, edge, places, guests, ctx)
     if base == "main-screen":

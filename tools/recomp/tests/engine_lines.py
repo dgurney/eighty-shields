@@ -1,7 +1,7 @@
 """Line-renderer objects and the selected software graphics format."""
 from __future__ import annotations
 import struct
-from . import drawing, answers
+from . import drawing, answers, ranges
 
 KINDS={n:4 for n in ("engine-line-memory", "engine-line", "engine-line-surface")}
 ORDER=list(KINDS)
@@ -26,6 +26,8 @@ def value(rng,lay,st,base,edge,places,guests,ctx):
     if base=="engine-line-memory":
         a=lay.place(0x20,0);st.write(a,rng.randbytes(0x20));return a
     if base=="engine-line":
+        if ctx.get("function")=="opengl_set_color":
+            ranges.reached(st,"s0","the color caller531417 selects packed8000f800 for RGB565 or80007c00 for RGB555; the platform supports both formats")
         a=lay.place(0x20,0)
         handle=rng.choice((0,0x10000))
         st.write(a,struct.pack("<IBB2xIIffff",0,1,int(bool(handle)),handle,3,

@@ -651,6 +651,10 @@ def embedded(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
     data[BIQ_SIZE:BIQ_SIZE + 4] = d(size)
     a = lay.place(len(data), 0)
     st.write(a, data)
+    if size >= 0x80000000:
+        value_ranges.reached(st, a + BIQ_SIZE, "a saved game's \"BIC \" record: scenario_record_read (0x0059a2a0, "
+                             "civ3/game/biq/saved_scenario.cpp) reads its block, biq_size included, with dataio_read "
+                             "and checks no field of it, so a save gives any dword")
     ctx.setdefault("biqfile", {})["embedded"] = size
     return a
 

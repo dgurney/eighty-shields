@@ -35,10 +35,10 @@ CASES = [b"", b"plain text", b"$$", b"before $$ after", b"$0", b"$STRING9", b"$U
 
 KINDS = {"snippet-source": len(CASES), "snippet-output": 1, "snippet-state": 6,
          "snippet-slot": 10, "snippet-number-slot": 15, "snippet-text": 5, "snippet-link-text": 5,
-         "snippet-integer": 6, "snippet-gender": 4, "snippet-plural": 3, "snippet-list": 2,
+         "snippet-integer": 6, "snippet-link-id": 4, "snippet-gender": 1, "snippet-plural": 1, "snippet-list": 2,
          "snippet-line": 5, "snippet-digit-text": 6, "snippet-link-slot": 2, "snippet-list-slot": 1}
 ORDER = ["snippet-source", "snippet-state", "snippet-slot", "snippet-number-slot", "snippet-text",
-         "snippet-link-text", "snippet-link-slot", "snippet-list-slot", "snippet-integer", "snippet-gender", "snippet-plural", "snippet-list",
+         "snippet-link-text", "snippet-link-slot", "snippet-list-slot", "snippet-integer", "snippet-link-id", "snippet-gender", "snippet-plural", "snippet-list",
          "snippet-output", "snippet-line", "snippet-digit-text"]
 GUESTS = {}
 
@@ -93,7 +93,7 @@ def parameters(rng, lay, st, places, ctx):
                 st.write(places[name] + slot * 4, d(rng.randrange(2)))
         for name in ("text_param_links", "text_param_saved_links"):
             if name in places:
-                target = rng.choice((-1, 0, 9, 2147483647))
+                target = rng.choice((-1, 0, 1, 9))
                 if slot < 2:
                     # A BIQ building name is 32 bytes (0x004dd420 passes
                     # its name to this setter). Save then Restore puts
@@ -168,10 +168,12 @@ def parameter_value(rng, lay, st, base, edge, places, guests, ctx):
     if base == "snippet-integer":
         numbers = (0, 1, 2, -1, -2147483648, 2147483647)
         return (numbers[edge] if edge is not None else rng.getrandbits(32)) & M32
-    if base == "snippet-gender":
-        return ((-1, 0, 1, 2)[edge] if edge is not None else rng.choice((-1, 0, 1, 2))) & M32
-    if base == "snippet-plural":
-        return ((-1, 0, 1)[edge] if edge is not None else rng.choice((-1, 0, 1))) & M32
+    if base == "snippet-link-id":
+        ids = (-1, 0, 1, 9)
+        return (ids[edge] if edge is not None else rng.choice(ids)) & M32
+    if base in ("snippet-gender", "snippet-plural"):
+        # All 915 calls inherit the grammar selected by the name getter.
+        return M32
     if base == "snippet-list":
         return ctx["snippet-picker"]
     raise ValueError(base)
