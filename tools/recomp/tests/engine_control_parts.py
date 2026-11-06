@@ -21,7 +21,7 @@ KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions
          "control-scroll-bar": 8, "control-scroll-parent": 2, "control-scroll-key": 6, "control-scroll-step": 3,
          "control-scroll-point": 6, "control-scroll-length": 4, "control-scroll-thickness": 2, "control-scroll-style": 4,
          "control-scroll-id": 3, "control-scroll-rect": 1,
-         "control-popup": 4, "control-popup-or-null": 3, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4,
+         "control-popup": 4, "control-popup-or-null": 3, "control-popup-drawn": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4,
          "control-grid": 6, "control-grid-form": 4, "control-grid-part": 4, "control-grid-surface": 2,
          "control-grid-names": 3, "control-grid-picture": 2, "control-grid-vpart": 4, "control-grid-parent": 3, "control-list-box-shell": 2,
          "control-list-box-form": 4, "control-list-box-complete": 1, "control-grid-index": 5, "control-grid-id": 3}
@@ -39,6 +39,8 @@ GUESTS["engine-control-ui-hook"] = (("cdecl0", None),)
 GUESTS["control-scroll-bar"] = _CONTROL_GUESTS + (("thiscall4", None), ("control_surface_width", None),
                                                   ("control_surface_height", None), ("control_surface_area", None))
 GUESTS["control-popup"] = GUESTS["control-popup-or-null"] = engine_list_controls.GUESTS["control-list-part"]
+GUESTS["control-popup-drawn"] = engine_list_controls.GUESTS["control-list-part"] + drawing.GUESTS["drawing-surface"] + \
+    drawing.GUESTS["drawing-sprite"] + (("control_rect_8x8", None),)
 _GRID_GUESTS = engine_list_controls.GUESTS["control-list-part"] + drawing.GUESTS["drawing-surface"] + \
     drawing.GUESTS["drawing-sprite"] + engine_windows.GUESTS["window-tree"] + (("thiscall1", None),
                                                                               ("control_grid_draw_hook", None))
@@ -72,6 +74,11 @@ def callbacks():
                                            this=True, returns=answers.span(0, 1024, why="a window's width on the screen")),
             "control_surface_height": Guest(0, ("mov eax, dword ptr [ecx+16]", "sub eax, dword ptr [ecx+8]", "ret"),
                                             this=True, returns=answers.span(0, 768, why="a window's height on the screen")),
+            # A jgl surface's rectangle (its slot 0xd0) of 8 by 8 pixels, the
+            # drawing worlds' surfaces' size.
+            "control_rect_8x8": Guest(1, ("push eax", "mov eax, dword ptr [esp+8]", "mov dword ptr [eax], 0",
+                                          "mov dword ptr [eax+4], 0", "mov dword ptr [eax+8], 8",
+                                          "mov dword ptr [eax+12], 8", "pop eax", "ret 4"), this=True),
             # The grid's draw hook (picture, surface, id, x, y).
             "control_grid_draw_hook": Guest(5, RESULT + ("ret",)),
             "control_surface_area": Guest(0, ("lea eax, [ecx+4]", "ret"), this=True,
@@ -505,6 +512,20 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         _, n, ids = ctx["control-grid"]
         choices = ids + [max(ids, default=0) + 1]
         return (choices[edge % len(choices)] if edge is not None else rng.choice(choices)) & 0xffffffff
+    if base == "control-popup-drawn":
+        # A popup with its window's drawing surface (+0x11c), whose jgl
+        # surface's rectangle is 8 by 8, its border and its picture or none.
+        obj = _popup(rng, lay, st, edge, places, guests, ctx)
+        surface = drawing.value(rng, lay, st, "drawing-surface-live", None, places, guests, ctx)
+        jgl = struct.unpack("<I", st.read_written(surface + 4, 4))[0]
+        table = struct.unpack("<I", st.read_written(jgl, 4))[0]
+        st.write(table + 0xd0, struct.pack("<I", guests["control_rect_8x8"]))
+        picture = 0 if edge == 0 or edge is None and rng.random() < 0.2 else \
+            drawing.value(rng, lay, st, "drawing-sprite", None, places, guests, ctx)
+        st.write(obj + 0x11c, struct.pack("<I", surface))
+        st.write(obj + 0x13d4, struct.pack("<I", picture))
+        st.write(obj + 0x194, struct.pack("<i", rng.choice((0, 1, 2))))
+        return obj
     if base == "control-popup-or-null":
         data = Sparse(4)
         none = edge == 0 or edge is None and rng.random() < 0.1

@@ -996,6 +996,7 @@
   "popup_construct": {"frame": [], "registers": []},
   "popup_defaults_init": {"frame": [], "registers": []},
   "popup_defaults_release": {"frame": [], "registers": []},
+  "popup_draw_picture": {"frame": [], "registers": []},
   "popup_form_set_text": {"frame": [], "registers": []},
   "popup_hit_test": {"frame": [], "registers": []},
   "popup_list_destruct": {"frame": [], "registers": []},

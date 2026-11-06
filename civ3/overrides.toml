@@ -14798,6 +14798,17 @@ level = "readable"
 address = 0x00619b70
 recompiled = true
 
+[popup_draw_picture]
+address = 0x006140b0
+args = ["ecx=control-popup-drawn", "one-of:-1,0,1,2"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[window_paint]
+address = 0x00602b30
+recompiled = true
+
 [popup_show]
 address = 0x00611530
 args = ["ecx=popup-show", "only-of:0", "only-of:0"]

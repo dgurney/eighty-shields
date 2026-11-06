@@ -362,3 +362,31 @@ CIV3_CDECL(popup_answer_running) {
 	if (flags & closes_flag) return civ3::call_virtual(c, popup, 8);
 	return c.eax;
 }
+
+// ------------------------------------------------------------ the picture
+
+CIV3_RECOMPILED(window_paint);
+CIV3_HAND_WRITTEN(sprite_draw);
+
+// The draw (the window's, `part`), then the popup's picture (+0x13d4)
+// inside its border at its surface's top left, for the whole window (part
+// 0 or -1).
+CIV3_THISCALL(popup_draw_picture, 1) {
+	const uint32_t popup = c.ecx;
+	const int32_t part = static_cast<int32_t>(A(0));
+	civ3::call_method(c, civ3_window_paint, popup, {A(0)});
+	const uint32_t surface = rc::rd32(c.mem, popup + 0x11c);
+	if (!surface || (part != -1 && part != 0)) return c.eax;
+	const uint32_t picture = rc::rd32(c.mem, popup + 0x13d4);
+	if (!picture) return c.eax;
+	// The surface's rectangle, a local whose address its jgl surface fills.
+	const civ3::UiRect rect(c, c.esp - 0x10);
+	if (const uint32_t jsurface = rc::rd32(c.mem, surface + 4)) civ3::virtual_at(c, 0x18, jsurface, 0xd0, {rect.addr});
+	const int32_t border = static_cast<int32_t>(rc::rd32(c.mem, popup + 0x194));
+	rect.left() = rect.left() + border;
+	rect.top() = rect.top() + border;
+	rect.right() = rect.right() - border;
+	rect.bottom() = rect.bottom() - border;
+	return civ3::method_at(c, 0x18, civ3_sprite_draw, picture,
+	                       {surface, static_cast<uint32_t>(rect.left().get()), static_cast<uint32_t>(rect.top().get()), 0});
+}

@@ -4307,6 +4307,10 @@ CALLBACKS |= ui.engine_lines.callbacks()
 CALLBACKS |= ui.engine_control_parts.callbacks()
 # A radio group's choice (0x00633ec0) always returns 0, which the button's
 # click tests before it tells the parent.
+# The window's draw (0x00602b30), which the popup's picture draw calls
+# first; no other tested function calls it.
+STUBS[0x00602b30] = "window_paint"
+GAME_STUBS["window_paint"] = Guest(1, RESULT + ("ret 4",), this=True, game=True)
 STUBS[0x00633ec0] = "radio_group_select"
 GAME_STUBS["radio_group_select"] = Guest(1, ("xor eax, eax", "ret 4"), this=True, game=True,
     returns=answers.one_of(0, why="radio_group_select (0x00633ec0) ends with xor eax, eax on every path"))
