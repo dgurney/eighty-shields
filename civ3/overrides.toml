@@ -639,7 +639,7 @@ focus_lost = { address = 0x00cad408 }
 # The file browser's (civ3/ui/file_browser.cpp): the settings its making
 # copies (the first, its list box's window's flags, or none), the browser
 # being run, and the strings it passes on: the folder above, and the keys of
-# its popups' texts in jackal.txt.
+# its popups' texts in check_box.txt.
 file_browser_settings = { address = 0x00cc3e30, size = 0x44 }
 file_browser_running = { address = 0x00cc3efc }
 file_browser_vtable = { address = 0x00668d78 }
@@ -671,7 +671,7 @@ str_filewin_saveexists = { address = 0x007309d4, size = 19 }
 # them: its search's pattern, the script's name and the characters a name
 # cannot have.
 str_dot_star = { address = 0x007309c4, size = 4 }
-str_jackal = { address = 0x00730a0c, size = 7 }
+str_check_box = { address = 0x00730a0c, size = 7 }
 str_illegal_name = { address = 0x007309c8, size = 9 }
 # The main screen's (civ3/ui/main_screen.cpp): the map's drag state, just
 # before the screen [guess: what a held mouse button is dragging], which a
@@ -2381,6 +2381,12 @@ preferences_picker_vtable = { address = 0x66e798, size = 0x14 }
 sound_playlist_proxy_vtable = { address = 0x670da0, size = 0xf8 }
 text_sprites = { address = 0xcc36ac, size = 0x84 }
 text_sprite_destructed = { address = 0xcc36a8, size = 0x1 }
+engine_check_box_sprites = { address = 0xcc3734, size = 0x84 }
+engine_check_box_sprite_destructed = { address = 0xcc3730, size = 0x1 }
+context_menu_vtable = { address = 0x671ac0, size = 0xf0 }
+context_menu_surface_vtable = { address = 0x671aac, size = 0x10 }
+menu_hooks = { address = 0xcadfc4, size = 8 }
+str_menu_gap = { address = 0x73034c, size = 3 }
 
 
 scroll_bar_vtable = { address = 0x006660a8 }
@@ -4635,11 +4641,13 @@ recompiled = true
 
 [context_menu_add_item_and_set_color]
 address = 0x0061a110
-recompiled = true
+args = ["ecx=menu-object", "menu-id", "menu-item-text", "menu-color"]
+level = "native"
 
 [context_menu_disable_item]
 address = 0x0061a2e0
-recompiled = true
+args = ["ecx=menu-object", "menu-id"]
+level = "native"
 
 [context_menu_split]
 address = 0x004d7af0
@@ -4995,7 +5003,10 @@ recompiled = true
 
 [menu_bar_key_reset]
 address = 0x00619e10
-recompiled = true
+args = ["ecx=menu-object"]
+globals = { menu_hooks = "int32", "menu_hooks+4" = "int32" }
+returns = "none"
+level = "native"
 
 [menu_bar_highlight]
 address = 0x0061b320
@@ -7721,15 +7732,22 @@ recompiled = true
 
 [research_popup_construct]
 address = 0x00619c10
-recompiled = true
+args = ["ecx=menu-memory"]
+globals = { menu_hooks = "int32", "menu_hooks+4" = "int32" }
+level = "native"
 
 [research_popup_clear]
 address = 0x00619db0
-recompiled = true
+args = ["ecx=menu-object", "menu-owner"]
+globals = { font_14 = "menu-font", default_font = "menu-default-font" }
+level = "native"
 
 [research_popup_destruct]
 address = 0x00619d30
-recompiled = true
+args = ["ecx=menu-object"]
+globals = { menu_hooks = "int32", "menu_hooks+4" = "int32" }
+returns = "none"
+level = "native"
 
 [sprite_construct]
 address = 0x005f7e50
@@ -14437,19 +14455,27 @@ level = "native"
 
 [context_menu_find]
 address = 0x0061af00
-recompiled = true
+args = ["ecx=menu-object", "menu-id"]
+level = "native"
 
 [context_menu_measure]
 address = 0x0061b0c0
-recompiled = true
+args = ["ecx=menu-object", "menu-measure-text"]
+globals = { font_14 = "menu-font", default_font = "menu-default-font", jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
 
 [context_menu_check]
 address = 0x0061a330
-recompiled = true
+args = ["ecx=menu-object", "menu-id"]
+globals = { font_14 = "menu-default-font", jgl = "drawing-jgl", check_box_images = "check-box-images" }
+level = "native"
 
 [context_menu_set_state]
 address = 0x0061a380
-recompiled = true
+args = ["ecx=menu-object", "menu-id", "menu-icon"]
+globals = { font_14 = "menu-default-font", jgl = "drawing-jgl", check_box_images = "check-box-images" }
+level = "native"
 
 [window_resize]
 address = 0x00602450
@@ -15148,28 +15174,28 @@ level = "native"
 [file_browser_save]
 address = 0x00629210
 args = ["ecx=file-browser-open"]
-globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_check_box = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 level = "native"
 
 [file_browser_load]
 address = 0x00629440
 args = ["ecx=file-browser-open"]
-globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_check_box = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 level = "native"
 
 [file_browser_list]
 address = 0x006298d0
 args = ["ecx=file-browser", "browser-folder"]
-globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_check_box = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 level = "native"
 
 [file_browser_accept]
 address = 0x00629ee0
 args = ["ecx=file-browser"]
-globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_check_box = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 returns = "none"
 level = "native"
@@ -15308,7 +15334,7 @@ level = "readable"
 [file_browser_clicked]
 address = 0x0062abe0
 args = ["ecx=file-browser", "one-of:-1,-2,3"]
-globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_check_box = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 returns = "none"
 level = "native"
@@ -20367,3 +20393,136 @@ recompiled = true
 [scroll_bar_destruct]
 address = 0x004243f0
 recompiled = true
+
+[engine_check_box_sprite_first_initialize]
+address = 0x0061dd10
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[engine_check_box_sprite_first_construct]
+address = 0x0061dd20
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0" }
+level = "readable"
+
+[engine_check_box_sprite_first_register]
+address = 0x0061dd30
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[engine_check_box_sprite_first_destroy]
+address = 0x0061dd40
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0", "engine_check_box_sprite_destructed" = "only-of:6" }
+returns = "none"
+level = "readable"
+
+[engine_check_box_sprite_second_initialize]
+address = 0x0061dd70
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[engine_check_box_sprite_second_construct]
+address = 0x0061dd80
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0" }
+level = "readable"
+
+[engine_check_box_sprite_second_register]
+address = 0x0061dd90
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[engine_check_box_sprite_second_destroy]
+address = 0x0061dda0
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0", "engine_check_box_sprite_destructed" = "only-of:4" }
+returns = "none"
+level = "readable"
+
+[engine_check_box_sprite_third_initialize]
+address = 0x0061ddd0
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[engine_check_box_sprite_third_construct]
+address = 0x0061dde0
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0" }
+level = "readable"
+
+[engine_check_box_sprite_third_register]
+address = 0x0061ddf0
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[engine_check_box_sprite_third_destroy]
+address = 0x0061de00
+args = []
+globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jgl" = "only-of:0", "engine_check_box_sprite_destructed" = "only-of:0" }
+returns = "none"
+level = "readable"
+
+# The context menu (civ3/ui/context_menu_items.cpp, docs/re/engine-controls.md,
+# "The context menu"): its items' slots, its constructor, destructors and
+# clears, and its items' flags and measure. The constructor's, destructor's
+# and making's old names are wrong (they are the context menu's).
+[context_menu_item_construct]
+address = 0x00619be0
+args = ["ecx=pointer:0x1c"]
+level = "native"
+
+[context_menu_item_clear]
+address = 0x00619bf0
+args = ["ecx=pointer:0x1c"]
+returns = "none"
+level = "native"
+
+[context_menu_delete]
+address = 0x00619d10
+args = ["ecx=menu-object", "menu-delete-flags"]
+level = "native"
+
+[context_menu_clear_items]
+address = 0x0061a410
+args = ["ecx=menu-object"]
+returns = "none"
+level = "native"
+
+[context_menu_hide]
+address = 0x0061a220
+args = ["ecx=menu-object", "menu-index"]
+level = "native"
+
+[context_menu_show]
+address = 0x0061a280
+args = ["ecx=menu-object", "menu-index"]
+level = "native"
+
+[context_menu_measure_item]
+address = 0x0061af30
+args = ["ecx=menu-object", "menu-slot"]
+globals = { font_14 = "menu-default-font", jgl = "drawing-jgl", check_box_images = "check-box-images" }
+returns = "none"
+level = "native"
+
+[context_menu_chosen]
+address = 0x0061b200
+args = ["ecx=menu-object"]
+level = "native"
+
+[window_dismiss]
+address = 0x0061a880
+args = ["ecx=menu-window"]
+level = "native"
+
+[context_menu_surface_delete]
+address = 0x0061b780
+args = ["ecx=menu-surface", "menu-delete-flags"]
+level = "readable"

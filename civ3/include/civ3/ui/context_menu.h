@@ -3,6 +3,7 @@
 // modal window until one is chosen or none.
 #pragma once
 
+#include "civ3/engine/flc.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3 {
@@ -16,8 +17,8 @@ struct MenuItemLayout {
 	int32_t id;                        // 0x08, -1 for none
 	uint32_t flags;                    // 0x0c, MenuItem's
 	gaddr<int8_t> key;                 // 0x10, the letter after the '&' in `text`, or null
-	int32_t unknown_14;                // 0x14
-	int32_t unknown_18;                // 0x18, 0 from add_item
+	uint32_t icon;                     // 0x14, a sprite drawn before the text (MenuItem::has_icon), or null
+	int32_t marked;                    // 0x18, 1 for its text in menu_item_colors, 0 from add_item
 };
 static_assert(offsetof(MenuItemLayout, id) == 0x08);
 static_assert(offsetof(MenuItemLayout, key) == 0x10);
@@ -25,12 +26,14 @@ static_assert(sizeof(MenuItemLayout) == 0x1c);
 
 struct MenuItem : View<MenuItem, MenuItemLayout> {
 	using View::View;
-	CIV3_FIELDS(text, after_bar, id, flags, key, unknown_14, unknown_18)
+	CIV3_FIELDS(text, after_bar, id, flags, key, icon, marked)
 
 	enum Flag : uint32_t {
-		used = 0x1,
-		submenu = 0x2,                 // chosen, it opens another [guess]
+		used = 0x1,                    // shown: the hide (0x0061a220) and show (0x0061a280) count it in the rows
+		submenu = 0x2,                 // chosen, it opens another [guess]; disabled (0x0061a2e0) sets it
 		separator = 0x4,
+		checked = 0x8,                 // check_box_images' third drawn before it
+		has_icon = 0x10,               // `icon` drawn before it
 	};
 };
 
@@ -41,9 +44,9 @@ struct ContextMenuLayout {
 	embed<Form> form;                  // 0x0000
 	uint32_t style;                    // 0x0574, ContextMenu::from_right
 	embed<MenuItem> items[0x100];      // 0x0578
-	uint8_t pad1[0x217c - 0x2178];
+	int32_t unknown_2178;              // 0x2178, 0 from the constructor and the clears
 	int32_t run_flag;                  // 0x217c, the modal loop's second argument, as open was given it
-	uint8_t pad2[0x2184 - 0x2180];
+	uint32_t hook;                     // 0x2180, 0 from the constructor; the main screen's menus set a callback [guess]
 	int32_t count;                     // 0x2184, the slots in use, separators among them
 	int32_t text_width;                // 0x2188, of the widest item
 	int32_t row_height;                // 0x218c, at least the font's
@@ -51,6 +54,18 @@ struct ContextMenuLayout {
 	int32_t rows;                      // 0x2194
 	uint32_t owner;                      // 0x2198, told of the choice, or null [guess: the menu bar it drops from]
 	uint8_t dirty;                     // 0x219c, its size to be laid out anew
+	uint8_t pad3[0x21a0 - 0x219d];
+	// The scale of the items' icons: their widths by icon_scale_x and their
+	// heights by icon_scale_y over icon_scale, all 1 from the constructor.
+	int32_t icon_scale_x;              // 0x21a0
+	int32_t icon_scale_y;              // 0x21a4
+	int32_t icon_scale;                // 0x21a8
+	// Hooks of its drawing, cdecl, menu_hooks' from the constructor, the
+	// clears and each draw: one that draws an item's background, with (the
+	// menu, whether it is the chosen one, its rectangle), and one that
+	// draws the menu's own, with (the menu), instead of the menu's.
+	uint32_t item_hook;                // 0x21ac
+	uint32_t draw_hook;                // 0x21b0
 };
 static_assert(offsetof(ContextMenuLayout, style) == 0x574);
 static_assert(offsetof(ContextMenuLayout, items) == 0x578);
@@ -58,11 +73,15 @@ static_assert(offsetof(ContextMenuLayout, run_flag) == 0x217c);
 static_assert(offsetof(ContextMenuLayout, count) == 0x2184);
 static_assert(offsetof(ContextMenuLayout, chosen) == 0x2190);
 static_assert(offsetof(ContextMenuLayout, dirty) == 0x219c);
-static_assert(sizeof(ContextMenuLayout) <= 0x21a0);
+static_assert(offsetof(ContextMenuLayout, hook) == 0x2180);
+static_assert(offsetof(ContextMenuLayout, icon_scale_x) == 0x21a0);
+static_assert(offsetof(ContextMenuLayout, item_hook) == 0x21ac);
+static_assert(sizeof(ContextMenuLayout) == 0x21b4);
 
 struct ContextMenu : View<ContextMenu, ContextMenuLayout> {
 	using View::View;
-	CIV3_FIELDS(form, style, items, run_flag, count, text_width, row_height, chosen, rows, owner, dirty)
+	CIV3_FIELDS(form, style, items, unknown_2178, run_flag, hook, count, text_width, row_height, chosen, rows, owner,
+	            dirty, icon_scale_x, icon_scale_y, icon_scale, item_hook, draw_hook)
 
 	static constexpr int32_t capacity = 0x100;
 	// `style`'s bit of a menu opened to the left of where it is asked to be.
@@ -74,7 +93,9 @@ struct ContextMenu : View<ContextMenu, ContextMenuLayout> {
 		full = 1,                      // or an id already there, or (add_separator) no free slot left
 		bad_argument = 3,
 		out_of_memory = 4,
+		no_item = 0xb,                 // no item of the id (or index -1)
 		slot_taken = 0xc,
+		out_of_range = 0x1b,           // an index past the slots in use
 	};
 };
 
@@ -99,9 +120,91 @@ int32_t context_menu_add_separator(rc::Cpu& c, ContextMenu self, int32_t id);
 // -1.
 int32_t context_menu_open(rc::Cpu& c, ContextMenu self, int32_t x, int32_t y, int32_t flag);
 
+// An item's constructor (0x00619be0) and clear (0x00619bf0): a free slot,
+// of id -1 and nothing else.
+MenuItem context_menu_item_construct(rc::Cpu& c, MenuItem self);
+void context_menu_item_clear(rc::Cpu& c, MenuItem self);
+
+// The menu's constructor (0x00619c10), the form's then its items' and its
+// own fields; its destructor (0x00619d30), which frees its items' texts
+// before the form's, and the deleting one (0x00619d10, and 0x0061b780 for
+// its surface part), which frees it too where `flags` has bit 0.
+ContextMenu context_menu_construct(rc::Cpu& c, ContextMenu self);
+void context_menu_destruct(rc::Cpu& c, ContextMenu self);
+ContextMenu context_menu_delete(rc::Cpu& c, ContextMenu self, uint32_t flags);
+
+// The menu's window made for `owner` (0x00619db0), without the surface's
+// markup and with no items; window_create's result.
+int32_t context_menu_create(rc::Cpu& c, ContextMenu self, uint32_t owner);
+
+// The menu emptied (0x00619e10): its items, its cursor and its fields but
+// the style and the scale of its icons, its hooks menu_hooks'.
+void context_menu_reset(rc::Cpu& c, ContextMenu self);
+
+// The items' texts freed and their slots made free (0x0061a410).
+void context_menu_clear_items(rc::Cpu& c, ContextMenu self);
+
+// An item added (0x0061a110), unchecked and of no state, then given the
+// mark `mark` (MenuItem::marked) where it is there; 0 or
+// ContextMenu::no_item.
+int32_t context_menu_add_item_and_set_color(rc::Cpu& c, ContextMenu self, int32_t id, gaddr<int8_t> text,
+                                            int32_t mark);
+
+// The item at `index` hidden (0x0061a220) or shown again (0x0061a280),
+// counted out of or into the rows; 0, or an error for -1 or an index past
+// the slots in use.
+int32_t context_menu_hide(rc::Cpu& c, ContextMenu self, int32_t index);
+int32_t context_menu_show(rc::Cpu& c, ContextMenu self, int32_t index);
+
+// The item of `id` disabled (0x0061a2e0, MenuItem::submenu), checked
+// (0x0061a330) or given the icon `icon` (0x0061a380, its row as high as the
+// icon's scaled height at least); 0, ContextMenu::no_item, or
+// bad_argument for no icon.
+int32_t context_menu_disable_item(rc::Cpu& c, ContextMenu self, int32_t id);
+int32_t context_menu_check(rc::Cpu& c, ContextMenu self, int32_t id);
+int32_t context_menu_set_state(rc::Cpu& c, ContextMenu self, int32_t id, uint32_t icon);
+
+// The slot of the item of `id` (0x0061af00), searched up to the first free
+// one, or -1.
+int32_t context_menu_find(rc::Cpu& c, ContextMenu self, int32_t id);
+
+// The menu's text width widened to fit the item at `index` (0x0061af30):
+// what is drawn before its text (the check mark, the scaled icon), its text
+// and, after a gap on each side, what follows its '|'.
+void context_menu_measure_item(rc::Cpu& c, ContextMenu self, int32_t index);
+
+// The text width widened to fit `text` ("text|after", 0x0061b0c0), or
+// measured anew from every item where `text` is null.
+void context_menu_measure(rc::Cpu& c, ContextMenu self, gaddr<const char> text);
+
+// The item chosen, or -1 where none is or it is disabled (0x0061b200).
+int32_t context_menu_chosen(rc::Cpu& c, ContextMenu self);
+
+// A window taken off the modal windows' stack and closed (0x0061a880).
+void window_dismiss(rc::Cpu& c, Window self);
+
 } // namespace ui
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_add_item, context_menu_add_item);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_add_separator, context_menu_add_separator);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_open, context_menu_open);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_item_construct, context_menu_item_construct);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_item_clear, context_menu_item_clear);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_construct, research_popup_construct);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_destruct, research_popup_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_delete, context_menu_delete);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_create, research_popup_clear);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_reset, menu_bar_key_reset);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_clear_items, context_menu_clear_items);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_add_item_and_set_color, context_menu_add_item_and_set_color);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_hide, context_menu_hide);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_show, context_menu_show);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_disable_item, context_menu_disable_item);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_check, context_menu_check);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_set_state, context_menu_set_state);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_find, context_menu_find);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_measure_item, context_menu_measure_item);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_measure, context_menu_measure);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_chosen, context_menu_chosen);
+CIV3_NATIVE(thiscall, civ3::ui::window_dismiss, window_dismiss);

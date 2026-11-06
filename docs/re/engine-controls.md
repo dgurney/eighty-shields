@@ -394,3 +394,50 @@ word goes to the popup's slot 0x1ac, whose zero (al) ends the section: the
 base class's always (0x00425eb0), the game's popup form's for the words
 other than its advisor's eight (0x0049f8e0). The reader returns 0 there,
 and 1 if the file ends first (the reader left open).
+
+## The context menu
+
+The context menu's constructor (0x00619c10), destructor (0x00619d30) and
+window's making (0x00619db0) have old names in `civ3/overrides.toml`
+(`research_popup_construct`, `research_popup_destruct`,
+`research_popup_clear`), as has its reset (0x00619e10,
+`menu_bar_key_reset`); the code is the menu's, which the map's, the
+advisors' and the main screen's menus make. The menu is 0x21b4 bytes: the
+form, 256 item slots of 0x1c bytes at 0x578, and its own fields
+(`civ3/include/civ3/ui/context_menu.h`).
+
+An item's flags: 1 shown (counted in the rows; 0x0061a220 and 0x0061a280
+hide and show one by its slot), 2 disabled (0x0061a2e0; a chosen disabled
+item is no choice, 0x0061b200), 4 a separator's, 8 checked (the third check
+box sprite drawn before its text) and 0x10 with an icon (+0x14, a sprite).
+Its word at +0x18 is a mark, 0 or 1, which only
+`context_menu_add_item_and_set_color` sets, from the main screen's unit
+menu (0x004e8850, which pushes 0 or 1): a marked item's text is drawn in
+`menu_item_colors`.
+
+The search of an id stops at the first slot whose id is -1. Slots are
+filled from the first on (add_item fills slot `count`), so the slots in use
+come first. The clears (0x0061a410) free each slot's texts and make it free
+(id -1, flags 0) but leave its key, icon and mark; the destructor frees the
+texts only.
+
+The menu's text width grows to fit each item (0x0061af30): what is drawn
+before its text (the check mark's width, the icon's width before cutting
+scaled by `icon_scale_x / icon_scale`), its text and, for an item with a
+'|', a gap (`str_menu_gap`, two spaces) on each side of what follows it.
+Where an item is the widest, the original measures it twice, and the
+hand-written code makes the same calls. `context_menu_measure` (0x0061b0c0)
+does the same for a text before it is copied; its branch for no text, which
+measures every slot anew, is unreachable: its only caller, add_item
+(0x0061a09e), rejects a null text first (0x00619e9e), and no data holds the
+function's address. The scale of the icons (0x21a0 to 0x21a8) is 1, which
+only the constructor writes.
+
+The two words at 0x21ac and 0x21b0 are hooks of the menu's drawing, copied
+from `menu_hooks` (0x00cadfc4) by the constructor, the destructor and the
+reset: one draws an item's background with (menu, chosen, rectangle), the
+other the menu's own instead of its frame. Nothing writes `menu_hooks` by
+name.
+
+Slot 8 of the menu's vtable (0x0061a880) takes the window off the modal
+windows' stack (its slot 0x114) and closes it.

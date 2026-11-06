@@ -186,3 +186,12 @@ pass the address of a local; the null test is never taken.
 
 The preferences' two static initializers copy two words of the
 uninitialised data (zero) into `prefs_value` and the word after it.
+
+The engine's three check box sprites (`check_box_images` points to them
+until the front end points it to its own, `0x00b3e858`), at `0x00cc3734` with their guard byte at
+`0x00cc3730`, have the same thunks at `0x0061dd10`, `0x0061dd70` and `0x0061ddd0` (indices
+zero, one and two, bits one, two and four, from the CRT initializer table's
+entries at `0x0068039c`, `0x006803a0` and `0x006803a4`). The engine's
+start-up cuts them from jackal.pcx too (`0x0061f230`) and its shutdown
+releases them (`0x0061f330`). Their exit callbacks run third, second and
+first, so their prior guard values are also six, four and zero.

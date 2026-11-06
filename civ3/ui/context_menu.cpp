@@ -64,7 +64,7 @@ int32_t context_menu_add_item(rc::Cpu& c, ContextMenu self, int32_t id, gaddr<in
 		return ContextMenu::full;
 	const MenuItem item = self.items()[u32(self.count())];
 	item.id() = id;
-	item.unknown_18() = 0;
+	item.marked() = 0;
 	if (item.text()) return ContextMenu::slot_taken;
 	// The text up to the '|', which the caller's string is cut at meanwhile.
 	const uint32_t bar = find_char(c, text.addr, '|');

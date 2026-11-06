@@ -259,6 +259,10 @@ from . import engine_surface_text
 KINDS |= engine_surface_text.KINDS
 ORDER += engine_surface_text.ORDER
 GUESTS |= engine_surface_text.GUESTS
+from . import engine_menus
+KINDS |= engine_menus.KINDS
+ORDER += engine_menus.ORDER
+GUESTS |= engine_menus.GUESTS
 from . import engine_list_controls
 KINDS |= engine_list_controls.KINDS
 ORDER += engine_list_controls.ORDER
@@ -1276,6 +1280,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_drawing_helpers.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_surface_text.KINDS:
         return engine_surface_text.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_menus.KINDS:
+        return engine_menus.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_list_controls.KINDS:
         return engine_list_controls.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_control_parts.KINDS:
