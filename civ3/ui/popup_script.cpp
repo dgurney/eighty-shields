@@ -29,7 +29,7 @@ CIV3_HAND_WRITTEN(popup_set_cancel_button_text);
 CIV3_HAND_WRITTEN(popup_set_cancel_tooltip);
 CIV3_HAND_WRITTEN(string_trim);
 CIV3_RECOMPILED(crt_isdigit);
-CIV3_RECOMPILED(script_sprite_find);
+CIV3_RECOMPILED(pcx_image_size);
 CIV3_HAND_WRITTEN(sprite_defer_file);
 CIV3_RECOMPILED(popup_choices_ready);
 CIV3_RECOMPILED(text_field_init);
@@ -246,7 +246,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, uint32_t path, uint32_t key, 
 		}
 		case Word::sprite: {
 			const uint32_t a = entry - sprite_a_at, b = entry - sprite_b_at;
-			if (call_c(civ3_script_sprite_find, {s, a, b})) break;
+			if (call_c(civ3_pcx_image_size, {s, a, b})) break;
 			const uint32_t picture = self.addr + Popup::unknown_13a8_at;
 			if (!method(civ3_sprite_defer_file, picture, {s, rd32(c, a), rd32(c, b)}))
 				self.unknown_13d8() = static_cast<int32_t>(picture);

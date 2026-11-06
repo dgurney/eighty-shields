@@ -273,7 +273,7 @@ struct ControlLayout {
 	int32_t pressed;                   // 0x614, 1 while held down
 	uint32_t min_press;                // 0x618, ms a press lasts at least before its release
 	uint32_t pressed_at;               // 0x61c, timeGetTime's at the press
-	uint32_t group;                    // 0x620, the radio group it belongs to, or 0
+	uint32_t group;                    // 0x620, a radio group, which nothing sets (engine-legacy.md)
 	uint32_t quiet;                    // 0x624, non-zero: its press and click tell no one
 	uint32_t click_callback;           // 0x628, cdecl (id), or 0
 	uint32_t press_callback;           // 0x62c, cdecl (id), or 0

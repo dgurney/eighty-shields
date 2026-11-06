@@ -92,7 +92,7 @@ def callbacks():
                                           "mov dword ptr [eax+4], 0", "mov dword ptr [eax+8], 8",
                                           "mov dword ptr [eax+12], 8", "pop eax", "ret 4"), this=True),
             # A jgl surface's state (its slot 0xc0), which the button passes to
-            # window_set_state: the tester's surfaces are in state 0.
+            # form_clear: the tester's surfaces are in state 0.
             "control_surface_state": Guest(0, ("xor eax, eax", "ret"), this=True,
                                            returns=answers.one_of(0, why="the tester's surfaces are in state 0")),
             # A parent's draw of a button's text (its slot 0x14): non-zero if
@@ -240,7 +240,7 @@ def _control(rng, lay, st, edge, places, guests, ctx, needs_parent: bool) -> int
     data[0x5fc:0x614] = button_settings(rng)
     pressed = (edge // 2) % 2 if edge is not None else rng.randrange(2)
     struct.pack_into("<iIIIIII", data, 0x614, pressed, rng.choice((0, 0, 100)), rng.getrandbits(32),
-                     rng.choice((0, 0, 0, lay.place(4, 0))), rng.choice((0, 0, 0, 1)),
+                     0, rng.choice((0, 0, 0, 1)),
                      rng.choice((0, guests["cdecl1"])), rng.choice((0, guests["cdecl1"])))
     struct.pack_into("<iI", data, 0x630, rng.choice((0, 1000)), text(0.8, b"MouseOverLeft"))
     struct.pack_into("<i", data, 0x578, rng.randrange(2))

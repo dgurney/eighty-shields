@@ -31,9 +31,9 @@ CIV3_HAND_WRITTEN(play_named_sound);
 CIV3_HAND_WRITTEN(feedback_stop);
 CIV3_RECOMPILED(window_move);
 CIV3_RECOMPILED(window_create);
-CIV3_RECOMPILED(window_mouse_position);
-CIV3_RECOMPILED(window_set_state);
-CIV3_RECOMPILED(window_draw_cursor);
+CIV3_RECOMPILED(window_from_pointer);
+CIV3_RECOMPILED(form_clear);
+CIV3_RECOMPILED(form_fill_area);
 CIV3_HAND_WRITTEN(surface_draw_frame_rect);
 CIV3_HAND_WRITTEN(surface_tile_sprite);
 CIV3_HAND_WRITTEN(sprite_draw);
@@ -312,7 +312,7 @@ CIV3_THISCALL(scroll_bar_draw, 0) {
 	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x9c, {1, 1, 1});
 	civ3::call_virtual(c, self.addr + first_at, Window::refresh);
 	civ3::call_virtual(c, self.addr + last_at, Window::refresh);
-	civ3::method_at(c, 0x1c, civ3_window_set_state, self.addr, {self.settings()[0]});
+	civ3::method_at(c, 0x1c, civ3_form_clear, self.addr, {self.settings()[0]});
 	const uint32_t surface = self.form().surface().addr;
 	if (self.border() != -1) {
 		const uint32_t jsurface = rc::rd32(c.mem, self.addr + 0x278);
@@ -322,7 +322,7 @@ CIV3_THISCALL(scroll_bar_draw, 0) {
 	}
 	const civ3::UiRect rect(c, c.esp - 0x10);
 	civ3::method_at(c, 0x1c, civ3_scroll_bar_thumb_rect, self.addr, {rect.addr});
-	civ3::method_at(c, 0x1c, civ3_window_draw_cursor, self.addr, {rect.addr, self.settings()[0]});
+	civ3::method_at(c, 0x1c, civ3_form_fill_area, self.addr, {rect.addr, self.settings()[0]});
 	if (const uint32_t track = self.colors()[1]) {
 		const int32_t h = size(c, self, height_slot, 0x1c);
 		const int32_t w = size(c, self, width_slot, 0x1c);
@@ -403,7 +403,7 @@ CIV3_THISCALL(scroll_bar_mouse_move, 2) {
 		const uint32_t elapsed = civ3::call_import(c, civ3::imports::timeGetTime) - since;
 		if (since && s32(elapsed) < 2 * s32(self.track_image())) {
 			if (civ3::call_method(c, civ3_engine_primary_mouse_down, self.addr))
-				return civ3::call_method(c, civ3_window_mouse_position, self.addr, {px, py});
+				return civ3::call_method(c, civ3_window_from_pointer, self.addr, {px, py});
 			return c.eax;
 		}
 		if (!since) self.repeating() = s32(civ3::call_import(c, civ3::imports::timeGetTime));
@@ -418,7 +418,7 @@ CIV3_THISCALL(scroll_bar_mouse_move, 2) {
 			self.position() = self.position() - self.page();
 			if (self.position() < self.minimum()) self.position() = self.minimum();
 		}
-		civ3::call_method(c, civ3_window_mouse_position, self.addr, {px, py});
+		civ3::call_method(c, civ3_window_from_pointer, self.addr, {px, py});
 		civ3::call_method(c, civ3_engine_primary_mouse_down, self.addr);
 	}
 	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent_of(self));

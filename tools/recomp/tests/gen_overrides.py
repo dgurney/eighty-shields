@@ -4307,12 +4307,10 @@ CALLBACKS |= ui.engine_audio_policy.callbacks()
 CALLBACKS |= ui.engine_fonts.callbacks()
 CALLBACKS |= ui.engine_lines.callbacks()
 CALLBACKS |= ui.engine_control_parts.callbacks()
-# A radio group's choice (0x00633ec0) always returns 0, which the button's
-# click tests before it tells the parent.
 # The window's draw (0x00602b30), which the popup's picture draw calls
 # first; no other tested function calls it.
-STUBS[0x00602b30] = "window_paint"
-GAME_STUBS["window_paint"] = Guest(1, RESULT + ("ret 4",), this=True, game=True)
+STUBS[0x00602b30] = "form_draw_frame_parts"
+GAME_STUBS["form_draw_frame_parts"] = Guest(1, RESULT + ("ret 4",), this=True, game=True)
 # What only the popup's layout and draw of its text call (0x00612b90,
 # 0x00613bb0): its choices' layout (0 or 7 for no rows, their members'),
 # the text's measure, whose end gives the lines' height, its draw of the
@@ -4330,22 +4328,19 @@ GAME_STUBS["process_text_snippet"] = Guest(2, RESULT + (
 STUBS[0x006199c0] = "popup_choices_lay_out"
 GAME_STUBS["popup_choices_lay_out"] = Guest(0, RESULT + ("and eax, 7", "cmp eax, 7", "je 1f", "xor eax, eax", "1:", "ret"),
     this=True, game=True, returns=answers.one_of(0, 7, why="the choices' members' layouts return 0, or 7 without rows"))
-STUBS[0x005ffab0] = "surface_measure_begin"
-GAME_STUBS["surface_measure_begin"] = Guest(2, RESULT + ("ret 8",), this=True, game=True)
-STUBS[0x005ffae0] = "surface_measure_add"
-GAME_STUBS["surface_measure_add"] = Guest(1, RESULT + ("ret 4",), this=True, game=True)
-STUBS[0x005ffbb0] = "surface_measure_end"
-GAME_STUBS["surface_measure_end"] = Guest(0, RESULT + ("and eax, 0x1ff", "ret"), this=True, game=True,
+STUBS[0x005ffab0] = "surface_begin_text_measure"
+GAME_STUBS["surface_begin_text_measure"] = Guest(2, RESULT + ("ret 8",), this=True, game=True)
+STUBS[0x005ffae0] = "surface_append_text_measure"
+GAME_STUBS["surface_append_text_measure"] = Guest(1, RESULT + ("ret 4",), this=True, game=True)
+STUBS[0x005ffbb0] = "surface_end_text_measure"
+GAME_STUBS["surface_end_text_measure"] = Guest(0, RESULT + ("and eax, 0x1ff", "ret"), this=True, game=True,
     returns=answers.span(0, 0x1ff, why="the measured lines' height in pixels"))
-STUBS[0x005fd420] = "surface_draw_lines"
-GAME_STUBS["surface_draw_lines"] = Guest(5, RESULT + ("and eax, 0x3ff", "ret 20"), this=True, game=True,
+STUBS[0x005fd420] = "surface_draw_paragraphs"
+GAME_STUBS["surface_draw_paragraphs"] = Guest(5, RESULT + ("and eax, 0x3ff", "ret 20"), this=True, game=True,
     returns=answers.span(0, 0x3ff, why="the y below the lines drawn"))
 STUBS[0x00621b40] = "picker_selected_text"
 GAME_STUBS["picker_selected_text"] = Guest(0, (f"mov eax, dword ptr [{ui.engine_text.PICKER_ANSWER:#x}]", "ret"),
     this=True, game=True, returns=answers.pointer("a picker's selected row's name, or null", null=True))
-STUBS[0x00633ec0] = "radio_group_select"
-GAME_STUBS["radio_group_select"] = Guest(1, ("xor eax, eax", "ret 4"), this=True, game=True,
-    returns=answers.one_of(0, why="radio_group_select (0x00633ec0) ends with xor eax, eax on every path"))
 IMPORT_STUBS |= ui.engine_lines.imports()
 IMPORT_STUBS |= ui.engine_movies.imports()
 GAME_STUBS.update(ui.engine_movies.stubs())

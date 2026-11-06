@@ -23,15 +23,15 @@ CIV3_HAND_WRITTEN(popup_set_choice_spacing);
 CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(list_part_select_id);
 CIV3_HAND_WRITTEN(surface_wrap);
-CIV3_RECOMPILED(surface_measure_begin);
-CIV3_RECOMPILED(surface_measure_add);
-CIV3_RECOMPILED(surface_measure_end);
-CIV3_RECOMPILED(surface_draw_lines);
+CIV3_RECOMPILED(surface_begin_text_measure);
+CIV3_RECOMPILED(surface_append_text_measure);
+CIV3_RECOMPILED(surface_end_text_measure);
+CIV3_RECOMPILED(surface_draw_paragraphs);
 CIV3_RECOMPILED(popup_choices_lay_out);
 CIV3_RECOMPILED(picker_selected_text);
 CIV3_RECOMPILED(text_field_select);
 CIV3_RECOMPILED(window_move);
-CIV3_RECOMPILED(window_set_state);
+CIV3_RECOMPILED(form_clear);
 CIV3_HAND_WRITTEN(sprite_draw);
 
 namespace civ3::ui {
@@ -85,9 +85,9 @@ constexpr uint32_t form_title_font = 0x164;
 struct Measure {
 	rc::Cpu& c;
 	uint32_t surface;
-	void begin(uint32_t text, int32_t width) { call_method(c, civ3_surface_measure_begin, surface, {text, u32(width)}); }
-	void add(uint32_t text) { call_method(c, civ3_surface_measure_add, surface, {text}); }
-	int32_t end() { return static_cast<int32_t>(call_method(c, civ3_surface_measure_end, surface)); }
+	void begin(uint32_t text, int32_t width) { call_method(c, civ3_surface_begin_text_measure, surface, {text, u32(width)}); }
+	void add(uint32_t text) { call_method(c, civ3_surface_append_text_measure, surface, {text}); }
+	int32_t end() { return static_cast<int32_t>(call_method(c, civ3_surface_end_text_measure, surface)); }
 };
 
 uint32_t part_of(const rc::Cpu& c, Popup self) {
@@ -409,7 +409,7 @@ void popup_draw_text(rc::Cpu& c, Popup self) {
 				const int32_t w = surface_width(c, own);
 				call_method(c, civ3_surface_tile, own, {background, 0, 0, 0, 0, u32(w), u32(h)});
 			} else {
-				call_method(c, civ3_window_set_state, self.addr, {u32(self.unknown_1fdc()[2])});
+				call_method(c, civ3_form_clear, self.addr, {u32(self.unknown_1fdc()[2])});
 			}
 		}
 	} else {
@@ -447,7 +447,7 @@ void popup_draw_text(rc::Cpu& c, Popup self) {
 	                              self.unknown_1fac()[1]),
 	                          self.unknown_1460());
 	const int32_t bottom = static_cast<int32_t>(call_method(
-	    c, civ3_surface_draw_lines, surface_of(self), {self.addr + Popup::texts_at, u32(x), u32(y), u32(width), 0}));
+	    c, civ3_surface_draw_paragraphs, surface_of(self), {self.addr + Popup::texts_at, u32(x), u32(y), u32(width), 0}));
 	finish(bottom);
 }
 

@@ -22,8 +22,8 @@ CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_init);
 CIV3_HAND_WRITTEN(surface_set_palette);
 CIV3_RECOMPILED(scroll_bar_construct);
-CIV3_RECOMPILED(scroll_bar_create_horizontal);
-CIV3_RECOMPILED(scroll_bar_create_vertical);
+CIV3_RECOMPILED(scroll_bar_create_child_horizontal);
+CIV3_RECOMPILED(scroll_bar_create_child_vertical);
 CIV3_RECOMPILED(exit);
 
 namespace {
@@ -176,7 +176,7 @@ CIV3_THISCALL(window_create_base, 9) {
 			if (!scroll) return out_of_memory;
 			const uint32_t span = (w.flags() & 8) ? u(w.area_right()) - u(w.area_left()) - bar
 			                                       : u(w.area_right()) - u(w.area_left());
-			civ3::call_method(c, civ3_scroll_bar_create_horizontal, scroll,
+			civ3::call_method(c, civ3_scroll_bar_create_child_horizontal, scroll,
 			                  {0, u(w.area_bottom()) - bar, span, w.addr, 0xfffffffe});
 			civ3::call_virtual(c, w.scroll_h(), Window::open, {0});
 		}
@@ -189,7 +189,7 @@ CIV3_THISCALL(window_create_base, 9) {
 			if (!scroll) return out_of_memory;
 			const uint32_t span = (w.flags() & 4) ? u(w.area_bottom()) - u(w.area_top()) - bar
 			                                       : u(w.area_bottom()) - u(w.area_top());
-			civ3::call_method(c, civ3_scroll_bar_create_vertical, scroll,
+			civ3::call_method(c, civ3_scroll_bar_create_child_vertical, scroll,
 			                  {u(w.area_right()) - bar, 0, span, w.addr, 0xffffffff});
 			civ3::call_virtual(c, w.scroll_v(), Window::open, {0});
 		}

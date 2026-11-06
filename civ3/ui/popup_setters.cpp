@@ -200,7 +200,7 @@ CIV3_CDECL(script_set_path) {
 namespace {
 constexpr uint32_t movable_flag = 0x4000, fixed_flag = 0x2000000;
 }
-CIV3_RECOMPILED(window_hit_test);
+CIV3_RECOMPILED(window_hit_frame);
 
 // Whether the popup can be dragged (no flag 0x4000), as its vtable's two
 // queries give it, of two arguments and of one.
@@ -210,7 +210,7 @@ CIV3_THISCALL(popup_movable1, 1) { return Popup(c, c.ecx).flags() & movable_flag
 // The hit test of a point: nothing for a fixed popup, else the window's.
 CIV3_THISCALL(popup_hit_test, 2) {
 	if (Popup(c, c.ecx).flags() & fixed_flag) return 0;
-	return civ3::call_method(c, civ3_window_hit_test, c.ecx, {A(0), A(1)});
+	return civ3::call_method(c, civ3_window_hit_frame, c.ecx, {A(0), A(1)});
 }
 
 // Three words of its choices' (+0x14cc), and two more (+0x14e0, +0x14e4),
@@ -365,7 +365,7 @@ CIV3_CDECL(popup_answer_running) {
 
 // ------------------------------------------------------------ the picture
 
-CIV3_RECOMPILED(window_paint);
+CIV3_RECOMPILED(form_draw_frame_parts);
 CIV3_HAND_WRITTEN(sprite_draw);
 
 // The draw (the window's, `part`), then the popup's picture (+0x13d4)
@@ -374,7 +374,7 @@ CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_THISCALL(popup_draw_picture, 1) {
 	const uint32_t popup = c.ecx;
 	const int32_t part = static_cast<int32_t>(A(0));
-	civ3::call_method(c, civ3_window_paint, popup, {A(0)});
+	civ3::call_method(c, civ3_form_draw_frame_parts, popup, {A(0)});
 	const uint32_t surface = rc::rd32(c.mem, popup + 0x11c);
 	if (!surface || (part != -1 && part != 0)) return c.eax;
 	const uint32_t picture = rc::rd32(c.mem, popup + 0x13d4);

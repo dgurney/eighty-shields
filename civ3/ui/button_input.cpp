@@ -42,7 +42,6 @@ CIV3_HAND_WRITTEN(button_timer_event);
 CIV3_RECOMPILED(window_set_cursor);
 CIV3_RECOMPILED(window_show_tip);
 CIV3_RECOMPILED(tooltip_hide);
-CIV3_RECOMPILED(radio_group_select);
 
 namespace {
 
@@ -446,8 +445,10 @@ CIV3_THISCALL(button_click, 2) {
 		                    : id == -2 ? state(c, ws::click_hook_alternate) : 0;
 		if (hook) civ3::call_indirect(c, hook);
 		tell_hook(c, self, hook_click);
-		if (!self.group() || civ3::call_method(c, civ3_radio_group_select, self.group(), {u32(self.id())}))
-			tell_parent(c, self, 0xd4, {u32(self.id())});
+		// The original first asks the button's radio group, where it has
+		// one; nothing gives a button one (docs/re/engine-legacy.md, "The
+		// buttons' group").
+		tell_parent(c, self, 0xd4, {u32(self.id())});
 	}
 	if (self.click_callback()) civ3::call_indirect(c, self.click_callback(), {u32(self.id())});
 	if (self.pressed() == 1) {
@@ -534,8 +535,8 @@ CIV3_HAND_WRITTEN(surface_set_clip);
 CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
 CIV3_HAND_WRITTEN(window_is_focused);
 CIV3_HAND_WRITTEN(button_set_text_style0);
-CIV3_RECOMPILED(window_set_state);
-CIV3_RECOMPILED(surface_fill_shaded);
+CIV3_RECOMPILED(form_clear);
+CIV3_RECOMPILED(surface_draw_sprite_frame);
 CIV3_RECOMPILED(surface_draw_text_fit);
 
 namespace {
@@ -654,7 +655,7 @@ CIV3_THISCALL(button_draw, 0) {
 	const uint32_t jsurface = rc::rd32(c.mem, d.surface + 4);
 	if (jsurface) civ3::virtual_at(c, draw_depth, jsurface, 0xd0, {d.rect.addr});
 	const uint32_t window_state = jsurface ? civ3::virtual_at(c, draw_depth, rc::rd32(c.mem, d.surface + 4), 0xc0) : 0xff;
-	civ3::method_at(c, draw_depth, civ3_window_set_state, self.addr, {window_state});
+	civ3::method_at(c, draw_depth, civ3_form_clear, self.addr, {window_state});
 	int32_t st = static_cast<int32_t>(rc::rd32(c.mem, self.addr + 0x634));
 	if (st < 0 || st >= 3) {
 		if (self.pressed() || self.unknown_578()) st = 2;
@@ -688,7 +689,7 @@ CIV3_THISCALL(button_draw, 0) {
 			d.draw(picture, (w - Draw::w_of(c, picture)) / 2, (h - ph) / 2);
 		}
 	} else if (const uint32_t color = d.sprite(0x648, s)) {
-		civ3::method_at(c, draw_depth, civ3_surface_fill_shaded, d.surface, {d.rect.addr, color});
+		civ3::method_at(c, draw_depth, civ3_surface_draw_sprite_frame, d.surface, {d.rect.addr, color});
 	} else if (d.sprite(0x698, s)) {
 		draw_pieces(d, s);
 	} else {

@@ -4926,22 +4926,6 @@ level = "native"
 address = 0x0061f5b0
 recompiled = true
 
-[surface_measure_begin]
-address = 0x005ffab0
-recompiled = true
-
-[surface_measure_add]
-address = 0x005ffae0
-recompiled = true
-
-[surface_measure_end]
-address = 0x005ffbb0
-recompiled = true
-
-[surface_draw_lines]
-address = 0x005fd420
-recompiled = true
-
 [popup_choices_lay_out]
 address = 0x006199c0
 recompiled = true
@@ -4960,10 +4944,6 @@ recompiled = true
 
 [crt_isdigit]
 address = 0x0064ba04
-recompiled = true
-
-[script_sprite_find]
-address = 0x006003f0
 recompiled = true
 
 [popup_choices_set_arena]
@@ -12905,10 +12885,6 @@ recompiled = true
 address = 0x006237f0
 recompiled = true
 
-[list_box_construct]
-address = 0x00615ce0
-recompiled = true
-
 [window_set_host]
 address = 0x00609d90
 args = ["window-position"]
@@ -14258,10 +14234,6 @@ globals = { jgl = "drawing-jgl", control_palette = "drawing-palette-or-null", sc
 returns = "none"
 level = "readable"
 
-[surface_fill_shaded]
-address = 0x00600640
-recompiled = true
-
 [button_mouse_move]
 address = 0x0060ab30
 args = ["ecx=engine-control-input", "engine-control-pointer", "engine-control-pointer"]
@@ -14349,10 +14321,6 @@ args = ["ecx=engine-control", "engine-control-state"]
 returns = "none"
 level = "readable"
 
-[radio_group_select]
-address = 0x00633ec0
-recompiled = true
-
 [button_construct]
 address = 0x00609f50
 args = ["ecx=pointer:0x6d4"]
@@ -14386,14 +14354,6 @@ level = "readable"
 
 # The scroll bar's making, as a window's horizontal or vertical bar (x, y,
 # length, window, id), which only window_create_base calls.
-[scroll_bar_create_horizontal]
-address = 0x0060d2b0
-recompiled = true
-
-[scroll_bar_create_vertical]
-address = 0x0060d2a0
-recompiled = true
-
 # The popup (civ3/ui/popup.cpp, docs/re/interface.md, "The popup"): the
 # game's popup form, the setters of its text and choices, and its
 # constructor. The compiler inlines its getters and setters of one field, the name lists' constructors and its
@@ -14720,10 +14680,6 @@ args = ["ecx=control-list-part-full", "bool"]
 returns = "none"
 level = "readable"
 
-[window_hit_test]
-address = 0x00608770
-recompiled = true
-
 [popup_set_owner]
 address = 0x006141b0
 args = ["pointer", "only-of:0", "only-of:0", "span:0,4096", "span:0,4096"]
@@ -14899,10 +14855,6 @@ args = ["ecx=control-popup-drawn", "one-of:-1,0,1,2"]
 globals = { jgl = "drawing-jgl" }
 returns = "none"
 level = "readable"
-
-[window_paint]
-address = 0x00602b30
-recompiled = true
 
 [popup_show]
 address = 0x00611530
@@ -16086,10 +16038,6 @@ args = ["ecx=control-scroll-bar", "control-scroll-step"]
 globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
 returns = "none"
 level = "readable"
-
-[window_mouse_position]
-address = 0x00604500
-recompiled = true
 
 [scroll_bar_set_range]
 address = 0x0060d2c0
@@ -17764,10 +17712,6 @@ recompiled = true
 
 [engine_check_sprites_shutdown]
 address = 0x0061dcf0
-recompiled = true
-
-[engine_dialog_defaults_shutdown]
-address = 0x00613990
 recompiled = true
 
 # The engine's start and shutdown, the cursor's metrics and its static
