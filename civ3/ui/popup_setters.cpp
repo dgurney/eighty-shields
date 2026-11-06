@@ -193,3 +193,50 @@ CIV3_CDECL(script_set_path) {
 	std::memmove(civ3::ptr(c, civ3::globals::script_path), civ3::ptr(c, path), size);
 	return 0;
 }
+
+// ------------------------------------------------------------ small methods
+
+namespace {
+constexpr uint32_t movable_flag = 0x4000, fixed_flag = 0x2000000;
+}
+CIV3_RECOMPILED(window_hit_test);
+
+// Whether the popup can be dragged (no flag 0x4000), as its vtable's two
+// queries give it, of two arguments and of one.
+CIV3_THISCALL(popup_movable2, 2) { return Popup(c, c.ecx).flags() & movable_flag ? 0 : 1; }
+CIV3_THISCALL(popup_movable1, 1) { return Popup(c, c.ecx).flags() & movable_flag ? 0 : 1; }
+
+// The hit test of a point: nothing for a fixed popup, else the window's.
+CIV3_THISCALL(popup_hit_test, 2) {
+	if (Popup(c, c.ecx).flags() & fixed_flag) return 0;
+	return civ3::call_method(c, civ3_window_hit_test, c.ecx, {A(0), A(1)});
+}
+
+// Three words of its choices' (+0x14cc), and two more (+0x14e0, +0x14e4),
+// which the game popup's form passes on.
+CIV3_THISCALL(popup_set_choices_words, 3) {
+	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, c.ecx + 0x14cc + 4 * k, A(k));
+	return A(2);
+}
+CIV3_THISCALL(popup_set_choices_word_14e0, 1) {
+	rc::wr32(c.mem, c.ecx + 0x14e0, A(0));
+	return A(0);
+}
+CIV3_THISCALL(popup_set_choices_word_14e4, 1) {
+	rc::wr32(c.mem, c.ecx + 0x14e4, A(0));
+	return A(0);
+}
+
+// The list part's flags 1 and 2, set or cleared.
+CIV3_THISCALL(list_part_set_flag1, 1) {
+	const uint32_t flags = rc::rd32(c.mem, c.ecx + 0x24);
+	const uint32_t v = A(0) ? flags | 1 : flags & ~1u;
+	rc::wr32(c.mem, c.ecx + 0x24, v);
+	return v;
+}
+CIV3_THISCALL(list_part_set_flag2, 1) {
+	const uint32_t flags = rc::rd32(c.mem, c.ecx + 0x24);
+	const uint32_t v = A(0) ? flags | 2 : flags & ~2u;
+	rc::wr32(c.mem, c.ecx + 0x24, v);
+	return v;
+}

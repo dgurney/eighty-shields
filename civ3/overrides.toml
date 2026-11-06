@@ -14610,6 +14610,56 @@ address = 0x00613760
 args = ["control-script-path"]
 level = "readable"
 
+[popup_movable2]
+address = 0x00613840
+args = ["ecx=control-popup", "span:-257,1280", "span:-257,1024"]
+level = "readable"
+
+[popup_movable1]
+address = 0x00613880
+args = ["ecx=control-popup", "span:-257,1280"]
+level = "readable"
+
+[popup_hit_test]
+address = 0x00613860
+args = ["ecx=control-popup", "span:-257,1280", "span:-257,1024"]
+globals = { scroll_bar_width = "only-of:10,20" }
+level = "readable"
+
+[popup_set_choices_words]
+address = 0x00614240
+args = ["ecx=control-popup", "only-of:0xb3dd68", "only-of:0xb3ddc0", "only-of:0xb3dd94"]
+returns = "none"
+level = "readable"
+
+[popup_set_choices_word_14e0]
+address = 0x00614270
+args = ["ecx=control-popup", "only-of:0x8000b2e0,0x80005960"]
+returns = "none"
+level = "readable"
+
+[popup_set_choices_word_14e4]
+address = 0x00614280
+args = ["ecx=control-popup", "only-of:0x80000397,0x800001d7"]
+returns = "none"
+level = "readable"
+
+[list_part_set_flag1]
+address = 0x00614290
+args = ["ecx=control-list-part-full", "bool"]
+returns = "none"
+level = "readable"
+
+[list_part_set_flag2]
+address = 0x006142b0
+args = ["ecx=control-list-part-full", "bool"]
+returns = "none"
+level = "readable"
+
+[window_hit_test]
+address = 0x00608770
+recompiled = true
+
 [popup_show]
 address = 0x00611530
 args = ["ecx=popup-show", "only-of:0", "only-of:0"]

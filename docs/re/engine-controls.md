@@ -223,3 +223,10 @@ The startup's popup defaults are the engine's font and the labels
 from `ui_styles_init` with the theme's constants (colour 0x80000000 or
 0x8000001f for text, 0 for buttons; shadow -1; offsets 0 or 1). The
 scripts' folder is at most 0x4f bytes.
+
+The popups' vtables share two queries of whether a popup can be dragged
+(no flag 0x4000) and a hit test that answers nothing for a fixed popup
+(flag 0x2000000) and otherwise is the window's (0x00608770). The game
+popup's form sets three picture words at +0x14cc and two theme colours at
++0x14e0 and +0x14e4 (0x0049f3b0); popup_show sets the list part's flags 1
+and 2.

@@ -219,7 +219,7 @@ def _popup(rng, lay, st, edge, places, guests) -> int:
     struct.pack_into("<I", data, 0x146c, places["popup_choices_vbtable"])
     struct.pack_into("<I", data, 0x14ec, places["popup_check_vbtable"])
     struct.pack_into("<I", data, 0x1674, vtable_of(lay, st, {0x124: "thiscall0"}, guests))
-    struct.pack_into("<I", data, 0x1f80, rng.choice((0, 0x400, 0x1, 0x401)))
+    struct.pack_into("<I", data, 0x1f80, rng.choice((0, 0x400, 0x1, 0x401, 0x4000, 0x2000000)))
     struct.pack_into("<I", data, 0x1cdc, rng.choice((0, 1, 0xffffffff)))
     struct.pack_into("<II", data, 0x13e8, vtable_of(lay, st, {0x0: "thiscall1", 0x4: "thiscall1"}, guests),
                      places["name_list_vbtable"])
