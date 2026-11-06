@@ -36,6 +36,8 @@
 //                                                         its entry esp, and what it writes from <end> on (B ... writers)
 //   M <blocks> <seconds>                                  the test's own limits (kUnicornBlocks, kLiftedSeconds)
 //   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
+//   f                                                     opt in to known-fill classification through this allowance's
+//                                                         exact initial inputs, path, registers and memory ranges
 //   P <st> <mode> <ulps>                                  tolerance on ST(st) after the run (Tol)
 //   Q <addr> <ulps>                                       tolerance on a float in memory
 //   J <header> <size> <word>...                           a call that may be in the call log more or fewer times, as these
@@ -47,6 +49,9 @@
 //                                                         at <addr> after Unicorn's run (base p<addr>), from the dword at
 //                                                         register k's value plus <d> after it (base i<k>:<d>), or from any
 //                                                         object whose first dword is <vtable> on both sides (base o<vtable>)
+//   b <base> <offset> <hex bytes>                         exact initial bytes through register k (r<k>), or through the
+//                                                         initial pointer at register k plus d (i<k>:<d>); every b line
+//                                                         must match before either implementation runs
 //   c <addr>... / <addr>...                               the allowance holds only in states whose Unicorn run ran every
 //                                                         address before the slash and none after it (any c line of the
 //                                                         variant; without one, every state); =<addr> is one that a block
@@ -75,7 +80,7 @@
 //                                                         reached other code, whose results are not kept
 //   G <id> <state> <cause> <field>=<first>/<second> ...  a state whose outcome differs with another fill (Z line), and
 //                                                         for the first ones where the original's runs went apart
-//   W <id> <checked> <failed> <copies> <masked>           the states run with another fill, those whose outcome
+//   W <id> <checked> <failed> <copies> <masked> <known>   the states run with another fill, those whose outcome
 //                                                         differed, those that differed only in copies of it, and
 //                                                         those only in what masked readers kept (traced_masked)
 //
@@ -240,6 +245,12 @@ struct Ran {
 	std::vector<uint32_t> all, none, starts;
 };
 
+struct InitialBytes {
+	uint32_t reg = 0, pointer_offset = 0, offset = 0;
+	bool indirect = false;
+	std::string bytes;
+};
+
 struct Allow {
 	uint32_t kinds = 0;
 	uint16_t fsw = 0;
@@ -248,6 +259,8 @@ struct Allow {
 	std::vector<MemTol> mem;
 	std::vector<MemRange> ranges;
 	std::vector<Ran> when;
+	std::vector<InitialBytes> initial;
+	bool known_fill = false;
 	Calls calls;
 };
 
@@ -1977,7 +1990,7 @@ void split_copies(const std::unordered_map<uint32_t, FillPage>& pages, const std
 }
 
 FillDiff compare_fills(const Test& t, const State& s, const FillRun& a, const FillRun& b,
-                       std::unordered_map<uint32_t, FillPage>& pages) {
+                       std::unordered_map<uint32_t, FillPage>& pages, const Allow* allow = nullptr) {
 	FillDiff out;
 	auto add = [&](const std::string& field, const std::string& av, const std::string& bv) {
 		out.fields += " " + field + "=" + av + "/" + bv;
@@ -1994,7 +2007,7 @@ FillDiff compare_fills(const Test& t, const State& s, const FillRun& a, const Fi
 	}
 	if (a.f.status == "ok") {
 		for (int k = 0; k < 8; ++k)
-			if ((a.f.regs[k] ^ b.f.regs[k]) & t.gpr_mask[k]) {
+			if (((a.f.regs[k] ^ b.f.regs[k]) & t.gpr_mask[k]) && !(allow && (allow->regs >> k & 1))) {
 				if (out.cause.empty()) out.cause = "registers";
 				add(kRegNames[k], hex(a.f.regs[k]), hex(b.f.regs[k]));
 			}
@@ -2028,6 +2041,29 @@ FillDiff compare_fills(const Test& t, const State& s, const FillRun& a, const Fi
 	std::sort(list.begin(), list.end());
 	list.erase(std::unique(list.begin(), list.end()), list.end());
 	std::unordered_map<uint32_t, uint32_t> masks(t.masks.begin(), t.masks.end());
+	const auto final_word = [&](uint32_t address) {
+		uint32_t result = 0;
+		PageBytes page(kPage);
+		for (uint32_t k = 0; k < 4; ++k) {
+			b.final_bytes((address + k) & ~(kPage - 1), page.data());
+			result |= uint32_t{page[(address + k) & (kPage - 1)]} << (8 * k);
+		}
+		return result;
+	};
+	std::vector<std::pair<uint32_t, uint32_t>> allowed_ranges;
+	if (allow)
+		for (const MemRange& range : allow->ranges) {
+			if (range.base == MemRange::object) continue;
+			const uint32_t base = range.base == MemRange::reg ? s.regs[range.at]
+				: range.base == MemRange::ptr ? final_word(range.at)
+				: range.base == MemRange::reg_ptr ? final_word(s.regs[range.at] + range.at_off) : 0;
+			allowed_ranges.push_back({base + range.offset, range.size});
+		}
+	const auto allowed_byte = [&](uint32_t address) {
+		return std::any_of(allowed_ranges.begin(), allowed_ranges.end(), [&](const auto& range) {
+			return address - range.first < range.second;
+		});
+	};
 	std::vector<uint32_t> differ;
 	for (const uint32_t page : list) {
 		FillPage& p = pages[page];
@@ -2051,6 +2087,7 @@ FillDiff compare_fills(const Test& t, const State& s, const FillRun& a, const Fi
 			if (const auto it = masks.find(x & ~3u); it != masks.end()) m = static_cast<uint8_t>(it->second >> 8 * (x & 3));
 			if (!((p.fa[o] ^ p.fb[o]) & m)) continue;
 			if (!((p.fa[o] ^ p.ia[o]) & m) && !((p.fb[o] ^ p.ib[o]) & m)) continue;
+			if (allowed_byte(x)) continue;
 			differ.push_back(x);
 		}
 	}
@@ -2268,11 +2305,12 @@ bool traced_masked(const Test& t, const State& s, const FillRun& a, const FillRu
 
 struct FillCounts {
 	int checked = 0, failed = 0, copies = 0, masked = 0;
+	int known = 0;
 	int traced = 0;
 };
 
 void check_fill(const Test& t, const State& s, size_t index, rc::HostFn fn, const FillRun& a,
-                FillCounts& n, int max_print) {
+                FillCounts& n, int max_print, const std::vector<const Allow*>& allowances) {
 	const FillRun b = run_fill(t, s, fn, s.seed ^ kSecondFill);
 	std::unordered_map<uint32_t, FillPage> pages;
 	FillDiff d = compare_fills(t, s, a, b, pages);
@@ -2288,6 +2326,16 @@ void check_fill(const Test& t, const State& s, size_t index, rc::HostFn fn, cons
 		d.fields += " masked=" + std::to_string(d.bytes.size());
 	}
 	if (d.cause == "none") return;
+	if (d.cause != "copy" && d.cause != "masked")
+		for (const Allow* allowance : allowances) {
+			std::unordered_map<uint32_t, FillPage> narrowed_pages;
+			const FillDiff narrowed = compare_fills(t, s, a, b, narrowed_pages, allowance);
+			if (narrowed.cause == "none" || narrowed.cause == "copy") {
+				++n.known;
+				std::printf("G %x %zx known%s\n", t.variants[0].id, index, d.fields.c_str());
+				return;
+			}
+		}
 	if (d.cause == "copy") {
 		++n.copies;
 	} else if (d.cause == "masked") {
@@ -2470,6 +2518,30 @@ private:
 
 void TestRun::run_state(const State& s, size_t k) {
 	fill_regions(t, s);
+	// Capture the predicate before either implementation can change an input
+	// pointer or the string it points to. An unmapped input cannot match.
+	const auto readable = [&](uint32_t address, size_t size) {
+		const uint64_t end = uint64_t{address} + size;
+		if (end > (uint64_t{1} << 32)) return false;
+		for (uint64_t page = address & ~uint64_t{kPage - 1}; page < end; page += kPage)
+			if (!filled_region(static_cast<uint32_t>(page))) return false;
+		fill_region_range(g_lregion, address, size);
+		return true;
+	};
+	std::vector<bool> initial_matches;
+	for (const Test::Variant& variant : t.variants) {
+		initial_matches.push_back(std::all_of(variant.allow.initial.begin(), variant.allow.initial.end(), [&](const InitialBytes& condition) {
+			uint32_t address = s.regs[condition.reg];
+			if (condition.indirect) {
+				address += condition.pointer_offset;
+				if (!readable(address, 4)) return false;
+				address = rc::rd32(g_lmem, address);
+			}
+			address += condition.offset;
+			return readable(address, condition.bytes.size()) &&
+			       !std::memcmp(g_lmem + address, condition.bytes.data(), condition.bytes.size());
+		}));
+	}
 	std::string key;
 	const Reference* earlier = nullptr;
 	if (g_ref.on) {
@@ -2491,6 +2563,7 @@ void TestRun::run_state(const State& s, size_t k) {
 	// original calls, which the others are not compared on either.
 	bool garbage_call = false;
 	std::optional<FillRun> first_fill;
+	std::vector<const Allow*> fill_allowances;
 	const int compared_before = counts[0].pass + counts[0].known;
 	for (size_t v = 0; v < t.variants.size(); ++v) {
 		const Test::Variant& var = t.variants[v];
@@ -2588,7 +2661,7 @@ void TestRun::run_state(const State& s, size_t k) {
 		// Where the original's run shows no precondition of a c line, the
 		// variant's allowance does not hold.
 		static const Allow strict;
-		const Allow& allow = var.allow.when.empty() || std::any_of(var.allow.when.begin(), var.allow.when.end(), [&](const Ran& r) {
+		const Allow& allow = initial_matches[v] && (var.allow.when.empty() || std::any_of(var.allow.when.begin(), var.allow.when.end(), [&](const Ran& r) {
 			const auto did = [&](uint32_t a) {
 				return std::any_of(ran.begin(), ran.end(), [&](const auto& b) { return a - b.first < b.second; });
 			};
@@ -2597,7 +2670,8 @@ void TestRun::run_state(const State& s, size_t k) {
 			};
 			return std::all_of(r.all.begin(), r.all.end(), did) && std::all_of(r.starts.begin(), r.starts.end(), started) &&
 			       std::none_of(r.none.begin(), r.none.end(), did);
-		}) ? var.allow : strict;
+		})) ? var.allow : strict;
+		if (allow.known_fill) fill_allowances.push_back(&allow);
 		std::string d;
 		bool bad = true;
 		const bool no_function = l.status.find(":indirect call to an address with no function") != std::string::npos;
@@ -2652,14 +2726,14 @@ void TestRun::run_state(const State& s, size_t k) {
 	}
 	// The first variant already ran the lifted original on this fill.
 	if (t.fill_check && counts[0].pass + counts[0].known > compared_before)
-		check_fill(t, s, t.first + k, fn, *first_fill, fills, max_print);
+		check_fill(t, s, t.first + k, fn, *first_fill, fills, max_print, fill_allowances);
 }
 
 void TestRun::finish() {
 	if (!fn) return;
 	const auto start = std::chrono::steady_clock::now();
 	if (t.fill_check)
-		std::printf("W %x %x %x %x %x\n", t.variants[0].id, fills.checked, fills.failed, fills.copies, fills.masked);
+		std::printf("W %x %x %x %x %x %x\n", t.variants[0].id, fills.checked, fills.failed, fills.copies, fills.masked, fills.known);
 	for (size_t v = 0; v < t.variants.size(); ++v) {
 		const Counts& n = counts[v];
 		std::printf("R %x %x %x %x %x %x %x\n", t.variants[v].id, n.pass, n.fail, n.trapped, n.inconclusive, n.uc_wrong,
@@ -2870,6 +2944,23 @@ int run(int argc, char** argv) {
 			r.offset = static_cast<uint32_t>(hx(off));
 			r.size = static_cast<uint32_t>(hx(size));
 			t.variants.back().allow.ranges.push_back(r);
+		} else if (tag == "f") {
+			t.variants.back().allow.known_fill = true;
+		} else if (tag == "b") {
+			std::string base, offset, bytes;
+			ls >> base >> offset >> bytes;
+			InitialBytes condition;
+			const size_t colon = base.find(':');
+			condition.indirect = base[0] == 'i';
+			if ((base[0] != 'r' && !condition.indirect) || (condition.indirect && colon == std::string::npos))
+				die(("b line with an unknown base: " + line).c_str());
+			condition.reg = static_cast<uint32_t>(hx(base.substr(1, colon - 1)));
+			if (condition.reg >= 8 || bytes.empty() || bytes.size() % 2 || bytes.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)
+				die(("invalid b line: " + line).c_str());
+			if (condition.indirect) condition.pointer_offset = static_cast<uint32_t>(hx(base.substr(colon + 1)));
+			condition.offset = static_cast<uint32_t>(hx(offset));
+			condition.bytes = unhex(bytes);
+			t.variants.back().allow.initial.push_back(std::move(condition));
 		} else if (tag == "c") {
 			Ran r;
 			bool after = false;

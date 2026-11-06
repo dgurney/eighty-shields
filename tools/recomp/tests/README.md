@@ -567,6 +567,18 @@ the test compares exactly. TOP, the control word, the other status bits and
 registers, and all other memory stay exact. A state that differs
 otherwise fails its test, whatever its group shows otherwise.
 
+An allowance can also require exact initial input bytes (`known.InitialBytes`),
+through a register pointer or a pointer stored at an offset from an initial
+register, such as a stack argument. Every byte condition must match in addition
+to a `Ran` alternative. Include the NUL when matching one particular string:
+its longer prefix-sharing versions must still compare exactly. The driver
+captures these conditions before either implementation can modify the inputs.
+For an original unset read that decides an output, `Allow.known_fill` can
+explicitly classify its fill difference too. This requires exact initial bytes
+and a `Ran` path, allows only the listed registers and exact memory ranges,
+and still fails on every other differing output. It does not change the fill
+behavior of existing allowances; the report counts these departures separately.
+
 Each entry records how many states show the difference in the default run
 (`python -m recomp.tests` with no options other than `--game`, `--filter`, `-j`
 and the report options); more fail the run, and so do none, except for entries

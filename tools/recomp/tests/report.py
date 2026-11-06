@@ -133,8 +133,8 @@ def parse_fills(out: list[str]) -> tuple[dict[int, list[str]], dict[int, list[in
         if p[0] == "G":
             lines[int(p[1], 16)].append(line)
         elif p[0] == "W":
-            c = counts.setdefault(int(p[1], 16), [0, 0, 0, 0])
-            for k, v in enumerate(p[2:6]):
+            c = counts.setdefault(int(p[1], 16), [0, 0, 0, 0, 0])
+            for k, v in enumerate(p[2:7]):
                 c[k] += int(v, 16)
     return lines, counts
 
@@ -432,7 +432,7 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     # The overrides tests' states whose outcome depends on the bytes they do
     # not write (driver.cpp: check_fill), by group: each reads garbage, which
     # no game gives the code, and fails its group.
-    by_fill_group: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
+    by_fill_group: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
     fill_causes: dict[str, Counter] = defaultdict(Counter)
     for t in tests:
         if t.tid in fill_counts:
@@ -557,7 +557,8 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
                        f"only in copies of it: {sum(c[2] for c in by_fill_group.values())}; only in the bits of new "
                        f"heap memory that the heap audit's masked readers keep (heap-reads.toml), or in a stack byte's copy that "
                        f"nothing reads (stack-reads.toml): "
-                       f"{sum(c[3] for c in by_fill_group.values())}")
+                       f"{sum(c[3] for c in by_fill_group.values())}; exact known departures: "
+                       f"{sum(c[4] for c in by_fill_group.values())}")
         for g in stale_fills:
             summary.append(f"fill.EXCEPTIONS lists {g} with {fill.EXCEPTIONS[g][0]} states, and it has fewer")
     coverage_detail = []
@@ -640,14 +641,15 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         for line in uncompared(tests, skipped):
             w(line)
         w("")
-    if fill_groups or any(c[2] or c[3] for c in by_fill_group.values()):
+    if fill_groups or any(c[2] or c[3] or c[4] for c in by_fill_group.values()):
         w("## overrides tests by their states whose outcome depends on the bytes they do not write (README.md, "
           "\"Reachable states\")")
         for g, c in sorted(by_fill_group.items(), key=lambda x: (-x[1][1], -x[1][2], x[0])):
-            if not c[1] and not c[2] and not c[3]:
+            if not c[1] and not c[2] and not c[3] and not c[4]:
                 continue
             causes = ", ".join(f"{k} {n}" for k, n in sorted(fill_causes[g].items()))
-            w(f"  {c[1] / c[0] if c[0] else 0:6.1%} {c[1]:5} failing {c[2]:5} copies only {c[3]:5} masked only of {c[0]:5}  {g}  ({causes})")
+            w(f"  {c[1] / c[0] if c[0] else 0:6.1%} {c[1]:5} failing {c[2]:5} copies only {c[3]:5} masked only "
+              f"{c[4]:5} known of {c[0]:5}  {g}  ({causes})")
         w("")
         w("## overrides states whose outcome depends on the bytes they do not write, by what differs and where")
         lines.extend(fill_sums(tests, fill_lines, named))

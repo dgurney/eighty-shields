@@ -91,6 +91,16 @@ class Ran:
 
 
 @dataclass(frozen=True)
+class InitialBytes:
+    """Exact bytes through an initial register pointer, or through the pointer
+    stored at (initial register + offset). The second form names stack arguments.
+    Matching includes any supplied NUL, so a longer string does not qualify."""
+    base: str | tuple[str, int]
+    data: bytes
+    offset: int = 0
+
+
+@dataclass(frozen=True)
 class Allow:
     kinds: int = 0
     fsw: int = 0  # x87 status word bits that may differ
@@ -106,6 +116,11 @@ class Allow:
     # The states the allowance holds in: those that one of these shows the
     # precondition in (all states where there is none).
     when: tuple[Ran, ...] = ()
+    # Every initial-input condition must hold, as well as a Ran alternative.
+    initial: tuple[InitialBytes, ...] = ()
+    # Also classify the original's two-fill difference, with these same
+    # exact inputs/path and only its named registers and memory ranges.
+    known_fill: bool = False
 
 
 @dataclass(frozen=True)
@@ -274,10 +289,25 @@ def spec_lines(a: Allow, places: dict[str, int] | None = None, copies=()) -> lis
     game functions in the test's code (harness.copies_of), where Ran's
     addresses are."""
     out = [f"A {a.kinds:x} {a.fsw:x}"]
+    if a.known_fill:
+        if not a.initial or not a.when or a.kinds or a.fsw or a.st or a.mem or a.calls:
+            raise ValueError("a known fill needs exact initial bytes and a path, and only named register/range outputs")
+        if any(isinstance(r.base, str) and r.base.startswith("vtable:") for r in a.ranges):
+            raise ValueError("a known fill names exact output ranges, not every object of a class")
+        out.append("f")
     out += [f"P {t.st:x} {MODES[t.mode]:x} {t.ulps:x}" for t in a.st]
     out += [f"Q {addr:x} {ulps:x}" for addr, ulps in a.mem]
     if a.regs:
         out.append(f"r {sum(1 << REG_NAMES.index(r) for r in a.regs):x}")
+    for condition in a.initial:
+        if not condition.data:
+            raise ValueError("an initial-byte condition must match at least one byte")
+        if isinstance(condition.base, tuple):
+            reg, offset = condition.base
+            base = f"i{REG_NAMES.index(reg):x}:{offset & 0xFFFFFFFF:x}"
+        else:
+            base = f"r{REG_NAMES.index(condition.base):x}"
+        out.append(f"b {base} {condition.offset & 0xFFFFFFFF:x} {condition.data.hex()}")
     ranges = list(a.ranges)
     if a.stub_traces:
         # Imported here, once the tester has put its compiled modules in place.

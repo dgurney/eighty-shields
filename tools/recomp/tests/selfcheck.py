@@ -38,8 +38,8 @@ from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
 from .harness import (CODE_BASE, DATA, EBX, OPT_COVER, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
                       check_warnings, default_build_dir, hb, link_variants)
-from .known import FP_RANGE, M1, MEM, STATUS, Allow, Known, Ran, Range, tols
-from .report import compared_nothing, parse
+from .known import FP_RANGE, M1, MEM, STATUS, Allow, InitialBytes, Known, Ran, Range, tols
+from .report import compared_nothing, parse, parse_fills
 from .values import dbits
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -91,6 +91,75 @@ def copied_test(code: list[str], desc: str, allow: Allow) -> Test:
     t.snip.copy_of = (COPIED, 0, 0x100)
     t.opts |= OPT_COVER
     return t
+
+
+def initial_byte_cases():
+    """A conditional allowance cannot escape its exact original input."""
+    short = b"$DROPLINK1choice=target>~\0"
+    longer = short[:-1] + b"a longer initialized tail\0"
+    pointer = DATA + 0x800
+    stack_slot = harness.ESP0 - T.ESP_SHIFT + 4
+    cases = []
+    for desc, text, condition, ran, stack_pointer, accepted in (
+        ("short malformed label, initial bytes and path match", short,
+         InitialBytes("ebx", short), Ran((COPIED,)), pointer, True),
+        ("longer label, the NUL must match too", longer,
+         InitialBytes("ebx", short), Ran((COPIED,)), pointer, False),
+        ("short label, the required path did not run", short,
+         InitialBytes("ebx", short), Ran((COPIED,), (COPIED,)), pointer, False),
+        ("short label through an initial stack pointer", short,
+         InitialBytes(("esp", 4 - T.ESP_SHIFT), short), Ran((COPIED,)), pointer, True),
+        ("short label through a pointer plus offset", short,
+         InitialBytes("ebx", short[2:], 2), Ran((COPIED,)), pointer, True),
+        ("an unmapped initial pointer cannot match", short,
+         InitialBytes(("esp", 4 - T.ESP_SHIFT), short), Ran((COPIED,)), 0, False),
+    ):
+        # Both runs overwrite the input. The condition must use its initial
+        # bytes, and its stack pointer must be captured before this store.
+        code = ["mov byte ptr [ebx], 0", f"mov dword ptr [{stack_slot:#x}], 0",
+                f"fst dword ptr [{hb(M1)}]"]
+        allow = Allow(ranges=(Range(None, M1, 4),), when=(ran,), initial=(condition,))
+        t = copied_test(code, desc, allow)
+
+        def inputs(rng, st, text=text, stack_pointer=stack_pointer):
+            st.regs[EBX] = pointer
+            st.write(pointer, text)
+            st.write(stack_slot, struct.pack("<I", stack_pointer))
+
+        t.gen.cons.append(inputs)
+        cases.append((t, (0, 0 if accepted else 4, 0, 0, 0, 4 if accepted else 0), False))
+    return cases
+
+
+def known_fill_cases():
+    short = b"$DROPLINK1choice=target>~\0"
+    pointer = DATA + 0x800
+    cases = []
+    for desc, text, ran, extra, enabled, failing, classified in (
+        ("exact conditional fill", short, Ran((COPIED,)), (), True, 0, 4),
+        ("longer fill input stays strict", short[:-1] + b"long initialized tail\0", Ran((COPIED,)), (), True, 4, 0),
+        ("wrong fill path stays strict", short, Ran((COPIED,), (COPIED,)), (), True, 4, 0),
+        ("unlisted fill memory stays strict", short, Ran((COPIED,)),
+         (f"mov dword ptr [{M1+4:#x}], eax",), True, 4, 0),
+        ("unlisted fill register stays strict", short, Ran((COPIED,)),
+         ("mov edx, eax",), True, 4, 0),
+        ("an existing allowance does not opt in to fill", short, Ran((COPIED,)), (), False, 4, 0),
+    ):
+        code = ["mov byte ptr [ebx], 0", f"mov eax, dword ptr [{DATA+0xe000:#x}]", "add eax, 1",
+                f"mov dword ptr [{M1:#x}], eax", *extra, "xor eax, eax"]
+        t = Test(T.t_plain(code), "overrides", "known-fill-selfcheck", desc, StateGen(),
+                 opts=OPT_COVER, nstates=4)
+        t.snip.copy_of = (COPIED, 0, 0x100)
+        t.known = Known("", "", Allow(ranges=(Range(None, M1, 4),), when=(ran,),
+                        initial=(InitialBytes("ebx", short),), known_fill=enabled), 0)
+
+        def inputs(rng, st, text=text):
+            st.regs[EBX] = pointer
+            st.write(pointer, text)
+
+        t.gen.cons.append(inputs)
+        cases.append((t, failing, classified))
+    return cases
 
 
 def nan_test(code: list[str], desc: str, nan_mem: bool) -> Test:
@@ -220,6 +289,7 @@ def main(argv=None) -> int:
               "store into the descriptors Unicorn enters the snippets with", StateGen(), nstates=4),
          (4, 0, 0, 0, 0, 0), False),
     ]
+    cases += initial_byte_cases()
     tests = [c[0] for c in cases]
     for k, t in enumerate(tests):
         t.tid = k
@@ -250,6 +320,7 @@ def main(argv=None) -> int:
                   f"output {'the same' if out == fresh else 'different'}")
     bad += check_lift_warnings(b) + check_rebuild(b) + check_flag_passing(b) + check_assumptions(b)
     bad += check_fills(b)
+    bad += check_known_fills(b)
     bad += check_override_bugs(b, game)
     return 1 if bad else 0
 
@@ -327,6 +398,27 @@ def check_fills(b: Build) -> int:
             bad += report(res[different.tid][1] == 4 and b.rerun_states == (4 if fresh else 0),
                           f"a differing hashed page reruns Unicorn, fresh={fresh}",
                           (res[different.tid], b.rerun_states))
+    return bad
+
+
+def check_known_fills(b: Build) -> int:
+    cases = known_fill_cases()
+    tests = link_variants([case[0] for case in cases])
+    for index, test in enumerate(tests):
+        test.tid = index
+    snippets = [test.snip for test in tests]
+    functions = b.lift(b.assemble(snippets), snippets)
+    executable = b.compile(b.code, functions)
+    bad = 0
+    with mock.patch.object(b, "fill_check", True):
+        for fresh in (True, False):
+            b.fresh = fresh
+            output = b.run(executable, tests, 4, 1)
+            _, counts = parse_fills(output)
+            for test, failing, classified in cases:
+                got = counts[test.tid]
+                bad += report(got[1] == failing and got[4] == classified,
+                              f"{test.desc} ({'fresh' if fresh else 'cached'})", got)
     return bad
 
 
