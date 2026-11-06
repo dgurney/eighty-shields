@@ -33,7 +33,7 @@ KINDS = {"window-cursor-world": 4, "window-cursor-image": 2, "window-frame-reade
          "window-hit-owner": 4, "window-hit-x": 6, "window-hit-y": 6,
          "window-resize-target": 4, "window-fit-target": 4,
          "window-modal-target": 4, "window-modal-poll": 2, "window-modal-other": 2,
-         "window-modal-defaults": 5, "window-modal-stack": 1, "window-modal-others": 1}
+         "window-modal-defaults": 5, "window-modal-stack": 1, "window-modal-others": 1, "engine-file-window-title": 2}
 ORDER = list(KINDS)
 def _guests():
     from . import drawing
@@ -384,6 +384,21 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         result[0x8c:0x90] = struct.pack("<I", stack[-1] if stack else 0)
         result[0x90:0x94] = struct.pack("<I", count)
         return result
+    if base == "engine-file-window-title":
+        # The file window's title (file_window_title, none before the start
+        # loads it), and the "jackal" text's FILEWIN entry that the text
+        # reader's stub gives the load (gen_overrides.TEXT_LINES): a title,
+        # or the end of the file.
+        from .gen_overrides import TEXT_LEFT, TEXT_LINE_AT, TEXT_LINES
+        title = b"Choose a file" if ((edge == 1) if edge is not None else rng.randrange(4)) else b""
+        at = lay.place(len(title) + 1, 0)
+        st.write(at, title + b"\0")
+        st.write(TEXT_LINES, struct.pack("<I", at))
+        st.write(TEXT_LEFT, struct.pack("<I", 1 if title else 0))
+        line = lay.place(0x100, 0)
+        st.write(line, b"\0")
+        st.write(TEXT_LINE_AT, struct.pack("<I", line))
+        return 0
     if base in ("window-modal-stack", "window-modal-others"):
         from .state import Sparse
         stack = ctx.get("window-modal-windows", [])
@@ -642,16 +657,12 @@ def stubs():
         "palette_manager_init": Guest(1, ("ret",), game=True),
         "palette_make": Guest(0, ("ret",), this=True, game=True),
         "palette_present": Guest(0, ("ret",), this=True, game=True),
-        "engine_zero": Guest(0, ("xor eax, eax", "ret"), game=True, returns=zero("0x005f98a0 returns 0")),
         "fonts_initialize": Guest(1, RESULT + ("and eax, 1", "imul eax, eax, 3", "ret"), game=True,
                                   returns=answers.one_of(0, 3, why="civ3/engine/fonts.cpp: 0, or 3 without the font")),
-        "file_window_title_load": Guest(0, RESULT + ("and eax, 3", "jz 1f", "cmp eax, 1", "je 1f", "cmp eax, 2",
-                                                      "jne 2f", "mov eax, 4", "jmp 1f", "2:", "mov eax, 6", "1:", "ret"), game=True,
-                                         returns=answers.one_of(0, 1, 4, 6, why="0x0062adc0 returns 0, 1, 4 or 6")),
         "timer_system_init": Guest(0, ("xor eax, eax", "ret"), game=True, returns=zero("civ3/engine/timer.cpp returns 0")),
     }
-    for name in ("direct_draw_shutdown", "timer_system_shutdown", "debug_trace", "engine_radio_sprites_shutdown",
-                 "engine_check_sprites_shutdown", "fonts_shutdown", "file_window_title_free",
+    for name in ("timer_system_shutdown", "engine_radio_sprites_shutdown",
+                 "engine_check_sprites_shutdown", "fonts_shutdown",
                  "engine_dialog_defaults_shutdown", "engine_ui_shutdown", "palette_manager_shutdown"):
         start[name] = Guest(0, ("ret",), game=True)
     start["engine_string_pool_shutdown"] = Guest(0, ("ret",), this=True, game=True)
@@ -677,12 +688,12 @@ def stubs():
 
 
 STUB_ENTRIES = {0x006343D0: "engine_load_jgl", 0x006069C0: "engine_ui_init", 0x005FC140: "palette_manager_init",
-                0x005FC000: "palette_make", 0x005FC030: "palette_present", 0x005F98A0: "engine_zero",
+                0x005FC000: "palette_make", 0x005FC030: "palette_present",
                 0x0062B920: "fonts_initialize", 
-                0x0062ADC0: "file_window_title_load", 0x00620880: "timer_system_init",
-                0x0062F2F0: "direct_draw_shutdown", 0x00620890: "timer_system_shutdown", 0x005F98B0: "debug_trace",
+                0x00620880: "timer_system_init",
+                0x00620890: "timer_system_shutdown",
                 0x0061F330: "engine_radio_sprites_shutdown", 0x0061DCF0: "engine_check_sprites_shutdown",
-                0x0062B970: "fonts_shutdown", 0x0062AE70: "file_window_title_free",
+                0x0062B970: "fonts_shutdown", 
                 0x00613990: "engine_dialog_defaults_shutdown", 0x00606A00: "engine_ui_shutdown",
                 0x005FC160: "palette_manager_shutdown", 0x0060F640: "engine_string_pool_shutdown",
                 0x00634390: "engine_release_jgl",
