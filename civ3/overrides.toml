@@ -601,14 +601,6 @@ engine_cursor_sprite_guard = { address = 0x00ccd5b0, size = 1 }
 engine_cursor_height = { address = 0x00ccd1a8 }
 engine_cursor_width = { address = 0x00ccd1a4 }
 engine_start_flags = { address = 0x00cc37c0 }
-# The file window's title that file_window_title_load reads from the
-# "jackal" text's FILEWIN entry (a block of the heap, or null), and the
-# DirectDraw objects that direct_draw_shutdown releases (the interface, a
-# surface and the palette that 0x0062f330 detaches from it).
-file_window_title = { address = 0x00cc3ef8 }
-direct_draw = { address = 0x00ccca08 }
-direct_draw_surface = { address = 0x00ccca0c }
-direct_draw_palette = { address = 0x00ccca10 }
 legacy_network_manager = { address = 0x00cccbc8 }
 str_mdebug = { address = 0x0072ffc0, size = 7 }
 typed_keys_cursor = { address = 0x0072ff88 }
@@ -16860,7 +16852,7 @@ level = "readable"
 [engine_shutdown]
 address = 0x006204b0
 args = []
-globals = { engine_cursor_sprite = "image", text_buffer = "image", file_window_title = "image", direct_draw = "image", direct_draw_surface = "image", direct_draw_palette = "image" }
+globals = { engine_cursor_sprite = "image", text_buffer = "image", file_window_title = "image", direct_draw = "image", direct_draw_surface = "image", direct_draw_clipper = "image" }
 level = "readable"
 
 [engine_cursor_metrics]
