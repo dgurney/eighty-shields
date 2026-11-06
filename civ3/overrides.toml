@@ -14776,6 +14776,28 @@ level = "readable"
 address = 0x00401bf0
 recompiled = true
 
+[popup_answer]
+address = 0x00613680
+args = ["ecx=control-popup", "one-of:-2,-1,0,1,5"]
+returns = "none"
+level = "readable"
+
+[popup_take_answer]
+address = 0x006137c0
+args = ["ecx=control-popup", "int32"]
+level = "readable"
+
+[popup_answer_running]
+address = 0x006138a0
+args = []
+globals = { popup_running = "control-popup-or-null" }
+returns = "none"
+level = "readable"
+
+[popup_choices_ready]
+address = 0x00619b70
+recompiled = true
+
 [popup_show]
 address = 0x00611530
 args = ["ecx=popup-show", "only-of:0", "only-of:0"]

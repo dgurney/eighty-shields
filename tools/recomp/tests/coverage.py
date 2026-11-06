@@ -359,6 +359,10 @@ EXCEPTIONS: dict[str, Unreachable] = {
         (0x00614F6C, 0x00614F73, 0x00614FB6),
         ("it runs only with pictures (7 otherwise, 0x00614e2d), whose list then has a first node and a cursor; "
          "the captions' list has as many rows (popup_picture_set adds both)")),
+    "popup_answer_running": Unreachable(
+        (0x006138E6,),
+        ("a popup of a check box's choices returns first (0x006138bf), so the inner test of that kind finds "
+         "another")),
     "button_create": Unreachable(
         (0x0060B066, 0x0060B098),
         ("every caller makes the button in its window, its parent (the 8707 recorded calls all give "

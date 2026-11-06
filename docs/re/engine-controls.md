@@ -271,3 +271,16 @@ and `list_box_settings`, and its part's +0xb8 to 1, reaching the part from
 the box rather than from the vbptr (box + 0x5d8 + 0xbc). Its destructor's
 body (0x00615e20, entered at the form) puts the vtables back and clears the
 box (`list_box_clear`).
+
+## The popup's answers
+
+A button's answer (0x00613680: -2 Cancel, -1 OK, else a choice's id) sets
+the result to the selected choice (the check box's selection, or the list
+box's id) when the choices have rows, then: Cancel gives -1 for a popup
+with flag 0x40, 0 for one without choices, and nothing more for one with
+choices; the answer word (+0x1fd8) is the id or 0. The popup's end calls
+its owner's slot 0x114 (or its own, unless hidden by flag 0x100), then its
+close where flag 0x4000 says it closes on an answer. The vtable's query
+(0x006137c0) and the running popup's answer from outside (0x006138a0,
+which skips a check box's popup and also redraws through slot 0x174) do
+the same.

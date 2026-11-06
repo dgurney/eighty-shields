@@ -4,6 +4,7 @@
 // place.
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
+#include "civ3/ui/list_box.h"
 #include "civ3/ui/popup.h"
 
 #include <cstring>
@@ -273,4 +274,91 @@ CIV3_THISCALL(popup_click_region, 2) {
 	if (at == -1) return static_cast<uint32_t>(at);
 	if (const uint32_t d = rc::rd32(c.mem, detail)) return d;
 	return civ3::call_virtual(c, self, 0xd4, {rc::rd32(c.mem, id)});
+}
+
+// ------------------------------------------------------------ answers
+
+CIV3_RECOMPILED(popup_choices_ready);
+
+namespace {
+
+constexpr uint32_t choices_kind = 0x166c, answer = 0x1fd8, result = 0x5c0;
+constexpr uint32_t hidden_flag = 0x100, closes_flag = 0x4000, cancel_flag = 0x40;
+constexpr uint32_t kind_check_box = 1, kind_none = 0xffffffff;
+
+// The selected choice: the check box's selection, or the list's id.
+uint32_t chosen(rc::Cpu& c, uint32_t popup) {
+	if (rc::rd32(c.mem, popup + choices_kind) == kind_check_box)
+		return rc::rd32(c.mem, choices_part(c, popup, 0x14ec) + 0xf0);
+	return static_cast<uint32_t>(civ3::direct<civ3::ui::list_box_selected_id>(
+		c, civ3::ListBoxBase(c, choices_part(c, popup, 0x146c))));
+}
+
+// The popup's end: its owner's (or its own) slot 0x114, and its own 0x174
+// without an owner; then its close where it closes on an answer.
+void finish(rc::Cpu& c, uint32_t popup, bool redraw) {
+	const uint32_t flags = Popup(c, popup).flags();
+	if (!(flags & hidden_flag)) {
+		if (const uint32_t owner = Popup(c, popup).owner()) {
+			civ3::call_virtual(c, owner, 0x114);
+		} else {
+			civ3::call_virtual(c, popup, 0x114);
+			if (redraw) civ3::call_virtual(c, popup, 0x174);
+		}
+	}
+}
+
+} // namespace
+
+// The answer of a button (its id: -2 Cancel, -1 OK, else a choice's): the
+// result the selected choice, then the answer noted and the popup ended.
+CIV3_THISCALL(popup_answer, 1) {
+	const uint32_t popup = c.ecx;
+	rc::wr32(c.mem, popup + result, 0);
+	if (civ3::call_method(c, civ3_popup_choices_ready, popup + 0x1468)) rc::wr32(c.mem, popup + result, chosen(c, popup));
+	const int32_t id = static_cast<int32_t>(A(0));
+	if (id == -2) {
+		if (Popup(c, popup).flags() & cancel_flag) {
+			rc::wr32(c.mem, popup + result, 0xffffffff);
+		} else {
+			if (rc::rd32(c.mem, popup + choices_kind) != kind_none) return c.eax;
+			rc::wr32(c.mem, popup + result, 0);
+		}
+		rc::wr32(c.mem, popup + answer, 0);
+	} else if (id == -1) {
+		rc::wr32(c.mem, popup + answer, 0);
+	} else {
+		rc::wr32(c.mem, popup + answer, static_cast<uint32_t>(id));
+	}
+	finish(c, popup, false);
+	if (Popup(c, popup).flags() & closes_flag) return civ3::call_virtual(c, popup, 8);
+	return c.eax;
+}
+
+// Its vtable's query of the answer: 0 for a popup that closes on one, else
+// 1 with the result the selected choice (where it has choices).
+CIV3_THISCALL(popup_take_answer, 1) {
+	const uint32_t popup = c.ecx;
+	if (Popup(c, popup).flags() & closes_flag) return 0;
+	rc::wr32(c.mem, popup + result, 0);
+	const uint32_t kind = rc::rd32(c.mem, popup + choices_kind);
+	if (kind == kind_none || !rc::rd32(c.mem, choices_part(c, popup, 0x146c) + 0xd0)) return 1;
+	rc::wr32(c.mem, popup + result, chosen(c, popup));
+	return 1;
+}
+
+// The running popup's answer from outside it (a key's): its result, the
+// answer 0, and its end; not for a check box's.
+CIV3_CDECL(popup_answer_running) {
+	const uint32_t popup = rc::rd32(c.mem, civ3::globals::popup_running);
+	if (!popup) return c.eax;
+	const uint32_t kind = rc::rd32(c.mem, popup + choices_kind);
+	const uint32_t flags = Popup(c, popup).flags();
+	if (kind == kind_check_box) return c.eax;
+	if (kind != kind_none && rc::rd32(c.mem, choices_part(c, popup, 0x146c) + 0xd0))
+		rc::wr32(c.mem, popup + result, chosen(c, popup));
+	rc::wr32(c.mem, popup + answer, 0);
+	finish(c, popup, true);
+	if (flags & closes_flag) return civ3::call_virtual(c, popup, 8);
+	return c.eax;
 }

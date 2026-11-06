@@ -21,7 +21,7 @@ KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions
          "control-scroll-bar": 8, "control-scroll-parent": 2, "control-scroll-key": 6, "control-scroll-step": 3,
          "control-scroll-point": 6, "control-scroll-length": 4, "control-scroll-thickness": 2, "control-scroll-style": 4,
          "control-scroll-id": 3, "control-scroll-rect": 1,
-         "control-popup": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4,
+         "control-popup": 4, "control-popup-or-null": 3, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4,
          "control-grid": 6, "control-grid-form": 4, "control-grid-part": 4, "control-grid-surface": 2,
          "control-grid-names": 3, "control-grid-picture": 2, "control-grid-vpart": 4, "control-grid-parent": 3, "control-list-box-shell": 2,
          "control-list-box-form": 4, "control-list-box-complete": 1, "control-grid-index": 5, "control-grid-id": 3}
@@ -38,7 +38,7 @@ GUESTS["engine-control"] = GUESTS["engine-control-input"] = GUESTS["engine-contr
 GUESTS["engine-control-ui-hook"] = (("cdecl0", None),)
 GUESTS["control-scroll-bar"] = _CONTROL_GUESTS + (("thiscall4", None), ("control_surface_width", None),
                                                   ("control_surface_height", None), ("control_surface_area", None))
-GUESTS["control-popup"] = (("thiscall0", None), ("thiscall1", None))
+GUESTS["control-popup"] = GUESTS["control-popup-or-null"] = engine_list_controls.GUESTS["control-list-part"]
 _GRID_GUESTS = engine_list_controls.GUESTS["control-list-part"] + drawing.GUESTS["drawing-surface"] + \
     drawing.GUESTS["drawing-sprite"] + engine_windows.GUESTS["window-tree"] + (("thiscall1", None),
                                                                               ("control_grid_draw_hook", None))
@@ -235,8 +235,17 @@ def _popup(rng, lay, st, edge, places, guests, ctx) -> int:
     from .ui import vtable_of
     obj = lay.place(0x2134, 0)
     data = bytearray(0x2134)
-    struct.pack_into("<I", data, 0, vtable_of(lay, st, {0xd4: "thiscall1"}, guests))
-    struct.pack_into("<I", data, 0x590, rng.choice((0, 0, lay.place(4, 0))))
+    struct.pack_into("<I", data, 0, vtable_of(lay, st, {0x8: "thiscall0", 0xd4: "thiscall1", 0x114: "thiscall0",
+                                                         0x174: "thiscall0"}, guests))
+    owner = 0
+    if rng.random() < 0.3:
+        owner = lay.place(4, 0)
+        st.write(owner, struct.pack("<I", vtable_of(lay, st, {0x114: "thiscall0"}, guests)))
+    struct.pack_into("<I", data, 0x590, owner)
+    # Its choices' kind (none, a check box, a list box or others) and the
+    # word the choices' readiness reads for the others.
+    struct.pack_into("<i", data, 0x166c, rng.choice((-1, 1, 2, 4, 8)))
+    struct.pack_into("<I", data, 0x1468 + 0x128, rng.randrange(2))
     struct.pack_into("<I", data, 0x146c, places["popup_choices_vbtable"])
     struct.pack_into("<I", data, 0x14ec, places["popup_check_vbtable"])
     struct.pack_into("<I", data, 0x1674, vtable_of(lay, st, {0x124: "thiscall0"}, guests))
@@ -250,7 +259,16 @@ def _popup(rng, lay, st, edge, places, guests, ctx) -> int:
         return _place(lay, st, words + b"\0") if rng.random() < 0.6 else 0
     struct.pack_into("<I", data, 0x5c8, text(b"Title"))
     struct.pack_into("<4I", data, 0x2120, text(b"OK"), text(b"Cancel"), text(b"No"), text(b"Yes"))
-    st.write(obj, data)
+    # The choices' list part (+0x1bec), with its rows.
+    from .ui import LIST_BOX_BASE, list_box_bytes
+    box = list_box_bytes(rng, lay, st, None if edge is None else edge % 4, places, guests)
+    whole = Sparse(0x2134)
+    whole[0:0x1bec] = data[0:0x1bec]
+    whole[0x1ce8:0x2134] = data[0x1ce8:0x2134]
+    for k in range(0xfc):
+        if box.set[LIST_BOX_BASE + k]:
+            whole[0x1bec + k] = box.data[LIST_BOX_BASE + k]
+    st.write(obj, whole)
     # Its region table, of its text's links and dropdowns.
     regions = engine_controls.value(rng, lay, st, "engine-regions", edge, places, guests, ctx)
     st.write(obj + 0x1f1c, st.read_written(regions, 0x60))
@@ -487,6 +505,11 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         _, n, ids = ctx["control-grid"]
         choices = ids + [max(ids, default=0) + 1]
         return (choices[edge % len(choices)] if edge is not None else rng.choice(choices)) & 0xffffffff
+    if base == "control-popup-or-null":
+        data = Sparse(4)
+        none = edge == 0 or edge is None and rng.random() < 0.1
+        data[0:4] = struct.pack("<I", 0 if none else _popup(rng, lay, st, edge, places, guests, ctx))
+        return data
     if base == "control-popup":
         return _popup(rng, lay, st, edge, places, guests, ctx)
     if base == "control-heap-text":
