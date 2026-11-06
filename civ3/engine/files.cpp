@@ -297,6 +297,20 @@ CIV3_CDECL(search_path_find) {
 	return rd8(c, civ3::globals::search_path_last) && found_in(civ3::globals::search_path_last) ? search_buffer : 0;
 }
 
+// set_folder(folder): the search folder set to `folder`, after the base
+// folder where `folder` has no drive and does not start at the root, or
+// cleared where there is none. The string functions are inlined; the result
+// is what eax held, which no caller reads.
+CIV3_CDECL(search_path_set_folder) {
+	const uint32_t folder = A(0);
+	wr8(c, civ3::globals::search_path_folder, 0);
+	if (!folder) return c.eax;
+	if (!std::strchr(civ3::ptr(c, folder), ':') && rd8(c, folder) != '\\')
+		inline_strcat(c, civ3::globals::search_path_folder, civ3::globals::search_path_base);
+	inline_strcat(c, civ3::globals::search_path_folder, folder);
+	return c.eax;
+}
+
 // fopen(name, mode) of where the search path finds the file, or of the name
 // itself: the name in its argument's slot replaced, and a jump to fopen,
 // which takes its arguments from there.

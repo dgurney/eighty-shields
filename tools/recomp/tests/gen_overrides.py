@@ -4056,8 +4056,15 @@ for _name, _n, _kind, _record in (("civilopedia_section_construct", 4, "dword pt
 # Whom the player meets: one of the first players, or none (-1).
 GAME_STUBS["diplomacy_form_choose_player"] = Guest(1, RESULT + ("and eax, 3", "dec eax", "ret 4"), this=True,
                                                    game=True)
-# The text's wrapping, whose callers loop while it gives the rest: none.
-GAME_STUBS["surface_wrap_text"] = Guest(3, ("xor eax, eax", "ret 12"), this=True, game=True)
+# The text's wrapping, whose callers loop while it gives the rest: where the
+# width left is under 64 pixels, the rest after the text's first space (none
+# where that is empty or there is no space), else none. The rest is always
+# shorter, so the callers' loops end.
+GAME_STUBS["surface_wrap_text"] = Guest(3, ("mov eax, dword ptr [esp+4]", "mov ecx, dword ptr [esp+8]",
+                                            "cmp dword ptr [ecx], 64", "jge 9f", "1:", "mov cl, byte ptr [eax]",
+                                            "test cl, cl", "jz 9f", "inc eax", "cmp cl, 0x20", "jne 1b",
+                                            "cmp byte ptr [eax], 0", "jne 8f", "9:", "xor eax, eax", "8:",
+                                            "ret 12"), this=True, game=True)
 GAME_STUBS["surface_wrap_line"] = Guest(2, ("xor eax, eax", "ret 8"), this=True, game=True)
 GAME_STUBS["animator_draw_effects"] = Guest(3, RESULT + ("ret 12",), this=True, game=True, bytes=(1, 2))
 GAME_STUBS["animator_draw_messages"] = Guest(4, RESULT + ("ret 16",), this=True, game=True, bytes=(1, 2))
@@ -5953,8 +5960,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 # The path's copy is allocated unchecked.
                 ctx["allocations-hold"] = True
                 vals[j] = ini_file.value(rng, lay, st, picks[j])
-            if k.base == "file-dialog":
-                vals[j] = file_dialog.value(rng, lay, st, picks[j])
+            if k.base in file_dialog.KINDS:
+                vals[j] = file_dialog.value(rng, lay, st, picks[j], k.base)
         limit = next((vals[j] for j, (_, k) in enumerate(args) if k.base == "limit"), None)
         for j, (_, k) in enumerate(args):
             if k.base == "random-state" and limit is not None and not edge and rng.random() < 0.3:

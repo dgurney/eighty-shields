@@ -11,15 +11,15 @@ CIV3_HAND_WRITTEN(surface_baseline_height);
 CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
 CIV3_HAND_WRITTEN(surface_draw_text_centered);
-CIV3_RECOMPILED(surface_draw_text_in);
-CIV3_RECOMPILED(surface_draw_text_in_rect);
+CIV3_HAND_WRITTEN(surface_draw_text_in);
+CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_at);
 CIV3_HAND_WRITTEN(surface_draw_text_right_in_width);
 CIV3_HAND_WRITTEN(surface_draw_text_right);
 CIV3_HAND_WRITTEN(surface_draw_text_right_in_rect);
-CIV3_RECOMPILED(surface_draw_wrapped_text);
-CIV3_RECOMPILED(surface_draw_text_fit);
-CIV3_RECOMPILED(surface_draw_text_fit_in_rect);
+CIV3_HAND_WRITTEN(surface_draw_wrapped_text);
+CIV3_HAND_WRITTEN(surface_draw_text_fit);
+CIV3_HAND_WRITTEN(surface_draw_text_fit_in_rect);
 
 namespace {
 using civ3::DrawingFont;

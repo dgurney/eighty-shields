@@ -407,6 +407,11 @@ constructor (0x0062ae90) and its open for writing (0x0062afa0).
 The paths are appended with `strcat`, so a folder and a name of more than
 0xff bytes run past the buffer, into the base folder.
 
+`search_path_set_folder(folder)` (0x0062e660) clears the search folder and,
+for a folder, appends the base folder where the folder has no `:` and does
+not start with `\`, then the folder, without a bound. Its only caller, the
+Load screen, passes the scenario's folder (0x00a94b20).
+
 ### The mapped file
 
 | Offset | Type | Field |

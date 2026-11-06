@@ -97,3 +97,28 @@ unreachable and the two readers as its code. The static cursor sprite at
 0x00ccd5b4 is still constructed by the C runtime's initializer
 (0x00634260), destroyed at exit and released at shutdown, all of which
 the rewrite keeps.
+
+## The debug window
+
+Typing `mdebug` (0x0072ffc0, matched against the last six keys by
+0x00608920) in the input bridge 0x00608970 opens the static form at
+0x00cccbd8, or closes it where it is open. Its vtable is 0x00672780, its
+surface's 0x0067276c; it has a font at +0x574, a dword at +0x594 that its
+reset (0x006337c0) clears and a timer at +0x598. Its static constructor
+(0x00633700) constructs it (0x00633740) and registers an exit callback
+(0x00633730) that destroys it (0x00633e10) without a guard, as nothing
+else destroys it. These are hand-written (`civ3/engine/debug_window.cpp`);
+the window is reachable, its paint (0x006337d0) too.
+
+## Never-made DirectDraw objects
+
+The engine's end (0x006204b0) calls 0x0062f2f0, which releases a DirectDraw
+object (0x00ccca08: RestoreDisplayMode, slot 0x4c, then Release) and clears
+it and a surface (0x00ccca0c), after 0x0062f330, which detaches a clipper
+(0x00ccca10, the surface's slot 0x80) and clears it. No instruction writes
+those cells but those clears, and no code takes their addresses, so the
+calls never happen; the hand-written ones keep them
+(`civ3/engine/engine_statics.cpp`). A static constructor (0x0062f2b0)
+clears 0x00ccc9f8, which nothing else reads or writes, and the file window's
+title (0x0062adc0, the first line of jackal.txt's `#FILEWIN`, in a block of
+its own at 0x00cc3ef8, which 0x0062ae70 frees) is read by nothing.

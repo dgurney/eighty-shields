@@ -46,6 +46,48 @@ _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city
 
 
 EXCEPTIONS: dict[str, Unreachable] = {
+    "file_window_title_load": Unreachable(
+        (0x0062AE01,),
+        ("its first call frees the title and clears 0x00cc3ef8, and nothing between that call and its inlined "
+         "second free writes the cell (text_open and text_read_line touch only the reader): the second free "
+         "always finds it null (docs/re/engine-legacy.md, Never-made DirectDraw objects)")),
+    "file_browser_folder_icon_destroy": Unreachable(
+        (0x00628B58,),
+        ("the folder icon has one static constructor and one exit callback, which nothing else calls; its bit "
+         "1 of 0x00cc3e28 is clear until that single call (docs/re/interface.md, The file browser)")),
+    "file_browser_file_icon_destroy": Unreachable(
+        (0x00628BB8,),
+        ("the file icon has one static constructor and one exit callback, which nothing else calls; its bit "
+         "2 of 0x00cc3e28 is clear until that single call (docs/re/interface.md, The file browser)")),
+    "file_browser_up_icon_destroy": Unreachable(
+        (0x00628C18,),
+        ("the up icon has one static constructor and one exit callback, which nothing else calls; its bit "
+         "4 of 0x00cc3e28 is clear until that single call (docs/re/interface.md, The file browser)")),
+    "sprite_temporary_destroy": Unreachable(
+        (0x005F7E4E,),
+        ("the scratch surface has one static constructor and one exit callback, which nothing else calls; bit 0 "
+         "of 0x00caa840, which nothing else writes, is clear until that single call "
+         "(docs/re/engine-drawing.md, Engine statics)")),
+    "direct_draw_shutdown": Unreachable(
+        (0x0062F2FE,),
+        ("no instruction writes 0x00ccca08 but this one's clear, and no code takes its address: the DirectDraw "
+         "object is never made (docs/re/engine-legacy.md, Never-made DirectDraw objects)")),
+    "direct_draw_release_clipper": Unreachable(
+        (0x0062F339, 0x0062F343),
+        ("no instruction writes 0x00ccca0c or 0x00ccca10 but the engine end's clears, and no code takes their "
+         "addresses: the surface and clipper are never made (docs/re/engine-legacy.md, Never-made DirectDraw "
+         "objects)")),
+    "file_dialog_set_extension": Unreachable(
+        (0x0062E58E, 0x0062E5A8),
+        ("its two callers, the Save and Load screens (0x005925d6, 0x00592f6e), pass save_extension, a pointer to "
+         "\"SAV\" that no instruction stores to or takes the address of: the extension is never null nor longer "
+         "than 3 (docs/re/exe-os.md, 3.6)")),
+    "file_browser_add_extension": Unreachable(
+        (0x0062962F, 0x00629641, 0x00629667),
+        ("its two callers, the Save and Load screens (0x005926af, 0x00593010), each add one extension, \".\" and "
+         "save_extension's \"SAV\" in a buffer of their own, to the browser they have just constructed (no "
+         "extensions): it never has four, nor is the extension null or longer than four bytes "
+         "(docs/re/interface.md, The file browser)")),
     "timer_start_periodic": Unreachable(
         (0x00620671,),
         ("both configuring wrappers start immediately after setting a callback; "

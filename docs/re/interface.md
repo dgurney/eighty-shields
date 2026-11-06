@@ -262,6 +262,26 @@ in (0x670), its OK and Cancel buttons (0x694 and 0xd68), its text field
 (0x143c), its list box (0x2de0) and an invisible LISTBOX window that
 nothing uses (0x34b8).
 
+The Save and Load screens construct the browser (0x00628c20: its controls,
+`start_folder` ".", nothing else set) and set its file (`file_browser_set_file`,
+0x006296c0) and one extension (`file_browser_add_extension`, 0x00629620, ".SAV")
+before they open it. The file's setter takes a path: its name after the last `\`
+(not the first byte) becomes `file`, and what is before it the start folder
+(`file_browser_set_start_folder`, 0x006297f0), a drive's with its `\` again, or
+none. Each refuses a string longer than 0x104 bytes with 3; the file's copy is a
+local of 0x104 bytes, so a path of exactly 0x104 puts its NUL on the original's
+return address, which no state does. A file is hidden from the list where the
+browser has extensions and its name's last `.` starts none of them
+(`file_browser_hides`, 0x00629860). Its icons, a folder's, a file's and the folder
+above's (0x00cc3ea0, 0x00cc3e74, 0x00cc3ecc), are static sprites, each with a bit
+of 0x00cc3e28 that its exit callback sets; the list box's row callback
+(0x0062ac90, and the file window's, 0x004a00f0, which jumps into it while the
+window is open) draws the row's icon a quarter of the folder icon's width into the
+row and centred in its height by its own. Both stay recompiled: they share code,
+and the tester cannot copy the span between them. OK (0x0062ac80)
+accepts, and Cancel (0x0062abc0) sets the state to cancelled and ends the window's
+modal loop.
+
 The original moves between folders by changing the process's current
 directory: it takes a copy of it as it opens (`opened_in`), lists the
 current one (`FindFirstFileA(".\*")`), looks the names it is given up

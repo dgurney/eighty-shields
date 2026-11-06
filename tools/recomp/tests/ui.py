@@ -275,6 +275,10 @@ from . import engine_window_parts
 KINDS |= engine_window_parts.KINDS
 ORDER += engine_window_parts.ORDER
 GUESTS |= engine_window_parts.GUESTS
+from . import engine_legacy
+KINDS |= engine_legacy.KINDS
+ORDER += engine_legacy.ORDER
+GUESTS |= engine_legacy.GUESTS
 from . import drawing
 KINDS |= drawing.KINDS
 ORDER += drawing.ORDER
@@ -1258,6 +1262,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_windows.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_window_parts.KINDS:
         return engine_window_parts.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_legacy.KINDS:
+        return engine_legacy.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in drawing.KINDS:
         return drawing.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_movies.KINDS:

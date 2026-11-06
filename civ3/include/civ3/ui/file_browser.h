@@ -129,6 +129,32 @@ void file_browser_accept(rc::Cpu& c, FileBrowser self);
 // folder above.
 void file_browser_clicked(rc::Cpu& c, FileBrowser self, int32_t id);
 
+// Its extensions' setter (0x00629620): `extension`, with its dot,
+// added: 0, or 1 where it has four, 0x10 where there is none and 3 where it
+// is longer than four bytes.
+int32_t file_browser_add_extension(rc::Cpu& c, FileBrowser self, gaddr<const char> extension);
+
+// The folder it opens in set (0x006297f0), or cleared where there is none:
+// 0, or 3 where it is longer than 0x104 bytes.
+int32_t file_browser_set_start_folder(rc::Cpu& c, FileBrowser self, gaddr<const char> folder);
+
+// The file it opens on set from a path (0x006296c0), or cleared: its name
+// after its last '\', and the folder before it as its start folder (none
+// for a path without a folder), with the '\' of a drive's folder. 0, or 3
+// where it is longer than 0x104 bytes.
+int32_t file_browser_set_file(rc::Cpu& c, FileBrowser self, gaddr<const char> path);
+
+// Whether a file of `name` is left out of its list (0x00629860): where it
+// has extensions, one whose name has none of them, without case, after its
+// last '.'.
+bool file_browser_hides(rc::Cpu& c, FileBrowser self, gaddr<const char> name);
+
+// Cancel (0x0062abc0): it closes cancelled.
+uint32_t file_browser_cancel(rc::Cpu& c, FileBrowser self);
+
+// OK (0x0062ac80), whose argument nothing reads.
+void file_browser_ok(rc::Cpu& c, FileBrowser self, uint32_t);
+
 } // namespace ui
 } // namespace civ3
 
@@ -137,3 +163,9 @@ CIV3_NATIVE(thiscall, civ3::ui::file_browser_load, file_browser_load);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_list, file_browser_list);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_accept, file_browser_accept);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_clicked, file_browser_clicked);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_add_extension, file_browser_add_extension);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_set_start_folder, file_browser_set_start_folder);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_set_file, file_browser_set_file);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_hides, file_browser_hides);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_cancel, file_browser_cancel);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_ok, file_browser_ok);

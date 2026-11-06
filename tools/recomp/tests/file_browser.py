@@ -40,6 +40,18 @@ Kinds (README.md, "overrides"):
   state.
 - browser-folder: what the list moves to: one of MOVES (among them
   folders of FOLDER_MAX bytes and one more).
+- file-browser-new: the browser as its constructor leaves it (no file,
+  extensions, window or LISTBOX, "." to start in), as the Save and Load
+  screens make it before they set its file and extension.
+- browser-path: what the screens set its file from (temp_str, 0x005925c4,
+  or a name of their own, 0x00592ffc): a name alone, with a folder, a drive
+  or the root, up to 0x103 bytes, and one too long. None of 0x104: the
+  original's copy's NUL would land on its return address.
+- browser-start-folder: what set_file passes the start folder's setter: the
+  path's folder (a drive's with its '\\'), or none where it has none.
+- browser-extension: the screens' only extension, "." and the save files'
+  (save_extension, which no code writes).
+- browser-entry: the name of a folder's entry, as the list tests it.
 """
 
 from __future__ import annotations
@@ -84,7 +96,14 @@ EXTENSIONS_SEEN = [b".SAV", b".sav", b".txt", b".BIQ"]
 WINDOW_SLOTS = {0x8: "thiscall0", 0x100: "thiscall2", 0x104: "thiscall1", 0x110: "window_run", 0x114: "thiscall0",
                 0x130: "thiscall1"}
 
-KINDS = {"file-browser": 4, "file-browser-open": 4, "browser-folder": len(MOVES)}
+PATHS = [b"", b"Mine.SAV", b"Saves\\Mine.SAV", b"C:\\Civ3\\Conquests\\Saves\\Auto\\Conquests Autosave 4000 BC.SAV",
+         b"C:\\x.SAV", b"\\Saves\\a.SAV", b"C:\\" + b"p" * 0xFA + b"\\q.SAV", b"r" * 0x103, b"C:\\" + b"s" * 0x102]
+START_FOLDERS_GIVEN = [None, b"C:\\", b"Saves", b"C:\\Civ3\\Conquests\\Saves\\Auto\\", b"", b"C:\\" + b"t" * 0x100 + b"\\"]
+ENTRIES = [b"bench.SAV", b"a.sav", b"x.txt", b"noext", b".SAV", b"a.b.SAV", b"Other.SaV", b"x.SAVE"]
+
+KINDS = {"file-browser": 4, "file-browser-open": 4, "browser-folder": len(MOVES), "file-browser-new": 2,
+         "browser-path": len(PATHS), "browser-start-folder": len(START_FOLDERS_GIVEN), "browser-extension": 1,
+         "browser-entry": len(ENTRIES)}
 ORDER = list(KINDS)
 WORLD = {"file-browser", "file-browser-open"}
 GUESTS = {"file-browser": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
@@ -199,9 +218,48 @@ def browser(rng: random.Random, lay, st, w: files.World | None, edge: int | None
     return a
 
 
+def string(rng: random.Random, lay, st, s: bytes | None) -> int:
+    if s is None:
+        return 0
+    a = lay.place(len(s) + 1, rng.randrange(4))
+    st.write(a, s + b"\0")
+    return a
+
+
+def new_browser(rng: random.Random, lay, st, edge: int | None) -> int:
+    """The browser as its constructor (0x00628c20) leaves it; its flags and
+    state, which it does not set, random."""
+    b = Sparse(SIZE)
+    for at in (PATH, NAME, FILE):
+        b[at] = 0
+    b[EXTENSION_COUNT:EXTENSION_COUNT + 4] = d(0)
+    text(b, START_FOLDER, b".")
+    b[WINDOW:WINDOW + 4] = d(0)
+    b[0x34B8:0x34BC] = d(0)
+    if (edge if edge is not None else rng.randrange(2)):
+        # Set up once before, closed (0x00628cf0) since: its start folder
+        # the one it closed in.
+        text(b, START_FOLDER, rng.choice(START_FOLDERS))
+    a = lay.place(SIZE, 0)
+    st.write(a, b)
+    return a
+
+
 def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: int | None, places: dict[str, int],
-          guests: dict[str, int]) -> int:
+          guests: dict[str, int]):
     """A value of one of KINDS."""
+    def pick(choices):
+        return choices[edge] if edge is not None else rng.choice(choices)
+    if base == "file-browser-new":
+        return new_browser(rng, lay, st, edge)
+    if base == "browser-path":
+        return string(rng, lay, st, pick(PATHS))
+    if base == "browser-start-folder":
+        return string(rng, lay, st, pick(START_FOLDERS_GIVEN))
+    if base == "browser-extension":
+        return string(rng, lay, st, b".SAV")
+    if base == "browser-entry":
+        return string(rng, lay, st, pick(ENTRIES))
     if base in ("file-browser", "file-browser-open"):
         return browser(rng, lay, st, w, edge, places, guests, base == "file-browser-open")
     if base == "browser-folder":

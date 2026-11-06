@@ -597,6 +597,20 @@ to start at, and the dialogs' choice becomes `Latest Save`; the game never opens
 path itself, and a file that cannot be opened makes `load_game` return 1 and the
 dialog show its error.
 
+The object's constructor (0x0062e1e0, vtable 0x0067268c) clears the strings and points
++0x414, the filter's end, at the filter; its setters, hand-written with it, are the
+title's (0x0062e5f0) and the extension's (0x0062e580), which clear the field for a null
+string and refuse one longer than 0x104 and 3 bytes with 3, and the filter's
+(0x0062e470, its arguments the patterns and then the description), which appends the
+description and the patterns after the last pair, each
+with its NUL and an empty string after it, and refuses a null with 3 and a pair that
+`0x104 - strlen(description) - strlen(patterns)` has no room for after the filter's
+bytes so far with 4. That bound lets the pair's last NUL reach +0x417, over the end
+pointer, which the setter reads again after each copy, as the original does. Each
+screen adds one pair, to a new object: `save_extension` (0x0072d844, "SAV", which no
+code writes) is the only extension. The load screen also sets the search folder
+(`search_path_set_folder`, 0x0062e660, `docs/re/engine.md`).
+
 Both are hand-written on the host's dialogs (`civ3/engine/file_dialog.cpp`,
 `platform/dialog.h`, #170, `native`): SDL3's, which ask before replacing a file and
 choose only files that are there, as the flags ask, and give a name without an

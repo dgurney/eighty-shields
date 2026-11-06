@@ -1,0 +1,107 @@
+"""Kinds for the engine's leftovers that its other modules do not cover: the
+debug window (civ3/engine/debug_window.cpp, docs/re/engine-legacy.md).
+
+- debug-window: the static debug window (0x00cccbd8) as the process's exit
+  finds it: its form as engine-form's (engine_windows.py), its font made or
+  not (a jgl font of `jgl`'s), the dword its reset clears, and its timer
+  stopped, as closing the window leaves it.
+- debug-window-surface: the same, by its surface's place (+0x274), which
+  the surface's deleting destructor is called with.
+- debug-window-in-place (a global): the same, at the static's own address.
+- file-window-title (a global): the file window's title, a heap block or
+  none, and jackal.txt's #FILEWIN section that the global text reader's
+  stub reads (gen_overrides.TEXT_LINES): a title, an empty line, a long
+  one, or no line.
+- paragraph-list: a name list of paragraphs as the popups' script leaves
+  them: none to six nodes, each item's name a text of the markup's and its
+  unknown_8 a kind of 0 to 3, the cursor on any.
+- paragraph-surface: a text-flow surface (engine_surface_text.py's) whose
+  paragraph hook is none or a callback of (id, kind).
+"""
+
+
+from __future__ import annotations
+
+import random
+import struct
+
+PARAGRAPHS = (b"", b"ordinary words and spaces", b"{bold} [italic]", b"$LINK<label=target>",
+              b"a longer paragraph of several words that wraps across more than one line", b"x")
+TITLES = [b"Select a File", b"", b"T" * 0x1FE]
+KINDS = {"debug-window": 4, "debug-window-surface": 4, "debug-window-in-place": 4, "file-window-title": 4,
+         "paragraph-list": 6, "paragraph-surface": 4}
+ORDER = list(KINDS)
+GUESTS = {k: (("thiscall0", None), ("thiscall1", None), ("window_detach_bar", None)) for k in KINDS if k.startswith("debug")}
+from . import engine_surface_text as _surface_text  # noqa: E402
+GUESTS["paragraph-surface"] = _surface_text.GUESTS["drawing-flow-surface"] + (("cdecl2", None),)
+
+SIZE, FONT, PENDING, TIMER = 0x5C8, 0x574, 0x594, 0x598
+
+
+def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int], guests: dict[str, int],
+          ctx: dict):
+    from .ui import vtable_of
+    if base == "paragraph-list":
+        from . import scenario_list
+        n = [0, 1, 2, 3, 5, 6][edge] if edge is not None else rng.randrange(7)
+        b = scenario_list.constructed(rng, places)
+        if n:
+            at = [lay.place(scenario_list.NODE_SIZE, 0) for _ in range(n)]
+            for k in range(n):
+                item = lay.place(scenario_list.ITEM_SIZE, 0)
+                text = scenario_list.string(rng, lay, st, rng.choice(PARAGRAPHS))
+                st.write(item, struct.pack("<6I", places["name_item_vbtable"], text, rng.randrange(4),
+                                           rng.getrandbits(32), places["name_item_vtable"], 0))
+                st.write(at[k], struct.pack("<7I", places["name_node_vbtable"], rng.randrange(100), item,
+                                            at[(k + 1) % n], at[k - 1], places["name_node_vtable"], 0))
+            k = rng.randrange(n)
+            struct.pack_into("<IIii", b, scenario_list.L_FIRST, at[0], at[k], n, k)
+        else:
+            struct.pack_into("<I", b, scenario_list.L_CURSOR, 0)
+        a = lay.place(len(b), 0)
+        st.write(a, bytes(b))
+        return a
+    if base == "paragraph-surface":
+        from . import engine_surface_text
+        a = engine_surface_text.value(rng, lay, st, "drawing-flow-surface", edge, places, guests, ctx)
+        st.write(a + 0x10, struct.pack("<I", guests["cdecl2"] if rng.randrange(2) else 0))
+        return a
+    if base == "file-window-title":
+        from .gen_overrides import TEXT_LEFT, TEXT_LINE_AT, TEXT_LINES
+        e = edge if edge is not None else rng.randrange(4)
+        lines = [] if e == 3 else [TITLES[e]]
+        data = b"".join(x + b"\0" for x in lines) or b"\0"
+        at = lay.place(len(data), 0)
+        st.write(at, data)
+        st.write(TEXT_LINES, struct.pack("<I", at))
+        st.write(TEXT_LEFT, struct.pack("<I", len(lines)))
+        line = lay.place(0x200, 0)
+        st.write(line, b"\0")
+        st.write(TEXT_LINE_AT, struct.pack("<I", line))
+        old = 0
+        if rng.randrange(2):
+            old = lay.place(16, 0)
+            st.write(old, b"Old title\0")
+        return old
+    if base in GUESTS:
+        e = edge if edge is not None else rng.randrange(4)
+        data = bytearray(SIZE)
+        # The form, as engine-form's (engine_windows.py): its two vtables and
+        # its background surface or none.
+        struct.pack_into("<I", data, 0, places["form_vtable"])
+        struct.pack_into("<I", data, 0x274, places["form_surface_vtable"])
+        if e & 1:
+            background = lay.place(0x2B8, 0)
+            st.write(background, bytes(0x2B8))
+            st.write(background, struct.pack("<I", vtable_of(lay, st, {0x0C: "thiscall1"}, guests)))
+            struct.pack_into("<I", data, 0x568, background)
+        struct.pack_into("<II6i", data, FONT, places["font_vtable"], rng.getrandbits(32) | 1 if e & 2 else 0,
+                         0, 0, 0, 0, 0, -1)
+        struct.pack_into("<I", data, PENDING, rng.choice((0, 1)))
+        struct.pack_into("<12I", data, TIMER, places["timer_vtable"], 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0)
+        if base == "debug-window-in-place":
+            return [int.from_bytes(data[k:k + 4], "little") for k in range(0, SIZE, 4)]
+        obj = lay.place(SIZE, 0)
+        st.write(obj, bytes(data))
+        return obj + (0x274 if base == "debug-window-surface" else 0)
+    raise RuntimeError(base)

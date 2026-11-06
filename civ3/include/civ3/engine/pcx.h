@@ -64,7 +64,7 @@ struct SurfaceLayout {
 	// Hooks, cdecl, which the surface's own code never sets: one that the
 	// text drawing calls with (text, x, y, length) and whose result, if not
 	// 0, it returns instead of drawing, and one that the paragraph drawing
-	// calls with each paragraph's (text, kind) before it draws it.
+	// calls with each paragraph's (node id, kind) before it draws it.
 	uint32_t draw_text_hook;           // 0x0c
 	uint32_t paragraph_hook;           // 0x10
 	// Wrapped text: the indent of the lines after the first, which the

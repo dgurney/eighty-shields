@@ -17,7 +17,7 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         from .state import Sparse
         if "text_flow" not in ctx:
             used = rng.choice((0, 32))
-            ctx["text_flow"] = (rng.randrange(-16, 17), rng.randrange(-16, 17), 0 if edge == 0 else 64,
+            ctx["text_flow"] = (rng.randrange(-16, 17), rng.randrange(-16, 17), 0 if edge == 0 else rng.choice((12, 40, 64, 300)),
                                 used, b"held\0" if used and edge != 0 else b"\0")
         x, y, width, used, text = ctx["text_flow"]
         if base == "drawing-flow-state":
@@ -28,8 +28,11 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
             result[0:len(text)] = text
         return result
     if base == "drawing-flow-rect":
+        # A rectangle narrow enough for some texts to wrap, or wide.
         a = lay.place(16, 0)
-        st.write(a, struct.pack("<iiii", 0, 0, 64, 64))
+        left, top = rng.randrange(-8, 200), rng.randrange(-8, 200)
+        width = rng.choice((12, 40, 64, 300))
+        st.write(a, struct.pack("<iiii", left, top, left + width, top + rng.choice((16, 64, 200))))
         return a
     if base == "drawing-flow-surface":
         a = value(rng, lay, st, "drawing-markup-surface", edge, places, guests, ctx)

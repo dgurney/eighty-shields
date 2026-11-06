@@ -631,6 +631,10 @@ focus_lost = { address = 0x00cad408 }
 # its popups' texts in jackal.txt.
 file_browser_settings = { address = 0x00cc3e30, size = 0x44 }
 file_browser_running = { address = 0x00cc3efc }
+file_browser_folder_icon = { address = 0x00cc3ea0, size = 0x2c }
+file_browser_file_icon = { address = 0x00cc3e74, size = 0x2c }
+file_browser_up_icon = { address = 0x00cc3ecc, size = 0x2c }
+file_browser_icons_destructed = { address = 0x00cc3e28 }
 str_dot_dot = { address = 0x007309c0, size = 3 }
 str_filewin_illegalchar = { address = 0x007309f8, size = 20 }
 str_filewin_load = { address = 0x007309e8, size = 13 }
@@ -717,6 +721,12 @@ scenario_border_factor = { address = 0x009c7300 }
 # What the text wrapping keeps between its lines [guess], which the
 # diplomacy screen clears before each.
 text_wrap_state = { address = 0x00cab2c0 }
+# The paragraph cursor (x, y, width and used, the last text_wrap_state),
+# the line it builds, and the x after the last wrapped line drawn
+# (civ3/engine/text_flow.cpp).
+text_flow = { address = 0x00cab2b4, size = 0x10 }
+text_flow_buffer = { address = 0x00caae78, size = 0x43c }
+last_text_x = { address = 0x00cab27c }
 # The diplomacy screen's popups: a war that cannot be confirmed, one to
 # confirm, the AI's audience and its refusal.
 str_cant_confirm_war = { address = 0x00729d0c, size = 15 }
@@ -1899,6 +1909,7 @@ text_indexes = { address = 0x00cad758, size = 0x490 }
 search_path_buffer = { address = 0x00ccc6f0, size = 0x100 }
 search_path_folder = { address = 0x00ccc5f0, size = 0x100 }
 search_path_base = { address = 0x00ccc7f0, size = 0x100 }
+file_dialog_vtable = { address = 0x0067268c }
 search_path_last = { address = 0x00ccc4f0, size = 0x100 }
 str_txt = { address = 0x00730110, size = 5 }
 str_rt = { address = 0x00730134, size = 3 }
@@ -1914,6 +1925,16 @@ pcx_magic16 = { address = 0x00738f34, size = 27 }
 pcx_magic8 = { address = 0x00738f18, size = 27 }
 default_palette = { address = 0x00caae68 }
 screen_bits = { address = 0x00ccc9f4 }
+unread_dword = { address = 0x00ccc9f8 }
+direct_draw = { address = 0x00ccca08 }
+direct_draw_surface = { address = 0x00ccca0c }
+direct_draw_clipper = { address = 0x00ccca10 }
+sprite_temporary_destructed = { address = 0x00caa840 }
+file_window_title = { address = 0x00cc3ef8 }
+str_filewin = { address = 0x00730a14, size = 8 }
+debug_window = { address = 0x00cccbd8, size = 0x5c8 }
+debug_window_vtable = { address = 0x00672780 }
+debug_window_surface_vtable = { address = 0x0067276c }
 
 # The engine's surface (civ3/engine/surface.cpp, docs/re/engine.md): its
 # vtable, and its base's, which its constructor writes first, with their
@@ -4803,10 +4824,6 @@ address = 0x005fef70
 args = ["ecx=drawing-text-surface", "string-or-null", "int32", "int32", "int32"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
-
-[surface_draw_text_in]
-address = 0x005ff1a0
-recompiled = true
 
 [terrain_landmark_name]
 address = 0x005e8cf0
@@ -11266,6 +11283,13 @@ address = 0x0062e6f0
 test = "text"
 level = "readable"
 
+[search_path_set_folder]
+address = 0x0062e660
+args = ["search-folder"]
+globals = { search_path_folder = "image", search_path_base = "image" }
+returns = "none"
+level = "readable"
+
 [search_path_fopen]
 address = 0x006340b0
 test = "text"
@@ -11470,10 +11494,6 @@ address = 0x005f98b0
 returns = "none"
 level = "readable"
 
-
-[screen_depth]
-address = 0x0062f2e0
-recompiled = true
 
 [palette_assign]
 address = 0x005fbff0
@@ -12772,7 +12792,9 @@ recompiled = true
 
 [language_set]
 address = 0x00628af0
-recompiled = true
+args = ["int32"]
+globals = { language = "int32" }
+level = "readable"
 
 [labels_load]
 address = 0x005506a0
@@ -12873,6 +12895,42 @@ level = "native"
 [file_dialog_open]
 address = 0x0062e360
 args = ["ecx=file-dialog", "bool", "int32"]
+level = "native"
+
+# Its object's constructor, destructors and setters, which the Save and Load
+# screens call before they show it (civ3/engine/file_dialog.cpp).
+[file_dialog_construct]
+address = 0x0062e1e0
+args = ["ecx=buffer:0x520"]
+globals = { file_dialog_vtable = "image" }
+level = "native"
+
+[file_dialog_destruct]
+address = 0x0062e240
+args = ["ecx=file-dialog"]
+globals = { file_dialog_vtable = "image" }
+returns = "none"
+level = "native"
+
+[file_dialog_delete]
+address = 0x0062e220
+args = ["ecx=file-dialog", "only-of:0,1"]
+globals = { file_dialog_vtable = "image" }
+level = "native"
+
+[file_dialog_add_filter]
+address = 0x0062e470
+args = ["ecx=file-dialog-new", "dialog-patterns", "dialog-description"]
+level = "native"
+
+[file_dialog_set_extension]
+address = 0x0062e580
+args = ["ecx=file-dialog-new", "dialog-extension"]
+level = "native"
+
+[file_dialog_set_title]
+address = 0x0062e5f0
+args = ["ecx=file-dialog-new", "dialog-title"]
 level = "native"
 
 # The AI's negotiations (civ3/game/ai_diplomacy.cpp, docs/re/diplomacy.md,
@@ -14288,6 +14346,116 @@ heap = 0x3000
 returns = "none"
 level = "native"
 
+# Its setting up (civ3/ui/file_browser_setup.cpp).
+[file_browser_add_extension]
+address = 0x00629620
+args = ["ecx=file-browser-new", "browser-extension"]
+level = "native"
+
+[file_browser_set_start_folder]
+address = 0x006297f0
+args = ["ecx=file-browser-new", "browser-start-folder"]
+level = "native"
+
+[file_browser_set_file]
+address = 0x006296c0
+args = ["ecx=file-browser-new", "browser-path"]
+level = "native"
+
+[file_browser_hides]
+address = 0x00629860
+args = ["ecx=file-browser", "browser-entry"]
+returns = "al"
+level = "native"
+
+[file_browser_cancel]
+address = 0x0062abc0
+args = ["ecx=file-browser"]
+level = "native"
+
+[file_browser_ok]
+address = 0x0062ac80
+args = ["ecx=file-browser", "int32"]
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[file_browser_folder_icon_initialize]
+address = 0x00628b00
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[file_browser_folder_icon_construct]
+address = 0x00628b10
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0" }
+level = "readable"
+
+[file_browser_folder_icon_register]
+address = 0x00628b20
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[file_browser_folder_icon_destroy]
+address = 0x00628b30
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", file_browser_icons_destructed = "only-of:6" }
+returns = "none"
+level = "readable"
+
+[file_browser_file_icon_initialize]
+address = 0x00628b60
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[file_browser_file_icon_construct]
+address = 0x00628b70
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0" }
+level = "readable"
+
+[file_browser_file_icon_register]
+address = 0x00628b80
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[file_browser_file_icon_destroy]
+address = 0x00628b90
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", file_browser_icons_destructed = "only-of:4" }
+returns = "none"
+level = "readable"
+
+[file_browser_up_icon_initialize]
+address = 0x00628bc0
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[file_browser_up_icon_construct]
+address = 0x00628bd0
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0" }
+level = "readable"
+
+[file_browser_up_icon_register]
+address = 0x00628be0
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[file_browser_up_icon_destroy]
+address = 0x00628bf0
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", file_browser_icons_destructed = "only-of:0" }
+returns = "none"
+level = "readable"
+
 [file_browser_clicked]
 address = 0x0062abe0
 args = ["ecx=file-browser", "one-of:-1,-2,3"]
@@ -14587,10 +14755,6 @@ args = ["ecx=drawing-markup-surface", "drawing-markup-text"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "int32" }
 
-[surface_draw_text_in_rect]
-address = 0x005ff1f0
-recompiled = true
-
 [surface_draw_frame]
 address = 0x006009f0
 args = ["ecx=drawing-surface", "span:1,8", "span:1,8", "span:1,8", "span:1,8", "only-of:0x80000000,0x80007bff", "only-of:0x80000000,0x80007bff"]
@@ -14843,10 +15007,6 @@ recompiled = true
 address = 0x005cdcb0
 recompiled = true
 
-[surface_draw_text_fit]
-address = 0x005ff840
-recompiled = true
-
 [city_draw_production_income_icons]
 address = 0x004bfab0
 recompiled = true
@@ -14937,6 +15097,91 @@ recompiled = true
 [diplomacy_form_print_message]
 address = 0x005157e0
 recompiled = true
+
+# Wrapped text and the paragraph cursor (civ3/engine/text_flow.cpp).
+[surface_draw_text_in]
+address = 0x005ff1a0
+args = ["ecx=drawing-text-surface", "string-or-null", "int32", "int32", "int32", "int32", "int32"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl" }
+level = "readable"
+
+[surface_draw_text_in_rect]
+address = 0x005ff1f0
+args = ["ecx=drawing-text-surface", "string-or-null", "drawing-flow-rect", "int32"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl" }
+level = "readable"
+
+[surface_draw_wrapped_text]
+address = 0x005ff610
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "drawing-flow-rect", "drawing-text-lines", "drawing-text-line-count"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_draw_wrapped_at]
+address = 0x005ff750
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32", "int32", "int32"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_draw_text_fit]
+address = 0x005ff840
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32", "int32", "int32"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_draw_text_fit_in_rect]
+address = 0x005ff8f0
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "drawing-flow-rect"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_draw_wrapped_right]
+address = 0x005ff9e0
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32", "int32", "int32"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_begin_text_measure]
+address = 0x005ffab0
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_append_text_measure]
+address = 0x005ffae0
+args = ["ecx=drawing-flow-surface", "drawing-markup-text"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_end_text_measure]
+address = 0x005ffbb0
+args = ["ecx=drawing-flow-surface"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_begin_text_flow]
+address = 0x005ffc00
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32", "int32", "span:9,4096"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_append_text_flow]
+address = 0x005ffc50
+args = ["ecx=drawing-flow-surface", "drawing-markup-text"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_end_text_flow]
+address = 0x005ffdf0
+args = ["ecx=drawing-flow-surface"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
+level = "readable"
+
+[surface_draw_paragraphs]
+address = 0x005fd420
+args = ["ecx=paragraph-surface", "paragraph-list", "int32", "int32", "span:9,4096", "only-of:0"]
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_node_vtable = "vtable:thiscall1@0", name_item_vtable = "vtable:thiscall1@0" }
+level = "readable"
 
 [surface_wrap_text]
 address = 0x005fe1f0
@@ -16639,10 +16884,6 @@ recompiled = true
 address = 0x0062e950
 recompiled = true
 
-[screen_pixel_format]
-address = 0x0062f2d0
-recompiled = true
-
 [sprite_defer_file]
 address = 0x005f7ef0
 args = ["ecx=drawing-sprite", "string-or-null", "span:1,8", "span:1,8"]
@@ -18024,14 +18265,6 @@ args = ["ecx=drawing-markup-surface", "drawing-markup-text", "drawing-markup-len
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "int32" }
 
-[surface_draw_wrapped_text]
-address = 0x005ff610
-recompiled = true
-
-[surface_draw_text_fit_in_rect]
-address = 0x005ff8f0
-recompiled = true
-
 [form_delete]
 address = 0x00601f00
 args = ["ecx=engine-form", "only-of:0,1"]
@@ -18109,6 +18342,143 @@ address = 0x00603320
 args = []
 globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
 returns = "none"
+level = "readable"
+
+# The engine's statics and small pieces of its start and end
+# (civ3/engine/engine_statics.cpp, civ3/engine/debug_window.cpp).
+[sprite_temporary_initialize]
+address = 0x005f7e00
+args = []
+globals = { sprite_temporary_surface = "only-of:0", sprite_temporary_destructed = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[sprite_temporary_construct]
+address = 0x005f7e10
+args = []
+globals = { sprite_temporary_surface = "only-of:0", sprite_temporary_destructed = "only-of:0" }
+level = "readable"
+
+[sprite_temporary_register]
+address = 0x005f7e20
+args = []
+globals = { sprite_temporary_surface = "only-of:0", sprite_temporary_destructed = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[sprite_temporary_destroy]
+address = 0x005f7e30
+args = []
+globals = { sprite_temporary_surface = "only-of:0", sprite_temporary_destructed = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[unread_dword_initialize]
+address = 0x0062f2b0
+args = []
+globals = { unread_dword = "int32" }
+returns = "none"
+level = "readable"
+
+[screen_pixel_format]
+address = 0x0062f2d0
+args = []
+level = "readable"
+
+[screen_depth]
+address = 0x0062f2e0
+args = []
+globals = { screen_bits = "one-of:0,8,16,24,32" }
+level = "readable"
+
+# The DirectDraw objects that nothing makes: their cells as the image
+# leaves them, null.
+[direct_draw_shutdown]
+address = 0x0062f2f0
+args = []
+globals = { direct_draw = "only-of:0", direct_draw_surface = "only-of:0", direct_draw_clipper = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[direct_draw_release_clipper]
+address = 0x0062f330
+args = []
+globals = { direct_draw = "only-of:0", direct_draw_surface = "only-of:0", direct_draw_clipper = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[file_window_title_load]
+address = 0x0062adc0
+args = []
+globals = { file_window_title = "file-window-title", str_jackal = "image", str_filewin = "image" }
+level = "readable"
+
+[file_window_title_free]
+address = 0x0062ae70
+args = []
+globals = { file_window_title = "pointer-or-null:16" }
+returns = "none"
+level = "readable"
+
+[arena_delete]
+address = 0x005f7880
+args = ["ecx=control-arena", "only-of:0,1"]
+globals = { arena_vtable = "image" }
+level = "readable"
+
+[debug_window_initialize]
+address = 0x00633700
+args = []
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image", debug_window = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[debug_window_construct_static]
+address = 0x00633710
+args = []
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image", debug_window = "image" }
+level = "readable"
+
+[debug_window_register]
+address = 0x00633720
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[debug_window_destroy]
+address = 0x00633730
+args = []
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image", debug_window = "debug-window-in-place" }
+returns = "none"
+level = "readable"
+
+[debug_window_construct]
+address = 0x00633740
+args = ["ecx=buffer:0x5c8"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image" }
+level = "readable"
+
+[debug_window_reset]
+address = 0x006337c0
+args = ["ecx=debug-window"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[debug_window_destruct]
+address = 0x00633e10
+args = ["ecx=debug-window"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[debug_window_delete]
+address = 0x00633e90
+args = ["ecx=debug-window", "only-of:0,1"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image" }
+level = "readable"
+
+[debug_window_surface_delete]
+address = 0x00633eb0
+args = ["ecx=debug-window-surface", "only-of:0,1"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image" }
 level = "readable"
 
 [engine_init_surface_a]

@@ -117,17 +117,6 @@ uint32_t last_dot(const Cpu& c, uint32_t s) {
 	return 0;
 }
 
-// Whether a file of `name` is left out of the list: where the browser has
-// extensions, one whose name has none of them after its last '.'.
-bool hidden(const Cpu& c, FileBrowser self, const std::string& name) {
-	if (!self.extension_count()) return false;
-	const size_t dot = name.rfind('.');
-	if (dot == std::string::npos) return true;
-	for (int32_t k = 0; k < self.extension_count(); ++k)
-		if (!strcasecmp(name.c_str() + dot, ptr(c, self.extension(k)))) return false;
-	return true;
-}
-
 // A search that enters the folder it looks in: one that finds its entries,
 // or, at a drive's root, none.
 bool entered(const file::Found& f) { return f.error == file::Error::none || f.error == file::Error::not_found; }
@@ -235,7 +224,7 @@ int32_t file_browser_list(Cpu& c, FileBrowser self, gaddr<const char> to) {
 			if (e.directory) {
 				if (e.name == "..") above = true;
 				else if (e.name != ".") name_list_add_named(c, folders, gaddr<const char>(found), 0, 0, 0, depth);
-			} else if (!hidden(c, self, e.name)) {
+			} else if (!file_browser_hides(c, self, gaddr<const char>(found))) {
 				name_list_add_named(c, files, gaddr<const char>(found), 1, 0, 0, depth);
 			}
 		} while (file::find_next(c, f.search, e) == file::Error::none);

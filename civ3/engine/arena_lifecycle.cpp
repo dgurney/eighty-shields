@@ -54,3 +54,12 @@ CIV3_ADAPTER(arena_construct, civ3::engine::arena_construct);
 CIV3_ADAPTER(arena_reset, civ3::engine::arena_reset);
 CIV3_ADAPTER(arena_destruct, civ3::engine::arena_destruct);
 CIV3_ADAPTER(arena_resize, civ3::engine::arena_resize);
+
+// The deleting destructor: destroyed, and freed for flag 1.
+CIV3_THISCALL(arena_delete, 1) {
+	const civ3::Arena self(c, c.ecx);
+	const uint32_t flags = A(0);
+	civ3::direct<civ3::engine::arena_destruct>(c, self);
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self.addr));
+	return self.addr;
+}

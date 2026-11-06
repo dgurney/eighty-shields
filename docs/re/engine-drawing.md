@@ -218,3 +218,47 @@ introduce a deferred path into a live sprite. The scaled draw method tests
 both live jgl pointers before considering the deferred path, so its file-load
 arm 0x005f8169..0x005f81b1 cannot be entered by these lifetimes. Unscaled draw
 checks the path first and keeps its working deferred-file path.
+
+## Engine statics
+
+The deferred sprites' scratch surface (0x00caa848) is a static object: its
+static constructor (0x005f7e00) constructs it and registers an exit callback
+(0x005f7e30) that destroys it once, by bit 0 of 0x00caa840. The screen's
+pixel format (0x0062f2d0) is the address of `screen_bits` (0x00ccc9f4),
+which `sprite_create_screen` passes to jgl; no instruction writes it, so
+`screen_depth` (0x0062f2e0), its bits or 8 where it has none, is 8 unless
+jgl writes it through that pointer. The arena's deleting destructor
+(0x005f7880) destroys it and frees it for flag 1. These, and the engine's
+other statics and leftovers (`docs/re/engine-legacy.md`), are in
+`civ3/engine/engine_statics.cpp`.
+
+## Wrapped text and the paragraph cursor
+
+`civ3/engine/text_flow.cpp` hand-writes the wrapped and rectangle drawers
+(0x005ff1a0 to 0x005ff9e0), the paragraph cursor's measure and flow
+(0x005ffab0 to 0x005ffdf0) and the paragraph renderer (0x005fd420).
+
+The wrapped drawers take a line at a time from `surface_wrap_text`, which
+lowers a width-left dword they pass by address: a local of the frame, or
+the first argument's slot reused, as each original has it. Left alignment
+records each line's start and their count where given and stores the last
+draw's result in `last_text_x` (0x00cab27c); left and right alignment
+take the surface's indent once, after the first line (left moves x by it
+too); centred lines take none. `draw_text_in_rect` centres the first
+`count` bytes by the whole text's width.
+
+The cursor (0x00cab2b4: x, y, width, used) measures or draws paragraphs a
+piece at a time; `used`, the wrap's cumulative width, is the same cell as
+`text_wrap_state`. The flow builds a line in 0x00caae78, adding a space
+before each piece after the first. A piece is wrapped only while `used` is
+below the width; otherwise the line so far is drawn as it is. A width at or
+below the indent left after the first line therefore never lets a piece
+through: the original loops for ever, so no game passes one.
+
+The paragraph renderer walks a name list from its first node (its only
+caller, the popup's drawing at 0x0061406b, passes flags 0), each item's
+name a paragraph and its `unknown_8` a kind: 0 goes on the current flow,
+others end it and start another, kind 3 a line lower, kind 2 after its own
+text centred (`surface_draw_text_fit`), the others with their text. It
+stops once the y passes the jgl surface's height, and calls the surface's
+paragraph hook with each node's id and kind.
