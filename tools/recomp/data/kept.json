@@ -669,6 +669,8 @@
   "mapped_file_delete": {"frame": [], "registers": []},
   "mapped_file_destruct": {"frame": [], "registers": []},
   "mapped_file_open": {"frame": [], "registers": []},
+  "menu_bar_choose": {"frame": [], "registers": []},
+  "menu_bar_close": {"frame": [], "registers": []},
   "menu_sound_destroy": {"frame": [], "registers": []},
   "menu_sound_initialize": {"frame": [], "registers": []},
   "military_advisor_show": {"frame": [], "registers": []},

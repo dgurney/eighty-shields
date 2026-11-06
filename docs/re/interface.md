@@ -1629,3 +1629,15 @@ Civilopedia's whole reading of the game's files is checked there, by the
 pages it draws, and its tests here take its early return (the same files
 read before), as its reading of Text\Civilopedia.txt's hundreds of
 concepts fills the tester's heap.
+
+## The menu bar
+
+The context menus' owner, a form with its menus every 0x14 bytes from
++0x5fc, the one open at +0x584 (-1 for none), flags at +0x588 and a callback
+for choices at +0x574 (`civ3/ui/menu_bar.cpp`). `menu_bar_close`
+(0x0062c930) closes the open menu, sets none open there and in 0x00730a48,
+redraws the bar and prepares the screens again. `menu_bar_choose`
+(0x0062c7c0) closes, closes its window unless flag 4 is set, and gives the
+id to the callback; then, where its parent has a sound hook (+0x8c), it plays
+it. Without a callback it returns 0, else the callback's result where it
+plays nothing.

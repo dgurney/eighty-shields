@@ -38,6 +38,10 @@ debug window (civ3/engine/debug_window.cpp, docs/re/engine-legacy.md).
   (0xff, or of the ranged capture's 239 to 255) all over, none, at bordered
   edges of any width around an opaque middle, or scattered; or without a
   jgl surface. (A jgl surface always has its pixels: drawing.py's lock.)
+- menu-bar-window: the menu bar's window: its close and redraw slots
+  callbacks, a callback for its choices or none, a menu of its up to four
+  open or none (-1), its flags, and its parent with a sound hook, without
+  one, or none.
 - paragraph-surface: a text-flow surface (engine_surface_text.py's) whose
   paragraph hook is none or a callback of (id, kind).
 """
@@ -54,13 +58,14 @@ TITLES = [b"Select a File", b"", b"T" * 0x1FE]
 KINDS = {"debug-window": 4, "debug-window-surface": 4, "debug-window-in-place": 4, "file-window-title": 4,
          "paragraph-list": 6, "paragraph-surface": 4, "dropdown-surface": 6, "frame-parts": 6, "frame-rect": 4,
          "mapped-file-closed": 2, "progress-window": 6, "progress-window-surface": 2,
-         "capture-surface": 6}
+         "capture-surface": 6, "menu-bar-window": 6}
 ORDER = list(KINDS)
 GUESTS = {k: (("thiscall0", None), ("thiscall1", None), ("window_detach_bar", None)) for k in KINDS if k.startswith("debug")}
 from . import engine_surface_text as _surface_text  # noqa: E402
 GUESTS["paragraph-surface"] = _surface_text.GUESTS["drawing-flow-surface"] + (("cdecl2", None),)
 GUESTS["frame-parts"] = _surface_text.GUESTS["drawing-flow-surface"]
 GUESTS["capture-surface"] = _surface_text.GUESTS["drawing-flow-surface"]
+GUESTS["menu-bar-window"] = (("thiscall0", None), ("cdecl1", None))
 GUESTS["progress-window"] = GUESTS["progress-window-surface"] = (_surface_text.GUESTS["drawing-flow-surface"]
                                                                    + (("thiscall0", None), ("thiscall1", None)))
 
@@ -120,6 +125,30 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         a = lay.place(0x628, 0)
         st.write(a, bytes(data))
         return a + (0x274 if base == "progress-window-surface" else 0)
+    if base == "menu-bar-window":
+        e = edge if edge is not None else rng.randrange(6)
+        data = bytearray(0x650)
+        struct.pack_into("<I", data, 0, vtable_of(lay, st, {0x08: "thiscall0", 0x124: "thiscall0"}, guests))
+        menus = rng.randrange(1, 3)
+        for k in range(menus):
+            struct.pack_into("<I", data, 0x5FC + 0x14 * k, lay.place(4, 0))
+            st.write(struct.unpack_from("<I", data, 0x5FC + 0x14 * k)[0],
+                     struct.pack("<I", vtable_of(lay, st, {0x08: "thiscall0"}, guests)))
+        struct.pack_into("<i", data, 0x584, -1 if e == 0 else rng.randrange(menus))
+        struct.pack_into("<I", data, 0x588, rng.choice((0, 4, rng.getrandbits(32))))
+        struct.pack_into("<I", data, 0x574, 0 if e == 1 else guests["cdecl1"])
+        parent = 0
+        if e != 2:
+            parent = lay.place(0x274, 0)
+            hook = 0
+            if e != 3:
+                hook = lay.place(4, 0)
+                st.write(hook, struct.pack("<I", vtable_of(lay, st, {0x1C: "thiscall0"}, guests)))
+            st.write(parent + 0x8C, struct.pack("<I", hook))
+        struct.pack_into("<I", data, 0x130, parent)
+        a = lay.place(0x650, 0)
+        st.write(a, bytes(data))
+        return a
     if base == "capture-surface":
         from . import drawing
         e = edge if edge is not None else rng.randrange(6)

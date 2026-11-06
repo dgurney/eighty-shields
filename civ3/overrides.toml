@@ -633,6 +633,7 @@ file_browser_settings = { address = 0x00cc3e30, size = 0x44 }
 file_browser_running = { address = 0x00cc3efc }
 file_browser_vtable = { address = 0x00668d78 }
 str_jackal_pcx = { address = 0x00730400, size = 11 }
+menu_bar_open = { address = 0x00730a48 }
 file_browser_folder_icon = { address = 0x00cc3ea0, size = 0x2c }
 file_browser_file_icon = { address = 0x00cc3e74, size = 0x2c }
 file_browser_up_icon = { address = 0x00cc3ecc, size = 0x2c }
@@ -14053,11 +14054,15 @@ level = "readable"
 
 [menu_bar_choose]
 address = 0x0062c7c0
-recompiled = true
+args = ["ecx=menu-bar-window", "span:0,0x1ff"]
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "window-pump-hover-primary", engine_hovered_window2 = "window-pump-hover-secondary", menu_bar_open = "int32" }
+level = "readable"
 
 [menu_bar_close]
 address = 0x0062c930
-recompiled = true
+args = ["ecx=menu-bar-window"]
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "window-pump-hover-primary", engine_hovered_window2 = "window-pump-hover-secondary", menu_bar_open = "int32" }
+level = "readable"
 
 # The popup's showing (civ3/ui/popup.cpp, docs/re/interface.md, "The
 # popup"). The compiler inlines the getters of the form's and the screen's sizes, the name list's cursor, the
