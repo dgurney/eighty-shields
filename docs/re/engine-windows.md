@@ -360,3 +360,15 @@ parts or taken from each (0x006201a0), and the focus moved on, through
 the virtual base's selected control (slot 0x12c) or as a window's
 (0x006201f0). 0x006201a0 and 0x006201f0 are also reached by another
 class's thunks at 0x006198a7 and 0x00619910.
+
+## The modal loop
+
+A window's slot 0x110 (0x00605400) takes (flags, poll, other): it pushes
+the window and `other` on the modal stack (four at most; a fifth is
+refused with 0), forgets the hovered windows, lets the window that held
+the input go (its slot 0x10) unless it is this one, opens `other` and,
+unless flag 2, the window, prepares the screens and shows the arrow
+cursor (`platform::input::load_cursor` and `set_cursor`). With flag 2 it
+returns 0 at once. Otherwise it pumps frames while the window stays the
+top and its slot 0x118 says it runs; a poll callback that answers 0 ends
+the top window's loop (slot 0x114) and gives 1.

@@ -16544,6 +16544,13 @@ args = ["ecx=window-hit-owner", "window-hit-x", "window-hit-y"]
 globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
+# The modal loop (civ3/engine/window_modal.cpp).
+[window_run_modal]
+address = 0x00605400
+args = ["ecx=window-modal-target", "only-of:0,1,2", "window-modal-poll", "window-modal-other"]
+globals = { ui_defaults = "window-modal-defaults", modal_windows = "window-modal-stack", modal_others = "window-modal-others" }
+level = "readable"
+
 [window_add_child]
 address = 0x00608040
 args = ["ecx=window-array", "window-new-child"]

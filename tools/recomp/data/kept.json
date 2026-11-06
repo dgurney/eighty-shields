@@ -1712,6 +1712,7 @@
   "window_route_move": {"frame": [], "registers": []},
   "window_route_right_down": {"frame": [], "registers": []},
   "window_route_right_up": {"frame": [], "registers": []},
+  "window_run_modal": {"frame": [], "registers": []},
   "window_scroll_h_page": {"frame": [], "registers": []},
   "window_scroll_h_range": {"frame": [], "registers": []},
   "window_scroll_h_to": {"frame": [], "registers": []},

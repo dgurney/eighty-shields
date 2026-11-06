@@ -1227,17 +1227,17 @@ void update_cursor() {
 }
 } // namespace
 
-HLE_API("user32", LoadCursorA, 2) {
-	// System cursors only (hInstance NULL); encode the IDC_ id in the handle.
-	return 0x00CC0000 + (A(1) < 0x10000 ? A(1) : 32512);
-}
+// System cursors only (hInstance NULL); encode the IDC_ id in the handle.
+uint32_t load_cursor(uint32_t, uint32_t name) { return 0x00CC0000 + (name < 0x10000 ? name : 32512); }
+HLE_API("user32", LoadCursorA, 2) { return platform::input::load_cursor(c, A(0), A(1)); }
 
-HLE_API("user32", SetCursor, 1) {
+uint32_t set_cursor(uint32_t cursor) {
 	const uint32_t prev = g_cursor;
-	g_cursor = A(0);
+	g_cursor = cursor;
 	update_cursor();
 	return prev;
 }
+HLE_API("user32", SetCursor, 1) { return platform::input::set_cursor(c, A(0)); }
 
 HLE_API("user32", GetCursor, 0) { return g_cursor; }
 
@@ -1529,6 +1529,8 @@ uint32_t metric(rc::Cpu&, uint32_t index) { return hle::user::metric(index); }
 uint32_t foreground_window(rc::Cpu&) { return hle::user::foreground_window(); }
 bool confine_cursor(rc::Cpu&, uint32_t rectangle) { return hle::user::confine_cursor(rectangle); }
 int32_t show_cursor(rc::Cpu&, bool visible) { return hle::user::show_cursor(visible); }
+uint32_t load_cursor(rc::Cpu&, uint32_t module, uint32_t name) { return hle::user::load_cursor(module, name); }
+uint32_t set_cursor(rc::Cpu&, uint32_t cursor) { return hle::user::set_cursor(cursor); }
 } // namespace platform::input
 
 namespace platform::dialog {

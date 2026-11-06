@@ -31,14 +31,16 @@ KINDS = {"window-cursor-world": 4, "window-cursor-image": 2, "window-frame-reade
          "window-control-registration": 5, "window-registration-parent": 1, "window-caption-owner": 4, "window-resize-form": 4,
          "window-route-x": 1, "window-route-y": 1, "window-route-dispatch": 1, "window-jgl": 1,
          "window-hit-owner": 4, "window-hit-x": 6, "window-hit-y": 6,
-         "window-resize-target": 4, "window-fit-target": 4}
+         "window-resize-target": 4, "window-fit-target": 4,
+         "window-modal-target": 4, "window-modal-poll": 2, "window-modal-other": 2,
+         "window-modal-defaults": 5, "window-modal-stack": 1, "window-modal-others": 1}
 ORDER = list(KINDS)
 def _guests():
     from . import drawing
     names = ("cdecl0", "cdecl1", "cdecl2", "thiscall0", "thiscall1", "thiscall2", "thiscall3", "thiscall4",
              "drawing_height", "drawing_get_clip", "drawing_clip", "window_region_handled", "window_key_one",
              "window_key_two", "window_hook_one", "window_hook_two", "window_is_form", "window_not_form",
-             "window_link_press", "window_host_rect", "jgl_window_init", "jgl_width", "jgl_height",
+             "window_link_press", "window_host_rect", "window_modal_poll", "window_modal_running", "jgl_window_init", "jgl_width", "jgl_height",
              "drawing_new_palette", "drawing_new_sprite", "drawing_destroy_sprite", "drawing_get_scale",
              *drawing.GUEST_NAMES)
     return tuple((n, None) for n in dict.fromkeys(names))
@@ -345,6 +347,51 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         drawing.value(rng, lay, st, "drawing-jgl", None, places, guests, ctx)
         _window_jgl(lay, st, guests, places, ctx)
         return ctx["window-jgl"]
+    if base == "window-modal-target":
+        obj = lay.place(0x274, 0)
+        st.write(obj, bytes(0x274))
+        slots = {4: "thiscall1", 0x10: "thiscall0", 0x114: "thiscall0", 0x118: "window_modal_running"}
+        st.write(obj, struct.pack("<I", vtable_of(lay, st, slots, guests)))
+        st.write(obj + 0xb0, struct.pack("<I", obj))
+        ctx["window-modal-target"] = obj
+        return obj
+    if base == "window-modal-poll":
+        # A popup's poll of its own (0x0051b4e0, 0x00585280), or none.
+        return guests["window_modal_poll"] if ((edge == 1) if edge is not None else rng.randrange(2)) else 0
+    if base == "window-modal-other":
+        if not ((edge == 1) if edge is not None else rng.randrange(3) == 0):
+            return 0
+        other = lay.place(0x274, 0)
+        st.write(other, bytes(0x274))
+        st.write(other, struct.pack("<I", vtable_of(lay, st, {4: "thiscall1"}, guests)))
+        return other
+    if base == "window-modal-defaults":
+        from .state import Sparse
+        # The stack's depth (four at most), the window that holds the input
+        # (none, the target, or another) and the shown one.
+        count = edge if edge is not None else rng.randrange(5)
+        stack = [lay.place(0x274, 0) for _ in range(count)]
+        for w in stack:
+            st.write(w, bytes(0x274))
+        ctx["window-modal-windows"] = stack
+        held = rng.choice((0, ctx.get("window-modal-target", 0), lay.place(0x274, 0)))
+        if held and held != ctx.get("window-modal-target"):
+            st.write(held, struct.pack("<I", vtable_of(lay, st, {0x10: "thiscall0"}, guests)))
+        result = Sparse(0xa4)
+        result[0:0xa4] = bytes(0xa4)
+        result[0x68:0x6c] = struct.pack("<I", held)
+        result[0x70:0x74] = struct.pack("<I", rng.choice((0, ctx.get("window-modal-target", 0))))
+        result[0x8c:0x90] = struct.pack("<I", stack[-1] if stack else 0)
+        result[0x90:0x94] = struct.pack("<I", count)
+        return result
+    if base in ("window-modal-stack", "window-modal-others"):
+        from .state import Sparse
+        stack = ctx.get("window-modal-windows", [])
+        result = Sparse(0x20 if base == "window-modal-stack" else 0x10)
+        values = stack if base == "window-modal-stack" else [0] * len(stack)
+        size = 8 if base == "window-modal-stack" else 4
+        result[0:4 * size] = struct.pack(f"<{size}I", *values[:size], *([0] * (size - min(size, len(values)))))
+        return result
     if base in ("window-resize-target", "window-fit-target"):
         # A managed window (its clip follows): a form or a plain window,
         # drawn by itself or by another window; the fit's has scroll bars
@@ -570,6 +617,10 @@ def callbacks():
             "and eax, 0x3ff", "mov dword ptr [edx], eax", "mov dword ptr [edx+8], eax") + RESULT + (
             "and eax, 0x1ff", "mov dword ptr [edx+4], eax", "mov dword ptr [edx+12], eax", "pop edx", "mov eax, 1", "ret 4"),
             this=True, returns=answers.one_of(0, 1, why="GetWindowRect's BOOL")),
+        "window_modal_poll": Guest(0, RESULT + ("and eax, 1", "ret"),
+                                   returns=answers.one_of(0, 1, why="a popup's poll: whether its loop goes on")),
+        "window_modal_running": Guest(0, RESULT + ("and eax, 1", "ret"), this=True,
+                                      returns=answers.one_of(0, 1, why="slot 0x118: whether the window still runs")),
         "jgl_window_init": Guest(4, RESULT + ("and eax, 1", "ret 16"), this=True,
                                  returns=answers.one_of(0, 1, why="jgl's Init 0x1003b400: 0 or 1 (docs/re/jgl.md)")),
     }

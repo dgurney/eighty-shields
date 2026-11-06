@@ -12,4 +12,8 @@ uint32_t metric(rc::Cpu& c, uint32_t index);
 uint32_t foreground_window(rc::Cpu& c);
 bool confine_cursor(rc::Cpu& c, uint32_t rectangle);
 int32_t show_cursor(rc::Cpu& c, bool visible);
+// A cursor of `module` (0 for the system's, `name` an IDC_ id), and the one
+// shown, which gives the previous one back.
+uint32_t load_cursor(rc::Cpu& c, uint32_t module, uint32_t name);
+uint32_t set_cursor(rc::Cpu& c, uint32_t cursor);
 } // namespace platform::input

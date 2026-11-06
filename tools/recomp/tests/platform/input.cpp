@@ -20,4 +20,10 @@ bool confine_cursor(rc::Cpu& c, uint32_t rectangle) {
 int32_t show_cursor(rc::Cpu& c, bool visible) {
 	return static_cast<int32_t>(civ3::call_import(c, civ3::imports::ShowCursor, {visible ? 1u : 0u}));
 }
+uint32_t load_cursor(rc::Cpu& c, uint32_t module, uint32_t name) {
+	return civ3::call_import(c, civ3::imports::LoadCursorA, {module, name});
+}
+uint32_t set_cursor(rc::Cpu& c, uint32_t cursor) {
+	return civ3::call_import(c, civ3::imports::SetCursor, {cursor});
+}
 } // namespace platform::input
