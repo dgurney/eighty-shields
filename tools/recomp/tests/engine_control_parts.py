@@ -24,7 +24,8 @@ KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions
          "control-popup": 4, "control-popup-or-null": 3, "control-popup-drawn": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4,
          "control-grid": 6, "control-grid-form": 4, "control-grid-part": 4, "control-grid-surface": 2,
          "control-grid-names": 3, "control-grid-picture": 2, "control-grid-vpart": 4, "control-grid-parent": 3, "control-list-box-shell": 2,
-         "control-list-box-form": 4, "control-list-box-complete": 1, "control-grid-index": 5, "control-grid-id": 3}
+         "control-list-box-form": 4, "control-list-box-complete": 1, "control-grid-index": 5, "control-grid-id": 3,
+         "control-popup-full": 8, "control-popup-flags": 12, "control-popup-bytes": 1}
 ORDER = list(KINDS)
 _TIP_GUESTS = engine_windows.GUESTS["window-tree"] + engine_windows.GUESTS["engine-timer"]
 GUESTS = {"engine-regions-tip": _TIP_GUESTS, "engine-regions-tip-shown": _TIP_GUESTS, "engine-regions-hover": _TIP_GUESTS,
@@ -54,6 +55,7 @@ for _k in ("control-grid", "control-grid-form", "control-grid-part", "control-gr
 GUESTS["control-list-box-shell"] = GUESTS["control-list-box-form"] = (("thiscall0", None), ("thiscall1", None),
                                                                       ("thiscall2", None), ("cdecl1", None))
 GUESTS["control-scroll-parent"] = engine_windows.GUESTS["window-tree"]
+GUESTS["control-popup-full"] = engine_list_controls.GUESTS["control-list-part"] + (("window_detach_bar", None),)
 
 # The startup's (0x0054cc30) colours of the defaults: of the two outcomes of
 # its theme test.
@@ -246,7 +248,7 @@ def _pointer_state(rng, st, edge, places, own: int):
         st.write(places["ui_defaults"] + at, struct.pack("<I", v))
 
 
-def _popup(rng, lay, st, edge, places, guests, ctx) -> int:
+def _popup(rng, lay, st, edge, places, guests, ctx, slots=None) -> int:
     """A popup (0x2134 bytes) as its constructor and setters leave it: its
     choices' vbtables (their list part at +0x1bec), the check box's form's
     vtable, its owner or none, its flags, its texts or none, its empty list
@@ -255,7 +257,7 @@ def _popup(rng, lay, st, edge, places, guests, ctx) -> int:
     obj = lay.place(0x2134, 0)
     data = bytearray(0x2134)
     struct.pack_into("<I", data, 0, vtable_of(lay, st, {0x8: "thiscall0", 0xd4: "thiscall1", 0x114: "thiscall0",
-                                                         0x174: "thiscall0"}, guests))
+                                                         0x174: "thiscall0"} | (slots or {}), guests))
     owner = 0
     if rng.random() < 0.3:
         owner = lay.place(4, 0)
@@ -381,6 +383,93 @@ def _grid(rng, lay, st, edge, places, guests, ctx) -> int:
     st.write(obj, whole)
     st.write(choices, rng.randbytes(GRID_AT))
     ctx["control-grid"] = (obj, len(ids), ids)
+    return obj
+
+
+def _name_rows(rng, lay, st, places, count) -> tuple[int, int]:
+    """A name list's rows as name_list_add makes them: nodes and their items
+    of the name list's classes, the items' names the popup's lines. (first,
+    count)."""
+    nodes = [lay.place(0x1c, 0) for _ in range(count)]
+    for k, node in enumerate(nodes):
+        name = _place(lay, st, rng.choice((b"A line of the popup", b"", b"Line")) + b"\0")
+        item = lay.place(0x18, 0)
+        st.write(item, struct.pack("<6I", places["name_item_vbtable"], name, 0, 1, places["name_item_vtable"], 0))
+        st.write(node, struct.pack("<7I", places["name_node_vbtable"], k, item, nodes[(k + 1) % count],
+                                   nodes[k - 1], places["name_node_vtable"], 0))
+    return (nodes[0] if nodes else 0), count
+
+
+def _popup_full(rng, lay, st, edge, places, guests, ctx) -> int:
+    """A popup as the game's code leaves it between showings, for its reset:
+    its form (popup_part_construct's, its window's methods), its buttons, its
+    sprite and arena, its lists of lines with their rows, the buttons
+    popup_show made, and its choices' members as popup_choices_construct
+    makes them (a list box at +0, a list at +0x60, a check box at +0x84, the
+    picture grid at +0xa0 and a text field at +0x17c, their form at +0x20c
+    and list part at +0x784), with what their fillings leave."""
+    from .ui import vtable_of
+    window_slots = {0x0: "thiscall1", 0x10: "thiscall0", 0x1c: "window_detach_bar"}
+    obj = _popup(rng, lay, st, edge, places, guests, ctx,
+                 window_slots | {0x1a4: "thiscall0", 0x1a8: "thiscall0"})
+    d = lambda v: struct.pack("<I", v & 0xffffffff)
+    st.write(obj + 0x274, d(places["form_surface_vtable"]))
+    # Its byte 0x574, set by the popups that keep their look (0x0049f090's).
+    keep = (edge is not None and edge % 4 == 3) or (edge is None and rng.random() < 0.25)
+    st.write(obj + 0x574, bytes([1 if keep else 0]))
+    button = vtable_of(lay, st, {0x170: "thiscall0"}, guests)
+    st.write(obj + 0x5dc, d(button))
+    st.write(obj + 0xcb0, d(button))
+    # The buttons of its choices that popup_show made, of operator new.
+    for k in range(8):
+        made = 0
+        if k < (edge % 3 if edge is not None else rng.randrange(4)) * 2:
+            made = lay.place(4, 0)
+            st.write(made, d(vtable_of(lay, st, {0x0: "thiscall1"}, guests)))
+        st.write(obj + 0x1388 + 4 * k, d(made))
+    st.write(obj + 0x13a8, bytes(0x2c))
+    st.write(obj + 0x13d4, d(rng.choice((0, lay.place(4, 0)))) + d(rng.randrange(2)))
+    arena = engine_list_controls.value(rng, lay, st, "control-arena", None if edge is None else edge % 4, places,
+                                       guests, ctx)
+    st.write(obj + 0x5a4, st.read_written(arena, 0x18))
+    # Its lists of lines (popup_add_line's), in its arena or the heap.
+    for at in (0x13e8, 0x1418):
+        first, count = _name_rows(rng, lay, st, places, 0 if edge == 0 else rng.choice((0, 1, 3)))
+        st.write(obj + at, struct.pack("<12I", vtable_of(lay, st, {0x0: "thiscall1", 0x4: "thiscall1"}, guests),
+                                       places["name_list_vbtable"], first, first, count, 0,
+                                       rng.choice((0, obj + 0x5a4)), 0, 0, 1, places["arena_object_vtable"], 0))
+    choices = obj + 0x1468
+    form = choices + 0x20c
+    # The members' vbtables, which lead to the shared form and list part.
+    st.write(choices, d(places["popup_1468_vtable"]) + d(places["popup_choices_vbtable"]))
+    st.write(choices + 0x60, d(places["popup_14c8_vbtable"]))
+    st.write(choices + 0x84, d(places["popup_check_vbtable"]))
+    st.write(choices + 0x17c, d(places["text_field_vbtable"]))
+    # The text field's ten buttons and texts (0x0061f460's).
+    for k in range(10):
+        made = text = 0
+        if rng.random() < 0.3:
+            made = lay.place(4, 0)
+            st.write(made, d(vtable_of(lay, st, {0x0: "thiscall1"}, guests)))
+        if rng.random() < 0.3:
+            text = _place(lay, st, b"Text\0")
+        st.write(choices + 0x180 + 4 * k, d(made))
+        st.write(choices + 0x1a8 + 4 * k, d(text))
+    # The grid: its vbtable, its names (empty or a few), its regions.
+    grid = choices + GRID_AT
+    st.write(grid, d(places["choice_grid_choices_vbtable"]))
+    regions = engine_controls.value(rng, lay, st, "engine-regions", None, places, guests, ctx)
+    st.write(grid + 0x10, st.read_written(regions, 0x60))
+    st.write(grid + 0x78, struct.pack("<7I", vtable_of(lay, st, {0x0: "thiscall1", 0x4: "thiscall1"}, guests),
+                                      places["choice_grid_names_vbtable"], 0, 0, 0, 0, 0))
+    st.write(grid + 0xa0, struct.pack("<II", places["arena_object_vtable"], 0))
+    # The form: its window's methods and a surface without a jgl surface.
+    st.write(form - 4, d(0))
+    st.write(form, d(vtable_of(lay, st, window_slots | {0x8: "thiscall0", 0x124: "thiscall0", 0x128: "thiscall0"},
+                               guests)) + bytes(0x270))
+    st.write(form + 0x274, d(places["form_surface_vtable"]) + bytes(0x2b4))
+    # The list part's flags, its bounds set (3) by a popup in its owner.
+    st.write(choices + 0x784 + 0x24, d(rng.choice((0, 3))))
     return obj
 
 
@@ -545,6 +634,27 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         return data
     if base == "control-popup":
         return _popup(rng, lay, st, edge, places, guests, ctx)
+    if base == "control-popup-full":
+        return _popup_full(rng, lay, st, edge, places, guests, ctx)
+    if base == "control-popup-flags":
+        # popup_begin's flags: its callers' (0, 2, 0x40, 0x42) and those the
+        # popup's script reader (0x00610df0) passes on from the callers of
+        # the popup's slot 0x170, which the game's code computes (Popup's
+        # flags; popup_set_text_key's 0, 0x40, 0x44, popup_form_set_text's
+        # 0x41, 0x4000, 0x1200000), with the bits begin tests.
+        choices = (0, 2, 0x40, 0x42, 0x44, 0x41, 0x4000, 0x1200000, 0x80, 0x100000, 0x1000, 0x40080)
+        flags = choices[edge] if edge is not None else rng.choice(choices) | rng.choice((0, 0, 1, 4, 0x80, 0x1000,
+                                                                                         0x40000, 0x100000))
+        ctx["popup-flags"] = flags
+        return flags
+    if base == "control-popup-bytes":
+        # Its arena's size: 0 from its callers, or the script reader's flag
+        # 0x80 (0x00610df0 passes its flags and flags & 0x80), which the
+        # heap may not have.
+        size = ctx.get("popup-flags", 0) & 0x80
+        if size and rng.random() < 0.2:
+            ctx["allocation-limit"] = 0
+        return size
     if base == "control-heap-text":
         # A text its callers pass, which the setters test for none and copy
         # to the heap, which may have no room.

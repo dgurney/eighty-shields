@@ -94,7 +94,7 @@ CIV3_RECOMPILED(main_screen_zoom_key);
 CIV3_RECOMPILED(main_screen_bracket_key);
 CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(popup_add_choice);
-CIV3_RECOMPILED(popup_clear_choices);
+CIV3_HAND_WRITTEN(popup_clear_choices);
 CIV3_RECOMPILED(main_screen_choose_player);
 CIV3_RECOMPILED(window_set_cursor_image);
 CIV3_RECOMPILED(map_neighbor_index);

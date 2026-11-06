@@ -5,7 +5,7 @@
 
 CIV3_HAND_WRITTEN(popup_construct);
 CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_base_destruct);
+CIV3_HAND_WRITTEN(popup_base_destruct);
 CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(table_destruct);
 CIV3_RECOMPILED(sprite_release);

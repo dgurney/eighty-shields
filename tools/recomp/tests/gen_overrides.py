@@ -683,6 +683,8 @@ WIDE_KINDS |= {"label-table"}
 WIDE_KINDS |= {"section-object"}
 # A popup of 0x2140 bytes with its choices' buttons (0x6d4 bytes each).
 WIDE_KINDS |= {"popup-show"}
+# A popup (0x2134 bytes) with its choices' members and lists, for its reset.
+WIDE_KINDS |= {"control-popup-full"}
 # The live font table has 37 sizes in eight styles, with their jgl fonts
 # and the replacement pool used when that whole table is rebuilt.
 WIDE_KINDS |= {"engine-font-table", "engine-font-delete"}

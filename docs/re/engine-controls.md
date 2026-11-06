@@ -302,3 +302,28 @@ the light and dark colours (+0x600, +0x604), swapped and the text shifted
 while it is pressed. The text is drawn by the parent (its slot 0x14) or
 centred, shifted by +0x5ec/+0x5f0 when pressed, and cut with "..." where
 it does not fit.
+
+## The popup's reset
+
+The reset (0x0060fdf0, which the popups' destructors and the start of a
+filling call) calls the popup's slot 0x1a4, takes its window style, its
+choices' hook and texts, its buttons' colours and pictures from the
+defaults, frees its OK and Cancel texts and tooltips and its title
+(+0x5c8), resets its choices' members (list box, list at +0x60, check box,
+picture grid, text field at +0x17c) and its form, deletes the choice
+buttons popup_show made, empties its two lists of lines (+0x13e8, +0x1418,
+the name list's clear inlined) and resets its place, size and flags. A
+popup whose byte 0x574 is set keeps its sprite (+0x13a8) and its look:
+fonts, text styles, buttons' styles and settings, and +0x13dc. The look's
+second word (+0x1fe0) takes popup_defaults' first word, where the
+constructor takes its second. Last it takes the default owner and, with
+one, its choices' height, spacing and place, and empties its arena (+0x5a4).
+
+The start of a filling (0x00610510, flags, bytes) resets it, drops the
+owner without flag 0x100000, sets the choices' kind (1, 2 or 4 by flags 1,
+2 and 4, else 0x10), and makes its lists and choices in its arena, resized
+to `bytes` (4 if that fails), or in the heap for no bytes or with flag
+0x40000 (the arena still resized). Its callers pass bytes 0, and the
+script reader (0x00610df0) its flags' bit 0x80. It then stores the flags,
+places it in its owner or centres it (and centres it for flag 0x1000),
+resets its region table to 10 entries and calls its slot 0x1a8.

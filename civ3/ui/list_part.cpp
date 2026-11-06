@@ -28,30 +28,9 @@ void delete_through_base(rc::Cpu& c, uint32_t object) {
 	call_virtual(c, base, 0, {1});
 }
 
-// The name list's clear, inlined: each node's item given to the list's slot
-// 4, then deleted, and the node deleted; the list then empty.
-void clear_rows(rc::Cpu& c, NameList rows) {
-	if (rows.first()) {
-		for (int32_t i = 0; i < rows.count(); ++i) {
-			const NameNode node(c, rows.first().get());
-			rows.cursor() = node.next().get();
-			const uint32_t item = node.item().get();
-			call_virtual(c, rows.addr, 4, {item});
-			if (item) delete_through_base(c, item);
-			NameNode(c, rows.first().get()).item() = nullptr;
-			if (rows.first()) delete_through_base(c, rows.first().get());
-			rows.first() = rows.cursor().get();
-		}
-		rows.first() = 0;
-		rows.index() = 0;
-		rows.count() = 0;
-	}
-	rows.index() = 0;
-}
-
 // The rows emptied and made in `arena` (0 for the heap).
 void reset_rows(rc::Cpu& c, NameList rows, uint32_t arena) {
-	clear_rows(c, rows);
+	name_list_clear_inline(c, rows);
 	rows.arena() = arena;
 	rows.index() = 0;
 }
@@ -106,6 +85,27 @@ void set_defaults(rc::Cpu& c, ListBoxBase self) {
 
 } // namespace
 
+// The name list's clear, inlined: each node's item given to the list's slot
+// 4, then deleted, and the node deleted; the list then empty.
+void name_list_clear_inline(rc::Cpu& c, NameList rows) {
+	if (rows.first()) {
+		for (int32_t i = 0; i < rows.count(); ++i) {
+			const NameNode node(c, rows.first().get());
+			rows.cursor() = node.next().get();
+			const uint32_t item = node.item().get();
+			call_virtual(c, rows.addr, 4, {item});
+			if (item) delete_through_base(c, item);
+			NameNode(c, rows.first().get()).item() = nullptr;
+			if (rows.first()) delete_through_base(c, rows.first().get());
+			rows.first() = rows.cursor().get();
+		}
+		rows.first() = 0;
+		rows.index() = 0;
+		rows.count() = 0;
+	}
+	rows.index() = 0;
+}
+
 // The constructor: its arena, its rows (a complete name list, whose
 // virtual base takes the arena of the object being made) and the defaults.
 ListBoxBase list_part_construct(rc::Cpu& c, ListBoxBase self) {
@@ -141,7 +141,7 @@ void popup_1bec_destruct(rc::Cpu& c, ListBoxBase self) {
 	rows.index() = 0;
 	rows.vtable() = globals::name_list_base_vtable;
 	rows.base_vtable() = globals::name_list_base_vbase_vtable;
-	clear_rows(c, rows);
+	name_list_clear_inline(c, rows);
 	rows.base_vtable() = globals::arena_object_vtable;
 	rc::wr32(c.mem, globals::object_arena, rows.base_arena());
 	call_method(c, civ3_arena_destruct, self.arena().addr);
@@ -155,7 +155,7 @@ uint32_t list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags) {
 
 // The reset: the rows emptied, the arena's buffer freed and the defaults.
 void list_part_reset(rc::Cpu& c, ListBoxBase self) {
-	clear_rows(c, self.rows());
+	name_list_clear_inline(c, self.rows());
 	call_method(c, civ3_arena_reset, self.arena().addr);
 	self.external_arena() = 0;
 	set_defaults(c, self);
@@ -165,7 +165,7 @@ void list_part_reset(rc::Cpu& c, ListBoxBase self) {
 // (the heap for 0). 1 if none is set, 4 if the arena cannot have it.
 uint32_t list_part_prepare(rc::Cpu& c, ListBoxBase self) {
 	if (self.allocation_bytes() < 0) return 1;
-	clear_rows(c, self.rows());
+	name_list_clear_inline(c, self.rows());
 	uint32_t arena;
 	if (resize(c, self, self.allocation_bytes(), arena)) return 4;
 	reset_rows(c, self.rows(), arena);

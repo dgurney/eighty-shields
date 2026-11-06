@@ -45,6 +45,8 @@ struct ListPartLiveDefaults : View<ListPartLiveDefaults, ListPartLiveDefaultsLay
 };
 
 namespace ui {
+// The name list's clear as the original inlines it (list_part.cpp).
+void name_list_clear_inline(rc::Cpu& c, NameList rows);
 ListBoxBase list_part_construct(rc::Cpu& c, ListBoxBase self);
 void popup_1bec_destruct(rc::Cpu& c, ListBoxBase self);
 uint32_t list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags);

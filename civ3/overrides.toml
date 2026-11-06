@@ -959,6 +959,8 @@ popup_ok_label = { address = 0x00cadf50 }
 popup_cancel_label = { address = 0x00cadf54 }
 popup_choices_vbtable = { address = 0x00671a9c, size = 0xc }
 popup_check_vbtable = { address = 0x00671a84, size = 0xc }
+popup_14c8_vbtable = { address = 0x00671a90, size = 0xc }
+text_field_vbtable = { address = 0x00671a6c, size = 0xc }
 choice_grid_vbtable = { address = 0x006718b4, size = 0xc }
 choice_grid_choices_vbtable = { address = 0x00671a78, size = 0xc }
 choice_grid_names_vbtable = { address = 0x006718ac, size = 8 }
@@ -4918,8 +4920,16 @@ globals = { scenario_unit_types = "debug-unit-types", scenario_unit_type_count =
 returns = "none"
 level = "native"
 
-[popup_clear_choices]
-address = 0x00610510
+[text_field_reset]
+address = 0x0061f5b0
+recompiled = true
+
+[popup_choices_set_arena]
+address = 0x00619ae0
+recompiled = true
+
+[popup_choices_set_allocation]
+address = 0x00619a50
 recompiled = true
 
 [main_screen_choose_player]
@@ -9944,9 +9954,6 @@ level = "native"
 # And the popup's destructor's, which it inlines: the popup's base's, its
 # members' at 0x1674, 0x1bec, 0x13a8 and 0x5a4 [their kinds not known], two
 # arena lists' (that restore the object arena), and two buttons' [guess].
-[popup_base_destruct]
-address = 0x0060fdf0
-recompiled = true
 
 [popup_1674_destruct]
 address = 0x00425850
@@ -14786,6 +14793,21 @@ level = "readable"
 [name_list_add_item]
 address = 0x00401bf0
 recompiled = true
+
+[popup_base_destruct]
+address = 0x0060fdf0
+args = ["ecx=control-popup-full"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
+returns = "none"
+heap = 0x400
+level = "readable"
+
+[popup_clear_choices]
+address = 0x00610510
+args = ["ecx=control-popup-full", "control-popup-flags", "control-popup-bytes"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
+heap = 0x400
+level = "readable"
 
 [popup_answer]
 address = 0x00613680
