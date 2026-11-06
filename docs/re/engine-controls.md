@@ -466,3 +466,19 @@ local at the original's place (0x10 below the entry esp), which it passes
 on. Where the surface has no jgl surface the local is left as the stack
 holds it; the menu gets input and draws only while its window is made, so
 its surface has one.
+
+## The check box
+
+The check box (constructor 0x0061de30, `civ3/include/civ3/ui/check_box.h`)
+is laid out as the list box: a vbptr at 0 (vbtable `check_box_vbtable`,
+0x00671de0: the form at 0x20, the list's part at 0x598), three zeroed
+words and its three pictures, `check_box_images`' as it is made or reset.
+Its list part's rows are a name list, and the part's `selected` is the
+mask of the rows' marks, a bit by row index, which `shl` takes modulo 32.
+Adding a row (0x0061e130) marks or clears the bit of the index it will
+have, the row count before the add. The marks by id find the row as the
+list's inlined find does: the cursor on the row, or past the last with the
+index at the count where no row has the id, whose bit is then the one
+changed or read. The constructor sets the vbptr and makes the virtual bases
+only where it is the most derived class (its argument); the popup's
+choices (0x00619209) construct it as a base with 0, their own vbptr set.

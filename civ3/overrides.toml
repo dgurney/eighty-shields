@@ -2390,6 +2390,10 @@ str_menu_gap = { address = 0x73034c, size = 3 }
 menu_look = { address = 0x730320, size = 0x20 }
 menu_colors = { address = 0xcadfcc, size = 8 }
 menu_keyboard = { address = 0xcadfd8 }
+check_box_vbtable = { address = 0x671de0, size = 0xc }
+check_box_vtable = { address = 0x671c70, size = 0x18c }
+check_box_surface_vtable = { address = 0x671c58, size = 0x10 }
+check_box_part_vtable = { address = 0x671c4c, size = 0xc }
 
 
 scroll_bar_vtable = { address = 0x006660a8 }
@@ -9638,7 +9642,9 @@ recompiled = true
 
 [popup_150c_destruct]
 address = 0x0061df10
-recompiled = true
+args = ["ecx=check-box-form"]
+returns = "none"
+level = "native"
 
 [popup_14c8_destruct]
 address = 0x0061c8d0
@@ -16392,15 +16398,22 @@ level = "native"
 
 [check_box_reset]
 address = 0x0061df70
-recompiled = true
+args = ["ecx=check-box"]
+returns = "none"
+level = "native"
 
 [check_box_set_text]
 address = 0x0061e130
-recompiled = true
+args = ["ecx=check-box", "string-or-null", "check-box-id", "only-of:0,1"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+heap = 0x3000
+level = "native"
 
 [check_box_set_checked]
 address = 0x0061e360
-recompiled = true
+args = ["ecx=check-box", "check-box-mask"]
+returns = "none"
+level = "native"
 
 [foreign_advisor_arrange]
 address = 0x0052fb40
@@ -20387,8 +20400,8 @@ recompiled = true
 
 [check_box_construct]
 address = 0x0061de30
-recompiled = true
-
+args = ["ecx=check-box-memory", "check-box-derived"]
+level = "native"
 
 [check_box_complete_destruct]
 address = 0x0052e3e0
@@ -20593,4 +20606,44 @@ recompiled = true
 
 [menu_bar_hover]
 address = 0x0062c810
+recompiled = true
+
+# The check box (civ3/ui/check_box.cpp, docs/re/engine-controls.md, "The
+# check box"): its rows' marks.
+[check_box_toggle_id]
+address = 0x0061e1a0
+args = ["ecx=check-box", "check-box-id"]
+returns = "none"
+level = "native"
+
+[check_box_mark_id]
+address = 0x0061e200
+args = ["ecx=check-box", "check-box-id", "only-of:0,1"]
+returns = "none"
+level = "native"
+
+[check_box_marked_id]
+address = 0x0061e290
+args = ["ecx=check-box", "check-box-id"]
+level = "native"
+
+[check_box_toggle]
+address = 0x0061e1d0
+args = ["ecx=check-box", "check-box-row"]
+returns = "none"
+level = "native"
+
+[check_box_mark]
+address = 0x0061e300
+args = ["ecx=check-box", "check-box-row", "only-of:0,1"]
+returns = "none"
+level = "native"
+
+[check_box_marked]
+address = 0x0061e340
+args = ["ecx=check-box", "check-box-row"]
+level = "native"
+
+[list_part_construct]
+address = 0x0060bda0
 recompiled = true

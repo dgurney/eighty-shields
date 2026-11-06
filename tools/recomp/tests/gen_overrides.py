@@ -3952,7 +3952,9 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             # of a rectangle of a window to the screen, and the menu bar's
             # hover, with the mouse's place on the screen.
             (0x006026E0, "window_blit_rect", 1, True),
-            (0x0062C810, "menu_bar_hover", 2, True)]
+            (0x0062C810, "menu_bar_hover", 2, True),
+            # The list part's constructor, which the check box's calls.
+            (0x0060BDA0, "list_part_construct", 0, True)]
 for _addr, _name, _n, _this in UI_STUBS:
     STUBS[_addr] = _name
     _pops = 4 * _n if _this else 0
