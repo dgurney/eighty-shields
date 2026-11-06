@@ -17,7 +17,8 @@ namespace platform::touch {
 // Whether `ev` is touch input, which handle takes.
 bool is_input(const SDL_Event& ev);
 // The mouse input `ev` makes, as SDL mouse events in window coordinates
-// (motion and button events only), appended to `out`; `now_us` is when it
+// (motion and button events only, their `which` SDL_TOUCH_MOUSEID, or the
+// touch device's id for one SDL doesn't know), appended to `out`; `now_us` is when it
 // happened, so that a long press due before it fires first. A touch pad's
 // fingers are not touch input: SDL makes its mouse of them as before.
 void handle(const SDL_Event& ev, uint64_t now_us, std::vector<SDL_Event>& out);

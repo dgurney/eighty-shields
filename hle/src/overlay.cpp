@@ -18,6 +18,7 @@
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
 #include <imgui_impl_sdlrenderer3.h>
@@ -65,6 +66,9 @@ const Clock::time_point g_start = Clock::now();
 // button held that is not.
 uint32_t g_game_buttons = 0;
 std::bitset<SDL_SCANCODE_COUNT> g_game_keys;
+// The buttons a touch pressed on the overlay: its moves and release stay the
+// overlay's wherever they go, as a mouse's do through io.WantCaptureMouse.
+uint32_t g_overlay_touch = 0;
 
 // Which of the windows besides the main one are open.
 struct Windows {
@@ -976,6 +980,31 @@ void note_present(bool presented, double seconds) {
 	g_perf.last_presented = now;
 }
 
+namespace {
+
+// Whether the overlay takes a touch's mouse event. A touch moves the pointer
+// and presses at once (a tap comes whole as it lifts), so io.WantCaptureMouse,
+// which follows the pointer from frame to frame, still describes the touch
+// before: the windows under the event decide instead.
+bool touch_takes(const SDL_Event& ev) {
+	if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+		const uint32_t bit = ev.button.button < 32 ? 1u << ev.button.button : 0;
+		const bool held = g_overlay_touch & bit;
+		g_overlay_touch &= ~bit;
+		return held;
+	}
+	if (ev.type == SDL_EVENT_MOUSE_MOTION && (g_overlay_touch || g_game_buttons)) return g_overlay_touch;
+	const float x = ev.type == SDL_EVENT_MOUSE_MOTION ? ev.motion.x : ev.button.x;
+	const float y = ev.type == SDL_EVENT_MOUSE_MOTION ? ev.motion.y : ev.button.y;
+	ImGuiWindow* hovered = nullptr;
+	ImGui::FindHoveredWindowEx(ImVec2(x, y), true, &hovered, nullptr);
+	if (!hovered) return false;
+	if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.button < 32) g_overlay_touch |= 1u << ev.button.button;
+	return true;
+}
+
+} // namespace
+
 bool handle_event(const SDL_Event& ev) {
 	if (g_backend == Backend::none) return false;
 	bool keyboard = false, mouse = false, from_script = false;
@@ -1004,6 +1033,9 @@ bool handle_event(const SDL_Event& ev) {
 	}
 	// The script's input is the game's, always.
 	if (from_script) return false;
+	// The mouse platform/touch.h makes of a touch screen or a pen.
+	const bool touch = (ev.type == SDL_EVENT_MOUSE_MOTION && ev.motion.which == SDL_TOUCH_MOUSEID) ||
+	                   ((ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP) && ev.button.which == SDL_TOUCH_MOUSEID);
 
 	// The key left of 1, wherever the layout puts its symbol: a scancode is a
 	// position. It never reaches the game. Apple's ISO keyboards report it as
@@ -1024,6 +1056,7 @@ bool handle_event(const SDL_Event& ev) {
 				g_crt_rng.reset();
 			} else {
 				g_erase = true;
+				g_overlay_touch = 0;
 				if (SDL_TextInputActive(g_window)) SDL_StopTextInput(g_window);
 			}
 		}
@@ -1047,6 +1080,7 @@ bool handle_event(const SDL_Event& ev) {
 		ImGui_ImplSDL3_ProcessEvent(&ev);
 		const ImGuiIO& io = ImGui::GetIO();
 		if (clock::deterministic()) take = keyboard || mouse; // the session's input is its script's
+		else if (touch) take = touch_takes(ev);
 		else if (mouse) take = io.WantCaptureMouse && !(ev.type == SDL_EVENT_MOUSE_MOTION && g_game_buttons);
 		else if (keyboard) take = io.WantCaptureKeyboard || io.WantTextInput;
 	}

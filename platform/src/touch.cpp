@@ -14,6 +14,7 @@ using gesture::Action;
 using gesture::Button;
 
 SDL_Window* g_window = nullptr; // the last touch's
+SDL_MouseID g_which = SDL_TOUCH_MOUSEID; // the mouse the last touch makes (mouse_id)
 gesture::Recognizer g_gesture;
 std::vector<Action> g_actions;
 
@@ -26,19 +27,27 @@ bool direct(SDL_TouchID id) {
 	return t == SDL_TOUCH_DEVICE_DIRECT || t == SDL_TOUCH_DEVICE_INVALID;
 }
 
+// The mouse a touch device makes: SDL's touch mouse for a real one, so that
+// what reads it (the overlay's Dear ImGui) knows a finger from a mouse, and the
+// device's own id for scripted input, so that it stays recognisably the
+// script's (hle's autotest::kScriptDevice).
+SDL_MouseID mouse_id(SDL_TouchID id) {
+	return SDL_GetTouchDeviceType(id) == SDL_TOUCH_DEVICE_INVALID ? static_cast<SDL_MouseID>(id) : SDL_TOUCH_MOUSEID;
+}
+
 SDL_Event mouse(const Action& a) {
 	SDL_Event e{};
 	const SDL_WindowID win = g_window ? SDL_GetWindowID(g_window) : 0;
 	if (a.kind == Action::move) {
 		e.type = SDL_EVENT_MOUSE_MOTION;
 		e.motion.windowID = win;
-		e.motion.which = SDL_TOUCH_MOUSEID;
+		e.motion.which = g_which;
 		e.motion.x = a.x;
 		e.motion.y = a.y;
 	} else {
 		e.type = a.kind == Action::down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
 		e.button.windowID = win;
-		e.button.which = SDL_TOUCH_MOUSEID;
+		e.button.which = g_which;
 		e.button.button = a.button == Button::right ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
 		e.button.down = a.kind == Action::down;
 		e.button.clicks = 1;
@@ -74,6 +83,7 @@ void handle(const SDL_Event& ev, uint64_t now_us, std::vector<SDL_Event>& out) {
 	const SDL_TouchFingerEvent& f = ev.tfinger;
 	if (!is_input(ev) || !direct(f.touchID)) return;
 	if (SDL_Window* win = SDL_GetWindowFromID(f.windowID)) g_window = win;
+	g_which = mouse_id(f.touchID);
 	int w = 0, h = 0;
 	if (!g_window || !SDL_GetWindowSize(g_window, &w, &h)) return;
 	const float x = f.x * static_cast<float>(w), y = f.y * static_cast<float>(h);

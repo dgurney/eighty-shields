@@ -481,9 +481,11 @@ void on_wheel(const SDL_MouseWheelEvent& e) {
 	enqueue_input(m);
 }
 
-// Touch and pen input, as the mouse platform/touch.h makes of it.
+// Touch and pen input, as the mouse platform/touch.h makes of it. SDL's own
+// mouse made of touches is off, so the overlay sees this one here.
 void touch_mouse(const std::vector<SDL_Event>& evs) {
 	for (const SDL_Event& e : evs) {
+		if (overlay::handle_event(e)) continue;
 		if (e.type == SDL_EVENT_MOUSE_MOTION) on_motion(e.motion);
 		else on_button(e.button, kFromTouch);
 	}
