@@ -309,7 +309,7 @@ struct ButtonLayout {
 	int32_t unknown_634;               // 0x634, -1 from the constructor
 	gaddr<int8_t> sound;                 // 0x638, str_mouseoverleft from the constructor [guess: the sound of the mouse over it]
 	int32_t unknown_63c[3];            // 0x63c, -1 from the constructor
-	int32_t colors0[3];                // 0x648
+	int32_t colors0[3];                // 0x648, the states' fills (descriptions that 0x00600640 draws), or 0
 	// Its pictures (sprites) [C3X's: normal, under the mouse, pressed],
 	// 0 from the constructor, its alpha's and its canvas [guess].
 	uint32_t images[3];                // 0x654

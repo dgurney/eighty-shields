@@ -168,6 +168,7 @@
   "button_create": {"frame": [], "registers": []},
   "button_destruct_members": {"frame": [], "registers": []},
   "button_drag": {"frame": [], "registers": []},
+  "button_draw": {"frame": [], "registers": []},
   "button_forward_held": {"frame": [], "registers": []},
   "button_mouse_leave": {"frame": [], "registers": []},
   "button_mouse_move": {"frame": [], "registers": []},

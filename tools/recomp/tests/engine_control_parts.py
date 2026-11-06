@@ -15,7 +15,7 @@ from .state import Sparse
 
 KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions-hover": 6, "engine-region-index": 3,
          "engine-region-owner": 4, "control-list-part-full": 6, "control-list-live-defaults": 3,
-         "control-list-text": 4, "control-list-rect": 3, "engine-control": 8, "engine-control-input": 8, "engine-control-styled": 4, "engine-control-part": 2, "engine-control-pointer": 6,
+         "control-list-text": 4, "control-list-rect": 3, "engine-control": 8, "engine-control-input": 8, "engine-control-styled": 4, "engine-control-drawn": 8, "engine-control-part": 2, "engine-control-pointer": 6,
          "engine-control-ui-pointer": 4, "engine-control-ui-pressed": 3, "engine-control-ui-hook": 2,
          "engine-control-ui-input": 3, "engine-control-state": 3, "engine-control-event": 3,
          "control-scroll-bar": 8, "control-scroll-bar-drawn": 6, "control-scroll-parent": 2, "control-scroll-key": 6, "control-scroll-step": 3,
@@ -34,6 +34,8 @@ GUESTS = {"engine-regions-tip": _TIP_GUESTS, "engine-regions-tip-shown": _TIP_GU
 _CONTROL_GUESTS = engine_windows.GUESTS["engine-form"] + engine_windows.GUESTS["engine-timer"] + (
     ("thiscall2", None), ("cdecl1", None), ("control_surface_rect", None), ("control_parent_pressed", None))
 GUESTS["engine-control-styled"] = _CONTROL_GUESTS + drawing.GUESTS["drawing-surface"]
+GUESTS["engine-control-drawn"] = _CONTROL_GUESTS + drawing.GUESTS["drawing-surface"] + drawing.GUESTS["drawing-sprite"] + (
+    ("control_parent_draws_text", None), ("control_rect_8x8", None), ("control_surface_state", None))
 GUESTS["engine-control"] = GUESTS["engine-control-input"] = GUESTS["engine-control-part"] = _CONTROL_GUESTS
 GUESTS["engine-control-ui-hook"] = (("cdecl0", None),)
 GUESTS["control-scroll-bar-drawn"] = _CONTROL_GUESTS + drawing.GUESTS["drawing-surface"] + drawing.GUESTS["drawing-sprite"] + (
@@ -81,6 +83,14 @@ def callbacks():
             "control_rect_8x8": Guest(1, ("push eax", "mov eax, dword ptr [esp+8]", "mov dword ptr [eax], 0",
                                           "mov dword ptr [eax+4], 0", "mov dword ptr [eax+8], 8",
                                           "mov dword ptr [eax+12], 8", "pop eax", "ret 4"), this=True),
+            # A jgl surface's state (its slot 0xc0), which the button passes to
+            # window_set_state: the tester's surfaces are in state 0.
+            "control_surface_state": Guest(0, ("xor eax, eax", "ret"), this=True,
+                                           returns=answers.one_of(0, why="the tester's surfaces are in state 0")),
+            # A parent's draw of a button's text (its slot 0x14): non-zero if
+            # it drew it; the button tests only for zero (0x0060a988).
+            "control_parent_draws_text": Guest(3, RESULT + ("and eax, 1", "ret 12"), this=True,
+                                               returns=answers.boolean(why="the button tests it only for zero")),
             # The grid's draw hook (picture, surface, id, x, y).
             "control_grid_draw_hook": Guest(5, RESULT + ("ret",)),
             "control_surface_area": Guest(0, ("lea eax, [ecx+4]", "ret"), this=True,
@@ -600,6 +610,59 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         return (0, 1, 7)[edge] if edge is not None else rng.randrange(8)
     if base == "engine-control-part":
         return _control(rng, lay, st, edge, places, guests, ctx, False) + 0x274
+    if base == "engine-control-drawn":
+        # A button whose surface is a drawing surface (8 by 8), drawn by one
+        # of its ways: pictures of its states (blended through an alpha
+        # sprite over a canvas, or not), fills of its states' colours, the
+        # nine pieces of a frame, or frame lines; its text or none.
+        from .ui import vtable_of
+        obj = _control(rng, lay, st, edge, places, guests, ctx, True)
+        surface = drawing.value(rng, lay, st, "drawing-surface-live", None, places, guests, ctx)
+        st.write(obj + 0x278, st.read_written(surface + 4, 0x2b8 - 4))
+        # Its jgl surface's rectangle (8 by 8), its state and its clip's
+        # restore (slots 0xd0, 0xc0, 0xc4).
+        jgl = struct.unpack("<I", st.read_written(surface + 4, 4))[0]
+        table = struct.unpack("<I", st.read_written(jgl, 4))[0]
+        st.write(table + 0xc0, struct.pack("<II", guests["control_surface_state"], guests["thiscall0"]))
+        st.write(table + 0xd0, struct.pack("<I", guests["control_rect_8x8"]))
+        st.write(obj + 0x9c, struct.pack("<I", 0))
+        parent = struct.unpack("<I", st.read_written(obj + 0x130, 4))[0]
+        st.write(parent, struct.pack("<I", vtable_of(lay, st, {0x14: "control_parent_draws_text", 0xc4: "thiscall2"},
+                                                     guests)))
+        st.write(parent + 0x9c, struct.pack("<I", rng.choice((0, 0x1000))))
+        way = edge % 4 if edge is not None else rng.randrange(4)
+        def sprite():
+            return drawing.value(rng, lay, st, "drawing-sprite", None, places, guests, ctx)
+        tables = bytearray(0x6d4 - 0x63c)
+        def put(at, k, v):
+            struct.pack_into("<I", tables, at - 0x63c + 4 * k, v)
+        for k in range(3):
+            put(0x63c, k, rng.choice((0xffffffff, rng.randrange(256))))
+            put(0x654, k, sprite() if way == 0 and rng.random() < 0.9 else 0)
+            # A state's fill (0x00600640 reads it as a description of
+            # pieces): one without any.
+            fill = 0
+            if way == 1:
+                fill = lay.place(0x40, 0)
+                st.write(fill, bytes(0x40))
+            put(0x648, k, fill)
+            for at in (0x668, 0x674, 0x680, 0x68c, 0x698, 0x6a4, 0x6b0, 0x6bc, 0x6c8):
+                put(at, k, sprite() if way == 2 and (at == 0x698 or rng.random() < 0.85) else 0)
+        alpha = sprite() if way == 0 and rng.random() < 0.5 else 0
+        canvas = drawing.value(rng, lay, st, "drawing-surface", None, places, guests, ctx) if alpha else 0
+        struct.pack_into("<II", tables, 0x660 - 0x63c, alpha, canvas)
+        st.write(obj + 0x63c, bytes(tables))
+        st.write(obj + 0x5ec, struct.pack("<ii", 1, 1))
+        st.write(obj + 0x600, struct.pack("<IIiI", rng.choice((0x80000000, 0x80007bff)),
+                                          rng.choice((0x80000000, 0x80007bff)), rng.choice((0, 1, 2)),
+                                          rng.choice((0xffffffff, 0x80000000))))
+        st.write(obj + 0x634, struct.pack("<i", rng.choice((-1, -1, 0, 1, 2))))
+        text = rng.choice((b"", b"OK", b"A rather longer button text"))
+        at = lay.place(len(text) + 1, 0) if rng.random() < 0.8 else 0
+        if at:
+            st.write(at, text + b"\0")
+        st.write(obj + 0x5f4, struct.pack("<I", at))
+        return obj
     if base == "engine-control-styled":
         # Its surface a drawing surface, whose palette and styles the
         # setters change.

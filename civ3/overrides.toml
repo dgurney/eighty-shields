@@ -14202,6 +14202,17 @@ globals = { control_static_word = "only-of:0" }
 returns = "none"
 level = "readable"
 
+[button_draw]
+address = 0x0060a0f0
+args = ["ecx=engine-control-drawn"]
+globals = { jgl = "drawing-jgl", control_palette = "drawing-palette-or-null", scroll_bar_width = "only-of:10,20" }
+returns = "none"
+level = "readable"
+
+[surface_fill_shaded]
+address = 0x00600640
+recompiled = true
+
 [button_mouse_move]
 address = 0x0060ab30
 args = ["ecx=engine-control-input", "engine-control-pointer", "engine-control-pointer"]

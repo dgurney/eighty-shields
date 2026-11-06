@@ -286,3 +286,19 @@ close where flag 0x4000 says it closes on an answer. The vtable's query
 (0x006137c0) and the running popup's answer from outside (0x006138a0,
 which skips a check box's popup and also redraws through slot 0x174) do
 the same.
+
+## The button's draw
+
+The draw (0x0060a0f0) picks the state (+0x634 if it is 0 to 2, else 2
+pressed or checked, 1 hovered, 0) and draws by the first it has: the
+state's picture (+0x654), centred, or blended through the alpha sprite
+(+0x660) over a copy of the canvas surface (+0x664) behind the button, in
+a surface of its own on the stack; the state's fill (+0x648, a description
+that 0x00600640 draws); the nine pieces of a frame (+0x668 to +0x6c8, by
+state; the centre only with all eight others, its x the right edge's
+width, as the original has it); or frame lines, an outline (+0x60c) twice
+for a focused button whose parent lacks flag 0x1000, then +0x608 lines of
+the light and dark colours (+0x600, +0x604), swapped and the text shifted
+while it is pressed. The text is drawn by the parent (its slot 0x14) or
+centred, shifted by +0x5ec/+0x5f0 when pressed, and cut with "..." where
+it does not fit.

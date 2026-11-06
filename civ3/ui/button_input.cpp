@@ -515,3 +515,257 @@ CIV3_THISCALL(control_set_state, 1) {
 	if (parent_of(self)) tell_parent(c, self, 0xd8, {u32(self.id()), u32(value)});
 	return c.eax;
 }
+
+// ------------------------------------------------------------ the draw
+
+CIV3_HAND_WRITTEN(surface_construct);
+CIV3_HAND_WRITTEN(surface_init);
+CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(surface_copy_scaled);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(sprite_draw_for_hud);
+CIV3_HAND_WRITTEN(surface_tile_sprite);
+CIV3_HAND_WRITTEN(surface_draw_frame_rect);
+CIV3_HAND_WRITTEN(surface_wrap);
+CIV3_HAND_WRITTEN(surface_line_height);
+CIV3_HAND_WRITTEN(surface_baseline_height);
+CIV3_HAND_WRITTEN(surface_text_width);
+CIV3_HAND_WRITTEN(surface_set_clip);
+CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
+CIV3_HAND_WRITTEN(window_is_focused);
+CIV3_HAND_WRITTEN(button_set_text_style0);
+CIV3_RECOMPILED(window_set_state);
+CIV3_RECOMPILED(surface_fill_shaded);
+CIV3_RECOMPILED(surface_draw_text_fit);
+
+namespace {
+
+// The button's frame: its locals as the original's frame has them (the
+// rectangle at -0x2e0, a surface of its own at -0x2c4), and its calls
+// below them.
+constexpr uint32_t draw_depth = 0x2f4;
+
+struct Draw {
+	rc::Cpu& c;
+	const Control self;
+	const uint32_t surface;
+	const civ3::UiRect rect;
+	uint32_t entry;
+
+	int32_t size(uint32_t slot) const {
+		const uint32_t jsurface = rc::rd32(c.mem, surface + 4);
+		return jsurface ? static_cast<int32_t>(civ3::virtual_at(c, draw_depth, jsurface, slot)) : 0;
+	}
+	int32_t width() const { return size(0xd8); }
+	int32_t height() const { return size(0xdc); }
+	uint32_t sprite(uint32_t at, uint32_t state) const { return rc::rd32(c.mem, self.addr + at + 4 * state); }
+	static int32_t w_of(const rc::Cpu& c, uint32_t s) { return static_cast<int32_t>(rc::rd32(c.mem, s + 0x18)); }
+	static int32_t h_of(const rc::Cpu& c, uint32_t s) { return static_cast<int32_t>(rc::rd32(c.mem, s + 0x1c)); }
+	void draw(uint32_t s, int32_t x, int32_t y) {
+		civ3::method_at(c, draw_depth, civ3_sprite_draw, s, {surface, u32(x), u32(y), 0});
+	}
+	void tile(uint32_t s, int32_t x, int32_t y, int32_t w, int32_t h) {
+		civ3::method_at(c, draw_depth, civ3_surface_tile_sprite, surface, {s, 0, 0, u32(x), u32(y), u32(w), u32(h)});
+	}
+	void frame(uint32_t a, uint32_t b) {
+		civ3::method_at(c, draw_depth, civ3_surface_draw_frame_rect, surface, {rect.addr, a, b});
+	}
+	void inset() {
+		rect.left() += 1;
+		rect.top() += 1;
+		rect.right() -= 1;
+		rect.bottom() -= 1;
+	}
+};
+
+// The nine pieces of a framed button (its sprite tables by state, of
+// corners, edges and the centre), as many as it has.
+void draw_pieces(Draw& d, uint32_t st) {
+	rc::Cpu& c = d.c;
+	constexpr uint32_t left = 0x668, right = 0x674, top = 0x680, bottom = 0x68c, top_left = 0x698;
+	constexpr uint32_t top_right = 0x6a4, bottom_left = 0x6b0, bottom_right = 0x6bc, centre = 0x6c8;
+	const auto s = [&](uint32_t at) { return d.sprite(at, st); };
+	d.draw(s(top_left), 0, 0);
+	int32_t pieces = 1;
+	if (s(top_right)) {
+		pieces = 2;
+		d.draw(s(top_right), d.width() - Draw::w_of(c, s(top_right)), 0);
+	}
+	if (s(bottom_left)) {
+		++pieces;
+		d.draw(s(bottom_left), 0, d.height() - Draw::h_of(c, s(bottom_left)));
+	}
+	if (s(bottom_right)) {
+		++pieces;
+		const int32_t h = d.height();
+		const int32_t w = d.width();
+		d.draw(s(bottom_right), w - Draw::w_of(c, s(bottom_right)), h - Draw::h_of(c, s(bottom_right)));
+	}
+	if (s(left) && s(top_left) && s(bottom_left)) {
+		++pieces;
+		const int32_t h = d.height();
+		d.tile(s(left), 0, Draw::h_of(c, s(top_left)), Draw::w_of(c, s(left)),
+		       h - Draw::h_of(c, s(bottom_left)) - Draw::h_of(c, s(top_left)));
+	}
+	if (s(right) && s(top_right) && s(bottom_right)) {
+		++pieces;
+		const int32_t h = d.height();
+		const int32_t w = d.width();
+		d.tile(s(right), w - Draw::w_of(c, s(right)), Draw::h_of(c, s(top_right)), Draw::w_of(c, s(right)),
+		       h - Draw::h_of(c, s(bottom_right)) - Draw::h_of(c, s(top_right)));
+	}
+	if (s(top) && s(top_left) && s(top_right)) {
+		++pieces;
+		const int32_t w = d.width();
+		d.tile(s(top), Draw::w_of(c, s(top_left)), 0,
+		       w - Draw::w_of(c, s(top_right)) - Draw::w_of(c, s(top_left)), Draw::h_of(c, s(top)));
+	}
+	if (s(bottom) && s(bottom_left) && s(bottom_right)) {
+		++pieces;
+		const int32_t w = d.width();
+		const int32_t h = d.height();
+		d.tile(s(bottom), Draw::w_of(c, s(bottom_left)), h - Draw::h_of(c, s(bottom)),
+		       w - Draw::w_of(c, s(bottom_left)) - Draw::w_of(c, s(bottom_right)), Draw::h_of(c, s(bottom)));
+	}
+	if (s(centre) && pieces == 8) {
+		const int32_t h = d.height();
+		const int32_t w = d.width();
+		// Its x is the right edge's width, as the original has it.
+		d.tile(s(centre), Draw::w_of(c, s(right)), Draw::h_of(c, s(top)),
+		       w - Draw::w_of(c, s(left)) - Draw::w_of(c, s(right)),
+		       h - Draw::h_of(c, s(bottom)) - Draw::h_of(c, s(top)));
+	}
+}
+
+} // namespace
+
+// The draw: the background (a picture of the state, blended through the
+// alpha sprite where it has one; a fill of the state's colour; the nine
+// pieces of a frame; or frame lines), then the text, centred, cut with
+// "..." where it does not fit, unless the parent draws it (its slot 0x14).
+CIV3_THISCALL(button_draw, 0) {
+	const Control self(c, c.ecx);
+	const uint32_t parent = parent_of(self);
+	set_state(c, ws::painting, parent);
+	if (!parent) return c.eax;
+	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x9c, {1, 1, 1});
+	Draw d{c, self, self.form().surface().addr, civ3::UiRect(c, c.esp - 0x2e0), c.esp};
+	civ3::method_at(c, draw_depth, civ3_surface_set_palette, d.surface, {rc::rd32(c.mem, civ3::globals::control_palette)});
+	const uint32_t jsurface = rc::rd32(c.mem, d.surface + 4);
+	if (jsurface) civ3::virtual_at(c, draw_depth, jsurface, 0xd0, {d.rect.addr});
+	const uint32_t window_state = jsurface ? civ3::virtual_at(c, draw_depth, rc::rd32(c.mem, d.surface + 4), 0xc0) : 0xff;
+	civ3::method_at(c, draw_depth, civ3_window_set_state, self.addr, {window_state});
+	int32_t st = static_cast<int32_t>(rc::rd32(c.mem, self.addr + 0x634));
+	if (st < 0 || st >= 3) {
+		if (self.pressed() || self.unknown_578()) st = 2;
+		else st = self.hovered() != 0 ? 1 : 0;
+	}
+	const uint32_t s = static_cast<uint32_t>(st);
+	if (const uint32_t picture = d.sprite(0x654, s)) {
+		const uint32_t alpha = rc::rd32(c.mem, self.addr + 0x660), canvas = rc::rd32(c.mem, self.addr + 0x664);
+		if (alpha && canvas) {
+			// The background behind the button, copied into a surface of its
+			// own, then the picture blended over it through the alpha.
+			const uint32_t local = c.esp - 0x2c4;
+			civ3::method_at(c, draw_depth, civ3_surface_construct, local);
+			const int32_t h0 = d.height(), w0 = d.width();
+			civ3::method_at(c, draw_depth, civ3_surface_init, local, {u32(w0), u32(h0), 0x10, 1, 0, 0});
+			const int32_t h1 = d.height(), w1 = d.width(), h2 = d.height(), w2 = d.width();
+			civ3::method_at(c, draw_depth, civ3_surface_copy_scaled, canvas,
+			                {local, u32(static_cast<int32_t>(rc::rd32(c.mem, self.addr + 0x1ac))),
+			                 u32(static_cast<int32_t>(rc::rd32(c.mem, self.addr + 0x1b0))), u32(w2), u32(h2), 0, 0,
+			                 u32(w1), u32(h1)});
+			const int32_t h = d.height();
+			const int32_t ph = Draw::h_of(c, picture);
+			const int32_t w = d.width();
+			civ3::method_at(c, draw_depth, civ3_sprite_draw_for_hud, picture,
+			                {alpha, local, d.surface, u32((w - Draw::w_of(c, picture)) / 2), u32((h - ph) / 2), 0});
+			civ3::method_at(c, draw_depth, civ3_surface_destruct, local);
+		} else {
+			const int32_t h = d.height();
+			const int32_t ph = Draw::h_of(c, picture);
+			const int32_t w = d.width();
+			d.draw(picture, (w - Draw::w_of(c, picture)) / 2, (h - ph) / 2);
+		}
+	} else if (const uint32_t color = d.sprite(0x648, s)) {
+		civ3::method_at(c, draw_depth, civ3_surface_fill_shaded, d.surface, {d.rect.addr, color});
+	} else if (d.sprite(0x698, s)) {
+		draw_pieces(d, s);
+	} else {
+		int32_t drawn = 0;
+		const uint32_t outline = u32(self.setting_60c());
+		if (outline != 0xffffffff) {
+			d.frame(outline, outline);
+			d.inset();
+			const uint32_t flags = rc::rd32(c.mem, parent + 0x9c);
+			if (!(flags & 0x1000) && civ3::method_at(c, draw_depth, civ3_window_is_focused, self.addr)) {
+				d.frame(u32(self.setting_60c()), u32(self.setting_60c()));
+				d.inset();
+				drawn = 1;
+			}
+		}
+		const bool pressed = self.pressed() != 0;
+		for (; drawn < self.setting_608(); ++drawn) {
+			const uint32_t light = u32(self.setting_600()), dark = u32(self.setting_604());
+			d.frame(pressed ? dark : light, pressed ? light : dark);
+			d.inset();
+		}
+		if (pressed) {
+			const int32_t k = self.setting_608();
+			d.rect.left() += k;
+			d.rect.top() += k;
+			d.rect.right() += k;
+			d.rect.bottom() += k;
+		}
+	}
+	const uint32_t text = self.text().get();
+	if (!text || !rc::rd8(c.mem, text)) return c.eax;
+	if (const int32_t style = static_cast<int32_t>(rc::rd32(c.mem, self.addr + 0x63c + 4 * s)); style >= 0)
+		civ3::method_at(c, draw_depth, civ3_button_set_text_style0, self.addr, {u32(style), 0xffffffff, 1, 1});
+	const uint32_t parent2 = parent_of(self);
+	if (!parent2) return c.eax;
+	if (civ3::virtual_at(c, draw_depth, parent2, 0x14, {self.addr, self.text().get(), u32(self.id())})) return c.eax;
+	if (s == 2) {
+		const int32_t dx = static_cast<int32_t>(self.unknown_5ec()), dy = static_cast<int32_t>(self.unknown_5f0());
+		d.rect.left() += dx;
+		d.rect.top() += dy;
+		d.rect.right() += dx;
+		d.rect.bottom() += dy;
+	}
+	const int32_t height = static_cast<int32_t>(civ3::method_at(
+		c, draw_depth, civ3_surface_wrap, d.surface,
+		{self.text().get(), u32(d.rect.right() - d.rect.left() - 6), 0, 0}));
+	const int32_t line = static_cast<int32_t>(civ3::method_at(c, draw_depth, civ3_surface_line_height, d.surface));
+	const int32_t base = static_cast<int32_t>(civ3::method_at(c, draw_depth, civ3_surface_baseline_height, d.surface));
+	const int32_t top = d.rect.top();
+	const int32_t y = (d.rect.bottom() - top - (height - line + base)) / 2 + top;
+	if (y >= 0) {
+		bool fits = rc::rd32(c.mem, d.surface + 0x1c) >= 2;
+		if (!fits) {
+			const int32_t room = d.rect.right() - d.rect.left() - 6;
+			fits = static_cast<int32_t>(civ3::method_at(c, draw_depth, civ3_surface_text_width, d.surface,
+			                                            {self.text().get()})) <= room;
+		}
+		if (fits) {
+			const int32_t left = d.rect.left();
+			return civ3::method_at(c, draw_depth, civ3_surface_draw_text_fit, d.surface,
+			                       {self.text().get(), u32(left + 3), u32(y), u32(d.rect.right() - left - 6)});
+		}
+	}
+	// Too long: the text cut at the room less "...", then "..." after it.
+	d.rect.left() += 3;
+	d.rect.right() -= 3;
+	const int32_t dots = static_cast<int32_t>(
+		civ3::method_at(c, draw_depth, civ3_surface_text_width, d.surface, {civ3::globals::str_ellipsis}));
+	d.rect.right() = d.rect.right() - dots;
+	civ3::method_at(c, draw_depth, civ3_surface_set_clip, d.surface, {d.rect.addr});
+	if (const uint32_t t = self.text().get())
+		civ3::method_at(c, draw_depth, civ3_surface_draw_text_left_in_rect, d.surface,
+		                {t, d.rect.addr, static_cast<uint32_t>(std::strlen(civ3::ptr(c, t)))});
+	if (const uint32_t js = rc::rd32(c.mem, d.surface + 4)) civ3::virtual_at(c, draw_depth, js, 0xc4);
+	const int32_t span = d.rect.right() - d.rect.left();
+	d.rect.right() = d.rect.right() + span;
+	d.rect.left() = d.rect.left() + span;
+	return civ3::method_at(c, draw_depth, civ3_surface_draw_text_left_in_rect, d.surface,
+	                       {civ3::globals::str_ellipsis, d.rect.addr, 3});
+}
