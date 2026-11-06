@@ -113,7 +113,10 @@ without a long run.
   add` or `git archive` into a scratch directory, with its own build directory), never
   from a worktree you're editing: the whole overrides suite and the full selfcheck
   (`python -m recomp.tests.selfcheck`). Judge a run's speed by its "ran in" line; the
-  rest may be time waiting for the lock.
+  rest may be time waiting for the lock. A commit that touches neither the game's
+  code (hand-written, HLE that game state depends on, `driver.cpp`) nor the
+  recompiler, such as platform input, display or the debug overlay, skips this:
+  building it and running the tests of what it touches is enough.
 - **`driver.cpp` changes** discard every kept Unicorn result: land them in a commit of
   their own.
 - **Don't end a turn** while a run you need is still going.
