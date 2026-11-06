@@ -56,6 +56,11 @@ def box(rng, lay, st, edge, places, guests, ctx, size=SIZE, FORM=FORM, BASE=BASE
     obj[FORM - 4:FORM] = d(0)
     obj[BASE - 4:BASE] = d(0)
     n = (0, 1, 3, 8)[edge] if edge is not None else rng.randrange(9)
+    # A radio list of more rows than its most a column (engine_choice_draw's
+    # RADIO_PART: 10 or 18) splits them into columns; nothing bounds a
+    # popup's rows.
+    if FORM == RADIO_FORM and edge is None and rng.random() < 0.3:
+        n = rng.randrange(11, 40)
     ids = rng.sample(range(0, 40), n)
     b = scenario_list.constructed(rng, places)
     scenario_list.nodes(rng, lay, st, places, [(i, rng.choice(NAMES), 0) for i in ids], b)

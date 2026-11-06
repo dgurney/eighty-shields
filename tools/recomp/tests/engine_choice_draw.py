@@ -3,9 +3,10 @@ overrides suite (civ3/ui/choice_lists_draw.cpp, docs/re/engine-controls.md,
 "The radio list's and the check box's drawing").
 
 - radio-list-drawn, radio-list-drawn-form, check-box-drawn: a list
-  (engine_check_box.py's box) as it is shown: its pictures (the engine's
-  text sprites, cut 32 by 32, or the front end's 16 by 16, or none before
-  they are cut), its callbacks and colours, its rows' lines as the radio
+  (engine_check_box.py's box) as it is shown: its pictures (the radio
+  list's static sprites, never cut, so of size 0; the check box's the
+  engine's text sprites, cut 32 by 32, or the front end's 16 by 16, or
+  none before they are cut), its callbacks and colours, its rows' lines as the radio
   list's measure leaves them (one or more; the check box's adds leave 0,
   which nothing changes), its list part's look, place, margins and sizes
   as the attach and the measures leave them (a column's rows at least
@@ -93,6 +94,54 @@ def images(rng, lay, st, edge):
     return out
 
 
+# What a radio list's measure and draws read that the game never changes
+# from the list part's defaults (docs/re/engine-controls.md, "The radio
+# list's and the check box's drawing"). Its lists are the popups' choices'
+# (kind 16, the script's default: 0x00610e9f), the domestic advisor's
+# (0x00522ed2, whose part only window_set_bounds sets, 0x0052372d) and
+# 0x005cf5b1's, and the reset (list_part_reset) gives each its defaults:
+# list_part_image_defaults' gap 6 (0x00730098) and most rows 18
+# (0x007300a0), which no instruction writes, and list_part_live_defaults'
+# margin and text indent (0x00cad4c0, 0x00cad4bc), only read, so 0. Of
+# the popups' shared part only the width and height (0x00610d20,
+# 0x00610cb0), the columns (`col`, 0x00611085) and the most rows are
+# written: `checkbox` and `listbox` set those with another kind, and
+# 0x0041b8fe sets 10 for its list. Nothing writes a part's own row height
+# (+0x4c, -1) either.
+RADIO_PART = {"gap": 6, "most": (18, 10)}
+# The drawing font's baseline height (drawing.font's live one).
+LIVE_BASELINE = 12
+
+
+def radio_images(lay, st):
+    """A radio list's pictures: radio_list_defaults' (0x007303f0), the
+    three static sprites at 0x00cc36ac, which the constructor and the reset
+    give it and nothing else does. Only the engine's start cuts them
+    (0x0061dbf0, at 0x006203ec behind its flags' bit 0x20), and its one
+    caller passes 0x9a87 (docs/re/engine-legacy.md), so they stay as their
+    constructor (0x005f7e50) leaves them: of size 0."""
+    from . import engine_menus
+    out = []
+    for _ in range(3):
+        a = lay.place(0x2C, 0)
+        st.write(a, engine_menus.sprite(0, 0, 0))
+        out.append(a)
+    return out
+
+
+def live_font(lay, st):
+    """A font with its jgl font, as the font table's are (list_font_defaults,
+    the default font: 0x0054d3e0 makes them all from LSANS.TTF), with the
+    drawing font's metrics."""
+    jgl = lay.place(0x24, 0)
+    st.write(jgl, bytes(0x24))
+    data = bytearray(0x20)
+    struct.pack_into("<Iiiiiii", data, 4, jgl, -1, 16, LIVE_BASELINE, 0, 12, 4)
+    address = lay.place(len(data), 0)
+    st.write(address, data)
+    return address
+
+
 def complete(rng, lay, st, places, guests, ctx, edge, member, form, part, radio):
     """A radio list's or a check box's (`member`, its form and its list's
     part at those addresses) pictures, callbacks, rows' lines, look and
@@ -100,7 +149,7 @@ def complete(rng, lay, st, places, guests, ctx, edge, member, form, part, radio)
     surface; the rows' count is ctx's check-box-ids'."""
     from . import scenario_list
     n = len(ctx["check-box-ids"])
-    pics = images(rng, lay, st, edge)
+    pics = radio_images(lay, st) if radio else images(rng, lay, st, edge)
     if radio:
         st.write(member + 4, b"".join(d(x) for x in pics))
         st.write(member + 0x10, d(guests["cdecl1"] if rng.random() < 0.5 else 0)
@@ -119,11 +168,18 @@ def complete(rng, lay, st, places, guests, ctx, edge, member, form, part, radio)
     look = rng.randrange(8)
     width = rng.choice((0, rng.randrange(200, 400)))
     height = rng.choice((0, rng.randrange(60, 300)))
-    margin, gap = rng.randrange(0, 9), rng.randrange(0, 11)
+    # A radio list's margin, gap, text indent and row height of its own are
+    # its list part's defaults, which nothing changes (RADIO_PART), and its
+    # most rows a column the defaults' or the one popup's that sets them.
+    if radio:
+        margin, gap, indent = 0, RADIO_PART["gap"], 0
+        most = rng.choice(RADIO_PART["most"])
+    else:
+        margin, gap, indent = rng.randrange(0, 9), rng.randrange(0, 11), rng.choice((0, 0, 16, 32))
+        most = rng.randrange(1, 9)
     # The columns and a column's rows as the measures leave them: the radio
     # list's split its rows into columns of at most its most; the check
     # box's one column of them all, its columns the part's (one).
-    most = rng.randrange(1, 9)
     columns, column_rows = 1, max(n, 1)
     if radio:
         column_rows = min(n, most)
@@ -137,27 +193,38 @@ def complete(rng, lay, st, places, guests, ctx, edge, member, form, part, radio)
     # pictures, which then leaves the surface's baseline height, 0 for a
     # font without its jgl font; a fixed height divides by it, and its
     # lists have a height of their own.
-    own = rng.choice((-1, -1, rng.randrange(4, 31)))
-    if not pics[0] and own == -1 and look & 1 and height:
-        own = rng.randrange(4, 31)
-    row_height = rng.randrange(8, 33) if pics[0] or own != -1 else rng.choice((0, 12))
+    if radio:
+        # The pictures' height is 0, so a row is the surface's baseline
+        # height: its live font's (live_font).
+        own, row_height = -1, LIVE_BASELINE
+    else:
+        own = rng.choice((-1, -1, rng.randrange(4, 31)))
+        if not pics[0] and own == -1 and look & 1 and height:
+            own = rng.randrange(4, 31)
+        row_height = rng.randrange(8, 33) if pics[0] or own != -1 else rng.choice((0, 12))
     column_width = rng.randrange(20, 60)
     window_width = columns * (column_width + gap) + 2 * margin
     window_height = column_rows * (row_height + gap)
     st.write(part + 0x24, bytes((look,)))
     st.write(part + 0x30, struct.pack("<2i", width, height))
-    st.write(part + 0x38, struct.pack("<i", rng.choice((0, 0, 16, 32))))
+    st.write(part + 0x38, struct.pack("<i", indent))
     st.write(part + 0x44, struct.pack("<4i", margin, gap, own, columns))
     st.write(part + 0x54, struct.pack("<i", most))
     st.write(part + 0x58, struct.pack("<2i", columns, column_rows))
     st.write(part + 0x60, struct.pack("<4i", window_width, window_height, column_width, row_height))
     st.write(part + 0xBC, d(rng.choice((-1, -1, 0x80007BFF))))
     # Its fonts and text styles, the list part's defaults.
-    st.write(part + 0x74, d(_drawing.value(rng, lay, st, "drawing-font", 2, places, guests, ctx)) + d(0) + d(0))
+    font = live_font(lay, st) if radio else _drawing.value(rng, lay, st, "drawing-font", 2, places, guests, ctx)
+    st.write(part + 0x74, d(font) + d(0) + d(0))
     for at, v in ((0x80, 0x80000000), (0x8C, -1), (0x98, 1), (0xA4, 1)):
         st.write(part + at, d(v) * 3)
     ctx["choice-size"] = (window_width, window_height)
-    st.write(form + 0x274, surface_bytes(rng, lay, st, places, guests, ctx, (window_width, window_height)))
+    surface = bytearray(surface_bytes(rng, lay, st, places, guests, ctx, (window_width, window_height)))
+    if radio:
+        # Its surface's font is the part's, which a row's draw gives it, or
+        # the default font (surface_baseline_height's for none).
+        struct.pack_into("<I", surface, 0x5c, live_font(lay, st))
+    st.write(form + 0x274, bytes(surface))
 
 
 def drawn(rng, lay, st, edge, places, guests, ctx, radio: bool) -> int:

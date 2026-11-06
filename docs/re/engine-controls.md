@@ -903,6 +903,18 @@ Left and 4 add a column's rows, Right and 6 take them away, each undone
 where it leaves the rows, then the hovered, old and new rows are drawn and
 the form blitted, 1; other keys 0.
 
+A radio list's pictures are `radio_list_defaults`' three static sprites
+(0x00cc36ac), which only the engine's start would cut (0x0061dbf0, at
+0x006203ec behind its flags' bit 0x20, which its one caller's 0x9a87
+lacks): they keep their constructor's size of 0, so its text indent is 0
+and its rows are the surface's baseline height. Its margin, gap (6), text
+indent and row height of its own are the list part's defaults, which no
+code changes for its parts (the popups' choices', the domestic advisor's
+and 0x005cf5b1's); of the popups' shared part only the width, height,
+columns (`col`) and most rows (18, or 10 at 0x0041b8fe) are written. So a
+column's width over the text's never comes to 0 in the measure's division,
+and a chosen row's dotted frame is always wider than a pixel.
+
 The tests' lists (`engine_choice_draw.py`) have the surfaces of the
 drawing world. A list's own surface has the list's size but one row of
 pixels that every row shares (pitch 0), as the data region cannot hold a
