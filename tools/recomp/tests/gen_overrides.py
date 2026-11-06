@@ -638,6 +638,9 @@ COPY_MAX = 0x10000
 # a player's units reads (city_turn's phase-reviewer).
 WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-dealer", "phase-negotiator", "phase-valuer", "phase-trader", "trader-screen", "phase-spy", "phase-spy-player"} | set(unit_move.FIRST)
 WIDE_KINDS |= set(map_rivers.WIDE) | set(map_generation.WIDE) | set(map_terrain.WIDE)
+# The explosions' shade tables (0x0062c090), of 15 to 31 tables of 0x10000
+# bytes, whose heap ("heap" in overrides.toml) is in the BIG region.
+WIDE_KINDS |= {"shade-tables-out"}
 # The scenario a load reads a file into: its stream's buffer and the
 # sections' arrays take a heap that the data region has no room for beside
 # the scenario and the files (a heap that fills starts again at its start,
@@ -714,6 +717,9 @@ LIMITS |= {name: (0x1000000, 30) for name in ("territory_recompute_borders", "sc
 # real games' 16 (a square of 33 tiles a side), by its bombardment value and
 # the enemies' air danger there (unit_move.py).
 LIMITS["unit_ai_air_bombard"] = (0x1000000, 30)
+# And the explosions' shade tables, which fill 15 to 31 tables of 32768
+# colours, asking jgl's pixel format twice for each (0x0062c090).
+LIMITS["shade_tables_make"] = (0x8000000, 120)
 
 INT32_EDGES = [0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF]
 INDEX_EDGES = [0, 1, 31, 32, 0x7FF]
@@ -4343,6 +4349,7 @@ GAME_STUBS["avi_player_tick"] = Guest(0, ("ud2",), this=True, game=True)
 CALLBACKS |= ui.engine_windows.callbacks()
 CALLBACKS |= ui.engine_window_parts.callbacks()
 CALLBACKS |= ui.engine_window_drawing.callbacks()
+CALLBACKS |= ui.engine_leftovers.callbacks()
 CALLBACKS |= ui.engine_window_pointer.callbacks()
 CALLBACKS |= ui.engine_window_create.callbacks()
 TEST_IMPORT_STUBS["window_cursor_update"] = ui.engine_window_pointer.imports()
@@ -5613,7 +5620,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         st.write(unit_queries.BATTLE_PREFS_MARK, bytes(4))
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
-        heap = lay.place(HEAP_HEADER + heap_size, 0) + HEAP_HEADER if thread else 0
+        # A wide test's heap larger than half the data region takes the BIG
+        # region after the wide placements' two rooms; others keep theirs
+        # in the data region, as they were made for.
+        if thread and wide and heap_size > DATA_SIZE // 2:
+            heap = BIG + 2 * WIDE_ROOM + HEAP_HEADER
+        else:
+            heap = lay.place(HEAP_HEADER + heap_size, 0) + HEAP_HEADER if thread else 0
         # Before its first block, a heap block's header, whose last byte is
         # no blank (alloc() keeps the byte before each later block so): the
         # trim of an empty string reads the byte before it (string_trim_end).

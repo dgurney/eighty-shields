@@ -306,3 +306,27 @@ that the sprite's load takes. The surface's pixels are given back once
 after each pass and once more at the end, but not on the size checks'
 early returns; a failed load leaves the block allocated. These are the
 original's.
+
+## The shade tables
+
+`shade_tables_make(out, path)` (0x0062c090, `civ3/engine/shade_tables.cpp`)
+makes the explosions' colour tables where `*out` (0x009c7344, which both
+callers, 0x0054b9a0 and 0x0054b9f0, free and clear first) has none. It reads
+the PCX at `path` (the search path's `Art\ExplosionPalette.pcx`) with a
+palette and a surface of its frame, copies the palette's 256 RGB entries
+(the jgl palette's slot 0x10) and keeps the first 16 that are not the PCX's
+transparent blue (0, 0, 255), with their indices. Then `operator new` gives
+15 + n tables of 32768 16-bit colours (0x10000 bytes each), indexed by a
+colour in the screen's format (jgl's slot 0xb4: 1 for RGB565, else 555), for
+every colour whose components are multiples of 8: table k - 1 holds the
+colour scaled by k * 128 / 256 (k = 1 to 15), and table 15 + m the blend of
+colour m, weighted by its palette index, toward each colour weighted by 256
+less it, each component the sum's high byte. The format is asked twice for
+each entry, the index's and the value's, as the original packs each.
+Without a jgl palette, where the PCX could not be read (an install without
+the file), the original reads its RGB buffer unset; the rewrite takes no
+colours then, so 15 tables (AGENTS.md, unset reads).
+
+Its tests (`engine_leftovers.py`'s shade worlds) take the heap in the BIG
+region, as the tables do not fit the data region, and raise Unicorn's limit
+(`gen_overrides.LIMITS`).

@@ -33,6 +33,15 @@ bar's hover (civ3/ui/menu_bar.cpp).
   static sprites of 16 by 16 pixels (jackal.pcx's, 0x006290d0) with their
   jgl sprites; row-icon-form: the form a list box draws its rows in, with
   its surface, or none.
+- shade-tables-out: the explosion palette's global (0x009c7344), as its
+  callers pass it: no tables yet (they free and clear it first), now and
+  then made already.
+- shade-jgl: jgl with its pixel format (slot 0xb4, shade_format: 1 for
+  RGB565, 2 for 555, the same for the whole run) and, through the FLC
+  world's mark that palette_construct's stub reads (flc.py), the palette's
+  jgl palette, whose entries (slot 0x10, shade_entries) are a palette of
+  the PCX's transparent blue (0, 0, 255) with some colours among it: none,
+  a few, and more than the 16 the tables take.
 """
 
 from __future__ import annotations
@@ -42,7 +51,8 @@ import struct
 KINDS = {"progress-window-painted": 6, "progress-jgl": 1, "menu-bar-hovered": 6, "menu-bar-hover-x": 1,
          "menu-bar-hover-y": 1, "menu-bar-last-x": 1, "menu-bar-last-y": 1, "sink-defaults": 4, "sink-x": 1,
          "sink-y": 1, "sink-host": 5, "sink-hit-x": 1, "sink-hit-y": 1,
-         "row-icon-folder": 1, "row-icon-file": 1, "row-icon-up": 1, "row-icon-form": 2}
+         "row-icon-folder": 1, "row-icon-file": 1, "row-icon-up": 1, "row-icon-form": 2,
+         "shade-tables-out": 4, "shade-jgl": 5}
 ORDER = list(KINDS)
 
 # The opener's colours for a jgl format of 1 and otherwise (0x005584f0).
@@ -52,7 +62,8 @@ COLOURS = ((0x8000FFFF, 0x8000B676, 0x8000FFBB), (0x80007FFF, 0x80005B36, 0x8000
 def _guests():
     from . import engine_legacy, engine_window_pointer
     return tuple(dict.fromkeys(engine_legacy.GUESTS["progress-window"] + engine_window_pointer._guests()
-                               + (("engine_pump", None), ("thiscall2", None))))
+                               + (("engine_pump", None), ("thiscall2", None), ("shade_format", None),
+                                  ("shade_entries", None))))
 
 
 GUESTS = {k: _guests() for k in KINDS}
@@ -217,4 +228,43 @@ def value(rng, lay, st, base: str, edge, places: dict, guests: dict, ctx: dict):
         data[0x274:0x274 + 0x2B8] = st.read_written(surface, 0x2B8)
         st.write(a, bytes(data))
         return a
+    if base == "shade-tables-out":
+        a = lay.place(4, 0)
+        made = (edge == 0) if edge is not None else rng.randrange(8) == 0
+        st.write(a, struct.pack("<I", 0x20000400 if made else 0))
+        return a
+    if base == "shade-jgl":
+        from . import flc
+        from .ui import vtable_of
+        e = edge if edge is not None else rng.randrange(5)
+        rgb = bytearray(b"\0\0\xff" * 256)
+        count = (0, 1, 7, 16, 40)[e]
+        for i in rng.sample(range(256), count):
+            colour = (rng.randrange(256), rng.randrange(256), rng.randrange(256))
+            rgb[3 * i:3 * i + 3] = bytes(colour if colour != (0, 0, 255) else (0, 0, 0))
+        table = lay.place(0x300, 0)
+        st.write(table, bytes(rgb))
+        palette = lay.place(12, 0)
+        st.write(palette, struct.pack("<III", vtable_of(lay, st, {0x10: "shade_entries"}, guests), 0, table))
+        st.write(flc.FLC_WORLD_MARK, struct.pack("<II", flc.FLC_WORLD_MAGIC, palette))
+        jgl = lay.place(8, 0)
+        st.write(jgl, struct.pack("<II", vtable_of(lay, st, {0xB4: "shade_format"}, guests), rng.choice((1, 2))))
+        return jgl
     raise ValueError(base)
+
+
+def callbacks():
+    from .gen_overrides import Guest
+    from . import answers
+    return {
+        # jgl's pixel format (slot 0xb4): the run's, which the jgl object of
+        # shade-jgl holds at +4.
+        "shade_format": Guest(0, ("mov eax, dword ptr [ecx+4]", "ret"), this=True,
+                              returns=answers.one_of(1, 2, why="jgl's pixel format: 1 for RGB565, 2 for 555")),
+        # A jgl palette's entries (slot 0x10: buffer, first, count): `count`
+        # of its RGB triples from `first`, which the palette holds at +8.
+        "shade_entries": Guest(3, ("push esi", "push edi", "mov esi, dword ptr [ecx+8]", "mov eax, dword ptr [esp+16]",
+                                   "lea eax, [eax+eax*2]", "add esi, eax", "mov edi, dword ptr [esp+12]",
+                                   "mov ecx, dword ptr [esp+20]", "lea ecx, [ecx+ecx*2]", "rep movsb", "pop edi",
+                                   "pop esi", "ret 12"), this=True),
+    }

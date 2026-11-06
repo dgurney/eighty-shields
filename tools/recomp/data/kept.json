@@ -1397,6 +1397,7 @@
   "search_path_find": {"frame": [], "registers": []},
   "search_path_fopen": {"frame": [], "registers": []},
   "search_path_set_folder": {"frame": [], "registers": []},
+  "shade_tables_make": {"frame": [], "registers": []},
   "shortsort": {"frame": [], "registers": []},
   "sight_building_sees_tile": {"frame": [], "registers": []},
   "sight_clear_radar_cover": {"frame": [], "registers": []},
