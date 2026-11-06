@@ -1581,8 +1581,9 @@ TEST_IMPORT_STUBS = {
     "city_form_load_art": {name: Guest(nargs, body, recorded=False)
                            for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
 }
-# The advisors' screens read their labels along the search path too, and
-# the AI's words on the diplomacy screen their script.
+# The advisors' screens read their labels along the search path too, the
+# AI's words on the diplomacy screen their script, and a popup's script the
+# picture of its #sprite word (pcx_image_size's mapped file).
 TEST_IMPORT_STUBS |= {test: {name: Guest(nargs, body, recorded=False)
                              for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()}
                       for test in ("trade_advisor_show", "science_advisor_show", "culture_advisor_show",
@@ -1590,7 +1591,7 @@ TEST_IMPORT_STUBS |= {test: {name: Guest(nargs, body, recorded=False)
                                    "advisor_advice", "advisor_quip", "foreign_advisor_word",
                                    "diplomacy_form_print_ai_message", "game_start", "civilopedia_read",
                                    "civilopedia_show", "world_setup_load_art", "player_setup_load_art",
-                                   "title_load_art")}
+                                   "title_load_art", "popup_read_script")}
 # The campaigns' record's tests (hall_of_fame.py) list a folder with
 # FindFirstFileA's wildcards, as the platform's directory search does, and
 # find files along the search path, as the platform's attributes tell the
