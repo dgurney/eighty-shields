@@ -53,6 +53,13 @@ bar's hover (civ3/ui/menu_bar.cpp).
   jgl palette, whose entries (slot 0x10, shade_entries) are a palette of
   the PCX's transparent blue (0, 0, 255) with some colours among it: none,
   a few, and more than the 16 the tables take.
+- browser-layout: what the file window passes the file browser's open: the
+  settings word 0x80020 and its list box's, text field's, OK's and
+  Cancel's rectangles, the buttons' by their images' widths; the stubs'
+  first results none now and then, so that its parts are made (the
+  buttons', the list's bounds').
+- browser-jgl: jgl (drawing-jgl's) with its instance's slot (0x24) too,
+  which the file browser's open makes its LISTBOX with.
 - control-grid-input: a picture grid as engine_control_parts makes it,
   entered at its body's `this` (the grid plus 0xe0), with the mouse slots'
   callbacks (+0xbc to +0xd8, each none or a cdecl one) and its region table
@@ -75,7 +82,7 @@ KINDS = {"progress-window-painted": 6, "progress-jgl": 1, "menu-bar-hovered": 6,
          "sink-y": 1, "sink-host": 5, "sink-hit-x": 1, "sink-hit-y": 1,
          "row-icon-folder": 1, "row-icon-file": 1, "row-icon-up": 1, "row-icon-form": 2,
          "shade-tables-out": 4, "shade-jgl": 5, "control-grid-input": 6, "control-grid-input-v": 3,
-         "control-grid-input-vpart": 3, "control-grid-x": 1, "control-grid-y": 1, "control-grid-key": 12}
+         "control-grid-input-vpart": 3, "control-grid-x": 1, "control-grid-y": 1, "control-grid-key": 12, "browser-jgl": 1, "browser-layout": 1}
 ORDER = list(KINDS)
 
 # The opener's colours for a jgl format of 1 and otherwise (0x005584f0).
@@ -86,7 +93,7 @@ def _guests():
     from . import engine_legacy, engine_window_pointer
     return tuple(dict.fromkeys(engine_legacy.GUESTS["progress-window"] + engine_window_pointer._guests()
                                + (("engine_pump", None), ("thiscall2", None), ("shade_format", None),
-                                  ("shade_entries", None))))
+                                  ("shade_entries", None), ("browser_instance", None))))
 
 
 GUESTS = {k: _guests() for k in KINDS}
@@ -372,6 +379,26 @@ def value(rng, lay, st, base: str, edge, places: dict, guests: dict, ctx: dict):
                       "control-grid-input-vpart": parts.GRID_PART}[base]
     if base in ("control-grid-x", "control-grid-y"):
         return ctx["control-grid-point"][base.endswith("y")] & 0xFFFFFFFF
+    if base == "browser-layout":
+        # The file window's (0x004a0246..0x004a0348), its buttons laid out
+        # by the widths of their images (0x00b3e220, 0x00b3e8f0).
+        ok, cancel = rng.randrange(40, 121), rng.randrange(40, 121)
+        a = lay.place(0x44, 0)
+        st.write(a, struct.pack("<17I", 0x80020, 0xE, 0x2A, 0x13F, 0x14A, 0x11, 0x14C, 0x13D, 0x160,
+                                0x110, 0x16A, ok + 0x110, 0x184, ok + 0x116, 0x16A, cancel + ok + 0x116, 0x184))
+        if rng.randrange(2):
+            ctx["first-results"] = [0] * rng.randrange(2, 14)
+        return a
+    if base == "browser-jgl":
+        drawing.value(rng, lay, st, "drawing-jgl", None, places, guests, ctx)
+        data = bytearray(st.read_written(ctx["drawing"]["jgl"], 16)) + bytes(8)
+        slots = {0x24: "browser_instance", 0x78: "drawing_new_palette", 0x80: "drawing_new_sprite", 0x90: "drawing_ok1",
+                 0x94: "drawing_destroy_sprite", 0x9C: "drawing_ok3", 0xA0: "drawing_get_scale", 0xB8: "drawing_ok0",
+                 0xBC: "drawing_ok0", 0xC0: "drawing_ok2", 0xC4: "drawing_ok0"}
+        struct.pack_into("<I", data, 0, drawing.table(lay, st, guests, slots))
+        jgl = lay.place(24, 0)
+        st.write(jgl, bytes(data))
+        return jgl
     if base == "control-grid-key":
         return GRID_KEYS[edge] if edge is not None else rng.choice(GRID_KEYS)
     raise ValueError(base)
@@ -381,6 +408,9 @@ def callbacks():
     from .gen_overrides import Guest
     from . import answers
     return {
+        # jgl's module instance (slot 0x24), the game's, which it holds as
+        # it is made.
+        "browser_instance": Guest(0, ("mov eax, 0x400000", "ret"), this=True),
         # jgl's pixel format (slot 0xb4): the run's, which the jgl object of
         # shade-jgl holds at +4.
         "shade_format": Guest(0, ("mov eax, dword ptr [ecx+4]", "ret"), this=True,

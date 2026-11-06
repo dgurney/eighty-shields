@@ -289,6 +289,25 @@ clears its strings as the constructor does, releases the three icons and destroy
 its LISTBOX; its icons are read from jackal.pcx at x 1, 18 and 35 of its first row,
 16 by 16 pixels each (0x006290d0), or made blank where the file cannot be read.
 
+Its open (0x00628db0, `file_browser_open`, thiscall: an unused first
+argument, the window, the layout, the flags) has one caller, the file
+window's (0x004a034c), which passes 0, its form, a local layout and the
+flags 2: the settings word 0x80020 and the list box's (14, 42, 319, 330),
+the text field's (17, 332, 317, 352), OK's and Cancel's rectangles, the
+buttons' side by side from x 272 by their images' widths (0x00b3e220,
+0x00b3e8f0). It constructs a surface that nothing uses, gives 0x10
+without a window or layout, closes the browser, keeps the layout at
+`file_browser_settings`, takes the window, calls jgl's slot 0x9c (1, 1, 1),
+reads its icons where the flags have 1 (never: 2), and keeps the flags.
+Then it makes the text field (`text_field_create`, a limit of 0x104, its
+slot 4 with 0), OK (-1) and Cancel (-2) with three of
+`popup_button_images` each, clears the list box and sets its list part's
+bounds, the rows' text one and a half file icons in (the part's +0x38),
+the rows' callback `file_browser_row_icon`, and makes the LISTBOX with
+jgl's instance (slot 0x24). A part's error ends it with that error after
+the surface's destruction; it gives 1 where the LISTBOX is not made, else
+0.
+
 The original moves between folders by changing the process's current
 directory: it takes a copy of it as it opens (`opened_in`), lists the
 current one (`FindFirstFileA(".\*")`), looks the names it is given up

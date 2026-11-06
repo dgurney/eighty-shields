@@ -11,6 +11,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/file_browser.h"
 
+#include <array>
 #include <cstring>
 #ifdef _WIN32
 // The UCRT's name for it; it folds ASCII only in the C locale.
@@ -38,6 +39,10 @@ CIV3_HAND_WRITTEN(file_browser_up_icon_construct);
 CIV3_HAND_WRITTEN(file_browser_up_icon_register);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(file_browser_row_icon);
+CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(text_field_set_limit);
+CIV3_HAND_WRITTEN(list_part_set_bounds_rect);
+CIV3_RECOMPILED(text_field_create);
 
 namespace civ3::ui {
 
@@ -282,4 +287,81 @@ CIV3_CDECL(file_browser_row_icon) {
 CIV3_CDECL(file_window_row_icon) {
 	if (!rc::rd32(c.mem, civ3::globals::list_box_drawing) || !rc::rd32(c.mem, civ3::globals::file_window_open)) return c.eax;
 	return civ3::call(c, civ3_file_browser_row_icon, {A(0), A(1), A(2), A(3), A(4), A(5)});
+}
+
+// open(_, parent, layout, flags): the browser made in `parent` (the file
+// window's form) from the layout its one caller passes (0x004a034c: the
+// settings word, which it keeps at file_browser_settings with the rest, and
+// the list box's, the text field's, OK's and Cancel's rectangles), after
+// its close: its icons read where flags has 1, its text field of up to
+// 0x104 characters, its buttons with the popups' images, its list box in
+// its rectangle with the row icons, and its LISTBOX. 0x10 without a parent
+// or layout, a part's error, or 1 where the LISTBOX cannot be made.
+CIV3_THISCALL(file_browser_open, 4) {
+	using namespace civ3;
+	const FileBrowser self(c, c.ecx);
+	// The scratch surface the original constructs (and nothing uses), where
+	// its frame has it; the calls go below it.
+	constexpr uint32_t depth = 0x2d8;
+	const uint32_t surface = c.esp - 0x2c4;
+	method_at(c, depth, civ3_surface_construct, surface);
+	const auto done = [&](uint32_t result) {
+		method_at(c, depth, civ3_surface_destruct, surface);
+		return result;
+	};
+	const uint32_t parent = A(1), layout = A(2), flags = A(3);
+	if (!layout || !parent) return done(0x10);
+	direct_at<ui::file_browser_close>(c, depth, self);
+	for (uint32_t k = 0; k < 0x44; k += 4) rc::wr32(c.mem, globals::file_browser_settings + k, rc::rd32(c.mem, layout + k));
+	self.window() = parent;
+	if (const uint32_t jgl = rc::rd32(c.mem, globals::jgl)) virtual_at(c, depth, jgl, 0x9c, {1, 1, 1});
+	if (flags & FileBrowser::own_icons) {
+		if (const auto error = static_cast<uint32_t>(direct_at<ui::file_browser_load_icons>(c, depth))) return done(error);
+	}
+	self.flags() = flags;
+	// The list box's and the text field's rectangles.
+	constexpr uint32_t list_rect = 0x674, field_rect = 0x684;
+	for (uint32_t k = 0; k < 16; k += 4) {
+		rc::wr32(c.mem, self.addr + field_rect + k, rc::rd32(c.mem, layout + 0x14 + k));
+		rc::wr32(c.mem, self.addr + list_rect + k, rc::rd32(c.mem, layout + 4 + k));
+	}
+	// A rectangle's left, top, width and height.
+	const auto place = [&](uint32_t rect) -> std::array<uint32_t, 4> {
+		const uint32_t l = rc::rd32(c.mem, rect), t = rc::rd32(c.mem, rect + 4);
+		return {l, t, rc::rd32(c.mem, rect + 8) - l, rc::rd32(c.mem, rect + 12) - t};
+	};
+	const uint32_t field = self.addr + FileBrowser::field_at;
+	const auto [fx, fy, fw, fh] = place(self.addr + field_rect);
+	method_at(c, depth, civ3_text_field_create, field, {fx, fy, fw, fh, parent, 0});
+	method_at(c, depth, civ3_text_field_set_limit, field, {0x104});
+	virtual_at(c, depth, field, 4, {0});
+	// OK (-1) and Cancel (-2), each with three of the popups' button images.
+	const auto button = [&](uint32_t at, uint32_t id, uint32_t rect) {
+		const auto [x, y, w, h] = place(rect);
+		return method_at(c, depth, civ3_button_create, self.addr + at, {0, id, x, y, w, h, parent, 0});
+	};
+	const auto images = [&](uint32_t at, uint32_t first) {
+		for (uint32_t k = 0; k < 3; ++k)
+			rc::wr32(c.mem, self.addr + at + 0x654 + 4 * k, rc::rd32(c.mem, globals::popup_button_images + 4 * (first + k)));
+	};
+	if (const uint32_t error = button(FileBrowser::ok_at, ~0u, layout + 0x24)) return done(error);
+	images(FileBrowser::ok_at, 0);
+	const uint32_t error = button(FileBrowser::cancel_at, ~1u, layout + 0x34);
+	images(FileBrowser::cancel_at, 3);
+	if (error) return done(error);
+	direct_at<ui::list_box_clear>(c, depth, self.list());
+	// The list box's list part, through its vbtable.
+	const uint32_t list = self.list().addr;
+	const auto part = [&] { return list + 4 + rc::rd32(c.mem, rc::rd32(c.mem, list + 4) + 8); };
+	if (const uint32_t e = method_at(c, depth, civ3_list_part_set_bounds_rect, part(), {self.addr + list_rect, 0}))
+		return done(e);
+	// The rows' text starts one and a half file icons in.
+	rc::wr32(c.mem, part() + 0x38, static_cast<uint32_t>(Sprite(c, globals::file_browser_file_icon).width() * 3 / 2));
+	rc::wr32(c.mem, list + 0x4c, entries::file_browser_row_icon);
+	const uint32_t instance = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0x24);
+	const uint32_t hwnd = import_at(c, depth, imports::CreateWindowExA,
+	                                {0, globals::str_listbox, globals::str_none, 0x40000040, 0, 0, 0x80000000, 0x80000000, 0,
+	                                 1, instance, 0});
+	self.hwnd() = hwnd;
+	return done(hwnd ? 0 : 1);
 }

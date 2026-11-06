@@ -599,6 +599,7 @@
   "file_browser_load": {"frame": [], "registers": []},
   "file_browser_load_icons": {"frame": [], "registers": []},
   "file_browser_ok": {"frame": [], "registers": []},
+  "file_browser_open": {"frame": [], "registers": []},
   "file_browser_row_icon": {"frame": [], "registers": []},
   "file_browser_save": {"frame": [], "registers": []},
   "file_browser_set_file": {"frame": [], "registers": []},

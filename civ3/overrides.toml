@@ -654,6 +654,7 @@ file_browser_settings = { address = 0x00cc3e30, size = 0x44 }
 file_browser_running = { address = 0x00cc3efc }
 file_browser_vtable = { address = 0x00668d78 }
 str_jackal_pcx = { address = 0x00730400, size = 11 }
+str_listbox = { address = 0x007309b8, size = 8 }
 menu_bar_open = { address = 0x00730a48 }
 # The point the menu bar's hover last saw.
 menu_bar_hover_x = { address = 0x00cc3fc4 }
@@ -2450,7 +2451,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
             "QueryPerformanceCounter", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA"]
 user32 = ["MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
-          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "DestroyWindow"]
+          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "DestroyWindow", "CreateWindowExA"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
 gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
 ole32 = ["CoCreateGuid"]
@@ -15509,6 +15510,13 @@ args = ["ecx=file-browser-new"]
 globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_vtable = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image" }
 heap = 0x3000
 level = "native"
+
+[file_browser_open]
+address = 0x00628db0
+args = ["ecx=file-browser-closed", "only-of:0", "browser-parent", "browser-layout", "only-of:2"]
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "browser-jgl", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", popup_button_images = "image", str_listbox = "image" }
+heap = 0x3000
+level = "readable"
 
 [file_browser_close]
 address = 0x00628cf0

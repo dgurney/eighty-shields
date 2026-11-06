@@ -38,6 +38,12 @@ Kinds (README.md, "overrides"):
   folder the game's (the current directory as the game leaves it), its
   start folder one of START_FOLDERS, and none of its window in an edge
   state.
+- file-browser-closed: the browser as the file window opens it
+  (0x004a034c): file-browser-open's, closed since (no window or LISTBOX,
+  no file or extensions, its start folder one of START_FOLDERS), its text
+  field's vtable with its slot 4 too.
+- browser-parent: the file window's form it opens in, file-browser's
+  window.
 - browser-folder: what the list moves to: one of MOVES (among them
   folders of FOLDER_MAX bytes and one more).
 - file-browser-new: the browser as its constructor leaves it (no file,
@@ -103,13 +109,14 @@ ENTRIES = [b"bench.SAV", b"a.sav", b"x.txt", b"noext", b".SAV", b"a.b.SAV", b"Ot
 
 KINDS = {"file-browser": 4, "file-browser-open": 4, "browser-folder": len(MOVES), "file-browser-new": 2,
          "browser-path": len(PATHS), "browser-start-folder": len(START_FOLDERS_GIVEN), "browser-extension": 1,
-         "browser-entry": len(ENTRIES)}
+         "browser-entry": len(ENTRIES), "file-browser-closed": 4, "browser-parent": 1}
 ORDER = list(KINDS)
-WORLD = {"file-browser", "file-browser-open"}
+WORLD = {"file-browser", "file-browser-open", "file-browser-closed"}
 GUESTS = {"file-browser": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
                            ("cdecl1", None), ("surface_lock_bits", None), ("window_run", None)),
           "file-browser-open": (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None),
                                 ("cdecl1", None), ("surface_lock_bits", None), ("window_run", None))}
+GUESTS["file-browser-closed"] = GUESTS["browser-parent"] = GUESTS["file-browser-open"]
 
 
 def d(v: int) -> bytes:
@@ -277,6 +284,20 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         return string(rng, lay, st, pick(ENTRIES))
     if base in ("file-browser", "file-browser-open"):
         return browser(rng, lay, st, w, edge, places, guests, base == "file-browser-open")
+    if base == "file-browser-closed":
+        a = browser(rng, lay, st, w, edge, places, guests, True)
+        b = Sparse(SIZE)
+        for at in (PATH, NAME, FILE):
+            b[at] = 0
+        b[EXTENSION_COUNT:EXTENSION_COUNT + 4] = d(0)
+        text(b, START_FOLDER, rng.choice(START_FOLDERS))
+        b[WINDOW:WINDOW + 4] = d(0)
+        b[0x34B8:0x34BC] = d(0)
+        b[FIELD:FIELD + 4] = d(ui.vtable_of(lay, st, {0x4: "thiscall1", 0x124: "thiscall0"}, guests))
+        st.write(a, b)
+        return a
+    if base == "browser-parent":
+        return window(rng, lay, st, guests, [ui.control(rng, lay, st, guests)])
     if base == "browser-folder":
         # Never none: the callers pass the start folder, a constant, a
         # buffer of their own, or a name that the click read a byte of.
