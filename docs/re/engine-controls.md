@@ -261,3 +261,13 @@ Its input thunks (0x00615bd0 to 0x00615cd0, but the deleting destructors)
 share their bodies with the game's thunks at 0x00426d60 to 0x00426e40,
 through the popup choices' dispatch (0x00619400 to 0x00619860), and stay
 recompiled until that dispatch is hand-written.
+
+## The list box's constructor
+
+`list_box_construct` (0x00615ce0, complete or not: the popup's choices
+pass 0, the screens 1) sets the box's, its form's, its form surface's and
+its part's vtables and the bases' vtordisps, its fields from `list_box_look`
+and `list_box_settings`, and its part's +0xb8 to 1, reaching the part from
+the box rather than from the vbptr (box + 0x5d8 + 0xbc). Its destructor's
+body (0x00615e20, entered at the form) puts the vtables back and clears the
+box (`list_box_clear`).

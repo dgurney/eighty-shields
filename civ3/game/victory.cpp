@@ -60,7 +60,7 @@ CIV3_RECOMPILED(popup_1670_destruct);
 CIV3_HAND_WRITTEN(popup_15e8_destruct);
 CIV3_RECOMPILED(popup_150c_destruct);
 CIV3_RECOMPILED(popup_14c8_destruct);
-CIV3_RECOMPILED(popup_14cc_destruct);
+CIV3_HAND_WRITTEN(popup_14cc_destruct);
 CIV3_RECOMPILED(name_list_clear);
 CIV3_RECOMPILED(sprite_release);
 CIV3_HAND_WRITTEN(rand);

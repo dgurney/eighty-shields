@@ -589,6 +589,11 @@ str_mouseoverleft = { address = 0x00684100, size = 14 }
 # selection gives its parent's slot 0x100 with the row; and the width of a
 # scroll bar, which a row's text wraps short of.
 list_box_look = { address = 0x0073030c, size = 0x10 }
+list_box_vtable = { address = 0x00671a58 }
+list_box_vbtable = { address = 0x00671a5c, size = 0xc }
+list_box_form_vtable = { address = 0x006718e8 }
+list_box_surface_vtable = { address = 0x006718d0 }
+list_box_part_vtable = { address = 0x006718c4 }
 list_box_settings = { address = 0x00cadfac, size = 0xc }
 list_box_notice = { address = 0x00cadfc0 }
 scroll_bar_width = { address = 0x00cad4e0 }
@@ -9583,10 +9588,6 @@ recompiled = true
 address = 0x0061c8d0
 recompiled = true
 
-[popup_14cc_destruct]
-address = 0x00615e20
-recompiled = true
-
 [main_screen_end_human_turn]
 address = 0x004dfb90
 recompiled = true
@@ -14909,6 +14910,20 @@ level = "native"
 address = 0x006188c0
 args = ["ecx=list-box", "list-box-text"]
 level = "native"
+
+# The list box's constructor and destructor's body (civ3/ui/list_box_make.cpp).
+[list_box_construct]
+address = 0x00615ce0
+args = ["ecx=control-list-box-shell", "control-list-box-complete"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", list_box_look = "image", list_box_settings = "image", list_box_vbtable = "image", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults" }
+level = "readable"
+
+[popup_14cc_destruct]
+address = 0x00615e20
+args = ["ecx=control-list-box-form"]
+globals = { list_box_look = "image", list_box_settings = "image" }
+returns = "none"
+level = "readable"
 
 [list_box_clear]
 address = 0x00615e80

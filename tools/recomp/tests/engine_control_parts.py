@@ -23,7 +23,8 @@ KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions
          "control-scroll-id": 3, "control-scroll-rect": 1,
          "control-popup": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4,
          "control-grid": 6, "control-grid-form": 4, "control-grid-part": 4, "control-grid-surface": 2,
-         "control-grid-names": 3, "control-grid-picture": 2, "control-grid-vpart": 4, "control-grid-parent": 3, "control-grid-index": 5, "control-grid-id": 3}
+         "control-grid-names": 3, "control-grid-picture": 2, "control-grid-vpart": 4, "control-grid-parent": 3, "control-list-box-shell": 2,
+         "control-list-box-form": 4, "control-list-box-complete": 1, "control-grid-index": 5, "control-grid-id": 3}
 ORDER = list(KINDS)
 _TIP_GUESTS = engine_windows.GUESTS["window-tree"] + engine_windows.GUESTS["engine-timer"]
 GUESTS = {"engine-regions-tip": _TIP_GUESTS, "engine-regions-tip-shown": _TIP_GUESTS, "engine-regions-hover": _TIP_GUESTS,
@@ -44,6 +45,8 @@ _GRID_GUESTS = engine_list_controls.GUESTS["control-list-part"] + drawing.GUESTS
 for _k in ("control-grid", "control-grid-form", "control-grid-part", "control-grid-surface", "control-grid-names",
            "control-grid-picture", "control-grid-vpart", "control-grid-parent"):
     GUESTS[_k] = _GRID_GUESTS
+GUESTS["control-list-box-shell"] = GUESTS["control-list-box-form"] = (("thiscall0", None), ("thiscall1", None),
+                                                                      ("thiscall2", None), ("cdecl1", None))
 GUESTS["control-scroll-parent"] = engine_windows.GUESTS["window-tree"]
 
 # The startup's (0x0054cc30) colours of the defaults: of the two outcomes of
@@ -445,6 +448,24 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         return obj + {"control-grid": 0, "control-grid-form": 0xe0, "control-grid-part": 0x658,
                       "control-grid-vpart": GRID_PART,
                       "control-grid-surface": GRID_FORM + 0x274, "control-grid-names": 0x78 + 0x28}[base]
+    if base == "control-list-box-shell":
+        # A box as its class's constructor finds it: of operator new's for a
+        # complete one, or inside the choices, its vbtable the choices' and
+        # its bases made.
+        from .ui import list_box
+        complete = edge == 0 or edge is None and rng.random() < 0.5
+        ctx["control-list-box-complete"] = int(complete)
+        if complete:
+            obj = lay.place(0x6d8, 0)
+            st.write(obj, rng.randbytes(0x6d8))
+            return obj
+        return list_box(rng, lay, st, None, places, guests)
+    if base == "control-list-box-complete":
+        return ctx["control-list-box-complete"]
+    if base == "control-list-box-form":
+        # The destructor's body is entered at the form (+0x64).
+        from .ui import list_box
+        return list_box(rng, lay, st, edge, places, guests) + 0x64
     if base == "control-grid-parent":
         # The window the choices are attached in; its callers' (the list
         # part's attach slot) are not tested for none.
