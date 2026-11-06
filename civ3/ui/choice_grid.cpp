@@ -68,7 +68,7 @@ uint32_t surface_of(const rc::Cpu& c, uint32_t grid) { return form_of(c, grid) +
 // Its own fields.
 constexpr uint32_t selected_frame = 0x04, frame_color = 0x08, regions = 0x10, scale_num = 0x70, scale_den = 0x74;
 constexpr uint32_t names = 0x78, cell_width = 0xa8, cell_height = 0xac, caption_width = 0xb0, line_height = 0xb4;
-constexpr uint32_t draw_hook = 0xb8, click_hooks = 0xbc;
+constexpr uint32_t draw_hook = 0xb8;
 // The name list's fields, from the list.
 constexpr uint32_t l_first = 0x08, l_cursor = 0x0c, l_count = 0x10, l_index = 0x14;
 
