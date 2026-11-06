@@ -655,6 +655,9 @@ file_browser_running = { address = 0x00cc3efc }
 file_browser_vtable = { address = 0x00668d78 }
 str_jackal_pcx = { address = 0x00730400, size = 11 }
 menu_bar_open = { address = 0x00730a48 }
+# The point the menu bar's hover last saw.
+menu_bar_hover_x = { address = 0x00cc3fc4 }
+menu_bar_hover_y = { address = 0x00cc3fc0 }
 # The event sink's (civ3/engine/event_sink.cpp): the screen object its size
 # goes to, the key hook and the after-key hook, and the old network
 # manager, which nothing makes.
@@ -14611,6 +14614,14 @@ args = ["ecx=menu-bar-window"]
 globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "window-pump-hover-primary", engine_hovered_window2 = "window-pump-hover-secondary", menu_bar_open = "int32" }
 level = "readable"
 
+# Its hover(x, y), of the pointer's moves over it.
+[menu_bar_hover]
+address = 0x0062c810
+args = ["ecx=menu-bar-hovered", "menu-bar-hover-x", "menu-bar-hover-y"]
+globals = { menu_bar_hover_x = "menu-bar-last-x", menu_bar_hover_y = "menu-bar-last-y", region_entry_vtable = "image", region_map_vtable = "image", str_space = "image", jgl = "drawing-jgl", default_font = "engine-font" }
+returns = "none"
+level = "readable"
+
 # The popup's showing (civ3/ui/popup.cpp, docs/re/interface.md, "The
 # popup"). The compiler inlines the getters of the form's and the screen's sizes, the name list's cursor, the
 # setters of the buttons' colours, fonts and settings, the choices' list's
@@ -16371,6 +16382,21 @@ level = "readable"
 address = 0x0062cdf0
 args = ["ecx=progress-window-surface", "only-of:1"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
+level = "readable"
+
+# step(steps, label) from the message log's progress (0x00558700, a tail
+# jump), whose callers pass 1 and no label, or 0 and a label of the text.
+[progress_window_step]
+address = 0x0062cb10
+args = ["ecx=progress-window", "only-of:0,1", "string-or-null"]
+globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", default_font = "engine-font", jgl = "progress-jgl", engine_pump_mask = "only-of:0" }
+level = "readable"
+
+# Its slot 0x58, the paint.
+[progress_window_paint]
+address = 0x0062cba0
+args = ["ecx=progress-window-painted"]
+globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", default_font = "engine-font", jgl = "window-jgl", window_debug_outline = "only-of:0" }
 level = "readable"
 
 [surface_wrap_text]
@@ -19625,6 +19651,59 @@ globals = { legacy_network_manager = "only-of:0" }
 returns = "none"
 level = "readable"
 
+# Its mouse slots (civ3/engine/event_sink.cpp): the paint of a rectangle,
+# the hit test of the game's window and the mouse's wheel, presses and
+# releases, to the window under the pointer. jgl's window procedure
+# (0x1003c730) returns 0, or DefWindowProcA's result for the wheel, after
+# all but the hit test, whose result it returns.
+[engine_sink_paint]
+address = 0x006300e0
+args = ["ecx=pointer:8", "window-tooltip-rect-or-null"]
+globals = { window_drawing_order = "window-redraw-order", window_drawing_count = "window-redraw-count", window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "window-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "window-cursor-width", window_cursor_height = "window-cursor-height", jgl = "window-jgl", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", ui_defaults = "window-tooltip-defaults", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect" }
+returns = "none"
+level = "readable"
+
+[engine_sink_hit_test]
+address = 0x00630100
+args = ["ecx=pointer:8", "sink-hit-x", "sink-hit-y"]
+globals = { window_host = "sink-host", ui_defaults = "sink-defaults", jgl = "window-jgl" }
+level = "readable"
+
+[engine_sink_wheel]
+address = 0x006303c0
+args = ["ecx=pointer:8", "only-of:-120,120", "sink-x", "sink-y"]
+globals = { ui_defaults = "sink-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width", window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "pointer-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "pointer-cursor-size", window_cursor_height = "pointer-cursor-size", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect" }
+returns = "none"
+level = "readable"
+
+[engine_sink_left_down]
+address = 0x00630410
+args = ["ecx=pointer:8", "only-of:0,1", "sink-x", "sink-y"]
+globals = { ui_defaults = "sink-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width", window_host = "pointer-window-or-null", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "window_screen_surface+4" = "window-screen-jgl" }
+returns = "none"
+level = "readable"
+
+[engine_sink_left_up]
+address = 0x00630500
+args = ["ecx=pointer:8", "sink-x", "sink-y"]
+globals = { ui_defaults = "sink-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[engine_sink_right_down]
+address = 0x00630540
+args = ["ecx=pointer:8", "only-of:0,1", "sink-x", "sink-y"]
+globals = { ui_defaults = "sink-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[engine_sink_right_up]
+address = 0x006305a0
+args = ["ecx=pointer:8", "sink-x", "sink-y"]
+globals = { ui_defaults = "sink-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
 [engine_init_hook]
 address = 0x00603320
 args = []
@@ -20712,10 +20791,6 @@ address = 0x0061ab50
 args = ["ecx=menu-drawn", "menu-char", "menu-key"]
 globals = { font_14 = "menu-default-font", check_box_images = "check-box-images" }
 level = "readable"
-
-[menu_bar_hover]
-address = 0x0062c810
-recompiled = true
 
 # The check box (civ3/ui/check_box.cpp, docs/re/engine-controls.md, "The
 # check box"): its rows' marks.

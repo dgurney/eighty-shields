@@ -1640,4 +1640,10 @@ redraws the bar and prepares the screens again. `menu_bar_choose`
 (0x0062c7c0) closes, closes its window unless flag 4 is set, and gives the
 id to the callback; then, where its parent has a sound hook (+0x8c), it plays
 it. Without a callback it returns 0, else the callback's result where it
-plays nothing.
+plays nothing. `menu_bar_hover` (0x0062c810), which the open context menu's
+pointer move (0x0061b320) calls with the point in the bar's coordinates,
+does nothing without a menu open or at the point it saw last (0x00cc3fc4,
+0x00cc3fc0, which it then keeps). On another title of its regions (+0x58c,
+whose ids are the menus' indices) it closes the open menu, unless flag 1
+holds it, and opens that title's at the title's left less a space's width
+and the bar's height, turned into the screen's by the window's slot 0x180.

@@ -299,6 +299,10 @@ from . import engine_legacy
 KINDS |= engine_legacy.KINDS
 ORDER += engine_legacy.ORDER
 GUESTS |= engine_legacy.GUESTS
+from . import engine_leftovers
+KINDS |= engine_leftovers.KINDS
+ORDER += engine_leftovers.ORDER
+GUESTS |= engine_leftovers.GUESTS
 from . import engine_window_drawing
 KINDS |= engine_window_drawing.KINDS
 ORDER += engine_window_drawing.ORDER
@@ -1324,6 +1328,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_window_parts.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_legacy.KINDS:
         return engine_legacy.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_leftovers.KINDS:
+        return engine_leftovers.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_window_drawing.KINDS:
         return engine_window_drawing.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_window_pointer.KINDS:

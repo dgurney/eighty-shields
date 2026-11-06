@@ -1,0 +1,195 @@
+"""Worlds of the engine's last functions: the progress window's paint and
+step (civ3/engine/progress_window.cpp, docs/re/engine-windows.md, "The
+progress window"), over engine_legacy's progress window, and the menu
+bar's hover (civ3/ui/menu_bar.cpp).
+
+- progress-window-painted: the progress window as the map generation's
+  opener (0x005584f0) leaves it: its colours of the text (+0x60c), the bar
+  (+0x604) and the fill (+0x610) the opener's two choices, by the screen's
+  pixel format, and its surface's jgl surface with the end of a drawing
+  (slot 0xc4) too; the window system's jgl at the global.
+- progress-jgl: the jgl object with the message pump's slot (0x130) over
+  the drawing world's, at the global, for the step's paint messages.
+- menu-bar-hovered: engine_legacy's menu bar with whole context menus, a
+  text surface and its titles' regions (ids the menus' indices, side by side along its top),
+  its slots of a redraw (0x124) and of the screen's coordinates (0x180).
+- menu-bar-hover-x, menu-bar-hover-y: the pointer, on a title, between or
+  past them; menu-bar-last-x, menu-bar-last-y: the point the hover saw
+  last, now and then the same.
+- sink-defaults: ui_defaults as the pointer's world has it
+  (engine_window_pointer), its windows answering the mouse slots too
+  (the wheel 0x64, a move 0x68, leaving 0x70, presses and releases
+  0x150 to 0x15c), with the mouse's cells: the window last moved over, the
+  after-key hook, the left and right presses' callbacks and a drag under
+  way (mostly none).
+- sink-x, sink-y: the pointer, on the screen, often over a window.
+- sink-host: the game's window (window_host) for the hit test: none, or a
+  window with or without its frame (style 2), fixed or resizable (flag
+  0x400), its caption +0x180's height (flag 0x10) or +0x184's.
+- sink-hit-x, sink-hit-y: a screen point by the host's corner, which jgl's
+  GetWindowRect (window_host_rect) answers from the state's first results:
+  by its edges and corners, in its caption and within.
+"""
+
+from __future__ import annotations
+
+import struct
+
+KINDS = {"progress-window-painted": 6, "progress-jgl": 1, "menu-bar-hovered": 6, "menu-bar-hover-x": 1,
+         "menu-bar-hover-y": 1, "menu-bar-last-x": 1, "menu-bar-last-y": 1, "sink-defaults": 4, "sink-x": 1,
+         "sink-y": 1, "sink-host": 5, "sink-hit-x": 1, "sink-hit-y": 1}
+ORDER = list(KINDS)
+
+# The opener's colours for a jgl format of 1 and otherwise (0x005584f0).
+COLOURS = ((0x8000FFFF, 0x8000B676, 0x8000FFBB), (0x80007FFF, 0x80005B36, 0x80007FDB))
+
+
+def _guests():
+    from . import engine_legacy, engine_window_pointer
+    return tuple(dict.fromkeys(engine_legacy.GUESTS["progress-window"] + engine_window_pointer._guests()
+                               + (("engine_pump", None), ("thiscall2", None))))
+
+
+GUESTS = {k: _guests() for k in KINDS}
+
+
+def value(rng, lay, st, base: str, edge, places: dict, guests: dict, ctx: dict):
+    from . import drawing, engine_legacy, engine_window_parts
+    if base == "progress-window-painted":
+        a = engine_legacy.value(rng, lay, st, "progress-window", edge, places, guests, ctx)
+        text, bar, fill = COLOURS[rng.randrange(2)]
+        st.write(a + 0x604, struct.pack("<I", bar))
+        st.write(a + 0x60C, struct.pack("<I", text))
+        st.write(a + 0x610, struct.pack("<I", fill))
+        jgl = struct.unpack("<I", st.read_written(a + 0x274 + 4, 4))[0]
+        if jgl:
+            slots = dict(ctx["drawing"]["surface_slots"]) | {0xC4: "thiscall0"}
+            st.write(jgl, struct.pack("<I", drawing.table(lay, st, guests, slots)))
+        engine_window_parts.value(rng, lay, st, "window-jgl", None, places, guests, ctx)
+        return a
+    if base == "progress-jgl":
+        drawing.value(rng, lay, st, "drawing-jgl", None, places, guests, ctx)
+        old = ctx["drawing"]["jgl"]
+        data = bytearray(st.read_written(old, 16)) + bytes(8)
+        slots = dict(engine_window_parts.JGL_SLOTS) | {0x130: "engine_pump"}
+        struct.pack_into("<I", data, 0, drawing.table(lay, st, guests, slots))
+        jgl = lay.place(24, 0)
+        st.write(jgl, bytes(data))
+        st.write(places["jgl"], struct.pack("<I", jgl))
+        return jgl
+    if base == "menu-bar-hovered":
+        from . import engine_surface_text, engine_fonts
+        from .ui import vtable_of
+        e = edge if edge is not None else rng.randrange(6)
+        # Its two menus take 0x4328 bytes together, which the scattered
+        # layout leaves no room for.
+        lay.compact = True
+        a = engine_legacy.value(rng, lay, st, "menu-bar-window", e, places, guests, ctx)
+        st.write(a, struct.pack("<I", vtable_of(lay, st, {0x08: "thiscall0", 0x124: "thiscall0",
+                                                          0x180: "thiscall2"}, guests)))
+        surface = engine_surface_text.value(rng, lay, st, "drawing-text-surface", None, places, guests, ctx)
+        data = bytearray(st.read_written(surface, 0x2B8))
+        data[0x0C:0x14] = bytes(8)
+        for i in range(4):
+            struct.pack_into("<I", data, 0x5C + 4 * i, engine_fonts.font(rng, lay, st, guests, force_live=True))
+        st.write(a + 0x274, bytes(data))
+        menus = sum(1 for k in range(2) if struct.unpack("<I", st.read_written(a + 0x5FC + 0x14 * k, 4))[0])
+        # Its menus whole (0x2194 bytes, as context_menu_open reads them),
+        # with their items' count.
+        for k in range(menus):
+            menu = lay.place(0x2194, 0)
+            body = bytearray(0x2194)
+            struct.pack_into("<I", body, 0, vtable_of(lay, st, {0x08: "thiscall0"}, guests))
+            struct.pack_into("<i", body, 0x2184, rng.randrange(1, 12))
+            struct.pack_into("<i", body, 0x2190, -1)
+            st.write(menu, bytes(body))
+            st.write(a + 0x5FC + 0x14 * k, struct.pack("<I", menu))
+        # Its titles' regions, side by side from x 8 along its top.
+        titles, x = [], 8
+        for k in range(menus):
+            w = rng.randrange(30, 90)
+            titles.append((x, 0, x + w, 20))
+            x += w + rng.randrange(0, 12)
+        block = lay.place(4 + 0x20 * 10, 0)
+        entries = bytearray(4 + 0x20 * 10)
+        struct.pack_into("<I", entries, 0, 10)
+        for i in range(10):
+            struct.pack_into("<I", entries, 4 + 0x20 * i, places["region_entry_vtable"])
+        for i, rect in enumerate(titles):
+            struct.pack_into("<4iii", entries, 4 + 0x20 * i + 4, *rect, 0, i)
+        st.write(block, bytes(entries))
+        regions = bytearray(0x60)
+        struct.pack_into("<Iii", regions, 0, places["region_map_vtable"], -1, -1)
+        struct.pack_into("<i", regions, 0x18, -1)
+        struct.pack_into("<I", regions, 0x48, 5)
+        struct.pack_into("<IiiI", regions, 0x50, block + 4, 10, len(titles), 1000)
+        st.write(a + 0x58C, bytes(regions))
+        if rng.randrange(4):
+            t = rng.choice(titles)
+            point = (rng.randrange(t[0], t[2]), rng.randrange(0, 20))
+        else:
+            point = (rng.choice((0, 3, x + 5, 900)), rng.choice((5, 30)))
+        ctx["menu-hover"] = point
+        ctx["menu-last"] = point if rng.randrange(6) == 0 else (rng.randrange(1024), rng.randrange(768))
+        return a
+    if base in ("menu-bar-hover-x", "menu-bar-hover-y"):
+        return ctx["menu-hover"][base.endswith("y")]
+    if base in ("menu-bar-last-x", "menu-bar-last-y"):
+        return ctx["menu-last"][base.endswith("y")]
+    if base == "sink-defaults":
+        from . import engine_window_pointer
+        from .ui import vtable_of
+        result = engine_window_pointer.value(rng, lay, st, "pointer-defaults", edge, places, guests, ctx)
+        windows = ctx["pointer-windows"]
+        for w in windows:
+            old = struct.unpack("<I", st.read_written(w, 4))[0]
+            form = struct.unpack("<I", st.read_written(old + 0x120, 4))[0] == guests["window_is_form"]
+            slots = {0x120: "window_is_form" if form else "window_not_form", 0x144: "pointer_part",
+                     0x64: "thiscall3", 0x68: "thiscall3", 0x70: "thiscall3", 0x150: "thiscall4",
+                     0x154: "thiscall3", 0x158: "thiscall4", 0x15C: "thiscall3"}
+            st.write(w, struct.pack("<I", vtable_of(lay, st, slots, guests)))
+        pick = lambda: rng.choice(windows) if windows and rng.randrange(2) else 0
+        result[0x28:0x2C] = struct.pack("<I", pick())
+        result[0x34:0x38] = struct.pack("<I", guests["cdecl0"] if rng.randrange(2) else 0)
+        result[0x3C:0x40] = struct.pack("<I", guests["cdecl2"] if rng.randrange(2) else 0)
+        result[0x40:0x44] = struct.pack("<I", guests["cdecl2"] if rng.randrange(2) else 0)
+        dragged = pick() if rng.randrange(4) == 0 else 0
+        result[0x54:0x58] = struct.pack("<I", rng.choice((2, 10, 13, 17)) if dragged else 0)
+        result[0x58:0x5C] = struct.pack("<I", dragged)
+        result[0x5C:0x64] = struct.pack("<ii", rng.randrange(0, 1024), rng.randrange(0, 768))
+        return result
+    if base in ("sink-x", "sink-y"):
+        from . import engine_window_pointer
+        engine_window_pointer.value(rng, lay, st, "pointer-world", None, places, guests, ctx)
+        return engine_window_pointer._point(rng, st, ctx, base == "sink-y") & 0xFFFFFFFF
+    if base == "sink-host":
+        e = edge if edge is not None else rng.randrange(5)
+        if e == 0:
+            return 0
+        data = bytearray(0x274)
+        flags = (0, 0x10, 0x400, 0x410, 0x410)[e]
+        border, title = rng.choice(((8, 24), (3, 35), (4, 20)))
+        struct.pack_into("<II", data, 0x9C, flags, 7 if e != 1 or rng.randrange(2) else 5)
+        struct.pack_into("<ii", data, 0x180, title, border)
+        x, y = rng.randrange(-8, 200), rng.randrange(-8, 200)
+        w, h = rng.randrange(64, 1024), rng.randrange(64, 768)
+        struct.pack_into("<4i", data, 0x1BC, x, y, x + w, y + h)
+        a = lay.place(0x274, 0)
+        st.write(a, bytes(data))
+        ctx["sink-host"] = (w, h, title, border, flags)
+        return a
+    if base in ("sink-hit-x", "sink-hit-y"):
+        w, h, title, border, flags = ctx.get("sink-host") or (640, 480, 24, 8, 0)
+        if "sink-corner" not in ctx:
+            ctx["sink-corner"] = (rng.randrange(0x400), rng.randrange(0x200))
+            ctx["first-results"] = list(ctx["sink-corner"])
+        # The hit test's edge is half of +0x184, its caption +0x180 with
+        # flag 0x10 and +0x184 otherwise.
+        edge = border // 2
+        caption = title if flags & 0x10 else border
+        size = h if base.endswith("y") else w
+        offsets = (-3, 0, 1, edge - 1, edge, size // 2, size - edge - 1, size - edge, size - 1, size + 2)
+        if base.endswith("y"):
+            offsets += (caption - 1, caption, caption + 1)
+        return (ctx["sink-corner"][base.endswith("y")] + rng.choice(offsets)) & 0xFFFFFFFF
+    raise ValueError(base)

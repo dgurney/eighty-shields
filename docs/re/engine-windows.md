@@ -383,10 +383,18 @@ of +0x614, the bar's end at +0x608, the bar's and text's colours at +0x604
 and +0x60c, and the bar's area at +0x618. Opening it (0x0062ca60) makes its
 window, takes the jgl surface's rectangle shrunk by 2 pixels for the area,
 and divides the area's width by the steps on the x87. Its destructor is the
-form's; its slot 0x138 is the window's frame drawing. The hand-written
-ones are in `civ3/engine/progress_window.cpp`; the step and the paint stay
-recompiled, as their tests need the message pump's and the fonts' jgl
-together.
+form's; its slot 0x138 is the window's frame drawing. Its step (0x0062cb10,
+which the message log's progress jumps to with one step and no label, or
+none and a label) counts the steps done up to all of them, sets the bar's
+end to their share of the area (`_ftol` of the x87's product, toward zero)
+and copies the label, at most 0x7f bytes; where the bar's end is past 0 or
+a label was given it redraws the window (slot 0x124) and its frame and
+pumps the paint messages. Its paint (slot 0x58, 0x0062cba0) draws its frame
+of sprites over the jgl surface's rectangle, or clears the form to its fill
+(+0x610), fills the bar, and draws the label, or the share done as "N%",
+centred over the surface twice: clipped to the bar in the text's colour,
+then beside it in the bar's. The opener (0x005584f0) sets the three colours
+by the screen's pixel format. All of it is in `civ3/engine/progress_window.cpp`.
 
 ## The event sink
 
@@ -402,8 +410,28 @@ timer messages (a one-shot timer stops at its second tick; while a timer is
 selected only it fires; nothing fires while the pump is masked) and message
 0x402, whose network poll has no manager to run. The window that takes
 input is `engine_input_target`'s (0x00608d00): an overriding window's
-target, else the focused window's input target where that is shown. The
-mouse slots stay the window manager's.
+target, else the focused window's input target where that is shown.
+
+Its mouse slots find the window under the pointer (`window_at_pointer`,
+which turns the slot's own x and y into that window's coordinates in place
+and says in ui_defaults+0x50 whether the point is on its frame) and call
+its slots: the wheel (0x64, after the cursor's update), a left press
+(0x150) and release (0x154), a right press (0x158) and release (0x15c),
+each with the frame flag. A left press on a window's frame, or on a window
+of flag 0x4000000, other than the game's own window's frame, asks the
+window's frame hit test (slot 0x144); a caption (2) or an edge or corner
+(10 to 17) starts a drag (ui_defaults+0x54 the part, +0x58 the window, +0x5c
+the point) after the window's register, and the press goes no further.
+The presses then call their callbacks (ui_defaults+0x3c, +0x40) and the
+after-key hook; the releases end any drag. The paint slot redraws the
+windows in the rectangle and presents it. The hit test (WM_NCHITTEST)
+answers the client (1) without the game's window, while a window is
+dragged or where the game's window has no frame (style 2); otherwise, by
+the point less jgl's GetWindowRect corner, a fixed window (no flag 0x400)
+has its caption (2) above +0x180 (flag 0x10) or +0x184, and a resizable one
+has corners and edges half of +0x184 wide, then that caption, and nowhere
+(0) elsewhere, which is what the original gives. jgl's window procedure
+returns the hit test's result and 0 or DefWindowProcA's after the others.
 
 ## Drawing a window
 
