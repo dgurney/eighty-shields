@@ -33,7 +33,7 @@ CIV3_HAND_WRITTEN(file_window_title_load);
 CIV3_HAND_WRITTEN(file_window_title_free);
 CIV3_HAND_WRITTEN(direct_draw_shutdown);
 CIV3_RECOMPILED(engine_radio_sprites_shutdown);
-CIV3_RECOMPILED(engine_check_sprites_shutdown);
+CIV3_RECOMPILED(text_sprites_release);
 CIV3_RECOMPILED(popup_defaults_release);
 CIV3_HAND_WRITTEN(string_pool_clear);
 
@@ -109,7 +109,7 @@ CIV3_CDECL(engine_shutdown) {
 	civ3::call(c, civ3_debug_trace);
 	civ3::call(c, civ3_debug_trace);
 	civ3::call(c, civ3_engine_radio_sprites_shutdown);
-	civ3::call(c, civ3_engine_check_sprites_shutdown);
+	civ3::call(c, civ3_text_sprites_release);
 	civ3::call(c, civ3_fonts_shutdown);
 	civ3::call(c, civ3_engine_cursor_sprite_release);
 	civ3::call(c, civ3_file_window_title_free);

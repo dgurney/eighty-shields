@@ -25,7 +25,7 @@ CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(window_to_screen);
 CIV3_RECOMPILED(window_set_state);
 CIV3_RECOMPILED(window_draw_cursor);
-CIV3_RECOMPILED(window_blit_rect);
+CIV3_RECOMPILED(form_blit_rect);
 CIV3_RECOMPILED(menu_bar_hover);
 CIV3_HAND_WRITTEN(menu_bar_highlight);
 
@@ -162,7 +162,7 @@ CIV3_THISCALL(menu_bar_highlight, 2) {
 	const int32_t top = rect.top() + border;
 	rect.top() = top + height * row;
 	rect.bottom() = top + height + height * row;
-	if (blit) civ3::method_at(c, rect_depth, civ3_window_blit_rect, self.addr, {rect.addr});
+	if (blit) civ3::method_at(c, rect_depth, civ3_form_blit_rect, self.addr, {rect.addr});
 	const uint32_t key = item.key().get();
 	const uint32_t after = item.after_bar().get();
 	const uint32_t text = item.text().get();

@@ -2393,8 +2393,6 @@ menu_keyboard = { address = 0xcadfd8 }
 check_box_vbtable = { address = 0x671de0, size = 0xc }
 list_box_scroll_selects = { address = 0xcad4e4 }
 radio_list_vbtable = { address = 0x671c3c, size = 0xc }
-str_jackal_pcx = { address = 0x730400, size = 11 }
-popup_choices_vbtable = { address = 0x671a9c, size = 0xc }
 popup_choices_radio_vbtable = { address = 0x671a90, size = 0xc }
 popup_choices_check_vbtable = { address = 0x671a84, size = 0xc }
 popup_choices_grid_vbtable = { address = 0x671a78, size = 0xc }
@@ -4950,10 +4948,6 @@ level = "native"
 address = 0x0061f5b0
 recompiled = true
 
-[popup_choices_lay_out]
-address = 0x006199c0
-recompiled = true
-
 [picker_selected_text]
 address = 0x00621b40
 recompiled = true
@@ -4968,14 +4962,6 @@ recompiled = true
 
 [crt_isdigit]
 address = 0x0064ba04
-recompiled = true
-
-[popup_choices_set_arena]
-address = 0x00619ae0
-recompiled = true
-
-[popup_choices_set_allocation]
-address = 0x00619a50
 recompiled = true
 
 [main_screen_choose_player]
@@ -12917,6 +12903,10 @@ args = ["ecx=window-tree", "window-form-rect", "span:0,0xffff", "window-create-f
 globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
+[text_field_base_construct]
+address = 0x0061f460
+recompiled = true
+
 [text_field_construct]
 address = 0x00623700
 recompiled = true
@@ -14896,10 +14886,6 @@ args = []
 globals = { popup_running = "control-popup-or-null" }
 returns = "none"
 level = "readable"
-
-[popup_choices_ready]
-address = 0x00619b70
-recompiled = true
 
 [popup_draw_picture]
 address = 0x006140b0
@@ -17770,10 +17756,6 @@ level = "readable"
 address = 0x0061f330
 recompiled = true
 
-[engine_check_sprites_shutdown]
-address = 0x0061dcf0
-recompiled = true
-
 # The engine's start and shutdown, the cursor's metrics and its static
 # sprite (civ3/engine/engine_start.cpp). The start's only caller passes
 # 0x9a87, and the module's path, its window's title and icon 0x8b.
@@ -20615,10 +20597,6 @@ args = ["ecx=menu-drawn", "menu-char", "menu-key"]
 globals = { font_14 = "menu-default-font", check_box_images = "check-box-images" }
 level = "readable"
 
-[window_blit_rect]
-address = 0x006026e0
-recompiled = true
-
 [menu_bar_hover]
 address = 0x0062c810
 recompiled = true
@@ -20658,10 +20636,6 @@ level = "native"
 address = 0x0061e340
 args = ["ecx=check-box", "check-box-row"]
 level = "native"
-
-[list_part_construct]
-address = 0x0060bda0
-recompiled = true
 
 # The list box's methods of its form's part (civ3/ui/list_box_form.cpp,
 # docs/re/engine-controls.md, "The list box's form"), with `this` the form,
@@ -20875,52 +20849,8 @@ args = ["ecx=popup-choices-full", "pointer"]
 level = "readable"
 states = 160
 
-[list_box_construct]
-address = 0x00615ce0
-recompiled = true
-
-[choice_grid_construct]
-address = 0x006142d0
-recompiled = true
-
-[choice_grid_attach]
-address = 0x00614a30
-recompiled = true
-
-[choice_grid_layout]
-address = 0x00614e20
-recompiled = true
-
-[choice_grid_prepare]
-address = 0x00614940
-recompiled = true
-
-[choice_grid_set_arena]
-address = 0x00614a10
-recompiled = true
-
-[text_field_construct]
-address = 0x0061f460
-recompiled = true
-
-[text_field_attach]
-address = 0x0061f610
-recompiled = true
-
 [text_field_layout]
 address = 0x0061fc60
-recompiled = true
-
-[text_field_reset]
-address = 0x0061f5b0
-recompiled = true
-
-[list_part_set_allocation]
-address = 0x0060c660
-recompiled = true
-
-[list_part_set_arena]
-address = 0x0060c7a0
 recompiled = true
 
 [list_box_slot_58]

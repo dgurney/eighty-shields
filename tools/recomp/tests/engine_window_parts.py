@@ -662,7 +662,7 @@ def stubs():
         "timer_system_init": Guest(0, ("xor eax, eax", "ret"), game=True, returns=zero("civ3/engine/timer.cpp returns 0")),
     }
     for name in ("timer_system_shutdown", "engine_radio_sprites_shutdown",
-                 "engine_check_sprites_shutdown", "fonts_shutdown",
+                 "text_sprites_release", "fonts_shutdown",
                  "popup_defaults_release", "engine_ui_shutdown", "palette_manager_shutdown"):
         start[name] = Guest(0, ("ret",), game=True)
     start["string_pool_clear"] = Guest(0, ("ret",), this=True, game=True)
@@ -692,7 +692,7 @@ STUB_ENTRIES = {0x006343D0: "engine_load_jgl", 0x006069C0: "engine_ui_init", 0x0
                 0x0062B920: "fonts_initialize", 
                 0x00620880: "timer_system_init",
                 0x00620890: "timer_system_shutdown",
-                0x0061F330: "engine_radio_sprites_shutdown", 0x0061DCF0: "engine_check_sprites_shutdown",
+                0x0061F330: "engine_radio_sprites_shutdown", 0x0061DCF0: "text_sprites_release",
                 0x0062B970: "fonts_shutdown", 
                 0x00613990: "popup_defaults_release", 0x00606A00: "engine_ui_shutdown",
                 0x005FC160: "palette_manager_shutdown", 0x0060F640: "string_pool_clear",

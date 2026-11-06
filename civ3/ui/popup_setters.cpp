@@ -278,7 +278,7 @@ CIV3_THISCALL(popup_click_region, 2) {
 
 // ------------------------------------------------------------ answers
 
-CIV3_RECOMPILED(popup_choices_ready);
+CIV3_RECOMPILED(popup_choices_count);
 
 namespace {
 
@@ -315,7 +315,7 @@ void finish(rc::Cpu& c, uint32_t popup, bool redraw) {
 CIV3_THISCALL(popup_answer, 1) {
 	const uint32_t popup = c.ecx;
 	rc::wr32(c.mem, popup + result, 0);
-	if (civ3::call_method(c, civ3_popup_choices_ready, popup + 0x1468)) rc::wr32(c.mem, popup + result, chosen(c, popup));
+	if (civ3::call_method(c, civ3_popup_choices_count, popup + 0x1468)) rc::wr32(c.mem, popup + result, chosen(c, popup));
 	const int32_t id = static_cast<int32_t>(A(0));
 	if (id == -2) {
 		if (Popup(c, popup).flags() & cancel_flag) {

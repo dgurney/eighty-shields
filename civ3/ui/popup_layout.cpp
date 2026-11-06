@@ -27,7 +27,7 @@ CIV3_RECOMPILED(surface_begin_text_measure);
 CIV3_RECOMPILED(surface_append_text_measure);
 CIV3_RECOMPILED(surface_end_text_measure);
 CIV3_RECOMPILED(surface_draw_paragraphs);
-CIV3_RECOMPILED(popup_choices_lay_out);
+CIV3_RECOMPILED(popup_choices_measure);
 CIV3_RECOMPILED(picker_selected_text);
 CIV3_RECOMPILED(text_field_select);
 CIV3_RECOMPILED(window_move);
@@ -198,7 +198,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 		    sub(sub(sub(self.owner_height(), self.unknown_1fc4()), self.unknown_1fc0()), buttons);
 		place_in_owner(c, self, height, spacing);
 	}
-	call_method(c, civ3_popup_choices_lay_out, self.addr + Popup::choices_at);
+	call_method(c, civ3_popup_choices_measure, self.addr + Popup::choices_at);
 
 	// The width: in its owner, the choices'; else the widest of the
 	// choices, the picture, the title and a picker's choice, and the margins.
@@ -335,7 +335,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 		call_method(c, civ3_popup_set_choice_spacing, self.addr,
 		            {u32(sub(sub(sub(self.owner_height(), add(self.button_gap(), self.button_gap())), text_height),
 		                     self.button_height()))});
-		if (const uint32_t error = call_method(c, civ3_popup_choices_lay_out, choices)) return error;
+		if (const uint32_t error = call_method(c, civ3_popup_choices_measure, choices)) return error;
 	}
 	call_virtual(c, self.addr, lay_out_buttons);
 	if (self.flags() & Popup::hidden) self.button_height() = 0;

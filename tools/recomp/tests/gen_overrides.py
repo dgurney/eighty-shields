@@ -3951,7 +3951,7 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             # The context menu's (civ3/ui/context_menu_input.cpp): the blit
             # of a rectangle of a window to the screen, and the menu bar's
             # hover, with the mouse's place on the screen.
-            (0x006026E0, "window_blit_rect", 1, True),
+            (0x006026E0, "form_blit_rect", 1, True),
             (0x0062C810, "menu_bar_hover", 2, True),
             # The list part's constructor, which the check box's calls.
             (0x0060BDA0, "list_part_construct", 0, True),
@@ -3965,9 +3965,9 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x0061C7E0, "radio_list_construct", 1, True),
             (0x0061DE30, "check_box_construct", 1, True),
             (0x006142D0, "choice_grid_construct", 1, True),
-            (0x0061F460, "text_field_construct", 1, True),
+            (0x0061F460, "text_field_base_construct", 1, True),
             (0x0061DFC0, "check_box_attach", 4, True),
-            (0x0061F610, "text_field_attach", 4, True),
+            (0x0061F610, "text_field_make", 4, True),
             (0x00614A30, "choice_grid_attach", 4, True),
             (0x0061C910, "radio_list_attach", 4, True),
             (0x0061FC60, "text_field_layout", 0, True),
@@ -4362,8 +4362,8 @@ GAME_STUBS["process_text_snippet"] = Guest(2, RESULT + (
     f"cmp dword ptr [esi-4], {ui.engine_control_parts.SCRIPT_LINE_MARK:#x}", "jne 8f",
     "7:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi", "test al, al", "jnz 7b",
     "8:", "pop edi", "pop esi", "pop eax", "ret"), game=True)
-STUBS[0x006199c0] = "popup_choices_lay_out"
-GAME_STUBS["popup_choices_lay_out"] = Guest(0, RESULT + ("and eax, 7", "cmp eax, 7", "je 1f", "xor eax, eax", "1:", "ret"),
+STUBS[0x006199c0] = "popup_choices_measure"
+GAME_STUBS["popup_choices_measure"] = Guest(0, RESULT + ("and eax, 7", "cmp eax, 7", "je 1f", "xor eax, eax", "1:", "ret"),
     this=True, game=True, returns=answers.one_of(0, 7, why="the choices' members' layouts return 0, or 7 without rows"))
 STUBS[0x005ffab0] = "surface_begin_text_measure"
 GAME_STUBS["surface_begin_text_measure"] = Guest(2, RESULT + ("ret 8",), this=True, game=True)

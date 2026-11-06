@@ -26,8 +26,8 @@ CIV3_RECOMPILED(choice_grid_attach);
 CIV3_RECOMPILED(choice_grid_layout);
 CIV3_RECOMPILED(choice_grid_prepare);
 CIV3_RECOMPILED(choice_grid_set_arena);
-CIV3_RECOMPILED(text_field_construct);
-CIV3_RECOMPILED(text_field_attach);
+CIV3_RECOMPILED(text_field_base_construct);
+CIV3_RECOMPILED(text_field_make);
 CIV3_RECOMPILED(text_field_layout);
 CIV3_RECOMPILED(text_field_reset);
 CIV3_RECOMPILED(list_part_set_allocation);
@@ -66,7 +66,7 @@ CIV3_THISCALL(popup_choices_construct, 1) {
 	civ3::call_method(c, civ3_radio_list_construct, self + radio, {0});
 	civ3::call_method(c, civ3_check_box_construct, self + check, {0});
 	civ3::call_method(c, civ3_choice_grid_construct, self + grid, {0});
-	civ3::call_method(c, civ3_text_field_construct, self + field, {0});
+	civ3::call_method(c, civ3_text_field_base_construct, self + field, {0});
 	const uint32_t vbtable = rd(c, self + 4);
 	const uint32_t form = self + 4 + rd(c, vbtable + 4), base = self + 4 + rd(c, vbtable + 8);
 	rc::wr32(c.mem, self, civ3::globals::popup_1468_vtable);
@@ -88,7 +88,7 @@ CIV3_THISCALL(popup_choices_set_kind, 5) {
 	switch (k) {
 	case check_kind: return civ3::call_method(c, civ3_check_box_attach, self + check + civ3::CheckBox::base_at, args);
 	case list_kind: return civ3::call_method(c, civ3_list_box_attach, self + civ3::ListBox::base_at, args);
-	case field_kind: return civ3::call_method(c, civ3_text_field_attach, self + 0x780, args);
+	case field_kind: return civ3::call_method(c, civ3_text_field_make, self + 0x780, args);
 	case grid_kind: return civ3::call_method(c, civ3_choice_grid_attach, self + 0x6f8, args);
 	case radio_kind: return civ3::call_method(c, civ3_radio_list_attach, self + radio + 0x5a0, args);
 	default: return 3;

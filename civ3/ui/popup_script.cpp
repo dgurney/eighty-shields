@@ -31,7 +31,7 @@ CIV3_HAND_WRITTEN(string_trim);
 CIV3_RECOMPILED(crt_isdigit);
 CIV3_RECOMPILED(pcx_image_size);
 CIV3_HAND_WRITTEN(sprite_defer_file);
-CIV3_RECOMPILED(popup_choices_ready);
+CIV3_RECOMPILED(popup_choices_count);
 CIV3_RECOMPILED(text_field_init);
 
 namespace civ3::ui {
@@ -128,12 +128,12 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, uint32_t path, uint32_t key, 
 			} else if (self.flags() & 4) {
 				const uint32_t field = self.addr + text_field_at;
 				uint32_t buffer;
-				if (static_cast<int32_t>(method(civ3_popup_choices_ready, choices)) >= static_cast<int32_t>(fields))
+				if (static_cast<int32_t>(method(civ3_popup_choices_count, choices)) >= static_cast<int32_t>(fields))
 					buffer = 0;
-				else if (text && !method(civ3_popup_choices_ready, choices))
+				else if (text && !method(civ3_popup_choices_count, choices))
 					buffer = text;
 				else
-					buffer = globals::entered_text + method(civ3_popup_choices_ready, choices) * field_size;
+					buffer = globals::entered_text + method(civ3_popup_choices_count, choices) * field_size;
 				method(civ3_text_field_init, field, {line, buffer, u32(choice)});
 			} else if (numbered) {
 				method(civ3_popup_add_choice, choices, {line, u32(next_id)});
