@@ -42,6 +42,17 @@ bar's hover (civ3/ui/menu_bar.cpp).
   jgl palette, whose entries (slot 0x10, shade_entries) are a palette of
   the PCX's transparent blue (0, 0, 255) with some colours among it: none,
   a few, and more than the 16 the tables take.
+- control-grid-input: a picture grid as engine_control_parts makes it,
+  entered at its body's `this` (the grid plus 0xe0), with the mouse slots'
+  callbacks (+0xbc to +0xd8, each none or a cdecl one) and its region table
+  as its attach leaves it: a region per picture of its id, down each
+  column, the cells' width by the part's row height. control-grid-input-v
+  and control-grid-input-vpart: the same grid entered at its form and its
+  list part, as the thunks are.
+- control-grid-x, control-grid-y: the pointer, in a picture's cell or off
+  every one.
+- control-grid-key: the keys the window passes on: the arrows, the
+  keypad's 8, 2, 4 and 6, others, and an arrow with a modifier's bit.
 """
 
 from __future__ import annotations
@@ -52,7 +63,8 @@ KINDS = {"progress-window-painted": 6, "progress-jgl": 1, "menu-bar-hovered": 6,
          "menu-bar-hover-y": 1, "menu-bar-last-x": 1, "menu-bar-last-y": 1, "sink-defaults": 4, "sink-x": 1,
          "sink-y": 1, "sink-host": 5, "sink-hit-x": 1, "sink-hit-y": 1,
          "row-icon-folder": 1, "row-icon-file": 1, "row-icon-up": 1, "row-icon-form": 2,
-         "shade-tables-out": 4, "shade-jgl": 5}
+         "shade-tables-out": 4, "shade-jgl": 5, "control-grid-input": 6, "control-grid-input-v": 3,
+         "control-grid-input-vpart": 3, "control-grid-x": 1, "control-grid-y": 1, "control-grid-key": 12}
 ORDER = list(KINDS)
 
 # The opener's colours for a jgl format of 1 and otherwise (0x005584f0).
@@ -67,6 +79,60 @@ def _guests():
 
 
 GUESTS = {k: _guests() for k in KINDS}
+
+
+def _grid_guests():
+    from . import engine_control_parts
+    return tuple(dict.fromkeys(engine_control_parts.GUESTS["control-grid"] + (("cdecl1", None),)))
+
+
+for _k in ("control-grid-input", "control-grid-input-v", "control-grid-input-vpart"):
+    GUESTS[_k] = _grid_guests()
+
+# The keys of the grid's key slot: the arrows, the keypad's 2, 4, 6 and 8,
+# others (Enter, Escape, a letter, the keypad's 5), and an arrow with the
+# Shift bit, as the window's key slot passes them.
+GRID_KEYS = (0x25, 0x26, 0x27, 0x28, 0x62, 0x64, 0x66, 0x68, 0x0D, 0x1B, 0x41, 0x10026)
+
+
+def _grid_input(rng, lay, st, edge, places, guests, ctx) -> int:
+    from . import engine_control_parts as parts
+    obj = parts.value(rng, lay, st, "control-grid", edge, places, guests, ctx)
+    _, n, ids = ctx["control-grid"]
+    p = obj + parts.GRID_PART
+    cols, rows = struct.unpack("<ii", st.read_written(p + 0x58, 8))
+    spacing = struct.unpack("<i", st.read_written(p + 0x48, 4))[0]
+    width, height = struct.unpack("<ii", st.read_written(p + 0x68, 8))
+    cell = struct.unpack("<i", st.read_written(obj + 0xA8, 4))[0]
+    hooks = [guests["cdecl1"] if rng.randrange(3) else 0 for _ in range(8)]
+    st.write(obj + 0xBC, struct.pack("<8I", *hooks))
+    # The regions of the attach: a picture's cell by row and column.
+    cells = []
+    for k in range(n):
+        col, row = divmod(k, rows)
+        x, y = col * (width + spacing), row * height
+        cells.append((x, y, x + cell, y + height))
+    block = lay.place(4 + 0x20 * max(n, 1), 0)
+    entries = bytearray(4 + 0x20 * max(n, 1))
+    struct.pack_into("<I", entries, 0, max(n, 1))
+    for i in range(max(n, 1)):
+        struct.pack_into("<I", entries, 4 + 0x20 * i, places["region_entry_vtable"])
+    for i, rect in enumerate(cells):
+        struct.pack_into("<4iiI", entries, 4 + 0x20 * i + 4, *rect, 0, ids[i] & 0xFFFFFFFF)
+    st.write(block, bytes(entries))
+    regions = bytearray(0x60)
+    struct.pack_into("<Iii", regions, 0, places["region_map_vtable"], -1, -1)
+    struct.pack_into("<i", regions, 0x18, -1)
+    struct.pack_into("<I", regions, 0x48, 5)
+    struct.pack_into("<IiiI", regions, 0x50, block + 4, max(n, 1), n, 1000)
+    st.write(obj + 0x10, bytes(regions))
+    if cells and rng.randrange(4):
+        x0, y0, x1, y1 = rng.choice(cells)
+        point = (rng.randrange(x0, x1), rng.randrange(y0, y1))
+    else:
+        point = (rng.choice((-3, cols * (width + spacing) + 4)), rng.choice((-2, 5, rows * height + 3)))
+    ctx["control-grid-point"] = point
+    return obj
 
 
 def value(rng, lay, st, base: str, edge, places: dict, guests: dict, ctx: dict):
@@ -250,6 +316,15 @@ def value(rng, lay, st, base: str, edge, places: dict, guests: dict, ctx: dict):
         jgl = lay.place(8, 0)
         st.write(jgl, struct.pack("<II", vtable_of(lay, st, {0xB4: "shade_format"}, guests), rng.choice((1, 2))))
         return jgl
+    if base in ("control-grid-input", "control-grid-input-v", "control-grid-input-vpart"):
+        from . import engine_control_parts as parts
+        obj = _grid_input(rng, lay, st, edge, places, guests, ctx)
+        return obj + {"control-grid-input": 0xE0, "control-grid-input-v": parts.GRID_FORM,
+                      "control-grid-input-vpart": parts.GRID_PART}[base]
+    if base in ("control-grid-x", "control-grid-y"):
+        return ctx["control-grid-point"][base.endswith("y")] & 0xFFFFFFFF
+    if base == "control-grid-key":
+        return GRID_KEYS[edge] if edge is not None else rng.choice(GRID_KEYS)
     raise ValueError(base)
 
 

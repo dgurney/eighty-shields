@@ -259,10 +259,31 @@ background, then draws the picture centred (or calls the draw hook at
 +0xb8 with the picture, the form, the id and the place), a frame (colour
 +0x8) around the selected one when +0x4 asks, and the caption.
 
-Its input thunks (0x00615bd0 to 0x00615cd0, but the deleting destructors)
-share their bodies with the game's thunks at 0x00426d60 to 0x00426e40,
-through the popup choices' dispatch (0x00619400 to 0x00619860), and stay
-recompiled until that dispatch is hand-written.
+Its form's vtable (0x00671730) reaches its paint (slot 0x58, and the list
+part's slot 8), its mouse slots (0x6c and 0x70, the shared no-op
+0x00543290 of two arguments; 0x74 to 0x88, 0x98 and 0x9c) and its keys
+(0x90) through thunks (0x00615bd0 to 0x00615c80, 0x00615cd0) that leave
+`this` as the grid plus 0xe0. The bodies they jump to are shared with the
+game's thunks at 0x00426d60 to 0x00426e40, through the popup choices'
+dispatch (0x00619400 to 0x00619860), so they are entries of the metadata
+of their own (`tools/recomp/data/Civ3Conquests.exe.json`): 0x00615560,
+0x00615600 to 0x00615780 in steps of 0x40, 0x006157c0, 0x00615890, 0x00615a80 and
+0x00543290 (civ3/ui/choice_grid_input.cpp).
+
+- The paint copies the parent's surface under the grid (from the part's
+  +0x28, +0x2c, the size of the form's jgl surface, slots 0xd8 and 0xdc)
+  to the form's, then draws every picture.
+- A mouse slot looks the point up in the region table; on a picture, the
+  slot's cdecl callback (+0xbc for 0x74, then +0xc0 to +0xd8 for 0x78 to
+  0x88, 0x98 and 0x9c) is given its id, which the lookup writes over the
+  y argument's slot. Slot 0x74 also selects the picture (the part's
+  +0xf0, from `choice_grid_find`), draws the old and the new one and shows
+  the form (slot 0x128).
+- The keys: the arrows and the keypad's 8, 2, 4 and 6 (no modifier) move
+  the selection up or down by one, or left or right by a column (+0x5c
+  pictures), within the pictures, and give 1; a move right that lands
+  past the last picture is undone. Other keys give 0.
+- Slot 0xf0 refreshes the form (its slot 0x124), whatever it is given.
 
 ## The list box's constructor
 
