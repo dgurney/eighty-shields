@@ -332,13 +332,6 @@ EXCEPTIONS: dict[str, Unreachable] = {
          0x0060E2DB, 0x0060E301, 0x0060E32C, 0x0060E352, 0x0060E375, 0x0060E3A3, 0x0060E3BC, 0x0060E3D2,
          0x0060E3F0, 0x0060E41A, 0x0060E43A, 0x0060E460, 0x0060E48B, 0x0060E4B5, 0x0060E4D5, 0x0060E4FB),
         ("its bar's jgl surface (+0x278) is the one window_create gives it (0x0060cf89), and only a made bar gets input or draws (a failed creation returns before it opens, 0x0060cf90): the paths of no surface run in no game")),
-    "scroll_bar_press": Unreachable((0x0060D7BD, 0x0060D7D3), ("its bar's jgl surface (+0x278) is the one window_create gives it (0x0060cf89), and only a made bar gets input or draws (a failed creation returns before it opens, 0x0060cf90): the paths of no surface run in no game")),
-    "scroll_bar_mouse_move": Unreachable((0x0060D46F, 0x0060D489, 0x0060D4DD, 0x0060D5B6, 0x0060D5CC),
-                                         ("its bar's jgl surface (+0x278) is the one window_create gives it (0x0060cf89), and only a made bar gets input or draws (a failed creation returns before it opens, 0x0060cf90): the paths of no surface run in no game")),
-    "scroll_bar_key": Unreachable((0x0060D9F7, 0x0060DA0D), ("its bar's jgl surface (+0x278) is the one window_create gives it (0x0060cf89), and only a made bar gets input or draws (a failed creation returns before it opens, 0x0060cf90): the paths of no surface run in no game")),
-    "scroll_bar_create": Unreachable((0x0060D072, 0x0060D0A5, 0x0060D0E2, 0x0060D10E),
-                                     ("its window_create (0x0060cf89) has just given it its jgl surface (+0x278), "
-                                      "or returned an error before: its arrows' placement never finds none")),
     "choice_grid_construct": Unreachable(
         (0x00614304,),
         ("its one caller, popup_choices_construct, makes it a part of the choices and passes 0 for a "
@@ -351,14 +344,6 @@ EXCEPTIONS: dict[str, Unreachable] = {
         (0x00614DC4, 0x00614E02),
         ("the lists' adds fail only when operator new finds no memory (out of memory), which no game reaches "
          "(as button_create's)")),
-    "choice_grid_draw_item": Unreachable(
-        (0x006152FC, 0x00615339, 0x00615391, 0x006153BC, 0x006154D1),
-        ("the index is checked against the pictures' count first (0x006151c8), so the list has nodes: its "
-         "first node is never null there")),
-    "choice_grid_layout": Unreachable(
-        (0x00614F6C, 0x00614F73, 0x00614FB6),
-        ("it runs only with pictures (7 otherwise, 0x00614e2d), whose list then has a first node and a cursor; "
-         "the captions' list has as many rows (popup_picture_set adds both)")),
     "popup_draw_text": Unreachable(
         (0x00613C66, 0x00613C6A, 0x00613C78, 0x00613C80, 0x00613C87, 0x00613C91, 0x00613C93, 0x00613CC1,
          0x00613CD4, 0x00613D1E, 0x00613D2C, 0x00613D36, 0x00613D38, 0x00613D42, 0x00613D56, 0x00613D60,
@@ -370,10 +355,6 @@ EXCEPTIONS: dict[str, Unreachable] = {
          "0x00610332); its frame is itself or the script reader's non-null frame (0x00610ed0); and its window, "
          "which popup_show makes before it calls this slot, has its jgl surface (surface_init fails otherwise, "
          "and popup_show returns its error, 0x006021b4)")),
-    "popup_answer_running": Unreachable(
-        (0x006138E6,),
-        ("a popup of a check box's choices returns first (0x006138bf), so the inner test of that kind finds "
-         "another")),
     "button_create": Unreachable(
         (0x0060B066, 0x0060B098),
         ("every caller makes the button in its window, its parent (the 8707 recorded calls all give "
