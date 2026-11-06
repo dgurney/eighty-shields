@@ -29,9 +29,9 @@ CIV3_HAND_WRITTEN(engine_cursor_sprite_release);
 CIV3_HAND_WRITTEN(engine_cursor_sprite_construct);
 CIV3_HAND_WRITTEN(engine_cursor_sprite_at_exit);
 CIV3_RECOMPILED(button_set_default_fonts);
-CIV3_RECOMPILED(engine_file_labels_init);
-CIV3_RECOMPILED(engine_file_labels_shutdown);
-CIV3_RECOMPILED(engine_video_shutdown);
+CIV3_HAND_WRITTEN(file_window_title_load);
+CIV3_HAND_WRITTEN(file_window_title_free);
+CIV3_HAND_WRITTEN(direct_draw_shutdown);
 CIV3_RECOMPILED(engine_radio_sprites_shutdown);
 CIV3_RECOMPILED(engine_check_sprites_shutdown);
 CIV3_RECOMPILED(engine_dialog_defaults_shutdown);
@@ -93,7 +93,7 @@ CIV3_CDECL(engine_start) {
 		rc::wr32(c.mem, civ3::globals::window_resource_defaults + 4, rc::rd32(c.mem, civ3::globals::default_font));
 	}
 	if (flags & file_labels) {
-		if (const uint32_t result = civ3::call(c, civ3_engine_file_labels_init)) return result;
+		if (const uint32_t result = civ3::call(c, civ3_file_window_title_load)) return result;
 	}
 	if (flags & cursor_metrics) {
 		if (const uint32_t result = civ3::call(c, civ3_engine_cursor_metrics)) return result;
@@ -104,7 +104,7 @@ CIV3_CDECL(engine_start) {
 
 // Every subsystem released, started or not, jgl last.
 CIV3_CDECL(engine_shutdown) {
-	civ3::call(c, civ3_engine_video_shutdown);
+	civ3::call(c, civ3_direct_draw_shutdown);
 	civ3::call(c, civ3_timer_system_shutdown);
 	civ3::call(c, civ3_debug_trace);
 	civ3::call(c, civ3_debug_trace);
@@ -112,7 +112,7 @@ CIV3_CDECL(engine_shutdown) {
 	civ3::call(c, civ3_engine_check_sprites_shutdown);
 	civ3::call(c, civ3_fonts_shutdown);
 	civ3::call(c, civ3_engine_cursor_sprite_release);
-	civ3::call(c, civ3_engine_file_labels_shutdown);
+	civ3::call(c, civ3_file_window_title_free);
 	civ3::call(c, civ3_engine_dialog_defaults_shutdown);
 	civ3::call(c, civ3_debug_trace);
 	civ3::call(c, civ3_engine_ui_shutdown);

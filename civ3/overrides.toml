@@ -602,7 +602,6 @@ engine_cursor_height = { address = 0x00ccd1a8 }
 engine_cursor_width = { address = 0x00ccd1a4 }
 engine_start_flags = { address = 0x00cc37c0 }
 legacy_network_manager = { address = 0x00cccbc8 }
-debug_window = { address = 0x00cccbd8, size = 0x274 }
 str_mdebug = { address = 0x0072ffc0, size = 7 }
 typed_keys_cursor = { address = 0x0072ff88 }
 typed_keys = { address = 0x00cad414, size = 10 }
@@ -640,7 +639,6 @@ menu_bar_open = { address = 0x00730a48 }
 engine_screen = { address = 0x00cad30c }
 engine_key_hook = { address = 0x00cad370 }
 engine_after_key_hook = { address = 0x00cad36c }
-legacy_network_manager = { address = 0x00cccbc8 }
 # What the window that takes input is chosen from (engine_input_target,
 # 0x00608d00): a window that overrides it and its target, the focused one,
 # the root's and the last chosen.
@@ -12600,10 +12598,6 @@ args = ["ecx=window-tree", "window-form-rect", "span:0,0xffff", "window-create-f
 globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
-[engine_input_target]
-address = 0x00608d00
-recompiled = true
-
 [text_field_construct]
 address = 0x00623700
 recompiled = true
@@ -12616,12 +12610,8 @@ recompiled = true
 address = 0x00615ce0
 recompiled = true
 
-[window_draw_frame]
+[sub_00607270]
 address = 0x00607270
-recompiled = true
-
-[window_frame_surface]
-address = 0x00607b50
 recompiled = true
 
 [window_draw]
@@ -16731,18 +16721,6 @@ level = "readable"
 
 # The subsystems that the engine's start and shutdown call
 # (civ3/engine/engine_start.cpp).
-[engine_file_labels_init]
-address = 0x0062adc0
-recompiled = true
-
-[engine_file_labels_shutdown]
-address = 0x0062ae70
-recompiled = true
-
-[engine_video_shutdown]
-address = 0x0062f2f0
-recompiled = true
-
 [engine_radio_sprites_shutdown]
 address = 0x0061f330
 recompiled = true

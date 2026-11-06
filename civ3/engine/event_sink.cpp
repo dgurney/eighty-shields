@@ -7,7 +7,7 @@
 
 CIV3_HAND_WRITTEN(timer_stop);
 CIV3_HAND_WRITTEN(window_capture);
-CIV3_RECOMPILED(engine_input_target);
+CIV3_HAND_WRITTEN(engine_input_target);
 
 namespace {
 

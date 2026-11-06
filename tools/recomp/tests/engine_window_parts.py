@@ -645,13 +645,13 @@ def stubs():
         "engine_zero": Guest(0, ("xor eax, eax", "ret"), game=True, returns=zero("0x005f98a0 returns 0")),
         "fonts_initialize": Guest(1, RESULT + ("and eax, 1", "imul eax, eax, 3", "ret"), game=True,
                                   returns=answers.one_of(0, 3, why="civ3/engine/fonts.cpp: 0, or 3 without the font")),
-        "engine_file_labels_init": Guest(0, RESULT + ("and eax, 3", "jz 1f", "cmp eax, 1", "je 1f", "cmp eax, 2",
+        "file_window_title_load": Guest(0, RESULT + ("and eax, 3", "jz 1f", "cmp eax, 1", "je 1f", "cmp eax, 2",
                                                       "jne 2f", "mov eax, 4", "jmp 1f", "2:", "mov eax, 6", "1:", "ret"), game=True,
                                          returns=answers.one_of(0, 1, 4, 6, why="0x0062adc0 returns 0, 1, 4 or 6")),
         "timer_system_init": Guest(0, ("xor eax, eax", "ret"), game=True, returns=zero("civ3/engine/timer.cpp returns 0")),
     }
-    for name in ("engine_video_shutdown", "timer_system_shutdown", "debug_trace", "engine_radio_sprites_shutdown",
-                 "engine_check_sprites_shutdown", "fonts_shutdown", "engine_file_labels_shutdown",
+    for name in ("direct_draw_shutdown", "timer_system_shutdown", "debug_trace", "engine_radio_sprites_shutdown",
+                 "engine_check_sprites_shutdown", "fonts_shutdown", "file_window_title_free",
                  "engine_dialog_defaults_shutdown", "engine_ui_shutdown", "palette_manager_shutdown"):
         start[name] = Guest(0, ("ret",), game=True)
     start["engine_string_pool_shutdown"] = Guest(0, ("ret",), this=True, game=True)
@@ -679,10 +679,10 @@ def stubs():
 STUB_ENTRIES = {0x006343D0: "engine_load_jgl", 0x006069C0: "engine_ui_init", 0x005FC140: "palette_manager_init",
                 0x005FC000: "palette_make", 0x005FC030: "palette_present", 0x005F98A0: "engine_zero",
                 0x0062B920: "fonts_initialize", 
-                0x0062ADC0: "engine_file_labels_init", 0x00620880: "timer_system_init",
-                0x0062F2F0: "engine_video_shutdown", 0x00620890: "timer_system_shutdown", 0x005F98B0: "debug_trace",
+                0x0062ADC0: "file_window_title_load", 0x00620880: "timer_system_init",
+                0x0062F2F0: "direct_draw_shutdown", 0x00620890: "timer_system_shutdown", 0x005F98B0: "debug_trace",
                 0x0061F330: "engine_radio_sprites_shutdown", 0x0061DCF0: "engine_check_sprites_shutdown",
-                0x0062B970: "fonts_shutdown", 0x0062AE70: "engine_file_labels_shutdown",
+                0x0062B970: "fonts_shutdown", 0x0062AE70: "file_window_title_free",
                 0x00613990: "engine_dialog_defaults_shutdown", 0x00606A00: "engine_ui_shutdown",
                 0x005FC160: "palette_manager_shutdown", 0x0060F640: "engine_string_pool_shutdown",
                 0x00634390: "engine_release_jgl",
