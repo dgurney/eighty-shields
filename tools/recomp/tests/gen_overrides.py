@@ -3954,7 +3954,31 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x006026E0, "window_blit_rect", 1, True),
             (0x0062C810, "menu_bar_hover", 2, True),
             # The list part's constructor, which the check box's calls.
-            (0x0060BDA0, "list_part_construct", 0, True)]
+            (0x0060BDA0, "list_part_construct", 0, True),
+            # The radio list's and the check box's measures of their rows.
+            (0x0061C9B0, "radio_list_measure", 0, True),
+            (0x0061E390, "check_box_measure", 0, True),
+            # The popup's choices' members (civ3/ui/popup_choices_parts.cpp):
+            # their constructors, attaches, measures, resets and the setters
+            # of their rows' allocation.
+            (0x00615CE0, "list_box_construct", 1, True),
+            (0x0061C7E0, "radio_list_construct", 1, True),
+            (0x0061DE30, "check_box_construct", 1, True),
+            (0x006142D0, "choice_grid_construct", 1, True),
+            (0x0061F460, "text_field_construct", 1, True),
+            (0x0061DFC0, "check_box_attach", 4, True),
+            (0x0061F610, "text_field_attach", 4, True),
+            (0x00614A30, "choice_grid_attach", 4, True),
+            (0x0061C910, "radio_list_attach", 4, True),
+            (0x0061FC60, "text_field_layout", 0, True),
+            (0x00614E20, "choice_grid_layout", 0, True),
+            (0x0061C8D0, "popup_14c8_destruct", 0, True),
+            (0x0061DF70, "check_box_reset", 0, True),
+            (0x00614940, "choice_grid_prepare", 1, True),
+            (0x00614A10, "choice_grid_set_arena", 1, True),
+            (0x0061F5B0, "text_field_reset", 0, True),
+            (0x0060C660, "list_part_set_allocation", 1, True),
+            (0x0060C7A0, "list_part_set_arena", 1, True)]
 for _addr, _name, _n, _this in UI_STUBS:
     STUBS[_addr] = _name
     _pops = 4 * _n if _this else 0

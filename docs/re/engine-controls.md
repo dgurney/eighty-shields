@@ -482,3 +482,60 @@ index at the count where no row has the id, whose bit is then the one
 changed or read. The constructor sets the vbptr and makes the virtual bases
 only where it is the most derived class (its argument); the popup's
 choices (0x00619209) construct it as a base with 0, their own vbptr set.
+
+## The list box's form
+
+The list box's vtables reach its methods through thunks: the form's
+(0x006718e8) by `sub ecx, [ecx-4]` (the vtordisp before the virtual base,
+0 in a list box, which is always the most derived class the engine makes
+of it), the surface part's (0x006718d0, slot 3) by its own vtordisp and
+0x274, the list part's (0x006718c4: its deleting destructor, attach and
+draw) by its vtordisp and 0x578. The bodies they jump to are shared with
+other classes' thunks (the game's at 0x00426xxx, the drop-down's at
+0x00622xxx), so they are entries of the metadata of their own
+(`tools/recomp/data/Civ3Conquests.exe.json`): 0x00426f20, 0x00426f60,
+0x006182b0, 0x00616fc0, 0x00618ee0, 0x006188a0, 0x00616af0, 0x006187a0,
+0x00618780 and 0x00618fd0. A body sees `this` as the form: the box's own
+fields are at -0x64 and its vbptr at -0x60, whose vbtable places the form
+and the list part. Slots 0x18 and 0x1c pass to the parent's 0x20 and 0x24
+where the window's flags have 0x40; 0x64 is the mouse wheel (a row up for
+a positive turn, down otherwise, where the window scrolls down); 0x70
+forgets the hover row (the list part's 0xf4); 0x84 and 0x9c call the
+form's 0x78 and 0x98 with `list_box_notice` set; 0x98 tells the box's
+callback (0x5c) and the parent's 0x10c, 0x108 and its holder at 0x98 of the
+selected row; 0xe8 is the scroll bars' notice (-2 by a column, -1 to a
+row), which selects the top row where `list_box_scroll_selects` is set.
+
+## The radio list
+
+The radio list (constructor 0x0061c7e0, old reset name
+`popup_14c8_destruct`) is laid out as the check box: a vbptr at 0
+(`radio_list_vbtable`, the form at 0x28, the list's part at 0x5a0), three
+words from `radio_list_defaults`, a callback of the choice at 0x14 (cdecl,
+with the selected row's id), the list part's colour twice at 0x18 and 0x1c
+and the defaults' fourth word at 0x20. The popups' choices use it for
+their kind 16. Its list part's attach (0x0061c910) and the check box's
+(0x0061dfc0) measure the rows, then make the window at the place they are
+given, of the part's size, with the box flag 0x100000 unless the parent has
+0x1000, which they write to the argument's slot; the radio list's returns
+the measure's error, the check box's ignores it and gives the surface the
+part's text styles and fonts.
+
+## The popup's choices
+
+The popup's choices (constructor 0x00619150) hold five controls, of which
+their kind (at 0x204, the script's low five bits) chooses one: the list
+box at 0 (kind 2), the radio list at 0x60 (16), the check box at 0x84 (1),
+the picture grid at 0xa0 (8) and the text field at 0x17c (4). The members
+share the object's virtual bases, the form at 0x20c and the list's part at
+0x784 (vbtable `popup_choices_vbtable`, and each member's own,
+`popup_choices_*_vbtable`), which the constructor makes where it is the most
+derived class, before it constructs the members as bases (with 0). The
+kind's setter (0x006192a0) makes the chosen member's window, or returns 3;
+the measure (0x006199c0) runs the chosen member's, or zeroes the list
+part's window size; the count (0x00619b70) is the shared rows' count, the
+grid's at 0x128, or 0. The two prepares (0x00619a50, 0x00619ae0) reset
+every member and give its rows the allocation or the arena, in turn, until
+a setter fails. The tests of the kind's setter leave kind 2 out: the list
+box's attach (`list_box_attach`) needs a list box of its own, which its own
+tests have.

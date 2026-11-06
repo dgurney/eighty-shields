@@ -2391,6 +2391,14 @@ menu_look = { address = 0x730320, size = 0x20 }
 menu_colors = { address = 0xcadfcc, size = 8 }
 menu_keyboard = { address = 0xcadfd8 }
 check_box_vbtable = { address = 0x671de0, size = 0xc }
+list_box_scroll_selects = { address = 0xcad4e4 }
+radio_list_vbtable = { address = 0x671c3c, size = 0xc }
+popup_choices_vbtable = { address = 0x671a9c, size = 0xc }
+popup_choices_radio_vbtable = { address = 0x671a90, size = 0xc }
+popup_choices_check_vbtable = { address = 0x671a84, size = 0xc }
+popup_choices_grid_vbtable = { address = 0x671a78, size = 0xc }
+popup_choices_field_vbtable = { address = 0x671a6c, size = 0xc }
+radio_list_defaults = { address = 0x7303f0, size = 0x10 }
 check_box_vtable = { address = 0x671c70, size = 0x18c }
 check_box_surface_vtable = { address = 0x671c58, size = 0x10 }
 check_box_part_vtable = { address = 0x671c4c, size = 0xc }
@@ -9648,7 +9656,8 @@ level = "native"
 
 [popup_14c8_destruct]
 address = 0x0061c8d0
-recompiled = true
+args = ["ecx=radio-list"]
+level = "readable"
 
 [main_screen_end_human_turn]
 address = 0x004dfb90
@@ -14438,7 +14447,8 @@ level = "readable"
 
 [popup_choices_construct]
 address = 0x00619150
-recompiled = true
+args = ["ecx=popup-choices-memory", "popup-choices-derived"]
+level = "readable"
 
 # The context menu (civ3/ui/context_menu.cpp, docs/re/interface.md, "The
 # context menu"): its items, separators and opening. The compiler inlines
@@ -14909,7 +14919,8 @@ level = "readable"
 
 [popup_choices_set_kind]
 address = 0x006192a0
-recompiled = true
+args = ["ecx=popup-choices-full", "popup-choices-kind", "control-parent-or-null", "span:0,600", "span:0,500", "one-of:0,4,8,0x20"]
+level = "readable"
 
 [popup_choices_value]
 address = 0x0061fb80
@@ -20646,4 +20657,264 @@ level = "native"
 
 [list_part_construct]
 address = 0x0060bda0
+recompiled = true
+
+# The list box's methods of its form's part (civ3/ui/list_box_form.cpp,
+# docs/re/engine-controls.md, "The list box's form"), with `this` the form,
+# and its vtables' thunks. The bodies the thunks jump to are entries of the
+# metadata of their own, as other classes' thunks (0x00426xxx, 0x00622xxx)
+# share them.
+[list_box_delete]
+address = 0x00618fd0
+args = ["ecx=list-box-form", "only-of:0,1"]
+level = "native"
+
+[control_parent_slot_20]
+address = 0x00426f20
+args = ["ecx=list-box-form"]
+level = "native"
+
+[control_parent_slot_24]
+address = 0x00426f60
+args = ["ecx=list-box-form", "int32"]
+level = "native"
+
+[list_box_forget_hover]
+address = 0x00618ee0
+args = ["ecx=list-box-form", "int32", "int32"]
+returns = "none"
+level = "native"
+
+[list_box_parent_slot_74]
+address = 0x006188a0
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "native"
+
+[list_box_notice_78]
+address = 0x00616af0
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "native"
+
+[list_box_notice_98]
+address = 0x006187a0
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "native"
+
+[list_box_form_slot_e8]
+address = 0x00618780
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "native"
+
+[list_box_scroll]
+address = 0x006186a0
+args = ["ecx=list-box-form", "list-box-scroll-how", "list-box-scroll-value"]
+globals = { list_box_scroll_selects = "bool" }
+returns = "none"
+level = "native"
+
+[list_box_chosen]
+address = 0x006187e0
+args = ["ecx=list-box-form", "int32", "int32"]
+globals = { list_box_notice = "only-of:0,1" }
+returns = "none"
+level = "native"
+
+[list_box_wheel]
+address = 0x00618f10
+args = ["ecx=list-box-form", "one-of:-120,120,1,-1", "int32", "int32"]
+returns = "none"
+level = "native"
+
+[list_box_delete_thunk]
+address = 0x00618fc0
+args = ["ecx=list-box-form", "only-of:0,1"]
+level = "readable"
+
+[list_box_surface_delete]
+address = 0x00619100
+args = ["ecx=list-box-surface", "only-of:0,1"]
+level = "readable"
+
+[list_box_part_delete]
+address = 0x00619120
+args = ["ecx=list-box-part", "only-of:0,1"]
+level = "readable"
+
+[list_box_slot_18]
+address = 0x00619010
+args = ["ecx=list-box-form"]
+level = "readable"
+
+[list_box_slot_1c]
+address = 0x00619020
+args = ["ecx=list-box-form", "int32"]
+level = "readable"
+
+[list_box_slot_64]
+address = 0x00619040
+args = ["ecx=list-box-form", "one-of:-120,120,1,-1", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[list_box_slot_70]
+address = 0x00619060
+args = ["ecx=list-box-form", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[list_box_slot_74]
+address = 0x00619070
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "readable"
+
+[list_box_slot_84]
+address = 0x00619090
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "readable"
+
+[list_box_slot_98]
+address = 0x006190b0
+args = ["ecx=list-box-form", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[list_box_slot_9c]
+address = 0x006190c0
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "readable"
+
+[list_box_slot_e4]
+address = 0x006190d0
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "readable"
+
+[list_box_slot_e8]
+address = 0x006190e0
+args = ["ecx=list-box-form", "list-box-scroll-how", "list-box-scroll-value"]
+returns = "none"
+level = "readable"
+
+[list_box_slot_f0]
+address = 0x006190f0
+args = ["ecx=list-box-form", "int32"]
+returns = "none"
+level = "readable"
+
+[list_box_part_attach]
+address = 0x00619130
+args = ["ecx=list-box-part", "list-box-parent", "only-of:2,14,54,73,193,386,530,661,719,797", "span:42,692", "one-of:0,4,8,0x20,0x40,0x8c"]
+level = "readable"
+
+# The radio list (civ3/ui/radio_list.cpp, docs/re/engine-controls.md, "The
+# radio list"), and the check box's list part's attach.
+[radio_list_construct]
+address = 0x0061c7e0
+args = ["ecx=radio-list-memory", "radio-list-derived"]
+level = "readable"
+
+[radio_list_attach]
+address = 0x0061c910
+args = ["ecx=radio-list-part", "control-parent-or-null", "span:0,600", "span:0,500", "one-of:0,4,8,0x20"]
+level = "readable"
+
+[check_box_attach]
+address = 0x0061dfc0
+args = ["ecx=check-box-part", "control-parent-or-null", "span:0,600", "span:0,500", "one-of:0,4,8,0x20"]
+level = "readable"
+
+[radio_list_chosen]
+address = 0x0061d850
+args = ["ecx=radio-list-form", "int32", "int32"]
+level = "readable"
+
+[radio_list_refresh]
+address = 0x0061d9c0
+args = ["ecx=radio-list-form", "int32"]
+level = "readable"
+
+[radio_list_forget_hover]
+address = 0x0061dbb0
+args = ["ecx=radio-list-form", "int32", "int32"]
+level = "readable"
+
+[radio_list_measure]
+address = 0x0061c9b0
+recompiled = true
+
+[check_box_measure]
+address = 0x0061e390
+recompiled = true
+
+# The popup's choices (civ3/ui/popup_choices_parts.cpp,
+# docs/re/engine-controls.md, "The popup's choices"), and the members'
+# functions they call. The first half's and the text fields' names are
+# those of their branches.
+[popup_choices_measure]
+address = 0x006199c0
+args = ["ecx=popup-choices-full"]
+level = "readable"
+
+[popup_choices_count]
+address = 0x00619b70
+args = ["ecx=popup-choices-full"]
+level = "readable"
+
+[popup_choices_set_allocation]
+address = 0x00619a50
+args = ["ecx=popup-choices-full", "int32"]
+level = "readable"
+states = 160
+
+[popup_choices_set_arena]
+address = 0x00619ae0
+args = ["ecx=popup-choices-full", "pointer"]
+level = "readable"
+states = 160
+
+[list_box_construct]
+address = 0x00615ce0
+recompiled = true
+
+[choice_grid_construct]
+address = 0x006142d0
+recompiled = true
+
+[choice_grid_attach]
+address = 0x00614a30
+recompiled = true
+
+[choice_grid_layout]
+address = 0x00614e20
+recompiled = true
+
+[choice_grid_prepare]
+address = 0x00614940
+recompiled = true
+
+[choice_grid_set_arena]
+address = 0x00614a10
+recompiled = true
+
+[text_field_construct]
+address = 0x0061f460
+recompiled = true
+
+[text_field_attach]
+address = 0x0061f610
+recompiled = true
+
+[text_field_layout]
+address = 0x0061fc60
+recompiled = true
+
+[text_field_reset]
+address = 0x0061f5b0
+recompiled = true
+
+[list_part_set_allocation]
+address = 0x0060c660
+recompiled = true
+
+[list_part_set_arena]
+address = 0x0060c7a0
 recompiled = true
