@@ -1,9 +1,8 @@
 // The event sink that jgl's window procedure calls (docs/re/jgl.md, 2.3;
 // docs/re/engine-windows.md, "The event sink"): its slots for the window's
 // size, paint, hit test, keys, characters, the mouse's wheel, presses and
-// releases, activation, timer messages and the old network layer's message.
-// Its mouse move (0x00630320), with the drag of a window it continues,
-// stays recompiled.
+// releases, moves (with the drag of a window's frame they continue),
+// activation, timer messages and the old network layer's message.
 
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
@@ -16,6 +15,13 @@ CIV3_HAND_WRITTEN(window_present_rectangle);
 CIV3_HAND_WRITTEN(window_at_pointer);
 CIV3_HAND_WRITTEN(window_cursor_update);
 CIV3_HAND_WRITTEN(window_register);
+CIV3_HAND_WRITTEN(region_map_hide_tip);
+CIV3_HAND_WRITTEN(window_from_screen);
+CIV3_HAND_WRITTEN(window_origin_from_screen);
+CIV3_HAND_WRITTEN(window_outer_size);
+CIV3_HAND_WRITTEN(window_invalidate);
+CIV3_HAND_WRITTEN(window_invalidate_child);
+CIV3_HAND_WRITTEN(window_update_clip);
 
 namespace {
 
@@ -39,6 +45,9 @@ constexpr uint32_t timer_flags = 0x08, timer_callback = 0x10, timer_method = 0x1
 // window, and the point it is at); and the window that holds the input.
 constexpr uint32_t left_callback = 0x3c, right_callback = 0x40, in_frame = 0x50,
 	drag_hit = 0x54, drag_window = 0x58, drag_x = 0x5c, drag_y = 0x60;
+// The window the pointer last moved over, the window that holds the input,
+// and whether windows are being presented.
+constexpr uint32_t moved_over = 0x28, input_holder = 0x68, presenting = 0x84;
 
 uint32_t state(const rc::Cpu& c, uint32_t at) { return rd(c, civ3::globals::ui_defaults + at); }
 void set_state(rc::Cpu& c, uint32_t at, uint32_t v) { rc::wr32(c.mem, civ3::globals::ui_defaults + at, v); }
@@ -46,7 +55,7 @@ void set_state(rc::Cpu& c, uint32_t at, uint32_t v) { rc::wr32(c.mem, civ3::glob
 // The window's mouse slots: the wheel (delta, x, y), a left press (double, x, y, in frame) and its
 // release (x, y, in frame), a right press and release likewise, and its
 // hit test of a press on its frame (x, y).
-constexpr uint32_t wheel_slot = 0x64, frame_hit_slot = 0x144,
+constexpr uint32_t wheel_slot = 0x64, move_slot = 0x68, leave_slot = 0x70, frame_hit_slot = 0x144,
 	left_slot = 0x150, left_up_slot = 0x154, right_slot = 0x158, right_up_slot = 0x15c;
 
 // The window under the pointer at the slot's (x, y), which it turns into
@@ -62,6 +71,158 @@ uint32_t press_hooks(rc::Cpu& c, uint32_t callback, uint32_t x, uint32_t y) {
 }
 
 } // namespace
+
+// drag(x, y), of the window that ui_defaults+0x58 drags: the move's, which
+// jumps to it with its own arguments. The drag of the window's frame on to
+// the pointer's (x, y) (turned into the window's coordinates in place), from the
+// point ui_defaults+0x5c had: its caption (2) moves it; an edge or corner
+// (10 to 17) resizes its outer rectangle, no smaller than its frame's
+// minimums, and resizes its routing root (slot 0xc) to it, the drag's point
+// following the right and bottom edges. The rectangles before and after,
+// and the companion window's (+0x12c) as a framed window's move moves it
+// too, are redrawn and presented.
+CIV3_THISCALL(window_drag, 2) {
+	const uint32_t window = c.ecx;
+	const civ3::Window w(c, window);
+	// The original's frame: 0x38 bytes of locals below four saved registers.
+	constexpr uint32_t depth = 0x48;
+	const uint32_t x = c.esp + 4, y = c.esp + 8;
+	const uint32_t min_h = c.esp - 0x38, min_w = c.esp - 0x34;
+	const uint32_t before = c.esp - 0x30, after = c.esp - 0x20, companion_rect = c.esp - 0x10;
+	const bool framed = w.style() & civ3::Window::child;
+	const uint32_t converted = civ3::method_at(c, depth, framed ? civ3_window_origin_from_screen : civ3_window_from_screen,
+	                                           window, {x, y});
+	const auto s = [](uint32_t v) { return static_cast<int32_t>(v); };
+	const auto u = [](int32_t v) { return static_cast<uint32_t>(v); };
+	const int32_t dx = s(rd(c, x) - state(c, drag_x)), dy = s(rd(c, y) - state(c, drag_y));
+	if (!dx && !dy) return converted;
+	rc::wr32(c.mem, min_w, u(w.minimum_frame_width()));
+	rc::wr32(c.mem, min_h, u(w.minimum_frame_height()));
+	civ3::method_at(c, depth, civ3_window_outer_size, window, {min_w, min_h});
+	const int32_t wmin = s(rd(c, min_w)), hmin = s(rd(c, min_h));
+	const uint32_t area = window + 0x1ac, outer = window + 0x1bc;
+	// The window's rectangle (its area unframed, its outer rectangle
+	// framed) at its origin, made the screen's by its invalidate.
+	const auto invalidated = [&](uint32_t rect) {
+		const uint32_t from = framed ? outer : area;
+		const int32_t l = s(rd(c, from)), t = s(rd(c, from + 4)), r = s(rd(c, from + 8)), b = s(rd(c, from + 12));
+		rc::wr32(c.mem, rect, 0);
+		rc::wr32(c.mem, rect + 4, 0);
+		rc::wr32(c.mem, rect + 8, u(r - l));
+		rc::wr32(c.mem, rect + 12, u(b - t));
+		civ3::method_at(c, depth, framed ? civ3_window_invalidate_child : civ3_window_invalidate, window, {rect});
+	};
+	invalidated(before);
+	const uint32_t hit = state(c, drag_hit);
+	if (hit != 2 && (hit < 10 || hit > 17)) return hit - 2;
+	const auto at = [&](uint32_t k) { return s(rd(c, outer + 4 * k)); };
+	const auto put = [&](uint32_t k, int32_t v) { rc::wr32(c.mem, outer + 4 * k, u(v)); };
+	const auto shift = [&](uint32_t rect) {
+		for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, rect + 4 * k, rd(c, rect + 4 * k) + u(k & 1 ? dy : dx));
+	};
+	const auto follow = [&](uint32_t cell, int32_t by) { set_state(c, cell, state(c, cell) + u(by)); };
+	enum { l, t, r, b };
+	// The outer rectangle no narrower or shorter than the minimums, moving
+	// the edge the drag holds; where that is the right or bottom one, the
+	// drag's point follows it.
+	const auto narrowest = [&](bool right) {
+		if (at(r) - at(l) >= wmin) return;
+		if (!right) return put(l, at(r) - wmin);
+		const int32_t by = at(l) - at(r) + wmin;
+		put(r, at(r) + by);
+		follow(drag_x, by);
+	};
+	const auto shortest = [&](bool bottom) {
+		if (at(b) - at(t) >= hmin) return;
+		if (!bottom) return put(t, at(b) - hmin);
+		const int32_t by = at(t) - at(b) + hmin;
+		put(b, at(b) + by);
+		follow(drag_y, by);
+	};
+	bool companion_moved = false;
+	bool resized = true;
+	switch (hit) {
+	case 2:
+		resized = false;
+		if (!framed) {
+			shift(area);
+		} else {
+			shift(outer);
+			if (const uint32_t companion = w.unknown_12c()) {
+				for (uint32_t k = 0; k < 16; k += 4) rc::wr32(c.mem, companion_rect + k, rd(c, companion + 0x1ac + k));
+				shift(companion + 0x1ac);
+				civ3::import_at(c, depth, civ3::imports::UnionRect, {companion_rect, companion_rect, companion + 0x1ac});
+				companion_moved = true;
+			}
+		}
+		break;
+	case 10:
+		if (!dx) { resized = false; break; }
+		put(l, at(l) + dx);
+		narrowest(false);
+		break;
+	case 11:
+		if (!dx) { resized = false; break; }
+		put(r, at(r) + dx);
+		follow(drag_x, dx);
+		narrowest(true);
+		break;
+	case 12:
+		if (!dy) { resized = false; break; }
+		put(t, at(t) + dy);
+		shortest(false);
+		break;
+	case 15:
+		if (!dy) { resized = false; break; }
+		put(b, at(b) + dy);
+		follow(drag_y, dy);
+		shortest(true);
+		break;
+	case 13:
+		put(l, at(l) + dx);
+		put(t, at(t) + dy);
+		shortest(false);
+		narrowest(false);
+		break;
+	case 14:
+		put(r, at(r) + dx);
+		put(t, at(t) + dy);
+		follow(drag_x, dx);
+		shortest(false);
+		narrowest(true);
+		break;
+	case 16:
+		put(l, at(l) + dx);
+		put(b, at(b) + dy);
+		follow(drag_y, dy);
+		shortest(true);
+		narrowest(false);
+		break;
+	case 17:
+		put(r, at(r) + dx);
+		put(b, at(b) + dy);
+		follow(drag_x, dx);
+		follow(drag_y, dy);
+		shortest(true);
+		narrowest(true);
+		break;
+	}
+	if (resized) civ3::virtual_at(c, depth, w.routing_root(), 0x0c, {u(at(r) - at(l)), u(at(b) - at(t)), 0, 0});
+	invalidated(after);
+	civ3::import_at(c, depth, civ3::imports::UnionRect, {before, before, after});
+	// The original unions the companion's rectangle whenever the window has
+	// one, though only a framed window's move sets it; the window with a
+	// companion (the picture popup's, 0x0049f8e0) cannot be resized, and is
+	// moved only framed (docs/re/engine-windows.md, "The event sink").
+	if (w.unknown_12c() && companion_moved)
+		civ3::import_at(c, depth, civ3::imports::UnionRect, {before, before, companion_rect});
+	civ3::call_at(c, depth, civ3_window_update_clip, {window, window + 0x1dc});
+	set_state(c, presenting, 1);
+	civ3::call_at(c, depth, civ3_windows_redraw, {before, 0});
+	const uint32_t result = civ3::call_at(c, depth, civ3_window_present_rectangle, {before});
+	set_state(c, presenting, 0);
+	return result;
+}
 
 // paint(rect): the windows redrawn in `rect` and it presented.
 CIV3_THISCALL(engine_sink_paint, 1) {
@@ -106,6 +267,27 @@ CIV3_THISCALL(engine_sink_wheel, 3) {
 	civ3::call(c, civ3_window_cursor_update, {window, 1, ~0u, ~0u});
 	if (!window || state(c, in_frame)) return c.eax;
 	return civ3::call_virtual(c, window, wheel_slot, {A(0), A(1), A(2)});
+}
+
+// move(x, y): a drag under way continues; otherwise the cursor of the
+// window under the pointer, the last window moved over told the pointer
+// left it (slot 0x70) where it is another one and no other window holds
+// the input, its tooltip hidden, and the move to the window (slot 0x68,
+// with the frame flag).
+CIV3_THISCALL(engine_sink_mouse_move, 2) {
+	if (const uint32_t dragged = state(c, drag_window)) return civ3::call_method(c, civ3_window_drag, dragged, {A(0), A(1)});
+	const uint32_t window = under_pointer(c, c.esp + 4, c.esp + 8);
+	civ3::call(c, civ3_window_cursor_update, {window, 1, ~0u, ~0u});
+	if (!window) return c.eax;
+	if (const uint32_t last = state(c, moved_over); last && window != last) {
+		const uint32_t holder = state(c, input_holder);
+		if (!holder || holder == last) {
+			civ3::call_virtual(c, last, leave_slot, {A(0), A(1)});
+			civ3::call_method(c, civ3_region_map_hide_tip, state(c, moved_over) + 0xbc);
+		}
+	}
+	set_state(c, moved_over, window);
+	return civ3::call_virtual(c, window, move_slot, {A(0), A(1), state(c, in_frame)});
 }
 
 // left_down(double, x, y): on a window's frame (or a window of a caption's

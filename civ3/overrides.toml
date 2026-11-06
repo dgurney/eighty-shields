@@ -19865,6 +19865,20 @@ globals = { ui_defaults = "sink-defaults", window_roots = "pointer-roots", windo
 returns = "none"
 level = "readable"
 
+[engine_sink_mouse_move]
+address = 0x00630320
+args = ["ecx=pointer:8", "sink-x", "sink-y"]
+globals = { ui_defaults = "sink-move-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width", window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "pointer-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "pointer-cursor-size", window_cursor_height = "pointer-cursor-size", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect", window_drawing_order = "window-redraw-order", window_drawing_count = "window-redraw-count" }
+returns = "none"
+level = "readable"
+
+[window_drag]
+address = 0x006094b0
+args = ["ecx=sink-drag-window", "sink-x", "sink-y"]
+globals = { ui_defaults = "sink-drag-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width", window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "pointer-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "pointer-cursor-size", window_cursor_height = "pointer-cursor-size", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect", window_drawing_order = "window-redraw-order", window_drawing_count = "window-redraw-count" }
+returns = "none"
+level = "readable"
+
 [engine_sink_left_down]
 address = 0x00630410
 args = ["ecx=pointer:8", "only-of:0,1", "sink-x", "sink-y"]

@@ -22,6 +22,17 @@ bar's hover (civ3/ui/menu_bar.cpp).
   0x150 to 0x15c), with the mouse's cells: the window last moved over, the
   after-key hook, the left and right presses' callbacks and a drag under
   way (mostly none).
+- sink-move-defaults: sink-defaults, with the window last moved over
+  (+0x28) and the one holding the input (+0x68) often set, and a drag
+  under way in most states: a pointer window of its frame's minimums
+  (+0x1a4, +0x1a8), its routing root resizing (slot 0xc), dragged by its
+  caption (2) or, framed (style 2) and resizable (flag 0x400, which gives
+  the frame hit test its edges), an edge or corner (10 to 17), from a
+  point in it; a framed window that is not resizable now and then with a
+  companion window (+0x12c), as the picture popup's (0x0049f8e0), whose
+  window takes no flag 0x400. sink-drag-defaults: the same, always with
+  a drag under way, and sink-drag-window its window, as the move passes it
+  to the drag.
 - sink-x, sink-y: the pointer, on the screen, often over a window.
 - sink-host: the game's window (window_host) for the hit test: none, or a
   window with or without its frame (style 2), fixed or resizable (flag
@@ -60,7 +71,7 @@ from __future__ import annotations
 import struct
 
 KINDS = {"progress-window-painted": 6, "progress-jgl": 1, "menu-bar-hovered": 6, "menu-bar-hover-x": 1,
-         "menu-bar-hover-y": 1, "menu-bar-last-x": 1, "menu-bar-last-y": 1, "sink-defaults": 4, "sink-x": 1,
+         "menu-bar-hover-y": 1, "menu-bar-last-x": 1, "menu-bar-last-y": 1, "sink-defaults": 4, "sink-move-defaults": 4, "sink-drag-defaults": 4, "sink-drag-window": 1, "sink-x": 1,
          "sink-y": 1, "sink-host": 5, "sink-hit-x": 1, "sink-hit-y": 1,
          "row-icon-folder": 1, "row-icon-file": 1, "row-icon-up": 1, "row-icon-form": 2,
          "shade-tables-out": 4, "shade-jgl": 5, "control-grid-input": 6, "control-grid-input-v": 3,
@@ -227,7 +238,7 @@ def value(rng, lay, st, base: str, edge, places: dict, guests: dict, ctx: dict):
             old = struct.unpack("<I", st.read_written(w, 4))[0]
             form = struct.unpack("<I", st.read_written(old + 0x120, 4))[0] == guests["window_is_form"]
             slots = {0x120: "window_is_form" if form else "window_not_form", 0x144: "pointer_part",
-                     0x64: "thiscall3", 0x68: "thiscall3", 0x70: "thiscall3", 0x150: "thiscall4",
+                     0x64: "thiscall3", 0x68: "thiscall3", 0x70: "thiscall2", 0x150: "thiscall4",
                      0x154: "thiscall3", 0x158: "thiscall4", 0x15C: "thiscall3"}
             st.write(w, struct.pack("<I", vtable_of(lay, st, slots, guests)))
         pick = lambda: rng.choice(windows) if windows and rng.randrange(2) else 0
@@ -239,6 +250,44 @@ def value(rng, lay, st, base: str, edge, places: dict, guests: dict, ctx: dict):
         result[0x54:0x58] = struct.pack("<I", rng.choice((2, 10, 13, 17)) if dragged else 0)
         result[0x58:0x5C] = struct.pack("<I", dragged)
         result[0x5C:0x64] = struct.pack("<ii", rng.randrange(0, 1024), rng.randrange(0, 768))
+        return result
+    if base == "sink-drag-window":
+        if "sink-dragged" not in ctx:
+            ctx["sink-drag-result"] = value(rng, lay, st, "sink-drag-defaults", None, places, guests, ctx)
+        return ctx["sink-dragged"]
+    if base in ("sink-move-defaults", "sink-drag-defaults"):
+        from .ui import vtable_of
+        if "sink-drag-result" in ctx:
+            return ctx["sink-drag-result"]
+        result = value(rng, lay, st, "sink-defaults", edge, places, guests, ctx)
+        windows = ctx["pointer-windows"]
+        pick = lambda: rng.choice(windows) if windows and rng.randrange(2) else 0
+        result[0x28:0x2C] = struct.pack("<I", pick())
+        result[0x68:0x6C] = struct.pack("<I", pick())
+        always = base == "sink-drag-defaults"
+        dragged = rng.choice(windows) if windows and (always or rng.randrange(4)) else 0
+        hit = 0
+        if dragged:
+            flags, style = struct.unpack("<II", st.read_written(dragged + 0x9C, 8))
+            framed = bool(style & 2)
+            hit = rng.choice((2, 10, 11, 12, 13, 14, 15, 16, 17)) if framed and flags & 0x400 else 2
+            st.write(dragged + 0x1A4, struct.pack("<ii", rng.randrange(0, 40), rng.randrange(0, 40)))
+            companion = 0
+            if framed and not flags & 0x400 and rng.randrange(3) == 0:
+                companion = rng.choice([w for w in windows if w != dragged] or [0])
+            st.write(dragged + 0x12C, struct.pack("<I", companion))
+            root = struct.unpack("<I", st.read_written(dragged + 0xB0, 4))[0]
+            old = struct.unpack("<I", st.read_written(root, 4))[0]
+            form = struct.unpack("<I", st.read_written(old + 0x120, 4))[0] == guests["window_is_form"]
+            slots = {0x0C: "thiscall4", 0x120: "window_is_form" if form else "window_not_form",
+                     0x144: "pointer_part", 0x64: "thiscall3", 0x68: "thiscall3", 0x70: "thiscall2",
+                     0x150: "thiscall4", 0x154: "thiscall3", 0x158: "thiscall4", 0x15C: "thiscall3"}
+            st.write(root, struct.pack("<I", vtable_of(lay, st, slots, guests)))
+        result[0x54:0x58] = struct.pack("<I", hit)
+        result[0x58:0x5C] = struct.pack("<I", dragged)
+        result[0x5C:0x64] = struct.pack("<ii", rng.randrange(-4, 200), rng.randrange(-4, 200))
+        ctx["sink-dragged"] = dragged
+        ctx["sink-drag-result"] = result
         return result
     if base in ("sink-x", "sink-y"):
         from . import engine_window_pointer

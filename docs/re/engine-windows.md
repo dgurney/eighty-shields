@@ -423,7 +423,39 @@ window's frame hit test (slot 0x144); a caption (2) or an edge or corner
 (10 to 17) starts a drag (ui_defaults+0x54 the part, +0x58 the window, +0x5c
 the point) after the window's register, and the press goes no further.
 The presses then call their callbacks (ui_defaults+0x3c, +0x40) and the
-after-key hook; the releases end any drag. The paint slot redraws the
+after-key hook; the releases end any drag. A move (0x00630320) while a window
+is dragged jumps to the drag (0x006094b0, `window_drag`; an entry of the
+recompiler's metadata of its own, as it lies far from the move); otherwise
+it updates the cursor of the window under the pointer, tells the window it
+last moved over (ui_defaults+0x28) that the pointer left it (slot 0x70)
+where that is another window and no other window holds the input
+(+0x68), hides that window's tooltip, and passes the move on (slot 0x68,
+with the frame flag).
+
+The drag turns the point into the window's coordinates, its frame's
+(style 2) or its area's, and does nothing where it has not moved from
+ui_defaults+0x5c. Its caption (2) moves the outer rectangle of a framed
+window and the area of another; an edge or corner (10 to 17) moves those
+edges of the outer rectangle, no smaller than its frame's minimums
+(+0x1a4, +0x1a8, as `window_outer_size` makes them outer), the drag's
+point following the right and bottom edges, and resizes the routing root
+(slot 0xc, the new width and height). The rectangle before and after
+(each at the window's origin, as its invalidate gives it on the screen)
+is redrawn and presented with ui_defaults+0x84 set, after
+`window_update_clip`. The move of a framed window also moves its
+companion window's area (+0x12c), whose old and new rectangles are
+redrawn too. The original unions that rectangle, a local only this move
+sets, whenever the window has a companion; the rewrite unions it only
+after the move. No state reaches the difference: the window code only
+zeroes +0x12c (0x00603845); the game's direct writes of +0x12c (a scan of
+the code) are to records (campaigns, the Civilopedia's, cities, citizens,
+animations, the rules), but for the picture popup's (vtable 0x00668a40,
+0x0049f8e0, its picture's window at +0x2138). A popup's window takes the
+flags of `popup_style` (0, or 1 from 0x0049f3c2) and the popup's own
+(`popup_show`), never 0x400, so its frame hit test (`popup_hit_test`,
+`window_hit_frame`) has no edges; and a popup window without its frame
+(style 2) has none of the flags that give it a caption either, so it is
+only ever dragged by a framed move. The paint slot redraws the
 windows in the rectangle and presents it. The hit test (WM_NCHITTEST)
 answers the client (1) without the game's window, while a window is
 dragged or where the game's window has no frame (style 2); otherwise, by
