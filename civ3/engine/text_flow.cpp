@@ -10,6 +10,7 @@
 #include "civ3/engine/text_layout.h"
 #include "civ3/override.h"
 #include "civ3/ui/name_list.h"
+#include "civ3/ui/regions.h"
 
 #include <cstring>
 
@@ -369,4 +370,20 @@ CIV3_THISCALL(surface_draw_paragraphs, 5) {
 	}
 	const int32_t ended = static_cast<int32_t>(civ3::call_method(c, civ3_surface_end_text_flow, surface.addr));
 	return static_cast<uint32_t>(ended >= y ? ended : y);
+}
+
+// add_dropdown_spot(id, detail, x, y, width, height): a drop-down's area
+// added to the surface's hit regions, without a tooltip; past the 20th since
+// the surface's spots were reset, a warning box instead, its result returned.
+// The count goes up either way.
+CIV3_THISCALL(surface_add_dropdown_spot, 6) {
+	const Surface surface(c, c.ecx);
+	surface.dropdown_count() += 1;
+	if (static_cast<int32_t>(surface.dropdown_count()) > 20)
+		return civ3::call_import(c, civ3::imports::MessageBoxA,
+		                         {0, civ3::globals::str_dropdown_limit, civ3::globals::str_warning, 0});
+	return static_cast<uint32_t>(civ3::direct<civ3::ui::region_map_add>(
+		c, civ3::RegionMap(c, surface.addr + Surface::dropdown_spots_at), static_cast<int32_t>(A(0)),
+		static_cast<int32_t>(A(1)), static_cast<int32_t>(A(2)), static_cast<int32_t>(A(3)), static_cast<int32_t>(A(4)),
+		static_cast<int32_t>(A(5)), civ3::gaddr<const char>(0u)));
 }

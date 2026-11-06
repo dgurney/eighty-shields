@@ -15,6 +15,15 @@ debug window (civ3/engine/debug_window.cpp, docs/re/engine-legacy.md).
 - paragraph-list: a name list of paragraphs as the popups' script leaves
   them: none to six nodes, each item's name a text of the markup's and its
   unknown_8 a kind of 0 to 3, the cursor on any.
+- dropdown-surface: a surface (0x2b8 bytes) as the text drawing adds its
+  drop-downs' spots: none to 21 added since its spots were reset, the
+  first 20 of them in its region map (+0x254, as engine-regions' maps), the
+  count (+0x2b4) going on past them.
+- frame-parts: a frame's ten parts (civ3/engine/frame_draw.cpp): each
+  corner and edge a drawing sprite or none, the pattern a drawing surface
+  or none, and its mask argument.
+- frame-rect: the rectangle a frame is drawn around, of 0 to 64 pixels
+  each way (a frame's own parts are 8 by 8).
 - paragraph-surface: a text-flow surface (engine_surface_text.py's) whose
   paragraph hook is none or a callback of (id, kind).
 """
@@ -29,11 +38,12 @@ PARAGRAPHS = (b"", b"ordinary words and spaces", b"{bold} [italic]", b"$LINK<lab
               b"a longer paragraph of several words that wraps across more than one line", b"x")
 TITLES = [b"Select a File", b"", b"T" * 0x1FE]
 KINDS = {"debug-window": 4, "debug-window-surface": 4, "debug-window-in-place": 4, "file-window-title": 4,
-         "paragraph-list": 6, "paragraph-surface": 4}
+         "paragraph-list": 6, "paragraph-surface": 4, "dropdown-surface": 6, "frame-parts": 6, "frame-rect": 4}
 ORDER = list(KINDS)
 GUESTS = {k: (("thiscall0", None), ("thiscall1", None), ("window_detach_bar", None)) for k in KINDS if k.startswith("debug")}
 from . import engine_surface_text as _surface_text  # noqa: E402
 GUESTS["paragraph-surface"] = _surface_text.GUESTS["drawing-flow-surface"] + (("cdecl2", None),)
+GUESTS["frame-parts"] = _surface_text.GUESTS["drawing-flow-surface"]
 
 SIZE, FONT, PENDING, TIMER = 0x5C8, 0x574, 0x594, 0x598
 
@@ -60,6 +70,51 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             struct.pack_into("<I", b, scenario_list.L_CURSOR, 0)
         a = lay.place(len(b), 0)
         st.write(a, bytes(b))
+        return a
+    if base == "frame-parts":
+        from . import drawing
+        e = edge if edge is not None else rng.randrange(6)
+        parts = []
+        for k in range(8):
+            whole = e == 0 or e == 1 and k < 4 or e == 2 and k >= 4 or e >= 3 and rng.randrange(2)
+            parts.append(drawing.value(rng, lay, st, "drawing-sprite", 2, places, guests, ctx) if whole else 0)
+        pattern = drawing.value(rng, lay, st, "drawing-surface", None, places, guests, ctx) \
+            if e in (0, 4) or e == 5 and rng.randrange(2) else 0
+        a = lay.place(0x28, 0)
+        st.write(a, struct.pack("<10I", *parts, pattern, rng.randrange(9)))
+        return a
+    if base == "frame-rect":
+        left, top = rng.randrange(-8, 40), rng.randrange(-8, 40)
+        a = lay.place(16, 0)
+        st.write(a, struct.pack("<4i", left, top, left + rng.randrange(65), top + rng.randrange(65)))
+        return a
+    if base == "dropdown-surface":
+        added = [0, 1, 9, 10, 20, 21][edge] if edge is not None else rng.choice((0, 1, 3, 9, 10, 15, 20, 21))
+        spots = min(added, 20)
+        capacity = (spots + 9) // 10 * 10
+        entries = 0
+        if capacity:
+            block = lay.place(4 + 0x20 * capacity, 0)
+            entries = block + 4
+            st.write(block, struct.pack("<I", capacity))
+            data = bytearray(0x20 * capacity)
+            for i in range(capacity):
+                struct.pack_into("<I", data, 0x20 * i, places["region_entry_vtable"])
+            for i in range(spots):
+                x, y = rng.randrange(-256, 1025), rng.randrange(-256, 769)
+                struct.pack_into("<4iIi", data, 0x20 * i + 4, x, y, x + rng.randrange(257), y + rng.randrange(257),
+                                 rng.randrange(2), rng.randrange(-1, 40))
+            st.write(entries, bytes(data))
+        surface = bytearray(rng.randbytes(0x2B8))
+        regions = bytearray(0x60)
+        struct.pack_into("<Iii", regions, 0, places["region_map_vtable"], -1, -1)
+        struct.pack_into("<i", regions, 0x18, -1)
+        struct.pack_into("<I", regions, 0x48, 5)
+        struct.pack_into("<IiiI", regions, 0x50, entries, capacity, spots, 1000)
+        surface[0x254:0x2B4] = regions
+        struct.pack_into("<I", surface, 0x2B4, added)
+        a = lay.place(0x2B8, 0)
+        st.write(a, bytes(surface))
         return a
     if base == "paragraph-surface":
         from . import engine_surface_text

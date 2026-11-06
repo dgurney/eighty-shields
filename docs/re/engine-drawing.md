@@ -262,3 +262,30 @@ others end it and start another, kind 3 a line lower, kind 2 after its own
 text centred (`surface_draw_text_fit`), the others with their text. It
 stops once the y passes the jgl surface's height, and calls the surface's
 paragraph hook with each node's id and kind.
+
+## The size of an image
+
+`pcx_image_size(path, width, height)` (0x006003f0) maps the file by name,
+with the language's extension where the name has no dot but in its first
+byte (`.pcf` for German, language 1; `.pcg` for French, 2; else `.pcx`;
+the surface reader appends `.pcx` alone), skips the optional prefix, and
+gives the header's `xmax - xmin + 1` and `ymax - ymin + 1` for a ZSoft RLE
+header, without looking at its version or planes. It returns 3 without a
+path or an output and for another header, 6 where the file does not open.
+The original's `GetFileSize`, whose result it drops, is left out.
+
+## Frames
+
+`surface_draw_sprite_frame(rect, frame)` (0x00600640) draws a frame of
+ten parts around a rectangle: the four corners' sprites at its corners, the
+four edges' tiled along its sides between them, and a pattern surface tiled
+over what is left inside. Each corner and edge is also covered from the
+pattern, masked by its mask argument, where the frame has one. Any part may
+be missing; an edge then runs to the rectangle's corner.
+
+## Drop-down spots
+
+`surface_add_dropdown_spot` (0x005fffb0) counts every drop-down the text
+drawing adds since the surface's spots were reset; past the 20th it shows
+"Maximum drop down spots exceeded!" instead of adding its hit region, and
+returns the box's result.

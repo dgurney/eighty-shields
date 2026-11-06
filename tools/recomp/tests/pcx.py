@@ -76,7 +76,7 @@ from .harness import BIG, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, St
 EXE = "Civ3Conquests.exe"
 NAMES = ("pcx_decode", "pcx_decode16", "pcx_decode8", "dotted_hline16", "dotted_vline16", "dotted_hline8",
          "dotted_vline8", "surface_construct", "surface_delete", "surface_destruct", "surface_release",
-         "surface_init", "surface_create", "pcx_read")
+         "surface_init", "surface_create", "pcx_read", "pcx_image_size")
 
 # The world, at the start of BIG: what the stubs and guest methods read. The
 # flc test's stubs, which this test shares (the palette's constructor and
@@ -132,12 +132,14 @@ MAX_SIDE = 0x4000
 # The script: operations of OP_SIZE bytes, (op, object in ecx, six
 # arguments, two areas whose bytes the note hashes, as address and size).
 (OP_END, OP_SET, OP_DECODE, OP_DECODE16, OP_DECODE8, OP_HLINE16, OP_VLINE16, OP_HLINE8, OP_VLINE8, OP_CONSTRUCT,
- OP_DELETE, OP_DESTRUCT, OP_RELEASE, OP_INIT, OP_CREATE, OP_READ) = range(16)
+ OP_DELETE, OP_DESTRUCT, OP_RELEASE, OP_INIT, OP_CREATE, OP_READ, OP_IMAGE_SIZE) = range(17)
 CALLS = ((OP_DECODE, "pcx_decode", 5), (OP_DECODE16, "pcx_decode16", 5), (OP_DECODE8, "pcx_decode8", 5),
          (OP_HLINE16, "dotted_hline16", 4), (OP_VLINE16, "dotted_vline16", 4), (OP_HLINE8, "dotted_hline8", 4),
          (OP_VLINE8, "dotted_vline8", 4), (OP_CONSTRUCT, "surface_construct", 0), (OP_DELETE, "surface_delete", 1),
          (OP_DESTRUCT, "surface_destruct", 0), (OP_RELEASE, "surface_release", 0), (OP_INIT, "surface_init", 6),
-         (OP_CREATE, "surface_create", 3), (OP_READ, "pcx_read", 5))
+         (OP_CREATE, "surface_create", 3), (OP_READ, "pcx_read", 5), (OP_IMAGE_SIZE, "pcx_image_size", 3))
+# The cdecl ones, whose arguments the driver pops.
+CDECL = {"pcx_image_size"}
 OP_SIZE = 48
 SCRIPT_MAX = (LOG_AREA - SCRIPT) // OP_SIZE
 
@@ -317,6 +319,7 @@ def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]])
         lines += [f"cmp eax, {op}", f"jne {20 + op}f"] + \
                  [f"push dword ptr [esi+{8 + 4 * k}]" for k in reversed(range(nargs))] + \
                  ["mov ecx, dword ptr [esi+4]", f"call {targets[fn]}"] + \
+                 ([f"add esp, {4 * nargs}"] if fn in CDECL else []) + \
                  [f"and {r}, {m:#x}" for r, m in zip(("ecx", "edx"), kept[fn]) if m != M32] + \
                  ["jmp 17f", f"{20 + op}:"]
     lines += ["jmp 19f",
@@ -395,6 +398,14 @@ class Script:
     def read(self, path: bytes | None, flags: int, palette: int = 0, first: int = 0, count: int = 256,
              obj: int = SURF_AT):
         return self.op(OP_READ, obj, [self.s(path), palette, first, count, flags])
+
+    def image_size(self, path: bytes | None, outputs: bool = True):
+        """The image's size by name, into two dwords of the strings' (none
+        where `outputs` is false), which the note hashes."""
+        width = self.s(b"\xaa\xaa\xaa") if outputs else 0
+        height = self.s(b"\xbb\xbb\xbb") if outputs else 0
+        return self.op(OP_IMAGE_SIZE, 0, [self.s(path), width, height], watch=(width or STRINGS, 4),
+                       watch_b=(height or STRINGS, 4))
 
     def bytes(self) -> bytes:
         if len(self.ops) // OP_SIZE >= SCRIPT_MAX:
@@ -806,6 +817,17 @@ def read_cases(rng: random.Random) -> list[tuple[str, Case]]:
             add(f"into 16 bits format {rgb565} flags {flags}", Script().read(NAME, flags), delegate=True,
                 rgb565=rgb565)
     add("into a surface without a jgl surface", Script().read(NAME, OWN, obj=SURF_NONE))
+    # The size reader: by name, with and without a dot, none, without
+    # outputs, the file missing or not a PCX, and one after a read.
+    for path, name in ((b"Art\\Test", NAME), (b"Art\\Test.pcx", NAME), (b".pcx", b".pcx.pcx"), (b"a", b"a.pcx"),
+                       (b"Test.", b"Test."), (b"Art.d\\Test", b"Art.d\\Test.pcx")):
+        add(f"size of {path!r} looked for as {name!r}", Script().image_size(path), name=name)
+    add("size of no path", Script().image_size(None))
+    add("size without its outputs", Script().image_size(NAME, outputs=False))
+    add("size of a missing file", Script().image_size(NAME), opens=False)
+    add("size of what is not a PCX", Script().image_size(NAME), data=bad)
+    add("size of a file with the prefix", Script().image_size(NAME), data=PREFIX + data)
+    add("size after a read", Script().read(NAME, OWN).image_size(NAME))
     return cases
 
 

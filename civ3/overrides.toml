@@ -1921,6 +1921,10 @@ str_seeking_to = { address = 0x00730124, size = 11 }
 # palette that the 16-bit lines convert palette indices through; and the
 # screen's bits a pixel (0 for 8), which picks the decoder.
 pcx_magic = { address = 0x0072fe70, size = 27 }
+str_pcf = { address = 0x0072fec8, size = 5 }
+str_pcg = { address = 0x0072fed0, size = 5 }
+str_dropdown_limit = { address = 0x0072fea4, size = 34 }
+str_warning = { address = 0x00728cbc, size = 9 }
 pcx_magic16 = { address = 0x00738f34, size = 27 }
 pcx_magic8 = { address = 0x00738f18, size = 27 }
 default_palette = { address = 0x00caae68 }
@@ -11416,6 +11420,11 @@ address = 0x005fc820
 test = "pcx"
 level = "readable"
 
+[pcx_image_size]
+address = 0x006003f0
+test = "pcx"
+level = "readable"
+
 # Recompiled functions that hand-written ones call.
 
 # The C runtime's choice of its heap at startup (civ3/crt/heap.cpp).
@@ -15183,6 +15192,12 @@ args = ["ecx=paragraph-surface", "paragraph-list", "int32", "int32", "span:9,409
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_node_vtable = "vtable:thiscall1@0", name_item_vtable = "vtable:thiscall1@0" }
 level = "readable"
 
+[surface_add_dropdown_spot]
+address = 0x005fffb0
+args = ["ecx=dropdown-surface", "engine-region-id", "engine-region-detail", "span:-256,1024", "span:-256,768", "span:0,1024", "span:0,768"]
+globals = { timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image", str_dropdown_limit = "image", str_warning = "image" }
+level = "readable"
+
 [surface_wrap_text]
 address = 0x005fe1f0
 args = ["ecx=drawing-markup-surface", "drawing-markup-text", "drawing-text-available", "drawing-markup-length"]
@@ -17003,6 +17018,12 @@ globals = { jgl = "drawing-jgl" }
 [flc_player_decode]
 address = 0x005f7dd0
 args = ["ecx=drawing-player", "only-of:0,7", "only-of:-1,0", "drawing-decode-target"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_draw_sprite_frame]
+address = 0x00600640
+args = ["ecx=drawing-surface", "frame-rect", "frame-parts"]
 level = "readable"
 globals = { jgl = "drawing-jgl" }
 
