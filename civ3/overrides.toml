@@ -982,6 +982,17 @@ popup_14c8_vbtable = { address = 0x00671a90, size = 0xc }
 # The popup whose picture is being drawn (popup_draw_text), or null.
 popup_drawing = { address = 0x00cadea0 }
 text_field_vbtable = { address = 0x00671a6c, size = 0xc }
+# The text field group's vbtable and vtables, and the word its +0x84
+# starts as (civ3/ui/text_field_group.cpp).
+text_field_group_vbtable = { address = 0x00671f80, size = 0xc }
+text_field_group_form_vtable = { address = 0x00671e10 }
+text_field_group_surface_vtable = { address = 0x00671dfc }
+text_field_group_part_vtable = { address = 0x00671df0 }
+text_field_group_default_84 = { address = 0x00cc37b8, size = 4 }
+# The edit field's vtables, its form's and its surface's (its constructor,
+# 0x00623700).
+edit_field_vtable = { address = 0x00667188, size = 0x128 }
+edit_field_surface_vtable = { address = 0x00667170 }
 choice_grid_vbtable = { address = 0x006718b4, size = 0xc }
 choice_grid_choices_vbtable = { address = 0x00671a78, size = 0xc }
 choice_grid_names_vbtable = { address = 0x006718ac, size = 8 }
@@ -2468,7 +2479,6 @@ ole32 = ["CoCreateGuid"]
 # Two of the 16-bit pairs of tables at .data 0x0073a23c and 0x0073a6d4.
 0x0047f560 = [0x00480110]
 # An import's hint and name at 0x0067e52c.
-0x0061ff50 = [0x00620000]
 
 # The statically linked C runtime (MSVC 6).
 
@@ -4970,9 +4980,6 @@ globals = { scenario_unit_types = "debug-unit-types", scenario_unit_type_count =
 returns = "none"
 level = "native"
 
-[text_field_reset]
-address = 0x0061f5b0
-recompiled = true
 
 [crt_isdigit]
 address = 0x0064ba04
@@ -9746,9 +9753,6 @@ address = 0x0055a340
 recompiled = true
 
 
-[text_field_init]
-address = 0x0061faa0
-recompiled = true
 
 [map_view_update]
 address = 0x00578780
@@ -9843,9 +9847,6 @@ globals = { button_colors = "image", timer_vtable = "image", jgl = "object:jgl_h
 returns = "none"
 level = "readable"
 
-[popup_1670_destruct]
-address = 0x0061f540
-recompiled = true
 
 [popup_150c_destruct]
 address = 0x0061df10
@@ -13126,9 +13127,6 @@ args = ["ecx=window-tree", "window-form-rect", "span:0,0xffff", "window-create-f
 globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
-[text_field_base_construct]
-address = 0x0061f460
-recompiled = true
 
 [text_field_construct]
 address = 0x00623700
@@ -15313,6 +15311,54 @@ level = "readable"
 [text_field_group_set_label]
 address = 0x0061fbc0
 args = ["ecx=text-field-group", "string-or-null", "text-field-group-index"]
+level = "readable"
+
+# The text field group (civ3/ui/text_field_group.cpp,
+# docs/re/engine-controls.md, "The text field group").
+[text_field_base_construct]
+address = 0x0061f460
+args = ["ecx=text-field-group-memory", "only-of:0,1"]
+level = "readable"
+
+[text_field_reset]
+address = 0x0061f5b0
+args = ["ecx=text-field-group-made"]
+returns = "none"
+level = "readable"
+
+[popup_1670_destruct]
+address = 0x0061f540
+args = ["ecx=text-field-group-made-form"]
+returns = "none"
+level = "readable"
+
+[text_field_init]
+address = 0x0061faa0
+args = ["ecx=text-field-group-made", "string", "string-or-null", "span:1,0x104"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+heap = 0x3000
+level = "readable"
+
+[text_field_layout]
+address = 0x0061fc60
+args = ["ecx=text-field-group-made"]
+level = "readable"
+
+[text_field_make]
+address = 0x0061f610
+args = ["ecx=text-field-group-made-part", "text-field-group-parent", "span:0,1023", "span:0,767", "window-create-flags"]
+# Its edit fields of 0x19a4 bytes and their texts, up to ten; their
+# vtable's slots that it calls.
+globals = { edit_field_vtable = "vtable:thiscall1@0,thiscall1@4,thiscall0@0x124" }
+heap = 0x24000
+level = "readable"
+
+[text_field_paint]
+address = 0x0061ff50
+# An import's hint and name at 0x0067e52c reads as 0x00620000, inside it.
+stray = [0x00620000]
+args = ["ecx=text-field-group-made-form"]
+returns = "none"
 level = "readable"
 
 # The game's popup form's slot can_show (civ3/ui/popup.cpp, docs/re/
@@ -18268,13 +18314,7 @@ returns = "none"
 level = "readable"
 
 # The text field's methods its thunks reach (civ3/engine/text_field_thunks.cpp).
-[text_field_make]
-address = 0x0061f610
-recompiled = true
 
-[text_field_paint]
-address = 0x0061ff50
-recompiled = true
 
 # The text field's virtual-base thunks and its window part's focus methods
 # (civ3/engine/text_field_thunks.cpp).
@@ -21398,9 +21438,6 @@ args = ["ecx=popup-choices-full", "pointer"]
 level = "readable"
 states = 160
 
-[text_field_layout]
-address = 0x0061fc60
-recompiled = true
 
 [list_box_slot_58]
 address = 0x00619030

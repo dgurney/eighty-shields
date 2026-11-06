@@ -51,7 +51,7 @@ CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_add_text);
-CIV3_RECOMPILED(text_field_init);
+CIV3_HAND_WRITTEN(text_field_init);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_int);

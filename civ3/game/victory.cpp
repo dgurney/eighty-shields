@@ -56,7 +56,7 @@ CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_add_text);
 CIV3_HAND_WRITTEN(popup_1bec_destruct);
-CIV3_RECOMPILED(popup_1670_destruct);
+CIV3_HAND_WRITTEN(popup_1670_destruct);
 CIV3_HAND_WRITTEN(popup_15e8_destruct);
 CIV3_RECOMPILED(popup_150c_destruct);
 CIV3_RECOMPILED(popup_14c8_destruct);

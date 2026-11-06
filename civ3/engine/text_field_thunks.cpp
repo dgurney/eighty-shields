@@ -13,9 +13,9 @@ CIV3_HAND_WRITTEN(text_field_focus_next);
 CIV3_HAND_WRITTEN(window_focus_next);
 CIV3_HAND_WRITTEN(popup_part_destruct);
 CIV3_HAND_WRITTEN(operator_delete);
-CIV3_RECOMPILED(text_field_paint);
-CIV3_RECOMPILED(text_field_make);
-CIV3_RECOMPILED(popup_1670_destruct);
+CIV3_HAND_WRITTEN(text_field_paint);
+CIV3_HAND_WRITTEN(text_field_make);
+CIV3_HAND_WRITTEN(popup_1670_destruct);
 CIV3_RECOMPILED(popup_1bec_destruct);
 
 namespace {

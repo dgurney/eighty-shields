@@ -32,7 +32,7 @@ CIV3_RECOMPILED(crt_isdigit);
 CIV3_RECOMPILED(pcx_image_size);
 CIV3_HAND_WRITTEN(sprite_defer_file);
 CIV3_RECOMPILED(popup_choices_count);
-CIV3_RECOMPILED(text_field_init);
+CIV3_HAND_WRITTEN(text_field_init);
 
 namespace civ3::ui {
 namespace {

@@ -652,6 +652,9 @@ WIDE_KINDS |= set(map_scenario.WORLDS)
 # A shown picker (0x34bc bytes), with its field's, button's and screen's
 # surfaces and sprites (engine_picker_shown.py).
 WIDE_KINDS |= {k for k in ui.engine_picker_shown.KINDS if k.startswith(("picker-shown", "picker-made"))}
+# The text field group, whose making makes up to ten edit fields of 0x19a4
+# bytes in its heap (engine_text_field_group.py).
+WIDE_KINDS |= {"text-field-group-made-part"}
 # The main screen, a form of 0x2e000 bytes and more (ui.py).
 WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys", "main-screen-menu", "main-gui"}
 # The tile's info form, with the text labels' table.
@@ -4347,6 +4350,13 @@ for _addr, _name, _n, _this in UI_STUBS:
     STUBS[_addr] = _name
     _pops = 4 * _n if _this else 0
     GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {_pops}" if _pops else "ret",), this=_this, game=True)
+# The edit field's limit's stub gives the field an empty text of its
+# limit, as the limit's setter does (the text field group's making reads
+# the text's length after it).
+GAME_STUBS["text_field_set_limit"] = Guest(1, RESULT + (
+    "push eax", "push ecx", "mov ecx, dword ptr [esp+12]", "inc ecx") + alloc(False) + (
+    "pop ecx", "mov dword ptr [ecx+0x1934], eax", "test eax, eax", "jz 1f", "mov byte ptr [eax], 0", "1:",
+    "pop eax", "ret 4"), this=True, game=True)
 # The main menu's run leaves the player's choice in main_menu_choice, which
 # the game's start goes on by: one of its eleven (0 to 10, the last the
 # exit), or none (-1).

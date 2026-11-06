@@ -350,6 +350,10 @@ KINDS |= engine_drop_list.KINDS
 ORDER += engine_drop_list.ORDER
 GUESTS |= engine_drop_list.GUESTS
 from . import engine_picker_shown
+from . import engine_text_field_group
+KINDS |= engine_text_field_group.KINDS
+ORDER += engine_text_field_group.ORDER
+GUESTS |= engine_text_field_group.GUESTS
 KINDS |= engine_picker_shown.KINDS
 ORDER += engine_picker_shown.ORDER
 GUESTS |= engine_picker_shown.GUESTS
@@ -1358,6 +1362,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_edit_field.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_check_box_form.KINDS:
         return engine_check_box_form.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_text_field_group.KINDS:
+        return engine_text_field_group.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_picker_shown.KINDS:
         return engine_picker_shown.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_drop_list.KINDS:

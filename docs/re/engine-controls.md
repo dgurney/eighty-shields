@@ -953,3 +953,43 @@ character is written to the argument's slot.
 A press is the box's only over its window, so the row it finds is never
 negative. The tests' boxes (`engine_choice_draw.py`, `list_box_complete`)
 share the radio list's surfaces.
+
+It derives virtually from the form and the list part (`civ3/ui/text_field_group.cpp`):
+its vbptr at 0 (vbtable 0x00671f80: the form at 0x8c, the list part at
+0x604), its form's vtables 0x00671e10 and 0x00671dfc and its list part's
+0x00671df0, each base with its vtordisp before it. The constructor
+(0x0061f460, with whether it is the most derived class; the popup's
+choices construct it with 0) writes the vtables and vtordisps, empties its
+fields and labels, sets the limits to 10 and its +0x84 from 0x00cc37b8.
+The reset (0x0061f5b0) deletes each field (slot 0 with 1, its limit 10
+again) and frees each label, then resets the list part; the form's
+destructor (0x0061f540) writes the vtables again and resets it.
+
+The add (`text_field_init`, 0x0061faa0; a name, a label, a limit) returns
+1 where it has ten rows; else it copies the label into a new block for the
+row's index (the old one freed, 4 where the copy's block is not had; none
+keeps the old), adds a row of the name (the list's own add, its id the
+index; 4 where it fails) and keeps the limit. The layout (0x0061fc60), 7
+without rows, gives its surface the list part's three styles and its
+fonts, its column count the rows', at most the part's +0x54, and walks the
+rows (the cursor first on the last, by the list's inlined seek): the
+widest name at +0x7c, the widest label plus the part's gap (+0x44) on each
+side, 10 at least, at +0x80. A cell is the part's +0x38, both gaps (+0x44,
++0x48) twice and the two widest across (+0x68), and a line and +0x48 down
+(+0x6c). With the part's flag 2 and a width (+0x30), that width is its
+size and the cells across are the width over a cell's; otherwise its width
+is at least the cells' (+0x50 of them, the part's reset's 1) and a cell the
+width over them. Down alike with flag 1 and +0x34. The making (0x0061f610,
+`this` the list part; parent, x, y, flags; 3 without a parent) lays it out,
+makes its window of its size (with 0x100000 unless the parent has 0x1000),
+styles its surface, then makes a field in each cell, the cells of a column
+down and the columns across, right of the widest name: each old field
+deleted, an edit field of the heap (4 where none is had) made in the cell
+(the window's error returned), its text styled, its limit and the label's
+text set, its colours from the part's (+0x70, +0xb0 to +0xb8, +0x44), its
+caret at its text's end, drawn (slot 0x124) and opened. Its index into
+the ten fields is not bounded: the cells are the rows at most. The paint
+(0x0061ff50, its form's; nothing without a parent) makes the parent
+`engine_dispatch_window`, copies the parent's surface under the window
+(`surface_copy_area` at the part's +0x28, +0x2c) and draws each cell's
+name left in it, before its field.
