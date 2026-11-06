@@ -43,7 +43,7 @@ CIV3_RECOMPILED(text_field_create);
 CIV3_RECOMPILED(text_field_set_limit);
 CIV3_RECOMPILED(_ultoa);
 CIV3_RECOMPILED(sprite_from_surface);
-CIV3_RECOMPILED(popup_13a8_construct);
+CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(popup_load_art);
 CIV3_RECOMPILED(combo_set_topbar);
 CIV3_RECOMPILED(combo_set_buttons);
@@ -555,7 +555,7 @@ void title_load_art(rc::Cpu& c) {
 	}
 	call_at(c, depth, civ3_popup_load_art);
 	// The combo boxes' top bar and buttons, three sprites each made on the
-	// heap (a sprite's constructor is popup_13a8_construct's) and handed
+	// heap (a sprite's constructor is sprite_construct's) and handed
 	// over (a failed read ends it all).
 	const auto combo = [&](uint32_t name, uint32_t loaded, auto at, auto& take) {
 		const uint32_t path = changed(name, loaded);
@@ -564,7 +564,7 @@ void title_load_art(rc::Cpu& c) {
 		const int32_t h = jgl_size(jgl_surface::height);
 		for (uint32_t k = 0; k < 3; ++k) {
 			const uint32_t sprite = direct_at<crt::operator_new>(c, depth, 0x2cu).addr;
-			if (sprite) method_at(c, depth, civ3_popup_13a8_construct, sprite);
+			if (sprite) method_at(c, depth, civ3_sprite_construct, sprite);
 			rc::wr32(c.mem, parts + 4 * k, sprite);
 			const auto [x, y, w, sh] = at(k, h);
 			cut(sprite, x, y, w, sh, 1);

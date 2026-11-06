@@ -1015,8 +1015,8 @@ void city_form_load_art(rc::Cpu& c, CityForm self) {
 				rc::wr32(c.mem, block, count);
 				sprites = block + 4;
 				direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(sprites), 0x2cu,
-				                                               static_cast<int32_t>(count), entries::popup_13a8_construct,
-				                                               entries::popup_13a8_element_destruct);
+				                                               static_cast<int32_t>(count), entries::sprite_construct,
+				                                               entries::sprite_destruct);
 			}
 			set(0x6550, static_cast<int32_t>(sprites));
 			uint32_t sprite = sprites;

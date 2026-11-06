@@ -120,25 +120,32 @@ struct FlcChunk : View<FlcChunk, FlcChunkLayout> {
 // A sprite of the engine's, 0x2c bytes, which holds one of jgl's sprites
 // (docs/re/jgl.md, 2.5): the decoder writes the frames into it.
 struct SpriteLayout {
-	static constexpr bool partial = true;
-
 	uint32_t vtable;                   // 0x00
 	uint32_t jgl_sprite;               // 0x04, JglSprite's slots below
-	uint8_t pad0[0x10 - 0x8];
-	int32_t unknown_10;                // 0x10, what the cities' trade icons move by on a zoomed-out map [guess: a margin]
-	uint8_t pad1[0x18 - 0x14];
+	gaddr<int8_t> path;                // 0x08, a deferred PCX file, or null
+	gaddr<struct Palette> palette;     // 0x0c, owned, or null
+	int32_t unknown_10;                // 0x10, width before cutting
+	int32_t uncut_height;              // 0x14
 	int32_t width;                     // 0x18, as cut
 	int32_t height;                    // 0x1c
+	int32_t origin_x;                  // 0x20, added to a draw's destination
+	int32_t origin_y;                  // 0x24
+	uint32_t flags;                    // 0x28, sprite's creation flags
 };
 static_assert(offsetof(SpriteLayout, jgl_sprite) == 0x04);
 static_assert(offsetof(SpriteLayout, unknown_10) == 0x10);
 static_assert(offsetof(SpriteLayout, width) == 0x18);
 static_assert(offsetof(SpriteLayout, height) == 0x1c);
-static_assert(sizeof(SpriteLayout) <= 0x2c);
+static_assert(offsetof(SpriteLayout, path) == 0x08);
+static_assert(offsetof(SpriteLayout, palette) == 0x0c);
+static_assert(offsetof(SpriteLayout, origin_x) == 0x20);
+static_assert(offsetof(SpriteLayout, origin_y) == 0x24);
+static_assert(offsetof(SpriteLayout, flags) == 0x28);
+static_assert(sizeof(SpriteLayout) == 0x2c);
 
 struct Sprite : View<Sprite, SpriteLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, jgl_sprite, unknown_10, width, height)
+	CIV3_FIELDS(vtable, jgl_sprite, path, palette, unknown_10, uncut_height, width, height, origin_x, origin_y, flags)
 
 	// The size of one, as the players' caches have them in an array.
 	static constexpr uint32_t size = 0x2c;
@@ -185,18 +192,37 @@ struct FlcPlayer : View<FlcPlayer, FlcPlayerLayout> {
 
 // The engine's palette (0x005fbfa0), 0x58 bytes, which holds one of
 // jgl's (docs/re/jgl.md, 2.6) once its slot 0 has made it.
-struct PaletteLayout {
-	static constexpr bool partial = true;
+struct PaletteEffectLayout {
+	int32_t index;
+	uint32_t object;
+	uint8_t active;
+	uint8_t running;
+	uint8_t pad[2];
+	uint32_t buffer;
+};
+static_assert(offsetof(PaletteEffectLayout, object) == 4);
+static_assert(offsetof(PaletteEffectLayout, active) == 8);
+static_assert(offsetof(PaletteEffectLayout, running) == 9);
+static_assert(offsetof(PaletteEffectLayout, buffer) == 12);
+static_assert(sizeof(PaletteEffectLayout) == 16);
 
+struct PaletteEffect : View<PaletteEffect, PaletteEffectLayout> {
+	using View::View;
+	CIV3_FIELDS(index, object, active, running, buffer)
+};
+
+struct PaletteLayout {
 	uint32_t vtable;                   // 0x00, slot 0 (): makes `jgl_palette`
 	uint32_t jgl_palette;              // 0x04, or null
+	embed<PaletteEffect> effects[5];   // 0x08, palette animations
 };
 static_assert(offsetof(PaletteLayout, jgl_palette) == 0x04);
-static_assert(sizeof(PaletteLayout) <= 0x58);
+static_assert(offsetof(PaletteLayout, effects) == 0x08);
+static_assert(sizeof(PaletteLayout) == 0x58);
 
 struct Palette : View<Palette, PaletteLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, jgl_palette)
+	CIV3_FIELDS(vtable, jgl_palette, effects)
 
 	static constexpr uint32_t size = 0x58;
 	// Its vtable's slot 0, and jgl's palette's GetRGB and SetRGB

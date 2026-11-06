@@ -41,8 +41,8 @@ CIV3_RECOMPILED(player_suggest_research);
 CIV3_RECOMPILED(research_popup_construct);
 CIV3_RECOMPILED(research_popup_clear);
 CIV3_RECOMPILED(research_popup_destruct);
-CIV3_RECOMPILED(popup_13a8_construct);
-CIV3_RECOMPILED(popup_13a8_destruct);
+CIV3_RECOMPILED(sprite_construct);
+CIV3_RECOMPILED(sprite_release);
 CIV3_RECOMPILED(picker_construct);
 CIV3_RECOMPILED(picker_set_parent);
 CIV3_RECOMPILED(picker_add);
@@ -411,7 +411,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	const uint32_t frame = c.esp, depth = frame_depth;
 	const uint32_t research_popup = frame - research_popup_at, picture = frame - picture_at, list = frame - list_at;
 	method_at(c, depth, civ3_research_popup_construct, research_popup);
-	method_at(c, depth, civ3_popup_13a8_construct, picture);
+	method_at(c, depth, civ3_sprite_construct, picture);
 	method_at(c, depth, civ3_picker_construct, list);
 	Field<uint32_t>(c.mem, list) = globals::picker_vtable;
 	const auto multiplayer_at = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
@@ -540,8 +540,8 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	}
 	const int32_t next = front(c, p);
 	method_at(c, depth, civ3_picker_destruct, list);
-	Field<uint32_t>(c.mem, picture) = globals::popup_13a8_vtable;
-	method_at(c, depth, civ3_popup_13a8_destruct, picture);
+	Field<uint32_t>(c.mem, picture) = globals::sprite_vtable;
+	method_at(c, depth, civ3_sprite_release, picture);
 	method_at(c, depth, civ3_research_popup_destruct, research_popup);
 	return next;
 }

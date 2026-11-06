@@ -36,7 +36,7 @@ struct PopupLayout {
 	embed<Button> cancel_button;       // 0x0cb0
 	int32_t unknown_1384;              // 0x1384, the rows of buttons before the choices [guess]
 	gaddr<Button> choice_buttons[8];   // 0x1388, made by popup_show, of operator new
-	uint8_t unknown_13a8[0x2c];        // 0x13a8, a member (popup_13a8_construct)
+	uint8_t unknown_13a8[0x2c];        // 0x13a8, a member (sprite_construct)
 	uint32_t picture;                    // 0x13d4, the member's, the picture beside the text, or null [guess]
 	int32_t unknown_13d8;              // 0x13d8, the member's
 	int32_t unknown_13dc[3];           // 0x13dc, the member's

@@ -62,7 +62,7 @@ CIV3_RECOMPILED(popup_150c_destruct);
 CIV3_RECOMPILED(popup_14c8_destruct);
 CIV3_RECOMPILED(popup_14cc_destruct);
 CIV3_RECOMPILED(name_list_clear);
-CIV3_RECOMPILED(popup_13a8_destruct);
+CIV3_RECOMPILED(sprite_release);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(close_popups);
 CIV3_RECOMPILED(timer_stop);
@@ -70,7 +70,7 @@ CIV3_RECOMPILED(sound_play);
 CIV3_RECOMPILED(sound_fade_out);
 CIV3_RECOMPILED(date_units_at_turn);
 CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(popup_13a8_construct);
+CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(victory_screen_show);
 CIV3_RECOMPILED(replay_screen_show);
 CIV3_RECOMPILED(demographics_show);
@@ -375,7 +375,7 @@ constexpr uint32_t debug_no_score = 0x4, debug_network_bits = 0xc;
 // The map music's (a sound.dll playlist's) Stop.
 constexpr uint32_t sound_stop_slot = 0x20;
 // The screens' objects: the victory screen's and the Historical Ranking's
-// part (its vtable at 0x274), and their members (popup_13a8_construct's),
+// part (its vtable at 0x274), and their members (sprite_construct's),
 // arrays of them and the ranking's FLCs and FLC players.
 constexpr uint32_t screen_part_vtable = 0x274, member_size = 0x2c, flc_size = 0x84, flc_player_size = 0x44;
 constexpr uint32_t victory_screen_member = 0x6c0, victory_screen_members = 0x6ec, victory_screen_member_count = 8;
@@ -464,10 +464,10 @@ void show_end_popup(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& 
 
 // The members of the screens' objects: one constructed, an array of them
 // (each a copy's, by the iterator), and their destructors.
-void construct_member(Cpu& c, uint32_t depth, uint32_t at) { method_at(c, depth, civ3_popup_13a8_construct, at); }
+void construct_member(Cpu& c, uint32_t depth, uint32_t at) { method_at(c, depth, civ3_sprite_construct, at); }
 void destruct_member(Cpu& c, uint32_t depth, uint32_t at) {
-	Field<uint32_t>(c.mem, at) = globals::popup_13a8_vtable;
-	method_at(c, depth, civ3_popup_13a8_destruct, at);
+	Field<uint32_t>(c.mem, at) = globals::sprite_vtable;
+	method_at(c, depth, civ3_sprite_release, at);
 }
 void construct_array(Cpu& c, uint32_t depth, uint32_t at, uint32_t size, uint32_t count, uint32_t ctor, uint32_t dtor) {
 	civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(at), size, static_cast<int32_t>(count),
@@ -478,11 +478,11 @@ void destruct_array(Cpu& c, uint32_t depth, uint32_t at, uint32_t size, uint32_t
 	                                                         dtor);
 }
 void construct_members(Cpu& c, uint32_t depth, uint32_t at, uint32_t count) {
-	construct_array(c, depth, at, member_size, count, civ3::entries::popup_13a8_construct,
-	                civ3::entries::popup_13a8_element_destruct);
+	construct_array(c, depth, at, member_size, count, civ3::entries::sprite_construct,
+	                civ3::entries::sprite_destruct);
 }
 void destruct_members(Cpu& c, uint32_t depth, uint32_t at, uint32_t count) {
-	destruct_array(c, depth, at, member_size, count, civ3::entries::popup_13a8_element_destruct);
+	destruct_array(c, depth, at, member_size, count, civ3::entries::sprite_destruct);
 }
 
 // The Historical Ranking (art\RankView), constructed on the frame, run and

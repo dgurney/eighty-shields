@@ -752,8 +752,8 @@ void map_renderer_load_images(rc::Cpu& c, MapRenderer self) {
 				rc::wr32(c.mem, block, count);
 				sprites = block + 4;
 				direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(sprites), 0x2cu,
-				                                               static_cast<int32_t>(count), entries::popup_13a8_construct,
-				                                               entries::popup_13a8_element_destruct);
+				                                               static_cast<int32_t>(count), entries::sprite_construct,
+				                                               entries::sprite_destruct);
 			}
 			rc::wr32(c.mem, at, sprites);
 			for (int32_t r = 0; r < rows; ++r)

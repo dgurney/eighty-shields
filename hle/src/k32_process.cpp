@@ -4,6 +4,7 @@
 #include "hle/hle.h"
 #include "hle/objects.h"
 #include "platform/vfs.h"
+#include "platform/module.h"
 
 
 #include <chrono>
@@ -271,17 +272,15 @@ uint32_t load_library(const std::string& requested) {
 	return 0;
 }
 
-HLE_API("kernel32", LoadLibraryA, 1) { return load_library(cstr(A(0))); }
+HLE_API("kernel32", LoadLibraryA, 1) { return platform::module::open(c, A(0)); }
 
 HLE_API("kernel32", FreeLibrary, 1) {
-	// The game frees jgl.dll before static destructors that still use it, so
-	// modules are never really unloaded.
+	platform::module::close(c, A(0));
 	return 1;
 }
 
-HLE_API("kernel32", GetProcAddress, 2) {
-	auto* m = A(0) == 0x400000 ? nullptr : rc::module_by_base(A(0));
-	const uint32_t name_ptr = A(1);
+uint32_t module_symbol(uint32_t handle, uint32_t name_ptr) {
+	auto* m = handle == 0x400000 ? nullptr : rc::module_by_base(handle);
 	if (!m) {
 		set_last_error(ERROR_INVALID_HANDLE);
 		return 0;
@@ -294,6 +293,11 @@ HLE_API("kernel32", GetProcAddress, 2) {
 	RC_INFO("GetProcAddress(%s, %s): not found", m->name.c_str(), name.c_str());
 	set_last_error(ERROR_PROC_NOT_FOUND);
 	return 0;
+}
+
+HLE_API("kernel32", GetProcAddress, 2) {
+	return A(1) < 0x10000 ? platform::module::ordinal(c, A(0), static_cast<uint16_t>(A(1)))
+	                       : platform::module::symbol(c, A(0), A(1));
 }
 
 // ------------------------------------------------------------ exceptions
@@ -341,3 +345,18 @@ HLE_API("kernel32", RtlUnwind, 4) {
 }
 
 } // namespace hle
+
+namespace platform::module {
+
+Handle open(rc::Cpu&, uint32_t name) { return hle::load_library(hle::cstr(name)); }
+
+void close(rc::Cpu&, Handle) {
+	// Static destructors still use jgl after the game releases it.
+}
+
+uint32_t symbol(rc::Cpu&, Handle handle, uint32_t name) { return hle::module_symbol(handle, name); }
+uint32_t ordinal(rc::Cpu&, Handle handle, uint16_t number) {
+	return hle::module_symbol(handle, number);
+}
+
+} // namespace platform::module

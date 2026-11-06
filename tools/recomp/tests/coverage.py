@@ -46,6 +46,76 @@ _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city
 
 
 EXCEPTIONS: dict[str, Unreachable] = {
+
+    'feedback_initialize': Unreachable((0x0060baee,0x0060bb2a,0x0060bb47,0x0060bb51,0x0060bb53,0x0060bb80,0x0060bb96),
+        'platform::feedback::create_device always returns null; project starts zero, its only nonzero writer0x60bb53 is behind that capability test, and its cell does not escape (docs/re/engine-audio.md, Optional IFC force feedback)'),
+    'feedback_shutdown': Unreachable((0x0060bcda,0x0060bd01),
+        'IFC factory returns null, so both device and project remain zero; shutdown only clears them (docs/re/engine-audio.md, Optional IFC force feedback)'),
+    'play_named_sound': Unreachable((0x0060bd29,0x0060bd47),
+        'the IFC project remains zero because the fixed platform factory returns null; its cell never escapes (docs/re/engine-audio.md, Optional IFC force feedback)'),
+    'feedback_stop': Unreachable((0x0060bd69,0x0060bd7e),
+        'the IFC project remains zero because the fixed platform factory returns null; its cell never escapes (docs/re/engine-audio.md, Optional IFC force feedback)'),
+    'sound_set_type': Unreachable((0x005fa013,0x005fa022,0x005fa04f,0x005fa05e,0x005fa067),
+        'Wave constructor0x5fa5c0 passes1 and AMB constructor0x5fba60 passes5; the only other caller is VoiceRx constructor0x5fbb90, behind the permanently-zero legacy voice manager. No sound invokes SetType virtually (docs/re/engine-audio.md, Unused legacy devices)'),
+    'sound_mixer_disabled': Unreachable((0x005f9509,),
+        'the direct preferences calls pass channels0/1. Play and stream Play first require channel<16; Wave construction/removal uses16 and MixerAdd is the sole live-channel writer, with callers0/1 (docs/re/engine-audio.md, Channels and proxies)'),
+    'sound_mixer_paused': Unreachable((0x005f9539,),
+        'the direct preferences calls pass channels0/1. Play and stream Play first require channel<16; Wave construction/removal uses16 and MixerAdd is the sole live-channel writer, with callers0/1 (docs/re/engine-audio.md, Channels and proxies)'),
+    'sound_mixer_unpause': Unreachable((0x005f9459,),
+        'the direct preferences calls pass channels0/1. Play and stream Play first require channel<16; Wave construction/removal uses16 and MixerAdd is the sole live-channel writer, with callers0/1 (docs/re/engine-audio.md, Channels and proxies)'),
+    'sound_timer_initialize': Unreachable((0x005f9e59,),
+        'its only caller0x5f9c60 runs after successful open_library; that success requires a nonzero module and every exported ordinal (docs/re/engine-audio.md, Channels and proxies)'),
+    'sound_version': Unreachable((0x005f9e79,),
+        'its only caller0x5f9dd4 runs after a nonnull LoadLibrary and all eleven nonnull ordinals; the module cannot be unloaded during this synchronous loader (docs/re/engine-audio.md, Channels and proxies)'),
+    'sound_library_load': Unreachable((0x005f9d9f,0x005f9de5,0x005f9dfc),
+        'the shared module loader resolves the linked sound.dll and all its eleven ordinals; that interface has fixed version0x05000d01 (docs/re/engine-audio.md, Channels and proxies)'),
+    'sound_set_pan': Unreachable((0x005fa599,0x005fa5a5),
+        'the sole direct caller0x4d7f11 passes rand()%127-63 (rand returns0..32767). Other stored pan values start at0 and pass through this setter, and no other proxy SetPan virtual slot is invoked (docs/re/engine-audio.md, Channels and proxies)'),
+
+    "palette_list_destruct": Unreachable(
+        (0x005FC2EB, 0x005FC2F4, 0x005FC30C, 0x005FC319, 0x005FC326, 0x005FC335, 0x005FC343),
+        ("the derived destructor clears head/count at0x005fc2b9 before entering its base destructor; "
+         "if head started null it remains null. The base clear loop therefore never runs "
+         "(docs/re/engine-drawing.md, Palettes and their list)")),
+    "surface_pixel_address": Unreachable(
+        (0x00600B47, 0x00600B66, 0x00600B97, 0x00600BD3, 0x00600C01, 0x00600C32, 0x00600C63),
+        ("its only caller surface_get_pixel(0x00600340) rejects an absent surface and negative coordinates "
+         "before0x0060038b; jgl geometry/lock getters do not remove the surface. Its address does not escape, "
+         "so all null-surface getter fallbacks are unreachable (docs/re/engine-drawing.md, Surfaces)")),
+    "font_create": Unreachable(
+        (0x0062B66C,),
+        ("its remaining caller fonts_initialize(0x0062b920) passes the nonnull Times New Roman static "
+         "name; font_table_create's only caller always supplies a file, so its system-font branch cannot "
+         "call this with a null name (docs/re/engine-drawing.md, Fonts)")),
+    "font_create_file": Unreachable(
+        (0x0062B6FD,),
+        ("its only caller font_table_create(0x0062bbb0) receives the nonnull LSANS.TTF/Lucida Sans "
+         "constants from0x0054d3e0, so neither null argument can occur (docs/re/engine-drawing.md, Fonts)")),
+    "font_table_create": Unreachable(
+        (0x0062BBD4, 0x0062BC98),
+        ("its only direct caller 0x0054d3e0 passes nonnull LSANS.TTF/Lucida Sans and sizes6..42 step1; "
+         "the function address does not escape, so neither zero-step nor system-font creation runs "
+         "(docs/re/engine-drawing.md, Fonts)")),
+
+    "opengl_init": Unreachable(
+        (0x0062B271, 0x0062B290, 0x0062B2D4, 0x0062B319, 0x0062B332,
+         0x0062B357, 0x0062B35B, 0x0062B369, 0x0062B36D, 0x0062B374, 0x0062B382, 0x0062B386),
+        ("the shared graphics backend always chooses/sets the format of a valid 16-bit top-down DIB and "
+         "binds the context it just created; GetDC does not remove its surface, so the later null-surface "
+         "fallbacks cannot run; GetVersionExA reports NT and the constructor sets the NT projection flag, "
+         "so the Win9x projection cannot run (docs/re/engine-drawing.md, Line contexts)")),
+
+    "text_param_int": Unreachable(
+        (0x0061C58B,),
+        ("all direct callers pass slots 0 through 14; register-passed slots trace to constants 0 or 1, "
+         "and the function address does not escape (docs/re/engine-text.md, Integer setter slot bound)")),
+
+    "engine_poll_movies": Unreachable(
+        (0x0063A5AC,),
+        ("the AVI list count at 0x00ccd788 starts zero, has no writer or escaped address, and "
+         "is read only by this poller; its neighboring GameSpy storage belongs to the removed SDK "
+         "(docs/re/engine-legacy.md, AVI polling)")),
+
     "fighter_missile_bombard": Unreachable(
         (0x004A2C42, 0x004A2C4E, 0x004A2C61, 0x004A2C6E, 0x004A2C97, 0x004A2C9C, 0x004A2C9F,
          0x004A2CA6, 0x004A2CB7, 0x004A2CBC, 0x004A2CC4, 0x004A2CD0, 0x004A2CE0, 0x004A2CEA,

@@ -87,9 +87,9 @@ GUESTS = {"map-view": (("map_zoom", None),),
           "map-renderer": tuple((f"thiscall{n}", None) for n in sorted(set(RENDERER_SLOTS.values()))),
           "art-renderer": tuple((f"thiscall{n}", None) for n in sorted(set(RENDERER_SLOTS.values()) | {1}))
                           + (("art_pixels", None), ("art_size", None)),
-          "map-surface": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None)),
+          "map-surface": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("drawing_get_clip", None)),
           # And the city world's that it makes (city_queries.GUESTS).
-          "city-hud": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("hash_key_index", None)),
+          "city-hud": (("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("hash_key_index", None), ("drawing_get_clip", None)),
           "animator": (("thiscall3", None),)}
 
 
@@ -167,9 +167,10 @@ def jgl_surface(rng: random.Random, lay, st, edge: int | None, guests: dict[str,
     then."""
     if not ((edge == 0) if edge is not None else rng.random() < 0.9):
         return 0
-    vtable = table(lay, st, {JGL_RESET_CLIP: guests["thiscall0"], JGL_GET_CLIP: guests["thiscall1"],
+    clip = place(lay, st, struct.pack("<iiii", 0, 0, 1024, 768))
+    vtable = table(lay, st, {JGL_RESET_CLIP: guests["thiscall0"], JGL_GET_CLIP: guests["drawing_get_clip"],
                              JGL_TINT: guests["thiscall3"]})
-    return place(lay, st, d(vtable) + bytes(0x3C))
+    return place(lay, st, d(vtable) + d(0) + d(clip) + bytes(0x34))
 
 
 def art_renderer(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], places: dict[str, int],

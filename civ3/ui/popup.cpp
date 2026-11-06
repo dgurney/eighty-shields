@@ -16,8 +16,8 @@
 
 CIV3_RECOMPILED(popup_part_construct);
 CIV3_RECOMPILED(popup_5a4_construct);
-CIV3_RECOMPILED(popup_13a8_construct);
-CIV3_RECOMPILED(popup_13a8_destruct);
+CIV3_RECOMPILED(sprite_construct);
+CIV3_RECOMPILED(sprite_release);
 CIV3_RECOMPILED(name_list_add);
 CIV3_RECOMPILED(name_list_add_first);
 CIV3_RECOMPILED(popup_choices_construct);
@@ -223,7 +223,7 @@ Popup popup_construct(rc::Cpu& c, Popup self) {
 	call_method(c, civ3_popup_5a4_construct, self.addr + Popup::unknown_5a4_at);
 	direct<button_construct>(c, self.ok_button());
 	direct<button_construct>(c, self.cancel_button());
-	call_method(c, civ3_popup_13a8_construct, self.addr + Popup::unknown_13a8_at);
+	call_method(c, civ3_sprite_construct, self.addr + Popup::unknown_13a8_at);
 	direct<name_list_construct>(c, NameList(c, self.addr + Popup::name_list_13e8_at), 1);
 	direct<name_list_construct>(c, NameList(c, self.addr + Popup::texts_at), 1);
 	call_method(c, civ3_popup_choices_construct, self.addr + Popup::choices_at, {1});
@@ -259,7 +259,7 @@ Popup popup_construct(rc::Cpu& c, Popup self) {
 		self.text_margins()[k] = static_cast<int32_t>(rd32(c, globals::popup_text_margins + 4 * (k < 2 ? k : 5 - k)));
 	self.text_flags()[0] = rd32(c, globals::popup_text_flags);
 	self.text_flags()[1] = rd32(c, globals::popup_text_flags + 4);
-	call_method(c, civ3_popup_13a8_destruct, self.addr + Popup::unknown_13a8_at);
+	call_method(c, civ3_sprite_release, self.addr + Popup::unknown_13a8_at);
 	self.picture() = 0;
 	self.unknown_13d8() = 0;
 	for (uint32_t k = 0; k < 3; ++k) self.unknown_13dc()[k] = static_cast<int32_t>(rd32(c, globals::popup_13dc + 4 * k));

@@ -33,8 +33,8 @@
 #include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_13a8_construct);
-CIV3_RECOMPILED(popup_13a8_destruct);
+CIV3_RECOMPILED(sprite_construct);
+CIV3_RECOMPILED(sprite_release);
 CIV3_RECOMPILED(government_leader_title);
 CIV3_RECOMPILED(player_leader_gender);
 CIV3_RECOMPILED(scenario_era_name);
@@ -219,12 +219,12 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	const bool researched = static_cast<uint8_t>(researched_arg) != 0, silent = static_cast<uint8_t>(silent_arg) != 0;
 	constexpr uint32_t depth = 0x50, inner = 0x54, picture_at = 0x38;
 	const uint32_t picture = c.esp - picture_at;
-	method_at(c, depth, civ3_popup_13a8_construct, picture);
+	method_at(c, depth, civ3_sprite_construct, picture);
 	bool free_tech = false;
 	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 	const auto finish = [&] {
-		Field<uint32_t>(c.mem, picture) = globals::popup_13a8_vtable;
-		method_at(c, depth, civ3_popup_13a8_destruct, picture);
+		Field<uint32_t>(c.mem, picture) = globals::sprite_vtable;
+		method_at(c, depth, civ3_sprite_release, picture);
 	};
 	if (t < 0) return finish();
 	if (t == tech_count(c)) {

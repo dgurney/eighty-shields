@@ -2,6 +2,7 @@
 #pragma once
 
 #include "hle/hle.h"
+#include "platform/rect.h"
 
 #include <array>
 #include <memory>
@@ -9,17 +10,8 @@
 
 namespace hle::gdi {
 
-struct Rect {
-	int32_t left = 0, top = 0, right = 0, bottom = 0;
-	int32_t width() const { return right - left; }
-	int32_t height() const { return bottom - top; }
-	bool empty() const { return right <= left || bottom <= top; }
-	Rect intersect(const Rect& o) const {
-		Rect r{std::max(left, o.left), std::max(top, o.top), std::min(right, o.right), std::min(bottom, o.bottom)};
-		if (r.empty()) r = {};
-		return r;
-	}
-};
+using Rect = platform::Rect;
+
 Rect read_rect(uint32_t p);
 void write_rect(uint32_t p, const Rect& r);
 

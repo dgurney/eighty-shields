@@ -1,0 +1,7 @@
+#include "platform/dialog.h"
+#include "civ3/override.h"
+namespace platform::dialog {
+uint32_t message(rc::Cpu& c, uint32_t owner, uint32_t text, uint32_t caption, uint32_t style) {
+	return civ3::call_import(c, civ3::imports::MessageBoxA, {owner, text, caption, style});
+}
+} // namespace platform::dialog

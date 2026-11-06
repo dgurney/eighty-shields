@@ -6,6 +6,7 @@
 #pragma once
 
 #include "civ3/engine/pcx.h"
+#include "civ3/ui/regions.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
@@ -41,10 +42,12 @@ struct WindowLayout {
 	// Objects told that it opened and closed (their slot 0x1c), or null.
 	uint32_t opened_hook;              // 0x00c
 	uint32_t closed_hook;              // 0x010
-	uint8_t pad1[0x09c - 0x014];
+	uint32_t event_hooks[34];          // 0x014, optional notification objects
 	uint32_t flags;                    // 0x09c, window_create's (a list box's, ListBox::Flag)
 	uint32_t style;                    // 0x0a0, Window::Style
-	uint8_t pad2[0x130 - 0x0a4];
+	uint8_t pad2a[0x0bc - 0x0a4];
+	embed<RegionMap> regions;           // 0x0bc, hit targets for pointer events
+	uint8_t pad2b[0x130 - 0x11c];
 	uint32_t parent;                   // 0x130, the window it is drawn in, or null for one of its own
 	embed<ControlList> controls;       // 0x134, the cursor on the one with the focus
 	uint8_t pad3[0x14c - 0x148];
@@ -60,7 +63,9 @@ struct WindowLayout {
 	int32_t frame_bottom;              // 0x188
 	uint8_t pad6[0x194 - 0x18c];
 	int32_t frame_margin;              // 0x194
-	uint8_t pad7[0x1ac - 0x198];
+	uint8_t pad7[0x1a4 - 0x198];
+	int32_t minimum_frame_width;       // 0x1a4, combined corner sprite widths
+	int32_t minimum_frame_height;      // 0x1a8, combined corner sprite heights
 	// The rectangle it is made with, whose size it opens at, and the one it
 	// covers on the screen, right and bottom exclusive.
 	int32_t area_left;                 // 0x1ac
@@ -73,7 +78,12 @@ struct WindowLayout {
 	int32_t bottom;                    // 0x1c8
 	uint8_t pad8[0x220 - 0x1cc];
 	uint32_t state;                    // 0x220, Window::State
-	uint8_t pad9[0x26c - 0x224];
+	gaddr<uint32_t> descendants;       // 0x224, owned window pointers
+	int32_t descendant_capacity;       // 0x228
+	int32_t descendant_count;          // 0x22c
+	uint8_t pad9[0x23c - 0x230];
+	uint32_t input_callbacks[11];      // 0x23c, cdecl callbacks before virtual dispatch
+	uint8_t pad10[0x26c - 0x268];
 	// Its scroll bars, or null: the vertical one's and the horizontal
 	// one's [guess], whose setters (window_scroll_*) do nothing without one.
 	uint32_t scroll_v;                 // 0x26c
@@ -83,6 +93,9 @@ static_assert(offsetof(WindowLayout, opened_hook) == 0x00c);
 static_assert(offsetof(WindowLayout, closed_hook) == 0x010);
 static_assert(offsetof(WindowLayout, flags) == 0x09c);
 static_assert(offsetof(WindowLayout, style) == 0x0a0);
+static_assert(offsetof(WindowLayout, event_hooks) == 0x014);
+static_assert(offsetof(WindowLayout, regions) == 0x0bc);
+static_assert(offsetof(WindowLayout, input_callbacks) == 0x23c);
 static_assert(offsetof(WindowLayout, parent) == 0x130);
 static_assert(offsetof(WindowLayout, controls) == 0x134);
 static_assert(offsetof(WindowLayout, title) == 0x14c);
@@ -91,20 +104,25 @@ static_assert(offsetof(WindowLayout, frame_width) == 0x180);
 static_assert(offsetof(WindowLayout, frame_top) == 0x184);
 static_assert(offsetof(WindowLayout, frame_bottom) == 0x188);
 static_assert(offsetof(WindowLayout, frame_margin) == 0x194);
+static_assert(offsetof(WindowLayout, minimum_frame_width) == 0x1a4);
+static_assert(offsetof(WindowLayout, minimum_frame_height) == 0x1a8);
 static_assert(offsetof(WindowLayout, area_left) == 0x1ac);
 static_assert(offsetof(WindowLayout, area_bottom) == 0x1b8);
 static_assert(offsetof(WindowLayout, left) == 0x1bc);
 static_assert(offsetof(WindowLayout, bottom) == 0x1c8);
 static_assert(offsetof(WindowLayout, state) == 0x220);
+static_assert(offsetof(WindowLayout, descendants) == 0x224);
+static_assert(offsetof(WindowLayout, descendant_capacity) == 0x228);
+static_assert(offsetof(WindowLayout, descendant_count) == 0x22c);
 static_assert(offsetof(WindowLayout, scroll_v) == 0x26c);
 static_assert(offsetof(WindowLayout, scroll_h) == 0x270);
 static_assert(sizeof(WindowLayout) == 0x274);
 
 struct Window : View<Window, WindowLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, opened_hook, closed_hook, flags, style, parent, controls, title, refreshed_with, frame_width,
-	            frame_top, frame_bottom, frame_margin, area_left, area_top, area_right, area_bottom, left, top, right,
-	            bottom, state, scroll_v, scroll_h)
+	CIV3_FIELDS(vtable, opened_hook, closed_hook, event_hooks, flags, style, regions, parent, controls, title, refreshed_with, frame_width,
+	            frame_top, frame_bottom, frame_margin, minimum_frame_width, minimum_frame_height, area_left, area_top, area_right, area_bottom, left, top, right,
+            bottom, state, descendants, descendant_capacity, descendant_count, input_callbacks, scroll_v, scroll_h)
 
 	// `style`'s bits: open, drawn in its parent [guess] and made.
 	enum Style : uint32_t {
@@ -150,16 +168,21 @@ struct Window : View<Window, WindowLayout> {
 struct FormLayout {
 	embed<Window> window;              // 0x000
 	embed<Surface> surface;            // 0x274
-	uint8_t pad0[0x570 - 0x52c];
+	uint32_t frame_sprites[15];        // 0x52c, corners, edges and caption controls
+	uint32_t background_surface;       // 0x568, owned Surface or null
+	uint32_t background_hook;          // 0x56c, cdecl background draw callback
 	uint32_t draw_hook;                // 0x570, thiscall, called before its paint as it is refreshed, or null
 };
 static_assert(offsetof(FormLayout, surface) == 0x274);
+static_assert(offsetof(FormLayout, frame_sprites) == 0x52c);
+static_assert(offsetof(FormLayout, background_surface) == 0x568);
+static_assert(offsetof(FormLayout, background_hook) == 0x56c);
 static_assert(offsetof(FormLayout, draw_hook) == 0x570);
 static_assert(sizeof(FormLayout) == 0x574);
 
 struct Form : View<Form, FormLayout> {
 	using View::View;
-	CIV3_FIELDS(window, surface, draw_hook)
+	CIV3_FIELDS(window, surface, frame_sprites, background_surface, background_hook, draw_hook)
 
 	static constexpr uint32_t surface_at = 0x274;
 };

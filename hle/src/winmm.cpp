@@ -4,6 +4,7 @@
 #include "hle/hle.h"
 #include "hle/objects.h"
 #include "hle/timers.h"
+#include "platform/timer.h"
 
 #include <atomic>
 #include <chrono>
@@ -40,8 +41,8 @@ uint32_t g_next_mm = 1;
 } // namespace
 
 // timeSetEvent callbacks run on their own thread, like the real ones.
-HLE_API("winmm", timeSetEvent, 5) {
-	const uint32_t delay = std::max<uint32_t>(A(0), 1), proc = A(2), user = A(3), flags = A(4);
+uint32_t start_callback_timer(uint32_t interval, uint32_t proc, uint32_t user, uint32_t flags) {
+	const uint32_t delay = std::max<uint32_t>(interval, 1);
 	auto t = std::make_shared<MmTimer>();
 	uint32_t id;
 	{
@@ -77,6 +78,8 @@ HLE_API("winmm", timeSetEvent, 5) {
 	return id;
 }
 
+HLE_API("winmm", timeSetEvent, 5) { return start_callback_timer(A(0), A(2), A(3), A(4)); }
+
 namespace timers {
 
 void run_due() {
@@ -104,14 +107,16 @@ uint64_t next_due_us() {
 
 } // namespace timers
 
-HLE_API("winmm", timeKillEvent, 1) {
+uint32_t cancel_callback_timer(uint32_t id) {
 	std::lock_guard lk(g_mm_lock);
-	auto it = g_mm_timers.find(A(0));
+	auto it = g_mm_timers.find(id);
 	if (it == g_mm_timers.end()) return 97; // MMSYSERR_INVALPARAM
 	it->second->cancelled = true;
 	g_mm_timers.erase(it);
 	return 0;
 }
+
+HLE_API("winmm", timeKillEvent, 1) { return platform::timer::cancel_callback(c, A(0)); }
 
 HLE_API("winmm", timeBeginPeriod, 1) { return 0; }
 HLE_API("winmm", timeEndPeriod, 1) { return 0; }
@@ -146,3 +151,13 @@ HLE_API("winmm", mmioAscend, 3) { return 0; }
 HLE_API("winmm", mmioRead, 3) { return 0xFFFFFFFF; }
 
 } // namespace hle
+
+namespace platform::timer {
+
+uint32_t start_callback(rc::Cpu&, uint32_t interval, uint32_t, uint32_t callback, uint32_t user, bool periodic) {
+	return hle::start_callback_timer(interval, callback, user, periodic ? 1 : 0);
+}
+
+uint32_t cancel_callback(rc::Cpu&, uint32_t id) { return hle::cancel_callback_timer(id); }
+
+} // namespace platform::timer

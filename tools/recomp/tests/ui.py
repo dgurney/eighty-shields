@@ -251,6 +251,38 @@ GUESTS |= diplomacy_screen.GUESTS
 KINDS |= front_end.KINDS
 ORDER += front_end.ORDER
 GUESTS |= front_end.GUESTS
+from . import engine_controls
+KINDS |= engine_controls.KINDS
+ORDER += engine_controls.ORDER
+GUESTS |= engine_controls.GUESTS
+from . import engine_windows
+KINDS |= engine_windows.KINDS
+ORDER += engine_windows.ORDER
+GUESTS |= engine_windows.GUESTS
+from . import drawing
+KINDS |= drawing.KINDS
+ORDER += drawing.ORDER
+GUESTS |= drawing.GUESTS
+from . import engine_movies
+KINDS |= engine_movies.KINDS
+ORDER += engine_movies.ORDER
+GUESTS |= engine_movies.GUESTS
+from . import engine_lines
+KINDS |= engine_lines.KINDS
+ORDER += engine_lines.ORDER
+GUESTS |= engine_lines.GUESTS
+from . import engine_fonts
+KINDS |= engine_fonts.KINDS
+ORDER += engine_fonts.ORDER
+GUESTS |= engine_fonts.GUESTS
+from . import engine_audio
+KINDS |= engine_audio.KINDS
+ORDER += engine_audio.ORDER
+GUESTS |= engine_audio.GUESTS
+from . import engine_text
+KINDS |= engine_text.KINDS
+ORDER += engine_text.ORDER
+GUESTS |= engine_text.GUESTS
 # A jgl surface's width and height (its slots 0xd8 and 0xdc), which the
 # interface's surfaces read, in every world that has one.
 for _kind in GUESTS:
@@ -1194,6 +1226,22 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return diplomacy_screen.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in front_end.KINDS:
         return front_end.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_controls.KINDS:
+        return engine_controls.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_windows.KINDS:
+        return engine_windows.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in drawing.KINDS:
+        return drawing.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_movies.KINDS:
+        return engine_movies.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_lines.KINDS:
+        return engine_lines.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_fonts.KINDS:
+        return engine_fonts.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_audio.KINDS:
+        return engine_audio.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_text.KINDS:
+        return engine_text.value(rng, lay, st, base, edge, places, guests, ctx)
     if base == "main-screen":
         return main_screen(rng, lay, st, edge, ctx)
     if base == "main-screen-keys":

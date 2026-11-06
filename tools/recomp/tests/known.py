@@ -149,6 +149,14 @@ TRANSCENDENTAL = ("transcendental functions are computed with libm in double pre
                   "results and reduces large arguments with its own approximation of pi")
 
 KNOWN: list[Known] = [
+    Known(r"^override process_text_snippet \| civ3_process_text_snippet against ",
+          "a numeric plural selector's first gender-dependent choice reads its unset gender local "
+          "(0x0061c025); use masculine/0, docs/re/engine-text.md; these generated "
+          "selectors have one-character alternatives, so only output byte 0 changes",
+          Allow(ranges=(Range(("esp", 8 - ESP_SHIFT), 0, 1),),
+                when=(Ran((0x0061c025, 0x0061c105), (0x0061c061,)),
+                      Ran((0x0061c025, 0x0061c10e), (0x0061c061,)),
+                      Ran((0x0061c025, 0x0061c127), (0x0061c061,)))), 6),
     Known(r"^(shld|shrd) r16, r16, imm \|", "shld/shrd with 16-bit operands are not translated (lift error, traps); "
           "the game has none", Allow(STATUS), 6624),
     Known(r"^override unit_ai_captive_home \| civ3_unit_ai_captive_home against ",

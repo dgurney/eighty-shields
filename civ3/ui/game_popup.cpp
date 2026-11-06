@@ -8,7 +8,7 @@ CIV3_RECOMPILED(popup_part_construct);
 CIV3_RECOMPILED(popup_base_destruct);
 CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(popup_13a8_destruct);
+CIV3_RECOMPILED(sprite_release);
 CIV3_RECOMPILED(popup_5a4_destruct);
 
 namespace civ3::ui {
@@ -37,8 +37,8 @@ void destruct_game_popup_start(rc::Cpu& c, uint32_t depth, GamePopup self) {
 }
 
 void destruct_game_popup_13a8(rc::Cpu& c, uint32_t depth, GamePopup self) {
-	rc::wr32(c.mem, self.addr + Popup::unknown_13a8_at, globals::popup_13a8_vtable);
-	method_at(c, depth, civ3_popup_13a8_destruct, self.addr + Popup::unknown_13a8_at);
+	rc::wr32(c.mem, self.addr + Popup::unknown_13a8_at, globals::sprite_vtable);
+	method_at(c, depth, civ3_sprite_release, self.addr + Popup::unknown_13a8_at);
 }
 
 void destruct_game_popup_5a4(rc::Cpu& c, uint32_t depth, GamePopup self) {

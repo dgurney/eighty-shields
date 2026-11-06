@@ -2,6 +2,7 @@
 
 #include "hle/clock.h"
 #include "hle/hle.h"
+#include "platform/timer.h"
 
 #include <algorithm>
 #include <atomic>
@@ -56,10 +57,7 @@ HLE_API("kernel32", GetTickCount, 0) {
 	clock::on_query();
 	return tick_count();
 }
-HLE_API("winmm", timeGetTime, 0) {
-	clock::on_query();
-	return tick_count();
-}
+HLE_API("winmm", timeGetTime, 0) { return platform::timer::milliseconds(c); }
 
 HLE_API("kernel32", QueryPerformanceFrequency, 1) {
 	wr32(A(0), 10000000);
@@ -138,3 +136,12 @@ HLE_API("kernel32", GetTimeZoneInformation, 1) {
 }
 
 } // namespace hle
+
+namespace platform::timer {
+
+uint32_t milliseconds(rc::Cpu&) {
+	hle::clock::on_query();
+	return hle::tick_count();
+}
+
+} // namespace platform::timer

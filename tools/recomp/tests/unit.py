@@ -2267,6 +2267,68 @@ class Audit(unittest.TestCase):
                          {HELPER: [[-8, 4], [4, 4]], TEXT: [[-4, 4]], OTHER: [[8, 4]]})
 
 
+
+class OverrideCallPreparation(unittest.TestCase):
+    def test_sound_export_tails_require_the_audio_world(self):
+        import dataclasses
+        from types import SimpleNamespace as Node
+        import iced_x86 as ix
+        from .gen_overrides import import_calls
+
+        def program(site, slot):
+            ins = ix.Decoder(32, bytes((0xff, 0x25)) + struct.pack("<I", slot), ip=site).decode()
+            block = Node(kind="jmpi", switch=None, insns=[Node(i=ins, ip=site)])
+            return Node(iat={}, functions={site: Node(blocks={site: block})})
+
+        world = (("sound_initialized", "audio-state"), ("sound_exports", "image"))
+        for site, slot in ((0x5f9e5f, 0xcaad34), (0x5f9e7c, 0xcaad54),
+                           (0x5f9e9f, 0xcaad2c), (0x5f9ebf, 0xcaad30)):
+            ov = Override("sound_export", site, (), "eax", globals=world)
+            with self.subTest(site=hex(site)):
+                self.assertEqual(import_calls(program(site, slot), ov, [site]), {})
+                for globals_ in ((), world[:1], (world[0], ("sound_exports", "buffer:44"))):
+                    with self.assertRaisesRegex(RuntimeError, "indirect jump"):
+                        import_calls(program(site, slot), dataclasses.replace(ov, globals=globals_), [site])
+                with self.assertRaisesRegex(RuntimeError, "indirect jump"):
+                    import_calls(program(site, slot + 4), ov, [site])
+                with self.assertRaisesRegex(RuntimeError, "indirect jump"):
+                    import_calls(program(site + 1, slot), ov, [site + 1])
+
+    def test_explicit_allocation_budget_has_a_ready_thread(self):
+        import random
+        from . import gen_overrides as g
+        from .state import State
+
+        for limit in (0, 1, 3, g.M32):
+            def fixture(rng, layout, state, base, edge, places, guests, ctx):
+                ctx["allocation-limit"] = limit
+                return 0
+            with mock.patch.object(g.ui, "value", side_effect=fixture):
+                fill, _ = g.make_args([("eax", g.parse_kind("engine-rect"))], thread=True, guests={})
+                for index in (0, g.THREAD_EDGES, g.THREAD_STATES - 1, g.THREAD_STATES + 7):
+                    state = State(seed=0, regs=[0] * 8, eflags=0)
+                    fill(random.Random(27), state, index)
+                    words = dict(state.writes)
+                    read = lambda at: int.from_bytes(words[at], "little")
+                    self.assertEqual(read(g.ALLOC_LEFT), limit)
+                    self.assertNotEqual(read(g.TLS), 0)
+                    self.assertEqual(read(g.TLS_FAILS), 0)
+
+    def test_world_stubbed_root_uses_its_original_copy(self):
+        from .gen_overrides import root_copy, closure_copies
+        from .harness import Snippet
+
+        original = Snippet(["ret"], name="P_root")
+        stub = Snippet(["ret"], name="O_root")
+        child = Snippet(["ret"], name="O_child")
+        # A world-specific stub is absent from the generic STUBS table.
+        # Its original still has a negative key, even without a stub copy.
+        for copies in ({-TEXT: original, DATA: child},
+                       {-TEXT: original, TEXT: stub, DATA: child}):
+            self.assertIs(root_copy(copies, TEXT), original)
+            self.assertEqual(closure_copies(copies, [TEXT, DATA], {TEXT}), [original, child])
+
+
 class Filter(unittest.TestCase):
     def test_literal_prefix(self):
         from .gen_overrides import literal_prefix

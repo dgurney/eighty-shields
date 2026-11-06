@@ -487,7 +487,7 @@ game_setup_time_units = { address = 0x009c4130, size = 0x1c }
 # scenario's 0x84c, the GAME's map_visible and debug_mode, and the window
 # with the focus [guess].
 turn_window = { address = 0x009fd5d8 }
-entered_text = { address = 0x00cb8b38 }
+entered_text = { address = 0x00cb8b38, size = 0xa000 }
 # The text parameters' colours, ten ints (text_param_link's table, set by
 # 0x63e390 from a race's colour or the default): the last one's top byte is
 # what string_trim_end reads before an empty entered_text.
@@ -546,7 +546,7 @@ picker_vtable = { address = 0x00669064 }
 popup_base_vtable = { address = 0x00666240 }
 popup_part_base_vtable = { address = 0x0066622c }
 arena_object_vtable = { address = 0x006653c8 }
-popup_13a8_vtable = { address = 0x0066544c }
+sprite_vtable = { address = 0x0066544c }
 # And those that the victory check's and the hotseat vote's inline
 # destructors store (civ3/game/victory.cpp): the popup's member at 0x1468's,
 # its virtual bases', and those of its part at 0x14c8; the vtables of a
@@ -585,6 +585,7 @@ list_box_look = { address = 0x0073030c, size = 0x10 }
 list_box_settings = { address = 0x00cadfac, size = 0xc }
 list_box_notice = { address = 0x00cadfc0 }
 scroll_bar_width = { address = 0x00cad4e0 }
+engine_dispatch_window = { address = 0x00cad39c, size = 4 }
 # The window system's (civ3/ui/window.cpp) beside what it keeps in
 # ui_defaults (civ3/include/civ3/ui/controls.h, window_state): the window
 # that holds the mouse [guess] and what it is given back as it opens, the
@@ -1522,7 +1523,7 @@ explode_ascii_codes = { address = 0x0073a620, size = 0x200 }
 # list's add, gives the list's nodes (the node's vbtable, its virtual base's
 # vtable as the base's constructor sets it and as the node's does).
 flc_vtable = { address = 0x0066a634 }
-palette_list = { address = 0x00caade8, size = 0x20 }
+palette_list = { address = 0x00caade8, size = 0x28 }
 flc_list_palette = { address = 0x00cab2d0 }
 palette_node_vbtable = { address = 0x006653e4 }
 palette_node_base_vtable = { address = 0x006653c8 }
@@ -1895,6 +1896,8 @@ screen_bits = { address = 0x00ccc9f4 }
 # release write to the surface's `markup`, and the default font; and the
 # extension the reader gives a name without a dot.
 surface_vtable = { address = 0x006711d0, size = 0x14 }
+region_map_vtable = { address = 0x006716f4, size = 8 }
+region_entry_vtable = { address = 0x006716f0, size = 4 }
 surface_base_vtable = { address = 0x006711e4, size = 0xc }
 jgl = { address = 0x00cab2cc }
 surface_creating = { address = 0x00cab2c8 }
@@ -2091,7 +2094,97 @@ str_start_loc_error = { address = 0x0072e608, size = 16 }
 # after its number.
 str_ellipsis = { address = 0x00684eec, size = 4 }
 
+timer_vtable = { address = 0x00671f94, size = 8 }
+timer_selected = { address = 0x00cc37cc, size = 4 }
+timer_system_users = { address = 0x00cc37c8, size = 4 }
+
+# [globals] additions. Existing entered_text, text_param_colors and language
+# retain their current names.
+text_param_numbers = { address = 0x00caea98, size = 0x50 }
+text_param_plurals = { address = 0x00cadff8, size = 0x28 }
+text_param_default_gender = { address = 0x00cc2bb0 }
+text_param_default_plural = { address = 0x00cc2bb4 }
+text_param_links = { address = 0x00cc2bb8, size = 0xa50 }
+text_param_choices = { address = 0x00cc3608, size = 0x50 }
+text_param_lists = { address = 0x00cc3658, size = 0x50 }
+text_param_saved_gender = { address = 0x00cadff0 }
+text_param_saved_plural = { address = 0x00cadff4 }
+text_param_saved_strings = { address = 0x00caeb10, size = 0xa000 }
+text_param_saved_genders = { address = 0x00caeae8, size = 0x28 }
+text_param_saved_numbers = { address = 0x00cae020, size = 0x50 }
+text_param_saved_plurals = { address = 0x00cc2b88, size = 0x28 }
+text_param_saved_choices = { address = 0x00cc2b38, size = 0x50 }
+text_param_saved_links = { address = 0x00cae048, size = 0xa50 }
+
+
+palette_vtable = { address = 0x006711c8, size = 8 }
+
+engine_pump_mask = { address = 0x00cc3afc, size = 4 }
+engine_hovered_window = { address = 0x00cad3b0, size = 4 }
+engine_hovered_window2 = { address = 0x00cad3b4, size = 4 }
+
+jgl_module = { address = 0x00ccd5e0, size = 4 }
+str_get_graphsy_object_ptr = { address = 0x007390a0, size = 23 }
+
+engine_left_down_callback = { address = 0x00cad374, size = 4 }
+
+flc_player_vtable = { address = 0x00665450 }
+sprite_temporary_surface = { address = 0x00caa848, size = 0x2b8 }
+sprite_default_colors = { address = 0x00caae14 }
+
+palette_list_vbtable = { address = 0x006711c0, size = 0x8 }
+palette_list_vtable = { address = 0x006711b8, size = 0x8 }
+palette_list_virtual_vtable = { address = 0x006711b4, size = 0x4 }
+palette_list_base_vtable = { address = 0x0066540c, size = 0x8 }
+palette_list_base_virtual_vtable = { address = 0x00665408, size = 0x4 }
+palette_node_virtual_vtable = { address = 0x006653e0, size = 0x4 }
+palette_item_vbtable = { address = 0x00665418, size = 0x8 }
+palette_item_virtual_vtable = { address = 0x00665414, size = 0x4 }
+palette_primary = { address = 0x00caae10, size = 0x58 }
+palette_secondary = { address = 0x00caad90, size = 0x58 }
+palette_list_destroyed = { address = 0x00caad88, size = 0x1 }
+sprite_global = { address = 0x00cab284, size = 0x2c }
+sprite_global_destroyed = { address = 0x00cab278, size = 0x1 }
+
+sound_wave_manager = { address = 0x00caab40, size = 0x1e4 }
+sound_midi_manager = { address = 0x00caab18, size = 0x24 }
+sound_input_manager = { address = 0x00caad58, size = 0x24 }
+sound_first = { address = 0x00caad28 }
+sound_last = { address = 0x00caad24 }
+sound_exports = { address = 0x00caad2c, size = 0x2c }
+sound_module = { address = 0x00caad7c }
+sound_initialized = { address = 0x00caad80 }
+sound_device_vtable = { address = 0x006709a8, size = 0x58 }
+sound_wave_manager_vtable = { address = 0x00670a00, size = 0xac }
+sound_member_vtable = { address = 0x00670aac, size = 4 }
+sound_midi_manager_vtable = { address = 0x00670ab0, size = 0x68 }
+sound_input_manager_vtable = { address = 0x00670b18, size = 0x58 }
+sound_proxy_vtable = { address = 0x00670c20, size = 0x88 }
+sound_wave_vtable = { address = 0x00670ca8, size = 0xf8 }
+sound_base_vtable = { address = 0x00670fd0, size = 0x10 }
+sound_amb_vtable = { address = 0x00670fe0, size = 0x138 }
+sound_stream_vtable = { address = 0x00670e98, size = 0x138 }
+str_sound_library = { address = 0x0072fe50, size = 12 }
+
+region_entries_moving = { address = 0x00cadbec }
+
+font_vtable = { address = 0x0066c3fc, size = 0x4 }
+font_table_vtable = { address = 0x0066d520, size = 0x4 }
+font_global = { address = 0x00cc3f00, size = 0x20 }
+font_default_name = { address = 0x00730a1c, size = 0x10 }
+
+line_renderer_vtable = { address = 0x006724b4 }
+
+feedback_project = { address = 0x00cad4b0 }
+feedback_device = { address = 0x00cad4b4 }
+
+movie_player_vtable = { address = 0x006724c4 }
+
+avi_player_count = { address = 0x00ccd788 }
+
 [imports]
+binkw32 = [{ name = "_BinkOpen@8", as = "BinkOpen" }, { name = "_BinkClose@4", as = "BinkClose" }, { name = "_BinkDoFrame@4", as = "BinkDoFrame" }, { name = "_BinkNextFrame@4", as = "BinkNextFrame" }, { name = "_BinkWait@4", as = "BinkWait" }, { name = "_BinkCopyToBuffer@28", as = "BinkCopyToBuffer" }, { name = "_BinkGetRects@8", as = "BinkGetRects" }, { name = "_BinkSetIOSize@4", as = "BinkSetIOSize" }, { name = "_BinkSetSoundSystem@8", as = "BinkSetSoundSystem" }, { name = "_BinkOpenDirectSound@4", as = "BinkOpenDirectSound" }, { name = "_BinkBufferOpen@16", as = "BinkBufferOpen" }, { name = "_BinkBufferClose@4", as = "BinkBufferClose" }, { name = "_BinkBufferLock@4", as = "BinkBufferLock" }, { name = "_BinkBufferUnlock@4", as = "BinkBufferUnlock" }, { name = "_BinkBufferBlit@12", as = "BinkBufferBlit" }, { name = "_BinkBufferSetOffset@12", as = "BinkBufferSetOffset" }]
+opengl32 = ["wglCreateContext", "wglMakeCurrent", "wglDeleteContext", "glEnable", "glDisable", "glHint", "glBlendFunc", "glLineWidth", "glLineStipple", "glColor4f", "glMatrixMode", "glLoadIdentity", "glOrtho", "glBegin", "glVertex2i", "glEnd", "glFlush"]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
             "GetModuleHandleA", "GetProcAddress", "InitializeCriticalSection", "LeaveCriticalSection",
@@ -2101,11 +2194,11 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
-            "QueryPerformanceCounter", "DeleteCriticalSection", "lstrcpynA"]
-user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
-          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect"]
-winmm = ["mmioStringToFOURCCA", "timeGetTime"]
-gdi32 = ["StretchBlt"]
+            "QueryPerformanceCounter", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA"]
+user32 = ["MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
+          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor"]
+winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
+gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
 ole32 = ["CoCreateGuid"]
 
 # The strays of recompiled functions, as a hand-written function's `stray`
@@ -2119,8 +2212,7 @@ ole32 = ["CoCreateGuid"]
 0x00545950 = [0x00544450, 0x0054545f]
 # Two of the 16-bit pairs of tables at .data 0x0073a23c and 0x0073a6d4.
 0x0047f560 = [0x00480110]
-# Bytes of .data 0x00672f34, and an import's hint and name at 0x0067e52c.
-0x00606000 = [0x00606060]
+# An import's hint and name at 0x0067e52c.
 0x0061ff50 = [0x00620000]
 
 # The statically linked C runtime (MSVC 6).
@@ -4445,7 +4537,9 @@ recompiled = true
 
 [pump_frame]
 address = 0x00626830
-recompiled = true
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+level = "readable"
 
 [unit_id_list_insert]
 address = 0x004edd40
@@ -4595,7 +4689,10 @@ level = "native"
 
 [surface_set_style0]
 address = 0x005fd360
-recompiled = true
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [surface_draw_text]
 address = 0x005fef70
@@ -4643,7 +4740,10 @@ recompiled = true
 
 [main_screen_timer_poll]
 address = 0x006207b0
-recompiled = true
+args = ["ecx=engine-timer"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
 
 [console_show]
 address = 0x0054ec40
@@ -4978,7 +5078,9 @@ recompiled = true
 
 [sprite_draw_for_hud]
 address = 0x005f83e0
-recompiled = true
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "drawing-surface-or-null", "drawing-sprite", "int32", "int32", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [unit_icon_index]
 address = 0x0054c600
@@ -4990,7 +5092,9 @@ recompiled = true
 
 [cursor_update]
 address = 0x006268a0
-recompiled = true
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+level = "readable"
 
 [main_screen_zoom_key]
 address = 0x004e2400
@@ -6441,11 +6545,16 @@ recompiled = true
 
 [timer_stop]
 address = 0x00620760
-recompiled = true
+args = ["ecx=engine-timer"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
 
 [sound_play]
 address = 0x005fa6e0
-recompiled = true
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
 
 [date_units_at_turn]
 address = 0x005df030
@@ -6483,9 +6592,12 @@ recompiled = true
 address = 0x004aa190
 recompiled = true
 
-[popup_13a8_element_destruct]
+[sprite_destruct]
 address = 0x00403450
-recompiled = true
+args = ["ecx=drawing-sprite"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [flc_destruct]
 address = 0x004c8c80
@@ -7035,7 +7147,9 @@ level = "native"
 # a popup's text parameter with a link [guess].
 [text_param_link]
 address = 0x0061c620
-recompiled = true
+args = ["snippet-link-slot", "snippet-link-text", "snippet-integer"]
+globals = { text_param_links = "image" }
+level = "readable"
 
 # the popup it constructs on its stack and its part, and their destructors.
 
@@ -7366,9 +7480,11 @@ recompiled = true
 address = 0x00619d30
 recompiled = true
 
-[popup_13a8_construct]
+[sprite_construct]
 address = 0x005f7e50
-recompiled = true
+args = ["ecx=drawing-sprite-memory"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [picker_construct]
 address = 0x006208a0
@@ -7392,7 +7508,9 @@ recompiled = true
 
 [text_param_list]
 address = 0x0061c690
-recompiled = true
+args = ["snippet-list-slot", "snippet-list", "snippet-integer"]
+globals = { text_param_lists = "image" }
+level = "readable"
 
 [popup_reset_list]
 address = 0x0054cb90
@@ -9005,7 +9123,10 @@ recompiled = true
 
 [pump_messages]
 address = 0x006268c0
-recompiled = true
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+returns = "none"
+level = "readable"
 
 [game_ai_diplomacy]
 address = 0x00441f10
@@ -9273,7 +9394,10 @@ recompiled = true
 
 [game_prepare_screens]
 address = 0x00626a20
-recompiled = true
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+returns = "none"
+level = "readable"
 
 [game_start]
 address = 0x0054f5d0
@@ -9306,7 +9430,9 @@ recompiled = true
 
 [window_shown]
 address = 0x00609ba0
-recompiled = true
+args = ["ecx=window-tree"]
+globals = { scroll_bar_width = "window-scroll-width" }
+level = "readable"
 
 [cursor_refresh]
 address = 0x00601f80
@@ -9326,7 +9452,9 @@ recompiled = true
 
 [timer_set]
 address = 0x006205d0
-recompiled = true
+args = ["ecx=engine-timer", "callback:cdecl1", "pointer-or-null", "only-of:1,49,50,51,66,1000,30000", "only-of:5,66"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+level = "readable"
 
 [mp_run_game]
 address = 0x004695f0
@@ -9338,7 +9466,10 @@ recompiled = true
 
 [pump_messages_idle]
 address = 0x00626860
-recompiled = true
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+returns = "none"
+level = "readable"
 
 
 [sound_stop]
@@ -9610,9 +9741,12 @@ recompiled = true
 address = 0x00423270
 recompiled = true
 
-[popup_13a8_destruct]
+[sprite_release]
 address = 0x005f7e80
-recompiled = true
+args = ["ecx=drawing-sprite"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [button_destruct]
 address = 0x00416000
@@ -10013,11 +10147,15 @@ recompiled = true
 
 [text_param_int]
 address = 0x0061c570
-recompiled = true
+args = ["snippet-number-slot", "snippet-integer"]
+globals = { text_param_numbers = "image" }
+level = "readable"
 
 [text_param_string]
 address = 0x0061c5a0
-recompiled = true
+args = ["snippet-slot", "snippet-text", "snippet-gender", "snippet-plural"]
+globals = { entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_default_gender = "image", text_param_default_plural = "image" }
+level = "readable"
 
 [error_message]
 address = 0x005cdac0
@@ -11113,7 +11251,8 @@ recompiled = true
 # The game's temporary string (temp_str): appending a newline to a string.
 [append_newline]
 address = 0x00601e00
-recompiled = true
+args = ["snippet-line"]
+level = "readable"
 
 # The FLC decoder's: its player's constructor and its setup after open
 # (attach), the sprite's copy from the player's cache, operator new and
@@ -11122,15 +11261,22 @@ recompiled = true
 # which its inlined add calls.
 [flc_player_construct]
 address = 0x005f7b30
-recompiled = true
+args = ["ecx=drawing-player-memory"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [flc_player_attach]
 address = 0x005f7b60
-recompiled = true
+args = ["ecx=drawing-player", "drawing-flc-or-null", "bool"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [sprite_copy]
 address = 0x005f8af0
-recompiled = true
+args = ["ecx=drawing-sprite", "drawing-sprite"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [mapped_file_construct]
 address = 0x0062ae90
@@ -11139,19 +11285,28 @@ level = "native"
 
 [palette_construct]
 address = 0x005fbfa0
-recompiled = true
+args = ["ecx=drawing-palette-memory"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [palette_destruct]
 address = 0x005fbfe0
-recompiled = true
+args = ["ecx=drawing-palette"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [palette_list_node_construct]
 address = 0x00601cb0
-recompiled = true
+args = ["ecx=drawing-node-memory", "bool"]
+level = "readable"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
 
 [palette_list_item_construct]
 address = 0x00601cf0
-recompiled = true
+args = ["ecx=drawing-item-memory", "bool"]
+level = "readable"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
 
 # The text reader's: the lookup of a key's offset in the key indexes, and a
 # trace of the engine's debug builds that does nothing in the game's.
@@ -11174,15 +11329,22 @@ recompiled = true
 
 [palette_assign]
 address = 0x005fbff0
-recompiled = true
+args = ["ecx=drawing-palette", "drawing-palette"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [palette_set_quads]
 address = 0x005fc0b0
-recompiled = true
+args = ["ecx=drawing-palette", "drawing-quads", "drawing-palette-first", "drawing-palette-count"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [surface_set_palette]
 address = 0x005fff10
-recompiled = true
+args = ["ecx=drawing-surface", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [fill16]
 address = 0x0062c770
@@ -11192,24 +11354,37 @@ recompiled = true
 # it holds and its resets of them, the setting of its fonts, the mapped
 # file's destructor, and the add of the palette list's template.
 [table_construct]
-address = 0x0060eff0
-recompiled = true
+address = 0x60eff0
+args = ["ecx=buffer:96"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
 
 [table_destruct]
-address = 0x0060f070
-recompiled = true
+address = 0x60f070
+args = ["ecx=engine-regions"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
 
 [surface_reset_links]
 address = 0x005fff40
-recompiled = true
+args = ["ecx=drawing-surface"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [surface_reset_dropdowns]
 address = 0x005fff90
-recompiled = true
+args = ["ecx=drawing-surface"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [surface_set_font]
 address = 0x005fd320
-recompiled = true
+args = ["ecx=drawing-surface", "drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [mapped_file_destruct]
 address = 0x0062aed0
@@ -11470,11 +11645,16 @@ level = "native"
 
 [sound_is_playing]
 address = 0x005fa8d0
-recompiled = true
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
 
 [sound_fade_out]
 address = 0x005fa500
-recompiled = true
+args = ["ecx=audio-proxy", "audio-time"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
 
 [map_music_stop]
 address = 0x00535fb0
@@ -11503,7 +11683,10 @@ recompiled = true
 
 [flush_paint_messages]
 address = 0x00626920
-recompiled = true
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+returns = "none"
+level = "readable"
 
 [save_file_dialog]
 address = 0x00592380
@@ -12186,11 +12369,16 @@ recompiled = true
 
 [sprite_copy_surface]
 address = 0x005f8080
-recompiled = true
+args = ["ecx=drawing-sprite", "drawing-surface", "int32", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [sprite_from_surface]
 address = 0x005f7f90
-recompiled = true
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [window_set_rect]
 address = 0x006021e0
@@ -12202,7 +12390,9 @@ recompiled = true
 
 [window_show]
 address = 0x00607260
-recompiled = true
+args = ["window-show-target"]
+returns = "none"
+level = "readable"
 
 [player_leader_name]
 address = 0x0055a270
@@ -12458,11 +12648,16 @@ recompiled = true
 
 [font_table_create]
 address = 0x0062bbb0
-recompiled = true
+args = ["ecx=engine-font-table", "engine-font-file", "engine-font-face", "only-of:6", "only-of:42", "only-of:1"]
+heap = 0x4000
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [font_table_get]
 address = 0x0062bd60
-recompiled = true
+args = ["ecx=engine-font-table", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [font_set_default]
 address = 0x0062c7b0
@@ -13602,7 +13797,9 @@ level = "native"
 
 [window_set_title]
 address = 0x00605290
-recompiled = true
+args = ["ecx=window-title", "string-or-null"]
+returns = "none"
+level = "readable"
 
 [popup_choices_set_kind]
 address = 0x006192a0
@@ -13645,11 +13842,16 @@ recompiled = true
 
 [window_set_margin]
 address = 0x00606a10
-recompiled = true
+args = ["ecx=window-tree", "only-of:0,1,2,10,20"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
 
 [sprite_draw]
 address = 0x005f82e0
-recompiled = true
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 # The name list (civ3/ui/name_list.cpp, docs/re/interface.md, "The name
 # list"): the list template's instance that the controls keep their rows
@@ -13793,27 +13995,39 @@ recompiled = true
 
 [window_scroll_v_to]
 address = 0x00605340
-recompiled = true
+args = ["ecx=window-with-scrollbars", "window-scroll-position"]
+returns = "none"
+level = "readable"
 
 [window_scroll_h_to]
 address = 0x00605360
-recompiled = true
+args = ["ecx=window-with-scrollbars", "window-scroll-position"]
+returns = "none"
+level = "readable"
 
 [window_scroll_v_range]
 address = 0x00605380
-recompiled = true
+args = ["ecx=window-with-scrollbars", "only-of:0,1,4,127", "only-of:0,1,4,127"]
+returns = "none"
+level = "readable"
 
 [window_scroll_h_range]
 address = 0x006053a0
-recompiled = true
+args = ["ecx=window-with-scrollbars", "only-of:0,1,4,127", "only-of:0,1,4,127"]
+returns = "none"
+level = "readable"
 
 [window_scroll_v_page]
 address = 0x006053c0
-recompiled = true
+args = ["ecx=window-with-scrollbars", "only-of:1,4,10"]
+returns = "none"
+level = "readable"
 
 [window_scroll_h_page]
 address = 0x006053e0
-recompiled = true
+args = ["ecx=window-with-scrollbars", "only-of:1,4,10"]
+returns = "none"
+level = "readable"
 
 # The window's methods that the controls and the forms that hold them call
 # through their vtables (civ3/ui/window.cpp, docs/re/interface.md, "The
@@ -13923,23 +14137,35 @@ recompiled = true
 
 [window_invalidate]
 address = 0x00604a70
-recompiled = true
+args = ["ecx=window-tree", "window-rectangle"]
+returns = "none"
+level = "readable"
 
 [window_invalidate_child]
 address = 0x00604ac0
-recompiled = true
+args = ["ecx=window-tree", "window-rectangle"]
+returns = "none"
+level = "readable"
 
 [window_capture]
 address = 0x006033e0
-recompiled = true
+args = ["ecx=window-capture", "window-capture-rect"]
+globals = { jgl = "object:jgl_hwnd@0x20", window_captured = "window-captured" }
+returns = "none"
+level = "readable"
 
 [window_release_capture]
 address = 0x00603480
-recompiled = true
+args = ["ecx=window-capture"]
+globals = { window_captured = "window-captured" }
+returns = "none"
+level = "readable"
 
 [window_contains]
 address = 0x00604a20
-recompiled = true
+args = ["ecx=window-tree", "window-tree-target"]
+globals = { scroll_bar_width = "window-scroll-width" }
+level = "readable"
 
 [tooltip_hide]
 address = 0x00609d60
@@ -13972,7 +14198,9 @@ level = "native"
 # A surface's colour made transparent [guess] (index, alpha).
 [surface_set_transparent]
 address = 0x005ffed0
-recompiled = true
+args = ["ecx=drawing-surface", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [map_renderer_draw_terrain]
 address = 0x005f4990
@@ -14029,11 +14257,16 @@ level = "native"
 # without one) and its line of a colour (x0, y0, x1, y1, color).
 [surface_set_clip]
 address = 0x005fcab0
-recompiled = true
+args = ["ecx=drawing-surface", "drawing-rect-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [surface_draw_line]
 address = 0x006000d0
-recompiled = true
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 # The animator's callees (civ3/ui/animator.cpp, docs/re/interface.md, "The
 # animator") [guess: what each does, by what it is passed].
@@ -14156,27 +14389,44 @@ recompiled = true
 
 [surface_draw_frame]
 address = 0x006009f0
-recompiled = true
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 [opengl_init]
 address = 0x0062b1a0
-recompiled = true
+args = ["ecx=engine-line", "engine-line-surface"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [opengl_set_opacity]
 address = 0x0062b570
-recompiled = true
+args = ["ecx=engine-line", "int32"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [opengl_set_color]
 address = 0x0062b490
-recompiled = true
+args = ["ecx=engine-line", "int32"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [opengl_set_line_width]
 address = 0x0062b5b0
-recompiled = true
+args = ["ecx=engine-line", "int32"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [opengl_draw_line]
 address = 0x0062b450
-recompiled = true
+args = ["ecx=engine-line", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [main_screen_draw_city_hud]
 address = 0x004e5580
@@ -14298,15 +14548,31 @@ level = "native"
 
 [region_map_at]
 address = 0x0060f240
-recompiled = true
+args = ["ecx=engine-regions", "engine-region-x", "engine-region-y", "engine-output", "engine-output"]
+globals = { region_map_vtable = "image", region_entry_vtable = "image" }
+level = "native"
+
+[rect_contains]
+address = 0x0060edb0
+args = ["engine-rect-x", "engine-rect-y", "engine-rect"]
+level = "native"
+
+[region_map_at_rect]
+address = 0x0060f2d0
+args = ["ecx=engine-regions", "engine-region-x", "engine-region-y", "engine-output", "engine-output", "engine-rect-output"]
+globals = { region_map_vtable = "image", region_entry_vtable = "image" }
+level = "native"
 
 [sounds_on]
 address = 0x0060bd90
-recompiled = true
+globals = { feedback_project = "only-of:0" }
+level = "readable"
 
 [play_named_sound]
 address = 0x0060bd20
-recompiled = true
+args = ["string"]
+globals = { feedback_project = "only-of:0" }
+level = "readable"
 
 [city_citizen_at]
 address = 0x004bec50
@@ -14340,8 +14606,10 @@ returns = "none"
 level = "native"
 
 [region_map_add]
-address = 0x0060f150
-recompiled = true
+address = 0x60f150
+args = ["ecx=engine-regions-adding", "int32", "int32", "span:-256,1024", "span:-256,768", "span:0,1024", "span:0,768", "string-or-null"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
 
 [city_form_load_art]
 address = 0x00417520
@@ -14400,11 +14668,28 @@ recompiled = true
 
 [scroll_bar_set_range]
 address = 0x0060d2c0
-recompiled = true
+args = ["ecx=engine-scrollbar", "only-of:0", "one-of:-1,0,1,4,127"]
+returns = "none"
+level = "native"
 
 [scroll_bar_set_position]
 address = 0x0060d340
-recompiled = true
+args = ["ecx=engine-scrollbar", "engine-scroll-position"]
+globals = { engine_dispatch_window = "pointer-or-null" }
+returns = "none"
+level = "native"
+
+[scroll_bar_reset_thumb]
+address = 0x0060e550
+args = ["ecx=engine-scrollbar"]
+returns = "none"
+level = "native"
+
+[scroll_bar_set_button_size]
+address = 0x0060d320
+args = ["ecx=engine-scrollbar", "only-of:1,2,10,20"]
+returns = "none"
+level = "native"
 
 [city_form_draw_production_art]
 address = 0x004228a0
@@ -14650,7 +14935,10 @@ recompiled = true
 
 [process_text_snippet]
 address = 0x0061bca0
-recompiled = true
+args = ["snippet-source", "snippet-output"]
+globals = { entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_numbers = "image", text_param_links = "image", text_param_choices = "image", text_param_lists = "image", language = "image" }
+level = "readable"
+states = 128
 
 [player_leader_possessive]
 address = 0x0055a130
@@ -14811,7 +15099,10 @@ recompiled = true
 # A surface's second text style [guess] (as surface_set_style0's).
 [surface_set_style1]
 address = 0x005fd3f0
-recompiled = true
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
 
 # The front end (civ3/ui/front_end.cpp, docs/re/interface.md, "The front
 # end"): a new game from the main menu, the world setup screen's run, and
@@ -14995,12 +15286,16 @@ recompiled = true
 # a channel's volume (0 the music, 1 the effects).
 [sound_mixer_set_volume]
 address = 0x005f9300
-recompiled = true
+args = ["ecx=audio-device", "audio-channel-index", "audio-volume"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
 
 # the sound device opened [guess].
 [sound_open_device]
 address = 0x005f9c50
-recompiled = true
+args = ["only-of:0x100", "only-of:2"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
 
 [sound_set_up]
 address = 0x00537540
@@ -15054,11 +15349,15 @@ recompiled = true
 # length limited [guess].
 [surface_fill]
 address = 0x00600010
-recompiled = true
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [font_text_width]
 address = 0x0062b750
-recompiled = true
+args = ["ecx=engine-font", "string-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [text_field_create]
 address = 0x006238b0
@@ -15147,3 +15446,1798 @@ recompiled = true
 [unit_update_strike_sight]
 address = 0x005c7e90
 recompiled = true
+
+[timer_construct]
+address = 0x00620500
+args = ["ecx=engine-timer"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[timer_delete]
+address = 0x00620530
+args = ["ecx=engine-timer", "only-of:0,1"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[timer_destruct]
+address = 0x00620550
+args = ["ecx=engine-timer"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[timer_configure_callback]
+address = 0x00620560
+args = ["ecx=engine-timer", "callback:cdecl1", "pointer-or-null", "only-of:1,49,50,51,66,1000,30000", "only-of:5,66"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[timer_configure_method]
+address = 0x00620590
+args = ["ecx=engine-timer", "callback:thiscall0", "only-of:0,1", "buffer:4", "only-of:1,49,50,51,66,1000,30000", "only-of:5,66"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[timer_set_method]
+address = 0x00620600
+args = ["ecx=engine-timer", "callback:thiscall0", "only-of:0,1", "buffer:4", "only-of:1,49,50,51,66,1000,30000", "only-of:5,66"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+level = "readable"
+
+[timer_set_window]
+address = 0x00620630
+args = ["ecx=engine-timer", "callback:thiscall0", "only-of:0,1", "buffer:4", "only-of:1,49,50,51,66,1000,30000", "only-of:5,66"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+level = "readable"
+
+[timer_start_periodic]
+address = 0x00620660
+args = ["ecx=engine-timer-configured"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+level = "readable"
+
+[timer_start_window]
+address = 0x006206e0
+args = ["ecx=engine-timer-configured"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+level = "readable"
+
+[timer_message_tick]
+address = 0x006207e0
+args = ["only-of:0", "only-of:0", "timer-tick-object", "only-of:0"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[timer_callback_tick]
+address = 0x00620830
+args = ["only-of:0", "only-of:0", "timer-tick-object", "only-of:0", "only-of:0"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[timer_system_init]
+address = 0x00620880
+args = []
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+level = "readable"
+
+[timer_system_shutdown]
+address = 0x00620890
+args = []
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "timer-selected", timer_system_users = "only-of:0,1", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[timer_flush_messages]
+address = 0x00626a80
+args = []
+globals = { jgl = "engine-jgl", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+returns = "none"
+level = "readable"
+
+[snippet_picker_text]
+address = 0x00621a40
+recompiled = true
+
+[palette_release]
+address = 0x005fc040
+args = ["ecx=drawing-palette"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[palette_make]
+address = 0x005fc000
+args = ["ecx=drawing-palette"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[palette_present]
+address = 0x005fc030
+args = ["ecx=drawing-palette"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_set_style_braces]
+address = 0x005fd390
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[surface_set_style_brackets]
+address = 0x005fd3c0
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[surface_set_clip_size]
+address = 0x005fcad0
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_fill_rect]
+address = 0x00600070
+args = ["ecx=drawing-surface", "drawing-rect-or-null", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_clear]
+address = 0x00600050
+args = ["ecx=drawing-surface", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[surface_fill_pattern]
+address = 0x00600090
+args = ["ecx=drawing-surface", "drawing-rect-or-null", "drawing-surface", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_hline]
+address = 0x00600100
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[surface_vline]
+address = 0x00600130
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[surface_dotted_hline]
+address = 0x00600160
+args = ["ecx=drawing-surface-live", "drawing-line-start", "drawing-line-end", "drawing-line-across", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[surface_dotted_vline]
+address = 0x006001c0
+args = ["ecx=drawing-surface-live", "drawing-line-across", "drawing-line-start", "drawing-line-end", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[surface_pixel_format_set]
+address = 0x00600cb0
+args = ["ecx=drawing-surface"]
+level = "readable"
+returns = "al"
+globals = { jgl = "drawing-jgl" }
+
+[surface_set_pixel_format_set]
+address = 0x00600cc0
+args = ["ecx=drawing-surface", "only-of:0,1"]
+level = "readable"
+returns = "al"
+globals = { jgl = "drawing-jgl" }
+
+[window_to_screen]
+address = 0x00604b10
+args = ["ecx=window-tree", "window-pixel", "window-pixel"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_from_screen]
+address = 0x00604ba0
+args = ["ecx=window-tree", "window-pixel", "window-pixel"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_origin_to_screen]
+address = 0x00604c30
+args = ["ecx=window-tree", "window-pixel", "window-pixel"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_origin_from_screen]
+address = 0x00604c70
+args = ["ecx=window-tree", "window-pixel", "window-pixel"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_outer_size]
+address = 0x00606430
+args = ["ecx=window-tree", "window-extent", "window-extent"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_inner_size]
+address = 0x00606500
+args = ["ecx=window-tree", "window-extent", "window-extent"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_outer_rect]
+address = 0x006065e0
+args = ["ecx=window-tree", "window-rectangle"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_inner_rect]
+address = 0x006066b0
+args = ["ecx=window-tree", "window-rectangle"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_is_focused]
+address = 0x00607220
+args = ["ecx=window-tree"]
+globals = { scroll_bar_width = "window-scroll-width" }
+level = "readable"
+
+[window_set_border]
+address = 0x00606a20
+args = ["ecx=window-tree", "only-of:0,1,2,10,20"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_set_bottom_border]
+address = 0x00606a60
+args = ["ecx=window-tree", "only-of:0,1,2,10,20"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[pump_messages_step]
+address = 0x00626840
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+level = "readable"
+
+[pump_paint_step]
+address = 0x00626900
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+level = "readable"
+
+[pump_keyboard_step]
+address = 0x00626960
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+level = "readable"
+
+[pump_keyboard]
+address = 0x00626980
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+returns = "none"
+level = "readable"
+
+[pump_mouse_step]
+address = 0x006269c0
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+level = "readable"
+
+[pump_mouse]
+address = 0x006269e0
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+returns = "none"
+level = "readable"
+
+[pump_discard_keys]
+address = 0x00626a30
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+returns = "none"
+level = "readable"
+
+[pump_discard_mouse]
+address = 0x00626a50
+args = []
+globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "pointer-or-null", engine_hovered_window2 = "pointer-or-null" }
+returns = "none"
+level = "readable"
+
+[engine_poll_movies]
+address = 0x0063a5a0
+args = []
+globals = { avi_player_count = "only-of:0" }
+level = "readable"
+
+[engine_load_jgl]
+address = 0x006343d0
+args = ["engine-jgl-name"]
+globals = { jgl = "engine-jgl-loader", jgl_module = "only-of:0", str_get_graphsy_object_ptr = "image" }
+level = "readable"
+
+[engine_release_jgl]
+address = 0x00634390
+args = []
+globals = { jgl = "engine-jgl-release", jgl_module = "engine-jgl-module" }
+returns = "none"
+level = "readable"
+
+[surface_copy_at]
+address = 0x005fcb10
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_copy_keyed]
+address = 0x005fcb50
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_copy_blended]
+address = 0x005fcb90
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_copy_filtered]
+address = 0x005fcbd0
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_copy_shaded]
+address = 0x005fcc10
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_copy_area]
+address = 0x005fcc50
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "int32", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_copy_same_area]
+address = 0x005fcc80
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "int32", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_copy_scaled]
+address = 0x005fcd30
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_copy_same_rect]
+address = 0x005fccf0
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "drawing-rect-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_copy_rects]
+address = 0x005fcdd0
+args = ["ecx=drawing-surface", "drawing-surface-or-null", "drawing-rect-or-null", "drawing-rect-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_outline]
+address = 0x005fce10
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_tint]
+address = 0x005ffe70
+args = ["ecx=drawing-surface", "int32", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_draw_frame_rect]
+address = 0x00600a60
+args = ["ecx=drawing-surface", "drawing-rect-or-null", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_draw_dotted_frame]
+address = 0x00600aa0
+args = ["ecx=drawing-surface-live", "drawing-line-start", "drawing-line-start", "drawing-line-end", "drawing-line-end", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[surface_draw_dotted_frame_rect]
+address = 0x00600b00
+args = ["ecx=drawing-surface-live", "drawing-frame-rect", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_pixel_address]
+address = 0x00600b30
+args = ["ecx=drawing-surface-pixels-live", "drawing-line-across", "drawing-line-across"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_get_pixel]
+address = 0x00600340
+args = ["ecx=drawing-surface-pixels", "span:-4,10", "span:-4,10"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[text_first_digit]
+address = 0x0062c700
+args = ["snippet-digit-text"]
+level = "readable"
+
+[text_params_save]
+address = 0x0061bb80
+globals = { entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_numbers = "image", text_param_links = "image", text_param_choices = "image", text_param_lists = "image", text_param_default_gender = "snippet-state", text_param_default_plural = "image", text_param_saved_gender = "image", text_param_saved_plural = "image", text_param_saved_strings = "image", text_param_saved_genders = "image", text_param_saved_numbers = "image", text_param_saved_plurals = "image", text_param_saved_choices = "image", text_param_saved_links = "image" }
+level = "readable"
+
+[text_params_restore]
+address = 0x0061bc10
+globals = { entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_numbers = "image", text_param_links = "image", text_param_choices = "image", text_param_lists = "image", text_param_default_gender = "snippet-state", text_param_default_plural = "image", text_param_saved_gender = "image", text_param_saved_plural = "image", text_param_saved_strings = "image", text_param_saved_genders = "image", text_param_saved_numbers = "image", text_param_saved_plurals = "image", text_param_saved_choices = "image", text_param_saved_links = "image" }
+level = "readable"
+
+[region_map_reset]
+address = 0x60f0c0
+args = ["ecx=engine-regions", "one-of:0,1,4,10,16,80"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+
+[window_grow_children]
+address = 0x006034a0
+args = ["ecx=window-array-full"]
+returns = "none"
+level = "readable"
+
+[window_shrink_children]
+address = 0x00603510
+args = ["ecx=window-array-shrink"]
+returns = "none"
+level = "readable"
+
+[window_add_child]
+address = 0x00608040
+args = ["ecx=window-array", "window-new-child"]
+returns = "none"
+level = "readable"
+
+[window_remove_child]
+address = 0x006080d0
+args = ["ecx=window-array", "window-array-target"]
+returns = "none"
+level = "readable"
+
+[window_key_down]
+address = 0x00605f10
+args = ["ecx=window-key-input", "only-of:0,13,27,65,97", "only-of:9,13,27,0x1000d,65"]
+globals = { engine_dispatch_window = "only-of:0" }
+level = "readable"
+
+[window_key_up]
+address = 0x00606390
+args = ["ecx=window-key-input", "only-of:0,13,27,65,97"]
+globals = { engine_dispatch_window = "only-of:0" }
+level = "readable"
+
+[window_left_double_click]
+address = 0x00605890
+args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "only-of:0,1"]
+globals = { engine_dispatch_window = "only-of:0", engine_left_down_callback = "callback:cdecl2", region_map_vtable = "image", region_entry_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[window_right_double_click]
+address = 0x00605960
+args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "only-of:0,1"]
+globals = { engine_dispatch_window = "only-of:0", engine_left_down_callback = "callback:cdecl2", region_map_vtable = "image", region_entry_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[window_left_up]
+address = 0x00605a30
+args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "only-of:0,1"]
+globals = { engine_dispatch_window = "only-of:0", engine_left_down_callback = "callback:cdecl2", region_map_vtable = "image", region_entry_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[window_left_down]
+address = 0x00605b00
+args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "only-of:0,1"]
+globals = { engine_dispatch_window = "only-of:0", engine_left_down_callback = "callback:cdecl2", region_map_vtable = "image", region_entry_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[window_middle_up]
+address = 0x00605bd0
+args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "only-of:0,1"]
+globals = { engine_dispatch_window = "only-of:0", engine_left_down_callback = "callback:cdecl2", region_map_vtable = "image", region_entry_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[window_right_up]
+address = 0x00605ca0
+args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "only-of:0,1"]
+globals = { engine_dispatch_window = "only-of:0", engine_left_down_callback = "callback:cdecl2", region_map_vtable = "image", region_entry_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[window_right_down]
+address = 0x00605d70
+args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "only-of:0,1"]
+globals = { engine_dispatch_window = "only-of:0", engine_left_down_callback = "callback:cdecl2", region_map_vtable = "image", region_entry_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[window_middle_down]
+address = 0x00605e40
+args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "only-of:0,1"]
+globals = { engine_dispatch_window = "only-of:0", engine_left_down_callback = "callback:cdecl2", region_map_vtable = "image", region_entry_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[sprite_capture8]
+address = 0x0062ee60
+recompiled = true
+
+[sprite_capture_scaled8]
+address = 0x0062e950
+recompiled = true
+
+[screen_pixel_format]
+address = 0x0062f2d0
+recompiled = true
+
+[sprite_defer_file]
+address = 0x005f7ef0
+args = ["ecx=drawing-sprite", "string-or-null", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_from_surface_scaled]
+address = 0x005f8000
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_copy_surface_scaled]
+address = 0x005f80d0
+args = ["ecx=drawing-sprite", "drawing-surface", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_scaled]
+address = 0x005f8130
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "only-of:1,2,3", "only-of:1,2,3", "only-of:1,2,3", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_direct]
+address = 0x005f8270
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_masked]
+address = 0x005f8450
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "drawing-surface-or-null", "int32", "int32", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_keyed_scaled]
+address = 0x005f84b0
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "int32", "only-of:1,2,3", "only-of:1,2,3", "only-of:1,2,3", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_shaded_scaled]
+address = 0x005f8630
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "int32", "only-of:1,2,3", "only-of:1,2,3", "only-of:1,2,3", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_filtered_scaled]
+address = 0x005f8770
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "int32", "only-of:1,2,3", "only-of:1,2,3", "only-of:1,2,3", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_keyed]
+address = 0x005f8570
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "int32", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_shaded]
+address = 0x005f86f0
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "int32", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_filtered]
+address = 0x005f8830
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "int32", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_blended]
+address = 0x005f88b0
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "drawing-surface-or-null", "int32", "int32", "int32", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_blended_scaled]
+address = 0x005f8940
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "drawing-surface", "int32", "int32", "only-of:1,2,3", "only-of:1,2,3", "only-of:1,2,3", "int32", "drawing-palette-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_draw_tinted]
+address = 0x005f8a70
+args = ["ecx=drawing-sprite", "drawing-surface-or-null", "int32", "int32", "int32", "drawing-palette-or-null", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_create8]
+address = 0x005f8b70
+args = ["ecx=drawing-sprite", "span:1,1024", "span:1,768"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[sprite_create_screen]
+address = 0x005f8be0
+args = ["ecx=drawing-sprite", "span:1,1024", "span:1,768"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[flc_player_release]
+address = 0x005f7d90
+args = ["ecx=drawing-player"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[flc_player_sprite]
+address = 0x005f7dc0
+args = ["ecx=drawing-player"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[flc_player_decode]
+address = 0x005f7dd0
+args = ["ecx=drawing-player", "int32", "int32", "drawing-sprite"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_tile_masked]
+address = 0x005fce60
+args = ["ecx=drawing-surface", "drawing-surface", "span:-16,16", "span:-16,16", "span:-8,8", "span:-8,8", "span:0,24", "span:0,24", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_tile]
+address = 0x005fd000
+args = ["ecx=drawing-surface", "drawing-surface", "span:-16,16", "span:-16,16", "span:-8,8", "span:-8,8", "span:0,24", "span:0,24"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[surface_tile_sprite]
+address = 0x005fd190
+args = ["ecx=drawing-surface", "drawing-sprite", "span:-16,16", "span:-16,16", "span:-8,8", "span:-8,8", "span:0,24", "span:0,24"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[palette_list_construct]
+address = 0x005fbf30
+args = ["ecx=drawing-list-memory", "bool"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_list_destruct]
+address = 0x005fc210
+args = ["ecx=drawing-list-base"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_list_delete]
+address = 0x005fc370
+args = ["ecx=drawing-list-base", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_manager_shutdown]
+address = 0x005fc160
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_list = "drawing-list-state" }
+
+[palette_manager_init]
+address = 0x005fc140
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_list = "drawing-list-state" }
+
+[palette_list_fill_item]
+address = 0x0062f360
+args = ["ecx=drawing-alloc-list", "drawing-item"]
+level = "readable"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_list_free_item]
+address = 0x0062f3e0
+args = ["ecx=drawing-list", "drawing-item"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_primary_initialize]
+address = 0x005fbe40
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_primary_construct]
+address = 0x005fbe50
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_primary_register]
+address = 0x005fbe60
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_primary_destruct]
+address = 0x005fbe70
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_primary = "drawing-palette-state" }
+
+[palette_secondary_initialize]
+address = 0x005fbe80
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_secondary_construct]
+address = 0x005fbe90
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_secondary_register]
+address = 0x005fbea0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_secondary_destruct]
+address = 0x005fbeb0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_secondary = "drawing-palette-state" }
+
+[palette_list_global_initialize]
+address = 0x005fbec0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_list_global_construct]
+address = 0x005fbed0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_list_global_register]
+address = 0x005fbee0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[palette_list_global_destruct]
+address = 0x005fbef0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_list = "drawing-list-state", palette_list_destroyed = "only-of:0,1" }
+
+[sprite_global_initialize]
+address = 0x005fc3c0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[sprite_global_construct]
+address = 0x005fc3d0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[sprite_global_register]
+address = 0x005fc3e0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+
+[sprite_global_destruct]
+address = 0x005fc3f0
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", sprite_global = "drawing-sprite-state", sprite_global_destroyed = "only-of:0,1" }
+
+[sound_mixer_enable]
+address = 0x005f9380
+args = ["ecx=audio-device", "audio-channel-index"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_mixer_pause]
+address = 0x005f93f0
+args = ["ecx=audio-device", "audio-channel-index"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_mixer_unpause]
+address = 0x005f9450
+args = ["ecx=audio-device", "audio-channel-index"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_mixer_disable]
+address = 0x005f9480
+args = ["ecx=audio-device", "audio-channel-index"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_mixer_disabled]
+address = 0x005f9500
+args = ["ecx=audio-device", "audio-channel-index"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_mixer_paused]
+address = 0x005f9530
+args = ["ecx=audio-device", "audio-channel-index"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_unlink_owned]
+address = 0x005fa160
+args = ["audio-linked-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_unlink]
+address = 0x005fa280
+keeps.registers = ["ecx"]
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_next]
+address = 0x005fa250
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_previous]
+address = 0x005fa260
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_set_type]
+address = 0x005fa000
+args = ["ecx=audio-proxy", "audio-type"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_proxy_is_playing]
+address = 0x005fa370
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_proxy_stop]
+address = 0x005fa380
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_set_fade_time]
+address = 0x005fa480
+args = ["ecx=audio-proxy", "audio-time"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_fade_in]
+address = 0x005fa550
+args = ["ecx=audio-proxy", "audio-time"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_set_pan]
+address = 0x005fa590
+args = ["ecx=audio-proxy", "audio-pan"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_set_pitch]
+address = 0x005facc0
+args = ["ecx=audio-proxy", "audio-pitch"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_set_frequency]
+address = 0x005fae60
+args = ["ecx=audio-proxy", "audio-frequency"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_set_filename]
+address = 0x005fa910
+args = ["ecx=audio-proxy", "audio-filename"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_set_stream_position]
+address = 0x005fb2e0
+args = ["ecx=audio-proxy", "audio-time"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_set_stream_loop]
+address = 0x005fb690
+args = ["ecx=audio-proxy", "audio-loop"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_playlist_set_volume]
+address = 0x005fb030
+args = ["ecx=audio-playlist", "audio-volume"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_stream_set_volume]
+address = 0x005fb250
+args = ["ecx=audio-proxy", "audio-volume"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_stream_play]
+address = 0x005fb220
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_flags]
+address = 0x005fad70
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_mark_live]
+address = 0x005fa1f0
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_loaded]
+address = 0x005fa1e0
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_set_fade_field]
+address = 0x005fa1c0
+recompiled = true
+
+[sound_set_volume]
+address = 0x005fa3c0
+args = ["ecx=audio-proxy", "audio-volume"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_set_loop]
+address = 0x005fa440
+args = ["ecx=audio-proxy", "audio-loop"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_set_property34]
+address = 0x005fa460
+args = ["ecx=audio-proxy", "audio-loop"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_set_fade_up_time]
+address = 0x005fa4b0
+args = ["ecx=audio-proxy", "audio-time"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_start_fade]
+address = 0x005fa4e0
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_set_flags]
+address = 0x005fad00
+args = ["ecx=audio-proxy", "audio-flags"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_device_construct]
+address = 0x005f8d30
+args = ["ecx=audio-device-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_manager_construct]
+address = 0x005f8da0
+args = ["ecx=audio-device-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_midi_manager_construct]
+address = 0x005f97a0
+args = ["ecx=audio-device-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_input_manager_construct]
+address = 0x005f9900
+args = ["ecx=audio-device-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_channel_construct]
+address = 0x005f9560
+args = ["ecx=audio-channel-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_base_construct]
+address = 0x005fba00
+args = ["ecx=audio-proxy-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_proxy_construct]
+address = 0x005f9ef0
+args = ["ecx=audio-proxy-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_construct]
+address = 0x005fa5c0
+args = ["ecx=audio-proxy-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_stream_construct]
+address = 0x005fb140
+args = ["ecx=audio-proxy-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_amb_construct]
+address = 0x005fba60
+args = ["ecx=audio-proxy-memory"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_device_create]
+address = 0x005f8f10
+args = ["ecx=audio-device", "only-of:2"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_device_delete]
+address = 0x005f8f50
+args = ["ecx=audio-device"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_midi_device_create]
+address = 0x005f9730
+args = ["ecx=audio-midi-device", "only-of:0"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_midi_device_delete]
+address = 0x005f9770
+args = ["ecx=audio-midi-device"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_device_initialize]
+address = 0x005f8f80
+args = ["ecx=audio-device", "only-of:0x100", "only-of:2"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_midi_device_initialize]
+address = 0x005f97f0
+args = ["ecx=audio-midi-device", "only-of:0x100", "only-of:0"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_device_shutdown]
+address = 0x005f8fc0
+args = ["ecx=audio-device"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_midi_device_shutdown]
+address = 0x005f9840
+args = ["ecx=audio-midi-device"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_device_direct_sound]
+address = 0x005f9170
+args = ["ecx=audio-device"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_member_add]
+address = 0x005f9aa0
+args = ["ecx=audio-list", "audio-add-member"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_mixer_add]
+address = 0x005f9200
+args = ["ecx=audio-device", "audio-channel-index", "audio-add-member"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_mixer_remove]
+address = 0x005f9260
+args = ["ecx=audio-device", "audio-member"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_library_load]
+address = 0x005f9d80
+args = []
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_library_unload]
+address = 0x005f9e20
+args = []
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_exports_clear]
+address = 0x005f9ed0
+args = []
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_timer_initialize]
+address = 0x005f9e50
+args = ["only-of:0", "only-of:0"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_version]
+address = 0x005f9e70
+args = []
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_object_create]
+address = 0x005f9e90
+args = ["audio-object-out", "audio-filename", "only-of:1"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_object_delete]
+address = 0x005f9eb0
+args = ["audio-inner"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_shutdown]
+address = 0x005f9cd0
+args = []
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_proxy_load]
+address = 0x005fa090
+args = ["ecx=audio-proxy", "audio-filename"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_proxy_unload]
+address = 0x005fa2f0
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_unload]
+address = 0x005fac80
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_load]
+address = 0x005faa00
+args = ["ecx=audio-proxy", "audio-filename"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_deferred_load]
+address = 0x005faae0
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_configure]
+address = 0x005fa7e0
+args = ["ecx=audio-proxy", "audio-filename", "audio-flags"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_wave_open]
+address = 0x005fabb0
+args = ["ecx=audio-proxy", "audio-filename", "audio-flags"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_channel_destroy]
+address = 0x005f8e30
+args = ["ecx=audio-channel"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_device_destroy]
+address = 0x005f8d80
+args = ["ecx=audio-device"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_wave_manager_destroy]
+address = 0x005f8eb0
+args = ["ecx=audio-device"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_midi_manager_destroy]
+address = 0x005f97e0
+args = ["ecx=audio-midi-device"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_input_manager_destroy]
+address = 0x005f9960
+args = ["ecx=audio-input-device"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_base_destroy]
+address = 0x005fba50
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_proxy_destroy]
+address = 0x005f9f80
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_wave_destroy]
+address = 0x005fa640
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_stream_destroy]
+address = 0x005fb1a0
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_amb_destroy]
+address = 0x005fbaa0
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[sound_device_delete]
+address = 0x005f8d60
+args = ["ecx=audio-device", "audio-delete"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_manager_delete]
+address = 0x005f8e10
+args = ["ecx=audio-device", "audio-delete"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_midi_manager_delete]
+address = 0x005f97c0
+args = ["ecx=audio-midi-device", "audio-delete"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_input_manager_delete]
+address = 0x005f9940
+args = ["ecx=audio-input-device", "audio-delete"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_proxy_delete]
+address = 0x005f9f60
+args = ["ecx=audio-proxy", "audio-delete"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_delete]
+address = 0x005fa620
+args = ["ecx=audio-proxy", "audio-delete"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_stream_delete]
+address = 0x005fb180
+args = ["ecx=audio-proxy", "audio-delete"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_amb_delete]
+address = 0x005fba80
+args = ["ecx=audio-proxy", "audio-delete"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_base_delete]
+address = 0x005fba30
+args = ["ecx=audio-proxy", "audio-delete"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[engine_ui_init]
+address = 0x006069c0
+args = []
+level = "readable"
+
+[engine_ui_shutdown]
+address = 0x00606a00
+args = []
+globals = { jgl = "engine-jgl" }
+returns = "none"
+level = "readable"
+
+[window_raise_child]
+address = 0x00608150
+args = ["ecx=window-array", "window-array-target"]
+returns = "none"
+level = "readable"
+
+[text_list_fill_item]
+address = 0x005f8c70
+args = ["ecx=text-list-stage", "text-list-item"]
+level = "readable"
+
+[text_list_free_item]
+address = 0x005f8d10
+args = ["ecx=text-list-stage", "text-list-item"]
+returns = "none"
+level = "readable"
+
+[region_entry_construct]
+address = 0x60edf0
+args = ["ecx=buffer:32"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+
+[region_entry_clear]
+address = 0x60ee00
+args = ["ecx=engine-region-entry"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0,1", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+
+[region_entry_destruct]
+address = 0x60f550
+args = ["ecx=engine-region-entry"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0,1", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+
+[region_entry_delete]
+address = 0x60ef40
+args = ["ecx=engine-region-entry", "engine-region-delete-flags"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0,1", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+
+[region_map_initialize]
+address = 0x60efa0
+args = ["ecx=engine-regions-cleared"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+
+[region_map_clear]
+address = 0x60efd0
+args = ["ecx=engine-regions"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+
+[region_map_grow]
+address = 0x60ee30
+args = ["ecx=engine-regions-growing"]
+level = "readable"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+
+[font_construct]
+address = 0x0062b650
+args = ["ecx=engine-font-memory"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[font_destruct]
+address = 0x005206b0
+args = ["ecx=engine-font"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[font_release]
+address = 0x0062b710
+args = ["ecx=engine-font"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[font_create]
+address = 0x0062b660
+args = ["ecx=engine-font", "engine-font-default-face", "only-of:12", "only-of:0"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[font_create_file]
+address = 0x0062b6b0
+args = ["ecx=engine-font", "engine-font-file", "engine-font-face", "span:6,42", "only-of:0,1,2,3,4,5,6,7"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[font_text_width_n]
+address = 0x0062b790
+args = ["ecx=engine-font", "string-or-null", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[font_wrap_text]
+address = 0x0062b7e0
+args = ["ecx=engine-font", "engine-font-text", "engine-font-width", "engine-font-text-count"]
+level = "readable"
+globals = { jgl = "drawing-jgl", text_wrap_state = "int32" }
+
+[fonts_initialize]
+address = 0x0062b920
+args = ["engine-font-or-null"]
+level = "readable"
+globals = { jgl = "drawing-jgl", font_default_name = "image" }
+
+[fonts_shutdown]
+address = 0x0062b970
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[font_table_construct]
+address = 0x0062bb90
+args = ["ecx=engine-font-table-memory"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[font_table_release]
+address = 0x0062bd40
+args = ["ecx=engine-font-table"]
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[font_delete]
+address = 0x0062bce0
+args = ["ecx=engine-font-delete", "engine-font-delete-flags"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[font_global_initialize]
+address = 0x0062b600
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[font_global_construct]
+address = 0x0062b610
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[font_global_register]
+address = 0x0062b620
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl" }
+
+[font_global_destruct]
+address = 0x0062b630
+args = []
+level = "readable"
+returns = "none"
+globals = { jgl = "drawing-jgl", font_global = "engine-font-state" }
+
+[engine_primary_mouse_down]
+address = 0x00604570
+args = []
+level = "readable"
+
+[sound_type]
+address = 0x005fa270
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_proxy_play]
+address = 0x005fa330
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_proxy_is_loaded]
+address = 0x005fa610
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_loop]
+address = 0x005fa570
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_length]
+address = 0x005fa8c0
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_create]
+address = 0x005fa9a0
+args = ["ecx=audio-proxy", "audio-filename"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_wave_preload]
+address = 0x005fabf0
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_playlist_add]
+address = 0x005fb0a0
+args = ["ecx=audio-playlist", "audio-filename"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_playlist_clear]
+address = 0x005fb100
+args = ["ecx=audio-playlist"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_stream_unload]
+address = 0x005fb830
+args = ["ecx=audio-proxy"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[sound_amb_load]
+address = 0x005fbad0
+args = ["ecx=audio-amb", "audio-filename"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[window_raw_key_down]
+address = 0x00606000
+# CRT formatting-parser transition bytes at0x672f34, read as bytes by0x64f8f6.
+stray = [0x00606060]
+args = ["ecx=window-raw-key-input", "only-of:9,13,27,65,0x60,0x6c,0x6f,0x1000d,0x20025"]
+globals = { engine_dispatch_window = "only-of:0" }
+level = "readable"
+
+[opengl_construct]
+address = 0x0062b110
+returns = "none"
+args = ["ecx=engine-line-memory"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[opengl_destruct]
+address = 0x0062b190
+args = ["ecx=engine-line"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[opengl_delete]
+address = 0x0062b170
+args = ["ecx=engine-line", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[opengl_close]
+address = 0x0062b3d0
+args = ["ecx=engine-line"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[opengl_configure]
+address = 0x0062b400
+args = ["ecx=engine-line"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[opengl_stipple_on]
+address = 0x0062b5d0
+args = ["ecx=engine-line"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[opengl_stipple_off]
+address = 0x0062b5f0
+args = ["ecx=engine-line"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[feedback_initialize]
+address = 0x0060bad0
+args = ["only-of:0x400000", "only-of:0x100"]
+globals = { feedback_project = "only-of:0", feedback_device = "only-of:0" }
+level = "readable"
+
+[feedback_shutdown]
+address = 0x0060bcd0
+globals = { feedback_project = "only-of:0", feedback_device = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[feedback_available]
+address = 0x0060bd50
+globals = { feedback_project = "only-of:0" }
+level = "readable"
+
+[feedback_stop]
+address = 0x0060bd60
+args = ["string"]
+globals = { feedback_project = "only-of:0" }
+level = "readable"
+
+[movie_player_construct]
+address = 0x0062b990
+args = ["ecx=engine-movie-memory"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[movie_player_delete]
+address = 0x0062b9b0
+args = ["ecx=engine-movie-player", "int32"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[movie_player_destruct]
+address = 0x0062b9d0
+args = ["ecx=engine-movie-player"]
+returns = "none"
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[movie_player_play]
+address = 0x0062ba10
+args = ["ecx=engine-movie-player", "string", "int32", "int32", "only-of:0"]
+constants = [0x009c4000]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
+
+[movie_player_frame]
+address = 0x0062bb00
+args = ["ecx=engine-movie-live"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }

@@ -87,7 +87,7 @@ W_POOL = BIG + 0x1c
 W_JGL_PALETTE, W_SPRITE, W_CACHE = BIG + 0x20, BIG + 0x24, BIG + 0x28
 # The jgl palette that the palette's constructor gives a palette: none, as
 # the game's does. The pcx test, which shares the stub, sets one (pcx.py).
-W_CONSTRUCTED_JGL = BIG + 0x2c
+FLC_WORLD_MARK, W_CONSTRUCTED_JGL, FLC_WORLD_MAGIC = 0x20000160, 0x20000164, 0x464c4357
 # The objects: the FLC, another player, a target sprite, the jgl sprites
 # (vtable, pixels, width, height), the jgl palette (vtable, entries), a
 # palette with its jgl palette made, the objects the FLC can own, the
@@ -353,15 +353,28 @@ def stubs() -> dict:
               f"mov eax, dword ptr [{W_CACHE:#x}]", "1:", "mov dword ptr [ecx+0x34], eax", "xor eax, eax",
               "mov dword ptr [ecx+0x38], eax", "mov dword ptr [ecx+0x3c], eax", "mov dword ptr [ecx+0x40], -1",
               "ret 8")
+    # The decoder's dedicated worlds supply its sprite/cache in BIG. Other
+    # callers can see the allocation-failure result without any BIG mapping.
+    attach = (f"cmp dword ptr [{FLC_WORLD_MARK:#x}], {FLC_WORLD_MAGIC:#x}", "jne 89f") + attach + \
+             ("89:",) + tuple(f"mov dword ptr [ecx+{off}], 0" for off in
+                               (4, 0xc, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x2c, 0x34, 0x38, 0x3c)) + \
+             ("mov dword ptr [ecx+0x40], -1", "mov eax, 4", "ret 8")
     # Not operator new and delete: the other tests' stubs of them are the
     # ones hand-written code calls (civ3_operator_new), which a stub of this
     # test's own could not take the place of for its tests alone, nor in
     # the copies, which they share (gen_overrides.generate). The world
     # gives them its heap instead (setup).
     out = {
-        "palette_construct": Guest(0, (f"mov dword ptr [ecx], {VT_PALETTE:#x}",
-                                       f"mov eax, dword ptr [{W_CONSTRUCTED_JGL:#x}]", "mov dword ptr [ecx+4], eax",
-                                       "mov eax, ecx", "ret"), this=True, game=True, returns=answers.this()),
+        "palette_construct": Guest(0, ("mov dword ptr [ecx], {palette_vtable}", "xor eax, eax",
+                                       f"cmp dword ptr [{FLC_WORLD_MARK:#x}], {FLC_WORLD_MAGIC:#x}", "jne 8f",
+                                       f"mov dword ptr [ecx], {VT_PALETTE:#x}",
+                                       f"mov eax, dword ptr [{W_CONSTRUCTED_JGL:#x}]", "8:", "mov dword ptr [ecx+4], eax") +
+                                      tuple(line for k in range(5) for line in
+                                            (f"mov dword ptr [ecx+{8+k*16}], -1",
+                                             f"mov dword ptr [ecx+{12+k*16}], 0",
+                                             f"mov word ptr [ecx+{16+k*16}], 0",
+                                             f"mov dword ptr [ecx+{20+k*16}], 0")) +
+                                      ("mov eax, ecx", "ret"), this=True, game=True, returns=answers.this()),
         "flc_player_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True, returns=answers.this()),
         "flc_player_attach": Guest(2, attach, this=True, game=True,
                                    returns=answers.status("0, 7 or 0x10 (an interface error)")),
@@ -475,6 +488,7 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     """Writes `case`'s world into the state `st`; `entries` are the guest
     functions' entries, `places` the relocated places of the named globals."""
     from . import gen_overrides as G
+    st.write(FLC_WORLD_MARK, struct.pack("<II", FLC_WORLD_MAGIC, 0))
 
     def w32(a: int, *vals: int):
         st.write(a, b"".join((v & M32).to_bytes(4, "little") for v in vals))

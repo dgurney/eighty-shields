@@ -447,6 +447,7 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     """Writes `case`'s world into the state `st`; `entries` are the guest
     functions' entries, `places` the relocated places of the named globals."""
     from . import gen_overrides as G
+    st.write(flc.FLC_WORLD_MARK, struct.pack("<II", flc.FLC_WORLD_MAGIC, 0))
 
     def w32(a: int, *vals: int):
         st.write(a, b"".join((v & M32).to_bytes(4, "little") for v in vals))

@@ -173,22 +173,33 @@ def _globals(path: str, table: dict) -> dict[str, dict]:
     return out
 
 
-def _imports(path: str, table: dict) -> dict[str, str]:
-    """[imports]: function name -> DLL (lower case, without .dll), checked."""
-    out: dict[str, str] = {}
+def _imports(path: str, table: dict) -> dict[str, tuple[str, str]]:
+    """[imports]: C++ identifier -> (DLL, exported name).
+
+    Ordinary imports are strings. A decorated export uses
+    { name = "_BinkOpen@8", as = "BinkOpen" } so the header keeps a valid
+    C++ identifier while resolution still checks the exact PE import.
+    """
+    out: dict[str, tuple[str, str]] = {}
     spec = table.get("imports", {})
     if not isinstance(spec, dict):
         raise RecompileError(f"{path}: [imports] is not a table")
     for dll, names in spec.items():
-        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        if not isinstance(names, list):
             raise RecompileError(f"{path}: imports from {dll} are not a list of names")
-        for n in names:
-            if not _NAME.fullmatch(n):
-                raise RecompileError(f"{path}: import {dll}!{n} is not a C identifier")
-            # One namespace for all DLLs, as Win32's names are unique.
-            if n in out:
-                raise RecompileError(f"{path}: import {n} is listed twice")
-            out[n] = dll.lower().removesuffix(".dll")
+        for entry in names:
+            if isinstance(entry, str):
+                name = alias = entry
+            elif isinstance(entry, dict) and set(entry) == {"name", "as"} and \
+                    isinstance(entry["name"], str) and entry["name"] and isinstance(entry["as"], str):
+                name, alias = entry["name"], entry["as"]
+            else:
+                raise RecompileError(f"{path}: import from {dll} is not a name or a table of name and as")
+            if not _NAME.fullmatch(alias):
+                raise RecompileError(f"{path}: import {dll}!{alias} is not a C identifier")
+            if alias in out:
+                raise RecompileError(f"{path}: import {alias} is listed twice")
+            out[alias] = (dll.lower().removesuffix(".dll"), name)
     return out
 
 
@@ -374,10 +385,10 @@ def names(path: str, img) -> Names:
     for imp in img.imports:
         slots.setdefault((imp.dll.lower().removesuffix(".dll"), imp.name), imp)
     im = {}
-    for n, dll in _imports(path, table).items():
-        imp = slots.get((dll, n))
+    for n, (dll, exported) in _imports(path, table).items():
+        imp = slots.get((dll, exported))
         if imp is None:
-            raise RecompileError(f"{path}: import {dll}!{n} is not in the image's import table")
+            raise RecompileError(f"{path}: import {dll}!{exported} is not in the image's import table")
         im[n] = (imp.dll, imp.iat)
     entries = {ov.name: va for va, ov in load(path).items()}
     return Names({n: where["address"] for n, where in named.items()}, im,

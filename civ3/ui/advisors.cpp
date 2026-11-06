@@ -59,7 +59,7 @@ CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(pcx_read);
 CIV3_RECOMPILED(sprite_from_surface);
 CIV3_RECOMPILED(sprite_copy_surface);
-CIV3_RECOMPILED(popup_13a8_construct);
+CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(map_view_redraw_tiles);
 CIV3_RECOMPILED(map_view_update);
 CIV3_RECOMPILED(domestic_advisor_arrange);
@@ -145,7 +145,7 @@ void read_picture(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t name, u
 // A sprite made in a block of the heap, or none.
 uint32_t new_sprite(rc::Cpu& c, uint32_t depth) {
 	const uint32_t sprite = direct_at<crt::operator_new>(c, depth, 0x2cu).addr;
-	return sprite ? method_at(c, depth, civ3_popup_13a8_construct, sprite) : 0;
+	return sprite ? method_at(c, depth, civ3_sprite_construct, sprite) : 0;
 }
 
 // An array of three sprites in a block of the heap (its count before it),
@@ -155,7 +155,7 @@ uint32_t new_sprites(rc::Cpu& c, uint32_t depth) {
 	if (!block) return 0;
 	rc::wr32(c.mem, block, 3);
 	direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(block + 4), 0x2cu, 3,
-	                                               entries::popup_13a8_construct, entries::popup_13a8_element_destruct);
+	                                               entries::sprite_construct, entries::sprite_destruct);
 	return block + 4;
 }
 

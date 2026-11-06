@@ -17,6 +17,9 @@
 #include "platform/cp1252.h"
 #include "platform/keyboard.h"
 #include "platform/touch.h"
+#include "platform/timer.h"
+#include "platform/input.h"
+#include "platform/dialog.h"
 #include "hle/display.h"
 #include "hle/gdi.h"
 #include "hle/hle.h"
@@ -926,7 +929,8 @@ HLE_API("user32", GetWindowLongA, 2) {
 }
 
 HLE_API("user32", GetFocus, 0) { return g_focus ? g_main : 0; }
-HLE_API("user32", GetForegroundWindow, 0) { return g_focus ? g_main : 0; }
+uint32_t foreground_window() { return g_focus ? g_main : 0; }
+HLE_API("user32", GetForegroundWindow, 0) { return platform::input::foreground_window(c); }
 HLE_API("user32", GetActiveWindow, 0) { return g_focus ? g_main : 0; }
 HLE_API("user32", GetLastActivePopup, 1) { return A(0); }
 
@@ -1083,19 +1087,20 @@ HLE_API("user32", DispatchMessageA, 1) {
 	return call_wndproc(*w, msg, wp, lp);
 }
 
-HLE_API("user32", PostMessageA, 4) {
+bool post_to_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam) {
 	// jgl broadcasts WM_FONTCHANGE after each of its 296 AddFontResourceA calls; no window cares.
-	if (A(0) == HWND_BROADCAST) return 1;
-	auto w = win(A(0));
+	if (hwnd == HWND_BROADCAST) return true;
+	auto w = win(hwnd);
 	if (!w) return 0;
-	post_message(*w, A(1), A(2), A(3));
-	return 1;
+	post_message(*w, message, wparam, lparam);
+	return true;
 }
+
+HLE_API("user32", PostMessageA, 4) { return platform::timer::post(c, A(0), A(1), A(2), A(3)); }
 
 // --------------------------------------------------------------- timers
 
-HLE_API("user32", SetTimer, 4) {
-	const uint32_t hwnd = A(0), id = A(1), period = A(2), proc = A(3);
+uint32_t start_message_timer(uint32_t hwnd, uint32_t id, uint32_t period, uint32_t proc) {
 	std::lock_guard lk(g_lock);
 	uint32_t tid = rc::current_thread_id();
 	if (auto w = win(hwnd)) tid = w->owner_tid;
@@ -1113,14 +1118,17 @@ HLE_API("user32", SetTimer, 4) {
 	return real_id ? real_id : 1;
 }
 
-HLE_API("user32", KillTimer, 2) {
+bool cancel_message_timer(uint32_t hwnd, uint32_t id) {
 	std::lock_guard lk(g_lock);
 	const auto n = g_timers.size();
 	g_timers.erase(std::remove_if(g_timers.begin(), g_timers.end(),
-	                              [&](const Timer& t) { return t.hwnd == A(0) && t.id == A(1); }),
+	                              [&](const Timer& t) { return t.hwnd == hwnd && t.id == id; }),
 	               g_timers.end());
 	return n != g_timers.size();
 }
+
+HLE_API("user32", SetTimer, 4) { return platform::timer::start_message(c, A(0), A(1), A(2), A(3)); }
+HLE_API("user32", KillTimer, 2) { return platform::timer::cancel_message(c, A(0), A(1)); }
 
 // ---------------------------------------------------------------- input
 
@@ -1129,13 +1137,13 @@ HLE_API("user32", GetKeyState, 1) {
 	return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>((s & 0x80 ? 0xFF80 : 0) | (s & 1))));
 }
 
-HLE_API("user32", GetAsyncKeyState, 1) {
+uint32_t asynchronous_key_state(uint32_t key) {
 	pump_host_events();
-	return (g_async_keys[A(0) & 0xFF] & 0x80) ? 0xFFFF8000u : 0;
+	return (g_async_keys[key & 0xFF] & 0x80) ? 0xFFFF8000u : 0;
 }
+HLE_API("user32", GetAsyncKeyState, 1) { return platform::input::asynchronous_key_state(c, A(0)); }
 
-HLE_API("user32", MapVirtualKeyA, 2) {
-	const uint32_t code = A(0), type = A(1);
+uint32_t virtual_key(uint32_t code, uint32_t type) {
 	if (type == 2) { // MAPVK_VK_TO_CHAR
 		if (code >= 'A' && code <= 'Z') return code;
 		if (code >= '0' && code <= '9') return code;
@@ -1162,6 +1170,8 @@ HLE_API("user32", MapVirtualKeyA, 2) {
 	return 0;
 }
 
+HLE_API("user32", MapVirtualKeyA, 2) { return platform::input::virtual_key(c, A(0), A(1)); }
+
 HLE_API("user32", GetCursorPos, 1) {
 	pump_host_events();
 	wr32(A(0), static_cast<uint32_t>(g_mouse_x));
@@ -1177,10 +1187,11 @@ HLE_API("user32", ScreenToClient, 2) {
 	return 1;
 }
 
-HLE_API("user32", ClipCursor, 1) {
-	display::set_cursor_clip(A(0) != 0); // grabbed only while fullscreen
-	return 1;
+bool confine_cursor(uint32_t rectangle) {
+	display::set_cursor_clip(rectangle != 0); // grabbed only while fullscreen
+	return true;
 }
+HLE_API("user32", ClipCursor, 1) { return platform::input::confine_cursor(c, A(0)); }
 
 HLE_API("user32", ReleaseCapture, 0) { return 1; }
 
@@ -1230,28 +1241,31 @@ HLE_API("user32", SetCursor, 1) {
 
 HLE_API("user32", GetCursor, 0) { return g_cursor; }
 
-HLE_API("user32", ShowCursor, 1) {
-	g_cursor_count += A(0) ? 1 : -1;
+int32_t show_cursor(bool visible) {
+	g_cursor_count += visible ? 1 : -1;
 	update_cursor();
-	return static_cast<uint32_t>(g_cursor_count);
+	return g_cursor_count;
 }
+HLE_API("user32", ShowCursor, 1) { return static_cast<uint32_t>(platform::input::show_cursor(c, A(0) != 0)); }
 
 HLE_API("user32", LoadIconA, 2) { return 0x00CD0000 + (A(1) & 0xFFFF); }
 
 // ------------------------------------------------------------- metrics
 
-HLE_API("user32", GetSystemMetrics, 1) {
+uint32_t metric(uint32_t index) {
 	// The game reads the screen size before it creates its window.
-	if (!display::ready() && (A(0) == 0 || A(0) == 1)) display::init();
-	switch (A(0)) {
+	if (!display::ready() && (index == 0 || index == 1)) display::init();
+	switch (index) {
 	case 0: return display::current_mode().width;  // SM_CXSCREEN
 	case 1: return display::current_mode().height; // SM_CYSCREEN
 	case 3: return 17;                             // SM_CYHSCROLL
 	case 13: case 14: return 32;                   // SM_CXCURSOR / SM_CYCURSOR
 	case 23: return 0;                             // SM_SWAPBUTTON
 	}
-	rc::fatal("GetSystemMetrics(%u) not implemented", A(0));
+	rc::fatal("GetSystemMetrics(%u) not implemented", index);
 }
+
+HLE_API("user32", GetSystemMetrics, 1) { return platform::input::metric(c, A(0)); }
 
 // ---------------------------------------------------- display settings
 
@@ -1320,9 +1334,8 @@ HLE_API("user32", ChangeDisplaySettingsA, 2) {
 
 // ---------------------------------------------------------- message box
 
-HLE_API("user32", MessageBoxA, 4) {
-	const std::string text = A(1) ? cstr(A(1)) : "", caption = A(2) ? cstr(A(2)) : "";
-	const uint32_t style = A(3);
+uint32_t message_box(uint32_t, uint32_t text_address, uint32_t caption_address, uint32_t style) {
+	const std::string text = text_address ? cstr(text_address) : "", caption = caption_address ? cstr(caption_address) : "";
 	RC_WARN("MessageBox \"%s\": %s", caption.c_str(), text.c_str());
 	// Buttons of the MB_OK .. MB_CANCELTRYCONTINUE styles, with the IDs they return.
 	static const std::vector<SDL_MessageBoxButtonData> kButtons[] = {
@@ -1360,6 +1373,8 @@ HLE_API("user32", MessageBoxA, 4) {
 	}
 	return static_cast<uint32_t>(id < 0 ? esc_id : id);
 }
+
+HLE_API("user32", MessageBoxA, 4) { return platform::dialog::message(c, A(0), A(1), A(2), A(3)); }
 
 HLE_API("user32", MessageBeep, 1) { return 1; }
 
@@ -1490,3 +1505,34 @@ HLE_API("user32", PtInRect, 3) {
 }
 
 } // namespace hle::user
+
+namespace platform::timer {
+
+uint32_t start_message(rc::Cpu&, uint32_t window, uint32_t id, uint32_t interval, uint32_t callback) {
+	return hle::user::start_message_timer(window, id, interval, callback);
+}
+
+bool cancel_message(rc::Cpu&, uint32_t window, uint32_t id) {
+	return hle::user::cancel_message_timer(window, id);
+}
+
+bool post(rc::Cpu&, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam) {
+	return hle::user::post_to_window(window, message, wparam, lparam);
+}
+
+} // namespace platform::timer
+
+namespace platform::input {
+uint32_t asynchronous_key_state(rc::Cpu&, uint32_t key) { return hle::user::asynchronous_key_state(key); }
+uint32_t virtual_key(rc::Cpu&, uint32_t code, uint32_t type) { return hle::user::virtual_key(code, type); }
+uint32_t metric(rc::Cpu&, uint32_t index) { return hle::user::metric(index); }
+uint32_t foreground_window(rc::Cpu&) { return hle::user::foreground_window(); }
+bool confine_cursor(rc::Cpu&, uint32_t rectangle) { return hle::user::confine_cursor(rectangle); }
+int32_t show_cursor(rc::Cpu&, bool visible) { return hle::user::show_cursor(visible); }
+} // namespace platform::input
+
+namespace platform::dialog {
+uint32_t message(rc::Cpu&, uint32_t owner, uint32_t text, uint32_t caption, uint32_t style) {
+	return hle::user::message_box(owner, text, caption, style);
+}
+} // namespace platform::dialog

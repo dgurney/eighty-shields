@@ -256,7 +256,7 @@ RETURNS: dict[str, Returns] = {
     # The objects it makes or finds.
     "continent_construct": this(),
     "popup_construct": this(),
-    "popup_13a8_construct": this(),
+    "sprite_construct": this(),
     "surface_construct": this(),
     "font_get": pointer("a font of the table"),
     "font_table_get": pointer("a font of the table"),
