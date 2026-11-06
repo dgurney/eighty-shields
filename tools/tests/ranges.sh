@@ -39,11 +39,14 @@ python=${PYTHON:-$repo/tools/.venv/bin/python}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 rm -f "$out"/*.json
-(cd "$repo/tools" && "$python" -m recomp.tests.ranges probes --game "$CIV3_DIR") >"$out/probes.txt"
+# The tester's package may load ranges.py compiled, through an import hook
+# that `python -m` cannot run a module from, so this calls its main.
+ranges=(-c 'import sys; from recomp.tests.ranges import main; sys.exit(main(sys.argv[1:]))')
+(cd "$repo/tools" && "$python" "${ranges[@]}" probes --game "$CIV3_DIR") >"$out/probes.txt"
 CIV3_DIR=$CIV3_DIR RANGES_DIR=$out CIV3R_RANGES_PROBES=$out/probes.txt \
 	CIV3R_RANGES_EVERY=${CIV3R_RANGES_EVERY:-200000} CIV3R_RANGES_WALKS=${CIV3R_RANGES_WALKS:-200} \
 	"$repo/tools/tests/golden.sh" "${sessions[@]}" "$build" >"$out/golden.out"
 mv "$out/golden.out" "$out/golden.hashes"
-(cd "$repo/tools" && "$python" -m recomp.tests.ranges merge --game "$CIV3_DIR" "${merged[@]}" "$out"/*.json)
+(cd "$repo/tools" && "$python" "${ranges[@]}" merge --game "$CIV3_DIR" "${merged[@]}" "$out"/*.json)
 exit
 }
