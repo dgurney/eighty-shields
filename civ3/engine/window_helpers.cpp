@@ -84,3 +84,34 @@ CIV3_THISCALL(form_draw_frame, 0) {
 	civ3::call_method(c, civ3_window_draw_frame, c.ecx);
 	return c.eax;
 }
+
+// Which part of the window's frame the point (x, y) of its frame's
+// coordinates is on, for the pointer's resize and move: a corner (13 top
+// left, 14 top right, 16 bottom left, 17 bottom right) or an edge (10 left,
+// 11 right, 12 top, 15 bottom) within its resize width; else 2 for its
+// caption (all of a window of flag 1, the title's height of one of flag
+// 0x10, the caption height of one of flag 0x4000000), or 0.
+CIV3_THISCALL(window_hit_frame, 2) {
+	const civ3::Window window(c, c.ecx);
+	const int32_t x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
+	if (window.style() & civ3::Window::child) {
+		const int32_t edge = window.resize_hit_width();
+		const int32_t right = static_cast<int32_t>(static_cast<uint32_t>(window.right().get()) -
+		                                           static_cast<uint32_t>(window.left().get()) - static_cast<uint32_t>(edge));
+		const int32_t bottom = static_cast<int32_t>(static_cast<uint32_t>(window.bottom().get()) -
+		                                            static_cast<uint32_t>(window.top().get()) - static_cast<uint32_t>(edge));
+		if (x < edge && y < edge) return 13;
+		if (x < edge && y > bottom) return 16;
+		if (x > right && y < edge) return 14;
+		if (x > right && y > bottom) return 17;
+		if (x < edge) return 10;
+		if (y < edge) return 12;
+		if (x > right) return 11;
+		if (y > bottom) return 15;
+	}
+	const uint32_t flags = window.flags();
+	if (flags & 1) return 2;
+	if (flags & 0x10) return y < window.frame_width() ? 2 : 0;
+	if (flags & 0x4000000) return y < window.caption_hit_height() ? 2 : 0;
+	return 0;
+}

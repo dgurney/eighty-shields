@@ -14324,7 +14324,10 @@ level = "readable"
 
 [window_fit]
 address = 0x006055c0
-recompiled = true
+args = ["ecx=window-fit-target", "span:0,2048", "span:0,2048"]
+globals = { "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
+returns = "none"
+level = "readable"
 
 [window_invalidate]
 address = 0x00604a70
@@ -16518,7 +16521,9 @@ level = "readable"
 
 [window_resize_base]
 address = 0x00604e80
-recompiled = true
+args = ["ecx=window-resize-target", "span:0,2048", "span:0,2048", "only-of:0,1", "only-of:0"]
+globals = { "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
+level = "readable"
 
 [window_register_control]
 address = 0x00604590
@@ -16531,6 +16536,12 @@ address = 0x00606f90
 args = ["ecx=window-caption-owner"]
 globals = { "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
 returns = "none"
+level = "readable"
+
+[window_hit_frame]
+address = 0x00608770
+args = ["ecx=window-hit-owner", "window-hit-x", "window-hit-y"]
+globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
 [window_add_child]

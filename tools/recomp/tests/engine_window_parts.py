@@ -29,7 +29,9 @@ KINDS = {"window-cursor-world": 4, "window-cursor-image": 2, "window-frame-reade
          "text-field-form": 3, "text-field-surface": 1, "text-field-button": 1, "text-field-focus": 4,
          "surface-color": 4, "window-fill-target": 4, "window-fill-rect": 3, "window-create-flags": 4,
          "window-control-registration": 5, "window-registration-parent": 1, "window-caption-owner": 4, "window-resize-form": 4,
-         "window-route-x": 1, "window-route-y": 1, "window-route-dispatch": 1, "window-jgl": 1}
+         "window-route-x": 1, "window-route-y": 1, "window-route-dispatch": 1, "window-jgl": 1,
+         "window-hit-owner": 4, "window-hit-x": 6, "window-hit-y": 6,
+         "window-resize-target": 4, "window-fit-target": 4}
 ORDER = list(KINDS)
 def _guests():
     from . import drawing
@@ -343,6 +345,57 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         drawing.value(rng, lay, st, "drawing-jgl", None, places, guests, ctx)
         _window_jgl(lay, st, guests, places, ctx)
         return ctx["window-jgl"]
+    if base in ("window-resize-target", "window-fit-target"):
+        # A managed window (its clip follows): a form or a plain window,
+        # drawn by itself or by another window; the fit's has scroll bars
+        # (forms in it), a resize callback, and flag 0x40 that keeps them.
+        obj = engine_windows.value(rng, lay, st, "window-tree", edge, places, guests, ctx)
+        slots = {8: "thiscall0", 0x0c: "thiscall4", 0x54: "thiscall3", 0x58: "thiscall0", 0x5c: "thiscall2",
+                 0x134: "thiscall0", 0x120: "window_is_form" if rng.randrange(2) else "window_not_form"}
+        st.write(obj, struct.pack("<I", vtable_of(lay, st, slots, guests)))
+        if rng.randrange(3) == 0:
+            owner = lay.place(0x274, 0)
+            st.write(owner, bytes(0x274))
+            st.write(owner, struct.pack("<I", vtable_of(lay, st, {0x0c: "thiscall4"}, guests)))
+            st.write(obj + 0xb0, struct.pack("<I", owner))
+        if base == "window-fit-target":
+            flags = struct.unpack("<I", st.read_written(obj + 0x9c, 4))[0] | rng.choice((0, 0, 0x40))
+            st.write(obj + 0x9c, struct.pack("<I", flags))
+            st.write(obj + 0x230, struct.pack("<I", guests["cdecl2"] if rng.randrange(2) else 0))
+            for off in (0x26c, 0x270):
+                if rng.randrange(3):
+                    bar = lay.place(0x574, 0)
+                    data = bytearray(0x574)
+                    data[0:0x274] = st.read_written(obj, 0x274)
+                    struct.pack_into("<I", data, 0, vtable_of(lay, st, {0x0c: "thiscall4"}, guests))
+                    struct.pack_into("<I", data, 0x130, obj)
+                    struct.pack_into("<I", data, 0x9c, 0)
+                    struct.pack_into("<I", data, 0xa0, 4)
+                    struct.pack_into("<I", data, 0x22c, 0)
+                    struct.pack_into("<I", data, 0xb0, bar)
+                    data[0x274:0x274 + 0x2b8] = _surface(rng, lay, st, guests, places, ctx)
+                    st.write(bar, data)
+                    st.write(obj + off, struct.pack("<I", bar))
+        return obj
+    if base == "window-hit-owner":
+        # A window whose frame the pointer is over, with its resize width
+        # and caption height (its setters'), and the caption flags.
+        obj = engine_windows.value(rng, lay, st, "window-tree", edge, places, guests, ctx)
+        flags = struct.unpack("<I", st.read_written(obj + 0x9c, 4))[0]
+        flags |= rng.choice((0, 1, 0x10, 0x4000000))
+        st.write(obj + 0x9c, struct.pack("<I", flags))
+        st.write(obj + 0x1ec, struct.pack("<i", rng.choice((0, 20, 35))))
+        st.write(obj + 0x1f0, struct.pack("<i", rng.choice((0, 3, 8))))
+        left, top, right, bottom = struct.unpack("<4i", st.read_written(obj + 0x1bc, 16))
+        ctx["window-hit-size"] = ((right - left) & 0xffffffff, (bottom - top) & 0xffffffff)
+        return obj
+    if base in ("window-hit-x", "window-hit-y"):
+        # The pointer's point in the frame's coordinates: at its edges,
+        # inside, or outside where a captured pointer is.
+        size = ctx["window-hit-size"][base.endswith("-y")]
+        size = size if size < 0x80000000 else 0
+        choices = (0, 2, 7, size - 2, size // 2, -5)
+        return (choices[edge] if edge is not None else rng.choice(choices + (rng.randrange(-8, size + 8),))) & 0xffffffff
     if base == "window-route-dispatch":
         # The window the pointer's dispatch last reached, which the press
         # bridges' dispatch reads before it sets it.
