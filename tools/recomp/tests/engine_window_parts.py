@@ -63,11 +63,13 @@ def _surface(rng, lay, st, guests, places, ctx):
 
 
 # The drawing world's jgl object (drawing.world), which it puts at the jgl
-# global, with the window system's slots too: its window's SetWindowPos
+# global, with all its slots (IsRGB565, 0xb4, which the text asks for an RGB
+# colour, among them) and the window system's too: its window's SetWindowPos
 # (0x28), ScreenToClient (0x2c), the blit of a rectangle (0x30) and
 # GetWindowRect (0x38), the present's (0xa4) and the screen's size.
 JGL_SLOTS = {0x78: "drawing_new_palette", 0x80: "drawing_new_sprite", 0x90: "drawing_ok1",
-             0x94: "drawing_destroy_sprite", 0x9c: "drawing_ok3", 0xa0: "drawing_get_scale", 0xb8: "drawing_ok0",
+             0x94: "drawing_destroy_sprite", 0x9c: "drawing_ok3", 0xa0: "drawing_get_scale",
+             0xb4: "drawing_rgb565", 0xb8: "drawing_ok0",
              0xbc: "drawing_ok0", 0xc0: "drawing_ok2", 0xc4: "drawing_ok0",
              0x28: "thiscall4", 0x2c: "thiscall2", 0x30: "thiscall1", 0x38: "window_host_rect", 0xa4: "thiscall1",
              0xa8: "jgl_width", 0xac: "jgl_height"}
