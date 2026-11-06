@@ -72,7 +72,8 @@ struct FileBrowser : View<FileBrowser, FileBrowserLayout> {
 	CIV3_FIELDS(vtable, flags, folder, opened_in, path, name, file, extension_count, extensions, start_folder,
 	            state, window, list, hwnd)
 
-	static constexpr uint32_t field_at = 0x143c, extension_size = 5;
+	// Its parts: a sprite nothing draws [guess], OK and Cancel, the text field.
+	static constexpr uint32_t sprite_at = 0x8, ok_at = 0x694, cancel_at = 0xd68, field_at = 0x143c, extension_size = 5;
 
 	enum Flag : uint32_t {
 		own_icons = 0x1,               // its icons read from jackal.pcx as it is made
@@ -129,6 +130,20 @@ void file_browser_accept(rc::Cpu& c, FileBrowser self);
 // folder above.
 void file_browser_clicked(rc::Cpu& c, FileBrowser self, int32_t id);
 
+// The constructor (0x00628c20): its parts made, no file or extensions,
+// "." to start in, no window or LISTBOX.
+FileBrowser file_browser_construct(rc::Cpu& c, FileBrowser self);
+
+// Its close (0x00628cf0): its buttons, text field and list box reset, its
+// strings as the constructor leaves them, its icons released, and its
+// LISTBOX destroyed.
+void file_browser_close(rc::Cpu& c, FileBrowser self);
+
+// Its icons read from jackal.pcx (0x006290d0), or blank ones where it cannot
+// be read: 0, or the first failure's error. Its callers pass the browser in
+// ecx, which it does not read.
+int32_t file_browser_load_icons(rc::Cpu& c);
+
 // Its extensions' setter (0x00629620): `extension`, with its dot,
 // added: 0, or 1 where it has four, 0x10 where there is none and 3 where it
 // is longer than four bytes.
@@ -163,6 +178,9 @@ CIV3_NATIVE(thiscall, civ3::ui::file_browser_load, file_browser_load);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_list, file_browser_list);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_accept, file_browser_accept);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_clicked, file_browser_clicked);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_construct, file_browser_construct);
+CIV3_NATIVE(thiscall, civ3::ui::file_browser_close, file_browser_close);
+CIV3_NATIVE(cdecl, civ3::ui::file_browser_load_icons, file_browser_load_icons);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_add_extension, file_browser_add_extension);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_set_start_folder, file_browser_set_start_folder);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_set_file, file_browser_set_file);

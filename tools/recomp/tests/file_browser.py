@@ -182,8 +182,17 @@ def browser(rng: random.Random, lay, st, w: files.World | None, edge: int | None
         text(b, EXTENSIONS + 5 * k, rng.choice(EXTENSIONS_SEEN) if k < count or rng.random() < 0.5 else b"")
     text(b, START_FOLDER, rng.choice(START_FOLDERS))
     b[STATE:STATE + 4] = d(rng.choice((SAVING, LOADING)))
-    # The text field: its redraw, its buffer of a name and its length.
+    # Its invisible LISTBOX: open makes one (a handle) unless that fails.
+    b[0x34B8:0x34BC] = d(rng.choice((0, 0x00010010)))
+    # Its OK and Cancel buttons' vtables, whose reset its close calls.
+    for button in (0x694, 0xD68):
+        b[button:button + 4] = d(ui.vtable_of(lay, st, {0x170: "thiscall0"}, guests))
+    # The text field: its redraw, its buffer of a name and its length, and
+    # its caret's timer (+0x1974), stopped, where the test names its vtable.
     b[FIELD:FIELD + 4] = d(ui.vtable_of(lay, st, {0x124: "thiscall0"}, guests))
+    if "timer_vtable" in places:
+        timer = struct.pack("<12I", places["timer_vtable"], 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0)
+        b[FIELD + 0x1974:FIELD + 0x1974 + len(timer)] = timer
     # The buffer is a heap block (text_field_init's), after a header whose
     # last byte is no blank, which the trim of an empty name reads.
     buffer = lay.place(4 + PATH_SIZE, 0) + 4

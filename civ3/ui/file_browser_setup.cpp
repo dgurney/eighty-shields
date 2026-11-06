@@ -6,6 +6,7 @@
 // which copy forwards a dword at a time; the setters copy as they do.
 
 #include "civ3/engine/flc.h"
+#include "civ3/engine/pcx.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/file_browser.h"
@@ -21,6 +22,14 @@
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(sprite_release);
+CIV3_HAND_WRITTEN(sprite_create_screen);
+CIV3_HAND_WRITTEN(sprite_from_surface);
+CIV3_HAND_WRITTEN(surface_construct);
+CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(pcx_read);
+CIV3_RECOMPILED(text_field_construct);
+CIV3_RECOMPILED(text_field_destroy);
+CIV3_RECOMPILED(list_box_construct);
 CIV3_HAND_WRITTEN(file_browser_folder_icon_construct);
 CIV3_HAND_WRITTEN(file_browser_folder_icon_register);
 CIV3_HAND_WRITTEN(file_browser_file_icon_construct);
@@ -64,6 +73,73 @@ uint32_t destroy_icon(Cpu& c, const Icon& icon) {
 }
 
 } // namespace
+
+namespace {
+
+// What the constructor and the close leave of its strings: no file, no
+// extensions, and "." to start in.
+void clear_strings(Cpu& c, FileBrowser self) {
+	rc::wr8(c.mem, self.path().addr, 0);
+	rc::wr8(c.mem, self.name().addr, 0);
+	rc::wr8(c.mem, self.file().addr, 0);
+	self.extension_count() = 0;
+	rc::wr8(c.mem, self.start_folder().addr, 0);
+	append(c, self.start_folder().addr, globals::str_dot);
+}
+
+} // namespace
+
+FileBrowser file_browser_construct(Cpu& c, FileBrowser self) {
+	call_method(c, civ3_sprite_construct, self.addr + FileBrowser::sprite_at);
+	direct<button_construct>(c, Button(c, self.addr + FileBrowser::ok_at));
+	direct<button_construct>(c, Button(c, self.addr + FileBrowser::cancel_at));
+	call_method(c, civ3_text_field_construct, self.field().addr);
+	call_method(c, civ3_list_box_construct, self.list().addr, {1});
+	self.vtable() = globals::file_browser_vtable;
+	clear_strings(c, self);
+	self.window() = 0;
+	self.hwnd() = 0;
+	return self;
+}
+
+void file_browser_close(Cpu& c, FileBrowser self) {
+	call_virtual(c, self.addr + FileBrowser::ok_at, Window::reset);
+	call_virtual(c, self.addr + FileBrowser::cancel_at, Window::reset);
+	call_method(c, civ3_text_field_destroy, self.field().addr);
+	direct<list_box_clear>(c, self.list());
+	clear_strings(c, self);
+	for (const Icon* icon : {&folder_icon, &file_icon, &up_icon}) call_method(c, civ3_sprite_release, icon->sprite);
+	self.window() = 0;
+	if (const uint32_t hwnd = self.hwnd()) {
+		call_import(c, imports::DestroyWindow, {hwnd});
+		self.hwnd() = 0;
+	}
+}
+
+int32_t file_browser_load_icons(Cpu& c) {
+	// The scratch surface jackal.pcx is read into, where the original's
+	// frame has it; the calls go below it.
+	constexpr uint32_t depth = 0x2c8;
+	const uint32_t surface = c.esp - 0x2c4;
+	method_at(c, depth, civ3_surface_construct, surface);
+	const uint32_t error = method_at(c, depth, civ3_pcx_read, surface, {globals::str_jackal_pcx, 0, 10, 0xec, 0});
+	uint32_t result = 0;
+	if (error) {
+		// Blank icons where the file cannot be read.
+		for (const Icon* icon : {&folder_icon, &file_icon, &up_icon})
+			if ((result = method_at(c, depth, civ3_sprite_create_screen, icon->sprite, {16, 16}))) break;
+	} else {
+		// 16 by 16 pixels each, from the first row at x 1, 18 and 35.
+		uint32_t x = 1;
+		for (const Icon* icon : {&folder_icon, &file_icon, &up_icon}) {
+			if ((result = method_at(c, depth, civ3_sprite_from_surface, icon->sprite, {surface, x, 1, 16, 16, 1, 1})))
+				break;
+			x += 17;
+		}
+	}
+	method_at(c, depth, civ3_surface_destruct, surface);
+	return static_cast<int32_t>(result);
+}
 
 int32_t file_browser_add_extension(Cpu& c, FileBrowser self, gaddr<const char> extension) {
 	if (self.extension_count() == 4) return 1;
@@ -165,6 +241,9 @@ CIV3_CDECL(file_browser_up_icon_register) {
 }
 CIV3_CDECL(file_browser_up_icon_destroy) { return civ3::ui::destroy_icon(c, civ3::ui::up_icon); }
 
+CIV3_ADAPTER(file_browser_construct, civ3::ui::file_browser_construct);
+CIV3_ADAPTER(file_browser_close, civ3::ui::file_browser_close);
+CIV3_ADAPTER(file_browser_load_icons, civ3::ui::file_browser_load_icons);
 CIV3_ADAPTER(file_browser_add_extension, civ3::ui::file_browser_add_extension);
 CIV3_ADAPTER(file_browser_set_start_folder, civ3::ui::file_browser_set_start_folder);
 CIV3_ADAPTER(file_browser_set_file, civ3::ui::file_browser_set_file);

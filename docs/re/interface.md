@@ -280,7 +280,10 @@ window is open) draws the row's icon a quarter of the folder icon's width into t
 row and centred in its height by its own. Both stay recompiled: they share code,
 and the tester cannot copy the span between them. OK (0x0062ac80)
 accepts, and Cancel (0x0062abc0) sets the state to cancelled and ends the window's
-modal loop.
+modal loop. Its close (0x00628cf0) resets its buttons, text field and list box,
+clears its strings as the constructor does, releases the three icons and destroys
+its LISTBOX; its icons are read from jackal.pcx at x 1, 18 and 35 of its first row,
+16 by 16 pixels each (0x006290d0), or made blank where the file cannot be read.
 
 The original moves between folders by changing the process's current
 directory: it takes a copy of it as it opens (`opened_in`), lists the

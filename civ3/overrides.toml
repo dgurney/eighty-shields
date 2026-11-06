@@ -631,6 +631,8 @@ focus_lost = { address = 0x00cad408 }
 # its popups' texts in jackal.txt.
 file_browser_settings = { address = 0x00cc3e30, size = 0x44 }
 file_browser_running = { address = 0x00cc3efc }
+file_browser_vtable = { address = 0x00668d78 }
+str_jackal_pcx = { address = 0x00730400, size = 11 }
 file_browser_folder_icon = { address = 0x00cc3ea0, size = 0x2c }
 file_browser_file_icon = { address = 0x00cc3e74, size = 0x2c }
 file_browser_up_icon = { address = 0x00cc3ecc, size = 0x2c }
@@ -2329,7 +2331,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
             "QueryPerformanceCounter", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA"]
 user32 = ["MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
-          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect"]
+          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "DestroyWindow"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
 gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
 ole32 = ["CoCreateGuid"]
@@ -12582,6 +12584,18 @@ args = ["ecx=window-tree", "window-form-rect", "span:0,0xffff", "window-create-f
 globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
+[text_field_construct]
+address = 0x00623700
+recompiled = true
+
+[text_field_destroy]
+address = 0x006237f0
+recompiled = true
+
+[list_box_construct]
+address = 0x00615ce0
+recompiled = true
+
 [window_draw_frame]
 address = 0x00607270
 recompiled = true
@@ -14375,6 +14389,27 @@ returns = "none"
 level = "native"
 
 # Its setting up (civ3/ui/file_browser_setup.cpp).
+[file_browser_construct]
+address = 0x00628c20
+args = ["ecx=file-browser-new"]
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_vtable = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image" }
+heap = 0x3000
+level = "native"
+
+[file_browser_close]
+address = 0x00628cf0
+args = ["ecx=file-browser"]
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "drawing-jgl", list_box_look = "image", list_box_settings = "image", timer_vtable = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[file_browser_load_icons]
+address = 0x006290d0
+args = []
+globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "drawing-jgl", str_jackal_pcx = "image" }
+level = "native"
+
 [file_browser_add_extension]
 address = 0x00629620
 args = ["ecx=file-browser-new", "browser-extension"]

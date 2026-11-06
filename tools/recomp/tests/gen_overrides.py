@@ -1469,6 +1469,8 @@ IMPORT_STUBS = {
     # sides, and its clock, two results as the LARGE_INTEGER.
     "StretchBlt": Guest(11, RESULT + ("ret 44",)),
     "UnionRect": Guest(3, RESULT + ("ret 12",)),
+    # DestroyWindow(hwnd): done, logged with the window.
+    "DestroyWindow": Guest(1, ("mov eax, 1", "ret 4")),
     # InflateRect(rect, dx, dy) as Windows does it: each side moved out.
     "InflateRect": Guest(3, ("mov ecx, dword ptr [esp+4]", "mov eax, dword ptr [esp+8]", "sub dword ptr [ecx], eax",
                              "add dword ptr [ecx+8], eax", "mov eax, dword ptr [esp+12]", "sub dword ptr [ecx+4], eax",
