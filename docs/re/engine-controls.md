@@ -608,7 +608,7 @@ The engine's start-up (0x006203ec) loads the text sprites with
 below the entry esp) and cuts the three 32 by 32 pictures from it; its
 shutdown releases them (0x0061dcf0). The list box's form's thunks of its
 paint (0x58, and the list part's slot 8), mouse (0x6c, 0x78) and keys (0x90)
-call bodies that stay recompiled.
+call the bodies of "The list box's paint and input".
 
 ## The engine's check box sprites
 
@@ -805,3 +805,49 @@ The tests' lists (`engine_choice_draw.py`) have the surfaces of the
 drawing world. A list's own surface has the list's size but one row of
 pixels that every row shares (pitch 0), as the data region cannot hold a
 list's pixels: the dotted frame's lines land in it.
+
+## The list box's paint and input
+
+The list box's paint (0x006182b0), mouse (0x00618cb0 moves, 0x00616b30
+presses) and keys (0x00616fc0) see `this` as the form. Its rows are drawn
+by its own vtable's slot 0 (0x00617540) with the row, after the row's
+place among those shown is written to `list_box_settings`' word at
++0x10.
+
+The paint counts the rows that fit from the first shown (a box of one
+column; their lines, the items' tags, up to a column's rows), then draws
+the background: the box's hook (+0x54, cdecl with the form and three
+zeros) or the parent's slot 0x28 may draw it instead; else the frame's
+nine sprites (+0x48) over the jgl surface's area, or the parent's surface
+copied under a window with the flag 0x80000, or the part's colour
+(+0x70, form_clear). The frame (+0xb0, +0xb4) is drawn as many times
+as the part's +0xb8, a pixel further in each time. Then each column's
+rows from the first shown, until a column's lines are drawn; reaching the
+rows' end moves on to the next column, which draws the rows past the end.
+
+The mouse finds its row below the part's top margin (+0x3c): in a box of
+columns by the column and row sizes, else by the shown rows' lines. A
+move hovers the row (selecting it where the box's look, +8 bit 0, asks),
+draws the old and new hovered rows and plays the box's sound (+0x44); over
+the selected row it clears the hover. A press selects the row; in a box of
+marks (+0xc), pressing a row other than the selected one clears every mark
+unless Ctrl is held, then with Shift sets those from the selected row to
+it, else turns its own over. The parent's slot 0xd4 gets -1 where the
+part's look asks.
+
+The keys: Up and the keypad's 8 a row up, scrolling to it in a box of one
+column, and back by the rows shown in a box of columns (the original's
+jump into the Left key's code keeps the rows shown where that has a
+column's rows); Down and 2 a row down, scrolling by a row or the rows
+shown; Left and 4, Right and 6, a column's rows in a box of columns (0 in
+one of one column). The box then shows the selected row, sets its scroll
+bars, tells its callback (+0x58), the parent (0x104) and the parent's
+holder, and draws itself anew: all of it where it scrolled, else the old
+and new selected rows. Other keys (but the keypad's, 0x60 to 0x6f, except
+the separator) select the next row from the selected one whose text
+starts with MapVirtualKeyA's character for them, in either case; the
+character is written to the argument's slot.
+
+A press is the box's only over its window, so the row it finds is never
+negative. The tests' boxes (`engine_choice_draw.py`, `list_box_complete`)
+share the radio list's surfaces.

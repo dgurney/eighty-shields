@@ -41,9 +41,9 @@ CheckBox box_of(uint32_t form, rc::Cpu& c) { return CheckBox(c, form - CheckBox:
 // The row under (x, y) in the form, by column and row, as an index into
 // the rows (which may be past the last).
 int32_t row_at(ListBoxBase base, uint32_t x, uint32_t y) {
-	const int32_t gap = i32(base.unknown_48());
-	const int32_t column = i32(x) / (gap + base.unknown_68());
-	const int32_t row = i32(y) / (gap + base.unknown_6c());
+	const int32_t gap = i32(base.gap());
+	const int32_t column = i32(x) / (gap + base.column_width());
+	const int32_t row = i32(y) / (gap + base.row_height());
 	return i32(u32(column) * u32(base.column_rows()) + u32(row));
 }
 

@@ -24,7 +24,8 @@ FORM, BASE = 0x64, 0x5DC
 KINDS = {"list-box-form": 4, "list-box-surface": 4, "list-box-part": 4, "list-box-scroll-how": 4,
          "list-box-scroll-value": 4}
 ORDER = list(KINDS)
-_G = (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("cdecl1", None))
+from . import engine_choice_draw as _choice
+_G = (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("cdecl1", None)) + _choice.LIST_GUESTS
 GUESTS = {"list-box-form": _G, "list-box-surface": _G, "list-box-part": _G}
 FORM_SLOTS = {0x20: "thiscall0", 0x24: "thiscall1", 0x78: "thiscall2", 0x98: "thiscall2", 0xE8: "thiscall2"}
 PARENT_SLOTS = {0x20: "thiscall0", 0x24: "thiscall1", 0x74: "thiscall2", 0x100: "thiscall2", 0x104: "thiscall1",
@@ -62,6 +63,9 @@ def box(rng, lay, st, edge, places, guests, ctx) -> int:
     rows = struct.unpack("<i", bytes(obj[BASE + 0xD0:BASE + 0xD4]))[0]
     ctx["list-box-rows"] = rows
     ctx["list-box-columns"] = struct.unpack("<i", bytes(obj[BASE + 0x58:BASE + 0x5C]))[0]
+    # What its paint, mouse and keys read (engine_choice_draw.py).
+    from . import engine_choice_draw
+    engine_choice_draw.list_box_complete(rng, lay, st, a, places, guests, ctx)
     return a
 
 

@@ -21125,43 +21125,60 @@ recompiled = true
 [list_box_slot_58]
 address = 0x00619030
 args = ["ecx=list-box-form"]
+returns = "none"
 level = "readable"
 
 [list_box_part_paint]
 address = 0x00619140
 args = ["ecx=list-box-part"]
+returns = "none"
 level = "readable"
 
 [list_box_slot_6c]
 address = 0x00619050
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "list-box-x", "list-box-y"]
+returns = "none"
 level = "readable"
 
 [list_box_slot_78]
 address = 0x00619080
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "list-box-press-x", "list-box-press-y"]
+returns = "none"
 level = "readable"
 
 [list_box_slot_90]
 address = 0x006190a0
-args = ["ecx=list-box-form", "int32"]
+args = ["ecx=list-box-form", "list-box-key"]
 level = "readable"
 
+# The list box's paint, mouse and keys (civ3/ui/list_box_input.cpp,
+# docs/re/engine-controls.md, "The list box's paint and input").
 [list_box_paint]
 address = 0x006182b0
-recompiled = true
+args = ["ecx=list-box-drawn-form"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
 
 [list_box_mouse_move]
 address = 0x00618cb0
-recompiled = true
+args = ["ecx=list-box-drawn-form", "list-box-x", "list-box-y"]
+returns = "none"
+level = "readable"
 
 [list_box_mouse_down]
 address = 0x00616b30
-recompiled = true
+args = ["ecx=list-box-drawn-form", "list-box-press-x", "list-box-press-y"]
+returns = "none"
+# The marks' paths take several things at once: Ctrl, Shift and a row
+# before or after the selected one.
+states = 240
+level = "readable"
 
 [list_box_key_down]
 address = 0x00616fc0
-recompiled = true
+args = ["ecx=list-box-drawn-form", "list-box-key"]
+level = "readable"
 
 # The text sprites' load from jackal.pcx and release
 # (civ3/engine/text_sprites_load.cpp).
@@ -21179,10 +21196,6 @@ level = "readable"
 
 # The check box's form's methods and its vtables' thunks
 # (civ3/ui/check_box_form.cpp).
-[check_box_draw_row]
-address = 0x0061e6e0
-recompiled = true
-
 [check_box_press]
 address = 0x0061ed40
 args = ["ecx=check-box-shown", "check-box-x", "check-box-y"]

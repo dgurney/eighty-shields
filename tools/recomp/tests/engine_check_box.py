@@ -33,7 +33,7 @@ KINDS = {"popup-choices-memory": 2, "popup-choices-derived": 1, "popup-choices-f
          "check-box-memory": 2, "check-box-derived": 1, "check-box": 4, "check-box-form": 4, "check-box-id": 3, "check-box-row": 3, "check-box-mask": 4}
 ORDER = list(KINDS)
 from . import drawing as _drawing
-GUESTS = {k: (("thiscall0", None), ("cdecl1", None)) + _drawing.GUESTS["drawing-font"] for k in ("check-box", "check-box-form", "check-box-part",
+GUESTS = {k: (("thiscall0", None), ("cdecl1", None), ("menu_surface_rect", None), ("menu_surface_area", None)) + _drawing.GUESTS["drawing-font"] for k in ("check-box", "check-box-form", "check-box-part",
                                                                   "radio-list", "radio-list-form", "radio-list-part", "popup-choices-full")}
 # The radio list (0x0061c7e0): the form at 0x28, the list's part at 0x5a0.
 RADIO_SIZE, RADIO_FORM, RADIO_BASE = 0x69C, 0x28, 0x5A0

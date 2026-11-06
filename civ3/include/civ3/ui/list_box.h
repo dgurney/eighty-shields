@@ -33,7 +33,8 @@ struct ListBoxBaseLayout {
 	int32_t width;                     // 0x30
 	int32_t height;                    // 0x34
 	int32_t text_indent;               // 0x38, which a row's text leaves at its left (the radio list's and the check box's pictures)
-	int32_t unknown_3c, unknown_40;    // 0x3c
+	int32_t top_margin;                // 0x3c, above the rows, where the mouse finds none
+	int32_t unknown_40;                // 0x40
 	int32_t margin;                    // 0x44, at the left and the right of the columns
 	int32_t gap;                       // 0x48, between rows and between columns
 	// A row's height, or -1 for the pictures' (the radio list's and the
@@ -54,7 +55,7 @@ struct ListBoxBaseLayout {
 	// A column's width and a row's height, which the measures set.
 	int32_t column_width;              // 0x68
 	int32_t row_height;                // 0x6c
-	uint32_t unknown_70;               // 0x70
+	uint32_t background;               // 0x70, the colour the list box fills its window with (form_clear)
 	// The text's three fonts and styles, as the box's surface takes them
 	// (SurfaceLayout's).
 	uint32_t fonts[3];                 // 0x74
@@ -62,7 +63,8 @@ struct ListBoxBaseLayout {
 	int32_t shadow_colors[3];          // 0x8c
 	int32_t shadow_dx[3];              // 0x98
 	int32_t shadow_dy[3];              // 0xa4
-	uint32_t unknown_b0, unknown_b4;   // 0xb0
+	// The list box's frame: its colours, and its thickness in pixels.
+	uint32_t frame_colors[2];          // 0xb0
 	int32_t unknown_b8;                // 0xb8, 1 from the clear
 	int32_t focus_color;               // 0xbc, of the dotted frame around the chosen row, or -1 for none
 	// The rows: each a name list's item of its text, whose node's id is
@@ -76,7 +78,10 @@ static_assert(offsetof(ListBoxBaseLayout, x) == 0x28);
 static_assert(offsetof(ListBoxBaseLayout, height) == 0x34);
 static_assert(offsetof(ListBoxBaseLayout, text_indent) == 0x38);
 static_assert(offsetof(ListBoxBaseLayout, flags) == 0x24);
+static_assert(offsetof(ListBoxBaseLayout, top_margin) == 0x3c);
 static_assert(offsetof(ListBoxBaseLayout, margin) == 0x44);
+static_assert(offsetof(ListBoxBaseLayout, background) == 0x70);
+static_assert(offsetof(ListBoxBaseLayout, frame_colors) == 0xb0);
 static_assert(offsetof(ListBoxBaseLayout, gap) == 0x48);
 static_assert(offsetof(ListBoxBaseLayout, unknown_4c) == 0x4c);
 static_assert(offsetof(ListBoxBaseLayout, column_count) == 0x50);
@@ -102,10 +107,10 @@ static_assert(sizeof(ListBoxBaseLayout) == 0xfc);
 
 struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, arena, external_arena, allocation_bytes, flags, x, y, width, height, text_indent, unknown_3c,
+	CIV3_FIELDS(vtable, arena, external_arena, allocation_bytes, flags, x, y, width, height, text_indent, top_margin,
 	            unknown_40, margin, gap, unknown_4c, column_count, most_column_rows, columns, column_rows,
-	            window_width, window_height, column_width, row_height, unknown_70, fonts, text_colors, shadow_colors,
-	            shadow_dx, shadow_dy, unknown_b0, unknown_b4, unknown_b8, focus_color, rows, selected, unknown_f4,
+	            window_width, window_height, column_width, row_height, background, fonts, text_colors, shadow_colors,
+	            shadow_dx, shadow_dy, frame_colors, unknown_b8, focus_color, rows, selected, unknown_f4,
 	            unknown_f8)
 
 	enum Look : uint32_t {
@@ -127,8 +132,9 @@ struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 struct ListBoxLayout {
 	uint32_t vtable;                   // 0x00
 	uint32_t vbtable;                  // 0x04
-	uint8_t pad0[0x0c - 0x08];
-	int32_t unknown_0c;                // 0x0c, 0 from the clear
+	uint8_t look;                      // 0x08, bit 0: the row under the mouse is selected
+	uint8_t pad0[0x0c - 0x09];
+	int32_t unknown_0c;                // 0x0c, 0 from the clear; rows are marked (several chosen) where set
 	int32_t selecting;                 // 0x10, which makes a row's selection redo its work for the selected row
 	int32_t layout;                    // 0x14, changed by the draw where the rows no longer fit as they did [guess]
 	int32_t unknown_18;                // 0x18, -1 from the scenario screen
@@ -142,16 +148,17 @@ struct ListBoxLayout {
 	int32_t unknown_38;                // 0x38
 	int32_t unknown_3c;                // 0x3c
 	int32_t unknown_40;                // 0x40, 0 from the scenario screen
-	int32_t unknown_44;                // 0x44
+	int32_t unknown_44;                // 0x44, the sound of the mouse onto a row (a text)
 	uint32_t frame;                    // 0x48, nine sprites, the frame's pieces
 	uint32_t row_draw;                 // 0x4c, a function that draws a row
 	uint32_t unknown_50;               // 0x50, 0 from the clear
-	uint32_t unknown_54;               // 0x54, 0 from the clear
+	uint32_t unknown_54;               // 0x54, 0 from the clear; cdecl (form, 0, 0, 0), which draws the background instead where it answers nonzero
 	uint32_t on_select;                // 0x58, cdecl, called with the selected row's id, or null
 	uint32_t unknown_5c;               // 0x5c, 0 from the clear
 	uint8_t pad1[0x6d8 - 0x60];
 };
 static_assert(offsetof(ListBoxLayout, vbtable) == 0x04);
+static_assert(offsetof(ListBoxLayout, look) == 0x08);
 static_assert(offsetof(ListBoxLayout, unknown_0c) == 0x0c);
 static_assert(offsetof(ListBoxLayout, selecting) == 0x10);
 static_assert(offsetof(ListBoxLayout, layout) == 0x14);
@@ -171,7 +178,7 @@ static_assert(sizeof(ListBoxLayout) == 0x6d8);
 
 struct ListBox : View<ListBox, ListBoxLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, vbtable, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y,
+	CIV3_FIELDS(vtable, vbtable, look, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y,
 	            top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, unknown_50,
 	            unknown_54, on_select, unknown_5c)
 

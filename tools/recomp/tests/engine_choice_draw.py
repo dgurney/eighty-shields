@@ -35,7 +35,7 @@ ORDER = list(KINDS)
 from . import drawing as _drawing
 _G = _drawing.GUESTS["drawing-surface-live"] + (
     ("thiscall0", None), ("thiscall1", None), ("cdecl1", None), ("choice_parent_paint", None),
-    ("choice_parent_row", None))
+    ("choice_parent_row", None), ("menu_surface_rect", None), ("menu_surface_area", None))
 GUESTS = {k: _G for k in ("radio-list-drawn", "radio-list-drawn-form", "check-box-drawn")}
 NAMES = (b"Mute music", b"Show animations|F2", b"Always renegotiate deals", b"x", b"|right")
 
@@ -63,11 +63,20 @@ def surface_bytes(rng, lay, st, places, guests, ctx, size=None):
     surface = _drawing.value(rng, lay, st, "drawing-surface-live", 2, places, guests, ctx)
     data = bytearray(st.read_written(surface, 0x2b8))
     if size:
+        # Its jgl surface also gives its rectangle (slot 0xd0 into a
+        # rectangle, 0xd4 its address), as engine_menus.drawn's.
+        w = _drawing.world(rng, lay, st, guests, places, ctx)
         jgl = struct.unpack_from("<I", data, 4)[0]
         pixels = lay.place(0xA00, 0)
         st.write(pixels, bytes(0xA00))
-        st.write(jgl + 0xC, struct.pack("<3i", size[0], size[1], 0))
-        st.write(jgl + 0x20, d(pixels + 0x40))
+        inner = bytearray(st.read_written(jgl + 4, 0x20))
+        struct.pack_into("<3i", inner, 8, size[0], size[1], 0)
+        struct.pack_into("<I", inner, 0x1C, pixels + 0x40)
+        table = _drawing.table(lay, st, guests, w["surface_slots"] | {0xc4: "drawing_ok0", 0xd0: "menu_surface_rect",
+                                                                        0xd4: "menu_surface_area"})
+        own = lay.place(0x34, 0)
+        st.write(own, d(table) + bytes(inner) + struct.pack("<4i", 0, 0, size[0], size[1]))
+        struct.pack_into("<I", data, 4, own)
     return bytes(data)
 
 
@@ -185,6 +194,8 @@ def drawn(rng, lay, st, edge, places, guests, ctx, radio: bool) -> int:
 
 def value(rng, lay, st, base, edge, places, guests, ctx):
     from . import engine_check_box as cb
+    if base in LIST_KINDS:
+        return list_value(rng, lay, st, base, edge, places, guests, ctx)
     if base == "radio-list-drawn":
         return drawn(rng, lay, st, edge, places, guests, ctx, True)
     if base == "radio-list-drawn-form":
@@ -209,5 +220,100 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         return values[edge] if edge is not None else rng.randrange(size)
     if base == "choice-key":
         keys = (0x25, 0x26, 0x27, 0x28, 0x62, 0x64, 0x66, 0x68, 0x0D, 0x41)
+        return keys[edge] if edge is not None else rng.choice(keys + (rng.randrange(0x08, 0x80),))
+    raise AssertionError(base)
+
+
+# The list box's paint, mouse and keys (civ3/ui/list_box_input.cpp).
+LIST_KINDS = {"list-box-drawn-form": 6, "list-box-x": 6, "list-box-y": 6, "list-box-press-x": 3,
+              "list-box-press-y": 3, "list-box-key": 12}
+KINDS |= LIST_KINDS
+ORDER += list(LIST_KINDS)
+LIST_GUESTS = _drawing.GUESTS["drawing-surface-live"] + (
+    ("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("cdecl1", None), ("choice_parent_paint", None),
+    ("list_box_paint_hook", None), ("menu_surface_rect", None), ("menu_surface_area", None))
+GUESTS["list-box-drawn-form"] = LIST_GUESTS
+
+
+def list_callbacks():
+    from .gen_overrides import Guest, RESULT
+    from . import answers
+    return {"list_box_paint_hook": Guest(4, RESULT + ("and eax, 1", "ret"),
+                                         returns=answers.one_of(0, 1, why="whether the hook drew the background"))}
+
+
+def list_box_complete(rng, lay, st, a, places, guests, ctx):
+    """A list box (engine_list_box.box's) as it is shown: its look, its
+    marks (a box of several choices), its first row shown and the rows
+    that fit, its sound, frame sprites and background hook, its list
+    part's top margin, margins, sizes, colours and frame as its owner and
+    its draw set them, the row under the mouse, its form's flags and
+    surface, and its parent (none, or a window that can draw its
+    background, with its own surface and holder)."""
+    from . import engine_list_box as lb, engine_menus, scenario_list
+    form, part = a + lb.FORM, a + lb.BASE
+    n = ctx["list-box-rows"]
+    rows = list(range(n))
+    st.write(a + 8, bytes((rng.randrange(2),)))
+    st.write(a + 0xC, d(rng.choice((0, 1))))
+    st.write(a + 0x2C, d(rng.choice([0, 0] + rows)))
+    st.write(a + 0x30, d(rng.randrange(1, max(2, n + 1))))
+    st.write(a + 0x44, d(scenario_list.string(rng, lay, st, b"mouseover")))
+    frame = 0
+    if rng.random() < 0.3:
+        frame = lay.place(9 * 4, 0)
+        for k in range(9):
+            s = lay.place(0x2C, 0)
+            st.write(s, engine_menus.sprite(8, 8, 0))
+            st.write(frame + 4 * k, d(s))
+    st.write(a + 0x48, d(frame))
+    st.write(a + 0x54, d(guests["list_box_paint_hook"] if rng.random() < 0.3 else 0))
+    # The rows' marks (their items' word at +8), set in a box of several.
+    node = struct.unpack("<I", st.read_written(part + 0xC0 + scenario_list.L_FIRST, 4))[0] if n else 0
+    for _ in range(n):
+        item = struct.unpack("<I", st.read_written(node + 8, 4))[0]
+        st.write(item + 8, d(rng.randrange(2)))
+        node = struct.unpack("<I", st.read_written(node + 0xC, 4))[0]
+    st.write(part + 0x24, bytes((rng.randrange(8),)))
+    st.write(part + 0x3C, d(rng.choice((0, 0, 4))))
+    st.write(part + 0x44, d(rng.randrange(0, 6)) + d(rng.randrange(0, 6)))
+    cw, rh = rng.randrange(20, 120), rng.randrange(8, 24)
+    st.write(part + 0x68, d(cw) + d(rh) + d(rng.choice((0, 0x7BFF))))
+    st.write(part + 0xB0, d(0x80000000) + d(0x80007BFF) + d(rng.randrange(0, 3)))
+    st.write(part + 0xF4, d(rng.choice([-1, -1] + rows)))
+    # The selected row: none, or one, the last as often as all the others.
+    if n:
+        st.write(part + 0xF0, d(rng.choice([-1, n - 1, n - 1] + rows)))
+    width = 2 * cw
+    height = max(1, n) * (rh + 4)
+    ctx["list-box-size"] = (width, height)
+    flags = struct.unpack("<I", st.read_written(form + 0x9C, 4))[0]
+    st.write(form + 0x9C, d(flags | (0x80000 if rng.random() < 0.4 else 0)))
+    st.write(form + 0x274, surface_bytes(rng, lay, st, places, guests, ctx, (width, height)))
+    parent = struct.unpack("<I", st.read_written(form + 0x130, 4))[0]
+    if parent:
+        big = lay.place(0x274 + 0x2b8, 0)
+        slots = dict(lb.PARENT_SLOTS) | {0x28: "choice_parent_paint", 0xD4: "thiscall1"}
+        st.write(big, d(_drawing.table(lay, st, guests, slots)))
+        for at in (0x94, 0x98, 0x9C):
+            st.write(big + at, st.read_written(parent + at, 4))
+        st.write(big + 0x274, surface_bytes(rng, lay, st, places, guests, ctx))
+        st.write(form + 0x130, d(big))
+
+
+def list_value(rng, lay, st, base, edge, places, guests, ctx):
+    from . import engine_list_box as lb
+    if base == "list-box-drawn-form":
+        return lb.box(rng, lay, st, edge if edge is None else min(edge, 3), places, guests, ctx) + lb.FORM
+    if base in ("list-box-x", "list-box-y"):
+        size = max(ctx["list-box-size"][base == "list-box-y"], 1)
+        values = (-5, 0, size // 2, size - 1, size, size + 30)
+        v = values[edge % len(values)] if edge is not None else rng.choice(values + (rng.randrange(size),) * 3)
+        return v & M32
+    if base in ("list-box-press-x", "list-box-press-y"):
+        size = max(ctx["list-box-size"][base == "list-box-press-y"], 1)
+        return (0, size // 2, size - 1)[edge] if edge is not None else rng.randrange(size)
+    if base == "list-box-key":
+        keys = (0x25, 0x26, 0x27, 0x28, 0x62, 0x64, 0x66, 0x68, 0x41, 0x6C, 0x61, 0x40041)
         return keys[edge] if edge is not None else rng.choice(keys + (rng.randrange(0x08, 0x80),))
     raise AssertionError(base)

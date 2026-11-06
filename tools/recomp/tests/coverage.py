@@ -180,6 +180,11 @@ EXCEPTIONS: dict[str, Unreachable] = {
         "the popup's choices' shared rows only where their kind is the radio list's, whose prepares empty the rows; so "
         "the rows above taller than one line and the one-line text never run. The rest are " + _INLINED_LIST
         + " (docs/re/engine-controls.md, The radio list's and the check box's drawing)"),
+    'list_box_mouse_down': Unreachable((0x00616c40, 0x00616c47, 0x00616d18, 0x00616de4, 0x00616ef4, 0x00616eff,
+                                        0x00616f41, 0x00616f60, 0x00616f73),
+        "a press reaches the box only over its window, so its row, the first shown's index and that of the row "
+        "under it, is never negative and the seek to it never goes back from the end. The rest are " + _INLINED_LIST
+        + " (docs/re/engine-controls.md, The list box's paint and input)"),
     'context_menu_measure': Unreachable((0x0061b1db, 0x0061b1e7, 0x0061b1f8),
         'its only caller, context_menu_add_item (0x0061a09e), passes the text it rejected at 0x00619e9e when null, and no data holds its address: the measure of every slot for no text is never asked for (docs/re/engine-controls.md, The context menu)'),
     'check_box_paint': Unreachable((0x0061f02c, 0x0061f04d),

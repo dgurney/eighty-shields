@@ -4336,12 +4336,7 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x0061F5B0, "text_field_reset", 0, True),
             (0x0060C660, "list_part_set_allocation", 1, True),
             (0x0060C7A0, "list_part_set_arena", 1, True),
-            # The list box's recompiled paint, mouse and key methods, which
-            # its vtables' thunks call (civ3/ui/list_box_form.cpp).
-            (0x006182B0, "list_box_paint", 0, True),
-            (0x00618CB0, "list_box_mouse_move", 2, True),
-            (0x00616B30, "list_box_mouse_down", 2, True),
-            (0x00616FC0, "list_box_key_down", 1, True)]
+]
 for _addr, _name, _n, _this in UI_STUBS:
     STUBS[_addr] = _name
     _pops = 4 * _n if _this else 0
@@ -4738,6 +4733,13 @@ GAME_STUBS["picker_selected_text"] = Guest(0, (f"mov eax, dword ptr [{ui.engine_
     this=True, game=True, returns=answers.pointer("a picker's selected row's name, or null", null=True))
 CALLBACKS |= ui.engine_menus.callbacks()
 CALLBACKS |= ui.engine_choice_draw.callbacks()
+CALLBACKS |= ui.engine_choice_draw.list_callbacks()
+# The list box's press asks of Ctrl and then Shift (civ3/ui/list_box_input.cpp):
+# their states from other bits of the queue's results, so that both are
+# pressed in some states.
+TEST_IMPORT_STUBS |= {name: {"GetAsyncKeyState": Guest(1, RESULT + (
+    "cmp dword ptr [esp+4], 0x10", "jne 1f", "shl eax, 7", "1:", "and eax, 0x8001", "movsx eax, ax", "ret 4"))}
+                      for name in ("list_box_mouse_down", "list_box_slot_78")}
 # The context menu's press and release ask PtInRect of their rectangle.
 TEST_IMPORT_STUBS |= {name: TEST_IMPORT_STUBS["city_form_mouse_move"]
                       for name in ("context_menu_mouse_down", "context_menu_mouse_up")}
