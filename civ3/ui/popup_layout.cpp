@@ -29,7 +29,7 @@ CIV3_RECOMPILED(surface_end_text_measure);
 CIV3_RECOMPILED(surface_draw_paragraphs);
 CIV3_RECOMPILED(popup_choices_measure);
 CIV3_RECOMPILED(picker_selected_text);
-CIV3_RECOMPILED(text_field_select);
+CIV3_RECOMPILED(text_field_group_set_limits);
 CIV3_RECOMPILED(window_move);
 CIV3_RECOMPILED(form_clear);
 CIV3_HAND_WRITTEN(sprite_draw);
@@ -250,7 +250,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 		rc::wr32(c.mem, self.addr + box_notice_at, entries::popup_answer_running);
 		break;
 	case Kind::text_field:
-		if (preset != -1) call_method(c, civ3_text_field_select, self.addr + text_field_at, {u32(preset)});
+		if (preset != -1) call_method(c, civ3_text_field_group_set_limits, self.addr + text_field_at, {u32(preset)});
 		break;
 	case Kind::picture_grid:
 		rc::wr32(c.mem, self.addr + grid_words_at, u32(self.unknown_2038()[0]));

@@ -10,7 +10,7 @@
 CIV3_HAND_WRITTEN(popup_base_destruct);
 CIV3_HAND_WRITTEN(popup_clear_choices);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_RECOMPILED(popup_field_set_text);
+CIV3_RECOMPILED(text_field_group_set_label);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(text_close);
@@ -108,7 +108,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, uint32_t path, uint32_t key, 
 	}
 	self.unknown_5c4() = choice;
 	if (!key) return 3;
-	if (text) method(civ3_popup_field_set_text, self.addr + text_field_at, {text, 0});
+	if (text) method(civ3_text_field_group_set_label, self.addr + text_field_at, {text, 0});
 	if (call_c(civ3_text_open, {path ? path : globals::script_path, key})) return 1;
 
 	for (;;) {

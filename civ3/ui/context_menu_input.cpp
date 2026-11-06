@@ -23,8 +23,8 @@ CIV3_HAND_WRITTEN(sounds_on);
 CIV3_HAND_WRITTEN(play_named_sound);
 CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(window_to_screen);
-CIV3_RECOMPILED(window_set_state);
-CIV3_RECOMPILED(window_draw_cursor);
+CIV3_RECOMPILED(form_clear);
+CIV3_RECOMPILED(form_fill_area);
 CIV3_RECOMPILED(form_blit_rect);
 CIV3_RECOMPILED(menu_bar_hover);
 CIV3_HAND_WRITTEN(menu_bar_highlight);
@@ -169,7 +169,7 @@ CIV3_THISCALL(menu_bar_highlight, 2) {
 	if (const uint32_t hook = self.item_hook())
 		civ3::call_indirect_at(c, rect_depth, hook, {self.addr, chosen ? 1u : 0u, rect.addr});
 	else
-		civ3::method_at(c, rect_depth, civ3_window_draw_cursor, self.addr,
+		civ3::method_at(c, rect_depth, civ3_form_fill_area, self.addr,
 		                {rect.addr, rc::rd32(c.mem, chosen ? civ3::globals::menu_colors : civ3::globals::menu_look)});
 	const uint32_t surface = surface_of(self);
 	if (flags & MenuItem::checked) {
@@ -247,7 +247,7 @@ CIV3_THISCALL(context_menu_draw, 0) {
 	if (const uint32_t hook = self.draw_hook()) {
 		civ3::call_indirect_at(c, rect_depth, hook, {self.addr});
 	} else {
-		civ3::method_at(c, rect_depth, civ3_window_set_state, self.addr, {u32(menu_look(c, look::background))});
+		civ3::method_at(c, rect_depth, civ3_form_clear, self.addr, {u32(menu_look(c, look::background))});
 		for (int32_t k = 0; k < rd(c, civ3::globals::menu_border); ++k) {
 			civ3::method_at(c, rect_depth, civ3_surface_draw_frame_rect, surface,
 			                {rect.addr, u32(menu_look(c, look::light)), u32(menu_look(c, look::dark))});
