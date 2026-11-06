@@ -53,13 +53,15 @@ AFTERS = (b"Ctrl+S", b"Alt+Q", b"F1", b"")
 # 0x004e8850) push their items' marks, 0 or 1 (the draw's other colours).
 COLORS = (0, 1)
 
-KINDS = {"menu-object": len(EDGES), "menu-surface": len(EDGES), "menu-memory": 1, "menu-slot": 3,
+KINDS = {"menu-object": len(EDGES), "menu-drawn": len(EDGES), "menu-draw-index": 3, "menu-chosen": 3,
+         "menu-x": 4, "menu-y": 6, "menu-char": 6, "menu-key": 9, "menu-hooks": 3, "menu-surface": len(EDGES), "menu-memory": 1, "menu-slot": 3,
          "menu-measure-text": 5, "menu-item-text": 5, "menu-font": 2, "menu-default-font": 1, "menu-id": 4, "menu-index": 4, "menu-icon": 3,
          "menu-color": len(COLORS), "menu-owner": 2, "menu-delete-flags": 2, "menu-window": 1,
          "check-box-images": 3}
 ORDER = list(KINDS)
 GUESTS = {"menu-object": (("thiscall0", None),), "menu-surface": (("thiscall0", None),),
           "menu-window": (("thiscall0", None),)}
+from . import drawing as _drawing
 from . import engine_fonts as _fonts
 GUESTS["menu-font"] = GUESTS["menu-default-font"] = _fonts.GUESTS["engine-font"]
 # add_item's texts as measure gets them, their '|' put back: plain, with
@@ -83,8 +85,14 @@ def icon(rng, lay, st) -> int:
     map's menus being small."""
     w, h = rng.randrange(8, 49), rng.randrange(8, 49)
     a = lay.place(0x2C, 0)
-    st.write(a + 0x10, d(w) + d(h) + d(w) + d(h))
+    st.write(a, sprite(w, h, rng.choice((0, 0, 2))))
     return a
+
+
+def sprite(w: int, h: int, origin: int) -> bytes:
+    """A sprite never loaded into jgl (sprite_draw draws nothing of it), no
+    deferred file, of its size before and after cutting and its origin."""
+    return d(0) * 4 + d(w) + d(h) + d(w) + d(h) + d(origin) + d(origin) + d(0)
 
 
 def menu(rng, lay, st, edge, guests, ctx) -> int:
@@ -156,6 +164,9 @@ def menu(rng, lay, st, edge, guests, ctx) -> int:
 
 
 def value(rng, lay, st, base, edge, places, guests, ctx):
+    if base in ("menu-drawn", "menu-draw-index", "menu-chosen", "menu-x", "menu-y", "menu-char", "menu-key",
+                "menu-hooks"):
+        return drawn_value(rng, lay, st, base, edge, places, guests, ctx)
     if base == "menu-object":
         return menu(rng, lay, st, edge, guests, ctx)
     if base == "menu-surface":
@@ -231,7 +242,114 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         data = Sparse(12)
         for k in range(3):
             a = lay.place(0x2C, 0)
-            st.write(a + 0x10, d(size) * 4)
+            st.write(a, sprite(size, size, 0))
             data[4 * k:4 * k + 4] = d(a)
+        return data
+    raise AssertionError(base)
+
+
+# The drawn menu's window: the vtable's slots that its methods call (its
+# close, its leaving the modal loop, its refresh and its own press and
+# release, which the right button's forward to), its parent's key (0x8c)
+# and the menu bar's press (0x78).
+MENU_SLOTS = {0x8: "thiscall0", 0x10: "thiscall0", 0x78: "thiscall2", 0x7c: "thiscall2", 0x114: "thiscall0",
+              0x124: "thiscall0"}
+# Its rectangle on its surface, as window_create sized it from the items.
+WIDTH = 120
+GUESTS["menu-drawn"] = _drawing.GUESTS["drawing-surface-live"] + (
+    ("thiscall0", None), ("thiscall2", None), ("menu_surface_rect", None), ("menu_surface_area", None))
+GUESTS["menu-hooks"] = (("menu_item_hook", None), ("menu_draw_hook", None))
+
+
+def callbacks():
+    from .gen_overrides import Guest, RESULT
+    from . import answers
+    # The jgl surface's rectangle (its slot 0xd0), which the menu's surface
+    # holds at +0x24, copied to the address given, and that rectangle's
+    # address (slot 0xd4).
+    return {"menu_surface_rect": Guest(1, ("push esi", "push edi", "lea esi, [ecx+0x24]",
+                                           "mov edi, dword ptr [esp+12]", "mov ecx, 4", "cld", "rep movsd",
+                                           "pop edi", "pop esi", "ret 4"), this=True),
+            "menu_surface_area": Guest(0, ("lea eax, [ecx+0x24]", "ret"), this=True,
+                                       returns=answers.pointer(why="the surface's rectangle")),
+            "menu_item_hook": Guest(3, RESULT + ("ret",)),
+            "menu_draw_hook": Guest(1, RESULT + ("ret",))}
+
+
+def drawn(rng, lay, st, edge, places, guests, ctx) -> int:
+    """A menu as it is shown: menu-object's, with its window's vtable, its
+    parent and its owner (none, or windows of their own), its place, and
+    its surface a drawing surface of the drawing world's whose jgl surface
+    has the menu's rectangle."""
+    a = menu(rng, lay, st, edge, guests, ctx)
+    vt = _drawing.table(lay, st, guests, MENU_SLOTS)
+    st.write(a, d(vt))
+    w = _drawing.world(rng, lay, st, guests, places, ctx)
+    surface = _drawing.value(rng, lay, st, "drawing-surface-live", 2, places, guests, ctx)
+    data = bytearray(st.read_written(surface, 0x2b8))
+    jgl = struct.unpack_from("<I", data, 4)[0]
+    inner = bytearray(st.read_written(jgl + 4, 0x20))
+    height = max(ctx["menu-used"], 1) * 20 + 4
+    ctx["menu-size"] = (WIDTH, height)
+    table = _drawing.table(lay, st, guests, w["surface_slots"] | {0xd0: "menu_surface_rect",
+                                                                    0xd4: "menu_surface_area"})
+    own = lay.place(0x34, 0)
+    st.write(own, d(table) + bytes(inner) + struct.pack("<4i", 0, 0, WIDTH, height))
+    struct.pack_into("<I", data, 4, own)
+    st.write(a + 0x274, bytes(data))
+    if rng.random() < 0.5:
+        parent = lay.place(0x274, 0)
+        st.write(parent, d(_drawing.table(lay, st, guests, {0x8c: "thiscall2"})))
+        st.write(a + 0x130, d(parent))
+    else:
+        st.write(a + 0x130, d(0))
+    # Its flags (none of window_create's), its area and its place.
+    left, top = rng.randrange(0, 900), rng.randrange(0, 600)
+    st.write(a + 0x9c, d(0))
+    st.write(a + 0x1ac, struct.pack("<2i", left, top))
+    st.write(a + 0x1bc, struct.pack("<2i", 0, 0))
+    owner = struct.unpack("<I", st.read_written(a + 0x2198, 4))[0]
+    if owner:
+        st.write(owner, d(_drawing.table(lay, st, guests, {0x78: "thiscall2"})))
+        st.write(owner + 0x1ac, struct.pack("<2i", rng.randrange(0, left + 1), rng.randrange(0, top + 1)))
+    # The items' keys: the letter after the '&' in their texts' copies.
+    for k in range(ctx["menu-used"]):
+        at = a + ITEMS + ITEM * k
+        text, _, _, flags, key = struct.unpack("<5I", st.read_written(at, 20))
+        if key and text:
+            st.write(at + 0x10, d(text))
+    return a
+
+
+def drawn_value(rng, lay, st, base, edge, places, guests, ctx):
+    used = ctx.get("menu-used", 0)
+    if base == "menu-drawn":
+        return drawn(rng, lay, st, edge, places, guests, ctx)
+    if base == "menu-draw-index":
+        e = edge if edge is not None else rng.randrange(3)
+        if e == 0 or not used:
+            return M32
+        return rng.randrange(used) if e == 1 else used - 1
+    if base == "menu-chosen":
+        e = edge if edge is not None else rng.randrange(3)
+        return M32 if e == 0 or not used else rng.randrange(used)
+    if base in ("menu-x", "menu-y"):
+        # The mouse's place in the menu's window, over it or off it, as the
+        # window's pointer dispatch gives it (unclipped while it holds the
+        # input).
+        size = ctx["menu-size"][base == "menu-y"]
+        values = (-5, 0, size // 2, size - 1, size, size + 30)
+        v = values[edge % len(values)] if edge is not None else rng.choice(values + (rng.randrange(size),) * 3)
+        return v & M32
+    if base == "menu-char":
+        chars = (ord("a"), ord("S"), ord("x"), ord("1"), 0, ord("E"))
+        return chars[edge] if edge is not None else rng.choice(chars + (rng.randrange(0x20, 0x7f),))
+    if base == "menu-key":
+        keys = (0x0D, 0x1B, 0x26, 0x28, 0x62, 0x68, 0x41, 0x40026, 0x70)
+        return keys[edge] if edge is not None else rng.choice(keys + (rng.randrange(0x08, 0x80),))
+    if base == "menu-hooks":
+        e = edge if edge is not None else rng.choice((0, 0, 0, 1, 2))
+        data = Sparse(8)
+        data[0:8] = d(guests["menu_item_hook"] if e == 1 else 0) + d(guests["menu_draw_hook"] if e == 2 else 0)
         return data
     raise AssertionError(base)

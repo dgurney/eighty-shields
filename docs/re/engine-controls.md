@@ -441,3 +441,28 @@ name.
 
 Slot 8 of the menu's vtable (0x0061a880) takes the window off the modal
 windows' stack (its slot 0x114) and closes it.
+
+The menu's window methods: its draw (slot 0x58, 0x0061add0) and an item's
+(0x0061b320, old name `menu_bar_highlight`, with whether to blit its row to
+the screen), the mouse's moves (0x6c, 0x0061b280), presses (0x78,
+0x0061a8a0) and releases (0x7c, 0x0061a940; the right button's 0x84 and
+0x88 call the left's), and its keys (0x8c, 0x0061ab50). A press off the
+menu closes it and passes the press to the menu bar it drops from, at its
+place there; a release over a separator or below the items chooses none
+and draws the menu anew, and over an item of id -2 asks the hook at 0x2180
+(with -2 and the menu), which keeps it open where it answers nonzero.
+The keys are a switch over the key without its bit 0x40000, which the
+original also writes back to its argument's slot and passes on so to the
+parent: Return (end with the choice), Escape (end with none), Up and the
+keypad's 8 (the shown, non-separator item above, from the last where none
+or the first is chosen), Down and the keypad's 2 (the one below, from the
+first after the last); the arrows set `menu_keyboard`. Other keys choose
+the first shown, enabled item whose key letter is the character's
+tolower or toupper (the C runtime's, in the C locale the game never
+changes), or go to the parent's slot 0x8c.
+
+Each of these gets its rectangle from its jgl surface's slot 0xd0, into a
+local at the original's place (0x10 below the entry esp), which it passes
+on. Where the surface has no jgl surface the local is left as the stack
+holds it; the menu gets input and draws only while its window is made, so
+its surface has one.

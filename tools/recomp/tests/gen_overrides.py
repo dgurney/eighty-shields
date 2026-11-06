@@ -3947,7 +3947,12 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x0047F3E0, "mp_lobby_run", 0, True),
             (0x00494630, "mp_setup_screen", 2, False),
             (0x00497DC0, "gamespy_connect", 1, True),
-            (0x00626EC0, "gamespy_qr_shutdown", 1, False)]
+            (0x00626EC0, "gamespy_qr_shutdown", 1, False),
+            # The context menu's (civ3/ui/context_menu_input.cpp): the blit
+            # of a rectangle of a window to the screen, and the menu bar's
+            # hover, with the mouse's place on the screen.
+            (0x006026E0, "window_blit_rect", 1, True),
+            (0x0062C810, "menu_bar_hover", 2, True)]
 for _addr, _name, _n, _this in UI_STUBS:
     STUBS[_addr] = _name
     _pops = 4 * _n if _this else 0
@@ -4341,6 +4346,10 @@ GAME_STUBS["surface_draw_paragraphs"] = Guest(5, RESULT + ("and eax, 0x3ff", "re
 STUBS[0x00621b40] = "picker_selected_text"
 GAME_STUBS["picker_selected_text"] = Guest(0, (f"mov eax, dword ptr [{ui.engine_text.PICKER_ANSWER:#x}]", "ret"),
     this=True, game=True, returns=answers.pointer("a picker's selected row's name, or null", null=True))
+CALLBACKS |= ui.engine_menus.callbacks()
+# The context menu's press and release ask PtInRect of their rectangle.
+TEST_IMPORT_STUBS |= {name: TEST_IMPORT_STUBS["city_form_mouse_move"]
+                      for name in ("context_menu_mouse_down", "context_menu_mouse_up")}
 IMPORT_STUBS |= ui.engine_lines.imports()
 IMPORT_STUBS |= ui.engine_movies.imports()
 GAME_STUBS.update(ui.engine_movies.stubs())

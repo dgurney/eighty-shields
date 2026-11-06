@@ -2387,6 +2387,9 @@ context_menu_vtable = { address = 0x671ac0, size = 0xf0 }
 context_menu_surface_vtable = { address = 0x671aac, size = 0x10 }
 menu_hooks = { address = 0xcadfc4, size = 8 }
 str_menu_gap = { address = 0x73034c, size = 3 }
+menu_look = { address = 0x730320, size = 0x20 }
+menu_colors = { address = 0xcadfcc, size = 8 }
+menu_keyboard = { address = 0xcadfd8 }
 
 
 scroll_bar_vtable = { address = 0x006660a8 }
@@ -5010,7 +5013,10 @@ level = "native"
 
 [menu_bar_highlight]
 address = 0x0061b320
-recompiled = true
+args = ["ecx=menu-drawn", "menu-draw-index", "only-of:0,1"]
+globals = { font_14 = "menu-default-font", check_box_images = "check-box-images", menu_hooks = "menu-hooks" }
+returns = "none"
+level = "readable"
 
 [main_screen_cancel]
 address = 0x004dfe30
@@ -20526,3 +20532,65 @@ level = "native"
 address = 0x0061b780
 args = ["ecx=menu-surface", "menu-delete-flags"]
 level = "readable"
+
+[context_menu_draw]
+address = 0x0061add0
+args = ["ecx=menu-drawn"]
+globals = { font_14 = "menu-font", default_font = "menu-default-font", check_box_images = "check-box-images", menu_hooks = "menu-hooks", menu_border = "only-of:1,2" }
+returns = "none"
+level = "readable"
+
+[context_menu_change_chosen]
+address = 0x0061b230
+args = ["ecx=menu-drawn", "menu-chosen", "menu-chosen"]
+globals = { font_14 = "menu-default-font", check_box_images = "check-box-images" }
+returns = "none"
+level = "readable"
+
+[context_menu_hover]
+address = 0x0061aa90
+args = ["ecx=menu-drawn", "menu-x", "menu-y"]
+globals = { font_14 = "menu-default-font", check_box_images = "check-box-images", menu_border = "only-of:1,2" }
+returns = "none"
+level = "readable"
+
+[context_menu_mouse_move]
+address = 0x0061b280
+args = ["ecx=menu-drawn", "menu-x", "menu-y"]
+globals = { font_14 = "menu-default-font", check_box_images = "check-box-images", menu_border = "only-of:1,2" }
+level = "readable"
+
+[context_menu_mouse_down]
+address = 0x0061a8a0
+args = ["ecx=menu-drawn", "menu-x", "menu-y"]
+level = "readable"
+
+[context_menu_mouse_up]
+address = 0x0061a940
+args = ["ecx=menu-drawn", "menu-x", "menu-y"]
+globals = { menu_border = "only-of:1,2" }
+level = "readable"
+
+[context_menu_right_down]
+address = 0x0061a930
+args = ["ecx=menu-drawn", "menu-x", "menu-y"]
+level = "readable"
+
+[context_menu_right_up]
+address = 0x0061aa80
+args = ["ecx=menu-drawn", "menu-x", "menu-y"]
+level = "readable"
+
+[context_menu_key_down]
+address = 0x0061ab50
+args = ["ecx=menu-drawn", "menu-char", "menu-key"]
+globals = { font_14 = "menu-default-font", check_box_images = "check-box-images" }
+level = "readable"
+
+[window_blit_rect]
+address = 0x006026e0
+recompiled = true
+
+[menu_bar_hover]
+address = 0x0062c810
+recompiled = true
