@@ -113,9 +113,16 @@ def _scroll_bar(rng, lay, st, edge, places, guests, ctx) -> int:
     t = bs - 2 if border != -1 else bs
     along = rng.randrange(0, max(1, length - t))
     thumb = (along, 0, along + t, t) if across else (0, along, t, along + t)
+    track_delay, rate = rng.choice((50, 100)), rng.choice((8, 20))
+    # The repeat's start (timeGetTime's when it began) or none, and the
+    # times the next reads give: around the delays the repeats compare with.
+    since = rng.choice((0, rng.getrandbits(31)))
+    if since:
+        steps = (0, 1, track_delay - 1, track_delay, 2 * track_delay - 1, 2 * track_delay, 2 * rate, 1000 // rate, 5000)
+        ctx["first-results"] = [(since + rng.choice(steps)) & 0xffffffff for _ in range(3)]
     struct.pack_into("<IiiiiiiIIiiiii", data, 0x574, 2 if bare else 0, rng.choice((0, 3, 7)), border, low, high,
-                     int(reversed_), position, rng.choice((50, 100)), rng.choice((8, 20)),
-                     rng.choice((0, 0, rng.getrandbits(31))), rng.choice((-1, -1, rng.randrange(0, length), -5, length + 5)),
+                     int(reversed_), position, track_delay, rate,
+                     since, rng.choice((-1, -1, rng.randrange(0, length), -5, length + 5)),
                      rng.choice((1, 4, 10)), rng.choice((-1, 0, 1)), rng.choice((250, 500)))
     struct.pack_into("<4i", data, 0x5ac, *thumb)
     struct.pack_into("<ii4I", data, 0x5bc, rng.choice((250, 500)), bs, rng.getrandbits(8), rng.choice((0, 1, 2)),

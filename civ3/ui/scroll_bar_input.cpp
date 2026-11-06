@@ -356,7 +356,7 @@ CIV3_THISCALL(scroll_bar_mouse_move, 2) {
 	} else {
 		const uint32_t since = self.repeating();
 		const uint32_t elapsed = civ3::call_import(c, civ3::imports::timeGetTime) - since;
-		if (since && s32(elapsed) < 2 * s32(self.thumb_image())) {
+		if (since && s32(elapsed) < 2 * s32(self.track_image())) {
 			if (civ3::call_method(c, civ3_engine_primary_mouse_down, self.addr))
 				return civ3::call_method(c, civ3_window_mouse_position, self.addr, {px, py});
 			return c.eax;
