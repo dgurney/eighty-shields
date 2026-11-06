@@ -76,7 +76,7 @@ CIV3_HAND_WRITTEN(window_set_bounds);
 CIV3_RECOMPILED(check_box_reset);
 CIV3_RECOMPILED(check_box_set_text);
 CIV3_RECOMPILED(check_box_set_checked);
-CIV3_RECOMPILED(scroll_bar_create);
+CIV3_HAND_WRITTEN(scroll_bar_create);
 CIV3_RECOMPILED(foreign_advisor_arrange);
 CIV3_RECOMPILED(button_set_text);
 

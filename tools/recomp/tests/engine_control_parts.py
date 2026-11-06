@@ -81,8 +81,10 @@ def _scroll_bar(rng, lay, st, edge, places, guests, ctx) -> int:
                                                          0x6c: "thiscall2", 0x124: "thiscall0"}, guests))
     struct.pack_into("<I", data, 0x274, places["scroll_bar_part_vtable"])
     across = (edge % 2 == 0) if edge is not None else rng.randrange(2) == 0
+    # A track longer than its arrows and thumb: the drag divides by what is
+    # left (0x0060d4bf).
     thickness = rng.choice((10, 16, 20))
-    length = rng.choice((60, 120, 300, 480))
+    length = rng.choice((120, 300, 480))
     w, h = (length, thickness) if across else (thickness, length)
     x, y = rng.randrange(0, 600), rng.randrange(0, 400)
     surface = lay.place(0x14, 0)
@@ -111,7 +113,7 @@ def _scroll_bar(rng, lay, st, edge, places, guests, ctx) -> int:
     thumb = (along, 0, along + t, t) if across else (0, along, t, along + t)
     struct.pack_into("<IiiiiiiIIiiiii", data, 0x574, 2 if bare else 0, rng.choice((0, 3, 7)), border, low, high,
                      int(reversed_), position, rng.choice((50, 100)), rng.choice((8, 20)),
-                     rng.choice((0, 0, rng.getrandbits(31))), rng.choice((-1, -1, rng.randrange(0, length))),
+                     rng.choice((0, 0, rng.getrandbits(31))), rng.choice((-1, -1, rng.randrange(0, length), -5, length + 5)),
                      rng.choice((1, 4, 10)), rng.choice((-1, 0, 1)), rng.choice((250, 500)))
     struct.pack_into("<4i", data, 0x5ac, *thumb)
     struct.pack_into("<ii4I", data, 0x5bc, rng.choice((250, 500)), bs, rng.getrandbits(8), rng.choice((0, 1, 2)),

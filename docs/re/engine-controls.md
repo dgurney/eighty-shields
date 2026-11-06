@@ -170,3 +170,33 @@ the entry's tooltip at its rectangle moved to the screen, in the map's font
 or else the regions' default (0x00cadbe8, which 0x0054d151 sets) or the
 engine's, with the map's colour and background. The hiding stops the timer
 and hides the tooltip unless no entry is hovered.
+
+## The scroll bar
+
+`scroll_bar_create` (x, y, width, height, parent, id, style) runs across
+when wider than high; style bit 1 makes it a child window (its window's
+0x80000), bit 2 leaves out its arrows. Its arrows are buttons 1 and 2 of
+the bar's thickness (two less with a border), at its ends, taking the bar's
+pictures, settings and a repeat delay of 50. The "child" global
+(0x00cad52c), which the windows' own bars' wrappers set (0x0060d2a0,
+0x0060d2b0), adds 0x8000 to the window's style and is cleared after a
+successful creation only.
+
+The thumb's place is the position's share of the track, which is the bar's
+length less its arrows and three thumbs' widths (one without arrows) and 2
+more with a border; a drag puts the thumb's centre at the pointer within
+the track and turns the pointer's place back into a position, dividing by
+the same length (a divide error for a track of no length, which no made
+bar has: a bar shorter than three of its thicknesses). A press on the
+track before or after the thumb repeats a page that way while the pointer
+stays past the thumb; the arrows step by one, the repeat at most each
+`track_image` milliseconds after the first and at `thumb_image` steps a
+second (both fields are named for their place in the layout, not their
+use). During a drag or a repeat the parent hears through slot 0xe8 and the
+drag callback (+0x13bc); at its end, a key or an arrow's click through slot
+0xe4 and the change callback (+0x13b8). Keys: Home and End to the ends, and
+for a bar up and down, Page Up and Page Down by its page; the key is the
+second argument. The draw (0x0060db90) stays recompiled.
+
+Every path of these through a missing jgl surface is dead: a bar gets
+input and draws only once window_create has given it one.

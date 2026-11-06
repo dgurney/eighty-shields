@@ -2361,6 +2361,11 @@ text_sprite_destructed = { address = 0xcc36a8, size = 0x1 }
 
 scroll_bar_vtable = { address = 0x006660a8 }
 scroll_bar_part_vtable = { address = 0x00666094 }
+scroll_bar_image_defaults = { address = 0x007300dc, size = 0x2c }
+scroll_bar_live_defaults = { address = 0x00cad4e8, size = 0x44 }
+scroll_bar_keyed = { address = 0x00cad4e4 }
+scroll_bar_child = { address = 0x00cad52c }
+str_mousescroll = { address = 0x0072a464, size = 12 }
 
 [imports]
 binkw32 = [{ name = "_BinkOpen@8", as = "BinkOpen" }, { name = "_BinkClose@4", as = "BinkClose" }, { name = "_BinkDoFrame@4", as = "BinkDoFrame" }, { name = "_BinkNextFrame@4", as = "BinkNextFrame" }, { name = "_BinkWait@4", as = "BinkWait" }, { name = "_BinkCopyToBuffer@28", as = "BinkCopyToBuffer" }, { name = "_BinkGetRects@8", as = "BinkGetRects" }, { name = "_BinkSetIOSize@4", as = "BinkSetIOSize" }, { name = "_BinkSetSoundSystem@8", as = "BinkSetSoundSystem" }, { name = "_BinkOpenDirectSound@4", as = "BinkOpenDirectSound" }, { name = "_BinkBufferOpen@16", as = "BinkBufferOpen" }, { name = "_BinkBufferClose@4", as = "BinkBufferClose" }, { name = "_BinkBufferLock@4", as = "BinkBufferLock" }, { name = "_BinkBufferUnlock@4", as = "BinkBufferUnlock" }, { name = "_BinkBufferBlit@12", as = "BinkBufferBlit" }, { name = "_BinkBufferSetOffset@12", as = "BinkBufferSetOffset" }]
@@ -15537,6 +15542,118 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 address = 0x004c0750
 recompiled = true
 
+# The scroll bar (civ3/ui/scroll_bar_input.cpp).
+[scroll_bar_construct]
+address = 0x0060cbb0
+args = ["ecx=pointer:0x13c0"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image" }
+level = "readable"
+
+[scroll_bar_reset]
+address = 0x0060cd50
+args = ["ecx=control-scroll-bar"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+returns = "none"
+level = "readable"
+
+[scroll_bar_create]
+address = 0x0060ceb0
+args = ["ecx=control-scroll-bar", "span:0,1024", "span:0,768", "span:0,600", "span:0,600", "control-scroll-parent", "control-scroll-id", "control-scroll-style"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", scroll_bar_child = "only-of:0,1" }
+level = "readable"
+
+[scroll_bar_create_vertical]
+address = 0x0060d220
+args = ["ecx=control-scroll-bar", "span:0,1024", "span:0,768", "span:0,600", "control-scroll-parent", "control-scroll-id"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", scroll_bar_child = "only-of:0", scroll_bar_width = "only-of:10,20" }
+level = "readable"
+
+[scroll_bar_create_horizontal]
+address = 0x0060d260
+args = ["ecx=control-scroll-bar", "span:0,1024", "span:0,768", "span:0,600", "control-scroll-parent", "control-scroll-id"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", scroll_bar_child = "only-of:0", scroll_bar_width = "only-of:10,20" }
+level = "readable"
+
+[scroll_bar_create_child_vertical]
+address = 0x0060d2a0
+args = ["ecx=control-scroll-bar", "span:0,1024", "span:0,768", "span:0,600", "control-scroll-parent", "control-scroll-id"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", scroll_bar_child = "only-of:0", scroll_bar_width = "only-of:10,20" }
+level = "readable"
+
+[scroll_bar_create_child_horizontal]
+address = 0x0060d2b0
+args = ["ecx=control-scroll-bar", "span:0,1024", "span:0,768", "span:0,600", "control-scroll-parent", "control-scroll-id"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", scroll_bar_child = "only-of:0", scroll_bar_width = "only-of:10,20" }
+level = "readable"
+
+[scroll_bar_thumb_rect]
+address = 0x0060e090
+args = ["ecx=control-scroll-bar", "buffer:16"]
+returns = "none"
+level = "readable"
+
+[scroll_bar_resize]
+address = 0x0060dd40
+args = ["ecx=control-scroll-bar", "span:0,600", "span:0,600"]
+level = "readable"
+
+[scroll_bar_mouse_move]
+address = 0x0060d3b0
+args = ["ecx=control-scroll-bar", "control-scroll-point", "control-scroll-point"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1", jgl = "object:thiscall2@0x2c,thiscall1@0x38" }
+returns = "none"
+level = "readable"
+
+[scroll_bar_mouse_leave]
+address = 0x0060d790
+args = ["ecx=control-scroll-bar", "span:-257,1280", "span:-257,1024"]
+returns = "none"
+level = "readable"
+
+[scroll_bar_press]
+address = 0x0060d7a0
+args = ["ecx=control-scroll-bar", "control-scroll-point", "control-scroll-point"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+returns = "none"
+level = "readable"
+
+[scroll_bar_release]
+address = 0x0060d8a0
+args = ["ecx=control-scroll-bar", "span:-257,1280", "span:-257,1024"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+returns = "none"
+level = "readable"
+
+[scroll_bar_drop]
+address = 0x0060d900
+args = ["ecx=control-scroll-bar", "span:-257,1280", "span:-257,1024"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+returns = "none"
+level = "readable"
+
+[scroll_bar_key]
+address = 0x0060d9d0
+args = ["ecx=control-scroll-bar", "span:0,255", "control-scroll-key"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+level = "readable"
+
+[scroll_bar_arrow_repeat]
+address = 0x0060de20
+args = ["ecx=control-scroll-bar", "control-scroll-step"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+level = "readable"
+
+[scroll_bar_arrow_click]
+address = 0x0060df80
+args = ["ecx=control-scroll-bar", "control-scroll-step"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+returns = "none"
+level = "readable"
+
+[window_mouse_position]
+address = 0x00604500
+recompiled = true
+
 [scroll_bar_set_range]
 address = 0x0060d2c0
 args = ["ecx=engine-scrollbar", "only-of:0", "one-of:-1,0,1,4,127"]
@@ -15866,10 +15983,6 @@ recompiled = true
 
 [check_box_set_checked]
 address = 0x0061e360
-recompiled = true
-
-[scroll_bar_create]
-address = 0x0060ceb0
 recompiled = true
 
 [foreign_advisor_arrange]
@@ -19833,10 +19946,6 @@ level = "readable"
 returns = "none"
 
 
-[scroll_bar_reset]
-address = 0x0060cd50
-recompiled = true
-
 
 [picker_create]
 address = 0x00620c80
@@ -19872,10 +19981,6 @@ recompiled = true
 address = 0x0052e3e0
 recompiled = true
 
-
-[scroll_bar_construct]
-address = 0x0060cbb0
-recompiled = true
 
 
 [scroll_bar_destruct]

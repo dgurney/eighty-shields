@@ -327,6 +327,18 @@ EXCEPTIONS: dict[str, Unreachable] = {
         ("the name list's clear is inlined three times: the first (0x0060c31d) leaves the first node null "
          "(0x0060c389), and nothing between it and the second (0x0060c3be) or the third (0x0060c437) adds a "
          "row (arena_resize touches only the arena), so their loops over the rows never run")),
+    "scroll_bar_thumb_rect": Unreachable(
+        (0x0060E157, 0x0060E173, 0x0060E195, 0x0060E1EA, 0x0060E261, 0x0060E277, 0x0060E295, 0x0060E2BB,
+         0x0060E2DB, 0x0060E301, 0x0060E32C, 0x0060E352, 0x0060E375, 0x0060E3A3, 0x0060E3BC, 0x0060E3D2,
+         0x0060E3F0, 0x0060E41A, 0x0060E43A, 0x0060E460, 0x0060E48B, 0x0060E4B5, 0x0060E4D5, 0x0060E4FB),
+        ("its bar's jgl surface (+0x278) is the one window_create gives it (0x0060cf89), and only a made bar gets input or draws (a failed creation returns before it opens, 0x0060cf90): the paths of no surface run in no game")),
+    "scroll_bar_press": Unreachable((0x0060D7BD, 0x0060D7D3), ("its bar's jgl surface (+0x278) is the one window_create gives it (0x0060cf89), and only a made bar gets input or draws (a failed creation returns before it opens, 0x0060cf90): the paths of no surface run in no game")),
+    "scroll_bar_mouse_move": Unreachable((0x0060D46F, 0x0060D489, 0x0060D4DD, 0x0060D5B6, 0x0060D5CC),
+                                         ("its bar's jgl surface (+0x278) is the one window_create gives it (0x0060cf89), and only a made bar gets input or draws (a failed creation returns before it opens, 0x0060cf90): the paths of no surface run in no game")),
+    "scroll_bar_key": Unreachable((0x0060D9F7, 0x0060DA0D), ("its bar's jgl surface (+0x278) is the one window_create gives it (0x0060cf89), and only a made bar gets input or draws (a failed creation returns before it opens, 0x0060cf90): the paths of no surface run in no game")),
+    "scroll_bar_create": Unreachable((0x0060D072, 0x0060D0A5, 0x0060D0E2, 0x0060D10E),
+                                     ("its window_create (0x0060cf89) has just given it its jgl surface (+0x278), "
+                                      "or returned an error before: its arrows' placement never finds none")),
     "button_create": Unreachable(
         (0x0060B066, 0x0060B098),
         ("every caller makes the button in its window, its parent (the 8707 recorded calls all give "
