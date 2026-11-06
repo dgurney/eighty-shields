@@ -68,9 +68,11 @@ EXE = "Civ3Conquests.exe"
 NAMES = ("text_reader_construct", "text_reader_close", "text_reader_open", "text_reader_read_line", "text_open",
          "text_read_line", "search_path_find", "search_path_fopen", "mapped_file_open", "mapped_file_close",
          "mapped_file_construct", "mapped_file_destruct", "mapped_file_create", "string_strip_newline",
-         "string_trim", "string_trim_end", "string_trim_start")
-# The functions the driver calls; the reader calls the string functions.
-DRIVEN = NAMES[:13]
+         "string_trim", "string_trim_end", "string_trim_start", "text_close", "text_read_line_pooled",
+         "text_reader_read_line_pooled", "text_index_find", "text_index_lookup")
+# The functions the driver calls; the reader calls the string functions, the
+# key indexes' lookup and the pooled read.
+DRIVEN = NAMES[:13] + ("text_close", "text_read_line_pooled")
 
 # The world, at the start of BIG: whether the mapping and the view fail.
 # The objects: a reader of the stack (as the game makes them), two mapped
@@ -88,6 +90,8 @@ FS_AT = BIG + 0x10000
 PIOINFO = BIG + 0x11000
 PIOB = BIG + 0x11800
 INDEX_TABLES = BIG + 0x12000  # 0x400 bytes each
+# The string pool's buffer (text_buffer's arena), which the pooled reads fill.
+POOL, POOL_SIZE = BIG + 0x13000, 0x2000
 FILES = BIG + 0x20000
 READER_SIZE, MAPPED_SIZE = 0x21c, 0x14
 # The room of a record without a file, for one the mapped file makes.
@@ -98,7 +102,7 @@ INDEX_SIZE, INDEXES = 0x124, 4
 # The script: operations of OP_SIZE bytes, (op, object in ecx, three
 # arguments, two areas whose bytes the note hashes, as address and size).
 (OP_END, OP_SET, OP_CONSTRUCT, OP_OPEN, OP_READ, OP_READ_ALL, OP_CLOSE, OP_GOPEN, OP_GREAD, OP_GREAD_ALL, OP_FIND,
- OP_FOPEN, OP_MOPEN, OP_MCLOSE, OP_MCONSTRUCT, OP_MDESTRUCT, OP_MCREATE) = range(17)
+ OP_FOPEN, OP_MOPEN, OP_MCLOSE, OP_MCONSTRUCT, OP_MDESTRUCT, OP_MCREATE, OP_GCLOSE, OP_GPOOL) = range(19)
 OP_SIZE = 36
 SCRIPT_MAX = (SCRIPT_END - SCRIPT) // OP_SIZE
 
@@ -159,10 +163,12 @@ CALLS = {OP_CONSTRUCT: ("text_reader_construct", 0, False, False),
          OP_MCLOSE: ("mapped_file_close", 0, False, False),
          OP_MCONSTRUCT: ("mapped_file_construct", 0, False, False),
          OP_MDESTRUCT: ("mapped_file_destruct", 0, False, False),
-         OP_MCREATE: ("mapped_file_create", 3, False, False)}
+         OP_MCREATE: ("mapped_file_create", 3, False, False),
+         OP_GCLOSE: ("text_close", 0, True, False),
+         OP_GPOOL: ("text_read_line_pooled", 0, True, False)}
 
 
-READS = (OP_READ, OP_READ_ALL, OP_GREAD, OP_GREAD_ALL)
+READS = (OP_READ, OP_READ_ALL, OP_GREAD, OP_GREAD_ALL, OP_GPOOL)
 
 # The operations whose result no caller reads (civ3_registers.json), which
 # the driver does not note: the mapped file's close and destructor, whose
@@ -289,6 +295,17 @@ class Script:
 
     def gread_all(self, most: int):
         return self.op(OP_GREAD_ALL, self.reader, [most], **self.watch(self.reader))
+
+    def gclose(self):
+        return self.op(OP_GCLOSE, self.reader, **self.watch(self.reader))
+
+    def gpool(self, n: int = 1):
+        """Lines copied into the string pool, as the label file's load reads
+        them: only where the file has them, as it knows its count (a read at
+        the end would copy from a null line)."""
+        for _ in range(n):
+            self.op(OP_GPOOL, self.reader, watch=(self.reader, READER_SIZE), line=(POOL, POOL_SIZE))
+        return self
 
     def find(self, name, buffer: int):
         return self.op(OP_FIND, 0, [self.s(name)], watch=(buffer, 0x100))
@@ -423,6 +440,11 @@ def setup(rng: random.Random, st, case: Case, places: dict[str, int], pctype: tu
     # it, and what is before the buffers, whose bytes are the fill's.
     w32(MAPPED_A, rng.getrandbits(32), 0, M32, 0, rng.getrandbits(32))
     w32(MAPPED_B, rng.getrandbits(32), 0, M32, 0, rng.getrandbits(32))
+    # The string pool as the label file's load leaves it: an arena of its
+    # size (0xc320, of which the lines written take the first POOL_SIZE
+    # bytes), holding "-Nil-" (string_pool_reset).
+    w32(places["text_buffer"], places["string_pool_vtable"], 0, POOL, POOL + 6, 0xc320, 0xc320 - 6, 1)
+    st.write(POOL, b"-Nil-\0" + bytes(POOL_SIZE - 6))
     reader = places["text_reader"]
     st.write(reader, bytes(READER_SIZE))
     w32(reader, rng.getrandbits(32))
@@ -594,6 +616,12 @@ def edge_cases(rng: random.Random, at: dict[str, int]) -> list[tuple[str, Case]]
             s.gopen(n, b"CITY").gread(1).open(READER, n, b"CITY").read(READER, 1)
             s.gopen(n, None).open(READER, n, None)
         add(f"names {order}", Case(files_, s))
+    # The label file's load: lines copied into the string pool as far as
+    # the file has them, the global reader closed, closed again and opened.
+    labels = b"#LABELS\r\nfirst\r\n  second  \r\n\r\nfourth\r\nlast"
+    s = reader_script().construct(global_reader).gopen(b"t\\a", b"LABELS").gpool(5).gclose().gclose()
+    s.gopen(b"t\\a", b"LABELS").gpool(2).gread(1).gpool(1).gclose()
+    add("pooled lines", Case([File(b"t\\a.txt", labels, len(labels))], s))
     # The global reader without its constructor (as the game's static
     # constructor leaves it), and a name that is the search path's buffer.
     s = reader_script().gopen(None, b"CITY").gopen(b"t\\a", b"CITY").gread(2)

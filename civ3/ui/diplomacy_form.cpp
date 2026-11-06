@@ -47,7 +47,7 @@ CIV3_RECOMPILED(surface_set_style0);
 CIV3_RECOMPILED(surface_draw_text);
 CIV3_RECOMPILED(surface_line_height);
 CIV3_RECOMPILED(sprite_draw);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(diplomacy_form_print_tradable_item_name);
 CIV3_RECOMPILED(resource_is_strategic);

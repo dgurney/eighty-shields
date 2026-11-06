@@ -146,3 +146,15 @@ write a +0x620 field (0x00484711, 0x0048485e, 0x00491688, 0x00495fd0) fill
 the multiplayer setup's player records, not buttons. No instruction takes
 the group's address, and no data holds it. `areas.toml` lists it as
 unreachable (`unused_button_group`).
+
+## IFC force-feedback project
+
+The precache (`0x0060bbb0`) and the choice of the effects file by the
+device's description (`0x0060bc50`) have one caller each, the
+initializer (`0x0060bad0`), at `0x0060bb96` and `0x0060bb67`, after its
+project is made. Neither address is taken by an instruction or held in
+non-code data. The initializer's device query has the platform's answer,
+no device (engine-audio.md, "Optional IFC force feedback"), so it returns
+before making the project, and the project global stays zero. Thus both
+are unreachable; areas.toml lists them as `legacy_feedback`, whose interval
+holds only these two functions, kept as traps.

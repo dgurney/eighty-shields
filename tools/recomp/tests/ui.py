@@ -263,6 +263,14 @@ from . import engine_list_controls
 KINDS |= engine_list_controls.KINDS
 ORDER += engine_list_controls.ORDER
 GUESTS |= engine_list_controls.GUESTS
+from . import engine_control_parts
+KINDS |= engine_control_parts.KINDS
+ORDER += engine_control_parts.ORDER
+GUESTS |= engine_control_parts.GUESTS
+from . import engine_text_fields
+KINDS |= engine_text_fields.KINDS
+ORDER += engine_text_fields.ORDER
+GUESTS |= engine_text_fields.GUESTS
 from . import engine_controls
 KINDS |= engine_controls.KINDS
 ORDER += engine_controls.ORDER
@@ -1270,6 +1278,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_surface_text.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_list_controls.KINDS:
         return engine_list_controls.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_control_parts.KINDS:
+        return engine_control_parts.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_text_fields.KINDS:
+        return engine_text_fields.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_controls.KINDS:
         return engine_controls.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_windows.KINDS:

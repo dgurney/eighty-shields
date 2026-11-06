@@ -12,7 +12,7 @@
 CIV3_HAND_WRITTEN(popup_list_destruct);
 CIV3_RECOMPILED(popup_1468_destruct);
 CIV3_RECOMPILED(popup_1674_destruct);
-CIV3_RECOMPILED(popup_1bec_destruct);
+CIV3_HAND_WRITTEN(popup_1bec_destruct);
 CIV3_RECOMPILED(popup_part_destruct);
 CIV3_RECOMPILED(arena_list_destruct);
 CIV3_RECOMPILED(name_list_clear);

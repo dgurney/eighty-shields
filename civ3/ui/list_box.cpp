@@ -13,7 +13,7 @@ CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(surface_wrap);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_RECOMPILED(window_shown);
-CIV3_RECOMPILED(list_part_reset);
+CIV3_HAND_WRITTEN(list_part_reset);
 CIV3_RECOMPILED(list_box_draw);
 CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(window_scroll_v_to);

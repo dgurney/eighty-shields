@@ -6,6 +6,7 @@
 #pragma once
 
 #include "civ3/engine/pcx.h"
+#include "civ3/engine/timer.h"
 #include "civ3/ui/regions.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
@@ -251,10 +252,14 @@ struct Form : View<Form, FormLayout> {
 struct ControlLayout {
 	embed<Form> form;                  // 0x000
 	int32_t unknown_574;               // 0x574, 0 from the button's constructor
-	int32_t unknown_578;               // 0x578, 0 from the button's constructor
-	uint8_t pad0[0x5e8 - 0x57c];
+	int32_t unknown_578;               // 0x578, 0 from the button's constructor; its state, which a group sets
+	embed<EngineTimer> hover_timer;    // 0x57c, which shows the tooltip after the hover delay
+	int32_t repeat_delay;              // 0x5ac, ms before a held press repeats, or -1 for none
+	int32_t repeat_interval;           // 0x5b0, ms between repeats, or the delay for none above 0
+	embed<EngineTimer> repeat_timer;   // 0x5b4
+	int32_t hovered;                   // 0x5e4, 1 while the pointer is over it
 	int32_t id;                        // 0x5e8, which the parent is told of a click
-	uint8_t pad1[0x5f4 - 0x5ec];
+	uint32_t unknown_5ec, unknown_5f0; // 0x5ec, from the defaults at 0x0073000c
 	gaddr<int8_t> text;                  // 0x5f4, a block of the heap, or null
 	gaddr<int8_t> tooltip;               // 0x5f8, a block of the heap, or null
 	// Settings that each return the old value as they are set [guess: the
@@ -265,18 +270,31 @@ struct ControlLayout {
 	int32_t setting_608;               // 0x608
 	int32_t setting_60c;               // 0x60c
 	int32_t setting_610;               // 0x610
-	uint8_t pad2[0x630 - 0x614];
+	int32_t pressed;                   // 0x614, 1 while held down
+	uint32_t min_press;                // 0x618, ms a press lasts at least before its release
+	uint32_t pressed_at;               // 0x61c, timeGetTime's at the press
+	uint32_t group;                    // 0x620, the radio group it belongs to, or 0
+	uint32_t quiet;                    // 0x624, non-zero: its press and click tell no one
+	uint32_t click_callback;           // 0x628, cdecl (id), or 0
+	uint32_t press_callback;           // 0x62c, cdecl (id), or 0
 };
 static_assert(offsetof(ControlLayout, id) == 0x5e8);
 static_assert(offsetof(ControlLayout, text) == 0x5f4);
 static_assert(offsetof(ControlLayout, tooltip) == 0x5f8);
 static_assert(offsetof(ControlLayout, setting_5fc) == 0x5fc);
 static_assert(offsetof(ControlLayout, setting_610) == 0x610);
+static_assert(offsetof(ControlLayout, hover_timer) == 0x57c);
+static_assert(offsetof(ControlLayout, repeat_timer) == 0x5b4);
+static_assert(offsetof(ControlLayout, hovered) == 0x5e4);
+static_assert(offsetof(ControlLayout, pressed) == 0x614);
+static_assert(offsetof(ControlLayout, press_callback) == 0x62c);
 static_assert(sizeof(ControlLayout) == 0x630);
 
 struct Control : View<Control, ControlLayout> {
 	using View::View;
-	CIV3_FIELDS(form, unknown_574, unknown_578, id, text, tooltip, setting_5fc, setting_600, setting_604, setting_608, setting_60c, setting_610)
+	CIV3_FIELDS(form, unknown_574, unknown_578, hover_timer, repeat_delay, repeat_interval, repeat_timer, hovered, id,
+	            unknown_5ec, unknown_5f0, text, tooltip, setting_5fc, setting_600, setting_604, setting_608, setting_60c,
+	            setting_610, pressed, min_press, pressed_at, group, quiet, click_callback, press_callback)
 };
 
 // The button (constructor `button_construct`, 0x00609f50; vtable
@@ -340,6 +358,11 @@ namespace window_state {
 constexpr uint32_t painting = 0x64;
 constexpr uint32_t input = 0x68, input2 = 0x6c;
 constexpr uint32_t hovered = 0x78, hovered2 = 0x7c;
+// Whether the window under the mouse holds a press (with `hovered`), the
+// callbacks of a click on the ids -1 and -2 and of the pointer entering a
+// control, as the startup sets them.
+constexpr uint32_t capture_pressed = 0x80;
+constexpr uint32_t click_hook_cancel = 0x44, click_hook_alternate = 0x48, hover_hook = 0x4c;
 constexpr uint32_t modal_other = 0x88, modal_window = 0x8c, modal_count = 0x90;
 } // namespace window_state
 

@@ -1,0 +1,71 @@
+// The list part's defaults (docs/re/engine-controls.md, "The list part"):
+// those of the image, which no code changes, and those the setters change
+// at startup (control_set_default_fonts, list_set_default_text_style).
+#pragma once
+
+#include "civ3/native.h"
+#include "civ3/ui/list_box.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+// list_part_image_defaults, 0x48 bytes of the image's data.
+struct ListPartImageDefaultsLayout {
+	int32_t width;                     // 0x00
+	uint32_t unknown_48, unknown_50, unknown_54, unknown_70;
+	int32_t colors[3], shadows[3], dx[3], dy[3];
+	uint32_t flags;                    // 0x44
+};
+static_assert(offsetof(ListPartImageDefaultsLayout, unknown_70) == 0x10);
+static_assert(offsetof(ListPartImageDefaultsLayout, colors) == 0x14);
+static_assert(offsetof(ListPartImageDefaultsLayout, dy) == 0x38);
+static_assert(offsetof(ListPartImageDefaultsLayout, flags) == 0x44);
+static_assert(sizeof(ListPartImageDefaultsLayout) == 0x48);
+
+struct ListPartImageDefaults : View<ListPartImageDefaults, ListPartImageDefaultsLayout> {
+	using View::View;
+	CIV3_FIELDS(width, unknown_48, unknown_50, unknown_54, unknown_70, colors, shadows, dx, dy, flags)
+};
+
+// list_part_live_defaults, 0x28 bytes of the uninitialised data: the fonts
+// among them are list_font_defaults.
+struct ListPartLiveDefaultsLayout {
+	int32_t height, text_indent;       // 0x00
+	uint32_t unknown_44;               // 0x08
+	uint32_t fonts[3];                 // 0x0c
+	uint32_t unknown_b0, unknown_b4, unknown_b8, unknown_bc;
+};
+static_assert(offsetof(ListPartLiveDefaultsLayout, fonts) == 0x0c);
+static_assert(offsetof(ListPartLiveDefaultsLayout, unknown_b0) == 0x18);
+static_assert(sizeof(ListPartLiveDefaultsLayout) == 0x28);
+
+struct ListPartLiveDefaults : View<ListPartLiveDefaults, ListPartLiveDefaultsLayout> {
+	using View::View;
+	CIV3_FIELDS(height, text_indent, unknown_44, fonts, unknown_b0, unknown_b4, unknown_b8, unknown_bc)
+};
+
+namespace ui {
+ListBoxBase list_part_construct(rc::Cpu& c, ListBoxBase self);
+void popup_1bec_destruct(rc::Cpu& c, ListBoxBase self);
+uint32_t list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags);
+void list_part_reset(rc::Cpu& c, ListBoxBase self);
+uint32_t list_part_prepare(rc::Cpu& c, ListBoxBase self);
+uint32_t window_set_bounds(rc::Cpu& c, ListBoxBase self, int32_t x, int32_t y, int32_t width, int32_t height,
+                           int32_t bytes);
+uint32_t list_part_set_bounds_rect(rc::Cpu& c, ListBoxBase self, UiRect rect, int32_t bytes);
+uint32_t list_part_set_allocation(rc::Cpu& c, ListBoxBase self, int32_t bytes);
+uint32_t list_part_set_arena(rc::Cpu& c, ListBoxBase self, uint32_t arena);
+uint32_t choice_list_add(rc::Cpu& c, ListBoxBase self, gaddr<const char> text, int32_t id);
+} // namespace ui
+} // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::ui::list_part_construct, list_part_construct);
+CIV3_NATIVE(thiscall, civ3::ui::popup_1bec_destruct, popup_1bec_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_delete, list_part_delete);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_reset, list_part_reset);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_prepare, list_part_prepare);
+CIV3_NATIVE(thiscall, civ3::ui::window_set_bounds, window_set_bounds);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_set_bounds_rect, list_part_set_bounds_rect);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_set_allocation, list_part_set_allocation);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_set_arena, list_part_set_arena);
+CIV3_NATIVE(thiscall, civ3::ui::choice_list_add, choice_list_add);

@@ -63,7 +63,7 @@ CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(tile_road_bonus);
 CIV3_RECOMPILED(trade_net_add_city);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(city_base_construct);
 CIV3_HAND_WRITTEN(city_construct);
 CIV3_HAND_WRITTEN(is_multiplayer);

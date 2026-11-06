@@ -131,7 +131,7 @@ CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(surface_set_style0);
 CIV3_RECOMPILED(surface_draw_text);
 CIV3_RECOMPILED(surface_draw_text_in);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(map_food_yield_at);
 CIV3_RECOMPILED(map_shield_yield_at);
 CIV3_RECOMPILED(map_commerce_yield_at);

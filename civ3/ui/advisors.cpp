@@ -19,10 +19,10 @@
 #include <utility>
 
 CIV3_HAND_WRITTEN(text_reader_construct);
-CIV3_RECOMPILED(text_reader_init);
+CIV3_HAND_WRITTEN(text_reader_init);
 CIV3_HAND_WRITTEN(text_reader_open);
 CIV3_HAND_WRITTEN(text_reader_read_line);
-CIV3_RECOMPILED(text_reader_base_destruct);
+CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(text_param_string);
@@ -72,7 +72,7 @@ CIV3_RECOMPILED(unit_row_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(window_set_bounds);
+CIV3_HAND_WRITTEN(window_set_bounds);
 CIV3_RECOMPILED(check_box_reset);
 CIV3_RECOMPILED(check_box_set_text);
 CIV3_RECOMPILED(check_box_set_checked);

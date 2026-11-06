@@ -84,7 +84,7 @@ CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 

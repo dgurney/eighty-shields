@@ -49,7 +49,7 @@ CIV3_RECOMPILED(race_player);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(request_redraw);
 CIV3_RECOMPILED(scenario_add_start_location);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(trade_net_recompute_player_connections);
 CIV3_RECOMPILED(trade_net_recompute_resources);
 CIV3_RECOMPILED(trade_net_set_up);

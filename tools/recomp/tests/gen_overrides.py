@@ -4304,6 +4304,12 @@ CALLBACKS |= ui.engine_audio.callbacks()
 CALLBACKS |= ui.engine_audio_policy.callbacks()
 CALLBACKS |= ui.engine_fonts.callbacks()
 CALLBACKS |= ui.engine_lines.callbacks()
+CALLBACKS |= ui.engine_control_parts.callbacks()
+# A radio group's choice (0x00633ec0) always returns 0, which the button's
+# click tests before it tells the parent.
+STUBS[0x00633ec0] = "radio_group_select"
+GAME_STUBS["radio_group_select"] = Guest(1, ("xor eax, eax", "ret 4"), this=True, game=True,
+    returns=answers.one_of(0, why="radio_group_select (0x00633ec0) ends with xor eax, eax on every path"))
 IMPORT_STUBS |= ui.engine_lines.imports()
 IMPORT_STUBS |= ui.engine_movies.imports()
 GAME_STUBS.update(ui.engine_movies.stubs())

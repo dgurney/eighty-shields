@@ -40,7 +40,7 @@ CIV3_HAND_WRITTEN(biq_world_size_read);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(error_message);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 
 namespace {
 

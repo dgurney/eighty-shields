@@ -26,7 +26,7 @@ CIV3_RECOMPILED(tile_first_unit_at);
 CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 
 namespace {
 

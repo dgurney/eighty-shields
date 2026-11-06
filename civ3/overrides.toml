@@ -560,7 +560,7 @@ popup_14c8_vbase_vtable = { address = 0x00666778 }
 popup_14c8_vbase_part_vtable = { address = 0x00666764 }
 popup_14c8_vbase2_vtable = { address = 0x00666758 }
 name_list_vbase_vtable = { address = 0x00666220 }
-name_list_base_vtable = { address = 0x006653c0 }
+name_list_base_vtable = { address = 0x006653c0, size = 8 }
 name_list_base_vbase_vtable = { address = 0x006653bc }
 button_vtable = { address = 0x006656c0, size = 0x174 }
 button_part_vtable = { address = 0x006656a8 }
@@ -575,6 +575,13 @@ button_shadow_colors = { address = 0x0072ffe8, size = 0xc }
 button_shadow_dx = { address = 0x0072fff4, size = 0xc }
 button_shadow_dy = { address = 0x00730000, size = 0xc }
 button_fonts = { address = 0x00cad4a0, size = 0xc }
+control_vtable = { address = 0x00671550 }
+control_part_vtable = { address = 0x00671538 }
+control_defaults = { address = 0x0073000c, size = 8 }
+control_settings = { address = 0x0072ffc8, size = 0x14 }
+control_setting_defaults = { address = 0x00cad498, size = 8 }
+control_palette = { address = 0x00caae6c }
+control_static_word = { address = 0x00cad4ac }
 str_mouseoverleft = { address = 0x00684100, size = 14 }
 # The list boxes' defaults (civ3/ui/list_box.cpp), which the clear gives a
 # box: of the exe's data four of its look's fields (its 0x38, 0x40, 0x18 and
@@ -1591,6 +1598,14 @@ palette_node_vtable = { address = 0x006653e0 }
 # uses.
 text_reader = { address = 0x00cad530, size = 0x21c }
 text_reader_vtable = { address = 0x00666218 }
+text_index_vtable = { address = 0x006716e8 }
+string_pool_vtable = { address = 0x006716fc }
+text_label_count = { address = 0x00cadc10 }
+prefs_value_initial = { address = 0x00cad744 }
+prefs_value2_initial = { address = 0x00cad748 }
+prefs_value2 = { address = 0x00cad750 }
+str_nil = { address = 0x00730138, size = 6 }
+script_keywords = { address = 0x007301e8, size = 0x60 }
 # The preferences (civ3/include/civ3/game/prefs.h): pointers to the INI
 # file's name, ".\conquests.ini", and its section's, "Conquests"; the key
 # of its format; and the pointer to the buffer a value is read into, which
@@ -1807,6 +1822,9 @@ conquests_scenario_list = { address = 0x00c8e2c8, size = 0x30 }
 conquests_scenario_list_made = { address = 0x00c8e2f8, size = 1 }
 name_list_vtable = { address = 0x00666224, size = 8 }
 name_list_vbtable = { address = 0x0066b550, size = 8 }
+list_part_vtable = { address = 0x006716d4 }
+list_part_image_defaults = { address = 0x00730094, size = 0x48 }
+list_part_live_defaults = { address = 0x00cad4b8, size = 0x28 }
 name_node_vbtable = { address = 0x006653e4, size = 8 }
 name_node_vtable = { address = 0x006653e0, size = 4 }
 name_item_vbtable = { address = 0x006653d8, size = 8 }
@@ -1977,6 +1995,7 @@ surface_creating = { address = 0x00cab2c8 }
 pcx_list_palette = { address = 0x00cab2b0 }
 surface_markup = { address = 0x0072fe68 }
 default_font = { address = 0x00cc3f20 }
+region_tip_font = { address = 0x00cadbe8 }
 str_pcx = { address = 0x00680594, size = 5 }
 
 # The atexit table (civ3/crt/onexit.cpp), a block in the heap, and its end.
@@ -5222,10 +5241,6 @@ args = ["ecx=window-shown-form", "window-form-rect", "only-of:0"]
 globals = { scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
 level = "readable"
 
-[button_set_text]
-address = 0x0060b2e0
-recompiled = true
-
 [advisors_refresh]
 address = 0x0049d240
 recompiled = true
@@ -7372,11 +7387,6 @@ recompiled = true
 
 [citizen_init]
 address = 0x004abd90
-recompiled = true
-
-# the text reader's destructor after its vtable.
-[text_reader_base_destruct]
-address = 0x0060e7f0
 recompiled = true
 
 # the spaceship's screen's update [guess].
@@ -9545,10 +9555,6 @@ globals = { button_colors = "image", timer_vtable = "image", jgl = "object:jgl_h
 returns = "none"
 level = "readable"
 
-[button_base_destruct]
-address = 0x0060aee0
-recompiled = true
-
 [popup_1670_destruct]
 address = 0x0061f540
 recompiled = true
@@ -9931,10 +9937,6 @@ recompiled = true
 
 [popup_1674_destruct]
 address = 0x00425850
-recompiled = true
-
-[popup_1bec_destruct]
-address = 0x0060bfc0
 recompiled = true
 
 [arena_list_destruct]
@@ -10854,7 +10856,8 @@ level = "readable"
 
 [text_buffer_check_ptr]
 address = 0x0060f6a0
-recompiled = true
+args = ["ecx=text-string-pool-filled", "text-pool-pointer"]
+level = "readable"
 
 # The engine's memory helpers (docs/re/engine.md); the compiler inlined the
 # wrappers. The arena kind is
@@ -11302,18 +11305,6 @@ level = "readable"
 # bits ("0" and "1" from the highest), which the preferences of the new-game
 # setup read their values with.
 
-[text_read_field]
-address = 0x0060e6f0
-recompiled = true
-
-[text_read_number]
-address = 0x0060e710
-recompiled = true
-
-[text_read_bits]
-address = 0x0060e720
-recompiled = true
-
 [search_path_find]
 address = 0x0062e6f0
 test = "text"
@@ -11528,7 +11519,245 @@ globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_l
 # trace of the engine's debug builds that does nothing in the game's.
 [text_index_find]
 address = 0x0060ed70
-recompiled = true
+test = "text"
+level = "readable"
+
+[text_index_lookup]
+address = 0x0060ec90
+test = "text"
+level = "readable"
+
+# The text reader's fields, its other thunks and methods, the key indexes'
+# objects and the string pool (civ3/engine/text_fields.cpp).
+[text_reader_init]
+address = 0x0060e7a0
+args = ["ecx=text-reader-buffers", "text-reader-size"]
+level = "readable"
+
+[text_reader_base_destruct]
+address = 0x0060e7f0
+args = ["ecx=text-reader-buffers"]
+returns = "none"
+level = "readable"
+
+[text_reader_construct_sized]
+address = 0x0060e760
+args = ["ecx=buffer:0x21c", "text-reader-size"]
+level = "readable"
+
+[text_reader_read_field]
+address = 0x0060eb70
+args = ["ecx=text-reader-fields"]
+level = "readable"
+
+[text_reader_read_field_pooled]
+address = 0x0060ebe0
+args = ["ecx=text-reader-fields"]
+globals = { text_buffer = "text-string-pool" }
+level = "readable"
+
+[text_reader_read_number]
+address = 0x0060ec00
+args = ["ecx=text-reader-fields"]
+level = "readable"
+
+[text_reader_read_bits]
+address = 0x0060ec10
+args = ["ecx=text-reader-fields"]
+level = "readable"
+
+[text_reader_read_line_pooled]
+address = 0x0060eb50
+test = "text"
+level = "readable"
+
+[text_read_line_pooled]
+address = 0x0060e6e0
+test = "text"
+level = "readable"
+
+[text_close]
+address = 0x0060e6a0
+test = "text"
+level = "readable"
+
+[text_read_field]
+address = 0x0060e6f0
+args = []
+globals = { text_reader = "text-reader-global" }
+level = "readable"
+
+[text_read_field_pooled]
+address = 0x0060e700
+args = []
+globals = { text_reader = "text-reader-global", text_buffer = "text-string-pool" }
+level = "readable"
+
+[text_read_number]
+address = 0x0060e710
+args = []
+globals = { text_reader = "text-reader-global" }
+level = "readable"
+
+[text_read_bits]
+address = 0x0060e720
+args = []
+globals = { text_reader = "text-reader-global" }
+level = "readable"
+
+[text_reader_global_init]
+address = 0x0060e5b0
+args = []
+globals = { text_reader = "zeros:0x21c" }
+returns = "none"
+level = "readable"
+
+[text_reader_global_construct]
+address = 0x0060e5c0
+args = []
+globals = { text_reader = "zeros:0x21c" }
+returns = "none"
+level = "readable"
+
+[text_reader_global_register]
+address = 0x0060e5d0
+args = []
+returns = "none"
+level = "readable"
+
+[text_reader_global_destruct]
+address = 0x0060e5e0
+args = []
+globals = { text_reader = "text-reader-closed" }
+returns = "none"
+level = "readable"
+
+[prefs_value_init]
+address = 0x0060e600
+args = []
+globals = { prefs_value_initial = "only-of:0", prefs_value = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[prefs_value2_init]
+address = 0x0060e620
+args = []
+globals = { prefs_value2_initial = "only-of:0", prefs_value2 = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[text_index_construct]
+address = 0x0060ec20
+args = ["ecx=buffer:0x124"]
+level = "readable"
+
+[text_index_destruct]
+address = 0x0060ec70
+args = ["ecx=text-index-empty"]
+returns = "none"
+level = "readable"
+
+[text_index_delete]
+address = 0x0060ec50
+args = ["ecx=text-index-empty", "only-of:1"]
+level = "readable"
+
+[text_indexes_init]
+address = 0x0060e640
+args = []
+globals = { text_indexes = "zeros:0x490", text_index_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[text_indexes_construct]
+address = 0x0060e650
+args = []
+globals = { text_indexes = "zeros:0x490", text_index_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[text_indexes_register]
+address = 0x0060e670
+args = []
+returns = "none"
+level = "readable"
+
+[text_indexes_destruct]
+address = 0x0060e680
+args = []
+globals = { text_indexes = "text-indexes-empty" }
+returns = "none"
+level = "readable"
+
+[string_pool_construct]
+address = 0x0060f5b0
+args = ["ecx=buffer:0x1c"]
+level = "readable"
+
+[string_pool_destruct]
+address = 0x0060f5a0
+args = ["ecx=text-string-pool-object"]
+returns = "none"
+level = "readable"
+
+[string_pool_delete]
+address = 0x0060f5d0
+args = ["ecx=text-string-pool-object", "only-of:1"]
+level = "readable"
+
+[string_pool_clear]
+address = 0x0060f640
+args = ["ecx=text-string-pool-object"]
+level = "readable"
+
+[string_pool_reset]
+address = 0x0060f5f0
+args = ["ecx=text-string-pool-object", "control-arena-size"]
+level = "readable"
+
+[string_pool_add]
+address = 0x0060f660
+args = ["ecx=text-string-pool-filled", "text-pool-string"]
+level = "readable"
+
+[text_labels_free]
+address = 0x0060f6c0
+args = []
+globals = { text_labels = "text-labels-block", text_label_count = "text-label-count" }
+returns = "none"
+level = "readable"
+
+[text_buffer_init]
+address = 0x0060f560
+args = []
+globals = { text_buffer = "zeros:0x24" }
+returns = "none"
+level = "readable"
+
+[text_buffer_construct]
+address = 0x0060f570
+args = []
+globals = { text_buffer = "zeros:0x24" }
+returns = "none"
+level = "readable"
+
+[text_buffer_register]
+address = 0x0060f580
+args = []
+returns = "none"
+level = "readable"
+
+[text_buffer_destruct]
+address = 0x0060f590
+args = []
+globals = { text_buffer = "text-string-pool" }
+returns = "none"
+level = "readable"
+
+[script_keyword]
+address = 0x0060f6f0
+args = ["text-script-cursor"]
+level = "readable"
 
 [debug_trace]
 address = 0x005f98b0
@@ -12587,10 +12816,6 @@ recompiled = true
 address = 0x004a8480
 recompiled = true
 
-[text_reader_init]
-address = 0x0060e7a0
-recompiled = true
-
 [sprite_copy_surface]
 address = 0x005f8080
 args = ["ecx=drawing-sprite", "drawing-surface", "span:1,8", "span:1,8", "only-of:16,32,64", "only-of:8,16,32", "only-of:1", "only-of:1"]
@@ -12781,10 +13006,6 @@ recompiled = true
 address = 0x0059fa80
 recompiled = true
 
-[window_set_bounds]
-address = 0x0060c4b0
-recompiled = true
-
 [window_set_font]
 address = 0x60ca60
 args = ["ecx=list-box-base", "drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null"]
@@ -12846,10 +13067,6 @@ level = "native"
 # and its font of a size and style (font_get's), the font for text without
 # one, the text's colours, and the rest of the controls' defaults.
 
-[text_close]
-address = 0x0060e6a0
-recompiled = true
-
 [language_set]
 address = 0x00628af0
 args = ["int32"]
@@ -12888,10 +13105,6 @@ recompiled = true
 
 [popup_set_default_fonts]
 address = 0x006139e0
-recompiled = true
-
-[button_set_default_fonts]
-address = 0x0060b2b0
 recompiled = true
 
 [font_table_create]
@@ -13920,6 +14133,173 @@ recompiled = true
 # the tooltip. The compiler inlines the engine's string copies and heap, the window's wrapper and the surface's
 # setters of its text styles. The control's constructor and the window's
 # making are the stubs'.
+# The control's base and the button's input (civ3/ui/button_input.cpp).
+[control_construct]
+address = 0x0060ad90
+args = ["ecx=buffer:0x6d4"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", control_vtable = "image", control_part_vtable = "image" }
+level = "readable"
+
+[control_reset]
+address = 0x0060af60
+args = ["ecx=engine-control"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[button_base_destruct]
+address = 0x0060aee0
+args = ["ecx=engine-control"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", control_vtable = "image", control_part_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[control_delete]
+address = 0x0060aec0
+args = ["ecx=engine-control", "only-of:1"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", control_vtable = "image", control_part_vtable = "image" }
+level = "readable"
+
+[control_part_delete]
+address = 0x0060ba50
+args = ["ecx=engine-control-part", "only-of:1"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", control_vtable = "image", control_part_vtable = "image" }
+level = "readable"
+
+[button_set_text_style0]
+address = 0x0060b1c0
+args = ["ecx=engine-control-styled", "only-of:-1,0,0x80000000", "only-of:-1", "only-of:1,2", "only-of:1,2"]
+globals = { jgl = "drawing-jgl", control_palette = "drawing-palette-or-null" }
+returns = "none"
+level = "readable"
+
+[button_set_text_style1]
+address = 0x0060b200
+args = ["ecx=engine-control-styled", "only-of:-1,0,0x80000000", "only-of:-1", "only-of:1,2", "only-of:1,2"]
+globals = { jgl = "drawing-jgl", control_palette = "drawing-palette-or-null" }
+returns = "none"
+level = "readable"
+
+[button_set_text_style2]
+address = 0x0060b240
+args = ["ecx=engine-control-styled", "only-of:-1,0,0x80000000", "only-of:-1", "only-of:1,2", "only-of:1,2"]
+globals = { jgl = "drawing-jgl", control_palette = "drawing-palette-or-null" }
+returns = "none"
+level = "readable"
+
+[button_set_default_text_style]
+address = 0x0060b280
+args = ["span:0,255", "only-of:-1", "only-of:1", "only-of:1"]
+level = "readable"
+
+[button_set_default_fonts]
+address = 0x0060b2b0
+args = ["drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null"]
+level = "readable"
+
+[button_set_text]
+address = 0x0060b2e0
+args = ["ecx=engine-control", "string"]
+level = "readable"
+
+[control_static_init]
+address = 0x0060ba60
+args = []
+globals = { control_static_word = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[button_mouse_move]
+address = 0x0060ab30
+args = ["ecx=engine-control-input", "engine-control-pointer", "engine-control-pointer"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[button_mouse_leave]
+address = 0x0060ad00
+args = ["ecx=engine-control-input", "span:-257,1280", "span:-257,1024"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[button_press]
+address = 0x0060b400
+args = ["ecx=engine-control-input", "span:-257,1280", "span:-257,1024"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[button_release]
+address = 0x0060b530
+args = ["ecx=engine-control", "span:-257,1280", "span:-257,1024"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[control_ignore]
+address = 0x0060b5f0
+args = ["ecx=engine-control", "span:-257,1280", "span:-257,1024"]
+level = "readable"
+
+[button_forward_held]
+address = 0x0060b600
+args = ["ecx=engine-control-input", "span:-257,1280", "span:-257,1024"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[button_drag]
+address = 0x0060b630
+args = ["ecx=engine-control-input", "engine-control-pointer", "engine-control-pointer"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[button_show_tip_now]
+address = 0x0060b7d0
+args = ["ecx=engine-control-input", "span:-257,1280", "span:-257,1024"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", scroll_bar_width = "only-of:10,20" }
+returns = "none"
+level = "readable"
+
+[button_click]
+address = 0x0060b7f0
+args = ["ecx=engine-control-input", "span:-257,1280", "span:-257,1024"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[control_refresh1]
+address = 0x0060b8d0
+args = ["ecx=engine-control", "int32"]
+returns = "none"
+level = "readable"
+
+[button_timer]
+address = 0x0060b8e0
+args = ["engine-control-event", "engine-control"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", scroll_bar_width = "only-of:10,20" }
+returns = "none"
+level = "readable"
+
+[button_timer_event]
+address = 0x0060b900
+args = ["ecx=engine-control-input", "engine-control-event"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", scroll_bar_width = "only-of:10,20" }
+returns = "none"
+level = "readable"
+
+[control_set_state]
+address = 0x0060ba10
+args = ["ecx=engine-control", "engine-control-state"]
+returns = "none"
+level = "readable"
+
+[radio_group_select]
+address = 0x00633ec0
+recompiled = true
+
 [button_construct]
 address = 0x00609f50
 args = ["ecx=pointer:0x6d4"]
@@ -13935,10 +14315,6 @@ level = "native"
 address = 0x0060b370
 args = ["ecx=button-tooltip", "string-or-null"]
 level = "native"
-
-[control_construct]
-address = 0x0060ad90
-recompiled = true
 
 # Making a form (civ3/engine/window_create.cpp, docs/re/engine-windows.md,
 # "Making a window"): its surface and frame sprites, and the window's
@@ -14031,10 +14407,6 @@ recompiled = true
 
 [popup_set_position]
 address = 0x00610d90
-recompiled = true
-
-[choice_list_add]
-address = 0x0060c840
 recompiled = true
 
 # The context menu (civ3/ui/context_menu.cpp, docs/re/interface.md, "The
@@ -14130,18 +14502,6 @@ recompiled = true
 
 [popup_choices_value]
 address = 0x0061fb80
-recompiled = true
-
-[button_set_text_style0]
-address = 0x0060b1c0
-recompiled = true
-
-[button_set_text_style1]
-address = 0x0060b200
-recompiled = true
-
-[button_set_text_style2]
-address = 0x0060b240
 recompiled = true
 
 # The game's popup form's slot can_show (civ3/ui/popup.cpp, docs/re/
@@ -14309,10 +14669,6 @@ address = 0x005fe130
 args = ["ecx=drawing-markup-surface", "drawing-markup-text", "one-of:0,1,8,16,24,64,320", "drawing-text-lines", "drawing-text-line-count"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "int32" }
-
-[list_part_reset]
-address = 0x0060c100
-recompiled = true
 
 [list_box_draw]
 address = 0x00616160
@@ -15080,6 +15436,42 @@ address = 0x0041e2c0
 args = ["ecx=city-form", "city-form-x", "city-form-y"]
 globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2,3", "game+0x20" = "only-of:0x198a7fe,0x190a7fe", screen_width = "only-of:1024", screen_height = "only-of:768", scenario_goods = "city-form-goods", scenario_good_count = "city-form-good-count" }
 returns = "none"
+level = "native"
+
+# The region map's tooltips: the hover's timer, its callback, the showing
+# and hiding of a tooltip, and the map's deleting destructor.
+[region_map_show_tip]
+address = 0x0060f3b0
+args = ["ecx=engine-regions-tip-shown", "engine-region-index"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "object:thiscall1@0x0", region_map_vtable = "image", region_tip_font = "pointer-or-null", default_font = "pointer", scroll_bar_width = "only-of:10,20" }
+returns = "none"
+level = "native"
+
+[region_map_timer]
+address = 0x0060f390
+args = ["engine-region-index", "engine-regions-tip-shown"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "object:thiscall1@0x0", region_map_vtable = "image", region_tip_font = "pointer-or-null", default_font = "pointer", scroll_bar_width = "only-of:10,20" }
+returns = "none"
+level = "readable"
+
+[region_map_hover]
+address = 0x0060f4a0
+args = ["ecx=engine-regions-hover", "engine-region-id", "engine-region-detail", "engine-region-owner"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "object:thiscall1@0x0", region_map_vtable = "image", region_tip_font = "pointer-or-null", default_font = "pointer", scroll_bar_width = "only-of:10,20" }
+returns = "none"
+level = "native"
+
+[region_map_hide_tip]
+address = 0x0060f520
+args = ["ecx=engine-regions-tip"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "object:thiscall1@0x0", region_map_vtable = "image", region_tip_font = "pointer-or-null", default_font = "pointer", scroll_bar_width = "only-of:10,20" }
+returns = "none"
+level = "native"
+
+[table_delete]
+address = 0x0060f050
+args = ["ecx=engine-regions", "only-of:1"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "object:thiscall1@0x0", region_map_vtable = "image", region_tip_font = "pointer-or-null", default_font = "pointer", scroll_bar_width = "only-of:10,20" }
 level = "native"
 
 [region_map_add]
@@ -16752,14 +17144,6 @@ level = "readable"
 
 # The hit regions' hover and the tooltip's hide that the pointer's move
 # calls (civ3/engine/window_routing.cpp).
-[region_map_hover]
-address = 0x0060f4a0
-recompiled = true
-
-[region_map_hide_tip]
-address = 0x0060f520
-recompiled = true
-
 # The input's routing (civ3/engine/window_routing.cpp): the key and button
 # bridges, the typed characters' ring and the input's window.
 [window_route_key]
@@ -16836,10 +17220,6 @@ recompiled = true
 address = 0x00613990
 recompiled = true
 
-[engine_string_pool_shutdown]
-address = 0x0060f640
-recompiled = true
-
 # The engine's start and shutdown, the cursor's metrics and its static
 # sprite (civ3/engine/engine_start.cpp). The start's only caller passes
 # 0x9a87, and the module's path, its window's title and icon 0x8b.
@@ -16893,10 +17273,6 @@ args = []
 globals = { engine_cursor_sprite = "image" }
 returns = "none"
 level = "readable"
-
-[control_reset]
-address = 0x0060af60
-recompiled = true
 
 # The pointer's point in a window's coordinates, less the host window's
 # corner for the host's window (civ3/engine/window_host.cpp).
@@ -18853,6 +19229,76 @@ args = ["only-of:0x80000000", "only-of:-1", "only-of:0", "only-of:1", "only-of:0
 level = "readable"
 returns = "none"
 globals = { list_color_defaults = "image" }
+
+# The list part (civ3/ui/list_part.cpp, docs/re/engine-controls.md).
+[list_part_construct]
+address = 0x0060bda0
+args = ["ecx=buffer:0xfc"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+level = "native"
+
+[popup_1bec_destruct]
+address = 0x0060bfc0
+args = ["ecx=control-list-part-full"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+returns = "none"
+level = "native"
+
+[list_part_delete]
+address = 0x0060bfa0
+args = ["ecx=control-list-part-full", "only-of:1"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+level = "native"
+
+[list_part_reset]
+address = 0x0060c100
+args = ["ecx=control-list-part-full"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+returns = "none"
+level = "native"
+
+[list_part_prepare]
+address = 0x0060c300
+args = ["ecx=control-list-part-full"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+level = "native"
+
+[window_set_bounds]
+address = 0x0060c4b0
+args = ["ecx=control-list-part-full", "span:0,1024", "span:0,768", "span:0,1024", "span:0,768", "control-arena-size"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+level = "native"
+
+[list_part_set_bounds_rect]
+address = 0x0060c620
+args = ["ecx=control-list-part-full", "control-list-rect", "control-arena-size"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+level = "native"
+
+[list_part_set_allocation]
+address = 0x0060c660
+args = ["ecx=control-list-part-full", "control-arena-size"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+level = "native"
+
+[list_part_set_arena]
+address = 0x0060c7a0
+args = ["ecx=control-list-part-full", "control-arena"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+level = "native"
+
+[choice_list_add]
+address = 0x0060c840
+args = ["ecx=control-list-part-full", "control-list-text", "int32"]
+globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+level = "native"
+
+[scroll_bar_width_init]
+address = 0x0060cb90
+args = []
+globals = { scroll_bar_width = "only-of:0" }
+returns = "none"
+level = "readable"
 
 [list_part_select_id]
 address = 0x0060c880

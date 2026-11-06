@@ -5,6 +5,7 @@
 #pragma once
 
 #include "civ3/native.h"
+#include "civ3/engine/arena.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -55,6 +56,44 @@ struct TextReader : View<TextReader, TextReaderLayout> {
 
 	// What fgets is asked for: a line of up to 0x1fe bytes and its NUL.
 	static constexpr uint32_t line_max = 0x1ff;
+};
+
+// One of the text files' key indexes (text_indexes, four of them), 0x124
+// bytes: a file's name and the offsets of its keys, each an offset and the
+// key after it in the arena's buffer. Nothing in the game fills them, so
+// their counts stay 0 (docs/re/engine.md).
+struct TextIndexLayout {
+	uint32_t vtable;                   // 0x000, globals::text_index_vtable
+	char name[0x104];                  // 0x004
+	int32_t count;                     // 0x108, the keys
+	embed<Arena> arena;                // 0x10c, its buffer at 0x114
+};
+static_assert(offsetof(TextIndexLayout, name) == 0x004);
+static_assert(offsetof(TextIndexLayout, count) == 0x108);
+static_assert(offsetof(TextIndexLayout, arena) == 0x10c);
+static_assert(sizeof(TextIndexLayout) == 0x124);
+
+struct TextIndex : View<TextIndex, TextIndexLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, name, count, arena)
+
+	static constexpr uint32_t size = 0x124;
+	static constexpr uint32_t count_of = 4;
+};
+
+// The string pool, an arena that keeps copies of strings, 0x1c bytes; the
+// game's one is text_buffer, which holds the labels.
+struct StringPoolLayout {
+	uint32_t vtable;                   // 0x00, the arena's, then globals::string_pool_vtable
+	uint8_t arena[0x14];               // 0x04, the rest of the Arena
+	uint32_t filled;                   // 0x18, 1 once reset has given it a buffer
+};
+static_assert(offsetof(StringPoolLayout, filled) == 0x18);
+static_assert(sizeof(StringPoolLayout) == 0x1c);
+
+struct StringPool : View<StringPool, StringPoolLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, filled)
 };
 
 // The engine's mapped file (0x0062ae90), 0x14 bytes: a file mapped

@@ -99,3 +99,74 @@ are not an asserted upper bound on that API. Position tests include values
 outside zero through127: preferences forwards signed INI volume values
 without clamping, leaving the scrollbar setter to clamp them. Empty list
 range updates pass zero and count minus one.
+
+## The list part
+
+The list part's constructor (`0x0060bda0`) makes its arena, its rows (a
+complete name list, whose virtual base takes `object_arena` and clears it)
+and sets its defaults from two tables: `list_part_image_defaults`
+(0x00730094, 0x48 bytes of initialised data, two words of which the
+startup changes: 0x007300a4 by `ui_styles_init` and the flags at 0x007300d8,
+bit 2, by 0x0056c211) and `list_part_live_defaults` (0x00cad4b8, zero until
+`control_set_default_fonts` and `ui_styles_init` fill its fonts and colours).
+The reset (`list_part_reset`) clears the rows, frees the arena's buffer,
+forgets the owner's arena and sets the defaults again. The destructor
+(still named `popup_1bec_destruct` in overrides.toml, as hand-written callers
+use that name) clears the rows twice, through the list's class and its
+base's, and gives the arena it held back to `object_arena`.
+
+The setters of bounds, allocation and arena reset the part, then clear the
+rows (inlined) on a list that the reset left empty, then resize the arena
+when a size is given: 4 if it cannot have it. `list_part_prepare` clears
+first, so its two later inlined clears never find a row (coverage.py).
+`list_part_set_bounds_rect` and `choice_list_add` pass their callers'
+rectangle and text, which the callers do not test; 3 for none.
+
+The scroll bars' width (`scroll_bar_width`) is `GetSystemMetrics(SM_CYHSCROLL)`
+from a static initializer.
+
+## The button's input
+
+The control's base (`control_construct`, its reset at vtable slot 0x170 and
+its destructor) holds two engine timers: the hover's, which shows the
+tooltip after the button's delay (+0x630, 0 shows it at once), and the
+repeat's, which repeats a held press after `repeat_delay` (-1 for none)
+and then every `repeat_interval` (the delay when that is not positive).
+Both call back `button_timer` (event, control): 0 shows the tooltip at the
+control's area on the screen, 1 starts the repeat's interval, 2 repeats the
+press (slot 0x78 at 0, 0).
+
+The pointer's entering plays the button's sound (only with the IFC
+project, which never exists), tells the parent (slot 0xc4) and hook 14,
+and starts the hover's timer. The press tells the parent (slot 0xd0) and
+hook 26 the first time; a press again notes its time, tells the parent's
+slot 0xc8 and hook 24 and repeats where the parent's answer is non-zero.
+The release sleeps out the button's least press time (+0x618) before it
+tells the parent (slot 0xcc) and hook 25. The click (slot 0x78) calls the
+ids -1 and -2's hooks (ui_defaults +0x44, +0x48), hook 27, the radio
+group's choice and, without a group, the parent (slot 0xd4); the group's
+choice (0x00633ec0) returns 0 on every path, so a grouped button never
+tells the parent of its click. A quiet button (+0x624) tells no one. Its
+press and click callbacks (+0x62c, +0x628) are called with its id.
+
+Several of these read the parent, and its hooks through it, without testing
+it: a control gets input only once button_create has given it a parent.
+The control's area comes from its jgl surface (+0x278, slot 0xd0); a
+control without one reads its rectangle's uninitialised local, which no
+control receiving input has.
+
+The text style setters change the control's surface only once it has a
+parent; their result is not read. The buttons' default text style setter
+(`0x0060b280`) has one caller, `ui_styles_init`, with a palette index, -1
+and offsets 1, 1.
+
+## Region tooltips
+
+A region map's hover (`0x0060f4a0`, from the pointer dispatch 0x00608a30)
+notes its owner window, then finds the entry of the id and detail: with a
+tooltip it starts the map's timer (`region_map_timer`, the entry's index,
+the map's delay); the entry is noted with or without one. The timer shows
+the entry's tooltip at its rectangle moved to the screen, in the map's font
+or else the regions' default (0x00cadbe8, which 0x0054d151 sets) or the
+engine's, with the map's colour and background. The hiding stops the timer
+and hides the tooltip unless no entry is hovered.

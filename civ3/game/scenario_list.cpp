@@ -44,7 +44,7 @@ CIV3_HAND_WRITTEN(atexit);
 CIV3_RECOMPILED(name_list_construct);
 CIV3_RECOMPILED(name_list_add);
 CIV3_RECOMPILED(name_list_sort);
-CIV3_RECOMPILED(window_set_bounds);
+CIV3_HAND_WRITTEN(window_set_bounds);
 CIV3_RECOMPILED(window_set_font);
 CIV3_RECOMPILED(window_set_text_color);
 CIV3_RECOMPILED(font_get);

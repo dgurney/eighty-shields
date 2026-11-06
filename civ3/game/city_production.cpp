@@ -68,7 +68,7 @@ CIV3_RECOMPILED(city_resisting_citizens);
 CIV3_RECOMPILED(city_add_citizen);
 CIV3_RECOMPILED(citizen_init);
 CIV3_HAND_WRITTEN(text_reader_construct);
-CIV3_RECOMPILED(text_reader_base_destruct);
+CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(dataio_destruct);

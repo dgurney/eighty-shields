@@ -665,7 +665,7 @@ def stubs():
                  "engine_check_sprites_shutdown", "fonts_shutdown",
                  "engine_dialog_defaults_shutdown", "engine_ui_shutdown", "palette_manager_shutdown"):
         start[name] = Guest(0, ("ret",), game=True)
-    start["engine_string_pool_shutdown"] = Guest(0, ("ret",), this=True, game=True)
+    start["string_pool_clear"] = Guest(0, ("ret",), this=True, game=True)
     start["engine_release_jgl"] = Guest(0, ("xor eax, eax", "ret"), game=True,
                                         returns=zero("civ3/engine/startup.cpp returns 0"))
     return start | {
@@ -695,7 +695,7 @@ STUB_ENTRIES = {0x006343D0: "engine_load_jgl", 0x006069C0: "engine_ui_init", 0x0
                 0x0061F330: "engine_radio_sprites_shutdown", 0x0061DCF0: "engine_check_sprites_shutdown",
                 0x0062B970: "fonts_shutdown", 
                 0x00613990: "engine_dialog_defaults_shutdown", 0x00606A00: "engine_ui_shutdown",
-                0x005FC160: "palette_manager_shutdown", 0x0060F640: "engine_string_pool_shutdown",
+                0x005FC160: "palette_manager_shutdown", 0x0060F640: "string_pool_clear",
                 0x00634390: "engine_release_jgl",
                 0x00606B70: "window_cursor_update", 0x00606780: "window_present_rectangle",
                 0x00607030: "window_draw_frame", 0x0060F4A0: "region_map_hover", 0x0060F520: "region_map_hide_tip", 0x0060AF60: "control_reset", 0x00604E80: "window_resize_base", 0x0061FF50: "text_field_paint", 0x0061F610: "text_field_make",

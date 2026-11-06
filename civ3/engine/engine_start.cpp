@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(direct_draw_shutdown);
 CIV3_RECOMPILED(engine_radio_sprites_shutdown);
 CIV3_RECOMPILED(engine_check_sprites_shutdown);
 CIV3_RECOMPILED(engine_dialog_defaults_shutdown);
-CIV3_RECOMPILED(engine_string_pool_shutdown);
+CIV3_HAND_WRITTEN(string_pool_clear);
 
 namespace {
 
@@ -117,7 +117,7 @@ CIV3_CDECL(engine_shutdown) {
 	civ3::call(c, civ3_debug_trace);
 	civ3::call(c, civ3_engine_ui_shutdown);
 	civ3::call(c, civ3_palette_manager_shutdown);
-	civ3::call_method(c, civ3_engine_string_pool_shutdown, civ3::globals::text_buffer);
+	civ3::call_method(c, civ3_string_pool_clear, civ3::globals::text_buffer);
 	return civ3::call(c, civ3_engine_release_jgl);
 }
 

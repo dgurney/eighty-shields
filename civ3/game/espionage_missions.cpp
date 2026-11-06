@@ -36,7 +36,7 @@ CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(player_civ_formal_name);
 CIV3_RECOMPILED(player_civ_adjective);
 CIV3_RECOMPILED(find_nearest_city);

@@ -29,9 +29,9 @@
 
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
-CIV3_RECOMPILED(text_read_number);
-CIV3_RECOMPILED(text_close);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_read_number);
+CIV3_HAND_WRITTEN(text_close);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(error_message);
 CIV3_HAND_WRITTEN(language_set);

@@ -6,6 +6,8 @@
 // inlines its getters.
 #pragma once
 
+#include "civ3/engine/arena.h"
+
 #include "civ3/native.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/name_list.h"
@@ -20,15 +22,19 @@ namespace civ3 {
 // sets the rest from its defaults.
 struct ListBoxBaseLayout {
 	uint32_t vtable;                   // 0x00, slot 4 attaches the box (list_box_attach)
-	uint8_t pad0[0x28 - 0x04];
+	embed<Arena> arena;                // 0x04, the rows' own, of allocation_bytes
+	uint32_t external_arena;           // 0x1c, an arena of the owner's for the rows (list_part_set_arena)
+	int32_t allocation_bytes;          // 0x20, the rows' arena's size; 0 for the heap, -1 for none set
+	uint32_t flags;                    // 0x24, 3 once its bounds are set
 	int32_t x;                         // 0x28, in its parent
 	int32_t y;                         // 0x2c
 	int32_t width;                     // 0x30
 	int32_t height;                    // 0x34
 	int32_t text_indent;               // 0x38, which a row's text leaves at its left [guess]
-	uint8_t pad1[0x4c - 0x3c];
+	int32_t unknown_3c, unknown_40;    // 0x3c
+	uint32_t unknown_44, unknown_48;   // 0x44
 	int32_t unknown_4c;                // 0x4c, 0x1e from the scenario screen
-	uint8_t pad2[0x58 - 0x50];
+	uint32_t unknown_50, unknown_54;   // 0x50
 	// Rows in columns: their count (1 for a box of one column, which
 	// scrolls up and down; more scroll across), and the rows of each.
 	int32_t columns;                   // 0x58
@@ -37,7 +43,8 @@ struct ListBoxBaseLayout {
 	// asks for its own.
 	int32_t window_width;              // 0x60
 	int32_t window_height;             // 0x64
-	uint8_t pad3[0x74 - 0x68];
+	int32_t unknown_68, unknown_6c;    // 0x68
+	uint32_t unknown_70;               // 0x70
 	// The text's three fonts and styles, as the box's surface takes them
 	// (SurfaceLayout's).
 	uint32_t fonts[3];                 // 0x74
@@ -45,9 +52,9 @@ struct ListBoxBaseLayout {
 	int32_t shadow_colors[3];          // 0x8c
 	int32_t shadow_dx[3];              // 0x98
 	int32_t shadow_dy[3];              // 0xa4
-	uint8_t pad4[0xb8 - 0xb0];
+	uint32_t unknown_b0, unknown_b4;   // 0xb0
 	int32_t unknown_b8;                // 0xb8, 1 from the clear
-	uint8_t pad5[0xc0 - 0xbc];
+	uint32_t unknown_bc;               // 0xbc
 	// The rows: each a name list's item of its text, whose node's id is
 	// the row's, and whose tag is its height in lines.
 	embed<NameList> rows;              // 0xc0
@@ -76,9 +83,10 @@ static_assert(sizeof(ListBoxBaseLayout) == 0xfc);
 
 struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, x, y, width, height, text_indent, unknown_4c, columns, column_rows, window_width,
-	            window_height, fonts, text_colors, shadow_colors, shadow_dx, shadow_dy, unknown_b8, rows, selected,
-	            unknown_f4)
+	CIV3_FIELDS(vtable, arena, external_arena, allocation_bytes, flags, x, y, width, height, text_indent, unknown_3c,
+	            unknown_40, unknown_44, unknown_48, unknown_4c, unknown_50, unknown_54, columns, column_rows,
+	            window_width, window_height, unknown_68, unknown_6c, unknown_70, fonts, text_colors, shadow_colors,
+	            shadow_dx, shadow_dy, unknown_b0, unknown_b4, unknown_b8, unknown_bc, rows, selected, unknown_f4)
 
 	static constexpr uint32_t attach = 0x4;
 

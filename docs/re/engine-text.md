@@ -141,3 +141,48 @@ callbacks set its bits one, two, and four. Atexit invokes them in reverse
 registration order, so their prior guard values are six, four, and zero.
 Their own bit is always clear on entry; there is no second destructor call
 or reinitialization of these process-static objects.
+
+## Fields, key indexes and the string pool
+
+The field reader (`0x0060eb70`) copies the line from the reader's `next`
+up to a comma or the line's end into the field buffer, moves `next` past
+the comma (not past the line's end) and trims the copy with
+`string_trim`, whose trimming of an empty field reads the byte before the
+buffer: a heap block's header, never a space. The number and bit readers
+pass the field to `parse_engine_number` and `parse_binary`. The pooled
+readers copy the line or field into `text_buffer`, the string pool, with
+`string_pool_add`, which copies the terminator too and does not test the
+arena's result: the label file's load (`labels_load`, 0x005506a0) resets the
+pool to 0xc320 bytes with "-Nil-" first, then reads 0x362 lines whatever the
+file holds; a read at the file's end would copy from a null line. The text
+test reads its pooled lines only as far as its file has them.
+
+`text_reader_init` frees the old buffers (closing the file), then allocates
+the line and the field buffers: 0, or 4 when either allocation fails (the
+line's is kept then). The global reader's static constructor gives it
+buffers of 0x200 bytes; its exit destructor puts its vtable back and frees
+them.
+
+The key indexes (`text_indexes`, four of 0x124 bytes) are made and
+destroyed only by their static constructor and atexit destructor, through
+the vector iterators; their counts start at zero and nothing else writes
+them (engine.md, "The search path"). `text_index_find` therefore never
+calls the lookup in a game. The lookup (`0x0060ec90`) is kept as the
+original has it, a do-while over the keys that its caller only enters with
+keys, comparing the file's name (".txt" added to a name without a dot) and
+the key without its `#` without case; the text test's states with filled
+indexes still reach it.
+
+`text_buffer_check_ptr` returns a pointer inside the pool's buffer, past its
+start, unchanged, the buffer's start for any address up to it (null among
+them: a label the file did not give) and 0 past its end. Its 199 callers
+pass labels and other computed pointers, which the code does not bound.
+
+`script_keyword` (`0x0060f6f0`) matches the popup script's 24 keywords
+(`script_keywords`: xs, ys, "x ", "y ", "col ", caption, ...) in order
+against the start of the line, without case and by the keyword's length,
+moves the line past the first match and trims the rest. Its two callers
+pass the address of a local; the null test is never taken.
+
+The preferences' two static initializers copy two words of the
+uninitialised data (zero) into `prefs_value` and the word after it.

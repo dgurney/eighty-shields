@@ -13,9 +13,9 @@
 #include <cstring>
 #include <string>
 
-CIV3_RECOMPILED(text_read_field);
-CIV3_RECOMPILED(text_read_number);
-CIV3_RECOMPILED(text_read_bits);
+CIV3_HAND_WRITTEN(text_read_field);
+CIV3_HAND_WRITTEN(text_read_number);
+CIV3_HAND_WRITTEN(text_read_bits);
 
 namespace {
 

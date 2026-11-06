@@ -14,6 +14,7 @@ CIV3_HAND_WRITTEN(timer_start_window);
 CIV3_HAND_WRITTEN(window_to_screen);
 CIV3_RECOMPILED(window_show_tip);
 CIV3_RECOMPILED(tooltip_hide);
+CIV3_HAND_WRITTEN(region_map_show_tip);
 
 namespace civ3::ui {
 
@@ -89,7 +90,7 @@ void region_map_initialize(rc::Cpu& c, RegionMap map) {
 	map.capacity() = 0;
 	map.count() = 0;
 	map.entries() = 0;
-	map.show_tooltips() = 0;
+	map.owner() = 0;
 	map.font() = 0;
 	map.unused_14() = 0;
 	map.color() = -1;
@@ -190,7 +191,86 @@ int32_t region_map_add(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail,
 	return index;
 }
 
+// show_tip(index): the tooltip of the entry `index` shown at its rectangle
+// on the screen, in the map's font (or the tooltips' default, or the
+// engine's), colour and background, once the hover's timer has run out; not
+// without an owner or a tooltip. The rectangle and the point the owner
+// turns into screen coordinates are locals whose addresses it passes on.
+void region_map_show_tip(rc::Cpu& c, RegionMap map, int32_t index) {
+	call_method(c, civ3_timer_stop, map.timer().addr);
+	if (!map.owner()) return;
+	const RegionEntry entry = map.entries()[index];
+	if (!entry.tooltip()) return;
+	const UiRect rect(c, c.esp - 0x10);
+	const uint32_t x = c.esp - 0x18, y = c.esp - 0x14;
+	rect.left() = entry.rect().left();
+	rect.top() = entry.rect().top();
+	rect.right() = entry.rect().right();
+	rect.bottom() = entry.rect().bottom();
+	rc::wr32(c.mem, x, 0);
+	rc::wr32(c.mem, y, 0);
+	method_at(c, 0x20, civ3_window_to_screen, map.owner(), {x, y});
+	const int32_t dx = static_cast<int32_t>(rc::rd32(c.mem, x)), dy = static_cast<int32_t>(rc::rd32(c.mem, y));
+	rect.left() += dx;
+	rect.top() += dy;
+	rect.right() += dx;
+	rect.bottom() += dy;
+	uint32_t font = map.font();
+	if (!font) font = rc::rd32(c.mem, globals::region_tip_font);
+	if (!font) font = rc::rd32(c.mem, globals::default_font);
+	rc::wr32(c.mem, globals::ui_defaults, font);
+	rc::wr32(c.mem, globals::ui_defaults + 0x10, static_cast<uint32_t>(map.color().get()));
+	rc::wr32(c.mem, globals::text_back_color, map.background());
+	method_at(c, 0x20, civ3_window_show_tip, map.owner(), {static_cast<uint32_t>(entry.tooltip().get()), rect.addr});
+}
+
+// hover(id, detail, owner): the pointer over the entry of `id` and
+// `detail`, in `owner`: the timer started that shows its tooltip, if it has
+// one, and the entry noted. The owner is kept also without one.
+void region_map_hover(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail, uint32_t owner) {
+	map.owner() = owner;
+	for (int32_t i = 0; i < map.count(); ++i) {
+		const RegionEntry entry = map.entries()[i];
+		if (entry.id() != id || entry.detail() != detail) continue;
+		if (entry.tooltip()) {
+			call_method(c, civ3_timer_configure_method, map.timer().addr,
+			            {entries::region_map_timer, static_cast<uint32_t>(i), map.addr, map.hover_delay(), 5});
+			call_method(c, civ3_timer_start_window, map.timer().addr);
+		}
+		map.hover_id() = id;
+		map.hover_detail() = detail;
+		return;
+	}
+}
+
+// hide_tip(): the hover's timer stopped and the tooltip hidden, unless no
+// entry is hovered.
+void region_map_hide_tip(rc::Cpu& c, RegionMap map) {
+	if (map.hover_id() == -1 && map.hover_detail() == -1) return;
+	call_method(c, civ3_timer_stop, map.timer().addr);
+	call(c, civ3_tooltip_hide);
+	map.hover_id() = -1;
+	map.hover_detail() = -1;
+}
+
+uint32_t table_delete(rc::Cpu& c, RegionMap map, uint8_t flags) {
+	direct<table_destruct>(c, map);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(map.addr));
+	return map.addr;
+}
+
 } // namespace civ3::ui
+
+// The hover timer's callback (index, map).
+CIV3_CDECL(region_map_timer) {
+	if (A(1)) civ3::call_method(c, civ3_region_map_show_tip, A(1), {A(0)});
+	return c.eax;
+}
+
+CIV3_ADAPTER(region_map_show_tip, civ3::ui::region_map_show_tip);
+CIV3_ADAPTER(region_map_hover, civ3::ui::region_map_hover);
+CIV3_ADAPTER(region_map_hide_tip, civ3::ui::region_map_hide_tip);
+CIV3_ADAPTER(table_delete, civ3::ui::table_delete);
 
 CIV3_ADAPTER(rect_contains, civ3::ui::rect_contains);
 CIV3_ADAPTER(region_map_at, civ3::ui::region_map_at);

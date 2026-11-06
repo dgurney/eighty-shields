@@ -26,7 +26,7 @@ CIV3_RECOMPILED(popup_set_choice_height);
 CIV3_RECOMPILED(popup_set_choice_spacing);
 CIV3_RECOMPILED(popup_set_position);
 CIV3_RECOMPILED(list_box_add);
-CIV3_RECOMPILED(choice_list_add);
+CIV3_HAND_WRITTEN(choice_list_add);
 CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(window_set_title);

@@ -43,7 +43,7 @@ CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(mp_check_current_combat);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_RECOMPILED(message_log_add);
