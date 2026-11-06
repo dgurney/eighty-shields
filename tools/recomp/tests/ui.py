@@ -271,6 +271,10 @@ from . import engine_menus
 KINDS |= engine_menus.KINDS
 ORDER += engine_menus.ORDER
 GUESTS |= engine_menus.GUESTS
+from . import engine_choice_draw
+KINDS |= engine_choice_draw.KINDS
+ORDER += engine_choice_draw.ORDER
+GUESTS |= engine_choice_draw.GUESTS
 from . import engine_list_controls
 KINDS |= engine_list_controls.KINDS
 ORDER += engine_list_controls.ORDER
@@ -1312,6 +1316,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_list_box.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_check_box.KINDS:
         return engine_check_box.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_choice_draw.KINDS:
+        return engine_choice_draw.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_menus.KINDS:
         return engine_menus.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_list_controls.KINDS:

@@ -16,8 +16,8 @@ struct CheckBoxLayout {
 	int32_t unknown_04;                // 0x04, 0 from the constructor and the reset
 	int32_t unknown_08;                // 0x08
 	int32_t unknown_0c;                // 0x0c
-	// Its pictures: check_box_images' as it is made or reset, unchecked,
-	// checked and the mark [guess].
+	// Its pictures: check_box_images' as it is made or reset, a row not
+	// checked, the row under the mouse and a checked row.
 	uint32_t images[3];                // 0x10
 	uint8_t pad0[0x694 - 0x1c];
 };

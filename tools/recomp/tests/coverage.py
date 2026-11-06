@@ -171,6 +171,15 @@ EXCEPTIONS: dict[str, Unreachable] = {
         'the second text sprite has one CRT startup initializer and one atexit registration; its own bit4 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
     'name_list_add_first': Unreachable((0x0061b8b0, 0x0061b8bf, 0x0061b8c3, 0x0061b8cf, 0x0061b904, 0x0061b90f, 0x0061b913, 0x0061b91f),
         'the inlined seeks by index take the loop index, 1 to count-1, and the counter modulo the count, from count down to 2: neither is negative, so the seek back from the end never runs (docs/re/engine-controls.md, The name list add at the front)'),
+    'check_box_draw_row': Unreachable((0x0061e7ba, 0x0061e7d1, 0x0061e7e0, 0x0061e7e4, 0x0061e808, 0x0061e80c, 0x0061e816,
+                                       0x0061e824, 0x0061e826, 0x0061e838, 0x0061eb67, 0x0061eb6b, 0x0061eb76, 0x0061eb78,
+                                       0x0061eb89, 0x0061eba4, 0x0061ebb5, 0x0061ebe1, 0x0061ebfb, 0x0061ec08, 0x0061ec2a,
+                                       0x0061ec34, 0x0061e93f, 0x0061ec71, 0x0061eca6),
+        "a check box's rows' lines (their items' word at +8) are 0: its add (check_box_set_text, 0x0061e130) stages 0 "
+        "for them, the list box's add (0x00618a10) too, and only the radio list's measure (0x0061c9b0) sets them, in "
+        "the popup's choices' shared rows only where their kind is the radio list's, whose prepares empty the rows; so "
+        "the rows above taller than one line and the one-line text never run. The rest are " + _INLINED_LIST
+        + " (docs/re/engine-controls.md, The radio list's and the check box's drawing)"),
     'context_menu_measure': Unreachable((0x0061b1db, 0x0061b1e7, 0x0061b1f8),
         'its only caller, context_menu_add_item (0x0061a09e), passes the text it rejected at 0x00619e9e when null, and no data holds its address: the measure of every slot for no text is never asked for (docs/re/engine-controls.md, The context menu)'),
     'check_box_paint': Unreachable((0x0061f02c, 0x0061f04d),

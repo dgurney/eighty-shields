@@ -4315,9 +4315,6 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x0062C810, "menu_bar_hover", 2, True),
             # The list part's constructor, which the check box's calls.
             (0x0060BDA0, "list_part_construct", 0, True),
-            # The radio list's and the check box's measures of their rows.
-            (0x0061C9B0, "radio_list_measure", 0, True),
-            (0x0061E390, "check_box_measure", 0, True),
             # The popup's choices' members (civ3/ui/popup_choices_parts.cpp):
             # their constructors, attaches, measures, resets and the setters
             # of their rows' allocation.
@@ -4740,6 +4737,7 @@ STUBS[0x00621b40] = "picker_selected_text"
 GAME_STUBS["picker_selected_text"] = Guest(0, (f"mov eax, dword ptr [{ui.engine_text.PICKER_ANSWER:#x}]", "ret"),
     this=True, game=True, returns=answers.pointer("a picker's selected row's name, or null", null=True))
 CALLBACKS |= ui.engine_menus.callbacks()
+CALLBACKS |= ui.engine_choice_draw.callbacks()
 # The context menu's press and release ask PtInRect of their rectangle.
 TEST_IMPORT_STUBS |= {name: TEST_IMPORT_STUBS["city_form_mouse_move"]
                       for name in ("context_menu_mouse_down", "context_menu_mouse_up")}

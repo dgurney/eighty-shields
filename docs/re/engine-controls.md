@@ -744,3 +744,64 @@ of the heap) at +0x2c and their limits at +0x54 (10 from the
 constructor). 0x0061fb80 gives a field's text (0 for a field not yet
 made); 0x0061fba0 sets every limit; 0x0061fbc0 copies a label into a new
 block (4 where none is had), or, given none, empties the old one.
+
+## The radio list's and the check box's drawing
+
+The radio list's measure (0x0061c9b0) and the check box's (0x0061e390)
+answer 7 for no rows. Where the part has no text indent, the widest of the
+three pictures is its indent, and a row's height is the part's own
+(+0x4c) or, for -1, the tallest picture's (0 without pictures). The radio
+list splits its rows into columns of at most the part's most (+0x54):
+fewer than the rows, it takes rows / most + 1 columns and rows / columns
+rows a column, one more where they do not cover the rows; the check box
+keeps all its rows in one column and the part's column count. The check
+box's measure first gives the surface the part's styles and fonts (the
+radio list's draw of a row does). The widest text's width, the gap and
+the indent make a column's width, a row's height is at least the surface's
+baseline height, and the list's width is the part's own where its look
+(+0x24, bit 2) keeps it, else that of its columns or of the part's width
+and margins, whichever is more, less a gap; its height is the part's own
+where the look's bit 1 keeps it, its rows then those that fit, else the
+column's rows' heights. The radio list's measure also gives each row its
+lines (its item's word at +8): its text's width over a column's, which is
+100000 unless the look keeps the width. Nothing else sets those lines:
+the check box's add and the list box's stage 0 for them, so a check box's
+rows are never of one line and draw as wrapped text, and none pushes the
+rows below it down.
+
+A row's draw (0x0061ccf0, 0x0061e6e0) finds its place from the rows above
+it (seeking from the last, as the original's inlined seek does, which adds
+the extra height of every row of more than one line before it, in any
+column), asks the parent's slot 0x2c (form, the row's id, 2 for the
+chosen or checked one, 1 for the one under the mouse, else 0, and the
+rectangle) whether it draws the row itself, and otherwise copies the
+parent's surface under it and draws its picture in the middle of its
+height: the radio list's chosen, hovered (its colour at +0x18) or other
+one, the chosen also setting its colour at +0x1c; the check box's hovered,
+checked or other one. The text follows the indent, one line at the left or
+wrapped, what follows a '|' at the right, the '|' cut for the while; the
+check box's starts lower by its font's descent. A chosen radio row with a
+focus colour (+0xbc) gets a dotted frame two pixels wider at the left.
+Nothing clips: a row above the first (-1, the chosen row of a list
+without one, which the Right arrow leaves) is drawn above the list.
+
+The radio list's form's paint (slot 0x58, 0x0061d890) copies the
+parent's surface under the list unless the parent's slot 0x28 draws its
+background, draws each row and blits the form. A press (slot 0x78,
+0x0061d440) finds the row under the mouse by walking the rows' heights
+from the top, the column by its x; below the last it does nothing. A new
+row is chosen, drawn so and given to the callback of the row (+0x10);
+pressing the chosen row calls the callback of the choice (+0x14) with its
+id. Either way the parent's slot 0xd4 gets -1 where the look's bit 4
+asks. The mouse's moves (slot 0x6c, 0x0061d9e0) hover the row, play the
+list's sound (+0x20) for a new one and tell the form's event hook 14; over
+the chosen row they clear the hover. The keys (slot 0x90, 0x0061d660):
+Up and the keypad's 8 a row up, Down and 2 a row down, within the rows;
+Left and 4 add a column's rows, Right and 6 take them away, each undone
+where it leaves the rows, then the hovered, old and new rows are drawn and
+the form blitted, 1; other keys 0.
+
+The tests' lists (`engine_choice_draw.py`) have the surfaces of the
+drawing world. A list's own surface has the list's size but one row of
+pixels that every row shares (pitch 0), as the data region cannot hold a
+list's pixels: the dotted frame's lines land in it.

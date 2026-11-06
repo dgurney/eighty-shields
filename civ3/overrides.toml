@@ -21042,11 +21042,55 @@ level = "readable"
 
 [radio_list_measure]
 address = 0x0061c9b0
-recompiled = true
+args = ["ecx=radio-list-drawn"]
+level = "readable"
 
 [check_box_measure]
 address = 0x0061e390
-recompiled = true
+args = ["ecx=check-box-drawn"]
+level = "readable"
+
+# The radio list's and the check box's drawing (civ3/ui/choice_lists_draw.cpp,
+# docs/re/engine-controls.md, "The radio list's and the check box's drawing").
+[radio_list_draw_row]
+address = 0x0061ccf0
+args = ["ecx=radio-list-drawn", "choice-row", "only-of:0,1"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[check_box_draw_row]
+address = 0x0061e6e0
+args = ["ecx=check-box-drawn", "choice-row", "only-of:0,1", "int32"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[radio_list_paint]
+address = 0x0061d890
+args = ["ecx=radio-list-drawn-form"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[radio_list_mouse_down]
+address = 0x0061d440
+args = ["ecx=radio-list-drawn-form", "choice-press-x", "choice-press-y"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[radio_list_key_down]
+address = 0x0061d660
+args = ["ecx=radio-list-drawn-form", "choice-key"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
+[radio_list_mouse_move]
+address = 0x0061d9e0
+args = ["ecx=radio-list-drawn-form", "choice-x", "choice-y"]
+returns = "none"
+level = "readable"
 
 # The popup's choices (civ3/ui/popup_choices_parts.cpp,
 # docs/re/engine-controls.md, "The popup's choices"), and the members'

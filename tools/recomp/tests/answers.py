@@ -242,8 +242,6 @@ RETURNS: dict[str, Returns] = {
     "choice_grid_prepare": one_of(0, 4, why="0, or the list part setter's 4"),
     "choice_grid_set_arena": one_of(0, 4, why="0, or the list part setter's 4"),
     "choice_grid_layout": status("0 or a measure's error"),
-    "radio_list_measure": status("0 or the fonts' error"),
-    "check_box_measure": status("0 or the fonts' error"),
     "text_field_layout": status("0 or a measure's error"),
     "cursor_update": span(0, 1, "the jgl's pump of a message (slot 0x12c): whether there was one"),
     "surface_draw_text": count("the x after the text (its x for none), or 3 for an error"),

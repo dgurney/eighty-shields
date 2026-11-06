@@ -34,10 +34,10 @@ KINDS = {"popup-choices-memory": 2, "popup-choices-derived": 1, "popup-choices-f
 ORDER = list(KINDS)
 from . import drawing as _drawing
 GUESTS = {k: (("thiscall0", None), ("cdecl1", None)) + _drawing.GUESTS["drawing-font"] for k in ("check-box", "check-box-form", "check-box-part",
-                                                                  "radio-list", "radio-list-form", "radio-list-part")}
+                                                                  "radio-list", "radio-list-form", "radio-list-part", "popup-choices-full")}
 # The radio list (0x0061c7e0): the form at 0x28, the list's part at 0x5a0.
 RADIO_SIZE, RADIO_FORM, RADIO_BASE = 0x69C, 0x28, 0x5A0
-NAMES = (b"Mute music", b"Show animations", b"Always renegotiate deals", b"x")
+NAMES = (b"Mute music", b"Show animations", b"Always renegotiate deals", b"x", b"Show animations|F2", b"|right")
 
 
 def d(v: int) -> bytes:
@@ -52,8 +52,6 @@ def box(rng, lay, st, edge, places, guests, ctx, size=SIZE, FORM=FORM, BASE=BASE
     st.write(t, d(0) + d(FORM) + d(BASE))
     obj[0:4] = d(t)
     obj[4:0x14] = d(0) * 4
-    for k in range(3):
-        obj[0x10 + 4 * k:0x14 + 4 * k] = d(lay.place(0x2C, 0))
     obj[FORM:FORM + 4] = d(ui.vtable_of(lay, st, {0x124: "thiscall0"}, guests))
     obj[FORM - 4:FORM] = d(0)
     obj[BASE - 4:BASE] = d(0)
@@ -80,10 +78,14 @@ def box(rng, lay, st, edge, places, guests, ctx, size=SIZE, FORM=FORM, BASE=BASE
     obj[FORM + 0x130:FORM + 0x134] = d(0)
     st.write(a, obj)
     ctx["check-box-ids"] = ids
+    # Its pictures, look and sizes, and its form's surface, which its
+    # measure and draws read.
+    from . import engine_choice_draw
+    engine_choice_draw.complete(rng, lay, st, places, guests, ctx, edge, a, a + FORM, a + BASE, FORM == RADIO_FORM)
     return a
 
 
-def choices(rng, lay, st, edge, ctx, memory=False):
+def choices(rng, lay, st, edge, ctx, memory=False, places=None, guests=None):
     """The popup's choices (ui.py's popup-choices), with each member's
     vbtable (CHOICES_VBTABLES), its rows' count in the shared list part and
     the picture grid's count at 0x128."""
@@ -98,9 +100,22 @@ def choices(rng, lay, st, edge, ctx, memory=False):
     kind = ui.CHOICE_KINDS[edge] if edge is not None else rng.choice(ui.CHOICE_KINDS)
     ctx["popup-choices-kind"] = kind
     if not memory:
+        from . import engine_choice_draw, scenario_list
         st.write(a + 0x204, d(kind))
-        st.write(a + 4 + ui.CHOICES_VBTABLE[2] + 0x60, d(rng.randrange(0, 400)) + d(rng.randrange(0, 300)))
-        st.write(a + 4 + ui.CHOICES_VBTABLE[2] + 0xD0, d(rng.randrange(0, 9)))
+        part, form = a + 4 + ui.CHOICES_VBTABLE[2], a + 4 + ui.CHOICES_VBTABLE[1]
+        st.write(part + 0x60, d(rng.randrange(0, 400)) + d(rng.randrange(0, 300)))
+        # The shared rows, which the radio list's and the check box's
+        # measures go through.
+        n = rng.randrange(0, 9)
+        ids = rng.sample(range(0, 40), n)
+        b = scenario_list.constructed(rng, places)
+        scenario_list.nodes(rng, lay, st, places, [(i, rng.choice(NAMES), 0) for i in ids], b)
+        b[0x18:0x1C] = d(0)
+        st.write(part + 0xC0, bytes(b))
+        ctx["check-box-ids"] = ids
+        if kind in (1, 16):
+            member = a + (0x84 if kind == 1 else 0x60)
+            engine_choice_draw.complete(rng, lay, st, places, guests, ctx, None, member, form, part, kind == 16)
         st.write(a + 0x128, d(rng.randrange(0, 9)))
         # The list box's layout count (0x14), which its draw adds to.
         st.write(a + 0x14, d(rng.randrange(0, 4)))
@@ -111,11 +126,11 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
     if base == "popup-choices-memory":
         derived = edge == 1 if edge is not None else rng.random() < 0.5
         ctx["popup-choices-most-derived"] = 0 if derived else 1
-        return choices(rng, lay, st, None, ctx, memory=True)
+        return choices(rng, lay, st, None, ctx, memory=True, places=places, guests=guests)
     if base == "popup-choices-derived":
         return ctx["popup-choices-most-derived"]
     if base == "popup-choices-full":
-        return choices(rng, lay, st, edge, ctx)
+        return choices(rng, lay, st, edge, ctx, places=places, guests=guests)
     if base == "popup-choices-kind":
         # popup_show passes the script's kind; the list box's (2) attach
         # needs a list box of its own, which the choices' test object is

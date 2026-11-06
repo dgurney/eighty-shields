@@ -25,16 +25,24 @@ struct ListBoxBaseLayout {
 	embed<Arena> arena;                // 0x04, the rows' own, of allocation_bytes
 	uint32_t external_arena;           // 0x1c, an arena of the owner's for the rows (list_part_set_arena)
 	int32_t allocation_bytes;          // 0x20, the rows' arena's size; 0 for the heap, -1 for none set
-	uint32_t flags;                    // 0x24, 3 once its bounds are set
+	// Its look (Look): which of its size it keeps and whether it tells its
+	// parent of a choice; 3 once its bounds are set.
+	uint32_t flags;                    // 0x24
 	int32_t x;                         // 0x28, in its parent
 	int32_t y;                         // 0x2c
 	int32_t width;                     // 0x30
 	int32_t height;                    // 0x34
-	int32_t text_indent;               // 0x38, which a row's text leaves at its left [guess]
+	int32_t text_indent;               // 0x38, which a row's text leaves at its left (the radio list's and the check box's pictures)
 	int32_t unknown_3c, unknown_40;    // 0x3c
-	uint32_t unknown_44, unknown_48;   // 0x44
+	int32_t margin;                    // 0x44, at the left and the right of the columns
+	int32_t gap;                       // 0x48, between rows and between columns
+	// A row's height, or -1 for the pictures' (the radio list's and the
+	// check box's measures).
 	int32_t unknown_4c;                // 0x4c, 0x1e from the scenario screen
-	uint32_t unknown_50, unknown_54;   // 0x50
+	// The radio list's and the check box's measures' columns, and the most
+	// rows a column takes.
+	int32_t column_count;              // 0x50
+	int32_t most_column_rows;          // 0x54
 	// Rows in columns: their count (1 for a box of one column, which
 	// scrolls up and down; more scroll across), and the rows of each.
 	int32_t columns;                   // 0x58
@@ -43,7 +51,9 @@ struct ListBoxBaseLayout {
 	// asks for its own.
 	int32_t window_width;              // 0x60
 	int32_t window_height;             // 0x64
-	int32_t unknown_68, unknown_6c;    // 0x68
+	// A column's width and a row's height, which the measures set.
+	int32_t column_width;              // 0x68
+	int32_t row_height;                // 0x6c
 	uint32_t unknown_70;               // 0x70
 	// The text's three fonts and styles, as the box's surface takes them
 	// (SurfaceLayout's).
@@ -54,18 +64,27 @@ struct ListBoxBaseLayout {
 	int32_t shadow_dy[3];              // 0xa4
 	uint32_t unknown_b0, unknown_b4;   // 0xb0
 	int32_t unknown_b8;                // 0xb8, 1 from the clear
-	uint32_t unknown_bc;               // 0xbc
+	int32_t focus_color;               // 0xbc, of the dotted frame around the chosen row, or -1 for none
 	// The rows: each a name list's item of its text, whose node's id is
 	// the row's, and whose tag is its height in lines.
 	embed<NameList> rows;              // 0xc0
 	int32_t selected;                  // 0xf0, the selected row, or -1
-	int32_t unknown_f4;                // 0xf4, -1 from the reset
-	uint8_t pad6[0xfc - 0xf8];
+	int32_t unknown_f4;                // 0xf4, -1 from the reset; the radio list's row under the mouse
+	int32_t unknown_f8;                // 0xf8, the radio list's row the mouse was last over
 };
 static_assert(offsetof(ListBoxBaseLayout, x) == 0x28);
 static_assert(offsetof(ListBoxBaseLayout, height) == 0x34);
 static_assert(offsetof(ListBoxBaseLayout, text_indent) == 0x38);
+static_assert(offsetof(ListBoxBaseLayout, flags) == 0x24);
+static_assert(offsetof(ListBoxBaseLayout, margin) == 0x44);
+static_assert(offsetof(ListBoxBaseLayout, gap) == 0x48);
 static_assert(offsetof(ListBoxBaseLayout, unknown_4c) == 0x4c);
+static_assert(offsetof(ListBoxBaseLayout, column_count) == 0x50);
+static_assert(offsetof(ListBoxBaseLayout, most_column_rows) == 0x54);
+static_assert(offsetof(ListBoxBaseLayout, column_width) == 0x68);
+static_assert(offsetof(ListBoxBaseLayout, row_height) == 0x6c);
+static_assert(offsetof(ListBoxBaseLayout, focus_color) == 0xbc);
+static_assert(offsetof(ListBoxBaseLayout, unknown_f8) == 0xf8);
 static_assert(offsetof(ListBoxBaseLayout, columns) == 0x58);
 static_assert(offsetof(ListBoxBaseLayout, column_rows) == 0x5c);
 static_assert(offsetof(ListBoxBaseLayout, window_width) == 0x60);
@@ -84,9 +103,16 @@ static_assert(sizeof(ListBoxBaseLayout) == 0xfc);
 struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, arena, external_arena, allocation_bytes, flags, x, y, width, height, text_indent, unknown_3c,
-	            unknown_40, unknown_44, unknown_48, unknown_4c, unknown_50, unknown_54, columns, column_rows,
-	            window_width, window_height, unknown_68, unknown_6c, unknown_70, fonts, text_colors, shadow_colors,
-	            shadow_dx, shadow_dy, unknown_b0, unknown_b4, unknown_b8, unknown_bc, rows, selected, unknown_f4)
+	            unknown_40, margin, gap, unknown_4c, column_count, most_column_rows, columns, column_rows,
+	            window_width, window_height, column_width, row_height, unknown_70, fonts, text_colors, shadow_colors,
+	            shadow_dx, shadow_dy, unknown_b0, unknown_b4, unknown_b8, focus_color, rows, selected, unknown_f4,
+	            unknown_f8)
+
+	enum Look : uint32_t {
+		fixed_height = 0x1,            // its `height` kept, the rows that fit it shown
+		fixed_width = 0x2,             // its `width` kept, the rows' texts wrapped to it
+		tells_parent = 0x4,            // its parent's slot 0xd4 called as a row is chosen
+	};
 
 	static constexpr uint32_t attach = 0x4;
 
