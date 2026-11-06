@@ -363,12 +363,14 @@ def _merge_range(into: dict, s: dict, count: str):
 
 
 def merge(records: list[dict]) -> dict:
-    """The sessions' records as one."""
+    """The sessions' records as one. A record merged before counts as the
+    sessions it holds, so that new sessions add to the record of earlier
+    ones."""
     out = {"walks": 0, "calls": 0, "sessions": 0, "bases": {}, "functions": {}}
     for r in records:
         out["walks"] += r["walks"]
         out["calls"] += r["calls"]
-        out["sessions"] += 1
+        out["sessions"] += r.get("sessions", 1)
         for key, b in r["bases"].items():
             o = out["bases"].setdefault(key, {k: v for k, v in b.items() if k not in ("fields", "n")} |
                                         {"n": 0, "fields": {}})
