@@ -129,12 +129,15 @@ def radio_images(lay, st):
     return out
 
 
-def live_font(lay, st):
+def live_font(lay, st, guests=None):
     """A font with its jgl font, as the font table's are (list_font_defaults,
     the default font: 0x0054d3e0 makes them all from LSANS.TTF), with the
-    drawing font's metrics."""
+    drawing font's metrics. With the drawing world's guests, its jgl font
+    measures text (slot 0x10, which font_text_width_n calls), as ui.font's."""
     jgl = lay.place(0x24, 0)
     st.write(jgl, bytes(0x24))
+    if guests and "drawing_font_measure" in guests:
+        st.write(jgl, d(_drawing.table(lay, st, guests, {0x10: "drawing_font_measure"})))
     data = bytearray(0x20)
     struct.pack_into("<Iiiiiii", data, 4, jgl, -1, 16, LIVE_BASELINE, 0, 12, 4)
     address = lay.place(len(data), 0)
@@ -214,7 +217,7 @@ def complete(rng, lay, st, places, guests, ctx, edge, member, form, part, radio)
     st.write(part + 0x60, struct.pack("<4i", window_width, window_height, column_width, row_height))
     st.write(part + 0xBC, d(rng.choice((-1, -1, 0x80007BFF))))
     # Its fonts and text styles, the list part's defaults.
-    font = live_font(lay, st) if radio else _drawing.value(rng, lay, st, "drawing-font", 2, places, guests, ctx)
+    font = live_font(lay, st, guests) if radio else _drawing.value(rng, lay, st, "drawing-font", 2, places, guests, ctx)
     st.write(part + 0x74, d(font) + d(0) + d(0))
     for at, v in ((0x80, 0x80000000), (0x8C, -1), (0x98, 1), (0xA4, 1)):
         st.write(part + at, d(v) * 3)
@@ -223,7 +226,7 @@ def complete(rng, lay, st, places, guests, ctx, edge, member, form, part, radio)
     if radio:
         # Its surface's font is the part's, which a row's draw gives it, or
         # the default font (surface_baseline_height's for none).
-        struct.pack_into("<I", surface, 0x5c, live_font(lay, st))
+        struct.pack_into("<I", surface, 0x5c, live_font(lay, st, guests))
     st.write(form + 0x274, bytes(surface))
 
 
