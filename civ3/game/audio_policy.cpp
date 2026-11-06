@@ -694,7 +694,7 @@ CIV3_RECOMPILED(popup_part_destruct);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(button_construct);
 CIV3_RECOMPILED(button_destruct);
-CIV3_RECOMPILED(picker_construct);
+CIV3_HAND_WRITTEN(picker_construct);
 CIV3_RECOMPILED(picker_destruct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_RECOMPILED(button_destruct_members);

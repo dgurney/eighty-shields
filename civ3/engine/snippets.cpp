@@ -7,7 +7,7 @@
 #include <string_view>
 
 CIV3_RECOMPILED(context_menu_find);
-CIV3_RECOMPILED(snippet_picker_text);
+CIV3_HAND_WRITTEN(snippet_picker_text);
 
 namespace {
 

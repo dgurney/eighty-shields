@@ -506,6 +506,57 @@ callback (0x5c) and the parent's 0x10c, 0x108 and its holder at 0x98 of the
 selected row; 0xe8 is the scroll bars' notice (-2 by a column, -1 to a
 row), which selects the top row where `list_box_scroll_selects` is set.
 
+## The check box's form
+
+The check box's form's methods (`civ3/ui/check_box_form.cpp`) take the
+form, the box at -0x20: its +4 is the cursor's row, +8 a callback of a
+change and +0xc one of a choice, each cdecl with the marks (the list
+part's `selected`). The list part places the rows in cells of `unknown_68`
+by `unknown_6c` with a gap of `unknown_48` (6, the list part's reset's)
+around each, `column_rows` to a column; the row under a point (x, y) is
+x / (gap + width) columns of `column_rows` and y / (gap + height) rows on,
+which can be past the last row. Each row is drawn by 0x0061e6e0 (row,
+marked, focus), which draws nothing where the form has no parent.
+
+- The press (slot 0x78, 0x0061ed40) sets `engine_dispatch_window` to the
+  form's parent, turns the row under the point over (by its id), and
+  where the cursor was on another row, draws that row without the focus
+  and moves the cursor to the row of the id; then the change's callback,
+  the row of the id drawn with the focus, and `window_blit`, whose result
+  it returns.
+- The keys (slot 0x90, 0x0061ee30) draw the cursor's row without its
+  focus first. The space turns the cursor's row over; the up arrow (and
+  the keypad's 8) moves the cursor up a row, down (2) down a row, both
+  clamped to the rows; the left arrow (4) moves it a column on, by
+  `column_rows`, unless that is past the last row, and the right arrow (6)
+  a column back unless that is before the first: the original's left and
+  right swapped. Each then tells the change's callback, draws the cursor's
+  row with its focus, blits, and returns 1; another key returns 0 with
+  nothing more.
+- The choice (slot 0x98, 0x0061efd0) tells the choice's callback, and
+  returns its result or 0.
+- The paint (slot 0x58, and the list part's slot 8; 0x0061f000) draws
+  nothing without a parent. Unless the parent's slot 0x28 (with the form)
+  says it draws the box's background, it copies the parent's surface at
+  the box's place, the size of the form's jgl surface (0 without one),
+  into the form's surface (`surface_copy_area`); then it draws every row,
+  the cursor's with its focus. eax is left the box's vbtable, or the row
+  count without rows.
+- The pointer's move (slot 0x6c, 0x0061f140) plays `mouseoverleft` (where
+  sounds are on) the first time it comes in (the list part's +0xf8, then
+  -1), then puts the hover (+0xf4) on the row under it, or none on a
+  checked row, and draws the form anew where the hover changed. Its
+  forgetting (slot 0x70, 0x0061f1f0) clears both and draws it anew; slot
+  0xf0 (0x0061f120) draws it anew.
+
+The thunks of its vtables (0x0061f3a0 to 0x0061f450) subtract the vtordisp
+before the form (the list part's attach and paint the part's, and the
+paint 0x578 more) and jump to these, and to `check_box_attach`. Its
+deleting destructors (the form's 0x0061f350, the surface's 0x0061f410 and
+the list part's 0x0061f430) share 0x0061f360: the form's part's destructor
+(`popup_150c_destruct`), the list part's and the form's, the box (the form
+less 0x20) freed for bit 0 of the flag.
+
 ## The radio list
 
 The radio list (constructor 0x0061c7e0, old reset name
@@ -611,6 +662,61 @@ vtables, the picker (0) and the four words after it; the destructor
 form's; its deleting destructors through the form's vtable (0x00621d70)
 and the surface's (0x00621f70, `this` 0x274 into the field) free the
 field where their flag has bit 0.
+
+The text snippets' choice of a picker (`snippet_picker_text`, 0x00621a40,
+from `process_text_snippet`'s `$DROPLINK`/`$DROPDOWN` with the picker's
+`chosen`) walks its list (the popup's choices' or the drop list's, as the
+current choice does) from the first node for the node of the id, leaving
+the cursor and its index there, and returns its item's name, or 0 where no
+node has the id (the cursor then past the last) or the list is empty. On a
+match it reads the list's first node again and takes the null case's path
+(0x00621b2e, the name of address 4) without one: the walk just found a
+node, so the list has a first, and that block never runs.
+
+### The picker's construction
+
+The constructor (0x006208a0) constructs its popup (`popup_construct`) and
+gives it the picker popup's vtables (0x00672160, 0x00672148), then its
+field and button, and its drop list: the drop list's vbtable (0x0067213c)
+at its +4, its form and list part constructed, the list box's constructor
+with 0 (not the most derived), the drop list's vtables (0x00672138 at 0,
+0x00671fc8 its form's, 0x00671fb4 its surface's, 0x00671fa8 its list
+part's) and the vtordisps before the two virtual bases (each the base's
+vbtable offset less the list box's own, 0). Then its own vtable, enabled
+1, flags 0, no sprites, the picker as its field's, its drop list's (+0x60)
+and its popup's (+0x2134) owner, chosen -1 and its other words 0. The
+destructor refreshes its field's cursor, empties its drop list
+(`list_box_clear`), runs the drop list's destructor (its vtables again, its
+picker cleared, then the list box's, `popup_14cc_destruct`, with the form
+less 4), the button's and the field's, and the popup's, which it inlines:
+the popup base's vtables, its destructor, its table, its 0x1674 part, its
+two arena lists (each putting `object_arena` back), its sprite, its two
+buttons, its arena and its form. The reset (0x00621010, still
+recompiled) draws it
+(0x00621050), opens its field (slot 4 with 0) and, where it is enabled, its
+button; otherwise eax is left the open's with the enabled byte in al.
+
+### The picker's drop list
+
+The drop list is a list box with a word of its own before it, so that its
+virtual bases are 4 bytes on from a list box's: its form at 0x68 and its
+list part at 0x5e0 (`civ3/ui/drop_list.cpp`). The list box's form methods
+take the box's own `this`, the form less 4, from which the box is at
+-0x64: the drop list's vtables' thunks (0x00622250 to 0x00622380) subtract
+the vtordisp before the form and 4 (or, for the list part's slots 8 and
+the attach, the part's vtordisp and 0x57c, or 4), and jump to the list
+box's bodies: the parent's slots 0x20 and 0x24, the paint, the wheel, the
+hover's forgetting, the press, the notices of slots 0x78 and 0x98, the
+keys, slot 0xe8, the scroll and the no-op of slot 0xf0. Three thunks keep
+`this` the form, for the drop list's own methods: the pointer's move
+(0x00621ed0: the form given its parent's focus, slot 0x130, then the list
+box's move), the choice (0x00621ea0: the form closed, slot 8, then the
+list box's choice) and slot 0x74 (0x00621f10, its picker drawn and closed;
+it and its thunk 0x006222b0 are still recompiled). Its form's destructor (0x00621fb0) writes its vtables
+and vtordisps, clears its picker and runs the list box's; the destructor
+(0x00621f80) and the deleting destructors of its form, surface and list
+part (0x00622200, 0x00622340, 0x00622360, sharing 0x00622210) then destroy
+its list part and form, and free it for bit 0 of their flag.
 
 ## The edit field
 

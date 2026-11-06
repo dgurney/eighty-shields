@@ -2410,6 +2410,14 @@ radio_list_defaults = { address = 0x7303f0, size = 0x10 }
 check_box_vtable = { address = 0x671c70, size = 0x18c }
 check_box_surface_vtable = { address = 0x671c58, size = 0x10 }
 check_box_part_vtable = { address = 0x671c4c, size = 0xc }
+drop_list_vtable = { address = 0x672138 }
+drop_list_vbtable = { address = 0x67213c }
+engine_picker_vtable = { address = 0x671f9c }
+picker_popup_vtable = { address = 0x672160 }
+picker_popup_surface_vtable = { address = 0x672148 }
+drop_list_form_vtable = { address = 0x671fc8 }
+drop_list_surface_vtable = { address = 0x671fb4 }
+drop_list_part_vtable = { address = 0x671fa8 }
 
 
 scroll_bar_vtable = { address = 0x006660a8 }
@@ -7767,7 +7775,8 @@ level = "readable"
 
 [picker_construct]
 address = 0x006208a0
-recompiled = true
+args = ["ecx=picker-memory"]
+level = "readable"
 
 # The picker's small methods (civ3/ui/picker.cpp, docs/re/engine-controls.md,
 # "The picker").
@@ -17215,7 +17224,8 @@ level = "readable"
 
 [snippet_picker_text]
 address = 0x00621a40
-recompiled = true
+args = ["ecx=picker", "picker-id"]
+level = "readable"
 
 [palette_release]
 address = 0x005fc040
@@ -21012,4 +21022,239 @@ level = "readable"
 address = 0x0061dcf0
 args = []
 globals = { text_sprites = "image", jgl = "only-of:0" }
+level = "readable"
+
+# The check box's form's methods and its vtables' thunks
+# (civ3/ui/check_box_form.cpp).
+[check_box_draw_row]
+address = 0x0061e6e0
+recompiled = true
+
+[check_box_press]
+address = 0x0061ed40
+args = ["ecx=check-box-shown", "check-box-x", "check-box-y"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
+[check_box_key_down]
+address = 0x0061ee30
+args = ["ecx=check-box-shown", "check-box-key"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
+[check_box_chosen]
+address = 0x0061efd0
+args = ["ecx=check-box-shown", "int32", "int32"]
+level = "readable"
+
+[check_box_paint]
+address = 0x0061f000
+args = ["ecx=check-box-shown"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
+[check_box_refresh]
+address = 0x0061f120
+args = ["ecx=check-box-shown", "int32"]
+level = "readable"
+
+[check_box_mouse_move]
+address = 0x0061f140
+args = ["ecx=check-box-shown", "check-box-x", "check-box-y"]
+globals = { feedback_project = "only-of:0" }
+level = "readable"
+
+[check_box_forget_hover]
+address = 0x0061f1f0
+args = ["ecx=check-box-shown", "int32", "int32"]
+level = "readable"
+
+[check_box_delete]
+address = 0x0061f350
+args = ["ecx=check-box-shown", "only-of:0,1"]
+level = "readable"
+
+[check_box_slot_58]
+address = 0x0061f3a0
+args = ["ecx=check-box-shown"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
+[check_box_slot_6c]
+address = 0x0061f3b0
+args = ["ecx=check-box-shown", "check-box-x", "check-box-y"]
+globals = { feedback_project = "only-of:0" }
+level = "readable"
+
+[check_box_slot_70]
+address = 0x0061f3c0
+args = ["ecx=check-box-shown", "int32", "int32"]
+level = "readable"
+
+[check_box_slot_78]
+address = 0x0061f3d0
+args = ["ecx=check-box-shown", "check-box-x", "check-box-y"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
+[check_box_slot_90]
+address = 0x0061f3e0
+args = ["ecx=check-box-shown", "check-box-key"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
+[check_box_slot_98]
+address = 0x0061f3f0
+args = ["ecx=check-box-shown", "int32", "int32"]
+level = "readable"
+
+[check_box_slot_f0]
+address = 0x0061f400
+args = ["ecx=check-box-shown", "int32"]
+level = "readable"
+
+[check_box_surface_delete]
+address = 0x0061f410
+args = ["ecx=check-box-shown-surface", "only-of:0,1"]
+level = "readable"
+
+[check_box_part_delete]
+address = 0x0061f430
+args = ["ecx=check-box-shown-part", "only-of:0,1"]
+level = "readable"
+
+[check_box_part_attach]
+address = 0x0061f440
+args = ["ecx=check-box-part", "control-parent-or-null", "span:0,600", "span:0,500", "one-of:0,4,8,0x20"]
+level = "readable"
+
+[check_box_part_paint]
+address = 0x0061f450
+args = ["ecx=check-box-shown-part"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
+# The picker's drop list's destructors and its vtables' thunks
+# (civ3/ui/drop_list.cpp).
+[drop_list_form_destruct]
+address = 0x00621fb0
+args = ["ecx=drop-list-form"]
+returns = "none"
+level = "readable"
+
+[drop_list_destruct]
+address = 0x00621f80
+args = ["ecx=drop-list"]
+returns = "none"
+level = "readable"
+
+[drop_list_delete]
+address = 0x00622200
+args = ["ecx=drop-list-form", "only-of:0,1"]
+level = "readable"
+
+[drop_list_surface_delete]
+address = 0x00622340
+args = ["ecx=drop-list-surface", "only-of:0,1"]
+level = "readable"
+
+[drop_list_part_delete]
+address = 0x00622360
+args = ["ecx=drop-list-part", "only-of:0,1"]
+level = "readable"
+
+[drop_list_slot_18]
+address = 0x00622250
+args = ["ecx=drop-list-form"]
+level = "readable"
+
+[drop_list_slot_1c]
+address = 0x00622260
+args = ["ecx=drop-list-form", "int32"]
+level = "readable"
+
+[drop_list_slot_58]
+address = 0x00622270
+args = ["ecx=drop-list-form"]
+level = "readable"
+
+[drop_list_slot_64]
+address = 0x00622280
+args = ["ecx=drop-list-form", "one-of:-120,120,1,-1", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[drop_list_slot_6c]
+address = 0x00622290
+args = ["ecx=drop-list-form", "int32", "int32"]
+level = "readable"
+
+[drop_list_slot_70]
+address = 0x006222a0
+args = ["ecx=drop-list-form", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[drop_list_slot_78]
+address = 0x006222c0
+args = ["ecx=drop-list-form", "int32", "int32"]
+level = "readable"
+
+[drop_list_slot_84]
+address = 0x006222d0
+args = ["ecx=drop-list-form", "int32", "int32"]
+level = "readable"
+
+[drop_list_slot_90]
+address = 0x006222e0
+args = ["ecx=drop-list-form", "int32"]
+level = "readable"
+
+[drop_list_slot_98]
+address = 0x006222f0
+args = ["ecx=drop-list-form", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[drop_list_slot_9c]
+address = 0x00622300
+args = ["ecx=drop-list-form", "int32", "int32"]
+level = "readable"
+
+[drop_list_slot_e4]
+address = 0x00622310
+args = ["ecx=drop-list-form", "int32", "int32"]
+level = "readable"
+
+[drop_list_slot_e8]
+address = 0x00622320
+args = ["ecx=drop-list-form", "drop-list-scroll-how", "drop-list-scroll-value"]
+returns = "none"
+level = "readable"
+
+[drop_list_slot_f0]
+address = 0x00622330
+args = ["ecx=drop-list-form", "int32"]
+returns = "none"
+level = "readable"
+
+[drop_list_part_attach]
+address = 0x00622370
+args = ["ecx=drop-list-part", "list-box-parent", "only-of:2,14,54,73,193,386,530,661,719,797", "span:42,692", "one-of:0,4,8,0x20,0x40,0x8c"]
+level = "readable"
+
+[drop_list_part_paint]
+address = 0x00622380
+args = ["ecx=drop-list-part"]
+level = "readable"
+
+[drop_list_mouse_move]
+address = 0x00621ed0
+args = ["ecx=drop-list-form", "int32", "int32"]
+level = "readable"
+
+[drop_list_chosen]
+address = 0x00621ea0
+args = ["ecx=drop-list-form", "int32", "int32"]
+returns = "none"
 level = "readable"

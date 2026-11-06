@@ -8,7 +8,11 @@ docs/re/engine-controls.md, "The picker").
   list box: its vbtable, its form's vtable and its list part's rows);
   where it shows its choices in its popup (with_popup) only the popup's
   rows have choices, else only the drop list's;
-- picker-field-memory: the memory the field is constructed in;
+- picker-id: the id of its choice the text snippets ask the name of (its
+  `chosen`): a row's, the first's or the last's, one no row has, or -1,
+  the constructor's;
+- picker-memory, picker-field-memory: the memory a picker and its field
+  are constructed in;
 - picker-field, picker-field-surface: a field as its constructor leaves it,
   and its surface part (its surface's deleting destructor's `this`);
 - picker-parent: the window picker_set_parent's callers pass, the screen's
@@ -42,7 +46,7 @@ DROP_FORM, DROP_PART = DROP_VBPTR + 0x64, DROP_VBPTR + 0x5DC
 ROWS = 0xC0
 NAMES = (b"Rome", b"Very Large", b"Regent", b"x")
 
-KINDS = {"picker": 8, "picker-chosen": 8, "picker-field-memory": 1, "picker-field": 2, "picker-field-surface": 2, "picker-parent": 1,
+KINDS = {"picker": 8, "picker-chosen": 8, "picker-id": 4, "picker-field-memory": 1, "picker-memory": 1, "picker-field": 2, "picker-field-surface": 2, "picker-parent": 1,
          "picker-sprites": 2, "picker-defaults": 2}
 ORDER = list(KINDS)
 _GUESTS = (("thiscall0", None), ("thiscall1", None), ("picker_surface_width", None), ("picker_surface_height", None))
@@ -144,6 +148,21 @@ def field(rng, lay, st, places, guests, ctx) -> int:
 def value(rng, lay, st, base, edge, places, guests, ctx):
     if base in ("picker", "picker-chosen"):
         return picker(rng, lay, st, edge, places, guests, ctx, base == "picker-chosen")
+    if base == "picker-id":
+        ids = ctx["picker-ids"]
+        e = edge if edge is not None else rng.randrange(4)
+        if e < 2 and ids:
+            return ids[0 if e == 0 else -1]
+        if e == 3:
+            return M32
+        missing = 0
+        while missing in ids:
+            missing += 1
+        return missing
+    if base == "picker-memory":
+        a = lay.place(SIZE, 0)
+        st.write(a, rng.randbytes(SIZE))
+        return a
     if base == "picker-field-memory":
         a = lay.place(FIELD_SIZE, 0)
         st.write(a, rng.randbytes(FIELD_SIZE))

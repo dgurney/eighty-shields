@@ -117,12 +117,21 @@ def parameters(rng, lay, st, places, ctx):
         data.pack_into("<i", 0x580 + i * 0x1c, i)
     st.write(popup, data)
 
-    # The picker-text stub stands for a selected item of a real picker.
-    # Its answer lives in tester state, outside the game object's bytes.
-    chosen = string(lay, st, b"Selected")
-    st.write(PICKER_ANSWER, d(chosen))
-    picker = lay.place(0x20, 0)
-    st.write(picker + 0x1c, d(0))
+    # A picker of the screens' (engine_picker.py) as far as
+    # snippet_picker_text reads it: its choices in its drop list (flags 0),
+    # whose list part's rows hold its chosen id's, named "Selected".
+    picker = lay.place(0x34BC, 0)
+    st.write(picker + 5, b"\0")
+    st.write(picker + 0x1C, d(0))
+    vbtable = lay.place(12, 0)
+    st.write(vbtable, d(-4) + d(0x64) + d(0x5DC))
+    st.write(picker + 0x2DBC, d(vbtable))
+    node, item = lay.place(0x1C, 0), lay.place(0x18, 0)
+    st.write(item, d(places["name_item_vbtable"]) + d(string(lay, st, b"Selected")) + d(0) + d(0)
+             + d(places["name_item_vtable"]) + d(0))
+    st.write(node, d(places["name_node_vbtable"]) + d(0) + d(item) + d(node) + d(node)
+             + d(places["name_node_vtable"]) + d(0))
+    st.write(picker + 0x2DBC + 0x5DC + 0xC0 + 8, d(node) + d(node) + d(1) + d(0))
     if "text_param_lists" in places:
         st.write(places["text_param_lists"], struct.pack("<II", picker, 0))
     ctx["snippet-picker"] = picker

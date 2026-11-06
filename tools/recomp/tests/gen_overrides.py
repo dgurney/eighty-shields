@@ -4384,6 +4384,7 @@ CALLBACKS |= ui.engine_menus.callbacks()
 TEST_IMPORT_STUBS |= {name: TEST_IMPORT_STUBS["city_form_mouse_move"]
                       for name in ("context_menu_mouse_down", "context_menu_mouse_up")}
 CALLBACKS |= ui.engine_picker.callbacks()
+CALLBACKS |= ui.engine_check_box_form.callbacks()
 IMPORT_STUBS |= ui.engine_lines.imports()
 IMPORT_STUBS |= ui.engine_movies.imports()
 GAME_STUBS.update(ui.engine_movies.stubs())
@@ -4439,10 +4440,6 @@ STUBS.update({0x005f7e50: "sprite_construct", 0x005f7e80: "sprite_release"})
 STUBS.update({6483552: 'sprite_capture8', 6482256: 'sprite_capture_scaled8', 6484688: 'screen_pixel_format', 6258064: 'flc_player_release', 6258128: 'flc_player_decode', 6297008: 'flc_decode_frame', 6261616: 'sprite_create8', 6484960: 'palette_list_free_item'})
 CALLBACKS["engine_pump"] = Guest(0, RESULT + ("and eax, 1", "ret"), this=True,
                                   returns=answers.boolean("jgl's filtered event pumps return whether they dispatched a message"))
-STUBS[0x00621a40] = "snippet_picker_text"
-GAME_STUBS["snippet_picker_text"] = Guest(1,
-    (f"mov eax, dword ptr [{ui.engine_text.PICKER_ANSWER:#x}]", "ret 4"), this=True, game=True,
-    returns=answers.pointer("picker_text (0x00621a40) returns the selected row's name, or null", null=True))
 
 # Pending additions after policy activation; apply before CALLBACKS assembly.
 POLICY_UI_STUBS = (
