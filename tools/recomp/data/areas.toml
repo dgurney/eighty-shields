@@ -204,6 +204,15 @@ issue = 299
 code = [[0x0060bbb0, 0x0060bcc3]]
 unreachable = [0x0060bbb0, 0x0060bc50]
 
+# The picture grid's code for an object of its own class, which the game
+# never makes, and a destructor that only exception unwinding funclets call
+# (docs/re/engine-legacy.md).
+[libraries.grid_complete]
+title = "Picture grid as a complete object"
+issue = 299
+code = [[0x00614530, 0x0061454b], [0x00615b80, 0x00615bcc], [0x00615c90, 0x00615ca1], [0x00615cb0, 0x00615cbe]]
+unreachable = [0x00614530, 0x00615b80, 0x00615c90, 0x00615cb0]
+
 # The game's subsystems, which the report counts within the game's code
 # (#112): each is the code that its seeds dominate, every path to it from
 # the program's roots (its entry point, the functions whose addresses data

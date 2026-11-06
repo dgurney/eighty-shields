@@ -240,3 +240,37 @@ CIV3_THISCALL(list_part_set_flag2, 1) {
 	rc::wr32(c.mem, c.ecx + 0x24, v);
 	return v;
 }
+
+// ------------------------------------------------------------ the popups' owner and factory
+
+CIV3_HAND_WRITTEN(popup_construct);
+CIV3_HAND_WRITTEN(region_map_at);
+
+// The window the popups are shown over, its place and its size.
+CIV3_CDECL(popup_set_owner) {
+	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, civ3::globals::popup_owner + 4 * k, A(k));
+	rc::wr32(c.mem, civ3::globals::popup_owner_size, A(3));
+	rc::wr32(c.mem, civ3::globals::popup_owner_size + 4, A(4));
+	return A(3);
+}
+
+// A new popup of operator new, constructed, or null without room.
+CIV3_CDECL(popup_new) {
+	const uint32_t popup = civ3::direct<crt::operator_new>(c, Popup::size).addr;
+	if (!popup) return 0;
+	return civ3::call_method(c, civ3_popup_construct, popup);
+}
+
+// A click on the popup's region table (+0x1f1c): a link of detail 0 (not a
+// dropdown's arrow) is chosen through the popup's slot 0xd4. The id and
+// detail go to the argument slots, as the original's.
+CIV3_THISCALL(popup_click_region, 2) {
+	const uint32_t self = c.ecx;
+	const uint32_t id = c.esp + 4, detail = c.esp + 8;
+	const int32_t at = civ3::direct<civ3::ui::region_map_at>(c, civ3::RegionMap(c, self + 0x1f1c),
+	                                                         static_cast<int32_t>(A(0)), static_cast<int32_t>(A(1)),
+	                                                         civ3::gaddr<uint32_t>(id), civ3::gaddr<uint32_t>(detail));
+	if (at == -1) return static_cast<uint32_t>(at);
+	if (const uint32_t d = rc::rd32(c.mem, detail)) return d;
+	return civ3::call_virtual(c, self, 0xd4, {rc::rd32(c.mem, id)});
+}

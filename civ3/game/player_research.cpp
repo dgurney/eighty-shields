@@ -52,7 +52,7 @@ CIV3_RECOMPILED(text_param_list);
 CIV3_RECOMPILED(popup_reset_list);
 CIV3_RECOMPILED(popup_reset_text);
 CIV3_RECOMPILED(tech_picture);
-CIV3_RECOMPILED(popup_picture_set);
+CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(advisors_open);
 CIV3_HAND_WRITTEN(is_multiplayer);

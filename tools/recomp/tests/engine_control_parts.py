@@ -21,7 +21,9 @@ KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions
          "control-scroll-bar": 8, "control-scroll-parent": 2, "control-scroll-key": 6, "control-scroll-step": 3,
          "control-scroll-point": 6, "control-scroll-length": 4, "control-scroll-thickness": 2, "control-scroll-style": 4,
          "control-scroll-id": 3, "control-scroll-rect": 1,
-         "control-popup": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4}
+         "control-popup": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4,
+         "control-grid": 6, "control-grid-form": 4, "control-grid-part": 4, "control-grid-surface": 2,
+         "control-grid-names": 3, "control-grid-picture": 2, "control-grid-vpart": 4, "control-grid-parent": 3, "control-grid-index": 5, "control-grid-id": 3}
 ORDER = list(KINDS)
 _TIP_GUESTS = engine_windows.GUESTS["window-tree"] + engine_windows.GUESTS["engine-timer"]
 GUESTS = {"engine-regions-tip": _TIP_GUESTS, "engine-regions-tip-shown": _TIP_GUESTS, "engine-regions-hover": _TIP_GUESTS,
@@ -36,6 +38,12 @@ GUESTS["engine-control-ui-hook"] = (("cdecl0", None),)
 GUESTS["control-scroll-bar"] = _CONTROL_GUESTS + (("thiscall4", None), ("control_surface_width", None),
                                                   ("control_surface_height", None), ("control_surface_area", None))
 GUESTS["control-popup"] = (("thiscall0", None), ("thiscall1", None))
+_GRID_GUESTS = engine_list_controls.GUESTS["control-list-part"] + drawing.GUESTS["drawing-surface"] + \
+    drawing.GUESTS["drawing-sprite"] + engine_windows.GUESTS["window-tree"] + (("thiscall1", None),
+                                                                              ("control_grid_draw_hook", None))
+for _k in ("control-grid", "control-grid-form", "control-grid-part", "control-grid-surface", "control-grid-names",
+           "control-grid-picture", "control-grid-vpart", "control-grid-parent"):
+    GUESTS[_k] = _GRID_GUESTS
 GUESTS["control-scroll-parent"] = engine_windows.GUESTS["window-tree"]
 
 # The startup's (0x0054cc30) colours of the defaults: of the two outcomes of
@@ -61,6 +69,8 @@ def callbacks():
                                            this=True, returns=answers.span(0, 1024, why="a window's width on the screen")),
             "control_surface_height": Guest(0, ("mov eax, dword ptr [ecx+16]", "sub eax, dword ptr [ecx+8]", "ret"),
                                             this=True, returns=answers.span(0, 768, why="a window's height on the screen")),
+            # The grid's draw hook (picture, surface, id, x, y).
+            "control_grid_draw_hook": Guest(5, RESULT + ("ret",)),
             "control_surface_area": Guest(0, ("lea eax, [ecx+4]", "ret"), this=True,
                                           returns=answers.pointer("the jgl surface's rectangle")),
             # A parent's press again (its slot 0xc8): the button tests only
@@ -214,7 +224,7 @@ def _pointer_state(rng, st, edge, places, own: int):
         st.write(places["ui_defaults"] + at, struct.pack("<I", v))
 
 
-def _popup(rng, lay, st, edge, places, guests) -> int:
+def _popup(rng, lay, st, edge, places, guests, ctx) -> int:
     """A popup (0x2134 bytes) as its constructor and setters leave it: its
     choices' vbtables (their list part at +0x1bec), the check box's form's
     vtable, its owner or none, its flags, its texts or none, its empty list
@@ -222,6 +232,7 @@ def _popup(rng, lay, st, edge, places, guests) -> int:
     from .ui import vtable_of
     obj = lay.place(0x2134, 0)
     data = bytearray(0x2134)
+    struct.pack_into("<I", data, 0, vtable_of(lay, st, {0xd4: "thiscall1"}, guests))
     struct.pack_into("<I", data, 0x590, rng.choice((0, 0, lay.place(4, 0))))
     struct.pack_into("<I", data, 0x146c, places["popup_choices_vbtable"])
     struct.pack_into("<I", data, 0x14ec, places["popup_check_vbtable"])
@@ -237,6 +248,99 @@ def _popup(rng, lay, st, edge, places, guests) -> int:
     struct.pack_into("<I", data, 0x5c8, text(b"Title"))
     struct.pack_into("<4I", data, 0x2120, text(b"OK"), text(b"Cancel"), text(b"No"), text(b"Yes"))
     st.write(obj, data)
+    # Its region table, of its text's links and dropdowns.
+    regions = engine_controls.value(rng, lay, st, "engine-regions", edge, places, guests, ctx)
+    st.write(obj + 0x1f1c, st.read_written(regions, 0x60))
+    return obj
+
+
+# The grid's place in the popup's choices (0x00619150, which makes it at
+# +0xa0 with the vbtable 0x00671a78) and its virtual bases' from it. Its
+# destructor's callers pass the grid's address plus 0xe0, whatever the
+# layout (0x00425850 and the others).
+GRID_AT, GRID_FORM, GRID_PART = 0xa0, 0x16c, 0x6e4
+
+
+def _grid(rng, lay, st, edge, places, guests, ctx) -> int:
+    """A picture grid as the popup's choices make and fill it: its form (a
+    drawing surface, its parent a window with one), its list part (the
+    captions), its region table and its pictures (drawing sprites), one per
+    caption, their ids the captions' ids."""
+    from .ui import LIST_BOX_BASE, list_box_bytes, vtable_of
+    ctx.setdefault("window-scroll-width", rng.choice((10, 20)))
+    choices = lay.place(0x880, 0)
+    obj = choices + GRID_AT
+    size = 0x880 - GRID_AT
+    data = bytearray(size)
+    struct.pack_into("<I", data, 0, places["choice_grid_choices_vbtable"])
+    struct.pack_into("<IIi", data, 4, rng.randrange(2), rng.choice((0x80000000, 0x8000001f)), 0)
+    regions = engine_controls.value(rng, lay, st, "engine-regions", None if edge is None else edge % 8, places,
+                                    guests, ctx)
+    data[0x10:0x70] = st.read_written(regions, 0x60)
+    struct.pack_into("<ii", data, 0x70, 1, 1)
+    # The vtordisps of the virtual bases (the grid's constructor's).
+    struct.pack_into("<i", data, GRID_FORM - 4, GRID_FORM - 0xe0)
+    struct.pack_into("<i", data, GRID_PART - 4, GRID_PART - 0x658)
+    # The form: its vtable's refreshes, its parent and its surface.
+    struct.pack_into("<I", data, GRID_FORM, vtable_of(lay, st, {0x8: "thiscall0", 0x10: "thiscall0",
+                                                                0x1c: "thiscall1", 0x124: "thiscall0",
+                                                                0x128: "thiscall0"}, guests))
+    surface = drawing.value(rng, lay, st, "drawing-surface", None, places, guests, ctx)
+    data[GRID_FORM + 0x278:GRID_FORM + 0x274 + 0x2b8] = st.read_written(surface + 4, 0x2b8 - 4)
+    struct.pack_into("<I", data, GRID_FORM + 0x274, places["choice_grid_surface_vtable"])
+    parent = 0
+    if edge != 1:
+        parent = lay.place(0x574, 0)
+        psurface = drawing.value(rng, lay, st, "drawing-surface", None, places, guests, ctx)
+        st.write(parent, bytes(0x274) + st.read_written(psurface, 0x2b8))
+    struct.pack_into("<I", data, GRID_FORM + 0x130, parent)
+    # The list part, its captions, its layout from the defaults' (rows of
+    # at most 0x12, a spacing of 6) and its arena.
+    # A picture popup has pictures.
+    box = list_box_bytes(rng, lay, st, 1 + (edge % 3 if edge is not None else rng.randrange(3)), places, guests)
+    first, _, count = struct.unpack("<IIi", bytes(box[LIST_BOX_BASE + 0xc8:LIST_BOX_BASE + 0xd4]))
+    ids = []
+    node = first
+    for _ in range(count):
+        ids.append(struct.unpack("<i", st.read_written(node + 4, 4))[0])
+        node = struct.unpack("<I", st.read_written(node + 12, 4))[0]
+    arena_at = engine_list_controls.value(rng, lay, st, "control-arena", rng.choice((0, 2)), places, guests, ctx)
+    # The pictures: a name list of the grid's class, each node's id and its
+    # item's sprite.
+    nodes = [lay.place(0x1c, 0) for _ in ids]
+    for k, ident in enumerate(ids):
+        sprite = drawing.value(rng, lay, st, "drawing-sprite", None, places, guests, ctx)
+        # Pictures of different sizes, within the sprite's pixels.
+        st.write(sprite + 0x18, struct.pack("<ii", rng.randrange(1, 9), rng.randrange(1, 9)))
+        item = lay.place(0x18, 0)
+        st.write(item, struct.pack("<6I", places["name_item_vbtable"], sprite, 0, 0, places["name_item_vtable"], 0))
+        st.write(nodes[k], struct.pack("<7I", places["name_node_vbtable"], ident & 0xffffffff, item,
+                                       nodes[(k + 1) % len(nodes)], nodes[k - 1], places["name_node_vtable"], 0))
+    cursor = rng.randrange(len(ids)) if ids else 0
+    struct.pack_into("<IIIIiiI", data, 0x78, vtable_of(lay, st, {0x0: "thiscall1", 0x4: "thiscall1"}, guests),
+                     places["choice_grid_names_vbtable"], nodes[0] if ids else 0, nodes[cursor] if ids else 0,
+                     len(ids), cursor, 0)
+    struct.pack_into("<II", data, 0xa0, places["arena_object_vtable"], 0)
+    struct.pack_into("<4i", data, 0xa8, rng.choice((16, 32, 48)), rng.choice((16, 32, 48)), rng.choice((0, 40)), 12)
+    struct.pack_into("<I", data, 0xb8, rng.choice((0, 0, guests["control_grid_draw_hook"])))
+    whole = Sparse(size)
+    whole[0:GRID_PART] = data[0:GRID_PART]
+    for k in range(0xfc):
+        if box.set[LIST_BOX_BASE + k]:
+            whole[GRID_PART + k] = box.data[LIST_BOX_BASE + k]
+    p = GRID_PART
+    rows = rng.choice((1, 3, 18))
+    whole[p:p + 4] = struct.pack("<I", places["choice_grid_part_vtable"])
+    whole[p + 4:p + 0x24] = st.read_written(arena_at, 0x18) + struct.pack("<iI", 0, -1 & 0xffffffff)
+    whole[p + 0x24:p + 0x28] = struct.pack("<I", rng.choice((0, 1, 2, 3)))
+    whole[p + 0x30:p + 0x38] = struct.pack("<ii", rng.choice((0, 0x140)), rng.choice((0, 200)))
+    whole[p + 0x40:p + 0x58] = struct.pack("<6i", 0, 2, 6, 0, 1, 0x12)
+    whole[p + 0x58:p + 0x70] = struct.pack("<6i", max(1, (len(ids) + rows - 1) // rows), rows, 200, 200,
+                                           rng.choice((60, 80)), rng.choice((20, 40)))
+    whole[p + 0xf0:p + 0xf4] = struct.pack("<i", rng.randrange(max(1, len(ids))))
+    st.write(obj, whole)
+    st.write(choices, rng.randbytes(GRID_AT))
+    ctx["control-grid"] = (obj, len(ids), ids)
     return obj
 
 
@@ -333,8 +437,37 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         if edge == 0 or edge is None and rng.random() < 0.1:
             return 0
         return engine_controls.value(rng, lay, st, "engine-rect", None, places, guests, ctx)
+    if base in ("control-grid", "control-grid-form", "control-grid-part", "control-grid-surface",
+                "control-grid-names", "control-grid-vpart"):
+        obj = _grid(rng, lay, st, edge, places, guests, ctx)
+        # The part as its methods take it (the grid plus 0x658, what the
+        # thunks leave) and as its vtable's thunk is entered (its place).
+        return obj + {"control-grid": 0, "control-grid-form": 0xe0, "control-grid-part": 0x658,
+                      "control-grid-vpart": GRID_PART,
+                      "control-grid-surface": GRID_FORM + 0x274, "control-grid-names": 0x78 + 0x28}[base]
+    if base == "control-grid-parent":
+        # The window the choices are attached in; its callers' (the list
+        # part's attach slot) are not tested for none.
+        if edge == 0 or edge is None and rng.random() < 0.1:
+            return 0
+        return engine_windows.value(rng, lay, st, "window-tree", None, places, guests, ctx)
+    if base == "control-grid-picture":
+        if edge == 0:
+            return 0
+        return drawing.value(rng, lay, st, "drawing-sprite", None, places, guests, ctx)
+    if base == "control-grid-index":
+        # A picture's index, as the grid's own code passes them (0 to the
+        # count less one; the arrows' and the clicks' results), and its seek's
+        # from the end.
+        _, n, _ = ctx["control-grid"]
+        choices = (0, n - 1, n // 2, -1, n)
+        return (choices[edge] if edge is not None else rng.choice(choices)) & 0xffffffff
+    if base == "control-grid-id":
+        _, n, ids = ctx["control-grid"]
+        choices = ids + [max(ids, default=0) + 1]
+        return (choices[edge % len(choices)] if edge is not None else rng.choice(choices)) & 0xffffffff
     if base == "control-popup":
-        return _popup(rng, lay, st, edge, places, guests)
+        return _popup(rng, lay, st, edge, places, guests, ctx)
     if base == "control-heap-text":
         # A text its callers pass, which the setters test for none and copy
         # to the heap, which may have no room.

@@ -30,7 +30,7 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(popup_picture_set);
+CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(player_civ_adjective);

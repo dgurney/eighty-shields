@@ -158,3 +158,21 @@ no device (engine-audio.md, "Optional IFC force feedback"), so it returns
 before making the project, and the project global stays zero. Thus both
 are unreachable; areas.toml lists them as `legacy_feedback`, whose interval
 holds only these two functions, kept as traps.
+
+## The picture grid as a complete object
+
+The picture grid's constructor (0x006142d0) has one caller,
+popup_choices_construct, which pushes 0 for "not complete" (0x0061920e).
+Only the complete branch (0x00614304) installs the grid's own vbtable
+0x006718b4; no other instruction or data refers to it. The deleting
+destructors 0x00615b80, 0x00615c90 and 0x00615cb0 destroy the virtual
+bases at the complete object's offsets (+0xe0, +0x658), so they serve only
+a complete grid, which the game never makes. Their only references are the
+grid's vtables, installed by its constructor and destructor while it is a
+part of the choices.
+
+0x00614530 destroys a name list of the grid's kind; its only callers are
+the exception-unwinding funclets 0x00663335 and 0x0066335e, which never run
+(guest exceptions are not dispatched).
+
+areas.toml's `grid_complete` keeps these four entries as traps.

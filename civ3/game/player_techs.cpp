@@ -44,7 +44,7 @@ CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(tech_picture);
-CIV3_RECOMPILED(popup_picture_set);
+CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(player_recompute_auto_improvements);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);

@@ -230,3 +230,34 @@ The popups' vtables share two queries of whether a popup can be dragged
 popup's form sets three picture words at +0x14cc and two theme colours at
 +0x14e0 and +0x14e4 (0x0049f3b0); popup_show sets the list part's flags 1
 and 2.
+
+## The picture grid
+
+The popups' picture grid (constructor 0x006142d0) is a part of the
+popup's choices: popup_choices_construct makes it at +0xa0 (vbtable
+0x00671a78, its form 0x16c and its list part 0x6e4 bytes on) and passes 0
+for a complete object, so the grid's construction of its own virtual bases
+never runs, nor do the deleting destructors of a complete grid (areas.toml,
+`grid_complete`). Its methods reach the bases through the vbtable, but
+those entered at a base (the destructor, the attach) take `this` as the
+grid plus 0xe0 or 0x658, which the thunks' vtordisps (0x8c) give.
+
+Its own name list (+0x78) holds the pictures: a node's id is the
+choice's, its item's "name" the sprite. The list part's rows hold the
+captions, added together with the pictures by popup_picture_set (a
+caption is optional). Its region table (+0x10) maps cells to ids.
+
+The layout (0x00614e20) takes the largest scaled picture (+0x70 / +0x74)
+and caption, and lays out rows of at most the part's +0x54 (0x12 by
+default), or from its height or width when its flags 1 or 2 say so. The
+attach makes the window, then a region per picture down each column; past
+the first column the cells' bottom restarts at the cells' height rather
+than the row's, as the original does. A cell's draw copies the parent's
+background, then draws the picture centred (or calls the draw hook at
++0xb8 with the picture, the form, the id and the place), a frame (colour
++0x8) around the selected one when +0x4 asks, and the caption.
+
+Its input thunks (0x00615bd0 to 0x00615cd0, but the deleting destructors)
+share their bodies with the game's thunks at 0x00426d60 to 0x00426e40,
+through the popup choices' dispatch (0x00619400 to 0x00619860), and stay
+recompiled until that dispatch is hand-written.

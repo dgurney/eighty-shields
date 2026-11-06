@@ -339,6 +339,26 @@ EXCEPTIONS: dict[str, Unreachable] = {
     "scroll_bar_create": Unreachable((0x0060D072, 0x0060D0A5, 0x0060D0E2, 0x0060D10E),
                                      ("its window_create (0x0060cf89) has just given it its jgl surface (+0x278), "
                                       "or returned an error before: its arrows' placement never finds none")),
+    "choice_grid_construct": Unreachable(
+        (0x00614304,),
+        ("its one caller, popup_choices_construct, makes it a part of the choices and passes 0 for a "
+         "complete object (0x0061920e): the construction of its virtual bases runs in no game")),
+    "popup_15e8_destruct": Unreachable(
+        (0x006146E0, 0x006146EB, 0x006146EC, 0x00614704, 0x00614714, 0x00614721, 0x0061472F, 0x00614745, 0x00614746),
+        ("the reset it calls first (0x006146b7) clears the pictures' list (0x00614816), so the list's own "
+         "destructor's inlined clear finds no node")),
+    "popup_picture_set": Unreachable(
+        (0x00614DC4, 0x00614E02),
+        ("the lists' adds fail only when operator new finds no memory (out of memory), which no game reaches "
+         "(as button_create's)")),
+    "choice_grid_draw_item": Unreachable(
+        (0x006152FC, 0x00615339, 0x00615391, 0x006153BC, 0x006154D1),
+        ("the index is checked against the pictures' count first (0x006151c8), so the list has nodes: its "
+         "first node is never null there")),
+    "choice_grid_layout": Unreachable(
+        (0x00614F6C, 0x00614F73, 0x00614FB6),
+        ("it runs only with pictures (7 otherwise, 0x00614e2d), whose list then has a first node and a cursor; "
+         "the captions' list has as many rows (popup_picture_set adds both)")),
     "button_create": Unreachable(
         (0x0060B066, 0x0060B098),
         ("every caller makes the button in its window, its parent (the 8707 recorded calls all give "
