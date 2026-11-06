@@ -329,6 +329,10 @@ from . import engine_picker
 KINDS |= engine_picker.KINDS
 ORDER += engine_picker.ORDER
 GUESTS |= engine_picker.GUESTS
+from . import engine_edit_field
+KINDS |= engine_edit_field.KINDS
+ORDER += engine_edit_field.ORDER
+GUESTS |= engine_edit_field.GUESTS
 from . import engine_fonts
 KINDS |= engine_fonts.KINDS
 ORDER += engine_fonts.ORDER
@@ -1326,6 +1330,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_lines.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_picker.KINDS:
         return engine_picker.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_edit_field.KINDS:
+        return engine_edit_field.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_fonts.KINDS:
         return engine_fonts.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_audio.KINDS:

@@ -15005,9 +15005,22 @@ address = 0x006192a0
 args = ["ecx=popup-choices-full", "popup-choices-kind", "control-parent-or-null", "span:0,600", "span:0,500", "one-of:0,4,8,0x20"]
 level = "readable"
 
+# The text field group's accessors (civ3/ui/edit_field.cpp,
+# docs/re/engine-controls.md, "The text field group").
 [popup_choices_value]
 address = 0x0061fb80
-recompiled = true
+args = ["ecx=text-field-group", "text-field-group-index"]
+level = "readable"
+
+[text_field_group_set_limits]
+address = 0x0061fba0
+args = ["ecx=text-field-group", "only-of:10,31,63"]
+level = "readable"
+
+[text_field_group_set_label]
+address = 0x0061fbc0
+args = ["ecx=text-field-group", "string-or-null", "text-field-group-index"]
+level = "readable"
 
 # The game's popup form's slot can_show (civ3/ui/popup.cpp, docs/re/
 # interface.md, "The game's popup form"; C3X's
@@ -17013,9 +17026,27 @@ globals = { jgl = "drawing-jgl" }
 address = 0x006238b0
 recompiled = true
 
+# The edit field's small methods (civ3/ui/edit_field.cpp,
+# docs/re/engine-controls.md, "The edit field").
 [text_field_set_limit]
 address = 0x00625f40
-recompiled = true
+args = ["ecx=edit-field", "edit-field-limit"]
+level = "readable"
+
+[text_field_line_at]
+address = 0x00623a90
+args = ["ecx=edit-field", "edit-field-offset", "edit-field-lines", "edit-field-line-count"]
+level = "readable"
+
+[text_field_redraw_2]
+address = 0x00624b40
+args = ["ecx=edit-field", "int32", "int32"]
+level = "readable"
+
+[text_field_blink]
+address = 0x006258e0
+args = ["edit-field"]
+level = "readable"
 
 
 [unit_prepare_nuke]

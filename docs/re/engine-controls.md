@@ -608,3 +608,30 @@ vtables, the picker (0) and the four words after it; the destructor
 form's; its deleting destructors through the form's vtable (0x00621d70)
 and the surface's (0x00621f70, `this` 0x274 into the field) free the
 field where their flag has bit 0.
+
+## The edit field
+
+The edit field (constructor 0x00623700, 0x19a4 bytes; its text's layout
+in `civ3/include/civ3/ui/text_field.h`) keeps its text in a block of the
+heap of its limit (+0x193c) and a byte. A new limit (0x00625f40, which
+the screens call with their names' limits) makes a new block, empties
+it, and copies the old block's first min(old limit, new limit) + 1 bytes
+over it, the comparison signed, before freeing the old one: a text longer
+than the new limit is cut without its NUL, which the original keeps. A
+field without a block gets an empty one.
+
+0x00623a90 gives, for an offset into the text and the starts of its lines
+(pointers into the text, ascending, from the wrap), the first line whose
+start lies past the offset, less one and less the first line it shows
+(+0xb00). Its caret's timer (0x006258e0, cdecl with the field) turns the
+blink at +0x1970 over and redraws the field (slot 0x124); 0x00624b40 is
+the redraw for a slot of two arguments.
+
+## The text field group
+
+The group (constructor 0x0061f460) is the popup's script's choice of kind
+4: up to ten labelled edit fields, its fields at +4, their labels (blocks
+of the heap) at +0x2c and their limits at +0x54 (10 from the
+constructor). 0x0061fb80 gives a field's text (0 for a field not yet
+made); 0x0061fba0 sets every limit; 0x0061fbc0 copies a label into a new
+block (4 where none is had), or, given none, empties the old one.

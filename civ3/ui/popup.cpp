@@ -32,7 +32,7 @@ CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(window_set_title);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(popup_choices_set_kind);
-CIV3_RECOMPILED(popup_choices_value);
+CIV3_HAND_WRITTEN(popup_choices_value);
 CIV3_RECOMPILED(button_set_text_style0);
 CIV3_RECOMPILED(button_set_text_style1);
 CIV3_RECOMPILED(button_set_text_style2);
