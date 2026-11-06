@@ -179,7 +179,7 @@ target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS})
 # The platform under the HLE and the hand-written code: the file system on
 # the host's files and the INI files on it (platform/include/platform/).
 add_library(platform STATIC platform/src/cp1252.cpp platform/src/dialog.cpp platform/src/file.cpp platform/src/gesture.cpp
-	platform/src/ini.cpp platform/src/touch.cpp platform/src/vfs.cpp)
+	platform/src/ini.cpp platform/src/keyboard.cpp platform/src/touch.cpp platform/src/vfs.cpp)
 # The long press's haptic tap.
 if(IOS)
 	target_sources(platform PRIVATE platform/src/haptic_ios.mm)

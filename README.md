@@ -135,6 +135,8 @@ holding still for half a second a right click. The Apple Pencil works the same
 way; while it touches the screen, fingers are ignored, so a resting hand doesn't
 click. Keyboards, mice and trackpads work as on a
 computer (two-finger click = right click). The key left of 1 opens the debug overlay.
+Keyboards without a function row, such as the Magic Keyboard, type F1–F10 as Cmd+1–0
+and F11 and F12 as Cmd with the two keys right of 0.
 
 ## Settings
 

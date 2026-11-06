@@ -15,6 +15,7 @@
 #include "hle/autotest.h"
 #include "hle/clock.h"
 #include "platform/cp1252.h"
+#include "platform/keyboard.h"
 #include "platform/touch.h"
 #include "hle/display.h"
 #include "hle/gdi.h"
@@ -563,7 +564,9 @@ bool host_input(const SDL_Event& ev) {
 	}
 }
 
-void handle_event(const SDL_Event& ev) {
+void handle_event(const SDL_Event& in) {
+	SDL_Event ev = in;
+	if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) platform::keyboard::translate(ev.key);
 	if (display::handle_event(ev)) return; // Alt+Enter
 	if (overlay::handle_event(ev)) return;
 	if (clock::watching() && host_input(ev)) return;
