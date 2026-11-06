@@ -35,7 +35,13 @@ the interval takes an inner function's address, and no non-code section
 contains a pointer to any of the eight. Thus there is no callback or
 constructor route around the permanently-empty array.
 
-areas.toml classifies that exact interval as the unused AVI layer. Its
+The player's third run, 0x00648510..0x006486d0, between the GameSpy SDK's
+last two runs, holds five functions: 0x00648510, 0x00648530, 0x00648580,
+0x00648660 and 0x00648690. Their only callers are 0x0063a850 and
+0x0063a980, in the first interval, and each other; no instruction
+outside them takes one's address, and no data word holds one.
+
+areas.toml classifies those exact intervals as the unused AVI layer. Its
 tick entry remains a trap, so a future path violating the count invariant
 fails visibly; the other seven bodies are omitted. The existing library
 drop checker verifies the external-edge and code-address conditions.

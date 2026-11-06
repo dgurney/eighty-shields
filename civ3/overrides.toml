@@ -17111,10 +17111,6 @@ args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 level = "readable"
 
-[sound_set_fade_field]
-address = 0x005fa1c0
-recompiled = true
-
 [sound_set_volume]
 address = 0x005fa3c0
 args = ["ecx=audio-proxy", "audio-volume"]

@@ -294,3 +294,7 @@ listed dead callers; none has another immediate code-address escape or a
 raw-data reference outside those tables. The input, Voice, IFC and DLL
 version bounds are described above. These entries are excluded for those
 receiver/caller reasons, not because golden sessions did not call them.
+`areas.toml` lists the 122 of them in the engine's run as
+`unused_exe_sound`, entries that nothing reaches, whose bodies trap: all
+but the two IFC helpers (0x0060bbb0, 0x0060bc50), which go with the
+force-feedback code.

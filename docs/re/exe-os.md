@@ -1176,7 +1176,12 @@ The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType)
   (`civ3/libs/cpu_info.cpp`), with the two `Sleep(0)` calls that the HT detection
   (`FUN_0062d210`) makes on the HLE's one processor, as each advances the deterministic
   clock, from which saved games take their play time; and the rest of the library is not
-  recompiled (`docs/ARCHITECTURE.md`, "Dropped libraries"). What it wrote, the result at
+  recompiled (`docs/ARCHITECTURE.md`, "Dropped libraries"). The probes' `__except`
+  filters (0064226a and 006422e2, the second slot of the scope tables 00672b58 and
+  00672b68, which their `_except_handler3` registrations push) are no code's callees:
+  only those tables hold their addresses, and only exception dispatch, which the runtime
+  never does (`docs/ARCHITECTURE.md`, "Exceptions"), reads the tables. `areas.toml` lists
+  them as the library's entries that nothing reaches, which trap. What it wrote, the result at
   `DAT_00b42998`, its own block of `.bss` (00cc3fd8..00ccc4f0) and 00ccf768, the golden
   master's state hash takes for zeros (`tools/recomp/data/areas.toml`). So the SSE2 flag
   stays 0, and the loader, hand-written too (`civ3/engine/flc.cpp`, `docs/re/engine.md`,

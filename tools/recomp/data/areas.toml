@@ -61,6 +61,10 @@ title = "Intel CPU-info"
 issue = 86
 entries = ["cpu_info"]
 output = [[0x00b42998, 0x98], [0x00cc3fd8, 0x8518], [0x00ccf768, 4]]
+# The `__except` filters of its two SSE probes (0x00642210, 0x00642290),
+# which only their scope tables hold and only exception dispatch, which
+# never happens, would call (docs/re/exe-os.md 11).
+unreachable = [0x0064226a, 0x006422e2]
 
 # The GameSpy SDK (docs/re/multiplayer.md): its code, its entries that
 # game code reaches, by name, and those that it reaches only behind a test
@@ -90,11 +94,13 @@ issue = 167
 unreachable = [0x0054c950]
 
 # The AVI poller's array is permanently empty; only its tick entry has an
-# outside caller, behind that count check (docs/re/engine-legacy.md).
+# outside caller, behind that count check (docs/re/engine-legacy.md). Its
+# third run, between the GameSpy SDK's last two, has callers only in the
+# first.
 [libraries.legacy_avi]
 title = "Unused AVI player"
 issue = 301
-code = [[0x0063a5d0, 0x0063acb0]]
+code = [[0x0063a5d0, 0x0063acb0], [0x00648510, 0x006486d0]]
 unreachable = [0x0063a5d0]
 
 # The older engine network/voice managers have no producer. The three
@@ -115,6 +121,62 @@ title = "Unused engine start options"
 issue = 296
 code = [[0x006340f0, 0x00634260], [0x006342c0, 0x00634380]]
 unreachable = [0x006340f0, 0x006342c0]
+
+# The exe's sound methods that nothing invokes: the device managers'
+# inherited slots, the unused wave-input protocol, the deleting destructors
+# of the embedded channel list and of the static unused playlist, the proxy
+# slots that no published Wave or AMB header's consumers dispatch, the
+# stream-only Load and Open, the dead Voice Rx receiver and the fixed DLL
+# version's warning. docs/re/engine-audio.md, "Remaining exe sound entry
+# points", has the receivers, their vtables and the consumers' slots.
+[libraries.unused_exe_sound]
+title = "Unused exe sound methods"
+issue = 300
+code = [
+    [0x005f8ff0, 0x005f916f],
+    [0x005f9180, 0x005f91f2],
+    [0x005f9590, 0x005f9727],
+    [0x005f98c0, 0x005f98f2],
+    [0x005f9970, 0x005f9a1b],
+    [0x005f9a50, 0x005f9a9f],
+    [0x005f9b00, 0x005f9b89],
+    [0x005fa1c0, 0x005fa1d8],
+    [0x005fa2e0, 0x005fa2e8],
+    [0x005fa350, 0x005fa364],
+    [0x005fa3a0, 0x005fa3b2],
+    [0x005fa520, 0x005fa539],
+    [0x005fa580, 0x005fa58f],
+    [0x005fa6c0, 0x005fa6d7],
+    [0x005fa780, 0x005fa7d2],
+    [0x005fa8a0, 0x005fa8b2],
+    [0x005fa970, 0x005fa996],
+    [0x005fadc0, 0x005fae56],
+    [0x005fae90, 0x005faf52],
+    [0x005faf90, 0x005fafae],
+    [0x005fb170, 0x005fb178],
+    [0x005fb300, 0x005fb683],
+    [0x005fb6c0, 0x005fb82c],
+    [0x005fb880, 0x005fb9f2],
+    [0x005fbb90, 0x005fbe35]
+]
+unreachable = [
+    0x005f8ff0, 0x005f9000, 0x005f9010, 0x005f9020, 0x005f9030, 0x005f9050, 0x005f9060, 0x005f9120,
+    0x005f9140, 0x005f9150, 0x005f9160, 0x005f9180, 0x005f9190, 0x005f91a0, 0x005f91c0, 0x005f91e0,
+    0x005f9590, 0x005f95a0, 0x005f95c0, 0x005f95e0, 0x005f9600, 0x005f9620, 0x005f9650, 0x005f9670,
+    0x005f9690, 0x005f96b0, 0x005f96d0, 0x005f96f0, 0x005f9710, 0x005f98c0, 0x005f98d0, 0x005f98e0,
+    0x005f9970, 0x005f99b0, 0x005f99e0, 0x005f9a50, 0x005f9a70, 0x005f9a90, 0x005f9b00, 0x005fa1c0,
+    0x005fa2e0, 0x005fa350, 0x005fa3a0, 0x005fa520, 0x005fa580, 0x005fa6c0, 0x005fa780, 0x005fa7a0,
+    0x005fa7c0, 0x005fa8a0, 0x005fa970, 0x005fadc0, 0x005fade0, 0x005fae00, 0x005fae10, 0x005fae30,
+    0x005fae90, 0x005faea0, 0x005faeb0, 0x005faee0, 0x005faf00, 0x005faf20, 0x005faf40, 0x005faf90,
+    0x005fb170, 0x005fb300, 0x005fb320, 0x005fb340, 0x005fb360, 0x005fb380, 0x005fb3a0, 0x005fb3c0,
+    0x005fb3e0, 0x005fb400, 0x005fb420, 0x005fb440, 0x005fb460, 0x005fb480, 0x005fb4a0, 0x005fb4c0,
+    0x005fb4e0, 0x005fb500, 0x005fb520, 0x005fb540, 0x005fb560, 0x005fb580, 0x005fb5a0, 0x005fb5c0,
+    0x005fb5e0, 0x005fb600, 0x005fb620, 0x005fb640, 0x005fb660, 0x005fb6c0, 0x005fb720, 0x005fb740,
+    0x005fb7a0, 0x005fb7d0, 0x005fb880, 0x005fb8a0, 0x005fb8c0, 0x005fb8e0, 0x005fb900, 0x005fb920,
+    0x005fb940, 0x005fb960, 0x005fb980, 0x005fb9a0, 0x005fb9c0, 0x005fb9e0, 0x005fbb90, 0x005fbc20,
+    0x005fbc40, 0x005fbc60, 0x005fbce0, 0x005fbd50, 0x005fbd90, 0x005fbdb0, 0x005fbdc0, 0x005fbde0,
+    0x005fbe00, 0x005fbe20,
+]
 
 # The game's subsystems, which the report counts within the game's code
 # (#112): each is the code that its seeds dominate, every path to it from
