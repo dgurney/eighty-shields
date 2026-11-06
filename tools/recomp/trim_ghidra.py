@@ -24,9 +24,18 @@ def main(src: str, binary: str, dst: str) -> None:
         ],
         "computed": [c for c in d["computed"] if c["kind"] == "jump" and c["targets"]],
     }
+    write(out, dst)
+
+
+def write(meta: dict, dst: str) -> None:
+    """The metadata with one function or jump table per line, so that
+    branches that each add entries merge without conflicts."""
+    def lines(key: str) -> str:
+        return ",\n".join(json.dumps(e, separators=(",", ":")) for e in meta[key])
+    head = json.dumps({k: v for k, v in meta.items() if k not in ("functions", "computed")}, separators=(",", ":"))
     with open(dst, "w") as f:
-        json.dump(out, f, separators=(",", ":"))
-        f.write("\n")
+        f.write(head[:-1] + ',\n"functions":[\n' + lines("functions") + '\n],\n"computed":[\n'
+                + lines("computed") + "\n]}\n")
 
 
 if __name__ == "__main__":

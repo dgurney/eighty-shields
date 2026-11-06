@@ -226,6 +226,32 @@ def scenario_limits(rec: "Record") -> dict[str, tuple[int, int]]:
     return _scenario_limits
 
 
+def dumps(record: dict) -> str:
+    """The record as JSON with each function and each base's field on a
+    line of its own, keys sorted, so that git merges records that differ in
+    different functions or fields."""
+    def one(v) -> str:
+        return json.dumps(v, separators=(",", ":"), sort_keys=True)
+
+    def block(items: dict, inner) -> str:
+        return "{\n" + ",\n".join(f"{one(k)}:{inner(v)}" for k, v in sorted(items.items())) + "\n}"
+
+    def base(b: dict) -> str:
+        rest = {k: v for k, v in b.items() if k != "fields"}
+        return "{" + ",".join(f"{one(k)}:{one(v)}" for k, v in sorted(rest.items())) + \
+            ("," if rest else "") + '"fields":' + block(b.get("fields", {}), one) + "}"
+
+    parts = []
+    for k, v in sorted(record.items()):
+        if k == "bases":
+            parts.append(f'"bases":' + block(v, base))
+        elif k == "functions":
+            parts.append(f'"functions":' + block(v, one))
+        else:
+            parts.append(f"{one(k)}:{one(v)}")
+    return "{\n" + ",\n".join(parts) + "\n}\n"
+
+
 def limits() -> dict[str, dict]:
     """The game's own limits of fields (data/limits.toml), by the check's
     label, each with its reason."""
@@ -1393,8 +1419,7 @@ def main(argv=None) -> int:
                         "values of the hand-written functions' inputs"} | out
     path = args.out or data_path()
     with open(path, "w") as f:
-        json.dump(out, f, indent=None, separators=(",", ":"), sort_keys=True)
-        f.write("\n")
+        f.write(dumps(out))
     print(f"{path}: {out['sessions']} sessions, {out['walks']} walks, {out['calls']} calls, "
           f"{len(out['functions'])} functions, {len(out['bases'])} bases", file=sys.stderr)
     return 0
