@@ -706,16 +706,97 @@ part's) and the vtordisps before the two virtual bases (each the base's
 vbtable offset less the list box's own, 0). Then its own vtable, enabled
 1, flags 0, no sprites, the picker as its field's, its drop list's (+0x60)
 and its popup's (+0x2134) owner, chosen -1 and its other words 0. The
-destructor refreshes its field's cursor, empties its drop list
+destructor (0x00620a30) refreshes its field's cursor, empties its drop list
 (`list_box_clear`), runs the drop list's destructor (its vtables again, its
 picker cleared, then the list box's, `popup_14cc_destruct`, with the form
 less 4), the button's and the field's, and the popup's, which it inlines:
 the popup base's vtables, its destructor, its table, its 0x1674 part, its
 two arena lists (each putting `object_arena` back), its sprite, its two
-buttons, its arena and its form. The reset (0x00621010, still
-recompiled) draws it
-(0x00621050), opens its field (slot 4 with 0) and, where it is enabled, its
-button; otherwise eax is left the open's with the enabled byte in al.
+buttons, its arena and its form. The popup's own destructor (0x00622010,
+and its deleting destructors 0x006221d0 and, from the surface part,
+0x006221f0) does the same with the lists' destructors inlined too
+(`name_list_clear`, `name_list_base_destruct`). Neither's eax is read: they
+end in the form's destructor. The reset (0x00621010) draws it, opens its
+field (slot 4 with 0) and, where it is enabled, its button; otherwise eax
+is left the open's with the enabled byte in al.
+
+### The picker's methods
+
+The creation (0x00620c80; x, y, width, height, the window it is made in,
+flags) sets its flags from the last argument (1 `draws_background`, 2
+`with_popup`, 4 `centred`, which it only sets), and returns 7 where neither
+every picker's default field sprite nor its own is set. Otherwise it makes
+its field's window (`window_set_rect` with a rectangle on its stack, the
+height the left sprite's, style 0xa0) and returns its error; styles the
+field (jgl's slot 0xb4, then `surface_set_style0` with 0x8000001f, -1, 2,
+2 and `surface_set_font` with the popups' fourth font, `popup_fonts+0xc`)
+where it draws its background; sets the field's sprites from the defaults
+(0x00621790) where these are set; takes the button's size from its first
+sprite (+0x10 wide, +0x1c high), its own or the defaults', or 25 by 25
+without; where it draws its background, gives its field's own area (+0x578)
+the rectangle less the button, from 0; makes the button (`button_create`,
+id 1) at the field's right less its width plus 5, centred on the field's
+height, its width plus 5 wide, in the field; sets its sprites (0x006218e0),
+closes it, keeps x, y, the button's height (+0x18) and width (+0x10), the
+height (+0x14) and the window (+0x34ac), and places its choices
+(0x00621170). With its popup, the choices' byte at +8 gets bit 0. Then the
+drop list's flag at +0x40, its colours (+0x3c, +0x38, +0x18, +0x1c), its
+form's border 1 and +0x168 0, and bit 0 of its byte at +8. Its colours
+(and those of the place) are jgl's 565 ones where slot 0xb4 answers 1,
+else the 555 ones; jgl.dll always answers 0 (`docs/re/jgl.md`).
+
+The place (0x00621170, the button's width and the creation's height):
+with its popup, the field's left and bottom (on the stack, made the
+screen's by `window_to_screen` of the window it was made in) give the
+popup's place, its right at the field's right (the choices' part's +0x60,
+else +0x30, its width); then it draws. Else its drop list's form is moved
+to the field's left and bottom plus +0x18 and resized (slot 0xc) to the
+width by the height less +0x18; its list part's +0x30 is the field's width
+(0x006214f0), +0x34 the form's height, +0x24 gets 3, +0x48 and the box's
++0x40 0; its colours, border 0, +0x168 0, +0x16c, +0x18c and +0x190; the
+part's slot 4 makes its window in the window it was made in; `window_set_font`
+gives it the font at +0x34b4 where one is set; then `list_box_refresh` and
+the draw. It returns 0.
+
+The draw (0x00621050) takes the current choice's name, sets `chosen` to its
+id, draws the field's sprites (0x006217f0: the defaults copied in where it
+has none, the left one at 0, the middle one tiled from 0 to the width less 4
+where the field is wider than the two ends, and the right one at the right),
+styles the field where it draws its background, and draws the name: at
+(4, 4) where centred, else in the field's area from its left to its right
+less the button's jgl surface's width (its rectangle, slot 0xd4), which the
+original reads without a check. Then it blits the field (`window_blit`),
+whose eax it leaves. The sprites' setters copy three sprites in; the
+field's resizes the field (slot 0xc) to its width by the left sprite's
+height and draws them; the button's gives them to the button's images,
+moves it to the field's right less its width and 4, centred on the field's
+height, and draws it (slot 0x124) where the picker is enabled.
+
+The open (slot 0, 0x00621550): with its popup, it selects its choice, places
+it, gives the popup's flags 0x2210000, makes the button `ui_defaults+0x88`
+(the popup's control that had the focus [guess]), sets `open` and shows the
+popup (`popup_show`); else its drop list's form's parent gives it the focus
+(slot 0x130), it opens (slot 4 with 0) and `open` is set, the flags left in
+al. The select (0x00621610, -1 none) keeps the id, and where the field is
+shown (`window_shown`, whose 0 it returns otherwise) puts its list's cursor
+on the id's row, or past the last, and draws: it seeks the row twice, and
+on the drop list's side writes the row's id over itself. The add
+(0x00621c50) adds to the popup's choices (emptied first, with flags 2,
+where the popup's flags lack 2) or to the drop list (emptied and given no
+allocation first where it has no rows).
+
+The field's slots: 0xd4 (0x00621db0) clears the button's +0x614, draws it
+(slot 0x124) and closes the choices where they are open, else opens them;
+the press (0x74, 0x00621e00) calls the picker's slot 4 with its choice
+where it draws its background and the point is in the field's own area
+(PtInRect), or the field's slot 0xd4 with 1 where it does not; the
+pointer's move (0x68, 0x00621e60) sets the arrow (0x7f89) where it draws its
+background, unless the field has it with +0x208 and +0x214 clear. Without a
+picker the first two return 0; the third reads it unchecked. The popup's
+slot 0x74 (0x00621f40, its picker at +0x2134) and the drop list's form's
+(0x00621f10, its picker 8 below the form; the thunk 0x006222b0 subtracts
+the vtordisp first) draw the picker and call its slot 8 where it has one,
+then close its choices, reading it unchecked.
 
 ### The picker's drop list
 
@@ -732,8 +813,8 @@ keys, slot 0xe8, the scroll and the no-op of slot 0xf0. Three thunks keep
 `this` the form, for the drop list's own methods: the pointer's move
 (0x00621ed0: the form given its parent's focus, slot 0x130, then the list
 box's move), the choice (0x00621ea0: the form closed, slot 8, then the
-list box's choice) and slot 0x74 (0x00621f10, its picker drawn and closed;
-it and its thunk 0x006222b0 are still recompiled). Its form's destructor (0x00621fb0) writes its vtables
+list box's choice) and slot 0x74 (0x00621f10, its picker drawn and closed,
+"The picker's methods"). Its form's destructor (0x00621fb0) writes its vtables
 and vtordisps, clears its picker and runs the list box's; the destructor
 (0x00621f80) and the deleting destructors of its form, surface and list
 part (0x00622200, 0x00622340, 0x00622360, sharing 0x00622210) then destroy

@@ -649,6 +649,9 @@ WIDE_KINDS |= {"biqfile-scenario"}
 # The largest map's tiles (MAP_EDGES).
 WIDE_KINDS |= {"map"}
 WIDE_KINDS |= set(map_scenario.WORLDS)
+# A shown picker (0x34bc bytes), with its field's, button's and screen's
+# surfaces and sprites (engine_picker_shown.py).
+WIDE_KINDS |= {k for k in ui.engine_picker_shown.KINDS if k.startswith(("picker-shown", "picker-made"))}
 # The main screen, a form of 0x2e000 bytes and more (ui.py).
 WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys", "main-screen-menu", "main-gui"}
 # The tile's info form, with the text labels' table.
@@ -4746,6 +4749,8 @@ TEST_IMPORT_STUBS |= {name: {"GetAsyncKeyState": Guest(1, RESULT + (
 # The context menu's press and release ask PtInRect of their rectangle.
 TEST_IMPORT_STUBS |= {name: TEST_IMPORT_STUBS["city_form_mouse_move"]
                       for name in ("context_menu_mouse_down", "context_menu_mouse_up")}
+# The picker's field's press asks it of its own area.
+TEST_IMPORT_STUBS["picker_field_press"] = TEST_IMPORT_STUBS["city_form_mouse_move"]
 CALLBACKS |= ui.engine_picker.callbacks()
 CALLBACKS |= ui.engine_check_box_form.callbacks()
 IMPORT_STUBS |= ui.engine_lines.imports()

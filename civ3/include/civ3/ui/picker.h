@@ -49,7 +49,7 @@ struct PickerLayout {
 	// right end [guess], picker_topbar's where none is given.
 	uint32_t field_sprites[3];         // 0x3494
 	uint32_t button_sprites[3];        // 0x34a0, the button's three states'
-	int32_t unknown_34ac;              // 0x34ac, 0 from the constructor
+	uint32_t window;                   // 0x34ac, the window it is made in (picker_create's), 0 from the constructor
 	uint32_t parent;                   // 0x34b0, the window its popup opens over, from picker_set_parent
 	int32_t unknown_34b4[2];           // 0x34b4, 0 from the constructor
 };
@@ -65,7 +65,7 @@ static_assert(sizeof(PickerLayout) == 0x34bc);
 struct Picker : View<Picker, PickerLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, enabled, flags, unknown_08, unknown_14, unknown_18, chosen, unknown_20, field, button,
-	            field_sprites, button_sprites, unknown_34ac, parent, unknown_34b4)
+	            field_sprites, button_sprites, window, parent, unknown_34b4)
 
 	static constexpr uint32_t popup_at = 0x24, drop_list_at = 0x2db8;
 

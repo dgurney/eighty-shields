@@ -189,6 +189,8 @@ EXCEPTIONS: dict[str, Unreachable] = {
         'its only caller, context_menu_add_item (0x0061a09e), passes the text it rejected at 0x00619e9e when null, and no data holds its address: the measure of every slot for no text is never asked for (docs/re/engine-controls.md, The context menu)'),
     'check_box_paint': Unreachable((0x0061f02c, 0x0061f04d),
         'the compiler tests the box (`this` less 0x20) for null before it takes its form and its surface, as for a cast of a pointer that may be null; `this` is a form at +0x20 of a box the vtable thunks reach, never at 0x20, so the box is never null (docs/re/engine-controls.md, The check box\'s form)'),
+    'picker_draw_field': Unreachable((0x00621830,),
+        'the compiler tests the field (the picker plus 0x215c) for null before it takes its surface, as for a cast of a pointer that may be null; the picker is an object of its own, never at -0x215c, so the field is never null (docs/re/engine-controls.md, The picker\'s methods)'),
     'snippet_picker_text': Unreachable((0x00621b2e,),
         'the row of the id was just found by walking the list from its first node, so the list has a first node when it is read again: its null case is never met (docs/re/engine-controls.md, The picker)'),
     'engine_check_box_sprite_first_destroy': Unreachable((0x0061dd68,),

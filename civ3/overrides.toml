@@ -7871,17 +7871,126 @@ address = 0x00621f70
 args = ["ecx=picker-field-surface", "only-of:0,1"]
 level = "readable"
 
-[picker_add]
-address = 0x00621c50
-recompiled = true
+# The rest of the picker's methods (civ3/ui/picker.cpp,
+# docs/re/engine-controls.md, "The picker's methods"). The draw and what
+# ends in it leave eax as the field's blit does, which no caller reads.
+[picker_draw]
+address = 0x00621050
+args = ["ecx=picker-shown"]
+globals = { default_font = "engine-font" }
+returns = "none"
+level = "readable"
+
+[picker_reset]
+address = 0x00621010
+args = ["ecx=picker-shown"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[picker_draw_field]
+address = 0x006217f0
+args = ["ecx=picker-shown"]
+level = "readable"
+
+[picker_set_field_sprites]
+address = 0x00621790
+args = ["ecx=picker-shown", "picker-own-sprites"]
+level = "readable"
+
+[picker_set_button_sprites]
+address = 0x006218e0
+args = ["ecx=picker-shown", "picker-own-sprites"]
+level = "readable"
+
+[picker_place]
+address = 0x00621170
+args = ["ecx=picker-shown", "span:18,25", "picker-height"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[picker_open]
+address = 0x00621550
+args = ["ecx=picker-shown"]
+globals = { default_font = "engine-font" }
+level = "readable"
 
 [picker_select]
 address = 0x00621610
-recompiled = true
+args = ["ecx=picker-shown", "picker-shown-id"]
+globals = { default_font = "engine-font" }
+returns = "none"
+level = "readable"
+
+[picker_add]
+address = 0x00621c50
+args = ["ecx=picker-made", "string", "span:0,40"]
+level = "readable"
+
+[picker_create]
+address = 0x00620c80
+args = ["ecx=picker-made", "picker-x", "picker-y", "picker-width", "picker-height", "picker-screen", "picker-create-flags"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[picker_field_toggle]
+address = 0x00621db0
+args = ["ecx=picker-shown-field", "only-of:0,1"]
+level = "readable"
+
+[picker_field_press]
+address = 0x00621e00
+args = ["ecx=picker-shown-field", "picker-point", "picker-point"]
+level = "readable"
+
+[picker_field_mouse_move]
+address = 0x00621e60
+args = ["ecx=picker-shown-field", "int32", "int32", "int32"]
+level = "readable"
+
+[picker_popup_chosen]
+address = 0x00621f40
+args = ["ecx=picker-shown-popup", "int32", "int32"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[drop_list_form_chosen]
+address = 0x00621f10
+args = ["ecx=picker-shown-drop-form", "int32", "int32"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[drop_list_slot_74]
+address = 0x006222b0
+args = ["ecx=picker-shown-drop-vbase", "int32", "int32"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+# The destructors leave eax as the popup's form's destructor does, which
+# no caller reads.
+[picker_popup_destruct]
+address = 0x00622010
+args = ["ecx=picker-shown-popup"]
+returns = "none"
+level = "readable"
+
+[picker_popup_delete]
+address = 0x006221d0
+args = ["ecx=picker-shown-popup", "only-of:0,1"]
+level = "readable"
+
+[picker_popup_surface_delete]
+address = 0x006221f0
+args = ["ecx=picker-shown-popup-surface", "only-of:0,1"]
+level = "readable"
 
 [picker_destruct]
 address = 0x00620a30
-recompiled = true
+args = ["ecx=picker-shown"]
+returns = "none"
+level = "readable"
+
+
+
 
 [text_param_list]
 address = 0x0061c690
@@ -20776,14 +20885,8 @@ returns = "none"
 
 
 
-[picker_create]
-address = 0x00620c80
-recompiled = true
 
 
-[picker_reset]
-address = 0x00621010
-recompiled = true
 
 
 [mp_poll]
