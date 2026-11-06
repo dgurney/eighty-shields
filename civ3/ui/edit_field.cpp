@@ -99,3 +99,157 @@ CIV3_THISCALL(text_field_group_set_label, 2) {
 	civ3::copy_forward(c, label, text, n);
 	return 0;
 }
+
+// Its constructor, destructor, creation, focus and Tab
+// (docs/re/engine-controls.md, "The edit field's methods").
+CIV3_HAND_WRITTEN(popup_part_construct);
+CIV3_HAND_WRITTEN(scroll_bar_construct);
+CIV3_HAND_WRITTEN(timer_construct);
+CIV3_HAND_WRITTEN(main_screen_timer_poll);
+CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(window_create);
+CIV3_HAND_WRITTEN(surface_set_style0);
+CIV3_HAND_WRITTEN(window_set_cursor);
+CIV3_HAND_WRITTEN(timer_configure_callback);
+CIV3_HAND_WRITTEN(timer_start_periodic);
+CIV3_HAND_WRITTEN(timer_stop);
+CIV3_HAND_WRITTEN(window_is_focused);
+CIV3_HAND_WRITTEN(window_focus_next);
+CIV3_HAND_WRITTEN(text_field_destroy);
+
+namespace {
+
+// Its colours, frame and padding from the interface's defaults, and the
+// rest of its state cleared, as its constructor and destructor leave them.
+void defaults(rc::Cpu& c, TextField f) {
+	const auto a = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::ui_colors_a + 4 * k)); };
+	const auto b = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::ui_colors_b + 4 * k)); };
+	f.frame_light() = b(0);
+	f.frame_dark() = b(1);
+	f.frame_width() = a(1);
+	f.padding() = a(2);
+	f.background() = a(0);
+	f.selected_text() = a(7);
+	f.selected_background() = a(6);
+	f.modifiers() = 0;
+	f.selection() = 0;
+	f.caret() = 0;
+	f.blink() = 0;
+	f.first_shown() = 0;
+	f.flags() = 0;
+	f.changed() = 0;
+}
+
+// The cursor of the system's arrow and I-beam [guess: IDC_IBEAM].
+constexpr uint32_t ibeam = 0x7f01;
+// Its caret's blink: every 500 ms, at a resolution of 5.
+constexpr uint32_t blink_interval = 500, blink_resolution = 5;
+// The window's style for a field in a parent of flag 0x1000, and for the
+// others.
+constexpr uint32_t parent_flag = 0x1000, style_in_flagged = 0x2020, style = 0x102020;
+// Its making's error without a parent.
+constexpr uint32_t no_parent = 3;
+
+} // namespace
+
+// The constructor (0x00623700): the form's, its scroll bar's and its caret
+// timer's, then its vtables, no text and the defaults.
+CIV3_THISCALL(text_field_construct, 0) {
+	const TextField f(c, c.ecx);
+	civ3::call_method(c, civ3_popup_part_construct, f.addr);
+	civ3::call_method(c, civ3_scroll_bar_construct, f.addr + TextField::scroll_at);
+	civ3::call_method(c, civ3_timer_construct, f.blink_timer().addr);
+	f.vtable() = civ3::globals::edit_field_vtable;
+	rc::wr32(c.mem, f.addr + TextField::surface_at, civ3::globals::edit_field_surface_vtable);
+	f.text().set(0);
+	f.length() = 0;
+	defaults(c, f);
+	return f.addr;
+}
+
+// Its text freed and its state the constructor's again (0x006237f0), its
+// timer reset and the form's cursor refreshed.
+CIV3_THISCALL(text_field_destroy, 0) {
+	const TextField f(c, c.ecx);
+	if (const uint32_t text = f.text().get()) {
+		civ3::direct<civ3::crt::free>(c, civ3::gaddr<void>(text));
+		f.text().set(0);
+	}
+	f.length() = 0;
+	defaults(c, f);
+	civ3::call_method(c, civ3_main_screen_timer_poll, f.blink_timer().addr);
+	return civ3::call_method(c, civ3_cursor_refresh, f.addr);
+}
+
+// Its making (0x006238b0) at (x, y) of `width` by `height` in `parent`,
+// `tab_out` its flag of that name: 3 without a parent, else the window's
+// making's error or 0. An odd width above 1 is made one less. It starts
+// with a limit of 10, its surface's markup off, its text style the
+// defaults', the I-beam, its caret at its text's end and its blink's timer.
+CIV3_THISCALL(text_field_create, 6) {
+	const TextField f(c, c.ecx);
+	const uint32_t x = A(0), y = A(1), height = A(3), parent = A(4), tab_out = A(5);
+	int32_t width = static_cast<int32_t>(A(2));
+	civ3::call_method(c, civ3_text_field_destroy, f.addr);
+	if (!parent) return no_parent;
+	civ3::call_method(c, civ3_text_field_set_limit, f.addr, {10});
+	const uint32_t window_style = (civ3::Window(c, parent).flags() & parent_flag) ? style_in_flagged : style;
+	if (width > 1 && (width & 1)) --width;
+	if (const uint32_t error = civ3::call_method(c, civ3_window_create, f.addr,
+	                                             {x, y, static_cast<uint32_t>(width), height, 0, window_style, parent, 0, 0}))
+		return error;
+	civ3::ui::surface_set_markup(c, civ3::Surface(c, f.addr + TextField::surface_at), 0);
+	const auto a = [&](uint32_t k) { return rc::rd32(c.mem, civ3::globals::ui_colors_a + 4 * k); };
+	civ3::call_method(c, civ3_surface_set_style0, f.addr + TextField::surface_at,
+	                  {rc::rd32(c.mem, civ3::globals::ui_colors_b + 8), a(3), a(4), a(5)});
+	civ3::call_method(c, civ3_window_set_cursor, f.addr, {ibeam});
+	f.selection() = 0;
+	f.caret() = static_cast<int32_t>(std::strlen(civ3::ptr(c, f.text().get())));
+	redraw(c, f.addr);
+	civ3::call_method(c, civ3_timer_configure_callback, f.blink_timer().addr,
+	                  {civ3::entries::text_field_blink, f.addr, blink_interval, blink_resolution});
+	redraw(c, f.addr);
+	if (tab_out) f.flags() |= TextField::tab_out;
+	else f.flags() &= ~TextField::tab_out;
+	return 0;
+}
+
+// Its slot 0xf0 (0x00625890), as it takes (`has`) or loses the focus: its
+// caret's blink started, or stopped and hidden; redrawn.
+CIV3_THISCALL(edit_field_set_focus, 1) {
+	const TextField f(c, c.ecx);
+	if (A(0)) {
+		civ3::call_method(c, civ3_timer_start_periodic, f.blink_timer().addr);
+	} else {
+		civ3::call_method(c, civ3_timer_stop, f.blink_timer().addr);
+		f.blink() = 0;
+	}
+	return redraw(c, f.addr);
+}
+
+// Whether it has the focus (0x00625f30), as 0 or 1.
+CIV3_THISCALL(edit_field_focused, 0) {
+	return civ3::call_method(c, civ3_window_is_focused, c.ecx) != 0;
+}
+
+// Its Tab (slot 0x12c, 0x00625ed0): the focus to the next control of its
+// parent, but for a field that goes on in its parent's parent from the
+// parent's last control, whose parent's list starts again at its first and
+// which moves the focus from the parent; nothing without a parent.
+CIV3_THISCALL(edit_field_focus_next, 0) {
+	const TextField f(c, c.ecx);
+	const uint32_t parent = civ3::Window(c, f.addr).parent();
+	if (!parent) return parent;
+	uint32_t from = f.addr;
+	if (f.flags() & TextField::tab_out) {
+		const civ3::ControlList controls = civ3::Window(c, parent).controls();
+		if (controls.index() == controls.count() - 1) {
+			if (controls.count() - 1 >= 0) {
+				controls.index() = 0;
+				controls.cursor() = static_cast<uint32_t>(controls.first());
+			}
+			from = parent;
+		}
+	}
+	return civ3::call_method(c, civ3_window_focus_next, from);
+}

@@ -28,8 +28,8 @@ CIV3_HAND_WRITTEN(sprite_from_surface);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(pcx_read);
-CIV3_RECOMPILED(text_field_construct);
-CIV3_RECOMPILED(text_field_destroy);
+CIV3_HAND_WRITTEN(text_field_construct);
+CIV3_HAND_WRITTEN(text_field_destroy);
 CIV3_RECOMPILED(list_box_construct);
 CIV3_HAND_WRITTEN(file_browser_folder_icon_construct);
 CIV3_HAND_WRITTEN(file_browser_folder_icon_register);
@@ -42,7 +42,7 @@ CIV3_HAND_WRITTEN(file_browser_row_icon);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(text_field_set_limit);
 CIV3_HAND_WRITTEN(list_part_set_bounds_rect);
-CIV3_RECOMPILED(text_field_create);
+CIV3_HAND_WRITTEN(text_field_create);
 
 namespace civ3::ui {
 

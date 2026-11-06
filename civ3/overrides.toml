@@ -2463,9 +2463,11 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
-            "QueryPerformanceCounter", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA"]
+            "QueryPerformanceCounter", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA",
+            "GlobalAlloc", "GlobalLock", "GlobalUnlock"]
 user32 = ["MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
-          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "DestroyWindow", "CreateWindowExA"]
+          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "DestroyWindow", "CreateWindowExA",
+          "OpenClipboard", "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
 gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
 ole32 = ["CoCreateGuid"]
@@ -13131,13 +13133,19 @@ globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
 
+# The edit field's making, paint and input (civ3/ui/edit_field.cpp,
+# edit_field_paint.cpp, edit_field_input.cpp; docs/re/engine-controls.md,
+# "The edit field's methods").
 [text_field_construct]
 address = 0x00623700
-recompiled = true
+args = ["ecx=edit-field-memory"]
+level = "readable"
 
 [text_field_destroy]
 address = 0x006237f0
-recompiled = true
+args = ["ecx=edit-field-made"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+level = "readable"
 
 [window_set_host]
 address = 0x00609d90
@@ -17408,7 +17416,93 @@ globals = { jgl = "drawing-jgl" }
 
 [text_field_create]
 address = 0x006238b0
-recompiled = true
+args = ["ecx=edit-field-made", "span:0,800", "span:0,600", "span:1,400", "span:1,120", "edit-field-parent", "only-of:0,1"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+level = "readable"
+
+[edit_field_wrap]
+address = 0x00623ad0
+args = ["ecx=edit-field-shown", "edit-field-lines-out", "edit-field-out"]
+returns = "none"
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[edit_field_caret_point]
+address = 0x00623c60
+args = ["ecx=edit-field-shown", "edit-field-wrapped", "edit-field-wrapped-count", "edit-field-at", "edit-field-out", "edit-field-out"]
+returns = "none"
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[edit_field_paint]
+address = 0x00623cd0
+args = ["ecx=edit-field-shown"]
+returns = "none"
+globals = { ui_defaults = "edit-field-defaults", default_font = "engine-font" }
+level = "readable"
+
+[edit_field_character]
+address = 0x00624b50
+args = ["ecx=edit-field-shown", "edit-field-character", "edit-field-character-key"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[edit_field_key]
+address = 0x006250f0
+args = ["ecx=edit-field-shown", "edit-field-key"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[edit_field_set_focus]
+address = 0x00625890
+args = ["ecx=edit-field-shown", "only-of:0,1"]
+returns = "none"
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+level = "readable"
+
+[edit_field_press]
+address = 0x00625900
+args = ["ecx=edit-field-shown", "edit-field-x", "edit-field-y"]
+returns = "none"
+globals = { ui_defaults = "edit-field-defaults", default_font = "engine-font" }
+level = "readable"
+
+[edit_field_release]
+address = 0x00625970
+args = ["ecx=edit-field-shown", "edit-field-x", "edit-field-y"]
+returns = "none"
+globals = { ui_defaults = "edit-field-defaults", default_font = "engine-font" }
+level = "readable"
+
+[edit_field_mouse_move]
+address = 0x006259e0
+args = ["ecx=edit-field-shown", "edit-field-x", "edit-field-y"]
+returns = "none"
+globals = { ui_defaults = "edit-field-defaults", default_font = "engine-font" }
+level = "readable"
+
+[edit_field_caret_fits]
+address = 0x00625aa0
+args = ["ecx=edit-field-shown"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[edit_field_hit]
+address = 0x00625bc0
+args = ["ecx=edit-field-shown", "edit-field-x", "edit-field-y", "edit-field-wrapped-or-none", "edit-field-wrapped-count"]
+globals = { default_font = "engine-font" }
+level = "readable"
+
+[edit_field_focus_next]
+address = 0x00625ed0
+args = ["ecx=edit-field-shown"]
+returns = "none"
+level = "readable"
+
+[edit_field_focused]
+address = 0x00625f30
+args = ["ecx=edit-field-shown"]
+level = "readable"
 
 # The edit field's small methods (civ3/ui/edit_field.cpp,
 # docs/re/engine-controls.md, "The edit field").

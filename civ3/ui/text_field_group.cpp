@@ -28,8 +28,8 @@ CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
 CIV3_HAND_WRITTEN(text_field_set_limit);
 CIV3_HAND_WRITTEN(text_field_reset);
 CIV3_HAND_WRITTEN(text_field_layout);
-CIV3_RECOMPILED(text_field_construct);
-CIV3_RECOMPILED(text_field_create);
+CIV3_HAND_WRITTEN(text_field_construct);
+CIV3_HAND_WRITTEN(text_field_create);
 CIV3_RECOMPILED(name_list_add);
 
 namespace {

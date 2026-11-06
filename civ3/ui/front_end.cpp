@@ -39,7 +39,7 @@ CIV3_RECOMPILED(surface_set_style0);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(font_text_width);
-CIV3_RECOMPILED(text_field_create);
+CIV3_HAND_WRITTEN(text_field_create);
 CIV3_HAND_WRITTEN(text_field_set_limit);
 CIV3_RECOMPILED(_ultoa);
 CIV3_RECOMPILED(sprite_from_surface);

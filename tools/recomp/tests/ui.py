@@ -345,6 +345,10 @@ from . import engine_edit_field
 KINDS |= engine_edit_field.KINDS
 ORDER += engine_edit_field.ORDER
 GUESTS |= engine_edit_field.GUESTS
+from . import engine_edit_field_input
+KINDS |= engine_edit_field_input.KINDS
+ORDER += engine_edit_field_input.ORDER
+GUESTS |= engine_edit_field_input.GUESTS
 from . import engine_check_box_form
 KINDS |= engine_check_box_form.KINDS
 ORDER += engine_check_box_form.ORDER
@@ -1386,6 +1390,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_picker.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_edit_field.KINDS:
         return engine_edit_field.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_edit_field_input.KINDS:
+        return engine_edit_field_input.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_check_box_form.KINDS:
         return engine_check_box_form.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_text_field_group.KINDS:

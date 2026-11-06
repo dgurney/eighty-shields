@@ -23,7 +23,7 @@ void caret_to_end(rc::Cpu& c, TextField self, uint32_t depth = 0) {
 
 void text_field_set_text(rc::Cpu& c, TextField self, gaddr<int8_t> text) {
 	if (!self.text()) return;
-	self.unknown_1940() = 0;
+	self.first_shown() = 0;
 	const uint32_t buffer = self.text().get();
 	rc::wr8(c.mem, buffer, 0);
 	if (text.addr) {

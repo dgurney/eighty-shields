@@ -192,6 +192,16 @@ KNOWN: list[Known] = [
                       Ran((0x0061c025, 0x0061c127), (0x0061c061,)))), 6),
     Known(r"^(shld|shrd) r16, r16, imm \|", "shld/shrd with 16-bit operands are not translated (lift error, traps); "
           "the game has none", Allow(STATUS), 6624),
+    Known(r"^override edit_field_paint \| civ3_edit_field_paint against ",
+          "a selection on one line of an edit field of several lines whose caret's line is scrolled out of view "
+          "(the mouse's wheel, 0x006259e0): the original tints it at a top it reads from a local that it sets only "
+          "where the caret's line is shown (0x00624307, read at 0x00624353 and in the tints from 0x00624691), "
+          "which holds what earlier calls left on its stack; the rewrite takes that line's top as the caret's "
+          "would be (docs/re/engine-controls.md, \"The edit field's paint\"): only the tints' rectangles change, "
+          "which the call log has; its change flag is clear (with it set, the paint first scrolls the caret's line "
+          "into view)",
+          Allow(stub_traces=True, when=(Ran((0x00624353, 0x006245d8)),),
+                initial=(InitialBytes("ecx", b"\0\0\0\0", 0x1938),), known_fill=True), 12),
     Known(r"^override unit_ai_captive_home \| civ3_unit_ai_captive_home against ",
           "the game's bug: where no path to a victory location of the unit's landmass was searched, the original's "
           "second pass compares the length a search that never ran left in its local; the hand-written one finds "

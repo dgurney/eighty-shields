@@ -655,6 +655,9 @@ WIDE_KINDS |= {k for k in ui.engine_picker_shown.KINDS if k.startswith(("picker-
 # The text field group, whose making makes up to ten edit fields of 0x19a4
 # bytes in its heap (engine_text_field_group.py).
 WIDE_KINDS |= {"text-field-group-made-part"}
+# The edit field's (engine_edit_field_input.py): a form of 0x19a4 bytes with
+# its surface's fonts, its scroll bar, its parent and its parent's controls.
+WIDE_KINDS |= {"edit-field-shown"}
 # The main screen, a form of 0x2e000 bytes and more (ui.py).
 WIDE_KINDS |= {"main-screen", "main-screen-units", "main-screen-keys", "main-screen-menu", "main-gui"}
 # The tile's info form, with the text labels' table.
@@ -4349,6 +4352,37 @@ for _addr, _name, _n, _this in UI_STUBS:
     STUBS[_addr] = _name
     _pops = 4 * _n if _this else 0
     GAME_STUBS[_name] = Guest(_n, RESULT + (f"ret {_pops}" if _pops else "ret",), this=_this, game=True)
+# The scroll bar's position's stub sets an edit field's bar's position as
+# the setter does (its bounds' clamp; the fixture's bars are not reversed),
+# whose paint scrolls until its caret's line is shown and reads the
+# position back (civ3/ui/edit_field_paint.cpp): its form's surface has
+# engine_edit_field_input.LINE_MARK at +0x24, which the engine never reads.
+# The others' bars are left as before.
+GAME_STUBS["scroll_bar_set_position"] = Guest(1, RESULT + (
+    f"cmp dword ptr [ecx+0x298], {ui.engine_edit_field_input.LINE_MARK:#x}", "jne 8f",
+    "push edx", "mov edx, dword ptr [esp+8]",
+    "cmp edx, dword ptr [ecx+0x580]", "jge 6f", "mov edx, dword ptr [ecx+0x580]", "jmp 7f",
+    "6:", "cmp edx, dword ptr [ecx+0x584]", "jle 7f", "mov edx, dword ptr [ecx+0x584]",
+    "7:", "mov dword ptr [ecx+0x58c], edx", "pop edx",
+    "8:", "ret 4"), this=True, game=True)
+# The wrap's stub gives a caller that asks for them (the edit field's,
+# civ3/ui/edit_field_paint.cpp; the others pass none) the starts of its
+# lines, its text's start and then every 4 + (its length & 15) characters
+# of it, at most 0x400 (its callers' locals), and their count, as the wrap
+# writes them: the same lines for each wrap of a text, as the game's for a
+# field's width (engine_edit_field_input._starts).
+GAME_STUBS["surface_wrap"] = Guest(4, RESULT + (
+    "cmp dword ptr [esp+12], 0", "je 9f", "cmp dword ptr [esp+16], 0", "je 9f",
+    "push eax", "push ebx", "push esi", "push edi", "push ecx", "push edx",
+    "mov esi, dword ptr [esp+28]", "mov edi, dword ptr [esp+36]",
+    "mov dword ptr [edi], esi", "mov ecx, 1",
+    "mov edx, esi", "1:", "cmp byte ptr [edx], 0", "je 2f", "inc edx", "jmp 1b", "2:",
+    "mov ebx, edx", "sub ebx, esi", "and ebx, 0xf", "add ebx, 4",
+    "3:", "lea eax, [esi+ebx]", "cmp eax, edx", "jae 4f", "cmp ecx, 0x400", "jae 4f",
+    "mov esi, eax", "mov dword ptr [edi+ecx*4], esi", "inc ecx", "jmp 3b",
+    "4:", "mov eax, dword ptr [esp+40]", "mov dword ptr [eax], ecx",
+    "pop edx", "pop ecx", "pop edi", "pop esi", "pop ebx", "pop eax",
+    "9:", "ret 16"), this=True, game=True)
 # The edit field's limit's stub gives the field an empty text of its
 # limit, as the limit's setter does (the text field group's making reads
 # the text's length after it).
@@ -4604,7 +4638,13 @@ GAME_STUBS["flc_player_construct"] = Guest(0, ("mov eax, ecx", "ret"), this=True
 # A surface's line height is its font's ascent and descent, or its height,
 # which every font has (1 to 32 pixels here): never 0, which the lists of
 # the diplomacy screen divide their room by.
-GAME_STUBS["surface_line_height"] = Guest(0, RESULT + ("and eax, 0x1f", "inc eax", "ret"), this=True, game=True)
+# The edit field's surfaces (engine_edit_field_input.LINE_MARK at +0x24,
+# which the engine never reads) keep one line height, at +0x2c, which
+# nothing reads either: the field measures its lines again in each method,
+# and its font's height does not change between them.
+GAME_STUBS["surface_line_height"] = Guest(0, RESULT + (
+    f"cmp dword ptr [ecx+0x24], {ui.engine_edit_field_input.LINE_MARK:#x}", "jne 1f", "mov eax, dword ptr [ecx+0x2c]",
+    "ret", "1:", "and eax, 0x1f", "inc eax", "ret"), this=True, game=True)
 
 # The popup's destructor and its parts. The compiler inlines the destructor
 # to different depths at each place, even within one function (the file
@@ -4758,6 +4798,7 @@ TEST_IMPORT_STUBS["picker_field_press"] = TEST_IMPORT_STUBS["city_form_mouse_mov
 CALLBACKS |= ui.engine_picker.callbacks()
 CALLBACKS |= ui.engine_check_box_form.callbacks()
 IMPORT_STUBS |= ui.engine_lines.imports()
+IMPORT_STUBS |= ui.engine_edit_field_input.imports()
 IMPORT_STUBS |= ui.engine_movies.imports()
 GAME_STUBS.update(ui.engine_movies.stubs())
 GAME_STUBS.update(ui.engine_window_parts.stubs())

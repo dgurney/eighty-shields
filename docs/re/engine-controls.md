@@ -838,6 +838,170 @@ start lies past the offset, less one and less the first line it shows
 blink at +0x1970 over and redraws the field (slot 0x124); 0x00624b40 is
 the redraw for a slot of two arguments.
 
+### The edit field's methods
+
+Its state past the form (`text_field.h`): its text, whether it changed
+since its paint (+0x1938, which edits and caret moves set and its paint
+clears), its limit, the first character a field of one line shows
+(+0x1940), its background, the selection's text and background colours
+(-1 for the field's background and its text's colour), its frame's light
+and dark colours and width, its padding, the last key's modifiers (+0x1960:
+1 Shift, 2 Ctrl), its flags (+0x1964: 1 Tab out of its parent's last
+control goes on in the parent's parent, which the text field group's
+fields are made with; 2 its text shown as asterisks, the group's fields
+where its list part has flag 0x1000), where the selection starts and the
+caret (+0x1968, +0x196c, offsets into its text), the caret's blink and its
+timer. Its scroll bar is at +0x574; the first line a field of several
+lines shows is the bar's position (+0xb00) and its last first line the
+bar's maximum (+0xaf8).
+
+The constructor (0x00623700) builds the form, the scroll bar and the timer,
+sets the vtables (0x00667188, its surface's 0x00667170) and takes its
+colours, frame width and padding from the interface's defaults (0x00cc37e8,
+0x0073044c), every other field 0. The destructor (0x006237f0) frees the
+text, puts that state back, resets the timer and refreshes the form's
+cursor. The creation (0x006238b0, x, y, width, height, parent, tab out)
+calls the destructor, returns 3 without a parent, sets a limit of 10,
+makes an odd width above 1 one less, and makes its window with style
+0x2020 in a parent of flag 0x1000 (the file browser's) and 0x102020 in the
+others; then its surface's markup off, its text style the defaults'
+(0x00cc37f0, 0x00730458 to 0x00730460), the I-beam cursor (0x7f01), the
+caret at its text's end, a redraw, its blink every 500 ms (0x006258e0), a
+redraw again and its tab out flag.
+
+A field's lines are its jgl surface's height in its surface's lines, at
+least 1, measured again where it is (each method does this inline, with
+the same calls). Its masked methods copy the text into a local of 0x100
+bytes (an strcat onto it emptied) and replace each character with `*`; a
+text of the file browser's limit (0x104) runs past it, as in the original.
+
+The wrap (0x00623ad0, lines, count) gives 1 and wraps nothing for a field
+of one line; else its jgl surface's rectangle less its padding each side,
+and its scroll bar's width where that is shown, wraps the text (or the
+asterisks) into the starts of the lines and their count. For asterisks the
+starts point into the wrap's own local, which its callers read after it
+returns (below). The caret's point (0x00623c60, lines, count, offset, x,
+y) gives the width of the offset's line up to it plus the padding, and the
+line's index from the first shown times the line height.
+
+#### The edit field's paint
+
+The paint (slot 0x58, 0x00623cd0) draws the caret while it blinks on, while
+the field holds the input (`window_state` 0x68), or while it holds the
+second (0x6c) and something holds the first. It starts the jgl surface's
+clip (slot 0xc4), clears the form to its background, takes its jgl
+surface's rectangle (slot 0xd0) and draws the frame a pixel in at a time,
+then backs out to the frame's edge but for the padding across. A field of
+several lines wraps its text, less its scroll bar's width where shown. Where
+its lines are more than it shows, a scroll bar not shown takes its width
+from the rectangle and the text is wrapped again; the bar's range is set to
+the lines past its rows and the bar opened where it is not shown or its
+range differs; then its width is taken from the rectangle again (twice in
+all, as in the original) and a field of several lines wraps once more.
+Otherwise the bar's range is emptied and the bar closed where it is shown,
+else the text wrapped. After a change, a field of several lines with more
+lines than it shows scrolls back while the caret is before the first line
+shown, then on a line at a time while (the first line shown + 1) times
+its rows is below its lines and the caret is past the start of the last
+line shown, until the last line is shown or the bar's position reaches
+its maximum.
+
+The text is clipped to the rectangle: a field of one line draws its text
+from its first character shown (its asterisks from their start), one of
+several its lines from the first shown. The caret is a vertical line of
+the surface's text colour, a line high, at the width of the text up to it
+plus the padding: in a field of one line half the room left under a line
+down, in one of several on its line, less half the line's descent, where
+that line is shown. With a selection and the focus (0x00625f30), its
+rectangles are tinted three times: the background to the selection's
+colour + 1, the text's colour to the selection's text colour, and the
+selection's colour + 1 to the selection's colour (`surface_tint`'s last
+two arguments), which swaps the selection's colours. A field of one line
+measures from its first character shown (asterisks from their start, the
+selection's width too); one of several draws the selection's line, or its
+first line from its start to the rectangle's edge less the padding, the
+lines between at the padding the rectangle's width less twice it, and its
+last line from the padding to its end.
+
+For a selection on one line of a field of several, the original reads the
+caret's top from a local it sets only where the caret's line is shown: the
+line under the mouse wheel's scroll (0x006259e0) can leave the caret's line
+above or below those shown. That local holds what earlier calls left on
+the stack, so the rewrite takes the caret's line's top as where the caret
+would be drawn (its line's index from the first shown times the line
+height, less half the descent); the tint's rectangle is then off the
+surface, where jgl clips it. The paint clears the change flag last.
+
+#### The edit field's input
+
+Whether the caret fits a field of one line (0x00625aa0) compares the width
+of the text from its first character shown to the caret (of the asterisks
+from their start) with the jgl surface's width less twice the padding.
+
+The hit test (0x00625bc0, x, y, lines, count) keeps the point inside the
+jgl surface (x in its argument's slot). A field of one line left of its
+padding shows one character more on the left where it can and gives its
+first character shown; past its padding it gives the first character whose
+text up to it is at least as wide as the point, one less where that is
+before the caret (as in the original), 0 for an empty text. A field of
+several lines wraps its text where it is given no lines (into its own
+local, its count to its argument's slot), takes the line under the point
+from the first shown, -1 past the last, and the same along that line, the
+line's start left of the padding.
+
+The mouse's press (slot 0x78) takes the input where nothing holds it
+(`window_state` 0x68, clearing 0x6c), puts the caret under the point (where
+there is an offset there) and the selection's start with it unless Shift
+is held (GetAsyncKeyState); the release (slot 0x7c) lets the input go
+(telling the field, its slot 0x10) and puts the caret under the point; a
+move while it holds the input (slot 0x6c) puts the caret under the point
+and scrolls a line up above the field (where it is not at its first) or a
+line down below it, where its scroll bar is shown. Each redraws the field.
+Taking the focus (slot 0xf0, 0x00625890) starts the blink's timer; losing it
+stops the timer and hides the caret. Tab (slot 0x12c, 0x00625ed0) moves
+the focus on in its parent, but for a field of the tab-out flag on its
+parent's last control, which puts its parent's list back at its first and
+moves the focus on from its parent.
+
+The keys (slot 0x90, 0x006250f0, the virtual key with Shift's 0x10000 and
+Ctrl's 0x20000) leave Tab, the numeric keypad and its operators to the
+window (0), keep the modifiers, and take:
+
+- Backspace and Delete, without modifiers (a beep with them, and at the
+  text's start or end): the selection, or the character before or at the
+  caret. Delete does not set the change flag.
+- Home: the caret and the first character shown to 0 (no change flag).
+- End: the caret to the end; a field of one line shows from as far back as
+  the text from there fits its jgl surface less twice the padding, one of
+  several from the bar's maximum.
+- Left and Right, a word at a time with Ctrl (to the last space before
+  the caret; past the next space or to the end). Right past the text's end
+  adds a space, or beeps where the text is at its limit, leaving the caret
+  moved and the field not redrawn. A field of one line scrolls to keep the
+  caret shown.
+- Up and Down, in a field of several lines (0 in one of one line): the
+  wrap, the caret's point, a line above or below, and the hit test there,
+  given the wrap's lines; nothing above the field's top.
+
+Shift keeps the selection's start; without it the selection follows the
+caret. The characters (slot 0x8c, 0x00624b50, the character as the routing
+gives it, signed, and the last key): in a field of one line, Ctrl+C copies
+the selection to the clipboard (OpenClipboard, EmptyClipboard, a block of
+GlobalAlloc of its length and a byte, strncpy of its characters without a
+NUL, SetClipboardData as CF_TEXT, CloseClipboard), Ctrl+X does the same and
+then deletes it where SetClipboardData took the block, and Ctrl+V reads
+the clipboard's text (GetClipboardData, GlobalLock) into the place of the
+selection, or at the caret below the limit (a beep at it), with strncat up
+to the limit and then what followed, the caret and the selection after the
+paste; the field is redrawn where its change flag is set. Ctrl with another
+key types as without it. A key without a character (0) types the numeric
+keypad's digits and operators (but VK_SEPARATOR); control characters are
+left to the window. A character replaces the selection, or goes in at the
+caret below 255 characters (a beep at 255) and below the limit with no
+selection (a beep at it), and a field of one line scrolls until the caret
+fits. These use the platform's clipboard and keyboard through the
+original's imports (`hle/src/user32.cpp`).
+
 ## The text field group
 
 The group (constructor 0x0061f460) is the popup's script's choice of kind
