@@ -540,6 +540,16 @@ research_screen_state = { address = 0x00cc3658 }
 tech_pictures = { address = 0x00c91cf0 }
 advisors = { address = 0x009afd98 }
 picker_vtable = { address = 0x00669064 }
+# The engine's three static check box sprites (civ3/engine/radio_sprites.cpp),
+# 0x2c bytes each.
+engine_check_box_sprites = { address = 0x00cc3734, size = 0x84 }
+# Every picker's default sprites of its field and its button, three each
+# (civ3/ui/picker.cpp), which the front end sets.
+picker_field_defaults = { address = 0x00cc37dc, size = 0xc }
+picker_button_defaults = { address = 0x00cc37d0, size = 0xc }
+# The picker field's vtables, its form's and its surface's.
+picker_field_vtable = { address = 0x00672328 }
+picker_field_surface_vtable = { address = 0x00672310 }
 # The vtables the popup's inlined destructor stores: the popup's base's
 # and its part's base's, an arena object's base's (as
 # palette_node_base_vtable), and the member at 0x13a8's.
@@ -7760,13 +7770,96 @@ args = ["ecx=drawing-sprite-memory"]
 level = "readable"
 globals = { jgl = "drawing-jgl" }
 
+# The engine's static check box sprites released at shutdown
+# (civ3/engine/radio_sprites.cpp).
+[engine_radio_sprites_shutdown]
+address = 0x0061f330
+args = []
+globals = { engine_check_box_sprites = "image" }
+level = "readable"
+
 [picker_construct]
 address = 0x006208a0
 recompiled = true
 
+# The picker's small methods (civ3/ui/picker.cpp, docs/re/engine-controls.md,
+# "The picker").
 [picker_set_parent]
 address = 0x006214b0
-recompiled = true
+args = ["ecx=picker", "picker-parent"]
+level = "readable"
+
+[picker_field_close]
+address = 0x006214d0
+args = ["ecx=picker"]
+level = "readable"
+
+[picker_field_refresh]
+address = 0x006214e0
+args = ["ecx=picker"]
+level = "readable"
+
+[picker_field_width]
+address = 0x006214f0
+args = ["ecx=picker"]
+level = "readable"
+
+[picker_close]
+address = 0x00621510
+args = ["ecx=picker"]
+level = "readable"
+
+[picker_chosen_id]
+address = 0x00621c00
+args = ["ecx=picker"]
+level = "readable"
+
+[picker_enable]
+address = 0x00621ce0
+args = ["ecx=picker", "only-of:0,1"]
+level = "readable"
+
+[combo_set_topbar]
+address = 0x006219a0
+args = ["picker-sprites"]
+level = "readable"
+
+[combo_free_topbar]
+address = 0x006219c0
+args = []
+globals = { picker_field_defaults = "picker-defaults" }
+level = "readable"
+
+[combo_set_buttons]
+address = 0x006219f0
+args = ["picker-sprites"]
+level = "readable"
+
+[combo_free_buttons]
+address = 0x00621a10
+args = []
+globals = { picker_button_defaults = "picker-defaults" }
+level = "readable"
+
+[picker_field_construct]
+address = 0x00621d30
+args = ["ecx=picker-field-memory"]
+level = "readable"
+
+[picker_field_destruct]
+address = 0x00621d90
+args = ["ecx=picker-field"]
+level = "readable"
+
+[picker_field_delete]
+address = 0x00621d70
+args = ["ecx=picker-field", "only-of:0,1"]
+level = "readable"
+
+[picker_field_surface_delete]
+address = 0x00621f70
+args = ["ecx=picker-field-surface", "only-of:0,1"]
+level = "readable"
 
 [picker_add]
 address = 0x00621c50
@@ -16887,13 +16980,7 @@ level = "native"
 address = 0x00549d10
 recompiled = true
 
-[combo_set_topbar]
-address = 0x006219a0
-recompiled = true
 
-[combo_set_buttons]
-address = 0x006219f0
-recompiled = true
 
 [popup_paint_background]
 address = 0x0054b090

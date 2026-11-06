@@ -44,7 +44,7 @@ CIV3_RECOMPILED(research_popup_destruct);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(sprite_release);
 CIV3_RECOMPILED(picker_construct);
-CIV3_RECOMPILED(picker_set_parent);
+CIV3_HAND_WRITTEN(picker_set_parent);
 CIV3_RECOMPILED(picker_add);
 CIV3_RECOMPILED(picker_select);
 CIV3_RECOMPILED(picker_destruct);

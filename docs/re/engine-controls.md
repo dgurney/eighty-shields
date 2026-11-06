@@ -558,3 +558,53 @@ below the entry esp) and cuts the three 32 by 32 pictures from it; its
 shutdown releases them (0x0061dcf0). The list box's form's thunks of its
 paint (0x58, and the list part's slot 8), mouse (0x6c, 0x78) and keys (0x90)
 call bodies that stay recompiled.
+
+## The engine's check box sprites
+
+Three static sprites at 0x00cc3734 (0x2c bytes each), constructed by the C
+runtime's initializers. The start's step that would cut them from
+jackal.pcx (0x0061f230: 32 by 32 at (1, 0x23), (0x22, 0x23) and (1, 0x23)
+again) never runs (`docs/re/engine-legacy.md`). The shutdown (0x0061f330)
+releases them all the same: the first, the third, then the second, and
+returns the last release's result.
+
+## The picker
+
+The picker (constructor 0x006208a0, `civ3/include/civ3/ui/picker.h`) is a
+drop-down choice, 0x34bc bytes: its own vtable (0x00671f9c, whose slot 0
+opens it) at 0, an enabled byte at 4 (1 from the constructor) and a flags
+byte at 5, the id of the choice shown at 0x1c (-1), a popup at 0x24 (its
+form's vtable 0x00672160), its field at 0x215c (0x588 bytes: a form with
+vtables 0x00672328 and 0x00672310 and its picker at 0x574, which the
+picker's constructor sets), a button at 0x26e4, its own drop list at
+0x2db8 (a list box: vtable 0x00672138, vbptr at +4 to the vbtable
+0x0067213c, whose entries place its form at 0x64 and its list part at
+0x5dc from the vbptr), the field's and the button's three sprites at
+0x3494 and 0x34a0, and the parent window at 0x34b0.
+
+Its flags: 1 its field's background styled before its text [guess], 2 its
+choices shown (the open sets it, the close at 0x00621510 clears it), 4 its
+choices in its popup's choices rather than its drop list (set with the
+parent by 0x006214b0, the only writer of the parent), 8 its text drawn at
+(4, 4) [guess]. The id of the current choice (0x00621c00) is the id of the
+node its list's cursor is on: the popup's choices' list part (through the
+vbptr at 0x1490) or the drop list's, a name list at the part's +0xc0; an
+empty list gives 0. 0x00621ce0 shows (clearing its style's bit 8, slot 4
+with 0) or hides (setting it, slot 8) its button and keeps the byte at 4.
+The field's close (slot 8) and its cursor's refresh, and its jgl surface's
+width (slot 0xd8, 0 without a surface), have wrappers of their own
+(0x006214d0, 0x006214e0, 0x006214f0).
+
+Every picker's field and button take their sprites from two arrays of three
+(0x00cc37dc and 0x00cc37d0) where none are given: `combo_set_topbar` and
+`combo_set_buttons` (the front end's, 0x0054b675 and 0x0054b738) copy
+them in, and their frees (0x006219c0 and 0x00621a10, both from 0x0054a540)
+delete each sprite there through its slot 0 with 1 and clear it. A set
+returns the end of its array in eax, as the copy's loop leaves it.
+
+The field's constructor (0x00621d30) constructs the form, then writes its
+vtables, the picker (0) and the four words after it; the destructor
+(0x00621d90) writes the vtables back, clears the picker and tail-calls the
+form's; its deleting destructors through the form's vtable (0x00621d70)
+and the surface's (0x00621f70, `this` 0x274 into the field) free the
+field where their flag has bit 0.

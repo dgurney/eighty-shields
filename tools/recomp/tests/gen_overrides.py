@@ -4382,6 +4382,7 @@ CALLBACKS |= ui.engine_menus.callbacks()
 # The context menu's press and release ask PtInRect of their rectangle.
 TEST_IMPORT_STUBS |= {name: TEST_IMPORT_STUBS["city_form_mouse_move"]
                       for name in ("context_menu_mouse_down", "context_menu_mouse_up")}
+CALLBACKS |= ui.engine_picker.callbacks()
 IMPORT_STUBS |= ui.engine_lines.imports()
 IMPORT_STUBS |= ui.engine_movies.imports()
 GAME_STUBS.update(ui.engine_movies.stubs())

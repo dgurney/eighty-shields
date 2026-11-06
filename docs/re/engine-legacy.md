@@ -176,3 +176,16 @@ the exception-unwinding funclets 0x00663335 and 0x0066335e, which never run
 (guest exceptions are not dispatched).
 
 areas.toml's `grid_complete` keeps these four entries as traps.
+
+## The start's check box sprites
+
+The engine's start (0x00620310) cuts its three static check box sprites
+(0x00cc3734, 0x2c bytes each) from jackal.pcx by calling 0x0061f230 at
+0x006203c8, behind `test bl, 8` on its flags. Its only caller, 0x0056c31a,
+pushes the constant 0x9a87 (at 0x0056c30b), whose bit 8 is clear, and
+nothing else takes engine_start's address. That call is 0x0061f230's only
+reference: no instruction takes its address and no non-code section holds
+it. So the sprites are never cut; the shutdown still releases them
+(0x0061f330, `civ3/engine/radio_sprites.cpp`), as the original does
+whether they were cut or not. `areas.toml`'s
+`libraries.engine_check_box_sprites_load` lists 0x0061f230 as unreachable.
