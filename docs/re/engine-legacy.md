@@ -107,8 +107,21 @@ surface's 0x0067276c; it has a font at +0x574, a dword at +0x594 that its
 reset (0x006337c0) clears and a timer at +0x598. Its static constructor
 (0x00633700) constructs it (0x00633740) and registers an exit callback
 (0x00633730) that destroys it (0x00633e10) without a guard, as nothing
-else destroys it. These are hand-written (`civ3/engine/debug_window.cpp`);
-the window is reachable, its paint (0x006337d0) too.
+else destroys it. These are hand-written (`civ3/engine/debug_window.cpp`).
+
+The window is never made, so it never opens. Only `window_create`
+(0x00602030), through 0x00603e20, sets a window's "made" style bit (4);
+the other writers of the style (+0xa0) are the window's constructor and
+reset, which clear it, and the controls' own creators, on their own
+objects. No instruction passes 0x00cccbd8 to `window_create`: the only
+references to it are its static functions' and the toggle's, which gives
+it to `window_shown`, `window_open` and `window_close`. `window_open`
+(0x00605010) returns at once for a window without the bit, before it
+registers or paints it, so nothing calls the window's paint (vtable slot
+0x58, 0x006337d0), which `areas.toml` lists as unreachable
+(`unused_debug_window`). It would have drawn the old network layer's
+figures through +0x594, a pointer that only its constructor and reset
+write, with 0.
 
 ## Never-made DirectDraw objects
 

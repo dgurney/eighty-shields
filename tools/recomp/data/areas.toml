@@ -122,6 +122,15 @@ issue = 296
 code = [[0x006340f0, 0x00634260], [0x006342c0, 0x00634380]]
 unreachable = [0x006340f0, 0x006342c0]
 
+# The mdebug window's paint (its vtable's slot 0x58): the window is never
+# made, so window_open returns before opening it and nothing paints it
+# (docs/re/engine-legacy.md, "The debug window").
+[libraries.unused_debug_window]
+title = "Unused debug window paint"
+issue = 301
+code = [[0x006337d0, 0x00633e06]]
+unreachable = [0x006337d0]
+
 # The exe's sound methods that nothing invokes: the device managers'
 # inherited slots, the unused wave-input protocol, the deleting destructors
 # of the embedded channel list and of the static unused playlist, the proxy
