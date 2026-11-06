@@ -33,6 +33,11 @@ debug window (civ3/engine/debug_window.cpp, docs/re/engine-legacy.md).
   sprites or none, a label or none, 1 to 8 steps of up to that many done,
   the scale of its bar's area over them, and colours.
 - progress-window-surface: the same, by its surface's place (+0x274).
+- capture-surface: an 8-bit surface of 128 by 160 pixels for the sprite
+  captures, its jgl surface's slots drawing.py's: its pixels transparent
+  (0xff, or of the ranged capture's 239 to 255) all over, none, at bordered
+  edges of any width around an opaque middle, or scattered; or without a
+  jgl surface. (A jgl surface always has its pixels: drawing.py's lock.)
 - paragraph-surface: a text-flow surface (engine_surface_text.py's) whose
   paragraph hook is none or a callback of (id, kind).
 """
@@ -48,12 +53,14 @@ PARAGRAPHS = (b"", b"ordinary words and spaces", b"{bold} [italic]", b"$LINK<lab
 TITLES = [b"Select a File", b"", b"T" * 0x1FE]
 KINDS = {"debug-window": 4, "debug-window-surface": 4, "debug-window-in-place": 4, "file-window-title": 4,
          "paragraph-list": 6, "paragraph-surface": 4, "dropdown-surface": 6, "frame-parts": 6, "frame-rect": 4,
-         "mapped-file-closed": 2, "progress-window": 6, "progress-window-surface": 2}
+         "mapped-file-closed": 2, "progress-window": 6, "progress-window-surface": 2,
+         "capture-surface": 6}
 ORDER = list(KINDS)
 GUESTS = {k: (("thiscall0", None), ("thiscall1", None), ("window_detach_bar", None)) for k in KINDS if k.startswith("debug")}
 from . import engine_surface_text as _surface_text  # noqa: E402
 GUESTS["paragraph-surface"] = _surface_text.GUESTS["drawing-flow-surface"] + (("cdecl2", None),)
 GUESTS["frame-parts"] = _surface_text.GUESTS["drawing-flow-surface"]
+GUESTS["capture-surface"] = _surface_text.GUESTS["drawing-flow-surface"]
 GUESTS["progress-window"] = GUESTS["progress-window-surface"] = (_surface_text.GUESTS["drawing-flow-surface"]
                                                                    + (("thiscall0", None), ("thiscall1", None)))
 
@@ -113,6 +120,40 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         a = lay.place(0x628, 0)
         st.write(a, bytes(data))
         return a + (0x274 if base == "progress-window-surface" else 0)
+    if base == "capture-surface":
+        from . import drawing
+        e = edge if edge is not None else rng.randrange(6)
+        width, height = 128, 160
+        # 0xff, and in the scattered variant now and then another of the
+        # ranged capture's.
+        transparent = lambda: rng.choice((0xFF, rng.randrange(239, 256))) if e == 3 else 0xFF
+        opaque = lambda: rng.randrange(0, 239)
+        pixels = bytearray(opaque() for _ in range(width * height))
+        if e == 0:
+            pixels = bytearray(transparent() for _ in range(width * height))
+        elif e in (2, 5):
+            left, right, top, bottom = (rng.choice((0, 1, 3, 8, 40)) for _ in range(4))
+            for y in range(height):
+                for x in range(width):
+                    if x < left or x >= width - right or y < top or y >= height - bottom:
+                        pixels[y * width + x] = transparent()
+        elif e == 3:
+            for k in range(width * height):
+                if rng.randrange(4):
+                    pixels[k] = transparent()
+        at = lay.place(width * height, 0)
+        st.write(at, bytes(pixels))
+        slots = {0x10: "drawing_pixels", 0x14: "drawing_pixel8", 0x24: "drawing_ok1", 0xd8: "drawing_width",
+                 0xdc: "drawing_height", 0xe0: "drawing_pitch", 0xe4: "drawing_format", 0xe8: "drawing_ok0"}
+        fmt = lay.place(8, 0)
+        st.write(fmt, struct.pack("<II", 8, 0))
+        jgl = lay.place(0x24, 0)
+        st.write(jgl, struct.pack("<9I", drawing.table(lay, st, guests, slots), 0, 0, width, height, width, fmt, 0, at))
+        data = bytearray(0x2B8)
+        struct.pack_into("<I", data, 4, 0 if e == 4 else jgl)
+        a = lay.place(0x2B8, 0)
+        st.write(a, bytes(data))
+        return a
     if base == "mapped-file-closed":
         a = lay.place(0x14, 0)
         st.write(a, struct.pack("<5I", places["mapped_file_vtable"], 0, 0xFFFFFFFF, 0,

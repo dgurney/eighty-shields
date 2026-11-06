@@ -16950,11 +16950,15 @@ level = "readable"
 
 [sprite_capture8]
 address = 0x0062ee60
-recompiled = true
+args = ["ecx=drawing-sprite", "capture-surface", "span:1,8", "span:1,8", "only-of:16,32,64", "only-of:8,16,32", "only-of:1", "only-of:0,1"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [sprite_capture_scaled8]
 address = 0x0062e950
-recompiled = true
+args = ["ecx=drawing-sprite", "capture-surface", "only-of:0", "only-of:0", "only-of:120", "only-of:150", "only-of:254", "only-of:239", "only-of:255", "only-of:1", "only-of:1"]
+level = "readable"
+globals = { jgl = "drawing-jgl" }
 
 [sprite_defer_file]
 address = 0x005f7ef0

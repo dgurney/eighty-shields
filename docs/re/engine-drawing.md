@@ -289,3 +289,20 @@ be missing; an edge then runs to the rectangle's corner.
 drawing adds since the surface's spots were reset; past the 20th it shows
 "Maximum drop down spots exceeded!" instead of adding its hit region, and
 returns the box's result.
+
+## Capturing sprites
+
+`sprite_capture8` (0x0062ee60) and its ranged form (0x0062e950, which
+`sprite_from_surface_scaled` calls with index 254 for 239 to 255) take an
+8-bit surface's rectangle into a new jgl sprite: they take the surface's
+pixels (its slot 0x10), release the sprite, check the rectangle against the
+surface's size, make the jgl sprite with the transparent index, then trim
+the rows at the top and bottom and the columns at the left and right that
+are transparent throughout (0xff, or the range), where the trim flag asks.
+The sprite keeps the rectangle's size at +0x18/+0x1c and the trimmed one
+at +0x10/+0x14, with its origin in the rectangle at +0x20/+0x24. The
+trimmed pixels are copied to a block (the range's turned into the index)
+that the sprite's load takes. The surface's pixels are given back once
+after each pass and once more at the end, but not on the size checks'
+early returns; a failed load leaves the block allocated. These are the
+original's.

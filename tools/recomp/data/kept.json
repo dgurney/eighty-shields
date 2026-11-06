@@ -1223,6 +1223,8 @@
   "sound_wave_unload": {"frame": [], "registers": []},
   "sounds_on": {"frame": [], "registers": []},
   "sprintf": {"frame": [], "registers": []},
+  "sprite_capture8": {"frame": [], "registers": []},
+  "sprite_capture_scaled8": {"frame": [], "registers": []},
   "sprite_construct": {"frame": [], "registers": []},
   "sprite_copy": {"frame": [], "registers": []},
   "sprite_copy_surface": {"frame": [], "registers": []},
