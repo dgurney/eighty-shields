@@ -21684,7 +21684,7 @@ level = "readable"
 
 [drop_list_slot_6c]
 address = 0x00622290
-args = ["ecx=drop-list-form", "int32", "int32"]
+args = ["ecx=drop-list-form", "drop-list-x", "drop-list-y"]
 returns = "none"
 level = "readable"
 
@@ -21696,7 +21696,7 @@ level = "readable"
 
 [drop_list_slot_78]
 address = 0x006222c0
-args = ["ecx=drop-list-form", "int32", "int32"]
+args = ["ecx=drop-list-form", "drop-list-press-x", "drop-list-press-y"]
 returns = "none"
 level = "readable"
 
@@ -21751,7 +21751,7 @@ level = "readable"
 
 [drop_list_mouse_move]
 address = 0x00621ed0
-args = ["ecx=drop-list-form", "int32", "int32"]
+args = ["ecx=drop-list-form", "drop-list-x", "drop-list-y"]
 returns = "none"
 level = "readable"
 

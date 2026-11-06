@@ -13,7 +13,10 @@ list").
   focus, 0x130), completed as engine_choice_draw.list_box_complete
   completes a list box; by the list itself for its destructor;
 - drop-list-scroll-how, drop-list-scroll-value: engine_list_box's scroll
-  bar's notices, of the drop list's rows.
+  bar's notices, of the drop list's rows;
+- drop-list-x, drop-list-y, drop-list-press-x, drop-list-press-y: the
+  mouse's place and a press's, as engine_choice_draw's list-box-x and the
+  others are of a list box's.
 """
 
 from __future__ import annotations
@@ -26,7 +29,8 @@ from .state import Sparse
 M32 = 0xFFFFFFFF
 SIZE, FORM, BASE = 0x6DC, 0x68, 0x5E0
 KINDS = {"drop-list": 2, "drop-list-form": 4, "drop-list-surface": 2, "drop-list-part": 3, "drop-list-scroll-how": 4,
-         "drop-list-scroll-value": 4}
+         "drop-list-scroll-value": 4, "drop-list-x": 6, "drop-list-y": 6, "drop-list-press-x": 3,
+         "drop-list-press-y": 3}
 ORDER = list(KINDS)
 GUESTS = {k: engine_list_box._G for k in ("drop-list", "drop-list-form", "drop-list-surface", "drop-list-part")}
 
@@ -90,6 +94,10 @@ def drop_list(rng, lay, st, edge, places, guests, ctx) -> int:
 
 
 def value(rng, lay, st, base, edge, places, guests, ctx):
+    if base in ("drop-list-x", "drop-list-y", "drop-list-press-x", "drop-list-press-y"):
+        from . import engine_choice_draw
+        return engine_choice_draw.list_value(rng, lay, st, base.replace("drop-list", "list-box"), edge, places,
+                                             guests, ctx)
     if base in ("drop-list-scroll-how", "drop-list-scroll-value"):
         return engine_list_box.value(rng, lay, st, base.replace("drop-list", "list-box"), edge, places, guests, ctx)
     a = drop_list(rng, lay, st, edge, places, guests, ctx)
