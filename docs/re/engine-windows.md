@@ -291,7 +291,7 @@ region's id and detail in the dead slots of x and y, as the original.
 ## The host window
 
 0x00cad30c is the window the game's own window takes its frame from.
-0x00609d90 (named `window_draw`, a guess that predates this) sets it,
+`window_set_host` (0x00609d90) sets it,
 moves the host window over its outer rectangle (jgl's SetWindowPos, slot
 0x28) and moves the window to (0, 0). `window_from_pointer` (0x00604500)
 converts a point of the host window's client area to a window's
@@ -314,9 +314,8 @@ started, jgl last.
 
 ## Filling a form
 
-0x00602230 (named `window_set_state`) clears a form's surface to a colour,
-and 0x00602360 (named `window_draw_cursor`) fills a rectangle of it; both
-names are guesses that predate this. A form of flag 0x80000 whose parent is
+`form_clear` (0x00602230) clears a form's surface to a colour, and
+`form_fill_area` (0x00602360) fills a rectangle of it. A form of flag 0x80000 whose parent is
 a form (its slot 0x120, `this` for every form vtable and 0 for the plain
 window's) instead has its surface copied into the parent's at its place,
 then outlined in the debug colour at 0x00cac2ec. That colour's only
@@ -405,3 +404,138 @@ selected only it fires; nothing fires while the pump is masked) and message
 input is `engine_input_target`'s (0x00608d00): an overriding window's
 target, else the focused window's input target where that is shown. The
 mouse slots stay the window manager's.
+
+## Drawing a window
+
+A window's frame is four surfaces of its own (`frame_surfaces`: top, right,
+left, bottom at 0x11c..0x128), which creation makes and the window's slots
+draw:
+
+| Slot | Window | Form | Does |
+|---|---|---|---|
+| 0x134 | `window_draw_frame` (0x00607030) | the same, through `form_draw_frame` | makes a framed window's frame surfaces at its outer size, in the windows' palette (0x00caae6c), cleared to the colour key (0x0072fed8), then slot 0x138 (-1) |
+| 0x138 (which) | `window_draw_frame_parts` (0x00607270) | `form_draw_frame_parts` (0x00602b30) | draws the parts (-1 all, 0 top, 1 right, 2 bottom, 3 left), each then given to slot 0x11c |
+| 0x13c (rect) | `window_draw_background` (0x006081c0) | `form_draw_to_screen` (0x00602820) | draws the client area into the screen |
+| 0x140 (rect, which) | `window_draw_frame_to_screen` (0x00608470) | the same | copies the frame surfaces into the screen around it |
+| 0x16c (how, w, h) | | `form_resize_surface` (0x006029e0) | makes the form's surface again |
+
+The window's parts are its background (the sprite at 0x168 tiled, or the
+colour at 0x16c), the outer bevel and the inner one around the client
+area, `frame_margin` lines each, light (0x18c) over dark (0x190), and on
+the top the title within the border, in its colours (0x170) and font
+(0x164), from `title_indent`, left (flag 0x10000), right (0x40000) or
+centred. Each surface's clip is fetched (its jgl surface's slot 0xd0) into
+a local that nothing reads; the left part also ends its drawing (slot
+0xc4) before it draws, as the original does. A form of flag 0x10000000
+draws its parts from its eleven frame sprites instead (corners drawn, the
+edges tiled between them), the title through the background hook at
+0x56c and slot 0x168.
+
+`window_draw_background` fills the client area with the colour at 0x160.
+Its other path draws a background surface (+0x19c) tiled or centred
+(+0x1a0), but a Window's +0x19c is only ever stored by its constructor and
+reset, which store 0 (0x00603685, 0x00603aba): the other stores to +0x19c
+(0x004efb0e, 0x00559a0e) are of other structures (a list chained through
++0x198, a record read from a file), no instruction takes the field's
+address, and no code copies a whole Window. The rewrite keeps that path
+as the original has it, including its fills around a centred surface
+that take its place for their sizes and its division by the surface's
+size; its blocks are coverage exceptions.
+
+`form_draw_to_screen` copies the form's surface into the screen at its
+place within its clip, blended, shaded or filtered where the routing
+arguments at 0xa4..0xac say so (flag 0x1000000), else its area's size.
+Its rectangle argument is unused. It, `window_draw_frame_to_screen` and
+the hit test would draw into the surface at ui_defaults+0x14 (0x00cad34c)
+at the place ui_defaults+0x1c/0x20 (0x00cad354, 0x00cad358) say, but
+those cells have only loads (0x00602861, 0x0060286f, 0x00602879,
+0x006028dd, 0x006028eb, 0x006028f1, 0x006085f8, 0x00608602, 0x00608619):
+no store, no instruction takes their address or ui_defaults' (stores to
+ui_defaults' first cell write it directly, 0x0054d088, 0x0054d6e0,
+0x0060f467, 0x0060f46f), and no data section holds a pointer into them, so
+they keep the loader's zero, the screen is always the target, and the
+blocks of the other target are coverage exceptions.
+
+`window_draw_frame_to_screen` cuts a child drawn over its parent (flag
+0x20) to its parent's area, or its outer rectangle (0x8000), moved to the
+screen (`window_invalidate`, `window_invalidate_child`), and to `rect`,
+after which all four parts are copied whatever `which` says; without a
+rectangle and the screen's jgl surface the original leaves its rectangle
+unset, which the clip and the copies then do not read (they do nothing
+without that surface), and the rewrite clears it.
+
+`form_blit_rect` (0x006026e0) shows a rectangle of a shown form (all of
+it through `window_blit` without one), cut to its surface's clip; a shown
+form has its surface (`window_create` fails without it), whose clip the
+original passes to IntersectRect unchecked.
+
+## The pointer
+
+`window_at_pointer` (0x00609110) finds the window under a point of the
+screen and converts the point to its coordinates. It keeps the point at
+0x00cac330 (`pointer_screen`), then asks, in turn, the hovered windows
+(ui_defaults+0x78, then +0x7c) and those that hold the input (+0x68,
++0x6c): the first that is open answers, its point taken through
+`window_from_screen` for the first of each pair, `window_origin_from_screen`
+for the second, and ui_defaults+0x50 (whether the window was found in its
+frame) set to 0 or 1 accordingly; one that has closed is forgotten. Else
+the modal window (+0x8c), then its companion (+0x88), from the kept point,
+or the roots front first, are asked through `window_hit_test`; a modal
+window that nothing in it is under answers itself. A window found in its
+client area is answered as its drawing owner (+0xb0).
+
+`window_hit_test` (0x00608d50) takes a point in its window's parent's
+coordinates (the kept screen point for a window not drawn in its parent,
+flag 0x20). Its children not drawn in it come first; then a framed
+window's outer rectangle, its children clipped by its frame (flag 0x8000),
+its frame (ui_defaults+0x50 set, the window answered; a form of sprites'
+frames, flag 0x10000000, is not hit where its frame surface's pixel is the
+colour key), its client area and its other children drawn in it. A window
+of flag 2 lets the point through, and a form of flag 0x1000000 (not 0x100)
+too where its surface's pixel is the colour key, or 0 for a blended one
+(+0xa4). The original keeps the point's y in its third argument's slot.
+Slot 0x144, which the cursor's update asks, is `window_hit_frame`
+(0x00608770) in every vtable, or 0x00613860, which answers 0 or calls it:
+its answers are 0, 2 and 10..17, so the switch's cases -2, -1, 1 and 3..9
+never run (their targets are shared with other paths).
+
+`window_cursor_update` (0x00606b70) takes the point from jgl (slot 0x2c)
+where it is given -1, and keeps it in its arguments' slots. Without jgl
+the original reads a point it never set; jgl is absent only before the
+start and after the shutdown, when no input is routed, and the rewrite
+takes (0, 0). Over a window with a cursor sprite (+0x208) it hides the
+system cursor (ShowCursor until the count is negative) or erases the
+software cursor, makes the cursor's background surface (0x00cacd78) at
+the sprite's size where it changed, saves the screen under it, joins its
+rectangle to the dirty one (0x00cacd50) and, where asked, presents it with
+ui_defaults+0x84 set meanwhile. Over a window's frame (or any window of
+flag 0x4000000) it shows the resize cursors and sets 0x00cad410, which
+nothing reads; else the window's cursor (+0x214's handle) or system cursor
+(+0x218, the arrow without one).
+
+## Making a window
+
+`window_create` (0x00602030) makes a form: its eleven frame sprites from
+`window_frame_defaults` (flags 0x30000000, in the order title corners and
+edge, bottom's, sides', top's), its background surface (0x40000000), the
+window (`window_create_base`), its frame's measures, then its surface at
+its client size, with the scroll bars' room for a client size (flag
+0x800), of 16 bits for flag 0x80000000, in the windows' palette. The
+original keeps the sizes in its arguments' slots.
+
+`window_create_base` (0x00603e20), which only `window_create` calls (so
+`this` is always a form, whose slot 0x120 is `this`: its refusal of a
+form's flags, 3, never runs), resets the window, takes the frame's sizes
+it is given, makes its four frame surfaces (4 without memory), places it
+(a negative x or y counts from the far side of its parent's area or of
+the screen, by jgl's slots 0xa8/0xac), takes the host window as its
+parent where it has none, joins its parent's windows or the roots (where
+there are already 0x80 roots the original shows "Too many parents" and
+ends the program), sets style bit 2 for a frame (see above), makes its
+outer and client rectangles, title and frame (slot 0x134), tells
+`refreshed_with` (slot 0x170, whose error it returns), sets its caption
+and resize heights, makes its scroll bars (0x0060cbb0, then 0x0060d2b0
+for the horizontal one of flag 4 and 0x0060d2a0 for the vertical one of
+flag 8, or its own through slot 0x18 for flag 0x40), releases its caption
+buttons, becomes the dispatch's window (0x00cad39c), registers as a
+control of its parent (flag 0x100000) and is made (style 4).

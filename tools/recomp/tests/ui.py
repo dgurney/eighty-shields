@@ -279,6 +279,20 @@ from . import engine_legacy
 KINDS |= engine_legacy.KINDS
 ORDER += engine_legacy.ORDER
 GUESTS |= engine_legacy.GUESTS
+from . import engine_window_drawing
+KINDS |= engine_window_drawing.KINDS
+ORDER += engine_window_drawing.ORDER
+GUESTS |= engine_window_drawing.GUESTS
+from . import engine_window_pointer
+KINDS |= engine_window_pointer.KINDS
+ORDER += engine_window_pointer.ORDER
+GUESTS |= engine_window_pointer.GUESTS
+from . import engine_window_create
+KINDS |= engine_window_create.KINDS
+# A form being made comes before the kinds of window_reset's world, which
+# read what it leaves in the context.
+ORDER[ORDER.index("window-lifetime"):ORDER.index("window-lifetime")] = engine_window_create.ORDER
+GUESTS |= engine_window_create.GUESTS
 from . import drawing
 KINDS |= drawing.KINDS
 ORDER += drawing.ORDER
@@ -1264,6 +1278,12 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_window_parts.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_legacy.KINDS:
         return engine_legacy.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_window_drawing.KINDS:
+        return engine_window_drawing.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_window_pointer.KINDS:
+        return engine_window_pointer.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_window_create.KINDS:
+        return engine_window_create.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in drawing.KINDS:
         return drawing.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_movies.KINDS:

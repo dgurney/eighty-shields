@@ -2274,6 +2274,18 @@ window_jgl_hook = { address = 0x00cacd70, size = 8 }
 window_jgl_hook_vtable = { address = 0x0067138c, size = 0x3c }
 window_pending_surface = { address = 0x00cacd78, size = 0x2b8 }
 window_screen_surface = { address = 0x00cad030, size = 0x2b8 }
+# The palette that the windows' surfaces are made in, the colour key (a
+# colour of bit 31, RGB565's magenta or RGB555's, set at start-up), the
+# pointer's last place on the screen that the hit test starts from, and a
+# cell that the cursor's update sets as it shows a resize cursor, which
+# nothing reads (docs/re/engine-windows.md, "The pointer").
+window_palette = { address = 0x00caae6c }
+color_key = { address = 0x0072fed8 }
+pointer_screen = { address = 0x00cac330, size = 8 }
+window_resize_cursor = { address = 0x00cad410 }
+# The message of window_create_base's limit of 0x80 roots.
+str_too_many_parents = { address = 0x0072ff8c, size = 17 }
+str_increase_max_parents = { address = 0x0072ffa0, size = 29 }
 window_frame_defaults = { address = 0x00cac2f0, size = 0x2c }
 window_frame_initial = { address = 0x0072bec0, size = 0x2c }
 window_hooks_vtable = { address = 0x0067152c }
@@ -13940,8 +13952,29 @@ level = "native"
 address = 0x0060ad90
 recompiled = true
 
+# Making a form (civ3/engine/window_create.cpp, docs/re/engine-windows.md,
+# "Making a window"): its surface and frame sprites, and the window's
+# making, which window_create alone calls, on a form.
 [window_create]
 address = 0x00602030
+args = ["ecx=form-creating", "create-x", "create-y", "create-size", "create-size", "create-title", "create-flags", "create-parent", "create-refreshed", "create-frame"]
+globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "drawing-palette", scroll_bar_width = "window-scroll-width", window_host = "create-host", window_frame_defaults = "create-frame-defaults", window_roots = "window-manager-roots", window_root_count = "create-root-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-lifetime-reference", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", str_too_many_parents = "image", str_increase_max_parents = "image", surface_vtable = "vtable:thiscall1@0xc,drawing_ok0@0x10" }
+level = "readable"
+
+[window_create_base]
+address = 0x00603e20
+args = ["ecx=form-creating", "create-x", "create-y", "create-size", "create-size", "create-title", "create-flags", "create-parent", "create-refreshed", "create-frame"]
+globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "drawing-palette", scroll_bar_width = "window-scroll-width", window_host = "create-host", window_frame_defaults = "create-frame-defaults", window_roots = "window-manager-roots", window_root_count = "create-root-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-lifetime-reference", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", str_too_many_parents = "image", str_increase_max_parents = "image", surface_vtable = "vtable:thiscall1@0xc,drawing_ok0@0x10" }
+level = "readable"
+
+# The scroll bar's making, as a window's horizontal or vertical bar (x, y,
+# length, window, id), which only window_create_base calls.
+[scroll_bar_create_horizontal]
+address = 0x0060d2b0
+recompiled = true
+
+[scroll_bar_create_vertical]
+address = 0x0060d2a0
 recompiled = true
 
 # The popup (civ3/ui/popup.cpp, docs/re/interface.md, "The popup"): the
@@ -16539,7 +16572,24 @@ level = "readable"
 # frame's drawing.
 [window_cursor_update]
 address = 0x00606b70
-recompiled = true
+args = ["pointer-window-or-null", "only-of:0,1", "pointer-coordinate", "pointer-coordinate"]
+globals = { ui_defaults = "pointer-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width", window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "pointer-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "pointer-cursor-size", window_cursor_height = "pointer-cursor-size", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect" }
+returns = "none"
+level = "readable"
+
+# The pointer (civ3/engine/window_pointer.cpp, docs/re/engine-windows.md,
+# "The pointer"): the window it is over and the hit test of a window's tree.
+[window_at_pointer]
+address = 0x00609110
+args = ["pointer-x", "pointer-y"]
+globals = { ui_defaults = "pointer-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width" }
+level = "readable"
+
+[window_hit_test]
+address = 0x00608d50
+args = ["pointer-window", "pointer-x", "pointer-y"]
+globals = { ui_defaults = "pointer-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width" }
+level = "readable"
 
 [window_present_rectangle]
 address = 0x00606780
@@ -16550,7 +16600,64 @@ level = "readable"
 
 [window_draw_frame]
 address = 0x00607030
-recompiled = true
+args = ["ecx=window-drawn"]
+globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "drawing-palette", color_key = "window-color-key", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+# The windows' and forms' drawing (civ3/engine/window_drawing.cpp,
+# civ3/engine/form_drawing.cpp, docs/re/engine-windows.md, "Drawing a
+# window"): the frame's parts drawn (slot 0x138), the background and the
+# form's surface drawn into the screen (0x13c), the frame's surfaces too
+# (0x140), a form's surface made again (0x16c) and a rectangle of it shown.
+[window_draw_frame_parts]
+address = 0x00607270
+args = ["ecx=window-drawn", "window-draw-which"]
+globals = { jgl = "window-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[form_draw_frame_parts]
+address = 0x00602b30
+args = ["ecx=form-drawn", "window-draw-which"]
+globals = { jgl = "window-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_draw_background]
+address = 0x006081c0
+args = ["ecx=window-drawn", "window-draw-rect-or-null"]
+globals = { jgl = "window-jgl", window_screen_surface = "window-screen-surface", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[form_draw_to_screen]
+address = 0x00602820
+args = ["ecx=form-drawn", "window-draw-rect-or-null"]
+globals = { jgl = "window-jgl", window_screen_surface = "window-screen-surface", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_draw_frame_to_screen]
+address = 0x00608470
+args = ["ecx=window-drawn", "window-draw-rect-or-null", "window-draw-which"]
+globals = { jgl = "window-jgl", window_screen_surface = "window-screen-surface", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[form_resize_surface]
+address = 0x006029e0
+args = ["ecx=form-drawn", "form-resize-how", "form-resize-size", "form-resize-size"]
+globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "drawing-palette", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[form_blit_rect]
+address = 0x006026e0
+args = ["ecx=window-shown-form", "window-draw-rect-or-null"]
+globals = { jgl = "window-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
 
 # The caption buttons' release, the frame's surfaces, the tooltip's
 # presentation again and the form's slot 0x134 (civ3/engine/window_helpers.cpp).

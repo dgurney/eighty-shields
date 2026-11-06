@@ -50,4 +50,25 @@ EXCEPTIONS: dict[str, Unreachable] = {
         ("a form presents itself only once made: window_create (0x00602030) fails without the surface's "
          "jgl surface, and without one the original reads the clip at address 0 "
          "(docs/re/engine-windows.md, Redrawing)")),
+    "window_draw_background": Unreachable(
+        (0x0060826F, 0x00608279, 0x00608286, 0x00608292, 0x006082A6, 0x006082A7, 0x006082B8, 0x006082C6, 0x006082CA,
+         0x006082D1, 0x006082DB, 0x0060831D, 0x00608321, 0x00608335, 0x00608337, 0x0060833B, 0x0060834B, 0x0060834D,
+         0x00608373, 0x00608416, 0x00608422, 0x00608424, 0x0060842B, 0x00608435, 0x00608437, 0x00608457),
+        ("a Window's background surface (+0x19c) is only stored by its constructor and reset, which store 0 "
+         "(0x00603685, 0x00603aba); the other stores to +0x19c (0x004efb0e, 0x00559a0e) are of other structures, "
+         "and nothing takes the field's address (docs/re/engine-windows.md, Drawing a window)")),
+    "form_draw_to_screen": Unreachable(
+        (0x0060286F, 0x006028EB),
+        ("ui_defaults+0x14/0x1c/0x20 (0x00cad34c, 0x00cad354, 0x00cad358) have only loads, no store, address "
+         "escape or data pointer, so they keep the loader's zero (docs/re/engine-windows.md, Drawing a window)")),
+    "window_draw_frame_to_screen": Unreachable(
+        (0x00608602,),
+        ("ui_defaults+0x14 (0x00cad34c) has only loads, no store, address escape or data pointer "
+         "(docs/re/engine-windows.md, Drawing a window)")),
+    "window_create_base": Unreachable(
+        (0x00603F8E, 0x00604009, 0x00604039),
+        ("its only caller, window_create (0x00602147), makes forms, whose slot 0x120 answers `this` in all 74 "
+         "form vtables, so the refusal of a form's flags never runs; and jgl is made by engine_start, whose "
+         "only caller (0x0056c31a) passes flag 0x8000, before any window and released only at the shutdown "
+         "(docs/re/engine-windows.md, Making a window)")),
 }
