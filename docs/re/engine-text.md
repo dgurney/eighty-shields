@@ -195,3 +195,84 @@ entries at `0x0068039c`, `0x006803a0` and `0x006803a4`). The engine's
 start-up cuts them from jackal.pcx too (`0x0061f230`) and its shutdown
 releases them (`0x0061f330`). Their exit callbacks run third, second and
 first, so their prior guard values are also six, four and zero.
+
+## Drawing a run
+
+`surface_render_text_run` (0x005fe8d0, `civ3/engine/text_run.cpp`) draws
+`count` bytes of text from (x, y), the top of the line, and returns the x after
+it. Without markup it is the plain run (0x005fdaa0, `surface_draw_plain_text`);
+with markup it reads the marks that measuring reads ("Inline text and unset
+reads", `docs/re/engine-drawing.md`), each plain piece between them drawn by the
+plain run, and keeps what they mark:
+
+- `$LINK<` counts a link (0x0b0); past 0x28 a message box says "Maximum
+  hypertext links exceeded!". Its target, after `=` up to `>`, is kept while
+  the count is below 0x28: as a number where it starts with a digit (`atoi`,
+  as `$LINKn` writes ids), else as a name copied into the heap, at the count
+  less one. A `=` read inside a `$DROPLINK` before any link was counted
+  therefore writes the dword before the targets (the link spots' last) and
+  the last target. While the count is below 0x28 the link's text is added to
+  the link spots (0x0060f150) at the count less one.
+- A drop-down's label (after `$DROPDOWNn` or `$DROPLINKn`, up to `~`) is not
+  drawn. Each mark inside it skips nine bytes and reads the drop-down's index
+  again. At its `~`, where the text's lists (0x00cc3658) hold a picker at the
+  index and the surface stands for another (slot 4, a form's surface), the
+  picker is made there (0x00620c80: x, y, its choice's width plus 30 but at
+  least 200, 0x138, the form, 7), given the style's font and reset, and the
+  pen moves past its field. A piece of some width drawn while the surface is
+  in a drop-down is added to the drop-down spots; at the drop-down's end it
+  then ends, and without a picker the surface's arrow sprite is drawn after
+  the piece and added too. Before the run's last piece the `~` draws no
+  piece, so there the arrow is never drawn (`coverage.EXCEPTIONS`). A
+  drop-down whose `~` gave a piece of no width stays at its end for the
+  next run.
+
+The plain run calls the surface's text hook (0x00c, cdecl text, x, y, count)
+first and returns what it gives other than 0. With a count and a jgl surface it
+copies the text into the heap, selects the style's font (the first style's
+where the style has none; style 0 without markup), moves y down to the
+baseline (the first font's, or the highest of the first three styles' with
+markup), draws the shadow once at its offset, the whole text, then the text in
+pieces split at tabs, each tab moving the pen to the next multiple of 30 pixels
+(from a negative pen, past it: C's remainder). A style whose text colour is -1
+takes the first style's colours. It returns x plus the width of the whole text,
+tabs included.
+
+Colours: bit 31 is an RGB colour of 16 bits, converted by jgl's format
+(`jgl+0xb4`, asked again for each component) to bytes for slot 0xb4;
+otherwise a palette index for slot 0xb0. A shadow of -1 is none, and so is 0xff
+where the jgl surface has 16 bits. The original decides through the palette at
+0x00caae74: on a 16-bit surface it takes that global's palette's jgl palette
+and looks the index up in it (slot 0x20), with fallbacks where the global is
+null; on others none. WinMain sets the global to the static palette 0x00b42938
+once the screen's mode is set (0x0056c457, its only store, on every path that
+continues), before any text is drawn. That palette's address appears only in
+its static constructor (0x0056bf30, `palette_construct`, which clears its jgl
+palette), its destructor's registration and that store, and the global's only
+reader is the plain run, which passes the palette on to nothing. So the jgl
+palette is always null and indices are always set as indices; the rewrite
+reads neither global. Without a palette the original reads address 0 where the
+surface's kind (0x020) has bit 2; `surface_init`'s callers give kinds of 0 and
+8 only (the window's `flags >> 28 & 8`), and nothing else writes it, so no
+surface has it.
+
+The pieces go through a local of 0x104 bytes (at entry esp - 0x104), which
+reaches up to the return address: a piece longer than 0x104 bytes writes over
+the return address and then the text pointer it is copying from, and the game
+would crash. The
+rewrite makes room for any piece (no game state reaches the difference), and the
+draw tests' texts are at most 0x100 bytes (`text-or-null`). `font_text_width_n`
+takes the length of the piece buffer, which is not terminated: it reads the
+stack past the piece, but the piece has no NUL, so the count it measures is the
+piece's.
+
+Where the original reads past the text's end, the rewrite ends the run there,
+as measuring and wrapping do: after the nine-byte skip of a mark inside a
+drop-down label passes the terminator (`$DROPLINK1choice=target>~`, whose `=`
+is byte 16 of 25), or when a count that a skip left negative makes the scan run
+on past the terminator without a mark. The original then reads unset bytes for
+the drop-down's index, for the link target's `>`, and in its scan; what it
+draws, adds to the spots and leaves in the surface's state depends on them. The
+rewrite adds the spots of the piece it drew, clears the drop-down state and the
+tag, and returns the pen. The renderer's own tests leave that text out
+(`drawing-run-text`): their fill runs past it into faults.

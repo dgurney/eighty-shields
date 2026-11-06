@@ -27,7 +27,7 @@ CIV3_HAND_WRITTEN(surface_append_text_flow);
 CIV3_HAND_WRITTEN(surface_draw_text_fit);
 CIV3_HAND_WRITTEN(surface_begin_text_flow);
 CIV3_HAND_WRITTEN(surface_end_text_flow);
-CIV3_RECOMPILED(surface_render_text_run);
+CIV3_HAND_WRITTEN(surface_render_text_run);
 
 namespace {
 

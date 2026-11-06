@@ -66,7 +66,7 @@ def world(rng, lay, st, guests, places, ctx, pool_count=4):
         st.write(pool+i*0x24, drawing.d(vt)+drawing.d(0)+drawing.d(result)+bytes(0x18))
     slots = {0x74: "font_new", 0x78: "drawing_new_palette", 0x80: "drawing_new_sprite", 0x88: "font_destroy",
              0x90: "drawing_ok1", 0x94: "drawing_destroy_sprite", 0x9c: "drawing_ok3", 0xa0: "drawing_get_scale",
-             0xb8: "drawing_ok0", 0xbc: "drawing_ok0"}
+             0xb4: "drawing_rgb565", 0xb8: "drawing_ok0", 0xbc: "drawing_ok0"}
     st.write(w["jgl"], drawing.d(drawing.table(lay, st, guests, slots)))
     st.write(w["jgl"]+16, drawing.d(pool))
     w["font_pool"] = pool

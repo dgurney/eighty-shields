@@ -3,13 +3,65 @@ from __future__ import annotations
 import struct
 from . import answers, drawing, engine_fonts
 
+SURFACE_NAMES = ("surface_no_delegate", "form_surface_delegate", "surface_text_hook")
+
 KINDS = {n: 4 for n in ("drawing-text-surface", "drawing-scan-text", "drawing-scan-count", "drawing-markup-surface",
                        "drawing-markup-text", "drawing-markup-length", "drawing-text-available", "drawing-text-lines",
                        "drawing-text-line-count", "drawing-flow-surface", "drawing-flow-state", "drawing-flow-buffer",
                        "drawing-flow-rect")}
+KINDS |= {"drawing-run-surface": 8, "drawing-run-lists": 4, "drawing-plain-length": 4, "drawing-run-text": 4}
 ORDER = list(KINDS)
+# The texts before their lengths.
+ORDER.remove("drawing-run-text")
+ORDER.insert(ORDER.index("drawing-markup-text") + 1, "drawing-run-text")
 KINDS["drawing-scan-text"] = 16
-GUESTS = {n: tuple((g, None) for g in drawing.GUEST_NAMES + engine_fonts.NAMES) for n in KINDS}
+GUESTS = {n: tuple((g, None) for g in drawing.GUEST_NAMES + engine_fonts.NAMES + SURFACE_NAMES) for n in KINDS}
+from . import engine_picker as _picker  # noqa: E402
+GUESTS["drawing-run-lists"] = GUESTS["drawing-run-lists"] + _picker._GUESTS
+
+
+def callbacks():
+    from .gen_overrides import Guest, RESULT
+    return {
+        # The surface's slot 4, the surface it stands for: none for the
+        # engine's own (0x005f9930), the form for a form's (0x00416080).
+        "surface_no_delegate": Guest(0, ("xor eax, eax", "ret"), this=True,
+                                     returns=answers.one_of(0, why="the engine's surface stands for no other")),
+        "form_surface_delegate": Guest(0, ("lea eax, [ecx-0x274]", "ret"), this=True,
+                                       returns=answers.pointer(why="a form's surface stands for its form")),
+        # The surface's text hook (+0x0c), cdecl (text, x, y, length): what it
+        # returns other than 0 the text drawing returns instead of drawing.
+        "surface_text_hook": Guest(4, RESULT + ("ret",),
+                                   returns=answers.span(-(1 << 31), (1 << 31) - 1, why="the drawn text's x, or 0 to draw it")),
+    }
+
+
+def spots(rng, lay, st, places, added, most, reset):
+    """A surface's links' or drop-downs' spots (a table at 0x0b4 or 0x254)
+    as its reset (to `reset` entries, surface_reset_links' 0x50 and
+    surface_reset_dropdowns' 10) and adds leave them: up to `most` of the
+    `added`, the table grown by tens past its reset's."""
+    count = min(added, most)
+    capacity = max(reset, (count + 9) // 10 * 10)
+    entries = 0
+    if capacity:
+        block = lay.place(4 + 0x20 * capacity, 0)
+        entries = block + 4
+        st.write(block, struct.pack("<I", capacity))
+        data = bytearray(0x20 * capacity)
+        for i in range(capacity):
+            struct.pack_into("<I", data, 0x20 * i, places["region_entry_vtable"])
+        for i in range(count):
+            x, y = rng.randrange(-256, 1025), rng.randrange(-256, 769)
+            struct.pack_into("<4iIi", data, 0x20 * i + 4, x, y, x + rng.randrange(257), y + rng.randrange(257),
+                             rng.randrange(2), rng.randrange(-1, 40))
+        st.write(entries, bytes(data))
+    regions = bytearray(0x60)
+    struct.pack_into("<Iii", regions, 0, places["region_map_vtable"], -1, -1)
+    struct.pack_into("<i", regions, 0x18, -1)
+    struct.pack_into("<I", regions, 0x48, 5)
+    struct.pack_into("<IiiI", regions, 0x50, entries, capacity, count, 1000)
+    return bytes(regions)
 
 
 def value(rng, lay, st, base, edge, places, guests, ctx):
@@ -45,7 +97,35 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         if rng.randrange(2):
             arrow = drawing.value(rng, lay, st, "drawing-sprite", 2, places, guests, ctx)
             st.write(a+0x54, drawing.d(arrow))
+        # The engine's surface's vtable as far as the drawing reads it, and
+        # its spots as surface_init's reset leaves them, none added yet
+        # (run_surface adds some).
+        st.write(a, drawing.d(drawing.table(lay, st, guests, {0x10: "surface_no_delegate"})))
+        if not ctx.pop("run-surface", False):
+            st.write(a+0xb4, spots(rng, lay, st, places, 0, 0x28, 0x50))
+            st.write(a+0x254, spots(rng, lay, st, places, 0, 20, 10))
         return a
+    if base == "drawing-run-surface":
+        return run_surface(rng, lay, st, edge, places, guests, ctx)
+    if base == "drawing-run-lists":
+        from .state import Sparse
+        # The text's drop-down lists (text_param_lists): mostly none, or a
+        # picker at the index the texts' drop-downs name (0 and 1).
+        lay.compact = True
+        lists = Sparse(0x50)
+        lists[0:0x50] = bytes(0x50)
+        for k in (0, 1):
+            if rng.random() < 0.4:
+                lists[8*k:8*k+4] = drawing.d(_picker.picker(rng, lay, st, None, places, guests, ctx, True))
+                # Its choice's name, which picker_selected_text's stub gives.
+                from .engine_text import PICKER_ANSWER
+                name = lay.place(8, 0)
+                st.write(name, rng.choice((b"Rome\0", b"x\0", b"Regent\0")))
+                st.write(PICKER_ANSWER, drawing.d(name))
+        return lists
+    if base == "drawing-plain-length":
+        n = ctx["markup_length"]
+        return n if edge == 0 else rng.randrange(n + 1)
     if base == "drawing-text-surface":
         engine_fonts.world(rng, lay, st, guests, places, ctx)
         a = drawing.value(rng, lay, st, "drawing-surface-live", edge, places, guests, ctx)
@@ -53,11 +133,20 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
             font = engine_fonts.font(rng, lay, st, guests, force_live=True) if edge != 0 else 0
             st.write(a+0x5c+i*4, drawing.d(font))
         return a
-    if base == "drawing-markup-text":
+    if base in ("drawing-markup-text", "drawing-run-text"):
         texts = (b"", b"ordinary words and spaces", b"{bold} [italic]", b"$LINK<label=target>",
                  b"$DROPDOWN0choice~", b"$DROPLINK1choice~", b"literal $$ {{ [[ ]] }} ~~ end",
                  b"$DROPLINK1choice=target>~", b"$DROPLINK1choice=target>~long initialized tail",
                  b"{first [second] third} and last", b"dollar $unknown command", b"\tcolumn one\tcolumn two")
+        if base == "drawing-run-text":
+            # Not the label whose skip at its `=` passes the text's end: the
+            # original then reads on past it (docs/re/engine-text.md,
+            # "Drawing a run"), and stops where the bytes after it give a
+            # mark, or faults.
+            texts = tuple(t for t in texts if t != b"$DROPLINK1choice=target>~")
+            # A link to a numbered target, as $LINKn expands one
+            # (process_text_snippet).
+            texts += (b"see $LINK<Bronze Working=17> first",)
         text = rng.choice(texts)
         a = lay.place(len(text)+1, 0)
         st.write(a, text+b"\0")
@@ -93,6 +182,78 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
     raise ValueError(base)
 
 
+def run_surface(rng, lay, st, edge, places, guests, ctx):
+    """A text surface as the text's drawing finds it: the markup surface's,
+    or one of a form (its surface at 0x274, which stands for the form); the
+    state the last run left (a style, a drop-down it ended at the end of,
+    the drop-down's index or the constructor's -1; none in a link's tag or
+    a drop-down's label, which a line's run can end in too, but whose next
+    marks the texts here skip past their end), the links and drop-downs drawn since their reset, its
+    styles' fonts, colours (by index, or RGB with bit 31; -1 for the first
+    style's), shadows (none, 0xff, by index or RGB) and offsets, and its text
+    hook or none."""
+    e = edge if edge is not None else rng.randrange(8)
+    lay.compact = True
+    ctx["run-surface"] = True
+    a = value(rng, lay, st, "drawing-markup-surface", None, places, guests, ctx)
+    if e & 1:
+        form = lay.place(0x274 + 0x2b8, 0)
+        # The surface's bytes, with the fields the kinds under it wrote after
+        # them (read_written takes a single write).
+        surface = bytearray(st.read_written(a, 0x2b8))
+        for k in (0x40, 0x54, 0x5c, 0x60, 0x64, 0x68):
+            surface[k:k + 4] = st.read_written(a + k, 4)
+        st.write(form + 0x274, bytes(surface))
+        a = form + 0x274
+        st.write(a, drawing.d(drawing.table(lay, st, guests, {0x10: "form_surface_delegate"})))
+    st.write(a + 0x40, drawing.d(0 if e == 6 else 1))
+    st.write(a + 0x30, drawing.d(rng.choice((0, 0, 1, 2, 3))))
+    # A drop-down left at its end has the index of the digit its text gave
+    # (the texts' are 0 and 1).
+    ended = rng.randrange(4) == 0
+    st.write(a + 0x50, drawing.d(2 if ended else 0))
+    st.write(a + 0x44, drawing.d(rng.randrange(2) if ended else rng.choice((-1, 0, 1, rng.randrange(10)))))
+    links = rng.choice((0, 0, 1, 3, 39, 40, 41))
+    st.write(a + 0xb0, drawing.d(links))
+    st.write(a + 0xb4, spots(rng, lay, st, places, links if rng.randrange(2) else rng.randrange(links + 1), 0x28, 0x50))
+    added = rng.choice((0, 1, 9, 19, 20, 21))
+    st.write(a + 0x254, spots(rng, lay, st, places, added, 20, 10))
+    st.write(a + 0x2b4, drawing.d(added))
+    for i in range(1, 4):
+        font = engine_fonts.font(rng, lay, st, guests, force_live=True) if rng.randrange(3) else 0
+        if font:
+            # Its metrics, the font table's sizes': its extra height (-1
+            # for its line height) and its baseline.
+            st.write(font + 8, struct.pack("<ii", rng.choice((-1, -1, 0, 3)), rng.choice((16, 20, 28)))
+                     + drawing.d(rng.choice((10, 12, 14, 22))))
+        st.write(a + 0x5c + 4 * i, drawing.d(font))
+
+    def colour(shadow):
+        r = rng.random()
+        if shadow and r < 0.3:
+            return -1
+        if shadow and r < 0.4:
+            return 0xff
+        if r < 0.7:
+            return rng.choice((0, 1, 0x50, 0xff))
+        return 0x80000000 | rng.randrange(0x10000)
+
+    for i in range(4):
+        st.write(a + 0x6c + 4 * i, drawing.d(-1 if i and rng.randrange(2) else colour(False)))
+        st.write(a + 0x7c + 4 * i, drawing.d(colour(True)))
+        st.write(a + 0x8c + 4 * i, drawing.d(rng.choice((2, 2, 1, -1, 0))))
+        st.write(a + 0x9c + 4 * i, drawing.d(rng.choice((2, 2, 1, -1, 0))))
+    st.write(a + 0x0c, drawing.d(guests["surface_text_hook"] if rng.random() < 0.15 else 0))
+    # The jgl surface's bits, which decide whether 0xff is a shadow, and
+    # jgl's screen format, by which an RGB colour is converted.
+    jgl = int.from_bytes(st.read_written(a + 4, 4), "little")
+    if jgl:
+        fmt = int.from_bytes(st.read_written(jgl + 0x18, 4), "little")
+        st.write(fmt, drawing.d(rng.choice((8, 16, 16))) + drawing.d(rng.randrange(2)))
+    st.write(drawing.world(rng, lay, st, guests, places, ctx)["format"] + 4, drawing.d(rng.randrange(2)))
+    return a
+
+
 def stubs():
     from .gen_overrides import Guest, RESULT, LOG_HASH
     # The adapter must select the requested font before reaching the renderer.
@@ -102,7 +263,7 @@ def stubs():
         fonts += (f"mov eax, dword ptr [ecx+{0x5c+i*4}]", "xor edx, eax", "imul edx, edx, 0x1000193")
     fonts += (f"mov dword ptr [{LOG_HASH:#x}], edx", "pop edx", "pop eax")
     out = {}
-    for name, n in (("surface_render_text_run", 4), ("surface_text_width_n", 2),
+    for name, n in (("surface_text_width_n", 2),
                     ("surface_draw_text_in_rect", 3), ("surface_draw_wrapped_text", 4),
                     ("surface_draw_text_fit", 4), ("surface_draw_text_fit_in_rect", 2)):
         rectangles = drawing.observe_rectangles(1) if name.endswith("in_rect") else ()
@@ -111,6 +272,6 @@ def stubs():
     return out
 
 
-STUB_ENTRIES = {0x005fe8d0: "surface_render_text_run", 0x005fe590: "surface_text_width_n",
+STUB_ENTRIES = {0x005fe590: "surface_text_width_n",
                 0x005ff1f0: "surface_draw_text_in_rect", 0x005ff610: "surface_draw_wrapped_text",
                 0x005ff840: "surface_draw_text_fit", 0x005ff8f0: "surface_draw_text_fit_in_rect"}

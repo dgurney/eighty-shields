@@ -46,6 +46,21 @@ _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city
 
 
 EXCEPTIONS: dict[str, Unreachable] = {
+    "surface_draw_plain_text": Unreachable(
+        (0x005FDB3C, 0x005FDB59, 0x005FDB68, 0x005FDB77, 0x005FDC0D, 0x005FDCD3, 0x005FDD25, 0x005FDE50),
+        ("the jgl surface it has just checked is still there (0x005fdb3c: nothing between writes the surface); "
+         "0x00caae74 is the static palette 0x00b42938 from WinMain's mode set (0x0056c457, its only store) before "
+         "any text is drawn, so the 16-bit fallbacks (0x005fdb59 to 0x005fdb77) are not taken, and that palette's "
+         "jgl palette is palette_construct's 0 (nothing else reaches it: its address is only in its constructor, "
+         "its destructor's registration and that store), so no colour is looked up in one (0x005fdcd3, "
+         "0x005fde50); no surface has kind bit 2 (surface_init's callers give 0 or 8, docs/re/engine-text.md, "
+         "Drawing a run: 0x005fdd25); a style without a font where the first has none (0x005fdc0d) has the "
+         "measure that follows read through null, and the callers check the first font")),
+    "surface_render_text_run": Unreachable(
+        (0x005FECF9, 0x005FED20, 0x005FED27, 0x005FED2A),
+        ("before the run's last piece, a drop-down's closing `~` draws no piece, so its spot has a width only "
+         "from the picker made there, which the drop-down's list holds, and the arrow is drawn only without one "
+         "(docs/re/engine-text.md, Drawing a run)")),
     "engine_sink_network": Unreachable(
         (0x0063069A,),
         ("its manager, 0x00cccbc8, has no store but the loader's zero and no escaped address: the poll it jumps "

@@ -220,6 +220,15 @@ inline constexpr uint32_t pixel16 = 0x1c;     // (x, y), as pixel8
 inline constexpr uint32_t bits16 = 0x20;      // (), as bits8
 inline constexpr uint32_t unlock = 0x24;      // (1), after the caller has written them
 inline constexpr uint32_t tint = 0x48;        // (RECT or null, colour, percent): the pixels mixed with the colour
+// The text's slots (docs/re/jgl.md, 5.3): the font that TextOutA draws with
+// (a font's jgl font, or null), the system font back, the colour as a
+// palette index (DIBINDEX) or as RGB bytes, and the text drawn with its
+// baseline's left end at (x, y).
+inline constexpr uint32_t select_font = 0xa8;   // (jgl font)
+inline constexpr uint32_t deselect_font = 0xac; // ()
+inline constexpr uint32_t text_index = 0xb0;    // (index)
+inline constexpr uint32_t text_rgb = 0xb4;      // (red, green, blue)
+inline constexpr uint32_t text_out = 0xb8;      // (x, y, text, length)
 inline constexpr uint32_t reset_clip = 0xc4;  // (): the clip its whole size
 inline constexpr uint32_t get_clip = 0xc8;    // (RECT): the clip copied out
 inline constexpr uint32_t clip = 0xcc;        // (): the clip RECT

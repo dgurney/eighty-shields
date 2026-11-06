@@ -50,7 +50,7 @@ def observe_rectangles(*arguments):
 
 
 def callbacks():
-    from .gen_overrides import Guest
+    from .gen_overrides import Guest, LOG_HASH
 
     zero = answers.one_of(0, why="jgl succeeds on the live fixture's objects")
     ptr = answers.pointer(why="the live jgl object or the geometry stored in the fixture")
@@ -101,6 +101,24 @@ def callbacks():
                                          "xor eax, eax", "ret 12"), this=True, returns=zero)
     out["drawing_free_palette_item"] = Guest(1, ("mov eax, dword ptr [esp+4]", "mov dword ptr [eax+4], 0", "ret 4"),
                                               this=True)
+    # TextOutA (a jgl surface's slot 0xb8: x, y, text, length): the text's
+    # bytes go into the log too, as a piece's address alone cannot check
+    # what was drawn.
+    out["drawing_text_out"] = Guest(4, ("push eax", "push ecx", "push edx", "push esi", f"mov edx, dword ptr [{LOG_HASH:#x}]",
+                                        "mov esi, dword ptr [esp+28]", "mov ecx, dword ptr [esp+32]", "test ecx, ecx",
+                                        "jle 2f", "1:", "movzx eax, byte ptr [esi]", "xor edx, eax",
+                                        "imul edx, edx, 0x1000193", "inc esi", "dec ecx", "jnz 1b", "2:",
+                                        f"mov dword ptr [{LOG_HASH:#x}], edx", "pop esi", "pop edx", "pop ecx", "pop eax",
+                                        "xor eax, eax", "ret 16"), this=True, returns=zero)
+    # A jgl font's width of text (its slot 0x10: text, count), as
+    # engine_fonts' font_measure.
+    out["drawing_font_measure"] = Guest(2, ("mov eax, dword ptr [esp+8]", "test eax, eax", "jg 1f", "xor eax, eax",
+                                            "jmp 2f", "1:", "shl eax, 3", "2:", "ret 8"), this=True,
+                                        returns=answers.span(-(1 << 31), (1 << 31) - 1,
+                                                             why="jgl returns the signed accumulated glyph advances"))
+    # jgl's IsRGB565 (its object's slot 0xb4): the screen format's flag.
+    out["drawing_rgb565"] = Guest(0, ("mov eax, dword ptr [ecx+12]", "mov eax, dword ptr [eax+4]", "ret"), this=True,
+                                  returns=answers.one_of(0, 1, why="jgl's screen is RGB565 (1) or RGB555 (0)"))
     return out
 
 
@@ -108,7 +126,8 @@ GUEST_NAMES = tuple([f"drawing_ok{n}" for n in range(10)] + ["drawing_width", "d
                       "drawing_ascent", "drawing_font_height", "drawing_descent", "drawing_new_palette",
                       "drawing_format", "drawing_clip", "drawing_pixels", "drawing_palette_make", "drawing_get_clip",
                       "drawing_lut555", "drawing_lut565", "drawing_pixel8", "drawing_pixel16", "drawing_new_sprite", "drawing_destroy_sprite", "drawing_sprite_create", "drawing_get_scale", "drawing_set_rgb",
-                      "drawing_clip_rect", "drawing_stretch_rects", "drawing_fill_rect", "drawing_tint_rect", "drawing_shade_rect", "drawing_free_palette_item"])
+                      "drawing_clip_rect", "drawing_stretch_rects", "drawing_fill_rect", "drawing_tint_rect", "drawing_shade_rect", "drawing_free_palette_item",
+                      "drawing_text_out", "drawing_rgb565", "drawing_font_measure"])
 GUESTS = {name: tuple((g, None) for g in GUEST_NAMES) for name in KINDS}
 
 
@@ -126,8 +145,9 @@ def table(lay, st, guests, slots: dict[int, str]):
 
 
 def font(rng, lay, st, guests):
+    # Its jgl font, whose slot 0x10 measures text (font_text_width_n).
     jgl = lay.place(0x24, 0)
-    st.write(jgl, bytes(0x24))
+    st.write(jgl, d(table(lay, st, guests, {0x10: "drawing_font_measure"})) + bytes(0x20))
     data = bytearray(0x20)
     live = rng.random() < .8
     struct.pack_into("<Iiiiiii", data, 4, jgl if live else 0, -1, 16 if live else 0,
@@ -166,7 +186,7 @@ def world(rng, lay, st, guests, places, ctx):
     jgl = lay.place(24, 0)
     st.write(jgl, d(table(lay, st, guests, {0x78: "drawing_new_palette", 0x80: "drawing_new_sprite",
                                           0x90: "drawing_ok1", 0x94: "drawing_destroy_sprite",
-                                          0x9c: "drawing_ok3", 0xa0: "drawing_get_scale", 0xb8: "drawing_ok0",
+                                          0x9c: "drawing_ok3", 0xa0: "drawing_get_scale", 0xb4: "drawing_rgb565", 0xb8: "drawing_ok0",
                                           0xbc: "drawing_ok0", 0xc0: "drawing_ok2", 0xc4: "drawing_ok0"})) + d(palette) + d(sprite) + d(fmt))
     for name in ("palette_list_vtable", "palette_list_base_vtable"):
         st.write(places[name]+4, d(guests["drawing_free_palette_item"]))
@@ -178,7 +198,7 @@ def world(rng, lay, st, guests, places, ctx):
                "palette_secondary_construct", "palette_secondary_register", "sprite_global_initialize",
                "sprite_global_construct", "sprite_global_register"}
     st.write(places["jgl"], d(0 if ctx.get("function") in startup else jgl))
-    result = {"jgl": jgl, "palette": palette, "new_sprite": sprite, "sprite_slots": sprite_slots}
+    result = {"jgl": jgl, "palette": palette, "new_sprite": sprite, "sprite_slots": sprite_slots, "format": fmt}
     ctx["drawing"] = result
     return result
 
@@ -382,6 +402,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
                  0xa0: "drawing_ok4", 0xa4: "drawing_ok4", 0xc8: "drawing_get_clip", 0xcc: "drawing_clip",
                  0xd4: "drawing_clip", 0xd8: "drawing_width", 0xdc: "drawing_height", 0xe0: "drawing_pitch",
                  0xe4: "drawing_format", 0xec: "drawing_ok1"}
+        # The text's: its font, the system font back, its colour by index
+        # and by RGB, and TextOutA.
+        slots |= {0xa8: "drawing_ok1", 0xac: "drawing_ok0", 0xb0: "drawing_ok1", 0xb4: "drawing_ok3", 0xb8: "drawing_text_out"}
         slots |= {0x10: "drawing_pixels", 0x14: "drawing_pixel8", 0x1c: "drawing_pixel16"}
         w["surface_slots"] = slots
         jgl = lay.place(0x24, 0)
@@ -449,7 +472,7 @@ def stubs():
 
 
 def imports():
-    from .gen_overrides import Guest
+    from .gen_overrides import Guest, LOG_HASH
     body = ["push esi", "push edi", "push ebx", "mov edi, dword ptr [esp+16]",
             "mov edx, dword ptr [esp+20]", "mov ebx, dword ptr [esp+24]"]
     for offset, condition in ((0, "l"), (4, "l"), (8, "g"), (12, "g")):

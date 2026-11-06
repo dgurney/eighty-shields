@@ -489,14 +489,19 @@ def vtable_of(lay, st, slots: dict[int, str], guests: dict[str, int]) -> int:
     return t
 
 
-def font(rng: random.Random, lay, st) -> int:
+def font(rng: random.Random, lay, st, guests: dict[str, int] | None = None) -> int:
     """A font of the font table (font_table_get), as far as the interface
     reads it: its jgl font at +4 (a font object of 0x24 bytes, docs/re/jgl.md,
     2.7, which jgl clears where it destroys one, so none now and then), and
     the metrics jgl writes into it, the ascent at +8, the height at +0xc and
     the descent at +0x10 (the line height the ascent and descent, or the
-    height where the ascent is negative)."""
+    height where the ascent is negative). With the drawing world's guests,
+    its jgl font has the vtable that measures text (slot 0x10), which the
+    text drawing reads (font_text_width_n)."""
     jgl_font = lay.place(0x24, 0)
+    if guests and "drawing_font_measure" in guests:
+        from . import drawing
+        st.write(jgl_font, d(drawing.table(lay, st, guests, {0x10: "drawing_font_measure"})))
     ascent = rng.choice((rng.randrange(6, 34), -1))
     a = lay.place(0x14, 0)
     st.write(a + 4, d(jgl_font if rng.random() < 0.9 else 0) + d(ascent) + d(rng.randrange(6, 43))
@@ -611,7 +616,7 @@ def show(rng: random.Random, lay, st, edge: int | None, places: dict[str, int], 
     # error), the others now and then none.
     for at in (0x1FE8, 0x1FEC, 0x1FF0, 0x1FF4, 0x2044, 0x2048, 0x204C):
         first = at in (0x1FE8, 0x2044)
-        obj[at:at + 4] = d(maybe(rng, 1.0 if first else 0.8, lambda: font(rng, lay, st)))
+        obj[at:at + 4] = d(maybe(rng, 1.0 if first else 0.8, lambda: font(rng, lay, st, guests)))
     for at in range(0x1F88, 0x1FD0, 4):
         obj[at:at + 4] = d(rng.choice((0, 1, 2, 30, -5)))
     # Its texts' shadows (popup.h, 0x2008): four colours and their offsets,
@@ -808,7 +813,16 @@ def list_box_bytes(rng: random.Random, lay, st, edge: int | None, places: dict[s
                   (0x60, rng.randrange(16, 400)), (0x64, rng.randrange(16, 400))):
         obj[p + at:p + at + 4] = d(v)
     for k in range(3):
-        obj[p + 0x74 + 4 * k:p + 0x78 + 4 * k] = d(font(rng, lay, st) if k == 0 else maybe(rng, 0.8, lambda: font(rng, lay, st)))
+        obj[p + 0x74 + 4 * k:p + 0x78 + 4 * k] = d(font(rng, lay, st, guests) if k == 0 else maybe(rng, 0.8, lambda: font(rng, lay, st, guests)))
+    # The text's styles, which its surface takes: the defaults'
+    # (list_color_defaults: colours 0 and -1, no shadows, offsets 1) or a
+    # screen's RGB colours (bit 31) and shadows.
+    for k in range(3):
+        rgb = lambda: 0x80000000 | rng.randrange(0x10000)
+        obj[p + 0x80 + 4 * k:p + 0x84 + 4 * k] = d((0 if k == 0 else -1) if rng.random() < 0.6 else rgb())
+        obj[p + 0x8C + 4 * k:p + 0x90 + 4 * k] = d(-1 if rng.random() < 0.7 else rgb())
+        obj[p + 0x98 + 4 * k:p + 0x9C + 4 * k] = d(1)
+        obj[p + 0xA4 + 4 * k:p + 0xA8 + 4 * k] = d(1)
     b = scenario_list.constructed(rng, places)
     if rows is None:
         rows = [(i, rng.choice(LIST_NAMES), rng.randrange(1, 3)) for i in ids]
@@ -1327,7 +1341,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "popup-show":
         return show(rng, lay, st, edge, places, guests)
     if base == "ui-font":
-        return font(rng, lay, st)
+        return font(rng, lay, st, guests)
     if base == "name-list":
         return name_list(rng, lay, st, edge, places)
     if base in ("list-box", "list-box-base"):

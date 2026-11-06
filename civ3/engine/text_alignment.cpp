@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstring>
 
-CIV3_RECOMPILED(surface_render_text_run);
+CIV3_HAND_WRITTEN(surface_render_text_run);
 CIV3_RECOMPILED(surface_text_width_n);
 CIV3_HAND_WRITTEN(surface_baseline_height);
 CIV3_HAND_WRITTEN(surface_draw_text);

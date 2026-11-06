@@ -35,6 +35,10 @@ order and register arguments as "<register>=<kind>":
   and bytes from 0x80 up, which the CRT compares as unsigned);
 - string-or-null: a string as above, or null in an edge state and an
   eighth of the others;
+- text-or-null: a string-or-null of at most 0x100 bytes, a text that the
+  engine's surfaces draw in one run: the plain run (0x005fdaa0) copies each
+  piece of it into a local of 0x104 bytes, past which it writes over its
+  own return address (docs/re/engine-text.md, "Drawing a run");
 - buffer: a destination of `count` bytes; buffer:<n> of n bytes;
 - count: a byte count around the first string's length (0, 1, the length
   and one less or more, up to 200 more); count:reads, of a function that
@@ -886,7 +890,7 @@ WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "flush-stream": 2, "write
                "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 2, "find-data": 1, "filetime": 4,
                "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6, "prefs-setup": 4}
 # Edge cases of the other kinds, gone through in turn.
-EDGES = {"string": 32, "string-or-null": 32, "count": 8,
+EDGES = {"string": 32, "string-or-null": 32, "text-or-null": 32, "count": 8,
          "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "zeros": 1, "callback": 1,
          "callback-or-null": 1, "object": 1, "id-slots": 1, "tile": 1,
          "io-buffer": 4,
@@ -971,7 +975,7 @@ ARENA_GROWTH = 0x400
 # The edge states of a test with a map go through every combination of its
 # edge maps and coordinates, up to this many.
 MAP_STATES_MAX = 2048
-STRINGS = ("string", "string-or-null")
+STRINGS = ("string", "string-or-null", "text-or-null")
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
 DWORD_KINDS = {"int32", "index", "enum", "records", "player-id", "span", "count-out", "char", "one-of", "pointer", "pointer-or-null", "zeros", "callback",
@@ -4744,6 +4748,7 @@ CALLBACKS |= ui.drawing.callbacks()
 CALLBACKS |= ui.engine_audio.callbacks()
 CALLBACKS |= ui.engine_audio_policy.callbacks()
 CALLBACKS |= ui.engine_fonts.callbacks()
+CALLBACKS |= ui.engine_surface_text.callbacks()
 CALLBACKS |= ui.engine_lines.callbacks()
 CALLBACKS |= ui.engine_control_parts.callbacks()
 # The window's draw (0x00602b30), which the popup's picture draw calls
@@ -6056,10 +6061,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base not in STRINGS:
                 continue
             e = index % EDGES[k.base]
-            if k.base == "string-or-null" and (e == 1 if edge else rng.random() < 0.125):
+            if k.base in ("string-or-null", "text-or-null") and (e == 1 if edge else rng.random() < 0.125):
                 vals[j] = 0
                 continue
-            s = text(rng, length(rng))
+            s = text(rng, length(rng) if k.base != "text-or-null" else min(length(rng), 0x100))
             at_end = e >= 16 if edge else rng.random() < 0.2
             start_al = e % 4 if edge else rng.randrange(4)
             if at_end:
@@ -6721,6 +6726,20 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 not st.contains_write(places["mp_join_address"]):
             address = (b"", b"192.168.1.20", b"civ3.example.net")[index % 3]
             st.write(places["mp_join_address"], address.ljust(0x104, b"\0"))
+        # The plain text run's palette (text_palette), which WinMain sets to
+        # the static palette once the screen's mode is set, before any text
+        # is drawn, and that palette's jgl palette, which nothing sets after
+        # its constructor's 0 (docs/re/engine-text.md, "Drawing a run"),
+        # in the states of jgl's world (drawing.world), which any drawing
+        # needs. No kind sets them (the copies' read of text_palette starts
+        # it at the image's 0).
+        if places and "drawing" in ctx:
+            st.write(places["text_palette"], places["static_palette"].to_bytes(4, "little"))
+            st.write(places["static_palette"] + 4, bytes(4))
+        # The text's drop-down lists (text_param_lists) where no kind set
+        # them: none, as a popup's text leaves them without a picker.
+        if places and "drawing" in ctx and not st.contains_write(places["text_param_lists"]):
+            st.write(places["text_param_lists"], bytes(0x50))
         if ctx.get("pcx-reads-hold"):
             st.write(PCX_HOLD, PCX_HOLD_MAGIC.to_bytes(4, "little"))
         # No text buffer's mark where no kind set one (ui.TEXT_BUFFER_MARK):

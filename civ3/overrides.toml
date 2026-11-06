@@ -2016,6 +2016,13 @@ str_pcf = { address = 0x0072fec8, size = 5 }
 str_pcg = { address = 0x0072fed0, size = 5 }
 str_dropdown_limit = { address = 0x0072fea4, size = 34 }
 str_warning = { address = 0x00728cbc, size = 9 }
+str_links_limit = { address = 0x00728c98, size = 34 }
+# The palette that the plain text run decides its colours with, which
+# WinMain sets to the static palette once the screen's mode is set, and that
+# palette, which nothing gives a jgl palette (docs/re/engine-text.md,
+# "Drawing a run"). The rewrite reads neither.
+text_palette = { address = 0x00caae74 }
+static_palette = { address = 0x00b42938, size = 0x58 }
 progress_window_vtable = { address = 0x006724f8, size = 0x13c }
 progress_window_surface_vtable = { address = 0x006724e0 }
 progress_default_label = { address = 0x0074a808, size = 0x80 }
@@ -4968,7 +4975,7 @@ globals = { jgl = "drawing-jgl" }
 
 [surface_draw_text]
 address = 0x005fef70
-args = ["ecx=drawing-text-surface", "string-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
@@ -16424,7 +16431,7 @@ recompiled = true
 
 [surface_draw_text_right]
 address = 0x005ff480
-args = ["ecx=drawing-text-surface", "string-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
@@ -16438,7 +16445,7 @@ recompiled = true
 
 [surface_draw_text_centered]
 address = 0x005ff0e0
-args = ["ecx=drawing-text-surface", "string-or-null", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32", "int32"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
@@ -16591,7 +16598,7 @@ recompiled = true
 
 [surface_draw_text_centered_in]
 address = 0x005fd750
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32", "int32"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
@@ -16623,13 +16630,13 @@ recompiled = true
 # Wrapped text and the paragraph cursor (civ3/engine/text_flow.cpp).
 [surface_draw_text_in]
 address = 0x005ff1a0
-args = ["ecx=drawing-text-surface", "string-or-null", "int32", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32", "int32", "int32"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 level = "readable"
 
 [surface_draw_text_in_rect]
 address = 0x005ff1f0
-args = ["ecx=drawing-text-surface", "string-or-null", "drawing-flow-rect", "int32"]
+args = ["ecx=drawing-text-surface", "text-or-null", "drawing-flow-rect", "int32"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 level = "readable"
 
@@ -17360,7 +17367,7 @@ returns = "none"
 
 [surface_draw_text_at]
 address = 0x005fd6b0
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
@@ -17368,7 +17375,7 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 # a text drawn wrapped [guess]; it returns the y past it.
 [surface_draw_text_lines]
 address = 0x005fda00
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
@@ -19891,94 +19898,102 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_centered_at]
 address = 0x005ff300
-args = ["ecx=drawing-text-surface", "string-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_in_width]
 address = 0x005ff3c0
-args = ["ecx=drawing-text-surface", "string-or-null", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32", "int32"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_left_in_rect]
 address = 0x005ff010
-args = ["ecx=drawing-text-surface", "string-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "text-or-null", "drawing-rect-or-null", "int32"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_in_rect]
 address = 0x005ff530
-args = ["ecx=drawing-text-surface", "string-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "text-or-null", "drawing-rect-or-null", "int32"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_left_rect_with_font]
 address = 0x005fd700
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null", "int32"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_rect_with_font]
 address = 0x005fd7b0
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null", "int32"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_area_with_font]
 address = 0x005fd800
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "int32", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32", "int32", "int32"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_centered_at_with_font]
 address = 0x005fd860
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_width_with_font]
 address = 0x005fd8b0
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32", "int32"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_with_font]
 address = 0x005fd910
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_rect_with_font]
 address = 0x005fd960
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null", "int32"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_wrapped_text_with_font]
 address = 0x005fd9b0
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "drawing-rect-or-null"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_fit_rect_with_font]
 address = 0x005fda50
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "drawing-rect-or-null"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_render_text_run]
 address = 0x005fe8d0
-recompiled = true
+args = ["ecx=drawing-run-surface", "drawing-run-text", "span:-256,1024", "span:-256,768", "drawing-markup-length"]
+level = "readable"
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_param_lists = "drawing-run-lists", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image", str_dropdown_limit = "image", str_warning = "image", str_links_limit = "image", text_wrap_state = "int32" }
+
+[surface_draw_plain_text]
+address = 0x005fdaa0
+args = ["ecx=drawing-run-surface", "drawing-markup-text", "span:-256,1024", "span:-256,768", "drawing-plain-length"]
+level = "readable"
+globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_text_width_n]
 address = 0x005fe590

@@ -178,6 +178,9 @@ and the measurement-call log. The fill check uses those same predicates and
 outputs; other outputs remain strict. A longer string with the same prefix
 keeps initialized text at byte 26and is compared exactly.
 
+Drawing the same text ends there too (`docs/re/engine-text.md`, "Drawing a
+run").
+
 A concrete owned-buffer path is the paragraph list: its filler
 `text_list_fill_item` (0x005f8c70) allocates exactly `strlen(text)+1` bytes
 (with `malloc`, or the list's arena), then copies exactly that length including
