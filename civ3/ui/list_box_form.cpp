@@ -227,3 +227,18 @@ CIV3_THISCALL(list_box_slot_f0, 1) {
 CIV3_THISCALL(list_box_part_attach, 4) {
 	return civ3::call_method(c, civ3_list_box_attach, form_thunk(c), {A(0), A(1), A(2), A(3)});
 }
+
+// The thunks of the box's paint (form slot 0x58, and the list part's slot
+// 8), its mouse's moves and presses (0x6c, 0x78) and its keys (0x90), whose
+// bodies are recompiled.
+CIV3_RECOMPILED(list_box_paint);
+CIV3_RECOMPILED(list_box_mouse_move);
+CIV3_RECOMPILED(list_box_mouse_down);
+CIV3_RECOMPILED(list_box_key_down);
+CIV3_THISCALL(list_box_slot_58, 0) { return civ3::call_method(c, civ3_list_box_paint, form_thunk(c)); }
+CIV3_THISCALL(list_box_part_paint, 0) {
+	return civ3::call_method(c, civ3_list_box_paint, form_thunk(c) - (civ3::ListBox::base_at - 0x64));
+}
+CIV3_THISCALL(list_box_slot_6c, 2) { return civ3::call_method(c, civ3_list_box_mouse_move, form_thunk(c), {A(0), A(1)}); }
+CIV3_THISCALL(list_box_slot_78, 2) { return civ3::call_method(c, civ3_list_box_mouse_down, form_thunk(c), {A(0), A(1)}); }
+CIV3_THISCALL(list_box_slot_90, 1) { return civ3::call_method(c, civ3_list_box_key_down, form_thunk(c), {A(0)}); }

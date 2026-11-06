@@ -169,6 +169,8 @@ EXCEPTIONS: dict[str, Unreachable] = {
         'the third text sprite has one CRT startup initializer and one atexit registration; its own bit2 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
     'text_sprite_second_destroy': Unreachable((0x0061c7d8,),
         'the second text sprite has one CRT startup initializer and one atexit registration; its own bit4 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
+    'name_list_add_first': Unreachable((0x0061b8b0, 0x0061b8bf, 0x0061b8c3, 0x0061b8cf, 0x0061b904, 0x0061b90f, 0x0061b913, 0x0061b91f),
+        'the inlined seeks by index take the loop index, 1 to count-1, and the counter modulo the count, from count down to 2: neither is negative, so the seek back from the end never runs (docs/re/engine-controls.md, The name list add at the front)'),
     'context_menu_measure': Unreachable((0x0061b1db, 0x0061b1e7, 0x0061b1f8),
         'its only caller, context_menu_add_item (0x0061a09e), passes the text it rejected at 0x00619e9e when null, and no data holds its address: the measure of every slot for no text is never asked for (docs/re/engine-controls.md, The context menu)'),
     'engine_check_box_sprite_first_destroy': Unreachable((0x0061dd68,),

@@ -3978,7 +3978,13 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x00614A10, "choice_grid_set_arena", 1, True),
             (0x0061F5B0, "text_field_reset", 0, True),
             (0x0060C660, "list_part_set_allocation", 1, True),
-            (0x0060C7A0, "list_part_set_arena", 1, True)]
+            (0x0060C7A0, "list_part_set_arena", 1, True),
+            # The list box's recompiled paint, mouse and key methods, which
+            # its vtables' thunks call (civ3/ui/list_box_form.cpp).
+            (0x006182B0, "list_box_paint", 0, True),
+            (0x00618CB0, "list_box_mouse_move", 2, True),
+            (0x00616B30, "list_box_mouse_down", 2, True),
+            (0x00616FC0, "list_box_key_down", 1, True)]
 for _addr, _name, _n, _this in UI_STUBS:
     STUBS[_addr] = _name
     _pops = 4 * _n if _this else 0

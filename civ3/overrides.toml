@@ -2393,6 +2393,7 @@ menu_keyboard = { address = 0xcadfd8 }
 check_box_vbtable = { address = 0x671de0, size = 0xc }
 list_box_scroll_selects = { address = 0xcad4e4 }
 radio_list_vbtable = { address = 0x671c3c, size = 0xc }
+str_jackal_pcx = { address = 0x730400, size = 11 }
 popup_choices_vbtable = { address = 0x671a9c, size = 0xc }
 popup_choices_radio_vbtable = { address = 0x671a90, size = 0xc }
 popup_choices_check_vbtable = { address = 0x671a84, size = 0xc }
@@ -14438,7 +14439,10 @@ level = "native"
 
 [name_list_add_first]
 address = 0x0061b850
-recompiled = true
+args = ["ecx=name-list", "string", "span:0,9", "only-of:0,1,2", "only-of:0"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
+heap = 0x3000
+level = "readable"
 
 [arena_construct]
 address = 0x005f7870
@@ -20918,3 +20922,58 @@ recompiled = true
 [list_part_set_arena]
 address = 0x0060c7a0
 recompiled = true
+
+[list_box_slot_58]
+address = 0x00619030
+args = ["ecx=list-box-form"]
+level = "readable"
+
+[list_box_part_paint]
+address = 0x00619140
+args = ["ecx=list-box-part"]
+level = "readable"
+
+[list_box_slot_6c]
+address = 0x00619050
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "readable"
+
+[list_box_slot_78]
+address = 0x00619080
+args = ["ecx=list-box-form", "int32", "int32"]
+level = "readable"
+
+[list_box_slot_90]
+address = 0x006190a0
+args = ["ecx=list-box-form", "int32"]
+level = "readable"
+
+[list_box_paint]
+address = 0x006182b0
+recompiled = true
+
+[list_box_mouse_move]
+address = 0x00618cb0
+recompiled = true
+
+[list_box_mouse_down]
+address = 0x00616b30
+recompiled = true
+
+[list_box_key_down]
+address = 0x00616fc0
+recompiled = true
+
+# The text sprites' load from jackal.pcx and release
+# (civ3/engine/text_sprites_load.cpp).
+[text_sprites_load]
+address = 0x0061dbf0
+args = []
+globals = { text_sprites = "image", str_jackal_pcx = "image" }
+level = "readable"
+
+[text_sprites_release]
+address = 0x0061dcf0
+args = []
+globals = { text_sprites = "image", jgl = "only-of:0" }
+level = "readable"

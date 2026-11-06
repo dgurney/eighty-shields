@@ -539,3 +539,22 @@ every member and give its rows the allocation or the arena, in turn, until
 a setter fails. The tests of the kind's setter leave kind 2 out: the list
 box's attach (`list_box_attach`) needs a list box of its own, which its own
 tests have.
+
+## The name list add at the front
+
+`name_list_add_first` (0x0061b850; the popup's texts' add of a line at the
+top) sets the list's staged name, word and tag, adds the node with the
+list's own add, then moves it to the front by swapping the ids and items of
+pairs of nodes, which it finds with the list's inlined seek by index: the
+node at index i, for i from count-1 down to 1, with the node at index
+(i + 1) mod count. The ids are swapped by xor, the items by a temporary.
+Both indices are never negative, so the seek's path back from the end
+(blocks 0x0061b8b0 and 0x0061b904 on) never runs. The cursor and its index
+are left on the last node sought.
+
+The engine's start-up (0x006203ec) loads the text sprites with
+0x0061dbf0, which reads jackal.pcx into a surface on its stack (0x2c4 bytes
+below the entry esp) and cuts the three 32 by 32 pictures from it; its
+shutdown releases them (0x0061dcf0). The list box's form's thunks of its
+paint (0x58, and the list part's slot 8), mouse (0x6c, 0x78) and keys (0x90)
+call bodies that stay recompiled.
