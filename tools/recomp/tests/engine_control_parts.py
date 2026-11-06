@@ -20,7 +20,8 @@ KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions
          "engine-control-ui-input": 3, "engine-control-state": 3, "engine-control-event": 3,
          "control-scroll-bar": 8, "control-scroll-parent": 2, "control-scroll-key": 6, "control-scroll-step": 3,
          "control-scroll-point": 6, "control-scroll-length": 4, "control-scroll-thickness": 2, "control-scroll-style": 4,
-         "control-scroll-id": 3, "control-scroll-rect": 1}
+         "control-scroll-id": 3, "control-scroll-rect": 1,
+         "control-popup": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4}
 ORDER = list(KINDS)
 _TIP_GUESTS = engine_windows.GUESTS["window-tree"] + engine_windows.GUESTS["engine-timer"]
 GUESTS = {"engine-regions-tip": _TIP_GUESTS, "engine-regions-tip-shown": _TIP_GUESTS, "engine-regions-hover": _TIP_GUESTS,
@@ -34,6 +35,7 @@ GUESTS["engine-control"] = GUESTS["engine-control-input"] = GUESTS["engine-contr
 GUESTS["engine-control-ui-hook"] = (("cdecl0", None),)
 GUESTS["control-scroll-bar"] = _CONTROL_GUESTS + (("thiscall4", None), ("control_surface_width", None),
                                                   ("control_surface_height", None), ("control_surface_area", None))
+GUESTS["control-popup"] = (("thiscall0", None), ("thiscall1", None))
 GUESTS["control-scroll-parent"] = engine_windows.GUESTS["window-tree"]
 
 # The startup's (0x0054cc30) colours of the defaults: of the two outcomes of
@@ -205,6 +207,32 @@ def _pointer_state(rng, st, edge, places, own: int):
         st.write(places["ui_defaults"] + at, struct.pack("<I", v))
 
 
+def _popup(rng, lay, st, edge, places, guests) -> int:
+    """A popup (0x2134 bytes) as its constructor and setters leave it: its
+    choices' vbtables (their list part at +0x1bec), the check box's form's
+    vtable, its owner or none, its flags, its texts or none, its empty list
+    of lines at +0x13e8."""
+    from .ui import vtable_of
+    obj = lay.place(0x2134, 0)
+    data = bytearray(0x2134)
+    struct.pack_into("<I", data, 0x590, rng.choice((0, 0, lay.place(4, 0))))
+    struct.pack_into("<I", data, 0x146c, places["popup_choices_vbtable"])
+    struct.pack_into("<I", data, 0x14ec, places["popup_check_vbtable"])
+    struct.pack_into("<I", data, 0x1674, vtable_of(lay, st, {0x124: "thiscall0"}, guests))
+    struct.pack_into("<I", data, 0x1f80, rng.choice((0, 0x400, 0x1, 0x401)))
+    struct.pack_into("<I", data, 0x1cdc, rng.choice((0, 1, 0xffffffff)))
+    struct.pack_into("<II", data, 0x13e8, vtable_of(lay, st, {0x0: "thiscall1", 0x4: "thiscall1"}, guests),
+                     places["name_list_vbtable"])
+    struct.pack_into("<i", data, 0x1384, rng.randrange(3))
+
+    def text(words):
+        return _place(lay, st, words + b"\0") if rng.random() < 0.6 else 0
+    struct.pack_into("<I", data, 0x5c8, text(b"Title"))
+    struct.pack_into("<4I", data, 0x2120, text(b"OK"), text(b"Cancel"), text(b"No"), text(b"Yes"))
+    st.write(obj, data)
+    return obj
+
+
 def _place(lay, st, data) -> int:
     at = lay.place(len(data), 0)
     st.write(at, data)
@@ -298,6 +326,32 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         if edge == 0 or edge is None and rng.random() < 0.1:
             return 0
         return engine_controls.value(rng, lay, st, "engine-rect", None, places, guests, ctx)
+    if base == "control-popup":
+        return _popup(rng, lay, st, edge, places, guests)
+    if base == "control-heap-text":
+        # A text its callers pass, which the setters test for none and copy
+        # to the heap, which may have no room.
+        if edge == 0 or edge is None and rng.random() < 0.1:
+            return 0
+        if edge == 1 or edge is None and rng.random() < 0.05:
+            ctx["allocation-limit"] = 0
+        text = (b"", b"", b"OK", b"A longer text of a popup")[edge] if edge is not None else \
+            rng.choice((b"Yes", b"No", b"Cancel", b""))
+        return _place(lay, st, text + b"\0")
+    if base == "control-script-path":
+        # Its callers' folders (0x0054d380, 0x0054d3e0): built from the
+        # install's paths, not bounded; none, and as long as it allows.
+        if edge == 0:
+            return 0
+        path = (b"", b"Text\\", b"x" * 0x4f, b"x" * 0x50)[edge] if edge is not None else \
+            rng.choice((b"Conquests\\Text\\", b"Text\\", b"C:\\Civ3\\Conquests\\Text\\"))
+        return _place(lay, st, path + b"\0")
+    if base == "control-popup-label":
+        # The default label, a copy of the heap (startup_init's), or none yet.
+        data = Sparse(4)
+        data[0:4] = struct.pack("<I", 0 if edge == 0 or edge is None and rng.random() < 0.3
+                                else _place(lay, st, b"OK\0"))
+        return data
     if base == "control-scroll-bar":
         return _scroll_bar(rng, lay, st, edge, places, guests, ctx)
     if base == "control-scroll-parent":

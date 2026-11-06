@@ -936,6 +936,8 @@ popup_choices_hook = { address = 0x00cadea4 }
 popup_text_margins = { address = 0x00cadf58, size = 0x10 }
 popup_fonts = { address = 0x00cadf68, size = 0x10 }
 popup_button_fonts = { address = 0x00cadf78, size = 0xc }
+popup_text_styles = { address = 0x00730164, size = 0x40 }
+popup_button_styles = { address = 0x007301a4, size = 0x30 }
 popup_button_settings = { address = 0x00cadf84, size = 8 }
 popup_button_colors = { address = 0x00cadebc, size = 0x78 }
 popup_13dc = { address = 0x00cadf8c, size = 0xc }
@@ -950,6 +952,8 @@ popup_line_x = { address = 0x00cade98 }
 popup_line_y = { address = 0x00cade9c }
 popup_ok_label = { address = 0x00cadf50 }
 popup_cancel_label = { address = 0x00cadf54 }
+popup_choices_vbtable = { address = 0x00671a9c, size = 0xc }
+popup_check_vbtable = { address = 0x00671a84, size = 0xc }
 str_ok = { address = 0x00730308, size = 3 }
 str_cancel = { address = 0x00730300, size = 7 }
 popup_running = { address = 0x00cadf4c }
@@ -13082,20 +13086,8 @@ level = "readable"
 address = 0x005506a0
 recompiled = true
 
-[popup_set_cancel_text]
-address = 0x00610aa0
-recompiled = true
-
-[popup_set_ok_text]
-address = 0x00610a10
-recompiled = true
-
 [explosion_palette_load]
 address = 0x0054b9a0
-recompiled = true
-
-[script_set_path]
-address = 0x00613760
 recompiled = true
 
 [control_set_default_fonts]
@@ -13103,14 +13095,6 @@ address = 0x60cb20
 args = ["drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null"]
 level = "readable"
 globals = { list_font_defaults = "control-list-font-defaults" }
-
-[popup_set_heading_fonts]
-address = 0x00613ae0
-recompiled = true
-
-[popup_set_default_fonts]
-address = 0x006139e0
-recompiled = true
 
 [font_table_create]
 address = 0x0062bbb0
@@ -14402,18 +14386,6 @@ level = "readable"
 address = 0x00619150
 recompiled = true
 
-[popup_set_choice_height]
-address = 0x00610d20
-recompiled = true
-
-[popup_set_choice_spacing]
-address = 0x00610cb0
-recompiled = true
-
-[popup_set_position]
-address = 0x00610d90
-recompiled = true
-
 # The context menu (civ3/ui/context_menu.cpp, docs/re/interface.md, "The
 # context menu"): its items, separators and opening. The compiler inlines
 # the getters of the form's and the
@@ -14488,6 +14460,156 @@ level = "readable"
 # window's making and title, the choices' kind and values, the buttons'
 # text styles, a busy cursor's check and the text parameters are the
 # stubs'.
+# The popup's setters (civ3/ui/popup_setters.cpp).
+[popup_set_ok_button_text]
+address = 0x006107b0
+args = ["ecx=control-popup", "control-heap-text"]
+level = "readable"
+
+[popup_set_cancel_button_text]
+address = 0x00610850
+args = ["ecx=control-popup", "control-heap-text"]
+level = "readable"
+
+[popup_set_ok_tooltip]
+address = 0x006108f0
+args = ["ecx=control-popup", "control-heap-text"]
+level = "readable"
+
+[popup_set_cancel_tooltip]
+address = 0x00610980
+args = ["ecx=control-popup", "control-heap-text"]
+level = "readable"
+
+[popup_set_ok_text]
+address = 0x00610a10
+args = ["control-heap-text"]
+globals = { popup_ok_label = "control-popup-label" }
+level = "readable"
+
+[popup_set_cancel_text]
+address = 0x00610aa0
+args = ["control-heap-text"]
+globals = { popup_cancel_label = "control-popup-label" }
+level = "readable"
+
+[popup_add_line]
+address = 0x00610bc0
+args = ["ecx=control-popup", "control-heap-text"]
+globals = { name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_node_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0" }
+level = "readable"
+
+[popup_set_title]
+address = 0x00610c10
+args = ["ecx=control-popup", "control-heap-text"]
+level = "readable"
+
+[popup_set_choice_spacing]
+address = 0x00610cb0
+args = ["ecx=control-popup", "span:0,768"]
+globals = { jgl = "object:jgl_width@0xa8" }
+returns = "none"
+level = "readable"
+
+[popup_set_choice_height]
+address = 0x00610d20
+args = ["ecx=control-popup", "span:0,1024"]
+globals = { jgl = "object:jgl_width@0xa8" }
+returns = "none"
+level = "readable"
+
+[popup_set_position]
+address = 0x00610d90
+args = ["ecx=control-popup", "one-of:0x2000,0,100,1000", "one-of:0x2000,0,100,700"]
+level = "readable"
+
+[popup_set_checked]
+address = 0x00610dc0
+args = ["ecx=control-popup", "only-of:0,1"]
+returns = "none"
+level = "readable"
+
+[popup_checked]
+address = 0x00610dd0
+args = ["ecx=control-popup"]
+level = "readable"
+
+[popup_set_default_fonts]
+address = 0x006139e0
+args = ["drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null"]
+level = "readable"
+
+[popup_set_heading_fonts]
+address = 0x00613ae0
+args = ["drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null"]
+level = "readable"
+
+[popup_set_text_style0]
+address = 0x00613a20
+args = ["only-of:0x80000000", "only-of:-1", "only-of:0", "only-of:1"]
+returns = "none"
+level = "readable"
+
+[popup_set_text_style1]
+address = 0x00613a50
+args = ["only-of:0x80000000", "only-of:-1", "only-of:0", "only-of:1"]
+returns = "none"
+level = "readable"
+
+[popup_set_text_style2]
+address = 0x00613a80
+args = ["only-of:0x80000000", "only-of:-1", "only-of:0", "only-of:1"]
+returns = "none"
+level = "readable"
+
+[popup_set_text_style3]
+address = 0x00613ab0
+args = ["only-of:0x8000001f", "only-of:-1", "only-of:1", "only-of:1"]
+returns = "none"
+level = "readable"
+
+[popup_set_button_style0]
+address = 0x00613b10
+args = ["only-of:0", "only-of:-1", "only-of:1", "only-of:1"]
+returns = "none"
+level = "readable"
+
+[popup_set_button_style1]
+address = 0x00613b40
+args = ["only-of:0", "only-of:-1", "only-of:1", "only-of:1"]
+returns = "none"
+level = "readable"
+
+[popup_set_button_style2]
+address = 0x00613b70
+args = ["only-of:0", "only-of:-1", "only-of:1", "only-of:1"]
+returns = "none"
+level = "readable"
+
+[popup_none_shown]
+address = 0x00613ba0
+args = []
+globals = { popup_depth_reset = "one-of:0,1,2" }
+level = "readable"
+
+[popup_defaults_init]
+address = 0x00613960
+args = []
+globals = { default_font = "pointer", popup_ok_label = "control-popup-label", popup_cancel_label = "control-popup-label" }
+level = "readable"
+
+[popup_defaults_release]
+address = 0x00613990
+args = []
+globals = { popup_ok_label = "control-popup-label", popup_cancel_label = "control-popup-label" }
+returns = "none"
+level = "readable"
+
+[script_set_path]
+address = 0x00613760
+args = ["control-script-path"]
+level = "readable"
+
 [popup_show]
 address = 0x00611530
 args = ["ecx=popup-show", "only-of:0", "only-of:0"]

@@ -1,0 +1,195 @@
+// The popup's setters (docs/re/engine-controls.md, "The popup's setters"):
+// its buttons' texts and tooltips, the default OK and Cancel labels, its
+// title, a line of its list, the choices' row size and selection, and its
+// place.
+#include "civ3/crt/runtime.h"
+#include "civ3/override.h"
+#include "civ3/ui/popup.h"
+
+#include <cstring>
+
+CIV3_RECOMPILED(name_list_add);
+CIV3_RECOMPILED(check_box_set_checked);
+CIV3_HAND_WRITTEN(popup_set_ok_text);
+CIV3_HAND_WRITTEN(popup_set_cancel_text);
+
+namespace {
+
+namespace crt = civ3::crt;
+using civ3::Popup;
+
+uint32_t length(const rc::Cpu& c, uint32_t s) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, s))) + 1; }
+
+// The string at `cell` replaced by a copy of `text` from malloc: 0, 3 for no
+// text, or `full` without room.
+uint32_t set_copy(rc::Cpu& c, uint32_t cell, uint32_t text, uint32_t full) {
+	if (!text) return 3;
+	if (const uint32_t old = rc::rd32(c.mem, cell)) {
+		civ3::direct<crt::free>(c, civ3::gaddr<void>(old));
+		rc::wr32(c.mem, cell, 0);
+	}
+	const uint32_t size = length(c, text);
+	const uint32_t copy = civ3::direct<crt::malloc>(c, size).addr;
+	rc::wr32(c.mem, cell, copy);
+	if (!copy) return full;
+	std::memmove(civ3::ptr(c, copy), civ3::ptr(c, text), size);
+	return 0;
+}
+
+// The same with operator new, where no text only frees the old: 0, or 4.
+uint32_t set_new_copy(rc::Cpu& c, uint32_t cell, uint32_t text) {
+	if (const uint32_t old = rc::rd32(c.mem, cell)) {
+		civ3::direct<crt::operator_delete>(c, civ3::gaddr<void>(old));
+		rc::wr32(c.mem, cell, 0);
+	}
+	if (!text) return 0;
+	const uint32_t size = length(c, text);
+	const uint32_t copy = civ3::direct<crt::operator_new>(c, size).addr;
+	rc::wr32(c.mem, cell, copy);
+	if (!copy) return 4;
+	std::memmove(civ3::ptr(c, copy), civ3::ptr(c, text), size);
+	return 0;
+}
+
+constexpr uint32_t at(uint32_t popup, uint32_t offset) { return popup + offset; }
+
+// The choices' list part, the virtual base of the choices (+0x1468) whose
+// vbtable is at +0x146c, or of their check box's (+0x14ec).
+uint32_t choices_part(const rc::Cpu& c, uint32_t popup, uint32_t vbptr) {
+	return popup + vbptr + rc::rd32(c.mem, rc::rd32(c.mem, popup + vbptr) + 8);
+}
+
+// A row size, half as much again on a screen 1024 or more wide for a popup
+// of its own (no owner) without flag 0x400.
+int32_t scaled(rc::Cpu& c, uint32_t popup, int32_t value) {
+	const Popup p(c, popup);
+	if (p.owner() || p.flags() & 0x400) return value;
+	const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl);
+	if (!jgl || static_cast<int32_t>(civ3::call_virtual(c, jgl, 0xa8)) < 0x400) return value;
+	return 3 * value / 2;
+}
+
+} // namespace
+
+CIV3_THISCALL(popup_set_ok_button_text, 1) { return set_copy(c, at(c.ecx, 0x2120), A(0), 5); }
+CIV3_THISCALL(popup_set_cancel_button_text, 1) { return set_copy(c, at(c.ecx, 0x2124), A(0), 5); }
+CIV3_THISCALL(popup_set_ok_tooltip, 1) { return set_new_copy(c, at(c.ecx, 0x212c), A(0)); }
+CIV3_THISCALL(popup_set_cancel_tooltip, 1) { return set_new_copy(c, at(c.ecx, 0x2128), A(0)); }
+CIV3_CDECL(popup_set_ok_text) { return set_copy(c, civ3::globals::popup_ok_label, A(0), 5); }
+CIV3_CDECL(popup_set_cancel_text) { return set_copy(c, civ3::globals::popup_cancel_label, A(0), 4); }
+CIV3_THISCALL(popup_set_title, 1) { return set_copy(c, at(c.ecx, 0x5c8), A(0), 4); }
+
+// A line of the list at +0x13e8, its id 0: 3 for no text, 1 if the list
+// cannot add it, else 0 with the count of rows before the choices one more.
+CIV3_THISCALL(popup_add_line, 1) {
+	const uint32_t text = A(0);
+	if (!text) return 3;
+	const uint32_t list = at(c.ecx, 0x13e8);
+	rc::wr32(c.mem, list + 0x1c, text);
+	rc::wr32(c.mem, list + 0x20, 0);
+	rc::wr32(c.mem, list + 0x24, 0);
+	const uint32_t self = c.ecx;
+	if (civ3::call_method(c, civ3_name_list_add, list, {0})) return 1;
+	const Popup p(c, self);
+	p.unknown_1384() = p.unknown_1384() + 1;
+	return 0;
+}
+
+// The choices' row spacing (their list part's height) and row height (its
+// width), scaled.
+CIV3_THISCALL(popup_set_choice_spacing, 1) {
+	const uint32_t self = c.ecx;
+	const int32_t v = scaled(c, self, static_cast<int32_t>(A(0)));
+	rc::wr32(c.mem, choices_part(c, self, 0x146c) + 0x34, static_cast<uint32_t>(v));
+	return static_cast<uint32_t>(v);
+}
+CIV3_THISCALL(popup_set_choice_height, 1) {
+	const uint32_t self = c.ecx;
+	const int32_t v = scaled(c, self, static_cast<int32_t>(A(0)));
+	rc::wr32(c.mem, choices_part(c, self, 0x146c) + 0x30, static_cast<uint32_t>(v));
+	return static_cast<uint32_t>(v);
+}
+
+// Where it wants to be shown; 0x2000 keeps a coordinate.
+CIV3_THISCALL(popup_set_position, 2) {
+	const Popup p(c, c.ecx);
+	if (A(0) != 0x2000) p.want_x() = static_cast<int32_t>(A(0));
+	if (A(1) != 0x2000) rc::wr32(c.mem, at(c.ecx, 0x1fd4), A(1));
+	return A(1);
+}
+
+// The check box choices' selection.
+CIV3_THISCALL(popup_set_checked, 1) {
+	return civ3::call_method(c, civ3_check_box_set_checked, at(c.ecx, 0x14ec), {A(0)});
+}
+CIV3_THISCALL(popup_checked, 0) { return rc::rd32(c.mem, choices_part(c, c.ecx, 0x14ec) + 0xf0); }
+
+// ------------------------------------------------------------ the popups' defaults
+
+// The popups' fonts: their text's four (the main one kept where its jgl
+// font is missing) and their buttons' three. 3 without a main font.
+CIV3_CDECL(popup_set_default_fonts) {
+	if (!A(0)) return 3;
+	if (rc::rd32(c.mem, A(0) + 4)) rc::wr32(c.mem, civ3::globals::popup_fonts, A(0));
+	for (uint32_t k = 1; k < 4; ++k) rc::wr32(c.mem, civ3::globals::popup_fonts + 4 * k, A(k));
+	return 0;
+}
+CIV3_CDECL(popup_set_heading_fonts) {
+	if (!A(0)) return 3;
+	if (rc::rd32(c.mem, A(0) + 4)) rc::wr32(c.mem, civ3::globals::popup_button_fonts, A(0));
+	for (uint32_t k = 1; k < 3; ++k) rc::wr32(c.mem, civ3::globals::popup_button_fonts + 4 * k, A(k));
+	return 0;
+}
+
+namespace {
+// Text style `k` of a table of colours, shadows' colours and shadows'
+// offsets of `n` styles each: (colour, shadow, dx, dy).
+uint32_t set_style(rc::Cpu& c, uint32_t table, uint32_t n, uint32_t k) {
+	for (uint32_t part = 0; part < 4; ++part) rc::wr32(c.mem, table + 4 * (n * part + k), A(part));
+	return A(3);
+}
+} // namespace
+
+CIV3_CDECL(popup_set_text_style0) { return set_style(c, civ3::globals::popup_text_styles, 4, 0); }
+CIV3_CDECL(popup_set_text_style1) { return set_style(c, civ3::globals::popup_text_styles, 4, 1); }
+CIV3_CDECL(popup_set_text_style2) { return set_style(c, civ3::globals::popup_text_styles, 4, 2); }
+CIV3_CDECL(popup_set_text_style3) { return set_style(c, civ3::globals::popup_text_styles, 4, 3); }
+CIV3_CDECL(popup_set_button_style0) { return set_style(c, civ3::globals::popup_button_styles, 3, 0); }
+CIV3_CDECL(popup_set_button_style1) { return set_style(c, civ3::globals::popup_button_styles, 3, 1); }
+CIV3_CDECL(popup_set_button_style2) { return set_style(c, civ3::globals::popup_button_styles, 3, 2); }
+
+// Whether no popup is being shown (the depth's reset word is 0).
+CIV3_CDECL(popup_none_shown) { return rc::rd32(c.mem, civ3::globals::popup_depth_reset) == 0; }
+
+// The popups' defaults as the startup gives them: the engine's font, then
+// "Cancel" and "OK"; and their release.
+CIV3_CDECL(popup_defaults_init) {
+	const uint32_t font = rc::rd32(c.mem, civ3::globals::default_font);
+	rc::wr32(c.mem, civ3::globals::popup_fonts, font);
+	rc::wr32(c.mem, civ3::globals::popup_button_fonts, font);
+	civ3::call(c, civ3_popup_set_cancel_text, {civ3::globals::str_cancel});
+	civ3::call(c, civ3_popup_set_ok_text, {civ3::globals::str_ok});
+	return 0;
+}
+CIV3_CDECL(popup_defaults_release) {
+	rc::wr32(c.mem, civ3::globals::popup_fonts, 0);
+	rc::wr32(c.mem, civ3::globals::popup_button_fonts, 0);
+	for (const uint32_t label : {civ3::globals::popup_ok_label, civ3::globals::popup_cancel_label}) {
+		if (const uint32_t old = rc::rd32(c.mem, label)) {
+			civ3::direct<crt::free>(c, civ3::gaddr<void>(old));
+			rc::wr32(c.mem, label, 0);
+		}
+	}
+	return c.eax;
+}
+
+// The popup scripts' folder, of up to 0x4f bytes: 0, or 3 for none or a
+// longer one.
+CIV3_CDECL(script_set_path) {
+	const uint32_t path = A(0);
+	if (!path) return 3;
+	const uint32_t size = length(c, path);
+	if (size - 1 > 0x4f) return 3;
+	std::memmove(civ3::ptr(c, civ3::globals::script_path), civ3::ptr(c, path), size);
+	return 0;
+}
