@@ -106,6 +106,16 @@ issue = 301
 code = [[0x006306a0, 0x00633700], [0x00642500, 0x00642710]]
 unreachable = [0x00630780, 0x006307d0, 0x00630820, 0x00632ed0]
 
+# The engine's start options that its only caller's constant flags 0x9a87
+# (0x0056c30b) leave out: the cursor's sprite (0x400) and the sine table
+# (0x4000), whose builders only the start calls, and the table's two
+# readers, which only the builder calls (docs/re/engine-legacy.md).
+[libraries.engine_start_options]
+title = "Unused engine start options"
+issue = 296
+code = [[0x006340f0, 0x00634260], [0x006342c0, 0x00634380]]
+unreachable = [0x006340f0, 0x006342c0]
+
 # The game's subsystems, which the report counts within the game's code
 # (#112): each is the code that its seeds dominate, every path to it from
 # the program's roots (its entry point, the functions whose addresses data

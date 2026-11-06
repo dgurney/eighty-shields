@@ -594,6 +594,34 @@ engine_dispatch_window = { address = 0x00cad39c, size = 4 }
 window_captured = { address = 0x00cad308 }
 window_capture_state = { address = 0x00cad2e8, size = 0x10 }
 tooltip_owner = { address = 0x00cad330 }
+window_debug_outline = { address = 0x00cac2ec }
+window_host = { address = 0x00cad30c }
+engine_cursor_sprite = { address = 0x00ccd5b4, size = 0x2c }
+engine_cursor_sprite_guard = { address = 0x00ccd5b0, size = 1 }
+engine_cursor_height = { address = 0x00ccd1a8 }
+engine_cursor_width = { address = 0x00ccd1a4 }
+engine_start_flags = { address = 0x00cc37c0 }
+legacy_network_manager = { address = 0x00cccbc8 }
+debug_window = { address = 0x00cccbd8, size = 0x274 }
+str_mdebug = { address = 0x0072ffc0, size = 7 }
+typed_keys_cursor = { address = 0x0072ff88 }
+typed_keys = { address = 0x00cad414, size = 10 }
+window_last_key = { address = 0x00cad3f8 }
+window_cursor_dirty = { address = 0x00cacd50, size = 0x10 }
+window_cursor_height = { address = 0x00cad328 }
+window_cursor_width = { address = 0x00cad324 }
+window_cursor_hotspot = { address = 0x00cad31c, size = 8 }
+window_cursor_y = { address = 0x00cad318 }
+window_cursor_x = { address = 0x00cad314 }
+window_cursor_sprite = { address = 0x00cad310 }
+window_tooltip_color = { address = 0x0072ff5c }
+window_present_hook = { address = 0x00cad32c }
+window_drawing_count = { address = 0x00cad400 }
+window_drawing_order = { address = 0x00cac338, size = 0x800 }
+window_root_count = { address = 0x00cad404 }
+window_roots = { address = 0x00cacb50, size = 0x200 }
+window_pending_rectangle = { address = 0x00cacb3c, size = 0x10 }
+window_tooltip_text = { address = 0x00cad334 }
 modal_windows = { address = 0x00cacd60, size = 0x20 }
 modal_others = { address = 0x00cad2f8, size = 0x10 }
 focus_lost = { address = 0x00cad408 }
@@ -4803,7 +4831,8 @@ recompiled = true
 
 [window_set_cursor_image]
 address = 0x00604460
-recompiled = true
+args = ["ecx=window-cursor-world", "window-cursor-image", "span:0,31", "span:0,31"]
+level = "readable"
 
 [main_screen_key_down]
 address = 0x004e05f0
@@ -5136,7 +5165,9 @@ recompiled = true
 
 [window_redraw_rect]
 address = 0x006025a0
-recompiled = true
+args = ["ecx=window-shown-form", "window-form-rect", "only-of:0"]
+globals = { scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
+level = "readable"
 
 [button_set_text]
 address = 0x0060b2e0
@@ -5170,7 +5201,9 @@ recompiled = true
 
 [window_set_cursor]
 address = 0x006044b0
-recompiled = true
+args = ["ecx=window-tree", "only-of:0x7f00,0x7f01,0x7f02,0x7f89"]
+globals = { scroll_bar_width = "window-scroll-width" }
+level = "readable"
 
 [cursor_update]
 address = 0x006268a0
@@ -9338,7 +9371,9 @@ level = "native"
 # the game's cleanup.
 [window_set_state]
 address = 0x00602230
-recompiled = true
+args = ["ecx=window-fill-target", "surface-color"]
+globals = { window_debug_outline = "only-of:0", jgl = "window-jgl" }
+level = "readable"
 
 # The main screen's timer's callback [guess: its idle tick], which the
 # game loop passes by its address (civ3::entries).
@@ -9452,7 +9487,10 @@ recompiled = true
 
 [button_destruct_members]
 address = 0x0060a030
-recompiled = true
+args = ["ecx=window-reset-button"]
+globals = { button_colors = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150" }
+returns = "none"
+level = "readable"
 
 [button_base_destruct]
 address = 0x0060aee0
@@ -12500,11 +12538,16 @@ globals = { jgl = "drawing-jgl" }
 
 [window_set_rect]
 address = 0x006021e0
-recompiled = true
+args = ["ecx=window-tree", "window-form-rect", "span:0,0xffff", "window-create-flags", "window-tree", "span:0,0xffff", "span:0,0xffff"]
+globals = { scroll_bar_width = "window-scroll-width" }
+level = "readable"
 
 [window_draw]
 address = 0x00609d90
-recompiled = true
+args = ["window-position"]
+globals = { window_host = "only-of:0", jgl = "object:thiscall4@0x28", "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
 
 [window_show]
 address = 0x00607260
@@ -13898,11 +13941,15 @@ recompiled = true
 
 [window_resize]
 address = 0x00602450
-recompiled = true
+args = ["ecx=window-resize-form", "span:0,2048", "span:0,2048", "only-of:0,1", "only-of:0"]
+globals = { surface_creating = "only-of:0", jgl = "window-jgl", scroll_bar_width = "window-scroll-width" }
+level = "readable"
 
 [window_move]
 address = 0x00604dc0
-recompiled = true
+args = ["ecx=window-position", "window-position-x", "window-position-y"]
+globals = { "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+level = "readable"
 
 [menu_bar_choose]
 address = 0x0062c7c0
@@ -14256,15 +14303,24 @@ level = "native"
 # window, and the tooltip's hide.
 [window_blit]
 address = 0x00602650
-recompiled = true
+args = ["ecx=window-shown-form"]
+globals = { scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
+returns = "none"
+level = "readable"
 
 [window_register]
 address = 0x00607b30
-recompiled = true
+args = ["ecx=window-manager-self"]
+globals = { window_roots = "window-manager-roots", window_root_count = "window-manager-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
 
 [windows_update]
 address = 0x00607ec0
-recompiled = true
+args = []
+globals = { window_roots = "window-manager-roots", window_root_count = "window-manager-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
 
 [window_fit]
 address = 0x006055c0
@@ -14304,7 +14360,10 @@ level = "readable"
 
 [tooltip_hide]
 address = 0x00609d60
-recompiled = true
+args = []
+globals = { window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", ui_defaults = "window-tooltip-defaults", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect", window_drawing_count = "only-of:0" }
+returns = "none"
+level = "readable"
 
 # The map's renderer (civ3/ui/map_renderer.cpp, docs/re/interface.md, "The
 # map's renderer"): its slots of a tile's layers and of the tiles, of its
@@ -14419,7 +14478,9 @@ recompiled = true
 
 [window_draw_cursor]
 address = 0x00602360
-recompiled = true
+args = ["ecx=window-fill-target", "window-fill-rect", "surface-color"]
+globals = { window_debug_outline = "only-of:0", jgl = "window-jgl" }
+level = "readable"
 
 [main_gui_animate]
 address = 0x00553b40
@@ -14483,7 +14544,10 @@ recompiled = true
 
 [window_present]
 address = 0x006025f0
-recompiled = true
+args = ["ecx=window-shown-form", "only-of:0"]
+globals = { scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
+returns = "none"
+level = "readable"
 
 [animator_update]
 address = 0x004eec40
@@ -14733,7 +14797,10 @@ recompiled = true
 
 [window_show_tip]
 address = 0x00609bf0
-recompiled = true
+args = ["ecx=window-tree", "window-tip-text", "window-tip-anchor"]
+globals = { scroll_bar_width = "window-scroll-width", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", ui_defaults = "window-tooltip-defaults", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect", jgl = "window-jgl" }
+returns = "none"
+level = "readable"
 
 [city_form_mouse_move]
 address = 0x0041e2c0
@@ -14757,7 +14824,9 @@ level = "native"
 
 [window_fill_rect]
 address = 0x00602440
-recompiled = true
+args = ["ecx=window-fill-form", "span:1,8", "span:1,8", "span:1,8", "span:1,8", "only-of:1,255,0x80000000"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
 
 [city_form_draw_header]
 address = 0x004191c0
@@ -16085,6 +16154,382 @@ level = "readable"
 [window_shrink_children]
 address = 0x00603510
 args = ["ecx=window-array-shrink"]
+returns = "none"
+level = "readable"
+
+# The window's methods that the small ones call (civ3/engine/window_helpers.cpp):
+# the cursor's refresh, the presentation of a rectangle of the screen and the
+# frame's drawing.
+[window_cursor_update]
+address = 0x00606b70
+recompiled = true
+
+[window_present_rectangle]
+address = 0x00606780
+args = ["window-tooltip-rect-or-null"]
+globals = { window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "window-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "window-cursor-width", window_cursor_height = "window-cursor-height", jgl = "window-jgl", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", ui_defaults = "window-tooltip-defaults", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect" }
+returns = "none"
+level = "readable"
+
+[window_draw_frame]
+address = 0x00607030
+recompiled = true
+
+# The caption buttons' release, the frame's surfaces, the tooltip's
+# presentation again and the form's slot 0x134 (civ3/engine/window_helpers.cpp).
+[window_clear_caption_buttons]
+address = 0x00606f30
+args = ["ecx=window-lifetime"]
+returns = "none"
+level = "readable"
+
+[window_frame_surface]
+address = 0x00607b50
+args = ["ecx=window-frame-reader", "only-of:-1"]
+globals = { scroll_bar_width = "window-scroll-width" }
+level = "readable"
+
+[window_present_pending]
+address = 0x00609bd0
+args = []
+globals = { window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect" }
+returns = "none"
+level = "readable"
+
+[form_draw_frame]
+address = 0x00602b20
+args = ["ecx=window-tree"]
+globals = { scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+# The window manager (civ3/engine/window_manager.cpp): the roots' insertion
+# and raise, the drawing order and the clips, and a window's centring.
+[window_register_root]
+address = 0x00607f30
+args = ["window-new-root"]
+globals = { window_roots = "window-manager-roots", window_root_count = "window-manager-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_raise_root]
+address = 0x00607fe0
+args = ["window-manager-target"]
+globals = { window_roots = "window-manager-roots", window_root_count = "window-manager-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[windows_append_drawing_order]
+address = 0x00607da0
+args = ["window-drawing-start"]
+globals = { window_roots = "window-manager-roots", window_root_count = "window-manager-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[windows_refresh_clips]
+address = 0x00607d40
+args = []
+globals = { window_roots = "window-manager-roots", window_root_count = "window-manager-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_update_clip]
+address = 0x00607bb0
+args = ["window-position", "window-parent-clip"]
+globals = { "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+[window_center]
+address = 0x00604cb0
+args = ["ecx=window-position"]
+globals = { "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width", jgl = "object:jgl_width@0xa8,jgl_height@0xac" }
+returns = "none"
+level = "readable"
+
+# A form's rectangle drawn again with the windows over it, and the screen's
+# (civ3/engine/window_redraw.cpp), and the software cursor's background
+# (civ3/engine/window_tooltip.cpp).
+[form_redraw]
+address = 0x00602540
+args = ["ecx=window-shown-form", "span:0,1023", "span:0,767", "span:0,640", "span:0,480", "only-of:0"]
+globals = { scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
+returns = "none"
+level = "readable"
+
+[window_redraw_area]
+address = 0x00609430
+args = ["ecx=window-tree", "window-form-rect"]
+globals = { scroll_bar_width = "window-scroll-width", window_drawing_count = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[windows_redraw]
+address = 0x006092f0
+args = ["window-tooltip-rect-or-null", "window-redraw-from"]
+globals = { window_drawing_order = "window-redraw-order", window_drawing_count = "window-redraw-count", "ui_defaults+0x18" = "only-of:0", window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "window-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "window-cursor-width", window_cursor_height = "window-cursor-height", jgl = "window-jgl" }
+returns = "none"
+level = "readable"
+
+[window_cursor_erase]
+address = 0x00606aa0
+args = ["only-of:0,1"]
+globals = { window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "window-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "window-cursor-width", window_cursor_height = "window-cursor-height", jgl = "window-jgl", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", ui_defaults = "window-tooltip-defaults", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect" }
+returns = "none"
+level = "readable"
+
+# The hit regions' hover and the tooltip's hide that the pointer's move
+# calls (civ3/engine/window_routing.cpp).
+[region_map_hover]
+address = 0x0060f4a0
+recompiled = true
+
+[region_map_hide_tip]
+address = 0x0060f520
+recompiled = true
+
+# The input's routing (civ3/engine/window_routing.cpp): the key and button
+# bridges, the typed characters' ring and the input's window.
+[window_route_key]
+address = 0x006088b0
+args = ["ecx=window-raw-key-input", "only-of:9,13,27,65,0x60,0x6c,0x6f,0x1000d,0x20025", "only-of:0,1"]
+globals = { engine_dispatch_window = "window-dispatch-initial", legacy_network_manager = "only-of:0" }
+level = "readable"
+
+[key_sequence_differs]
+address = 0x00608920
+args = ["window-typed-text", "only-of:6"]
+globals = { typed_keys = "window-typed-keys", typed_keys_cursor = "window-typed-cursor", str_mdebug = "image" }
+level = "readable"
+
+[window_character]
+address = 0x00608970
+args = ["ecx=window-raw-key-input", "window-typed-char"]
+globals = { engine_dispatch_window = "window-dispatch-initial", typed_keys = "window-typed-keys", typed_keys_cursor = "window-typed-cursor", window_last_key = "only-of:13,27,65", str_mdebug = "image" }
+returns = "none"
+level = "readable"
+
+[window_route_move]
+address = 0x00608a30
+args = ["ecx=window-route-target", "window-route-x", "window-route-y", "window-pointer-alternate"]
+globals = { engine_dispatch_window = "window-route-dispatch" }
+returns = "none"
+level = "readable"
+
+[window_route_left_down]
+address = 0x00608a40
+args = ["ecx=window-route-target", "only-of:0,1", "window-route-x", "window-route-y", "window-pointer-alternate"]
+globals = { engine_dispatch_window = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", "ui_defaults+0x18" = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[window_route_left_up]
+address = 0x00608b20
+args = ["ecx=window-route-target", "window-route-x", "window-route-y", "window-pointer-alternate"]
+globals = { engine_dispatch_window = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", engine_hovered_window = "window-route-held", engine_hovered_window2 = "window-route-held2" }
+returns = "none"
+level = "readable"
+
+[window_route_right_down]
+address = 0x00608bd0
+args = ["ecx=window-route-target", "only-of:0,1", "window-route-x", "window-route-y", "window-pointer-alternate"]
+globals = { engine_dispatch_window = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", "ui_defaults+0x18" = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[window_route_right_up]
+address = 0x00608c50
+args = ["ecx=window-route-target", "window-route-x", "window-route-y", "window-pointer-alternate"]
+globals = { engine_dispatch_window = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", engine_hovered_window = "window-route-held", engine_hovered_window2 = "window-route-held2" }
+returns = "none"
+level = "readable"
+
+[engine_input_target]
+address = 0x00608d00
+args = []
+globals = { ui_defaults = "window-input-defaults", popup_running = "window-input-popup" }
+level = "readable"
+
+# The subsystems that the engine's start and shutdown call
+# (civ3/engine/engine_start.cpp).
+[engine_file_labels_init]
+address = 0x0062adc0
+recompiled = true
+
+[engine_file_labels_shutdown]
+address = 0x0062ae70
+recompiled = true
+
+[engine_video_shutdown]
+address = 0x0062f2f0
+recompiled = true
+
+[engine_radio_sprites_shutdown]
+address = 0x0061f330
+recompiled = true
+
+[engine_check_sprites_shutdown]
+address = 0x0061dcf0
+recompiled = true
+
+[engine_dialog_defaults_shutdown]
+address = 0x00613990
+recompiled = true
+
+[engine_string_pool_shutdown]
+address = 0x0060f640
+recompiled = true
+
+# The engine's start and shutdown, the cursor's metrics and its static
+# sprite (civ3/engine/engine_start.cpp). The start's only caller passes
+# 0x9a87, and the module's path, its window's title and icon 0x8b.
+[engine_start]
+address = 0x00620310
+args = ["string", "string", "only-of:0x9a87", "only-of:0x8b"]
+globals = { jgl = "object:jgl_window_init@0x4", window_jgl_hook = "image", window_screen_surface = "image", default_palette = "image", palette_primary = "image", font_global = "image", default_font = "image", window_resource_defaults = "image", engine_cursor_width = "image", engine_cursor_height = "image", engine_cursor_sprite = "image", engine_cursor_sprite_guard = "image", text_buffer = "image" }
+level = "readable"
+
+[engine_shutdown]
+address = 0x006204b0
+args = []
+globals = { engine_cursor_sprite = "image", text_buffer = "image" }
+level = "readable"
+
+[engine_cursor_metrics]
+address = 0x006340d0
+args = []
+level = "readable"
+
+[engine_cursor_sprite_init]
+address = 0x00634260
+args = []
+globals = { engine_cursor_sprite = "image", engine_cursor_sprite_guard = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[engine_cursor_sprite_construct]
+address = 0x00634270
+args = []
+globals = { engine_cursor_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[engine_cursor_sprite_at_exit]
+address = 0x00634280
+args = []
+returns = "none"
+level = "readable"
+
+[engine_cursor_sprite_destroy]
+address = 0x00634290
+args = []
+globals = { engine_cursor_sprite = "image", engine_cursor_sprite_guard = "only-of:0,1", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[engine_cursor_sprite_release]
+address = 0x00634380
+args = []
+globals = { engine_cursor_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[control_reset]
+address = 0x0060af60
+recompiled = true
+
+# The pointer's point in a window's coordinates, less the host window's
+# corner for the host's window (civ3/engine/window_host.cpp).
+[window_from_pointer]
+address = 0x00604500
+args = ["ecx=window-tree", "window-pointer-coordinate", "window-pointer-coordinate"]
+globals = { window_host = "window-host", jgl = "object:thiscall2@0x2c,window_host_rect@0x38", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
+
+# The text field's methods its thunks reach (civ3/engine/text_field_thunks.cpp).
+[text_field_make]
+address = 0x0061f610
+recompiled = true
+
+[text_field_paint]
+address = 0x0061ff50
+recompiled = true
+
+# The text field's virtual-base thunks and its window part's focus methods
+# (civ3/engine/text_field_thunks.cpp).
+[text_field_set_focus]
+address = 0x006201a0
+args = ["ecx=text-field-form", "only-of:0,1"]
+returns = "none"
+level = "readable"
+
+[text_field_focus_next]
+address = 0x006201f0
+args = ["ecx=text-field-focus"]
+globals = { focus_lost = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[text_field_delete]
+address = 0x00620240
+args = ["ecx=text-field-form", "only-of:0,1"]
+level = "readable"
+
+[text_field_paint_thunk]
+address = 0x00620290
+args = ["ecx=text-field-form"]
+returns = "none"
+level = "readable"
+
+[text_field_set_focus_thunk]
+address = 0x006202a0
+args = ["ecx=text-field-form", "only-of:0,1"]
+returns = "none"
+level = "readable"
+
+[text_field_focus_next_thunk]
+address = 0x006202b0
+args = ["ecx=text-field-focus"]
+globals = { focus_lost = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[text_field_surface_delete]
+address = 0x006202c0
+args = ["ecx=text-field-surface", "only-of:0,1"]
+level = "readable"
+
+[text_field_button_delete]
+address = 0x006202e0
+args = ["ecx=text-field-button", "only-of:0,1"]
+level = "readable"
+
+[text_field_make_thunk]
+address = 0x006202f0
+args = ["ecx=text-field-form", "window-tree", "span:0,1023", "span:0,767", "span:0,0xffff"]
+level = "readable"
+
+[text_field_button_paint_thunk]
+address = 0x00620300
+args = ["ecx=text-field-button"]
+returns = "none"
+level = "readable"
+
+[window_resize_base]
+address = 0x00604e80
+recompiled = true
+
+[window_register_control]
+address = 0x00604590
+args = ["ecx=window-control-registration", "window-registration-parent"]
+returns = "none"
+level = "readable"
+
+[window_place_caption_buttons]
+address = 0x00606f90
+args = ["ecx=window-caption-owner"]
+globals = { "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
 returns = "none"
 level = "readable"
 
@@ -17633,7 +18078,10 @@ level = "readable"
 
 [window_unregister_root]
 address = 0x00607f80
-recompiled = true
+args = ["window-manager-target"]
+globals = { window_roots = "window-manager-roots", window_root_count = "window-manager-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
+returns = "none"
+level = "readable"
 
 [window_focus_next]
 address = 0x00604900

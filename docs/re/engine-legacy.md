@@ -75,3 +75,19 @@ areas.toml omits fourteen inner bodies and keeps traps at the four
 unreachable entries. The manager poll and the input bridge stay outside
 that interval. This is the older engine transport; the game's actual
 DirectPlay and DirectPlay Voice code at 0x0049xxxx remains in place.
+
+## Unused engine start options
+
+The engine's start (0x00620310) is called only at 0x0056c31a, with the
+constant flags 0x9a87; no instruction or data takes its address, in the
+executable or jgl.dll. Flags 0x400 and 0x4000 are clear, so its calls of
+0x006342c0 (the cursor sprite's load from its PCX, at 0x0062044e) and
+0x006340f0 (a 256-entry fixed-point sine table, at 0x0062045c) never run.
+Those calls are their only references. 0x006340f0 alone calls 0x00634150
+and 0x00634240 (its interpolating readers, also reached by each other's
+tail jump). None of the four has a data or code-pointer reference.
+`areas.toml`'s `libraries.engine_start_options` lists the two builders as
+unreachable and the two readers as its code. The static cursor sprite at
+0x00ccd5b4 is still constructed by the C runtime's initializer
+(0x00634260), destroyed at exit and released at shutdown, all of which
+the rewrite keeps.

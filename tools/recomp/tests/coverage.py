@@ -403,3 +403,7 @@ def share(reached: int, blocks: set[int], missed: set[int], entry: Unreachable) 
     excused = set(entry.blocks) & blocks
     rest = len(blocks) - len(excused)
     return (reached - len(excused - missed)) / rest if rest else 1.0
+
+
+from .coverage_windows import EXCEPTIONS as _WINDOW_EXCEPTIONS  # noqa: E402
+EXCEPTIONS |= _WINDOW_EXCEPTIONS

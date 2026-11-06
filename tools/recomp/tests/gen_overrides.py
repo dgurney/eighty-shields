@@ -4275,6 +4275,7 @@ GAME_STUBS["engine_poll_movies"] = Guest(0, ("xor eax, eax", "ret"), game=True,
 GAME_STUBS["avi_player_tick"] = Guest(0, ("ud2",), this=True, game=True)
 
 CALLBACKS |= ui.engine_windows.callbacks()
+CALLBACKS |= ui.engine_window_parts.callbacks()
 TEST_IMPORT_STUBS |= ui.engine_windows.loader_imports()
 CALLBACKS |= ui.drawing.callbacks()
 CALLBACKS |= ui.engine_audio.callbacks()
@@ -4284,6 +4285,8 @@ CALLBACKS |= ui.engine_lines.callbacks()
 IMPORT_STUBS |= ui.engine_lines.imports()
 IMPORT_STUBS |= ui.engine_movies.imports()
 GAME_STUBS.update(ui.engine_movies.stubs())
+GAME_STUBS.update(ui.engine_window_parts.stubs())
+STUBS.update(ui.engine_window_parts.STUB_ENTRIES)
 STUBS.update({0x626980: "pump_keyboard", 0x6269e0: "pump_mouse"})
 IMPORT_STUBS["?CreateDevice@CImmDevice@@SAPAV1@PAUHINSTANCE__@@PAUHWND__@@@Z"] = Guest(2, ("xor eax, eax", "ret"), recorded=False)
 IMPORT_STUBS["??0CImmProject@@QAE@XZ"] = Guest(0, ("mov eax, ecx", "ret"), this=True,

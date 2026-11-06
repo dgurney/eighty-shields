@@ -518,8 +518,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return obj
     if base.startswith("window-manager-") or base in ("window-new-root", "window-position", "window-screen-jgl"):
         from .state import Sparse
+        # A window of the manager's needs at least one root.
         _manager(rng, lay, st, guests, edge if base == "window-manager-roots" else
-                 (edge + 1 if edge is not None and base in ("window-manager-self", "window-position") else None), places, ctx)
+                 ((edge + 1 if edge is not None else rng.randrange(1, 5))
+                  if base in ("window-manager-self", "window-position") else None), places, ctx)
         roots = ctx["window-manager-roots"]
         if base == "window-manager-roots":
             result = Sparse(512)
@@ -649,7 +651,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return ctx["engine-jgl-module"]
     if base == "window-scroll-width":
         from . import ranges
-        value_width = ctx["window-scroll-width"]
+        # The width the worlds' windows share; one whose windows are made
+        # after the globals (engine_window_parts) takes it from here.
+        value_width = ctx.setdefault("window-scroll-width", rng.choice((10, 20)))
         if value_width == 10:
             ranges.reached(st, "g:scroll_bar_width", "ui_styles_init54d3e0 copies the loaded scrollbar Sprite's width fromb3ef20/b3eef4; PCX input dimensions are not bounded by the recorded20 pixels")
         return value_width

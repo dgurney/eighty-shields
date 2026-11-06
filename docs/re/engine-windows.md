@@ -195,3 +195,168 @@ therefore sees first==0. Only its eight blocks0x00603d67,0x00603d72,
 0x00603d7e,0x00603d94,0x00603d9d,0x00603db0,0x00603db9,0x00603dd0 are
 excluded from differential coverage. Native code retains the second clear;
 the exception does not remove any timer pumping or destructor work.
+
+## Small methods
+
+`window_set_cursor` (0x006044b0) accepts the system cursors 0x7f00..0x7f8a
+and refuses others with 3. All 46 direct callers push 0x7f00, 0x7f01,
+0x7f02 or 0x7f89, and no data or code pointer names the entry, so the
+refusal at 0x006044ea never runs. `window_set_cursor_image` (0x00604460)
+receives 0x00a52240 + 0x2c·k, an element of the cursor sprites' array,
+never null; hotspots are 0..31 (0x0054d3e0 scans 32 columns and rows).
+`window_frame_surface` (0x00607b50) has one caller, the progress dialog at
+0x0062cb8c, which passes -1: its switch over 0..3 never runs.
+
+## The window manager
+
+The roots are at 0x00cacb50 (count 0x00cad404), front first; a window of
+flag 0x2000000 is appended at the back and never raised. `windows_update`
+(0x00607ec0) rebuilds the drawing order at 0x00cac338 (count 0x00cad400),
+back to front: each open root's shown children, those of flag 0x20 after
+the others and only where the window owns its drawing (+0xb0 is itself),
+then the window. `windows_refresh_clips` (0x00607d40) passes the screen
+surface's clip (its jgl surface's slot 0xd0) to `window_update_clip`
+(0x00607bb0) for each open root.
+
+The update, the drawing order and `windows_redraw` (0x006092f0) also test
+ui_defaults+0x18 (0x00cad350): a window from which the order would start
+anew (clearing the order and ui_defaults+0x24) and at which the redraw
+would stop. Its only references are loads (0x00607da2, 0x00607e07,
+0x00607e83, 0x00607ed5, 0x00607f0a, 0x00609304); nothing stores to it,
+takes its address or the address of ui_defaults, and no non-code section
+holds a pointer to it, so it keeps the loader's zero. The rewrite omits
+those tests; the redraw's `from` argument is then unused, as it is in the
+original. The tests' worlds keep the cell zero, and the blocks behind it
+are coverage exceptions.
+
+With no screen jgl surface, the refresh passes a rectangle it never set
+to the clips. Only engine_shutdown's release of jgl (0x006204e7, through
+jgl's slot 8 and the screen surface's release) clears it, after which a
+destroyed open root's close can still reach the refresh. The values reach
+only the IntersectRect results, the children's clips and the `clip_area`
+of windows of flag 0x20 being destroyed, which nothing reads afterwards.
+The rewrite passes an empty rectangle there. The same holds for
+`window_blit` (0x00602650) of a form without a jgl surface, which a shown
+form never is (`window_create` fails without its surface).
+
+## Redrawing
+
+`form_redraw` (0x00602540) draws a shown form's rectangle again:
+`window_redraw_area` (0x00609430) moves it to the screen and asks every
+window of the drawing order, top first, to draw it (a framed window's
+slot 0x140, then its drawing owner's slot 0x13c), the software cursor's
+background is copied back where the rectangle covers it, then the
+rectangle is invalidated and presented. `window_redraw_area` keeps the
+offset in its argument's slot, which its one caller (0x0060257a) cannot
+read after the callee-popped return.
+
+## Tooltips and presentation
+
+`window_present_rectangle` (0x00606780) calls the hook at 0x00cad32c,
+draws the shown tooltip (0x00cad334, its rectangle at 0x00cacb3c) into the
+screen surface, then the software cursor (sprite 0x00cad310 at 0x00cad314,
+size 0x00cad324), then jgl's present (slot 0xa4). A tooltip's lines break
+at '^'; "^^" is a '^' of the text. `window_show_tip` (0x00609bf0) sizes it
+from its widest line plus a space at each side, above its anchor or below
+it where there is no room, centred and kept on the screen; it cuts the
+caller's text at each '^' while it measures and puts the '^' back.
+`window_cursor_erase` (0x00606aa0) copies the cursor's rectangle back
+into its background surface and joins it to the dirty rectangle at
+0x00cacd50, presenting it without the cursor when asked.
+
+## Input routing
+
+The key bridge (0x006088b0) first offers the key to the older network
+layer's manager at 0x00cccbc8, which is never made
+(`docs/re/engine-legacy.md`); its calls are excluded. A press is kept at
+0x00cad3f8 as the last key. Typed characters (slot 0x608970 of the window
+vtables) go into the ring of the last ten at 0x00cad414 (cursor
+0x0072ff88); "mdebug" toggles the debug window at 0x00cccbd8. They are
+then offered to the scroll bars' slot 0x8c and the window's key dispatch.
+
+Button presses (0x00608a40, 0x00608bd0) register the window, give it its
+parent's focus and keep it as the window that holds the pointer
+(0x00cad3b0, or 0x00cad3b4 for the alternate), with ui_defaults+0x80
+recording a left press. A form (slot 0x120, which is `this` for all 74
+form vtables and 0 for the plain window's) first gives a left press on a
+hypertext link of its surface (the link table at surface+0xb4, targets at
++0x114, names at +0x1b4) to slot 0x164 (a name) or 0x160 (a number). The
+releases (0x00608b20, 0x00608c50) forget the holder; the holder gets its
+release where the release is inside its client area.
+
+0x00608a30's body is the pointer move at 0x00605790, which the metadata
+counts in it (no other code reaches 0x00605790). It keeps the hit
+region's id and detail in the dead slots of x and y, as the original.
+
+## The host window
+
+0x00cad30c is the window the game's own window takes its frame from.
+0x00609d90 (named `window_draw`, a guess that predates this) sets it,
+moves the host window over its outer rectangle (jgl's SetWindowPos, slot
+0x28) and moves the window to (0, 0). `window_from_pointer` (0x00604500)
+converts a point of the host window's client area to a window's
+coordinates and, for the host's window, takes the host window's corner
+(jgl's GetWindowRect, slot 0x38) off. Without jgl the original subtracts
+a corner it never set; jgl is absent only before the start and after the
+shutdown, when no input is routed, and the rewrite subtracts none.
+
+## Start and shutdown
+
+`engine_start` (0x00620310) has one caller, 0x0056c31a, which pushes the
+constant flags 0x9a87 and icon 0x8b; nothing else takes its address. The
+flags select jgl's window (0x8000), the interface (1), the palettes (2),
+the engine's state (4), the fonts (0x80), the file dialog's labels
+(0x200), the cursor's metrics (0x800) and the timers (0x1000). The other
+options' steps never run; the rewrite omits them, and their two builders
+that nothing else calls are unreachable (`docs/re/engine-legacy.md`).
+`engine_shutdown` (0x006204b0) releases every subsystem whatever was
+started, jgl last.
+
+## Filling a form
+
+0x00602230 (named `window_set_state`) clears a form's surface to a colour,
+and 0x00602360 (named `window_draw_cursor`) fills a rectangle of it; both
+names are guesses that predate this. A form of flag 0x80000 whose parent is
+a form (its slot 0x120, `this` for every form vtable and 0 for the plain
+window's) instead has its surface copied into the parent's at its place,
+then outlined in the debug colour at 0x00cac2ec. That colour's only
+references are the loads at 0x006022f6, 0x00602329 and 0x006023ed: nothing
+stores to it, takes its address or holds a pointer to it, so the outline
+never runs. The rewrite keeps the branch; its blocks are coverage
+exceptions. `window_set_rect` (0x006021e0) makes the window at a
+rectangle's place and size, or answers 0x10 without one.
+
+## Resizing
+
+`window_resize` (0x00602450) lets slot 0x54 change the requested size, a
+client size, and the flag that says which. A client size is at least 1 by
+1; an outer one is at least the frame's outer size and is then made the
+client's. The surface is made anew at that size (bit 31 of the window's
+flags selects 16 bits) under `surface_creating`, then 0x00604e80 lays the
+window out. The original keeps the three values in their argument slots,
+where slot 0x54 changes them; its only direct caller (0x0061a53b) and its
+vtable callers cannot read them after the callee-popped return.
+`window_place_caption_buttons` (0x00606f90) puts the third caption button
+at the frame's top right and both others at the next place left of it,
+the same place, as the original does.
+
+## Controls
+
+`window_register_control` (0x00604590) appends a window to its parent's
+ring of controls: a 0x1c-byte node and a word, from the ring's arena or
+the heap. A failed node allocation still overwrites the tail's link,
+which the rewrite keeps. The ring's cursor then returns to its first node.
+
+## The text field's thunks
+
+The text field (constructor 0x0061f4a0) derives virtually from the form:
+its vtables at 0x00671df0 (its button at +0x578), 0x00671dfc (its surface
+at +0x274) and 0x00671e10 (its form at +0x8c) hold thunks that take the
+vtordisp before the vtable (`sub ecx, [ecx-4]`) off `this`. The thunks
+reach the field's scalar deleting destructor (its members at -0x8c and
++0x604, then the form's), its paint (0x0061ff50), its making (0x0061f610)
+and two methods of its form part: the focus given to the first of its ten
+parts or taken from each (0x006201a0), and the focus moved on, through
+the virtual base's selected control (slot 0x12c) or as a window's
+(0x006201f0). 0x006201a0 and 0x006201f0 are also reached by another
+class's thunks at 0x006198a7 and 0x00619910.
