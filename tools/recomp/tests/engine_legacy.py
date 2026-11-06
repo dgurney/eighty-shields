@@ -42,6 +42,10 @@ debug window (civ3/engine/debug_window.cpp, docs/re/engine-legacy.md).
   callbacks, a callback for its choices or none, a menu of its up to four
   open or none (-1), its flags, and its parent with a sound hook, without
   one, or none.
+- sink-screen, sink-window, sink-captured (globals): what the event sink's
+  globals point to: the screen object (its slot 0xc), the window that
+  takes input (its key and character slots), the window that holds the
+  mouse (window_capture is a stub); or none.
 - paragraph-surface: a text-flow surface (engine_surface_text.py's) whose
   paragraph hook is none or a callback of (id, kind).
 """
@@ -58,7 +62,7 @@ TITLES = [b"Select a File", b"", b"T" * 0x1FE]
 KINDS = {"debug-window": 4, "debug-window-surface": 4, "debug-window-in-place": 4, "file-window-title": 4,
          "paragraph-list": 6, "paragraph-surface": 4, "dropdown-surface": 6, "frame-parts": 6, "frame-rect": 4,
          "mapped-file-closed": 2, "progress-window": 6, "progress-window-surface": 2,
-         "capture-surface": 6, "menu-bar-window": 6}
+         "capture-surface": 6, "menu-bar-window": 6, "sink-screen": 2, "sink-window": 2, "sink-captured": 2}
 ORDER = list(KINDS)
 GUESTS = {k: (("thiscall0", None), ("thiscall1", None), ("window_detach_bar", None)) for k in KINDS if k.startswith("debug")}
 from . import engine_surface_text as _surface_text  # noqa: E402
@@ -66,6 +70,8 @@ GUESTS["paragraph-surface"] = _surface_text.GUESTS["drawing-flow-surface"] + (("
 GUESTS["frame-parts"] = _surface_text.GUESTS["drawing-flow-surface"]
 GUESTS["capture-surface"] = _surface_text.GUESTS["drawing-flow-surface"]
 GUESTS["menu-bar-window"] = (("thiscall0", None), ("cdecl1", None))
+GUESTS["sink-screen"] = (("thiscall4", None),)
+GUESTS["sink-window"] = (("thiscall1", None), ("thiscall2", None))
 GUESTS["progress-window"] = GUESTS["progress-window-surface"] = (_surface_text.GUESTS["drawing-flow-surface"]
                                                                    + (("thiscall0", None), ("thiscall1", None)))
 
@@ -125,6 +131,23 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         a = lay.place(0x628, 0)
         st.write(a, bytes(data))
         return a + (0x274 if base == "progress-window-surface" else 0)
+    if base in ("sink-screen", "sink-window", "sink-captured"):
+        if (edge if edge is not None else rng.randrange(4)) == 0:
+            return 0
+        slots = {"sink-screen": {0x0C: "thiscall4"}, "sink-window": {0x148: "thiscall2", 0x14C: "thiscall1"},
+                 "sink-captured": {}}[base]
+        a = lay.place(0x274, 0)
+        st.write(a, struct.pack("<I", vtable_of(lay, st, slots, guests) if slots else 0))
+        if base == "sink-window":
+            # The focused window's input target (+0xb0), which takes the
+            # input where it is shown (window_shown, a stub): itself, another
+            # window or none.
+            target = rng.choice((a, a, 0))
+            if target and rng.randrange(2):
+                target = lay.place(0x274, 0)
+                st.write(target, struct.pack("<I", vtable_of(lay, st, slots, guests)))
+            st.write(a + 0xB0, struct.pack("<I", target))
+        return a
     if base == "menu-bar-window":
         e = edge if edge is not None else rng.randrange(6)
         data = bytearray(0x650)

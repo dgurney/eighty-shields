@@ -388,3 +388,20 @@ form's; its slot 0x138 is the window's frame drawing. The hand-written
 ones are in `civ3/engine/progress_window.cpp`; the step and the paint stay
 recompiled, as their tests need the message pump's and the fonts' jgl
 together.
+
+## The event sink
+
+jgl's window procedure calls the exe's event sink (0x00cacd70, vtable
+0x0067138c, `docs/re/jgl.md` 2.3). `civ3/engine/event_sink.cpp` hand-writes
+its slots for the window's size (to the screen object at 0x00cad30c, its
+slot 0xc), keys (the modifiers from GetKeyState's high bits, as 0x10000,
+0x20000 and 0x40000, to the window that takes input, slot 0x148, then the
+key hook 0x00cad370 for a key pressed and the after-key hook 0x00cad36c),
+characters (slot 0x14c), activation (inactive: nothing hovered and the
+cursor's clip let go; active: the window that holds the mouse takes it again),
+timer messages (a one-shot timer stops at its second tick; while a timer is
+selected only it fires; nothing fires while the pump is masked) and message
+0x402, whose network poll has no manager to run. The window that takes
+input is `engine_input_target`'s (0x00608d00): an overriding window's
+target, else the focused window's input target where that is shown. The
+mouse slots stay the window manager's.

@@ -46,6 +46,10 @@ _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city
 
 
 EXCEPTIONS: dict[str, Unreachable] = {
+    "engine_sink_network": Unreachable(
+        (0x0063069A,),
+        ("its manager, 0x00cccbc8, has no store but the loader's zero and no escaped address: the poll it jumps "
+         "to never runs (docs/re/engine-legacy.md, Earlier network and voice managers)")),
     "progress_window_open": Unreachable(
         (0x0062CA9D,),
         ("window_set_rect, which it calls first, makes the window's surface with a jgl surface (window_create); "

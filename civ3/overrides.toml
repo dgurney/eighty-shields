@@ -634,6 +634,21 @@ file_browser_running = { address = 0x00cc3efc }
 file_browser_vtable = { address = 0x00668d78 }
 str_jackal_pcx = { address = 0x00730400, size = 11 }
 menu_bar_open = { address = 0x00730a48 }
+# The event sink's (civ3/engine/event_sink.cpp): the screen object its size
+# goes to, the key hook and the after-key hook, and the old network
+# manager, which nothing makes.
+engine_screen = { address = 0x00cad30c }
+engine_key_hook = { address = 0x00cad370 }
+engine_after_key_hook = { address = 0x00cad36c }
+legacy_network_manager = { address = 0x00cccbc8 }
+# What the window that takes input is chosen from (engine_input_target,
+# 0x00608d00): a window that overrides it and its target, the focused one,
+# the root's and the last chosen.
+engine_input_override = { address = 0x00cad3c4 }
+engine_input_override_target = { address = 0x00cadf4c }
+engine_input_focus = { address = 0x00cad3a8 }
+engine_input_root = { address = 0x00cad3d0 }
+engine_input_last = { address = 0x00cad3ac }
 file_browser_folder_icon = { address = 0x00cc3ea0, size = 0x2c }
 file_browser_file_icon = { address = 0x00cc3e74, size = 0x2c }
 file_browser_up_icon = { address = 0x00cc3ecc, size = 0x2c }
@@ -12585,6 +12600,10 @@ args = ["ecx=window-tree", "window-form-rect", "span:0,0xffff", "window-create-f
 globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
+[engine_input_target]
+address = 0x00608d00
+recompiled = true
+
 [text_field_construct]
 address = 0x00623700
 recompiled = true
@@ -18456,6 +18475,44 @@ level = "readable"
 address = 0x00604900
 args = ["ecx=window-focus-member"]
 globals = { focus_lost = "only-of:0" }
+returns = "none"
+level = "readable"
+
+# The event sink's slots (civ3/engine/event_sink.cpp).
+[engine_sink_size]
+address = 0x006300c0
+args = ["ecx=pointer:8", "span:0,4096", "span:0,4096"]
+globals = { engine_screen = "sink-screen" }
+level = "readable"
+
+[engine_sink_key]
+address = 0x00630280
+args = ["ecx=pointer:8", "span:1,254", "only-of:0,1"]
+globals = { engine_key_hook = "callback-or-null:cdecl1", engine_after_key_hook = "callback-or-null:cdecl0", engine_input_override = "only-of:0", engine_input_override_target = "only-of:0", engine_input_focus = "sink-window", engine_input_root = "only-of:0", engine_input_last = "int32" }
+level = "readable"
+
+[engine_sink_char]
+address = 0x00630300
+args = ["ecx=pointer:8", "span:1,255"]
+globals = { engine_input_override = "only-of:0", engine_input_override_target = "only-of:0", engine_input_focus = "sink-window", engine_input_root = "only-of:0", engine_input_last = "int32" }
+level = "readable"
+
+[engine_sink_activate]
+address = 0x006305e0
+args = ["ecx=pointer:8", "only-of:0,1,2", "only-of:0,1"]
+globals = { window_captured = "sink-captured", window_capture_state = "image", engine_hovered_window = "int32", engine_hovered_window2 = "int32", jgl = "object:jgl_hwnd@0x20" }
+level = "readable"
+
+[engine_sink_timer]
+address = 0x00630620
+args = ["ecx=pointer:8", "engine-timer"]
+globals = { engine_pump_mask = "only-of:0,1", timer_selected = "only-of:0", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+level = "readable"
+
+[engine_sink_network]
+address = 0x00630690
+args = ["ecx=pointer:8"]
+globals = { legacy_network_manager = "only-of:0" }
 returns = "none"
 level = "readable"
 

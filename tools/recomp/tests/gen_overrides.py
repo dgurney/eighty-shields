@@ -4062,6 +4062,11 @@ for _name, _n, _kind, _record in (("civilopedia_section_construct", 4, "dword pt
 # Whom the player meets: one of the first players, or none (-1).
 GAME_STUBS["diplomacy_form_choose_player"] = Guest(1, RESULT + ("and eax, 3", "dec eax", "ret 4"), this=True,
                                                    game=True)
+# The old network layer's poll (dropped, areas.toml legacy_network), which
+# the event sink's slot jumps to behind a manager that nothing makes: no
+# state reaches it, and its copy would need the layer's imports.
+STUBS[0x00632ED0] = "legacy_network_poll"
+GAME_STUBS["legacy_network_poll"] = Guest(0, ("ud2",), this=True, game=True)
 # The text's wrapping, whose callers loop while it gives the rest: where the
 # width left is under 64 pixels, the rest after the text's first space (none
 # where that is empty or there is no space), else none. The rest is always
