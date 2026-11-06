@@ -372,3 +372,19 @@ cursor (`platform::input::load_cursor` and `set_cursor`). With flag 2 it
 returns 0 at once. Otherwise it pumps frames while the window stays the
 top and its slot 0x118 says it runs; a poll callback that answers 0 ends
 the top window's loop (slot 0x114) and gives 1.
+
+## The progress window
+
+The map generation's progress dialog (constructor 0x0062c980, vtable
+0x006724f8, its surface's 0x006724e0, 0x628 bytes) is a form with a frame
+of sprites at +0x574 (or none, for a plain fill), a label at +0x578 (0x80
+bytes, empty from the reset 0x0062ca10, when the share done is drawn as
+"N%"), the pixels per step as a double at +0x5f8, the steps done at +0x600
+of +0x614, the bar's end at +0x608, the bar's and text's colours at +0x604
+and +0x60c, and the bar's area at +0x618. Opening it (0x0062ca60) makes its
+window, takes the jgl surface's rectangle shrunk by 2 pixels for the area,
+and divides the area's width by the steps on the x87. Its destructor is the
+form's; its slot 0x138 is the window's frame drawing. The hand-written
+ones are in `civ3/engine/progress_window.cpp`; the step and the paint stay
+recompiled, as their tests need the message pump's and the fonts' jgl
+together.

@@ -46,6 +46,11 @@ _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city
 
 
 EXCEPTIONS: dict[str, Unreachable] = {
+    "progress_window_open": Unreachable(
+        (0x0062CA9D,),
+        ("window_set_rect, which it calls first, makes the window's surface with a jgl surface (window_create); "
+         "without one the original reads the rectangle through null: no state the game makes "
+         "(docs/re/engine-windows.md, The progress window)")),
     "file_window_title_load": Unreachable(
         (0x0062AE01,),
         ("its first call frees the title and clears 0x00cc3ef8, and nothing between that call and its inlined "

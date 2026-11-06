@@ -24,6 +24,15 @@ debug window (civ3/engine/debug_window.cpp, docs/re/engine-legacy.md).
   or none, and its mask argument.
 - frame-rect: the rectangle a frame is drawn around, of 0 to 64 pixels
   each way (a frame's own parts are 8 by 8).
+- mapped-file-closed: a heap mapped file as it is deleted: closed, its view
+  and mapping none and its handle INVALID_HANDLE_VALUE, its size the last
+  file's or 0.
+- progress-window: the map generation's progress window as it is opened
+  and stepped (civ3/engine/progress_window.cpp): its form's window bytes
+  (none of its flags), a text surface's in place of its own, a frame of
+  sprites or none, a label or none, 1 to 8 steps of up to that many done,
+  the scale of its bar's area over them, and colours.
+- progress-window-surface: the same, by its surface's place (+0x274).
 - paragraph-surface: a text-flow surface (engine_surface_text.py's) whose
   paragraph hook is none or a callback of (id, kind).
 """
@@ -38,12 +47,15 @@ PARAGRAPHS = (b"", b"ordinary words and spaces", b"{bold} [italic]", b"$LINK<lab
               b"a longer paragraph of several words that wraps across more than one line", b"x")
 TITLES = [b"Select a File", b"", b"T" * 0x1FE]
 KINDS = {"debug-window": 4, "debug-window-surface": 4, "debug-window-in-place": 4, "file-window-title": 4,
-         "paragraph-list": 6, "paragraph-surface": 4, "dropdown-surface": 6, "frame-parts": 6, "frame-rect": 4}
+         "paragraph-list": 6, "paragraph-surface": 4, "dropdown-surface": 6, "frame-parts": 6, "frame-rect": 4,
+         "mapped-file-closed": 2, "progress-window": 6, "progress-window-surface": 2}
 ORDER = list(KINDS)
 GUESTS = {k: (("thiscall0", None), ("thiscall1", None), ("window_detach_bar", None)) for k in KINDS if k.startswith("debug")}
 from . import engine_surface_text as _surface_text  # noqa: E402
 GUESTS["paragraph-surface"] = _surface_text.GUESTS["drawing-flow-surface"] + (("cdecl2", None),)
 GUESTS["frame-parts"] = _surface_text.GUESTS["drawing-flow-surface"]
+GUESTS["progress-window"] = GUESTS["progress-window-surface"] = (_surface_text.GUESTS["drawing-flow-surface"]
+                                                                   + (("thiscall0", None), ("thiscall1", None)))
 
 SIZE, FONT, PENDING, TIMER = 0x5C8, 0x574, 0x594, 0x598
 
@@ -70,6 +82,41 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             struct.pack_into("<I", b, scenario_list.L_CURSOR, 0)
         a = lay.place(len(b), 0)
         st.write(a, bytes(b))
+        return a
+    if base in ("progress-window", "progress-window-surface"):
+        from . import engine_surface_text
+        e = edge if edge is not None else rng.randrange(6)
+        surface = engine_surface_text.value(rng, lay, st, "drawing-text-surface", None, places, guests, ctx)
+        data = bytearray(0x628)
+        struct.pack_into("<I", data, 0, places["progress_window_vtable"])
+        data[0x274:0x274 + 0x2B8] = st.read_written(surface, 0x2B8)
+        # Its hooks none, as the surface's own code leaves them, and its
+        # fonts, which the text surface's writes after the surface's own.
+        data[0x274 + 0x0C:0x274 + 0x14] = bytes(8)
+        from . import engine_fonts
+        for i in range(4):
+            struct.pack_into("<I", data, 0x274 + 0x5C + 4 * i,
+                             engine_fonts.font(rng, lay, st, guests, force_live=True))
+        if e in (1, 3):
+            data[0x574:0x578] = struct.pack("<I", value(rng, lay, st, "frame-parts", None, places, guests, ctx))
+        label = b"" if e in (0, 1, 4) else rng.choice((b"Generating map", b"Placing civilizations"))
+        data[0x578:0x578 + len(label)] = label
+        steps = rng.randrange(1, 9)
+        done = rng.randrange(steps + 1)
+        left, top = rng.randrange(0, 8), rng.randrange(0, 8)
+        width = rng.randrange(8, 300)
+        scale = width / steps
+        struct.pack_into("<d", data, 0x5F8, scale)
+        struct.pack_into("<iIiIIi", data, 0x600, done, rng.getrandbits(32), int(done * scale), rng.getrandbits(32),
+                         rng.getrandbits(32), steps)
+        struct.pack_into("<4i", data, 0x618, left, top, left + width, top + rng.randrange(8, 30))
+        a = lay.place(0x628, 0)
+        st.write(a, bytes(data))
+        return a + (0x274 if base == "progress-window-surface" else 0)
+    if base == "mapped-file-closed":
+        a = lay.place(0x14, 0)
+        st.write(a, struct.pack("<5I", places["mapped_file_vtable"], 0, 0xFFFFFFFF, 0,
+                                rng.choice((0, 0x80, 0x12345)) if edge != 0 else 0))
         return a
     if base == "frame-parts":
         from . import drawing

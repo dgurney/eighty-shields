@@ -98,6 +98,15 @@ void civ3::engine::mapped_file_destruct(rc::Cpu& c, MappedFile file) {
 	civ3::direct<mapped_file_close>(c, file);
 }
 
+// The deleting destructor (its vtable's slot 0): destroyed, and freed for
+// flag 1.
+CIV3_THISCALL(mapped_file_delete, 1) {
+	const civ3::MappedFile file(c, c.ecx);
+	civ3::direct<civ3::engine::mapped_file_destruct>(c, file);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(file.addr));
+	return file.addr;
+}
+
 // open(path, sequential): what it had closed, the file found along the
 // search path (or `path` itself) opened and mapped.
 civ3::gaddr<uint8_t> civ3::engine::mapped_file_open(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t) {
