@@ -27,7 +27,7 @@ CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(form_fill_area);
 CIV3_RECOMPILED(form_blit_rect);
 CIV3_RECOMPILED(menu_bar_hover);
-CIV3_HAND_WRITTEN(menu_bar_highlight);
+CIV3_HAND_WRITTEN(context_menu_draw_item);
 
 namespace {
 
@@ -90,11 +90,11 @@ int32_t item_at_row(ContextMenu self, int32_t row) {
 // The menu's chosen item moved from `old` to `chosen`: both drawn anew,
 // with the mouse-over sound for a new one.
 void change_chosen(rc::Cpu& c, ContextMenu self, int32_t old, int32_t chosen) {
-	civ3::call_method(c, civ3_menu_bar_highlight, self.addr, {u32(old), 1});
+	civ3::call_method(c, civ3_context_menu_draw_item, self.addr, {u32(old), 1});
 	if (old == chosen) return;
 	if (chosen != -1 && civ3::call(c, civ3_sounds_on))
 		civ3::call(c, civ3_play_named_sound, {civ3::globals::str_mouseoverleft});
-	civ3::call_method(c, civ3_menu_bar_highlight, self.addr, {u32(chosen), 1});
+	civ3::call_method(c, civ3_context_menu_draw_item, self.addr, {u32(chosen), 1});
 }
 
 // The item under the mouse at `y` chosen and drawn.
@@ -140,7 +140,7 @@ int32_t scale(int32_t size, int32_t by, int32_t over) { return s32(u32(size) * u
 // An item drawn (0x0061b320, `blit` to the screen too): its row's
 // background, its check mark and icon, then a separator's line, or its
 // text with its key underlined and what follows its '|' at the right.
-CIV3_THISCALL(menu_bar_highlight, 2) {
+CIV3_THISCALL(context_menu_draw_item, 2) {
 	const ContextMenu self(c, c.ecx);
 	const int32_t index = s32(A(0));
 	const uint32_t blit = A(1);
@@ -257,7 +257,7 @@ CIV3_THISCALL(context_menu_draw, 0) {
 			rect.bottom() = rect.bottom() - 1;
 		}
 	}
-	for (int32_t k = 0; k < self.count(); ++k) civ3::method_at(c, rect_depth, civ3_menu_bar_highlight, self.addr, {u32(k), 0});
+	for (int32_t k = 0; k < self.count(); ++k) civ3::method_at(c, rect_depth, civ3_context_menu_draw_item, self.addr, {u32(k), 0});
 	return c.eax;
 }
 

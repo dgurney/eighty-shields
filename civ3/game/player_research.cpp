@@ -38,9 +38,9 @@ CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_tech_of_link);
 CIV3_RECOMPILED(scenario_era_name);
 CIV3_RECOMPILED(player_suggest_research);
-CIV3_RECOMPILED(research_popup_construct);
-CIV3_RECOMPILED(research_popup_clear);
-CIV3_RECOMPILED(research_popup_destruct);
+CIV3_RECOMPILED(context_menu_construct);
+CIV3_RECOMPILED(context_menu_make_window);
+CIV3_RECOMPILED(context_menu_destruct);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(sprite_release);
 CIV3_HAND_WRITTEN(picker_construct);
@@ -386,7 +386,7 @@ void update_great_library(rc::Cpu& c, Player p) {
 }
 
 // The objects of its frame whose addresses it passes, below the entry esp:
-// a popup's (constructed by research_popup_construct), a picture popup's
+// a popup's (constructed by context_menu_construct), a picture popup's
 // (popup_13a8's) and the list of techs, at the original's places. The calls
 // are below them, below a frame 4 bytes smaller than the original's, and a
 // person's popup is built with a register saved 4 bytes further down.
@@ -410,7 +410,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	const bool goal_reached = static_cast<uint8_t>(goal_reached_arg) != 0;
 	const uint32_t frame = c.esp, depth = frame_depth;
 	const uint32_t research_popup = frame - research_popup_at, picture = frame - picture_at, list = frame - list_at;
-	method_at(c, depth, civ3_research_popup_construct, research_popup);
+	method_at(c, depth, civ3_context_menu_construct, research_popup);
 	method_at(c, depth, civ3_sprite_construct, picture);
 	method_at(c, depth, civ3_picker_construct, list);
 	Field<uint32_t>(c.mem, list) = globals::picker_vtable;
@@ -431,7 +431,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 		                           : int32_t{Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(p.race())].leader_gender()};
 		text_param(0, method_at(c, depth, civ3_government_leader_title, globals::leader_titles, {u32(p.government()), u32(gender)}));
 		text_param(1, method_at(c, depth, civ3_scenario_era_name, globals::scenario, {u32(p.era())}));
-		method_at(c, depth, civ3_research_popup_clear, research_popup, {0});
+		method_at(c, depth, civ3_context_menu_make_window, research_popup, {0});
 		drop_spent_goals(c, p);
 		const uint32_t depth = popup_depth;
 		const auto link = [&](int32_t t) { return method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {u32(t), link_tech}); };
@@ -542,7 +542,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	method_at(c, depth, civ3_picker_destruct, list);
 	Field<uint32_t>(c.mem, picture) = globals::sprite_vtable;
 	method_at(c, depth, civ3_sprite_release, picture);
-	method_at(c, depth, civ3_research_popup_destruct, research_popup);
+	method_at(c, depth, civ3_context_menu_destruct, research_popup);
 	return next;
 }
 

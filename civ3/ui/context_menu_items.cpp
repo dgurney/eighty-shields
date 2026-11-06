@@ -290,11 +290,11 @@ void window_dismiss(rc::Cpu& c, Window self) {
 
 CIV3_ADAPTER(context_menu_item_construct, civ3::ui::context_menu_item_construct);
 CIV3_ADAPTER(context_menu_item_clear, civ3::ui::context_menu_item_clear);
-CIV3_ADAPTER(research_popup_construct, civ3::ui::context_menu_construct);
-CIV3_ADAPTER(research_popup_destruct, civ3::ui::context_menu_destruct);
+CIV3_ADAPTER(context_menu_construct, civ3::ui::context_menu_construct);
+CIV3_ADAPTER(context_menu_destruct, civ3::ui::context_menu_destruct);
 CIV3_ADAPTER(context_menu_delete, civ3::ui::context_menu_delete);
-CIV3_ADAPTER(research_popup_clear, civ3::ui::context_menu_create);
-CIV3_ADAPTER(menu_bar_key_reset, civ3::ui::context_menu_reset);
+CIV3_ADAPTER(context_menu_make_window, civ3::ui::context_menu_create);
+CIV3_ADAPTER(context_menu_reset, civ3::ui::context_menu_reset);
 CIV3_ADAPTER(context_menu_clear_items, civ3::ui::context_menu_clear_items);
 CIV3_ADAPTER(context_menu_add_item_and_set_color, civ3::ui::context_menu_add_item_and_set_color);
 CIV3_ADAPTER(context_menu_hide, civ3::ui::context_menu_hide);

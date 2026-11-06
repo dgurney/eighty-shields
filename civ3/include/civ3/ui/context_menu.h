@@ -191,11 +191,11 @@ CIV3_NATIVE(thiscall, civ3::ui::context_menu_add_separator, context_menu_add_sep
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_open, context_menu_open);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_item_construct, context_menu_item_construct);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_item_clear, context_menu_item_clear);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_construct, research_popup_construct);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_destruct, research_popup_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_construct, context_menu_construct);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_destruct, context_menu_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_delete, context_menu_delete);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_create, research_popup_clear);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_reset, menu_bar_key_reset);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_create, context_menu_make_window);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_reset, context_menu_reset);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_clear_items, context_menu_clear_items);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_add_item_and_set_color, context_menu_add_item_and_set_color);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_hide, context_menu_hide);

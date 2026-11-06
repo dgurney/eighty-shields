@@ -74,7 +74,7 @@ void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::check_box_construct, check_box_construct);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_destruct, popup_150c_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::check_box_destruct, check_box_form_part_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_reset, check_box_reset);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_set_text, check_box_set_text);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_toggle_id, check_box_toggle_id);

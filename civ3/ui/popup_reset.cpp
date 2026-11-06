@@ -13,7 +13,7 @@
 
 CIV3_HAND_WRITTEN(list_box_clear);
 CIV3_RECOMPILED(check_box_reset);
-CIV3_RECOMPILED(popup_14c8_destruct);
+CIV3_RECOMPILED(radio_list_reset);
 CIV3_HAND_WRITTEN(choice_grid_reset);
 CIV3_HAND_WRITTEN(text_field_reset);
 CIV3_HAND_WRITTEN(cursor_refresh);
@@ -153,7 +153,7 @@ void popup_base_destruct(rc::Cpu& c, Popup self) {
 	}
 	direct<list_box_clear>(c, ListBox(c, self.addr + Popup::choices_at));
 	call_method(c, civ3_check_box_reset, self.addr + check_box_at);
-	call_method(c, civ3_popup_14c8_destruct, self.addr + choices_list_at);
+	call_method(c, civ3_radio_list_reset, self.addr + choices_list_at);
 	call_method(c, civ3_choice_grid_reset, self.addr + Popup::image_at);
 	call_method(c, civ3_text_field_reset, self.addr + text_field_at);
 	call_method(c, civ3_cursor_refresh, self.addr);

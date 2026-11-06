@@ -81,7 +81,7 @@ CIV3_THISCALL(radio_list_construct, 1) {
 
 // The list emptied (0x0061c8d0): its fields, the list's part's reset and
 // its cursor's refresh.
-CIV3_THISCALL(popup_14c8_destruct, 0) {
+CIV3_THISCALL(radio_list_reset, 0) {
 	const uint32_t self = c.ecx;
 	radio_defaults(c, self);
 	civ3::call_method(c, civ3_list_part_reset, vbase(c, self, 8));

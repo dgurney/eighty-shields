@@ -437,9 +437,9 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 	virtual_at(c, depth, self.addr, place);
 
 	// The choices' list, of its kind, in the frame, at its line's place.
-	int32_t line_x = static_cast<int32_t>(rd32(c, globals::popup_line_x));
-	if (self.unknown_1fac()[0]) line_x += self.button_gap();
-	const int32_t line_y = self.text_style() < 0 ? static_cast<int32_t>(rd32(c, globals::popup_line_y)) : self.text_style();
+	int32_t top = static_cast<int32_t>(rd32(c, globals::popup_choices_top));
+	if (self.unknown_1fac()[0]) top += self.button_gap();
+	const int32_t left = self.text_style() < 0 ? static_cast<int32_t>(rd32(c, globals::popup_choices_left)) : self.text_style();
 	if (static_cast<int32_t>(rd32(c, kind_at)) != -1) {
 		if (self.flags() & Popup::text_framed) {
 			const uint32_t f = choices_base(c, choices) + choices_flags;
@@ -447,7 +447,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 		}
 		wr32(c, choices + 0xa0 + 4, self.flags() & 0x800);
 		method_at(c, depth, civ3_popup_choices_set_kind, choices,
-		          {rd32(c, kind_at), self.frame(), u32(line_y), u32(line_x), 0x80000});
+		          {rd32(c, kind_at), self.frame(), u32(left), u32(top), 0x80000});
 		const uint32_t first_base = choices + 4 + rd32(c, rd32(c, choices + 4) + 4);
 		virtual_at(c, depth, first_base, Window::open, {0});
 	}

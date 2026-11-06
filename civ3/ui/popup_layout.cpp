@@ -375,10 +375,10 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 
 	// Where the choices go (popup_show's), in the frame.
 	const bool framed = self.frame() != self.addr;
-	rc::wr32(c.mem, globals::popup_line_y,
+	rc::wr32(c.mem, globals::popup_choices_left,
 	         u32(add(add(add(self.button_bottom(), framed ? self.x() : 0), self.unknown_1fc8()[0]),
 	                 self.unknown_1fac()[1])));
-	rc::wr32(c.mem, globals::popup_line_x,
+	rc::wr32(c.mem, globals::popup_choices_top,
 	         u32(add(add(add(self.unknown_1fac()[0], framed ? self.y() : 0), self.unknown_1fc0()),
 	                 self.button_bottom())));
 	call_virtual(c, self.addr, laid_out);
@@ -435,9 +435,9 @@ void popup_draw_text(rc::Cpu& c, Popup self) {
 	}
 	x = add(x, self.unknown_1fac()[1]);
 	const auto finish = [&](int32_t bottom) {
-		rc::wr32(c.mem, globals::popup_line_y, u32(sub(sub(x, self.unknown_1fac()[1]), self.unknown_1460())));
+		rc::wr32(c.mem, globals::popup_choices_left, u32(sub(sub(x, self.unknown_1fac()[1]), self.unknown_1460())));
 		const int32_t least = add(self.unknown_1fac()[2], top);
-		rc::wr32(c.mem, globals::popup_line_x, u32(bottom > least ? bottom : least));
+		rc::wr32(c.mem, globals::popup_choices_top, u32(bottom > least ? bottom : least));
 	};
 	if (!self.unknown_1fac()[0]) return finish(y);
 	set_styles(c, self);

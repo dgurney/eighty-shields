@@ -503,7 +503,7 @@ bits 0 and 1. It returns `this`.
 4. Its place, by its frame's size (the screen's in its own frame, in the
    window it is a child of, or the frame's), then slot 0x58.
 5. Its list of choices of its kind (`popup_choices_set_kind`, with the
-   frame and the line's place from `popup_line_x` and `popup_line_y` or
+   frame and the line's place from `popup_choices_top` and `popup_choices_left` or
    its text style) drawn through its first base's slot 4.
 6. Its buttons along their row, from a start that slot 0x198 may move: the
    OK button (id -1), the choices' buttons (ids 1 on) with the texts of the

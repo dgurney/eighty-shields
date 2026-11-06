@@ -122,7 +122,7 @@ void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask) {
 } // namespace civ3::ui
 
 CIV3_ADAPTER(check_box_construct, civ3::ui::check_box_construct);
-CIV3_ADAPTER(popup_150c_destruct, civ3::ui::check_box_destruct);
+CIV3_ADAPTER(check_box_form_part_destruct, civ3::ui::check_box_destruct);
 CIV3_ADAPTER(check_box_reset, civ3::ui::check_box_reset);
 CIV3_ADAPTER(check_box_set_text, civ3::ui::check_box_set_text);
 CIV3_ADAPTER(check_box_toggle_id, civ3::ui::check_box_toggle_id);

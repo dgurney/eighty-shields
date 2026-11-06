@@ -975,8 +975,8 @@ popup_13dc = { address = 0x00cadf8c, size = 0xc }
 # the place of the last popup run, and the result of a cancelled one
 # without a Cancel button.
 window_topmost = { address = 0x00cac2f0 }
-popup_line_x = { address = 0x00cade98 }
-popup_line_y = { address = 0x00cade9c }
+popup_choices_top = { address = 0x00cade98 }
+popup_choices_left = { address = 0x00cade9c }
 popup_ok_label = { address = 0x00cadf50 }
 popup_cancel_label = { address = 0x00cadf54 }
 popup_choices_vbtable = { address = 0x00671a9c, size = 0xc }
@@ -5029,14 +5029,14 @@ recompiled = true
 address = 0x0046a3e0
 recompiled = true
 
-[menu_bar_key_reset]
+[context_menu_reset]
 address = 0x00619e10
 args = ["ecx=menu-object"]
 globals = { menu_hooks = "int32", "menu_hooks+4" = "int32" }
 returns = "none"
 level = "native"
 
-[menu_bar_highlight]
+[context_menu_draw_item]
 address = 0x0061b320
 args = ["ecx=menu-drawn", "menu-draw-index", "only-of:0,1"]
 globals = { font_14 = "menu-default-font", check_box_images = "check-box-images", menu_hooks = "menu-hooks" }
@@ -7761,19 +7761,19 @@ level = "native"
 address = 0x005995a0
 recompiled = true
 
-[research_popup_construct]
+[context_menu_construct]
 address = 0x00619c10
 args = ["ecx=menu-memory"]
 globals = { menu_hooks = "int32", "menu_hooks+4" = "int32" }
 level = "native"
 
-[research_popup_clear]
+[context_menu_make_window]
 address = 0x00619db0
 args = ["ecx=menu-object", "menu-owner"]
 globals = { font_14 = "menu-font", default_font = "menu-default-font" }
 level = "native"
 
-[research_popup_destruct]
+[context_menu_destruct]
 address = 0x00619d30
 args = ["ecx=menu-object"]
 globals = { menu_hooks = "int32", "menu_hooks+4" = "int32" }
@@ -9853,13 +9853,13 @@ returns = "none"
 level = "readable"
 
 
-[popup_150c_destruct]
+[check_box_form_part_destruct]
 address = 0x0061df10
 args = ["ecx=check-box-form"]
 returns = "none"
 level = "native"
 
-[popup_14c8_destruct]
+[radio_list_reset]
 address = 0x0061c8d0
 args = ["ecx=radio-list"]
 level = "readable"

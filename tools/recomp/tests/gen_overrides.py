@@ -3147,9 +3147,9 @@ GAME_STUBS = {
     "player_suggest_research": Guest(1, RESULT + ("and eax, 7", "cmp eax, 7", "jne 5f", "mov eax, -1", "5:", "ret 4"),
                                      this=True, game=True),
     "scenario_era_name": Guest(1, RESULT + ("ret 4",), this=True, game=True),
-    "research_popup_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "research_popup_clear": Guest(1, RESULT + ("ret 4",), this=True, game=True),
-    "research_popup_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "context_menu_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "context_menu_make_window": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "context_menu_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
     "sprite_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
     # The picker's selection (its +0x1c), as the game's constructor and
     # select set it: none (-1) at first, then the item selected but -1.
@@ -3458,9 +3458,9 @@ STUBS = {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00
          0x00501760: "player_city_for_message",
          0x00449530: "player_suggest_research",
          0x005995a0: "scenario_era_name",
-         0x00619c10: "research_popup_construct",
-         0x00619db0: "research_popup_clear",
-         0x00619d30: "research_popup_destruct",
+         0x00619c10: "context_menu_construct",
+         0x00619db0: "context_menu_make_window",
+         0x00619d30: "context_menu_destruct",
          0x005f7e50: "sprite_construct",
          0x006208a0: "picker_construct",
          0x006214b0: "picker_set_parent",
@@ -3844,8 +3844,8 @@ VICTORY_STUBS = [(0x004E2820, "main_screen_victory_movie", 1),
                  (0x0060AEE0, "button_base_destruct", 0),
                  (0x0061F540, "popup_1670_destruct", 0),
                  (0x00614630, "popup_15e8_destruct", 0),
-                 (0x0061DF10, "popup_150c_destruct", 0),
-                 (0x0061C8D0, "popup_14c8_destruct", 0),
+                 (0x0061DF10, "check_box_form_part_destruct", 0),
+                 (0x0061C8D0, "radio_list_reset", 0),
                  (0x00615E20, "popup_14cc_destruct", 0)]
 for _addr, _name, _n in VICTORY_STUBS:
     STUBS[_addr] = _name
@@ -4005,8 +4005,8 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x0054EC40, "console_show", 1, False),
             (0x0054EE20, "console_scroll", 0, False),
             (0x0046A3E0, "mp_key_down", 2, True),
-            (0x00619E10, "menu_bar_key_reset", 0, True),
-            (0x0061B320, "menu_bar_highlight", 2, True),
+            (0x00619E10, "context_menu_reset", 0, True),
+            (0x0061B320, "context_menu_draw_item", 2, True),
             (0x004DFE30, "main_screen_cancel", 0, True),
             (0x0047A880, "units_control_toggle", 1, True),
             (0x004E3680, "main_screen_debug_key", 0, True),
@@ -4340,7 +4340,7 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x0061C910, "radio_list_attach", 4, True),
             (0x0061FC60, "text_field_layout", 0, True),
             (0x00614E20, "choice_grid_layout", 0, True),
-            (0x0061C8D0, "popup_14c8_destruct", 0, True),
+            (0x0061C8D0, "radio_list_reset", 0, True),
             (0x0061DF70, "check_box_reset", 0, True),
             (0x00614940, "choice_grid_prepare", 1, True),
             (0x00614A10, "choice_grid_set_arena", 1, True),
@@ -4659,7 +4659,7 @@ POPUP_PARTS = ("popup_destruct", "popup_base_destruct", "table_destruct", "popup
                "popup_1bec_destruct", "popup_part_destruct", "name_list_clear", "name_list_base_destruct",
                "arena_list_destruct", "sprite_release", "button_destruct", "button_destruct_members",
                "button_base_destruct", "arena_destruct", "popup_1670_destruct", "popup_15e8_destruct",
-               "popup_150c_destruct", "popup_14c8_destruct", "popup_14cc_destruct")
+               "check_box_form_part_destruct", "radio_list_reset", "popup_14cc_destruct")
 for _name in POPUP_PARTS:
     GAME_STUBS[_name] = dataclasses.replace(
         GAME_STUBS[_name], body=(DROP_POPUP if _name in ("popup_destruct", "popup_part_destruct") else ()) + ("ret",),
@@ -4910,7 +4910,7 @@ def check_stub_pops(prog, stubs: dict[int, str]):
     """Raises ValueError for a game function's stub that pops other than
     the function's returns do (its `ret`'s bytes): the original's caller
     then runs on with esp off, and an argument the stub leaves out is one
-    the hand-written code may pass wrongly unseen (menu_bar_highlight's
+    the hand-written code may pass wrongly unseen (context_menu_draw_item's
     second once was). A function that ends only in tail jumps is not
     checked."""
     bad = []

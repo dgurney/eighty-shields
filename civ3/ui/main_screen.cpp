@@ -50,8 +50,8 @@ CIV3_RECOMPILED(main_screen_timer_poll);
 CIV3_RECOMPILED(console_show);
 CIV3_RECOMPILED(console_scroll);
 CIV3_RECOMPILED(mp_key_down);
-CIV3_RECOMPILED(menu_bar_key_reset);
-CIV3_RECOMPILED(menu_bar_highlight);
+CIV3_RECOMPILED(context_menu_reset);
+CIV3_RECOMPILED(context_menu_draw_item);
 CIV3_RECOMPILED(context_menu_set_state);
 CIV3_RECOMPILED(context_menu_find);
 CIV3_RECOMPILED(main_screen_cancel);
@@ -151,7 +151,7 @@ CIV3_RECOMPILED(menu_unit_items_resize);
 CIV3_RECOMPILED(menu_unit_item_construct);
 CIV3_RECOMPILED(menu_unit_item_before);
 CIV3_RECOMPILED(menu_unit_item_write_text);
-CIV3_RECOMPILED(research_popup_clear);
+CIV3_RECOMPILED(context_menu_make_window);
 CIV3_RECOMPILED(context_menu_add_item_and_set_color);
 CIV3_RECOMPILED(context_menu_disable_item);
 CIV3_RECOMPILED(context_menu_split);
@@ -803,7 +803,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 	self.units_listed() = 0;
 
 	for (;;) {
-		method_at(c, depth, civ3_research_popup_clear, menu.addr, {0});
+		method_at(c, depth, civ3_context_menu_make_window, menu.addr, {0});
 		direct_at<context_menu_add_item>(c, depth, menu, 1, gaddr<int8_t>(label(labels::terrain_info)), false, 0);
 		if (shows_units) {
 			separator();
@@ -1359,7 +1359,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	ch = static_cast<int32_t>(crt::to_upper(u32(key >= 'A' && key <= 'Z' ? key : ch)));
 	if (!shift) {
 		ch = static_cast<int32_t>(crt::to_lower(u32(ch)));
-		method_at(c, depth, civ3_menu_bar_key_reset, globals::menu_bar);
+		method_at(c, depth, civ3_context_menu_reset, globals::menu_bar);
 	}
 	if (rc::rd8(c.mem, globals::key_swallowed)) {
 		rc::wr8(c.mem, globals::key_swallowed, 0);
@@ -1375,7 +1375,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		const uint32_t state = globals::drag_states + (dir > 0 ? 44 : 0);
 		method_at(c, depth, civ3_context_menu_set_state, globals::menu_bar, {0xfffffffe, state});
 		const uint32_t item = method_at(c, depth, civ3_context_menu_find, globals::menu_bar, {0xfffffffe});
-		method_at(c, depth, civ3_menu_bar_highlight, globals::menu_bar, {item, 0});
+		method_at(c, depth, civ3_context_menu_draw_item, globals::menu_bar, {item, 0});
 	}
 	if (!key || key == 0x12) return 1;
 	if (key == 0x1b) {

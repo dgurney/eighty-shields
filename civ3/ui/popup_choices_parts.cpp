@@ -15,7 +15,7 @@ CIV3_HAND_WRITTEN(list_box_draw);
 CIV3_HAND_WRITTEN(list_box_clear);
 CIV3_HAND_WRITTEN(check_box_construct);
 CIV3_HAND_WRITTEN(check_box_reset);
-CIV3_HAND_WRITTEN(popup_14c8_destruct);
+CIV3_HAND_WRITTEN(radio_list_reset);
 CIV3_HAND_WRITTEN(radio_list_construct);
 CIV3_HAND_WRITTEN(radio_list_attach);
 CIV3_HAND_WRITTEN(check_box_attach);
@@ -133,7 +133,7 @@ CIV3_THISCALL(popup_choices_count, 0) {
 namespace {
 uint32_t prepare(rc::Cpu& c, uint32_t self, uint32_t value, rc::HostFn set_part, rc::HostFn grid_set) {
 	const auto set = [&](uint32_t part) { return civ3::call_method(c, set_part, part, {value}); };
-	civ3::call_method(c, civ3_popup_14c8_destruct, self + radio);
+	civ3::call_method(c, civ3_radio_list_reset, self + radio);
 	if (const uint32_t r = set(part_of(c, self + radio))) return r;
 	civ3::call_method(c, civ3_list_box_clear, self);
 	if (const uint32_t r = set(part_of(c, self + 4))) return r;

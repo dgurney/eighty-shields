@@ -370,16 +370,15 @@ text's height comes from its lines measured in runs (0x005ffab0 to
 0x005ffbb0), split at the lines popup_add_text made from "^^" (wrapped on
 their own) and a lone "^" (a line's height). The buttons' height is 7/4
 of their font's +0x10, their width what the row leaves. Last it sizes the
-popup, calls slot 0x188, and leaves where the choices go in popup_line_y
-(their left, 0x00cade9c) and popup_line_x (their top, 0x00cade98): the
-names have them the other way round.
+popup, calls slot 0x188, and leaves where the choices go in popup_choices_left
+(their left, 0x00cade9c) and popup_choices_top (their top, 0x00cade98).
 
 The draw resets the surface's links, moves its window to its place (or,
 in a frame, adds its place to the text's), tiles popup_13dc's background
 over it unless it has an owner (else sets the window's state from
 +0x1fe4), draws the picture at its origin, and draws the text's lines in
 the width the margins leave, leaving the bottom of the text (or of the
-picture) in popup_line_x. Every popup class's slot 0x1a0, which the draw
+picture) in popup_choices_top. Every popup class's slot 0x1a0, which the draw
 asks first, returns 0. The original also draws a tiled sprite (+0x13e0),
 a centred one (+0x13e4) and the picture through a hook (+0x2040), which
 are always null: popup_13dc's second and third words, which the
@@ -418,11 +417,11 @@ and 1 if the file ends first (the reader left open).
 
 ## The context menu
 
-The context menu's constructor (0x00619c10), destructor (0x00619d30) and
-window's making (0x00619db0) have old names in `civ3/overrides.toml`
-(`research_popup_construct`, `research_popup_destruct`,
-`research_popup_clear`), as has its reset (0x00619e10,
-`menu_bar_key_reset`); the code is the menu's, which the map's, the
+The context menu's constructor (`context_menu_construct`, 0x00619c10),
+destructor (`context_menu_destruct`, 0x00619d30), window's making
+(`context_menu_make_window`, 0x00619db0) and reset (`context_menu_reset`,
+0x00619e10) were named for the research popup, which only uses the menu;
+the code is the menu's, which the map's, the
 advisors' and the main screen's menus make. The menu is 0x21b4 bytes: the
 form, 256 item slots of 0x1c bytes at 0x578, and its own fields
 (`civ3/include/civ3/ui/context_menu.h`).
@@ -464,7 +463,7 @@ Slot 8 of the menu's vtable (0x0061a880) takes the window off the modal
 windows' stack (its slot 0x114) and closes it.
 
 The menu's window methods: its draw (slot 0x58, 0x0061add0) and an item's
-(0x0061b320, old name `menu_bar_highlight`, with whether to blit its row to
+(`context_menu_draw_item`, 0x0061b320, with whether to blit its row to
 the screen), the mouse's moves (0x6c, 0x0061b280), presses (0x78,
 0x0061a8a0) and releases (0x7c, 0x0061a940; the right button's 0x84 and
 0x88 call the left's), and its keys (0x8c, 0x0061ab50). A press off the
@@ -575,13 +574,13 @@ before the form (the list part's attach and paint the part's, and the
 paint 0x578 more) and jump to these, and to `check_box_attach`. Its
 deleting destructors (the form's 0x0061f350, the surface's 0x0061f410 and
 the list part's 0x0061f430) share 0x0061f360: the form's part's destructor
-(`popup_150c_destruct`), the list part's and the form's, the box (the form
+(`check_box_form_part_destruct`), the list part's and the form's, the box (the form
 less 0x20) freed for bit 0 of the flag.
 
 ## The radio list
 
-The radio list (constructor 0x0061c7e0, old reset name
-`popup_14c8_destruct`) is laid out as the check box: a vbptr at 0
+The radio list (constructor 0x0061c7e0, reset
+`radio_list_reset`) is laid out as the check box: a vbptr at 0
 (`radio_list_vbtable`, the form at 0x28, the list's part at 0x5a0), three
 words from `radio_list_defaults`, a callback of the choice at 0x14 (cdecl,
 with the selected row's id), the list part's colour twice at 0x18 and 0x1c
