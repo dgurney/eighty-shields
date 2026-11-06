@@ -18,7 +18,7 @@ KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions
          "control-list-text": 4, "control-list-rect": 3, "engine-control": 8, "engine-control-input": 8, "engine-control-styled": 4, "engine-control-part": 2, "engine-control-pointer": 6,
          "engine-control-ui-pointer": 4, "engine-control-ui-pressed": 3, "engine-control-ui-hook": 2,
          "engine-control-ui-input": 3, "engine-control-state": 3, "engine-control-event": 3,
-         "control-scroll-bar": 8, "control-scroll-parent": 2, "control-scroll-key": 6, "control-scroll-step": 3,
+         "control-scroll-bar": 8, "control-scroll-bar-drawn": 6, "control-scroll-parent": 2, "control-scroll-key": 6, "control-scroll-step": 3,
          "control-scroll-point": 6, "control-scroll-length": 4, "control-scroll-thickness": 2, "control-scroll-style": 4,
          "control-scroll-id": 3, "control-scroll-rect": 1,
          "control-popup": 4, "control-popup-or-null": 3, "control-popup-drawn": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4,
@@ -36,6 +36,8 @@ _CONTROL_GUESTS = engine_windows.GUESTS["engine-form"] + engine_windows.GUESTS["
 GUESTS["engine-control-styled"] = _CONTROL_GUESTS + drawing.GUESTS["drawing-surface"]
 GUESTS["engine-control"] = GUESTS["engine-control-input"] = GUESTS["engine-control-part"] = _CONTROL_GUESTS
 GUESTS["engine-control-ui-hook"] = (("cdecl0", None),)
+GUESTS["control-scroll-bar-drawn"] = _CONTROL_GUESTS + drawing.GUESTS["drawing-surface"] + drawing.GUESTS["drawing-sprite"] + (
+    ("thiscall4", None), ("control_surface_width", None), ("control_surface_height", None), ("control_surface_area", None))
 GUESTS["control-scroll-bar"] = _CONTROL_GUESTS + (("thiscall4", None), ("control_surface_width", None),
                                                   ("control_surface_height", None), ("control_surface_area", None))
 GUESTS["control-popup"] = GUESTS["control-popup-or-null"] = engine_list_controls.GUESTS["control-list-part"]
@@ -557,6 +559,19 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         data[0:4] = struct.pack("<I", 0 if edge == 0 or edge is None and rng.random() < 0.3
                                 else _place(lay, st, b"OK\0"))
         return data
+    if base == "control-scroll-bar-drawn":
+        # A bar whose form surface is a drawing surface (8 by 8), with its
+        # thumb's and track's pictures or none, and its frames.
+        obj = _scroll_bar(rng, lay, st, edge, places, guests, ctx)
+        surface = drawing.value(rng, lay, st, "drawing-surface-live", None, places, guests, ctx)
+        st.write(obj + 0x278, st.read_written(surface + 4, 0x2b8 - 4))
+        pictures = [0 if rng.random() < 0.3 else drawing.value(rng, lay, st, "drawing-sprite", None, places, guests,
+                                                                  ctx) for _ in range(2)]
+        st.write(obj + 0x5d8, struct.pack("<II", *pictures))
+        st.write(obj + 0x5c4, struct.pack("<IIII", rng.getrandbits(32), rng.choice((0, 1, 2)),
+                                          rng.choice((0x80000000, 0x80007bff)), rng.choice((0x80000000, 0x80007bff))))
+        st.write(obj + 0x9c, struct.pack("<I", 0))
+        return obj
     if base == "control-scroll-bar":
         return _scroll_bar(rng, lay, st, edge, places, guests, ctx)
     if base == "control-scroll-parent":

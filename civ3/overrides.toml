@@ -15927,6 +15927,13 @@ args = ["ecx=control-scroll-bar", "buffer:16"]
 returns = "none"
 level = "readable"
 
+[scroll_bar_draw]
+address = 0x0060db90
+args = ["ecx=control-scroll-bar-drawn"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
 [scroll_bar_resize]
 address = 0x0060dd40
 args = ["ecx=control-scroll-bar", "span:0,600", "span:0,600"]

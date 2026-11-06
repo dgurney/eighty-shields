@@ -1197,6 +1197,7 @@
   "scroll_bar_create_child_vertical": {"frame": [], "registers": []},
   "scroll_bar_create_horizontal": {"frame": [], "registers": []},
   "scroll_bar_create_vertical": {"frame": [], "registers": []},
+  "scroll_bar_draw": {"frame": [], "registers": []},
   "scroll_bar_drop": {"frame": [], "registers": []},
   "scroll_bar_key": {"frame": [], "registers": []},
   "scroll_bar_mouse_leave": {"frame": [], "registers": []},

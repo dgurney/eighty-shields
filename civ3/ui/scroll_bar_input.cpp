@@ -32,6 +32,11 @@ CIV3_HAND_WRITTEN(feedback_stop);
 CIV3_RECOMPILED(window_move);
 CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(window_mouse_position);
+CIV3_RECOMPILED(window_set_state);
+CIV3_RECOMPILED(window_draw_cursor);
+CIV3_HAND_WRITTEN(surface_draw_frame_rect);
+CIV3_HAND_WRITTEN(surface_tile_sprite);
+CIV3_HAND_WRITTEN(sprite_draw);
 
 namespace {
 
@@ -48,9 +53,9 @@ constexpr uint32_t width_slot = 0xd8, height_slot = 0xdc;
 constexpr uint32_t first_at = offsetof(civ3::ScrollBarLayout, first), last_at = offsetof(civ3::ScrollBarLayout, last);
 
 // The jgl surface's width or height, 0 without one.
-int32_t size(rc::Cpu& c, const ScrollBar& self, uint32_t slot) {
+int32_t size(rc::Cpu& c, const ScrollBar& self, uint32_t slot, uint32_t depth = 0) {
 	const uint32_t surface = rc::rd32(c.mem, self.addr + 0x278);
-	return surface ? s32(civ3::call_virtual(c, surface, slot)) : 0;
+	return surface ? s32(civ3::virtual_at(c, depth, surface, slot)) : 0;
 }
 
 uint32_t parent_of(const ScrollBar& self) { return self.form().window().parent(); }
@@ -296,6 +301,46 @@ CIV3_THISCALL(scroll_bar_thumb_rect, 1) {
 	thumb.top() = rect.top();
 	thumb.right() = rect.right();
 	thumb.bottom() = rect.bottom();
+	return c.eax;
+}
+
+// The draw: its arrows refreshed, its frame (inset by its border), the
+// thumb's place, its track's picture tiled, the thumb's picture centred on
+// it and the thumb's frames.
+CIV3_THISCALL(scroll_bar_draw, 0) {
+	const ScrollBar self(c, c.ecx);
+	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x9c, {1, 1, 1});
+	civ3::call_virtual(c, self.addr + first_at, Window::refresh);
+	civ3::call_virtual(c, self.addr + last_at, Window::refresh);
+	civ3::method_at(c, 0x1c, civ3_window_set_state, self.addr, {self.settings()[0]});
+	const uint32_t surface = self.form().surface().addr;
+	if (self.border() != -1) {
+		const uint32_t jsurface = rc::rd32(c.mem, self.addr + 0x278);
+		const uint32_t area = jsurface ? civ3::call_virtual(c, jsurface, 0xd4) : 0;
+		const uint32_t border = u32(self.border()) & 0xff;
+		civ3::method_at(c, 0x1c, civ3_surface_draw_frame_rect, surface, {area, border, border});
+	}
+	const civ3::UiRect rect(c, c.esp - 0x10);
+	civ3::method_at(c, 0x1c, civ3_scroll_bar_thumb_rect, self.addr, {rect.addr});
+	civ3::method_at(c, 0x1c, civ3_window_draw_cursor, self.addr, {rect.addr, self.settings()[0]});
+	if (const uint32_t track = self.colors()[1]) {
+		const int32_t h = size(c, self, height_slot, 0x1c);
+		const int32_t w = size(c, self, width_slot, 0x1c);
+		civ3::method_at(c, 0x1c, civ3_surface_tile_sprite, surface, {track, 0, 0, 0, 0, u32(w), u32(h)});
+	}
+	if (const uint32_t picture = self.colors()[0]) {
+		const int32_t py = rect.top() + (rect.bottom() - s32(rc::rd32(c.mem, picture + 0x1c)) - rect.top()) / 2;
+		const int32_t px = rect.left() + (rect.right() - s32(rc::rd32(c.mem, picture + 0x18)) - rect.left()) / 2;
+		civ3::method_at(c, 0x1c, civ3_sprite_draw, picture, {surface, u32(px), u32(py), 0});
+	}
+	for (int32_t k = 0; k < s32(self.settings()[1]); ++k) {
+		civ3::method_at(c, 0x1c, civ3_surface_draw_frame_rect, surface,
+		                {rect.addr, self.settings()[2], self.settings()[3]});
+		rect.left() += 1;
+		rect.top() += 1;
+		rect.right() -= 1;
+		rect.bottom() -= 1;
+	}
 	return c.eax;
 }
 

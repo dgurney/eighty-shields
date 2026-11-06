@@ -196,7 +196,9 @@ use). During a drag or a repeat the parent hears through slot 0xe8 and the
 drag callback (+0x13bc); at its end, a key or an arrow's click through slot
 0xe4 and the change callback (+0x13b8). Keys: Home and End to the ends, and
 for a bar up and down, Page Up and Page Down by its page; the key is the
-second argument. The draw (0x0060db90) stays recompiled.
+second argument. The draw (0x0060db90) frames the bar by its border,
+places the thumb, tiles the track's picture, centres the thumb's and draws
+the thumb's frames, each a pixel inside the last.
 
 Every path of these through a missing jgl surface is dead: a bar gets
 input and draws only once window_create has given it one.
