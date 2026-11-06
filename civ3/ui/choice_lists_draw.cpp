@@ -50,6 +50,11 @@ int32_t rd(rc::Cpu& c, uint32_t a) { return s32(rc::rd32(c.mem, a)); }
 int32_t add(int32_t a, int32_t b) { return s32(u32(a) + u32(b)); }
 int32_t sub(int32_t a, int32_t b) { return s32(u32(a) - u32(b)); }
 int32_t mul(int32_t a, int32_t b) { return s32(u32(a) * u32(b)); }
+// idiv's quotient, which traps as the original's does.
+int32_t quotient(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
+	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(c, fn);
+	return a / b;
+}
 
 constexpr uint32_t rect_depth = 0x10;
 
@@ -164,18 +169,18 @@ uint32_t measure_size(rc::Cpu& c, const Choices& l, int32_t widest) {
 	const int32_t margins = add(p.margin(), p.margin());
 	if ((p.flags() & ListBoxBase::fixed_width) && p.width()) {
 		p.window_width() = p.width();
-		p.column_width() = sub(sub(p.width(), margins) / p.column_count(), p.gap());
+		p.column_width() = sub(quotient(c, sub(p.width(), margins), p.column_count(), "measure_size"), p.gap());
 	} else {
 		const int32_t natural = add(mul(p.column_width(), p.column_count()), margins);
 		const int32_t asked = add(margins, p.width());
 		p.window_width() = asked > natural ? asked : natural;
-		p.column_width() = sub(sub(p.window_width(), margins) / p.column_count(), p.gap());
+		p.column_width() = sub(quotient(c, sub(p.window_width(), margins), p.column_count(), "measure_size"), p.gap());
 		p.window_width() = sub(p.window_width(), p.gap());
 	}
 	p.columns() = p.column_count();
 	if ((p.flags() & ListBoxBase::fixed_height) && p.height()) {
 		p.window_height() = p.height();
-		p.column_rows() = p.height() / p.row_height();
+		p.column_rows() = quotient(c, p.height(), p.row_height(), "measure_size");
 		return 0;
 	}
 	p.window_height() = mul(add(p.row_height(), p.gap()), p.column_rows());
@@ -323,21 +328,22 @@ void dispatch_to_parent(rc::Cpu& c, const Choices& l) {
 CIV3_THISCALL(radio_list_measure, 0) {
 	const Choices l = of(RadioList(c, c.ecx));
 	const ListBoxBase p = l.part;
+	static constexpr const char* fn = "radio_list_measure";
 	const int32_t count = p.rows().count();
 	if (count == 0) return 7;
 	measure_images(c, l);
 	p.column_rows() = count < p.most_column_rows() ? count : p.most_column_rows();
 	if (p.column_rows() < count) {
-		p.column_count() = count / p.column_rows() + 1;
-		p.column_rows() = count / p.column_count();
+		p.column_count() = quotient(c, count, p.column_rows(), fn) + 1;
+		p.column_rows() = quotient(c, count, p.column_count(), fn);
 		if (p.column_count() * p.column_rows() < count) p.column_rows() = p.column_rows() + 1;
 	}
 	int32_t width = 100000;
 	if ((p.flags() & ListBoxBase::fixed_width) && p.width())
-		width = p.width() / p.column_count() - 2 * p.margin() - p.text_indent();
+		width = quotient(c, p.width(), p.column_count(), fn) - 2 * p.margin() - p.text_indent();
 	const int32_t widest = widest_row(c, l, [&](int32_t w) {
 		const NameList rows = p.rows();
-		rows.current().unknown_8() = u32(w / width + 1);
+		rows.current().unknown_8() = u32(quotient(c, w, width, fn) + 1);
 	});
 	return measure_size(c, l, widest);
 }

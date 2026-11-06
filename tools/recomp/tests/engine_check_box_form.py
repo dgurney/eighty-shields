@@ -36,7 +36,7 @@ KINDS = {"check-box-shown": 6, "check-box-shown-surface": 2, "check-box-shown-pa
          "check-box-y": 3, "check-box-key": len(KEYS)}
 ORDER = list(KINDS)
 _GUESTS = (("thiscall0", None), ("cdecl1", None), ("check_box_parent_draws", None),
-           ("check_box_parent_draws_row", None)) + tuple((g, None) for g in drawing.GUEST_NAMES + engine_fonts.NAMES)
+           ("check_box_parent_draws_row", None), ("menu_surface_rect", None), ("menu_surface_area", None)) + tuple((g, None) for g in drawing.GUEST_NAMES + engine_fonts.NAMES)
 GUESTS = {k: _GUESTS for k in KINDS}
 
 

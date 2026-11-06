@@ -10,7 +10,8 @@ list").
   picker's drop list is the most derived class), its form's vtable (the
   slots its methods call: its close among them) and its parent, a window
   with the slots the list box's methods and its own call (the
-  focus, 0x130); by the list itself for its destructor;
+  focus, 0x130), completed as engine_choice_draw.list_box_complete
+  completes a list box; by the list itself for its destructor;
 - drop-list-scroll-how, drop-list-scroll-value: engine_list_box's scroll
   bar's notices, of the drop list's rows.
 """
@@ -81,6 +82,10 @@ def drop_list(rng, lay, st, edge, places, guests, ctx) -> int:
     st.write(a, obj)
     ctx["list-box-rows"] = struct.unpack("<i", bytes(obj[BASE + 0xD0:BASE + 0xD4]))[0]
     ctx["list-box-columns"] = struct.unpack("<i", bytes(obj[BASE + 0x58:BASE + 0x5C]))[0]
+    # What the list box's paint, mouse and keys read, which its thunks reach
+    # (engine_choice_draw.py).
+    from . import engine_choice_draw
+    engine_choice_draw.list_box_complete(rng, lay, st, a, places, guests, ctx, FORM, BASE, {0x130: "thiscall1"})
     return a
 
 

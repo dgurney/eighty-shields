@@ -242,16 +242,20 @@ def list_callbacks():
                                          returns=answers.one_of(0, 1, why="whether the hook drew the background"))}
 
 
-def list_box_complete(rng, lay, st, a, places, guests, ctx):
+def list_box_complete(rng, lay, st, a, places, guests, ctx, form_at=None, part_at=None,
+                      parent_slots=None):
     """A list box (engine_list_box.box's) as it is shown: its look, its
     marks (a box of several choices), its first row shown and the rows
     that fit, its sound, frame sprites and background hook, its list
     part's top margin, margins, sizes, colours and frame as its owner and
     its draw set them, the row under the mouse, its form's flags and
     surface, and its parent (none, or a window that can draw its
-    background, with its own surface and holder)."""
+    background, with its own surface and holder). Its form and list's part
+    are at `form_at` and `part_at` where its class has its virtual bases
+    elsewhere (the picker's drop list's), its parent with `parent_slots`
+    too."""
     from . import engine_list_box as lb, engine_menus, scenario_list
-    form, part = a + lb.FORM, a + lb.BASE
+    form, part = a + (form_at or lb.FORM), a + (part_at or lb.BASE)
     n = ctx["list-box-rows"]
     rows = list(range(n))
     st.write(a + 8, bytes((rng.randrange(2),)))
@@ -293,7 +297,7 @@ def list_box_complete(rng, lay, st, a, places, guests, ctx):
     parent = struct.unpack("<I", st.read_written(form + 0x130, 4))[0]
     if parent:
         big = lay.place(0x274 + 0x2b8, 0)
-        slots = dict(lb.PARENT_SLOTS) | {0x28: "choice_parent_paint", 0xD4: "thiscall1"}
+        slots = dict(lb.PARENT_SLOTS) | {0x28: "choice_parent_paint", 0xD4: "thiscall1"} | (parent_slots or {})
         st.write(big, d(_drawing.table(lay, st, guests, slots)))
         for at in (0x94, 0x98, 0x9C):
             st.write(big + at, st.read_written(parent + at, 4))
