@@ -913,8 +913,8 @@ list's pixels: the dotted frame's lines land in it.
 The list box's paint (0x006182b0), mouse (0x00618cb0 moves, 0x00616b30
 presses) and keys (0x00616fc0) see `this` as the form. Its rows are drawn
 by its own vtable's slot 0 (0x00617540) with the row, after the row's
-place among those shown is written to `list_box_settings`' word at
-+0x10.
+place among those shown is written to `list_box_shown_row`
+(0x00cadfbc).
 
 The paint counts the rows that fit from the first shown (a box of one
 column; their lines, the items' tags, up to a column's rows), then draws
@@ -993,3 +993,71 @@ the ten fields is not bounded: the cells are the rows at most. The paint
 `engine_dispatch_window`, copies the parent's surface under the window
 (`surface_copy_area` at the part's +0x28, +0x2c) and draws each cell's
 name left in it, before its field.
+
+## The list box's measure and row
+
+The measure (0x00616160, `list_box_draw`; the attach, the refresh and
+the popup's choices of kind 2 call it) answers 7 for a box of no rows,
+which makes the attach give the box the part's own size; else 0, so the
+attach's path for another error is never taken. It sets the surface's
+three text styles and fonts from the part's, then a column's rows (the
+rows, at most the part's +0x54) and a column's width: the widest text
+(the part's width where every text is empty), the gap, the indent
+(+0x38), twice the box's +0x40 (its chosen row's frame) and 2. A row's
+height is the part's +0x4c, or the surface's line height and the gap
+where that is -1. Then the window's width and the columns (the part's
++0x50): the part's width where its look keeps it (a column's width then
+the window's less its margins, or less the gap in a box of columns);
+else, in one column, the wider of the part's width and the column's with
+its margins, and in several, a column's width from the window's width
+the box had before (not the widest text's), the window as wide as they
+need or the part's width. Where the look keeps the height, the window
+has the part's height and a column takes the rows that fit below the top
+margin (+0x3c) and above the part's +0x40; where those do not show all
+the box's lines and the window lacks the flag 0x40, the scroll bar's
+room (`scroll_bar_width`) comes off the height of a box of columns (its
+rows fitted again) or the width of one of one column. Else the window is
+as high as a column's rows. A row's height then loses the gap; where
+every row fits, a column's width is the window's less its margins (over
+the columns, less the gap, where the look keeps the width). The rows
+shown are the columns' rows; where the lines are more, the scroll bar's
+room is added outside the window (but under the flag 0x40) and the
+layout (+0x14) gets 1 (columns) or 2 (one column, whose column also
+loses a share of the bar's width where the look keeps the width). Last,
+each row of more than a line is wrapped to a column's width less the
+indent and takes the surface's lines, and an odd window width loses a
+pixel.
+
+The row's draw (0x00617540, `list_box_draw_row`, the box's own vtable's
+slot 0) takes a row and `list_box_shown_row`. A negative row, or one past
+the last, draws nothing. Its rectangle starts at the margin and the top
+margin, a column's width less a margin wide and a row high; in a box of
+one column (the part's +0x50, not its columns) it is pushed down by the
+lines of the rows shown above it and is its own lines high, in a box of
+columns it is placed by its column and its place in it. The row is
+chosen where it is marked (a box of marks, +0xc) or else selected. The
+surface clips to the rectangle; the box's hook (+0x54, cdecl with the
+form, the row's id, the row shown and the rectangle) may draw the
+background. The styles are set twice from the part's, or, for a chosen
+row, with the box's text colour (+0x18), or the part's background where
+that is -1. Unless the hook drew, the parent's slot 0x2c (with the form,
+the id, 2 for a chosen row, 1 for the hovered one, else 0, and the
+rectangle) may draw it; else the frame's sprites, the parent's surface
+(the window flag 0x80000) or form_clear with the background draw it, then the part's frame lines around the
+jgl surface's rectangle (only where the parent did not draw, also without
+a parent). The box's +0x50 (cdecl with the form, the id, the row, the
+rectangle and the text) may draw the whole row and end it. A chosen row
+of a focused window (window_is_focused) where no one drew the background
+is filled with the box's +0x1c (none for -1), tinted by its +0x20 percent
+through the jgl surface's slot 0x48 where that is above 0, and the hover
+is cleared. The box's +0x4c (cdecl with the form, the id, the row shown,
+the rectangle's left, top and height; `list_box_drawing` holds the box
+meanwhile) draws on it; then the text, inside the chosen frame and after
+the indent: wrapped where it takes more than a line, else on one line,
+and what follows a '|' at the right. A chosen row whose background no one
+else drew gets the box's +0x40 frame lines in its +0x38 and +0x3c colours.
+
+The tests' boxes (`engine_list_box_draw.py`) have the drawing world's
+fonts; ui.py's list boxes, which the attach and the refresh are given,
+have heights of a few rows at least, since the attach divides by the rows
+that fit a fixed height, and the part's reset's look, columns and styles.

@@ -3975,7 +3975,6 @@ UI_STUBS = [(0x0060AD90, "control_construct", 0, True),
             (0x006053A0, "window_scroll_h_range", 2, True),
             (0x006053C0, "window_scroll_v_page", 1, True),
             (0x006053E0, "window_scroll_h_page", 1, True),
-            (0x00616160, "list_box_draw", 0, True),
             (0x00602650, "window_blit", 0, True),
             (0x00607B30, "window_register", 0, True),
             (0x00607EC0, "windows_update", 0, False),
@@ -4568,12 +4567,6 @@ GAME_STUBS["main_screen_tile_to_point"] = Guest(4, RESULT + (
     "push eax", "shr eax, 10", "and eax, 0x7f", "mov edx, dword ptr [esp+24]", "mov dword ptr [edx], eax", "pop eax",
     "pop edx", "ret 16"), this=True, game=True)
 GAME_STUBS["terrain_landmark_name"] = Guest(0, RESULT + ("mov eax, ecx", "ret"), this=True, game=True)
-# A list box's draw, by the queue's bits: its layout changed (bit 0), and
-# its result (bits 1 and 2): 0, 7 (the attach takes the box's own size) or
-# an error.
-GAME_STUBS["list_box_draw"] = Guest(0, RESULT + ("test al, 1", "jz 4f", "inc dword ptr [ecx+0x14]", "4:", "shr eax, 1",
-                                                 "and eax, 3", "jz 5f", "cmp eax, 3", "je 6f", "mov eax, 7", "5:",
-                                                 "ret", "6:", "mov eax, 0x13", "ret"), this=True, game=True)
 # A citizen under the mouse is in this city's list. An arbitrary count as
 # an id almost always misses it, leaving the screen's citizen paths untested.
 GAME_STUBS["city_citizen_at"] = Guest(3, RESULT + (
@@ -4750,6 +4743,7 @@ GAME_STUBS["picker_selected_text"] = Guest(0, (f"mov eax, dword ptr [{ui.engine_
 CALLBACKS |= ui.engine_menus.callbacks()
 CALLBACKS |= ui.engine_choice_draw.callbacks()
 CALLBACKS |= ui.engine_choice_draw.list_callbacks()
+CALLBACKS |= ui.engine_list_box_draw.callbacks()
 # The list box's press asks of Ctrl and then Shift (civ3/ui/list_box_input.cpp):
 # their states from other bits of the queue's results, so that both are
 # pressed in some states.

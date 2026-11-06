@@ -235,7 +235,6 @@ RETURNS: dict[str, Returns] = {
     "pcx_read": status("0 or the file's or the surface's error"),
     "context_menu_set_state": status("0 or the window's error"),
     "context_menu_check": one_of(0, 0xB, why="0, or 0xb for an item out of range"),
-    "list_box_draw": one_of(0, 7, why="0, or 7 where it has no surface"),
     # The popup's choices' members (civ3/ui/popup_choices_parts.cpp).
     "list_part_set_allocation": one_of(0, 4, why="0, or 4 where the heap has no block"),
     "list_part_set_arena": one_of(0, 4, why="0, or 4 where the heap has no block"),

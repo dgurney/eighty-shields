@@ -2,7 +2,7 @@
 // docs/re/engine-controls.md, "The list box's paint and input"), which its
 // vtables' thunks reach with `this` the form (the box at -0x64). Its rows
 // are drawn by its own vtable's slot 0 (0x00617540), with the row and,
-// in list_box_settings' word at +0x10, the row's place among those shown.
+// in list_box_shown_row, the row's place among those shown.
 // A rectangle whose address the paint passes on stays where the original's
 // frame has it, 0x10 bytes below the entry esp.
 
@@ -31,9 +31,14 @@ using civ3::NameList;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
+// idiv's quotient, which traps as the original's does.
+int32_t quotient(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
+	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(c, fn);
+	return a / b;
+}
 
 constexpr uint32_t form_at = 0x64, rect_depth = 0x10;
-constexpr uint32_t shown_row = civ3::globals::list_box_settings + 0x10;
+constexpr uint32_t shown_row = civ3::globals::list_box_shown_row;
 
 ListBox box_of(rc::Cpu& c) { return ListBox(c, c.ecx - form_at); }
 uint32_t surface_of(ListBox b) { return b.window().addr + Form::surface_at; }
@@ -68,12 +73,13 @@ civ3::NameItem cursor_item(NameList rows) { return {rows.mem, rows.first() ? row
 // part's top margin, by the column and row sizes where the box has columns,
 // else by the rows' lines from the first shown. -1 where it is above the
 // rows, or none is.
-bool row_at(ListBox b, int32_t x, int32_t y, int32_t& row) {
+bool row_at(rc::Cpu& c, ListBox b, int32_t x, int32_t y, int32_t& row) {
 	const ListBoxBase p = b.base();
 	int32_t below = y - p.top_margin();
 	if (below < 0) return false;
 	if (p.columns() != 1) {
-		row = (x - p.margin()) / (p.column_width() + p.gap()) * p.column_rows() + below / (p.row_height() + p.gap());
+		row = quotient(c, x - p.margin(), p.column_width() + p.gap(), "list_box_row_at") * p.column_rows() +
+		      quotient(c, below, p.row_height() + p.gap(), "list_box_row_at");
 		return true;
 	}
 	const NameList rows = p.rows();
@@ -128,7 +134,7 @@ CIV3_THISCALL(list_box_mouse_move, 2) {
 	b.mouse_x() = s32(A(0));
 	b.mouse_y() = s32(A(1));
 	int32_t k;
-	if (!row_at(b, s32(A(0)), s32(A(1)), k)) return 0;
+	if (!row_at(c, b, s32(A(0)), s32(A(1)), k)) return 0;
 	const int32_t row = b.top() + k;
 	if (row >= p.rows().count()) return 0;
 	if (row == p.selected()) {
@@ -160,7 +166,7 @@ CIV3_THISCALL(list_box_mouse_down, 2) {
 	b.mouse_x() = s32(A(0));
 	b.mouse_y() = s32(A(1));
 	int32_t k;
-	if (!row_at(b, s32(A(0)), s32(A(1)), k)) return 0;
+	if (!row_at(c, b, s32(A(0)), s32(A(1)), k)) return 0;
 	if (k >= b.shown()) return 0;
 	const int32_t row = b.top() + k;
 	const NameList rows = p.rows();
@@ -275,7 +281,7 @@ CIV3_THISCALL(list_box_key_down, 1) {
 	const int32_t count = rows.count();
 	b.mouse_x() = -1;
 	b.mouse_y() = -1;
-	int32_t columns = count / p.column_rows();
+	int32_t columns = quotient(c, count, p.column_rows(), "list_box_key_down");
 	if (p.column_rows() * columns < count) ++columns;
 	const int32_t last_shown = b.shown() + b.top() - 1;
 	if (p.selected() == -1) p.selected() = 0;
@@ -350,7 +356,7 @@ CIV3_THISCALL(list_box_key_down, 1) {
 	if (selected < b.top() || selected >= b.shown() + b.top()) b.top() = selected;
 	const Form form = b.window();
 	civ3::call_method(c, civ3_window_scroll_v_to, form.addr, {u32(b.top())});
-	civ3::call_method(c, civ3_window_scroll_h_to, form.addr, {u32(b.top() / p.columns())});
+	civ3::call_method(c, civ3_window_scroll_h_to, form.addr, {u32(quotient(c, b.top(), p.columns(), "list_box_key_down"))});
 	if (const uint32_t callback = b.on_select()) civ3::call_indirect(c, callback, {selected_id(c, b)});
 	if (const uint32_t parent = parent_of(b)) civ3::call_virtual(c, parent, 0x104, {selected_id(c, b)});
 	if (const uint32_t parent = parent_of(b))

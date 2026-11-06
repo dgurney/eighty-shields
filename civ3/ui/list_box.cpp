@@ -14,7 +14,7 @@ CIV3_RECOMPILED(surface_wrap);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_RECOMPILED(window_shown);
 CIV3_HAND_WRITTEN(list_part_reset);
-CIV3_RECOMPILED(list_box_draw);
+CIV3_HAND_WRITTEN(list_box_draw);
 CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(window_scroll_v_to);
 CIV3_RECOMPILED(window_scroll_h_to);
@@ -30,6 +30,11 @@ namespace {
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
+// idiv's quotient, which traps as the original's does.
+int32_t quotient(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
+	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(c, fn);
+	return a / b;
+}
 
 // The slots of the parent that a selection tells: of the id that is
 // selected, then of its id and list_box_notice; and of what it holds at
@@ -53,7 +58,7 @@ void scroll_ranges(rc::Cpu& c, ListBoxBase b, Form w, uint32_t flags) {
 		call_method(c, civ3_window_scroll_v_range, w.addr, {0, u32(minus(count, 1))});
 		call_method(c, civ3_window_scroll_v_page, w.addr, {u32(minus(b.column_rows(), 1))});
 	} else if (flags & ListBox::scrolls_across) {
-		call_method(c, civ3_window_scroll_h_range, w.addr, {0, u32(count / b.column_rows() - 1)});
+		call_method(c, civ3_window_scroll_h_range, w.addr, {0, u32(quotient(c, count, b.column_rows(), "list_box_scroll_ranges") - 1)});
 		call_method(c, civ3_window_scroll_h_page, w.addr, {u32(b.columns())});
 	}
 }
@@ -226,7 +231,7 @@ int32_t list_box_attach(rc::Cpu& c, ListBoxBase self, uint32_t parent, int32_t x
 	}
 	call_method(c, civ3_surface_set_font, surface.addr, {b.fonts()[0], b.fonts()[1], b.fonts()[2], 0});
 	call_method(c, civ3_window_scroll_v_to, w.addr, {u32(box.top())});
-	call_method(c, civ3_window_scroll_h_to, w.addr, {u32(box.top() / b.columns())});
+	call_method(c, civ3_window_scroll_h_to, w.addr, {u32(quotient(c, box.top(), b.columns(), "list_box_attach"))});
 	return 0;
 }
 

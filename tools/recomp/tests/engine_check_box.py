@@ -33,7 +33,7 @@ KINDS = {"popup-choices-memory": 2, "popup-choices-derived": 1, "popup-choices-f
          "check-box-memory": 2, "check-box-derived": 1, "check-box": 4, "check-box-form": 4, "check-box-id": 3, "check-box-row": 3, "check-box-mask": 4}
 ORDER = list(KINDS)
 from . import drawing as _drawing
-GUESTS = {k: (("thiscall0", None), ("cdecl1", None), ("menu_surface_rect", None), ("menu_surface_area", None)) + _drawing.GUESTS["drawing-font"] for k in ("check-box", "check-box-form", "check-box-part",
+GUESTS = {k: (("thiscall0", None), ("cdecl1", None), ("menu_surface_rect", None), ("menu_surface_area", None)) + _drawing.GUESTS["drawing-font"] + _drawing.GUESTS["drawing-surface-live"] for k in ("check-box", "check-box-form", "check-box-part",
                                                                   "radio-list", "radio-list-form", "radio-list-part", "popup-choices-full")}
 # The radio list (0x0061c7e0): the form at 0x28, the list's part at 0x5a0.
 RADIO_SIZE, RADIO_FORM, RADIO_BASE = 0x69C, 0x28, 0x5A0
@@ -116,8 +116,15 @@ def choices(rng, lay, st, edge, ctx, memory=False, places=None, guests=None):
         if kind in (1, 16):
             member = a + (0x84 if kind == 1 else 0x60)
             engine_choice_draw.complete(rng, lay, st, places, guests, ctx, None, member, form, part, kind == 16)
+        if kind == 2:
+            # The list box's (the choices themselves): what its measure
+            # reads, and its form's flags and surface.
+            from . import engine_list_box_draw
+            engine_list_box_draw.measure_fields(rng, lay, st, a, part, places, guests, ctx, n)
+            st.write(form + 0x9C, d(rng.choice((0, 0x20, 0x40))))
+            st.write(form + 0x274, engine_choice_draw.surface_bytes(rng, lay, st, places, guests, ctx))
         st.write(a + 0x128, d(rng.randrange(0, 9)))
-        # The list box's layout count (0x14), which its draw adds to.
+        # The list box's layout (0x14), which its draw rewrites.
         st.write(a + 0x14, d(rng.randrange(0, 4)))
     return a
 

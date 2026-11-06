@@ -678,6 +678,9 @@ file_browser_file_icon = { address = 0x00cc3e74, size = 0x2c }
 file_browser_up_icon = { address = 0x00cc3ecc, size = 0x2c }
 # The list box whose row its callback draws, while it does.
 list_box_drawing = { address = 0x00cadfb8 }
+# The row a list box's row's draw is given, less the first shown, which its
+# callers leave for it (civ3/ui/list_box_draw.cpp).
+list_box_shown_row = { address = 0x00cadfbc }
 # The game's file window while it is open (0x004a0650 and its peers set it,
 # its close clears it).
 file_window_open = { address = 0x009b9c04 }
@@ -15461,8 +15464,7 @@ level = "native"
 # box"). The compiler inlines its getters, its set-up and the name list's
 # next name and find of an id. The box (list-box) is a box as the game makes one: its vbtable,
 # form, list's part with its rows (name-list's), look and parent (with
-# callbacks at the slots a selection calls), its scroll bars' and the draw's
-# stubs.
+# callbacks at the slots a selection calls) and its scroll bars' stubs.
 [list_box_add]
 address = 0x00618a10
 args = ["ecx=list-box", "string", "span:0,477", "only-of:0,1"]
@@ -15541,9 +15543,12 @@ args = ["ecx=drawing-markup-surface", "drawing-markup-text", "one-of:0,1,8,16,24
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "int32" }
 
+# The list box's measure (civ3/ui/list_box_draw.cpp).
 [list_box_draw]
 address = 0x00616160
-recompiled = true
+args = ["ecx=list-box-measured"]
+globals = { scroll_bar_width = "only-of:10,20" }
+level = "readable"
 
 [window_scroll_v_to]
 address = 0x00605340
@@ -21495,6 +21500,15 @@ level = "readable"
 [list_box_key_down]
 address = 0x00616fc0
 args = ["ecx=list-box-drawn-form", "list-box-key"]
+level = "readable"
+
+# The list box's row's draw (civ3/ui/list_box_draw.cpp), its own vtable's
+# slot 0.
+[list_box_draw_row]
+address = 0x00617540
+args = ["ecx=list-box-drawn", "list-box-row"]
+globals = { jgl = "drawing-jgl", list_box_shown_row = "list-box-shown-row" }
+returns = "none"
 level = "readable"
 
 # The text sprites' load from jackal.pcx and release

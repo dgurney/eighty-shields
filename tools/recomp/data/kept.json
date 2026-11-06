@@ -747,6 +747,8 @@
   "list_box_construct": {"frame": [], "registers": []},
   "list_box_delete": {"frame": [], "registers": []},
   "list_box_delete_thunk": {"frame": [], "registers": []},
+  "list_box_draw": {"frame": [], "registers": []},
+  "list_box_draw_row": {"frame": [], "registers": []},
   "list_box_find": {"frame": [], "registers": []},
   "list_box_forget_hover": {"frame": [], "registers": []},
   "list_box_form_slot_e8": {"frame": [], "registers": []},

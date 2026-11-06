@@ -275,6 +275,10 @@ from . import engine_choice_draw
 KINDS |= engine_choice_draw.KINDS
 ORDER += engine_choice_draw.ORDER
 GUESTS |= engine_choice_draw.GUESTS
+from . import engine_list_box_draw
+KINDS |= engine_list_box_draw.KINDS
+ORDER += engine_list_box_draw.ORDER
+GUESTS |= engine_list_box_draw.GUESTS
 from . import engine_list_controls
 KINDS |= engine_list_controls.KINDS
 ORDER += engine_list_controls.ORDER
@@ -792,8 +796,10 @@ def list_box_bytes(rng: random.Random, lay, st, edge: int | None, places: dict[s
     obj[w + 0x274 + 0x1C:w + 0x274 + 0x20] = d(rng.randrange(1, 4))
     p = LIST_BOX_BASE
     columns = rng.choice((1, 1, 2, 3))
+    # Its height a few rows' at least: the attach divides by the rows that
+    # fit a fixed one.
     for at, v in ((0x28, rng.randrange(0, 200)), (0x2C, rng.randrange(0, 200)),
-                  (0x30, rng.choice((0, 16, 40, 200, 400))), (0x34, rng.randrange(16, 400)),
+                  (0x30, rng.choice((0, 16, 40, 200, 400))), (0x34, rng.randrange(100, 400)),
                   (0x38, rng.choice((0, 8, 24, 300))), (0x58, columns), (0x5C, rng.randrange(1, 5)),
                   (0x60, rng.randrange(16, 400)), (0x64, rng.randrange(16, 400))):
         obj[p + at:p + at + 4] = d(v)
@@ -806,11 +812,29 @@ def list_box_bytes(rng: random.Random, lay, st, edge: int | None, places: dict[s
     b[0x18:0x1C] = d(0)
     obj[p + 0xC0:p + 0xF0] = b
     obj[p + 0xF0:p + 0xF4] = d(rng.choice([-1] + list(range(n + 1))))
+    # What its measure (list_box_draw) reads as the part's reset and its
+    # owners leave it: its look (3 once its bounds are set), its margins
+    # and gap, a row's height of its own (-1, or the scenario screen's
+    # 0x1e), its columns (the reset's one) and a column's most rows (the
+    # reset's 0x12, or fewer), and the box's chosen row's frame (the
+    # clear's 2, the scenario screen's 0).
+    obj[p + 0x24:p + 0x28] = d(rng.choice((3, 3, 0, 1, 2)))
+    for at, v in ((0x3C, rng.choice((0, 0, 4))), (0x40, rng.choice((0, 0, 3))), (0x44, rng.randrange(0, 6)),
+                  (0x48, rng.choice((6, 6, 0, 2))), (0x4C, rng.choice((-1, -1, 0x1E))),
+                  (0x50, rng.choice((1, 1, 1, 2, 3))), (0x54, rng.choice((0x12, rng.randrange(1, 9))))):
+        obj[p + at:p + at + 4] = d(v)
+    # Its text styles, the reset's (the part's image defaults) or an
+    # owner's colour.
+    for k in range(3):
+        for at, v in ((0x80, rng.choice(((0, -1, -1)[k], 0x80000000))), (0x8C, -1), (0x98, 1), (0xA4, 1)):
+            obj[p + at + 4 * k:p + at + 4 * k + 4] = d(v)
+    obj[0x40:0x44] = d(rng.choice((2, 2, 0)))
     obj[0x10:0x14] = d(rng.randrange(2))
     obj[0x14:0x18] = d(rng.randrange(4))
     obj[0x2C:0x30] = d(rng.randrange(n + 1))
     obj[0x30:0x34] = d(rng.randrange(1, 5))
-    obj[0x34:0x38] = d(rng.randrange(0, 12))
+    # Its lines, its rows' added up.
+    obj[0x34:0x38] = d(sum(lines for _, _, lines in rows))
     obj[0x58:0x5C] = d(maybe(rng, 0.6, lambda: guests["cdecl1"]))
     return obj
 
@@ -1326,6 +1350,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_check_box.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_choice_draw.KINDS:
         return engine_choice_draw.value(rng, lay, st, base, edge, places, guests, ctx)
+    if base in engine_list_box_draw.KINDS:
+        return engine_list_box_draw.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_menus.KINDS:
         return engine_menus.value(rng, lay, st, base, edge, places, guests, ctx)
     if base in engine_list_controls.KINDS:

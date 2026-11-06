@@ -34,7 +34,7 @@ struct ListBoxBaseLayout {
 	int32_t height;                    // 0x34
 	int32_t text_indent;               // 0x38, which a row's text leaves at its left (the radio list's and the check box's pictures)
 	int32_t top_margin;                // 0x3c, above the rows, where the mouse finds none
-	int32_t unknown_40;                // 0x40
+	int32_t unknown_40;                // 0x40, below the rows, as the top margin is above them (the measure)
 	int32_t margin;                    // 0x44, at the left and the right of the columns
 	int32_t gap;                       // 0x48, between rows and between columns
 	// A row's height, or -1 for the pictures' (the radio list's and the
@@ -137,22 +137,24 @@ struct ListBoxLayout {
 	int32_t unknown_0c;                // 0x0c, 0 from the clear; rows are marked (several chosen) where set
 	int32_t selecting;                 // 0x10, which makes a row's selection redo its work for the selected row
 	int32_t layout;                    // 0x14, changed by the draw where the rows no longer fit as they did [guess]
-	int32_t unknown_18;                // 0x18, -1 from the scenario screen
-	uint32_t row_color;                // 0x1c, a 16-bit colour [guess: of the chosen row]
-	int32_t unknown_20;                // 0x20, 0x24 from the scenario screen
+	int32_t unknown_18;                // 0x18, the chosen row's text colour, or -1 for the part's background; -1 from the scenario screen
+	uint32_t row_color;                // 0x1c, the chosen row's fill (or tint) where the window has the focus, or -1 for none
+	int32_t unknown_20;                // 0x20, the fill's tint in percent (jgl's TintFill), or 0 for a plain fill; 0x24 from the scenario screen
 	int32_t mouse_x;                   // 0x24, -1 from the clear
 	int32_t mouse_y;                   // 0x28
 	int32_t top;                       // 0x2c, the first row shown
 	int32_t shown;                     // 0x30, how many rows fit
 	int32_t lines;                     // 0x34, the rows' lines added up
+	// The chosen row's frame: its two colours and its thickness, which
+	// the measure also leaves around each row's text.
 	int32_t unknown_38;                // 0x38
 	int32_t unknown_3c;                // 0x3c
 	int32_t unknown_40;                // 0x40, 0 from the scenario screen
 	int32_t unknown_44;                // 0x44, the sound of the mouse onto a row (a text)
 	uint32_t frame;                    // 0x48, nine sprites, the frame's pieces
-	uint32_t row_draw;                 // 0x4c, a function that draws a row
-	uint32_t unknown_50;               // 0x50, 0 from the clear
-	uint32_t unknown_54;               // 0x54, 0 from the clear; cdecl (form, 0, 0, 0), which draws the background instead where it answers nonzero
+	uint32_t row_draw;                 // 0x4c, cdecl (form, id, row shown, left, top, height), which draws on a row
+	uint32_t unknown_50;               // 0x50, 0 from the clear; cdecl (form, id, row, rect, text), which draws the whole row where it answers nonzero
+	uint32_t unknown_54;               // 0x54, 0 from the clear; cdecl, which draws the background instead where it answers nonzero: (form, 0, 0, 0) from the paint, (form, id, row shown, rect) from the row's draw
 	uint32_t on_select;                // 0x58, cdecl, called with the selected row's id, or null
 	uint32_t unknown_5c;               // 0x5c, 0 from the clear
 	uint8_t pad1[0x6d8 - 0x60];
