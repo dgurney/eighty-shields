@@ -125,7 +125,7 @@ CIV3_HAND_WRITTEN(button_create);
 CIV3_RECOMPILED(sprite_from_surface);
 CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(window_create);
-CIV3_RECOMPILED(window_set_state);
+CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(surface_set_style0);
@@ -1153,7 +1153,7 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 	method_at(c, depth, civ3_window_create, self,
 	          {u32(left), u32(top), 0x100, 0xad, globals::str_none, 0x20, globals::main_screen, 0, 0});
 	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
-	method_at(c, depth, civ3_window_set_state, self, {0x80000000});
+	method_at(c, depth, civ3_form_clear, self, {0x80000000});
 	// The close button, of the sprites' size, at the top right.
 	const uint32_t bw = rc::rd32(c.mem, globals::close_button_sprites + 0x18);
 	const uint32_t bh = rc::rd32(c.mem, globals::close_button_sprites + 0x1c);

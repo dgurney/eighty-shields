@@ -9430,7 +9430,7 @@ level = "native"
 # game's start, a timer, the network's game and its host's end, the idle
 # message pump, a window closed, the sound stopped, the end's screens and
 # the game's cleanup.
-[window_set_state]
+[form_clear]
 address = 0x00602230
 args = ["ecx=window-fill-target", "surface-color"]
 globals = { window_debug_outline = "only-of:0", jgl = "window-jgl" }
@@ -12630,11 +12630,7 @@ recompiled = true
 address = 0x00615ce0
 recompiled = true
 
-[sub_00607270]
-address = 0x00607270
-recompiled = true
-
-[window_draw]
+[window_set_host]
 address = 0x00609d90
 args = ["window-position"]
 globals = { window_host = "only-of:0", jgl = "object:thiscall4@0x28", "window_screen_surface+4" = "window-screen-jgl", scroll_bar_width = "window-scroll-width" }
@@ -14765,7 +14761,7 @@ recompiled = true
 address = 0x004f0cd0
 recompiled = true
 
-[window_draw_cursor]
+[form_fill_area]
 address = 0x00602360
 args = ["ecx=window-fill-target", "window-fill-rect", "surface-color"]
 globals = { window_debug_outline = "only-of:0", jgl = "window-jgl" }

@@ -36,12 +36,12 @@ EXCEPTIONS: dict[str, Unreachable] = {
         ("its only caller, 0x0056c31a, pushes the constant flags 0x9a87 and nothing takes the entry's address, "
          "so the steps of flags 0x8, 0x10, 0x20, 0x100, 0x400, 0x2000 and 0x4000 never run "
          "(docs/re/engine-legacy.md, Unused engine start options)")),
-    "window_set_state": Unreachable(
+    "form_clear": Unreachable(
         (0x00602301, 0x00602308, 0x00602314, 0x00602316, 0x0060231D, 0x00602327, 0x00602329),
         ("the debug outline's colour at 0x00cac2ec is loader zero: its only references are the loads at "
          "0x006022f6, 0x00602329 and 0x006023ed, with no store, address escape or data pointer "
          "(docs/re/engine-windows.md, Filling a form)")),
-    "window_draw_cursor": Unreachable(
+    "form_fill_area": Unreachable(
         (0x006023F7,),
         ("the debug outline's colour at 0x00cac2ec is loader zero: its only references are loads "
          "(docs/re/engine-windows.md, Filling a form)")),

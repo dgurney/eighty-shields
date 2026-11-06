@@ -64,7 +64,7 @@ CIV3_RECOMPILED(campaign_score);
 CIV3_RECOMPILED(sprite_copy_surface);
 CIV3_RECOMPILED(sprite_from_surface);
 CIV3_RECOMPILED(window_set_rect);
-CIV3_RECOMPILED(window_draw);
+CIV3_RECOMPILED(window_set_host);
 CIV3_RECOMPILED(window_show);
 CIV3_RECOMPILED(button_create);
 CIV3_RECOMPILED(button_set_tooltip);
@@ -439,9 +439,9 @@ bool civ3::hall_of_fame::screen_init(Cpu& c, CampaignScreen screen, uint8_t show
 	};
 	const int32_t left = half(globals::screen_width, screen.width()), top = half(globals::screen_height, screen.height());
 	// The four calls leave their arguments on the stack until the last.
-	call_at(c, depth, civ3_window_draw, {screen.addr});
+	call_at(c, depth, civ3_window_set_host, {screen.addr});
 	call_at(c, depth + 4, civ3_window_show, {screen.addr});
-	call_at(c, depth + 8, civ3_window_draw, {globals::main_screen});
+	call_at(c, depth + 8, civ3_window_set_host, {globals::main_screen});
 	call_at(c, depth + 12, civ3_window_show, {globals::main_screen});
 	const auto at = [](int32_t base, int32_t d) { return static_cast<uint32_t>(base + d); };
 	// A button's images: three sprites one after another, the first of

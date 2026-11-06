@@ -521,7 +521,7 @@ CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(check_box_set_text);
 CIV3_RECOMPILED(window_set_rect);
-CIV3_RECOMPILED(window_set_state);
+CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(window_set_bounds);
 CIV3_RECOMPILED(button_create);
 CIV3_RECOMPILED(button_set_tooltip);
@@ -590,7 +590,7 @@ CIV3_THISCALL(p_key_toggle, 0) {
 	rect.bottom() = static_cast<int32_t>(rd(c, g::screen_height));
 	if (!civ3::call_method(c, civ3_window_set_rect, prefs.addr, {rect.addr, 0, 0, 0, 0, 0})) {
 		civ3::call_virtual(c, rd(c, g::jgl), 0xb4);
-		civ3::call_method(c, civ3_window_set_state, prefs.addr, {0x80000000u});
+		civ3::call_method(c, civ3_form_clear, prefs.addr, {0x80000000u});
 		const civ3::Sprite checkbox_image(c, g::check_box_sprites);
 		for (uint32_t i = 0; i < 33; ++i) {
 			const civ3::PreferenceCheckBox box = prefs.box(i);

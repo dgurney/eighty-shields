@@ -55,7 +55,7 @@ CIV3_RECOMPILED(text_field_init);
 CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(window_set_state);
+CIV3_RECOMPILED(form_clear);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_RECOMPILED(message_log_reset);
 CIV3_RECOMPILED(tile_effects_clear);
@@ -428,9 +428,9 @@ void people_turns(rc::Cpu& c) {
 	};
 	const auto hide_windows = [&] {
 		virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
-		method_at(c, depth, civ3_window_set_state, globals::main_screen, {window_hidden});
+		method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
 		virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
-		method_at(c, depth, civ3_window_set_state, globals::turn_window, {window_hidden});
+		method_at(c, depth, civ3_form_clear, globals::turn_window, {window_hidden});
 	};
 	const auto label = [&](uint32_t k) {
 		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
@@ -669,7 +669,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			const int32_t x = (y & 1) + (t % half) * 2;
 			method_at(c, depth, civ3_window_open, globals::turn_window, {0});
 			virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
-			method_at(c, depth, civ3_window_set_state, globals::main_screen, {window_hidden});
+			method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
 			method_at(c, depth, civ3_message_log_start, globals::message_log);
 			const Unit selected{c.mem, Field<uint32_t>(c.mem, globals::main_screen_unit)};
 			if (selected)
@@ -701,9 +701,9 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 					ui::construct_game_popup(c, depth, GamePopup(c, popup));
 					call_at(c, depth, civ3_input_pause);
 					virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
-					method_at(c, depth, civ3_window_set_state, globals::main_screen, {window_hidden});
+					method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
 					virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
-					method_at(c, depth, civ3_window_set_state, globals::turn_window, {window_hidden});
+					method_at(c, depth, civ3_form_clear, globals::turn_window, {window_hidden});
 					method_at(c, depth, civ3_message_log_reset, globals::message_log, {0});
 					virtual_at(c, depth, popup, Popup::text_slot,
 					           {globals::script_path, globals::str_mp_enter_admin_password, none, 0, popup_flags_password, 0});
@@ -749,7 +749,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 		method_at(c, depth, civ3_message_log_reset, globals::message_log, {1});
 		const uint32_t focus = Field<uint32_t>(c.mem, globals::focus_window);
 		const uint32_t state = focus ? virtual_at(c, depth, focus, 0xc0) : 0xffu;
-		method_at(c, depth, civ3_window_set_state, globals::turn_window, {state});
+		method_at(c, depth, civ3_form_clear, globals::turn_window, {state});
 		method_at(c, depth, civ3_window_close, globals::turn_window);
 		call_at(c, depth, civ3_sound_stop);
 		direct_at<game::reset>(c, depth);

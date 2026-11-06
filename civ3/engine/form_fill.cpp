@@ -1,6 +1,5 @@
-// A form's surface cleared or a rectangle of it filled (0x00602230 and
-// 0x00602360, named window_set_state and window_draw_cursor, guesses that
-// predate this), and its making at a rectangle (window_set_rect). A form
+// A form's surface cleared or a rectangle of it filled (form_clear,
+// form_fill_area), and its making at a rectangle (window_set_rect). A form
 // of flag 0x80000 inside another form instead has its surface copied into
 // its parent's at its place, and outlined in the debug colour where one is
 // set (docs/re/engine-windows.md, "Filling a form").
@@ -37,7 +36,7 @@ int32_t surface_size(rc::Cpu& c, Form form, uint32_t slot) {
 } // namespace
 
 // The surface cleared to `color`, or copied into the parent's.
-CIV3_THISCALL(window_set_state, 1) {
+CIV3_THISCALL(form_clear, 1) {
 	const Form form(c, c.ecx);
 	const uint32_t parent = drawing_parent(c, form);
 	const uint32_t surface = form.surface().addr;
@@ -56,7 +55,7 @@ CIV3_THISCALL(window_set_state, 1) {
 
 // The rectangle filled with `color`, or that part of the surface copied
 // into the parent's. 0 for the copy.
-CIV3_THISCALL(window_draw_cursor, 2) {
+CIV3_THISCALL(form_fill_area, 2) {
 	const Form form(c, c.ecx);
 	const uint32_t rect = A(0);
 	const uint32_t parent = drawing_parent(c, form);

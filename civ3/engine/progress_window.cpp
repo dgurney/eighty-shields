@@ -14,7 +14,7 @@ CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(progress_window_reset);
 CIV3_HAND_WRITTEN(progress_window_delete);
 CIV3_RECOMPILED(window_set_rect);
-CIV3_RECOMPILED(sub_00607270);
+CIV3_HAND_WRITTEN(window_draw_frame_parts);
 
 namespace {
 
@@ -86,7 +86,7 @@ CIV3_THISCALL(progress_window_open, 4) {
 }
 
 // Its slot 0x138, a part of its frame drawn: the window's (a tail jump).
-CIV3_THISCALL(progress_window_draw_frame, 1) { return civ3::call_method(c, civ3_sub_00607270, c.ecx, {A(0)}); }
+CIV3_THISCALL(progress_window_draw_frame, 1) { return civ3::call_method(c, civ3_window_draw_frame_parts, c.ecx, {A(0)}); }
 
 // Its deleting destructor, whose destructor is the form's, and its surface's,
 // from the surface's place in it.

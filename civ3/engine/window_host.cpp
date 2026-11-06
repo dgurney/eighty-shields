@@ -1,8 +1,7 @@
 // The window that the game's own (host) window takes its frame from
-// (0x00cad30c): set by 0x00609d90 (named window_draw, a guess that predates
-// it), which moves the host window over its outer rectangle; and the
-// pointer's conversion to a window's coordinates, which subtracts the host
-// window's corner for that window (docs/re/engine-windows.md, "The host
+// (0x00cad30c): set by window_set_host, which moves the host window over
+// its outer rectangle; and the pointer's conversion to a window's
+// coordinates, which subtracts the host window's corner for that window (docs/re/engine-windows.md, "The host
 // window").
 #include "civ3/ui/controls.h"
 
@@ -34,7 +33,7 @@ CIV3_THISCALL(window_from_pointer, 2) {
 // The host window's window set; the host window moved and sized to its
 // outer rectangle on the screen (jgl's SetWindowPos, slot 0x28), and the
 // window moved to the host's corner.
-CIV3_CDECL(window_draw) {
+CIV3_CDECL(window_set_host) {
 	const uint32_t host = A(0);
 	rc::wr32(c.mem, civ3::globals::window_host, host);
 	if (!host) return c.eax;

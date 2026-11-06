@@ -63,7 +63,7 @@ CIV3_HAND_WRITTEN(prefs_write_int);
 CIV3_HAND_WRITTEN(prefs_read_setup);
 CIV3_HAND_WRITTEN(prefs_write_setup);
 CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(window_set_state);
+CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(window_blit);
 CIV3_RECOMPILED(sound_mixer_set_volume);
 CIV3_RECOMPILED(replay_clear);
@@ -653,7 +653,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 	const uint32_t form = call_at(c, depth, civ3_get_popup_form);
 	jgl_format();
 	const uint32_t screen = globals::main_screen;
-	method_at(c, depth, civ3_window_set_state, screen, {0x80000000});
+	method_at(c, depth, civ3_form_clear, screen, {0x80000000});
 	call_at(c, depth, civ3_prefs_read_setup, {0});
 	volumes();
 	method_at(c, depth, civ3_replay_clear, globals::replay);

@@ -43,7 +43,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_RECOMPILED(game_has_debug_bit);
 CIV3_RECOMPILED(city_form_center);
-CIV3_RECOMPILED(window_set_state);
+CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(advisors_can_close);
 CIV3_RECOMPILED(message_log_reset);
 CIV3_RECOMPILED(main_screen_center_on);
@@ -75,7 +75,7 @@ CIV3_RECOMPILED(sounds_on);
 CIV3_RECOMPILED(play_named_sound);
 CIV3_RECOMPILED(city_citizen_at);
 CIV3_RECOMPILED(id_list_object);
-CIV3_RECOMPILED(window_draw_cursor);
+CIV3_RECOMPILED(form_fill_area);
 CIV3_RECOMPILED(city_form_citizen_tip);
 CIV3_RECOMPILED(city_form_draw_highlighted_yields);
 CIV3_RECOMPILED(city_form_hover_lists);
@@ -395,7 +395,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 	call_method(c, civ3_city_form_center, self.addr);
 	if (City(c, self.city()).order().type() == City::unit) load_unit_animation(c, self);
 	const uint32_t jgl = rc::rd32(c.mem, self.addr + Form::surface_at + 4);
-	call_method(c, civ3_window_set_state, self.addr, {jgl ? call_virtual(c, jgl, 0xc0) : 0xff});
+	call_method(c, civ3_form_clear, self.addr, {jgl ? call_virtual(c, jgl, 0xc0) : 0xff});
 	if (shown(globals::advisors) && static_cast<uint8_t>(call_method(c, civ3_advisors_can_close, globals::advisors))) {
 		call_virtual(c, globals::advisors, 0x114);
 		call_method(c, civ3_window_close, globals::advisors);
@@ -745,7 +745,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 		const auto n = method_at(c, depth, civ3_city_citizen_at, city().addr, {u32(x), u32(y), box});
 		const uint32_t citizen = method_at(c, depth, civ3_id_list_object, city().citizens().addr, {n});
 		if (citizen) {
-			method_at(c, depth, civ3_window_draw_cursor, form, {box, state()});
+			method_at(c, depth, civ3_form_fill_area, form, {box, state()});
 			method_at(c, depth, civ3_city_draw_citizens, city().addr, {surface_of(self), box, 0});
 			if (static_cast<int32_t>(method_at(c, depth, civ3_city_citizen_at, city().addr, {u32(x), u32(y), box})) !=
 			    at(CityForm::hover_citizen_at)) {
@@ -847,7 +847,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 		at(CityForm::hover_citizen_at) = -1;
 	}
 	if (byte(CityForm::citizens_due_at)) {
-		method_at(c, depth, civ3_window_draw_cursor, form, {box, state()});
+		method_at(c, depth, civ3_form_fill_area, form, {box, state()});
 		method_at(c, depth, civ3_city_draw_citizens, city().addr, {surface_of(self), box, 0});
 		virtual_at(c, depth, form, CityForm::arrange_slot);
 		byte(CityForm::citizens_due_at) = 0;
@@ -1164,7 +1164,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	const int32_t top = (Field<int32_t>(c.mem, globals::screen_height) - i32(form + CityForm::citizens_size_at + 4)) / 2;
 	if (const uint32_t jgl_surface = rc::rd32(c.mem, surface + 4)) virtual_at(c, depth, jgl_surface, 0xc4);
 	jgl_rgb565();
-	method_at(c, depth, civ3_window_set_state, form, {0x80000000});
+	method_at(c, depth, civ3_form_clear, form, {0x80000000});
 	{
 		const uint32_t jgl_surface = rc::rd32(c.mem, surface + 4);
 		const uint32_t state = jgl_surface ? virtual_at(c, depth, jgl_surface, 0xc0) : 0xff;

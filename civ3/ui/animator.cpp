@@ -14,8 +14,8 @@ CIV3_HAND_WRITTEN(window_refresh);
 CIV3_RECOMPILED(map_renderer_draw_changed);
 CIV3_RECOMPILED(map_renderer_draw_overlays);
 CIV3_RECOMPILED(map_list_flush);
-CIV3_RECOMPILED(window_set_state);
-CIV3_RECOMPILED(window_draw_cursor);
+CIV3_RECOMPILED(form_clear);
+CIV3_RECOMPILED(form_fill_area);
 CIV3_RECOMPILED(main_gui_animate);
 CIV3_RECOMPILED(main_screen_goto_path);
 CIV3_RECOMPILED(main_screen_mode_path);
@@ -110,7 +110,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 			drawn = true;
 		}
 	} else {
-		method_at(c, depth, civ3_window_set_state, map_form, {state});
+		method_at(c, depth, civ3_form_clear, map_form, {state});
 		self.center_x() = screen.center_x();
 		self.center_y() = screen.center_y();
 		// The middle tile's places a map's width or height back, where the
@@ -153,9 +153,9 @@ void animator_update(rc::Cpu& c, Animator self) {
 	// The cursor's state by the mode, kept where the screen asks it to.
 	const int32_t mode = screen.mode();
 	if ((mode == 0 || mode == MainScreen::mode_7f00) && !self.keep_cursor()) {
-		method_at(c, depth, civ3_window_draw_cursor, map_form, {self.dirty().addr, state});
+		method_at(c, depth, civ3_form_fill_area, map_form, {self.dirty().addr, state});
 	} else {
-		method_at(c, depth, civ3_window_set_state, map_form, {state});
+		method_at(c, depth, civ3_form_clear, map_form, {state});
 		self.keep_cursor() = 0;
 	}
 	method_at(c, depth, civ3_main_gui_animate, gui);
