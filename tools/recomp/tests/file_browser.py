@@ -210,6 +210,12 @@ def browser(rng: random.Random, lay, st, w: files.World | None, edge: int | None
                             [(i, name, rng.randrange(1, 3)) for i, name in rows], {0x4: "thiscall1"})
     for off, run in box.runs():
         b[LIST_BOX + off:LIST_BOX + off + len(run)] = run
+    # Its text colours, which list_box_attach (0x00616720) hands the surface
+    # when the browser opens: the base's constructor (0x0060bda0) copies the
+    # twelve of +0x80..+0xac from list_color_defaults (0x007300a8), in order.
+    for k, v in enumerate((0, -1, -1, -1, -1, -1, 1, 1, 1, 1, 1, 1)):
+        at = LIST_BOX + ui.LIST_BOX_BASE + 0x80 + 4 * k
+        b[at:at + 4] = d(v)
 
     def jgl() -> int:
         j = lay.place(4, 0)

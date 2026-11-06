@@ -41,10 +41,6 @@ EXCEPTIONS: dict[str, Unreachable] = {
         ("the debug outline's colour at 0x00cac2ec is loader zero: its only references are the loads at "
          "0x006022f6, 0x00602329 and 0x006023ed, with no store, address escape or data pointer "
          "(docs/re/engine-windows.md, Filling a form)")),
-    "form_fill_area": Unreachable(
-        (0x006023F7,),
-        ("the debug outline's colour at 0x00cac2ec is loader zero: its only references are loads "
-         "(docs/re/engine-windows.md, Filling a form)")),
     "window_present": Unreachable(
         (0x0060260A, 0x00602620),
         ("a form presents itself only once made: window_create (0x00602030) fails without the surface's "
@@ -57,14 +53,6 @@ EXCEPTIONS: dict[str, Unreachable] = {
         ("a Window's background surface (+0x19c) is only stored by its constructor and reset, which store 0 "
          "(0x00603685, 0x00603aba); the other stores to +0x19c (0x004efb0e, 0x00559a0e) are of other structures, "
          "and nothing takes the field's address (docs/re/engine-windows.md, Drawing a window)")),
-    "form_draw_to_screen": Unreachable(
-        (0x0060286F, 0x006028EB),
-        ("ui_defaults+0x14/0x1c/0x20 (0x00cad34c, 0x00cad354, 0x00cad358) have only loads, no store, address "
-         "escape or data pointer, so they keep the loader's zero (docs/re/engine-windows.md, Drawing a window)")),
-    "window_draw_frame_to_screen": Unreachable(
-        (0x00608602,),
-        ("ui_defaults+0x14 (0x00cad34c) has only loads, no store, address escape or data pointer "
-         "(docs/re/engine-windows.md, Drawing a window)")),
     "window_create_base": Unreachable(
         (0x00603F8E, 0x00604009, 0x00604039),
         ("its only caller, window_create (0x00602147), makes forms, whose slot 0x120 answers `this` in all 74 "
