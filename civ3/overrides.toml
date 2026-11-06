@@ -675,6 +675,11 @@ engine_input_last = { address = 0x00cad3ac }
 file_browser_folder_icon = { address = 0x00cc3ea0, size = 0x2c }
 file_browser_file_icon = { address = 0x00cc3e74, size = 0x2c }
 file_browser_up_icon = { address = 0x00cc3ecc, size = 0x2c }
+# The list box whose row its callback draws, while it does.
+list_box_drawing = { address = 0x00cadfb8 }
+# The game's file window while it is open (0x004a0650 and its peers set it,
+# its close clears it).
+file_window_open = { address = 0x009b9c04 }
 file_browser_icons_destructed = { address = 0x00cc3e28 }
 str_dot_dot = { address = 0x007309c0, size = 3 }
 str_filewin_illegalchar = { address = 0x007309f8, size = 20 }
@@ -15403,6 +15408,24 @@ level = "readable"
 address = 0x00628b20
 args = []
 globals = { file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", sprite_vtable = "image", jgl = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+# The list box's row callbacks (civ3/ui/file_browser_setup.cpp): the
+# browser's, and the game's file window's, which jumps to it. The list box
+# (0x00617e4a) passes its form, the row's item (the browser's are 0, 1 and
+# 2), its place and height.
+[file_browser_row_icon]
+address = 0x0062ac90
+args = ["row-icon-form", "only-of:0,1,2", "int32", "span:0,800", "span:0,600", "span:8,40"]
+globals = { list_box_drawing = "pointer-or-null:4", file_browser_folder_icon = "row-icon-folder", file_browser_file_icon = "row-icon-file", file_browser_up_icon = "row-icon-up", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[file_window_row_icon]
+address = 0x004a00f0
+args = ["row-icon-form", "only-of:0,1,2", "int32", "span:0,800", "span:0,600", "span:8,40"]
+globals = { list_box_drawing = "pointer-or-null:4", file_window_open = "pointer-or-null:4", file_browser_folder_icon = "row-icon-folder", file_browser_file_icon = "row-icon-file", file_browser_up_icon = "row-icon-up", jgl = "drawing-jgl" }
+returns = "none"
 level = "readable"
 
 [file_browser_folder_icon_destroy]

@@ -275,10 +275,14 @@ browser has extensions and its name's last `.` starts none of them
 (`file_browser_hides`, 0x00629860). Its icons, a folder's, a file's and the folder
 above's (0x00cc3ea0, 0x00cc3e74, 0x00cc3ecc), are static sprites, each with a bit
 of 0x00cc3e28 that its exit callback sets; the list box's row callback
-(0x0062ac90, and the file window's, 0x004a00f0, which jumps into it while the
-window is open) draws the row's icon a quarter of the folder icon's width into the
-row and centred in its height by its own. Both stay recompiled: they share code,
-and the tester cannot copy the span between them. OK (0x0062ac80)
+(`file_browser_row_icon`, 0x0062ac90, and the game's file window's,
+`file_window_row_icon`, 0x004a00f0, which jumps to it while that window is
+open, 0x009b9c04) draws, while a list box draws a row (0x00cadfb8, which the
+list box sets before it calls the callback at its +0x4c), the row's icon a
+quarter of the folder icon's width into the row and centred in its height by
+its own, after jgl's slot 0x9c. Only a pointer in data names 0x0062ac90, so
+the recompiler's metadata lists it, to make the file window's jump a tail
+call rather than a jump within one function. OK (0x0062ac80)
 accepts, and Cancel (0x0062abc0) sets the state to cancelled and ends the window's
 modal loop. Its close (0x00628cf0) resets its buttons, text field and list box,
 clears its strings as the constructor does, releases the three icons and destroys

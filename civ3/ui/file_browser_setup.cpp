@@ -36,6 +36,8 @@ CIV3_HAND_WRITTEN(file_browser_file_icon_construct);
 CIV3_HAND_WRITTEN(file_browser_file_icon_register);
 CIV3_HAND_WRITTEN(file_browser_up_icon_construct);
 CIV3_HAND_WRITTEN(file_browser_up_icon_register);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(file_browser_row_icon);
 
 namespace civ3::ui {
 
@@ -250,3 +252,34 @@ CIV3_ADAPTER(file_browser_set_file, civ3::ui::file_browser_set_file);
 CIV3_ADAPTER(file_browser_hides, civ3::ui::file_browser_hides);
 CIV3_ADAPTER(file_browser_cancel, civ3::ui::file_browser_cancel);
 CIV3_ADAPTER(file_browser_ok, civ3::ui::file_browser_ok);
+
+// row_icon(form, kind, _, x, y, height): the list box's row callback, while
+// a list box draws a row: the icon of a folder (0), a file (1) or the
+// folder above (2) into the form's surface, a quarter of the folder icon's
+// width into the row and centred in the row's height by its own, after
+// jgl's slot 0x9c.
+CIV3_CDECL(file_browser_row_icon) {
+	if (!rc::rd32(c.mem, civ3::globals::list_box_drawing)) return c.eax;
+	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x9c, {1, 1, 1});
+	const uint32_t form = A(0);
+	uint32_t sprite;
+	switch (A(1)) {
+	case 0: sprite = civ3::ui::folder_icon.sprite; break;
+	case 1: sprite = civ3::ui::file_icon.sprite; break;
+	case 2: sprite = civ3::ui::up_icon.sprite; break;
+	default: return c.eax;
+	}
+	const auto x = static_cast<int32_t>(A(3)), y = static_cast<int32_t>(A(4)), height = static_cast<int32_t>(A(5));
+	const civ3::Sprite icon(c, sprite);
+	const int32_t left = civ3::Sprite(c, civ3::ui::folder_icon.sprite).width() / 4 + x;
+	const int32_t top = (height - icon.height()) / 2 + y;
+	return civ3::call_method(c, civ3_sprite_draw, sprite,
+	                   {form ? form + civ3::Form::surface_at : 0, static_cast<uint32_t>(left), static_cast<uint32_t>(top), 0});
+}
+
+// The game's file window's row callback: the browser's while the window is
+// open (a tail jump).
+CIV3_CDECL(file_window_row_icon) {
+	if (!rc::rd32(c.mem, civ3::globals::list_box_drawing) || !rc::rd32(c.mem, civ3::globals::file_window_open)) return c.eax;
+	return civ3::call(c, civ3_file_browser_row_icon, {A(0), A(1), A(2), A(3), A(4), A(5)});
+}

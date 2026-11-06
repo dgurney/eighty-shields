@@ -29,6 +29,10 @@ bar's hover (civ3/ui/menu_bar.cpp).
 - sink-hit-x, sink-hit-y: a screen point by the host's corner, which jgl's
   GetWindowRect (window_host_rect) answers from the state's first results:
   by its edges and corners, in its caption and within.
+- row-icon-folder, row-icon-file, row-icon-up: the file browser's icons,
+  static sprites of 16 by 16 pixels (jackal.pcx's, 0x006290d0) with their
+  jgl sprites; row-icon-form: the form a list box draws its rows in, with
+  its surface, or none.
 """
 
 from __future__ import annotations
@@ -37,7 +41,8 @@ import struct
 
 KINDS = {"progress-window-painted": 6, "progress-jgl": 1, "menu-bar-hovered": 6, "menu-bar-hover-x": 1,
          "menu-bar-hover-y": 1, "menu-bar-last-x": 1, "menu-bar-last-y": 1, "sink-defaults": 4, "sink-x": 1,
-         "sink-y": 1, "sink-host": 5, "sink-hit-x": 1, "sink-hit-y": 1}
+         "sink-y": 1, "sink-host": 5, "sink-hit-x": 1, "sink-hit-y": 1,
+         "row-icon-folder": 1, "row-icon-file": 1, "row-icon-up": 1, "row-icon-form": 2}
 ORDER = list(KINDS)
 
 # The opener's colours for a jgl format of 1 and otherwise (0x005584f0).
@@ -192,4 +197,24 @@ def value(rng, lay, st, base: str, edge, places: dict, guests: dict, ctx: dict):
         if base.endswith("y"):
             offsets += (caption - 1, caption, caption + 1)
         return (ctx["sink-corner"][base.endswith("y")] + rng.choice(offsets)) & 0xFFFFFFFF
+    if base in ("row-icon-folder", "row-icon-file", "row-icon-up"):
+        from .state import Sparse
+        at = places["file_browser_" + base[len("row-icon-"):] + "_icon"]
+        a = drawing.value(rng, lay, st, "drawing-sprite", 2, places, guests, ctx)
+        data = bytearray(st.read_written(a, 0x2C))
+        obj = struct.unpack_from("<I", data, 4)[0]
+        st.write(obj + 4, struct.pack("<I", at + 4))
+        struct.pack_into("<iiii", data, 0x10, 16, 16, 16, 16)
+        result = Sparse(0x2C)
+        result[0:0x2C] = bytes(data)
+        return result
+    if base == "row-icon-form":
+        if (edge if edge is not None else rng.randrange(8)) == 0:
+            return 0
+        surface = drawing.value(rng, lay, st, "drawing-surface", None, places, guests, ctx)
+        a = lay.place(0x574, 0)
+        data = bytearray(0x574)
+        data[0x274:0x274 + 0x2B8] = st.read_written(surface, 0x2B8)
+        st.write(a, bytes(data))
+        return a
     raise ValueError(base)
