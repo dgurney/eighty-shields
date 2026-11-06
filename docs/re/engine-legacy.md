@@ -135,3 +135,14 @@ calls never happen; the hand-written ones keep them
 clears 0x00ccc9f8, which nothing else reads or writes, and the file window's
 title (0x0062adc0, the first line of jackal.txt's `#FILEWIN`, in a block of
 its own at 0x00cc3ef8, which 0x0062ae70 frees) is read by nothing.
+
+## The buttons' group
+
+A button's click (0x0060b7f0) passes its id to a group at +0x620, where it
+has one (0x00633ec0, which would uncheck the group's other buttons and tell
+its window). Nothing gives a button a group: the controls' constructors
+(0x0060ad90 and 0x0060af60) write 0 there, and the other instructions that
+write a +0x620 field (0x00484711, 0x0048485e, 0x00491688, 0x00495fd0) fill
+the multiplayer setup's player records, not buttons. No instruction takes
+the group's address, and no data holds it. `areas.toml` lists it as
+unreachable (`unused_button_group`).

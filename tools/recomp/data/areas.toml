@@ -131,6 +131,14 @@ issue = 301
 code = [[0x006337d0, 0x00633e06]]
 unreachable = [0x006337d0]
 
+# The buttons' radio group, behind a button's +0x620, which nothing sets
+# (docs/re/engine-legacy.md, "The buttons' group").
+[libraries.unused_button_group]
+title = "Unused button group"
+issue = 301
+code = [[0x00633ec0, 0x006340a3]]
+unreachable = [0x00633ec0]
+
 # The exe's sound methods that nothing invokes: the device managers'
 # inherited slots, the unused wave-input protocol, the deleting destructors
 # of the embedded channel list and of the static unused playlist, the proxy
