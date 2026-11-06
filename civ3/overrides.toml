@@ -4954,6 +4954,18 @@ recompiled = true
 address = 0x0061fba0
 recompiled = true
 
+[popup_field_set_text]
+address = 0x0061fbc0
+recompiled = true
+
+[crt_isdigit]
+address = 0x0064ba04
+recompiled = true
+
+[script_sprite_find]
+address = 0x006003f0
+recompiled = true
+
 [popup_choices_set_arena]
 address = 0x00619ae0
 recompiled = true
@@ -14834,7 +14846,7 @@ level = "readable"
 
 [popup_clear_choices]
 address = 0x00610510
-args = ["ecx=control-popup-full", "control-popup-flags", "control-popup-bytes"]
+args = ["ecx=control-popup-full", "control-popup-flags", "only-of:0"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
 heap = 0x400
 level = "readable"
@@ -14850,6 +14862,13 @@ address = 0x00613bb0
 args = ["ecx=control-popup-laid"]
 globals = { jgl = "drawing-jgl", default_font = "engine-font", text_param_lists = "image", list_box_notice = "only-of:0,1", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_node_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", form_surface_vtable = "image" }
 returns = "none"
+level = "readable"
+
+[popup_read_script]
+address = 0x00610df0
+args = ["ecx=control-popup-script", "control-script-file", "control-script-key", "control-script-choice", "control-script-text", "control-script-flags", "control-script-frame"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8", entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_numbers = "image", text_param_links = "image", text_param_choices = "image", text_param_lists = "image", language = "image", scroll_bar_width = "only-of:10,20" }
+heap = 0x2000
 level = "readable"
 
 [popup_answer]

@@ -25,8 +25,9 @@ KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions
          "control-grid": 6, "control-grid-form": 4, "control-grid-part": 4, "control-grid-surface": 2,
          "control-grid-names": 3, "control-grid-picture": 2, "control-grid-vpart": 4, "control-grid-parent": 3, "control-list-box-shell": 2,
          "control-list-box-form": 4, "control-list-box-complete": 1, "control-grid-index": 5, "control-grid-id": 3,
-         "control-popup-full": 8, "control-popup-flags": 12, "control-popup-bytes": 1,
-         "control-popup-laid": 8}
+         "control-popup-full": 8, "control-popup-flags": 12,
+         "control-popup-laid": 8, "control-popup-script": 8, "control-script-file": 1, "control-script-key": 13,
+         "control-script-choice": 4, "control-script-text": 2, "control-script-flags": 10, "control-script-frame": 2}
 ORDER = list(KINDS)
 _TIP_GUESTS = engine_windows.GUESTS["window-tree"] + engine_windows.GUESTS["engine-timer"]
 GUESTS = {"engine-regions-tip": _TIP_GUESTS, "engine-regions-tip-shown": _TIP_GUESTS, "engine-regions-hover": _TIP_GUESTS,
@@ -57,6 +58,8 @@ GUESTS["control-list-box-shell"] = GUESTS["control-list-box-form"] = (("thiscall
                                                                       ("thiscall2", None), ("cdecl1", None))
 GUESTS["control-scroll-parent"] = engine_windows.GUESTS["window-tree"]
 GUESTS["control-popup-full"] = engine_list_controls.GUESTS["control-list-part"] + (("window_detach_bar", None),)
+GUESTS["control-popup-script"] = GUESTS["control-popup-full"] + (("popup_script_word", None),)
+GUESTS["control-script-frame"] = engine_windows.GUESTS["window-tree"]
 GUESTS["control-popup-laid"] = engine_list_controls.GUESTS["control-list-part"] + \
     engine_surface_text.GUESTS["drawing-text-surface"] + (("popup_own_background", None),)
 
@@ -100,6 +103,12 @@ def callbacks():
             "control_grid_draw_hook": Guest(5, RESULT + ("ret",)),
             "control_surface_area": Guest(0, ("lea eax, [ecx+4]", "ret"), this=True,
                                           returns=answers.pointer("the jgl surface's rectangle")),
+            # A popup's word of its script that the reader does not know
+            # (its slot 0x1ac): the game's popup form's eight (its
+            # advisor's, 0x0049f8e0) are taken (non-zero al), others end
+            # the section, as the base class's 0x00425eb0 (xor al, al).
+            "popup_script_word": Guest(1, RESULT + ("and eax, 1", "ret 4"), this=True,
+                                       returns=answers.boolean(why="the reader tests al for zero (0x00610fdb)")),
             # Every popup class's slot 0x1a0 (0x005f9930, xor eax, eax).
             "popup_own_background": Guest(0, ("xor eax, eax", "ret"), this=True,
                                           returns=answers.one_of(0, why="0x005f9930 returns 0")),
@@ -407,7 +416,7 @@ def _name_rows(rng, lay, st, places, count, kinds=(0,)) -> tuple[int, int]:
     return (nodes[0] if nodes else 0), count
 
 
-def _popup_full(rng, lay, st, edge, places, guests, ctx) -> int:
+def _popup_full(rng, lay, st, edge, places, guests, ctx, slots=None) -> int:
     """A popup as the game's code leaves it between showings, for its reset:
     its form (popup_part_construct's, its window's methods), its buttons, its
     sprite and arena, its lists of lines with their rows, the buttons
@@ -418,7 +427,7 @@ def _popup_full(rng, lay, st, edge, places, guests, ctx) -> int:
     from .ui import vtable_of
     window_slots = {0x0: "thiscall1", 0x10: "thiscall0", 0x1c: "window_detach_bar"}
     obj = _popup(rng, lay, st, edge, places, guests, ctx,
-                 window_slots | {0x1a4: "thiscall0", 0x1a8: "thiscall0"})
+                 window_slots | {0x1a4: "thiscall0", 0x1a8: "thiscall0"} | (slots or {}))
     d = lambda v: struct.pack("<I", v & 0xffffffff)
     st.write(obj + 0x274, d(places["form_surface_vtable"]))
     # Its byte 0x574, set by the popups that keep their look (0x0049f090's).
@@ -436,15 +445,18 @@ def _popup_full(rng, lay, st, edge, places, guests, ctx) -> int:
         st.write(obj + 0x1388 + 4 * k, d(made))
     st.write(obj + 0x13a8, bytes(0x2c))
     st.write(obj + 0x13d4, d(rng.choice((0, lay.place(4, 0)))) + d(rng.randrange(2)))
-    arena = engine_list_controls.value(rng, lay, st, "control-arena", None if edge is None else edge % 4, places,
-                                       guests, ctx)
+    # Its arena, as its constructor leaves it: only the start of a filling
+    # given bytes would make it a buffer, and none is (0x00610ead).
+    arena = engine_list_controls.value(rng, lay, st, "control-arena", 0, places, guests, ctx)
     st.write(obj + 0x5a4, st.read_written(arena, 0x18))
-    # Its lists of lines (popup_add_line's), in its arena or the heap.
+    # Its lists of lines (popup_add_line's), in the heap: their arena is
+    # the constructor's none, and the start of a filling's only where it
+    # is given bytes, which no caller gives (0x00610ead).
     for at in (0x13e8, 0x1418):
         first, count = _name_rows(rng, lay, st, places, 0 if edge == 0 else rng.choice((0, 1, 3)))
         st.write(obj + at, struct.pack("<12I", vtable_of(lay, st, {0x0: "thiscall1", 0x4: "thiscall1"}, guests),
                                        places["name_list_vbtable"], first, first, count, 0,
-                                       rng.choice((0, obj + 0x5a4)), 0, 0, 1, places["arena_object_vtable"], 0))
+                                       0, 0, 0, 1, places["arena_object_vtable"], 0))
     choices = obj + 0x1468
     form = choices + 0x20c
     # The members' vbtables, which lead to the shared form and list part.
@@ -590,6 +602,63 @@ def _popup_laid(rng, lay, st, edge, places, guests, ctx) -> int:
     st.write(PICKER_ANSWER, d(_place(lay, st, rng.choice((b"Bronze Working (4 turns)", b"")) + b"\0")
                               if rng.random() < 0.8 else 0))
     return obj
+
+
+# The install's script's sections that the reader's states read
+# (script_text), by key, each with the next section's key line after it.
+SCRIPT_KEYS = (b"REALLYQUIT", b"DISORDER_REPORT", b"MOVE_AHEAD_PONY", b"END_GAME_LIMITS", b"CUSTOMNAMES", b"PREFS",
+               b"CONFIRM_ABANDON_CITY", b"MYSTERIOUS", b"END_GAME_WIN_TT", b"UNITJUNGLEDISEASE")
+SCRIPT: dict[bytes, bytes] = {}
+# The mark before the reader's line that has the text parameters' stub
+# copy a line (gen_overrides' process_text_snippet).
+SCRIPT_LINE_MARK = 0x50435253
+# A section with every word the reader knows, as a scenario's script may
+# have them: its own lines, not the install's.
+ALL_WORDS = (b"#ALL_WORDS\r\n#caption A caption\r\n#xs 300\r\n#ys 200\r\n#x 10\r\n#y 20\r\n#col 2\r\n"
+             b"#checkbox 16\r\n#listbox 0\r\n#editbox\r\n#active 1\r\n#text\r\nA line of $LINK<text=x>\r\n"
+             b"\r\n#itemlist\r\nChoice one\r\n#itemindex 7\r\nChoice seven\r\n#button A button\r\n#extra 3\r\n"
+             b"#wave sound.wav\r\n#wave 2 12\r\n#wave 2other.wav\r\n#vol 80\r\n#vol 2 60\r\n#pitch -3\r\n"
+             b"#fade 10\r\n#fade 2 4\r\n#pan -5\r\n#pitch 2 1\r\n#pan 2 9\r\n#sprite Art\\none.pcx\r\n"
+             b"#comment x\r\n#ok_text Yes\r\n#cancel_text No\r\n#advisor 2\r\n##not a word\r\n"
+             b"#unknown word\r\nAfter\r\n#NEXT\r\n")
+
+
+def script_text(game_dir: str):
+    """Reads the install's Text\\script.txt for the reader's states: its
+    sections of SCRIPT_KEYS."""
+    import os
+    path = os.path.join(game_dir, "Conquests", "Text", "script.txt")
+    if not os.path.isfile(path):
+        return
+    data = open(path, "rb").read()
+    lines = data.split(b"\n")
+    for key in SCRIPT_KEYS:
+        head = b"#" + key
+        for k, line in enumerate(lines):
+            if line.rstrip(b"\r") == head:
+                end = k + 1
+                while end < len(lines) and not (lines[end][:1] == b"#" and lines[end][1:2].isupper()):
+                    end += 1
+                SCRIPT[key] = b"\n".join(lines[k:end + 1]) + b"\n"
+                break
+
+
+def _script_lines(rng, lay, st, key: bytes | None) -> None:
+    """The lines of the section `key` names that the global text reader's
+    stub gives (gen_overrides.TEXT_LINES), after the section's key line:
+    the install's script's or ALL_WORDS', through the next section's key
+    line, or now and then cut short where the file ends."""
+    from .gen_overrides import TEXT_LEFT, TEXT_LINE_AT, TEXT_LINES
+    text = ALL_WORDS if key == b"ALL_WORDS" else SCRIPT.get(key or b"", b"")
+    lines = [line.rstrip(b"\r") for line in text.split(b"\n")[1:-1]]
+    if lines and rng.random() < 0.1:
+        lines = lines[:rng.randrange(len(lines))]
+    data = b"".join(x + b"\0" for x in lines) or b"\0"
+    st.write(TEXT_LINES, struct.pack("<I", _place(lay, st, data) if lines else 0))
+    st.write(TEXT_LEFT, struct.pack("<I", len(lines)))
+    line = lay.place(0x204, 0) + 4
+    st.write(line - 4, struct.pack("<I", SCRIPT_LINE_MARK) + b"\0")
+    st.write(TEXT_LINE_AT, struct.pack("<I", line))
 
 
 def _place(lay, st, data) -> int:
@@ -760,22 +829,56 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
     if base == "control-popup-flags":
         # popup_begin's flags: its callers' (0, 2, 0x40, 0x42) and those the
         # popup's script reader (0x00610df0) passes on from the callers of
-        # the popup's slot 0x170, which the game's code computes (Popup's
-        # flags; popup_set_text_key's 0, 0x40, 0x44, popup_form_set_text's
-        # 0x41, 0x4000, 0x1200000), with the bits begin tests.
-        choices = (0, 2, 0x40, 0x42, 0x44, 0x41, 0x4000, 0x1200000, 0x80, 0x100000, 0x1000, 0x40080)
-        flags = choices[edge] if edge is not None else rng.choice(choices) | rng.choice((0, 0, 1, 4, 0x80, 0x1000,
-                                                                                         0x40000, 0x100000))
-        ctx["popup-flags"] = flags
+        # the popup's slot 0x170 where they lack 0x80 (Popup's flags;
+        # popup_set_text_key's 0, 0x40, 0x44, popup_form_set_text's 0x41,
+        # 0x4000, 0x1200000), with the bits begin tests.
+        choices = (0, 2, 0x40, 0x42, 0x44, 0x41, 0x4000, 0x1200000, 0x100000, 0x1000, 0x40000, 0x100004)
+        return choices[edge] if edge is not None else rng.choice(choices) | rng.choice((0, 0, 1, 4, 0x1000,
+                                                                                       0x40000, 0x100000))
+    if base == "control-popup-script":
+        # A popup as the game has it before it reads a script into it, and
+        # the text parameters that the script's lines take.
+        from . import engine_text
+        engine_text.parameters(rng, lay, st, places, ctx)
+        return _popup_full(rng, lay, st, edge, places, guests, ctx, {0x1ac: "popup_script_word"})
+    if base == "control-script-file":
+        # The script: the game's (script_path, which script_set_path fills
+        # with Text\\script.txt along the search path).
+        return _place(lay, st, b"text\\script.txt\0")
+    if base == "control-script-key":
+        # Sections of the install's script, with the words the reader knows
+        # (REALLYQUIT's #wave, DISORDER_REPORT's #itemindex, MOVE_AHEAD_PONY's
+        # #listbox and #button, END_GAME_LIMITS' #ok_text and #cancel_text,
+        # CUSTOMNAMES' #x, #xs and #caption, PREFS' #y and #itemlist,
+        # CONFIRM_ABANDON_CITY's #active, MYSTERIOUS' #advisor), one that
+        # the script does not have, and none.
+        keys = SCRIPT_KEYS + (b"ALL_WORDS", b"NO_SUCH_SECTION", None)
+        key = keys[edge % len(keys)] if edge is not None else rng.choice(keys[:-1] + (b"ALL_WORDS",) * 4)
+        _script_lines(rng, lay, st, key)
+        return 0 if key is None else _place(lay, st, key + b"\0")
+    if base == "control-script-choice":
+        # The default choice: none (-1) from most callers, or an id.
+        return (-1, 0, 1, 5)[edge] & 0xffffffff if edge is not None else rng.choice((-1, -1, 0, 1, 2, 5)) & 0xffffffff
+    if base == "control-script-text":
+        # A text field's default text, or none.
+        return 0 if edge == 0 or edge is None and rng.random() < 0.6 else _place(lay, st, b"Default\0")
+    if base == "control-script-flags":
+        # Popup's flags as the callers of the slot pass them (0, 0x40, 0x44,
+        # 0x41, 0x4000, 0x1200000), with the kinds' 1, 2 and 4, owner's
+        # 0x100000 and keep's 0x80.
+        # Where it keeps what the popup has (0x80), the global text reader's
+        # open (a stub) is the first call whose result the state's queue
+        # gives: the section is there (0) mostly.
+        choices = (0, 0x40, 0x44, 0x41, 0x4000, 0x1200000, 0x80, 0xc0, 0x100000, 0x42)
+        flags = choices[edge] if edge is not None else rng.choice(choices) | rng.choice((0, 0, 1, 2, 4, 0x80, 0x80))
+        if flags & 0x80 and rng.random() < 0.9:
+            ctx["first-results"] = [0]
         return flags
-    if base == "control-popup-bytes":
-        # Its arena's size: 0 from its callers, or the script reader's flag
-        # 0x80 (0x00610df0 passes its flags and flags & 0x80), which the
-        # heap may not have.
-        size = ctx.get("popup-flags", 0) & 0x80
-        if size and rng.random() < 0.2:
-            ctx["allocation-limit"] = 0
-        return size
+    if base == "control-script-frame":
+        # The frame: none, or a screen's window (0x00507600 passes its own).
+        if edge == 0 or edge is None and rng.random() < 0.7:
+            return 0
+        return engine_windows.value(rng, lay, st, "window-tree", None, places, guests, ctx)
     if base == "control-heap-text":
         # A text its callers pass, which the setters test for none and copy
         # to the heap, which may have no room.

@@ -684,7 +684,7 @@ WIDE_KINDS |= {"section-object"}
 # A popup of 0x2140 bytes with its choices' buttons (0x6d4 bytes each).
 WIDE_KINDS |= {"popup-show"}
 # A popup (0x2134 bytes) with its choices' members and lists, for its reset.
-WIDE_KINDS |= {"control-popup-full", "control-popup-laid"}
+WIDE_KINDS |= {"control-popup-full", "control-popup-laid", "control-popup-script"}
 # The live font table has 37 sizes in eight styles, with their jgl fonts
 # and the replacement pool used when that whole table is rebuilt.
 WIDE_KINDS |= {"engine-font-table", "engine-font-delete"}
@@ -4317,6 +4317,16 @@ GAME_STUBS["window_paint"] = Guest(1, RESULT + ("ret 4",), this=True, game=True)
 # 0x00613bb0): its choices' layout (0 or 7 for no rows, their members'),
 # the text's measure, whose end gives the lines' height, its draw of the
 # lines, which gives the y below them, and a picker's choice.
+# The text parameters' fill of a line (a UI stub, which writes nothing),
+# which copies the line where the popup's script reader's states read it
+# (engine_control_parts.SCRIPT_LINE_MARK before the global reader's line),
+# so that its '#' words reach the reader.
+GAME_STUBS["process_text_snippet"] = Guest(2, RESULT + (
+    "push eax", "push esi", "push edi", "mov esi, dword ptr [esp+16]", "mov edi, dword ptr [esp+20]",
+    "test esi, esi", "jz 8f", "test edi, edi", "jz 8f",
+    f"cmp dword ptr [esi-4], {ui.engine_control_parts.SCRIPT_LINE_MARK:#x}", "jne 8f",
+    "7:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi", "test al, al", "jnz 7b",
+    "8:", "pop edi", "pop esi", "pop eax", "ret"), game=True)
 STUBS[0x006199c0] = "popup_choices_lay_out"
 GAME_STUBS["popup_choices_lay_out"] = Guest(0, RESULT + ("and eax, 7", "cmp eax, 7", "je 1f", "xor eax, eax", "1:", "ret"),
     this=True, game=True, returns=answers.one_of(0, 7, why="the choices' members' layouts return 0, or 7 without rows"))
@@ -7619,6 +7629,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     _, img, prog = next(p for p in game_programs(game_dir) if p[0] == EXE)
     from . import front_end
     front_end.pedia_text(game_dir, data_dir)
+    ui.engine_control_parts.script_text(game_dir)
     ch = Checker(prog, EXE, {})
     if data_dir is not None:
         bombard.keep_zeros(os.path.join(data_dir, "bombard"))

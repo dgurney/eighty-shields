@@ -15,7 +15,16 @@ namespace civ3 {
 struct PopupLayout {
 	embed<Form> form;                  // 0x0000
 	uint8_t unknown_574;               // 0x0574, 0 from the constructor
-	uint8_t pad0[0x590 - 0x575];
+	uint8_t pad0[3];                   // 0x0575
+	// What its script reader (its slot 0x170, popup_read_script) was given:
+	// a text field's default text, the script's path and section, the
+	// default choice, the flags and the frame.
+	uint32_t script_text;              // 0x0578
+	uint32_t script_path;              // 0x057c
+	uint32_t script_key;               // 0x0580
+	int32_t script_choice;             // 0x0584
+	uint32_t script_flags;             // 0x0588
+	uint32_t script_frame;             // 0x058c
 	// The window the popup is shown in, or null for one of its own: the
 	// popup's defaults' (popup_owner), which a popup without a window of
 	// its own cannot keep (window_shown) [guess: the advisors' screen].
@@ -109,6 +118,7 @@ struct PopupLayout {
 	gaddr<int8_t> ok_tooltip;            // 0x212c
 	uint32_t default_parent;             // 0x2130, from popup_parent
 };
+static_assert(offsetof(PopupLayout, script_text) == 0x578);
 static_assert(offsetof(PopupLayout, owner) == 0x590);
 static_assert(offsetof(PopupLayout, unknown_5a4) == 0x5a4);
 static_assert(offsetof(PopupLayout, frame) == 0x5bc);
@@ -164,7 +174,7 @@ static_assert(sizeof(PopupLayout) == 0x2134);
 
 struct Popup : View<Popup, PopupLayout> {
 	using View::View;
-	CIV3_FIELDS(form, unknown_574, owner, owner_x, owner_y, owner_width, owner_height, frame, result, unknown_5c4,
+	CIV3_FIELDS(form, unknown_574, script_text, script_path, script_key, script_choice, script_flags, script_frame, owner, owner_x, owner_y, owner_width, owner_height, frame, result, unknown_5c4,
 	            parent, ok_button, cancel_button, unknown_1384, choice_buttons, picture, unknown_13d8, unknown_13dc,
 	            text_margins, text_flags, unknown_1460, text_style, choices_hook, style, flags, unknown_1f84,
 	            unknown_1f88, x, y, width, height, unknown_1f9c, button_width, button_height, unknown_1fac,
@@ -307,6 +317,14 @@ uint32_t popup_clear_choices(rc::Cpu& c, Popup self, uint32_t flags, int32_t byt
 // or the choices' layout's error; and its background, picture and text
 // drawn.
 uint32_t popup_prepare(rc::Cpu& c, Popup self);
+
+// The popup's slot 0x170 (civ3/ui/popup_script.cpp): its text, choices,
+// look and sounds from a section of a script (Text\script.txt), after
+// a reset and the start of its filling unless the flags have 0x80. 0 at
+// the section's end, 1 if the section is not found or the file ends, 3
+// without a section, or the start's error.
+uint32_t popup_read_script(rc::Cpu& c, Popup self, uint32_t path, uint32_t key, int32_t choice, uint32_t text,
+                           uint32_t flags, uint32_t frame);
 void popup_draw_text(rc::Cpu& c, Popup self);
 
 } // namespace ui
@@ -324,3 +342,4 @@ CIV3_NATIVE(thiscall, civ3::ui::popup_base_destruct, popup_base_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::popup_clear_choices, popup_clear_choices);
 CIV3_NATIVE(thiscall, civ3::ui::popup_prepare, popup_prepare);
 CIV3_NATIVE(thiscall, civ3::ui::popup_draw_text, popup_draw_text);
+CIV3_NATIVE(thiscall, civ3::ui::popup_read_script, popup_read_script);

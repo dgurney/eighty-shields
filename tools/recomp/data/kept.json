@@ -1012,6 +1012,7 @@
   "popup_part_destruct": {"frame": [], "registers": []},
   "popup_picture_set": {"frame": [], "registers": []},
   "popup_prepare": {"frame": [], "registers": []},
+  "popup_read_script": {"frame": [], "registers": []},
   "popup_set_button_style0": {"frame": [], "registers": []},
   "popup_set_button_style1": {"frame": [], "registers": []},
   "popup_set_button_style2": {"frame": [], "registers": []},

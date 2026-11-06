@@ -223,8 +223,8 @@ void popup_base_destruct(rc::Cpu& c, Popup self) {
 // The start of a popup's filling (popup_clear_choices): the reset, then its
 // flags (Popup's), the kind of its choices from flags 1, 2 and 4, and its
 // lists' and choices' arena of `bytes` (none, the heap, for 0, or with the
-// flag 0x40000): 0, or 4 if the arena cannot have them. Without the flag
-// 0x100000 it is not shown in its owner.
+// flag 0x40000): 0, or 4 if the arena cannot have them. Every caller
+// passes 0 bytes. Without the flag 0x100000 it is not shown in its owner.
 uint32_t popup_clear_choices(rc::Cpu& c, Popup self, uint32_t flags, int32_t bytes) {
 	direct<popup_base_destruct>(c, self);
 	if (!(flags & Popup::in_owner)) self.owner() = 0;

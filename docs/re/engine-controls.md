@@ -323,8 +323,10 @@ The start of a filling (0x00610510, flags, bytes) resets it, drops the
 owner without flag 0x100000, sets the choices' kind (1, 2 or 4 by flags 1,
 2 and 4, else 0x10), and makes its lists and choices in its arena, resized
 to `bytes` (4 if that fails), or in the heap for no bytes or with flag
-0x40000 (the arena still resized). Its callers pass bytes 0, and the
-script reader (0x00610df0) its flags' bit 0x80. It then stores the flags,
+0x40000 (the arena still resized). Every caller passes bytes 0: the
+script reader (0x00610df0) passes its flags' bit 0x80 only where that bit
+is clear. So the popups' lists are always the heap's, and the arena path
+never runs. It then stores the flags,
 places it in its owner or centres it (and centres it for flag 0x1000),
 resets its region table to 10 entries and calls its slot 0x1a8.
 
@@ -362,3 +364,33 @@ a centred one (+0x13e4) and the picture through a hook (+0x2040), which
 are always null: popup_13dc's second and third words, which the
 constructor and the reset copy, are never written, and the hook is only
 ever set to 0.
+
+## The popup's script
+
+A popup's slot 0x170 (0x00610df0; the game's popup form's 0x0049f090
+calls it) fills the popup from a section of a script, Text\script.txt
+unless a path is given. It notes its arguments at +0x578 to +0x58c, resets
+the popup and starts its filling (popup_clear_choices with bytes 0) unless
+the flags have 0x80, sets the choices' kind from flags 1, 2 and 4, drops
+the owner without flag 0x100000, takes the frame given (a screen's window,
+0x00507600) and the default choice (+0x5c4), and gives a text field the
+default text. Without a section it returns 3; where the global reader
+cannot open the section, 1. Each line then goes through the text
+parameters (process_text_snippet) and is: after `#`, one of the script's
+24 words (script_keyword); an empty line, or `#itemlist`, ends the text, and
+`#text` starts it again; a line of the text (popup_add_text); with flag 4,
+a text field's line, in entered_text's buffer of its number, or the
+default text for the first; a choice, of the id `#itemindex` gave or the
+next row's. The words: `xs`, `ys` (the choices' height and spacing,
+without an owner), `x`, `y` (the place, the other kept), `col` (+0x50 of
+the choices' list part), `caption`, `checkbox`, `listbox` (the kind, and
++0x54 where non-zero), `editbox`, `active` (the default choice),
+`button` (a line, popup_add_line), `extra` (+0x1f84), the sounds' `wave`
+(a number or a file), `vol`, `fade`, `pitch` and `pan` (of the second
+sound after a `2`), `sprite` (a picture file of the script, deferred into
++0x13a8, which becomes the picture beside the text), `comment`, and
+`ok_text` and `cancel_text` (the button's text and tooltip). An unknown
+word goes to the popup's slot 0x1ac, whose zero (al) ends the section: the
+base class's always (0x00425eb0), the game's popup form's for the words
+other than its advisor's eight (0x0049f8e0). The reader returns 0 there,
+and 1 if the file ends first (the reader left open).
