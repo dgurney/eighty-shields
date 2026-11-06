@@ -42,7 +42,7 @@ DROP_FORM, DROP_PART = DROP_VBPTR + 0x64, DROP_VBPTR + 0x5DC
 ROWS = 0xC0
 NAMES = (b"Rome", b"Very Large", b"Regent", b"x")
 
-KINDS = {"picker": 8, "picker-field-memory": 1, "picker-field": 2, "picker-field-surface": 2, "picker-parent": 1,
+KINDS = {"picker": 8, "picker-chosen": 8, "picker-field-memory": 1, "picker-field": 2, "picker-field-surface": 2, "picker-parent": 1,
          "picker-sprites": 2, "picker-defaults": 2}
 ORDER = list(KINDS)
 _GUESTS = (("thiscall0", None), ("thiscall1", None), ("picker_surface_width", None), ("picker_surface_height", None))
@@ -87,7 +87,7 @@ def _surface(rng, lay, st, guests):
     return s
 
 
-def picker(rng, lay, st, edge, places, guests, ctx) -> int:
+def picker(rng, lay, st, edge, places, guests, ctx, chosen=False) -> int:
     a = lay.place(SIZE, 0)
     obj = Sparse(SIZE)
     e = edge if edge is not None else rng.randrange(8)
@@ -109,6 +109,10 @@ def picker(rng, lay, st, edge, places, guests, ctx) -> int:
     # The rows: the list its choices are in has a few (none, one, the
     # civilizations' 31), the other none.
     n = (0, 1, 3, 31, 2, 0, 5, 8)[e] if edge is not None else rng.choice((0, 1, 2, 3, 5, 8, 16, 31))
+    if chosen:
+        # A picker that is drawn has its choices: its screen adds them
+        # before it shows it.
+        n = max(n, 1)
     ids, rows = _rows(rng, lay, st, places, n)
     _, empty = _rows(rng, lay, st, places, 0)
     obj[CHOICES_PART + ROWS:CHOICES_PART + ROWS + 0x30] = rows if with_popup else empty
@@ -138,8 +142,8 @@ def field(rng, lay, st, places, guests, ctx) -> int:
 
 
 def value(rng, lay, st, base, edge, places, guests, ctx):
-    if base == "picker":
-        return picker(rng, lay, st, edge, places, guests, ctx)
+    if base in ("picker", "picker-chosen"):
+        return picker(rng, lay, st, edge, places, guests, ctx, base == "picker-chosen")
     if base == "picker-field-memory":
         a = lay.place(FIELD_SIZE, 0)
         st.write(a, rng.randbytes(FIELD_SIZE))

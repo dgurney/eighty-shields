@@ -589,7 +589,10 @@ parent by 0x006214b0, the only writer of the parent), 8 its text drawn at
 (4, 4) [guess]. The id of the current choice (0x00621c00) is the id of the
 node its list's cursor is on: the popup's choices' list part (through the
 vbptr at 0x1490) or the drop list's, a name list at the part's +0xc0; an
-empty list gives 0. 0x00621ce0 shows (clearing its style's bit 8, slot 4
+empty list gives 0. The current choice's name (0x00621b40) is its node's item's name;
+with its popup the cursor is first put back on the first node of its own
+id. For an empty list it reads address 4 (the null item's name), which
+would fault: the game adds a picker's choices before it shows or draws it. 0x00621ce0 shows (clearing its style's bit 8, slot 4
 with 0) or hides (setting it, slot 8) its button and keeps the byte at 4.
 The field's close (slot 8) and its cursor's refresh, and its jgl surface's
 width (slot 0xd8, 0 without a surface), have wrappers of their own

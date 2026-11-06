@@ -7814,6 +7814,11 @@ address = 0x00621c00
 args = ["ecx=picker"]
 level = "readable"
 
+[picker_selected_text]
+address = 0x00621b40
+args = ["ecx=picker-chosen"]
+level = "readable"
+
 [picker_enable]
 address = 0x00621ce0
 args = ["ecx=picker", "only-of:0,1"]

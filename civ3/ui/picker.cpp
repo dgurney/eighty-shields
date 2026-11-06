@@ -98,6 +98,28 @@ CIV3_THISCALL(picker_chosen_id, 0) {
 	return rc::rd32(c.mem, list.cursor() + 4);
 }
 
+// The name of the row its list's cursor is on. With its popup, the
+// cursor is first put back on the first row of its own id (the choices'
+// list may have moved it). An empty list reads address 4, as the
+// original's null item does; the game draws no picker without choices.
+CIV3_THISCALL(picker_selected_text, 0) {
+	const Picker p(c, c.ecx);
+	const civ3::NameList list = rows(c, p);
+	if (p.flags() & Picker::with_popup) {
+		const uint32_t id = list.first() ? rc::rd32(c.mem, list.cursor() + 4) : 0;
+		if (list.first()) {
+			list.index() = 0;
+			list.cursor() = list.first().get();
+			for (int32_t k = 0; k < list.count() && rc::rd32(c.mem, list.cursor() + 4) != id; ++k) {
+				list.index() += 1;
+				list.cursor() = rc::rd32(c.mem, list.cursor() + 0xc);
+			}
+		}
+	}
+	const uint32_t item = list.first() ? rc::rd32(c.mem, list.cursor() + 8) : 0;
+	return rc::rd32(c.mem, item + 4);
+}
+
 // Its button shown and enabled, or hidden (its style's bit 8), and the
 // picker's `enabled` set as `on`.
 CIV3_THISCALL(picker_enable, 1) {

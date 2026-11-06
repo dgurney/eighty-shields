@@ -906,6 +906,7 @@
   "picker_field_refresh": {"frame": [], "registers": []},
   "picker_field_surface_delete": {"frame": [], "registers": []},
   "picker_field_width": {"frame": [], "registers": []},
+  "picker_selected_text": {"frame": [], "registers": []},
   "picker_set_parent": {"frame": [], "registers": []},
   "play_city_sound": {"frame": [], "registers": []},
   "play_named_sound": {"frame": [], "registers": []},
