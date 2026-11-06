@@ -327,3 +327,38 @@ to `bytes` (4 if that fails), or in the heap for no bytes or with flag
 script reader (0x00610df0) its flags' bit 0x80. It then stores the flags,
 places it in its owner or centres it (and centres it for flag 0x1000),
 resets its region table to 10 entries and calls its slot 0x1a8.
+
+## The popup's layout
+
+popup_show calls two slots of the popup around making its window: ready
+(0x184, 0x00612b90) before, and place (0x58, 0x00613bb0) after. The layout
+sets the text's styles and fonts on its frame's surface, counts the rows of
+buttons (those before the choices, Cancel's with flag 0x40, OK's without
+flags 0x10000 and 0x100), takes the margins from the text flags (half
+again where jgl's screen is 1024 or more wide and the popup lacks flag
+0x400; in an owner, none at the sides), places the picture (+0x13d8, its
+uncut size scaled by +0x1fdc/+0x1fe0, which are always 1) and lays out the
+choices. Its width is its owner's, or the widest of the choices, the
+picture, the title in the form's title font (+0x164), and 50 more than a
+picker's choice (text_param_lists' first, at least 200), with the
+margins. By the choices' kind it selects their default (+0x5c4) and gives
+the check box, list box or list popup_answer_running as their notice. The
+text's height comes from its lines measured in runs (0x005ffab0 to
+0x005ffbb0), split at the lines popup_add_text made from "^^" (wrapped on
+their own) and a lone "^" (a line's height). The buttons' height is 7/4
+of their font's +0x10, their width what the row leaves. Last it sizes the
+popup, calls slot 0x188, and leaves where the choices go in popup_line_y
+(their left, 0x00cade9c) and popup_line_x (their top, 0x00cade98): the
+names have them the other way round.
+
+The draw resets the surface's links, moves its window to its place (or,
+in a frame, adds its place to the text's), tiles popup_13dc's background
+over it unless it has an owner (else sets the window's state from
++0x1fe4), draws the picture at its origin, and draws the text's lines in
+the width the margins leave, leaving the bottom of the text (or of the
+picture) in popup_line_x. Every popup class's slot 0x1a0, which the draw
+asks first, returns 0. The original also draws a tiled sprite (+0x13e0),
+a centred one (+0x13e4) and the picture through a hook (+0x2040), which
+are always null: popup_13dc's second and third words, which the
+constructor and the reset copy, are never written, and the hook is only
+ever set to 0.

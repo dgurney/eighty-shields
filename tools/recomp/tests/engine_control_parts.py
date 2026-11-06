@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import struct
 
-from . import drawing, engine_controls, engine_list_controls, engine_windows
+from . import drawing, engine_controls, engine_fonts, engine_list_controls, engine_surface_text, engine_windows
 from .state import Sparse
 
 KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions-hover": 6, "engine-region-index": 3,
@@ -25,7 +25,8 @@ KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions
          "control-grid": 6, "control-grid-form": 4, "control-grid-part": 4, "control-grid-surface": 2,
          "control-grid-names": 3, "control-grid-picture": 2, "control-grid-vpart": 4, "control-grid-parent": 3, "control-list-box-shell": 2,
          "control-list-box-form": 4, "control-list-box-complete": 1, "control-grid-index": 5, "control-grid-id": 3,
-         "control-popup-full": 8, "control-popup-flags": 12, "control-popup-bytes": 1}
+         "control-popup-full": 8, "control-popup-flags": 12, "control-popup-bytes": 1,
+         "control-popup-laid": 8}
 ORDER = list(KINDS)
 _TIP_GUESTS = engine_windows.GUESTS["window-tree"] + engine_windows.GUESTS["engine-timer"]
 GUESTS = {"engine-regions-tip": _TIP_GUESTS, "engine-regions-tip-shown": _TIP_GUESTS, "engine-regions-hover": _TIP_GUESTS,
@@ -56,6 +57,8 @@ GUESTS["control-list-box-shell"] = GUESTS["control-list-box-form"] = (("thiscall
                                                                       ("thiscall2", None), ("cdecl1", None))
 GUESTS["control-scroll-parent"] = engine_windows.GUESTS["window-tree"]
 GUESTS["control-popup-full"] = engine_list_controls.GUESTS["control-list-part"] + (("window_detach_bar", None),)
+GUESTS["control-popup-laid"] = engine_list_controls.GUESTS["control-list-part"] + \
+    engine_surface_text.GUESTS["drawing-text-surface"] + (("popup_own_background", None),)
 
 # The startup's (0x0054cc30) colours of the defaults: of the two outcomes of
 # its theme test.
@@ -97,6 +100,9 @@ def callbacks():
             "control_grid_draw_hook": Guest(5, RESULT + ("ret",)),
             "control_surface_area": Guest(0, ("lea eax, [ecx+4]", "ret"), this=True,
                                           returns=answers.pointer("the jgl surface's rectangle")),
+            # Every popup class's slot 0x1a0 (0x005f9930, xor eax, eax).
+            "popup_own_background": Guest(0, ("xor eax, eax", "ret"), this=True,
+                                          returns=answers.one_of(0, why="0x005f9930 returns 0")),
             # A parent's press again (its slot 0xc8): the button tests only
             # zero against non-zero (0x0060b4e8); the base window's
             # (0x00402000) returns 0.
@@ -386,15 +392,16 @@ def _grid(rng, lay, st, edge, places, guests, ctx) -> int:
     return obj
 
 
-def _name_rows(rng, lay, st, places, count) -> tuple[int, int]:
+def _name_rows(rng, lay, st, places, count, kinds=(0,)) -> tuple[int, int]:
     """A name list's rows as name_list_add makes them: nodes and their items
-    of the name list's classes, the items' names the popup's lines. (first,
-    count)."""
+    of the name list's classes, the items' names the popup's lines and
+    their words +8 one of `kinds`. (first, count)."""
     nodes = [lay.place(0x1c, 0) for _ in range(count)]
     for k, node in enumerate(nodes):
         name = _place(lay, st, rng.choice((b"A line of the popup", b"", b"Line")) + b"\0")
         item = lay.place(0x18, 0)
-        st.write(item, struct.pack("<6I", places["name_item_vbtable"], name, 0, 1, places["name_item_vtable"], 0))
+        st.write(item, struct.pack("<6I", places["name_item_vbtable"], name, rng.choice(kinds), 1,
+                                   places["name_item_vtable"], 0))
         st.write(node, struct.pack("<7I", places["name_node_vbtable"], k, item, nodes[(k + 1) % count],
                                    nodes[k - 1], places["name_node_vtable"], 0))
     return (nodes[0] if nodes else 0), count
@@ -470,6 +477,118 @@ def _popup_full(rng, lay, st, edge, places, guests, ctx) -> int:
     st.write(form + 0x274, d(places["form_surface_vtable"]) + bytes(0x2b4))
     # The list part's flags, its bounds set (3) by a popup in its owner.
     st.write(choices + 0x784 + 0x24, d(rng.choice((0, 3))))
+    # The size the choices want, which their layout leaves, or none.
+    for at in (0x60, 0x64):
+        if rng.random() < 0.3:
+            st.write(choices + 0x784 + at, d(0))
+    return obj
+
+
+def _copy_set(st, src: Sparse, at: int, size: int, dst: int) -> None:
+    """The bytes of `src` from `at` that are set, written at `dst`."""
+    k = 0
+    while k < size:
+        if not src.set[at + k]:
+            k += 1
+            continue
+        j = k
+        while j < size and src.set[at + j]:
+            j += 1
+        st.write(dst + k, bytes(src.data[at + k:at + j]))
+        k = j
+
+
+def _popup_laid(rng, lay, st, edge, places, guests, ctx) -> int:
+    """A popup as popup_show has it when it lays out and draws its text
+    (slots 0x184 and 0x58): its text's styles and fonts, margins and
+    lines (some to wrap, some blank), its picture beside the text or none,
+    its background, its title and its title's font or none, its owner or
+    none, its frame (itself, or a form the script reader gave it), its
+    choices of a kind with their list box and list part, and the sizes
+    its layout leaves for its draw."""
+    from .ui import LIST_BOX_BASE, LIST_BOX_FORM, list_box_bytes
+    d = lambda v: struct.pack("<I", v & 0xffffffff)
+    obj = _popup(rng, lay, st, edge, places, guests, ctx,
+                 {0x194: "thiscall0", 0x188: "thiscall0", 0x1a0: "popup_own_background"})
+
+    def surface_at(at):
+        surface = engine_surface_text.value(rng, lay, st, "drawing-text-surface", None, places, guests, ctx)
+        st.write(at + 0x274, d(places["form_surface_vtable"]) + st.read_written(surface + 4, 0x2b4))
+    surface_at(obj)
+    framed = edge == 1 or edge is None and rng.random() < 0.25
+    frame = obj
+    if framed:
+        frame = lay.place(0x574, 0)
+        st.write(frame, bytes(0x274))
+        surface_at(frame)
+    st.write(obj + 0x5bc, d(frame))
+    owned = edge == 2 or edge is None and rng.random() < 0.25
+    owner = 0
+    if owned:
+        owner = lay.place(4, 0)
+        st.write(owner, d(0))
+    st.write(obj + 0x590, d(owner) + d(rng.randrange(0, 400)) + d(rng.randrange(0, 300))
+             + d(rng.choice((100, 300, 500))) + d(rng.choice((100, 200, 400))))
+    flags = rng.choice((0, 0x40, 0x100, 0x400, 0x10000, 0x40 | 0x400, 2, 0x42, 0x10040, 0x1000000, 0x10100, 0x10002))
+    st.write(obj + 0x1f80, d(flags))
+    st.write(obj + 0x1384, d(rng.randrange(3)))
+    # The text's lines (popup_add_text's): plain, after "^" (1), "^^" (2) or a
+    # lone "^" (3).
+    first, count = _name_rows(rng, lay, st, places, 0 if edge == 0 else rng.choice((0, 1, 2, 4, 6)), (0, 0, 1, 2, 3))
+    st.write(obj + 0x1418 + 8, struct.pack("<IIii", first, first, count, rng.randrange(max(count, 1))))
+    # The margins and the text's flags (popup_text_margins, popup_text_flags).
+    st.write(obj + 0x1448, b"".join(d(rng.choice((0, 4, 8, 16))) for _ in range(4)) + d(10) + d(4)
+             + d(rng.choice((0, 0, 8))) + d(rng.choice((-1, -1, 0, 24))))
+    # The picture beside the text, its scale (popup_defaults' 1 and 1) and
+    # the background (popup_13dc's surface, set at startup).
+    picture = 0
+    if edge == 3 or edge is None and rng.random() < 0.4:
+        picture = drawing.value(rng, lay, st, "drawing-sprite", None, places, guests, ctx)
+        st.write(picture + 0x10, struct.pack("<ii", rng.randrange(8, 129), rng.randrange(8, 129)))
+        st.write(picture + 0x20, struct.pack("<ii", rng.randrange(-4, 5), rng.randrange(-4, 5)))
+    background = drawing.value(rng, lay, st, "drawing-surface", None, places, guests, ctx) \
+        if rng.random() < 0.7 else 0
+    st.write(obj + 0x13d4, d(0) + d(picture) + d(background) + d(0) + d(0))
+    st.write(obj + 0x1fdc, d(1) + d(1) + d(0xff))
+    # Its fonts, its text's styles and its buttons' fonts.
+    font = lambda: engine_fonts.font(rng, lay, st, guests, force_live=True)
+    fonts = [font() for _ in range(4)]
+    st.write(obj + 0x1fe8, b"".join(d(f) for f in fonts))
+    st.write(obj + 0x1ff8, b"".join(d(rng.choice((0, -1, 0x80000000, 0x8000ffff))) for _ in range(8))
+             + b"".join(d(rng.choice((0, 1, 2))) for _ in range(8)))
+    st.write(obj + 0x2038, bytes(12) + d(font()))
+    # Its title's font (the form's +0x164) or none.
+    st.write(obj + 0x164, d(font() if rng.random() < 0.5 else 0))
+    # What its layout leaves for its draw.
+    st.write(obj + 0x1f8c, d(rng.randrange(0, 400)) + d(rng.randrange(0, 300)) + d(rng.randrange(100, 800))
+             + d(rng.randrange(80, 600)))
+    st.write(obj + 0x1fac, d(rng.choice((0, 0, 40, 300))) + d(rng.choice((0, 40, 130))) + d(rng.choice((0, 40, 128)))
+             + d(rng.choice((10, 15))) + d(rng.choice((4, 6))))
+    st.write(obj + 0x1fc0, b"".join(d(rng.choice((0, 4, 8, 16))) for _ in range(4)))
+    # The choices, of a kind, and their default (-1 for none, else an id).
+    kind = rng.choice((-1, 1, 2, 4, 8, 0x10))
+    st.write(obj + 0x166c, d(kind))
+    st.write(obj + 0x5c4, d(rng.choice((-1, -1, 0, 1, 3))))
+    box = list_box_bytes(rng, lay, st, None if edge is None else edge % 4, places, guests)
+    choices = obj + 0x1468
+    st.write(choices, d(places["popup_1468_vtable"]))
+    _copy_set(st, box, 8, 0x58, choices + 8)
+    st.write(choices + 0x208, d(0))
+    _copy_set(st, box, LIST_BOX_FORM, 0x574, choices + 0x20c)
+    _copy_set(st, box, LIST_BOX_BASE, 0xfc, choices + 0x784)
+    st.write(choices + 0x784 + 0x24, d(rng.choice((0, 3))))
+    # The size the choices want, which their layout leaves, or none.
+    for at in (0x60, 0x64):
+        if rng.random() < 0.3:
+            st.write(choices + 0x784 + at, d(0))
+    # A picker's choice in the text (text_param_list's), or none.
+    from .engine_text import PICKER_ANSWER
+    picker = lay.place(4, 0) if rng.random() < 0.3 else 0
+    if picker:
+        st.write(picker, d(0))
+    st.write(places["text_param_lists"], d(picker) + d(0))
+    st.write(PICKER_ANSWER, d(_place(lay, st, rng.choice((b"Bronze Working (4 turns)", b"")) + b"\0")
+                              if rng.random() < 0.8 else 0))
     return obj
 
 
@@ -636,6 +755,8 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         return _popup(rng, lay, st, edge, places, guests, ctx)
     if base == "control-popup-full":
         return _popup_full(rng, lay, st, edge, places, guests, ctx)
+    if base == "control-popup-laid":
+        return _popup_laid(rng, lay, st, edge, places, guests, ctx)
     if base == "control-popup-flags":
         # popup_begin's flags: its callers' (0, 2, 0x40, 0x42) and those the
         # popup's script reader (0x00610df0) passes on from the callers of

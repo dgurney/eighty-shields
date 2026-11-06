@@ -17,7 +17,7 @@ CIV3_RECOMPILED(popup_14c8_destruct);
 CIV3_HAND_WRITTEN(choice_grid_reset);
 CIV3_RECOMPILED(text_field_reset);
 CIV3_HAND_WRITTEN(cursor_refresh);
-CIV3_RECOMPILED(sprite_release);
+CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(popup_set_choice_height);
 CIV3_HAND_WRITTEN(popup_set_choice_spacing);
 CIV3_HAND_WRITTEN(popup_set_position);

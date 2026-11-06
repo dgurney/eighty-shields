@@ -359,6 +359,17 @@ EXCEPTIONS: dict[str, Unreachable] = {
         (0x00614F6C, 0x00614F73, 0x00614FB6),
         ("it runs only with pictures (7 otherwise, 0x00614e2d), whose list then has a first node and a cursor; "
          "the captions' list has as many rows (popup_picture_set adds both)")),
+    "popup_draw_text": Unreachable(
+        (0x00613C66, 0x00613C6A, 0x00613C78, 0x00613C80, 0x00613C87, 0x00613C91, 0x00613C93, 0x00613CC1,
+         0x00613CD4, 0x00613D1E, 0x00613D2C, 0x00613D36, 0x00613D38, 0x00613D42, 0x00613D56, 0x00613D60,
+         0x00613D62, 0x00613D6C, 0x00613D73, 0x00613D81, 0x00613D89, 0x00613D9D, 0x00613DAB, 0x00613DB3,
+         0x00613E4D, 0x00613E8B),
+        ("the popup's +0x13e0 and +0x13e4 (the tiled sprite and the centred one) come only from popup_13dc's "
+         "second and third words, which no code writes (the constructor 0x0060fa74 and the reset 0x00610421 "
+         "only read them); its draw hook (+0x2040) only from the constructor's and the reset's 0 (0x0060fc32, "
+         "0x00610332); its frame is itself or the script reader's non-null frame (0x00610ed0); and its window, "
+         "which popup_show makes before it calls this slot, has its jgl surface (surface_init fails otherwise, "
+         "and popup_show returns its error, 0x006021b4)")),
     "popup_answer_running": Unreachable(
         (0x006138E6,),
         ("a popup of a check box's choices returns first (0x006138bf), so the inner test of that kind finds "

@@ -960,6 +960,8 @@ popup_cancel_label = { address = 0x00cadf54 }
 popup_choices_vbtable = { address = 0x00671a9c, size = 0xc }
 popup_check_vbtable = { address = 0x00671a84, size = 0xc }
 popup_14c8_vbtable = { address = 0x00671a90, size = 0xc }
+# The popup whose picture is being drawn (popup_draw_text), or null.
+popup_drawing = { address = 0x00cadea0 }
 text_field_vbtable = { address = 0x00671a6c, size = 0xc }
 choice_grid_vbtable = { address = 0x006718b4, size = 0xc }
 choice_grid_choices_vbtable = { address = 0x00671a78, size = 0xc }
@@ -4922,6 +4924,34 @@ level = "native"
 
 [text_field_reset]
 address = 0x0061f5b0
+recompiled = true
+
+[surface_measure_begin]
+address = 0x005ffab0
+recompiled = true
+
+[surface_measure_add]
+address = 0x005ffae0
+recompiled = true
+
+[surface_measure_end]
+address = 0x005ffbb0
+recompiled = true
+
+[surface_draw_lines]
+address = 0x005fd420
+recompiled = true
+
+[popup_choices_lay_out]
+address = 0x006199c0
+recompiled = true
+
+[picker_selected_text]
+address = 0x00621b40
+recompiled = true
+
+[text_field_select]
+address = 0x0061fba0
 recompiled = true
 
 [popup_choices_set_arena]
@@ -14807,6 +14837,19 @@ address = 0x00610510
 args = ["ecx=control-popup-full", "control-popup-flags", "control-popup-bytes"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
 heap = 0x400
+level = "readable"
+
+[popup_prepare]
+address = 0x00612b90
+args = ["ecx=control-popup-laid"]
+globals = { jgl = "object:jgl_width@0xa8", default_font = "engine-font", text_param_lists = "image", list_box_notice = "only-of:0,1", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_node_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", form_surface_vtable = "image" }
+level = "readable"
+
+[popup_draw_text]
+address = 0x00613bb0
+args = ["ecx=control-popup-laid"]
+globals = { jgl = "drawing-jgl", default_font = "engine-font", text_param_lists = "image", list_box_notice = "only-of:0,1", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_node_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", form_surface_vtable = "image" }
+returns = "none"
 level = "readable"
 
 [popup_answer]
