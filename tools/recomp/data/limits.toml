@@ -3275,3 +3275,222 @@ why = "a picture's caption: eight calls push 0, one the buffer 0x00cab2d8, two a
 ["popup_take_answer:s0"]
 mask = 0x700ff
 why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives (popup_take_answer is the popups' key slot, called through their vtables)"
+
+# The engine's text drawing, sound, event sink and start-up inputs.
+
+["kind:drawing-coordinate"]
+lo = -2147483648
+hi = 2147483647
+why = "a drawn text's x, y, width or height: of the text adapters' and flows' 1,000-odd direct calls (surface_draw_text's 231, surface_draw_text_at's 162, surface_draw_text_right's 112 and the rest), most compute it from a form's or window's place and size, offsets and measured text widths, none checked, and the rest pass constants from 0 to 0x400"
+
+["g:last_text_x"]
+lo = -2147483648
+hi = 2147483647
+why = "surface_draw_text's result for the last line the left-aligned wraps drew (0x005ff6e0, 0x005ff7e9, its only writers): the x after the text, of an x the callers compute unchecked (kind:drawing-coordinate)"
+
+["g:text_wrap_state"]
+lo = 0
+hi = 2147483647
+why = "the widths a wrap has taken since its start: set to 0 (0x005fe14a, 0x005ff631, 0x00516226 and the other resets) and only increased by the widths font_wrap_text and the flows take (0x0062b875, 0x0062b8c2, 0x0062b8f6, 0x005ffb9e, 0x005ffcb7), jgl's text widths, which are not negative; no clamp above"
+
+["surface_begin_text_flow:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the flow's width, which its four callers pass from their own argument ([esp+0x20]) unchecked, as surface_draw_paragraphs' is (kind:drawing-coordinate)"
+
+["surface_draw_paragraphs:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the paragraphs' width, which its one caller computes (sub eax,ebx) unchecked (kind:drawing-coordinate)"
+
+["surface_wrap:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the width a wrap has: of its 13 direct calls, 12 compute it from a rectangle's or form's size less margins (sub), unchecked, and one passes 0xb4"
+
+["g:unit_animation_speed"]
+lo = 0
+hi = 2
+why = "the units' animation speed: conquests.ini's, clamped to 0..2 (0x0046b6e3..0x0046b6fa), or the preferences' picker's choice of its three (preferences_close, 0x005883de)"
+
+["g:tutorial_enabled"]
+values = [0, 1]
+why = "the tutorial's byte (the tutorial object's +0x1c): set to 1 (0x005b0c7d) and cleared (0x005b0b44, main_menu_reset_tutorial)"
+
+["g:mp_preferences_enabled"]
+values = [0, 1]
+why = "the multiplayer object's byte (+0x38): 0 until 0x004952c0 sets it to 1"
+
+["preferences_key:s0"]
+lo = 0
+hi = 255
+why = "the key's character, which the window's key handler gets with the key (as main_screen_key_down's, kind:key-char): a byte of the window's ANSI code page"
+
+["preferences_key:s1"]
+mask = 0x700ff
+why = "the key as the window system gives it: its virtual key (a byte) and the modifier bits that 0x00630280 adds from GetKeyState, 0x10000 Shift, 0x20000 Ctrl and 0x40000 Alt (as kind:key-code's)"
+
+["preferences_command:s0"]
+values = [0, -1, 2, 1048576, 1, 524288, -2, 67108864, 262144, 4096, 33554432, 65536, 2097152, 4194304, 134217728, 268435456, 536870912, 1073741824, 256, 512, 8388608, 16777216, 8192, 2048, 1024, 16, 32, 64, 128, 16384, 32768, 131072, 12, 8, 4]
+why = "the preferences window's controls' commands: OK's 0 and Cancel's -1 (p_key_toggle's buttons) and the check boxes' ids, the flags of preference_flags (0x0066e480) that check_box_set_text gives them, -2 the tutorial's"
+
+["initialize_map_music:s0"]
+lo = 1
+hi = 31
+why = "the screen player (0x009fd4bc, five of its six calls, as g:screen_player's limit) or a player's id (+0x1c, 0x0055e1ae): a civilization's slot, 1 to 31"
+
+["sound_fade_parameters:s0"]
+values = [0, -1]
+why = "a fade's end: -1 (0x00505d7c, 0x004e2a19, 0x00505dd1) or 0 (0x004e2981, 0x00505be0), the proxy's slot 0x34's only callers"
+
+["sound_fade_parameters:s1"]
+values = [0, -1]
+why = "a fade's start: 0 (0x00505d7c, 0x004e2a19, 0x00505dd1) or -1 (0x004e2981, 0x00505be0)"
+
+["sound_fade_parameters:s2"]
+values = [1500, 2000, 3000]
+why = "a fade's time in milliseconds: 1500 (0x00505d7c), 2000 (0x004e2981, 0x004e2a19, 0x00505dd1) or 3000 (0x00505be0)"
+
+["engine_sink_wheel:s0"]
+lo = -32768
+hi = 32767
+why = "WM_MOUSEWHEEL's delta, the signed high word of its wParam (docs/re/jgl.md, the event sink): the platform gives the wheel's notches times 120 (on_wheel, hle/src/user32.cpp)"
+
+["kind:sink-x"]
+lo = -32768
+hi = 32767
+why = "a mouse message's x, the signed low word of its lParam (docs/re/jgl.md, the event sink), which the platform gives relative to the window (lparam_xy, hle/src/user32.cpp), outside it while a button holds the pointer"
+
+["kind:sink-y"]
+lo = -32768
+hi = 32767
+why = "a mouse message's y, the signed high word of its lParam (docs/re/jgl.md, the event sink), which the platform gives relative to the window (lparam_xy, hle/src/user32.cpp), outside it while a button holds the pointer"
+
+["engine_sink_right_down:s0"]
+values = [0, 1]
+why = "WM_RBUTTONDOWN's 0 or WM_RBUTTONDBLCLK's 1 (docs/re/jgl.md, the event sink), which the platform sends for a second press within 500 ms on a CS_DBLCLKS window (on_button, hle/src/user32.cpp)"
+
+["engine_sink_key:s0"]
+lo = 8
+hi = 254
+why = "WM_KEYDOWN's virtual key: the platform's keys are 0x08 (Backspace) and up (vk_from_sdl, hle/src/user32.cpp), and a virtual key is a byte below 0xff"
+
+["engine_sink_char:s0"]
+lo = 1
+hi = 255
+why = "WM_CHAR's character, a byte the platform's TranslateMessage posts only where it is not 0 (hle/src/user32.cpp): 1 to 26 for Ctrl and a letter"
+
+["engine_sink_size:s0"]
+lo = 0
+hi = 8192
+why = "WM_SIZE's width: the window's at its creation, the screen's (1024..8192, g:screen_width), or the host's outer rectangle's that window_set_host's SetWindowPos gives it (0x00609d90), a window on the screen"
+
+["engine_sink_size:s1"]
+lo = 0
+hi = 8192
+why = "WM_SIZE's height: the window's at its creation, the screen's (768..8192, g:screen_height), or the host's outer rectangle's that window_set_host's SetWindowPos gives it (0x00609d90), a window on the screen"
+
+["language_set:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "conquests.ini's language (prefs_read_int, 0x005507c1) with version.txt's number for its default (text_read_number, 0x005507ad), neither checked: startup_init's one call (0x005507c7)"
+
+["engine_noop_2:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "an empty method (ret 8) of 18 vtables' slots (0x006655b0 to 0x006721d0), whose callers pass what each slot takes, and which reads nothing"
+
+["engine_noop_2:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "an empty method (ret 8) of 18 vtables' slots (0x006655b0 to 0x006721d0), whose callers pass what each slot takes, and which reads nothing"
+
+["engine_noop_argument:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "an empty method (ret 4) of five vtables' slots (0x00670a2c to 0x00670b54) and four tail jumps, whose callers pass what each takes (0x0046fa49 a computed ebx), and which reads nothing"
+
+["integer_square_root:s0"]
+lo = 0
+hi = 65522
+why = "map_allocate_tiles' tile count (0x005f3cdb, its one call), the map's (width / 2) * height, of at most 65522 (scenario|map.tile_count)"
+
+["g:file_browser_settings"]
+values = [0, 524320]
+why = "the file browser's settings word: 0 until the browser's first open copies its layout's (0x00628e11) from the file window's, 0x80020 (0x004a02f4)"
+
+["progress_window_open:s2"]
+lo = 5
+hi = 2147483647
+why = "the progress window's steps: its callers' (0x00558650's nine) constants 8, 13, 15, 22 and 49, or a count plus 5 or 14 (0x0048e3e7, 0x0054e99d, 0x005a00a4) or 22 to 35 (0x0054fc41)"
+
+["surface_add_dropdown_spot:s1"]
+values = [0, 1]
+why = "the constants its four calls pass, 0 and 1"
+
+["surface_add_dropdown_spot:s0"]
+lo = -176
+hi = 79
+why = "the run's drop-down (the surface's +0x44): the constructor's -1, or the byte after a $DROPDOWN or $DROPLINK mark less '0', signed (text_run.cpp, past the mark), of a text the game's files give"
+
+["file_browser_row_icon:s1"]
+values = [0, 1, 2]
+why = "the row's id, which the list box's row draw passes (list_box_draw.cpp, the row's callback): the browser's folders' 0, files' 1 and the folder above's 2"
+
+["file_window_row_icon:s1"]
+values = [0, 1, 2]
+why = "the row's id, which the list box's row draw passes (list_box_draw.cpp, the row's callback): the browser's folders' 0, files' 1 and the folder above's 2"
+
+["file_browser_row_icon:s2"]
+lo = 0
+hi = 2147483647
+why = "the row's place, the list's top plus the rows shown before it (list_box_draw.cpp, the row's callback), as many as the folder has entries"
+
+["file_window_row_icon:s2"]
+lo = 0
+hi = 2147483647
+why = "the row's place, the list's top plus the rows shown before it (list_box_draw.cpp, the row's callback), as many as the folder has entries"
+
+["file_browser_row_icon:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the row's rectangle's left, which the list box's row draw computes from its rectangle (list_box_draw.cpp, the row's callback) unchecked"
+
+["file_window_row_icon:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the row's rectangle's left, which the list box's row draw computes from its rectangle (list_box_draw.cpp, the row's callback) unchecked"
+
+["file_browser_row_icon:s4"]
+lo = -2147483648
+hi = 2147483647
+why = "the row's rectangle's top, which the list box's row draw computes from its rectangle and row height (list_box_draw.cpp, the row's callback) unchecked"
+
+["file_window_row_icon:s4"]
+lo = -2147483648
+hi = 2147483647
+why = "the row's rectangle's top, which the list box's row draw computes from its rectangle and row height (list_box_draw.cpp, the row's callback) unchecked"
+
+["file_browser_row_icon:s5"]
+lo = -2147483648
+hi = 2147483647
+why = "the row's height, its rectangle's bottom less its top (list_box_draw.cpp, the row's callback), of the list's row height, unchecked"
+
+["file_window_row_icon:s5"]
+lo = -2147483648
+hi = 2147483647
+why = "the row's height, its rectangle's bottom less its top (list_box_draw.cpp, the row's callback), of the list's row height, unchecked"
+
+["progress_window_draw_frame:s0"]
+values = [-1, 0]
+why = "the frame's part that its slot 0x138's callers pass: -1 (0x006071d1, and window_frame_surface's 0x00607b5b, whose one call passes -1) or 0 (0x00605317)"
+
+["arena_resize:s0"]
+lo = 0
+hi = 2147483647
+why = "the arena's new size: four of its five calls skip 0 (0x0060c3aa, 0x0060c4fb, 0x0060c686, 0x00610579), and 0x0060f606 passes its caller's argument unchecked"
+
+["kind:drawing-text-count"]
+lo = 0
+hi = 2147483647
+why = "the text's strlen, which every direct call of the text adapters measures (repne scasb) before it passes it, or a wrapped line's part of it (text_flow.cpp): of texts the game's files and formats give, into buffers such as 0x00cab2d8, none checked for length"

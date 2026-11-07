@@ -46,6 +46,35 @@ _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city
 
 
 EXCEPTIONS: dict[str, Unreachable] = {
+    "surface_draw_text_centered": Unreachable(
+        (0x005FF0EE, 0x005FF123, 0x005FF145),
+        ("its 68 direct calls pass a text they measured first (repne scasb) and its strlen, or less (the text "
+         "flows' wrapped lines, the with-font adapters' own callers' strlen): the text is never null and the count "
+         "never above the text's length (the two strlen-is-less paths)")),
+    "surface_draw_text_centered_at": Unreachable(
+        (0x005FF30E, 0x005FF33F, 0x005FF361),
+        ("its 48 direct calls pass a text they measured first (repne scasb) and its strlen, or less (the text "
+         "flows' wrapped lines, the with-font adapters' own callers' strlen): the text is never null and the count "
+         "never above the text's length (the two strlen-is-less paths)")),
+    "surface_draw_text_right": Unreachable(
+        (0x005FF48E, 0x005FF4BB, 0x005FF4DD),
+        ("its 112 direct calls pass a text they measured first (repne scasb) and its strlen, or less (the text "
+         "flows' wrapped lines, the with-font adapters' own callers' strlen): the text is never null and the count "
+         "never above the text's length (the two strlen-is-less paths)")),
+    "surface_draw_text_right_in_width": Unreachable(
+        (0x005FF3CE, 0x005FF3FF, 0x005FF421),
+        ("its 6 direct calls pass a text they measured first (repne scasb) and its strlen, or less (the text "
+         "flows' wrapped lines, the with-font adapters' own callers' strlen): the text is never null and the count "
+         "never above the text's length (the two strlen-is-less paths)")),
+    "surface_draw_wrapped_text": Unreachable(
+        (0x005FF66A, 0x005FF72D),
+        ("its 16 direct calls and surface_draw_wrapped_text_with_font pass no line array and no count (push 0): "
+         "the stores of the lines' starts and of their count never run")),
+    "surface_draw_text": Unreachable(
+        (0x005FEF7D, 0x005FEFA9, 0x005FEFCB),
+        ("its 231 direct calls pass a text they measured first (repne scasb) and its strlen, or less: the text "
+         "flows' wrapped lines and the with-font adapters, which pass their own callers' strlen; so the text is "
+         "never null and the count never above the text's length (the two strlen-is-less paths)")),
     "engine_sink_network": Unreachable(
         (0x0063069A,),
         ("its manager, 0x00cccbc8, has no store but the loader's zero and no escaped address: the poll it jumps "

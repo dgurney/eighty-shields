@@ -4,12 +4,48 @@ import struct
 from . import answers, drawing, engine_fonts
 
 SURFACE_NAMES = ("surface_no_delegate", "form_surface_delegate", "surface_text_hook")
+# A drawn text's x, y, width or height (drawing-coordinate): what the text
+# drawing's callers compute from a form's or window's place and size, offsets
+# and measured widths, unchecked, or the constants they pass (0 to 0x400).
+COORDINATE_EDGES = (0, 1, -1, 0x400, 1023, 767, -0x80000000, 0x7fffffff)
+# Where a text's pointer is in what the games pass, before it: a city's name
+# (cities[]+0x1e0) is the farthest in; and after it, the rest of a city
+# (0x544 bytes): unwritten, no other object's.
+TEXT_PAD = 0x200
+TEXT_TAIL = 0x400
+# The adapters the text flows call with a line's count, less than the
+# text's strlen (text_flow.cpp, wrapped).
+PARTIAL_COUNTS = frozenset({"surface_draw_text", "surface_draw_text_centered", "surface_draw_text_right"})
+
+
+def _count_slot(function):
+    """The stack input (s<n>) that takes the text's count."""
+    import os
+    import tomllib
+    global _COUNT_SLOTS
+    if _COUNT_SLOTS is None:
+        path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "civ3", "overrides.toml")
+        with open(path, "rb") as f:
+            entries = tomllib.load(f)
+        _COUNT_SLOTS = {}
+        for name, e in entries.items():
+            args = [a for a in e.get("args", []) if not a.startswith(("ecx=", "edx=", "eax="))] \
+                if isinstance(e, dict) else []
+            if "drawing-text-count" in args:
+                _COUNT_SLOTS[name] = f"s{args.index('drawing-text-count')}"
+    return _COUNT_SLOTS.get(function)
+
+
+_COUNT_SLOTS = None
 
 KINDS = {n: 4 for n in ("drawing-text-surface", "drawing-scan-text", "drawing-scan-count", "drawing-markup-surface",
                        "drawing-markup-text", "drawing-markup-length", "drawing-text-available", "drawing-text-lines",
                        "drawing-text-line-count", "drawing-flow-surface", "drawing-flow-state", "drawing-flow-buffer",
                        "drawing-flow-rect")}
 KINDS |= {"drawing-run-surface": 8, "drawing-run-lists": 4, "drawing-plain-length": 4, "drawing-run-text": 4}
+# The text adapters' arguments as their callers pass them (value() below).
+KINDS |= {"drawing-text": 4, "drawing-text-count": 1, "drawing-label-or-null": 2, "drawing-text-rect": 1,
+          "drawing-coordinate": len(COORDINATE_EDGES)}
 ORDER = list(KINDS)
 # The texts before their lengths.
 ORDER.remove("drawing-run-text")
@@ -64,7 +100,62 @@ def spots(rng, lay, st, places, added, most, reset):
     return bytes(regions)
 
 
+def text_value(rng, lay, st, edge, ctx):
+    """A text the text adapters' callers pass with its strlen, never none:
+    every direct call measures it first (repne scasb), and the others pass
+    a buffer or a local. It goes at the end of a block of its own, as a
+    name in a record would (TEXT_PAD), so the bytes before it are no other
+    object's."""
+    from .gen_overrides import text
+    e = edge if edge is not None else rng.randrange(6)
+    s = (b"", b"Rome", bytes(text(rng, 0x100)), b"Monarchy {Bronze Working}")[e] if e < 4 else \
+        bytes(text(rng, rng.randrange(1, 65))).replace(b"\0", b"x")
+    s = s.replace(b"\0", b"x")
+    block = lay.place(TEXT_PAD + len(s) + 1 + TEXT_TAIL, 0)
+    st.write(block + TEXT_PAD, s + b"\0")
+    if s:
+        # The games' were all a city's or a difficulty's name; the callers'
+        # others are the text buffer's (0x00cab2d8) and their own, longer
+        # than a name's field.
+        from . import ranges
+        ranges.reached(st, block + TEXT_PAD, "the callers' texts are their buffers' (0x00cab2d8), not only names",
+                       len(s) + 1)
+    ctx["drawing_text_length"] = len(s)
+    return block + TEXT_PAD
+
+
 def value(rng, lay, st, base, edge, places, guests, ctx):
+    if base == "drawing-text":
+        return text_value(rng, lay, st, edge, ctx)
+    if base == "drawing-text-count":
+        # strlen of the text, which every caller passes (or its own count,
+        # which its callers gave as strlen), or a wrapped line's count, less.
+        n = ctx["drawing_text_length"]
+        if n and edge is None and ctx["function"] in PARTIAL_COUNTS and rng.randrange(4) == 0:
+            return rng.randrange(1, n)
+        if not n and (slot := _count_slot(ctx["function"])):
+            from . import ranges
+            ranges.reached(st, slot, "the callers measure texts the game's files and formats give, an empty label "
+                           "among them")
+        return n
+    if base == "drawing-label-or-null":
+        # A label text_buffer_check_ptr gives: none for a pointer past the
+        # text buffer.
+        if edge == 0 or edge is None and rng.randrange(8) == 0:
+            from . import ranges
+            ranges.reached(st, "s1", "text_buffer_check_ptr (0x0060f6a0), whose result all eight callers pass, "
+                           "gives none for a label past the text buffer")
+            return 0
+        return text_value(rng, lay, st, None, ctx)
+    if base == "drawing-text-rect":
+        # The callers pass a local's or an object's rectangle (lea), never
+        # none.
+        return drawing.value(rng, lay, st, "drawing-rect-or-null", 2, places, guests, ctx)
+    if base == "drawing-coordinate":
+        if edge is not None:
+            return COORDINATE_EDGES[edge] & 0xffffffff
+        r = rng.random()
+        return (rng.randrange(-64, 1100) if r < 0.85 else rng.getrandbits(32) - (1 << 31)) & 0xffffffff
     if base in ("drawing-flow-state", "drawing-flow-buffer"):
         from .state import Sparse
         if "text_flow" not in ctx:
@@ -144,6 +235,9 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
             # "Drawing a run"), and stops where the bytes after it give a
             # mark, or faults.
             texts = tuple(t for t in texts if t != b"$DROPLINK1choice=target>~")
+            # Nor none: every caller draws a run of one byte or more (the
+            # adapters return before a count of 0).
+            texts = tuple(t for t in texts if t)
             # A link to a numbered target, as $LINKn expands one
             # (process_text_snippet).
             texts += (b"see $LINK<Bronze Working=17> first",)

@@ -391,6 +391,8 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
             ctx["audio-fade-target"] = (0,-1)[edge % 2] if edge is not None else rng.choice((0,-1))
         if base == "audio-fade-target": return ctx["audio-fade-target"] & 0xffffffff
         if base == "audio-fade-start": return (-1 if ctx["audio-fade-target"] == 0 else 0) & 0xffffffff
-        return (2000,3000)[edge % 2] if edge is not None else rng.choice((2000,3000))
+        # The fades' times: 1500 (0x00505d7c), 2000 (0x004e2981, 0x004e2a19,
+        # 0x00505dd1) and 3000 (0x00505be0).
+        return (1500,2000,3000)[edge % 3] if edge is not None else rng.choice((1500,2000,3000))
     choices = values[base]
     return (choices[edge % len(choices)] if edge is not None else rng.choice(choices)) & 0xffffffff

@@ -97,7 +97,15 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places, gues
         st.write(a, text)
         return a
     if base == "engine-font-or-null":
-        return 0 if edge == 0 or edge is None and rng.randrange(8) == 0 else font(rng, lay, st, guests)
+        if edge == 0 or edge is None and rng.randrange(8) == 0:
+            # The text adapters' font (their first argument): their callers
+            # pass a form's font (+0x574, +0x578) or their own argument
+            # unchecked, and 0x0049f39a passes none.
+            from . import ranges
+            ranges.reached(st, "s0", "callers pass forms' fonts (+0x574, +0x578) and their own arguments unchecked; "
+                           "0x0049f39a passes none")
+            return 0
+        return font(rng, lay, st, guests)
     if base == "engine-font-state":
         from .state import Sparse
         a = font(rng, lay, st, guests)

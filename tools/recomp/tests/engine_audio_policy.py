@@ -183,7 +183,11 @@ def policy_world(rng, lay, st, places, guests, ctx, edge):
 
 def value(rng, lay, st, base, edge, places, guests, ctx):
     w=policy_world(rng,lay,st,places,guests,ctx,edge)
-    if base == "audio-policy-state":return 1
+    if base == "audio-policy-state":
+        # The preferences' constructor runs as a static initializer
+        # (0x00587a30, from the start-up's table at 0x006802b0), before the
+        # sound library is loaded.
+        return 0 if ctx["function"] == "preferences_construct" else 1
     if base == "audio-preferences-memory":
         at=lay.place(0x15cb0,0);st.write(at,rng.randbytes(0x15cb0));return at
     if base == "audio-players":
@@ -193,11 +197,16 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
             data[i*0x20e4+0xf4:i*0x20e4+0xf8]=d(rng.randrange(4))
         return data
     if base in ("audio-player","audio-era","audio-introduction","audio-unit-index","audio-command","audio-key"):
+        # The city sounds' index: 0 and 1, or 2 and 3 at random
+        # (0x004be261..0x004be3e6, 0x00563587..0x005638a9). The preferences'
+        # commands: OK's 0, Cancel's -1 and the check boxes' flags (0x0066e480,
+        # -2 the tutorial's).
         vals={"audio-player":tuple(range(1,32)),"audio-era":(0,1,2,3),"audio-introduction":(0,1),
-              "audio-unit-index":(0,1,2,3,4),"audio-command":(0,-1,1,2,33),"audio-key":(13,27,32,65)}[base]
+              "audio-unit-index":(0,1,2,3),"audio-command":(0,-1,1,2,-2,12),"audio-key":(13,27,32,65)}[base]
         return (vals[edge%len(vals)] if edge is not None else rng.choice(vals))&0xffffffff
     if base == "audio-event":
-        if edge==0:return 0
+        # A popup's sound event (its +0x1ce8 or +0x1e00, 0x0061293a and
+        # 0x00612b19), never none.
         at=lay.place(0x10c,0);st.write(at+0x104,d(rng.choice((-1,0,1,4,5)))+d(rng.randrange(2)));return at
     if base == "audio-preference-enable":
         enabled = edge % 2 if edge is not None else rng.randrange(2)

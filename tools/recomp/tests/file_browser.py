@@ -277,7 +277,12 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
     if base == "browser-path":
         return string(rng, lay, st, pick(PATHS))
     if base == "browser-start-folder":
-        return string(rng, lay, st, pick(START_FOLDERS_GIVEN))
+        folder = pick(START_FOLDERS_GIVEN)
+        if folder is None:
+            from . import ranges
+            ranges.reached(st, "s0", "0x006297b9 passes its caller's folder, none where it gives none "
+                           "(test ebp,ebp at 0x00629799)")
+        return string(rng, lay, st, folder)
     if base == "browser-extension":
         return string(rng, lay, st, b".SAV")
     if base == "browser-entry":

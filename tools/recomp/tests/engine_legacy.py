@@ -56,13 +56,17 @@ from __future__ import annotations
 import random
 import struct
 
+from . import ranges
+
 PARAGRAPHS = (b"", b"ordinary words and spaces", b"{bold} [italic]", b"$LINK<label=target>",
               b"a longer paragraph of several words that wraps across more than one line", b"x")
 TITLES = [b"Select a File", b"", b"T" * 0x1FE]
 KINDS = {"debug-window": 4, "debug-window-surface": 4, "debug-window-in-place": 4, "file-window-title": 4,
          "paragraph-list": 6, "paragraph-surface": 4, "dropdown-surface": 6, "frame-parts": 6, "frame-rect": 4,
          "mapped-file-closed": 2, "progress-window": 6, "progress-window-surface": 2,
-         "capture-surface": 6, "menu-bar-window": 6, "sink-screen": 2, "sink-window": 2, "sink-captured": 2}
+         "capture-surface": 6, "menu-bar-window": 6, "sink-screen": 2, "sink-window": 2, "sink-captured": 2,
+         "sink-root": 2, "sink-after-key-hook": 2, "sink-hovered": 2, "sink-hovered2": 2, "file-window-title-held": 2,
+         "sink-paint-rect": 1}
 ORDER = list(KINDS)
 GUESTS = {k: (("thiscall0", None), ("thiscall1", None), ("window_detach_bar", None)) for k in KINDS if k.startswith("debug")}
 from . import engine_surface_text as _surface_text  # noqa: E402
@@ -71,7 +75,8 @@ GUESTS["frame-parts"] = _surface_text.GUESTS["drawing-flow-surface"]
 GUESTS["capture-surface"] = _surface_text.GUESTS["drawing-flow-surface"]
 GUESTS["menu-bar-window"] = (("thiscall0", None), ("cdecl1", None))
 GUESTS["sink-screen"] = (("thiscall4", None),)
-GUESTS["sink-window"] = (("thiscall1", None), ("thiscall2", None))
+GUESTS["sink-window"] = GUESTS["sink-root"] = (("thiscall1", None), ("thiscall2", None))
+GUESTS["sink-after-key-hook"] = (("cdecl0", None),)
 GUESTS["progress-window"] = GUESTS["progress-window-surface"] = (_surface_text.GUESTS["drawing-flow-surface"]
                                                                    + (("thiscall0", None), ("thiscall1", None)))
 
@@ -133,7 +138,16 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return a + (0x274 if base == "progress-window-surface" else 0)
     if base in ("sink-screen", "sink-window", "sink-captured"):
         if (edge if edge is not None else rng.randrange(4)) == 0:
+            if base == "sink-window" and ctx["function"] == "engine_sink_char":
+                ranges.reached(st, "g:engine_input_last", "the key before the character found no window to take "
+                               "it (engine_input_target, as engine_sink_key's games have it none)")
             return 0
+        if base == "sink-captured":
+            ranges.reached(st, "g:window_captured", "window_capture (0x006033e0) holds a window while a button is "
+                           "down, when the game can lose or regain the focus (WM_ACTIVATE, hle/src/user32.cpp)")
+        if base == "sink-screen":
+            ranges.reached(st, "g:engine_screen", "window_set_host (0x00609d90) sets it and then resizes the window "
+                           "to the host's rectangle (SetWindowPos), whose WM_SIZE comes after")
         slots = {"sink-screen": {0x0C: "thiscall4"}, "sink-window": {0x148: "thiscall2", 0x14C: "thiscall1"},
                  "sink-captured": {}}[base]
         a = lay.place(0x274, 0)
@@ -273,11 +287,53 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         line = lay.place(0x200, 0)
         st.write(line, b"\0")
         st.write(TEXT_LINE_AT, struct.pack("<I", line))
-        old = 0
-        if rng.randrange(2):
-            old = lay.place(16, 0)
-            st.write(old, b"Old title\0")
+        # The title before: none, as engine_start's load (0x00620440, its
+        # one call) runs once, before anything else sets it.
+        return 0
+    if base == "file-window-title-held":
+        # The title engine_shutdown frees (0x006204d8): the one the start's
+        # load kept, where jackal.txt has a FILEWIN line, or none.
+        if (edge if edge is not None else rng.randrange(2)) == 0:
+            return 0
+        ranges.reached(st, "g:file_window_title", "engine_start's load (0x00620440) keeps the title of jackal.txt's "
+                       "FILEWIN section, which engine_shutdown frees (0x006204d8)")
+        old = lay.place(16, 0)
+        st.write(old, b"Old title\0")
         return old
+    if base == "sink-root":
+        # The window that takes input without a focus (ui_defaults+0x98): the
+        # main screen or a form (0x00607260's callers), none before the
+        # first sets it, while engine_start's window (0x0056c31a) already
+        # takes keys.
+        if (edge if edge is not None else rng.randrange(8)) == 0:
+            ranges.reached(st, "g:engine_input_root", "keys reach the sink from engine_start's window (0x0056c31a) "
+                           "before the first form sets the root (0x00607260)")
+            return 0
+        return value(rng, lay, st, "sink-window", 1, places, guests, ctx)
+    if base == "sink-after-key-hook":
+        # sound_set_up's debug_trace (0x00537560), none before it runs, after
+        # engine_start's window (0x0056c31a) takes keys.
+        if (edge if edge is not None else rng.randrange(8)) == 0:
+            ranges.reached(st, "g:engine_after_key_hook", "keys reach the sink from engine_start's window "
+                           "(0x0056c31a) before sound_set_up sets the hook (0x00537560)")
+            return 0
+        return guests["cdecl0"]
+    if base == "sink-paint-rect":
+        # WM_PAINT's update rectangle: jgl's window procedure passes its
+        # PAINTSTRUCT's rcPaint (docs/re/jgl.md, the event sink), never none.
+        from . import engine_window_parts
+        return engine_window_parts._rect(lay, st, rng.choice(engine_window_parts.SCREEN_RECTS))
+    if base in ("sink-hovered", "sink-hovered2"):
+        # The windows the pointer is over (0x00608a40, 0x00608bd0): none, or
+        # a window when the game loses the focus (WM_ACTIVATE 0, which the
+        # platform sends, hle/src/user32.cpp) with the pointer on one.
+        if (edge if edge is not None else rng.randrange(2)) == 0:
+            return 0
+        name = "engine_hovered_window" + ("2" if base == "sink-hovered2" else "")
+        ranges.reached(st, f"g:{name}", "the pointer was over a window (0x00608a40) when the game lost the focus")
+        window = lay.place(0x274, 0)
+        st.write(window, bytes(0x274))
+        return window
     if base in GUESTS:
         e = edge if edge is not None else rng.randrange(4)
         data = bytearray(SIZE)

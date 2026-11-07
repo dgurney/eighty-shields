@@ -4975,7 +4975,7 @@ globals = { jgl = "drawing-jgl" }
 
 [surface_draw_text]
 address = 0x005fef70
-args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
@@ -11801,7 +11801,7 @@ globals = { jgl = "drawing-jgl" }
 # global and the search path's Art\ExplosionPalette.pcx.
 [shade_tables_make]
 address = 0x0062c090
-args = ["shade-tables-out", "string"]
+args = ["shade-tables-out", "shade-path"]
 globals = { jgl = "shade-jgl" }
 heap = 0x200000
 returns = "none"
@@ -15556,7 +15556,7 @@ level = "native"
 address = 0x005fe130
 args = ["ecx=drawing-markup-surface", "drawing-markup-text", "one-of:0,1,8,16,24,64,320", "drawing-text-lines", "drawing-text-line-count"]
 level = "readable"
-globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "int32" }
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "span:0,2147483647" }
 
 # The list box's measure (civ3/ui/list_box_draw.cpp).
 [list_box_draw]
@@ -15765,15 +15765,15 @@ level = "readable"
 # 2), its place and height.
 [file_browser_row_icon]
 address = 0x0062ac90
-args = ["row-icon-form", "only-of:0,1,2", "int32", "span:0,800", "span:0,600", "span:8,40"]
-globals = { list_box_drawing = "pointer-or-null:4", file_browser_folder_icon = "row-icon-folder", file_browser_file_icon = "row-icon-file", file_browser_up_icon = "row-icon-up", jgl = "drawing-jgl" }
+args = ["row-icon-form", "only-of:0,1,2", "span:0,2147483647", "span:0,800", "span:0,600", "span:8,40"]
+globals = { list_box_drawing = "pointer:4", file_browser_folder_icon = "row-icon-folder", file_browser_file_icon = "row-icon-file", file_browser_up_icon = "row-icon-up", jgl = "drawing-jgl" }
 returns = "none"
 level = "readable"
 
 [file_window_row_icon]
 address = 0x004a00f0
-args = ["row-icon-form", "only-of:0,1,2", "int32", "span:0,800", "span:0,600", "span:8,40"]
-globals = { list_box_drawing = "pointer-or-null:4", file_window_open = "pointer-or-null:4", file_browser_folder_icon = "row-icon-folder", file_browser_file_icon = "row-icon-file", file_browser_up_icon = "row-icon-up", jgl = "drawing-jgl" }
+args = ["row-icon-form", "only-of:0,1,2", "span:0,2147483647", "span:0,800", "span:0,600", "span:8,40"]
+globals = { list_box_drawing = "pointer:4", file_window_open = "file-window-open", file_browser_folder_icon = "row-icon-folder", file_browser_file_icon = "row-icon-file", file_browser_up_icon = "row-icon-up", jgl = "drawing-jgl" }
 returns = "none"
 level = "readable"
 
@@ -16131,7 +16131,7 @@ recompiled = true
 address = 0x005fe560
 args = ["ecx=drawing-markup-surface", "drawing-markup-text"]
 level = "readable"
-globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "int32" }
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "span:0,2147483647" }
 
 [surface_draw_frame]
 address = 0x006009f0
@@ -16431,7 +16431,7 @@ recompiled = true
 
 [surface_draw_text_right]
 address = 0x005ff480
-args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
@@ -16445,7 +16445,7 @@ recompiled = true
 
 [surface_draw_text_centered]
 address = 0x005ff0e0
-args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
@@ -16598,7 +16598,7 @@ recompiled = true
 
 [surface_draw_text_centered_in]
 address = 0x005fd750
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
@@ -16630,31 +16630,31 @@ recompiled = true
 # Wrapped text and the paragraph cursor (civ3/engine/text_flow.cpp).
 [surface_draw_text_in]
 address = 0x005ff1a0
-args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 level = "readable"
 
 [surface_draw_text_in_rect]
 address = 0x005ff1f0
-args = ["ecx=drawing-text-surface", "text-or-null", "drawing-flow-rect", "int32"]
+args = ["ecx=drawing-text-surface", "drawing-text", "drawing-flow-rect", "drawing-text-count"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 level = "readable"
 
 [surface_draw_wrapped_text]
 address = 0x005ff610
-args = ["ecx=drawing-flow-surface", "drawing-markup-text", "drawing-flow-rect", "drawing-text-lines", "drawing-text-line-count"]
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "drawing-flow-rect", "only-of:0", "only-of:0"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
 level = "readable"
 
 [surface_draw_wrapped_at]
 address = 0x005ff750
-args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32", "int32", "int32"]
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
 level = "readable"
 
 [surface_draw_text_fit]
 address = 0x005ff840
-args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32", "int32", "int32"]
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
 level = "readable"
 
@@ -16666,13 +16666,13 @@ level = "readable"
 
 [surface_draw_wrapped_right]
 address = 0x005ff9e0
-args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32", "int32", "int32"]
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
 level = "readable"
 
 [surface_begin_text_measure]
 address = 0x005ffab0
-args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32"]
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "drawing-coordinate"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
 level = "readable"
 
@@ -16690,7 +16690,7 @@ level = "readable"
 
 [surface_begin_text_flow]
 address = 0x005ffc00
-args = ["ecx=drawing-flow-surface", "drawing-markup-text", "int32", "int32", "span:9,4096"]
+args = ["ecx=drawing-flow-surface", "drawing-markup-text", "drawing-coordinate", "drawing-coordinate", "span:9,4096"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32" }
 level = "readable"
 
@@ -16708,13 +16708,13 @@ level = "readable"
 
 [surface_draw_paragraphs]
 address = 0x005fd420
-args = ["ecx=paragraph-surface", "paragraph-list", "int32", "int32", "span:9,4096", "only-of:0"]
+args = ["ecx=paragraph-surface", "paragraph-list", "drawing-coordinate", "drawing-coordinate", "span:9,4096", "only-of:0"]
 globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow = "drawing-flow-state", text_flow_buffer = "drawing-flow-buffer", last_text_x = "int32", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_node_vtable = "vtable:thiscall1@0", name_item_vtable = "vtable:thiscall1@0" }
 level = "readable"
 
 [surface_add_dropdown_spot]
 address = 0x005fffb0
-args = ["ecx=dropdown-surface", "engine-region-id", "engine-region-detail", "span:-256,1024", "span:-256,768", "span:0,1024", "span:0,768"]
+args = ["ecx=dropdown-surface", "engine-region-id", "engine-region-detail", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate"]
 globals = { timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image", str_dropdown_limit = "image", str_warning = "image" }
 level = "readable"
 
@@ -16722,7 +16722,7 @@ level = "readable"
 [progress_window_construct]
 address = 0x0062c980
 args = ["ecx=buffer:0x628"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "only-of:0", default_font = "only-of:0" }
 level = "readable"
 
 [progress_window_reset]
@@ -16734,13 +16734,13 @@ level = "readable"
 
 [progress_window_open]
 address = 0x0062ca60
-args = ["ecx=progress-window", "pointer:0x274", "int32", "span:1,16", "engine-font"]
+args = ["ecx=progress-window", "pointer:0x274", "pointer:0x274", "span:5,49", "engine-font"]
 globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
 level = "readable"
 
 [progress_window_draw_frame]
 address = 0x0062cde0
-args = ["ecx=progress-window", "span:-1,3"]
+args = ["ecx=progress-window", "only-of:-1,0"]
 globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
 level = "readable"
 
@@ -16775,7 +16775,7 @@ level = "readable"
 address = 0x005fe1f0
 args = ["ecx=drawing-markup-surface", "drawing-markup-text", "drawing-text-available", "drawing-markup-length"]
 level = "readable"
-globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "int32" }
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "span:0,2147483647" }
 
 # The messages its 46 calls push: 0x0050814b's 16 and 0x00508435's 28
 # before their blocks, and 0x0051669e's and 0x005168e7's one of the
@@ -17367,7 +17367,7 @@ returns = "none"
 
 [surface_draw_text_at]
 address = 0x005fd6b0
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
@@ -17375,7 +17375,7 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 # a text drawn wrapped [guess]; it returns the y past it.
 [surface_draw_text_lines]
 address = 0x005fda00
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font", "drawing-label-or-null", "drawing-coordinate", "drawing-coordinate", "only-of:1024"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
@@ -19856,7 +19856,7 @@ level = "readable"
 
 [integer_square_root]
 address = 0x0062c740
-args = ["int32"]
+args = ["span:0,65522"]
 level = "readable"
 
 [window_hooks_construct]
@@ -19898,87 +19898,87 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_centered_at]
 address = 0x005ff300
-args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_in_width]
 address = 0x005ff3c0
-args = ["ecx=drawing-text-surface", "text-or-null", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_left_in_rect]
 address = 0x005ff010
-args = ["ecx=drawing-text-surface", "text-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "drawing-text", "drawing-text-rect", "drawing-text-count"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_in_rect]
 address = 0x005ff530
-args = ["ecx=drawing-text-surface", "text-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "drawing-text", "drawing-text-rect", "drawing-text-count"]
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_left_rect_with_font]
 address = 0x005fd700
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-text-rect", "drawing-text-count"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_rect_with_font]
 address = 0x005fd7b0
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-text-rect", "drawing-text-count"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_area_with_font]
 address = 0x005fd800
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_centered_at_with_font]
 address = 0x005fd860
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_width_with_font]
 address = 0x005fd8b0
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_with_font]
 address = 0x005fd910
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "int32", "int32", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-coordinate", "drawing-coordinate", "drawing-text-count"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_right_rect_with_font]
 address = 0x005fd960
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null", "int32"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-text-rect", "drawing-text-count"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_wrapped_text_with_font]
 address = 0x005fd9b0
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "drawing-text", "drawing-text-rect"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [surface_draw_text_fit_rect_with_font]
 address = 0x005fda50
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "text-or-null", "drawing-rect-or-null"]
+args = ["ecx=drawing-text-surface", "engine-font", "drawing-text", "drawing-text-rect"]
 level = "readable"
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
@@ -19987,7 +19987,7 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 address = 0x005fe8d0
 args = ["ecx=drawing-run-surface", "drawing-run-text", "span:-256,1024", "span:-256,768", "drawing-markup-length"]
 level = "readable"
-globals = { default_font = "engine-font", jgl = "drawing-jgl", text_param_lists = "drawing-run-lists", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image", str_dropdown_limit = "image", str_warning = "image", str_links_limit = "image", text_wrap_state = "int32" }
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_param_lists = "drawing-run-lists", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image", str_dropdown_limit = "image", str_warning = "image", str_links_limit = "image", text_wrap_state = "span:0,2147483647" }
 
 [surface_draw_plain_text]
 address = 0x005fdaa0
@@ -19999,7 +19999,7 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 address = 0x005fe590
 args = ["ecx=drawing-markup-surface", "drawing-markup-text", "drawing-markup-length"]
 level = "readable"
-globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "int32" }
+globals = { default_font = "engine-font", jgl = "drawing-jgl", text_wrap_state = "span:0,2147483647" }
 
 [form_delete]
 address = 0x00601f00
@@ -20082,20 +20082,20 @@ level = "readable"
 
 [engine_sink_key]
 address = 0x00630280
-args = ["ecx=pointer:8", "span:1,254", "only-of:0,1"]
-globals = { engine_key_hook = "callback-or-null:cdecl1", engine_after_key_hook = "callback-or-null:cdecl0", engine_input_override = "only-of:0", engine_input_override_target = "only-of:0", engine_input_focus = "sink-window", engine_input_root = "only-of:0", engine_input_last = "int32" }
+args = ["ecx=pointer:8", "span:8,254", "only-of:0,1"]
+globals = { engine_key_hook = "only-of:0", engine_after_key_hook = "sink-after-key-hook", engine_input_override = "only-of:0", engine_input_override_target = "only-of:0", engine_input_focus = "only-of:0", engine_input_root = "sink-root", engine_input_last = "sink-window" }
 level = "readable"
 
 [engine_sink_char]
 address = 0x00630300
 args = ["ecx=pointer:8", "span:1,255"]
-globals = { engine_input_override = "only-of:0", engine_input_override_target = "only-of:0", engine_input_focus = "sink-window", engine_input_root = "only-of:0", engine_input_last = "int32" }
+globals = { engine_input_override = "only-of:0", engine_input_override_target = "only-of:0", engine_input_focus = "only-of:0", engine_input_root = "sink-root", engine_input_last = "sink-window" }
 level = "readable"
 
 [engine_sink_activate]
 address = 0x006305e0
-args = ["ecx=pointer:8", "only-of:0,1,2", "only-of:0,1"]
-globals = { window_captured = "sink-captured", window_capture_state = "image", engine_hovered_window = "int32", engine_hovered_window2 = "int32", jgl = "object:jgl_hwnd@0x20" }
+args = ["ecx=pointer:8", "only-of:0,1", "only-of:0"]
+globals = { window_captured = "sink-captured", window_capture_state = "image", engine_hovered_window = "sink-hovered", engine_hovered_window2 = "sink-hovered2", jgl = "object:jgl_hwnd@0x20" }
 level = "readable"
 
 [engine_sink_timer]
@@ -20118,7 +20118,7 @@ level = "readable"
 # all but the hit test, whose result it returns.
 [engine_sink_paint]
 address = 0x006300e0
-args = ["ecx=pointer:8", "window-tooltip-rect-or-null"]
+args = ["ecx=pointer:8", "sink-paint-rect"]
 globals = { window_drawing_order = "window-redraw-order", window_drawing_count = "window-redraw-count", window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "window-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "window-cursor-width", window_cursor_height = "window-cursor-height", jgl = "window-jgl", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", ui_defaults = "window-tooltip-defaults", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect" }
 returns = "none"
 level = "readable"
@@ -20153,7 +20153,7 @@ level = "readable"
 [engine_sink_left_down]
 address = 0x00630410
 args = ["ecx=pointer:8", "only-of:0,1", "sink-x", "sink-y"]
-globals = { ui_defaults = "sink-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width", window_host = "pointer-window-or-null", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "window_screen_surface+4" = "window-screen-jgl" }
+globals = { ui_defaults = "sink-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width", window_host = "sink-host", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "window_screen_surface+4" = "window-screen-jgl" }
 returns = "none"
 level = "readable"
 
@@ -20202,7 +20202,7 @@ level = "readable"
 [sprite_temporary_register]
 address = 0x005f7e20
 args = []
-globals = { sprite_temporary_surface = "only-of:0", sprite_temporary_destructed = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+globals = { sprite_temporary_destructed = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 level = "readable"
 
 [sprite_temporary_destroy]
@@ -20215,7 +20215,7 @@ level = "readable"
 [unread_dword_initialize]
 address = 0x0062f2b0
 args = []
-globals = { unread_dword = "int32" }
+globals = { unread_dword = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -20255,7 +20255,7 @@ level = "readable"
 [file_window_title_free]
 address = 0x0062ae70
 args = []
-globals = { file_window_title = "pointer-or-null:16" }
+globals = { file_window_title = "file-window-title-held" }
 returns = "none"
 level = "readable"
 
@@ -20268,13 +20268,13 @@ level = "readable"
 [debug_window_initialize]
 address = 0x00633700
 args = []
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image", debug_window = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "only-of:0", debug_window_vtable = "image", debug_window_surface_vtable = "image", debug_window = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 level = "readable"
 
 [debug_window_construct_static]
 address = 0x00633710
 args = []
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image", debug_window = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "only-of:0", debug_window_vtable = "image", debug_window_surface_vtable = "image", debug_window = "image" }
 level = "readable"
 
 [debug_window_register]
@@ -20293,7 +20293,7 @@ level = "readable"
 [debug_window_construct]
 address = 0x00633740
 args = ["ecx=buffer:0x5c8"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150,thiscall1@0x88", debug_window_vtable = "image", debug_window_surface_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", font_vtable = "image", timer_vtable = "image", jgl = "only-of:0", debug_window_vtable = "image", debug_window_surface_vtable = "image" }
 level = "readable"
 
 [debug_window_reset]
@@ -21003,7 +21003,7 @@ returns = "none"
 
 [preferences_key]
 address = 0x00588140
-args = ["ecx=audio-preferences", "int32", "audio-key"]
+args = ["ecx=audio-preferences", "span:0,255", "audio-key"]
 globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "effects_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "scenario_custom_music" = "image", "str_music_list" = "image", "str_music_read_mode" = "image", "ambient_sound" = "image", "notification_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ambient_pitch" = "image", "sound_event_defaults" = "image", "sound_debug_callback" = "image", "sound_ambient_callback" = "image", "sound_notification_callback" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "bool", "unit_animation_speed" = "only-of:0,1,2", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_enabled" = "bool", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "text-buffer", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "label-table", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", "console_open" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "prefs-text", "text_reader+0x214" = "prefs-line", "_pctype" = "image:-2:0x202" }
 level = "readable"
 
@@ -21011,7 +21011,7 @@ level = "readable"
 [preferences_construct]
 address = 0x00587a60
 args = ["ecx=audio-preferences-memory"]
-globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "effects_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "scenario_custom_music" = "image", "str_music_list" = "image", "str_music_read_mode" = "image", "ambient_sound" = "image", "notification_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ambient_pitch" = "image", "sound_event_defaults" = "image", "sound_debug_callback" = "image", "sound_ambient_callback" = "image", "sound_notification_callback" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "bool", "unit_animation_speed" = "only-of:0,1,2", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_enabled" = "bool", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "text-buffer", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "label-table", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", "console_open" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "prefs-text", "text_reader+0x214" = "prefs-line", "_pctype" = "image:-2:0x202" }
+globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "effects_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "scenario_custom_music" = "image", "str_music_list" = "image", "str_music_read_mode" = "image", "ambient_sound" = "image", "notification_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ambient_pitch" = "image", "sound_event_defaults" = "image", "sound_debug_callback" = "image", "sound_ambient_callback" = "image", "sound_notification_callback" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "only-of:0", "unit_animation_speed" = "only-of:0", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_enabled" = "only-of:0", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "only-of:0", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "only-of:0", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "only-of:0", "console_open" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "only-of:0", "text_reader+0x214" = "only-of:0", "_pctype" = "image:-2:0x202" }
 level = "readable"
 
 
