@@ -9,7 +9,7 @@ from __future__ import annotations
 import random
 import struct
 
-KINDS = {"window-jgl-surfaces": 1, "window-drawn": 4, "form-drawn": 4, "window-draw-which": 5, "window-draw-rect-or-null": 3,
+KINDS = {"window-jgl-surfaces": 1, "window-drawn": 4, "form-drawn": 4, "window-draw-which": 2, "window-draw-rect-or-null": 3,
          "form-resize-how": 3, "form-resize-size": 3, "window-color-key": 2}
 ORDER = list(KINDS)
 
@@ -144,12 +144,29 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base in ("window-drawn", "form-drawn"):
         return _window(rng, lay, st, guests, edge, places, ctx, base == "form-drawn")
     if base == "window-draw-which":
-        # All four parts, or one: slot 0x138's callers pass -1
-        # (window_draw_frame, window_frame_surface) or a part they redraw.
-        return (-1, 0, 1, 2, 3)[edge if edge is not None else rng.randrange(5)] & 0xffffffff
+        # All four parts, or the first: slot 0x138's callers pass -1
+        # (window_draw_frame 0x006071d1, window_frame_surface's only caller
+        # passes it -1) or 0 (0x00605317), and slot 0x140's -1 (0x00609368,
+        # 0x00602ab8) or 0 (0x00605325); the parts' overrides forward theirs
+        # (popup_draw_picture 0x006140bc, 0x0062cde0), form_draw_frame_parts
+        # to window_draw_frame_parts (0x0060319d).
+        which = (-1, 0)[edge if edge is not None else rng.randrange(2)]
+        if which == 0:
+            from . import ranges
+            ranges.reached(st, "s1" if ctx["function"] == "window_draw_frame_to_screen" else "s0",
+                           "0x00605290 draws the first part through slots 0x138 and 0x140 (0x00605317, 0x00605325)")
+        return which & 0xffffffff
     if base == "window-draw-rect-or-null":
         from .engine_window_parts import SCREEN_RECTS, _rect
-        if (edge == 0) if edge is not None else rng.randrange(3) == 0:
+        # Slot 0x140's callers 0x00605325 and 0x00602ab8 pass none; its
+        # other one, windows_redraw (0x00609368), and slot 0x13c's (form_
+        # draw_to_screen's, 0x00609385) forward windows_redraw's own, which
+        # is never null (engine_window_parts, window-tooltip-rect-or-null),
+        # and form_blit_rect's one caller passes a local (0x0061b42a).
+        if ctx["function"] == "window_draw_frame_to_screen" and \
+                ((edge == 0) if edge is not None else rng.randrange(3) == 0):
+            from . import ranges
+            ranges.reached(st, "s0", "slot 0x140's callers 0x00605325 and 0x00602ab8 pass none")
             return 0
         return _rect(lay, st, rng.choice(SCREEN_RECTS))
     if base == "form-resize-how":

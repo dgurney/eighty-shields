@@ -33,7 +33,8 @@ KINDS = {"window-cursor-world": 4, "window-cursor-image": 2, "window-frame-reade
          "window-hit-owner": 4, "window-hit-x": 6, "window-hit-y": 6,
          "window-resize-target": 4, "window-fit-target": 4,
          "window-modal-target": 4, "window-modal-poll": 2, "window-modal-other": 2,
-         "window-modal-defaults": 5, "window-modal-stack": 1, "window-modal-others": 1, "engine-file-window-title": 2}
+         "window-modal-defaults": 5, "window-modal-stack": 1, "window-modal-others": 1, "engine-file-window-title": 2,
+         "form-background-hook": 2, "engine-start-jgl": 1, "engine-jgl-hook": 1, "engine-static-surface": 1}
 ORDER = list(KINDS)
 def _guests():
     from . import drawing
@@ -99,8 +100,21 @@ def _rect(lay, st, rect):
 SCREEN_RECTS = ((0, 0, 1024, 768), (10, 20, 210, 44), (700, 600, 1020, 660), (0, 0, 0, 0), (-8, -8, 40, 40))
 
 
+def _engine_start_jgl() -> int:
+    # The tester's reserved dword 0x17c (engine_windows' engine-jgl-loader
+    # uses it in engine_load_jgl's own tests, which do not stub it).
+    from .harness import DATA
+    return DATA + 0x17c
+
+
+ENGINE_START_JGL = _engine_start_jgl()
+
+
 def _sprite(k: int) -> int:
-    return CURSOR_SPRITES + 0x2C * k
+    # Where the tester keeps the image's array (an address of the image,
+    # as the callers' lea and push give it).
+    from .harness import game_place
+    return game_place(CURSOR_SPRITES + 0x2C * k)
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict[str, int],
@@ -130,10 +144,19 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
                 st.write(obj + 0x11c + 4 * i, struct.pack("<I", lay.place(0x2b8, 0)))
         return obj
     if base == "window-tooltip-text":
-        # The text of the tooltip shown (window_show_tip), or none.
+        # The text of the tooltip shown (window_show_tip), or none. The only
+        # caller of window_present_pending (0x0041f204) first shows a tip
+        # of a text and an anchor that are never null (0x0041f1f3..0x0041f1ff),
+        # with the font that start-up sets.
         shown = (edge == 1) if edge is not None else rng.randrange(2)
-        if not shown:
+        if not shown and ctx["function"] != "window_present_pending":
             return 0
+        if ctx["function"] in ("window_cursor_erase", "window_show_tip"):
+            from . import ranges
+            ranges.reached(st, "g:window_tooltip_text",
+                           "window_show_tip 0x00609d3e keeps the shown tip's text until tooltip_hide 0x00609d77: the "
+                           "pointer moves (window_cursor_update's erases) and the next tip (its own hide at 0x00609c1d) "
+                           "find it")
         text = lay.place(8, 0)
         st.write(text, b"Tip^two\0")
         return text
@@ -167,12 +190,20 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         st.write(form, data)
         return form
     if base == "window-form-rect":
-        if (edge == 0) if edge is not None else rng.randrange(3) == 0:
-            return 0
+        # Never null: window_set_rect's callers pass a local's or a field's
+        # address (0x004174ba..0x0062ca7e, which forwards 0x005586de's
+        # local), window_redraw_area's only caller form_redraw its local
+        # (0x0060257a), window_redraw_rect's a local or a field
+        # (0x004fb2a0, 0x005579fa, 0x005701b0).
         return _rect(lay, st, (rng.randrange(0, 8), rng.randrange(0, 8), rng.randrange(8, 64), rng.randrange(8, 64)))
     if base == "window-tooltip-rect-or-null":
-        if (edge == 0) if edge is not None else rng.randrange(3) == 0:
-            return 0
+        # Never null: windows_redraw's callers pass a local (0x0060949e,
+        # 0x00609b33), the tooltip's rectangle (0x00609d7c) or the paint's
+        # (engine_sink_paint 0x006300e8 forwards jgl's &rcPaint, docs/re/
+        # jgl.md); window_redraw_area's none (0x00609443) never runs, as its
+        # only caller, form_redraw, passes a local (0x0060257a).
+        # window_present_rectangle's callers pass a local, the cursor's or
+        # the tooltip's rectangle, or the paint's.
         return _rect(lay, st, rng.choice(SCREEN_RECTS))
     if base == "window-tooltip-defaults":
         from . import drawing
@@ -200,12 +231,21 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return result
     if base == "window-cursor-sprite":
         from . import drawing
-        # The software cursor's sprite (cursor_update) or none.
+        # The software cursor's sprite (cursor_update) or none. The cursor
+        # sprites are cut 32 by 32 (0x0054afa0..0x0054afb2), and the size's
+        # only writers (0x00606c56, 0x00606c64) take the shown one's; before
+        # the first it is the loader's zero.
         if (edge == 0) if edge is not None else rng.randrange(3) == 0:
-            ctx["window-cursor-size"] = (rng.randrange(0, 33), rng.randrange(0, 33))
+            ctx["window-cursor-size"] = rng.choice(((0, 0), (32, 32)))
+            if ctx["function"] == "window_cursor_erase":
+                from . import ranges
+                ranges.reached(st, "g:window_cursor_sprite",
+                               "window_cursor_update's frame cases erase without testing for a sprite (0x00606e24, "
+                               "0x00606e3a, 0x00606e5e, 0x00606e6f, 0x00606e90, 0x00606eb1, 0x00606ed2)")
             return 0
         sprite = drawing.value(rng, lay, st, "drawing-sprite", 2, places, guests, ctx)
-        ctx["window-cursor-size"] = struct.unpack("<2i", st.read_written(sprite + 0x18, 8))
+        st.write(sprite + 0x10, struct.pack("<4i", 32, 32, 32, 32))
+        ctx["window-cursor-size"] = (32, 32)
         return sprite
     if base in ("window-cursor-width", "window-cursor-height"):
         size = ctx.get("window-cursor-size") or (32, 32)
@@ -363,6 +403,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "window-modal-other":
         if not ((edge == 1) if edge is not None else rng.randrange(3) == 0):
             return 0
+        from . import ranges
+        ranges.reached(st, "s2", "slot 0x110's callers forward their own argument (0x00612a60 the popup run's [esp+0x44], "
+                                 "0x0050d81e its caller's) with no check")
         other = lay.place(0x274, 0)
         st.write(other, bytes(0x274))
         st.write(other, struct.pack("<I", vtable_of(lay, st, {4: "thiscall1"}, guests)))
@@ -464,6 +507,40 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         # The window the pointer's dispatch last reached, which the press
         # bridges' dispatch reads before it sets it.
         return ctx["window-dispatch-initial"]
+    if base == "engine-start-jgl":
+        # jgl's object, which engine_load_jgl's stub gives the start
+        # (ENGINE_START_JGL); the global itself is the loader's zero, as
+        # engine_start's one caller (0x0056c31a) runs before anything
+        # loads jgl.
+        st.write(ENGINE_START_JGL, struct.pack("<I", value(rng, lay, st, "window-jgl-object", edge, places, guests, ctx)))
+        return 0
+    if base == "window-jgl-object":
+        obj = lay.place(4, 0)
+        st.write(obj, struct.pack("<I", vtable_of(lay, st, {4: "jgl_window_init"}, guests)))
+        return obj
+    if base == "engine-jgl-hook":
+        # The C runtime's initializers run in their table's order
+        # (0x00680368: 0x00603320, 0x00603340, 0x00603390): the jgl sink's
+        # vtable is set (0x00603330) before the surfaces' initializers.
+        return places["window_jgl_hook_vtable"]
+    if base == "engine-static-surface":
+        # A surface the initializers before this one constructed
+        # (surface_construct's vtable, 0x005fc463).
+        return places["surface_vtable"]
+    if base == "form-background-hook":
+        # The popups' background painter that title_load_art sets
+        # (0x0054b1bc, in startup_init's explosion_palette_load) before
+        # any form is made; only where labels_load fails does startup_init
+        # return first (0x004c8da3), and 0x004c9170 then refreshes the
+        # palace view's form (0x004c91ae) and the exit destroys the forms.
+        if ctx["function"] in ("cursor_refresh", "popup_part_destruct") and \
+                ((edge == 0) if edge is not None else rng.randrange(4) == 0):
+            from . import ranges
+            ranges.reached(st, "g:popup_background_hook",
+                           "a failed labels_load returns from startup_init before title_load_art sets it; 0x004c91ae "
+                           "then refreshes the palace view and the exit destroys the forms")
+            return 0
+        return guests["cdecl0"]
     if base in ("window-route-x", "window-route-y"):
         # The pointer's point over the target's regions (engine_windows'
         # window-region-x/y, made after the target here).
@@ -475,9 +552,14 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return a
     if base == "window-host":
         # The host window's window: none before the main screen sets it,
-        # this one, or another.
+        # this one, or another. The map view's start sets it (0x004e2b3f,
+        # in 0x004c8da0's game start) before any of window_from_pointer's
+        # callers' screens run, and its later setters pass windows
+        # (0x0053f808, 0x005b1afc, 0x005b1b81, 0x004a9f7a).
         target = ctx["window-tree-targets"][0] if ctx.get("window-tree-targets") else 0
         mode = edge if edge is not None else rng.randrange(3)
+        if ctx["function"] == "window_from_pointer" and mode == 0:
+            mode = 2
         if mode == 1 and ctx.get("window-tree-targets"):
             return rng.choice(ctx["window-tree-targets"])
         return 0 if mode == 0 else lay.place(0x274, 0)
@@ -504,6 +586,15 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         choice = edge if edge is not None else rng.randrange(3)
         held = (0, target, ctx["window-route-other"])[choice]
         ctx[base] = held
+        from . import ranges
+        if base == "window-route-held" and not held:
+            ranges.reached(st, "g:engine_hovered_window",
+                           "a modal loop (window_run_modal 0x0060543e), pump_discard_mouse 0x00626a62, a window's open or "
+                           "close (0x0060504f, 0x00605213) or the activation (0x006305f2) forget the press before its release")
+        if base == "window-route-held2" and held:
+            ranges.reached(st, "g:engine_hovered_window2",
+                           "the presses keep a window pressed with the alternate mode there (0x00608a69, 0x00608bf8) "
+                           "until the release")
         return held
     if base == "window-input-defaults":
         from .state import Sparse
@@ -651,9 +742,10 @@ def stubs():
     from . import answers
     zero = lambda why: answers.one_of(0, why=why)
     start = {
-        # The module's object, which the start's world puts at jgl, or none.
+        # The module's object, which the start's world keeps at
+        # ENGINE_START_JGL, or none.
         "engine_load_jgl": Guest(1, RESULT + ("test al, 1", "jz 1f", "xor eax, eax", "ret", "1:",
-                                              "mov eax, dword ptr [{jgl}]", "ret"), game=True,
+                                              f"mov eax, dword ptr [{ENGINE_START_JGL:#x}]", "ret"), game=True,
                                  returns=answers.pointer("jgl's object (engine_load_jgl), or none", null=True)),
         "engine_ui_init": Guest(2, ("xor eax, eax", "ret"), game=True, returns=zero("civ3/engine/startup.cpp returns 0")),
         "palette_manager_init": Guest(1, ("ret",), game=True),

@@ -7462,7 +7462,7 @@ level = "readable"
 [popup_part_destruct]
 address = 0x00601f20
 args = ["ecx=engine-form"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "form-background-hook", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c" }
 returns = "none"
 level = "readable"
 
@@ -9928,7 +9928,7 @@ level = "readable"
 [cursor_refresh]
 address = 0x00601f80
 args = ["ecx=engine-form"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "form-background-hook", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c" }
 returns = "none"
 level = "readable"
 
@@ -13135,7 +13135,7 @@ globals = { jgl = "drawing-jgl" }
 
 [window_set_rect]
 address = 0x006021e0
-args = ["ecx=window-tree", "window-form-rect", "span:0,0xffff", "window-create-flags", "window-tree", "span:0,0xffff", "span:0,0xffff"]
+args = ["ecx=window-tree", "window-form-rect", "only-of:0", "window-create-flags", "window-tree", "only-of:0", "only-of:0"]
 globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
@@ -14612,13 +14612,13 @@ level = "native"
 [window_create]
 address = 0x00602030
 args = ["ecx=form-creating", "create-x", "create-y", "create-size", "create-size", "create-title", "create-flags", "create-parent", "create-refreshed", "create-frame"]
-globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "drawing-palette", scroll_bar_width = "window-scroll-width", window_host = "create-host", window_frame_defaults = "create-frame-defaults", window_roots = "window-manager-roots", window_root_count = "create-root-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-lifetime-reference", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", str_too_many_parents = "image", str_increase_max_parents = "image", surface_vtable = "vtable:thiscall1@0xc,drawing_ok0@0x10" }
+globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "only-of:0", scroll_bar_width = "window-scroll-width", window_host = "create-host", window_frame_defaults = "create-frame-defaults", window_roots = "window-manager-roots", window_root_count = "create-root-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-tooltip-owner", timer_selected = "only-of:0", timer_system_users = "only-of:1", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "form-background-hook", str_too_many_parents = "image", str_increase_max_parents = "image", surface_vtable = "vtable:thiscall1@0xc,drawing_ok0@0x10" }
 level = "readable"
 
 [window_create_base]
 address = 0x00603e20
 args = ["ecx=form-creating", "create-x", "create-y", "create-size", "create-size", "create-title", "create-flags", "create-parent", "create-refreshed", "create-frame"]
-globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "drawing-palette", scroll_bar_width = "window-scroll-width", window_host = "create-host", window_frame_defaults = "create-frame-defaults", window_roots = "window-manager-roots", window_root_count = "create-root-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-lifetime-reference", timer_selected = "only-of:0", timer_system_users = "only-of:0,1", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", str_too_many_parents = "image", str_increase_max_parents = "image", surface_vtable = "vtable:thiscall1@0xc,drawing_ok0@0x10" }
+globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "only-of:0", scroll_bar_width = "window-scroll-width", window_host = "create-host", window_frame_defaults = "create-frame-defaults", window_roots = "window-manager-roots", window_root_count = "create-root-count", window_drawing_order = "window-manager-order", window_drawing_count = "window-manager-draw-count", "ui_defaults+0x18" = "only-of:0", "window_screen_surface+4" = "window-screen-jgl", window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-tooltip-owner", timer_selected = "only-of:0", timer_system_users = "only-of:1", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "form-background-hook", str_too_many_parents = "image", str_increase_max_parents = "image", surface_vtable = "vtable:thiscall1@0xc,drawing_ok0@0x10" }
 level = "readable"
 
 # The scroll bar's making, as a window's horizontal or vertical bar (x, y,
@@ -18100,7 +18100,7 @@ level = "readable"
 # frame's drawing.
 [window_cursor_update]
 address = 0x00606b70
-args = ["pointer-window-or-null", "only-of:0,1", "pointer-coordinate", "pointer-coordinate"]
+args = ["pointer-window-or-null", "only-of:1", "only-of:0xffffffff", "only-of:0xffffffff"]
 globals = { ui_defaults = "pointer-defaults", window_roots = "pointer-roots", window_root_count = "pointer-root-count", pointer_screen = "pointer-screen", color_key = "window-color-key", jgl = "pointer-jgl", scroll_bar_width = "window-scroll-width", window_screen_surface = "window-screen-surface", window_pending_surface = "window-pending-surface", window_cursor_sprite = "pointer-cursor-sprite", window_cursor_x = "span:-31,1023", window_cursor_y = "span:-31,767", window_cursor_width = "pointer-cursor-size", window_cursor_height = "pointer-cursor-size", window_tooltip_text = "window-tooltip-text", window_pending_rectangle = "window-tooltip-rect", window_present_hook = "only-of:0", window_cursor_dirty = "window-tooltip-rect" }
 returns = "none"
 level = "readable"
@@ -18129,7 +18129,7 @@ level = "readable"
 [window_draw_frame]
 address = 0x00607030
 args = ["ecx=window-drawn"]
-globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "drawing-palette", color_key = "window-color-key", scroll_bar_width = "window-scroll-width" }
+globals = { jgl = "window-jgl-surfaces", default_font = "drawing-font", window_palette = "only-of:0", color_key = "window-color-key", scroll_bar_width = "window-scroll-width" }
 returns = "none"
 level = "readable"
 
@@ -18362,7 +18362,7 @@ level = "readable"
 [engine_start]
 address = 0x00620310
 args = ["string", "string", "only-of:0x9a87", "only-of:0x8b"]
-globals = { jgl = "object:jgl_window_init@0x4", window_jgl_hook = "image", window_screen_surface = "image", default_palette = "image", palette_primary = "image", font_global = "image", default_font = "image", window_resource_defaults = "image", engine_cursor_width = "image", engine_cursor_height = "image", engine_cursor_sprite = "image", engine_cursor_sprite_guard = "image", text_buffer = "image", file_window_title = "engine-file-window-title" }
+globals = { jgl = "engine-start-jgl", window_jgl_hook = "image", window_screen_surface = "image", default_palette = "image", palette_primary = "image", font_global = "image", default_font = "image", window_resource_defaults = "image", engine_cursor_width = "image", engine_cursor_height = "image", engine_cursor_sprite = "image", engine_cursor_sprite_guard = "image", text_buffer = "image", file_window_title = "engine-file-window-title" }
 level = "readable"
 
 [engine_shutdown]
@@ -20016,7 +20016,7 @@ level = "readable"
 [form_measure_frame]
 address = 0x00603220
 args = ["ecx=engine-form-frame"]
-globals = { form_vtable = "image", form_surface_vtable = "image", popup_background_hook = "only-of:0" }
+globals = { form_vtable = "image", form_surface_vtable = "image", popup_background_hook = "form-background-hook" }
 returns = "none"
 level = "readable"
 
@@ -20029,14 +20029,14 @@ level = "readable"
 [window_reset]
 address = 0x00603890
 args = ["ecx=window-lifetime"]
-globals = { window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-lifetime-reference", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1" }
+globals = { window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-tooltip-owner", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1" }
 returns = "none"
 level = "readable"
 
 [window_destruct]
 address = 0x00603d20
 args = ["ecx=window-lifetime"]
-globals = { window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-lifetime-reference", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1" }
+globals = { window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "window-hover-primary", engine_hovered_window2 = "window-hover-secondary", "ui_defaults+0x68" = "window-input-primary", "ui_defaults+0x6c" = "window-input-secondary", "ui_defaults+0x28" = "window-lifetime-reference", tooltip_owner = "window-tooltip-owner", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1" }
 returns = "none"
 level = "readable"
 
@@ -20181,7 +20181,7 @@ level = "readable"
 [engine_init_hook]
 address = 0x00603320
 args = []
-globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
+globals = { window_static_guards = "only-of:0", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -20325,21 +20325,21 @@ level = "readable"
 [engine_init_surface_a]
 address = 0x00603340
 args = []
-globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
+globals = { window_static_guards = "only-of:0", window_jgl_hook = "engine-jgl-hook", surface_vtable = "image", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [engine_construct_surface_a]
 address = 0x00603350
 args = []
-globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
+globals = { window_static_guards = "only-of:0", window_jgl_hook = "engine-jgl-hook", surface_vtable = "image", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [engine_register_surface_a]
 address = 0x00603360
 args = []
-globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
+globals = { window_static_guards = "only-of:0", window_jgl_hook = "engine-jgl-hook", surface_vtable = "image", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -20353,21 +20353,21 @@ level = "readable"
 [engine_init_surface_b]
 address = 0x00603390
 args = []
-globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
+globals = { window_static_guards = "only-of:0", window_jgl_hook = "engine-jgl-hook", surface_vtable = "image", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [engine_construct_surface_b]
 address = 0x006033a0
 args = []
-globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
+globals = { window_static_guards = "only-of:0", window_jgl_hook = "engine-jgl-hook", surface_vtable = "image", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [engine_register_surface_b]
 address = 0x006033b0
 args = []
-globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
+globals = { window_static_guards = "only-of:0", window_jgl_hook = "engine-jgl-hook", surface_vtable = "image", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "engine-static-surface" }
 returns = "none"
 level = "readable"
 

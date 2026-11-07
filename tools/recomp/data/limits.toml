@@ -2161,3 +2161,142 @@ why = "the tile's word at 0x08, which dataio_size's only callers, the tiles' (a 
 lo = -2147483648
 hi = 2147483647
 why = "the tile's word at 0x0c, which dataio_size's only callers, the tiles' (a tile's DataIO), hold across nearly all of its 32 bits in real games: from -2071683066 to 2088506992 in 46 million tiles, so nothing in the game bounds it"
+
+# The window manager (issue #275; docs/re/engine-windows.md).
+
+["g:window_root_count"]
+lo = 0
+hi = 128
+why = "the roots' count: window_register_root (0x00607f30) adds one with no check, and window_create_base, its only caller (0x006040db), ends the program with \"Too many parents\" where there are already 0x80 (docs/re/engine-windows.md, \"Making a window\"); window_unregister_root takes one away"
+
+["g:window_drawing_count"]
+lo = 0
+hi = 1074
+why = "the drawing order's count: windows_update (0x00607ec0) clears it and windows_append_drawing_order adds each shown window of the open roots with no check (0x00607ea7..0x00607eb4), into the 1074 dwords at 0x00cac338 before the count; 0 before the first update and with no shown window"
+
+["g:color_key"]
+values = [-2147420129, -2147451873]
+why = "the colour key that start-up sets by jgl's pixel format (slot 0xb4 at 0x0056c463): 0x8000f81f for RGB565, else 0x80007c1f (docs/re/exe-os.md, step 12)"
+
+["g:window_cursor_x"]
+lo = -31
+hi = 8191
+why = "the software cursor's left: window_cursor_update takes the pointer's x less the image's hotspot (0..31, which 0x0054d3e0 scans in 32 columns), on a screen that start-up makes up to 8192 wide (KeepRes, docs/re/exe-os.md, step 9)"
+
+["g:window_cursor_y"]
+lo = -31
+hi = 8191
+why = "the software cursor's top: window_cursor_update takes the pointer's y less the image's hotspot (0..31, which 0x0054d3e0 scans in 32 rows), on a screen that start-up makes up to 8192 high (KeepRes, docs/re/exe-os.md, step 9)"
+
+["g:window_cursor_width"]
+values = [0, 32]
+why = "the software cursor's width: its only writer (0x00606c56) takes the shown image's, one of the cursor sprites that 0x0054afb2 cuts 32 by 32; the loader's zero before the first"
+
+["g:window_cursor_height"]
+values = [0, 32]
+why = "the software cursor's height: its only writer (0x00606c64) takes the shown image's, one of the cursor sprites that 0x0054afb2 cuts 32 by 32; the loader's zero before the first"
+
+["g:timer_system_users"]
+values = [0, 1]
+why = "the timers' users: engine_start counts one (timer_system_init, 0x00620495, flag 0x1000 of the constant 0x9a87 its only caller passes) and engine_shutdown takes it away (0x006204b5), after which the exit still destroys open forms (window_reset)"
+
+["window_fill_rect:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "the width to fill: its callers pass constants (0x24, 0x82, 0x8c, 0x8e, 0xcc) or widths they compute (0x00487346, 0x004874c7, 0x0048a61e, 0x004197d2, 0x004fb1b2, 0x00545d5b, 0x005700c2, 0x005a46af), which nothing bounds"
+
+["window_fill_rect:s4"]
+lo = -2147483648
+hi = 255
+why = "the colour: a palette index (0x004197ba, 0x004fb19c and 0x005700ac pass 0xff) or bit 31 with an RGB value (0x80000000, 0x8000001f, and the ones 0x004ce5bd, 0x004d02ad, 0x00530732 compute)"
+
+["form_fill_area:s1"]
+lo = -2147483648
+hi = 255
+why = "the colour: a palette index of the surface's 256 or bit 31 with an RGB value; 0x80000000 at 0x005535da, 0x0058e763, 0x0058fdc5, 0x005cfcd3, the rest computed by the callers (0x004206fa, 0x00552379, 0x0060dc33, 0x00617dfe, 0x0062cc3a and others) with no check"
+
+["form_clear:s0"]
+lo = -2147483648
+hi = 255
+why = "the colour: a palette index of the surface's 256 or bit 31 with an RGB value; 0x80000000 at 0x0041163d and 19 others, the rest computed by the callers (0x004217d8, 0x004e2bd1, 0x0060a185, 0x00613cfd, 0x0061851b, 0x00623df8, 0x0062cbf8 and others) with no check"
+
+["form_redraw:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the left of the part to redraw: window_redraw_rect (0x006025d9) forwards a rectangle its callers compute (0x004fb299, 0x005579e4, 0x005701a9) with no check; 0x0051b270 passes constants"
+
+["form_redraw:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the top of the part to redraw: window_redraw_rect (0x006025d9) forwards a rectangle its callers compute (0x004fb299, 0x005579e4, 0x005701a9) with no check; 0x0051b270 passes constants and a computed one (0x0051b480)"
+
+["form_redraw:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "the width to redraw: window_redraw_rect (0x006025d9) forwards its rectangle's, which its callers compute (0x004fb299, 0x005579e4, 0x005701a9), and window_present (0x0060263b) the surface's, with no check"
+
+["form_redraw:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the height to redraw: window_redraw_rect (0x006025d9) forwards its rectangle's, which its callers compute (0x004fb299, 0x005579e4, 0x005701a9), and window_present (0x0060263b) the surface's, with no check"
+
+["window_resize:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the new width: slot 0x0c of the windows' vtables (the form's 0x00671218, and 0x665544 and the others that name it), whose callers compute it, and the context menu's 0x0061a53b, unchecked"
+
+["window_resize:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the new height: slot 0x0c of the windows' vtables (the form's 0x00671218, and 0x665544 and the others that name it), whose callers compute it, and the context menu's 0x0061a53b, unchecked"
+
+["window_resize:s2"]
+values = [0, 1]
+why = "whether to redraw: the context menu passes 0 (0x0061a53b), and slot 0x0c's callers a flag, which window_resize_base, the window's own slot 0x0c (0x006713d4), takes as 1 as well"
+
+["window_resize_base:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the new width: window_resize forwards its own (0x0060252f), and the windows' slot 0x0c (0x006713d4) its callers' computed ones, unchecked"
+
+["window_resize_base:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the new height: window_resize forwards its own (0x0060252f), and the windows' slot 0x0c (0x006713d4) its callers' computed ones, unchecked"
+
+["window_resize_base:s2"]
+values = [0, 1]
+why = "whether to redraw: window_resize forwards its own (0x0060252f), which the context menu passes 0 (0x0061a53b), and slot 0x0c's callers a flag"
+
+["window_fit:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the width to fit: window_resize_base (0x00604fe5), window_open (0x006050a5) and form_resize_surface (0x00602afb) pass sizes they compute, unchecked"
+
+["window_fit:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the height to fit: window_resize_base (0x00604fe5), window_open (0x006050a5) and form_resize_surface (0x00602afb) pass sizes they compute, unchecked"
+
+["window_set_cursor_image:s1"]
+lo = 0
+hi = 31
+why = "the cursor image's hotspot: the 44 callers pass one that 0x0054d3e0 finds by scanning the image's 32 columns (docs/re/engine-windows.md, \"Small methods\")"
+
+["window_set_cursor_image:s2"]
+lo = 0
+hi = 31
+why = "the cursor image's hotspot: the 44 callers pass one that 0x0054d3e0 finds by scanning the image's 32 rows (docs/re/engine-windows.md, \"Small methods\")"
+
+["window_character:s0"]
+lo = 0
+hi = 255
+why = "a typed character: the windows' slot 0x14c takes jgl's WM_CHAR wParam, any ANSI character (docs/re/jgl.md, the window procedure)"
+
+["text_field_set_focus:s0"]
+values = [0, 1]
+why = "whether the field takes the focus: the controls' focus slot 0xf0, which the text field's thunks reach (0x006198a7, 0x006202a3), is passed 0 by the focus moves (0x006048cd, 0x006049e6) and 1 by the windows' (0x00604a0d, 0x006050ed)"
+
+["window_route_right_down:s0"]
+values = [0, 1]
+why = "whether the press is a double click: engine_sink_right_down (0x00630540), slot 0x158's only caller, forwards jgl's sink[9] argument, 0 for WM_RBUTTONDOWN and 1 for WM_RBUTTONDBLCLK (docs/re/jgl.md, the window procedure)"

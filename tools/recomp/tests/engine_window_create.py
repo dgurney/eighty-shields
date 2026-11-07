@@ -101,7 +101,12 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         # The window refreshed with the new one (+0x15c), whose height
         # (slot 0x174) the client area leaves room for and which is told
         # of the making (slot 0x170), or none.
-        if pick((0, 0, 1)) == 0:
+        # Every caller of window_create passes none: a 0 or a register it
+        # cleared (0x0047b858, 0x0047e6c9, 0x00486734, 0x004971c8, 0x004fd0f8,
+        # 0x005230b4, 0x0053ac0d, 0x005574d1, 0x0058c91f, 0x005cf66d), and
+        # window_set_rect (0x0060221e) forwards its sixth, which its callers
+        # all pass 0; window_create_base has only window_create's.
+        if ctx["function"] in ("window_create", "window_create_base") or pick((0, 0, 1)) == 0:
             return 0
         from .ui import vtable_of
         hook = lay.place(20, 0)
@@ -126,7 +131,14 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return _form(rng, lay, st, guests, edge, places, ctx)
     if base in ("create-x", "create-y"):
         # A place on the screen or in the parent, or from its far side.
-        return pick((0, 40, 300, -1, -200)) & 0xffffffff
+        place = pick((0, 40, 300, -1, -200))
+        if place < 0:
+            from . import ranges
+            ranges.reached(st, "s1" if base == "create-y" else "s0",
+                           "the controls' makings forward their callers' place (0x00614ac4, 0x00616862, 0x0061c9a1, "
+                           "0x0061e04d, 0x0061f6b7), and window_set_rect its rectangle's (0x0060221e), with no check; "
+                           "window_create_base counts a negative one from the far side")
+        return place & 0xffffffff
     if base == "create-size":
         return pick((1, 120, 640))
     if base == "create-title":
@@ -150,6 +162,11 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         extra = rng.choice((0, 0, 0x44, 0x48, 0x4c, 0x800, 0x84c, 0x100000, 0x30000000, 0x40000000, 0x80000000,
                             0x2000000))
         flags = base_flags | extra
+        if extra & 0xf2000000:
+            from . import ranges
+            ranges.reached(st, "s5", "the controls' makings forward their callers' flags with 0x100000 (0x00614a88, "
+                                     "0x00616821, 0x0061c965, 0x0061e011, 0x0061f67a) and the popups' runs theirs with "
+                                     "0x10000000 and 0x800 (0x00611684, 0x00611738), unchecked")
         # The parent, which the next argument gives: controls have one.
         ctx["create-parent"] = 0 if rng.randrange(3) == 0 else _parent(rng, lay, st, guests, places, ctx)
         if flags & 0x100000 and not ctx["create-parent"]:

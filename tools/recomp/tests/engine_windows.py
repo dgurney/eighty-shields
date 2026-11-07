@@ -13,7 +13,7 @@ KINDS = {"engine-timer": 8, "engine-timer-configured": 8, "timer-tick-object": 8
          "window-array-shrink": 6, "window-array-target": 3, "window-new-child": 1, "window-with-scrollbars": 6, "window-scroll-position": 6, "window-key-input": 4, "window-pointer-input": 8, "window-region-x": 1, "window-region-y": 1, "window-title": 4, "window-capture": 4, "window-capture-rect": 2, "window-captured": 2, "window-raw-key-input": 4, "engine-form": 4, "engine-form-surface": 4, "engine-form-frame": 6, "window-focus-ring": 5, "window-show-target": 4, "engine-jgl-loader": 4,
          "engine-jgl-name": 1, "engine-jgl-release": 2, "engine-jgl-module": 2, "window-pixel": 8, "window-extent": 6, "window-rectangle": 8, "window-control-list": 5, "window-control-member": 5, "window-focus-member": 4, "window-lifetime": 6,
          "window-hover-primary": 2, "window-hover-secondary": 2, "window-input-primary": 2,
-         "window-input-secondary": 2, "window-lifetime-reference": 3, "window-resource-defaults": 2, "window-scroll-width": 2}
+         "window-input-secondary": 2, "window-lifetime-reference": 3, "window-tooltip-owner": 3, "window-resource-defaults": 2, "window-scroll-width": 2}
 ORDER = [
     "engine-timer",
     "engine-timer-configured",
@@ -58,6 +58,7 @@ ORDER = [
     "window-input-primary",
     "window-input-secondary",
     "window-lifetime-reference",
+    "window-tooltip-owner",
     "window-resource-defaults",
     "window-scroll-width",
 ]
@@ -129,6 +130,13 @@ for _kind, _edges in (("window-dispatch-initial", 1), ("window-pump-hover-primar
     GUESTS[_kind] = GUESTS["window-tree"] if "hover" in _kind else ()
 ORDER.remove("window-scroll-width")
 ORDER.append("window-scroll-width")
+
+# The presses' bridges, whose point follows the pressed buttons' flag.
+POINT_AFTER_BUTTONS = frozenset({"window_route_left_down", "window_route_right_down"})
+# The manager's functions that the exit's destruction of open roots reaches
+# after engine_shutdown has released jgl's screen surface.
+SHUTDOWN_REACHED = frozenset({"window_unregister_root", "windows_update", "windows_refresh_clips"})
+
 
 def _window(rng, lay, st, guests, edge, ctx):
     from .ui import vtable_of
@@ -532,7 +540,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         from . import ranges
         mode = edge if edge is not None else rng.randrange(2)
         if mode:
-            ranges.reached(st, "s2", "window_at_pointer609110 sets mode1 for captured secondary input or a frame hit selected by608d50; it forwards that mode through608a40..608c50")
+            ranges.reached(st, "s3" if ctx["function"] in POINT_AFTER_BUTTONS else "s2", "window_at_pointer609110 sets mode1 for captured secondary input or a frame hit selected by608d50; it forwards that mode through608a40..608c50")
         return mode
     if base == "window-pump-hover-primary":
         from . import ranges
@@ -585,7 +593,19 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         if base == "window-manager-top":
             return ctx["window-manager-top"]
         if base == "window-screen-jgl":
-            return ctx["window-screen-jgl"] if roots or edge != 0 else 0
+            # jgl's screen surface, from engine_start (0x0056c31a passes
+            # flag 0x8000) before any window until engine_shutdown releases
+            # it (0x006204e7); after that only the exit's destruction of open
+            # roots reaches the manager (docs/re/engine-windows.md, "The
+            # window manager").
+            if ctx["function"] not in SHUTDOWN_REACHED or roots or edge != 0:
+                return ctx["window-screen-jgl"]
+            from . import ranges
+            ranges.reached(st, "g:window_screen_surface+4",
+                           "engine_shutdown 0x006204b0 releases jgl's screen surface at the program's end, and the exit's "
+                           "destruction of a form still open reaches window_reset's 0x006039d8, then windows_update and "
+                           "windows_refresh_clips")
+            return 0
         if base == "window-new-root":
             return ctx["window-manager-spare"]
         if base == "window-manager-target":
@@ -595,6 +615,12 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             ctx["window-position-object"] = obj
             return obj
     if base in ("window-position-x", "window-position-y"):
+        from . import ranges
+        # The callers compute the place (window_fit's 0x00606fcd..0x00607018,
+        # the scroll bars' 0x0060ddad..0x0060de0f, the context menu's
+        # 0x0061a789, the list's 0x00613c22) without bounding it.
+        ranges.reached(st, "s1" if base.endswith("-y") else "s0",
+                       "window_move's callers compute the place (0x00606fcd, 0x0060ddad, 0x0061a789, 0x00613c22) with no clamp")
         return ((-1, 0, 1, 100, 400)[edge] if edge is not None else rng.randrange(-1024, 2049)) & 0xffffffff
     if base == "window-parent-clip":
         obj = ctx["window-position-object"]
@@ -617,11 +643,32 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "window-lifetime":
         return _lifetime(rng, lay, st, guests, edge, places, ctx)
     if base in ("window-hover-primary", "window-hover-secondary"):
-        return ctx["window-lifetime-hover"][base.endswith("secondary")]
+        held = ctx["window-lifetime-hover"][base.endswith("secondary")]
+        if held:
+            from . import ranges
+            ranges.reached(st, "g:engine_hovered_window2" if base.endswith("secondary") else "g:engine_hovered_window",
+                           "the presses (0x00608a69..0x00608a7d, 0x00608bf8..0x00608c0c) keep the pressed window until the "
+                           "release (0x00608b3a, 0x00608c6a); a press that closes its window (a button's) destroys it first")
+        return held
     if base in ("window-input-primary", "window-input-secondary"):
-        return ctx["window-lifetime-input"][base.endswith("secondary")]
+        held = ctx["window-lifetime-input"][base.endswith("secondary")]
+        if held:
+            from . import ranges
+            ranges.reached(st, "g:ui_defaults+0x6c" if base.endswith("secondary") else "g:ui_defaults+0x68",
+                           "the pointer's capture: window_at_pointer (0x00609188, 0x006091a3), button_press 0x0060b40c, "
+                           "scroll_bar_press 0x0060d88d, edit_field_press 0x0062590c and context_menu_open 0x0061a7a2 keep "
+                           "the window until the release; a press that closes its window destroys it first")
+        return held
     if base == "window-lifetime-reference":
         return rng.choice(ctx["window-lifetime-references"])
+    if base == "window-tooltip-owner":
+        owner = rng.choice(ctx["window-lifetime-references"])
+        if owner:
+            from . import ranges
+            ranges.reached(st, "g:tooltip_owner",
+                           "window_show_tip 0x00609c22 keeps the window whose tip is shown until tooltip_hide 0x00609d72; "
+                           "closing or remaking the window while its tip shows reaches window_reset")
+        return owner
     if base in ("window-control-list", "window-control-member"):
         obj = value(rng, lay, st, "window-focus-ring", edge, places, guests, ctx)
         parent = ctx["window-control-parent"]
@@ -648,7 +695,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return engine_controls.value(rng, lay, st, "engine-rect", edge, places, guests, ctx)
     if base in ("window-region-x", "window-region-y"):
         from . import ranges
-        ranges.reached(st, "s1" if base.endswith("-y") else "s0",
+        # The point is the first two arguments, or the next two after the
+        # pressed buttons' flag of the presses (window_route_*_down).
+        first = 1 if ctx["function"] in POINT_AFTER_BUTTONS else 0
+        ranges.reached(st, f"s{first + base.endswith('-y')}",
                        "window_at_pointer609110 keeps captured input routed to the window outside its bounds;604ba0/604c70 translate signed screen coordinates without clamping")
         return ctx["engine-region-query"][base.endswith("-y")] & 0xffffffff
     if base in ("window-scroll-position", "window-scroll-h-position"):
