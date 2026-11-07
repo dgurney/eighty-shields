@@ -27,7 +27,7 @@ from .state import Sparse
 
 M32 = 0xFFFFFFFF
 SIZE, FORM, BASE = 0x694, 0x20, 0x598
-KINDS = {"popup-choices-memory": 2, "popup-choices-derived": 1, "popup-choices-full": 9, "popup-choices-kind": 9,
+KINDS = {"popup-choices-memory": 1, "popup-choices-derived": 1, "popup-choices-full": 9, "popup-choices-kind": 3,
          "radio-list-memory": 2, "radio-list-derived": 1, "radio-list": 4, "radio-list-form": 4, "radio-list-part": 4,
          "check-box-part": 4, "control-parent-or-null": 3,
          "check-box-memory": 2, "check-box-derived": 1, "check-box": 4, "check-box-form": 4, "check-box-id": 3, "check-box-row": 3, "check-box-mask": 4}
@@ -136,18 +136,21 @@ def choices(rng, lay, st, edge, ctx, memory=False, places=None, guests=None):
 
 def value(rng, lay, st, base, edge, places, guests, ctx):
     if base == "popup-choices-memory":
-        derived = edge == 1 if edge is not None else rng.random() < 0.5
-        ctx["popup-choices-most-derived"] = 0 if derived else 1
+        # Its one call (0x0060f8cc, in popup_construct) pushes 1: no class
+        # derives from the choices, so they are always the most derived.
+        ctx["popup-choices-most-derived"] = 1
         return choices(rng, lay, st, None, ctx, memory=True, places=places, guests=guests)
     if base == "popup-choices-derived":
         return ctx["popup-choices-most-derived"]
     if base == "popup-choices-full":
         return choices(rng, lay, st, edge, ctx, places=places, guests=guests)
     if base == "popup-choices-kind":
-        # popup_show passes the script's kind; the list box's (2) attach
-        # needs a list box of its own, which the choices' test object is
-        # not (its own tests have one).
-        kinds = (1, 3, 4, 8, 16, 0, 17, 0x80000001, 0x21)
+        # popup_show passes the popup's kind (0x00611bc5, its +0x166c),
+        # which popup_clear_choices and the script's reader set to 1, 2, 4
+        # or 0x10 (civ3/ui/popup_reset.cpp, civ3/ui/popup_script.cpp); the
+        # list box's (2) attach needs a list box of its own, which the
+        # choices' test object is not (its own tests have one).
+        kinds = (1, 4, 16)
         return kinds[edge] if edge is not None else rng.choice(kinds)
     if base in ("radio-list", "radio-list-form", "radio-list-part"):
         a = box(rng, lay, st, edge, places, guests, ctx, RADIO_SIZE, RADIO_FORM, RADIO_BASE)

@@ -2300,3 +2300,978 @@ why = "whether the field takes the focus: the controls' focus slot 0xf0, which t
 ["window_route_right_down:s0"]
 values = [0, 1]
 why = "whether the press is a double click: engine_sink_right_down (0x00630540), slot 0x158's only caller, forwards jgl's sink[9] argument, 0 for WM_RBUTTONDOWN and 1 for WM_RBUTTONDBLCLK (docs/re/jgl.md, the window procedure)"
+
+# The engine's controls (0x0060a0f0 to 0x00626000): the values their callers compute
+# and pass unchecked, the window manager's pointer and keys, and the globals the
+# startup sets late or not at all (#275).
+
+["kind:engine-control-pointer"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages; the kind is both coordinates"
+
+["kind:control-scroll-point"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages; the kind is both coordinates"
+
+["kind:picker-point"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages; the kind is both coordinates"
+
+["kind:list-box-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:list-box-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:list-box-press-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:list-box-press-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:check-box-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:check-box-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:menu-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:menu-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:edit-field-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:edit-field-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:drop-list-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:drop-list-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:drop-list-press-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:drop-list-press-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:choice-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:choice-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:choice-press-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["kind:choice-press-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+
+["button_mouse_leave:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_mouse_leave is a window's mouse slot, called only through its vtable)"
+
+["button_mouse_leave:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_mouse_leave is a window's mouse slot, called only through its vtable)"
+
+["button_press:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_press is a window's mouse slot, called only through its vtable)"
+
+["button_press:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_press is a window's mouse slot, called only through its vtable)"
+
+["button_release:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_release is a window's mouse slot, called only through its vtable)"
+
+["button_release:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_release is a window's mouse slot, called only through its vtable)"
+
+["control_ignore:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (control_ignore is a window's mouse slot, called only through its vtable)"
+
+["control_ignore:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (control_ignore is a window's mouse slot, called only through its vtable)"
+
+["button_click:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_click is a window's mouse slot, called only through its vtable)"
+
+["button_click:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_click is a window's mouse slot, called only through its vtable)"
+
+["scroll_bar_mouse_leave:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_mouse_leave is a window's mouse slot, called only through its vtable)"
+
+["scroll_bar_mouse_leave:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_mouse_leave is a window's mouse slot, called only through its vtable)"
+
+["scroll_bar_release:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_release is a window's mouse slot, called only through its vtable)"
+
+["scroll_bar_release:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_release is a window's mouse slot, called only through its vtable)"
+
+["scroll_bar_drop:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_drop is a window's mouse slot, called only through its vtable)"
+
+["scroll_bar_drop:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_drop is a window's mouse slot, called only through its vtable)"
+
+["list_box_notice_78:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_notice_78 is a window's mouse slot, called only through its vtable)"
+
+["list_box_notice_78:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_notice_78 is a window's mouse slot, called only through its vtable)"
+
+["list_box_parent_slot_74:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_parent_slot_74 is a window's mouse slot, called only through its vtable)"
+
+["list_box_parent_slot_74:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_parent_slot_74 is a window's mouse slot, called only through its vtable)"
+
+["list_box_forget_hover:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_forget_hover is a window's mouse slot, called only through its vtable)"
+
+["list_box_forget_hover:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_forget_hover is a window's mouse slot, called only through its vtable)"
+
+["list_box_slot_70:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_70 is a window's mouse slot, called only through its vtable)"
+
+["list_box_slot_70:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_70 is a window's mouse slot, called only through its vtable)"
+
+["list_box_slot_74:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_74 is a window's mouse slot, called only through its vtable)"
+
+["list_box_slot_74:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_74 is a window's mouse slot, called only through its vtable)"
+
+["check_box_forget_hover:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_forget_hover is a window's mouse slot, called only through its vtable)"
+
+["check_box_forget_hover:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_forget_hover is a window's mouse slot, called only through its vtable)"
+
+["check_box_slot_70:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_slot_70 is a window's mouse slot, called only through its vtable)"
+
+["check_box_slot_70:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_slot_70 is a window's mouse slot, called only through its vtable)"
+
+["radio_list_forget_hover:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (radio_list_forget_hover is a window's mouse slot, called only through its vtable)"
+
+["radio_list_forget_hover:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (radio_list_forget_hover is a window's mouse slot, called only through its vtable)"
+
+["drop_list_slot_70:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_70 is a window's mouse slot, called only through its vtable)"
+
+["drop_list_slot_70:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_70 is a window's mouse slot, called only through its vtable)"
+
+["drop_list_slot_74:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_74 is a window's mouse slot, called only through its vtable)"
+
+["drop_list_slot_74:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_74 is a window's mouse slot, called only through its vtable)"
+
+["picker_field_mouse_move:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (picker_field_mouse_move is a window's mouse slot, called only through its vtable)"
+
+["picker_field_mouse_move:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (picker_field_mouse_move is a window's mouse slot, called only through its vtable)"
+
+["picker_field_mouse_move:s2"]
+values = [0, 1]
+why = "the mouse slots' frame flag, which window_at_pointer (0x00609110) sets to 1 on a window's frame and 0 elsewhere (ui_defaults+0x50, docs/re/engine-windows.md)"
+
+["popup_click_region:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (the popup's region click, of its press slot)"
+
+["popup_click_region:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (the popup's region click, of its press slot)"
+
+["kind:list-box-key"]
+mask = 0x700ff
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+
+["kind:check-box-key"]
+mask = 0x700ff
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+
+["kind:menu-key"]
+mask = 0x700ff
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+
+["kind:edit-field-key"]
+mask = 0x700ff
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+
+["kind:edit-field-character-key"]
+mask = 0x700ff
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+
+["popup_movable1:s0"]
+mask = 0x700ff
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives (popup_movable1 is the popups' key slot, called through their vtables)"
+
+["popup_movable2:s1"]
+mask = 0x700ff
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives (popup_movable2 is the popups' key slot, called through their vtables)"
+
+["popup_movable2:s0"]
+lo = 0
+hi = 255
+why = "the character that the character slot passes with its key (WM_CHAR's, 0x00605f10), any byte"
+
+["kind:menu-char"]
+lo = -128
+hi = 255
+why = "a typed character: the window's character slot (0x14c) passes WM_CHAR's character, any byte, signed or not"
+
+["kind:edit-field-character"]
+lo = -128
+hi = 255
+why = "a typed character: the window's character slot (0x14c) passes WM_CHAR's character, any byte, signed or not"
+
+["g:ui_defaults+0x44"]
+values = [0]
+why = "the click hook of id -1, which only sound_set_up (0x0053756a) sets, and only where the startup runs it: not where Shift is held at the start or NoSound is set (0x004c8de5, 0x004c8df8; game_start 0x0054fe09, 0x0054fdf6), so the controls run with it 0"
+
+["g:ui_defaults+0x4c"]
+values = [0]
+why = "the hover hook, which only sound_set_up (0x00537574) sets, and only where the startup runs it: not where Shift is held at the start or NoSound is set (0x004c8de5, 0x004c8df8; game_start 0x0054fe09, 0x0054fdf6), so the controls run with it 0"
+
+["g:ui_defaults+0x80"]
+values = [0, 1]
+why = "whether the window under the mouse holds a press: the left press's routing sets 1 (0x00608a91), the right press's 0 (0x00608c1a), 0 before any press"
+
+["g:popup_background_hook"]
+values = [0, 5550224]
+why = "0 until title_load_art first runs (0x0054b1bc, its only writer), which sets popup_paint_background (0x0054b090); the static popups are made before (choice_grid_construct's record has it 0)"
+
+["g:choice_grid_frame_color"]
+values = [0, -2147449856, -2147466752]
+why = "0 until ui_styles_init (0x0054d34a, its only writer) sets the colour 128, 128, 0 of 0x0048d180, which is 0x80008400 for jgl's 565 pixels and 0x80004200 for its 555 (0x0048d19f); the static popups' grids are made before (choice_grid_construct's record has it 0)"
+
+["g:popup_owner"]
+values = [0]
+why = "0 until popup_set_owner (0x006141bc, its only writer) first gives the popups an owner"
+
+["g:font_14"]
+values = [0]
+why = "the menus' font, 0 until ui_styles_init (0x0054d22e) or fonts_init (0x0054d76c) sets it, which context_menu_make_window (0x00619db0) and the measure and draw (0x0061b0c1, 0x0061add0) test and set themselves"
+
+["g:region_tip_font"]
+values = [0]
+why = "the tooltips' font, 0 until ui_styles_init (0x0054d151, its only writer) sets it"
+
+["kind:engine-control-event"]
+values = [0, 1, 2]
+why = "a button's timer event: its timer callback (0x0060b8e0, given to the engine timer at 0x0060acb2, 0x0060b483, 0x0060b503, 0x0060b76c, 0x0060b9df) passes on what the timer gives it, unchecked; the button's own calls push 0 (0x0060acdb, 0x0060b7dc)"
+
+["kind:control-arena-size"]
+lo = 0
+hi = 2147483647
+why = "an arena's size, which the arenas pass to malloc as they get it: window_set_bounds' callers' (0 at 0x0052372d and four more, computed at 0x0058ce23, 0x0058ced2 and two more), and list_part_set_bounds_rect's (0x004256dc), unbounded"
+
+["button_set_text_style0:s0"]
+values = [-1, 0, -2147483648]
+why = "popup_show passes its popup's button text colours, shadow colours and shadow offsets (0x0061204e, 0x00612404, 0x00612863; civ3/ui/popup.cpp, style_button), which popup_reset copies from the popups' defaults that their setters take unchecked (civ3/ui/popup_reset.cpp)"
+
+["button_set_text_style0:s2"]
+values = [1, 2]
+why = "popup_show passes its popup's button text colours, shadow colours and shadow offsets (0x0061204e, 0x00612404, 0x00612863; civ3/ui/popup.cpp, style_button), which popup_reset copies from the popups' defaults that their setters take unchecked (civ3/ui/popup_reset.cpp)"
+
+["button_set_text_style0:s3"]
+values = [1, 2]
+why = "popup_show passes its popup's button text colours, shadow colours and shadow offsets (0x0061204e, 0x00612404, 0x00612863; civ3/ui/popup.cpp, style_button), which popup_reset copies from the popups' defaults that their setters take unchecked (civ3/ui/popup_reset.cpp)"
+
+["button_set_text_style1:s0"]
+values = [-1, 0, -2147483648]
+why = "popup_show passes its popup's button text colours, shadow colours and shadow offsets (0x00612073, 0x00612429, 0x00612888; civ3/ui/popup.cpp, style_button), which popup_reset copies from the popups' defaults that their setters take unchecked (civ3/ui/popup_reset.cpp)"
+
+["button_set_text_style1:s2"]
+values = [1, 2]
+why = "popup_show passes its popup's button text colours, shadow colours and shadow offsets (0x00612073, 0x00612429, 0x00612888; civ3/ui/popup.cpp, style_button), which popup_reset copies from the popups' defaults that their setters take unchecked (civ3/ui/popup_reset.cpp)"
+
+["button_set_text_style1:s3"]
+values = [1, 2]
+why = "popup_show passes its popup's button text colours, shadow colours and shadow offsets (0x00612073, 0x00612429, 0x00612888; civ3/ui/popup.cpp, style_button), which popup_reset copies from the popups' defaults that their setters take unchecked (civ3/ui/popup_reset.cpp)"
+
+["button_set_text_style2:s0"]
+values = [-1, 0, -2147483648]
+why = "popup_show passes its popup's button text colours, shadow colours and shadow offsets (0x00612098, 0x0061244e, 0x006128ad; civ3/ui/popup.cpp, style_button), which popup_reset copies from the popups' defaults that their setters take unchecked (civ3/ui/popup_reset.cpp)"
+
+["button_set_text_style2:s2"]
+values = [1, 2]
+why = "popup_show passes its popup's button text colours, shadow colours and shadow offsets (0x00612098, 0x0061244e, 0x006128ad; civ3/ui/popup.cpp, style_button), which popup_reset copies from the popups' defaults that their setters take unchecked (civ3/ui/popup_reset.cpp)"
+
+["button_set_text_style2:s3"]
+values = [1, 2]
+why = "popup_show passes its popup's button text colours, shadow colours and shadow offsets (0x00612098, 0x0061244e, 0x006128ad; civ3/ui/popup.cpp, style_button), which popup_reset copies from the popups' defaults that their setters take unchecked (civ3/ui/popup_reset.cpp)"
+
+["button_set_default_text_style:s0"]
+lo = 0
+hi = 255
+why = "ui_styles_init passes a value it computes (0x0054d0dc, eax after two calls)"
+
+["button_set_default_fonts:s0"]
+values = [0]
+why = "a font that the startup's styles and fonts (ui_styles_init, fonts_init) or the screens compute and pass unchecked (0x0054d11a, 0x0054d6d0)"
+
+["control_set_default_fonts:s0"]
+values = [0]
+why = "a font that the startup's styles and fonts (ui_styles_init, fonts_init) or the screens compute and pass unchecked (0x0054cd2b, 0x0054d442)"
+
+["popup_set_default_fonts:s0"]
+values = [0]
+why = "a font that the startup's styles and fonts (ui_styles_init, fonts_init) or the screens compute and pass unchecked (its two calls)"
+
+["popup_set_heading_fonts:s0"]
+values = [0]
+why = "a font that the startup's styles and fonts (ui_styles_init, fonts_init) or the screens compute and pass unchecked (its two calls)"
+
+["window_set_font:s0"]
+values = [0]
+why = "a font that the startup's styles and fonts (ui_styles_init, fonts_init) or the screens compute and pass unchecked (its 14 calls)"
+
+["window_set_bounds:s0"]
+lo = 0
+hi = 1024
+why = "a list box's place and size: its callers' constants and the preferences' computed layout (0x005887f2) and others (0x0058ce23..), which nothing checks"
+
+["window_set_bounds:s1"]
+lo = 0
+hi = 768
+why = "a list box's place and size: its callers' constants and the preferences' computed layout (0x005887f2) and others (0x0058ce23..), which nothing checks"
+
+["window_set_bounds:s2"]
+lo = 0
+hi = 1024
+why = "a list box's place and size: its callers' constants and the preferences' computed layout (0x005887f2) and others (0x0058ce23..), which nothing checks"
+
+["window_set_bounds:s3"]
+lo = 0
+hi = 768
+why = "a list box's place and size: its callers' constants and the preferences' computed layout (0x005887f2) and others (0x0058ce23..), which nothing checks"
+
+["list_part_set_bounds_rect:s0"]
+values = [0]
+why = "its callers pass their own arguments' rectangle (0x004236aa, 0x004256dc, 0x00628fde), which none tests for none"
+
+["choice_list_add:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "a choice's id: 0x0052378b passes one it computes, popup_add_choice's tail jump (0x006193d9) its callers' (the script's ids, civ3/ui/popup_script.cpp), unbounded"
+
+["choice_list_add:s0"]
+values = [0]
+why = "popup_add_choice's tail jump (0x006193d9) passes its callers' text, which the code does not test for none: the label lookup 0x0060f6a0 gives 0 for an index past its table"
+
+["window_set_text_color:s0"]
+values = [-2147483648, -2147418183, -2147450919]
+why = "six calls push 0x80000000, 0x0059d39a a colour it computes; 0x8000ffb9 and 0x80007fd9 are one colour's 565 and 555 forms, by jgl's pixel format"
+
+["list_set_selected_text_style:s0"]
+values = [-2147483648, -2147449840, -2147466736]
+why = "four calls push 0x80000000, 0x0041cf46 one its screen keeps (+0x7c80); 0x80008410 and 0x80004210 are one grey's 565 and 555 forms, by jgl's pixel format"
+
+["list_part_select_id:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a row's id: two calls push 1, 0x0061310a passes popup_show's default choice, unbounded"
+
+["list_part_find_id:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a row's id: the check box's press (0x0061edd1, 0x0061ee07) passes the id of the row it hit, any of its rows' ids (0 the first's)"
+
+["scroll_bar_create:s0"]
+lo = 0
+hi = 1024
+why = "a bar's place: 8 calls pass a computed x (0x00416f67, 0x00529576, 0x00588a5d and more), unchecked"
+
+["scroll_bar_create:s1"]
+lo = 0
+hi = 768
+why = "a bar's place: 8 calls pass a computed y (0x00416f67, 0x00529576, 0x00588a5d and more), unchecked"
+
+["scroll_bar_create:s2"]
+lo = 0
+hi = 600
+why = "a bar's length: 0x0060d24a, 0x0060d28b (a window's own bars, its size) and 0x0056e125, 0x0056e165 pass computed lengths, unchecked"
+
+["scroll_bar_create:s3"]
+lo = 0
+hi = 600
+why = "a bar's thickness or length: 0x0060d24a and 0x0060d28b pass a window's own size, unchecked"
+
+["scroll_bar_create:s6"]
+values = [0, 1, 2, 3]
+why = "a bar's style: 24 calls push 0, one 1, and 10 pass computed ones (0x0047e945, 0x00486095, 0x00497453, 0x0051f614, 0x005ab5b8 and more)"
+
+["scroll_bar_create_vertical:s0"]
+lo = 0
+hi = 1024
+why = "a window's own bar's place, which window_create_base computes (0x006043f6)"
+
+["scroll_bar_create_vertical:s2"]
+lo = 0
+hi = 600
+why = "a window's own bar's length, which window_create_base computes (0x006043f6)"
+
+["scroll_bar_create_child_vertical:s0"]
+lo = 0
+hi = 1024
+why = "a window's own bar's place, which window_create_base computes (0x006043f6)"
+
+["scroll_bar_create_child_vertical:s2"]
+lo = 0
+hi = 600
+why = "a window's own bar's length, which window_create_base computes (0x006043f6)"
+
+["scroll_bar_resize:s0"]
+lo = 0
+hi = 600
+why = "a bar's new size, its window's (the resize slot, called through its vtable), unchecked"
+
+["scroll_bar_resize:s1"]
+lo = 0
+hi = 600
+why = "a bar's new size, its window's (the resize slot, called through its vtable), unchecked"
+
+["scroll_bar_key:s0"]
+lo = 0
+hi = 255
+why = "the character the key slot passes with its key (0x00605f10), any byte"
+
+["g:scroll_bar_keyed"]
+values = [0, 1]
+why = "set to 1 by the key (0x0060d9d4) and the move (0x0060d402), 0 by the drop and the arrows (0x0060d90a, 0x0060de5c, 0x0060df9d)"
+
+["text_reader_init:s0"]
+values = [260, 512, 1024, 2080, 4096]
+why = "36 calls push 0x104, 0x400 or 0x820 and text_reader_construct_sized (0x0060e78b) passes its own size, which the screens' readers give (0x1000)"
+
+["text_buffer_check_ptr:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a label's address, of 867 calls that pass what they computed (the label table's entries), unchecked"
+
+["kind:control-popup-flags"]
+mask = 0x1345047
+why = "popup_begin's flags: constants (0, 2, 0x40, 0x42) and those popup_read_script (0x00610df0) passes on from the callers of the popups' slot 0x170 (popup_set_text_key's, popup_form_set_text's), with the kinds' bits"
+
+["kind:control-script-flags"]
+mask = 0x13040c7
+why = "popup_read_script's flags, from the callers of the popups' slot 0x170 (0, 0x40, 0x44, 0x41, 0x4000, 0x1200000) with the kinds' bits 1, 2 and 4, the owner's 0x100000 and the keep's 0x80"
+
+["popup_read_script:s1"]
+values = [0]
+why = "its key: the popups' slot 0x170 passes its callers' (0x00611720 and others), which it tests for none itself (civ3/ui/popup_script.cpp)"
+
+["text_field_init:s1"]
+values = [0]
+why = "popup_read_script passes no buffer where the script has more fields than buffers (civ3/ui/popup_script.cpp, the text field's line)"
+
+["text_field_init:s2"]
+lo = 1
+hi = 260
+why = "a field's limit: 18 calls push 0xf, 0x14, 0x17 or 0xe4; popup_read_script (0x0061141b, 0x00611448, 0x00611466) passes its own choice argument, its callers', unchecked (civ3/ui/popup_script.cpp)"
+
+["popup_set_title:s0"]
+values = [0]
+why = "five of its calls pass a text of the label lookup at 0x0060f6a0 (0x0041f17d, 0x004bf1fa, 0x004ecfc8, 0x005a4d84, 0x005a5436), which gives 0 for an index past its table; the setter tests it for none"
+
+["popup_set_choice_spacing:s0"]
+lo = 0
+hi = 768
+why = "its eight calls pass computed spacings, unchecked"
+
+["popup_set_choice_height:s0"]
+lo = 0
+hi = 1024
+why = "its seven calls pass computed heights, unchecked"
+
+["popup_answer:s0"]
+lo = -2
+hi = 2147483647
+why = "the answer that the popups' answer slot and its one call pass (edi), unchecked"
+
+["popup_set_owner:s3"]
+lo = 0
+hi = 4096
+why = "its one call (0x004e2b62) passes the word at 0x009c7338, unchecked"
+
+["popup_set_owner:s4"]
+lo = 0
+hi = 4096
+why = "its one call (0x004e2b62) passes the word at 0x009c733c, unchecked"
+
+["popup_draw_picture:s0"]
+lo = -1
+hi = 2
+why = "the value that the popups' slot passes (called through their vtables), unchecked"
+
+["popup_set_choices_word_14e0:s0"]
+values = [-2147437856, -2147460768]
+why = "its one call (0x0049f415) passes a colour it computes; 0x8000b2e0 and 0x80005960 are one colour's 565 and 555 forms, by jgl's pixel format"
+
+["popup_set_choices_word_14e4:s0"]
+values = [-2147482729, -2147483177]
+why = "its one call passes a colour it computes; 0x80000397 and 0x800001d7 are one colour's 565 and 555 forms, by jgl's pixel format"
+
+["popup_picture_set:s0"]
+values = [0]
+why = "a picture its eleven calls pass, of their sprites, which they do not test"
+
+["popup_picture_set:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "a picture's id: its calls pass computed ids (0x00614d90's callers' edi, eax and others)"
+
+["kind:list-box-scroll-how"]
+lo = -2
+hi = 2147483647
+why = "a scroll bar's id that it gives its parent's slots 0xe4 and 0xe8 (docs/re/engine-controls.md, the scroll bar): -1 a window's vertical bar (0x006043f6), -2 its horizontal one, others the ids scroll_bar_create's callers give"
+
+["kind:list-box-scroll-value"]
+lo = -1
+hi = 2147483647
+why = "a scroll bar's position that it gives its parent: between the bounds its owner sets (a list's rows, 0 the first)"
+
+["g:list_box_scroll_selects"]
+values = [0, 1]
+why = "set to 1 by the scroll bar's key (0x0060d9d4) and move (0x0060d402), 0 by its drop and arrows (0x0060d90a, 0x0060de5c, 0x0060df9d): the same word as scroll_bar_keyed"
+
+["list_box_slot_f0:s0"]
+values = [0, 1]
+why = "the focus slot's flag: the focus's move tells the control losing it 0 and the one taking it 1 (civ3/engine/text_field_thunks.cpp, civ3/ui/front_end.cpp)"
+
+["drop_list_slot_f0:s0"]
+values = [0, 1]
+why = "the focus slot's flag: the focus's move tells the control losing it 0 and the one taking it 1 (civ3/engine/text_field_thunks.cpp, civ3/ui/front_end.cpp)"
+
+["check_box_slot_f0:s0"]
+values = [0, 1]
+why = "the focus slot's flag: the focus's move tells the control losing it 0 and the one taking it 1 (civ3/engine/text_field_thunks.cpp, civ3/ui/front_end.cpp)"
+
+["check_box_refresh:s0"]
+values = [0, 1]
+why = "the focus slot's flag: the focus's move tells the control losing it 0 and the one taking it 1 (civ3/engine/text_field_thunks.cpp, civ3/ui/front_end.cpp)"
+
+["radio_list_refresh:s0"]
+values = [0, 1]
+why = "the focus slot's flag: the focus's move tells the control losing it 0 and the one taking it 1 (civ3/engine/text_field_thunks.cpp, civ3/ui/front_end.cpp)"
+
+["edit_field_set_focus:s0"]
+values = [0, 1]
+why = "the focus slot's flag: the focus's move tells the control losing it 0 and the one taking it 1 (civ3/engine/text_field_thunks.cpp, civ3/ui/front_end.cpp)"
+
+["picker_field_toggle:s0"]
+values = [0, 1]
+why = "the focus slot's flag: the focus's move tells the control losing it 0 and the one taking it 1 (civ3/engine/text_field_thunks.cpp, civ3/ui/front_end.cpp)"
+
+["kind:list-box-shown-row"]
+lo = -2147483648
+hi = 2147483647
+why = "the row the list box last drew as shown, which its key, paint and move compute and keep (0x0061733e, 0x00618609, 0x00618e28), unchecked"
+
+["kind:list-box-row"]
+lo = -1
+hi = 2147483647
+why = "a row's index, which its calls compute (the hit row, the cursor's, -1 none), unchecked against the count"
+
+["kind:choice-row"]
+lo = -1
+hi = 2147483647
+why = "a row's index, which its calls compute (the hit row, the cursor's, -1 none), unchecked against the count"
+
+["kind:check-box-row"]
+lo = -1
+hi = 2147483647
+why = "a row's index, which its calls compute (the hit row, the cursor's, -1 none), unchecked against the count"
+
+["context_menu_draw_item:s0"]
+lo = -1
+hi = 2147483647
+why = "a row's index, which its calls compute (the hit row, the cursor's, -1 none), unchecked against the count"
+
+["g:list_box_shown_row"]
+lo = -2147483648
+hi = 2147483647
+why = "the row the list box last drew as shown, which its key, paint and move compute and keep (0x0061733e, 0x00618609, 0x00618e28), unchecked"
+
+["check_box_draw_row:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "what its five calls compute before their blocks and pass, unchecked"
+
+["check_box_set_text:s2"]
+values = [0, 1]
+why = "four calls push 1 and one 0"
+
+["check_box_set_checked:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the rows' checked bits, of 13 calls: 1, 0 and computed masks (0x0061e360's callers' eax, ebp, ecx, edx)"
+
+["kind:check-box-id"]
+lo = -2147483648
+hi = 2147483647
+why = "a row's id, which its calls compute (0x0061e1a0's, 0x0061e200's callers' ebx, edi), any of its rows' ids"
+
+["kind:control-parent-or-null"]
+values = [0]
+why = "the window its attach's callers pass, their own argument, which they do not test (the list part's attach slot)"
+
+["radio_list_attach:s1"]
+lo = 0
+hi = 600
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+
+["radio_list_attach:s2"]
+lo = 0
+hi = 500
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+
+["radio_list_attach:s3"]
+mask = 0x8002c
+why = "the attach's window flags, of its callers' (0x80000 from popup_choices_set_kind's call, 0x00619 attach's 0, 4, 8, 0x20)"
+
+["check_box_attach:s1"]
+lo = 0
+hi = 600
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+
+["check_box_attach:s2"]
+lo = 0
+hi = 500
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+
+["check_box_attach:s3"]
+mask = 0x8002c
+why = "the attach's window flags, of its callers' (0x80000 from popup_choices_set_kind's call, 0x00619 attach's 0, 4, 8, 0x20)"
+
+["check_box_part_attach:s1"]
+lo = 0
+hi = 600
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+
+["check_box_part_attach:s2"]
+lo = 0
+hi = 500
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+
+["check_box_part_attach:s3"]
+mask = 0x8002c
+why = "the attach's window flags, of its callers' (0x80000 from popup_choices_set_kind's call, 0x00619 attach's 0, 4, 8, 0x20)"
+
+["popup_choices_set_kind:s2"]
+lo = 0
+hi = 600
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+
+["popup_choices_set_kind:s3"]
+lo = 0
+hi = 500
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+
+["popup_choices_set_kind:s4"]
+mask = 0x8002c
+why = "the attach's window flags, of its callers' (0x80000 from popup_choices_set_kind's call, 0x00619 attach's 0, 4, 8, 0x20)"
+
+["popup_choices_set_kind:s0"]
+values = [1, 2, 4, 16]
+why = "the choices' kind, the script's flags' (popup_read_script writes 1, 2, 4 or 0x10, civ3/ui/popup_script.cpp), which popup_show passes"
+
+["list_box_part_attach:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the attach's window id, which the list part's attach slot passes from its callers"
+
+["drop_list_part_attach:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the attach's window id, which the list part's attach slot passes from its callers"
+
+["list_box_part_attach:s2"]
+lo = 0
+hi = 1024
+why = "the list's width, which the attach slot's callers compute"
+
+["list_box_part_attach:s3"]
+mask = 0xec
+why = "the attach's window flags, of its callers' (0, 4, 8, 0x20, 0x40, 0x8c)"
+
+["drop_list_part_attach:s2"]
+lo = 0
+hi = 1024
+why = "the list's width, which the attach slot's callers compute"
+
+["drop_list_part_attach:s3"]
+mask = 0xec
+why = "the attach's window flags, of its callers' (0, 4, 8, 0x20, 0x40, 0x8c)"
+
+["kind:menu-id"]
+lo = -2147483648
+hi = 2147483647
+why = "an item's id: the menus' callers push their commands' ids or compute them (0x0061af00's callers' eax, edi, edx; -2 at two), any"
+
+["kind:menu-color"]
+lo = -2147483648
+hi = 2147483647
+why = "an item's colour: three calls push 0, others pass computed colours (eax, edx)"
+
+["context_menu_make_window:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the owner window its ten calls pass (edi, ebx, ebp), unchecked"
+
+["text_field_group_set_limits:s0"]
+lo = 1
+hi = 260
+why = "the fields' limit its one call passes (eax), the script's"
+
+["kind:text-field-group-index"]
+lo = -1
+hi = 2147483647
+why = "a field's index, which its call computes (esi), unchecked"
+
+["text_field_make:s1"]
+lo = 0
+hi = 1023
+why = "the field's place, which its calls compute"
+
+["text_field_make:s2"]
+lo = 0
+hi = 767
+why = "the field's place, which its calls compute"
+
+["text_field_make:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the field's window flags, which its calls pass (eax)"
+
+["kind:picker-x"]
+lo = 0
+hi = 1024
+why = "a picker's place: constants (0x2a to 0x2ae) and computed at 0x0053aec9, 0x00542bb0 and more"
+
+["kind:picker-width"]
+lo = 0
+hi = 1024
+why = "a picker's width: constants (0x55 to 0x112) and computed at 0x00542bb0, 0x00583110 and more"
+
+["kind:picker-height"]
+lo = 0
+hi = 768
+why = "a picker's height: constants (0x56 to 0x138) and computed at 0x00497d4a, 0x00542bb0 and more"
+
+["picker_place:s0"]
+lo = 0
+hi = 64
+why = "the value its two calls compute (ebp, edx), unchecked"
+
+["kind:picker-shown-id"]
+lo = -2147483648
+hi = 2147483647
+why = "an item's id: 77 calls, constants and computed, -1 none"
+
+["kind:picker-id"]
+lo = -2147483648
+hi = 2147483647
+why = "an item's id that its call computes (eax)"
+
+["text_field_create:s0"]
+lo = 0
+hi = 800
+why = "the field's place: constants and computed at 0x005dd7df, 0x0061f8d5, 0x00628ec2"
+
+["text_field_create:s1"]
+lo = 0
+hi = 600
+why = "the field's place: constants and computed at 0x005dd7df, 0x0061f8d5, 0x00628ec2"
+
+["text_field_create:s2"]
+lo = 1
+hi = 400
+why = "the field's width: constants and computed at 0x005dd7df, 0x0061f8d5, 0x00628ec2"
+
+["text_field_create:s3"]
+lo = 1
+hi = 120
+why = "the field's height: 0x18 and computed at 0x005dd7df, 0x0061f8d5, 0x00628ec2"
+
+["kind:edit-field-parent"]
+values = [0]
+why = "the field's parent, which its calls pass (ebp, edi, ecx), unchecked"
+
+["kind:edit-field-limit"]
+lo = 1
+hi = 260
+why = "a field's limit: 0x104, 0xa, 0x40 and the text field group's computed one (0x0061f963)"
+
+["edit_field_hit:s3"]
+lo = 0
+hi = 2147483647
+why = "the wrapped lines' count: three calls push 1, one computes it (edx)"
+
+["popup_read_script:s5"]
+lo = -2147483648
+hi = 2147483647
+why = "the frame: none from most callers, a screen's own window from the diplomacy screen's (0x00507600), through the popups' slot 0x170"
+
+["popup_set_choices_words:s0"]
+values = [11787624]
+why = "its one call pushes the address 0xb3dd68 (the choices' words)"
+
+["popup_set_choices_words:s1"]
+values = [11787712]
+why = "its one call pushes the address 0xb3ddc0 (the choices' words)"
+
+["popup_set_choices_words:s2"]
+values = [11787668]
+why = "its one call pushes the address 0xb3dd94 (the choices' words)"
+
+["edit_field_hit:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "the wrapped lines: three calls push 0 (none), one passes those it wrapped (eax)"
+
+["string_pool_reset:s0"]
+values = [49952, 32768]
+why = "its two calls push 0xc320 (labels_load, 0x005506e7) and 0x8000 (engine_start, 0x0062047e)"
+
+["popup_picture_set:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "a picture's caption: eight calls push 0, one the buffer 0x00cab2d8, two a computed text (edi)"
+
+["popup_take_answer:s0"]
+mask = 0x700ff
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives (popup_take_answer is the popups' key slot, called through their vtables)"

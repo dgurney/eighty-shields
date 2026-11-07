@@ -193,8 +193,9 @@ CIV3_CDECL(text_reader_global_destruct) {
 	return civ3::call_method(c, civ3_text_reader_base_destruct, civ3::globals::text_reader);
 }
 
-// The preferences' two values' static initializers: copies of two words
-// of the image's uninitialised data.
+// The preferences' two values' static initializers: copies of the global
+// reader's buffers (text_reader+0x214, +0x218), which its static
+// constructor allocated before.
 CIV3_CDECL(prefs_value_init) {
 	const uint32_t v = rc::rd32(c.mem, civ3::globals::prefs_value_initial);
 	rc::wr32(c.mem, civ3::globals::prefs_value, v);

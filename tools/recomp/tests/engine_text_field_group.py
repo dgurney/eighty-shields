@@ -14,7 +14,11 @@ group").
   measures, styles and fonts and its form's text surface and parent (a
   form with a surface);
 - text-field-group-parent: the window the popup's choices make it in (the
-  popup's form).
+  popup's form);
+- text-field-text, -text-or-null: a field's default text or label, as the
+  popup's script passes it: its caller's text (a city's name for the city's
+  renaming), a buffer of entered_text, or none where the script has more
+  fields than buffers (civ3/ui/popup_script.cpp).
 """
 
 from __future__ import annotations
@@ -27,10 +31,12 @@ from .state import Sparse
 M32 = 0xFFFFFFFF
 FORM, PART = 0x8C, 0x604
 SIZE = PART + 0x100
+TEXTS = (b"", b"Rome", b"A default text of a field")
 NAMES = (b"Name:", b"Password:", b"", b"A longer label of a field")
 
 KINDS = {"text-field-group-memory": 2, "text-field-group-made": 6, "text-field-group-made-form": 4,
-         "text-field-group-made-part": 4, "text-field-group-parent": 1}
+         "text-field-group-made-part": 4, "text-field-group-parent": 1, "text-field-text": 3,
+         "text-field-text-or-null": 4}
 ORDER = list(KINDS)
 _GUESTS = (("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall4", None)) + tuple(
     (g, None) for g in drawing.GUEST_NAMES + engine_fonts.NAMES)
@@ -148,6 +154,19 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         return a
     if base == "text-field-group-parent":
         return _parent(rng, lay, st, places, guests, ctx)
+    if base in ("text-field-text", "text-field-text-or-null"):
+        if base == "text-field-text-or-null" and (edge == 3 or edge is None and rng.random() < 0.1):
+            return 0
+        words = TEXTS[edge] if edge is not None and edge < len(TEXTS) else rng.choice(TEXTS)
+        # Where a city's name would be in its city (0x1e0), with nothing of
+        # the state's around it: the text is the only thing the code reads,
+        # and the games' one text of a city is its name.
+        a = lay.place(0x1e0 + 0x400, 0) + 0x1e0
+        st.write(a, words + b"\0")
+        # The label's setter copies it to the heap, which may have no room.
+        if base == "text-field-text" and (edge == 2 or edge is None and rng.random() < 0.05):
+            ctx["allocation-limit"] = 0
+        return a
     a = group(rng, lay, st, edge, places, guests, ctx)
     if base == "text-field-group-made-part":
         # Its making's fields' texts are allocated unchecked (their limit's

@@ -515,3 +515,5 @@ def share(reached: int, blocks: set[int], missed: set[int], entry: Unreachable) 
 
 from .coverage_windows import EXCEPTIONS as _WINDOW_EXCEPTIONS  # noqa: E402
 EXCEPTIONS |= _WINDOW_EXCEPTIONS
+from .coverage_controls import EXCEPTIONS as _CONTROL_EXCEPTIONS  # noqa: E402
+EXCEPTIONS |= _CONTROL_EXCEPTIONS

@@ -16,12 +16,12 @@ from .state import Sparse
 KINDS = {"engine-regions-tip": 6, "engine-regions-tip-shown": 6, "engine-regions-hover": 6, "engine-region-index": 3,
          "engine-region-owner": 4, "control-list-part-full": 6, "control-list-live-defaults": 3,
          "control-list-text": 4, "control-list-rect": 3, "engine-control": 8, "engine-control-input": 8, "engine-control-styled": 4, "engine-control-drawn": 8, "engine-control-part": 2, "engine-control-pointer": 6,
-         "engine-control-ui-pointer": 4, "engine-control-ui-pressed": 3, "engine-control-ui-hook": 2,
+         "engine-control-ui-pointer": 4, "engine-control-ui-pressed": 2, "engine-control-ui-hook": 2,
          "engine-control-ui-input": 3, "engine-control-state": 3, "engine-control-event": 3,
          "control-scroll-bar": 8, "control-scroll-bar-drawn": 6, "control-scroll-parent": 2, "control-scroll-key": 6, "control-scroll-step": 3,
          "control-scroll-point": 6, "control-scroll-length": 4, "control-scroll-thickness": 2, "control-scroll-style": 4,
          "control-scroll-id": 3, "control-scroll-rect": 1,
-         "control-popup": 4, "control-popup-or-null": 3, "control-popup-drawn": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4,
+         "control-popup": 4, "control-popup-or-null": 3, "control-popup-drawn": 4, "control-popup-label": 2, "control-script-path": 4, "control-heap-text": 4, "control-heap-text-set": 3,
          "control-grid": 6, "control-grid-form": 4, "control-grid-part": 4, "control-grid-surface": 2,
          "control-grid-names": 3, "control-grid-picture": 2, "control-grid-vpart": 4, "control-grid-parent": 3, "control-list-box-shell": 2,
          "control-list-box-form": 4, "control-list-box-complete": 1, "control-grid-index": 5, "control-grid-id": 3,
@@ -330,7 +330,9 @@ def _grid(rng, lay, st, edge, places, guests, ctx) -> int:
     size = 0x880 - GRID_AT
     data = bytearray(size)
     struct.pack_into("<I", data, 0, places["choice_grid_choices_vbtable"])
-    struct.pack_into("<IIi", data, 4, rng.randrange(2), rng.choice((0x80000000, 0x8000001f)), 0)
+    # The frame's colour, of the default that the startup sets (ui_styles_init,
+    # 0x0054d34a: 128, 128, 0 by jgl's pixel format, 555 or 565).
+    struct.pack_into("<IIi", data, 4, rng.randrange(2), rng.choice((0x80004200, 0x80008400)), 0)
     regions = engine_controls.value(rng, lay, st, "engine-regions", None if edge is None else edge % 8, places,
                                     guests, ctx)
     data[0x10:0x70] = st.read_written(regions, 0x60)
@@ -879,10 +881,14 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         if edge == 0 or edge is None and rng.random() < 0.7:
             return 0
         return engine_windows.value(rng, lay, st, "window-tree", None, places, guests, ctx)
-    if base == "control-heap-text":
+    if base in ("control-heap-text", "control-heap-text-set"):
         # A text its callers pass, which the setters test for none and copy
-        # to the heap, which may have no room.
-        if edge == 0 or edge is None and rng.random() < 0.1:
+        # to the heap, which may have no room; none where a caller may pass
+        # none (the label lookup's 0 past its table), and the -set texts of
+        # callers that pass a buffer of their own.
+        if base == "control-heap-text-set":
+            edge = None if edge is None else edge + 1
+        elif edge == 0 or edge is None and rng.random() < 0.1:
             return 0
         if edge == 1 or edge is None and rng.random() < 0.05:
             ctx["allocation-limit"] = 0
@@ -890,10 +896,9 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
             rng.choice((b"Yes", b"No", b"Cancel", b""))
         return _place(lay, st, text + b"\0")
     if base == "control-script-path":
-        # Its callers' folders (0x0054d380, 0x0054d3e0): built from the
-        # install's paths, not bounded; none, and as long as it allows.
-        if edge == 0:
-            return 0
+        # Its callers' folders (0x0054d3c9, 0x0054d42b): what the scenario's
+        # resolver gives, its own buffer (civ3/game/paths.cpp), never none;
+        # built from the install's paths, not bounded, as long as it allows.
         path = (b"", b"Text\\", b"x" * 0x4f, b"x" * 0x50)[edge] if edge is not None else \
             rng.choice((b"Conquests\\Text\\", b"Text\\", b"C:\\Civ3\\Conquests\\Text\\"))
         return _place(lay, st, path + b"\0")
@@ -1014,7 +1019,9 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
         own = ctx.get("engine-control") or ctx.get("control-scroll-bar", (0,))[0]
         return (own, 0, own, 4)[edge] if edge is not None else rng.choice((own, own, 0, 4))
     if base == "engine-control-ui-pressed":
-        return edge if edge is not None else rng.randrange(3) % 2
+        # Its only writers: the left press's routing sets 1 (0x00608a91),
+        # the right press's 0 (0x00608c1a).
+        return edge if edge is not None else rng.randrange(2)
     if base == "engine-control-ui-hook":
         return (0, guests["cdecl0"])[edge] if edge is not None else rng.choice((0, guests["cdecl0"]))
     if base == "engine-control-ui-input":

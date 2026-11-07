@@ -5039,14 +5039,14 @@ recompiled = true
 [context_menu_reset]
 address = 0x00619e10
 args = ["ecx=menu-object"]
-globals = { menu_hooks = "int32", "menu_hooks+4" = "int32" }
+globals = { menu_hooks = "only-of:0", "menu_hooks+4" = "only-of:0" }
 returns = "none"
 level = "native"
 
 [context_menu_draw_item]
 address = 0x0061b320
 args = ["ecx=menu-drawn", "menu-draw-index", "only-of:0,1"]
-globals = { font_14 = "menu-default-font", check_box_images = "check-box-images", menu_hooks = "menu-hooks" }
+globals = { font_14 = "menu-default-font", check_box_images = "check-box-images", menu_hooks = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -7771,7 +7771,7 @@ recompiled = true
 [context_menu_construct]
 address = 0x00619c10
 args = ["ecx=menu-memory"]
-globals = { menu_hooks = "int32", "menu_hooks+4" = "int32" }
+globals = { menu_hooks = "only-of:0", "menu_hooks+4" = "only-of:0" }
 level = "native"
 
 [context_menu_make_window]
@@ -7783,7 +7783,7 @@ level = "native"
 [context_menu_destruct]
 address = 0x00619d30
 args = ["ecx=menu-object"]
-globals = { menu_hooks = "int32", "menu_hooks+4" = "int32" }
+globals = { menu_hooks = "only-of:0", "menu_hooks+4" = "only-of:0" }
 returns = "none"
 level = "native"
 
@@ -7845,7 +7845,7 @@ level = "readable"
 
 [picker_enable]
 address = 0x00621ce0
-args = ["ecx=picker", "only-of:0,1"]
+args = ["ecx=picker", "only-of:0"]
 level = "readable"
 
 [combo_set_topbar]
@@ -7963,7 +7963,7 @@ level = "readable"
 
 [picker_field_mouse_move]
 address = 0x00621e60
-args = ["ecx=picker-shown-field", "int32", "int32", "int32"]
+args = ["ecx=picker-shown-field", "span:-257,1280", "span:-257,1024", "only-of:0,1"]
 level = "readable"
 
 [picker_popup_chosen]
@@ -7980,7 +7980,7 @@ level = "readable"
 
 [drop_list_slot_74]
 address = 0x006222b0
-args = ["ecx=picker-shown-drop-vbase", "int32", "int32"]
+args = ["ecx=picker-shown-drop-vbase", "span:-257,1280", "span:-257,1024"]
 globals = { default_font = "engine-font" }
 level = "readable"
 
@@ -11846,7 +11846,7 @@ level = "readable"
 
 [text_reader_construct_sized]
 address = 0x0060e760
-args = ["ecx=buffer:0x21c", "text-reader-size"]
+args = ["ecx=buffer:0x21c", "only-of:0x200"]
 level = "readable"
 
 [text_reader_read_field]
@@ -11912,14 +11912,14 @@ level = "readable"
 [text_reader_global_init]
 address = 0x0060e5b0
 args = []
-globals = { text_reader = "zeros:0x21c" }
+globals = { text_reader = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [text_reader_global_construct]
 address = 0x0060e5c0
 args = []
-globals = { text_reader = "zeros:0x21c" }
+globals = { text_reader = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -11939,14 +11939,14 @@ level = "readable"
 [prefs_value_init]
 address = 0x0060e600
 args = []
-globals = { prefs_value_initial = "only-of:0", prefs_value = "only-of:0" }
+globals = { prefs_value_initial = "pointer", prefs_value = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [prefs_value2_init]
 address = 0x0060e620
 args = []
-globals = { prefs_value2_initial = "only-of:0", prefs_value2 = "only-of:0" }
+globals = { prefs_value2_initial = "pointer", prefs_value2 = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -11969,14 +11969,14 @@ level = "readable"
 [text_indexes_init]
 address = 0x0060e640
 args = []
-globals = { text_indexes = "zeros:0x490", text_index_vtable = "image" }
+globals = { text_indexes = "only-of:0", text_index_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [text_indexes_construct]
 address = 0x0060e650
 args = []
-globals = { text_indexes = "zeros:0x490", text_index_vtable = "image" }
+globals = { text_indexes = "only-of:0", text_index_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -12016,7 +12016,7 @@ level = "readable"
 
 [string_pool_reset]
 address = 0x0060f5f0
-args = ["ecx=text-string-pool-object", "control-arena-size"]
+args = ["ecx=text-string-pool-object", "only-of:0xc320,0x8000"]
 level = "readable"
 
 [string_pool_add]
@@ -12034,14 +12034,14 @@ level = "readable"
 [text_buffer_init]
 address = 0x0060f560
 args = []
-globals = { text_buffer = "zeros:0x24" }
+globals = { text_buffer = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [text_buffer_construct]
 address = 0x0060f570
 args = []
-globals = { text_buffer = "zeros:0x24" }
+globals = { text_buffer = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -14456,21 +14456,21 @@ level = "readable"
 [button_set_text_style0]
 address = 0x0060b1c0
 args = ["ecx=engine-control-styled", "only-of:-1,0,0x80000000", "only-of:-1", "only-of:1,2", "only-of:1,2"]
-globals = { jgl = "drawing-jgl", control_palette = "drawing-palette-or-null" }
+globals = { jgl = "drawing-jgl", control_palette = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [button_set_text_style1]
 address = 0x0060b200
 args = ["ecx=engine-control-styled", "only-of:-1,0,0x80000000", "only-of:-1", "only-of:1,2", "only-of:1,2"]
-globals = { jgl = "drawing-jgl", control_palette = "drawing-palette-or-null" }
+globals = { jgl = "drawing-jgl", control_palette = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [button_set_text_style2]
 address = 0x0060b240
 args = ["ecx=engine-control-styled", "only-of:-1,0,0x80000000", "only-of:-1", "only-of:1,2", "only-of:1,2"]
-globals = { jgl = "drawing-jgl", control_palette = "drawing-palette-or-null" }
+globals = { jgl = "drawing-jgl", control_palette = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -14499,35 +14499,35 @@ level = "readable"
 [button_draw]
 address = 0x0060a0f0
 args = ["ecx=engine-control-drawn"]
-globals = { jgl = "drawing-jgl", control_palette = "drawing-palette-or-null", scroll_bar_width = "only-of:10,20" }
+globals = { jgl = "drawing-jgl", control_palette = "only-of:0", scroll_bar_width = "only-of:10,20" }
 returns = "none"
 level = "readable"
 
 [button_mouse_move]
 address = 0x0060ab30
 args = ["ecx=engine-control-input", "engine-control-pointer", "engine-control-pointer"]
-globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "only-of:0", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [button_mouse_leave]
 address = 0x0060ad00
 args = ["ecx=engine-control-input", "span:-257,1280", "span:-257,1024"]
-globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "only-of:0", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [button_press]
 address = 0x0060b400
 args = ["ecx=engine-control-input", "span:-257,1280", "span:-257,1024"]
-globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "only-of:0", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [button_release]
 address = 0x0060b530
 args = ["ecx=engine-control", "span:-257,1280", "span:-257,1024"]
-globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "only-of:0", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -14560,7 +14560,7 @@ level = "readable"
 [button_click]
 address = 0x0060b7f0
 args = ["ecx=engine-control-input", "span:-257,1280", "span:-257,1024"]
-globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "engine-control-ui-hook", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0" }
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x44" = "engine-control-ui-hook", "ui_defaults+0x48" = "only-of:0", "ui_defaults+0x4c" = "engine-control-ui-hook", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -14776,33 +14776,33 @@ level = "readable"
 # The popup's setters (civ3/ui/popup_setters.cpp).
 [popup_set_ok_button_text]
 address = 0x006107b0
-args = ["ecx=control-popup", "control-heap-text"]
+args = ["ecx=control-popup", "control-heap-text-set"]
 level = "readable"
 
 [popup_set_cancel_button_text]
 address = 0x00610850
-args = ["ecx=control-popup", "control-heap-text"]
+args = ["ecx=control-popup", "control-heap-text-set"]
 level = "readable"
 
 [popup_set_ok_tooltip]
 address = 0x006108f0
-args = ["ecx=control-popup", "control-heap-text"]
+args = ["ecx=control-popup", "control-heap-text-set"]
 level = "readable"
 
 [popup_set_cancel_tooltip]
 address = 0x00610980
-args = ["ecx=control-popup", "control-heap-text"]
+args = ["ecx=control-popup", "control-heap-text-set"]
 level = "readable"
 
 [popup_set_ok_text]
 address = 0x00610a10
-args = ["control-heap-text"]
+args = ["control-heap-text-set"]
 globals = { popup_ok_label = "control-popup-label" }
 level = "readable"
 
 [popup_set_cancel_text]
 address = 0x00610aa0
-args = ["control-heap-text"]
+args = ["control-heap-text-set"]
 globals = { popup_cancel_label = "control-popup-label" }
 level = "readable"
 
@@ -14902,7 +14902,7 @@ level = "readable"
 [popup_none_shown]
 address = 0x00613ba0
 args = []
-globals = { popup_depth_reset = "one-of:0,1,2" }
+globals = { popup_depth_reset = "only-of:0" }
 level = "readable"
 
 [popup_defaults_init]
@@ -14925,12 +14925,12 @@ level = "readable"
 
 [popup_movable2]
 address = 0x00613840
-args = ["ecx=control-popup", "span:-257,1280", "span:-257,1024"]
+args = ["ecx=control-popup", "span:0,255", "one-of:8,9,0xd,0x1b,0x25,0x26,0x41,0x10041,0x20058,0x40041"]
 level = "readable"
 
 [popup_movable1]
 address = 0x00613880
-args = ["ecx=control-popup", "span:-257,1280"]
+args = ["ecx=control-popup", "one-of:8,9,0xd,0x1b,0x25,0x26,0x41,0x10041,0x20058,0x40041"]
 level = "readable"
 
 [popup_hit_test]
@@ -14992,20 +14992,20 @@ level = "readable"
 [choice_grid_construct]
 address = 0x006142d0
 args = ["ecx=control-grid", "only-of:0"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", jgl = "drawing-jgl", choice_grid_vbtable = "image", choice_grid_names_vbtable = "image", choice_grid_form_vtable = "image", choice_grid_surface_vtable = "image", choice_grid_part_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", choice_grid_vbtable = "image", choice_grid_names_vbtable = "image", choice_grid_form_vtable = "image", choice_grid_surface_vtable = "image", choice_grid_part_vtable = "image" }
 level = "readable"
 
 [choice_grid_reset]
 address = 0x00614790
 args = ["ecx=control-grid"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [popup_15e8_destruct]
 address = 0x00614630
 args = ["ecx=control-grid-form"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -15024,8 +15024,8 @@ level = "readable"
 
 [choice_grid_prepare]
 address = 0x00614940
-args = ["ecx=control-grid", "control-arena-size"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
+args = ["ecx=control-grid", "only-of:0"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
 level = "readable"
 
 [choice_grid_set_arena]
@@ -15037,7 +15037,7 @@ level = "readable"
 [popup_picture_set]
 address = 0x00614d90
 args = ["ecx=control-grid", "control-grid-picture", "control-list-text", "int32"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
 level = "readable"
 
 [choice_grid_layout]
@@ -15239,7 +15239,7 @@ recompiled = true
 [popup_base_destruct]
 address = 0x0060fdf0
 args = ["ecx=control-popup-full"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
 returns = "none"
 heap = 0x400
 level = "readable"
@@ -15247,7 +15247,7 @@ level = "readable"
 [popup_clear_choices]
 address = 0x00610510
 args = ["ecx=control-popup-full", "control-popup-flags", "only-of:0"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
 heap = 0x400
 level = "readable"
 
@@ -15267,7 +15267,7 @@ level = "readable"
 [popup_read_script]
 address = 0x00610df0
 args = ["ecx=control-popup-script", "control-script-file", "control-script-key", "control-script-choice", "control-script-text", "control-script-flags", "control-script-frame"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80000000,0x8000001f", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8", entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_numbers = "image", text_param_links = "image", text_param_choices = "image", text_param_lists = "image", language = "image", scroll_bar_width = "only-of:10,20" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8", entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_numbers = "image", text_param_links = "image", text_param_choices = "image", text_param_lists = "image", language = "image", scroll_bar_width = "only-of:10,20" }
 heap = 0x2000
 level = "readable"
 
@@ -15279,7 +15279,7 @@ level = "readable"
 
 [popup_take_answer]
 address = 0x006137c0
-args = ["ecx=control-popup", "int32"]
+args = ["ecx=control-popup", "one-of:8,9,0xd,0x1b,0x25,0x26,0x41,0x10041,0x20058,0x40041"]
 level = "readable"
 
 [popup_answer_running]
@@ -15328,14 +15328,14 @@ level = "readable"
 
 [text_field_group_set_label]
 address = 0x0061fbc0
-args = ["ecx=text-field-group", "string-or-null", "text-field-group-index"]
+args = ["ecx=text-field-group", "text-field-text", "only-of:0"]
 level = "readable"
 
 # The text field group (civ3/ui/text_field_group.cpp,
 # docs/re/engine-controls.md, "The text field group").
 [text_field_base_construct]
 address = 0x0061f460
-args = ["ecx=text-field-group-memory", "only-of:0,1"]
+args = ["ecx=text-field-group-memory", "only-of:0"]
 level = "readable"
 
 [text_field_reset]
@@ -15352,7 +15352,7 @@ level = "readable"
 
 [text_field_init]
 address = 0x0061faa0
-args = ["ecx=text-field-group-made", "string", "string-or-null", "span:1,0x104"]
+args = ["ecx=text-field-group-made", "string", "text-field-text-or-null", "span:1,0x104"]
 globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
 heap = 0x3000
 level = "readable"
@@ -16475,8 +16475,8 @@ level = "readable"
 
 [scroll_bar_create_vertical]
 address = 0x0060d220
-args = ["ecx=control-scroll-bar", "span:0,1024", "span:0,768", "span:0,600", "control-scroll-parent", "control-scroll-id"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", scroll_bar_child = "only-of:0", scroll_bar_width = "only-of:10,20" }
+args = ["ecx=control-scroll-bar", "span:0,1024", "only-of:0", "span:0,600", "control-scroll-parent", "only-of:-1"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", scroll_bar_child = "only-of:1", scroll_bar_width = "only-of:10,20" }
 level = "readable"
 
 [scroll_bar_create_horizontal]
@@ -16487,7 +16487,7 @@ level = "readable"
 
 [scroll_bar_create_child_vertical]
 address = 0x0060d2a0
-args = ["ecx=control-scroll-bar", "span:0,1024", "span:0,768", "span:0,600", "control-scroll-parent", "control-scroll-id"]
+args = ["ecx=control-scroll-bar", "span:0,1024", "only-of:0", "span:0,600", "control-scroll-parent", "only-of:-1"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", scroll_bar_child = "only-of:0", scroll_bar_width = "only-of:10,20" }
 level = "readable"
 
@@ -16518,7 +16518,7 @@ level = "readable"
 [scroll_bar_mouse_move]
 address = 0x0060d3b0
 args = ["ecx=control-scroll-bar", "control-scroll-point", "control-scroll-point"]
-globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1", jgl = "object:thiscall2@0x2c,thiscall1@0x38" }
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1", jgl = "object:thiscall2@0x2c,thiscall1@0x38" }
 returns = "none"
 level = "readable"
 
@@ -16531,28 +16531,28 @@ level = "readable"
 [scroll_bar_press]
 address = 0x0060d7a0
 args = ["ecx=control-scroll-bar", "control-scroll-point", "control-scroll-point"]
-globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
 returns = "none"
 level = "readable"
 
 [scroll_bar_release]
 address = 0x0060d8a0
 args = ["ecx=control-scroll-bar", "span:-257,1280", "span:-257,1024"]
-globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
 returns = "none"
 level = "readable"
 
 [scroll_bar_drop]
 address = 0x0060d900
 args = ["ecx=control-scroll-bar", "span:-257,1280", "span:-257,1024"]
-globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
 returns = "none"
 level = "readable"
 
 [scroll_bar_key]
 address = 0x0060d9d0
 args = ["ecx=control-scroll-bar", "span:0,255", "control-scroll-key"]
-globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
 level = "readable"
 
 [scroll_bar_arrow_repeat]
@@ -16910,7 +16910,7 @@ level = "native"
 
 [check_box_set_text]
 address = 0x0061e130
-args = ["ecx=check-box", "string-or-null", "check-box-id", "only-of:0,1"]
+args = ["ecx=check-box", "string", "check-box-id", "only-of:0,1"]
 globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image" }
 heap = 0x3000
 level = "native"
@@ -20482,7 +20482,7 @@ level = "native"
 
 [list_part_set_allocation]
 address = 0x0060c660
-args = ["ecx=control-list-part-full", "control-arena-size"]
+args = ["ecx=control-list-part-full", "only-of:0"]
 globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
 level = "native"
 
@@ -21209,7 +21209,7 @@ level = "readable"
 [context_menu_draw]
 address = 0x0061add0
 args = ["ecx=menu-drawn"]
-globals = { font_14 = "menu-font", default_font = "menu-default-font", check_box_images = "check-box-images", menu_hooks = "menu-hooks", menu_border = "only-of:1,2" }
+globals = { font_14 = "menu-font", default_font = "menu-default-font", check_box_images = "check-box-images", menu_hooks = "only-of:0", menu_border = "only-of:1,2" }
 returns = "none"
 level = "readable"
 
@@ -21318,18 +21318,18 @@ level = "native"
 
 [list_box_forget_hover]
 address = 0x00618ee0
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "span:-257,1280", "span:-257,1024"]
 returns = "none"
 level = "native"
 
 [list_box_parent_slot_74]
 address = 0x006188a0
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "span:-257,1280", "span:-257,1024"]
 level = "native"
 
 [list_box_notice_78]
 address = 0x00616af0
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "span:-257,1280", "span:-257,1024"]
 level = "native"
 
 [list_box_notice_98]
@@ -21339,7 +21339,7 @@ level = "native"
 
 [list_box_form_slot_e8]
 address = 0x00618780
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "list-box-scroll-how", "list-box-scroll-value"]
 level = "native"
 
 [list_box_scroll]
@@ -21395,13 +21395,13 @@ level = "readable"
 
 [list_box_slot_70]
 address = 0x00619060
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "span:-257,1280", "span:-257,1024"]
 returns = "none"
 level = "readable"
 
 [list_box_slot_74]
 address = 0x00619070
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "span:-257,1280", "span:-257,1024"]
 level = "readable"
 
 [list_box_slot_84]
@@ -21422,7 +21422,7 @@ level = "readable"
 
 [list_box_slot_e4]
 address = 0x006190d0
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "list-box-scroll-how", "list-box-scroll-value"]
 level = "readable"
 
 [list_box_slot_e8]
@@ -21433,7 +21433,7 @@ level = "readable"
 
 [list_box_slot_f0]
 address = 0x006190f0
-args = ["ecx=list-box-form", "int32"]
+args = ["ecx=list-box-form", "only-of:0,1"]
 returns = "none"
 level = "readable"
 
@@ -21466,12 +21466,12 @@ level = "readable"
 
 [radio_list_refresh]
 address = 0x0061d9c0
-args = ["ecx=radio-list-form", "int32"]
+args = ["ecx=radio-list-form", "only-of:0,1"]
 level = "readable"
 
 [radio_list_forget_hover]
 address = 0x0061dbb0
-args = ["ecx=radio-list-form", "int32", "int32"]
+args = ["ecx=radio-list-form", "span:-257,1280", "span:-257,1024"]
 level = "readable"
 
 [radio_list_measure]
@@ -21542,7 +21542,7 @@ level = "readable"
 
 [popup_choices_set_allocation]
 address = 0x00619a50
-args = ["ecx=popup-choices-full", "int32"]
+args = ["ecx=popup-choices-full", "only-of:0"]
 level = "readable"
 states = 160
 
@@ -21661,7 +21661,7 @@ level = "readable"
 
 [check_box_refresh]
 address = 0x0061f120
-args = ["ecx=check-box-shown", "int32"]
+args = ["ecx=check-box-shown", "only-of:0,1"]
 level = "readable"
 
 [check_box_mouse_move]
@@ -21672,7 +21672,7 @@ level = "readable"
 
 [check_box_forget_hover]
 address = 0x0061f1f0
-args = ["ecx=check-box-shown", "int32", "int32"]
+args = ["ecx=check-box-shown", "span:-257,1280", "span:-257,1024"]
 level = "readable"
 
 [check_box_delete]
@@ -21694,7 +21694,7 @@ level = "readable"
 
 [check_box_slot_70]
 address = 0x0061f3c0
-args = ["ecx=check-box-shown", "int32", "int32"]
+args = ["ecx=check-box-shown", "span:-257,1280", "span:-257,1024"]
 level = "readable"
 
 [check_box_slot_78]
@@ -21716,7 +21716,7 @@ level = "readable"
 
 [check_box_slot_f0]
 address = 0x0061f400
-args = ["ecx=check-box-shown", "int32"]
+args = ["ecx=check-box-shown", "only-of:0,1"]
 level = "readable"
 
 [check_box_surface_delete]
@@ -21799,7 +21799,7 @@ level = "readable"
 
 [drop_list_slot_70]
 address = 0x006222a0
-args = ["ecx=drop-list-form", "int32", "int32"]
+args = ["ecx=drop-list-form", "span:-257,1280", "span:-257,1024"]
 returns = "none"
 level = "readable"
 
@@ -21843,7 +21843,7 @@ level = "readable"
 
 [drop_list_slot_f0]
 address = 0x00622330
-args = ["ecx=drop-list-form", "int32"]
+args = ["ecx=drop-list-form", "only-of:0,1"]
 returns = "none"
 level = "readable"
 
