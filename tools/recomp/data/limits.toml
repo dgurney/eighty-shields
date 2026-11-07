@@ -3494,3 +3494,15 @@ why = "the arena's new size: four of its five calls skip 0 (0x0060c3aa, 0x0060c4
 lo = 0
 hi = 2147483647
 why = "the text's strlen, which every direct call of the text adapters measures (repne scasb) before it passes it, or a wrapped line's part of it (text_flow.cpp): of texts the game's files and formats give, into buffers such as 0x00cab2d8, none checked for length"
+
+# The software cursor and the tooltip, which the golden master's sessions
+# never showed (they run with the system cursor and no tooltip up).
+["g:window_cursor_sprite"]
+lo = -2147483648
+hi = 2147483647
+why = "window_cursor_update (0x00606b70) stores the cursor's sprite at 0x00606d03 and 0x00606dc4..0x00606eda, an element of the cursor sprites' array its callers pass, or 0; window_cursor_erase (0x00606b31, 0x00606b43) clears or restores it"
+
+["g:window_tooltip_text"]
+lo = -2147483648
+hi = 2147483647
+why = "window_show_tip (0x00609d3e) stores the shown tooltip's text, which the buttons' hover and the regions' tooltips (0x0060f390) pass; tooltip_hide (0x00609d77) clears it"

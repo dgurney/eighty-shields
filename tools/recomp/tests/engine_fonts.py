@@ -101,7 +101,6 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places, gues
             # The text adapters' font (their first argument): their callers
             # pass a form's font (+0x574, +0x578) or their own argument
             # unchecked, and 0x0049f39a passes none.
-            from . import ranges
             ranges.reached(st, "s0", "callers pass forms' fonts (+0x574, +0x578) and their own arguments unchecked; "
                            "0x0049f39a passes none")
             return 0
