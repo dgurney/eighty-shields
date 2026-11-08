@@ -594,8 +594,8 @@ def settle(st, places: dict[str, int] | None, placed=()) -> Memory | None:
         return
     mem = cython.declare(Memory, Memory(st.writes, placed))
     # Every player's id is its index, all 32 of them, those a state leaves
-    # unwritten too: the game takes bit `id` of its masks for the player at
-    # that index (player_has_tech, 0x00561440).
+    # unwritten too: the start-up's loop at 0x004c914d sets them, and a saved
+    # game's player record holds what it set.
     if "players" in places:
         for k in range(PLAYERS):
             at = places["players"] + PLAYER_SIZE * k + PLAYER_ID
