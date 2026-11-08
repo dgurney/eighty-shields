@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Writes tools/recomp/data/kept.json, what each hand-written function keeps
-# of the original's frame and registers, from the stack audit's runs
-# (docs/re/stack.md): brings the audit build up to date, runs stack-audit.sh
+# Writes tools/recomp/data/kept.json and kept.toml, what each hand-written
+# function keeps of the original's frame and registers, from the stack
+# audit's runs (docs/re/stack.md): brings the audit build up to date, runs stack-audit.sh
 # on it (which gives the logs it kept of each session whose build,
 # definition and the rest it depends on are unchanged: all of them after a
 # new hand-written function, the audit build having no overrides, all but

@@ -624,7 +624,21 @@ def main(argv=None) -> int:
                  + "\n }" for k, v in out.items()]
         with open(args.kept, "w") as f:
             f.write("{\n" + ",\n".join(lines) + "\n}\n")
+        # The same data for the Rust tester, which reads no JSON.
+        with open(os.path.splitext(args.kept)[0] + ".toml", "w") as f:
+            f.write(kept_toml(out))
     return 0
+
+
+def kept_toml(out: dict) -> str:
+    """kept()'s result as TOML (tools/recomp/data/kept.toml), a function to a
+    line. JSON's strings and arrays of numbers and strings are TOML's."""
+    lines = [f"generated = {json.dumps(out['generated'])}", "", "[hand-written]"]
+    lines += [f"{n} = {{ frame = {json.dumps(e['frame'])}, registers = {json.dumps(e['registers'])} }}"
+              for n, e in out["hand-written"].items()]
+    lines += ["", "[recompiled]"]
+    lines += [f"{a} = {json.dumps(ranges)}" for a, ranges in out["recompiled"].items()]
+    return "\n".join(lines) + "\n"
 
 
 def kept(r: dict) -> dict:

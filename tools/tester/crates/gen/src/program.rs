@@ -107,6 +107,12 @@ pub struct Program {
     pub by_entry: HashMap<u32, u32>,
     pub insns: Vec<Instruction>,
     iat: HashMap<u32, u32>,
+    /// cfg.Program.code_pointers, sorted: what indirect calls may reach
+    /// (registers.py). Empty for a dump from before the lists that follow the
+    /// programs.
+    pub code_pointers: Vec<u32>,
+    /// `img.exports`' addresses, sorted, with the same dumps' exception.
+    pub exports: Vec<u32>,
 }
 
 struct Reader<'a> {
@@ -154,7 +160,14 @@ pub fn dump(python: &std::path::Path, tools_dir: &std::path::Path, game: &std::p
 pub fn read_dump(data: &[u8]) -> Vec<Program> {
     let mut r = Reader { data, at: 0 };
     let n = r.u32();
-    (0..n).map(|_| read_program(&mut r)).collect()
+    let mut programs: Vec<Program> = (0..n).map(|_| read_program(&mut r)).collect();
+    if r.at < data.len() {
+        for p in &mut programs {
+            p.code_pointers = r.many();
+            p.exports = r.many();
+        }
+    }
+    programs
 }
 
 fn read_program(r: &mut Reader) -> Program {
@@ -227,7 +240,7 @@ fn read_program(r: &mut Reader) -> Program {
     drop(decoders);
     let by_entry = functions.iter().enumerate().map(|(k, f)| (f.entry, k as u32)).collect();
     let iat = img.imports.iter().enumerate().map(|(k, i)| (i.iat, k as u32)).collect();
-    Program { exe, img, names, functions, by_entry, insns, iat }
+    Program { exe, img, names, functions, by_entry, insns, iat, code_pointers: Vec::new(), exports: Vec::new() }
 }
 
 impl Program {
@@ -239,9 +252,19 @@ impl Program {
         &self.insns[b.insns.start as usize..b.insns.end as usize]
     }
 
+    /// `prog.iat.get(slot)`: the import whose IAT slot is at `slot`.
+    pub fn import_at(&self, slot: u32) -> Option<&Import> {
+        self.iat.get(&slot).map(|k| &self.img.imports[*k as usize])
+    }
+
     /// `b.last`.
     pub fn last(&self, b: &Block) -> &Instruction {
         &self.insns[b.insns.end as usize - 1]
+    }
+
+    /// `prog.iat.get(slot)`, as an index in `img.imports`.
+    pub fn import_index(&self, slot: u32) -> Option<u32> {
+        self.iat.get(&slot).copied()
     }
 }
 
@@ -322,7 +345,7 @@ impl<'a> Depths<'a> {
         v
     }
 
-    fn call_pops(&mut self, i: &Instruction) -> Option<i64> {
+    pub fn call_pops(&mut self, i: &Instruction) -> Option<i64> {
         if i.op0_kind() == OpKind::NearBranch32 {
             return self.callee_pops(i.near_branch32());
         }

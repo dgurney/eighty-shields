@@ -4,9 +4,11 @@ it is the code under test (tools/tester/crates/gen/PORTING.md).
     python -m recomp dump-programs <game dir> <out>
     python -m recomp lift-tests <request> <response> [-j N]
 
-dump-programs writes the discovery of both binaries; the reader decodes the
-instructions itself. lift-tests lifts assembled snippets as Build.lift does,
-with what follows the whole-program analyses forked over `jobs` processes.
+dump-programs writes the discovery of both binaries, followed by each one's
+code pointers and exports, which only the register analysis reads; the reader
+decodes the instructions itself. lift-tests lifts assembled snippets as
+Build.lift does, with what follows the whole-program analyses forked over
+`jobs` processes.
 
 Both formats are little-endian: u32 counts and addresses, and strings and
 blobs as a u32 length and their bytes.
@@ -99,11 +101,16 @@ def dump_program(o: Out, name: str, img: Image, prog: Program):
 def dump_programs(game_dir: str, path: str):
     o = Out()
     o.u32(len(GAME_FILES))
+    progs = []
     for exe in GAME_FILES:
         img = Image.load(os.path.join(game_dir, "Conquests", exe))
         prog = Program(img, metadata_for(img))
         prog.discover()
         dump_program(o, exe, img, prog)
+        progs.append(prog)
+    for prog in progs:
+        o.many(sorted(prog.code_pointers))
+        o.many(sorted(set(prog.img.exports.values())))
     o.write(path)
 
 
