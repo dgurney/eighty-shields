@@ -1,0 +1,620 @@
+//! hall_of_fame.py: the campaigns' record and the high scores (civ3/game/hall_of_fame.cpp): the
+//! record with its vector of entries, the files of the stdio world that its file, the folder of
+//! Conquests!' scenarios, Labels.txt and HighScores.cv3 are, the scenario's civilizations and
+//! difficulties that a win's entry names, the Campaigns screen and the Hall of Fame's lists.
+//!
+//! The record's virtual methods are callbacks (overrides.toml's vtable global): its size is its
+//! DataIO's size and 8 (record0), so that its file is small; its write writes nothing (record1);
+//! its read (campaign_read) puts up to three entries in use, named "a" or "b" by turns, with scores
+//! and difficulties from the queue's result, as a file's would. Its entries' destructor is a
+//! callback too (thiscall1), which the vector's own methods, copies of the game's, call. The
+//! world's names are 15 bytes at most, so the names are short: the record's file, Labels.txt's and
+//! HighScores.cv3's are a letter or two, the scenarios' folder "c\" or none, and the campaigns'
+//! labels short prefixes of the world's files' names.
+//!
+//! - hof-record: the record (ecx), of random bytes but its vtable (the global's), its DataIO's size
+//!   (small), its count and its entries: none, or 10 to 13 of them, with room for more now and then,
+//!   the count from none to all of them (where create makes the vector grow), each with the entries'
+//!   vtable and a name of the world's files, one without its extension, "x", "a", "b" or none;
+//!   hof-record-global, the same in place (campaign_record);
+//! - hof-file (a global): the pointer to the record's file's name, "h", and the world's file of that
+//!   name: one that the mapped file maps, an empty one and a directory, which it does not, none, or a
+//!   read-only one, which create cannot make again;
+//! - hof-folder (a global, in place): the folder of Conquests!' scenarios, "c\" or none;
+//! - hof-scenario-file (a global, in place): the scenario's file whose name a campaign's win at the
+//!   end of the game takes: in a folder or two, with an extension, two dots, none, or an empty name;
+//! - hof-labels (a global, in place): the 19 labels, the campaigns' names from the tenth: prefixes of
+//!   the world's files' names (of the "*.BIQ" that the create lists, two of which the world now has),
+//!   others, empty ones (which every name starts with) and long ones;
+//! - hof-labels-file (a global): the pointer to Labels.txt's name, "L.txt", and the world's file of
+//!   that name: one with #CAMPAIGN_RECORD and 19 lines after it, short ones, which the constructor
+//!   copies, one without the key, or none;
+//! - hof-name: a campaign's name for record_add: "a", "b" (the read's), "x", or none (a cleared
+//!   entry's);
+//! - hof-civ, hof-difficulty, hof-player: the index of one of the scenario's civilizations, of its
+//!   difficulties and of one of the first four players (a global, screen_player): never another,
+//!   which the arrays do not have and the game never passes, nor the barbarians', which no one plays;
+//! - hof-civs, hof-difficulties (globals): the scenario's civilizations, four, each a vtable of the
+//!   getter (which answers with the object, whose first bytes are then its noun), sparse, as only the
+//!   vtables are read, and its difficulties, conquests.biq's eight;
+//! - hof-screen: the Campaigns screen (ecx), of random bytes but the Next button's vtable (thiscall0
+//!   at 8) and the background's size, and the image that pcx_read's stub gives the surface
+//!   (HOF_IMAGE): none, or one whose vtable has thiscall0 at its size's slots;
+//! - hof-scores-out, hof-scores-in (globals, in place): HighScores.cv3's name, "S", and the world's
+//!   file of that name, that the writer appends to and the reader reads: none (with a free record for
+//!   the writer's), an empty one (the writer's), or 1 to 4 lines as the writer writes them, names with
+//!   '_' and without, numbers of every size, the last line with its newline or without; never an empty
+//!   one for the reader, whose read then fills its entry with what the stack holds; and no failure of
+//!   the world's, which would have the writer's fopen fail (and fprintf crash, as in the game) or a
+//!   read fail short of the end, which the reader's loop never reaches;
+//! - hof-hall: the Hall of Fame (ecx), of random bytes but its two lists, of none to two nodes each,
+//!   whose vtable has thiscall1 at its destructor's slot;
+//! - hof-players (a global, players): the first four players' race, difficulty, score (a float) and
+//!   victory points (the second of unknown_11c8), where players has them and at their named globals,
+//!   which the originals read, and the leader's name that player_leader_name's stub gives (HOF_LEADER):
+//!   with spaces, without, empty or with bytes from 0x80 up.
+
+use crate::saves::set_file;
+use crate::{d, ljust, spelled, string, words};
+use civ3_gen::args::{Kind, Val};
+use civ3_gen::harness::{DATA, FIXED_SLOTS_END, GenError, M32};
+use civ3_gen::layout::Layout;
+use civ3_gen::pyrandom::Random;
+use civ3_gen::state::{Sparse, State};
+use civ3_gen_checks::real_biq;
+use civ3_gen_core::registry::{KindDecl, Loop, Module};
+use civ3_gen_stubs::files_stubs::{ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_NORMAL, ATTR_READONLY, F_ATTR, F_SIZE, FILE_SIZE, FS_FAIL, FS_MAP_FAIL, FS_VIEW_FAIL};
+use civ3_gen_stubs::marks::hall_of_fame::{HOF_IMAGE, HOF_LEADER};
+use civ3_gen_world::cx::{Cx, Places};
+use civ3_gen_world::files::{self, IOB_ENTRIES, IOINFO_BLOCK, IOINFO_OSFILE, IOINFO_SIZE, FILE_STRUCT, S_FLAG, World};
+
+// The record and an entry (civ3/include/civ3/game/hall_of_fame.h).
+const RECORD_SIZE: usize = 0x34;
+const ENTRY_SIZE: usize = 0x348;
+const DATAIO_SIZE_FIELD: usize = 0x0C;
+const RECORD_COUNT: usize = 0x20;
+const RECORD_ENTRIES: usize = 0x24;
+const ENTRY_NAME: usize = 0x20;
+const ENTRY_SCORE: usize = 0x128;
+const ENTRY_DIFFICULTY: usize = 0x134;
+const ENTRY_CIV_NAME: usize = 0x140;
+const ENTRY_DIFFICULTY_NAME: usize = 0x244;
+// The record's edge states: the entries' number (0: no vector) and the count.
+const RECORD_EDGES: [(i64, i64); 7] = [(10, 0), (10, 3), (10, 10), (11, 11), (0, 0), (13, 2), (12, 12)];
+const ENTRY_NAMES: [&[u8]; 4] = [b"x", b"a", b"b", b""];
+// The record's file and its edge states: (attributes, 0 for no file; non-empty).
+const HOF_NAME: &[u8] = b"h";
+const FILE_EDGES: [(i64, bool); 5] = [(ATTR_NORMAL, true), (0, false), (ATTR_NORMAL, false), (ATTR_DIRECTORY, false), (ATTR_ARCHIVE | ATTR_READONLY, true)];
+const FOLDERS: [&[u8]; 2] = [b"c\\", b""];
+// The scenario's files of a campaign's win (the end of the game's).
+const SCENARIO_FILES: [&[u8]; 5] = [b"c\\1 Mesopotamia.biq", b"a\\b\\x.y.biq", b"q\\noext", b"\\.", b"d\\"];
+// The labels: 19 of 0x104 bytes, the campaigns' from the tenth.
+const LABEL_SIZE: usize = 0x104;
+const LABEL_COUNT: usize = 19;
+const FIRST_CAMPAIGN: usize = 10;
+const LABELS_SIZE: usize = LABEL_SIZE * LABEL_COUNT;
+// The scenarios the create lists ("*.BIQ"), and the campaigns' labels' edge states: their prefixes,
+// other names, empty ones, long ones.
+const SCENARIOS: [&[u8]; 5] = [b"1Ma.BIQ", b"2rx.biq", b"3a.BIQ", b"1M", b"1M.b.BIQ"];
+const LONG_LABEL: [u8; 0x42] = spelled(b"1M", b'q', b"");
+const LABEL_EDGES: [&[&[u8]]; 5] = [&[b"1M", b"2r", b"3"], &[b"zz"], &[b""], &[b"1Ma", b"1Mab"], &[&LONG_LABEL]];
+const LABELS_NAME: &[u8] = b"L.txt";
+const LABELS_KEY: &[u8] = b"#CAMPAIGN_RECORD";
+const SCORES_NAME: &[u8] = b"S";
+// The text of the sizes the conversions of %d take, signs and all.
+const SCORE_NUMBERS: [i64; 9] = [0, 1, -1, 7, 230, 2373, 0x7FFFFFFF, -0x80000000, 100000];
+// The civilizations and difficulties: their numbers and records' sizes, and a difficulty's name's
+// offset.
+const CIVS: i64 = 4;
+const CIV_SIZE: i64 = 0x974;
+// The scenario's fields of their arrays (scenario.h), which the originals read at their named
+// globals.
+const SCENARIO_CIVILIZATIONS: i64 = 0x3CC8;
+const SCENARIO_DIFFICULTIES: i64 = 0xBB8;
+const DIFFICULTIES: usize = 8;
+const DIFFICULTY_SIZE: i64 = 0x7C;
+// The Campaigns screen (CampaignScreen): its size, the background's size's fields, the Next button's
+// place and the vtable slots that the set-up calls on it and on the background's image.
+const SCREEN_SIZE: usize = 0x1AA4;
+const SCREEN_WIDTH: usize = 0x58C;
+const SCREEN_HEIGHT: usize = 0x590;
+const NEXT_BUTTON: usize = 0x13CC;
+const BUTTON_SLOTS: i64 = 0x10;
+const IMAGE_SLOTS: i64 = 0xE0;
+// The Hall of Fame (HallOfFame): its size, its lists' places, and a node's size and next.
+const HALL_SIZE: usize = 0x2544;
+const HALL_LISTS: [usize; 2] = [0x252C, 0x2538];
+const NODE_SIZE: i64 = 0x11C;
+const NODE_NEXT: i64 = 0x118;
+// A player's fields (player.h) that the writer reads, and the named globals the originals read them
+// at, of race, difficulty, score and victory points.
+const PLAYER_SIZE: i64 = 0x20E4;
+const PLAYER: [(i64, &str); 4] = [(0x20, "players_race"), (0x30, "players_difficulty"), (0x4C, "players_score"), (0x11CC, "players_victory_points")];
+const LEADERS: [&[u8]; 5] = [b"Attila", b"Julius Caesar", b"", b"a  b ", b"\xe9l\xe8ve"];
+
+/// The world's file `name` no more: the record of that name, if any, renamed.
+fn no_file(st: &mut State, w: &mut World, name: &[u8]) {
+    if let Some(i) = w.files.iter().position(|f| &*f.0 == name) {
+        set_file(st, w, i, None, Some(b"z.zz"), None);
+    }
+}
+
+/// The world's file `name`: one of its records renamed, with `attr` and `data` (as much as its room
+/// holds), where a record has a name not in `avoid`.
+fn world_file(rng: &mut Random, st: &mut State, w: &mut World, name: &'static [u8], attr: i64, data: &[u8], avoid: &[&[u8]]) {
+    let i = match w.files.iter().position(|f| &*f.0 == name) {
+        Some(i) => {
+            set_file(st, w, i, None, None, None);
+            i
+        }
+        None => {
+            let slots: Vec<usize> = w.files.iter().enumerate().filter(|(_, f)| !avoid.contains(&&*f.0)).map(|(i, _)| i).collect();
+            if slots.is_empty() {
+                return;
+            }
+            rng.choice(&slots)
+        }
+    };
+    let (at, _, cap) = w.records[i];
+    let data = &data[..data.len().min(cap as usize)];
+    let directory = attr & ATTR_DIRECTORY != 0;
+    set_file(st, w, i, (!directory).then_some(data), Some(name), Some(attr));
+    if directory || data.is_empty() {
+        st.write32(w.fs + i as i64 * FILE_SIZE + F_SIZE, 0);
+        w.records[i] = (at, 0, cap);
+        w.files[i] = (name.into(), attr, 0);
+    }
+}
+
+/// A stream and a handle free for fopen, as the game has them: where every stream is in use, one of
+/// them (not a standard one) closed, or where only the standard ones are, a table as the C runtime's
+/// start makes it, _iob's 20 streams, those after the standard ones free; where every handle is open,
+/// the last of the first block closed.
+fn free_stream(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Places, w: &mut World) -> Result<(), GenError> {
+    if w.idle_streams.is_empty() && !w.table.contains(&0) {
+        match w.streams.iter().copied().find(|a| !w.std_streams.contains(a)) {
+            Some(busy) => {
+                st.write32(busy + S_FLAG, 0);
+                let k = w.streams.iter().position(|a| *a == busy).unwrap();
+                w.streams.remove(k);
+                w.idle_streams.push(busy);
+            }
+            None => {
+                let iob = places["_iob"];
+                let table = lay.place(rng, 4 * IOB_ENTRIES, 0)?;
+                let entries: Vec<u8> = (0..IOB_ENTRIES).flat_map(|i| d(iob + i * FILE_STRUCT)).collect();
+                st.write(table, &entries);
+                for i in 3..IOB_ENTRIES {
+                    st.write32(iob + i * FILE_STRUCT + S_FLAG, 0);
+                }
+                st.write32(places["__piob"], table);
+                st.write32(places["_nstream"], IOB_ENTRIES);
+            }
+        }
+    }
+    if w.closed_fhs.is_empty() && !w.pioinfo.is_empty() {
+        let entry = w.pioinfo[0] + (IOINFO_BLOCK - 1) * IOINFO_SIZE;
+        st.write32(entry, M32);
+        st.write(entry + IOINFO_OSFILE, &[0]);
+        w.closed_fhs.push(IOINFO_BLOCK - 1);
+    }
+    Ok(())
+}
+
+/// "hof-names": the world's names, once the labels gave it its scenarios.
+struct Names(Vec<Vec<u8>>);
+
+/// The labels in place, and the world's scenarios that the create lists: two of SCENARIOS, of the
+/// world's other files' records.
+fn labels(cx: &mut Cx, edge: Option<usize>) -> Vec<i64> {
+    let w = cx.world.as_deref_mut().expect("the labels' kind has the stdio world");
+    let names = match edge {
+        Some(e) => LABEL_EDGES[e],
+        None => cx.rng.choice(&LABEL_EDGES),
+    };
+    let mut data = vec![0u8; LABELS_SIZE];
+    for k in 0..LABEL_COUNT {
+        let s = if k >= FIRST_CAMPAIGN {
+            cx.rng.choice(names).to_vec()
+        } else {
+            let n = cx.rng.randrange_to(8) as usize;
+            let mut text = files::text_bytes(cx.rng, n);
+            text.retain(|b| *b != 0);
+            text
+        };
+        data[k * LABEL_SIZE..k * LABEL_SIZE + s.len()].copy_from_slice(&s);
+    }
+    for name in cx.rng.sample(&SCENARIOS, 2) {
+        let attr = if cx.rng.random() < 0.1 { ATTR_DIRECTORY } else { ATTR_NORMAL };
+        let text = files::text_bytes(cx.rng, 4);
+        world_file(cx.rng, cx.st, w, name, attr, &text, &[HOF_NAME, LABELS_NAME, SCORES_NAME]);
+    }
+    cx.ctx.set(Names(w.files.iter().filter(|f| f.1 != 0).map(|f| f.0.to_vec()).collect()));
+    words(&data)
+}
+
+/// `s.rsplit(b".", 1)[0]`.
+fn stem(s: &[u8]) -> &[u8] {
+    match s.iter().rposition(|b| *b == b'.') {
+        Some(k) => &s[..k],
+        None => s,
+    }
+}
+
+/// An entry, of random bytes (the driver's fill) but its vtable, its name and its texts.
+fn entry(rng: &mut Random, places: &Places, names: &[Vec<u8>]) -> Sparse {
+    let mut e = Sparse::new(ENTRY_SIZE);
+    e.put_u32(0, places["campaign_entry_vtable"]);
+    let pick = rng.random();
+    let name: &[u8] = if !names.is_empty() && pick < 0.3 {
+        rng.choice_ref(names)
+    } else if !names.is_empty() && pick < 0.5 {
+        stem(rng.choice_ref(names))
+    } else {
+        rng.choice(&ENTRY_NAMES)
+    };
+    let civ = rng.choice(&[b"Huns" as &[u8], b""]);
+    let difficulty = rng.choice(&[b"Regent" as &[u8], b""]);
+    for (at, s) in [(ENTRY_NAME, name), (ENTRY_CIV_NAME, civ), (ENTRY_DIFFICULTY_NAME, difficulty)] {
+        e.put(at, &ljust(s, 0x104));
+    }
+    let any = rng.randrange_to(1 << 16);
+    e.put_u32(ENTRY_SCORE, rng.choice(&[-1, 0, 230, any]));
+    e.put_u32(ENTRY_DIFFICULTY, rng.randrange_to(8));
+    e
+}
+
+/// The record (RECORD_EDGES), its entries placed.
+fn record(cx: &mut Cx, edge: Option<usize>) -> Result<Sparse, GenError> {
+    let (n, mut count) = match edge {
+        Some(e) => RECORD_EDGES[e],
+        None => {
+            let n = cx.rng.randrange(10, 13);
+            let last = [RECORD_EDGES[0], RECORD_EDGES[1], RECORD_EDGES[2], RECORD_EDGES[3], (n, -1)];
+            cx.rng.choice(&last)
+        }
+    };
+    if count < 0 {
+        count = if cx.rng.random() < 0.85 { cx.rng.randrange_to(n + 1) } else { n };
+    }
+    let mut r = Sparse::new(RECORD_SIZE);
+    r.put_u32(0, cx.places["campaign_record_vtable"]);
+    r.put_u32(DATAIO_SIZE_FIELD, cx.rng.randrange_to(0x100));
+    r.put_u32(RECORD_COUNT, count);
+    if n != 0 {
+        let room = n + if cx.rng.random() < 0.3 { cx.rng.randrange(1, 3) } else { 0 };
+        let size = ENTRY_SIZE as i64;
+        let first = cx.lay.place(cx.rng, room * size, 0)?;
+        let names = cx.ctx.get::<Names>().map_or(&[][..], |n| &n.0);
+        for k in 0..room {
+            let e = entry(cx.rng, cx.places, names);
+            cx.st.write_sparse(first + k * size, &e);
+        }
+        r.put_u32(RECORD_ENTRIES + 4, first);
+        r.put_u32(RECORD_ENTRIES + 8, first + n * size);
+        r.put_u32(RECORD_ENTRIES + 12, first + room * size);
+    } else {
+        r.put(RECORD_ENTRIES + 4, &[0; 12]);
+    }
+    Ok(r)
+}
+
+fn labels_text(rng: &mut Random, key: bool) -> Vec<u8> {
+    let mut out = Vec::new();
+    // Each label a word or two, as Labels.txt's are (none empty or of spaces alone, which its
+    // reader's trim walks back past).
+    let mut lines = Vec::new();
+    for _ in 0..LABEL_COUNT + 1 {
+        let n = rng.randrange(1, 6);
+        let line: Vec<u8> = (0..n).map(|_| rng.choice(b"abcXYZ")).collect();
+        lines.push(line);
+    }
+    for line in [b"x" as &[u8], if key { LABELS_KEY } else { b"#OTHER" }].into_iter().chain(lines.iter().map(|l| &l[..])) {
+        out.extend(line);
+        out.extend(b"\r\n");
+    }
+    out
+}
+
+fn score_lines(rng: &mut Random) -> Vec<u8> {
+    let mut text = Vec::new();
+    for _ in 0..rng.randrange(1, 5) {
+        text.extend(rng.choice(&[b"Attila" as &[u8], b"Julius_Caesar", b"a_", b"x"]));
+        for _ in 0..5 {
+            text.extend(format!(" {}", rng.choice(&SCORE_NUMBERS)).bytes());
+        }
+        text.extend(rng.choice(&[b"\n" as &[u8], b"\r\n"]));
+    }
+    if rng.random() < 0.3 {
+        while matches!(text.last(), Some(b'\r' | b'\n')) {
+            text.pop();
+        }
+    }
+    text
+}
+
+fn score_file(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Vec<i64>, GenError> {
+    let w = cx.world.as_deref_mut().expect("the scores' kind has the stdio world");
+    // No failure of the world's that would make fopen fail (fprintf then writes to no stream, and
+    // the game crashes too) or a read fail short of the end (whose fscanf never reaches it).
+    cx.st.write32(w.fs + FS_FAIL, 0);
+    let reader = k.base == "hof-scores-in";
+    let e = match edge {
+        Some(e) => e,
+        None if reader => cx.rng.choices_weighted(&[0, 1], &[1.0, 3.0], 1)[0],
+        None => cx.rng.choices_weighted(&[0, 1, 2], &[1.0, 3.0, 4.0], 1)[0],
+    };
+    // The reader's file has lines (1), the writer's none or lines (1, 2).
+    let lines = if reader { e == 1 } else { e == 2 };
+    if !reader {
+        free_stream(cx.rng, cx.lay, cx.st, cx.places, w)?;
+    }
+    let others = |w: &World, least: i64| -> Vec<usize> {
+        (0..w.files.len()).filter(|i| w.records[*i].2 >= least && &*w.files[*i].0 != HOF_NAME && &*w.files[*i].0 != LABELS_NAME).collect()
+    };
+    if e == 0 {
+        no_file(cx.st, w, SCORES_NAME);
+        // A record free for fopen's new file.
+        if w.files.iter().all(|f| f.1 != 0) {
+            let i = cx.rng.choice(&others(w, 0));
+            cx.st.write32(w.fs + i as i64 * FILE_SIZE + F_ATTR, 0);
+            w.files[i].1 = 0;
+            w.files[i].2 = 0;
+        }
+    } else {
+        let text = if lines { score_lines(cx.rng) } else { Vec::new() };
+        let room = others(w, text.len() as i64 + 0x40);
+        no_file(cx.st, w, SCORES_NAME);
+        if !room.is_empty() {
+            let i = cx.rng.choice(&room);
+            set_file(cx.st, w, i, Some(if text.is_empty() { b"\0" } else { &text }), Some(SCORES_NAME), Some(ATTR_NORMAL));
+            if text.is_empty() {
+                cx.st.write32(w.fs + i as i64 * FILE_SIZE + F_SIZE, 0);
+                w.records[i].1 = 0;
+                w.files[i] = (SCORES_NAME.into(), ATTR_NORMAL, 0);
+            }
+        }
+    }
+    Ok(words(&ljust(SCORES_NAME, 16)))
+}
+
+fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
+    // The vectors of entries and the lists' nodes are allocated without a check, and the C runtime's
+    // streams need the thread's data: neither an allocation nor TlsSetValue fails
+    // (gen_overrides.make_args).
+    cx.ctx.allocations_hold = true;
+    Ok(match k.base {
+        "hof-difficulty" => Val::Int(match edge {
+            Some(e) => e as i64,
+            None => cx.rng.randrange_to(DIFFICULTIES as i64),
+        }),
+        // Never the barbarians' (0): no one plays them, so they are neither a campaign's civilization
+        // nor the screen's player.
+        "hof-civ" | "hof-player" => Val::Int(match edge {
+            Some(e) => e as i64 + 1,
+            None => cx.rng.randrange(1, CIVS),
+        }),
+        "hof-folder" => {
+            let s = match edge {
+                Some(e) => FOLDERS[e],
+                None => cx.rng.choice(&FOLDERS),
+            };
+            Val::Words(words(&ljust(s, 12)))
+        }
+        "hof-scenario-file" => {
+            let name = match edge {
+                Some(e) => SCENARIO_FILES[e],
+                None => cx.rng.choice(&SCENARIO_FILES),
+            };
+            Val::Words(words(&ljust(name, name.len() as i64 + 4 - name.len() as i64 % 4)))
+        }
+        "hof-name" => {
+            let s = match edge {
+                Some(e) => ENTRY_NAMES[e],
+                None => cx.rng.choice(&ENTRY_NAMES),
+            };
+            Val::Int(string(cx.rng, cx.lay, cx.st, s)?)
+        }
+        "hof-civs" => {
+            // Each civilization's vtable, getter at its noun's slot (0x18), at its record's place;
+            // the array is sparse.
+            let vtable = cx.lay.place(cx.rng, 0x24, 0)?;
+            let getter = cx.guests["getter"].entry();
+            let slots: Vec<u8> = (0..9).flat_map(|k| d(if k == 6 { getter } else { cx.rng.getrandbits(32) })).collect();
+            cx.st.write(vtable, &slots);
+            let width = 0x10000 - 0x100 - CIVS * CIV_SIZE - FIXED_SLOTS_END;
+            let first = cx.lay.probe(cx.rng, DATA + FIXED_SLOTS_END, width, 0, CIV_SIZE, CIVS, 4, 1000).expect("no room in the data region for the civilizations");
+            for k in 0..CIVS {
+                cx.lay.push_span((first + k * CIV_SIZE, first + k * CIV_SIZE + 4));
+            }
+            for k in 0..CIVS {
+                cx.st.write32(first + k * CIV_SIZE, vtable);
+            }
+            cx.st.write32(cx.places["scenario"] + SCENARIO_CIVILIZATIONS, first);
+            Val::Int(first)
+        }
+        "hof-difficulties" => {
+            // conquests.biq's DIFF records, whole, as its reader leaves them.
+            let real = real_biq::first_file_records("DIFF");
+            assert!(real.len() >= DIFFICULTIES, "conquests.biq has fewer DIFF records than a game's eight");
+            let size = DIFFICULTIES as i64 * DIFFICULTY_SIZE;
+            let width = 0x10000 - 0x100 - size - FIXED_SLOTS_END;
+            let first = cx.lay.probe(cx.rng, DATA + FIXED_SLOTS_END, width, 0, 0, 1, size, 1000).expect("no room in the data region for the difficulties");
+            cx.lay.push_span((first, first + size));
+            let records: Vec<u8> = real[..DIFFICULTIES].iter().flat_map(|body| real_biq::memory("DIFF", body)).collect();
+            cx.st.write(first, &records);
+            // The scenario's field too, which the hand-written code reads, where the global has a
+            // place of its own.
+            cx.st.write32(cx.places["scenario"] + SCENARIO_DIFFICULTIES, first);
+            Val::Int(first)
+        }
+        "hof-screen" => {
+            let mut screen = Sparse::new(SCREEN_SIZE);
+            for at in [SCREEN_WIDTH, SCREEN_HEIGHT] {
+                let any = cx.rng.getrandbits(32);
+                screen.put_u32(at, cx.rng.choice(&[0, 1, 0x400, 0x300, any]));
+            }
+            let button = cx.lay.place(cx.rng, 4 * BUTTON_SLOTS, 0)?;
+            let thiscall0 = cx.guests["thiscall0"].entry();
+            let slots: Vec<u8> = (0..BUTTON_SLOTS).flat_map(|k| d(if k == 2 { thiscall0 } else { cx.rng.getrandbits(32) })).collect();
+            cx.st.write(button, &slots);
+            screen.put_u32(NEXT_BUTTON, button);
+            let a = cx.lay.place(cx.rng, SCREEN_SIZE as i64, 0)?;
+            cx.st.write_sparse(a, &screen);
+            let mut image = 0;
+            if edge == Some(1) || edge.is_none() && cx.rng.random() < 0.8 {
+                let vt = cx.lay.place(cx.rng, IMAGE_SLOTS, 0)?;
+                let width = cx.guests["surface_width"].entry();
+                let height = cx.guests["surface_height"].entry();
+                let slots: Vec<u8> = (0..IMAGE_SLOTS / 4)
+                    .flat_map(|k| {
+                        d(match k {
+                            0x36 => width,
+                            0x37 => height,
+                            _ => cx.rng.getrandbits(32),
+                        })
+                    })
+                    .collect();
+                cx.st.write(vt, &slots);
+                image = cx.lay.place(cx.rng, 0x10, 0)?;
+                cx.st.write32(image, vt);
+            }
+            cx.st.write32(HOF_IMAGE, image);
+            Val::Int(a)
+        }
+        "hof-hall" => {
+            let mut hall = Sparse::new(HALL_SIZE);
+            let vt = cx.lay.place(cx.rng, 0x20, 0)?;
+            cx.st.write32(vt, cx.guests["thiscall1"].entry());
+            for at in HALL_LISTS {
+                let n = match edge {
+                    Some(e) => e,
+                    None => cx.rng.randrange_to(3) as usize,
+                };
+                let mut nodes = Vec::with_capacity(n);
+                for _ in 0..n {
+                    nodes.push(cx.lay.place(cx.rng, NODE_SIZE, 0)?);
+                }
+                for (k, node) in nodes.iter().enumerate() {
+                    cx.st.write32(*node, vt);
+                    cx.st.write32(node + NODE_NEXT, nodes.get(k + 1).copied().unwrap_or(0));
+                }
+                hall.put_u32(at + 4, nodes.first().copied().unwrap_or(0));
+            }
+            let a = cx.lay.place(cx.rng, HALL_SIZE as i64, 0)?;
+            cx.st.write_sparse(a, &hall);
+            Val::Int(a)
+        }
+        "hof-players" => {
+            let leader = match edge {
+                Some(e) => LEADERS[e],
+                None => cx.rng.choice(&LEADERS),
+            };
+            let name = string(cx.rng, cx.lay, cx.st, leader)?;
+            cx.st.write32(HOF_LEADER, name);
+            for k in 0..4 {
+                // A score and victory points as a game's are.
+                let race = cx.rng.randrange_to(32);
+                let difficulty = cx.rng.randrange_to(8);
+                let any = cx.rng.uniform(0.0, 5000.0);
+                let score = (cx.rng.choice(&[0.0, 230.5, 2373.0, any]) as f32).to_bits() as i64;
+                let any = cx.rng.randrange_to(4000);
+                let victory = cx.rng.choice(&[0, 230, 3730, any]);
+                for ((off, named), v) in PLAYER.into_iter().zip([race, difficulty, score, victory]) {
+                    cx.st.write32(cx.places["players"] + PLAYER_SIZE * k + off, v);
+                    cx.st.write32(cx.places[named] + PLAYER_SIZE * k, v);
+                }
+            }
+            // The global's first dword, the first player's vtable: an object's address, as in a
+            // game.
+            let vtable = cx.lay.place(cx.rng, 0x40, 0)?;
+            cx.st.write(vtable, &[0; 0x40]);
+            Val::Int(vtable)
+        }
+        "hof-labels" => Val::Words(labels(cx, edge)),
+        "hof-file" => {
+            let w = cx.world.as_deref_mut().expect("the record's file has the stdio world");
+            let (attr, filled) = match edge {
+                Some(e) => FILE_EDGES[e],
+                None => cx.rng.choices_weighted(&FILE_EDGES, &[5.0, 3.0, 2.0, 1.0, 1.0], 1)[0],
+            };
+            let data = if filled {
+                let n = cx.rng.randrange(1, 0x40) as usize;
+                cx.rng.randbytes(n)
+            } else {
+                Vec::new()
+            };
+            if attr == 0 {
+                no_file(cx.st, w, HOF_NAME);
+            } else {
+                world_file(cx.rng, cx.st, w, HOF_NAME, attr, &data, &[LABELS_NAME, SCORES_NAME]);
+            }
+            // Now and then the world's mappings, or their views, fail.
+            if cx.rng.random() < 0.1 {
+                let field = cx.rng.choice(&[FS_MAP_FAIL, FS_VIEW_FAIL]);
+                cx.st.write32(w.fs + field, 1);
+            }
+            Val::Int(string(cx.rng, cx.lay, cx.st, HOF_NAME)?)
+        }
+        "hof-labels-file" => {
+            let w = cx.world.as_deref_mut().expect("Labels.txt's kind has the stdio world");
+            let e = match edge {
+                Some(e) => e,
+                None => cx.rng.choices_weighted(&[0, 1, 2], &[6.0, 1.0, 1.0], 1)[0],
+            };
+            if e < 2 {
+                let text = labels_text(cx.rng, e == 0);
+                let room: Vec<usize> = (0..w.files.len()).filter(|i| w.records[*i].2 >= text.len() as i64 && &*w.files[*i].0 != HOF_NAME).collect();
+                if !room.is_empty() {
+                    let i = cx.rng.choice(&room);
+                    set_file(cx.st, w, i, Some(&text), Some(LABELS_NAME), Some(ATTR_NORMAL));
+                }
+            } else {
+                no_file(cx.st, w, LABELS_NAME);
+            }
+            Val::Int(string(cx.rng, cx.lay, cx.st, LABELS_NAME)?)
+        }
+        "hof-scores-out" | "hof-scores-in" => Val::Words(score_file(cx, k, edge)?),
+        "hof-record-global" => Val::Bytes(record(cx, edge)?),
+        _ => {
+            let r = record(cx, edge)?;
+            let a = cx.lay.place(cx.rng, RECORD_SIZE as i64, 0)?;
+            cx.st.write_sparse(a, &r);
+            Val::Int(a)
+        }
+    })
+}
+
+pub fn module() -> Module {
+    Module {
+        name: "hall_of_fame",
+        kinds: vec![
+            KindDecl::new("hof-record", RECORD_EDGES.len() as i64).files(),
+            KindDecl::new("hof-record-global", RECORD_EDGES.len() as i64).files(),
+            KindDecl::new("hof-file", FILE_EDGES.len() as i64).files(),
+            KindDecl::new("hof-folder", FOLDERS.len() as i64),
+            KindDecl::new("hof-labels", LABEL_EDGES.len() as i64).files(),
+            KindDecl::new("hof-labels-file", 3).files(),
+            KindDecl::new("hof-name", ENTRY_NAMES.len() as i64),
+            KindDecl::new("hof-civs", 1).guests(&[("getter", None)]),
+            KindDecl::new("hof-difficulties", 1),
+            KindDecl::new("hof-screen", 2).guests(&[("thiscall0", None), ("surface_width", None), ("surface_height", None)]),
+            KindDecl::new("hof-scores-out", 3).files(),
+            KindDecl::new("hof-scores-in", 2).files(),
+            KindDecl::new("hof-hall", 3).guests(&[("thiscall1", None)]),
+            KindDecl::new("hof-players", LEADERS.len() as i64),
+            KindDecl::new("hof-civ", CIVS - 1),
+            KindDecl::new("hof-difficulty", DIFFICULTIES as i64),
+            KindDecl::new("hof-player", 3),
+            KindDecl::new("hof-scenario-file", SCENARIO_FILES.len() as i64),
+        ],
+        // The labels, which name the world's files, before the record, whose entries take their
+        // names.
+        looping: Some(Loop::Order(&[
+            "hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record", "hof-record-global", "hof-name", "hof-civs", "hof-difficulties",
+            "hof-screen", "hof-hall", "hof-players", "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file",
+        ])),
+        value: Some(value),
+        ..Module::default()
+    }
+}
