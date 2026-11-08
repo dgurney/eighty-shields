@@ -54,6 +54,10 @@ pub struct Ctx {
     pub printf: Option<crate::formats::Case>,
     /// "world-map".
     pub world_map: Option<crate::objects::WorldMap>,
+    /// "screen-player": the player a trader-screen's world shows the screen to.
+    pub screen_player: Option<i64>,
+    /// "phase-id": the player of a phase's world.
+    pub phase_id: Option<i64>,
     ext: Vec<(TypeId, Box<dyn Any + Send>)>,
 }
 
