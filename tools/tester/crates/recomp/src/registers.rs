@@ -46,9 +46,12 @@
 use crate::cfg::{Block, Function, Insn, Kind, Program, unique, with_info};
 use crate::map;
 use crate::pe::Import;
-use crate::util::{FxMap, FxSet, OrdMap, Res, RecompileError, basename};
+use crate::util::{FxMap, FxSet, OrdMap, RecompileError, Res, basename};
 use crate::value::Value;
-use iced_x86::{ConditionCode, FlowControl as F, Instruction, Mnemonic as M, OpAccess as A, OpKind as OK, Register as R};
+use iced_x86::{
+    ConditionCode, FlowControl as F, Instruction, Mnemonic as M, OpAccess as A, OpKind as OK,
+    Register as R,
+};
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 
@@ -128,7 +131,9 @@ pub fn after(f: Clamp, g: Clamp) -> Clamp {
 /// The bits of a register that its parts cover (low byte, high byte and upper
 /// half, as one register's three bits of `mask`).
 pub fn part_bits(parts: u32) -> u32 {
-    (if parts & 1 != 0 { 0xFF } else { 0 }) | (if parts & 2 != 0 { 0xFF00 } else { 0 }) | (if parts & 4 != 0 { 0xFFFF0000 } else { 0 })
+    (if parts & 1 != 0 { 0xFF } else { 0 })
+        | (if parts & 2 != 0 { 0xFF00 } else { 0 })
+        | (if parts & 4 != 0 { 0xFFFF0000 } else { 0 })
 }
 
 /// The parts as register names: ecx for all of it, cx, cl, ch, and
@@ -196,7 +201,10 @@ pub fn instruction_masks(ins: &Insn) -> (u32, u32, u32) {
             if m == 0 {
                 continue;
             }
-            if matches!(u.access(), A::Read | A::CondRead | A::ReadWrite | A::ReadCondWrite) {
+            if matches!(
+                u.access(),
+                A::Read | A::CondRead | A::ReadWrite | A::ReadCondWrite
+            ) {
                 rd |= m;
             }
             if matches!(u.access(), A::Write | A::ReadWrite) {
@@ -220,7 +228,8 @@ pub fn instruction_masks(ins: &Insn) -> (u32, u32, u32) {
             // that an immediate masks off or sets: `and ecx, 0FFFFh` does not
             // read the upper half. The flags come from the result, so they do
             // not depend on them either.
-            if mn == M::Sbb && i.op1_kind() == OK::Register && i.op1_register() == i.op0_register() {
+            if mn == M::Sbb && i.op1_kind() == OK::Register && i.op1_register() == i.op0_register()
+            {
                 rd &= !reg0;
             } else if matches!(mn, M::And | M::Test | M::Or) && is_immediate(i.op1_kind()) {
                 rd &= !unread(mn, i.op0_register(), i.immediate(1));
@@ -234,13 +243,24 @@ pub fn instruction_masks(ins: &Insn) -> (u32, u32, u32) {
 }
 
 fn is_immediate(k: OK) -> bool {
-    matches!(k, OK::Immediate8 | OK::Immediate16 | OK::Immediate32 | OK::Immediate8to16 | OK::Immediate8to32)
+    matches!(
+        k,
+        OK::Immediate8
+            | OK::Immediate16
+            | OK::Immediate32
+            | OK::Immediate8to16
+            | OK::Immediate8to32
+    )
 }
 
 /// The parts an instruction changes bit by bit (`and`, `or`, `xor`, `not`),
 /// whose values stay those of what they were.
 pub fn kept(ins: &Insn, rd: u32, wr: u32) -> u32 {
-    if matches!(ins.mn(), M::And | M::Or | M::Xor | M::Not) { rd & wr } else { 0 }
+    if matches!(ins.mn(), M::And | M::Or | M::Xor | M::Not) {
+        rd & wr
+    } else {
+        0
+    }
 }
 
 /// A padding instruction that leaves its register as it is: `mov r, r`, `xchg
@@ -253,7 +273,10 @@ fn same(i: &Instruction, mn: M) -> bool {
     if matches!(mn, M::Mov | M::Xchg) {
         return i.op1_kind() == OK::Register && i.op1_register() == r;
     }
-    mn == M::Lea && i.memory_base() == r && i.memory_index() == R::None && i.memory_displacement64() == 0
+    mn == M::Lea
+        && i.memory_base() == r
+        && i.memory_index() == R::None
+        && i.memory_displacement64() == 0
 }
 
 /// The parts of `reg` whose value `and`, `test` or `or` with `imm` does not
@@ -261,7 +284,11 @@ fn same(i: &Instruction, mn: M) -> bool {
 fn unread(mn: M, reg: R, imm: u64) -> u32 {
     let (k, parts) = parts_of(reg).unwrap();
     // The register's bits as bits of the full register.
-    let shift = if matches!(reg, R::AH | R::CH | R::DH) { 8 } else { 0 };
+    let shift = if matches!(reg, R::AH | R::CH | R::DH) {
+        8
+    } else {
+        0
+    };
     let bits = 8 * reg.size();
     let v = (imm & ((1u64 << bits) - 1)) << shift;
     let mut out = 0;
@@ -285,7 +312,14 @@ fn gen_kill(rd: u32, rp: u32, wr: u32) -> Clamp {
 /// can merge (`merged`): not of those that move a register's upper parts into
 /// its low ones.
 pub fn mergeable(ins: &Insn, read: u32) -> u32 {
-    if matches!(ins.mn(), M::Shr | M::Sar | M::Ror | M::Rol | M::Rcr | M::Rcl | M::Shrd | M::Bswap) { 0 } else { read }
+    if matches!(
+        ins.mn(),
+        M::Shr | M::Sar | M::Ror | M::Rol | M::Rcr | M::Rcl | M::Shrd | M::Bswap
+    ) {
+        0
+    } else {
+        read
+    }
 }
 
 /// The parts of `read` that merge a value the call left with one the code put
@@ -338,7 +372,11 @@ impl How {
 /// otherwise `use` (pushes are told apart by instruction_masks).
 fn reader_kind(ins: &Insn, parts: u32) -> How {
     let i = &ins.i;
-    if i.op_count() == 2 && i.op0_kind() == OK::Memory && i.op1_kind() == OK::Register && mask(i.op1_register()) & parts != 0 {
+    if i.op_count() == 2
+        && i.op0_kind() == OK::Memory
+        && i.op1_kind() == OK::Register
+        && mask(i.op1_register()) & parts != 0
+    {
         return How::Store;
     }
     How::Use
@@ -474,7 +512,10 @@ impl<'a> Analysis<'a> {
             }
             blocks.push(elems);
         }
-        Elems { blocks, call_blocks }
+        Elems {
+            blocks,
+            call_blocks,
+        }
     }
 
     /// The functions block b tail-jumps to: its target, or the switch targets
@@ -485,7 +526,10 @@ impl<'a> Analysis<'a> {
         }
         if b.kind == Kind::Jmpi {
             if let Some(sw) = &b.switch {
-                return unique(sw).into_iter().filter(|t| !f.has_block(*t) && self.summary.contains_key(t)).collect();
+                return unique(sw)
+                    .into_iter()
+                    .filter(|t| !f.has_block(*t) && self.summary.contains_key(t))
+                    .collect();
             }
         }
         Vec::new()
@@ -496,7 +540,11 @@ impl<'a> Analysis<'a> {
     pub fn call_effect(&self, ins: &Insn) -> Clamp {
         let i = &ins.i;
         if i.op0_kind() == OK::NearBranch32 {
-            return self.summary.get(&(i.near_branch_target() as u32)).copied().unwrap_or(DEAD); // a call outside the code traps
+            return self
+                .summary
+                .get(&(i.near_branch_target() as u32))
+                .copied()
+                .unwrap_or(DEAD); // a call outside the code traps
         }
         if import_of(self.prog, i).is_some() {
             return DEAD;
@@ -530,7 +578,9 @@ impl<'a> Analysis<'a> {
 
     /// A jump through a pointer that no switch or import explains.
     fn jumps_through_pointer(&self, b: &Block) -> bool {
-        b.kind == Kind::Jmpi && b.switch.as_ref().is_none_or(|s| s.is_empty()) && import_of(self.prog, &b.last().i).is_none()
+        b.kind == Kind::Jmpi
+            && b.switch.as_ref().is_none_or(|s| s.is_empty())
+            && import_of(self.prog, &b.last().i).is_none()
     }
 
     /// Each block's entry levels as a clamp of the function's ret.
@@ -543,7 +593,9 @@ impl<'a> Analysis<'a> {
                 for e in es.iter().rev() {
                     c = match e {
                         Elem::Run(run) => after(*run, c),
-                        Elem::Call(ins, operand) => after(*operand, after(self.call_effect(ins), c)),
+                        Elem::Call(ins, operand) => {
+                            after(*operand, after(self.call_effect(ins), c))
+                        }
                     };
                 }
                 c
@@ -583,8 +635,13 @@ impl<'a> Analysis<'a> {
                 for ins in &b.insns {
                     let fc = ins.i.flow_control();
                     if fc == F::Call && ins.i.op0_kind() == OK::NearBranch32 {
-                        users.entry(ins.i.near_branch_target() as u32).or_default().push(va);
-                    } else if matches!(fc, F::Call | F::IndirectCall) && import_of(prog, &ins.i).is_none() {
+                        users
+                            .entry(ins.i.near_branch_target() as u32)
+                            .or_default()
+                            .push(va);
+                    } else if matches!(fc, F::Call | F::IndirectCall)
+                        && import_of(prog, &ins.i).is_none()
+                    {
                         indirect = true;
                     }
                 }
@@ -650,13 +707,31 @@ impl<'a> Analysis<'a> {
                             Elem::Call(call, operand) => {
                                 let i = &call.i;
                                 if i.op0_kind() == OK::NearBranch32 {
-                                    if prog.functions.contains_key(&(i.near_branch_target() as u32)) {
-                                        sites.push(Site { caller: *va, ip: call.ip(), target: Target::Direct(i.near_branch_target() as u32), after: c });
+                                    if prog
+                                        .functions
+                                        .contains_key(&(i.near_branch_target() as u32))
+                                    {
+                                        sites.push(Site {
+                                            caller: *va,
+                                            ip: call.ip(),
+                                            target: Target::Direct(i.near_branch_target() as u32),
+                                            after: c,
+                                        });
                                     }
                                 } else if let Some(imp) = import_of(prog, i) {
-                                    sites.push(Site { caller: *va, ip: call.ip(), target: Target::Import(imp.name.clone()), after: c });
+                                    sites.push(Site {
+                                        caller: *va,
+                                        ip: call.ip(),
+                                        target: Target::Import(imp.name.clone()),
+                                        after: c,
+                                    });
                                 } else {
-                                    sites.push(Site { caller: *va, ip: call.ip(), target: Target::Indirect, after: c });
+                                    sites.push(Site {
+                                        caller: *va,
+                                        ip: call.ip(),
+                                        target: Target::Indirect,
+                                        after: c,
+                                    });
                                 }
                                 c = after(*operand, after(self.call_effect(call), c));
                             }
@@ -693,8 +768,11 @@ impl<'a> Analysis<'a> {
                 jumps.entry(*h).or_default().push(*t);
             }
         }
-        let indirect_jumpers: FxSet<u32> =
-            prog.funcs().filter(|f| f.blocks.iter().any(|b| self.jumps_through_pointer(b))).map(|f| f.entry).collect();
+        let indirect_jumpers: FxSet<u32> = prog
+            .funcs()
+            .filter(|f| f.blocks.iter().any(|b| self.jumps_through_pointer(b)))
+            .map(|f| f.entry)
+            .collect();
         let mut ind = 0u64;
         let mut dirty: FxSet<u32> = prog.functions.keys().copied().collect();
         let mut stack: Vec<u32> = dirty.iter().copied().collect();
@@ -764,14 +842,21 @@ impl<'a> Analysis<'a> {
             }
             let mut q = prog.decode(p.next() as u64);
             while let Some(cur) = q {
-                if cur.next() < ins.ip() && cur.i.flow_control() == F::Next && cur.i.rflags_modified() == 0 && instruction_masks(cur).2 & mask(R::EAX) == 0 {
+                if cur.next() < ins.ip()
+                    && cur.i.flow_control() == F::Next
+                    && cur.i.rflags_modified() == 0
+                    && instruction_masks(cur).2 & mask(R::EAX) == 0
+                {
                     q = prog.decode(cur.next() as u64);
                 } else {
                     break;
                 }
             }
             if let Some(cur) = q {
-                if cur.next() == ins.ip() && cur.i.condition_code() == ConditionCode::ne && cur.i.flow_control() == F::ConditionalBranch {
+                if cur.next() == ins.ip()
+                    && cur.i.condition_code() == ConditionCode::ne
+                    && cur.i.flow_control() == F::ConditionalBranch
+                {
                     return true;
                 }
             }
@@ -796,7 +881,13 @@ impl<'a> Analysis<'a> {
         // read (a later read of one is the same value's).
         let mut work: Vec<(u32, u32, u32, u32, Option<u32>)> = match ip {
             None => vec![(f.entry, pending, 0, 0, None)],
-            Some(ip) => vec![(self.elems[&f.entry].call_blocks[&ip], pending, 0, 0, Some(ip))],
+            Some(ip) => vec![(
+                self.elems[&f.entry].call_blocks[&ip],
+                pending,
+                0,
+                0,
+                Some(ip),
+            )],
         };
         let mut seen = FxSet::default();
         while let Some(item) = work.pop() {
@@ -806,7 +897,9 @@ impl<'a> Analysis<'a> {
                 continue;
             }
             let insns: &[Insn] = match skip {
-                Some(skip) => &b.insns[b.insns.iter().position(|ins| ins.ip() == skip).unwrap() + 1..],
+                Some(skip) => {
+                    &b.insns[b.insns.iter().position(|ins| ins.ip() == skip).unwrap() + 1..]
+                }
                 None => &b.insns,
             };
             for ins in insns {
@@ -820,7 +913,8 @@ impl<'a> Analysis<'a> {
                         add(&mut out, (ins.ip(), How::Use, None), rd & pend);
                     }
                     let (lo, hi) = self.call_effect(ins);
-                    let target = (i.op0_kind() == OK::NearBranch32).then(|| i.near_branch_target() as u32);
+                    let target =
+                        (i.op0_kind() == OK::NearBranch32).then(|| i.near_branch_target() as u32);
                     if live(lo) & pend != 0 {
                         add(&mut out, (ins.ip(), How::Call, target), live(lo) & pend);
                     }
@@ -838,13 +932,26 @@ impl<'a> Analysis<'a> {
                         add(&mut out, (ins.ip(), How::Merge, None), m);
                     }
                     if parts & !m != 0 {
-                        add(&mut out, (ins.ip(), how.unwrap_or_else(|| reader_kind(ins, parts & !m)), None), parts & !m);
+                        add(
+                            &mut out,
+                            (
+                                ins.ip(),
+                                how.unwrap_or_else(|| reader_kind(ins, parts & !m)),
+                                None,
+                            ),
+                            parts & !m,
+                        );
                     }
                     // A merged part stays the leftover it was: a later read
                     // merges it too.
                     used |= parts & !m;
                 }
-                let replaced = wr & !(if self.minus_one(ins) { 0 } else { kept(ins, rd, wr) });
+                let replaced = wr
+                    & !(if self.minus_one(ins) {
+                        0
+                    } else {
+                        kept(ins, rd, wr)
+                    });
                 pend &= !replaced;
                 repl |= replaced;
                 used &= !replaced;
@@ -879,7 +986,13 @@ impl<'a> Analysis<'a> {
     /// reached through them. With `known`, only through the returns whose
     /// callers are known to read the parts, and not to the reads after indirect
     /// calls, which may reach any function.
-    pub fn trace(&self, fva: u32, parts: u32, noreturn: &FxSet<u32>, known: bool) -> FxMap<(u32, u32, How), u32> {
+    pub fn trace(
+        &self,
+        fva: u32,
+        parts: u32,
+        noreturn: &FxSet<u32>,
+        known: bool,
+    ) -> FxMap<(u32, u32, How), u32> {
         let prog = self.prog;
         let mut out: FxMap<(u32, u32, How), u32> = FxMap::default();
         let mut work = vec![Item::Ret(fva, parts)];
@@ -893,8 +1006,12 @@ impl<'a> Analysis<'a> {
                     if noreturn.contains(&va) {
                         continue;
                     }
-                    if !known && self.indirect.contains(&va) && live(self.indirect_reads) & pend != 0 {
-                        *out.entry((va, va, How::Indirect)).or_default() |= live(self.indirect_reads) & pend;
+                    if !known
+                        && self.indirect.contains(&va)
+                        && live(self.indirect_reads) & pend != 0
+                    {
+                        *out.entry((va, va, How::Indirect)).or_default() |=
+                            live(self.indirect_reads) & pend;
                     }
                     if let Some(sites) = self.by_target.get(&va) {
                         for k in sites {
@@ -913,12 +1030,22 @@ impl<'a> Analysis<'a> {
                     }
                     continue;
                 }
-                Item::Site(caller, ip, pend) => (true, caller, self.find_readers(&prog.functions[&caller], Some(ip), pend)),
-                Item::Entry(va, pend) => (false, va, self.find_readers(&prog.functions[&va], None, pend)),
+                Item::Site(caller, ip, pend) => (
+                    true,
+                    caller,
+                    self.find_readers(&prog.functions[&caller], Some(ip), pend),
+                ),
+                Item::Entry(va, pend) => (
+                    false,
+                    va,
+                    self.find_readers(&prog.functions[&va], None, pend),
+                ),
             };
             for ((ip, how, target), p) in found.iter().map(|(k, v)| (*k, *v)) {
                 match how {
-                    How::Use | How::Store | How::Push | How::Merge => *out.entry((caller, ip, how)).or_default() |= p,
+                    How::Use | How::Store | How::Push | How::Merge => {
+                        *out.entry((caller, ip, how)).or_default() |= p
+                    }
                     How::Call => match target {
                         None => *out.entry((caller, ip, How::Indirect)).or_default() |= p,
                         Some(t) => work.push(Item::Entry(t, p)),
@@ -948,15 +1075,27 @@ impl<'a> Analysis<'a> {
     }
 
     /// (function, instruction, how) of `trace`, in the order `sorted` gives its tuples.
-    pub fn trace_sorted(&self, fva: u32, parts: u32, noreturn: &FxSet<u32>, known: bool) -> BTreeMap<(u32, u32, How), u32> {
-        self.trace(fva, parts, noreturn, known).into_iter().collect()
+    pub fn trace_sorted(
+        &self,
+        fva: u32,
+        parts: u32,
+        noreturn: &FxSet<u32>,
+        known: bool,
+    ) -> BTreeMap<(u32, u32, How), u32> {
+        self.trace(fva, parts, noreturn, known)
+            .into_iter()
+            .collect()
     }
 }
 
 /// The analysis of a discovered program; `readers` also finds the instructions
 /// that read each call's registers.
 pub fn analyze(prog: &Program, readers: bool) -> Analysis<'_> {
-    let elems: FxMap<u32, Elems> = prog.functions.par_iter().map(|(va, f)| (*va, Analysis::elements(f))).collect();
+    let elems: FxMap<u32, Elems> = prog
+        .functions
+        .par_iter()
+        .map(|(va, f)| (*va, Analysis::elements(f)))
+        .collect();
     let mut a = Analysis {
         prog,
         ret: FxMap::default(),
@@ -989,7 +1128,12 @@ pub fn analyze(prog: &Program, readers: bool) -> Analysis<'_> {
             .par_iter()
             .filter_map(|s| {
                 let v = s.reads(this.ret[&s.caller]);
-                (v != 0).then(|| ((s.caller, s.ip), this.find_readers(&prog.functions[&s.caller], Some(s.ip), live(v))))
+                (v != 0).then(|| {
+                    (
+                        (s.caller, s.ip),
+                        this.find_readers(&prog.functions[&s.caller], Some(s.ip), live(v)),
+                    )
+                })
             })
             .collect();
         a.readers.extend(found);
@@ -1002,9 +1146,19 @@ pub fn analyze(prog: &Program, readers: bool) -> Analysis<'_> {
 /// call), pushed (known to be pushed, and not read otherwise) and maybe_pushed.
 pub fn levels(v: u64) -> Vec<(&'static str, Vec<String>)> {
     let plane = |shift: u32| (v >> shift) as u32 & ALL;
-    let (vk, va, pk, pa) = (plane(VALUE_KNOWN), plane(VALUE), plane(PUSH_KNOWN), plane(PUSH));
+    let (vk, va, pk, pa) = (
+        plane(VALUE_KNOWN),
+        plane(VALUE),
+        plane(PUSH_KNOWN),
+        plane(PUSH),
+    );
     let mut out = Vec::new();
-    for (key, parts) in [("known", vk), ("maybe", va & !vk), ("pushed", pk & !va), ("maybe_pushed", pa & !pk & !va)] {
+    for (key, parts) in [
+        ("known", vk),
+        ("maybe", va & !vk),
+        ("pushed", pk & !va),
+        ("maybe_pushed", pa & !pk & !va),
+    ] {
         if parts != 0 {
             out.push((key, names(parts)));
         }
@@ -1033,7 +1187,10 @@ pub fn to_value(prog: &Program, res: &Analysis) -> Value {
         if v == 0 && !res.indirect.contains(&va) {
             continue;
         }
-        let mut entry = vec![("name".to_string(), Value::from(prog.functions[&va].name.as_str()))];
+        let mut entry = vec![(
+            "name".to_string(),
+            Value::from(prog.functions[&va].name.as_str()),
+        )];
         levels_into(&mut entry, v);
         if res.indirect.contains(&va) {
             entry.push(("indirect".into(), true.into()));
@@ -1041,17 +1198,33 @@ pub fn to_value(prog: &Program, res: &Analysis) -> Value {
         let mut sites: Vec<u32> = res
             .by_target
             .get(&va)
-            .map(|ks| ks.iter().map(|k| &res.sites[*k]).filter(|s| s.reads(res.ret[&s.caller]) != 0).map(|s| s.ip).collect())
+            .map(|ks| {
+                ks.iter()
+                    .map(|k| &res.sites[*k])
+                    .filter(|s| s.reads(res.ret[&s.caller]) != 0)
+                    .map(|s| s.ip)
+                    .collect()
+            })
             .unwrap_or_default();
         sites.sort_unstable();
         sites.dedup();
         if !sites.is_empty() {
-            entry.push(("sites".into(), sites.iter().map(|ip| hex(*ip)).collect::<Vec<_>>().into()));
+            entry.push((
+                "sites".into(),
+                sites.iter().map(|ip| hex(*ip)).collect::<Vec<_>>().into(),
+            ));
         }
-        let mut tails: Vec<u32> = res.tails.get(&va).map(|hs| hs.iter().copied().filter(|h| res.ret[h] != 0).collect()).unwrap_or_default();
+        let mut tails: Vec<u32> = res
+            .tails
+            .get(&va)
+            .map(|hs| hs.iter().copied().filter(|h| res.ret[h] != 0).collect())
+            .unwrap_or_default();
         tails.sort_unstable();
         if !tails.is_empty() {
-            entry.push(("tails".into(), tails.iter().map(|h| hex(*h)).collect::<Vec<_>>().into()));
+            entry.push((
+                "tails".into(),
+                tails.iter().map(|h| hex(*h)).collect::<Vec<_>>().into(),
+            ));
         }
         funcs.push((hex(va), Value::Map(entry)));
     }
@@ -1070,7 +1243,13 @@ pub fn to_value(prog: &Program, res: &Analysis) -> Value {
         if v == 0 {
             continue;
         }
-        let e = sites.entry_or(s.ip, || SiteEntry { callers: Vec::new(), kind: s.kind(), target: None, merged: 0, readers: Vec::new() });
+        let e = sites.entry_or(s.ip, || SiteEntry {
+            callers: Vec::new(),
+            kind: s.kind(),
+            target: None,
+            merged: 0,
+            readers: Vec::new(),
+        });
         e.callers.push(hex(s.caller).into());
         match &s.target {
             Target::Direct(t) => e.target = Some(("callee", hex(*t))),
@@ -1101,7 +1280,10 @@ pub fn to_value(prog: &Program, res: &Analysis) -> Value {
     let sites: Vec<(String, Value)> = sites
         .iter()
         .map(|(ip, e)| {
-            let mut m = vec![("callers".to_string(), Value::List(e.callers.clone())), ("kind".to_string(), e.kind.into())];
+            let mut m = vec![
+                ("callers".to_string(), Value::List(e.callers.clone())),
+                ("kind".to_string(), e.kind.into()),
+            ];
             if let Some((k, v)) = &e.target {
                 m.push((k.to_string(), v.as_str().into()));
             }
@@ -1122,5 +1304,6 @@ pub fn to_value(prog: &Program, res: &Analysis) -> Value {
 }
 
 pub fn write(path: &str, prog: &Program, res: &Analysis) -> Res<()> {
-    std::fs::write(path, to_value(prog, res).encode()).map_err(|e| RecompileError(format!("{path}: {e}")))
+    std::fs::write(path, to_value(prog, res).encode())
+        .map_err(|e| RecompileError(format!("{path}: {e}")))
 }

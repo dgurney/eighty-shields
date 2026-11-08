@@ -39,17 +39,16 @@ endforeach()
 # The recompiler's metadata was made from one Civ3Conquests.exe, GOG's.
 set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/recomp/data")
 file(MD5 "${CIV3_EXE}" exe_md5)
-file(READ "${CIV3_METADATA}/Civ3Conquests.exe.json" meta)
-string(JSON known_md5 GET "${meta}" md5)
+# Its header holds the MD5's digits at offset 4 (tools/tester/crates/recomp/src/metadata.rs).
+file(READ "${CIV3_METADATA}/Civ3Conquests.exe.meta" known_md5 OFFSET 4 LIMIT 32)
 if(NOT exe_md5 STREQUAL known_md5)
 	message(FATAL_ERROR "${CIV3_EXE} (MD5 ${exe_md5}) is not the supported Civ3Conquests.exe: "
 		"the GOG release of Civilization III Complete (Conquests 1.22), MD5 ${known_md5}")
 endif()
 
-# What builds share, in the user's cache: FFmpeg (cmake/FFmpeg.cmake) and
-# the recompiler's output (cmake/Recompile.cmake), each kept by what it is
-# made from, so that other build directories and checkouts take it instead
-# of making it again.
+# What builds share, in the user's cache: FFmpeg (cmake/FFmpeg.cmake), kept
+# by what it is made from, so that other build directories and checkouts take
+# it instead of making it again.
 set(CIV3_CACHE_DIR "" CACHE PATH "Where builds keep what they share (default: civ3-remaster/ in the user's cache)")
 if(CIV3_CACHE_DIR)
 	set(CIV3_CACHE_ROOT "${CIV3_CACHE_DIR}")
@@ -121,13 +120,13 @@ include(cmake/Recompile.cmake)
 # the reference that golden-master differences can be bisected against.
 option(CIV3_OVERRIDES "Use the hand-written functions of civ3/ instead of the recompiled ones" ON)
 if(CIV3_OVERRIDES)
-	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.json"
+	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.meta"
 		OVERRIDES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
 else()
-	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.json"
+	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.meta"
 		NAMES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
 endif()
-recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.json")
+recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.meta")
 
 # Never fuse multiplies and adds: GCC does it by default in GNU modes and Clang
 # in all modes, and it would change the game's x87 arithmetic and the
@@ -222,8 +221,8 @@ if(CIV3_OVERRIDES)
 	# The files are the recompiler's list, which the tester builds too; the
 	# glob only makes adding or removing one configure again.
 	file(GLOB_RECURSE civ3_files CONFIGURE_DEPENDS civ3/*.cpp)
-	execute_process(COMMAND "${RECOMP_PYTHON}" -m recomp handwritten-sources "${CMAKE_SOURCE_DIR}"
-		WORKING_DIRECTORY "${RECOMP_DIR}" OUTPUT_VARIABLE CIV3_SOURCES OUTPUT_STRIP_TRAILING_WHITESPACE
+	execute_process(COMMAND "${RECOMP}" handwritten-sources "${CMAKE_SOURCE_DIR}"
+		OUTPUT_VARIABLE CIV3_SOURCES OUTPUT_STRIP_TRAILING_WHITESPACE
 		RESULT_VARIABLE rv)
 	if(NOT rv EQUAL 0)
 		message(FATAL_ERROR "listing the hand-written sources failed")

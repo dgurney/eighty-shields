@@ -51,7 +51,10 @@ use crate::metadata::metadata_for;
 use crate::overrides::{self, LEVELS, Override, Overrides, parse_table};
 use crate::pe::Image;
 use crate::registers;
-use crate::util::{FxMap, FxSet, OrdMap, Res, RecompileError, basename, commas, data_dir, path_str, read_text, repo_root, stem, wrap};
+use crate::util::{
+    FxMap, FxSet, OrdMap, RecompileError, Res, basename, commas, data_dir, path_str, read_text,
+    repo_root, stem, wrap,
+};
 use crate::value::Value;
 use iced_x86::{FlowControl as F, Mnemonic as M, OpKind as OK, Register as R};
 use regex::Regex;
@@ -59,7 +62,13 @@ use std::path::Path;
 use toml::Table;
 
 /// The areas of the totals, in order. Hand-written code is in civ3/<folder>.
-const ORDER: [&str; 5] = ["C runtime", "engine", "game", "game or engine", "third party"];
+const ORDER: [&str; 5] = [
+    "C runtime",
+    "engine",
+    "game",
+    "game or engine",
+    "third party",
+];
 const COLUMNS: [&str; 4] = ["faithful", "readable", "native", "recompiled"];
 /// The game's code that no subsystem's seeds dominate, but that only the
 /// subsystems' code reaches.
@@ -83,7 +92,9 @@ fn folder_area(folder: &str) -> Option<&'static str> {
 /// under a hidden name.
 fn cpp_files(src: &str) -> Vec<String> {
     fn walk(dir: &Path, out: &mut Vec<String>) {
-        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
         for e in entries.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
             if name.starts_with('.') {
@@ -104,18 +115,24 @@ fn cpp_files(src: &str) -> Vec<String> {
 }
 
 fn relative<'a>(path: &'a str, src: &str) -> &'a str {
-    path.strip_prefix(src).unwrap_or(path).trim_start_matches(['/', std::path::MAIN_SEPARATOR])
+    path.strip_prefix(src)
+        .unwrap_or(path)
+        .trim_start_matches(['/', std::path::MAIN_SEPARATOR])
 }
 
 /// The area of each hand-written function, by the folder of civ3/ that defines it.
 pub fn folders(src: &str) -> Res<FxMap<String, &'static str>> {
     // The macros that define a hand-written function (civ3/include/civ3/override.h,
     // and the adapter of a native one, civ3/include/civ3/native.h).
-    let definition = Regex::new(r"(?m)^CIV3_(?:CDECL|STDCALL|THISCALL|REGISTERS|ADAPTER)\((\w+)").unwrap();
+    let definition =
+        Regex::new(r"(?m)^CIV3_(?:CDECL|STDCALL|THISCALL|REGISTERS|ADAPTER)\((\w+)").unwrap();
     let mut out = FxMap::default();
     for path in cpp_files(src) {
         let rel = relative(&path, src);
-        let folder = rel.split(['/', std::path::MAIN_SEPARATOR]).next().unwrap_or(rel);
+        let folder = rel
+            .split(['/', std::path::MAIN_SEPARATOR])
+            .next()
+            .unwrap_or(rel);
         for c in definition.captures_iter(&read_text(&path)?) {
             let Some(area) = folder_area(folder) else {
                 bail!("{path}: {} is in civ3/{folder}, which has no area", &c[1]);
@@ -155,7 +172,11 @@ fn import_slots(prog: &Program, f: &Function) -> FxSet<u32> {
     for ins in f.insns() {
         let i = &ins.i;
         for k in 0..i.op_count() {
-            if i.op_kind(k) == OK::Memory && i.memory_base() == R::None && i.memory_index() == R::None && prog.is_import_slot(i.memory_displacement64()) {
+            if i.op_kind(k) == OK::Memory
+                && i.memory_base() == R::None
+                && i.memory_index() == R::None
+                && prog.is_import_slot(i.memory_displacement64())
+            {
                 out.insert(i.memory_displacement64() as u32);
             }
         }
@@ -169,14 +190,20 @@ fn indirect(prog: &Program, f: &Function) -> bool {
     for b in &f.blocks {
         if b.kind == Kind::Jmpi && b.switch.as_ref().is_none_or(|s| s.is_empty()) {
             let i = &b.last().i;
-            if !(i.op0_kind() == OK::Memory && i.memory_base() == R::None && prog.is_import_slot(i.memory_displacement64())) {
+            if !(i.op0_kind() == OK::Memory
+                && i.memory_base() == R::None
+                && prog.is_import_slot(i.memory_displacement64()))
+            {
                 return true;
             }
         }
         for ins in &b.insns {
             let i = &ins.i;
             if i.flow_control() == F::IndirectCall
-                && !(i.op0_kind() == OK::Memory && i.memory_base() == R::None && i.memory_index() == R::None && prog.is_import_slot(i.memory_displacement64()))
+                && !(i.op0_kind() == OK::Memory
+                    && i.memory_base() == R::None
+                    && i.memory_index() == R::None
+                    && prog.is_import_slot(i.memory_displacement64()))
             {
                 return true;
             }
@@ -192,7 +219,9 @@ fn indirect(prog: &Program, f: &Function) -> bool {
 fn funclet_parents(prog: &Program, start: u64) -> FxMap<u32, u32> {
     let mut out = FxMap::default();
     let img = &prog.img;
-    let read = |va: u64| -> Option<u64> { (img.contains(va) && img.contains(va + 3)).then(|| img.u32(va) as u64) };
+    let read = |va: u64| -> Option<u64> {
+        (img.contains(va) && img.contains(va + 3)).then(|| img.u32(va) as u64)
+    };
     for f in prog.funcs() {
         let va = f.entry;
         if va as u64 >= start {
@@ -203,7 +232,13 @@ fn funclet_parents(prog: &Program, start: u64) -> FxMap<u32, u32> {
                 continue;
             }
             let stub = a.i.immediate(0) & 0xFFFFFFFF;
-            let Some(mov) = (if stub >= start { prog.decode(stub) } else { None }) else { continue };
+            let Some(mov) = (if stub >= start {
+                prog.decode(stub)
+            } else {
+                None
+            }) else {
+                continue;
+            };
             if mov.mn() != M::Mov || mov.i.op1_kind() != OK::Immediate32 {
                 continue;
             }
@@ -220,9 +255,13 @@ fn funclet_parents(prog: &Program, start: u64) -> FxMap<u32, u32> {
                 }
             }
             for k in 0..ntry {
-                let (ncatch, handlers) = (read(trymap + 20 * k + 12).unwrap_or(0), read(trymap + 20 * k + 16).unwrap_or(0));
+                let (ncatch, handlers) = (
+                    read(trymap + 20 * k + 12).unwrap_or(0),
+                    read(trymap + 20 * k + 16).unwrap_or(0),
+                );
                 for j in 0..ncatch {
-                    if let Some(h) = read(handlers + 16 * j + 12).filter(|v| *v != 0 && *v >= start) {
+                    if let Some(h) = read(handlers + 16 * j + 12).filter(|v| *v != 0 && *v >= start)
+                    {
                         out.insert(h as u32, va);
                     }
                 }
@@ -253,20 +292,33 @@ pub fn read_coverage(path: &str) -> Res<Session> {
                 calls.entry(f[1].to_string()).or_default();
             }
             "function" => {
-                let va = u32::from_str_radix(f[2], 16).map_err(|e| RecompileError(e.to_string()))?;
-                let n = f[3].parse().map_err(|e: std::num::ParseIntError| RecompileError(e.to_string()))?;
+                let va =
+                    u32::from_str_radix(f[2], 16).map_err(|e| RecompileError(e.to_string()))?;
+                let n = f[3]
+                    .parse()
+                    .map_err(|e: std::num::ParseIntError| RecompileError(e.to_string()))?;
                 calls.entry(f[1].to_string()).or_default().insert(va, n);
             }
             kind => bail!("{path}: {kind} is not a line of a coverage log"),
         }
     }
-    Ok(Session { name: stem(path).to_string(), md5, calls })
+    Ok(Session {
+        name: stem(path).to_string(),
+        md5,
+        calls,
+    })
 }
 
 type Columns = [[i64; 2]; 4];
 
 fn columns_value(c: &Columns) -> Value {
-    Value::Map(COLUMNS.iter().zip(c).map(|(n, v)| (n.to_string(), Value::List(vec![v[0].into(), v[1].into()]))).collect())
+    Value::Map(
+        COLUMNS
+            .iter()
+            .zip(c)
+            .map(|(n, v)| (n.to_string(), Value::List(vec![v[0].into(), v[1].into()])))
+            .collect(),
+    )
 }
 
 fn column_of(hand: &FxMap<u32, &Override>, va: u32) -> usize {
@@ -280,7 +332,13 @@ const COVERAGE_COLUMNS: [&str; 4] = ["all", "reached", "hand-written", "hand-wri
 type CoverageCells = [[i64; 2]; 4];
 
 fn coverage_value(c: &CoverageCells) -> Value {
-    Value::Map(COVERAGE_COLUMNS.iter().zip(c).map(|(n, v)| (n.to_string(), Value::List(vec![v[0].into(), v[1].into()]))).collect())
+    Value::Map(
+        COVERAGE_COLUMNS
+            .iter()
+            .zip(c)
+            .map(|(n, v)| (n.to_string(), Value::List(vec![v[0].into(), v[1].into()])))
+            .collect(),
+    )
 }
 
 fn toml_value(v: &toml::Value) -> Value {
@@ -289,7 +347,9 @@ fn toml_value(v: &toml::Value) -> Value {
         toml::Value::Integer(n) => (*n).into(),
         toml::Value::Boolean(b) => (*b).into(),
         toml::Value::Array(a) => Value::List(a.iter().map(toml_value).collect()),
-        toml::Value::Table(t) => Value::Map(t.iter().map(|(k, x)| (k.clone(), toml_value(x))).collect()),
+        toml::Value::Table(t) => {
+            Value::Map(t.iter().map(|(k, x)| (k.clone(), toml_value(x))).collect())
+        }
         other => panic!("{other:?} is not of kept.toml"),
     }
 }
@@ -300,7 +360,14 @@ pub fn load_kept(path: &str) -> Res<Table> {
     parse_table(&read_text(path)?).map_err(|e| RecompileError(format!("{path}: {e}")))
 }
 
-pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later: &Table, sessions: &[Session]) -> Res<Value> {
+pub fn report(
+    path: &str,
+    toml_path: &str,
+    src: &str,
+    table: &Table,
+    read_later: &Table,
+    sessions: &[Session],
+) -> Res<Value> {
     let img = Image::load(path)?;
     let meta = metadata_for(&img)?;
     let mut prog = Program::new(img, &meta)?;
@@ -308,11 +375,18 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
     let prog = &prog;
     let ovr: Overrides = overrides::load(toml_path)?;
     let by_name: OrdMap<String, u32> = ovr.values().map(|ov| (ov.name.clone(), ov.entry)).collect();
-    let hand: FxMap<u32, &Override> = ovr.values().filter(|ov| !ov.recompiled).map(|ov| (ov.entry, ov)).collect();
+    let hand: FxMap<u32, &Override> = ovr
+        .values()
+        .filter(|ov| !ov.recompiled)
+        .map(|ov| (ov.entry, ov))
+        .collect();
     let where_ = folders(src)?;
     for ov in ovr.values().filter(|ov| !ov.recompiled) {
         if !where_.contains_key(&ov.name) {
-            bail!("{toml_path}: [{}] is hand-written, but nothing in {src} defines it", ov.name);
+            bail!(
+                "{toml_path}: [{}] is hand-written, but nothing in {src} defines it",
+                ov.name
+            );
         }
     }
     let range = |key: &str| -> (i64, i64) {
@@ -321,10 +395,21 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
     };
     let (crt, engine) = (range("crt"), range("engine"));
     let funclets = table["funclets"].as_integer().unwrap();
-    let mut strays: FxSet<u32> = ovr.values().flat_map(|ov| ov.strays.iter().map(|f| *f as u32)).collect();
-    strays.extend(overrides::load_strays(toml_path)?.values().flatten().map(|f| *f as u32));
+    let mut strays: FxSet<u32> = ovr
+        .values()
+        .flat_map(|ov| ov.strays.iter().map(|f| *f as u32))
+        .collect();
+    strays.extend(
+        overrides::load_strays(toml_path)?
+            .values()
+            .flatten()
+            .map(|f| *f as u32),
+    );
     let libs = libraries::libraries(prog, table, &by_name)?;
-    let lib_of: FxMap<u32, &Library> = libs.iter().flat_map(|lib| lib.functions.iter().map(move |va| (*va, lib))).collect();
+    let lib_of: FxMap<u32, &Library> = libs
+        .iter()
+        .flat_map(|lib| lib.functions.iter().map(move |va| (*va, lib)))
+        .collect();
     let parents = funclet_parents(prog, funclets as u64);
 
     fn area_of<'a>(
@@ -359,17 +444,36 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
     }
     let area = |va: u32| area_of(va, &lib_of, &hand, &where_, &parents, crt, engine, funclets);
 
-    let size: FxMap<u32, i64> = prog.functions.iter().map(|(va, f)| (*va, f.insns().map(|ins| ins.len() as i64).sum())).collect();
+    let size: FxMap<u32, i64> = prog
+        .functions
+        .iter()
+        .map(|(va, f)| (*va, f.insns().map(|ins| ins.len() as i64).sum()))
+        .collect();
     // The dropped libraries' functions but their hand-written entries are not recompiled.
     let gone = dropped(prog, table, &ovr)?;
     let kept: FxSet<u32> = prog
         .functions
         .iter()
-        .filter(|(va, f)| !thunk(prog, f) && !gone.gone.contains(va) && !gone.traps.contains(va) && !strays.contains(va))
+        .filter(|(va, f)| {
+            !thunk(prog, f)
+                && !gone.gone.contains(va)
+                && !gone.traps.contains(va)
+                && !strays.contains(va)
+        })
         .map(|(va, _)| *va)
         .collect();
-    let third_party: FxSet<&str> = table.get("libraries").and_then(toml::Value::as_table).map(|t| t.keys().map(|k| k.as_str()).collect()).unwrap_or_default();
-    let main_area = |a: String| if third_party.contains(a.as_str()) { "third party".to_string() } else { a };
+    let third_party: FxSet<&str> = table
+        .get("libraries")
+        .and_then(toml::Value::as_table)
+        .map(|t| t.keys().map(|k| k.as_str()).collect())
+        .unwrap_or_default();
+    let main_area = |a: String| {
+        if third_party.contains(a.as_str()) {
+            "third party".to_string()
+        } else {
+            a
+        }
+    };
     let mut totals: FxMap<String, Columns> = FxMap::default();
     let mut apart: FxMap<String, Columns> = FxMap::default();
     for va in &kept {
@@ -383,8 +487,17 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
         c[0] += 1;
         c[1] += size[va];
     }
-    let game: FxSet<u32> = kept.iter().copied().filter(|va| matches!(area(*va).as_str(), "game" | "game or engine")).collect();
-    let outside: FxSet<u32> = prog.functions.keys().copied().filter(|va| !game.contains(va)).collect();
+    let game: FxSet<u32> = kept
+        .iter()
+        .copied()
+        .filter(|va| matches!(area(*va).as_str(), "game" | "game or engine"))
+        .collect();
+    let outside: FxSet<u32> = prog
+        .functions
+        .keys()
+        .copied()
+        .filter(|va| !game.contains(va))
+        .collect();
     let (subs, mut sub_of) = subsystems(prog, table, &by_name, &outside, &strays)?;
     let mut common = shared(prog, &sub_of, &strays);
     for va in &game {
@@ -410,10 +523,19 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
     let subsystem = |va: u32| -> String {
         match sub_of.get(&va) {
             Some(s) if !s.is_empty() => s.clone(),
-            _ => if common.contains(&va) { SHARED.to_string() } else { NONE.to_string() },
+            _ => {
+                if common.contains(&va) {
+                    SHARED.to_string()
+                } else {
+                    NONE.to_string()
+                }
+            }
         }
     };
-    let mut by_sub: OrdMap<String, Columns> = subs.iter().map(|s| (s.name.clone(), Columns::default())).collect();
+    let mut by_sub: OrdMap<String, Columns> = subs
+        .iter()
+        .map(|s| (s.name.clone(), Columns::default()))
+        .collect();
     by_sub.insert(SHARED.to_string(), Columns::default());
     by_sub.insert(NONE.to_string(), Columns::default());
     for va in &game {
@@ -421,7 +543,11 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
         c[0] += 1;
         c[1] += size[va];
     }
-    let apart_functions: FxSet<u32> = libs.iter().filter(|l| l.issue.is_some()).flat_map(|l| l.functions.iter().copied()).collect();
+    let apart_functions: FxSet<u32> = libs
+        .iter()
+        .filter(|l| l.issue.is_some())
+        .flat_map(|l| l.functions.iter().copied())
+        .collect();
     let mut sorted_kept: Vec<u32> = kept.iter().copied().collect();
     sorted_kept.sort_unstable();
     struct Frontier {
@@ -461,7 +587,11 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
         .filter(|(_, f)| thunk(prog, f))
         .map(|(va, f)| (*va, *import_slots(prog, f).iter().next().unwrap()))
         .collect();
-    let mut import_callers: FxMap<u32, FxSet<u32>> = prog.iat.keys().map(|slot| (*slot, FxSet::default())).collect();
+    let mut import_callers: FxMap<u32, FxSet<u32>> = prog
+        .iat
+        .keys()
+        .map(|slot| (*slot, FxSet::default()))
+        .collect();
     for &va in sorted_kept.iter().filter(|va| !hand.contains_key(va)) {
         let f = &prog.functions[&va];
         let mut slots = import_slots(prog, f);
@@ -492,7 +622,12 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
         .map(|imp| {
             let mut recompiled: Vec<u32> = import_callers[&imp.iat].iter().copied().collect();
             recompiled.sort_unstable();
-            ImportRow { imp, recompiled, hand_written: hand_imports.get(&imp.name).cloned().unwrap_or_default(), calls: 0 }
+            ImportRow {
+                imp,
+                recompiled,
+                hand_written: hand_imports.get(&imp.name).cloned().unwrap_or_default(),
+                calls: 0,
+            }
         })
         .collect();
     // What holds a hand-written function at its level: its callers' reads of the
@@ -532,7 +667,9 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
     // register parts that later code reads, which it would keep at readable too;
     // one that keeps none has nothing to hold it.
     let (mut nothing, mut kept_rows, mut unaudited) = (Vec::new(), Vec::new(), Vec::new());
-    let read_hand = read_later.get("hand-written").and_then(toml::Value::as_table);
+    let read_hand = read_later
+        .get("hand-written")
+        .and_then(toml::Value::as_table);
     for ov in by_level.iter().filter(|ov| ov.level == "faithful") {
         match read_hand.and_then(|t| t.get(&ov.name)) {
             None => unaudited.push(Value::from(ov.name.as_str())),
@@ -552,15 +689,37 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
         }
     }
     let exe = basename(&prog.img.path).to_string();
-    let sessions: Vec<&Session> = sessions.iter().filter(|s| s.md5.get(&exe) == Some(&prog.img.md5)).collect();
+    let sessions: Vec<&Session> = sessions
+        .iter()
+        .filter(|s| s.md5.get(&exe) == Some(&prog.img.md5))
+        .collect();
     let mut coverage = Value::Null;
     let mut frontier_calls: Vec<Option<i64>> = vec![None; frontier.len()];
     if !sessions.is_empty() {
-        let reached: Vec<FxSet<u32>> =
-            sessions.iter().map(|s| s.calls[&exe].iter().filter(|(va, n)| **n != 0 && kept.contains(va)).map(|(va, _)| *va).collect()).collect();
+        let reached: Vec<FxSet<u32>> = sessions
+            .iter()
+            .map(|s| {
+                s.calls[&exe]
+                    .iter()
+                    .filter(|(va, n)| **n != 0 && kept.contains(va))
+                    .map(|(va, _)| *va)
+                    .collect()
+            })
+            .collect();
         let everywhere: FxSet<u32> = reached.iter().flatten().copied().collect();
         // The sessions' own counts are of the totals, as the areas' are.
-        let calls: FxMap<u32, i64> = everywhere.iter().map(|va| (*va, sessions.iter().map(|s| s.calls[&exe].get(va).copied().unwrap_or(0)).sum())).collect();
+        let calls: FxMap<u32, i64> = everywhere
+            .iter()
+            .map(|va| {
+                (
+                    *va,
+                    sessions
+                        .iter()
+                        .map(|s| s.calls[&exe].get(va).copied().unwrap_or(0))
+                        .sum(),
+                )
+            })
+            .collect();
         let mut by_area: FxMap<String, CoverageCells> = FxMap::default();
         let mut cov_sub: FxMap<String, CoverageCells> = FxMap::default();
         for &va in &sorted_kept {
@@ -569,7 +728,12 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
                 Some(l) => l.name.clone(),
                 None => main_area(area(va)),
             };
-            let flags = [true, everywhere.contains(&va), hand.contains_key(&va), hand.contains_key(&va) && everywhere.contains(&va)];
+            let flags = [
+                true,
+                everywhere.contains(&va),
+                hand.contains_key(&va),
+                hand.contains_key(&va) && everywhere.contains(&va),
+            ];
             let add = |cells: &mut CoverageCells| {
                 for (cell, inside) in cells.iter_mut().zip(flags) {
                     if inside {
@@ -586,13 +750,29 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
         let mut unreached: FxMap<&str, Vec<Value>> = FxMap::default();
         for ov in &by_level {
             if !everywhere.contains(&ov.entry) {
-                unreached.entry(where_[&ov.name]).or_default().push(ov.name.as_str().into());
+                unreached
+                    .entry(where_[&ov.name])
+                    .or_default()
+                    .push(ov.name.as_str().into());
             }
         }
         let mut per_session = Vec::new();
         for (k, (ss, mine)) in sessions.iter().zip(&reached).enumerate() {
-            let mine: FxSet<u32> = mine.iter().copied().filter(|va| !apart_functions.contains(va)).collect();
-            let alone: Vec<u32> = mine.iter().copied().filter(|va| !reached.iter().enumerate().any(|(j, r)| j != k && r.contains(va))).collect();
+            let mine: FxSet<u32> = mine
+                .iter()
+                .copied()
+                .filter(|va| !apart_functions.contains(va))
+                .collect();
+            let alone: Vec<u32> = mine
+                .iter()
+                .copied()
+                .filter(|va| {
+                    !reached
+                        .iter()
+                        .enumerate()
+                        .any(|(j, r)| j != k && r.contains(va))
+                })
+                .collect();
             per_session.push(map! {
                 "name" => ss.name.as_str(), "functions" => mine.len(), "bytes" => mine.iter().map(|va| size[va]).sum::<i64>(),
                 "alone" => alone.len(), "alone_bytes" => alone.iter().map(|va| size[va]).sum::<i64>(),
@@ -602,7 +782,11 @@ pub fn report(path: &str, toml_path: &str, src: &str, table: &Table, read_later:
             *slot = Some(calls.get(&f.entry).copied().unwrap_or(0));
         }
         for imp in &mut imports {
-            imp.calls = imp.recompiled.iter().map(|va| calls.get(va).copied().unwrap_or(0)).sum();
+            imp.calls = imp
+                .recompiled
+                .iter()
+                .map(|va| calls.get(va).copied().unwrap_or(0))
+                .sum();
         }
         let mut all_calls: Vec<(u32, i64)> = calls.iter().map(|(k, v)| (*k, *v)).collect();
         all_calls.sort_unstable();
@@ -690,11 +874,19 @@ fn cells(columns: &Value) -> String {
     let mut out = String::new();
     let value = |c: &str, k: usize| columns.get(c).map_or(0, |v| v.list()[k].int());
     for c in COLUMNS {
-        out.push_str(&format!("{:>7} {:>9}", commas(value(c, 0)), commas(value(c, 1))));
+        out.push_str(&format!(
+            "{:>7} {:>9}",
+            commas(value(c, 0)),
+            commas(value(c, 1))
+        ));
     }
     let hand_written: i64 = LEVELS.iter().map(|c| value(c, 1)).sum();
     let everything = hand_written + value("recompiled", 1);
-    let share = if everything != 0 { (100 * hand_written) as f64 / everything as f64 } else { 0.0 };
+    let share = if everything != 0 {
+        (100 * hand_written) as f64 / everything as f64
+    } else {
+        0.0
+    };
     out.push_str(&format!("{share:>8.1}%"));
     out
 }
@@ -717,20 +909,45 @@ pub fn text(r: &Value, limit: usize) -> String {
     out.push(format!("{:<16}{}", "total", cells(&columns_value(&total))));
     out.push("the game's code (game, and game or engine) by subsystem:".into());
     for s in r["subsystems"].list() {
-        let issue = if s["issue"].truthy() { format!(" (#{})", s["issue"].int()) } else { String::new() };
-        out.push(format!("  {:<14}{}  {}{issue}", s["name"].str(), cells(&s["columns"]), s["title"].str()));
+        let issue = if s["issue"].truthy() {
+            format!(" (#{})", s["issue"].int())
+        } else {
+            String::new()
+        };
+        out.push(format!(
+            "  {:<14}{}  {}{issue}",
+            s["name"].str(),
+            cells(&s["columns"]),
+            s["title"].str()
+        ));
     }
     for lib in r["apart"].list() {
-        let state = if lib["dropped"].bool() { "dropped" } else { "to be dropped" };
-        out.push(format!("{} ({state}, #{}), not in the total:", lib["title"].str(), lib["issue"].int()));
+        let state = if lib["dropped"].bool() {
+            "dropped"
+        } else {
+            "to be dropped"
+        };
+        out.push(format!(
+            "{} ({state}, #{}), not in the total:",
+            lib["title"].str(),
+            lib["issue"].int()
+        ));
         out.push(format!("{:<16}{}", "", cells(&lib["columns"])));
     }
     for (name, leaks) in r["leaks"].entries() {
         // Code that calls into the library past its entries: an entry
         // data/areas.toml lacks, or library code that its entries do not reach
         // (through a table of functions); --out lists them.
-        let callers: FxSet<i64> = leaks.entries().iter().flat_map(|(_, c)| c.list().iter().map(Value::int)).collect();
-        out.push(format!("{name}: {} functions that are not entries are called from {} outside it", leaks.entries().len(), callers.len()));
+        let callers: FxSet<i64> = leaks
+            .entries()
+            .iter()
+            .flat_map(|(_, c)| c.list().iter().map(Value::int))
+            .collect();
+        out.push(format!(
+            "{name}: {} functions that are not entries are called from {} outside it",
+            leaks.entries().len(),
+            callers.len()
+        ));
     }
     let fr = r["frontier"].list();
     let cov = &r["coverage"];
@@ -743,25 +960,41 @@ pub fn text(r: &Value, limit: usize) -> String {
         limit.min(fr.len())
     );
     if has_cov {
-        line = line.strip_suffix(':').unwrap().to_string() + ", and the calls the sessions make of them:";
+        line = line.strip_suffix(':').unwrap().to_string()
+            + ", and the calls the sessions make of them:";
     }
     out.push(line);
     for f in fr.iter().take(limit) {
-        let calls = if has_cov { format!("{:>12} calls", commas(f["calls"].int())) } else { String::new() };
-        let sub = if f["subsystem"].is_null() { "" } else { f["subsystem"].str() };
+        let calls = if has_cov {
+            format!("{:>12} calls", commas(f["calls"].int()))
+        } else {
+            String::new()
+        };
+        let sub = if f["subsystem"].is_null() {
+            ""
+        } else {
+            f["subsystem"].str()
+        };
         out.push(format!(
             "  {:08x} {:>6} bytes  {:<15} {sub:<8}{:>3} callees{:<10}{calls}  {}",
             f["entry"].int(),
             commas(f["bytes"].int()),
             f["area"].str(),
             f["callees"].int(),
-            if f["indirect"].bool() { "  indirect" } else { "" },
+            if f["indirect"].bool() {
+                "  indirect"
+            } else {
+                ""
+            },
             f["name"].str()
         ));
     }
     let regs = r["registers"].list();
     let known: Vec<&Value> = regs.iter().filter(|h| h.get("known").is_some()).collect();
-    let maybe = regs.iter().filter(|h| h.get("known").is_none() && h.get("maybe").is_some()).count();
+    let maybe = regs
+        .iter()
+        .filter(|h| h.get("known").is_none() && h.get("maybe").is_some())
+        .count();
     out.push(format!(
         "scratch registers: of {} hand-written functions, the callers of {} read ecx or edx after they return, those of {maybe} more may (through an indirect call), and those of {} more only push them; the known reads, by the instructions that read them in the end:",
         r["hand_written"].int(),
@@ -779,13 +1012,30 @@ pub fn text(r: &Value, limit: usize) -> String {
         }
         let parts = h["known"].strs();
         let edx = registers::parse(&parts).unwrap() & registers::parse(&["edx"]).unwrap() != 0;
-        let result = if h["returns"].str() == "edx:eax" && edx { " (edx:eax result)" } else { "" };
-        let pointers = hows.iter().find(|(n, _)| n == "indirect").map_or(0, |e| e.1);
+        let result = if h["returns"].str() == "edx:eax" && edx {
+            " (edx:eax result)"
+        } else {
+            ""
+        };
+        let pointers = hows
+            .iter()
+            .find(|(n, _)| n == "indirect")
+            .map_or(0, |e| e.1);
         hows.retain(|(n, _)| n != "indirect");
         hows.sort();
         let list: Vec<String> = hows.iter().map(|(how, n)| format!("{n} {how}")).collect();
-        let more = if pointers != 0 { format!(", and {pointers} calls and functions reached through pointers may") } else { String::new() };
-        out.push(format!("  {:08x} {:<30} {}{result}: {}{more}", h["entry"].int(), h["name"].str(), parts.join(" "), list.join(", ")));
+        let more = if pointers != 0 {
+            format!(", and {pointers} calls and functions reached through pointers may")
+        } else {
+            String::new()
+        };
+        out.push(format!(
+            "  {:08x} {:<30} {}{result}: {}{more}",
+            h["entry"].int(),
+            h["name"].str(),
+            parts.join(" "),
+            list.join(", ")
+        ));
     }
     let f = &r["faithful"];
     out.push(format!(
@@ -799,10 +1049,19 @@ pub fn text(r: &Value, limit: usize) -> String {
         let bytes = h["bytes"].int();
         let mut what: Vec<String> = Vec::new();
         if n != 0 {
-            what.push(format!("{bytes} byte{} in {n} range{}", if bytes != 1 { "s" } else { "" }, if n != 1 { "s" } else { "" }));
+            what.push(format!(
+                "{bytes} byte{} in {n} range{}",
+                if bytes != 1 { "s" } else { "" },
+                if n != 1 { "s" } else { "" }
+            ));
         }
         what.extend(h["registers"].strs());
-        out.push(format!("  {:08x} {:<30} {}", h["entry"].int(), h["name"].str(), what.join(", ")));
+        out.push(format!(
+            "  {:08x} {:<30} {}",
+            h["entry"].int(),
+            h["name"].str(),
+            what.join(", ")
+        ));
     }
     out.extend(imports_text(r["imports"].list(), has_cov));
     if has_cov {
@@ -812,24 +1071,44 @@ pub fn text(r: &Value, limit: usize) -> String {
 }
 
 fn imports_text(imports: &[Value], coverage: bool) -> Vec<String> {
-    let used = |imp: &Value| !imp["recompiled"].list().is_empty() || !imp["hand_written"].list().is_empty();
+    let used = |imp: &Value| {
+        !imp["recompiled"].list().is_empty() || !imp["hand_written"].list().is_empty()
+    };
     let called: Vec<&Value> = imports.iter().filter(|i| used(i)).collect();
     let mut out = vec![format!(
         "imports: {} of the exe's {} are called in the hand-written build, {} by recompiled code and {} by hand-written code{}:",
         called.len(),
         imports.len(),
-        called.iter().filter(|i| !i["recompiled"].list().is_empty()).count(),
-        called.iter().filter(|i| !i["hand_written"].list().is_empty()).count(),
-        if coverage { ", with the calls the sessions make of their recompiled callers" } else { "" }
+        called
+            .iter()
+            .filter(|i| !i["recompiled"].list().is_empty())
+            .count(),
+        called
+            .iter()
+            .filter(|i| !i["hand_written"].list().is_empty())
+            .count(),
+        if coverage {
+            ", with the calls the sessions make of their recompiled callers"
+        } else {
+            ""
+        }
     )];
     for imp in called {
         let fns = imp["recompiled"].list();
-        let mut line = format!("  {:<40}{:>5} recompiled", format!("{}!{}", imp["dll"].str(), imp["name"].str()), fns.len());
+        let mut line = format!(
+            "  {:<40}{:>5} recompiled",
+            format!("{}!{}", imp["dll"].str(), imp["name"].str()),
+            fns.len()
+        );
         if coverage {
             line.push_str(&format!("{:>13} calls", commas(imp["calls"].int())));
         }
         if !fns.is_empty() {
-            let shown: Vec<String> = fns.iter().take(IMPORT_CALLERS).map(|va| format!("{:08x}", va.int())).collect();
+            let shown: Vec<String> = fns
+                .iter()
+                .take(IMPORT_CALLERS)
+                .map(|va| format!("{:08x}", va.int()))
+                .collect();
             line.push_str("  ");
             line.push_str(&shown.join(" "));
             if fns.len() > IMPORT_CALLERS {
@@ -838,10 +1117,18 @@ fn imports_text(imports: &[Value], coverage: bool) -> Vec<String> {
         }
         out.push(line);
         if !imp["hand_written"].list().is_empty() {
-            out.push(format!("{:<48}hand-written: {}", "", imp["hand_written"].strs().join(", ")));
+            out.push(format!(
+                "{:<48}hand-written: {}",
+                "",
+                imp["hand_written"].strs().join(", ")
+            ));
         }
     }
-    let unused: Vec<String> = imports.iter().filter(|i| !used(i)).map(|i| format!("{}!{}", i["dll"].str(), i["name"].str())).collect();
+    let unused: Vec<String> = imports
+        .iter()
+        .filter(|i| !used(i))
+        .map(|i| format!("{}!{}", i["dll"].str(), i["name"].str()))
+        .collect();
     out.push(format!("imports that nothing calls in the hand-written build, which the HLE keeps for the build without overrides and jgl.dll: {}", unused.len()));
     out.extend(wrap(&unused.join(" "), 100, "  "));
     out
@@ -853,7 +1140,11 @@ fn coverage_row(cells: &Value) -> String {
     for c in ["reached", "all"] {
         out.push_str(&format!("{:>7} {:>9}", commas(v(c, 0)), commas(v(c, 1))));
     }
-    let share = if v("all", 1) != 0 { (100 * v("reached", 1)) as f64 / v("all", 1) as f64 } else { 0.0 };
+    let share = if v("all", 1) != 0 {
+        (100 * v("reached", 1)) as f64 / v("all", 1) as f64
+    } else {
+        0.0
+    };
     out.push_str(&format!("{share:>8.1}%"));
     for c in ["hand-written reached", "hand-written"] {
         out.push_str(&format!("{:>7} {:>9}", commas(v(c, 0)), commas(v(c, 1))));
@@ -865,8 +1156,14 @@ fn coverage_text(cov: &Value, frontier: &[Value]) -> Vec<String> {
     let sessions = cov["sessions"].list();
     let names: Vec<&str> = sessions.iter().map(|s| s["name"].str()).collect();
     let mut out = vec![
-        format!("coverage of the sessions ({}): functions and instruction bytes reached", names.join(", ")),
-        format!("{:<16}{:>17}{:>17}{:>9}{:>17}{:>17}", "", "reached", "all", "bytes", "reached hw", "hand-written"),
+        format!(
+            "coverage of the sessions ({}): functions and instruction bytes reached",
+            names.join(", ")
+        ),
+        format!(
+            "{:<16}{:>17}{:>17}{:>9}{:>17}{:>17}",
+            "", "reached", "all", "bytes", "reached hw", "hand-written"
+        ),
     ];
     let mut total: CoverageCells = CoverageCells::default();
     for (_, cells) in cov["areas"].entries() {
@@ -878,7 +1175,11 @@ fn coverage_text(cov: &Value, frontier: &[Value]) -> Vec<String> {
     for (a, cells) in cov["areas"].entries() {
         out.push(format!("{a:<16}{}", coverage_row(cells)));
     }
-    out.push(format!("{:<16}{}", "total", coverage_row(&coverage_value(&total))));
+    out.push(format!(
+        "{:<16}{}",
+        "total",
+        coverage_row(&coverage_value(&total))
+    ));
     if !cov["subsystems"].entries().is_empty() {
         out.push("the game's code by subsystem:".into());
     }
@@ -907,8 +1208,14 @@ fn coverage_text(cov: &Value, frontier: &[Value]) -> Vec<String> {
         commas(run.iter().map(|f| f["bytes"].int()).sum()),
         commas(frontier.iter().map(|f| f["bytes"].int()).sum())
     ));
-    let n: usize = cov["unreached"].entries().iter().map(|(_, v)| v.list().len()).sum();
-    out.push(format!("hand-written functions that no session reaches: {n}"));
+    let n: usize = cov["unreached"]
+        .entries()
+        .iter()
+        .map(|(_, v)| v.list().len())
+        .sum();
+    out.push(format!(
+        "hand-written functions that no session reaches: {n}"
+    ));
     for (a, fns) in cov["unreached"].entries() {
         let mut line = format!("  {a} ({}):", fns.list().len());
         for name in fns.list() {
@@ -932,17 +1239,31 @@ pub fn write_value(path: &str, v: &Value) -> Res<()> {
 /// `recomp report`.
 pub fn main(argv: &[String]) -> i32 {
     let root = repo_root();
-    let mut args = Args::parse(argv, &["--overrides", "--src", "--frontier", "--out"], &[], &["--coverage"]);
+    let mut args = Args::parse(
+        argv,
+        &["--overrides", "--src", "--frontier", "--out"],
+        &[],
+        &["--coverage"],
+    );
     let exe = args.positional(0, "exe");
-    let toml_path = args.value("--overrides").unwrap_or_else(|| path_str(&root.join("civ3").join("overrides.toml")));
-    let src = args.value("--src").unwrap_or_else(|| path_str(&root.join("civ3")));
-    let frontier: usize = args.value("--frontier").map_or(30, |v| v.parse().expect("--frontier takes a number"));
+    let toml_path = args
+        .value("--overrides")
+        .unwrap_or_else(|| path_str(&root.join("civ3").join("overrides.toml")));
+    let src = args
+        .value("--src")
+        .unwrap_or_else(|| path_str(&root.join("civ3")));
+    let frontier: usize = args
+        .value("--frontier")
+        .map_or(30, |v| v.parse().expect("--frontier takes a number"));
     let coverage = args.values("--coverage");
     args.finish(1);
     let run = || -> Res<Value> {
         let table = load_areas()?;
         let kept = load_kept(&path_str(&data_dir().join("kept.toml")))?;
-        let sessions: Vec<Session> = coverage.iter().map(|p| read_coverage(p)).collect::<Res<_>>()?;
+        let sessions: Vec<Session> = coverage
+            .iter()
+            .map(|p| read_coverage(p))
+            .collect::<Res<_>>()?;
         let r = report(&exe, &toml_path, &src, &table, &kept, &sessions)?;
         let md5 = Image::load(&exe)?.md5;
         for (path, ss) in coverage.iter().zip(&sessions) {

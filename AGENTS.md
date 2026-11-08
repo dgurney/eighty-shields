@@ -50,7 +50,7 @@ goes in it, with its evidence.
 ## Build and run
 
 ```sh
-uv sync --project tools --frozen   # the recompiler's Python environment (add --extra test for its tests)
+uv sync --project tools --frozen --extra test   # the Python tester's environment, for its tests only
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=$PWD/game_gog
 ninja -C build
 CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
@@ -59,8 +59,9 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
 - `./run.sh [args]` does all of this. `game_gog` is GOG's installer extracted by
   `tools/extract-gog.sh`, or a link to a GOG install. The build uses the 1.22 files of
   GOG's release (`docs/re/install.md`).
-- Configure reruns the recompiler when `tools/recomp/*.py`, its metadata or the input
-  binaries change.
+- Configure builds the recompiler (`tools/tester/crates/recomp`) with cargo and reruns it
+  when its sources, its metadata or the input binaries change. `tools/tests/recomp.sh`
+  runs its other commands; `recomp dump <file>` prints its binary files.
 - Check that a change compiles with both GCC and Clang: configure a second build with
   `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`.
 - macOS (Apple silicon): dependencies from Homebrew (README); `CIV3R_CONTROL`'s Unix
@@ -179,4 +180,4 @@ without a long run.
   `tools/tests/golden-check.sh`.
 - Recompiler failures show up at runtime as traps with a guest address and a host
   backtrace. The usual cause is a missed indirect-jump target, such as a switch table:
-  see `resolve_switch` in `tools/recomp/cfg.py`.
+  see `resolve_switch` in `tools/tester/crates/recomp/src/cfg.rs`.

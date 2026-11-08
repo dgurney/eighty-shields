@@ -30,7 +30,11 @@ fn stack_bytes(i: &Instruction) -> i64 {
     match i.op0_kind() {
         OK::Register => {
             let r = i.op0_register();
-            if r.is_segment_register() { 4 } else { r.size() as i64 }
+            if r.is_segment_register() {
+                4
+            } else {
+                r.size() as i64
+            }
         }
         OK::Memory => i.memory_size().size() as i64,
         OK::Immediate16 | OK::Immediate8to16 => 2,
@@ -52,7 +56,10 @@ pub struct StackDepths<'a> {
 
 impl<'a> StackDepths<'a> {
     pub fn new(prog: &'a Program) -> Self {
-        StackDepths { prog, pops: FxMap::default() }
+        StackDepths {
+            prog,
+            pops: FxMap::default(),
+        }
     }
 
     /// Argument bytes an import pops: known from a stdcall-decorated name.
@@ -84,7 +91,14 @@ impl<'a> StackDepths<'a> {
             match b.kind {
                 Kind::Ret => {
                     let i = &b.last().i;
-                    add(&mut ns, Some(if i.op_count() != 0 { i.immediate(0) as i64 } else { 0 }));
+                    add(
+                        &mut ns,
+                        Some(if i.op_count() != 0 {
+                            i.immediate(0) as i64
+                        } else {
+                            0
+                        }),
+                    );
                 }
                 Kind::Tail | Kind::Tailcc => {
                     let n = self.callee_pops(b.target.unwrap());
@@ -111,7 +125,13 @@ impl<'a> StackDepths<'a> {
     }
 
     pub fn is_chkstk_call(&self, i: &Instruction) -> bool {
-        i.flow_control() == F::Call && i.op0_kind() == OK::NearBranch32 && self.prog.img.read(i.near_branch_target(), CHKSTK.len() as u64) == CHKSTK
+        i.flow_control() == F::Call
+            && i.op0_kind() == OK::NearBranch32
+            && self
+                .prog
+                .img
+                .read(i.near_branch_target(), CHKSTK.len() as u64)
+                == CHKSTK
     }
 
     /// esp and ebp relative to the entry esp after `i` (None: unknown).
@@ -124,7 +144,11 @@ impl<'a> StackDepths<'a> {
                 if i.op0_kind() == OK::Register && full32(i.op0_register()) == R::ESP {
                     return (None, ebp);
                 }
-                let nebp = if i.op0_kind() == OK::Register && full32(i.op0_register()) == R::EBP { None } else { ebp };
+                let nebp = if i.op0_kind() == OK::Register && full32(i.op0_register()) == R::EBP {
+                    None
+                } else {
+                    ebp
+                };
                 return (Some(sp + stack_bytes(i)), nebp);
             }
             M::Pushfd => return (Some(sp - 4), ebp),
@@ -134,7 +158,12 @@ impl<'a> StackDepths<'a> {
             M::Pushad => return (Some(sp - 32), ebp),
             M::Popad => return (Some(sp + 32), None),
             M::Leave => return (ebp.map(|b| b + 4), None),
-            M::Enter => return (Some(sp - 4 - (i.immediate(0) & 0xFFFF) as i64), Some(sp - 4)),
+            M::Enter => {
+                return (
+                    Some(sp - 4 - (i.immediate(0) & 0xFFFF) as i64),
+                    Some(sp - 4),
+                );
+            }
             _ => {}
         }
         if matches!(i.flow_control(), F::Call | F::IndirectCall) {
@@ -142,21 +171,36 @@ impl<'a> StackDepths<'a> {
             return (n.map(|n| sp + n), ebp);
         }
         let (writes_ebp, writes_esp) = with_info(i, |info| {
-            let written = |r: R| info.used_registers().iter().any(|u| is_write_access(u.access()) && full32(u.register()) == r);
+            let written = |r: R| {
+                info.used_registers()
+                    .iter()
+                    .any(|u| is_write_access(u.access()) && full32(u.register()) == r)
+            };
             (written(R::EBP), written(R::ESP))
         });
         let (mut nesp, mut nebp) = (esp, ebp);
         if writes_ebp {
-            nebp = if mn == M::Mov && i.op1_kind() == OK::Register && i.op1_register() == R::ESP { esp } else { None };
+            nebp = if mn == M::Mov && i.op1_kind() == OK::Register && i.op1_register() == R::ESP {
+                esp
+            } else {
+                None
+            };
         }
         if writes_esp {
             nesp = None;
-            if matches!(mn, M::Add | M::Sub) && i.op0_kind() == OK::Register && matches!(i.op1_kind(), OK::Immediate8to32 | OK::Immediate32) {
+            if matches!(mn, M::Add | M::Sub)
+                && i.op0_kind() == OK::Register
+                && matches!(i.op1_kind(), OK::Immediate8to32 | OK::Immediate32)
+            {
                 let v = signed32(i.immediate(1));
                 nesp = Some(if mn == M::Add { sp + v } else { sp - v });
             } else if mn == M::Mov && i.op1_kind() == OK::Register && i.op1_register() == R::EBP {
                 nesp = ebp;
-            } else if mn == M::Lea && i.memory_base() == R::EBP && i.memory_index() == R::None && ebp.is_some() {
+            } else if mn == M::Lea
+                && i.memory_base() == R::EBP
+                && i.memory_index() == R::None
+                && ebp.is_some()
+            {
                 nesp = Some(ebp.unwrap() + signed32(i.memory_displacement64()));
             }
         }
@@ -175,11 +219,21 @@ impl<'a> StackDepths<'a> {
     /// The depths the function's paths reach block `va` at (as in walk).
     pub fn block_depths(&mut self, f: &Function, va: u32) -> BTreeSet<Depth> {
         let (_, _, states) = self.walk_states(f);
-        states.get(&va).map(|s| s.iter().map(|(esp, _)| *esp).collect()).unwrap_or_default()
+        states
+            .get(&va)
+            .map(|s| s.iter().map(|(esp, _)| *esp).collect())
+            .unwrap_or_default()
     }
 
     #[allow(clippy::type_complexity)]
-    fn walk_states(&mut self, f: &Function) -> (OrdMap<u32, BTreeSet<Depth>>, FxSet<(u32, u32, i64)>, FxMap<u32, Vec<(Depth, Depth)>>) {
+    fn walk_states(
+        &mut self,
+        f: &Function,
+    ) -> (
+        OrdMap<u32, BTreeSet<Depth>>,
+        FxSet<(u32, u32, i64)>,
+        FxMap<u32, Vec<(Depth, Depth)>>,
+    ) {
         let mut rets: OrdMap<u32, BTreeSet<Depth>> = OrdMap::new();
         let mut tails = FxSet::default();
         let mut states: FxMap<u32, Vec<(Depth, Depth)>> = FxMap::default();
@@ -205,9 +259,17 @@ impl<'a> StackDepths<'a> {
                     continue;
                 }
                 (esp, ebp) = self.step(i, esp, ebp);
-                if ins.mn() == M::Mov && i.op0_kind() == OK::Register && i.op0_register() == R::EAX && i.op1_kind() == OK::Immediate32 {
+                if ins.mn() == M::Mov
+                    && i.op0_kind() == OK::Register
+                    && i.op0_register() == R::EAX
+                    && i.op1_kind() == OK::Immediate32
+                {
                     chkstk = Some(i.immediate(1) as i64);
-                } else if with_info(i, |info| info.used_registers().iter().any(|u| full32(u.register()) == R::EAX && is_write_access(u.access()))) {
+                } else if with_info(i, |info| {
+                    info.used_registers()
+                        .iter()
+                        .any(|u| full32(u.register()) == R::EAX && is_write_access(u.access()))
+                }) {
                     chkstk = None;
                 }
             }
@@ -219,10 +281,18 @@ impl<'a> StackDepths<'a> {
                 }
             }
             // Once esp is unknown, so is everything derived from ebp.
-            let st = if esp.is_some() { (esp, ebp) } else { (None, None) };
+            let st = if esp.is_some() {
+                (esp, ebp)
+            } else {
+                (None, None)
+            };
             for &s in &b.succs {
                 let seen = states.entry(s).or_default();
-                let nst = if seen.contains(&st) || seen.len() < MAX_STATES { st } else { (None, None) };
+                let nst = if seen.contains(&st) || seen.len() < MAX_STATES {
+                    st
+                } else {
+                    (None, None)
+                };
                 if !seen.contains(&nst) {
                     seen.push(nst);
                     work.push((s, nst.0, nst.1));

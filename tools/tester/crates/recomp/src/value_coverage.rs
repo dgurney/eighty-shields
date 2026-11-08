@@ -27,7 +27,9 @@ use crate::map;
 use crate::overrides;
 use crate::pe::Image;
 use crate::report::write_value;
-use crate::util::{OrdMap, Res, RecompileError, commas, os_error, path_str, read_file, read_text, repo_root};
+use crate::util::{
+    OrdMap, RecompileError, Res, commas, os_error, path_str, read_file, read_text, repo_root,
+};
 use crate::value::Value;
 use std::path::Path;
 
@@ -40,7 +42,9 @@ struct Ranges {
 }
 
 fn field(s: Option<&str>, path: &str) -> Res<u64> {
-    let Some(s) = s else { bail!("{path}: a line too short") };
+    let Some(s) = s else {
+        bail!("{path}: a line too short")
+    };
     u64::from_str_radix(s, 16).map_err(|e| RecompileError(format!("{path}: {e}")))
 }
 
@@ -143,7 +147,10 @@ impl Snapshot {
             at += 8;
             let mut off = 0usize;
             while off < size {
-                memory.insert(a + off as u64, (at + off, at + size.min(off + PAGE as usize)));
+                memory.insert(
+                    a + off as u64,
+                    (at + off, at + size.min(off + PAGE as usize)),
+                );
                 off += PAGE as usize;
             }
             at += size;
@@ -157,21 +164,46 @@ impl Snapshot {
         let mut freed: OrdMap<u64, (u64, u64)> = OrdMap::new();
         for line in read_text(&path)?.lines() {
             let mut f = line.split_whitespace();
-            let (base, size, site) = (field(f.next(), &path)?, field(f.next(), &path)?, field(f.next(), &path)?);
+            let (base, size, site) = (
+                field(f.next(), &path)?,
+                field(f.next(), &path)?,
+                field(f.next(), &path)?,
+            );
             let state = f.next().unwrap_or("");
-            if state == "live" { blocks.insert(base, (size, site)) } else { freed.insert(base, (size, site)) }
+            if state == "live" {
+                blocks.insert(base, (size, site))
+            } else {
+                freed.insert(base, (size, site))
+            }
         }
-        let live = Spans::new(blocks.iter().map(|(a, (size, site))| (*a, ((*size + 3) & !3, *site))).collect());
+        let live = Spans::new(
+            blocks
+                .iter()
+                .map(|(a, (size, site))| (*a, ((*size + 3) & !3, *site)))
+                .collect(),
+        );
         let freed = Spans::new(freed);
         let mut hle: OrdMap<u64, (u64, (u64, String))> = OrdMap::new();
         let path = file(format!("{n}_hle.txt"));
         for line in read_text(&path)?.lines() {
             let mut f = line.split_whitespace();
-            let (base, size, caller) = (field(f.next(), &path)?, field(f.next(), &path)?, field(f.next(), &path)?);
+            let (base, size, caller) = (
+                field(f.next(), &path)?,
+                field(f.next(), &path)?,
+                field(f.next(), &path)?,
+            );
             hle.insert(base, (size, (caller, f.next().unwrap_or("").to_string())));
         }
         let hle = Spans::new(hle);
-        Ok(Snapshot { memory, data, covered, blocks, live, freed, hle })
+        Ok(Snapshot {
+            memory,
+            data,
+            covered,
+            blocks,
+            live,
+            freed,
+            hle,
+        })
     }
 
     fn page(&self, base: u64) -> Option<&[u8]> {
@@ -181,7 +213,9 @@ impl Snapshot {
 
 /// The runs of `new` that differ from `old` (all of it without one).
 fn changed_runs(old: Option<&[u8]>, new: &[u8], base: u64) -> Vec<(u64, u64)> {
-    let Some(old) = old.filter(|o| o.len() == new.len()) else { return vec![(base, base + new.len() as u64)] };
+    let Some(old) = old.filter(|o| o.len() == new.len()) else {
+        return vec![(base, base + new.len() as u64)];
+    };
     if old == new {
         return Vec::new();
     }
@@ -215,15 +249,44 @@ pub fn report(exe: &str, root: &str) -> Res<Value> {
     let img = Image::load(exe)?;
     let progs = load_programs(exe)?;
     let names = Names::new(&progs)?;
-    let g = overrides::names(&path_str(&repo_root().join("civ3").join("overrides.toml")), &img)?;
-    let mut globals: Vec<(u64, u64, String)> =
-        g.globals.iter().map(|(n, a)| (*a as u64, *a as u64 + g.sizes.get(n).copied().unwrap_or(4) as u64, n.clone())).collect();
+    let g = overrides::names(
+        &path_str(&repo_root().join("civ3").join("overrides.toml")),
+        &img,
+    )?;
+    let mut globals: Vec<(u64, u64, String)> = g
+        .globals
+        .iter()
+        .map(|(n, a)| {
+            (
+                *a as u64,
+                *a as u64 + g.sizes.get(n).copied().unwrap_or(4) as u64,
+                n.clone(),
+            )
+        })
+        .collect();
     globals.sort();
     let gstarts: Vec<u64> = globals.iter().map(|g| g.0).collect();
-    let Some(data) = img.sections.iter().find(|s| s.name == ".data") else { bail!("{exe} has no .data section") };
+    let Some(data) = img.sections.iter().find(|s| s.name == ".data") else {
+        bail!("{exe} has no .data section")
+    };
     let (data_lo, data_hi) = (data.va as u64, (data.end() + PAGE - 1) & !(PAGE - 1));
-    let site_name = |site: u64| if site != 0 { names.where_(site - 1) } else { "unknown".to_string() };
-    let hle_name = |kind: &str, caller: u64| format!("hle {kind} {}", if caller != 0 { site_name(caller) } else { "the HLE".to_string() });
+    let site_name = |site: u64| {
+        if site != 0 {
+            names.where_(site - 1)
+        } else {
+            "unknown".to_string()
+        }
+    };
+    let hle_name = |kind: &str, caller: u64| {
+        format!(
+            "hle {kind} {}",
+            if caller != 0 {
+                site_name(caller)
+            } else {
+                "the HLE".to_string()
+            }
+        )
+    };
 
     // Uncovered bytes by place: changed in place, or in new blocks.
     let mut changed: OrdMap<String, i64> = OrdMap::new();
@@ -265,7 +328,9 @@ pub fn report(exe: &str, root: &str) -> Res<Value> {
                                     // Where the uncovered bytes from `at` are, up to
                                     // where that ends (by `hi`), counted in `changed`
                                     // or `fresh`.
-                                    let (end, key, is_fresh) = if let Some((base, end, site)) = cur.live.at(at) {
+                                    let (end, key, is_fresh) = if let Some((base, end, site)) =
+                                        cur.live.at(at)
+                                    {
                                         let end = hi.min(end);
                                         let same = prev.blocks.get(&base) == cur.blocks.get(&base);
                                         (end, format!("heap {}", site_name(site)), !same)
@@ -277,9 +342,16 @@ pub fn report(exe: &str, root: &str) -> Res<Value> {
                                         } else if let Some(span) = cur.hle.at(at) {
                                             let (caller, kind) = &span.2;
                                             end = end.min(span.1).min(cur.freed.next_start(at));
-                                            (end, hle_name(kind, *caller), prev.hle.at(at).as_ref() != Some(&span))
+                                            (
+                                                end,
+                                                hle_name(kind, *caller),
+                                                prev.hle.at(at).as_ref() != Some(&span),
+                                            )
                                         } else if data_lo <= at && at < data_hi {
-                                            end = end.min(data_hi).min(cur.freed.next_start(at)).min(cur.hle.next_start(at));
+                                            end = end
+                                                .min(data_hi)
+                                                .min(cur.freed.next_start(at))
+                                                .min(cur.hle.next_start(at));
                                             let k = gstarts.partition_point(|s| *s <= at);
                                             let inside = k > 0 && at < globals[k - 1].1;
                                             if inside {
@@ -290,16 +362,26 @@ pub fn report(exe: &str, root: &str) -> Res<Value> {
                                                 }
                                                 end = end.min((at | (PAGE - 1)) + 1);
                                             }
-                                            let place = if inside { globals[k - 1].2.clone() } else { format!("page {:08x}", at & !(PAGE - 1)) };
+                                            let place = if inside {
+                                                globals[k - 1].2.clone()
+                                            } else {
+                                                format!("page {:08x}", at & !(PAGE - 1))
+                                            };
                                             (end, format!("data {place}"), false)
                                         } else {
-                                            end = end.min((at | (PAGE - 1)) + 1).min(cur.freed.next_start(at)).min(cur.hle.next_start(at));
+                                            end = end
+                                                .min((at | (PAGE - 1)) + 1)
+                                                .min(cur.freed.next_start(at))
+                                                .min(cur.hle.next_start(at));
                                             (end, format!("other {:08x}", at & !(PAGE - 1)), false)
                                         }
                                     };
-                                    *(if is_fresh { &mut fresh } else { &mut changed }).entry_or(key.clone(), || 0) += (end - at) as i64;
+                                    *(if is_fresh { &mut fresh } else { &mut changed })
+                                        .entry_or(key.clone(), || 0) += (end - at) as i64;
                                     let kind = key.split(' ').next().unwrap().to_string();
-                                    *by_session.entry_or(name.clone(), OrdMap::new).entry_or(kind, || 0) += (end - at) as i64;
+                                    *by_session
+                                        .entry_or(name.clone(), OrdMap::new)
+                                        .entry_or(kind, || 0) += (end - at) as i64;
                                     at = end;
                                 }
                             }
@@ -310,7 +392,13 @@ pub fn report(exe: &str, root: &str) -> Res<Value> {
             prev = Some(cur);
         }
         if let Some(prev) = &prev {
-            let walked = |base: u64, size: u64| -> i64 { prev.covered.covered(base, base + size).iter().map(|(lo, hi)| (hi - lo) as i64).sum() };
+            let walked = |base: u64, size: u64| -> i64 {
+                prev.covered
+                    .covered(base, base + size)
+                    .iter()
+                    .map(|(lo, hi)| (hi - lo) as i64)
+                    .sum()
+            };
             for (base, (size, site)) in prev.blocks.iter() {
                 let s = live.entry_or(site_name(*site), || [0; 3]);
                 s[0] += 1;
@@ -329,7 +417,13 @@ pub fn report(exe: &str, root: &str) -> Res<Value> {
             }
         }
     }
-    let counts = |m: &OrdMap<String, i64>| Value::Map(m.iter().map(|(k, v)| (k.clone(), Value::from(*v))).collect());
+    let counts = |m: &OrdMap<String, i64>| {
+        Value::Map(
+            m.iter()
+                .map(|(k, v)| (k.clone(), Value::from(*v)))
+                .collect(),
+        )
+    };
     Ok(map! {
         "sessions" => Value::Map(by_session.iter().map(|(k, v)| (k.clone(), counts(v))).collect()),
         "changed" => counts(&changed),
@@ -343,9 +437,13 @@ fn print_report(r: &Value, top: usize) {
     let mut sessions: Vec<&(String, Value)> = r["sessions"].entries().iter().collect();
     sessions.sort_by_key(|(k, _)| k.as_str());
     for (s, kinds) in sessions {
-        let mut items: Vec<(&String, i64)> = kinds.entries().iter().map(|(k, v)| (k, v.int())).collect();
+        let mut items: Vec<(&String, i64)> =
+            kinds.entries().iter().map(|(k, v)| (k, v.int())).collect();
         items.sort();
-        let list: Vec<String> = items.iter().map(|(k, v)| format!("{k} {}", commas(*v))).collect();
+        let list: Vec<String> = items
+            .iter()
+            .map(|(k, v)| format!("{k} {}", commas(*v)))
+            .collect();
         println!("  {s}: {}", list.join(", "));
     }
     let mut total: OrdMap<String, i64> = OrdMap::new();
@@ -358,9 +456,16 @@ fn print_report(r: &Value, top: usize) {
     items.sort_by_key(|(_, v)| -**v);
     let of = |map: &Value, k: &str| map.get(k).map_or(0, Value::int);
     for (k, v) in items.into_iter().take(top) {
-        println!("  {:>12}  {k}  ({} + {})", commas(*v), commas(of(&r["changed"], k)), commas(of(&r["fresh"], k)));
+        println!(
+            "  {:>12}  {k}  ({} + {})",
+            commas(*v),
+            commas(of(&r["changed"], k)),
+            commas(of(&r["fresh"], k))
+        );
     }
-    println!("top {top} allocation sites by live bytes at the sessions' last hashes (blocks, bytes, walked):");
+    println!(
+        "top {top} allocation sites by live bytes at the sessions' last hashes (blocks, bytes, walked):"
+    );
     let mut sites: Vec<&(String, Value)> = r["live"].entries().iter().collect();
     sites.sort_by_key(|(_, v)| -(v["bytes"].int() - v["covered"].int()));
     for (k, v) in sites.into_iter().take(top) {
@@ -379,7 +484,9 @@ pub fn main(argv: &[String]) -> i32 {
     let mut args = Args::parse(argv, &["--out", "--top"], &[], &[]);
     let (exe, dir) = (args.positional(0, "exe"), args.positional(1, "dir"));
     args.finish(2);
-    let top: usize = args.value("--top").map_or(40, |v| v.parse().expect("--top takes a number"));
+    let top: usize = args
+        .value("--top")
+        .map_or(40, |v| v.parse().expect("--top takes a number"));
     let run = || -> Res<()> {
         let r = report(&exe, &dir)?;
         print_report(&r, top);
@@ -408,14 +515,20 @@ mod tests {
         new[3] = 1;
         new[4] = 1;
         new[150] = 1;
-        assert_eq!(changed_runs(Some(&old), &new, 0x1000), vec![(0x1003, 0x1005), (0x1096, 0x1097)]);
+        assert_eq!(
+            changed_runs(Some(&old), &new, 0x1000),
+            vec![(0x1003, 0x1005), (0x1096, 0x1097)]
+        );
         assert_eq!(changed_runs(None, &new, 0x1000), vec![(0x1000, 0x10C8)]);
         assert!(changed_runs(Some(&old), &old, 0).is_empty());
     }
 
     #[test]
     fn uncovered_runs() {
-        let r = Ranges { starts: vec![10, 30], ends: vec![20, 40] };
+        let r = Ranges {
+            starts: vec![10, 30],
+            ends: vec![20, 40],
+        };
         assert_eq!(r.uncovered(5, 35), vec![(5, 10), (20, 30)]);
         assert_eq!(r.covered(15, 35), vec![(15, 20), (30, 35)]);
     }

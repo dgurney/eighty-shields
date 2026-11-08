@@ -44,5 +44,7 @@ pub fn dump_file(path: &str) -> util::Res<String> {
     if data.starts_with(value::MAGIC) {
         return Ok(value::to_text(&value::Value::decode(&data)?));
     }
-    Err(util::RecompileError(format!("{path} is not a binary file of the recompiler")))
+    Err(util::RecompileError(format!(
+        "{path} is not a binary file of the recompiler"
+    )))
 }

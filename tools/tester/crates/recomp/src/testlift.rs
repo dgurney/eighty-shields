@@ -16,7 +16,7 @@ use crate::emit::{ModuleInfo, analyze_flags, analyze_returns};
 use crate::lift::{FLAGS, FunctionLifter, iced_flag};
 use crate::metadata::{Metadata, metadata_for};
 use crate::pe::{Image, Section};
-use crate::util::{FxMap, Res, RecompileError, read_file};
+use crate::util::{FxMap, RecompileError, Res, read_file};
 use iced_x86::FlowControl as F;
 use rayon::prelude::*;
 
@@ -61,7 +61,13 @@ fn dump_program(o: &mut Out, name: &str, prog: &Program) {
     o.u32(img.sections.len() as u32);
     for s in &img.sections {
         o.text(&s.name);
-        for v in [s.va, s.vsize, s.raw_size, s.executable as u32, s.writable as u32] {
+        for v in [
+            s.va,
+            s.vsize,
+            s.raw_size,
+            s.executable as u32,
+            s.writable as u32,
+        ] {
             o.u32(v);
         }
     }
@@ -156,7 +162,8 @@ impl In<'_> {
 
     fn text(&mut self) -> String {
         let n = self.u32() as usize;
-        let s = String::from_utf8(self.data[self.at..self.at + n].to_vec()).expect("a string that is not UTF-8");
+        let s = String::from_utf8(self.data[self.at..self.at + n].to_vec())
+            .expect("a string that is not UTF-8");
         self.at += n;
         s
     }
@@ -167,7 +174,11 @@ impl In<'_> {
 /// was a call) before the read, in its block.
 fn flag_provider(prog: &Program, warning: &str) -> String {
     fn hex8(s: &str) -> Option<u32> {
-        if s.len() != 8 || !s.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) {
+        if s.len() != 8
+            || !s
+                .bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+        {
             return None;
         }
         u32::from_str_radix(s, 16).ok()
@@ -178,16 +189,27 @@ fn flag_provider(prog: &Program, warning: &str) -> String {
         let ip = hex8(rest.get(..8)?)?;
         let rest = rest.get(8..)?.strip_prefix(": ")?;
         let word = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_alphanumeric() || c == '_');
-        if let Some(f) = rest.strip_prefix("reads flag ").and_then(|r| r.strip_suffix(" after call (assumed false)")) {
+        if let Some(f) = rest
+            .strip_prefix("reads flag ")
+            .and_then(|r| r.strip_suffix(" after call (assumed false)"))
+        {
             return word(f).then_some((entry, ip, f, false));
         }
-        if let Some(f) = rest.strip_prefix("flag ").and_then(|r| r.strip_suffix(" live out of block after call/div")) {
+        if let Some(f) = rest
+            .strip_prefix("flag ")
+            .and_then(|r| r.strip_suffix(" live out of block after call/div"))
+        {
             return word(f).then_some((entry, ip, f, true));
         }
         None
     };
-    let Some((entry, ip, flag, inclusive)) = parse() else { return String::new() };
-    let k = FLAGS.iter().position(|f| *f == flag).expect("a flag's name");
+    let Some((entry, ip, flag, inclusive)) = parse() else {
+        return String::new();
+    };
+    let k = FLAGS
+        .iter()
+        .position(|f| *f == flag)
+        .expect("a flag's name");
     let bit = iced_flag(k);
     for b in &prog.functions[&entry].blocks {
         if !b.insns.iter().any(|ins| ins.ip() == ip) {
@@ -198,7 +220,9 @@ fn flag_provider(prog: &Program, warning: &str) -> String {
             if ins.ip() == ip && !inclusive {
                 break;
             }
-            if matches!(ins.i.flow_control(), F::Call | F::IndirectCall) || ins.i.rflags_modified() & bit != 0 {
+            if matches!(ins.i.flow_control(), F::Call | F::IndirectCall)
+                || ins.i.rflags_modified() & bit != 0
+            {
                 provider = ins.mn_name();
             }
             if ins.ip() == ip {
@@ -274,12 +298,20 @@ pub fn lift_tests(code: &[u8], request: &LiftRequest) -> Res<(Lifted, Program)> 
     let module = ModuleInfo::new(&prog, "dt", names);
     let mut warnings = prog.warnings.clone();
     for f in prog.funcs() {
-        warnings.extend(f.trap_reasons.iter().map(|r| format!("{:08x}: {r}", f.entry)));
+        warnings.extend(
+            f.trap_reasons
+                .iter()
+                .map(|r| format!("{:08x}: {r}", f.entry)),
+        );
     }
     let live = analyze_flags(&mut prog)?;
     analyze_returns(&mut prog, &mut warnings)?;
     let hand: rustc_hash::FxHashSet<u32> = request.hand_written.iter().map(|h| h.0).collect();
-    let todo: Vec<u32> = entries.iter().copied().filter(|e| !hand.contains(e)).collect();
+    let todo: Vec<u32> = entries
+        .iter()
+        .copied()
+        .filter(|e| !hand.contains(e))
+        .collect();
     let this = &prog;
     let results: Vec<Res<(u32, String, Vec<String>)>> = todo
         .par_iter()
@@ -295,7 +327,13 @@ pub fn lift_tests(code: &[u8], request: &LiftRequest) -> Res<(Lifted, Program)> 
         funcs.push((e, text));
         warnings.extend(w);
     }
-    let warnings = warnings.into_iter().map(|w| { let p = flag_provider(&prog, &w); (w, p) }).collect();
+    let warnings = warnings
+        .into_iter()
+        .map(|w| {
+            let p = flag_provider(&prog, &w);
+            (w, p)
+        })
+        .collect();
     Ok((Lifted { warnings, funcs }, prog))
 }
 
@@ -348,7 +386,10 @@ pub fn run_dump_programs(game_dir: &str, out: &str) -> Res<()> {
 }
 
 pub fn run_lift_tests(request: &str, response: &str, jobs: usize) -> Res<()> {
-    let pool = rayon::ThreadPoolBuilder::new().num_threads(jobs).build().map_err(|e| RecompileError(e.to_string()))?;
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(jobs)
+        .build()
+        .map_err(|e| RecompileError(e.to_string()))?;
     pool.install(|| {
         let (code_path, req) = decode_request(&read_file(request)?);
         if req.snippets.is_empty() {

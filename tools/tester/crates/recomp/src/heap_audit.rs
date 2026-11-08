@@ -22,7 +22,10 @@ use crate::bail;
 use crate::map;
 use crate::overrides::parse_table;
 use crate::report::write_value;
-use crate::util::{FxMap, FxSet, OrdMap, Res, RecompileError, commas, data_dir, os_error, path_str, read_text, stem};
+use crate::util::{
+    FxMap, FxSet, OrdMap, RecompileError, Res, commas, data_dir, os_error, path_str, read_text,
+    stem,
+};
 use crate::value::Value;
 use iced_x86::{Mnemonic as M, OpKind as OK};
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,7 +34,10 @@ use std::collections::{BTreeMap, BTreeSet};
 /// bytes of its last dword past the terminator, which their results do not depend
 /// on: a reader of theirs is one when the unset bytes it reads are always the last
 /// of a dword whose first byte was written.
-const STRING_SCANS: [&str; 10] = ["strlen", "strcpy", "strcat", "strchr", "strrchr", "strstr", "strcmp", "strncpy", "strncmp", "memchr"];
+const STRING_SCANS: [&str; 10] = [
+    "strlen", "strcpy", "strcat", "strchr", "strrchr", "strstr", "strcmp", "strncpy", "strncmp",
+    "memchr",
+];
 
 /// The reads of one instruction (host: of one call of host code).
 #[derive(Default)]
@@ -74,9 +80,15 @@ fn load_logs(paths: &[String]) -> Res<Logs> {
             let hex = |k: usize| u64::from_str_radix(f[k], 16).map_err(|e| bad(&e));
             let dec = |k: usize| f[k].parse::<i64>().map_err(|e| bad(&e));
             let (func, ip, caller, site) = (hex(3)?, hex(4)?, hex(5)?, hex(6)?);
-            let (size, offset, run, pos, read, n) = (dec(7)?, dec(8)?, dec(9)?, dec(10)?, dec(11)?, dec(12)?);
+            let (size, offset, run, pos, read, n) =
+                (dec(7)?, dec(8)?, dec(9)?, dec(10)?, dec(11)?, dec(12)?);
             let host = by == "host";
-            let r = reads.entry((ip, host)).or_insert_with(|| Read { function: func, ip, host, ..Read::default() });
+            let r = reads.entry((ip, host)).or_insert_with(|| Read {
+                function: func,
+                ip,
+                host,
+                ..Read::default()
+            });
             if pos == 0 || pos + run != read {
                 r.inside = true;
             }
@@ -104,10 +116,16 @@ fn load_logs(paths: &[String]) -> Res<Logs> {
 /// data/heap-reads.toml's classes of the readers, by instruction.
 fn classes() -> Res<FxMap<u64, String>> {
     let path = reads_path();
-    let table = parse_table(&read_text(&path)?).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+    let table =
+        parse_table(&read_text(&path)?).map_err(|e| RecompileError(format!("{path}: {e}")))?;
     let mut out = FxMap::default();
     for (class, ips) in &table {
-        for ip in ips.as_array().into_iter().flatten().filter_map(toml::Value::as_integer) {
+        for ip in ips
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(toml::Value::as_integer)
+        {
             out.insert(ip as u64, class.clone());
         }
     }
@@ -129,20 +147,45 @@ pub fn report(exe: &str, logs: &str) -> Res<Value> {
     let (reads, blocks) = load_logs(&paths)?;
     let sessions: Vec<Value> = paths.iter().map(|p| Value::from(stem(p))).collect();
     let known = classes()?;
-    let where_ = |ip: u64| if ip != 0 { names.where_(ip) } else { "host code".to_string() };
+    let where_ = |ip: u64| {
+        if ip != 0 {
+            names.where_(ip)
+        } else {
+            "host code".to_string()
+        }
+    };
     // A call by its return address, as the call's `function+offset`.
-    let site = |ret: u64| if ret != 0 { where_(ret - 1) } else { "unknown".to_string() };
+    let site = |ret: u64| {
+        if ret != 0 {
+            where_(ret - 1)
+        } else {
+            "unknown".to_string()
+        }
+    };
     // `and m, 0` or `or m, -1`: what it reads it replaces whole.
     let overwrites = |ip: u64| -> bool {
-        let Some(ins) = names.prog(ip).decode(ip) else { return false };
+        let Some(ins) = names.prog(ip).decode(ip) else {
+            return false;
+        };
         if ins.i.op_count() != 2 || ins.i.op0_kind() != OK::Memory {
             return false;
         }
-        if !matches!(ins.i.op1_kind(), OK::Immediate8 | OK::Immediate32 | OK::Immediate8to32 | OK::Immediate16 | OK::Immediate8to16) {
+        if !matches!(
+            ins.i.op1_kind(),
+            OK::Immediate8
+                | OK::Immediate32
+                | OK::Immediate8to32
+                | OK::Immediate16
+                | OK::Immediate8to16
+        ) {
             return false;
         }
         let bits = 8 * ins.i.memory_size().size() as u32;
-        let ones: u64 = if bits >= 64 { u64::MAX } else { (1u64 << bits) - 1 };
+        let ones: u64 = if bits >= 64 {
+            u64::MAX
+        } else {
+            (1u64 << bits) - 1
+        };
         let v = ins.i.immediate(1) & ones;
         (ins.mn() == M::And && v == 0) || (ins.mn() == M::Or && v == ones)
     };
@@ -167,7 +210,11 @@ pub fn report(exe: &str, logs: &str) -> Res<Value> {
     };
     let mut rows: Vec<Value> = Vec::new();
     for ((ip, host), r) in &reads {
-        let at = if *host { format!("{} (host)", where_(*ip)) } else { where_(*ip) };
+        let at = if *host {
+            format!("{} (host)", where_(*ip))
+        } else {
+            where_(*ip)
+        };
         let callers: BTreeSet<String> = r.callers.iter().map(|c| site(*c)).collect();
         let sites: BTreeSet<String> = r.sites.iter().map(|s| site(*s)).collect();
         rows.push(map! {
@@ -185,11 +232,19 @@ pub fn report(exe: &str, logs: &str) -> Res<Value> {
         });
     }
     let readers: FxSet<u64> = reads.keys().map(|(ip, _)| *ip).collect();
-    let mut unknown: Vec<u64> = known.keys().copied().filter(|ip| !readers.contains(ip)).collect();
+    let mut unknown: Vec<u64> = known
+        .keys()
+        .copied()
+        .filter(|ip| !readers.contains(ip))
+        .collect();
     if !unknown.is_empty() {
         unknown.sort_unstable();
         let list: Vec<String> = unknown.iter().map(|ip| format!("{ip:08x}")).collect();
-        bail!("{} classes readers that no run has: {}", reads_path(), list.join(", "));
+        bail!(
+            "{} classes readers that no run has: {}",
+            reads_path(),
+            list.join(", ")
+        );
     }
     Ok(map! {
         "sessions" => Value::List(sessions),
@@ -208,8 +263,23 @@ fn ranges_text(offsets: &[Value], n: usize) -> String {
             _ => spans.push((o, o)),
         }
     }
-    let hex = |v: i64| if v < 0 { format!("-{:#x}", -v) } else { format!("{v:#x}") };
-    let text: Vec<String> = spans.iter().map(|(lo, hi)| if lo == hi { hex(*lo) } else { format!("{}-{}", hex(*lo), hex(*hi)) }).collect();
+    let hex = |v: i64| {
+        if v < 0 {
+            format!("-{:#x}", -v)
+        } else {
+            format!("{v:#x}")
+        }
+    };
+    let text: Vec<String> = spans
+        .iter()
+        .map(|(lo, hi)| {
+            if lo == hi {
+                hex(*lo)
+            } else {
+                format!("{}-{}", hex(*lo), hex(*hi))
+            }
+        })
+        .collect();
     let shown: Vec<&str> = text.iter().take(n).map(String::as_str).collect();
     shown.join(", ") + if text.len() > n { ", ..." } else { "" }
 }
@@ -248,7 +318,11 @@ pub fn markdown(rep: &Value) -> String {
         "|---|---|---|---|---|---|---|---|---|".into(),
     ]);
     for r in rows {
-        let sizes: Vec<String> = r["sizes"].list().iter().map(|s| s.int().to_string()).collect();
+        let sizes: Vec<String> = r["sizes"]
+            .list()
+            .iter()
+            .map(|s| s.int().to_string())
+            .collect();
         out.push(format!(
             "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} |",
             r["at"].str(),
@@ -273,7 +347,10 @@ pub fn main(argv: &[String]) -> i32 {
     args.finish(2);
     let run = || -> Res<()> {
         let r = report(&exe, &logs)?;
-        println!("{} readers of heap bytes nothing wrote", r["reads"].list().len());
+        println!(
+            "{} readers of heap bytes nothing wrote",
+            r["reads"].list().len()
+        );
         if let Some(path) = args.value("--markdown") {
             std::fs::write(&path, markdown(&r)).map_err(|e| os_error(&e, &path))?;
         }

@@ -90,7 +90,7 @@ ln -sfn "$app/Civ3Remaster" "$bin"
 
 # The icon is named after the app ID SDL gives the window (src/main.cpp), so
 # the desktop matches the window to the entry.
-"$here/.venv/bin/python" "$here/game-icon.py" "$game" "$tmp/icon.png"
+python3 "$here/game-icon.py" "$game" "$tmp/icon.png"
 size=$(od -An -tu1 -j16 -N4 "$tmp/icon.png" | awk '{print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4}')
 rm -f "$icons"/*/apps/$id.png
 mkdir -p "$icons/${size}x$size/apps"

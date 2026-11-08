@@ -39,25 +39,24 @@ tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # in
 
 ### Linux and macOS
 
-Requirements: CMake ≥ 3.28, Ninja, GCC 13+ or Clang 17+, [uv](https://docs.astral.sh/uv/),
-FreeType, and on Linux the Vulkan loader. On ARM64 hosts, Rust too (to build the
-recompiler's x86 decoder). On macOS, Xcode's command line tools plus:
+Requirements: CMake ≥ 3.28, Ninja, GCC 13+ or Clang 17+, Rust (the first configure
+builds the recompiler with cargo, which fetches its crates), FreeType, and on Linux
+the Vulkan loader. On macOS, Xcode's command line tools plus:
 
 ```sh
-brew install cmake ninja uv freetype sdl3 glslang innoextract rust   # sdl3, glslang optional
+brew install cmake ninja freetype sdl3 glslang innoextract rust   # sdl3, glslang optional
 ```
 
 ```sh
-uv sync --project tools --frozen
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR="$PWD/game_gog"
 ninja -C build
 ```
 
 SDL3 is built from source when no system package is found; FFmpeg (Bink decoders
-only), miniaudio and TLSF always are. FFmpeg and the recompiler's output are cached
-in `~/.cache/civ3-remaster/` (`$XDG_CACHE_HOME`, or `-DCIV3_CACHE_DIR`) and objects go
-through ccache when installed (`-DCIV3_CCACHE=OFF` disables it), so other build
-directories and worktrees with the same inputs reuse them.
+only), miniaudio and TLSF always are. FFmpeg is cached in `~/.cache/civ3-remaster/`
+(`$XDG_CACHE_HOME`, or `-DCIV3_CACHE_DIR`) and objects go through ccache when installed
+(`-DCIV3_CCACHE=OFF` disables it), so other build directories and worktrees with the
+same inputs reuse them.
 
 ### Windows
 
@@ -65,13 +64,12 @@ Install Visual Studio 2022+ with the "Desktop development with C++" workload and
 "C++ Clang tools for Windows" and "vcpkg package manager" components, then:
 
 ```powershell
-winget install astral-sh.uv Rustlang.Rustup
+winget install Rustlang.Rustup
 ```
 
 From a Developer PowerShell for VS, in the checkout:
 
 ```powershell
-uv sync --project tools --frozen
 cmake --preset windows -DCIV3_DIR="C:/Program Files (x86)/GOG Galaxy/Games/Civilization III Complete"
 cmake --build --preset windows
 ```

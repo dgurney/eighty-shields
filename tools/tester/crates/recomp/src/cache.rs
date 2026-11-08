@@ -10,7 +10,7 @@
 //! a u64 size and the bytes, all little-endian; the first file is the summary line
 //! its run printed.
 
-use crate::util::{Res, RecompileError, data_dir, os_error, read_file};
+use crate::util::{RecompileError, Res, data_dir, os_error, read_file};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
@@ -32,7 +32,12 @@ pub fn key(files: &[(&str, Option<&str>)], options: &[String]) -> Res<String> {
     h.update(b"recomp cache 2\n");
     let exe = std::env::current_exe().map_err(|e| RecompileError(e.to_string()))?;
     h.update(format!("recomp {}\n", file_hash(&exe.to_string_lossy())?));
-    let mut data: Vec<PathBuf> = std::fs::read_dir(data_dir()).map_or(Vec::new(), |d| d.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect());
+    let mut data: Vec<PathBuf> = std::fs::read_dir(data_dir()).map_or(Vec::new(), |d| {
+        d.flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file())
+            .collect()
+    });
     data.sort();
     for path in data {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
@@ -72,7 +77,8 @@ pub fn restore(cache: &str, k: &str, out: &str) -> Res<Option<String>> {
     let mut line = String::new();
     while at < data.len() {
         let n = u32::from_le_bytes(data[at..at + 4].try_into().unwrap()) as usize;
-        let name = std::str::from_utf8(&data[at + 4..at + 4 + n]).map_err(|e| RecompileError(e.to_string()))?;
+        let name = std::str::from_utf8(&data[at + 4..at + 4 + n])
+            .map_err(|e| RecompileError(e.to_string()))?;
         at += 4 + n;
         let size = u64::from_le_bytes(data[at..at + 8].try_into().unwrap()) as usize;
         at += 8;
@@ -86,8 +92,12 @@ pub fn restore(cache: &str, k: &str, out: &str) -> Res<Option<String>> {
         }
     }
     // The last used are kept: this one has been now.
-    let f = std::fs::File::options().write(true).open(&path).map_err(io(&path))?;
-    f.set_modified(std::time::SystemTime::now()).map_err(io(&path))?;
+    let f = std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .map_err(io(&path))?;
+    f.set_modified(std::time::SystemTime::now())
+        .map_err(io(&path))?;
     Ok(Some(line))
 }
 
@@ -105,7 +115,11 @@ pub fn keep(cache: &str, k: &str, out: &str, line: &str) -> Res<()> {
     };
     add(SUMMARY, format!("{line}\n").as_bytes());
     let out = Path::new(out);
-    let mut names: Vec<String> = std::fs::read_dir(out).map_err(io(out))?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut names: Vec<String> = std::fs::read_dir(out)
+        .map_err(io(out))?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
     for name in names {
         let path = out.join(&name);

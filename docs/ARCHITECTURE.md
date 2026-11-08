@@ -12,7 +12,7 @@ bytes it never sets (`docs/ROADMAP.md`, goal 1).
 ## Approach: static recompilation
 
 The original x86 machine code is not rewritten by hand. A static recompiler
-(`tools/recomp`, Python) translates every function of `Civ3Conquests.exe`
+(`tools/tester/crates/recomp`, Rust) translates every function of `Civ3Conquests.exe`
 and `jgl.dll` (the game's graphics/window library) into C++. The generated
 code calls a small runtime and a reimplementation of the Win32 API
 ("HLE", high-level emulation). Because the generated code performs exactly
@@ -20,8 +20,8 @@ the original instructions, game rules, AI, RNG and save files behave like
 the original. That includes the bugs: warts and all.
 
 ```
- Civ3Conquests.exe ─┐   tools/recomp    ┌─> build/gen/civ3/*.cpp ─┐
- jgl.dll ───────────┘ (Python, iced-x86) └─> build/gen/jgl/*.cpp ──┤
+ Civ3Conquests.exe ─┐  crates/recomp    ┌─> build/gen/civ3/*.cpp ─┐
+ jgl.dll ───────────┘  (Rust, iced-x86) └─> build/gen/jgl/*.cpp ──┤
                                                                    ├─> Civ3Remaster
  runtime/  guest memory, loader, dispatch, threads (rc::) ─────────┤
  hle/      Win32 API on SDL3, FreeType, miniaudio, FFmpeg (hle::) ─┤
@@ -43,7 +43,8 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
 
 | Path | What |
 |---|---|
-| `tools/recomp/` | The recompiler: `pe.py` (PE loader), `cfg.py` (function discovery, CFGs), `lift.py` (x86 to C++), `emit.py` (output). `data/*.json` holds trimmed Ghidra metadata (function entries, switch tables), so builds don't need Ghidra. |
+| `tools/tester/crates/recomp/` | The recompiler: `pe.rs` (PE loader), `cfg.rs` (function discovery, CFGs), `lift.rs` (x86 to C++), `emit.rs` (output). Configure builds it with cargo and runs it; `tools/tests/recomp.sh` runs its other commands. |
+| `tools/recomp/data/` | The recompiler's data. `*.meta` holds trimmed Ghidra metadata (function entries, switch tables), so builds don't need Ghidra; `recomp dump` prints it and the other binary files. |
 | `tools/ghidra/` | Headless Ghidra scripts used for reverse engineering. |
 | `tools/gdb/` | gdb pretty-printers for the typed views. |
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (innoextract) into `game_gog/`. |
@@ -122,9 +123,8 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   the recompiler's difftest (without the x87 tests in which Unicorn is
   wrong, `tools/recomp/tests/README.md`) and `golden.sh`, whose hashes
   match x86-64's, also on a CPU without LSE and LSE2 (`QEMU_CPU=cortex-a72`).
-  The recompiler's x86 decoder, iced-x86 1.21.0 (pinned in `tools/uv.lock`),
-  has no ARM64 wheels, so `uv sync` builds it from its source package, which
-  needs a Rust toolchain (`cargo`). qemu-user on an x86-64 host keeps x86's
+  The recompiler's x86 decoder is iced-x86 1.21.0 (pinned in
+  `tools/tester/Cargo.toml`). qemu-user on an x86-64 host keeps x86's
   memory ordering, so it cannot show ordering bugs: guest memory is accessed
   with plain loads and stores, and guest threads that synchronised through
   x86's strongly ordered memory alone could see stale data on ARM64; the game
@@ -187,7 +187,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   `longjmp` (libpng errors) gets there. A `ret` that pops another return
   address than its caller's call pushed (jgl's CRT `exp` helper pops its
   own for huge arguments) is found by the recompiler's stack-depth analysis
-  (`tools/recomp/stack.py`) and calls `rc::return_far`, which throws
+  (`tools/tester/crates/recomp/src/stack.rs`) and calls `rc::return_far`, which throws
   `rc::Return` to the running call whose return address it pops; the
   calls it can leave also run through `rc::run_resumable`, as does the
   function itself when the same `ret` is an ordinary return on other paths.
@@ -252,8 +252,8 @@ dispatch-table entry for `civ3_<name>` and, where the body would have been,
 a thunk `civ3_<address>` that calls it: recompiled code calls every
 function by its address, so direct calls, tail jumps and
 `rc::call_indirect` all reach the hand-written definition
-(`tools/recomp/overrides.py`), and a new one changes only the generated
-file that held the original (`tools/recomp/emit.py`; the files are split
+(`tools/tester/crates/recomp/src/overrides.rs`), and a new one changes only the generated
+file that held the original (`tools/tester/crates/recomp/src/emit.rs`; the files are split
 by the instructions of every function, with a body or not, for the same
 reason). It is defined with a macro from
 `civ3/include/civ3/override.h`, in the manner of `HLE_API`:
@@ -422,7 +422,7 @@ returns, and keeps only its two calls of `Sleep(0)`, as each advances the
 deterministic mode's virtual clock, which saved games' play time is read from;
 GameSpy's entries fail to connect as the
 original does without GameSpy's servers. An entry has
-`dropped = true` in `overrides.toml`, and the recompiler (`tools/recomp/libraries.py`):
+`dropped = true` in `overrides.toml`, and the recompiler (`tools/tester/crates/recomp/src/libraries.rs`):
 
 - leaves out the library's other functions once each of its entries has it or is
   `unreachable`: what the entries reach by calls, tail jumps and the code addresses
@@ -582,7 +582,7 @@ hand-written function and refuses on a recompiled one:
 | Level | The code | What it still keeps of the original |
 |---|---|---|
 | `faithful` | the frame and locals in guest memory (`civ3::push`), register by register where the original is | the frame, the scratch registers, the return addresses its calls push |
-| `readable` | C++ locals, plain control flow, typed views; in guest memory only the locals whose addresses it passes on | its results, its writes to guest memory (the argument slots the original uses as variables among them), its calls in order with their arguments, and only the frame bytes and the parts of ecx and edx that `tools/recomp/data/kept.json` lists for it ("What a hand-written function keeps") |
+| `readable` | C++ locals, plain control flow, typed views; in guest memory only the locals whose addresses it passes on | its results, its writes to guest memory (the argument slots the original uses as variables among them), its calls in order with their arguments, and only the frame bytes and the parts of ecx and edx that `tools/recomp/data/kept.toml` lists for it ("What a hand-written function keeps") |
 | `native` | a C++ signature (views, integers, `bool`, guest pointers) that hand-written callers call directly (#83, "Native functions") | the guest ABI only in the adapter that recompiled callers and indirect calls use |
 
 A function moves up to `readable` when it keeps only what the next section says it has
@@ -707,7 +707,7 @@ in `docs/re/stack.md`, "Classes". Decisions:
   master compares by value (above). Until #102 they were kept, about 1100 bytes of
   57 functions, mostly saved registers and locals of the
   engine's decoders and the C runtime at the depths an uninitialised local higher
-  up finds (#72). `tools/recomp/data/kept.json` (`python -m recomp audit --kept`, which `tools/tests/kept.sh` runs)
+  up finds (#72). `tools/recomp/data/kept.toml` (`recomp audit --kept`, which `tools/tests/kept.sh` runs)
   lists the bytes of the reads that matter, the save class's, and the tester
   compares just those: none since #131, which made the date's reads don't-care
   (from #116 to then, four units' queries wrote the bytes of their frames that
@@ -737,7 +737,7 @@ in `docs/re/stack.md`, "Classes". Decisions:
 - **Bytes that matter** (the date's) are kept, as the runs read them.
 - **Registers**: a function leaves in ecx and edx what its callers read as a
   result or by convention, and what they push to a slot that a run reads
-  (`kept.json`, from `registers.py`'s known reads and the runs'), as part of its
+  (`kept.toml`, from `registers.rs`'s known reads and the runs'), as part of its
   convention. Merges, pushes that only reserve a slot, the CPU-info library's
   `cpuid`, `or r, -1` and unreachable code need nothing. Nor do the reads
   that native code took the place of, which the audit builds still run: a
@@ -757,7 +757,7 @@ in `docs/re/stack.md`, "Classes". Decisions:
   which paths). What an uncovered path reads is what
   happens to be at that depth, as for the reads the runs saw, which change nothing
   but the date; the golden master's sessions would show a difference in what they
-  cover; and when the sessions grow, rerunning the audit adds to `kept.json` what
+  cover; and when the sessions grow, rerunning the audit adds to `kept.toml` what
   they read, which the tester then requires. The static candidates
   (`docs/re/stack.md`) list the reads no run reaches, to look at where a function's
   callers have such paths.
@@ -766,14 +766,14 @@ The report of how far this has got is a subcommand of the recompiler, as it need
 call graph:
 
 ```sh
-cd tools && .venv/bin/python -m recomp report ../game_gog/Conquests/Civ3Conquests.exe \
-    [--frontier N] [--json out.json] [--coverage <session>.tsv ...]
+tools/tests/recomp.sh report game_gog/Conquests/Civ3Conquests.exe \
+    [--frontier N] [--out out.bin] [--coverage <session>.tsv ...]
 ```
 
 It counts functions and instruction bytes by level (and
 recompiled) and by area, and lists the frontier: the recompiled functions whose
 direct callees are all hand-written, the largest first, marking those with
-indirect calls, whose callees are not known (`--json` has all of them).
+indirect calls, whose callees are not known (`--out` has all of them; `recomp dump` prints it).
 Import thunks are not counted, nor the strays of `overrides.toml` (a hand-written
 function's `stray`, and `[strays]` for recompiled ones): places inside a function that the
 scan for code pointers takes for entries from data that holds no pointer. Code that two
@@ -825,11 +825,11 @@ entries reach by calls, tail jumps and the code addresses it takes, or the code
 outside it calls past them: entries that `areas.toml` lacks, or library code that
 they reach only through tables of functions. With `--coverage` and the counts of a coverage build's
 sessions ("Testing aids"), it also says what the golden master's sessions run. The report lists, for each function still at `faithful`,
-the frame bytes and parts of ecx and edx that `kept.json` says later code reads, which
+the frame bytes and parts of ecx and edx that `kept.toml` says later code reads, which
 a `readable` version would have to write too, and counts those that keep nothing and
-those the stack audit predates (`--json` names them). And from the analysis of the next section, for each
+those the stack audit predates (`--out` names them). And from the analysis of the next section, for each
 hand-written function whose callers read ecx or edx after it returns, the parts they
-read and how many instructions read them in the end, by how (`--json` has the
+read and how many instructions read them in the end, by how (`--out` has the
 instructions).
 
 The report also gives the platform boundary (#149): each import of the exe, by DLL and
@@ -851,9 +851,9 @@ after a call, before writing it, reads what the callee left there: its result, o
 whatever its code paths happen to leave, which a hand-written function must leave too
 (`civ3/game/map.cpp`'s `map_wrap_y` sets ecx and edx as the original's paths do). The
 recompiler finds those reads in the original code of each module
-(`tools/recomp/registers.py`) and writes them next to the generated code, as
-`build/gen/civ3/civ3_registers.json` (and `jgl_registers.json`); it takes about 3 s of
-the recompile. It is a liveness of the three registers in the parts that `lift.py`
+(`tools/tester/crates/recomp/src/registers.rs`) and writes them next to the generated code, as
+`build/gen/civ3/civ3_registers.bin` (and `jgl_registers.bin`; `recomp dump` prints them). It
+is a liveness of the three registers in the parts that `lift.rs`
 writes (the low byte, the high byte and the upper half), backwards over each function's
 CFG and across calls:
 
@@ -1089,7 +1089,7 @@ functions and sites.
   each hash's walk read (`<n>_covered.txt`), the HLE's allocations
   (`<n>_hle.txt`) and, in a stack audit build with the heap audit on, the C
   runtime's heap blocks (`<n>_blocks.txt`); with the memory dumps,
-  `python -m recomp value-coverage` lists what changes between hashes that
+  `recomp value-coverage` lists what changes between hashes that
   the walk leaves out, by heap allocation site, global or page
   (`golden.sh`'s `VALUE_COVERAGE_DIR` runs the sessions so). What the views
   don't declare is not in it:
@@ -1135,7 +1135,7 @@ functions and sites.
   to the reading instructions in that range. `tools/tests/stack-poison.sh`
   runs the audit's sessions with and without poison and compares their
   hashes and saved games. `tools/tests/stack-audit.sh`
-  runs its sessions and `python -m recomp audit` makes the tables of
+  runs its sessions and `recomp audit` makes the tables of
   `docs/re/stack-sites.md`; it keeps each session's logs in a cache by a key
   of what that session depends on (`docs/re/stack.md`, "The runs"), so that a
   session or a save added plays only that one again. The audit only watches: the golden master gives
@@ -1162,7 +1162,7 @@ functions and sites.
   in `CIV3R_HEAP_AUDIT_POISON_SITES=<from>-<to>` (all by default);
   `tools/tests/stack-poison.sh <build> <out> heap:<byte>` compares the audit's
   sessions with and without it. `tools/tests/stack-audit.sh` writes each
-  session's log to `<out>/heap/`, and `python -m recomp heap-audit` makes the
+  session's log to `<out>/heap/`, and `recomp heap-audit` makes the
   tables of `docs/re/heap-sites.md`.
 - Coverage: a build configured with `-DCIV3_COVERAGE=ON` counts the calls of
   every function of the recompiled modules, and `CIV3R_COVERAGE=<file>` writes
@@ -1195,7 +1195,7 @@ functions and sites.
   and the stack) the original, and what they leave is compared: that
   memory but for the stack below the esp the function returns with and the
   dropped libraries' bytes, and the callee-saved registers, the result and
-  what `kept.json` says later code reads. A call in which the hand-written
+  what `kept.toml` says later code reads. A call in which the hand-written
   function calls a host function with effects outside guest memory
   (`rc::host_calls`, which leaves out the heaps, critical sections,
   thread-local slots and the last error) is not compared, so that nothing

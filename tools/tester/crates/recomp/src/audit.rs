@@ -36,7 +36,10 @@ use crate::pe::Image;
 use crate::registers::{self, ECX_EDX, How};
 use crate::report::write_value;
 use crate::stack::{StackDepths, signed32};
-use crate::util::{FxMap, FxSet, OrdMap, Res, RecompileError, commas, data_dir, os_error, path_str, read_text, repo_root, signed, stem};
+use crate::util::{
+    FxMap, FxSet, OrdMap, RecompileError, Res, commas, data_dir, os_error, path_str, read_text,
+    repo_root, signed, stem,
+};
 use crate::value::Value;
 use iced_x86::{FlowControl as F, Mnemonic as M, OpAccess as A, OpKind as OK, Register as R};
 use rayon::prelude::*;
@@ -101,12 +104,19 @@ fn overrides_path() -> String {
 
 /// `f"{v:x}"` of what may be negative.
 fn py_hex(v: i64) -> String {
-    if v < 0 { format!("-{:x}", -v) } else { format!("{v:x}") }
+    if v < 0 {
+        format!("-{:x}", -v)
+    } else {
+        format!("{v:x}")
+    }
 }
 
 impl<'a> Names<'a> {
     pub fn new(progs: &'a [Program]) -> Res<Names<'a>> {
-        let names = overrides::load(&overrides_path())?.values().map(|ov| (ov.entry, ov.name.clone())).collect();
+        let names = overrides::load(&overrides_path())?
+            .values()
+            .map(|ov| (ov.entry, ov.name.clone()))
+            .collect();
         let mut functions: FxMap<u32, &'a Function> = FxMap::default();
         for p in progs {
             functions.extend(p.functions.iter().map(|(va, f)| (*va, f)));
@@ -122,16 +132,32 @@ impl<'a> Names<'a> {
                 }
             }
         }
-        Ok(Names { progs, names, functions, entries, owners })
+        Ok(Names {
+            progs,
+            names,
+            functions,
+            entries,
+            owners,
+        })
     }
 
     pub fn prog(&self, ip: u64) -> &'a Program {
-        self.progs.iter().find(|p| p.img.contains(ip)).expect("an instruction of no module")
+        self.progs
+            .iter()
+            .find(|p| p.img.contains(ip))
+            .expect("an instruction of no module")
     }
 
     pub fn name(&self, va: u32) -> String {
-        let name = self.names.get(&va).map_or_else(|| self.functions[&va].name.clone(), |n| n.clone());
-        if self.progs[0].img.contains(va as u64) { name } else { format!("jgl!{name}") }
+        let name = self
+            .names
+            .get(&va)
+            .map_or_else(|| self.functions[&va].name.clone(), |n| n.clone());
+        if self.progs[0].img.contains(va as u64) {
+            name
+        } else {
+            format!("jgl!{name}")
+        }
     }
 
     /// The function an instruction is in: of those whose code has it, the nearest
@@ -141,7 +167,12 @@ impl<'a> Names<'a> {
             let k = self.entries.partition_point(|e| *e as u64 <= ip);
             return (k > 0).then(|| self.entries[k - 1]);
         };
-        owners.iter().copied().filter(|f| *f as u64 <= ip).max().or_else(|| owners.iter().copied().min())
+        owners
+            .iter()
+            .copied()
+            .filter(|f| *f as u64 <= ip)
+            .max()
+            .or_else(|| owners.iter().copied().min())
     }
 
     /// An instruction as `function+offset`.
@@ -161,7 +192,9 @@ impl<'a> Names<'a> {
     /// What the call at `ip` calls.
     pub fn call_target(&self, ip: u64) -> String {
         let prog = self.prog(ip);
-        let Some(ins) = prog.decode(ip) else { return "a pointer".into() };
+        let Some(ins) = prog.decode(ip) else {
+            return "a pointer".into();
+        };
         if ins.i.op0_kind() == OK::NearBranch32 {
             return self.name(ins.i.near_branch_target() as u32);
         }
@@ -197,7 +230,9 @@ pub fn overwritten(prog: &Program, ip: u32) -> bool {
     let mut ins = prog.decode(ip as u64).unwrap();
     let mut off = 0i64; // the slot's offset from esp
     for _ in 0..12 {
-        let Some(next) = prog.decode(ins.next() as u64) else { return false };
+        let Some(next) = prog.decode(ins.next() as u64) else {
+            return false;
+        };
         ins = next;
         if ins.i.flow_control() != F::Next {
             return false;
@@ -227,7 +262,11 @@ pub fn overwritten(prog: &Program, ip: u32) -> bool {
             if off < 0 {
                 return false;
             }
-        } else if with_info(i, |info| info.used_registers().iter().any(|u| u.register() == R::ESP && matches!(u.access(), A::Write | A::ReadWrite))) {
+        } else if with_info(i, |info| {
+            info.used_registers()
+                .iter()
+                .any(|u| u.register() == R::ESP && matches!(u.access(), A::Write | A::ReadWrite))
+        }) {
             return false;
         }
     }
@@ -248,7 +287,13 @@ pub struct StaticRead {
 
 /// The instructions that read, in the end, ecx and edx that a function leaves its
 /// callers (registers.rs, known reads), with their classes.
-fn static_register_reads(prog: &Program, names: &Names, game: &FxSet<i64>, noreturn: &FxSet<u32>, restore: &FxSet<u32>) -> Vec<StaticRead> {
+fn static_register_reads(
+    prog: &Program,
+    names: &Names,
+    game: &FxSet<i64>,
+    noreturn: &FxSet<u32>,
+    restore: &FxSet<u32>,
+) -> Vec<StaticRead> {
     let res = registers::analyze(prog, false);
     let entries: Vec<u32> = prog.order.clone();
     let traced: Vec<(u32, FxMap<(u32, u32, How), u32>)> = entries
@@ -271,14 +316,22 @@ fn static_register_reads(prog: &Program, names: &Names, game: &FxSet<i64>, noret
     let handlers = seh_handlers(prog);
     let mut out = Vec::new();
     for ((f, ip, how), (parts, producers)) in readers {
-        let kept: Vec<u32> = producers.iter().copied().filter(|p| registers::live(res.summary[p].1) & parts == parts || restore.contains(p)).collect();
+        let kept: Vec<u32> = producers
+            .iter()
+            .copied()
+            .filter(|p| registers::live(res.summary[p].1) & parts == parts || restore.contains(p))
+            .collect();
         let ins = prog.decode(ip as u64).unwrap();
         let class = if game.contains(&(ip as i64)) {
             "game"
         } else if how == How::Merge {
             "merge"
         } else if how == How::Push {
-            if overwritten(prog, ip) { "reserved" } else { "pushed" }
+            if overwritten(prog, ip) {
+                "reserved"
+            } else {
+                "pushed"
+            }
         } else if ins.mn() == M::Cpuid {
             "cpuid"
         } else if res.minus_one(ins) {
@@ -340,9 +393,16 @@ pub fn frame_keeps(
 ) -> BTreeMap<u32, Vec<(i64, i64)>> {
     let mut found: BTreeMap<u32, BTreeSet<i64>> = BTreeMap::new();
     for (kind, w, place, run) in places.iter().map(|p| (&p.0, p.1, p.2, p.3)) {
-        let f = if kind == "dead" && w != 0 && w != NEVER && w & HOST == 0 { function_of(w) } else { None };
+        let f = if kind == "dead" && w != 0 && w != NEVER && w & HOST == 0 {
+            function_of(w)
+        } else {
+            None
+        };
         if let Some((f, end)) = f.and_then(|f| ends.get(&f).map(|e| (f, *e))) {
-            found.entry(f).or_default().extend((place..place + run).filter(|o| *o < end));
+            found
+                .entry(f)
+                .or_default()
+                .extend((place..place + run).filter(|o| *o < end));
         }
     }
     let mut out = BTreeMap::new();
@@ -395,21 +455,31 @@ pub fn load_logs(paths: &[String]) -> Res<Logs> {
                 let kind = t[1];
                 let (func, ip) = (hex(2)? as u32, hex(3)? as u32);
                 let (off, run, size) = (dec(4)?, dec(5)?, dec(6)?);
-                let (writer, death, place, mut source, n) = (hex(7)?, hex(8)?, dec(9)?, hex(10)?, dec(11)?);
+                let (writer, death, place, mut source, n) =
+                    (hex(7)?, hex(8)?, dec(9)?, hex(10)?, dec(11)?);
                 let pushed = source >> SOURCE_REGISTER;
                 source &= (1 << SOURCE_REGISTER) - 1;
                 if pushed != 0 {
-                    logs.stale.insert((source, pushed as u32 - 1, func, off >= 0));
+                    logs.stale
+                        .insert((source, pushed as u32 - 1, func, off >= 0));
                 }
                 if kind == "stale" && off >= 0 {
-                    *logs.counted.entry_or(session.clone(), OrdMap::new).entry_or("stale arguments".into(), || 0) += n;
+                    *logs
+                        .counted
+                        .entry_or(session.clone(), OrdMap::new)
+                        .entry_or("stale arguments".into(), || 0) += n;
                     continue;
                 }
-                let r = logs.reads.entry_or((func, ip), || Read { function: func, ip, ..Read::default() });
+                let r = logs.reads.entry_or((func, ip), || Read {
+                    function: func,
+                    ip,
+                    ..Read::default()
+                });
                 r.kinds.insert(kind.to_string());
                 r.offsets.insert(off);
                 r.sizes.insert(size);
-                r.writers.insert(if kind == "stale" { source } else { writer });
+                r.writers
+                    .insert(if kind == "stale" { source } else { writer });
                 r.deaths.insert(death);
                 r.places.insert((kind.to_string(), writer, place, run));
                 *r.counts.entry_or(session.clone(), || 0) += n;
@@ -418,18 +488,24 @@ pub fn load_logs(paths: &[String]) -> Res<Logs> {
                 let (func, ip, parts) = (hex(2)? as u32, hex(3)? as u32, hex(4)? as u32);
                 let (push, writer, n) = (t[5] == "1", hex(6)?, dec(7)?);
                 if parts & ECX_EDX == 0 {
-                    *logs.counted.entry_or(session.clone(), OrdMap::new).entry_or("eax reads".into(), || 0) += n;
+                    *logs
+                        .counted
+                        .entry_or(session.clone(), OrdMap::new)
+                        .entry_or("eax reads".into(), || 0) += n;
                     continue;
                 }
-                let r = logs.regs.entry((func, ip, push, kind.to_string())).or_insert_with(|| RegRead {
-                    function: func,
-                    ip,
-                    push,
-                    kind: kind.to_string(),
-                    parts: 0,
-                    writers: BTreeSet::new(),
-                    counts: OrdMap::new(),
-                });
+                let r = logs
+                    .regs
+                    .entry((func, ip, push, kind.to_string()))
+                    .or_insert_with(|| RegRead {
+                        function: func,
+                        ip,
+                        push,
+                        kind: kind.to_string(),
+                        parts: 0,
+                        writers: BTreeSet::new(),
+                        counts: OrdMap::new(),
+                    });
                 r.parts |= parts & ECX_EDX;
                 r.writers.insert(writer);
                 *r.counts.entry_or(session.clone(), || 0) += n;
@@ -456,8 +532,15 @@ pub fn tsv_files(dir: &str) -> Vec<String> {
 }
 
 pub fn load_programs(exe: &str) -> Res<Vec<Program>> {
-    let dir = std::path::Path::new(exe).parent().map(path_str).unwrap_or_default();
-    let jgl = if dir.is_empty() { "jgl.dll".to_string() } else { path_str(&std::path::Path::new(&dir).join("jgl.dll")) };
+    let dir = std::path::Path::new(exe)
+        .parent()
+        .map(path_str)
+        .unwrap_or_default();
+    let jgl = if dir.is_empty() {
+        "jgl.dll".to_string()
+    } else {
+        path_str(&std::path::Path::new(&dir).join("jgl.dll"))
+    };
     let mut progs = Vec::new();
     for path in [exe.to_string(), jgl] {
         let img = Image::load(&path)?;
@@ -470,15 +553,29 @@ pub fn load_programs(exe: &str) -> Res<Vec<Program>> {
 }
 
 fn counts_value(counts: &OrdMap<String, i64>) -> Value {
-    Value::Map(counts.iter().map(|(k, v)| (k.clone(), Value::from(*v))).collect())
+    Value::Map(
+        counts
+            .iter()
+            .map(|(k, v)| (k.clone(), Value::from(*v)))
+            .collect(),
+    )
 }
 
 fn reads_ints(table: &toml::Table, key: &str) -> FxSet<i64> {
-    table.get(key).and_then(toml::Value::as_array).map(|a| a.iter().filter_map(toml::Value::as_integer).collect()).unwrap_or_default()
+    table
+        .get(key)
+        .and_then(toml::Value::as_array)
+        .map(|a| a.iter().filter_map(toml::Value::as_integer).collect())
+        .unwrap_or_default()
 }
 
 fn ranges_value(ranges: &[(i64, i64)]) -> Value {
-    Value::List(ranges.iter().map(|(o, n)| Value::List(vec![(*o).into(), (*n).into()])).collect())
+    Value::List(
+        ranges
+            .iter()
+            .map(|(o, n)| Value::List(vec![(*o).into(), (*n).into()]))
+            .collect(),
+    )
 }
 
 /// The report of the runs of the exe, whose jgl.dll is next to it.
@@ -491,50 +588,100 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
     if paths.is_empty() {
         bail!("{logs_dir} has no logs (<session>.tsv)");
     }
-    let Logs { reads, regs, counted, stale } = load_logs(&paths)?;
+    let Logs {
+        reads,
+        regs,
+        counted,
+        stale,
+    } = load_logs(&paths)?;
     let sessions: Vec<Value> = paths.iter().map(|p| Value::from(stem(p))).collect();
     let (cands, unfollowed) = frame::all_candidates(prog);
-    let confirmed: FxSet<(u32, u32)> = cands.iter().map(|c| (c.function, c.ip)).filter(|k| reads.contains_key(k)).collect();
+    let confirmed: FxSet<(u32, u32)> = cands
+        .iter()
+        .map(|c| (c.function, c.ip))
+        .filter(|k| reads.contains_key(k))
+        .collect();
     let reads_path = path_str(&data_dir().join("reads.toml"));
-    let known = parse_table(&read_text(&reads_path)?).map_err(|e| RecompileError(format!("{reads_path}: {e}")))?;
+    let known = parse_table(&read_text(&reads_path)?)
+        .map_err(|e| RecompileError(format!("{reads_path}: {e}")))?;
     let (save, game) = (reads_ints(&known, "save"), reads_ints(&known, "game"));
     let ovr: Overrides = overrides::load(&overrides_path())?;
-    let noreturn: FxSet<u32> = ovr.values().filter(|ov| ov.noreturn).map(|ov| ov.entry).collect();
-    let by_name: FxMap<&str, u32> = ovr.values().map(|ov| (ov.name.as_str(), ov.entry)).collect();
-    let restore_names: Vec<&str> = known.get("restore").and_then(toml::Value::as_array).map(|a| a.iter().filter_map(toml::Value::as_str).collect()).unwrap_or_default();
-    let mut unknown: Vec<&str> = restore_names.iter().copied().filter(|n| !by_name.contains_key(n)).collect();
+    let noreturn: FxSet<u32> = ovr
+        .values()
+        .filter(|ov| ov.noreturn)
+        .map(|ov| ov.entry)
+        .collect();
+    let by_name: FxMap<&str, u32> = ovr
+        .values()
+        .map(|ov| (ov.name.as_str(), ov.entry))
+        .collect();
+    let restore_names: Vec<&str> = known
+        .get("restore")
+        .and_then(toml::Value::as_array)
+        .map(|a| a.iter().filter_map(toml::Value::as_str).collect())
+        .unwrap_or_default();
+    let mut unknown: Vec<&str> = restore_names
+        .iter()
+        .copied()
+        .filter(|n| !by_name.contains_key(n))
+        .collect();
     unknown.sort();
     unknown.dedup();
     if !unknown.is_empty() {
-        bail!("{reads_path}: restore names {}, which civ3/overrides.toml does not have", unknown.join(", "));
+        bail!(
+            "{reads_path}: restore names {}, which civ3/overrides.toml does not have",
+            unknown.join(", ")
+        );
     }
     let restore: FxSet<u32> = restore_names.iter().map(|n| by_name[n]).collect();
 
-    let hand: FxMap<u32, &Override> = ovr.values().filter(|ov| !ov.recompiled).map(|ov| (ov.entry, ov)).collect();
+    let hand: FxMap<u32, &Override> = ovr
+        .values()
+        .filter(|ov| !ov.recompiled)
+        .map(|ov| (ov.entry, ov))
+        .collect();
     // Where each one's arguments end: those its ret pops, or those it addresses,
     // which a cdecl function's caller pops.
     let mut ends: FxMap<u32, i64> = FxMap::default();
     let mut depths = StackDepths::new(prog);
-    let mut listed: Vec<u32> = hand.keys().copied().filter(|va| prog.functions.contains_key(va)).collect();
+    let mut listed: Vec<u32> = hand
+        .keys()
+        .copied()
+        .filter(|va| prog.functions.contains_key(va))
+        .collect();
     listed.sort_unstable();
     for va in &listed {
         let f = &prog.functions[va];
         let addressed = frame::arguments_end(f, &mut depths);
         if addressed.is_none() {
-            eprintln!("audit: {}'s depths cannot be followed: its frame's bytes are only those up to the end of the arguments its ret pops", hand[va].name);
+            eprintln!(
+                "audit: {}'s depths cannot be followed: its frame's bytes are only those up to the end of the arguments its ret pops",
+                hand[va].name
+            );
         }
-        ends.insert(*va, (4 + overrides::popped(f, &noreturn)?).max(addressed.unwrap_or(4)));
+        ends.insert(
+            *va,
+            (4 + overrides::popped(f, &noreturn)?).max(addressed.unwrap_or(4)),
+        );
     }
 
     let stack_class = |r: &Read| -> &'static str {
         if save.contains(&(r.ip as i64)) {
             return "save";
         }
-        if r.kinds.len() == 1 && r.kinds.contains("stale") { "stale" } else { "don't-care" }
+        if r.kinds.len() == 1 && r.kinds.contains("stale") {
+            "stale"
+        } else {
+            "don't-care"
+        }
     };
     // Only the reads that matter to the game: a don't-care read changes neither
     // its course nor a save, so what it reads need not be kept.
-    let places: Vec<&(String, u64, i64, i64)> = reads.values().filter(|r| stack_class(r) != "don't-care").flat_map(|r| r.places.iter()).collect();
+    let places: Vec<&(String, u64, i64, i64)> = reads
+        .values()
+        .filter(|r| stack_class(r) != "don't-care")
+        .flat_map(|r| r.places.iter())
+        .collect();
     let function_of = |w: u64| names.function_of(w);
 
     let replaced = |reader: u32, producer: u32| -> bool {
@@ -547,10 +694,17 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         // function's own caller left, on its entry, is still kept, and so is any
         // read in code of a lower level, which may read c.ecx or c.edx after a
         // call (the C runtime's 64-bit results).
-        hand.get(&reader).is_some_and(|ov| ov.level == "native") && prog.functions.get(&reader).is_some_and(|f| f.calls.contains(&producer))
+        hand.get(&reader).is_some_and(|ov| ov.level == "native")
+            && prog
+                .functions
+                .get(&reader)
+                .is_some_and(|f| f.calls.contains(&producer))
     };
     let restored = |r: &RegRead| -> bool {
-        r.kind == "left" && r.writers.iter().all(|w| w & HOST == 0 && names.function_of(*w).is_some_and(|f| restore.contains(&f)))
+        r.kind == "left"
+            && r.writers.iter().all(|w| {
+                w & HOST == 0 && names.function_of(*w).is_some_and(|f| restore.contains(&f))
+            })
     };
     let reserves = |r: &RegRead| r.push && overwritten(names.prog(r.ip as u64), r.ip);
 
@@ -558,9 +712,20 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
 
     let call = |w: u64| -> String {
         let site = w & !HOST;
-        format!("{}the call of {} at {}", if w & HOST != 0 { "host code, " } else { "" }, names.call_target(site), names.where_(site))
+        format!(
+            "{}the call of {} at {}",
+            if w & HOST != 0 { "host code, " } else { "" },
+            names.call_target(site),
+            names.where_(site)
+        )
     };
-    let writer = |w: u64| if w & HOST != 0 { call(w) } else { names.where_(w) };
+    let writer = |w: u64| {
+        if w & HOST != 0 {
+            call(w)
+        } else {
+            names.where_(w)
+        }
+    };
 
     let mut sorted_reads: Vec<(&(u32, u32), &Read)> = reads.iter().collect();
     sorted_reads.sort_by_key(|(k, _)| **k);
@@ -598,7 +763,14 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
             }
         })
         .collect();
-    let keeps: Value = Value::Map(frame_keeps(&places, function_of, &ends).iter().map(|(f, ranges)| (hand[f].name.clone(), ranges_value(ranges))).collect::<BTreeMap<_, _>>().into_iter().collect());
+    let keeps: Value = Value::Map(
+        frame_keeps(&places, function_of, &ends)
+            .iter()
+            .map(|(f, ranges)| (hand[f].name.clone(), ranges_value(ranges)))
+            .collect::<BTreeMap<_, _>>()
+            .into_iter()
+            .collect(),
+    );
     let recompiled_keeps = {
         // The same of the exe's recompiled functions, by entry: the tester
         // compares those bytes of a recompiled callee's frame, not all of it
@@ -618,9 +790,17 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         for va in writers {
             let f = &prog.functions[&va];
             let addressed = frame::arguments_end(f, &mut depths);
-            others.insert(va, (4 + overrides::popped(f, &noreturn)?).max(addressed.unwrap_or(4)));
+            others.insert(
+                va,
+                (4 + overrides::popped(f, &noreturn)?).max(addressed.unwrap_or(4)),
+            );
         }
-        Value::Map(frame_keeps(&places, function_of, &others).iter().map(|(f, ranges)| (format!("{f:08x}"), ranges_value(ranges))).collect())
+        Value::Map(
+            frame_keeps(&places, function_of, &others)
+                .iter()
+                .map(|(f, ranges)| (format!("{f:08x}"), ranges_value(ranges)))
+                .collect(),
+        )
     };
     let register_keeps = {
         // The parts of ecx and edx that each hand-written function leaves and its
@@ -647,7 +827,9 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
             prog.functions.contains_key(&f)
                 && !tailed.contains(&f)
                 && !prog.code_pointers.contains(&f)
-                && callers.get(&f).is_some_and(|c| !c.is_empty() && c.iter().all(|g| is_native(*g)))
+                && callers
+                    .get(&f)
+                    .is_some_and(|c| !c.is_empty() && c.iter().all(|g| is_native(*g)))
         };
         for x in &static_regs {
             if KEEP.contains(&x.class.as_str()) {
@@ -659,17 +841,28 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
             }
         }
         for (w, reg, reader, argument) in &stale {
-            let f = if *w != NEVER && w & HOST == 0 { names.function_of(*w) } else { None };
+            let f = if *w != NEVER && w & HOST == 0 {
+                names.function_of(*w)
+            } else {
+                None
+            };
             // Slots that hand-written code fills with values of its own: an
             // argument of a function that only native callers call (a bool pushed
             // as such, not `sete cl; push ecx` with what another callee left above
             // it), or a native function's local, which is a C++ local.
-            if if *argument { only_native_callers(*reader) } else { is_native(*reader) } {
+            if if *argument {
+                only_native_callers(*reader)
+            } else {
+                is_native(*reader)
+            } {
                 continue;
             }
             if let Some(f) = f.filter(|f| hand.contains_key(f)) {
                 let mut written = with_info(&prog.decode(*w).unwrap().i, |info| {
-                    info.used_registers().iter().filter(|u| matches!(u.access(), A::Write | A::ReadWrite)).fold(0, |m, u| m | registers::mask(u.register()))
+                    info.used_registers()
+                        .iter()
+                        .filter(|u| matches!(u.access(), A::Write | A::ReadWrite))
+                        .fold(0, |m, u| m | registers::mask(u.register()))
                 });
                 written &= registers::mask(PUSHED[*reg as usize]) & ECX_EDX;
                 if written != 0 {
@@ -680,10 +873,15 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         for r in regs.values() {
             if KEEP.contains(&register_class(r, &game, restored(r), reserves(r))) {
                 for w in &r.writers {
-                    let mut f = if r.kind != "through" && w & HOST == 0 { names.function_of(*w) } else { None };
+                    let mut f = if r.kind != "through" && w & HOST == 0 {
+                        names.function_of(*w)
+                    } else {
+                        None
+                    };
                     if r.kind == "through" {
                         let call = names.prog(*w).decode(*w).unwrap().i;
-                        f = (call.op0_kind() == OK::NearBranch32).then(|| call.near_branch_target() as u32);
+                        f = (call.op0_kind() == OK::NearBranch32)
+                            .then(|| call.near_branch_target() as u32);
                     }
                     if let Some(f) = f.filter(|f| hand.contains_key(f)) {
                         if !replaced(r.function, f) {
@@ -693,7 +891,12 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
                 }
             }
         }
-        Value::Map(found.iter().map(|(n, p)| (n.clone(), Value::from(registers::names(*p)))).collect())
+        Value::Map(
+            found
+                .iter()
+                .map(|(n, p)| (n.clone(), Value::from(registers::names(*p))))
+                .collect(),
+        )
     };
     let mut hand_written: Vec<String> = ends.keys().map(|va| hand[va].name.clone()).collect();
     hand_written.sort();
@@ -743,7 +946,11 @@ pub fn classes_text(rows: &[Value]) -> String {
         }
     }
     counts.sort_by_key(|(c, n)| (-*n, c.clone()));
-    counts.iter().map(|(c, n)| format!("{n} {c}")).collect::<Vec<_>>().join(", ")
+    counts
+        .iter()
+        .map(|(c, n)| format!("{n} {c}"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn first_of(items: &[String], n: usize) -> String {
@@ -761,14 +968,23 @@ pub fn markdown(r: &Value) -> String {
     ];
     let (stack, regs, statics) = (r["stack"].list(), r["registers"].list(), r["static"].list());
     let functions: FxSet<i64> = stack.iter().map(|s| s["function"].int()).collect();
-    let mut counted: Vec<(&String, &Value)> = r["counted"].entries().iter().map(|(k, v)| (k, v)).collect();
+    let mut counted: Vec<(&String, &Value)> =
+        r["counted"].entries().iter().map(|(k, v)| (k, v)).collect();
     counted.sort_by_key(|(k, _)| k.as_str());
     let counted_text: Vec<String> = counted
         .iter()
         .map(|(s, c)| {
-            let mut items: Vec<(&String, i64)> = c.entries().iter().map(|(k, v)| (k, v.int())).collect();
+            let mut items: Vec<(&String, i64)> =
+                c.entries().iter().map(|(k, v)| (k, v.int())).collect();
             items.sort();
-            format!("{s}: {}", items.iter().map(|(k, v)| format!("{} {k}", commas(*v))).collect::<Vec<_>>().join(", "))
+            format!(
+                "{s}: {}",
+                items
+                    .iter()
+                    .map(|(k, v)| format!("{} {k}", commas(*v)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
         })
         .collect();
     let sessions = r["sessions"].strs();
@@ -795,7 +1011,11 @@ pub fn markdown(r: &Value) -> String {
         "|---|---|---|---|---|---|---|---|---|---|".into(),
     ]);
     for s in stack {
-        let sizes: Vec<String> = s["sizes"].list().iter().map(|v| v.int().to_string()).collect();
+        let sizes: Vec<String> = s["sizes"]
+            .list()
+            .iter()
+            .map(|v| v.int().to_string())
+            .collect();
         out.push(format!(
             "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
             s["at"].str(),
@@ -837,7 +1057,12 @@ pub fn markdown(r: &Value) -> String {
     }
     let mut by_fn: OrdMap<String, Vec<&Value>> = OrdMap::new();
     for c in statics {
-        by_fn.entry_or(format!("{} ({:08x})", c["name"].str(), c["function"].int()), Vec::new).push(c);
+        by_fn
+            .entry_or(
+                format!("{} ({:08x})", c["name"].str(), c["function"].int()),
+                Vec::new,
+            )
+            .push(c);
     }
     let n_conf = statics.iter().filter(|c| c["confirmed"].bool()).count();
     out.extend([
@@ -859,8 +1084,17 @@ pub fn markdown(r: &Value) -> String {
         let items: Vec<String> = cs
             .iter()
             .map(|c| {
-                let item = format!("{:08x}{} {}", c["ip"].int(), if c["escapes"].bool() { "*" } else { "" }, signed(c["offset"].int()));
-                if c["confirmed"].bool() { format!("**{item}**") } else { item }
+                let item = format!(
+                    "{:08x}{} {}",
+                    c["ip"].int(),
+                    if c["escapes"].bool() { "*" } else { "" },
+                    signed(c["offset"].int())
+                );
+                if c["confirmed"].bool() {
+                    format!("**{item}**")
+                } else {
+                    item
+                }
             })
             .collect();
         out.push(format!("- {f}: {}", items.join(", ")));
@@ -911,7 +1145,11 @@ pub fn markdown(r: &Value) -> String {
             .iter()
             .map(|p| {
                 let (o, n) = (p.list()[0].int(), p.list()[1].int());
-                if n > 1 { format!("{}..{}", signed(o), signed(o + n - 1)) } else { signed(o) }
+                if n > 1 {
+                    format!("{}..{}", signed(o), signed(o + n - 1))
+                } else {
+                    signed(o)
+                }
             })
             .collect();
         let regs_text = rk.get(name).map_or(String::new(), |v| v.strs().join(" "));
@@ -923,7 +1161,11 @@ pub fn markdown(r: &Value) -> String {
 
 /// A JSON-free spelling of what TOML writes of a list of numbers.
 fn toml_ranges(v: &Value) -> String {
-    let items: Vec<String> = v.list().iter().map(|p| format!("[{}, {}]", p.list()[0].int(), p.list()[1].int())).collect();
+    let items: Vec<String> = v
+        .list()
+        .iter()
+        .map(|p| format!("[{}, {}]", p.list()[0].int(), p.list()[1].int()))
+        .collect();
     format!("[{}]", items.join(", "))
 }
 
@@ -949,7 +1191,11 @@ pub fn kept_toml(r: &Value) -> String {
         let frame = r["keeps"].get(name).unwrap_or(&empty);
         let regs = r["register_keeps"].get(name).unwrap_or(&empty);
         let parts: Vec<String> = regs.strs().iter().map(|p| format!("\"{p}\"")).collect();
-        lines.push(format!("{name} = {{ frame = {}, registers = [{}] }}", toml_ranges(frame), parts.join(", ")));
+        lines.push(format!(
+            "{name} = {{ frame = {}, registers = [{}] }}",
+            toml_ranges(frame),
+            parts.join(", ")
+        ));
     }
     lines.extend([String::new(), "[recompiled]".to_string()]);
     for (a, ranges) in r["recompiled_keeps"].entries() {
@@ -970,7 +1216,11 @@ pub fn main(argv: &[String]) -> i32 {
             r["stack"].list().len(),
             r["registers"].list().len(),
             r["static"].list().len(),
-            r["static"].list().iter().filter(|c| c["confirmed"].bool()).count()
+            r["static"]
+                .list()
+                .iter()
+                .filter(|c| c["confirmed"].bool())
+                .count()
         );
         if let Some(path) = args.value("--markdown") {
             std::fs::write(&path, markdown(&r)).map_err(|e| os_error(&e, &path))?;

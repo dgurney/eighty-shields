@@ -16,21 +16,44 @@ use civ3_recomp::emit::{EmitOptions, emit_module, heap_functions};
 use civ3_recomp::metadata::{Metadata, trim_ghidra};
 use civ3_recomp::overrides::{self, Overrides};
 use civ3_recomp::pe::Image;
-use civ3_recomp::util::{Res, RecompileError, basename, read_file, read_text};
-use civ3_recomp::{audit, cache, heap_audit, libraries, registers, report, testlift, value_coverage};
+use civ3_recomp::util::{RecompileError, Res, basename, read_file, read_text};
+use civ3_recomp::{
+    audit, cache, heap_audit, libraries, registers, report, testlift, value_coverage,
+};
 use md5::{Digest, Md5};
 use std::time::Instant;
 
 fn recompile(argv: &[String]) -> i32 {
     let args = Args::parse(
         argv,
-        &["--input", "--metadata", "--prefix", "--out", "--overrides", "--names", "--cache"],
+        &[
+            "--input",
+            "--metadata",
+            "--prefix",
+            "--out",
+            "--overrides",
+            "--names",
+            "--cache",
+        ],
         &["--stack-audit", "--coverage", "--shadow"],
         &[],
     );
-    let (input, metadata_path, prefix, out) = (args.required("--input"), args.required("--metadata"), args.required("--prefix"), args.required("--out"));
-    let (overrides_path, names_path, cache_dir) = (args.value("--overrides"), args.value("--names"), args.value("--cache"));
-    let (stack_audit, coverage, shadow) = (args.flag("--stack-audit"), args.flag("--coverage"), args.flag("--shadow"));
+    let (input, metadata_path, prefix, out) = (
+        args.required("--input"),
+        args.required("--metadata"),
+        args.required("--prefix"),
+        args.required("--out"),
+    );
+    let (overrides_path, names_path, cache_dir) = (
+        args.value("--overrides"),
+        args.value("--names"),
+        args.value("--cache"),
+    );
+    let (stack_audit, coverage, shadow) = (
+        args.flag("--stack-audit"),
+        args.flag("--coverage"),
+        args.flag("--shadow"),
+    );
     let py_bool = |b: bool| if b { "True" } else { "False" };
     let mut key = String::new();
     if let Some(dir) = &cache_dir {
@@ -67,7 +90,10 @@ fn recompile(argv: &[String]) -> i32 {
         let img = Image::load(&input)?;
         let metadata = Metadata::load(&metadata_path)?;
         if img.md5 != metadata.md5 {
-            return Ok(Err(format!("{input} has MD5 {}, but {metadata_path} is for the file with MD5 {}", img.md5, metadata.md5)));
+            return Ok(Err(format!(
+                "{input} has MD5 {}, but {metadata_path} is for the file with MD5 {}",
+                img.md5, metadata.md5
+            )));
         }
         let located = |e: RecompileError| RecompileError(format!("{input}: {e}"));
         let body = || -> Res<String> {
@@ -86,7 +112,11 @@ fn recompile(argv: &[String]) -> i32 {
             // hand-written is not recompiled, and what their original code
             // writes is left out of the state hash, with overrides or without.
             let is_exe = basename(&input).to_lowercase() == "civ3conquests.exe";
-            let areas = if is_exe { Some(libraries::load_areas()?) } else { None };
+            let areas = if is_exe {
+                Some(libraries::load_areas()?)
+            } else {
+                None
+            };
             let dropped = match &areas {
                 Some(a) => libraries::dropped(&prog, a, &ovr)?,
                 None => libraries::Dropped::default(),
@@ -117,7 +147,8 @@ fn recompile(argv: &[String]) -> i32 {
                 // The named globals and imports that hand-written code uses.
                 let names = overrides::names(p, &prog.img)?;
                 let path = std::path::Path::new(&out).join(format!("{prefix}_names.h"));
-                std::fs::write(&path, overrides::header(&names, basename(p))).map_err(|e| RecompileError(e.to_string()))?;
+                std::fs::write(&path, overrides::header(&names, basename(p)))
+                    .map_err(|e| RecompileError(e.to_string()))?;
             }
             let t2 = Instant::now();
             // Which scratch registers callers read after each call, for the
@@ -144,11 +175,11 @@ fn recompile(argv: &[String]) -> i32 {
     };
     match run() {
         Ok(Ok(line)) => {
-            if let Some(dir) = &cache_dir {
-                if let Err(e) = cache::keep(dir, &key, &out, &line) {
-                    eprintln!("error: {e}");
-                    return 1;
-                }
+            if let Some(dir) = &cache_dir
+                && let Err(e) = cache::keep(dir, &key, &out, &line)
+            {
+                eprintln!("error: {e}");
+                return 1;
             }
             0
         }
@@ -165,7 +196,9 @@ fn recompile(argv: &[String]) -> i32 {
 
 fn trim(argv: &[String]) -> Res<()> {
     let [export, binary, dst] = argv else {
-        return Err(RecompileError("usage: recomp trim-ghidra <export> <binary> <metadata>".into()));
+        return Err(RecompileError(
+            "usage: recomp trim-ghidra <export> <binary> <metadata>".into(),
+        ));
     };
     let md5 = format!("{:x}", Md5::digest(read_file(binary)?));
     let meta = trim_ghidra(&read_text(export)?, &md5)?;
@@ -178,7 +211,9 @@ fn lift_tests(argv: &[String]) -> Res<()> {
     let mut k = 0;
     while k < argv.len() {
         if argv[k] == "-j" {
-            jobs = argv[k + 1].parse().map_err(|_| RecompileError("-j takes a number".into()))?;
+            jobs = argv[k + 1]
+                .parse()
+                .map_err(|_| RecompileError("-j takes a number".into()))?;
             k += 2;
         } else {
             positional.push(argv[k].clone());
@@ -210,7 +245,9 @@ fn main() {
             println!("{}", overrides::sources(&rest[0]).join("\n"));
             0
         }
-        Some("dump-programs") if rest.len() >= 2 => exit_of(testlift::run_dump_programs(&rest[0], &rest[1])),
+        Some("dump-programs") if rest.len() >= 2 => {
+            exit_of(testlift::run_dump_programs(&rest[0], &rest[1]))
+        }
         Some("lift-tests") if rest.len() >= 2 => exit_of(lift_tests(rest)),
         Some("trim-ghidra") => exit_of(trim(rest)),
         Some("dump") if rest.len() == 1 => match civ3_recomp::dump_file(&rest[0]) {

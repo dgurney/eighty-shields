@@ -24,8 +24,22 @@ pub struct Section {
 }
 
 impl Section {
-    pub fn new(name: &str, va: u32, vsize: u32, raw_size: u32, executable: bool, writable: bool) -> Self {
-        Section { name: name.to_string(), va, vsize, raw_size, executable, writable }
+    pub fn new(
+        name: &str,
+        va: u32,
+        vsize: u32,
+        raw_size: u32,
+        executable: bool,
+        writable: bool,
+    ) -> Self {
+        Section {
+            name: name.to_string(),
+            va,
+            vsize,
+            raw_size,
+            executable,
+            writable,
+        }
     }
 
     pub fn end(&self) -> u64 {
@@ -43,7 +57,11 @@ pub struct Import {
 
 impl Import {
     pub fn new(dll: &str, name: &str, iat: u32) -> Self {
-        Import { dll: dll.to_string(), name: name.to_string(), iat }
+        Import {
+            dll: dll.to_string(),
+            name: name.to_string(),
+            iat,
+        }
     }
 }
 
@@ -152,7 +170,11 @@ impl Image {
         let characteristics = f.u16(nt + 22)?;
         let opt = nt + 24;
         let (entry_rva, base) = (f.u32(opt + 16)?, f.u32(opt + 28)?);
-        let (file_alignment, size, headers) = (f.u32(opt + 36)?, f.u32(opt + 56)?, f.u32(opt + 60)? as usize);
+        let (file_alignment, size, headers) = (
+            f.u32(opt + 36)?,
+            f.u32(opt + 56)?,
+            f.u32(opt + 60)? as usize,
+        );
         let ndirs = f.u32(opt + 92)? as usize;
         let dir = |k: usize| -> Res<(u32, u32)> {
             if k >= ndirs {
@@ -182,7 +204,11 @@ impl Image {
         let mut sections = Vec::with_capacity(nsections);
         for (rva, name, vsize, raw_size, pointer, flags) in heads {
             // pefile rounds a pointer down to the hard-coded file alignment.
-            let start = if file_alignment < 0x200 { pointer } else { pointer / 0x200 * 0x200 } as usize;
+            let start = if file_alignment < 0x200 {
+                pointer
+            } else {
+                pointer / 0x200 * 0x200
+            } as usize;
             let end = (start + raw_size as usize).min(raw.len());
             let data = raw.get(start..end).unwrap_or(&[]);
             let keep = if vsize != 0 { vsize } else { raw_size } as usize;
@@ -230,7 +256,11 @@ impl Image {
                     } else {
                         latin1(cstring((v & 0x7FFFFFFF) + 2))
                     };
-                    imports.push(Import { dll: dll.clone(), name, iat: base + thunk + 4 * k });
+                    imports.push(Import {
+                        dll: dll.clone(),
+                        name,
+                        iat: base + thunk + 4 * k,
+                    });
                     k += 1;
                 }
                 d += 20;
@@ -238,14 +268,23 @@ impl Image {
         }
 
         let mut exports: Vec<(String, u32)> = Vec::new();
-        let mut add_export = |name: String, va: u32| match exports.iter_mut().find(|(n, _)| *n == name) {
-            Some(e) => e.1 = va,
-            None => exports.push((name, va)),
-        };
+        let mut add_export =
+            |name: String, va: u32| match exports.iter_mut().find(|(n, _)| *n == name) {
+                Some(e) => e.1 = va,
+                None => exports.push((name, va)),
+            };
         let (export_rva, _) = dir(0)?;
         if export_rva != 0 {
-            let (ordinal_base, nfunctions, nnames) = (at(export_rva + 16)?, at(export_rva + 20)?, at(export_rva + 24)?);
-            let (functions, names, ordinals) = (at(export_rva + 28)?, at(export_rva + 32)?, at(export_rva + 36)?);
+            let (ordinal_base, nfunctions, nnames) = (
+                at(export_rva + 16)?,
+                at(export_rva + 20)?,
+                at(export_rva + 24)?,
+            );
+            let (functions, names, ordinals) = (
+                at(export_rva + 28)?,
+                at(export_rva + 32)?,
+                at(export_rva + 36)?,
+            );
             let mut named = Vec::new();
             for k in 0..nnames {
                 let ordinal = at(ordinals + 2 * k)? & 0xFFFF;
@@ -310,7 +349,9 @@ impl Image {
     }
 
     pub fn section_of(&self, va: u64) -> Option<&Section> {
-        self.sections.iter().find(|s| s.va as u64 <= va && va < s.end())
+        self.sections
+            .iter()
+            .find(|s| s.va as u64 <= va && va < s.end())
     }
 
     pub fn is_code(&self, va: u64) -> bool {
@@ -324,7 +365,11 @@ impl Image {
         let len = self.mem.len() as i64;
         let clamp = |v: i64| if v < 0 { (v + len).max(0) } else { v.min(len) };
         let (lo, hi) = (clamp(off), clamp(off + n as i64));
-        if hi <= lo { &[] } else { &self.mem[lo as usize..hi as usize] }
+        if hi <= lo {
+            &[]
+        } else {
+            &self.mem[lo as usize..hi as usize]
+        }
     }
 
     /// The dword at `va`, which must be in the image.
@@ -335,7 +380,9 @@ impl Image {
 
     pub fn try_u32(&self, va: u64) -> Option<u32> {
         let off = va.checked_sub(self.base as u64)? as usize;
-        Some(u32::from_le_bytes(self.mem.get(off..off + 4)?.try_into().unwrap()))
+        Some(u32::from_le_bytes(
+            self.mem.get(off..off + 4)?.try_into().unwrap(),
+        ))
     }
 
     pub fn code_sections(&self) -> impl Iterator<Item = &Section> {
@@ -345,7 +392,9 @@ impl Image {
     /// The sections that may hold code pointers: not code, relocations or
     /// resources (resource text like UTF-16 "AB" can look like a .text address).
     pub fn data_sections(&self) -> impl Iterator<Item = &Section> {
-        self.sections.iter().filter(|s| !s.executable && s.name != ".reloc" && s.name != ".rsrc")
+        self.sections
+            .iter()
+            .filter(|s| !s.executable && s.name != ".reloc" && s.name != ".rsrc")
     }
 
     /// The exports' addresses.

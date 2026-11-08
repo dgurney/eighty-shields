@@ -46,7 +46,7 @@
 # its heap audit's log there as <session>.tsv.
 # With VALUE_COVERAGE_DIR set, each session writes its hashed memory and what
 # its value hashes cover to <dir>/<session> (CIV3R_STATE_DUMP,
-# CIV3R_VALUE_COVERAGE), for `python -m recomp value-coverage`; with HEAP_AUDIT_DIR
+# CIV3R_VALUE_COVERAGE), for `recomp value-coverage`; with HEAP_AUDIT_DIR
 # on a stack audit build, the live heap blocks as well.
 # With COVERAGE_DIR set, each session of a coverage build writes its counts
 # there as <session>.tsv (tools/tests/coverage.sh).

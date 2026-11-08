@@ -16,8 +16,8 @@
 // their elements, in order. Fields that hold memory the game never set
 // (docs/re/heap.md) are left out where the walks below say so.
 //
-// What changes between the golden master's hashes and is not walked (python
-// -m recomp value-coverage, #106) is the platform's, the media's and the
+// What changes between the golden master's hashes and is not walked (`recomp
+// value-coverage`, #106) is the platform's, the media's and the
 // interface's, freed memory, and these, which are not the game's state:
 // - the dates' bytes but for the year, which the game copies from a stack
 //   temporary that nothing set (docs/re/stack.md, "Loading the date's bytes");
@@ -860,7 +860,7 @@ template <class V> void sections(Hasher& h, const char* kind, const Ptr<V>& p, i
 // HLE's allocations to <n>_hle.txt (hle::autotest::write_allocations), and in a stack
 // audit build with the heap audit on, the C runtime's heap blocks to
 // <n>_blocks.txt (rc::audit::write_heap_blocks). With CIV3R_STATE_DUMP's
-// memory, `python -m recomp value-coverage` finds the state the walk leaves
+// memory, `recomp value-coverage` finds the state the walk leaves
 // out.
 void write_coverage(const char* dir, int n, std::vector<std::pair<uint32_t, uint32_t>>& covered) {
 	std::sort(covered.begin(), covered.end());

@@ -31,10 +31,6 @@ if (-not $env:VCPKG_ROOT -or -not (Get-Command clang -ErrorAction SilentlyContin
 	Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=$arch -host_arch=$arch" | Out-Null
 }
 
-if (-not (Test-Path tools\.venv\Scripts\python.exe)) {
-	uv sync --project tools --frozen
-	if ($LASTEXITCODE) { exit $LASTEXITCODE }
-}
 # CMake writes the cache's paths with forward slashes.
 $cached = "CIV3_DIR:PATH=$($game -replace '\\', '/')"
 if (-not (Test-Path "$build\build.ninja") -or

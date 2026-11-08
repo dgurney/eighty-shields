@@ -3,8 +3,8 @@
 # (docs/ARCHITECTURE.md, "Testing aids") and says what they run: each
 # session's call counts are kept as <out>/<session>.tsv, golden.sh's hashes as
 # <out>/golden.txt (a coverage build's are those of the same build without
-# it), and the progress report with the coverage (python -m recomp report
-# --coverage) as <out>/report.txt and <out>/report.json.
+# it), and the progress report with the coverage (recomp report --coverage)
+# as <out>/report.txt and <out>/report.bin (recomp dump reads it).
 #   tools/tests/coverage.sh <build> <out>
 #
 # Needs CIV3_DIR, as golden.sh: the install the build was made from.
@@ -25,9 +25,8 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 rm -f "$out"/*.tsv
 CIV3_DIR=$CIV3_DIR COVERAGE_DIR=$out "$repo/tools/tests/golden.sh" "$build" >"$out/golden.txt"
-cd "$repo/tools"
-.venv/bin/python -m recomp report "$CIV3_DIR/Conquests/Civ3Conquests.exe" --coverage "$out"/*.tsv \
-	--json "$out/report.json" >"$out/report.txt"
+"$repo/tools/tests/recomp.sh" report "$CIV3_DIR/Conquests/Civ3Conquests.exe" --coverage "$out"/*.tsv \
+	--out "$out/report.bin" >"$out/report.txt"
 sed -n '/^coverage of the sessions/,$p' "$out/report.txt"
 exit
 }

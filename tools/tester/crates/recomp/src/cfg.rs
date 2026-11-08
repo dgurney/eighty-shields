@@ -22,7 +22,8 @@ use crate::metadata::Metadata;
 use crate::pe::{Image, Import};
 use crate::util::{FxMap, FxSet, OrdMap, Res, python_set_order};
 use iced_x86::{
-    Decoder, DecoderOptions, FlowControl as F, Instruction, InstructionInfoFactory, Mnemonic, OpAccess, OpKind, Register as R,
+    Decoder, DecoderOptions, FlowControl as F, Instruction, InstructionInfoFactory, Mnemonic,
+    OpAccess, OpKind, Register as R,
 };
 use rayon::prelude::*;
 use std::cell::RefCell;
@@ -38,14 +39,20 @@ pub const FUNCINFO_MAGIC: [u32; 3] = [0x19930520, 0x19930521, 0x19930522];
 pub fn mnemonic_name(m: Mnemonic) -> &'static str {
     static NAMES: OnceLock<Vec<&'static str>> = OnceLock::new();
     NAMES.get_or_init(|| {
-        Mnemonic::values().map(|v| &*Box::leak(format!("{v:?}").to_lowercase().into_boxed_str())).collect()
+        Mnemonic::values()
+            .map(|v| &*Box::leak(format!("{v:?}").to_lowercase().into_boxed_str()))
+            .collect()
     })[m as usize]
 }
 
 /// cfg.REGISTER.
 pub fn register_name(r: R) -> &'static str {
     static NAMES: OnceLock<Vec<&'static str>> = OnceLock::new();
-    NAMES.get_or_init(|| R::values().map(|v| &*Box::leak(format!("{v:?}").to_lowercase().into_boxed_str())).collect())[r as usize]
+    NAMES.get_or_init(|| {
+        R::values()
+            .map(|v| &*Box::leak(format!("{v:?}").to_lowercase().into_boxed_str()))
+            .collect()
+    })[r as usize]
 }
 
 /// Runs `f` on iced's register and memory uses of `i`. The factory's buffers
@@ -58,7 +65,10 @@ pub fn with_info<T>(i: &Instruction, f: impl FnOnce(&iced_x86::InstructionInfo) 
 }
 
 pub fn is_write_access(a: OpAccess) -> bool {
-    matches!(a, OpAccess::Write | OpAccess::ReadWrite | OpAccess::CondWrite | OpAccess::ReadCondWrite)
+    matches!(
+        a,
+        OpAccess::Write | OpAccess::ReadWrite | OpAccess::CondWrite | OpAccess::ReadCondWrite
+    )
 }
 
 /// `RegisterInfo(r).full_register32`.
@@ -139,7 +149,14 @@ impl Block {
     }
 
     fn new(start: u32) -> Block {
-        Block { start, insns: Vec::new(), kind: Kind::Fall, succs: Vec::new(), target: None, switch: None }
+        Block {
+            start,
+            insns: Vec::new(),
+            kind: Kind::Fall,
+            succs: Vec::new(),
+            target: None,
+            switch: None,
+        }
     }
 }
 
@@ -204,11 +221,21 @@ fn decode_table(img: &Image, va: u32, vsize: u32) -> CodeTable {
                 dec.set_ip(va as u64 + off as u64);
                 let i = dec.decode();
                 // Past the end, as the original's bytes end there.
-                if off + i.len() > data.len() { Insn { i: Instruction::default() } } else { Insn { i } }
+                if off + i.len() > data.len() {
+                    Insn {
+                        i: Instruction::default(),
+                    }
+                } else {
+                    Insn { i }
+                }
             },
         )
         .collect();
-    CodeTable { va, end: va as u64 + vsize as u64, insns }
+    CodeTable {
+        va,
+        end: va as u64 + vsize as u64,
+        insns,
+    }
 }
 
 pub struct Program {
@@ -272,7 +299,12 @@ fn location(i: &Instruction, k: u32) -> Option<Location> {
         return Some(Location::Reg(i.op_register(k)));
     }
     if kind == OpKind::Memory && i.memory_size().size() == 4 {
-        return Some(Location::Mem(i.memory_base(), i.memory_index(), i.memory_index_scale(), i.memory_displacement64()));
+        return Some(Location::Mem(
+            i.memory_base(),
+            i.memory_index(),
+            i.memory_index_scale(),
+            i.memory_displacement64(),
+        ));
     }
     None
 }
@@ -284,7 +316,10 @@ fn printable(b: &[u8]) -> bool {
 /// UTF-16 text of printable ASCII, whose pairs of units can look like code
 /// addresses: L"me" is 0x0065006D.
 fn wide_printable(b: &[u8]) -> bool {
-    b.len() >= 4 && (0..b.len() - 1).step_by(2).all(|k| (0x20..0x7F).contains(&b[k]) && b[k + 1] == 0)
+    b.len() >= 4
+        && (0..b.len() - 1)
+            .step_by(2)
+            .all(|k| (0x20..0x7F).contains(&b[k]) && b[k + 1] == 0)
 }
 
 /// `push -1; push scopetable; push handler; mov eax, fs:[0]`, the prologue of
@@ -295,7 +330,10 @@ pub fn seh_prologues(data: &[u8], mut f: impl FnMut(u32, u32)) {
     while k + SIZE <= data.len() {
         let p = &data[k..k + SIZE];
         if p[..3] == [0x6A, 0xFF, 0x68] && p[7] == 0x68 && p[12..] == [0x64, 0xA1, 0, 0, 0, 0] {
-            f(u32::from_le_bytes(p[3..7].try_into().unwrap()), u32::from_le_bytes(p[8..12].try_into().unwrap()));
+            f(
+                u32::from_le_bytes(p[3..7].try_into().unwrap()),
+                u32::from_le_bytes(p[8..12].try_into().unwrap()),
+            );
             k += SIZE;
         } else {
             k += 1;
@@ -320,8 +358,13 @@ fn loads_fs0(i: &Instruction) -> bool {
 
 impl Program {
     pub fn new(img: Image, metadata: &Metadata) -> Res<Program> {
-        let tables: Vec<CodeTable> =
-            img.code_sections().map(|s| (s.va, s.vsize)).collect::<Vec<_>>().into_iter().map(|(va, n)| decode_table(&img, va, n)).collect();
+        let tables: Vec<CodeTable> = img
+            .code_sections()
+            .map(|s| (s.va, s.vsize))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|(va, n)| decode_table(&img, va, n))
+            .collect();
         let mut iat = FxMap::default();
         for (k, imp) in img.imports.iter().enumerate() {
             iat.insert(imp.iat, k);
@@ -351,7 +394,10 @@ impl Program {
     }
 
     pub fn import_at(&self, slot: u64) -> Option<&Import> {
-        u32::try_from(slot).ok().and_then(|s| self.iat.get(&s)).map(|k| &self.img.imports[*k])
+        u32::try_from(slot)
+            .ok()
+            .and_then(|s| self.iat.get(&s))
+            .map(|k| &self.img.imports[*k])
     }
 
     /// The functions in the order they were first built.
@@ -370,7 +416,10 @@ impl Program {
         for t in &self.tables {
             if t.va as u64 <= va && va < t.end {
                 let off = (va - t.va as u64) as usize;
-                return t.insns.get(off).filter(|ins| ins.i.code() != iced_x86::Code::INVALID);
+                return t
+                    .insns
+                    .get(off)
+                    .filter(|ins| ins.i.code() != iced_x86::Code::INVALID);
             }
         }
         None
@@ -386,7 +435,10 @@ impl Program {
         }
         for f in &metadata.functions {
             if !self.img.is_code(f.entry as u64) {
-                bail!("metadata function entry {:08x} is not in a code section", f.entry);
+                bail!(
+                    "metadata function entry {:08x} is not in a code section",
+                    f.entry
+                );
             }
             self.add_entry(f.entry, f.name.as_deref());
             if f.noreturn {
@@ -399,7 +451,10 @@ impl Program {
                 if self.img.is_code(t as u64) {
                     targets.push(t);
                 } else if !self.jumps_through(c.at, t) {
-                    bail!("metadata jump target {t:08x} at {:08x} is neither code nor the jump's pointer", c.at);
+                    bail!(
+                        "metadata jump target {t:08x} at {:08x} is neither code nor the jump's pointer",
+                        c.at
+                    );
                 }
             }
             if !targets.is_empty() {
@@ -423,7 +478,10 @@ impl Program {
 
     pub fn add_entry(&mut self, va: u32, name: Option<&str>) -> bool {
         if let Some(name) = name.filter(|n| !n.is_empty()) {
-            let replace = self.names.get(&va).is_none_or(|n| n.starts_with("FUN_") || n.starts_with("sub_"));
+            let replace = self
+                .names
+                .get(&va)
+                .is_none_or(|n| n.starts_with("FUN_") || n.starts_with("sub_"));
             if replace {
                 self.names.insert(va, name.to_string());
             }
@@ -445,8 +503,13 @@ impl Program {
         if i.op0_kind() == OpKind::NearBranch32 {
             return u32::try_from(i.near_branch_target()).is_ok_and(|t| self.noreturn.contains(&t));
         }
-        if i.op0_kind() == OpKind::Memory && i.memory_base() == R::None && i.memory_index() == R::None {
-            return self.import_at(i.memory_displacement64()).is_some_and(|imp| NORETURN_IMPORTS.contains(&imp.name.as_str()));
+        if i.op0_kind() == OpKind::Memory
+            && i.memory_base() == R::None
+            && i.memory_index() == R::None
+        {
+            return self
+                .import_at(i.memory_displacement64())
+                .is_some_and(|imp| NORETURN_IMPORTS.contains(&imp.name.as_str()));
         }
         false
     }
@@ -475,7 +538,12 @@ impl Program {
         }
     }
 
-    fn build_inner(&self, entry: u32, warns: &mut Vec<String>, queries: &mut Queries) -> Res<Function> {
+    fn build_inner(
+        &self,
+        entry: u32,
+        warns: &mut Vec<String>,
+        queries: &mut Queries,
+    ) -> Res<Function> {
         let code = |va: u32| self.img.is_code(va as u64);
         let boundary = |t: u32, queries: &mut Queries| {
             let b = self.is_boundary(t);
@@ -530,7 +598,11 @@ impl Program {
                             if code(t) && called.insert(t) {
                                 calls.push(t);
                             }
-                            if self.names.get(&t).is_some_and(|n| SETJMP_NAMES.contains(&n.as_str())) {
+                            if self
+                                .names
+                                .get(&t)
+                                .is_some_and(|n| SETJMP_NAMES.contains(&n.as_str()))
+                            {
                                 resumes.insert(ins.next());
                                 leaders.insert(ins.next());
                             }
@@ -607,8 +679,16 @@ impl Program {
                 }
             }
             if work.is_empty() {
-                switch_warnings =
-                    self.resolve_switches(entry, &resumes, &insns, &found, &mut leaders, &mut branches, &mut work, queries);
+                switch_warnings = self.resolve_switches(
+                    entry,
+                    &resumes,
+                    &insns,
+                    &found,
+                    &mut leaders,
+                    &mut branches,
+                    &mut work,
+                    queries,
+                );
             }
         }
 
@@ -668,7 +748,10 @@ impl Program {
                             b.kind = Kind::Jmpi;
                             b.switch = arg.clone();
                             if let Some(arg) = arg {
-                                b.succs = unique(arg).into_iter().filter(|t| insns.contains_key(t) || leaders.contains(t)).collect();
+                                b.succs = unique(arg)
+                                    .into_iter()
+                                    .filter(|t| insns.contains_key(t) || leaders.contains(t))
+                                    .collect();
                             }
                         }
                         Branch::Ret => b.kind = Kind::Ret,
@@ -693,16 +776,26 @@ impl Program {
             blocks.push(b);
         }
 
-        let mut resumes: Vec<u32> = resumes.into_iter().filter(|r| insns.contains_key(r)).collect();
+        let mut resumes: Vec<u32> = resumes
+            .into_iter()
+            .filter(|r| insns.contains_key(r))
+            .collect();
         resumes.sort_unstable();
-        let mut eh: Vec<u32> = eh_resumes.into_iter().filter(|r| insns.contains_key(r)).collect();
+        let mut eh: Vec<u32> = eh_resumes
+            .into_iter()
+            .filter(|r| insns.contains_key(r))
+            .collect();
         eh.sort_unstable();
         let mut filters = eh_filters;
         filters.sort_unstable();
         filters.dedup();
         Ok(Function {
             entry,
-            name: self.names.get(&entry).cloned().unwrap_or_else(|| format!("sub_{entry:08x}")),
+            name: self
+                .names
+                .get(&entry)
+                .cloned()
+                .unwrap_or_else(|| format!("sub_{entry:08x}")),
             blocks,
             calls,
             trap_reasons: traps,
@@ -718,8 +811,12 @@ impl Program {
 
     /// Whether a function starts with `push ebp; mov ebp, esp`.
     pub fn has_frame_pointer(&self, entry: u32) -> bool {
-        let Some(a) = self.decode(entry as u64) else { return false };
-        let Some(b) = self.decode(a.next() as u64) else { return false };
+        let Some(a) = self.decode(entry as u64) else {
+            return false;
+        };
+        let Some(b) = self.decode(a.next() as u64) else {
+            return false;
+        };
         a.mn() == Mnemonic::Push
             && a.i.op0_kind() == OpKind::Register
             && a.i.op0_register() == R::EBP
@@ -734,11 +831,18 @@ impl Program {
     /// from the frame its prologue registers: `push ebp; mov ebp, esp; push
     /// -1`, then `push scopetable; push _except_handler3` or `push ehstub`,
     /// then `mov eax, fs:[0]`; and the filters of its scope table.
-    fn eh_resumes(&self, entry: u32, warns: &mut Vec<String>, queries: &mut Queries) -> Res<(Vec<u32>, Vec<u32>)> {
+    fn eh_resumes(
+        &self,
+        entry: u32,
+        warns: &mut Vec<String>,
+        queries: &mut Queries,
+    ) -> Res<(Vec<u32>, Vec<u32>)> {
         let mut p: Vec<Instruction> = Vec::with_capacity(6);
         let mut va = entry;
         for _ in 0..6 {
-            let Some(ins) = self.decode(va as u64) else { return Ok((Vec::new(), Vec::new())) };
+            let Some(ins) = self.decode(va as u64) else {
+                return Ok((Vec::new(), Vec::new()));
+            };
             p.push(ins.i);
             va = ins.next();
         }
@@ -753,7 +857,8 @@ impl Program {
             return Ok(self.except_blocks(p[3].immediate(0) & 0xFFFFFFFF));
         }
         if is_push_imm(&p[3]) && loads_fs0(&p[4]) {
-            let out = self.catch_continuations(entry, p[3].immediate(0) & 0xFFFFFFFF, warns, queries)?;
+            let out =
+                self.catch_continuations(entry, p[3].immediate(0) & 0xFFFFFFFF, warns, queries)?;
             return Ok((out, Vec::new()));
         }
         Ok((Vec::new(), Vec::new()))
@@ -787,14 +892,20 @@ impl Program {
         }
         let tables = self.scope_tables();
         let at = tables.partition_point(|t| *t as u64 <= table);
-        let end = tables.get(at).map_or(self.img.base as u64 + self.img.size as u64, |t| *t as u64);
+        let end = tables
+            .get(at)
+            .map_or(self.img.base as u64 + self.img.size as u64, |t| *t as u64);
         let mut k = 0i64;
         while table + 12 * (k as u64 + 1) <= end {
             let e = self.img.read(table + 12 * k as u64, 12);
             let enclosing = i32::from_le_bytes(e[0..4].try_into().unwrap()) as i64;
             let filter = u32::from_le_bytes(e[4..8].try_into().unwrap());
             let handler = u32::from_le_bytes(e[8..12].try_into().unwrap());
-            if !(-1 <= enclosing && enclosing < k && self.code_at(handler as u64) && (filter == 0 || self.code_at(filter as u64))) {
+            if !(-1 <= enclosing
+                && enclosing < k
+                && self.code_at(handler as u64)
+                && (filter == 0 || self.code_at(filter as u64)))
+            {
                 break;
             }
             if filter != 0 {
@@ -811,9 +922,19 @@ impl Program {
     /// lists the try blocks and their catch blocks, which are separate
     /// functions (funclets) returning the continuation address in eax. MSVC
     /// ends them with `mov eax, offset continuation; ret`.
-    fn catch_continuations(&self, entry: u32, stub: u64, warns: &mut Vec<String>, queries: &mut Queries) -> Res<Vec<u32>> {
-        let Some(mov) = self.decode(stub) else { return Ok(Vec::new()) };
-        let Some(jmp) = self.decode(mov.next() as u64) else { return Ok(Vec::new()) };
+    fn catch_continuations(
+        &self,
+        entry: u32,
+        stub: u64,
+        warns: &mut Vec<String>,
+        queries: &mut Queries,
+    ) -> Res<Vec<u32>> {
+        let Some(mov) = self.decode(stub) else {
+            return Ok(Vec::new());
+        };
+        let Some(jmp) = self.decode(mov.next() as u64) else {
+            return Ok(Vec::new());
+        };
         if !(mov.mn() == Mnemonic::Mov
             && mov.i.op0_kind() == OpKind::Register
             && mov.i.op0_register() == R::EAX
@@ -823,7 +944,10 @@ impl Program {
             return Ok(Vec::new());
         }
         let fi = mov.i.immediate(1) & 0xFFFFFFFF;
-        if !(self.img.contains(fi) && self.img.contains(fi + 19) && FUNCINFO_MAGIC.contains(&self.img.u32(fi))) {
+        if !(self.img.contains(fi)
+            && self.img.contains(fi + 19)
+            && FUNCINFO_MAGIC.contains(&self.img.u32(fi)))
+        {
             return Ok(Vec::new());
         }
         let u32_at = |va: u64| -> Res<u64> {
@@ -839,7 +963,9 @@ impl Program {
             for j in 0..ncatch {
                 let funclet = u32_at(handlers + 16 * j + 12)?;
                 if !self.code_at(funclet) {
-                    bail!("{entry:08x}: catch block {funclet:08x} in FuncInfo {fi:08x} is not code");
+                    bail!(
+                        "{entry:08x}: catch block {funclet:08x} in FuncInfo {fi:08x} is not code"
+                    );
                 }
                 let built = self.build_inner(funclet as u32, warns, queries)?;
                 for b in &built.blocks {
@@ -941,7 +1067,14 @@ impl Program {
                     work.push(t);
                 }
             }
-            branches.insert(va, Branch::Jmpi(if targets.is_empty() { None } else { Some(targets) }));
+            branches.insert(
+                va,
+                Branch::Jmpi(if targets.is_empty() {
+                    None
+                } else {
+                    Some(targets)
+                }),
+            );
         }
         warnings
     }
@@ -958,9 +1091,18 @@ impl Program {
     /// or write to its address registers. Without a bound, entries are read for
     /// as long as they are valid code addresses, which is a superset of any
     /// bounded read.
-    fn resolve_switch(&self, ins: &Insn, by_next: &FxMap<u32, Insn>, joins: &FxSet<u32>) -> (Vec<u32>, bool) {
+    fn resolve_switch(
+        &self,
+        ins: &Insn,
+        by_next: &FxMap<u32, Insn>,
+        joins: &FxSet<u32>,
+    ) -> (Vec<u32>, bool) {
         let i = &ins.i;
-        if !(i.op_kind(0) == OpKind::Memory && i.memory_index_scale() == 4 && i.memory_base() == R::None && i.memory_index() != R::None) {
+        if !(i.op_kind(0) == OpKind::Memory
+            && i.memory_index_scale() == 4
+            && i.memory_base() == R::None
+            && i.memory_index() != R::None)
+        {
             return (Vec::new(), false);
         }
         let table = i.memory_displacement64() & 0xFFFFFFFF;
@@ -981,19 +1123,32 @@ impl Program {
                 break;
             }
             let dst = location(pi, 0);
-            if prev.mn() == Mnemonic::Cmp && dst == Some(loc) && matches!(pi.op1_kind(), OpKind::Immediate8to32 | OpKind::Immediate32) {
+            if prev.mn() == Mnemonic::Cmp
+                && dst == Some(loc)
+                && matches!(pi.op1_kind(), OpKind::Immediate8to32 | OpKind::Immediate32)
+            {
                 bound = Some(pi.immediate(1) & 0xFFFFFFFF);
                 break;
             }
-            let source = if prev.mn() == Mnemonic::Mov && dst == Some(loc) { location(pi, 1) } else { None };
+            let source = if prev.mn() == Mnemonic::Mov && dst == Some(loc) {
+                location(pi, 1)
+            } else {
+                None
+            };
             if let Some(source) = source {
                 loc = source;
             } else {
                 let stop = with_info(pi, |info| {
-                    let written = |r: R| info.used_registers().iter().any(|u| is_write_access(u.access()) && full32(u.register()) == r);
+                    let written = |r: R| {
+                        info.used_registers()
+                            .iter()
+                            .any(|u| is_write_access(u.access()) && full32(u.register()) == r)
+                    };
                     match loc {
                         Location::Mem(base, index, _, _) => {
-                            info.used_memory().iter().any(|m| is_write_access(m.access()))
+                            info.used_memory()
+                                .iter()
+                                .any(|m| is_write_access(m.access()))
                                 || (base != R::None && written(base))
                                 || (index != R::None && written(index))
                         }
@@ -1041,7 +1196,12 @@ impl Program {
     /// functions before it have added since is built again. Few are.
     pub fn discover(&mut self) -> Res<()> {
         loop {
-            let mut pending: Vec<u32> = self.entries.iter().filter(|e| !self.functions.contains_key(e)).copied().collect();
+            let mut pending: Vec<u32> = self
+                .entries
+                .iter()
+                .filter(|e| !self.functions.contains_key(e))
+                .copied()
+                .collect();
             if pending.is_empty() {
                 break;
             }
@@ -1058,7 +1218,9 @@ impl Program {
             let mut added: FxSet<u32> = FxSet::default();
             for (&va, result) in pending.iter().zip(built) {
                 let stale = match &result {
-                    Ok((_, _, queries)) => !added.is_empty() && queries.0.iter().any(|t| added.contains(t)),
+                    Ok((_, _, queries)) => {
+                        !added.is_empty() && queries.0.iter().any(|t| added.contains(t))
+                    }
                     Err(_) => !added.is_empty(),
                 };
                 let (f, warns) = if stale {
@@ -1121,7 +1283,8 @@ impl Program {
         // Whether a jump is a tail call depends on the set of known entries,
         // which grew while building; rebuild everything against the final set.
         let this = &*self;
-        let built: Vec<Res<(Function, Vec<String>)>> = this.order.par_iter().map(|va| this.build(*va)).collect();
+        let built: Vec<Res<(Function, Vec<String>)>> =
+            this.order.par_iter().map(|va| this.build(*va)).collect();
         for result in built {
             let (f, warns) = result?;
             self.commit_warnings(warns);
@@ -1131,7 +1294,11 @@ impl Program {
         // As functions of their own, their ret would return into the code
         // that jumped there; without one, a jump that resumes no running call
         // traps. Scan-derived entries never split a CFG, so nothing else changes.
-        let resumes: FxSet<u32> = self.functions.values().flat_map(|f| f.resumes.iter().copied()).collect();
+        let resumes: FxSet<u32> = self
+            .functions
+            .values()
+            .flat_map(|f| f.resumes.iter().copied())
+            .collect();
         let gone: Vec<u32> = self.scanned.intersection(&resumes).copied().collect();
         for va in &gone {
             self.functions.remove(va);
@@ -1187,12 +1354,14 @@ impl Program {
                 while off + 3 < data.len() {
                     let v = u32::from_le_bytes(data[off..off + 4].try_into().unwrap());
                     if img.is_code(v as u64) {
-                        let piece = |a: usize, b: usize| &data[a.min(data.len())..b.min(data.len())];
+                        let piece =
+                            |a: usize, b: usize| &data[a.min(data.len())..b.min(data.len())];
                         // Text ("ORD\0" is 0x0044524f) does not make an entry, but
                         // may still be a pointer, as in a {char name[4]; fn} table.
                         if printable(piece(off.saturating_sub(4), off + 3))
                             || (wide_printable(piece(off, off + 4))
-                                && (wide_printable(piece(off.saturating_sub(4), off)) || wide_printable(piece(off + 4, off + 8))))
+                                && (wide_printable(piece(off.saturating_sub(4), off))
+                                    || wide_printable(piece(off + 4, off + 8))))
                         {
                             text_like.push(v);
                         } else {
@@ -1234,7 +1403,9 @@ impl Program {
     }
 
     fn plausible_entry(&self, va: u32) -> bool {
-        let Some(first) = self.decode(va as u64) else { return false };
+        let Some(first) = self.decode(va as u64) else {
+            return false;
+        };
         let mut ins = Some(first);
         // Decode a few instructions; reject garbage such as int3 padding.
         for _ in 0..4 {
@@ -1261,7 +1432,10 @@ impl Program {
             ) {
                 return false;
             }
-            if matches!(cur.i.flow_control(), F::Return | F::UnconditionalBranch | F::IndirectBranch) {
+            if matches!(
+                cur.i.flow_control(),
+                F::Return | F::UnconditionalBranch | F::IndirectBranch
+            ) {
                 return true;
             }
             ins = self.decode(cur.next() as u64);

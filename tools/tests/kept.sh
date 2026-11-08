@@ -6,7 +6,8 @@
 # definition and the rest it depends on are unchanged: all of them after a
 # new hand-written function, the audit build having no overrides, all but
 # the new one after a session or a save added) and then
-# `python -m recomp audit --kept` over the logs.
+# `recomp audit --kept` over the logs. The Python tester's kept.json follows it
+# (tools/recomp/python_data.py).
 #
 #   tools/tests/kept.sh [<audit build>]
 #
@@ -37,8 +38,8 @@ if ! CIV3_DIR=$game "$repo/tools/tests/stack-audit.sh" "$build" "$work/logs" >"$
 	exit 1
 fi
 grep -v '^golden: ' "$work/audit.txt" | sed "s|^|$build: |"
-cd "$repo/tools"
-.venv/bin/python -m recomp audit "$game/Conquests/Civ3Conquests.exe" "$work/logs" \
-	--kept recomp/data/kept.json
+"$repo/tools/tests/recomp.sh" audit "$game/Conquests/Civ3Conquests.exe" "$work/logs" \
+	--kept "$repo/tools/recomp/data/kept.toml"
+python3 "$repo/tools/recomp/python_data.py"
 exit
 }

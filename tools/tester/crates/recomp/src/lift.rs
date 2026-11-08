@@ -19,7 +19,10 @@ use crate::pe::Import;
 use crate::registers::{instruction_masks, kept, mask as register_mask, mergeable};
 use crate::stack::StackDepths;
 use crate::util::Res;
-use iced_x86::{ConditionCode as CC, FlowControl as F, Formatter, Instruction, MasmFormatter, Mnemonic as M, OpAccess as A, OpKind as OK, Register as R, RflagsBits as RF};
+use iced_x86::{
+    ConditionCode as CC, FlowControl as F, Formatter, Instruction, MasmFormatter, Mnemonic as M,
+    OpAccess as A, OpKind as OK, Register as R, RflagsBits as RF,
+};
 use std::cell::RefCell;
 
 /// Flags as bits, in the order `FLAGS` lists their names.
@@ -34,7 +37,11 @@ const FLAG_BITS: [u32; 5] = [RF::CF, RF::PF, RF::ZF, RF::SF, RF::OF];
 
 /// The flags of a mask in sorted order, as Python's sorted set of names.
 pub fn flag_names(flags: u8) -> Vec<&'static str> {
-    [(CF, "cf"), (OF, "of"), (PF, "pf"), (SF, "sf"), (ZF, "zf")].into_iter().filter(|(bit, _)| flags & bit != 0).map(|(_, n)| n).collect()
+    [(CF, "cf"), (OF, "of"), (PF, "pf"), (SF, "sf"), (ZF, "zf")]
+        .into_iter()
+        .filter(|(bit, _)| flags & bit != 0)
+        .map(|(_, n)| n)
+        .collect()
 }
 
 /// A flag's bit by its name.
@@ -224,18 +231,93 @@ fn cc_generic(cc: &str, f: &[String; 5]) -> String {
 }
 
 fn is_jcc(m: M) -> bool {
-    matches!(m, M::Jo | M::Jno | M::Jb | M::Jae | M::Je | M::Jne | M::Jbe | M::Ja | M::Js | M::Jns | M::Jp | M::Jnp | M::Jl | M::Jge | M::Jle | M::Jg)
+    matches!(
+        m,
+        M::Jo
+            | M::Jno
+            | M::Jb
+            | M::Jae
+            | M::Je
+            | M::Jne
+            | M::Jbe
+            | M::Ja
+            | M::Js
+            | M::Jns
+            | M::Jp
+            | M::Jnp
+            | M::Jl
+            | M::Jge
+            | M::Jle
+            | M::Jg
+    )
 }
 
 /// lift.TRAP_MNEMONICS.
 pub fn is_trap_mnemonic(mn: &str) -> bool {
     matches!(
         mn,
-        "int3" | "int" | "int1" | "into" | "hlt" | "ud2" | "ud0" | "ud1" | "in" | "out" | "insb" | "insw" | "insd" | "outsb" | "outsw"
-            | "outsd" | "cli" | "sti" | "iret" | "iretd" | "retf" | "lds" | "les" | "lfs" | "lgs" | "lss" | "arpl" | "bound" | "aaa"
-            | "aas" | "daa" | "das" | "aam" | "aad" | "salc" | "str" | "sldt" | "sgdt" | "sidt" | "lgdt" | "lidt" | "lldt" | "ltr"
-            | "smsw" | "lmsw" | "verr" | "verw" | "lar" | "lsl" | "clts" | "invd" | "wbinvd" | "invlpg" | "rdmsr" | "wrmsr" | "rdpmc"
-            | "sysenter" | "sysexit" | "syscall" | "sysret" | "jmpe" | "icebp"
+        "int3"
+            | "int"
+            | "int1"
+            | "into"
+            | "hlt"
+            | "ud2"
+            | "ud0"
+            | "ud1"
+            | "in"
+            | "out"
+            | "insb"
+            | "insw"
+            | "insd"
+            | "outsb"
+            | "outsw"
+            | "outsd"
+            | "cli"
+            | "sti"
+            | "iret"
+            | "iretd"
+            | "retf"
+            | "lds"
+            | "les"
+            | "lfs"
+            | "lgs"
+            | "lss"
+            | "arpl"
+            | "bound"
+            | "aaa"
+            | "aas"
+            | "daa"
+            | "das"
+            | "aam"
+            | "aad"
+            | "salc"
+            | "str"
+            | "sldt"
+            | "sgdt"
+            | "sidt"
+            | "lgdt"
+            | "lidt"
+            | "lldt"
+            | "ltr"
+            | "smsw"
+            | "lmsw"
+            | "verr"
+            | "verw"
+            | "lar"
+            | "lsl"
+            | "clts"
+            | "invd"
+            | "wbinvd"
+            | "invlpg"
+            | "rdmsr"
+            | "wrmsr"
+            | "rdpmc"
+            | "sysenter"
+            | "sysexit"
+            | "syscall"
+            | "sysret"
+            | "jmpe"
+            | "icebp"
     )
 }
 
@@ -284,7 +366,10 @@ struct FlagState {
 
 impl FlagState {
     fn new() -> FlagState {
-        FlagState { f: FLAGS.map(|k| (k.to_string(), None)), providers: Vec::new() }
+        FlagState {
+            f: FLAGS.map(|k| (k.to_string(), None)),
+            providers: Vec::new(),
+        }
     }
 
     fn reset(&mut self) {
@@ -297,7 +382,13 @@ impl FlagState {
     }
 
     fn provider(&self, pid: i64) -> &Provider {
-        &self.providers.iter().rev().find(|(p, _)| *p == pid).unwrap().1
+        &self
+            .providers
+            .iter()
+            .rev()
+            .find(|(p, _)| *p == pid)
+            .unwrap()
+            .1
     }
 
     fn add_provider(&mut self, pid: i64, info: Provider) {
@@ -318,7 +409,11 @@ pub fn flag_rw(prog: &Program, f: &Function, ins: &Insn) -> (u8, u8) {
     let mn = ins.mn();
     let fc = i.flow_control();
     if matches!(fc, F::Call | F::IndirectCall) {
-        let rd = if i.op0_kind() == OK::NearBranch32 { entry_flags(prog, i.near_branch_target() as u32) } else { 0 };
+        let rd = if i.op0_kind() == OK::NearBranch32 {
+            entry_flags(prog, i.near_branch_target() as u32)
+        } else {
+            0
+        };
         return (rd, ALL_FLAGS);
     }
     if fc == F::Return && prog.flag_return_funcs.contains(&f.entry) {
@@ -333,7 +428,10 @@ pub fn flag_rw(prog: &Program, f: &Function, ins: &Insn) -> (u8, u8) {
             rd |= entry_flags(prog, t);
         }
     }
-    if matches!(mn, M::Shl | M::Sal | M::Shr | M::Sar | M::Rol | M::Ror | M::Rcl | M::Rcr | M::Shld | M::Shrd) {
+    if matches!(
+        mn,
+        M::Shl | M::Sal | M::Shr | M::Sar | M::Rol | M::Ror | M::Rcl | M::Rcr | M::Shld | M::Shrd
+    ) {
         // Count may be zero at runtime, in which case flags are unchanged.
         // A conditional write neither kills nor uses the flags.
         let last = i.op_count() - 1;
@@ -344,7 +442,12 @@ pub fn flag_rw(prog: &Program, f: &Function, ins: &Insn) -> (u8, u8) {
     if matches!(mn, M::Bsf | M::Bsr) {
         wr = ZF; // we only model ZF; others "undefined"
     }
-    if (i.has_rep_prefix() || i.has_repne_prefix()) && matches!(mn, M::Scasb | M::Scasw | M::Scasd | M::Cmpsb | M::Cmpsw | M::Cmpsd) {
+    if (i.has_rep_prefix() || i.has_repne_prefix())
+        && matches!(
+            mn,
+            M::Scasb | M::Scasw | M::Scasd | M::Cmpsb | M::Cmpsw | M::Cmpsd
+        )
+    {
         wr = 0; // ecx == 0 leaves flags untouched
     }
     (rd, wr)
@@ -373,7 +476,11 @@ pub fn liveness(prog: &Program, f: &Function, ignore_pushf: bool) -> Liveness {
         uses[k] = u;
         defs[k] = d;
     }
-    let succs: Vec<Vec<usize>> = f.blocks.iter().map(|b| b.succs.iter().filter_map(|s| f.block_index(*s)).collect()).collect();
+    let succs: Vec<Vec<usize>> = f
+        .blocks
+        .iter()
+        .map(|b| b.succs.iter().filter_map(|s| f.block_index(*s)).collect())
+        .collect();
     let mut livein = vec![0u8; n];
     let mut liveout = vec![0u8; n];
     let mut changed = true;
@@ -412,7 +519,8 @@ pub fn flag_call_sites(prog: &Program, f: &Function, live: &Liveness) -> Vec<(u3
             let i = &ins.i;
             if matches!(i.flow_control(), F::Call | F::IndirectCall) {
                 if flags != 0 {
-                    let t = (i.op0_kind() == OK::NearBranch32).then(|| i.near_branch_target() as u32);
+                    let t =
+                        (i.op0_kind() == OK::NearBranch32).then(|| i.near_branch_target() as u32);
                     res.push((ins.ip(), t));
                 }
                 flags = flag_rw(prog, f, ins).0; // flags the callee reads on entry
@@ -442,8 +550,24 @@ pub struct FunctionLifter<'a> {
 }
 
 impl<'a> FunctionLifter<'a> {
-    pub fn new(prog: &'a Program, module: &'a ModuleInfo, f: &'a Function, live: &'a Liveness) -> Self {
-        FunctionLifter { prog, module, f, live, out: String::new(), fl: FlagState::new(), tmp: 0, warnings: Vec::new(), ip: 0, framed: false }
+    pub fn new(
+        prog: &'a Program,
+        module: &'a ModuleInfo,
+        f: &'a Function,
+        live: &'a Liveness,
+    ) -> Self {
+        FunctionLifter {
+            prog,
+            module,
+            f,
+            live,
+            out: String::new(),
+            fl: FlagState::new(),
+            tmp: 0,
+            warnings: Vec::new(),
+            ip: 0,
+            framed: false,
+        }
     }
 
     fn w(&mut self, line: &str) {
@@ -491,7 +615,9 @@ impl<'a> FunctionLifter<'a> {
             return Ok(format!("{n} = ({n} & 0xFFFFFF00u) | (uint8_t)({expr});"));
         }
         if let Some(n) = reg8h(r) {
-            return Ok(format!("{n} = ({n} & 0xFFFF00FFu) | ((uint32_t)(uint8_t)({expr}) << 8);"));
+            return Ok(format!(
+                "{n} = ({n} & 0xFFFF00FFu) | ((uint32_t)(uint8_t)({expr}) << 8);"
+            ));
         }
         if segreg(r).is_some() {
             return Ok("/* segment register write ignored */".to_string());
@@ -515,13 +641,27 @@ impl<'a> FunctionLifter<'a> {
     fn ea_expr(&self, i: &Instruction, with_seg: bool) -> Lifted<String> {
         let mut parts: Vec<String> = Vec::with_capacity(3);
         if i.memory_base() != R::None {
-            let Some(n) = reg32(i.memory_base()) else { lift_err!("unsupported base register {}", register_name(i.memory_base())) };
+            let Some(n) = reg32(i.memory_base()) else {
+                lift_err!(
+                    "unsupported base register {}",
+                    register_name(i.memory_base())
+                )
+            };
             parts.push(n.to_string());
         }
         if i.memory_index() != R::None {
-            let Some(idx) = reg32(i.memory_index()) else { lift_err!("unsupported index register {}", register_name(i.memory_index())) };
+            let Some(idx) = reg32(i.memory_index()) else {
+                lift_err!(
+                    "unsupported index register {}",
+                    register_name(i.memory_index())
+                )
+            };
             let sc = i.memory_index_scale();
-            parts.push(if sc == 1 { idx.to_string() } else { format!("{idx} * {sc}u") });
+            parts.push(if sc == 1 {
+                idx.to_string()
+            } else {
+                format!("{idx} * {sc}u")
+            });
         }
         let disp = i.memory_displacement64() & 0xFFFFFFFF;
         if disp != 0 || parts.is_empty() {
@@ -561,20 +701,45 @@ impl<'a> FunctionLifter<'a> {
         match i.op_kind(k) {
             OK::Register => {
                 let (e, rb) = self.reg_read(i.op_register(k))?;
-                Ok(if rb != bits { format!("({})({e})", u_type(bits)) } else { e })
+                Ok(if rb != bits {
+                    format!("({})({e})", u_type(bits))
+                } else {
+                    e
+                })
             }
-            OK::Memory => Ok(format!("rd{bits}(m, {})", ea.expect("a memory operand's address"))),
-            OK::Immediate8 | OK::Immediate16 | OK::Immediate32 | OK::Immediate8to16 | OK::Immediate8to32 | OK::Immediate8_2nd => {
-                Ok(format!("({}){}", u_type(bits), hexu(i.immediate(k) & value_mask(bits))))
-            }
+            OK::Memory => Ok(format!(
+                "rd{bits}(m, {})",
+                ea.expect("a memory operand's address")
+            )),
+            OK::Immediate8
+            | OK::Immediate16
+            | OK::Immediate32
+            | OK::Immediate8to16
+            | OK::Immediate8to32
+            | OK::Immediate8_2nd => Ok(format!(
+                "({}){}",
+                u_type(bits),
+                hexu(i.immediate(k) & value_mask(bits))
+            )),
             kind => lift_err!("read of operand kind {}", kind as u32),
         }
     }
 
-    fn wr(&self, i: &Instruction, k: u32, bits: u32, ea: Option<&str>, expr: &str) -> Lifted<String> {
+    fn wr(
+        &self,
+        i: &Instruction,
+        k: u32,
+        bits: u32,
+        ea: Option<&str>,
+        expr: &str,
+    ) -> Lifted<String> {
         match i.op_kind(k) {
             OK::Register => self.reg_write(i.op_register(k), expr),
-            OK::Memory => Ok(format!("wr{bits}(m, {}, ({})({expr}));", ea.unwrap_or("None"), u_type(bits))),
+            OK::Memory => Ok(format!(
+                "wr{bits}(m, {}, ({})({expr}));",
+                ea.unwrap_or("None"),
+                u_type(bits)
+            )),
             kind => lift_err!("write of operand kind {}", kind as u32),
         }
     }
@@ -613,12 +778,17 @@ impl<'a> FunctionLifter<'a> {
     }
 
     fn unknown(&self, k: usize) -> bool {
-        self.fl.f[k].1.is_some_and(|pid| matches!(self.fl.provider(pid), Provider::Unknown))
+        self.fl.f[k]
+            .1
+            .is_some_and(|pid| matches!(self.fl.provider(pid), Provider::Unknown))
     }
 
     fn flag(&mut self, k: usize) -> String {
         if self.unknown(k) {
-            self.warn(format!("{:08x}: reads flag {} after call (assumed false)", self.ip, FLAGS[k]));
+            self.warn(format!(
+                "{:08x}: reads flag {} after call (assumed false)",
+                self.ip, FLAGS[k]
+            ));
         }
         self.fl.f[k].0.clone()
     }
@@ -626,7 +796,10 @@ impl<'a> FunctionLifter<'a> {
     fn materialize_one(&mut self, k: usize, warn_unknown: bool) {
         if self.fl.f[k].1.is_some() {
             if warn_unknown && self.unknown(k) {
-                self.warn(format!("{:08x}: flag {} live out of block after call/div", self.ip, FLAGS[k]));
+                self.warn(format!(
+                    "{:08x}: flag {} live out of block after call/div",
+                    self.ip, FLAGS[k]
+                ));
             }
             let line = format!("{} = {};", FLAGS[k], self.fl.f[k].0);
             self.w(&line);
@@ -683,14 +856,26 @@ impl<'a> FunctionLifter<'a> {
         self.framed = framed;
         let comment = format!("// {}", f.name);
         let mut hdr: Vec<String> = if !framed {
-            vec![comment, format!("void {name}(rc::Cpu& c) {{"), "    RC_LOCALS;".to_string()]
+            vec![
+                comment,
+                format!("void {name}(rc::Cpu& c) {{"),
+                "    RC_LOCALS;".to_string(),
+            ]
         } else if f.resumes.is_empty() {
             // Only returned from by rc::return_far.
-            vec![comment, format!("void {name}_body(rc::Cpu& c, uint32_t) {{"), "    RC_LOCALS;".to_string()]
+            vec![
+                comment,
+                format!("void {name}_body(rc::Cpu& c, uint32_t) {{"),
+                "    RC_LOCALS;".to_string(),
+            ]
         } else {
             // Entered again at a resume point after a non-local jump, with the
             // registers the jumping code left in c (rc::run_resumable).
-            let cases: Vec<String> = f.resumes.iter().map(|r| format!("case {}: goto L_{r:08x};", hexu(*r as u64))).collect();
+            let cases: Vec<String> = f
+                .resumes
+                .iter()
+                .map(|r| format!("case {}: goto L_{r:08x};", hexu(*r as u64)))
+                .collect();
             let hdr = vec![
                 comment,
                 format!("void {name}_body(rc::Cpu& c, uint32_t at) {{"),
@@ -701,7 +886,10 @@ impl<'a> FunctionLifter<'a> {
                 if let Some(k) = f.block_index(*r) {
                     let live = self.live.livein[k];
                     if live != 0 {
-                        self.warn(format!("{r:08x}: resume point reads flags {} (assumed false)", flag_names(live).join(", ")));
+                        self.warn(format!(
+                            "{r:08x}: resume point reads flags {} (assumed false)",
+                            flag_names(live).join(", ")
+                        ));
                     }
                 }
             }
@@ -712,7 +900,13 @@ impl<'a> FunctionLifter<'a> {
         let entry = hexu(f.entry as u64);
         let audit_scope = match heap {
             Some(role) => {
-                let scope = if *role != "wrapper" { format!(" const rc::audit::HeapScope heap_scope(c, rc::audit::HeapRole::{role});") } else { String::new() };
+                let scope = if *role != "wrapper" {
+                    format!(
+                        " const rc::audit::HeapScope heap_scope(c, rc::audit::HeapRole::{role});"
+                    )
+                } else {
+                    String::new()
+                };
                 format!("    const rc::audit::Scope audit_scope(c.esp, {entry}, true);{scope}")
             }
             None => format!("    const rc::audit::Scope audit_scope(c.esp, {entry});"),
@@ -721,7 +915,14 @@ impl<'a> FunctionLifter<'a> {
             // A body that a resume enters again keeps its call's scope, in the
             // wrapper below; the frames the resume left are dead. Before the
             // resume points' switch, which jumps past it.
-            hdr.insert(3, if framed { "    rc::audit::freed(c.esp);".to_string() } else { audit_scope.clone() });
+            hdr.insert(
+                3,
+                if framed {
+                    "    rc::audit::freed(c.esp);".to_string()
+                } else {
+                    audit_scope.clone()
+                },
+            );
         }
         // A framed function counts its calls in its wrapper, which a resume
         // does not enter again.
@@ -744,7 +945,10 @@ impl<'a> FunctionLifter<'a> {
             if let Err(LiftError(msg)) = self.lift_block(idx, b, next) {
                 let at = if self.ip != 0 { self.ip } else { va };
                 self.w("RC_SYNC_OUT;");
-                self.w(&format!("rc::trap(c, {}, \"lift error: {msg}\");", hexu(at as u64)));
+                self.w(&format!(
+                    "rc::trap(c, {}, \"lift error: {msg}\");",
+                    hexu(at as u64)
+                ));
                 self.warn(format!("lift error at {at:08x}: {msg}"));
             }
             self.out.push_str("}\n");
@@ -755,14 +959,25 @@ impl<'a> FunctionLifter<'a> {
             hdr.push(format!("    goto L_{:08x};", f.entry));
         }
         let mut tail: Vec<String> = vec!["}".to_string(), String::new()];
-        let scope = if self.module.audit { Some(audit_scope) } else { None };
+        let scope = if self.module.audit {
+            Some(audit_scope)
+        } else {
+            None
+        };
         if !f.resumes.is_empty() {
             let frame_pointer = self.prog.has_frame_pointer(f.entry);
             let mut points = Vec::with_capacity(f.resumes.len());
             for r in &f.resumes {
-                points.push(format!("{{{}, {}u}}", hexu(*r as u64), self.resume_depth(*r, frame_pointer)?));
+                points.push(format!(
+                    "{{{}, {}u}}",
+                    hexu(*r as u64),
+                    self.resume_depth(*r, frame_pointer)?
+                ));
             }
-            tail.push(format!("static const rc::ResumePoint {name}_resumes[] = {{{}}};", points.join(", ")));
+            tail.push(format!(
+                "static const rc::ResumePoint {name}_resumes[] = {{{}}};",
+                points.join(", ")
+            ));
             tail.push(format!("void {name}(rc::Cpu& c) {{"));
             tail.extend(hit);
             tail.extend(scope);
@@ -776,7 +991,9 @@ impl<'a> FunctionLifter<'a> {
             tail.push(format!("void {name}(rc::Cpu& c) {{"));
             tail.extend(hit);
             tail.extend(scope);
-            tail.push(format!("    rc::run_resumable(c, {name}_body, nullptr, 0u, false);"));
+            tail.push(format!(
+                "    rc::run_resumable(c, {name}_body, nullptr, 0u, false);"
+            ));
             tail.extend(["}".to_string(), String::new()]);
         }
         let mut text = hdr.join("\n");
@@ -806,7 +1023,10 @@ impl<'a> FunctionLifter<'a> {
 
     fn lift_block(&mut self, idx: usize, b: &Block, next: Option<u32>) -> Lifted {
         if b.insns.is_empty() {
-            self.w(&format!("rc::trap(c, {}, \"undecodable instruction\");", hexu(b.start as u64)));
+            self.w(&format!(
+                "rc::trap(c, {}, \"undecodable instruction\");",
+                hexu(b.start as u64)
+            ));
             return Ok(());
         }
         let (last, rest) = b.insns.split_last().unwrap();
@@ -840,14 +1060,23 @@ impl<'a> FunctionLifter<'a> {
         match k {
             Kind::Fall | Kind::Trap | Kind::Noret => {
                 // Last instruction is an ordinary one (or a call).
-                if k == Kind::Trap && (is_trap_mnemonic(mn) || matches!(i.flow_control(), F::Interrupt | F::Exception)) {
+                if k == Kind::Trap
+                    && (is_trap_mnemonic(mn)
+                        || matches!(i.flow_control(), F::Interrupt | F::Exception))
+                {
                     self.w("RC_SYNC_OUT;");
-                    self.w(&format!("rc::trap(c, {}, \"{mn}\");", hexu(ins.ip() as u64)));
+                    self.w(&format!(
+                        "rc::trap(c, {}, \"{mn}\");",
+                        hexu(ins.ip() as u64)
+                    ));
                     return Ok(());
                 }
                 if k == Kind::Trap && i.flow_control() == F::UnconditionalBranch {
                     self.w("RC_SYNC_OUT;");
-                    self.w(&format!("rc::trap(c, {}, \"jmp outside code\");", hexu(ins.ip() as u64)));
+                    self.w(&format!(
+                        "rc::trap(c, {}, \"jmp outside code\");",
+                        hexu(ins.ip() as u64)
+                    ));
                     return Ok(());
                 }
                 self.lift_insn(ins)?;
@@ -862,11 +1091,17 @@ impl<'a> FunctionLifter<'a> {
                     }
                     Kind::Trap => {
                         self.w("RC_SYNC_OUT;");
-                        self.w(&format!("rc::trap(c, {}, \"execution fell off decoded code\");", hexu(ins.next() as u64)));
+                        self.w(&format!(
+                            "rc::trap(c, {}, \"execution fell off decoded code\");",
+                            hexu(ins.next() as u64)
+                        ));
                     }
                     _ => {
                         self.w("RC_SYNC_OUT;");
-                        self.w(&format!("rc::trap(c, {}, \"returned from noreturn call\");", hexu(ins.next() as u64)));
+                        self.w(&format!(
+                            "rc::trap(c, {}, \"returned from noreturn call\");",
+                            hexu(ins.next() as u64)
+                        ));
                     }
                 }
                 Ok(())
@@ -882,7 +1117,12 @@ impl<'a> FunctionLifter<'a> {
                 let target = b.target.unwrap();
                 self.publish_entry_flags(target, true);
                 self.w("RC_SYNC_OUT;");
-                let call = format!("{}{}(c);{}", self.audit_calling(), self.module.callee(target), self.audit_tail(ins, target));
+                let call = format!(
+                    "{}{}(c);{}",
+                    self.audit_calling(),
+                    self.module.callee(target),
+                    self.audit_tail(ins, target)
+                );
                 self.w(&call);
                 self.w("return;");
                 Ok(())
@@ -903,7 +1143,10 @@ impl<'a> FunctionLifter<'a> {
                         );
                         self.w(&line);
                     }
-                    _ => self.w(&format!("if ({cexpr}) {{ RC_SYNC_OUT; rc::trap(c, {}, \"branch outside code\"); }}", hexu(ins.ip() as u64))),
+                    _ => self.w(&format!(
+                        "if ({cexpr}) {{ RC_SYNC_OUT; rc::trap(c, {}, \"branch outside code\"); }}",
+                        hexu(ins.ip() as u64)
+                    )),
                 }
                 if Some(ins.next()) != next {
                     self.w(&Self::goto(ins.next()));
@@ -930,7 +1173,10 @@ impl<'a> FunctionLifter<'a> {
                     self.w(&format!("if (esp - {bytes}u != c.frames->entry_esp) rc::return_far(c, esp - {bytes}u, {});", hexu(ins.ip() as u64)));
                     self.w("return;");
                 } else {
-                    self.w(&format!("rc::return_far(c, esp - {bytes}u, {});", hexu(ins.ip() as u64)));
+                    self.w(&format!(
+                        "rc::return_far(c, esp - {bytes}u, {});",
+                        hexu(ins.ip() as u64)
+                    ));
                 }
                 Ok(())
             }
@@ -978,11 +1224,16 @@ impl<'a> FunctionLifter<'a> {
     /// Before entering a function that reads flags on entry: materialise the
     /// flags and publish them in c.rflags.
     fn publish_entry_flags(&mut self, target: u32, emit: bool) -> String {
-        let Some(&flags) = self.prog.flag_entry_funcs.get(&target) else { return String::new() };
+        let Some(&flags) = self.prog.flag_entry_funcs.get(&target) else {
+            return String::new();
+        };
         for name in flag_names(flags) {
             let k = FLAGS.iter().position(|f| *f == name).unwrap();
             if self.unknown(k) {
-                self.warn(format!("{:08x}: passes flag {name} to {target:08x} after call/div (assumed false)", self.ip));
+                self.warn(format!(
+                    "{:08x}: passes flag {name} to {target:08x} after call/div (assumed false)",
+                    self.ip
+                ));
             }
         }
         self.materialize();
@@ -1007,14 +1258,22 @@ impl<'a> FunctionLifter<'a> {
                     return Ok("(ecx != 0)".to_string());
                 }
                 let z = self.flag(2);
-                Ok(if mn == M::Loope { format!("(ecx != 0 && {z})") } else { format!("(ecx != 0 && !{z})") })
+                Ok(if mn == M::Loope {
+                    format!("(ecx != 0 && {z})")
+                } else {
+                    format!("(ecx != 0 && !{z})")
+                })
             }
             _ => lift_err!("conditional branch {}", ins.mn_name()),
         }
     }
 
     fn import_slot(&self, i: &Instruction) -> Option<&'a Import> {
-        if i.op_kind(0) == OK::Memory && i.memory_base() == R::None && i.memory_index() == R::None && matches!(i.memory_segment(), R::DS | R::None) {
+        if i.op_kind(0) == OK::Memory
+            && i.memory_base() == R::None
+            && i.memory_index() == R::None
+            && matches!(i.memory_segment(), R::DS | R::None)
+        {
             return self.prog.import_at(i.memory_displacement64() & 0xFFFFFFFF);
         }
         None
@@ -1033,9 +1292,19 @@ impl<'a> FunctionLifter<'a> {
             return;
         }
         let (rd, rp, wr) = instruction_masks(ins);
-        if local && rd | rp | wr == 0 && matches!(ins.i.flow_control(), F::Next | F::UnconditionalBranch | F::ConditionalBranch) {
+        if local
+            && rd | rp | wr == 0
+            && matches!(
+                ins.i.flow_control(),
+                F::Next | F::UnconditionalBranch | F::ConditionalBranch
+            )
+        {
             let quiet = with_info(&ins.i, |info| {
-                info.used_memory().is_empty() && info.used_registers().iter().all(|u| !matches!(u.register(), R::ESP | R::SP))
+                info.used_memory().is_empty()
+                    && info
+                        .used_registers()
+                        .iter()
+                        .all(|u| !matches!(u.register(), R::ESP | R::SP))
             });
             if quiet {
                 return;
@@ -1046,24 +1315,39 @@ impl<'a> FunctionLifter<'a> {
         const POISONABLE: u32 = 0o666;
         if merges & POISONABLE != 0 {
             // The poison option's (rc/audit.h), before the instruction reads.
-            self.w(&format!("rc::audit::poison({}, eax, ecx, edx, {merges:#x});", hexu(ins.ip() as u64)));
+            self.w(&format!(
+                "rc::audit::poison({}, eax, ecx, edx, {merges:#x});",
+                hexu(ins.ip() as u64)
+            ));
         }
         if rd | rp | wr == 0 {
             // Only the address, which is a store (rc::audit::at).
             self.w(&format!("rc::audit::at({});", hexu(ins.ip() as u64)));
             return;
         }
-        self.w(&format!("rc::audit::insn({}, {rd:#x}, {rp:#x}, {wr:#x}, {:#x}, {merges:#x});", hexu(ins.ip() as u64), kept(ins, rd, wr)));
+        self.w(&format!(
+            "rc::audit::insn({}, {rd:#x}, {rp:#x}, {wr:#x}, {:#x}, {merges:#x});",
+            hexu(ins.ip() as u64),
+            kept(ins, rd, wr)
+        ));
     }
 
     fn audit_calling(&self) -> &'static str {
-        if self.module.audit { "rc::audit::calling(); " } else { "" }
+        if self.module.audit {
+            "rc::audit::calling(); "
+        } else {
+            ""
+        }
     }
 
     /// An import call, which writes guest memory past the audit's hooks
     /// (rc::audit::HostCall).
     fn audit_import(&self, call: &str) -> String {
-        if self.module.audit { format!("{{ const rc::audit::HostCall host(c.esp); {call}; }}") } else { format!("{call};") }
+        if self.module.audit {
+            format!("{{ const rc::audit::HostCall host(c.esp); {call}; }}")
+        } else {
+            format!("{call};")
+        }
     }
 
     /// After a call returns: what the callee left below esp is dead, and `host`
@@ -1073,14 +1357,22 @@ impl<'a> FunctionLifter<'a> {
         if !self.module.audit {
             return String::new();
         }
-        format!(" rc::audit::returned({esp}, {}, {});", hexu(ins.ip() as u64), if host { "true" } else { "false" })
+        format!(
+            " rc::audit::returned({esp}, {}, {});",
+            hexu(ins.ip() as u64),
+            if host { "true" } else { "false" }
+        )
     }
 
     /// After a tail call of a hand-written function: as audit_returned. A
     /// recompiled target tells the audit itself, and the caller's call site
     /// notes what it keeps.
     fn audit_tail(&self, ins: &Insn, target: u32) -> String {
-        if self.module.hand_written.contains(&target) { self.audit_returned(ins, true, "c.esp") } else { String::new() }
+        if self.module.hand_written.contains(&target) {
+            self.audit_returned(ins, true, "c.esp")
+        } else {
+            String::new()
+        }
     }
 
     fn lift_insn(&mut self, ins: &Insn) -> Lifted {
@@ -1088,8 +1380,17 @@ impl<'a> FunctionLifter<'a> {
         self.w(&format!("// {:08x} {}", ins.ip(), instruction_text(i)));
         self.audit_insn(ins, true);
         self.lift_insn_body(ins)?;
-        if self.module.audit && !matches!(ins.mn(), M::Push | M::Pushad | M::Pushfd | M::Pushf | M::Call | M::Enter) {
-            let frees = with_info(i, |info| info.used_registers().iter().any(|u| u.register() == R::ESP && matches!(u.access(), A::Write | A::ReadWrite)));
+        if self.module.audit
+            && !matches!(
+                ins.mn(),
+                M::Push | M::Pushad | M::Pushfd | M::Pushf | M::Call | M::Enter
+            )
+        {
+            let frees = with_info(i, |info| {
+                info.used_registers().iter().any(|u| {
+                    u.register() == R::ESP && matches!(u.access(), A::Write | A::ReadWrite)
+                })
+            });
             if frees {
                 self.w("rc::audit::freed(esp);");
             }
@@ -1100,12 +1401,34 @@ impl<'a> FunctionLifter<'a> {
     fn lift_insn_body(&mut self, ins: &Insn) -> Lifted {
         let i = &ins.i;
         let mn = ins.mn_name();
-        if i.has_lock_prefix() && !matches!(mn, "xadd" | "cmpxchg" | "inc" | "dec" | "add" | "sub" | "or" | "and" | "xor" | "xchg" | "bts" | "btr" | "btc" | "neg" | "not") {
+        if i.has_lock_prefix()
+            && !matches!(
+                mn,
+                "xadd"
+                    | "cmpxchg"
+                    | "inc"
+                    | "dec"
+                    | "add"
+                    | "sub"
+                    | "or"
+                    | "and"
+                    | "xor"
+                    | "xchg"
+                    | "bts"
+                    | "btr"
+                    | "btc"
+                    | "neg"
+                    | "not"
+            )
+        {
             lift_err!("lock prefix on {mn}");
         }
         if is_trap_mnemonic(mn) {
             self.w("RC_SYNC_OUT;");
-            self.w(&format!("rc::trap(c, {}, \"{mn}\");", hexu(ins.ip() as u64)));
+            self.w(&format!(
+                "rc::trap(c, {}, \"{mn}\");",
+                hexu(ins.ip() as u64)
+            ));
             return Ok(());
         }
         match mn {
@@ -1182,7 +1505,10 @@ impl<'a> FunctionLifter<'a> {
                 if i.immediate(1) & 31 != 0 {
                     lift_err!("enter with nesting level");
                 }
-                self.w(&format!("esp -= 4u; wr32(m, esp, ebp); ebp = esp; esp -= {}u;", i.immediate(0) & 0xFFFF));
+                self.w(&format!(
+                    "esp -= 4u; wr32(m, esp, ebp); ebp = esp; esp -= {}u;",
+                    i.immediate(0) & 0xFFFF
+                ));
                 Ok(())
             }
             "call" => self.op_call(ins),
@@ -1303,7 +1629,11 @@ impl<'a> FunctionLifter<'a> {
         let i = &ins.i;
         let ea = self.load_ea(i)?;
         let sb = self.op_bits(i, 1)?;
-        let value = format!("(uint32_t)(int32_t)({}){}", s_type(sb), self.rd(i, 1, sb, ea.as_deref())?);
+        let value = format!(
+            "(uint32_t)(int32_t)({}){}",
+            s_type(sb),
+            self.rd(i, 1, sb, ea.as_deref())?
+        );
         let line = self.wr(i, 0, self.op_bits(i, 0)?, ea.as_deref(), &value)?;
         self.w(&line);
         Ok(())
@@ -1329,7 +1659,10 @@ impl<'a> FunctionLifter<'a> {
             let (ra, rb) = (self.rd(i, 0, bits, None)?, self.rd(i, 1, bits, None)?);
             self.w(&format!("const {u} {a} = {ra};"));
             self.w(&format!("const {u} {b} = {rb};"));
-            let (la, lb) = (self.wr(i, 0, bits, None, &b)?, self.wr(i, 1, bits, None, &a)?);
+            let (la, lb) = (
+                self.wr(i, 0, bits, None, &b)?,
+                self.wr(i, 1, bits, None, &a)?,
+            );
             self.w(&la);
             self.w(&lb);
             return Ok(());
@@ -1338,7 +1671,10 @@ impl<'a> FunctionLifter<'a> {
         let rk = if i.op_kind(0) == OK::Memory { 1 } else { 0 };
         let old = self.t("x");
         let value = self.rd(i, rk, bits, None)?;
-        self.w(&format!("const {u} {old} = rc::atomic_xchg{bits}(m, {}, {value});", ea.as_deref().unwrap_or("None")));
+        self.w(&format!(
+            "const {u} {old} = rc::atomic_xchg{bits}(m, {}, {value});",
+            ea.as_deref().unwrap_or("None")
+        ));
         let line = self.wr(i, rk, bits, None, &old)?;
         self.w(&line);
         Ok(())
@@ -1374,8 +1710,14 @@ impl<'a> FunctionLifter<'a> {
         let ea = self.load_ea(i)?;
         let value = self.rd(i, 0, bits, ea.as_deref())?;
         self.push_expr(&value, bits);
-        if self.module.audit && kind == OK::Register && matches!(i.op_register(0), R::EAX | R::ECX | R::EDX) {
-            self.w(&format!("rc::audit::pushed(esp, {:#x});", register_mask(i.op_register(0))));
+        if self.module.audit
+            && kind == OK::Register
+            && matches!(i.op_register(0), R::EAX | R::ECX | R::EDX)
+        {
+            self.w(&format!(
+                "rc::audit::pushed(esp, {:#x});",
+                register_mask(i.op_register(0))
+            ));
         }
         Ok(())
     }
@@ -1386,8 +1728,14 @@ impl<'a> FunctionLifter<'a> {
             self.w("esp += 4u; /* pop segment register ignored */");
             return Ok(());
         }
-        if self.module.audit && i.op_kind(0) == OK::Register && matches!(i.op_register(0), R::EAX | R::ECX | R::EDX) {
-            self.w(&format!("rc::audit::pop(esp, {:#x});", register_mask(i.op_register(0))));
+        if self.module.audit
+            && i.op_kind(0) == OK::Register
+            && matches!(i.op_register(0), R::EAX | R::ECX | R::EDX)
+        {
+            self.w(&format!(
+                "rc::audit::pop(esp, {:#x});",
+                register_mask(i.op_register(0))
+            ));
         }
         let bits = self.op_bits(i, 0)?;
         let v = self.t("p");
@@ -1410,7 +1758,10 @@ impl<'a> FunctionLifter<'a> {
             if !self.prog.functions.contains_key(&t) {
                 self.warn(format!("{:08x}: call to unknown target {t:08x}", ins.ip()));
                 self.w("RC_SYNC_OUT;");
-                self.w(&format!("rc::trap(c, {}, \"call to unknown target {t:08x}\");", hexu(ins.ip() as u64)));
+                self.w(&format!(
+                    "rc::trap(c, {}, \"call to unknown target {t:08x}\");",
+                    hexu(ins.ip() as u64)
+                ));
                 return Ok(());
             }
             self.publish_entry_flags(t, true);
@@ -1458,7 +1809,11 @@ impl<'a> FunctionLifter<'a> {
     /// Operands of a two-operand instruction. For a locked read-modify-write
     /// (rmw names the atomic operation) the destination value is the one the
     /// atomic update fetched, so the flags describe that update.
-    fn binop_setup(&mut self, ins: &Insn, rmw: Option<&str>) -> Lifted<(u32, Option<String>, String, String, String)> {
+    fn binop_setup(
+        &mut self,
+        ins: &Insn,
+        rmw: Option<&str>,
+    ) -> Lifted<(u32, Option<String>, String, String, String)> {
         let i = &ins.i;
         let bits = self.op_bits(i, 0)?;
         let u = u_type(bits);
@@ -1468,7 +1823,10 @@ impl<'a> FunctionLifter<'a> {
             Some(rmw) => {
                 let value = self.rd(i, 1, bits, ea.as_deref())?;
                 self.w(&format!("const {u} {b} = {value};"));
-                self.w(&format!("const {u} {a} = rc::atomic_fetch_{rmw}{bits}(m, {}, {b});", ea.as_deref().unwrap()));
+                self.w(&format!(
+                    "const {u} {a} = rc::atomic_fetch_{rmw}{bits}(m, {}, {b});",
+                    ea.as_deref().unwrap()
+                ));
             }
             None => {
                 let value = self.rd(i, 0, bits, ea.as_deref())?;
@@ -1550,7 +1908,10 @@ impl<'a> FunctionLifter<'a> {
 
     fn op_xor(&mut self, ins: &Insn) -> Lifted {
         let i = &ins.i;
-        if i.op_kind(0) == OK::Register && i.op_kind(1) == OK::Register && i.op_register(0) == i.op_register(1) {
+        if i.op_kind(0) == OK::Register
+            && i.op_kind(1) == OK::Register
+            && i.op_register(0) == i.op_register(1)
+        {
             let bits = self.op_bits(i, 0)?;
             let line = self.wr(i, 0, bits, None, "0")?;
             self.w(&line);
@@ -1598,14 +1959,21 @@ impl<'a> FunctionLifter<'a> {
         Ok(())
     }
 
-    fn unop_setup(&mut self, ins: &Insn, rmw: Option<&str>) -> Lifted<(u32, Option<String>, String, String)> {
+    fn unop_setup(
+        &mut self,
+        ins: &Insn,
+        rmw: Option<&str>,
+    ) -> Lifted<(u32, Option<String>, String, String)> {
         let i = &ins.i;
         let bits = self.op_bits(i, 0)?;
         let u = u_type(bits);
         let ea = self.load_ea(i)?;
         let (a, r) = (self.t("a"), self.t("r"));
         match rmw.filter(|_| atomic_ok(ins)) {
-            Some(rmw) => self.w(&format!("const {u} {a} = rc::atomic_fetch_{rmw}{bits}(m, {}, 1);", ea.as_deref().unwrap())),
+            Some(rmw) => self.w(&format!(
+                "const {u} {a} = rc::atomic_fetch_{rmw}{bits}(m, {}, 1);",
+                ea.as_deref().unwrap()
+            )),
             None => {
                 let value = self.rd(i, 0, bits, ea.as_deref())?;
                 self.w(&format!("const {u} {a} = {value};"));
@@ -1679,18 +2047,24 @@ impl<'a> FunctionLifter<'a> {
         let p = self.t("q");
         let (hi, lo) = match bits {
             8 => {
-                self.w(&format!("const uint16_t {p} = (uint16_t)((uint8_t)eax * {src});"));
+                self.w(&format!(
+                    "const uint16_t {p} = (uint16_t)((uint8_t)eax * {src});"
+                ));
                 self.w(&format!("eax = (eax & 0xFFFF0000u) | {p};"));
                 (format!("({p} >> 8)"), format!("(uint8_t){p}"))
             }
             16 => {
-                self.w(&format!("const uint32_t {p} = (uint32_t)(uint16_t)eax * {src};"));
+                self.w(&format!(
+                    "const uint32_t {p} = (uint32_t)(uint16_t)eax * {src};"
+                ));
                 self.w(&format!("eax = (eax & 0xFFFF0000u) | (uint16_t){p}; edx = (edx & 0xFFFF0000u) | ({p} >> 16);"));
                 (format!("({p} >> 16)"), format!("(uint16_t){p}"))
             }
             _ => {
                 self.w(&format!("const uint64_t {p} = (uint64_t)eax * {src};"));
-                self.w(&format!("eax = (uint32_t){p}; edx = (uint32_t)({p} >> 32);"));
+                self.w(&format!(
+                    "eax = (uint32_t){p}; edx = (uint32_t)({p} >> 32);"
+                ));
                 (format!("(uint32_t)({p} >> 32)"), format!("(uint32_t){p}"))
             }
         };
@@ -1708,18 +2082,26 @@ impl<'a> FunctionLifter<'a> {
             let p = self.t("q");
             let (ov, lo) = match bits {
                 8 => {
-                    self.w(&format!("const int16_t {p} = (int16_t)((int8_t)eax * (int8_t){src});"));
+                    self.w(&format!(
+                        "const int16_t {p} = (int16_t)((int8_t)eax * (int8_t){src});"
+                    ));
                     self.w(&format!("eax = (eax & 0xFFFF0000u) | (uint16_t){p};"));
                     (format!("({p} != (int8_t){p})"), format!("(uint8_t){p}"))
                 }
                 16 => {
-                    self.w(&format!("const int32_t {p} = (int32_t)(int16_t)eax * (int16_t){src};"));
+                    self.w(&format!(
+                        "const int32_t {p} = (int32_t)(int16_t)eax * (int16_t){src};"
+                    ));
                     self.w(&format!("eax = (eax & 0xFFFF0000u) | (uint16_t){p}; edx = (edx & 0xFFFF0000u) | (uint16_t)((uint32_t){p} >> 16);"));
                     (format!("({p} != (int16_t){p})"), format!("(uint16_t){p}"))
                 }
                 _ => {
-                    self.w(&format!("const int64_t {p} = (int64_t)(int32_t)eax * (int32_t){src};"));
-                    self.w(&format!("eax = (uint32_t){p}; edx = (uint32_t)((uint64_t){p} >> 32);"));
+                    self.w(&format!(
+                        "const int64_t {p} = (int64_t)(int32_t)eax * (int32_t){src};"
+                    ));
+                    self.w(&format!(
+                        "eax = (uint32_t){p}; edx = (uint32_t)((uint64_t){p} >> 32);"
+                    ));
                     (format!("({p} != (int32_t){p})"), format!("(uint32_t){p}"))
                 }
             };
@@ -1729,13 +2111,21 @@ impl<'a> FunctionLifter<'a> {
         let bits = self.op_bits(i, 0)?;
         let ea = self.load_ea(i)?;
         let (x, y) = if n == 2 {
-            (self.rd(i, 0, bits, ea.as_deref())?, self.rd(i, 1, bits, ea.as_deref())?)
+            (
+                self.rd(i, 0, bits, ea.as_deref())?,
+                self.rd(i, 1, bits, ea.as_deref())?,
+            )
         } else {
-            (self.rd(i, 1, bits, ea.as_deref())?, self.rd(i, 2, bits, ea.as_deref())?)
+            (
+                self.rd(i, 1, bits, ea.as_deref())?,
+                self.rd(i, 2, bits, ea.as_deref())?,
+            )
         };
         let p = self.t("q");
         let (s, u) = (s_type(bits), u_type(bits));
-        self.w(&format!("const int64_t {p} = (int64_t)({s}){x} * (int64_t)({s}){y};"));
+        self.w(&format!(
+            "const int64_t {p} = (int64_t)({s}){x} * (int64_t)({s}){y};"
+        ));
         let line = self.wr(i, 0, bits, ea.as_deref(), &format!("({u}){p}"))?;
         self.w(&line);
         self.mul_flags(format!("({p} != ({s}){p})"), format!("({u}){p}"));
@@ -1750,7 +2140,10 @@ impl<'a> FunctionLifter<'a> {
         let name = format!("rc::{}{bits}", if signed { "idiv" } else { "div" });
         let value = self.rd(i, 0, bits, ea.as_deref())?;
         self.w(&format!("const {} {d} = {value};", u_type(bits)));
-        self.w(&format!("if (!{name}(eax, edx, {d})) {{ RC_SYNC_OUT; rc::trap(c, {}, \"divide error\"); }}", hexu(ins.ip() as u64)));
+        self.w(&format!(
+            "if (!{name}(eax, edx, {d})) {{ RC_SYNC_OUT; rc::trap(c, {}, \"divide error\"); }}",
+            hexu(ins.ip() as u64)
+        ));
         // Flags are undefined after div; leave them as "unknown".
         self.set_unknown();
         Ok(())
@@ -1782,7 +2175,10 @@ impl<'a> FunctionLifter<'a> {
             let r = self.t("r");
             let count = n.to_string();
             let (cf, of) = shift_flags(op, bits, &a, &r, &count);
-            self.w(&format!("const {u} {r} = {};", shift_expr(op, bits, &a, &count)));
+            self.w(&format!(
+                "const {u} {r} = {};",
+                shift_expr(op, bits, &a, &count)
+            ));
             let line = self.wr(i, 0, bits, ea.as_deref(), &r)?;
             self.w(&line);
             self.set_provider(Provider::Other);
@@ -1797,10 +2193,15 @@ impl<'a> FunctionLifter<'a> {
         self.w(&format!("const uint32_t {cnt} = {nexpr};"));
         self.w(&format!("if ({cnt}) {{"));
         let (cf, of) = shift_flags(op, bits, &a, &r, &cnt);
-        self.w(&format!("    const {u} {r} = {};", shift_expr(op, bits, &a, &cnt)));
+        self.w(&format!(
+            "    const {u} {r} = {};",
+            shift_expr(op, bits, &a, &cnt)
+        ));
         let line = self.wr(i, 0, bits, ea.as_deref(), &r)?;
         self.w(&format!("    {line}"));
-        self.w(&format!("    cf = {cf}; of = {of}; zf = ({r} == 0); sf = rc::sgn({r}); pf = rc::par({r});"));
+        self.w(&format!(
+            "    cf = {cf}; of = {of}; zf = ({r} == 0); sf = rc::sgn({r}); pf = rc::par({r});"
+        ));
         self.w("}");
         self.fl.reset();
         Ok(())
@@ -1820,7 +2221,9 @@ impl<'a> FunctionLifter<'a> {
         self.w(&format!("{} {a} = {value};", u_type(bits)));
         let cnt = n.map_or(nexpr.to_string(), |n| n.to_string());
         let store = self.wr(i, 0, bits, ea.as_deref(), &a)?;
-        self.w(&format!("if (rc::{op}<{bits}>({a}, {cnt}, cf, of)) {{ {store} }}"));
+        self.w(&format!(
+            "if (rc::{op}<{bits}>({a}, {cnt}, cf, of)) {{ {store} }}"
+        ));
         self.fl.reset();
         Ok(())
     }
@@ -1841,8 +2244,13 @@ impl<'a> FunctionLifter<'a> {
         let value = self.rd(i, 0, 32, ea.as_deref())?;
         self.w(&format!("uint32_t {a} = {value};"));
         let cnt = n.map_or(nexpr.to_string(), |n| n.to_string());
-        let (other, store) = (self.rd(i, 1, 32, None)?, self.wr(i, 0, 32, ea.as_deref(), &a)?);
-        self.w(&format!("if (rc::{op}({a}, {other}, {cnt}, cf, of, zf, sf, pf)) {{ {store} }}"));
+        let (other, store) = (
+            self.rd(i, 1, 32, None)?,
+            self.wr(i, 0, 32, ea.as_deref(), &a)?,
+        );
+        self.w(&format!(
+            "if (rc::{op}({a}, {other}, {cnt}, cf, of, zf, sf, pf)) {{ {store} }}"
+        ));
         self.fl.reset();
         Ok(())
     }
@@ -1913,7 +2321,11 @@ impl<'a> FunctionLifter<'a> {
         let s = self.t("s");
         let value = self.rd(i, 1, bits, ea.as_deref())?;
         self.w(&format!("const uint32_t {s} = {value};"));
-        let e = if ctz { format!("__builtin_ctz({s})") } else { format!("(31 - __builtin_clz({s}))") };
+        let e = if ctz {
+            format!("__builtin_ctz({s})")
+        } else {
+            format!("(31 - __builtin_clz({s}))")
+        };
         let store = self.wr(i, 0, bits, ea.as_deref(), &e)?;
         self.w(&format!("if ({s}) {{ {store} }}"));
         self.set_provider(Provider::Other);
@@ -1956,7 +2368,10 @@ impl<'a> FunctionLifter<'a> {
         let value = self.rd(i, 1, bits, None)?;
         self.w(&format!("const {u} {b} = {value};"));
         if i.op_kind(0) == OK::Memory {
-            self.w(&format!("const {u} {a} = rc::atomic_fetch_add{bits}(m, {}, {b});", ea.as_deref().unwrap()));
+            self.w(&format!(
+                "const {u} {a} = rc::atomic_fetch_add{bits}(m, {}, {b});",
+                ea.as_deref().unwrap()
+            ));
         } else {
             let value = self.rd(i, 0, bits, None)?;
             self.w(&format!("const {u} {a} = {value};"));
@@ -1991,7 +2406,10 @@ impl<'a> FunctionLifter<'a> {
         let value = self.rd(i, 1, bits, None)?;
         self.w(&format!("const {u} {b} = {value};"));
         if i.op_kind(0) == OK::Memory {
-            self.w(&format!("const {u} {old} = rc::atomic_cmpxchg{bits}(m, {}, {a}, {b});", ea.as_deref().unwrap()));
+            self.w(&format!(
+                "const {u} {old} = rc::atomic_cmpxchg{bits}(m, {}, {a}, {b});",
+                ea.as_deref().unwrap()
+            ));
         } else {
             let value = self.rd(i, 0, bits, None)?;
             self.w(&format!("const {u} {old} = {value};"));
@@ -2018,7 +2436,9 @@ impl<'a> FunctionLifter<'a> {
         if i.op_kind(0) != OK::Register {
             lift_err!("{mn} to memory");
         }
-        let Some(d) = xmm_index(i.op_register(0)) else { lift_err!("{mn} register") };
+        let Some(d) = xmm_index(i.op_register(0)) else {
+            lift_err!("{mn} register")
+        };
         let src: [String; 2] = if i.op_kind(1) == OK::Register {
             let s = (i.op_register(1) as i64) - (R::XMM0 as i64);
             [format!("c.xmm[{s}][0]"), format!("c.xmm[{s}][1]")]
@@ -2029,7 +2449,11 @@ impl<'a> FunctionLifter<'a> {
         };
         for (k, s) in src.iter().enumerate() {
             let dst = format!("c.xmm[{d}][{k}]");
-            let lhs = if invert_dst { format!("~{dst}") } else { dst.clone() };
+            let lhs = if invert_dst {
+                format!("~{dst}")
+            } else {
+                dst.clone()
+            };
             self.w(&format!("{dst} = {lhs} {op} {s};"));
         }
         Ok(())
@@ -2040,23 +2464,31 @@ impl<'a> FunctionLifter<'a> {
         // library's probe finds SSE2.
         let i = &ins.i;
         let mn = ins.mn_name();
-        let operand = |k: u32| (i.op_kind(k) == OK::Register).then(|| (i.op_register(k) as i64) - (R::XMM0 as i64));
+        let operand = |k: u32| {
+            (i.op_kind(k) == OK::Register).then(|| (i.op_register(k) as i64) - (R::XMM0 as i64))
+        };
         let (d, s) = (operand(0), operand(1));
         if [d, s].iter().flatten().any(|r| !(0..8).contains(r)) {
             lift_err!("{mn} register");
         }
         match (d, s) {
-            (Some(d), Some(s)) => self.w(&format!("c.xmm[{d}][0] = c.xmm[{s}][0]; c.xmm[{d}][1] = c.xmm[{s}][1];")),
+            (Some(d), Some(s)) => self.w(&format!(
+                "c.xmm[{d}][0] = c.xmm[{s}][0]; c.xmm[{d}][1] = c.xmm[{s}][1];"
+            )),
             (Some(d), None) => {
                 let ea = self.load_ea(i)?;
                 let ea = ea.as_deref().unwrap_or("None");
-                self.w(&format!("c.xmm[{d}][0] = rd64(m, {ea}); c.xmm[{d}][1] = rd64(m, {ea} + 8u);"));
+                self.w(&format!(
+                    "c.xmm[{d}][0] = rd64(m, {ea}); c.xmm[{d}][1] = rd64(m, {ea} + 8u);"
+                ));
             }
             (None, s) => {
                 let ea = self.load_ea(i)?;
                 let ea = ea.as_deref().unwrap_or("None");
                 let s = s.map_or("None".to_string(), |s| s.to_string());
-                self.w(&format!("wr64(m, {ea}, c.xmm[{s}][0]); wr64(m, {ea} + 8u, c.xmm[{s}][1]);"));
+                self.w(&format!(
+                    "wr64(m, {ea}, c.xmm[{s}][0]); wr64(m, {ea} + 8u, c.xmm[{s}][1]);"
+                ));
             }
         }
         Ok(())
@@ -2084,15 +2516,26 @@ impl<'a> FunctionLifter<'a> {
         if base == "scas" || base == "cmps" {
             let rep = if rep == "rep" { "repe" } else { rep };
             self.materialize();
-            let prefix = if rep.is_empty() { String::new() } else { format!("{rep}_") };
-            self.w(&format!("rc::{prefix}{base}{size}(c, m, eax, ecx, esi, edi, cf, pf, zf, sf, of);"));
+            let prefix = if rep.is_empty() {
+                String::new()
+            } else {
+                format!("{rep}_")
+            };
+            self.w(&format!(
+                "rc::{prefix}{base}{size}(c, m, eax, ecx, esi, edi, cf, pf, zf, sf, of);"
+            ));
             self.fl.reset();
             return Ok(());
         }
-        if (base == "movs" || base == "lods") && !matches!(i.memory_segment(), R::DS | R::ES | R::None) {
+        if (base == "movs" || base == "lods")
+            && !matches!(i.memory_segment(), R::DS | R::ES | R::None)
+        {
             lift_err!("segment override on string op");
         }
-        self.w(&format!("rc::{}{base}{size}(c, m, eax, ecx, esi, edi);", if rep.is_empty() { "" } else { "rep_" }));
+        self.w(&format!(
+            "rc::{}{base}{size}(c, m, eax, ecx, esi, edi);",
+            if rep.is_empty() { "" } else { "rep_" }
+        ));
         Ok(())
     }
 
@@ -2101,7 +2544,11 @@ impl<'a> FunctionLifter<'a> {
     fn x87(&mut self, ins: &Insn) -> Lifted {
         let i = &ins.i;
         let mn = ins.mn_name();
-        let ea = if self.has_mem(i) { self.load_ea(i)? } else { None };
+        let ea = if self.has_mem(i) {
+            self.load_ea(i)?
+        } else {
+            None
+        };
         let mbits = if ea.is_some() { self.mem_bits(i) } else { 0 };
         let st = |k: u32| st_index(i.op_register(k));
         let at = ea.as_deref().unwrap_or("None");
@@ -2128,7 +2575,10 @@ impl<'a> FunctionLifter<'a> {
         };
         let stripped = mn.strip_suffix('p').filter(|b| arith(b).is_some());
         let base = stripped.unwrap_or(mn);
-        if matches!(mn, "fiadd" | "fisub" | "fimul" | "fidiv" | "fisubr" | "fidivr") {
+        if matches!(
+            mn,
+            "fiadd" | "fisub" | "fimul" | "fidiv" | "fisubr" | "fidivr"
+        ) {
             let (sym, rev) = arith(&format!("f{}", &mn[2..])).unwrap();
             self.w(&format!("rc::farith(c, 0, {}, '{sym}', {rev});", memi()));
             return Ok(());
@@ -2153,10 +2603,17 @@ impl<'a> FunctionLifter<'a> {
         match mn {
             "fld" => {
                 if ea.is_some() {
-                    let src = if mbits == 64 { format!("rc::ldf64(m, {at})") } else { memf()? };
+                    let src = if mbits == 64 {
+                        format!("rc::ldf64(m, {at})")
+                    } else {
+                        memf()?
+                    };
                     self.w(&format!("rc::fpush(c, {src});"));
                 } else {
-                    self.w(&format!("{{ const double v = FST({}); rc::fpush(c, v); }}", st(0)));
+                    self.w(&format!(
+                        "{{ const double v = FST({}); rc::fpush(c, v); }}",
+                        st(0)
+                    ));
                 }
             }
             "fild" => self.w(&format!("rc::fpush(c, {});", memi())),
@@ -2176,8 +2633,14 @@ impl<'a> FunctionLifter<'a> {
                 }
             }
             "fist" | "fistp" | "fisttp" => {
-                let name = if mn == "fisttp" { "rc::fist_trunc" } else { "rc::fist" };
-                self.w(&format!("wr{mbits}(m, {at}, (uint{mbits}_t){name}<int{mbits}_t>(c, FST(0)));"));
+                let name = if mn == "fisttp" {
+                    "rc::fist_trunc"
+                } else {
+                    "rc::fist"
+                };
+                self.w(&format!(
+                    "wr{mbits}(m, {at}, (uint{mbits}_t){name}<int{mbits}_t>(c, FST(0)));"
+                ));
                 if mn != "fist" {
                     self.w("rc::fpop(c);");
                 }
@@ -2197,7 +2660,9 @@ impl<'a> FunctionLifter<'a> {
                     self.w("rc::fpop(c);");
                 }
             }
-            "fcompp" | "fucompp" => self.w("rc::fcom(c, FST(0), FST(1)); rc::fpop(c); rc::fpop(c);"),
+            "fcompp" | "fucompp" => {
+                self.w("rc::fcom(c, FST(0), FST(1)); rc::fpop(c); rc::fpop(c);")
+            }
             "ficom" | "ficomp" => {
                 self.w(&format!("rc::fcom(c, FST(0), {});", memi()));
                 if mn == "ficomp" {
@@ -2249,7 +2714,9 @@ impl<'a> FunctionLifter<'a> {
                     1 => st(0),
                     _ => 1,
                 };
-                self.w(&format!("{{ const double v = FST(0); FST(0) = FST({s}); FST({s}) = v; }}"));
+                self.w(&format!(
+                    "{{ const double v = FST(0); FST(0) = FST({s}); FST({s}) = v; }}"
+                ));
             }
             "fchs" => self.w("FST(0) = -FST(0);"),
             "fabs" => self.w("FST(0) = rc::fabs_x87(FST(0));"),
@@ -2313,8 +2780,14 @@ fn shift_expr(op: &str, bits: u32, a: &str, n: &str) -> String {
 fn shift_flags(op: &str, bits: u32, a: &str, r: &str, n: &str) -> (String, String) {
     // Shifts by >= operand width (possible for 8/16-bit operands).
     match op {
-        "shl" => (format!("rc::shl_cf<{bits}>({a}, {n})"), format!("(rc::sgn({r}) != rc::shl_cf<{bits}>({a}, {n}))")),
-        "shr" => (format!("rc::shr_cf<{bits}>({a}, {n})"), format!("rc::sgn({a})")),
+        "shl" => (
+            format!("rc::shl_cf<{bits}>({a}, {n})"),
+            format!("(rc::sgn({r}) != rc::shl_cf<{bits}>({a}, {n}))"),
+        ),
+        "shr" => (
+            format!("rc::shr_cf<{bits}>({a}, {n})"),
+            format!("rc::sgn({a})"),
+        ),
         _ => (format!("rc::sar_cf<{bits}>({a}, {n})"), "false".to_string()),
     }
 }

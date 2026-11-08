@@ -49,8 +49,8 @@ the plain `-DCIV3_OVERRIDES=OFF` builds: the audit only watches. Then
 
 ```sh
 CIV3_DIR=$PWD/game_gog tools/tests/stack-audit.sh build-audit /tmp/audit
-cd tools && .venv/bin/python -m recomp audit ../game_gog/Conquests/Civ3Conquests.exe /tmp/audit \
-    --markdown ../docs/re/stack-sites.md
+tools/tests/recomp.sh audit game_gog/Conquests/Civ3Conquests.exe /tmp/audit \
+    --markdown docs/re/stack-sites.md
 ```
 
 writes the tables. On 24 cores the runs take about 9 minutes;
@@ -74,13 +74,13 @@ definitions, each of which only its own key covers. An entry is written
 whole or not at all, and those used by the last 8 runs stay (each run
 lists its keys in `runs/`).
 
-`tools/recomp/data/kept.json` is written by `tools/tests/kept.sh`, never by
+`tools/recomp/data/kept.toml` is written by `tools/tests/kept.sh`, never by
 hand: it brings the audit build up to date, runs `stack-audit.sh` on it
-and `python -m recomp audit --kept` over the logs. The audit builds have no
+and `recomp audit --kept` over the logs. The audit builds have no
 overrides, so a new hand-written function leaves their logs as they were,
 and only the analysis runs (about a minute, configuring the build
 included); the tester's overrides suite refuses a hand-written function
-that `kept.json` lacks.
+that `kept.toml` lacks.
 
 ## Results
 
@@ -91,9 +91,9 @@ that `kept.json` lacks.
 | of them reading bytes nothing ever wrote (fresh stack) | 21 |
 | of them stale slots | 3 |
 | instructions that read ecx or edx another function left: left (merges) / through | 137 (69) / 110 |
-| hand-written functions whose frames reads that matter read (bytes, `kept.json`) | 0 |
-| recompiled functions whose frames reads that matter read (bytes, `kept.json`) | 0 |
-| hand-written functions that keep parts of ecx or edx (`kept.json`) | 14 |
+| hand-written functions whose frames reads that matter read (bytes, `kept.toml`) | 0 |
+| recompiled functions whose frames reads that matter read (bytes, `kept.toml`) | 0 |
+| hand-written functions that keep parts of ecx or edx (`kept.toml`) | 14 |
 | static candidates (functions), of them escaping | 3177 (688), 2703 |
 | functions whose depths the static pass cannot follow | 118 |
 | the runs' readers in the exe the static candidates have | 271 of 350 |
@@ -119,7 +119,7 @@ writes 0x009f1770 at 0x004e8788. The byte is an empty class's (MSVC 6's
 `std::vector` takes its allocator by value), so it is the copy of one
 uninitialised byte.
 
-The static candidates (`tools/recomp/frame.py`) are a superset to triage, not
+The static candidates (`tools/tester/crates/recomp/src/frame.rs`) are a superset to triage, not
 a verdict: every read of a function's own frame through `[esp+x]`, `[ebp-x]`,
 a pop or `leave` that some path reaches before a write to all its bytes. 85%
 of them are slots at or above an address the function
@@ -183,7 +183,7 @@ date's reads are don't-care: no reads of dead stack matter.
 
 ## Classes
 
-`docs/re/stack-sites.md` gives every read its class (`python -m recomp
+`docs/re/stack-sites.md` gives every read its class (`recomp
 audit`, from `tools/recomp/data/reads.toml`, which records what the poison
 experiment found, and the instruction):
 
@@ -219,8 +219,8 @@ experiment found, and the instruction):
 
 What a hand-written function has to keep, by class, is in
 `docs/ARCHITECTURE.md`, "What a hand-written function keeps", and the bytes
-and registers that this gives each one are in `tools/recomp/data/kept.json`,
-which `python -m recomp audit --kept` writes from the runs (`tools/tests/kept.sh`): the bytes of its
+and registers that this gives each one are in `tools/recomp/data/kept.toml`,
+which `recomp audit --kept` writes from the runs (`tools/tests/kept.sh`): the bytes of its
 frames that a run read after it returned, but for don't-care reads, as offsets from its entry esp
 (up to the end of its arguments, which it may reuse as locals: above them
 are its callers' bytes, which it writes through pointers as results), and the parts of ecx and edx

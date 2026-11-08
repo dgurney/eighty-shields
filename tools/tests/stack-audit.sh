@@ -15,7 +15,7 @@
 # CIV3R_HEAP_AUDIT_POISON, docs/re/heap.md) against those without.
 #   tools/tests/stack-audit.sh <build> <out>
 #
-# Needs CIV3_DIR, as golden.sh. `python -m recomp audit` reads the logs.
+# Needs CIV3_DIR, as golden.sh. `recomp audit` reads the logs.
 #
 # Each session's logs, saves and hashes are kept in
 # ~/.cache/civ3-remaster/audit (in $XDG_CACHE_HOME if set), by a hash of
@@ -29,7 +29,7 @@
 # the save. A session whose key is there takes the kept logs
 # instead of playing, so that a session or a save added plays only that
 # one, and a new hand-written function none, the audit build having no
-# overrides: only `python -m recomp audit --kept` has to run
+# overrides: only `recomp audit --kept` has to run
 # (docs/re/stack.md).
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.

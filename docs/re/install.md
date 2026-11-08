@@ -51,10 +51,13 @@ The metadata comes from the Ghidra scripts in `tools/ghidra/`:
 ```sh
 for f in Civ3Conquests.exe jgl.dll; do
 	ghidra-headless re/ghidra civ3 -import "game_gog/Conquests/$f" -scriptPath tools/ghidra \
-		-postScript ExportForRecomp.java "$PWD/re/exports/$f.json"
+		-postScript ExportForRecomp.java "$PWD/re/exports/$f.tsv"
 	ghidra-headless re/ghidra civ3 -process "$f" -readOnly -noanalysis -scriptPath tools/ghidra \
 		-postScript Decompile.java "$PWD/re/exports/$f.c"
-	(cd tools && .venv/bin/python -m recomp.trim_ghidra "../re/exports/$f.json" \
-		"../game_gog/Conquests/$f" "recomp/data/$f.json")
+	tools/tests/recomp.sh trim-ghidra "re/exports/$f.tsv" "game_gog/Conquests/$f" "tools/recomp/data/$f.meta"
 done
+python3 tools/recomp/python_data.py   # the Python tester's JSON, for as long as it exists
 ```
+
+`git config diff.recomp.textconv "tools/tests/recomp.sh dump"` makes `git diff` show a
+change to a `.meta` file a function to a line (`.gitattributes`).

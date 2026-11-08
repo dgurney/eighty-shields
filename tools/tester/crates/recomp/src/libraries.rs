@@ -18,7 +18,9 @@
 use crate::bail;
 use crate::cfg::{Function, Program};
 use crate::overrides::{Overrides, parse_table, repr};
-use crate::util::{FxMap, FxSet, OrdMap, Res, RecompileError, data_dir, fnmatch, path_str, read_text};
+use crate::util::{
+    FxMap, FxSet, OrdMap, RecompileError, Res, data_dir, fnmatch, path_str, read_text,
+};
 use iced_x86::{FlowControl as F, OpKind as OK};
 use toml::{Table, Value};
 
@@ -55,15 +57,24 @@ pub fn load_areas() -> Res<Table> {
 /// The functions `f` calls or tail-jumps to directly.
 pub fn edges(f: &Function) -> FxSet<u32> {
     let mut out: FxSet<u32> = f.calls.iter().copied().collect();
-    out.extend(f.blocks.iter().filter(|b| b.tails()).map(|b| b.target.unwrap()));
+    out.extend(
+        f.blocks
+            .iter()
+            .filter(|b| b.tails())
+            .map(|b| b.target.unwrap()),
+    );
     out
 }
 
 /// An import thunk: `jmp [slot]`.
 pub fn thunk(prog: &Program, f: &Function) -> bool {
     let mut it = f.insns();
-    let (Some(ins), None) = (it.next(), it.next()) else { return false };
-    ins.i.flow_control() == F::IndirectBranch && ins.i.op0_kind() == OK::Memory && prog.is_import_slot(ins.i.memory_displacement64())
+    let (Some(ins), None) = (it.next(), it.next()) else {
+        return false;
+    };
+    ins.i.flow_control() == F::IndirectBranch
+        && ins.i.op0_kind() == OK::Memory
+        && prog.is_import_slot(ins.i.memory_displacement64())
 }
 
 /// The 32-bit immediates of `f`'s instructions: the code addresses it takes among them.
@@ -80,12 +91,18 @@ pub fn taken(f: &Function) -> Vec<u32> {
 }
 
 fn ints(v: Option<&Value>) -> Vec<i64> {
-    v.and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_integer).collect()).unwrap_or_default()
+    v.and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_integer).collect())
+        .unwrap_or_default()
 }
 
 /// The statically linked libraries of data/areas.toml; `entries` are the entries
 /// of overrides.toml's functions, by name.
-pub fn libraries(prog: &Program, table: &Table, entries: &OrdMap<String, u32>) -> Res<Vec<Library>> {
+pub fn libraries(
+    prog: &Program,
+    table: &Table,
+    entries: &OrdMap<String, u32>,
+) -> Res<Vec<Library>> {
     let crt = ints(table.get("crt"));
     let (crt_lo, crt_hi) = (crt[0], crt[1]);
     let areas = areas_path();
@@ -97,25 +114,50 @@ pub fn libraries(prog: &Program, table: &Table, entries: &OrdMap<String, u32>) -
         }
     }
     let empty = Table::new();
-    let libs = table.get("libraries").and_then(Value::as_table).unwrap_or(&empty);
+    let libs = table
+        .get("libraries")
+        .and_then(Value::as_table)
+        .unwrap_or(&empty);
     for (name, spec) in libs {
-        let unreachable: FxSet<u32> = ints(spec.get("unreachable")).into_iter().map(|v| v as u32).collect();
+        let unreachable: FxSet<u32> = ints(spec.get("unreachable"))
+            .into_iter()
+            .map(|v| v as u32)
+            .collect();
         let mut roots: Vec<u32> = Vec::new();
         if let Some(a) = spec.get("entries").and_then(Value::as_array) {
-            roots.extend(a.iter().filter_map(Value::as_str).filter_map(|n| entries.get(&n.to_string()).copied()));
+            roots.extend(
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .filter_map(|n| entries.get(&n.to_string()).copied()),
+            );
         }
         roots.extend(ints(spec.get("addresses")).into_iter().map(|v| v as u32));
         let mut sorted: Vec<u32> = unreachable.iter().copied().collect();
         sorted.sort_unstable();
         roots.extend(sorted);
-        let hex = |vs: &[u32]| vs.iter().map(|r| format!("{r:08x}")).collect::<Vec<_>>().join(", ");
-        let missing: Vec<u32> = roots.iter().copied().filter(|r| !prog.functions.contains_key(r)).collect();
+        let hex = |vs: &[u32]| {
+            vs.iter()
+                .map(|r| format!("{r:08x}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let missing: Vec<u32> = roots
+            .iter()
+            .copied()
+            .filter(|r| !prog.functions.contains_key(r))
+            .collect();
         if !missing.is_empty() {
-            bail!("{areas}: library {name} has entries {}, which are not functions", hex(&missing));
+            bail!(
+                "{areas}: library {name} has entries {}, which are not functions",
+                hex(&missing)
+            );
         }
         let mut lib: FxSet<u32> = FxSet::default();
         let mut work: Vec<u32> = roots.clone();
-        let code = spec.get("code").and_then(Value::as_array).filter(|c| !c.is_empty());
+        let code = spec
+            .get("code")
+            .and_then(Value::as_array)
+            .filter(|c| !c.is_empty());
         if let Some(code) = code {
             // Its runs of code, entries and all: what nothing reaches among
             // them is the library's too.
@@ -126,16 +168,30 @@ pub fn libraries(prog: &Program, table: &Table, entries: &OrdMap<String, u32>) -
                     (r[0], r[1])
                 })
                 .collect();
-            lib = prog.functions.keys().copied().filter(|va| runs.iter().any(|(a, b)| *a <= *va as i64 && (*va as i64) < *b)).collect();
+            lib = prog
+                .functions
+                .keys()
+                .copied()
+                .filter(|va| {
+                    runs.iter()
+                        .any(|(a, b)| *a <= *va as i64 && (*va as i64) < *b)
+                })
+                .collect();
             let outside: Vec<u32> = roots.iter().copied().filter(|r| !lib.contains(r)).collect();
             if !outside.is_empty() {
-                bail!("{areas}: library {name} has entries {} outside its code", hex(&outside));
+                bail!(
+                    "{areas}: library {name} has entries {} outside its code",
+                    hex(&outside)
+                );
             }
             work.clear();
         }
         while let Some(va) = work.pop() {
-            let Some(f) = prog.functions.get(&va) else { continue };
-            if lib.contains(&va) || (crt_lo <= va as i64 && (va as i64) < crt_hi) || thunk(prog, f) {
+            let Some(f) = prog.functions.get(&va) else {
+                continue;
+            };
+            if lib.contains(&va) || (crt_lo <= va as i64 && (va as i64) < crt_hi) || thunk(prog, f)
+            {
                 continue;
             }
             lib.insert(va);
@@ -153,7 +209,10 @@ pub fn libraries(prog: &Program, table: &Table, entries: &OrdMap<String, u32>) -
                 }
             }
         }
-        let title = spec.get("title").and_then(Value::as_str).unwrap_or_else(|| panic!("library {name} has no title"));
+        let title = spec
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| panic!("library {name} has no title"));
         out.push(Library {
             name: name.clone(),
             title: title.to_string(),
@@ -198,7 +257,10 @@ pub type Graph = FxMap<i64, FxSet<i64>>;
 /// Kennedy, "A Simple, Fast Dominance Algorithm").
 pub fn dominators(succ: &Graph, root: i64) -> FxMap<i64, i64> {
     let sorted = |n: i64| -> Vec<i64> {
-        let mut v: Vec<i64> = succ.get(&n).map(|s| s.iter().copied().collect()).unwrap_or_default();
+        let mut v: Vec<i64> = succ
+            .get(&n)
+            .map(|s| s.iter().copied().collect())
+            .unwrap_or_default();
         v.sort_unstable();
         v
     };
@@ -286,7 +348,12 @@ pub fn graph(prog: &Program, strays: &FxSet<u32>) -> Graph {
         called.extend(targets.iter().copied());
         succ.insert(va as i64, targets.iter().map(|t| *t as i64).collect());
     }
-    root.extend(prog.functions.keys().copied().filter(|va| !called.contains(va)));
+    root.extend(
+        prog.functions
+            .keys()
+            .copied()
+            .filter(|va| !called.contains(va)),
+    );
     root.retain(|va| prog.functions.contains_key(va) && !strays.contains(va));
     succ.insert(ROOT, root.iter().map(|t| *t as i64).collect());
     succ
@@ -308,7 +375,10 @@ pub fn subsystems(
 ) -> Res<(Vec<Subsystem>, FxMap<u32, String>)> {
     let areas = areas_path();
     let empty = Table::new();
-    let specs = table.get("subsystems").and_then(Value::as_table).unwrap_or(&empty);
+    let specs = table
+        .get("subsystems")
+        .and_then(Value::as_table)
+        .unwrap_or(&empty);
     let mut seeds: FxMap<u32, FxSet<String>> = FxMap::default();
     let mut named: OrdMap<u32, FxSet<String>> = OrdMap::new();
     let mut out = Vec::new();
@@ -316,13 +386,21 @@ pub fn subsystems(
         let mut mine: FxSet<u32> = FxSet::default();
         if let Some(patterns) = spec.get("entries").and_then(Value::as_array) {
             for pattern in patterns.iter().filter_map(Value::as_str) {
-                let found: Vec<u32> = entries.iter().filter(|(n, _)| fnmatch(n, pattern)).map(|(_, va)| *va).collect();
+                let found: Vec<u32> = entries
+                    .iter()
+                    .filter(|(n, _)| fnmatch(n, pattern))
+                    .map(|(_, va)| *va)
+                    .collect();
                 if found.is_empty() {
-                    bail!("{areas}: subsystem {name}'s entry {pattern} is no function of overrides.toml");
+                    bail!(
+                        "{areas}: subsystem {name}'s entry {pattern} is no function of overrides.toml"
+                    );
                 }
                 mine.extend(found.iter().copied());
                 if !pattern.contains(['*', '?', '[']) {
-                    named.entry_or(found[0], FxSet::default).insert(name.clone());
+                    named
+                        .entry_or(found[0], FxSet::default)
+                        .insert(name.clone());
                 }
             }
         }
@@ -340,7 +418,10 @@ pub fn subsystems(
                 for k in 0..slots {
                     let va = prog.img.u32((vt + 4 * k) as u64);
                     if !prog.functions.contains_key(&va) {
-                        bail!("{areas}: subsystem {name}'s vtable {vt:08x} has {va:08x} in slot {:#x}, which is not a function", 4 * k);
+                        bail!(
+                            "{areas}: subsystem {name}'s vtable {vt:08x} has {va:08x} in slot {:#x}, which is not a function",
+                            4 * k
+                        );
                     }
                     mine.insert(va);
                 }
@@ -349,8 +430,16 @@ pub fn subsystems(
         for va in mine.iter().filter(|va| !outside.contains(va)) {
             seeds.entry(*va).or_default().insert(name.clone());
         }
-        let title = spec.get("title").and_then(Value::as_str).unwrap_or_else(|| panic!("subsystem {name} has no title"));
-        out.push(Subsystem { name: name.clone(), title: title.to_string(), issue: spec.get("issue").and_then(Value::as_integer), seeds: FxSet::default() });
+        let title = spec
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| panic!("subsystem {name} has no title"));
+        out.push(Subsystem {
+            name: name.clone(),
+            title: title.to_string(),
+            issue: spec.get("issue").and_then(Value::as_integer),
+            seeds: FxSet::default(),
+        });
     }
     // A function that one subsystem's entries name, rather than match by a
     // pattern, is that one's whatever else lists it, as `city_*` would
@@ -362,10 +451,17 @@ pub fn subsystems(
             seeds.insert(*va, names.clone());
         }
     }
-    let seed_of: FxMap<u32, String> =
-        seeds.iter().filter(|(_, names)| names.len() == 1).map(|(va, names)| (*va, names.iter().next().unwrap().clone())).collect();
+    let seed_of: FxMap<u32, String> = seeds
+        .iter()
+        .filter(|(_, names)| names.len() == 1)
+        .map(|(va, names)| (*va, names.iter().next().unwrap().clone()))
+        .collect();
     for s in &mut out {
-        s.seeds = seed_of.iter().filter(|(_, n)| **n == s.name).map(|(va, _)| *va).collect();
+        s.seeds = seed_of
+            .iter()
+            .filter(|(_, n)| **n == s.name)
+            .map(|(va, _)| *va)
+            .collect();
     }
     let idom = dominators(&graph(prog, strays), ROOT);
     let mut owner: FxMap<i64, Option<String>> = FxMap::default();
@@ -417,7 +513,13 @@ pub fn shared(prog: &Program, found: &FxMap<u32, String>, strays: &FxSet<u32>) -
             }
         }
     }
-    prog.functions.keys().copied().filter(|va| !strays.contains(va) && !seen.contains(&(*va as i64)) && !found.contains_key(va)).collect()
+    prog.functions
+        .keys()
+        .copied()
+        .filter(|va| {
+            !strays.contains(va) && !seen.contains(&(*va as i64)) && !found.contains_key(va)
+        })
+        .collect()
 }
 
 /// What the recompiler leaves out of the dropped libraries: each library whose
@@ -430,7 +532,10 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         return Ok(Dropped::default());
     }
     let areas = areas_path();
-    let by_name: OrdMap<String, u32> = overrides.values().map(|ov| (ov.name.clone(), ov.entry)).collect();
+    let by_name: OrdMap<String, u32> = overrides
+        .values()
+        .map(|ov| (ov.name.clone(), ov.entry))
+        .collect();
     let libs = libraries(prog, table, &by_name)?;
     let mut entry_of: FxMap<u32, &Library> = FxMap::default();
     for lib in libs.iter().filter(|l| l.issue.is_some()) {
@@ -441,34 +546,57 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
     for ov in overrides.values() {
         let lib = entry_of.get(&ov.entry);
         if ov.dropped && lib.is_none() {
-            bail!("[{}] has dropped = true, but it is the entry of no library that {areas} has an issue drop", ov.name);
+            bail!(
+                "[{}] has dropped = true, but it is the entry of no library that {areas} has an issue drop",
+                ov.name
+            );
         }
         if let Some(lib) = lib {
             if lib.unreachable.contains(&ov.entry) {
-                bail!("[{}] is hand-written, but {areas} has library {}'s {:08x} as an entry nothing reaches", ov.name, lib.name, ov.entry);
+                bail!(
+                    "[{}] is hand-written, but {areas} has library {}'s {:08x} as an entry nothing reaches",
+                    ov.name,
+                    lib.name,
+                    ov.entry
+                );
             }
         }
     }
     let mut out = Dropped::default();
     for lib in &libs {
-        let all = lib.entries.iter().all(|va| lib.unreachable.contains(va) || overrides.get(va).is_some_and(|ov| ov.dropped));
+        let all = lib.entries.iter().all(|va| {
+            lib.unreachable.contains(va) || overrides.get(va).is_some_and(|ov| ov.dropped)
+        });
         if lib.issue.is_none() || !all {
             continue;
         }
         if !lib.leaks.is_empty() {
             let (va, outside) = lib.leaks.iter().min_by_key(|(va, _)| **va).unwrap();
-            bail!("library {} cannot be dropped: {:08x}, outside it, calls its {va:08x}, which is not an entry", lib.name, outside.iter().min().unwrap());
+            bail!(
+                "library {} cannot be dropped: {:08x}, outside it, calls its {va:08x}, which is not an entry",
+                lib.name,
+                outside.iter().min().unwrap()
+            );
         }
         let entries: FxSet<u32> = lib.entries.iter().copied().collect();
         let inner: FxSet<u32> = lib.functions.difference(&entries).copied().collect();
         for f in prog.funcs() {
             if !lib.functions.contains(&f.entry) {
                 if let Some(r) = taken(f).into_iter().filter(|t| inner.contains(t)).min() {
-                    bail!("library {} cannot be dropped: {:08x}, outside it, takes the address of its {r:08x}, which is not an entry", lib.name, f.entry);
+                    bail!(
+                        "library {} cannot be dropped: {:08x}, outside it, takes the address of its {r:08x}, which is not an entry",
+                        lib.name,
+                        f.entry
+                    );
                 }
             }
         }
-        out.gone.extend(inner.iter().copied().filter(|va| !lib.unreachable.contains(va)));
+        out.gone.extend(
+            inner
+                .iter()
+                .copied()
+                .filter(|va| !lib.unreachable.contains(va)),
+        );
         out.traps.extend(lib.unreachable.iter().copied());
     }
     Ok(out)
@@ -481,8 +609,14 @@ pub fn unhashed(table: &Table) -> Res<Vec<(i64, i64)>> {
     let areas = areas_path();
     let mut out = Vec::new();
     let empty = Table::new();
-    for (name, spec) in table.get("libraries").and_then(Value::as_table).unwrap_or(&empty) {
-        let Some(output) = spec.get("output").and_then(Value::as_array) else { continue };
+    for (name, spec) in table
+        .get("libraries")
+        .and_then(Value::as_table)
+        .unwrap_or(&empty)
+    {
+        let Some(output) = spec.get("output").and_then(Value::as_array) else {
+            continue;
+        };
         for r in output {
             let range: Option<(i64, i64)> = r.as_array().and_then(|a| match a.as_slice() {
                 [Value::Integer(addr), Value::Integer(n)] if *n > 0 => Some((*addr, *n)),
@@ -490,7 +624,10 @@ pub fn unhashed(table: &Table) -> Res<Vec<(i64, i64)>> {
             });
             match range.filter(|_| spec.get("issue").is_some()) {
                 Some(range) => out.push(range),
-                None => bail!("{areas}: library {name} has output {}, not [address, size] of a library that an issue drops", repr(r)),
+                None => bail!(
+                    "{areas}: library {name} has output {}, not [address, size] of a library that an issue drops",
+                    repr(r)
+                ),
             }
         }
     }

@@ -59,8 +59,8 @@ count. `tools/tests/stack-audit.sh` writes one per session to
 `<out>/heap/<session>.tsv`, beside the stack audit's, and
 
 ```sh
-cd tools && .venv/bin/python -m recomp heap-audit ../game_gog/Conquests/Civ3Conquests.exe /tmp/audit/heap \
-    --markdown ../docs/re/heap-sites.md
+tools/tests/recomp.sh heap-audit game_gog/Conquests/Civ3Conquests.exe /tmp/audit/heap \
+    --markdown docs/re/heap-sites.md
 ```
 
 writes the tables. The audit only watches: the golden master gives the same

@@ -31,7 +31,9 @@ use crate::frame;
 use crate::pe::Image;
 use crate::registers::{self, Analysis, How};
 use crate::stack::StackDepths;
-use crate::util::{FxMap, FxSet, OrdMap, Res, RecompileError, data_dir, path_str, read_file, read_text};
+use crate::util::{
+    FxMap, FxSet, OrdMap, RecompileError, Res, data_dir, path_str, read_file, read_text,
+};
 use iced_x86::{FlowControl as F, Mnemonic as M, OpKind as OK, Register as R};
 use toml::{Table, Value};
 
@@ -165,12 +167,22 @@ pub fn repr(v: &Value) -> String {
         Value::Float(x) => x.to_string(),
         Value::Datetime(d) => d.to_string(),
         Value::Array(a) => format!("[{}]", a.iter().map(repr).collect::<Vec<_>>().join(", ")),
-        Value::Table(t) => format!("{{{}}}", t.iter().map(|(k, x)| format!("{}: {}", repr_str(k), repr(x))).collect::<Vec<_>>().join(", ")),
+        Value::Table(t) => format!(
+            "{{{}}}",
+            t.iter()
+                .map(|(k, x)| format!("{}: {}", repr_str(k), repr(x)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     }
 }
 
 pub fn repr_str(s: &str) -> String {
-    let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let quote = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::with_capacity(s.len() + 2);
     out.push(quote);
     for c in s.chars() {
@@ -192,7 +204,9 @@ pub fn repr_str(s: &str) -> String {
 
 fn is_c_name(s: &str) -> bool {
     let mut c = s.chars();
-    c.next().is_some_and(|f| f.is_ascii_alphabetic() || f == '_') && c.all(|k| k.is_ascii_alphanumeric() || k == '_')
+    c.next()
+        .is_some_and(|f| f.is_ascii_alphabetic() || f == '_')
+        && c.all(|k| k.is_ascii_alphanumeric() || k == '_')
 }
 
 fn is_int(v: Option<&Value>) -> Option<i64> {
@@ -202,7 +216,9 @@ fn is_int(v: Option<&Value>) -> Option<i64> {
 /// Python's `int(text, 0)`: a decimal or a prefixed number.
 pub fn parse_int(text: &str) -> Option<i64> {
     let t = text.trim();
-    let (neg, t) = t.strip_prefix('-').map_or((false, t.strip_prefix('+').unwrap_or(t)), |r| (true, r));
+    let (neg, t) = t
+        .strip_prefix('-')
+        .map_or((false, t.strip_prefix('+').unwrap_or(t)), |r| (true, r));
     let lower = t.to_lowercase();
     let clean = lower.replace('_', "");
     let v = if let Some(h) = clean.strip_prefix("0x") {
@@ -226,7 +242,9 @@ pub fn sources(root: &str) -> Vec<String> {
     let apart: Vec<std::path::PathBuf> = APART.iter().map(|d| civ3.join(d)).collect();
     let mut out = Vec::new();
     fn walk(dir: &std::path::Path, apart: &[std::path::PathBuf], out: &mut Vec<String>) {
-        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
         for e in entries.flatten() {
             let path = e.path();
             let Ok(t) = e.file_type() else { continue };
@@ -256,27 +274,48 @@ pub fn parse_table(text: &str) -> Result<Table, String> {
 /// `globals_` of a table, checked: name -> (address, size).
 fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
     let mut out = OrdMap::new();
-    let Some(spec) = table.get("globals") else { return Ok(out) };
-    let Some(spec) = spec.as_table() else { bail!("{path}: [globals] is not a table") };
+    let Some(spec) = table.get("globals") else {
+        return Ok(out);
+    };
+    let Some(spec) = spec.as_table() else {
+        bail!("{path}: [globals] is not a table")
+    };
     for (name, where_) in spec {
         let Some(w) = where_.as_table().filter(|_| is_c_name(name)) else {
             bail!("{path}: global {name} is not a C identifier with a table of its address");
         };
-        let mut unknown: Vec<&str> = w.keys().map(|k| k.as_str()).filter(|k| *k != "address" && *k != "size").collect();
+        let mut unknown: Vec<&str> = w
+            .keys()
+            .map(|k| k.as_str())
+            .filter(|k| *k != "address" && *k != "size")
+            .collect();
         if !unknown.is_empty() {
             unknown.sort();
-            bail!("{path}: global {name} has unknown keys {}", unknown.join(", "));
+            bail!(
+                "{path}: global {name} has unknown keys {}",
+                unknown.join(", ")
+            );
         }
         if !w.contains_key("address") {
             bail!("{path}: global {name} has no address");
         }
         for (key, a) in w {
             if !a.as_integer().is_some_and(|n| 0 < n && n < 1 << 32) {
-                let what = if key == "size" { "a size" } else { "an address" };
+                let what = if key == "size" {
+                    "a size"
+                } else {
+                    "an address"
+                };
                 bail!("{path}: global {name} has {key} = {}, not {what}", repr(a));
             }
         }
-        out.insert(name.clone(), (is_int(w.get("address")).unwrap(), is_int(w.get("size")).unwrap_or(4)));
+        out.insert(
+            name.clone(),
+            (
+                is_int(w.get("address")).unwrap(),
+                is_int(w.get("size")).unwrap_or(4),
+            ),
+        );
     }
     Ok(out)
 }
@@ -287,14 +326,23 @@ fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
 /// exact PE import.
 pub fn imports_of(path: &str, table: &Table) -> Res<OrdMap<String, (String, String)>> {
     let mut out: OrdMap<String, (String, String)> = OrdMap::new();
-    let Some(spec) = table.get("imports") else { return Ok(out) };
-    let Some(spec) = spec.as_table() else { bail!("{path}: [imports] is not a table") };
+    let Some(spec) = table.get("imports") else {
+        return Ok(out);
+    };
+    let Some(spec) = spec.as_table() else {
+        bail!("{path}: [imports] is not a table")
+    };
     for (dll, names) in spec {
-        let Some(names) = names.as_array() else { bail!("{path}: imports from {dll} are not a list of names") };
+        let Some(names) = names.as_array() else {
+            bail!("{path}: imports from {dll} are not a list of names")
+        };
         for entry in names {
             let (name, alias) = match entry {
                 Value::String(s) => (s.as_str(), s.as_str()),
-                Value::Table(t) if t.len() == 2 => match (t.get("name").and_then(Value::as_str), t.get("as").and_then(Value::as_str)) {
+                Value::Table(t) if t.len() == 2 => match (
+                    t.get("name").and_then(Value::as_str),
+                    t.get("as").and_then(Value::as_str),
+                ) {
                     (Some(n), Some(a)) if !n.is_empty() => (n, a),
                     _ => bail!("{path}: import from {dll} is not a name or a table of name and as"),
                 },
@@ -307,7 +355,13 @@ pub fn imports_of(path: &str, table: &Table) -> Res<OrdMap<String, (String, Stri
                 bail!("{path}: import {alias} is listed twice");
             }
             let lower = dll.to_lowercase();
-            out.insert(alias.to_string(), (lower.strip_suffix(".dll").unwrap_or(&lower).to_string(), name.to_string()));
+            out.insert(
+                alias.to_string(),
+                (
+                    lower.strip_suffix(".dll").unwrap_or(&lower).to_string(),
+                    name.to_string(),
+                ),
+            );
         }
     }
     Ok(out)
@@ -321,7 +375,10 @@ pub fn global_field(path: &str, name: &str, text: &str) -> Res<(String, i64)> {
         None => (text, 0),
     };
     if !is_c_name(g) || offset < 0 {
-        bail!("{path}: [{name}] sets {}, not a global or <global>+<offset>", repr_str(text));
+        bail!(
+            "{path}: [{name}] sets {}, not a global or <global>+<offset>",
+            repr_str(text)
+        );
     }
     Ok((g.to_string(), offset))
 }
@@ -329,9 +386,14 @@ pub fn global_field(path: &str, name: &str, text: &str) -> Res<(String, i64)> {
 /// An override's `keeps`, `{ frame = [[offset, length], ...], registers = [parts] }`, checked.
 #[allow(clippy::type_complexity)]
 fn keeps_of(path: &str, name: &str, keeps: &Value) -> Res<(Vec<(i64, i64)>, Vec<String>)> {
-    let table = keeps.as_table().filter(|t| t.keys().all(|k| k == "frame" || k == "registers"));
+    let table = keeps
+        .as_table()
+        .filter(|t| t.keys().all(|k| k == "frame" || k == "registers"));
     let Some(table) = table else {
-        bail!("{path}: [{name}] has keeps = {}, not a table of frame and registers", repr(keeps));
+        bail!(
+            "{path}: [{name}] has keeps = {}, not a table of frame and registers",
+            repr(keeps)
+        );
     };
     let empty = Value::Array(Vec::new());
     let frame = table.get("frame").unwrap_or(&empty);
@@ -347,13 +409,24 @@ fn keeps_of(path: &str, name: &str, keeps: &Value) -> Res<(Vec<(i64, i64)>, Vec<
             .collect()
     });
     let Some(ranges) = ranges else {
-        bail!("{path}: [{name}] keeps frame = {}, not a list of [offset, length]", repr(frame));
+        bail!(
+            "{path}: [{name}] keeps frame = {}, not a list of [offset, length]",
+            repr(frame)
+        );
     };
     let regs = table.get("registers").unwrap_or(&empty);
-    let parts: Option<Vec<String>> = regs.as_array().and_then(|a| a.iter().map(|r| r.as_str().map(str::to_string)).collect());
-    let valid = parts.as_ref().and_then(|p| registers::parse(p).ok()).is_some_and(|m| m & !registers::ECX_EDX == 0);
+    let parts: Option<Vec<String>> = regs
+        .as_array()
+        .and_then(|a| a.iter().map(|r| r.as_str().map(str::to_string)).collect());
+    let valid = parts
+        .as_ref()
+        .and_then(|p| registers::parse(p).ok())
+        .is_some_and(|m| m & !registers::ECX_EDX == 0);
     if !valid {
-        bail!("{path}: [{name}] keeps registers = {}, not parts of ecx and edx", repr(regs));
+        bail!(
+            "{path}: [{name}] keeps registers = {}, not parts of ecx and edx",
+            repr(regs)
+        );
     }
     Ok((ranges, parts.unwrap()))
 }
@@ -362,7 +435,10 @@ fn flag_of(path: &str, name: &str, spec: &Table, key: &str) -> Res<bool> {
     match spec.get(key) {
         None => Ok(false),
         Some(Value::Boolean(b)) => Ok(*b),
-        Some(v) => bail!("{path}: [{name}] has {key} = {}, not true or false", repr(v)),
+        Some(v) => bail!(
+            "{path}: [{name}] has {key} = {}, not true or false",
+            repr(v)
+        ),
     }
 }
 
@@ -380,7 +456,10 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
             continue;
         }
         // A name like `0066b520` would be the generated name of a function.
-        let is_address = name.len() == 8 && name.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c));
+        let is_address = name.len() == 8
+            && name
+                .bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c));
         let Some(spec) = spec.as_table().filter(|_| is_c_name(name) && !is_address) else {
             bail!("{path}: [{name}] is not a C identifier with a table of keys");
         };
@@ -407,18 +486,42 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
             &["test", "frame", "keeps", "level", "stray"]
         } else {
             &[
-                "args", "returns", "globals", "thread", "frame", "keeps", "precision", "test", "noreturn", "level", "stray", "dead_args",
-                "constants", "states", "heap",
+                "args",
+                "returns",
+                "globals",
+                "thread",
+                "frame",
+                "keeps",
+                "precision",
+                "test",
+                "noreturn",
+                "level",
+                "stray",
+                "dead_args",
+                "constants",
+                "states",
+                "heap",
             ]
         };
-        let mut unknown: Vec<&str> =
-            spec.keys().map(|k| k.as_str()).filter(|k| *k != "address" && *k != "recompiled" && !allowed.contains(k)).collect();
+        let mut unknown: Vec<&str> = spec
+            .keys()
+            .map(|k| k.as_str())
+            .filter(|k| *k != "address" && *k != "recompiled" && !allowed.contains(k))
+            .collect();
         if !unknown.is_empty() {
             unknown.sort();
             bail!("{path}: [{name}] has unknown keys {}", unknown.join(", "));
         }
-        if truthy(test) && !test.and_then(Value::as_str).is_some_and(|t| TESTS.contains(&t)) {
-            bail!("{path}: [{name}] has test = {}, not one of {}", repr(test.unwrap()), TESTS.join(", "));
+        if truthy(test)
+            && !test
+                .and_then(Value::as_str)
+                .is_some_and(|t| TESTS.contains(&t))
+        {
+            bail!(
+                "{path}: [{name}] has test = {}, not one of {}",
+                repr(test.unwrap()),
+                TESTS.join(", ")
+            );
         }
         let level = spec.get("level");
         let level_text = level.and_then(Value::as_str).unwrap_or("");
@@ -427,7 +530,10 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 None => "no level".to_string(),
                 Some(v) => format!("level = {}", repr(v)),
             };
-            bail!("{path}: [{name}] has {what}, not one of {}", LEVELS.join(", "));
+            bail!(
+                "{path}: [{name}] has {what}, not one of {}",
+                LEVELS.join(", ")
+            );
         }
         let frame = flag_of(path, name, spec, "frame")?;
         let no_keeps = Value::Table(Table::new());
@@ -438,20 +544,36 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         }
         let noreturn = flag_of(path, name, spec, "noreturn")?;
         let dead_args = flag_of(path, name, spec, "dead_args")?;
-        let args: Vec<String> = spec.get("args").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        let args: Vec<String> = spec
+            .get("args")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
         if dead_args && stack_args(&args) == 0 {
             bail!("{path}: [{name}] has dead_args, but no stack arguments");
         }
         let returns = match spec.get("returns") {
             None => "eax",
             Some(Value::String(s)) if RETURNS.contains(&s.as_str()) => s.as_str(),
-            Some(v) => bail!("{path}: [{name}] returns {}, not one of {}", repr(v), RETURNS.join(", ")),
+            Some(v) => bail!(
+                "{path}: [{name}] returns {}, not one of {}",
+                repr(v),
+                RETURNS.join(", ")
+            ),
         };
         let default_precision = Value::Array(vec![Value::Integer(53)]);
         let precision_value = spec.get("precision").unwrap_or(&default_precision);
-        let precision: Option<Vec<i64>> = precision_value.as_array().and_then(|a| a.iter().map(Value::as_integer).collect());
+        let precision: Option<Vec<i64>> = precision_value
+            .as_array()
+            .and_then(|a| a.iter().map(Value::as_integer).collect());
         let valid = precision.as_ref().is_some_and(|p| {
-            !p.is_empty() && p.iter().all(|x| PRECISIONS.contains(x)) && (0..p.len()).all(|k| !p[..k].contains(&p[k]))
+            !p.is_empty()
+                && p.iter().all(|x| PRECISIONS.contains(x))
+                && (0..p.len()).all(|k| !p[..k].contains(&p[k]))
         });
         if !valid {
             bail!(
@@ -462,29 +584,47 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         }
         let no_table = Value::Table(Table::new());
         let sets_value = spec.get("globals").unwrap_or(&no_table);
-        let sets = sets_value.as_table().filter(|t| t.values().all(Value::is_str));
+        let sets = sets_value
+            .as_table()
+            .filter(|t| t.values().all(Value::is_str));
         let Some(sets) = sets else {
-            bail!("{path}: [{name}] has globals = {}, not a table of kinds", repr(sets_value));
+            bail!(
+                "{path}: [{name}] has globals = {}, not a table of kinds",
+                repr(sets_value)
+            );
         };
         let fields_value = spec.get("thread").unwrap_or(&no_table);
-        let fields = fields_value.as_table().filter(|t| t.values().all(Value::is_str));
+        let fields = fields_value
+            .as_table()
+            .filter(|t| t.values().all(Value::is_str));
         let Some(fields) = fields else {
-            bail!("{path}: [{name}] has thread = {}, not a table of kinds", repr(fields_value));
+            bail!(
+                "{path}: [{name}] has thread = {}, not a table of kinds",
+                repr(fields_value)
+            );
         };
         let mut thread = Vec::new();
         for (off, kind) in fields {
             let Some(n) = parse_int(off) else {
-                bail!("{path}: [{name}] sets thread field {}, not a byte offset", repr_str(off));
+                bail!(
+                    "{path}: [{name}] sets thread field {}, not a byte offset",
+                    repr_str(off)
+                );
             };
             thread.push((n, kind.as_str().unwrap().to_string()));
         }
         let int_list = |key: &str, what: &str| -> Res<Vec<i64>> {
             let empty = Value::Array(Vec::new());
             let v = spec.get(key).unwrap_or(&empty);
-            let list: Option<Vec<i64>> = v.as_array().and_then(|a| a.iter().map(Value::as_integer).collect());
+            let list: Option<Vec<i64>> = v
+                .as_array()
+                .and_then(|a| a.iter().map(Value::as_integer).collect());
             match list {
                 Some(l) => Ok(l),
-                None => bail!("{path}: [{name}] has {key} = {}, not a list of {what}", repr(v)),
+                None => bail!(
+                    "{path}: [{name}] has {key} = {}, not a list of {what}",
+                    repr(v)
+                ),
             }
         };
         let strays = int_list("stray", "addresses")?;
@@ -493,7 +633,10 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
             match spec.get(key) {
                 None => Ok(0),
                 Some(Value::Integer(n)) if *n >= 0 => Ok(*n),
-                Some(v) => bail!("{path}: [{name}] has {key} = {}, not a number of {what}", repr(v)),
+                Some(v) => bail!(
+                    "{path}: [{name}] has {key} = {}, not a number of {what}",
+                    repr(v)
+                ),
             }
         };
         let states = count("states", "states")?;
@@ -523,7 +666,10 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 args,
                 returns: returns.to_string(),
                 recompiled,
-                globals: sets.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect(),
+                globals: sets
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+                    .collect(),
                 thread,
                 frame,
                 keeps_frame,
@@ -550,16 +696,29 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
 pub fn load_strays(path: &str) -> Res<OrdMap<u32, Vec<i64>>> {
     let table = read(path)?;
     let mut out = OrdMap::new();
-    let Some(spec) = table.get("strays") else { return Ok(out) };
-    let Some(spec) = spec.as_table() else { bail!("{path}: [strays] is not a table") };
+    let Some(spec) = table.get("strays") else {
+        return Ok(out);
+    };
+    let Some(spec) = spec.as_table() else {
+        bail!("{path}: [strays] is not a table")
+    };
     for (key, places) in spec {
-        let va = key.strip_prefix("0x").and_then(|h| i64::from_str_radix(h, 16).ok()).unwrap_or(-1);
+        let va = key
+            .strip_prefix("0x")
+            .and_then(|h| i64::from_str_radix(h, 16).ok())
+            .unwrap_or(-1);
         if !(0 < va && va < 1 << 32) {
             bail!("{path}: [strays] has {key}, not the address of a function");
         }
-        let list: Option<Vec<i64>> = places.as_array().filter(|a| !a.is_empty()).and_then(|a| a.iter().map(Value::as_integer).collect());
+        let list: Option<Vec<i64>> = places
+            .as_array()
+            .filter(|a| !a.is_empty())
+            .and_then(|a| a.iter().map(Value::as_integer).collect());
         let Some(list) = list else {
-            bail!("{path}: [strays] has {key} = {}, not a list of addresses", repr(places));
+            bail!(
+                "{path}: [strays] has {key} = {}, not a list of addresses",
+                repr(places)
+            );
         };
         out.insert(va as u32, list);
     }
@@ -580,7 +739,12 @@ pub fn names(path: &str, img: &Image) -> Res<Names> {
     let named = globals_of(path, &table)?;
     for (n, (a, size)) in named.iter() {
         let sec = img.section_of(*a as u64);
-        let same = sec.is_some_and(|s| !s.executable && img.section_of((*a + *size - 1) as u64).is_some_and(|e| std::ptr::eq(e, s)));
+        let same = sec.is_some_and(|s| {
+            !s.executable
+                && img
+                    .section_of((*a + *size - 1) as u64)
+                    .is_some_and(|e| std::ptr::eq(e, s))
+        });
         if !same {
             bail!("{path}: global {n} at {a:08x} is not data of the image");
         }
@@ -588,7 +752,12 @@ pub fn names(path: &str, img: &Image) -> Res<Names> {
     let mut slots: FxMap<(String, String), &crate::pe::Import> = FxMap::default();
     for imp in &img.imports {
         let lower = imp.dll.to_lowercase();
-        slots.entry((lower.strip_suffix(".dll").unwrap_or(&lower).to_string(), imp.name.clone())).or_insert(imp);
+        slots
+            .entry((
+                lower.strip_suffix(".dll").unwrap_or(&lower).to_string(),
+                imp.name.clone(),
+            ))
+            .or_insert(imp);
     }
     let mut imports = OrdMap::new();
     for (n, (dll, exported)) in imports_of(path, &table)?.iter() {
@@ -597,11 +766,21 @@ pub fn names(path: &str, img: &Image) -> Res<Names> {
         };
         imports.insert(n.clone(), (imp.dll.clone(), imp.iat));
     }
-    let entries = load_table(path, &table)?.values().map(|ov| (ov.name.clone(), ov.entry)).collect();
+    let entries = load_table(path, &table)?
+        .values()
+        .map(|ov| (ov.name.clone(), ov.entry))
+        .collect();
     Ok(Names {
-        globals: named.iter().map(|(n, (a, _))| (n.clone(), *a as u32)).collect(),
+        globals: named
+            .iter()
+            .map(|(n, (a, _))| (n.clone(), *a as u32))
+            .collect(),
         imports,
-        sizes: named.iter().filter(|(_, (_, s))| *s != 4).map(|(n, (_, s))| (n.clone(), *s as u32)).collect(),
+        sizes: named
+            .iter()
+            .filter(|(_, (_, s))| *s != 4)
+            .map(|(n, (_, s))| (n.clone(), *s as u32))
+            .collect(),
         entries,
     })
 }
@@ -622,11 +801,33 @@ pub fn header(names: &Names, what: &str) -> String {
         String::new(),
         "namespace civ3::globals {".into(),
     ];
-    out.extend(sorted(&names.globals).iter().map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")));
-    out.extend(["} // namespace civ3::globals".into(), String::new(), "// The IAT slots of the imports.".into(), "namespace civ3::imports {".into()]);
-    out.extend(sorted(&names.imports).iter().map(|(n, (dll, a))| format!("inline constexpr uint32_t {n} = 0x{a:08x}u; // {dll}")));
-    out.extend(["} // namespace civ3::imports".into(), String::new(), "// The entries of the functions.".into(), "namespace civ3::entries {".into()]);
-    out.extend(sorted(&names.entries).iter().map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")));
+    out.extend(
+        sorted(&names.globals)
+            .iter()
+            .map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")),
+    );
+    out.extend([
+        "} // namespace civ3::globals".into(),
+        String::new(),
+        "// The IAT slots of the imports.".into(),
+        "namespace civ3::imports {".into(),
+    ]);
+    out.extend(
+        sorted(&names.imports)
+            .iter()
+            .map(|(n, (dll, a))| format!("inline constexpr uint32_t {n} = 0x{a:08x}u; // {dll}")),
+    );
+    out.extend([
+        "} // namespace civ3::imports".into(),
+        String::new(),
+        "// The entries of the functions.".into(),
+        "namespace civ3::entries {".into(),
+    ]);
+    out.extend(
+        sorted(&names.entries)
+            .iter()
+            .map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")),
+    );
     out.extend(["} // namespace civ3::entries".into(), String::new()]);
     out.join("\n")
 }
@@ -646,7 +847,10 @@ pub fn runs<'f>(f: &'f Function, noreturn: &FxSet<u32>) -> Vec<&'f Insn> {
         let mut ended = false;
         for ins in &b.insns {
             out.push(ins);
-            if ins.i.flow_control() == F::Call && ins.i.op0_kind() == OK::NearBranch32 && noreturn.contains(&(ins.i.near_branch_target() as u32)) {
+            if ins.i.flow_control() == F::Call
+                && ins.i.op0_kind() == OK::NearBranch32
+                && noreturn.contains(&(ins.i.near_branch_target() as u32))
+            {
                 ended = true;
                 break;
             }
@@ -663,23 +867,56 @@ pub fn runs<'f>(f: &'f Function, noreturn: &FxSet<u32>) -> Vec<&'f Insn> {
 /// dead_args, which its callers never read. One that returns only through tail
 /// jumps (map_reveal) pops what their targets pop, as a tail call leaves its
 /// caller's arguments where the target's are.
-pub fn frame_end(f: &Function, ov: &Override, noreturn: &FxSet<u32>, functions: &FxMap<u32, Function>) -> Res<i64> {
-    Ok(4 + tail_popped(f, noreturn, functions)? + if ov.dead_args { 4 * stack_args(&ov.args) } else { 0 })
+pub fn frame_end(
+    f: &Function,
+    ov: &Override,
+    noreturn: &FxSet<u32>,
+    functions: &FxMap<u32, Function>,
+) -> Res<i64> {
+    Ok(4 + tail_popped(f, noreturn, functions)?
+        + if ov.dead_args {
+            4 * stack_args(&ov.args)
+        } else {
+            0
+        })
 }
 
 /// popped(), or for a function without a ret that it reaches, what the functions
 /// it tail-jumps to pop, where they agree.
-pub fn tail_popped(f: &Function, noreturn: &FxSet<u32>, functions: &FxMap<u32, Function>) -> Res<i64> {
+pub fn tail_popped(
+    f: &Function,
+    noreturn: &FxSet<u32>,
+    functions: &FxMap<u32, Function>,
+) -> Res<i64> {
     let reached: FxSet<u32> = runs(f, noreturn).iter().map(|ins| ins.ip()).collect();
-    if f.blocks.iter().any(|b| b.kind == Kind::Ret && reached.contains(&b.last().ip())) {
+    if f.blocks
+        .iter()
+        .any(|b| b.kind == Kind::Ret && reached.contains(&b.last().ip()))
+    {
         return popped(f, noreturn);
     }
-    let tails: FxSet<u32> = f.blocks.iter().filter(|b| b.kind == Kind::Tail && reached.contains(&b.last().ip())).map(|b| b.target.unwrap()).collect();
-    let known: Vec<u32> = tails.iter().copied().filter(|t| functions.contains_key(t)).collect();
-    let mut ns: Vec<i64> = known.iter().map(|t| popped(&functions[t], noreturn)).collect::<Res<_>>()?;
+    let tails: FxSet<u32> = f
+        .blocks
+        .iter()
+        .filter(|b| b.kind == Kind::Tail && reached.contains(&b.last().ip()))
+        .map(|b| b.target.unwrap())
+        .collect();
+    let known: Vec<u32> = tails
+        .iter()
+        .copied()
+        .filter(|t| functions.contains_key(t))
+        .collect();
+    let mut ns: Vec<i64> = known
+        .iter()
+        .map(|t| popped(&functions[t], noreturn))
+        .collect::<Res<_>>()?;
     ns.sort_unstable();
     ns.dedup();
-    if ns.len() == 1 && tails.len() == known.len() { Ok(ns[0]) } else { popped(f, noreturn) }
+    if ns.len() == 1 && tails.len() == known.len() {
+        Ok(ns[0])
+    } else {
+        popped(f, noreturn)
+    }
 }
 
 /// Refuses `dead_args` for a function whose callers might read its stack
@@ -693,9 +930,18 @@ pub fn tail_popped(f: &Function, noreturn: &FxSet<u32>, functions: &FxMap<u32, F
 /// (frame::arguments_end; the multiplayer start's initialize_map_music after
 /// game_start_players). It reads no further.
 pub fn check_dead_args(prog: &Program, overrides: &Overrides) -> Res<()> {
-    let noreturn: FxSet<u32> = overrides.values().filter(|ov| ov.noreturn).map(|ov| ov.entry).collect();
+    let noreturn: FxSet<u32> = overrides
+        .values()
+        .filter(|ov| ov.noreturn)
+        .map(|ov| ov.entry)
+        .collect();
     let mut depths: Option<StackDepths> = None;
-    let taken: FxSet<u32> = prog.img.relocs.iter().map(|r| prog.img.u32(*r as u64)).collect();
+    let taken: FxSet<u32> = prog
+        .img
+        .relocs
+        .iter()
+        .map(|r| prog.img.u32(*r as u64))
+        .collect();
     let mut sorted: Vec<&Override> = overrides.values().collect();
     sorted.sort_by_key(|ov| ov.entry);
     for ov in sorted {
@@ -703,7 +949,12 @@ pub fn check_dead_args(prog: &Program, overrides: &Overrides) -> Res<()> {
             continue;
         }
         let va = ov.entry;
-        let refuse = |why: String| RecompileError(format!("override {}: {va:08x} has dead_args, but {why}", ov.name));
+        let refuse = |why: String| {
+            RecompileError(format!(
+                "override {}: {va:08x} has dead_args, but {why}",
+                ov.name
+            ))
+        };
         let size = 4 * stack_args(&ov.args);
         if popped(&prog.functions[&va], &noreturn)? != 0 {
             return Err(refuse("pops its arguments".into()));
@@ -717,10 +968,25 @@ pub fn check_dead_args(prog: &Program, overrides: &Overrides) -> Res<()> {
                     return Err(refuse(format!("{:08x} jumps to it", b.last().ip())));
                 }
                 for (k, ins) in b.insns.iter().enumerate() {
-                    if ins.mn() == M::Call && ins.i.op0_kind() == OK::NearBranch32 && ins.i.near_branch_target() == va as u64 {
-                        let why = pops_unread(prog, overrides, &mut depths, &noreturn, caller, b, k + 1, size)?;
+                    if ins.mn() == M::Call
+                        && ins.i.op0_kind() == OK::NearBranch32
+                        && ins.i.near_branch_target() == va as u64
+                    {
+                        let why = pops_unread(
+                            prog,
+                            overrides,
+                            &mut depths,
+                            &noreturn,
+                            caller,
+                            b,
+                            k + 1,
+                            size,
+                        )?;
                         if !why.is_empty() {
-                            return Err(refuse(format!("after its call at {:08x} {why}", ins.ip())));
+                            return Err(refuse(format!(
+                                "after its call at {:08x} {why}",
+                                ins.ip()
+                            )));
                         }
                     }
                 }
@@ -731,7 +997,12 @@ pub fn check_dead_args(prog: &Program, overrides: &Overrides) -> Res<()> {
 }
 
 /// The bytes of stack arguments that a call of `target` may read, None if not known.
-fn reads_of<'a>(prog: &'a Program, overrides: &Overrides, depths: &mut Option<StackDepths<'a>>, target: u32) -> Option<i64> {
+fn reads_of<'a>(
+    prog: &'a Program,
+    overrides: &Overrides,
+    depths: &mut Option<StackDepths<'a>>,
+    target: u32,
+) -> Option<i64> {
     if let Some(ov) = overrides.get(&target) {
         if !ov.recompiled {
             return Some(4 * stack_args(&ov.args));
@@ -762,14 +1033,18 @@ fn pops_unread<'a>(
         for ins in &b.insns[k..] {
             let i = &ins.i;
             for n in 0..i.op_count() {
-                if i.op_kind(n) == OK::Memory && (i.memory_base() == R::ESP || i.memory_index() == R::ESP) {
+                if i.op_kind(n) == OK::Memory
+                    && (i.memory_base() == R::ESP || i.memory_index() == R::ESP)
+                {
                     let disp = (i.memory_displacement64() as i64 ^ 0x80000000) - 0x80000000;
                     if i.memory_index() == R::ESP || (0 <= disp - depth && disp - depth < size) {
                         return Ok(format!("{:08x} reads them", ins.ip()));
                     }
                 } else if i.op_kind(n) == OK::Register
                     && i.op_register(n) == R::ESP
-                    && !(n == 0 && matches!(i.mnemonic(), M::Add | M::Sub) && matches!(i.op1_kind(), OK::Immediate8to32 | OK::Immediate32))
+                    && !(n == 0
+                        && matches!(i.mnemonic(), M::Add | M::Sub)
+                        && matches!(i.op1_kind(), OK::Immediate8to32 | OK::Immediate32))
                 {
                     return Ok(format!("{:08x} uses esp", ins.ip()));
                 }
@@ -786,7 +1061,11 @@ fn pops_unread<'a>(
                 let imm = (i.immediate(1) as i64 & 0xFFFFFFFF ^ 0x80000000) - 0x80000000;
                 depth += if mn == M::Add { -imm } else { imm };
             } else if mn == M::Call {
-                let n = if i.op0_kind() == OK::NearBranch32 { reads_of(prog, overrides, depths, i.near_branch_target() as u32) } else { None };
+                let n = if i.op0_kind() == OK::NearBranch32 {
+                    reads_of(prog, overrides, depths, i.near_branch_target() as u32)
+                } else {
+                    None
+                };
                 if n.is_none_or(|n| n > depth) {
                     return Ok(format!("{:08x} calls code that may reach them", ins.ip()));
                 }
@@ -799,8 +1078,14 @@ fn pops_unread<'a>(
                 return Ok(format!("{:08x} pops them in part", ins.ip()));
             }
         }
-        if !matches!(b.kind, Kind::Fall | Kind::Jmp) || b.succs.len() != 1 || seen.contains(&b.succs[0]) {
-            return Ok(format!("{:08x} branches before it pops them", b.last().ip()));
+        if !matches!(b.kind, Kind::Fall | Kind::Jmp)
+            || b.succs.len() != 1
+            || seen.contains(&b.succs[0])
+        {
+            return Ok(format!(
+                "{:08x} branches before it pops them",
+                b.last().ip()
+            ));
         }
         seen.insert(b.start);
         b = caller.block(b.succs[0]).unwrap();
@@ -832,19 +1117,34 @@ pub fn popped(f: &Function, noreturn: &FxSet<u32>) -> Res<i64> {
     if rets.is_empty() {
         return Ok(0);
     }
-    let live: Vec<&&crate::cfg::Block> = rets.iter().filter(|b| reached.contains(&b.last().ip())).collect();
-    let from: Vec<&&crate::cfg::Block> = if live.is_empty() { rets.iter().collect() } else { live };
+    let live: Vec<&&crate::cfg::Block> = rets
+        .iter()
+        .filter(|b| reached.contains(&b.last().ip()))
+        .collect();
+    let from: Vec<&&crate::cfg::Block> = if live.is_empty() {
+        rets.iter().collect()
+    } else {
+        live
+    };
     let mut ns: Vec<i64> = from
         .iter()
         .map(|b| {
             let i = &b.last().i;
-            if i.op_count() != 0 { i.immediate(0) as i64 } else { 0 }
+            if i.op_count() != 0 {
+                i.immediate(0) as i64
+            } else {
+                0
+            }
         })
         .collect();
     ns.sort_unstable();
     ns.dedup();
     if ns.len() != 1 {
-        bail!("{:08x} returns with ret {}", f.entry, ns.iter().map(i64::to_string).collect::<Vec<_>>().join(", "));
+        bail!(
+            "{:08x} returns with ret {}",
+            f.entry,
+            ns.iter().map(i64::to_string).collect::<Vec<_>>().join(", ")
+        );
     }
     Ok(ns[0])
 }
@@ -878,12 +1178,19 @@ pub fn reachable(prog: &Program, owners: &FxMap<u32, Vec<u32>>) -> FxSet<u32> {
     }
     let mut live = FxSet::default();
     while let Some(va) = work.pop() {
-        let Some(f) = prog.functions.get(&va) else { continue };
+        let Some(f) = prog.functions.get(&va) else {
+            continue;
+        };
         if !live.insert(va) {
             continue;
         }
         work.extend_from_slice(&f.calls);
-        work.extend(f.blocks.iter().filter(|b| b.tails()).map(|b| b.target.unwrap()));
+        work.extend(
+            f.blocks
+                .iter()
+                .filter(|b| b.tails())
+                .map(|b| b.target.unwrap()),
+        );
     }
     live
 }
@@ -892,15 +1199,29 @@ pub fn reachable(prog: &Program, owners: &FxMap<u32, Vec<u32>>) -> FxSet<u32> {
 /// `code`, the instructions of `fn` past its entry: at one of them, or inside
 /// one, where the bytes it takes for a pointer happen to fall.
 pub fn stray_of(prog: &Program, entry: u32, code: &[&Insn], f: i64) -> bool {
-    let Ok(place) = u32::try_from(f) else { return false };
-    place != entry && prog.scanned.contains(&place) && code.iter().any(|ins| ins.ip() <= place && (place as u64) < ins.ip() as u64 + ins.len() as u64)
+    let Ok(place) = u32::try_from(f) else {
+        return false;
+    };
+    place != entry
+        && prog.scanned.contains(&place)
+        && code
+            .iter()
+            .any(|ins| ins.ip() <= place && (place as u64) < ins.ip() as u64 + ins.len() as u64)
 }
 
 /// Refuses a stray of [strays] (load_strays()) that is no entry the scan for code
 /// pointers takes from its function's code, and one of a hand-written function,
 /// whose `stray` has it.
-pub fn check_strays(prog: &Program, strays: &OrdMap<u32, Vec<i64>>, overrides: &Overrides) -> Res<()> {
-    let noreturn: FxSet<u32> = overrides.values().filter(|ov| ov.noreturn).map(|ov| ov.entry).collect();
+pub fn check_strays(
+    prog: &Program,
+    strays: &OrdMap<u32, Vec<i64>>,
+    overrides: &Overrides,
+) -> Res<()> {
+    let noreturn: FxSet<u32> = overrides
+        .values()
+        .filter(|ov| ov.noreturn)
+        .map(|ov| ov.entry)
+        .collect();
     let mut sorted: Vec<(&u32, &Vec<i64>)> = strays.iter().collect();
     sorted.sort_by_key(|(va, _)| **va);
     for (va, places) in sorted {
@@ -913,7 +1234,9 @@ pub fn check_strays(prog: &Program, strays: &OrdMap<u32, Vec<i64>>, overrides: &
         let code = runs(f, &noreturn);
         for place in places {
             if !stray_of(prog, f.entry, &code, *place) {
-                bail!("[strays]: {place:08x} is no entry that the scan for code pointers takes from {va:08x}'s code");
+                bail!(
+                    "[strays]: {place:08x} is no entry that the scan for code pointers takes from {va:08x}'s code"
+                );
             }
         }
     }
@@ -942,7 +1265,11 @@ pub fn check_strays(prog: &Program, strays: &OrdMap<u32, Vec<i64>>, overrides: &
 /// Code shared with a function that is hand-written too keeps no recompiled
 /// copy, and one that nothing can reach (reachable()) keeps one that never runs.
 pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
-    let noreturn: FxSet<u32> = overrides.values().filter(|ov| ov.noreturn).map(|ov| ov.entry).collect();
+    let noreturn: FxSet<u32> = overrides
+        .values()
+        .filter(|ov| ov.noreturn)
+        .map(|ov| ov.entry)
+        .collect();
     // Instruction -> functions whose CFG has it.
     let mut owners: FxMap<u32, Vec<u32>> = FxMap::default();
     if overrides.values().any(|ov| !ov.recompiled) {
@@ -955,7 +1282,11 @@ pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
             }
         }
     }
-    let hand_written: FxSet<u32> = overrides.values().filter(|ov| !ov.recompiled).map(|ov| ov.entry).collect();
+    let hand_written: FxSet<u32> = overrides
+        .values()
+        .filter(|ov| !ov.recompiled)
+        .map(|ov| ov.entry)
+        .collect();
     let live = reachable(prog, &owners);
     let join_flags = |va: u32| crate::lift::flag_names(prog.flag_entry_funcs[&va]).join(", ");
     let mut sorted: Vec<&Override> = overrides.values().collect();
@@ -963,7 +1294,10 @@ pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
     for ov in sorted {
         let va = ov.entry;
         let Some(f) = prog.functions.get(&va) else {
-            bail!("override {}: {va:08x} is not the entry of a function", ov.name);
+            bail!(
+                "override {}: {va:08x} is not the entry of a function",
+                ov.name
+            );
         };
         let far = prog.far_rets.iter().any(|(fun, _)| *fun == va);
         if ov.recompiled {
@@ -977,7 +1311,10 @@ pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
                 None
             };
             if let Some(why) = why {
-                bail!("recompiled {}: {va:08x} {why}, which a hand-written caller cannot handle", ov.name);
+                bail!(
+                    "recompiled {}: {va:08x} {why}, which a hand-written caller cannot handle",
+                    ov.name
+                );
             }
             continue;
         }
@@ -1006,7 +1343,10 @@ pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
             let insns = runs(f, &noreturn);
             for place in &ov.strays {
                 if !stray_of(prog, va, &insns, *place) {
-                    bail!("override {}: its stray {place:08x} is no entry that the scan for code pointers takes from its code", ov.name);
+                    bail!(
+                        "override {}: its stray {place:08x} is no entry that the scan for code pointers takes from its code",
+                        ov.name
+                    );
                 }
             }
             let mut shared: FxSet<u32> = FxSet::default();
@@ -1025,12 +1365,16 @@ pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
                 .collect();
             shared.sort_unstable();
             if !shared.is_empty() {
-                let listed: Vec<String> = shared.iter().take(4).map(|o| format!("{o:08x}")).collect();
+                let listed: Vec<String> =
+                    shared.iter().take(4).map(|o| format!("{o:08x}")).collect();
                 why = Some(format!("shares code with {}", listed.join(", ")));
             }
         }
         if let Some(why) = why {
-            bail!("override {}: {va:08x} {why}, which a hand-written function cannot do", ov.name);
+            bail!(
+                "override {}: {va:08x} {why}, which a hand-written function cannot do",
+                ov.name
+            );
         }
     }
     Ok(())
@@ -1041,8 +1385,13 @@ fn game_reads() -> Res<FxSet<i64>> {
     let path = data_dir().join("reads.toml");
     let path = path_str(&path);
     let bytes = read_file(&path)?;
-    let table = parse_table(&String::from_utf8_lossy(&bytes)).map_err(|e| RecompileError(format!("{path}: {e}")))?;
-    Ok(table.get("game").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_integer).collect()).unwrap_or_default())
+    let table = parse_table(&String::from_utf8_lossy(&bytes))
+        .map_err(|e| RecompileError(format!("{path}: {e}")))?;
+    Ok(table
+        .get("game")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_integer).collect())
+        .unwrap_or_default())
 }
 
 /// Refuses a hand-written function whose result is a bool in al, a word in ax or
@@ -1068,7 +1417,8 @@ pub fn check_returns(overrides: &Overrides, res: &Analysis) -> Res<()> {
         if ov.recompiled || !res.ret.contains_key(&va) {
             continue;
         }
-        let mut read = ((res.ret[&va] >> registers::VALUE_KNOWN) as u32) & registers::ALL & eax & !returned;
+        let mut read =
+            ((res.ret[&va] >> registers::VALUE_KNOWN) as u32) & registers::ALL & eax & !returned;
         if read != 0 {
             let (mut merged, mut other) = (0, 0);
             for ((_, ip, how), parts) in res.trace(va, read, &FxSet::default(), true) {
@@ -1081,7 +1431,12 @@ pub fn check_returns(overrides: &Overrides, res: &Analysis) -> Res<()> {
             read &= !(merged & !other);
         }
         if read != 0 {
-            bail!("override {}: {va:08x} returns {}, but its callers read {} after it", ov.name, ov.returns, registers::names(read).join(", "));
+            bail!(
+                "override {}: {va:08x} returns {}, but its callers read {} after it",
+                ov.name,
+                ov.returns,
+                registers::names(read).join(", ")
+            );
         }
     }
     Ok(())

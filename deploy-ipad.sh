@@ -13,9 +13,6 @@ if [[ ! -e $game ]]; then
 	echo "deploy-ipad.sh: $game not found (run tools/extract-gog.sh)" >&2
 	exit 1
 fi
-if [[ ! -x tools/.venv/bin/python ]]; then
-	uv sync --project tools --frozen
-fi
 preset=ipad build=build-ipad
 [[ ${1:-} == --sim ]] && preset=ipad-simulator build=build-ipad-sim
 # Before the build, so a missing iPad doesn't wait for one.

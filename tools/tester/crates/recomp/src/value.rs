@@ -8,7 +8,7 @@
 //! of a map are table indexes, in the map's order.
 
 use crate::bail;
-use crate::util::{FxMap, Res, RecompileError};
+use crate::util::{FxMap, RecompileError, Res};
 use std::ops::Index;
 
 pub const MAGIC: &[u8; 4] = b"C3RV";
@@ -242,7 +242,10 @@ impl Value {
             bail!("not a file of the recompiler's value format");
         }
         if data[4] != VERSION {
-            bail!("version {} of the value format, which this recompiler does not read", data[4]);
+            bail!(
+                "version {} of the value format, which this recompiler does not read",
+                data[4]
+            );
         }
         let mut r = Reader::new(&data[5..]);
         let n = r.uleb()? as usize;
@@ -255,7 +258,12 @@ impl Value {
 }
 
 fn read_value(r: &mut Reader, table: &[String]) -> Res<Value> {
-    let lookup = |n: u64| table.get(n as usize).cloned().ok_or_else(|| RecompileError("a string past the table".into()));
+    let lookup = |n: u64| {
+        table
+            .get(n as usize)
+            .cloned()
+            .ok_or_else(|| RecompileError("a string past the table".into()))
+    };
     Ok(match r.byte()? {
         TAG_NULL => Value::Null,
         TAG_FALSE => Value::Bool(false),
@@ -303,7 +311,10 @@ impl<'a> Reader<'a> {
     }
 
     pub fn byte(&mut self) -> Res<u8> {
-        let b = *self.data.get(self.at).ok_or_else(|| RecompileError("the file ends early".into()))?;
+        let b = *self
+            .data
+            .get(self.at)
+            .ok_or_else(|| RecompileError("the file ends early".into()))?;
         self.at += 1;
         Ok(b)
     }
@@ -323,9 +334,13 @@ impl<'a> Reader<'a> {
     pub fn text(&mut self) -> Res<String> {
         let n = self.uleb()? as usize;
         let end = self.at + n;
-        let bytes = self.data.get(self.at..end).ok_or_else(|| RecompileError("the file ends early".into()))?;
+        let bytes = self
+            .data
+            .get(self.at..end)
+            .ok_or_else(|| RecompileError("the file ends early".into()))?;
         self.at = end;
-        String::from_utf8(bytes.to_vec()).map_err(|_| RecompileError("a string that is not UTF-8".into()))
+        String::from_utf8(bytes.to_vec())
+            .map_err(|_| RecompileError("a string that is not UTF-8".into()))
     }
 }
 

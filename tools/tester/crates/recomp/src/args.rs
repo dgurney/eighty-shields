@@ -18,7 +18,11 @@ impl Args {
     /// `single` options take one value, `lists` all that follow up to the next
     /// option, `flags` none.
     pub fn parse(argv: &[String], single: &[&str], flags: &[&str], lists: &[&str]) -> Args {
-        let mut out = Args { positional: Vec::new(), values: FxMap::default(), flags: Vec::new() };
+        let mut out = Args {
+            positional: Vec::new(),
+            values: FxMap::default(),
+            flags: Vec::new(),
+        };
         let mut k = 0;
         while k < argv.len() {
             let arg = &argv[k];

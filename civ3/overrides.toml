@@ -33,7 +33,7 @@
 #               which the tester compares: { frame = [[offset, length],
 #               ...], registers = ["ecx[16:31]", ...] }, the frame's bytes by
 #               offset from the entry esp and parts of ecx and edx; they
-#               must hold what later code reads (tools/recomp/data/kept.json,
+#               must hold what later code reads (tools/recomp/data/kept.toml,
 #               docs/re/stack.md)
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED), or that tools know by name: it keeps its
@@ -80,7 +80,7 @@
 #               "faithful" keeps its frame and locals in guest memory, the
 #               scratch registers and the return addresses; "readable" keeps
 #               only the frame bytes and registers that
-#               tools/recomp/data/kept.json lists for it; "native" has a C++
+#               tools/recomp/data/kept.toml lists for it; "native" has a C++
 #               signature that hand-written callers call directly
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/.

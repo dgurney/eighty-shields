@@ -6,10 +6,15 @@ use civ3_recomp::cache;
 use civ3_recomp::cfg::Program;
 use civ3_recomp::emit::{EmitOptions, emit_module};
 use civ3_recomp::frame::{Exposure, arguments_end};
-use civ3_recomp::libraries::{Dropped, dominators, dropped, libraries, shared, subsystems, unhashed};
+use civ3_recomp::libraries::{
+    Dropped, dominators, dropped, libraries, shared, subsystems, unhashed,
+};
 use civ3_recomp::lift::ZF;
 use civ3_recomp::metadata::{Computed, MetaFunction, Metadata};
-use civ3_recomp::overrides::{self, Names, Override, Overrides, check_dead_args, check_returns, check_strays, header, imports_of, load_strays, parse_table};
+use civ3_recomp::overrides::{
+    self, Names, Override, Overrides, check_dead_args, check_returns, check_strays, header,
+    imports_of, load_strays, parse_table,
+};
 use civ3_recomp::pe::{Image, Import, Section};
 use civ3_recomp::registers::{self, How, levels, mask};
 use civ3_recomp::report::folders;
@@ -57,22 +62,36 @@ fn image(code: &[(u32, Vec<u8>)]) -> Image {
         size: mem.len() as u32,
         entry: TEXT,
         mem,
-        sections: vec![Section::new(".text", TEXT, 0x1000, 0x1000, true, false), Section::new(".data", DATA, 0x1000, 0x1000, false, true)],
+        sections: vec![
+            Section::new(".text", TEXT, 0x1000, 0x1000, true, false),
+            Section::new(".data", DATA, 0x1000, 0x1000, false, true),
+        ],
         imports: vec![Import::new("kernel32.dll", "GetTickCount", IAT_SLOT)],
         ..Image::default()
     }
 }
 
 fn entry(va: u32) -> MetaFunction {
-    MetaFunction { entry: va, name: None, noreturn: false }
+    MetaFunction {
+        entry: va,
+        name: None,
+        noreturn: false,
+    }
 }
 
 fn named(va: u32, name: &str) -> MetaFunction {
-    MetaFunction { entry: va, name: Some(name.into()), noreturn: false }
+    MetaFunction {
+        entry: va,
+        name: Some(name.into()),
+        noreturn: false,
+    }
 }
 
 fn metadata(functions: &[MetaFunction]) -> Metadata {
-    Metadata { functions: functions.to_vec(), ..Metadata::default() }
+    Metadata {
+        functions: functions.to_vec(),
+        ..Metadata::default()
+    }
 }
 
 fn program(code: &[(u32, Vec<u8>)]) -> Program {
@@ -89,7 +108,11 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new() -> TempDir {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let dir = std::env::temp_dir().join(format!("civ3-recomp-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        let dir = std::env::temp_dir().join(format!(
+            "civ3-recomp-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         TempDir(dir)
     }
@@ -110,7 +133,11 @@ impl Drop for TempDir {
 }
 
 fn read_dir_names(dir: &str) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
     names
 }
@@ -121,7 +148,11 @@ fn warnings_of(prog: &mut Program) -> Res<Vec<String>> {
     let out = TempDir::new();
     emit_module(prog, "ut", out.path(), EmitOptions::default())?;
     let text = std::fs::read_to_string(out.join("ut_warnings.txt")).unwrap();
-    Ok(text.lines().filter(|l| !l.is_empty()).map(str::to_string).collect())
+    Ok(text
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(str::to_string)
+        .collect())
 }
 
 /// Discover and emit the program; its generated C++ (with the module's table, when
@@ -129,10 +160,22 @@ fn warnings_of(prog: &mut Program) -> Res<Vec<String>> {
 fn emitted(prog: &mut Program, overrides: Option<&Overrides>, originals: bool) -> Res<String> {
     prog.discover()?;
     let out = TempDir::new();
-    emit_module(prog, "ut", out.path(), EmitOptions { overrides, originals, ..EmitOptions::default() })?;
+    emit_module(
+        prog,
+        "ut",
+        out.path(),
+        EmitOptions {
+            overrides,
+            originals,
+            ..EmitOptions::default()
+        },
+    )?;
     let mut parts = String::new();
     for name in read_dir_names(out.path()) {
-        if name.contains("_part_") || (overrides.is_some_and(|o| !o.is_empty()) && (name.ends_with("_module.cpp") || name.ends_with("_funcs.h"))) {
+        if name.contains("_part_")
+            || (overrides.is_some_and(|o| !o.is_empty())
+                && (name.ends_with("_module.cpp") || name.ends_with("_funcs.h")))
+        {
             parts.push_str(&std::fs::read_to_string(out.join(&name)).unwrap());
         }
     }
@@ -142,7 +185,11 @@ fn emitted(prog: &mut Program, overrides: Option<&Overrides>, originals: bool) -
 #[track_caller]
 fn assert_err<T: std::fmt::Debug>(result: Res<T>, pattern: &str) {
     let e: RecompileError = result.expect_err(&format!("no error, wanted: {pattern}"));
-    assert!(Regex::new(pattern).unwrap().is_match(&e.0), "{:?} does not match {pattern:?}", e.0);
+    assert!(
+        Regex::new(pattern).unwrap().is_match(&e.0),
+        "{:?} does not match {pattern:?}",
+        e.0
+    );
 }
 
 #[track_caller]
@@ -161,15 +208,24 @@ mod diagnostics {
     fn jcc_outside_code() {
         // test eax, eax; jz NOT_CODE; ret
         let jz = TEXT + 2;
-        let mut prog = program(&[(TEXT, cat(&[b"\x85\xc0\x0f\x84", &rel32(jz, 6, NOT_CODE), b"\xc3"]))]);
-        assert_has(&warnings_of(&mut prog).unwrap(), &format!("{TEXT:08x}: jcc outside code at {jz:08x}"));
+        let mut prog = program(&[(
+            TEXT,
+            cat(&[b"\x85\xc0\x0f\x84", &rel32(jz, 6, NOT_CODE), b"\xc3"]),
+        )]);
+        assert_has(
+            &warnings_of(&mut prog).unwrap(),
+            &format!("{TEXT:08x}: jcc outside code at {jz:08x}"),
+        );
     }
 
     #[test]
     fn call_outside_code() {
         // call NOT_CODE; ret
         let mut prog = program(&[(TEXT, cat(&[b"\xe8", &rel32(TEXT, 5, NOT_CODE), b"\xc3"]))]);
-        assert_has(&warnings_of(&mut prog).unwrap(), &format!("{TEXT:08x}: {TEXT:08x}: call to unknown target {NOT_CODE:08x}"));
+        assert_has(
+            &warnings_of(&mut prog).unwrap(),
+            &format!("{TEXT:08x}: {TEXT:08x}: call to unknown target {NOT_CODE:08x}"),
+        );
     }
 }
 
@@ -179,32 +235,65 @@ mod flag_passing {
     #[test]
     fn flags_after_indirect_call() {
         // call [IAT_SLOT]; jz +0; ret
-        let mut prog = program(&[(TEXT, cat(&[b"\xff\x15", &le(&[IAT_SLOT as i64]), b"\x74\x00\xc3"]))]);
-        assert_err(warnings_of(&mut prog), &format!("{TEXT:08x}: {TEXT:08x}: flags read after an indirect call"));
+        let mut prog = program(&[(
+            TEXT,
+            cat(&[b"\xff\x15", &le(&[IAT_SLOT as i64]), b"\x74\x00\xc3"]),
+        )]);
+        assert_err(
+            warnings_of(&mut prog),
+            &format!("{TEXT:08x}: {TEXT:08x}: flags read after an indirect call"),
+        );
     }
 
     #[test]
     fn flags_after_call_outside_code() {
         // call NOT_CODE; jz +0; ret: the call traps, so the flags after it never matter.
-        let mut prog = program(&[(TEXT, cat(&[b"\xe8", &rel32(TEXT, 5, NOT_CODE), b"\x74\x00\xc3"]))]);
-        assert_has(&warnings_of(&mut prog).unwrap(), &format!("{TEXT:08x}: {TEXT:08x}: call to unknown target {NOT_CODE:08x}"));
+        let mut prog = program(&[(
+            TEXT,
+            cat(&[b"\xe8", &rel32(TEXT, 5, NOT_CODE), b"\x74\x00\xc3"]),
+        )]);
+        assert_has(
+            &warnings_of(&mut prog).unwrap(),
+            &format!("{TEXT:08x}: {TEXT:08x}: call to unknown target {NOT_CODE:08x}"),
+        );
     }
 
     #[test]
     fn unknown_flags_passed_in() {
         // div ecx; call READER; ret
         let at = TEXT + 2;
-        let mut prog = program(&[(TEXT, cat(&[b"\xf7\xf1\xe8", &rel32(at, 5, READER), b"\xc3"])), (READER, READS_ZF.to_vec())]);
-        assert_has(&warnings_of(&mut prog).unwrap(), &format!("{TEXT:08x}: {at:08x}: passes flag zf to {READER:08x} after call/div (assumed false)"));
+        let mut prog = program(&[
+            (
+                TEXT,
+                cat(&[b"\xf7\xf1\xe8", &rel32(at, 5, READER), b"\xc3"]),
+            ),
+            (READER, READS_ZF.to_vec()),
+        ]);
+        assert_has(
+            &warnings_of(&mut prog).unwrap(),
+            &format!(
+                "{TEXT:08x}: {at:08x}: passes flag zf to {READER:08x} after call/div (assumed false)"
+            ),
+        );
     }
 
     #[test]
     fn known_flags_passed_in() {
         // cmp eax, ebx; call READER; ret
         let at = TEXT + 2;
-        let mut prog = program(&[(TEXT, cat(&[b"\x39\xd8\xe8", &rel32(at, 5, READER), b"\xc3"])), (READER, READS_ZF.to_vec())]);
+        let mut prog = program(&[
+            (
+                TEXT,
+                cat(&[b"\x39\xd8\xe8", &rel32(at, 5, READER), b"\xc3"]),
+            ),
+            (READER, READS_ZF.to_vec()),
+        ]);
         assert_eq!(warnings_of(&mut prog).unwrap(), Vec::<String>::new());
-        let flags: Vec<(u32, u8)> = prog.flag_entry_funcs.iter().map(|(k, v)| (*k, *v)).collect();
+        let flags: Vec<(u32, u8)> = prog
+            .flag_entry_funcs
+            .iter()
+            .map(|(k, v)| (*k, *v))
+            .collect();
         assert_eq!(flags, [(READER, ZF)]);
     }
 
@@ -213,11 +302,17 @@ mod flag_passing {
         // cmp eax, ebx; call READER; ret, and a {char name[4]; fn} entry pointing at READER.
         let at = TEXT + 2;
         let mut prog = program(&[
-            (TEXT, cat(&[b"\x39\xd8\xe8", &rel32(at, 5, READER), b"\xc3"])),
+            (
+                TEXT,
+                cat(&[b"\x39\xd8\xe8", &rel32(at, 5, READER), b"\xc3"]),
+            ),
             (READER, READS_ZF.to_vec()),
             (DATA + 0x10, cat(&[b"NAME", &le(&[READER as i64])])),
         ]);
-        assert_err(warnings_of(&mut prog), &format!("{READER:08x} reads zf on entry but is also reached indirectly"));
+        assert_err(
+            warnings_of(&mut prog),
+            &format!("{READER:08x} reads zf on entry but is also reached indirectly"),
+        );
         assert!(!prog.scanned.contains(&READER));
     }
 }
@@ -231,7 +326,16 @@ fn switch_code(code: Vec<u8>, extra: Code) -> Code {
     let mut out = vec![
         (TEXT, code),
         (CASES[0], b"\xc3\xc3\xc3\xc3".to_vec()),
-        (TABLE, le(&[CASES[0] as i64, CASES[1] as i64, CASES[2] as i64, CASES[3] as i64, 0])),
+        (
+            TABLE,
+            le(&[
+                CASES[0] as i64,
+                CASES[1] as i64,
+                CASES[2] as i64,
+                CASES[3] as i64,
+                0,
+            ]),
+        ),
     ];
     out.extend(extra);
     out
@@ -239,7 +343,13 @@ fn switch_code(code: Vec<u8>, extra: Code) -> Code {
 
 fn switch_targets(prog: &mut Program, jmp: u32) -> Vec<u32> {
     let f = prog.build_function(TEXT).unwrap();
-    f.blocks.iter().find(|b| !b.insns.is_empty() && b.last().ip() == jmp).unwrap().switch.clone().unwrap_or_default()
+    f.blocks
+        .iter()
+        .find(|b| !b.insns.is_empty() && b.last().ip() == jmp)
+        .unwrap()
+        .switch
+        .clone()
+        .unwrap_or_default()
 }
 
 mod switch_bound {
@@ -248,22 +358,43 @@ mod switch_bound {
     #[test]
     fn register_bound() {
         // cmp eax, 1; ja +7; jmp [eax*4+TABLE]; ret
-        let code = cat(&[b"\x83\xf8\x01\x77\x07\xff\x24\x85", &le(&[TABLE as i64]), b"\xc3"]);
-        assert_eq!(switch_targets(&mut program(&switch_code(code, vec![])), TEXT + 5), CASES[..2]);
+        let code = cat(&[
+            b"\x83\xf8\x01\x77\x07\xff\x24\x85",
+            &le(&[TABLE as i64]),
+            b"\xc3",
+        ]);
+        assert_eq!(
+            switch_targets(&mut program(&switch_code(code, vec![])), TEXT + 5),
+            CASES[..2]
+        );
     }
 
     #[test]
     fn spilled_index_bound() {
         // mov [ebp-0Ch], ecx; cmp dword ptr [ebp-0Ch], 1; ja +10; mov edx, [ebp-0Ch]; jmp [edx*4+TABLE]; ret
-        let code = cat(&[b"\x89\x4d\xf4\x83\x7d\xf4\x01\x77\x0a\x8b\x55\xf4\xff\x24\x95", &le(&[TABLE as i64]), b"\xc3"]);
-        assert_eq!(switch_targets(&mut program(&switch_code(code, vec![])), TEXT + 12), CASES[..2]);
+        let code = cat(&[
+            b"\x89\x4d\xf4\x83\x7d\xf4\x01\x77\x0a\x8b\x55\xf4\xff\x24\x95",
+            &le(&[TABLE as i64]),
+            b"\xc3",
+        ]);
+        assert_eq!(
+            switch_targets(&mut program(&switch_code(code, vec![])), TEXT + 12),
+            CASES[..2]
+        );
     }
 
     #[test]
     fn memory_write_between() {
         // As above with mov [ebp-10h], eax after the ja, which could alias the slot.
-        let code = cat(&[b"\x89\x4d\xf4\x83\x7d\xf4\x01\x77\x0d\x89\x45\xf0\x8b\x55\xf4\xff\x24\x95", &le(&[TABLE as i64]), b"\xc3"]);
-        assert_eq!(switch_targets(&mut program(&switch_code(code, vec![])), TEXT + 15), CASES);
+        let code = cat(&[
+            b"\x89\x4d\xf4\x83\x7d\xf4\x01\x77\x0d\x89\x45\xf0\x8b\x55\xf4\xff\x24\x95",
+            &le(&[TABLE as i64]),
+            b"\xc3",
+        ]);
+        assert_eq!(
+            switch_targets(&mut program(&switch_code(code, vec![])), TEXT + 15),
+            CASES
+        );
     }
 
     #[test]
@@ -271,8 +402,17 @@ mod switch_bound {
         // 0: test ebx, ebx; 2: jnz 16; 4: cmp ecx, 1; 7: ja 23; 9: jmp [ecx*4+TABLE];
         // 16: jmp [eax*4+TABLE2]; 23: ret. TABLE2 holds 7 (the ja), so the first
         // switch's compare is not on every path, though no direct branch targets the ja.
-        let code = cat(&[b"\x85\xdb\x75\x0c\x83\xf9\x01\x77\x0e\xff\x24\x8d", &le(&[TABLE as i64]), b"\xff\x24\x85", &le(&[TABLE2 as i64]), b"\xc3"]);
-        let mut prog = program(&switch_code(code, vec![(TABLE2, le(&[(TEXT + 7) as i64, 0]))]));
+        let code = cat(&[
+            b"\x85\xdb\x75\x0c\x83\xf9\x01\x77\x0e\xff\x24\x8d",
+            &le(&[TABLE as i64]),
+            b"\xff\x24\x85",
+            &le(&[TABLE2 as i64]),
+            b"\xc3",
+        ]);
+        let mut prog = program(&switch_code(
+            code,
+            vec![(TABLE2, le(&[(TEXT + 7) as i64, 0]))],
+        ));
         assert_eq!(switch_targets(&mut prog, TEXT + 9), CASES);
         assert_eq!(switch_targets(&mut prog, TEXT + 16), [TEXT + 7]);
     }
@@ -280,9 +420,19 @@ mod switch_bound {
     #[test]
     fn table_shorter_than_bound() {
         // cmp eax, 5; ja +7; jmp [eax*4+TABLE]; ret: warned once, although discovery builds functions twice.
-        let code = cat(&[b"\x83\xf8\x05\x77\x07\xff\x24\x85", &le(&[TABLE as i64]), b"\xc3"]);
+        let code = cat(&[
+            b"\x83\xf8\x05\x77\x07\xff\x24\x85",
+            &le(&[TABLE as i64]),
+            b"\xc3",
+        ]);
         let mut prog = program(&switch_code(code, vec![]));
-        assert_eq!(warnings_of(&mut prog).unwrap(), [format!("switch at {:08x}: table shorter than its bound", TEXT + 5)]);
+        assert_eq!(
+            warnings_of(&mut prog).unwrap(),
+            [format!(
+                "switch at {:08x}: table shorter than its bound",
+                TEXT + 5
+            )]
+        );
         assert_eq!(switch_targets(&mut prog, TEXT + 5), CASES);
     }
 }
@@ -292,7 +442,14 @@ const FRAME: &[u8] = b"\x55\x8b\xec"; // push ebp; mov ebp, esp
 
 fn seh_prologue(table: u32) -> Vec<u8> {
     // push ebp; mov ebp, esp; push -1; push table; push handler; mov eax, fs:[0]
-    cat(&[FRAME, b"\x6a\xff\x68", &le(&[table as i64]), b"\x68", &le(&[(TEXT + 0x7f) as i64]), b"\x64\xa1\x00\x00\x00\x00"])
+    cat(&[
+        FRAME,
+        b"\x6a\xff\x68",
+        &le(&[table as i64]),
+        b"\x68",
+        &le(&[(TEXT + 0x7f) as i64]),
+        b"\x64\xa1\x00\x00\x00\x00",
+    ])
 }
 
 fn call(ip: u32, target: u32) -> Vec<u8> {
@@ -304,22 +461,49 @@ fn jmp(ip: u32, target: u32) -> Vec<u8> {
 }
 
 fn setjmp_prog(code: Vec<u8>) -> Program {
-    program_with(&[(TEXT, code), (SETJMP, b"\x33\xc0\xc3".to_vec()), (TEXT + 0x7f, b"\xc3".to_vec())], &[named(SETJMP, "__setjmp3")])
+    program_with(
+        &[
+            (TEXT, code),
+            (SETJMP, b"\x33\xc0\xc3".to_vec()),
+            (TEXT + 0x7f, b"\xc3".to_vec()),
+        ],
+        &[named(SETJMP, "__setjmp3")],
+    )
 }
 
 // push ebp; mov ebp, esp; push -1; push STUB; mov eax, fs:[0]; ret. STUB is mov
 // eax, FUNCINFO; jmp ___CxxFrameHandler; FUNCINFO has one try block with one catch block.
 fn cxx_prog(catch: Vec<u8>) -> Program {
-    let (stub, catch_at, cont, frame_handler) = (TEXT + 0x40, TEXT + 0x50, TEXT + 0x60, TEXT + 0x70);
+    let (stub, catch_at, cont, frame_handler) =
+        (TEXT + 0x40, TEXT + 0x50, TEXT + 0x60, TEXT + 0x70);
     let (fi, unwind, trymap, handlers) = (DATA + 0x20, DATA + 0x40, DATA + 0x50, DATA + 0x70);
     program_with(
         &[
-            (TEXT, cat(&[FRAME, b"\x6a\xff\x68", &le(&[stub as i64]), b"\x64\xa1\x00\x00\x00\x00\xc3"])),
-            (stub, cat(&[b"\xb8", &le(&[fi as i64]), b"\xe9", &rel32(stub + 5, 5, frame_handler)])),
+            (
+                TEXT,
+                cat(&[
+                    FRAME,
+                    b"\x6a\xff\x68",
+                    &le(&[stub as i64]),
+                    b"\x64\xa1\x00\x00\x00\x00\xc3",
+                ]),
+            ),
+            (
+                stub,
+                cat(&[
+                    b"\xb8",
+                    &le(&[fi as i64]),
+                    b"\xe9",
+                    &rel32(stub + 5, 5, frame_handler),
+                ]),
+            ),
             (catch_at, catch),
             (cont, b"\x33\xc0\xc3".to_vec()),
             (frame_handler, b"\xc3".to_vec()),
-            (fi, le(&[0x19930520, 1, unwind as i64, 1, trymap as i64, 0, 0])),
+            (
+                fi,
+                le(&[0x19930520, 1, unwind as i64, 1, trymap as i64, 0, 0]),
+            ),
             (unwind, le(&[-1, 0])),
             (trymap, le(&[0, 0, 1, 1, handlers as i64])),
             (handlers, le(&[0, 0, 0, catch_at as i64])),
@@ -338,9 +522,18 @@ mod resume_points {
         let mut prog = setjmp_prog(cat(&[FRAME, &call(at, SETJMP), b"\x85\xc0\x5d\xc3"]));
         let code = emitted(&mut prog, None, false).unwrap();
         assert_eq!(prog.functions[&TEXT].resumes, [at + 5]);
-        assert!(code.contains(&format!("switch (at) {{ case 0x{:x}u: goto L_{:08x}; }}", at + 5, at + 5)));
-        assert!(code.contains(&format!("ut_{TEXT:08x}_resumes[] = {{{{0x{:x}u, 4u}}}};", at + 5)));
-        assert!(code.contains(&format!("rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, true);")));
+        assert!(code.contains(&format!(
+            "switch (at) {{ case 0x{:x}u: goto L_{:08x}; }}",
+            at + 5,
+            at + 5
+        )));
+        assert!(code.contains(&format!(
+            "ut_{TEXT:08x}_resumes[] = {{{{0x{:x}u, 4u}}}};",
+            at + 5
+        )));
+        assert!(code.contains(&format!(
+            "rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, true);"
+        )));
     }
 
     #[test]
@@ -350,8 +543,13 @@ mod resume_points {
         let at = TEXT + 2;
         let mut prog = setjmp_prog(cat(&[b"\x50\x50", &call(at, SETJMP), b"\x59\x59\xc3"]));
         let code = emitted(&mut prog, None, false).unwrap();
-        assert!(code.contains(&format!("ut_{TEXT:08x}_resumes[] = {{{{0x{:x}u, 8u}}}};", at + 5)));
-        assert!(code.contains(&format!("rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, false);")));
+        assert!(code.contains(&format!(
+            "ut_{TEXT:08x}_resumes[] = {{{{0x{:x}u, 8u}}}};",
+            at + 5
+        )));
+        assert!(code.contains(&format!(
+            "rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, false);"
+        )));
     }
 
     #[test]
@@ -360,7 +558,10 @@ mod resume_points {
         // the calls apart.
         let at = TEXT + 2;
         let mut prog = setjmp_prog(cat(&[b"\x8b\xe0", &call(at, SETJMP), b"\xc3"]));
-        assert_err(emitted(&mut prog, None, false), &format!("resume point {:08x} .* unknown stack depth", at + 5));
+        assert_err(
+            emitted(&mut prog, None, false),
+            &format!("resume point {:08x} .* unknown stack depth", at + 5),
+        );
     }
 
     #[test]
@@ -368,12 +569,21 @@ mod resume_points {
         // push ebp; mov ebp, esp; call SETJMP; jz +0; pop ebp; ret
         let at = TEXT + 3;
         let mut prog = setjmp_prog(cat(&[FRAME, &call(at, SETJMP), b"\x74\x00\x5d\xc3"]));
-        assert_has(&warnings_of(&mut prog).unwrap(), &format!("{TEXT:08x}: {:08x}: resume point reads flags zf (assumed false)", at + 5));
+        assert_has(
+            &warnings_of(&mut prog).unwrap(),
+            &format!(
+                "{TEXT:08x}: {:08x}: resume point reads flags zf (assumed false)",
+                at + 5
+            ),
+        );
     }
 
     #[test]
     fn other_callee() {
-        let mut prog = program(&[(TEXT, cat(&[&call(TEXT, SETJMP), b"\xc3"])), (SETJMP, b"\xc3".to_vec())]);
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, SETJMP), b"\xc3"])),
+            (SETJMP, b"\xc3".to_vec()),
+        ]);
         assert!(prog.build_function(TEXT).unwrap().resumes.is_empty());
     }
 
@@ -382,7 +592,13 @@ mod resume_points {
         // Two functions with adjacent scope tables. The first has an __except block
         // and a nested __finally block (called, not resumed); read on, its table
         // would continue with the second one's entry.
-        let (filt, exc, fin, filt2, exc2) = (TEXT + 0x60, TEXT + 0x61, TEXT + 0x62, TEXT + 0x63, TEXT + 0x64);
+        let (filt, exc, fin, filt2, exc2) = (
+            TEXT + 0x60,
+            TEXT + 0x61,
+            TEXT + 0x62,
+            TEXT + 0x63,
+            TEXT + 0x64,
+        );
         let (t1, t2) = (DATA + 0x20, DATA + 0x38);
         let mut prog = program(&[
             (TEXT, cat(&[&seh_prologue(t1), b"\xc3"])),
@@ -421,8 +637,19 @@ mod resume_points {
         // The SEH prologue, cmp ecx, 1; ja +7; jmp [ecx*4+TABLE]; ret, with the jmp as
         // an __except block: entered there, ecx has not been compared.
         let (jmp_at, table) = (TEXT + 26, DATA + 0x60);
-        let code = cat(&[&seh_prologue(table), b"\x83\xf9\x01\x77\x07\xff\x24\x8d", &le(&[TABLE as i64]), b"\xc3"]);
-        let mut prog = program(&switch_code(code, vec![(TEXT + 0x7f, b"\xc3".to_vec()), (table, le(&[-1, (TEXT + 0x7f) as i64, jmp_at as i64]))]));
+        let code = cat(&[
+            &seh_prologue(table),
+            b"\x83\xf9\x01\x77\x07\xff\x24\x8d",
+            &le(&[TABLE as i64]),
+            b"\xc3",
+        ]);
+        let mut prog = program(&switch_code(
+            code,
+            vec![
+                (TEXT + 0x7f, b"\xc3".to_vec()),
+                (table, le(&[-1, (TEXT + 0x7f) as i64, jmp_at as i64])),
+            ],
+        ));
         assert_eq!(prog.build_function(TEXT).unwrap().resumes, [jmp_at]);
         assert_eq!(switch_targets(&mut prog, jmp_at), CASES);
     }
@@ -431,7 +658,9 @@ mod resume_points {
     fn catch_continuation() {
         // The catch block is mov eax, CONT; ret. CONT is not reachable from the entry.
         let cont = TEXT + 0x60;
-        let f = cxx_prog(cat(&[b"\xb8", &le(&[cont as i64]), b"\xc3"])).build_function(TEXT).unwrap();
+        let f = cxx_prog(cat(&[b"\xb8", &le(&[cont as i64]), b"\xc3"]))
+            .build_function(TEXT)
+            .unwrap();
         assert_eq!(f.resumes, [cont]);
         assert!(f.has_block(cont));
     }
@@ -467,12 +696,20 @@ mod far_returns {
     #[test]
     fn pops_own_return_address() {
         // call HELPER; ret
-        let mut prog = program(&[(TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])), (HELPER, POP_RET.to_vec())]);
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+            (HELPER, POP_RET.to_vec()),
+        ]);
         let code = emitted(&mut prog, None, false).unwrap();
         assert_eq!(prog.far_rets, set_of(&[(HELPER, HELPER + 1)]));
         assert_eq!(prog.return_frames, set_of(&[TEXT]));
-        assert!(code.contains(&format!("rc::return_far(c, esp - 4u, 0x{:x}u);", HELPER + 1)));
-        assert!(code.contains(&format!("rc::run_resumable(c, ut_{TEXT:08x}_body, nullptr, 0u, false);")));
+        assert!(code.contains(&format!(
+            "rc::return_far(c, esp - 4u, 0x{:x}u);",
+            HELPER + 1
+        )));
+        assert!(code.contains(&format!(
+            "rc::run_resumable(c, ut_{TEXT:08x}_body, nullptr, 0u, false);"
+        )));
         assert!(prog.warnings.is_empty());
     }
 
@@ -488,12 +725,19 @@ mod far_returns {
         ];
         for helper in helpers {
             let ret = HELPER + helper.len() as u32 - 1;
-            let mut prog = program(&[(TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])), (HELPER, helper.to_vec())]);
+            let mut prog = program(&[
+                (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+                (HELPER, helper.to_vec()),
+            ]);
             let code = emitted(&mut prog, None, false).unwrap();
             assert_eq!(prog.far_rets, set_of(&[(HELPER, ret)]));
             assert_eq!(prog.return_frames, set_of(&[TEXT, HELPER]));
-            assert!(code.contains(&format!("if (esp - 4u != c.frames->entry_esp) rc::return_far(c, esp - 4u, 0x{ret:x}u);")));
-            assert!(code.contains(&format!("rc::run_resumable(c, ut_{HELPER:08x}_body, nullptr, 0u, false);")));
+            assert!(code.contains(&format!(
+                "if (esp - 4u != c.frames->entry_esp) rc::return_far(c, esp - 4u, 0x{ret:x}u);"
+            )));
+            assert!(code.contains(&format!(
+                "rc::run_resumable(c, ut_{HELPER:08x}_body, nullptr, 0u, false);"
+            )));
         }
     }
 
@@ -501,7 +745,10 @@ mod far_returns {
     fn loop_moving_esp() {
         // call HELPER; ret. HELPER: push eax; dec ecx; jnz -4; ret: the ret's depth is
         // a different one after every pass, and ends up unknown.
-        let mut prog = program(&[(TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])), (HELPER, b"\x50\x49\x75\xfc\xc3".to_vec())]);
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+            (HELPER, b"\x50\x49\x75\xfc\xc3".to_vec()),
+        ]);
         prog.discover().unwrap();
         let (rets, _) = StackDepths::new(&prog).walk(&prog.functions[&HELPER]);
         let mut want: BTreeSet<Option<i64>> = (1..9).map(|k| Some(-4 * k)).collect();
@@ -516,7 +763,10 @@ mod far_returns {
         // eax and jumps there too: only HELPER's copy returns far.
         let shared = OTHER + 5;
         let mut prog = program(&[
-            (TEXT, cat(&[&call(TEXT, OTHER), &call(TEXT + 5, HELPER), b"\xc3"])),
+            (
+                TEXT,
+                cat(&[&call(TEXT, OTHER), &call(TEXT + 5, HELPER), b"\xc3"]),
+            ),
             (OTHER, cat(&[&jmp(OTHER, shared), b"\xc3"])),
             (HELPER, cat(&[b"\x58", &jmp(HELPER + 1, shared)])),
         ]);
@@ -531,7 +781,10 @@ mod far_returns {
         // Through MID's tail jump HELPER returns from TEXT, through OTHER it returns
         // from OTHER.
         let mut prog = program(&[
-            (TEXT, cat(&[&call(TEXT, OTHER), &call(TEXT + 5, MID), b"\xc3"])),
+            (
+                TEXT,
+                cat(&[&call(TEXT, OTHER), &call(TEXT + 5, MID), b"\xc3"]),
+            ),
             (OTHER, cat(&[&call(OTHER, HELPER), b"\xc3"])),
             (MID, jmp(MID, HELPER)),
             (HELPER, POP_RET.to_vec()),
@@ -543,10 +796,16 @@ mod far_returns {
     #[test]
     fn return_below_own_slot() {
         // call HELPER; ret. HELPER: push eax; ret, which jumps to eax.
-        let mut prog = program(&[(TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])), (HELPER, b"\x50\xc3".to_vec())]);
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+            (HELPER, b"\x50\xc3".to_vec()),
+        ]);
         assert_eq!(
             warnings_of(&mut prog).unwrap(),
-            [format!("{HELPER:08x}: {:08x}: ret with esp -4 pops an address the function pushed (traps)", HELPER + 1)]
+            [format!(
+                "{HELPER:08x}: {:08x}: ret with esp -4 pops an address the function pushed (traps)",
+                HELPER + 1
+            )]
         );
         assert!(prog.return_frames.is_empty());
     }
@@ -562,7 +821,10 @@ mod far_returns {
         ]);
         assert_err(
             warnings_of(&mut prog),
-            &format!("{HELPER:08x}: {:08x}: ret with esp \\+4 can return from {OTHER:08x}, whose callers read flags it returns", HELPER + 1),
+            &format!(
+                "{HELPER:08x}: {:08x}: ret with esp \\+4 can return from {OTHER:08x}, whose callers read flags it returns",
+                HELPER + 1
+            ),
         );
     }
 }
@@ -576,7 +838,15 @@ fn hand_written(va: u32) -> Overrides {
 }
 
 fn recompiled(va: u32) -> Overrides {
-    [(va, Override { recompiled: true, ..override_of(va, "helper") })].into_iter().collect()
+    [(
+        va,
+        Override {
+            recompiled: true,
+            ..override_of(va, "helper")
+        },
+    )]
+    .into_iter()
+    .collect()
 }
 
 fn with(mut a: Overrides, b: Overrides) -> Overrides {
@@ -591,20 +861,33 @@ mod overrides_tests {
 
     #[track_caller]
     fn refused(prog: &mut Program, va: u32, why: &str) {
-        assert_err(emitted(prog, Some(&hand_written(va)), false), &format!("override helper: {va:08x} {why}, which a hand-written"));
+        assert_err(
+            emitted(prog, Some(&hand_written(va)), false),
+            &format!("override helper: {va:08x} {why}, which a hand-written"),
+        );
     }
 
     fn helper_call() -> Code {
-        vec![(TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])), (HELPER, b"\xc3".to_vec())]
+        vec![
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+            (HELPER, b"\xc3".to_vec()),
+        ]
     }
 
     #[test]
     fn no_body() {
         // call HELPER; ret, and HELPER: ret, hand-written.
-        let code = emitted(&mut program(&helper_call()), Some(&hand_written(HELPER)), false).unwrap();
+        let code = emitted(
+            &mut program(&helper_call()),
+            Some(&hand_written(HELPER)),
+            false,
+        )
+        .unwrap();
         // Calls name the address, whose thunk calls the hand-written function.
         assert!(code.contains(&format!("RC_SYNC_OUT; ut_{HELPER:08x}(c); RC_SYNC_IN;")));
-        assert!(code.contains(&format!("void ut_helper(rc::Cpu& c);\nvoid ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}")));
+        assert!(code.contains(&format!(
+            "void ut_helper(rc::Cpu& c);\nvoid ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}"
+        )));
         assert!(code.contains(&format!("{{0x{HELPER:08x}u, ut_helper}},")));
         assert!(!code.contains("void ut_helper(rc::Cpu& c) {"));
     }
@@ -614,16 +897,26 @@ mod overrides_tests {
         // The shadow build's: the hand-written function's original too, under a name
         // of its own, and the table of them with where the result is, what later code
         // reads of ecx and edx and of its frame.
-        let ov = Override { keeps_frame: vec![(-8, 4)], keeps_registers: vec!["edx".into()], ..Override::new("helper", HELPER, "al") };
+        let ov = Override {
+            keeps_frame: vec![(-8, 4)],
+            keeps_registers: vec!["edx".into()],
+            ..Override::new("helper", HELPER, "al")
+        };
         let ovs: Overrides = [(HELPER, ov)].into_iter().collect();
         let mut prog = program(&helper_call());
         let code = emitted(&mut prog, Some(&ovs), true).unwrap();
         assert!(code.contains("void ut_orig_helper(rc::Cpu& c) {"));
-        assert!(code.contains(&format!("void ut_helper(rc::Cpu& c);\nvoid ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}")));
+        assert!(code.contains(&format!(
+            "void ut_helper(rc::Cpu& c);\nvoid ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}"
+        )));
         assert!(code.contains("static const rc::MemRange ut_kept_0[] = {{0xfffffff8u, 4u}};"));
         assert!(code.contains(&format!("{{\"helper\", 0x{HELPER:08x}u, ut_orig_helper, rc::ShadowReturns::al, 0x1c0u, ut_kept_0, 1u}},")));
         assert!(code.contains("extern const uint32_t ut_original_count = 1u;"));
-        assert!(!emitted(&mut prog, Some(&ovs), false).unwrap().contains("ut_orig_helper"));
+        assert!(
+            !emitted(&mut prog, Some(&ovs), false)
+                .unwrap()
+                .contains("ut_orig_helper")
+        );
     }
 
     #[test]
@@ -632,13 +925,26 @@ mod overrides_tests {
         // changes its file alone, which every other includes.
         let files = |overrides: Option<&Overrides>| -> BTreeMap<String, String> {
             let mut prog = program(&[
-                (TEXT, cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"])),
+                (
+                    TEXT,
+                    cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"]),
+                ),
                 (HELPER, b"\xc3".to_vec()),
                 (OTHER, b"\xc3".to_vec()),
             ]);
             prog.discover().unwrap();
             let out = TempDir::new();
-            emit_module(&mut prog, "ut", out.path(), EmitOptions { overrides, insns_per_file: Some(1), ..EmitOptions::default() }).unwrap();
+            emit_module(
+                &mut prog,
+                "ut",
+                out.path(),
+                EmitOptions {
+                    overrides,
+                    insns_per_file: Some(1),
+                    ..EmitOptions::default()
+                },
+            )
+            .unwrap();
             read_dir_names(out.path())
                 .into_iter()
                 .filter(|n| n.contains("_part_") || n.ends_with("_funcs.h"))
@@ -647,7 +953,10 @@ mod overrides_tests {
         };
         let ovs = hand_written(HELPER);
         let (before, after) = (files(None), files(Some(&ovs)));
-        assert_eq!(before.keys().collect::<Vec<_>>(), after.keys().collect::<Vec<_>>());
+        assert_eq!(
+            before.keys().collect::<Vec<_>>(),
+            after.keys().collect::<Vec<_>>()
+        );
         let changed: Vec<&String> = before.keys().filter(|n| before[*n] != after[*n]).collect();
         assert_eq!(changed, ["ut_part_001.cpp"]);
     }
@@ -655,8 +964,15 @@ mod overrides_tests {
     #[test]
     fn tail_jump() {
         // jmp HELPER
-        let mut prog = program_with(&[(TEXT, jmp(TEXT, HELPER)), (HELPER, b"\xc3".to_vec())], &[entry(HELPER)]);
-        assert!(emitted(&mut prog, Some(&hand_written(HELPER)), false).unwrap().contains(&format!("ut_{HELPER:08x}(c);\n    return;")));
+        let mut prog = program_with(
+            &[(TEXT, jmp(TEXT, HELPER)), (HELPER, b"\xc3".to_vec())],
+            &[entry(HELPER)],
+        );
+        assert!(
+            emitted(&mut prog, Some(&hand_written(HELPER)), false)
+                .unwrap()
+                .contains(&format!("ut_{HELPER:08x}(c);\n    return;"))
+        );
     }
 
     #[test]
@@ -664,18 +980,34 @@ mod overrides_tests {
         // call HELPER; test al, al; ret, or with mov ecx, eax for the test, and
         // HELPER: mov al, 1; ret.
         let check = |after: &[u8], returns: &str| -> Res<()> {
-            let mut prog = program(&[(TEXT, cat(&[&call(TEXT, HELPER), after, b"\xc3"])), (HELPER, b"\xb0\x01\xc3".to_vec())]);
+            let mut prog = program(&[
+                (TEXT, cat(&[&call(TEXT, HELPER), after, b"\xc3"])),
+                (HELPER, b"\xb0\x01\xc3".to_vec()),
+            ]);
             prog.discover().unwrap();
-            let ovs: Overrides = [(HELPER, Override::new("helper", HELPER, returns))].into_iter().collect();
+            let ovs: Overrides = [(HELPER, Override::new("helper", HELPER, returns))]
+                .into_iter()
+                .collect();
             check_returns(&ovs, &registers::analyze(&prog, true))
         };
         check(b"\x84\xc0", "al").unwrap();
-        assert_err(check(b"\x84\xc0", "none"), &format!("override helper: {HELPER:08x} returns none, but its callers read al after it"));
-        assert_err(check(b"\x8b\xc8", "al"), "returns al, but its callers read ah, eax\\[16:31\\] after it");
+        assert_err(
+            check(b"\x84\xc0", "none"),
+            &format!(
+                "override helper: {HELPER:08x} returns none, but its callers read al after it"
+            ),
+        );
+        assert_err(
+            check(b"\x8b\xc8", "al"),
+            "returns al, but its callers read ah, eax\\[16:31\\] after it",
+        );
         // cmp ax, 0FFFFh; and movsx ecx, ax, then mov ecx, eax.
         check(b"\x66\x83\xf8\xff", "ax").unwrap();
         check(b"\x0f\xbf\xc8", "ax").unwrap();
-        assert_err(check(b"\x8b\xc8", "ax"), "returns ax, but its callers read eax\\[16:31\\] after it");
+        assert_err(
+            check(b"\x8b\xc8", "ax"),
+            "returns ax, but its callers read eax\\[16:31\\] after it",
+        );
         // mov al, [esi]; mov ecx, eax; and ecx, 0FFh: a merge, which reads nothing of
         // what HELPER left.
         check(b"\x8a\x06\x8b\xc8\x81\xe1\xff\x00\x00\x00", "al").unwrap();
@@ -694,83 +1026,186 @@ mod overrides_tests {
         }
         let check = |c: Case| -> Res<()> {
             let code = vec![
-                (TEXT, cat(&[b"\x6a\x01\x6a\x02", &call(TEXT + 4, HELPER), c.after])),
+                (
+                    TEXT,
+                    cat(&[b"\x6a\x01\x6a\x02", &call(TEXT + 4, HELPER), c.after]),
+                ),
                 (HELPER, c.body.to_vec()),
                 (OTHER, b"\xc3".to_vec()),
-                (MID, if c.tail { jmp(MID, HELPER) } else { c.mid.to_vec() }),
+                (
+                    MID,
+                    if c.tail {
+                        jmp(MID, HELPER)
+                    } else {
+                        c.mid.to_vec()
+                    },
+                ),
                 (DATA + 0x20, le(&[HELPER as i64])),
             ];
             let mut img = image(&code);
             img.relocs = if c.taken { vec![DATA + 0x20] } else { vec![] };
-            let mut prog = Program::new(img, &metadata(&[entry(HELPER), entry(OTHER), entry(MID)])).unwrap();
+            let mut prog =
+                Program::new(img, &metadata(&[entry(HELPER), entry(OTHER), entry(MID)])).unwrap();
             prog.discover().unwrap();
             let ovs: Overrides = [
-                (HELPER, Override { args: vec!["int32".into(), "int32".into()], dead_args: true, ..Override::new("helper", HELPER, "eax") }),
-                (OTHER, Override { args: vec!["int32".into()], ..Override::new("other", OTHER, "eax") }),
+                (
+                    HELPER,
+                    Override {
+                        args: vec!["int32".into(), "int32".into()],
+                        dead_args: true,
+                        ..Override::new("helper", HELPER, "eax")
+                    },
+                ),
+                (
+                    OTHER,
+                    Override {
+                        args: vec!["int32".into()],
+                        ..Override::new("other", OTHER, "eax")
+                    },
+                ),
             ]
             .into_iter()
             .collect();
             check_dead_args(&prog, &ovs)
         };
-        let plain = |after: &'static [u8]| Case { after, body: b"\xc3", taken: false, tail: false, mid: b"\xc3" };
+        let plain = |after: &'static [u8]| Case {
+            after,
+            body: b"\xc3",
+            taken: false,
+            tail: false,
+            mid: b"\xc3",
+        };
         let ok = |after: Vec<u8>| {
             let after: &'static [u8] = Box::leak(after.into_boxed_slice());
             check(plain(after)).unwrap();
         };
-        let no = |c: Case, why: String| assert_err(check(c), &format!("override helper: {HELPER:08x} has dead_args, but {why}"));
+        let no = |c: Case, why: String| {
+            assert_err(
+                check(c),
+                &format!("override helper: {HELPER:08x} has dead_args, but {why}"),
+            )
+        };
         let add_esp_8: &'static [u8] = b"\x83\xc4\x08";
         let ret: &'static [u8] = b"\xc3";
         let at = format!("after its call at {:08x} ", TEXT + 4);
         let leak = |v: Vec<u8>| -> &'static [u8] { Box::leak(v.into_boxed_slice()) };
         ok(cat(&[add_esp_8, ret]));
         // A push of OTHER's argument below them.
-        ok(cat(&[b"\x6a\x03", &call(TEXT + 11, OTHER), b"\x83\xc4\x0c", ret]));
+        ok(cat(&[
+            b"\x6a\x03",
+            &call(TEXT + 11, OTHER),
+            b"\x83\xc4\x0c",
+            ret,
+        ]));
         // mov eax, [esp+4], above them as soon as they are popped.
         ok(cat(&[add_esp_8, b"\x8b\x44\x24\x04", ret]));
-        no(plain(leak(cat(&[b"\x8b\x44\x24\x04", add_esp_8, ret]))), format!("{at}{:08x} reads them", TEXT + 9));
+        no(
+            plain(leak(cat(&[b"\x8b\x44\x24\x04", add_esp_8, ret]))),
+            format!("{at}{:08x} reads them", TEXT + 9),
+        );
         // pop ecx; pop ecx.
-        no(plain(leak(cat(&[b"\x59\x59", ret]))), format!("{at}{:08x} reads them", TEXT + 9));
+        no(
+            plain(leak(cat(&[b"\x59\x59", ret]))),
+            format!("{at}{:08x} reads them", TEXT + 9),
+        );
         // OTHER reads its argument only, but without one pushed that is theirs.
-        no(plain(leak(cat(&[&call(TEXT + 9, OTHER), add_esp_8, ret]))), format!("{at}{:08x} calls code that may reach them", TEXT + 9));
+        no(
+            plain(leak(cat(&[&call(TEXT + 9, OTHER), add_esp_8, ret]))),
+            format!("{at}{:08x} calls code that may reach them", TEXT + 9),
+        );
         // A recompiled function that addresses no stack arguments, then one that
         // reads its first: mov eax, [esp+4]; ret.
         let call_mid = leak(cat(&[&call(TEXT + 9, MID), add_esp_8, ret]));
         check(plain(call_mid)).unwrap();
-        no(Case { mid: b"\x8b\x44\x24\x04\xc3", ..plain(call_mid) }, format!("{at}{:08x} calls code that may reach them", TEXT + 9));
+        no(
+            Case {
+                mid: b"\x8b\x44\x24\x04\xc3",
+                ..plain(call_mid)
+            },
+            format!("{at}{:08x} calls code that may reach them", TEXT + 9),
+        );
         // jz +0 first.
-        no(plain(leak(cat(&[b"\x74\x00", add_esp_8, ret]))), format!("{at}{:08x} branches before it pops them", TEXT + 9));
-        no(Case { body: b"\xc2\x08\x00", ..plain(ret) }, "pops its arguments".to_string());
+        no(
+            plain(leak(cat(&[b"\x74\x00", add_esp_8, ret]))),
+            format!("{at}{:08x} branches before it pops them", TEXT + 9),
+        );
+        no(
+            Case {
+                body: b"\xc2\x08\x00",
+                ..plain(ret)
+            },
+            "pops its arguments".to_string(),
+        );
         let popping = leak(cat(&[add_esp_8, ret]));
-        no(Case { taken: true, ..plain(popping) }, "its address is taken".to_string());
-        no(Case { tail: true, ..plain(popping) }, format!("{MID:08x} jumps to it"));
+        no(
+            Case {
+                taken: true,
+                ..plain(popping)
+            },
+            "its address is taken".to_string(),
+        );
+        no(
+            Case {
+                tail: true,
+                ..plain(popping)
+            },
+            format!("{MID:08x} jumps to it"),
+        );
     }
 
     #[test]
     fn flags_on_entry() {
         // cmp eax, ebx; call READER; ret
-        let mut prog = program(&[(TEXT, cat(&[b"\x39\xd8", &call(TEXT + 2, READER), b"\xc3"])), (READER, READS_ZF.to_vec())]);
+        let mut prog = program(&[
+            (TEXT, cat(&[b"\x39\xd8", &call(TEXT + 2, READER), b"\xc3"])),
+            (READER, READS_ZF.to_vec()),
+        ]);
         refused(&mut prog, READER, "reads zf on entry");
     }
 
     #[test]
     fn flags_returned() {
         // call HELPER; jz +0; ret, and HELPER: cmp eax, ebx; ret
-        let mut prog = program(&[(TEXT, cat(&[&call(TEXT, HELPER), b"\x74\x00\xc3"])), (HELPER, b"\x39\xd8\xc3".to_vec())]);
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\x74\x00\xc3"])),
+            (HELPER, b"\x39\xd8\xc3".to_vec()),
+        ]);
         refused(&mut prog, HELPER, "returns a result in the flags");
     }
 
     #[test]
     fn far_return() {
-        let mut prog = program(&[(TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])), (HELPER, POP_RET.to_vec())]);
-        refused(&mut prog, HELPER, "returns through another stack slot than its caller's");
-        refused(&mut prog, TEXT, "can be left by a callee's return through another stack slot");
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+            (HELPER, POP_RET.to_vec()),
+        ]);
+        refused(
+            &mut prog,
+            HELPER,
+            "returns through another stack slot than its caller's",
+        );
+        refused(
+            &mut prog,
+            TEXT,
+            "can be left by a callee's return through another stack slot",
+        );
     }
 
     #[test]
     fn resume_points() {
         // push ebp; mov ebp, esp; call SETJMP; pop ebp; ret
-        let mut prog = program_with(&[(TEXT, cat(&[FRAME, &call(TEXT + 3, SETJMP), b"\x5d\xc3"])), (SETJMP, b"\x33\xc0\xc3".to_vec())], &[named(SETJMP, "__setjmp3")]);
-        refused(&mut prog, TEXT, "has resume points that non-local jumps enter");
+        let mut prog = program_with(
+            &[
+                (TEXT, cat(&[FRAME, &call(TEXT + 3, SETJMP), b"\x5d\xc3"])),
+                (SETJMP, b"\x33\xc0\xc3".to_vec()),
+            ],
+            &[named(SETJMP, "__setjmp3")],
+        );
+        refused(
+            &mut prog,
+            TEXT,
+            "has resume points that non-local jumps enter",
+        );
     }
 
     #[test]
@@ -801,7 +1236,10 @@ mod overrides_tests {
         let (exc, table) = (TEXT + 0x60, DATA + 0x20);
         let mut prog = program_with(
             &[
-                (TEXT, cat(&[&seh_prologue(table), &call(TEXT + 21, SETJMP), b"\xc3"])),
+                (
+                    TEXT,
+                    cat(&[&seh_prologue(table), &call(TEXT + 21, SETJMP), b"\xc3"]),
+                ),
                 (exc, b"\xc3".to_vec()),
                 (SETJMP, b"\x33\xc0\xc3".to_vec()),
                 (TEXT + 0x7f, b"\xc3".to_vec()),
@@ -809,7 +1247,11 @@ mod overrides_tests {
             ],
             &[named(SETJMP, "__setjmp3")],
         );
-        refused(&mut prog, TEXT, "has resume points that non-local jumps enter");
+        refused(
+            &mut prog,
+            TEXT,
+            "has resume points that non-local jumps enter",
+        );
     }
 
     #[test]
@@ -826,21 +1268,31 @@ mod overrides_tests {
         // any other: call OTHER; call HELPER; ret, and OTHER's filter is HELPER's ret.
         let (exc, table) = (TEXT + 0x60, DATA + 0x20);
         let mut prog = program(&[
-            (TEXT, cat(&[&call(TEXT, OTHER), &call(TEXT + 5, HELPER), b"\xc3"])),
+            (
+                TEXT,
+                cat(&[&call(TEXT, OTHER), &call(TEXT + 5, HELPER), b"\xc3"]),
+            ),
             (HELPER, b"\x90\xc3".to_vec()),
             (OTHER, cat(&[&seh_prologue(table), b"\xc3"])),
             (exc, b"\xc3".to_vec()),
             (TEXT + 0x7f, b"\xc3".to_vec()),
             (table, le(&[-1, (HELPER + 1) as i64, exc as i64])),
         ]);
-        refused(&mut prog, HELPER, &format!("shares code with {:08x}", HELPER + 1));
+        refused(
+            &mut prog,
+            HELPER,
+            &format!("shares code with {:08x}", HELPER + 1),
+        );
     }
 
     #[test]
     fn shared_code() {
         // call HELPER; call MID; ret: OTHER jumps into the middle of HELPER (nop; ret).
         let mut prog = program(&[
-            (TEXT, cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"])),
+            (
+                TEXT,
+                cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"]),
+            ),
             (HELPER, b"\x90\xc3".to_vec()),
             (OTHER, jmp(OTHER, HELPER + 1)),
         ]);
@@ -852,9 +1304,17 @@ mod overrides_tests {
         // call HELPER; ret: OTHER, which only the metadata knows, jumps into the middle
         // of HELPER (nop; ret), as a C runtime function falls into the body of an entry
         // that nothing calls. Once something calls OTHER, its copy of the code runs.
-        let code = vec![(TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])), (HELPER, b"\x90\xc3".to_vec()), (OTHER, jmp(OTHER, HELPER + 1))];
+        let code = vec![
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+            (HELPER, b"\x90\xc3".to_vec()),
+            (OTHER, jmp(OTHER, HELPER + 1)),
+        ];
         let mut prog = program_with(&code, &[entry(OTHER)]);
-        assert!(!emitted(&mut prog, Some(&hand_written(HELPER)), false).unwrap().contains("void ut_helper(rc::Cpu& c) {"));
+        assert!(
+            !emitted(&mut prog, Some(&hand_written(HELPER)), false)
+                .unwrap()
+                .contains("void ut_helper(rc::Cpu& c) {")
+        );
         let mut prog = program_with(&code, &[entry(OTHER)]);
         prog.code_pointers.insert(OTHER);
         refused(&mut prog, HELPER, &format!("shares code with {OTHER:08x}"));
@@ -866,11 +1326,36 @@ mod overrides_tests {
         // (nop; ret), which the scan for code pointers takes for an entry, as 0x004c002c
         // in City_can_build_improvement: shared, unless the override says it is a
         // stray; a stray that the scan does not take from its code is refused.
-        let code = vec![(TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])), (HELPER, b"\x90\xc3".to_vec()), (DATA + 0x20, le(&[(HELPER + 1) as i64]))];
-        refused(&mut program(&code), HELPER, &format!("shares code with {:08x}", HELPER + 1));
-        let stray = |a: u32| -> Overrides { [(HELPER, Override { strays: vec![a as i64], ..override_of(HELPER, "helper") })].into_iter().collect() };
-        assert!(!emitted(&mut program(&code), Some(&stray(HELPER + 1)), false).unwrap().contains("void ut_helper(rc::Cpu& c) {"));
-        assert_err(emitted(&mut program(&code), Some(&stray(HELPER)), false), &format!("its stray {HELPER:08x} is no entry"));
+        let code = vec![
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+            (HELPER, b"\x90\xc3".to_vec()),
+            (DATA + 0x20, le(&[(HELPER + 1) as i64])),
+        ];
+        refused(
+            &mut program(&code),
+            HELPER,
+            &format!("shares code with {:08x}", HELPER + 1),
+        );
+        let stray = |a: u32| -> Overrides {
+            [(
+                HELPER,
+                Override {
+                    strays: vec![a as i64],
+                    ..override_of(HELPER, "helper")
+                },
+            )]
+            .into_iter()
+            .collect()
+        };
+        assert!(
+            !emitted(&mut program(&code), Some(&stray(HELPER + 1)), false)
+                .unwrap()
+                .contains("void ut_helper(rc::Cpu& c) {")
+        );
+        assert_err(
+            emitted(&mut program(&code), Some(&stray(HELPER)), false),
+            &format!("its stray {HELPER:08x} is no entry"),
+        );
     }
 
     #[test]
@@ -878,11 +1363,17 @@ mod overrides_tests {
         // call HELPER; call OTHER; ret, and OTHER jumps into the middle of HELPER:
         // hand-written both, nothing of the code stays recompiled.
         let mut prog = program(&[
-            (TEXT, cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"])),
+            (
+                TEXT,
+                cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"]),
+            ),
             (HELPER, b"\x90\xc3".to_vec()),
             (OTHER, jmp(OTHER, HELPER + 1)),
         ]);
-        let ovs = with(hand_written(HELPER), [(OTHER, override_of(OTHER, "other"))].into_iter().collect());
+        let ovs = with(
+            hand_written(HELPER),
+            [(OTHER, override_of(OTHER, "other"))].into_iter().collect(),
+        );
         let code = emitted(&mut prog, Some(&ovs), false).unwrap();
         assert!(!code.contains("void ut_helper(rc::Cpu& c) {"));
         assert!(!code.contains("void ut_other(rc::Cpu& c) {"));
@@ -894,13 +1385,31 @@ mod overrides_tests {
         // OTHER (nop; ret): shared, unless MID never returns, as arena_alloc calls exit
         // before the next function.
         let mut prog = program(&[
-            (TEXT, cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"])),
-            (HELPER, cat(&[&call(HELPER, MID), &vec![0x90u8; (OTHER - HELPER - 5) as usize]])),
+            (
+                TEXT,
+                cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"]),
+            ),
+            (
+                HELPER,
+                cat(&[
+                    &call(HELPER, MID),
+                    &vec![0x90u8; (OTHER - HELPER - 5) as usize],
+                ]),
+            ),
             (OTHER, b"\x90\xc3".to_vec()),
             (MID, b"\xc3".to_vec()),
         ]);
         refused(&mut prog, HELPER, &format!("shares code with {OTHER:08x}"));
-        let exits: Overrides = [(MID, Override { recompiled: true, noreturn: true, ..override_of(MID, "exit") })].into_iter().collect();
+        let exits: Overrides = [(
+            MID,
+            Override {
+                recompiled: true,
+                noreturn: true,
+                ..override_of(MID, "exit")
+            },
+        )]
+        .into_iter()
+        .collect();
         let code = emitted(&mut prog, Some(&with(hand_written(HELPER), exits)), false).unwrap();
         assert!(code.contains("void ut_helper(rc::Cpu& c);\n"));
         assert!(!code.contains("void ut_helper(rc::Cpu& c) {"));
@@ -909,17 +1418,27 @@ mod overrides_tests {
     #[test]
     fn not_a_function() {
         let mut prog = program(&[(TEXT, b"\x90\xc3".to_vec())]);
-        assert_err(emitted(&mut prog, Some(&hand_written(TEXT + 1)), false), &format!("override helper: {:08x} is not the entry", TEXT + 1));
+        assert_err(
+            emitted(&mut prog, Some(&hand_written(TEXT + 1)), false),
+            &format!("override helper: {:08x} is not the entry", TEXT + 1),
+        );
     }
 
     #[test]
     fn recompiled_keeps_body() {
         // call HELPER; ret, and HELPER: ret, which hand-written code calls.
-        let code = emitted(&mut program(&helper_call()), Some(&recompiled(HELPER)), false).unwrap();
+        let code = emitted(
+            &mut program(&helper_call()),
+            Some(&recompiled(HELPER)),
+            false,
+        )
+        .unwrap();
         assert!(code.contains(&format!("RC_SYNC_OUT; ut_{HELPER:08x}(c); RC_SYNC_IN;")));
         assert!(code.contains("void ut_helper(rc::Cpu& c);\n"));
         assert!(code.contains("void ut_helper(rc::Cpu& c) {"));
-        assert!(code.contains(&format!("void ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}")));
+        assert!(code.contains(&format!(
+            "void ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}"
+        )));
         assert!(code.contains(&format!("{{0x{HELPER:08x}u, ut_helper}},")));
     }
 
@@ -927,19 +1446,37 @@ mod overrides_tests {
     fn recompiled_refused() {
         // A recompiled function may share code, but it must return to its hand-written
         // caller, without flags.
-        let mut prog = program(&[(TEXT, cat(&[&call(TEXT, HELPER), b"\x74\x00\xc3"])), (HELPER, b"\x39\xd8\xc3".to_vec())]);
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\x74\x00\xc3"])),
+            (HELPER, b"\x39\xd8\xc3".to_vec()),
+        ]);
         assert_err(
             emitted(&mut prog, Some(&recompiled(HELPER)), false),
-            &format!("recompiled helper: {HELPER:08x} returns a result in the flags, which a hand-written caller cannot handle"),
+            &format!(
+                "recompiled helper: {HELPER:08x} returns a result in the flags, which a hand-written caller cannot handle"
+            ),
         );
-        let mut prog = program(&[(TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])), (HELPER, POP_RET.to_vec())]);
-        assert_err(emitted(&mut prog, Some(&recompiled(HELPER)), false), &format!("recompiled helper: {HELPER:08x} does not always return"));
         let mut prog = program(&[
-            (TEXT, cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"])),
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+            (HELPER, POP_RET.to_vec()),
+        ]);
+        assert_err(
+            emitted(&mut prog, Some(&recompiled(HELPER)), false),
+            &format!("recompiled helper: {HELPER:08x} does not always return"),
+        );
+        let mut prog = program(&[
+            (
+                TEXT,
+                cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"]),
+            ),
             (HELPER, b"\x90\xc3".to_vec()),
             (OTHER, jmp(OTHER, HELPER + 1)),
         ]);
-        assert!(emitted(&mut prog, Some(&recompiled(HELPER)), false).unwrap().contains("void ut_helper(rc::Cpu& c) {"));
+        assert!(
+            emitted(&mut prog, Some(&recompiled(HELPER)), false)
+                .unwrap()
+                .contains("void ut_helper(rc::Cpu& c) {")
+        );
     }
 }
 
@@ -959,7 +1496,11 @@ mod overrides_list {
         let mut out = parts[0].clone();
         for part in &parts[1..] {
             let (head, body) = part.split_once('\n').unwrap_or((part, ""));
-            if !head.starts_with("[globals]") && !head.starts_with("[imports") && !body.contains("level =") && !body.contains("recompiled = true") {
+            if !head.starts_with("[globals]")
+                && !head.starts_with("[imports")
+                && !body.contains("level =")
+                && !body.contains("recompiled = true")
+            {
                 out.push_str(&format!("{head}\nlevel = \"faithful\"\n{body}"));
             } else {
                 out.push_str(part);
@@ -986,26 +1527,51 @@ mod overrides_list {
     }
 
     fn faithful(name: &str, entry: u32, returns: &str) -> Override {
-        Override { level: "faithful".into(), ..Override::new(name, entry, returns) }
+        Override {
+            level: "faithful".into(),
+            ..Override::new(name, entry, returns)
+        }
     }
 
     #[test]
     fn loads() {
-        let text = "[strlen]\naddress = 0x401000\nargs = [\"string\"]\n[other]\naddress = 0x403000\n";
+        let text =
+            "[strlen]\naddress = 0x401000\nargs = [\"string\"]\n[other]\naddress = 0x403000\n";
         let got = load(text).unwrap();
         assert_eq!(got.len(), 2);
-        assert_eq!(got.get(&0x401000).unwrap(), &Override { args: vec!["string".into()], ..faithful("strlen", 0x401000, "eax") });
-        assert_eq!(got.get(&0x403000).unwrap(), &faithful("other", 0x403000, "eax"));
+        assert_eq!(
+            got.get(&0x401000).unwrap(),
+            &Override {
+                args: vec!["string".into()],
+                ..faithful("strlen", 0x401000, "eax")
+            }
+        );
+        assert_eq!(
+            got.get(&0x403000).unwrap(),
+            &faithful("other", 0x403000, "eax")
+        );
     }
 
     #[test]
     fn address() {
         for (text, error) in [
             ("[f]\n", r"\[f\] has address = None, not an address"),
-            ("[f]\naddress = 0\n", r"\[f\] has address = 0, not an address"),
-            ("[f]\naddress = 0x100000000\n", "address = 4294967296, not an address"),
-            ("[f]\naddress = true\n", r"\[f\] has address = True, not an address"),
-            ("[f]\naddress = \"a\"\n", r"\[f\] has address = 'a', not an address"),
+            (
+                "[f]\naddress = 0\n",
+                r"\[f\] has address = 0, not an address",
+            ),
+            (
+                "[f]\naddress = 0x100000000\n",
+                "address = 4294967296, not an address",
+            ),
+            (
+                "[f]\naddress = true\n",
+                r"\[f\] has address = True, not an address",
+            ),
+            (
+                "[f]\naddress = \"a\"\n",
+                r"\[f\] has address = 'a', not an address",
+            ),
         ] {
             assert_err(load(text), error);
         }
@@ -1013,8 +1579,17 @@ mod overrides_list {
 
     #[test]
     fn frame() {
-        assert!(load("[f]\naddress = 0x401000\nframe = true\n").unwrap().get(&0x401000).unwrap().frame);
-        assert_err(load("[f]\naddress = 0x401000\nframe = 1\n"), "frame = 1, not true or false");
+        assert!(
+            load("[f]\naddress = 0x401000\nframe = true\n")
+                .unwrap()
+                .get(&0x401000)
+                .unwrap()
+                .frame
+        );
+        assert_err(
+            load("[f]\naddress = 0x401000\nframe = 1\n"),
+            "frame = 1, not true or false",
+        );
     }
 
     #[test]
@@ -1027,21 +1602,40 @@ mod overrides_list {
         for (keeps, error) in [
             ("{ frame = [[-4, 0]] }", "keeps frame = .*, not a list of"),
             ("{ frame = [[-4]] }", "not a list of"),
-            ("{ registers = [\"eax\"] }", "keeps registers = .*, not parts of ecx and edx"),
+            (
+                "{ registers = [\"eax\"] }",
+                "keeps registers = .*, not parts of ecx and edx",
+            ),
             ("{ registers = [\"cx[0:3]\"] }", "not parts of ecx and edx"),
             ("{ stack = [] }", "not a table of frame and registers"),
             ("[]", "not a table of frame and registers"),
         ] {
-            assert_err(load(&format!("[f]\naddress = 0x401000\nkeeps = {keeps}\n")), error);
+            assert_err(
+                load(&format!("[f]\naddress = 0x401000\nkeeps = {keeps}\n")),
+                error,
+            );
         }
-        assert_err(load("[f]\naddress = 0x401000\nframe = true\nkeeps = { frame = [[-4, 4]] }\n"), "frame = true keeps all of it");
+        assert_err(
+            load("[f]\naddress = 0x401000\nframe = true\nkeeps = { frame = [[-4, 4]] }\n"),
+            "frame = true keeps all of it",
+        );
     }
 
     #[test]
     fn stray() {
-        assert_eq!(load("[f]\naddress = 0x401000\nstray = [0x401004]\n").unwrap().get(&0x401000).unwrap().strays, [0x401004]);
+        assert_eq!(
+            load("[f]\naddress = 0x401000\nstray = [0x401004]\n")
+                .unwrap()
+                .get(&0x401000)
+                .unwrap()
+                .strays,
+            [0x401004]
+        );
         for stray in ["{ a = [0x401004] }", "[true]", "[\"a\"]"] {
-            assert_err(load(&format!("[f]\naddress = 0x401000\nstray = {stray}\n")), "not a list of addresses");
+            assert_err(
+                load(&format!("[f]\naddress = 0x401000\nstray = {stray}\n")),
+                "not a list of addresses",
+            );
         }
     }
 
@@ -1052,37 +1646,99 @@ mod overrides_list {
 
     #[test]
     fn precision() {
-        assert_eq!(load("[f]\naddress = 0x401000\n").unwrap().get(&0x401000).unwrap().precision, [53]);
-        let got = load("[f]\naddress = 0x401000\nreturns = \"st0\"\nprecision = [24, 64]\n").unwrap();
-        assert_eq!(got.get(&0x401000).unwrap(), &Override { precision: vec![24, 64], ..faithful("f", 0x401000, "st0") });
+        assert_eq!(
+            load("[f]\naddress = 0x401000\n")
+                .unwrap()
+                .get(&0x401000)
+                .unwrap()
+                .precision,
+            [53]
+        );
+        let got =
+            load("[f]\naddress = 0x401000\nreturns = \"st0\"\nprecision = [24, 64]\n").unwrap();
+        assert_eq!(
+            got.get(&0x401000).unwrap(),
+            &Override {
+                precision: vec![24, 64],
+                ..faithful("f", 0x401000, "st0")
+            }
+        );
     }
 
     #[test]
     fn recompiled_functions() {
         let got = load("[_getptd]\naddress = 0x401000\nrecompiled = true\n").unwrap();
-        assert_eq!(got.get(&0x401000).unwrap(), &Override { recompiled: true, ..Override::new("_getptd", 0x401000, "eax") });
-        assert!(load("[exit]\naddress = 0x401000\nrecompiled = true\nnoreturn = true\n").unwrap().get(&0x401000).unwrap().noreturn);
+        assert_eq!(
+            got.get(&0x401000).unwrap(),
+            &Override {
+                recompiled: true,
+                ..Override::new("_getptd", 0x401000, "eax")
+            }
+        );
+        assert!(
+            load("[exit]\naddress = 0x401000\nrecompiled = true\nnoreturn = true\n")
+                .unwrap()
+                .get(&0x401000)
+                .unwrap()
+                .noreturn
+        );
         // A hand-written one too.
-        assert!(load("[exit]\naddress = 0x401000\nnoreturn = true\n").unwrap().get(&0x401000).unwrap().noreturn);
+        assert!(
+            load("[exit]\naddress = 0x401000\nnoreturn = true\n")
+                .unwrap()
+                .get(&0x401000)
+                .unwrap()
+                .noreturn
+        );
     }
 
     #[test]
     fn dedicated() {
         // An override that a dedicated test of the tester's covers.
         let got = load("[f]\naddress = 0x401000\ntest = \"dcl\"\nframe = true\n").unwrap();
-        assert_eq!(got.get(&0x401000).unwrap(), &Override { frame: true, test: "dcl".into(), ..faithful("f", 0x401000, "eax") });
+        assert_eq!(
+            got.get(&0x401000).unwrap(),
+            &Override {
+                frame: true,
+                test: "dcl".into(),
+                ..faithful("f", 0x401000, "eax")
+            }
+        );
     }
 
     #[test]
     fn level() {
         // Every hand-written function has one; a recompiled one has none.
-        assert_eq!(load_raw("[f]\naddress = 0x401000\nlevel = \"native\"\n").unwrap().get(&0x401000).unwrap().level, "native");
-        assert_eq!(load_raw("[f]\naddress = 0x401000\nrecompiled = true\n").unwrap().get(&0x401000).unwrap().level, "");
+        assert_eq!(
+            load_raw("[f]\naddress = 0x401000\nlevel = \"native\"\n")
+                .unwrap()
+                .get(&0x401000)
+                .unwrap()
+                .level,
+            "native"
+        );
+        assert_eq!(
+            load_raw("[f]\naddress = 0x401000\nrecompiled = true\n")
+                .unwrap()
+                .get(&0x401000)
+                .unwrap()
+                .level,
+            ""
+        );
         for (text, error) in [
-            ("[f]\naddress = 1\n", r"\[f\] has no level, not one of faithful, readable, native"),
-            ("[f]\naddress = 1\nlevel = \"done\"\n", "level = 'done', not one of faithful"),
+            (
+                "[f]\naddress = 1\n",
+                r"\[f\] has no level, not one of faithful, readable, native",
+            ),
+            (
+                "[f]\naddress = 1\nlevel = \"done\"\n",
+                "level = 'done', not one of faithful",
+            ),
             ("[f]\naddress = 1\ntest = \"dcl\"\n", "has no level"),
-            ("[f]\naddress = 1\nrecompiled = true\nlevel = \"faithful\"\n", "unknown keys level"),
+            (
+                "[f]\naddress = 1\nrecompiled = true\nlevel = \"faithful\"\n",
+                "unknown keys level",
+            ),
         ] {
             assert_err(load_raw(text), error);
         }
@@ -1094,18 +1750,54 @@ mod overrides_list {
             ("[00401000]\naddress = 1\n", "not a C identifier"),
             ("[f]\naddress = 1\nsize = 4\n", "unknown keys size"),
             ("[f]\naddress = 1\nreturns = \"st1\"\n", "returns 'st1'"),
-            ("[f]\naddress = 1\nprecision = [32]\n", r"precision = \[32\], not a list"),
-            ("[f]\naddress = 1\nprecision = []\n", r"precision = \[\], not a list"),
-            ("[f]\naddress = 1\nprecision = [24, 24]\n", "not a list of distinct"),
-            ("[f]\naddress = 1\nrecompiled = 1\n", "recompiled = 1, not true or false"),
-            ("[f]\naddress = 1\nrecompiled = true\nargs = []\n", "unknown keys args"),
-            ("[f]\naddress = 1\ntest = \"dcl\"\nnoreturn = true\n", "unknown keys noreturn"),
-            ("[f]\naddress = 1\nrecompiled = true\nnoreturn = 1\n", "noreturn = 1, not true"),
-            ("[f]\naddress = 1\ntest = \"x\"\n", "test = 'x', not one of dcl"),
-            ("[f]\naddress = 1\ntest = \"dcl\"\nargs = []\n", "unknown keys args"),
-            ("[f]\naddress = 1\ndropped = true\nargs = []\n", "unknown keys args"),
-            ("[f]\naddress = 1\ndropped = 1\n", "has dropped = 1, not true or false"),
-            ("[f]\naddress = 1\n[g]\naddress = 1\n", r"\[g\] and \[f\] are both 00000001"),
+            (
+                "[f]\naddress = 1\nprecision = [32]\n",
+                r"precision = \[32\], not a list",
+            ),
+            (
+                "[f]\naddress = 1\nprecision = []\n",
+                r"precision = \[\], not a list",
+            ),
+            (
+                "[f]\naddress = 1\nprecision = [24, 24]\n",
+                "not a list of distinct",
+            ),
+            (
+                "[f]\naddress = 1\nrecompiled = 1\n",
+                "recompiled = 1, not true or false",
+            ),
+            (
+                "[f]\naddress = 1\nrecompiled = true\nargs = []\n",
+                "unknown keys args",
+            ),
+            (
+                "[f]\naddress = 1\ntest = \"dcl\"\nnoreturn = true\n",
+                "unknown keys noreturn",
+            ),
+            (
+                "[f]\naddress = 1\nrecompiled = true\nnoreturn = 1\n",
+                "noreturn = 1, not true",
+            ),
+            (
+                "[f]\naddress = 1\ntest = \"x\"\n",
+                "test = 'x', not one of dcl",
+            ),
+            (
+                "[f]\naddress = 1\ntest = \"dcl\"\nargs = []\n",
+                "unknown keys args",
+            ),
+            (
+                "[f]\naddress = 1\ndropped = true\nargs = []\n",
+                "unknown keys args",
+            ),
+            (
+                "[f]\naddress = 1\ndropped = 1\n",
+                "has dropped = 1, not true or false",
+            ),
+            (
+                "[f]\naddress = 1\n[g]\naddress = 1\n",
+                r"\[g\] and \[f\] are both 00000001",
+            ),
         ] {
             assert_err(load(text), error);
         }
@@ -1113,12 +1805,21 @@ mod overrides_list {
 
     // Addresses in the data page of image(), for names().
     fn globals_text() -> String {
-        format!("[globals]\nmode = {{ address = {:#x} }}\ntable = {{ address = {:#x}, size = 0x40 }}\n", DATA + 0x10, DATA + 0x30)
+        format!(
+            "[globals]\nmode = {{ address = {:#x} }}\ntable = {{ address = {:#x}, size = 0x40 }}\n",
+            DATA + 0x10,
+            DATA + 0x30
+        )
     }
-    const IMPORTS: &str = "[imports]\nkernel32 = [\"TlsGetValue\"]\n\"USER32.dll\" = [\"MessageBoxA\"]\n";
+    const IMPORTS: &str =
+        "[imports]\nkernel32 = [\"TlsGetValue\"]\n\"USER32.dll\" = [\"MessageBoxA\"]\n";
 
     fn named_imports() -> Vec<Import> {
-        vec![Import::new("KERNEL32.dll", "TlsGetValue", DATA + 0x800), Import::new("KERNEL32.dll", "TlsSetValue", DATA + 0x804), Import::new("USER32.dll", "MessageBoxA", DATA + 0x900)]
+        vec![
+            Import::new("KERNEL32.dll", "TlsGetValue", DATA + 0x800),
+            Import::new("KERNEL32.dll", "TlsSetValue", DATA + 0x804),
+            Import::new("USER32.dll", "MessageBoxA", DATA + 0x900),
+        ]
     }
 
     fn names_of(text: &str, imports: Vec<Import>) -> Res<Names> {
@@ -1131,16 +1832,38 @@ mod overrides_list {
     #[test]
     fn globals_set() {
         // The tester sets a function's globals; the tables are not functions.
-        let text = format!("{}{IMPORTS}[f]\naddress = 0x401000\nglobals = {{ mode = \"int32\" }}\n", globals_text());
+        let text = format!(
+            "{}{IMPORTS}[f]\naddress = 0x401000\nglobals = {{ mode = \"int32\" }}\n",
+            globals_text()
+        );
         let got = load(&text).unwrap();
-        assert_eq!(got.get(&0x401000).unwrap(), &Override { globals: vec![("mode".into(), "int32".into())], ..faithful("f", 0x401000, "eax") });
-        let got = load("[f]\naddress = 0x401000\nthread = { 0x18 = \"pointer-or-null\" }\n").unwrap();
-        assert_eq!(got.get(&0x401000).unwrap(), &Override { thread: vec![(0x18, "pointer-or-null".into())], ..faithful("f", 0x401000, "eax") });
+        assert_eq!(
+            got.get(&0x401000).unwrap(),
+            &Override {
+                globals: vec![("mode".into(), "int32".into())],
+                ..faithful("f", 0x401000, "eax")
+            }
+        );
+        let got =
+            load("[f]\naddress = 0x401000\nthread = { 0x18 = \"pointer-or-null\" }\n").unwrap();
+        assert_eq!(
+            got.get(&0x401000).unwrap(),
+            &Override {
+                thread: vec![(0x18, "pointer-or-null".into())],
+                ..faithful("f", 0x401000, "eax")
+            }
+        );
         // A dword in a global, after the global.
-        let text = format!("{}[f]\naddress = 0x401000\nglobals = {{ table = \"int32\", \"table+0x3c\" = \"pointer\" }}\n", globals_text());
+        let text = format!(
+            "{}[f]\naddress = 0x401000\nglobals = {{ table = \"int32\", \"table+0x3c\" = \"pointer\" }}\n",
+            globals_text()
+        );
         assert_eq!(
             load(&text).unwrap().get(&0x401000).unwrap().globals,
-            [("table".to_string(), "int32".to_string()), ("table+0x3c".to_string(), "pointer".to_string())]
+            [
+                ("table".to_string(), "int32".to_string()),
+                ("table+0x3c".to_string(), "pointer".to_string())
+            ]
         );
         for (field, error) in [
             ("table+0x3d", "past the end of table"),
@@ -1148,7 +1871,13 @@ mod overrides_list {
             ("table+x", "not a global or <global>\\+<offset>"),
             ("other+4", "which \\[globals\\] does not list"),
         ] {
-            assert_err(load(&format!("{}[f]\naddress = 0x401000\nglobals = {{ \"{field}\" = \"int32\" }}\n", globals_text())), error);
+            assert_err(
+                load(&format!(
+                    "{}[f]\naddress = 0x401000\nglobals = {{ \"{field}\" = \"int32\" }}\n",
+                    globals_text()
+                )),
+                error,
+            );
         }
     }
 
@@ -1156,9 +1885,21 @@ mod overrides_list {
     fn names_resolve() {
         let got = names_of(&format!("{}{IMPORTS}", globals_text()), named_imports()).unwrap();
         let globals: Vec<(&String, &u32)> = got.globals.iter().collect();
-        assert_eq!(globals, [(&"mode".to_string(), &(DATA + 0x10)), (&"table".to_string(), &(DATA + 0x30))]);
-        assert_eq!(got.imports.get(&"TlsGetValue".to_string()).unwrap(), &("KERNEL32.dll".to_string(), DATA + 0x800));
-        assert_eq!(got.imports.get(&"MessageBoxA".to_string()).unwrap(), &("USER32.dll".to_string(), DATA + 0x900));
+        assert_eq!(
+            globals,
+            [
+                (&"mode".to_string(), &(DATA + 0x10)),
+                (&"table".to_string(), &(DATA + 0x30))
+            ]
+        );
+        assert_eq!(
+            got.imports.get(&"TlsGetValue".to_string()).unwrap(),
+            &("KERNEL32.dll".to_string(), DATA + 0x800)
+        );
+        assert_eq!(
+            got.imports.get(&"MessageBoxA".to_string()).unwrap(),
+            &("USER32.dll".to_string(), DATA + 0x900)
+        );
         assert_eq!(got.imports.len(), 2);
         assert_eq!(got.sizes.get(&"table".to_string()), Some(&0x40));
         assert_eq!(got.sizes.len(), 1);
@@ -1169,11 +1910,34 @@ mod overrides_list {
     fn names_refused() {
         // An import that the image lacks is a mistake; so is a global outside the image's data.
         let cases: Vec<(String, Vec<Import>, String)> = vec![
-            (IMPORTS.to_string(), named_imports()[..1].to_vec(), "import user32!MessageBoxA is not in the image's import table".into()),
-            ("[imports]\nuser32 = [\"TlsGetValue\"]\n".to_string(), named_imports(), "import user32!TlsGetValue is not".into()),
-            (format!("[globals]\ncode = {{ address = {TEXT:#x} }}\n"), vec![], format!("global code at {TEXT:08x} is not data")),
-            (format!("[globals]\nfar = {{ address = {:#x} }}\n", DATA + 0x1000), vec![], "global far .* is not data".into()),
-            (format!("[globals]\nlong = {{ address = {:#x}, size = 0x20 }}\n", DATA + 0xff0), vec![], "global long .* is not data".into()),
+            (
+                IMPORTS.to_string(),
+                named_imports()[..1].to_vec(),
+                "import user32!MessageBoxA is not in the image's import table".into(),
+            ),
+            (
+                "[imports]\nuser32 = [\"TlsGetValue\"]\n".to_string(),
+                named_imports(),
+                "import user32!TlsGetValue is not".into(),
+            ),
+            (
+                format!("[globals]\ncode = {{ address = {TEXT:#x} }}\n"),
+                vec![],
+                format!("global code at {TEXT:08x} is not data"),
+            ),
+            (
+                format!("[globals]\nfar = {{ address = {:#x} }}\n", DATA + 0x1000),
+                vec![],
+                "global far .* is not data".into(),
+            ),
+            (
+                format!(
+                    "[globals]\nlong = {{ address = {:#x}, size = 0x20 }}\n",
+                    DATA + 0xff0
+                ),
+                vec![],
+                "global long .* is not data".into(),
+            ),
         ];
         for (text, imports, error) in cases {
             assert_err(names_of(&text, imports), &error);
@@ -1184,13 +1948,22 @@ mod overrides_list {
     fn header_text() {
         let names = Names {
             globals: [("mode".to_string(), 0x9d24e4u32)].into_iter().collect(),
-            imports: [("TlsGetValue".to_string(), ("KERNEL32.dll".to_string(), 0x682108u32))].into_iter().collect(),
+            imports: [(
+                "TlsGetValue".to_string(),
+                ("KERNEL32.dll".to_string(), 0x682108u32),
+            )]
+            .into_iter()
+            .collect(),
             sizes: OrdMap::new(),
             entries: [("_lock".to_string(), 0x66cf25u32)].into_iter().collect(),
         };
         let text = header(&names, "test");
-        assert!(text.contains("namespace civ3::entries {\ninline constexpr uint32_t _lock = 0x0066cf25u;\n}"));
-        assert!(text.contains("namespace civ3::globals {\ninline constexpr uint32_t mode = 0x009d24e4u;\n}"));
+        assert!(text.contains(
+            "namespace civ3::entries {\ninline constexpr uint32_t _lock = 0x0066cf25u;\n}"
+        ));
+        assert!(text.contains(
+            "namespace civ3::globals {\ninline constexpr uint32_t mode = 0x009d24e4u;\n}"
+        ));
         assert!(text.contains("namespace civ3::imports {\ninline constexpr uint32_t TlsGetValue = 0x00682108u; // KERNEL32.dll\n}"));
     }
 
@@ -1200,26 +1973,86 @@ mod overrides_list {
         let cases: Vec<(String, &str)> = vec![
             ("globals = 1\n".into(), r"\[globals\] is not a table"),
             ("imports = []\n".into(), r"\[imports\] is not a table"),
-            ("[globals]\nmode = 0x9d24e4\n".into(), "global mode is not a C identifier with a table"),
-            ("[globals]\nmode = { address = 1, xbox = 2 }\n".into(), "global mode has unknown keys xbox"),
-            ("[globals]\nmode = { size = 4 }\n".into(), "global mode has no address"),
-            ("[globals]\nmode = { address = -1 }\n".into(), "global mode has address = -1, not an address"),
-            ("[globals]\nmode = { address = 0 }\n".into(), "global mode has address = 0, not an address"),
-            ("[globals]\nmode = { address = 0x100000000 }\n".into(), "has address = 4294967296, not an address"),
-            ("[globals]\nmode = { address = true }\n".into(), "global mode has address = True, not an address"),
-            ("[globals]\nmode = { address = 1, size = 0 }\n".into(), "global mode has size = 0, not a size"),
-            ("[globals]\nmode = { address = \"a\" }\n".into(), "global mode has address = 'a', not an address"),
-            ("[globals]\n\"a-b\" = { address = 1 }\n".into(), "global a-b is not a C identifier"),
-            ("[imports]\nkernel32 = \"TlsGetValue\"\n".into(), "imports from kernel32 are not a list"),
-            ("[imports]\nkernel32 = [\"Tls-GetValue\"]\n".into(), "import kernel32!Tls-GetValue is not a C"),
-            ("[imports]\nkernel32 = [\"Sleep\"]\nuser32 = [\"Sleep\"]\n".into(), "import Sleep is listed twice"),
-            ("[f]\naddress = 1\nglobals = { mode = \"int32\" }\n".into(), r"\[f\] sets global mode, which \[globals\] does not list"),
-            (format!("{g}[f]\naddress = 1\nglobals = [\"mode\"]\n"), "not a table of kinds"),
-            (format!("{g}[f]\naddress = 1\nglobals = {{ mode = 1 }}\n"), "not a table of kinds"),
-            ("[f]\naddress = 1\nrecompiled = true\nglobals = {}\n".into(), "unknown keys globals"),
-            ("[f]\naddress = 1\nthread = { 0x18 = 1 }\n".into(), "has thread = .*, not a table of kinds"),
-            ("[f]\naddress = 1\nthread = { x = \"int32\" }\n".into(), "sets thread field 'x', not a byte"),
-            ("[f]\naddress = 1\nrecompiled = true\nthread = {}\n".into(), "unknown keys thread"),
+            (
+                "[globals]\nmode = 0x9d24e4\n".into(),
+                "global mode is not a C identifier with a table",
+            ),
+            (
+                "[globals]\nmode = { address = 1, xbox = 2 }\n".into(),
+                "global mode has unknown keys xbox",
+            ),
+            (
+                "[globals]\nmode = { size = 4 }\n".into(),
+                "global mode has no address",
+            ),
+            (
+                "[globals]\nmode = { address = -1 }\n".into(),
+                "global mode has address = -1, not an address",
+            ),
+            (
+                "[globals]\nmode = { address = 0 }\n".into(),
+                "global mode has address = 0, not an address",
+            ),
+            (
+                "[globals]\nmode = { address = 0x100000000 }\n".into(),
+                "has address = 4294967296, not an address",
+            ),
+            (
+                "[globals]\nmode = { address = true }\n".into(),
+                "global mode has address = True, not an address",
+            ),
+            (
+                "[globals]\nmode = { address = 1, size = 0 }\n".into(),
+                "global mode has size = 0, not a size",
+            ),
+            (
+                "[globals]\nmode = { address = \"a\" }\n".into(),
+                "global mode has address = 'a', not an address",
+            ),
+            (
+                "[globals]\n\"a-b\" = { address = 1 }\n".into(),
+                "global a-b is not a C identifier",
+            ),
+            (
+                "[imports]\nkernel32 = \"TlsGetValue\"\n".into(),
+                "imports from kernel32 are not a list",
+            ),
+            (
+                "[imports]\nkernel32 = [\"Tls-GetValue\"]\n".into(),
+                "import kernel32!Tls-GetValue is not a C",
+            ),
+            (
+                "[imports]\nkernel32 = [\"Sleep\"]\nuser32 = [\"Sleep\"]\n".into(),
+                "import Sleep is listed twice",
+            ),
+            (
+                "[f]\naddress = 1\nglobals = { mode = \"int32\" }\n".into(),
+                r"\[f\] sets global mode, which \[globals\] does not list",
+            ),
+            (
+                format!("{g}[f]\naddress = 1\nglobals = [\"mode\"]\n"),
+                "not a table of kinds",
+            ),
+            (
+                format!("{g}[f]\naddress = 1\nglobals = {{ mode = 1 }}\n"),
+                "not a table of kinds",
+            ),
+            (
+                "[f]\naddress = 1\nrecompiled = true\nglobals = {}\n".into(),
+                "unknown keys globals",
+            ),
+            (
+                "[f]\naddress = 1\nthread = { 0x18 = 1 }\n".into(),
+                "has thread = .*, not a table of kinds",
+            ),
+            (
+                "[f]\naddress = 1\nthread = { x = \"int32\" }\n".into(),
+                "sets thread field 'x', not a byte",
+            ),
+            (
+                "[f]\naddress = 1\nrecompiled = true\nthread = {}\n".into(),
+                "unknown keys thread",
+            ),
         ];
         for (text, error) in cases {
             assert_err(load(&text), error);
@@ -1244,13 +2077,19 @@ mod import_aliases {
     const ALIAS: &str = "[imports]\nbinkw32 = [{ name = \"_BinkOpen@8\", as = \"BinkOpen\" }]\n";
 
     fn imports_from(text: &str) -> Res<Vec<(String, (String, String))>> {
-        Ok(imports_of("test", &parse_table(text).unwrap())?.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+        Ok(imports_of("test", &parse_table(text).unwrap())?
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect())
     }
 
     #[test]
     fn resolves_decorated_export() {
         let resolved = resolve("BINKW32.dll", "_BinkOpen@8", ALIAS).unwrap();
-        assert_eq!(resolved.imports.get(&"BinkOpen".to_string()).unwrap(), &("BINKW32.dll".to_string(), DATA));
+        assert_eq!(
+            resolved.imports.get(&"BinkOpen".to_string()).unwrap(),
+            &("BINKW32.dll".to_string(), DATA)
+        );
         let text = header(&resolved, "alias test");
         assert!(text.contains("uint32_t BinkOpen ="));
         assert!(!text.contains("uint32_t _BinkOpen@8"));
@@ -1262,23 +2101,45 @@ mod import_aliases {
         assert_eq!(
             got,
             [
-                ("ShowCursor".to_string(), ("user32".to_string(), "ShowCursor".to_string())),
-                ("BinkOpen".to_string(), ("binkw32".to_string(), "_BinkOpen@8".to_string()))
+                (
+                    "ShowCursor".to_string(),
+                    ("user32".to_string(), "ShowCursor".to_string())
+                ),
+                (
+                    "BinkOpen".to_string(),
+                    ("binkw32".to_string(), "_BinkOpen@8".to_string())
+                )
             ]
         );
     }
 
     #[test]
     fn checks_export_not_alias() {
-        assert_err(resolve("binkw32.dll", "BinkOpen", ALIAS), "_BinkOpen@8 is not in the image");
+        assert_err(
+            resolve("binkw32.dll", "BinkOpen", ALIAS),
+            "_BinkOpen@8 is not in the image",
+        );
     }
 
     #[test]
     fn rejects_bad_and_duplicate_aliases() {
-        for entry in ["{ name = \"_BinkOpen@8\" }", "{ name = \"\", as = \"BinkOpen\" }", "{ name = \"_BinkOpen@8\", as = \"bad-alias\" }", "{ name = 3, as = \"BinkOpen\" }"] {
-            assert!(imports_from(&format!("[imports]\nbinkw32 = [{entry}]\n")).is_err(), "{entry}");
+        for entry in [
+            "{ name = \"_BinkOpen@8\" }",
+            "{ name = \"\", as = \"BinkOpen\" }",
+            "{ name = \"_BinkOpen@8\", as = \"bad-alias\" }",
+            "{ name = 3, as = \"BinkOpen\" }",
+        ] {
+            assert!(
+                imports_from(&format!("[imports]\nbinkw32 = [{entry}]\n")).is_err(),
+                "{entry}"
+            );
         }
-        assert_err(imports_from("[imports]\na = [\"BinkOpen\"]\nb = [{ name = \"_BinkOpen@8\", as = \"BinkOpen\" }]\n"), "BinkOpen is listed twice");
+        assert_err(
+            imports_from(
+                "[imports]\na = [\"BinkOpen\"]\nb = [{ name = \"_BinkOpen@8\", as = \"BinkOpen\" }]\n",
+            ),
+            "BinkOpen is listed twice",
+        );
     }
 }
 
@@ -1301,32 +2162,69 @@ mod report_areas {
     fn library() {
         // The library is what its entry reaches, by calls and the code addresses it
         // takes, short of the C runtime; game code that calls into it past the entry shows.
-        let (lib, inner, callback, leaked, crt) = (TEXT + 0x100, TEXT + 0x120, TEXT + 0x140, TEXT + 0x160, TEXT + 0x200);
+        let (lib, inner, callback, leaked, crt) = (
+            TEXT + 0x100,
+            TEXT + 0x120,
+            TEXT + 0x140,
+            TEXT + 0x160,
+            TEXT + 0x200,
+        );
         let mut prog = program(&[
-            (TEXT, cat(&[&call(TEXT, lib), &call(TEXT + 5, leaked), b"\xc3"])),
-            (lib, cat(&[&call(lib, inner), b"\x68", &le(&[callback as i64]), b"\x58\xc3"])),
-            (inner, cat(&[&call(inner, crt), &call(inner + 5, leaked), b"\xc3"])),
+            (
+                TEXT,
+                cat(&[&call(TEXT, lib), &call(TEXT + 5, leaked), b"\xc3"]),
+            ),
+            (
+                lib,
+                cat(&[
+                    &call(lib, inner),
+                    b"\x68",
+                    &le(&[callback as i64]),
+                    b"\x58\xc3",
+                ]),
+            ),
+            (
+                inner,
+                cat(&[&call(inner, crt), &call(inner + 5, leaked), b"\xc3"]),
+            ),
             (callback, b"\xc3".to_vec()),
             (leaked, b"\xc3".to_vec()),
             (crt, b"\xc3".to_vec()),
         ]);
         prog.discover().unwrap();
-        let table = |addr: u32| parse_table(&format!("crt = [{crt}, {}]\n[libraries.x]\ntitle = \"X\"\naddresses = [{addr}]\n", crt + 0x100)).unwrap();
+        let table = |addr: u32| {
+            parse_table(&format!(
+                "crt = [{crt}, {}]\n[libraries.x]\ntitle = \"X\"\naddresses = [{addr}]\n",
+                crt + 0x100
+            ))
+            .unwrap()
+        };
         let got = libraries(&prog, &table(lib), &OrdMap::new()).unwrap();
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].functions, set_of(&[lib, inner, callback, leaked]));
         assert_eq!(got[0].leaks.len(), 1);
         assert_eq!(got[0].leaks[&leaked], set_of(&[TEXT]));
-        assert_err(libraries(&prog, &table(lib + 0x23), &OrdMap::new()), "library x has entries 00404123, which are not functions");
+        assert_err(
+            libraries(&prog, &table(lib + 0x23), &OrdMap::new()),
+            "library x has entries 00404123, which are not functions",
+        );
     }
 
     #[test]
     fn dominators_of_a_join() {
         // 0 -> 1 -> 3, 0 -> 2 -> 3, 3 -> 4: 3 joins two paths.
-        let g: FxMap<i64, FxSet<i64>> =
-            [(0, set_of(&[1, 2])), (1, set_of(&[3])), (2, set_of(&[3])), (3, set_of(&[4]))].into_iter().collect();
+        let g: FxMap<i64, FxSet<i64>> = [
+            (0, set_of(&[1, 2])),
+            (1, set_of(&[3])),
+            (2, set_of(&[3])),
+            (3, set_of(&[4])),
+        ]
+        .into_iter()
+        .collect();
         let got = dominators(&g, 0);
-        let want: FxMap<i64, i64> = [(0, 0), (1, 0), (2, 0), (3, 0), (4, 3)].into_iter().collect();
+        let want: FxMap<i64, i64> = [(0, 0), (1, 0), (2, 0), (3, 0), (4, 3)]
+            .into_iter()
+            .collect();
         assert_eq!(got, want);
     }
 
@@ -1356,41 +2254,144 @@ mod report_areas {
         let f_a = entries_of(&[("f_a", a)]);
         let table = parse_table(&format!("{one}{two}{three}")).unwrap();
         let (subs, found) = subsystems(&prog, &table, &f_a, &no_outside(), &none).unwrap();
-        let seeds: Vec<(&str, FxSet<u32>)> = subs.iter().map(|s| (s.name.as_str(), s.seeds.clone())).collect();
-        assert_eq!(seeds, [("one", set_of(&[a])), ("two", set_of(&[b])), ("three", set_of(&[v]))]);
-        assert_eq!(found, found_of(&[(a, "one"), (b, "two"), (e, "two"), (v, "three"), (f, "three")]));
+        let seeds: Vec<(&str, FxSet<u32>)> = subs
+            .iter()
+            .map(|s| (s.name.as_str(), s.seeds.clone()))
+            .collect();
+        assert_eq!(
+            seeds,
+            [
+                ("one", set_of(&[a])),
+                ("two", set_of(&[b])),
+                ("three", set_of(&[v]))
+            ]
+        );
+        assert_eq!(
+            found,
+            found_of(&[
+                (a, "one"),
+                (b, "two"),
+                (e, "two"),
+                (v, "three"),
+                (f, "three")
+            ])
+        );
         // What is outside, as the C runtime, is no subsystem's.
-        assert_eq!(subsystems(&prog, &table, &f_a, &set_of(&[e, f]), &none).unwrap().1, found_of(&[(a, "one"), (b, "two"), (v, "three")]));
+        assert_eq!(
+            subsystems(&prog, &table, &f_a, &set_of(&[e, f]), &none)
+                .unwrap()
+                .1,
+            found_of(&[(a, "one"), (b, "two"), (v, "three")])
+        );
         // A seed that two subsystems list is neither's: b is a's then.
         let table = parse_table(&format!("[subsystems.one]\ntitle = \"One\"\nentries = [\"f_a*\"]\naddresses = [{b}]\n{two}{three}")).unwrap();
-        assert_eq!(subsystems(&prog, &table, &f_a, &no_outside(), &none).unwrap().1, found_of(&[(a, "one"), (b, "one"), (e, "one"), (v, "three"), (f, "three")]));
+        assert_eq!(
+            subsystems(&prog, &table, &f_a, &no_outside(), &none)
+                .unwrap()
+                .1,
+            found_of(&[
+                (a, "one"),
+                (b, "one"),
+                (e, "one"),
+                (v, "three"),
+                (f, "three")
+            ])
+        );
         // But one that a subsystem names, rather than matches by a pattern, is that
         // one's: b is two's again.
         let f_ab = entries_of(&[("f_a", a), ("f_b", b)]);
         let one_star = "[subsystems.one]\ntitle = \"One\"\nentries = [\"f_*\"]\n";
         let two_named = "[subsystems.two]\ntitle = \"Two\"\nentries = [\"f_b\"]\n";
         let table = parse_table(&format!("{one_star}{two_named}{three}")).unwrap();
-        assert_eq!(subsystems(&prog, &table, &f_ab, &no_outside(), &none).unwrap().1, found_of(&[(a, "one"), (b, "two"), (e, "two"), (v, "three"), (f, "three")]));
+        assert_eq!(
+            subsystems(&prog, &table, &f_ab, &no_outside(), &none)
+                .unwrap()
+                .1,
+            found_of(&[
+                (a, "one"),
+                (b, "two"),
+                (e, "two"),
+                (v, "three"),
+                (f, "three")
+            ])
+        );
         // Or another's address, and outside it is still no subsystem's.
-        let three_also = format!("[subsystems.three]\ntitle = \"Three\"\nvtables = [[{slot}, 1]]\naddresses = [{b}]\n");
+        let three_also = format!(
+            "[subsystems.three]\ntitle = \"Three\"\nvtables = [[{slot}, 1]]\naddresses = [{b}]\n"
+        );
         let table = parse_table(&format!("{one_star}{two_named}{three_also}")).unwrap();
-        assert_eq!(subsystems(&prog, &table, &f_ab, &no_outside(), &none).unwrap().1, found_of(&[(a, "one"), (b, "two"), (e, "two"), (v, "three"), (f, "three")]));
-        assert_eq!(subsystems(&prog, &table, &f_ab, &set_of(&[b, e]), &none).unwrap().1, found_of(&[(a, "one"), (v, "three"), (f, "three")]));
+        assert_eq!(
+            subsystems(&prog, &table, &f_ab, &no_outside(), &none)
+                .unwrap()
+                .1,
+            found_of(&[
+                (a, "one"),
+                (b, "two"),
+                (e, "two"),
+                (v, "three"),
+                (f, "three")
+            ])
+        );
+        assert_eq!(
+            subsystems(&prog, &table, &f_ab, &set_of(&[b, e]), &none)
+                .unwrap()
+                .1,
+            found_of(&[(a, "one"), (v, "three"), (f, "three")])
+        );
         // One that two subsystems name is neither's.
         let three_named = "[subsystems.three]\ntitle = \"Three\"\nentries = [\"f_b\"]\n";
         let table = parse_table(&format!("{one_star}{two_named}{three_named}")).unwrap();
-        assert_eq!(subsystems(&prog, &table, &f_ab, &no_outside(), &none).unwrap().1, found_of(&[(a, "one"), (b, "one"), (e, "one")]));
-        let bad = |text: &str, entries: &OrdMap<String, u32>| subsystems(&prog, &parse_table(text).unwrap(), entries, &no_outside(), &none).map(|r| r.1);
-        assert_err(bad("[subsystems.one]\ntitle = \"One\"\nentries = [\"g_*\"]\n", &f_a), "subsystem one's entry g_\\* is no function");
-        assert_err(bad(&format!("[subsystems.one]\ntitle = \"One\"\naddresses = [{}]\n", TEXT + 0x123), &OrdMap::new()), "subsystem one has 00404123, which is not a function");
-        assert_err(bad(&format!("[subsystems.one]\ntitle = \"One\"\nvtables = [[{slot}, 2]]\n"), &OrdMap::new()), "vtable 00405200 has 00000000 in slot 0x4");
+        assert_eq!(
+            subsystems(&prog, &table, &f_ab, &no_outside(), &none)
+                .unwrap()
+                .1,
+            found_of(&[(a, "one"), (b, "one"), (e, "one")])
+        );
+        let bad = |text: &str, entries: &OrdMap<String, u32>| {
+            subsystems(
+                &prog,
+                &parse_table(text).unwrap(),
+                entries,
+                &no_outside(),
+                &none,
+            )
+            .map(|r| r.1)
+        };
+        assert_err(
+            bad(
+                "[subsystems.one]\ntitle = \"One\"\nentries = [\"g_*\"]\n",
+                &f_a,
+            ),
+            "subsystem one's entry g_\\* is no function",
+        );
+        assert_err(
+            bad(
+                &format!(
+                    "[subsystems.one]\ntitle = \"One\"\naddresses = [{}]\n",
+                    TEXT + 0x123
+                ),
+                &OrdMap::new(),
+            ),
+            "subsystem one has 00404123, which is not a function",
+        );
+        assert_err(
+            bad(
+                &format!("[subsystems.one]\ntitle = \"One\"\nvtables = [[{slot}, 2]]\n"),
+                &OrdMap::new(),
+            ),
+            "vtable 00405200 has 00000000 in slot 0x4",
+        );
     }
 
     #[test]
     fn folders_of_code() {
         let src = TempDir::new();
         std::fs::create_dir_all(src.join("crt")).unwrap();
-        std::fs::write(src.join("crt/a.cpp"), "CIV3_HAND_WRITTEN(_getptd);\nCIV3_CDECL(strlen) {\n}\nCIV3_THISCALL(f, 1) {\n}\n").unwrap();
+        std::fs::write(
+            src.join("crt/a.cpp"),
+            "CIV3_HAND_WRITTEN(_getptd);\nCIV3_CDECL(strlen) {\n}\nCIV3_THISCALL(f, 1) {\n}\n",
+        )
+        .unwrap();
         let got = folders(src.path()).unwrap();
         assert_eq!(got.len(), 2);
         assert_eq!(got["strlen"], "C runtime");
@@ -1426,16 +2427,43 @@ mod dropped_libraries {
     }
 
     fn lib_entry(is_dropped: bool) -> Overrides {
-        [(LIB, Override { level: "readable".into(), dropped: is_dropped, ..Override::new("lib", LIB, "eax") })].into_iter().collect()
+        [(
+            LIB,
+            Override {
+                level: "readable".into(),
+                dropped: is_dropped,
+                ..Override::new("lib", LIB, "eax")
+            },
+        )]
+        .into_iter()
+        .collect()
     }
 
-    fn emitted_code(prog: &mut Program, gone: FxSet<u32>, traps: FxSet<u32>, include_module: bool) -> String {
+    fn emitted_code(
+        prog: &mut Program,
+        gone: FxSet<u32>,
+        traps: FxSet<u32>,
+        include_module: bool,
+    ) -> String {
         let out = TempDir::new();
         let ovs = lib_entry(true);
-        emit_module(prog, "ut", out.path(), EmitOptions { overrides: Some(&ovs), dropped: gone, traps, ..EmitOptions::default() }).unwrap();
+        emit_module(
+            prog,
+            "ut",
+            out.path(),
+            EmitOptions {
+                overrides: Some(&ovs),
+                dropped: gone,
+                traps,
+                ..EmitOptions::default()
+            },
+        )
+        .unwrap();
         let mut code = String::new();
         for n in read_dir_names(out.path()) {
-            if n.contains("_part_") || (include_module && (n.ends_with("_module.cpp") || n.ends_with("_funcs.h"))) {
+            if n.contains("_part_")
+                || (include_module && (n.ends_with("_module.cpp") || n.ends_with("_funcs.h")))
+            {
                 code.push_str(&std::fs::read_to_string(out.join(&n)).unwrap());
             }
         }
@@ -1445,10 +2473,22 @@ mod dropped_libraries {
     #[test]
     fn dropped_functions() {
         let mut prog = game_program(vec![]);
-        assert_eq!(dropped(&prog, &areas(""), &lib_entry(true)).unwrap(), Dropped { gone: set_of(&[INNER]), traps: FxSet::default() });
+        assert_eq!(
+            dropped(&prog, &areas(""), &lib_entry(true)).unwrap(),
+            Dropped {
+                gone: set_of(&[INNER]),
+                traps: FxSet::default()
+            }
+        );
         // Not until every entry has dropped = true, and not without overrides.
-        assert_eq!(dropped(&prog, &areas(""), &lib_entry(false)).unwrap(), Dropped::default());
-        assert_eq!(dropped(&prog, &areas(""), &Overrides::new()).unwrap(), Dropped::default());
+        assert_eq!(
+            dropped(&prog, &areas(""), &lib_entry(false)).unwrap(),
+            Dropped::default()
+        );
+        assert_eq!(
+            dropped(&prog, &areas(""), &Overrides::new()).unwrap(),
+            Dropped::default()
+        );
         let code = emitted_code(&mut prog, set_of(&[INNER]), FxSet::default(), true);
         assert!(code.contains(&format!("{{0x{LIB:08x}u, ut_lib}},")));
         assert!(!code.contains(&format!("ut_{INNER:08x}")));
@@ -1460,11 +2500,29 @@ mod dropped_libraries {
         // Game code that calls the library past its entry, or takes the address of one
         // of its functions, keeps it.
         let prog = game_program(call(TEXT + 5, INNER));
-        assert_err(dropped(&prog, &areas(""), &lib_entry(true)), &format!("{TEXT:08x}, outside it, calls its {INNER:08x}"));
+        assert_err(
+            dropped(&prog, &areas(""), &lib_entry(true)),
+            &format!("{TEXT:08x}, outside it, calls its {INNER:08x}"),
+        );
         let prog = game_program(cat(&[b"\x68", &le(&[INNER as i64]), b"\x58"]));
-        assert_err(dropped(&prog, &areas(""), &lib_entry(true)), &format!("{TEXT:08x}, outside it, takes the address of its {INNER:08x}"));
-        let crt: Overrides = [(CRT, Override { level: "readable".into(), dropped: true, ..Override::new("crt", CRT, "eax") })].into_iter().collect();
-        assert_err(dropped(&prog, &areas(""), &with(lib_entry(true), crt)), r"\[crt\] has dropped = true, but it is the entry of no ");
+        assert_err(
+            dropped(&prog, &areas(""), &lib_entry(true)),
+            &format!("{TEXT:08x}, outside it, takes the address of its {INNER:08x}"),
+        );
+        let crt: Overrides = [(
+            CRT,
+            Override {
+                level: "readable".into(),
+                dropped: true,
+                ..Override::new("crt", CRT, "eax")
+            },
+        )]
+        .into_iter()
+        .collect();
+        assert_err(
+            dropped(&prog, &areas(""), &with(lib_entry(true), crt)),
+            r"\[crt\] has dropped = true, but it is the entry of no ",
+        );
     }
 
     #[test]
@@ -1474,7 +2532,10 @@ mod dropped_libraries {
         let dead = TEXT + 0x180;
         let mut prog = program_with(
             &[
-                (TEXT, cat(&[&call(TEXT, LIB), &call(TEXT + 5, INNER), b"\xc3"])),
+                (
+                    TEXT,
+                    cat(&[&call(TEXT, LIB), &call(TEXT + 5, INNER), b"\xc3"]),
+                ),
                 (LIB, cat(&[&call(LIB, CRT), b"\xc3"])),
                 (INNER, b"\xc3".to_vec()),
                 (dead, cat(&[&call(dead, LIB), b"\xc3"])),
@@ -1483,22 +2544,48 @@ mod dropped_libraries {
             &[entry(dead)],
         );
         prog.discover().unwrap();
-        let table = areas(&format!("code = [[{LIB}, {CRT}]]\nunreachable = [{INNER}]\n"));
-        assert_eq!(dropped(&prog, &table, &lib_entry(true)).unwrap(), Dropped { gone: set_of(&[dead]), traps: set_of(&[INNER]) });
+        let table = areas(&format!(
+            "code = [[{LIB}, {CRT}]]\nunreachable = [{INNER}]\n"
+        ));
+        assert_eq!(
+            dropped(&prog, &table, &lib_entry(true)).unwrap(),
+            Dropped {
+                gone: set_of(&[dead]),
+                traps: set_of(&[INNER])
+            }
+        );
         let code = emitted_code(&mut prog, set_of(&[dead]), set_of(&[INNER]), false);
-        assert!(code.contains(&format!("rc::trap(c, 0x{INNER:08x}u, \"an entry of a dropped library")));
+        assert!(code.contains(&format!(
+            "rc::trap(c, 0x{INNER:08x}u, \"an entry of a dropped library"
+        )));
         assert!(!code.contains(&format!("ut_{dead:08x}")));
-        let table = areas(&format!("code = [[{LIB}, {CRT}]]\nunreachable = [{INNER}, {LIB}]\n"));
-        assert_err(dropped(&prog, &table, &lib_entry(true)), r"\[lib\] is hand-written, but .* as an entry nothing reaches");
-        let table = areas(&format!("code = [[{INNER}, {CRT}]]\nunreachable = [{INNER}]\n"));
-        assert_err(dropped(&prog, &table, &lib_entry(true)), &format!("library x has entries {LIB:08x} outside its code"));
+        let table = areas(&format!(
+            "code = [[{LIB}, {CRT}]]\nunreachable = [{INNER}, {LIB}]\n"
+        ));
+        assert_err(
+            dropped(&prog, &table, &lib_entry(true)),
+            r"\[lib\] is hand-written, but .* as an entry nothing reaches",
+        );
+        let table = areas(&format!(
+            "code = [[{INNER}, {CRT}]]\nunreachable = [{INNER}]\n"
+        ));
+        assert_err(
+            dropped(&prog, &table, &lib_entry(true)),
+            &format!("library x has entries {LIB:08x} outside its code"),
+        );
     }
 
     #[test]
     fn unhashed_ranges() {
-        assert_eq!(unhashed(&areas("output = [[0x500010, 4], [0x500000, 8]]\n")).unwrap(), [(0x500000, 8), (0x500010, 4)]);
+        assert_eq!(
+            unhashed(&areas("output = [[0x500010, 4], [0x500000, 8]]\n")).unwrap(),
+            [(0x500000, 8), (0x500010, 4)]
+        );
         assert!(unhashed(&areas("")).unwrap().is_empty());
-        assert_err(unhashed(&areas("output = [[0x500000]]\n")), r"library x has output \[5242880\], not");
+        assert_err(
+            unhashed(&areas("output = [[0x500000]]\n")),
+            r"library x has output \[5242880\], not",
+        );
     }
 }
 
@@ -1511,12 +2598,18 @@ mod strays {
         let dir = TempDir::new();
         let path = dir.join("o.toml");
         std::fs::write(&path, text).unwrap();
-        Ok(load_strays(&path)?.iter().map(|(k, v)| (*k, v.clone())).collect())
+        Ok(load_strays(&path)?
+            .iter()
+            .map(|(k, v)| (*k, v.clone()))
+            .collect())
     }
 
     #[test]
     fn loads() {
-        assert_eq!(load("[strays]\n0x00401000 = [0x401004]\n").unwrap(), [(0x401000, vec![0x401004])]);
+        assert_eq!(
+            load("[strays]\n0x00401000 = [0x401004]\n").unwrap(),
+            [(0x401000, vec![0x401004])]
+        );
         assert!(load("[f]\naddress = 1\n").unwrap().is_empty());
         for (bad, err) in [
             ("[strays]\nf = [1]\n", "not the address"),
@@ -1534,21 +2627,38 @@ mod strays {
         // FN: mov eax, imm32; ret. Data points at its second byte (inside the mov) and
         // at its ret.
         let f = FN;
-        let code = vec![(TEXT, cat(&[&call(TEXT, f), b"\xc3"])), (f, b"\xb8\x01\x02\x03\x04\xc3".to_vec()), (DATA + 0x20, le(&[(f + 1) as i64, (f + 5) as i64]))];
+        let code = vec![
+            (TEXT, cat(&[&call(TEXT, f), b"\xc3"])),
+            (f, b"\xb8\x01\x02\x03\x04\xc3".to_vec()),
+            (DATA + 0x20, le(&[(f + 1) as i64, (f + 5) as i64])),
+        ];
         let mut prog = program(&code);
         prog.discover().unwrap();
         assert!(prog.scanned.contains(&(f + 5)));
         // The scan takes none inside an instruction of a function it knows, but one it
         // builds later can cover it (0x00544450); as if it did:
         prog.scanned.insert(f + 1);
-        let strays = |va: u32, places: &[u32]| -> OrdMap<u32, Vec<i64>> { [(va, places.iter().map(|p| *p as i64).collect())].into_iter().collect() };
+        let strays = |va: u32, places: &[u32]| -> OrdMap<u32, Vec<i64>> {
+            [(va, places.iter().map(|p| *p as i64).collect())]
+                .into_iter()
+                .collect()
+        };
         let empty = Overrides::new();
         check_strays(&prog, &strays(f, &[f + 1, f + 5]), &empty).unwrap();
         assert_err(check_strays(&prog, &strays(f, &[f]), &empty), "no entry");
-        assert_err(check_strays(&prog, &strays(TEXT, &[f + 5]), &empty), "no entry");
-        assert_err(check_strays(&prog, &strays(f + 2, &[f + 5]), &empty), "not the entry of a function");
+        assert_err(
+            check_strays(&prog, &strays(TEXT, &[f + 5]), &empty),
+            "no entry",
+        );
+        assert_err(
+            check_strays(&prog, &strays(f + 2, &[f + 5]), &empty),
+            "not the entry of a function",
+        );
         let hand: Overrides = [(f, override_of(f, "helper"))].into_iter().collect();
-        assert_err(check_strays(&prog, &strays(f, &[f + 5]), &hand), "hand-written");
+        assert_err(
+            check_strays(&prog, &strays(f, &[f + 5]), &hand),
+            "hand-written",
+        );
     }
 
     #[test]
@@ -1574,7 +2684,8 @@ mod strays {
         assert_eq!(shared(&prog, &found, &none), set_of(&[d]));
         // Without b, e is shared too; as a stray, b is no function.
         assert_eq!(shared(&prog, &found, &set_of(&[b])), set_of(&[d, e]));
-        let (_, found) = subsystems(&prog, &table, &OrdMap::new(), &no_outside(), &set_of(&[b])).unwrap();
+        let (_, found) =
+            subsystems(&prog, &table, &OrdMap::new(), &no_outside(), &set_of(&[b])).unwrap();
         assert_eq!(found, found_of(&[(a, "one"), (c, "two")]));
     }
 }
@@ -1588,23 +2699,36 @@ mod scratch_registers {
     /// What callers read of what `fn`, by default CALLEE, leaves.
     fn prog_of(code: &[(u32, Vec<u8>)]) -> Program {
         // The callees are entries even where only a jump leads to them.
-        let functions: Vec<MetaFunction> = [CALLEE, CALLEE2].into_iter().filter(|va| code.iter().any(|(a, _)| a == va)).map(entry).collect();
+        let functions: Vec<MetaFunction> = [CALLEE, CALLEE2]
+            .into_iter()
+            .filter(|va| code.iter().any(|(a, _)| a == va))
+            .map(entry)
+            .collect();
         let mut prog = program_with(code, &functions);
         prog.discover().unwrap();
         prog
     }
 
     fn reads_of(res: &registers::Analysis, f: u32) -> Vec<(String, Vec<String>)> {
-        levels(res.ret[&f]).into_iter().map(|(k, v)| (k.to_string(), v)).collect()
+        levels(res.ret[&f])
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect()
     }
 
     fn known(parts: &[&str]) -> Vec<(String, Vec<String>)> {
-        vec![("known".to_string(), parts.iter().map(|p| p.to_string()).collect())]
+        vec![(
+            "known".to_string(),
+            parts.iter().map(|p| p.to_string()).collect(),
+        )]
     }
 
     /// The instructions that read what `f` leaves, and how.
     fn readers(res: &registers::Analysis, f: u32) -> BTreeSet<(u32, How)> {
-        res.trace(f, registers::ALL, &FxSet::default(), false).keys().map(|(_, ip, how)| (*ip, *how)).collect()
+        res.trace(f, registers::ALL, &FxSet::default(), false)
+            .keys()
+            .map(|(_, ip, how)| (*ip, *how))
+            .collect()
     }
 
     fn one(ip: u32, how: How) -> BTreeSet<(u32, How)> {
@@ -1618,7 +2742,10 @@ mod scratch_registers {
     #[test]
     fn read_after_call() {
         // call CALLEE; mov eax, ecx; ret: ecx is what CALLEE (mov ecx, 1; ret) leaves.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), b"\x8b\xc1\xc3"])), (CALLEE, b"\xb9\x01\0\0\0\xc3".to_vec())]);
+        let prog = prog_of(&[
+            (TEXT, cat(&[&call(TEXT, CALLEE), b"\x8b\xc1\xc3"])),
+            (CALLEE, b"\xb9\x01\0\0\0\xc3".to_vec()),
+        ]);
         let res = registers::analyze(&prog, true);
         assert_eq!(reads_of(&res, CALLEE), known(&["ecx"]));
         assert_eq!(readers(&res, CALLEE), one(TEXT + 5, How::Use));
@@ -1627,32 +2754,60 @@ mod scratch_registers {
     #[test]
     fn noreturn() {
         // As read_after_call, with CALLEE one that never returns.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), b"\x8b\xc1\xc3"])), (CALLEE, b"\xb9\x01\0\0\0\xc3".to_vec())]);
+        let prog = prog_of(&[
+            (TEXT, cat(&[&call(TEXT, CALLEE), b"\x8b\xc1\xc3"])),
+            (CALLEE, b"\xb9\x01\0\0\0\xc3".to_vec()),
+        ]);
         let res = registers::analyze(&prog, true);
         let ecx = mask(R::ECX);
         assert!(res.trace(CALLEE, ecx, &set_of(&[CALLEE]), false).is_empty());
         let got = res.trace_sorted(CALLEE, ecx, &FxSet::default(), false);
-        assert_eq!(got.into_iter().collect::<Vec<_>>(), [((TEXT, TEXT + 5, How::Use), ecx)]);
+        assert_eq!(
+            got.into_iter().collect::<Vec<_>>(),
+            [((TEXT, TEXT + 5, How::Use), ecx)]
+        );
     }
 
     #[test]
     fn written_first() {
         // call CALLEE; xor ecx, ecx; mov eax, ecx; ret
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), b"\x33\xc9\x8b\xc1\xc3"])), (CALLEE, b"\xc3".to_vec())]);
-        assert_eq!(reads_of(&registers::analyze(&prog, true), CALLEE), no_reads());
+        let prog = prog_of(&[
+            (TEXT, cat(&[&call(TEXT, CALLEE), b"\x33\xc9\x8b\xc1\xc3"])),
+            (CALLEE, b"\xc3".to_vec()),
+        ]);
+        assert_eq!(
+            reads_of(&registers::analyze(&prog, true), CALLEE),
+            no_reads()
+        );
     }
 
     #[test]
     fn parts() {
         // call CALLEE; mov cl, 1; movzx eax, cx; and edx, 0FFFFh; ret: ch, and dx, which the and keeps.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), b"\xb1\x01\x0f\xb7\xc1\x81\xe2\xff\xff\0\0\xc3"])), (CALLEE, b"\xc3".to_vec())]);
-        assert_eq!(reads_of(&registers::analyze(&prog, true), CALLEE), known(&["ch", "dx"]));
+        let prog = prog_of(&[
+            (
+                TEXT,
+                cat(&[
+                    &call(TEXT, CALLEE),
+                    b"\xb1\x01\x0f\xb7\xc1\x81\xe2\xff\xff\0\0\xc3",
+                ]),
+            ),
+            (CALLEE, b"\xc3".to_vec()),
+        ]);
+        assert_eq!(
+            reads_of(&registers::analyze(&prog, true), CALLEE),
+            known(&["ch", "dx"])
+        );
     }
 
     #[test]
     fn through_return() {
         // TEXT: call CALLEE2; mov eax, edx; ret. CALLEE2: call CALLEE; ret, so CALLEE's edx is what TEXT reads.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE2), b"\x8b\xc2\xc3"])), (CALLEE2, cat(&[&call(CALLEE2, CALLEE), b"\xc3"])), (CALLEE, b"\xc3".to_vec())]);
+        let prog = prog_of(&[
+            (TEXT, cat(&[&call(TEXT, CALLEE2), b"\x8b\xc2\xc3"])),
+            (CALLEE2, cat(&[&call(CALLEE2, CALLEE), b"\xc3"])),
+            (CALLEE, b"\xc3".to_vec()),
+        ]);
         let res = registers::analyze(&prog, true);
         assert_eq!(reads_of(&res, CALLEE), known(&["edx"]));
         assert_eq!(readers(&res, CALLEE), one(TEXT + 5, How::Use));
@@ -1661,7 +2816,11 @@ mod scratch_registers {
     #[test]
     fn tail_jump() {
         // CALLEE2: jmp CALLEE, so its callers read what CALLEE leaves.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE2), b"\x8b\xc2\xc3"])), (CALLEE2, jmp(CALLEE2, CALLEE)), (CALLEE, b"\xc3".to_vec())]);
+        let prog = prog_of(&[
+            (TEXT, cat(&[&call(TEXT, CALLEE2), b"\x8b\xc2\xc3"])),
+            (CALLEE2, jmp(CALLEE2, CALLEE)),
+            (CALLEE, b"\xc3".to_vec()),
+        ]);
         let res = registers::analyze(&prog, true);
         assert_eq!(reads_of(&res, CALLEE), known(&["edx"]));
         assert_eq!(res.tails.len(), 1);
@@ -1671,7 +2830,18 @@ mod scratch_registers {
     #[test]
     fn through_callee() {
         // call CALLEE; call CALLEE2; mov eax, ecx; ret: CALLEE2 (ret) leaves ecx as CALLEE left it.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), &call(TEXT + 5, CALLEE2), b"\x8b\xc1\xc3"])), (CALLEE, b"\xc3".to_vec()), (CALLEE2, b"\xc3".to_vec())]);
+        let prog = prog_of(&[
+            (
+                TEXT,
+                cat(&[
+                    &call(TEXT, CALLEE),
+                    &call(TEXT + 5, CALLEE2),
+                    b"\x8b\xc1\xc3",
+                ]),
+            ),
+            (CALLEE, b"\xc3".to_vec()),
+            (CALLEE2, b"\xc3".to_vec()),
+        ]);
         let res = registers::analyze(&prog, true);
         assert_eq!(reads_of(&res, CALLEE), known(&["ecx"]));
         assert_eq!(reads_of(&res, CALLEE2), known(&["ecx"]));
@@ -1681,7 +2851,14 @@ mod scratch_registers {
     fn argument() {
         // call CALLEE; call CALLEE2; ret, with CALLEE2: mov eax, [ecx]; ret, a method
         // whose this is whatever CALLEE left in ecx.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), &call(TEXT + 5, CALLEE2), b"\xc3"])), (CALLEE, b"\xc3".to_vec()), (CALLEE2, b"\x8b\x01\xc3".to_vec())]);
+        let prog = prog_of(&[
+            (
+                TEXT,
+                cat(&[&call(TEXT, CALLEE), &call(TEXT + 5, CALLEE2), b"\xc3"]),
+            ),
+            (CALLEE, b"\xc3".to_vec()),
+            (CALLEE2, b"\x8b\x01\xc3".to_vec()),
+        ]);
         let res = registers::analyze(&prog, true);
         assert_eq!(reads_of(&res, CALLEE), known(&["ecx"]));
         assert_eq!(readers(&res, CALLEE), one(CALLEE2, How::Use));
@@ -1690,9 +2867,15 @@ mod scratch_registers {
     #[test]
     fn push() {
         // call CALLEE; push ecx; pop eax; ret: ecx only goes on the stack.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), b"\x51\x58\xc3"])), (CALLEE, b"\xc3".to_vec())]);
+        let prog = prog_of(&[
+            (TEXT, cat(&[&call(TEXT, CALLEE), b"\x51\x58\xc3"])),
+            (CALLEE, b"\xc3".to_vec()),
+        ]);
         let res = registers::analyze(&prog, true);
-        assert_eq!(reads_of(&res, CALLEE), vec![("pushed".to_string(), vec!["ecx".to_string()])]);
+        assert_eq!(
+            reads_of(&res, CALLEE),
+            vec![("pushed".to_string(), vec!["ecx".to_string()])]
+        );
         assert_eq!(readers(&res, CALLEE), one(TEXT + 5, How::Push));
     }
 
@@ -1700,19 +2883,43 @@ mod scratch_registers {
     fn indirect() {
         // call [DATA+0x10]; mov eax, edx; ret, with CALLEE's address at DATA+0x10:
         // whatever an indirect call may reach is maybe read.
-        let prog = prog_of(&[(TEXT, cat(&[b"\xff\x15", &le(&[(DATA + 0x10) as i64]), b"\x8b\xc2\xc3"])), (CALLEE, b"\xc3".to_vec()), (DATA + 0x10, le(&[CALLEE as i64]))]);
+        let prog = prog_of(&[
+            (
+                TEXT,
+                cat(&[b"\xff\x15", &le(&[(DATA + 0x10) as i64]), b"\x8b\xc2\xc3"]),
+            ),
+            (CALLEE, b"\xc3".to_vec()),
+            (DATA + 0x10, le(&[CALLEE as i64])),
+        ]);
         let res = registers::analyze(&prog, true);
         let maybe = vec![("maybe".to_string(), vec!["edx".to_string()])];
         assert_eq!(reads_of(&res, CALLEE), maybe);
         assert!(res.indirect.contains(&CALLEE));
-        assert_eq!(levels(res.indirect_reads), vec![("maybe", vec!["edx".to_string()])]);
+        assert_eq!(
+            levels(res.indirect_reads),
+            vec![("maybe", vec!["edx".to_string()])]
+        );
     }
 
     #[test]
     fn import() {
         // call CALLEE; call [IAT_SLOT]; mov eax, ecx; ret: the import leaves its own ecx.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), b"\xff\x15", &le(&[IAT_SLOT as i64]), b"\x8b\xc1\xc3"])), (CALLEE, b"\xc3".to_vec())]);
-        assert_eq!(reads_of(&registers::analyze(&prog, true), CALLEE), no_reads());
+        let prog = prog_of(&[
+            (
+                TEXT,
+                cat(&[
+                    &call(TEXT, CALLEE),
+                    b"\xff\x15",
+                    &le(&[IAT_SLOT as i64]),
+                    b"\x8b\xc1\xc3",
+                ]),
+            ),
+            (CALLEE, b"\xc3".to_vec()),
+        ]);
+        assert_eq!(
+            reads_of(&registers::analyze(&prog, true), CALLEE),
+            no_reads()
+        );
     }
 
     #[test]
@@ -1720,7 +2927,18 @@ mod scratch_registers {
         // call CALLEE; call CALLEE2; mov eax, ecx; ret, with CALLEE2: mov eax, [ecx];
         // mov ecx, 5; ret: CALLEE's ecx is CALLEE2's this, and the read after CALLEE2
         // is of CALLEE2's own ecx.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), &call(TEXT + 5, CALLEE2), b"\x8b\xc1\xc3"])), (CALLEE, b"\xc3".to_vec()), (CALLEE2, b"\x8b\x01\xb9\x05\0\0\0\xc3".to_vec())]);
+        let prog = prog_of(&[
+            (
+                TEXT,
+                cat(&[
+                    &call(TEXT, CALLEE),
+                    &call(TEXT + 5, CALLEE2),
+                    b"\x8b\xc1\xc3",
+                ]),
+            ),
+            (CALLEE, b"\xc3".to_vec()),
+            (CALLEE2, b"\x8b\x01\xb9\x05\0\0\0\xc3".to_vec()),
+        ]);
         let res = registers::analyze(&prog, true);
         assert_eq!(reads_of(&res, CALLEE), known(&["ecx"]));
         assert_eq!(readers(&res, CALLEE), one(CALLEE2, How::Use));
@@ -1732,16 +2950,23 @@ mod scratch_registers {
         // The instructions whose result does not depend on (some of) a register: what
         // TEXT reads after CALLEE.
         let cases: [(&[u8], Vec<(String, Vec<String>)>); 6] = [
-            (b"\x1b\xc0", no_reads()),                      // sbb eax, eax
-            (b"\x83\xc8\xff", no_reads()),                  // or eax, -1
-            (b"\x80\xe4\x0f", known(&["ah"])),              // and ah, 0Fh
-            (b"\x80\xe4\x00", no_reads()),                  // and ah, 0
+            (b"\x1b\xc0", no_reads()),                         // sbb eax, eax
+            (b"\x83\xc8\xff", no_reads()),                     // or eax, -1
+            (b"\x80\xe4\x0f", known(&["ah"])),                 // and ah, 0Fh
+            (b"\x80\xe4\x00", no_reads()),                     // and ah, 0
             (b"\xa9\x00\x00\x01\x00", known(&["eax[16:31]"])), // test eax, 10000h
-            (b"\xff\x70\x04", known(&["eax"])),             // push [eax+4]: eax is an address
+            (b"\xff\x70\x04", known(&["eax"])),                // push [eax+4]: eax is an address
         ];
         for (code, read) in cases {
-            let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), code, b"\xc3"])), (CALLEE, b"\xc3".to_vec())]);
-            assert_eq!(reads_of(&registers::analyze(&prog, true), CALLEE), read, "{code:x?}");
+            let prog = prog_of(&[
+                (TEXT, cat(&[&call(TEXT, CALLEE), code, b"\xc3"])),
+                (CALLEE, b"\xc3".to_vec()),
+            ]);
+            assert_eq!(
+                reads_of(&registers::analyze(&prog, true), CALLEE),
+                read,
+                "{code:x?}"
+            );
         }
     }
 
@@ -1749,7 +2974,18 @@ mod scratch_registers {
     fn rep() {
         // call CALLEE; call CALLEE2; mov eax, ecx; ret, with CALLEE2: rep movsb; ret,
         // which counts with CALLEE's ecx and leaves its own, 0.
-        let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), &call(TEXT + 5, CALLEE2), b"\x8b\xc1\xc3"])), (CALLEE, b"\xc3".to_vec()), (CALLEE2, b"\xf3\xa4\xc3".to_vec())]);
+        let prog = prog_of(&[
+            (
+                TEXT,
+                cat(&[
+                    &call(TEXT, CALLEE),
+                    &call(TEXT + 5, CALLEE2),
+                    b"\x8b\xc1\xc3",
+                ]),
+            ),
+            (CALLEE, b"\xc3".to_vec()),
+            (CALLEE2, b"\xf3\xa4\xc3".to_vec()),
+        ]);
         let res = registers::analyze(&prog, true);
         assert_eq!(reads_of(&res, CALLEE), known(&["ecx"]));
         assert_eq!(readers(&res, CALLEE), one(CALLEE2, How::Use));
@@ -1761,17 +2997,46 @@ mod scratch_registers {
         // merged with a lower half the code replaced. call CALLEE2; and dl, 0FEh; mov
         // eax, edx: the and changes CALLEE2's dl bit by bit, so edx is still its value.
         let prog = prog_of(&[
-            (TEXT, cat(&[&call(TEXT, CALLEE), b"\x66\xb9\x01\x00\x03\xc1", &call(TEXT + 11, CALLEE2), b"\x80\xe2\xfe\x8b\xc2\xc3"])),
+            (
+                TEXT,
+                cat(&[
+                    &call(TEXT, CALLEE),
+                    b"\x66\xb9\x01\x00\x03\xc1",
+                    &call(TEXT + 11, CALLEE2),
+                    b"\x80\xe2\xfe\x8b\xc2\xc3",
+                ]),
+            ),
             (CALLEE, b"\xc3".to_vec()),
             (CALLEE2, b"\xc3".to_vec()),
         ]);
         let res = registers::analyze(&prog, true);
         let nobody = FxSet::default();
         let (ecx, edx) = (mask(R::ECX), mask(R::EDX));
-        let got: Vec<_> = res.trace_sorted(CALLEE, ecx, &nobody, false).into_iter().collect();
-        assert_eq!(got, [((TEXT, TEXT + 9, How::Merge), registers::parse(&["ecx[16:31]"]).unwrap())]);
-        let got: Vec<_> = res.trace_sorted(CALLEE2, edx, &nobody, false).into_iter().collect();
-        assert_eq!(got, [((TEXT, TEXT + 16, How::Use), registers::parse(&["dl"]).unwrap()), ((TEXT, TEXT + 19, How::Use), edx)]);
+        let got: Vec<_> = res
+            .trace_sorted(CALLEE, ecx, &nobody, false)
+            .into_iter()
+            .collect();
+        assert_eq!(
+            got,
+            [(
+                (TEXT, TEXT + 9, How::Merge),
+                registers::parse(&["ecx[16:31]"]).unwrap()
+            )]
+        );
+        let got: Vec<_> = res
+            .trace_sorted(CALLEE2, edx, &nobody, false)
+            .into_iter()
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (
+                    (TEXT, TEXT + 16, How::Use),
+                    registers::parse(&["dl"]).unwrap()
+                ),
+                ((TEXT, TEXT + 19, How::Use), edx)
+            ]
+        );
     }
 
     #[test]
@@ -1779,12 +3044,29 @@ mod scratch_registers {
         // Reads of an upper part above a part the code replaced that are no merges:
         // CALLEE's ch alone (mov cl, 1; mov [DATA], ch), and its upper half moved down
         // (mov cx, ax; shr ecx, 16).
-        let (ch, upper) = (registers::parse(&["ch"]).unwrap(), registers::parse(&["ecx[16:31]"]).unwrap());
+        let (ch, upper) = (
+            registers::parse(&["ch"]).unwrap(),
+            registers::parse(&["ecx[16:31]"]).unwrap(),
+        );
         let ecx = mask(R::ECX);
-        for (code, how, parts) in [(cat(&[b"\xb1\x01\x88\x2d", &le(&[DATA as i64])]), How::Store, ch), (b"\x66\x8b\xc8\xc1\xe9\x10".to_vec(), How::Use, upper)] {
-            let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), &code, b"\xc3"])), (CALLEE, b"\xc3".to_vec())]);
+        for (code, how, parts) in [
+            (
+                cat(&[b"\xb1\x01\x88\x2d", &le(&[DATA as i64])]),
+                How::Store,
+                ch,
+            ),
+            (b"\x66\x8b\xc8\xc1\xe9\x10".to_vec(), How::Use, upper),
+        ] {
+            let prog = prog_of(&[
+                (TEXT, cat(&[&call(TEXT, CALLEE), &code, b"\xc3"])),
+                (CALLEE, b"\xc3".to_vec()),
+            ]);
             let res = registers::analyze(&prog, true);
-            let got: Vec<(How, u32)> = res.trace(CALLEE, ecx, &FxSet::default(), false).into_iter().map(|(k, v)| (k.2, v)).collect();
+            let got: Vec<(How, u32)> = res
+                .trace(CALLEE, ecx, &FxSet::default(), false)
+                .into_iter()
+                .map(|(k, v)| (k.2, v))
+                .collect();
             assert_eq!(got, [(how, parts)]);
         }
     }
@@ -1794,9 +3076,19 @@ mod scratch_registers {
         // call CALLEE; cmp eax, -1; jne +3; or ecx, eax; ret; mov ecx, 1; ret: the or
         // gives -1 whatever CALLEE's ecx is, so its read is independent (audit.rs). Not
         // with je, or with eax written after the cmp (mov eax, 5 before the jne).
-        let cases: [(&[u8], bool); 3] = [(b"\x83\xf8\xff\x75\x03", true), (b"\x83\xf8\xff\x74\x03", false), (b"\x83\xf8\xff\xb8\x05\0\0\0\x75\x03", false)];
+        let cases: [(&[u8], bool); 3] = [
+            (b"\x83\xf8\xff\x75\x03", true),
+            (b"\x83\xf8\xff\x74\x03", false),
+            (b"\x83\xf8\xff\xb8\x05\0\0\0\x75\x03", false),
+        ];
         for (code, independent) in cases {
-            let prog = prog_of(&[(TEXT, cat(&[&call(TEXT, CALLEE), code, b"\x0b\xc8\xc3\xb9\x01\0\0\0\xc3"])), (CALLEE, b"\xc3".to_vec())]);
+            let prog = prog_of(&[
+                (
+                    TEXT,
+                    cat(&[&call(TEXT, CALLEE), code, b"\x0b\xc8\xc3\xb9\x01\0\0\0\xc3"]),
+                ),
+                (CALLEE, b"\xc3".to_vec()),
+            ]);
             let res = registers::analyze(&prog, true);
             let ins = prog.decode((TEXT + 5 + code.len() as u32) as u64).unwrap();
             assert_eq!(res.minus_one(ins), independent, "{code:x?}");
@@ -1809,7 +3101,10 @@ mod scratch_registers {
         // CALLEE's callers are CALLEE2's.
         let prog = prog_of(&[
             (TEXT, cat(&[&call(TEXT, CALLEE2), b"\x8b\xc2\xc3"])),
-            (CALLEE2, cat(&[b"\xff\x24\x85", &le(&[(DATA + 0x20) as i64])])),
+            (
+                CALLEE2,
+                cat(&[b"\xff\x24\x85", &le(&[(DATA + 0x20) as i64])]),
+            ),
             (CALLEE, b"\xc3".to_vec()),
             (DATA + 0x20, le(&[CALLEE as i64])),
         ]);
@@ -1822,7 +3117,13 @@ mod scratch_registers {
 
     #[test]
     fn names() {
-        let cases: [(u32, &[&str]); 5] = [(registers::ALL, &["eax", "ecx", "edx"]), (0o12, &["ah", "cl"]), (0o400, &["edx[16:31]"]), (0o3, &["ax"]), (0o5, &["al", "eax[16:31]"])];
+        let cases: [(u32, &[&str]); 5] = [
+            (registers::ALL, &["eax", "ecx", "edx"]),
+            (0o12, &["ah", "cl"]),
+            (0o400, &["edx[16:31]"]),
+            (0o3, &["ax"]),
+            (0o5, &["al", "eax[16:31]"]),
+        ];
         for (parts, text) in cases {
             assert_eq!(registers::names(parts), text);
             assert_eq!(registers::parse(text).unwrap(), parts);
@@ -1835,22 +3136,47 @@ mod metadata_checks {
 
     #[test]
     fn entry_outside_code() {
-        let r = Program::new(image(&[(TEXT, b"\xc3".to_vec())]), &metadata(&[entry(NOT_CODE)]));
-        assert_err(r.map(|_| ()), &format!("entry {NOT_CODE:08x} is not in a code section"));
+        let r = Program::new(
+            image(&[(TEXT, b"\xc3".to_vec())]),
+            &metadata(&[entry(NOT_CODE)]),
+        );
+        assert_err(
+            r.map(|_| ()),
+            &format!("entry {NOT_CODE:08x} is not in a code section"),
+        );
     }
 
     #[test]
     fn jump_target_outside_code() {
-        let meta = Metadata { computed: vec![Computed { at: TEXT, targets: vec![NOT_CODE] }], ..Metadata::default() };
+        let meta = Metadata {
+            computed: vec![Computed {
+                at: TEXT,
+                targets: vec![NOT_CODE],
+            }],
+            ..Metadata::default()
+        };
         let r = Program::new(image(&[(TEXT, b"\xc3".to_vec())]), &meta);
-        assert_err(r.map(|_| ()), &format!("target {NOT_CODE:08x} .* neither code nor the jump's pointer"));
+        assert_err(
+            r.map(|_| ()),
+            &format!("target {NOT_CODE:08x} .* neither code nor the jump's pointer"),
+        );
     }
 
     #[test]
     fn import_thunk_target() {
         // jmp [IAT_SLOT]: Ghidra lists the slot as the jump's target.
-        let meta = Metadata { computed: vec![Computed { at: TEXT, targets: vec![IAT_SLOT] }], ..Metadata::default() };
-        let mut prog = Program::new(image(&[(TEXT, cat(&[b"\xff\x25", &le(&[IAT_SLOT as i64])]))]), &meta).unwrap();
+        let meta = Metadata {
+            computed: vec![Computed {
+                at: TEXT,
+                targets: vec![IAT_SLOT],
+            }],
+            ..Metadata::default()
+        };
+        let mut prog = Program::new(
+            image(&[(TEXT, cat(&[b"\xff\x25", &le(&[IAT_SLOT as i64])]))]),
+            &meta,
+        )
+        .unwrap();
         assert!(!prog.switch.contains_key(&TEXT));
         assert_eq!(warnings_of(&mut prog).unwrap(), Vec::<String>::new());
     }
@@ -1863,7 +3189,10 @@ mod audit {
     fn overwritten_slot() {
         // push ecx; fstp dword ptr [esp]: the push only reserves the slot.
         // push ecx; mov al, [esp]: it reads what was pushed.
-        let cases: [(&[u8], bool); 2] = [(b"\x51\xd9\x1c\x24\xc3", true), (b"\x51\x8a\x04\x24\xc3", false)];
+        let cases: [(&[u8], bool); 2] = [
+            (b"\x51\xd9\x1c\x24\xc3", true),
+            (b"\x51\x8a\x04\x24\xc3", false),
+        ];
         for (code, whole) in cases {
             let mut prog = program(&[(TEXT, code.to_vec())]);
             prog.discover().unwrap();
@@ -1876,16 +3205,53 @@ mod audit {
         // TEXT: push ebx; mov esi, 1; push esi; call HELPER; pop esi; pop ebx; ret.
         // HELPER: push edi; pop edi; ret. TEXT saves its caller's ebx at -4, but its esi
         // only after writing it; HELPER saves the edi TEXT leaves alone.
-        let mut prog = program(&[(TEXT, cat(&[b"\x53\xbe\x01\0\0\0\x56", &call(TEXT + 7, HELPER), b"\x5e\x5b\xc3"])), (HELPER, b"\x57\x5f\xc3".to_vec())]);
+        let mut prog = program(&[
+            (
+                TEXT,
+                cat(&[
+                    b"\x53\xbe\x01\0\0\0\x56",
+                    &call(TEXT + 7, HELPER),
+                    b"\x5e\x5b\xc3",
+                ]),
+            ),
+            (HELPER, b"\x57\x5f\xc3".to_vec()),
+        ]);
         prog.discover().unwrap();
         let (ebx, edi) = (1u8, 4u8);
-        let kept = |items: Vec<(u32, Vec<i64>)>| -> FxMap<u32, FxSet<i64>> { items.into_iter().map(|(va, o)| (va, o.into_iter().collect())).collect() };
-        assert_eq!(Exposure::new(&prog, FxMap::default(), FxSet::default()).of(TEXT), ebx | edi);
+        let kept = |items: Vec<(u32, Vec<i64>)>| -> FxMap<u32, FxSet<i64>> {
+            items
+                .into_iter()
+                .map(|(va, o)| (va, o.into_iter().collect()))
+                .collect()
+        };
+        assert_eq!(
+            Exposure::new(&prog, FxMap::default(), FxSet::default()).of(TEXT),
+            ebx | edi
+        );
         // Hand-written: only what is saved in kept bytes counts.
-        assert_eq!(Exposure::new(&prog, kept(vec![(TEXT, vec![-4, -3, -2, -1]), (HELPER, vec![])]), FxSet::default()).of(TEXT), ebx);
-        assert_eq!(Exposure::new(&prog, kept(vec![(TEXT, vec![]), (HELPER, vec![])]), FxSet::default()).of(TEXT), 0);
+        assert_eq!(
+            Exposure::new(
+                &prog,
+                kept(vec![(TEXT, vec![-4, -3, -2, -1]), (HELPER, vec![])]),
+                FxSet::default()
+            )
+            .of(TEXT),
+            ebx
+        );
+        assert_eq!(
+            Exposure::new(
+                &prog,
+                kept(vec![(TEXT, vec![]), (HELPER, vec![])]),
+                FxSet::default()
+            )
+            .of(TEXT),
+            0
+        );
         // A call that ends the process: nothing reads HELPER's frame after it.
-        assert_eq!(Exposure::new(&prog, FxMap::default(), set_of(&[HELPER])).of(TEXT), ebx);
+        assert_eq!(
+            Exposure::new(&prog, FxMap::default(), set_of(&[HELPER])).of(TEXT),
+            ebx
+        );
         assert_eq!(Exposure::names(ebx | edi), ["ebx", "edi"]);
     }
 
@@ -1893,11 +3259,19 @@ mod audit {
     fn arguments_ends() {
         // mov [esp+8], eax; ret: the second argument, reused. push ebp; mov ebp, esp; mov
         // al, [ebp+0Ch]; pop ebp; ret: the second's low byte.
-        let cases: [(&[u8], i64); 3] = [(b"\x89\x44\x24\x08\xc3", 12), (b"\x55\x8b\xec\x8a\x45\x0c\x5d\xc3", 9), (b"\xc3", 4)];
+        let cases: [(&[u8], i64); 3] = [
+            (b"\x89\x44\x24\x08\xc3", 12),
+            (b"\x55\x8b\xec\x8a\x45\x0c\x5d\xc3", 9),
+            (b"\xc3", 4),
+        ];
         for (code, end) in cases {
             let mut prog = program(&[(TEXT, code.to_vec())]);
             prog.discover().unwrap();
-            assert_eq!(arguments_end(&prog.functions[&TEXT], &mut StackDepths::new(&prog)), Some(end), "{code:x?}");
+            assert_eq!(
+                arguments_end(&prog.functions[&TEXT], &mut StackDepths::new(&prog)),
+                Some(end),
+                "{code:x?}"
+            );
         }
     }
 
@@ -1909,13 +3283,43 @@ mod audit {
         let (push, left) = (TEXT + 3, MID + 1);
         let source = (2u64 << 30) | left as u64; // ecx, rc/audit.h's source_register
         let lines = [
-            format!("stack\tdead\t{OTHER:08x}\t{:08x}\t-40\t4\t4\t{:08x}\t{:08x}\t-8\t0\t3", OTHER + 9, HELPER + 2, HELPER + 9),
-            format!("stack\tdead\t{OTHER:08x}\t{:08x}\t-30\t4\t4\t{:08x}\t{:08x}\t4\t0\t1", OTHER + 12, HELPER + 5, HELPER + 9),
-            format!("stack\tdead\t{OTHER:08x}\t{:08x}\t-20\t4\t4\t{:08x}\t{:08x}\t40\t0\t1", OTHER + 15, HELPER + 6, HELPER + 9),
-            format!("stack\tstale\t{TEXT:08x}\t{:08x}\t-4\t4\t4\t{push:08x}\t0\t-4\t{source:08x}\t2", TEXT + 8),
-            format!("stack\tdead\t{OTHER:08x}\t{:08x}\t-50\t4\t4\t{push:08x}\t{:08x}\t-4\t{source:08x}\t1", OTHER + 18, TEXT + 20),
-            format!("stack\tdead\t{TEXT:08x}\t{:08x}\t-70\t4\t4\t{:08x}\t{:08x}\t8\t0\t1", TEXT + 24, OTHER + 2, OTHER + 9),
-            format!("stack\tdead\t{OTHER:08x}\t{:08x}\t-60\t4\t4\t{NEVER:08x}\t0\t0\t0\t1", OTHER + 21),
+            format!(
+                "stack\tdead\t{OTHER:08x}\t{:08x}\t-40\t4\t4\t{:08x}\t{:08x}\t-8\t0\t3",
+                OTHER + 9,
+                HELPER + 2,
+                HELPER + 9
+            ),
+            format!(
+                "stack\tdead\t{OTHER:08x}\t{:08x}\t-30\t4\t4\t{:08x}\t{:08x}\t4\t0\t1",
+                OTHER + 12,
+                HELPER + 5,
+                HELPER + 9
+            ),
+            format!(
+                "stack\tdead\t{OTHER:08x}\t{:08x}\t-20\t4\t4\t{:08x}\t{:08x}\t40\t0\t1",
+                OTHER + 15,
+                HELPER + 6,
+                HELPER + 9
+            ),
+            format!(
+                "stack\tstale\t{TEXT:08x}\t{:08x}\t-4\t4\t4\t{push:08x}\t0\t-4\t{source:08x}\t2",
+                TEXT + 8
+            ),
+            format!(
+                "stack\tdead\t{OTHER:08x}\t{:08x}\t-50\t4\t4\t{push:08x}\t{:08x}\t-4\t{source:08x}\t1",
+                OTHER + 18,
+                TEXT + 20
+            ),
+            format!(
+                "stack\tdead\t{TEXT:08x}\t{:08x}\t-70\t4\t4\t{:08x}\t{:08x}\t8\t0\t1",
+                TEXT + 24,
+                OTHER + 2,
+                OTHER + 9
+            ),
+            format!(
+                "stack\tdead\t{OTHER:08x}\t{:08x}\t-60\t4\t4\t{NEVER:08x}\t0\t0\t0\t1",
+                OTHER + 21
+            ),
         ];
         let dir = TempDir::new();
         let path = dir.join("session.tsv");
@@ -1923,9 +3327,25 @@ mod audit {
         let logs = load_logs(std::slice::from_ref(&path)).unwrap();
         // The pushed ecx, with the function that read its slot: TEXT's own local while
         // stale, then OTHER's once dead.
-        assert_eq!(logs.stale, set_of(&[(left as u64, 1, TEXT, false), (left as u64, 1, OTHER, false)]));
-        assert_eq!(logs.reads.get(&(TEXT, TEXT + 8)).unwrap().writers.iter().copied().collect::<Vec<_>>(), [left as u64]);
-        let places: Vec<&(String, u64, i64, i64)> = logs.reads.values().flat_map(|r| r.places.iter()).collect();
+        assert_eq!(
+            logs.stale,
+            set_of(&[
+                (left as u64, 1, TEXT, false),
+                (left as u64, 1, OTHER, false)
+            ])
+        );
+        assert_eq!(
+            logs.reads
+                .get(&(TEXT, TEXT + 8))
+                .unwrap()
+                .writers
+                .iter()
+                .copied()
+                .collect::<Vec<_>>(),
+            [left as u64]
+        );
+        let places: Vec<&(String, u64, i64, i64)> =
+            logs.reads.values().flat_map(|r| r.places.iter()).collect();
         let function_of = |w: u64| -> Option<u32> {
             let w = w as u32;
             if (HELPER..HELPER + 16).contains(&w) {
@@ -1942,7 +3362,13 @@ mod audit {
         // Bytes above HELPER's argument are its caller's; the stale read is TEXT's own
         // slot, but its read after TEXT returned is TEXT's.
         let got = frame_keeps(&places, function_of, &ends);
-        let want: BTreeMap<u32, Vec<(i64, i64)>> = [(HELPER, vec![(-8, 4), (4, 4)]), (TEXT, vec![(-4, 4)]), (OTHER, vec![(8, 4)])].into_iter().collect();
+        let want: BTreeMap<u32, Vec<(i64, i64)>> = [
+            (HELPER, vec![(-8, 4), (4, 4)]),
+            (TEXT, vec![(-4, 4)]),
+            (OTHER, vec![(8, 4)]),
+        ]
+        .into_iter()
+        .collect();
         assert_eq!(got, want);
     }
 }
@@ -1969,9 +3395,15 @@ mod output_cache {
         std::fs::write(format!("{out}/f.cpp"), "code").unwrap();
         assert_eq!(cache::restore(&kept, "k", &back).unwrap(), None);
         cache::keep(&kept, "k", &out, "summary").unwrap();
-        assert_eq!(cache::restore(&kept, "k", &back).unwrap().as_deref(), Some("summary"));
+        assert_eq!(
+            cache::restore(&kept, "k", &back).unwrap().as_deref(),
+            Some("summary")
+        );
         assert_eq!(read_dir_names(&back), ["f.cpp"]);
-        assert_eq!(std::fs::read_to_string(format!("{back}/f.cpp")).unwrap(), "code");
+        assert_eq!(
+            std::fs::read_to_string(format!("{back}/f.cpp")).unwrap(),
+            "code"
+        );
     }
 }
 
@@ -1984,8 +3416,15 @@ mod install {
     use std::sync::OnceLock;
 
     fn exe() -> Option<String> {
-        let dirs = [std::env::var("CIV3_DIR").ok().map(PathBuf::from), Some(repo_root().join("game_gog"))];
-        dirs.into_iter().flatten().map(|d| d.join("Conquests").join("Civ3Conquests.exe")).find(|p| p.exists()).map(|p| p.to_string_lossy().into_owned())
+        let dirs = [
+            std::env::var("CIV3_DIR").ok().map(PathBuf::from),
+            Some(repo_root().join("game_gog")),
+        ];
+        dirs.into_iter()
+            .flatten()
+            .map(|d| d.join("Conquests").join("Civ3Conquests.exe"))
+            .find(|p| p.exists())
+            .map(|p| p.to_string_lossy().into_owned())
     }
 
     fn real() -> Option<&'static Program> {
@@ -2004,10 +3443,16 @@ mod install {
         let Some(prog) = real() else { return };
         let res = registers::analyze(prog, false);
         let got = levels(res.ret[&f] & registers::planes(registers::ECX_EDX));
-        let want: Vec<(&str, Vec<String>)> = want.iter().map(|(k, v)| (*k, v.iter().map(|s| s.to_string()).collect())).collect();
+        let want: Vec<(&str, Vec<String>)> = want
+            .iter()
+            .map(|(k, v)| (*k, v.iter().map(|s| s.to_string()).collect()))
+            .collect();
         assert_eq!(got, want);
         if let Some(r) = reader {
-            assert!(res.trace(f, registers::ECX_EDX, &FxSet::default(), false).contains_key(&r));
+            assert!(
+                res.trace(f, registers::ECX_EDX, &FxSet::default(), false)
+                    .contains_key(&r)
+            );
         }
     }
 
@@ -2015,13 +3460,21 @@ mod install {
     fn chkstk() {
         // _chkstk keeps ecx, and the large frames of methods that call it keep `this`
         // past it: mov edi, ecx.
-        check(0x0064a800, &[("known", &["ecx", "edx[16:31]"]), ("maybe", &["dx"])], Some((0x00422440, 0x00422461, How::Use)));
+        check(
+            0x0064a800,
+            &[("known", &["ecx", "edx[16:31]"]), ("maybe", &["dx"])],
+            Some((0x00422440, 0x00422461, How::Use)),
+        );
     }
 
     #[test]
     fn allmul() {
         // The 64-bit product is the result in edx:eax: adc ecx, edx.
-        check(0x0064b9d0, &[("known", &["edx"]), ("maybe", &["ecx"])], Some((0x004a7280, 0x004a7478, How::Use)));
+        check(
+            0x0064b9d0,
+            &[("known", &["edx"]), ("maybe", &["ecx"])],
+            Some((0x004a7280, 0x004a7478, How::Use)),
+        );
     }
 
     #[test]

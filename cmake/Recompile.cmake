@@ -1,39 +1,39 @@
-# Runs the static recompiler (tools/recomp) at configure time. The generated
-# C++ is derived from the user's own copy of the game, so it is never checked
-# in; it lands in the build tree and is regenerated when the recompiler, its
-# metadata or the input binary changes.
-set(RECOMP_DIR "${CMAKE_SOURCE_DIR}/tools")
+# Builds the static recompiler (tools/tester/crates/recomp) and runs it at
+# configure time. The generated C++ is derived from the user's own copy of the
+# game, so it is never checked in; it lands in the build tree and is regenerated
+# when the recompiler, its metadata or the input binary changes.
 set(RECOMP_OUT "${CMAKE_BINARY_DIR}/gen")
-# The environment must match uv.lock: the decoder's version decides the output.
-find_program(UV uv REQUIRED)
-execute_process(COMMAND "${UV}" sync --project "${RECOMP_DIR}" --frozen --check --inexact
-	RESULT_VARIABLE uv_check OUTPUT_QUIET ERROR_QUIET)
-if(NOT uv_check EQUAL 0)
-	message(FATAL_ERROR "The recompiler's Python environment is missing or doesn't match tools/uv.lock. "
-		"Update it with:\n  uv sync --project tools --frozen")
-endif()
+find_program(CARGO cargo REQUIRED)
+# One build of it per checkout, in a place of its own, whatever the environment
+# says of cargo's target directory. A build that has nothing to do takes no time.
+set(RECOMP_TARGET "${CMAKE_SOURCE_DIR}/tools/tester/target")
+set(RECOMP "${RECOMP_TARGET}/release/recomp")
 if(CMAKE_HOST_WIN32)
-	set(RECOMP_PYTHON "${RECOMP_DIR}/.venv/Scripts/python.exe")
-else()
-	set(RECOMP_PYTHON "${RECOMP_DIR}/.venv/bin/python")
+	set(RECOMP "${RECOMP_TARGET}/release/recomp.exe")
 endif()
-file(GLOB RECOMP_TOOL_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/recomp/*.py")
-# The decoder's version decides the output too, and the recompiler's data
-# (what is recompiled, the libraries that are dropped, the reads that
-# overrides are checked against) the rest.
-file(GLOB_RECURSE recomp_data CONFIGURE_DEPENDS "${RECOMP_DIR}/recomp/data/*")
-list(APPEND RECOMP_TOOL_SOURCES "${RECOMP_DIR}/uv.lock" ${recomp_data})
+# --locked: the decoder's version decides the output.
+execute_process(COMMAND "${CARGO}" build --release --locked -p civ3-recomp --target-dir "${RECOMP_TARGET}"
+	WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/tools/tester" RESULT_VARIABLE rv)
+if(NOT rv EQUAL 0)
+	message(FATAL_ERROR "building the recompiler failed")
+endif()
+file(GLOB_RECURSE RECOMP_TOOL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/tester/crates/recomp/src/*.rs")
+# The recompiler's data (what is recompiled, the libraries that are dropped, the
+# reads that overrides are checked against) decides the output too.
+file(GLOB_RECURSE recomp_data CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/recomp/data/*")
+list(APPEND RECOMP_TOOL_SOURCES "${CMAKE_SOURCE_DIR}/tools/tester/crates/recomp/Cargo.toml"
+	"${CMAKE_SOURCE_DIR}/tools/tester/Cargo.lock" ${recomp_data})
 
 # recompile_module(<prefix> <input> <metadata> [OVERRIDES <file>] [NAMES
 # <file>]): OVERRIDES lists hand-written functions that take the place of
-# recompiled ones (tools/recomp/overrides.py); NAMES is such a list whose
+# recompiled ones (tools/tester/crates/recomp/src/overrides.rs); NAMES is such a list whose
 # functions are not overridden, only named: for the header of its globals
 # and imports, and the heap audit's functions (rc/audit.h).
 function(recompile_module prefix input metadata)
 	cmake_parse_arguments(PARSE_ARGV 3 arg "" "OVERRIDES;NAMES" "")
 	set(out "${RECOMP_OUT}/${prefix}")
 	set(stamp "${out}/.stamp")
-	set(deps ${RECOMP_TOOL_SOURCES} "${metadata}" "${input}")
+	set(deps ${RECOMP_TOOL_SOURCES} "${RECOMP}" "${metadata}" "${input}")
 	set(extra_args "")
 	if(arg_OVERRIDES)
 		list(APPEND deps "${arg_OVERRIDES}")
@@ -76,15 +76,11 @@ function(recompile_module prefix input metadata)
 		message(STATUS "Recompiling ${input}")
 		# Generate next to the output and copy only files whose contents
 		# changed, so a recompiler change rebuilds just the affected code.
-		# The output of the same inputs comes from the user's cache, where
-		# another build directory or checkout may have kept it
-		# (tools/recomp/cache.py).
 		set(tmp "${out}.new")
 		file(REMOVE_RECURSE "${tmp}")
 		execute_process(
-			COMMAND "${RECOMP_PYTHON}" -m recomp --input "${input}" --metadata "${metadata}"
-				--prefix ${prefix} --out "${tmp}" --cache "${CIV3_CACHE_ROOT}/recomp" ${extra_args}
-			WORKING_DIRECTORY "${RECOMP_DIR}"
+			COMMAND "${RECOMP}" --input "${input}" --metadata "${metadata}"
+				--prefix ${prefix} --out "${tmp}" ${extra_args}
 			RESULT_VARIABLE rv)
 		if(NOT rv EQUAL 0)
 			message(FATAL_ERROR "recompiling ${input} failed")

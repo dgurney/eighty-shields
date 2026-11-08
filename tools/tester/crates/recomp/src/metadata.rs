@@ -11,7 +11,7 @@
 
 use crate::bail;
 use crate::pe::Image;
-use crate::util::{Res, RecompileError, basename, data_dir, read_file, path_str};
+use crate::util::{RecompileError, Res, basename, data_dir, path_str, read_file};
 use crate::value::{Reader, put_uleb};
 
 pub const MAGIC: &[u8; 4] = b"C3RM";
@@ -75,8 +75,16 @@ impl Metadata {
         for _ in 0..r.uleb()? {
             let entry = r.uleb()? as u32;
             let flags = r.byte()?;
-            let name = if flags & 1 != 0 { Some(r.text()?) } else { None };
-            functions.push(MetaFunction { entry, name, noreturn: flags & 2 != 0 });
+            let name = if flags & 1 != 0 {
+                Some(r.text()?)
+            } else {
+                None
+            };
+            functions.push(MetaFunction {
+                entry,
+                name,
+                noreturn: flags & 2 != 0,
+            });
         }
         let mut computed = Vec::new();
         for _ in 0..r.uleb()? {
@@ -87,7 +95,12 @@ impl Metadata {
             }
             computed.push(Computed { at, targets });
         }
-        Ok(Metadata { program, md5, functions, computed })
+        Ok(Metadata {
+            program,
+            md5,
+            functions,
+            computed,
+        })
     }
 
     pub fn load(path: &str) -> Res<Metadata> {
@@ -139,7 +152,10 @@ pub fn metadata_for(img: &Image) -> Res<Metadata> {
 /// that the build does not depend on Ghidra. The analysed binary's MD5 is
 /// recorded so that the recompiler can refuse any other file.
 pub fn trim_ghidra(export: &str, binary_md5: &str) -> Res<Metadata> {
-    let mut meta = Metadata { md5: binary_md5.to_string(), ..Metadata::default() };
+    let mut meta = Metadata {
+        md5: binary_md5.to_string(),
+        ..Metadata::default()
+    };
     let hex = |t: &str| -> Res<u32> {
         match u32::from_str_radix(t.trim_start_matches("0x"), 16) {
             Ok(v) => Ok(v),
@@ -154,14 +170,18 @@ pub fn trim_ghidra(export: &str, binary_md5: &str) -> Res<Metadata> {
                 let name = f[2];
                 meta.functions.push(MetaFunction {
                     entry: hex(f[1])?,
-                    name: (!name.starts_with("FUN_") && !name.starts_with("thunk_FUN_")).then(|| name.to_string()),
+                    name: (!name.starts_with("FUN_") && !name.starts_with("thunk_FUN_"))
+                        .then(|| name.to_string()),
                     noreturn: f[3] == "true",
                 });
             }
             "computed" => {
                 if f[2] == "jump" && f.len() > 3 {
                     let targets = f[3..].iter().map(|t| hex(t)).collect::<Res<Vec<u32>>>()?;
-                    meta.computed.push(Computed { at: hex(f[1])?, targets });
+                    meta.computed.push(Computed {
+                        at: hex(f[1])?,
+                        targets,
+                    });
                 }
             }
             "" => {}
@@ -181,10 +201,21 @@ mod tests {
             program: "x.exe".into(),
             md5: "31c147c03035714c28e3512e5b71cfc6".into(),
             functions: vec![
-                MetaFunction { entry: 0x401040, name: None, noreturn: false },
-                MetaFunction { entry: 0x401050, name: Some("__setjmp3".into()), noreturn: true },
+                MetaFunction {
+                    entry: 0x401040,
+                    name: None,
+                    noreturn: false,
+                },
+                MetaFunction {
+                    entry: 0x401050,
+                    name: Some("__setjmp3".into()),
+                    noreturn: true,
+                },
             ],
-            computed: vec![Computed { at: 0x4068e9, targets: vec![0x4068f0, 0x406913] }],
+            computed: vec![Computed {
+                at: 0x4068e9,
+                targets: vec![0x4068f0, 0x406913],
+            }],
         };
         let data = m.encode();
         assert_eq!(&data[4..36], m.md5.as_bytes());
@@ -202,11 +233,29 @@ mod tests {
         assert_eq!(
             m.functions,
             vec![
-                MetaFunction { entry: 0x401000, name: None, noreturn: false },
-                MetaFunction { entry: 0x401010, name: None, noreturn: true },
-                MetaFunction { entry: 0x401020, name: Some("main".into()), noreturn: false },
+                MetaFunction {
+                    entry: 0x401000,
+                    name: None,
+                    noreturn: false
+                },
+                MetaFunction {
+                    entry: 0x401010,
+                    name: None,
+                    noreturn: true
+                },
+                MetaFunction {
+                    entry: 0x401020,
+                    name: Some("main".into()),
+                    noreturn: false
+                },
             ]
         );
-        assert_eq!(m.computed, vec![Computed { at: 0x401030, targets: vec![0x401040, 0x401050] }]);
+        assert_eq!(
+            m.computed,
+            vec![Computed {
+                at: 0x401030,
+                targets: vec![0x401040, 0x401050]
+            }]
+        );
     }
 }

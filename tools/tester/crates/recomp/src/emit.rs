@@ -2,12 +2,14 @@
 
 use crate::bail;
 use crate::cfg::{Kind, Program};
-use crate::lift::{FunctionLifter, Liveness, entry_flags_read, flag_call_sites, flag_names, liveness};
-use crate::overrides::{self, Overrides, Override};
+use crate::lift::{
+    FunctionLifter, Liveness, entry_flags_read, flag_call_sites, flag_names, liveness,
+};
+use crate::overrides::{self, Override, Overrides};
 use crate::pe::Import;
 use crate::registers;
 use crate::stack::StackDepths;
-use crate::util::{FxMap, FxSet, Res, RecompileError, basename, signed};
+use crate::util::{FxMap, FxSet, RecompileError, Res, basename, signed};
 use rayon::prelude::*;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -37,7 +39,13 @@ pub struct ModuleInfo {
 
 impl ModuleInfo {
     pub fn new(prog: &Program, prefix: &str, names: FxMap<u32, String>) -> ModuleInfo {
-        let import_index = prog.img.imports.iter().enumerate().map(|(k, imp)| (imp.iat, k)).collect();
+        let import_index = prog
+            .img
+            .imports
+            .iter()
+            .enumerate()
+            .map(|(k, imp)| (imp.iat, k))
+            .collect();
         ModuleInfo {
             prefix: prefix.to_string(),
             names,
@@ -59,17 +67,27 @@ impl ModuleInfo {
 
     /// What a direct call or tail jump to `va` calls.
     pub fn callee(&self, va: u32) -> String {
-        if self.by_address { format!("{}_{va:08x}", self.prefix) } else { self.fname(va) }
+        if self.by_address {
+            format!("{}_{va:08x}", self.prefix)
+        } else {
+            self.fname(va)
+        }
     }
 
     /// The statement that counts a call of the function at `va`, if calls are counted.
     pub fn coverage_hit(&self, va: u32) -> Option<String> {
         let table = self.coverage.as_ref().filter(|t| !t.is_empty())?;
-        Some(format!("    rc::coverage::hit({}_coverage[{}]);", self.prefix, table[&va]))
+        Some(format!(
+            "    rc::coverage::hit({}_coverage[{}]);",
+            self.prefix, table[&va]
+        ))
     }
 
     pub fn import_call(&self, imp: &Import) -> String {
-        format!("{}_imports[{}](c)", self.prefix, self.import_index[&imp.iat])
+        format!(
+            "{}_imports[{}](c)",
+            self.prefix, self.import_index[&imp.iat]
+        )
     }
 }
 
@@ -96,16 +114,24 @@ fn visit(prog: &Program, va: u32) -> FlagVisit {
     for ins in f.insns() {
         let i = &ins.i;
         match i.flow_control() {
-            iced_x86::FlowControl::Call | iced_x86::FlowControl::IndirectCall if i.op0_kind() == iced_x86::OpKind::NearBranch32 => {
+            iced_x86::FlowControl::Call | iced_x86::FlowControl::IndirectCall
+                if i.op0_kind() == iced_x86::OpKind::NearBranch32 =>
+            {
                 asks.push(i.near_branch_target() as u32);
             }
-            iced_x86::FlowControl::UnconditionalBranch | iced_x86::FlowControl::ConditionalBranch => {
+            iced_x86::FlowControl::UnconditionalBranch
+            | iced_x86::FlowControl::ConditionalBranch => {
                 asks.push(i.near_branch_target() as u32);
             }
             _ => {}
         }
     }
-    FlagVisit { live, entry, sites, asks }
+    FlagVisit {
+        live,
+        entry,
+        sites,
+        asks,
+    }
 }
 
 /// Flags assumed dead across calls, except in hand-written CRT code that passes
@@ -138,19 +164,25 @@ pub fn analyze_flags(prog: &mut Program) -> Res<FxMap<u32, Liveness>> {
         }
     }
     let entries = prog.sorted_entries();
-    let mut first: FxMap<u32, FlagVisit> = if prog.flag_entry_funcs.is_empty() && prog.flag_return_funcs.is_empty() {
-        let this = &*prog;
-        entries.par_iter().map(|va| (*va, visit(this, *va))).collect()
-    } else {
-        FxMap::default()
-    };
+    let mut first: FxMap<u32, FlagVisit> =
+        if prog.flag_entry_funcs.is_empty() && prog.flag_return_funcs.is_empty() {
+            let this = &*prog;
+            entries
+                .par_iter()
+                .map(|va| (*va, visit(this, *va)))
+                .collect()
+        } else {
+            FxMap::default()
+        };
     let mut dirty: FxSet<u32> = entries.iter().copied().collect();
     let mut queue: BinaryHeap<Reverse<u32>> = entries.iter().map(|va| Reverse(*va)).collect();
     let mut result: FxMap<u32, Liveness> = FxMap::default();
     while let Some(Reverse(va)) = queue.pop() {
         dirty.remove(&va);
         let reusable = first.remove(&va).filter(|v| {
-            !prog.flag_return_funcs.contains(&va) && (prog.flag_entry_funcs.is_empty() || !v.asks.iter().any(|t| prog.flag_entry_funcs.contains_key(t)))
+            !prog.flag_return_funcs.contains(&va)
+                && (prog.flag_entry_funcs.is_empty()
+                    || !v.asks.iter().any(|t| prog.flag_entry_funcs.contains_key(t)))
         });
         let v = reusable.unwrap_or_else(|| visit(prog, va));
         let mark = |queue: &mut BinaryHeap<Reverse<u32>>, dirty: &mut FxSet<u32>, f: u32| {
@@ -171,7 +203,9 @@ pub fn analyze_flags(prog: &mut Program) -> Res<FxMap<u32, Liveness>> {
                 continue;
             }
             let Some(target) = target else {
-                bail!("{va:08x}: {site:08x}: flags read after an indirect call, which cannot return them");
+                bail!(
+                    "{va:08x}: {site:08x}: flags read after an indirect call, which cannot return them"
+                );
             };
             if !prog.functions.contains_key(target) {
                 continue; // a call outside the code, which traps (lift::op_call warns)
@@ -184,7 +218,12 @@ pub fn analyze_flags(prog: &mut Program) -> Res<FxMap<u32, Liveness>> {
                 }
                 mark(&mut queue, &mut dirty, f);
                 if let Some(func) = prog.functions.get(&f) {
-                    work.extend(func.blocks.iter().filter(|b| b.tails()).map(|b| b.target.unwrap()));
+                    work.extend(
+                        func.blocks
+                            .iter()
+                            .filter(|b| b.tails())
+                            .map(|b| b.target.unwrap()),
+                    );
                 }
             }
         }
@@ -203,11 +242,18 @@ pub fn analyze_flags(prog: &mut Program) -> Res<FxMap<u32, Liveness>> {
             }
         }
     }
-    let mut passed: Vec<(u32, u8)> = prog.flag_entry_funcs.iter().map(|(k, v)| (*k, *v)).collect();
+    let mut passed: Vec<(u32, u8)> = prog
+        .flag_entry_funcs
+        .iter()
+        .map(|(k, v)| (*k, *v))
+        .collect();
     passed.sort_unstable();
     for (va, live) in passed {
         if indirect.contains(&va) {
-            bail!("{va:08x} reads {} on entry but is also reached indirectly, where the flags cannot be passed", flag_names(live).join(", "));
+            bail!(
+                "{va:08x} reads {} on entry but is also reached indirectly, where the flags cannot be passed",
+                flag_names(live).join(", ")
+            );
         }
     }
     Ok(result)
@@ -233,7 +279,12 @@ pub fn analyze_returns(prog: &mut Program, warnings: &mut Vec<String>) -> Res<()
     result
 }
 
-fn find_far_returns(prog: &Program, warnings: &mut Vec<String>, far_rets: &mut Vec<(u32, u32)>, return_frames: &mut FxSet<u32>) -> Res<()> {
+fn find_far_returns(
+    prog: &Program,
+    warnings: &mut Vec<String>,
+    far_rets: &mut Vec<(u32, u32)>,
+    return_frames: &mut FxSet<u32>,
+) -> Res<()> {
     let mut depths = StackDepths::new(prog);
     let mut callers: FxMap<u32, FxSet<u32>> = FxMap::default();
     let mut jumpers: FxMap<u32, FxSet<u32>> = FxMap::default(); // tail-jump sources
@@ -243,12 +294,19 @@ fn find_far_returns(prog: &Program, warnings: &mut Vec<String>, far_rets: &mut V
         }
         for b in &f.blocks {
             if b.tails() {
-                jumpers.entry(b.target.unwrap()).or_default().insert(f.entry);
+                jumpers
+                    .entry(b.target.unwrap())
+                    .or_default()
+                    .insert(f.entry);
             }
         }
     }
     // Not calls outside the code, which trap.
-    let mut called: Vec<u32> = callers.keys().copied().filter(|va| prog.functions.contains_key(va)).collect();
+    let mut called: Vec<u32> = callers
+        .keys()
+        .copied()
+        .filter(|va| prog.functions.contains_key(va))
+        .collect();
     called.sort_unstable();
     for va in called {
         let (rets, _) = depths.walk(&prog.functions[&va]);
@@ -289,10 +347,16 @@ fn find_far_returns(prog: &Program, warnings: &mut Vec<String>, far_rets: &mut V
                     }
                 }
                 return_frames.extend(frames.iter().copied());
-                let flagged = frames.iter().filter(|u| prog.flag_return_funcs.contains(u)).min();
+                let flagged = frames
+                    .iter()
+                    .filter(|u| prog.flag_return_funcs.contains(u))
+                    .min();
                 if let Some(flagged) = flagged {
                     if !prog.flag_return_funcs.contains(&va) {
-                        bail!("{va:08x}: {ip:08x}: ret with esp {} can return from {flagged:08x}, whose callers read flags it returns", signed(d));
+                        bail!(
+                            "{va:08x}: {ip:08x}: ret with esp {} can return from {flagged:08x}, whose callers read flags it returns",
+                            signed(d)
+                        );
                     }
                 }
             }
@@ -314,7 +378,8 @@ pub fn heap_functions(path: &str) -> Res<FxMap<u32, &'static str>> {
             "realloc" => "realloc",
             "free" => "free",
             "memcpy" | "memmove" => "copy",
-            "operator_new" | "operator_delete" | "malloc" | "_nh_malloc" | "_msize" | "arena_new" => "wrapper",
+            "operator_new" | "operator_delete" | "malloc" | "_nh_malloc" | "_msize"
+            | "arena_new" => "wrapper",
             _ => continue,
         };
         out.insert(ov.entry, role);
@@ -338,11 +403,23 @@ fn write_originals(out: &mut String, prefix: &str, ovs: &[&Override]) -> Res<()>
     }
     out.push('\n');
     for (k, ov) in ovs.iter().enumerate() {
-        let frame: Vec<String> = ov.keeps_frame.iter().map(|(off, n)| format!("{{0x{:x}u, {n}u}}", *off as u64 & 0xFFFFFFFF)).collect();
-        let frame = if frame.is_empty() { "{0u, 0u}".to_string() } else { frame.join(", ") };
-        out.push_str(&format!("static const rc::MemRange {prefix}_kept_{k}[] = {{{frame}}};\n"));
+        let frame: Vec<String> = ov
+            .keeps_frame
+            .iter()
+            .map(|(off, n)| format!("{{0x{:x}u, {n}u}}", *off as u64 & 0xFFFFFFFF))
+            .collect();
+        let frame = if frame.is_empty() {
+            "{0u, 0u}".to_string()
+        } else {
+            frame.join(", ")
+        };
+        out.push_str(&format!(
+            "static const rc::MemRange {prefix}_kept_{k}[] = {{{frame}}};\n"
+        ));
     }
-    out.push_str(&format!("\nextern const rc::ShadowDesc {prefix}_originals[] = {{\n"));
+    out.push_str(&format!(
+        "\nextern const rc::ShadowDesc {prefix}_originals[] = {{\n"
+    ));
     for (k, ov) in ovs.iter().enumerate() {
         let regs = registers::parse(&ov.keeps_registers).map_err(RecompileError)?;
         let returns = match ov.returns.as_str() {
@@ -362,7 +439,10 @@ fn write_originals(out: &mut String, prefix: &str, ovs: &[&Override]) -> Res<()>
         ));
     }
     out.push_str("};\n");
-    out.push_str(&format!("extern const uint32_t {prefix}_original_count = {}u;\n\n", ovs.len()));
+    out.push_str(&format!(
+        "extern const uint32_t {prefix}_original_count = {}u;\n\n",
+        ovs.len()
+    ));
     Ok(())
 }
 
@@ -404,18 +484,40 @@ fn write(path: &Path, text: &str) -> Res<()> {
 /// function's original is recompiled too, as `<prefix>_orig_<name>`, which calls
 /// what the original calls (the hand-written functions among it), and the module
 /// has a table of them for the shadow check (civ3/state/shadow.cpp).
-pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOptions) -> Res<Stats> {
+pub fn emit_module(
+    prog: &mut Program,
+    prefix: &str,
+    out_dir: &str,
+    opts: EmitOptions,
+) -> Res<Stats> {
     let out = Path::new(out_dir);
     std::fs::create_dir_all(out).map_err(|e| RecompileError(format!("{out_dir}: {e}")))?;
     let no_overrides = Overrides::new();
     let overrides = opts.overrides.unwrap_or(&no_overrides);
     let insns_per_file = opts.insns_per_file.unwrap_or(12000);
-    let hand_written: FxSet<u32> = overrides.values().filter(|ov| !ov.recompiled).map(|ov| ov.entry).collect();
-    let entries: Vec<u32> = prog.sorted_entries().into_iter().filter(|va| !opts.dropped.contains(va)).collect();
-    let mut module = ModuleInfo::new(prog, prefix, overrides.values().map(|ov| (ov.entry, format!("{prefix}_{}", ov.name))).collect());
+    let hand_written: FxSet<u32> = overrides
+        .values()
+        .filter(|ov| !ov.recompiled)
+        .map(|ov| ov.entry)
+        .collect();
+    let entries: Vec<u32> = prog
+        .sorted_entries()
+        .into_iter()
+        .filter(|va| !opts.dropped.contains(va))
+        .collect();
+    let mut module = ModuleInfo::new(
+        prog,
+        prefix,
+        overrides
+            .values()
+            .map(|ov| (ov.entry, format!("{prefix}_{}", ov.name)))
+            .collect(),
+    );
     module.hand_written = hand_written.clone();
     module.audit = opts.audit;
-    module.coverage = opts.coverage.then(|| entries.iter().enumerate().map(|(k, va)| (*va, k)).collect());
+    module.coverage = opts
+        .coverage
+        .then(|| entries.iter().enumerate().map(|(k, va)| (*va, k)).collect());
     if opts.audit {
         module.heap = opts.heap.clone().unwrap_or_default();
     }
@@ -428,11 +530,23 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
     // (ModuleInfo::callee), so that a function that overrides.rs names or
     // hand-writes changes only the part that holds it: there the address's name
     // is a thunk to the named function.
-    let mut text = String::from("// Generated by tools/recomp. Do not edit.\n#pragma once\n#include \"rc/guest.h\"\n");
-    text.push_str(if opts.coverage { "#include \"rc/coverage.h\"\n\n" } else { "\n" });
-    text.push_str(&format!("extern rc::HostFn {prefix}_imports[{}];\n", import_count.max(1)));
+    let mut text = String::from(
+        "// Generated by tools/recomp. Do not edit.\n#pragma once\n#include \"rc/guest.h\"\n",
+    );
+    text.push_str(if opts.coverage {
+        "#include \"rc/coverage.h\"\n\n"
+    } else {
+        "\n"
+    });
+    text.push_str(&format!(
+        "extern rc::HostFn {prefix}_imports[{}];\n",
+        import_count.max(1)
+    ));
     if opts.coverage {
-        text.push_str(&format!("extern uint64_t {prefix}_coverage[{}];\n", entries.len()));
+        text.push_str(&format!(
+            "extern uint64_t {prefix}_coverage[{}];\n",
+            entries.len()
+        ));
     }
     text.push_str(&format!("extern const rc::ModuleDesc {prefix}_module;\n\n"));
     for va in &entries {
@@ -447,7 +561,11 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
         if name == callee {
             return String::new();
         }
-        let declaration = if hand_written.contains(&va) { format!("void {name}(rc::Cpu& c);\n") } else { String::new() };
+        let declaration = if hand_written.contains(&va) {
+            format!("void {name}(rc::Cpu& c);\n")
+        } else {
+            String::new()
+        };
         format!("{declaration}void {callee}(rc::Cpu& c) {{ {name}(c); }}\n")
     };
 
@@ -460,7 +578,11 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
             .filter(|va| hand_written.contains(va))
             .filter(|va| {
                 let f = &prog.functions[va];
-                !f.calls.iter().any(|t| opts.dropped.contains(t)) && !f.blocks.iter().any(|b| b.tails() && opts.dropped.contains(&b.target.unwrap()))
+                !f.calls.iter().any(|t| opts.dropped.contains(t))
+                    && !f
+                        .blocks
+                        .iter()
+                        .any(|b| b.tails() && opts.dropped.contains(&b.target.unwrap()))
             })
             .collect()
     } else {
@@ -468,7 +590,12 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
     };
     let mut warnings: Vec<String> = prog.warnings.clone();
     for va in &entries {
-        warnings.extend(prog.functions[va].trap_reasons.iter().map(|r| format!("{va:08x}: {r}")));
+        warnings.extend(
+            prog.functions[va]
+                .trap_reasons
+                .iter()
+                .map(|r| format!("{va:08x}: {r}")),
+        );
     }
     let live = analyze_flags(prog)?;
     analyze_returns(prog, &mut warnings)?;
@@ -498,7 +625,10 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
             }
         })
         .collect();
-    let mut stats = Stats { overrides: hand_written.len(), ..Stats::default() };
+    let mut stats = Stats {
+        overrides: hand_written.len(),
+        ..Stats::default()
+    };
     let mut parts: Vec<(String, String)> = Vec::new();
     let mut cur: Vec<String> = Vec::new();
     let mut cur_n = 0usize;
@@ -507,7 +637,9 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
             return;
         }
         let name = format!("{prefix}_part_{:03}.cpp", parts.len());
-        let mut text = format!("// Generated by tools/recomp from {image_name}. Do not edit.\n#include \"{hdr}\"\n\nusing namespace rc;\n\n");
+        let mut text = format!(
+            "// Generated by tools/recomp from {image_name}. Do not edit.\n#include \"{hdr}\"\n\nusing namespace rc;\n\n"
+        );
         text.push_str(&cur.join("\n"));
         parts.push((name, text));
         cur.clear();
@@ -518,7 +650,11 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
     // are hand-written.
     for (va, result) in entries.iter().zip(lifted) {
         let (lift_text, lift_warnings) = result?;
-        let n: usize = prog.functions[va].blocks.iter().map(|b| b.insns.len()).sum();
+        let n: usize = prog.functions[va]
+            .blocks
+            .iter()
+            .map(|b| b.insns.len())
+            .sum();
         cur_n += n;
         if hand_written.contains(va) {
             if let Some(t) = lift_text {
@@ -545,20 +681,29 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
         }
     }
     flush(&mut parts, &mut cur, &mut cur_n);
-    parts.par_iter().try_for_each(|(name, text)| write(&out.join(name), text))?;
+    parts
+        .par_iter()
+        .try_for_each(|(name, text)| write(&out.join(name), text))?;
 
     let img = &prog.img;
     let mut m = format!("// Generated by tools/recomp. Do not edit.\n#include \"{hdr}\"\n\n");
     // The table holds the named functions themselves, which the hand-written
     // ones' coverage counters are found by (rc/coverage.h).
-    let named: Vec<u32> = entries.iter().copied().filter(|va| module.fname(*va) != module.callee(*va)).collect();
+    let named: Vec<u32> = entries
+        .iter()
+        .copied()
+        .filter(|va| module.fname(*va) != module.callee(*va))
+        .collect();
     for va in &named {
         m.push_str(&format!("void {}(rc::Cpu& c);\n", module.fname(*va)));
     }
     if !named.is_empty() {
         m.push('\n');
     }
-    m.push_str(&format!("rc::HostFn {prefix}_imports[{}];\n\n", import_count.max(1)));
+    m.push_str(&format!(
+        "rc::HostFn {prefix}_imports[{}];\n\n",
+        import_count.max(1)
+    ));
     m.push_str("static const rc::FnEntry functions[] = {\n");
     for va in &entries {
         m.push_str(&format!("    {{0x{va:08x}u, {}}},\n", module.fname(*va)));
@@ -566,7 +711,12 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
     m.push_str("};\n\n");
     m.push_str("static const rc::ImportDesc imports[] = {\n");
     for imp in &img.imports {
-        m.push_str(&format!("    {{{}, {}, 0x{:08x}u}},\n", cstr(&imp.dll), cstr(&imp.name), imp.iat));
+        m.push_str(&format!(
+            "    {{{}, {}, 0x{:08x}u}},\n",
+            cstr(&imp.dll),
+            cstr(&imp.name),
+            imp.iat
+        ));
     }
     if img.imports.is_empty() {
         m.push_str("    {nullptr, nullptr, 0},\n");
@@ -591,23 +741,41 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
     }
     m.push_str("};\n\n");
     if opts.originals {
-        let ovs: Vec<&Override> = entries.iter().filter(|va| shadowed.contains(va)).map(|va| overrides.get(va).unwrap()).collect();
+        let ovs: Vec<&Override> = entries
+            .iter()
+            .filter(|va| shadowed.contains(va))
+            .map(|va| overrides.get(va).unwrap())
+            .collect();
         write_originals(&mut m, prefix, &ovs)?;
     }
     m.push_str(&format!("const rc::ModuleDesc {prefix}_module = {{\n"));
     m.push_str(&format!("    {}, {},\n", cstr(&image_name), cstr(&img.md5)));
-    m.push_str(&format!("    {}ull, 0x{:016x}ull,\n", img.file_size, img.fnv1a));
-    m.push_str(&format!("    0x{:08x}u, 0x{:08x}u, 0x{:08x}u,\n", img.base, img.size, img.entry));
+    m.push_str(&format!(
+        "    {}ull, 0x{:016x}ull,\n",
+        img.file_size, img.fnv1a
+    ));
+    m.push_str(&format!(
+        "    0x{:08x}u, 0x{:08x}u, 0x{:08x}u,\n",
+        img.base, img.size, img.entry
+    ));
     m.push_str(&format!("    functions, {}u,\n", entries.len()));
-    m.push_str(&format!("    imports, {prefix}_imports, {}u,\n", import_count));
+    m.push_str(&format!(
+        "    imports, {prefix}_imports, {}u,\n",
+        import_count
+    ));
     m.push_str(&format!("    exports, {}u,\n", img.exports.len()));
     m.push_str(&format!("    unhashed, {}u,\n", opts.unhashed.len()));
     m.push_str("};\n");
     if opts.coverage {
-        m.push_str(&format!("\nuint64_t {prefix}_coverage[{}];\n", entries.len()));
+        m.push_str(&format!(
+            "\nuint64_t {prefix}_coverage[{}];\n",
+            entries.len()
+        ));
         m.push_str("static const char* const coverage_names[] = {\n");
         for va in &entries {
-            let name = overrides.get(va).map_or(prog.functions[va].name.as_str(), |ov| ov.name.as_str());
+            let name = overrides
+                .get(va)
+                .map_or(prog.functions[va].name.as_str(), |ov| ov.name.as_str());
             m.push_str(&format!("    {},\n", cstr(name)));
         }
         m.push_str("};\n");
@@ -619,10 +787,15 @@ pub fn emit_module(prog: &mut Program, prefix: &str, out_dir: &str, opts: EmitOp
     for (name, _) in &parts {
         sources.push_str(&format!("    ${{CMAKE_CURRENT_LIST_DIR}}/{name}\n"));
     }
-    sources.push_str(&format!("    ${{CMAKE_CURRENT_LIST_DIR}}/{prefix}_module.cpp\n)\n"));
+    sources.push_str(&format!(
+        "    ${{CMAKE_CURRENT_LIST_DIR}}/{prefix}_module.cpp\n)\n"
+    ));
     write(&out.join(format!("{prefix}_sources.cmake")), &sources)?;
 
-    write(&out.join(format!("{prefix}_warnings.txt")), &(warnings.join("\n") + "\n"))?;
+    write(
+        &out.join(format!("{prefix}_warnings.txt")),
+        &(warnings.join("\n") + "\n"),
+    )?;
     stats.files = parts.len();
     stats.warnings = warnings.len();
     Ok(stats)

@@ -28,7 +28,9 @@
 use crate::cfg::{Function, Insn, Kind, Program, full32, with_info};
 use crate::stack::{Depth, StackDepths, signed32};
 use crate::util::{FxMap, FxSet, OrdMap};
-use iced_x86::{FlowControl as F, Instruction, Mnemonic as M, OpAccess as A, OpKind as OK, Register as R};
+use iced_x86::{
+    FlowControl as F, Instruction, Mnemonic as M, OpAccess as A, OpKind as OK, Register as R,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Candidate {
@@ -102,7 +104,10 @@ struct FrameShape {
 
 impl FrameShape {
     fn range(&self, offset: i64, n: i64) -> (usize, usize) {
-        ((offset - self.low).max(0) as usize, (offset + n - self.low).max(0) as usize)
+        (
+            (offset - self.low).max(0) as usize,
+            (offset + n - self.low).max(0) as usize,
+        )
     }
 
     fn below(&self, offset: i64) -> usize {
@@ -169,7 +174,12 @@ fn writes(a: A) -> bool {
 
 /// Steps through a block's instructions from `st`: `each` gets each with esp
 /// and ebp before and after it. Returns the state at the end.
-fn run(depths: &mut StackDepths, insns: &[Insn], st: State, mut each: impl FnMut(&Insn, Depth, Depth, Depth, Depth)) -> State {
+fn run(
+    depths: &mut StackDepths,
+    insns: &[Insn],
+    st: State,
+    mut each: impl FnMut(&Insn, Depth, Depth, Depth, Depth),
+) -> State {
     let (mut esp, mut ebp, mut args, mut saved) = (st.esp, st.ebp, st.args, st.saved);
     // eax, when it holds the constant __chkstk allocates.
     let mut chkstk: Option<i64> = None;
@@ -186,7 +196,9 @@ fn run(depths: &mut StackDepths, insns: &[Insn], st: State, mut each: impl FnMut
             nebp = ebp;
             args = 0;
         } else if is_call && depths.call_pops(i).is_none() {
-            let caller_pops = insns.get(k + 1).is_some_and(|a| a.mn() == M::Add && a.i.op0_kind() == OK::Register && a.i.op0_register() == R::ESP);
+            let caller_pops = insns.get(k + 1).is_some_and(|a| {
+                a.mn() == M::Add && a.i.op0_kind() == OK::Register && a.i.op0_register() == R::ESP
+            });
             nesp = esp.map(|sp| sp + if caller_pops { 0 } else { args });
             nebp = ebp;
             args = 0;
@@ -196,7 +208,8 @@ fn run(depths: &mut StackDepths, insns: &[Insn], st: State, mut each: impl FnMut
                 args = 0;
             } else if mn == M::Push {
                 if let (Some(sp), Some(nsp)) = (esp, nesp) {
-                    let save = i.op0_kind() == OK::Register && saved_bit(full32(i.op0_register())) & !saved != 0;
+                    let save = i.op0_kind() == OK::Register
+                        && saved_bit(full32(i.op0_register())) & !saved != 0;
                     if !save {
                         args += sp - nsp;
                     }
@@ -220,14 +233,24 @@ fn run(depths: &mut StackDepths, insns: &[Insn], st: State, mut each: impl FnMut
         });
         (esp, ebp) = (nesp, nebp);
     }
-    State { esp, ebp, args, saved }
+    State {
+        esp,
+        ebp,
+        args,
+        saved,
+    }
 }
 
 /// The state of each block reached at one known esp (and ebp, and argument
 /// count), in the order first reached, or None where a return is not at the
 /// entry esp.
 fn states(depths: &mut StackDepths, f: &Function) -> Option<OrdMap<u32, State>> {
-    let start = State { esp: Some(0), ebp: None, args: 0, saved: 0 };
+    let start = State {
+        esp: Some(0),
+        ebp: None,
+        args: 0,
+        saved: 0,
+    };
     let mut found: OrdMap<u32, Vec<State>> = OrdMap::new();
     found.insert(f.entry, vec![start]);
     let mut work = vec![(f.entry, start)];
@@ -252,7 +275,11 @@ fn states(depths: &mut StackDepths, f: &Function) -> Option<OrdMap<u32, State>> 
     let mut out: OrdMap<u32, State> = OrdMap::new();
     for (va, ss) in found.iter() {
         let first = ss[0];
-        if ss.iter().any(|s| (s.esp, s.ebp, s.args) != (first.esp, first.ebp, first.args)) || first.esp.is_none() {
+        if ss
+            .iter()
+            .any(|s| (s.esp, s.ebp, s.args) != (first.esp, first.ebp, first.args))
+            || first.esp.is_none()
+        {
             continue;
         }
         let saved = ss.iter().fold(0, |m, s| m | s.saved);
@@ -291,21 +318,30 @@ pub fn candidates(f: &Function, depths: &mut StackDepths) -> Option<Vec<Candidat
     // The lowest depth reached and the addresses taken.
     let mut escaped: Vec<i64> = Vec::new();
     for (va, st) in single.iter() {
-        run(depths, &f.block(*va).unwrap().insns, *st, |ins, esp, ebp, nesp, _| {
-            let i = &ins.i;
-            if ins.mn() == M::Lea && i.op0_kind() == OK::Register {
-                if let Some(s) = slot(i, esp, ebp) {
-                    escaped.push(s);
+        run(
+            depths,
+            &f.block(*va).unwrap().insns,
+            *st,
+            |ins, esp, ebp, nesp, _| {
+                let i = &ins.i;
+                if ins.mn() == M::Lea && i.op0_kind() == OK::Register {
+                    if let Some(s) = slot(i, esp, ebp) {
+                        escaped.push(s);
+                    }
+                } else if ins.mn() == M::Mov
+                    && i.op0_kind() == OK::Register
+                    && i.op1_kind() == OK::Register
+                    && i.op1_register() == R::ESP
+                {
+                    if let Some(sp) = esp {
+                        escaped.push(sp);
+                    }
                 }
-            } else if ins.mn() == M::Mov && i.op0_kind() == OK::Register && i.op1_kind() == OK::Register && i.op1_register() == R::ESP {
-                if let Some(sp) = esp {
-                    escaped.push(sp);
+                if let Some(n) = nesp {
+                    low = low.min(n - 64);
                 }
-            }
-            if let Some(n) = nesp {
-                low = low.min(n - 64);
-            }
-        });
+            },
+        );
     }
     let frame = FrameShape { low };
     let lowest_escape = escaped.iter().copied().min();
@@ -321,7 +357,11 @@ pub fn candidates(f: &Function, depths: &mut StackDepths) -> Option<Vec<Candidat
             preds.entry(*s).or_default().push(b.start);
         }
     }
-    let entry = Written { written: Bits::default(), filled: Bits::default(), regs: ALL_SCRATCH };
+    let entry = Written {
+        written: Bits::default(),
+        filled: Bits::default(),
+        regs: ALL_SCRATCH,
+    };
     let mut block_out: FxMap<u32, Written> = FxMap::default();
     let mut changed = true;
     while changed {
@@ -331,7 +371,11 @@ pub fn candidates(f: &Function, depths: &mut StackDepths) -> Option<Vec<Candidat
             let state = if va == f.entry || f.resumes.contains(&va) {
                 entry.clone()
             } else {
-                let mut known = preds.get(&va).into_iter().flatten().filter_map(|p| block_out.get(p));
+                let mut known = preds
+                    .get(&va)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|p| block_out.get(p));
                 let Some(first) = known.next() else { continue };
                 let mut state = first.clone();
                 for w in known {
@@ -341,7 +385,16 @@ pub fn candidates(f: &Function, depths: &mut StackDepths) -> Option<Vec<Candidat
                 }
                 state
             };
-            let res = block(f, va, state, single.get(&va).copied(), &frame, depths, lowest_escape, &mut out);
+            let res = block(
+                f,
+                va,
+                state,
+                single.get(&va).copied(),
+                &frame,
+                depths,
+                lowest_escape,
+                &mut out,
+            );
             if block_out.get(&va) != Some(&res) {
                 block_out.insert(va, res);
                 changed = true;
@@ -364,92 +417,137 @@ fn block(
     lowest_escape: Option<i64>,
     out: &mut OrdMap<(u32, i64), Candidate>,
 ) -> Written {
-    let Written { mut written, mut filled, mut regs } = state;
-    let st = st.unwrap_or(State { esp: None, ebp: None, args: 0, saved: 0 });
-    run(depths, &f.block(va).unwrap().insns, st, |ins, esp, ebp, nesp, _| {
-        let i = &ins.i;
-        let mn = ins.mn();
-        let is_call = matches!(i.flow_control(), F::Call | F::IndirectCall);
-        let (mem_reads, mem_writes) = with_info(i, |info| {
-            (
-                info.used_memory().iter().any(|m| matches!(m.access(), A::Read | A::CondRead | A::ReadWrite | A::ReadCondWrite)),
-                info.used_memory().iter().any(|m| writes(m.access())),
-            )
-        });
-        if let Some(sp) = esp {
-            let mut reads: Vec<(i64, i64)> = Vec::new();
-            let transfer = mn == M::Pop && i.op0_kind() == OK::Register;
-            if matches!(mn, M::Pop | M::Popad) {
-                let size = i.memory_size().size() as i64;
-                reads.push((sp, if mn == M::Popad { 32 } else if size != 0 { size } else { 4 }));
-            } else if mn == M::Leave {
-                if let Some(bp) = ebp {
-                    reads.push((bp, 4));
-                }
-            }
-            // The explicit memory operand of an instruction, not a call's
-            // return address or a pop's destination.
-            let explicit = !matches!(mn, M::Lea | M::Pop) && !is_call && (0..i.op_count()).any(|op| i.op_kind(op) == OK::Memory);
-            if explicit && mem_reads {
-                if let Some(s) = slot(i, esp, ebp) {
-                    reads.push((s, i.memory_size().size() as i64));
-                }
-            }
-            for (s, n) in reads {
-                if s >= 0 {
-                    continue;
-                }
-                let (lo, hi) = frame.range(s, n.min(-s));
-                let have = if transfer { &filled } else { &written };
-                if have.missing(lo, hi) && !out.contains_key(&(ins.ip(), s)) {
-                    out.insert(
-                        (ins.ip(), s),
-                        Candidate { function: f.entry, ip: ins.ip(), offset: s, size: n, escapes: lowest_escape.is_some_and(|e| e <= s) },
-                    );
-                }
-            }
-            if let Some(nsp) = nesp {
-                if mn == M::Push {
-                    let (lo, hi) = frame.range(nsp, sp - nsp);
-                    let r = full32(i.op0_register());
-                    if i.op0_kind() == OK::Register && scratch_bit(r) != 0 && regs & scratch_bit(r) == 0 {
-                        written.clear_range(lo, hi);
-                    } else {
-                        written.set_range(lo, hi);
+    let Written {
+        mut written,
+        mut filled,
+        mut regs,
+    } = state;
+    let st = st.unwrap_or(State {
+        esp: None,
+        ebp: None,
+        args: 0,
+        saved: 0,
+    });
+    run(
+        depths,
+        &f.block(va).unwrap().insns,
+        st,
+        |ins, esp, ebp, nesp, _| {
+            let i = &ins.i;
+            let mn = ins.mn();
+            let is_call = matches!(i.flow_control(), F::Call | F::IndirectCall);
+            let (mem_reads, mem_writes) = with_info(i, |info| {
+                (
+                    info.used_memory().iter().any(|m| {
+                        matches!(
+                            m.access(),
+                            A::Read | A::CondRead | A::ReadWrite | A::ReadCondWrite
+                        )
+                    }),
+                    info.used_memory().iter().any(|m| writes(m.access())),
+                )
+            });
+            if let Some(sp) = esp {
+                let mut reads: Vec<(i64, i64)> = Vec::new();
+                let transfer = mn == M::Pop && i.op0_kind() == OK::Register;
+                if matches!(mn, M::Pop | M::Popad) {
+                    let size = i.memory_size().size() as i64;
+                    reads.push((
+                        sp,
+                        if mn == M::Popad {
+                            32
+                        } else if size != 0 {
+                            size
+                        } else {
+                            4
+                        },
+                    ));
+                } else if mn == M::Leave {
+                    if let Some(bp) = ebp {
+                        reads.push((bp, 4));
                     }
-                    filled.set_range(lo, hi);
-                } else if matches!(mn, M::Pushad | M::Pushfd | M::Pushf | M::Enter) {
-                    let (lo, hi) = frame.range(nsp, sp - nsp);
-                    written.set_range(lo, hi);
-                    filled.set_range(lo, hi);
-                } else if (explicit || (mn == M::Pop && i.op0_kind() == OK::Memory)) && mem_writes {
-                    if let Some(s) = slot(i, if mn == M::Pop { nesp } else { esp }, ebp) {
-                        let (lo, hi) = frame.range(s, i.memory_size().size() as i64);
+                }
+                // The explicit memory operand of an instruction, not a call's
+                // return address or a pop's destination.
+                let explicit = !matches!(mn, M::Lea | M::Pop)
+                    && !is_call
+                    && (0..i.op_count()).any(|op| i.op_kind(op) == OK::Memory);
+                if explicit && mem_reads {
+                    if let Some(s) = slot(i, esp, ebp) {
+                        reads.push((s, i.memory_size().size() as i64));
+                    }
+                }
+                for (s, n) in reads {
+                    if s >= 0 {
+                        continue;
+                    }
+                    let (lo, hi) = frame.range(s, n.min(-s));
+                    let have = if transfer { &filled } else { &written };
+                    if have.missing(lo, hi) && !out.contains_key(&(ins.ip(), s)) {
+                        out.insert(
+                            (ins.ip(), s),
+                            Candidate {
+                                function: f.entry,
+                                ip: ins.ip(),
+                                offset: s,
+                                size: n,
+                                escapes: lowest_escape.is_some_and(|e| e <= s),
+                            },
+                        );
+                    }
+                }
+                if let Some(nsp) = nesp {
+                    if mn == M::Push {
+                        let (lo, hi) = frame.range(nsp, sp - nsp);
+                        let r = full32(i.op0_register());
+                        if i.op0_kind() == OK::Register
+                            && scratch_bit(r) != 0
+                            && regs & scratch_bit(r) == 0
+                        {
+                            written.clear_range(lo, hi);
+                        } else {
+                            written.set_range(lo, hi);
+                        }
+                        filled.set_range(lo, hi);
+                    } else if matches!(mn, M::Pushad | M::Pushfd | M::Pushf | M::Enter) {
+                        let (lo, hi) = frame.range(nsp, sp - nsp);
                         written.set_range(lo, hi);
                         filled.set_range(lo, hi);
+                    } else if (explicit || (mn == M::Pop && i.op0_kind() == OK::Memory))
+                        && mem_writes
+                    {
+                        if let Some(s) = slot(i, if mn == M::Pop { nesp } else { esp }, ebp) {
+                            let (lo, hi) = frame.range(s, i.memory_size().size() as i64);
+                            written.set_range(lo, hi);
+                            filled.set_range(lo, hi);
+                        }
                     }
                 }
             }
-        }
-        if is_call {
-            regs = 0;
-        } else {
-            with_info(i, |info| {
-                for u in info.used_registers() {
-                    if writes(u.access()) {
-                        regs |= scratch_bit(u.register());
+            if is_call {
+                regs = 0;
+            } else {
+                with_info(i, |info| {
+                    for u in info.used_registers() {
+                        if writes(u.access()) {
+                            regs |= scratch_bit(u.register());
+                        }
                     }
-                }
-            });
-        }
-        if let Some(nsp) = nesp {
-            // What is below esp is dead (a callee's, after a call).
-            let dead = frame.below(nsp);
-            written.clear_below(dead);
-            filled.clear_below(dead);
-        }
-    });
-    Written { written, filled, regs }
+                });
+            }
+            if let Some(nsp) = nesp {
+                // What is below esp is dead (a callee's, after a call).
+                let dead = frame.below(nsp);
+                written.clear_below(dead);
+                filled.clear_below(dead);
+            }
+        },
+    );
+    Written {
+        written,
+        filled,
+        regs,
+    }
 }
 
 /// Where the stack arguments that the function addresses end, from its entry
@@ -481,11 +579,16 @@ pub fn arguments_end(f: &Function, depths: &mut StackDepths) -> Option<i64> {
     let has_memory = |i: &Instruction| (0..i.op_count()).any(|k| i.op_kind(k) == OK::Memory);
     if let Some(single) = &single {
         for (va, st) in single.iter() {
-            run(depths, &f.block(*va).unwrap().insns, *st, |ins, esp, ebp, _, _| {
-                if has_memory(&ins.i) {
-                    note(&ins.i, slot(&ins.i, esp, ebp));
-                }
-            });
+            run(
+                depths,
+                &f.block(*va).unwrap().insns,
+                *st,
+                |ins, esp, ebp, _, _| {
+                    if has_memory(&ins.i) {
+                        note(&ins.i, slot(&ins.i, esp, ebp));
+                    }
+                },
+            );
         }
     }
     if ebp_frame {
@@ -526,7 +629,14 @@ impl<'a> Exposure<'a> {
     pub const NAMES: [&'static str; 4] = ["ebx", "esi", "edi", "ebp"];
 
     pub fn new(prog: &'a Program, kept: FxMap<u32, FxSet<i64>>, ends: FxSet<u32>) -> Self {
-        Exposure { prog, kept, ends, depths: StackDepths::new(prog), own: FxMap::default(), of: FxMap::default() }
+        Exposure {
+            prog,
+            kept,
+            ends,
+            depths: StackDepths::new(prog),
+            own: FxMap::default(),
+            of: FxMap::default(),
+        }
     }
 
     fn scan(&mut self, va: u32) -> (u8, Vec<(u32, u8)>) {
@@ -550,7 +660,10 @@ impl<'a> Exposure<'a> {
                 let i = &ins.i;
                 let mut saved: Option<(R, Depth)> = None;
                 // A save at an unknown slot (at None) may be anywhere.
-                if ins.mn() == M::Push && i.op0_kind() == OK::Register && saved_bit(i.op0_register()) != 0 {
+                if ins.mn() == M::Push
+                    && i.op0_kind() == OK::Register
+                    && saved_bit(i.op0_register()) != 0
+                {
                     saved = Some((i.op0_register(), nesp));
                 } else if ins.mn() == M::Mov
                     && i.op0_kind() == OK::Memory
@@ -568,7 +681,10 @@ impl<'a> Exposure<'a> {
                         own |= saved_bit(r);
                     }
                 }
-                if i.flow_control() == F::Call && i.op0_kind() == OK::NearBranch32 && !ends.contains(&(i.near_branch_target() as u32)) {
+                if i.flow_control() == F::Call
+                    && i.op0_kind() == OK::NearBranch32
+                    && !ends.contains(&(i.near_branch_target() as u32))
+                {
                     calls.push((i.near_branch_target() as u32, p));
                 }
                 with_info(i, |info| {
@@ -581,7 +697,9 @@ impl<'a> Exposure<'a> {
             };
             match single.as_ref().and_then(|s| s.get(&b_va)) {
                 Some(st) => {
-                    run(&mut self.depths, &b.insns, *st, |ins, esp, ebp, nesp, _| step(ins, esp, ebp, nesp));
+                    run(&mut self.depths, &b.insns, *st, |ins, esp, ebp, nesp, _| {
+                        step(ins, esp, ebp, nesp)
+                    });
                 }
                 None => b.insns.iter().for_each(|ins| step(ins, None, None, None)),
             }
@@ -602,7 +720,12 @@ impl<'a> Exposure<'a> {
 
     /// The registers of a mask of the bits, in their order.
     pub fn names(registers: u8) -> Vec<&'static str> {
-        Self::NAMES.iter().enumerate().filter(|(k, _)| registers >> k & 1 != 0).map(|(_, n)| *n).collect()
+        Self::NAMES
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| registers >> k & 1 != 0)
+            .map(|(_, n)| *n)
+            .collect()
     }
 
     /// Whether later code reads a frame of `va` or of a function it calls (as
@@ -627,7 +750,10 @@ impl<'a> Exposure<'a> {
     pub fn of(&mut self, va: u32) -> u8 {
         let (mut reached, mut work): (Vec<u32>, Vec<u32>) = (Vec::new(), vec![va]);
         while let Some(f) = work.pop() {
-            if self.of.contains_key(&f) || reached.contains(&f) || !self.prog.functions.contains_key(&f) {
+            if self.of.contains_key(&f)
+                || reached.contains(&f)
+                || !self.prog.functions.contains_key(&f)
+            {
                 continue;
             }
             reached.push(f);
