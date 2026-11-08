@@ -16,7 +16,7 @@ use iced_x86::{
 
 use super::context::{
     LOG_BLOCK, LOG_EIP, LOG_FLOAT, LOG_RANGE, LOG_READ, LOG_WRITE, Mode, OFF_ARG, OFF_BASE, OFF_CW_TEMP, OFF_GUEST_CW,
-    OFF_GUEST_MXCSR, OFF_HELPER, OFF_HELPER_RSP, OFF_UNBASE, OFF_VIRTUAL_FLAGS,
+    OFF_GUEST_MXCSR, OFF_HELPER, OFF_HELPER_RSP, OFF_UNBASE, OFF_VIRTUAL_FLAGS, Watch,
 };
 
 const AC: u32 = 0x40000;
@@ -44,6 +44,7 @@ pub const HELP_LDMXCSR: u32 = 0x0500_0000;
 pub const HELP_FRSTOR: u32 = 0x0600_0000;
 pub const HELP_FLDENV: u32 = 0x0700_0000;
 pub const HELP_PRINT: u32 = 0x0800_0000;
+pub const HELP_WATCH: u32 = 0x0900_0000;
 
 /// Bytes of the coverage map before its per-byte half: a byte per page of the
 /// code, that says a block in it ran, so a run need not look at all of it.
@@ -116,6 +117,7 @@ pub struct Translator<'a> {
     code: &'a [u8],
     code_base: u32,
     fs_base: u32,
+    watch: &'a Watch,
     mode: Mode,
     out_base: u64,
     fixups: Vec<(u32, u32)>,
@@ -130,7 +132,7 @@ pub struct Translator<'a> {
 struct Short(usize);
 
 impl<'a> Translator<'a> {
-    pub fn new(t: &'a mut Translations, code: &'a [u8], code_base: u32, fs_base: u32) -> Self {
+    pub fn new(t: &'a mut Translations, code: &'a [u8], code_base: u32, fs_base: u32, watch: &'a Watch) -> Self {
         let out_base = t.out as u64;
         let mode = t.mode;
         Self {
@@ -138,6 +140,7 @@ impl<'a> Translator<'a> {
             code,
             code_base,
             fs_base,
+            watch,
             mode,
             out_base,
             fixups: Vec::new(),
@@ -854,6 +857,9 @@ impl<'a> Translator<'a> {
             map.push((if k == 0 { 0 } else { self.pos() - start }, ip));
             if self.mode.print {
                 self.helper(HELP_PRINT | i.len() as u32, ip);
+            }
+            if self.watch.sites.contains(&ip) {
+                self.helper(HELP_WATCH, ip);
             }
             if i.is_invalid() {
                 self.trap(TRAP_INVALID, ip);

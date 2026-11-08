@@ -1,5 +1,7 @@
 //! What translated code and its host share.
 
+use std::collections::HashSet;
+
 /// What a translation's instrumentation records. Each combination has its
 /// own translations and jump table, so a test pays only for what it asks.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -30,6 +32,22 @@ impl Mode {
 
     pub fn of_index(k: usize) -> Self {
         Self { cover: k & 1 != 0, log_blocks: k & 2 != 0, log_writes: k & 4 != 0, trace: k & 8 != 0, print: k & 16 != 0 }
+    }
+}
+
+/// What a check asks of its runs beyond the tests' instrumentation. By default
+/// nothing, and translations are what they would be without it. Set before the
+/// first run: translations last for the process.
+pub struct Watch {
+    /// The instructions before which `hook` runs.
+    pub sites: HashSet<u32>,
+    /// Takes a site's address and the guest's registers there.
+    pub hook: Box<dyn FnMut(u32, &[u32; 8])>,
+}
+
+impl Default for Watch {
+    fn default() -> Self {
+        Self { sites: HashSet::new(), hook: Box::new(|_, _| {}) }
     }
 }
 

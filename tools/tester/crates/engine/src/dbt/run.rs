@@ -5,10 +5,10 @@ use std::collections::HashMap;
 
 use iced_x86::{Decoder, DecoderOptions, InstructionInfoFactory, OpAccess, OpKind, Register};
 
-use super::context::{Context, Mode, Stop};
+use super::context::{Context, Mode, Stop, Watch};
 use super::translate::{
     COVER_PAGES, HELP_CPUID, HELP_FLDENV, HELP_FRSTOR, HELP_KIND, HELP_LDMXCSR, HELP_PRINT, HELP_STRING, HELP_TRAP,
-    HELP_UNSUPPORTED, StringKind, StringOp, Translations, Translator,
+    HELP_UNSUPPORTED, HELP_WATCH, StringKind, StringOp, Translations, Translator,
 };
 use crate::folds::Folds;
 use crate::memory::{Fill, MAGIC, PAGE, Side};
@@ -175,6 +175,9 @@ pub struct Engine {
     pub eip: u32,
     /// The blocks the run ran, the way in included.
     pub blocks: u64,
+    pub watch: Watch,
+    /// EFLAGS at a run's start.
+    pub entry_flags: u64,
     running: bool,
 }
 
@@ -218,6 +221,8 @@ impl Engine {
             stop: Stop::Returned,
             eip: 0,
             blocks: 0,
+            watch: Watch::default(),
+            entry_flags: 0x202,
             running: false,
         });
         unsafe {
@@ -256,7 +261,7 @@ impl Engine {
 
     fn translate(&mut self, guest: u32) -> u64 {
         let t = self.translations[self.current].as_mut().expect("translations of the mode");
-        Translator::new(t, self.code, self.code_base, self.fs_base).translate(guest)
+        Translator::new(t, self.code, self.code_base, self.fs_base, &self.watch).translate(guest)
     }
 
     fn in_code(&self, a: u32) -> bool {
@@ -290,7 +295,7 @@ impl Engine {
         let start_r11 = probe_end.wrapping_sub(max_blocks.min(PROBE as u64));
         unsafe {
             (*c).regs = regs;
-            (*c).flags = 0x202;
+            (*c).flags = engine().entry_flags;
             (*c).virtual_flags = 0;
             (*c).guest_cw = x87.cw;
             (*c).guest_mxcsr = mxcsr;
@@ -902,6 +907,16 @@ unsafe extern "C" fn dbt_helper_rs(ctx: *mut Context, what: u32, eip: u32) -> u3
         HELP_FLDENV => e.restore_env(28, eip),
         HELP_PRINT => {
             e.print_instruction(eip, arg);
+            0
+        }
+        HELP_WATCH => {
+            // The guest's xmm registers are the host's, which Rust may use.
+            #[repr(align(16))]
+            struct Saved([u8; 512]);
+            let mut saved = Saved([0; 512]);
+            unsafe { asm!("fxsave64 [{}]", in(reg) saved.0.as_mut_ptr(), options(nostack)) };
+            (e.watch.hook)(eip, &c.regs);
+            unsafe { asm!("fxrstor64 [{}]", in(reg) saved.0.as_ptr(), options(nostack)) };
             0
         }
         HELP_STRING => {

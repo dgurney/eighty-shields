@@ -23,5 +23,5 @@ pub mod context;
 pub mod run;
 pub mod translate;
 
-pub use context::{Context, Mode, Stop};
+pub use context::{Context, Mode, Stop, Watch};
 pub use run::{Engine, X87};
