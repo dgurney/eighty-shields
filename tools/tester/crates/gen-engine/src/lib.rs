@@ -8,6 +8,8 @@
 
 pub mod common;
 pub mod drawing;
+pub mod engine_audio;
+pub mod engine_audio_policy;
 pub mod engine_drawing_helpers;
 pub mod engine_fonts;
 pub mod engine_lines;
@@ -24,5 +26,7 @@ pub fn modules() -> Vec<Module> {
         engine_lines::module(),
         engine_movies::module(),
         engine_surface_text::module(),
+        engine_audio::module(),
+        engine_audio_policy::module(),
     ]
 }
