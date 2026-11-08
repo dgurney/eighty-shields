@@ -7,4 +7,5 @@ description = "What the overrides suite reads of the recompiler's data: override
 
 [dependencies]
 civ3-gen.workspace = true
+civ3-recomp.workspace = true
 iced-x86.workspace = true

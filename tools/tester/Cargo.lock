@@ -90,6 +90,7 @@ name = "civ3-gen-config"
 version = "0.1.0"
 dependencies = [
  "civ3-gen",
+ "civ3-recomp",
  "iced-x86",
 ]
 

@@ -21,78 +21,10 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-/// Results visible to the caller besides esp and the callee-saved registers:
-/// eax, a bool in al, a word in ax, none, edx:eax for 64-bit results, or the
-/// x87 stack's top.
-pub const RETURNS: [&str; 6] = ["eax", "al", "ax", "none", "edx:eax", "st0"];
-/// The x87 precision controls the tester's states can start with, in bits.
-pub const PRECISIONS: [i64; 3] = [24, 53, 64];
-/// Tables of overrides.toml that are not functions.
-pub const RESERVED: [&str; 3] = ["globals", "imports", "strays"];
-/// The tester's dedicated tests, which test an override with `test = "<name>"`
-/// instead of states made from its args.
-pub const TESTS: [&str; 5] = ["dcl", "flc", "heap", "pcx", "text"];
-/// How far a hand-written function has got: it keeps the original's frame,
-/// scratch registers and return addresses; it keeps only what is known to be
-/// read; or it has a C++ signature that hand-written callers call directly.
-pub const LEVELS: [&str; 3] = ["faithful", "readable", "native"];
+pub use civ3_recomp::overrides::{LEVELS, Override, PRECISIONS, RESERVED, RETURNS, TESTS, stack_args};
 
 /// (offset from the entry esp, length).
 pub type Ranges = Vec<(i64, i64)>;
-
-#[derive(Clone, Debug)]
-pub struct Override {
-    pub name: String,
-    pub entry: u32,
-    /// The tester's argument kinds.
-    pub args: Vec<String>,
-    pub returns: String,
-    /// Called by hand-written code, not hand-written.
-    pub recompiled: bool,
-    /// The named globals the tester sets in its states, with their kinds, in
-    /// the order overrides.toml lists them; a global can be
-    /// `<global>+<offset>`, a dword in it (global_field).
-    pub globals: Vec<(String, String)>,
-    /// Fields of the C runtime's per-thread data block that the tester sets,
-    /// by byte offset, with their kinds.
-    pub thread: Vec<(i64, String)>,
-    /// Whether the tester compares the frame the function leaves below its
-    /// esp, but for return addresses (civ3::push in override.h).
-    pub frame: bool,
-    /// Without the frame: the bytes of it that the function keeps, and the
-    /// parts of ecx and edx it keeps, which the tester compares (kept.toml
-    /// lists what later code reads).
-    pub keeps_frame: Ranges,
-    pub keeps_registers: Vec<String>,
-    /// The x87 precision controls the tester's states start with, a test each.
-    pub precision: Vec<i64>,
-    /// A function that never returns to its caller.
-    pub noreturn: bool,
-    /// The tester's dedicated test of it (TESTS), or "" for states of its args.
-    pub test: String,
-    /// Its level (LEVELS), or "" for a recompiled function.
-    pub level: String,
-    /// An entry of a library that is dropped rather than rewritten: it does
-    /// what the original does on Windows without the library's work, which the
-    /// tester does not compare.
-    pub dropped: bool,
-    /// The places in it that the scan for code pointers takes for entries of
-    /// their own from data that holds no pointer.
-    pub strays: Vec<i64>,
-    /// A cdecl function whose stack arguments no caller reads after it returns,
-    /// so that the tester does not compare what the original leaves in them.
-    pub dead_args: bool,
-    /// Immediates of the function's own code that are numbers, not addresses in
-    /// the image's data, which the tester's copy of it keeps as they are, in
-    /// the tests of whichever function calls it.
-    pub constants: Vec<i64>,
-    /// The tester's random states of it, where its paths are rare in them, or
-    /// 0 for the suite's number.
-    pub states: i64,
-    /// The bytes of the tester's heap in its states, for a function that
-    /// allocates more than the suite's heap holds, or 0 for that.
-    pub heap: i64,
-}
 
 /// `overrides.load`'s dict: `items` in its order, with the lookup and
 /// `sorted(t.items())`'s order.
@@ -183,34 +115,6 @@ fn repr(v: &Value) -> String {
     }
 }
 
-/// `int(text, 0)`.
-fn py_int(text: &str) -> Option<i64> {
-    let t = text.trim();
-    let (negative, t) = match t.strip_prefix('-') {
-        Some(d) => (true, d),
-        None => (false, t.strip_prefix('+').unwrap_or(t)),
-    };
-    let lower = t.to_ascii_lowercase();
-    let (radix, digits) = if let Some(d) = lower.strip_prefix("0x") {
-        (16, d.strip_prefix('_').unwrap_or(d))
-    } else if let Some(d) = lower.strip_prefix("0o") {
-        (8, d.strip_prefix('_').unwrap_or(d))
-    } else if let Some(d) = lower.strip_prefix("0b") {
-        (2, d.strip_prefix('_').unwrap_or(d))
-    } else {
-        // Base 0 refuses a decimal with leading zeros, but for zero itself.
-        if lower.starts_with('0') && lower.bytes().any(|c| c != b'0' && c != b'_') {
-            return None;
-        }
-        (10, lower.as_str())
-    };
-    if digits.is_empty() || digits.starts_with('_') || digits.ends_with('_') || digits.contains("__") {
-        return None;
-    }
-    let v = i64::from_str_radix(&digits.replace('_', ""), radix).ok()?;
-    Some(if negative { -v } else { v })
-}
-
 struct NamedGlobal {
     address: i64,
     size: i64,
@@ -278,272 +182,25 @@ fn imports_of(path: &str, table: &Table) -> Result<OrdMap<String, (String, Strin
     Ok(out)
 }
 
-fn try_global_field(path: &str, name: &str, text: &str) -> Result<(String, i64), String> {
-    let (g, offset) = match text.split_once('+') {
-        Some((g, off)) => (g, py_int(off).unwrap_or(-1)),
-        None => (text, 0),
-    };
-    if !is_identifier(g) || offset < 0 {
-        return Err(format!("{path}: [{name}] sets {}, not a global or <global>+<offset>", py_str(text)));
-    }
-    Ok((g.to_owned(), offset))
-}
-
 /// A key of an override's `globals`: a global, or `<global>+<offset>`, the
 /// dword at that byte offset in it (an entry of a table).
 pub fn global_field(path: &str, name: &str, text: &str) -> (String, i64) {
-    try_global_field(path, name, text).unwrap_or_else(|e| panic!("{e}"))
+    civ3_recomp::overrides::global_field(path, name, text).unwrap_or_else(|e| panic!("{}", e.0))
 }
 
-/// An override's `keeps`, { frame = [[offset, length], ...], registers =
-/// [parts] }, checked.
-fn keeps_of(path: &str, name: &str, keeps: Option<&Value>) -> Result<(Ranges, Vec<String>), String> {
-    let Some(keeps) = keeps else { return Ok((Vec::new(), Vec::new())) };
-    let t = match keeps {
-        Value::Table(t) if t.items.iter().all(|(k, _)| k == "frame" || k == "registers") => t,
-        _ => return Err(format!("{path}: [{name}] has keeps = {}, not a table of frame and registers", repr(keeps))),
-    };
-    let mut frame = Vec::new();
-    if let Some(v) = t.get("frame") {
-        let bad = || format!("{path}: [{name}] keeps frame = {}, not a list of [offset, length]", repr(v));
-        for r in v.as_array().ok_or_else(bad)? {
-            match r.as_array() {
-                Some([Value::Int(o), Value::Int(n)]) if *n > 0 => frame.push((*o, *n)),
-                _ => return Err(bad()),
-            }
-        }
-    }
-    let mut regs = Vec::new();
-    if let Some(v) = t.get("registers") {
-        let bad = || format!("{path}: [{name}] keeps registers = {}, not parts of ecx and edx", repr(v));
-        for n in v.as_array().ok_or_else(bad)? {
-            regs.push(n.as_str().ok_or_else(bad)?.to_owned());
-        }
-        match registers::try_parse(&regs) {
-            Some(parts) if parts & !registers::ECX_EDX == 0 => {}
-            _ => return Err(bad()),
-        }
-    }
-    Ok((frame, regs))
-}
-
-/// How many of an override's args (its kinds in overrides.toml) are on the
-/// stack: those not in a register or the x87 stack.
-pub fn stack_args(args: &[String]) -> i64 {
-    args.iter().filter(|a| !a.contains('=')).count() as i64
-}
-
-fn truthy(v: &Value) -> bool {
-    match v {
-        Value::Int(v) => *v != 0,
-        Value::Float(v) => *v != 0.0,
-        Value::Bool(v) => *v,
-        Value::Str(s) => !s.is_empty(),
-        Value::Array(a) => !a.is_empty(),
-        Value::Table(t) => !t.items.is_empty(),
-    }
-}
-
-fn flag(path: &str, name: &str, spec: &Table, key: &str) -> Result<bool, String> {
-    match spec.get(key) {
-        None => Ok(false),
-        Some(Value::Bool(b)) => Ok(*b),
-        Some(v) => Err(format!("{path}: [{name}] has {key} = {}, not true or false", repr(v))),
-    }
-}
-
-/// A key's list of numbers, or `what` in the error.
-fn numbers(path: &str, name: &str, spec: &Table, key: &str, what: &str) -> Result<Vec<i64>, String> {
-    let Some(v) = spec.get(key) else { return Ok(Vec::new()) };
-    let bad = || format!("{path}: [{name}] has {key} = {}, not a list of {what}", repr(v));
-    v.as_array().ok_or_else(bad)?.iter().map(|x| x.as_int().ok_or_else(bad)).collect()
-}
-
-/// A non-negative count, 0 by default.
-fn count(path: &str, name: &str, spec: &Table, key: &str, what: &str) -> Result<i64, String> {
-    match spec.get(key) {
-        None => Ok(0),
-        Some(Value::Int(v)) if *v >= 0 => Ok(*v),
-        Some(v) => Err(format!("{path}: [{name}] has {key} = {}, not {what}", repr(v))),
-    }
-}
-
-/// The table's kinds, as (key, kind) in order, or None if one is no string.
-fn kinds(t: &Table) -> Option<Vec<(String, String)>> {
-    t.items.iter().map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect()
-}
-
-const COMMON: [&str; 2] = ["address", "recompiled"];
-const WHEN_RECOMPILED: [&str; 1] = ["noreturn"];
-const WHEN_DROPPED: [&str; 2] = ["dropped", "level"];
-const WHEN_TESTED: [&str; 5] = ["test", "frame", "keeps", "level", "stray"];
-const OTHERWISE: [&str; 15] = [
-    "args", "returns", "globals", "thread", "frame", "keeps", "precision", "test", "noreturn", "level", "stray", "dead_args", "constants",
-    "states", "heap",
-];
-
-fn one(path: &str, name: &str, value: &Value, globals: &OrdMap<String, NamedGlobal>, out: &Overrides) -> Result<Override, String> {
-    // A name like `0066b520` would be the generated name of a function.
-    let hex_name = name.len() == 8 && name.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c));
-    let spec = match value {
-        Value::Table(t) if is_identifier(name) && !hex_name => t,
-        _ => return Err(format!("{path}: [{name}] is not a C identifier with a table of keys")),
-    };
-    let recompiled = flag(path, name, spec, "recompiled")?;
-    // A recompiled function is not called by the tester, and one that a
-    // dedicated test covers gets no states of its own. The tester calls no
-    // entry of a dropped library either.
-    let test = spec.get("test");
-    let tested = test.is_some_and(truthy);
-    let dropped = flag(path, name, spec, "dropped")?;
-    let allowed: &[&str] = if recompiled {
-        &WHEN_RECOMPILED
-    } else if dropped {
-        &WHEN_DROPPED
-    } else if tested {
-        &WHEN_TESTED
-    } else {
-        &OTHERWISE
-    };
-    let mut unknown: Vec<&str> = spec.items.iter().map(|(k, _)| k.as_str()).filter(|k| !COMMON.contains(k) && !allowed.contains(k)).collect();
-    if !unknown.is_empty() {
-        unknown.sort_unstable();
-        return Err(format!("{path}: [{name}] has unknown keys {}", unknown.join(", ")));
-    }
-    if let Some(t) = test.filter(|_| tested) {
-        if !t.as_str().is_some_and(|s| TESTS.contains(&s)) {
-            return Err(format!("{path}: [{name}] has test = {}, not one of {}", repr(t), TESTS.join(", ")));
-        }
-    }
-    let level = spec.get("level");
-    if !recompiled && !level.is_some_and(|l| l.as_str().is_some_and(|s| LEVELS.contains(&s))) {
-        let what = level.map_or("no level".to_owned(), |l| format!("level = {}", repr(l)));
-        return Err(format!("{path}: [{name}] has {what}, not one of {}", LEVELS.join(", ")));
-    }
-    let frame = flag(path, name, spec, "frame")?;
-    let keeps = spec.get("keeps");
-    let (keeps_frame, keeps_registers) = keeps_of(path, name, keeps)?;
-    if keeps.is_some_and(truthy) && frame {
-        return Err(format!("{path}: [{name}] keeps parts of its frame, but frame = true keeps all of it"));
-    }
-    let noreturn = flag(path, name, spec, "noreturn")?;
-    let dead_args = flag(path, name, spec, "dead_args")?;
-    let args: Vec<String> = match spec.get("args") {
-        None => Vec::new(),
-        Some(v) => {
-            let list = v.as_array().unwrap_or_else(|| panic!("{path}: [{name}]'s args are no list"));
-            list.iter().map(|a| a.as_str().unwrap_or_else(|| panic!("{path}: [{name}]'s args are no strings")).to_owned()).collect()
-        }
-    };
-    if dead_args && stack_args(&args) == 0 {
-        return Err(format!("{path}: [{name}] has dead_args, but no stack arguments"));
-    }
-    let returns = spec.get("returns");
-    if returns.is_some_and(|r| !r.as_str().is_some_and(|s| RETURNS.contains(&s))) {
-        return Err(format!("{path}: [{name}] returns {}, not one of {}", repr(returns.unwrap()), RETURNS.join(", ")));
-    }
-    let returns = returns.and_then(Value::as_str).unwrap_or("eax");
-    let precision = match spec.get("precision") {
-        None => vec![53],
-        Some(v) => {
-            let list = v.as_array().and_then(|a| a.iter().map(Value::as_int).collect::<Option<Vec<i64>>>());
-            let good = list.as_ref().is_some_and(|l| {
-                !l.is_empty() && l.iter().all(|p| PRECISIONS.contains(p)) && l.iter().enumerate().all(|(k, p)| !l[..k].contains(p))
-            });
-            if !good {
-                return Err(format!(
-                    "{path}: [{name}] has precision = {}, not a list of distinct precision controls of 24, 53, 64 bits",
-                    repr(v)
-                ));
-            }
-            list.unwrap()
-        }
-    };
-    let sets = match spec.get("globals") {
-        None => Vec::new(),
-        Some(v) => v
-            .as_table()
-            .and_then(kinds)
-            .ok_or_else(|| format!("{path}: [{name}] has globals = {}, not a table of kinds", repr(v)))?,
-    };
-    let fields = match spec.get("thread") {
-        None => Vec::new(),
-        Some(v) => v
-            .as_table()
-            .and_then(kinds)
-            .ok_or_else(|| format!("{path}: [{name}] has thread = {}, not a table of kinds", repr(v)))?,
-    };
-    let mut thread = Vec::with_capacity(fields.len());
-    for (off, kind) in fields {
-        match py_int(&off) {
-            Some(v) => thread.push((v, kind)),
-            None => return Err(format!("{path}: [{name}] sets thread field {}, not a byte offset", py_str(&off))),
-        }
-    }
-    let strays = numbers(path, name, spec, "stray", "addresses")?;
-    let constants = numbers(path, name, spec, "constants", "numbers")?;
-    let states = count(path, name, spec, "states", "a number of states")?;
-    let heap = count(path, name, spec, "heap", "a number of bytes")?;
-    let entry = match spec.get("address") {
-        Some(Value::Int(v)) if 0 < *v && *v < 1 << 32 => *v as u32,
-        v => return Err(format!("{path}: [{name}] has address = {}, not an address", v.map_or("None".to_owned(), repr))),
-    };
-    for (field, _) in &sets {
-        let (g, offset) = try_global_field(path, name, field)?;
-        let Some(place) = globals.get(&g) else {
-            return Err(format!("{path}: [{name}] sets global {g}, which [globals] does not list"));
-        };
-        if offset != 0 && offset + 4 > place.size {
-            return Err(format!("{path}: [{name}] sets {field}, past the end of {g}"));
-        }
-    }
-    if let Some(other) = out.get(entry) {
-        return Err(format!("{path}: [{name}] and [{}] are both {entry:08x}", other.name));
-    }
-    Ok(Override {
-        name: name.to_owned(),
-        entry,
-        args,
-        returns: returns.to_owned(),
-        recompiled,
-        globals: sets,
-        thread,
-        frame,
-        keeps_frame,
-        keeps_registers,
-        precision,
-        noreturn,
-        test: test.and_then(Value::as_str).unwrap_or("").to_owned(),
-        level: level.and_then(Value::as_str).unwrap_or("").to_owned(),
-        dropped,
-        strays,
-        dead_args,
-        constants,
-        states,
-        heap,
-    })
-}
-
-fn load_table(path: &str, table: &Table) -> Result<Overrides, String> {
-    let globals = globals_of(path, table)?;
-    imports_of(path, table)?;
-    let mut out = Overrides { items: Vec::with_capacity(table.items.len()), index: HashMap::with_capacity(table.items.len()), by_va: Vec::new() };
-    for (name, spec) in &table.items {
-        if RESERVED.contains(&name.as_str()) {
-            continue;
-        }
-        let ov = one(path, name, spec, &globals, &out)?;
-        out.index.insert(ov.entry, out.items.len() as u32);
-        out.items.push(ov);
-    }
-    out.by_va = (0..out.items.len() as u32).collect();
-    out.by_va.sort_unstable_by_key(|k| out.items[*k as usize].entry);
-    Ok(out)
+fn indexed(table: civ3_recomp::overrides::Overrides) -> Overrides {
+    let items: Vec<Override> = table.iter().map(|(_, ov)| ov.clone()).collect();
+    let index = items.iter().enumerate().map(|(k, ov)| (ov.entry, k as u32)).collect();
+    let mut by_va: Vec<u32> = (0..items.len() as u32).collect();
+    by_va.sort_unstable_by_key(|k| items[*k as usize].entry);
+    Overrides { items, index, by_va }
 }
 
 /// `load` of a document, its error for what Python raises RecompileError for.
 pub fn load_text(path: &str, text: &str) -> Result<Overrides, String> {
-    load_table(path, &toml::parse(text))
+    use civ3_recomp::overrides as o;
+    let table = o::parse_table(text)?;
+    o::load_table(path, &table).map(indexed).map_err(|e| e.0)
 }
 
 fn read_table(path: &Path) -> Table {
@@ -551,9 +208,9 @@ fn read_table(path: &Path) -> Table {
     toml::parse(&text)
 }
 
-/// The overrides, by entry. Panics with Python's RecompileError's text.
+/// The overrides, by entry. Panics with the recompiler's error.
 pub fn load(path: &Path) -> Overrides {
-    load_table(&path.to_string_lossy(), &read_table(path)).unwrap_or_else(|e| panic!("{e}"))
+    civ3_recomp::overrides::load(&path.to_string_lossy()).map(indexed).unwrap_or_else(|e| panic!("{}", e.0))
 }
 
 /// `img.section_of`, as an index in `img.sections`.
@@ -587,7 +244,7 @@ pub fn names(path: &Path, img: &Image) -> Names {
         };
         out.imports.insert(n.clone(), (imp.dll.clone(), imp.iat as i64));
     }
-    for ov in &load_table(&path, &table).unwrap_or_else(|e| panic!("{e}")).items {
+    for ov in &load(Path::new(&*path)).items {
         out.entries.insert(ov.name.clone(), ov.entry);
     }
     for (n, place) in named.iter() {
@@ -890,18 +547,6 @@ mod tests {
 
     fn table(text: &str) -> Overrides {
         load_text("t.toml", text).unwrap()
-    }
-
-    #[test]
-    fn int_with_base_zero() {
-        assert_eq!(py_int("0x10"), Some(16));
-        assert_eq!(py_int("1_0"), Some(10));
-        assert_eq!(py_int("-4"), Some(-4));
-        assert_eq!(py_int("0"), Some(0));
-        assert_eq!(py_int("00"), Some(0));
-        assert_eq!(py_int("010"), None);
-        assert_eq!(py_int("_1"), None);
-        assert_eq!(py_int("x"), None);
     }
 
     #[test]
