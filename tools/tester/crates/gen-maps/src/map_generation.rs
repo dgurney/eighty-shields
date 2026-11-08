@@ -308,8 +308,8 @@ fn gen_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Guests, 
 
     // The tiles, each its own, with the vtable of the methods the steps ask.
     let tile_vtable = vtable(rng, lay, st, guests, TILE_SLOTS, &TILE_COPIED, &TILE_GUESTS)?;
-    // Land where a smooth random field is high, as a map's steps leave it. Python draws
-    // four numbers and uses two.
+    // Land where a smooth random field is high, as a map's steps leave it. Four are drawn
+    // and two used: the later numbers depend on all four draws.
     let phase = [rng.random() * 6.3, rng.random() * 6.3, rng.random() * 6.3, rng.random() * 6.3];
     let mut tiles = Vec::with_capacity(count as usize);
     // Every tile sets the same fields, so one buffer serves them all.

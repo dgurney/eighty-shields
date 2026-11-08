@@ -252,7 +252,6 @@ fn land_edge(water: &Water, x: i64, y: i64, direction: i64) -> bool {
 /// direction along them, and the corners ahead of them with the mask of the three branches
 /// (left, ahead, right) whose edges are land edges too, of those with one or more. The
 /// courses never wrap (the appeal tests the tiles against the map).
-#[allow(clippy::type_complexity)]
 fn river_places(water: &Water) -> (Vec<(i64, i64, i64)>, Vec<(i64, i64, i64, i64)>) {
     let mut courses = Vec::new();
     let mut forks = Vec::new();
@@ -432,8 +431,8 @@ fn scores(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<usize
     place_bytes(rng, lay, st, &dwords(&values))
 }
 
-/// An edge state's value, else the drawn one. Python's `pick` is a function of both, so the
-/// draw happens in the edge states too.
+/// An edge state's value, else the drawn one. The caller draws in edge states too: the later
+/// numbers of the state depend on that draw.
 fn pick(edges: &[i64], edge: Option<usize>, drawn: i64) -> i64 {
     edge.map_or(drawn, |e| edges[e]) & M32
 }
