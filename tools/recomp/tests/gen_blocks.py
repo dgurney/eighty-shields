@@ -17,7 +17,7 @@ import iced_x86 as ix
 from ..lift import FLAG_BITS
 from . import templates as T
 from .gen_forms import EXCLUDED, decode, game_programs, relocate_absolute, x87_mem_kind
-from .harness import (CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, ECX, ESP, ESP0, OPT_NAN_ANY, OPT_NAN_MEM, OPT_X87,
+from .harness import (CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, ECX, ESP, ESP0, OPT_NAN_ANY, OPT_X87,
                       StateGen, Test, byte_line)
 from .isa import (ROTATES, SHIFTS, MemOp, full_reg, mem_op, mnemonic, op_bits, shift_count, undefined_flags,
                   x87_info)
@@ -228,7 +228,7 @@ class BlockTests:
             if lo > hi:
                 return
             x87 = x87_state(lo, hi, c1=False, avoid_2p63=has_trig)  # QEMU's compares leave C1 set
-            opts |= OPT_X87 | OPT_NAN_ANY | OPT_NAN_MEM
+            opts |= OPT_X87 | OPT_NAN_ANY
         gpr = {r: ~0x10 & 0xFFFFFFFF for r in af.regs}
         if any(mnemonic(i) in ("fnstsw", "fstsw") and i.op_kind(0) == OK.REGISTER for i in seg):
             # Exception flags, C1 and B in the stored status word are not modelled.

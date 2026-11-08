@@ -383,7 +383,7 @@ impl BlockTests {
             }
             // QEMU's compares leave C1 set.
             x87 = Some(x87_state(lo, hi, X87Opts { c1: false, avoid_2p63: has_trig, ..X87Opts::default() }));
-            opts |= OPT_X87 | OPT_NAN_ANY | OPT_NAN_MEM;
+            opts |= OPT_X87 | OPT_NAN_ANY;
         }
         let mut gpr = Masks::new();
         for r in 0..8 {

@@ -392,7 +392,16 @@ fn run(argv: &[String]) -> i32 {
             eprintln!("Q {id:x} {state:x}");
         }
         let run_micros: u64 = (0..tests.len()).map(|k| shared.slot(k).micros).sum();
-        eprintln!("the driver's states took {:.0} CPU-s, making them {:.0}", run_micros as f64 * 1e-6, shared.make_micros() as f64 * 1e-6);
+        let (first, last) = shared.ends(a.jobs);
+        let longest = (0..tests.len()).max_by_key(|k| shared.slot(*k).micros).unwrap();
+        eprintln!(
+            "the driver's states took {:.0} CPU-s, making them {:.0}; the workers ended between {first:.1}s and {last:.1}s; the longest test took {:.1}s: {} | {}",
+            run_micros as f64 * 1e-6,
+            shared.make_micros() as f64 * 1e-6,
+            shared.slot(longest).micros as f64 * 1e-6,
+            tests[longest].group,
+            tests[longest].desc
+        );
         phases.done("ran");
         let path = build_dir.join("report.txt");
         let input = report::Input {

@@ -155,11 +155,13 @@ fn in_mem_tol(a: &Allow, addr: u32) -> bool {
     a.mem.iter().any(|m: &MemTol| addr.wrapping_add(3) >= m.addr && addr < m.addr.wrapping_add(4))
 }
 
-/// The bytes of the word at w in reference float stores that are a NaN on
-/// both sides (they compare equal), and in ones a KIND_FP_RANGE allowance
-/// covers (they are a known difference).
-fn store_bytes(a: &Allow, u: &Final, lm: &Side, um: &Side, w: u32) -> (u32, u32) {
-    let (mut nan, mut range) = (0u32, 0u32);
+/// The bytes of the word at w in reference float stores that a KIND_FP_RANGE
+/// allowance covers (they are a known difference).
+fn store_bytes(a: &Allow, u: &Final, lm: &Side, um: &Side, w: u32) -> u32 {
+    let mut range = 0u32;
+    if a.kinds & KIND_FP_RANGE == 0 {
+        return 0;
+    }
     for f in &u.fp_stores {
         let mut bytes = 0u32;
         for b in 0..4 {
@@ -174,22 +176,12 @@ fn store_bytes(a: &Allow, u: &Final, lm: &Side, um: &Side, w: u32) -> (u32, u32)
             m.rd32(f.addr) as u64 | if f.size == 8 { (m.rd32(f.addr + 4) as u64) << 32 } else { 0 }
         };
         let (lv, uv) = (rd(lm), rd(um));
-        let (sign, inf, min_normal): (u64, u64, u64) = if f.size == 4 {
-            (0x8000_0000, 0x7F80_0000, 0x80_0000)
-        } else {
-            (0x8000_0000_0000_0000, 0x7FF0_0000_0000_0000, 0x10_0000_0000_0000)
-        };
-        if (lv & !sign) > inf && (uv & !sign) > inf {
-            nan |= bytes;
-        } else if a.kinds & KIND_FP_RANGE != 0
-            && (lv ^ uv) & sign == 0
-            && (lv.max(uv) & !sign) <= min_normal
-            && lv.max(uv) - lv.min(uv) == 1
-        {
+        let (sign, min_normal): (u64, u64) = if f.size == 4 { (0x8000_0000, 0x80_0000) } else { (0x8000_0000_0000_0000, 0x10_0000_0000_0000) };
+        if (lv ^ uv) & sign == 0 && (lv.max(uv) & !sign) <= min_normal && lv.max(uv) - lv.min(uv) == 1 {
             range |= bytes;
         }
     }
-    (nan, range)
+    range
 }
 
 /// The bytes of the word at w that the m lines allow to differ.
@@ -333,12 +325,10 @@ pub fn diff(t: &Test, s: &State, l: &Final, u: &Final, folds: &Folds, a: &Allow,
                     uv &= mask;
                 }
             }
-            let (nan, range) = store_bytes(a, u, lm, um, word);
-            lv &= !nan;
-            uv &= !nan;
             if lv == uv {
                 continue;
             }
+            let range = store_bytes(a, u, lm, um, word);
             let ok = a.kinds & KIND_MEM != 0 || (lv ^ uv) & !(range | range_bytes(a, s, lm, um, word)) == 0;
             words_ok &= ok;
             if shown < sides.show {

@@ -36,7 +36,6 @@ pub const OPT_FUNC: u32 = 64;
 pub const OPT_FP_FILL: u32 = 128;
 pub const OPT_SMALL_FILL: u32 = 256;
 pub const OPT_TRAPS: u32 = 512;
-pub const OPT_NAN_MEM: u32 = 1024;
 pub const OPT_NO_DEMAND: u32 = 2048;
 pub const OPT_COVER: u32 = 4096;
 pub const OPT_IMAGE: u32 = 8192;

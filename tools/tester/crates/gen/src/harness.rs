@@ -48,7 +48,6 @@ pub const OPT_FUNC: i64 = 64;
 pub const OPT_FP_FILL: i64 = 128;
 pub const OPT_SMALL_FILL: i64 = 256;
 pub const OPT_TRAPS: i64 = 512;
-pub const OPT_NAN_MEM: i64 = 1024;
 pub const OPT_NO_DEMAND: i64 = 2048;
 pub const OPT_COVER: i64 = 4096;
 pub const OPT_IMAGE: i64 = 8192;

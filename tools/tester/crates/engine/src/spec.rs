@@ -234,7 +234,7 @@ impl Test {
 
     /// The reference's run notes the float stores no later write overlapped.
     pub fn float_stores(&self) -> bool {
-        self.opts & super::memory::OPT_NAN_MEM != 0 || self.variants.iter().any(|v| v.allow.kinds & KIND_FP_RANGE != 0)
+        self.variants.iter().any(|v| v.allow.kinds & KIND_FP_RANGE != 0)
     }
 }
 

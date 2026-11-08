@@ -27,6 +27,8 @@ struct WorkerSlot {
     /// The test it runs, plus one.
     current: AtomicU64,
     make_micros: AtomicU64,
+    /// When it ran out of tests, from the workers' start: how evenly they ended.
+    done_micros: AtomicU64,
 }
 
 #[repr(C)]
@@ -79,6 +81,12 @@ impl Shared {
 
     pub fn make_micros(&self) -> u64 {
         self.control().workers.iter().map(|w| w.make_micros.load(Ordering::Relaxed)).sum()
+    }
+
+    /// When the first and the last worker ran out of tests, in seconds.
+    pub fn ends(&self, workers: usize) -> (f64, f64) {
+        let done = self.control().workers[..workers].iter().map(|w| w.done_micros.load(Ordering::Relaxed) as f64 * 1e-6);
+        done.fold((f64::MAX, 0.0), |(a, b), t| (a.min(t), b.max(t)))
     }
 
     pub fn current(&self, worker: usize) -> u64 {
@@ -419,7 +427,7 @@ pub struct KeepSpecs {
     pub layout: Vec<String>,
 }
 
-fn worker(plan: &Plan, shared: &Shared, index: usize) {
+fn worker(plan: &Plan, shared: &Shared, index: usize, start: Instant) {
     let control = shared.control();
     let slot = &control.workers[index];
     // The driver's sink, and what this loop adds to it between tests.
@@ -496,6 +504,7 @@ fn worker(plan: &Plan, shared: &Shared, index: usize) {
         sink.publish();
     }
     slot.make_micros.store(make_micros, Ordering::Relaxed);
+    slot.done_micros.store(start.elapsed().as_micros() as u64, Ordering::Relaxed);
     unsafe { &mut *sink }.publish();
 }
 
@@ -532,6 +541,7 @@ fn tail(fd: i32) -> String {
 pub fn run(plan: &Plan, shared: &Shared, workers: usize) -> Result<(), String> {
     let mut pids = Vec::with_capacity(workers);
     let mut stderrs = Vec::with_capacity(workers);
+    let start = Instant::now();
     for k in 0..workers {
         let err = unsafe { libc::memfd_create(c"stderr".as_ptr(), 0) };
         assert!(err >= 0, "cannot make a worker's standard error");
@@ -540,7 +550,7 @@ pub fn run(plan: &Plan, shared: &Shared, workers: usize) -> Result<(), String> {
         assert!(pid >= 0, "cannot fork");
         if pid == 0 {
             unsafe { libc::dup2(err, 2) };
-            driver::on_test_thread(|| worker(plan, shared, k));
+            driver::on_test_thread(|| worker(plan, shared, k, start));
             unsafe { libc::_exit(0) };
         }
         pids.push(pid);

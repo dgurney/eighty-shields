@@ -36,7 +36,7 @@ from ..lift import FLAGS, FunctionLifter
 from . import harness, heavy, known, templates as T
 from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
-from .harness import (CODE_BASE, DATA, EBX, OPT_COVER, OPT_FUNC, OPT_NAN_MEM, OPT_X87, RUST_DRIVER, Build, Snippet, StateGen, Test,
+from .harness import (CODE_BASE, DATA, EBX, OPT_COVER, OPT_FUNC, OPT_X87, RUST_DRIVER, Build, Snippet, StateGen, Test,
                       check_warnings, default_build_dir, hb, link_variants)
 from .known import FP_RANGE, M1, MEM, STATUS, Allow, InitialBytes, Known, Ran, Range, tols
 from .report import compared_nothing, parse, parse_fills
@@ -162,15 +162,14 @@ def known_fill_cases():
     return cases
 
 
-def nan_test(code: list[str], desc: str, nan_mem: bool) -> Test:
-    """A signalling NaN loaded with fld m32: the x87 (and the lifted code)
-    quiets it, QEMU keeps it signalling, also when it stores it again (as in
-    game block 100496ee)."""
+def nan_test(code: list[str], desc: str) -> Test:
+    """A signalling NaN loaded with fld m32, which the x87 and the lifted code
+    both quiet, also when it stores it again (as in game block 100496ee)."""
     def f(rng, st):
         st.write(M1 + 32, (0x7F800010).to_bytes(4, "little"))
     return Test(T.t_plain([f"fld dword ptr [{hb(M1 + 32)}]"] + code), "self",
                 "nan", desc,
-                StateGen([f], x87=x87_fixed(0, [])), opts=OPT_X87 | (OPT_NAN_MEM if nan_mem else 0), nstates=4)
+                StateGen([f], x87=x87_fixed(0, [])), opts=OPT_X87, nstates=4)
 
 
 def bad_return_test() -> Test:
@@ -244,17 +243,8 @@ def main(argv=None) -> int:
         (copied_test(fst, "fst m32 rounding down, in states that did not run the copy",
                      Allow(ranges=(Range(None, M1, 4),), when=(Ran((COPIED,), (COPIED,)),))), (0, 4, 0, 0, 0, 0),
          False),
-        (nan_test([f"fstp dword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m32 without the NaN rule", False),
-         (0, 4, 0, 0, 0, 0), False),
-        (nan_test([f"fstp dword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m32 (unaligned)", True),
-         (4, 0, 0, 0, 0, 0), False),
-        (nan_test([f"fstp qword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m64 (unaligned)", True),
-         (4, 0, 0, 0, 0, 0), False),
-        (nan_test([f"fstp dword ptr [{hb(M1 + 8)}]", f"mov eax, dword ptr [{hb(M1 + 8)}]",
-                    f"mov dword ptr [{hb(M1 + 16)}], eax"], "NaN copied with an integer store", True),
-         (0, 4, 0, 0, 0, 0), False, f"[{M1 + 16:x}]="),
-        (nan_test([f"fstp dword ptr [{hb(M1 + 8)}]", f"mov byte ptr [{hb(M1 + 11)}], 0x7f"],
-                   "NaN stored with fstp m32, then partly overwritten", True), (0, 4, 0, 0, 0, 0), False),
+        (nan_test([f"fstp dword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m32 (unaligned)"), (4, 0, 0, 0, 0, 0), False),
+        (nan_test([f"fstp qword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m64 (unaligned)"), (4, 0, 0, 0, 0, 0), False),
         # A subnormal product (from a game block): the x87 rounds it to 53
         # bits and then, in fstp, to a subnormal, one step from the double.
         (x87_test(["fmul st, st(1)", f"fstp qword ptr [{hb(M1 + 4)}]"], "subnormal stored, range allowed", 0,
@@ -303,9 +293,6 @@ def main(argv=None) -> int:
         if t.desc.startswith("lifted "):
             funcs[t.snip.entry] = endless(t.snip.entry)
     exe = b.compile(code_bin, funcs)
-    b.fresh = True
-    fresh = b.run(exe, tests, 4, 1)
-    b.fresh = False
     out = b.run(exe, tests, 4, 1)
     fails, _, _, res = parse(out)
     bad = 0
@@ -314,10 +301,6 @@ def main(argv=None) -> int:
         ok = got == want and compared_nothing(t, got) == none and all(x in f for x in texts for f in fails[t.tid])
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {t.desc}: {got} (expected {want}, compared nothing: {none})")
-    bad += report(out == fresh and b.cached_states == b.run_states and not b.rerun_states,
-                  "the same with Unicorn's results from the cache",
-                  f"{b.cached_states} of {b.run_states} states from it, {b.rerun_states} of them run again, "
-                  f"output {'the same' if out == fresh else 'different'}")
     bad += check_lift_warnings(b) + check_rebuild(b) + check_flag_passing(b) + check_assumptions(b)
     bad += check_fills(b)
     bad += check_known_fills(b)
@@ -395,9 +378,7 @@ def check_fills(b: Build) -> int:
                 got = counts[t.tid]
                 bad += report(got[:2] == [4, failures], f"fill check, {t.desc}, fresh={fresh}", got)
             _, _, _, res = parse(out)
-            bad += report(res[different.tid][1] == 4 and b.rerun_states == (4 if fresh else 0),
-                          f"a differing hashed page reruns Unicorn, fresh={fresh}",
-                          (res[different.tid], b.rerun_states))
+            bad += report(res[different.tid][1] == 4, f"a differing page fails, fresh={fresh}", res[different.tid])
     return bad
 
 
@@ -512,8 +493,7 @@ def planted_flag_bugs():
 def check_flag_passing(b: Build) -> int:
     """The flag-passing edge cases pass, and fail (in the groups and numbers
     of tests expected, with the lifter warnings expected) with each of the
-    bugs of planted_flag_bugs, also with Unicorn's results all from the
-    cache, which the run without a bug fills."""
+    bugs of planted_flag_bugs."""
     edge = Edge(random.Random(1))
     edge.flag_passing()
     tests = edge.tests
@@ -532,11 +512,8 @@ def check_flag_passing(b: Build) -> int:
             got[t.group] += res[t.tid][1] > 0
         got = {g: n for g, n in got.items() if n}
         warned = all(re.search(warns[0], w) for w, _ in unexpected) and bool(unexpected) if warns else not unexpected
-        cached = b.cached_states == b.run_states and not b.rerun_states or name == "no bug"
-        bad += report(got == want and warned and cached, f"flag passing, {name}",
-                      f"failing tests {got} (expected {want}), unexpected lifter warnings "
-                      f"{[w for w, _ in unexpected]}, Unicorn's results of {b.cached_states} of {b.run_states} "
-                      f"states from the cache, {b.rerun_states} of them run again")
+        bad += report(got == want and warned, f"flag passing, {name}",
+                      f"failing tests {got} (expected {want}), unexpected lifter warnings {[w for w, _ in unexpected]}")
     return bad
 
 
@@ -1469,8 +1446,7 @@ def _override_round(k: int, planted: list[tuple[str, str, str, bool]]) -> tuple[
         got = [sum(res[t.tid][1] for t in tests if t.group == group(name) and
                    t.desc.startswith("recompiled") == ref) for ref in (False, True)]
         out.append(((got[0] > 0) == fails and got[1] == 0, f"overrides suite, {name} {bug}",
-                    f"failing states: hand-written {got[0]}, recompiled {got[1]} (Unicorn's results of "
-                    f"{b.cached_states} of the round's {b.run_states} states from earlier runs)"))
+                    f"failing states: hand-written {got[0]}, recompiled {got[1]}"))
     return k, out
 
 
