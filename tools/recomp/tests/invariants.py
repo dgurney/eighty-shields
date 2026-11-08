@@ -543,7 +543,8 @@ def mutual(draw, players: int = PLAYERS, itself: int = 0, own=None, bits: int = 
 def wars(rng, share: float = 1 / 3, players: int = PLAYERS) -> list[bytes]:
     """The players' `at_war` rows: each pair at war both ways with a chance
     of `share`, none with itself, and every player at war with the
-    barbarians (player 0), as a game's are."""
+    barbarians (player 0), as reset_relations makes them
+    (civ3/game/player_start.cpp)."""
     rows = mutual(lambda: int(rng.random() < share), players)
     for p in range(1, players):
         rows[p][0] = rows[0][p] = 1
@@ -592,8 +593,9 @@ def settle(st, places: dict[str, int] | None, placed=()) -> Memory | None:
     if not places:
         return
     mem = cython.declare(Memory, Memory(st.writes, placed))
-    # Every player's id is its index, all 32 of them:
-    # those a state leaves unwritten too.
+    # Every player's id is its index, all 32 of them, those a state leaves
+    # unwritten too: the game takes bit `id` of its masks for the player at
+    # that index (player_has_tech, 0x00561440).
     if "players" in places:
         for k in range(PLAYERS):
             at = places["players"] + PLAYER_SIZE * k + PLAYER_ID

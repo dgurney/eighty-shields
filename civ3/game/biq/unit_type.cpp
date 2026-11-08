@@ -107,9 +107,8 @@ CIV3_THISCALL(int_list_read, 2) {
 		v.last().set(end);
 	}
 	// Where the file ends before the record, fread reads short and the int
-	// keeps what the slot held: the last int read, or for the first an
-	// uninitialised local in a dead slot. The game faults on such a scenario
-	// before it uses the list.
+	// keeps what the slot held: the last int read, or for the first the 0
+	// above.
 	for (int32_t i = 0; i < list.count(); ++i)
 		if (in.field(slot, 4)) v.first()[static_cast<uint32_t>(i)] = static_cast<int32_t>(rc::rd32(c.mem, slot));
 	return list.count();

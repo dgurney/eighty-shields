@@ -1078,7 +1078,7 @@ why = "the espionage mission a government is immune to, -1 for none or an ESPN r
 
 ["players[]|embargoes[]"]
 mask = 0xffffffff
-why = "a player's embargoes against another, a bit per player of the deals', of a game's barbarians and up to 31 civilizations (civ3/game/new_game.cpp, players_max)"
+why = "a player's embargoes against another, a bit per player of the deals' (player_apply_deal_item, 0x00502d90, kind 2), of a game's barbarians and up to 31 civilizations (civ3/game/new_game.cpp, players_max)"
 
 ["g:game+0x68"]
 mask = 0xffffffff

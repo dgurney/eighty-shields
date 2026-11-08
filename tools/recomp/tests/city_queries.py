@@ -220,7 +220,8 @@ def unit_types(rng: random.Random, n: int, goods: int) -> harness.Sparse:
         at = TYPE_SIZE * i
         later = list(range(i + 1, n))
         values = {"upgrade_to": rng.choice(later) if later and rng.random() < 0.6 else M32,
-                  # No PRTO field sets more_abilities: 0 everywhere.
+                  # Only an ability from 32 on reads more_abilities, which no caller asks
+                  # for (coverage.EXCEPTIONS, unit_type_has_ability).
                   "abilities": few(rng, ABILITIES, 0.3), "more_abilities": 0,
                   "unit_class": rng.choice((0, 0, 1, 1, 2)),
                   "population_cost": rng.choice((0, 0, 0, 1, 2))}

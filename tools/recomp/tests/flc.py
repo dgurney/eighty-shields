@@ -51,10 +51,10 @@ masks ecx and edx to the parts of them that the function keeps (its
 The comparisons are those of the rest of the suite (gen_overrides): the
 hand-written functions and the recompiled ones, each against the originals
 under Unicorn from the same states; the memory, which holds the call log,
-and the frames below the driver. The palette loader copies with SSE2 when
-the CPU-info code has set its flag, which it does on every host, and the
-hand-written loader leaves the frame that path leaves (the SSE2
-flag at 0x00b429ac): the states set the flag.
+and the frames below the driver. The palette loader copies with SSE2 only
+when the CPU-info library has set its flag. That library is dropped
+(civ3/libs/cpu_info.cpp), so the states leave the flag at 0, as the game
+does.
 """
 
 from __future__ import annotations

@@ -242,7 +242,7 @@ def site_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict) -
     data.pack_into("<I", MAP_TILES, array)
     data.pack_into("<I", MAP_RESOURCE_COUNTS, lay.place(4 * goods, 0))
     data.pack_into("<i", MAP_HEIGHT, height)
-    # (The new game's setup clamps it to 1..362: game_set_up, 0x0054e140.)
+    # (The new game's setup clamps it to 16..362: game_set_up, 0x0054e140.)
     data.pack_into("<i", MAP_CIV_DISTANCE, rng.randrange(1, 12))
     # Its players, which the new game's setup clamps to 1 to 31.
     data.pack_into("<i", MAP_CIV_COUNT, rng.randrange(1, 9) if rng.random() < 0.95 else rng.randrange(1, 32))

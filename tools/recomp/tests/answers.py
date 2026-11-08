@@ -189,7 +189,8 @@ def player(why: str, none: bool = True) -> Returns:
     return span(-1 if none else 0, 31, why)
 
 
-# The errors of the interface's functions, jgl.dll's and the exe's, 0 for none.
+# The errors of the interface's functions, 0 for none: what jgl.dll's methods
+# return, and 0x19 from the exe's load of the library (0x006343d0).
 INTERFACE_ERRORS = (0, 1, 2, 3, 4, 6, 7, 0xD, 0x10, 0x17, 0x18, 0x19, 0x1C)
 
 

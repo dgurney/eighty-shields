@@ -397,7 +397,8 @@ def unit_types(rng: random.Random, n: int) -> harness.Sparse:
                   "shield_cost": rng.choice((10, 10, 20, 30, 40, 60, 100)), "zone_of_control": rng.choice((0, 1, 1)),
                   "requires_support": rng.choice((0, 1, 1, 1)),
                   "hit_point_bonus": rng.randrange(2), "abilities": few(rng, TESTED + FILTERED + MOVING + PATH + NAVY + LEADERS, 0.25),
-                  # No PRTO field sets it: 0 everywhere.
+                  # Only an ability from 32 on reads it, which no caller asks for
+                  # (coverage.EXCEPTIONS, unit_type_has_ability).
                   "more_abilities": 0}
         for field, v in values.items():
             data.pack_into("<I", at + TYPE[field], v & M32)
