@@ -33,6 +33,7 @@ dependencies = [
  "civ3-gen",
  "iced-x86",
  "libc",
+ "rustc-hash",
 ]
 
 [[package]]
