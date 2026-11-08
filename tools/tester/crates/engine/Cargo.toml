@@ -1,0 +1,10 @@
+[package]
+name = "civ3-engine"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Runs the tester's states: the original on the host CPU, the lifted code, and their comparison"
+
+[dependencies]
+iced-x86.workspace = true
+libc.workspace = true

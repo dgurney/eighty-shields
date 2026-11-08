@@ -1,0 +1,9 @@
+[package]
+name = "civ3-gen"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Makes the tester's tests and the states they start from"
+
+[dependencies]
+iced-x86.workspace = true
