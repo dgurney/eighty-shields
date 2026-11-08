@@ -1713,3 +1713,6 @@ fn prepare(st: &State, raw: &RawRecord, s: &mut Scratch) {
     s.parts.sort_unstable_by_key(|p| p.lo);
     s.record_parts.sort_unstable();
 }
+
+#[cfg(test)]
+mod tests;

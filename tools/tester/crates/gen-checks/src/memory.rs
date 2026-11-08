@@ -324,6 +324,170 @@ mod tests {
     use super::*;
     use civ3_gen::pyrandom::Random;
 
+    use civ3_gen::state::Sparse;
+
+    // Each byte's latest write, as Python's byte maps hold them.
+    fn byte_map(writes: &[(i64, Vec<u8>)]) -> std::collections::HashMap<i64, u8> {
+        let mut out = std::collections::HashMap::new();
+        for (at, data) in writes {
+            out.extend(data.iter().enumerate().map(|(k, v)| (at + k as i64, *v)));
+        }
+        out
+    }
+
+    fn model_read(map: &std::collections::HashMap<i64, u8>, a: i64, n: i64) -> Option<Vec<u8>> {
+        (0..n).map(|k| map.get(&(a + k)).copied()).collect()
+    }
+
+    fn read(segs: &Segments, st: &State, a: i64, n: usize) -> Option<Vec<u8>> {
+        let mut out = vec![0; n];
+        segs.read(st, a, &mut out).then_some(out)
+    }
+
+    // The state's flat writes in their order, with what reading them and the wire give.
+    // What it held against was Python's source and extension copies of the same; a list
+    // of the writes and a byte map stand in for them here. Python's value of up to 66
+    // bits masks to 32 as one of 63 does.
+    #[test]
+    fn flat_state_writes() {
+        let mut st = State::default();
+        st.seed = 1;
+        st.write(0xFFF, b"initial");
+        let mut expected: Vec<(i64, Vec<u8>)> = vec![(0xFFF, b"initial".to_vec())];
+        let mut mem = Memory::default();
+        let mut rng = Random::from_int(9);
+        for k in 0..200 {
+            let at = rng.randrange(0xFF0, 0x1020);
+            let data = if k % 2 != 0 {
+                let value = rng.randrange(-(1 << 62), 1 << 62);
+                st.write32(at + (1 << 32), value);
+                ((value & 0xFFFFFFFF) as u32).to_le_bytes().to_vec()
+            } else {
+                let n = rng.randrange_to(40) as usize;
+                let data = rng.randbytes(n);
+                st.write(at, &data);
+                data
+            };
+            expected.push((at, data));
+            let got: Vec<(i64, Vec<u8>)> = st.writes().map(|(a, d)| (a as i64, d.to_vec())).collect();
+            assert_eq!(got, expected);
+            let backwards: Vec<i64> = (0..st.write_count()).rev().map(|j| st.write_at(j).0 as i64).collect();
+            assert_eq!(backwards, expected.iter().rev().map(|e| e.0).collect::<Vec<_>>());
+            assert_eq!(st.writes_len(), expected.len());
+            mem.sync(&st);
+            let start = expected.len() / 2;
+            let (mut own, mut runs) = (Segments::default(), Runs::default());
+            mem.own_writes(start, &mut own, &mut runs);
+            let (all, from_start) = (byte_map(&expected), byte_map(&expected[start..]));
+            for addr in 0xFEF..0x1025i64 {
+                assert_eq!(read(&mem.all, &st, addr, 4), model_read(&all, addr, 4));
+                assert_eq!(read(&own, &st, addr, 4), model_read(&from_start, addr, 4));
+                assert_eq!(st.contains_write(addr), expected.iter().any(|(a, d)| *a <= addr && addr < a + d.len() as i64));
+                assert_eq!(st.starts_write(addr), expected.iter().any(|(a, _)| *a == addr));
+                let word = expected.iter().rev().find(|(a, d)| *a <= addr && addr + 4 <= a + d.len() as i64).map(|(a, d)| {
+                    let off = (addr - a) as usize;
+                    u32::from_le_bytes([d[off], d[off + 1], d[off + 2], d[off + 3]]) as i64
+                });
+                assert_eq!(st.read_word32(addr), word);
+            }
+        }
+        // A Sparse's runs are copied as they stand, and wrap with the address.
+        let mut sparse = Sparse::new(200000);
+        sparse.put(0, b"a");
+        sparse.put(20, &[b'x'; 15]);
+        sparse.put(40, &vec![b'y'; 199960]);
+        let before: Vec<(usize, Vec<u8>)> = sparse.runs().map(|(off, d)| (off, d.to_vec())).collect();
+        st.write_sparse(0xFFFFFFFF, &sparse);
+        expected.extend(before.iter().map(|(off, d)| ((0xFFFFFFFFi64 + *off as i64) & 0xFFFFFFFF, d.clone())));
+        sparse.put(0, &[99]);
+        sparse.put(40, &[b'z'; 10]);
+        let got: Vec<(i64, Vec<u8>)> = st.writes().map(|(a, d)| (a as i64, d.to_vec())).collect();
+        assert_eq!(got, expected);
+        // On the wire, what the list says.
+        let mut want = b"S 1 0 0 0 0 0 0 0 0 0\n".to_vec();
+        for (a, d) in &expected {
+            want.extend_from_slice(format!("W {a:x} {:x}\n", d.len()).as_bytes());
+            want.extend_from_slice(d);
+        }
+        let mut wire = Vec::new();
+        st.encode(&mut wire);
+        assert_eq!(wire, want);
+    }
+
+    #[test]
+    fn incremental_memory() {
+        let mut rng = Random::from_int(1);
+        let mut st = State::default();
+        let mut writes = Vec::new();
+        let mut mem = Memory::default();
+        for _ in 0..100 {
+            let at = rng.randrange(0xFF0, 0x1010);
+            let n = rng.randrange_to(20) as usize;
+            let data = rng.randbytes(n);
+            st.write(at, &data);
+            writes.push((at, data));
+            mem.sync(&st);
+            let map = byte_map(&writes);
+            for a in 0xFEF..0x1021i64 {
+                for n in [0, 1, 2, 4, 8] {
+                    assert_eq!(read(&mem.all, &st, a, n as usize), model_read(&map, a, n), "{a:#x} {n}");
+                }
+            }
+        }
+    }
+
+    // RealValues.test_native_snapshots_keep_known_bytes, of what it asks of any reader: a
+    // read of bytes the state partly set is none. Python's two classes told an empty read
+    // apart, which nothing here asks: `word` takes 1, 2 or 4 bytes, and the packing of its
+    // result into a Python int is gone.
+    #[test]
+    fn snapshots_keep_known_bytes() {
+        let mut rng = Random::from_int(7);
+        let mut st = State::default();
+        let mut writes = Vec::new();
+        let mut mem = Memory::default();
+        for _ in 0..80 {
+            let at = *rng.choice_ref(&[0x3D, 0x3F, 0x7F, 0xFFD, 0xFFF, 0x1001]);
+            let n = rng.randrange(1, 12) as usize;
+            let data = rng.randbytes(n);
+            st.write(at, &data);
+            writes.push((at, data));
+            mem.sync(&st);
+            let map = byte_map(&writes);
+            for a in at - 1..at + n as i64 + 1 {
+                for n in [1i64, 2, 4, 8] {
+                    assert_eq!(read(&mem.all, &st, a, n as usize), model_read(&map, a, n));
+                }
+                for n in [1usize, 2, 4] {
+                    let want = model_read(&map, a, n as i64).map(|b| {
+                        let mut word = [0; 4];
+                        word[..n].copy_from_slice(&b);
+                        u32::from_le_bytes(word)
+                    });
+                    assert_eq!(mem.all.word(&st, a, n), want);
+                }
+            }
+        }
+        assert_eq!(read(&Memory::default().all, &State::default(), 0, 0), Some(Vec::new()));
+    }
+
+    #[test]
+    fn written_spans() {
+        let writes: [(i64, &[u8]); 4] = [(0xFFF, b"ab"), (0x1008, b"c"), (0x1001, b"de"), (0x1002, b"fgh")];
+        let mut st = State::default();
+        for (at, data) in writes {
+            st.write(at, data);
+        }
+        let mut mem = Memory::default();
+        mem.sync(&st);
+        for a in 0xFFC..0x100Bi64 {
+            for n in 0..10i64 {
+                let want = writes.iter().any(|(at, d)| (0..d.len() as i64).any(|k| a <= at + k && at + k < a + n));
+                assert_eq!(mem.all.written(a, n), want, "{a:#x} {n}");
+            }
+        }
+    }
+
     // Against what Python's byte maps are: latest write wins by byte, for all
     // writes and for those from `start` on, with writes added in two steps.
     #[test]
