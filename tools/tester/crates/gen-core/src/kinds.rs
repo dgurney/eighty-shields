@@ -370,7 +370,7 @@ pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Result<Kind, W
     if base == "city" && param.is_empty() {
         return Ok(Kind { guests: objects::CITY_GUESTS.iter().map(|(g, o)| (*g, Some(*o))).collect(), ..k(base) });
     }
-    if let Some(m) = owner_of(base) {
+    if let Some(m) = owner_of(base).filter(|_| !reg.numeric.contains_key(base)) {
         return Err(Waits(m));
     }
     if combined(reg, base).is_some() && param.is_empty() {
