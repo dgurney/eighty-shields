@@ -27,7 +27,7 @@ over the sessions below, with the static candidates beside it.
 - **Scratch registers** that another function left: ecx or edx written by a
   function that has returned since (`left`), or the reader's own (or its
   caller's) kept through a call that did not write it (`through`), which the
-  callee must then keep too. These confirm `registers.py`'s static analysis
+  callee must then keep too. These confirm `registers.rs`'s static analysis
   (`docs/ARCHITECTURE.md`, "Callers' reads of scratch registers") on the paths
   the sessions run. eax, which callers read for results, is only counted.
 
@@ -196,7 +196,7 @@ experiment found, and the instruction):
   for a stale slot read, which is the read of the register pushed. The
   static candidates that no run reached are not classified: what they read
   depends on what ran before them;
-- reads of ecx and edx, in the runs and as `registers.py` finds them: a
+- reads of ecx and edx, in the runs and as `registers.rs` finds them: a
   **result** where the code uses what the function left as a value (the
   64-bit helpers' edx, functions that return in edx); a **convention**
   where the function keeps what its caller had there, by leaving it (the

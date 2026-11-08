@@ -34,7 +34,7 @@
 #                entry with `dropped = true`, but those that nothing reaches
 #                (`unreachable`, by address), which get a body that traps,
 #                the recompiler leaves its other functions out
-#                (tools/recomp/libraries.py). `output` is what its original
+#                (tools/tester/crates/recomp/src/libraries.rs). `output` is what its original
 #                code writes that the game doesn't need, as [address,
 #                size]: the golden master's state hash takes it for zeros
 #                (rc::ModuleDesc::unhashed), as it is in a build that drops

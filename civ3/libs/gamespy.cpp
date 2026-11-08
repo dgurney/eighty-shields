@@ -1,5 +1,5 @@
 // The GameSpy SDK, statically linked into the exe, which is dropped
-// rather than rewritten (tools/recomp/libraries.py):
+// rather than rewritten (tools/tester/crates/recomp/src/libraries.rs):
 // GameSpy's servers are gone, and LAN games are DirectPlay's. These are the
 // entries that game code reaches; the others are behind a peer that never
 // connects, and trap (tools/recomp/data/areas.toml).

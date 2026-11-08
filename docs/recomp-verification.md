@@ -1,6 +1,6 @@
 # Recompiler verification
 
-The recompiler (`tools/recomp`) must reproduce every instruction exactly:
+The recompiler (`tools/tester/crates/recomp`) must reproduce every instruction exactly:
 results, flags (lazy and fused paths), memory effects and x87 behaviour.
 `tools/recomp/tests` checks this differentially: x86 code goes through the
 real lifter, the generated C++ is compiled with the game's flags, and the
@@ -276,8 +276,8 @@ after fixes 8-28, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.
 
-1. **Flags read on function entry were lost** (`tools/recomp/lift.py`,
-   `tools/recomp/emit.py`). Flags are assumed dead across calls, but some
+1. **Flags read on function entry were lost** (`tools/tester/crates/recomp/src/lift.rs`,
+   `tools/tester/crates/recomp/src/emit.rs`). Flags are assumed dead across calls, but some
    hand-written CRT code reads, at a function's entry, flags its caller set.
    The lifted function started with all flags false. Minimal repro:
 
@@ -305,7 +305,7 @@ turns without a trap.
    flags (`__fload_withFB`) becomes a `flag_call_site`. See also fix 9.
 
 2. **`fsin`/`fcos` left C2 unchanged; out-of-range operands were evaluated**
-   (`runtime/include/rc/guest.h`, `tools/recomp/lift.py`). The x87 clears
+   (`runtime/include/rc/guest.h`, `tools/tester/crates/recomp/src/lift.rs`). The x87 clears
    C2 when the operand is in range and, for |x| >= 2^63, leaves the operand
    alone and sets C2. MSVC's CRT `sin`/`cos` test exactly that
    (`fcos; fnstsw ax; sahf; jp reduce`), so a C2 left set
@@ -321,25 +321,25 @@ turns without a trap.
    Repro: `mov dx, 0x8000; xor ax, ax; mov bx, -1; idiv bx`. The game has no
    16-bit `idiv`; fixed with 64-bit arithmetic like `idiv32`.
 
-4. **`xadd` with the same register for both operands** (`tools/recomp/lift.py`).
+4. **`xadd` with the same register for both operands** (`tools/tester/crates/recomp/src/lift.rs`).
    The source was written after the destination, so `xadd eax, eax` left the
    old value instead of the sum. Not used by the game; fixed by writing the
    source first.
 
 5. **`fscale` converted huge or NaN scale factors to int** (undefined
    behaviour in the generated code) (`runtime/include/rc/guest.h`,
-   `tools/recomp/lift.py`). Now `rc::fscale`: NaN propagates, the factor is
+   `tools/tester/crates/recomp/src/lift.rs`). Now `rc::fscale`: NaN propagates, the factor is
    clamped to +-65536 (beyond which every double overflows or underflows).
 
 6. **`fxam` classified double subnormals as denormals**
    (`runtime/include/rc/guest.h`). In an x87 register they are normal
    numbers (C3=0, C2=1). The game does not use `fxam`.
 
-7. **`fsqrt` ignored precision control 24** (`tools/recomp/lift.py`), unlike
+7. **`fsqrt` ignored precision control 24** (`tools/tester/crates/recomp/src/lift.rs`), unlike
    the other arithmetic (`rc::fprec`). The game never selects 24-bit
    precision.
 
-8. **Flag-returning functions published stale flags** (`lift.py`). A
+8. **Flag-returning functions published stale flags** (`lift.rs`). A
    function in `flag_return_funcs` stores its flags in `c.rflags` at `ret`,
    but the liveness analysis did not count that `ret` as a flag read, so
    flags computed in an earlier block were never materialised and the `ret`
@@ -350,7 +350,7 @@ turns without a trap.
    function too, and any flag it does not set itself it reads on entry,
    which makes the jump pass the flags in `c.rflags` (fix 1).
 
-9. **Flags read on entry, the remaining cases** (`emit.py`). Flag-entry
+9. **Flags read on entry, the remaining cases** (`emit.rs`). Flag-entry
    functions, flag call sites and flag-returning functions are now computed
    together to one fixed point (`emit.analyze_flags`, which also keeps each
    function's liveness for the lifter instead of computing it twice). A
@@ -359,7 +359,7 @@ turns without a trap.
    recompiler error, because an indirect call cannot pass the flags. Neither
    binary has one. See also fix 18.
 
-10. **The code-pointer scan split real functions** (`cfg.py`, `pe.py`).
+10. **The code-pointer scan split real functions** (`cfg.rs`, `pe.rs`).
     The exe has no relocations, so every dword in its data sections that
     points into `.text` is a candidate, and any address ever decoded was
     accepted, also in resources and text. Such entries became tail-call
@@ -382,7 +382,7 @@ turns without a trap.
     functions (misaligned decodes, text) and 4 in padding. They held 96,386
     instruction copies but only 506 addresses that nothing else decodes.
 
-11. **Locked read-modify-write flags came from a separate read** (`lift.py`,
+11. **Locked read-modify-write flags came from a separate read** (`lift.rs`,
     `guest.h`). `lock add/sub/and/or/xor/inc/dec [m]` derived the flags from
     a plain load before the atomic operation, so `lock dec [n]; jz free`
     could see a stale value. They now use the value `__atomic_fetch_*`
@@ -398,10 +398,10 @@ turns without a trap.
     `nearbyint((a - fmod(a, b)) / b)` for `fprem`, which are exact while the
     quotient is below 2^52. Nothing in the game reads these bits.
 
-14. **`fyl2xp1` lost precision for small x** (`lift.py`): now
+14. **`fyl2xp1` lost precision for small x** (`lift.rs`): now
     `y * log1p(x) / ln 2` instead of `y * log2(x + 1)`. Not used by the game.
 
-15. **Switch-table bounds could come from unrelated code** (`cfg.py`).
+15. **Switch-table bounds could come from unrelated code** (`cfg.rs`).
     `resolve_switch` walked backwards in address order, across `ret` and
     `jmp`, to any `cmp reg, imm`. It now stops at any instruction other than
     straight-line code or a conditional branch and accepts only a compare of
@@ -415,7 +415,7 @@ turns without a trap.
     the spilled index. The "switch table shorter than its bound" warnings
     (168 exe, 29 jgl) are gone. Ghidra's targets are still added.
 
-16. **Diagnostics were dropped** (`emit.py`, `lift.py`). CFG warnings and
+16. **Diagnostics were dropped** (`emit.rs`, `lift.rs`). CFG warnings and
     each function's trap reasons now go to `*_warnings.txt` (exe: 6, the
     Cyrix check and the `fxsave` probe; jgl: 100, the `int3` and `int 6`
     above). A lift-error trap now syncs the registers first, and a jump
@@ -432,8 +432,8 @@ turns without a trap.
     the FPU directly instead of through `fldcw`, which warned about 64-bit
     precision although code that saves the state restores it right away.
 
-18. **Flag passing between functions, latent gaps** (`lift.py`, `emit.py`,
-    `cfg.py`; none occur in the game, whose generated code is unchanged).
+18. **Flag passing between functions, latent gaps** (`lift.rs`, `emit.rs`,
+    `cfg.rs`; none occur in the game, whose generated code is unchanged).
     A flag-entry function that calls itself could publish stale flags: the
     liveness analysis counted `call self` as reading none, an exclusion
     meant for jumps to the function's own entry, which stay internal. It now
@@ -449,7 +449,7 @@ turns without a trap.
     the error, the warning and the text-like pointer.
 
 19. **Switch-table bounds could still come from another path or slot**
-    (`cfg.py`; the game's generated code is unchanged). After fix 15,
+    (`cfg.rs`; the game's generated code is unchanged). After fix 15,
     `resolve_switch` still walked back across join points, so a compare on
     one path bounded every path: exe 0x0050e8ab (in 0x0050e6a0) is entered
     from four other blocks and took its bound from the `cmp esi, 0Ah; ja` on
@@ -469,7 +469,7 @@ turns without a trap.
     with the old search), and `python -m recomp.tests.unit` checks that
     valid bounds are still found.
 
-20. **Jumps back into a running function** (`cfg.py`, `lift.py`,
+20. **Jumps back into a running function** (`cfg.rs`, `lift.rs`,
     `guest.h`, `dispatch.cpp`). Lifted functions could only be entered at
     their entry. jgl's `_longjmp` (0x10050e60) jumps to the return address
     of `__setjmp3` in LoadPNG (0x10007bb0) and png_create_read_struct
@@ -499,14 +499,14 @@ turns without a trap.
     too; in the game the instruction before each one is a call or jump,
     which already ends the search, and nothing changed.
 
-21. **Returns past the caller** (`stack.py`, `emit.py`, `lift.py`,
+21. **Returns past the caller** (`stack.rs`, `emit.rs`, `lift.rs`,
     `guest.h`). jgl's CRT `exp()` helper 0x1005952e handles
     |x * log2(e)| > 32767.5 by popping its own return address (`pop eax` at
     0x100594e0) and returning from 0x10059502 or 0x100596ea, i.e. to its
     caller's caller. The lifted `ret` returned to the C++ caller 0x100593e1,
     which carried on after the call (`fld1; faddp; ...`) with esp 4 bytes
     too high and a different x87 stack. The stack-depth analysis of
-    `tests/assumptions.py` moved into the recompiler (`stack.py`, which the
+    `tests/assumptions.py` moved into the recompiler (`stack.rs`, which the
     check now uses too; since fix 22 it follows every path, and also lists
     the infeasible paths described under "Game code and the design
     assumptions"). A `ret` of a directly called
@@ -529,8 +529,8 @@ turns without a trap.
     also when a tail jump counts like a call in the search for the calls
     to register; `python -m recomp.tests.unit` covers the analysis.
 
-22. **A `ret` reached at several depths** (`stack.py`, `emit.py`,
-    `lift.py`). The depth analysis of fix 21 kept the depth of the first
+22. **A `ret` reached at several depths** (`stack.rs`, `emit.rs`,
+    `lift.rs`). The depth analysis of fix 21 kept the depth of the first
     path it found to each block. When a function pops its own return
     address on one path and both paths reach the same `ret`, either that
     `ret` stayed ordinary (own path found first: the popping path returned
@@ -548,8 +548,8 @@ turns without a trap.
     unit tests (both path orders, a loop pushing on every pass) and the
     `gen_edge.py` tests "far return: shared ret" fail without it.
 
-23. **Resume points that resume no running call** (`cfg.py`, `lift.py`,
-    `stack.py`, `guest.h`). After fix 20 the code-pointer scan still made
+23. **Resume points that resume no running call** (`cfg.rs`, `lift.rs`,
+    `stack.rs`, `guest.h`). After fix 20 the code-pointer scan still made
     every `__except` block and catch continuation a function of its own (16
     in the exe, 10 in jgl; the two `setjmp` returns are not in any table).
     A jump there that matched no running call ran that function, whose
@@ -600,14 +600,14 @@ turns without a trap.
     signalling one (fix 25 covers the exponents of infinities and NaNs). `fptan` of an infinity pushed 1.0; the x87 pushes the NaN
     result.
 
-28. **Loads kept signalling NaNs** (`guest.h`, `lift.py`). `fld m64` copied
+28. **Loads kept signalling NaNs** (`guest.h`, `lift.rs`). `fld m64` copied
     a signalling NaN into the register, and `fld m32` relied on the
     float-to-double conversion, which the compiler may drop together with a
     later double-to-float store; the x87 quiets both. Now `rc::ldf64` and
     `rc::ldf32`.
 
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
-(`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
+(`tools/tester/crates/recomp/src/lift.rs`). Its only use in the game is the CRT's `exp()` core
 (jgl 0x10059810: `frndint`, `f2xm1`, `fld1; faddp`, `fscale`), where the
 result differed from the host CPU in the last bit for 19 of 20,000 random
 arguments with `exp2(x) - 1` and 11 with `pow(2, x) - 1`. `expm1(x * ln 2)`

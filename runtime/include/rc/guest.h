@@ -889,7 +889,7 @@ enum class ShadowReturns : uint8_t { none, al, ax, eax, edx_eax, st0 };
 // leaves its result, the parts of eax, ecx and edx that later code reads
 // (three bits each: the low byte, the high byte and the upper half) and the
 // bytes of its frame that later code reads, at offsets from its entry esp
-// (`frame` of them; the recompiler's table, tools/recomp/emit.py).
+// (`frame` of them; the recompiler's table, tools/tester/crates/recomp/src/emit.rs).
 struct ShadowDesc {
 	const char* name;
 	uint32_t entry;

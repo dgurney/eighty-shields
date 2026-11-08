@@ -2487,8 +2487,8 @@ ole32 = ["CoCreateGuid"]
 # The statically linked C runtime (MSVC 6).
 
 # Recompiled functions that the audits know by name: the string functions
-# that read a dword past a terminator (tools/recomp/heap_audit.py,
-# STRING_SCANS), the copies of the heap audit (tools/recomp/emit.py,
+# that read a dword past a terminator (tools/tester/crates/recomp/src/heap_audit.rs,
+# STRING_SCANS), the copies of the heap audit (tools/tester/crates/recomp/src/emit.rs,
 # HEAP_ROLES) and the stack probe, which restores ecx
 # (tools/recomp/data/reads.toml).
 [strlen]
@@ -3225,7 +3225,7 @@ level = "readable"
 # The tile's own set_flags, clear_flags and set_resource
 # stay recompiled (tile.h), and get_unit is dataio_size. Callers read only
 # al of the bools that set al alone, ax of the words, and nothing of eax
-# after the methods without a result (registers.py checks the direct
+# after the methods without a result (registers.rs checks the direct
 # calls; the others are virtual, and the original's callers were compiled
 # against these types).
 

@@ -169,11 +169,11 @@ inline void on_host_read(uint32_t a, uint32_t n) {
 	if (s && heap_shadow && heap_marked(a, n)) heap_read(*s, a, n, true);
 }
 
-// The recompiled code's hooks (tools/recomp/lift.py). `rd`, `rp` and `wr`
+// The recompiled code's hooks (tools/tester/crates/recomp/src/lift.rs). `rd`, `rp` and `wr`
 // are the register parts the instruction reads as values, pushes and
 // writes, `keep` those it changes bit by bit (and, or, xor, not), whose
 // values stay what they were derived from, and `merges` those it reads that
-// can merge with a part below (tools/recomp/registers.py).
+// can merge with a part below (tools/tester/crates/recomp/src/registers.rs).
 // A function of its own, as are most hooks: inlined at every instruction,
 // the whole hook makes the recompiled code's giant functions take several
 // times the memory and time to compile, and even its common case alone (a
@@ -269,7 +269,7 @@ private:
 // block's states with it and hands out the rest unset, and `free` takes a
 // block back; `copy` (memcpy, memmove) copies the states with the bytes, as
 // `rep movs` does. The recompiler gives each of the exe's a HeapScope after its
-// Scope (tools/recomp/lift.py). The poison option (CIV3R_HEAP_AUDIT_POISON)
+// Scope (tools/tester/crates/recomp/src/lift.rs). The poison option (CIV3R_HEAP_AUDIT_POISON)
 // fills what they hand out and what free takes back.
 enum class HeapRole { alloc, calloc, realloc, free, copy };
 

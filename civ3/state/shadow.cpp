@@ -1,6 +1,6 @@
 // The shadow check (CIV3_SHADOW; docs/ARCHITECTURE.md, "Testing aids"): in
 // a build whose recompiler also made the hand-written functions' originals
-// (tools/recomp/emit.py, `originals`), each call of a function that
+// (tools/tester/crates/recomp/src/emit.rs, `originals`), each call of a function that
 // CIV3R_SHADOW names (or all of them, `all`) runs both from the same state,
 // in a real game, and compares what they leave: the guest memory the game
 // state lives in (the exe's data, the heaps, VirtualAlloc's memory and the

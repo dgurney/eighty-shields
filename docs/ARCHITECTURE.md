@@ -695,7 +695,7 @@ game depends on as the original gives them.
 What a function leaves below its esp and in ecx and edx is read later: by
 uninitialised locals and slots that `push ecx` reserves in code that runs later on
 the same stack, and by callers (`docs/re/stack.md`). The stack audit and
-`registers.py` find those reads, and the stack audit's poison experiment what they
+`registers.rs` find those reads, and the stack audit's poison experiment what they
 change: of the dead stack, only the bytes that a stack temporary carries into the
 game's date, which every save holds, and which nothing reads, in the game or in a
 save loaded again (#131); of the registers' merges, nothing. The reads' classes are
@@ -745,11 +745,11 @@ in `docs/re/stack.md`, "Classes". Decisions:
   register (it takes the result as C++ and reads nothing else of ecx and
   edx after a call), a slot of a native function's own, and an argument of
   a function that only native callers call, whose pushes are values of their
-  own (`audit.py`'s `replaced`). A read of what a native function's caller
+  own (`audit.rs`'s `replaced`). A read of what a native function's caller
   left, on its entry, still counts, as do reads in code of a lower level,
   which may read `c.ecx` or `c.edx` after a call. That merges change
   nothing is known for those the runs reach; the others are merges by the
-  same rule (`registers.py`).
+  same rule (`registers.rs`).
 - **The evidence may be dynamic only.** A function may drop the frame bytes no run
   reads, and the register parts its callers may read only through a pointer
   (`maybe`) when no run reads them, though the runs do not cover all its callers'
@@ -840,7 +840,7 @@ through its slot (`civ3::imports::<name>`, which `civ3::call_import` and
 `civ3::import_at` take, and which a few functions read to call it themselves), and apart
 the imports that nothing calls there, which the HLE keeps only for
 `-DCIV3_OVERRIDES=OFF` and jgl.dll. The text names the first callers of each, and
-`--json` all of them; with `--coverage` it also gives the calls the sessions make of each
+`--out` all of them; with `--coverage` it also gives the calls the sessions make of each
 import's recompiled callers. It is what tells how far the HLE can be stripped. The
 hand-written column is read from the source.
 
@@ -1115,7 +1115,7 @@ functions and sites.
   recompiled code reads stack that nothing wrote since it was freed, and
   scratch registers that another function left (`docs/re/stack.md`). The
   recompiler (`--stack-audit`) makes each instruction tell the runtime its
-  address and the register parts it reads and writes (`registers.py`), and
+  address and the register parts it reads and writes (`registers.rs`), and
   every time esp may have risen; `rc/audit.h` keeps a shadow of each guest
   stack, a state per byte (live, dead since esp rose above it, or stale: a
   push of a register a returned function left) with the instruction that wrote
