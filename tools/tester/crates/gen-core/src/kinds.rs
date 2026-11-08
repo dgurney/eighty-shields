@@ -349,9 +349,10 @@ pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Result<Kind, W
         ];
         return Ok(Kind { guests: guests.iter().map(|g| (*g, None)).collect(), ..k(base) });
     }
-    if let Some((_, d)) = reg.kinds.get(base) {
+    if let Some((m, d)) = reg.kinds.get(base) {
         if d.param || param.is_empty() {
-            return Ok(Kind { guests: d.guests.to_vec(), ..k(base) });
+            let guests = reg.modules[*m].kind_guests.map_or_else(|| d.guests.to_vec(), |f| f(text));
+            return Ok(Kind { guests, ..k(base) });
         }
     }
     if base == "tile-io" && param.is_empty() {

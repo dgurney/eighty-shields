@@ -1,5 +1,7 @@
 # Porting a Python generator to Rust
 
+The overrides suite's modules: this file, then `crates/gen-core/PORTING.md`.
+
 A port is done when it makes the same tests and states, byte for byte, as the
 Python: the `T` line, snippet and head hash of each test and the hash of each
 state's wire bytes. Read `src/gen_edge.rs` next to `tools/recomp/tests/gen_edge.py`

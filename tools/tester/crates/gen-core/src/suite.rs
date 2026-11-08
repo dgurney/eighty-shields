@@ -121,15 +121,17 @@ fn plan(suite: &Suite, args: &[String]) {
         }
     }
     let waits = suite.waits.lock().unwrap();
-    let mut by_module: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
-    for (name, w) in waits.iter() {
-        by_module.entry(w.module).or_default().push(name);
+    let mut by_module: std::collections::BTreeMap<&str, (usize, usize)> = Default::default();
+    for (_, w) in waits.iter() {
+        let e = by_module.entry(w.module).or_default();
+        e.0 += 1;
+        e.1 += w.tests;
     }
     println!("{} tests made, of {} functions and groups; {} wait", tests.len(), names.len(), waits.len());
-    let mut lines: Vec<(usize, String)> = by_module.iter().map(|(m, v)| (v.len(), format!("{m}: {}", v.len()))).collect();
-    lines.sort_by(|a, b| b.0.cmp(&a.0));
-    for (_, l) in lines {
-        println!("  waits on {l}");
+    let mut lines: Vec<(&str, (usize, usize))> = by_module.into_iter().collect();
+    lines.sort_by_key(|l| std::cmp::Reverse(l.1));
+    for (m, (n, t)) in lines {
+        println!("  waits first on {m}: {n} functions, {t} tests");
     }
     if let Some(out) = args.get(1) {
         let (dedicated, overrides): (Vec<&String>, Vec<&String>) = names.iter().partition(|n| DEDICATED.contains(&n.as_str()) || n.as_str() == "sequence");
@@ -139,7 +141,7 @@ fn plan(suite: &Suite, args: &[String]) {
         std::fs::write(out, alts.join("|")).unwrap();
         let mut waiting = String::new();
         for (name, w) in waits.iter() {
-            waiting.push_str(&format!("{name}\t{}\t{}\n", w.module, w.what));
+            waiting.push_str(&format!("{name}\t{}\n", w.what));
         }
         std::fs::write(format!("{out}.waits"), waiting).unwrap();
     }

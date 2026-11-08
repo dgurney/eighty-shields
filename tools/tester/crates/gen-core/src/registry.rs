@@ -123,6 +123,8 @@ pub struct Module {
     /// NUMERIC: kinds with edge values, and the random draw of each.
     pub numeric: Vec<(&'static str, &'static [i64])>,
     pub numeric_fn: Option<fn(&mut civ3_gen::pyrandom::Random, &str) -> i64>,
+    /// `biq.guests(text)`: a kind's guests by its whole text, over `kinds`' `guests`.
+    pub kind_guests: Option<fn(&str) -> Vec<(&'static str, Option<i64>)>>,
     pub looping: Option<Loop>,
     pub value: Option<ValueFn>,
     pub hooks: Vec<Hook>,

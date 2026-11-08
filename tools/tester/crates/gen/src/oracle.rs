@@ -84,18 +84,23 @@ pub fn write_digests(tests: &[Test], a: &Assembled, masked: &[i64], nstates: usi
 
 /// Generation alone: how fast the states come, with nothing done with them
 /// but reading their first write's length, so that they are not optimised out.
-pub fn make_all_states(tests: &[Test], nstates: usize, seed: i64, jobs: usize) -> (usize, u64) {
+pub fn make_all_states(tests: &[Test], nstates: usize, seed: i64, jobs: usize) -> (usize, u64, usize) {
     let done = par_map(tests.len(), jobs, |k| {
         let t = &tests[k];
+        // A variant runs on its test's states.
+        if t.variant_of.is_some() {
+            return (0, 0, 0);
+        }
         let mut states = t.states(seed, nstates);
-        let (mut n, mut sum) = (0usize, 0u64);
+        let (mut n, mut sum, mut found) = (0usize, 0u64, 0usize);
         while let Some(st) = states.next() {
             n += 1;
             sum = sum.wrapping_add(st.seed);
+            found += st.ranges.len();
         }
-        (n, sum)
+        (n, sum, found)
     });
-    done.iter().fold((0, 0), |a, d| (a.0 + d.0, a.1.wrapping_add(d.1)))
+    done.iter().fold((0, 0, 0), |a, d| (a.0 + d.0, a.1.wrapping_add(d.1), a.2 + d.2))
 }
 
 /// The wire bytes of one state of a test.

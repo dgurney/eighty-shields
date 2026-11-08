@@ -116,8 +116,8 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
     let t2 = Instant::now();
     eprintln!("{} tests, {} snippets (generation {:.3}s)", tests.len(), snippets.len(), (t2 - t1).as_secs_f64());
     if make_only {
-        let (states, sum) = oracle::make_all_states(&tests, o.states, o.seed, o.jobs);
-        eprintln!("made {states} states in {:.3}s ({sum:x})", t2.elapsed().as_secs_f64());
+        let (states, sum, found) = oracle::make_all_states(&tests, o.states, o.seed, o.jobs);
+        eprintln!("made {states} states in {:.3}s ({sum:x}), {found} values outside the record", t2.elapsed().as_secs_f64());
         return;
     }
     let out = digest.expect("--digest <dir>");
