@@ -41,6 +41,8 @@ set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/recomp/data")
 file(MD5 "${CIV3_EXE}" exe_md5)
 # Its header holds the MD5's digits at offset 4 (tools/tester/crates/recomp/src/metadata.rs).
 file(READ "${CIV3_METADATA}/Civ3Conquests.exe.meta" known_md5 OFFSET 4 LIMIT 32)
+# file(READ) ends what it reads with a newline when it stops before the end.
+string(STRIP "${known_md5}" known_md5)
 if(NOT exe_md5 STREQUAL known_md5)
 	message(FATAL_ERROR "${CIV3_EXE} (MD5 ${exe_md5}) is not the supported Civ3Conquests.exe: "
 		"the GOG release of Civilization III Complete (Conquests 1.22), MD5 ${known_md5}")
