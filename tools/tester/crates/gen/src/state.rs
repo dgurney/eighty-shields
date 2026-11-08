@@ -162,6 +162,11 @@ impl State {
         self.zeros.push(((addr & M32) as u32, size));
     }
 
+    /// `len(st.writes)`.
+    pub fn writes_len(&self) -> usize {
+        self.writes.len()
+    }
+
     /// The state's writes in their order.
     pub fn writes(&self) -> impl Iterator<Item = (u32, &[u8])> {
         self.writes.iter().map(|w| (w.at, self.bytes_of(w)))
@@ -171,6 +176,13 @@ impl State {
     #[inline]
     pub fn write_count(&self) -> usize {
         self.writes.len()
+    }
+
+    /// The `k`-th write's length.
+    #[inline]
+    pub fn write_len(&self, k: usize) -> usize {
+        let w = &self.writes[k];
+        if w.is_shared { self.shared[w.loc as usize].len() } else { w.len as usize }
     }
 
     /// The `k`-th write: (address, bytes).

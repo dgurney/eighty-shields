@@ -118,6 +118,15 @@ impl Segments {
         })
     }
 
+    /// The segment over the byte at `a`: its end and its write's address and
+    /// bytes, for one who reads along it.
+    #[inline]
+    pub(crate) fn segment<'s>(&self, st: &'s State, a: i64) -> Option<(i64, i64, &'s [u8])> {
+        let k = self.find(a)?;
+        let (at, data) = st.write_at(self.write[k] as usize);
+        Some((self.hi[k], at as i64, data))
+    }
+
     /// The dword at `a` if the latest write over its first byte holds all four.
     pub(crate) fn whole_write32(&self, st: &State, a: i64) -> Option<i64> {
         let k = self.find(a)?;
@@ -183,9 +192,8 @@ impl Memory {
         }
         let from = self.order.len();
         for k in self.indexed..count {
-            let (at, data) = st.write_at(k);
-            if !data.is_empty() {
-                self.order.push((at as u64) << 32 | k as u64);
+            if st.write_len(k) != 0 {
+                self.order.push((st.write_at(k).0 as u64) << 32 | k as u64);
             }
         }
         self.indexed = count;
@@ -225,7 +233,7 @@ impl Memory {
         let n = order.len();
         let start = |i: usize| (order[i] >> 32) as i64;
         let index = |i: usize| order[i] as u32;
-        let end = |i: usize| start(i) + st.write_at(index(i) as usize).1.len() as i64;
+        let end = |i: usize| start(i) + st.write_len(index(i) as usize) as i64;
         let mut i = 0;
         while i < n {
             let stop = end(i);
@@ -309,4 +317,58 @@ thread_local! {
 /// This thread's `Memory`, for the checks of one state after another.
 pub fn with_memory<R>(f: impl FnOnce(&mut Memory) -> R) -> R {
     MEMORY.with_borrow_mut(f)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use civ3_gen::pyrandom::Random;
+
+    // Against what Python's byte maps are: latest write wins by byte, for all
+    // writes and for those from `start` on, with writes added in two steps.
+    #[test]
+    fn sweep_is_latest_write_by_byte() {
+        let mut rng = Random::from_int(7);
+        for round in 0..300 {
+            let mut st = State::default();
+            let mut model = vec![None::<(usize, u8)>; 0x200];
+            let mut mem = Memory::default();
+            let mut count = 0;
+            for step in 0..2 {
+                for _ in 0..rng.randrange(0, 40) {
+                    let at = rng.randrange(0, 0x1F0) as usize;
+                    let n = rng.randrange(0, 24) as usize;
+                    let data: Vec<u8> = (0..n).map(|_| rng.getrandbits(8) as u8).collect();
+                    st.write(0x1000 + at as i64, &data);
+                    for (k, b) in data.iter().enumerate() {
+                        if at + k < model.len() {
+                            model[at + k] = Some((count, *b));
+                        }
+                    }
+                    count += 1;
+                }
+                mem.sync(&st);
+                let start = if step == 0 { 0 } else { rng.randrange(0, count as i64 + 1) as usize };
+                let (mut own, mut runs) = (Segments::default(), Runs::default());
+                mem.own_writes(start, &mut own, &mut runs);
+                for (k, v) in model.iter().enumerate() {
+                    let a = 0x1000 + k as i64;
+                    let all = v.map(|x| x.1 as u32);
+                    assert_eq!(mem.all.word(&st, a, 1), all, "round {round} byte {k}");
+                    let mine = v.filter(|x| x.0 >= start).map(|x| x.1 as u32);
+                    assert_eq!(own.word(&st, a, 1), mine, "round {round} byte {k} from {start}");
+                    assert_eq!(runs.lo.partition_point(|l| *l <= a) > 0 && {
+                        let r = runs.lo.partition_point(|l| *l <= a) - 1;
+                        a < runs.hi[r]
+                    }, mine.is_some());
+                    let four: Option<Vec<u8>> =
+                        model.get(k..k + 4).and_then(|w| w.iter().map(|x| x.map(|y| y.1)).collect());
+                    let want = four.map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+                    if k + 4 <= model.len() {
+                        assert_eq!(mem.all.word(&st, a, 4), want, "round {round} dword {k}");
+                    }
+                }
+            }
+        }
+    }
 }

@@ -378,13 +378,11 @@ struct Rule {
 }
 
 impl Rule {
-    /// FieldCheck.passes: with the field's bytes, or None where one is unset.
+    /// FieldCheck.passes of a supported field: with its bytes, or None where one
+    /// is unset.
     #[inline]
     fn passes(&self, word: Option<u32>) -> bool {
         let flags = self.flags;
-        if flags & SUPPORTED == 0 {
-            return false;
-        }
         let Some(raw) = word else { return true };
         let mut value = raw as i64;
         if flags & SIGNED != 0 && value & (1i64 << (8 * self.size - 1)) != 0 {
@@ -468,6 +466,10 @@ impl Record {
     /// not read them.
     pub fn scenario_limit(&self, label: &str) -> Option<(i64, i64)> {
         self.tables().scenario.get(label).copied()
+    }
+
+    pub fn scenario_limit_count(&self) -> usize {
+        self.tables().scenario.len()
     }
 }
 
@@ -1361,6 +1363,8 @@ impl Check<'_> {
         let mut k = offs.partition_point(|o| *o < lo_at - at);
         let mut run = self.s.runs.hi.partition_point(|h| *h <= lo_at);
         let unlabelled = label.is_empty();
+        let st = self.st;
+        let (mut seg_lo, mut seg_hi, mut seg_base, mut seg_data): (i64, i64, i64, &[u8]) = (0, 0, 0, &[]);
         // One pass over the sorted fields and the state's sorted runs: a gap in
         // the runs skips the fields in it.
         while k < n {
@@ -1386,8 +1390,31 @@ impl Check<'_> {
                 continue;
             }
             let rule = &t.rules[slot];
-            if rule.flags & SUPPORTED != 0 && rule.passes(self.s.own.word(self.st, addr, rule.size as usize)) {
-                continue;
+            if rule.flags & SUPPORTED != 0 {
+                // Fields mostly follow one another in a write: no search for
+                // the next one's bytes.
+                let n = rule.size as usize;
+                if !(seg_lo <= addr && addr + n as i64 <= seg_hi) {
+                    if let Some((hi, base, data)) = self.s.own.segment(st, addr) {
+                        (seg_lo, seg_hi, seg_base, seg_data) = (addr, hi, base, data);
+                    }
+                }
+                let word = if seg_lo <= addr && addr + n as i64 <= seg_hi {
+                    let at = (addr - seg_base) as usize;
+                    Some(match n {
+                        4 => {
+                            let b = &seg_data[at..at + 4];
+                            u32::from_le_bytes([b[0], b[1], b[2], b[3]])
+                        }
+                        2 => u16::from_le_bytes([seg_data[at], seg_data[at + 1]]) as u32,
+                        _ => seg_data[at] as u32,
+                    })
+                } else {
+                    self.s.own.word(st, addr, n)
+                };
+                if rule.passes(word) {
+                    continue;
+                }
             }
             self.slow_field(addr, slot, label);
         }
