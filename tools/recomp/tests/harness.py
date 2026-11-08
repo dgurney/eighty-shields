@@ -1065,6 +1065,7 @@ class Build:
                 times["kept" if cached[t.tid] else "unicorn"] = run[t.tid] / n
         self.save_timings(timings)
         self.run_states = sum(p + f + z + i + k for p, f, z, i, _, k in res.values())
+        self.log(f"the drivers' states took {sum(run.values()):.0f} CPU-s, making them {sum(make.values()):.0f}")
         self.cached_states, self.rerun_states, self.foreign_states = sum(cached.values()), rerun, foreign
 
         self.compact_references(saved)
