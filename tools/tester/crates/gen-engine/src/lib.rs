@@ -12,10 +12,14 @@ pub mod engine_audio;
 pub mod engine_audio_policy;
 pub mod engine_drawing_helpers;
 pub mod engine_fonts;
+pub mod engine_leftovers;
+pub mod engine_legacy;
 pub mod engine_lines;
+pub mod engine_menus;
 pub mod engine_movies;
 pub mod engine_regions;
 pub mod engine_surface_text;
+pub mod engine_text;
 pub mod engine_window_create;
 pub mod engine_window_drawing;
 pub mod engine_window_parts;
@@ -39,5 +43,9 @@ pub fn modules() -> Vec<Module> {
         engine_window_drawing::module(),
         engine_window_pointer::module(),
         engine_window_create::module(),
+        engine_text::module(),
+        engine_menus::module(),
+        engine_legacy::module(),
+        engine_leftovers::module(),
     ]
 }
