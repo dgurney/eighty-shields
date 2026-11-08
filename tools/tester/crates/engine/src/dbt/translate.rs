@@ -992,10 +992,7 @@ impl<'a> Translator<'a> {
             }
             _ if is_string_form(i) => self.string_op(i, guest),
             Mnemonic::Xlatb => self.xlat(i, guest),
-            Mnemonic::Hlt | Mnemonic::Cli | Mnemonic::Sti | Mnemonic::In | Mnemonic::Out | Mnemonic::Insb | Mnemonic::Insw
-            | Mnemonic::Insd | Mnemonic::Outsb | Mnemonic::Outsw | Mnemonic::Outsd | Mnemonic::Lgdt | Mnemonic::Lidt
-            | Mnemonic::Lldt | Mnemonic::Ltr | Mnemonic::Clts | Mnemonic::Invd | Mnemonic::Wbinvd | Mnemonic::Invlpg
-            | Mnemonic::Rdmsr | Mnemonic::Wrmsr | Mnemonic::Rdpmc | Mnemonic::Lmsw => self.trap(TRAP_GP, guest),
+            _ if is_privileged(i) => self.trap(TRAP_GP, guest),
             Mnemonic::Mov
                 if (i.op0_kind() == OpKind::Register && is_segment(i.op0_register()))
                     || (i.op1_kind() == OpKind::Register && is_segment(i.op1_register())) =>
@@ -1422,6 +1419,36 @@ fn addr16(i: &Instruction) -> bool {
         || (i.memory_base() == Register::None && i.memory_index() == Register::None && i.memory_displ_size() == 2)
 }
 
+/// What user-mode code may not run, which ends QEMU's block too.
+fn is_privileged(i: &Instruction) -> bool {
+    matches!(
+        i.mnemonic(),
+        Mnemonic::Hlt
+            | Mnemonic::Cli
+            | Mnemonic::Sti
+            | Mnemonic::In
+            | Mnemonic::Out
+            | Mnemonic::Insb
+            | Mnemonic::Insw
+            | Mnemonic::Insd
+            | Mnemonic::Outsb
+            | Mnemonic::Outsw
+            | Mnemonic::Outsd
+            | Mnemonic::Lgdt
+            | Mnemonic::Lidt
+            | Mnemonic::Lldt
+            | Mnemonic::Ltr
+            | Mnemonic::Clts
+            | Mnemonic::Invd
+            | Mnemonic::Wbinvd
+            | Mnemonic::Invlpg
+            | Mnemonic::Rdmsr
+            | Mnemonic::Wrmsr
+            | Mnemonic::Rdpmc
+            | Mnemonic::Lmsw
+    )
+}
+
 fn is_moffs(i: &Instruction) -> bool {
     matches!(
         i.code(),
@@ -1471,10 +1498,8 @@ fn is_string_form(i: &Instruction) -> bool {
 /// does.
 fn ends_block(i: &Instruction) -> bool {
     !matches!(i.flow_control(), FlowControl::Next) && i.mnemonic() != Mnemonic::Into
-        || matches!(
-            i.mnemonic(),
-            Mnemonic::Popfd | Mnemonic::Popf | Mnemonic::Pause | Mnemonic::Hlt | Mnemonic::Cli | Mnemonic::Sti | Mnemonic::Clts
-        )
+        || matches!(i.mnemonic(), Mnemonic::Popfd | Mnemonic::Popf | Mnemonic::Pause)
+        || is_privileged(i)
         || (is_string_form(i) && (i.has_rep_prefix() || i.has_repne_prefix()))
 }
 
