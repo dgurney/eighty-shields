@@ -59,14 +59,23 @@ impl Hasher for PageHash {
     }
 }
 
+/// Input too large for the wire, which names it by its path.
+pub struct FileInput {
+    pub at: u32,
+    pub path: String,
+    /// The file's bytes where the generator holds them, so that a driver in this process
+    /// needs no file at the path; None: it reads the path.
+    pub bytes: Option<Arc<[u8]>>,
+}
+
 #[derive(Default)]
 pub struct State {
     pub seed: u64,
     pub regs: [i64; 8],
     pub eflags: i64,
     pub x87: Option<X87>,
-    /// (address, path): written before `writes`.
-    pub files: Vec<(u32, String)>,
+    /// Written before `writes`.
+    pub files: Vec<FileInput>,
     /// (address, size): after `files`, before `writes`.
     pub zeros: Vec<(u32, i64)>,
     pub reached: Vec<(Where, i64, String)>,
@@ -155,7 +164,13 @@ impl State {
 
     pub fn write_file(&mut self, addr: i64, path: &str) {
         assert!(!path.chars().any(char::is_whitespace), "the driver cannot read a path with white space: {path:?}");
-        self.files.push(((addr & M32) as u32, path.to_owned()));
+        self.files.push(FileInput { at: (addr & M32) as u32, path: path.to_owned(), bytes: None });
+    }
+
+    /// `write_file` of bytes the generator holds: the wire has the same record.
+    pub fn write_file_shared(&mut self, addr: i64, path: &str, bytes: Arc<[u8]>) {
+        self.write_file(addr, path);
+        self.files.last_mut().unwrap().bytes = Some(bytes);
     }
 
     pub fn write_zeros(&mut self, addr: i64, size: i64) {
@@ -292,11 +307,11 @@ impl State {
             }
             out.push(b'\n');
         }
-        for (a, path) in &self.files {
+        for f in &self.files {
             out.extend_from_slice(b"F ");
-            push_hex(out, *a as u64);
+            push_hex(out, f.at as u64);
             out.push(b' ');
-            out.extend_from_slice(path.as_bytes());
+            out.extend_from_slice(f.path.as_bytes());
             out.push(b'\n');
         }
         for (a, size) in &self.zeros {

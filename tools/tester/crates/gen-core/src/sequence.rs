@@ -485,7 +485,7 @@ pub fn sequence_tests(core: &mut Gen) -> Result<Vec<Test>, Waited> {
     spec.files = true;
     spec.heap_size = SEQ_HEAP;
     let names2 = names.clone();
-    spec.then = Some(Arc::new(move |rng, lay, st, _index, w| sequence_ops(rng, lay, st, w, &names2, &kinds, &fns)));
+    spec.then = Some(Arc::new(move |rng, lay, st, _index, w| sequence_ops(rng, lay, st, w.unwrap(), &names2, &kinds, &fns)));
     let (args, _) = make_args(core.reg, spec);
     let mut own = Vec::new();
     for (n, va) in &seq {

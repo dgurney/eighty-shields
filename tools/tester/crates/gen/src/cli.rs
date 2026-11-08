@@ -4,7 +4,7 @@
 //!     civ3-gen --programs <dump> | --game <dir> --python <python> --tools <tools dir>
 //!              --digest <dir> [--suites a,b] [--filter RE] [--states N] [--seed N]
 //!              [--instances N] [--blocks N] [--funcs N] [-j N] [--lift] [--make-only]
-//!              [--dump-state TID:K]
+//!              [--dump-state TID:K] [--data DIR]
 //!     civ3-gen compare <digest a> <digest b>
 //!     civ3-gen diff-state <state a> <state b>
 
@@ -59,7 +59,7 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
         data: std::env::temp_dir(),
     };
     let (mut programs_path, mut game, mut digest, mut python, mut tools): (_, Option<PathBuf>, Option<PathBuf>, _, _) = (None, None, None, None, None);
-    let (mut do_lift, mut dump_state, mut make_only) = (false, None, false);
+    let (mut do_lift, mut dump_state, mut make_only, mut data) = (false, None, false, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = || it.next().unwrap_or_else(|| panic!("{a} needs a value")).clone();
@@ -84,11 +84,17 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
             "--lift" => do_lift = true,
             "--make-only" => make_only = true,
             "--dump-state" => dump_state = Some(value()),
+            "--data" => data = Some(PathBuf::from(value())),
             other => panic!("unknown argument {other}"),
         }
     }
     if let Some(d) = &digest {
         o.data = d.join("build");
+    }
+    // States name their files under this directory, so an oracle's comparison gives
+    // both sides the same one.
+    if let Some(d) = data {
+        o.data = d;
     }
     let t0 = Instant::now();
     let programs = if o.needs_programs() {

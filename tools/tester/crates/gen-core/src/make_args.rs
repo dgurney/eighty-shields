@@ -70,8 +70,8 @@ const SEARCH_FOLDERS: [(&str, &[u8]); 3] = [("search_path_folder", b""), ("searc
 const GAME_RANDOM: i64 = 0x5C;
 
 /// `then(rng, layout, state, index, world)`: the rest of a state (a call
-/// sequence's operations).
-pub type Then = Arc<dyn Fn(&mut Random, &mut Layout, &mut State, i64, &mut files::World) -> GenResult + Send + Sync>;
+/// sequence's operations). The world is None without `files`, as in Python.
+pub type Then = Arc<dyn Fn(&mut Random, &mut Layout, &mut State, i64, Option<&mut files::World>) -> GenResult + Send + Sync>;
 
 /// make_args' arguments.
 pub struct Spec {
@@ -1380,7 +1380,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         }
     }
     if let Some(then) = &s.then {
-        then(rng, lay, st, index, world_.as_mut().unwrap())?;
+        then(rng, lay, st, index, world_.as_mut())?;
     }
     slot!("map_cities");
     search_folders(st, places);

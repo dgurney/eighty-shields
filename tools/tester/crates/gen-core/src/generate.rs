@@ -149,6 +149,10 @@ pub struct Gen<'a> {
     pub hand_written: HashMap<String, String>,
     pub named: HashMap<String, String>,
     pub keeps: Keeps,
+    /// Where a dedicated test's states say its large inputs are.
+    pub data_dir: PathBuf,
+    /// The files and directories whose files the dedicated tests run over.
+    pub corpus: Vec<String>,
     pub globals_at: Arc<Places>,
     pub names: ov_toml::Names,
     pub image: ImageData,
@@ -577,6 +581,31 @@ pub fn import_slots(slots: Vec<(i64, Snip)>) -> Con {
     })
 }
 
+/// `literal_prefix`'s use in `matching`: whether a filter can match a description, which
+/// starts with a side's name, by what it is anchored to. Taking one for possible costs only
+/// tests that the filter then drops.
+fn sides_possible(pattern: &str) -> bool {
+    let Some(rest) = pattern.strip_prefix('^') else { return true };
+    let mut depth = 0;
+    let mut bytes = rest.bytes();
+    while let Some(b) = bytes.next() {
+        match b {
+            b'\\' => {
+                bytes.next();
+            }
+            b'(' | b'[' => depth += 1,
+            b')' | b']' => depth -= 1,
+            b'|' if depth == 0 => return true,
+            _ => {}
+        }
+    }
+    let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == ' ' || c == '_' || c == '-')).unwrap_or(rest.len());
+    // A quantifier makes the last of them optional.
+    let end = if rest[end..].starts_with(['?', '*', '{']) { end.saturating_sub(1) } else { end };
+    let prefix = &rest[..end];
+    ["hand-written ", "recompiled "].iter().any(|s| s.starts_with(prefix) || prefix.starts_with(s))
+}
+
 /// `matching`: the functions whose tests `pattern` (--filter) can pick.
 fn matching(game: &Overrides, test_only: &Overrides, pattern: &Regex) -> HashSet<String> {
     let mut out = HashSet::new();
@@ -675,6 +704,24 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
     };
     let masked = masked_readers(root);
     let pattern = filter.map(Regex::new);
+    // A filtered run makes a dedicated test only if the filter can pick it, as Python's
+    // does: the others' files would be read for nothing.
+    let sides = filter.is_none_or(sides_possible);
+    let dedicated_on = |group: &str| sides || pattern.as_ref().is_none_or(|p| p.search(group));
+    // __main__'s default of --corpus.
+    let gog = root.join("game_gog");
+    let mut corpus = vec![game_dir.to_str().unwrap().to_owned()];
+    if gog.is_dir() {
+        corpus.push(gog.to_str().unwrap().to_owned());
+    }
+    let mut saves: Vec<String> = std::fs::read_dir(root)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|f| f.to_lowercase().ends_with(".sav"))
+        .map(|f| root.join(f).to_str().unwrap().to_owned())
+        .collect();
+    saves.sort_unstable();
+    corpus.extend(saves);
     let picked = pattern.as_ref().map(|p| matching(&game, &test_only, p));
     let mut g = Gen {
         reg,
@@ -692,6 +739,8 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
         hand_written: HashMap::new(),
         named: HashMap::new(),
         keeps: Arc::new(keeps),
+        data_dir: data_dir.to_owned(),
+        corpus,
         globals_at: globals_at.clone(),
         names,
         image,
@@ -729,12 +778,17 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
             }
         }
     }
-    if let Err(w) = crate::sequence::sequence_tests(&mut g).map(|made| add(&mut tests, made)) {
-        g.waits.push(("sequence".to_owned(), w));
+    if dedicated_on("sequence") {
+        if let Err(w) = crate::sequence::sequence_tests(&mut g).map(|made| add(&mut tests, made)) {
+            g.waits.push(("sequence".to_owned(), w));
+        }
     }
     // dcl, heap, flc, text, pcx, in Python's order: each makes tests whichever others
     // are made.
     for group in crate::registry::DEDICATED {
+        if !dedicated_on(group) {
+            continue;
+        }
         match reg.dedicated(group) {
             Some(d) => add(&mut tests, (d.make)(&mut g)),
             None => g.waits.push((group.to_owned(), Waited { module: group, what: "its dedicated test".to_owned(), tests: 0 })),

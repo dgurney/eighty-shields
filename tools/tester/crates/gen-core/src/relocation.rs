@@ -192,7 +192,7 @@ fn selects(img: &Image, i: &Instruction) -> bool {
 /// logical instructions, which are masks (popup_show's flag 0x800000 is no address,
 /// though the image's data holds it), but an `and` that selects its immediate or 0 by
 /// the `sbb r, r` before it (`cond ? &g : 0`).
-fn data_refs(img: &Image, i: &Instruction, constants: &[i64]) -> (Option<i64>, Option<i64>) {
+pub fn data_refs(img: &Image, i: &Instruction, constants: &[i64]) -> (Option<i64>, Option<i64>) {
     let (mut disp, mut imm) = (None, None);
     for k in 0..i.op_count() {
         match i.op_kind(k) {

@@ -22,7 +22,9 @@ g=$d/target/release/civ3-gen-all
 cat "$d/plan.txt"
 f=$(cat "${filter:-$d/filter.txt}")
 (cd "$d/src/tools" && DIFFTEST_PYTHON=1 DIFFTEST_ORACLE=$d/py DIFFTEST_ORACLE_LIFT=1 "$py" -m recomp.tests --suites overrides --build-dir "$d/py/build" --filter "$f" "$@") 2>&1 | tail -3
-"$g" --programs "$d/programs.bin" --digest "$d/rs" --suites overrides --filter "$f" --lift --python "$py" --tools "$d/src/tools" "$@" 2>&1 | tail -3
+# From Python's directory and with its data directory: text.py's test names come from paths
+# relative to the current one, and a state names its files under the data directory.
+(cd "$d/src/tools" && "$g" --programs "$d/programs.bin" --digest "$d/rs" --data "$d/py/build" --suites overrides --filter "$f" --lift --python "$py" --tools "$d/src/tools" "$@") 2>&1 | tail -3
 "$g" compare "$d/py/digest.bin" "$d/rs/digest.bin" || exit 1
 for x in digest.bin build/snippets.s build/code.bin lifted.bin; do
     cmp "$d/py/$x" "$d/rs/$x" && echo "$x same" || exit 1
