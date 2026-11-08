@@ -515,7 +515,10 @@ fn array_walk_stops_before_neighbour_allocation() {
 // its address are numbers, so an odd value is outside the sample, never a pointer's error.
 #[test]
 fn borrowed_flags_are_recorded_as_integers() {
-    let raw = &super::record().expect("the record is in the repository").raw;
+    let rec = super::record().expect("the record is in the repository");
+    // Every field of it is of a type and size `make_rule` takes.
+    rec.tables();
+    let raw = &rec.raw;
     for (base, field) in [("scenario.terrains[]", "resource_bits_borrowed"), ("scenario.governments[]", "relations_borrowed")] {
         let f = raw.field_of(&raw.bases[raw.base_id(base).unwrap()], field).unwrap();
         assert_eq!(f.kind, b'u', "{base}");

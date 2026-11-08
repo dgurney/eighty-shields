@@ -70,8 +70,10 @@ fn tracing_needs_long_before_the_lock() {
     refused(&[], &[("DIFFTEST_TRACE", "0")], TRACE);
     refused(&[], &[("DIFFTEST_FILL_TRACES", "1")], FILL);
     refused(&["--fill-traces", "1"], &[], FILL);
+    refused(&["selfcheck"], &[("DIFFTEST_FILL_TRACES", "1")], FILL);
     reaches_the_lock(&["--long"], &[("DIFFTEST_TRACE", "1")]);
     reaches_the_lock(&["--long"], &[("DIFFTEST_FILL_TRACES", "1")]);
+    reaches_the_lock(&["selfcheck", "--long"], &[("DIFFTEST_FILL_TRACES", "1")]);
     // The option over the environment's.
     reaches_the_lock(&["--fill-traces", "0"], &[("DIFFTEST_FILL_TRACES", "1")]);
     for n in ["", "0", "-1"] {
