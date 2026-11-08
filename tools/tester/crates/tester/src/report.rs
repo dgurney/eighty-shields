@@ -1179,3 +1179,35 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         || !findings.states.is_empty();
     bad as i32
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn floats_as_python_prints_them() {
+        for (v, want) in [
+            (1e16, "1e+16"),
+            (1e-5, "1e-05"),
+            (0.0001, "0.0001"),
+            (1.0, "1.0"),
+            (-0.0, "-0.0"),
+            (5e-324, "5e-324"),
+            (1.7976931348623157e308, "1.7976931348623157e+308"),
+            (1234567890123456.0, "1234567890123456.0"),
+            (-7.308974888682092e-08, "-7.308974888682092e-08"),
+            (f64::INFINITY, "inf"),
+            (f64::NAN, "nan"),
+        ] {
+            assert_eq!(py_float(v), want);
+        }
+    }
+
+    #[test]
+    fn percents_as_python_prints_them() {
+        assert_eq!(pct(0.8, 0, 0), "80%");
+        assert_eq!(pct(0.5, 6, 1), " 50.0%");
+        assert_eq!(pct(1.0, 6, 1), "100.0%");
+        assert_eq!(pct(0.12345, 6, 1), " 12.3%");
+    }
+}

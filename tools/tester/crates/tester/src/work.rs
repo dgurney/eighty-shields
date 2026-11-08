@@ -542,6 +542,8 @@ pub fn run(plan: &Plan, shared: &Shared, workers: usize) -> Result<(), String> {
     let mut pids = Vec::with_capacity(workers);
     let mut stderrs = Vec::with_capacity(workers);
     let start = Instant::now();
+    // What these ask for goes to the person who asked.
+    let captured = std::env::var_os("DIFFTEST_TRACE").is_none() && std::env::var_os("DIFFTEST_DUMP").is_none();
     for k in 0..workers {
         let err = unsafe { libc::memfd_create(c"stderr".as_ptr(), 0) };
         assert!(err >= 0, "cannot make a worker's standard error");
@@ -549,7 +551,9 @@ pub fn run(plan: &Plan, shared: &Shared, workers: usize) -> Result<(), String> {
         let pid = unsafe { libc::fork() };
         assert!(pid >= 0, "cannot fork");
         if pid == 0 {
-            unsafe { libc::dup2(err, 2) };
+            if captured {
+                unsafe { libc::dup2(err, 2) };
+            }
             driver::on_test_thread(|| worker(plan, shared, k, start));
             unsafe { libc::_exit(0) };
         }
