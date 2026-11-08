@@ -705,7 +705,7 @@ impl TestRun {
         let f = run_lifted(t, s, self.fn_);
         b.finish(f, &gl.lifted);
 
-        let mut pages: HashMap<u32, FillPage> = HashMap::new();
+        let mut pages: rustc_hash::FxHashMap<u32, FillPage> = Default::default();
         let mut d = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, &mut pages, None);
         self.fills.checked += 1;
         if d.cause == "memory" && !d.more && self.is_traced_copy(t, s, a, &b, &d, number) {
@@ -723,7 +723,7 @@ impl TestRun {
         }
         if d.cause != "copy" && d.cause != "masked" {
             for &v in allowances {
-                let mut narrowed_pages = HashMap::new();
+                let mut narrowed_pages = Default::default();
                 let narrowed = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, &mut narrowed_pages, Some(&t.variants[v].allow));
                 if narrowed.cause == "none" || narrowed.cause == "copy" {
                     self.fills.known += 1;

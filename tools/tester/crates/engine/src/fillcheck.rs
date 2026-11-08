@@ -18,7 +18,7 @@
 //! the original on both fills with a trace, which gives where the runs went
 //! apart and the last read of a byte of the fill before it.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap as HashMap;
 
 use crate::compare::{Final, is_nan};
 use crate::lifted;
@@ -32,8 +32,10 @@ const SHOWN_BYTES: usize = 64;
 
 pub type PageBytes = Box<[u8; PAGE_SIZE]>;
 
+/// A page to fill: all its users write it before they read it, and a state makes
+/// many of them.
 fn new_page() -> PageBytes {
-    vec![0u8; PAGE_SIZE].into_boxed_slice().try_into().unwrap()
+    unsafe { Box::<[u8; PAGE_SIZE]>::new_uninit().assume_init() }
 }
 
 #[derive(Default)]
@@ -464,8 +466,8 @@ impl FillTrace {
             fill,
             code_base,
             gdt: GDT,
-            init: HashMap::new(),
-            writer: HashMap::new(),
+            init: HashMap::default(),
+            writer: HashMap::default(),
             blocks: Vec::new(),
             reads: Vec::new(),
             copy_reads: Vec::new(),

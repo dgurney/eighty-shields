@@ -17,3 +17,4 @@ oracle = []
 civ3-gen.workspace = true
 iced-x86.workspace = true
 libc.workspace = true
+rustc-hash = "2"

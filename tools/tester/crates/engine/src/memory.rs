@@ -89,8 +89,8 @@ impl Fill {
         let index = data.size / 4;
         let mut k = 0;
         let fp = self.opts & OPT_FP_FILL != 0;
-        if !fp && self.has_avx512 && index.is_power_of_two() {
-            k = unsafe { fill_vector(p, n, state, data.base, index, self.small) };
+        if self.has_avx512 && index.is_power_of_two() {
+            k = unsafe { fill_vector(p, n, state, data.base, index, self.small, fp) };
         }
         while k < n {
             let x = next(state);
@@ -163,7 +163,7 @@ impl Default for Fill {
 }
 
 #[target_feature(enable = "avx512f,avx512dq,avx2")]
-unsafe fn fill_vector(p: *mut u32, n: u32, counter: &mut u64, base: u32, words: u32, small: bool) -> u32 {
+unsafe fn fill_vector(p: *mut u32, n: u32, counter: &mut u64, base: u32, words: u32, small: bool, fp: bool) -> u32 {
     let step = RNG_STEP as i64;
     let mul = |k: i64| step.wrapping_mul(k);
     let steps = _mm512_setr_epi64(mul(1), mul(2), mul(3), mul(4), mul(5), mul(6), mul(7), mul(8));
@@ -191,6 +191,18 @@ unsafe fn fill_vector(p: *mut u32, n: u32, counter: &mut u64, base: u32, words: 
         out = _mm512_mask_blend_epi64(_mm512_cmpeq_epi64_mask(kind, one), out, signed_byte);
         out = _mm512_mask_blend_epi64(_mm512_cmpeq_epi64_mask(kind, zero), out, pointer);
         unsafe { _mm256_storeu_si256(p.add(k as usize).cast(), _mm512_cvtepi64_epi32(out)) };
+        if fp {
+            // The doubles' high words, in half of the odd words (Fill::words).
+            let mut xs = [0u64; 8];
+            unsafe { _mm512_storeu_si512(xs.as_mut_ptr().cast(), x) };
+            for j in [1, 3, 5, 7] {
+                let x = xs[j];
+                if x & 4 != 0 {
+                    let w = (((x >> 63) << 31) | ((983 + (x >> 8) % 81) << 20) | ((x >> 24) & 0xFFFFF)) as u32;
+                    unsafe { p.add(k as usize + j).write_unaligned(w) };
+                }
+            }
+        }
         k += 8;
     }
     k
