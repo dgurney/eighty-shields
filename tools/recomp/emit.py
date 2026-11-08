@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 import os
 from collections import Counter, defaultdict
 
@@ -81,16 +82,26 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
         for b in fn.blocks.values():
             if b.kind in ("tail", "tailcc"):
                 users[b.target].add(va)
+    # The lowest address next. A heap, as taking the least of the whole set
+    # each time is quadratic in the tests' tens of thousands of functions.
     dirty = set(prog.functions)
-    while dirty:
-        va = min(dirty)
+    queue = sorted(dirty)
+
+    def mark(f: int):
+        if f not in dirty:
+            dirty.add(f)
+            heapq.heappush(queue, f)
+
+    while queue:
+        va = heapq.heappop(queue)
         dirty.discard(va)
         fl = lifters[va]
         fl.compute_liveness()
         live = fl.entry_flags_read()
         if live and prog.flag_entry_funcs.get(va) != live:
             prog.flag_entry_funcs[va] = live
-            dirty |= users[va]
+            for u in users[va]:
+                mark(u)
         for site, target in fl.flag_call_sites():
             if site in prog.flag_call_sites:
                 continue
@@ -106,7 +117,7 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
                 if f in prog.flag_return_funcs:
                     continue
                 prog.flag_return_funcs.add(f)
-                dirty.add(f)
+                mark(f)
                 work += [b.target for b in prog.functions[f].blocks.values() if b.kind in ("tail", "tailcc")]
     # Only direct calls and tail jumps can pass flags in.
     indirect = prog.code_pointers | set(prog.img.exports.values()) | {prog.img.entry}

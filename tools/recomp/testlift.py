@@ -199,8 +199,6 @@ def lift(code: bytes, snippets: list[tuple[int, str]], switches: dict[int, list[
     analyze_returns(prog, warnings)
     todo = [e for e in entries if e not in hand_written]
     _LIFTERS = lifters
-    gc.collect()
-    gc.freeze()
     size = max(1, len(todo) // (jobs * 8))
     parts = [todo[k:k + size] for k in range(0, len(todo), size)]
     if jobs > 1:
@@ -208,7 +206,6 @@ def lift(code: bytes, snippets: list[tuple[int, str]], switches: dict[int, list[
             results = pool.map(_lift_part, parts, chunksize=1)
     else:
         results = [_lift_part(p) for p in parts]
-    gc.unfreeze()
     out = {}
     for data in results:
         r = In(data)
@@ -234,6 +231,9 @@ def write_lifted(path: str, funcs: dict[int, str], warnings: list[str], prog: Pr
 
 
 def lift_tests(request: str, response: str, jobs: int):
+    # A short process of objects that all live to its end, whose forks must
+    # not write to them either.
+    gc.disable()
     with open(request, "rb") as f:
         r = In(f.read())
     with open(r.text(), "rb") as f:
