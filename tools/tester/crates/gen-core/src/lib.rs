@@ -12,3 +12,4 @@ pub mod registry;
 pub mod relocation;
 pub mod sequence;
 pub mod suite;
+pub mod ui_order;

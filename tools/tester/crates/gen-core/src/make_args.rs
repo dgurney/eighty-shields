@@ -432,11 +432,23 @@ pub fn make_args(reg: &'static Registry, s: Spec) -> (IndexedCon, i64) {
             let has = |m: usize, b: &str| reg.kinds.get(b).is_some_and(|(k, _)| *k == m);
             let mut calls = Vec::new();
             if mods.len() > 1 {
-                // tile_rules' and dates', and the ini file's and the dialogs':
-                // one loop over the arguments.
-                for (j, b) in bases.iter().enumerate() {
-                    if let Some(m) = mods.iter().find(|m| has(**m, b)) {
-                        calls.push((j, reg.modules[*m].value.unwrap()));
+                if let Some(Loop::Order(order)) = reg.modules[mods[0]].looping {
+                    // ui.py's: one order across its modules' crates, each kind made by
+                    // its own module.
+                    for base in order {
+                        for (j, b) in bases.iter().enumerate().filter(|(_, b)| *b == base) {
+                            if let Some(m) = mods.iter().find(|m| has(**m, b)) {
+                                calls.push((j, reg.modules[*m].value.unwrap()));
+                            }
+                        }
+                    }
+                } else {
+                    // tile_rules' and dates', and the ini file's and the dialogs':
+                    // one loop over the arguments.
+                    for (j, b) in bases.iter().enumerate() {
+                        if let Some(m) = mods.iter().find(|m| has(**m, b)) {
+                            calls.push((j, reg.modules[*m].value.unwrap()));
+                        }
                     }
                 }
             }
