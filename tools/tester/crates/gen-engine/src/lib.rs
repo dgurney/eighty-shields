@@ -14,7 +14,13 @@ pub mod engine_drawing_helpers;
 pub mod engine_fonts;
 pub mod engine_lines;
 pub mod engine_movies;
+pub mod engine_regions;
 pub mod engine_surface_text;
+pub mod engine_window_create;
+pub mod engine_window_drawing;
+pub mod engine_window_parts;
+pub mod engine_window_pointer;
+pub mod engine_windows;
 
 use civ3_gen_core::registry::Module;
 
@@ -28,5 +34,10 @@ pub fn modules() -> Vec<Module> {
         engine_surface_text::module(),
         engine_audio::module(),
         engine_audio_policy::module(),
+        engine_windows::module(),
+        engine_window_parts::module(),
+        engine_window_drawing::module(),
+        engine_window_pointer::module(),
+        engine_window_create::module(),
     ]
 }
