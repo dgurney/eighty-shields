@@ -270,9 +270,15 @@ impl Default for Test {
 }
 
 pub fn hx(s: &str) -> u64 {
-    // As strtoull: what follows the digits is not part of the number.
+    // As strtoull: a sign wraps, and what follows the digits is no part of
+    // the number. Python writes negative offsets with a sign.
+    let (negative, s) = match s.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, s),
+    };
     let end = s.bytes().position(|b| !b.is_ascii_hexdigit()).unwrap_or(s.len());
-    u64::from_str_radix(&s[..end], 16).unwrap_or(0)
+    let v = u64::from_str_radix(&s[..end], 16).unwrap_or(0);
+    if negative { v.wrapping_neg() } else { v }
 }
 
 pub fn unhex(s: &str) -> Vec<u8> {
