@@ -200,7 +200,9 @@ pub fn answer_sites_table(name: &str, copied: &[(i64, Snip)], sites: &HashMap<i6
     let mut lines = vec![format!("{name}:"), "ret".to_string()];
     for (f, copy) in copied {
         for (off, al) in sites.get(f).map_or(&[][..], |s| &s[..]) {
-            lines.push(format!(".long {} + {off:#x}, {}", copy.name, *al as i64));
+            // As Python's `#x`: a negative offset is a minus and its size.
+            let sign = if *off < 0 { "-" } else { "" };
+            lines.push(format!(".long {} + {sign}{:#x}, {}", copy.name, off.abs(), *al as i64));
         }
     }
     lines.push(".long 0".into());
