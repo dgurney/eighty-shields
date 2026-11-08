@@ -118,6 +118,7 @@ version = "0.1.0"
 dependencies = [
  "civ3-gen",
  "civ3-gen-checks",
+ "civ3-gen-config",
  "civ3-gen-core",
  "civ3-gen-stubs",
  "civ3-gen-world",
