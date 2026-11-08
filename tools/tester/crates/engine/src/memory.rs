@@ -490,3 +490,55 @@ impl Side {
         unsafe { std::slice::from_raw_parts(self.at(addr), n) }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // What fill_unit.cpp was to the C++ driver's vector fill: an oracle of its own that also
+    // checks the bytes past the end and the next counter, which demand pages rely on. `Fill`
+    // takes the vector path where the CPU has it and the region's words are a power of two.
+    fn scalar(out: &mut [u32], counter: &mut u64, base: u32, words: u32, small: bool, fp: bool) {
+        for (k, slot) in out.iter_mut().enumerate() {
+            *counter = counter.wrapping_add(RNG_STEP);
+            let mut x = *counter;
+            x = (x ^ (x >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
+            x = (x ^ (x >> 27)).wrapping_mul(0x94D049BB133111EB);
+            x ^= x >> 31;
+            *slot = if fp && k % 2 == 1 && x & 4 != 0 {
+                (((x >> 63) << 31) | ((983 + (x >> 8) % 81) << 20) | ((x >> 24) & 0xFFFFF)) as u32
+            } else {
+                match x & 3 {
+                    0 => base.wrapping_add((((x >> 8) % words as u64) * 4) as u32),
+                    1 => (x >> 8) as u8 as i8 as i32 as u32,
+                    _ if small => ((x >> 32) % 16) as u32,
+                    _ => (x >> 32) as u32,
+                }
+            };
+        }
+    }
+
+    #[test]
+    fn vector_fill_matches_scalar() {
+        for words in [1u32, 2, 3, 16, 16384, 4194304] {
+            for base in [0u32, 0x20000000, 0xFFFFFFFC] {
+                for n in [0usize, 1, 2, 7, 8, 9, 15, 16, 17, 1023, 1024, 2048] {
+                    for seed in [0u64, 1, u64::MAX, 0x78ABCDEF0123] {
+                        for (small, fp) in [(false, false), (true, false), (false, true), (true, true)] {
+                            let mut fill = Fill::new();
+                            fill.regions.push(Region { base, size: words * 4, code: false, words: 0 });
+                            fill.small = small;
+                            fill.opts = if fp { OPT_FP_FILL } else { 0 };
+                            let mut expected = vec![0xCCCCCCCCu32; n + 8];
+                            let mut actual = expected.clone();
+                            let (mut a, mut b) = (seed, seed);
+                            scalar(&mut expected[..n], &mut a, base, words, small, fp);
+                            fill.words(actual.as_mut_ptr(), n as u32, &mut b);
+                            assert_eq!((a, &expected), (b, &actual), "words={words} base={base:#x} n={n} seed={seed:#x} small={small} fp={fp}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

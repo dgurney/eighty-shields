@@ -859,3 +859,59 @@ pub fn module() -> Module {
         ..Module::default()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn expand(ops: &[Op]) -> Vec<u8> {
+        let mut out = Vec::new();
+        for op in ops {
+            match op {
+                Op::Lit(b) => out.push(*b as u8),
+                Op::Rep(n, dist) => {
+                    for _ in 0..*n {
+                        out.push(out[out.len() - *dist as usize]);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    // The dcl test's streams: what encode() writes, decode() reads back, here with codes of
+    // fixed lengths in the place of the image's.
+    #[test]
+    fn dcl_streams() {
+        let t = Tables {
+            ascii_bits: vec![8; 256],
+            ascii_codes: (0..256).collect(),
+            len_bits: vec![4; 16],
+            len_codes: (0..16).collect(),
+            ex_len_bits: [[0u8; 8].as_slice(), &[1, 2, 3, 4, 5, 6, 7, 8]].concat(),
+            len_base: vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 22, 38, 70, 134, 262],
+            dist_bits: vec![6; 64],
+            dist_codes: (0..64).collect(),
+        };
+        let c = Codes::of(&t);
+        let mut ops = vec![Op::Lit(0x41), Op::Lit(0xFF), Op::Rep(2, 1), Op::Rep(3, 4), Op::Rep(518, 2)];
+        ops.extend((0..256).map(Op::Lit));
+        ops.extend([Op::Rep(9, 0x100), Op::Rep(2, 0x100)]);
+        let want = expand(&ops);
+        for mode in [BINARY, ASCII] {
+            for bits in [4, 5, 6] {
+                let mut ended: Vec<Op> = ops.iter().map(|o| match o { Op::Lit(b) => Op::Lit(*b), Op::Rep(n, d) => Op::Rep(*n, *d) }).collect();
+                ended.push(END);
+                let data = encode(&t, mode, bits, &ended);
+                assert_eq!(data[..2], [mode as u8, bits as u8]);
+                assert_eq!(decode(&t, &c, &data), Some(want.clone()));
+                // It ends early.
+                assert_eq!(decode(&t, &c, &data[..data.len() - 1]), None);
+                assert_eq!(decode(&t, &c, &encode(&t, mode, bits, &ops)), None);
+            }
+        }
+        // A repetition from before the start, and a header of no mode.
+        assert_eq!(decode(&t, &c, &encode(&t, BINARY, 6, &[Op::Lit(1), Op::Rep(3, 2), END])), None);
+        assert_eq!(decode(&t, &c, b"\x02\x06\x00\x00"), None);
+    }
+}

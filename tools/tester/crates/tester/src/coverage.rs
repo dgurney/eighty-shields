@@ -39,3 +39,30 @@ pub fn share(reached: usize, blocks: &BTreeSet<u32>, missed: &BTreeSet<u32>, ent
     let got = excused.iter().filter(|b| !missed.contains(b)).count();
     (reached - got) as f64 / rest as f64
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn floor_applies_to_the_blocks_not_excused() {
+        let blocks: BTreeSet<u32> = (0..10).collect();
+        let entry = Unreachable { name: "f", blocks: &[8, 9], reason: "unreachable" };
+        // 7 of the 8 blocks not excused reached.
+        assert_eq!(share(7, &blocks, &BTreeSet::from([7, 8, 9]), &entry), 7.0 / 8.0);
+        // A reached excused block does not count toward the rest.
+        assert_eq!(share(7, &blocks, &BTreeSet::from([6, 7, 8]), &entry), 6.0 / 8.0);
+        assert_eq!(share(0, &BTreeSet::from([8, 9]), &BTreeSet::from([8, 9]), &entry), 1.0);
+    }
+
+    #[test]
+    fn every_listed_function_has_blocks() {
+        for entry in EXCEPTIONS {
+            assert!(!entry.blocks.is_empty(), "{}", entry.name);
+            let unique: BTreeSet<&u32> = entry.blocks.iter().collect();
+            assert_eq!(unique.len(), entry.blocks.len(), "{}", entry.name);
+        }
+        // Python's is a dict, whose names are one each; `exceptions` would keep the last.
+        assert_eq!(exceptions().len(), EXCEPTIONS.len());
+    }
+}
