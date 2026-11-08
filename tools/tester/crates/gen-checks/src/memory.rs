@@ -162,6 +162,7 @@ pub struct Memory {
     spans: Vec<(i64, i64)>,
     sorted: bool,
     pub(crate) scratch: crate::invariants::Scratch,
+    pub(crate) ranges: crate::ranges::Scratch,
 }
 
 impl Memory {

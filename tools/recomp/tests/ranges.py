@@ -1422,6 +1422,9 @@ def main(argv=None) -> int:
     path = args.out or data_path()
     with open(path, "w") as f:
         f.write(dumps(out))
+    # The Rust tester's copy of it (ranges_pack.py), which stays in step.
+    from .. import ranges_pack
+    ranges_pack.write(path, os.path.splitext(path)[0] + ".bin")
     print(f"{path}: {out['sessions']} sessions, {out['walks']} walks, {out['calls']} calls, "
           f"{len(out['functions'])} functions, {len(out['bases'])} bases", file=sys.stderr)
     return 0
