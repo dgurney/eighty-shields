@@ -6,4 +6,5 @@ publish.workspace = true
 description = "Makes the tester's tests and the states they start from"
 
 [dependencies]
-iced-x86.workspace = true
+iced-x86 = { workspace = true, features = ["masm"] }
+sha2 = { version = "0.10", default-features = false }
