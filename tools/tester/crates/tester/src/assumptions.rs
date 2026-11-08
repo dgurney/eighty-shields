@@ -691,7 +691,7 @@ pub fn self_check(dir: &Path, jobs: usize) -> usize {
 }
 
 fn usage() -> ! {
-    crate::die("usage: civ3-tester assumptions [--game DIR] [--limit N] [--self-check DIR]")
+    crate::die("usage: civ3-tester assumptions [--game DIR] [--limit N]")
 }
 
 /// `civ3-tester assumptions`: reports on the game's two binaries.
