@@ -1,9 +1,8 @@
-// Bombardment (civ3/include/civ3/game/fighter.h, docs/re/combat.md,
-// "Bombardment"): the rounds of a unit's bombard of a tile, its city's
-// population or buildings and its defender, the collateral damage of a
-// battle and a unit's automatic bombardment. The original asks some queries again
-// that read only (a unit type's fields, its abilities, the defender's hit
-// points); those are asked once.
+// Bombardment (civ3/include/civ3/game/fighter.h): the rounds of a unit's
+// bombard of a tile, its city's population or buildings and its defender, the
+// collateral damage of a battle and a unit's automatic bombardment. The
+// original asks some queries again that read only (a unit type's fields, its
+// abilities, the defender's hit points); those are asked once.
 
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/building.h"

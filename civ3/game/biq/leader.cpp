@@ -1,4 +1,4 @@
-// The scenario's LEAD records (docs/re/bic.md, "The other sections"): their
+// The scenario's LEAD records: their
 // constructor, reset, destructor, reader, write and the setters of their
 // starting units and techs.
 

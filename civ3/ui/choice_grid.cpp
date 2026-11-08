@@ -1,11 +1,11 @@
-// The popups' picture grid (docs/re/engine-controls.md, "The picture
-// grid"): a grid of pictures, each with an optional caption, of which one
-// is selected: the choices of a popup that shows pictures (its constructor
-// is called by popup_choices_construct, 0x00619150). An MSVC class with two
-// virtual bases, as the list box: a form at +0xe0 and a list part at
-// +0x658, which hold its window and its captions; its own name list (+0x78)
-// holds the pictures, each a node's id and its item's "name" the sprite.
-// Its region table (+0x10) maps the grid's cells to the pictures' ids.
+// The popups' picture grid: a grid of pictures, each with an optional
+// caption, of which one is selected: the choices of a popup that shows
+// pictures (its constructor is called by popup_choices_construct,
+// 0x00619150). An MSVC class with two virtual bases, as the list box: a form
+// at +0xe0 and a list part at +0x658, which hold its window and its
+// captions; its own name list (+0x78) holds the pictures, each a node's id
+// and its item's "name" the sprite. Its region table (+0x10) maps the grid's
+// cells to the pictures' ids.
 //
 // The methods reached through the virtual bases' vtables are entered at the
 // base, past its vtordisp (the word before it, which the thunks subtract).

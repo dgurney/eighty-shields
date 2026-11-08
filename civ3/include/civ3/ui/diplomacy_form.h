@@ -1,6 +1,6 @@
-// The diplomacy screen (C3X's DiploForm; docs/re/interface.md, "The
-// diplomacy screen"): the form, the global diplomacy_form, on which a player
-// meets another's leader, reads their words and trades with them.
+// The diplomacy screen (C3X's DiploForm): the form, the global
+// diplomacy_form, on which a player meets another's leader, reads their
+// words and trades with them.
 #pragma once
 
 #include "civ3/native.h"
@@ -72,8 +72,7 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self);
 // The player's choices of what to say anew (0x00516260,
 // C3X's DiploForm_reset_our_message_choices), each with the lines its text
 // takes at the width of 0x1a8, by the screen's mode (0xed8): meeting (1),
-// trading (2), the other's proposal (3) or its demand (4), as
-// docs/re/interface.md, "The diplomacy screen", lists them. Then, unless
+// trading (2), the other's proposal (3) or its demand (4). Then, unless
 // the other is a person: in a trade of two filled sides that the screen
 // has not yet asked about, the AI's answer; otherwise the foreign
 // advisor's word, the screen's sound (0x13) and the time it opened; and

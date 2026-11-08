@@ -1,7 +1,7 @@
-// The writes of the map's records (civ3/include/civ3/game/biq/map_records.h,
-// docs/re/bic.md, "Loading and writing"), each its fields in the order and
-// sizes its reader reads them (world_characteristics_read, world_map_read,
-// tile_read_biq and continent_read, which stay recompiled).
+// The writes of the map's records (civ3/include/civ3/game/biq/map_records.h),
+// each its fields in the order and sizes its reader reads them
+// (world_characteristics_read, world_map_read, tile_read_biq and
+// continent_read, which stay recompiled).
 
 #include "civ3/game/biq/map_records.h"
 #include "civ3/game/biq/resource.h"

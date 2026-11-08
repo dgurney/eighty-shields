@@ -1,8 +1,8 @@
-// A player's end (civ3/include/civ3/game/player.h, docs/re/players.md, "A
-// player's end"): whether a player that lost a city or a unit is out of the
-// game, and if so its end: its contacts, cities, buildings and units gone,
-// an AI's new start where the game's rules give one, its deals ended, the
-// game's end for the person playing or the message of it for the others.
+// A player's end (civ3/include/civ3/game/player.h): whether a player that
+// lost a city or a unit is out of the game, and if so its end: its contacts,
+// cities, buildings and units gone, an AI's new start where the game's rules
+// give one, its deals ended, the game's end for the person playing or the
+// message of it for the others.
 //
 // The original reads the players' fields through the players_ globals of
 // the first player's where it indexes them by a player, and through a

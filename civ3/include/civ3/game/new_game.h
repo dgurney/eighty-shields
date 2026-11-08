@@ -1,5 +1,4 @@
-// A new game (docs/re/players.md, "A new game's start"; docs/re/map.md,
-// "Generation"): the setup, which gives each player a civilization and makes
+// A new game: the setup, which gives each player a civilization and makes
 // the map, generated or the scenario's; the start, which resets the game and
 // puts each player at a start location; a player's start; and the game's
 // reset of its lists. Hand-written in civ3/game/new_game.cpp and
@@ -76,7 +75,7 @@ void start(rc::Cpu& c, Player p, int32_t race);
 namespace map {
 
 // The map's slot 0x74 (0x005eb580, C3X's Map_impl_generate):
-// the generation's steps in order (docs/re/map.md, "Generation"), each
+// the generation's steps in order, each
 // followed by a step of the progress dialog. `several_people`: a
 // multiplayer or hotseat game, whose start locations are spread out;
 // `seafaring`: the players whose civilization is seafaring, whose start

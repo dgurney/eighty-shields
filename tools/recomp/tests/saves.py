@@ -3,10 +3,10 @@ overrides suite's states (gen_overrides.py): the files of the stdio world
 (files.py) made saved games of each format, compressed or not, the
 temporary file that compress and decompress write through, the streams the
 DCL's callbacks get, and the names and GUIDs that a save and a load take
-(civ3/game/save.cpp, docs/re/saves.md, "Writing and reading").
+(civ3/game/save.cpp).
 
-A compressed file is a stream of binary literals that explode reads back
-(docs/re/dcl.md, "The format"): a literal is a 0 bit and its byte, the end
+A compressed file is a stream of binary literals that explode reads back:
+a literal is a 0 bit and its byte, the end
 the length code of 519, a 1 bit, the seven bits of its code and eight bits
 of 255, least significant first, then a byte of zeros.
 
@@ -276,7 +276,7 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         a = lay.place(UNIT_BYTES, 0)
         st.write(a, unit)
         ranges.reached(st, "g:main_screen_unit", "a game loaded during another's play (the game menu's Load), "
-                       "whose screen has a unit selected, which the load clears (docs/re/saves.md, load_game)")
+                       "whose screen has a unit selected, which the load clears (load_game, 0x005920e0)")
         return a
     if base == "saves-data":
         a = lay.place(DATA_BYTES, rng.randrange(4))

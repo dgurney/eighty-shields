@@ -1,5 +1,5 @@
-// A player's production phase (civ3/include/civ3/game/player.h,
-// docs/re/players.md, "The production phase"): the barbarians' new units
+// A player's production phase (civ3/include/civ3/game/player.h): the
+// barbarians' new units
 // at their camps, and for the others the end of a golden age, the AI's
 // weights, contacts, the treasury's interest, deals and maintenance,
 // research, government, culture, war weariness, rates, the palace and the

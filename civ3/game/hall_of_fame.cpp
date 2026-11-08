@@ -1,5 +1,5 @@
-// The campaigns' record and the high scores (civ3/include/civ3/game/hall_of_fame.h,
-// docs/re/exe-os.md, 3.9).
+// The campaigns' record and the high scores
+// (civ3/include/civ3/game/hall_of_fame.h).
 //
 // The record's file goes through the mapped file (civ3/engine/files.cpp), a
 // copy of the file's bytes on the platform's files: create makes it at 1.1

@@ -1,8 +1,7 @@
 #pragma once
-// The AI's negotiations (civ3/game/ai_diplomacy.cpp, docs/re/diplomacy.md,
-// "The AI's negotiations"): the player vtable's slots 0x70 to 0x80 and 0xa0,
-// and the proposals, demands and warnings they and the start of its turn
-// make. All are thiscall on the player.
+// The AI's negotiations (civ3/game/ai_diplomacy.cpp): the player vtable's
+// slots 0x70 to 0x80 and 0xa0, and the proposals, demands and warnings they
+// and the start of its turn make. All are thiscall on the player.
 
 #include "civ3/game/player.h"
 #include "civ3/native.h"
@@ -23,7 +22,7 @@ void negotiate_all(rc::Cpu& c, Player p);
 void make_alliance_peace(rc::Cpu& c, Player p, int32_t q);
 
 // The proposals to a person q and their makers, which fill two lists of a
-// deal and say whether they made one (docs/re/diplomacy.md).
+// deal and say whether they made one.
 bool propose(rc::Cpu& c, Player p, int32_t q, uint32_t forced);
 bool propose_luxury(rc::Cpu& c, Player p, TripleList first, TripleList second, int32_t q, bool haggle,
                     bool by_attitude);

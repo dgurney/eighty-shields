@@ -1,5 +1,5 @@
 // The game's preferences in conquests.ini, [Conquests], read and written a
-// key at a time (civ3/game/prefs.cpp, docs/re/exe-os.md, 4) on the
+// key at a time (civ3/game/prefs.cpp) on the
 // platform's INI files (platform/ini.h). A value read goes into the
 // buffer that `prefs_value` points to, which is the global text reader's
 // line, whose `next` is reset to it; the readers return what the line then

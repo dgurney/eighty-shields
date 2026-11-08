@@ -1,5 +1,5 @@
 // What map generation places on the finished map, and the map's checks of a
-// site (docs/re/map.md, "Generation", "What is placed"): the resources, the
+// site ("What is placed"): the resources, the
 // goody huts and the start locations, which Map_impl_generate calls after
 // the terrain and the rivers, and the map's own rules of where a city, a
 // barbarian camp and a goody hut may be, which the rest of the game asks

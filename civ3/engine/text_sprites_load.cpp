@@ -1,7 +1,7 @@
 // The text sprites' load at the engine's start-up (0x0061dbf0) and their
-// release at its shutdown (0x0061dcf0), docs/re/engine-text.md, "Static
-// text sprites": three pictures cut from jackal.pcx, read into a surface
-// on the stack, at the original's place in the frame.
+// release at its shutdown (0x0061dcf0): three pictures cut from
+// jackal.pcx, read into a surface on the stack, at the original's place in
+// the frame.
 
 #include "civ3/engine/flc.h"
 #include "civ3/override.h"

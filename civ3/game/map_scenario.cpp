@@ -1,9 +1,9 @@
-// A scenario's map at a new game (docs/re/map.md, "A scenario's map"): its
+// A scenario's map at a new game: its
 // start locations, then what its records place once the game starts, and
 // the tiles revealed.
 //
 // The start locations and what is placed draw on the game's own generator
-// (Game::random, docs/re/rand.md), in the original's order. The records are
+// (Game::random), in the original's order. The records are
 // the scenario's own (the global's), read again where the original reads
 // them again. The debug strings that the original sends to
 // OutputDebugStringA are still sent; its debug printf, an empty function,

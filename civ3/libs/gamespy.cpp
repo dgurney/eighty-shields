@@ -1,5 +1,5 @@
 // The GameSpy SDK, statically linked into the exe, which is dropped
-// rather than rewritten (tools/recomp/libraries.py, docs/re/multiplayer.md):
+// rather than rewritten (tools/recomp/libraries.py):
 // GameSpy's servers are gone, and LAN games are DirectPlay's. These are the
 // entries that game code reaches; the others are behind a peer that never
 // connects, and trap (tools/recomp/data/areas.toml).
@@ -16,7 +16,7 @@
 // peerSetTitle's pinger reseeds the C runtime's rand with
 // srand(GetTickCount()) where it binds its UDP port, which it does on
 // Windows but not under the HLE; that reseed is left out, as nothing needs
-// it (docs/re/rand.md).
+// it.
 
 #include "civ3/override.h"
 

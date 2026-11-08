@@ -15,11 +15,11 @@
 
 namespace civ3 {
 
-// A record of the path search's two arrays of 0x10 bytes (docs/re/map.md,
-// "The path search"): the steps, one per tile by its index, and the
-// frontier, a list of the tiles still to explore by `estimate`, whose first
-// record heads it and whose others are its items or free. A tile's record
-// and its frontier item hold the same first three dwords.
+// A record of the path search's two arrays of 0x10 bytes: the steps, one per
+// tile by its index, and the frontier, a list of the tiles still to explore
+// by `estimate`, whose first record heads it and whose others are its items
+// or free. A tile's record and its frontier item hold the same first three
+// dwords.
 struct PathStepLayout {
 	uint32_t flags;                    // 0x0, PathStep::Flags, and the unit's moves left there in bits 16 to 23
 	uint32_t cost;                     // 0x4, the steps' costs in the top 16 bits, their penalties below
@@ -87,8 +87,8 @@ namespace trade_net {
 // owner. A city is connected to itself, and none to no city.
 bool connected(rc::Cpu& c, TradeNet net, City a, City b, int32_t player);
 
-// The path search's flags (docs/re/map.md, "The path search"), by what the
-// movement cost and the search do with them.
+// The path search's flags, by what the movement cost and the search do with
+// them.
 enum PathFlag : uint32_t {
 	keep_arrays = 0x1,         // the search's kept pair and key
 	by_terrain = 0x2,          // each step's terrain cost counted again, and no AI's penalties
@@ -127,10 +127,9 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u,
                       int32_t player, uint32_t flags, gaddr<int32_t> length);
 
-// A city gone (civ3/game/city_raze.cpp, docs/re/cities.md, "Razing and
-// losses"): the connections of each player in the game, and of `player`,
-// that is not at war with `player` recomputed without the city, then the
-// resources.
+// A city gone (civ3/game/city_raze.cpp): the connections of each player in
+// the game, and of `player`, that is not at war with `player` recomputed
+// without the city, then the resources.
 void remove_city(rc::Cpu& c, TradeNet net, int32_t city, int32_t player);
 
 } // namespace trade_net

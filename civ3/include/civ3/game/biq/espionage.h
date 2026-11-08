@@ -1,5 +1,4 @@
-// The scenario's ESPN records, the diplomats' and spies' missions
-// (docs/re/bic.md, "The other sections").
+// The scenario's ESPN records, the diplomats' and spies' missions.
 #pragma once
 
 #include "civ3/crt/runtime.h"

@@ -1,8 +1,7 @@
-// The button (civ3/include/civ3/ui/controls.h, docs/re/interface.md, "The
-// button"): its constructor, the making of its window with its text, and
-// its tooltip. The original inlines the engine's wrappers of strlen and
-// strcat and its heap's, the making of the window and the setters of the
-// surface's text styles.
+// The button (civ3/include/civ3/ui/controls.h): its constructor, the making
+// of its window with its text, and its tooltip. The original inlines the
+// engine's wrappers of strlen and strcat and its heap's, the making of the
+// window and the setters of the surface's text styles.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

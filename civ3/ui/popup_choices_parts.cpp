@@ -1,10 +1,9 @@
-// The popup's choices (docs/re/engine-controls.md, "The popup's choices"):
-// one control of five, which its kind (at 0x204, the script's bits)
-// chooses, all members of one object that share their virtual bases (the
-// form at 0x20c, the list's part at 0x784): the list box at 0, the radio
-// list at 0x60, the check box at 0x84, the picture grid at 0xa0 and the
-// text field at 0x17c. Its constructor, the making of the chosen control's
-// window, its measure, its value and the reset of all five.
+// The popup's choices: one control of five, which its kind (at 0x204, the
+// script's bits) chooses, all members of one object that share their virtual
+// bases (the form at 0x20c, the list's part at 0x784): the list box at 0,
+// the radio list at 0x60, the check box at 0x84, the picture grid at 0xa0
+// and the text field at 0x17c. Its constructor, the making of the chosen
+// control's window, its measure, its value and the reset of all five.
 
 #include "civ3/override.h"
 #include "civ3/ui/check_box.h"

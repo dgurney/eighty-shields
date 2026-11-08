@@ -1,8 +1,8 @@
 """The scenario file for the overrides suite's states (gen_overrides.py):
 the scenario object that the loader and the load sequence read a file into,
 their request masks, and BIQ files of the stdio world (files.py) with the
-files of the default rules and conquests.mb (civ3/game/biq/scenario_file.cpp,
-docs/re/bic.md, "The file" and "Loading and writing"); and the scenario that
+files of the default rules and conquests.mb (civ3/game/biq/scenario_file.cpp);
+and the scenario that
 the writer and its section writers write (civ3/game/biq/scenario_writer.cpp).
 
 A file is the magic and sections in any order: those the loader reads
@@ -469,8 +469,7 @@ def string(rng: random.Random, lay, st, s: bytes) -> int:
     return a
 
 
-# The bits of the sections loaded that a load sets, by word (bic.md's
-# Sections table and the other sections').
+# The bits of the sections loaded that a load sets, by word.
 LOADED_BITS = (0x1FFFF, 0xFF, 0x3, 0, 0x1)
 
 
@@ -495,7 +494,7 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
     st.write(obj + FIRST_HUMAN_PLAYER, d(first))
     if first > 0:
         value_ranges.reached(st, obj + FIRST_HUMAN_PLAYER, "a scenario's first human leader past its first")
-    # The sections loaded, of their bits (bic.md's table).
+    # The sections loaded, of their bits.
     st.write(obj + SECTIONS_LOADED, b"".join(d(rng.getrandbits(32) & m if rng.random() < 0.7 else m * rng.randrange(2))
                                              for m in LOADED_BITS))
     ctx["biqfile"] = {"version": (major, minor), "rules-file": rules_name}
@@ -675,7 +674,7 @@ def record_scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) ->
     data[FILE:FILE + 0x104] = (path + b"s.biq").ljust(0x104, b"\0")
     a = lay.place(len(data), 0)
     st.write(a, data)
-    value_ranges.reached(st, a + 8, "the scenario's FOURCC, \"BIC \" (docs/re/bic.md), whose 0x20434942 the record "
+    value_ranges.reached(st, a + 8, "the scenario's FOURCC, \"BIC \", whose 0x20434942 the record "
                          "of real games took for an address")
     for k, v in enumerate(kinds[:2]):
         if v == 2:

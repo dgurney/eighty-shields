@@ -1,6 +1,5 @@
-// The Civilopedia (C3X's Civilopedia_Form; docs/re/interface.md, "The
-// Civilopedia"): the global form civilopedia, its entries read from
-// Text\Civilopedia.txt and the pages it shows of them.
+// The Civilopedia (C3X's Civilopedia_Form): the global form civilopedia, its
+// entries read from Text\Civilopedia.txt and the pages it shows of them.
 #pragma once
 
 #include "civ3/native.h"

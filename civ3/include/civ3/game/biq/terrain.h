@@ -1,8 +1,7 @@
-// The scenario's terrains, its TERR section (docs/re/bic.md, "PRTO, TERR and
-// GOOD"): always 14 records, by the terrain types of the tiles (Tile's
-// desert to ocean), whose fields are the file's from the record's length
-// on. The readers, the write and the constructor
-// are in civ3/game/biq/terrain.cpp.
+// The scenario's terrains, its TERR section: always 14 records, by the
+// terrain types of the tiles (Tile's desert to ocean), whose fields are the
+// file's from the record's length on. The readers, the write and the
+// constructor are in civ3/game/biq/terrain.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"

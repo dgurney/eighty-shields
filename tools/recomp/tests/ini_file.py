@@ -1,6 +1,6 @@
 """The engine's INI file, for the overrides suite's states (gen_overrides.py):
 the object whose path its reads take, of its folder and its name, and its
-section (civ3/engine/ini_file.cpp, docs/re/engine.md, "INI files").
+section (civ3/engine/ini_file.cpp).
 
 Kinds (README.md, "overrides"):
 

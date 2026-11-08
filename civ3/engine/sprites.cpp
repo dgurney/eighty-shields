@@ -1,4 +1,4 @@
-// Sprites and the FLC player's drawing state (docs/re/engine-drawing.md).
+// Sprites and the FLC player's drawing state.
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/override.h"

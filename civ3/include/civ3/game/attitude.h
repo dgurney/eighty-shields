@@ -1,9 +1,8 @@
 // The AI's regard for the other players and its war plans
-// (civ3/game/attitude.cpp, docs/re/diplomacy.md, "The AI's attitude"): its
-// attitude and mood toward a player, the affinity of their races, the score
-// of their first relations, its answers to a meeting and to a demand, its
-// roll to declare war over a provocation, and its choice of a player to plot
-// war against.
+// (civ3/game/attitude.cpp): its attitude and mood toward a player, the
+// affinity of their races, the score of their first relations, its answers
+// to a meeting and to a demand, its roll to declare war over a provocation,
+// and its choice of a player to plot war against.
 #pragma once
 
 #include "civ3/game/player.h"

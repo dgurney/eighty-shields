@@ -1,9 +1,9 @@
-// The popup's layout of its text and its draw of it (docs/re/engine-controls.md,
-// "The popup's layout"): the slots that popup_show calls before it makes the
-// popup's window (ready, 0x184) and after it places it (place, 0x58). The
-// layout measures the text's lines, the picture beside them and the
-// buttons' row, and sizes the popup; the draw fills its background, draws
-// its picture and its text, and leaves where the choices go.
+// The popup's layout of its text and its draw of it: the slots that popup_show
+// calls before it makes the popup's window (ready, 0x184) and after it
+// places it (place, 0x58). The layout measures the text's lines, the picture
+// beside them and the buttons' row, and sizes the popup; the draw fills its
+// background, draws its picture and its text, and leaves where the choices
+// go.
 #include "civ3/engine/flc.h"
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"

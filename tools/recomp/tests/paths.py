@@ -2,7 +2,7 @@
 (gen_overrides.py): the scenario object with its folders, the GAME section's
 fields that the resolver reads, and names whose candidates are files of the
 stdio world (files.py), for the folders, the scenario's folder and the
-resolver (civ3/game/paths.cpp, docs/re/exe-os.md, 3.1 and 3.2).
+resolver (civ3/game/paths.cpp).
 
 The world's names are 15 bytes at most, so the candidates are short: a
 scenario's folder of a letter or two, search folders of one, and the files
@@ -101,7 +101,7 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
         if rng.random() < 0.3:
             obj[at] = ord("\\")
     # The byte before the civilization's folder is from_saved_game, a flag
-    # (docs/re/bic.md, 0x332), not a path's.
+    # (0x332), not a path's.
     obj[FROM_SAVED_GAME] = rng.choice((0, 0, 1))
     a = lay.place(SCENARIO_SIZE, 0)
     st.write(a, obj)

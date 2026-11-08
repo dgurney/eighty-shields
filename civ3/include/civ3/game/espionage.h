@@ -1,8 +1,7 @@
-// Espionage (civ3/game/espionage_missions.cpp, espionage_outcomes.cpp,
-// docs/re/espionage.md): the missions of
-// the scenario's ESPN records, which a player's two espionage objects (the
-// diplomat's and the spy's, Espionage in player.h) run against another
-// player or a city of its.
+// Espionage (civ3/game/espionage_missions.cpp, espionage_outcomes.cpp): the
+// missions of the scenario's ESPN records, which a player's two espionage
+// objects (the diplomat's and the spy's, Espionage in player.h) run against
+// another player or a city of its.
 #pragma once
 
 #include "civ3/game/player.h"

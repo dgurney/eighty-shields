@@ -1,4 +1,4 @@
-// The scenario list (civ3/game/scenario_list.cpp, docs/re/exe-os.md, 3.5):
+// The scenario list (civ3/game/scenario_list.cpp):
 // the screen that Civ-Content's "Load Scenario" and Conquests! open, which
 // lists the scenario files that the folders hold, and the search of
 // Conquests!' folder for a campaign's file that the Campaigns screen's Next

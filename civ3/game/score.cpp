@@ -1,6 +1,5 @@
-// The score and its history (civ3/include/civ3/game/score.h,
-// docs/re/players.md, "The score"). The record of a turn tail-jumps to the
-// turn's addition.
+// The score and its history (civ3/include/civ3/game/score.h). The record of a
+// turn tail-jumps to the turn's addition.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/game_rules.h"

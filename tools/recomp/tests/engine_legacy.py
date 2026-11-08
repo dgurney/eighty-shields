@@ -1,5 +1,5 @@
 """Kinds for the engine's leftovers that its other modules do not cover: the
-debug window (civ3/engine/debug_window.cpp, docs/re/engine-legacy.md).
+debug window (civ3/engine/debug_window.cpp).
 
 - debug-window: the static debug window (0x00cccbd8) as the process's exit
   finds it: its form as engine-form's (engine_windows.py), its font made or
@@ -320,7 +320,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         return guests["cdecl0"]
     if base == "sink-paint-rect":
         # WM_PAINT's update rectangle: jgl's window procedure passes its
-        # PAINTSTRUCT's rcPaint (docs/re/jgl.md, the event sink), never none.
+        # PAINTSTRUCT's rcPaint, never none.
         from . import engine_window_parts
         return engine_window_parts._rect(lay, st, rng.choice(engine_window_parts.SCREEN_RECTS))
     if base in ("sink-hovered", "sink-hovered2"):

@@ -1,11 +1,10 @@
-// The text field group (docs/re/engine-controls.md, "The text field
-// group"): the popup's script's choice of kind 4, up to ten labelled edit
-// fields. It derives virtually from the form and the list part: its vbptr
-// at 0 (vbtable 0x00671f80), the form at its +0x8c and the list's part at
-// +0x604 where it is the most derived class. The list part's rows are the
-// fields' names; its cells' measures place the fields, a column of rows by
-// a row of columns. Here are its constructor, its reset and destructor, its
-// rows' add, its layout, its fields' making and its paint.
+// The text field group: the popup's script's choice of kind 4, up to ten
+// labelled edit fields. It derives virtually from the form and the list
+// part: its vbptr at 0 (vbtable 0x00671f80), the form at its +0x8c and the
+// list's part at +0x604 where it is the most derived class. The list part's
+// rows are the fields' names; its cells' measures place the fields, a column
+// of rows by a row of columns. Here are its constructor, its reset and
+// destructor, its rows' add, its layout, its fields' making and its paint.
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "civ3/ui/list_part.h"

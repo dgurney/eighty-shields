@@ -1,7 +1,6 @@
 // The constructors, resets, destructors, readers and writes of the
-// scenario's CITY, CLNY, SLOC and UNIT records (docs/re/bic.md, "The other
-// sections"), which the sections' resize functions construct in arrays, and
-// the city's setter of its buildings.
+// scenario's CITY, CLNY, SLOC and UNIT records, which the sections' resize
+// functions construct in arrays, and the city's setter of its buildings.
 //
 // The readers (civ3/include/civ3/game/biq/reader.h) keep what is left of the
 // length in their argument's slot, which the length is read into. The writes

@@ -1,5 +1,5 @@
-// The battle (C3X's Fighter_fight; civ3/include/civ3/game/fighter.h,
-// docs/re/combat.md, "The battle"): its set-up, the defensive bombard, the
+// The battle (C3X's Fighter_fight; civ3/include/civ3/game/fighter.h): its
+// set-up, the defensive bombard, the
 // rounds between the two units (or the members of their armies), and the
 // death, retreat or survival that ends it, with the screen's animations and
 // a network game's messages. The original asks the units' hit points,
@@ -375,8 +375,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 	// Whether the attack's animation has started, which only decides the
 	// animator's round pauses. The original tests it before it first sets
 	// it, so its first value is the compiler's: the build keeps it in the
-	// slot of its copy of began, which holds began then (docs/re/combat.md,
-	// "The battle"). It starts as began.
+	// slot of its copy of began, which holds began then. It starts as began.
 	bool started = began;
 	bool collateral = false, done = false;
 	int32_t odds_ = -1;

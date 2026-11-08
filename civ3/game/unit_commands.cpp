@@ -1,5 +1,5 @@
 // Whether a unit can carry out a command, and the queries under it
-// (civ3/include/civ3/game/unit.h, docs/re/units.md, "Commands"): its
+// (civ3/include/civ3/game/unit.h): its
 // upgrade and the upgrade's cost, a captive's rescue, a great leader's
 // hurry, the airlift and the airdrop, the targets of the air missions and
 // of a rebase, the telepads and a stealth attack.

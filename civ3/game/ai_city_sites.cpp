@@ -1,7 +1,7 @@
-// The AI's city sites and its settlers (docs/re/players.md, "The AI's city
-// sites"): a tile's value as a site for a player's city, whether a
-// landmass has a site, whether a site is clear of another unit's claim,
-// and the settlers' move function (the dispatcher's strategy bit 13).
+// The AI's city sites and its settlers: a tile's value as a site for a
+// player's city, whether a landmass has a site, whether a site is clear of
+// another unit's claim, and the settlers' move function (the dispatcher's
+// strategy bit 13).
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -86,7 +86,7 @@ enum Detail : uint32_t {
 	d_rich, d_some, d_barren, detail_count
 };
 // The units whose target counts as a claim on a site: naval transports
-// with a settler aboard, and settlers; the count's filter (docs/re/map.md).
+// with a settler aboard, and settlers; the count's filter.
 constexpr uint32_t strategy_naval_transport = 1u << 10, strategy_settle = 1u << 13;
 constexpr uint32_t filter_carries = 0xb, filter_carries_a = 0xd;
 // The nearest a claimed target may be.

@@ -1,6 +1,5 @@
 // A run of text drawn on the engine's surface: read with the surface's markup
-// (styles, links and drop-downs), and the plain pieces between its marks
-// (docs/re/engine-text.md, "Drawing a run").
+// (styles, links and drop-downs), and the plain pieces between its marks.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"

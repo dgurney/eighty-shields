@@ -1,4 +1,4 @@
-// The engine's memory arena (docs/re/engine.md, "The arena"): one buffer that
+// The engine's memory arena: one buffer that
 // objects are carved from in turn, grown by 0x400 bytes at a time with
 // realloc, and freed as a whole. Objects of the classes that take an arena are
 // made in one with `operator new(size, arena)` (arena_new).

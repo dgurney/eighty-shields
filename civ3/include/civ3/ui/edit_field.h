@@ -1,8 +1,7 @@
-// What the edit field's methods share (civ3/ui/edit_field*.cpp,
-// docs/re/engine-controls.md, "The edit field"): its surface's jgl
-// surface's size, its count of lines, and its text shown as asterisks. The
-// original inlines them in each method, with the same calls, which the
-// call log and the jgl surface's slots see.
+// What the edit field's methods share (civ3/ui/edit_field*.cpp): its
+// surface's jgl surface's size, its count of lines, and its text shown as
+// asterisks. The original inlines them in each method, with the same calls,
+// which the call log and the jgl surface's slots see.
 #pragma once
 
 #include "civ3/override.h"

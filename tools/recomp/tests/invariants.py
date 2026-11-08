@@ -47,7 +47,7 @@ PLAYER_AT_WAR, PLAYER_CONTACT, PLAYER_TREATIES = 0xD30, 0xEB0, 0xF30
 # Contact bit 1, which player_make_contact sets both ways and nothing
 # clears one way; the treaties' bits, which a deal's items set and its end
 # clears on both sides (bit 4 only a save brings, of a game that kept the
-# others both ways too: docs/re/diplomacy.md, "The player's fields").
+# others both ways too).
 CONTACT, TREATY_BITS = 1, 0x7
 PLAYERS = 32
 
@@ -543,7 +543,7 @@ def mutual(draw, players: int = PLAYERS, itself: int = 0, own=None, bits: int = 
 def wars(rng, share: float = 1 / 3, players: int = PLAYERS) -> list[bytes]:
     """The players' `at_war` rows: each pair at war both ways with a chance
     of `share`, none with itself, and every player at war with the
-    barbarians (player 0), as a game's are (docs/re/players.md, at_war)."""
+    barbarians (player 0), as a game's are."""
     rows = mutual(lambda: int(rng.random() < share), players)
     for p in range(1, players):
         rows[p][0] = rows[0][p] = 1
@@ -592,7 +592,7 @@ def settle(st, places: dict[str, int] | None, placed=()) -> Memory | None:
     if not places:
         return
     mem = cython.declare(Memory, Memory(st.writes, placed))
-    # Every player's id is its index, all 32 of them (docs/re/players.md):
+    # Every player's id is its index, all 32 of them:
     # those a state leaves unwritten too.
     if "players" in places:
         for k in range(PLAYERS):

@@ -1,5 +1,5 @@
-"""Bombardment for the overrides suite (gen_overrides.py; civ3/game/bombard.cpp,
-docs/re/combat.md, "Bombardment"). gen_overrides registers the kinds among
+"""Bombardment for the overrides suite (gen_overrides.py; civ3/game/bombard.cpp).
+gen_overrides registers the kinds among
 its combined ones, whose edge cases combine:
 
 - bombard-unit: a unit of a world of units and cities (city_queries.py's
@@ -216,7 +216,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         # valid map tile within its weapon's range, including row/column 0.
         for slot in ("s0", "s1"):
             ranges.reached(st, slot, "a valid strike target selected on the world's map "
-                           "(unit_check_bombard_target and the strike order, docs/re/combat.md)")
+                           "(unit_check_bombard_target and the strike order)")
         if ctx["function"] == "unit_nuke" and rng.random() < 0.5:
             sdi_world(rng, st, places, ctx, None)
         return target[0] & M32

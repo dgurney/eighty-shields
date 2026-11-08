@@ -1,4 +1,4 @@
-// PKWARE's Data Compression Library (docs/re/dcl.md): the work buffers of
+// PKWARE's Data Compression Library: the work buffers of
 // implode and explode, which the caller allocates and which hold all of
 // their state, the callbacks among it.
 #pragma once

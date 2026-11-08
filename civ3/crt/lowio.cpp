@@ -332,7 +332,7 @@ CIV3_CDECL(_write) { return under_lock(c, civ3__write_lk, {A(0), A(1), A(2)}); }
 // The platform's files have no share modes or attributes: what the
 // permission mode, O_TEMPORARY, O_SHORT_LIVED, O_SEQUENTIAL and O_RANDOM
 // ask of Windows is left out. The game opens its files through fopen, which
-// asks none of them (docs/re/crt.md, "Files and streams").
+// asks none of them.
 int32_t civ3::crt::_sopen(rc::Cpu& c, gaddr<const char> path, int32_t oflag_, int32_t shflag, int32_t) {
 	const uint32_t oflag = static_cast<uint32_t>(oflag_);
 	const uint32_t devpipe_at = c.esp + 4 + 3, last_at = c.esp + 0xc + 3;

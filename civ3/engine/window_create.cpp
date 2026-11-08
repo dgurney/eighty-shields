@@ -1,8 +1,8 @@
-// Making a window (docs/re/engine-windows.md, "Making a window"): its frame's
-// four surfaces, its place (negative coordinates count from its parent's or
-// the screen's far side), its registration as a root or a child, its frame
-// and client rectangles, its title and frame, its scroll bars; a form's
-// frame sprites, background surface and its own surface at its client size.
+// Making a window: its frame's four surfaces, its place (negative coordinates
+// count from its parent's or the screen's far side), its registration as a
+// root or a child, its frame and client rectangles, its title and frame, its
+// scroll bars; a form's frame sprites, background surface and its own surface
+// at its client size.
 #include "civ3/ui/controls.h"
 #include "civ3/crt/runtime.h"
 

@@ -1,8 +1,7 @@
-// The scenario's resize functions of the other sections (docs/re/bic.md,
-// "The other sections"): each frees its section's array and allocates
-// `count` records again, constructing them, and stores the count as given,
-// even when it is not positive or the allocation fails. The compiler folds
-// the CULT records' ratio to 100.
+// The scenario's resize functions of the other sections: each frees its
+// section's array and allocates `count` records again, constructing them, and
+// stores the count as given, even when it is not positive or the allocation
+// fails. The compiler folds the CULT records' ratio to 100.
 //
 // Their records are constructed inline (TFRM's by its constructor). Those of
 // LEAD and the map's sections, whose records have destructors, make their

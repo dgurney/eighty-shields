@@ -871,7 +871,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("dataio_set_block", "leaves the last element's size out of the block's", planted_dataio(
         ("io.size() = static_cast<int32_t>(last - begin + last_size);",
          "io.size() = static_cast<int32_t>(last - begin);", 1))),
-    # Save and load pass a bool, 1 and 0 (docs/re/saves.md), so testing its
+    # Save and load pass a bool, 1 and 0 (serialize_game_data, 0x00590030), so testing its
     # whole dword instead of its low byte cannot distinguish their paths.
     ("dataio_serialize", "swaps reading and writing", planted_dataio(
         ("const bool write = static_cast<uint8_t>(A(0)) != 0;",
@@ -1157,7 +1157,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     # Not the relations written without their array's test: a government
     # has a count of relations without the array only where set_relations'
     # allocation failed (every caller passes allocate, and the game sets no
-    # new handler, docs/re/crt.md). For a positive count its loop then
+    # new handler: _pnhHeap, 0x00ccf484). For a positive count its loop then
     # zeroes the modifiers through null, so the game does not go on to a
     # write; the other counts, negative ones (a size _nh_malloc refuses),
     # are in no scenario (the install's GOVT records count 3 to 8).

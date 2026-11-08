@@ -1,13 +1,13 @@
-// Map generation's land terrain and its fixes (docs/re/map.md, "The land's
-// terrain"): hills and mountains, the regions of each landmass, their
-// climate's terrain, forests and snow-capped mountains, the bonus grassland,
-// and the map's slot 0x80, which fixes what the terrain's art can't draw.
+// Map generation's land terrain and its fixes: hills and mountains, the
+// regions of each landmass, their climate's terrain, forests and snow-capped
+// mountains, the bonus grassland, and the map's slot 0x80, which fixes what
+// the terrain's art can't draw.
 //
 // Each step seeds a random generator of its own from the map's seed (and a
-// tile's index or a region's) and draws from it in the original's order
-// (docs/re/rand.md, "The map generator's seeds"). The generators, the noise
-// maps and the offsets that neighbor_offset gives stay in the frame, where
-// their addresses are passed on, and the calls go below them.
+// tile's index or a region's) and draws from it in the original's order.
+// The generators, the noise maps and the offsets that neighbor_offset gives
+// stay in the frame, where their addresses are passed on, and the calls go
+// below them.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
@@ -231,7 +231,7 @@ void make_regions(Cpu& c, Map map) {
 	// The words grow_region keeps at its frame's end (8 below its entry esp,
 	// its return address after its three arguments): no region before the
 	// map's first look, where the original's hold what the shuffle left at
-	// that depth (docs/re/map.md, "A deliberate departure").
+	// that depth (docs/re/departures.md, "The map's first region choice").
 	for (uint32_t q = 0; q < 4; ++q) rc::wr16(c.mem, c.esp - grow_depth - 0x10 - 8 + q * 2, 0xffff);
 
 	const auto at = [&](uint32_t j) { return uint32_t{rc::rd16(c.mem, order + (j & 0xffff) * 2)}; };
@@ -299,8 +299,8 @@ void make_regions(Cpu& c, Map map) {
 // the end of the frame hold the regions of the tiles around one, set only
 // for those on the map, so that one off the map keeps the last value
 // there, of an earlier look or call, as in the original; before the map's
-// first look make_regions sets them to no region (docs/re/map.md, "A
-// deliberate departure").
+// first look make_regions sets them to no region (docs/re/departures.md,
+// "The map's first region choice").
 void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 	constexpr uint32_t depth = 0x24;
 	const Random rng(c, c.esp - 0x24);
@@ -610,7 +610,7 @@ void add_bonus_grassland(Cpu& c, Map map, int32_t factor) {
 
 namespace {
 
-// Slot 0x80's chore (docs/re/dcl.md, "The game's callers"): from the year
+// Slot 0x80's chore: from the year
 // 2003 on (GetLocalTime) and where Extras\Jaimo.zip can't be read,
 // Civ3XInf.dat decompressed (a temporary file) and moved there; the move
 // fails where there is no Extras folder, as in the GOG install. It is no

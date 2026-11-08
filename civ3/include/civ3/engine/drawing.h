@@ -1,4 +1,4 @@
-// The engine's drawing objects (docs/re/engine-drawing.md).
+// The engine's drawing objects.
 #pragma once
 
 #include "civ3/engine/pcx.h"

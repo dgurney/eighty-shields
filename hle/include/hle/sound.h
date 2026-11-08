@@ -1,6 +1,6 @@
-// Native replacement of the game's sound.dll (see docs/audio.md and
-// docs/re/sound.md): a software mixer that reproduces the original DLL's
-// objects, command queue and state machines. miniaudio decodes, SDL3 plays.
+// Native replacement of the game's sound.dll (see docs/audio.md): a
+// software mixer that reproduces the original DLL's objects, command queue
+// and state machines. miniaudio decodes, SDL3 plays.
 //
 // Threading: every guest call runs on the game's main thread and takes
 // Engine::mx; file reading and decoding happen before taking it. The mixer
@@ -23,7 +23,7 @@ struct ma_decoder;
 
 namespace hle::snd {
 
-// SNDERR values (docs/re/sound.md, appendix A).
+// SNDERR values.
 enum : uint32_t {
 	SND_OK = 0,
 	SND_DISABLED = 1,
@@ -286,7 +286,7 @@ template <uint32_t (*F)(rc::Cpu&), int N> inline constexpr rc::HostFn slot = hle
 // A slot whose original just returns a constant.
 template <uint32_t Ret> uint32_t constant(rc::Cpu&) { return Ret; }
 
-// Slots the exe never reaches (docs/re/sound.md 2.4): logged once, then `Ret`.
+// Slots the exe never reaches: logged once, then `Ret`.
 template <const char* Class, int Index, uint32_t Ret> uint32_t unreached(rc::Cpu&) {
 	static bool warned = false;
 	if (!warned) {

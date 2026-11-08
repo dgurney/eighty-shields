@@ -1,6 +1,5 @@
 """The map's view for the overrides suite (ui.py registers its kinds;
-civ3/ui/map_renderer.cpp, map_view.cpp and animator.cpp,
-docs/re/interface.md, "The map's renderer"):
+civ3/ui/map_renderer.cpp, map_view.cpp and animator.cpp):
 
 - map-view: the map_zoomed byte, 0 or 1, and the map-world's own vtable
   (gen_overrides' map words), whose lookups of a tile are copies of the
@@ -203,7 +202,7 @@ def surface(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int
     return place(lay, st, data)
 
 
-# The layers that real games draw (docs/re/interface.md, slot 19's bits):
+# The layers that real games draw (slot 19's bits):
 # the rivers' 2 or 4 (slot 15's, by what blocks them), 9, the units' 0x100,
 # and the info dialog's tile, 0x1fef0 (0x005f461b), which between them set
 # and clear each layer's bit.
@@ -246,7 +245,7 @@ def city_hud(rng: random.Random, lay, st, edge: int | None, guests: dict[str, in
     for k, city in enumerate(q["cities"]):
         name = rng.choice((b"", b"Rome", b"A city of a long name", b"x" * 23))
         st.write(city + CITY_NAME, name + b"\0")
-        # Its governor's settings, bits 0 to 6 (docs/re/cities.md, governor).
+        # Its governor's settings, bits 0 to 6.
         st.write(city + CITY_GOVERNOR, d(rng.choice((0, 1, 0x10, 0x11, rng.getrandbits(7)))))
         st.write(city + CITY_FOOD, d(rng.choice((0, 3, 10, 40, -1))))
         st.write(city + CITY_SURPLUS, d(rng.choice((0, 1, 2, 5, -1, -3))))

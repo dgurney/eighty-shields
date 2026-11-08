@@ -1,5 +1,5 @@
-// A city's razing and losses (civ3/include/civ3/game/city.h, trade_net.h,
-// docs/re/cities.md, "Razing and losses"): a city razed (C3X's City_raze),
+// A city's razing and losses (civ3/include/civ3/game/city.h, trade_net.h): a
+// city razed (C3X's City_raze),
 // its ships and aircraft lost with it, the trade network's routes through it
 // recomputed, its citizens taken (C3X's City_remove_population) and a
 // building sold (C3X's City_sell_improvement).

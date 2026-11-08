@@ -1,6 +1,6 @@
 """The windows' and forms' drawing methods (issue #296): their frame surfaces
-made and drawn, their backgrounds and surfaces drawn into the screen
-(docs/re/engine-windows.md, "Drawing a window"). Windows come from
+made and drawn, their backgrounds and surfaces drawn into the screen.
+Windows come from
 engine_windows' trees, so their geometry, flags and style follow creation.
 """
 
@@ -87,8 +87,8 @@ def _window(rng, lay, st, guests, edge, places, ctx, form: bool):
     struct.pack_into("<I", data, 0x190, rng.choice((0x80000000, 0x10)))
     struct.pack_into("<i", data, 0x194, rng.choice((0, 1, 3)))
     struct.pack_into("<i", data, 0x198, rng.choice((0, 4)))
-    # The background surface's cell keeps the constructor's zero
-    # (docs/re/engine-windows.md, "Drawing a window"); the fill colour.
+    # The background surface's cell keeps the constructor's zero;
+    # the fill colour.
     struct.pack_into("<I", data, 0x19c, 0)
     struct.pack_into("<I", data, 0x1a0, 1)
     struct.pack_into("<I", data, 0x160, rng.choice((0, 0x80000000, 0x40)))
@@ -174,7 +174,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "form-resize-size":
         return (0, 64, 640)[edge if edge is not None else rng.randrange(3)]
     if base == "window-color-key":
-        # The colour key that start-up sets (docs/re/exe-os.md): RGB565's
+        # The colour key that start-up sets (0x0072fed8, at 0x0056c463): RGB565's
         # or RGB555's magenta.
         return (0x8000F81F, 0x80007C1F)[edge if edge is not None else rng.randrange(2)]
     raise ValueError(base)

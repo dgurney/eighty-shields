@@ -1,6 +1,6 @@
-// The AI's ships, aircraft and missiles (docs/re/units.md, "The fleet's
-// AI"; #218): the dispatcher's move functions of the naval, air and
-// missile strategies and the evaluations they share.
+// The AI's ships, aircraft and missiles (#218): the dispatcher's move
+// functions of the naval, air and missile strategies and the evaluations they
+// share.
 //
 // The offsets that neighbor_offset gives stay at the original's places
 // below the entry esp (or in its argument slots, where it keeps them
@@ -474,7 +474,8 @@ void ai_air_transport(Cpu& c, Unit u) {
 // Where none of its landmass has a path, it takes the first of all such
 // places with a length under 9999 by the path's length that the last
 // search left, not searching again: the game's, which reads a local never
-// set where no search ran, which the rewrite takes as none found.
+// set where no search ran, which the rewrite takes as none found
+// (docs/re/departures.md, "The captive's victory location").
 //
 // The path's length is the original's local 0xc below the entry esp.
 civ3::MapBuilding ai_captive_home(Cpu& c, Unit u) {
@@ -1571,7 +1572,8 @@ void ai_naval_power(Cpu& c, Unit u) {
 // quarter where a captive is in a city and the tile its last search of the
 // map ended on this turn holds one (the game's bug: it means the city's,
 // and reads a local never set where no search ran, which the rewrite takes
-// as no tile), twice where its connected city is not the
+// as no tile: docs/re/departures.md, "The naval transport's port search"),
+// twice where its connected city is not the
 // capital's and twice off the capital's landmass, staying where that is
 // where it is; then as the naval power units do; then the same search
 // without the count of transports and the captive. Else it waits.

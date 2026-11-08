@@ -1,9 +1,9 @@
-// A saved game's file header (docs/re/saves.md). The loader maps the
+// A saved game's file header. The loader maps the
 // decompressed file into guest memory and reads the header there, field by
 // field into globals; the writer writes it at the start of the mapped file.
 // And the functions that write and read a saved game, compress and
-// decompress a file (civ3/game/save.cpp, docs/re/saves.md, "Writing and
-// reading"), and write and remove the autosaves ("Autosaves").
+// decompress a file (civ3/game/save.cpp), and write and remove the autosaves
+// ("Autosaves").
 #pragma once
 
 #include "civ3/engine/files.h"

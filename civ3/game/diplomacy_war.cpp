@@ -1,5 +1,5 @@
-// Contact, war and peace between players (civ3/include/civ3/game/player.h,
-// docs/re/diplomacy.md, "Contact, war and peace"): the check for a meeting
+// Contact, war and peace between players (civ3/include/civ3/game/player.h):
+// the check for a meeting
 // of units, the contact it makes, a declaration of war with the wars of the
 // allies it brings in, the end of the deals between two players and the
 // peace that ends a war.
@@ -55,7 +55,7 @@ constexpr int32_t hidden_nationality = 0x11, harmless_bombard = 3, military_abil
 // war clears (all but contact and the military map).
 constexpr uint32_t contact_ai = 2, contact_war_clears = 0x3e;
 // The treaties' bits: a mutual protection pact, a right of passage, and
-// the bit tested with the pact that no code sets (docs/re/diplomacy.md).
+// the bit tested with the pact that no code sets.
 constexpr uint32_t treaty_pact = 1, treaty_passage = 2, treaty_4 = 4;
 // The network's kinds of a diplomatic change (mp_send_diplomacy): contact,
 // the AI's contact bit and war.
@@ -73,12 +73,11 @@ constexpr int32_t reason_alliance = 0x22, reason_pact = 2;
 constexpr int32_t weariness_mood_0 = 60, weariness_mood_1 = 30, weariness_victim = 30;
 // The grudge the AI starts a peace with (unknown_bb0).
 constexpr int32_t peace_grudge = 8;
-// The relation fields these change that Player::Relation leaves unnamed
-// (docs/re/diplomacy.md, "The relations"), but 0 and 3, which they reach
-// only in another player's (players_relations_0 and _3, every war declared
-// on it and those while its units were in the other's territory): the
-// alliances' and pacts' deals a peace broke, and one whose 0 makes a war
-// weigh on the war weariness [guess: provocations].
+// The relation fields these change that Player::Relation leaves unnamed,
+// but 0 and 3, which they reach only in another player's (players_relations_0
+// and _3, every war declared on it and those while its units were in the
+// other's territory): the alliances' and pacts' deals a peace broke, and one
+// whose 0 makes a war weigh on the war weariness [guess: provocations].
 constexpr uint32_t relation_peace_broken = 2, relation_provoked = 4;
 // A deal's item kinds the peace breaks: a treaty (of sub-kind 1, a mutual
 // protection pact) and an alliance.

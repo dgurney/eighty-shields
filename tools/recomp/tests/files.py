@@ -1146,7 +1146,7 @@ def st_file_of(st, w: World, fh: int) -> int:
 # The HLE's time zone in deterministic mode, which the golden master plays
 # in: UTC, without daylight saving. The C runtime's time zone is set up
 # from it already (make_world), as the platform's directory search gives
-# times in UTC (docs/re/crt.md, "File system, directory search and time").
+# times in UTC.
 ZONE = (0, "Coordinated Universal Time", None, 0, "Coordinated Universal Time", None, 0)
 TIME_ZONE_UNKNOWN = 0
 

@@ -12,8 +12,7 @@ with their sound, and a key or click skips them as in the original.
 
 ## How the exe uses Bink
 
-See `docs/re/exe-os.md` section 7 for the call sites. In short, the player object
-(`FUN_0062ba10`) runs:
+The player object (`FUN_0062ba10`) runs:
 
 ```
 if (lpDS) BinkSetSoundSystem(BinkOpenDirectSound, lpDS)   // never: the replacement sound.dll has no DirectSound

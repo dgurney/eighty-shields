@@ -65,8 +65,7 @@ void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 // for any date of the years 1970 to 2038 (a time past 2038-01-19 wraps), or
 // -1 for none (0) and other times. The original converts to local time and
 // back (FileTimeToLocalFileTime, then __loctotime_t with the runtime's time
-// zone), which gives the same in the deterministic mode's time zone, UTC
-// (docs/re/crt.md, "File system, directory search and time").
+// zone), which gives the same in the deterministic mode's time zone, UTC.
 int32_t timet(uint64_t filetime) {
 	constexpr uint64_t per_second = 10000000, to_1970 = 11644473600, first = to_1970 * per_second;
 	// 2039-01-01, which no time of 2038 reaches.

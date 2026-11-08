@@ -1,10 +1,9 @@
-// A scenario's RACE record, a civilization (docs/re/bic.md, "BLDG, TECH,
-// GOVT, RACE and CTZN"): a class with a vtable, laid out flat, whose fields
-// are as in the BIQ file from the length on (0x10), but for the three lists
-// of names, which it allocates. The scenario's array holds the class
-// (globals::civilization_vtable); its section's reader reads each record
-// into one of the base class (globals::civilization_base_vtable) and assigns
-// it. Its functions are in civ3/game/biq/civilization.cpp.
+// A scenario's RACE record, a civilization: a class with a vtable, laid out
+// flat, whose fields are as in the BIQ file from the length on (0x10), but
+// for the three lists of names, which it allocates. The scenario's array
+// holds the class (globals::civilization_vtable); its section's reader reads
+// each record into one of the base class (globals::civilization_base_vtable)
+// and assigns it. Its functions are in civ3/game/biq/civilization.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"

@@ -1,10 +1,9 @@
-// Map generation's lakes and rivers (docs/re/map.md, "The lakes and the
-// rivers"): a lake on each large landmass without fresh water, then the
-// rivers, traced from the coast inland edge by edge, and the bits of the
-// tiles' corners that they cross.
+// Map generation's lakes and rivers: a lake on each large landmass without
+// fresh water, then the rivers, traced from the coast inland edge by edge,
+// and the bits of the tiles' corners that they cross.
 //
-// Each step seeds a random generator on the stack from the map's seed
-// (docs/re/rand.md, "The map generator's seeds"), and so do the river's
+// Each step seeds a random generator on the stack from the map's seed,
+// and so do the river's
 // appeal of a tile and its forks, each from the map's seed and the tile's
 // index, so that a tile or a corner draws the same wherever a course asks
 // for it. The generators and the offsets that neighbor_offset writes are in

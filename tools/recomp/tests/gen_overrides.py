@@ -38,7 +38,7 @@ order and register arguments as "<register>=<kind>":
 - text-or-null: a string-or-null of at most 0x100 bytes, a text that the
   engine's surfaces draw in one run: the plain run (0x005fdaa0) copies each
   piece of it into a local of 0x104 bytes, past which it writes over its
-  own return address (docs/re/engine-text.md, "Drawing a run");
+  own return address;
 - buffer: a destination of `count` bytes; buffer:<n> of n bytes;
 - count: a byte count around the first string's length (0, 1, the length
   and one less or more, up to 200 more); count:reads, of a function that
@@ -771,7 +771,7 @@ ELEMENT_SIZE_EDGES = [8, 16, 24, 72, 312, 1596, 13528]
 # (0 to 255) or sign-extended (-128 to -1, which a movsx of a byte above
 # 0x7f gives), or EOF (-1).
 CHAR_EDGES = list(range(0x100)) + [M32, 0xFFFFFF80, 0xFFFFFFC1, 0xFFFFFFE9, 0xFFFFFFFE]
-# The game's random number generator (docs/re/rand.md): the step, and states
+# The game's random number generator: the step, and states
 # whose next step gives each of its edge results, 0, 1, 0x4001 and 0x7FFF
 # (with and without the state's top bit), with 0 and 0xFFFFFFFF.
 RANDOM_MULTIPLIER, RANDOM_INCREMENT = 0x41C64E6D, 0x3039
@@ -1648,8 +1648,7 @@ TEST_IMPORT_STUBS["min_install"] = {
     "RegCloseKey": Guest(1, ("xor eax, eax", "ret 4"), recorded=False),
 }
 # The terrain's fixes' clock (map_terrain.py): a year of today's, 2003 on,
-# as every game's is, so that its Extras chore runs (docs/re/map.md, "The
-# land's terrain").
+# as every game's is, so that its Extras chore runs.
 TEST_IMPORT_STUBS["map_fix_terrain"] = {
     # SYSTEMTIME is fully written by Windows. In particular, the advisors
     # read its hour to choose their sleeping quip.
@@ -1676,9 +1675,8 @@ CALLBACKS = {
     "thiscall1": Guest(1, RESULT + ("ret 4",), this=True),
     "thiscall2": Guest(2, RESULT + ("ret 8",), this=True),
     # A unit's is_enemy_of_player (0x00466bb0), its flag by its low byte: the
-    # method reads it as al, and the attacks pass what get_city left above it
-    # (docs/re/units.md, "The AI"). At war with every other player, or any
-    # answer.
+    # method reads it as al, and the attacks pass what get_city left above it.
+    # At war with every other player, or any answer.
     "unit_wartime_enemy": Guest(2, ("mov eax, [esp+4]", "cmp eax, [ecx+0x34]", "setne al",
                                    "movzx eax, al", "ret 8"), this=True, bytes=(1,)),
     "unit_is_enemy_of_player": Guest(2, RESULT + ("ret 8",), this=True, bytes=(1,)),
@@ -1694,7 +1692,7 @@ CALLBACKS = {
     "thiscall8": Guest(8, RESULT + ("ret 32",), this=True),
     "thiscall10": Guest(10, RESULT + ("ret 40",), this=True),
     # The jgl object's window handle, size and pixel format (its slots 0x20,
-    # 0xa8, 0xac and 0xb4, docs/re/jgl.md), and a jgl surface's colour key,
+    # 0xa8, 0xac and 0xb4), and a jgl surface's colour key,
     # width and height (its slots 0xc0, 0xd8 and 0xdc).
     "jgl_hwnd": Guest(0, RESULT + ("ret",), this=True),
     "jgl_width": Guest(0, RESULT + ("ret",), this=True),
@@ -1754,7 +1752,7 @@ CALLBACKS = {
     "city_instruct_worker": Guest(4, RESULT + ("ret 16",), this=True),
     # A player's comparison of the civilizations' flavours (its slot 0xa8),
     # a popup form's can_show (0x19c), and a jgl surface's DC and its bits
-    # (its slots 0x28 and 0x10, docs/re/jgl.md), these in the tester's own
+    # (its slots 0x28 and 0x10), these in the tester's own
     # pixels (SURFACE_BITS).
     "player_compare_races": Guest(1, RESULT + ("ret 4",), this=True),
     "popup_can_show": Guest(0, RESULT + ("ret",), this=True),
@@ -2583,7 +2581,7 @@ GAME_STUBS = {
     # improvement, the borders' recomputation, the map view's refresh of
     # the tiles around a place and the trade net's news of a city; and the
     # city's base's constructor, which copies a byte of its frame that
-    # nothing writes into the timers' allocator (docs/re/cities.md), which
+    # nothing writes into the timers' allocator, which
     # nothing reads, from code below create_city's that is the original's
     # on one side and hand-written on the other.
     "city_base_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
@@ -3208,8 +3206,7 @@ GAME_STUBS = {
     "surface_init": Guest(6, RESULT + ("ret 24",), this=True, game=True),
     "surface_release": Guest(0, RESULT + ("ret",), this=True, game=True),
     # A read decodes into the surface (its jgl surface the slot's image) only
-    # where it succeeds; a failure leaves the surface as it was
-    # (docs/re/engine.md, "The reader").
+    # where it succeeds; a failure leaves the surface as it was.
     "pcx_read": Guest(5, RESULT + (f"cmp dword ptr [{PCX_HOLD:#x}], {PCX_HOLD_MAGIC:#x}", "jne 5f", "xor eax, eax", "5:",
                                    "test eax, eax", "jnz 3f", "push eax", f"mov eax, dword ptr [{hall_of_fame.HOF_IMAGE:#x}]",
                                    "mov dword ptr [ecx+4], eax", "pop eax", "3:", "ret 20"), this=True, game=True),
@@ -4729,7 +4726,7 @@ def generic_check(body: tuple[str, ...], method: bool) -> tuple[str, ...]:
     return checked + tuple(x for line in body for x in (("and eax, 1", line) if answers.is_ret(line) else (line,)))
 
 
-# The AVI list stays empty (docs/re/engine-legacy.md). A tick is an
+# The AVI list stays empty (nothing stores its count, 0x00ccd788). A tick is an
 # error in a test world, rather than an operation to model with WinMM.
 STUBS.update({0x0063a5a0: "engine_poll_movies", 0x0063a5d0: "avi_player_tick"})
 GAME_STUBS["engine_poll_movies"] = Guest(0, ("xor eax, eax", "ret"), game=True,
@@ -5734,19 +5731,21 @@ def vtable_words(rng: random.Random, k: Kind, guests: dict[str, Snippet]) -> lis
 
 # The globals whose overrides.toml values are of games that the real games'
 # sessions (single-player games of today's saves) do not play: older saves'
-# and scenarios' formats, which the readers take (docs/re/saves.md,
-# docs/re/bic.md), and network games' states and queues
-# (docs/re/multiplayer.md): an edge case the game reaches.
+# and scenarios' formats, which the readers take, and network games' states and
+# queues: an edge case the game reaches.
 REACHED_INPUTS = {
-    "g:multiplayer_state": "a network game's state (docs/re/multiplayer.md)",
-    "g:mp_object+0x3a268": "a network game's queue of messages (docs/re/multiplayer.md)",
-    "g:mp_object+0x6a268": "a network game's queue of moves (docs/re/multiplayer.md)",
+    "g:multiplayer_state": "a network game's state (civ3/net/multiplayer.cpp)",
+    "g:mp_object+0x3a268": "a network game's queue of messages (civ3/game/animation_queue.cpp)",
+    "g:mp_object+0x6a268": "a network game's queue of moves (civ3/game/animation_queue.cpp)",
     "g:language": "a localized install's language (the cities' \"New\" in its tongue, unit_move.py's NEW_LABELS)",
     "g:game+0x28": "the debug mode's bits (game.h's debug_bits; city_founding.cpp, combat_units.cpp)",
-    "g:save_major": "an older save's format, which the load reads (docs/re/saves.md)",
-    "g:save_minor": "an older save's format, which the load reads (docs/re/saves.md)",
+    "g:save_major": "an older save's format, which the load reads (civ3/game/city.cpp, player.cpp: the save "
+                    "version's checks)",
+    "g:save_minor": "an older save's format, which the load reads (civ3/game/city.cpp, player.cpp: the save "
+                    "version's checks)",
     "g:scenario_old_format": "a scenario of an older format (PTW's, the original's), which the BIC reader takes "
-                             "(docs/re/bic.md)",
+                             "(civ3/game/biq/scenario_file.cpp, a version below 12.03; biq/terrain.cpp, "
+                             "12 TERR records)",
     "g:popups_off": "the diplomacy form's open byte (the form at 0x00a35200, +0xea7), which its opening sets "
                     "(0x0050722e, 0x0050b451) and its close clears (0x005056c4, 0x00505daa): a tech, an era or a "
                     "government that a deal gives while the form is open",
@@ -5754,7 +5753,7 @@ REACHED_INPUTS = {
                            "player's box toggles (0x00555e18, indexed by screen_player) in a game of 12 players "
                            "or more",
     "g:conquests_scenario_list_made": "Conquests!' search's list, made at the search's first call: the Campaigns "
-                                      "screen's draw searches again at each draw (docs/re/exe-os.md, \"The search\")",
+                                      "screen's draw (0x004aa390) searches again at each draw, through 0x004aaa70",
 }
 
 
@@ -5780,24 +5779,22 @@ REACHED_KINDS = {
 REACHED_ARGS = {
     ("text_param_int", "s0"): (lambda v: v == 14,
         "main-screen text passes literal integer parameter slot 14 at 0x00491f53/0x00491f55; "
-        "the setter permits slots 0..19, and the complete caller audit uses only 0..14 "
-        "(docs/re/engine-text.md)"),
+        "the setter permits slots 0..19, and the complete caller audit uses only 0..14"),
     ("text_param_int", "s1"): (lambda v: 0 <= v <= M32,
         "0x00461af3..0x00461afc passes scenario_forest_shields straight from the BIQ rule; "
-        "biq_rules_read reads this signed 32-bit field without a clamp (docs/re/engine-text.md)"),
+        "biq_rules_read reads this signed 32-bit field without a clamp"),
     ("text_param_link", "s0"): (lambda v: v == 1,
-        "callers 0x0046d353/0x0046d355 and 0x004b9430/0x004b9432 pass literal link slot one "
-        "(docs/re/engine-text.md)"),
+        "callers 0x0046d353/0x0046d355 and 0x004b9430/0x004b9432 pass literal link slot one"),
     **{(name, "s2"): (lambda v: v in (M32, 0, 1, 9),
         "civilopedia_read initializes links to -1 and leaves it for a record with an empty key; "
         "otherwise civilopedia_compare sorts custom record names alphabetically, permitting "
         "small row indices including zero. text_param_link/list callers pass that result "
-        "(0x004b8907 and 0x004b9432; civ3/ui/civilopedia.cpp, docs/re/engine-text.md)")
+        "(0x004b8907 and 0x004b9432; civ3/ui/civilopedia.cpp)")
        for name in ("text_param_link", "text_param_list")},
     ("text_params_save", "g:text_param_default_gender"): (lambda v: v in (1, 2),
         "civilization noun/adjective getters 0x0059c680/0x0059c6e0 store the BIQ RACE gender "
         "at +0x914 into this global; leader-name getters 0x0059c6a0/0x0059c6c0 use +0x910, "
-        "and player custom names use +0x11ac at 0x0055a290/0x0055a2ea (docs/re/engine-text.md)"),
+        "and player custom names use +0x11ac at 0x0055a290/0x0055a2ea"),
     **{("load_game", field): (lambda v: 0 <= v < 4,
         "loading from an existing game after research has advanced a player's era (0..3); "
         "load_game uses the era after serialize_game_data, stubbed here, for map music "
@@ -5858,7 +5855,7 @@ REACHED_ARGS = {
         "three of its calls push 0 for each of its outputs (0x005475a4, 0x005475f4, 0x005476dd)"),
     ("colony_remove", "s0"): (lambda v: v == 0, "the call at 0x00568b7e pushes 0"),
     ("name_list_construct", "g:object_arena"): (lambda v: v != 0,
-        "the arena operator new left for the object (docs/re/engine.md, object_arena), which a complete name list's "
+        "the arena operator new left for the object (object_arena), which a complete name list's "
         "construction takes and clears as 0x006010c0's do; its four calls (0x0059cb00, 0x0059cbd0, 0x0059cc30, "
         "0x0059e870) construct objects whose allocation nothing shows to be malloc's"),
     ("popup_add_text", "s0"): (lambda v: v == 0,
@@ -5910,10 +5907,10 @@ REACHED_ARGS = {
     ("name_list_sort", "s0"): (lambda v: v == 0, "the call at 0x004ec064 pushes 0"),
     ("prefs_read_int", "s1"): (lambda v: v == 0xFFFFFFFF, "the call at 0x00586f58 pushes -1"),
     ("save_game", "s2"): (lambda v: v != 0,
-        "a network game's save passes the GUID of its caller's structure (0x0046fc5b; docs/re/saves.md)"),
+        "a network game's save passes the GUID of its caller's structure (0x0046fc5b)"),
     ("decompress_file", "s1"): (lambda v: v != 0,
         "the multiplayer transfers decompress MPSave.tmp, MPRules.tmp and MPScenario.tmp to their own names "
-        "(0x00493357, 0x004934dd, 0x00493604; docs/re/saves.md, docs/re/dcl.md)"),
+        "(0x00493357, 0x004934dd, 0x00493604)"),
 }
 
 
@@ -5921,15 +5918,15 @@ REACHED_ARGS.update(ui.engine_controls.REACHED_ARGS)
 
 
 # The functions whose outcome depends on what the heap held before their
-# allocations, or the stack below their caller's frame, in the game as in
-# the tester, whose stale bytes are the state's rather than the fill's:
-# compress_file's implode reads past its input in the work buffer operator
-# new gives it (docs/re/dcl.md, "Behaviour that the code keeps"); a BLDG
-# and a RACE record whose format reads as 0 (a record cut short) have the
-# old flavour bits ORed into flavours, which neither the new building
-# record nor the reader's civilization on the stack sets (docs/re/bic.md);
-# map_grow_region's regions around a tile at the edge of a map that does not
-# wrap are the words an earlier call left (civ3/game/map_terrain.cpp).
+# allocations, or the stack below their caller's frame, in the game as in the
+# tester, whose stale bytes are the state's rather than the fill's:
+# compress_file's implode reads past its input in the work buffer operator new
+# gives it (up to 0x204 bytes, at the input's end); a BLDG and a RACE record
+# whose format reads as 0 (a record cut short) have the old flavour bits ORed
+# into flavours, which neither the new building record nor the reader's
+# civilization on the stack sets (scenario_read_buildings); map_grow_region's
+# regions around a tile at the edge of a map that does not wrap are the words
+# an earlier call left (civ3/game/map_terrain.cpp).
 STALE_HEAP = {"compress_file", "scenario_read_buildings"}
 # The main screen's functions that read the selected unit's world (the
 # commands' world, unit_commands.make_world) though no input names a unit.
@@ -6253,8 +6250,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             # The unit list's slots and last where the test sets them.
             listed = {dest - places["unit_list"]: vals[j2] for j2, (dest, _) in enumerate(args)
                       if places and isinstance(dest, int) and dest - places.get("unit_list", 0) in (4, 0x10)}
-            # The read's unit is a new one, as the load's (docs/re/units.md,
-            # "The UNIT record"), and its records are of the save's format.
+            # The read's unit is a new one, as the load's, and its records are of the save's format.
             major = next((vals[j2] for j2, (dest, _) in enumerate(args)
                           if places and dest == places.get("save_major")), None)
             vals[j], record = unit_object(rng, lay, st, k, guests, picks[j], [picks[j2] for j2 in records],
@@ -6729,7 +6725,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # The plain text run's palette (text_palette), which WinMain sets to
         # the static palette once the screen's mode is set, before any text
         # is drawn, and that palette's jgl palette, which nothing sets after
-        # its constructor's 0 (docs/re/engine-text.md, "Drawing a run"),
+        # its constructor's 0,
         # in the states of jgl's world (drawing.world), which any drawing
         # needs. No kind sets them (the copies' read of text_palette starts
         # it at the image's 0).
@@ -7278,7 +7274,7 @@ def id_list_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int
 
 
 # The game's victory conditions (game.h's unknown_340, the GAME section's
-# from cities to eliminate on, docs/re/bic.md): the stock rules' values.
+# from cities to eliminate on): the stock rules' values.
 GAME_VICTORY_CONDITIONS, VICTORY_CONDITIONS = 0x340, (1, 20000, 100000, 66, 66, 10, 10, 5, 100, 25, 1000)
 
 

@@ -46,16 +46,16 @@ crt = [0x00649a80, 0x00656790]
 
 funclets = 0x00656820
 
-# PKWARE's Data Compression Library (docs/re/dcl.md).
+# PKWARE's Data Compression Library.
 [libraries.dcl]
 title = "PKWARE DCL"
 entries = ["crc32", "implode", "explode"]
 
 # Intel's CPU-info and hyper-threading detection library, which WinMain
-# calls once (docs/re/exe-os.md 11). Its output is the result it copies to
+# calls once. Its output is the result it copies to
 # WinMain's global (0x98 bytes), its own block of .bss, which nothing else
 # refers to, and the dword its cpuid checks keep; the FLC palette loader
-# read the result's SSE2 flag, which no longer matters (docs/re/exe-os.md 11).
+# read the result's SSE2 flag, which no longer matters.
 [libraries.cpu_info]
 title = "Intel CPU-info"
 issue = 86
@@ -63,10 +63,10 @@ entries = ["cpu_info"]
 output = [[0x00b42998, 0x98], [0x00cc3fd8, 0x8518], [0x00ccf768, 4]]
 # The `__except` filters of its two SSE probes (0x00642210, 0x00642290),
 # which only their scope tables hold and only exception dispatch, which
-# never happens, would call (docs/re/exe-os.md 11).
+# never happens, would call.
 unreachable = [0x0064226a, 0x006422e2]
 
-# The GameSpy SDK (docs/re/multiplayer.md): its code, its entries that
+# The GameSpy SDK: its code, its entries that
 # game code reaches, by name, and those that it reaches only behind a test
 # that never passes (a peer object that the game never connects), which
 # trap. It was compiled with the game's objects, in seven runs between
@@ -84,7 +84,7 @@ unreachable = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0x006
                0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0, 0x00623540, 0x00623620, 0x00625fc0,
                0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
 
-# The scan of the drives for the game's CD (docs/re/exe-os.md, 2), which the
+# The scan of the drives for the game's CD, which the
 # victory movies and the era music ask for only where the registry's
 # Min_Install says the install is a minimal one. The hand-written
 # min_install never does, so only the original's code reaches it.
@@ -94,9 +94,9 @@ issue = 167
 unreachable = [0x0054c950]
 
 # The AVI poller's array is permanently empty; only its tick entry has an
-# outside caller, behind that count check (docs/re/engine-legacy.md). Its
-# third run, between the GameSpy SDK's last two, has callers only in the
-# first.
+# outside caller, behind that count check (0x00ccd788, which no instruction
+# stores). Its third run, between the GameSpy SDK's last two, has callers only
+# in the first.
 [libraries.legacy_avi]
 title = "Unused AVI player"
 issue = 301
@@ -105,7 +105,8 @@ unreachable = [0x0063a5d0]
 
 # The older engine network/voice managers have no producer. The three
 # UI bridges and the poll callback retain their live zero-manager paths.
-# docs/re/engine-legacy.md records the cells, aliases and class instances.
+# Their manager cell 0x00cccbc8 has no store, and the four unreachable
+# entries are reached only behind its tests.
 [libraries.legacy_network]
 title = "Unused engine networking"
 issue = 301
@@ -115,7 +116,7 @@ unreachable = [0x00630780, 0x006307d0, 0x00630820, 0x00632ed0]
 # The engine's start options that its only caller's constant flags 0x9a87
 # (0x0056c30b) leave out: the cursor's sprite (0x400) and the sine table
 # (0x4000), whose builders only the start calls, and the table's two
-# readers, which only the builder calls (docs/re/engine-legacy.md).
+# readers, which only the builder calls.
 [libraries.engine_start_options]
 title = "Unused engine start options"
 issue = 296
@@ -123,29 +124,26 @@ code = [[0x006340f0, 0x00634260], [0x006342c0, 0x00634380]]
 unreachable = [0x006340f0, 0x006342c0]
 
 # The mdebug window's paint (its vtable's slot 0x58): the window is never
-# made, so window_open returns before opening it and nothing paints it
-# (docs/re/engine-legacy.md, "The debug window").
+# made, so window_open returns before opening it and nothing paints it.
 [libraries.unused_debug_window]
 title = "Unused debug window paint"
 issue = 301
 code = [[0x006337d0, 0x00633e06]]
 unreachable = [0x006337d0]
 
-# The buttons' radio group, behind a button's +0x620, which nothing sets
-# (docs/re/engine-legacy.md, "The buttons' group").
+# The buttons' radio group, behind a button's +0x620, which nothing sets.
 [libraries.unused_button_group]
 title = "Unused button group"
 issue = 301
 code = [[0x00633ec0, 0x006340a3]]
 unreachable = [0x00633ec0]
 
-# The exe's sound methods that nothing invokes: the device managers'
-# inherited slots, the unused wave-input protocol, the deleting destructors
-# of the embedded channel list and of the static unused playlist, the proxy
-# slots that no published Wave or AMB header's consumers dispatch, the
-# stream-only Load and Open, the dead Voice Rx receiver and the fixed DLL
-# version's warning. docs/re/engine-audio.md, "Remaining exe sound entry
-# points", has the receivers, their vtables and the consumers' slots.
+# The exe's sound methods that nothing invokes: the device managers' inherited
+# slots, the unused wave-input protocol, the deleting destructors of the
+# embedded channel list and of the static unused playlist, the proxy slots that
+# no published Wave or AMB header's consumers dispatch, the stream-only Load and
+# Open, the dead Voice Rx receiver and the fixed DLL version's warning. The
+# sound DLL never receives an exe proxy or manager pointer.
 [libraries.unused_exe_sound]
 title = "Unused exe sound methods"
 issue = 300
@@ -197,7 +195,7 @@ unreachable = [
 
 # The IFC force-feedback project's precache and device-description file
 # choice: their one caller, the initializer, returns before them without an
-# IFC device (docs/re/engine-legacy.md, docs/re/engine-audio.md).
+# IFC device.
 [libraries.legacy_feedback]
 title = "IFC force-feedback project"
 issue = 299
@@ -205,8 +203,7 @@ code = [[0x0060bbb0, 0x0060bcc3]]
 unreachable = [0x0060bbb0, 0x0060bc50]
 
 # The picture grid's code for an object of its own class, which the game
-# never makes, and a destructor that only exception unwinding funclets call
-# (docs/re/engine-legacy.md).
+# never makes, and a destructor that only exception unwinding funclets call.
 [libraries.grid_complete]
 title = "Picture grid as a complete object"
 issue = 299
@@ -215,7 +212,7 @@ unreachable = [0x00614530, 0x00615b80, 0x00615c90, 0x00615cb0]
 
 # The engine start's cut of its static check box sprites from jackal.pcx,
 # behind start flag 8, which the start's only caller (0x0056c30b) leaves
-# clear (docs/re/engine-legacy.md, "The start's check box sprites").
+# clear.
 [libraries.engine_check_box_sprites_load]
 title = "Unused engine check box sprites load"
 issue = 299
@@ -232,10 +229,10 @@ unreachable = [0x0061f230]
 # [address, slots] (`vtables`). A
 # function that one subsystem's entries name, not by a pattern, is that
 # one's, whatever else lists it; otherwise a function that several
-# subsystems list is none of theirs. Addresses are those of docs/re/ and
-# of the issues that hand-write them.
+# subsystems list is none of theirs. Addresses are those of the issues
+# that hand-write them.
 
-# The scenario's data (#81, docs/re/bic.md): the records of its rules (unit
+# The scenario's data (#81): the records of its rules (unit
 # types, terrains, buildings, techs and the rest) and their readers, not
 # the logic that applies them.
 [subsystems.scenario]
@@ -252,7 +249,7 @@ issue = 108
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
            "path_finder_*"]
-# The map's (docs/re/map.md, "The object"), but the generation's slots 0x74
+# The map's, but the generation's slots 0x74
 # to 0x80, the tile's and the tile base's.
 vtables = [[0x00670120, 29], [0x006701a4, 3], [0x006701c8, 77], [0x00670690, 77]]
 # The distances (#113), the tile's other methods (#115) and the rest of
@@ -273,7 +270,7 @@ entries = ["unit_owner_seen_by", "unit_base_construct", "unit_construct", "unit_
            "unit_army_bonus", "unit_can_pass_between", "unit_can_move_to_adjacent_tile", "unit_can_load",
            "unit_select_transport", "unit_can_disembark_anything", "unit_capacity", "unit_carried_count",
            "unit_holders_at", "unit_is_at", "unit_terrain_impassable", "unit_can_attack_ashore"]
-# The unit's and its escorters' (docs/re/units.md, "The object").
+# The unit's and its escorters'.
 vtables = [[0x0066dcf0, 28], [0x0066fac4, 5]]
 # The unit's queries (#116, #118), its attack on a tile, and the unit
 # types' art loader.
@@ -281,12 +278,9 @@ addresses = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be
              0x005be6e0, 0x005be820, 0x005ba010, 0x005bb650, 0x005e23c0, 0x005ccbb0, 0x005b5cd0, 0x005c5bd0,
              0x005c5f70, 0x005c5160, 0x005b5280, 0x00598e60]
 
-# What a unit does once it is chosen (#176, docs/re/units.md, "Commands",
-# "Moving", "Huts, camps and captures", "Workers' jobs", "Transport and air
-# missions" and "Upgrades, disbanding and the unit's turn"): the command
-# check, the move and the step, a worker's turn, boarding and unloading, an
-# airdrop, a rebase, an upgrade, disbanding, joining a city, the start of a
-# unit's turn and a pillage.
+# What a unit does once it is chosen (#176): the command check, the move and the
+# step, a worker's turn, boarding and unloading, an airdrop, a rebase, an
+# upgrade, disbanding, joining a city, the start of a unit's turn and a pillage.
 [subsystems.unit_actions]
 title = "unit actions"
 issue = 176
@@ -299,8 +293,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 title = "players"
 issue = 108
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
-# The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's
-# (docs/re/players.md).
+# The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
 vtables = [[0x0066cb38, 7], [0x0066cb58, 13], [0x0066cb94, 20], [0x0066cc30, 41], [0x0066e2dc, 5],
            [0x0066e2f0, 92]]
@@ -312,8 +305,7 @@ addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8
 title = "cities and their turn"
 issue = 108
 entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
-# The city's, but the AI's slots 0x3c and 0x58, and its base's
-# (docs/re/cities.md).
+# The city's, but the AI's slots 0x3c and 0x58, and its base's.
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
 # The city's queries (#119), and its turn (#111): yields, corruption and
 # happiness, pollution and culture, production and growth, and the
@@ -327,12 +319,11 @@ addresses = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004ad
              # advisor share, and 0x0042b670.
              0x004bed80, 0x004bb950, 0x004bf080, 0x0042b670]
 
-# How a city comes into the game, changes hands and goes (#184,
-# docs/re/cities.md, "Founding a city", "Taking a city", "The culture flip",
-# "Razing and losses"): the unit's founding and the player's new city, the
-# capture and the change of owner, the culture flip, the razing, and
-# citizens and buildings lost, and their helpers. They are named here, so the cities'
-# `city_*` and the players' `player_*` don't take them.
+# How a city comes into the game, changes hands and goes (#184): the unit's
+# founding and the player's new city, the capture and the change of owner, the
+# culture flip, the razing, and citizens and buildings lost, and their helpers.
+# They are named here, so the cities' `city_*` and the players' `player_*` don't
+# take them.
 [subsystems.city_fates]
 title = "cities' founding, capture and loss"
 issue = 184
@@ -343,12 +334,10 @@ entries = ["unit_found_city", "player_create_city", "player_next_city_name", "ci
            "city_culture_flip", "player_capital_loss_turns", "city_raze", "city_despawn_sea_and_air_units",
            "city_remove_population", "city_sell_improvement"]
 
-# The player's turn (#190, docs/re/players.md, "Income and maintenance" to
-# "The player's start of turn", and docs/re/map.md, "The world's turn"):
-# the game loop, the people's turns and the turn between the players, a
-# player's start of turn, income, maintenance, research, new techs and
-# eras, government, anarchy and the golden age, and the world's plague and
-# climate, and their helpers. They are named here, so the players'
+# The player's turn (#190): the game loop, the people's turns and the turn
+# between the players, a player's start of turn, income, maintenance, research,
+# new techs and eras, government, anarchy and the golden age, and the world's
+# plague and climate, and their helpers. They are named here, so the players'
 # `player_*` don't take them.
 [subsystems.turn]
 title = "the player's turn"
@@ -360,12 +349,11 @@ entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_
            # The calendar.
            "date_construct", "date_format", "date_units_at_turn"]
 
-# The end of the game (#227, docs/re/players.md, "A player's end" to "The
-# end of the game", and docs/re/saves.md, "The replay log"): the victory
-# check and the United Nations' vote, a player's elimination, the end and
-# retirement, the score and its history, and the replay log and its
-# records, the end-of-game screen and the campaign records' list. They are
-# named here, so the players' `player_*` don't take them.
+# The end of the game (#227): the victory check and the United Nations' vote, a
+# player's elimination, the end and retirement, the score and its history, and
+# the replay log and its records, the end-of-game screen and the campaign
+# records' list. They are named here, so the players' `player_*` don't take
+# them.
 [subsystems.game_end]
 title = "the end of the game"
 issue = 227
@@ -401,7 +389,7 @@ entries = ["fighter_bombard_defender", "fighter_eval_tile_vulnerability", "unit_
            "unit_animate_cruise_missile", "unit_animate_nuke_launch", "unit_animate_sdi", "fighter_air_combat",
            "fighter_finish_air_combat"]
 
-# Diplomacy (#199, docs/re/diplomacy.md): contact, war and peace, the
+# Diplomacy (#199): contact, war and peace, the
 # deals and their items, the AI's attitude and war plans, its value of a
 # deal, and its negotiations, proposals and demands: the functions of
 # civ3/game/diplomacy*.cpp, attitude.cpp and ai_diplomacy.cpp. They are
@@ -433,7 +421,7 @@ entries = ["diplomacy_by_affinity", "diplomacy_item_lasts", "player_ai_choose_wa
            "player_trades_resource_with", "player_unit_value", "player_war_count", "player_war_target_value",
            "player_would_yield_to_demand"]
 
-# Espionage (#207, docs/re/espionage.md): the AI's choice of a mission,
+# Espionage (#207): the AI's choice of a mission,
 # the missions' starts, cost, level, set-up and payment, their outcomes, an
 # embassy opened and a spy caught: the functions of
 # civ3/game/espionage_missions.cpp and espionage_outcomes.cpp, seeded by
@@ -456,12 +444,10 @@ entries = ["espionage_start", "espionage_carry_out", "player_choose_espionage", 
 # their vtables, 0x0066dc38 and 0x0066dc54, whose other slots are DataIO's.
 addresses = [0x005a5fd0, 0x005a5a40, 0x005043c0, 0x00503ce0]
 
-# Territory and visibility (#171, docs/re/map.md, "Territory", and
-# docs/re/players.md, "Sight" and "Trespassers"): the borders'
-# recomputation, a tile's change of hands, the bounce of trespassing units,
-# and what several areas call: the cities' claims (which the map view's
-# preview of a settler's borders calls too) and the player's sight bits in
-# the tiles.
+# Territory and visibility (#171): the borders' recomputation, a tile's change
+# of hands, the bounce of trespassing units, and what several areas call: the
+# cities' claims (which the map view's preview of a settler's borders calls too)
+# and the player's sight bits in the tiles.
 [subsystems.territory]
 title = "territory and visibility"
 issue = 171
@@ -479,14 +465,12 @@ entries = ["unit_ai_dispatch", "city_ai_choose_production", "game_city_site_ok",
            "player_ai_choose_war"]
 vtables = [[0x0066dcb4, 1], [0x0066dcd0, 1], [0x0066cb54, 1], [0x0066cb8c, 2]]
 
-# Map generation and the new game's setup (#219, docs/re/map.md,
-# "Generation" and "A scenario's map", docs/re/players.md, "A new game's
-# start"): the setup, a generated map and a scenario's, what a scenario
-# places, the start and the tiles revealed; the start locations, the
-# chokepoints and a player's start, which others call too; the generation's
-# steps and a scenario's placers, by name; and the map's slots 0x74 to 0x80
-# (the generation, the terrain's reset, the landmasses' search and the
-# terrain's fixes), which the map's span leaves out.
+# Map generation and the new game's setup (#219): the setup, a generated map and
+# a scenario's, what a scenario places, the start and the tiles revealed; the
+# start locations, the chokepoints and a player's start, which others call too;
+# the generation's steps and a scenario's placers, by name; and the map's slots
+# 0x74 to 0x80 (the generation, the terrain's reset, the landmasses' search and
+# the terrain's fixes), which the map's span leaves out.
 [subsystems.new_game]
 title = "map generation and the new game's setup"
 issue = 219
@@ -505,7 +489,7 @@ entries = ["game_set_up", "map_generate_world", "map_set_up_scenario", "map_plac
            "map_place_scenario_unit"]
 vtables = [[0x00670194, 4]]
 
-# The interface (#239, docs/re/interface.md): the main screen's keys and
+# The interface (#239): the main screen's keys and
 # commands, a unit command's button and the right click on a tile; the
 # map's renderer, by its virtual table (73 slots, 0x0066a508) and its
 # slots by name, which the map's pattern would take; the animator; the

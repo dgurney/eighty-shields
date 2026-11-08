@@ -1,8 +1,7 @@
-// The popup's reset and the start of its filling (docs/re/engine-controls.md,
-// "The popup's reset"): every popup the game shows is reset to its defaults
-// (those of the image and of the startup's setters) and its lists emptied,
-// then told what kind of choices it has and in which arena they are made.
-// The original inlines the name lists' clears.
+// The popup's reset and the start of its filling: every popup the game shows
+// is reset to its defaults (those of the image and of the startup's setters)
+// and its lists emptied, then told what kind of choices it has and in which
+// arena they are made. The original inlines the name lists' clears.
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"

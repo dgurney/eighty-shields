@@ -1,4 +1,4 @@
-// The launch, missile flight and SDI interception (docs/re/combat.md).
+// The launch, missile flight and SDI interception.
 
 #include "civ3/engine/animation.h"
 #include "civ3/game/biq/unit_type.h"

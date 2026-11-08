@@ -1,5 +1,5 @@
-// Saved games written and read (civ3/include/civ3/game/save.h,
-// docs/re/saves.md, "Writing and reading"), and the files compressed and
+// Saved games written and read (civ3/include/civ3/game/save.h), and the
+// files compressed and
 // decompressed with PKWARE's DCL through a temporary file.
 //
 // A save is the mapped file made at the size the objects ask for, the
@@ -31,14 +31,14 @@
 // later blocks, and what the saves hold of stale heap memory, depend on it
 // (docs/re/heap.md).
 //
-// The autosaves are named by the turn's date (docs/re/saves.md,
-// "Autosaves"): the rotation removes the one of the turn `Max Autosaves`
-// turns back by its name, without looking at the folder, and at a new game
-// every file the C runtime's search of saves\auto\*.* finds is removed,
-// whatever the order the search gives them in. Their paths are built in
-// the game's temporary string, which save_game and remove take; the date,
-// the search's pattern and its find data are guest memory where the
-// original's frames have them, as their addresses go to the callees.
+// The autosaves are named by the turn's date: the rotation removes the one of
+// the turn `Max Autosaves` turns back by its name, without looking at the
+// folder, and at a new game every file the C runtime's search of
+// saves\auto\*.* finds is removed, whatever the order the search gives them
+// in. Their paths are built in the game's temporary string, which save_game
+// and remove take; the date, the search's pattern and its find data are guest
+// memory where the original's frames have them, as their addresses go to the
+// callees.
 
 #include "civ3/game/labels.h"
 #include "civ3/game/save.h"

@@ -1,8 +1,7 @@
-// The zone of control (C3X's Fighter_apply_zone_of_control,
-// docs/re/combat.md, "Zones of control"): the free attack on a unit that
-// moves past enemy units. The original asks some read-only
-// queries twice over (a candidate's attack strength, the unit's defence,
-// the neighbour's tile); they are asked once.
+// The zone of control (C3X's Fighter_apply_zone_of_control): the free attack
+// on a unit that moves past enemy units. The original asks some read-only
+// queries twice over (a candidate's attack strength, the unit's defence, the
+// neighbour's tile); they are asked once.
 
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/unit_type.h"

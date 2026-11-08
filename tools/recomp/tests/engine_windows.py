@@ -596,8 +596,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
             # jgl's screen surface, from engine_start (0x0056c31a passes
             # flag 0x8000) before any window until engine_shutdown releases
             # it (0x006204e7); after that only the exit's destruction of open
-            # roots reaches the manager (docs/re/engine-windows.md, "The
-            # window manager").
+            # roots reaches the manager.
             if ctx["function"] not in SHUTDOWN_REACHED or roots or edge != 0:
                 return ctx["window-screen-jgl"]
             from . import ranges

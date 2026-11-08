@@ -1,5 +1,5 @@
-// The founding of a city (civ3/include/civ3/game/city.h, player.h, unit.h,
-// docs/re/cities.md, "Founding a city"): a unit's founding, a player's new
+// The founding of a city (civ3/include/civ3/game/city.h, player.h, unit.h):
+// a unit's founding, a player's new
 // city (C3X's Leader_create_city) and its set-up, the name of a player's
 // next city, a city's grace from the culture flip and its governor's
 // settings.
@@ -95,7 +95,7 @@ constexpr uint32_t city_size = sizeof(City::Layout);
 // The cities a game holds at most (C3X's ADDR_CITY_LIM_CMP_IN_CREATE_CITY).
 constexpr int32_t most_cities = 0x200;
 // The debug bit of seeing everything and those a network game clears
-// (Game::debug_bits, docs/re/debug.md).
+// (Game::debug_bits).
 constexpr uint32_t see_everything = 8, network_cleared = 0xc;
 // The unit's byte of an animation it plays [guess], and its byte that the
 // founding clears where the screen player sees it [guess: what it is].

@@ -1,7 +1,6 @@
 // What game code asks of the network layer: whether a multiplayer game is on
-// and whether this machine hosts it, from the layer's state
-// (docs/re/multiplayer.md). Hot seat and PBEM games host a session too, so
-// they are multiplayer games here.
+// and whether this machine hosts it, from the layer's state. Hot seat and
+// PBEM games host a session too, so they are multiplayer games here.
 
 #include "civ3/override.h"
 

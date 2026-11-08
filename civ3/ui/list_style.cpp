@@ -1,4 +1,4 @@
-// The list part's three text styles (docs/re/engine-controls.md).
+// The list part's three text styles.
 #include "civ3/ui/list_box.h"
 #include "civ3/engine/drawing.h"
 

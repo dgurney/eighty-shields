@@ -1,9 +1,9 @@
-// The popup (civ3/include/civ3/ui/popup.h, docs/re/interface.md, "The
-// popup"): the game's popup form, the setters of its text and its list of
-// choices, its constructor, and its showing, which lays it out and runs its
-// modal loop. The original inlines the getters and setters of one field
-// each, the name lists' constructors, the engine's string copies and heap,
-// and the button's setters of its colours and settings.
+// The popup (civ3/include/civ3/ui/popup.h): the game's popup form, the
+// setters of its text and its list of choices, its constructor, and its
+// showing, which lays it out and runs its modal loop. The original inlines
+// the getters and setters of one field each, the name lists' constructors,
+// the engine's string copies and heap, and the button's setters of its
+// colours and settings.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"

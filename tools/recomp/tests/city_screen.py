@@ -1,5 +1,5 @@
 """The city screen for the overrides suite (ui.py registers its kinds;
-civ3/ui/city_form.cpp, docs/re/interface.md, "The city screen"):
+civ3/ui/city_form.cpp):
 
 - city-form: the screen (city_form.h) of a city-world (city_queries.py),
   which it needs before it: its vtable's slots that the hand-written
@@ -205,7 +205,7 @@ def form(rng: random.Random, lay, st, edge: int | None, guests: dict[str, int], 
         for k in range(9):
             st.write(places["players"] + player_size * p + PLAYER_QUEUE + 8 * k, order((1, 2)))
         ranges.reached(st, places["players"] + player_size * p + PLAYER_QUEUE, "a production queue copied from the "
-                       "city screen's list (docs/re/players.md, unknown_10b0)", 9 * 8)
+                       "city screen's list (unknown_10b0; 0x0041f9b2, 0x0041f9b9)", 9 * 8)
     # The surface's jgl surface: its state (slot 0xc0), clip's reset (0xc4)
     # and width (0xd8), or none.
     jgl = 0 if rng.random() < 0.1 else place(lay, st, d(table(lay, st, {0xC0: guests["surface_color_key"],

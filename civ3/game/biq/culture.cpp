@@ -1,4 +1,4 @@
-// The scenario's CULT records (docs/re/bic.md, "The other sections"): their
+// The scenario's CULT records: their
 // reader and write, and the scenario's search for the lowest of their
 // ratios, which the loader makes after reading them.
 

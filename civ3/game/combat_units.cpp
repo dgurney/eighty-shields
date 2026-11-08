@@ -1,5 +1,5 @@
 // What a battle asks of its units (civ3/include/civ3/game/fighter.h,
-// civ3/include/civ3/game/unit.h, docs/re/combat.md): the defensive bombard's
+// civ3/include/civ3/game/unit.h): the defensive bombard's
 // round, the unit of an army that fights and a unit's retreat. The
 // original asks some queries again (a unit's hit
 // points, the screen player's sight of a tile); those are asked once.
@@ -40,7 +40,7 @@ using rc::Cpu;
 
 constexpr int32_t army = static_cast<int32_t>(UnitType::army);
 // The status bit of a unit that has bombarded defensively this turn, which
-// keeps it from another (docs/re/combat.md, "The defensive bombard").
+// keeps it from another.
 constexpr uint32_t bombarded = 0x40;
 constexpr int32_t most_hit_points = 9999;
 constexpr uint32_t player_size = sizeof(civ3::PlayerLayout);

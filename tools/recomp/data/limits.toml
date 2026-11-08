@@ -22,19 +22,19 @@
 ["game|unknown_040"]
 lo = -2147483648
 hi = 2147483647
-why = "the saved GAME nuclear-strike count starts at 0 and unit_nuke_blast (0x005b4070) increments it in 32 bits for every explosion, without a cap; the original stores the wrapped dword, which the climate code squares (docs/re/map.md, warming)"
+why = "the saved GAME nuclear-strike count starts at 0 and unit_nuke_blast (0x005b4070) increments it in 32 bits for every explosion, without a cap; the original stores the wrapped dword, which the climate code squares (world_climate, 0x004f4380)"
 
 ["scenario|map.width"]
 lo = 16
 hi = 362
 even = true
-why = "the new game's setup clamps a generated map's width and height to 16..362 and makes them even (docs/re/players.md, the new game's setup, step 2)"
+why = "the new game's setup clamps a generated map's width and height to 16..362 and makes them even (game_set_up, 0x0054e140, clamp_int)"
 
 ["scenario|map.height"]
 lo = 16
 hi = 362
 even = true
-why = "the new game's setup clamps a generated map's width and height to 16..362 and makes them even (docs/re/players.md, the new game's setup, step 2)"
+why = "the new game's setup clamps a generated map's width and height to 16..362 and makes them even (game_set_up, 0x0054e140, clamp_int)"
 
 # Inputs by their overrides.toml kind (`kind:<kind>`): a function's
 # argument or global of that kind passes inside its limit, whichever
@@ -43,32 +43,32 @@ why = "the new game's setup clamps a generated map's width and height to 16..362
 ["kind:map-x"]
 lo = 0
 hi = 361
-why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
+why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
 
 ["kind:map-y"]
 lo = 0
 hi = 361
-why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
+why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
 
 ["kind:player-id"]
 lo = 0
 hi = 31
-why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and the tile's per-player bits and territory take any of them (docs/re/map.md)"
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and the tile's per-player bits and territory take any of them"
 
 ["kind:noise-x"]
 lo = 0
 hi = 361
-why = "a place of a noise map, which the map's generation makes of the map's size (civ3/game/map_generation.cpp, docs/re/map.md): a map 16..362 tiles across (the new game's setup, docs/re/players.md, step 2)"
+why = "a place of a noise map, which the map's generation makes of the map's size (civ3/game/map_generation.cpp): a map 16..362 tiles across (the new game's setup, game_set_up, 0x0054e140)"
 
 ["kind:noise-y"]
 lo = 0
 hi = 361
-why = "a place of a noise map, which the map's generation makes of the map's size (civ3/game/map_generation.cpp, docs/re/map.md): a map 16..362 tiles across (the new game's setup, docs/re/players.md, step 2)"
+why = "a place of a noise map, which the map's generation makes of the map's size (civ3/game/map_generation.cpp): a map 16..362 tiles across (the new game's setup, game_set_up, 0x0054e140)"
 
 ["scenario|map.seed"]
 lo = -2147483648
 hi = 2147483647
-why = "the world setup's seed: its number, or a hash of its text (h * 33 + c) that wraps 32 bits (docs/re/interface.md, world_setup_run; conquests.ini's WorldSeed), or for 0 timeGetTime()'s milliseconds (civ3/game/map_generate.cpp, generate_world)"
+why = "the world setup's seed: its number, or a hash of its text (h * 33 + c) that wraps 32 bits (world_setup_run, 0x005dcd50; conquests.ini's WorldSeed), or for 0 timeGetTime()'s milliseconds (civ3/game/map_generate.cpp, generate_world)"
 
 ["scenario|map.civ_count"]
 lo = 1
@@ -78,152 +78,152 @@ why = "the new game's setup clamps the map's players to 1..31 (civ3/game/new_gam
 ["kind:move-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:move-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:query-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:query-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:query-at-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:query-at-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:query-here-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:query-here-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:query-step-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:query-step-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:command-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:command-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:city-at-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:city-at-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:claim-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:claim-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:site-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:site-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:terrain-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:terrain-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:turn-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:turn-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:path-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:path-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:path-to-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:path-to-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:attack-x"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:attack-y"]
 lo = 0
 hi = 361
-why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its size less one"
+why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
 ["kind:move-state"]
 lo = 0
 hi = 34
-why = "a unit's orders: 0 to 0x22, the exhausted state that set_state gives a unit without moves (docs/re/units.md, Fields, state)"
+why = "a unit's orders: 0 to 0x22, the exhausted state that set_state gives a unit without moves (unit_set_state, 0x005b30b8)"
 
 ["kind:tile-index"]
 lo = 0
 hi = 65521
-why = "an index of the map's tiles, (width / 2) * height of them: a map of at most 362 by 362 tiles (docs/re/players.md, the new game's setup, step 2) has 65522"
+why = "an index of the map's tiles, (width / 2) * height of them: a map of at most 362 by 362 tiles (game_set_up, 0x0054e140, clamp_int) has 65522"
 
 # The GAME object's.
 
@@ -234,12 +234,12 @@ why = "the setup's rules, which a new game copies (civ3/game/new_game.cpp, g.fla
 ["game|difficulty"]
 lo = 0
 hi = 2147483646
-why = "the setup's difficulty, a DIFF record's index (civ3/game/new_game.cpp, g.difficulty() = ng.difficulty(); invariants.game checks it is one of the scenario's DIFF records): one of the scenario's DIFF records, whose count the section reader takes from the file (docs/re/bic.md, DIFF, 0x005952c0; only EXPR, ERAS, ESPN, WSIZ and TFRM are checked), so from 0 to any count less one"
+why = "the setup's difficulty, a DIFF record's index (civ3/game/new_game.cpp, g.difficulty() = ng.difficulty(); invariants.game checks it is one of the scenario's DIFF records): one of the scenario's DIFF records, whose count the section reader takes from the file (scenario_read_difficulties, 0x005952c0; only EXPR, ERAS, ESPN, WSIZ and TFRM are checked), so from 0 to any count less one"
 
 ["players[]|difficulty"]
 lo = 0
 hi = 2147483646
-why = "a player's difficulty, a DIFF record's index (civ3/include/civ3/game/player.h): one of the scenario's DIFF records, whose count the section reader takes from the file (docs/re/bic.md, DIFF, 0x005952c0; only EXPR, ERAS, ESPN, WSIZ and TFRM are checked), so from 0 to any count less one"
+why = "a player's difficulty, a DIFF record's index (civ3/include/civ3/game/player.h): one of the scenario's DIFF records, whose count the section reader takes from the file (scenario_read_difficulties, 0x005952c0; only EXPR, ERAS, ESPN, WSIZ and TFRM are checked), so from 0 to any count less one"
 
 ["players[]|luxury_rate"]
 lo = 0
@@ -266,7 +266,7 @@ why = "the game's debug bits: bits 2 and 3 a debug game's seeing of everything, 
 ["game|random.state"]
 lo = 1
 hi = 4294967295
-why = "the game's random number generator's state, any dword, which every draw changes (docs/re/rand.md: state * 0x41c64e6d + 0x3039)"
+why = "the game's random number generator's state, any dword, which every draw changes (random_step, 0x0060ba80: state * 0x41c64e6d + 0x3039)"
 
 ["game|human_players"]
 mask = 0xfffffffe
@@ -303,27 +303,27 @@ why = "a city's rally point, a tile of the map or -1 for none (civ3/include/civ3
 
 ["units[]|status"]
 mask = 0x3ff
-why = "a unit's status flags (docs/re/units.md, Fields, status): bit 2 the attack this turn, bit 3 the air recon's, bits 7 and 8 the sentry's; the code ORs bits 0 to 9 into words at 0x48, of units and of objects not told apart from them, and sets none above"
+why = "a unit's status flags (0x005b3ab4, 0x005c74b1, 0x0056be83): bit 2 the attack this turn, bit 3 the air recon's, bits 7 and 8 the sentry's; the code ORs bits 0 to 9 into words at 0x48, of units and of objects not told apart from them, and sets none above"
 
 ["units[]|job"]
 lo = -1
 hi = 12
-why = "a worker's job, the map's index of it of the 13 TFRM records, or -1 for none (docs/re/units.md, Fields, job)"
+why = "a worker's job, the map's index of it of the 13 TFRM records, or -1 for none (unit_set_state and unit_move set -1, 0x005b3227, 0x005bd27d)"
 
 ["units[]|captive_race"]
 lo = -1
 hi = 31
-why = "the race of the captive a unit carries, a RACE index of the 32 (movsx at 0x005b6e04), -1 for none (0x005b6da7; docs/re/units.md, Fields, captive_race)"
+why = "the race of the captive a unit carries, a RACE index of the 32 (movsx at 0x005b6e04), -1 for none (0x005b6da7)"
 
 ["scenario|map.tile_count"]
 lo = 0
 hi = 65522
-why = "(width / 2) * height of a map of at most 362 by 362 tiles, which the new game's setup clamps them to (docs/re/players.md, the new game's setup, step 2)"
+why = "(width / 2) * height of a map of at most 362 by 362 tiles, which the new game's setup clamps them to (game_set_up, 0x0054e140, clamp_int)"
 
 ["scenario|map.unknown_228"]
 lo = -1
 hi = 32767
-why = "the highest landmass index in use, -1 after the landmasses' clear (docs/re/map.md, unknown_228): an index a tile holds in its int16 landmass (civ3/game/tile_methods.cpp, set_landmass)"
+why = "the highest landmass index in use, -1 after the landmasses' clear (civ3/include/civ3/game/map.h, unknown_228): an index a tile holds in its int16 landmass (civ3/game/tile_methods.cpp, set_landmass)"
 
 ["scenario|map.wrap_flags"]
 mask = 0x7
@@ -336,68 +336,68 @@ why = "the map's bits: wraps_x and wraps_y (bits 0 and 1, the world setup's wrap
 ["scenario|game_setup.victory_point_limit"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's victory_point_limit, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's victory_point_limit, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.one_city_culture_win_limit"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's one_city_culture_win_limit, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's one_city_culture_win_limit, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.all_cities_culture_win_limit"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's all_cities_culture_win_limit, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's all_cities_culture_win_limit, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.domination_terrain_percent"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's domination_terrain_percent, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's domination_terrain_percent, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.domination_population_percent"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's domination_population_percent, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's domination_population_percent, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.capture_special_unit_vp"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's capture_special_unit_vp, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's capture_special_unit_vp, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.gold_for_capture"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's gold_for_capture, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's gold_for_capture, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.plague_variation"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's plague_variation, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's plague_variation, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.plague_strength"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's plague_strength, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's plague_strength, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 
 ["scenario|game_setup.mp_base_time"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's mp_base_time, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's mp_base_time, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.mp_city_time"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's mp_city_time, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's mp_city_time, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.mp_unit_time"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME record's mp_unit_time, an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME: only the start date is clamped); the install's files are a sample of it"
+why = "the GAME record's mp_unit_time, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 ["scenario|game_setup.respawn_flag_units"]
 lo = -2147483648
 hi = 2147483647
-why = "the GAME section's flag that capture-the-flag units respawn, 1 from the reset (civ3/include/civ3/game/biq/game_rules.h), an int32 of the file that its reader takes unchecked (docs/re/bic.md, GAME)"
+why = "the GAME section's flag that capture-the-flag units respawn, 1 from the reset (civ3/include/civ3/game/biq/game_rules.h), an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0)"
 
 ["scenario|game_setup.capture_any_flag"]
 lo = 0
@@ -414,183 +414,183 @@ why = "the GAME section's flag that a captured city keeps its culture, a bool (c
 
 ["scenario.unit_types[]|actions[]"]
 mask = 0x0fffffff
-why = "an action's id has its word in its top 4 bits and its bit in the low 28 (civ3/include/civ3/game/biq/unit_type.h, action_bits; docs/re/bic.md, PRTO actions): no action is a word's bit 28 to 31, and the constructor's orders are 0x0fffffff, all of them"
+why = "an action's id has its word in its top 4 bits and its bit in the low 28 (civ3/include/civ3/game/biq/unit_type.h, action_bits): no action is a word's bit 28 to 31, and the constructor's orders are 0x0fffffff, all of them"
 
 ["scenario.unit_types[]|ai_strategies"]
 mask = 0x000fffff
-why = "a bit per AI strategy, of the 20 that the AI's production choice counts units and wants by (civ3/game/ai_production.cpp, strategies; docs/re/bic.md, PRTO ai_strategies)"
+why = "a bit per AI strategy, of the 20 that the AI's production choice counts units and wants by (civ3/game/ai_production.cpp, strategies)"
 
 
 ["scenario.unit_types[]|bombard_strength"]
 lo = 0
 hi = 1000
-why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp)"
 
 ["scenario.unit_types[]|bombard_range"]
 lo = 0
 hi = 362
-why = "unit_type_reset clamps it to 0..362 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 0..362 (civ3/game/biq/unit_type.cpp)"
 
 ["scenario.unit_types[]|capacity"]
 lo = 0
 hi = 100
-why = "unit_type_reset clamps it to 0..100 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 0..100 (civ3/game/biq/unit_type.cpp)"
 
 ["scenario.unit_types[]|shield_cost"]
 lo = 0
 hi = 1000
-why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp)"
 
 ["scenario.unit_types[]|defence"]
 lo = 0
 hi = 1000
-why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp)"
 
 ["scenario.unit_types[]|attack"]
 lo = 0
 hi = 1000
-why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 0..1000 (civ3/game/biq/unit_type.cpp)"
 
 ["scenario.unit_types[]|operational_range"]
 lo = 0
 hi = 362
-why = "unit_type_reset clamps it to 0..362 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 0..362 (civ3/game/biq/unit_type.cpp)"
 
 ["scenario.unit_types[]|population_cost"]
 lo = 0
 hi = 255
-why = "unit_type_reset clamps it to 0..255 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 0..255 (civ3/game/biq/unit_type.cpp)"
 
 ["scenario.unit_types[]|rate_of_fire"]
 lo = 0
 hi = 10
-why = "unit_type_reset clamps it to 0..10 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 0..10 (civ3/game/biq/unit_type.cpp)"
 
 ["scenario.unit_types[]|movement"]
 lo = 1
 hi = 100
-why = "unit_type_reset clamps it to 1..100 (civ3/game/biq/unit_type.cpp; docs/re/bic.md, PRTO)"
+why = "unit_type_reset clamps it to 1..100 (civ3/game/biq/unit_type.cpp)"
 
 # BLDG, the buildings: the init's clamps, the editor's limits (civ3/game/biq/building.cpp, biq_building_init).
 
 ["scenario.buildings[]|cost"]
 lo = 0
 hi = 1000
-why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|culture"]
 lo = -100
 hi = 100
-why = "biq_building_init clamps it to -100..100, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to -100..100, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|bombard_defence"]
 lo = 0
 hi = 1000
-why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|naval_bombard_defence"]
 lo = 0
 hi = 1000
-why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|defence_bonus"]
 lo = 0
 hi = 1000
-why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|maintenance"]
 lo = 0
 hi = 100
-why = "biq_building_init clamps it to 0..100, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..100, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|happy_all_cities"]
 lo = 0
 hi = 255
-why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|happy"]
 lo = 0
 hi = 255
-why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|unhappy_all_cities"]
 lo = 0
 hi = 255
-why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|unhappy"]
 lo = 0
 hi = 255
-why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..255, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|required_building_count"]
 lo = 1
 hi = 25
-why = "biq_building_init clamps it to 1..25, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 1..25, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|air_power"]
 lo = 0
 hi = 1000
-why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|naval_power"]
 lo = 0
 hi = 1000
-why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..1000, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|pollution"]
 lo = -100
 hi = 100
-why = "biq_building_init clamps it to -100..100, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to -100..100, the editor's limits (civ3/game/biq/building.cpp)"
 
 ["scenario.buildings[]|production"]
 lo = 0
 hi = 100
-why = "biq_building_init clamps it to 0..100, the editor's limits (civ3/game/biq/building.cpp; docs/re/bic.md, BLDG)"
+why = "biq_building_init clamps it to 0..100, the editor's limits (civ3/game/biq/building.cpp)"
 
 # TERR, the terrains: the constructor's clamps (civ3/game/biq/terrain.cpp, terrain_construct).
 
 ["scenario.terrains[]|irrigation_bonus"]
 lo = 0
 hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
 
 ["scenario.terrains[]|mining_bonus"]
 lo = 0
 hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
 
 ["scenario.terrains[]|road_bonus"]
 lo = 0
 hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
 
 ["scenario.terrains[]|defence_bonus"]
 lo = -100
 hi = 1000
-why = "terrain_construct clamps it to -100..1000 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+why = "terrain_construct clamps it to -100..1000 (civ3/game/biq/terrain.cpp)"
 
 ["scenario.terrains[]|movement_cost"]
 lo = 0
 hi = 1000
-why = "terrain_construct clamps it to 0..1000 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+why = "terrain_construct clamps it to 0..1000 (civ3/game/biq/terrain.cpp)"
 
 ["scenario.terrains[]|food"]
 lo = 0
 hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
 
 ["scenario.terrains[]|shields"]
 lo = 0
 hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
 
 ["scenario.terrains[]|commerce"]
 lo = 0
 hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp; docs/re/bic.md, TERR)"
+why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
 
-# DIFF, the difficulties: the 2.06 fix-up clamps these to 0..100 (civ3/game/biq/sections.cpp, read_difficulties; docs/re/bic.md, DIFF).
+# DIFF, the difficulties: the 2.06 fix-up clamps these to 0..100 (civ3/game/biq/sections.cpp, read_difficulties).
 
 ["scenario.difficulties[]|max_government_transition"]
 lo = 0
@@ -781,50 +781,50 @@ why = "biq_rules_reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp)"
 ["scenario|rules.spaceship_part_count"]
 lo = 0
 hi = 100
-why = "biq_rules_reset clamps it to 0..100 (civ3/game/biq/game_rules.cpp); the RULE reader clamps the count too (docs/re/bic.md)"
+why = "biq_rules_reset clamps it to 0..100 (civ3/game/biq/game_rules.cpp); the RULE reader clamps the count too (biq_rules_read, 0x005e78e0)"
 
 # GAME, the game setup: the reset's clamps (civ3/game/biq/game_rules.cpp).
 
 ["scenario|game_setup.start_month"]
 lo = 1
 hi = 12
-why = "the GAME reset clamps it to 1..12 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+why = "the GAME reset clamps it to 1..12 (civ3/game/biq/game_rules.cpp)"
 
 ["scenario|game_setup.start_week"]
 lo = 1
 hi = 52
-why = "the GAME reset clamps it to 1..52 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+why = "the GAME reset clamps it to 1..52 (civ3/game/biq/game_rules.cpp)"
 
 ["scenario|game_setup.start_year"]
 lo = -10000
 hi = 10000
-why = "the GAME reset clamps it to -10000..10000 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+why = "the GAME reset clamps it to -10000..10000 (civ3/game/biq/game_rules.cpp)"
 
 ["scenario|game_setup.minute_time_limit"]
 lo = 0
 hi = 1440
-why = "the GAME reset clamps it to 0..1440 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+why = "the GAME reset clamps it to 0..1440 (civ3/game/biq/game_rules.cpp)"
 
 ["scenario|game_setup.turn_limit"]
 lo = 1
 hi = 1000
-why = "the GAME reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+why = "the GAME reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp)"
 
 ["scenario|game_setup.turns_per_timescale_part[]"]
 lo = 0
 hi = 1000
-why = "the GAME reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+why = "the GAME reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
 
 ["scenario|game_setup.time_units_per_turn[]"]
 lo = 0
 hi = 1000
-why = "the GAME reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp; docs/re/bic.md, GAME)"
+why = "the GAME reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"
 
 # Cities stand on any row of the map, its first and last too: the settler's
 # command (unit_can_perform_command's 0x20000002, map_city_site_blocked)
 # refuses a site by its tile and the tiles around, not by its row, and a
 # scenario's CITY records found their cities where they say
-# (map_place_scenario_city, docs/re/map.md). A generated map's land keeps
+# (map_place_scenario_city). A generated map's land keeps
 # off its first and last rows [likely], so that real games had none there.
 
 ["cities[]|x"]
@@ -840,28 +840,28 @@ why = "a city stands on any tile of the map, its first and last rows too, of up 
 ["scenario.cities[]|x"]
 lo = 0
 hi = 361
-why = "map_place_scenario_city founds the record's city where it says, of any column of a map of up to 362 (docs/re/map.md)"
+why = "map_place_scenario_city founds the record's city where it says, of any column of a map of up to 362"
 
 ["scenario.cities[]|y"]
 lo = 0
 hi = 361
-why = "map_place_scenario_city founds the record's city where it says, on any row of a map of up to 362 (docs/re/map.md)"
+why = "map_place_scenario_city founds the record's city where it says, on any row of a map of up to 362"
 
 # The scenario's version (VER#). The loader takes a file whose major is 2
-# to 12, and fails it with "bad version" (7) otherwise (docs/re/bic.md,
-# "Loading and writing", and VER#'s table); the readers compare `major +
+# to 12, and fails it with "bad version" (7) otherwise (scenario_load_file,
+# 0x00594290); the readers compare `major +
 # minor * 0.01` with 2.08, 2.09, 4.00, 11.18, 11.19, 12.03 and 12.08, the
 # versions of older editors' files, whose minors are below 100 as that sum
 # reads them.
 ["scenario|version.major"]
 lo = 2
 hi = 12
-why = "the loader fails a file of a major version outside 2..12 (bic.md, VER#)"
+why = "the loader fails a file of a major version outside 2..12 (scenario_load_file, 0x00594290)"
 
 ["scenario|version.minor"]
 lo = -2147483648
 hi = 2147483647
-why = "the file's 32 bits, which the VER# reader takes unchecked (it ends the load only for the major; docs/re/bic.md, VER#); the readers compare major + minor * 0.01 with older editors' versions (2.08 to 12.08)"
+why = "the file's 32 bits, which the VER# reader takes unchecked (it ends the load only for the major; biq_version_read, 0x005e8180); the readers compare major + minor * 0.01 with older editors' versions (2.08 to 12.08)"
 
 # The interface's settings, which the golden master's sessions (single
 # player games at one resolution, the map not zoomed out, no debug mode)
@@ -870,17 +870,17 @@ why = "the file's 32 bits, which the VER# reader takes unchecked (it ends the lo
 ["g:multiplayer_state"]
 lo = 0
 hi = 6
-why = "the network layer's state, 0 to 6, each set by the layer's code: 0 single player, 1 set up, 2 hosting, 3 joining, 4 the host's, 5 another's session, 6 closing (docs/re/multiplayer.md, The state)"
+why = "the network layer's state, 0 to 6, each set by the layer's code: 0 single player, 1 set up, 2 hosting, 3 joining, 4 the host's, 5 another's session, 6 closing (multiplayer_state, 0x009afd74, set at 0x00499d00, 0x0049a920, 0x0049ab90 and 0x00499940)"
 
 ["g:screen_width"]
 lo = 1024
 hi = 8192
-why = "the start-up's resolution: 1024x768, a video mode's (1152, 1280, 1600 wide), or with KeepRes the desktop's clamped to 1024..8192 by 768..8192 (docs/re/exe-os.md, the start-up's step 12)"
+why = "the start-up's resolution: 1024x768, a video mode's (1152, 1280, 1600 wide), or with KeepRes the desktop's clamped to 1024..8192 by 768..8192 (WinMain, 0x0056c2d3..0x0056c3f0)"
 
 ["g:screen_height"]
 lo = 768
 hi = 8192
-why = "the start-up's resolution: 1024x768, a video mode's (864, 1024, 1200 high), or with KeepRes the desktop's clamped to 1024..8192 by 768..8192 (docs/re/exe-os.md, the start-up's step 12)"
+why = "the start-up's resolution: 1024x768, a video mode's (864, 1024, 1200 high), or with KeepRes the desktop's clamped to 1024..8192 by 768..8192 (WinMain, 0x0056c2d3..0x0056c3f0)"
 
 ["g:map_zoomed"]
 lo = 0
@@ -889,7 +889,7 @@ why = "whether the map is zoomed out, a byte that the zoom key toggles and the z
 
 ["g:game+0x28"]
 values = [0, 1, 2, 3, 12, 13, 14, 15]
-why = "the game's debug_bits: 1 Clean Map and 2 the turn's units moved, each by the main screen, and 4 and 8 together, which only the debug toggle sets, at a new game's start of a scenario with its debug flag (docs/re/debug.md, The bits, and how the game turns it on)"
+why = "the game's debug_bits: 1 Clean Map and 2 the turn's units moved, each by the main screen, and 4 and 8 together, which only the debug toggle sets, at a new game's start of a scenario with its debug flag (0x004eb970 and 0x004e05f0 set 1, 0x004dfb90 2, main_screen_debug_start, 0x004e3210, 4 and 8)"
 
 # The C runtime's arguments of characters, counts and handles, which the
 # sessions pass few of, by what the game's callers pass.
@@ -1011,12 +1011,12 @@ why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or 
 
 ["game|preferences"]
 mask = 0x7fffffff
-why = "the player's preferences: the preferences dialog (0x005882e0) sets or clears each of its checkboxes' bits, a single bit each from its table at 0x0066e480, which between them are bits 0 to 30 (0x7fffffff); conquests.ini keeps them, and the new game's setup or's them in (docs/re/exe-os.md, 4)"
+why = "the player's preferences: the preferences dialog (0x005882e0) sets or clears each of its checkboxes' bits, a single bit each from its table at 0x0066e480, which between them are bits 0 to 30 (0x7fffffff); conquests.ini keeps them, and the new game's setup or's them in (prefs_read_setup, 0x00585bc0)"
 
 ["g:screen_player"]
 lo = 1
 hi = 31
-why = "the main screen's player (docs/re/interface.md, the main screen's 0x4dbc): the person's, player 1 of a single-player game, where the load moves the human first (docs/re/bic.md, first_human_player), any of the people of a hot seat, PBEM or network game (docs/re/multiplayer.md), as game|human_players' bits are"
+why = "the main screen's player (the main screen's 0x4dbc): the person's, player 1 of a single-player game, where the load moves the human first (scenario_load_sequence, 0x0059ab50, with scenario_swap_players, 0x00599cf0), any of the people of a hot seat, PBEM or network game, as game|human_players' bits are"
 
 ["g:game+0x50"]
 lo = 0
@@ -1029,11 +1029,11 @@ why = "set to 1 where the game ends or the player quits (turn_loop.cpp, victory.
 
 ["game|is_offline_mp"]
 values = [0, 1]
-why = "an offline (hot seat or PBEM) multiplayer game (game.h, is_offline_mp; docs/re/multiplayer.md)"
+why = "an offline (hot seat or PBEM) multiplayer game (game.h, is_offline_mp)"
 
 ["g:game+0x339"]
 values = [0, 1]
-why = "game.h's is_offline_mp: an offline (hot seat or PBEM) multiplayer game (docs/re/multiplayer.md)"
+why = "game.h's is_offline_mp: an offline (hot seat or PBEM) multiplayer game"
 
 ["players[]|tax_rate"]
 lo = 0
@@ -1058,27 +1058,27 @@ why = "a bit per player in the game: the barbarians (0) and up to 31 civilizatio
 lo = 16
 hi = 362
 even = true
-why = "the noise fill's callers pass the map's width (map_generation.cpp, map_terrain.cpp), which the new game's setup clamps to 16..362 and makes even (docs/re/players.md, the new game's setup, step 2)"
+why = "the noise fill's callers pass the map's width (map_generation.cpp, map_terrain.cpp), which the new game's setup clamps to 16..362 and makes even (game_set_up, 0x0054e140, clamp_int)"
 
 ["kind:noise-height"]
 lo = 16
 hi = 362
 even = true
-why = "the noise fill's callers pass the map's height (map_generation.cpp, map_terrain.cpp), which the new game's setup clamps to 16..362 and makes even (docs/re/players.md, the new game's setup, step 2)"
+why = "the noise fill's callers pass the map's height (map_generation.cpp, map_terrain.cpp), which the new game's setup clamps to 16..362 and makes even (game_set_up, 0x0054e140, clamp_int)"
 
 ["kind:deal-kind"]
 lo = 0
 hi = 10
-why = "a deal item's kind, of the jump tables of its application (0x0050357c) and end (0x00503804): 0 a treaty to 10 a unit (docs/re/diplomacy.md, the deals' kinds)"
+why = "a deal item's kind, of the jump tables of its application (0x0050357c) and end (0x00503804): 0 a treaty to 10 a unit"
 
 ["scenario.governments[]|immune_to"]
 lo = -1
 hi = 8
-why = "the espionage mission a government is immune to, -1 for none or an ESPN record's index, of the scenario's 9 (biq/government.h, immune_to; docs/re/espionage.md), which every mission's start compares its own with (espionage_missions.cpp, immune)"
+why = "the espionage mission a government is immune to, -1 for none or an ESPN record's index, of the scenario's 9 (biq/government.h, immune_to), which every mission's start compares its own with (espionage_missions.cpp, immune)"
 
 ["players[]|embargoes[]"]
 mask = 0xffffffff
-why = "a player's embargoes against another, a bit per player of the deals' (docs/re/diplomacy.md, kind 2), of a game's barbarians and up to 31 civilizations (civ3/game/new_game.cpp, players_max)"
+why = "a player's embargoes against another, a bit per player of the deals', of a game's barbarians and up to 31 civilizations (civ3/game/new_game.cpp, players_max)"
 
 ["g:game+0x68"]
 mask = 0xffffffff
@@ -1092,32 +1092,32 @@ why = "the game's last player's index (map_scenario.py's GAME_LAST_PLAYER, which
 ["scenario.colonies[]|x"]
 lo = -2147483648
 hi = 2147483647
-why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (biq_city_read, biq_unit_read, biq_colony_read and biq_start_location_read; the placement looks the tile up)"
 
 ["scenario.colonies[]|y"]
 lo = -2147483648
 hi = 2147483647
-why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (biq_city_read, biq_unit_read, biq_colony_read and biq_start_location_read; the placement looks the tile up)"
 
 ["scenario.units[]|x"]
 lo = -2147483648
 hi = 2147483647
-why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (biq_city_read, biq_unit_read, biq_colony_read and biq_start_location_read; the placement looks the tile up)"
 
 ["scenario.units[]|y"]
 lo = -2147483648
 hi = 2147483647
-why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (biq_city_read, biq_unit_read, biq_colony_read and biq_start_location_read; the placement looks the tile up)"
 
 ["scenario.start_locations[]|x"]
 lo = -2147483648
 hi = 2147483647
-why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (biq_city_read, biq_unit_read, biq_colony_read and biq_start_location_read; the placement looks the tile up)"
 
 ["scenario.start_locations[]|y"]
 lo = -2147483648
 hi = 2147483647
-why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (docs/re/bic.md, CITY, UNIT, CLNY and SLOC; the placement looks the tile up)"
+why = "a scenario record's coordinate, the file's int32, which the record's reader takes unchecked (biq_city_read, biq_unit_read, biq_colony_read and biq_start_location_read; the placement looks the tile up)"
 
 ["game.per_tech_1[]|"]
 mask = 0xffffffff
@@ -1214,7 +1214,7 @@ why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.
 ["kind:claim-owner"]
 lo = 0
 hi = 31
-why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and a tile's claim may be any player's (docs/re/map.md, territory)"
+why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and a tile's claim may be any player's"
 
 ["g:history+0x20"]
 mask = 0xfffffffe
@@ -1226,12 +1226,12 @@ why = "the new game's setup's preferences (game.h, NewGame::preferences), bits o
 
 ["g:game_end_running"]
 values = [0, 1]
-why = "the end of the game's flag that it runs (docs/re/players.md, the end, step 1): in a network game the end sets it and clears it when done, so a second call while its screens run (the network game's end, 0x00479370) finds it set"
+why = "the end of the game's flag that it runs (game_end, 0x004f0e60): in a network game the end sets it and clears it when done, so a second call while its screens run (the network game's end, 0x00479370) finds it set"
 
 ["kind:hof-difficulty"]
 lo = 0
 hi = 2147483646
-why = "a DIFF record's index, at any of which a campaign is played: one of the scenario's DIFF records, whose count the section reader takes from the file (docs/re/bic.md, DIFF, 0x005952c0; only EXPR, ERAS, ESPN, WSIZ and TFRM are checked), so from 0 to any count less one"
+why = "a DIFF record's index, at any of which a campaign is played: one of the scenario's DIFF records, whose count the section reader takes from the file (scenario_read_difficulties, 0x005952c0; only EXPR, ERAS, ESPN, WSIZ and TFRM are checked), so from 0 to any count less one"
 
 ["g:_cflush"]
 lo = 0
@@ -1244,16 +1244,16 @@ why = "the byte at 0x00c9c45c of the TUTR object (0x00c9c440), which the prefere
 
 ["g:game+0x15c"]
 values = [0, 1]
-why = "game.h's is_pbem: a play-by-email game (docs/re/multiplayer.md)"
+why = "game.h's is_pbem: a play-by-email game"
 
 ["game|is_pbem"]
 values = [0, 1]
-why = "game.h's is_pbem: a play-by-email game (docs/re/multiplayer.md)"
+why = "game.h's is_pbem: a play-by-email game"
 
 ["g:zoom_city"]
 lo = -1
 hi = 2147483646
-why = "the city that Enter zooms to (docs/re/interface.md, the keys): a city's id, which the zoom key sets (0x004e24d7), a slot of the city list, which grows as cities are founded (id_list_grow), or -1, which the turn's resets write (0x004eb1e1, 0x004eb491)"
+why = "the city that Enter zooms to: a city's id, which the zoom key sets (0x004e24d7), a slot of the city list, which grows as cities are founded (id_list_grow), or -1, which the turn's resets write (0x004eb1e1, 0x004eb491)"
 
 ["map_place_start_locations:s0"]
 values = [0, 1]
@@ -1273,11 +1273,11 @@ why = "the constants that the game's call sites pass (-1, 1, 200, 228 and 259 at
 
 ["kind:key-code"]
 mask = 0x700ff
-why = "a key as the window system gives it: its virtual key (a byte) and the modifier bits that 0x00630280 adds from GetKeyState, 0x10000 Shift, 0x20000 Ctrl and 0x40000 Alt (docs/re/exe-os.md, 9; docs/re/interface.md, the keys)"
+why = "a key as the window system gives it: its virtual key (a byte) and the modifier bits that 0x00630280 adds from GetKeyState, 0x10000 Shift, 0x20000 Ctrl and 0x40000 Alt"
 
 ["kind:city-form-key"]
 mask = 0x700ff
-why = "a key as the window system gives it: its virtual key (a byte) and the modifier bits that 0x00630280 adds from GetKeyState, 0x10000 Shift, 0x20000 Ctrl and 0x40000 Alt (docs/re/exe-os.md, 9; docs/re/interface.md, the keys)"
+why = "a key as the window system gives it: its virtual key (a byte) and the modifier bits that 0x00630280 adds from GetKeyState, 0x10000 Shift, 0x20000 Ctrl and 0x40000 Alt"
 
 ["kind:key-char"]
 lo = 0
@@ -1287,7 +1287,7 @@ why = "a key's character, a byte of the window's ANSI code page: 0 for none, and
 ["kind:scen-tribe"]
 lo = 0
 hi = 75
-why = "a camp's tribe: the first not in use of its nearest city's owner's culture group's 15 (the group times 15 plus one, 0 to 74), or 0x4b for none (docs/re/map.md, the camps; add_improvement's 0x4b)"
+why = "a camp's tribe: the first not in use of its nearest city's owner's culture group's 15 (the group times 15 plus one, 0 to 74), or 0x4b for none (player_place_barbarian_camp, 0x0055f9f0; add_improvement's 0x4b)"
 
 ["kind:scen-count"]
 lo = 1
@@ -1297,50 +1297,50 @@ why = "the players besides the barbarians, which the new game's setup clamps to 
 ["game_start_players:s2"]
 lo = -1
 hi = 31
-why = "the screen player's civilization, a RACE index, or -1 from the multiplayer setup (0x0048dde0), which takes the players from the network game's records (docs/re/players.md, the start)"
+why = "the screen player's civilization, a RACE index, or -1 from the multiplayer setup (0x0048dde0), which takes the players from the network game's records"
 
 ["map_place_scenario_unit:s0"]
 lo = 0
 hi = 31
-why = "the player whose unit the scenario places, one of the game's 32: the barbarians (0) for a UNIT record of owner_type 1, a civilization's or a player's slot otherwise (docs/re/map.md, the records' owner_type)"
+why = "the player whose unit the scenario places, one of the game's 32: the barbarians (0) for a UNIT record of owner_type 1, a civilization's or a player's slot otherwise (map_place_scenario_units, 0x005d2cc0)"
 
 ["main_screen_perform_action:s0"]
 lo = 1
 hi = 22
-why = "the main screen's mode at the click (its 0x4ecc): 1 to 22, each an action at the tile (docs/re/interface.md, main_screen_perform_action)"
+why = "the main screen's mode at the click (its 0x4ecc): 1 to 22, each an action at the tile (main_screen_perform_action, 0x004e6db0)"
 
 ["file_browser_clicked:s0"]
 values = [-1, -2, 3]
-why = "the id of the browser's control clicked, which its window passes on (0x004a07e0): OK (-1), Cancel (-2) and 3 (docs/re/interface.md, the file browser)"
+why = "the id of the browser's control clicked, which its window passes on (0x004a07e0): OK (-1), Cancel (-2) and 3"
 
 ["civilopedia_show_entry:s0"]
 lo = 0
 hi = 2147483647
-why = "an index of the Civilopedia's entries, from 0 (docs/re/interface.md, civilopedia_show_entry), whose count grows with the scenario's records, counts that their readers take from the file"
+why = "an index of the Civilopedia's entries, from 0 (civilopedia_show_entry, 0x004cbc20), whose count grows with the scenario's records, counts that their readers take from the file"
 
 ["scenario.cities[]|use_auto_name"]
 lo = -2147483648
 hi = 2147483647
-why = "a CITY record's flag that the scenario's file holds (docs/re/bic.md, CITY 0x44, read and written as the others): with it set the placement names the city with the player's next city name, else the record's (docs/re/map.md, place_scenario_city); the file's int32, which the reader takes unchecked"
+why = "a CITY record's flag that the scenario's file holds (CITY 0x44, read and written as the others): with it set the placement names the city with the player's next city name, else the record's (map_place_scenario_city, 0x005d2b20); the file's int32, which the reader takes unchecked"
 
 ["scenario.units[]|use_civ_king"]
 lo = -2147483648
 hi = 2147483647
-why = "a UNIT record's flag that the scenario's file holds (docs/re/bic.md, UNIT 0x78): with it set the placement makes the civilization's king of the record's type (docs/re/map.md, the units); the file's int32, which the reader takes unchecked"
+why = "a UNIT record's flag that the scenario's file holds (UNIT 0x78): with it set the placement makes the civilization's king of the record's type (map_place_scenario_units, 0x005d2cc0); the file's int32, which the reader takes unchecked"
 
 ["scenario.colonies[]|owner"]
 lo = -2147483648
 hi = 2147483647
-why = "a CLNY record's owner, by its owner_type a civilization's RACE index or a player's slot (docs/re/bic.md, owner types): the file's int32, which the reader takes unchecked"
+why = "a CLNY record's owner, by its owner_type a civilization's RACE index or a player's slot (biq_colony_read, 0x005e0d10): the file's int32, which the reader takes unchecked"
 
 ["scenario.techs[]|flags"]
 mask = 0xffffffff
-why = "a TECH record's flags, a bit each (docs/re/bic.md, TECH): the file's dword, which the reader takes unchecked"
+why = "a TECH record's flags, a bit each (biq_tech_read, 0x005e85b0): the file's dword, which the reader takes unchecked"
 
 ["players[]|gold_key"]
 lo = -33333
 hi = 2147483647
-why = "the treasury's split that set_treasury (0x004c2350) draws: timeGetTime() % amount - 0x3039 for an amount above 0, else timeGetTime() % 0xd431 - 0x8235, so -0x8235 (-33333) at least, and below the amount (docs/re/players.md, gold_key)"
+why = "the treasury's split that set_treasury (0x004c2350) draws: timeGetTime() % amount - 0x3039 for an amount above 0, else timeGetTime() % 0xd431 - 0x8235, so -0x8235 (-33333) at least, and below the amount"
 
 ["players[]|unknown_11e4[]"]
 values = [0, 1]
@@ -1349,16 +1349,16 @@ why = "a byte per other player, 0 from the constructor (0x004c2fcc), that the di
 ["cities[]|ctpg.losses"]
 lo = 0
 hi = 2147483647
-why = "a count, 0 when the city is set up (city.h, CityCtpg::losses), that catching the plague sets to one and the plague's turn makes one more for each unit it kills (docs/re/map.md, city_plague_turn)"
+why = "a count, 0 when the city is set up (city.h, CityCtpg::losses), that catching the plague sets to one and the plague's turn makes one more for each unit it kills (city_plague_turn, 0x004b3c30)"
 
 ["scenario.unit_types[]|abilities"]
 mask = 0xffffffff
-why = "a PRTO record's abilities, a bit each (docs/re/bic.md, PRTO): the file's dword, which the reader takes unchecked"
+why = "a PRTO record's abilities, a bit each (unit_type_read, 0x005e54b0): the file's dword, which the reader takes unchecked"
 
 ["g:flavor_relation_type"]
 lo = 0
 hi = 4
-why = "conquests.ini's FlavorRelationType, which its reader (0x004406e0) keeps to 0..4, else 4 (docs/re/diplomacy.md, diplomacy_by_affinity)"
+why = "conquests.ini's FlavorRelationType, which its reader (0x004406e0) keeps to 0..4, else 4"
 
 ["g:flavor_relation_portion"]
 values = [1063675494, 1065353216, 0, 1050253722]
@@ -1370,7 +1370,7 @@ why = "game.h's Game::preferences: the same bits as game|preferences"
 
 ["game.per_tech_2[]|"]
 mask = 0xffffffff
-why = "a tech's mask that the AI's value of the tech ands with its civilization's build_often (civ3/game/player_ai.cpp; docs/re/players.md, the tech's value): RACE's build_often is the file's dword, which its reader takes unchecked (civ3/game/biq/civilization.cpp)"
+why = "a tech's mask that the AI's value of the tech ands with its civilization's build_often (civ3/game/player_ai.cpp): RACE's build_often is the file's dword, which its reader takes unchecked (civ3/game/biq/civilization.cpp)"
 
 ["kind:gui-x"]
 lo = 0
@@ -1384,7 +1384,7 @@ why = "a click's y on the screen, which the window's mouse messages give within 
 
 ["g:cursor_busy_flag"]
 values = [0, 1]
-why = "the busy cursor's byte, which the game sets and clears around its long work (docs/re/map.md, place_scenario_things' busy cursor; docs/re/exe-os.md, the wait cursor of the AI's turns, saves and loads)"
+why = "the busy cursor's byte, which the game sets and clears around its long work (0x009fe0d0: map_place_scenario_things, 0x005d1ea0, and the wait cursor's setters, 0x004f5ef0, 0x005584f0 and others)"
 
 ["kind:hof-civ"]
 lo = 1
@@ -1393,7 +1393,7 @@ why = "the campaign's civilization, a RACE index of a civilization (not the barb
 
 ["kind:espionage-choice"]
 values = [0]
-why = "a mission's choice, or none (0), which espionage_start (0x00528ca0) passes on to the mission's start: ten of its eleven call sites pass 0 (the record's calls of it pass none 9 times of 18); none makes the mission ask a popup (docs/re/espionage.md, starting a mission)"
+why = "a mission's choice, or none (0), which espionage_start (0x00528ca0) passes on to the mission's start: ten of its eleven call sites pass 0 (the record's calls of it pass none 9 times of 18); none makes the mission ask a popup"
 
 ["g:game+0x64"]
 mask = 0xfffffffe
@@ -1416,19 +1416,19 @@ why = "the game's last player's index, which the new game's start sets: the play
 
 ["g:game_setup_unknown_1b94"]
 values = [0, 1, 3]
-why = "the GAME record's campaign (docs/re/bic.md, unknown_1b94): 0 for none, 1 in Conquests!, 1 and 3 in Mesopotamia and Fall of Rome"
+why = "the GAME record's campaign (unknown_1b94): 0 for none, 1 in Conquests!, 1 and 3 in Mesopotamia and Fall of Rome"
 
 ["scenario|game_setup.unknown_1b94"]
 values = [0, 1, 3]
-why = "the GAME record's campaign (docs/re/bic.md, unknown_1b94): 0 for none, 1 in Conquests!, 1 and 3 in Mesopotamia and Fall of Rome"
+why = "the GAME record's campaign (unknown_1b94): 0 for none, 1 in Conquests!, 1 and 3 in Mesopotamia and Fall of Rome"
 
 ["g:game_setup_debug_mode"]
 values = [0, 1]
-why = "the GAME record's debug_mode (docs/re/bic.md, 0x24), a flag the scenario's file holds and the game reads both ways: set, a new game starts the main screen's debug mode (civ3/game/turn_loop.cpp) and the end clears it (civ3/game/victory.cpp); the install's files have it 0"
+why = "the GAME record's debug_mode (0x24), a flag the scenario's file holds and the game reads both ways: set, a new game starts the main screen's debug mode (civ3/game/turn_loop.cpp) and the end clears it (civ3/game/victory.cpp); the install's files have it 0"
 
 ["scenario|game_setup.debug_mode"]
 values = [0, 1]
-why = "the GAME record's debug_mode (docs/re/bic.md, 0x24), a flag the scenario's file holds and the game reads both ways: set, a new game starts the main screen's debug mode (civ3/game/turn_loop.cpp) and the end clears it (civ3/game/victory.cpp); the install's files have it 0"
+why = "the GAME record's debug_mode (0x24), a flag the scenario's file holds and the game reads both ways: set, a new game starts the main screen's debug mode (civ3/game/turn_loop.cpp) and the end clears it (civ3/game/victory.cpp); the install's files have it 0"
 
 ["g:menu_border"]
 values = [1, 2]
@@ -1453,7 +1453,7 @@ why = "a key's flag that 0x0062baa4 sets to 1 and the main screen's keys and tur
 ["g:main_screen+0x4ecc"]
 lo = 0
 hi = 22
-why = "the main screen's mode: 0 for none, else one of the actions at a tile, 1 to 22 (docs/re/interface.md, main_screen_perform_action)"
+why = "the main screen's mode: 0 for none, else one of the actions at a tile, 1 to 22 (main_screen_perform_action, 0x004e6db0)"
 
 ["kind:phase-tech-known"]
 lo = 0
@@ -1497,7 +1497,7 @@ why = "a player's slot for the scenario's placements, of a game's 32 players: th
 ["scenario.cities[]|owner"]
 lo = -2147483648
 hi = 2147483647
-why = "a CITY record's owner, by its owner_type a civilization's RACE index or a player's slot (docs/re/bic.md, owner types): the file's int32, which the reader takes unchecked"
+why = "a CITY record's owner, by its owner_type a civilization's RACE index or a player's slot (biq_city_read, 0x005e0870): the file's int32, which the reader takes unchecked"
 
 ["kind:command"]
 values = [1, 2, 4, 8, 16, 32, 64, 268435457, 268435458, 268435460, 268435464, 268435472, 268435488, 268435520, 268435584, 268435712, 268435968, 268468224, 269484032, 270532608, 536870913, 536870914, 536870916, 536870920, 536870928, 536870944, 536870976, 536871040, 536871168, 536871424, 536871936, 536872960, 536875008, 536879104, 536887296, 536903680, 536936448, 805306369, 805306370, 805306372, 805306376, 805306384, 1073741825, 1073741826, 1073741828, 1073741832, 1073741840, 1073741856, 1073741888, 1073741952, 1073742080, 1073742336, 1073742848, 1073743872, 1073745920, 1073750016, 1073758208, 1073774592, 1073807360]
@@ -1506,42 +1506,42 @@ why = "an action the commands' check knows (unit_commands.COMMANDS, UnitType::Ac
 ["kind:gui-button"]
 lo = 0
 hi = 59
-why = "a button of the main interface: one of the 42 command buttons (0 to 41) or one of its own (0x2a to 0x3b), as the buttons pass their own ids (docs/re/interface.md, the main interface)"
+why = "a button of the main interface: one of the 42 command buttons (0 to 41) or one of its own (0x2a to 0x3b), as the buttons pass their own ids (main_gui_button_press, 0x005577f0)"
 
 ["g:game_setup_unknown_1a72"]
 lo = 0
 hi = 255
-why = "a byte of the GAME record's (docs/re/bic.md, unknown_1a72), the file's, which its reader takes unchecked, and which the new game's setup sets to 1 (0x005a2954) and the single-player setup to its own (0x0054e6a6)"
+why = "a byte of the GAME record's (unknown_1a72), the file's, which its reader takes unchecked, and which the new game's setup sets to 1 (0x005a2954) and the single-player setup to its own (0x0054e6a6)"
 
 ["kind:river-length"]
 lo = 0
 hi = 21
-why = "a river's course's steps from its mouth: a fork passes its branches one more, and a course of more than 20 steps ends at once (docs/re/map.md, river_course), so the course sees up to 21 and what it calls up to 20"
+why = "a river's course's steps from its mouth: a fork passes its branches one more, and a course of more than 20 steps ends at once (civ3/game/map_rivers.cpp, river_course), so the course sees up to 21 and what it calls up to 20"
 
 ["kind:river-straight"]
 lo = 0
 hi = 21
-why = "a course's steps straight on, one more for each straight branch of a fork and at most its length (docs/re/map.md, river_fork), which ends past 20"
+why = "a course's steps straight on, one more for each straight branch of a fork and at most its length (civ3/game/map_rivers.cpp, river_fork), which ends past 20"
 
 ["kind:river-divisor"]
 lo = 0
 hi = 1048576
-why = "an edge appeal's divisor, 2^(straight - 1) after two or more steps straight (docs/re/map.md, river_course), of up to 21 steps, or 0 or 2"
+why = "an edge appeal's divisor, 2^(straight - 1) after two or more steps straight (civ3/game/map_rivers.cpp, river_course), of up to 21 steps, or 0 or 2"
 
 ["kind:river-rank"]
 lo = 1
 hi = 49
-why = "the place around a tile that river_edge_appeal passes, n + 1 for neighbor_offset 0 to 48 (docs/re/map.md, river_edge_appeal)"
+why = "the place around a tile that river_edge_appeal passes, n + 1 for neighbor_offset 0 to 48 (civ3/game/map_rivers.cpp, river_edge_appeal)"
 
 ["kind:river-x"]
 lo = 0
 hi = 723
-why = "a place on the map's grid of half tiles, twice a map's width of up to 362 (docs/re/map.md, the rivers' places)"
+why = "a place on the map's grid of half tiles, twice a map's width of up to 362 (civ3/game/map_rivers.cpp)"
 
 ["kind:river-y"]
 lo = 0
 hi = 723
-why = "a place on the map's grid of half tiles, twice a map's height of up to 362 (docs/re/map.md, the rivers' places)"
+why = "a place on the map's grid of half tiles, twice a map's height of up to 362 (civ3/game/map_rivers.cpp)"
 
 ["kind:river-edge-y"]
 lo = 0
@@ -1565,11 +1565,11 @@ why = "a tile around another, as the rivers' code passes it on the map (a map is
 
 ["g:scenario_fantasy"]
 values = [0, 1]
-why = "the GAME record's unknown_b0 (docs/re/bic.md), a flag the scenario's file holds: 1 makes the resolver (scenario_resolve, 0x00598580) search \"Fantasy\" too; the install's files have it 0, a scenario made in the editor either way"
+why = "the GAME record's unknown_b0, a flag the scenario's file holds: 1 makes the resolver (scenario_resolve, 0x00598580) search \"Fantasy\" too; the install's files have it 0, a scenario made in the editor either way"
 
 ["scenario|game_setup.unknown_b0"]
 values = [0, 1]
-why = "the GAME record's unknown_b0 (docs/re/bic.md), a flag the scenario's file holds: 1 makes the resolver (scenario_resolve, 0x00598580) search \"Fantasy\" too; the install's files have it 0, a scenario made in the editor either way"
+why = "the GAME record's unknown_b0, a flag the scenario's file holds: 1 makes the resolver (scenario_resolve, 0x00598580) search \"Fantasy\" too; the install's files have it 0, a scenario made in the editor either way"
 
 ["kind:bombard-direction"]
 lo = 1
@@ -1579,12 +1579,12 @@ why = "neighbor_offset's index of the target around the bombarder, in rings: 1 t
 ["player_cancel_pact:s2"]
 lo = 0
 hi = 31
-why = "a treaty's or a player's deal item's sub-kind (docs/re/diplomacy.md, the deals' kinds): kind 0's treaties are 0 (peace) to 2 (a right of passage), kinds 1 and 2 name a player, 1 to 31; its callers pass kinds 0 to 2"
+why = "a treaty's or a player's deal item's sub-kind (player_apply_deal_item, 0x00502d90): kind 0's treaties are 0 (peace) to 2 (a right of passage), kinds 1 and 2 name a player, 1 to 31; its callers pass kinds 0 to 2"
 
 ["player_deal_holds:s2"]
 lo = 0
 hi = 31
-why = "a treaty's or a player's deal item's sub-kind (docs/re/diplomacy.md, the deals' kinds): kind 0's treaties are 0 (peace) to 2 (a right of passage), kinds 1 and 2 name a player, 1 to 31; its callers pass kinds 0 and 1"
+why = "a treaty's or a player's deal item's sub-kind (player_apply_deal_item, 0x00502d90): kind 0's treaties are 0 (peace) to 2 (a right of passage), kinds 1 and 2 name a player, 1 to 31; its callers pass kinds 0 and 1"
 
 ["g:mp_game_type"]
 lo = 0
@@ -1624,31 +1624,31 @@ why = "the count of the popups whose modal loops run, which popup_show raises ar
 ["game_set_up:s0"]
 lo = 0
 hi = 3
-why = "the setup's mode (civ3/game/new_game.cpp, mode_new 0, mode_automatic 2, mode_scenario 3; docs/re/players.md, the setup): 0 for a new game whose players' choices the screen asks, as the recorded games' 1 to 3 have the others"
+why = "the setup's mode (civ3/game/new_game.cpp, mode_new 0, mode_automatic 2, mode_scenario 3): 0 for a new game whose players' choices the screen asks, as the recorded games' 1 to 3 have the others"
 
 ["units[]|owner"]
 lo = 0
 hi = 31
-why = "a unit's player, an index into the game's 32 players (docs/re/units.md, owner)"
+why = "a unit's player, an index into the game's 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98)"
 
 ["kind:site-seed"]
 lo = 0
 hi = 65534
-why = "the start locations' seed offset: 0 from the map's generation, random_int(0xffff) from a scenario with too few start locations (docs/re/map.md, place_start_locations)"
+why = "the start locations' seed offset: 0 from the map's generation, random_int(0xffff) from a scenario with too few start locations (map_place_start_locations, 0x005eeee0; its call in civ3/game/map_generate.cpp)"
 
 ["kind:site-slot"]
 values = [-1, 1]
-why = "the middle start's slot: the generation passes -1 or 1, a scenario's -1 (docs/re/map.md, place_start_locations)"
+why = "the middle start's slot: the generation passes -1 or 1, a scenario's -1 (map_place_start_locations, 0x005eeee0; its call in civ3/game/map_generate.cpp)"
 
 ["kind:site-coastal"]
 lo = 0
 hi = 31
-why = "the coastal starts' count: the generation passes the count of players whose civilization is seafaring (civ3/game/new_game.cpp), of up to 31, a scenario's 0 (docs/re/map.md, place_start_locations)"
+why = "the coastal starts' count: the generation passes the count of players whose civilization is seafaring (civ3/game/new_game.cpp), of up to 31, a scenario's 0 (map_place_start_locations, 0x005eeee0; its call in civ3/game/map_generate.cpp)"
 
 ["biq_game_setup_read:s1"]
 lo = 1073741824
 hi = 1277417229
-why = "the version the loader passes the GAME reader, major + minor * 0.01 of the file's VER# record as a float: the loader takes majors 2 to 12 (docs/re/bic.md, VER#) and any minor, a uint32, so 2.0 to 12 + 0xffffffff * 0.01"
+why = "the version the loader passes the GAME reader, major + minor * 0.01 of the file's VER# record as a float: the loader takes majors 2 to 12 (scenario_load_file, 0x00594290) and any minor, a uint32, so 2.0 to 12 + 0xffffffff * 0.01"
 
 ["_findnext:s0"]
 lo = 256
@@ -1678,7 +1678,7 @@ why = "the setup's world size (game.h, \"WorldSize\"), which the preferences' se
 ["g:map_world_size"]
 lo = -2147483648
 hi = 2147483647
-why = "the map's world size, which the scenario's WCHR record gives as the file has it: the record's reader (0x005eb1e0) freads it, its last dword (map+0x34), with no bound (docs/re/bic.md, WCHR); the setup screen's path clamps it to 0..4 (civ3/ui/front_end.cpp)"
+why = "the map's world size, which the scenario's WCHR record gives as the file has it: the record's reader (0x005eb1e0) freads it, its last dword (map+0x34), with no bound; the setup screen's path clamps it to 0..4 (civ3/ui/front_end.cpp)"
 
 ["main_screen_upgrade_all_units:s0"]
 lo = 0
@@ -1688,32 +1688,32 @@ why = "the selected unit's type, which the main screen's U key passes (civ3/ui/m
 ["scenario.leaders[]|difficulty"]
 lo = -2147483648
 hi = 2147483647
-why = "a LEAD record's difficulty, which its reader reads as the file has it (docs/re/bic.md, LEAD: only an old record's 6 turns into -2); the player setup takes it where it is not -2 (civ3/ui/front_end.cpp, player_setup_load_art)"
+why = "a LEAD record's difficulty, which its reader reads as the file has it (biq_leader_read, 0x005e4490: only an old record's 6 turns into -2); the player setup takes it where it is not -2 (civ3/ui/front_end.cpp, player_setup_load_art)"
 
 ["scenario.unit_types[]|unit_telepads.count"]
 lo = 0
 hi = 2147483647
-why = "the unit types a telepad of this type carries (docs/re/units.md, the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios have none, but the game's teleport reads them"
+why = "the unit types a telepad of this type carries (the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios have none, but the game's teleport reads them"
 
 ["scenario.unit_types[]|building_telepads.count"]
 lo = 0
 hi = 2147483647
-why = "the buildings that act as a telepad for this type (docs/re/units.md, the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios have none, but the game's teleport reads them"
+why = "the buildings that act as a telepad for this type (the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios have none, but the game's teleport reads them"
 
 ["g:scenario_base_unit_type_count"]
 lo = 0
 hi = 2147483647
-why = "the scenario's base unit types, the PRTO records whose base_type is -1 (docs/re/bic.md, base_unit_type_count), of a count the PRTO reader takes from the file unbounded"
+why = "the scenario's base unit types, the PRTO records whose base_type is -1 (unit_types_read, 0x00595c40, base_unit_type_count), of a count the PRTO reader takes from the file unbounded"
 
 ["scenario|base_unit_type_count"]
 lo = 0
 hi = 2147483647
-why = "the scenario's base unit types, the PRTO records whose base_type is -1 (docs/re/bic.md, base_unit_type_count), of a count the PRTO reader takes from the file unbounded"
+why = "the scenario's base unit types, the PRTO records whose base_type is -1 (unit_types_read, 0x00595c40, base_unit_type_count), of a count the PRTO reader takes from the file unbounded"
 
 ["espionage_choose_level:s1"]
 lo = 0
 hi = 209715199
-why = "the target city's id, a slot of the city list (docs/re/espionage.md, espionage_choose_level's city): the list starts with 100 slots (id_list.cpp's start_capacity) and id_list_grow (0x004c22c0) doubles them each time it is full, allocating 8 bytes a slot, so in the game's 2 GB of address space it holds at most 100 * 2^21 = 209715200"
+why = "the target city's id, a slot of the city list (espionage_choose_level's city, 0x005240e0): the list starts with 100 slots (id_list.cpp's start_capacity) and id_list_grow (0x004c22c0) doubles them each time it is full, allocating 8 bytes a slot, so in the game's 2 GB of address space it holds at most 100 * 2^21 = 209715200"
 
 ["scenario.governments[]|rate_cap"]
 lo = -2147483648
@@ -1723,12 +1723,12 @@ why = "a government's rate cap, which the GOVT reader reads as the file has it, 
 ["kind:tile-x"]
 lo = 0
 hi = 361
-why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
+why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
 
 ["kind:tile-y"]
 lo = 0
 hi = 361
-why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
+why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
 
 ["g:list_box_notice"]
 values = [0, 1]
@@ -1755,7 +1755,7 @@ why = "an element's size, a constant at each of its 230 calls (and at the destru
 ["territory_bounce_trespassers:s0"]
 lo = 1
 hi = 31
-why = "the civilization whose territory the player's units leave: the other side of a deal (the diplomacy's cases 0x4b and 0x47) or of a network game's message (docs/re/players.md, \"Trespassers\"), one of up to 31 civilizations (civ3/game/new_game.cpp, players_max), never the barbarians"
+why = "the civilization whose territory the player's units leave: the other side of a deal (the diplomacy's cases 0x4b and 0x47) or of a network game's message (0x0046f8b0), one of up to 31 civilizations (civ3/game/new_game.cpp, players_max), never the barbarians"
 
 
 
@@ -1763,12 +1763,12 @@ why = "the civilization whose territory the player's units leave: the other side
 ["kind:move-in-x"]
 lo = 0
 hi = 361
-why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
+why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
 
 ["kind:move-in-y"]
 lo = 0
 hi = 361
-why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (docs/re/players.md, the new game's setup, step 2), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
+why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
 
 ["kind:turn-order-id"]
 lo = 0
@@ -1818,7 +1818,7 @@ why = "the constants its calls pass: 0, 0x40, 0x41, 0x44, 0x4000 and 0x1200000 (
 ["map_change_tile_terrain:s0"]
 lo = 0
 hi = 2147483646
-why = "a terrain type, a TERR record's index: its four calls pass a terrain a job or a scenario gives (0x00461833, 0x004f4a9f, 0x0056681d, 0x005b48e9), and the TERR reader takes their count from the file (docs/re/bic.md, TERR: past the 14 for more than 14)"
+why = "a terrain type, a TERR record's index: its four calls pass a terrain a job or a scenario gives (0x00461833, 0x004f4a9f, 0x0056681d, 0x005b48e9), and the TERR reader takes their count from the file (terrains_read, 0x00596490: past the 14 for more than 14)"
 
 ["fwrite:s2"]
 lo = 0
@@ -1903,17 +1903,17 @@ why = "the scenario's BLDG records, whose count the BLDG reader takes from the f
 ["kind:move-job"]
 lo = 0
 hi = 12
-why = "a worker job's index, of the 13 TFRM records the loader always resizes the array to (docs/re/bic.md, a count the loader does not expect), which the jobs' callers walk"
+why = "a worker job's index, of the 13 TFRM records the loader always resizes the array to (scenario_read_worker_jobs, 0x00596990), which the jobs' callers walk"
 
 ["map_grow_region:s2"]
 lo = 0
 hi = 65534
-why = "the region, its landmass's count of regions so far, a word that map::make_regions passes only where it is not 0xffff (docs/re/map.md, map::make_regions)"
+why = "the region, its landmass's count of regions so far, a word that map::make_regions passes only where it is not 0xffff"
 
 ["units[]|path_length"]
 lo = 0
 hi = 256
-why = "the steps of a unit's go-to path: set_state and the go-to set 0 (docs/re/units.md, Fields), set_unit_path sets 0 and adds steps by add_path_step, which stops counting at the path's 0x100 bytes (civ3/game/path_search.cpp), and pop_next_move takes one only above 0"
+why = "the steps of a unit's go-to path: set_state and the go-to set 0 (0x005b30db, 0x00461cec), set_unit_path sets 0 and adds steps by add_path_step, which stops counting at the path's 0x100 bytes (civ3/game/path_search.cpp), and pop_next_move takes one only above 0"
 
 ["unit_type_has_action:s0"]
 values = [0x10000004, 0x10000020, 0x10008000, 0x30000010]
@@ -1945,7 +1945,7 @@ why = "the owner of the city its one caller razes (city_raze, civ3/game/city_raz
 ["kind:city-bit"]
 lo = 0
 hi = 2147483646
-why = "a BLDG record's index, a bit of a city's bitmaps of the scenario's buildings (docs/re/cities.md, The parts), whose count the BLDG reader takes from the file unbounded (scenario|building_count)"
+why = "a BLDG record's index, a bit of a city's bitmaps of the scenario's buildings, whose count the BLDG reader takes from the file unbounded (scenario|building_count)"
 
 ["map_in_bounds:s0"]
 lo = -2147483648
@@ -1970,7 +1970,7 @@ why = "a tile's y plus the y offset of a tile around it that its callers add, ne
 ["units[]|damage"]
 lo = 0
 hi = 2147483647
-why = "hit points lost, never below 0 (docs/re/units.md, Fields, damage): below the unit's hit points, its EXPR record's base_hit_points plus its type's hit_point_bonus, both a file's values that their readers take unbounded (docs/re/bic.md), and an army's the sum of its units' (0x005bccaf)"
+why = "hit points lost, never below 0: below the unit's hit points, its EXPR record's base_hit_points plus its type's hit_point_bonus, both a file's values that their readers take unbounded (biq_experience_read, 0x005e1ad0, and unit_type_read, 0x005e54b0), and an army's the sum of its units' (0x005bccaf)"
 
 ["date_set_turn:s0"]
 lo = 0
@@ -1980,42 +1980,42 @@ why = "a turn of the game: the game's turn, a city's founding turn (or year_to_t
 ["scenario.colonies[]|owner_type"]
 lo = -2147483648
 hi = 2147483647
-why = "a CLNY record's owner type, the file's int32, which the reader takes unchecked: the placement tells 0 to 3 apart (anyone, the barbarians, a civilization, a player) and places nothing for others (docs/re/map.md, the scenario's records' owner_type)"
+why = "a CLNY record's owner type, the file's int32, which the reader takes unchecked: the placement tells 0 to 3 apart (anyone, the barbarians, a civilization, a player) and places nothing for others (map_place_scenario_colony, 0x005d24b0)"
 
 ["scenario.colonies[]|improvement"]
 lo = -2147483648
 hi = 2147483647
-why = "a CLNY record's improvement, the file's int32, which the reader takes unchecked: the placement makes a colony, an airfield, a radar tower or an outpost for 0 to 3 and nothing for others (docs/re/map.md, map::place_scenario_colony)"
+why = "a CLNY record's improvement, the file's int32, which the reader takes unchecked: the placement makes a colony, an airfield, a radar tower or an outpost for 0 to 3 and nothing for others (map_place_scenario_colony, 0x005d24b0)"
 
 ["biq_game_setup_set_playable_civ_count:s0"]
 lo = 0
 hi = 268435455
-why = "the GAME record's count of playable civilizations, the file's, which its reader takes unbounded but for its allocation: set_playable_civ_count (0x005e3610) allocates an array of 4 bytes each for the civilizations and the alliances (docs/re/bic.md, GAME), so a negative count, or one past the game's 2 GB, ends the load"
+why = "the GAME record's count of playable civilizations, the file's, which its reader takes unbounded but for its allocation: set_playable_civ_count (0x005e3610) allocates an array of 4 bytes each for the civilizations and the alliances, so a negative count, or one past the game's 2 GB, ends the load"
 
 ["scenario|game_setup.playable_civ_count"]
 lo = 0
 hi = 268435455
-why = "the GAME record's count of playable civilizations, the file's, which its reader takes unbounded but for its allocation: set_playable_civ_count (0x005e3610) allocates an array of 4 bytes each for the civilizations and the alliances (docs/re/bic.md, GAME), so a negative count, or one past the game's 2 GB, ends the load"
+why = "the GAME record's count of playable civilizations, the file's, which its reader takes unbounded but for its allocation: set_playable_civ_count (0x005e3610) allocates an array of 4 bytes each for the civilizations and the alliances, so a negative count, or one past the game's 2 GB, ends the load"
 
 ["g:scenario_biq_major"]
 lo = 2
 hi = 12
-why = "the scenario's VER# major (scenario|version.major, at 0x009c3508 + 0x8cc + 0xc): the loader ends the load with 7 for one outside 2..12 (docs/re/bic.md, VER#)"
+why = "the scenario's VER# major (scenario|version.major, at 0x009c3508 + 0x8cc + 0xc): the loader ends the load with 7 for one outside 2..12 (scenario_load_file, 0x00594290)"
 
 ["g:scenario_biq_minor"]
 lo = -2147483648
 hi = 2147483647
-why = "the scenario's VER# minor (scenario|version.minor, at 0x009c3508 + 0x8cc + 0x10), the file's 32 bits, which the VER# reader takes unchecked (docs/re/bic.md, VER#)"
+why = "the scenario's VER# minor (scenario|version.minor, at 0x009c3508 + 0x8cc + 0x10), the file's 32 bits, which the VER# reader takes unchecked (biq_version_read, 0x005e8180)"
 
 ["g:new_game+0x1b8"]
 lo = -2147483648
 hi = 2147483647
-why = "the new game's seed, conquests.ini's WorldSeed (docs/re/exe-os.md, the preferences; civ3/game/prefs.cpp), a number the file holds that prefs_read_int takes as it is"
+why = "the new game's seed, conquests.ini's WorldSeed (civ3/game/prefs.cpp), a number the file holds that prefs_read_int takes as it is"
 
 ["kind:site-player"]
 lo = -2147483648
 hi = 2147483647
-why = "the player whose city the site is for: its six calls (0x0044249d, 0x0045f687, 0x00476239, 0x004db0a9, 0x004dd9cd, 0x005c20ca) push a player passed on or read from a unit's or the screen's fields, with nothing bounding it before the call, and the test itself compares it only with a building's owner (docs/re/map.md, map::city_site_blocked)"
+why = "the player whose city the site is for: its six calls (0x0044249d, 0x0045f687, 0x00476239, 0x004db0a9, 0x004dd9cd, 0x005c20ca) push a player passed on or read from a unit's or the screen's fields, with nothing bounding it before the call, and the test itself compares it only with a building's owner"
 
 ["diplomacy_item_lasts:s0"]
 lo = -2147483648
@@ -2030,7 +2030,7 @@ why = "a deal item's sub-kind, which its four calls read from the item (0x004413
 ["players[]|victory_points[]"]
 lo = 0
 hi = 2147483647
-why = "sums that start at 0 and only grow (civ3/game/player_start.cpp, score.cpp, player_techs.cpp, city_capture.cpp): by the GAME record's points for a tech, a city, a victory location or a unit (docs/re/bic.md, GAME, victory_point_limit to capture_special_unit_vp), a file's values, and the flag units owed; the victory point limit ends a game only where that victory is on"
+why = "sums that start at 0 and only grow (civ3/game/player_start.cpp, score.cpp, player_techs.cpp, city_capture.cpp): by the GAME record's points for a tech, a city, a victory location or a unit (biq_game_setup_read, 0x005e26e0: victory_point_limit to capture_special_unit_vp), a file's values, and the flag units owed; the victory point limit ends a game only where that victory is on"
 
 ["trade_net_connected:s2"]
 lo = -1
@@ -2040,7 +2040,7 @@ why = "the player whose connection counts: -1 for either city's owner, or a city
 ["kind:noise-seed"]
 lo = -2147483648
 hi = 2147483647
-why = "a noise map's seed: the map's seed plus a step's constant, its complement or plus 113 a retry (docs/re/map.md, the land's maps), where the map's seed is the world seed, conquests.ini's WorldSeed as it is, or timeGetTime() for 0 (docs/re/map.md, map::generate): any 32 bits"
+why = "a noise map's seed: the map's seed plus a step's constant, its complement or plus 113 a retry (civ3/game/map_generation.cpp), where the map's seed is the world seed, conquests.ini's WorldSeed as it is, or timeGetTime() for 0 (map_generate, 0x005eb580): any 32 bits"
 
 ["_dosmaperr:s0"]
 lo = 0
@@ -2060,7 +2060,7 @@ why = "an id that nothing bounds before the lookup, which checks it against the 
 ["kind:query-civ"]
 lo = -2147483648
 hi = 2147483647
-why = "a player's civilization, which the alliance's 84 calls read from players[].race (0x00a52eb8 + 0x20e4 a player) with nothing bounding it before the call; a scenario's LEAD record's civ sets it, the file's, which the reader takes unchecked (docs/re/bic.md, LEAD)"
+why = "a player's civilization, which the alliance's 84 calls read from players[].race (0x00a52eb8 + 0x20e4 a player) with nothing bounding it before the call; a scenario's LEAD record's civ sets it, the file's, which the reader takes unchecked (biq_leader_read, 0x005e4490)"
 
 ["cities[]|population.size"]
 lo = -2147483648
@@ -2120,37 +2120,37 @@ why = "a message: its calls push 21, 24, 25 and 41, set_their_message passes on 
 ["int_list_contains:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "a unit type its calls ask about: a unit's type (its 0x40, 0x005b660d, 0x005c4ec0), which a scenario's UNIT record's unit_type gives, the file's, which the reader takes unchecked (docs/re/bic.md, UNIT), or one found before (0x004c0faf, 0x005b65de)"
+why = "a unit type its calls ask about: a unit's type (its 0x40, 0x005b660d, 0x005c4ec0), which a scenario's UNIT record's unit_type gives, the file's, which the reader takes unchecked (biq_unit_read, 0x005eada0), or one found before (0x004c0faf, 0x005b65de)"
 
 ["tile_set_land_base:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "the land base's type: a virtual method of the tile (slot 0x4, docs/re/map.md, the vtable), and of the code's 318 calls through a slot 0x4, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 0 to 3"
+why = "the land base's type: a virtual method of the tile (slot 0x4), and of the code's 318 calls through a slot 0x4, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 0 to 3"
 
 ["tile_set_water_base:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "the water base's type: a virtual method of the tile (slot 0x8, docs/re/map.md, the vtable), and of the code's 424 calls through a slot 0x8, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 2 and 11 to 13"
+why = "the water base's type: a virtual method of the tile (slot 0x8), and of the code's 424 calls through a slot 0x8, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 2 and 11 to 13"
 
 ["tile_set_terrain:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "the terrain type: a virtual method of the tile (slot 0xc, docs/re/map.md, the vtable), and of the code's 146 calls through a slot 0xc, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 0 to 13"
+why = "the terrain type: a virtual method of the tile (slot 0xc), and of the code's 146 calls through a slot 0xc, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 0 to 13"
 
 ["tile_scalar_deleting_destructor:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "the deleting destructor's flags: a virtual method of the tile (slot 0x10, docs/re/map.md, the vtable), and of the code's 114 calls through a slot 0x10, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 1"
+why = "the deleting destructor's flags: a virtual method of the tile (slot 0x10), and of the code's 114 calls through a slot 0x10, which most classes have, those on a tile cannot be told apart from the others', so any value such a caller passes is allowed; the tile's own callers (set_terrain_at, the upgrade, the reset, civ3/game/tile_methods.cpp) pass 1"
 
 ["neighbor_offset:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "an index that nothing bounds before the call: 317 of its 326 calls push one computed (loop counters to a reach, draws, a city's worked tile byte, a direction), and the function itself finds a ring for any (docs/re/map.md, neighbor_offset)"
+why = "an index that nothing bounds before the call: 317 of its 326 calls push one computed (loop counters to a reach, draws, a city's worked tile byte, a direction), and the function itself finds a ring for any"
 
 ["unit_type_max_move_points:s1"]
 lo = -2147483648
 hi = 2147483647
-why = "the player that moves the type's unit: its 24 calls pass a unit's owner (its 0x34), a city's owner byte (its 0x28) or one computed before (20 of them), which nothing bounds before the call; a scenario's UNIT record's owner gives a unit's, the file's, which the reader takes unchecked (docs/re/bic.md, UNIT)"
+why = "the player that moves the type's unit: its 24 calls pass a unit's owner (its 0x34), a city's owner byte (its 0x28) or one computed before (20 of them), which nothing bounds before the call; a scenario's UNIT record's owner gives a unit's, the file's, which the reader takes unchecked (biq_unit_read, 0x005eada0)"
 
 ["scenario.map.tiles[]|resource"]
 lo = -2147483648
@@ -2162,12 +2162,12 @@ lo = -2147483648
 hi = 2147483647
 why = "the tile's word at 0x0c, which dataio_size's only callers, the tiles' (a tile's DataIO), hold across nearly all of its 32 bits in real games: from -2071683066 to 2088506992 in 46 million tiles, so nothing in the game bounds it"
 
-# The window manager (issue #275; docs/re/engine-windows.md).
+# The window manager (issue #275).
 
 ["g:window_root_count"]
 lo = 0
 hi = 128
-why = "the roots' count: window_register_root (0x00607f30) adds one with no check, and window_create_base, its only caller (0x006040db), ends the program with \"Too many parents\" where there are already 0x80 (docs/re/engine-windows.md, \"Making a window\"); window_unregister_root takes one away"
+why = "the roots' count: window_register_root (0x00607f30) adds one with no check, and window_create_base, its only caller (0x006040db), ends the program with \"Too many parents\" where there are already 0x80; window_unregister_root takes one away"
 
 ["g:window_drawing_count"]
 lo = 0
@@ -2176,17 +2176,17 @@ why = "the drawing order's count: windows_update (0x00607ec0) clears it and wind
 
 ["g:color_key"]
 values = [-2147420129, -2147451873]
-why = "the colour key that start-up sets by jgl's pixel format (slot 0xb4 at 0x0056c463): 0x8000f81f for RGB565, else 0x80007c1f (docs/re/exe-os.md, step 12)"
+why = "the colour key that start-up sets by jgl's pixel format (slot 0xb4 at 0x0056c463): 0x8000f81f for RGB565, else 0x80007c1f"
 
 ["g:window_cursor_x"]
 lo = -31
 hi = 8191
-why = "the software cursor's left: window_cursor_update takes the pointer's x less the image's hotspot (0..31, which 0x0054d3e0 scans in 32 columns), on a screen that start-up makes up to 8192 wide (KeepRes, docs/re/exe-os.md, step 9)"
+why = "the software cursor's left: window_cursor_update takes the pointer's x less the image's hotspot (0..31, which 0x0054d3e0 scans in 32 columns), on a screen that start-up makes up to 8192 wide (KeepRes, WinMain's 0x0056c2d3..0x0056c3f0)"
 
 ["g:window_cursor_y"]
 lo = -31
 hi = 8191
-why = "the software cursor's top: window_cursor_update takes the pointer's y less the image's hotspot (0..31, which 0x0054d3e0 scans in 32 rows), on a screen that start-up makes up to 8192 high (KeepRes, docs/re/exe-os.md, step 9)"
+why = "the software cursor's top: window_cursor_update takes the pointer's y less the image's hotspot (0..31, which 0x0054d3e0 scans in 32 rows), on a screen that start-up makes up to 8192 high (KeepRes, WinMain's 0x0056c2d3..0x0056c3f0)"
 
 ["g:window_cursor_width"]
 values = [0, 32]
@@ -2281,17 +2281,17 @@ why = "the height to fit: window_resize_base (0x00604fe5), window_open (0x006050
 ["window_set_cursor_image:s1"]
 lo = 0
 hi = 31
-why = "the cursor image's hotspot: the 44 callers pass one that 0x0054d3e0 finds by scanning the image's 32 columns (docs/re/engine-windows.md, \"Small methods\")"
+why = "the cursor image's hotspot: the 44 callers pass one that 0x0054d3e0 finds by scanning the image's 32 columns"
 
 ["window_set_cursor_image:s2"]
 lo = 0
 hi = 31
-why = "the cursor image's hotspot: the 44 callers pass one that 0x0054d3e0 finds by scanning the image's 32 rows (docs/re/engine-windows.md, \"Small methods\")"
+why = "the cursor image's hotspot: the 44 callers pass one that 0x0054d3e0 finds by scanning the image's 32 rows"
 
 ["window_character:s0"]
 lo = 0
 hi = 255
-why = "a typed character: the windows' slot 0x14c takes jgl's WM_CHAR wParam, any ANSI character (docs/re/jgl.md, the window procedure)"
+why = "a typed character: the windows' slot 0x14c takes jgl's WM_CHAR wParam, any ANSI character"
 
 ["text_field_set_focus:s0"]
 values = [0, 1]
@@ -2299,7 +2299,7 @@ why = "whether the field takes the focus: the controls' focus slot 0xf0, which t
 
 ["window_route_right_down:s0"]
 values = [0, 1]
-why = "whether the press is a double click: engine_sink_right_down (0x00630540), slot 0x158's only caller, forwards jgl's sink[9] argument, 0 for WM_RBUTTONDOWN and 1 for WM_RBUTTONDBLCLK (docs/re/jgl.md, the window procedure)"
+why = "whether the press is a double click: engine_sink_right_down (0x00630540), slot 0x158's only caller, forwards jgl's sink[9] argument, 0 for WM_RBUTTONDOWN and 1 for WM_RBUTTONDBLCLK"
 
 # The engine's controls (0x0060a0f0 to 0x00626000): the values their callers compute
 # and pass unchecked, the window manager's pointer and keys, and the globals the
@@ -2308,339 +2308,339 @@ why = "whether the press is a double click: engine_sink_right_down (0x00630540),
 ["kind:engine-control-pointer"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages; the kind is both coordinates"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages; the kind is both coordinates"
 
 ["kind:control-scroll-point"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages; the kind is both coordinates"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages; the kind is both coordinates"
 
 ["kind:picker-point"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages; the kind is both coordinates"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages; the kind is both coordinates"
 
 ["kind:list-box-x"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:list-box-y"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:list-box-press-x"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:list-box-press-y"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:check-box-x"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:check-box-y"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:menu-x"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:menu-y"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:edit-field-x"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:edit-field-y"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:drop-list-x"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:drop-list-y"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:drop-list-press-x"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:drop-list-press-y"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:choice-x"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:choice-y"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:choice-press-x"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["kind:choice-press-y"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages"
 
 ["button_mouse_leave:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_mouse_leave is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_mouse_leave is a window's mouse slot, called only through its vtable)"
 
 ["button_mouse_leave:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_mouse_leave is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_mouse_leave is a window's mouse slot, called only through its vtable)"
 
 ["button_press:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_press is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_press is a window's mouse slot, called only through its vtable)"
 
 ["button_press:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_press is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_press is a window's mouse slot, called only through its vtable)"
 
 ["button_release:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_release is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_release is a window's mouse slot, called only through its vtable)"
 
 ["button_release:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_release is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_release is a window's mouse slot, called only through its vtable)"
 
 ["control_ignore:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (control_ignore is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (control_ignore is a window's mouse slot, called only through its vtable)"
 
 ["control_ignore:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (control_ignore is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (control_ignore is a window's mouse slot, called only through its vtable)"
 
 ["button_click:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_click is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_click is a window's mouse slot, called only through its vtable)"
 
 ["button_click:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_click is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (button_click is a window's mouse slot, called only through its vtable)"
 
 ["scroll_bar_mouse_leave:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_mouse_leave is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_mouse_leave is a window's mouse slot, called only through its vtable)"
 
 ["scroll_bar_mouse_leave:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_mouse_leave is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_mouse_leave is a window's mouse slot, called only through its vtable)"
 
 ["scroll_bar_release:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_release is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_release is a window's mouse slot, called only through its vtable)"
 
 ["scroll_bar_release:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_release is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_release is a window's mouse slot, called only through its vtable)"
 
 ["scroll_bar_drop:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_drop is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_drop is a window's mouse slot, called only through its vtable)"
 
 ["scroll_bar_drop:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_drop is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (scroll_bar_drop is a window's mouse slot, called only through its vtable)"
 
 ["list_box_notice_78:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_notice_78 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_notice_78 is a window's mouse slot, called only through its vtable)"
 
 ["list_box_notice_78:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_notice_78 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_notice_78 is a window's mouse slot, called only through its vtable)"
 
 ["list_box_parent_slot_74:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_parent_slot_74 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_parent_slot_74 is a window's mouse slot, called only through its vtable)"
 
 ["list_box_parent_slot_74:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_parent_slot_74 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_parent_slot_74 is a window's mouse slot, called only through its vtable)"
 
 ["list_box_forget_hover:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_forget_hover is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_forget_hover is a window's mouse slot, called only through its vtable)"
 
 ["list_box_forget_hover:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_forget_hover is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_forget_hover is a window's mouse slot, called only through its vtable)"
 
 ["list_box_slot_70:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_70 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_70 is a window's mouse slot, called only through its vtable)"
 
 ["list_box_slot_70:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_70 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_70 is a window's mouse slot, called only through its vtable)"
 
 ["list_box_slot_74:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_74 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_74 is a window's mouse slot, called only through its vtable)"
 
 ["list_box_slot_74:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_74 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (list_box_slot_74 is a window's mouse slot, called only through its vtable)"
 
 ["check_box_forget_hover:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_forget_hover is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_forget_hover is a window's mouse slot, called only through its vtable)"
 
 ["check_box_forget_hover:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_forget_hover is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_forget_hover is a window's mouse slot, called only through its vtable)"
 
 ["check_box_slot_70:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_slot_70 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_slot_70 is a window's mouse slot, called only through its vtable)"
 
 ["check_box_slot_70:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_slot_70 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (check_box_slot_70 is a window's mouse slot, called only through its vtable)"
 
 ["radio_list_forget_hover:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (radio_list_forget_hover is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (radio_list_forget_hover is a window's mouse slot, called only through its vtable)"
 
 ["radio_list_forget_hover:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (radio_list_forget_hover is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (radio_list_forget_hover is a window's mouse slot, called only through its vtable)"
 
 ["drop_list_slot_70:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_70 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_70 is a window's mouse slot, called only through its vtable)"
 
 ["drop_list_slot_70:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_70 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_70 is a window's mouse slot, called only through its vtable)"
 
 ["drop_list_slot_74:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_74 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_74 is a window's mouse slot, called only through its vtable)"
 
 ["drop_list_slot_74:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_74 is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (drop_list_slot_74 is a window's mouse slot, called only through its vtable)"
 
 ["picker_field_mouse_move:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (picker_field_mouse_move is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (picker_field_mouse_move is a window's mouse slot, called only through its vtable)"
 
 ["picker_field_mouse_move:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (picker_field_mouse_move is a window's mouse slot, called only through its vtable)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (picker_field_mouse_move is a window's mouse slot, called only through its vtable)"
 
 ["picker_field_mouse_move:s2"]
 values = [0, 1]
-why = "the mouse slots' frame flag, which window_at_pointer (0x00609110) sets to 1 on a window's frame and 0 elsewhere (ui_defaults+0x50, docs/re/engine-windows.md)"
+why = "the mouse slots' frame flag, which window_at_pointer (0x00609110) sets to 1 on a window's frame and 0 elsewhere (ui_defaults+0x50)"
 
 ["popup_click_region:s0"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (the popup's region click, of its press slot)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (the popup's region click, of its press slot)"
 
 ["popup_click_region:s1"]
 lo = -32768
 hi = 32767
-why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped (docs/re/engine-windows.md), the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (the popup's region click, of its press slot)"
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (the popup's region click, of its press slot)"
 
 ["kind:list-box-key"]
 mask = 0x700ff
-why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives"
 
 ["kind:check-box-key"]
 mask = 0x700ff
-why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives"
 
 ["kind:menu-key"]
 mask = 0x700ff
-why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives"
 
 ["kind:edit-field-key"]
 mask = 0x700ff
-why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives"
 
 ["kind:edit-field-character-key"]
 mask = 0x700ff
-why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives"
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives"
 
 ["popup_movable1:s0"]
 mask = 0x700ff
-why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives (popup_movable1 is the popups' key slot, called through their vtables)"
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives (popup_movable1 is the popups' key slot, called through their vtables)"
 
 ["popup_movable2:s1"]
 mask = 0x700ff
-why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives (popup_movable2 is the popups' key slot, called through their vtables)"
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives (popup_movable2 is the popups' key slot, called through their vtables)"
 
 ["popup_movable2:s0"]
 lo = 0
@@ -2957,7 +2957,7 @@ why = "a picture's id: its calls pass computed ids (0x00614d90's callers' edi, e
 ["kind:list-box-scroll-how"]
 lo = -2
 hi = 2147483647
-why = "a scroll bar's id that it gives its parent's slots 0xe4 and 0xe8 (docs/re/engine-controls.md, the scroll bar): -1 a window's vertical bar (0x006043f6), -2 its horizontal one, others the ids scroll_bar_create's callers give"
+why = "a scroll bar's id that it gives its parent's slots 0xe4 and 0xe8: -1 a window's vertical bar (0x006043f6), -2 its horizontal one, others the ids scroll_bar_create's callers give"
 
 ["kind:list-box-scroll-value"]
 lo = -1
@@ -3274,7 +3274,7 @@ why = "a picture's caption: eight calls push 0, one the buffer 0x00cab2d8, two a
 
 ["popup_take_answer:s0"]
 mask = 0x700ff
-why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held (docs/re/engine-windows.md, the key dispatch); any key the keyboard gives (popup_take_answer is the popups' key slot, called through their vtables)"
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives (popup_take_answer is the popups' key slot, called through their vtables)"
 
 # The engine's text drawing, sound, event sink and start-up inputs.
 
@@ -3354,21 +3354,21 @@ why = "a fade's time in milliseconds: 1500 (0x00505d7c), 2000 (0x004e2981, 0x004
 ["engine_sink_wheel:s0"]
 lo = -32768
 hi = 32767
-why = "WM_MOUSEWHEEL's delta, the signed high word of its wParam (docs/re/jgl.md, the event sink): the platform gives the wheel's notches times 120 (on_wheel, hle/src/user32.cpp)"
+why = "WM_MOUSEWHEEL's delta, the signed high word of its wParam: the platform gives the wheel's notches times 120 (on_wheel, hle/src/user32.cpp)"
 
 ["kind:sink-x"]
 lo = -32768
 hi = 32767
-why = "a mouse message's x, the signed low word of its lParam (docs/re/jgl.md, the event sink), which the platform gives relative to the window (lparam_xy, hle/src/user32.cpp), outside it while a button holds the pointer"
+why = "a mouse message's x, the signed low word of its lParam, which the platform gives relative to the window (lparam_xy, hle/src/user32.cpp), outside it while a button holds the pointer"
 
 ["kind:sink-y"]
 lo = -32768
 hi = 32767
-why = "a mouse message's y, the signed high word of its lParam (docs/re/jgl.md, the event sink), which the platform gives relative to the window (lparam_xy, hle/src/user32.cpp), outside it while a button holds the pointer"
+why = "a mouse message's y, the signed high word of its lParam, which the platform gives relative to the window (lparam_xy, hle/src/user32.cpp), outside it while a button holds the pointer"
 
 ["engine_sink_right_down:s0"]
 values = [0, 1]
-why = "WM_RBUTTONDOWN's 0 or WM_RBUTTONDBLCLK's 1 (docs/re/jgl.md, the event sink), which the platform sends for a second press within 500 ms on a CS_DBLCLKS window (on_button, hle/src/user32.cpp)"
+why = "WM_RBUTTONDOWN's 0 or WM_RBUTTONDBLCLK's 1, which the platform sends for a second press within 500 ms on a CS_DBLCLKS window (on_button, hle/src/user32.cpp)"
 
 ["engine_sink_key:s0"]
 lo = 8

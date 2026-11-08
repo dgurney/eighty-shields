@@ -1,6 +1,5 @@
-// The scenario's buildings, its BLDG section (docs/re/bic.md, "BLDG, TECH,
-// GOVT, RACE and CTZN"): a record's init, reader and write, the array's
-// resize and the section's reader.
+// The scenario's buildings, its BLDG section: a record's init, reader and
+// write, the array's resize and the section's reader.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"

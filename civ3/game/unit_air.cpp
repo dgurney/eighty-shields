@@ -1,5 +1,5 @@
-// A unit's transport and air missions (civ3/include/civ3/game/unit.h,
-// docs/re/units.md, "Transport and air missions"): boarding a transport or
+// A unit's transport and air missions (civ3/include/civ3/game/unit.h):
+// boarding a transport or
 // an army and leaving it, a transport's passengers set down, an airdrop and
 // its landing, an airlift, a rebase, an air recon and its end, a precision
 // strike, and an aircraft's flight over a tile, where SAMs, flak and

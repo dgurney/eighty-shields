@@ -1,4 +1,4 @@
-// The players (docs/re/players.md): 32 of them in a static array, which the
+// The players: 32 of them in a static array, which the
 // community calls Leader. Not to be confused with the scenario's LEAD
 // records (biq::Leader, civ3/include/civ3/game/biq/leader.h), from which a
 // game's players are set up.
@@ -72,7 +72,7 @@ struct Culture : View<Culture, CultureLayout> {
 
 // A player's espionage, of two kinds: a record of its own, "ESPN", of 0x1c
 // to 0x3b, the diplomat's (kind 1) and the spy's (2), with the mission it
-// runs (docs/re/espionage.md). Its constructor is not hand-written.
+// runs. Its constructor is not hand-written.
 struct EspionageLayout {
 	embed<DataIO> io;                  // 0x00
 	int32_t owner;                     // 0x1c, the player; -1 from the constructor
@@ -127,9 +127,9 @@ struct Ring : View<Ring, RingLayout> {
 // A hash table, not saved (C3X's Hash_Table): `buckets` holds {key, value}
 // pairs, which a look-up probes from the slot key_index gives, one after
 // another round to it. The player's holds the improvements its cities have
-// without building them (C3X's Auto_Improvements, docs/re/cities.md, "The
-// queries"): a building's index for all of them, (landmass + 1) * the
-// building count + the index for those on a landmass.
+// without building them (C3X's Auto_Improvements): a building's index for
+// all of them, (landmass + 1) * the building count + the index for those on
+// a landmass.
 struct PlayerHashLayout {
 	uint32_t vtable;                   // 0x00, 7 slots
 	uint32_t buckets;                  // 0x04, bucket_count {key, value} pairs, or null; freed by the destructor
@@ -149,7 +149,7 @@ struct PlayerHash : View<PlayerHash, PlayerHashLayout> {
 	static constexpr uint32_t bucket_size = 8;
 };
 
-// A player, of a class with an abstract base (docs/re/players.md): the base
+// A player, of a class with an abstract base: the base
 // has all the fields and the record functions, the class only overrides the
 // virtual methods. The record is the DataIO's block, 0x1c to 0x15b7, and raw
 // data after it: the lists, the arrays the pointers at 0x15dc to 0x1618
@@ -202,7 +202,7 @@ struct PlayerLayout {
 	int32_t unknown_c30[32];           // 0x0c30
 	int32_t unknown_cb0[32];           // 0x0cb0, by other: the war weariness toward it [likely: players::war_weariness averages it]
 	uint8_t at_war[32];                // 0x0d30, by other: not 0 when at war
-	uint8_t embassy[32];               // 0x0d50, by other: an embassy with it (docs/re/diplomacy.md)
+	uint8_t embassy[32];               // 0x0d50, by other: an embassy with it
 	uint8_t spy[32];                   // 0x0d70, by other: a spy planted with it
 	uint8_t unknown_d90[32];           // 0x0d90
 	int32_t unknown_db0[32];           // 0x0db0
@@ -269,7 +269,7 @@ struct PlayerLayout {
 	gaddr<int32_t> cities_on_landmass; // 0x1610, by landmass
 	gaddr<uint8_t> unknown_1614;       // 0x1614, by GOOD record, 32 players and 3 bytes each: the resources traded
 	gaddr<uint8_t> unknown_1618;       // 0x1618, by GOOD record: its spare copies of the resource
-	embed<TripleList> lists[32];       // 0x161c, by other: the deals with it (docs/re/diplomacy.md, "Deals")
+	embed<TripleList> lists[32];       // 0x161c, by other: the deals with it
 	embed<Culture> culture;            // 0x181c
 	embed<Espionage> espionage[2];     // 0x1848, of kinds 1 and 2
 	embed<Ring> ring;                  // 0x18c0 [guess: research goals]
@@ -417,8 +417,8 @@ struct Player : View<Player, PlayerLayout> {
 	static constexpr int32_t current_record_version = 4;
 	static constexpr uint32_t count = 32;
 
-	// The relations' fields toward another player (docs/re/diplomacy.md, "The
-	// relations"), named where what writes them says what they count.
+	// The relations' fields toward another player, named where what writes
+	// them says what they count.
 	enum Relation : uint32_t {
 		deals_broken = 1,    // deals with it broken (0x00500830, 0x00503a10) [guess]
 		sneak_attacks = 3,   // wars it declared with units in the other's territory (Leader_declare_war) [guess]
@@ -502,8 +502,7 @@ struct Player : View<Player, PlayerLayout> {
 inline Array<Player, Player::count> the_players(const rc::Cpu& c) { return {c.mem, globals::players}; }
 inline Player player(const rc::Cpu& c, uint32_t i) { return the_players(c)[i]; }
 
-// The player's queries (civ3/game/player_queries.cpp, docs/re/players.md,
-// "Techs, wonders and sight").
+// The player's queries (civ3/game/player_queries.cpp).
 struct Unit;
 
 namespace players {
@@ -535,11 +534,10 @@ int32_t optimal_city_count(rc::Cpu& c, Player p);
 // maintenance, government and palace of a turn.
 void do_production_phase(rc::Cpu& c, Player p);
 
-// Its money (civ3/game/player_economy.cpp, docs/re/players.md, "Income and
-// maintenance"): the treasury set (none for less), as the sum of two fields
-// split by timeGetTime; its cities' science and gold of the turn
-// collected; its cities' gold and yields[2] summed; the gold it pays the
-// players in the game a turn; and the net of its next turn.
+// Its money (civ3/game/player_economy.cpp): the treasury set (none for
+// less), as the sum of two fields split by timeGetTime; its cities' science
+// and gold of the turn collected; its cities' gold and yields[2] summed; the
+// gold it pays the players in the game a turn; and the net of its next turn.
 void set_treasury(rc::Cpu& c, Player p, int32_t amount);
 // The treasury's split, which every change of the original's makes inline:
 // `total` (none for less) into the two fields, timeGetTime called `depth`
@@ -578,13 +576,12 @@ void limit_rates(rc::Cpu& c, Player p);
 void recompute_economy(rc::Cpu& c, Player p);
 void recompute_gains(rc::Cpu& c, Player p);
 
-// Its research (civ3/game/player_research.cpp, docs/re/players.md,
-// "Research"): its cities' science yields; whether its scientific age
-// lasts; a tech's cost (`full`: at a person's factor); that cost held
-// between the RULE's least and most turns of research at its science; the
-// turns to a tech (`left`: less the bulbs it has), 9999 without science;
-// whether it can research a tech; the research of a turn; and the Great
-// Library's techs.
+// Its research (civ3/game/player_research.cpp): its cities' science yields;
+// whether its scientific age lasts; a tech's cost (`full`: at a person's
+// factor); that cost held between the RULE's least and most turns of
+// research at its science; the turns to a tech (`left`: less the bulbs it
+// has), 9999 without science; whether it can research a tech; the research
+// of a turn; and the Great Library's techs.
 int32_t cities_science(rc::Cpu& c, Player p);
 bool in_science_age(rc::Cpu& c, Player p);
 int32_t tech_cost(rc::Cpu& c, Player p, int32_t tech, bool full);
@@ -598,15 +595,15 @@ void update_great_library(rc::Cpu& c, Player p);
 // (`goal_reached`: after the goal it reached, which leaves the goals).
 int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached);
 
-// What a new tech does (civ3/game/player_techs.cpp, docs/re/players.md,
-// "New techs and eras"), whose flags are tested by their low bytes and
-// passed on whole as the original does: the tech given (`researched`: by its research;
-// `silent`: told of only by research; `era_check`: then the eras it
-// opens), with what follows from it; its cities' tiles and builds after a
-// tech; whether it enters the next era, which it counts up; the new era's
-// techs and messages (`local`: given here in a network game too); a tech
-// it could research of its era or before (`this_era`: of its era), at
-// random; and the barbarians' uprising, on the barbarians.
+// What a new tech does (civ3/game/player_techs.cpp), whose flags are tested
+// by their low bytes and passed on whole as the original does: the tech
+// given (`researched`: by its research; `silent`: told of only by research;
+// `era_check`: then the eras it opens), with what follows from it; its
+// cities' tiles and builds after a tech; whether it enters the next era,
+// which it counts up; the new era's techs and messages (`local`: given here
+// in a network game too); a tech it could research of its era or before
+// (`this_era`: of its era), at random; and the barbarians' uprising, on the
+// barbarians.
 void unlock_technology(rc::Cpu& c, Player p, int32_t tech, uint32_t researched, uint32_t silent, uint32_t era_check);
 void after_new_tech(rc::Cpu& c, Player p);
 bool advance_era(rc::Cpu& c, Player p);
@@ -614,9 +611,8 @@ void enter_new_era(rc::Cpu& c, Player p, uint32_t silent, uint32_t local);
 int32_t era_free_tech(rc::Cpu& c, Player p, bool this_era);
 void barbarian_uprising(rc::Cpu& c, Player p);
 
-// Its government (civ3/game/player_government.cpp, docs/re/players.md,
-// "Government, anarchy and the ages"): the turns of anarchy of a player's
-// revolution, by its id (stdcall; the original's callers pass the
+// Its government (civ3/game/player_government.cpp): the turns of anarchy of
+// a player's revolution, by its id (stdcall; the original's callers pass the
 // governments' leader titles in ecx, which it does not read); its government
 // set, with its cities' resettlement and its upkeep anew; the choice of one
 // after anarchy, the AI's or the person's; a revolution into anarchy; the
@@ -634,13 +630,13 @@ void start_golden_age(rc::Cpu& c, Player p);
 void set_science_age(rc::Cpu& c, Player p, bool start);
 void update_cities_and_units(rc::Cpu& c, Player p);
 
-// The diplomacy's queries toward q (civ3/game/diplomacy.cpp,
-// docs/re/diplomacy.md): an embassy while at peace or a spy; whether a
-// mutual protection pact, a right of passage, an alliance or an embargo
-// against e may be signed, and whether maps or communications may be
-// traded; a landmass with cities of both, and a resource traded; the
-// players in the game it has contact with, is at war with, has a pact
-// with, is allied with `ally` against, and is allied with against e.
+// The diplomacy's queries toward q (civ3/game/diplomacy.cpp): an embassy
+// while at peace or a spy; whether a mutual protection pact, a right of
+// passage, an alliance or an embargo against e may be signed, and whether
+// maps or communications may be traded; a landmass with cities of both, and
+// a resource traded; the players in the game it has contact with, is at war
+// with, has a pact with, is allied with `ally` against, and is allied with
+// against e.
 bool embassy_or_spy(rc::Cpu& c, Player p, int32_t q);
 bool can_sign_pact(rc::Cpu& c, Player p, int32_t q, bool ignore_alliances);
 bool can_sign_passage(rc::Cpu& c, Player p, int32_t q, int32_t unread);
@@ -656,21 +652,19 @@ int32_t pact_count(rc::Cpu& c, Player p);
 int32_t alliances_with_count(rc::Cpu& c, Player p, int32_t ally);
 int32_t allies_against_count(rc::Cpu& c, Player p, int32_t e);
 
-// Contact, war and peace with q (civ3/game/diplomacy_war.cpp,
-// docs/re/diplomacy.md, "Contact, war and peace"): whether their units meet,
-// the contact that makes (unless `local`, through the network in a network
-// game), war for a reason (its own, or a pact's or an alliance's with a
-// third player), the end of their deals (`count`: in q's relation of deals
-// broken) and peace.
+// Contact, war and peace with q (civ3/game/diplomacy_war.cpp): whether their
+// units meet, the contact that makes (unless `local`, through the network in
+// a network game), war for a reason (its own, or a pact's or an alliance's
+// with a third player), the end of their deals (`count`: in q's relation of
+// deals broken) and peace.
 void check_contact(rc::Cpu& c, Player p, int32_t q);
 void make_contact(rc::Cpu& c, Player p, int32_t q, bool local);
 void declare_war(rc::Cpu& c, Player p, int32_t q, int32_t reason);
 void cancel_deals(rc::Cpu& c, Player p, int32_t q, bool count);
 void make_peace(rc::Cpu& c, Player p, int32_t q);
 
-// The AI's value of a deal (civ3/game/diplomacy_value.cpp,
-// docs/re/diplomacy.md, "The AI's value of a deal"): of peace with q, a
-// mutual protection pact, a right of passage, an alliance or an embargo
+// The AI's value of a deal (civ3/game/diplomacy_value.cpp): of peace with q,
+// a mutual protection pact, a right of passage, an alliance or an embargo
 // against e, communications with q, a strategic resource and a luxury, a
 // city and a unit; the tech of q's that best makes up a difference of
 // value; the third player whose regard for p in trades, pacts or passage
@@ -694,8 +688,7 @@ int32_t consider_trade(rc::Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<Tri
                        gaddr<int32_t> lasting_shortfall, gaddr<int32_t> third);
 
 // The review of its units at the start of its turn, slot 0x3c
-// (civ3/game/player_turn.cpp, docs/re/players.md, "The player's start of
-// turn").
+// (civ3/game/player_turn.cpp).
 void review_units(rc::Cpu& c, Player p);
 // The start of its turn, slot 0x40 (the same file and section): the
 // threat of intruders, its relations' decay, and an AI's grudges, wars and
@@ -703,59 +696,56 @@ void review_units(rc::Cpu& c, Player p);
 void begin_turn(rc::Cpu& c, Player p);
 
 // The barbarians' new camp on a random tile, on the barbarians
-// (civ3/game/world_turn.cpp, docs/re/map.md, "The world's turn").
+// (civ3/game/world_turn.cpp).
 void place_barbarian_camp(rc::Cpu& c, Player p);
 // Each of its units' start of turn, but those the network holds in a
 // network game [guess] (civ3/game/turn_loop.cpp).
 void begin_unit_turns(rc::Cpu& c, Player p);
 
-// What its units find (civ3/game/unit_finds.cpp, docs/re/units.md, "Huts,
-// camps and captures"): a goody hut's kind of outcome, by a draw of 20
-// against the odds of its difficulty (less one for a civilization of trait
-// 2) [players::Outcome in unit_finds.cpp]; the outcome at (x, y), again as
-// long as `done` stays 0; a hut taken by `u` (none: a city's), off its tile;
-// a barbarian camp taken; a unit of a type at its capital, in a flag game.
+// What its units find (civ3/game/unit_finds.cpp): a goody hut's kind of
+// outcome, by a draw of 20 against the odds of its difficulty (less one for
+// a civilization of trait 2) [players::Outcome in unit_finds.cpp]; the
+// outcome at (x, y), again as long as `done` stays 0; a hut taken by `u`
+// (none: a city's), off its tile; a barbarian camp taken; a unit of a type
+// at its capital, in a flag game.
 int32_t hut_kind(rc::Cpu& c, Player p);
 void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> done, Unit u);
 void take_goody_hut(rc::Cpu& c, Player p, int32_t x, int32_t y, Unit u);
 void capture_camp(rc::Cpu& c, Player p, int32_t x, int32_t y);
 void spawn_at_capital(rc::Cpu& c, Player p, int32_t type);
 
-// Its workers' jobs (civ3/game/worker_jobs.cpp, docs/re/units.md, "Workers'
-// jobs"): whether it can do a job at (x, y), by the job's own conditions,
-// the tech, the overlays the job needs and conflicts with, the territory
-// and terrain of a job that changes it, and its resources; with `ask`, the
-// screen player outside a network game confirms a job that replaces an
-// improvement or builds by a colony. Whether a city of its connected to
-// (x, y) has each resource the job needs.
+// Its workers' jobs (civ3/game/worker_jobs.cpp): whether it can do a job at
+// (x, y), by the job's own conditions, the tech, the overlays the job needs
+// and conflicts with, the territory and terrain of a job that changes it,
+// and its resources; with `ask`, the screen player outside a network game
+// confirms a job that replaces an improvement or builds by a colony. Whether
+// a city of its connected to (x, y) has each resource the job needs.
 bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, bool ask);
 bool has_resources_for_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y);
 
-// Its cities' founding (civ3/game/city_founding.cpp, docs/re/cities.md,
-// "Founding a city"). Its new city at (x, y) (C3X's Leader_create_city), at
-// `id` in the city list or for -1 at a free slot: none past 512 cities, on
-// a city or at an id in use; the units of others there despawned, the
-// tile's terrain cleared of what a city clears and its improvements of
-// what a city does not keep, the counts one more, the tile taken from the
-// area of the city whose area it was in, and the city set up
-// (cities::set_up). The name of its next city into `name`, 24 bytes: from
-// its civilization's list, round after round of it with "New" and a
-// number, or a number for a list of none, the first that no city but
+// Its cities' founding (civ3/game/city_founding.cpp). Its new city at (x, y)
+// (C3X's Leader_create_city), at `id` in the city list or for -1 at a free
+// slot: none past 512 cities, on a city or at an id in use; the units of
+// others there despawned, the tile's terrain cleared of what a city clears
+// and its improvements of what a city does not keep, the counts one more,
+// the tile taken from the area of the city whose area it was in, and the
+// city set up (cities::set_up). The name of its next city into `name`, 24
+// bytes: from its civilization's list, round after round of it with "New"
+// and a number, or a number for a list of none, the first that no city but
 // `city` has.
 City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32_t id, gaddr<const char> name,
                  bool recompute_borders);
 void next_city_name(rc::Cpu& c, Player p, gaddr<char> name, City city);
 
-// Its taking of cities (civ3/game/city_capture.cpp, docs/re/cities.md,
-// "Taking a city"). A city taken by it (C3X's Leader_capture_city), by `u`
-// (none for a culture flip or a propaganda's): the barbarians (player 0)
-// raid it instead, its walls, gold, a citizen or its production, and their
-// unit leaves; else, `involuntary`, its gold shared out, the city destroyed
-// for a lone citizen of its owner's, or razed as the taker chooses (the AI
-// by its slot_18), else kept; `converted` (a culture flip), a person asked
-// whether to take it, the AI by its slot_14. True for the barbarians
-// (player 0), whether or not they raided it; false where it changed hands
-// or went.
+// Its taking of cities (civ3/game/city_capture.cpp). A city taken by it
+// (C3X's Leader_capture_city), by `u` (none for a culture flip or a
+// propaganda's): the barbarians (player 0) raid it instead, its walls, gold,
+// a citizen or its production, and their unit leaves; else, `involuntary`,
+// its gold shared out, the city destroyed for a lone citizen of its owner's,
+// or razed as the taker chooses (the AI by its slot_18), else kept;
+// `converted` (a culture flip), a person asked whether to take it, the AI by
+// its slot_14. True for the barbarians (player 0), whether or not they
+// raided it; false where it changed hands or went.
 bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, bool converted);
 // The change of owner (C3X's Leader_do_capture_city): its capital's and
 // spaceship's loss, buildings, units, counts and roads, its fields anew,
@@ -775,21 +765,20 @@ void choose_capital(rc::Cpu& c, Player p, City lost);
 void lose_spaceship(rc::Cpu& c, Player p, int32_t taker);
 
 // Its turns of the loss of its capital, which make its cities' culture
-// flips toward `other` likelier (civ3/game/city_flip.cpp, docs/re/cities.md,
-// "The culture flip"); 0 toward itself.
+// flips toward `other` likelier (civ3/game/city_flip.cpp); 0 toward itself.
 int32_t capital_loss_turns(rc::Cpu& c, Player p, int32_t other);
 
-// Its end (civ3/game/player_end.cpp, docs/re/players.md, "A player's end"),
-// checked once it lost a city or a unit on `landmass` to `killer`: none for
-// the barbarians; unless `forced`, a player of a city or of a unit that
-// founds cities stays, in regicide one of a king. Else its contacts, cities,
-// buildings and units go, an AI starts anew on the landmass once where the
-// game's flags say so, its deals end, and the game ends for the person
-// playing, won by the killer, or for the barbarians by the best score;
-// another's end is a message. Whether it is out of the game.
+// Its end (civ3/game/player_end.cpp), checked once it lost a city or a unit
+// on `landmass` to `killer`: none for the barbarians; unless `forced`, a
+// player of a city or of a unit that founds cities stays, in regicide one of
+// a king. Else its contacts, cities, buildings and units go, an AI starts
+// anew on the landmass once where the game's flags say so, its deals end,
+// and the game ends for the person playing, won by the killer, or for the
+// barbarians by the best score; another's end is a message. Whether it is
+// out of the game.
 bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, bool forced);
 
-// The deals (civ3/game/diplomacy_deals.cpp, docs/re/diplomacy.md, "Deals"):
+// The deals (civ3/game/diplomacy_deals.cpp):
 // whether a deal with `other` that still runs holds an item of the kind
 // and sub-kind; the tiles it explored revealed to `to`, or of those only
 // its territory's; whether it may export the resource to `other` (none
@@ -810,15 +799,14 @@ void end_deal_item(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t su
 void apply_trade(rc::Cpu& c, Player p, int32_t other, TripleList a, TripleList b);
 void cancel_pact(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, bool count_broken);
 
-// The AI's evaluations (civ3/game/player_ai.cpp, docs/re/players.md, "The
-// AI's evaluations"): a government's value (INT32_MIN for one of high war
-// weariness while its own is 90 or more) and the best of those it has the
-// tech for (slot 0x1c), the new government when its timer has run out (slot
-// 0x20), the turn's countdown or draw of a revolution (slot 0x24) and its
-// mobilization (slot 0x28); a tech's value (slot 0x54: `ai` its own research's,
-// else a trade's, with a draw of `noise`), the research it suggests (slot
-// 0x58) and the value of other's map to it (slot 0x5c, of other's
-// territory alone with `own_territory`).
+// The AI's evaluations (civ3/game/player_ai.cpp): a government's value
+// (INT32_MIN for one of high war weariness while its own is 90 or more) and the
+// best of those it has the tech for (slot 0x1c), the new government when its
+// timer has run out (slot 0x20), the turn's countdown or draw of a revolution
+// (slot 0x24) and its mobilization (slot 0x28); a tech's value (slot 0x54: `ai`
+// its own research's, else a trade's, with a draw of `noise`), the research it
+// suggests (slot 0x58) and the value of other's map to it (slot 0x5c, of
+// other's territory alone with `own_territory`).
 int32_t government_value(rc::Cpu& c, Player p, int32_t gov);
 int32_t best_government(rc::Cpu& c, Player p);
 void update_government(rc::Cpu& c, Player p);

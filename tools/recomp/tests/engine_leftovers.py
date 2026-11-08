@@ -1,6 +1,5 @@
 """Worlds of the engine's last functions: the progress window's paint and
-step (civ3/engine/progress_window.cpp, docs/re/engine-windows.md, "The
-progress window"), over engine_legacy's progress window, and the menu
+step (civ3/engine/progress_window.cpp), over engine_legacy's progress window, and the menu
 bar's hover (civ3/ui/menu_bar.cpp).
 
 - progress-window-painted: the progress window as the map generation's

@@ -1,6 +1,6 @@
-// Who holds a tile (civ3/include/civ3/game/map.h, docs/re/map.md, "Who holds
-// a tile"): the owners of the city, the building and the units at (x, y), and
-// the count of the units there that pass a filter.
+// Who holds a tile (civ3/include/civ3/game/map.h): the owners of the city,
+// the building and the units at (x, y), and the count of the units there that
+// pass a filter.
 
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/map.h"

@@ -1,8 +1,8 @@
-// A unit's moves (civ3/include/civ3/game/unit.h, docs/re/units.md,
-// "Moving"): its orders set, the next step of its path, its step to a
-// neighbouring tile and its move onto a tile, with what the move takes (a
-// colony, an airbase, a camp, a hut, a flag carried home) and its sight;
-// and an attack's war, the declaration it may bring and the battle.
+// A unit's moves (civ3/include/civ3/game/unit.h): its orders set, the next
+// step of its path, its step to a neighbouring tile and its move onto a tile,
+// with what the move takes (a colony, an airbase, a camp, a hut, a flag
+// carried home) and its sight; and an attack's war, the declaration it may
+// bring and the battle.
 //
 // The original reads the players' fields through the players_ globals
 // where it indexes them by a player, and through the player's address

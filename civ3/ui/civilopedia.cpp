@@ -1,5 +1,4 @@
-// The Civilopedia (civ3/include/civ3/ui/civilopedia.h, docs/re/interface.md,
-// "The Civilopedia").
+// The Civilopedia (civ3/include/civ3/ui/civilopedia.h).
 
 #include "civ3/ui/civilopedia.h"
 

@@ -1,6 +1,5 @@
 """The check box's form's states for the overrides suite
-(civ3/ui/check_box_form.cpp, docs/re/engine-controls.md, "The check box's
-form").
+(civ3/ui/check_box_form.cpp).
 
 - check-box-shown: a box as its attach and its parent's open leave it,
   `this` its form: engine_check_box's box with rows (a box is shown with

@@ -1,7 +1,6 @@
-// The engine's PCX decoders and its surface (docs/re/engine.md, "PCX images"
-// and "The engine's surface"): the file's header, and the engine's surface
-// that the pixels are decoded into and the PCX reader reads files into,
-// which holds one of jgl's surfaces (docs/re/jgl.md, 2.4).
+// The engine's PCX decoders and its surface: the file's header, and the
+// engine's surface that the pixels are decoded into and the PCX reader reads
+// files into, which holds one of jgl's surfaces.
 #pragma once
 
 #include "civ3/engine/flc.h"
@@ -56,7 +55,7 @@ struct PcxHeader : View<PcxHeader, PcxHeaderLayout> {
 // bytes, which holds one of jgl's surfaces and is what the decoders and the
 // dotted lines draw into, and what the PCX reader reads a file into; its
 // methods are thiscall. jgl's surface keeps it as its owner, and jgl's
-// destructor clears its `jgl_surface` (docs/re/jgl.md, 2.3).
+// destructor clears its `jgl_surface`.
 struct SurfaceLayout {
 	uint32_t vtable;                   // 0x00, slots below
 	uint32_t jgl_surface;              // 0x04, or null; jgl_surface's slots below
@@ -200,7 +199,7 @@ struct Surface : View<Surface, SurfaceLayout> {
 	};
 };
 
-// The vtable slots of jgl's object (docs/re/jgl.md, 2.2), which the global
+// The vtable slots of jgl's object, which the global
 // `jgl` points to, that the surface's methods call, thiscall: a new jgl
 // surface of an owner (owner, flags), and the destruction of one (surface).
 namespace jgl_object {
@@ -209,7 +208,7 @@ inline constexpr uint32_t destroy_surface = 0x8c;
 inline constexpr uint32_t is_rgb565 = 0xb4;   // (): 1 where colours are RGB565, else RGB555
 } // namespace jgl_object
 
-// The vtable slots of jgl's surfaces (docs/re/jgl.md, 2.4) that the decoders
+// The vtable slots of jgl's surfaces that the decoders
 // and the lines call, all thiscall.
 namespace jgl_surface {
 inline constexpr uint32_t create = 0x04;      // (width, height, bits, flags, which jgl ignores): 0, or an error
@@ -220,7 +219,7 @@ inline constexpr uint32_t pixel16 = 0x1c;     // (x, y), as pixel8
 inline constexpr uint32_t bits16 = 0x20;      // (), as bits8
 inline constexpr uint32_t unlock = 0x24;      // (1), after the caller has written them
 inline constexpr uint32_t tint = 0x48;        // (RECT or null, colour, percent): the pixels mixed with the colour
-// The text's slots (docs/re/jgl.md, 5.3): the font that TextOutA draws with
+// The text's slots: the font that TextOutA draws with
 // (a font's jgl font, or null), the system font back, the colour as a
 // palette index (DIBINDEX) or as RGB bytes, and the text drawn with its
 // baseline's left end at (x, y).
@@ -262,7 +261,7 @@ struct PixelFormat : View<PixelFormat, PixelFormatLayout> {
 	CIV3_FIELDS(bits, rgb565)
 };
 
-// jgl's palette's lookup tables of 256 pixels (docs/re/jgl.md, 2.6), which
+// jgl's palette's lookup tables of 256 pixels, which
 // the 16-bit decoder and lines convert palette indices through.
 namespace jgl_palette {
 inline constexpr uint32_t lut555 = 0x18;      // ()

@@ -16,7 +16,7 @@ void read(hle::overlay::GameInfo& out) {
 	out.turn = game.turn();
 	out.debug_bits = game.debug_bits();
 	out.random = game.random().state();
-	// The C runtime's rand, in the main thread's data block (docs/re/rand.md),
+	// The C runtime's rand, in the main thread's data block,
 	// as the value hash finds it.
 	out.has_holdrand = false;
 	if (const rc::GuestThread* t = rc::current_thread()) {
@@ -28,7 +28,7 @@ void read(hle::overlay::GameInfo& out) {
 	}
 }
 
-// docs/re/debug.md: the toggle sets or clears 4 (debug mode) and 8 (see
+// The toggle sets or clears 4 (debug mode) and 8 (see
 // everything) together; multiplayer clears them at its next test.
 void set_debug_mode(bool on) {
 	const Game game(rc::mem(), globals::game);

@@ -1,4 +1,4 @@
-// The terrains' records (docs/re/bic.md, "PRTO, TERR and GOOD"): their
+// The terrains' records: their
 // constructor and destructor, the bits of the resources they can have, the
 // methods of their flags that the TERR section's reader calls, the
 // scenario's resize of their array, the reader and write of a record and the
@@ -217,7 +217,7 @@ int32_t civ3::biq::terrain::write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file) {
 
 CIV3_ADAPTER(terrain_write, civ3::biq::terrain::write);
 
-// read(stream): the record from its length on (docs/re/bic.md), with new
+// read(stream): the record from its length on, with new
 // bits for the resources when the record has their count; the flags of a
 // record that lacks them made from its impassability, and the default
 // disease strength. Returns fseek's result.

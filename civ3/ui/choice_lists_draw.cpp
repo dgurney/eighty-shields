@@ -1,7 +1,6 @@
 // The radio list's and the check box's measures and rows' draws, and the
 // radio list's form's paint, mouse and keys (civ3/include/civ3/ui/radio_list.h,
-// check_box.h, docs/re/engine-controls.md, "The radio list's and the check
-// box's drawing"). The form's methods are reached through the vtable's
+// check_box.h). The form's methods are reached through the vtable's
 // thunks (0x004271a0 on), `this` the form, the list at -0x28. A row's
 // rectangle, whose address the draws pass on, stays where the original's
 // frame has it, 0x10 bytes below the entry esp.

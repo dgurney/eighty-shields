@@ -1,7 +1,6 @@
-// The context menu's items (civ3/include/civ3/ui/context_menu.h,
-// docs/re/engine-controls.md, "The context menu"): its constructor,
-// destructors and clears, the search of an item by id, the items' flags
-// and the measure of their text that its width follows.
+// The context menu's items (civ3/include/civ3/ui/context_menu.h): its
+// constructor, destructors and clears, the search of an item by id, the
+// items' flags and the measure of their text that its width follows.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

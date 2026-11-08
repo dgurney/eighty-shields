@@ -1,6 +1,5 @@
-// The context menu (docs/re/interface.md, "The context menu"): the form of
-// a list of items that a right click opens, such as the map's, run as a
-// modal window until one is chosen or none.
+// The context menu: the form of a list of items that a right click opens,
+// such as the map's, run as a modal window until one is chosen or none.
 #pragma once
 
 #include "civ3/engine/flc.h"

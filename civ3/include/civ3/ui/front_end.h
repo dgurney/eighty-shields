@@ -1,5 +1,5 @@
-// The front end (docs/re/interface.md, "The front end"): the title screen,
-// the main menu and the setup screens a new game starts from.
+// The front end: the title screen, the main menu and the setup screens a new
+// game starts from.
 #pragma once
 
 #include "civ3/game/map.h"

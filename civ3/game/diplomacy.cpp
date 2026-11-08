@@ -1,7 +1,7 @@
-// The diplomacy's queries of a player toward another (civ3/include/civ3/game/player.h,
-// docs/re/diplomacy.md): what it knows of the other, the treaties it may
-// sign, the counts of its contacts, wars, pacts and alliances, whether they
-// share a landmass or a resource trade, and whether a deal's item lasts.
+// The diplomacy's queries of a player toward another
+// (civ3/include/civ3/game/player.h): what it knows of the other, the treaties
+// it may sign, the counts of its contacts, wars, pacts and alliances, whether
+// they share a landmass or a resource trade, and whether a deal's item lasts.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -27,7 +27,7 @@ constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t tech_pact = 0x100, tech_passage = 0x200, tech_alliance = 0x400, tech_embargo = 0x800,
                    tech_maps = 0x8000, tech_communications = 0x10000;
 // The treaties' bits: a mutual protection pact, a right of passage, and
-// the bit tested with the pact that no code sets (docs/re/diplomacy.md).
+// the bit tested with the pact that no code sets.
 constexpr uint32_t treaty_pact = 1, treaty_passage = 2, treaty_4 = 4;
 // The contact's bit that the count of wars counts with its argument.
 constexpr uint32_t contact_20 = 0x20;

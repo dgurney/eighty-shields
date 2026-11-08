@@ -1,5 +1,5 @@
-// The list box's measure and its row's draw (civ3/include/civ3/ui/list_box.h,
-// docs/re/engine-controls.md, "The list box's measure and row"), `this` the
+// The list box's measure and its row's draw
+// (civ3/include/civ3/ui/list_box.h), `this` the
 // box. The row's draw is the box's own vtable's slot 0, which the paint,
 // the mouse and the keys call with the row, its place among those shown
 // in list_box_shown_row. Its two rectangles, whose addresses it passes on,

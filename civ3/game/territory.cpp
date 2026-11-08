@@ -1,4 +1,4 @@
-// Territory (civ3/include/civ3/game/territory.h, docs/re/map.md, "Territory"):
+// Territory (civ3/include/civ3/game/territory.h):
 // the cities' claims on tiles and the borders' hole-filling pass.
 //
 // The original keeps neighbor_offset's offsets in its frame and argument

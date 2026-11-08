@@ -1,4 +1,4 @@
-// The AVI player list is never populated (docs/re/engine-legacy.md).
+// The AVI player list is never populated.
 #include "civ3/override.h"
 
 CIV3_CDECL(engine_poll_movies) {

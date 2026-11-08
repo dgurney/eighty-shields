@@ -1,8 +1,7 @@
-// Map generation (docs/re/map.md, "Generation"): the steps that
-// Map_impl_generate calls in order, as they are hand-written, and the noise
-// maps that they draw the land and the terrain from. Each step draws on a
-// random generator of its own, seeded from the map's seed (docs/re/rand.md,
-// "The map generator's seeds").
+// Map generation: the steps that Map_impl_generate calls in order, as they
+// are hand-written, and the noise maps that they draw the land and the
+// terrain from. Each step draws on a random generator of its own, seeded
+// from the map's seed.
 #pragma once
 
 #include "civ3/game/map.h"
@@ -113,18 +112,17 @@ void find_landmasses(rc::Cpu& c, Map map);
 
 } // namespace map
 
-// The lakes and the rivers (civ3/game/map_rivers.cpp, docs/re/map.md,
-// "The lakes and the rivers"; #223). A river runs along the edges between
-// tiles, on a grid of half tiles: the tile (x, y) is at (2x, 2y) on it, the
-// corners of its diamond at (2x, 2y +- 2) and (2x +- 2, 2y), the middles of
-// its edges at (2x +- 1, 2y +- 1). A river's course goes from the middle of
-// an edge to a corner and on to the middle of the next edge, in one of four
-// directions, 0 to 3: north-east, south-east, south-west and north-west (a
-// step of (1, -1), (1, 1), (-1, 1) or (-1, -1) on the grid). A tile's
-// `rivers` has a bit per direction of neighbor_offset (bit 0 the north, 1
-// the north-east and on clockwise): the odd ones for a river along that
-// edge, the even ones for a river that runs between it and the tile at that
-// corner.
+// The lakes and the rivers (civ3/game/map_rivers.cpp; #223). A river runs
+// along the edges between tiles, on a grid of half tiles: the tile (x, y) is
+// at (2x, 2y) on it, the corners of its diamond at (2x, 2y +- 2) and (2x +-
+// 2, 2y), the middles of its edges at (2x +- 1, 2y +- 1). A river's course
+// goes from the middle of an edge to a corner and on to the middle of the
+// next edge, in one of four directions, 0 to 3: north-east, south-east,
+// south-west and north-west (a step of (1, -1), (1, 1), (-1, 1) or (-1, -1)
+// on the grid). A tile's `rivers` has a bit per direction of neighbor_offset
+// (bit 0 the north, 1 the north-east and on clockwise): the odd ones for a
+// river along that edge, the even ones for a river that runs between it and
+// the tile at that corner.
 namespace map {
 
 // Each landmass of 75 tiles or more without fresh water (the map's
@@ -200,10 +198,9 @@ CIV3_NATIVE(thiscall, civ3::map::separate_continents, map_separate_continents);
 CIV3_NATIVE(thiscall, civ3::map::make_coasts, map_make_coasts);
 CIV3_NATIVE(thiscall, civ3::map::find_landmasses, map_find_landmasses);
 
-// The land's terrain and its fixes (#222, civ3/game/map_terrain.cpp,
-// docs/re/map.md, "The land's terrain"): the steps of Map_impl_generate that
-// turn the land, all grassland, into its terrain, the regions they group
-// it in, and the map's slot 0x80.
+// The land's terrain and its fixes (#222, civ3/game/map_terrain.cpp): the
+// steps of Map_impl_generate that turn the land, all grassland, into its
+// terrain, the regions they group it in, and the map's slot 0x80.
 namespace civ3::map {
 
 // Hills (5), mountains (6) and volcanoes (10) on grassland, where a noise
@@ -238,8 +235,7 @@ void spread_terrain(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, 
 // the generator is seeded with the seed plus 0x8cf78, times `factor` (1).
 void add_bonus_grassland(rc::Cpu& c, Map map, int32_t factor);
 // Slot 0x80: the terrain fixed where its art can't draw it
-// (fix_tundra_and_coasts, then choose_terrain_art), and the Extras chore of
-// docs/re/dcl.md.
+// (fix_tundra_and_coasts, then choose_terrain_art), and the Extras chore.
 void fix_terrain(rc::Cpu& c, Map map);
 // Tundra next to land other than tundra or grassland becomes grassland (and
 // forest again where it was forest), and sea or ocean next to land becomes

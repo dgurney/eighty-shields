@@ -1,5 +1,4 @@
-// The list box's constructor and the body of its destructor (docs/re/
-// interface.md, "The list box"; docs/re/engine-controls.md): an MSVC class
+// The list box's constructor and the body of its destructor: an MSVC class
 // with two virtual bases, a form at +0x64 and a list part at +0x5dc, which
 // a complete box makes itself and a box inside another class (the popup's
 // choices) leaves to it.

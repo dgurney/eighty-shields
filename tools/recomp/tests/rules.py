@@ -1,6 +1,5 @@
 """The scenario's rules for the overrides suite (gen_overrides.py): unit
-types, terrains and resources (civ3/game/biq/, docs/re/bic.md, "PRTO, TERR
-and GOOD"), their records as a BIQ file has them, which a stream of the
+types, terrains and resources (civ3/game/biq/), their records as a BIQ file has them, which a stream of the
 stdio world reads (files.py), and the scenario's fields that the sections'
 readers and resizes use. gen_overrides registers the kinds among its
 combined ones, whose edge cases combine:

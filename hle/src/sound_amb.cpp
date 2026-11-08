@@ -6,7 +6,7 @@
 // from the note's program. Unit animations run their AMBs "externally
 // clocked": the position is the animation frame times the ms per frame the
 // exe writes into the object. This is a port of the original sequencer
-// (FUN_1001fcc0 and friends, docs/re/sound.md section 4), including its
+// (FUN_1001fcc0 and friends), including its
 // quirks, except for one deliberate fix: instruments are shared by resolved
 // WAV path instead of by kmap name, so colliding kmap names no longer play
 // another unit's sample.

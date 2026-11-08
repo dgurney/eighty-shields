@@ -1,5 +1,5 @@
-"""Territory for the overrides suite (gen_overrides.py; civ3/game/territory.cpp,
-docs/re/map.md, "Territory"). gen_overrides registers the kinds among its
+"""Territory for the overrides suite (gen_overrides.py; civ3/game/territory.cpp).
+gen_overrides registers the kinds among its
 combined ones, whose edge cases combine:
 
 - claim-map: the game's map, a world's (map-world, which the test's globals
@@ -346,8 +346,8 @@ def bounce_world(rng: random.Random, lay, st, places: dict[str, int], guests, ct
     m = ctx["world-map"]
     owner = q["owner"] & 31
     e = edge if edge is not None else rng.choices(range(4), (6, 1, 1, 1))[0]
-    # Another civilization: the deal's other side (docs/re/players.md,
-    # "Trespassers"), never the barbarians nor the player itself.
+    # Another civilization: the deal's other side, never the
+    # barbarians nor the player itself.
     near = [p for p in range(1, 4) if p != owner] or [1]
     far = [p for p in range(1, 32) if p != owner]
     other = [rng.choice(near), near[0], near[-1], rng.choice(far)][e]
@@ -377,7 +377,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             raise RuntimeError("a bounce-other argument needs a bounce-player before it")
         # A civilization, never the barbarians: the other side of a deal
         # (the diplomacy's cases 0x4b and 0x47) or of a network game's
-        # message (docs/re/players.md, "Trespassers").
+        # message.
         e = edge if edge is not None else rng.choices(range(3), (8, 1, 1))[0]
         owner = ctx["query"]["owner"] & 31
         return [ctx["bounce"], rng.choice([p for p in range(1, 4) if p != owner] or [1]),

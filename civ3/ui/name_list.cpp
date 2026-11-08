@@ -1,7 +1,7 @@
-// The name list (civ3/include/civ3/ui/name_list.h, docs/re/interface.md, "The
-// name list"): its constructor and its base's destructor, its cursor, its
-// staged add and sort, and its vtable's fill and free of an item. The sort
-// inlines strcmp and the swap of two nodes.
+// The name list (civ3/include/civ3/ui/name_list.h): its constructor and its
+// base's destructor, its cursor, its staged add and sort, and its vtable's
+// fill and free of an item. The sort inlines strcmp and the swap of two
+// nodes.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

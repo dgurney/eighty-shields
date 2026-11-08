@@ -1,8 +1,7 @@
 // The tooltip and the presentation of a rectangle of the screen: the tooltip
 // drawn into the screen's surface over the windows, the software cursor
-// drawn over everything, then jgl's present (docs/re/engine-windows.md,
-// "Tooltips and presentation"). A tooltip's text breaks its lines at '^',
-// and "^^" is a '^' of the text.
+// drawn over everything, then jgl's present. A tooltip's text breaks its
+// lines at '^', and "^^" is a '^' of the text.
 #include <algorithm>
 #include <cstring>
 

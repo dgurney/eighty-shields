@@ -1,8 +1,7 @@
-// The missions' outcomes (civ3/include/civ3/game/espionage.h,
-// docs/re/espionage.md, "The outcomes"): each draws against the mission's
-// chance, then for most a second draw for the result or for the spy being
-// exposed, and tells the two players; an embassy opened, and the incident
-// of a spy caught.
+// The missions' outcomes (civ3/include/civ3/game/espionage.h): each draws
+// against the mission's chance, then for most a second draw for the result or
+// for the spy being exposed, and tells the two players; an embassy opened,
+// and the incident of a spy caught.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

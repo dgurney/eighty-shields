@@ -1,5 +1,5 @@
 """The cities' queries for the overrides suite (gen_overrides.py;
-civ3/game/city_queries.cpp, docs/re/cities.md, "The queries").
+civ3/game/city_queries.cpp).
 gen_overrides registers the kinds among its combined ones, whose edge cases
 combine:
 
@@ -175,8 +175,8 @@ def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool, t
                   "required_government": M32 if rng.random() < 0.7 else rng.randrange(4),
                   "spaceship_part": M32 if rng.random() < 0.8 else rng.randrange(3),
                   "obsolete_by": M32 if rng.random() < 0.5 or not techs else rng.randrange(techs),
-                  # Bit 31 of its flags, which the reader moves (docs/re/bic.md,
-                  # BLDG), on its own as real games' records have it.
+                  # Bit 31 of its flags, which the reader moves (from_wonder_bit_15,
+                  # civ3/game/biq/building.cpp), on its own as real games' records have it.
                   "flags": few(rng, FLAGS[:-1], 0.25) if rng.random() < 0.9 else 1 << 31,
                   "characteristics": few(rng, CHARACTERISTICS, 0.25),
                   "small_wonder_flags": few(rng, SMALL_WONDER_FLAGS, 0.3), "wonder_flags": few(rng, WONDER_FLAGS, 0.4)}
@@ -220,7 +220,7 @@ def unit_types(rng: random.Random, n: int, goods: int) -> harness.Sparse:
         at = TYPE_SIZE * i
         later = list(range(i + 1, n))
         values = {"upgrade_to": rng.choice(later) if later and rng.random() < 0.6 else M32,
-                  # No PRTO field sets more_abilities: 0 everywhere (docs/re/bic.md).
+                  # No PRTO field sets more_abilities: 0 everywhere.
                   "abilities": few(rng, ABILITIES, 0.3), "more_abilities": 0,
                   "unit_class": rng.choice((0, 0, 1, 1, 2)),
                   "population_cost": rng.choice((0, 0, 0, 1, 2))}
@@ -367,7 +367,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
                     break
             taken.add((w >> 1) * y + (x >> 1))
         # Never the barbarians (player 0), who raid a city rather than take
-        # it (docs/re/cities.md, "The barbarians' raid") and own none in any
+        # it (player_capture_city, 0x00563410) and own none in any
         # of the install's scenarios.
         owner = rng.randrange(1, PLAYERS)
         addresses.append(place(lay, st, city_object(rng, cid, x, y, owner, n, goods)))

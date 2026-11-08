@@ -1,4 +1,4 @@
-// The units of a game in progress (docs/re/units.md): the objects of the
+// The units of a game in progress: the objects of the
 // UNIT records of a saved game, made with `new 0x404`, and the list that
 // holds them by id. Not the scenario's UNIT records (biq::Unit in
 // civ3/include/civ3/game/biq/map_objects.h, a section of a scenario's map),
@@ -43,13 +43,12 @@ struct UnitEscorters : View<UnitEscorters, UnitEscortersLayout> {
 	CIV3_FIELDS(io, unknown_1c, count, allocator, first, last, end)
 };
 
-// A unit (docs/re/units.md): a class whose base
-// derives from DataIO, at 0, and from a class of one virtual method, at 0x1c,
-// whose objects the game's lists hold (the unit list's items point there).
-// Its methods take the unit itself, not the item. The constructor writes
-// none of the game's fields, which the spawning code sets (init, 0x005bb9e0),
-// nor clears them: a unit made in a session saves what its
-// memory held before.
+// A unit: a class whose base derives from DataIO, at 0, and from a class of
+// one virtual method, at 0x1c, whose objects the game's lists hold (the unit
+// list's items point there). Its methods take the unit itself, not the item.
+// The constructor writes none of the game's fields, which the spawning code
+// sets (init, 0x005bb9e0), nor clears them: a unit made in a session saves
+// what its memory held before.
 struct UnitLayout {
 	embed<DataIO> io;                  // 0x000, "UNIT": its record is 0x20 to 0x1f7, then `escorters`
 	uint32_t item_vtable;              // 0x01c, the list item's: the unit list points here
@@ -63,7 +62,7 @@ struct UnitLayout {
 	int32_t barbarian_tribe;           // 0x03c, -1, or 0x4b for a barbarian's spawned without one
 	int32_t type;                      // 0x040, a PRTO record's index
 	int32_t experience;                // 0x044, an EXPR record's index
-	uint32_t status;                   // 0x048, flags (docs/re/units.md)
+	uint32_t status;                   // 0x048, flags
 	int32_t damage;                    // 0x04c, hit points lost
 	int32_t moves_used;                // 0x050, in thirds of a move
 	int32_t job_progress;              // 0x054, a worker's turns of work on its job
@@ -209,7 +208,7 @@ struct Unit : View<Unit, UnitLayout> {
 	static constexpr int32_t current_record_version = 2;
 
 	// The orders in `state` that the code compares with. Its other values
-	// are workers' jobs, automation and the like (docs/re/units.md).
+	// are workers' jobs, automation and the like.
 	enum State : int32_t {
 		no_orders = 0x00,  // what set_state(0) gives, as clear_orders does
 		fortified = 0x01,  // [guess]
@@ -317,9 +316,9 @@ int32_t get(rc::Cpu& c, TileUnits list, int32_t slot, gaddr<int32_t> next);
 
 } // namespace tile_units
 
-// The units' queries (civ3/game/unit_queries.cpp, docs/re/units.md, "The
-// queries"). An army is a unit whose type has the army ability, and the
-// units whose `container` is its id, on its tile, are in it.
+// The units' queries (civ3/game/unit_queries.cpp). An army is a unit whose
+// type has the army ability, and the units whose `container` is its id, on
+// its tile, are in it.
 namespace units {
 
 // Whether it has an ability: its type has it, or the type of the units in it
@@ -360,8 +359,7 @@ bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused);
 // barbarians themselves.
 int32_t owner_seen_by(rc::Cpu& c, Unit u, int32_t player);
 
-// Moving between tiles and transport (civ3/game/unit_moves.cpp,
-// docs/re/units.md, "Moving and transport").
+// Moving between tiles and transport (civ3/game/unit_moves.cpp).
 //
 // What stops it moving from (x, y) to the neighbouring (to_x, to_y): 0 for
 // nothing (a city of its own there, an air unit, or the terrain lets it), 1
@@ -394,25 +392,24 @@ bool can_disembark_anything(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // Adds a direction to the end of its path (civ3/game/path_search.cpp),
 // dropping the first where the path is full.
 void add_path_step(rc::Cpu& c, Unit u, int8_t direction);
-// Its automatic bombardment of bombard_x, bombard_y (civ3/game/bombard.cpp,
-// docs/re/combat.md, "Bombardment"): of a target it may bombard there, held
-// by no one or by an enemy, else it gives up its orders.
+// Its automatic bombardment of bombard_x, bombard_y (civ3/game/bombard.cpp):
+// of a target it may bombard there, held by no one or by an enemy, else it
+// gives up its orders.
 void auto_bombard(rc::Cpu& c, Unit u);
-// The unit of an army that fights its next round (civ3/game/combat_units.cpp,
-// docs/re/combat.md, "An army's fighter"): of an army that has lost `damage`
+// The unit of an army that fights its next round
+// (civ3/game/combat_units.cpp): of an army that has lost `damage`
 // hit points of its own and its units' in the battle, the best by attack
 // (`attacking`'s low byte) or defence and hit points of those whose shares
 // of the damage are spent, after the army's own; the unit itself for one
 // that is no army.
 Unit army_fighter(rc::Cpu& c, Unit u, int32_t damage, uint32_t attacking);
-// Its retreat from a battle (civ3/game/combat_units.cpp, docs/re/combat.md,
-// "The retreat"): to the neighbour in a direction, or one either side of it,
-// that is land, without a hut, that it may step to and no one else holds;
-// with the move's animation where the screen player sees it. Whether it
-// found one.
+// Its retreat from a battle (civ3/game/combat_units.cpp): to the neighbour
+// in a direction, or one either side of it, that is land, without a hut,
+// that it may step to and no one else holds; with the move's animation where
+// the screen player sees it. Whether it found one.
 bool retreat(rc::Cpu& c, Unit u, int32_t direction);
 
-// The commands (civ3/game/unit_commands.cpp, docs/re/units.md, "Commands").
+// The commands (civ3/game/unit_commands.cpp).
 //
 // Whether it can carry out a command now (UnitType::Actions: the word in the
 // top 4 bits, the action's bit below): moves left, its type's bit of the
@@ -440,7 +437,7 @@ bool check_airlift_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 bool check_precision_strike_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 bool in_rebase_range(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
-// The telepads (docs/re/units.md, "Teleporting"): one on (x, y) that it can
+// The telepads: one on (x, y) that it can
 // use (the unit telepad in `out`, none for a city's), with `ask` the one the
 // player at the screen picks; the place of the telepad its AI likes best
 // and whether it can use it; and whether `telepad` can carry `traveller`.
@@ -451,7 +448,7 @@ bool can_carry_by_telepad(rc::Cpu& c, Unit telepad, Unit traveller);
 // type's stealth targets, attacked from land or by an amphibious unit.
 bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target);
 
-// Its moves (civ3/game/unit_move.cpp, docs/re/units.md, "Moving").
+// Its moves (civ3/game/unit_move.cpp).
 //
 // Its orders (Unit::State), the go-to's destination and path, and its job
 // cleared; without moves left outside a transport, orders other than none
@@ -519,23 +516,21 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // unknown_514.
 int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask);
 
-// What it takes off a tile (civ3/game/unit_finds.cpp, docs/re/units.md,
-// "Huts, camps and captures"): whether it can pillage (x, y), having not
-// attacked or with blitz, of a tile without a city or colony that has an
-// improvement to take; its pillage of (x, y), or with `bombard` its bombard
-// where the roll wins, of the player's: one kind of improvement off it;
-// and the units of `player` on (x, y) its battle's win captures or
-// destroys, whether none were.
+// What it takes off a tile (civ3/game/unit_finds.cpp): whether it can
+// pillage (x, y), having not attacked or with blitz, of a tile without a
+// city or colony that has an improvement to take; its pillage of (x, y), or
+// with `bombard` its bombard where the roll wins, of the player's: one kind
+// of improvement off it; and the units of `player` on (x, y) its battle's
+// win captures or destroys, whether none were.
 bool can_pillage(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int32_t y, int32_t player);
 uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player);
 
-// A worker's jobs (civ3/game/worker_jobs.cpp, docs/re/units.md, "Workers'
-// jobs"): its rate of work, at least 1, the same for every job; the turns
-// left of a job at its tile, with the work of the units there on it; a
-// turn of work, which once the units' work reaches the job's cost carries
-// the job out; and the end of the airfield's, radar tower's and outpost's
-// jobs, the building made and the worker gone.
+// A worker's jobs (civ3/game/worker_jobs.cpp): its rate of work, at least 1,
+// the same for every job; the turns left of a job at its tile, with the work
+// of the units there on it; a turn of work, which once the units' work
+// reaches the job's cost carries the job out; and the end of the airfield's,
+// radar tower's and outpost's jobs, the building made and the worker gone.
 int32_t job_rate(rc::Cpu& c, Unit u, int32_t job);
 int32_t job_turns_left(rc::Cpu& c, Unit u, int32_t job);
 void work_simple_job(rc::Cpu& c, Unit u, int32_t job);
@@ -543,13 +538,13 @@ void build_airfield(rc::Cpu& c, Unit u);
 void build_radar_tower(rc::Cpu& c, Unit u);
 void build_outpost(rc::Cpu& c, Unit u);
 
-// Its transport and air missions (civ3/game/unit_air.cpp, docs/re/units.md,
-// "Transport and air missions"): boarding a transport (or an army that
-// carries it), leaving it for (x, y), a transport's passengers set down
-// there, chosen by the screen player (always 0); an airdrop, the drop of an
-// aircraft's passengers and a dropped unit's landing; an airlift, a rebase,
-// an air recon and its end, a precision strike on a city; and whether an
-// aircraft flying over (x, y) is intercepted, by SAMs, flak or fighters.
+// Its transport and air missions (civ3/game/unit_air.cpp): boarding a
+// transport (or an army that carries it), leaving it for (x, y), a
+// transport's passengers set down there, chosen by the screen player (always
+// 0); an airdrop, the drop of an aircraft's passengers and a dropped unit's
+// landing; an airlift, a rebase, an air recon and its end, a precision
+// strike on a city; and whether an aircraft flying over (x, y) is
+// intercepted, by SAMs, flak or fighters.
 void load(rc::Cpu& c, Unit u, Unit transport);
 void disembark(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y);
@@ -563,9 +558,8 @@ void clear_air_recon(rc::Cpu& c, Unit u);
 void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 
-// Its life beyond its moves (civ3/game/unit_life.cpp, docs/re/units.md,
-// "Upgrades, disbanding and the unit's turn"): its upgrade (paid but for a
-// free one), the new unit or none; disbanding, joining a city, a great
+// Its life beyond its moves (civ3/game/unit_life.cpp): its upgrade (paid but
+// for a free one), the new unit or none; disbanding, joining a city, a great
 // leader's hurry, golden age and army (the new unit); a unit put into an
 // army; whether it heals at (x, y), its healing and its waking; the start of
 // its turn; and its despawn, which takes it out of the game: by `killer`
@@ -586,12 +580,11 @@ void wake(rc::Cpu& c, Unit u);
 void start_turn(rc::Cpu& c, Unit u);
 void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passengers, bool keep_landmass,
              bool keep_landmass_too, bool quiet, bool flag_home);
-// Its founding of a city at its place (civ3/game/city_founding.cpp,
-// docs/re/cities.md, "Founding a city"), named `name` (none for its
-// owner's next name), at `id` (-1 for any): shown where the screen player
-// sees it, a war with the territory's owner where it may bring one, its
-// owner's new city, which it leaves the game for; for none, the message of
-// too many cities to its owner on the screen.
+// Its founding of a city at its place (civ3/game/city_founding.cpp), named
+// `name` (none for its owner's next name), at `id` (-1 for any): shown where
+// the screen player sees it, a war with the territory's owner where it may
+// bring one, its owner's new city, which it leaves the game for; for none,
+// the message of too many cities to its owner on the screen.
 City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id);
 
 } // namespace units

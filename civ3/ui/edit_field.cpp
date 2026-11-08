@@ -1,6 +1,5 @@
-// The edit field's small methods and the text field group's accessors
-// (docs/re/engine-controls.md, "The edit field" and "The text field
-// group"): the field's limit, its line under an offset, its redraws and
+// The edit field's small methods and the text field group's accessors: the
+// field's limit, its line under an offset, its redraws and
 // its caret's blink; the group's fields' texts, limits and labels.
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
@@ -100,8 +99,7 @@ CIV3_THISCALL(text_field_group_set_label, 2) {
 	return 0;
 }
 
-// Its constructor, destructor, creation, focus and Tab
-// (docs/re/engine-controls.md, "The edit field's methods").
+// Its constructor, destructor, creation, focus and Tab.
 CIV3_HAND_WRITTEN(popup_part_construct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_HAND_WRITTEN(timer_construct);

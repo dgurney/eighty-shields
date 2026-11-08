@@ -1,9 +1,8 @@
-// The game's own random number generator (docs/re/rand.md, "The game's own
-// generator"), which draws for combat, barbarians, the AI's decisions,
-// cities, units and disasters: a linear congruential generator like the C
-// runtime's rand, with other constants, whose step puts 15 bits of the state
-// on the x87 stack as a fraction from 0 to 1. The compiler inlined the
-// constructor, which zeroes the state.
+// The game's own random number generator, which draws for combat, barbarians,
+// the AI's decisions, cities, units and disasters: a linear congruential
+// generator like the C runtime's rand, with other constants, whose step puts
+// 15 bits of the state on the x87 stack as a fraction from 0 to 1. The
+// compiler inlined the constructor, which zeroes the state.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/random.h"

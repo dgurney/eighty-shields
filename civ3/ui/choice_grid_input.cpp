@@ -1,9 +1,8 @@
-// The picture grid's methods of its form's vtable and their thunks
-// (docs/re/engine-controls.md, "The picture grid"): its paint, its
-// mouse's presses and its keys. A body takes `this` as the grid plus 0xe0,
-// which a thunk leaves from the form less its vtordisp, or from the list
-// part (whose draw is the paint) less its vtordisp and 0x578. The game's
-// thunks (0x00426d60 to 0x00426e40) reach the same bodies through the
+// The picture grid's methods of its form's vtable and their thunks: its
+// paint, its mouse's presses and its keys. A body takes `this` as the grid
+// plus 0xe0, which a thunk leaves from the form less its vtordisp, or from
+// the list part (whose draw is the paint) less its vtordisp and 0x578. The
+// game's thunks (0x00426d60 to 0x00426e40) reach the same bodies through the
 // popup choices' dispatch (0x00619400 to 0x00619860), so the bodies are
 // entries of the metadata of their own.
 

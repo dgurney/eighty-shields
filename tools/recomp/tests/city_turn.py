@@ -1,6 +1,6 @@
 """The city's turn for the overrides suite (gen_overrides.py;
-civ3/game/city_yields.cpp, docs/re/cities.md, "Yields, corruption and
-happiness"). gen_overrides registers the kinds among its combined ones:
+civ3/game/city_yields.cpp).
+gen_overrides registers the kinds among its combined ones:
 
 - turn-city: the address of a city of a cities' world (city_queries.py's
   city-world) with what the city's turn reads beyond the queries: the GOVT
@@ -87,7 +87,7 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   the AI's negotiations (civ3/game/ai_diplomacy.cpp);
 - deal-list: a list of a deal's items (a TripleList) of such a world;
 - deal-kind, deal-sub: an item's kind and sub-kind, of those the deals
-  know (docs/re/diplomacy.md): for a sub-kind a treaty's, a map's or
+  know: for a sub-kind a treaty's, a map's or
   gold's, a player, a resource, a tech, a city's or a unit's id;
 - deal-good: a GOOD record of such a world, now and then -1;
 - triple-list: a TripleList of a few nodes, on its own, whose nodes'
@@ -356,7 +356,7 @@ GAME_OFFLINE_MP, GAME_PBEM, GAME_HOTSEAT_PLAYER, GAME_MASTER_PASSWORD, PLAYER_PA
 GAME_DATE_UNIT, GAME_DATE_YEAR, GAME_UNKNOWN_040, TILE_STAGE, TILE_TERRAIN_FLAGS = 0x370 + 0x5C, 0x370 + 0x68, 0x40, 0x34, 0x2C
 MAP_VTABLE_SLOTS, MAP_TILE_XY, MAP_TILE_UNCHECKED, MAP_RESOURCE_SITE = 0x21, 0x30, 0x34, 0x44
 # The terrain's fixes (map::fix_terrain), which a change of a tile's base
-# terrain calls (docs/re/map.md, "The terrain's change").
+# terrain calls.
 MAP_FIX_TERRAIN = 0x80
 # And the resources: a tile's resource and unit, the GOOD records' chance
 # of running out and tech, and the map's count of each.
@@ -367,14 +367,14 @@ KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES 
 TRADE_EDGES = 2
 # The other players' edge cases: the player itself and the barbarians.
 OTHER_EDGES = 2
-# The diplomacy's fields (player.h; docs/re/diplomacy.md): embassies, spies,
+# The diplomacy's fields (player.h): embassies, spies,
 # alliances and embargoes by player, the cities by landmass and the
 # resources traded; the TECH flags that allow a treaty or a trade.
 PLAYER_EMBASSY, PLAYER_SPY, PLAYER_ALLIANCES, PLAYER_EMBARGOES = 0xD50, 0xD70, 0xFB0, 0x1030
 PLAYER_LANDMASSES, PLAYER_CITIES_ON_LANDMASS, PLAYER_TRADES = 0x19C, 0x1610, 0x1614
 TRADE_BY_GOOD = 0x60
 DIPLOMACY_FLAGS = (0x100, 0x200, 0x400, 0x800, 0x8000, 0x10000)
-# The deals' (civ3/game/diplomacy_deals.cpp, docs/re/diplomacy.md, "Deals"):
+# The deals' (civ3/game/diplomacy_deals.cpp):
 # a player's lists of deals by other player (TripleList, 0x10 bytes) and
 # its spare resources by GOOD record; relations' second field; the TripleList's
 # fields and its nodes' (0x18 bytes: a vtable, three dwords, the next and
@@ -604,7 +604,7 @@ def city_turn(rng: random.Random, lay, st, a: int, capital_edge: bool, most: int
         st.write(a + off, struct.pack("<I", v & M32))
     if values["propaganda_unhappy"]:
         ranges.reached(st, a + CITY["propaganda_unhappy"][0], "a propaganda mission's unhappy faces "
-                       "(docs/re/cities.md, propaganda_unhappy)")
+                       "(civ3/game/espionage_outcomes.cpp)")
     for k in range(3):
         w32(st, a + CITY_TILE_YIELDS + 4 * k, rng.randrange(30))
     st.write(a + CITY_UNHAPPINESS, bytes(rng.randrange(4) if rng.random() < 0.8 else rng.randrange(256)
@@ -2616,7 +2616,7 @@ def plague_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, c
         cq.unit_queries.list_room(st, places["tile_units"], len(entries))
         w32(st, places["tile_units"] + 0x18, M32)
     plague = "the plague (world_plague) infects a city where the scenario permits plagues (GAME's " \
-        "permit_plagues, docs/re/bic.md; With Plague.biq), whose animation (0xb, world_turn.cpp) it shows"
+        "permit_plagues; With Plague.biq), whose animation (0xb, world_turn.cpp) it shows"
     for a in q["cities"]:
         infected = rng.choice((0, 0, 1))
         st.write(a + CITY_INFECTED, bytes((infected,)))
@@ -2628,8 +2628,8 @@ def plague_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, c
         w32(st, a + CITY_LOSSES, losses)
         if losses:
             value_ranges.reached(st, a + CITY_LOSSES, "each unit the plague kills counts one")
-        # Its animation's id, as real games' cities have it (docs/re/cities.md,
-        # animation_id), or the plague's in an infected city.
+        # Its animation's id, as real games' cities have it, or
+        # the plague's in an infected city.
         animation = PLAGUE_ANIMATION if infected and rng.random() < 0.8 else rng.choice((0, 0, 2, -1))
         w32(st, a + CITY_ANIMATION, animation)
         if animation == PLAGUE_ANIMATION:

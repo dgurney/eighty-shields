@@ -1,8 +1,7 @@
-// The scenario's GAME and RULE sections (docs/re/bic.md, "The other
-// sections"): one record each, which the loader reads into two objects of
-// the scenario rather than into an array. GAME is the scenario's setup and
-// victory conditions, RULE the general rules. Their readers, resets and
-// writes are in civ3/game/biq/game_rules.cpp.
+// The scenario's GAME and RULE sections: one record each, which the loader
+// reads into two objects of the scenario rather than into an array. GAME is
+// the scenario's setup and victory conditions, RULE the general rules. Their
+// readers, resets and writes are in civ3/game/biq/game_rules.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"

@@ -1,4 +1,4 @@
-// The scenario's flavours, its FLAV section (docs/re/bic.md, "FLAV"): the
+// The scenario's flavours, its FLAV section: the
 // heap object at the scenario's `flavors`, whose std::vector holds one group
 // of flavours, each with its relations to the others. Laid out flat. Its
 // write is in civ3/game/biq/flavor.cpp; its

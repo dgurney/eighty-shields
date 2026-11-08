@@ -1,9 +1,8 @@
-// The scenario's civilizations, its RACE section (docs/re/bic.md, "BLDG,
-// TECH, GOVT, RACE and CTZN"): the record's constructors (its base's and the
-// scenario's class), destructor, lists of names, reader, assignment and
-// write, the array's resize and the section's reader, which reads each
-// record into a local one and assigns it to the scenario's at the index it
-// names.
+// The scenario's civilizations, its RACE section: the record's constructors
+// (its base's and the scenario's class), destructor, lists of names, reader,
+// assignment and write, the array's resize and the section's reader, which
+// reads each record into a local one and assigns it to the scenario's at the
+// index it names.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"

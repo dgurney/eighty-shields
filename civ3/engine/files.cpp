@@ -1,7 +1,6 @@
-// How the engine finds and reads its files (docs/re/engine.md, "Text files,
-// search paths and mapped files"): the search path that a file's name is
-// looked for along, the reader of the `#KEY` sections of the text files, and
-// the file mapped into memory whole.
+// How the engine finds and reads its files: the search path that a file's
+// name is looked for along, the reader of the `#KEY` sections of the text
+// files, and the file mapped into memory whole.
 //
 // The reader keeps the original's text handling, which players' mods depend
 // on: a section starts at the line that is `#` and the key once trimmed,

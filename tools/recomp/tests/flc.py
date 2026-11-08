@@ -1,5 +1,5 @@
 """The overrides suite's test of the engine's FLC decoder
-(civ3/engine/flc.cpp, docs/re/engine.md, "FLC animations"): the overrides
+(civ3/engine/flc.cpp): the overrides
 that overrides.toml marks `test = "flc"`.
 
 The decoder works on objects of the rest of the engine through their
@@ -53,8 +53,8 @@ hand-written functions and the recompiled ones, each against the originals
 under Unicorn from the same states; the memory, which holds the call log,
 and the frames below the driver. The palette loader copies with SSE2 when
 the CPU-info code has set its flag, which it does on every host, and the
-hand-written loader leaves the frame that path leaves (docs/re/exe-os.md,
-11): the states set the flag.
+hand-written loader leaves the frame that path leaves (the SSE2
+flag at 0x00b429ac): the states set the flag.
 """
 
 from __future__ import annotations

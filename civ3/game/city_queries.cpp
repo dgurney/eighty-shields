@@ -1,8 +1,7 @@
-// The cities' queries (civ3/include/civ3/game/city.h, docs/re/cities.md, "The
-// queries"): the improvements a city has and can build, its resources,
-// trade, maintenance, commerce and growth, the tiles it controls, the unit
-// types it can build, and the defence bonus of its buildings and of the
-// buildings at a place.
+// The cities' queries (civ3/include/civ3/game/city.h): the improvements a
+// city has and can build, its resources, trade, maintenance, commerce and
+// growth, the tiles it controls, the unit types it can build, and the defence
+// bonus of its buildings and of the buildings at a place.
 //
 // The original reads the owner's fields at addresses of their own (the
 // players_ globals), which the tester keeps apart from `players`, and

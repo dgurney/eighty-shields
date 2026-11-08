@@ -1,5 +1,5 @@
-// The scenario's DIFF records, the difficulty levels (docs/re/bic.md, "The
-// other sections"), as their reader reads them from the file.
+// The scenario's DIFF records, the difficulty levels, as their reader reads
+// them from the file.
 #pragma once
 
 #include "civ3/crt/runtime.h"

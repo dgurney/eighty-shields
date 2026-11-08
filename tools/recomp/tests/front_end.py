@@ -1,6 +1,5 @@
 """The front end for the overrides suite (ui.py registers its kinds;
-civ3/ui/front_end.cpp, civ3/ui/civilopedia.cpp, docs/re/interface.md, "The
-front end" and "The Civilopedia"):
+civ3/ui/front_end.cpp, civ3/ui/civilopedia.cpp):
 
 - world-setup: the world setup screen: its vtable's run (0x110) and
   redraw (0x124), its two buttons and the seed's text field (shown, 4;
@@ -327,7 +326,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
         st.write(places.get("mp_join_type", 0xB4292C), d(0))
         # These preferences select real startup paths absent from the
         # general INI world's keys: the default-rules choice and opening
-        # sound on entry to multiplayer (docs/re/interface.md, The menu).
+        # sound on entry to multiplayer.
         profile = city_turn.read32(st, files.FS_PTR) + files.FS_PROFILE
         if rng.random() < 0.5:
             st.write(profile, b"GrandChoice\0".ljust(files.PROFILE_KEY, b"\0")

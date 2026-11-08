@@ -1,5 +1,4 @@
-// The main screen's methods (civ3/include/civ3/ui/main_screen.h,
-// docs/re/interface.md, "The main screen").
+// The main screen's methods (civ3/include/civ3/ui/main_screen.h).
 
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/unit_type.h"

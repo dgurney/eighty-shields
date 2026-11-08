@@ -1,4 +1,4 @@
-// The unit types' records (docs/re/bic.md, "PRTO, TERR and GOOD"): their
+// The unit types' records: their
 // constructor, reset and destructor, the scenario's resize of their array,
 // the reader of a record and of its lists, the record's write, and the PRTO
 // section's reader, which sets up what files of older versions lack.
@@ -109,8 +109,7 @@ CIV3_THISCALL(int_list_read, 2) {
 	// Where the file ends before the record, fread reads short and the int
 	// keeps what the slot held: the last int read, or for the first an
 	// uninitialised local in a dead slot. The game faults on such a scenario
-	// before it
-	// uses the list (docs/re/bic.md).
+	// before it uses the list.
 	for (int32_t i = 0; i < list.count(); ++i)
 		if (in.field(slot, 4)) v.first()[static_cast<uint32_t>(i)] = static_cast<int32_t>(rc::rd32(c.mem, slot));
 	return list.count();
@@ -240,9 +239,9 @@ CIV3_THISCALL(unit_type_upgrade_actions, 0) {
 	return 0;
 }
 
-// read(stream, version): the record from its length on (docs/re/bic.md),
-// with the defaults of the fields a short record lacks; the cost of an older
-// cost format in tens. The version is not used. Returns fseek's result.
+// read(stream, version): the record from its length on, with the defaults of
+// the fields a short record lacks; the cost of an older cost format in tens.
+// The version is not used. Returns fseek's result.
 CIV3_THISCALL(unit_type_read, 2) {
 	const UnitType t(c, c.ecx);
 	civ3::biq::RecordReader in(c, A(0), t.unread().addr);

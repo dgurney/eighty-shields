@@ -1,5 +1,4 @@
-// The city's constructors and its CITY record's write, read and size
-// (docs/re/cities.md).
+// The city's constructors and its CITY record's write, read and size.
 //
 // Where the original passes a local's address on (set_block's block, the
 // vector's fill value, a DATE on the stack), the local is at its place in the

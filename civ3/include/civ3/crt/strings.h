@@ -1,6 +1,6 @@
 // The C runtime's character and number conversions that hand-written code
 // needs, as host code that gives the originals' results in the C locale, the
-// only one the game runs (docs/re/crt.md, "The locale"). The originals stay
+// only one the game runs. The originals stay
 // recompiled for the recompiled code that calls them.
 #pragma once
 

@@ -323,7 +323,7 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
     ctx["allocations-hold"] = True
     if base == "audio-state":
         if ctx["function"].startswith(("sound_device_", "sound_wave_device_", "sound_midi_device_")) or ctx["function"] in ("sound_wave_manager_destroy", "sound_midi_manager_destroy"):
-            ranges.reached(st, "g:sound_initialized", "device creation/initialization precedes sound_initialized=1 in SoundOpenDevice5f9c50, while successful startup retains its device; shutdown clears initialized and the device before process-static destruction; Bink queries GetDirectSound even after NoSound/SDL startup failure (docs/re/engine-audio.md)")
+            ranges.reached(st, "g:sound_initialized", "device creation/initialization precedes sound_initialized=1 in SoundOpenDevice5f9c50, while successful startup retains its device; shutdown clears initialized and the device before process-static destruction; Bink queries GetDirectSound even after NoSound/SDL startup failure")
         if ctx["function"] in ("sound_object_create", "sound_wave_load", "sound_amb_load", "sound_wave_deferred_load"):
             ranges.reached(st, "g:sound_initialized", "SDL audio-device failure leaves sound uninitialized; interface loading still invokes CreateSound via WaveLoad5faa1a, which returns1 without creating an inner")
         return w["initialized"]

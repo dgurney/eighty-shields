@@ -1,4 +1,4 @@
-// PKWARE's Data Compression Library (docs/re/dcl.md), statically linked into
+// PKWARE's Data Compression Library, statically linked into
 // the exe: implode and explode, which compress saved games and scenarios, and
 // the CRC-32 that the game's callbacks run over every buffer they pass.
 //

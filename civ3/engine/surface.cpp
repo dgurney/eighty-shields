@@ -1,9 +1,9 @@
-// The engine's surface (docs/re/engine.md, "The engine's surface"): the
-// object that holds one of jgl's surfaces, which the PCX decoders and most of
-// the engine's drawing work on, with its constructor, destructors and
-// release, the making of its jgl surface, and the PCX reader, through which
-// the game loads most of its art: the file mapped whole and decoded into the
-// surface, with the palette that the reader's flags pick.
+// The engine's surface: the object that holds one of jgl's surfaces, which
+// the PCX decoders and most of the engine's drawing work on, with its
+// constructor, destructors and release, the making of its jgl surface, and
+// the PCX reader, through which the game loads most of its art: the file
+// mapped whole and decoded into the surface, with the palette that the
+// reader's flags pick.
 //
 // They call jgl's object and surfaces, the palettes and the mapped file
 // through their vtables, and methods of the engine's that stay recompiled.

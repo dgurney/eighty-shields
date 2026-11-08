@@ -1,4 +1,4 @@
-// The scenario's ERAS records (docs/re/bic.md, "The other sections"): the
+// The scenario's ERAS records: the
 // clearing of their researchers' names, which the constructor calls (in the
 // resize function, civ3/game/biq/resize.cpp), and their reader and write.
 

@@ -1,6 +1,6 @@
-// The engine's INI file (civ3/engine/ini_file.cpp, docs/re/engine.md, "INI
-// files"): a file of sections and keys, such as a unit's animations, read
-// through the engine's text reader by a path of the file's folder and name.
+// The engine's INI file (civ3/engine/ini_file.cpp): a file of sections and
+// keys, such as a unit's animations, read through the engine's text reader
+// by a path of the file's folder and name.
 #pragma once
 
 #include "civ3/native.h"

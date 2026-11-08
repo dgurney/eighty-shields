@@ -52,7 +52,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `platform/` | `platform::`, what the HLE and the hand-written code both stand on: the guest's paths on the host's (`vfs.h`), code page 1252 (`cp1252.h`) and the file system (`file.h`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md`, `install.md` (the install's files), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the engine's memory, FLC and PCX decoders, files and surface), `dcl.md` (the saves' compression), `stack.md` (reads of dead stack and of scratch registers, with the tables of `stack-sites.md`), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
+| `docs/re/` | `departures.md` (where the rewrite deliberately differs from the original), `stack.md` and `heap.md` (the audits of reads of dead stack, scratch registers and heap, with the tables of `stack-sites.md` and `heap-sites.md`), `install.md` (the install's files). The game's systems are not documented (AGENTS.md, "The code is the only account of the game"). |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -128,8 +128,8 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   memory ordering, so it cannot show ordering bugs: guest memory is accessed
   with plain loads and stores, and guest threads that synchronised through
   x86's strongly ordered memory alone could see stale data on ARM64; the game
-  synchronises through Win32 objects and locked instructions
-  (`docs/re/exe-os.md`, section 5). Apple silicon is weakly ordered, and a few
+  synchronises through Win32 objects and locked instructions.
+  Apple silicon is weakly ordered, and a few
   turns of real-time play showed nothing, which is little evidence for so
   rare a failure. The difftest's driver is Linux-only (`memfd_create`, ELF
   binutils, a `long double` wider than a double, 4 KiB pages), so it needs
@@ -292,8 +292,7 @@ Recompiled code returns to its C++ caller, never to the return address, so
 the address only matters as what the call leaves on the stack. What a
 function leaves below its esp is dead, but game code that later runs on
 the same stack reads some of it, through an uninitialised local or a local
-that `push ecx` reserves (`docs/re/exe-os.md` section 1.1, and
-`docs/re/stack.md` for all such reads). None of those reads matters ("What
+that `push ecx` reserves (`docs/re/stack.md` has all such reads). None of those reads matters ("What
 a hand-written function keeps"), so a hand-written function keeps no frame
 of its own and calls from its entry esp. Where it passes on the address of
 a local (a buffer, a structure a callee fills), the local stays where the
@@ -408,476 +407,6 @@ layout has to keep of the original's is in `docs/re/heap.md`, "What the game
 reads". The `overrides` suite compares guest state under Unicorn, which
 holds until whole subsystems are native.
 
-The statically linked C runtime (`civ3/crt/`) is hand-written only where
-there is a practical reason (`docs/re/crt.md`, "What is hand-written, and
-why"): the platform's files, the heap, and the functions that hand-written
-code calls whose results the game depends on as the original gives them
-(`rand`'s draws, `qsort`'s order of equal elements, `sprintf` with the
-game's formats, `strncpy` over a copy that can overlap, the atexit table),
-with the runtime functions that those call. The rest, the startup among it,
-is recompiled: `src/main.cpp` starts the entry's address, and the recompiled
-entry reaches the hand-written functions it calls (`_heap_init`, the
-allocator) through the dispatch table. Hand-written callers of the other
-string, character and number functions use host code that gives the
-originals' results (below, and `civ3/include/civ3/crt/strings.h`).
-
-`strncpy` pads with NULs and copies forwards a dword at a time as the
-original does, so that a destination that overlaps its source gets the
-original's bytes. The originals read a dword at a time past a terminator
-but never across a page, and so does the host's C library.
-
-The C runtime's `rand` calls `_getptd`. Its state is in the calling
-thread's data block, which `_getptd` returns (and allocates on the thread's
-first call), so it stays in guest memory where the original keeps it
-(`docs/re/rand.md`). `_getptd`, `_initptd` and the locks (`_lock` and
-`_unlock`, which the stdio functions and atexit take) are in
-`civ3/crt/mt.cpp`. They are `readable` (below).
-
-`qsort` and its helpers (`civ3/crt/qsort.cpp`) show what else a caller can
-see (`docs/re/crt.md`):
-
-- Some originals use their own argument slots as variables (`qsort` its
-  stack pointers, `shortsort` its first pointer). For a cdecl function those slots are in
-  the caller's frame, above the esp it returns with, so the hand-written
-  function writes the same values there.
-- A function that returns nothing still leaves something in eax, which the
-  tester compares: `qsort` and its helpers return what the originals leave.
-- `qsort` calls the game's comparator with `civ3::call_indirect` in the
-  original's order, which decides the order of equal elements.
-
-The first game code is the integer clamp (`civ3/game/`) and the network
-layer's predicates (`civ3/net/`): whether a multiplayer game is on, and
-whether this machine hosts it. The predicates read a global of the game's
-own, the layer's state from 0 to 6 (`docs/re/multiplayer.md`). The
-golden master's benchmark is single player, so it only sees state 0; the
-`overrides` suite gives the global all seven states and values outside
-them. Most callers reach two of the predicates through one-`jmp` functions,
-which keep their recompiled tail call.
-
-The game's own random number generator (`civ3/game/random.cpp`,
-`docs/re/rand.md`) is the first thiscall game code and the first with an
-x87 result: its step pushes a fraction on the x87 stack, and `rand_int`
-multiplies it by the limit with the model's `fmul`, which rounds the
-product to the guest's precision control, then truncates it with `_ftol`.
-Its tests run under 24-,
-53- and 64-bit precision (`precision` in `overrides.toml`); the game
-itself runs under 53 bits.
-
-`_ftol` (`civ3/crt/fp.cpp`, `docs/re/crt.md`), the float-to-integer
-conversion that MSVC 6 compiles every cast to, is the first override with
-an x87 argument: ST(0), which it truncates and pops, with the result in
-edx:eax. It is a `CIV3_REGISTERS` function that pops the model's stack
-itself (`rc::fpop`) and converts with the model's truncating `fistp`
-(`rc::fist_trunc`), so it gives what the recompiled `fistp` gives under the
-chop rounding the original sets around it: the integer indefinite for NaNs,
-infinities and values outside int64, without the exception flags or an
-unmasked exception, which the model does not have. Its
-tests (`st0=double`, `cw=rounding`) go through doubles around integers and
-the integer limits, denormals, infinities and NaNs under every rounding and
-precision control.
-
-The C runtime's file functions, from `fopen`, `fread`, `fwrite`, `fseek`
-and `fclose` down to the low-level handles and errno (`civ3/crt/stdio.cpp`,
-`stdbuf.cpp`, `lowio.cpp` and `osfhandle.cpp`, `docs/re/crt.md`, "Files and
-streams"), carry the game's file I/O: saves, the scenario, text and art
-files. Their state stays where the original keeps it, in guest memory: the
-streams (`_iob` and those `__piob` points to), their buffers from the guest
-heap, and the handle table's blocks. The low-level I/O (`lowio.cpp`, `native`)
-works on the platform's files (`platform/file.h`), whose handles the handle
-table holds, and its errors are Windows' for errno (`docs/re/crt.md`, "The
-handles on the platform"). The buffers the others pass on stay at the
-original's places on the stack, and so do the argument slots that `fread`,
-`fwrite`, `_read_lk`, `_write_lk`, `_sopen`, `_chsize_lk` and `_flsbuf` use
-as variables. They are tested
-over an in-memory file system written in guest code, whose stubs of
-CreateFileA, ReadFile, WriteFile, SetFilePointer and the others keep
-the platform's rules, and which the tester's definitions of the platform's
-file API work on too (`tools/recomp/tests/files.py`):
-each function from states of a whole "stdio world" (files, a handle table,
-streams in every state of buffering), and all of them together in random
-call sequences, which note each call's result, errno and a hash of the
-streams, the handle table and the files.
-
-The file system's functions (`civ3/crt/fileops.cpp`, `docs/re/crt.md`,
-"File system, directory search and time"): `rewind`, `fgets`, `fflush`,
-and on the platform's file API `_chmod`, `_mkdir`, `rename`, the directory
-search (`_findfirst`, `_findnext`, `_findclose`) and its time conversion
-(`__timet_from_ft`, without the local time, which the deterministic mode's
-zone makes the same), with `remove` and `_access` of `stdio.cpp`. The tester runs them
-over the same in-memory file system, with the deterministic mode's time
-zone.
-
-The game's preferences in `conquests.ini` (`civ3/game/prefs.cpp`,
-`docs/re/exe-os.md`, 4, #155) read and write a key at a time on the
-platform's INI files (`platform/ini.h`), which the HLE's profile functions
-are adapters on too. They keep the original's buffers: a value goes into the
-buffer the game's pointer gives, the global text reader's line, which the
-readers return or parse as the originals' `atoi` does in the C locale, the
-only one the game has (`setlocale` is not linked). The
-tester's INI file is a table of its file system's. The new-game setup's
-reader and writer (#164) go through one table of its keys (name, field,
-default, number, bits or text), in the originals' order, which is the same
-for both but for the format's key; the key names are host strings, the
-values go through the same buffers and the recompiled text reader's field
-functions, and the setup is a typed view (`NewGame` in `game.h`).
-
-Where the game's files are (`civ3/game/paths.cpp`, `docs/re/exe-os.md`, 3.1 and 3.2,
-#156): the resolver that nearly every file name goes through, the scenario's folder
-and the folders of Civilization III and Play the World, fields of the scenario that
-recompiled code reads. The resolver builds its candidates on the host and tests each
-with the C runtime's `_access`, which takes it in the scenario's result buffer, so the
-buffer holds what the original leaves there. The folders are absolute, which the exe
-reads from the registry (`docs/re/exe-os.md`, 3.1) and the hand-written ones take from
-the platform's install root. In the tester the scenario is one of its own, with files of
-its file system at the candidates' places (`tools/recomp/tests/paths.py`), and its
-stubs of the registry answer as the HLE does.
-
-Saved games written and read (`civ3/game/save.cpp`, `docs/re/saves.md`, "Writing and
-reading", #157): the save and its size, the load, the check of a save's GUID, the Save
-dialog's saver, and the files compressed and decompressed through a temporary
-`save<N>.tmp` with the DCL, whose callbacks are native functions that implode and explode
-reach by their game entries (`civ3::entries`). The play time and the GUID stay the
-original's GetTickCount and CoCreateGuid; the DCL's work buffers are allocated as the
-original allocates them, as the heap's later blocks depend on it. What the originals keep
-in their frames and nothing reads is dropped: the temporary file's bytes past its name,
-the loader's copy of the magic (whose overrun of a file without a NUL in its first 0x100
-bytes the hand-written loader does not repeat) and the dialog's dropped strrchr results.
-In the tester the files are the stdio world's, saved games of each format among them
-(`tools/recomp/tests/saves.py`), and both sides pass implode and explode the copies of
-the original callbacks, which the copies of the originals take instead of the game's
-entries and the tester's `civ3::entries` names, so that they keep the same pointers; the
-hand-written callbacks have tests of their own.
-
-The autosaves (`civ3/game/save.cpp`, `docs/re/saves.md`, "Autosaves", #158): the
-autosave, which removes the autosave of the turn `Max Autosaves` turns back by its name
-(built from the date, as the original does, without looking at the folder), and the
-removal of all of them at a new game's start, which lists the folder with the C
-runtime's `_findfirst` and `_findnext` and removes every name: the order of the
-platform's listing changes only the order of the removes, and of the find data only the
-name is read. The date and the search's pattern and find data stay in guest memory where
-the original's frames have them, as their addresses go to the callees. In the tester
-the paths are short strings of the states' own with files of the stdio world at them
-(`tools/recomp/tests/autosaves.py`), and the date's formatters are stubs; the golden
-master's rotation session starts with five autosaves in its overlay and removes the
-oldest, and the newgame session removes the same five.
-
-The scenario file read (`civ3/game/biq/scenario_file.cpp`, `docs/re/bic.md`, "Loading and
-writing", #159): the load sequence, the loader, VER#'s reset and reader and the sum of a file, on
-the C runtime's streams (`ftell` is native now too). The loader reads the sections it inlines
-itself and gives the others to their readers (#160, `civ3/include/civ3/game/biq/section_readers.h`),
-native functions of the scenario and the stream that it calls directly, and skips a section its
-reader leaves where it was. The map's readers (WCHR, WMAP, TILE, CONT,
-`civ3/game/biq/map_sections.cpp`) read into the game's map, as the originals do, through its
-records' readers, which stay recompiled; CONT's keeps its local landmass in the frame, for the
-methods it passes it to. The locals that `fread` fills stay where the original's frame has
-them, as a file that ends inside a count leaves the bytes that were there for the count; so do
-the sequence's copies of the title, the path, the name and the description, one after another
-below the temporary file, which a string without its NUL runs on into. The sequence calls
-decompress, the loader and itself from where the original does. In the tester the scenario is the section readers' and the files are BIQ files of the
-stdio world with the default rules' and conquests.mb (`tools/recomp/tests/scenario_file.py`);
-the section readers that the loader calls and the swap of two players are stubs, and so is what
-the map's readers call of the map, its tiles and landmasses, whose tiles' methods are callbacks
-(`map-tiles`). The golden master's scenario session starts a scenario with a map, units and
-players, the only one whose load runs the map's readers.
-
-The scenario file written (`civ3/game/biq/scenario_writer.cpp`, `docs/re/bic.md`, "Loading and
-writing", #161): the writer, VER#'s writer and the fifteen section writers it calls
-(`civ3/include/civ3/game/biq/section_writers.h`), native, on the C runtime's streams (`fflush` is
-native now too). Every save runs the writer, as a saved game holds the scenario. A section is
-its tag and count, then each record by its write; the writer writes the rules' sections up to
-PRTO, FLAV's tag and RULE itself, as the original inlines them. The tags and counts that
-`fwrite` gets the addresses of stay where the originals have them: in the frame, and in an
-argument's slot that the original no longer reads (the writer's magic in its path's, a section
-writer's count and VER#'s length in their file's). The records' writes (#162) share one shape,
-`biq::RecordWriter` (`civ3/include/civ3/game/biq/writer.h`): the length as 0 from the file's
-slot, the fields, then the length at its place as the sum of what `fwrite` gave; those that
-are hand-written (#247: CTZN, CULT, DIFF, ERAS, ESPN, EXPR, GOOD, TECH, TFRM, WSIZ and VER#;
-#248: BLDG, GOVT, RULE, PRTO, RACE and TERR, with their arrays and lists after their counts)
-are `native`, each beside its reader (`<record>::write`); FLAV's object (#249,
-`civ3/game/biq/flavor.cpp`) writes its count and nested records without a length, and makes
-its vector as many flavours as its count first, through the vectors' recompiled methods, as
-the original does. The map's WCHR, WMAP, TILE and CONT (#250,
-`civ3/game/biq/map_records.cpp`) have the shared shape, WMAP's count of the resources asked of
-the map's vtable as the original asks it, and so do the map's objects' SLOC, CITY, UNIT and CLNY
-(#251, `civ3/game/biq/map_objects.cpp`, beside their readers), CITY's buildings after their
-count; no session runs these eight, as no caller in the game writes the map's sections. GAME's
-object and LEAD's records (#252, beside their readers) close the set, GAME's always in the newer
-format. The writer and the section writers call every record's write directly (`write_record`
-in `scenario_writer.cpp`). In the tester the scenario has every section's count small or
-negative, with as many records of random bytes (`biqfile-written`, those with arrays and lists
-of their own as their writes' tests make them, a city's buildings and a leader's start units
-and techs among them, the GAME and RULE objects' arrays, and FLAV's object), the map a few
-landmasses, a lookup of the GOOD count and resources' counts (`map-tiles`), and the section
-writers are stubs in the writer's tests.
-
-The scenario in a saved game (`civ3/game/biq/saved_scenario.cpp`, `docs/re/bic.md`, "Loading
-and writing", #163): the "BIC " record's write and read, the save that has the writer write
-the scenario to `bic__out.tmp` and copies the file into the saved game, the load that copies the
-BIQ data out to `bic__in_.tmp` and has the scenario loader (recompiled) load it, and the
-removal of both files at the exit, native, on the platform's files (`platform/file.h`) where the
-originals call `CreateFileA` and map the files themselves: opened, sized, mapped and closed as
-theirs, with the platform's views. Neither the save nor the load removes its file, as in the
-original: each stays in the game's folder, the overlay's, until the scenario's destructor at
-the exit (or its constructor at the next start). The masks the writer and the loader get stay
-where the originals' frames have them. In the tester the temporary files are the stdio world's,
-there or not, read-only or directories (`biqfile-in-name`, `biqfile-out-name`), the save's
-scenario is the writer's (`biqfile-written`), and the load's has a size around its file's
-capacity (`biqfile-embedded`); the scenario loader is a stub, as are the save and the load in
-the record's tests.
-
-The campaigns' record and the high scores (`civ3/game/hall_of_fame.cpp`,
-`docs/re/exe-os.md`, 3.9, #165): the record's constructor (before WinMain), its
-create from the folder of Conquests!' scenarios, its reload, a campaign's win, the
-Campaigns screen's set-up, and the high scores' write at a game's end and read for
-the Hall of Fame, `native`, on the mapped file and the C runtime's streams; the
-create lists the folder with the platform's directory search, as the original
-does with FindFirstFileA. The record's virtual methods, which write and read its
-DataIO records, its vector's methods, the screens' functions, fprintf and fscanf
-stay recompiled. The originals' locals whose addresses go to the callees (the
-entries, the mapped files, the text reader, the surface, fscanf's targets) stay
-where their frames have them, and the calls go from their depths. In the tester the record's
-virtual methods are callbacks, its read one that fills a few entries, its
-vector a few real entries, the files the stdio world's (the record's file, the
-scenarios a listing finds, Labels.txt, HighScores.cv3), and the screens'
-functions stubs; the high scores' write writes its line into the world's file
-through the copies of fprintf and fclose, so that the file's bytes are compared
-(`tools/recomp/tests/hall_of_fame.py`). The golden master's campaign session wins
-a campaign, and every session starts with an empty record, which the
-constructor makes anew, and an empty Hall of Fame; `golden.sh` hashes both files
-where a session leaves them.
-
-The scenario list (`civ3/game/scenario_list.cpp`, `docs/re/exe-os.md`, 3.5,
-#166): the fill of the scenario screen's three name lists from the folders, the
-list box's set-up from them with Latest Scenario selected, its choice of a file,
-and the search of Conquests!' folder for the Campaigns screen's Next button,
-`native`, on the platform's directory search, as the originals list the folders
-with FindFirstFileA. Of the find data the lists' add reads the name, through the
-list's own field, which points where the originals' frames have the data's
-cFileName; the attributes tell the directories, which are left out. The lists'
-add, sort and constructor, the list box's and its window's methods and the
-scenario's load for a file's description stay recompiled; the cursor's moves,
-which the originals inline or call, are the view's. In the tester the lists are
-empty, or filled as the fill leaves them with the world's names, their vtable of
-copies of the game's item fill and free, the files the listings find the stdio
-world's, whose listing matches a pattern's last component only, Latest Scenario
-the preferences' table's, and the list box's methods stubs
-(`tools/recomp/tests/scenario_list.py`). The golden master's scenariolist session
-opens Load Scenario, chooses a file of each of the three games' folders, and
-starts Earth (Standard).bic from Latest Scenario.
-
-What the game asks of its install and the files it sees to at its start
-(`civ3/game/install.cpp`, `docs/re/exe-os.md`, 1.4 and 2, #167 and #168): whether it is
-a minimal install, which the original reads from the registry and the hand-written
-one says it never is, and the start-up's folders, language, labels and fonts,
-`native`. The folders and the stale font file go through the C runtime's `_mkdir`,
-`_chmod` and `remove`, on the platform, which leave errno as the originals' do (the
-tester logs the thread data's imports that set it). The text reader, the labels, the
-popups' defaults, the palette and the font table stay recompiled. In the tester the
-folders and the font file are files of the stdio world, or not, the labels' table has
-OK and Cancel at their offsets, and the rest are stubs
-(`tools/recomp/tests/startup.py`).
-
-The engine's Windows file box (`civ3/engine/file_dialog.cpp`, `docs/re/exe-os.md`, 3.6,
-#170), which the Save and Load screens show where conquests.ini has WindowsFileBox, is
-`native` on the platform's file dialogs (`platform/dialog.h`), SDL3's, in the place of
-Windows' common dialogs. A dialog may choose a file anywhere: the guest names the host's
-files outside the install below `Z:\` for the host's root, as Wine does (on Windows, at
-their own paths), and writes there go to the host's files, the overlay applying only to
-the install (`platform/vfs.h`). Scripted sessions answer the dialogs with the `dialog`
-command. In the tester GetSaveFileNameA, GetOpenFileNameA and the tester's definition
-of the platform's dialog give the same answer (`tools/recomp/tests/file_dialog.py`).
-
-The map's coordinate and tile helpers (`civ3/game/map.cpp`,
-`docs/re/map.md`), the game's most called functions, are the first that
-work through typed views (below): the map's width, height, wrap flags and
-tiles. The `overrides` suite gives them maps of edge sizes, flags and tile
-counts, with coordinates and indices around them.
-
-The engine's memory arena and `operator new(size, arena)`
-(`civ3/engine/memory.cpp`, `docs/re/engine.md`) serve objects all over
-the game. They are `readable`. Where
-the arena cannot grow, they show its message and call `exit`, which builds
-the message with inlined string instructions and passes `_itoa` a buffer of
-its frame, which stays where the original has it. The `overrides` suite gives
-them arenas of edge sizes and flags, with sizes around their free bytes,
-and a `realloc` that fails in some states.
-
-PKWARE's Data Compression Library, which compresses the saves and
-scenarios (`civ3/dcl/dcl.cpp`, `docs/re/dcl.md`), is the first library
-hand-written whole: `implode`, `explode` and the `crc32` that the game's
-callbacks run are the overrides, which are `readable` and keep none of
-their frames, and the library's other functions are C++ functions of the
-file that keep the frames of the originals, whose return addresses are
-their offsets from `crc32`. The library keeps all of its state in the caller's work
-buffer, which the code reads and writes through typed views
-(`civ3/include/civ3/dcl/dcl.h`) as the original does, so that the heap
-holds the same bytes afterwards. StormLib's `pklib`, a reconstruction of
-it, is not used: its state holds host pointers and is laid out otherwise
-on 64-bit hosts, and the game's callbacks run on the guest stack below the
-library's frames, which only code that follows the original's machine
-code keeps (`docs/re/dcl.md`). Their test is the `overrides` suite's
-dcl test (`test = "dcl"` in `overrides.toml`): the callbacks stream data
-that random states of the arguments could not make, the compressed saves
-and scenarios of the install among it.
-
-The engine's FLC decoder (`civ3/engine/flc.cpp`, `docs/re/engine.md`,
-"FLC animations") reads the animations' files and decodes their frames into
-jgl's sprites: the FLC's constructor, open and close, the functions open
-calls to load and index the file, the frame decoder, the chunk dispatcher
-and its handlers. It keeps the original's quirks (COLOR_64 palettes not
-scaled to 8 bits, DELTA_FLI chunks ignored, frames written without the
-sprite's pitch) and works on the engine's objects through their vtables
-(the sprites, the palettes, the mapped file) and through recompiled
-functions (the player's setup), whose
-code runs on the decoder's stack: so the functions are `readable`, with
-what the compiler inlined (the palette list's `add` among it, and the palette
-copy's SSE2 path, `docs/re/engine.md`, "FLC animations"). Its test is the `overrides` suite's flc test
-(`test = "flc"`): a world of guest objects and stubs around the FLC, in
-which a driver opens and decodes every FLC of the install frame by
-frame, and made-up and corrupt ones (`tools/recomp/tests/README.md`).
-The tester copies the dispatcher's switch table with it.
-
-How the engine finds and reads its files (`civ3/engine/files.cpp`,
-`docs/re/engine.md`, "Text files, search paths and mapped files"): the
-search path, the mapped file, and the text reader, whose
-open finds a `#KEY` section of a text file and whose read_line gives its
-lines, trimmed, with the string functions that trim them and the thunks of
-the global reader that the static constructors use before WinMain. Players'
-mods depend on these files parsing exactly as before, so the reader keeps
-every quirk: the prefix comparison of names, lines split at 0x1fe bytes,
-the trim that reads before the buffer of an empty line, the search that
-goes round only for a file open already or a key whose offset the key
-indexes give, and the open's key buffer in its frame, which a long key runs
-past. They read
-through the hand-written C runtime's streams, and the search path and the
-mapped file work on the platform's files (`platform/file.h`): the search path
-asks whether a file is there, and the mapped file reads the file whole into
-a view of the platform's, which for a file it makes it writes back when it
-closes, with no file mapping of its own (#154). The mapped file's methods are
-`native`; the others are `readable`: the open keeps the key's buffer where
-the original has it.
-Their test
-is the `overrides` suite's text test (`test = "text"`): the C runtime's
-streams over the in-memory file system, with every text file of the
-install and its scenarios read whole and searched for its keys, and
-made-up files for the edge cases (`tools/recomp/tests/README.md`).
-
-The engine's PCX decoders (`civ3/engine/pcx.cpp`, `docs/re/engine.md`, "PCX
-images") decode the game's 8-bit PCX art into the engine's surfaces: the
-front end, which skips the files' optional prefix and picks a decoder, and
-the decoders into 8 and 16 bits, with the dotted lines that the engine
-draws on the same surfaces. They work on jgl's surfaces and palettes
-through their vtables and inline the engine's small methods, as the originals do. They are `readable`: of their frames they keep
-the decoders' header copies, the colours that the 8-bit decoder loads and the
-locals after them that its palette's load reads, where the originals have
-them. The 16-bit decoder's palette lookup is the original's, through a
-table that its own local palette never has, which would read the guest's
-page 0; the golden master's sessions decode into 8 bits only. Its test is
-the `overrides` suite's pcx test (`test = "pcx"`): a world of guest
-objects and stubs around the decoders, in which a driver decodes every PCX
-of the install through the front end, into 8 bits or 16, and made-up,
-malformed and cut files, and draws lines around and across the clip RECT
-(`tools/recomp/tests/README.md`).
-
-The engine's surface (`civ3/engine/surface.cpp`, `docs/re/engine.md`, "The
-engine's surface"), which holds one of jgl's surfaces, and its PCX reader,
-through which the game loads most of its art: the constructor, the
-destructors and release, the making of the jgl surface through jgl's
-object (`surface_init`, and `surface_create`, which the decoders call), and
-the reader, which maps the file, gives the decoders the palette that its
-flags pick (the surface's own, a new one of the engine's palette list or the
-one it is given) and has the jgl surface take it. The surface owns its jgl
-surface and its own palette, which release lets go of, but for the palette
-while `surface_create` is making the jgl surface, so a second read replaces
-the jgl surface and keeps the palette. Allocations go through the
-hand-written heap in the original's order. The functions are `readable`.
-Its test is the pcx test's: the world gains jgl's object and
-the delegate, the palette list and the mapped file's file, which a file
-system of the tester's holds, found by its whole name, and the states read
-every PCX of the install through the reader with each palette mode, and
-run the surface's methods and the reader's failures
-(`tools/recomp/tests/README.md`).
-
-The helpers that the compiler calls on its own (`civ3/crt/helpers.cpp`,
-`docs/re/crt.md`, "Compiler helpers") that hand-written code calls are the
-iterators that construct and destroy arrays of objects: stdcall functions
-that call each element's constructor or destructor, the destructors from
-the last element to the first. They leave out their `__try` and its
-`__finally`, which destroys what was built only when a constructor throws,
-which guest exceptions never do. The tester gives them arrays of 0 to 40
-elements, also of sizes that are not multiples of 4, with constructors and
-destructors that log ecx at each call. The stack probe `_chkstk` stays
-recompiled.
-
-The C runtime's atexit table (`civ3/crt/onexit.cpp`, `docs/re/crt.md`, "The
-end"), which the 244 C++ static constructors fill with their destructors at
-startup, and which hand-written game code adds to (the scenario list's
-destructor). The table stays in the guest heap, grown with `realloc` and
-`_msize` as the original grows it, so later blocks land where they do in
-the original. The functions are `readable`. `exit` and the runtime errors
-stay recompiled: the process ends in the imported `ExitProcess`, which the
-HLE never returns from (`rc::process_exit` ends the host process without
-unwinding the host's stack), so the hand-written code that calls them traps
-after the call, as after any call that cannot return. The tester's
-`overrides` suite keeps stubbing `exit`, `_exit` and `_amsg_exit` for their
-callers' tests: it builds `civ3/` with weak definitions, so that the stubs
-take their names, and each hand-written function's own tests call it as
-`civ3_tested_<name>`, an entry that the tester's build of `override.h`'s
-macros adds (`CIV3_TESTER`).
-
-The serialisation base class, DataIO (`civ3/engine/dataio.cpp`,
-`docs/re/saves.md`, "Records"), writes and reads every record of a saved
-game and of a scenario: its constructor and destructor, `set_block`, the
-record's `write` and `read`, `serialize`, which calls them through the
-vtable, the record's size and the error message box. They work on the
-objects through the DataIO view (`civ3/include/civ3/engine/dataio.h`) and
-are `readable`: of the original's frames they keep the error's buffer,
-which `sprintf` fills in the frame. A record copies as `rep movsd` and `rep movsb` do, forwards,
-which differs from `memmove` only where the destination is
-above an overlapping source. Their tests give DataIO objects of edge sizes,
-with and without a block, and records of their FOURCC or another, shorter,
-longer and overlapping the block; the tester stubs `sprintf`, whose call the
-call log keeps.
-
-The C runtime's heap (`civ3/crt/heap.cpp`, `docs/re/crt.md`, "The heap"):
-`operator new` and `delete`, `malloc`, `calloc`, `realloc`, `free` and
-`_msize`, through which everything the game allocates goes. The golden
-master hashes guest memory, and the game may read what a reused block still
-holds, so the heap keeps the original's algorithms and its bookkeeping in
-guest memory, where every block lands where it lands in the original. The
-runtime chooses its heap at startup by the Windows version, and the HLE's
-Windows XP gets the process heap alone, which the HLE's HeapAlloc serves:
-its small-block heaps never run, and the hand-written functions keep only
-the process heap's paths, with a trap in `_heap_init` should that choice
-ever change. The functions are
-`readable`, and keep values in their argument slots where the originals
-do. Their test is the `overrides` suite's
-heap test (`test = "heap"`): random and made-up sequences of calls over a
-heap of its own, with stubs of the heap's imports, compared after every
-call (`tools/recomp/tests/README.md`).
-
-The C runtime's formatted output (`civ3/crt/output.cpp`, `docs/re/crt.md`,
-"Formatted output and input"): `sprintf` and its engine `_output`, which
-hand-written game code formats with, mostly with the formats of the game's
-text files. MSVC 6 formats differently from the hosts' C libraries
-(three-digit exponents, 17 significant digits and zeros after them, `1.#INF`
-and `-1.#IND`, `%p` as eight upper-case digits), so nothing here calls the
-host's printf: the conversions of doubles to text stay recompiled, reached
-only through `_cfltcvt_tab`, which the startup's `_cfltcvt_init` fills, and
-called through it with `civ3::call_indirect`. The arguments are the guest's
-va_list, which the engine walks in guest memory. The tests make formats of
-MSVC 6's syntax with arguments to match, beginning with the formats the
-game passes, and give `_cfltcvt_tab` the copies of the conversions
-(`tools/recomp/tests/README.md`). The rest of the printf family, and scanf
-with the conversion of text to doubles, stay recompiled.
-
-`write_multi_char` shares its code with an entry that the function
-discovery took from a code-pointer scan: two units of the UTF-16 text
-L"hostname" read as 0x0065006D, an address inside it. The scan now takes
-dwords of UTF-16 text next to more of it for text (`cfg.py`, `_wide_printable`),
-as it already did for ASCII text, which drops that entry and another like
-it (0x00620069), neither of which anything calls.
-
 ### Dropped libraries
 
 Statically linked third-party code that the game doesn't need is dropped rather than
@@ -890,9 +419,9 @@ today, without the library's work, and the entries that only a test that never
 passes reaches (GameSpy's behind a peer that never connects) are `unreachable` in
 `areas.toml`, for which the recompiler emits a body that traps: the CPU-info library's entry returns what the original
 returns, and keeps only its two calls of `Sleep(0)`, as each advances the
-deterministic mode's virtual clock, which saved games' play time is read from
-(`docs/re/exe-os.md`, section 11); GameSpy's entries fail to connect as the
-original does without GameSpy's servers (`docs/re/multiplayer.md`). An entry has
+deterministic mode's virtual clock, which saved games' play time is read from;
+GameSpy's entries fail to connect as the
+original does without GameSpy's servers. An entry has
 `dropped = true` in `overrides.toml`, and the recompiler (`tools/recomp/libraries.py`):
 
 - leaves out the library's other functions once each of its entries has it or is
@@ -907,7 +436,7 @@ original does without GameSpy's servers (`docs/re/multiplayer.md`). An entry has
   addresses hides a difference there, as "What a hand-written function keeps" says,
   but nothing else refers to them.
 
-The scan of the drives for the game's CD (#167, `docs/re/exe-os.md`, 2) is in
+The scan of the drives for the game's CD (#167) is in
 `areas.toml` the same way, an entry nothing reaches and nothing else: only the
 original's `min_install` reaches it, which reads the registry's `Min_Install`, and the
 hand-written one (`civ3/game/install.cpp`) says the install is never a minimal one.
@@ -930,8 +459,7 @@ The evidence, from the exe's 554 `FuncInfo` records (each the operand of a
 stub that jumps to `__CxxFrameHandler`): there is one try block,
 `basic_string::_Copy`'s `catch(...)` (0x004269e0), and its `try` holds only
 a call of `operator new`, which cannot throw: MSVC 6's returns null when
-the allocation fails, and nothing sets a new handler (`docs/re/crt.md`,
-"The heap"). Every other record only unwinds (destructors). The throws,
+the allocation fails, and nothing sets a new handler. Every other record only unwinds (destructors). The throws,
 the 12 call sites of `_CxxThrowException`:
 
 | What is thrown | Function: call site | Where |
@@ -949,7 +477,7 @@ and, for an `int`, its value, or for an `exception`, its message.
 
 So none of the C++ runtime is hand-written. `_CxxThrowException`, which
 builds the exception record and calls `RaiseException`, and the members of
-`exception` and `type_info` (`docs/re/crt.md`, "C++ exceptions") run only
+`exception` and `type_info` run only
 on the way to a fatal throw, and stay recompiled. The handlers, unwinders and filters (`__CxxFrameHandler` and what it calls,
 `_except_handler3`, `__global_unwind2`, `__local_unwind2`, the array
 iterators' `__ArrayUnwind`, `__CxxUnhandledExceptionFilter`, `terminate`)
@@ -1018,9 +546,7 @@ Two rules for code that uses views:
   argument-dependent lookup, exchanges two fields' values.
 
 The structures live in one header per subsystem next to the hand-written code
-(`civ3/include/civ3/game/map.h`, `engine/dataio.h`), and each is documented in `docs/re/`
-(`map.md`, `bic.md`, `saves.md`, `units.md`, `cities.md`, `players.md`), with the
-evidence for each field. They declare the map's fields that its coordinate helpers use
+(`civ3/include/civ3/game/map.h`, `engine/dataio.h`). They declare the map's fields that its coordinate helpers use
 (`civ3/game/map.cpp`), the saved game's and the scenario's file headers, the serialisation
 base class that every saved object derives from, the game and scenario objects as far as
 their loaders read them, and the objects that game logic works on: tiles (`map.h`),
@@ -1037,7 +563,7 @@ says `static constexpr bool partial = true;` and asserts its size as at most the
 structure's: an array of it does not compile, as its size is not the structure's stride,
 and another layout embeds it only as its last field. Once the shape has settled, the same
 code is to be generated from a schema next to `overrides.toml`, which can also write the
-`docs/re/` tables and the tester's state kinds.
+tester's state kinds.
 
 `ctest`'s `view_test` checks the views on a small guest memory, with every field
 unaligned on the host (`civ3/test/view_test.cpp`); the `_arm64_paths` variants do the
@@ -1065,7 +591,7 @@ map's coordinate and tile helpers, the random generator's constructor and the C
 runtime's functions that hand-written code outside `civ3/crt/` calls are. A
 function's level is the lowest that describes its code. No override of the game's is
 `faithful` any more; the DCL's internal functions, which are not overrides, are
-written that way (`docs/re/dcl.md`). The level says how the code is written, not what
+written that way. The level says how the code is written, not what
 the tester compares: it compares every function by its `keeps`.
 
 ### Native functions
@@ -1162,8 +688,7 @@ through the HLE's file system and the runtime's `FILE` in guest memory), `_ftol`
 x87 stack, and its edx, which callers read), the array iterators (which call guest
 constructors) and `sprintf` stay the original's, called with `civ3::direct`, and so
 do `rand`, `qsort`, `atexit` and the scenario loader's `strncpy`, whose results the
-game depends on as the original gives them (`docs/re/crt.md`, "What is hand-written,
-and why").
+game depends on as the original gives them.
 
 ### What a hand-written function keeps
 
@@ -1517,15 +1042,15 @@ functions and sites.
   the install's. The sessions are defined in `tools/tests/golden-sessions.sh`;
   `golden.sh --sessions=<session>,...` plays only those, and `--list` prints each
   one's definition and the files it depends on. `tools/tests/savediff.py` shows
-  where two such saves differ, by record (`docs/re/saves.md`, "What varies"),
+  where two such saves differ, by record,
   and leaves out the bytes the game saves without having set them with
   `--unset`, as `golden.sh` hashes the saves with `GOLDEN_UNSET=ignore`.
   It reads the saves the game compresses too, which it explodes.
   `tools/tests/savedebug.py [--off] save.SAV` turns the game's debug mode on
   or off in a save (the game object's `debug_bits`), keeping the file it
-  replaces as `save.SAV.bak`. What debug mode can do (create units, give
+  replaces as `save.SAV.bak`. Debug mode can create units, give
   gold and techs, add buildings to any city and work a foreign city's
-  screen) is in `docs/re/debug.md`; its see-everything bit changes the AI's
+  screen; its see-everything bit changes the AI's
   choices too, so a save set up in it is saved again with `--off`.
 - `tools/tests/seed-check.sh [--seeds=<n>] [--first=<k>]` checks map
   generation beyond the golden master's six maps: it generates a map for

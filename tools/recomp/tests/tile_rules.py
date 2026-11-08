@@ -1,6 +1,6 @@
 """The scenario's rules that a tile's methods look up, for the overrides
-suite (gen_overrides.py; civ3/game/tile_methods.cpp, docs/re/map.md, "The
-vtable"). gen_overrides registers the kinds among its combined ones:
+suite (gen_overrides.py; civ3/game/tile_methods.cpp).
+gen_overrides registers the kinds among its combined ones:
 
 - rule-jobs: the scenario's worker jobs (a global, scenario_worker_jobs),
   JOBS of random bytes but for their techs, each none (-1), one of the
@@ -9,7 +9,7 @@ vtable"). gen_overrides registers the kinds among its combined ones:
   mask of the players who know each tech (game.h's 0x4f4), random;
 - rule-terrains: the scenario's terrains (a global, scenario_terrains), the
   14 TERR records whole as the constructor's clamps and the reader leave
-  them (terrains(); civ3/game/biq/terrain.cpp, docs/re/bic.md, TERR), and
+  them (terrains(); civ3/game/biq/terrain.cpp), and
   their count;
 - rule-map: the map that the tiles' terrain rules ask for a terrain's TERR
   record (a global, tile_map): random bytes but for its vtable, whose slot

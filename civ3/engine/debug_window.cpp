@@ -1,8 +1,7 @@
-// The debug window (0x00cccbd8, docs/re/engine-legacy.md, "The debug
-// window"): a form, which typing "mdebug" opens and closes, that shows the
-// engine's network figures. These are its static object's lifetime: a form,
-// a font and a timer, constructed at the process's start and destroyed at
-// its exit.
+// The debug window (0x00cccbd8): a form, which typing "mdebug" opens and
+// closes, that shows the engine's network figures. These are its static
+// object's lifetime: a form, a font and a timer, constructed at the
+// process's start and destroyed at its exit.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

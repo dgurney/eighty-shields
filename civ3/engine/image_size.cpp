@@ -1,5 +1,5 @@
-// The size of a PCX image read without a surface (docs/re/engine-drawing.md,
-// "The size of an image"), which the popups' pictures are laid out by.
+// The size of a PCX image read without a surface, which the popups' pictures
+// are laid out by.
 
 #include "civ3/engine/files.h"
 #include "civ3/engine/pcx.h"

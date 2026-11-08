@@ -1,6 +1,5 @@
 """The edit field's states for its paint, input and making in the overrides
-suite (civ3/ui/edit_field.cpp, edit_field_paint.cpp, edit_field_input.cpp;
-docs/re/engine-controls.md, "The edit field's methods").
+suite (civ3/ui/edit_field.cpp, edit_field_paint.cpp, edit_field_input.cpp).
 
 - edit-field-memory: the memory its constructor is given (a member of a
   screen, or a block of the heap), of random bytes;
@@ -203,7 +202,8 @@ def shown(rng, lay, st, edge, places, guests, ctx) -> int:
         # A field of two lines that the mouse's wheel scrolled a line past
         # its caret's (0x006259e0), with a selection on that line, unchanged
         # since its paint, which the paint does not scroll back
-        # (docs/re/engine-controls.md, "The edit field's paint").
+        # (docs/re/departures.md, "The edit field's selection, scrolled out of
+        # view").
         step = starts[1]
         caret = rng.randrange(step)
         selection = (caret + 1 + rng.randrange(step - 1)) % step

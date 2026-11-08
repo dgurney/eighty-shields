@@ -1,6 +1,5 @@
-// The players' scan for an enemy near a tile (docs/re/players.md, "The enemy
-// scan"), which the path search's movement cost calls for every tile it
-// explores (#63).
+// The players' scan for an enemy near a tile, which the path search's
+// movement cost calls for every tile it explores (#63).
 
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"

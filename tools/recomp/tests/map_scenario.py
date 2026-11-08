@@ -1,5 +1,5 @@
 """A scenario's map at a new game, for the overrides suite (gen_overrides.py;
-civ3/game/map_scenario.cpp, docs/re/map.md, "A scenario's map").
+civ3/game/map_scenario.cpp).
 gen_overrides registers the kinds among its combined ones, whose edge cases
 combine:
 
@@ -440,8 +440,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         rng.randrange(1, ncivs) if kind == 2 and ncivs > 1 else 0 if kind == 2
         else rng.randrange(1, PLAYERS + 1) if rng.random() < 0.97 else rng.randrange(1, 31))
     # The owner types that the readers' resets and the install's scenario
-    # files give each record (docs/re/bic.md, "The records' resets";
-    # real_biq).
+    # files give each record (biq_city_read, biq_unit_read,
+    # biq_colony_read and biq_start_location_read; real_biq).
     kind = rng.choice
 
     # A record's place is on the map, as the install's files' are (2..133).
@@ -524,8 +524,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             for i, record in enumerate(recs):
                 if struct.unpack_from("<i", record)[0] == 3:
                     ranges.reached(st, at + CLNY_SIZE * i, "a scenario's colony of a player (owner type 3), which "
-                                   "the placement handles (docs/re/map.md, the records' owner_type) and the CLNY "
-                                   "reader takes from the file (docs/re/bic.md, CLNY's owner_type and owner)")
+                                   "the placement handles (map_place_scenario_colony, 0x005d24b0) and the CLNY "
+                                   "reader takes from the file (biq_colony_read, 0x005e0d10)")
                 if struct.unpack_from("<i", record, 0x10)[0] == 3:
                     ranges.reached(st, at + CLNY_SIZE * i + 0x10, "a scenario's outpost, the colony's improvement "
                                    "3 that its placement adds as one (map_scenario.cpp, place_scenario_colony)")
@@ -533,7 +533,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             for i, record in enumerate(recs):
                 if record.unpack_from("<I", 0x20)[0] == 0:
                     ranges.reached(st, at + CITY_SIZE * i + 0x20,
-                                   "a scenario CITY record with no buildings has an empty array (docs/re/bic.md, CITY)")
+                                   "a scenario CITY record with no buildings has an empty array (biq_city_read, 0x005e0870)")
 
     # The players, the game and the labels.
     players = places["players"]

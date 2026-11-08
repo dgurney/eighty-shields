@@ -1,6 +1,6 @@
-// The file browser's setting up (civ3/include/civ3/ui/file_browser.h,
-// docs/re/interface.md, "The file browser"): what the Save and Load screens
-// set before they open it, its icons, and its OK and Cancel.
+// The file browser's setting up (civ3/include/civ3/ui/file_browser.h): what
+// the Save and Load screens set before they open it, its icons, and its OK
+// and Cancel.
 //
 // The compiler inlines strlen, strcpy and strcat as string instructions,
 // which copy forwards a dword at a time; the setters copy as they do.

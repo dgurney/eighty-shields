@@ -1,10 +1,10 @@
 // What map generation places on the finished map, and the map's checks of a
-// site (docs/re/map.md, "Generation", "What is placed"): the resources, the
+// site: the resources, the
 // goody huts and the start locations, and where a city, a barbarian camp
 // and a goody hut may be.
 //
 // The steps seed a random generator of their own on the stack from the
-// map's seed (docs/re/rand.md, "The map generator's seeds") and draw from it
+// map's seed and draw from it
 // in the original's order. The generators, the records that the map's
 // lookup (slot 0x8c) writes and the offsets that neighbor_offset gives stay
 // at the original's places, at or below the entry esp (the checks' in the

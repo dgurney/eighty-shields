@@ -1,4 +1,4 @@
-// The world's turn (docs/re/map.md, "The world's turn"): the plague and each
+// The world's turn: the plague and each
 // city's turn of it, and the resources that run out every fifth turn, which
 // perform_interturn runs after the players' production phases.
 //

@@ -7,8 +7,8 @@
 //
 // Threads: window, input and mouse state belong to the main thread, which
 // creates the window and runs jgl's message pump. The only other thread that
-// calls in is the winmm timer thread, which only posts messages
-// (docs/re/exe-os.md 5.2); the message queues are guarded by g_lock.
+// calls in is the winmm timer thread, which only posts messages; the message
+// queues are guarded by g_lock.
 
 #include "hle/user.h"
 

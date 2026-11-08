@@ -1,4 +1,4 @@
-// The scenario's DIFF records (docs/re/bic.md, "The other sections"): their
+// The scenario's DIFF records: their
 // reader (civ3/include/civ3/game/biq/reader.h) and write (writer.h). The
 // section's reader is in civ3/game/biq/sections.cpp.
 

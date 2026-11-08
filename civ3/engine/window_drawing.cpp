@@ -1,7 +1,6 @@
-// The window's drawing (docs/re/engine-windows.md, "Drawing a window"): its
-// frame's four surfaces made at its size and drawn (bevelled edges, a
-// background and the title), its background drawn into the screen, and its
-// frame's surfaces copied into the screen around it.
+// The window's drawing: its frame's four surfaces made at its size and drawn
+// (bevelled edges, a background and the title), its background drawn into
+// the screen, and its frame's surfaces copied into the screen around it.
 #include "civ3/ui/controls.h"
 #include "platform/rect.h"
 

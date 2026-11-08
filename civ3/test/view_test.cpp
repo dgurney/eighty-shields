@@ -575,8 +575,7 @@ void game_views() {
 	CHECK_EQ(biq::Civilization::get_free_tech, 0x1cu);
 	CHECK_EQ(biq::Civilization::effective_aggression, 0x20u);
 	// The rules' records, as the scenario's arrays hold them, with values of
-	// conquests.biq (docs/re/bic.md, "PRTO, TERR and GOOD"): the second unit
-	// type, the hills and the first resource.
+	// conquests.biq: the second unit type, the hills and the first resource.
 	s.unit_types().set(0x28000);
 	const biq::UnitType worker = s.unit_types()[1];
 	CHECK_EQ(worker.addr, 0x28000u + 0x138);

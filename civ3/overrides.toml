@@ -126,14 +126,13 @@ str_air_intercept_success = { address = 0x00686034, size = 20 }
 str_air_intercept_failure = { address = 0x00686010, size = 20 }
 str_air_intercepted = { address = 0x00686024, size = 15 }
 str_air_interceptor_destroyed = { address = 0x00685ff8, size = 24 }
-# The network layer's state, from 0 to 6 (docs/re/multiplayer.md).
+# The network layer's state, from 0 to 6.
 multiplayer_state = { address = 0x009afd74 }
 # The C runtime's pointer to its ctype table (the entry of character 0 in
 # the table of 257, which starts with EOF's).
 _pctype = { address = 0x0073a950 }
 # The C runtime's locale handles, by category: 0 for the C locale, which
-# nothing changes (docs/re/crt.md, "The locale"). The tester keeps the
-# image's.
+# nothing changes. The tester keeps the image's.
 __lc_handle = { address = 0x00ccf494, size = 0x18 }
 # The C runtime's TLS index, whose slot holds each thread's data block.
 __tlsindex = { address = 0x0073ab90 }
@@ -180,20 +179,20 @@ tzset_done = { address = 0x00ccf690 }
 # _lpdays' last.
 days_before_month = { address = 0x0073d534, size = 0x34 }
 # The game's static objects (civ3/include/civ3/game/): the scenario, whose
-# map is at 0x3e64 (docs/re/bic.md, docs/re/map.md), the tile the map's
-# lookups return outside it, and the game (docs/re/saves.md).
+# map is at 0x3e64, the tile the map's lookups return outside it, and the
+# game.
 scenario = { address = 0x009c3508 }
 fighter = { address = 0x009c7348 }
 # The network game's object (C3X's p_mp_object), whose despawn of a unit the
-# choice of defender asks for (docs/re/combat.md, "Who can defend"), as far
-# as the end of its queue of animations, which a bombard and the zone of
-# control write (civ3/game/animation_queue.cpp, its last array ends at
+# choice of defender asks for, as far as the end of its queue of animations,
+# which a bombard and the zone of control write
+# (civ3/game/animation_queue.cpp, its last array ends at
 # 0x7a26c, where the meetings begin).
 mp_object = { address = 0x0074af60, size = 0x7a26c }
 # The main screen (C3X's p_main_screen_form) and the message log, which a
 # bombard's messages go to; the screen's flag that a tile needs redrawing
 # [guess], and a byte set while the screen shows a battle's animation
-# [guess] (docs/re/combat.md, "Bombardment").
+# [guess].
 main_screen = { address = 0x009f8700, size = 0x2fad0 }
 message_log = { address = 0x009fdb50 }
 map_redraw = { address = 0x00a281c4, size = 1 }
@@ -211,7 +210,7 @@ battle_shown = { address = 0x00a281cc }
 # The main screen's byte at 0x4e94, which a shown battle sets at its end
 # [guess: a redraw], and the distance in moves to the city
 # find_nearest_city found, which a network game's messages of a battle
-# name only if it is below 6 (docs/re/combat.md, "The battle").
+# name only if it is below 6.
 main_screen_redraw = { address = 0x009fd594, size = 1 }
 nearest_city_steps = { address = 0x009c34e8 }
 map = { address = 0x009c736c, size = 0x1f4 }
@@ -223,7 +222,7 @@ map_landmass_high = { address = 0x009c7594 }
 map_landmass_count = { address = 0x009c759c, size = 2 }
 dummy_tile = { address = 0x00caa330, size = 0xdc }
 game = { address = 0x00a52658, size = 0x518 }
-# The tiles' (civ3/game/tile.cpp, docs/re/map.md, "Tiles"): the vtables of
+# The tiles' (civ3/game/tile.cpp): the vtables of
 # the tile, of its DataIO and of its base; the FOURCC's string; the version
 # that the first tile read gives the others' records, -1 before; the map
 # that the tiles' methods ask about the rules and tell of changes; and the
@@ -235,8 +234,8 @@ str_tile = { address = 0x0072f62c, size = 5 }
 tile_record_version = { address = 0x00caa32c }
 tile_map = { address = 0x00caa830 }
 tile_effects = { address = 0x00a268b8 }
-# The scenario's TERR and TFRM records, which the tile's methods read
-# (docs/re/bic.md), and the lists of the colonies, airbases, radar towers
+# The scenario's TERR and TFRM records, which the tile's methods read, and
+# the lists of the colonies, airbases, radar towers
 # and outposts by id, whose objects building_owner asks for their owner.
 scenario_terrains = { address = 0x009c7328 }
 scenario_worker_jobs = { address = 0x009c7324 }
@@ -248,7 +247,7 @@ colony_list = { address = 0x00a52e50, size = 0x18 }
 # a field of the scenario, named for the tester, which sets globals of a
 # size only. The byte is followed by the scenario's padding.
 scenario_old_format = { address = 0x009c40a8, size = 4 }
-# The players' (civ3/game/player.cpp, docs/re/players.md): the 32 players,
+# The players' (civ3/game/player.cpp): the 32 players,
 # 0x20e4 bytes each, with the 0x183c bytes after them (the loops over them end at a field of a 33rd:
 # 0x48 at most, 0x1608 in a city's change of owner and 0x183c, its
 # culture, in the victory check's; leader_titles is among those bytes);
@@ -765,7 +764,7 @@ str_mouseoverright = { address = 0x00684004, size = 15 }
 # The city screen's culture count: its text, the culture, the next power
 # of the border factor.
 str_culture_count = { address = 0x00683fdc, size = 10 }
-# The RULE's border factor (0x11c, docs/re/bic.md), whose powers are the
+# The RULE's border factor (0x11c), whose powers are the
 # cultures at which a city's borders grow.
 scenario_border_factor = { address = 0x009c7300 }
 # What the text wrapping keeps between its lines [guess], which the
@@ -1147,7 +1146,7 @@ scenario_city_level_max_size = { address = 0x009c72e4, size = 0xc }
 scenario_fortress_defence_bonus = { address = 0x009c726c }
 map_continents = { address = 0x009c7580 }
 float_1_25 = { address = 0x0066905c, size = 4 }
-# The units' (civ3/game/unit.cpp, docs/re/units.md): the vtables of the
+# The units' (civ3/game/unit.cpp): the vtables of the
 # unit and of its base, each with its list item's at 0x1c, the list item's
 # own, which the units', cities' and citizens' constructors store first, and
 # the escorters'; the
@@ -1180,7 +1179,7 @@ replay_entry_vtable = { address = 0x0066e7e0, size = 0x14 }
 str_rpls = { address = 0x0072d7cc, size = 5 }
 str_rplt = { address = 0x0072d7c4, size = 5 }
 str_rple = { address = 0x0072d7bc, size = 5 }
-# The cities' (civ3/game/city.cpp, docs/re/cities.md): the vtables of the
+# The cities' (civ3/game/city.cpp): the vtables of the
 # city and of its base, each with its list item's at 0x1c, of a city's
 # citizens' list, of the city's parts and of a citizen and its list item;
 # the FOURCCs' strings; the capacity a citizens' list starts with; the
@@ -1207,11 +1206,10 @@ str_ctpg = { address = 0x00686138, size = 5 }
 str_ctzn = { address = 0x00686388, size = 5 }
 citizen_list_capacity = { address = 0x00668f64 }
 city_list = { address = 0x00a52e68, size = 0x18 }
-# The scenario's rules of group 2 (civ3/game/biq/, docs/re/bic.md, "BLDG,
-# TECH, GOVT, RACE and CTZN"): the vtables of the governments and of the
-# civilizations (the scenario's class and its base), the names the records'
-# constructors give and the messages the buildings' reader tells the
-# debugger.
+# The scenario's rules of group 2 (civ3/game/biq/): the vtables of the
+# governments and of the civilizations (the scenario's class and its base),
+# the names the records' constructors give and the messages the buildings'
+# reader tells the debugger.
 government_vtable = { address = 0x00665454, size = 4 }
 civilization_base_vtable = { address = 0x0066545c, size = 0x20 }
 civilization_vtable = { address = 0x0066ea24, size = 0x24 }
@@ -1219,10 +1217,10 @@ str_new_building = { address = 0x0072f9e0, size = 13 }
 str_tech_name = { address = 0x0072fc1c, size = 10 }
 str_buildings_added_2_08 = { address = 0x0072dc80, size = 56 }
 str_buildings_removed_11_18 = { address = 0x0072dc44, size = 59 }
-# The scenario's unit types, terrains and resources (civ3/game/biq/,
-# docs/re/bic.md, "PRTO, TERR and GOOD"): the names their constructors give,
-# the terrains that a file of 12 lacks, the error a file of another number
-# of terrains shows, and the readers' notes of the versions they set up.
+# The scenario's unit types, terrains and resources (civ3/game/biq/): the
+# names their constructors give, the terrains that a file of 12 lacks, the
+# error a file of another number of terrains shows, and the readers' notes of
+# the versions they set up.
 str_new_proto = { address = 0x0072fb80, size = 10 }
 str_good_name = { address = 0x0072fb2c, size = 10 }
 str_volcano = { address = 0x0072e084, size = 8 }
@@ -1238,9 +1236,8 @@ str_terr_v3_09 = { address = 0x0072e044, size = 56 }
 str_terr_v3_13 = { address = 0x0072e00c, size = 56 }
 str_terr_v11_10 = { address = 0x0072dfd0, size = 57 }
 str_terr_v11_12 = { address = 0x0072df94, size = 57 }
-# The scenario's other sections (civ3/game/biq/, docs/re/bic.md, "The other
-# sections"): the RULE object's vtable, the GAME object's default plague and
-# its unknown name.
+# The scenario's other sections (civ3/game/biq/): the RULE object's vtable,
+# the GAME object's default plague and its unknown name.
 rules_vtable = { address = 0x0066a650, size = 4 }
 str_black_death = { address = 0x0072fb08, size = 12 }
 str_unknown = { address = 0x0072fb00, size = 8 }
@@ -1270,7 +1267,7 @@ text_buffer = { address = 0x00cadbf0, size = 0x24 }
 save_guid = { address = 0x00a32bb4, size = 16 }
 save_major = { address = 0x00a32bc4 }
 save_minor = { address = 0x00a32bc8 }
-# The engine's memory (docs/re/engine.md): the arena of the object being made
+# The engine's memory: the arena of the object being made
 # or deleted, which operator new hands to the constructor and the destructor
 # to operator delete; the game's temporary string, at least 0x1000 bytes; and
 # the arena's and operator new's messages.
@@ -1294,7 +1291,7 @@ telepad_popup_choices = { address = 0x00ca2708 }
 str_select_telepad = { address = 0x0072f0c0, size = 15 }
 teleport_x = { address = 0x00ca3958 }
 teleport_y = { address = 0x00ca3954 }
-# The moves' (civ3/game/unit_move.cpp, docs/re/units.md, "Moving"): the
+# The moves' (civ3/game/unit_move.cpp): the
 # texts of a war refused and declared, of a barbarian tribe's first attack,
 # of a stealth attack's target (a debug message), of colonies taken and of
 # flags brought home; the object of the governments' leader titles
@@ -1414,7 +1411,7 @@ str_link_close = { address = 0x00728d28, size = 2 }
 # captured units and kings (GameSetup's 0x18 and 0x1c), outside the part of
 # game_setup the tester places; the score below every other (-1.0) that
 # the barbarians' win compares with; the main loop's flags of going back to
-# the menu and of quitting the game (docs/re/exe-os.md), which a person's
+# the menu and of quitting the game, which a person's
 # end sets; and the network game's players, whose ids it compares (eight of
 # 0x63c bytes).
 players_relations_17 = { address = 0x00a5308c }
@@ -1453,11 +1450,10 @@ str_game_over_man = { address = 0x00684db8, size = 12 }
 str_retire_warning = { address = 0x00729684, size = 14 }
 str_caret = { address = 0x00684dd4, size = 2 }
 str_period_spaces = { address = 0x00683fec, size = 4 }
-# The end of the game's and retirement's (civ3/game/victory.cpp,
-# docs/re/players.md, "The end of the game"): the flag that a network game's
-# end runs; the map's music (docs/re/sound.md, the type-8 playlist) and the
-# credits' music; the screens it shows: the replay's, the demographics', the
-# victory status's, the Hall of Fame (the high scores') and the Campaigns
+# The end of the game's and retirement's (civ3/game/victory.cpp): the flag
+# that a network game's end runs; the map's music (the type-8 playlist) and
+# the credits' music; the screens it shows: the replay's, the demographics',
+# the victory status's, the Hall of Fame (the high scores') and the Campaigns
 # screen, and the vtables of the two it keeps on its frame, the victory
 # screen's and the Historical Ranking's (art\RankView), with their parts';
 # the scenario's file (Scenario::file) and the GAME's unknown_1b94, which a
@@ -1519,7 +1515,7 @@ float_minus_half = { address = 0x0066cb18, size = 4 }
 # The tech value's (civ3/game/player_ai.cpp): the factor of the affinity's
 # square, the base of the flavours' factor, the bonus of TECH flag
 # 0x80000, and the flag of the diplomacy screen under which a network
-# game's noise would come from rand (docs/re/rand.md).
+# game's noise would come from rand.
 float_0_0001 = { address = 0x00666ae0, size = 4 }
 float_0_3 = { address = 0x00684a40, size = 4 }
 float_1_5_b = { address = 0x00684a44, size = 4 }
@@ -1612,10 +1608,10 @@ str_ind = { address = 0x006733d8, size = 6 }
 str_snan = { address = 0x006733e0, size = 7 }
 str_e000 = { address = 0x00672ea8, size = 6 }
 
-# PKWARE's Data Compression Library's tables (civ3/dcl/dcl.cpp,
-# docs/re/dcl.md): the CRC-32 table, and implode's and explode's copies of
-# the codes: the distances' high bits (their codes' lengths and the codes),
-# the lengths' (the codes' lengths, the extra bits after them and the codes;
+# PKWARE's Data Compression Library's tables (civ3/dcl/dcl.cpp): the CRC-32
+# table, and implode's and explode's copies of the codes: the distances' high
+# bits (their codes' lengths and the codes), the lengths' (the codes'
+# lengths, the extra bits after them and the codes;
 # explode's 16-bit bases of the lengths too), and the ASCII mode's literals
 # (the codes' lengths, and the 16-bit codes).
 dcl_crc_table = { address = 0x00739bd8, size = 0x400 }
@@ -1635,7 +1631,7 @@ explode_len_codes = { address = 0x0073a510, size = 0x10 }
 explode_ascii_bits = { address = 0x0073a520, size = 0x100 }
 explode_ascii_codes = { address = 0x0073a620, size = 0x200 }
 
-# The FLC decoder's (civ3/engine/flc.cpp, docs/re/engine.md): the FLC's
+# The FLC decoder's (civ3/engine/flc.cpp): the FLC's
 # vtable; the engine's palette list, and the last palette open made from it
 # (which nothing reads); and the vtables that the open, which inlined the
 # list's add, gives the list's nodes (the node's vbtable, its virtual base's
@@ -1646,9 +1642,9 @@ flc_list_palette = { address = 0x00cab2d0 }
 palette_node_vbtable = { address = 0x006653e4 }
 palette_node_base_vtable = { address = 0x006653c8 }
 palette_node_vtable = { address = 0x006653e0 }
-# The engine's text files, search path and mapped files (civ3/engine/files.cpp,
-# docs/re/engine.md): the global text reader, which the thunks use, and its
-# class's vtable; the four key indexes, which give the offsets of a file's
+# The engine's text files, search path and mapped files
+# (civ3/engine/files.cpp): the global text reader, which the thunks use, and
+# its class's vtable; the four key indexes, which give the offsets of a file's
 # keys (0x124 bytes each), the search path's buffer, where it puts the path
 # it finds, and its folders: the search folder, which the game sets, the
 # base folder and the last, which nothing sets; and the strings that open
@@ -1818,16 +1814,16 @@ new_game = { address = 0x00a52b70, size = 0x264 }
 new_game_keys = { address = 0x0072d0ec, size = 0x33b }
 str_main_volume = { address = 0x0072c40c, size = 12 }
 str_music_volume = { address = 0x0072c3fc, size = 13 }
-# The campaigns' record and the high scores (civ3/include/civ3/game/hall_of_fame.h,
-# docs/re/exe-os.md, 3.9): the record, a static object, and the vtables of it
-# and of its entries; the labels of #CAMPAIGN_RECORD (Labels.txt), 19 of
-# 0x104 bytes, the campaigns' names from the tenth, and whether they are
-# read; the pointers to the names of Labels.txt and of the record's file;
-# the section's key, the FOURCCs, and the strings of the create's pattern
-# (0x005a1750 returns the folder's), the pointer to the extension among
-# them; the factors of the record's file size and of a score by its
-# difficulty; the screen's size; the sprites of two buttons, three of 0x2c
-# bytes each [guess: OK's and close's, as other screens have them]; the
+# The campaigns' record and the high scores
+# (civ3/include/civ3/game/hall_of_fame.h): the record, a static object, and the
+# vtables of it and of its entries; the labels of #CAMPAIGN_RECORD
+# (Labels.txt), 19 of 0x104 bytes, the campaigns' names from the tenth, and
+# whether they are read; the pointers to the names of Labels.txt and of the
+# record's file; the section's key, the FOURCCs, and the strings of the
+# create's pattern (0x005a1750 returns the folder's), the pointer to the
+# extension among them; the factors of the record's file size and of a score
+# by its difficulty; the screen's size; the sprites of two buttons, three of
+# 0x2c bytes each [guess: OK's and close's, as other screens have them]; the
 # Campaigns screen's pictures; the high scores' file, its modes and format,
 # and a high score's vtable. The two strings in place have the image's
 # padding after them, as the tester writes them (hall_of_fame.py).
@@ -1862,8 +1858,8 @@ str_append = { address = 0x0072bdfc, size = 2 }
 str_read = { address = 0x0072b608, size = 2 }
 str_high_score_format = { address = 0x0072bde8, size = 19 }
 high_score_vtable = { address = 0x0066d364 }
-# The scenario list (civ3/include/civ3/game/scenario_list.h, docs/re/exe-os.md,
-# 3.5): the screen's three name lists, Conquests!' search's static one and
+# The scenario list (civ3/include/civ3/game/scenario_list.h): the screen's
+# three name lists, Conquests!' search's static one and
 # the byte whose bit 0 says it is made; the name lists' vtable (an item's
 # fill and the free of its name) and vbtable, and those of their nodes and
 # items, which the search's emptying deletes through; the pointers to the
@@ -1922,7 +1918,7 @@ scenario_search_path = { address = 0x009c5d74, size = 0x1450 }
 # which only the tester's stubs of the registry tell apart.
 registry_civ3_key = { address = 0x0072c2e4, size = 49 }
 registry_ptw_key = { address = 0x0072c32c, size = 28 }
-# Saved games written and read (civ3/game/save.cpp, docs/re/saves.md):
+# Saved games written and read (civ3/game/save.cpp):
 # the magic, which the originals copy and compare and the save's size
 # measures, the "." and the pointer to the extension a save's path gets without one ("SAV"), the
 # temporary file's name's format and the pointers to its two parts ("save"
@@ -1949,19 +1945,18 @@ victory_location_list = { address = 0x00a52df0, size = 0x18 }
 # The end of the palaces' records, where the trade network starts, which the
 # save's size loops over them to.
 palaces_end = { address = 0x00b72888 }
-# What a load sets and asks besides the records: the menu's music
-# (docs/re/sound.md), the bytes of the player's turn that it clears and sets
-# (the second is the turn loop's, docs/re/exe-os.md; the first, which the
-# Save dialog's saver also asks, is set while the player's turn waits for
-# its end [guess]), the unit the main screen has selected, and the tile it
-# centres on without one [guess].
+# What a load sets and asks besides the records: the menu's music, the bytes
+# of the player's turn that it clears and sets (the second is the turn
+# loop's; the first, which the Save dialog's saver also asks, is set while
+# the player's turn waits for its end [guess]), the unit the main screen has
+# selected, and the tile it centres on without one [guess].
 menu_music = { address = 0xa51fe0, size = 0x6c }
 turn_waiting = { address = 0x00a26898, size = 1 }
 human_turn = { address = 0x00a26899, size = 1 }
 main_screen_unit = { address = 0x009fd474 }
 main_screen_focus_x = { address = 0x009fd598 }
 main_screen_focus_y = { address = 0x009fd59c }
-# The autosaves (civ3/game/save.cpp, docs/re/saves.md, "Autosaves"): the
+# The autosaves (civ3/game/save.cpp): the
 # pointers to their folder, "saves\auto\", and to their names' start,
 # "Conquests ", the pattern of the folder's listing, "*.*", and the key of
 # the preference of how many there are.
@@ -1969,14 +1964,13 @@ autosave_folder = { address = 0x0072d848 }
 autosave_prefix = { address = 0x0072d84c }
 str_all_files = { address = 0x0072d9b0, size = 4 }
 str_max_autosaves = { address = 0x0072d9b4, size = 14 }
-# The scenario file read (civ3/game/biq/scenario_file.cpp, docs/re/bic.md, "Loading
-# and writing"): the loader's messages of the set-ups for older files of
-# GAME and CULT and the error keys of EXPR's and ERAS's counts; the load
-# sequence's files of default rules, the pointers to the names of
-# conquests.mb (which holds the sum of conquests.biq's data) and of the
-# temporary files of a saved game's scenario (bic__in_.tmp, which a load
-# writes, and bic__out.tmp, which a save writes), the error keys of its
-# popups and the format of a version in one.
+# The scenario file read (civ3/game/biq/scenario_file.cpp): the loader's
+# messages of the set-ups for older files of GAME and CULT and the error keys
+# of EXPR's and ERAS's counts; the load sequence's files of default rules,
+# the pointers to the names of conquests.mb (which holds the sum of
+# conquests.biq's data) and of the temporary files of a saved game's scenario
+# (bic__in_.tmp, which a load writes, and bic__out.tmp, which a save writes),
+# the error keys of its popups and the format of a version in one.
 str_game_12_08 = { address = 0x0072dba4, size = 57 }
 str_cult_4_00 = { address = 0x0072db48, size = 58 }
 str_bic_error_expr = { address = 0x0072db94, size = 15 }
@@ -2007,7 +2001,7 @@ str_rt = { address = 0x00730134, size = 3 }
 str_hash = { address = 0x00730130, size = 2 }
 str_seeking_to = { address = 0x00730124, size = 11 }
 
-# The PCX decoders' (civ3/engine/pcx.cpp, docs/re/engine.md): the prefix
+# The PCX decoders' (civ3/engine/pcx.cpp): the prefix
 # that the files may start with, a copy in each function; the default
 # palette that the 16-bit lines convert palette indices through; and the
 # screen's bits a pixel (0 for 8), which picks the decoder.
@@ -2019,8 +2013,7 @@ str_warning = { address = 0x00728cbc, size = 9 }
 str_links_limit = { address = 0x00728c98, size = 34 }
 # The palette that the plain text run decides its colours with, which
 # WinMain sets to the static palette once the screen's mode is set, and that
-# palette, which nothing gives a jgl palette (docs/re/engine-text.md,
-# "Drawing a run"). The rewrite reads neither.
+# palette, which nothing gives a jgl palette. The rewrite reads neither.
 text_palette = { address = 0x00caae74 }
 static_palette = { address = 0x00b42938, size = 0x58 }
 progress_window_vtable = { address = 0x006724f8, size = 0x13c }
@@ -2042,7 +2035,7 @@ debug_window = { address = 0x00cccbd8, size = 0x5c8 }
 debug_window_vtable = { address = 0x00672780 }
 debug_window_surface_vtable = { address = 0x0067276c }
 
-# The engine's surface (civ3/engine/surface.cpp, docs/re/engine.md): its
+# The engine's surface (civ3/engine/surface.cpp): its
 # vtable, and its base's, which its constructor writes first, with their
 # slots; jgl's object, which makes and destroys jgl surfaces; whether
 # surface_create is making one, when release keeps the surface's own
@@ -2066,10 +2059,9 @@ str_pcx = { address = 0x00680594, size = 5 }
 __onexitbegin = { address = 0x00cd0b00 }
 __onexitend = { address = 0x00cd0afc }
 
-# The serialisation base class, DataIO (civ3/engine/dataio.cpp,
-# docs/re/saves.md, "Records"): its vtable, the FOURCC its constructor
-# gives, and the strings of its error message and of the debug output
-# before it.
+# The serialisation base class, DataIO (civ3/engine/dataio.cpp): its vtable,
+# the FOURCC its constructor gives, and the strings of its error message and
+# of the debug output before it.
 dataio_vtable = { address = 0x00668f48 }
 str_xxxx = { address = 0x00729904, size = 5 }
 str_fourcc_mismatch = { address = 0x0072990c, size = 29 }
@@ -2078,7 +2070,7 @@ str_out_of_sync = { address = 0x00729964, size = 33 }
 str_system_error = { address = 0x00729988, size = 34 }
 str_dataio_error = { address = 0x0072992c, size = 13 }
 
-# The heap's (civ3/crt/heap.cpp, docs/re/crt.md, "The heap"): the process
+# The heap's (civ3/crt/heap.cpp): the process
 # heap's handle (_crtheap), whether malloc goes to the new handler
 # (_newmode) and the new handler (_pnhHeap), and the heap that
 # __heap_select chose (__active_heap: 1 the process heap, 2 MSVC 5's
@@ -2089,7 +2081,7 @@ _pnhHeap = { address = 0x00ccf484 }
 __active_heap = { address = 0x00cd0aec }
 
 # The start-up's folders, language, labels and fonts
-# (civ3/game/install.cpp, docs/re/exe-os.md, 1.4): the folders it makes, the
+# (civ3/game/install.cpp): the folders it makes, the
 # section and key of the language and its file, the language, the flag that
 # no game runs (which the 66 ms blink timer reads), the stale font file, the
 # font file and its face, the error box's key, and the pointer to the
@@ -2120,8 +2112,8 @@ text_colors = { address = 0x0072bec0, size = 0x2c }
 ui_defaults = { address = 0x00cad338, size = 0xa4 }
 ui_colors_a = { address = 0x0073044c, size = 0x20 }
 ui_colors_b = { address = 0x00cc37e8, size = 0xc }
-# The AI's attitude (civ3/game/attitude.cpp, docs/re/diplomacy.md, "The AI's
-# attitude"): conquests.ini's FlavorRelationType (0 to 4, 4 by default) and
+# The AI's attitude (civ3/game/attitude.cpp): conquests.ini's
+# FlavorRelationType (0 to 4, 4 by default) and
 # FlavorRelationPortion (a float, its percent / 100, 0.9 by default), which
 # 0x004424b0 reads at the start; the floats that make an affinity of 50,
 # its square and its cube one, and 1; other players' relations, points
@@ -2144,7 +2136,7 @@ players_relations = { address = 0x00a53048, size = 0x984 }
 players_unknown_28 = { address = 0x00a52ec0 }
 players_units_by_strategy = { address = 0x00a52fa0, size = 0x40 }
 
-# Espionage (civ3/game/espionage_missions.cpp, docs/re/espionage.md): the starts' and
+# Espionage (civ3/game/espionage_missions.cpp): the starts' and
 # the payment's script keys, and the object the culture opinion is called on.
 str_notenoughgold = { address = 0x00729d34, size = 14 }
 str_espionage_safety_level = { address = 0x0072a528, size = 23 }
@@ -2229,7 +2221,7 @@ str_place_victory_point = { address = 0x0072f4e4, size = 34 }
 # The new game's setup (civ3/game/new_game.cpp): conquests.ini's key that
 # turns the map's grid on.
 str_grid_on = { address = 0x00728468, size = 7 }
-# The map's object at 0x234 (of 0x20ed0 bytes or more, docs/re/map.md), whose
+# The map's object at 0x234 (of 0x20ed0 bytes or more), whose
 # slot 0x110 the setup calls to turn the grid on where GridOn is set and its
 # 0x2b8 (the map's 0x4ec) is 0 [likely: the grid shown]; and the main
 # screen's dword at 0x4dc0 and four at 0x4e5c, which the game's reset sets
@@ -2353,7 +2345,7 @@ window_screen_surface = { address = 0x00cad030, size = 0x2b8 }
 # colour of bit 31, RGB565's magenta or RGB555's, set at start-up), the
 # pointer's last place on the screen that the hit test starts from, and a
 # cell that the cursor's update sets as it shows a resize cursor, which
-# nothing reads (docs/re/engine-windows.md, "The pointer").
+# nothing reads.
 window_palette = { address = 0x00caae6c }
 color_key = { address = 0x0072fed8 }
 pointer_screen = { address = 0x00cac330, size = 8 }
@@ -2650,14 +2642,16 @@ level = "readable"
 [_set_osfhnd]
 address = 0x006522b6
 args = ["fh", "span:1342177280,1342178336"]
-# The game is a GUI program (docs/re/crt.md, "Not used, or not by the game").
+# The game is a GUI program: __app_type is 2 in the image, and the exe only
+# compares it with 1 (0x006522e3, 0x00652366, 0x0065356b, 0x006535dc).
 globals = { __app_type = "only-of:2" }
 level = "readable"
 
 [_free_osfhnd]
 address = 0x00652332
 args = ["fh"]
-# The game is a GUI program (docs/re/crt.md, "Not used, or not by the game").
+# The game is a GUI program: __app_type is 2 in the image, and the exe only
+# compares it with 1 (0x006522e3, 0x00652366, 0x0065356b, 0x006535dc).
 globals = { __app_type = "only-of:2" }
 level = "readable"
 
@@ -2914,8 +2908,7 @@ args = ["path", "path"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
-# The directory search, its time_t times in UTC (docs/re/crt.md, "File
-# system, directory search and time").
+# The directory search, its time_t times in UTC.
 
 [_findfirst]
 address = 0x0064c0df
@@ -2987,7 +2980,7 @@ address = 0x00426710
 args = ["span:-4000,800", "only-of:0xffffd8f0,0xffffff9c,0xfffffffe,0,1,16", "span:2,1000000"]
 level = "readable"
 
-# The network layer's predicates (docs/re/multiplayer.md). Most callers reach
+# The network layer's predicates. Most callers reach
 # is_multiplayer and is_multiplayer_host through a function of the game's
 # network interface that is a single `jmp` to them (0x0047b530 and
 # 0x0047b550). Those keep their recompiled
@@ -3011,7 +3004,7 @@ globals = { multiplayer_state = "enum:7" }
 keeps.registers = ["ecx[16:31]"]
 level = "readable"
 
-# The game's own random number generator (docs/re/rand.md), compiled with
+# The game's own random number generator, compiled with
 # optimisation; the compiler inlined the constructor. The tests run under
 # each precision control, which rounds random_int's product.
 [random_step]
@@ -3027,7 +3020,7 @@ args = ["ecx=random-state", "limit"]
 precision = [24, 53, 64]
 level = "native"
 
-# The map's coordinate and tile helpers (docs/re/map.md). The map kind is a
+# The map's coordinate and tile helpers. The map kind is a
 # map's fields up to the wrap flags, with its tiles, and the coordinates are
 # around its width, height and tile count. city_at's map is a world's, whose
 # tiles' get_city is the game's, and its city list's slots and last are
@@ -3089,7 +3082,7 @@ globals = { map = "map-world", "city_list+4" = "id-slots:0x30", "city_list+0x14"
 level = "native"
 
 # The map's vtable's lookups (slots 0x34 and 0x30), which check nothing,
-# and territory (civ3/game/territory.cpp, docs/re/map.md, "Territory"): the
+# and territory (civ3/game/territory.cpp): the
 # claims of cities on tiles and the borders' hole-filling pass. claim-map is
 # a world's map (map-world) with the map's vtable of copies of the two
 # lookups, a few cities of a few players on its tiles, with their culture
@@ -3170,7 +3163,7 @@ recompiled = true
 address = 0x0057e450
 recompiled = true
 
-# The tiles (civ3/game/tile.cpp, docs/re/map.md, "Tiles"). The base's reset calls
+# The tiles (civ3/game/tile.cpp). The base's reset calls
 # the tile's methods through its vtable, and so does the base's
 # set_terrain_at, which it calls: the constructors' through the base's
 # vtable, of callbacks, the resets' through the object's. The record
@@ -3189,7 +3182,7 @@ globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble
 level = "readable"
 
 # Ocean (13), as the tile's reset passes its own (0x005dc2e6) and its other
-# call pushes (docs/re/map.md, map::reset_terrain's one caller passes 13).
+# call pushes (map::reset_terrain's one caller passes 13).
 [tile_base_reset]
 address = 0x005e98a0
 args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "only-of:13"]
@@ -3198,8 +3191,7 @@ globals = { tile_map = "object:thiscall2@0x3c" }
 level = "native"
 
 # Ocean (13): its calls through slot 0x12c push 13 (0x005ea213, 0x005f3d3e)
-# or pass map::reset_terrain's, whose one caller passes 13 (0x005eb4e7;
-# docs/re/map.md).
+# or pass map::reset_terrain's, whose one caller passes 13 (0x005eb4e7).
 [tile_reset]
 address = 0x005dc280
 args = ["ecx=tile:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", "only-of:13"]
@@ -3223,8 +3215,7 @@ args = ["ecx=tile-io", "tile-records"]
 globals = { tile_record_version = "one-of:-1,0,3,6,5", save_major = "one-of:0x18,0x16,0x15", save_minor = "one-of:0xa,8,7", scenario_old_format = "one-of:0,1,0x100" }
 level = "readable"
 
-# The tile's methods (civ3/game/tile_methods.cpp, docs/re/map.md, "The
-# vtable" and "The tile's other methods"): the tile's vtable's and its
+# The tile's methods (civ3/game/tile_methods.cpp): the tile's vtable's and its
 # base's in slot order, then
 # those outside the vtable. A tile's vtable has callbacks where a method
 # calls through it, or guests that answer as its terrain and feature
@@ -3706,10 +3697,10 @@ globals = { map = "map", tile_map = "object:thiscall2@0x3c", "city_list+4" = "id
 level = "native"
 
 # The tile's own flag methods and set_resource, which tell the trade network
-# of a road and recompute the cities of the tile's area (docs/re/map.md,
-# "The vtable"): the tile's get_overlays is a callback, the city list's
-# objects have method 0x38, the map's tiles are a world's (city_at), and the
-# recomputation is the tester's stub.
+# of a road and recompute the cities of the tile's area: the tile's
+# get_overlays is a callback, the city list's objects have method 0x38, the
+# map's tiles are a world's (city_at), and the recomputation is the tester's
+# stub.
 [tile_set_flags]
 address = 0x005da2a0
 args = ["ecx=tile:tile_overlays_any@0xa8", "enum:3", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x:none", "map-y:none"]
@@ -3732,7 +3723,8 @@ globals = { "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x14" = "
 level = "native"
 
 # One of the 14 TERR records' terrains, as the generation, the rivers, the
-# worker jobs and the reset pass (bic.md, TERR's 14).
+# worker jobs and the reset pass (the TERR reader always makes 14: its
+# terrains_resize calls push 14, 0x00596500 and 0x005964d2).
 [tile_base_set_terrain_at]
 address = 0x005e9940
 args = ["ecx=tile:tile_bool0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:14", "one-of:0xffffffff,0,5", "one-of:0xffffffff,0,7"]
@@ -3808,11 +3800,10 @@ recompiled = true
 address = 0x004ef9f0
 recompiled = true
 
-# The players' scan for an enemy near a tile (civ3/game/enemy_scan.cpp,
-# docs/re/players.md), over a world: a map of tiles whose vtable holds
-# copies of the game's methods it calls, a player, and the human players.
-# The queries of who holds a tile, which search the game's lists, are the
-# tester's stubs.
+# The players' scan for an enemy near a tile (civ3/game/enemy_scan.cpp), over
+# a world: a map of tiles whose vtable holds copies of the game's methods it
+# calls, a player, and the human players. The queries of who holds a tile,
+# which search the game's lists, are the tester's stubs.
 [player_find_enemy_near]
 address = 0x00449810
 args = ["ecx=world-player", "map-x:none", "map-y:none", "bool", "bool", "only-of:0", "bool", "bool", "one-of:9,49,81", "pointer-or-null"]
@@ -3820,8 +3811,7 @@ globals = { map = "map-world", "game+0x64" = "one-of:2,6,0xa,0xfffffffe" }
 level = "readable"
 
 # The players' queries of techs, wonders and sight
-# (civ3/game/player_queries.cpp, docs/re/players.md, "Techs, wonders and
-# sight"). A query-player writes the rules
+# (civ3/game/player_queries.cpp). A query-player writes the rules
 # and game state they read to their globals (tests/player_queries.py); the
 # sight's map is a world's. Callers read only al of the bools but the
 # sight's, which is 0 or 1 in eax.
@@ -3859,9 +3849,9 @@ args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world" }
 level = "native"
 
-# What a player knows and sees of the map (civ3/game/sight.cpp,
-# docs/re/players.md, "Sight"): the player's bits of a world's tiles, with
-# the main screen's player among the edge cases.
+# What a player knows and sees of the map (civ3/game/sight.cpp): the player's
+# bits of a world's tiles, with the main screen's player among the edge
+# cases.
 [sight_reveal_tile]
 address = 0x0055b1a0
 args = ["ecx=world-player", "map-x", "map-y"]
@@ -3956,10 +3946,10 @@ recompiled = true
 
 
 
-# Who holds a tile (civ3/game/occupancy.cpp, docs/re/map.md, "Who holds a
-# tile"). The places are around the unit of a world of units (tests/unit_queries.py)
-# on a world's map, whose tiles answer the owners of a city and a building
-# from their fields. Their callers' tests have them as the tester's stubs.
+# Who holds a tile (civ3/game/occupancy.cpp). The places are around the unit
+# of a world of units (tests/unit_queries.py) on a world's map, whose tiles
+# answer the owners of a city and a building from their fields. Their
+# callers' tests have them as the tester's stubs.
 [city_owner_at]
 address = 0x0056d770
 args = ["map-x", "map-y"]
@@ -4005,7 +3995,7 @@ args = ["ecx=query-unit", "query-owner"]
 globals = { map = "map-world" }
 level = "native"
 
-# The players (civ3/game/player.cpp, docs/re/players.md). The tester's player is a
+# The players (civ3/game/player.cpp). The tester's player is a
 # player with lists, arrays and records of its own (players.py); its write
 # writes to a player-buffer, and its read reads player-records, which set
 # the save's format, the scenario's counts and its version too. The
@@ -4103,7 +4093,7 @@ recompiled = true
 address = 0x00567bf0
 recompiled = true
 
-# The units (civ3/game/unit.cpp, docs/re/units.md): the base's constructor,
+# The units (civ3/game/unit.cpp): the base's constructor,
 # which all three places that make a unit call (two inline the unit's own),
 # and the unit's, and the UNIT record's size, write and read. The unit kind
 # is a unit with its escorters' vtable of callbacks, and unit-record its
@@ -4170,12 +4160,12 @@ recompiled = true
 address = 0x00402270
 recompiled = true
 
-# The units' queries (civ3/game/unit_queries.cpp, docs/re/units.md, "The
-# queries"): its abilities, those of the units in an army, its moves, hit
-# points, strengths and sight. A query-unit is a unit of a world
-# (tests/unit_queries.py): the scenario's unit types and experience levels,
-# the unit list and the units on each tile, a world's map whose tiles hold
-# stacks of them, and the players and alliances that sight reads.
+# The units' queries (civ3/game/unit_queries.cpp): its abilities, those of
+# the units in an army, its moves, hit points, strengths and sight. A
+# query-unit is a unit of a world (tests/unit_queries.py): the scenario's
+# unit types and experience levels, the unit list and the units on each tile,
+# a world's map whose tiles hold stacks of them, and the players and
+# alliances that sight reads.
 [unit_has_ability]
 address = 0x005bc8b0
 args = ["ecx=query-unit", "query-ability"]
@@ -4262,9 +4252,9 @@ level = "native"
 # y, the short way round where the map wraps, and the index among the
 # first n around one place of another (neighbor_offset's), which the
 # tester copies.
-# The battle's choice of defender (civ3/game/combat.cpp, docs/re/combat.md,
-# "The choice of defender"): whether a unit takes the place of the best
-# defender so far (C3X's Fighter_prefer_first_defender_1). The Fighter in
+# The battle's choice of defender (civ3/game/combat.cpp): whether a unit
+# takes the place of the best defender so far (C3X's
+# Fighter_prefer_first_defender_1). The Fighter in
 # ecx is not read; the rival is mostly another unit of the query-unit's
 # tile, and the strengths are mostly small, so that ties are common.
 [fighter_prefer_defender]
@@ -4343,12 +4333,12 @@ recompiled = true
 address = 0x005392d0
 recompiled = true
 
-# A battle's set-up (civ3/game/combat.cpp, docs/re/combat.md, "Setting up a
-# battle"): the choice of a tile's defender and the weakest one's for a
-# stealth attack, of a place mostly the unit's own, where its stack is; and
-# C3X's Fighter_begin and the set-up against a given defender, of a unit of
-# a world, a direction and another unit, mostly one of its tile, else none
-# or itself. The Fighter is the game's (dates.py's fighter).
+# A battle's set-up (civ3/game/combat.cpp): the choice of a tile's defender
+# and the weakest one's for a stealth attack, of a place mostly the unit's
+# own, where its stack is; and C3X's Fighter_begin and the set-up against a
+# given defender, of a unit of a world, a direction and another unit, mostly
+# one of its tile, else none or itself. The Fighter is the game's (dates.py's
+# fighter).
 [fighter_choose_defender]
 address = 0x004a1740
 args = ["ecx=fighter", "query-at-x", "query-at-y"]
@@ -4375,10 +4365,9 @@ globals = { map = "map-world", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
-# The battle (C3X's Fighter_fight, civ3/game/fight.cpp, docs/re/combat.md,
-# "The battle"), of a unit of a world whose units have their animations
-# (battle-unit), mostly against a unit around it, in a network game or not,
-# with its queue of animations.
+# The battle (C3X's Fighter_fight, civ3/game/fight.cpp), of a unit of a world
+# whose units have their animations (battle-unit), mostly against a unit
+# around it, in a network game or not, with its queue of animations.
 [fighter_fight]
 address = 0x004a53a0
 args = ["ecx=fighter", "battle-unit", "query-direction", "battle-rival"]
@@ -4448,7 +4437,7 @@ recompiled = true
 address = 0x005cd300
 recompiled = true
 
-# Bombardment (civ3/game/bombard.cpp, docs/re/combat.md, "Bombardment"): the
+# Bombardment (civ3/game/bombard.cpp): the
 # roll of a bombard of a tile's improvements (C3X's
 # Fighter_roll_for_bombard), the collateral damage of a battle (C3X's
 # Fighter_cause_collateral_damage), the bombard of a city (C3X's
@@ -4641,9 +4630,9 @@ level = "native"
 address = 0x004e69f0
 recompiled = true
 
-# The main screen's map messages (civ3/ui/main_screen.cpp,
-# docs/re/interface.md, "The main screen"); the screen (main-screen) has
-# its 50 messages, shown or not, with their times; the show is a stub.
+# The main screen's map messages (civ3/ui/main_screen.cpp); the screen
+# (main-screen) has its 50 messages, shown or not, with their times; the show
+# is a stub.
 [main_screen_map_message]
 address = 0x004ed220
 args = ["ecx=main-screen", "span:1,115", "span:12,114", "pointer:8", "one-of:0,1"]
@@ -5463,10 +5452,9 @@ returns = "none"
 address = 0x0046b9f0
 recompiled = true
 
-# What a battle asks of its units (civ3/game/combat_units.cpp,
-# docs/re/combat.md): the defensive bombard's round (C3X's
-# Fighter_damage_by_defensive_bombard), of a unit of a world against a unit
-# around it; the unit of an army that fights (C3X's
+# What a battle asks of its units (civ3/game/combat_units.cpp): the defensive
+# bombard's round (C3X's Fighter_damage_by_defensive_bombard), of a unit of a
+# world against a unit around it; the unit of an army that fights (C3X's
 # Unit_select_army_member_for_combat), of a world's unit, mostly an army, a
 # count of hit points and whether it attacks; and a unit's retreat, mostly
 # in a network game, for its queue of moves (mp-move-queue).
@@ -5518,9 +5506,9 @@ address = 0x005bae60
 recompiled = true
 
 
-# Moving between tiles and transport (civ3/game/unit_moves.cpp,
-# docs/re/units.md, "Moving and transport"). The worlds are the unit queries' (the
-# units' tiles' terrains among them); the popup is the tester's stubs.
+# Moving between tiles and transport (civ3/game/unit_moves.cpp). The worlds are
+# the unit queries' (the units' tiles' terrains among them); the popup is the
+# tester's stubs.
 [unit_can_pass_between]
 address = 0x005ccbb0
 args = ["ecx=query-unit", "query-x", "query-y", "query-step-x", "query-step-y", "bool"]
@@ -5554,11 +5542,10 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
-# The commands (#178, civ3/game/unit_commands.cpp, docs/re/units.md,
-# "Commands"): whether a unit can carry one out (C3X's
-# Unit_can_perform_command), and the queries under it, C3X's but for the
-# captive's rescue, the telepad's carrying, the teleport's target, a unit
-# type's action and a list's int.
+# The commands (#178, civ3/game/unit_commands.cpp): whether a unit can carry
+# one out (C3X's Unit_can_perform_command), and the queries under it, C3X's
+# but for the captive's rescue, the telepad's carrying, the teleport's
+# target, a unit type's action and a list's int.
 [unit_can_perform_command]
 address = 0x005c1ad0
 args = ["ecx=command-unit", "command"]
@@ -5675,7 +5662,7 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
-# The moves (#179, civ3/game/unit_move.cpp, docs/re/units.md, "Moving"):
+# The moves (#179, civ3/game/unit_move.cpp):
 # a unit's orders, the next step of its path, its war on another player's
 # units, its sight, its attack, its move onto a tile (C3X's Unit_move) and
 # its step to a neighbouring one (C3X's Unit_move_to_adjacent_tile).
@@ -5759,8 +5746,7 @@ address = 0x005ea9f0
 recompiled = true
 
 # The network game's messages that the moves send: a unit leaving its
-# group, a war declared, an attack queued and sent [guess], and its battle
-# (docs/re/combat.md, "The battle").
+# group, a war declared, an attack queued and sent [guess], and its battle.
 [mp_send_leave_group]
 address = 0x004736b0
 recompiled = true
@@ -5789,7 +5775,7 @@ recompiled = true
 # flag of what earned it, up to 32), the radar tower's and the outpost's
 # removal, the main screen's redraw of a tile its player has explored, and
 # a list member's destructor of the popup.
-# Contact, war and peace (civ3/game/diplomacy_war.cpp, docs/re/diplomacy.md),
+# Contact, war and peace (civ3/game/diplomacy_war.cpp),
 # in a production phase's world with the players' diplomacy, their deals
 # and units (city_turn.py's phase-diplomat, phase-dealer and
 # phase-reviewer) toward another of its players (phase-other).
@@ -5870,11 +5856,10 @@ address = 0x004e6c30
 recompiled = true
 
 
-# What units find and take (#180, civ3/game/unit_finds.cpp,
-# docs/re/units.md, "Huts, camps and captures"): a goody hut's kind, its
-# outcome and its taking, a barbarian camp's capture, a flag's unit at its
-# capital, a unit's pillage or bombard of a tile's improvements and its
-# test of a pillage.
+# What units find and take (#180, civ3/game/unit_finds.cpp): a goody hut's
+# kind, its outcome and its taking, a barbarian camp's capture, a flag's unit
+# at its capital, a unit's pillage or bombard of a tile's improvements and
+# its test of a pillage.
 [player_hut_kind]
 address = 0x0055b7d0
 args = ["ecx=move-owner"]
@@ -5988,10 +5973,9 @@ recompiled = true
 address = 0x004720b0
 recompiled = true
 
-# The buildings' removals (#180, civ3/game/map_buildings.cpp,
-# docs/re/map.md, "The buildings' removals"): the colonies', airbases',
-# radar towers' and outposts', an airbase's change of owner, and the map's
-# removal of the radar tower or outpost at a place.
+# The buildings' removals (#180, civ3/game/map_buildings.cpp): the colonies',
+# airbases', radar towers' and outposts', an airbase's change of owner, and
+# the map's removal of the radar tower or outpost at a place.
 [colony_remove]
 address = 0x005daa90
 args = ["ecx=move-colony", "only-of:0,1"]
@@ -6041,8 +6025,7 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-# The workers' jobs (#181, civ3/game/worker_jobs.cpp, docs/re/units.md,
-# "Workers' jobs", docs/re/map.md, "The terrain's change"): a worker's rate
+# The workers' jobs (#181, civ3/game/worker_jobs.cpp): a worker's rate
 # and the turns left of its job, a turn of its work (C3X's
 # Unit_work_simple_job), the jobs' ends that make an airfield, a radar
 # tower or an outpost, whether a player can do a job at a tile and has its
@@ -6050,7 +6033,7 @@ level = "native"
 # Leader_has_resources_for_job_at), the overlays a job adds, a tile's change
 # of terrain (C3X's Map_change_tile_terrain) and the base terrains around a
 # corner; and the makers of the airbase, radar tower and outpost
-# (civ3/game/map_buildings.cpp, docs/re/map.md, "The buildings' makers").
+# (civ3/game/map_buildings.cpp).
 [unit_job_rate]
 address = 0x005b33c0
 args = ["ecx=move-unit", "move-job"]
@@ -6196,8 +6179,7 @@ recompiled = true
 address = 0x005db2b0
 recompiled = true
 
-# Transport and air missions (#182, civ3/game/unit_air.cpp,
-# docs/re/units.md, "Transport and air missions"): boarding (C3X's
+# Transport and air missions (#182, civ3/game/unit_air.cpp): boarding (C3X's
 # Unit_load) and leaving a transport (Unit_disembark), a transport's
 # passengers set down (Unit_disembark_passengers), an airdrop
 # (Unit_airdrop), its passengers' and its landing, an airlift
@@ -6386,10 +6368,10 @@ recompiled = true
 address = 0x00469590
 recompiled = true
 
-# Upgrades, disbanding and the unit's turn (#183, civ3/game/unit_life.cpp,
-# docs/re/units.md, "Upgrades, disbanding and the unit's turn"): C3X's
-# Unit_upgrade, Unit_disband, Unit_join_city, is_not_pop_capped_or_starving,
-# the start of a unit's turn, Unit_can_heal_at, Unit_heal_at_start_of_turn,
+# Upgrades, disbanding and the unit's turn (#183, civ3/game/unit_life.cpp):
+# C3X's Unit_upgrade, Unit_disband, Unit_join_city,
+# is_not_pop_capped_or_starving, the start of a unit's turn,
+# Unit_can_heal_at, Unit_heal_at_start_of_turn,
 # Unit_hurry_production, Unit_start_science_age, Unit_form_army,
 # Unit_load_into_army and Unit_despawn, and the unit's waking.
 [unit_upgrade]
@@ -6515,11 +6497,10 @@ globals = { map = "map-world", screen_player = "one-of:1,2,3,7" }
 returns = "none"
 level = "native"
 
-# The founding of cities (#186, civ3/game/city_founding.cpp,
-# docs/re/cities.md, "Founding a city"): a unit's founding, a player's new
-# city (C3X's Leader_create_city), the new city's set-up, the name of a
-# player's next city, a city's grace from the culture flip and its
-# governor's settings.
+# The founding of cities (#186, civ3/game/city_founding.cpp): a unit's
+# founding, a player's new city (C3X's Leader_create_city), the new city's
+# set-up, the name of a player's next city, a city's grace from the culture
+# flip and its governor's settings.
 [unit_found_city]
 address = 0x005b34c0
 args = ["ecx=found-unit", "found-name", "found-id"]
@@ -6585,11 +6566,10 @@ recompiled = true
 address = 0x0057e320
 recompiled = true
 
-# The taking of cities (#187, civ3/game/city_capture.cpp, docs/re/cities.md,
-# "Taking a city"): a player's capture of a city (C3X's
-# Leader_capture_city) and the barbarians' raid, the change of owner
-# (C3X's Leader_do_capture_city), a city razed by its taker, the loser's
-# new capital and lost spaceship, the citizens under a new owner, a
+# The taking of cities (#187, civ3/game/city_capture.cpp): a player's capture
+# of a city (C3X's Leader_capture_city) and the barbarians' raid, the change
+# of owner (C3X's Leader_do_capture_city), a city razed by its taker, the
+# loser's new capital and lost spaceship, the citizens under a new owner, a
 # citizen's owner and resistance, and the city's animation off the map.
 #
 # The data at 0x0072d868, the string "SAV" of an autosave's name, holds
@@ -6658,10 +6638,9 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-# The culture flip (#189, civ3/game/city_flip.cpp, docs/re/cities.md, "The
-# culture flip"): a city's test each turn of whether its people go over to
-# another player, and the owner's turns of the loss of its capital, which
-# make it likelier.
+# The culture flip (#189, civ3/game/city_flip.cpp): a city's test each turn
+# of whether its people go over to another player, and the owner's turns of
+# the loss of its capital, which make it likelier.
 [city_culture_flip]
 address = 0x004b28d0
 args = ["ecx=flip-city"]
@@ -6742,8 +6721,7 @@ address = 0x0046f7e0
 recompiled = true
 
 # The razing of cities, their losses and a player's end (#188,
-# civ3/game/city_raze.cpp, player_end.cpp, docs/re/cities.md, "Razing and
-# losses", docs/re/players.md, "A player's end"): a city razed (C3X's
+# civ3/game/city_raze.cpp, player_end.cpp): a city razed (C3X's
 # City_raze), its ships and aircraft despawned with it, the trade network's
 # routes without it, its citizens taken (C3X's City_remove_population), a
 # building sold (C3X's City_sell_improvement), and a player's end, which
@@ -6790,9 +6768,8 @@ level = "native"
 # What they call: a player's factor of the food its cities need to grow
 # (C3X's Leader_get_food_cost_factor), the end of its deals with another
 # [guess] and of another's deals of a kind against a player [guess: a
-# military alliance and a trade embargo], the end of a game
-# (docs/re/exe-os.md, "The end of a game"), the network layer's close
-# (docs/re/multiplayer.md), the main screen's message of a player destroyed
+# military alliance and a trade embargo], the end of a game, the network
+# layer's close, the main screen's message of a player destroyed
 # (CIV_DESTROYED), and the network object's drop of a player [guess].
 [player_food_cost_factor]
 address = 0x005660e0
@@ -6805,15 +6782,14 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-# The end of the game and retirement (civ3/game/victory.cpp,
-# docs/re/players.md, "The end of the game", #233), in a production phase's
-# world: the end, by each kind, for the screen player (phase-id) or another
-# player (phase-other), with the game's end kind and winner, the debug
-# flags, the history's players, the preferences and the GAME's flags of the
-# screens it shows or not, the scenario's file and a campaign; retirement,
-# on the main screen (whose turn timer and flag at 0x2e198 alone it
-# reaches), with the popup's answer from the stubs' queue. The screens and
-# the files are the stubs' (gen_overrides.END_STUBS).
+# The end of the game and retirement (civ3/game/victory.cpp, #233), in a
+# production phase's world: the end, by each kind, for the screen player
+# (phase-id) or another player (phase-other), with the game's end kind and
+# winner, the debug flags, the history's players, the preferences and the
+# GAME's flags of the screens it shows or not, the scenario's file and a
+# campaign; retirement, on the main screen (whose turn timer and flag at
+# 0x2e198 alone it reaches), with the popup's answer from the stubs' queue.
+# The screens and the files are the stubs' (gen_overrides.END_STUBS).
 [game_end]
 address = 0x004f0e60
 args = ["only-of:0,1,2,3,4,5,6,7,8", "phase-other"]
@@ -6984,11 +6960,11 @@ recompiled = true
 address = 0x005f3f50
 recompiled = true
 
-# The cities (civ3/game/city.cpp, docs/re/cities.md). The city kind is a city whose parts and citizens have
-# callbacks for their record methods, city-records the records its read
-# reads, for which it sets the saved game's format and the scenario's
-# building count, or room for its write. The new citizens' vtable has a read
-# that gives them their index from their record.
+# The cities (civ3/game/city.cpp). The city kind is a city whose parts and
+# citizens have callbacks for their record methods, city-records the records
+# its read reads, for which it sets the saved game's format and the
+# scenario's building count, or room for its write. The new citizens' vtable
+# has a read that gives them their index from their record.
 
 [city_base_construct]
 address = 0x004ac590
@@ -7016,7 +6992,7 @@ level = "readable"
 address = 0x004bbed0
 args = ["ecx=city", "city-records"]
 # The founding date's set-up reads the game's turns and time units by part
-# of the time scale (bic.md, GAME's turns_per_timescale_part and
+# of the time scale (GAME's turns_per_timescale_part and
 # time_units_per_turn), conquests.biq's here.
 globals = { citizen_vtable = "vtable:citizen_read@0xc", game_setup_turns_per_timescale_part = "only-of:25", "game_setup_turns_per_timescale_part+0x4" = "only-of:25", "game_setup_turns_per_timescale_part+0x8" = "only-of:40", "game_setup_turns_per_timescale_part+0xc" = "only-of:50", "game_setup_turns_per_timescale_part+0x10" = "only-of:100", "game_setup_turns_per_timescale_part+0x14" = "only-of:100", "game_setup_turns_per_timescale_part+0x18" = "only-of:100", game_setup_time_units = "only-of:50", "game_setup_time_units+0x4" = "only-of:40", "game_setup_time_units+0x8" = "only-of:25", "game_setup_time_units+0xc" = "only-of:20", "game_setup_time_units+0x10" = "only-of:10", "game_setup_time_units+0x14" = "only-of:5", "game_setup_time_units+0x18" = "only-of:2" }
 level = "readable"
@@ -7051,8 +7027,7 @@ recompiled = true
 address = 0x004c0ac0
 recompiled = true
 
-# A bitmap's bits (civ3/game/city_queries.cpp, docs/re/cities.md, "The
-# parts").
+# A bitmap's bits (civ3/game/city_queries.cpp).
 [bitmap_contains]
 address = 0x005df8d0
 args = ["ecx=city-bitmap", "city-bit"]
@@ -7065,10 +7040,10 @@ args = ["ecx=city-bitmap", "city-bit", "bool"]
 returns = "none"
 level = "native"
 
-# The cities' queries (civ3/game/city_queries.cpp, docs/re/cities.md, "The
-# queries"). The worlds are city_queries.py's, on a map-world; the
-# owner's methods that work on its trade, the map's of the water around a
-# place and the table look-up are the tester's stubs.
+# The cities' queries (civ3/game/city_queries.cpp). The worlds are
+# city_queries.py's, on a map-world; the owner's methods that work on its
+# trade, the map's of the water around a place and the table look-up are the
+# tester's stubs.
 [city_has_improvement]
 address = 0x004acb50
 args = ["ecx=city-world", "city-building-or-none", "bool"]
@@ -7158,11 +7133,11 @@ args = ["city-at-x", "city-at-y", "city-player"]
 globals = { map = "map-world" }
 level = "native"
 
-# The city's yields, corruption and happiness (civ3/game/city_yields.cpp,
-# docs/re/cities.md, "Yields, corruption and happiness"; C3X's names but for
-# the first, City_calc_tile_yield_at, and the recomputation, C3X's
-# City_recompute_yields_and_happiness), of a city of a world with what the
-# turn reads (turn-city). The tester keeps the image's 100.0.
+# The city's yields, corruption and happiness (civ3/game/city_yields.cpp;
+# C3X's names but for the first, City_calc_tile_yield_at, and the
+# recomputation, C3X's City_recompute_yields_and_happiness), of a city of a
+# world with what the turn reads (turn-city). The tester keeps the image's
+# 100.0.
 [city_tile_yield_at]
 address = 0x004b0330
 args = ["ecx=turn-city", "turn-kind", "turn-x", "turn-y"]
@@ -7213,8 +7188,8 @@ returns = "none"
 level = "native"
 
 # A city's pollution and culture (civ3/game/city_pollution.cpp and
-# city_culture.cpp, docs/re/cities.md, "Pollution and culture"; C3X's
-# names), of such a city; the tester keeps the image's 0.51.
+# city_culture.cpp; C3X's names), of such a city; the tester keeps the
+# image's 0.51.
 [city_pollution_from_population]
 address = 0x004b1a50
 args = ["ecx=metropolis-city"]
@@ -7275,8 +7250,8 @@ recompiled = true
 address = 0x004b0c60
 recompiled = true
 
-# A city's production and growth (civ3/game/city_production.cpp,
-# docs/re/cities.md, "Production and growth"; C3X's names), of such a city.
+# A city's production and growth (civ3/game/city_production.cpp; C3X's
+# names), of such a city.
 [city_turns_to_build]
 address = 0x004bfd40
 args = ["ecx=turn-city", "only-of:1,2", "turn-order-id", "bool"]
@@ -7520,13 +7495,12 @@ address = 0x00538ff0
 recompiled = true
 
 # an event of the replay.
-# The replay log (civ3/game/replay.cpp, docs/re/saves.md, "The replay log",
-# #230): its constructor and destructor, the entries' addition, and the
-# records' write, read and size of the log, its turns and their entries,
-# over replay.py's objects, whose nested turns and entries step over their
-# records, as do those that the reads and the constructor make (by the
-# vtable globals). The clear that the destructor and the log's read call
-# stays recompiled.
+# The replay log (civ3/game/replay.cpp, #230): its constructor and
+# destructor, the entries' addition, and the records' write, read and size of
+# the log, its turns and their entries, over replay.py's objects, whose
+# nested turns and entries step over their records, as do those that the
+# reads and the constructor make (by the vtable globals). The clear that the
+# destructor and the log's read call stays recompiled.
 [replay_construct]
 address = 0x0058b110
 args = ["ecx=replay-room"]
@@ -7806,8 +7780,7 @@ address = 0x006208a0
 args = ["ecx=picker-memory"]
 level = "readable"
 
-# The picker's small methods (civ3/ui/picker.cpp, docs/re/engine-controls.md,
-# "The picker").
+# The picker's small methods (civ3/ui/picker.cpp).
 [picker_set_parent]
 address = 0x006214b0
 args = ["ecx=picker", "picker-parent"]
@@ -7890,8 +7863,7 @@ address = 0x00621f70
 args = ["ecx=picker-field-surface", "only-of:0,1"]
 level = "readable"
 
-# The rest of the picker's methods (civ3/ui/picker.cpp,
-# docs/re/engine-controls.md, "The picker's methods"). The draw and what
+# The rest of the picker's methods (civ3/ui/picker.cpp). The draw and what
 # ends in it leave eax as the field's blit does, which no caller reads.
 [picker_draw]
 address = 0x00621050
@@ -8098,7 +8070,7 @@ args = ["ecx=civilopedia", "pedia-key", "only-of:1"]
 returns = "none"
 level = "native"
 
-# The diplomacy's queries (civ3/game/diplomacy.cpp, docs/re/diplomacy.md),
+# The diplomacy's queries (civ3/game/diplomacy.cpp),
 # in a production phase's world with the players' diplomacy
 # (city_turn.py's phase-diplomat) toward another of its players
 # (phase-other).
@@ -8203,7 +8175,7 @@ args = ["one-of:0,1,2,3,4,5,6,7,8,9,10,11,-1", "one-of:0,1,2,-1", "span:0,800"]
 returns = "al"
 level = "native"
 
-# The deals (civ3/game/diplomacy_deals.cpp, docs/re/diplomacy.md, "Deals"),
+# The deals (civ3/game/diplomacy_deals.cpp),
 # in a production phase's world with the players' diplomacy and their
 # deals (city_turn.py's phase-dealer) toward another of its players.
 [player_deal_holds]
@@ -8281,12 +8253,12 @@ recompiled = true
 address = 0x00475670
 recompiled = true
 
-# The AI's attitude and war plans (civ3/game/attitude.cpp, docs/re/diplomacy.md,
-# "The AI's attitude"), in a world of the start of a player's turn with the
-# relations, units of the players' races, cultures, governments and ranks
-# that they read (city_turn.py's phase-negotiator), toward another of its
-# players (phase-other). The player's slots that they call (attitude_toward,
-# mood_toward, compare_races and slot_44) are callbacks.
+# The AI's attitude and war plans (civ3/game/attitude.cpp), in a world of the
+# start of a player's turn with the relations, units of the players' races,
+# cultures, governments and ranks that they read (city_turn.py's
+# phase-negotiator), toward another of its players (phase-other). The player's
+# slots that they call (attitude_toward, mood_toward, compare_races and slot_44)
+# are callbacks.
 [diplomacy_by_affinity]
 address = 0x00440750
 args = ["only-of:0,1,29,30,31,50,59,60,61,99,100", "only-of:0,1,2,5,10,0xffffffff,0xfffffffb,0xffffffe2", "bool"]
@@ -8369,12 +8341,11 @@ globals = { map = "map-world", unknown_009e5ce4 = "one-of:1,2,3,7,64,0x7fffffff"
 returns = "none"
 level = "native"
 
-# The AI's evaluations of a player (civ3/game/player_ai.cpp,
-# docs/re/players.md, "The AI's evaluations"), in a production phase's
-# world with what they read (city_turn.py's phase-valuer): a government's
-# value and the best, the government's update, the turn's revolution and
-# mobilization, a tech's value, the suggested research and the value of
-# another's map.
+# The AI's evaluations of a player (civ3/game/player_ai.cpp), in a production
+# phase's world with what they read (city_turn.py's phase-valuer): a
+# government's value and the best, the government's update, the turn's
+# revolution and mobilization, a tech's value, the suggested research and the
+# value of another's map.
 [player_ai_government_value]
 address = 0x004446c0
 args = ["ecx=phase-valuer", "phase-government"]
@@ -8429,11 +8400,10 @@ args = ["ecx=phase-valuer", "phase-other", "bool"]
 globals = { map = "map-world" }
 level = "native"
 
-# The AI's city sites and its settlers (civ3/game/ai_city_sites.cpp,
-# docs/re/players.md, "The AI's city sites"), in the moves' world
-# (unit_move.py's move-unit), whose unit the site's value, which reads no
-# `this`, takes for the game. The data holds an instruction of the site's
-# value among its words: "L1D\0" at 0x00730a68.
+# The AI's city sites and its settlers (civ3/game/ai_city_sites.cpp), in the
+# moves' world (unit_move.py's move-unit), whose unit the site's value, which
+# reads no `this`, takes for the game. The data holds an instruction of the
+# site's value among its words: "L1D\0" at 0x00730a68.
 [game_city_site_ok]
 address = 0x00442480
 args = ["ecx=move-game", "move-x", "move-y", "move-player", "bool", "pointer-or-null"]
@@ -8492,7 +8462,7 @@ address = 0x0044eb10
 recompiled = true
 
 # The odds of the unit's battle against the defender of (x, y), without a
-# fight (C3X's Fighter_eval_tile_vulnerability, docs/re/combat.md).
+# fight (C3X's Fighter_eval_tile_vulnerability).
 [fighter_eval_tile_vulnerability]
 address = 0x004a7280
 args = ["ecx=fighter", "query-unit", "query-x", "query-y"]
@@ -8581,13 +8551,12 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
 
-# The workers' automation (civ3/game/ai_workers.cpp, docs/re/units.md,
-# "The terraformers"): a change of terrain's and irrigation's worth, the
-# city's job for a worker and its best tile (its slots 0x3c and 0x40), the
-# player's counts of workers bound for a tile, in the moves' world
-# (unit_move.py's move-city, whose terrains and tiles they read) or a
-# production phase's (city_turn.py's phase-player), and the terraformers'
-# move function.
+# The workers' automation (civ3/game/ai_workers.cpp): a change of terrain's
+# and irrigation's worth, the city's job for a worker and its best tile (its
+# slots 0x3c and 0x40), the player's counts of workers bound for a tile, in
+# the moves' world (unit_move.py's move-city, whose terrains and tiles they
+# read) or a production phase's (city_turn.py's phase-player), and the
+# terraformers' move function.
 [city_ai_terraform_pays]
 address = 0x0042bbb0
 args = ["ecx=move-city", "move-x", "move-y", "only-of:1,2,3,7,8,9", "only-of:1,2,3,7", "bool"]
@@ -9219,15 +9188,13 @@ recompiled = true
 address = 0x005b5280
 recompiled = true
 
-# What the attitude calls: the affinity of two sets of flavours (docs/re/bic.md,
-# "FLAV").
+# What the attitude calls: the affinity of two sets of flavours.
 [flavors_affinity]
 address = 0x0052d770
 recompiled = true
 
-# The AI's value of a deal (civ3/game/diplomacy_value.cpp,
-# docs/re/diplomacy.md, "The AI's value of a deal"), in a production phase's
-# world with the players' diplomacy and what the values read
+# The AI's value of a deal (civ3/game/diplomacy_value.cpp), in a production
+# phase's world with the players' diplomacy and what the values read
 # (city_turn.py's phase-valuer), with its deals' lists, resources, cities
 # and units (trade-list, phase-good, phase-city-id, phase-unit-id).
 [player_peace_value]
@@ -9324,7 +9291,7 @@ globals = { map = "map-world" }
 level = "native"
 states = 512
 
-# What the AI's value of a deal calls (docs/re/diplomacy.md): whether a
+# What the AI's value of a deal calls: whether a
 # GOOD record is a luxury or a strategic resource (type 1 or 2), and a
 # strategic one (type 2); whether the player uses a copy of a resource it
 # receives (its two bytes of unknown_1614 at its own index); whether it can
@@ -9370,8 +9337,7 @@ recompiled = true
 address = 0x00501760
 recompiled = true
 
-# A player's government (#195, civ3/game/player_government.cpp,
-# docs/re/players.md, "Government, anarchy and the ages"): the turns of
+# A player's government (#195, civ3/game/player_government.cpp): the turns of
 # anarchy of a revolution (C3X's get_anarchy_length, stdcall), a government
 # set, a golden age started, and the person's revolution on the main
 # screen. The rest are with the production phase's callees and the units'.
@@ -9405,7 +9371,7 @@ level = "native"
 # What they call: the destructor of a popup's member at 0x1468 (of those at
 # 0x1674 and 0x1bec), the network's message of a revolution [guess], the
 # rest of the test of a military unit (ability 0x10, or a bombard with
-# ability 3: units.md, "A unit's death"), the owner of the first military
+# ability 3), the owner of the first military
 # unit at (x, y) that a player sees, other than the barbarians [guess: its
 # use], a city's upkeep of a turn (its improvements, pollution, culture and
 # yields) [guess: its extent], and an airbase's airlift of the turn
@@ -9446,8 +9412,7 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-# A player's production phase (civ3/game/player_production.cpp,
-# docs/re/players.md, "The production phase"; C3X's
+# A player's production phase (civ3/game/player_production.cpp; C3X's
 # Leader_do_production_phase).
 [player_do_production_phase]
 address = 0x005604b0
@@ -9472,10 +9437,10 @@ returns = "none"
 states = 1024
 level = "native"
 
-# The world's turn (#196, civ3/game/world_turn.cpp, docs/re/map.md, "The
-# world's turn"): the plague, a city's turn of it and its end there, the
-# resources' upkeep every fifth turn and a resource's running out. The
-# arg-less ones build their world through the screen player's.
+# The world's turn (#196, civ3/game/world_turn.cpp): the plague, a city's
+# turn of it and its end there, the resources' upkeep every fifth turn and a
+# resource's running out. The arg-less ones build their world through the
+# screen player's.
 [world_plague]
 address = 0x004f5250
 args = []
@@ -9483,11 +9448,10 @@ globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "
 returns = "none"
 level = "native"
 
-# The turn loop (#197, civ3/game/turn_loop.cpp, docs/re/players.md, "The
-# turn loop"): the turn between the players' (with its callees' stubs, it
-# runs in the production phase's world), a player's units' start of turn,
-# the two most cultured cities marked, the history book's years and a
-# turn's date.
+# The turn loop (#197, civ3/game/turn_loop.cpp): the turn between the
+# players' (with its callees' stubs, it runs in the production phase's
+# world), a player's units' start of turn, the two most cultured cities
+# marked, the history book's years and a turn's date.
 [perform_interturn]
 address = 0x004f5ef0
 args = []
@@ -9565,11 +9529,10 @@ level = "native"
 # unit's state and its wake (on the network object), the type a unit's city
 # would upgrade it to (or -1), and whether a city is connected to its
 # owner's capital [guess: by the trade network's path].
-# What the start of an AI's turn calls (docs/re/players.md, "The player's
-# start of turn"): the offers that fill a meeting's two deals (by the
-# diplomacy's kinds 0x18, 0x1a, 0x1d and 0x1e [guess: peace, a trade, a
-# demand and a gift]), and the hotseat queue's contact and deal for the
-# person, on the person's player.
+# What the start of an AI's turn calls: the offers that fill a meeting's two
+# deals (by the diplomacy's kinds 0x18, 0x1a, 0x1d and 0x1e [guess: peace, a
+# trade, a demand and a gift]), and the hotseat queue's contact and deal for
+# the person, on the person's player.
 [player_ai_offer_peace]
 address = 0x0043d160
 recompiled = true
@@ -9641,12 +9604,12 @@ recompiled = true
 address = 0x0055a510
 recompiled = true
 
-# The score and its history (civ3/game/score.cpp, docs/re/players.md, "The
-# score", #229), in a production phase's world: a player's score of the
-# turn and its parts, the averages and the victory locations' points (over
-# random objects of the list, whose occupiers and units are the stubs'), the
-# culture a civilization needs to win, and the history's turn: the most
-# cultured cities, the turn added and its record's constructor.
+# The score and its history (civ3/game/score.cpp, #229), in a production
+# phase's world: a player's score of the turn and its parts, the averages and
+# the victory locations' points (over random objects of the list, whose
+# occupiers and units are the stubs'), the culture a civilization needs to
+# win, and the history's turn: the most cultured cities, the turn added and
+# its record's constructor.
 [game_turn_score]
 address = 0x005382b0
 args = ["phase-id", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4"]
@@ -9785,18 +9748,16 @@ globals = { map = "map-world", text_labels = "label-table", "popup_vtable+0x170"
 returns = "none"
 level = "native"
 
-# The victory conditions (civ3/game/victory.cpp, docs/re/players.md, "What
-# ends a game", #232), in a production phase's world: the check after each
-# turn, whose kinds the game's rules and end kind pick, with its popups'
-# answers and an AI's acceptance of the United Nations' election from the
-# stubs' queue; the hotseat vote; an AI's acceptance and vote; and whether
-# the scenario has alliances.
-# Its game+0x24, the game's flags (the setup's rules), are those of the
-# recorded games (tools/recomp/data/*/ranges.json), with the victory
-# locations' 0x2000 and without, and those of a setup that allows one
-# victory or a few (each the setup's to switch), with the scientific
-# leaders and the cultural conversions (0x48000) that the recorded games
-# have mostly.
+# The victory conditions (civ3/game/victory.cpp, #232), in a production
+# phase's world: the check after each turn, whose kinds the game's rules and
+# end kind pick, with its popups' answers and an AI's acceptance of the
+# United Nations' election from the stubs' queue; the hotseat vote; an AI's
+# acceptance and vote; and whether the scenario has alliances. Its game+0x24,
+# the game's flags (the setup's rules), are those of the recorded games
+# (tools/recomp/data/*/ranges.json), with the victory locations' 0x2000 and
+# without, and those of a setup that allows one victory or a few (each the
+# setup's to switch), with the scientific leaders and the cultural
+# conversions (0x48000) that the recorded games have mostly.
 [game_check_victory]
 address = 0x004f1b60
 args = ["bool"]
@@ -10407,8 +10368,8 @@ recompiled = true
 address = 0x005da1a0
 recompiled = true
 
-# The lookups of the game's lists by id (civ3/game/id_list.cpp, unit.cpp,
-# docs/re/cities.md, "The city list"): an object by id, and a unit on a tile and the next one's slot in the tile
+# The lookups of the game's lists by id (civ3/game/id_list.cpp, unit.cpp): an
+# object by id, and a unit on a tile and the next one's slot in the tile
 # units' list.
 [id_list_object]
 address = 0x00437870
@@ -10430,8 +10391,7 @@ args = ["ecx=trade-net", "trade-city", "trade-city", "one-of:0xffffffff,0,1,7,31
 returns = "al"
 level = "native"
 
-# The path search (civ3/game/path_search.cpp, docs/re/map.md, "The path
-# search"): the cost of a unit's step. The
+# The path search (civ3/game/path_search.cpp): the cost of a unit's step. The
 # net's kind makes a units' world (tests/path_search.py), on whose map the
 # places are; the queries of who holds a tile and the count of its units are
 # the tester's stubs.
@@ -10478,12 +10438,12 @@ recompiled = true
 address = 0x005b0380
 recompiled = true
 
-# The scenario's unit types, terrains and resources (civ3/game/biq/,
-# docs/re/bic.md, "PRTO, TERR and GOOD"). Their records and sections are read
-# from streams of the stdio world on BIQ data (rules.py's kinds), the
-# sections' readers and the resizes take the scenario's fields where it has
-# them, rules-scenario, of each version the readers tell apart, and the
-# records' methods records of their own with valid lists and bits.
+# The scenario's unit types, terrains and resources (civ3/game/biq/). Their
+# records and sections are read from streams of the stdio world on BIQ data
+# (rules.py's kinds), the sections' readers and the resizes take the
+# scenario's fields where it has them, rules-scenario, of each version the
+# readers tell apart, and the records' methods records of their own with
+# valid lists and bits.
 
 [unit_types_read]
 address = 0x00595c40
@@ -10658,9 +10618,8 @@ level = "readable"
 address = 0x005cdac0
 recompiled = true
 
-# The scenario's rules of group 2 (civ3/game/biq/, docs/re/bic.md, "BLDG,
-# TECH, GOVT, RACE and CTZN"). The records' readers get a
-# stream over a file of one record of their section (biq-stream), the
+# The scenario's rules of group 2 (civ3/game/biq/). The records' readers get
+# a stream over a file of one record of their section (biq-stream), the
 # section's readers one of the section, and they and the resizes a
 # scenario with that section's array (biq-scenario). The TECH and CTZN
 # sections' readers are inline in the scenario's loader, which stays
@@ -10695,7 +10654,7 @@ level = "readable"
 [biq_tech_read]
 address = 0x005e85b0
 # A file cut inside flavours keeps the heap's remaining bytes: init does
-# not set that field (docs/re/bic.md). Those bytes belong to the state.
+# not set that field. Those bytes belong to the state.
 args = ["ecx=biq-tech", "biq-stream:TECH"]
 level = "readable"
 
@@ -10807,12 +10766,12 @@ returns = "none"
 level = "native"
 heap = 0x4000
 
-# The scenario's other sections (civ3/game/biq/, docs/re/bic.md, "The other
-# sections"): their records' constructors, resets and setters, the resize
-# functions that allocate the arrays, the record readers and the sections'
-# readers, and the GAME and RULE objects'. Their kinds are sections.py's: a
-# record of random bytes with its arrays (section-object), the scenario with
-# the sections' arrays and a version (section-scenario), and a stream on a
+# The scenario's other sections (civ3/game/biq/): their records'
+# constructors, resets and setters, the resize functions that allocate the
+# arrays, the record readers and the sections' readers, and the GAME and RULE
+# objects'. Their kinds are sections.py's: a record of random bytes with its
+# arrays (section-object), the scenario with the sections' arrays and a
+# version (section-scenario), and a stream on a
 # file of a record or of a section (section-file).
 
 [biq_city_reset]
@@ -11152,7 +11111,7 @@ address = 0x0060f6a0
 args = ["ecx=text-string-pool-filled", "text-pool-pointer"]
 level = "readable"
 
-# The engine's memory helpers (docs/re/engine.md); the compiler inlined the
+# The engine's memory helpers; the compiler inlined the
 # wrappers. The arena kind is
 # an arena with its sizes and flags, and the sizes asked of it are around what
 # it has free; the tester's realloc fails in some states, so that the arena
@@ -11169,8 +11128,7 @@ args = ["arena-size", "arena-or-null"]
 globals = { object_arena = "int32", str_heap_shortage = "image", str_base_size = "image", str_free_size = "image", str_requested_size = "image", str_heap_notice = "image", str_out_of_heap = "image", str_aborting = "image" }
 level = "readable"
 
-# The serialisation base class, DataIO (civ3/engine/dataio.cpp,
-# docs/re/saves.md, "Records"). The dataio
+# The serialisation base class, DataIO (civ3/engine/dataio.cpp). The dataio
 # kind is an object with its block, and dataio-record a record of its or
 # room for one; serialize's object has write and read in its vtable.
 
@@ -11255,10 +11213,9 @@ args = ["path", "fopen-mode", "only-of:0x40", "stream"]
 globals = { _cflush = "span:0,2387", _commode = "only-of:0" }
 level = "readable"
 
-# The C runtime's formatted output (civ3/crt/output.cpp, docs/re/crt.md,
-# "Formatted output and input"): sprintf and its engine. The tester makes
-# formats of MSVC 6's syntax with arguments to match (the printf- kinds),
-# and gives _cfltcvt_tab the copies of the conversions.
+# The C runtime's formatted output (civ3/crt/output.cpp): sprintf and its
+# engine. The tester makes formats of MSVC 6's syntax with arguments to match
+# (the printf- kinds), and gives _cfltcvt_tab the copies of the conversions.
 
 [sprintf]
 address = 0x0064a531
@@ -11399,7 +11356,7 @@ address = 0x00622840
 dropped = true
 level = "readable"
 
-# PKWARE's Data Compression Library (civ3/dcl/dcl.cpp, docs/re/dcl.md): its
+# PKWARE's Data Compression Library (civ3/dcl/dcl.cpp): its
 # CRC-32, which the game's callbacks run, and implode and explode, which call
 # the game's callbacks and keep their state in a work buffer of the caller's.
 # The tester's dcl test runs them over the saves and scenarios of the install
@@ -11420,7 +11377,7 @@ address = 0x00649400
 test = "dcl"
 level = "readable"
 
-# The engine's FLC decoder (civ3/engine/flc.cpp, docs/re/engine.md): the
+# The engine's FLC decoder (civ3/engine/flc.cpp): the
 # FLC's constructor, close, open and the functions open calls, the frame
 # decoder, the chunk dispatcher and its handlers. delta_fli is a stub that
 # the linker folded with other classes' methods of the same code. They call
@@ -11498,7 +11455,7 @@ address = 0x005f9870
 test = "flc"
 level = "readable"
 
-# The heap (civ3/crt/heap.cpp, docs/re/crt.md, "The heap"): operator new
+# The heap (civ3/crt/heap.cpp): operator new
 # and delete, malloc and the rest. The runtime has a small-block heap too
 # but never uses it (it chooses the process heap). The heap's test runs
 # them (tools/recomp/tests/heap.py).
@@ -11557,7 +11514,7 @@ test = "heap"
 level = "readable"
 
 # The engine's text files, search path and mapped files
-# (civ3/engine/files.cpp, docs/re/engine.md): the text reader's constructor,
+# (civ3/engine/files.cpp): the text reader's constructor,
 # open (to a key), read_line and close, and the thunks of the global reader;
 # the search path and fopen along it; the mapped file's open and close. They
 # work on the C runtime's streams and on files, which the tester's text test
@@ -11654,7 +11611,7 @@ address = 0x00601d30
 test = "text"
 level = "readable"
 
-# The engine's PCX decoders (civ3/engine/pcx.cpp, docs/re/engine.md): the
+# The engine's PCX decoders (civ3/engine/pcx.cpp): the
 # front end that skips the files' prefix and picks a decoder, the decoders
 # into 16-bit and 8-bit surfaces, and the dotted lines on those surfaces.
 # They call jgl's surfaces and palettes, which the tester's pcx test makes
@@ -11695,7 +11652,7 @@ address = 0x0062f550
 test = "pcx"
 level = "readable"
 
-# The engine's surface (civ3/engine/surface.cpp, docs/re/engine.md): its
+# The engine's surface (civ3/engine/surface.cpp): its
 # constructor, destructors and release, the making of its jgl surface
 # (surface_init, and surface_create, which the decoders call), and the PCX
 # reader, through which the game loads most of its art. The pcx test runs
@@ -12146,9 +12103,9 @@ level = "readable"
 address = 0x004017e0
 recompiled = true
 
-# The game's preferences in conquests.ini (civ3/game/prefs.cpp,
-# docs/re/exe-os.md, 4), on the platform's INI files. The value buffer is
-# the text reader's line in the game, and mostly in the states.
+# The game's preferences in conquests.ini (civ3/game/prefs.cpp), on the
+# platform's INI files. The value buffer is the text reader's line in the
+# game, and mostly in the states.
 
 [prefs_read_int]
 address = 0x00585b00
@@ -12180,7 +12137,7 @@ args = ["prefs-key", "int32"]
 globals = { _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
 level = "native"
 
-# The new-game setup's keys (civ3/game/prefs.cpp, docs/re/exe-os.md, 4): its
+# The new-game setup's keys (civ3/game/prefs.cpp): its
 # reader, which reads them all or with `reset` takes their defaults, and its
 # writer. The INI file's table holds a few of the setup's keys among others,
 # with values that the text reader's field reads otherwise than atoi (a
@@ -12204,11 +12161,11 @@ globals = { str_zero = "image", str_one = "image", new_game_keys = "image", str_
 returns = "none"
 level = "native"
 
-# Where the game's files are (civ3/game/paths.cpp, docs/re/exe-os.md, 3.1
-# and 3.2): the folders of Civilization III and Play the World, the
-# scenario's folder and the resolver, on the platform's install root and
-# the C runtime's _access, fopen and fread. The scenario is the tester's
-# (paths-scenario, tools/recomp/tests/paths.py), with files of the stdio
+# Where the game's files are (civ3/game/paths.cpp): the folders of
+# Civilization III and Play the World, the scenario's folder and the
+# resolver, on the platform's install root and the C runtime's _access, fopen
+# and fread. The scenario is the tester's (paths-scenario,
+# tools/recomp/tests/paths.py), with files of the stdio
 # world at the places it gives. No caller reads the folders' size, in
 # whose slot the registry read leaves the value's.
 
@@ -12264,13 +12221,12 @@ globals.str_fantasy = "image"
 level = "native"
 
 # Saved games written and read, and files compressed and decompressed
-# (civ3/game/save.cpp, docs/re/saves.md, "Writing and reading"), on the
-# mapped file, the C runtime's streams and the DCL. The files are the stdio
-# world's, among them saved games of each format, compressed or not
-# (tools/recomp/tests/saves.py); what decompresses or compresses gets a heap
-# that holds the DCL's work buffers. What a save and a load call of the game and
-# the screen are stubs, and so is the save's size for save_game, and
-# save_game for the Save dialog's saver.
+# (civ3/game/save.cpp), on the mapped file, the C runtime's streams and the DCL.
+# The files are the stdio world's, among them saved games of each format,
+# compressed or not (tools/recomp/tests/saves.py); what decompresses or
+# compresses gets a heap that holds the DCL's work buffers. What a save and a
+# load call of the game and the screen are stubs, and so is the save's size for
+# save_game, and save_game for the Save dialog's saver.
 
 [dcl_read_file]
 address = 0x005f74b0
@@ -12343,15 +12299,15 @@ globals = { turn_waiting = "bool", "game+0x15c" = "bool", multiplayer_state = "e
 returns = "none"
 level = "native"
 
-# The autosave and the removal of the autosaves at a new game's start
-# (docs/re/saves.md, "Autosaves"), on the preferences, the C runtime's
-# remove and directory search, and save_game, which the tester stubs. Their
-# strings are short ones of the tests' own (tools/recomp/tests/autosaves.py),
-# with files of the stdio world at the paths they make, and Max Autosaves is
-# among the INI file's keys; the date's formatters are stubs that add a
-# letter of two. The INI file's name and section are strings of the states,
-# which the INI file's stubs ignore: the image's would take the places of
-# the C runtime's table of errors, which a failed remove reads.
+# The autosave and the removal of the autosaves at a new game's start, on the
+# preferences, the C runtime's remove and directory search, and save_game,
+# which the tester stubs. Their strings are short ones of the tests' own
+# (tools/recomp/tests/autosaves.py), with files of the stdio world at the
+# paths they make, and Max Autosaves is among the INI file's keys; the date's
+# formatters are stubs that add a letter of two. The INI file's name and
+# section are strings of the states, which the INI file's stubs ignore: the
+# image's would take the places of the C runtime's table of errors, which a
+# failed remove reads.
 
 [autosave]
 address = 0x00593c30
@@ -12460,16 +12416,16 @@ recompiled = true
 address = 0x005df5d0
 recompiled = true
 
-# The scenario file read (civ3/game/biq/scenario_file.cpp, docs/re/bic.md, "The file"
-# and "Loading and writing"): the load sequence, the loader, VER#'s reader
-# and the sum of a file, on the C runtime's streams. The scenario is the
-# sections' readers' (tools/recomp/tests/sections.py) and the files are the
-# stdio world's, among them BIQ files of sections in any order, with the
-# files of the default rules and conquests.mb (tools/recomp/tests/scenario_file.py).
-# The section readers that the loader calls (#160's) and the swap of two
-# players are stubs: a section that its reader does not read the loader
-# skips. decompress's work buffer does not fit in the suite's heap, so the
-# sequence reads the files as they are (the DCL is the saved games' tests').
+# The scenario file read (civ3/game/biq/scenario_file.cpp): the load
+# sequence, the loader, VER#'s reader and the sum of a file, on the C
+# runtime's streams. The scenario is the sections' readers'
+# (tools/recomp/tests/sections.py) and the files are the stdio world's, among
+# them BIQ files of sections in any order, with the files of the default
+# rules and conquests.mb (tools/recomp/tests/scenario_file.py). The section
+# readers that the loader calls (#160's) and the swap of two players are
+# stubs: a section that its reader does not read the loader skips.
+# decompress's work buffer does not fit in the suite's heap, so the sequence
+# reads the files as they are (the DCL is the saved games' tests').
 
 [scenario_load_sequence]
 address = 0x0059ab50
@@ -12601,13 +12557,12 @@ recompiled = true
 address = 0x00599cf0
 recompiled = true
 
-# The scenario file written (civ3/game/biq/scenario_writer.cpp, docs/re/bic.md,
-# "Loading and writing"): the writer, VER#'s writer and the fifteen section
-# writers that the writer calls, on the C runtime's streams. The scenario is
-# sections.py's with every section's count small or negative
-# (biqfile-written, tools/recomp/tests/scenario_file.py), the file a stream
-# of the stdio world (the writer's a path of it, which it opens), and the
-# map, for the map's sections, a map of a few tiles and landmasses
+# The scenario file written (civ3/game/biq/scenario_writer.cpp): the writer,
+# VER#'s writer and the fifteen section writers that the writer calls, on the C
+# runtime's streams. The scenario is sections.py's with every section's count
+# small or negative (biqfile-written, tools/recomp/tests/scenario_file.py), the
+# file a stream of the stdio world (the writer's a path of it, which it opens),
+# and the map, for the map's sections, a map of a few tiles and landmasses
 # (map-tiles). In the writer's tests the section writers are stubs, which
 # have tests of their own.
 
@@ -12936,12 +12891,11 @@ args = ["ecx=section-object:leader", "write-stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
-# The scenario in a saved game (civ3/game/biq/saved_scenario.cpp,
-# docs/re/bic.md, "Loading and writing"): the "BIC " record's write and
-# read, the save that writes the scenario to bic__out.tmp and copies the
-# file into the saved game, the load that copies the BIQ data out to
-# bic__in_.tmp and has the scenario loader load it, and the removal of both
-# files at the game's exit, on the platform's files. The temporary files
+# The scenario in a saved game (civ3/game/biq/saved_scenario.cpp): the "BIC "
+# record's write and read, the save that writes the scenario to bic__out.tmp
+# and copies the file into the saved game, the load that copies the BIQ data
+# out to bic__in_.tmp and has the scenario loader load it, and the removal of
+# both files at the game's exit, on the platform's files. The temporary files
 # are the stdio world's, there or not, read-only or directories
 # (biqfile-in-name, biqfile-out-name). The save's scenario is the writer's
 # (biqfile-written), whose section writers are stubs as in the writer's
@@ -12988,9 +12942,9 @@ level = "native"
 address = 0x0059b030
 recompiled = true
 
-# The campaigns' record and the high scores (civ3/game/hall_of_fame.cpp,
-# docs/re/exe-os.md, 3.9): the record's constructor, before WinMain, its
-# create from the folder of Conquests!' scenarios, its reload, the win of a
+# The campaigns' record and the high scores (civ3/game/hall_of_fame.cpp): the
+# record's constructor, before WinMain, its create from the folder of
+# Conquests!' scenarios, its reload, the win of a
 # campaign, the Campaigns screen's set-up, and the high scores' write at a
 # game's end and read for the Hall of Fame. The record (hof-record) has a
 # few entries, or none, and its vtable's write, read and size are
@@ -13141,8 +13095,7 @@ level = "readable"
 
 
 # The edit field's making, paint and input (civ3/ui/edit_field.cpp,
-# edit_field_paint.cpp, edit_field_input.cpp; docs/re/engine-controls.md,
-# "The edit field's methods").
+# edit_field_paint.cpp, edit_field_input.cpp).
 [text_field_construct]
 address = 0x00623700
 args = ["ecx=edit-field-memory"]
@@ -13183,7 +13136,7 @@ recompiled = true
 address = 0x0064bedb
 recompiled = true
 
-# The scenario list (civ3/game/scenario_list.cpp, docs/re/exe-os.md, 3.5):
+# The scenario list (civ3/game/scenario_list.cpp):
 # the screen's lists made from the folders, the search of Conquests!'
 # folder for a campaign's file, the list box's set-up from the lists and
 # its choice of a file. The screen (slist-screen, slist-campaign-screen)
@@ -13336,20 +13289,20 @@ recompiled = true
 address = 0x0059ed20
 recompiled = true
 
-# What the game asks of its install (civ3/game/install.cpp,
-# docs/re/exe-os.md, 2): whether it is a minimal install, whose movies and
-# music are on a CD, which the original reads from the registry's
-# Min_Install. The tester's registry answers as the HLE's, without the value.
+# What the game asks of its install (civ3/game/install.cpp): whether it is a
+# minimal install, whose movies and music are on a CD, which the original
+# reads from the registry's Min_Install. The tester's registry answers as the
+# HLE's, without the value.
 
 [min_install]
 address = 0x0054c8c0
 args = []
 level = "native"
 
-# The start-up's folders, language, labels and fonts (civ3/game/install.cpp,
-# docs/re/exe-os.md, 1.4 and 3.4), on the C runtime's _mkdir, _chmod and
-# remove, with files of the stdio world at the folders' and the stale font
-# file's names (tools/recomp/tests/startup.py). The preferences' Language is
+# The start-up's folders, language, labels and fonts (civ3/game/install.cpp),
+# on the C runtime's _mkdir, _chmod and remove, with files of the stdio world
+# at the folders' and the stale font file's names
+# (tools/recomp/tests/startup.py). The preferences' Language is
 # among the INI file's keys, and the text reader's line holds a number for
 # the language; what they call of the text reader, the labels, the popups,
 # the palette and the fonts are stubs, which log their arguments.
@@ -13428,11 +13381,11 @@ level = "readable"
 address = 0x0054cc30
 recompiled = true
 
-# The engine's INI file (civ3/engine/ini_file.cpp, docs/re/engine.md, "INI
-# files"): the path its reads take, of its folder, or a copy of the current
-# directory, the game's folder, which the tester's GetCurrentDirectoryA
-# answers as the platform names it; the file's folder, name and section are
-# null, empty, short or long (tools/recomp/tests/ini_file.py).
+# The engine's INI file (civ3/engine/ini_file.cpp): the path its reads take,
+# of its folder, or a copy of the current directory, the game's folder, which
+# the tester's GetCurrentDirectoryA answers as the platform names it; the
+# file's folder, name and section are null, empty, short or long
+# (tools/recomp/tests/ini_file.py).
 
 [ini_file_path]
 address = 0x004278b0
@@ -13441,11 +13394,11 @@ globals.str_backslash = "image"
 returns = "al"
 level = "native"
 
-# The engine's Windows file box (civ3/engine/file_dialog.cpp,
-# docs/re/exe-os.md, 3.6): the Save and Load screens' dialogs where
-# conquests.ini has WindowsFileBox, on the host's dialogs. The tester's
-# GetSaveFileNameA and GetOpenFileNameA answer as its platform's dialog does
-# (tools/recomp/tests/file_dialog.py): cancelled, a path or a name.
+# The engine's Windows file box (civ3/engine/file_dialog.cpp): the Save and
+# Load screens' dialogs where conquests.ini has WindowsFileBox, on the host's
+# dialogs. The tester's GetSaveFileNameA and GetOpenFileNameA answer as its
+# platform's dialog does (tools/recomp/tests/file_dialog.py): cancelled, a
+# path or a name.
 
 [file_dialog_save]
 address = 0x0062e250
@@ -13493,12 +13446,12 @@ address = 0x0062e5f0
 args = ["ecx=file-dialog-new", "dialog-title"]
 level = "native"
 
-# The AI's negotiations (civ3/game/ai_diplomacy.cpp, docs/re/diplomacy.md,
-# "The AI's negotiations"): the player's slots 0x70 to 0x80 and 0xa0, and
-# the proposals, demands and warnings they and the start of its turn make,
-# in a world of the deals (city_turn.py's phase-dealer) or of the start of a
-# player's turn (phase-negotiator, phase-reviewer), toward another of its
-# players (phase-other). The valuations of items and the deals' screen are
+# The AI's negotiations (civ3/game/ai_diplomacy.cpp): the player's slots 0x70
+# to 0x80 and 0xa0, and the proposals, demands and warnings they and the
+# start of its turn make, in a world of the deals (city_turn.py's
+# phase-dealer) or of the start of a player's turn (phase-negotiator,
+# phase-reviewer), toward another of its players (phase-other). The
+# valuations of items and the deals' screen are
 # stubs.
 [player_expire_deals]
 address = 0x0043a790
@@ -13652,7 +13605,7 @@ level = "native"
 address = 0x0043a5d0
 recompiled = true
 
-# Espionage (civ3/game/espionage_missions.cpp, docs/re/espionage.md, #209): a
+# Espionage (civ3/game/espionage_missions.cpp, #209): a
 # mission's cost, level of cost and safety, record and payment, the nine
 # starts and their dispatch, and the AI's choice of a mission, in a
 # production phase's world with the players' diplomacy and what espionage
@@ -13879,8 +13832,8 @@ recompiled = true
 address = 0x0044a5b0
 recompiled = true
 
-# Map generation's first steps (civ3/game/map_generation.cpp, docs/re/map.md,
-# "Generation"; #221): the world's settings, the land and the water, the
+# Map generation's first steps (civ3/game/map_generation.cpp; #221): the
+# world's settings, the land and the water, the
 # continents kept apart, the coasts, the landmasses (the map's slot 0x7c) and
 # the reset of every tile (slot 0x78), and the noise maps the land and the
 # terrain are drawn from.
@@ -13945,10 +13898,10 @@ returns = "none"
 level = "native"
 
 # What map generation places on the finished map, and the map's checks of a
-# site (civ3/game/map_placement.cpp, docs/re/map.md, "What is placed";
-# #224): a city's (the map's slot 0x64), a barbarian camp's (0x40) and a
-# goody hut's (0x48), the resources, the goody huts and the start locations,
-# in the placement's world (tools/recomp/tests/map_placement.py).
+# site (civ3/game/map_placement.cpp; #224): a city's (the map's slot 0x64), a
+# barbarian camp's (0x40) and a goody hut's (0x48), the resources, the goody
+# huts and the start locations, in the placement's world
+# (tools/recomp/tests/map_placement.py).
 [map_city_site_blocked]
 address = 0x005f3160
 args = ["ecx=site-map", "site-x", "site-y", "site-player", "only-of:1"]
@@ -13992,10 +13945,9 @@ level = "native"
 address = 0x005cdcd0
 recompiled = true
 
-# Map generation's land terrain and its fixes (civ3/game/map_terrain.cpp,
-# docs/re/map.md, "The land's terrain"; #222): hills and mountains, the
-# regions, the climate's terrain, forests and snow, the bonus grassland, and
-# the map's slot 0x80 with its two fixes.
+# Map generation's land terrain and its fixes (civ3/game/map_terrain.cpp;
+# #222): hills and mountains, the regions, the climate's terrain, forests and
+# snow, the bonus grassland, and the map's slot 0x80 with its two fixes.
 [map_make_hills]
 address = 0x005edb70
 args = ["ecx=terrain-map"]
@@ -14057,11 +14009,11 @@ globals = { str_fixed_1st_try = "image", str_fixed_2nd_try = "image", str_fixed_
 returns = "none"
 level = "native"
 
-# Map generation's lakes and rivers (civ3/game/map_rivers.cpp, docs/re/map.md,
-# "The lakes and the rivers"; #223): a lake on each large landmass without
-# fresh water, the rivers' starts on the coasts and their courses inland,
-# edge by edge, and the tiles' corner bits. The courses' steps read the
-# landmasses' search's steps (landmass_water_dx and dy) as their directions.
+# Map generation's lakes and rivers (civ3/game/map_rivers.cpp; #223): a lake
+# on each large landmass without fresh water, the rivers' starts on the coasts
+# and their courses inland, edge by edge, and the tiles' corner bits. The
+# courses' steps read the landmasses' search's steps (landmass_water_dx and
+# dy) as their directions.
 [map_make_lakes]
 address = 0x005ed5d0
 args = ["ecx=river-world"]
@@ -14123,14 +14075,13 @@ address = 0x005f1240
 args = ["ecx=river-map", "river-tile-x", "river-tile-y", "river-near-x", "river-near-y"]
 level = "native"
 
-# A scenario's map at a new game (civ3/game/map_scenario.cpp, docs/re/map.md,
-# "A scenario's map"; #225): the map set up from the scenario's, its start
-# locations from the SLOC records (made from the tiles' start bits where
-# there are none), what the scenario places once the game starts (C3X's
-# Map_place_scenario_things, which the game loop calls) with its camps,
-# colonies, cities and units, and the tiles revealed (C3X's
-# Map_process_after_placing), in a scenario's world of the game's map, its
-# records and players (tools/recomp/tests/map_scenario.py). The golden
+# A scenario's map at a new game (civ3/game/map_scenario.cpp; #225): the map
+# set up from the scenario's, its start locations from the SLOC records (made
+# from the tiles' start bits where there are none), what the scenario places
+# once the game starts (C3X's Map_place_scenario_things, which the game loop
+# calls) with its camps, colonies, cities and units, and the tiles revealed
+# (C3X's Map_process_after_placing), in a scenario's world of the game's map,
+# its records and players (tools/recomp/tests/map_scenario.py). The golden
 # master's pacific, scenario and scenariolist sessions run each of them.
 [map_set_up_scenario]
 address = 0x005d1840
@@ -14276,19 +14227,18 @@ address = 0x005d90e0
 recompiled = true
 
 # Map generation and the new game's setup (#226; civ3/game/map_generate.cpp,
-# civ3/game/new_game.cpp, civ3/game/game_start.cpp, civ3/game/player_start.cpp;
-# docs/re/map.md, "Generation", docs/re/players.md, "A new game's start"):
-# the map's slot 0x74 (C3X's Map_impl_generate), which calls the generation's
-# steps in order, a generated map under the busy cursor, the chokepoints
-# (bit 23 of the features), the setup, the start that puts the players at
-# their start locations, a player's start (which the multiplayer start
-# 0x005afa50 / 0x005a1b20 calls too) and the game's reset of its lists.
-# The generation's sequence runs on a gen-map with its steps stubbed, the
-# chokepoints on a river-world, the setup and the start on a scenario's
-# world with what they call stubbed (the setup's frame in the deep stack),
-# a player's start on a reviewer's world. The shadow check compares none of
-# them but the chokepoints in the golden master's sessions, as each calls
-# the host (the busy cursor, GetTickCount, timeGetTime, the autosaves'
+# civ3/game/new_game.cpp, civ3/game/game_start.cpp,
+# civ3/game/player_start.cpp): the map's slot 0x74 (C3X's Map_impl_generate),
+# which calls the generation's steps in order, a generated map under the busy
+# cursor, the chokepoints (bit 23 of the features), the setup, the start that
+# puts the players at their start locations, a player's start (which the
+# multiplayer start 0x005afa50 / 0x005a1b20 calls too) and the game's reset of
+# its lists. The generation's sequence runs on a gen-map with its steps
+# stubbed, the chokepoints on a river-world, the setup and the start on a
+# scenario's world with what they call stubbed (the setup's frame in the deep
+# stack), a player's start on a reviewer's world. The shadow check compares
+# none of them but the chokepoints in the golden master's sessions, as each
+# calls the host (the busy cursor, GetTickCount, timeGetTime, the autosaves'
 # files); the sessions' value hashes and saves and tools/tests/seed-check.sh,
 # which compares the state after the start, check them in real games.
 [map_generate]
@@ -14415,12 +14365,12 @@ recompiled = true
 address = 0x00567b90
 recompiled = true
 
-# The interface's buttons (civ3/ui/button.cpp, docs/re/interface.md, "The
-# button"): the constructor, the making of the window with its text, and
-# the tooltip. The compiler inlines the engine's string copies and heap, the window's wrapper and the surface's
+# The interface's buttons (civ3/ui/button.cpp): the constructor, the making
+# of the window with its text, and the tooltip. The compiler inlines the
+# engine's string copies and heap, the window's wrapper and the surface's
 # setters of its text styles. The control's constructor and the window's
-# making are the stubs'.
-# The control's base and the button's input (civ3/ui/button_input.cpp).
+# making are the stubs'. The control's base and the button's input
+# (civ3/ui/button_input.cpp).
 [control_construct]
 address = 0x0060ad90
 args = ["ecx=buffer:0x6d4"]
@@ -14606,9 +14556,9 @@ address = 0x0060b370
 args = ["ecx=button-tooltip", "string-or-null"]
 level = "native"
 
-# Making a form (civ3/engine/window_create.cpp, docs/re/engine-windows.md,
-# "Making a window"): its surface and frame sprites, and the window's
-# making, which window_create alone calls, on a form.
+# Making a form (civ3/engine/window_create.cpp): its surface and frame
+# sprites, and the window's making, which window_create alone calls, on a
+# form.
 [window_create]
 address = 0x00602030
 args = ["ecx=form-creating", "create-x", "create-y", "create-size", "create-size", "create-title", "create-flags", "create-parent", "create-refreshed", "create-frame"]
@@ -14623,13 +14573,12 @@ level = "readable"
 
 # The scroll bar's making, as a window's horizontal or vertical bar (x, y,
 # length, window, id), which only window_create_base calls.
-# The popup (civ3/ui/popup.cpp, docs/re/interface.md, "The popup"): the
-# game's popup form, the setters of its text and choices, and its
-# constructor. The compiler inlines its getters and setters of one field, the name lists' constructors and its
-# text list's add. The popup's text slot is a callback; the choices' list is
-# a list box (kind 2) or one of the kinds of text lines, whose adds are the
-# stubs'; what the constructor calls of its members and the form are the
-# stubs' too.
+# The popup (civ3/ui/popup.cpp): the game's popup form, the setters of its
+# text and choices, and its constructor. The compiler inlines its getters and
+# setters of one field, the name lists' constructors and its text list's add.
+# The popup's text slot is a callback; the choices' list is a list box (kind
+# 2) or one of the kinds of text lines, whose adds are the stubs'; what the
+# constructor calls of its members and the form are the stubs' too.
 [get_popup_form]
 address = 0x0049fc50
 keeps.registers = ["ecx[16:31]"]
@@ -14683,9 +14632,8 @@ address = 0x00619150
 args = ["ecx=popup-choices-memory", "popup-choices-derived"]
 level = "readable"
 
-# The context menu (civ3/ui/context_menu.cpp, docs/re/interface.md, "The
-# context menu"): its items, separators and opening. The compiler inlines
-# the getters of the form's and the
+# The context menu (civ3/ui/context_menu.cpp): its items, separators and
+# opening. The compiler inlines the getters of the form's and the
 # screen's sizes and the font's line height, the window's capture and
 # release of the input and the item's id. The menu (context-menu) has a
 # modal loop that chooses an item from the queue; the item's measure,
@@ -14764,16 +14712,15 @@ globals = { menu_bar_hover_x = "menu-bar-last-x", menu_bar_hover_y = "menu-bar-l
 returns = "none"
 level = "readable"
 
-# The popup's showing (civ3/ui/popup.cpp, docs/re/interface.md, "The
-# popup"). The compiler inlines the getters of the form's and the screen's sizes, the name list's cursor, the
-# setters of the buttons' colours, fonts and settings, the choices' list's
-# getters and the colour white. The popup (popup-show) has its vtable's
-# slots, its buttons', its choices' list's bases' and its owner's as
-# callbacks, the buttons' list of names, its pictures and its texts; the
-# window's making and title, the choices' kind and values, the buttons'
-# text styles, a busy cursor's check and the text parameters are the
-# stubs'.
-# The popup's setters (civ3/ui/popup_setters.cpp).
+# The popup's showing (civ3/ui/popup.cpp). The compiler inlines the getters
+# of the form's and the screen's sizes, the name list's cursor, the setters
+# of the buttons' colours, fonts and settings, the choices' list's getters
+# and the colour white. The popup (popup-show) has its vtable's slots, its
+# buttons', its choices' list's bases' and its owner's as callbacks, the
+# buttons' list of names, its pictures and its texts; the window's making and
+# title, the choices' kind and values, the buttons' text styles, a busy
+# cursor's check and the text parameters are the stubs'. The popup's setters
+# (civ3/ui/popup_setters.cpp).
 [popup_set_ok_button_text]
 address = 0x006107b0
 args = ["ecx=control-popup", "control-heap-text-set"]
@@ -15314,8 +15261,7 @@ address = 0x006192a0
 args = ["ecx=popup-choices-full", "popup-choices-kind", "control-parent-or-null", "span:0,600", "span:0,500", "one-of:0,4,8,0x20"]
 level = "readable"
 
-# The text field group's accessors (civ3/ui/edit_field.cpp,
-# docs/re/engine-controls.md, "The text field group").
+# The text field group's accessors (civ3/ui/edit_field.cpp).
 [popup_choices_value]
 address = 0x0061fb80
 args = ["ecx=text-field-group", "text-field-group-index"]
@@ -15331,8 +15277,7 @@ address = 0x0061fbc0
 args = ["ecx=text-field-group", "text-field-text", "only-of:0"]
 level = "readable"
 
-# The text field group (civ3/ui/text_field_group.cpp,
-# docs/re/engine-controls.md, "The text field group").
+# The text field group (civ3/ui/text_field_group.cpp).
 [text_field_base_construct]
 address = 0x0061f460
 args = ["ecx=text-field-group-memory", "only-of:0"]
@@ -15379,8 +15324,7 @@ args = ["ecx=text-field-group-made-form"]
 returns = "none"
 level = "readable"
 
-# The game's popup form's slot can_show (civ3/ui/popup.cpp, docs/re/
-# interface.md, "The game's popup form"; C3X's
+# The game's popup form's slot can_show (civ3/ui/popup.cpp; C3X's
 # PopupForm_impl_begin_showing_popup). The form (game-popup) has its texts' list, its
 # choices' list's first base, its slot 0x184 and its head's slots as
 # callbacks; the network's check of open screens, the message log's add,
@@ -15411,13 +15355,12 @@ args = ["ecx=drawing-sprite", "drawing-surface", "span:1,8", "span:1,8", "only-o
 level = "readable"
 globals = { jgl = "drawing-jgl" }
 
-# The name list (civ3/ui/name_list.cpp, docs/re/interface.md, "The name
-# list"): the list template's instance that the controls keep their rows
-# and lines in. The compiler inlines its count, cursor's id and name and
-# staged add, and its sort inlines strcmp and the swap of two nodes. The list (name-list) has
-# nodes and items as the scenario list's (scenario_list.py); the add, the
-# arena list's destructor and the arena's allocation are the game's.
-# Its four calls push 1.
+# The name list (civ3/ui/name_list.cpp): the list template's instance that
+# the controls keep their rows and lines in. The compiler inlines its count,
+# cursor's id and name and staged add, and its sort inlines strcmp and the
+# swap of two nodes. The list (name-list) has nodes and items as the scenario
+# list's (scenario_list.py); the add, the arena list's destructor and the
+# arena's allocation are the game's. Its four calls push 1.
 [name_list_construct]
 address = 0x0059cb60
 args = ["ecx=name-list-memory", "one-of:1"]
@@ -15464,9 +15407,8 @@ returns = "none"
 level = "native"
 
 # The text field, a window's list of controls and the surface's markup
-# (civ3/ui/text_field.cpp, docs/re/interface.md, "The text field"). The
-# compiler inlines the getters and setters but the text's setter. The
-# field (text-field) has
+# (civ3/ui/text_field.cpp). The compiler inlines the getters and setters but
+# the text's setter. The field (text-field) has
 # its buffer, length and vtable's redraw (a callback); the list
 # (control-list) its nodes.
 [text_field_set_text]
@@ -15475,11 +15417,11 @@ args = ["ecx=text-field", "string-or-null"]
 returns = "none"
 level = "native"
 
-# The list box (civ3/ui/list_box.cpp, docs/re/interface.md, "The list
-# box"). The compiler inlines its getters, its set-up and the name list's
-# next name and find of an id. The box (list-box) is a box as the game makes one: its vbtable,
-# form, list's part with its rows (name-list's), look and parent (with
-# callbacks at the slots a selection calls) and its scroll bars' stubs.
+# The list box (civ3/ui/list_box.cpp). The compiler inlines its getters, its
+# set-up and the name list's next name and find of an id. The box (list-box)
+# is a box as the game makes one: its vbtable, form, list's part with its
+# rows (name-list's), look and parent (with callbacks at the slots a
+# selection calls) and its scroll bars' stubs.
 [list_box_add]
 address = 0x00618a10
 args = ["ecx=list-box", "string", "span:0,477", "only-of:0,1"]
@@ -15602,12 +15544,11 @@ returns = "none"
 level = "readable"
 
 # The window's methods that the controls and the forms that hold them call
-# through their vtables (civ3/ui/window.cpp, docs/re/interface.md, "The
-# window"). The window (window) is a form as the game makes one, with its
-# style, state, rectangles, hooks and controls (callbacks at the slots it
-# calls), and the window system's globals on it now and then.
-# 49 of its 51 calls push 0 or 2; the recorded games' 1 and 3 come from the
-# other two (0x0049d182, 0x00505d92).
+# through their vtables (civ3/ui/window.cpp). The window (window) is a form
+# as the game makes one, with its style, state, rectangles, hooks and
+# controls (callbacks at the slots it calls), and the window system's globals
+# on it now and then. 49 of its 51 calls push 0 or 2; the recorded games' 1
+# and 3 come from the other two (0x0049d182, 0x00505d92).
 [window_open]
 address = 0x00605010
 args = ["ecx=window", "one-of:0,1,2,3"]
@@ -15640,12 +15581,11 @@ args = ["ecx=window", "window-control"]
 returns = "none"
 level = "native"
 
-# The file browser (civ3/ui/file_browser.cpp, docs/re/interface.md, "The
-# file browser"), which keeps the folder it shows to itself rather than
-# change the process's current directory (#169). Its tests
-# (file_browser.py) give it a window whose slots are callbacks, a text field
-# and a list box (text-field's and list-box's) of names of the file
-# system's, and model the original's current directory as the browser's
+# The file browser (civ3/ui/file_browser.cpp), which keeps the folder it
+# shows to itself rather than change the process's current directory (#169).
+# Its tests (file_browser.py) give it a window whose slots are callbacks, a
+# text field and a list box (text-field's and list-box's) of names of the
+# file system's, and model the original's current directory as the browser's
 # folder, where the hand-written one keeps it (the stubs of
 # GetCurrentDirectoryA and SetCurrentDirectoryA work on it, and the
 # platform's file functions look a path in it up as the stubs do a name).
@@ -15914,9 +15854,8 @@ globals = { window_tooltip_text = "window-tooltip-text", window_pending_rectangl
 returns = "none"
 level = "readable"
 
-# The map's renderer (civ3/ui/map_renderer.cpp, docs/re/interface.md, "The
-# map's renderer"): its slots of a tile's layers and of the tiles, of its
-# vtable (0x0066a508).
+# The map's renderer (civ3/ui/map_renderer.cpp): its slots of a tile's layers
+# and of the tiles, of its vtable (0x0066a508).
 [map_renderer_draw_tile]
 address = 0x005f46e0
 args = ["ecx=map-renderer", "only-of:1", "span:-64,1088", "span:-32,800", "map-surface", "span:0,15", "view-x", "view-y", "map-layers"]
@@ -16011,8 +15950,8 @@ level = "readable"
 returns = "none"
 globals = { jgl = "drawing-jgl" }
 
-# The animator's callees (civ3/ui/animator.cpp, docs/re/interface.md, "The
-# animator") [guess: what each does, by what it is passed].
+# The animator's callees (civ3/ui/animator.cpp) [guess: what each does, by
+# what it is passed].
 [map_renderer_draw_changed]
 address = 0x004c4c50
 recompiled = true
@@ -16181,8 +16120,7 @@ globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enu
 returns = "none"
 level = "native"
 
-# The city screen (civ3/ui/city_form.cpp, docs/re/interface.md, "The city
-# screen") and what it calls.
+# The city screen (civ3/ui/city_form.cpp) and what it calls.
 [city_form_list_refresh]
 address = 0x00425060
 recompiled = true
@@ -16830,7 +16768,7 @@ returns = "none"
 level = "native"
 
 # One of the six advisors: its calls pass what their screen's slot 0x170
-# gives, which names one of them (docs/re/interface.md, the advisors'
+# gives, which names one of them (the advisors'
 # screens).
 [advisor_advice]
 address = 0x0042b310
@@ -17095,8 +17033,7 @@ recompiled = true
 address = 0x0051b4e0
 recompiled = true
 
-# The Civilopedia opened (its art and window, docs/re/interface.md, "The
-# Civilopedia").
+# The Civilopedia opened (its art and window).
 [civilopedia_show]
 address = 0x004ccf10
 args = ["ecx=civilopedia"]
@@ -17161,10 +17098,9 @@ level = "readable"
 returns = "none"
 globals = { jgl = "drawing-jgl" }
 
-# The front end (civ3/ui/front_end.cpp, docs/re/interface.md, "The front
-# end"): a new game from the main menu, the world setup screen's run, and
-# what they call: the screen's constructor and destructor, its art loaded
-# and released, and the C runtime's strtoul.
+# The front end (civ3/ui/front_end.cpp): a new game from the main menu, the
+# world setup screen's run, and what they call: the screen's constructor and
+# destructor, its art loaded and released, and the C runtime's strtoul.
 [main_menu_new_game]
 address = 0x0054ea40
 args = ["one-of:0,1,2,3"]
@@ -17511,8 +17447,7 @@ address = 0x00625f30
 args = ["ecx=edit-field-shown"]
 level = "readable"
 
-# The edit field's small methods (civ3/ui/edit_field.cpp,
-# docs/re/engine-controls.md, "The edit field").
+# The edit field's small methods (civ3/ui/edit_field.cpp).
 [text_field_set_limit]
 address = 0x00625f40
 args = ["ecx=edit-field", "edit-field-limit"]
@@ -18105,8 +18040,8 @@ globals = { ui_defaults = "pointer-defaults", window_roots = "pointer-roots", wi
 returns = "none"
 level = "readable"
 
-# The pointer (civ3/engine/window_pointer.cpp, docs/re/engine-windows.md,
-# "The pointer"): the window it is over and the hit test of a window's tree.
+# The pointer (civ3/engine/window_pointer.cpp): the window it is over and the
+# hit test of a window's tree.
 [window_at_pointer]
 address = 0x00609110
 args = ["pointer-x", "pointer-y"]
@@ -18134,10 +18069,10 @@ returns = "none"
 level = "readable"
 
 # The windows' and forms' drawing (civ3/engine/window_drawing.cpp,
-# civ3/engine/form_drawing.cpp, docs/re/engine-windows.md, "Drawing a
-# window"): the frame's parts drawn (slot 0x138), the background and the
-# form's surface drawn into the screen (0x13c), the frame's surfaces too
-# (0x140), a form's surface made again (0x16c) and a rectangle of it shown.
+# civ3/engine/form_drawing.cpp): the frame's parts drawn (slot 0x138), the
+# background and the form's surface drawn into the screen (0x13c), the
+# frame's surfaces too (0x140), a form's surface made again (0x16c) and a
+# rectangle of it shown.
 [window_draw_frame_parts]
 address = 0x00607270
 args = ["ecx=window-drawn", "window-draw-which"]
@@ -20435,7 +20370,7 @@ level = "readable"
 returns = "none"
 globals = { list_color_defaults = "image" }
 
-# The list part (civ3/ui/list_part.cpp, docs/re/engine-controls.md).
+# The list part (civ3/ui/list_part.cpp).
 [list_part_construct]
 address = 0x0060bda0
 args = ["ecx=buffer:0xfc"]
@@ -21148,10 +21083,10 @@ globals = { "engine_check_box_sprites" = "image", "sprite_vtable" = "image", "jg
 returns = "none"
 level = "readable"
 
-# The context menu (civ3/ui/context_menu_items.cpp, docs/re/engine-controls.md,
-# "The context menu"): its items' slots, its constructor, destructors and
-# clears, and its items' flags and measure. The constructor's, destructor's
-# and making's old names are wrong (they are the context menu's).
+# The context menu (civ3/ui/context_menu_items.cpp): its items' slots, its
+# constructor, destructors and clears, and its items' flags and measure. The
+# constructor's, destructor's and making's old names are wrong (they are the
+# context menu's).
 [context_menu_item_construct]
 address = 0x00619be0
 args = ["ecx=pointer:0x1c"]
@@ -21260,8 +21195,7 @@ args = ["ecx=menu-drawn", "menu-char", "menu-key"]
 globals = { font_14 = "menu-default-font", check_box_images = "check-box-images" }
 level = "readable"
 
-# The check box (civ3/ui/check_box.cpp, docs/re/engine-controls.md, "The
-# check box"): its rows' marks.
+# The check box (civ3/ui/check_box.cpp): its rows' marks.
 [check_box_toggle_id]
 address = 0x0061e1a0
 args = ["ecx=check-box", "check-box-id"]
@@ -21296,11 +21230,10 @@ address = 0x0061e340
 args = ["ecx=check-box", "check-box-row"]
 level = "native"
 
-# The list box's methods of its form's part (civ3/ui/list_box_form.cpp,
-# docs/re/engine-controls.md, "The list box's form"), with `this` the form,
-# and its vtables' thunks. The bodies the thunks jump to are entries of the
-# metadata of their own, as other classes' thunks (0x00426xxx, 0x00622xxx)
-# share them.
+# The list box's methods of its form's part (civ3/ui/list_box_form.cpp), with
+# `this` the form, and its vtables' thunks. The bodies the thunks jump to are
+# entries of the metadata of their own, as other classes' thunks (0x00426xxx,
+# 0x00622xxx) share them.
 [list_box_delete]
 address = 0x00618fd0
 args = ["ecx=list-box-form", "only-of:0,1"]
@@ -21442,8 +21375,8 @@ address = 0x00619130
 args = ["ecx=list-box-part", "list-box-parent", "only-of:2,14,54,73,193,386,530,661,719,797", "span:42,692", "one-of:0,4,8,0x20,0x40,0x8c"]
 level = "readable"
 
-# The radio list (civ3/ui/radio_list.cpp, docs/re/engine-controls.md, "The
-# radio list"), and the check box's list part's attach.
+# The radio list (civ3/ui/radio_list.cpp), and the check box's list part's
+# attach.
 [radio_list_construct]
 address = 0x0061c7e0
 args = ["ecx=radio-list-memory", "radio-list-derived"]
@@ -21484,8 +21417,8 @@ address = 0x0061e390
 args = ["ecx=check-box-drawn"]
 level = "readable"
 
-# The radio list's and the check box's drawing (civ3/ui/choice_lists_draw.cpp,
-# docs/re/engine-controls.md, "The radio list's and the check box's drawing").
+# The radio list's and the check box's drawing
+# (civ3/ui/choice_lists_draw.cpp).
 [radio_list_draw_row]
 address = 0x0061ccf0
 args = ["ecx=radio-list-drawn", "choice-row", "only-of:0,1"]
@@ -21526,8 +21459,7 @@ args = ["ecx=radio-list-drawn-form", "choice-x", "choice-y"]
 returns = "none"
 level = "readable"
 
-# The popup's choices (civ3/ui/popup_choices_parts.cpp,
-# docs/re/engine-controls.md, "The popup's choices"), and the members'
+# The popup's choices (civ3/ui/popup_choices_parts.cpp), and the members'
 # functions they call. The first half's and the text fields' names are
 # those of their branches.
 [popup_choices_measure]
@@ -21582,8 +21514,7 @@ address = 0x006190a0
 args = ["ecx=list-box-form", "list-box-key"]
 level = "readable"
 
-# The list box's paint, mouse and keys (civ3/ui/list_box_input.cpp,
-# docs/re/engine-controls.md, "The list box's paint and input").
+# The list box's paint, mouse and keys (civ3/ui/list_box_input.cpp).
 [list_box_paint]
 address = 0x006182b0
 args = ["ecx=list-box-drawn-form"]

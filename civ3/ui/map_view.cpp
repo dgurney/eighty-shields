@@ -1,7 +1,6 @@
-// The main screen's view of the map (civ3/include/civ3/ui/main_screen.h,
-// docs/re/interface.md, "The map's view"): where a tile is drawn, the unit
-// the screen shows on a tile, a city's box on the map and the screen's
-// shake.
+// The main screen's view of the map (civ3/include/civ3/ui/main_screen.h):
+// where a tile is drawn, the unit the screen shows on a tile, a city's box
+// on the map and the screen's shake.
 
 #include "civ3/crt/strings.h"
 #include "civ3/engine/flc.h"

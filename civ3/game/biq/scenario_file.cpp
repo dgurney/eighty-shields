@@ -1,5 +1,4 @@
-// The scenario file read (civ3/include/civ3/game/biq/scenario_file.h, docs/re/bic.md,
-// "The file" and "Loading and writing").
+// The scenario file read (civ3/include/civ3/game/biq/scenario_file.h).
 //
 // The loader reads the file with the C runtime's streams, a section at a
 // time: it notes where the section starts, reads its tag and seeks back, and

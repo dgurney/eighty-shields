@@ -1,4 +1,4 @@
-// The engine's rectangles and hit regions (docs/re/engine-controls.md).
+// The engine's rectangles and hit regions.
 #pragma once
 
 #include "civ3/native.h"

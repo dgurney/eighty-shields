@@ -1,5 +1,4 @@
-// The diplomacy screen (civ3/include/civ3/ui/diplomacy_form.h,
-// docs/re/interface.md, "The diplomacy screen").
+// The diplomacy screen (civ3/include/civ3/ui/diplomacy_form.h).
 
 #include "civ3/ui/diplomacy_form.h"
 

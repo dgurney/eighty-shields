@@ -2,7 +2,7 @@
 // form_fill_area), and its making at a rectangle (window_set_rect). A form
 // of flag 0x80000 inside another form instead has its surface copied into
 // its parent's at its place, and outlined in the debug colour where one is
-// set (docs/re/engine-windows.md, "Filling a form").
+// set.
 #include "civ3/ui/controls.h"
 
 CIV3_HAND_WRITTEN(surface_copy_area);

@@ -1,10 +1,9 @@
-// The edit field's input (docs/re/engine-controls.md, "The edit field's
-// input"): its characters, with the clipboard's copy, cut and paste; its
-// keys, which move the caret and delete; the mouse's press, release and
-// moves; and the two helpers they share, whether the caret fits a field of
-// one line and the offset under a point. The clipboard and the keyboard's
-// state are the imports the original calls, which the platform layer
-// answers (hle/src/user32.cpp).
+// The edit field's input: its characters, with the clipboard's copy, cut and
+// paste; its keys, which move the caret and delete; the mouse's press,
+// release and moves; and the two helpers they share, whether the caret fits
+// a field of one line and the offset under a point. The clipboard and the
+// keyboard's state are the imports the original calls, which the platform
+// layer answers (hle/src/user32.cpp).
 #include "civ3/override.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/scroll_bar.h"

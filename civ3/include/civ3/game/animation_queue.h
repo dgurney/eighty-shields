@@ -1,7 +1,7 @@
-// The network game's queue of animations (docs/re/combat.md,
-// "Bombardment"): arrays of 0x2000 in the network object (C3X's
-// p_mp_object), by the order they play in. The original inlines its
-// insertion wherever a battle queues an animation for the other players.
+// The network game's queue of animations: arrays of 0x2000 in the network
+// object (C3X's p_mp_object), by the order they play in. The original
+// inlines its insertion wherever a battle queues an animation for the other
+// players.
 #pragma once
 
 #include "rc/guest.h"

@@ -1,7 +1,6 @@
-"""A form made (issue #296): window_create and window_create_base
-(docs/re/engine-windows.md, "Making a window"), on a form as its
-constructor or an earlier making leaves it, with the arguments that the
-callers pass and the window manager's roots.
+"""A form made (issue #296): window_create and window_create_base, on a
+form as its constructor or an earlier making leaves it, with the arguments
+that the callers pass and the window manager's roots.
 """
 
 from __future__ import annotations

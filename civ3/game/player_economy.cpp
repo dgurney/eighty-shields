@@ -1,7 +1,7 @@
-// A player's money (civ3/include/civ3/game/player.h, docs/re/players.md,
-// "Income and maintenance"): the treasury, its cities' income, the units'
-// and improvements' maintenance, the rates under a government's cap, and
-// the net of a turn that the low-treasury warning takes.
+// A player's money (civ3/include/civ3/game/player.h): the treasury, its
+// cities' income, the units' and improvements' maintenance, the rates under a
+// government's cap, and the net of a turn that the low-treasury warning
+// takes.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

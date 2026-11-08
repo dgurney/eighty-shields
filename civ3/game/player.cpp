@@ -1,5 +1,4 @@
-// The players' constructors and their record's write, read and size
-// (docs/re/players.md).
+// The players' constructors and their record's write, read and size.
 //
 // The record is one DataIO record of the block 0x1c to 0x15b7 and raw data
 // after it, which the functions step through themselves.

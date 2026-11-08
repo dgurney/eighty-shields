@@ -2,7 +2,7 @@
 (gen_overrides.py): the dialog's object, and the answer that the tester's
 stubs of GetSaveFileNameA and GetOpenFileNameA give, which its definition of
 the platform's dialog (tests/platform/dialog.cpp) gives too
-(civ3/engine/file_dialog.cpp, docs/re/exe-os.md, 3.6).
+(civ3/engine/file_dialog.cpp).
 
 Kinds (README.md, "overrides"):
 

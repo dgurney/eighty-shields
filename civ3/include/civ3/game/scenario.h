@@ -1,5 +1,5 @@
 // The scenario: the rules and setup that a .biq file holds (or the game's
-// conquests.biq), as the loader keeps them (docs/re/bic.md). The game has one,
+// conquests.biq), as the loader keeps them. The game has one,
 // a static object; a saved game embeds its BIQ data. The map is part of it.
 #pragma once
 
@@ -159,7 +159,7 @@ struct ScenarioLayout {
 	gaddr<biq::Terrain> terrains;      // 0x3e20
 	gaddr<biq::Unit> units;            // 0x3e24
 	gaddr<biq::WorldSize> world_sizes; // 0x3e28
-	gaddr<biq::Flavors> flavors;       // 0x3e2c, the FLAV section's object (docs/re/bic.md, "FLAV")
+	gaddr<biq::Flavors> flavors;       // 0x3e2c, the FLAV section's object
 	uint8_t pad7[0x3e64 - 0x3e30];
 	embed<Map> map;                    // 0x3e64
 };

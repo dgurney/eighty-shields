@@ -1,5 +1,4 @@
-// The scenario list (civ3/include/civ3/game/scenario_list.h,
-// docs/re/exe-os.md, 3.5).
+// The scenario list (civ3/include/civ3/game/scenario_list.h).
 //
 // The folders are listed with the platform's directory search, as the
 // originals list them with FindFirstFileA, whose find data nothing reads

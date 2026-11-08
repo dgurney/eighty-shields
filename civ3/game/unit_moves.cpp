@@ -1,5 +1,5 @@
 // The units' rules of moving between tiles and of transport
-// (civ3/include/civ3/game/unit.h, docs/re/units.md, "Moving and transport"):
+// (civ3/include/civ3/game/unit.h):
 // whether a unit can step to a neighbouring tile, and why not, whether it can
 // board a transport, which one, and whether what it carries can go ashore.
 //

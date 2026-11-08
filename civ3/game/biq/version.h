@@ -1,9 +1,8 @@
-// The scenario's version as the section readers compare it (docs/re/bic.md,
-// "The readers"): `major + minor * 0.01f` on the x87, which they compare
-// with float constants, one test per older version they set up records
-// for, unrounded or after storing it as a float. The code goes
-// through the x87 model as the original's instructions do, so that its
-// registers and status word end as the original's.
+// The scenario's version as the section readers compare it: `major + minor *
+// 0.01f` on the x87, which they compare with float constants, one test per
+// older version they set up records for, unrounded or after storing it as a
+// float. The code goes through the x87 model as the original's instructions
+// do, so that its registers and status word end as the original's.
 #pragma once
 
 #include "civ3/game/scenario.h"

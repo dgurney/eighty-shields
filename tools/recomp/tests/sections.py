@@ -2,8 +2,7 @@
 the records of the other sections, VER#'s and the GAME and RULE objects in
 memory (world.py), the scenario object that the sections' resize functions
 and readers work on, and BIQ files of records and sections on a stream of the
-stdio world (files.py), for their readers (civ3/game/biq/,
-docs/re/bic.md, "The other sections").
+stdio world (files.py), for their readers (civ3/game/biq/).
 
 Kinds (README.md, "overrides"):
 
@@ -137,7 +136,7 @@ SIMPLE_TAGS = {"culture": "CULT", "difficulty": "DIFF", "era": "ERAS", "espionag
 CULTURE_RATIO = 0x48
 # The versions the edge states give the scenario: on each side of every
 # version the readers compare (major, minor), and the current; of the files
-# the loader takes, whose major is 2 to 12 (bic.md, VER#).
+# the loader takes, whose major is 2 to 12 (scenario_load_file, 0x00594290).
 VERSIONS = [(12, 8), (2, 5), (2, 6), (2, 7), (2, 8), (2, 9), (2, 10), (3, 5), (3, 6), (3, 99), (4, 0), (11, 6),
             (11, 7), (11, 14), (11, 15), (11, 18), (11, 19), (11, 20), (12, 4), (12, 5), (12, 7), (2, 0)]
 # The float versions of section-version: the loader passes the GAME reader
@@ -150,7 +149,7 @@ FLOAT_VERSIONS = sorted({struct.unpack("<f", struct.pack("<f", major + minor * 0
 # objects in place: VER#, GAME and RULE.
 OLD_FORMAT, RULES = 0xBA0, 0x3CDC
 IN_SCENARIO = {"version": 0x8CC, "game": 0xBC8, "rules": RULES}
-# The scenario's other sections' counts and arrays (bic.md's Sections table).
+# The scenario's other sections' counts and arrays.
 OTHER_ARRAYS = {"BLDG": (0x878, 0xBA4), "CTZN": (0x880, 0xBA8), "GOOD": (0x89C, 0x3CCC), "TECH": (0x8B4, 0x3E18),
                 "GOVT": (0x8A0, 0x3CD0), "RACE": (0x8AC, 0x3CC8), "PRTO": (0x8A8, 0x3CD8), "TERR": (0x8BC, 0x3E20)}
 LABELS = 0x314  # the labels' table, as far as TFRM's reader indexes it
@@ -356,7 +355,7 @@ def scenario_object(rng: random.Random, lay, st, edge: int | None, ctx: dict | N
         a = 0 if r < 0.1 or name == "worker_job" else array(lay, st, n, size, cookie)
         if name == "worker_job":
             # TFRM's array is never smaller than the 13 jobs the reset makes
-            # and its reader resizes to at the least, its count 13 (bic.md);
+            # and its reader resizes to at the least, its count 13 (scenario_read_worker_jobs, 0x00596990);
             # a file of more than 13 it reads into that array, with room for
             # TOO_MANY's.
             n = 13

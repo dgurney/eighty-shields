@@ -1,5 +1,4 @@
-// What a player knows and sees of the map (civ3/include/civ3/game/sight.h,
-// docs/re/players.md, "Sight").
+// What a player knows and sees of the map (civ3/include/civ3/game/sight.h).
 //
 // The original looks the tile up again for each of its reads and writes,
 // as tile_at's index without a check; the redraws are the main screen's

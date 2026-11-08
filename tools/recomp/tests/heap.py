@@ -1,5 +1,5 @@
-"""The overrides suite's test of the C runtime's heap (civ3/crt/heap.cpp,
-docs/re/crt.md, "The heap"): the overrides that overrides.toml marks
+"""The overrides suite's test of the C runtime's heap (civ3/crt/heap.cpp):
+the overrides that overrides.toml marks
 `test = "heap"`.
 
 The heap keeps its state across calls, and random states of one call's

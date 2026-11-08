@@ -1,8 +1,8 @@
 // The radio list (constructor 0x0061c7e0), a control of rows of which the
 // player picks one, the popups' choices of kind 16, and the check box's
-// window making (docs/re/engine-controls.md, "The radio list"). Laid out
-// as the check box: a vbptr at 0 (radio_list_vbtable: the form at 0x28,
-// the list's part at 0x5a0), its pictures and colours.
+// window making. Laid out as the check box: a vbptr at 0
+// (radio_list_vbtable: the form at 0x28, the list's part at 0x5a0), its
+// pictures and colours.
 
 #include "civ3/override.h"
 #include "civ3/ui/check_box.h"

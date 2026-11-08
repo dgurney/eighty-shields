@@ -1,7 +1,6 @@
-// The form's drawing (docs/re/engine-windows.md, "Drawing a window"): a
-// rectangle of it shown, its surface made again at a new size, its frame's
-// four surfaces drawn from its sprites, and its surface copied into the
-// screen as the drawing order reaches it.
+// The form's drawing: a rectangle of it shown, its surface made again at a
+// new size, its frame's four surfaces drawn from its sprites, and its
+// surface copied into the screen as the drawing order reaches it.
 #include "civ3/ui/controls.h"
 #include "platform/rect.h"
 
@@ -125,8 +124,7 @@ CIV3_THISCALL(form_blit_rect, 1) {
 // within its clip, blended, shaded or filtered where its routing arguments
 // say so (flag 0x1000000), else its area's size from its corner. The
 // rectangle it is given is unused. The original would draw into the
-// surface at ui_defaults+0x14 instead where one is set, which nothing sets
-// (docs/re/engine-windows.md, "Drawing a window").
+// surface at ui_defaults+0x14 instead where one is set, which nothing sets.
 CIV3_THISCALL(form_draw_to_screen, 1) {
 	const Form form(c, c.ecx);
 	const Window w = form.window();

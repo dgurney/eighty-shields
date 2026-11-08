@@ -158,7 +158,8 @@ package's data folder).
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the recompiler, runtime and platform layer fit together
 - [docs/ROADMAP.md](docs/ROADMAP.md): where the project is heading
-- [docs/re/](docs/re/): reverse-engineering notes on the game's formats and systems
+- [docs/re/](docs/re/): the rewrite's departures from the original, the stack and heap audits, and the install
+
 ## Prior art
 
 - [C3X](https://github.com/maxpetul/C3X), [OpenCiv3](https://github.com/C7-Game/OpenCiv3)

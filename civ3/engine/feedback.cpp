@@ -1,4 +1,4 @@
-// The optional force-feedback wrappers (docs/re/engine-audio.md).
+// The optional force-feedback wrappers.
 #include "civ3/override.h"
 #include "platform/feedback.h"
 

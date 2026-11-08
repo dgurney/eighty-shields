@@ -189,8 +189,7 @@ def player(why: str, none: bool = True) -> Returns:
     return span(-1 if none else 0, 31, why)
 
 
-# The errors of the interface's functions (docs/re/jgl.md, "Error codes used
-# across the interface"), 0 for none.
+# The errors of the interface's functions, jgl.dll's and the exe's, 0 for none.
 INTERFACE_ERRORS = (0, 1, 2, 3, 4, 6, 7, 0xD, 0x10, 0x17, 0x18, 0x19, 0x1C)
 
 
@@ -219,8 +218,8 @@ RETURNS: dict[str, Returns] = {
     "race_player": player("the player of the civilization, or none (its search of the players)"),
     "diplomacy_form_choose_player": player("the player chosen to meet, or none"),
     "main_screen_choose_player": player("the player chosen, or none (cancelled)"),
-    # The interface's making and drawing: an error (docs/re/jgl.md).
-    "button_create": status("0, 3 for no parent, 4 for no heap, or window_create's error (docs/re/interface.md)"),
+    # The interface's making and drawing: an error.
+    "button_create": status("0, 3 for no parent, 4 for no heap, or window_create's error"),
     "window_create": status("0 or its steps' errors (the window's base and its surface's)"),
     "window_set_bounds": status("0 or 4"),
     "window_set_rect": status("window_create's result, or 0x10"),
@@ -250,7 +249,7 @@ RETURNS: dict[str, Returns] = {
     "surface_draw_text_in": count("surface_draw_text_in_rect's height"),
     "surface_draw_text_in_rect": count("the text's height, 0, or 3 (an error)"),
     "surface_draw_text_lines": count("the lines' height"),
-    "surface_wrap": count("the lines the text wraps to (docs/re/interface.md)"),
+    "surface_wrap": count("the lines the text wraps to"),
     "surface_text_width": count("a text's width in pixels"),
     "font_text_width": count("a text's width in pixels, 0 without a font"),
     "surface_line_height": span(1, MOST, "a font's height: every font has one"),
@@ -494,9 +493,9 @@ RETURNS |= {n: boolean("a C++ bool, of which its callers read al") for n in BOOL
 # ones (thiscall1, ...) answer none (gen_overrides.GENERIC_CHECK).
 CALLBACK_RETURNS: dict[str, Returns] = {
     "jgl_hwnd": span(-(1 << 31), MOST, "the window's handle, which only Windows reads"),
-    "jgl_width": span(1, 0x7FFF, "the window's width (docs/re/jgl.md, GetWidth)"),
-    "jgl_height": span(1, 0x7FFF, "the window's height (docs/re/jgl.md, GetHeight)"),
-    "jgl_is_rgb565": span(0, 0, "IsRGB565, always 0 (docs/re/jgl.md)"),
+    "jgl_width": span(1, 0x7FFF, "the window's width (jgl's GetWidth)"),
+    "jgl_height": span(1, 0x7FFF, "the window's height (jgl's GetHeight)"),
+    "jgl_is_rgb565": span(0, 0, "IsRGB565, always 0"),
     "surface_color_key": span(0, 0xFFFF, "a surface's colour key, a 16-bit colour"),
     "surface_width": span(0, 0x7FFF, "a surface's width"),
     "surface_height": span(0, 0x7FFF, "a surface's height"),
@@ -514,7 +513,7 @@ CALLBACK_RETURNS: dict[str, Returns] = {
                                        "attitude_toward), the largest map's 362"),
     "player_mood": span(0, 4, "0 to 4 (player.h's mood_toward)"),
     "player_relation_score": span(0, 0x7FF8, "8 times half the sum of two counts of declarations of war and 1 "
-                                             "(players::relation_score, docs/re/diplomacy.md's relations[0]), "
+                                             "(players::relation_score), "
                                              "a multiple of 8, which its stub keeps"),
     "player_eight": span(8, 8, "8 (player.h's eight)"),
     "player_best_government": index("scenario_government_count", "the GOVT the AI would pick, or none", none=True),
@@ -532,7 +531,7 @@ CALLBACK_RETURNS: dict[str, Returns] = {
     "window_run": span(0, 1, "0, or 1 where the loop ran (the window's run, 0x0061cc50)"),
     "popup_can_show": span(0, 1, "whether the popup is shown (popup.h's can_show)"),
     "surface_dc": span(-(1 << 31), MOST, "a device context's handle, which only Windows reads"),
-    "surface_lock_bits": pointer("the surface's pixels (docs/re/jgl.md, LockBits)"),
+    "surface_lock_bits": pointer("the surface's pixels (jgl's LockBits)"),
     "record_size": count("a record's bytes (player.h's record_size)"),
     "civ_free_tech": index("scenario_tech_count", "one of its free techs, or none (civilization.h)", none=True),
     "player_tech_value": count("the AI's value of a tech"),

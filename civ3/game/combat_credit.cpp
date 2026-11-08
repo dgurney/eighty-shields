@@ -1,4 +1,4 @@
-// Kill credit, promotions, leaders and enslavement (docs/re/combat.md).
+// Kill credit, promotions, leaders and enslavement.
 
 #include "civ3/engine/animation.h"
 #include "civ3/game/biq/civilization.h"

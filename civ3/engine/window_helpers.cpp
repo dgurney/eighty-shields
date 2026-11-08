@@ -1,6 +1,6 @@
 // Small window methods: the cursor a window shows, its caption buttons'
 // release, its frame's surfaces, and the form's forwarders to its surface
-// and to the window's frame (docs/re/engine-windows.md, "Small methods").
+// and to the window's frame.
 #include "civ3/ui/controls.h"
 
 CIV3_RECOMPILED(window_cursor_update);

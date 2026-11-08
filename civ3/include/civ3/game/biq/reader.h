@@ -1,4 +1,4 @@
-// What the scenario's record readers share (docs/re/bic.md, "The readers"):
+// What the scenario's record readers share:
 // a record is its length and that many bytes, of which the reader reads a
 // field only while what is left of the length holds it, and seeks past the
 // rest at the end. The originals read each field with

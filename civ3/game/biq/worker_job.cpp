@@ -1,4 +1,4 @@
-// The scenario's TFRM records (docs/re/bic.md, "The other sections"): their
+// The scenario's TFRM records: their
 // constructor, reader and write.
 
 #include "civ3/game/biq/reader.h"

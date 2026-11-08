@@ -1,6 +1,4 @@
-// The text reader's fields, the key indexes and the string pool
-// (docs/re/engine.md, "Text files, search paths and mapped files";
-// docs/re/engine-text.md, "Fields, key indexes and the string pool").
+// The text reader's fields, the key indexes and the string pool.
 //
 // A field is the text of the line from where the reader is up to a comma
 // or the line's end, copied into the reader's field buffer and trimmed; the

@@ -1,5 +1,5 @@
 """The path search's movement cost for the overrides suite (gen_overrides.py;
-civ3/game/path_search.cpp, docs/re/map.md, "The path search"). gen_overrides
+civ3/game/path_search.cpp). gen_overrides
 registers the kinds among its combined ones, whose edge cases combine:
 
 - path-net: the trade network (trade_net.h) of a units' world

@@ -1,6 +1,5 @@
 """The picker's drop list's states for the overrides suite
-(civ3/ui/drop_list.cpp, docs/re/engine-controls.md, "The picker's drop
-list").
+(civ3/ui/drop_list.cpp).
 
 - drop-list, drop-list-form, drop-list-surface, drop-list-part: a drop list as its
   picker has it shown, by its form, its form's surface or its list's part,

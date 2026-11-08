@@ -1,4 +1,4 @@
-// Nuclear strikes, their diplomatic consequences and SDI (docs/re/combat.md).
+// Nuclear strikes, their diplomatic consequences and SDI.
 
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"

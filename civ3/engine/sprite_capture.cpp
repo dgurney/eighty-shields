@@ -1,9 +1,9 @@
-// A sprite captured from an 8-bit surface (docs/re/engine-drawing.md,
-// "Capturing sprites"): the rectangle's pixels, trimmed of the rows and
-// columns at its edges that are all transparent where the trim flag asks,
-// into a new jgl sprite with the surface's palette. The plain capture's
-// transparent pixels are index 0xff; the ranged one's those of a range of
-// indices, which the copy also turns into its transparent index.
+// A sprite captured from an 8-bit surface: the rectangle's pixels, trimmed
+// of the rows and columns at its edges that are all transparent where the
+// trim flag asks, into a new jgl sprite with the surface's palette. The
+// plain capture's transparent pixels are index 0xff; the ranged one's those
+// of a range of indices, which the copy also turns into its transparent
+// index.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/flc.h"

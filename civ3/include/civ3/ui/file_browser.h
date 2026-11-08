@@ -1,7 +1,6 @@
-// The file browser (docs/re/interface.md, "The file browser"): jackal's
-// window of a folder's files and folders, with a text field and OK and
-// Cancel buttons, which the Save and Load screens show unless conquests.ini
-// has WindowsFileBox (docs/re/exe-os.md, 3.5). The original moves between
+// The file browser: jackal's window of a folder's files and folders, with a
+// text field and OK and Cancel buttons, which the Save and Load screens show
+// unless conquests.ini has WindowsFileBox. The original moves between
 // folders by changing the process's current directory, and sets it back as
 // it closes; this one keeps the folder it shows in the object, and never
 // changes the process's (#169).

@@ -28,8 +28,7 @@ class Unreachable:
     reason: str
 
 _SMALL_BLOCKS = ("the runtime picks its heap at run time (__heap_select), and on the platform's Windows version it "
-                 "picks the process heap: the small-block heaps' paths (__active_heap 2 and 3) never run "
-                 "(docs/re/crt.md, \"The heap it chooses\")")
+                 "picks the process heap: the small-block heaps' paths (__active_heap 2 and 3) never run")
 _INLINED_LIST = ("the build inlines the list's seek and item accessors, whose checks for a negative index, a null "
                  "node or cursor and the wrap at the count no list the game keeps takes (its nodes form a circle "
                  "and its index stays in [0, count))")
@@ -37,7 +36,7 @@ _INLINED_LIST = ("the build inlines the list's seek and item accessors, whose ch
 # The functions that no state can take to the floor, by name (overrides.toml):
 # the paths they miss are ones no game takes, each with its reason.
 _RACE_RESIZE = ("its only caller is the scenario's reset (0x00594160), which resizes every section to 0; RACE's "
-                "reader inlines its own resize (docs/re/bic.md, Sections), so the new array's allocation and "
+                "reader inlines its own resize, so the new array's allocation and "
                 "construction never run")
 _RACE_LISTS = ("its only callers, one in each of 0x00596340 and 0x0059b4f0 (city names 0x00596362 and 0x0059b50d, "
                "military leaders 0x0059636f and 0x0059b518, scientific leaders 0x0059637c and 0x0059b523), pass a "
@@ -78,128 +77,118 @@ EXCEPTIONS: dict[str, Unreachable] = {
     "engine_sink_network": Unreachable(
         (0x0063069A,),
         ("its manager, 0x00cccbc8, has no store but the loader's zero and no escaped address: the poll it jumps "
-         "to never runs (docs/re/engine-legacy.md, Earlier network and voice managers)")),
+         "to never runs")),
     "progress_window_open": Unreachable(
         (0x0062CA9D,),
         ("window_set_rect, which it calls first, makes the window's surface with a jgl surface (window_create); "
-         "without one the original reads the rectangle through null: no state the game makes "
-         "(docs/re/engine-windows.md, The progress window)")),
+         "without one the original reads the rectangle through null: no state the game makes")),
     "file_window_title_load": Unreachable(
         (0x0062AE01,),
         ("its first call frees the title and clears 0x00cc3ef8, and nothing between that call and its inlined "
          "second free writes the cell (text_open and text_read_line touch only the reader): the second free "
-         "always finds it null (docs/re/engine-legacy.md, Never-made DirectDraw objects)")),
+         "always finds it null")),
     "file_browser_folder_icon_destroy": Unreachable(
         (0x00628B58,),
         ("the folder icon has one static constructor and one exit callback, which nothing else calls; its bit "
-         "1 of 0x00cc3e28 is clear until that single call (docs/re/interface.md, The file browser)")),
+         "1 of 0x00cc3e28 is clear until that single call")),
     "file_browser_file_icon_destroy": Unreachable(
         (0x00628BB8,),
         ("the file icon has one static constructor and one exit callback, which nothing else calls; its bit "
-         "2 of 0x00cc3e28 is clear until that single call (docs/re/interface.md, The file browser)")),
+         "2 of 0x00cc3e28 is clear until that single call")),
     "file_browser_up_icon_destroy": Unreachable(
         (0x00628C18,),
         ("the up icon has one static constructor and one exit callback, which nothing else calls; its bit "
-         "4 of 0x00cc3e28 is clear until that single call (docs/re/interface.md, The file browser)")),
+         "4 of 0x00cc3e28 is clear until that single call")),
     "sprite_temporary_destroy": Unreachable(
         (0x005F7E4E,),
         ("the scratch surface has one static constructor and one exit callback, which nothing else calls; bit 0 "
-         "of 0x00caa840, which nothing else writes, is clear until that single call "
-         "(docs/re/engine-drawing.md, Engine statics)")),
+         "of 0x00caa840, which nothing else writes, is clear until that single call")),
     "direct_draw_shutdown": Unreachable(
         (0x0062F2FE,),
         ("no instruction writes 0x00ccca08 but this one's clear, and no code takes its address: the DirectDraw "
-         "object is never made (docs/re/engine-legacy.md, Never-made DirectDraw objects)")),
+         "object is never made")),
     "direct_draw_release_clipper": Unreachable(
         (0x0062F339, 0x0062F343),
         ("no instruction writes 0x00ccca0c or 0x00ccca10 but the engine end's clears, and no code takes their "
-         "addresses: the surface and clipper are never made (docs/re/engine-legacy.md, Never-made DirectDraw "
-         "objects)")),
+         "addresses: the surface and clipper are never made")),
     "file_dialog_set_extension": Unreachable(
         (0x0062E58E, 0x0062E5A8),
         ("its two callers, the Save and Load screens (0x005925d6, 0x00592f6e), pass save_extension, a pointer to "
          "\"SAV\" that no instruction stores to or takes the address of: the extension is never null nor longer "
-         "than 3 (docs/re/exe-os.md, 3.6)")),
+         "than 3")),
     "file_browser_add_extension": Unreachable(
         (0x0062962F, 0x00629641, 0x00629667),
         ("its two callers, the Save and Load screens (0x005926af, 0x00593010), each add one extension, \".\" and "
          "save_extension's \"SAV\" in a buffer of their own, to the browser they have just constructed (no "
-         "extensions): it never has four, nor is the extension null or longer than four bytes "
-         "(docs/re/interface.md, The file browser)")),
+         "extensions): it never has four, nor is the extension null or longer than four bytes")),
     "timer_start_periodic": Unreachable(
         (0x00620671,),
         ("both configuring wrappers start immediately after setting a callback; "
          "the only other caller6258a1 starts the caret configured at623993. "
-         "The entry has no function-pointer escape "
-         "(docs/re/engine-windows.md, Timers)")),
+         "The entry has no function-pointer escape")),
     "timer_start_window": Unreachable(
         (0x006206F1,),
         ("the configuring wrapper sets the callback immediately before start; "
          "the only other callers60acc0/60f502 follow their own configure_method. "
-         "The entry has no function-pointer escape "
-         "(docs/re/engine-windows.md, Timers)")),
+         "The entry has no function-pointer escape")),
     "window_destruct": Unreachable(
         (0x00603D67, 0x00603D72, 0x00603D7E, 0x00603D94,
          0x00603D9D, 0x00603DB0, 0x00603DB9, 0x00603DD0),
         ("reset already closes the window and clears its control ring; late Surface "
          "timer flushes cannot refill that base Window: local caret/tooltip callbacks "
          "do not register controls, repeat's74/7c/62c callbacks remain zero and parent "
-         "virtuals are base no-ops, while singleton destruction follows jgl release "
-         "(docs/re/engine-windows.md, Destruction and timer reentry)")),
+         "virtuals are base no-ops, while singleton destruction follows jgl release")),
     "flc_player_attach": Unreachable(
         (0x005f7c35, 0x005f7c64, 0x005f7c80, 0x005f7c82, 0x005f7c95, 0x005f7cab,
          0x005f7cad, 0x005f7cb5, 0x005f7cc6, 0x005f7cea, 0x005f7d3c, 0x005f7d78, 0x005f7d85),
         "all eight direct callers pass0, or flc_open's flags&2; its four callers pass0, "
         "including404710's fresh private FLC whose constructor clears load_flags before any callback/publication. "
-        "Neither address escapes to a callback/vtable (docs/re/engine-drawing.md, FLC cache flags; issue302). "
+        "Neither address escapes to a callback/vtable (issue302). "
         "0x005f7d78 and 0x005f7d85, the loop's failed frame and failed decode, are reached only from it"),
     "flc_player_release": Unreachable(
         (0x005f7dad,),
         "the constructor clears cache and only Attach's nonzero-flag arm writes it; all game Attach callers "
-        "supply0 (docs/re/engine-drawing.md, FLC cache flags; issue302)"),
+        "supply0 (issue302)"),
     "sprite_draw_scaled": Unreachable(
         (0x005f8169, 0x005f8187),
         "defer_file releases the existing jgl sprite before installing its path; destruction clears the owner pointer. "
         "Capture/create also release first, and copy can only copy an already-live source with no deferred path. "
-        "ScaledDraw tests the jgl pointer before the path, so its deferred-file arm cannot run "
-        "(docs/re/engine-drawing.md, Deferred scaled sprites)"),
+        "ScaledDraw tests the jgl pointer before the path, so its deferred-file arm cannot run"),
     "timer_callback_tick": Unreachable(
         (0x0062084F,),
         ("selected-timer cell0xcc37cc starts zero and its only code references are "
          "loads6207e9/620846/630650; no address escape, data pointer or containing "
-         "object spans it (docs/re/engine-windows.md, Timers)")),
+         "object spans it")),
     "region_entry_delete": Unreachable(
         (0x0060EF78, 0x0060EF8A, 0x0060EF93),
         ("entries are constructed only by the array iterators in region_map_grow/reset; "
          "their only deleting virtual calls are the owning map's clear/grow, both passing3. "
-         "The scalar-deletion arm has no instance/caller "
-         "(docs/re/engine-controls.md, Hit regions)")),
+         "The scalar-deletion arm has no instance/caller")),
     "list_set_default_text_style": Unreachable(
         (0x0060CB5D,),
         ("the sole caller0x0054ce8c passes EBP, zeroed at0x0054cc38 and never reassigned; "
-         "the setter address does not escape, so its invalid style-index path cannot run "
-         "(docs/re/engine-controls.md, List text styles)")),
+         "the setter address does not escape, so its invalid style-index path cannot run")),
 
     'sound_is_playing': Unreachable((0x005fa8e4,0x005fa8eb,0x005fa8fd,0x005fa904),
-        'Wave Open callers pass only0/0x102/0x506, producing internal flags0/0x20/0x62; no writer sets timed-deferred bit0x10 (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+        'Wave Open callers pass only0/0x102/0x506, producing internal flags0/0x20/0x62; no writer sets timed-deferred bit0x10'),
     'sound_play': Unreachable((0x005fa715,0x005fa73e,0x005fa74c,0x005fa760),
-        'no Wave Open caller requests flag0x80, the only producer of internal timed-deferred bit0x10; the constructor clears it and no field address escapes (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+        'no Wave Open caller requests flag0x80, the only producer of internal timed-deferred bit0x10; the constructor clears it and no field address escapes'),
     'sound_flags': Unreachable((0x005fad93,0x005fad9a,0x005fada8,0x005fadaf),
-        'Wave Open callers0/0x102/0x506 produce only internal modes0/0x20/0x62, excluding internal flags1/8/4/0x10 (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+        'Wave Open callers0/0x102/0x506 produce only internal modes0/0x20/0x62, excluding internal flags1/8/4/0x10'),
     'sound_wave_deferred_load': Unreachable((0x005fab17,0x005fab31,0x005fab38,0x005fab3f,0x005fab46,0x005faba2),
-        'explicit unit playback calls DeferredLoad after Configure saves a nonnull name; its only game creation flags0/0x102/0x506 exclude internal modes1/4/8/0x10 (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+        'explicit unit playback calls DeferredLoad after Configure saves a nonnull name; its only game creation flags0/0x102/0x506 exclude internal modes1/4/8/0x10'),
     'sound_object_delete': Unreachable((0x005f9eb9,),
-        'all callers delete an object from a successful CreateSound; failed startup owns no sounds, and shutdown deletes before clearing initialized (docs/re/engine-audio.md, Wave creation modes and retained ownership)'),
+        'all callers delete an object from a successful CreateSound; failed startup owns no sounds, and shutdown deletes before clearing initialized'),
     'sound_input_device_shutdown': Unreachable((0x005f9a2a,),
-        'the static wave-input manager obtains a DLL device only through SoundOpenDevice flag8, but both callers pass2; its inner stays null (docs/re/engine-audio.md, Unused legacy devices)'),
+        'the static wave-input manager obtains a DLL device only through SoundOpenDevice flag8, but both callers pass2; its inner stays null'),
     'text_sprite_first_destroy': Unreachable((0x0061c718,),
-        'the first text sprite has one CRT startup initializer and one atexit registration; its own bit1 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
+        'the first text sprite has one CRT startup initializer and one atexit registration; its own bit1 is clear until its single destructor call'),
     'text_sprite_third_destroy': Unreachable((0x0061c778,),
-        'the third text sprite has one CRT startup initializer and one atexit registration; its own bit2 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
+        'the third text sprite has one CRT startup initializer and one atexit registration; its own bit2 is clear until its single destructor call'),
     'text_sprite_second_destroy': Unreachable((0x0061c7d8,),
-        'the second text sprite has one CRT startup initializer and one atexit registration; its own bit4 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
+        'the second text sprite has one CRT startup initializer and one atexit registration; its own bit4 is clear until its single destructor call'),
     'name_list_add_first': Unreachable((0x0061b8b0, 0x0061b8bf, 0x0061b8c3, 0x0061b8cf, 0x0061b904, 0x0061b90f, 0x0061b913, 0x0061b91f),
-        'the inlined seeks by index take the loop index, 1 to count-1, and the counter modulo the count, from count down to 2: neither is negative, so the seek back from the end never runs (docs/re/engine-controls.md, The name list add at the front)'),
+        'the inlined seeks by index take the loop index, 1 to count-1, and the counter modulo the count, from count down to 2: neither is negative, so the seek back from the end never runs'),
     'check_box_draw_row': Unreachable((0x0061e7ba, 0x0061e7d1, 0x0061e7e0, 0x0061e7e4, 0x0061e808, 0x0061e80c, 0x0061e816,
                                        0x0061e824, 0x0061e826, 0x0061e838, 0x0061eb67, 0x0061eb6b, 0x0061eb76, 0x0061eb78,
                                        0x0061eb89, 0x0061eba4, 0x0061ebb5, 0x0061ebe1, 0x0061ebfb, 0x0061ec08, 0x0061ec2a,
@@ -207,69 +196,66 @@ EXCEPTIONS: dict[str, Unreachable] = {
         "a check box's rows' lines (their items' word at +8) are 0: its add (check_box_set_text, 0x0061e130) stages 0 "
         "for them, the list box's add (0x00618a10) too, and only the radio list's measure (0x0061c9b0) sets them, in "
         "the popup's choices' shared rows only where their kind is the radio list's, whose prepares empty the rows; so "
-        "the rows above taller than one line and the one-line text never run. The rest are " + _INLINED_LIST
-        + " (docs/re/engine-controls.md, The radio list's and the check box's drawing)"),
+        "the rows above taller than one line and the one-line text never run. The rest are " + _INLINED_LIST),
     'context_menu_measure': Unreachable((0x0061b1db, 0x0061b1e7, 0x0061b1f8),
-        'its only caller, context_menu_add_item (0x0061a09e), passes the text it rejected at 0x00619e9e when null, and no data holds its address: the measure of every slot for no text is never asked for (docs/re/engine-controls.md, The context menu)'),
+        'its only caller, context_menu_add_item (0x0061a09e), passes the text it rejected at 0x00619e9e when null, and no data holds its address: the measure of every slot for no text is never asked for'),
     'check_box_paint': Unreachable((0x0061f02c, 0x0061f04d),
-        'the compiler tests the box (`this` less 0x20) for null before it takes its form and its surface, as for a cast of a pointer that may be null; `this` is a form at +0x20 of a box the vtable thunks reach, never at 0x20, so the box is never null (docs/re/engine-controls.md, The check box\'s form)'),
+        'the compiler tests the box (`this` less 0x20) for null before it takes its form and its surface, as for a cast of a pointer that may be null; `this` is a form at +0x20 of a box the vtable thunks reach, never at 0x20, so the box is never null'),
     'picker_draw_field': Unreachable((0x00621830,),
-        'the compiler tests the field (the picker plus 0x215c) for null before it takes its surface, as for a cast of a pointer that may be null; the picker is an object of its own, never at -0x215c, so the field is never null (docs/re/engine-controls.md, The picker\'s methods)'),
+        'the compiler tests the field (the picker plus 0x215c) for null before it takes its surface, as for a cast of a pointer that may be null; the picker is an object of its own, never at -0x215c, so the field is never null'),
     'engine_check_box_sprite_first_destroy': Unreachable((0x0061dd68,),
-        'the first check box sprite has one CRT startup initializer and one atexit registration; its own bit1 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
+        'the first check box sprite has one CRT startup initializer and one atexit registration; its own bit1 is clear until its single destructor call'),
     'engine_check_box_sprite_second_destroy': Unreachable((0x0061ddc8,),
-        'the second check box sprite has one CRT startup initializer and one atexit registration; its own bit2 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
+        'the second check box sprite has one CRT startup initializer and one atexit registration; its own bit2 is clear until its single destructor call'),
     'engine_check_box_sprite_third_destroy': Unreachable((0x0061de28,),
-        'the third check box sprite has one CRT startup initializer and one atexit registration; its own bit4 is clear until its single destructor call (docs/re/engine-text.md, Static text sprites)'),
+        'the third check box sprite has one CRT startup initializer and one atexit registration; its own bit4 is clear until its single destructor call'),
     'feedback_initialize': Unreachable((0x0060baee,0x0060bb2a,0x0060bb47,0x0060bb51,0x0060bb53,0x0060bb80,0x0060bb96),
-        'platform::feedback::create_device always returns null; project starts zero, its only nonzero writer0x60bb53 is behind that capability test, and its cell does not escape (docs/re/engine-audio.md, Optional IFC force feedback)'),
+        'platform::feedback::create_device always returns null; project starts zero, its only nonzero writer0x60bb53 is behind that capability test, and its cell does not escape'),
     'feedback_shutdown': Unreachable((0x0060bcda,0x0060bd01),
-        'IFC factory returns null, so both device and project remain zero; shutdown only clears them (docs/re/engine-audio.md, Optional IFC force feedback)'),
+        'IFC factory returns null, so both device and project remain zero; shutdown only clears them'),
     'play_named_sound': Unreachable((0x0060bd29,0x0060bd47),
-        'the IFC project remains zero because the fixed platform factory returns null; its cell never escapes (docs/re/engine-audio.md, Optional IFC force feedback)'),
+        'the IFC project remains zero because the fixed platform factory returns null; its cell never escapes'),
     'feedback_stop': Unreachable((0x0060bd69,0x0060bd7e),
-        'the IFC project remains zero because the fixed platform factory returns null; its cell never escapes (docs/re/engine-audio.md, Optional IFC force feedback)'),
+        'the IFC project remains zero because the fixed platform factory returns null; its cell never escapes'),
     'sound_set_type': Unreachable((0x005fa013,0x005fa022,0x005fa04f,0x005fa05e,0x005fa067),
-        'Wave constructor0x5fa5c0 passes1 and AMB constructor0x5fba60 passes5; the only other caller is VoiceRx constructor0x5fbb90, behind the permanently-zero legacy voice manager. No sound invokes SetType virtually (docs/re/engine-audio.md, Unused legacy devices)'),
+        'Wave constructor0x5fa5c0 passes1 and AMB constructor0x5fba60 passes5; the only other caller is VoiceRx constructor0x5fbb90, behind the permanently-zero legacy voice manager. No sound invokes SetType virtually'),
     'sound_mixer_disabled': Unreachable((0x005f9509,),
-        'the direct preferences calls pass channels0/1. Play and stream Play first require channel<16; Wave construction/removal uses16 and MixerAdd is the sole live-channel writer, with callers0/1 (docs/re/engine-audio.md, Channels and proxies)'),
+        'the direct preferences calls pass channels0/1. Play and stream Play first require channel<16; Wave construction/removal uses16 and MixerAdd is the sole live-channel writer, with callers0/1'),
     'sound_mixer_paused': Unreachable((0x005f9539,),
-        'the direct preferences calls pass channels0/1. Play and stream Play first require channel<16; Wave construction/removal uses16 and MixerAdd is the sole live-channel writer, with callers0/1 (docs/re/engine-audio.md, Channels and proxies)'),
+        'the direct preferences calls pass channels0/1. Play and stream Play first require channel<16; Wave construction/removal uses16 and MixerAdd is the sole live-channel writer, with callers0/1'),
     'sound_mixer_unpause': Unreachable((0x005f9459,),
-        'the direct preferences calls pass channels0/1. Play and stream Play first require channel<16; Wave construction/removal uses16 and MixerAdd is the sole live-channel writer, with callers0/1 (docs/re/engine-audio.md, Channels and proxies)'),
+        'the direct preferences calls pass channels0/1. Play and stream Play first require channel<16; Wave construction/removal uses16 and MixerAdd is the sole live-channel writer, with callers0/1'),
     'sound_timer_initialize': Unreachable((0x005f9e59,),
-        'its only caller0x5f9c60 runs after successful open_library; that success requires a nonzero module and every exported ordinal (docs/re/engine-audio.md, Channels and proxies)'),
+        'its only caller0x5f9c60 runs after successful open_library; that success requires a nonzero module and every exported ordinal'),
     'sound_version': Unreachable((0x005f9e79,),
-        'its only caller0x5f9dd4 runs after a nonnull LoadLibrary and all eleven nonnull ordinals; the module cannot be unloaded during this synchronous loader (docs/re/engine-audio.md, Channels and proxies)'),
+        'its only caller0x5f9dd4 runs after a nonnull LoadLibrary and all eleven nonnull ordinals; the module cannot be unloaded during this synchronous loader'),
     'sound_library_load': Unreachable((0x005f9d9f,0x005f9de5,0x005f9dfc),
-        'the shared module loader resolves the linked sound.dll and all its eleven ordinals; that interface has fixed version0x05000d01 (docs/re/engine-audio.md, Channels and proxies)'),
+        'the shared module loader resolves the linked sound.dll and all its eleven ordinals; that interface has fixed version0x05000d01'),
     'sound_set_pan': Unreachable((0x005fa599,0x005fa5a5),
-        'the sole direct caller0x4d7f11 passes rand()%127-63 (rand returns0..32767). Other stored pan values start at0 and pass through this setter, and no other proxy SetPan virtual slot is invoked (docs/re/engine-audio.md, Channels and proxies)'),
+        'the sole direct caller0x4d7f11 passes rand()%127-63 (rand returns0..32767). Other stored pan values start at0 and pass through this setter, and no other proxy SetPan virtual slot is invoked'),
 
     "palette_list_destruct": Unreachable(
         (0x005FC2EB, 0x005FC2F4, 0x005FC30C, 0x005FC319, 0x005FC326, 0x005FC335, 0x005FC343),
         ("the derived destructor clears head/count at0x005fc2b9 before entering its base destructor; "
-         "if head started null it remains null. The base clear loop therefore never runs "
-         "(docs/re/engine-drawing.md, Palettes and their list)")),
+         "if head started null it remains null. The base clear loop therefore never runs")),
     "surface_pixel_address": Unreachable(
         (0x00600B47, 0x00600B66, 0x00600B97, 0x00600BD3, 0x00600C01, 0x00600C32, 0x00600C63),
         ("its only caller surface_get_pixel(0x00600340) rejects an absent surface and negative coordinates "
          "before0x0060038b; jgl geometry/lock getters do not remove the surface. Its address does not escape, "
-         "so all null-surface getter fallbacks are unreachable (docs/re/engine-drawing.md, Surfaces)")),
+         "so all null-surface getter fallbacks are unreachable")),
     "font_create": Unreachable(
         (0x0062B66C,),
         ("its remaining caller fonts_initialize(0x0062b920) passes the nonnull Times New Roman static "
          "name; font_table_create's only caller always supplies a file, so its system-font branch cannot "
-         "call this with a null name (docs/re/engine-drawing.md, Fonts)")),
+         "call this with a null name")),
     "font_create_file": Unreachable(
         (0x0062B6FD,),
         ("its only caller font_table_create(0x0062bbb0) receives the nonnull LSANS.TTF/Lucida Sans "
-         "constants from0x0054d3e0, so neither null argument can occur (docs/re/engine-drawing.md, Fonts)")),
+         "constants from0x0054d3e0, so neither null argument can occur")),
     "font_table_create": Unreachable(
         (0x0062BBD4, 0x0062BC98),
         ("its only direct caller 0x0054d3e0 passes nonnull LSANS.TTF/Lucida Sans and sizes6..42 step1; "
-         "the function address does not escape, so neither zero-step nor system-font creation runs "
-         "(docs/re/engine-drawing.md, Fonts)")),
+         "the function address does not escape, so neither zero-step nor system-font creation runs")),
 
     "opengl_init": Unreachable(
         (0x0062B271, 0x0062B290, 0x0062B2D4, 0x0062B319, 0x0062B332,
@@ -277,18 +263,17 @@ EXCEPTIONS: dict[str, Unreachable] = {
         ("the shared graphics backend always chooses/sets the format of a valid 16-bit top-down DIB and "
          "binds the context it just created; GetDC does not remove its surface, so the later null-surface "
          "fallbacks cannot run; GetVersionExA reports NT and the constructor sets the NT projection flag, "
-         "so the Win9x projection cannot run (docs/re/engine-drawing.md, Line contexts)")),
+         "so the Win9x projection cannot run")),
 
     "text_param_int": Unreachable(
         (0x0061C58B,),
         ("all direct callers pass slots 0 through 14; register-passed slots trace to constants 0 or 1, "
-         "and the function address does not escape (docs/re/engine-text.md, Integer setter slot bound)")),
+         "and the function address does not escape")),
 
     "engine_poll_movies": Unreachable(
         (0x0063A5AC,),
         ("the AVI list count at 0x00ccd788 starts zero, has no writer or escaped address, and "
-         "is read only by this poller; its neighboring GameSpy storage belongs to the removed SDK "
-         "(docs/re/engine-legacy.md, AVI polling)")),
+         "is read only by this poller; its neighboring GameSpy storage belongs to the removed SDK")),
 
     "fighter_missile_bombard": Unreachable(
         (0x004A2C42, 0x004A2C4E, 0x004A2C61, 0x004A2C6E, 0x004A2C97, 0x004A2C9C, 0x004A2C9F,
@@ -329,11 +314,10 @@ EXCEPTIONS: dict[str, Unreachable] = {
         ("its one caller is the map's generation (0x005eb58a), which passes ocean (13) and no renumbering: it is "
          "slot 0x78 of the map's vtable and its base's (0x00670120, 0x006707d0) and no function's address else, "
          "and of the code's 45 calls through a slot 0x78 every other one is a tile's or another class's, so the "
-         "other terrains (14 to 23's jump table) and the renumbering run in no game (docs/re/map.md, "
-         "reset_terrain)")),
+         "other terrains (14 to 23's jump table) and the renumbering run in no game")),
     "unit_read": Unreachable(
         (0x005CD0D1, 0x005CD0D5, 0x005CD0D9, 0x005CD0E1, 0x005CD0E9, 0x005CD0F0),
-        ("the load reads each UNIT record into a new unit (docs/re/units.md, the UNIT record), whose "
+        ("the load reads each UNIT record into a new unit (load_game, 0x005920e0), whose "
          "escorters are the ten free slots its constructor gives: the loop that lets go of the units "
          "they list (0x005cd0d1) runs in no game")),
     "biq_leader_set_start_unit_count": Unreachable(
@@ -410,7 +394,7 @@ EXCEPTIONS: dict[str, Unreachable] = {
     "button_create": Unreachable(
         (0x0060B066, 0x0060B098),
         ("every caller makes the button in its window, its parent (the 8707 recorded calls all give "
-         "one): the null parent's error 3 runs in no game (docs/re/interface.md, button_create); nor does the failed "
+         "one): the null parent's error 3 runs in no game; nor does the failed "
          "allocation of its text's copy, error 4 (out of memory)")),
     "_sopen": Unreachable(
         (0x00654F4D, 0x00654FC5, 0x00654FCE, 0x00654FD7, 0x00655020, 0x00655028, 0x00655030, 0x00655034,
@@ -444,11 +428,11 @@ EXCEPTIONS: dict[str, Unreachable] = {
     "_set_osfhnd": Unreachable(
         (0x006522F1, 0x006522F6, 0x006522F9, 0x006522FC, 0x00652301, 0x00652306, 0x00652309),
         ("its mirroring of handles 0 to 2 to SetStdHandle is a console program's only (__app_type "
-         "1); the game is a GUI program (docs/re/crt.md, \"Not used, or not by the game\")")),
+         "1); the game is a GUI program")),
     "_free_osfhnd": Unreachable(
         (0x0065236F, 0x00652375, 0x00652378, 0x0065237B, 0x00652380, 0x00652385, 0x00652388),
         ("its clearing of handles 0 to 2 with SetStdHandle is a console program's only (__app_type "
-         "1); the game is a GUI program (docs/re/crt.md, \"Not used, or not by the game\")")),
+         "1); the game is a GUI program")),
     "sprintf": Unreachable(
         (0x0064A571,),
         ("the string's count starts at 0x7FFFFFFF: _flsbuf runs only after 2 GiB of output")),

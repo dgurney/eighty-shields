@@ -1,8 +1,8 @@
-// A scenario's map at a new game (docs/re/map.md, "A scenario's map"): the
-// map the scenario holds taken instead of a generated one, the players
-// placed at its start locations, and the camps, colonies, cities and units
-// its records hold placed once the game starts, then the tiles revealed.
-// Hand-written in civ3/game/map_scenario.cpp.
+// A scenario's map at a new game: the map the scenario holds taken instead
+// of a generated one, the players placed at its start locations, and the
+// camps, colonies, cities and units its records hold placed once the game
+// starts, then the tiles revealed. Hand-written in
+// civ3/game/map_scenario.cpp.
 #pragma once
 
 #include "civ3/game/biq/map_objects.h"

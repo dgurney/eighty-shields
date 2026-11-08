@@ -1,5 +1,4 @@
-// The city screen (civ3/include/civ3/ui/city_form.h, docs/re/interface.md,
-// "The city screen").
+// The city screen (civ3/include/civ3/ui/city_form.h).
 
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"

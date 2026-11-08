@@ -1,9 +1,9 @@
 // The AI's regard for the other players and its war plans
-// (civ3/include/civ3/game/attitude.h, docs/re/diplomacy.md, "The AI's
-// attitude"): the player's vtable slots attitude_toward, mood_toward,
-// compare_races, relation_score, eight, would_yield_to_demand and
-// roll_to_declare_war, the answer to a meeting, the war plans of the start
-// of its turn, and the scaling of a value by the affinity of two races.
+// (civ3/include/civ3/game/attitude.h): the player's vtable slots
+// attitude_toward, mood_toward, compare_races, relation_score, eight,
+// would_yield_to_demand and roll_to_declare_war, the answer to a meeting, the
+// war plans of the start of its turn, and the scaling of a value by the
+// affinity of two races.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -54,7 +54,7 @@ constexpr uint32_t contact_present = 8, contact_threat = 0x10;
 // The contact's bit of a war plotted, which the war's choice sets.
 constexpr uint32_t contact_war_plotted = 0x20;
 // The treaties' bits: a mutual protection pact, a right of passage, and the
-// bit tested with the pact that no code sets (docs/re/diplomacy.md).
+// bit tested with the pact that no code sets.
 constexpr uint32_t treaty_pact = 1, treaty_passage = 2, treaty_4 = 4;
 // The power rank of the strongest player, and the ranks' top.
 constexpr int32_t rank_strongest = 0x1f, rank_top = 0x20;
@@ -334,7 +334,7 @@ int32_t war_target_value(Cpu& c, Player p, int32_t other) {
 		call(c, civ3_find_nearest_city,
 		     {u32(int32_t{capital.x()}), u32(int32_t{capital.y()}), u32(other), u32(int32_t{landmass}), 0xFFFFFFFFu,
 		      0xFFFFFFFFu, 0});
-		// The value find_nearest_city leaves (docs/re/players.md).
+		// The value find_nearest_city leaves.
 		const int32_t found = Field<int32_t>(c.mem, globals::unknown_009e5ce4);
 		if (found == 0) divide_error(c, "player_war_target_value");
 		v = plus(v, 0x40 / found);

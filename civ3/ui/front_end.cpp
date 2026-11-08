@@ -1,5 +1,4 @@
-// The front end (civ3/include/civ3/ui/front_end.h, docs/re/interface.md,
-// "The front end").
+// The front end (civ3/include/civ3/ui/front_end.h).
 
 #include "civ3/ui/front_end.h"
 

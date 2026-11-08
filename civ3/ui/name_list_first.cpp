@@ -1,7 +1,6 @@
-// The name list's add at the front (0x0061b850, docs/re/interface.md, "The
-// name list"): the list's add, then the new last node's id and item swapped
-// down to the first node, a pair at a time, by the list's inlined seek by
-// index, as the original does.
+// The name list's add at the front (0x0061b850): the list's add, then the
+// new last node's id and item swapped down to the first node, a pair at a
+// time, by the list's inlined seek by index, as the original does.
 
 #include "civ3/override.h"
 #include "civ3/ui/name_list.h"

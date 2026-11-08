@@ -1,5 +1,5 @@
-// The scenario's CULT records, the opinions a culture has of a stronger one
-// (docs/re/bic.md, "The other sections"), from "in awe of" to "disdainful of".
+// The scenario's CULT records, the opinions a culture has of a stronger one,
+// from "in awe of" to "disdainful of".
 #pragma once
 
 #include "civ3/crt/runtime.h"

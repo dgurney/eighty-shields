@@ -1,4 +1,4 @@
-// Pattern tiling with the original's clipping and phase (docs/re/engine-drawing.md).
+// Pattern tiling with the original's clipping and phase.
 #include "civ3/engine/drawing.h"
 #include "civ3/override.h"
 #include "platform/rect.h"

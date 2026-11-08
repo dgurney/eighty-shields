@@ -1,6 +1,6 @@
 """The land's terrain of map generation for the overrides suite
-(gen_overrides.py; civ3/game/map_terrain.cpp, docs/re/map.md, "The land's
-terrain"). gen_overrides registers the kinds among its combined ones, whose
+(gen_overrides.py; civ3/game/map_terrain.cpp).
+gen_overrides registers the kinds among its combined ones, whose
 edge cases combine:
 
 - terrain-map: a map for the terrain's steps, small, wrapping either way,
@@ -211,7 +211,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return coordinate(rng, m, base, edge)
     if base == "terrain-region":
         # The landmass's count of regions, a word that is never 0xffff where
-        # it is passed (docs/re/map.md, map::make_regions).
+        # it is passed (map_make_regions, 0x005eddb0).
         if edge is not None:
             return (0, 1, 3, 0xFFFE)[edge]
         return rng.randrange(4) if rng.random() < 0.85 else rng.randrange(0xFFFF)

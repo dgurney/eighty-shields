@@ -1,10 +1,10 @@
-// A new game's setup and the game's reset (docs/re/players.md, "A new game's
-// start"): the players' civilizations, the map generated or the scenario's,
-// the start, and the setup's preferences saved; and the reset of the game's
-// lists and counts at a game's end and a new one's start.
+// A new game's setup and the game's reset: the players' civilizations, the
+// map generated or the scenario's, the start, and the setup's preferences
+// saved; and the reset of the game's lists and counts at a game's end and a
+// new one's start.
 //
 // The setup draws the random civilizations on the C runtime's rand, whose
-// state is the game's (docs/re/rand.md), in the original's order.
+// state is the game's, in the original's order.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"

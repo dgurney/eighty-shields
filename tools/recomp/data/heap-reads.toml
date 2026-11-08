@@ -15,7 +15,7 @@
 # which the constructor leaves) to the copy of the improvements; the date's
 # copy, a CTPG's; the TILE record's write, the tile's, to a temporary.
 copy = [0x004bc2f1, 0x004f4c86, 0x005d984f]
-# DCL's memcpy (docs/re/dcl.md), from the save's buffer to its window.
+# DCL's memcpy, from the save's buffer to its window.
 saved = [0x00649228]
 # A new terrain record's flags (+0xe8) keep their upper 28 bits; a new tile's
 # flags keep what clear_flags' mask leaves, and its terrain is read through

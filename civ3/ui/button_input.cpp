@@ -1,8 +1,7 @@
-// The control's base and the button's input (docs/re/engine-controls.md,
-// "The button's input"): its constructor, reset and destructor, its text
-// and the defaults of its styles and fonts, and what it does as the pointer
-// enters, leaves, presses and lets go of it, with its hover tooltip and the
-// repeat of a held press.
+// The control's base and the button's input: its constructor, reset and
+// destructor, its text and the defaults of its styles and fonts, and what it
+// does as the pointer enters, leaves, presses and lets go of it, with its
+// hover tooltip and the repeat of a held press.
 //
 // The parent (Window::parent) is told through its vtable: 0xc4 (hovered:
 // id, 1 or 0), 0xc8 (pressed again: id; non-zero repeats), 0xcc (let go:
@@ -446,8 +445,7 @@ CIV3_THISCALL(button_click, 2) {
 		if (hook) civ3::call_indirect(c, hook);
 		tell_hook(c, self, hook_click);
 		// The original first asks the button's radio group, where it has
-		// one; nothing gives a button one (docs/re/engine-legacy.md, "The
-		// buttons' group").
+		// one; nothing gives a button one.
 		tell_parent(c, self, 0xd4, {u32(self.id())});
 	}
 	if (self.click_callback()) civ3::call_indirect(c, self.click_callback(), {u32(self.id())});

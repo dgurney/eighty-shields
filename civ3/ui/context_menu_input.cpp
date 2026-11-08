@@ -1,9 +1,9 @@
-// The context menu's window methods (civ3/include/civ3/ui/context_menu.h,
-// docs/re/engine-controls.md, "The context menu"): its draw and its items'
-// (its slot 0x58), the mouse's moves, presses and releases (slots 0x6c,
-// 0x78, 0x7c, and the right button's 0x84 and 0x88, which do as the left's)
-// and its keys (slot 0x8c). A rectangle whose address they pass on stays
-// where the original's frame has it, 0x10 bytes below the entry esp.
+// The context menu's window methods (civ3/include/civ3/ui/context_menu.h):
+// its draw and its items' (its slot 0x58), the mouse's moves, presses and
+// releases (slots 0x6c, 0x78, 0x7c, and the right button's 0x84 and 0x88,
+// which do as the left's) and its keys (slot 0x8c). A rectangle whose
+// address they pass on stays where the original's frame has it, 0x10 bytes
+// below the entry esp.
 
 #include "civ3/override.h"
 #include "civ3/ui/context_menu.h"

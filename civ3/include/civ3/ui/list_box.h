@@ -1,9 +1,8 @@
-// The list box (docs/re/interface.md, "The list box"): a control of rows of
-// text, each with an id, that the player picks one of, scrolled when they do
-// not all fit; the scenario list's box and the file browser's are ones. An
-// MSVC class with two virtual bases (C3X's Base_List_Box): the form it is
-// drawn in and its list's part, whose rows are a name list. The compiler
-// inlines its getters.
+// The list box: a control of rows of text, each with an id, that the player
+// picks one of, scrolled when they do not all fit; the scenario list's box
+// and the file browser's are ones. An MSVC class with two virtual bases
+// (C3X's Base_List_Box): the form it is drawn in and its list's part, whose
+// rows are a name list. The compiler inlines its getters.
 #pragma once
 
 #include "civ3/engine/arena.h"

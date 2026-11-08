@@ -1,8 +1,8 @@
 // binkw32: RAD's Bink player, the 16 functions the exe imports, rebuilt on
 // FFmpeg and SDL audio (hle/bink.h).
 //
-// The exe plays its movies through one player object (docs/re/exe-os.md
-// section 7): BinkOpen, BinkBufferOpen on its window, BinkBufferSetOffset,
+// The exe plays its movies through one player object: BinkOpen,
+// BinkBufferOpen on its window, BinkBufferSetOffset,
 // then loop { while (BinkWait) pump input; BinkDoFrame; BinkCopyToBuffer;
 // BinkGetRects; BinkBufferBlit; BinkNextFrame } until the last frame, or
 // until a key or click clears its "playing" flag; then BinkClose and

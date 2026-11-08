@@ -1,4 +1,4 @@
-// What the code of the scenario's records shares (docs/re/bic.md): the
+// What the code of the scenario's records shares: the
 // readers' text copies and clamps, and the resizes of the sections' arrays.
 #pragma once
 

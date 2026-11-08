@@ -5,8 +5,8 @@ that go with them.
 A test's printf- kinds share one format per state (printf_case): the
 format string, its arguments (as the dwords of a va_list, which the
 printf-varargs kind puts on the stack and printf-va-list in the data
-region). The first states go through the formats the game passes (the
-survey of docs/re/crt.md), then edge cases of the syntax; the others are
+region). The first states go through the formats the game passes,
+then edge cases of the syntax; the others are
 random, with every conversion, flag, width, precision and size, '*',
 integers at their limits and doubles at the edges of each conversion's
 rounding, infinities, NaNs and denormals.
@@ -89,8 +89,8 @@ def double_bits(rng: random.Random, edge: int | None = None) -> int:
 
 # ------------------------------------------------------------- printf
 
-# The formats the game passes (docs/re/crt.md, "Formatted output and
-# input": the literals in the exe and in its text files), each with the
+# The formats the game passes (the literals in the exe and in its text
+# files), each with the
 # arguments' kinds: i an int, s a string, c a character, u an unsigned
 # int, q an int64, f a double.
 # (The game passes the two texts with "% o" no argument: their conversion

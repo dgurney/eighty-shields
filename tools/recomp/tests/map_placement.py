@@ -1,6 +1,6 @@
 """What map generation places, and the map's checks of a site, for the
-overrides suite (gen_overrides.py; civ3/game/map_placement.cpp,
-docs/re/map.md, "What is placed"). gen_overrides registers the kinds among
+overrides suite (gen_overrides.py; civ3/game/map_placement.cpp).
+gen_overrides registers the kinds among
 its combined ones, whose edge cases combine:
 
 - site-map: a map, small mostly (up to 40 tiles each one of its own, else of a pool),
@@ -242,7 +242,7 @@ def site_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict) -
     data.pack_into("<I", MAP_TILES, array)
     data.pack_into("<I", MAP_RESOURCE_COUNTS, lay.place(4 * goods, 0))
     data.pack_into("<i", MAP_HEIGHT, height)
-    # (The new game's setup clamps it to 1..362, docs/re/players.md.)
+    # (The new game's setup clamps it to 1..362: game_set_up, 0x0054e140.)
     data.pack_into("<i", MAP_CIV_DISTANCE, rng.randrange(1, 12))
     # Its players, which the new game's setup clamps to 1 to 31.
     data.pack_into("<i", MAP_CIV_COUNT, rng.randrange(1, 9) if rng.random() < 0.95 else rng.randrange(1, 32))

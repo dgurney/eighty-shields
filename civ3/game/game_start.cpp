@@ -1,4 +1,4 @@
-// The start of a new game (docs/re/players.md, "A new game's start"): the
+// The start of a new game: the
 // game reset, every player started anew, then the players of the game
 // matched with the map's start locations and their civilizations, the
 // seafaring ones moved to the coast, each one started at its place, and

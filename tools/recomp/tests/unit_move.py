@@ -1,5 +1,5 @@
 """The moves for the overrides suite (gen_overrides.py;
-civ3/game/unit_move.cpp, docs/re/units.md, "Moving"). gen_overrides
+civ3/game/unit_move.cpp). gen_overrides
 registers the kinds among its combined ones, whose edge cases combine:
 
 - move-unit: a unit of the commands' world (unit_commands.py's command-unit),
@@ -303,8 +303,8 @@ JOBS = 13
 JOB_BITS = (1, 2, 4, 8, 0x10, 0x40, 0x100, 0x10000000, AIRFIELD, RADAR, OUTPOST)
 # The overlay bits a map's job adds and takes off (map.h's MapJob), as the
 # map's constructor gives them: real games' maps' values.
-# The jobs that change a terrain, which a TERR record names (docs/re/units.md,
-# the jobs: planting and clearing a forest, clearing wetlands).
+# The jobs that change a terrain, which a TERR record names
+# (planting and clearing a forest, clearing wetlands).
 TERRAIN_JOBS = (5, 6, 7)
 JOB_ADDS = (0, 1, 2, 4, 8, 16, 0x40000000, 0x80000000)
 JOB_REMOVES = (0, 4, 8, 12, 64, 0x60000010, 0xA0000010, 0xC000001C, 0xE0000000)
@@ -367,7 +367,7 @@ CAPTURE_FIRST = ("capture-owner", "capture-loser", "capture-city", "capture-citi
 # a game without conversions, the owner's capital, and a flip tested.
 # The leader's AI (ai_units.cpp) passes on an order of its frame that it
 # never sets, whose dwords the dispatcher's call of Unit_ai_can_sacrifice
-# leaves (docs/re/units.md, "The AI"): the unit's address as its id, 8
+# leaves: the unit's address as its id, 8
 # below the entry esp, and the dispatcher's return address as its kind,
 # which the order's turns read only as none of 0 to 2 (any code address
 # is).
@@ -643,7 +643,7 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         if "players_units_by_strategy" in places:
             st.write(places["players_units_by_strategy"] + PLAYER_SIZE * k, counts[:0x40])
     # The RULE section's units and money resource.
-    # Any PRTO and GOOD records a scenario's RULE section names (docs/re/bic.md).
+    # Any PRTO and GOOD records a scenario's RULE section names (biq_rules_read).
     for name in ("scenario_start_unit_1", "scenario_basic_barbarian", "scenario_captured_unit"):
         if name in places:
             w32(st, places[name], rng.randrange(r["n"]))
@@ -691,7 +691,7 @@ def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
 
 
 # Why a RULE section's unit or resource is any record (ranges.reached).
-RULE_RECORD = "a scenario's RULE section names any of its PRTO and GOOD records (docs/re/bic.md, RULE)"
+RULE_RECORD = "a scenario's RULE section names any of its PRTO and GOOD records (biq_rules_read, 0x005e78e0)"
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
@@ -745,7 +745,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # The units' escortees, escorters' vectors and group moves: the unit
     # escorts a chain that ends now and then, and a few others escort it;
     # each unit's escorters are the units that escort it, as set_escortee
-    # keeps them both ways (docs/re/units.md, "The escorters"), so that no
+    # keeps them both ways, so that no
     # walk of them comes back to a unit it has been through.
     ids = {unit_queries.read32(st, v + unit_queries.UNIT["id"]): v for v in units}
     uid = next(i for i, v in ids.items() if v == u)
@@ -774,7 +774,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     # Its orders, path, place before, flag and the bytes the animation
     # reads.
-    # Its orders (docs/re/units.md: the states up to 0x22).
+    # Its orders (unit_set_state, 0x005b3040: the states up to 0x22).
     w32(st, u + UNIT_STATE, rng.choice(STATES + (rng.randrange(0x23),)))
     # The go-to's length, as long as real games' paths (85 steps at most),
     # and its path's directions, 1 to 8 (map.h's neighbour directions), the
@@ -1231,12 +1231,12 @@ def air(rng: random.Random, lay, st, places: dict[str, int], ctx: dict):
         if rng.random() < 0.3:
             w32(st, v + UNIT_STATE, AIR_SUPERIORITY)
         # The tile of its last air recon, with the status bit that it flew
-        # one (docs/re/units.md, recon_x), else none.
+        # one (unit_air_recon, 0x005c74a0), else none.
         x, y = rng.choice(neighbours(q["x"], q["y"]) + [(q["x"], q["y"])]) if recon else (-1, -1)
         st.write(v + UNIT_RECON, struct.pack("<ii", x, y))
         if recon:
-            ranges.reached(st, v + UNIT_RECON, "an air recon's tile, with its status bit (docs/re/units.md, "
-                           "recon_x)", 8)
+            ranges.reached(st, v + UNIT_RECON, "an air recon's tile, with its status bit (unit_air_recon, "
+                           "0x005c74a0)", 8)
     for name in ("scenario_air_intercept_chance", "scenario_stealth_intercept_chance"):
         if name in places:
             w32(st, places[name], rng.choice((0, 50, 100, 100)))
@@ -1353,7 +1353,7 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     for a in cities:
         st.write(a + CITY_NAME, name_field(rng.choice(CITY_NAMES)))
         w32(st, a + CITY_GRACE, rng.choice((0, 0, 1, 5, 10, -1)))
-        # Its timers, one per BLDG record (docs/re/cities.md), in a block of
+        # Its timers, one per BLDG record, in a block of
         # its own.
         m = n
         first = place(lay, st, bytes(4 * (m + 2)))
@@ -1434,7 +1434,7 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         st.write(at + city_turn.PLAYER_E30, choice_bytes(rng, "<i", (0, 0, 0, 3, 50), 32))
         w32(st, at + PLAYER_LANDMASS_FLAGS, place(lay, st, choice_bytes(rng, "<i", (0, 0, 1, 2, 3), LANDMASSES)))
         w32(st, at + PLAYER_LANDMASS_FLAGS + 4, place(lay, st, choice_bytes(rng, "<i", (0, 0, 1, 3, 2, 4, 6), LANDMASSES)))
-        # Its targets by landmass (players.md's unknown_1608) are other
+        # Its targets by landmass (unknown_1608) are other
         # players' cities, which a change of owner clears.
         targets = [-1, -1] + [i for i, o, a in zip(ids[2:], ctx["city-query"]["city_owners"],
                                                     ctx["city-query"]["cities"]) if o != k and on_its_tile(st, m, a)]
@@ -1887,7 +1887,7 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     offline = 0 if rng.random() < 0.9 else 1
     st.write(game + GAME_OFFLINE_MP, bytes([offline]))
     if offline:
-        ranges.reached(st, game + GAME_OFFLINE_MP, "a hot seat or e-mail game (docs/re/multiplayer.md)", 1)
+        ranges.reached(st, game + GAME_OFFLINE_MP, "a hot seat or e-mail game (game.h, is_offline_mp)", 1)
     last = rng.choice((PLAYERS - 1, PLAYERS - 1, 1, 31))
     w32(st, game + GAME_LAST_PLAYER, last)
     if last == 31:
@@ -1984,7 +1984,7 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
         st.write(ctpg + 0x28, bytes([infected]))
         w32(st, ctpg + 0x2C, rng.choice((1, 2, 5)) if infected else 0)
         if infected and c == city:
-            ranges.reached(st, city + CITY_CTPG_28, "a city that a plague infects (docs/re/map.md, \"The plague\")", 1)
+            ranges.reached(st, city + CITY_CTPG_28, "a city that a plague infects (world_plague, 0x004f5250)", 1)
     st.write(city + CITY_NAME, name_field(rng.choice(CITY_NAMES)))
     # Its order, and its owner's counts of the improvements and units its
     # cities order, which a razing lowers (city_raze.cpp), at `players` and
@@ -2212,7 +2212,7 @@ def jobs(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict)
     if "screen_player" in places and rng.random() < 0.5:
         w32(st, places["screen_player"], q["owner"])
     # The types' worker strength: the reader's default, 1.0 for the
-    # terraformers and 0 for the others (docs/re/bic.md, PRTO).
+    # terraformers and 0 for the others (unit_type_read).
     for t in range(r["n"]):
         st.write(r["types"] + unit_queries.TYPE_SIZE * t + TYPE_WORKER_STRENGTH,
                  struct.pack("<f", rng.choice((1.0, 1.0, 0.0))))
@@ -2313,7 +2313,7 @@ def irrigation_tie(rng: random.Random, st, ctx: dict, places: dict[str, int]):
     ctx["move-to"] = rng.choice(points)
 
 
-# A scenario's CITY record (docs/re/bic.md): its name of 24 bytes at 2, and
+# A scenario's CITY record: its name of 24 bytes at 2, and
 # its buildings' array at 0x20.
 SCEN_CITY_NAME, SCEN_CITY_NAME_SIZE, SCEN_CITY_BUILDINGS = 0x02, 0x18, 0x20
 
@@ -2359,7 +2359,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             w32(st, at, rng.randrange(2))
             if unit_queries.read32(st, at):
                 ranges.reached(st, at, "a network game's person whose cities build on (unknown_130c, "
-                               "docs/re/cities.md, the city's slot 0x58)", 1)
+                               "the city's slot 0x58)", 1)
         # The sea lookup callbacks return the first three landmasses. Put
         # a large sea among them, so naval production is exercised too.
         continents = place(lay, st, continent_records(rng, (1, 75, 300, 10, 11, 74)))
@@ -2442,7 +2442,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return ctx["move-flags-kind"]
     if base == "move-flags":
         # A worker job's adds (TFRM's, JOB_ADDS), which its end passes
-        # (docs/re/units.md, set_flags_by(0, adds, x, y, unit)).
+        # (set_flags_by(0, adds, x, y, unit)).
         ctx["move-flags"] = JOB_ADDS[edge] if edge is not None else rng.choice(JOB_ADDS)
         return ctx["move-flags"]
     if base == "move-terrain":

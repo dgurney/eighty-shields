@@ -1,6 +1,5 @@
 """The overrides suite's test of the engine's PCX decoders and of its surface
-(civ3/engine/pcx.cpp and surface.cpp, docs/re/engine.md, "PCX images" and
-"The engine's surface"): the overrides that overrides.toml marks
+(civ3/engine/pcx.cpp and surface.cpp): the overrides that overrides.toml marks
 `test = "pcx"`.
 
 The decoders, the dotted lines and the surface's methods work on jgl's
@@ -254,7 +253,7 @@ def guests():
         tuple(log_eax()) + ("pop ebx", "pop esi", "ret 12")
     # jgl's object: a new surface of an owner is the world's jgl surface,
     # whose owner it becomes, and the destruction of one clears its owner's
-    # pointer to it, as jgl's destructor does (docs/re/jgl.md, 2.3).
+    # pointer to it, as jgl's destructor does.
     new_surface = ("mov eax, dword ptr [esp+4]", f"mov dword ptr [{JGL_SURF + J_OWNER:#x}], eax",
                    f"mov eax, {JGL_SURF:#x}", "ret 8")
     destroy_surface = ("mov eax, dword ptr [esp+4]", "test eax, eax", "jz 1f", f"mov edx, dword ptr [eax+{J_OWNER}]",
@@ -517,7 +516,7 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     w32(PALETTE_EMPTY, VT_PALETTE, 0)
     w32(JGL_PAL, VT_JGLPAL, LUTS, LUTS + 0x200)
     # Its lookup tables as its SetRGB leaves them: each entry its colour in
-    # RGB555, then in RGB565 (docs/re/jgl.md, "Palettes"), of the colours it
+    # RGB555, then in RGB565, of the colours it
     # was given last, which the world's SetRGB, a hash, leaves as they were.
     rgb = [(rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(256)]
     st.write(LUTS, b"".join(struct.pack("<H", (r >> 3) << 10 | (g >> 3) << 5 | b >> 3) for r, g, b in rgb)

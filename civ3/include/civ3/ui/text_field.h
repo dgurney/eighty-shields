@@ -1,8 +1,8 @@
-// The text field and a window's list of controls (docs/re/interface.md,
-// "The text field"): the field's text, cut to its length, and its cursor;
-// the control that a window's list is on, and whether a control is in it;
-// and the surface's markup switch, which the file browser's list box turns
-// off. The compiler inlines its getters and setters but the text's setter.
+// The text field and a window's list of controls: the field's text, cut to
+// its length, and its cursor; the control that a window's list is on, and
+// whether a control is in it; and the surface's markup switch, which the
+// file browser's list box turns off. The compiler inlines its getters and
+// setters but the text's setter.
 #pragma once
 
 #include "civ3/engine/pcx.h"
@@ -13,8 +13,8 @@
 
 namespace civ3 {
 
-// The text field (C3X's Edit_Field [guess]; the edit field of
-// docs/re/engine-controls.md, constructor 0x00623700, 0x19a4 bytes): a form
+// The text field (C3X's Edit_Field [guess]; the edit field, constructor
+// 0x00623700, 0x19a4 bytes): a form
 // with a vertical scroll bar for its lines, its text in a buffer of the heap
 // that its limit's setter makes (its limit and a byte), its colours and
 // frame, and its caret and selection as offsets into its text.
@@ -102,7 +102,7 @@ uint32_t control_list_current(rc::Cpu& c, ControlList self);
 int32_t control_list_has(rc::Cpu& c, ControlList self, uint32_t control);
 
 // The surface's markup: whether its text is read with
-// it (docs/re/engine.md, "The object").
+// it.
 void surface_set_markup(rc::Cpu& c, Surface self, uint32_t markup);
 
 } // namespace ui

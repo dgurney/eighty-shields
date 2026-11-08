@@ -1,8 +1,7 @@
-// The list box's paint, mouse and keys (civ3/include/civ3/ui/list_box.h,
-// docs/re/engine-controls.md, "The list box's paint and input"), which its
-// vtables' thunks reach with `this` the form (the box at -0x64). Its rows
-// are drawn by its own vtable's slot 0 (0x00617540), with the row and,
-// in list_box_shown_row, the row's place among those shown.
+// The list box's paint, mouse and keys (civ3/include/civ3/ui/list_box.h),
+// which its vtables' thunks reach with `this` the form (the box at -0x64).
+// Its rows are drawn by its own vtable's slot 0 (0x00617540), with the row
+// and, in list_box_shown_row, the row's place among those shown.
 // A rectangle whose address the paint passes on stays where the original's
 // frame has it, 0x10 bytes below the entry esp.
 

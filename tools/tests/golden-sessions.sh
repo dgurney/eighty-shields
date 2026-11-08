@@ -209,7 +209,7 @@
 # - spyai: saves/xerxes_rich_rivals_spies.SAV, the tribute save with Greece
 #   and Japan made hostile to Persia by spies of its caught in the past, and
 #   another random state (#208). The AI spies only on people, and the more
-#   hostile it is the more it does (docs/re/espionage.md, "Who spies"). In
+#   hostile it is the more it does. In
 #   the three turns that end, into 2047 AD, an AI establishes an embassy,
 #   steals a tech, plants a spy, sabotages a city's production and has a
 #   spy caught.
@@ -239,15 +239,15 @@
 #   captive is in a city, and in the fifth the Abbasid relic delivered to
 #   Jerusalem. There is no second seed: the scenario's rules don't keep the
 #   random seed (Game::flags 0x100), so a load draws its own and the save's
-#   random state changes nothing (docs/re/rand.md).
+#   random state changes nothing.
 # - tinyworld, smallworld, largeworld, hugeworld, randomworld: the Custom
 #   game from the main menu's New Game, whose World Setup generates a map
 #   from the seed typed in and the settings chosen, which the player plays
 #   for a turn (#220). Between them and newgame (Quick Start: Standard,
 #   Roaming, Continents at 70% water, Normal, Temperate, 4 billion years)
 #   every world size and every value of each world setting is generated,
-#   "random" among them, in the WCHR record's numbers (docs/re/map.md, "The
-#   object", in its order: aridity, barbarians, landmass, ocean,
+#   "random" among them, in the WCHR record's numbers, in its order:
+#   aridity, barbarians, landmass, ocean,
 #   temperature, age):
 #   - tinyworld, seed 1: Tiny, No Barbarians, Pangaea at 80% water, Arid,
 #     Warm, 3 billion years: 0, -1, 2, 0, 2, 0.
@@ -269,7 +269,7 @@
 #   AI's turns, an American offer of a trade.
 # - domination, culturecity, culture, wonderwin: saves/iroquois_*.SAV, the
 #   idleworkers save edited so that the victory check ends the game when
-#   the turn ends (#228, docs/re/players.md, "What ends a game"): the
+#   the turn ends (#228): the
 #   GAME's shares of the land and of the population for domination lowered
 #   to 1%, the culture of one city to win lowered to 1 (an AI's city has
 #   it first: the person's cultural defeat), the Iroquois' culture raised

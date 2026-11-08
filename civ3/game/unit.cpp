@@ -1,5 +1,4 @@
-// The unit's constructors and its UNIT record's write, read and size
-// (docs/re/units.md).
+// The unit's constructors and its UNIT record's write, read and size.
 
 #include "civ3/game/save.h"
 #include "civ3/game/unit.h"

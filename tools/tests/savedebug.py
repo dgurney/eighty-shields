@@ -5,8 +5,7 @@
 
 Debug mode (Shift+F1 to create units, among others) helps set up a situation
 to investigate from a save that has it, but the game offers no way to turn it
-on in a game under way. It is the game object's `debug_bits` (Game+0x28,
-docs/re/saves.md, "The game object"), saved in the GAME record: this sets its
+on in a game under way. It is the game object's `debug_bits` (Game+0x28), saved in the GAME record: this sets its
 bits 4 and 8, which the game's own debug toggle (0x004e3210) sets together,
 or clears them with --off and leaves the rest. The scenario's GAME section
 has a debug flag too, but the game reads it only when a new game starts, so
@@ -36,8 +35,7 @@ GAME_SIZE = 0x350
 # debug_bits is at Game+0x28, and the record's data is the game from +0x1c.
 DEBUG_OFFSET = 0x28 - 0x1c
 # The record has been 0x350 bytes from this major on; older saves have a
-# shorter one (docs/re/saves.md, the GAME table), which the game no longer
-# writes.
+# shorter one, which the game no longer writes.
 MIN_MAJOR = 0x15
 
 

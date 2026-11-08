@@ -1,5 +1,4 @@
-// The replay log (civ3/include/civ3/game/replay.h, docs/re/saves.md, "The
-// replay log"). Its lists are MSVC 6's
+// The replay log (civ3/include/civ3/game/replay.h). Its lists are MSVC 6's
 // std::list, whose nodes (`new 0xc`) the saved game's reader and the
 // replay's screen walk: a head node without a value, which an empty list
 // links to itself, and the nodes before it, as the original's inlined

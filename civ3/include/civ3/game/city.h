@@ -1,4 +1,4 @@
-// The cities (docs/re/cities.md): the city object, its parts that are records
+// The cities: the city object, its parts that are records
 // of their own, its citizens and the list of the game's cities. Not to be
 // confused with biq::City (civ3/include/civ3/game/biq/map_objects.h), a
 // scenario's CITY section record, from which a scenario's cities are made. The constructor and the
@@ -79,7 +79,7 @@ struct Bitmap : View<Bitmap, BitmapLayout> {
 
 // A city's plague ("CTPG", City PlaGue [likely], two records: 0x1c, and
 // 0x20 to 0x2f): whether it has it, since when and what it lost to it
-// (civ3/game/world_turn.cpp, docs/re/map.md, "The plague").
+// (civ3/game/world_turn.cpp).
 struct CityCtpgLayout {
 	embed<DataIO> io;                  // 0x00, "CTPG"
 	int32_t unknown_1c;                // 0x1c, 1 when set up
@@ -158,14 +158,13 @@ struct CityOrder : View<CityOrder, CityOrderLayout> {
 	CIV3_FIELDS(id, type)
 };
 
-// A city (docs/re/cities.md): a class derived from
-// an abstract base, laid out flat. The base holds every field; the derived
-// class gives the base's pure methods (the AI's) and the two vptrs. The
-// constructor writes the parts' vtables and FOURCCs and few fields, the
-// new-city setup (0x004ae2a0) the others; the CITY record saves 0x20 to
-// 0x273 but for the parts in it, which are records of their own, and then
-// the parts, 0x36c to 0x377, the timers and extra_shields (not the timers'
-// vector itself, 0x378 to 0x387).
+// A city: a class derived from an abstract base, laid out flat. The base
+// holds every field; the derived class gives the base's pure methods (the
+// AI's) and the two vptrs. The constructor writes the parts' vtables and
+// FOURCCs and few fields, the new-city setup (0x004ae2a0) the others; the
+// CITY record saves 0x20 to 0x273 but for the parts in it, which are records
+// of their own, and then the parts, 0x36c to 0x377, the timers and
+// extra_shields (not the timers' vector itself, 0x378 to 0x387).
 struct CityLayout {
 	embed<DataIO> io;                  // 0x000, "CITY": several records
 	uint32_t item_vtable;              // 0x01c, the list-item base's, whose address the city list holds
@@ -352,11 +351,10 @@ struct City : View<City, CityLayout> {
 	};
 	static constexpr uint32_t slot_count = 0x70 / 4;
 
-	// What `yields` holds, recomputed each turn (docs/re/cities.md, "Yields,
-	// corruption and happiness"): the food its citizens eat, the shields
-	// wasted and the commerce lost to corruption, the food over, the shields
-	// and commerce left, the commerce's luxury, science and tax, and the
-	// luxury, science and tax its specialists add.
+	// What `yields` holds, recomputed each turn: the food its citizens eat,
+	// the shields wasted and the commerce lost to corruption, the food over,
+	// the shields and commerce left, the commerce's luxury, science and tax,
+	// and the luxury, science and tax its specialists add.
 	enum Yield : uint32_t {
 		food_eaten = 0, shield_waste = 1, corruption = 2, food_surplus = 3, shields_net = 4, commerce_net = 5,
 		luxury = 6, science = 7, tax = 8, specialist_luxury = 9, specialist_science = 10, specialist_tax = 11,
@@ -388,12 +386,11 @@ void set(rc::Cpu& c, Bitmap bits, int32_t i, bool on);
 
 } // namespace bitmap
 
-// The cities' queries (civ3/game/city_queries.cpp, docs/re/cities.md, "The
-// queries"). An improvement a city "has" that its owner's government may
-// have: built, or with `include_auto` among the owner's improvements its
-// cities have without building them (PlayerHash), of all its cities or of
-// the city's landmass. One is obsolete where the owner knows its
-// obsolete_by tech.
+// The cities' queries (civ3/game/city_queries.cpp). An improvement a city
+// "has" that its owner's government may have: built, or with `include_auto`
+// among the owner's improvements its cities have without building them
+// (PlayerHash), of all its cities or of the city's landmass. One is obsolete
+// where the owner knows its obsolete_by tech.
 namespace cities {
 
 // Whether it has an improvement: -1, none, it has.
@@ -446,8 +443,7 @@ bool can_build_improvement(rc::Cpu& c, City city, int32_t building, uint32_t str
 // wonder that doubles them, and of those only in a town.
 int32_t building_defence_bonus(rc::Cpu& c, City city);
 
-// Its yields, corruption and happiness (civ3/game/city_yields.cpp,
-// docs/re/cities.md, "Yields, corruption and happiness").
+// Its yields, corruption and happiness (civ3/game/city_yields.cpp).
 // A tile's food, shields or commerce (kinds 0 to 2, else 0) for the city's
 // owner, as the map's yields give them for the tile's terrain.
 int32_t tile_yield_at(rc::Cpu& c, City city, int32_t kind, int32_t x, int32_t y);
@@ -469,8 +465,8 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced);
 // cities to `content`; the second count is passed and not read.
 void add_happiness_from_buildings(rc::Cpu& c, City city, gaddr<int32_t> content, gaddr<int32_t> unused);
 
-// Its pollution and culture (civ3/game/city_pollution.cpp, city_culture.cpp,
-// docs/re/cities.md, "Pollution and culture"). Its citizens' pollution, of
+// Its pollution and culture (civ3/game/city_pollution.cpp,
+// city_culture.cpp). Its citizens' pollution, of
 // those over the city's largest size, and its buildings', each 1 with a
 // building that removes or reduces it, and their sum.
 int32_t pollution_from_population(rc::Cpu& c, City city);
@@ -486,9 +482,8 @@ void recompute_culture_income(rc::Cpu& c, City city);
 // owner's in it gathered, and its cultural level recomputed.
 void update_culture(rc::Cpu& c, City city);
 
-// Its production and growth (civ3/game/city_production.cpp,
-// docs/re/cities.md, "Production and growth"). The turns an order takes at
-// its production, at least 1 (9999 without production), with
+// Its production and growth (civ3/game/city_production.cpp). The turns an
+// order takes at its production, at least 1 (9999 without production), with
 // `use_stored` from the shields it has.
 int32_t turns_to_build(rc::Cpu& c, City city, int32_t type, int32_t id, bool use_stored);
 // Changes its order; `ask`'s byte has the screen's player confirm it, and
@@ -504,14 +499,13 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t building, uint32_t
 // Grows by `count` citizens of a race (the owner's for -1).
 void add_population(rc::Cpu& c, City city, int32_t count, int32_t race);
 
-// Its founding (civ3/game/city_founding.cpp, docs/re/cities.md, "Founding a
-// city"). A new city's set-up, at its id and place, of its owner: its name
-// (`name`, or for none or an empty one the owner's next), its fields, its
-// governor and grace from the culture flip, its area's tiles marked, a
-// first city its owner's capital with the palace (and an AI's its free
-// units), the borders recomputed with `recompute_borders`, a citizen of
-// `race` (the owner's for -1), a colony, airbase, radar tower or outpost
-// off its tile, and its variants drawn.
+// Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
+// and place, of its owner: its name (`name`, or for none or an empty one the
+// owner's next), its fields, its governor and grace from the culture flip,
+// its area's tiles marked, a first city its owner's capital with the palace
+// (and an AI's its free units), the borders recomputed with
+// `recompute_borders`, a citizen of `race` (the owner's for -1), a colony,
+// airbase, radar tower or outpost off its tile, and its variants drawn.
 void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race,
             gaddr<const char> name, bool recompute_borders);
 // Its turns of grace from the culture flip, and at least as many for the
@@ -526,35 +520,33 @@ void set_default_governor(rc::Cpu& c, City city);
 // it; the calls `depth` below c.esp.
 void renew_citizens(rc::Cpu& c, uint32_t depth, City city);
 
-// Its change of owner (civ3/game/city_capture.cpp, docs/re/cities.md,
-// "Taking a city"). Its citizens under `taker`, which took it from `loser`:
-// `involuntary` (and not `converted`) those that resist the taker, which
-// the screen player hears of as the owner (RESISTERS); else the loser's
-// nationals take the taker's race. Its animation off the map, and its id
-// cleared: with `force`, or for any but a kind 0xb with CTPG's byte set.
+// Its change of owner (civ3/game/city_capture.cpp). Its citizens under
+// `taker`, which took it from `loser`: `involuntary` (and not `converted`)
+// those that resist the taker, which the screen player hears of as the owner
+// (RESISTERS); else the loser's nationals take the taker's race. Its
+// animation off the map, and its id cleared: with `force`, or for any but a
+// kind 0xb with CTPG's byte set.
 void capture_citizens(rc::Cpu& c, City city, int32_t taker, int32_t loser, bool involuntary, bool converted);
 void release_animation(rc::Cpu& c, City city, bool force);
 
-// The culture flip (civ3/game/city_flip.cpp, docs/re/cities.md, "The
-// culture flip"), its test each turn: its grace counted down, or with the
-// game's cultural conversions, for a city that is not its owner's capital,
-// each other player's claim on it (its citizens and resisters of the
-// player's race and the player's territory around it, by its disorder or
-// celebration, the two players' culture and the units that quell it)
-// against a draw by the distances from the two capitals, and the city
-// offered to the first that wins it (players::capture_city). Whether it
+// The culture flip (civ3/game/city_flip.cpp), its test each turn: its grace
+// counted down, or with the game's cultural conversions, for a city that is
+// not its owner's capital, each other player's claim on it (its citizens and
+// resisters of the player's race and the player's territory around it, by
+// its disorder or celebration, the two players' culture and the units that
+// quell it) against a draw by the distances from the two capitals, and the
+// city offered to the first that wins it (players::capture_city). Whether it
 // went over.
 bool culture_flip(rc::Cpu& c, City city);
 
-// Its razing and losses (civ3/game/city_raze.cpp, docs/re/cities.md,
-// "Razing and losses"). Razed by `player` (C3X's City_raze): its citizens
-// and its owner's orders of it, its ships and aircraft on its tile, its
-// place in the players' cities by landmass and the units' cities, its
-// owner's capital and spaceship, its buildings, area and counts, its slot
-// and trade routes, its tile's road and railroad without their techs, the
-// borders, the replay, its unhappiness to the nearest of its owner's
-// cities where the owner razes it, and unless `ending` (a player's end, which
-// razes its cities) its owner's end checked.
+// Its razing and losses (civ3/game/city_raze.cpp). Razed by `player` (C3X's
+// City_raze): its citizens and its owner's orders of it, its ships and
+// aircraft on its tile, its place in the players' cities by landmass and the
+// units' cities, its owner's capital and spaceship, its buildings, area and
+// counts, its slot and trade routes, its tile's road and railroad without
+// their techs, the borders, the replay, its unhappiness to the nearest of its
+// owner's cities where the owner razes it, and unless `ending` (a player's
+// end, which razes its cities) its owner's end checked.
 void raze(rc::Cpu& c, City city, int32_t player, bool ending);
 // Takes `count` of its citizens, each drawn at random among those of a race
 // (any for -1), with its tiles' yields, food and happiness anew; with
@@ -566,7 +558,7 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 // size's level, but one at least that it keeps.
 void force_resettlement(rc::Cpu& c, City city);
 // Its turn of the plague, and the plague's end in it
-// (civ3/game/world_turn.cpp, docs/re/map.md, "The plague").
+// (civ3/game/world_turn.cpp).
 void plague_turn(rc::Cpu& c, City city);
 void plague_end(rc::Cpu& c, City city);
 // Sells an improvement: its owner gets its cost over the RULE's shield cost

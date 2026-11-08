@@ -1,5 +1,4 @@
-"""The check box's states for the overrides suite (civ3/ui/check_box.cpp,
-docs/re/engine-controls.md, "The check box").
+"""The check box's states for the overrides suite (civ3/ui/check_box.cpp).
 
 - check-box: a box as its constructor and its adds leave it: its vbtable
   (the form at 0x20, the list's part at 0x598), its fields and pictures,

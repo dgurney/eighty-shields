@@ -1,5 +1,4 @@
-"""The context menu's states for the overrides suite (civ3/ui/context_menu_items.cpp,
-docs/re/engine-controls.md, "The context menu").
+"""The context menu's states for the overrides suite (civ3/ui/context_menu_items.cpp).
 
 - menu-object: a menu (ecx) as its constructor and its adds leave it: the
   form's part of random bytes but its vtable, its items in use from the

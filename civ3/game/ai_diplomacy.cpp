@@ -1,9 +1,8 @@
-// The AI's negotiations (civ3/include/civ3/game/player.h, docs/re/diplomacy.md,
-// "The AI's negotiations"): its trades and treaties with the other AIs each
-// turn, the end and renewal of its deals, its proposals and demands to a
-// person, and its warnings to a person's units in its territory. These are
-// the player vtable's slots 0x70 to 0x80 and 0xa0 and the functions they
-// and the start of its turn call.
+// The AI's negotiations (civ3/include/civ3/game/player.h): its trades and
+// treaties with the other AIs each turn, the end and renewal of its deals,
+// its proposals and demands to a person, and its warnings to a person's units
+// in its territory. These are the player vtable's slots 0x70 to 0x80 and 0xa0
+// and the functions they and the start of its turn call.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player; the hand-written code
@@ -81,7 +80,7 @@ constexpr int32_t hidden_nationality = 0x11, harmless_bombard = 3, military_abil
 // its turn, and the wait before the next meeting with a person.
 constexpr uint32_t contact_meeting = 2;
 constexpr int32_t meeting_wait = 0x20;
-// A deal's items (docs/re/diplomacy.md): a map, communications, a luxury,
+// A deal's items: a map, communications, a luxury,
 // gold (of sub-kind 0 a sum a turn, 1 a lump) and a tech.
 constexpr int32_t item_map = 3, item_communications = 4, item_strategic = 5, item_luxury = 6, item_gold = 7,
                   item_tech = 8;
@@ -137,7 +136,7 @@ constexpr uint32_t expire_depth = 0x6c, expire_a_at = 0x1c, expire_b_at = 0x2c;
 // it treats with no one.
 constexpr int32_t rank_top = 0x20, weary_war = 0x3c, mood_hostile = 4;
 constexpr uint8_t peace_easier = 0x16;
-// The answer of slot 0x94 that accepts a deal (docs/re/diplomacy.md), the
+// The answer of slot 0x94 that accepts a deal, the
 // preference that ends every deal with a person at its turn [guess], and
 // the diplomacy screen's kinds of a deal offered anew: refused by the AI as
 // it was, accepted, and peace.
@@ -917,7 +916,7 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 }
 
 // Slot 0x70: its deals whose turn has come end. A deal is a record in both
-// sides' `lists` toward each other (docs/re/diplomacy.md): a header of the
+// sides' `lists` toward each other: a header of the
 // count of items and the turn it ends, then the items, its own record
 // beside the other's, which it walks together. One ends where its turn
 // has come and one side gives nothing, or between AIs once its turn has

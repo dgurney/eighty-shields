@@ -1,4 +1,4 @@
-// Territory (docs/re/map.md, "Territory"): which city's claim on a tile wins,
+// Territory: which city's claim on a tile wins,
 // and the owner the borders' hole-filling pass gives a tile, native
 // functions (civ3/native.h) in civ3/game/territory.cpp. Thiscall on the map.
 #pragma once

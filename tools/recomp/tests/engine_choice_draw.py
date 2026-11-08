@@ -1,6 +1,5 @@
 """The radio list's and the check box's states as they are drawn, for the
-overrides suite (civ3/ui/choice_lists_draw.cpp, docs/re/engine-controls.md,
-"The radio list's and the check box's drawing").
+overrides suite (civ3/ui/choice_lists_draw.cpp).
 
 - radio-list-drawn, radio-list-drawn-form, check-box-drawn: a list
   (engine_check_box.py's box) as it is shown: its pictures (the radio
@@ -95,8 +94,7 @@ def images(rng, lay, st, edge):
 
 
 # What a radio list's measure and draws read that the game never changes
-# from the list part's defaults (docs/re/engine-controls.md, "The radio
-# list's and the check box's drawing"). Its lists are the popups' choices'
+# from the list part's defaults. Its lists are the popups' choices'
 # (kind 16, the script's default: 0x00610e9f), the domestic advisor's
 # (0x00522ed2, whose part only window_set_bounds sets, 0x0052372d) and
 # 0x005cf5b1's, and the reset (list_part_reset) gives each its defaults:
@@ -118,7 +116,7 @@ def radio_images(lay, st):
     three static sprites at 0x00cc36ac, which the constructor and the reset
     give it and nothing else does. Only the engine's start cuts them
     (0x0061dbf0, at 0x006203ec behind its flags' bit 0x20), and its one
-    caller passes 0x9a87 (docs/re/engine-legacy.md), so they stay as their
+    caller passes 0x9a87 (at 0x0056c30b), so they stay as their
     constructor (0x005f7e50) leaves them: of size 0."""
     from . import engine_menus
     out = []

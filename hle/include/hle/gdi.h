@@ -61,7 +61,7 @@ struct Region : Object {
 	const char* kind() const override { return kKind; }
 };
 
-// Palettes have no effect on the game's 16-bpp display (docs/re/jgl.md 4.4).
+// Palettes have no effect on the game's 16-bpp display.
 struct Palette : Object {
 	static constexpr char kKind[] = "palette";
 	const char* kind() const override { return kKind; }

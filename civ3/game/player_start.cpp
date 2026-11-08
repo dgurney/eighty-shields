@@ -1,5 +1,5 @@
-// A player's start at a new game (civ3/include/civ3/game/new_game.h,
-// docs/re/players.md, "A new game's start"): its arrays and fields reset,
+// A player's start at a new game (civ3/include/civ3/game/new_game.h): its
+// arrays and fields reset,
 // its units, cities and colonies removed, its relations with every other
 // player started anew, and where it is in the game its arrays allocated,
 // its techs given and its first units placed at its start location. The

@@ -1,7 +1,6 @@
-// The engine's input routing (docs/re/engine-windows.md, "Input routing"):
-// the bridges from the platform's events to a window's key and pointer
-// methods, which keep which window holds the pressed button, and the
-// window that takes the input.
+// The engine's input routing: the bridges from the platform's events to a
+// window's key and pointer methods, which keep which window holds the
+// pressed button, and the window that takes the input.
 #include "civ3/ui/controls.h"
 
 CIV3_HAND_WRITTEN(window_key_up);
@@ -61,7 +60,7 @@ bool released_inside(rc::Cpu& c, Window window, int32_t x, int32_t y) {
 
 // A key's press or release, by `down`; a press is kept as the last key.
 // The original first offers it to the older network layer's manager, which
-// is never made (docs/re/engine-legacy.md).
+// is never made.
 CIV3_THISCALL(window_route_key, 2) {
 	const uint32_t key = A(0);
 	if (!A(1)) return civ3::call_method(c, civ3_window_key_up, c.ecx, {key});

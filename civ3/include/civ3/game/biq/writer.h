@@ -1,11 +1,10 @@
-// What the scenario's record writes share (docs/re/bic.md, "Loading and
-// writing"), the inverse of a reader (reader.h): a record is its length,
-// then its fields, `fwrite(field, 1, size, f)` each. The originals note
-// `ftell`, write the length as 0, then the fields, note `ftell` again, seek
-// back to write the length at its place and seek on to where they were.
-// The length is the sum of what those fwrites gave, so a stream that takes
-// fewer bytes than it is given gets a length that counts only what it
-// took, whatever the two ftells say.
+// What the scenario's record writes share, the inverse of a reader
+// (reader.h): a record is its length, then its fields, `fwrite(field, 1,
+// size, f)` each. The originals note `ftell`, write the length as 0, then
+// the fields, note `ftell` again, seek back to write the length at its place
+// and seek on to where they were. The length is the sum of what those
+// fwrites gave, so a stream that takes fewer bytes than it is given gets a
+// length that counts only what it took, whatever the two ftells say.
 //
 // The length goes to the file from the dword at `length_at`, where the
 // original keeps it, as fwrite reads it from there: their file's argument

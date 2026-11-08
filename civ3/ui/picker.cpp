@@ -1,8 +1,7 @@
-// The picker's small methods (civ3/include/civ3/ui/picker.h,
-// docs/re/engine-controls.md, "The picker"): its parent, its field's and
-// button's show and hide, the id of its current choice, its close, the
-// default sprites of every picker's field and button, and its field's
-// constructor and destructors.
+// The picker's small methods (civ3/include/civ3/ui/picker.h): its parent,
+// its field's and button's show and hide, the id of its current choice, its
+// close, the default sprites of every picker's field and button, and its
+// field's constructor and destructors.
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "civ3/ui/name_list.h"
@@ -210,8 +209,7 @@ CIV3_THISCALL(picker_field_surface_delete, 1) {
 	return f.addr;
 }
 
-// Its constructor (docs/re/engine-controls.md, "The picker's
-// construction").
+// Its constructor.
 CIV3_HAND_WRITTEN(popup_construct);
 CIV3_HAND_WRITTEN(list_part_construct);
 CIV3_HAND_WRITTEN(list_box_construct);
@@ -271,10 +269,9 @@ CIV3_THISCALL(picker_construct, 0) {
 	return p.addr;
 }
 
-// The rest of its methods (docs/re/engine-controls.md, "The picker's
-// methods"): its draw, its choices' place and open, its sprites, its
-// creation, its adds and choice, its field's input, its popup's and drop
-// list's slot 0x74, and its destructors.
+// The rest of its methods: its draw, its choices' place and open, its
+// sprites, its creation, its adds and choice, its field's input, its popup's
+// and drop list's slot 0x74, and its destructors.
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_blit);
 CIV3_HAND_WRITTEN(window_move);

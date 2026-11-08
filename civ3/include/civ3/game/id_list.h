@@ -1,8 +1,8 @@
-// The game's lists of objects by id (docs/re/cities.md, "The city list"): a
-// growable array of slots, each free (on a list of the free ones) or holding
-// an object. The cities, the units and each city's citizens are kept in one;
-// an object's id is its slot. The objects derive from a base with only a
-// vptr, whose address the slot holds: it is at `item_base` in each of them.
+// The game's lists of objects by id: a growable array of slots, each free
+// (on a list of the free ones) or holding an object. The cities, the units
+// and each city's citizens are kept in one; an object's id is its slot. The
+// objects derive from a base with only a vptr, whose address the slot holds:
+// it is at `item_base` in each of them.
 #pragma once
 
 #include "civ3/native.h"

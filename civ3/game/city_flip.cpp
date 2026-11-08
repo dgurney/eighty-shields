@@ -1,7 +1,6 @@
-// The culture flip (civ3/include/civ3/game/city.h, player.h,
-// docs/re/cities.md, "The culture flip"): a city's test each turn of whether
-// its people go over to another player, and the owner's turns of the loss
-// of its capital that make it likelier.
+// The culture flip (civ3/include/civ3/game/city.h, player.h): a city's test
+// each turn of whether its people go over to another player, and the owner's
+// turns of the loss of its capital that make it likelier.
 //
 // The original reads the owner's fields through the players_ globals,
 // indexed by the city's owner, and the other player's through its address;

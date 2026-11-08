@@ -1,11 +1,10 @@
-// The scenario's map sections that put things on the map (docs/re/bic.md,
-// "The other sections"): CITY, CLNY, SLOC and UNIT. Their readers keep what
-// is left of a record's length in a local, so their records start with a
-// field. The arrays are allocated with a count before them, as new[] of
-// objects with a destructor, and each record constructed by reset. Their
-// writes (writer.h) are native, beside the readers; no caller in the game
-// writes these sections: the save's and the network transfer's masks leave
-// them out.
+// The scenario's map sections that put things on the map: CITY, CLNY, SLOC
+// and UNIT. Their readers keep what is left of a record's length in a local,
+// so their records start with a field. The arrays are allocated with a count
+// before them, as new[] of objects with a destructor, and each record
+// constructed by reset. Their writes (writer.h) are native, beside the
+// readers; no caller in the game writes these sections: the save's and the
+// network transfer's masks leave them out.
 #pragma once
 
 #include "civ3/crt/runtime.h"

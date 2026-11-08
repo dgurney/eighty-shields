@@ -1,11 +1,11 @@
-// The game's records of its players' best games (civ3/game/hall_of_fame.cpp,
-// docs/re/exe-os.md, 3.9): the campaigns' record, .\CampaignRecord.hof, the
-// best win of each of Conquests!' nine campaigns, which the Campaigns screen
-// shows; and the high scores, HighScores.cv3, a line per game ended, which
-// the Hall of Fame shows.
+// The game's records of its players' best games
+// (civ3/game/hall_of_fame.cpp): the campaigns' record, .\CampaignRecord.hof,
+// the best win of each of Conquests!' nine campaigns, which the Campaigns
+// screen shows; and the high scores, HighScores.cv3, a line per game ended,
+// which the Hall of Fame shows.
 //
 // The record is a static object (`campaign_record`), a DataIO whose
-// records are "CMRC" and its entries' "GMRC" (docs/re/exe-os.md, 3.9): its
+// records are "CMRC" and its entries' "GMRC": its
 // file is the mapped file of its records, written whole each time, made at
 // 1.1 times their size. Its entries are a std::vector of 0x348-byte
 // objects, ten or more of them, the first `count` in use.

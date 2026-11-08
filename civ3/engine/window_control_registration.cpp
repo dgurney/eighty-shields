@@ -1,7 +1,7 @@
 // A window registered as a control of `parent`: appended to the parent's ring of
 // controls (its node and the node's word from the ring's arena, or the heap),
 // which then points at its first; a failed node allocation still overwrites
-// the tail's link, as the original (docs/re/engine-windows.md, "Controls").
+// the tail's link, as the original.
 #include "civ3/ui/controls.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/crt/runtime.h"

@@ -2,7 +2,7 @@
 folder and the name's prefix that the autosave and the removal of the
 autosaves build their paths from, the text labels' table with the label
 the names hold, and files of the stdio world (files.py) at the paths they
-build (civ3/game/save.cpp, docs/re/saves.md, "Autosaves").
+build (civ3/game/save.cpp).
 
 The world's names are 15 bytes at most, so the strings are short: a folder
 of a letter and a '\\', or none, and a prefix and a label of a letter or

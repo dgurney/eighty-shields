@@ -1,4 +1,4 @@
-// Interceptions (docs/re/combat.md): the fighter and bomber use the same
+// Interceptions: the fighter and bomber use the same
 // round odds as an ordinary battle, without its terrain bonuses.
 
 #include "civ3/game/fighter.h"

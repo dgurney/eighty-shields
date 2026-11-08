@@ -1,4 +1,4 @@
-// Strike orders and the advance after a battle (docs/re/combat.md).
+// Strike orders and the advance after a battle.
 
 #include "civ3/game/fighter.h"
 #include "civ3/game/game.h"

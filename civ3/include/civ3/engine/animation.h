@@ -1,8 +1,7 @@
-// The animation of a unit or a city on the map (docs/re/units.md, "The
-// animation"): an object of the engine's of 0x188 bytes, which units hold at
-// 0x27c and cities at 0x3bc. Its constructor (0x00402270) is recompiled;
-// only the fields that hand-written code reads or writes are declared, those
-// of the zone of control's animation (docs/re/combat.md, "Zones of control").
+// The animation of a unit or a city on the map: an object of the engine's of
+// 0x188 bytes, which units hold at 0x27c and cities at 0x3bc. Its constructor
+// (0x00402270) is recompiled; only the fields that hand-written code reads or
+// writes are declared, those of the zone of control's animation.
 #pragma once
 
 #include "civ3/view.h"

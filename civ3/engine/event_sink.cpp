@@ -1,8 +1,7 @@
-// The event sink that jgl's window procedure calls (docs/re/jgl.md, 2.3;
-// docs/re/engine-windows.md, "The event sink"): its slots for the window's
-// size, paint, hit test, keys, characters, the mouse's wheel, presses and
-// releases, moves (with the drag of a window's frame they continue),
-// activation, timer messages and the old network layer's message.
+// The event sink that jgl's window procedure calls: its slots for the
+// window's size, paint, hit test, keys, characters, the mouse's wheel,
+// presses and releases, moves (with the drag of a window's frame they
+// continue), activation, timer messages and the old network layer's message.
 
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
@@ -213,7 +212,7 @@ CIV3_THISCALL(window_drag, 2) {
 	// The original unions the companion's rectangle whenever the window has
 	// one, though only a framed window's move sets it; the window with a
 	// companion (the picture popup's, 0x0049f8e0) cannot be resized, and is
-	// moved only framed (docs/re/engine-windows.md, "The event sink").
+	// moved only framed.
 	if (w.unknown_12c() && companion_moved)
 		civ3::import_at(c, depth, civ3::imports::UnionRect, {before, before, companion_rect});
 	civ3::call_at(c, depth, civ3_window_update_clip, {window, window + 0x1dc});
@@ -412,8 +411,7 @@ CIV3_THISCALL(engine_sink_timer, 1) {
 }
 
 // The old network layer's message (0x402): its manager's poll, but no code
-// makes the manager (docs/re/engine-legacy.md, "Earlier network and voice
-// managers"), so there is nothing to poll.
+// makes the manager, so there is nothing to poll.
 CIV3_THISCALL(engine_sink_network, 0) {
 	static_cast<void>(rd(c, civ3::globals::legacy_network_manager));
 	return c.eax;

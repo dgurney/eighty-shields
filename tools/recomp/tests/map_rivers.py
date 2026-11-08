@@ -1,5 +1,5 @@
 """Map generation's lakes and rivers for the overrides suite (gen_overrides.py;
-civ3/game/map_rivers.cpp, docs/re/map.md, "The lakes and the rivers").
+civ3/game/map_rivers.cpp).
 gen_overrides registers the kinds among its combined ones, whose edge cases
 combine:
 
@@ -211,7 +211,7 @@ def river_map(rng: random.Random, lay, st, guests, edge: int | None, ctx: dict, 
         x = 2 * (i % (width >> 1)) + (y & 1)
         places.append((x, y))
         # The game's land is off the first and last rows (its noise map's
-        # low poles, docs/re/map.md, "The land's terrain").
+        # low poles).
         water[(x, y)] = True if y in (0, height - 1) else \
             gen_wave(x, y, phase) > share if rng.random() < 0.95 else rng.random() < 0.5
     courses, forks = river_places(width, height, water)
@@ -365,7 +365,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return edge if edge is not None else rng.randrange(4)
     if base == "river-length":
         # Up to 20 steps but for a course, which a fork passes one more:
-        # one past 20 ends it at once (docs/re/map.md, river_course).
+        # one past 20 ends it at once (map_river_course).
         top = 21 if ctx.get("function") == "map_river_course" else 20
         return min(pick(LENGTH_EDGES, rng.randrange(top + 1)), top)
     if base == "river-forks":

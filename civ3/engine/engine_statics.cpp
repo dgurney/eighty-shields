@@ -1,7 +1,6 @@
 // Small pieces of the engine's start and end: the deferred sprites' scratch
 // surface, the screen's pixel format, the never-made DirectDraw objects'
-// release and the file window's title (docs/re/engine-drawing.md, "Engine
-// statics").
+// release and the file window's title.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"

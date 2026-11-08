@@ -1,5 +1,5 @@
 // The scenario file written (civ3/include/civ3/game/biq/scenario_file.h,
-// section_writers.h, docs/re/bic.md, "Loading and writing").
+// section_writers.h).
 //
 // The writer opens the file with fopen's "wb" and writes "BICQ", VER# and
 // the sections that its request mask has, in a fixed order: BLDG to WSIZ

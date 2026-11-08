@@ -219,7 +219,7 @@ TILE_POOL = 12
 
 
 # The 14 terrains (map.h's Map::Terrain), each on the base that
-# set_terrain_at gives it (docs/re/map.md, "The terrain"): desert to tundra
+# set_terrain_at gives it: desert to tundra
 # and the three waters their own, a flood plain desert, a forest a land base
 # other than desert, and hills, mountains, jungle, marsh and volcano
 # grassland.
@@ -358,7 +358,7 @@ UNIT = Struct("Unit", 0x404, {
 })
 UNIT_ESCORTERS = UNIT.offset("escorters")
 # What a spawned unit holds in the game's fields that its constructors and
-# `init` set (docs/re/units.md, "Fields": "ctor" and "init"), as (offset,
+# `init` set, as (offset,
 # struct format, value): where a generator gives nothing else, a unit has
 # these, not random bytes. Its id, place, owner, race, tribe, type and
 # experience are the spawn's, which each generator picks.
@@ -391,7 +391,7 @@ def unit_init(data, size: int | None = None):
 UNIT_OWNER = 0x34
 UNIT_FOURCC = int.from_bytes(b"UNIT", "little")
 # The UNIT record of today: its first field and its bytes; the older formats'
-# blocks are 0x1ce, 0x1cd and 0x74 bytes (docs/re/units.md).
+# blocks are 0x1ce, 0x1cd and 0x74 bytes.
 UNIT_RECORD = (0x20, 0x1D8)
 # The edge units: the record's version, and the escorters' ids: none (no
 # vector), the ten free slots of a reset, some ids of units and of none, and
@@ -518,14 +518,14 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
     return obj, records
 
 IDLS_FOURCC = int.from_bytes(b"IDLS", "little")
-# The base's constructor's block, set_block(+0x20, +0x1ed, 1) (docs/re/units.md,
-# "Construction"): its last byte and its size.
+# The base's constructor's block, set_block(+0x20, +0x1ed, 1):
+# its last byte and its size.
 UNIT_CTOR_BLOCK_LAST, UNIT_CTOR_BLOCK_SIZE = 0x1ED, 0x1CE
 
 
 def unit_record_size(major: int) -> int:
     """The size of the UNIT record's block in a save of the format `major`
-    (docs/re/units.md, the read): today's 0x1d8 from 0x18 on, 0x1ce for
+    (unit_read, 0x005cd0a0): today's 0x1d8 from 0x18 on, 0x1ce for
     0x13 to 0x17, 0x1cd for 0x12, and before that the 0x74 bytes of the
     first block, after which the read copies the file's next bytes."""
     m = major - (1 << 32) if major >= 0x80000000 else major
@@ -549,8 +549,8 @@ def unit_record_body(rng: random.Random, size: int, version: int) -> bytes:
 
 def loaded_unit(rng: random.Random, place, write, vtable: list[int], record_edges: list[int | None],
                 unit_list: tuple[int, int] | None, major: int | None) -> tuple[int, list[int]]:
-    """A unit as the load makes one to read a record into (docs/re/units.md,
-    "Construction"): the constructors' parts only, its game's fields and
+    """A unit as the load makes one to read a record into:
+    the constructors' parts only, its game's fields and
     animation what the memory held (the driver's fill). Its DataIO is
     "UNIT" with the base's block (+0x20 to +0x1ed), its escorters an
     "IDLS" DataIO of ten free slots, its escorters' vtable `vtable`

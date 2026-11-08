@@ -1,6 +1,5 @@
-// The workers' jobs (civ3/include/civ3/game/unit.h, player.h and tile.h,
-// docs/re/units.md, "Workers' jobs", docs/re/map.md, "The terrain's
-// change"): a worker's rate and the turns left of its job; a turn of its
+// The workers' jobs (civ3/include/civ3/game/unit.h, player.h and tile.h): a
+// worker's rate and the turns left of its job; a turn of its
 // work, which carries the job out once the work of the units on the tile
 // reaches the job's cost; the end of the jobs that make an airfield, a radar
 // tower or an outpost; whether a player can do a job at a tile and has the

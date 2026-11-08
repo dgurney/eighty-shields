@@ -1,6 +1,6 @@
-// The main screen's unit commands (civ3/include/civ3/ui/main_screen.h,
-// docs/re/interface.md, "The unit commands"): what a command that a key, a
-// button or a menu issues does, and the upgrade of all of a type's units.
+// The main screen's unit commands (civ3/include/civ3/ui/main_screen.h): what
+// a command that a key, a button or a menu issues does, and the upgrade of
+// all of a type's units.
 
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"

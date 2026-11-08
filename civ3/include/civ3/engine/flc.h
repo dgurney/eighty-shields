@@ -1,9 +1,8 @@
-// The engine's FLC animations (docs/re/engine.md, "FLC animations"): the
-// files, the object that holds one in memory, and the player base class that
-// decodes its frames into a sprite. Units, leaderheads' backgrounds and other
-// animated art are FLC files, Autodesk's FLIC format with Civ3's fields in
-// the header's reserved bytes: the frames are in rows of `directions`, each
-// `frames_per_direction` long.
+// The engine's FLC animations: the files, the object that holds one in
+// memory, and the player base class that decodes its frames into a sprite.
+// Units, leaderheads' backgrounds and other animated art are FLC files,
+// Autodesk's FLIC format with Civ3's fields in the header's reserved bytes:
+// the frames are in rows of `directions`, each `frames_per_direction` long.
 #pragma once
 
 #include "civ3/engine/files.h"
@@ -117,8 +116,8 @@ struct FlcChunk : View<FlcChunk, FlcChunkLayout> {
 	static constexpr uint32_t data = 0x06;
 };
 
-// A sprite of the engine's, 0x2c bytes, which holds one of jgl's sprites
-// (docs/re/jgl.md, 2.5): the decoder writes the frames into it.
+// A sprite of the engine's, 0x2c bytes, which holds one of jgl's sprites:
+// the decoder writes the frames into it.
 struct SpriteLayout {
 	uint32_t vtable;                   // 0x00
 	uint32_t jgl_sprite;               // 0x04, JglSprite's slots below
@@ -191,7 +190,7 @@ struct FlcPlayer : View<FlcPlayer, FlcPlayerLayout> {
 };
 
 // The engine's palette (0x005fbfa0), 0x58 bytes, which holds one of
-// jgl's (docs/re/jgl.md, 2.6) once its slot 0 has made it.
+// jgl's once its slot 0 has made it.
 struct PaletteEffectLayout {
 	int32_t index;
 	uint32_t object;

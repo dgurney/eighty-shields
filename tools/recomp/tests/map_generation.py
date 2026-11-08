@@ -1,5 +1,5 @@
 """Map generation for the overrides suite (gen_overrides.py;
-civ3/game/map_generation.cpp, docs/re/map.md, "Generation"). gen_overrides
+civ3/game/map_generation.cpp). gen_overrides
 registers the kinds among its combined ones, whose edge cases combine:
 
 - noise-map: a noise map (civ3/include/civ3/game/map_generation.h), as a
@@ -84,7 +84,7 @@ FREQUENCY_EDGES = [2, 3, 5]
 FLAG_EDGES = [0, 1, 2, 3, 9, 0x13, 0x19]
 SEED_EDGES = [0, 1, M32, 0x7FFFFFFF]
 # The thresholds' shares its calls pass: constants, and the land's and the
-# sea's shares by the land setting (docs/re/map.md, the land's thresholds).
+# sea's shares by the land setting.
 PERCENTS = (18, 20, 21, 24, 25, 27, 28, 42, 47, 55, 57, 62, 63, 65, 66, 70, 72, 74, 77, 96, 100)
 PERCENT_EDGES = [18, 27, 47, 72, 96, 100]
 

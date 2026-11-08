@@ -1,5 +1,5 @@
 // Intel's sample CPU-info and hyper-threading detection library, which
-// WinMain calls once, as cpu_info(0, &result) (docs/re/exe-os.md 11). It is
+// WinMain calls once, as cpu_info(0, &result). It is
 // dropped rather than rewritten (tools/recomp/libraries.py): nothing in the
 // game needs what it finds. The game reads only its SSE2 flag, which chose
 // a faster copy in the FLC palette loader with

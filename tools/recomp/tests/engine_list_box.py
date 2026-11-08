@@ -1,6 +1,5 @@
 """The list box's states for the overrides suite, as its form's part's
-methods and its vtables' thunks see it (civ3/ui/list_box_form.cpp,
-docs/re/engine-controls.md, "The list box's form").
+methods and its vtables' thunks see it (civ3/ui/list_box_form.cpp).
 
 - list-box-form, list-box-surface, list-box-part: a list box (ui.py's
   list-box) as it is shown, by its form, its form's surface or its list's

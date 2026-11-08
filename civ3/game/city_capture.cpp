@@ -1,10 +1,9 @@
-// The taking of a city (civ3/include/civ3/game/city.h, player.h,
-// docs/re/cities.md, "Taking a city"): a player's capture of a city (C3X's
-// Leader_capture_city), the barbarians' raid that takes its place, the
-// change of owner (C3X's Leader_do_capture_city), a city razed by its taker,
-// the loser's new capital and lost spaceship, the citizens' resistance and
-// the city's animation off the map. The original moves the link's constant
-// strings into place inline.
+// The taking of a city (civ3/include/civ3/game/city.h, player.h): a player's
+// capture of a city (C3X's Leader_capture_city), the barbarians' raid that
+// takes its place, the change of owner (C3X's Leader_do_capture_city), a city
+// razed by its taker, the loser's new capital and lost spaceship, the
+// citizens' resistance and the city's animation off the map. The original
+// moves the link's constant strings into place inline.
 //
 // The original reads some of the players' fields through the player's
 // address and others through the players_ globals of the first player's,

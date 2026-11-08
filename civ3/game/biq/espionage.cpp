@@ -1,4 +1,4 @@
-// The scenario's ESPN records (docs/re/bic.md, "The other sections"): their
+// The scenario's ESPN records: their
 // reader (civ3/include/civ3/game/biq/reader.h) and write (writer.h).
 
 #include "civ3/game/biq/espionage.h"

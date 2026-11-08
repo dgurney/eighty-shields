@@ -1,4 +1,4 @@
-// The resources' records (docs/re/bic.md, "PRTO, TERR and GOOD"): their
+// The resources' records: their
 // constructor, the scenario's resize of their array, their reader and their
 // write. The loader reads the GOOD section itself, with this reader for each
 // record, and the writer writes it with the write.
@@ -48,7 +48,7 @@ CIV3_THISCALL(resources_resize, 1) {
 	                                 record_size, civ3_resource_construct);
 }
 
-// read(stream): the record from its length on (docs/re/bic.md). Returns
+// read(stream): the record from its length on. Returns
 // fseek's result.
 CIV3_THISCALL(resource_read, 1) {
 	const Resource r(c, c.ecx);

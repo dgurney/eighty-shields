@@ -1,5 +1,5 @@
-// What a new tech does for a player (civ3/include/civ3/game/player.h,
-// docs/re/players.md, "New techs and eras"): the tech given and what
+// What a new tech does for a player (civ3/include/civ3/game/player.h): the
+// tech given and what
 // follows from it, the cities' works and builds it changes, a new era with
 // its free techs, the barbarians' uprising at an era's second player, and
 // the person's offer of a new government.

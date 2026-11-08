@@ -1,4 +1,4 @@
-// Helpers that MSVC 6 calls on its own (docs/re/crt.md, "Compiler helpers"):
+// Helpers that MSVC 6 calls on its own:
 // the iterators that construct and destroy the elements of arrays of
 // objects (its runtime's ehvec.cpp), which hand-written code calls
 // (civ3/crt/runtime.h). The iterator of classes with virtual bases and the

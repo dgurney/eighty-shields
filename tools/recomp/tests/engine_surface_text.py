@@ -231,8 +231,8 @@ def value(rng, lay, st, base, edge, places, guests, ctx):
                  b"{first [second] third} and last", b"dollar $unknown command", b"\tcolumn one\tcolumn two")
         if base == "drawing-run-text":
             # Not the label whose skip at its `=` passes the text's end: the
-            # original then reads on past it (docs/re/engine-text.md,
-            # "Drawing a run"), and stops where the bytes after it give a
+            # original then reads on past it (docs/re/departures.md,
+            # "Drop-down labels that run past the text"), and stops where the bytes after it give a
             # mark, or faults.
             texts = tuple(t for t in texts if t != b"$DROPLINK1choice=target>~")
             # Nor none: every caller draws a run of one byte or more (the

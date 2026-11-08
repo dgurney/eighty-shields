@@ -1,8 +1,7 @@
-// A unit's life beyond its moves (civ3/include/civ3/game/unit.h, docs/re/units.md,
-// "Upgrades, disbanding and the unit's turn"): its upgrade, disbanding,
-// joining a city, a great leader's hurry, golden age and army, a unit put
-// into an army, the start of its turn with its healing, its waking, and its
-// despawn, which takes it out of the game.
+// A unit's life beyond its moves (civ3/include/civ3/game/unit.h): its
+// upgrade, disbanding, joining a city, a great leader's hurry, golden age and
+// army, a unit put into an army, the start of its turn with its healing, its
+// waking, and its despawn, which takes it out of the game.
 //
 // The original reads the players' fields through the players_ globals where
 // it indexes them by a player, and through the player's address where it has

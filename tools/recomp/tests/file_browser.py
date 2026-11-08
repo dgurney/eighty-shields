@@ -1,5 +1,5 @@
 """The file browser, for the overrides suite's states (gen_overrides.py;
-civ3/ui/file_browser.cpp, docs/re/interface.md, "The file browser").
+civ3/ui/file_browser.cpp).
 
 The original keeps the folder it shows in the process's current directory;
 the hand-written browser keeps it in its `folder` (FOLDER). The stubs model

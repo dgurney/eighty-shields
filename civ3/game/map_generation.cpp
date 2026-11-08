@@ -1,9 +1,9 @@
-// Map generation's first steps (docs/re/map.md, "Generation"): the world's
+// Map generation's first steps: the world's
 // settings, the land and the water from noise maps, the continents kept
 // apart, the coasts and the landmasses, and the noise maps themselves.
 //
 // Each step seeds a random generator of its own on the stack from the map's
-// seed (docs/re/rand.md, "The map generator's seeds"), and draws from it in
+// seed, and draws from it in
 // the original's order. The noise maps interpolate on the x87, whose
 // arithmetic is the model's (rc::farith): each operation rounded to the
 // guest's precision control, in the original's order. The generator, the

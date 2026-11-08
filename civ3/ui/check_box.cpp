@@ -1,6 +1,5 @@
-// The check box (civ3/include/civ3/ui/check_box.h,
-// docs/re/engine-controls.md, "The check box"): its constructor, destructor
-// and reset, its rows and their marks.
+// The check box (civ3/include/civ3/ui/check_box.h): its constructor,
+// destructor and reset, its rows and their marks.
 
 #include "civ3/override.h"
 #include "civ3/ui/check_box.h"

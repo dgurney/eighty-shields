@@ -1,16 +1,15 @@
-// The scenario file read (civ3/game/biq/scenario_file.cpp, docs/re/bic.md, "The
-// file" and "Loading and writing"): the load sequence, which explodes the
-// file into a temporary one, loads it, and takes the default rules where it
-// has none; the loader, which reads the sections in any order and skips
-// those the request mask does not have; VER#'s reset and reader; and the sum of a
-// file that tells conquests.biq's rules apart; the writer and VER#'s
-// writer (civ3/game/biq/scenario_writer.cpp); and the scenario in a saved
-// game, its "BIC " record and the BIQ data after it
+// The scenario file read (civ3/game/biq/scenario_file.cpp): the load sequence,
+// which explodes the file into a temporary one, loads it, and takes the default
+// rules where it has none; the loader, which reads the sections in any order
+// and skips those the request mask does not have; VER#'s reset and reader;
+// and the sum of a file that tells conquests.biq's rules apart; the writer
+// and VER#'s writer (civ3/game/biq/scenario_writer.cpp); and the scenario in
+// a saved game, its "BIC " record and the BIQ data after it
 // (civ3/game/biq/saved_scenario.cpp). The other sections' readers are
 // section_readers.h's, their writers section_writers.h's.
 //
 // A request mask is five words of bits, as the scenario's sections_loaded
-// has them (docs/re/bic.md, "Sections"): word 0 the rules' sections, 1 the
+// has them: word 0 the rules' sections, 1 the
 // map's, 2 GAME and LEAD, 4 VER#, which the loader reads whatever the mask.
 #pragma once
 
@@ -54,10 +53,10 @@ uint32_t file_adler32(rc::Cpu& c, Scenario s, gaddr<const char> path);
 
 // The writer (path, mask): the file at `path` written anew, "BICQ", VER#
 // with the version 12.8, then the sections that the mask has, in the
-// original's order (docs/re/bic.md, "Loading and writing"); biq_size the
-// file's length. The mask's LEAD bit is cleared where the scenario has no
-// LEAD records or no human player. 0, or 6 where the file cannot be opened.
-// Only the mask's first three words are read.
+// original's order; biq_size the file's length. The mask's LEAD bit is
+// cleared where the scenario has no LEAD records or no human player. 0, or 6
+// where the file cannot be opened. Only the mask's first three words are
+// read.
 int32_t write_file(rc::Cpu& c, Scenario s, gaddr<const char> path, gaddr<uint32_t> mask);
 
 // VER#'s record to `file`: its length, its fields after it, and then the

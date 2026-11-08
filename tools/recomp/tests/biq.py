@@ -1,5 +1,5 @@
 """The overrides suite's states for the scenario's records of group 2
-(civ3/game/biq/, docs/re/bic.md, "BLDG, TECH, GOVT, RACE and CTZN"):
+(civ3/game/biq/):
 their records in a file, as a stream of the stdio world reads them, the
 scenario's arrays of them, and records in memory with lists of their own.
 gen_overrides.py's docstring lists the kinds:
@@ -50,12 +50,12 @@ ARRAY = {"BLDG": 0xBA4, "CTZN": 0xBA8, "GOVT": 0x3CD0, "RACE": 0x3CC8, "TECH": 0
 WINDOW = (0x848, 0x8E0)
 VERSION_MAJOR, VERSION_MINOR = 0x8D8, 0x8DC
 # Versions (major, minor) around 2.08 and 11.18, the game's 12.8 and 4.00:
-# files the loader takes, whose major is 2 to 12 (bic.md, VER#).
+# files the loader takes, whose major is 2 to 12 (scenario_load_file, 0x00594290).
 VERSIONS = [(12, 8), (2, 7), (2, 8), (2, 9), (11, 17), (11, 18), (11, 19), (4, 0), (2, 0), (12, 0)]
 
 COUNT_EDGES = [0, 1, 2, 3, 5, 8, M32, 0x80000000, 0xFFFFFFF0]
 RECORD_EDGES = 3
-# The governments' vtable (bic.md, GOVT), and edge states of as many records.
+# The governments' vtable, and edge states of as many records.
 GOVERNMENT_VTABLE = 0x00665454
 GOVERNMENT_EDGES = 8
 LENGTH_EDGES = [0, 1, 2, 3, 5, 8, 0x20, 0x100]
@@ -133,7 +133,7 @@ def government_bytes(rng: random.Random, lay, st, edge: int | None, vtable: int 
     """The bytes of government()'s record that it sets, its relations
     placed: a real scenario's record (real_biq), with the vtable its
     constructor sets and the relations its reader allocates. Every call of
-    set_relations allocates (bic.md, GOVT), so none is borrowed, and the
+    set_relations allocates, so none is borrowed, and the
     reader allocates for the count it reads, so none is null where it
     counts some."""
     g = world.GOVERNMENT
@@ -221,7 +221,7 @@ def civilization_bytes(rng: random.Random, lay, st, edge: int | None, vtable: in
         # the reader allocates its lists unchecked.
         c.set(data, counted, 0 if e != 1 else n)
         c.set(data, borrowed, int(e == 2))
-    # -2 to 2, to which assign clamps it (bic.md, RACE).
+    # -2 to 2, to which assign clamps it.
     c.set(data, "aggression", rng.choice((-2, -1, 0, 1, 2)))
     if vtable is not None:
         c.set(data, "vtable", vtable)

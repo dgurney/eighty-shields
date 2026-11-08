@@ -2,15 +2,15 @@
 # accepts as it does the heap audit's masked readers (heap-reads.toml): each
 # reads a byte of its own frame (or its caller's) that the original never
 # sets and copies it into a field that nothing reads, by reading
-# instruction, each with the documentation that says so.
+# instruction, each with the evidence that says so.
 #
 #   copy    copies the byte into a field nothing reads (the saves keep it)
 
 # The replay entry's setter (called by replay_add) copies the entry's last
 # byte from a local the caller leaves: the RPLE bytes 0x07 to 0x09 that a
-# saved game's replay holds unset (docs/re/saves.md, "What varies"). And
+# saved game's replay holds unset (the RPLE write, 0x0058aca0, saves them). And
 # the inlined copy constructor of a DataIO's derived class copies the base's
 # last_error (+0x04) from a stack temporary, which the constructor leaves
-# and only fail sets (docs/re/saves.md, "The object"; heap-reads.toml's copy
+# and only fail sets (heap-reads.toml's copy
 # of the same field for the CITY read).
 copy = [0x0058bea9, 0x004ab7b5]

@@ -1,5 +1,5 @@
-// Espionage's missions and their starts (civ3/include/civ3/game/espionage.h,
-// docs/re/espionage.md): the AI's choice of a mission, the nine starts that
+// Espionage's missions and their starts (civ3/include/civ3/game/espionage.h):
+// the AI's choice of a mission, the nine starts that
 // a person on the screen answers with popups and that an AI and the
 // espionage screen go through too, a mission's cost, its level of cost and
 // safety, its record and its payment. The original folds its string copies

@@ -1,7 +1,6 @@
 // The text field, a window's list of controls and the surface's markup
-// switch (civ3/include/civ3/ui/text_field.h, docs/re/interface.md, "The text
-// field"). The original inlines all but the text's setter, and the engine's
-// string wrappers.
+// switch (civ3/include/civ3/ui/text_field.h). The original inlines all but
+// the text's setter, and the engine's string wrappers.
 
 #include "civ3/override.h"
 #include "civ3/ui/text_field.h"

@@ -1,4 +1,4 @@
-// Exe-side sound proxies and channel policy (docs/re/engine-audio.md).
+// Exe-side sound proxies and channel policy.
 #include "civ3/engine/audio.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

@@ -21,9 +21,9 @@ heap's own links. A heap that lays out memory otherwise gives it something
 else.
 
 The audit follows the C runtime's heap only. jgl.dll links the debug C
-runtime, whose heap fills new blocks with 0xCD and freed ones with 0xDD
-(`docs/re/jgl.md`), so what its code reads of them does not depend on where
-they are. The engine's arena (`docs/re/engine.md`) hands out pieces of a
+runtime, whose heap fills new blocks with 0xCD and freed ones with 0xDD,
+so what its code reads of them does not depend on where
+they are. The engine's arena hands out pieces of a
 block of the heap, and is followed as that block. The exe's only call of an
 allocator past the C runtime's heap is a GlobalAlloc for the clipboard
 (0x00624b50).
@@ -101,19 +101,18 @@ other values could reach.
 ## The saves
 
 The bytes of the records that the poison changes, by record and size (a
-record's parts share its FOURCC) (`tools/tests/savediff.py`'s `UNSET`, which `--unset` leaves out, and
-`docs/re/saves.md`, "What varies"):
+record's parts share its FOURCC) (`tools/tests/savediff.py`'s `UNSET`, which `--unset` leaves out):
 
 | Record (size) | Bytes of its data | The object's fields |
 |---|---|---|
-| UNIT (0x1d8) | 0x3e-0x3f, 0x49-0x4b, 0x55-0x8f, 0xa0-0x19f, 0x1ac-0x1af, 0x1bd-0x1bf, 0x1c9, 0x1ce-0x1cf | the padding, the name past its first byte, the go-to's path, `unknown_1cc` (`docs/re/units.md`) |
+| UNIT (0x1d8) | 0x3e-0x3f, 0x49-0x4b, 0x55-0x8f, 0xa0-0x19f, 0x1ac-0x1af, 0x1bd-0x1bf, 0x1c9, 0x1ce-0x1cf | the padding, the name past its first byte, the go-to's path, `unknown_1cc` |
 | CTZN (0x12c) | 0x03-0x107 | the citizen's bytes from 0x23 to 0x127, of which only `unknown_20` is declared |
-| CITY (0x88), the city's fields from 0x20 | 0x09-0x0b, 0x34-0x37, 0x40-0x47, 0x49-0x4b, 0x81-0x83 | `unknown_29`, `old_founding_year`, `unknown_60`, `unknown_69`, `unknown_a1` (`docs/re/cities.md`) |
+| CITY (0x88), the city's fields from 0x20 | 0x09-0x0b, 0x34-0x37, 0x40-0x47, 0x49-0x4b, 0x81-0x83 | `unknown_29`, `old_founding_year`, `unknown_60`, `unknown_69`, `unknown_a1` |
 | CITY (0x94) | 0x03-0x17 | |
 | CITY (0x10), CTPG (0x10) | 0x09-0x0b | the CTPG's padding at 0x29 |
 | DATE (0x54) | 0x01-0x3f | the date's fields, not declared, of a city's founding date and the game's |
 | RPLE (0x0a) | 0x07-0x09 | the replay's entries' last bytes |
-| TILE (0x24), the tile's base | 0x02-0x03, 0x1d | `unknown_06`, `unknown_21` (`docs/re/map.md`) |
+| TILE (0x24), the tile's base | 0x02-0x03, 0x1d | `unknown_06`, `unknown_21` |
 | TILE (0x80), the tile's own | 0x76-0x77 | the padding at 0xce |
 
 ## What the game reads
@@ -158,7 +157,7 @@ The others don't depend on what they read:
   what the heap held until the field is written whole (a new terrain
   record's flags at `+0xe8`, a new tile's flags through clear_flags and its
   terrain's getter before reset sets them); no saved byte shows them;
-- **saved**: DCL's memcpy (`docs/re/dcl.md`), from the save's buffer into
+- **saved**: DCL's memcpy, from the save's buffer into
   the compressor's window: the compressed save holds the bytes, as the
   uncompressed one does;
 - **written to a file**: the HLE's writes of a file from guest memory (an

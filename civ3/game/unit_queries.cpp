@@ -1,9 +1,8 @@
-// The units' queries (civ3/include/civ3/game/unit.h, docs/re/units.md, "The
-// queries"): their abilities, those of the units in an army, their moves, hit
-// points, strengths and sight, and a unit type's move points. Where the
-// original passes the address of a local (the walks' next
-// slots, neighbor_offset's offsets), it stays where the original has it, and
-// the calls are below it.
+// The units' queries (civ3/include/civ3/game/unit.h): their abilities, those
+// of the units in an army, their moves, hit points, strengths and sight, and
+// a unit type's move points. Where the original passes the address of a local
+// (the walks' next slots, neighbor_offset's offsets), it stays where the
+// original has it, and the calls are below it.
 
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"

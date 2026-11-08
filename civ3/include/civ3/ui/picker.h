@@ -1,9 +1,9 @@
-// The picker (constructor `picker_construct`, 0x006208a0;
-// docs/re/engine-controls.md, "The picker"): a drop-down choice, its
-// current choice shown in a field with a button beside it, which opens
-// either a popup of the choices (where it has a parent, picker_set_parent)
-// or its own drop list, a list box. The game's screens make them for their
-// choices of a civilization, a difficulty, a map size and the like.
+// The picker (constructor `picker_construct`, 0x006208a0): a drop-down
+// choice, its current choice shown in a field with a button beside it, which
+// opens either a popup of the choices (where it has a parent,
+// picker_set_parent) or its own drop list, a list box. The game's screens
+// make them for their choices of a civilization, a difficulty, a map size
+// and the like.
 #pragma once
 
 #include "civ3/engine/flc.h"

@@ -1,5 +1,5 @@
-// The main screen's interface (C3X's Main_GUI; civ3/include/civ3/ui/main_screen.h,
-// docs/re/interface.md, "The interface"): its unit command buttons, set up
+// The main screen's interface (C3X's Main_GUI;
+// civ3/include/civ3/ui/main_screen.h): its unit command buttons, set up
 // for the selected unit, what its buttons do, and a click on the unit's
 // status panel.
 

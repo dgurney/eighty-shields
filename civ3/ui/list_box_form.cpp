@@ -1,5 +1,5 @@
-// The list box's methods of its form's part (civ3/include/civ3/ui/list_box.h,
-// docs/re/engine-controls.md, "The list box's form"), which its vtables'
+// The list box's methods of its form's part
+// (civ3/include/civ3/ui/list_box.h), which its vtables'
 // thunks reach with `this` the form: the box's own fields are below it (the
 // box at -0x64), its vbptr at -0x60. The thunks, `sub ecx, [ecx-4]` with
 // the vtordisp before the virtual base, and those of the surface and the

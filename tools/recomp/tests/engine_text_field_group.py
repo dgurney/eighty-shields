@@ -1,6 +1,5 @@
 """The text field group's states for the overrides suite
-(civ3/ui/text_field_group.cpp, docs/re/engine-controls.md, "The text field
-group").
+(civ3/ui/text_field_group.cpp).
 
 - text-field-group-memory: the memory the popup's choices construct it in
   (their member at 0x17c, `this` the group; its vbptr and virtual bases

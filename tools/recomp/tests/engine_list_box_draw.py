@@ -1,6 +1,5 @@
 """The list box's measure and its row's draw, for the overrides suite
-(civ3/ui/list_box_draw.cpp, docs/re/engine-controls.md, "The list box's
-measure and row").
+(civ3/ui/list_box_draw.cpp).
 
 - list-box-measured: a list box (engine_list_box.box's) as its owner leaves
   it for the measure: its rows' texts (some with a part after a '|') and

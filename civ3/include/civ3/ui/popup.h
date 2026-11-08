@@ -1,4 +1,4 @@
-// The popup (docs/re/interface.md, "The popup"): the form that every message,
+// The popup: the form that every message,
 // question and list of choices of the game shows, with its text, its
 // choices and its OK and Cancel buttons, which it lays out and runs as a
 // modal window. The game's own popup (get_popup_form) and those that the
@@ -274,7 +274,7 @@ int32_t popup_form_set_text(rc::Cpu& c, Popup self, gaddr<const char> script, ga
                             int32_t b, uint32_t flags, int32_t c6);
 
 // A line of the popup's text, its alignment from a leading "^" (alone 3,
-// before another byte 1, "^^" 2, docs/re/interface.md), first (`first`) or
+// before another byte 1, "^^" 2), first (`first`) or
 // last in its list. 1 if the list took it, 0 if not, 3 for no text.
 int32_t popup_add_text(rc::Cpu& c, Popup self, gaddr<const char> text, bool first);
 

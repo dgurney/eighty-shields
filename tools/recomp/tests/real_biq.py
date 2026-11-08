@@ -5,8 +5,8 @@ as the base of the records they make (README.md, "Reachable states"): a
 record of a real scenario is one the game reads, and an edge case varies it
 within what the game's readers or the editor give (data/limits.toml).
 
-docs/re/bic.md, "The file" and "Sections": each section is its tag, a count
-and as many records, each its length and its fields as the file has them;
+The file: each section is its tag, a
+count and as many records, each its length and its fields as the file has them;
 in memory a record of most sections holds the fields as in the file after
 a dword of the bytes its reader left unread (0 for a whole record). FLAV's
 records are nested and have no length, so the reading skips to the next
@@ -28,7 +28,7 @@ import random
 import struct
 
 # The sections whose records in memory are the file's fields after the
-# unread dword (bic.md's table, Left at 0x00), by their record's size.
+# unread dword, by their record's size.
 SIMPLE = {"BLDG": 0x110, "CTZN": 0x80, "CULT": 0x5C, "DIFF": 0x7C, "ERAS": 0x10C, "ESPN": 0xEC, "EXPR": 0x2C,
           "GOOD": 0x5C, "TECH": 0x74, "TFRM": 0x74, "WSIZ": 0x54, "VER#": 0x2D4}
 # Every section's tag, for the skip after FLAV.
@@ -132,7 +132,7 @@ def file_records(tag: str) -> list[bytes]:
 
 def unit_counts() -> list[tuple[int, int]]:
     """Each real scenario file's count of PRTO records and of its base types
-    among them (bic.md, base_unit_type_count)."""
+    among them (base_unit_type_count)."""
     return list(_unit_counts)
 
 

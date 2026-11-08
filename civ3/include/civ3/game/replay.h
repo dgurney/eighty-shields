@@ -1,8 +1,7 @@
-// The replay log, which the end-of-game replay shows (civ3/game/replay.cpp,
-// docs/re/saves.md, "The replay log"): a static object (0x00c88588), the
-// saved game's RPLS record, holding a std::list of
-// turns (RPLT), each a std::list of entries (RPLE) that the game adds as
-// things happen.
+// The replay log, which the end-of-game replay shows (civ3/game/replay.cpp):
+// a static object (0x00c88588), the saved game's RPLS record, holding a
+// std::list of turns (RPLT), each a std::list of entries (RPLE) that the
+// game adds as things happen.
 #pragma once
 
 #include "civ3/engine/dataio.h"

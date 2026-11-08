@@ -1,5 +1,5 @@
 """The overrides suite's test of PKWARE's Data Compression Library
-(civ3/dcl/dcl.cpp, docs/re/dcl.md): implode, explode and the CRC-32 that
+(civ3/dcl/dcl.cpp): implode, explode and the CRC-32 that
 their callbacks run, the overrides that overrides.toml marks `test = "dcl"`.
 
 They stream their data through the caller's callbacks, which random states
@@ -25,7 +25,7 @@ writes as the original reads them, at alignments
 of 0 to 3), the input (IN) and the output after it. Inputs too large for
 the spec are files in the build directory that the driver reads.
 
-The callbacks are guest functions like the game's (saves.md, 0x00607250):
+The callbacks are guest functions like the game's (0x00607250):
 cdecl (buffer, &size, param), where param is the stream, and like the
 game's they keep the count of bytes in their param's argument slot and
 run the CRC-32 over the buffer with it, which they keep in the stream. The
@@ -366,7 +366,7 @@ def random_explode(rng: random.Random, t: Tables) -> tuple[bytes, int]:
 
 
 # The saves and scenarios, and Civ3XInf.dat, the one other compressed file,
-# which the game decompresses to Extras\Jaimo.zip (docs/re/dcl.md).
+# which the game decompresses to Extras\Jaimo.zip.
 DCL_EXTENSIONS = (".sav", ".bic", ".biq", ".bix", "civ3xinf.dat")
 
 
@@ -460,8 +460,8 @@ def setup(rng: random.Random, st, fn: str, data: bytes | str, size: int, chunk: 
     work = WORK + rng.randrange(4)
     # The stale bytes operator new leaves in the work buffer are the state's,
     # not the fill's: the original reads them where the game's does, past the
-    # input in implode's window and before the output in explode's
-    # (docs/re/dcl.md, "Behaviour that the code keeps"), and its outcome
+    # input in implode's window and before the output in explode's,
+    # and its outcome
     # depends on them as the game's does.
     st.write(work, rng.randbytes(WORK_SIZE[fn]) if fn in WORK_SIZE else b"")
     out = IN + size + 0x1000 & ~0xFFF

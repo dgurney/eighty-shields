@@ -1,4 +1,4 @@
-// The serialisation base class (docs/re/saves.md, "Records"): the game calls
+// The serialisation base class: the game calls
 // it DataIO in its error messages. Every object that a saved game or a
 // scenario's record holds derives from it: the game, the scenario, the
 // dates, units and cities. It works on one block of the object's fields at a

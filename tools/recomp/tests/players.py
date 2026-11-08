@@ -1,4 +1,4 @@
-"""The overrides suite's players (civ3/game/player.cpp, docs/re/players.md):
+"""The overrides suite's players (civ3/game/player.cpp):
 the states of the `player` kind and the kinds that go with it
 (gen_overrides.py, README.md).
 
@@ -38,7 +38,7 @@ P = world.PLAYER
 FORMATS = [(0x18, 0x0A), (0x10, 0), (0x0F, 0), (0x0E, 0), (0x11, 1), (0x15, 3), (0x16, 2), (0x16, 5), (0x17, 6)]
 # The scenario's versions (major, minor) for the oldest format: 12.08, two
 # below 3.0, 3.0, and 2 + 100 * 0.01f, below 3.0 at 53 bits (the loader
-# takes a major of 2 to 12, and any minor: docs/re/bic.md, VER#).
+# takes a major of 2 to 12, and any minor: scenario_load_file, 0x00594290).
 BIQ_VERSIONS = [(12, 8), (2, 99), (2, 0), (3, 0), (2, 100)]
 # The scenario's counts: base unit types, BLDG, GOOD, PRTO and spaceship
 # parts.

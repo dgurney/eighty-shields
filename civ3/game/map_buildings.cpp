@@ -1,7 +1,6 @@
 // The removals of the colonies, airbases, radar towers and outposts, an
 // airbase's change of owner and the makers of the last three
-// (civ3/include/civ3/game/tile.h, docs/re/map.md, "The buildings' removals"
-// and "The buildings' makers").
+// (civ3/include/civ3/game/tile.h).
 //
 // The original reads the owners' counts through the players_ globals,
 // indexed by the owner, where it removes a building, and through the

@@ -1,5 +1,5 @@
-// The scenario's ERAS records (docs/re/bic.md, "The other sections"): the
-// four eras, with the names their researchers take.
+// The scenario's ERAS records: the four eras, with the names their
+// researchers take.
 #pragma once
 
 #include "civ3/crt/runtime.h"

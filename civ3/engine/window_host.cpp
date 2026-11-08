@@ -1,8 +1,7 @@
 // The window that the game's own (host) window takes its frame from
 // (0x00cad30c): set by window_set_host, which moves the host window over
 // its outer rectangle; and the pointer's conversion to a window's
-// coordinates, which subtracts the host window's corner for that window (docs/re/engine-windows.md, "The host
-// window").
+// coordinates, which subtracts the host window's corner for that window.
 #include "civ3/ui/controls.h"
 
 CIV3_HAND_WRITTEN(window_outer_rect);

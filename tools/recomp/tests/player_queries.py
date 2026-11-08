@@ -1,6 +1,5 @@
 """The players' queries of techs and wonders for the overrides suite
-(gen_overrides.py; civ3/game/player_queries.cpp, docs/re/players.md, "Techs,
-wonders and sight"). gen_overrides registers the kinds among its combined
+(gen_overrides.py; civ3/game/player_queries.cpp). gen_overrides registers the kinds among its combined
 ones, whose edge cases combine:
 
 - query-player: the address of a player (world.PLAYER) of random bytes but

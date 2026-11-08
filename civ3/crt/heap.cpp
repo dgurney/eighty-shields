@@ -1,4 +1,4 @@
-// The C runtime's heap (docs/re/crt.md, "The heap"): operator new and delete,
+// The C runtime's heap: operator new and delete,
 // malloc, calloc, realloc, free and _msize, the retries through the new
 // handler, and the heap's set-up.
 //

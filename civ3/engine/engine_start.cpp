@@ -1,8 +1,8 @@
-// The engine's start and shutdown (docs/re/engine-windows.md, "Start and
-// shutdown"): jgl loaded and its window made, then the subsystems that the
-// start's flags ask for, each of which can fail the start with its code;
-// and the shutdown, which releases them all whatever was started. The
-// cursor's static sprite, which a start option would load, lives with them.
+// The engine's start and shutdown: jgl loaded and its window made, then the
+// subsystems that the start's flags ask for, each of which can fail the
+// start with its code; and the shutdown, which releases them all whatever
+// was started. The cursor's static sprite, which a start option would load,
+// lives with them.
 #include "civ3/override.h"
 #include "platform/input.h"
 
@@ -45,7 +45,7 @@ namespace {
 // metrics and the timers. The other options' subsystems (radio and check
 // boxes' sprites, the dialogs' defaults, the cursor's sprite, the sine
 // table, the string pool) are never started, though the shutdown releases
-// them (docs/re/engine-windows.md).
+// them.
 enum Flag : uint32_t {
 	interface = 0x1,
 	palettes = 0x2,

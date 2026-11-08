@@ -1,5 +1,5 @@
-// The menu bar window (docs/re/interface.md, "The menu bar"): a form whose
-// titles open context menus, which pass their choice back to it.
+// The menu bar window: a form whose titles open context menus, which pass
+// their choice back to it.
 
 #include "civ3/override.h"
 #include "civ3/ui/context_menu.h"

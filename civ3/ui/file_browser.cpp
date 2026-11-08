@@ -1,5 +1,4 @@
-// The file browser (civ3/include/civ3/ui/file_browser.h, docs/re/interface.md,
-// "The file browser").
+// The file browser (civ3/include/civ3/ui/file_browser.h).
 //
 // The original moves between folders with SetCurrentDirectoryA, lists the
 // current one with FindFirstFileA(".\*"), looks the names it is given up

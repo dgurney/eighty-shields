@@ -3,7 +3,7 @@
 // the input that another window held let go and the arrow cursor shown;
 // then, unless it only opens (flag 2), the frames pumped while it stays
 // the top and its slot 0x118 says it runs, until the poll callback, where
-// there is one, ends it (1) (docs/re/engine-windows.md, "The modal loop").
+// there is one, ends it (1).
 #include "civ3/ui/controls.h"
 #include "platform/input.h"
 

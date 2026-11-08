@@ -1,7 +1,6 @@
-// The list part (docs/re/engine-controls.md, "The list part"): the list
-// box's and the popups' choices' second virtual base, which holds the rows
-// (a name list) and the box's place and look. Its defaults come from the
-// image and from what the startup's setters left.
+// The list part: the list box's and the popups' choices' second virtual
+// base, which holds the rows (a name list) and the box's place and look. Its
+// defaults come from the image and from what the startup's setters left.
 //
 // The original inlines the name list's clear in each of its functions: its
 // rows' items and nodes are deleted through their virtual bases' deleting

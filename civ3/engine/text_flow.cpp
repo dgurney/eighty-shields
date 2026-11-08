@@ -1,5 +1,4 @@
-// Wrapped text, text in a rectangle and the incremental paragraph cursor
-// (docs/re/engine-drawing.md, "Wrapped text and the paragraph cursor").
+// Wrapped text, text in a rectangle and the incremental paragraph cursor.
 //
 // A wrap gives surface_wrap_text the width left in a dword that it lowers by
 // what it takes; that dword stays in guest memory, a slot below the entry esp

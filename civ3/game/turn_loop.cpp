@@ -1,4 +1,4 @@
-// The loop that orders a turn (docs/re/players.md, "The turn loop"): the
+// The loop that orders a turn: the
 // turn between the players' (perform_interturn), with each AI's start of
 // turn and units' turns, the production phases and the world's turn; a
 // player's units' start of turn; the two most cultured cities marked; the

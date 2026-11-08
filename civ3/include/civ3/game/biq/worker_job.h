@@ -1,5 +1,5 @@
-// The scenario's TFRM records, the workers' jobs (docs/re/bic.md, "The other
-// sections"): mines, roads, airfields and the others.
+// The scenario's TFRM records, the workers' jobs: mines, roads, airfields
+// and the others.
 #pragma once
 
 #include "civ3/crt/runtime.h"

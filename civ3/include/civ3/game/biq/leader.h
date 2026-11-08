@@ -1,7 +1,6 @@
-// The scenario's LEAD records, its players as the scenario sets them up
-// (docs/re/bic.md, "The other sections"). The game's players are another
-// structure (civ3::Player), which the scenario's start from. The record's
-// functions are in civ3/game/biq/leader.cpp.
+// The scenario's LEAD records, its players as the scenario sets them up. The
+// game's players are another structure (civ3::Player), which the scenario's
+// start from. The record's functions are in civ3/game/biq/leader.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"

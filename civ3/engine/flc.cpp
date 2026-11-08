@@ -1,7 +1,7 @@
-// The engine's FLC decoder (docs/re/engine.md, "FLC animations"): open reads
-// the file into memory and makes the tables of its frames, and decode_frame
-// plays a direction's frames into the player's sprite up to the one asked
-// for, through the chunk handlers, which write the pixels into jgl's sprite.
+// The engine's FLC decoder: open reads the file into memory and makes the
+// tables of its frames, and decode_frame plays a direction's frames into the
+// player's sprite up to the one asked for, through the chunk handlers, which
+// write the pixels into jgl's sprite.
 //
 // The decoder keeps the original's quirks: COLOR_64 palettes are not scaled
 // from 6 to 8 bits, DELTA_FLI chunks are ignored, the pixels are written
@@ -527,7 +527,7 @@ CIV3_THISCALL(flc_chunk, 3) {
 // chunk's entries are loaded as they are, without scaling them to 8 bits.
 // The palette's methods are inlined. The original copies 16 bytes at
 // a time with movdqu when the CPU-info library at start-up has found SSE2,
-// and the rest by dwords and bytes (docs/re/exe-os.md, 11). The library is
+// and the rest by dwords and bytes. The library is
 // dropped (civ3/libs/cpu_info.cpp), so its flag stays 0, and this is the
 // copy by dwords and bytes.
 CIV3_THISCALL(flc_color, 1) {

@@ -1,8 +1,7 @@
 // The text field's virtual-base thunks and the two methods its window part
-// shares with the text field's other bases (docs/re/engine-windows.md,
-// "The text field's thunks"). The text field (vtables at 0x00671df0,
-// 0x00671dfc and 0x00671e10, constructor at 0x0061f4a0) derives virtually
-// from the form: each base's thunk takes the vtordisp that the
+// shares with the text field's other bases. The text field (vtables at
+// 0x00671df0, 0x00671dfc and 0x00671e10, constructor at 0x0061f4a0) derives
+// virtually from the form: each base's thunk takes the vtordisp that the
 // constructor left before its vtable (MSVC's `sub ecx, [ecx-4]`) off
 // `this`, then reaches the method of the full object.
 #include "civ3/crt/runtime.h"

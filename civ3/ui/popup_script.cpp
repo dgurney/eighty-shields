@@ -1,8 +1,7 @@
-// The popup's script reader (docs/re/engine-controls.md, "The popup's
-// script"): its slot 0x170, which fills a popup from a section of the
-// script (Text\script.txt): its lines of text, its choices or a text
-// field's lines, and the '#' words that set its look, its choices' kind,
-// its sounds, its picture and its buttons' texts.
+// The popup's script reader: its slot 0x170, which fills a popup from a
+// section of the script (Text\script.txt): its lines of text, its choices or
+// a text field's lines, and the '#' words that set its look, its choices'
+// kind, its sounds, its picture and its buttons' texts.
 #include "civ3/crt/strings.h"
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"

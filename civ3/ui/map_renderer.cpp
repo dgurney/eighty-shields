@@ -1,6 +1,5 @@
-// The map's renderer (civ3/include/civ3/ui/map_renderer.h,
-// docs/re/interface.md, "The map's renderer"): the slots that draw a tile's
-// layers and the tiles.
+// The map's renderer (civ3/include/civ3/ui/map_renderer.h): the slots that
+// draw a tile's layers and the tiles.
 
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"

@@ -20,7 +20,7 @@
 // -m recomp value-coverage, #106) is the platform's, the media's and the
 // interface's, freed memory, and these, which are not the game's state:
 // - the dates' bytes but for the year, which the game copies from a stack
-//   temporary that nothing set (docs/re/saves.md, "Dates");
+//   temporary that nothing set (docs/re/stack.md, "Loading the date's bytes");
 // - the replay's cursors, the nodes that its write and read are at;
 // - a citizen's 0x23 to 0x127, which nothing sets: a new citizen holds the
 //   heap's bytes there and a read one the save's (docs/re/heap.md, "The
@@ -961,7 +961,7 @@ void walk(Hasher& h) {
 	h("tile_units", TileUnits(mem, globals::tile_units));
 	h("trade_net", TradeNet(mem, globals::trade_net));
 	h("replay", Replay(mem, globals::replay));
-	// The C runtime's rand, in the main thread's data block (docs/re/rand.md).
+	// The C runtime's rand, in the main thread's data block.
 	const uint32_t tls = rc::current_thread()->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
 	if (const uint32_t ptd = rc::rd32(mem, tls)) h("holdrand", Field<uint32_t>(mem, ptd + 0x14));
 }

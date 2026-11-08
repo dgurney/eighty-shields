@@ -1,6 +1,5 @@
 // The victory conditions and the end of the game
-// (civ3/include/civ3/game/victory.h, docs/re/players.md, "What ends a game"
-// and "The end of the game"). The original copies strings as words and
+// (civ3/include/civ3/game/victory.h). The original copies strings as words and
 // dwords.
 //
 // The check's frame is some 0x4fa0 bytes, of which only the popups, the

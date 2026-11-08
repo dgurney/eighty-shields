@@ -1,6 +1,6 @@
-// The score and its history (civ3/game/score.cpp, docs/re/players.md, "The
-// score"): a player's score of the turn and its parts, their averages over
-// the turns with the victory locations' points, the culture a civilization
+// The score and its history (civ3/game/score.cpp): a player's score of the
+// turn and its parts, their averages over the turns with the victory
+// locations' points, the culture a civilization
 // needs to win, and the history of the turns' scores that the game keeps
 // (the HIST record).
 #pragma once

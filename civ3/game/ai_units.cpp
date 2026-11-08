@@ -1,4 +1,4 @@
-// The AI's units (docs/re/units.md, "The AI"; #217): the dispatcher that the
+// The AI's units (#217): the dispatcher that the
 // unit's turn calls, the escort's following of the unit it escorts, the
 // sacrifice of a wounded unit of a foreign race, and the unit's AI slots
 // (0x14 to 0x28, 0x38) as far as these call them.
@@ -1031,7 +1031,7 @@ void ai_king(Cpu& c, Unit u) {
 // fortifies; without one it stays or goes for cover (guard_alone).
 //
 // The production's turns are those of an order of the original's frame,
-// 8 below the entry esp, that it never sets (docs/re/units.md, "The AI"):
+// 8 below the entry esp, that it never sets:
 // what the dispatcher's call of Unit_ai_can_sacrifice leaves there, the
 // unit's address as its id and the dispatcher's return address as its
 // kind, which the turns read only as none of nothing, improvement and unit:

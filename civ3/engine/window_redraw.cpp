@@ -1,6 +1,6 @@
 // A form's area drawn again and shown: the windows over it redrawn into the
 // screen, back to front, the software cursor's background saved under it,
-// and the rectangle presented (docs/re/engine-windows.md, "Redrawing").
+// and the rectangle presented.
 #include "civ3/ui/controls.h"
 #include "platform/rect.h"
 
@@ -122,8 +122,7 @@ CIV3_THISCALL(window_redraw_area, 1) {
 // slot 0x140 with -1, then its drawing owner's slot 0x13c), then the
 // software cursor's background saved again where the rectangle covers it.
 // The original would start from the window named at ui_defaults+0x18 and
-// stop at `from`'s owner, but nothing sets that cell
-// (docs/re/engine-windows.md, "The window manager").
+// stop at `from`'s owner, but nothing sets that cell.
 CIV3_CDECL(windows_redraw) {
 	const uint32_t rect = A(0);
 	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::window_drawing_count));

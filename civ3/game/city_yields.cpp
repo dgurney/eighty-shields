@@ -1,5 +1,5 @@
-// The city's yields, corruption and happiness (civ3/include/civ3/game/city.h,
-// docs/re/cities.md, "Yields, corruption and happiness"): the yields of the
+// The city's yields, corruption and happiness (civ3/include/civ3/game/city.h):
+// the yields of the
 // tiles it works, its production and commerce after corruption and waste,
 // the corruption itself, the number of cities a player's corruption rules
 // allow for, and its citizens' moods.

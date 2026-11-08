@@ -1,5 +1,5 @@
 """The units' queries for the overrides suite (gen_overrides.py;
-civ3/game/unit_queries.cpp, docs/re/units.md, "The queries"). gen_overrides
+civ3/game/unit_queries.cpp). gen_overrides
 registers the kinds among its combined ones, whose edge cases combine:
 
 - query-unit: the address of a unit of a world, which the kind writes to
@@ -397,7 +397,7 @@ def unit_types(rng: random.Random, n: int) -> harness.Sparse:
                   "shield_cost": rng.choice((10, 10, 20, 30, 40, 60, 100)), "zone_of_control": rng.choice((0, 1, 1)),
                   "requires_support": rng.choice((0, 1, 1, 1)),
                   "hit_point_bonus": rng.randrange(2), "abilities": few(rng, TESTED + FILTERED + MOVING + PATH + NAVY + LEADERS, 0.25),
-                  # No PRTO field sets it: 0 everywhere (docs/re/bic.md).
+                  # No PRTO field sets it: 0 everywhere.
                   "more_abilities": 0}
         for field, v in values.items():
             data.pack_into("<I", at + TYPE[field], v & M32)
@@ -421,8 +421,8 @@ def unit_types(rng: random.Random, n: int) -> harness.Sparse:
         if i < STARTING:
             # Every real scenario has units that every civilization can
             # build from the start, of no tech, resource or upgrade, land
-            # units of no special kind (docs/re/cities.md, "Units it can
-            # build"): its Workers (the first type here) and a defender (the
+            # units of no special kind:
+            # its Workers (the first type here) and a defender (the
             # second, of the AI's defence strategy, which the cheapest
             # defender looks for), so a city can always build both.
             data.pack_into("<I", at + TYPE["abilities"], data.unpack_from("<I", at + TYPE["abilities"])[0] & ~ALWAYS_EXCLUDED)
@@ -478,8 +478,8 @@ def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntype
     """A spawned unit (world.unit_init) with the fields the queries read
     chosen as the game's units have them: a type, a level, its army or
     transport, its flags of the attack this turn and the others the game
-    sets (the record's), moves used in thirds, its orders (docs/re/units.md,
-    the states up to 0x22) and whom it escorts."""
+    sets (the record's), moves used in thirds, its orders (unit_set_state,
+    0x005b3040: the states up to 0x22) and whom it escorts."""
     data = harness.Sparse(size or (ZOC_UNIT_SIZE if animated else UNIT_SIZE))
     world.unit_init(data)
     if len(data) >= 0x38E:
@@ -519,7 +519,7 @@ def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntype
 
 
 # The escorters' slots that a unit's constructor resets its vector to, each
-# free (-1): docs/re/units.md, "The escorters".
+# free (-1).
 ESCORTER_SLOTS = 10
 
 
@@ -530,8 +530,8 @@ def escorters(lay, st, unit: int):
                                                 first + 4 * ESCORTER_SLOTS))
 
 
-# The flags of a unit's status that the game sets (docs/re/units.md,
-# "Fields", and the values of real games' units): bit 1, the air recon's
+# The flags of a unit's status that the game sets (0x005b3ab4,
+# 0x005c74b1 and 0x0056be83, and the values of real games' units): bit 1, the air recon's
 # bit 3, bits 4 to 6 and the sentry's 7 and 8, one at a time but for 1 and
 # 6 together; bit 2, the attack this turn, is each state's own choice.
 STATUSES = (0, 0, 0, 2, 8, 16, 32, 64, 128, 256, 66)
@@ -763,7 +763,7 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     # and a city's citizens' and buildings' against a bombard), which the
     # odds and the bombards add to a defence: as the editor allows them, none
     # negative.
-    # A city's against a bombard the standard rules' 16 (docs/re/bic.md),
+    # A city's against a bombard the standard rules' 16,
     # as real games' rules have it: a bombard's odds divide by the
     # bombarder's strength plus it, and a type may have no strength.
     for name in DEFENCE_BONUSES:
@@ -891,7 +891,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if on_map:
         ux, uy = rng.randrange(w), rng.randrange(h)
     else:
-        # Off the map, as init leaves a unit (docs/re/units.md, x and y).
+        # Off the map, as init leaves a unit.
         ux, uy = -1, -1
     # The ids of the unit list's slots: the unit, its army's units, units
     # whose container is no army or none, and units around it.
@@ -1258,8 +1258,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "query-bombarder":
         # A unit that bombards a defender's attacker: one with a bombard
-        # strength, as the game's pick of it (fighter_defensive_bombarder,
-        # docs/re/combat.md) skips the units without one.
+        # strength, as the game's pick of it (fighter_defensive_bombarder)
+        # skips the units without one.
         u = make_world(rng, lay, st, places, guests, ctx, edge)
         t = ctx["unit-rules"]["types"] + TYPE_SIZE * read32(st, u + UNIT["type"])
         if not read32(st, t + TYPE["bombard_strength"]):

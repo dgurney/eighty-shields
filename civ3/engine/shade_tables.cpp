@@ -1,6 +1,6 @@
-// The explosions' shade tables (docs/re/engine-drawing.md, "The shade
-// tables"): for each 16-bit colour, its shades at 15 brightnesses, then its
-// blends toward each of up to 16 of a palette's colours.
+// The explosions' shade tables: for each 16-bit colour, its shades at 15
+// brightnesses, then its blends toward each of up to 16 of a palette's
+// colours.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
@@ -81,7 +81,7 @@ CIV3_CDECL(shade_tables_make) {
 	if (jgl_palette) civ3::virtual_at(c, depth, jgl_palette, entries_slot, {rgb, 0, 0x100});
 	// Without a palette (the PCX not read: the install without the file)
 	// the original reads its buffer unset; it has no colours here
-	// (docs/re/engine-drawing.md, "The shade tables").
+	// (docs/re/departures.md, "The shade tables without a palette").
 	Colour colours[most_colours];
 	int32_t found = 0;
 	for (int32_t i = 0; jgl_palette && i < 0x100 && found < most_colours; ++i) {

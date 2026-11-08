@@ -1,7 +1,6 @@
-// The tile's methods (docs/re/map.md, "The vtable" and "The tile's other
-// methods"): its vtable's and its base's slots, which game code calls
-// through the vtable, and the few that it calls directly, native functions
-// (civ3/native.h) in civ3/game/tile_methods.cpp, and the resets in
+// The tile's methods: its vtable's and its base's slots, which game code
+// calls through the vtable, and the few that it calls directly, native
+// functions (civ3/native.h) in civ3/game/tile_methods.cpp, and the resets in
 // civ3/game/tile.cpp. Where the original calls a method
 // through the vtable, so does its hand-written version (Tile::call_virtual),
 // so that a base tile, whose constructor runs with the base's vtable, gets
@@ -26,8 +25,7 @@ struct Player;
 struct Unit;
 
 // The objects of the lists of the colonies, airbases, radar towers and
-// outposts, by the tile's `building` (docs/re/map.md, "The tile's other
-// methods"), as far as the tile reads them.
+// outposts, by the tile's `building`, as far as the tile reads them.
 struct MapBuildingLayout {
 	static constexpr bool partial = true;
 
@@ -203,7 +201,7 @@ int32_t city_owner(rc::Cpu& c, Tile t);
 int32_t building_owner(rc::Cpu& c, Tile t);
 // The terrain and its base, then the map told of (x, y) unless both are -1.
 void set_terrain_at(rc::Cpu& c, Tile t, int32_t type, int32_t x, int32_t y);
-// The base's fields, the version and the terrain (docs/re/map.md, "Tiles").
+// The base's fields, the version and the terrain.
 void reset(rc::Cpu& c, Tile t, int32_t type);
 
 } // namespace base
@@ -230,27 +228,25 @@ bool has_road_for(rc::Cpu& c, Tile t, uint8_t player);
 namespace civ3::buildings {
 
 // The removals of the colonies, airbases, radar towers and outposts
-// (civ3/game/map_buildings.cpp, docs/re/map.md, "The buildings' removals"):
-// the tile's building and the building's overlay bit off its tile, the
-// game's and the owner's counts one less, its slot of its list freed, and
-// the owner's sight from it taken away where no other building of its
-// sees the tile; a colony's tile its road and railroad where the owner
-// lacks their worker jobs' techs; a radar tower's tiles their radar cover
-// where no other tower of the owner's covers them. With `recompute`, the
-// trade net recomputes the resources. A transfer gives an airbase to
-// another owner, or for player 0 removes it.
+// (civ3/game/map_buildings.cpp): the tile's building and the building's
+// overlay bit off its tile, the game's and the owner's counts one less, its
+// slot of its list freed, and the owner's sight from it taken away where no
+// other building of its sees the tile; a colony's tile its road and railroad
+// where the owner lacks their worker jobs' techs; a radar tower's tiles
+// their radar cover where no other tower of the owner's covers them. With
+// `recompute`, the trade net recomputes the resources. A transfer gives an
+// airbase to another owner, or for player 0 removes it.
 void remove_colony(rc::Cpu& c, MapBuilding b, bool recompute);
 void remove_airbase(rc::Cpu& c, MapBuilding b, bool recompute);
 void transfer_airbase(rc::Cpu& c, MapBuilding b, int32_t player);
 void remove_radar_tower(rc::Cpu& c, MapBuilding b);
 void remove_outpost(rc::Cpu& c, MapBuilding b);
-// The player's new airbase, radar tower or outpost at (x, y) (docs/re/map.md,
-// "The buildings' makers"): none where the tile has one already or where
-// `id` names one of its list; else put in its list at `id`, or in a new
-// slot for -1, the tile's building, the owner's and the game's counts one
-// more, and the object placed (its own method: the overlay bit, the
-// owner's sight and, for an airbase with `recompute`, the trade net's
-// resources). The airbase's maker returns it.
+// The player's new airbase, radar tower or outpost at (x, y): none where the
+// tile has one already or where `id` names one of its list; else put in its
+// list at `id`, or in a new slot for -1, the tile's building, the owner's and
+// the game's counts one more, and the object placed (its own method: the
+// overlay bit, the owner's sight and, for an airbase with `recompute`, the
+// trade net's resources). The airbase's maker returns it.
 MapBuilding add_airbase(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id, bool recompute);
 void add_radar_tower(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id);
 void add_outpost(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id);
@@ -263,11 +259,10 @@ namespace civ3::map {
 // and its list the building its id names.
 void remove_radar_tower(rc::Cpu& c, Map m, int32_t x, int32_t y);
 void remove_outpost(rc::Cpu& c, Map m, int32_t x, int32_t y);
-// The terrain of (x, y) changed (civ3/game/worker_jobs.cpp, docs/re/map.md,
-// "The terrain's change"): set (the tile's set_terrain_at), and where its
-// base terrain changes, set back unless each of the four groups of tiles
-// whose corner it is has four base terrains; else its neighbours drawn
-// anew.
+// The terrain of (x, y) changed (civ3/game/worker_jobs.cpp): set (the tile's
+// set_terrain_at), and where its base terrain changes, set back unless each
+// of the four groups of tiles whose corner it is has four base terrains;
+// else its neighbours drawn anew.
 void change_tile_terrain(rc::Cpu& c, Map m, int32_t terrain, int32_t x, int32_t y);
 // How many base terrains the four tiles around the corner at (x, y) have:
 // those at (x, y - 1), (x - 1, y), (x + 1, y) and (x, y + 1), a coast's

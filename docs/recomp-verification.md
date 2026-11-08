@@ -89,8 +89,7 @@ within a known difference's bound (`known.py`): the untranslated
 `shld`/`shrd r16` in the sweep, x87 values held as doubles in the x87 and
 forms suites, and 47 in five game functions (the Cyrix check, two parts of
 jgl's CRT `exp()` and the FDIV workaround, see below). The exe's own code
-adds `movdqu` to the forms (the FLC palette copy, `docs/re/engine.md`, "FLC
-animations").
+adds `movdqu` to the forms (the FLC palette copy).
 
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
@@ -176,7 +175,7 @@ in `jgl.dll`; their distinct instructions fall into about 700 forms (iced
   0x62d100, 0x642210 and 0x642290, behind a `cpuid` check the runtime
   answers with "no". All of these but the traps are the CPU-info library's,
   which only the build without hand-written code still runs: the others
-  drop it (`docs/re/exe-os.md`, section 11). The other forms excluded before (`in`, `out`, `iretd`,
+  drop it. The other forms excluded before (`in`, `out`, `iretd`,
   `retf`, `into`, `sti`, `str`, `aam`, `salc`) only occurred in data decoded
   as code, which the stricter code-pointer scan (fix 10) no longer finds.
 
@@ -579,7 +578,7 @@ turns without a trap.
     flags and DF). In the game, the 286 check 0x6423b0 sets bits 12-15 with
     `popf` and sees a 286 where none stick, which the runtime made it do;
     it is part of the CPU-info code whose output nothing reads, which is
-    dropped now (`docs/re/exe-os.md`, section 11).
+    dropped now.
 
 25. **`fscale` and `fxtract` special values** (`runtime/include/rc/guest.h`).
     `fscale(+-0, +inf)` and `fscale(+-inf, -inf)` gave +-0 and +-inf where

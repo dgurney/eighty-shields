@@ -12,8 +12,7 @@
 # where memory is. A saved game is the game's state without most of that, so a
 # function that allocates or lays out memory differently while the game
 # behaves the same changes the state hashes but not the save. It is not free of
-# memory noise either: some records carry memory the game never initialised
-# (docs/re/saves.md, "What varies").
+# memory noise either: some records carry memory the game never initialised.
 # The screen hashes cover what the game drew, which neither holds; its text
 # is drawn with FreeType, so they too are of one machine.
 #
@@ -29,8 +28,7 @@
 # With VALUE_DUMP_DIR set, each session writes the values its value hashes
 # hash, with their paths, to <dir>/<session>/<n>_values.txt, for diffing.
 # With GOLDEN_UNSET=ignore, a save hashes without the bytes the game saves
-# without having set them (savediff.py --hash --unset, docs/re/saves.md,
-# "What varies"), which a heap that lays out memory otherwise changes.
+# without having set them (savediff.py --hash --unset), which a heap that lays out memory otherwise changes.
 #
 # The sessions are in tools/tests/golden-sessions.sh. With --sessions=<name>,...
 # (before the build dir), only those play; --list prints each session on a

@@ -1,5 +1,4 @@
-"""The picker's states for its draw, creation, choices and input (civ3/ui/picker.cpp,
-docs/re/engine-controls.md, "The picker's methods").
+"""The picker's states for its draw, creation, choices and input (civ3/ui/picker.cpp).
 
 - picker-shown: a picker as its screen has it made, created and drawn:
   engine_picker's picker with its choices (a screen adds them before it

@@ -1,4 +1,4 @@
-// The serialisation base class, DataIO (docs/re/saves.md, "Records"): its
+// The serialisation base class, DataIO: its
 // constructor and destructor, the block a record holds (set_block), the
 // record's write and read, the dispatch between them (serialize), its sizes
 // and its error message. Every record of a saved game and a scenario goes

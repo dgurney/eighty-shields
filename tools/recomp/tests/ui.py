@@ -1,5 +1,5 @@
 """The interface's objects, for the overrides suite's states (gen_overrides.py;
-civ3/ui/, docs/re/interface.md): popups with their text's list and their
+civ3/ui/): popups with their text's list and their
 list of choices.
 
 Kinds (README.md, "overrides"):
@@ -491,8 +491,8 @@ def vtable_of(lay, st, slots: dict[int, str], guests: dict[str, int]) -> int:
 
 def font(rng: random.Random, lay, st, guests: dict[str, int] | None = None) -> int:
     """A font of the font table (font_table_get), as far as the interface
-    reads it: its jgl font at +4 (a font object of 0x24 bytes, docs/re/jgl.md,
-    2.7, which jgl clears where it destroys one, so none now and then), and
+    reads it: its jgl font at +4 (a font object of 0x24 bytes,
+    which jgl clears where it destroys one, so none now and then), and
     the metrics jgl writes into it, the ascent at +8, the height at +0xc and
     the descent at +0x10 (the line height the ascent and descent, or the
     height where the ascent is negative). With the drawing world's guests,
@@ -1081,11 +1081,11 @@ def main_screen_keys(rng: random.Random, lay, st, edge: int | None, guests: dict
         st.write(unit, d(vtable_of(lay, st, {0x2C: "unit_count_2c", 0x50: "thiscall3"}, guests)))
     rules = (ctx or {}).get("unit-rules")
     # A bombard's odds divide by the bombarder's strength plus the city's
-    # defence, the RULE's citizen or building bonus times its tiles' bonuses
-    # (docs/re/combat.md, "Bombardment"): a rules file whose bombarding unit
+    # defence, the RULE's citizen or building bonus times its tiles' bonuses:
+    # a rules file whose bombarding unit
     # has no strength and whose city no defence is one in which the game
     # cannot bombard a city. Where the unit's type has none, the city's
-    # defence is the standard rules' (16, docs/re/bic.md).
+    # defence is the standard rules' (16).
     if unit and rules:
         from . import invariants, unit_queries
         mem = invariants.Memory(st.writes)
@@ -1443,7 +1443,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
                 if r.unpack_from("<I", at + world.INT_LIST.offset("first"))[0]:
                     ranges.reached(st, a + size * k + at + world.INT_LIST.offset("first"),
                                    "a telepad list the PRTO reader allocated for a count the file gives "
-                                   "(bic.md, PRTO), which the teleport reads (docs/re/units.md)")
+                                   "(unit_type_read, 0x005e54b0), which the teleport reads")
         return a
     if base == "debug-experience":
         # The scenario's experience levels (EXPR, 0x2c bytes, its name at 4),

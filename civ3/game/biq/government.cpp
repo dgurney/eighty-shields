@@ -1,6 +1,6 @@
-// The scenario's governments, its GOVT section (docs/re/bic.md, "BLDG, TECH,
-// GOVT, RACE and CTZN"): a record's constructor, destructor, relations,
-// reader and write, the array's resize and the section's reader.
+// The scenario's governments, its GOVT section: a record's constructor,
+// destructor, relations, reader and write, the array's resize and the
+// section's reader.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"

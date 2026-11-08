@@ -1,5 +1,4 @@
-// The animator (civ3/include/civ3/ui/animator.h, docs/re/interface.md, "The
-// animator"): its frame.
+// The animator (civ3/include/civ3/ui/animator.h): its frame.
 
 #include "civ3/game/map.h"
 #include "civ3/override.h"

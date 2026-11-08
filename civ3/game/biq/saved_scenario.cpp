@@ -1,5 +1,4 @@
-// The scenario in a saved game (civ3/include/civ3/game/biq/scenario_file.h,
-// docs/re/bic.md, "Loading and writing").
+// The scenario in a saved game (civ3/include/civ3/game/biq/scenario_file.h).
 //
 // A saved game's first record is the scenario's "BIC " record, its bytes
 // 0x124 to 0x32f (biq_size, the folder and the file), and the BIQ data

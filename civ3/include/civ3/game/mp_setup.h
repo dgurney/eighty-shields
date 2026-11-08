@@ -1,5 +1,5 @@
-// The network game's setup as the main menu resets it (civ3/ui/front_end.cpp,
-// docs/re/interface.md, "The front end"): its eight slots, each a name
+// The network game's setup as the main menu resets it
+// (civ3/ui/front_end.cpp): its eight slots, each a name
 // (globals::mp_slot_names, 0x104 bytes each) and two words.
 #pragma once
 

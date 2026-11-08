@@ -1,7 +1,6 @@
-// A player's start of turn (civ3/include/civ3/game/player.h, docs/re/players.md,
-// "The player's start of turn"): its begin_turn (the vtable's slot 0x40) and
-// the review of its units (slot 0x3c), which perform_interturn calls for
-// each player before its units move.
+// A player's start of turn (civ3/include/civ3/game/player.h): its begin_turn
+// (the vtable's slot 0x40) and the review of its units (slot 0x3c), which
+// perform_interturn calls for each player before its units move.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and the map's

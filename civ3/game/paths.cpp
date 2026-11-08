@@ -1,17 +1,16 @@
 // Where the game's files are (civ3/include/civ3/game/paths.h).
 //
-// The resolver tries its candidates in docs/re/exe-os.md's order (3.2), and
-// takes the first that `_access` finds. Each candidate is built on the host
-// and written into the scenario's `found` before the test, which takes a
-// guest path: so the buffer holds what the original's string copies leave in
-// it, which the tester compares, and what is past its NUL too. So does the
-// finder's buffer, which is where the original's frame has it, below the
-// entry esp, with the calls below it.
+// The resolver tries its candidates in the original's order, and takes the
+// first that `_access` finds. Each candidate is built on the host and written
+// into the scenario's `found` before the test, which takes a guest path: so
+// the buffer holds what the original's string copies leave in it, which the
+// tester compares, and what is past its NUL too. So does the finder's buffer,
+// which is where the original's frame has it, below the entry esp, with the
+// calls below it.
 //
-// The folders of Civilization III and Play the World (docs/re/exe-os.md, 3.1)
-// are where the exe reads the registry that its installer writes: the
-// platform's install root stands for it, as the HLE's answer to the registry
-// does (hle/src/services.cpp).
+// The folders of Civilization III and Play the World are where the exe reads
+// the registry that its installer writes: the platform's install root stands
+// for it, as the HLE's answer to the registry does (hle/src/services.cpp).
 
 #include "civ3/game/paths.h"
 

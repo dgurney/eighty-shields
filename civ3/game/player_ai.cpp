@@ -1,5 +1,5 @@
-// The AI's evaluations of a player (civ3/include/civ3/game/player.h,
-// docs/re/players.md, "The AI's evaluations"): a government's value and the
+// The AI's evaluations of a player (civ3/include/civ3/game/player.h): a
+// government's value and the
 // best government, the government's update when its timer runs out and
 // the turn's revolution and mobilization, a tech's value and the research
 // it suggests, and the value of another player's map. The person's
@@ -344,7 +344,7 @@ int32_t tech_value(Cpu& c, Player p, int32_t tech, bool ai, bool noise) {
 		} else {
 			v = plus(v, quotient(c, 0x100, direct<research_turns>(c, p, tech, true), "player_ai_tech_value"));
 			// A network game draws no noise; the second test is never false
-			// after the first (docs/re/rand.md).
+			// after the first.
 			if (noise && !static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
 				if (static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && Field<uint8_t>(c.mem, globals::online_rand_noise)) {
 					const int32_t a = static_cast<int32_t>(call(c, civ3_rand)) % 32;

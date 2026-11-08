@@ -210,7 +210,7 @@ REACHED_ARGS = {
         "popup_show skips the choice control only when its count is zero"),
     ("scroll_bar_set_position", "s0"): (lambda value: -2 <= _signed(value) <= 128,
         "preferences forwards saved music/effects volume to the sliders at0x5882e0; "
-        "sound_set_up obtains those signed values from INI without clamping (docs/re/engine-audio.md)"),
+        "sound_set_up obtains those signed values from INI without clamping"),
     ("scroll_bar_set_range", "s1"): (lambda value: value in (-1, 0, 0xffffffff),
         "list_box_attach/list_box_refresh's scroll_ranges passes rows.count()-1, "
         "including an empty list with its vertical scrollbar;0x62407e also directly passes0/0 "

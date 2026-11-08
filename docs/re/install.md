@@ -17,7 +17,7 @@ recompiler metadata (`tools/recomp/data/`), which is made from these files.
 | `Conquests/conquests.biq` | `ef1061adac40f32fe0a1d6646fbfffd9` |
 
 - The exe and jgl.dll are linked with the MSVC 6 linker. The exe is the original 1.22
-  patch; jgl.dll is a build of 2004 (`docs/re/jgl.md`).
+  patch; jgl.dll is a build of 2004.
 - The exe creates no threads, and nothing of GOG Galaxy is loaded (the
   `goggame-1471405734.dll` next to it is never loaded). It imports `WinExec` without
   calling it. jgl.dll imports `GetEnvironmentVariableA` and `GetVersionExA` for its C
@@ -28,8 +28,8 @@ recompiler metadata (`tools/recomp/data/`), which is made from these files.
   there, and so is `Scenarios/2 MP Rise of Rome.biq`).
 - The installer keeps `Conquests/conquests.biq`, `conquests.mb` and the `LSANS.TTF`
   copies in `__support/save/` and copies them into the install; `extract-gog.sh` does
-  the same. It also writes the registry keys the exe reads its folders from
-  (`docs/re/exe-os.md`, 3.1). Beside the game it installs `Civ3Launcher.exe`, the
+  the same. It also writes the registry keys the exe reads its folders from.
+  Beside the game it installs `Civ3Launcher.exe`, the
   manuals and the Galaxy files.
 
 ## Notes for the recompiler

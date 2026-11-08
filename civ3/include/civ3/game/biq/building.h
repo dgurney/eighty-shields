@@ -1,6 +1,6 @@
-// A scenario's BLDG record, a building type (docs/re/bic.md, "BLDG, TECH,
-// GOVT, RACE and CTZN"): its fields as in the BIQ file, which the record's
-// reader and write (civ3/game/biq/building.cpp) take from the length on.
+// A scenario's BLDG record, a building type: its fields as in the BIQ file,
+// which the record's reader and write (civ3/game/biq/building.cpp) take from
+// the length on.
 #pragma once
 
 #include "civ3/crt/runtime.h"
@@ -132,7 +132,7 @@ struct Building : View<Building, BuildingLayout> {
 	};
 	// The bits of `characteristics` that code here names: the players' wonder
 	// queries look a great wonder's city up in the game's, a small wonder's in
-	// the player's (docs/re/players.md, "Techs, wonders and sight").
+	// the player's.
 	enum Characteristic : uint32_t {
 		coastal_installation = 1u << 0, // a city on a sea of more than 20 tiles builds it
 		wonder = 1u << 2,
@@ -142,9 +142,8 @@ struct Building : View<Building, BuildingLayout> {
 	};
 	// The bits of `wonder_flags` that code here names, by the editor's names
 	// (C3X's): the unit types' move points add a move for one and two for the
-	// other to a sea unit's (docs/re/units.md, "The queries"), and the path
-	// search lets units that sink at sea and trade by sea go to sea with the
-	// first (docs/re/map.md, "The path search").
+	// other to a sea unit's, and the path search lets units that sink at sea
+	// and trade by sea go to sea with the first.
 	enum WonderFlag : uint32_t {
 		safe_sea_travel = 1u << 0,
 		plus_one_ship_movement = 1u << 3,

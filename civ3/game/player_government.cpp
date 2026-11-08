@@ -1,9 +1,8 @@
-// A player's government (civ3/include/civ3/game/player.h, docs/re/players.md,
-// "Government, anarchy and the ages"): the turns of anarchy a revolution
-// takes, the revolution and the choice of a government after it, the change
-// of government with its cities' resettlement, the person's revolution on
-// the main screen, war weariness, and the golden and scientific ages with the
-// cities' and units' upkeep of a turn.
+// A player's government (civ3/include/civ3/game/player.h): the turns of
+// anarchy a revolution takes, the revolution and the choice of a government
+// after it, the change of government with its cities' resettlement, the
+// person's revolution on the main screen, war weariness, and the golden and
+// scientific ages with the cities' and units' upkeep of a turn.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

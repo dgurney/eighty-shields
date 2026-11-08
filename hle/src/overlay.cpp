@@ -178,7 +178,7 @@ struct DrawCounter {
 		draws = jumps = window_draws = last_second = 0;
 	}
 };
-// docs/re/rand.md: the game's generator and the C runtime's rand.
+// The game's generator and the C runtime's rand.
 DrawCounter g_game_rng{0x41C64E6Du, 0x3039u};
 DrawCounter g_crt_rng{214013u, 2531011u};
 
@@ -586,12 +586,12 @@ void game_section() {
 		}
 	}
 	help_marker("Only bits 4 and 8 are debug mode. Bit 1 is Clean Map (Ctrl+Shift+M) and bit 2 is set when every unit "
-	            "has moved and the main screen waits for the turn's end; they share the word (docs/re/debug.md).");
+	            "has moved and the main screen waits for the turn's end; they share the word.");
 	bool debug = (info.debug_bits & 0xC) == 0xC;
 	ImGui::BeginDisabled(clock::deterministic() || !g_probe.set_debug_mode);
 	if (ImGui::Checkbox("Debug mode (changes the game)", &debug)) g_probe.set_debug_mode(debug);
 	ImGui::EndDisabled();
-	help_marker("The game's own debug mode (docs/re/debug.md), bits 4 and 8 of debug_bits, as its toggle sets them: "
+	help_marker("The game's own debug mode, bits 4 and 8 of debug_bits, as its toggle sets them: "
 	            "the whole map, extra information, and commands. Seeing everything changes what the AI chooses, and a "
 	            "save carries the bits, so don't use it on a save being investigated. Multiplayer clears it. Not "
 	            "available in deterministic mode.");

@@ -1,5 +1,4 @@
-// The scenario's WSIZ records, the world sizes from Tiny to Huge
-// (docs/re/bic.md, "The other sections").
+// The scenario's WSIZ records, the world sizes from Tiny to Huge.
 #pragma once
 
 #include "civ3/crt/runtime.h"

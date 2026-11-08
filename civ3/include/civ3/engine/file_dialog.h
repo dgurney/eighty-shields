@@ -1,7 +1,7 @@
-// The engine's Windows file box (civ3/engine/file_dialog.cpp,
-// docs/re/exe-os.md, 3.6): the Save and Load screens' dialog where
-// conquests.ini has WindowsFileBox, which the original shows with Windows'
-// common dialogs and the remaster with the host's (platform/dialog.h).
+// The engine's Windows file box (civ3/engine/file_dialog.cpp): the Save and
+// Load screens' dialog where conquests.ini has WindowsFileBox, which the
+// original shows with Windows' common dialogs and the remaster with the
+// host's (platform/dialog.h).
 #pragma once
 
 #include "civ3/native.h"

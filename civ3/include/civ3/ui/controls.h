@@ -1,4 +1,4 @@
-// The interface's windows and buttons (docs/re/interface.md): the window
+// The interface's windows and buttons: the window
 // that every screen, popup and control derives from, the form, which adds an
 // engine surface to draw into, and the button. Classes of MSVC, declared flat
 // (docs/ARCHITECTURE.md, "Typed views of game structures"): each starts with
@@ -273,7 +273,7 @@ struct ControlLayout {
 	int32_t pressed;                   // 0x614, 1 while held down
 	uint32_t min_press;                // 0x618, ms a press lasts at least before its release
 	uint32_t pressed_at;               // 0x61c, timeGetTime's at the press
-	uint32_t group;                    // 0x620, a radio group, which nothing sets (engine-legacy.md)
+	uint32_t group;                    // 0x620, a radio group, which nothing sets
 	uint32_t quiet;                    // 0x624, non-zero: its press and click tell no one
 	uint32_t click_callback;           // 0x628, cdecl (id), or 0
 	uint32_t press_callback;           // 0x62c, cdecl (id), or 0
@@ -346,14 +346,14 @@ struct Button : View<Button, ButtonLayout> {
 
 namespace ui {
 
-// The windows' shared state, which the window system keeps in ui_defaults
-// (docs/re/interface.md, "The window"), by its offsets there: the form
-// being refreshed; the windows that hold the input [guess: the pressed one
-// and the one that holds the mouse], the first told it was let go as it
-// closes; the windows under the mouse [guess], forgotten as one of them or
-// a window that holds them closes; and the modal windows' stack (its
-// count, and its top's window and its other value [guess]), whose windows
-// and other values are modal_windows and modal_others.
+// The windows' shared state, which the window system keeps in ui_defaults,
+// by its offsets there: the form being refreshed; the windows that hold the
+// input [guess: the pressed one and the one that holds the mouse], the first
+// told it was let go as it closes; the windows under the mouse [guess],
+// forgotten as one of them or a window that holds them closes; and the modal
+// windows' stack (its count, and its top's window and its other value
+// [guess]), whose windows and other values are modal_windows and
+// modal_others.
 namespace window_state {
 constexpr uint32_t painting = 0x64;
 constexpr uint32_t input = 0x68, input2 = 0x6c;

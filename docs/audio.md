@@ -4,8 +4,7 @@ The game loads `.\sound.dll` with `LoadLibraryA` and binds its 11 exports by
 ordinal. The remaster answers with a host DLL (`hle::register_host_dll`)
 whose objects live in guest memory and whose methods are host functions
 behind guest vtables. Underneath is a software mixer that reproduces the
-original DLL's state machines; its interface and behaviour are specified in
-`docs/re/sound.md`. Game behaviour (what plays, when, at what volume) follows
+original DLL's state machines. Game behaviour (what plays, when, at what volume) follows
 the original. The output path is new: miniaudio decodes, the mixer renders
 44.1 kHz stereo float, and SDL3 plays it, instead of DirectSound buffers and a
 22 kHz software stream.

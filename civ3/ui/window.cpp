@@ -1,10 +1,9 @@
 // The window's methods that the controls and the forms that hold them run
-// through their vtables (civ3/include/civ3/ui/controls.h, docs/re/interface.md,
-// "The window"): its open and close, its leaving the modal windows' stack,
-// a form's refresh and the focus moved to a control. The original inlines
-// the getters of the hover, the style's child bit and the control list's
-// count, the copies and offsets of its rectangles and the telling of the
-// hooks.
+// through their vtables (civ3/include/civ3/ui/controls.h): its open and close,
+// its leaving the modal windows' stack, a form's refresh and the focus moved to
+// a control. The original inlines the getters of the hover, the style's child
+// bit and the control list's count, the copies and offsets of its rectangles
+// and the telling of the hooks.
 
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"

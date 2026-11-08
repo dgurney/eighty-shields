@@ -1,5 +1,4 @@
-// The edit field's wrap, its caret's place and its paint
-// (docs/re/engine-controls.md, "The edit field's paint"). The locals whose
+// The edit field's wrap, its caret's place and its paint. The locals whose
 // addresses they pass on (the asterisks' buffer, the starts of the lines,
 // the rectangle and the count of lines) stay where the original's frames
 // have them, and they call from below them.
@@ -101,8 +100,7 @@ CIV3_THISCALL(edit_field_caret_point, 5) {
 	return u(top);
 }
 
-// Its paint (slot 0x58, 0x00623cd0; docs/re/engine-controls.md, "The edit
-// field's paint").
+// Its paint (slot 0x58, 0x00623cd0).
 CIV3_THISCALL(edit_field_paint, 0) {
 	const Frame fr{c, TextField(c, c.ecx), 0x1144};
 	const TextField f = fr.f;
@@ -264,7 +262,7 @@ CIV3_THISCALL(edit_field_paint, 0) {
 	const auto start_of = [&](int32_t k) { return u(line(fr.first_line() + k)); };
 	if (caret_line == anchor_line) {
 		// The original reads the caret's top from a local that it sets only
-		// where the caret's line is shown (docs/re/engine-controls.md).
+		// where the caret's line is shown (docs/re/departures.md).
 		const int32_t top = caret_shown ? caret_top : line_height * caret_line - half;
 		const int32_t from = anchor > caret ? caret : anchor, to = anchor > caret ? anchor : caret;
 		const uint32_t start = start_of(caret_line);

@@ -1,7 +1,6 @@
 // The game object: the state of the game in progress that is not the map's,
-// the players' or the units' and cities' (docs/re/saves.md, "The game
-// object"). A static object; its record, GAME, is the second of a saved
-// game.
+// the players' or the units' and cities'. A static object; its record, GAME,
+// is the second of a saved game.
 #pragma once
 
 #include "civ3/engine/dataio.h"
@@ -38,7 +37,7 @@ struct Date : View<Date, DateLayout> {
 };
 
 // The game's plague of the GAME record (PLGI, PLaGue Info [likely]), with
-// two dates (civ3/game/world_turn.cpp, docs/re/map.md, "The plague").
+// two dates (civ3/game/world_turn.cpp).
 struct PlagueLayout {
 	embed<DataIO> io;                  // 0x000, "PLGI": records of 0x1c to 0x1f and of 0x20 to 0x27
 	int32_t unknown_1c;                // 0x01c
@@ -60,8 +59,8 @@ struct Plague : View<Plague, PlagueLayout> {
 
 // Most likely 0x518 bytes: nothing reads or writes it past 0x514. The GAME
 // record holds 0x1c to 0x36b, then the arrays from 0x4f0 on and the records
-// and fields after its block (docs/re/saves.md). The names from 0x20 to
-// 0x339 that no other source gives are C3X's (docs/research/community-re.md).
+// and fields after its block. The names from 0x20 to 0x339 that no other
+// source gives are C3X's.
 struct GameLayout {
 	embed<DataIO> io;                  // 0x000, "GAME"
 	int32_t save_nonce;                // 0x01c, rand() % 1024, set as each save starts
@@ -75,7 +74,7 @@ struct GameLayout {
 	int32_t colony_count;              // 0x03c, CLNY
 	int32_t unknown_040;               // 0x040, squared into the world's pollution [guess: nuclear attacks]
 	int32_t warming_level;             // 0x044, 0 to 3 by the world's pollution against its tiles (world::climate)
-	int32_t end_kind;                  // 0x048, the kind of the game's end, -1 before it (Game::EndKind, docs/re/players.md, "What ends a game")
+	int32_t end_kind;                  // 0x048, the kind of the game's end, -1 before it (Game::EndKind)
 	int32_t winner;                    // 0x04c, the player who won, whom the end compares with the screen player
 	int32_t un_countdown;              // 0x050, the turns to the United Nations' next election: from 10 down to 0
 	int32_t turn;                      // 0x054, from 0
@@ -206,7 +205,7 @@ struct Game : View<Game, GameLayout> {
 	// generator is seeded from timeGetTime.
 	static constexpr uint32_t keep_random_state = 1u << 8;
 	// flags: cities may go over to another player by their culture (the
-	// culture flip, docs/re/cities.md) [community: the GAME section's rule
+	// culture flip) [community: the GAME section's rule
 	// "Allow Cultural Conversions"].
 	static constexpr uint32_t cultural_conversions = 1u << 15;
 	// preferences: the game autosaves at the start of the player's turn, and
@@ -217,8 +216,8 @@ struct Game : View<Game, GameLayout> {
 	static constexpr uint32_t capital_governor = 1u << 20;
 	// The GAME record's version that the game writes.
 	static constexpr int32_t current_record_version = 5;
-	// end_kind's kinds (docs/re/players.md, "What ends a game"): a score
-	// is the turn limit's or a network game's time limit's.
+	// end_kind's kinds: a score is the turn limit's or a network game's time
+	// limit's.
 	enum EndKind : int32_t {
 		end_none = -1,
 		end_domination = 0,
@@ -236,13 +235,13 @@ struct Game : View<Game, GameLayout> {
 inline Game the_game(const rc::Cpu& c) { return {c, globals::game}; }
 
 // The new-game setup: the choices of the setup's screens, which the game
-// keeps in conquests.ini between games (civ3/game/prefs.cpp,
-// docs/re/exe-os.md, 4) and a new game starts from (0x0054e140
-// copies the rules, the difficulty, the limits and the victory conditions
-// into the game object). A static object right after the game object, which
-// the code reaches by its fields' addresses only; declared up to the last
-// field the preferences read. The names after "Actual" are the map's
-// settings as they were made, as WorldCharacteristics has them.
+// keeps in conquests.ini between games (civ3/game/prefs.cpp) and a new game
+// starts from (0x0054e140 copies the rules, the difficulty, the limits and
+// the victory conditions into the game object). A static object right after
+// the game object, which the code reaches by its fields' addresses only;
+// declared up to the last field the preferences read. The names after
+// "Actual" are the map's settings as they were made, as WorldCharacteristics
+// has them.
 struct NewGameLayout {
 	int32_t top_menu;                  // 0x000, "Top Menu"
 	uint32_t preferences;              // 0x004, "Preferences": bits of Game::preferences
@@ -386,7 +385,7 @@ Order compare_founding(const Date& a, const Date& b);
 } // namespace game
 
 // A turn's date: its year, and its month or week, by the GAME section's
-// time scale (civ3/game/turn_loop.cpp, docs/re/saves.md, "Dates").
+// time scale (civ3/game/turn_loop.cpp).
 namespace date {
 void set_turn(rc::Cpu& c, Date d, int32_t turn);
 } // namespace date
@@ -397,16 +396,15 @@ namespace history {
 int32_t years_since(rc::Cpu& c, gaddr<void> book);
 } // namespace history
 
-// The world's turn (civ3/game/world_turn.cpp, docs/re/map.md, "The world's
-// turn"), cdecl: the plague, the resources that run out every fifth turn,
-// and the volcanoes and global warming.
+// The world's turn (civ3/game/world_turn.cpp), cdecl: the plague, the
+// resources that run out every fifth turn, and the volcanoes and global
+// warming.
 namespace world {
 void plague(rc::Cpu& c);
 void resource_upkeep(rc::Cpu& c);
 void climate(rc::Cpu& c);
-// The turn loop's (civ3/game/turn_loop.cpp, docs/re/players.md, "The turn
-// loop"): the turn between the players' (perform_interturn), and the two
-// most cultured cities marked.
+// The turn loop's (civ3/game/turn_loop.cpp): the turn between the players'
+// (perform_interturn), and the two most cultured cities marked.
 void interturn(rc::Cpu& c);
 void mark_culture_leaders(rc::Cpu& c);
 // The players' power ranking [guess: its use] (thiscall on the game).

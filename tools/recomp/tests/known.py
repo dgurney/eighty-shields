@@ -140,7 +140,7 @@ def tols(regs, mode: str, ulps: int = 0) -> tuple[Tol, ...]:
 
 ANY = Allow(REGS | MEM | STATUS | ST | X87CTL, 0xFFFF)
 # The captive's victory location (0x0044f400) ran its second pass's body
-# with no path searched in the call (docs/re/units.md, "The fleet's AI").
+# with no path searched in the call (docs/re/departures.md, "The captive's victory location").
 CAPTIVE_UNSEARCHED = Ran((0x0044F637,), (0x0044F5B5,))
 # The naval transport's port search (0x0045a170) asked after the tile of
 # the last scan of the map, and none of its three scans ran.
@@ -168,14 +168,15 @@ KNOWN: list[Known] = [
     Known(r"^override surface_text_width_n \| civ3_surface_text_width_n against ",
           "the short dropdown label repeats the nine-byte command skip at '=' and advances past its NUL; "
           "the original measures unset bytes, while the rewrite ends the label at the text's end "
-          "(docs/re/engine-drawing.md); only the width and measurement-call log can change",
+          "(docs/re/departures.md, \"Drop-down labels that run past the text\"); only the width and "
+          "measurement-call log can change",
           Allow(regs=("eax",), stub_traces=True, when=(Ran((0x005fe745, 0x005fe780)),),
                 initial=(InitialBytes(("esp", 4 - ESP_SHIFT), b"$DROPLINK1choice=target>~\0"),),
                 known_fill=True), 0),
     Known(r"^override surface_wrap_text \| civ3_surface_wrap_text against ",
           "the same exact short dropdown-label overrun, after the prefix fit on the line: end the label "
           "instead of wrapping unset bytes; only the returned split, remaining/cumulative width, dropdown state "
-          "and measurement-call log can change (docs/re/engine-drawing.md)",
+          "and measurement-call log can change (docs/re/departures.md, \"Drop-down labels that run past the text\")",
           Allow(regs=("eax",), stub_traces=True,
                 ranges=(Range(("esp", 8 - ESP_SHIFT), 0, 4), Range("ecx", 0x48, 4),
                         Range(None, game_place(0x00cab2c0), 4)),
@@ -184,7 +185,7 @@ KNOWN: list[Known] = [
                 known_fill=True), 0),
     Known(r"^override process_text_snippet \| civ3_process_text_snippet against ",
           "a numeric plural selector's first gender-dependent choice reads its unset gender local "
-          "(0x0061c025); use masculine/0, docs/re/engine-text.md; these generated "
+          "(0x0061c025); use masculine/0, docs/re/departures.md, \"The gender of a numeric selector\"; these generated "
           "selectors have one-character alternatives, so only output byte 0 changes",
           Allow(ranges=(Range(("esp", 8 - ESP_SHIFT), 0, 1),),
                 when=(Ran((0x0061c025, 0x0061c105), (0x0061c061,)),
@@ -197,7 +198,8 @@ KNOWN: list[Known] = [
           "(the mouse's wheel, 0x006259e0): the original tints it at a top it reads from a local that it sets only "
           "where the caret's line is shown (0x00624307, read at 0x00624353 and in the tints from 0x00624691), "
           "which holds what earlier calls left on its stack; the rewrite takes that line's top as the caret's "
-          "would be (docs/re/engine-controls.md, \"The edit field's paint\"): only the tints' rectangles change, "
+          "would be (docs/re/departures.md, \"The edit field's selection, scrolled out of view\"): only the tints' "
+          "rectangles change, "
           "which the call log has; its change flag is clear (with it set, the paint first scrolls the caret's line "
           "into view)",
           Allow(stub_traces=True, when=(Ran((0x00624353, 0x006245d8)),),
@@ -205,7 +207,8 @@ KNOWN: list[Known] = [
     Known(r"^override unit_ai_captive_home \| civ3_unit_ai_captive_home against ",
           "the game's bug: where no path to a victory location of the unit's landmass was searched, the original's "
           "second pass compares the length a search that never ran left in its local; the hand-written one finds "
-          "none then and asks nothing more (a departure the user chose, docs/re/units.md, \"The fleet's AI\"), "
+          "none then and asks nothing more (a departure the user chose, docs/re/departures.md, "
+          "\"The captive's victory location\"), "
           "which changes its result and the calls of count_units_at's stub that the second pass makes",
           Allow(regs=("eax",), stub_traces=True, when=(CAPTIVE_UNSEARCHED,)), 35),
     Known(r"^override unit_ai_(take_captive_home|army|defence|offence) \| "
@@ -218,11 +221,12 @@ KNOWN: list[Known] = [
     Known(r"^override unit_ai_naval_transport \| civ3_unit_ai_naval_transport against ",
           "the same bug, where a transport carrying a captive heads for its home; and the port search's, which asks "
           "whether a captive is on the tile the last scan of the map ended on, unset where no scan ran, which the "
-          "hand-written one takes as no tile (docs/re/units.md, \"The fleet's AI\"): either decides the move that "
+          "hand-written one takes as no tile (docs/re/departures.md, \"The naval transport's port search\"): "
+          "either decides the move that "
           "follows",
           Allow(REGS | MEM, when=(CAPTIVE_UNSEARCHED, PORT_UNSCANNED)), 11),
     Known(r"^override map_make_regions \| civ3_map_make_regions against ",
-          "a deliberate departure (docs/re/map.md, \"The land's terrain\", \"A deliberate departure\"): the "
+          "a deliberate departure (docs/re/departures.md, \"The map's first region choice\"): the "
           "map's first choice of a region with a neighbour off the map reads the words its frame's end holds "
           "before any choice of the map wrote them, what the shuffle's last draw left there, which the "
           "hand-written one takes as no region: in the states whose original skipped a neighbour off the map (a "
@@ -234,7 +238,8 @@ KNOWN: list[Known] = [
     Known(r"^override replay_(construct|add|destruct) \| civ3_replay_(construct|add|destruct) against ",
           "the replay log's constructor and the turns that replay_add and the log's clear make take a byte of the "
           "original's frame that nothing set (the log's 0x1c and each turn's 0x24), which neither the game nor a "
-          "save reads (docs/re/saves.md, \"The replay log\"); the hand-written ones write none, and the clear "
+          "save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the "
+          "hand-written ones write none, and the clear "
           "tail-jumps to the turn's addition, which takes it from another place: those bytes only",
           # replay_add 847 and replay_construct 82.
           Allow(ranges=(Range("ecx", 0x1C, 1), Range("vtable:replay_turn_vtable", 0x24, 1))), 929),

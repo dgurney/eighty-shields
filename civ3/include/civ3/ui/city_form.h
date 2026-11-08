@@ -1,6 +1,5 @@
-// The city screen (C3X's City_Form; docs/re/interface.md, "The city
-// screen"): the form, the global object city_form, that shows a city, its
-// tiles, citizens, production and improvements.
+// The city screen (C3X's City_Form): the form, the global object city_form,
+// that shows a city, its tiles, citizens, production and improvements.
 #pragma once
 
 #include "civ3/game/city.h"
@@ -53,9 +52,9 @@ struct CityForm : View<CityForm, CityFormLayout> {
 	// Its production list (0x7c7c), which the refresh fills anew, and the
 	// unit's animation it shows while it builds a unit (0x96c8).
 	static constexpr uint32_t production_list_at = 0x7c7c, unit_animation_at = 0x96c8;
-	// The vtable's slots (the window's, docs/re/interface.md, "The window's
-	// vtable"): its show (0x4, with 0), the layout of its parts (0x128), its
-	// modal loop (0x110, with three 0s) and its refresh (0x124).
+	// The vtable's slots (the window's): its show (0x4, with 0), the layout
+	// of its parts (0x128), its modal loop (0x110, with three 0s) and its
+	// refresh (0x124).
 	static constexpr uint32_t show_slot = 0x4, redraw_slot = 0x124, arrange_slot = 0x128, modal_slot = 0x110;
 	// A dword cleared as it opens (0x96ac); the draft button (0x42e8, its
 	// vtable's 4 enables it with 0 and 8 disables it [guess]); the box of
@@ -150,8 +149,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city, int32_t opener);
 // queue as the player's, without sets the kept one where the city can
 // build it, H hurries, and with the debug bits' 4 outside a network game
 // S adds 100 shields up to the order's cost, A a citizen, B an improvement
-// of the player's choice (docs/re/debug.md, "The city screen"). It
-// returns 1.
+// of the player's choice. It returns 1.
 uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t character, uint32_t key);
 
 // The mouse moved over the screen (0x0041e2c0, a slot of its

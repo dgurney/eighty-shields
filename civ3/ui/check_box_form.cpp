@@ -1,5 +1,5 @@
-// The check box's methods of its form's part (civ3/include/civ3/ui/check_box.h,
-// docs/re/engine-controls.md, "The check box's form"), which its vtables'
+// The check box's methods of its form's part
+// (civ3/include/civ3/ui/check_box.h), which its vtables'
 // thunks reach with `this` the form: the box is at -0x20 (its own fields:
 // the cursor's row at +4, the callbacks of a change at +8 and of a choice at
 // +0xc), its virtual bases where its vbtable places them. The thunks,

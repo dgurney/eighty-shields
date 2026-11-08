@@ -1,6 +1,5 @@
-// The engine's progress window (docs/re/engine-windows.md, "The progress
-// window"): a form with a label and a bar of a number of steps, which the
-// map's generation shows (docs/re/map.md): its making, opening, stepping,
+// The engine's progress window: a form with a label and a bar of a number of
+// steps, which the map's generation shows: its making, opening, stepping,
 // painting and deletion.
 
 #include "civ3/crt/runtime.h"
@@ -30,7 +29,7 @@ namespace {
 
 // Its fields after the form (a window of 0x274 bytes and its surface): its
 // frame, label (0x80 bytes), scale, steps done, colours, bar's end, steps
-// and the bar's area (docs/re/engine-windows.md, "The progress window").
+// and the bar's area.
 constexpr uint32_t surface_at = 0x274, frame_at = 0x574, label_at = 0x578, scale_at = 0x5f8, unknown_5fc = 0x5fc,
 	done_at = 0x600, bar_color_at = 0x604, bar_end_at = 0x608, text_color_at = 0x60c, fill_at = 0x610,
 	steps_at = 0x614, area_at = 0x618;

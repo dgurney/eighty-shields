@@ -1,6 +1,6 @@
 """The campaigns' record and the high scores, for the overrides suite's
-states (gen_overrides.py; civ3/game/hall_of_fame.cpp, docs/re/exe-os.md,
-3.9): the record with its vector of entries, the files of the stdio world
+states (gen_overrides.py; civ3/game/hall_of_fame.cpp):
+the record with its vector of entries, the files of the stdio world
 (files.py) that its file, the folder of Conquests!' scenarios, Labels.txt
 and HighScores.cv3 are, the scenario's civilizations and difficulties that a
 win's entry names, the Campaigns screen and the Hall of Fame's lists.

@@ -1,4 +1,4 @@
-// A generated map (docs/re/map.md, "Generation"): the map's slot 0x74, which
+// A generated map: the map's slot 0x74, which
 // calls the generation's steps in order, the new game's call of it under the
 // busy cursor, and the chokepoints marked on the result.
 //

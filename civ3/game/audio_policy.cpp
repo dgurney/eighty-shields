@@ -1,4 +1,4 @@
-// Music selection and interface sounds (docs/re/engine-audio.md).
+// Music selection and interface sounds.
 #include "civ3/engine/audio.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/window_hooks.h"

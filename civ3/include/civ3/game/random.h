@@ -1,6 +1,6 @@
-// The game's own random number generator (docs/re/rand.md, "The game's own
-// generator"): a class whose state is one dword. The game's instance is
-// Game::random; others live on the stack (terrain art, the map generator).
+// The game's own random number generator: a class whose state is one dword.
+// The game's instance is Game::random; others live on the stack (terrain
+// art, the map generator).
 #pragma once
 
 #include "civ3/native.h"

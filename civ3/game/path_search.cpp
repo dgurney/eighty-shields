@@ -1,6 +1,6 @@
-// The path search (civ3/include/civ3/game/trade_net.h, docs/re/map.md, "The
-// path search"): the search of a unit's path, and the cost of a step
-// between two neighbouring tiles, which it asks of every tile it explores.
+// The path search (civ3/include/civ3/game/trade_net.h): the search of a
+// unit's path, and the cost of a step between two neighbouring tiles, which
+// it asks of every tile it explores.
 //
 // The original reads the players' fields at addresses of their own (the
 // players_ globals), which the tester keeps apart from `players`, and

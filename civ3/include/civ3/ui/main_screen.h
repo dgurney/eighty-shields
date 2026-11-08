@@ -1,7 +1,6 @@
-// The main screen (docs/re/interface.md, "The main screen"): the form
-// (C3X's Main_Screen_Form, the global main_screen) that shows the map, takes
-// the player's keys and clicks and turns them into the game's commands, and
-// the messages it shows on the map.
+// The main screen: the form (C3X's Main_Screen_Form, the global main_screen)
+// that shows the map, takes the player's keys and clicks and turns them into
+// the game's commands, and the messages it shows on the map.
 #pragma once
 
 #include "civ3/game/unit.h"
@@ -349,10 +348,8 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self);
 
 // A key the main screen takes (0x004e05f0, C3X's
 // Main_Screen_Form_handle_key_down): `ch` its character, `key` its virtual
-// key with the
-// modifiers' bits 0x10000 (Shift, whose letters are upper case) and
-// 0x20000 (Ctrl: Ctrl+S saves, Ctrl+Q retires). docs/re/interface.md, "The keys", lists
-// what each does. 1.
+// key with the modifiers' bits 0x10000 (Shift, whose letters are upper
+// case) and 0x20000 (Ctrl: Ctrl+S saves, Ctrl+Q retires). 1.
 int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t key);
 
 // What the mode does at the tile (`x`, `y`) that it was clicked on
@@ -366,12 +363,12 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 // The menu of the tile (`x`, `y`) that was right-clicked at (`sx`, `sy`)
 // on the screen (0x004e8850, C3X's
 // Main_Screen_Form_open_right_click_menu), opened on the menu bar's context
-// menu, and what its item chosen does (docs/re/interface.md, "The tile's
-// menu"): Terrain Info; where the units there show, the units, ordered,
-// with Wake All, Fortify All and Wake Transported for more than one of the
-// player's; for a city of the player's (or with the debug bits' 8), its
-// items; and the Civilopedia's entries of the units' types. A unit of the
-// player's chosen with Shift held is selected and the menu opened again.
+// menu, and what its item chosen does: Terrain Info; where the units there
+// show, the units, ordered, with Wake All, Fortify All and Wake Transported
+// for more than one of the player's; for a city of the player's (or with the
+// debug bits' 8), its items; and the Civilopedia's entries of the units'
+// types. A unit of the player's chosen with Shift held is selected and the
+// menu opened again.
 void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t sx, int32_t sy);
 
 // The info box of the tile at (`sx`, `sy`) on the screen for `player`
@@ -386,13 +383,12 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 
 // What the unit command `command` does for `unit`, or for none the
 // selected unit (0x004daa70, C3X's
-// Main_Screen_Form_issue_command; docs/re/interface.md, "The unit
-// commands"): nothing in a network game for a unit whose 0x248 names one
-// or that a battle holds (0); nothing where the unit cannot carry it out
-// (0); else by the command's word, an order, a special action, a worker's
-// job, an air mission or an automatic order, carried out at once or its
-// mode for a tile entered. 1 but for a command of a word it does not know
-// (0).
+// Main_Screen_Form_issue_command): nothing in a network game for a unit
+// whose 0x248 names one or that a battle holds (0); nothing where the unit
+// cannot carry it out (0); else by the command's word, an order, a special
+// action, a worker's job, an air mission or an automatic order, carried out
+// at once or its mode for a tile entered. 1 but for a command of a word it
+// does not know (0).
 uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command, Unit unit);
 
 // The upgrade of all the screen player's units of `type` that can upgrade

@@ -1,8 +1,7 @@
 // What a unit finds on a tile it enters and what it takes off one
-// (civ3/include/civ3/game/unit.h, civ3/include/civ3/game/player.h,
-// docs/re/units.md, "Huts, camps and captures"): a goody hut and its
-// outcome, a barbarian camp, a flag's unit back at its capital, the units
-// a battle's winner captures or destroys, and a pillage or bombard.
+// (civ3/include/civ3/game/unit.h, civ3/include/civ3/game/player.h): a goody
+// hut and its outcome, a barbarian camp, a flag's unit back at its capital,
+// the units a battle's winner captures or destroys, and a pillage or bombard.
 //
 // The original reads the players' fields through the player's address
 // where it has one and through the players_ globals where it indexes them

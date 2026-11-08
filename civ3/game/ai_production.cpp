@@ -1,5 +1,4 @@
-// The AI's choice of a city's production (docs/re/cities.md, "The
-// production choice"; #216).
+// The AI's choice of a city's production (#216).
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/ai.h"

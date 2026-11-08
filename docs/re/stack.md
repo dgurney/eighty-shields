@@ -107,7 +107,7 @@ uninitialised local higher up finds. The hand-written functions among them are
 listed by name in the tables' "written last by" column.
 
 The golden-master difference that `_lock` and `_unlock` caused when they did not
-keep their frames (`docs/re/exe-os.md`, 1.1) is in the tables: three static
+keep their frames is in the tables: three static
 constructors that run before WinMain (0x004e8760, 0x00573d30 and
 0x005b2590) start with `mov al,
 [esp+3]` (twice in the second), a byte of their 0x14, 0x30 and 0x38 bytes of
@@ -117,7 +117,7 @@ uninitialised locals, and store it into the objects they construct:
 (`CIV3R_STACK_AUDIT_WATCH`) shows the stores: the constructor at 0x004e8760
 writes 0x009f1770 at 0x004e8788. The byte is an empty class's (MSVC 6's
 `std::vector` takes its allocator by value), so it is the copy of one
-uninitialised byte, as `exe-os.md` guessed.
+uninitialised byte.
 
 The static candidates (`tools/recomp/frame.py`) are a superset to triage, not
 a verdict: every read of a function's own frame through `[esp+x]`, `[ebp-x]`,
@@ -141,8 +141,8 @@ The audit's poison option (`CIV3R_STACK_AUDIT_POISON`, `docs/ARCHITECTURE.md`,
 
 - `stack:a5` fills every dead byte that recompiled code reads with 0xa5. Every
   session plays as before and every saved game is the
-  same but for 63 bytes of one record, the game's date (DATE, `Game+0x370`,
-  "What varies" in `docs/re/saves.md`): the date is copied from a stack
+  same but for 63 bytes of one record, the game's date (DATE, `Game+0x370`):
+  the date is copied from a stack
   temporary of 0x40 bytes that nothing sets in full (`rep movsd`,
   0x004f48a7), and the date's copy reads a temporary's field nothing set
   (0x004f4c86). The state hashes change:
@@ -168,7 +168,7 @@ stack, as a local it reserves.
 
 ### Loading the date's bytes
 
-The date's 63 bytes are the tail of its text (`docs/re/saves.md`, "Dates"):
+The date's 63 bytes are the tail of its text:
 the formatter writes the text and reads it as a string, so nothing reads
 past its terminator, and the only code that touches the GAME's date's text is the copy from the temporary; the rest reads its fields at
 +0x5c and +0x68. To see that a load changes nothing either (#131), every DATE

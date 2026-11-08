@@ -1,5 +1,5 @@
 """The replay log for the overrides suite (gen_overrides.py;
-civ3/game/replay.cpp, docs/re/saves.md, "The replay log"): the log, a turn
+civ3/game/replay.cpp): the log, a turn
 and an entry, the ecx of their functions, and the bytes their reads read
 and their writes write. gen_overrides registers the kinds among its
 combined ones:

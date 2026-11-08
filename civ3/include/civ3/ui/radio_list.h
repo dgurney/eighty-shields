@@ -1,8 +1,8 @@
-// The radio list (constructor 0x0061c7e0, docs/re/engine-controls.md, "The
-// radio list"): a control of rows of which the player picks one, each with
-// a picture of whether it is the one, the popups' choices of kind 16. An
-// MSVC class with two virtual bases, laid out as the check box: the form it
-// is drawn in and its list's part, whose rows are a name list.
+// The radio list (constructor 0x0061c7e0): a control of rows of which the
+// player picks one, each with a picture of whether it is the one, the
+// popups' choices of kind 16. An MSVC class with two virtual bases, laid out
+// as the check box: the form it is drawn in and its list's part, whose rows
+// are a name list.
 #pragma once
 
 #include "civ3/native.h"

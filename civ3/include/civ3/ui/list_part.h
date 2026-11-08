@@ -1,6 +1,6 @@
-// The list part's defaults (docs/re/engine-controls.md, "The list part"):
-// those of the image, which no code changes, and those the setters change
-// at startup (control_set_default_fonts, list_set_default_text_style).
+// The list part's defaults: those of the image, which no code changes, and
+// those the setters change at startup (control_set_default_fonts,
+// list_set_default_text_style).
 #pragma once
 
 #include "civ3/native.h"

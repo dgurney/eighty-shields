@@ -1,5 +1,5 @@
-// A frame of sprites drawn around a rectangle (docs/re/engine-drawing.md,
-// "Frames"): the windows', buttons' and list boxes' borders.
+// A frame of sprites drawn around a rectangle: the windows', buttons' and
+// list boxes' borders.
 
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"

@@ -1,5 +1,5 @@
 // What the game asks of its install, and the files it sees to at its start
-// (civ3/include/civ3/game/install.h, docs/re/exe-os.md, 1.4, 2 and 3.4).
+// (civ3/include/civ3/game/install.h).
 //
 // The original reads Min_Install under HKLM\SOFTWARE\Infogrames
 // Interactive\Civilization III, which only a CD install sets; where it is
@@ -12,7 +12,7 @@
 // The start-up's folders and stale font file go through the C runtime's
 // _mkdir, _chmod and remove, which are the platform's (civ3/crt/), and
 // leave errno as the originals' do. jgl.dll makes the font file again from
-// LSANS.TTF when the font table is made (docs/re/jgl.md).
+// LSANS.TTF when the font table is made.
 
 #include "civ3/game/install.h"
 

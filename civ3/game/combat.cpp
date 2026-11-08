@@ -1,5 +1,5 @@
 // The battle's choice of defender, its odds, whether the screen shows it and
-// its set-up (civ3/include/civ3/game/fighter.h, docs/re/combat.md).
+// its set-up (civ3/include/civ3/game/fighter.h).
 // The originals ask some queries twice over, and some whose results they
 // drop (a unit's hit points, its army's fortification); those read and
 // write nothing, so they are asked once or not at all.
@@ -51,7 +51,7 @@ constexpr int32_t barbarians = 0;
 // The wonder flag of the Great Wall, which doubles the defence against
 // barbarians.
 constexpr uint32_t against_barbarians = 4;
-// The unit's status bits (docs/re/units.md): its attack this turn, and one
+// The unit's status bits: its attack this turn, and one
 // that keeps a bombarder from the defensive bombard [what: not known].
 constexpr uint32_t attacked = 0x04, status_40 = 0x40;
 // The game's preferences: the battles of a unit class shown, and those of

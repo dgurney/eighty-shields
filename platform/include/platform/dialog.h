@@ -1,6 +1,6 @@
 // The host's file dialogs, which the game's Save and Load screens show in the
-// place of Windows' common dialogs where conquests.ini has WindowsFileBox
-// (docs/re/exe-os.md, 3.6). A dialog may choose a file anywhere the guest can
+// place of Windows' common dialogs where conquests.ini has WindowsFileBox. A
+// dialog may choose a file anywhere the guest can
 // name (platform/vfs.h), and blocks until the player has chosen.
 //
 // Hand-written code calls it with the CPU of the calling guest thread, as it

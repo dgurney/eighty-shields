@@ -1,4 +1,4 @@
-// The engine's script parameters and substitutions (docs/re/engine-text.md).
+// The engine's script parameters and substitutions.
 #include "civ3/engine/snippets.h"
 #include "civ3/override.h"
 
@@ -157,7 +157,7 @@ CIV3_CDECL(process_text_snippet) {
 	if (!input || !output) return 3;
 	const uint32_t result = output;
 	// A numeric plural selector does not set gender. Treat its unset first
-	// gender-dependent selection as masculine (docs/re/engine-text.md).
+	// gender-dependent selection as masculine (docs/re/departures.md).
 	uint32_t gender = 0;
 	const auto advance = [&](uint32_t next) {
 		input = next;

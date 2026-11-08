@@ -1,5 +1,4 @@
-// A form's resize and its caption buttons' places (docs/re/engine-windows.md,
-// "Resizing").
+// A form's resize and its caption buttons' places.
 #include "civ3/ui/controls.h"
 
 CIV3_HAND_WRITTEN(window_outer_size);

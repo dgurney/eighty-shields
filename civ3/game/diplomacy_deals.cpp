@@ -1,7 +1,7 @@
-// The deals between players (civ3/include/civ3/game/player.h,
-// docs/re/diplomacy.md, "Deals"): the lists of three-dword items that hold
-// them, a deal's record and the items it applies, ends and breaks, a map
-// revealed, and the resources exported to another player and lost.
+// The deals between players (civ3/include/civ3/game/player.h): the lists of
+// three-dword items that hold them, a deal's record and the items it applies,
+// ends and breaks, a map revealed, and the resources exported to another
+// player and lost.
 //
 // The original reads another player's fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -51,7 +51,7 @@ using rc::Cpu;
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t list_size = sizeof(TripleList::Layout);
-// The kinds of a deal's items (docs/re/diplomacy.md, "Deals").
+// The kinds of a deal's items.
 enum Kind : int32_t {
 	item_treaty = 0, item_alliance = 1, item_embargo = 2, item_map = 3, item_communications = 4, item_resource = 5,
 	item_luxury = 6, item_gold = 7, item_tech = 8, item_city = 9, item_unit = 10,

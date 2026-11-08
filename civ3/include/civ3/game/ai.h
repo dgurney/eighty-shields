@@ -1,7 +1,6 @@
-// The AI's choices (docs/re/players.md, "The AI's city sites"; #211): the
-// value of a city's site, its settlers, its workers, its production and the
-// rest of the units' and cities' AI as they are hand-written. The player's
-// evaluations are in player.h.
+// The AI's choices (#211): the value of a city's site, its settlers, its
+// workers, its production and the rest of the units' and cities' AI as they
+// are hand-written. The player's evaluations are in player.h.
 #pragma once
 
 #include "civ3/game/city.h"

@@ -1,4 +1,4 @@
-// What a player knows and sees of the map (docs/re/players.md, "Sight"):
+// What a player knows and sees of the map:
 // the player's bits in the tiles, native functions (civ3/native.h) in
 // civ3/game/sight.cpp. Thiscall on the player, at a place (x, y) on the map;
 // the original looks the tile up by tile_at's index, unchecked.

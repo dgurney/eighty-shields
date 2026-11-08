@@ -1,4 +1,4 @@
-// Surface copying and geometry (docs/re/engine-drawing.md).
+// Surface copying and geometry.
 #include "civ3/engine/drawing.h"
 #include "civ3/override.h"
 

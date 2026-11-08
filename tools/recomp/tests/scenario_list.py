@@ -1,5 +1,5 @@
 """The scenario list, for the overrides suite's states (gen_overrides.py;
-civ3/game/scenario_list.cpp, docs/re/exe-os.md, 3.5): the scenario screen
+civ3/game/scenario_list.cpp): the scenario screen
 with its list box, the screen's three name lists and Conquests!' search's
 static one, with their nodes and items, the files of the stdio world
 (files.py) that the folders' listings find, the scenario's folders of

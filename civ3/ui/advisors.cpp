@@ -1,5 +1,4 @@
-// The advisors' screens (civ3/include/civ3/ui/advisors.h,
-// docs/re/interface.md, "The advisors").
+// The advisors' screens (civ3/include/civ3/ui/advisors.h).
 
 #include "civ3/ui/advisors.h"
 

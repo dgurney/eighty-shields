@@ -2,7 +2,7 @@
 // ".\sound.dll" and binds exports 1..11 by ordinal (all __cdecl); the objects
 // they return are guest-memory headers whose vtables point at the host
 // methods below (__thiscall, callee pops). Slot indices and argument counts
-// come from the original vtables (docs/re/sound.md section 2). Slots the exe
+// come from the original vtables. Slots the exe
 // reaches are implemented, slots whose original just returns a constant
 // return it, and the rest log a warning (`stub`).
 //
@@ -425,8 +425,7 @@ uint32_t playlist_create() {
 
 // ================================================================ devices
 //
-// The exe calls Initialize, Shutdown and Wave_Device::GetDirectSound only
-// (docs/re/sound.md 1.5).
+// The exe calls Initialize, Shutdown and Wave_Device::GetDirectSound only.
 
 uint32_t wd_dtor(Cpu& c) {
 	{
@@ -550,7 +549,7 @@ uint32_t e_create_sound(Cpu& c) {
 	case 6:
 	case 7:
 		// MIDI sequences, PCM streams and the voice-chat codec are never
-		// created by the exe (docs/re/sound.md section 6).
+		// created by the exe.
 		RC_WARN("sound: create_sound type %u (%s) is not supported", type, path ? cstr(path).c_str() : "");
 		return SND_UNSUPPORTED;
 	default:

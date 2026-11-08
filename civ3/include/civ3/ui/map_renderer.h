@@ -1,6 +1,6 @@
-// The map's renderer (C3X's Map_Renderer; docs/re/interface.md, "The map's
-// renderer"): the object that draws the map a tile at a time, a layer of the
-// tile at a time, through its virtual table of 73 slots.
+// The map's renderer (C3X's Map_Renderer): the object that draws the map a
+// tile at a time, a layer of the tile at a time, through its virtual table
+// of 73 slots.
 #pragma once
 
 #include "civ3/game/map.h"
@@ -40,11 +40,10 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 
 	Map map() const { return {mem, map_at()}; }
 
-	// The vtable's slots (thiscall), by C3X's names where it has them
-	// (docs/re/interface.md, "The renderer's slots"). The tile's layers
-	// take the player who looks, the tile, the surface and the tile's
-	// place on it; the pictures' slots the surface, the place and what
-	// to draw.
+	// The vtable's slots (thiscall), by C3X's names where it has them. The
+	// tile's layers take the player who looks, the tile, the surface and the
+	// tile's place on it; the pictures' slots the surface, the place and
+	// what to draw.
 	enum Slot : uint32_t {
 		terrain = 0x018,               // 6 (x, y, surface, px, py, neighbours)
 		city_and_victory = 0x01c,      // 7 (player, x, y, surface, px, py)

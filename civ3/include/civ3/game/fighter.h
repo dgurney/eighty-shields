@@ -1,4 +1,4 @@
-// The battle (C3X's Fighter, docs/re/combat.md): a static object of 0x24
+// The battle (C3X's Fighter): a static object of 0x24
 // bytes without a vtable (0x009c7348), just before the map. Fighter_begin
 // (0x004a47c0) sets it up for a battle: the
 // attacker, the direction of its attack and the opposite one, the two
@@ -50,53 +50,48 @@ namespace fighter {
 
 // Whether a unit of a defending strength takes the place of the best
 // defender so far (none, or one of best_strength), as the choice of a
-// tile's defender walks its units (docs/re/combat.md, "The choice of
-// defender"): a king only after the others, then the stronger, and of
-// equal strengths, which must be above 0 (`positive`) or not negative,
-// the one that carries fewer, attacks, bombards and has fewer hit points.
-// The battle itself is not read.
+// tile's defender walks its units: a king only after the others, then the
+// stronger, and of equal strengths, which must be above 0 (`positive`) or
+// not negative, the one that carries fewer, attacks, bombards and has fewer
+// hit points. The battle itself is not read.
 bool prefer_defender(rc::Cpu& c, Fighter f, Unit u, int32_t strength, Unit best, int32_t best_strength,
                      bool positive);
 // The defender's chance of winning a round against the attacker, out of
-// 1024 and from 1 to 1023 (docs/re/combat.md, "The odds"): their strengths
+// 1024 and from 1 to 1023: their strengths
 // (the attacker's bombard strength when it bombards), each with its army's
 // bonus, the defender's with the defensive bonuses of its place unless
 // they are ignored (for a bombard, with neither the attacker's place for a
 // river crossing nor an owner for the buildings), and either with the
 // bonuses against barbarians. The battle itself is not read.
 int32_t odds(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, bool bombarding, bool ignore_bonuses);
-// Whether a unit can defend (x, y) (docs/re/combat.md, "Who can defend"):
-// not in an army, a sea unit on water and the others on land, no aircraft,
-// and with hit points left if it has a defence; one without is despawned
-// for the other players of a network game.
+// Whether a unit can defend (x, y): not in an army, a sea unit on water and
+// the others on land, no aircraft, and with hit points left if it has a
+// defence; one without is despawned for the other players of a network game.
 bool can_defend(rc::Cpu& c, Fighter f, Unit u, int32_t x, int32_t y);
 // The unit on the defender's tile that bombards the attacker before the
-// battle, or none (docs/re/combat.md, "The defensive bombard"): of the
-// attacker's unit class, the strongest bombarder, but not the defender, a
-// unit of its army, a cruise missile or a unit with status bit 0x40; none
-// against an attacker without a defence, or on land or at sea with at most
-// a hit point left.
+// battle, or none: of the attacker's unit class, the strongest bombarder,
+// but not the defender, a unit of its army, a cruise missile or a unit with
+// status bit 0x40; none against an attacker without a defence, or on land or
+// at sea with at most a hit point left.
 Unit defensive_bombarder(rc::Cpu& c, Fighter f, Unit attacker, Unit defender);
-// Whether the screen shows the battle of two units, either of them none
-// (docs/re/combat.md, "Showing the battle"): the screen player's own, or
-// one it sees by the game's preferences, unless the preferences show no
-// battles of a unit's class. The debug bits that reveal the map are
-// cleared first in a network game.
+// Whether the screen shows the battle of two units, either of them none: the
+// screen player's own, or one it sees by the game's preferences, unless the
+// preferences show no battles of a unit's class. The debug bits that reveal
+// the map are cleared first in a network game.
 bool shows_battle(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, bool always);
 // The zone of control's free attack on a unit that moves from one tile to a
-// neighbouring one (civ3/game/zone_of_control.cpp, docs/re/combat.md, "Zones
-// of control"): of the enemy units it sees next to both tiles, of its own
-// class, the strongest that exerts a zone of control (or for a sea unit, a
-// coastal city's defences), which takes a hit point from it if it wins one
-// round against the unit's defence. A land or sea unit with at most a hit
-// point left, an aircraft and a unit without a defence are let through.
+// neighbouring one (civ3/game/zone_of_control.cpp): of the enemy units it
+// sees next to both tiles, of its own class, the strongest that exerts a
+// zone of control (or for a sea unit, a coastal city's defences), which
+// takes a hit point from it if it wins one round against the unit's defence.
+// A land or sea unit with at most a hit point left, an aircraft and a unit
+// without a defence are let through.
 void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_t from_y, int32_t to_x,
                            int32_t to_y);
 
-// The defender of (x, y) a battle meets (docs/re/combat.md, "Setting up a
-// battle"): of the units there that can defend, the one prefer_defender
-// takes, by a strength of their hit points, defence and fortification; none
-// off the map or without one.
+// The defender of (x, y) a battle meets: of the units there that can defend,
+// the one prefer_defender takes, by a strength of their hit points, defence
+// and fortification; none off the map or without one.
 Unit choose_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y);
 Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y, int32_t observer,
                       bool lethal_land, bool lethal_sea);
@@ -113,13 +108,13 @@ void begin(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 // turn to and a network game does not refuse.
 void begin_against(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, int32_t direction);
 // The battle of an attacker against the neighbour of its tile in a direction
-// (C3X's Fighter_fight; civ3/game/fight.cpp, docs/re/combat.md, "The
-// battle"): begin's set-up (or begin_against's, of a network game's
-// opponent), the defensive bombard, then rounds of the odds between the
-// members of the two armies, or the units, each won costing the loser a hit
-// point, until one dies or, at its last hit point, retreats or breaks off.
-// Whether the attacker won; true without a defender, false for a network
-// game's battle that is not fought here.
+// (C3X's Fighter_fight; civ3/game/fight.cpp): begin's set-up (or
+// begin_against's, of a network game's opponent), the defensive bombard,
+// then rounds of the odds between the members of the two armies, or the
+// units, each won costing the loser a hit point, until one dies or, at its
+// last hit point, retreats or breaks off. Whether the attacker won; true
+// without a defender, false for a network game's battle that is not fought
+// here.
 bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candidate);
 
 // The attacker's chance of winning against the defender of (x, y), out
@@ -133,11 +128,10 @@ void air_combat(rc::Cpu& c, Fighter f, Unit interceptor, Unit bomber, int32_t x,
 void finish_air_combat(rc::Cpu& c, Fighter f, Unit interceptor, Unit bomber, int32_t x, int32_t y,
                       bool interceptor_won);
 
-// Bombardment (civ3/game/bombard.cpp, docs/re/combat.md, "Bombardment").
-// Whether a unit's bombard of (x, y) wins one of its rate of fire's rounds
-// against the tile's defence (16, with its river's and buildings' bonuses):
-// what a bombard of its improvements asks. Never for none, or for a unit
-// without a bombard strength.
+// Bombardment (civ3/game/bombard.cpp). Whether a unit's bombard of (x, y)
+// wins one of its rate of fire's rounds against the tile's defence (16, with
+// its river's and buildings' bonuses): what a bombard of its improvements
+// asks. Never for none, or for a unit without a bombard strength.
 bool bombard_roll(rc::Cpu& c, Fighter f, Unit u, int32_t x, int32_t y);
 // The collateral damage of an attacker's win over a defender: to the
 // buildings of a city on the defender's tile, else to the tile's
@@ -161,10 +155,10 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction);
 void special_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction);
 // The defensive bombard of an attacker before its battle
-// (civ3/game/combat_units.cpp, docs/re/combat.md, "The defensive bombard"):
-// one round of the bombarder's odds without the defensive bonuses, a hit
-// costing the attacker a hit point (and counting the attack at one left);
-// the bombarder is marked as having bombarded (status bit 0x40) either way.
+// (civ3/game/combat_units.cpp): one round of the bombarder's odds without
+// the defensive bonuses, a hit costing the attacker a hit point (and
+// counting the attack at one left); the bombarder is marked as having
+// bombarded (status bit 0x40) either way.
 void defensive_bombard_damage(rc::Cpu& c, Fighter f, Unit bombarder, Unit attacker);
 
 } // namespace fighter

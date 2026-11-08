@@ -1,6 +1,5 @@
 // The players' queries of techs, wonders and sight
-// (civ3/include/civ3/game/player.h, docs/re/players.md, "Techs, wonders and
-// sight"). The original inlines the test of
+// (civ3/include/civ3/game/player.h). The original inlines the test of
 // a known tech and the city list's lookup in each.
 
 #include "civ3/game/biq/building.h"

@@ -1,11 +1,10 @@
-// The picker's drop list (docs/re/engine-controls.md, "The picker's drop
-// list"): a list box (civ3/include/civ3/ui/list_box.h) with a vtable of its
-// own at 0, the list box's vbptr at 4 and its virtual bases 4 bytes further
-// on than a list box's: the form at 0x68, the list's part at 0x5e0. Its
-// vtables' thunks move `this` from the form (less the vtordisp before it)
-// to the list box's own `this` for its form's methods, 4 bytes below the
-// form; its own methods take the form. Here are those thunks, its form's
-// destructor and its deleting destructors.
+// The picker's drop list: a list box (civ3/include/civ3/ui/list_box.h) with
+// a vtable of its own at 0, the list box's vbptr at 4 and its virtual bases
+// 4 bytes further on than a list box's: the form at 0x68, the list's part at
+// 0x5e0. Its vtables' thunks move `this` from the form (less the vtordisp
+// before it) to the list box's own `this` for its form's methods, 4 bytes
+// below the form; its own methods take the form. Here are those thunks, its
+// form's destructor and its deleting destructors.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

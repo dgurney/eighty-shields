@@ -1,8 +1,8 @@
-// The list box (civ3/include/civ3/ui/list_box.h, docs/re/interface.md, "The
-// list box"): its rows' add, find and clear, the selection of a row and its
-// scrolling, its draw anew and its attach. The original inlines the getters
-// of its fields (the parent, the window's flags, the scroll bar's width, the
-// selected row), the attach's set-up and the window's making.
+// The list box (civ3/include/civ3/ui/list_box.h): its rows' add, find and
+// clear, the selection of a row and its scrolling, its draw anew and its
+// attach. The original inlines the getters of its fields (the parent, the
+// window's flags, the scroll bar's width, the selected row), the attach's
+// set-up and the window's making.
 
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"

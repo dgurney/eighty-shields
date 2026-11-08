@@ -1,8 +1,7 @@
-// The scenario's GAME and RULE objects (docs/re/bic.md, "The other
-// sections"): their constructors, resets, destructors, record readers and
-// writes, and the GAME object's setter of its playable civilizations. The
-// reset of the GAME object calls the clamp once for equal values and copies
-// "Unknown" a byte at a time.
+// The scenario's GAME and RULE objects: their constructors, resets,
+// destructors, record readers and writes, and the GAME object's setter of its
+// playable civilizations. The reset of the GAME object calls the clamp once
+// for equal values and copies "Unknown" a byte at a time.
 //
 // The resets clamp constants to the fields' ranges, as the editor's setters
 // do [guess], so the results are constants; they still make the calls.
@@ -392,7 +391,7 @@ CIV3_ADAPTER(biq_rules_write, civ3::biq::rules::write);
 // older format's dword. Each array goes as one after the count where the
 // object has both a count that is not 0 and the array, whatever the count.
 // The strings and the alliances' names go whole, past their NULs, as the
-// object holds them (docs/re/bic.md, "Loading and writing"). Returns fseek's
+// object holds them. Returns fseek's
 // result.
 int32_t civ3::biq::game_setup::write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file) {
 	RecordWriter w(c, file);

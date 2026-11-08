@@ -1,4 +1,4 @@
-// The map and its tiles (docs/re/map.md). The map is part of the scenario
+// The map and its tiles. The map is part of the scenario
 // (civ3/game/scenario.h), and the
 // coordinate helpers (civ3/game/map.cpp, civ3::map) take it as `this`. The
 // tiles' methods are in civ3/game/tile.cpp and civ3/game/tile_methods.cpp
@@ -12,12 +12,12 @@
 
 namespace civ3 {
 
-// A tile (docs/re/map.md, "Tiles"): a class with a
-// base of its own, laid out flat. The base's fields (0x04 to 0x3b) are the
-// tile's terrain and what is on it, the DataIO at 0x3c saves them with the
-// tile's own (0x58 to 0xd7), which are the players' view of it. The base's
-// constructor writes the base's fields, and reset (Tile::reset) the tile's;
-// the tile's constructor only its vtables, FOURCC and `effect`.
+// A tile: a class with a base of its own, laid out flat. The base's fields
+// (0x04 to 0x3b) are the tile's terrain and what is on it, the DataIO at
+// 0x3c saves them with the tile's own (0x58 to 0xd7), which are the players'
+// view of it. The base's constructor writes the base's fields, and reset
+// (Tile::reset) the tile's; the tile's constructor only its vtables, FOURCC
+// and `effect`.
 struct TileLayout {
 	uint32_t vtable;                   // 0x00, Tile's, or TileBase's while the base's constructor runs
 	uint8_t rivers;                    // 0x04, a bit per river edge [guess]; 0 for none
@@ -236,11 +236,11 @@ struct Continent : View<Continent, ContinentLayout> {
 };
 
 // The WCHR record, the world's settings at the map's 0x04, each as chosen on
-// the World Setup screen and as the map was made (map::finalize_settings,
-// docs/re/map.md, "Generation"), and the world's size. The names are
-// conquests.ini's keys' (WorldAridity, ActualWorldAridity and so on). The
-// WCHR section's reader sets each setting to 1 and the world size to 2
-// before it reads the record; its reader and its write take it as `this`.
+// the World Setup screen and as the map was made (map::finalize_settings),
+// and the world's size. The names are conquests.ini's keys' (WorldAridity,
+// ActualWorldAridity and so on). The WCHR section's reader sets each setting
+// to 1 and the world size to 2 before it reads the record; its reader and
+// its write take it as `this`.
 struct WorldCharacteristicsLayout {
 	int32_t aridity;                   // 0x00 (the map's 0x004), the climate: arid, normal, wet
 	int32_t final_aridity;             // 0x04
@@ -314,9 +314,9 @@ struct MapLayout {
 
 	uint32_t vtable;                   // 0x000, the map's (0x00670120) but while its base is built or destroyed
 	embed<WorldCharacteristics> world; // 0x004, the WCHR record
-	// The generation's regions (docs/re/map.md, "The land's terrain"), while
-	// Map_impl_generate has them allocated: per landmass, the count of its
-	// regions; per tile, its region of its landmass, 0xffff for none.
+	// The generation's regions, while Map_impl_generate has them allocated:
+	// per landmass, the count of its regions; per tile, its region of its
+	// landmass, 0xffff for none.
 	gaddr<uint16_t> landmass_regions;  // 0x038
 	gaddr<uint16_t> tile_regions;      // 0x03c
 	uint16_t tile_count;               // 0x040, unsigned in every compare
@@ -413,9 +413,9 @@ struct Map : View<Map, MapLayout> {
 		// (): the terrain's fixes after a reset (0x005ebe80,
 		// #222).
 		fix_terrain_slot = 0x080,
-		// (tag, index, void** out): the game's scenario's record accessor
-		// (docs/re/bic.md, "Sections"), whatever map it is called on; for an
-		// index of -1, the section's count, out left alone.
+		// (tag, index, void** out): the game's scenario's record accessor,
+		// whatever map it is called on; for an index of -1, the section's
+		// count, out left alone.
 		scenario_record = 0x08c,
 	};
 };
@@ -454,8 +454,7 @@ int32_t wrap_y(rc::Cpu& c, Map map, int32_t y);
 // Whether (x, y) is on the map, unwrapped.
 bool in_bounds(rc::Cpu& c, Map map, int32_t x, int32_t y);
 // The resource at (x, y) running out, told where `tell`, and a strategic
-// one put elsewhere (civ3/game/world_turn.cpp, docs/re/map.md, "The world's
-// turn").
+// one put elsewhere (civ3/game/world_turn.cpp).
 void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell);
 // The offset of the n-th tile around a tile (0 for the tile itself), ring by
 // ring: the 8 neighbours, then the 16 around them and so on, the ring of
@@ -470,9 +469,9 @@ int32_t distance(rc::Cpu& c, Map map, int32_t x1, int32_t y1, int32_t x2, int32_
 // The city at (x, y) on the game's map, or none.
 City city_at(rc::Cpu& c, int32_t x, int32_t y);
 
-// Who holds (x, y) on the game's map (civ3/game/occupancy.cpp,
-// docs/re/map.md, "Who holds a tile"), as player ids, -1 for none. The owner
-// of the city there, and of the colony (or other building) there.
+// Who holds (x, y) on the game's map (civ3/game/occupancy.cpp), as player
+// ids, -1 for none. The owner of the city there, and of the colony (or other
+// building) there.
 int32_t city_owner_at(rc::Cpu& c, int32_t x, int32_t y);
 int32_t building_owner_at(rc::Cpu& c, int32_t x, int32_t y);
 // The owner of the first unit there that a combat would meet, one with an
@@ -488,14 +487,13 @@ int32_t occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_si
 // there is, and on a building's tile the building's owner where it sees none;
 // and for none the barbarians (0) where the tile has a camp.
 int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight);
-// The units at (x, y) that pass a filter of three arguments (docs/re/map.md),
+// The units at (x, y) that pass a filter of three arguments,
 // or with some filters what they carry.
 int32_t count_units_at(rc::Cpu& c, int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d);
-// The defence bonus of the buildings at (x, y) (civ3/game/city_queries.cpp,
-// docs/re/cities.md, "The queries"): a city's, by its level and its
-// buildings, none where some of its citizens resist; else a fortress's, or
-// a barricade's twice that. 25 more where `player` (0 to 31) has the tile's
-// bit of radar_cover.
+// The defence bonus of the buildings at (x, y) (civ3/game/city_queries.cpp):
+// a city's, by its level and its buildings, none where some of its citizens
+// resist; else a fortress's, or a barricade's twice that. 25 more where
+// `player` (0 to 31) has the tile's bit of radar_cover.
 int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player);
 
 } // namespace map

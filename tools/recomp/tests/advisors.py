@@ -1,5 +1,5 @@
 """The advisors' screens for the overrides suite (ui.py registers its kind;
-civ3/ui/advisors.cpp, docs/re/interface.md, "The advisors"):
+civ3/ui/advisors.cpp):
 
 - advisor-form: an advisor's form: its vtable's refresh (0x124) and slot
   0x170 (which advisor it is, what the queue gives), its buttons' (show at

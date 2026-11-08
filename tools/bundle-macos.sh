@@ -38,7 +38,7 @@ if ! cp -Rc "$game/" "$contents/Resources/game" 2>/dev/null; then
 	rm -rf "$contents/Resources/game"
 	cp -R "$game/" "$contents/Resources/game"
 fi
-# Without what the games and the remaster write (docs/re/exe-os.md, "Writes"),
+# Without what the games and the remaster write,
 # which is the player's: saves, settings, the Hall of Fame and high scores,
 # temporary files, screenshots and a drop-in executable. The installers ship
 # none of it but the Hall of Fame, which the game makes again, and LSANS.fot,

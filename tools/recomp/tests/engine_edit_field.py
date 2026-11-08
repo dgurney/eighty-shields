@@ -1,6 +1,5 @@
 """The edit field's and the text field group's states for the overrides
-suite (civ3/ui/edit_field.cpp, docs/re/engine-controls.md, "The edit
-field" and "The text field group").
+suite (civ3/ui/edit_field.cpp).
 
 - edit-field: an edit field (0x19a4 bytes) as its creation and its text's
   setter leave it: its vtable's redraw, its buffer of its limit and a byte

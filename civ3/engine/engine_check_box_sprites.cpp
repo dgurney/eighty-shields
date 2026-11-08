@@ -2,8 +2,7 @@
 // them until the front end cuts its own),
 // cut from jackal.pcx at start-up (0x0061f230) and released at shutdown
 // (0x0061f330), each with its CRT startup initializer, constructor, atexit
-// registration and guarded exit destructor (docs/re/engine-text.md, "Static
-// text sprites").
+// registration and guarded exit destructor.
 #include "civ3/engine/flc.h"
 #include "civ3/override.h"
 

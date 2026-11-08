@@ -1,9 +1,8 @@
-// The writes of the map's records, WCHR, WMAP, TILE and CONT (docs/re/bic.md,
-// "Loading and writing"), which the map's section writers call on the game's
-// map: the record's length, its fields in their reader's order and the
-// length again at its place (writer.h). Their readers stay recompiled. No
-// caller in the game writes the map's sections: the save's and the network
-// transfer's masks leave them out.
+// The writes of the map's records, WCHR, WMAP, TILE and CONT, which the map's
+// section writers call on the game's map: the record's length, its fields in
+// their reader's order and the length again at its place (writer.h). Their
+// readers stay recompiled. No caller in the game writes the map's sections:
+// the save's and the network transfer's masks leave them out.
 #pragma once
 
 #include "civ3/crt/runtime.h"

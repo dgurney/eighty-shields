@@ -3,9 +3,8 @@
 // The Civ3 install is presented to the guest as C:\Civ3 (short on purpose:
 // the game keeps paths in small fixed buffers). The rest of the host's files
 // are where Wine has them, below Z:\ for the host's root, or on Windows at
-// their own paths; the game reaches them only through the file dialogs
-// (docs/re/exe-os.md, 3.6). The overlay applies only to the install. Host lookups are case-insensitive, like Windows. Guest paths are
-// in code page 1252 and host paths in UTF-8; the conversion happens here.
+// their own paths; the game reaches them only through the file dialogs. The overlay applies only to the install. Host lookups are
+// case-insensitive, like Windows. Guest paths are in code page 1252 and host paths in UTF-8; the conversion happens here.
 #pragma once
 
 #include <filesystem>
@@ -20,7 +19,7 @@ namespace fs = std::filesystem;
 
 inline constexpr std::string_view kInstallRoot = "C:\\Civ3";
 // The game's folder, the process's current directory, which the game relies
-// on (docs/re/exe-os.md, 3.1). Only the original file browser changed it,
+// on. Only the original file browser changed it,
 // while it was open; the hand-written one keeps its folder to itself
 // (civ3/ui/file_browser.cpp).
 inline constexpr std::string_view kGameFolder = "C:\\Civ3\\Conquests";

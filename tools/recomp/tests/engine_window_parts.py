@@ -1,7 +1,7 @@
 """The window manager's smaller methods (issue #296): the cursor a window
 shows, its caption buttons, its frame's surfaces, the tooltip's rectangle and
 the form's forwarders. Windows come from engine_windows' trees, so their
-geometry and style follow creation (docs/re/engine-windows.md).
+geometry and style follow creation.
 """
 
 from __future__ import annotations
@@ -199,8 +199,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, places: dict
     if base == "window-tooltip-rect-or-null":
         # Never null: windows_redraw's callers pass a local (0x0060949e,
         # 0x00609b33), the tooltip's rectangle (0x00609d7c) or the paint's
-        # (engine_sink_paint 0x006300e8 forwards jgl's &rcPaint, docs/re/
-        # jgl.md); window_redraw_area's none (0x00609443) never runs, as its
+        # (engine_sink_paint 0x006300e8 forwards jgl's &rcPaint);
+        # window_redraw_area's none (0x00609443) never runs, as its
         # only caller, form_redraw, passes a local (0x0060257a).
         # window_present_rectangle's callers pass a local, the cursor's or
         # the tooltip's rectangle, or the paint's.
@@ -730,7 +730,7 @@ def callbacks():
         "window_modal_running": Guest(0, RESULT + ("and eax, 1", "ret"), this=True,
                                       returns=answers.one_of(0, 1, why="slot 0x118: whether the window still runs")),
         "jgl_window_init": Guest(4, RESULT + ("and eax, 1", "ret 16"), this=True,
-                                 returns=answers.one_of(0, 1, why="jgl's Init 0x1003b400: 0 or 1 (docs/re/jgl.md)")),
+                                 returns=answers.one_of(0, 1, why="jgl's Init 0x1003b400: 0 or 1")),
     }
 
 
@@ -774,7 +774,7 @@ def stubs():
         "text_field_make": Guest(4, RESULT + ("and eax, 3", "ret 16"), this=True, game=True,
                                    returns=answers.one_of(0, 1, 2, 3, why="the field's making: 0 or an error (3 without a parent)")),
         # The older network layer's entries behind the manager cell that is
-        # never set (docs/re/engine-legacy.md): a call is an error.
+        # never set (0x00cccbc8): a call is an error.
         "legacy_network_key_down": Guest(1, ("ud2",), this=True, game=True),
         "legacy_network_key_up": Guest(1, ("ud2",), this=True, game=True),
         "legacy_network_key_other": Guest(0, ("ud2",), this=True, game=True),

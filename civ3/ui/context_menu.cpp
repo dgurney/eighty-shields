@@ -1,9 +1,8 @@
-// The context menu (civ3/include/civ3/ui/context_menu.h, docs/re/interface.md,
-// "The context menu"): its items, its separators, and its opening, which
-// lays it out, places it and runs it. The original inlines the getters of
-// the form's and the screen's sizes, the font's line height, the window's
-// parent, its capture and release, and the item's id, and the engine's
-// string copies and heap.
+// The context menu (civ3/include/civ3/ui/context_menu.h): its items, its
+// separators, and its opening, which lays it out, places it and runs it. The
+// original inlines the getters of the form's and the screen's sizes, the
+// font's line height, the window's parent, its capture and release, and the
+// item's id, and the engine's string copies and heap.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

@@ -1,7 +1,6 @@
-// How the engine finds and reads its files (docs/re/engine.md, "Text files,
-// search paths and mapped files"): the reader of the `#KEY` sections of the
-// text files, the C runtime's stream it reads through, and the file mapped
-// into memory whole.
+// How the engine finds and reads its files: the reader of the `#KEY`
+// sections of the text files, the C runtime's stream it reads through, and
+// the file mapped into memory whole.
 #pragma once
 
 #include "civ3/native.h"
@@ -61,7 +60,7 @@ struct TextReader : View<TextReader, TextReaderLayout> {
 // One of the text files' key indexes (text_indexes, four of them), 0x124
 // bytes: a file's name and the offsets of its keys, each an offset and the
 // key after it in the arena's buffer. Nothing in the game fills them, so
-// their counts stay 0 (docs/re/engine.md).
+// their counts stay 0.
 struct TextIndexLayout {
 	uint32_t vtable;                   // 0x000, globals::text_index_vtable
 	char name[0x104];                  // 0x004

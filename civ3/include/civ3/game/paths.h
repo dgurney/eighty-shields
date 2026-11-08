@@ -1,6 +1,6 @@
-// Where the game's files are (civ3/game/paths.cpp, docs/re/exe-os.md, 3.1
-// and 3.2): the folders of Civilization III and Play the World, the
-// scenario's folder, and the resolver that nearly every file the game opens
+// Where the game's files are (civ3/game/paths.cpp): the folders of
+// Civilization III and Play the World, the scenario's folder, and the
+// resolver that nearly every file the game opens
 // by name goes through. The folders and the resolver's result are fields of
 // the scenario (civ3/include/civ3/game/scenario.h), where recompiled code
 // reads them.

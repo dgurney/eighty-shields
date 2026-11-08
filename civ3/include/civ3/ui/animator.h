@@ -1,6 +1,5 @@
-// The animator (C3X's Animator; docs/re/interface.md, "The animator"): the
-// main screen's object at its 0x2e1b8 that moves the map's animations on
-// each frame and redraws what changed.
+// The animator (C3X's Animator): the main screen's object at its 0x2e1b8
+// that moves the map's animations on each frame and redraws what changed.
 #pragma once
 
 #include "civ3/native.h"

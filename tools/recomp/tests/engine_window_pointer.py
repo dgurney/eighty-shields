@@ -1,7 +1,6 @@
 """The pointer's window and cursor (issue #296): the window under the pointer
 found from the windows that hold it, the modal window or the roots, by a
-hit test of each window's tree, and the cursor it shows
-(docs/re/engine-windows.md, "The pointer").
+hit test of each window's tree, and the cursor it shows.
 
 The worlds are window trees as creation leaves them: roots and children,
 plain windows and forms (whose surfaces' pixels the hit test reads, some of

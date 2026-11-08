@@ -1,4 +1,4 @@
-// Drawing state and the engine's adapters on jgl (docs/re/engine-drawing.md).
+// Drawing state and the engine's adapters on jgl.
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/override.h"

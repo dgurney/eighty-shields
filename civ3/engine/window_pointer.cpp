@@ -1,9 +1,8 @@
-// The pointer (docs/re/engine-windows.md, "The pointer"): the window it is
-// over, found from the windows that hold it, the modal window or the roots
-// by a hit test of each window's tree (its frame's transparent pixels
-// excluded), and the cursor that window shows: a sprite of its own drawn by
-// the engine over the hidden system cursor, a system cursor, or a resize
-// cursor over its frame's edges.
+// The pointer: the window it is over, found from the windows that hold it,
+// the modal window or the roots by a hit test of each window's tree (its
+// frame's transparent pixels excluded), and the cursor that window shows: a
+// sprite of its own drawn by the engine over the hidden system cursor, a
+// system cursor, or a resize cursor over its frame's edges.
 #include "civ3/ui/controls.h"
 #include "platform/input.h"
 #include "platform/rect.h"

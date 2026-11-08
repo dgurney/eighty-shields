@@ -1,5 +1,5 @@
 """The commands for the overrides suite (gen_overrides.py;
-civ3/game/unit_commands.cpp, docs/re/units.md, "Commands"). gen_overrides
+civ3/game/unit_commands.cpp). gen_overrides
 registers the kinds among its combined ones, whose edge cases combine:
 
 - command-unit: a unit of a world of units and cities (city_queries.py's
@@ -89,7 +89,7 @@ COMMAND_EDGES = 6
 # A city's order: its record and its kind (city.h).
 CITY_ORDER = 0x4C
 # Why a unit type has telepads and their range (ranges.reached).
-TELEPADS = "a scenario's PRTO record's telepads, which its reader reads (docs/re/bic.md)"
+TELEPADS = "a scenario's PRTO record's telepads, which its reader reads (unit_type_read, 0x005e54b0)"
 KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "type-action": 4, "command-x": 5, "command-y": 1, "command-target": 4,
          "command-carried": 4, "command-city": 3, "command-list": 3, "command-list-int": 3, "command-type": 2}
 FIRST = ("command-unit", "command-list")
@@ -132,7 +132,7 @@ def types(rng: random.Random, lay, st, r: dict):
         at = r["types"] + TYPE_SIZE * t
         pick = lambda: [rng.randrange(n) for _ in range(rng.choice((0, 0, 1, 2, 3)))]
         # Its telepads and their range: real games' rules have none, but the
-        # PRTO record holds them, which a scenario's file gives (docs/re/bic.md).
+        # PRTO record holds them, which a scenario's file gives (unit_type_read).
         telepads = pick()
         int_list(rng, lay, st, at + TYPE_TELEPADS, telepads, TELEPADS if telepads else "")
         int_list(rng, lay, st, at + TYPE_STEALTH, pick())

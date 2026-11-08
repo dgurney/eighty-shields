@@ -337,7 +337,7 @@ the stack. A byte that both runs left as their fill is no outcome; one that
 each run holds from the same other place of its fill is a copy (a struct
 copied whole with its padding, a buffer copied as it is), which decides
 nothing and fails nothing: four differing bytes or more at one shift, or
-fewer at a shift found so in the same state; the bytes left, Unicorn's traced run of the original on the first fill tells a copy of: where the last read of the fill before a byte's last write took both runs' values of the byte (a local's padding copied into each element of an array it fills, which a dword read takes with the fields beside it). Nor does a byte of new heap memory that a reader the heap audit lists as masked (`tools/recomp/data/heap-reads.toml`, `docs/re/heap.md`, "Classes") read of the fill: a field whose bits the code changes some of and keeps the rest of as the heap held them, which the game masks out of every decision (a new terrain record's flags); Unicorn's traced run on the first fill says which reader read it (the spec's `Z` line has their places in the copies), and the report counts such states apart ("masked only"). So does a byte that a reader of an unset stack byte copied into a field nothing reads (`tools/recomp/data/stack-reads.toml`, each with its documentation: the replay entry's last bytes, `docs/re/saves.md`), whose write the trace finds after that reader's read. Where the game's own outcome depends on what the heap or the stack held before (implode's
+fewer at a shift found so in the same state; the bytes left, Unicorn's traced run of the original on the first fill tells a copy of: where the last read of the fill before a byte's last write took both runs' values of the byte (a local's padding copied into each element of an array it fills, which a dword read takes with the fields beside it). Nor does a byte of new heap memory that a reader the heap audit lists as masked (`tools/recomp/data/heap-reads.toml`, `docs/re/heap.md`, "Classes") read of the fill: a field whose bits the code changes some of and keeps the rest of as the heap held them, which the game masks out of every decision (a new terrain record's flags); Unicorn's traced run on the first fill says which reader read it (the spec's `Z` line has their places in the copies), and the report counts such states apart ("masked only"). So does a byte that a reader of an unset stack byte copied into a field nothing reads (`tools/recomp/data/stack-reads.toml`, each with its evidence: the replay entry's last bytes), whose write the trace finds after that reader's read. Where the game's own outcome depends on what the heap or the stack held before (implode's
 reads past its input, a record cut short whose flavours the reader ORs into a field nothing
 set, a tally of players[-1] that a race no player plays adds to, which is another global's),
 the state writes those stale bytes itself, so that they are part of the state and no
@@ -562,7 +562,7 @@ only in the states whose original run shows a game bug's precondition
 (`known.Ran`: Unicorn ran some of the original's addresses and none of
 others, or a block of its run started at one, which a jump to it gives and
 running on from the code before does not; the captive's way home,
-docs/re/units.md, "The fleet's AI"); in every other state
+`docs/re/departures.md`, "The captive's victory location"); in every other state
 the test compares exactly. TOP, the control word, the other status bits and
 registers, and all other memory stay exact. A state that differs
 otherwise fails its test, whatever its group shows otherwise.
@@ -1130,7 +1130,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   callbacks stand for such code; the stack audit's runs reached none
   that reads a frame that matters. The new handler, the one pointer the
   heap's functions call,
-  is never set (`docs/re/crt.md`, "The heap"). The
+  is never set (`_pnhHeap`, 0x00ccf484). The
   stubs that end the process note their calls too, before they stop the
   run. The log is
   memory, so both sides compare it: a callback called with other arguments,
@@ -1224,7 +1224,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   result, errno, `_doserrno` and a hash of `_iob`, the handle table's first
   block and the file system.
 
-  The DCL's functions (`civ3/dcl/dcl.cpp`, `docs/re/dcl.md`; `test = "dcl"`
+  The DCL's functions (`civ3/dcl/dcl.cpp`; `test = "dcl"`
   in `overrides.toml`) have a test of their own instead of states of their
   arguments (`dcl.py`): implode and explode stream their data through
   callbacks, which random states would not feed with anything to
@@ -1259,7 +1259,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   work buffer, the CRCs, the log and the dead frames by their writers'
   keeps are compared.
 
-  The FLC decoder's functions (`civ3/engine/flc.cpp`, `docs/re/engine.md`;
+  The FLC decoder's functions (`civ3/engine/flc.cpp`;
   `test = "flc"`) have a test of their own too (`flc.py`): they work on
   the engine's objects through their vtables, which random states would
   not make. The test builds a world in the BIG region: the FLC object, its
@@ -1297,9 +1297,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   corrupt chunk sizes, counts and lines, chunks cut short, and files cut
   after a frame, followed by empty frames that the decoder reads on into.
   Their states leave the SSE2 flag at 0, as the game does now that the
-  CPU-info library that set it is dropped (`docs/re/exe-os.md`, 11).
+  CPU-info library that set it is dropped.
 
-  The C runtime's heap (`civ3/crt/heap.cpp`, `docs/re/crt.md`, "The heap";
+  The C runtime's heap (`civ3/crt/heap.cpp`;
   `test = "heap"`) has a test of its own too (`heap.py`): the heap keeps its
   state from call to call, which random states of one call's arguments
   would not make. Each state is a script of calls that a driver runs from
@@ -1330,8 +1330,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   heaps: GetVersionExA's stub reports Windows XP, as the HLE's does, and
   `__heap_select` chooses the process heap.
 
-  The PCX decoders and the dotted lines (`civ3/engine/pcx.cpp`,
-  `docs/re/engine.md`; `test = "pcx"`), and the engine's surface with its
+  The PCX decoders and the dotted lines (`civ3/engine/pcx.cpp`;
+  `test = "pcx"`), and the engine's surface with its
   PCX reader (`civ3/engine/surface.cpp`), have a test of their own in the
   same way (`pcx.py`): a world in the BIG region of the engine's surfaces,
   jgl's object (which makes the world's jgl surface, its owner the surface,
@@ -1382,8 +1382,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   buffer it left unfilled.
 
   The text reader's, the search path's and the mapped file's functions, and
-  the string functions that trim the reader's lines (`civ3/engine/files.cpp`,
-  `docs/re/engine.md`; `test = "text"`), have a test of their own as well
+  the string functions that trim the reader's lines (`civ3/engine/files.cpp`;
+  `test = "text"`), have a test of their own as well
   (`text.py`): they open files, which random states have none of. Its
   states are made by make_args (the thread, the stubs' heap, the call log),
   and then a world: the in-memory file system of the stdio world with the

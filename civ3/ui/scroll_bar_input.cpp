@@ -1,7 +1,7 @@
-// The scroll bar's making, drawing and input (docs/re/engine-controls.md,
-// "The scroll bar"): its constructor, reset and creation with its arrow
-// buttons (unless its style has bit 1), its thumb's place, its draw, the
-// pointer's presses, drags and repeats, its keys and its arrows' steps.
+// The scroll bar's making, drawing and input: its constructor, reset and
+// creation with its arrow buttons (unless its style has bit 1), its thumb's
+// place, its draw, the pointer's presses, drags and repeats, its keys and
+// its arrows' steps.
 //
 // Its size comes from its jgl surface (+0x278), whose slots 0xd8 and 0xdc
 // give its width and height (0 without one); a bar wider than high runs

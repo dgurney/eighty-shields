@@ -1,5 +1,5 @@
-// The advisors' screens (docs/re/interface.md, "The advisors"): each an
-// advisor's form, which its vtable's slot shows with its labels and art.
+// The advisors' screens: each an advisor's form, which its vtable's slot
+// shows with its labels and art.
 #pragma once
 
 #include "civ3/native.h"

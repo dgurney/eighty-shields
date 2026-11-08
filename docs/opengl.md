@@ -14,7 +14,7 @@ FreeType and written straight into the DIB.
 ## What the game does
 
 Every GL and WGL call in the game is in its line object at exe
-0x0062b1a0..0x0062b5f0 (`docs/re/exe-os.md` §6). Each import has one to three
+0x0062b1a0..0x0062b5f0. Each import has one to three
 call sites there, and jgl.dll and sound.dll make no GL calls.
 
 - `FUN_0062b110` (constructor): `GetVersionExA`; sets the flag at `this+4`

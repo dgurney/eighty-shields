@@ -1,8 +1,8 @@
-// The name list (docs/re/interface.md, "The name list"): the list
-// template's instance that the interface's controls keep their rows and
-// lines in, 0x30 bytes with a cursor, its nodes and its items, and its
-// methods. The compiler inlines some of them (the count, the staged add,
-// the cursor's id and name), whose callers here call them as functions.
+// The name list: the list template's instance that the interface's controls
+// keep their rows and lines in, 0x30 bytes with a cursor, its nodes and its
+// items, and its methods. The compiler inlines some of them (the count, the
+// staged add, the cursor's id and name), whose callers here call them as
+// functions.
 #pragma once
 
 #include "civ3/native.h"

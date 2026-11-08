@@ -5,11 +5,10 @@
     tools/tests/savediff.py --hash [--unset] a.SAV
 
 For the saves golden.sh keeps (the game's autosaves, which it writes
-uncompressed), and those the game compresses, which it explodes first
-(docs/re/dcl.md, "The format"): each record type whose records differ, how many of them do,
+uncompressed), and those the game compresses, which it explodes first: each record type whose records differ, how many of them do,
 and the byte ranges within the records' data that differ in any of them, so
 that a difference confined to the memory the game leaves uninitialised there
-(docs/re/saves.md, "What varies") tells itself apart from one in the game's
+tells itself apart from one in the game's
 state. With -v, every differing range, with the bytes of both.
 
 The records are found by their FOURCCs, not by walking the file, as parts of
@@ -21,7 +20,7 @@ but such a FOURCC rarely has the same bytes in both files. The exit status is
 0 when the files are identical, 1 when they differ and 2 on an error.
 
 With --unset, the bytes that the game saves without having set them
-(docs/re/saves.md, "What varies"; UNSET below) are left out: two saves that
+(UNSET below) are left out: two saves that
 differ only there are the same. --hash prints the SHA-256 of the save's
 bytes (exploded), with those bytes as zeros with --unset, which is what the
 golden master hashes a save as with GOLDEN_UNSET=ignore (golden.sh).
@@ -36,7 +35,7 @@ import re
 import sys
 from collections import defaultdict
 
-# The records docs/re/saves.md lists, and those inside the objects' data (the
+# The save's records, and those inside the objects' data (the
 # map's tiles, the cities' and the players' parts, the replay).
 FOURCCS = {"BIC ", "GAME", "CNSL", "WRLD", "LEAD", "UNIT", "CITY", "CLNY", "AIBS", "VLOC", "RADT", "OUTP", "DATE",
            "PLGI", "TILE", "CONT", "CTZN", "CTPG", "BINF", "BITM", "POPD", "IDLS", "RPLE", "RPLT", "ESPN", "CULT",
@@ -61,7 +60,7 @@ UNSET = {
 }
 
 
-# PKWARE DCL's codes (docs/re/dcl.md, "The format"), as zlib's blast.c
+# PKWARE DCL's codes, as zlib's blast.c
 # writes them: run lengths of code lengths, each byte (count - 1) << 4 |
 # length, for the lengths' 16 groups and the distances' 64 high bits; and
 # the groups' base lengths and extra bits.

@@ -1,5 +1,5 @@
-// The scenario's readers of the other sections that the loader calls
-// (docs/re/bic.md, "The other sections"): DIFF, ESPN, LEAD, RULE, TFRM,
+// The scenario's readers of the other sections that the loader calls:
+// DIFF, ESPN, LEAD, RULE, TFRM,
 // UNIT and WSIZ. Each reads its section's tag and count, resizes its array
 // to the count (TFRM's to 13), reads each record, and sets up what files
 // before some version lack, writing records by their index without

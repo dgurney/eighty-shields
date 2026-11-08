@@ -1,7 +1,7 @@
-// The window manager (docs/re/engine-windows.md, "The window manager"): the
-// root windows, front to back, the drawing order that windows_update makes
-// of the shown windows, back to front, and each window's clipping rectangle,
-// its frame's on the screen cut by its parents'.
+// The window manager: the root windows, front to back, the drawing order
+// that windows_update makes of the shown windows, back to front, and each
+// window's clipping rectangle, its frame's on the screen cut by its
+// parents'.
 #include "civ3/ui/controls.h"
 #include "platform/rect.h"
 
@@ -115,7 +115,7 @@ CIV3_CDECL(window_raise_root) {
 // its children last to first as the array holds them, those over their
 // siblings after the others (where the window owns its drawing). The
 // original also stops at a window named at ui_defaults+0x18, which nothing
-// sets (docs/re/engine-windows.md, "The window manager").
+// sets.
 CIV3_CDECL(windows_append_drawing_order) {
 	const Window window(c, A(0));
 	for (int32_t i = 0; i < window.descendant_count(); ++i) {
@@ -140,7 +140,7 @@ CIV3_CDECL(windows_append_drawing_order) {
 // Every open root's clip from the screen's (its surface's slot 0xd0). With
 // no screen surface, which only the shutdown's release of jgl leaves, the
 // original passes a rectangle it never set; this one passes an empty one
-// (docs/re/engine-windows.md, "The window manager").
+// (docs/re/departures.md, "The windows without jgl").
 CIV3_CDECL(windows_refresh_clips) {
 	const UiRect screen(c, c.esp - 16);
 	write(screen, {});

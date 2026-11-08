@@ -1,4 +1,4 @@
-// The workers' automation (docs/re/units.md, "The terraformers"; #215): the
+// The workers' automation (#215): the
 // city's choice of a worker's job on a tile (its slot 0x3c) and of the tile
 // to work (slot 0x40), whether irrigating a tile pays more than mining it
 // and whether changing its terrain pays, the player's counts of workers

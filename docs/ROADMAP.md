@@ -73,7 +73,7 @@ every step, as OpenRCT2 did:
    game structures"). Game structures get C++ declarations laid out exactly like the
    original, so readable code works with `city.owner()` instead of offsets: the tiles,
    units, cities, players and every record of the scenario's rules are declared, with
-   their constructors and saved records hand-written and documented in `docs/re/`.
+   their constructors and saved records hand-written.
    The community's reverse-engineering (C3X's `Civ3Conquests.h`, Antal1987's headers)
    guided this, but it can't be copied verbatim (it has no licence). Generating the
    declarations from a schema is to follow (#61).
@@ -119,6 +119,4 @@ platform needs it (the files, the heap), or a hand-written caller needs the
 original's behaviour where it cannot use the host's, directly or through
 runtime functions hand-written for that reason. How often the game runs a
 function is no reason: the recompiled code is exact by construction, and
-every hand-written copy is code to test and keep. `docs/re/crt.md`, "What
-is hand-written, and why", gives each one's reason, and keeps what the rest
-does for when a caller needs it.
+every hand-written copy is code to test and keep.

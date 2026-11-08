@@ -1,4 +1,4 @@
-// The engine's PCX decoders (docs/re/engine.md, "PCX images"): the front end
+// The engine's PCX decoders: the front end
 // that skips the files' optional prefix and picks a decoder, the decoders of
 // 8-bit PCX files into the engine's 8-bit or 16-bit surfaces, and the
 // dotted lines that the engine draws on those surfaces.
@@ -334,7 +334,7 @@ namespace {
 // clip RECT, in 16 bits (`words`) or 8. A 16-bit line takes a palette index,
 // which the default palette converts through the lookup table of the
 // surface's format (none for another format, which draws nothing), or a
-// pixel with bit 31 set (docs/re/jgl.md, 2.4); an 8-bit line the palette
+// pixel with bit 31 set; an 8-bit line the palette
 // index in the colour's low byte. The surface's and the palette's methods
 // are inlined: they call jgl's surface, or have 0 without one.
 uint32_t dotted_line(rc::Cpu& c, uint32_t across, uint32_t a, uint32_t b, uint32_t colour, const Axis& axis,

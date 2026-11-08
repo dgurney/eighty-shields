@@ -1,7 +1,6 @@
-// A player's research (civ3/include/civ3/game/player.h, docs/re/players.md,
-// "Research"): the science of its cities, a tech's cost and the turns to
-// it, whether it may research a tech, the research of a turn and the Great
-// Library's techs.
+// A player's research (civ3/include/civ3/game/player.h): the science of its
+// cities, a tech's cost and the turns to it, whether it may research a tech,
+// the research of a turn and the Great Library's techs.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the

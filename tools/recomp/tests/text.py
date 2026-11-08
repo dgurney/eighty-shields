@@ -1,6 +1,5 @@
 """The overrides suite's test of the engine's text files, search path and
-mapped files (civ3/engine/files.cpp, docs/re/engine.md, "Text files, search
-paths and mapped files"): the overrides that overrides.toml marks
+mapped files (civ3/engine/files.cpp): the overrides that overrides.toml marks
 `test = "text"`.
 
 The text reader reads its files through the C runtime's streams, and finds

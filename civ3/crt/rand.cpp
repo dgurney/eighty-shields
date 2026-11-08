@@ -1,6 +1,5 @@
 // The C runtime's random number generator (MSVC 6, multithreaded): a linear
-// congruential generator with its state in the calling thread's data block
-// (docs/re/rand.md).
+// congruential generator with its state in the calling thread's data block.
 //
 // The state stays where the original keeps it, in guest memory: a thread's
 // first call allocates the block, and other threads, the deterministic mode

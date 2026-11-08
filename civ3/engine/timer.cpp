@@ -1,4 +1,4 @@
-// The engine's callback and window-message timers (docs/re/engine-windows.md).
+// The engine's callback and window-message timers.
 #include "civ3/engine/timer.h"
 #include "civ3/crt/runtime.h"
 #include "platform/timer.h"

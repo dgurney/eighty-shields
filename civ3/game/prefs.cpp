@@ -106,7 +106,7 @@ uint32_t write_text(Cpu& c, const std::string& key, const std::string& value) {
 	return platform::ini::set(c, file(c), section(c), key, value);
 }
 
-// The new-game setup's keys (game.h's NewGame, docs/re/exe-os.md, 4), which
+// The new-game setup's keys (game.h's NewGame), which
 // its reader and its writer both go through in this order, but for "Prefs
 // Format": the reader reads it after the first three, the writer writes it
 // before them. A number is read with read_int and a text or a dword of bits

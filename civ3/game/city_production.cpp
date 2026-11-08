@@ -1,7 +1,6 @@
-// A city's production and growth (civ3/include/civ3/game/city.h,
-// docs/re/cities.md, "Production and growth"): the turns its order takes,
-// changing its order, completing a unit or a building, adding or removing
-// an improvement, and growing.
+// A city's production and growth (civ3/include/civ3/game/city.h): the turns
+// its order takes, changing its order, completing a unit or a building,
+// adding or removing an improvement, and growing.
 //
 // The original reads the owner's fields at addresses of their own (the
 // players_ globals) where it indexes them by the owner, and through the

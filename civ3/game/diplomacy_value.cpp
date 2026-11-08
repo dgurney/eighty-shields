@@ -1,8 +1,7 @@
-// The AI's value of a deal (civ3/include/civ3/game/player.h,
-// docs/re/diplomacy.md, "The AI's value of a deal"): its answer to a deal,
-// through its value of each kind of item of both sides (peace, the treaties,
-// alliances and embargoes, communications, resources, cities and units),
-// and the third player whose relations an answer names.
+// The AI's value of a deal (civ3/include/civ3/game/player.h): its answer to a
+// deal, through its value of each kind of item of both sides (peace, the
+// treaties, alliances and embargoes, communications, resources, cities and
+// units), and the third player whose relations an answer names.
 //
 // The original reads other players' fields at addresses of their own (the
 // players_ globals) where it indexes them by a player, and through the
@@ -66,20 +65,20 @@ namespace biq = civ3::biq;
 constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t none = 0xFFFFFFFFu;
 // The treaties' bits: a mutual protection pact, a right of passage, and the
-// bit tested with the pact (docs/re/diplomacy.md).
+// bit tested with the pact.
 constexpr uint32_t treaty_pact = 1, treaty_passage = 2, treaty_4 = 4;
 // The relation field that the values of pacts and alliances read beside
 // Player::Relation's named ones [what: not known].
 constexpr uint32_t relation_pacts = 2;
 // The power rank's top (unknown_24's), and the scale of every value.
 constexpr int32_t rank_top = 0x20, value_scale = 20;
-// The items' kinds (docs/re/diplomacy.md, "Deals").
+// The items' kinds.
 constexpr int32_t item_treaty = 0, item_alliance = 1, item_embargo = 2, item_map = 3, item_communications = 4,
                   item_strategic = 5, item_luxury = 6, item_gold = 7, item_tech = 8, item_city = 9, item_unit = 10;
 // A treaty's sub-kinds, a map's and gold's.
 constexpr int32_t treaty_peace = 0, treaty_pact_item = 1, treaty_passage_item = 2;
 constexpr int32_t map_world = 0, map_territory = 1, gold_a_turn = 0, gold_lump = 1;
-// consider_trade's answers (docs/re/diplomacy.md).
+// consider_trade's answers.
 constexpr int32_t answer_accept = 0x24, answer_close = 0x25, answer_far = 0x26, answer_rejected = 0x27,
                   answer_refused = 0x28, answer_trades = 0x2a, answer_passage = 0x2b, answer_pacts = 0x2c;
 // The tiles around a city that the values look at: the 24 of the peace's

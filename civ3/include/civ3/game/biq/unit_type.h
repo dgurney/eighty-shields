@@ -1,8 +1,7 @@
-// The scenario's unit types, its PRTO section (docs/re/bic.md, "PRTO, TERR
-// and GOOD"): one record per unit type, whose fields are the file's from the
-// record's length on. A unit's type is its index
-// in the scenario's array. The readers, the write and the constructor are in
-// civ3/game/biq/unit_type.cpp.
+// The scenario's unit types, its PRTO section: one record per unit type,
+// whose fields are the file's from the record's length on. A unit's type is
+// its index in the scenario's array. The readers, the write and the
+// constructor are in civ3/game/biq/unit_type.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"

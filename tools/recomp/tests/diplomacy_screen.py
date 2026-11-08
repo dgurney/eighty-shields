@@ -1,5 +1,5 @@
 """The diplomacy screen for the overrides suite (ui.py registers its kind;
-civ3/ui/diplomacy_form.cpp, docs/re/interface.md, "The diplomacy screen"):
+civ3/ui/diplomacy_form.cpp):
 
 - diplomacy-form: the screen (diplomacy_form.h): its vtable's close (slot
   0x170) and refresh (0x124), the other party (one of the first players),

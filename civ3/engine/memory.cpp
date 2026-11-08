@@ -1,4 +1,4 @@
-// The engine's memory helpers (docs/re/engine.md): the arena's allocation,
+// The engine's memory helpers: the arena's allocation,
 // `operator new(size, arena)`. The arena compares sizes signed.
 //
 // The compiler inlined the engine's wrappers of the C runtime's malloc,
@@ -40,7 +40,7 @@ constexpr uint32_t out_of_heap = 3;
 
 // The original's arena keeps `next` where it was when realloc moves its
 // buffer, so the blocks it handed out before, and the next one, point into
-// freed memory (docs/re/engine.md, "The arena"). The code keeps that, and
+// freed memory. The code keeps that, and
 // logs it, to find out whether the game ever gets there.
 void note_moved(const civ3::Arena& arena, uint32_t buffer, uint32_t grown) {
 	if (grown != buffer && arena.next().get() != buffer)
@@ -115,7 +115,7 @@ CIV3_THISCALL(arena_alloc, 1) {
 // arena_new(size, arena): operator new(size, arena), the block of an object
 // in the arena, or malloc's for none (0 if it fails). It leaves the arena in
 // object_arena, for the constructor to keep in the object, or 0 for malloc's
-// block (docs/re/engine.md, "Objects in an arena").
+// block.
 CIV3_CDECL(arena_new) {
 	const uint32_t size = A(0), arena = A(1);
 	if (arena) {

@@ -1,5 +1,4 @@
-"""The picker's states for the overrides suite (civ3/ui/picker.cpp,
-docs/re/engine-controls.md, "The picker").
+"""The picker's states for the overrides suite (civ3/ui/picker.cpp).
 
 - picker: a picker as its constructor, its creation and its adds leave it:
   its flags, its choice, its popup (its form's vtable and its choices'

@@ -1,5 +1,5 @@
-// The scenario's EXPR records, the units' experience levels (docs/re/bic.md,
-// "The other sections"): Conscript, Regular, Veteran and Elite.
+// The scenario's EXPR records, the units' experience levels: Conscript,
+// Regular, Veteran and Elite.
 #pragma once
 
 #include "civ3/crt/runtime.h"

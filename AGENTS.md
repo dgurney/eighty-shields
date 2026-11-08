@@ -1,15 +1,23 @@
 # Civ3 remaster: working on this repo
 
-Read `docs/ARCHITECTURE.md` first, then `docs/ROADMAP.md`. The reverse-engineering
-specs are in `docs/re/`, the subsystem docs in `docs/*.md`. Bugs and review findings
-are GitHub issues (`gh issue list`), not notes in the docs.
+Read `docs/ARCHITECTURE.md` first, then `docs/ROADMAP.md`. The subsystem docs of the
+platform layer are in `docs/*.md`. Bugs and review findings are GitHub issues
+(`gh issue list`), not notes in the docs.
+
+## The code is the only account of the game
+
+The game's systems are undocumented until the rewrite is done: don't write docs of
+them or restore the removed ones from git history. Answer questions about the game's
+behaviour from the code that decides it (hand-written if `civ3/overrides.toml` lists
+it, else `build/gen/` or `re/`), and cite it. What a comment or test entry relies on
+goes in it, with its evidence.
 
 ## Ground rules
 
 - **Same game, bugs included.** Rules, AI decisions, random draws, combat results and
   saves stay exactly the original's. Never fix game behaviour in the HLE, the
   recompiler or hand-written code, not even an obvious bug (the broken scientific
-  golden age, `docs/re/players.md`; the AI's poor handling of armies). Only the
+  golden age; the AI's poor handling of armies). Only the
   platform layer is new, and that includes GameSpy and DirectPlay.
 - **The game, not its memory.** The original's memory layout, stack frames, registers,
   padding and bytes it never sets aren't part of the goal. Don't write code to
@@ -23,10 +31,10 @@ are GitHub issues (`gh issue list`), not notes in the docs.
   their unset bytes; the memory hashes are a debugging aid.
 - **Unset reads that decide something aren't reproduced.** When the original reads a
   local or memory nothing set and the leftover value decides something (the captive's
-  way home, `docs/re/units.md`; `map_make_regions`, `docs/re/map.md`), what it holds
+  way home, `map_make_regions`: `docs/re/departures.md`), what it holds
   depends on the original's stack, not on the game. The rewrite takes the sensible
-  reading, such as "nothing found", documents the departure in `docs/re` with the path
-  that reaches it, and gets a known difference narrowed to exactly those states and
+  reading, such as "nothing found", documents the departure in `docs/re/departures.md` with
+  the path that reaches it, and gets a known difference narrowed to exactly those states and
   outputs. This is decided: apply it to each new case without asking.
 - **Never commit** generated code (`build/gen/`, derived from the user's game files),
   anything copied from the game install, or `re/` (the Ghidra project and exports;
