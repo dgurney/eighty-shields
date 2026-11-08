@@ -293,6 +293,16 @@ impl Snippet {
         Snippet { lines, ..Default::default() }
     }
 
+    /// A callee, at label `name`.
+    pub fn named(lines: Vec<String>, name: &str) -> Snippet {
+        Snippet { lines, name: name.to_owned(), ..Default::default() }
+    }
+
+    /// A test's own, which calls `deps`.
+    pub fn with_deps(lines: Vec<String>, deps: Vec<Snip>) -> Snippet {
+        Snippet { lines, deps, ..Default::default() }
+    }
+
     pub fn share(self) -> Snip {
         Arc::new(self)
     }

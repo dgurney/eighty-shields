@@ -8,3 +8,13 @@ description = "All the generators' modules, wired together"
 [dependencies]
 civ3-gen.workspace = true
 civ3-gen-core.workspace = true
+civ3-gen-rules.workspace = true
+civ3-gen-maps.workspace = true
+civ3-gen-files.workspace = true
+civ3-gen-dedicated.workspace = true
+civ3-gen-units.workspace = true
+civ3-gen-cities.workspace = true
+civ3-gen-moves.workspace = true
+civ3-gen-engine.workspace = true
+civ3-gen-controls.workspace = true
+civ3-gen-ui.workspace = true

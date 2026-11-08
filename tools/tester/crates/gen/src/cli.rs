@@ -9,10 +9,10 @@
 //!     civ3-gen diff-state <state a> <state b>
 
 use crate::build::{self, Options};
-use crate::harness::{snippets_of, Test};
+use crate::harness::{snippets_of, Snip, Test};
 use crate::program::Program;
 use crate::{lift, oracle, program};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// The overrides suite, which lives in crates above this one.
@@ -21,6 +21,12 @@ pub trait OverridesSuite: Sync {
     fn generate(&self, programs: &[Program], o: &Options) -> Vec<Test>;
     /// Build.masked_readers' game addresses.
     fn masked(&self) -> Vec<i64>;
+    /// gen_overrides.resolve's two tables for Build.lift: (entry, C++ name), by the
+    /// entries of the assembled copies, of the hand-written functions and the
+    /// recompiled ones overrides.toml names.
+    fn lift_names(&self, snippets: &[Snip]) -> (Vec<(u32, String)>, Vec<(u32, String)>);
+    /// Writes what the assembled tests decide of the tester's sources into `dir`.
+    fn assembled(&self, snippets: &[Snip], dir: &Path);
 }
 
 /// The command line, with the overrides suite if the caller has one.
@@ -117,6 +123,9 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
     let out = digest.expect("--digest <dir>");
     let dir = out.join("build");
     let assembled = build::assemble(&snippets, &dir);
+    if let Some(s) = suite {
+        s.assembled(&snippets, &dir);
+    }
     let t3 = Instant::now();
     eprintln!("assembled in {:.3}s", (t3 - t2).as_secs_f64());
     if let Some(want) = dump_state {
@@ -133,7 +142,10 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
     if do_lift {
         let python = python.expect("--lift needs --python");
         let tools = tools.expect("--lift needs --tools");
-        let request = build::lift_request(&snippets, &assembled.symbols);
+        let mut request = build::lift_request(&snippets, &assembled.symbols);
+        if let Some(s) = suite {
+            (request.hand_written, request.named) = s.lift_names(&snippets);
+        }
         let request_path = out.join("lift-request.bin");
         std::fs::write(&request_path, request.encode(&std::fs::canonicalize(&assembled.code_path).unwrap())).unwrap();
         let response = out.join("lifted.bin");

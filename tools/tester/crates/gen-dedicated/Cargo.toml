@@ -1,0 +1,13 @@
+[package]
+name = "civ3-gen-dedicated"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "The overrides suite's dedicated tests over the game's files"
+
+[dependencies]
+civ3-gen.workspace = true
+civ3-gen-checks.workspace = true
+civ3-gen-core.workspace = true
+civ3-gen-stubs.workspace = true
+civ3-gen-world.workspace = true

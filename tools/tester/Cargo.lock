@@ -38,7 +38,17 @@ name = "civ3-gen-all"
 version = "0.1.0"
 dependencies = [
  "civ3-gen",
+ "civ3-gen-cities",
+ "civ3-gen-controls",
  "civ3-gen-core",
+ "civ3-gen-dedicated",
+ "civ3-gen-engine",
+ "civ3-gen-files",
+ "civ3-gen-maps",
+ "civ3-gen-moves",
+ "civ3-gen-rules",
+ "civ3-gen-ui",
+ "civ3-gen-units",
 ]
 
 [[package]]
@@ -49,11 +59,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "civ3-gen-cities"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-core",
+ "civ3-gen-rules",
+ "civ3-gen-stubs",
+ "civ3-gen-units",
+ "civ3-gen-world",
+]
+
+[[package]]
 name = "civ3-gen-config"
 version = "0.1.0"
 dependencies = [
  "civ3-gen",
  "iced-x86",
+]
+
+[[package]]
+name = "civ3-gen-controls"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-core",
+ "civ3-gen-engine",
+ "civ3-gen-stubs",
+ "civ3-gen-world",
 ]
 
 [[package]]
@@ -69,10 +104,111 @@ dependencies = [
 ]
 
 [[package]]
+name = "civ3-gen-dedicated"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-core",
+ "civ3-gen-stubs",
+ "civ3-gen-world",
+]
+
+[[package]]
+name = "civ3-gen-engine"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-core",
+ "civ3-gen-stubs",
+ "civ3-gen-world",
+]
+
+[[package]]
+name = "civ3-gen-files"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-core",
+ "civ3-gen-rules",
+ "civ3-gen-stubs",
+ "civ3-gen-world",
+]
+
+[[package]]
+name = "civ3-gen-maps"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-core",
+ "civ3-gen-stubs",
+ "civ3-gen-world",
+]
+
+[[package]]
+name = "civ3-gen-moves"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-cities",
+ "civ3-gen-core",
+ "civ3-gen-maps",
+ "civ3-gen-rules",
+ "civ3-gen-stubs",
+ "civ3-gen-units",
+ "civ3-gen-world",
+]
+
+[[package]]
+name = "civ3-gen-rules"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-core",
+ "civ3-gen-stubs",
+ "civ3-gen-world",
+]
+
+[[package]]
 name = "civ3-gen-stubs"
 version = "0.1.0"
 dependencies = [
  "civ3-gen",
+]
+
+[[package]]
+name = "civ3-gen-ui"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-cities",
+ "civ3-gen-controls",
+ "civ3-gen-core",
+ "civ3-gen-engine",
+ "civ3-gen-files",
+ "civ3-gen-moves",
+ "civ3-gen-rules",
+ "civ3-gen-stubs",
+ "civ3-gen-units",
+ "civ3-gen-world",
+]
+
+[[package]]
+name = "civ3-gen-units"
+version = "0.1.0"
+dependencies = [
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-core",
+ "civ3-gen-rules",
+ "civ3-gen-stubs",
+ "civ3-gen-world",
 ]
 
 [[package]]

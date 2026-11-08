@@ -8,6 +8,16 @@ members = [
     "crates/gen-world",
     "crates/gen-core",
     "crates/gen-all",
+    "crates/gen-rules",
+    "crates/gen-maps",
+    "crates/gen-files",
+    "crates/gen-dedicated",
+    "crates/gen-units",
+    "crates/gen-cities",
+    "crates/gen-moves",
+    "crates/gen-engine",
+    "crates/gen-controls",
+    "crates/gen-ui",
 ]
 resolver = "3"
 
@@ -24,6 +34,16 @@ civ3-gen-stubs = { path = "crates/gen-stubs" }
 civ3-gen-checks = { path = "crates/gen-checks" }
 civ3-gen-world = { path = "crates/gen-world" }
 civ3-gen-core = { path = "crates/gen-core" }
+civ3-gen-rules = { path = "crates/gen-rules" }
+civ3-gen-maps = { path = "crates/gen-maps" }
+civ3-gen-files = { path = "crates/gen-files" }
+civ3-gen-dedicated = { path = "crates/gen-dedicated" }
+civ3-gen-units = { path = "crates/gen-units" }
+civ3-gen-cities = { path = "crates/gen-cities" }
+civ3-gen-moves = { path = "crates/gen-moves" }
+civ3-gen-engine = { path = "crates/gen-engine" }
+civ3-gen-controls = { path = "crates/gen-controls" }
+civ3-gen-ui = { path = "crates/gen-ui" }
 
 [profile.release]
 opt-level = 3
