@@ -39,6 +39,9 @@ def main(argv=None) -> int:
     if argv[:1] == ["handwritten-sources"] and len(argv) == 2:
         print("\n".join(overrides.sources(argv[1])))
         return 0
+    if argv[:1] in (["dump-programs"], ["lift-tests"]):
+        from . import testlift
+        return testlift.main(argv)
     if argv[:1] == ["value-coverage"]:
         from . import value_coverage
         return value_coverage.main(argv[1:])

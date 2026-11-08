@@ -186,6 +186,9 @@ def main(argv=None) -> int:
 
         hand_written, named = resolve(hand_written, snippets), resolve(named, snippets)
         names_header, names_source = copy_entries(names_header, snippets)
+    if os.environ.get("DIFFTEST_ORACLE"):
+        from . import oracle
+        return oracle.run(b, tests, code, snippets, hand_written, named, args.states, args.seed, args.jobs)
     funcs = b.lift(code, snippets, hand_written, named)
     t2 = time.time()
     while True:
