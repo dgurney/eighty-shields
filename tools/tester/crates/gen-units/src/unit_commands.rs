@@ -107,6 +107,9 @@ const CITY_ORDER: i64 = 0x4C;
 // Why a unit type has telepads and their range (ranges.reached).
 const TELEPADS: &str = "a scenario's PRTO record's telepads, which its reader reads (unit_type_read, 0x005e54b0)";
 const FIRST: &[&str] = &["command-unit", "command-list"];
+pub const COMMAND_GUESTS: &[(&str, Option<i64>)] =
+    &[("hash_key_index", None), ("thiscall1", None), ("thiscall3", None), ("thiscall0", None), ("unit_count_2c", None)];
+pub const COMMAND_TYPE_GUEST: &[(&str, Option<i64>)] = &[("thiscall6", None)];
 // unit_type_has_action's actions, as its five calls pass them.
 const ASKED_ACTIONS: [i64; 4] = [0x10000004, 0x10000020, 0x10008000, 0x30000010];
 // The game's popup form's (city_turn.py's POPUP_SLOTS and POPUP_TEXT): its vtable's slots and text method.
@@ -442,7 +445,7 @@ pub fn popup_form(cx: &mut Cx) -> Result<(), GenError> {
     Ok(())
 }
 
-fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
+pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let base = k.base;
     let v = match base {
         "command-unit" => make_world(cx, edge)?,
@@ -573,8 +576,6 @@ fn command_world(p: &mut Phase) -> Result<(), GenError> {
 }
 
 pub fn module() -> Module {
-    const COMMAND_GUESTS: &[(&str, Option<i64>)] =
-        &[("hash_key_index", None), ("thiscall1", None), ("thiscall3", None), ("thiscall0", None), ("unit_count_2c", None)];
     Module {
         name: "unit_commands",
         kinds: vec![
@@ -588,7 +589,7 @@ pub fn module() -> Module {
             KindDecl::new("command-city", 3),
             KindDecl::new("command-list", 3),
             KindDecl::new("command-list-int", 3),
-            KindDecl::new("command-type", 2).guests(&[("thiscall6", None)]),
+            KindDecl::new("command-type", 2).guests(COMMAND_TYPE_GUEST),
         ],
         looping: Some(Loop::First(FIRST)),
         value: Some(value),

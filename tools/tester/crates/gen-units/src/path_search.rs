@@ -450,7 +450,7 @@ fn path<'a>(cx: &'a mut Cx<'_>) -> &'a mut Path {
     cx.ctx.get_mut::<Path>().expect("a path's argument needs a path-net before it")
 }
 
-fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
+pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let base = k.base;
     let v = match base {
         "path-net" | "path-search-net" => make_net(cx, edge, base == "path-search-net")?,

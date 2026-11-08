@@ -201,7 +201,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<PlayerWorld, GenError>
     Ok(PlayerWorld { player: player_at, techs, nt, cities, doubled })
 }
 
-fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
+pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     if k.base == "query-player" {
         let w = make_world(cx, edge)?;
         let player = w.player;

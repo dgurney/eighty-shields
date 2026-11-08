@@ -19,13 +19,12 @@
 //!   the unit's own, or one of its world's, for a query-unit); query-mover, the same but one of
 //!   the first four or -1 (the players the world sets up, whose race and wonders a type's moves
 //!   read);
-//! - query-ability: an ability, mostly one the queries test, and now and then one from 32 on, a
-//!   negative one or any;
+//! - query-ability: an ability, mostly one the queries test, else any of the 31 the callers pass;
 //! - query-terrain: a terrain of the 14 (-1 now and then where real games' callers pass it);
 //! - query-x, query-y: a place around the unit: mostly within 3 of it, now and then on the map's
 //!   edges, always a tile of the map;
 //! - query-game-setup, query-civ: a GAME object of its own, its playable civilizations and their
-//!   alliances (none, a few, a negative count), and a civilization: mostly a playable one, else
+//!   alliances (none, a few, more than a file holds), and a civilization: mostly a playable one, else
 //!   one it lacks or any; game-setup: the same object as the game's own (a global, in place), of a
 //!   count and alliances (0 to 4) a scenario has;
 //! - query-at-x, query-at-y: a world as a query-unit's, which the first makes, and a place around
@@ -38,8 +37,7 @@
 //!   one of the 32;
 //! - query-passenger: another unit of a query-unit's world, for the transports'
 //!   (civ3/game/unit_moves.cpp): mostly one on its tile, else the unit itself or one around it;
-//! - query-direction: neighbor_offset's index of a neighbouring tile, 1 to 8 mostly, else 0 or one
-//!   farther (always one of the eight in a battle's world);
+//! - query-direction: neighbor_offset's index of a neighbouring tile, 1 to 8;
 //! - attack-direction: the direction of an attack, which a retreat takes (civ3/game/fight.cpp): 1
 //!   to 8, the attacker's to the defender's tile;
 //! - query-step-x, query-step-y: a neighbour of the place of the query-x and query-y (or
@@ -57,14 +55,15 @@
 //!   candidate defender, else none or the unit itself;
 //! - query-rival, query-strength: another unit of a query-unit's world for the choice of defender
 //!   (civ3/game/combat.cpp), mostly one on its tile, else none or the unit itself, and a strength,
-//!   mostly small so that two are often equal, now and then -1 or any.
+//!   mostly small so that two are often equal, now and then 0, 1 or any up to real games' 112.
 //!
 //! The kinds but the first of each pair need it first among the arguments (ecx, or x).
 
 use crate::city_queries as cq;
 use crate::player_queries as pq;
 use crate::unit_commands::COMMANDS;
-use crate::{get_i32, get_u32, le_words, ljust, pick, place, place_sparse, put32, read32, slots};
+pub use crate::{place, place_sparse, read32};
+use crate::{get_i32, get_u32, le_words, ljust, pick, put32, slots};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, BIG, DATA, DATA_SIZE, FIXED_SLOTS_END, M32};
 use civ3_gen::pyrandom::Random;
@@ -289,6 +288,8 @@ const FILTER_SEER: [i64; 0x17] = [0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 2, 2, 2, 1, 1, 1
 // The neighbours of a tile (x + y is even on the map): the diagonal steps and the straight ones, two
 // apart.
 pub const NEIGHBOURS: [(i64, i64); 8] = [(1, -1), (2, 0), (1, 1), (0, 2), (-1, 1), (-2, 0), (-1, -1), (0, -2)];
+// The callback the kinds' worlds use: the civilizations' has_trait.
+pub const CIV_GUEST: &[(&str, Option<i64>)] = &[("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
 const FIRST: &[&str] = &["query-unit", "query-bombarder", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x"];
 // The kinds of unit_move.py whose worlds are a move's.
@@ -379,7 +380,6 @@ pub struct Query {
 #[derive(Default)]
 pub struct Place(pub [i64; 2]);
 /// `ctx["step"]`.
-#[derive(Default)]
 struct Step((i64, i64));
 /// `ctx["pass"]`.
 struct Pass((i64, i64));
@@ -2096,7 +2096,6 @@ fn place_value(cx: &mut Cx, is_x: bool, edge: Option<usize>, at: bool) -> i64 {
 }
 
 pub fn module() -> Module {
-    const CIV_GUEST: &[(&str, Option<i64>)] = &[("thiscall1", None)];
     let worlds = UNIT_WORLDS.len() as i64;
     let setups = SETUP_COUNTS.len() as i64;
     Module {

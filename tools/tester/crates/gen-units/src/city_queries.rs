@@ -2,7 +2,7 @@
 //! kinds among its combined ones, whose edge cases combine:
 //!
 //! - city-world: the address of a city of a world, which the kind writes to the named globals the
-//!   queries read: the scenario's BLDG records (a few, none or one in the edge states, CITY_WORLDS),
+//!   queries read: the scenario's BLDG records (as many as a scenario's, CITY_WORLDS),
 //!   with the flags, characteristics and wonders' flags the queries test, the techs that make them
 //!   obsolete, their resources, governments and required buildings; its TECH count, GOOD count and
 //!   PRTO records (whose upgrades are chains to later types, and whose abilities include the army's
@@ -191,6 +191,10 @@ const TYPE_EDGES: i64 = 2;
 const NEIGHBOR_EDGES: i64 = 7;
 const PLAYER_EDGES: i64 = 6;
 const BIT_EDGES: i64 = 8;
+// The callbacks the kinds' worlds use: the tables' key_index, and the civilizations' has_trait of a
+// units' world.
+pub const TABLE_GUEST: &[(&str, Option<i64>)] = &[("hash_key_index", None)];
+pub const BOTH_GUESTS: &[(&str, Option<i64>)] = &[("hash_key_index", None), ("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
 const FIRST: &[&str] = &["city-world", "city-world-units", "city-at-x", "city-bitmap"];
 
@@ -472,27 +476,24 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
     }
     // The cities, of the first players, on tiles of the map: the city near the units' unit for a units'
     // world.
-    let around = if units { cx.ctx.get::<Query>().filter(|q| q.whole).map(|q| (q.x, q.y)) } else { None };
-    let (cx_, cy) = match around {
-        Some((ux, uy)) => {
-            let x = ux + cx.rng.randrange(-2, 3);
-            let y = uy + cx.rng.randrange(-2, 3);
-            on_map(&m, x, y)
-        }
-        None => {
-            let x = cx.rng.randrange_to(w);
-            let y = cx.rng.randrange_to(h);
-            on_map(&m, x, y)
-        }
+    let (city_x, city_y) = if units {
+        let (ux, uy) = cx.ctx.get::<Query>().map(|q| (q.x, q.y)).expect("the world just made");
+        let x = ux + cx.rng.randrange(-2, 3);
+        let y = uy + cx.rng.randrange(-2, 3);
+        on_map(&m, x, y)
+    } else {
+        let x = cx.rng.randrange_to(w);
+        let y = cx.rng.randrange_to(h);
+        on_map(&m, x, y)
     };
     let count = cx.rng.randrange(2, CITIES + 1).min((w >> 1) * h);
     let own = cx.rng.randrange_to(count);
     let (mut addresses, mut owners, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
     // Each city on a tile of its own, as the game founds none on another's.
-    let mut taken = vec![(w >> 1) * cy + (cx_ >> 1)];
+    let mut taken = vec![(w >> 1) * city_y + (city_x >> 1)];
     for cid in 0..count {
         let (x, y) = if cid == own {
-            (cx_, cy)
+            (city_x, city_y)
         } else {
             let (x, y) = loop {
                 let x = cx.rng.randrange_to(w);
@@ -558,8 +559,8 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
         n,
         goods,
         types: ntypes,
-        x: cx_,
-        y: cy,
+        x: city_x,
+        y: city_y,
         owners: owners_set,
         cities: addresses,
         city_owners: owners.clone(),
@@ -637,7 +638,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
         // A capital is none or a city of the player's own (invariants.cities).
         let mine = mine(k);
         let cap = if k == city_owner {
-            // (Python's dict of the three draws the other's whichever the world's.)
+            // Drawn whichever the capital is: Python builds the whole dict of the three.
             let others: Vec<i64> = mine.iter().copied().filter(|c| *c != own).collect();
             let other = if others.is_empty() { -1 } else { cx.rng.choice(&others) };
             match capital {
@@ -714,7 +715,7 @@ fn one_requirement(cx: &mut Cx, q: &CityQuery, b: i64) {
     }
 }
 
-fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
+pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let base = k.base;
     let v = match base {
         "city-world" | "city-world-units" => make_world(cx, edge, base == "city-world-units")?,
@@ -818,8 +819,6 @@ fn city_world(p: &mut Phase) -> Result<(), GenError> {
 }
 
 pub fn module() -> Module {
-    const TABLE_GUEST: &[(&str, Option<i64>)] = &[("hash_key_index", None)];
-    const BOTH_GUESTS: &[(&str, Option<i64>)] = &[("hash_key_index", None), ("thiscall1", None)];
     let worlds = CITY_WORLDS.len() as i64;
     Module {
         name: "city_queries",
