@@ -24,6 +24,10 @@ pub const MAX_DEMAND_PAGES: usize = 256;
 pub const RNG_STEP: u64 = 0x9E37_79B9_7F4A_7C15;
 /// Page-outs of released demand pages wait for this many of them.
 const RESIDENT_LIMIT: usize = 16384;
+/// More pages than this that a state touches are no routine for the states
+/// after it (STICKY): a large input, whose pages cost little to protect
+/// together.
+const STICKY_MAX: usize = 256;
 
 pub const OPT_X87: u32 = 1;
 pub const OPT_NAN_ANY: u32 = 4;
@@ -206,6 +210,12 @@ pub struct Side {
     /// Released demand pages that still hold memory, one bit each and listed.
     resident: Vec<u32>,
     resident_bits: Vec<u64>,
+    /// Region pages that stay accessible between states: a test's states touch
+    /// mostly the same ones, and refilling a page costs a fifth of a fault and
+    /// two protection changes. Each state starts with them filled, as if it
+    /// had touched them, which compares what is the same on both sides.
+    sticky: Vec<u32>,
+    sticky_bits: Vec<u64>,
 }
 
 fn bit(bits: &[u64], page: u32) -> bool {
@@ -260,6 +270,8 @@ impl Side {
             wraps,
             resident: Vec::with_capacity(RESIDENT_LIMIT),
             resident_bits: vec![0; (1 << 20) / 64],
+            sticky: Vec::with_capacity(STICKY_MAX),
+            sticky_bits: vec![0; (1 << 20) / 64],
         }
     }
 
@@ -322,7 +334,9 @@ impl Side {
             };
             let hi = end.min(r.base as u64 + r.size as u64);
             let stop = (hi + PAGE as u64 - 1) & !(PAGE as u64 - 1);
-            protect(self.at(page as u32), (stop - page) as usize, libc::PROT_READ | libc::PROT_WRITE);
+            if (page..stop).step_by(PAGE as usize).any(|q| !bit(&self.sticky_bits, q as u32) && !self.has_region(q as u32)) {
+                protect(self.at(page as u32), (stop - page) as usize, libc::PROT_READ | libc::PROT_WRITE);
+            }
             while page < stop {
                 let at = page as u32;
                 if !self.has_region(at) {
@@ -330,6 +344,45 @@ impl Side {
                     self.init_region_page(f, &r, at, !whole);
                 }
                 page += PAGE as u64;
+            }
+        }
+    }
+
+    /// The region pages that stay accessible until further notice are `pages`
+    /// (sorted), which this side need not have touched. Between states.
+    pub fn keep_pages(&mut self, pages: &[u32]) {
+        for &page in pages.iter().take(STICKY_MAX) {
+            if !self.has_region(page) {
+                protect(self.at(page), PAGE as usize, libc::PROT_READ | libc::PROT_WRITE);
+                self.init_region_page_listed(page);
+            }
+            set_bit(&mut self.sticky_bits, page);
+            self.sticky.push(page);
+        }
+    }
+
+    fn init_region_page_listed(&mut self, page: u32) {
+        self.region_pages.push(page);
+        set_bit(&mut self.region_bits, page);
+    }
+
+    /// Back to learning what the states touch.
+    pub fn drop_kept_pages(&mut self) {
+        for k in 0..self.sticky.len() {
+            let page = self.sticky[k];
+            clear_bit(&mut self.sticky_bits, page);
+            protect(self.at(page), PAGE as usize, libc::PROT_NONE);
+        }
+        self.sticky.clear();
+    }
+
+    /// Fills what stays accessible and the state did not write.
+    pub fn fill_kept_pages(&mut self, f: &Fill) {
+        for k in 0..self.sticky.len() {
+            let page = self.sticky[k];
+            if !self.has_region(page) {
+                let r = f.filled_region(page).copied().expect("a region's page");
+                self.init_region_page(f, &r, page, true);
             }
         }
     }
@@ -393,11 +446,20 @@ impl Side {
         self.region_pages.sort_unstable();
         let mut k = 0;
         while k < self.region_pages.len() {
+            let page = self.region_pages[k];
+            if bit(&self.sticky_bits, page) {
+                clear_bit(&mut self.region_bits, page);
+                k += 1;
+                continue;
+            }
             let mut n = 1;
-            while k + n < self.region_pages.len() && self.region_pages[k + n] == self.region_pages[k] + n as u32 * PAGE {
+            while k + n < self.region_pages.len()
+                && self.region_pages[k + n] == page + n as u32 * PAGE
+                && !bit(&self.sticky_bits, self.region_pages[k + n])
+            {
                 n += 1;
             }
-            protect(self.at(self.region_pages[k]), n * PAGE as usize, libc::PROT_NONE);
+            protect(self.at(page), n * PAGE as usize, libc::PROT_NONE);
             for j in k..k + n {
                 clear_bit(&mut self.region_bits, self.region_pages[j]);
             }

@@ -227,6 +227,7 @@ fn fill_regions(t: &Test, s: &State, seed: u64, reference: bool) {
     gl.fill.no_demand = t.opts & OPT_NO_DEMAND != 0;
     gl.fill.small = t.opts & OPT_SMALL_FILL != 0 && s.seed % 4 == 0;
     write_state(gl, s);
+    gl.lifted.fill_kept_pages(&gl.fill);
     // The reference starts from the same memory: the pages written so far as
     // they are now, the others as they fill.
     if reference {
@@ -259,7 +260,31 @@ fn fill_lifted(t: &Test, s: &State) {
     let gl = g();
     gl.lifted.release();
     write_state(gl, s);
+    gl.lifted.fill_kept_pages(&gl.fill);
     driver_pages(gl.lifted.mem, &gl.gdt, t, s);
+}
+
+/// How many states a test's kept pages (Side::keep_pages) serve, before one
+/// that finds out anew which pages its states touch.
+const STICKY_STATES: usize = 8;
+
+/// Before a state's memory is made.
+fn plan_kept_pages(k: usize) {
+    let gl = g();
+    // The state before this was the one that found out.
+    if k % STICKY_STATES == 1 {
+        let mut pages: Vec<u32> = gl.lifted.region_pages.iter().chain(&gl.reference.region_pages).copied().collect();
+        pages.sort_unstable();
+        pages.dedup();
+        if pages.len() <= 256 {
+            gl.lifted.keep_pages(&pages);
+            gl.reference.keep_pages(&pages);
+        }
+    }
+    if k % STICKY_STATES == 0 {
+        gl.lifted.drop_kept_pages();
+        gl.reference.drop_kept_pages();
+    }
 }
 
 fn run_lifted(t: &Test, s: &State, fn_: *mut libc::c_void) -> Final {
@@ -466,6 +491,7 @@ impl TestRun {
     fn run_state(&mut self, t: &Test, s: &State, k: usize) {
         let gl = g();
         let number = t.first + k;
+        plan_kept_pages(k);
         fill_regions(t, s, s.seed, true);
         // Capture the predicate before either implementation can change an
         // input pointer or the string it points to. An unmapped input cannot
@@ -894,6 +920,15 @@ fn setup(line: &str) {
     crate::oracle::open();
 }
 
+/// Memory goes back and forth with the second fill's pages: the C library
+/// would return it to the system between states, and fault it in again.
+fn keep_heap() {
+    unsafe {
+        libc::mallopt(libc::M_TRIM_THRESHOLD, i32::MAX);
+        libc::mallopt(libc::M_MMAP_THRESHOLD, i32::MAX);
+    }
+}
+
 fn install_signals() {
     let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
     sa.sa_sigaction = on_signal as *const () as usize;
@@ -1068,6 +1103,7 @@ pub unsafe extern "C" fn civ3_engine_main(argc: c_int, argv: *const *const c_cha
     let args: Vec<String> = (0..argc as isize)
         .map(|k| unsafe { std::ffi::CStr::from_ptr(*argv.offset(k)) }.to_string_lossy().into_owned())
         .collect();
+    keep_heap();
     install_signals();
     unsafe {
         // The tests run on a thread of their own, for its stack; the time
