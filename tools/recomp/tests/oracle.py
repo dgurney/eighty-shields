@@ -41,10 +41,10 @@ def state_bytes(st) -> bytes:
     return f.getvalue()
 
 
-def _digest(tests: list[Test]) -> bytes:
-    b, nstates, seed = _ARGS
+def _digest(part: tuple[int, int]) -> bytes:
+    b, nstates, seed, tests = _ARGS
     out = bytearray()
-    for t in tests:
+    for t in tests[part[0]:part[1]]:
         n = t.nstates or nstates
         end = 0 if t.variant_of else n + t.reserve
         snip = hashlib.sha256("\n".join(t.snip.lines).encode()).hexdigest()
@@ -62,7 +62,7 @@ def run(b: Build, tests: list[Test], code: bytes, snippets, hand_written, named,
     global _ARGS
     out = os.environ["DIFFTEST_ORACLE"]
     os.makedirs(out, exist_ok=True)
-    _ARGS = (b, nstates, seed)
+    _ARGS = (b, nstates, seed, tests)
     t0 = time.time()
     want = os.environ.get("DIFFTEST_ORACLE_STATE")
     if want:
@@ -77,7 +77,7 @@ def run(b: Build, tests: list[Test], code: bytes, snippets, hand_written, named,
         return 0
     gc.collect()
     gc.freeze()
-    parts = [tests[k:k + 64] for k in range(0, len(tests), 64)]
+    parts = [(k, k + 64) for k in range(0, len(tests), 64)]
     nst = sum(0 if t.variant_of else state_count(t, nstates) for t in tests)
     with multiprocessing.get_context("fork").Pool(jobs) as pool, open(os.path.join(out, "digest.bin"), "wb") as f:
         for data in pool.imap(_digest, parts, chunksize=1):

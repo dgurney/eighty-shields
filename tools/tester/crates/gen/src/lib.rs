@@ -1,3 +1,22 @@
-//! Makes the tester's tests and the states they start from.
+//! Makes the tester's tests and the states they start from. PORTING.md says
+//! how the Python generators map to this code and how to prove a port.
 
+pub mod build;
+pub mod gen_blocks;
+pub mod gen_edge;
+pub mod gen_forms;
+pub mod gen_funcs;
+pub mod gen_sweep;
+pub mod gen_x87;
+pub mod harness;
+pub mod isa;
+pub mod known;
+pub mod lift;
+pub mod oracle;
+pub mod program;
 pub mod pyrandom;
+pub mod regex;
+pub mod state;
+pub mod templates;
+pub mod util;
+pub mod values;

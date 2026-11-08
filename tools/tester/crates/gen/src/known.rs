@@ -1,0 +1,270 @@
+//! known.py: where the recompiled code differs from the CPU by design, and
+//! exactly how much, as the driver's spec lines say it.
+
+use crate::harness::*;
+use crate::regex::Regex;
+use crate::state::py_hex;
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+mod table;
+
+pub use table::KNOWN;
+
+pub const REGS: i64 = 1;
+pub const MEM: i64 = 2;
+pub const STATUS: i64 = 4;
+pub const ST: i64 = 8;
+pub const X87CTL: i64 = 16;
+pub const FP_RANGE: i64 = 32;
+
+/// A tolerance mode's number (driver.cpp: Tol::Mode).
+fn mode(name: &str) -> i64 {
+    match name {
+        "nearest" => 0,
+        "ulps" => 1,
+        "trig" => 2,
+        "tan" => 3,
+        "unit" => 4,
+        "range" => 5,
+        "any" => 6,
+        _ => panic!("no tolerance mode {name}"),
+    }
+}
+
+pub struct Tol {
+    pub st: i64,
+    pub mode: &'static str,
+    pub ulps: i64,
+}
+
+pub struct Call {
+    pub stub: &'static str,
+    pub this: Option<&'static str>,
+    pub args: &'static [i64],
+}
+
+/// A Range's base: 0, a register's value in the state, the dword at an
+/// address after the original's run, the dword at a register's value plus an
+/// offset after it, or any object whose vtable is a named global's place.
+pub enum Base {
+    Zero,
+    Reg(&'static str),
+    At(i64),
+    Field(&'static str, i64),
+    Vtable(&'static str),
+}
+
+pub struct Range {
+    pub base: Base,
+    pub offset: i64,
+    pub size: i64,
+}
+
+pub struct Ran {
+    pub all: &'static [i64],
+    pub none: &'static [i64],
+    pub starts: &'static [i64],
+}
+
+pub enum InitialBase {
+    Reg(&'static str),
+    Field(&'static str, i64),
+}
+
+pub struct InitialBytes {
+    pub base: InitialBase,
+    pub data: &'static [u8],
+    pub offset: i64,
+}
+
+pub struct Allow {
+    pub kinds: i64,
+    pub fsw: i64,
+    pub st: &'static [Tol],
+    pub mem: &'static [(i64, i64)],
+    pub calls: &'static [Call],
+    pub regs: &'static [&'static str],
+    pub ranges: &'static [Range],
+    pub stub_traces: bool,
+    pub when: &'static [Ran],
+    pub initial: &'static [InitialBytes],
+    pub known_fill: bool,
+}
+
+const NONE: Allow = Allow {
+    kinds: 0,
+    fsw: 0,
+    st: &[],
+    mem: &[],
+    calls: &[],
+    regs: &[],
+    ranges: &[],
+    stub_traces: false,
+    when: &[],
+    initial: &[],
+    known_fill: false,
+};
+
+pub struct Known {
+    pub pattern: &'static str,
+    pub reason: &'static str,
+    pub allow: Allow,
+    pub states: i64,
+}
+
+fn compiled() -> &'static [Regex] {
+    static ALL: OnceLock<Vec<Regex>> = OnceLock::new();
+    ALL.get_or_init(|| KNOWN.iter().map(|k| Regex::new(k.pattern)).collect())
+}
+
+/// The known difference a test may show: the first entry that matches
+/// "<group> | <desc>".
+pub fn match_(group: &str, desc: &str) -> Option<&'static Known> {
+    let s = format!("{group} | {desc}");
+    compiled().iter().position(|r| r.search(&s)).map(|k| &KNOWN[k])
+}
+
+pub fn needs_host_x87(group: &str, desc: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(table::NEEDS_HOST_X87)).search(&format!("{group} | {desc}"))
+}
+
+fn reg_index(name: &str) -> usize {
+    REG_NAMES.iter().position(|r| *r == name).unwrap_or_else(|| panic!("no register {name}"))
+}
+
+// gen_overrides.py's call log and stub results, in the data region's fixed slots.
+const LOG_COUNT: i64 = DATA + 0x20;
+const LOG_END: i64 = DATA + 0x2C;
+const RESULTS: i64 = DATA + 0x30;
+const LOG_SIZE: i64 = 0x400;
+const UNITS_COUNTED: i64 = DATA + 0x130;
+
+/// `zlib.crc32`.
+fn crc32(data: &[u8]) -> u32 {
+    let mut c = !0u32;
+    for b in data {
+        c ^= *b as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xEDB88320 ^ (c >> 1) } else { c >> 1 };
+        }
+    }
+    !c
+}
+
+/// The driver's spec lines for an allowance, with `places` the named globals'
+/// places in the tester and `copies` the copies of game functions in the
+/// test's code, where Ran's addresses are.
+pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> Vec<String> {
+    let mut out = vec![format!("A {} {}", py_hex(a.kinds), py_hex(a.fsw))];
+    if a.known_fill {
+        assert!(
+            !a.initial.is_empty() && !a.when.is_empty() && a.kinds == 0 && a.fsw == 0 && a.st.is_empty() && a.mem.is_empty() && a.calls.is_empty(),
+            "a known fill needs exact initial bytes and a path, and only named register/range outputs"
+        );
+        assert!(
+            !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_))),
+            "a known fill names exact output ranges, not every object of a class"
+        );
+        out.push("f".to_owned());
+    }
+    for t in a.st {
+        out.push(format!("P {} {:x} {}", py_hex(t.st), mode(t.mode), py_hex(t.ulps)));
+    }
+    for (addr, ulps) in a.mem {
+        out.push(format!("Q {} {}", py_hex(*addr), py_hex(*ulps)));
+    }
+    if !a.regs.is_empty() {
+        let bits: u32 = a.regs.iter().map(|r| 1 << reg_index(r)).sum();
+        out.push(format!("r {bits:x}"));
+    }
+    for c in a.initial {
+        assert!(!c.data.is_empty(), "an initial-byte condition must match at least one byte");
+        let base = match c.base {
+            InitialBase::Field(reg, offset) => format!("i{:x}:{:x}", reg_index(reg), offset & M32),
+            InitialBase::Reg(reg) => format!("r{:x}", reg_index(reg)),
+        };
+        let hex: String = c.data.iter().map(|b| format!("{b:02x}")).collect();
+        out.push(format!("b {base} {:x} {hex}", c.offset & M32));
+    }
+    let line = |base: String, offset: i64, size: i64| format!("m {base} {:x} {}", offset & M32, py_hex(size));
+    for r in a.ranges {
+        let base = match r.base {
+            Base::Zero => "a".to_owned(),
+            Base::Field(reg, offset) => format!("i{:x}:{}", reg_index(reg), py_hex(offset)),
+            Base::At(at) => format!("p{}", py_hex(at)),
+            Base::Vtable(global) => match places.get(global) {
+                // A test without the global has no such object.
+                None => continue,
+                Some(at) => format!("o{}", py_hex(*at)),
+            },
+            Base::Reg(reg) => format!("r{:x}", reg_index(reg)),
+        };
+        out.push(line(base, r.offset, r.size));
+    }
+    if a.stub_traces {
+        out.push(line("a".to_owned(), LOG_COUNT, 0xC));
+        out.push(line(format!("p{}", py_hex(LOG_END)), -LOG_SIZE, LOG_SIZE));
+        out.push(line("a".to_owned(), RESULTS, 4));
+        out.push(line("a".to_owned(), UNITS_COUNTED, 4));
+    }
+    for r in a.when {
+        let code = |game: i64| -> Vec<i64> {
+            copies
+                .iter()
+                .filter_map(|s| {
+                    let (lo, entry_off, size) = s.copy_of.unwrap();
+                    (lo <= game && game < lo + size).then(|| s.entry() - entry_off + game - lo)
+                })
+                .collect()
+        };
+        let need: Vec<Vec<i64>> = r.all.iter().chain(r.starts.iter()).map(|g| code(*g)).collect();
+        // A precondition whose code the test has no copy of holds in no
+        // state; a ruled-out address without a copy never runs.
+        if need.iter().any(Vec::is_empty) {
+            panic!("no copy of an address of a precondition in the test's code");
+        }
+        let none: Vec<String> = r.none.iter().flat_map(|g| code(*g)).map(|x| format!("{x:x}")).collect();
+        let none = none.join(" ");
+        // Any copy may be the one the state runs: a c line for each.
+        let mut pick = vec![0usize; need.len()];
+        loop {
+            let words: Vec<String> = pick
+                .iter()
+                .enumerate()
+                .map(|(k, p)| {
+                    let x = need[k][*p];
+                    if k < r.all.len() { format!("{x:x}") } else { format!("={x:x}") }
+                })
+                .collect();
+            out.push(format!("c {} / {none}", words.join(" ")));
+            // itertools.product: the last position turns fastest.
+            let mut at = pick.len();
+            loop {
+                if at == 0 {
+                    break;
+                }
+                at -= 1;
+                pick[at] += 1;
+                if pick[at] < need[at].len() {
+                    break;
+                }
+                pick[at] = 0;
+            }
+            if pick.iter().all(|p| *p == 0) {
+                break;
+            }
+        }
+    }
+    for c in a.calls {
+        let mut words = vec![crc32(c.stub.as_bytes()) as i64];
+        if let Some(this) = c.this {
+            words.push(places[this]);
+        }
+        words.extend_from_slice(c.args);
+        let words: Vec<String> = words.iter().map(|w| format!("{:x}", w & M32)).collect();
+        out.push(format!("J {} {} {}", py_hex(LOG_COUNT), py_hex(LOG_SIZE), words.join(" ")));
+    }
+    out
+}
