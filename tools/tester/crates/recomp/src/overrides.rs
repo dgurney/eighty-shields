@@ -1,0 +1,1088 @@
+//! Hand-written functions that take the place of recompiled ones
+//! (docs/ARCHITECTURE.md, "Hand-written functions").
+//!
+//! civ3/overrides.toml lists them by name, with the function's entry
+//! (`address`) and what the tester's overrides suite needs to call it. For an
+//! overridden function the recompiler emits no body: its name is
+//! `<prefix>_<name>`, which direct calls, tail jumps and the dispatch table (and
+//! so rc::call_indirect) reach, and civ3/ defines it. An entry with `recompiled
+//! = true` is a recompiled function that hand-written code calls: it keeps its
+//! body, under the name `<prefix>_<name>`. A function that never returns
+//! (`noreturn = true`, the C runtime's exit), hand-written or recompiled, ends
+//! what check() takes for the code of the functions that call it. Each
+//! hand-written function has a `level`, how far it is from a transcription of
+//! the original (LEVELS, docs/ARCHITECTURE.md, "Levels of hand-written code");
+//! report.rs counts them.
+//!
+//! Three tables are not functions: [globals] names game globals, with their
+//! address (and the size of a table, for the tester), and [imports] names the
+//! Win32 functions that hand-written code calls through the import table, by
+//! DLL. names() resolves both in the image, and header() writes them as the
+//! constants of `civ3::globals` and `civ3::imports`
+//! (civ3/include/civ3/override.h). [strays] lists the strays of recompiled
+//! functions (load_strays()), as a hand-written function's `stray` does its own.
+//!
+//! sources() lists the hand-written code's files, for the game's build (`recomp
+//! handwritten-sources`, CMakeLists.txt) and the tester's.
+
+use crate::bail;
+use crate::cfg::{Function, Insn, Kind, Program};
+use crate::frame;
+use crate::pe::Image;
+use crate::registers::{self, Analysis, How};
+use crate::stack::StackDepths;
+use crate::util::{FxMap, FxSet, OrdMap, Res, RecompileError, data_dir, path_str, read_file, read_text};
+use iced_x86::{FlowControl as F, Mnemonic as M, OpKind as OK, Register as R};
+use toml::{Table, Value};
+
+/// Results visible to the caller besides esp and the callee-saved registers:
+/// eax, a bool in al, a word in ax, none, edx:eax for 64-bit results, or the x87
+/// stack's top. Callers may read no more of eax than al, ax or none gives
+/// (check_returns).
+pub const RETURNS: [&str; 6] = ["eax", "al", "ax", "none", "edx:eax", "st0"];
+/// The x87 precision controls the tester's states can start with, in bits.
+pub const PRECISIONS: [i64; 3] = [24, 53, 64];
+/// Tables of overrides.toml that are not functions.
+pub const RESERVED: [&str; 3] = ["globals", "imports", "strays"];
+/// The tester's dedicated tests, which test an override with `test = "<name>"`
+/// instead of states made from its args.
+pub const TESTS: [&str; 5] = ["dcl", "flc", "heap", "pcx", "text"];
+/// How far a hand-written function has got (docs/ARCHITECTURE.md, "Levels of
+/// hand-written code"): it keeps the original's frame, scratch registers and
+/// return addresses; it keeps only what is known to be read; or it has a C++
+/// signature that hand-written callers call directly.
+pub const LEVELS: [&str; 3] = ["faithful", "readable", "native"];
+/// The directories of civ3/ that are not hand-written game code: the views'
+/// unit test, which ctest builds, and the golden master's value hash, which the
+/// HLE runs.
+pub const APART: [&str; 2] = ["test", "state"];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Override {
+    pub name: String,
+    pub entry: u32,
+    /// The tester's argument kinds.
+    pub args: Vec<String>,
+    pub returns: String,
+    /// Called by hand-written code, not hand-written.
+    pub recompiled: bool,
+    /// The named globals the tester sets in its states, with their kinds, in
+    /// the order overrides.toml lists them; a global can be
+    /// `<global>+<offset>`, a dword in it (global_field).
+    pub globals: Vec<(String, String)>,
+    /// Fields of the C runtime's per-thread data block that the tester sets, by
+    /// byte offset, with their kinds.
+    pub thread: Vec<(i64, String)>,
+    /// Whether the tester compares the frame the function leaves below its esp,
+    /// but for return addresses (civ3::push in override.h).
+    pub frame: bool,
+    /// Without the frame: the bytes of it that the function keeps, as (offset
+    /// from its entry esp, length), and the parts of ecx and edx it keeps
+    /// (registers.rs's names), which the tester compares.
+    pub keeps_frame: Vec<(i64, i64)>,
+    pub keeps_registers: Vec<String>,
+    /// The x87 precision controls the tester's states start with, a test each.
+    pub precision: Vec<i64>,
+    /// A function that never returns to its caller.
+    pub noreturn: bool,
+    /// The tester's dedicated test of it (TESTS), or "" for states of its args.
+    pub test: String,
+    /// Its level (LEVELS), or "" for a recompiled function.
+    pub level: String,
+    /// An entry of a library that is dropped rather than rewritten
+    /// (libraries.rs): it does what the original does on Windows without the
+    /// library's work, which the tester does not compare.
+    pub dropped: bool,
+    /// The places in it that the scan for code pointers takes for entries of
+    /// their own from data that holds no pointer.
+    pub strays: Vec<i64>,
+    /// A cdecl function whose stack arguments no caller reads after it returns
+    /// (check_dead_args), so that the tester does not compare what the original
+    /// leaves in them.
+    pub dead_args: bool,
+    /// Immediates of the function's own code that are numbers, not addresses in
+    /// the image's data, which the tester's copy of it keeps as they are, in
+    /// the tests of whichever function calls it.
+    pub constants: Vec<i64>,
+    /// The tester's random states of it, where its paths are rare in them, or 0
+    /// for the suite's number.
+    pub states: i64,
+    /// The bytes of the tester's heap in its states, for a function that
+    /// allocates more than the suite's heap holds, or 0 for that.
+    pub heap: i64,
+}
+
+impl Override {
+    pub fn new(name: &str, entry: u32, returns: &str) -> Override {
+        Override {
+            name: name.to_string(),
+            entry,
+            args: Vec::new(),
+            returns: returns.to_string(),
+            recompiled: false,
+            globals: Vec::new(),
+            thread: Vec::new(),
+            frame: false,
+            keeps_frame: Vec::new(),
+            keeps_registers: Vec::new(),
+            precision: vec![53],
+            noreturn: false,
+            test: String::new(),
+            level: String::new(),
+            dropped: false,
+            strays: Vec::new(),
+            dead_args: false,
+            constants: Vec::new(),
+            states: 0,
+            heap: 0,
+        }
+    }
+}
+
+pub type Overrides = OrdMap<u32, Override>;
+
+/// The named globals and imports: their addresses, and for an import its IAT slot's.
+#[derive(Clone, Debug, Default)]
+pub struct Names {
+    pub globals: OrdMap<String, u32>,
+    /// Name -> (DLL as the image names it, IAT slot).
+    pub imports: OrdMap<String, (String, u32)>,
+    /// The bytes of the globals that are more than a dword (tables).
+    pub sizes: OrdMap<String, u32>,
+    /// The entries of the functions overrides.toml names, hand-written and
+    /// recompiled: the hand-written ones compute the original's return
+    /// addresses from theirs, and push the others' as the original does.
+    pub entries: OrdMap<String, u32>,
+}
+
+/// A TOML value as Python's `repr` prints what tomllib gives for it.
+pub fn repr(v: &Value) -> String {
+    match v {
+        Value::String(s) => repr_str(s),
+        Value::Integer(n) => n.to_string(),
+        Value::Boolean(true) => "True".into(),
+        Value::Boolean(false) => "False".into(),
+        Value::Float(x) => x.to_string(),
+        Value::Datetime(d) => d.to_string(),
+        Value::Array(a) => format!("[{}]", a.iter().map(repr).collect::<Vec<_>>().join(", ")),
+        Value::Table(t) => format!("{{{}}}", t.iter().map(|(k, x)| format!("{}: {}", repr_str(k), repr(x))).collect::<Vec<_>>().join(", ")),
+    }
+}
+
+pub fn repr_str(s: &str) -> String {
+    let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push(quote);
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            c if c == quote => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push(quote);
+    out
+}
+
+fn is_c_name(s: &str) -> bool {
+    let mut c = s.chars();
+    c.next().is_some_and(|f| f.is_ascii_alphabetic() || f == '_') && c.all(|k| k.is_ascii_alphanumeric() || k == '_')
+}
+
+fn is_int(v: Option<&Value>) -> Option<i64> {
+    v.and_then(|x| x.as_integer())
+}
+
+/// Python's `int(text, 0)`: a decimal or a prefixed number.
+pub fn parse_int(text: &str) -> Option<i64> {
+    let t = text.trim();
+    let (neg, t) = t.strip_prefix('-').map_or((false, t.strip_prefix('+').unwrap_or(t)), |r| (true, r));
+    let lower = t.to_lowercase();
+    let clean = lower.replace('_', "");
+    let v = if let Some(h) = clean.strip_prefix("0x") {
+        i64::from_str_radix(h, 16).ok()?
+    } else if let Some(o) = clean.strip_prefix("0o") {
+        i64::from_str_radix(o, 8).ok()?
+    } else if let Some(b) = clean.strip_prefix("0b") {
+        i64::from_str_radix(b, 2).ok()?
+    } else {
+        if clean.len() > 1 && clean.starts_with('0') && clean.bytes().any(|c| c != b'0') {
+            return None;
+        }
+        clean.parse().ok()?
+    };
+    Some(if neg { -v } else { v })
+}
+
+/// The hand-written code's .cpp files under the repository's civ3/, sorted.
+pub fn sources(root: &str) -> Vec<String> {
+    let civ3 = std::path::Path::new(root).join("civ3");
+    let apart: Vec<std::path::PathBuf> = APART.iter().map(|d| civ3.join(d)).collect();
+    let mut out = Vec::new();
+    fn walk(dir: &std::path::Path, apart: &[std::path::PathBuf], out: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for e in entries.flatten() {
+            let path = e.path();
+            let Ok(t) = e.file_type() else { continue };
+            if t.is_dir() {
+                if !apart.contains(&path) {
+                    walk(&path, apart, out);
+                }
+            } else if !path.is_dir() && e.file_name().to_string_lossy().ends_with(".cpp") {
+                out.push(path_str(&path));
+            }
+        }
+    }
+    walk(&civ3, &apart, &mut out);
+    out.sort();
+    out
+}
+
+fn read(path: &str) -> Res<Table> {
+    parse_table(&read_text(path)?).map_err(|e| RecompileError(format!("{path}: {e}")))
+}
+
+/// tomllib.load of a text.
+pub fn parse_table(text: &str) -> Result<Table, String> {
+    text.parse::<Table>().map_err(|e| e.to_string())
+}
+
+/// `globals_` of a table, checked: name -> (address, size).
+fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
+    let mut out = OrdMap::new();
+    let Some(spec) = table.get("globals") else { return Ok(out) };
+    let Some(spec) = spec.as_table() else { bail!("{path}: [globals] is not a table") };
+    for (name, where_) in spec {
+        let Some(w) = where_.as_table().filter(|_| is_c_name(name)) else {
+            bail!("{path}: global {name} is not a C identifier with a table of its address");
+        };
+        let mut unknown: Vec<&str> = w.keys().map(|k| k.as_str()).filter(|k| *k != "address" && *k != "size").collect();
+        if !unknown.is_empty() {
+            unknown.sort();
+            bail!("{path}: global {name} has unknown keys {}", unknown.join(", "));
+        }
+        if !w.contains_key("address") {
+            bail!("{path}: global {name} has no address");
+        }
+        for (key, a) in w {
+            if !a.as_integer().is_some_and(|n| 0 < n && n < 1 << 32) {
+                let what = if key == "size" { "a size" } else { "an address" };
+                bail!("{path}: global {name} has {key} = {}, not {what}", repr(a));
+            }
+        }
+        out.insert(name.clone(), (is_int(w.get("address")).unwrap(), is_int(w.get("size")).unwrap_or(4)));
+    }
+    Ok(out)
+}
+
+/// [imports]: C++ identifier -> (DLL, exported name). Ordinary imports are
+/// strings. A decorated export uses `{ name = "_BinkOpen@8", as = "BinkOpen" }`
+/// so the header keeps a valid C++ identifier while resolution still checks the
+/// exact PE import.
+pub fn imports_of(path: &str, table: &Table) -> Res<OrdMap<String, (String, String)>> {
+    let mut out: OrdMap<String, (String, String)> = OrdMap::new();
+    let Some(spec) = table.get("imports") else { return Ok(out) };
+    let Some(spec) = spec.as_table() else { bail!("{path}: [imports] is not a table") };
+    for (dll, names) in spec {
+        let Some(names) = names.as_array() else { bail!("{path}: imports from {dll} are not a list of names") };
+        for entry in names {
+            let (name, alias) = match entry {
+                Value::String(s) => (s.as_str(), s.as_str()),
+                Value::Table(t) if t.len() == 2 => match (t.get("name").and_then(Value::as_str), t.get("as").and_then(Value::as_str)) {
+                    (Some(n), Some(a)) if !n.is_empty() => (n, a),
+                    _ => bail!("{path}: import from {dll} is not a name or a table of name and as"),
+                },
+                _ => bail!("{path}: import from {dll} is not a name or a table of name and as"),
+            };
+            if !is_c_name(alias) {
+                bail!("{path}: import {dll}!{alias} is not a C identifier");
+            }
+            if out.contains_key(&alias.to_string()) {
+                bail!("{path}: import {alias} is listed twice");
+            }
+            let lower = dll.to_lowercase();
+            out.insert(alias.to_string(), (lower.strip_suffix(".dll").unwrap_or(&lower).to_string(), name.to_string()));
+        }
+    }
+    Ok(out)
+}
+
+/// A key of an override's `globals`: a global, or `<global>+<offset>`, the dword
+/// at that byte offset in it (an entry of a table).
+pub fn global_field(path: &str, name: &str, text: &str) -> Res<(String, i64)> {
+    let (g, offset) = match text.split_once('+') {
+        Some((g, off)) => (g, parse_int(off).unwrap_or(-1)),
+        None => (text, 0),
+    };
+    if !is_c_name(g) || offset < 0 {
+        bail!("{path}: [{name}] sets {}, not a global or <global>+<offset>", repr_str(text));
+    }
+    Ok((g.to_string(), offset))
+}
+
+/// An override's `keeps`, `{ frame = [[offset, length], ...], registers = [parts] }`, checked.
+#[allow(clippy::type_complexity)]
+fn keeps_of(path: &str, name: &str, keeps: &Value) -> Res<(Vec<(i64, i64)>, Vec<String>)> {
+    let table = keeps.as_table().filter(|t| t.keys().all(|k| k == "frame" || k == "registers"));
+    let Some(table) = table else {
+        bail!("{path}: [{name}] has keeps = {}, not a table of frame and registers", repr(keeps));
+    };
+    let empty = Value::Array(Vec::new());
+    let frame = table.get("frame").unwrap_or(&empty);
+    let ranges: Option<Vec<(i64, i64)>> = frame.as_array().and_then(|a| {
+        a.iter()
+            .map(|r| {
+                let r = r.as_array()?;
+                match r.as_slice() {
+                    [Value::Integer(o), Value::Integer(n)] if *n > 0 => Some((*o, *n)),
+                    _ => None,
+                }
+            })
+            .collect()
+    });
+    let Some(ranges) = ranges else {
+        bail!("{path}: [{name}] keeps frame = {}, not a list of [offset, length]", repr(frame));
+    };
+    let regs = table.get("registers").unwrap_or(&empty);
+    let parts: Option<Vec<String>> = regs.as_array().and_then(|a| a.iter().map(|r| r.as_str().map(str::to_string)).collect());
+    let valid = parts.as_ref().and_then(|p| registers::parse(p).ok()).is_some_and(|m| m & !registers::ECX_EDX == 0);
+    if !valid {
+        bail!("{path}: [{name}] keeps registers = {}, not parts of ecx and edx", repr(regs));
+    }
+    Ok((ranges, parts.unwrap()))
+}
+
+fn flag_of(path: &str, name: &str, spec: &Table, key: &str) -> Res<bool> {
+    match spec.get(key) {
+        None => Ok(false),
+        Some(Value::Boolean(b)) => Ok(*b),
+        Some(v) => bail!("{path}: [{name}] has {key} = {}, not true or false", repr(v)),
+    }
+}
+
+/// The overrides, by entry, in the file's order.
+pub fn load(path: &str) -> Res<Overrides> {
+    load_table(path, &read(path)?)
+}
+
+pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
+    let named_globals = globals_of(path, table)?;
+    imports_of(path, table)?;
+    let mut out: Overrides = OrdMap::new();
+    for (name, spec) in table {
+        if RESERVED.contains(&name.as_str()) {
+            continue;
+        }
+        // A name like `0066b520` would be the generated name of a function.
+        let is_address = name.len() == 8 && name.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c));
+        let Some(spec) = spec.as_table().filter(|_| is_c_name(name) && !is_address) else {
+            bail!("{path}: [{name}] is not a C identifier with a table of keys");
+        };
+        let recompiled = flag_of(path, name, spec, "recompiled")?;
+        // A recompiled function is not called by the tester, and one that a
+        // dedicated test covers gets no states of its own.
+        let test = spec.get("test");
+        // The tester calls no entry of a dropped library either.
+        let dropped = flag_of(path, name, spec, "dropped")?;
+        let truthy = |v: Option<&Value>| match v {
+            None => false,
+            Some(Value::String(s)) => !s.is_empty(),
+            Some(Value::Boolean(b)) => *b,
+            Some(Value::Integer(n)) => *n != 0,
+            Some(Value::Array(a)) => !a.is_empty(),
+            Some(Value::Table(t)) => !t.is_empty(),
+            Some(_) => true,
+        };
+        let allowed: &[&str] = if recompiled {
+            &["noreturn"]
+        } else if dropped {
+            &["dropped", "level"]
+        } else if truthy(test) {
+            &["test", "frame", "keeps", "level", "stray"]
+        } else {
+            &[
+                "args", "returns", "globals", "thread", "frame", "keeps", "precision", "test", "noreturn", "level", "stray", "dead_args",
+                "constants", "states", "heap",
+            ]
+        };
+        let mut unknown: Vec<&str> =
+            spec.keys().map(|k| k.as_str()).filter(|k| *k != "address" && *k != "recompiled" && !allowed.contains(k)).collect();
+        if !unknown.is_empty() {
+            unknown.sort();
+            bail!("{path}: [{name}] has unknown keys {}", unknown.join(", "));
+        }
+        if truthy(test) && !test.and_then(Value::as_str).is_some_and(|t| TESTS.contains(&t)) {
+            bail!("{path}: [{name}] has test = {}, not one of {}", repr(test.unwrap()), TESTS.join(", "));
+        }
+        let level = spec.get("level");
+        let level_text = level.and_then(Value::as_str).unwrap_or("");
+        if !recompiled && !LEVELS.contains(&level_text) {
+            let what = match level {
+                None => "no level".to_string(),
+                Some(v) => format!("level = {}", repr(v)),
+            };
+            bail!("{path}: [{name}] has {what}, not one of {}", LEVELS.join(", "));
+        }
+        let frame = flag_of(path, name, spec, "frame")?;
+        let no_keeps = Value::Table(Table::new());
+        let keeps = spec.get("keeps").unwrap_or(&no_keeps);
+        let (keeps_frame, keeps_registers) = keeps_of(path, name, keeps)?;
+        if truthy(Some(keeps)) && frame {
+            bail!("{path}: [{name}] keeps parts of its frame, but frame = true keeps all of it");
+        }
+        let noreturn = flag_of(path, name, spec, "noreturn")?;
+        let dead_args = flag_of(path, name, spec, "dead_args")?;
+        let args: Vec<String> = spec.get("args").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        if dead_args && stack_args(&args) == 0 {
+            bail!("{path}: [{name}] has dead_args, but no stack arguments");
+        }
+        let returns = match spec.get("returns") {
+            None => "eax",
+            Some(Value::String(s)) if RETURNS.contains(&s.as_str()) => s.as_str(),
+            Some(v) => bail!("{path}: [{name}] returns {}, not one of {}", repr(v), RETURNS.join(", ")),
+        };
+        let default_precision = Value::Array(vec![Value::Integer(53)]);
+        let precision_value = spec.get("precision").unwrap_or(&default_precision);
+        let precision: Option<Vec<i64>> = precision_value.as_array().and_then(|a| a.iter().map(Value::as_integer).collect());
+        let valid = precision.as_ref().is_some_and(|p| {
+            !p.is_empty() && p.iter().all(|x| PRECISIONS.contains(x)) && (0..p.len()).all(|k| !p[..k].contains(&p[k]))
+        });
+        if !valid {
+            bail!(
+                "{path}: [{name}] has precision = {}, not a list of distinct precision controls of {} bits",
+                repr(precision_value),
+                PRECISIONS.map(|p| p.to_string()).join(", ")
+            );
+        }
+        let no_table = Value::Table(Table::new());
+        let sets_value = spec.get("globals").unwrap_or(&no_table);
+        let sets = sets_value.as_table().filter(|t| t.values().all(Value::is_str));
+        let Some(sets) = sets else {
+            bail!("{path}: [{name}] has globals = {}, not a table of kinds", repr(sets_value));
+        };
+        let fields_value = spec.get("thread").unwrap_or(&no_table);
+        let fields = fields_value.as_table().filter(|t| t.values().all(Value::is_str));
+        let Some(fields) = fields else {
+            bail!("{path}: [{name}] has thread = {}, not a table of kinds", repr(fields_value));
+        };
+        let mut thread = Vec::new();
+        for (off, kind) in fields {
+            let Some(n) = parse_int(off) else {
+                bail!("{path}: [{name}] sets thread field {}, not a byte offset", repr_str(off));
+            };
+            thread.push((n, kind.as_str().unwrap().to_string()));
+        }
+        let int_list = |key: &str, what: &str| -> Res<Vec<i64>> {
+            let empty = Value::Array(Vec::new());
+            let v = spec.get(key).unwrap_or(&empty);
+            let list: Option<Vec<i64>> = v.as_array().and_then(|a| a.iter().map(Value::as_integer).collect());
+            match list {
+                Some(l) => Ok(l),
+                None => bail!("{path}: [{name}] has {key} = {}, not a list of {what}", repr(v)),
+            }
+        };
+        let strays = int_list("stray", "addresses")?;
+        let constants = int_list("constants", "numbers")?;
+        let count = |key: &str, what: &str| -> Res<i64> {
+            match spec.get(key) {
+                None => Ok(0),
+                Some(Value::Integer(n)) if *n >= 0 => Ok(*n),
+                Some(v) => bail!("{path}: [{name}] has {key} = {}, not a number of {what}", repr(v)),
+            }
+        };
+        let states = count("states", "states")?;
+        let heap = count("heap", "bytes")?;
+        let entry = match spec.get("address") {
+            Some(Value::Integer(n)) if 0 < *n && *n < 1 << 32 => *n as u32,
+            Some(v) => bail!("{path}: [{name}] has address = {}, not an address", repr(v)),
+            None => bail!("{path}: [{name}] has address = None, not an address"),
+        };
+        for field in sets.keys() {
+            let (g, offset) = global_field(path, name, field)?;
+            let Some((_, size)) = named_globals.get(&g) else {
+                bail!("{path}: [{name}] sets global {g}, which [globals] does not list");
+            };
+            if offset != 0 && offset + 4 > *size {
+                bail!("{path}: [{name}] sets {field}, past the end of {g}");
+            }
+        }
+        if let Some(other) = out.get(&entry) {
+            bail!("{path}: [{name}] and [{}] are both {entry:08x}", other.name);
+        }
+        out.insert(
+            entry,
+            Override {
+                name: name.clone(),
+                entry,
+                args,
+                returns: returns.to_string(),
+                recompiled,
+                globals: sets.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect(),
+                thread,
+                frame,
+                keeps_frame,
+                keeps_registers,
+                precision: precision.unwrap(),
+                noreturn,
+                test: test.and_then(Value::as_str).unwrap_or("").to_string(),
+                level: level_text.to_string(),
+                dropped,
+                strays,
+                dead_args,
+                constants,
+                states,
+                heap,
+            },
+        );
+    }
+    Ok(out)
+}
+
+/// [strays]: the places in recompiled functions that the scan for code pointers
+/// takes for entries of their own from data that holds no pointer, as
+/// `0x<function> = [addresses]`. The report leaves them out.
+pub fn load_strays(path: &str) -> Res<OrdMap<u32, Vec<i64>>> {
+    let table = read(path)?;
+    let mut out = OrdMap::new();
+    let Some(spec) = table.get("strays") else { return Ok(out) };
+    let Some(spec) = spec.as_table() else { bail!("{path}: [strays] is not a table") };
+    for (key, places) in spec {
+        let va = key.strip_prefix("0x").and_then(|h| i64::from_str_radix(h, 16).ok()).unwrap_or(-1);
+        if !(0 < va && va < 1 << 32) {
+            bail!("{path}: [strays] has {key}, not the address of a function");
+        }
+        let list: Option<Vec<i64>> = places.as_array().filter(|a| !a.is_empty()).and_then(|a| a.iter().map(Value::as_integer).collect());
+        let Some(list) = list else {
+            bail!("{path}: [strays] has {key} = {}, not a list of addresses", repr(places));
+        };
+        out.insert(va as u32, list);
+    }
+    Ok(out)
+}
+
+/// How many of an override's args (its kinds in overrides.toml) are on the
+/// stack: those not in a register or the x87 stack.
+pub fn stack_args(args: &[String]) -> i64 {
+    args.iter().filter(|a| !a.contains('=')).count() as i64
+}
+
+/// The named globals and imports of `img`. Each global must be data of the
+/// image, and every import must be in its import table: a missing one is a
+/// mistake in overrides.toml (a misspelt name or another DLL).
+pub fn names(path: &str, img: &Image) -> Res<Names> {
+    let table = read(path)?;
+    let named = globals_of(path, &table)?;
+    for (n, (a, size)) in named.iter() {
+        let sec = img.section_of(*a as u64);
+        let same = sec.is_some_and(|s| !s.executable && img.section_of((*a + *size - 1) as u64).is_some_and(|e| std::ptr::eq(e, s)));
+        if !same {
+            bail!("{path}: global {n} at {a:08x} is not data of the image");
+        }
+    }
+    let mut slots: FxMap<(String, String), &crate::pe::Import> = FxMap::default();
+    for imp in &img.imports {
+        let lower = imp.dll.to_lowercase();
+        slots.entry((lower.strip_suffix(".dll").unwrap_or(&lower).to_string(), imp.name.clone())).or_insert(imp);
+    }
+    let mut imports = OrdMap::new();
+    for (n, (dll, exported)) in imports_of(path, &table)?.iter() {
+        let Some(imp) = slots.get(&(dll.clone(), exported.clone())) else {
+            bail!("{path}: import {dll}!{exported} is not in the image's import table");
+        };
+        imports.insert(n.clone(), (imp.dll.clone(), imp.iat));
+    }
+    let entries = load_table(path, &table)?.values().map(|ov| (ov.name.clone(), ov.entry)).collect();
+    Ok(Names {
+        globals: named.iter().map(|(n, (a, _))| (n.clone(), *a as u32)).collect(),
+        imports,
+        sizes: named.iter().filter(|(_, (_, s))| *s != 4).map(|(n, (_, s))| (n.clone(), *s as u32)).collect(),
+        entries,
+    })
+}
+
+/// The C++ header with `names`' constants (civ3/include/civ3/override.h includes
+/// it as civ3_names.h). `what` says where they come from.
+pub fn header(names: &Names, what: &str) -> String {
+    fn sorted<'a, V>(m: &'a OrdMap<String, V>) -> Vec<(&'a String, &'a V)> {
+        let mut v: Vec<_> = m.iter().collect();
+        v.sort_by_key(|(n, _)| n.as_str());
+        v
+    }
+    let mut out: Vec<String> = vec![
+        format!("// Generated by tools/recomp: {what}. Do not edit."),
+        "#pragma once".into(),
+        String::new(),
+        "#include <cstdint>".into(),
+        String::new(),
+        "namespace civ3::globals {".into(),
+    ];
+    out.extend(sorted(&names.globals).iter().map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")));
+    out.extend(["} // namespace civ3::globals".into(), String::new(), "// The IAT slots of the imports.".into(), "namespace civ3::imports {".into()]);
+    out.extend(sorted(&names.imports).iter().map(|(n, (dll, a))| format!("inline constexpr uint32_t {n} = 0x{a:08x}u; // {dll}")));
+    out.extend(["} // namespace civ3::imports".into(), String::new(), "// The entries of the functions.".into(), "namespace civ3::entries {".into()]);
+    out.extend(sorted(&names.entries).iter().map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")));
+    out.extend(["} // namespace civ3::entries".into(), String::new()]);
+    out.join("\n")
+}
+
+/// The instructions of `f` that can run: those its entry and resume points
+/// reach, but not past a call to a function of `noreturn`.
+pub fn runs<'f>(f: &'f Function, noreturn: &FxSet<u32>) -> Vec<&'f Insn> {
+    let mut out = Vec::new();
+    let mut seen = FxSet::default();
+    let mut work: Vec<u32> = vec![f.entry];
+    work.extend_from_slice(&f.resumes);
+    while let Some(va) = work.pop() {
+        let Some(b) = f.block(va) else { continue };
+        if !seen.insert(b.start) {
+            continue;
+        }
+        let mut ended = false;
+        for ins in &b.insns {
+            out.push(ins);
+            if ins.i.flow_control() == F::Call && ins.i.op0_kind() == OK::NearBranch32 && noreturn.contains(&(ins.i.near_branch_target() as u32)) {
+                ended = true;
+                break;
+            }
+        }
+        if !ended {
+            work.extend_from_slice(&b.succs);
+        }
+    }
+    out
+}
+
+/// Where the function's frame ends, by offset from its entry esp: past its
+/// return address and the arguments its ret pops, and those of a function with
+/// dead_args, which its callers never read. One that returns only through tail
+/// jumps (map_reveal) pops what their targets pop, as a tail call leaves its
+/// caller's arguments where the target's are.
+pub fn frame_end(f: &Function, ov: &Override, noreturn: &FxSet<u32>, functions: &FxMap<u32, Function>) -> Res<i64> {
+    Ok(4 + tail_popped(f, noreturn, functions)? + if ov.dead_args { 4 * stack_args(&ov.args) } else { 0 })
+}
+
+/// popped(), or for a function without a ret that it reaches, what the functions
+/// it tail-jumps to pop, where they agree.
+pub fn tail_popped(f: &Function, noreturn: &FxSet<u32>, functions: &FxMap<u32, Function>) -> Res<i64> {
+    let reached: FxSet<u32> = runs(f, noreturn).iter().map(|ins| ins.ip()).collect();
+    if f.blocks.iter().any(|b| b.kind == Kind::Ret && reached.contains(&b.last().ip())) {
+        return popped(f, noreturn);
+    }
+    let tails: FxSet<u32> = f.blocks.iter().filter(|b| b.kind == Kind::Tail && reached.contains(&b.last().ip())).map(|b| b.target.unwrap()).collect();
+    let known: Vec<u32> = tails.iter().copied().filter(|t| functions.contains_key(t)).collect();
+    let mut ns: Vec<i64> = known.iter().map(|t| popped(&functions[t], noreturn)).collect::<Res<_>>()?;
+    ns.sort_unstable();
+    ns.dedup();
+    if ns.len() == 1 && tails.len() == known.len() { Ok(ns[0]) } else { popped(f, noreturn) }
+}
+
+/// Refuses `dead_args` for a function whose callers might read its stack
+/// arguments after it returns: one that pops them (`ret n`), whose address is
+/// taken (a relocation to its entry) or that a tail jump reaches, or one with a
+/// direct call after which the caller does not pop them in a straight line of
+/// code (pushes, pops, `add`/`sub esp`) without reading them (a pop of one into
+/// a register reads it). A call on that line, before the pop, may only be to a
+/// function whose own stack arguments the caller pushed since: a hand-written
+/// one's by its args, a recompiled one's those it addresses
+/// (frame::arguments_end; the multiplayer start's initialize_map_music after
+/// game_start_players). It reads no further.
+pub fn check_dead_args(prog: &Program, overrides: &Overrides) -> Res<()> {
+    let noreturn: FxSet<u32> = overrides.values().filter(|ov| ov.noreturn).map(|ov| ov.entry).collect();
+    let mut depths: Option<StackDepths> = None;
+    let taken: FxSet<u32> = prog.img.relocs.iter().map(|r| prog.img.u32(*r as u64)).collect();
+    let mut sorted: Vec<&Override> = overrides.values().collect();
+    sorted.sort_by_key(|ov| ov.entry);
+    for ov in sorted {
+        if !ov.dead_args {
+            continue;
+        }
+        let va = ov.entry;
+        let refuse = |why: String| RecompileError(format!("override {}: {va:08x} has dead_args, but {why}", ov.name));
+        let size = 4 * stack_args(&ov.args);
+        if popped(&prog.functions[&va], &noreturn)? != 0 {
+            return Err(refuse("pops its arguments".into()));
+        }
+        if taken.contains(&va) {
+            return Err(refuse("its address is taken".into()));
+        }
+        for caller in prog.funcs() {
+            for b in &caller.blocks {
+                if b.tails() && b.target == Some(va) {
+                    return Err(refuse(format!("{:08x} jumps to it", b.last().ip())));
+                }
+                for (k, ins) in b.insns.iter().enumerate() {
+                    if ins.mn() == M::Call && ins.i.op0_kind() == OK::NearBranch32 && ins.i.near_branch_target() == va as u64 {
+                        let why = pops_unread(prog, overrides, &mut depths, &noreturn, caller, b, k + 1, size)?;
+                        if !why.is_empty() {
+                            return Err(refuse(format!("after its call at {:08x} {why}", ins.ip())));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The bytes of stack arguments that a call of `target` may read, None if not known.
+fn reads_of<'a>(prog: &'a Program, overrides: &Overrides, depths: &mut Option<StackDepths<'a>>, target: u32) -> Option<i64> {
+    if let Some(ov) = overrides.get(&target) {
+        if !ov.recompiled {
+            return Some(4 * stack_args(&ov.args));
+        }
+    }
+    let f = prog.functions.get(&target)?;
+    let d = depths.get_or_insert_with(|| StackDepths::new(prog));
+    frame::arguments_end(f, d).map(|end| end - 4)
+}
+
+/// Why the code from instruction k of block b on might read the `size` bytes of
+/// arguments at esp before it pops them; "" if it cannot.
+#[allow(clippy::too_many_arguments)]
+fn pops_unread<'a>(
+    prog: &'a Program,
+    overrides: &Overrides,
+    depths: &mut Option<StackDepths<'a>>,
+    noreturn: &FxSet<u32>,
+    caller: &Function,
+    b: &crate::cfg::Block,
+    k: usize,
+    size: i64,
+) -> Res<String> {
+    let mut depth = 0i64; // bytes pushed since the call returned
+    let mut seen = FxSet::default();
+    let (mut b, mut k) = (b, k);
+    loop {
+        for ins in &b.insns[k..] {
+            let i = &ins.i;
+            for n in 0..i.op_count() {
+                if i.op_kind(n) == OK::Memory && (i.memory_base() == R::ESP || i.memory_index() == R::ESP) {
+                    let disp = (i.memory_displacement64() as i64 ^ 0x80000000) - 0x80000000;
+                    if i.memory_index() == R::ESP || (0 <= disp - depth && disp - depth < size) {
+                        return Ok(format!("{:08x} reads them", ins.ip()));
+                    }
+                } else if i.op_kind(n) == OK::Register
+                    && i.op_register(n) == R::ESP
+                    && !(n == 0 && matches!(i.mnemonic(), M::Add | M::Sub) && matches!(i.op1_kind(), OK::Immediate8to32 | OK::Immediate32))
+                {
+                    return Ok(format!("{:08x} uses esp", ins.ip()));
+                }
+            }
+            let mn = i.mnemonic();
+            if mn == M::Push {
+                depth += 4;
+            } else if mn == M::Pop {
+                if 0 <= -depth && -depth < size {
+                    return Ok(format!("{:08x} reads them", ins.ip()));
+                }
+                depth -= 4;
+            } else if matches!(mn, M::Add | M::Sub) && i.op0_register() == R::ESP {
+                let imm = (i.immediate(1) as i64 & 0xFFFFFFFF ^ 0x80000000) - 0x80000000;
+                depth += if mn == M::Add { -imm } else { imm };
+            } else if mn == M::Call {
+                let n = if i.op0_kind() == OK::NearBranch32 { reads_of(prog, overrides, depths, i.near_branch_target() as u32) } else { None };
+                if n.is_none_or(|n| n > depth) {
+                    return Ok(format!("{:08x} calls code that may reach them", ins.ip()));
+                }
+                depth -= popped(&prog.functions[&(i.near_branch_target() as u32)], noreturn)?;
+            }
+            if depth <= -size {
+                return Ok(String::new());
+            }
+            if depth < 0 {
+                return Ok(format!("{:08x} pops them in part", ins.ip()));
+            }
+        }
+        if !matches!(b.kind, Kind::Fall | Kind::Jmp) || b.succs.len() != 1 || seen.contains(&b.succs[0]) {
+            return Ok(format!("{:08x} branches before it pops them", b.last().ip()));
+        }
+        seen.insert(b.start);
+        b = caller.block(b.succs[0]).unwrap();
+        k = 0;
+    }
+}
+
+/// The hand-written functions of `tables` that do not keep their whole frame, by
+/// entry, with the bytes of it that they keep (keeps_frame).
+pub fn frame_keeps(tables: &[&Overrides]) -> FxMap<u32, Vec<(i64, i64)>> {
+    let mut out = FxMap::default();
+    for t in tables {
+        for ov in t.values() {
+            if !ov.recompiled && !ov.frame {
+                out.insert(ov.entry, ov.keeps_frame.clone());
+            }
+        }
+    }
+    out
+}
+
+/// The argument bytes the function's `ret` pops, of the rets it can reach with
+/// `noreturn` the functions that do not return (runs()); for a function that
+/// reaches none (the C runtime's entry, which ends in exit), of all of them;
+/// none for one that has none (fast_error_exit, which ends in ExitProcess).
+pub fn popped(f: &Function, noreturn: &FxSet<u32>) -> Res<i64> {
+    let reached: FxSet<u32> = runs(f, noreturn).iter().map(|ins| ins.ip()).collect();
+    let rets: Vec<&crate::cfg::Block> = f.blocks.iter().filter(|b| b.kind == Kind::Ret).collect();
+    if rets.is_empty() {
+        return Ok(0);
+    }
+    let live: Vec<&&crate::cfg::Block> = rets.iter().filter(|b| reached.contains(&b.last().ip())).collect();
+    let from: Vec<&&crate::cfg::Block> = if live.is_empty() { rets.iter().collect() } else { live };
+    let mut ns: Vec<i64> = from
+        .iter()
+        .map(|b| {
+            let i = &b.last().i;
+            if i.op_count() != 0 { i.immediate(0) as i64 } else { 0 }
+        })
+        .collect();
+    ns.sort_unstable();
+    ns.dedup();
+    if ns.len() != 1 {
+        bail!("{:08x} returns with ret {}", f.entry, ns.iter().map(i64::to_string).collect::<Vec<_>>().join(", "));
+    }
+    Ok(ns[0])
+}
+
+/// The functions that can run: those whose code the image's entry, an export, a
+/// code pointer (in data or an immediate) or a switch table points into, and
+/// those that they call or tail-jump to, and so on. The others only the function
+/// discovery's metadata knows of, such as the C runtime's math entries that
+/// nothing calls.
+pub fn reachable(prog: &Program, owners: &FxMap<u32, Vec<u32>>) -> FxSet<u32> {
+    let mut roots: FxSet<u32> = prog.code_pointers.clone();
+    roots.extend(prog.img.export_addresses());
+    roots.insert(prog.img.entry);
+    for f in prog.functions.values() {
+        for b in &f.blocks {
+            if b.kind == Kind::Jmpi {
+                if let Some(sw) = &b.switch {
+                    roots.extend(sw.iter().copied());
+                }
+            }
+        }
+    }
+    let mut work: Vec<u32> = Vec::new();
+    for a in &roots {
+        if let Some(fs) = owners.get(a) {
+            work.extend_from_slice(fs);
+        }
+        if prog.functions.contains_key(a) {
+            work.push(*a);
+        }
+    }
+    let mut live = FxSet::default();
+    while let Some(va) = work.pop() {
+        let Some(f) = prog.functions.get(&va) else { continue };
+        if !live.insert(va) {
+            continue;
+        }
+        work.extend_from_slice(&f.calls);
+        work.extend(f.blocks.iter().filter(|b| b.tails()).map(|b| b.target.unwrap()));
+    }
+    live
+}
+
+/// Whether `f` is an entry that the scan for code pointers takes from within
+/// `code`, the instructions of `fn` past its entry: at one of them, or inside
+/// one, where the bytes it takes for a pointer happen to fall.
+pub fn stray_of(prog: &Program, entry: u32, code: &[&Insn], f: i64) -> bool {
+    let Ok(place) = u32::try_from(f) else { return false };
+    place != entry && prog.scanned.contains(&place) && code.iter().any(|ins| ins.ip() <= place && (place as u64) < ins.ip() as u64 + ins.len() as u64)
+}
+
+/// Refuses a stray of [strays] (load_strays()) that is no entry the scan for code
+/// pointers takes from its function's code, and one of a hand-written function,
+/// whose `stray` has it.
+pub fn check_strays(prog: &Program, strays: &OrdMap<u32, Vec<i64>>, overrides: &Overrides) -> Res<()> {
+    let noreturn: FxSet<u32> = overrides.values().filter(|ov| ov.noreturn).map(|ov| ov.entry).collect();
+    let mut sorted: Vec<(&u32, &Vec<i64>)> = strays.iter().collect();
+    sorted.sort_by_key(|(va, _)| **va);
+    for (va, places) in sorted {
+        let Some(f) = prog.functions.get(va) else {
+            bail!("[strays] has {va:08x}, which is not the entry of a function");
+        };
+        if overrides.get(va).is_some_and(|ov| !ov.recompiled) {
+            bail!("[strays] has {va:08x}, which is hand-written: its `stray` lists them");
+        }
+        let code = runs(f, &noreturn);
+        for place in places {
+            if !stray_of(prog, f.entry, &code, *place) {
+                bail!("[strays]: {place:08x} is no entry that the scan for code pointers takes from {va:08x}'s code");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Refuses overrides whose calling convention a hand-written function cannot
+/// keep: it reads and writes the Cpu at its entry and return only. A recompiled
+/// function that hand-written code calls must likewise take and return nothing
+/// in the flags and return to its caller. Runs after emit::analyze_flags and
+/// emit::analyze_returns.
+///
+/// A function whose only resume points are __except blocks and catch
+/// continuations is accepted, without them: only exception dispatch enters
+/// those, and guest exceptions are never dispatched (the HLE traps in
+/// RaiseException and RtlUnwind, and a fault traps; docs/ARCHITECTURE.md,
+/// "Calls"), so no filter or handler of its __try blocks can run. The
+/// hand-written function leaves its __try blocks out, and the recompiled copies
+/// of its filters, which _except_handler3 alone calls, stay unreachable. A setjmp
+/// return is still refused: longjmp reaches it.
+///
+/// Code past a call to a function that never returns (exit) is not the
+/// function's either: its CFG runs on into what follows, which can be the next
+/// function (arena_alloc), but the original never gets there.
+///
+/// Code shared with a function that is hand-written too keeps no recompiled
+/// copy, and one that nothing can reach (reachable()) keeps one that never runs.
+pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
+    let noreturn: FxSet<u32> = overrides.values().filter(|ov| ov.noreturn).map(|ov| ov.entry).collect();
+    // Instruction -> functions whose CFG has it.
+    let mut owners: FxMap<u32, Vec<u32>> = FxMap::default();
+    if overrides.values().any(|ov| !ov.recompiled) {
+        for f in prog.functions.values() {
+            for ins in f.insns() {
+                let at = owners.entry(ins.ip()).or_default();
+                if !at.contains(&f.entry) {
+                    at.push(f.entry);
+                }
+            }
+        }
+    }
+    let hand_written: FxSet<u32> = overrides.values().filter(|ov| !ov.recompiled).map(|ov| ov.entry).collect();
+    let live = reachable(prog, &owners);
+    let join_flags = |va: u32| crate::lift::flag_names(prog.flag_entry_funcs[&va]).join(", ");
+    let mut sorted: Vec<&Override> = overrides.values().collect();
+    sorted.sort_by_key(|ov| ov.entry);
+    for ov in sorted {
+        let va = ov.entry;
+        let Some(f) = prog.functions.get(&va) else {
+            bail!("override {}: {va:08x} is not the entry of a function", ov.name);
+        };
+        let far = prog.far_rets.iter().any(|(fun, _)| *fun == va);
+        if ov.recompiled {
+            let why = if prog.flag_entry_funcs.contains_key(&va) {
+                Some(format!("reads {} on entry", join_flags(va)))
+            } else if prog.flag_return_funcs.contains(&va) {
+                Some("returns a result in the flags".to_string())
+            } else if far || prog.return_frames.contains(&va) {
+                Some("does not always return to its caller".to_string())
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                bail!("recompiled {}: {va:08x} {why}, which a hand-written caller cannot handle", ov.name);
+            }
+            continue;
+        }
+        let eh: FxSet<u32> = f.eh_resumes.iter().copied().collect();
+        let mut why = if prog.flag_entry_funcs.contains_key(&va) {
+            Some(format!("reads {} on entry", join_flags(va)))
+        } else if prog.flag_return_funcs.contains(&va) {
+            Some("returns a result in the flags".to_string())
+        } else if far {
+            Some("returns through another stack slot than its caller's".to_string())
+        } else if prog.return_frames.contains(&va) {
+            Some("can be left by a callee's return through another stack slot".to_string())
+        } else if f.resumes.iter().any(|r| !eh.contains(r)) {
+            Some("has resume points that non-local jumps enter".to_string())
+        } else {
+            None
+        };
+        if why.is_none() {
+            // Code of the function that another function's CFG also holds:
+            // that copy would stay recompiled. The filters of its own scope
+            // table may share it (the CRT entry's falls through from its
+            // code), as they stay unreachable, below, and so may functions
+            // that are hand-written too or that nothing reaches. So may the
+            // entries of its `stray`: data that the scan for code pointers
+            // takes for pointers into it, whose copies never run.
+            let insns = runs(f, &noreturn);
+            for place in &ov.strays {
+                if !stray_of(prog, va, &insns, *place) {
+                    bail!("override {}: its stray {place:08x} is no entry that the scan for code pointers takes from its code", ov.name);
+                }
+            }
+            let mut shared: FxSet<u32> = FxSet::default();
+            for ins in &insns {
+                shared.extend(owners[&ins.ip()].iter().copied());
+            }
+            let mut shared: Vec<u32> = shared
+                .into_iter()
+                .filter(|o| {
+                    *o != va
+                        && !f.eh_filters.contains(o)
+                        && !hand_written.contains(o)
+                        && !ov.strays.contains(&(*o as i64))
+                        && live.contains(o)
+                })
+                .collect();
+            shared.sort_unstable();
+            if !shared.is_empty() {
+                let listed: Vec<String> = shared.iter().take(4).map(|o| format!("{o:08x}")).collect();
+                why = Some(format!("shares code with {}", listed.join(", ")));
+            }
+        }
+        if let Some(why) = why {
+            bail!("override {}: {va:08x} {why}, which a hand-written function cannot do", ov.name);
+        }
+    }
+    Ok(())
+}
+
+/// data/reads.toml's list of the merges that change the game.
+fn game_reads() -> Res<FxSet<i64>> {
+    let path = data_dir().join("reads.toml");
+    let path = path_str(&path);
+    let bytes = read_file(&path)?;
+    let table = parse_table(&String::from_utf8_lossy(&bytes)).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+    Ok(table.get("game").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_integer).collect()).unwrap_or_default())
+}
+
+/// Refuses a hand-written function whose result is a bool in al, a word in ax or
+/// none when its callers read more of eax as a value (registers.rs's known
+/// reads): what they read after an indirect call that might reach it is any
+/// function's (maybe), and a push that only reserves a slot does not read it.
+/// Nor does a merge of an upper part with a lower one the code wrote since (`mov
+/// al, [m]; mov ecx, eax; and ecx, 0FFh`), unless data/reads.toml has it among
+/// the merges that change the game (docs/re/stack.md).
+pub fn check_returns(overrides: &Overrides, res: &Analysis) -> Res<()> {
+    let eax = registers::mask(R::EAX);
+    let game = game_reads()?;
+    let mut sorted: Vec<&Override> = overrides.values().collect();
+    sorted.sort_by_key(|ov| ov.entry);
+    for ov in sorted {
+        let va = ov.entry;
+        let returned = match ov.returns.as_str() {
+            "al" => registers::mask(R::AL),
+            "ax" => registers::mask(R::AX),
+            "none" => 0,
+            _ => continue,
+        };
+        if ov.recompiled || !res.ret.contains_key(&va) {
+            continue;
+        }
+        let mut read = ((res.ret[&va] >> registers::VALUE_KNOWN) as u32) & registers::ALL & eax & !returned;
+        if read != 0 {
+            let (mut merged, mut other) = (0, 0);
+            for ((_, ip, how), parts) in res.trace(va, read, &FxSet::default(), true) {
+                if how == How::Merge && !game.contains(&(ip as i64)) {
+                    merged |= parts;
+                } else {
+                    other |= parts;
+                }
+            }
+            read &= !(merged & !other);
+        }
+        if read != 0 {
+            bail!("override {}: {va:08x} returns {}, but its callers read {} after it", ov.name, ov.returns, registers::names(read).join(", "));
+        }
+    }
+    Ok(())
+}

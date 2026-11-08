@@ -1,0 +1,48 @@
+//! The static recompiler: Civ3Conquests.exe's and jgl.dll's x86 to C++, and the
+//! reports made from its analyses (docs/ARCHITECTURE.md). The `recomp` binary is
+//! its command line; the tester calls it in-process:
+//!
+//! - [`testlift::dump_programs`] gives the discovery of both binaries, in the bytes
+//!   `recomp dump-programs` writes, which `civ3_gen::program::read_dump` reads;
+//! - [`testlift::discover`] gives one binary's [`cfg::Program`];
+//! - [`testlift::lift_tests`] lifts assembled snippets from a
+//!   [`testlift::LiftRequest`] and gives [`testlift::Lifted`], the warnings with
+//!   the mnemonics of their flag reads and the functions by entry. It runs on the
+//!   caller's rayon pool: `pool.install(|| lift_tests(...))` sets how many threads.
+//! - [`registers::analyze`], [`frame`], [`overrides`] and [`libraries`] are the
+//!   analyses themselves.
+//!
+//! Paths of the checkout are from where this crate was built;
+//! `CIV3R_RECOMP_ROOT` names another (util::repo_root).
+
+pub mod args;
+pub mod audit;
+pub mod cache;
+pub mod cfg;
+pub mod emit;
+pub mod frame;
+pub mod heap_audit;
+pub mod libraries;
+pub mod lift;
+pub mod metadata;
+pub mod overrides;
+pub mod pe;
+pub mod registers;
+pub mod report;
+pub mod stack;
+pub mod testlift;
+pub mod util;
+pub mod value;
+pub mod value_coverage;
+
+/// `recomp dump <file>`: any of the recompiler's binary files as text.
+pub fn dump_file(path: &str) -> util::Res<String> {
+    let data = util::read_file(path)?;
+    if data.starts_with(metadata::MAGIC) {
+        return Ok(metadata::Metadata::decode(&data)?.to_text());
+    }
+    if data.starts_with(value::MAGIC) {
+        return Ok(value::to_text(&value::Value::decode(&data)?));
+    }
+    Err(util::RecompileError(format!("{path} is not a binary file of the recompiler")))
+}

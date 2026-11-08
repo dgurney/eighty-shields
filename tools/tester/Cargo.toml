@@ -18,6 +18,7 @@ members = [
     "crates/gen-engine",
     "crates/gen-controls",
     "crates/gen-ui",
+    "crates/recomp",
 ]
 resolver = "3"
 
