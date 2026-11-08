@@ -68,7 +68,7 @@ pub fn make_tests(o: &Options, programs: &[Program]) -> Vec<Test> {
         add(gen_forms::generate(programs, &mut rng, o.instances));
     }
     if on("edge") {
-        add(gen_edge::generate(&mut rng));
+        add(gen_edge::generate());
     }
     if on("sweep") {
         add(gen_sweep::generate(&mut rng));

@@ -79,8 +79,7 @@ fn describe(code: &[String]) -> String {
     parts.join(" ; ")
 }
 
-struct Edge<'a> {
-    rng: &'a mut Random,
+struct Edge {
     tests: Vec<Test>,
     cc_cursor: usize,
 }
@@ -138,7 +137,7 @@ fn acc_equals(dst: Dst, bits: i64) -> Con {
     })
 }
 
-impl Edge<'_> {
+impl Edge {
     fn add(&mut self, snip: Snip, group: &str, desc: String, g: &std::sync::Arc<StateGen>, masks: Masks, gpr: &Masks, nstates: usize, traps: bool) {
         self.tests.push(
             Test::new(snip, "edge", group, desc, g.clone()).masks(masks).gpr(gpr.clone()).nstates(nstates).traps(traps),
@@ -249,10 +248,9 @@ impl Edge<'_> {
 
     fn muldiv(&mut self) {
         let er = || vec![con(edge_regs)];
-        let dtable = hb(A);
         for bits in [8i64, 16, 32] {
             let rs = reg(bits);
-            let m = format!("{} ptr [{dtable}]", ptr(bits));
+            let m = format!("{} ptr [{}]", ptr(bits), hb(A));
             for op in ["mul", "imul"] {
                 for src in [rs[3].to_owned(), m.clone()] {
                     self.flags(&format!("{op} r/m{bits}"), &lines![format!("{op} {src}")], F { cons: er(), undef: SZP, ..F::default() });
@@ -1433,8 +1431,8 @@ impl Edge<'_> {
     }
 }
 
-pub fn generate(rng: &mut Random) -> Vec<Test> {
-    let mut e = Edge { rng, tests: Vec::new(), cc_cursor: 0 };
+pub fn generate() -> Vec<Test> {
+    let mut e = Edge { tests: Vec::new(), cc_cursor: 0 };
     e.shifts();
     e.double_shifts();
     e.muldiv();
@@ -1453,6 +1451,5 @@ pub fn generate(rng: &mut Random) -> Vec<Test> {
     e.far_returns();
     e.wild_memory();
     e.system_flags();
-    let _ = &e.rng;
     e.tests
 }

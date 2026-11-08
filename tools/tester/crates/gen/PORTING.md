@@ -111,7 +111,9 @@ cmp <out>/py/build/code.bin <out>/rs/build/code.bin
 cmp <out>/py/lifted.bin <out>/rs/lifted.bin                  # with the lift options
 ```
 
-`--make-only` makes all the states and does nothing with them, to measure that.
+`--game <game> --python <venv> --tools <dir>/tools` in place of `--programs` runs the
+dump itself. `--make-only` makes all the states and does nothing with them, to
+measure that. `civ3-gen` takes no lock: a run is seconds long.
 `compare` names the first test and state that differ and what to run next:
 `DIFFTEST_ORACLE_STATE=<tid>:<k>` on the Python side, `--dump-state <tid>:<k>` on
 this one, then `civ3-gen diff-state <python> <rust>`, which shows the first record

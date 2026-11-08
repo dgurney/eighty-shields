@@ -1,9 +1,10 @@
 //! The generators' command line, for proving them against the Python ones
 //! (PORTING.md) and measuring them.
 //!
-//!     civ3-gen --programs <dump> --digest <dir> [--suites a,b] [--filter RE] [--states N]
-//!              [--seed N] [--instances N] [--blocks N] [--funcs N] [-j N]
-//!              [--python <python> --tools <tools dir>] [--lift] [--dump-state TID:K]
+//!     civ3-gen --programs <dump> | --game <dir> --python <python> --tools <tools dir>
+//!              --digest <dir> [--suites a,b] [--filter RE] [--states N] [--seed N]
+//!              [--instances N] [--blocks N] [--funcs N] [-j N] [--lift] [--make-only]
+//!              [--dump-state TID:K]
 //!     civ3-gen compare <digest a> <digest b>
 //!     civ3-gen diff-state <state a> <state b>
 
@@ -39,13 +40,14 @@ fn run(args: &[String]) {
         filter: None,
         jobs: std::thread::available_parallelism().map_or(1, |n| n.get()),
     };
-    let (mut programs_path, mut digest, mut python, mut tools) = (None, None, None, None);
+    let (mut programs_path, mut game, mut digest, mut python, mut tools) = (None, None, None, None, None);
     let (mut do_lift, mut dump_state, mut make_only) = (false, None, false);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = || it.next().unwrap_or_else(|| panic!("{a} needs a value")).clone();
         match a.as_str() {
             "--programs" => programs_path = Some(PathBuf::from(value())),
+            "--game" => game = Some(PathBuf::from(value())),
             "--digest" => digest = Some(PathBuf::from(value())),
             "--suites" => o.suites = value().split(',').map(str::to_owned).collect(),
             "--filter" => o.filter = Some(value()),
@@ -65,13 +67,23 @@ fn run(args: &[String]) {
     }
     let t0 = Instant::now();
     let programs = if o.needs_programs() {
-        let data = std::fs::read(programs_path.expect("these suites need --programs (python -m recomp dump-programs)")).unwrap();
+        let data = match programs_path {
+            Some(path) => std::fs::read(path).unwrap(),
+            None => {
+                let game = std::path::absolute(game.expect("these suites need --programs or --game")).unwrap();
+                let path = std::env::temp_dir().join(format!("civ3-gen-programs-{}.bin", std::process::id()));
+                program::dump(python.as_ref().expect("--game needs --python"), tools.as_ref().expect("--game needs --tools"), &game, &path);
+                let data = std::fs::read(&path).unwrap();
+                std::fs::remove_file(&path).unwrap();
+                data
+            }
+        };
         program::read_dump(&data)
     } else {
         Vec::new()
     };
     let t1 = Instant::now();
-    eprintln!("read the programs in {:.3}s", (t1 - t0).as_secs_f64());
+    eprintln!("the programs in {:.3}s", (t1 - t0).as_secs_f64());
     let tests = build::make_tests(&o, &programs);
     let order = build::assembly_order(&tests);
     let snippets = snippets_of(order.iter().map(|k| &tests[*k]));
@@ -101,7 +113,7 @@ fn run(args: &[String]) {
     if do_lift {
         let python = python.expect("--lift needs --python");
         let tools = tools.expect("--lift needs --tools");
-        let request = lift::Request { ..build::lift_request(&snippets, &assembled.symbols) };
+        let request = build::lift_request(&snippets, &assembled.symbols);
         let request_path = out.join("lift-request.bin");
         std::fs::write(&request_path, request.encode(&std::fs::canonicalize(&assembled.code_path).unwrap())).unwrap();
         let response = out.join("lifted.bin");

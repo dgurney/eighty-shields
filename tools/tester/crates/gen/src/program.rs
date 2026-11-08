@@ -138,6 +138,18 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// `python -m recomp dump-programs`, into `out`. `python` runs in `tools_dir`.
+pub fn dump(python: &std::path::Path, tools_dir: &std::path::Path, game: &std::path::Path, out: &std::path::Path) {
+    let status = std::process::Command::new(python)
+        .current_dir(tools_dir)
+        .args(["-m", "recomp", "dump-programs"])
+        .arg(game)
+        .arg(out)
+        .status()
+        .expect("the recompiler's Python");
+    assert!(status.success(), "dump-programs failed");
+}
+
 /// The two binaries' programs from a dump.
 pub fn read_dump(data: &[u8]) -> Vec<Program> {
     let mut r = Reader { data, at: 0 };
@@ -169,7 +181,7 @@ fn read_program(r: &mut Reader) -> Program {
         .filter(|s| s.executable)
         .map(|s| {
             let data = img.read(s.va as i64, s.vsize as i64);
-            (s.va, s.vsize, Decoder::with_ip(32, unsafe { &*(data as *const [u8]) }, s.va as u64, DecoderOptions::NONE))
+            (s.va, s.vsize, Decoder::with_ip(32, data, s.va as u64, DecoderOptions::NONE))
         })
         .collect();
     let nfunctions = r.u32();
@@ -212,6 +224,7 @@ fn read_program(r: &mut Reader) -> Program {
             eh_filters: r.many(),
         });
     }
+    drop(decoders);
     let by_entry = functions.iter().enumerate().map(|(k, f)| (f.entry, k as u32)).collect();
     let iat = img.imports.iter().enumerate().map(|(k, i)| (i.iat, k as u32)).collect();
     Program { exe, img, names, functions, by_entry, insns, iat }

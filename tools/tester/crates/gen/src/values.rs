@@ -8,7 +8,6 @@ use crate::pyrandom::Random;
 use crate::state::{State, X87};
 use crate::util::ldexp;
 use iced_x86::{Instruction, OpKind, Register};
-use std::sync::Arc;
 
 pub const EDGE_DOUBLES: [f64; 42] = [
     0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 3.5, 0.1, 1.0 / 3.0, 2.0 / 3.0, 1e-5,
@@ -594,8 +593,4 @@ pub fn fprem_operands(rng: &mut Random, st: &mut State, exp_diff: Option<(i64, i
     let s = rng.choice(&[1.0, -1.0]);
     x.regs[top] = dbits(a * s);
     x.regs[(top + 1) & 7] = dbits(b);
-}
-
-pub fn shared<F: Fn(&mut Random) -> f64 + Send + Sync + 'static>(f: F) -> Arc<dyn Fn(&mut Random) -> f64 + Send + Sync> {
-    Arc::new(f)
 }
