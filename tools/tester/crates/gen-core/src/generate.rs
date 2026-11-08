@@ -179,6 +179,10 @@ pub struct Generated {
     /// (function, what it waits on): not made.
     pub waits: Vec<(String, Waited)>,
     pub masked: Vec<i64>,
+    /// Where each named global is: (start, size, name), for the report.
+    pub places: Vec<(i64, i64, String)>,
+    /// The image's initialised data at its places in the tester: (address, bytes).
+    pub image: Vec<(i64, Vec<u8>)>,
 }
 
 fn pointed(prog: &Program, f: &Function, pointers: &HashSet<u32>, by_game_entry: &HashSet<u32>) -> Vec<u32> {
@@ -798,7 +802,9 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
     for t in &mut tests {
         t.opts |= OPT_IMAGE;
     }
-    Generated { tests, hand_written: g.hand_written, named: g.named, header, waits: g.waits, masked }
+    let places = g.globals_at.iter().map(|(n, a)| (*a, g.names.sizes.get(n).copied().unwrap_or(4), n.clone())).collect();
+    let image = g.image.spans.iter().map(|(a, data)| (game_place(*a), data.clone())).collect();
+    Generated { tests, hand_written: g.hand_written, named: g.named, header, waits: g.waits, masked, places, image }
 }
 
 /// `resolve`: generate's functions (copy label -> C++ name) by the entries of the

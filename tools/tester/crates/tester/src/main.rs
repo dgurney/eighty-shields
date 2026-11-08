@@ -1,0 +1,436 @@
+//! The differential tester of the recompiler and the hand-written game code:
+//! tools/recomp/tests/README.md says what it compares. One program, with the
+//! generators and the recompiler in this process; the only others are the assembler
+//! and the C++ compiler, whose output is the code under test.
+
+mod conv;
+mod coverage;
+mod cxx;
+mod heavy;
+mod report;
+mod work;
+
+use civ3_gen::build::{self, Options};
+use civ3_gen::cli::OverridesSuite;
+use civ3_gen::harness as h;
+use civ3_gen_core::registry::Module;
+use civ3_gen_core::suite::Suite;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+fn modules() -> Vec<Module> {
+    [
+        civ3_gen_rules::modules(),
+        civ3_gen_maps::modules(),
+        civ3_gen_files::modules(),
+        civ3_gen_dedicated::modules(),
+        civ3_gen_units::modules(),
+        civ3_gen_cities::modules(),
+        civ3_gen_moves::modules(),
+        civ3_gen_engine::modules(),
+        civ3_gen_controls::modules(),
+        civ3_gen_ui::modules(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+const DEFAULT_SUITES: &str = "forms,edge,sweep,x87,blocks,funcs,overrides";
+const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites a,b] [--states N] [--instances N]
+                   [--blocks N] [--funcs N] [--seed N] [-j N] [--filter REGEX] [--corpus PATH]...
+                   [-D NAME=VALUE]... [--max-print N] [--all-failures] [--ignore-known-counts]
+                   [--fill-traces N] [--long] [--keep-specs [REGEX]] [--again] [-v]
+       civ3-tester replay <spec> <shared object> [max failures printed per test]";
+
+pub struct Args {
+    pub game: PathBuf,
+    pub build_dir: PathBuf,
+    pub suites: Vec<String>,
+    pub states: usize,
+    pub instances: usize,
+    pub blocks: usize,
+    pub funcs: usize,
+    pub seed: i64,
+    pub jobs: usize,
+    pub filter: Option<String>,
+    pub corpus: Vec<String>,
+    pub defines: Vec<String>,
+    pub max_print: usize,
+    pub all_failures: bool,
+    pub ignore_known_counts: bool,
+    pub fill_traces: Option<i32>,
+    pub long: bool,
+    pub keep_specs: Option<String>,
+    pub again: bool,
+    pub verbose: bool,
+    /// The recorded known-difference counts hold for the default test set.
+    pub default_run: bool,
+}
+
+/// The repository's root: where this program was built from, a frozen copy's own
+/// when it is built from one.
+fn repo_root() -> PathBuf {
+    match std::env::var_os("CIV3_REPO") {
+        Some(r) => r.into(),
+        None => Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap().to_owned(),
+    }
+}
+
+fn default_build_dir(root: &Path) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    let cache = std::env::var_os("XDG_CACHE_HOME").map_or_else(|| PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache"), PathBuf::from);
+    let real = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_owned());
+    let tag: String = Sha256::digest(real.to_str().unwrap().as_bytes()).iter().take(4).map(|b| format!("{b:02x}")).collect();
+    cache.join("civ3-difftest").join(format!("{}-{tag}", real.file_name().unwrap().to_str().unwrap())).join("tester")
+}
+
+fn parse_args(argv: &[String], root: &Path) -> Args {
+    let default_game = std::env::var_os("CIV3_DIR").map_or_else(|| root.join("game_gog"), PathBuf::from);
+    let mut a = Args {
+        game: default_game,
+        build_dir: PathBuf::new(),
+        suites: DEFAULT_SUITES.split(',').map(str::to_owned).collect(),
+        states: 48,
+        instances: 6,
+        blocks: 4000,
+        funcs: 3000,
+        seed: 1,
+        jobs: heavy::jobs(),
+        filter: None,
+        corpus: Vec::new(),
+        defines: Vec::new(),
+        max_print: 3,
+        all_failures: false,
+        ignore_known_counts: false,
+        fill_traces: None,
+        long: false,
+        keep_specs: None,
+        again: false,
+        verbose: false,
+        default_run: false,
+    };
+    let mut build_dir = None;
+    let mut defaults = true;
+    let mut k = 0;
+    while k < argv.len() {
+        // `--name=value` as well as `--name value`, as argparse takes them.
+        let (name, mut inline) = match argv[k].split_once('=') {
+            Some((n, v)) if n.starts_with("--") => (n.to_owned(), Some(v.to_owned())),
+            _ => (argv[k].clone(), None),
+        };
+        k += 1;
+        let mut value = |what: &str| -> String {
+            if let Some(v) = inline.take() {
+                return v;
+            }
+            k += 1;
+            argv.get(k - 1).unwrap_or_else(|| die(&format!("{what} needs a value"))).clone()
+        };
+        let number = |s: String, what: &str| -> i64 { s.parse().unwrap_or_else(|_| die(&format!("{what} takes a number"))) };
+        match name.as_str() {
+            "--game" => a.game = value("--game").into(),
+            "--build-dir" => build_dir = Some(PathBuf::from(value("--build-dir"))),
+            "--suites" => {
+                let v = value("--suites");
+                defaults &= v == DEFAULT_SUITES;
+                a.suites = v.split(',').map(str::to_owned).collect();
+            }
+            "--states" => {
+                a.states = number(value("--states"), "--states") as usize;
+                defaults &= a.states == 48;
+            }
+            "--instances" => {
+                a.instances = number(value("--instances"), "--instances") as usize;
+                defaults &= a.instances == 6;
+            }
+            "--blocks" => {
+                a.blocks = number(value("--blocks"), "--blocks") as usize;
+                defaults &= a.blocks == 4000;
+            }
+            "--funcs" => {
+                a.funcs = number(value("--funcs"), "--funcs") as usize;
+                defaults &= a.funcs == 3000;
+            }
+            "--seed" => {
+                a.seed = number(value("--seed"), "--seed");
+                defaults &= a.seed == 1;
+            }
+            "-j" | "--jobs" => a.jobs = number(value("-j"), "-j") as usize,
+            "--filter" => a.filter = Some(value("--filter")),
+            "--corpus" => a.corpus.push(value("--corpus")),
+            "-D" | "--define" => a.defines.push(value("-D")),
+            "--max-print" => a.max_print = number(value("--max-print"), "--max-print") as usize,
+            "--all-failures" => a.all_failures = true,
+            "--ignore-known-counts" => a.ignore_known_counts = true,
+            "--fill-traces" => a.fill_traces = Some(number(value("--fill-traces"), "--fill-traces") as i32),
+            "--long" => a.long = true,
+            "--keep-specs" => {
+                // An optional value: what follows it if that is no option.
+                a.keep_specs = Some(match inline.take() {
+                    Some(v) => v,
+                    None if argv.get(k).is_some_and(|n| !n.starts_with('-')) => {
+                        k += 1;
+                        argv[k - 1].clone()
+                    }
+                    None => String::new(),
+                });
+            }
+            "--again" => a.again = true,
+            "-v" | "--verbose" => a.verbose = true,
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                std::process::exit(0);
+            }
+            n if n.starts_with("-D") => a.defines.push(n[2..].to_owned()),
+            n if n.starts_with("-j") => a.jobs = number(n[2..].to_owned(), "-j") as usize,
+            other => die(&format!("unknown argument {other}\n{USAGE}")),
+        }
+    }
+    a.build_dir = build_dir.unwrap_or_else(|| default_build_dir(root));
+    a.default_run = defaults && !a.ignore_known_counts;
+    a
+}
+
+fn die(msg: &str) -> ! {
+    eprintln!("{msg}");
+    std::process::exit(2)
+}
+
+/// Rejects expensive tracing before waiting for the lock or compiling.
+fn check_tracing(a: &Args) {
+    if a.long {
+        return;
+    }
+    if std::env::var_os("DIFFTEST_TRACE").is_some() {
+        die("instruction tracing (DIFFTEST_TRACE) requires --long");
+    }
+    let traces = std::env::var("DIFFTEST_FILL_TRACES").unwrap_or_default();
+    let traces: i64 = if traces.is_empty() { 0 } else { traces.parse().unwrap_or_else(|_| die("DIFFTEST_FILL_TRACES must be an integer")) };
+    if traces > 0 {
+        die("fill tracing (DIFFTEST_FILL_TRACES > 0) requires --long");
+    }
+}
+
+/// The time of each part of a run, as it goes.
+struct Phases {
+    last: Instant,
+    start: Instant,
+}
+
+impl Phases {
+    fn new() -> Self {
+        let now = Instant::now();
+        Phases { last: now, start: now }
+    }
+
+    fn done(&mut self, what: &str) {
+        let now = Instant::now();
+        eprintln!("{what} in {:.1}s", (now - self.last).as_secs_f64());
+        self.last = now;
+    }
+}
+
+fn replay(argv: &[String]) -> i32 {
+    if argv.len() < 2 {
+        die(USAGE);
+    }
+    cxx::open(Path::new(&argv[1]));
+    let mut args = vec!["replay".to_owned(), argv[0].clone()];
+    args.extend(argv.get(2).cloned());
+    civ3_engine::driver::text_main(&args)
+}
+
+fn main() {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    if argv.first().map(String::as_str) == Some("replay") {
+        std::process::exit(replay(&argv[1..]));
+    }
+    std::process::exit(run(&argv));
+}
+
+fn pool(jobs: usize) -> rayon::ThreadPool {
+    rayon::ThreadPoolBuilder::new().num_threads(jobs.max(1)).build().expect("the recompiler's threads")
+}
+
+fn run(argv: &[String]) -> i32 {
+    let root = repo_root();
+    let a = parse_args(argv, &root);
+    if let Some(n) = a.fill_traces {
+        unsafe { std::env::set_var("DIFFTEST_FILL_TRACES", n.to_string()) };
+    } else if std::env::var_os("DIFFTEST_FILL_TRACES").is_none() {
+        unsafe { std::env::set_var("DIFFTEST_FILL_TRACES", "0") };
+    }
+    check_tracing(&a);
+    let what = format!("civ3-tester{} in {}", a.filter.as_ref().map_or(String::new(), |f| format!(" --filter {}", &f[..f.len().min(60)])), root.display());
+    let mut lock = heavy::acquire(&what);
+    let mut phases = Phases::new();
+    std::fs::create_dir_all(&a.build_dir).unwrap_or_else(|e| die(&format!("{}: {e}", a.build_dir.display())));
+    let build_dir = std::fs::canonicalize(&a.build_dir).unwrap();
+
+    let needs_programs = a.suites.iter().any(|s| matches!(s.as_str(), "forms" | "blocks" | "funcs" | "overrides"));
+    let programs = if needs_programs {
+        // Refuses another game's binaries before the long work.
+        pool(a.jobs).install(|| civ3_gen::program::discover(&a.game)).unwrap_or_else(|e| die(&e))
+    } else {
+        Vec::new()
+    };
+    phases.done("discovered the game's functions");
+
+    let suite = Suite::new(modules(), root.clone());
+    let options = Options {
+        suites: a.suites.clone(),
+        states: a.states,
+        instances: a.instances,
+        blocks: a.blocks,
+        funcs: a.funcs,
+        seed: a.seed,
+        filter: a.filter.clone(),
+        jobs: a.jobs,
+        game: Some(a.game.clone()),
+        data: build_dir.clone(),
+    };
+    let on_overrides = a.suites.iter().any(|s| s == "overrides");
+    let made = build::make_tests(&options, &programs, on_overrides.then_some(&suite as &dyn OverridesSuite));
+    let tests = made.tests;
+    if tests.is_empty() {
+        println!("no tests selected");
+        return 1;
+    }
+    let order = build::assembly_order(&tests);
+    let snippets = h::snippets_of(order.iter().map(|k| &tests[*k]));
+    let waits = suite.waits.lock().unwrap().len();
+    eprintln!("{} tests, {} snippets{}", tests.len(), snippets.len(), if waits == 0 { String::new() } else { format!("; {waits} overrides wait on modules not ported") });
+    phases.done("made the tests");
+    eprintln!("building in {}", build_dir.display());
+    let assembled = build::assemble(&snippets, &build_dir);
+    phases.done("assembled");
+
+    let mut request = build::lift_request(&snippets, &assembled.symbols);
+    let (hand_names, named) = if on_overrides { suite.lift_names(&snippets) } else { (Vec::new(), Vec::new()) };
+    request.hand_written = hand_names.clone();
+    request.named = named.clone();
+    let (lifted, prog) = civ3_gen::lift::run(&assembled.code, &request, a.jobs).unwrap_or_else(|e| die(&e));
+    phases.done("lifted");
+    let warnings = report::check_warnings(&lifted.warnings, &tests);
+
+    let (header, source) = if hand_names.is_empty() { (String::new(), String::new()) } else { suite.sources(&snippets) };
+    let builder = cxx::Build {
+        root: root.clone(),
+        dir: build_dir.clone(),
+        jobs: a.jobs,
+        verbose: a.verbose,
+        defines: a.defines.clone(),
+        cxx: std::env::var("CXX").unwrap_or_else(|_| "g++".to_owned()),
+    };
+    let hand = cxx::HandWritten {
+        names: hand_names.clone(),
+        named,
+        header,
+        source,
+        files_header: civ3_gen_stubs::files_stubs::header(civ3_gen_stubs::consts::LAST_ERROR),
+    };
+    let masked = if on_overrides { suite.masked() } else { Vec::new() };
+    let image: Vec<(u32, Vec<u8>)> = if on_overrides { suite.image().into_iter().map(|(a, d)| (a as u32, d)).collect() } else { Vec::new() };
+    let (code_fd, code_size) = civ3_engine::driver::code_file(&assembled.code);
+    let small: Vec<(u32, u32)> = h::REGIONS.iter().map(|(b, s)| (*b as u32, *s as u32)).collect();
+    let mut big = small.clone();
+    big.extend([(h::BIG as u32, h::BIG_SIZE as u32), (h::DEEP_STACK as u32, h::DEEP_STACK_SIZE as u32)]);
+    let mut places = if on_overrides { suite.places() } else { Vec::new() };
+    places.extend(report::TESTER_SLOTS.iter().map(|(a, n)| (*a, 4, (*n).to_owned())));
+    places.sort();
+    civ3_gen_checks::ranges::preload();
+
+    let keep = a.keep_specs.as_ref().map(|re| {
+        let mut layout = vec![layout_line(&assembled.code_path, &small)];
+        for (at, data) in &image {
+            let path = build_dir.join(format!("image-{at:08x}.bin"));
+            std::fs::write(&path, data).unwrap();
+            layout.push(format!("R {at:x} {}", path.display()));
+        }
+        work::KeepSpecs { dir: build_dir.clone(), filter: (!re.is_empty()).then(|| civ3_gen::regex::Regex::new(re)), layout }
+    });
+    let work_list: Vec<usize> = tests.iter().filter(|t| t.variant_of.is_none()).map(|t| t.tid).collect();
+    let plan = work::Plan {
+        tests: &tests,
+        work: work_list,
+        symbols: &assembled.symbols,
+        masked: &masked,
+        nstates: a.states,
+        seed: a.seed,
+        max_print: a.max_print as u32,
+        code_fd,
+        code_size,
+        image,
+        code_base: h::CODE_BASE as u32,
+        fs_base: h::FS_BASE as u32,
+        regions: [small, big],
+        keep,
+    };
+
+    let mut opened: *mut libc::c_void = std::ptr::null_mut();
+    loop {
+        let so = builder.compile(&lifted.funcs, &hand, &tests).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(1)
+        });
+        phases.done("compiled");
+        if !opened.is_null() {
+            unsafe { libc::dlclose(opened) };
+        }
+        opened = cxx::open(&so);
+        let shared = work::Shared::new(tests.len(), a.jobs);
+        if let Err(e) = work::run(&plan, &shared, a.jobs) {
+            eprintln!("{e}");
+            return 1;
+        }
+        let mut results = work::Results::default();
+        for k in 0..a.jobs {
+            work::read_arena(shared.arena(k), &mut results);
+        }
+        for (id, state) in &results.reached {
+            eprintln!("Q {id:x} {state:x}");
+        }
+        let run_micros: u64 = (0..tests.len()).map(|k| shared.slot(k).micros).sum();
+        eprintln!("the driver's states took {:.0} CPU-s, making them {:.0}", run_micros as f64 * 1e-6, shared.make_micros() as f64 * 1e-6);
+        phases.done("ran");
+        let path = build_dir.join("report.txt");
+        let input = report::Input {
+            tests: &tests,
+            slots: (0..tests.len()).map(|k| shared.slot(k)).collect(),
+            results,
+            funcs: &lifted.funcs,
+            forms: made.forms.as_ref(),
+            untested: &made.untested,
+            places: &places,
+            prog: &prog,
+            hand_written: &hand_names,
+            warnings: &warnings,
+        };
+        let status = report::write(&input, &a, &path);
+        phases.done("wrote the report");
+        eprintln!("{:.1}s in all", phases.start.elapsed().as_secs_f64());
+        if !a.again {
+            return status;
+        }
+        eprintln!("Return runs the tests again (end of input stops)");
+        // Not while it waits for the input: another run may take the machine.
+        heavy::release(lock);
+        let mut line = String::new();
+        if std::io::stdin().read_line(&mut line).unwrap_or(0) == 0 {
+            return status;
+        }
+        lock = heavy::acquire(&what);
+        phases = Phases::new();
+    }
+}
+
+/// The spec's L line.
+fn layout_line(code: &Path, regions: &[(u32, u32)]) -> String {
+    let mut parts = vec!["L".to_owned(), format!("{:x}", h::CODE_BASE), code.display().to_string(), format!("{:x}", h::FS_BASE)];
+    for (b, s) in regions {
+        parts.push(format!("{b:x}"));
+        parts.push(format!("{s:x}"));
+    }
+    parts.join(" ")
+}

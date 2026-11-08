@@ -276,7 +276,7 @@ pub fn compare_fills(
             // What the function leaves on the x87 stack: the values it pushed
             // beyond what it was given, its TOP, control word and the
             // condition codes the test compares. Popped values are dead.
-            let (ta, tb, t0) = (((a.f.sw >> 11) & 7) as u32, ((b.f.sw >> 11) & 7) as u32, ((s.sw >> 11) & 7) as u32);
+            let (ta, tb, t0) = (((a.f.sw >> 11) & 7) as u32, ((b.f.sw >> 11) & 7) as u32, ((s.x87_or_empty().sw >> 11) & 7) as u32);
             let mut x87 = false;
             if ta != tb {
                 x87 = true;
@@ -331,9 +331,9 @@ pub fn compare_fills(
                 continue;
             }
             let base = match r.base {
-                RangeBase::Reg => s.regs[r.at as usize],
+                RangeBase::Reg => s.regs[r.at as usize] as u32,
                 RangeBase::Ptr => final_word(r.at),
-                RangeBase::RegPtr => final_word(s.regs[r.at as usize].wrapping_add(r.at_off)),
+                RangeBase::RegPtr => final_word((s.regs[r.at as usize] as u32).wrapping_add(r.at_off)),
                 _ => 0,
             };
             allowed.push((base.wrapping_add(r.offset), r.size));
@@ -531,43 +531,75 @@ impl FillTrace {
     }
 }
 
+/// Where the original's runs on the two fills went apart, for the report.
+#[derive(Default, Clone, PartialEq, Eq)]
+pub struct Apart {
+    /// The block before the first that differs.
+    pub branch: Option<u32>,
+    /// The last read of the fill before it: where, and the byte it read.
+    pub read: Option<(u32, u32)>,
+    /// Where the runs ran the same blocks: the last write of the first byte
+    /// that differs, and its word.
+    pub write: Option<(u32, u32)>,
+    /// The reference's own ends, where one differs from the lifted run's.
+    pub reference: Option<(String, String)>,
+}
+
+impl std::fmt::Display for Apart {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        if let Some(b) = self.branch {
+            write!(f, " branch={b:x}")?;
+        }
+        if let Some((eip, at)) = self.write {
+            write!(f, " write={eip:x}@[{at:08x}]")?;
+        }
+        if let Some((eip, at)) = self.read {
+            write!(f, " read={eip:x}@[{at:08x}]")?;
+        }
+        if let Some((a, b)) = &self.reference {
+            write!(f, " unicorn={a}/{b}")?;
+        }
+        Ok(())
+    }
+}
+
 /// Where the original's runs on the two fills went apart (the block before the
 /// first that differs) and the last read of the fill before it; where they ran
 /// the same blocks, the last write of the first byte that differs and the last
 /// read of the fill before it, or for registers alone the last read of the
 /// fill. Also whether the reference's run on the second fill ends as the
 /// lifted one did.
-pub fn where_apart(ta: &FillTrace, tb: &FillTrace, ua: &str, ub: &str, a: &FillRun, b: &FillRun, d: &FillDiff) -> String {
-    let mut out = String::new();
+pub fn where_apart(ta: &FillTrace, tb: &FillTrace, ua: &str, ub: &str, a: &FillRun, b: &FillRun, d: &FillDiff) -> Apart {
+    let mut out = Apart::default();
     let n = ta.blocks.len().min(tb.blocks.len());
     let mut i = 0;
     while i < n && ta.blocks[i] == tb.blocks[i] {
         i += 1;
     }
-    let read = |out: &mut String, r: &Read| out.push_str(&format!(" read={:x}@[{:08x}]", r.eip, r.addr));
     if i < n || ta.blocks.len() != tb.blocks.len() {
         if i != 0 {
-            out.push_str(&format!(" branch={:x}", ta.blocks[i - 1]));
+            out.branch = Some(ta.blocks[i - 1]);
         }
         if let Some(r) = ta.reads.iter().rev().find(|x| x.at <= i) {
-            read(&mut out, r);
+            out.read = Some((r.eip, r.addr));
         }
     } else {
         let mut before = ta.reads.len();
         if let Some(&x) = d.bytes.first()
             && let Some(wr) = ta.last_write(x)
         {
-            out.push_str(&format!(" write={:x}@[{:08x}]", wr.eip, x & !3));
+            out.write = Some((wr.eip, x & !3));
             before = wr.reads as usize;
         }
         if before != 0 {
-            read(&mut out, &ta.reads[before - 1]);
+            let r = &ta.reads[before - 1];
+            out.read = Some((r.eip, r.addr));
         }
     }
     // The lifted code stands for the original (check_fill): where the
     // reference's run on the second fill ends otherwise, it does not.
     if ua != a.f.status || ub != b.f.status {
-        out.push_str(&format!(" unicorn={ua}/{ub}"));
+        out.reference = Some((ua.to_owned(), ub.to_owned()));
     }
     out
 }

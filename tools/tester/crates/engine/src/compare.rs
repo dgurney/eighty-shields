@@ -201,9 +201,9 @@ fn range_bytes(a: &Allow, s: &State, lm: &Side, um: &Side, w: u32) -> u32 {
             continue;
         }
         let base = match r.base {
-            RangeBase::Reg => s.regs[r.at as usize],
+            RangeBase::Reg => s.regs[r.at as usize] as u32,
             RangeBase::Ptr => um.rd32(r.at),
-            RangeBase::RegPtr => um.rd32(s.regs[r.at as usize].wrapping_add(r.at_off)),
+            RangeBase::RegPtr => um.rd32((s.regs[r.at as usize] as u32).wrapping_add(r.at_off)),
             _ => 0,
         };
         for b in 0..4 {
@@ -247,7 +247,7 @@ pub fn diff(t: &Test, s: &State, l: &Final, u: &Final, folds: &Folds, a: &Allow,
     };
     for k in 0..8 {
         if (l.regs[k] ^ u.regs[k]) & t.gpr_mask[k] != 0 {
-            let ok = a.kinds & KIND_REGS != 0 || (a.regs >> k) & 1 != 0;
+            let ok = a.kinds & KIND_REGS != 0 || (a.regs >> k) & 1 != 0 || (l.regs[k] ^ u.regs[k]) & t.gpr_mask[k] & !a.reg_bits[k] == 0;
             add(out, &mut bad, REG_NAMES[k], &hex(l.regs[k] as u64), &hex(u.regs[k] as u64), ok);
         }
     }
@@ -386,7 +386,8 @@ pub fn diff(t: &Test, s: &State, l: &Final, u: &Final, folds: &Folds, a: &Allow,
         if l.cw != u.cw {
             add(out, &mut bad, "fcw", &hex(l.cw as u64), &hex(u.cw as u64), a.kinds & KIND_X87CTL != 0);
         }
-        let x0 = f64::from_bits(s.st[((s.sw >> 11) & 7) as usize]);
+        let x = s.x87_or_empty();
+        let x0 = f64::from_bits(x.regs[((x.sw >> 11) & 7) as usize]);
         for k in 0..8u32 {
             if (u.tag >> (2 * k)) & 3 == 3 {
                 continue; // empty in the reference

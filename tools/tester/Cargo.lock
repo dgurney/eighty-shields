@@ -30,6 +30,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "civ3-engine"
 version = "0.1.0"
 dependencies = [
+ "civ3-gen",
  "iced-x86",
  "libc",
 ]
@@ -38,7 +39,10 @@ dependencies = [
 name = "civ3-gen"
 version = "0.1.0"
 dependencies = [
+ "civ3-recomp",
  "iced-x86",
+ "rayon",
+ "regex",
  "sha2",
 ]
 
@@ -241,6 +245,34 @@ dependencies = [
  "rustc-hash",
  "sha2",
  "toml",
+]
+
+[[package]]
+name = "civ3-tester"
+version = "0.1.0"
+dependencies = [
+ "civ3-engine",
+ "civ3-gen",
+ "civ3-gen-checks",
+ "civ3-gen-cities",
+ "civ3-gen-config",
+ "civ3-gen-controls",
+ "civ3-gen-core",
+ "civ3-gen-dedicated",
+ "civ3-gen-engine",
+ "civ3-gen-files",
+ "civ3-gen-maps",
+ "civ3-gen-moves",
+ "civ3-gen-rules",
+ "civ3-gen-stubs",
+ "civ3-gen-ui",
+ "civ3-gen-units",
+ "civ3-recomp",
+ "iced-x86",
+ "libc",
+ "rayon",
+ "regex",
+ "sha2",
 ]
 
 [[package]]

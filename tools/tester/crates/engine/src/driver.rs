@@ -29,16 +29,17 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Read};
 use std::os::raw::{c_char, c_int};
 use std::time::{Duration, Instant};
 
 use crate::compare::{Final, Sides, diff, to_f80};
 use crate::dbt::{Engine, Mode, Stop, X87};
-use crate::fillcheck::{FillCounts, FillDiff, FillPage, FillRun, FillTrace, SECOND_FILL, compare_fills, traced_copies, traced_masked, where_apart};
+use crate::fillcheck::{Apart, FillCounts, FillDiff, FillPage, FillRun, FillTrace, SECOND_FILL, compare_fills, traced_copies, traced_masked, where_apart};
 use crate::folds::Folds;
 use crate::lifted::{self, LiftedIn};
 use crate::memory::{Fill, GDT, MAGIC, OPT_COVER, OPT_FUNC, OPT_IMAGE, OPT_NO_DEMAND, OPT_SMALL_FILL, OPT_TRAPS, OPT_X87, PAGE, Region, Side, USER_ENTRY, USER_FRAME, next};
+use crate::results::{Counts, Sink, TextSink};
 use crate::spec::{self, Allow, KIND_STATUS, Ran, State, Test, hx};
 
 /// Where the stubs of exit read (gen_overrides.EXIT): unmapped.
@@ -75,8 +76,11 @@ pub struct Globals {
     pub fs_base: u32,
     pub gdt: [u64; SEL_FS as usize / 8 + 1],
     pub fault_addr: u64,
-    pub out: Vec<u8>,
+    pub sink: Box<dyn Sink>,
     pub cfg: Config,
+    /// The regions of the layouts: the tests of the BIG region have more.
+    pub layouts: [Vec<Region>; 2],
+    pub big: bool,
     pub files: HashMap<String, Vec<u8>>,
     #[cfg(feature = "oracle")]
     pub oracle: crate::oracle::Oracle,
@@ -181,26 +185,30 @@ fn side_write(side: &mut Side, f: &Fill, addr: u32, data: *const u8, size: usize
 
 /// What a state writes before it runs, on the lifted side.
 fn write_state(gl: &mut Globals, s: &State) {
-    for (addr, path) in &s.files {
-        let bytes = unsafe { &*file(gl, path) };
-        side_write(&mut gl.lifted, &gl.fill, *addr, bytes.as_ptr(), bytes.len());
+    for f in &s.files {
+        let bytes: *const [u8] = match &f.bytes {
+            Some(bytes) => &**bytes,
+            None => unsafe { &*file(gl, &f.path) }.as_slice(),
+        };
+        let bytes = unsafe { &*bytes };
+        side_write(&mut gl.lifted, &gl.fill, f.at, bytes.as_ptr(), bytes.len());
     }
     for (addr, size) in &s.zeros {
         gl.lifted.fill_range(&gl.fill, *addr, *size as usize, true);
         unsafe { std::ptr::write_bytes(gl.lifted.at(*addr), 0, *size as usize) };
     }
-    for (addr, bytes) in &s.writes {
-        side_write(&mut gl.lifted, &gl.fill, *addr, bytes.as_ptr(), bytes.len());
+    for (addr, bytes) in s.writes() {
+        side_write(&mut gl.lifted, &gl.fill, addr, bytes.as_ptr(), bytes.len());
     }
-    let frame = [s.eflags, MAGIC];
-    side_write(&mut gl.lifted, &gl.fill, s.regs[4], frame.as_ptr().cast(), 8);
+    let frame = [s.eflags as u32, MAGIC];
+    side_write(&mut gl.lifted, &gl.fill, s.regs[4] as u32, frame.as_ptr().cast(), 8);
 }
 
 /// Wild pointers reach the driver's pages too: each state starts them afresh,
 /// on both sides, so that a store into the descriptors cannot break later
 /// runs, and diff compares them.
 pub fn driver_pages(mem: *mut u8, gdt: &[u64], t: &Test, s: &State) {
-    let user_frame = [t.entry, SEL_CS, 0x202, s.regs[4], SEL_DATA];
+    let user_frame = [t.entry, SEL_CS, 0x202, s.regs[4] as u32, SEL_DATA];
     unsafe {
         std::ptr::write_bytes(mem.add(MAGIC as usize), 0, PAGE as usize);
         *mem.add(MAGIC as usize) = 0xF4; // hlt
@@ -293,16 +301,17 @@ fn run_lifted(t: &Test, s: &State, fn_: *mut libc::c_void) -> Final {
     // all-clear default make a missing publish show.
     let mut rng = s.seed ^ 0x5DEE_CE66D;
     let rflags = next(&mut rng) as u32 & 0x244CC5;
+    let x = s.x87_or_empty();
     let input = LiftedIn {
-        regs: s.regs,
-        st: s.st,
+        regs: s.regs.map(|r| r as u32),
+        st: x.regs,
         mem: gl.lifted.mem,
         fs_base: gl.fs_base,
         rflags,
-        cw: s.cw,
-        sw: s.sw,
-        tag: s.tag,
-        x87: s.x87 as u8,
+        cw: x.cw as u16,
+        sw: x.sw as u16,
+        tag: x.tag as u16,
+        x87: s.x87.is_some() as u8,
     };
     let out = lifted::run(&input, fn_, t.max_seconds);
     let mut f = Final { regs: out.regs, cw: out.cw, sw: out.sw, ..Default::default() };
@@ -352,10 +361,9 @@ pub fn mode_of(t: &Test, gl: &Globals, trace: bool) -> Mode {
 /// (so a precision of 24 bits), but for the tags, which it calls valid: the
 /// hardware's say empty, so that its stack has room to push.
 pub fn x87_of(s: &State) -> (X87, u32) {
-    let x = if s.x87 {
-        X87 { cw: s.cw, sw: s.sw, tag: s.tag, st: s.st.map(to_f80) }
-    } else {
-        X87 { cw: 0, sw: 0, tag: 0xFFFF, st: [(0, 0); 8] }
+    let x = match &s.x87 {
+        Some(x) => X87 { cw: x.cw as u16, sw: x.sw as u16, tag: x.tag as u16, st: x.regs.map(to_f80) },
+        None => X87 { cw: 0, sw: 0, tag: 0xFFFF, st: [(0, 0); 8] },
     };
     (x, 0)
 }
@@ -368,7 +376,7 @@ fn run_reference(t: &Test, s: &State, trace: *mut FillTrace) -> Final {
     let mode = mode_of(t, gl, !trace.is_null());
     let (x, mxcsr) = x87_of(s);
     let folds: *mut Folds = &mut *gl.folds;
-    let (regs, out) = Engine::run(mode, t.entry, s.regs, &x, mxcsr, t.max_blocks, folds);
+    let (regs, out) = Engine::run(mode, t.entry, s.regs.map(|r| r as u32), &x, mxcsr, t.max_blocks, folds);
     let gl = g();
     let mut f = Final { regs, cw: out.cw, sw: out.sw, tag: out.tag, st: out.st, eip: gl.engine.eip, ..Default::default() };
     match gl.engine.stop {
@@ -401,39 +409,10 @@ pub fn ran_matches(r: &Ran, blocks: &[(u32, u32)]) -> bool {
     r.all.iter().all(|a| did(*a)) && r.starts.iter().all(|a| started(*a)) && !r.none.iter().any(|a| did(*a))
 }
 
-macro_rules! out {
-    ($($arg:tt)*) => {
-        { let _ = writeln!(g().out, $($arg)*); }
-    };
-}
-
-fn flush() {
-    let gl = g();
-    let mut done = 0;
-    while done < gl.out.len() {
-        let n = unsafe { libc::write(1, gl.out[done..].as_ptr().cast(), gl.out.len() - done) };
-        if n <= 0 {
-            std::process::exit(2);
-        }
-        done += n as usize;
-    }
-    gl.out.clear();
-}
-
-#[derive(Default, Clone, Copy)]
-struct Counts {
-    pass: u32,
-    fail: u32,
-    trapped: u32,
-    inconclusive: u32,
-    uc_wrong: u32,
-    known: u32,
-}
-
 /// A test's run, a state at a time as the spec gives them: the tester makes
 /// each as the driver runs the one before, and a part of a test can have
 /// thousands of states of a world each, which are never held together.
-struct TestRun {
+pub struct TestRun {
     fn_: *mut libc::c_void,
     max_print: u32,
     counts: Vec<Counts>,
@@ -448,16 +427,18 @@ struct TestRun {
 }
 
 impl TestRun {
-    fn new(t: &Test, max_print: u32) -> Self {
+    pub fn new(t: &Test, max_print: u32) -> Self {
         lifted::set_redirects(&[]);
         let fn_ = lifted::find_fn(t.entry);
         if fn_.is_null() {
             // Once for the test, if its states are split over several specs.
             for v in &t.variants {
+                let sink = &mut g().sink;
                 if t.first == 0 {
-                    out!("F {:x} 0 missing-function={:x}/\nR {:x} 0 1 0 0 0 0", v.id, t.entry, v.id);
+                    sink.differs(false, v.id, 0, &format!(" missing-function={:x}/", t.entry), None);
+                    sink.counts(v.id, &Counts { fail: 1, ..Default::default() });
                 } else {
-                    out!("R {:x} 0 0 0 0 0 0", v.id);
+                    sink.counts(v.id, &Counts::default());
                 }
             }
         }
@@ -478,10 +459,17 @@ impl TestRun {
         n.pass + n.fail + n.known + if t.opts & OPT_TRAPS != 0 { n.trapped } else { 0 }
     }
 
-    fn state(&mut self, t: &Test, s: &State) {
+    /// Whether the next state would run: the reserve states are only for while
+    /// no state has been compared.
+    pub fn wants_next(&self, t: &Test) -> bool {
+        !self.fn_.is_null() && !(self.next >= t.reserve && self.counts.iter().all(|n| self.compared(n, t) > 0))
+    }
+
+    pub fn state(&mut self, t: &Test, s: &State) {
         let k = self.next;
+        let wanted = self.wants_next(t);
         self.next += 1;
-        if self.fn_.is_null() || (k >= t.reserve && self.counts.iter().all(|n| self.compared(n, t) > 0)) {
+        if !wanted {
             return;
         }
         let start = Instant::now();
@@ -516,7 +504,7 @@ impl TestRun {
             }
         }
         if gl.folds.reached {
-            out!("Q {:x} {:x}", t.variants[0].id, number);
+            gl.sink.reached(t.variants[0].id, number as u32);
         }
         #[cfg(feature = "oracle")]
         {
@@ -537,10 +525,7 @@ impl TestRun {
             // original does not run to its end is one that the game does not
             // make (tests/README.md, "Reachable states").
             let skip = |why: &str, l_status: &str, l_fault: u64, u: &Final| {
-                out!(
-                    "Z {:x} {:x} {} status={}/{} fault={:x}/{:x} eip={:x}",
-                    var.id, number, why, l_status, u.status, l_fault, u.fault, u.eip
-                );
+                g().sink.not_compared(var.id, number as u32, why, l_status, &u.status, l_fault, u.fault, u.eip);
             };
             if v > 0 {
                 fill_lifted(t, s);
@@ -555,7 +540,7 @@ impl TestRun {
                 } else {
                     let n = &mut self.counts[v];
                     if n.fail < self.max_print {
-                        out!("F {:x} {:x} status=-/timeout eip={:x}", var.id, number, u.eip);
+                        g().sink.differs(false, var.id, number as u32, &format!(" status=-/timeout eip={:x}", u.eip), None);
                     }
                     n.fail += 1;
                 }
@@ -603,7 +588,7 @@ impl TestRun {
                     || (u.status == "fault" && u.fault_read && l.status == "ok")
                     || (no_function && u.status != "ok")
                     || garbage_call
-                    || (t.opts & OPT_X87 != 0 && u.sw & 0x40 != 0 && s.sw & 0x40 == 0))
+                    || (t.opts & OPT_X87 != 0 && u.sw & 0x40 != 0 && s.x87_or_empty().sw & 0x40 == 0))
             {
                 // Inconclusive: a whole function returned through a slot that
                 // did not hold its return address (the lifted code returns
@@ -625,10 +610,12 @@ impl TestRun {
                 continue;
             }
             let bad;
+            let mut faults = None;
             if l.status != u.status {
                 d = format!(" status={}/{}", l.status, u.status);
                 if l.status == "fault" || u.status == "fault" {
                     d.push_str(&format!(" fault={:x}/{:x}", l.fault, u.fault));
+                    faults = Some((l.fault, u.fault));
                 }
                 bad = allow.kinds & KIND_STATUS == 0;
             } else if l.status == "ok" {
@@ -666,12 +653,12 @@ impl TestRun {
                 n.pass += 1;
             } else if !bad {
                 if n.known < self.max_print {
-                    out!("D {:x} {:x}{}", var.id, number, d);
+                    g().sink.differs(true, var.id, number as u32, &d, faults);
                 }
                 n.known += 1;
             } else {
                 if n.fail < self.max_print {
-                    out!("F {:x} {:x}{}", var.id, number, d);
+                    g().sink.differs(false, var.id, number as u32, &d, faults);
                 }
                 n.fail += 1;
             }
@@ -682,18 +669,17 @@ impl TestRun {
         }
     }
 
-    fn finish(&mut self, t: &Test) {
+    pub fn finish(&mut self, t: &Test) {
         if self.fn_.is_null() {
             return;
         }
         let gl = g();
         let start = Instant::now();
         if t.fill_check {
-            let f = &self.fills;
-            out!("W {:x} {:x} {:x} {:x} {:x} {:x}", t.variants[0].id, f.checked, f.failed, f.copies, f.masked, f.known);
+            gl.sink.fill_counts(t.variants[0].id, &self.fills);
         }
         for (v, n) in self.counts.iter().enumerate() {
-            out!("R {:x} {:x} {:x} {:x} {:x} {:x} {:x}", t.variants[v].id, n.pass, n.fail, n.trapped, n.inconclusive, n.uc_wrong, n.known);
+            gl.sink.counts(t.variants[v].id, n);
         }
         if t.opts & OPT_COVER != 0 {
             let mut blocks: Vec<(u32, u32)> = self.covered.drain().collect();
@@ -701,17 +687,11 @@ impl TestRun {
             gl.engine.take_cover(mode, &mut blocks);
             blocks.sort_unstable();
             blocks.dedup_by_key(|b| b.0);
-            for chunk in blocks.chunks(64) {
-                let mut line = format!("C {:x}", t.variants[0].id);
-                for (a, n) in chunk {
-                    line.push_str(&format!(" {a:x}:{n:x}"));
-                }
-                out!("{}", line);
-            }
+            gl.sink.cover(t.variants[0].id, &blocks);
         }
         // The time of all its variants.
         self.took += start.elapsed();
-        out!("P {:x} {:x} 0 0 0", t.variants[0].id, self.took.as_micros());
+        gl.sink.took(t.variants[0].id, self.took.as_micros() as u64);
         #[cfg(feature = "oracle")]
         crate::oracle::finish_test(t);
     }
@@ -747,7 +727,7 @@ impl TestRun {
                 let narrowed = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, &mut narrowed_pages, Some(&t.variants[v].allow));
                 if narrowed.cause == "none" || narrowed.cause == "copy" {
                     self.fills.known += 1;
-                    out!("G {:x} {:x} known{}", t.variants[0].id, number, d.fields);
+                    gl.sink.fill_state(t.variants[0].id, number as u32, "known", &d.fields, &Apart::default());
                     return;
                 }
             }
@@ -759,14 +739,14 @@ impl TestRun {
         }
         // DIFFTEST_FILL_TRACES: how many of a test's failing states are traced.
         let traces = gl.cfg.fill_traces.unwrap_or(self.max_print as i32);
-        let mut place = String::new();
+        let mut place = Apart::default();
         if d.cause != "copy" && d.cause != "masked" {
             if self.fills.traced < traces {
                 place = trace_fills(t, s, a, &b, &d);
             }
             self.fills.traced += 1;
         }
-        out!("G {:x} {:x} {}{}{}", t.variants[0].id, number, d.cause, d.fields, place);
+        gl.sink.fill_state(t.variants[0].id, number as u32, &d.cause, &d.fields, &place);
     }
 
     fn is_traced_copy(&self, t: &Test, s: &State, a: &FillRun, b: &FillRun, d: &FillDiff, number: usize) -> bool {
@@ -799,7 +779,7 @@ pub fn trace_fill(t: &Test, s: &State, a: &FillRun, b: &FillRun, seed: u64) -> (
     (tr, f.status.into_owned())
 }
 
-fn trace_fills(t: &Test, s: &State, a: &FillRun, b: &FillRun, d: &FillDiff) -> String {
+fn trace_fills(t: &Test, s: &State, a: &FillRun, b: &FillRun, d: &FillDiff) -> Apart {
     let (ta, ua) = trace_fill(t, s, a, b, a.seed);
     let (tb, ub) = trace_fill(t, s, a, b, b.seed);
     where_apart(&ta, &tb, &ua, &ub, a, b, d)
@@ -821,7 +801,7 @@ fn initial_matches(gl: &mut Globals, s: &State, c: &spec::InitialBytes) -> bool 
         gl.lifted.fill_range(&gl.fill, address, size, false);
         true
     };
-    let mut address = s.regs[c.reg as usize];
+    let mut address = s.regs[c.reg as usize] as u32;
     if c.indirect {
         address = address.wrapping_add(c.pointer_offset);
         if !readable(gl, address, 4) {
@@ -833,32 +813,64 @@ fn initial_matches(gl: &mut Globals, s: &State, c: &spec::InitialBytes) -> bool 
     readable(gl, address, c.bytes.len()) && gl.lifted.bytes(address, c.bytes.len()) == &c.bytes[..]
 }
 
-fn setup(line: &str) {
-    let f: Vec<&str> = line.split_ascii_whitespace().collect();
-    let code_base = hx(f[1]) as u32;
-    let fs_base = hx(f[3]) as u32;
-    let mut code = std::fs::read(f[2]).unwrap_or_else(|_| die(&format!("cannot open {}", f[2])));
-    let code_size = (code.len() as u32 + 0xFFF) & !0xFFF;
-    code.resize(code_size as usize, 0);
-    let code: &'static [u8] = Box::leak(code.into_boxed_slice());
+/// The guest's layout, which a worker's memory is made from.
+pub struct Layout {
+    pub code_base: u32,
+    /// Its whole pages, in a memory file that all sides of all workers map.
+    pub code_fd: i32,
+    pub code_size: u32,
+    pub fs_base: u32,
+    /// (base, size) of the fixed regions of the two layouts: a test uses one,
+    /// and the words of a region don't depend on which.
+    pub regions: [Vec<(u32, u32)>; 2],
+    pub image: Vec<(u32, Vec<u8>)>,
+}
+
+/// A memory file with `code`, in whole pages.
+pub fn code_file(code: &[u8]) -> (i32, u32) {
+    let size = (code.len() as u32 + 0xFFF) & !0xFFF;
+    let fd = unsafe { libc::memfd_create(c"code".as_ptr(), 0) };
+    assert!(fd >= 0 && unsafe { libc::ftruncate(fd, size as i64) } == 0, "cannot create the code's file");
+    let mut done = 0;
+    while done < code.len() {
+        let n = unsafe { libc::write(fd, code[done..].as_ptr().cast(), code.len() - done) };
+        assert!(n > 0, "cannot write the code's file");
+        done += n as usize;
+    }
+    (fd, size)
+}
+
+/// Makes this thread's process ready to run tests: its guest memory, and the
+/// reference's engine. On the thread that will run them.
+pub fn setup(layout: Layout, sink: Box<dyn Sink>) {
+    let (code_base, code_size, fs_base) = (layout.code_base, layout.code_size, layout.fs_base);
+    let code = unsafe { libc::mmap(std::ptr::null_mut(), code_size as usize, libc::PROT_READ, libc::MAP_SHARED, layout.code_fd, 0) };
+    assert!(code != libc::MAP_FAILED, "cannot map the code");
+    let code: &'static [u8] = unsafe { std::slice::from_raw_parts(code.cast(), code_size as usize) };
+
+    let mut words_all = 0;
+    let layouts = layout.regions.map(|regions| {
+        let mut out = Vec::with_capacity(regions.len() + 1);
+        let mut words = 0u64;
+        for (base, size) in regions {
+            out.push(Region { base, size, code: false, words });
+            words += size as u64 / 4;
+        }
+        out.push(Region { base: code_base, size: code_size, code: true, words: 0 });
+        words_all = words_all.max(words);
+        out
+    });
 
     let mut fill = Box::new(Fill::new());
-    let mut words = 0u64;
-    for p in f[4..].chunks_exact(2) {
-        let (base, size) = (hx(p[0]) as u32, hx(p[1]) as u32);
-        fill.regions.push(Region { base, size, code: false, words });
-        words += size as u64 / 4;
-    }
-    fill.regions.push(Region { base: code_base, size: code_size, code: true, words: 0 });
+    fill.regions = layouts[0].clone();
+    fill.image = layout.image;
 
-    let mut lifted = Box::new(Side::new(true, words));
-    let mut reference = Box::new(Side::new(true, words));
+    let mut lifted = Box::new(Side::new(true, words_all));
+    let mut reference = Box::new(Side::new(true, words_all));
     for side in [&mut lifted, &mut reference] {
-        side.commit(code_base, code_size);
-        unsafe { std::ptr::copy_nonoverlapping(code.as_ptr(), side.at(code_base), code.len()) };
         // Code is read-only, so a stray write faults on both sides instead of
         // changing later tests.
-        side.read_only(code_base, code_size);
+        side.map_code(layout.code_fd, code_base, code_size);
         side.commit(MAGIC, PAGE);
         side.commit(GDT, PAGE);
     }
@@ -908,15 +920,27 @@ fn setup(line: &str) {
         fs_base,
         gdt,
         fault_addr: 0,
-        out: Vec::with_capacity(1 << 16),
+        sink,
         cfg,
+        layouts,
+        big: false,
         files: HashMap::new(),
         #[cfg(feature = "oracle")]
-        oracle: crate::oracle::Oracle::new(code, code_base, code_size, &gdt, words),
+        oracle: crate::oracle::Oracle::new(code, code_base, code_size, &gdt, words_all),
     });
     unsafe { G = Box::into_raw(gl) };
     #[cfg(feature = "oracle")]
     crate::oracle::open();
+}
+
+/// Before a test: the regions it fills, and the files it reads from anew.
+pub fn begin_test(big: bool) {
+    let gl = g();
+    if gl.big != big {
+        gl.big = big;
+        gl.fill.regions = gl.layouts[big as usize].clone();
+    }
+    gl.files.clear();
 }
 
 /// Memory goes back and forth with the second fill's pages: the C library
@@ -943,15 +967,12 @@ fn install_signals() {
     }
 }
 
-fn run(args: &[String]) -> i32 {
-    if args.len() < 2 {
-        die("usage: driver <spec, or - for standard input> [max failures printed per test]");
-    }
-    let max_print: u32 = args.get(2).and_then(|v| v.parse().ok()).unwrap_or(4);
-    let input: Box<dyn Read> = if args[1] == "-" {
+/// The states of a test from the text form, with the reader's place.
+fn run_text(path: &str, max_print: u32) -> i32 {
+    let input: Box<dyn Read> = if path == "-" {
         Box::new(std::io::stdin())
     } else {
-        Box::new(File::open(&args[1]).unwrap_or_else(|_| die("cannot open spec")))
+        Box::new(File::open(path).unwrap_or_else(|_| die("cannot open spec")))
     };
     let mut r = BufReader::with_capacity(1 << 20, input);
     let mut image: Vec<(u32, Vec<u8>)> = Vec::new();
@@ -983,9 +1004,21 @@ fn run(args: &[String]) -> i32 {
         let word = |k: usize| f.get(k).copied().unwrap_or("");
         match tag {
             "L" => {
-                setup(&line);
+                let code = std::fs::read(word(1)).unwrap_or_else(|_| die(&format!("cannot open {}", word(1))));
+                let (code_fd, code_size) = code_file(&code);
+                let regions: Vec<(u32, u32)> = f[3..].chunks_exact(2).map(|p| (hx(p[0]) as u32, hx(p[1]) as u32)).collect();
+                setup(
+                    Layout {
+                        code_base: hx(word(0)) as u32,
+                        code_fd,
+                        code_size,
+                        fs_base: hx(word(2)) as u32,
+                        regions: [regions.clone(), regions],
+                        image: std::mem::take(&mut image),
+                    },
+                    Box::new(TextSink::new()),
+                );
                 have_layout = true;
-                g().fill.image = std::mem::take(&mut image);
             }
             "R" => {
                 let bytes = std::fs::read(word(1)).unwrap_or_else(|_| die(&format!("cannot open {}", word(1))));
@@ -1012,11 +1045,12 @@ fn run(args: &[String]) -> i32 {
             }
             "S" => {
                 run_pending(&mut run, &mut state, &t, max_print);
-                let mut s = State { seed: hx(word(0)), ..Default::default() };
+                let mut s = State::default();
+                s.seed = hx(word(0));
                 for k in 0..8 {
-                    s.regs[k] = hx(word(1 + k)) as u32;
+                    s.regs[k] = hx(word(1 + k)) as u32 as i64;
                 }
-                s.eflags = hx(word(9)) as u32;
+                s.eflags = hx(word(9)) as u32 as i64;
                 state = Some(s);
                 states += 1;
             }
@@ -1026,22 +1060,19 @@ fn run(args: &[String]) -> i32 {
             }
             "X" => {
                 let s = state.as_mut().unwrap();
-                s.x87 = true;
-                s.cw = hx(word(0)) as u16;
-                s.sw = hx(word(1)) as u16;
-                s.tag = hx(word(2)) as u16;
+                let mut x = civ3_gen::state::X87 { cw: hx(word(0)) as i64, sw: hx(word(1)) as i64, tag: hx(word(2)) as i64, regs: [0; 8] };
                 for k in 0..8 {
-                    s.st[k] = hx(word(3 + k));
+                    x.regs[k] = hx(word(3 + k));
                 }
+                s.x87 = Some(x);
             }
-            "F" => state.as_mut().unwrap().files.push((hx(word(0)) as u32, word(1).to_owned())),
-            "0" => state.as_mut().unwrap().zeros.push((hx(word(0)) as u32, hx(word(1)) as u32)),
+            "F" => state.as_mut().unwrap().write_file(hx(word(0)) as i64, word(1)),
+            "0" => state.as_mut().unwrap().write_zeros(hx(word(0)) as i64, hx(word(1)) as i64),
             "W" => {
-                let mut b = vec![0u8; hx(word(1)) as usize];
-                if r.read_exact(&mut b).is_err() {
+                let room = state.as_mut().unwrap().reserve(hx(word(0)) as i64, hx(word(1)) as usize);
+                if r.read_exact(room).is_err() {
                     die(&format!("spec ends in the bytes of: {line}"));
                 }
-                state.as_mut().unwrap().writes.push((hx(word(0)) as u32, b));
             }
             "E" => {
                 run_pending(&mut run, &mut state, &t, max_print);
@@ -1050,7 +1081,7 @@ fn run(args: &[String]) -> i32 {
                 }
                 run.as_mut().unwrap().finish(&t);
                 run = None;
-                flush();
+                g().sink.test_done();
             }
             _ => {
                 spec::head_line(&mut t, tag, f, &line);
@@ -1058,7 +1089,7 @@ fn run(args: &[String]) -> i32 {
         }
     }
     if globals_ready() {
-        flush();
+        g().sink.test_done();
     }
     0
 }
@@ -1069,11 +1100,6 @@ fn run_pending(run: &mut Option<TestRun>, state: &mut Option<State>, t: &Test, m
         *run = Some(TestRun::new(t, max_print));
     }
     run.as_mut().unwrap().state(t, &s);
-}
-
-struct Args {
-    args: Vec<String>,
-    status: i32,
 }
 
 extern "C" fn test_thread(p: *mut libc::c_void) -> *mut libc::c_void {
@@ -1087,26 +1113,21 @@ extern "C" fn test_thread(p: *mut libc::c_void) -> *mut libc::c_void {
         let stack = libc::mmap(std::ptr::null_mut(), SIGNAL_STACK, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0);
         let ss = libc::stack_t { ss_sp: stack, ss_flags: 0, ss_size: SIGNAL_STACK };
         libc::sigaltstack(&ss, std::ptr::null_mut());
-        let a = &mut *p.cast::<Args>();
-        a.status = run(&a.args);
+        let f = &mut *p.cast::<&mut dyn FnMut()>();
+        f();
     }
     std::ptr::null_mut()
 }
 
-/// The driver's `main`, which the C++ side calls, with C's arguments.
-///
-/// # Safety
-/// As C's `main` gets them.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn civ3_engine_main(argc: c_int, argv: *const *const c_char) -> c_int {
-    let args: Vec<String> = (0..argc as isize)
-        .map(|k| unsafe { std::ffi::CStr::from_ptr(*argv.offset(k)) }.to_string_lossy().into_owned())
-        .collect();
+/// Runs `f` where tests can run: on a thread with the host stack the lifted code
+/// recurses on, with the signals its runs take.
+pub fn on_test_thread(mut f: impl FnMut()) {
     keep_heap();
     install_signals();
+    let mut f: &mut dyn FnMut() = &mut f;
     unsafe {
-        // The tests run on a thread of their own, for its stack; the time
-        // limit's SIGPROF goes to it, as this one blocks it.
+        // The time limit's SIGPROF goes to the tests' thread, as this one
+        // blocks it.
         let mut prof: libc::sigset_t = std::mem::zeroed();
         libc::sigemptyset(&mut prof);
         libc::sigaddset(&mut prof, libc::SIGPROF);
@@ -1126,12 +1147,36 @@ pub unsafe extern "C" fn civ3_engine_main(argc: c_int, argv: *const *const c_cha
         let mut attr: libc::pthread_attr_t = std::mem::zeroed();
         libc::pthread_attr_init(&mut attr);
         libc::pthread_attr_setstack(&mut attr, stack.cast::<u8>().add(PAGE as usize).cast(), HOST_STACK);
-        let mut a = Args { args, status: 0 };
         let mut thread: libc::pthread_t = std::mem::zeroed();
-        if libc::pthread_create(&mut thread, &attr, test_thread, (&raw mut a).cast()) != 0 {
+        if libc::pthread_create(&mut thread, &attr, test_thread, (&raw mut f).cast()) != 0 {
             die("cannot start the tests' thread");
         }
         libc::pthread_join(thread, std::ptr::null_mut());
-        a.status
     }
+}
+
+/// The text driver's `main`: a spec from a file or standard input, its lines on
+/// standard output.
+pub fn text_main(args: &[String]) -> i32 {
+    if args.len() < 2 {
+        die("usage: driver <spec, or - for standard input> [max failures printed per test]");
+    }
+    let max_print: u32 = args.get(2).and_then(|v| v.parse().ok()).unwrap_or(4);
+    let mut status = 0;
+    on_test_thread(|| status = run_text(&args[1], max_print));
+    status
+}
+
+/// The driver's `main` for a C++ side linked with it (the Python tester's), with
+/// C's arguments and the C++ side's table.
+///
+/// # Safety
+/// As C's `main` gets them, and `api` lives as long as the process.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn civ3_engine_main(argc: c_int, argv: *const *const c_char, api: *const lifted::Api) -> c_int {
+    let args: Vec<String> = (0..argc as isize)
+        .map(|k| unsafe { std::ffi::CStr::from_ptr(*argv.offset(k)) }.to_string_lossy().into_owned())
+        .collect();
+    unsafe { lifted::set_api(api) };
+    text_main(&args)
 }

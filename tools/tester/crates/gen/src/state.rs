@@ -93,6 +93,11 @@ pub struct State {
 }
 
 impl State {
+    /// The x87 registers the lifted code starts from: the state's, or none in use.
+    pub fn x87_or_empty(&self) -> X87 {
+        self.x87.unwrap_or(X87 { cw: 0x27F, sw: 0, tag: 0xFFFF, regs: [0; 8] })
+    }
+
     /// For the next state of a test: keeps the buffers' memory.
     pub fn reset(&mut self) {
         self.x87 = None;

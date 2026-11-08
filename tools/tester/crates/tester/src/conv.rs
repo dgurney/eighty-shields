@@ -1,0 +1,171 @@
+//! A made test as the driver takes it: the same that its spec lines say
+//! (Test::head, known::spec_lines), which `--keep-specs` checks against these.
+
+use civ3_engine::spec;
+use civ3_gen::harness::{self as h, Test};
+use civ3_gen::known;
+use std::collections::HashMap;
+use std::fmt::Write;
+
+use civ3_gen::harness::M32;
+
+const REG_NAMES: [&str; 8] = h::REG_NAMES;
+
+fn reg_index(name: &str) -> u32 {
+    REG_NAMES.iter().position(|r| *r == name).unwrap_or_else(|| panic!("no register {name}")) as u32
+}
+
+/// The allowance of a known difference, in a test with these places and copies.
+fn allow(a: &known::Allow, places: &HashMap<String, i64>, copies: &[h::Snip]) -> spec::Allow {
+    let mut out = spec::Allow { kinds: a.kinds as u32, fsw: a.fsw as u16, known_fill: a.known_fill, ..Default::default() };
+    out.st = a.st.iter().map(|t| spec::Tol { mode: known::mode(t.mode) as u32, st: t.st as u32, n: t.ulps as u32 }).collect();
+    out.mem = a.mem.iter().map(|(addr, ulps)| spec::MemTol { addr: *addr as u32, n: *ulps as u32 }).collect();
+    out.regs = a.regs.iter().map(|r| 1u32 << reg_index(r)).sum();
+    for (reg, bits) in a.reg_bits {
+        out.reg_bits[reg_index(reg) as usize] = *bits as u32;
+    }
+    out.initial = a
+        .initial
+        .iter()
+        .map(|c| {
+            let (reg, pointer_offset, indirect) = match c.base {
+                known::InitialBase::Field(reg, offset) => (reg_index(reg), (offset & M32) as u32, true),
+                known::InitialBase::Reg(reg) => (reg_index(reg), 0, false),
+            };
+            spec::InitialBytes { reg, pointer_offset, offset: (c.offset & M32) as u32, indirect, bytes: c.data.to_vec() }
+        })
+        .collect();
+    for r in a.ranges {
+        let (base, at, at_off) = match r.base {
+            known::Base::Zero => (spec::RangeBase::Absolute, 0, 0),
+            known::Base::Field(reg, offset) => (spec::RangeBase::RegPtr, reg_index(reg), offset as u32),
+            known::Base::At(at) => (spec::RangeBase::Ptr, at as u32, 0),
+            known::Base::Vtable(global) => match places.get(global) {
+                // A test without the global has no such object.
+                None => continue,
+                Some(at) => (spec::RangeBase::Object, *at as u32, 0),
+            },
+            known::Base::Reg(reg) => (spec::RangeBase::Reg, reg_index(reg), 0),
+        };
+        out.ranges.push(spec::MemRange { base, at, at_off, offset: (r.offset & M32) as u32, size: r.size as u32 });
+    }
+    if a.stub_traces {
+        for (base, at, offset, size) in known::stub_trace_ranges() {
+            let base = if base { spec::RangeBase::Ptr } else { spec::RangeBase::Absolute };
+            out.ranges.push(spec::MemRange { base, at: at as u32, at_off: 0, offset: (offset & M32) as u32, size: size as u32 });
+        }
+    }
+    for r in a.when {
+        for (all, starts, none) in known::ran_choices(r, copies) {
+            out.when.push(spec::Ran {
+                all: all.iter().map(|x| *x as u32).collect(),
+                none: none.iter().map(|x| *x as u32).collect(),
+                starts: starts.iter().map(|x| *x as u32).collect(),
+            });
+        }
+    }
+    for c in a.calls {
+        out.calls.header = known::LOG_COUNT as u32;
+        out.calls.size = known::LOG_SIZE as u32;
+        out.calls.records.push(known::call_words(c, places).iter().map(|w| *w as u32).collect());
+    }
+    out
+}
+
+/// The driver's test of `t`, whose variants are in `tests`. `masked` are the heap
+/// audit's masked readers, in game addresses.
+pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, masked: &[i64], nstates: usize) -> spec::Test {
+    let mut d = spec::Test::new();
+    d.entry = t.snip.entry() as u32;
+    d.opts = (t.opts | if t.traps { h::OPT_TRAPS } else { 0 } | if t.suite == "overrides" { h::OPT_COVER } else { 0 }) as u32;
+    d.masks = t.masks.iter().filter(|(_, m)| **m != M32).map(|(a, m)| (*a as u32, *m as u32)).collect();
+    for (r, m) in &t.gpr_masks {
+        d.gpr_mask[(*r & 7) as usize] = *m as u32;
+    }
+    d.native = t.native.clone();
+    d.sw_mask = t.sw_mask as u16;
+    if !t.ret_label.is_empty() {
+        d.ret_addr = symbols[&t.ret_label];
+        d.ret_slot = (h::ESP0 - civ3_gen::templates::ESP_SHIFT) as u32;
+    }
+    if let Some((lo, hi)) = t.dead {
+        d.dead_lo = lo as u32;
+        d.dead_hi = hi as u32;
+        d.dead_writers = t.keeps.is_some();
+    }
+    let copies = h::copies_of(&t.snip);
+    if let Some(keeps) = &t.keeps {
+        for s in &copies {
+            let (lo, entry_off, size) = s.copy_of.unwrap();
+            let (end, kept, all) = match keeps.get(&(lo + entry_off)) {
+                None => (0, Vec::new(), true),
+                Some((end, list)) => (*end, list.iter().map(|(o, n)| (*o as i32, *n as u32)).collect(), false),
+            };
+            d.copies.push(spec::Copy { base: (s.entry() - entry_off) as u32, size: size as u32, game: lo as u32, entry: s.entry() as u32, end: end as i32, all, keeps: kept });
+        }
+    }
+    let first_allow = t.known.map_or_else(spec::Allow::default, |k| allow(&k.allow, &t.places, &copies));
+    d.variants.push(spec::Variant { id: t.tid as u32, redirect: Vec::new(), allow: first_allow });
+    if let Some((blocks, seconds)) = t.limits {
+        d.max_blocks = blocks as u64;
+        d.max_seconds = seconds;
+    }
+    // Only where the test's own lifted code is the original's: a dedicated test
+    // of the hand-written side runs the hand-written functions themselves.
+    if t.suite == "overrides" && !t.desc.starts_with("hand-written ") {
+        d.fill_check = true;
+        d.masked = h::masked_readers(t, masked).iter().map(|a| *a as u32).collect();
+    }
+    for v in &t.variants {
+        let v = &tests[*v];
+        d.variants.push(spec::Variant {
+            id: v.tid as u32,
+            redirect: v.redirect.iter().flat_map(|(a, b)| [a.entry() as u32, b.entry() as u32]).collect(),
+            allow: v.known.map_or_else(spec::Allow::default, |k| allow(&k.allow, &v.places, &copies)),
+        });
+    }
+    if t.reserve != 0 {
+        d.reserve = t.state_counts(nstates).0;
+    }
+    d
+}
+
+/// A test's spec lines before its states: what Build.write_spec writes.
+pub fn head_lines(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, masked: &[i64]) -> Vec<String> {
+    let mut head = t.head(symbols);
+    head[0] = format!("T {:x} {}", t.tid, &head[0][2..]);
+    if t.suite == "overrides" && !t.desc.starts_with("hand-written ") {
+        let mut z = "Z".to_owned();
+        for a in h::masked_readers(t, masked) {
+            let _ = write!(z, " {a:x}");
+        }
+        head.push(z);
+    }
+    let copies = h::copies_of(&t.snip);
+    for v in &t.variants {
+        let v = &tests[*v];
+        let pairs: Vec<String> = v.redirect.iter().map(|(a, b)| format!("{:x} {:x}", a.entry(), b.entry())).collect();
+        head.push(format!("D {:x} {}", v.tid, pairs.join(" ")));
+        if let Some(k) = v.known {
+            head.extend(known::spec_lines(&k.allow, &v.places, &copies));
+        }
+    }
+    head
+}
+
+/// What the driver makes of the lines: for `--keep-specs`, to check `driver_test`.
+pub fn from_lines(head: &[String]) -> spec::Test {
+    let mut d = spec::Test::new();
+    for line in head {
+        let f: Vec<&str> = line.split_ascii_whitespace().collect();
+        let (tag, f) = (f[0], &f[1..]);
+        if tag == "T" {
+            d.variants.push(spec::Variant { id: spec::hx(f[0]) as u32, ..Default::default() });
+            d.entry = spec::hx(f[1]) as u32;
+            d.opts = spec::hx(f[2]) as u32;
+        } else {
+            spec::head_line(&mut d, tag, f, line);
+        }
+    }
+    d
+}

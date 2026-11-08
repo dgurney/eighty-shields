@@ -14,5 +14,6 @@ crate-type = ["rlib", "staticlib"]
 oracle = []
 
 [dependencies]
+civ3-gen.workspace = true
 iced-x86.workspace = true
 libc.workspace = true

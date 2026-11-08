@@ -47,6 +47,8 @@ struct Names {
     hand_written: HashMap<String, String>,
     named: HashMap<String, String>,
     header: String,
+    places: Vec<(i64, i64, String)>,
+    image: Vec<(i64, Vec<u8>)>,
 }
 
 impl Suite {
@@ -63,10 +65,10 @@ impl OverridesSuite for Suite {
         let prog = programs.iter().find(|p| p.exe == crate::generate::EXE).expect("the game's program");
         std::fs::create_dir_all(&o.data).unwrap();
         let game = o.game.as_ref().expect("the overrides suite needs --game or CIV3_DIR");
-        let Generated { tests, hand_written, named, header, waits, masked } = generate(self.reg, self.tables, prog, &self.root, game, &o.data, o.filter.as_deref());
+        let Generated { tests, hand_written, named, header, waits, masked, places, image } = generate(self.reg, self.tables, prog, &self.root, game, &o.data, o.filter.as_deref());
         *self.masked.lock().unwrap() = masked;
         *self.waits.lock().unwrap() = waits;
-        *self.names.lock().unwrap() = Names { hand_written, named, header };
+        *self.names.lock().unwrap() = Names { hand_written, named, header, places, image };
         tests
     }
 
@@ -77,6 +79,18 @@ impl OverridesSuite for Suite {
     fn lift_names(&self, snippets: &[Snip]) -> (Vec<(u32, String)>, Vec<(u32, String)>) {
         let n = self.names.lock().unwrap();
         (resolve(&n.hand_written, snippets), resolve(&n.named, snippets))
+    }
+
+    fn places(&self) -> Vec<(i64, i64, String)> {
+        self.names.lock().unwrap().places.clone()
+    }
+
+    fn image(&self) -> Vec<(i64, Vec<u8>)> {
+        std::mem::take(&mut self.names.lock().unwrap().image)
+    }
+
+    fn sources(&self, snippets: &[Snip]) -> (String, String) {
+        copy_entries(&self.names.lock().unwrap().header, snippets)
     }
 
     fn assembled(&self, snippets: &[Snip], dir: &Path) {

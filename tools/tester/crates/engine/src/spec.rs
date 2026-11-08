@@ -1,4 +1,7 @@
-//! The tests and states of a spec, which the state generators stream.
+//! What the driver needs of a test, and its canonical text: the spec, whose lines
+//! `head_line` reads. The tester hands the driver these typed values and its
+//! states directly; the text remains for debugging (--keep-specs) and for the
+//! Python tester, which streams it.
 //!
 //!   L <code base> <code file> <fs base> <region base> <size> ...   memory layout
 //!   R <addr> <file>                  the image's initialised data at <addr>, which the region pages of
@@ -35,6 +38,7 @@
 //!                                    words (at <header> the log's count, hash, next dword and end; it
 //!                                    keeps <size> bytes)
 //!   r <mask>                         general registers that may differ, by REG_NAMES' bit
+//!   x <reg> <bits>                   bits of a general register that may differ
 //!   m <base> <offset> <size>         memory that may differ: [offset, offset + size) from 0 (base a),
 //!                                    from register k's value in the state (base r<k>), from the dword at
 //!                                    <addr> after the reference's run (base p<addr>), from the dword at
@@ -71,47 +75,16 @@ pub const KIND_ST: u32 = 8;
 pub const KIND_X87CTL: u32 = 16;
 pub const KIND_FP_RANGE: u32 = 32;
 
-#[derive(Clone)]
-pub struct State {
-    pub seed: u64,
-    pub regs: [u32; 8],
-    pub eflags: u32,
-    pub x87: bool,
-    pub cw: u16,
-    pub sw: u16,
-    pub tag: u16,
-    pub st: [u64; 8],
-    pub writes: Vec<(u32, Vec<u8>)>,
-    pub files: Vec<(u32, String)>,
-    pub zeros: Vec<(u32, u32)>,
-}
+pub use civ3_gen::state::State;
 
-impl Default for State {
-    fn default() -> Self {
-        Self {
-            seed: 0,
-            regs: [0; 8],
-            eflags: 0,
-            x87: false,
-            cw: 0x27F,
-            sw: 0,
-            tag: 0xFFFF,
-            st: [0; 8],
-            writes: Vec::new(),
-            files: Vec::new(),
-            zeros: Vec::new(),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct Tol {
     pub mode: u32,
     pub st: u32, // relative to the reference's final TOP
     pub n: u32,  // ulps
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct MemTol {
     pub addr: u32,
     pub n: u32, // a float at addr, within n ulps
@@ -120,7 +93,7 @@ pub struct MemTol {
 /// Calls that may be in the call log more or fewer times, anywhere: the logs
 /// compare as the same with every one of them left out, and with as many
 /// calls besides them (J lines).
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct Calls {
     pub header: u32,
     pub size: u32,
@@ -129,7 +102,7 @@ pub struct Calls {
 
 /// Memory that may differ (m lines): [offset, offset + size) from a base that
 /// the state or the reference's run gives.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RangeBase {
     Absolute,
     Reg,
@@ -138,7 +111,7 @@ pub enum RangeBase {
     Object,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct MemRange {
     pub base: RangeBase,
     pub at: u32,     // the register's index, the pointer's address, or the objects' vtable
@@ -150,14 +123,14 @@ pub struct MemRange {
 /// The code that a state's reference run must have run, and must not have,
 /// for the allowance to hold in it (c lines): a game's bug whose precondition
 /// the original's own run shows.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct Ran {
     pub all: Vec<u32>,
     pub none: Vec<u32>,
     pub starts: Vec<u32>,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct InitialBytes {
     pub reg: u32,
     pub pointer_offset: u32,
@@ -166,11 +139,12 @@ pub struct InitialBytes {
     pub bytes: Vec<u8>,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct Allow {
     pub kinds: u32,
     pub fsw: u16,
     pub regs: u32, // by REG_NAMES' index
+    pub reg_bits: [u32; 8], // bits of each register that may differ
     pub st: Vec<Tol>,
     pub mem: Vec<MemTol>,
     pub ranges: Vec<MemRange>,
@@ -180,7 +154,7 @@ pub struct Allow {
     pub calls: Calls,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct Variant {
     pub id: u32,
     /// The lifted code's calls of the first go to the second, as pairs.
@@ -188,7 +162,7 @@ pub struct Variant {
     pub allow: Allow,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct Copy {
     pub base: u32,
     pub size: u32,
@@ -199,6 +173,7 @@ pub struct Copy {
     pub keeps: Vec<(i32, u32)>,    // or these (offset from its entry esp, length)
 }
 
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Test {
     pub entry: u32,
     pub opts: u32,
@@ -341,6 +316,7 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
         }),
         "Q" => t.variants.last_mut().unwrap().allow.mem.push(MemTol { addr: hx(word(0)) as u32, n: hx(word(1)) as u32 }),
         "r" => t.variants.last_mut().unwrap().allow.regs = hx(word(0)) as u32,
+        "x" => t.variants.last_mut().unwrap().allow.reg_bits[(hx(word(0)) & 7) as usize] = hx(word(1)) as u32,
         "m" => {
             let base = word(0);
             let mut r = MemRange { base: RangeBase::Absolute, at: 0, at_off: 0, offset: 0, size: 0 };

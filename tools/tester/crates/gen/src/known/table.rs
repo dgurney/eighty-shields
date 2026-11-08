@@ -72,9 +72,9 @@ pub static KNOWN: &[Known] = &[
     },
     Known {
         pattern: "^function jgl\\.dll:100593e1 \\|",
-        reason: "CRT exp() entry in the unused exp dispatch table: fscale results beyond the double exponent range, and in range the double model's rounding of x * log2(e) before its split into an integer and a fraction, an error of about |x| ulps, which a result a double holds keeps under 768 (|x| < 745)",
-        allow: Allow { st: &[Tol { st: 0, mode: "range", ulps: 0 }, Tol { st: 0, mode: "ulps", ulps: 768 }], ..NONE },
-        states: 4,
+        reason: "CRT exp() entry in the unused exp dispatch table: fscale results beyond the double exponent range, and in range the double model's rounding of x * log2(e) before its split into an integer and a fraction, an error of about |x| ulps, which a result a double holds keeps under 768 (|x| < 745); and the low byte of the status word that fstsw stores at [ebp-0xa0], the sticky exception bits the model leaves clear: every reader in this code (0x100593f7 to 0x1005969d) takes the high byte at [ebp-0x9f]",
+        allow: Allow { st: &[Tol { st: 0, mode: "range", ulps: 0 }, Tol { st: 0, mode: "ulps", ulps: 768 }], ranges: &[Range { base: Base::Reg("ebp"), offset: -0xa0, size: 0x1 }], ..NONE },
+        states: 15,
     },
     Known {
         pattern: "^function jgl\\.dll:10059810 \\|",
@@ -92,7 +92,19 @@ pub static KNOWN: &[Known] = &[
         pattern: "^function jgl\\.dll:1005fa21 \\|",
         reason: "MSVC's Pentium FDIV workaround's entry that spills two x87 operands as 80-bit values and divides them (0x1005fa21, never run, as _adj_fdiv's divide): the divide runs with 64-bit precision control, which the double model rounds to 53 bits",
         allow: Allow { st: &[Tol { st: 0, mode: "ulps", ulps: 1 }], ..NONE },
-        states: 1,
+        states: 0,
+    },
+    Known {
+        pattern: "^function Civ3Conquests\\.exe:00652cc2 \\|",
+        reason: "fnstsw ax exposes the sticky exception bits and C1, which the model does not keep, in al and bit 9 of eax: the CRT's raising of a floating-point exception does fstsw ax only to wait for it, reads nothing of it, and all five callers (0x00652830, 0x0065284a, 0x0065286c, 0x006529ff, 0x00652a16) overwrite eax before they read it (0x00652872, 0x00652a1f)",
+        allow: Allow { reg_bits: &[("eax", 0x2FF)], ..NONE },
+        states: 7,
+    },
+    Known {
+        pattern: "^function jgl\\.dll:10050b25 \\|",
+        reason: "fnstsw ax exposes the sticky exception bits and C1, which the model does not keep, in al and bit 9 of eax: pow's test of an integer exponent gives its answer in cl and reads ah through sahf, which takes neither (C1 is no flag's); both callers (0x10050aa8, 0x10050b02) go on with cl, and eax is overwritten (0x10050aca, 0x10050b1b, 0x100598ff) or dies at pow's return, whose result is in ST(0) (0x100598ae)",
+        allow: Allow { reg_bits: &[("eax", 0x2FF)], ..NONE },
+        states: 15,
     },
     Known {
         pattern: "^block .*\\bfld(pi|l2e|l2t|lg2|ln2)\\b",
@@ -153,6 +165,14 @@ pub static KNOWN: &[Known] = &[
         reason: "transcendental functions are computed with libm in double precision; the x87 keeps 64-bit results and reduces large arguments with its own approximation of pi",
         allow: Allow { st: &[Tol { st: 0, mode: "trig", ulps: 1 }], ..NONE },
         states: 162,
+    },
+    // What fnstsw and sahf leave of the same instructions: the reference is the hardware's
+    // 64-bit result, the lifted code's libm's double.
+    Known {
+        pattern: "^(fxam ; )?(fsin|fcos) \\+ fnstsw ax ; sahf \\|",
+        reason: "transcendental functions are computed with libm in double precision; the x87 keeps 64-bit results and reduces large arguments with its own approximation of pi",
+        allow: Allow { st: &[Tol { st: 0, mode: "trig", ulps: 1 }], ..NONE },
+        states: 746,
     },
     Known {
         pattern: "^fptan \\|",

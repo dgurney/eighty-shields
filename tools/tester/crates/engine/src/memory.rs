@@ -284,8 +284,10 @@ impl Side {
         protect(self.at(base), size as usize, libc::PROT_READ | libc::PROT_WRITE);
     }
 
-    pub fn read_only(&self, base: u32, size: u32) {
-        protect(self.at(base), size as usize, libc::PROT_READ);
+    /// The code, read-only: all sides of all workers share its pages.
+    pub fn map_code(&self, fd: i32, base: u32, size: u32) {
+        let at = unsafe { libc::mmap(self.at(base).cast(), size as usize, libc::PROT_READ, libc::MAP_SHARED | libc::MAP_FIXED, fd, 0) };
+        assert!(at != libc::MAP_FAILED, "cannot map the code");
     }
 
     #[inline]

@@ -19,7 +19,7 @@ pub const X87CTL: i64 = 16;
 pub const FP_RANGE: i64 = 32;
 
 /// A tolerance mode's number (driver.cpp: Tol::Mode).
-fn mode(name: &str) -> i64 {
+pub fn mode(name: &str) -> i64 {
     match name {
         "nearest" => 0,
         "ulps" => 1,
@@ -85,6 +85,8 @@ pub struct Allow {
     pub mem: &'static [(i64, i64)],
     pub calls: &'static [Call],
     pub regs: &'static [&'static str],
+    /// Bits of a general register that may differ: (register, bits).
+    pub reg_bits: &'static [(&'static str, i64)],
     pub ranges: &'static [Range],
     pub stub_traces: bool,
     pub when: &'static [Ran],
@@ -99,6 +101,7 @@ const NONE: Allow = Allow {
     mem: &[],
     calls: &[],
     regs: &[],
+    reg_bits: &[],
     ranges: &[],
     stub_traces: false,
     when: &[],
@@ -135,11 +138,72 @@ fn reg_index(name: &str) -> usize {
 }
 
 // gen_overrides.py's call log and stub results, in the data region's fixed slots.
-const LOG_COUNT: i64 = DATA + 0x20;
+pub const LOG_COUNT: i64 = DATA + 0x20;
 const LOG_END: i64 = DATA + 0x2C;
 const RESULTS: i64 = DATA + 0x30;
-const LOG_SIZE: i64 = 0x400;
+pub const LOG_SIZE: i64 = 0x400;
 const UNITS_COUNTED: i64 = DATA + 0x130;
+
+/// What a game function's stubs leave of the calls they took: (whether `at` holds a
+/// pointer to the base rather than being it, at, offset, size).
+pub fn stub_trace_ranges() -> [(bool, i64, i64, i64); 4] {
+    [(false, 0, LOG_COUNT, 0xC), (true, LOG_END, -LOG_SIZE, LOG_SIZE), (false, 0, RESULTS, 4), (false, 0, UNITS_COUNTED, 4)]
+}
+
+/// The words a call of a stub leaves in the log: the stub's tag, ecx, the arguments.
+pub fn call_words(c: &Call, places: &HashMap<String, i64>) -> Vec<i64> {
+    let mut words = vec![crc32(c.stub.as_bytes()) as i64];
+    if let Some(this) = c.this {
+        words.push(places[this]);
+    }
+    words.extend_from_slice(c.args);
+    words.iter().map(|w| w & M32).collect()
+}
+
+/// A precondition in the test's code: any copy may be the one the state runs, so one
+/// alternative for each: (all, starts, none), with itertools.product's order.
+pub fn ran_choices(r: &Ran, copies: &[Snip]) -> Vec<(Vec<i64>, Vec<i64>, Vec<i64>)> {
+    let code = |game: i64| -> Vec<i64> {
+        copies
+            .iter()
+            .filter_map(|s| {
+                let (lo, entry_off, size) = s.copy_of.unwrap();
+                (lo <= game && game < lo + size).then(|| s.entry() - entry_off + game - lo)
+            })
+            .collect()
+    };
+    let need: Vec<Vec<i64>> = r.all.iter().chain(r.starts.iter()).map(|g| code(*g)).collect();
+    // A precondition whose code the test has no copy of holds in no state; a
+    // ruled-out address without a copy never runs.
+    if need.iter().any(Vec::is_empty) {
+        panic!("no copy of an address of a precondition in the test's code");
+    }
+    let none: Vec<i64> = r.none.iter().flat_map(|g| code(*g)).collect();
+    let mut out = Vec::new();
+    let mut pick = vec![0usize; need.len()];
+    loop {
+        let chosen: Vec<i64> = pick.iter().enumerate().map(|(k, p)| need[k][*p]).collect();
+        let (all, starts) = chosen.split_at(r.all.len());
+        out.push((all.to_vec(), starts.to_vec(), none.clone()));
+        // The last position turns fastest.
+        let mut at = pick.len();
+        loop {
+            if at == 0 {
+                break;
+            }
+            at -= 1;
+            pick[at] += 1;
+            if pick[at] < need[at].len() {
+                break;
+            }
+            pick[at] = 0;
+        }
+        if pick.iter().all(|p| *p == 0) {
+            break;
+        }
+    }
+    out
+}
 
 /// `zlib.crc32`.
 pub fn crc32(data: &[u8]) -> u32 {
@@ -179,6 +243,9 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
         let bits: u32 = a.regs.iter().map(|r| 1 << reg_index(r)).sum();
         out.push(format!("r {bits:x}"));
     }
+    for (reg, bits) in a.reg_bits {
+        out.push(format!("x {:x} {bits:x}", reg_index(reg)));
+    }
     for c in a.initial {
         assert!(!c.data.is_empty(), "an initial-byte condition must match at least one byte");
         let base = match c.base {
@@ -204,66 +271,20 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
         out.push(line(base, r.offset, r.size));
     }
     if a.stub_traces {
-        out.push(line("a".to_owned(), LOG_COUNT, 0xC));
-        out.push(line(format!("p{}", py_hex(LOG_END)), -LOG_SIZE, LOG_SIZE));
-        out.push(line("a".to_owned(), RESULTS, 4));
-        out.push(line("a".to_owned(), UNITS_COUNTED, 4));
+        for (pointer, at, offset, size) in stub_trace_ranges() {
+            let base = if pointer { format!("p{}", py_hex(at)) } else { "a".to_owned() };
+            out.push(line(base, offset, size));
+        }
     }
     for r in a.when {
-        let code = |game: i64| -> Vec<i64> {
-            copies
-                .iter()
-                .filter_map(|s| {
-                    let (lo, entry_off, size) = s.copy_of.unwrap();
-                    (lo <= game && game < lo + size).then(|| s.entry() - entry_off + game - lo)
-                })
-                .collect()
-        };
-        let need: Vec<Vec<i64>> = r.all.iter().chain(r.starts.iter()).map(|g| code(*g)).collect();
-        // A precondition whose code the test has no copy of holds in no
-        // state; a ruled-out address without a copy never runs.
-        if need.iter().any(Vec::is_empty) {
-            panic!("no copy of an address of a precondition in the test's code");
-        }
-        let none: Vec<String> = r.none.iter().flat_map(|g| code(*g)).map(|x| format!("{x:x}")).collect();
-        let none = none.join(" ");
-        // Any copy may be the one the state runs: a c line for each.
-        let mut pick = vec![0usize; need.len()];
-        loop {
-            let words: Vec<String> = pick
-                .iter()
-                .enumerate()
-                .map(|(k, p)| {
-                    let x = need[k][*p];
-                    if k < r.all.len() { format!("{x:x}") } else { format!("={x:x}") }
-                })
-                .collect();
-            out.push(format!("c {} / {none}", words.join(" ")));
-            // itertools.product: the last position turns fastest.
-            let mut at = pick.len();
-            loop {
-                if at == 0 {
-                    break;
-                }
-                at -= 1;
-                pick[at] += 1;
-                if pick[at] < need[at].len() {
-                    break;
-                }
-                pick[at] = 0;
-            }
-            if pick.iter().all(|p| *p == 0) {
-                break;
-            }
+        for (all, starts, none) in ran_choices(r, copies) {
+            let words: Vec<String> = all.iter().map(|x| format!("{x:x}")).chain(starts.iter().map(|x| format!("={x:x}"))).collect();
+            let none: Vec<String> = none.iter().map(|x| format!("{x:x}")).collect();
+            out.push(format!("c {} / {}", words.join(" "), none.join(" ")));
         }
     }
     for c in a.calls {
-        let mut words = vec![crc32(c.stub.as_bytes()) as i64];
-        if let Some(this) = c.this {
-            words.push(places[this]);
-        }
-        words.extend_from_slice(c.args);
-        let words: Vec<String> = words.iter().map(|w| format!("{:x}", w & M32)).collect();
+        let words: Vec<String> = call_words(c, places).iter().map(|w| format!("{w:x}")).collect();
         out.push(format!("J {} {} {}", py_hex(LOG_COUNT), py_hex(LOG_SIZE), words.join(" ")));
     }
     out

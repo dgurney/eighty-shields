@@ -425,7 +425,7 @@ fn run_unicorn(t: &Test, s: &State, trace: *mut FillTrace) -> Final {
     unsafe {
         uc_context_restore(uc, a.clean);
         for k in 0..8 {
-            let v = s.regs[k];
+            let v = s.regs[k] as u32;
             uc_reg_write(uc, UC_REGS[k], (&raw const v).cast());
         }
         // Snippets run in user mode, as the game does: popfd there cannot
@@ -435,12 +435,12 @@ fn run_unicorn(t: &Test, s: &State, trace: *mut FillTrace) -> Final {
         let (frame_esp, eflags) = (USER_FRAME, 2u32);
         uc_reg_write(uc, UC_X86_REG_ESP, (&raw const frame_esp).cast());
         uc_reg_write(uc, UC_X86_REG_EFLAGS, (&raw const eflags).cast());
-        if s.x87 {
-            let (cw, sw, tag) = (s.cw, s.sw, s.tag);
+        if let Some(x) = &s.x87 {
+            let (cw, sw, tag) = (x.cw as u16, x.sw as u16, x.tag as u16);
             uc_reg_write(uc, UC_X86_REG_FPCW, (&raw const cw).cast());
             uc_reg_write(uc, UC_X86_REG_FPSW, (&raw const sw).cast());
             for k in 0..8 {
-                let v = crate::compare::to_f80(s.st[k]);
+                let v = crate::compare::to_f80(x.regs[k]);
                 let u = UcF80 { mant: v.0, se: v.1, pad: [0; 6] };
                 uc_reg_write(uc, UC_X86_REG_FP0 + k as c_int, (&raw const u).cast());
             }
@@ -625,7 +625,7 @@ pub fn check(t: &Test, s: &State, number: usize, n: &Final, ran: &[(u32, u32)]) 
         let (ne, ue) = (empties(n.tag), empties(u.tag));
         // A reset Unicorn calls all valid what the hardware starts empty, for
         // room to push.
-        if ne != ue && (s.x87 || n.tag != 0xFFFF || u.tag != 0x5555) {
+        if ne != ue && (s.x87.is_some() || n.tag != 0xFFFF || u.tag != 0x5555) {
             field(&mut d, if x87 { "tag" } else { "tag~" }, n.tag, u.tag);
         }
         for k in 0..8 {
@@ -771,12 +771,13 @@ fn run_native_bytes(t: &Test, s: &State, f: &mut Final) {
         #[repr(align(16))]
         struct Area([u8; 108]);
         let mut area = Area([0; 108]);
-        let top = ((s.sw >> 11) & 7) as usize;
-        area.0[0..2].copy_from_slice(&s.cw.to_le_bytes());
-        area.0[4..6].copy_from_slice(&s.sw.to_le_bytes());
-        area.0[8..10].copy_from_slice(&s.tag.to_le_bytes());
+        let x = s.x87_or_empty();
+        let top = ((x.sw >> 11) & 7) as usize;
+        area.0[0..2].copy_from_slice(&(x.cw as u16).to_le_bytes());
+        area.0[4..6].copy_from_slice(&(x.sw as u16).to_le_bytes());
+        area.0[8..10].copy_from_slice(&(x.tag as u16).to_le_bytes());
         for k in 0..8 {
-            let v = crate::compare::to_f80(s.st[(top + k) & 7]);
+            let v = crate::compare::to_f80(x.regs[(top + k) & 7]);
             area.0[28 + 10 * k..36 + 10 * k].copy_from_slice(&v.0.to_le_bytes());
             area.0[36 + 10 * k..38 + 10 * k].copy_from_slice(&v.1.to_le_bytes());
         }
@@ -829,7 +830,7 @@ pub fn after(t: &Test, s: &State, n: &Final, u: Final, number: usize, max_print:
     if !line.is_empty() {
         *wrong += 1;
         if *wrong <= max_print {
-            let _ = writeln!(gl.out, "U {:x} {:x}{}", t.variants[0].id, number, line);
+            gl.sink.text(&format!("U {:x} {:x}{}", t.variants[0].id, number, line));
         }
     }
     // The old reference was the N bytes' result: the new one must be the same.

@@ -476,7 +476,7 @@ fn pointer_regs(rng: &mut Random, st: &mut crate::state::State) {
     }
 }
 
-type Key = (&'static str, u32);
+pub type Key = (&'static str, u32);
 
 /// {(module, entry): function_info(...)} for every function whose closure of
 /// callees and tail-jump targets is simple.
@@ -507,7 +507,9 @@ fn collect(programs: &[Program]) -> HashMap<Key, FunctionInfo> {
     out
 }
 
-pub fn generate(programs: &[Program], rng: &mut Random, n: usize) -> Vec<Test> {
+/// The tests, and why each sampled function without a test of its own has none (it
+/// may still be in the call tree of a tested one).
+pub fn generate(programs: &[Program], rng: &mut Random, n: usize) -> (Vec<Test>, Vec<(Key, String)>) {
     let funcs = collect(programs);
     let mut copies: HashMap<Key, Snip> = HashMap::new();
     let closure = |key: Key| -> Vec<Key> {
@@ -523,15 +525,22 @@ pub fn generate(programs: &[Program], rng: &mut Random, n: usize) -> Vec<Test> {
         seen
     };
     let mut tests = Vec::new();
+    let mut untested = Vec::new();
     let mut keys: Vec<Key> = funcs.keys().copied().collect();
     keys.sort_unstable();
     for j in rng.sample_indices(keys.len(), n.min(keys.len())) {
         let key = keys[j];
-        if funcs[&key].problem.is_some() || NEEDS_RELATED_INPUTS.contains(&key) {
+        if let Some(why) = funcs[&key].problem {
+            untested.push((key, why.to_owned()));
+            continue;
+        }
+        if NEEDS_RELATED_INPUTS.contains(&key) {
+            untested.push((key, "needs related inputs".to_owned()));
             continue;
         }
         let cl = closure(key);
         if cl.len() > MAX_CLOSURE {
+            untested.push((key, format!("calls more than {MAX_CLOSURE} functions")));
             continue;
         }
         let mut deps = Vec::with_capacity(cl.len());
@@ -581,5 +590,5 @@ pub fn generate(programs: &[Program], rng: &mut Random, n: usize) -> Vec<Test> {
         test.functions = cl;
         tests.push(test);
     }
-    tests
+    (tests, untested)
 }

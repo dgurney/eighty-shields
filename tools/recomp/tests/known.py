@@ -109,6 +109,7 @@ class Allow:
     mem: tuple[tuple[int, int], ...] = ()  # (address of a float, ulps)
     calls: tuple[Call, ...] = ()
     regs: tuple[str, ...] = ()  # general registers that may differ
+    reg_bits: tuple[tuple[str, int], ...] = ()  # bits of a general register that may differ
     ranges: tuple[Range, ...] = ()
     # What a game function's stubs leave of the calls they took
     # (gen_overrides.record): the call log, its header, the queue's next
@@ -150,7 +151,17 @@ CYRIX = ("Cyrix CPU check: reads ZF after div, which is undefined; the lifter's 
          "[ebp-4])")
 EXP_TABLE = ("CRT exp() entry in the unused exp dispatch table: fscale results beyond the double exponent range, and "
              "in range the double model's rounding of x * log2(e) before its split into an integer and a fraction, "
-             "an error of about |x| ulps, which a result a double holds keeps under 768 (|x| < 745)")
+             "an error of about |x| ulps, which a result a double holds keeps under 768 (|x| < 745); and the low byte "
+             "of the status word that fstsw stores at [ebp-0xa0], the sticky exception bits the model leaves clear: "
+             "every reader in this code (0x100593f7 to 0x1005969d) takes the high byte at [ebp-0x9f]")
+RAISE_FP = ("fnstsw ax exposes the sticky exception bits and C1, which the model does not keep, in al and bit 9 of "
+            "eax: the CRT's raising of a floating-point exception does fstsw ax only to wait for it, reads nothing of "
+            "it, and all five callers (0x00652830, 0x0065284a, 0x0065286c, 0x006529ff, 0x00652a16) overwrite eax "
+            "before they read it (0x00652872, 0x00652a1f)")
+POW_INTEGER = ("fnstsw ax exposes the sticky exception bits and C1, which the model does not keep, in al and bit 9 of "
+               "eax: pow's test of an integer exponent gives its answer in cl and reads ah through sahf, which takes "
+               "neither (C1 is no flag's); both callers (0x10050aa8, 0x10050b02) go on with cl, and eax is overwritten "
+               "(0x10050aca, 0x10050b1b, 0x100598ff) or dies at pow's return, whose result is in ST(0) (0x100598ae)")
 EXP_CORE = "CRT exp() core: fscale results beyond the double exponent range"
 FDIV = ("MSVC's Pentium FDIV workaround (_adj_fdiv's divide), which the game never runs: its only way in, exp's "
         "divide (0x1005940f, through 0x1005fa21), takes it only where _adjust_fdiv (0x10070f54) is 1, which "
@@ -247,10 +258,13 @@ KNOWN: list[Known] = [
     # word, 0xc and 8 below the return address the call pushes there.
     Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX,
           Allow(regs=("eax",), ranges=(Range("esp", -(ESP_SHIFT + 0xC), 8),)), 24),
-    Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, Allow(st=tols([0], "range") + tols([0], "ulps", 768)), 4),
+    Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE,
+          Allow(st=tols([0], "range") + tols([0], "ulps", 768), ranges=(Range("ebp", -0xA0, 1),)), 15),
     Known(r"^function jgl\.dll:10059810 \|", EXP_CORE, Allow(st=tols([0], "range")), 3),
     Known(r"^function jgl\.dll:1005f230 \|", FDIV, Allow(st=tols([0], "any")), 12),
-    Known(r"^function jgl\.dll:1005fa21 \|", FDIV_SPILL, Allow(st=tols([0], "ulps", 1)), 1),
+    Known(r"^function jgl\.dll:1005fa21 \|", FDIV_SPILL, Allow(st=tols([0], "ulps", 1)), 0),
+    Known(r"^function Civ3Conquests\.exe:00652cc2 \|", RAISE_FP, Allow(reg_bits=(("eax", 0x2FF),)), 7),
+    Known(r"^function jgl\.dll:10050b25 \|", POW_INTEGER, Allow(reg_bits=(("eax", 0x2FF),)), 15),
     Known(r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
           "double model (and results outside the double range)",
           Allow(FP_RANGE, st=tols(range(8), "ulps", 1) + tols(range(8), "range")), 0),
@@ -277,6 +291,9 @@ KNOWN: list[Known] = [
     Known(r"^CRT exp\(\) core on the host CPU \|", "f2xm1 is approximated with pow(2, x) - 1 in double precision; "
           "the x87 result differs in the last bit for about 0.5% of arguments", Allow(st=tols([0], "ulps", 1)), 1),
     Known(r"^(fsin|fcos)( out of range)? \|", TRANSCENDENTAL, Allow(st=tols([0], "trig", 1)), 162),
+    # What fnstsw and sahf leave of the same instructions: the reference is the hardware's 64-bit result, the lifted
+    # code's libm's double.
+    Known(r"^(fxam ; )?(fsin|fcos) \+ fnstsw ax ; sahf \|", TRANSCENDENTAL, Allow(st=tols([0], "trig", 1)), 746),
     Known(r"^fptan \|", TRANSCENDENTAL, Allow(st=tols([1], "tan", 1)), 48),
     Known(r"^fsincos \|", TRANSCENDENTAL, Allow(st=tols([0, 1], "trig", 1)), 48),
     Known(r"^(fpatan|fyl2x) \|", TRANSCENDENTAL, Allow(st=tols([0], "ulps", 1)), 139),
@@ -332,6 +349,7 @@ def spec_lines(a: Allow, places: dict[str, int] | None = None, copies=()) -> lis
     out += [f"Q {addr:x} {ulps:x}" for addr, ulps in a.mem]
     if a.regs:
         out.append(f"r {sum(1 << REG_NAMES.index(r) for r in a.regs):x}")
+    out += [f"x {REG_NAMES.index(r):x} {bits:x}" for r, bits in a.reg_bits]
     for condition in a.initial:
         if not condition.data:
             raise ValueError("an initial-byte condition must match at least one byte")

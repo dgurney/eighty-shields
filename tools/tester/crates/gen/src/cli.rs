@@ -1,7 +1,7 @@
 //! The generators' command line (the civ3-gen and civ3-gen-all programs), for proving them against the Python ones
 //! (PORTING.md) and measuring them.
 //!
-//!     civ3-gen --programs <dump> | --game <dir> --python <python> --tools <tools dir>
+//!     civ3-gen --programs <dump> | --game <dir>
 //!              --digest <dir> [--suites a,b] [--filter RE] [--states N] [--seed N]
 //!              [--instances N] [--blocks N] [--funcs N] [-j N] [--lift] [--make-only]
 //!              [--dump-state TID:K] [--data DIR]
@@ -25,6 +25,13 @@ pub trait OverridesSuite: Sync {
     /// entries of the assembled copies, of the hand-written functions and the
     /// recompiled ones overrides.toml names.
     fn lift_names(&self, snippets: &[Snip]) -> (Vec<(u32, String)>, Vec<(u32, String)>);
+    /// Where each named global is: (start, size, name), for the report.
+    fn places(&self) -> Vec<(i64, i64, String)>;
+    /// The image's initialised data at its places in the tester, once.
+    fn image(&self) -> Vec<(i64, Vec<u8>)>;
+    /// What the assembled tests decide of the tester's sources: civ3_names.h, and
+    /// the source that goes with it.
+    fn sources(&self, snippets: &[Snip]) -> (String, String);
     /// Writes what the assembled tests decide of the tester's sources into `dir`.
     fn assembled(&self, snippets: &[Snip], dir: &Path);
 }
@@ -58,7 +65,7 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
         game: std::env::var_os("CIV3_DIR").map(PathBuf::from),
         data: std::env::temp_dir(),
     };
-    let (mut programs_path, mut game, mut digest, mut python, mut tools): (_, Option<PathBuf>, Option<PathBuf>, _, _) = (None, None, None, None, None);
+    let (mut programs_path, mut game, mut digest): (_, Option<PathBuf>, Option<PathBuf>) = (None, None, None);
     let (mut do_lift, mut dump_state, mut make_only, mut data) = (false, None, false, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -79,8 +86,8 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
             "--blocks" => o.blocks = value().parse().unwrap(),
             "--funcs" => o.funcs = value().parse().unwrap(),
             "-j" => o.jobs = value().parse().unwrap(),
-            "--python" => python = Some(PathBuf::from(value())),
-            "--tools" => tools = Some(PathBuf::from(value())),
+            // The recompiler runs in this process now: what scripts still pass.
+            "--python" | "--tools" => drop(value()),
             "--lift" => do_lift = true,
             "--make-only" => make_only = true,
             "--dump-state" => dump_state = Some(value()),
@@ -102,11 +109,7 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
             Some(path) => std::fs::read(path).unwrap(),
             None => {
                 let game = std::path::absolute(game.expect("these suites need --programs or --game")).unwrap();
-                let path = std::env::temp_dir().join(format!("civ3-gen-programs-{}.bin", std::process::id()));
-                program::dump(python.as_ref().expect("--game needs --python"), tools.as_ref().expect("--game needs --tools"), &game, &path);
-                let data = std::fs::read(&path).unwrap();
-                std::fs::remove_file(&path).unwrap();
-                data
+                civ3_recomp::testlift::dump_programs(game.to_str().unwrap()).unwrap_or_else(|e| panic!("{}", e.0))
             }
         };
         program::read_dump(&data)
@@ -115,7 +118,7 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
     };
     let t1 = Instant::now();
     eprintln!("the programs in {:.3}s", (t1 - t0).as_secs_f64());
-    let tests = build::make_tests(&o, &programs, suite);
+    let tests = build::make_tests(&o, &programs, suite).tests;
     let masked = suite.map_or(Vec::new(), |s| s.masked());
     let order = build::assembly_order(&tests);
     let snippets = snippets_of(order.iter().map(|k| &tests[*k]));
@@ -146,16 +149,12 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
     let t4 = Instant::now();
     eprintln!("{states} states digested in {:.3}s", (t4 - t3).as_secs_f64());
     if do_lift {
-        let python = python.expect("--lift needs --python");
-        let tools = tools.expect("--lift needs --tools");
         let mut request = build::lift_request(&snippets, &assembled.symbols);
         if let Some(s) = suite {
             (request.hand_written, request.named) = s.lift_names(&snippets);
         }
-        let request_path = out.join("lift-request.bin");
-        std::fs::write(&request_path, request.encode(&std::fs::canonicalize(&assembled.code_path).unwrap())).unwrap();
-        let response = out.join("lifted.bin");
-        lift::run(&python, &tools, &std::fs::canonicalize(&request_path).unwrap(), &std::path::absolute(&response).unwrap(), o.jobs);
+        let (lifted, _) = lift::run(&assembled.code, &request, o.jobs).unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(out.join("lifted.bin"), civ3_recomp::testlift::encode_lifted(&lifted)).unwrap();
         eprintln!("lifted in {:.3}s", t4.elapsed().as_secs_f64());
     }
 }

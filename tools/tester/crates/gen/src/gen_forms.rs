@@ -11,7 +11,7 @@ use crate::state::State;
 use crate::templates as t;
 use crate::values::*;
 use iced_x86::{ConditionCode, Decoder, DecoderOptions, Encoder, FlowControl as F, Instruction, InstructionInfoFactory, OpAccess, OpKind, Register as R};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// lift.TRAP_MNEMONICS, and what gen_forms.EXCLUDED adds to them: not
 /// translated on purpose, or only in CPU-feature probes.
@@ -186,9 +186,21 @@ struct FormTests<'a> {
     tests: Vec<Test>,
     branch_tests: HashMap<String, u32>,
     info: InstructionInfoFactory,
+    skipped: BTreeMap<&'static str, Vec<(String, usize)>>,
+    /// Whether the form in hand has tests of its own.
+    tested: bool,
 }
 
 impl FormTests<'_> {
+    fn skip(&mut self, reason: &'static str, group: &str, count: usize) {
+        let list = self.skipped.entry(reason).or_default();
+        // dict(lst): the last count, at the first place.
+        match list.iter_mut().find(|(g, _)| g == group) {
+            Some(e) => e.1 = count,
+            None => list.push((group.to_owned(), count)),
+        }
+    }
+
     fn add(&mut self, snip: Snippet, group: &str, desc: String, g: &std::sync::Arc<StateGen>, masks: Masks, opts: i64, gpr: &Masks, nstates: usize) {
         self.tests.push(Test::new(snip.share(), "forms", group, desc, g.clone()).masks(masks).opts(opts).gpr(gpr.clone()).nstates(nstates));
     }
@@ -198,15 +210,18 @@ impl FormTests<'_> {
         let i0 = decode(&fm.instances[0]);
         let mn = mnemonic(&i0);
         if excluded(mn) {
+            self.skip("excluded (traps or HLE by design)", &group, fm.count);
             return;
         }
         if matches!(
             i0.flow_control(),
             F::ConditionalBranch | F::UnconditionalBranch | F::Call | F::IndirectBranch | F::IndirectCall | F::Return
         ) {
+            self.skip("control flow: covered by the edge-case and template tests", &group, fm.count);
             return;
         }
         if i0.segment_prefix() == R::GS {
+            self.skip("gs segment", &group, fm.count);
             return;
         }
         if mn.starts_with('f') {
@@ -218,6 +233,7 @@ impl FormTests<'_> {
         for raw in pick(self.rng, &fm.instances, self.k) {
             self.instance(&group, raw);
         }
+        self.tested = true;
     }
 
     fn instance(&mut self, group: &str, raw: &[u8]) {
@@ -373,6 +389,7 @@ impl FormTests<'_> {
                 }
             }
         }
+        self.tested = true;
     }
 
     fn x87_form(&mut self, fm: &Form, group: &str) {
@@ -381,6 +398,7 @@ impl FormTests<'_> {
             let mut i = decode(&raw);
             let mn = mnemonic(&i);
             if matches!(mn, "frstor" | "fldenv" | "fnsave" | "fnstenv") {
+                self.skip("x87 environment: covered by gen_x87 round trips", group, fm.count);
                 return;
             }
             let mut gpr = Masks::new();
@@ -467,18 +485,38 @@ impl FormTests<'_> {
                 }
             }
         }
+        self.tested = true;
     }
 }
 
-pub fn generate(programs: &[Program], rng: &mut Random, instances: usize) -> Vec<Test> {
+/// What the report says of the game's instruction forms.
+#[derive(Default)]
+pub struct FormsInfo {
+    pub forms: usize,
+    pub instructions: usize,
+    pub tested: usize,
+    pub tested_instructions: usize,
+    /// Reason -> (form, instructions), each form once, in the order they came.
+    pub skipped: BTreeMap<&'static str, Vec<(String, usize)>>,
+}
+
+pub fn generate(programs: &[Program], rng: &mut Random, instances: usize) -> (Vec<Test>, FormsInfo) {
     let mut forms = collect_forms(programs);
     // sorted(forms, key=-count): a stable sort, ties in the dict's order.
     forms.sort_by_key(|f| std::cmp::Reverse(f.count));
-    let mut ft = FormTests { rng, k: instances, kb: 2, tests: Vec::new(), branch_tests: HashMap::new(), info: InstructionInfoFactory::new() };
+    let mut ft = FormTests { rng, k: instances, kb: 2, tests: Vec::new(), branch_tests: HashMap::new(), info: InstructionInfoFactory::new(), skipped: BTreeMap::new(), tested: false };
+    let mut info = FormsInfo { forms: forms.len(), ..Default::default() };
     for f in &forms {
+        ft.tested = false;
         ft.form(f);
+        info.instructions += f.count;
+        if ft.tested {
+            info.tested += 1;
+            info.tested_instructions += f.count;
+        }
     }
-    ft.tests
+    info.skipped = std::mem::take(&mut ft.skipped);
+    (ft.tests, info)
 }
 
 /// gen_blocks.JCC_CC.

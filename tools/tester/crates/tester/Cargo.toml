@@ -1,0 +1,34 @@
+[package]
+name = "civ3-tester"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "The differential tester of the recompiler and the hand-written game code"
+
+[[bin]]
+name = "civ3-tester"
+path = "src/main.rs"
+
+[dependencies]
+civ3-engine.workspace = true
+civ3-gen.workspace = true
+civ3-gen-checks.workspace = true
+civ3-gen-config.workspace = true
+civ3-gen-core.workspace = true
+civ3-gen-stubs.workspace = true
+civ3-gen-rules.workspace = true
+civ3-gen-maps.workspace = true
+civ3-gen-files.workspace = true
+civ3-gen-dedicated.workspace = true
+civ3-gen-units.workspace = true
+civ3-gen-cities.workspace = true
+civ3-gen-moves.workspace = true
+civ3-gen-engine.workspace = true
+civ3-gen-controls.workspace = true
+civ3-gen-ui.workspace = true
+civ3-recomp.workspace = true
+iced-x86.workspace = true
+rayon = "1"
+libc.workspace = true
+regex.workspace = true
+sha2 = { version = "0.10", default-features = false }

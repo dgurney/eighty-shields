@@ -1,7 +1,6 @@
-//! The recompiler's function discovery, read from `python -m recomp
-//! dump-programs`'s dump (recomp/testlift.py), and the stack depths the
-//! generators ask of it (stack.py, assumptions.Checker). Instructions are
-//! decoded here, by the same iced as the recompiler's.
+//! The recompiler's function discovery in the shape the generators ask of it, from
+//! `civ3_recomp` in this process or from its dump (`recomp dump-programs`), and the
+//! stack depths they ask of it (stack.py, assumptions.Checker).
 
 use crate::harness::mnemonic_name;
 use iced_x86::{Decoder, DecoderOptions, Instruction, InstructionInfoFactory, OpAccess, OpKind, Register as R, FlowControl as F};
@@ -144,16 +143,67 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// `python -m recomp dump-programs`, into `out`. `python` runs in `tools_dir`.
-pub fn dump(python: &std::path::Path, tools_dir: &std::path::Path, game: &std::path::Path, out: &std::path::Path) {
-    let status = std::process::Command::new(python)
-        .current_dir(tools_dir)
-        .args(["-m", "recomp", "dump-programs"])
-        .arg(game)
-        .arg(out)
-        .status()
-        .expect("the recompiler's Python");
-    assert!(status.success(), "dump-programs failed");
+/// The recompiler's discovery of the game's two binaries, in this process, on the
+/// calling thread's rayon pool.
+pub fn discover(game_dir: &std::path::Path) -> Result<Vec<Program>, String> {
+    let game = game_dir.to_str().ok_or("the game's path is not UTF-8")?;
+    let mut out = Vec::new();
+    for exe in civ3_recomp::testlift::GAME_FILES {
+        let prog = civ3_recomp::testlift::discover(game, exe).map_err(|e| e.0)?;
+        out.push(from_recomp(exe, prog));
+    }
+    Ok(out)
+}
+
+fn from_recomp(exe: &'static str, p: civ3_recomp::cfg::Program) -> Program {
+    let mut insns = Vec::with_capacity(1 << 20);
+    let mut functions = Vec::with_capacity(p.functions.len());
+    for f in p.funcs() {
+        let blocks = f
+            .blocks
+            .iter()
+            .map(|b| {
+                let from = insns.len() as u32;
+                insns.extend(b.insns.iter().map(|i| i.i));
+                Block {
+                    start: b.start,
+                    kind: KINDS[b.kind.index() as usize],
+                    target: b.target.unwrap_or(NO_TARGET),
+                    succs: b.succs.clone(),
+                    switch: b.switch.clone().unwrap_or_default(),
+                    insns: from..insns.len() as u32,
+                }
+            })
+            .collect();
+        let mut calls = f.calls.clone();
+        calls.sort_unstable();
+        functions.push(Function {
+            entry: f.entry,
+            blocks,
+            calls,
+            trap_reasons: f.trap_reasons.clone(),
+            resumes: f.resumes.clone(),
+            eh_resumes: f.eh_resumes.clone(),
+            eh_filters: f.eh_filters.clone(),
+        });
+    }
+    let mut code_pointers: Vec<u32> = p.code_pointers.iter().copied().collect();
+    code_pointers.sort_unstable();
+    let mut exports: Vec<u32> = p.img.export_addresses().collect();
+    exports.sort_unstable();
+    exports.dedup();
+    let names = p.names.iter().map(|(va, n)| (*va, n.clone())).collect();
+    let i = p.img;
+    let sections = i
+        .sections
+        .into_iter()
+        .map(|s| Section { name: s.name, va: s.va, vsize: s.vsize, raw_size: s.raw_size, executable: s.executable, writable: s.writable })
+        .collect();
+    let imports = i.imports.into_iter().map(|m| Import { dll: m.dll, name: m.name, iat: m.iat }).collect();
+    let img = Image { base: i.base as i64, size: i.size as i64, entry: i.entry, mem: i.mem, sections, imports };
+    let by_entry = functions.iter().enumerate().map(|(k, f)| (f.entry, k as u32)).collect();
+    let iat = img.imports.iter().enumerate().map(|(k, m)| (m.iat, k as u32)).collect();
+    Program { exe, img, names, functions, by_entry, insns, iat, code_pointers, exports }
 }
 
 /// The two binaries' programs from a dump.

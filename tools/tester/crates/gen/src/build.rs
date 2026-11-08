@@ -54,9 +54,19 @@ impl Options {
     }
 }
 
+/// A run's tests, and what the report says of the code they don't test.
+pub struct Made {
+    pub tests: Vec<Test>,
+    pub forms: Option<gen_forms::FormsInfo>,
+    /// Why each sampled function without a test of its own has none.
+    pub untested: Vec<((&'static str, u32), String)>,
+}
+
 /// The run's tests: as __main__.py makes them, one suite after the other from
 /// one stream, filtered and numbered.
-pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn crate::cli::OverridesSuite>) -> Vec<Test> {
+pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn crate::cli::OverridesSuite>) -> Made {
+    let mut forms = None;
+    let mut untested = Vec::new();
     let mut rng = Random::from_int(o.seed as i128);
     let mut tests: Vec<Test> = Vec::new();
     // A generator's `variant_of`s are indices into its own list.
@@ -69,7 +79,9 @@ pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn crate::c
     };
     let on = |s: &str| o.suites.iter().any(|x| x == s);
     if on("forms") {
-        add(gen_forms::generate(programs, &mut rng, o.instances));
+        let (made, info) = gen_forms::generate(programs, &mut rng, o.instances);
+        forms = Some(info);
+        add(made);
     }
     if on("edge") {
         add(gen_edge::generate());
@@ -84,7 +96,9 @@ pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn crate::c
         add(gen_blocks::generate(programs, &mut rng, o.blocks));
     }
     if on("funcs") {
-        add(gen_funcs::generate(programs, &mut rng, o.funcs));
+        let (made, none) = gen_funcs::generate(programs, &mut rng, o.funcs);
+        untested = none;
+        add(made);
     }
     if on("overrides") {
         let s = suite.expect("this program has no overrides suite: use civ3-gen-all");
@@ -114,7 +128,7 @@ pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn crate::c
         t.tid = k;
         t.known = found[k];
     }
-    tests
+    Made { tests, forms, untested }
 }
 
 /// The kept tests, each with its variants among them, and the tests that a

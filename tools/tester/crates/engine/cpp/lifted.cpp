@@ -49,8 +49,6 @@ struct LiftedOut {
 
 // Whether lifted code runs: the signal handler's question, set by the entry.
 volatile sig_atomic_t civ3_in_lifted = 0;
-
-int civ3_engine_main(int argc, char** argv);
 }
 
 namespace {
@@ -207,6 +205,24 @@ bool civ3_mem_within(uint32_t n, uint32_t lv, uint32_t uv) {
 	return std::isfinite(l) && std::isfinite(r) && std::fabs(l - r) <= n * ulp(r, 24, -149);
 }
 
+// As the driver's Rust declares it (lifted.rs): what it calls here.
+struct LiftedApi {
+	volatile sig_atomic_t* in_lifted;
+	void* (*find_fn)(uint32_t);
+	void (*set_redirects)(const uint32_t*, size_t);
+	void (*lifted_abort)(int32_t, const char*);
+	void (*run_lifted)(const LiftedIn*, LiftedOut*, void*, int64_t);
+	bool (*within)(uint32_t, uint32_t, uint64_t, uint16_t, uint64_t, uint16_t, double);
+	bool (*mem_within)(uint32_t, uint32_t, uint32_t);
+	size_t (*f80_str)(uint64_t, uint16_t, char*, size_t);
+};
+
+size_t civ3_f80_str(uint64_t mant, uint16_t se, char* buf, size_t size);
+
+__attribute__((visibility("default"))) extern const LiftedApi civ3_lifted_api = {
+	&civ3_in_lifted, civ3_find_fn, civ3_set_redirects, civ3_lifted_abort, civ3_run_lifted, civ3_within, civ3_mem_within, civ3_f80_str,
+};
+
 // For the oracle, which goes away with Unicorn: a call that a signal handler
 // can end.
 namespace {
@@ -227,4 +243,9 @@ size_t civ3_f80_str(uint64_t mant, uint16_t se, char* buf, size_t size) {
 
 } // extern "C"
 
-int main(int argc, char** argv) { return civ3_engine_main(argc, argv); }
+// The Python tester links this file with the driver into an executable; the
+// Rust tester opens a shared object of it, whose host has the main.
+#ifndef CIV3_LIFTED_SHARED
+extern "C" int civ3_engine_main(int argc, char** argv, const LiftedApi* api);
+int main(int argc, char** argv) { return civ3_engine_main(argc, argv, &civ3_lifted_api); }
+#endif
