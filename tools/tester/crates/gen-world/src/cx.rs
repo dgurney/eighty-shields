@@ -46,6 +46,14 @@ pub struct Ctx {
     pub claim_vtable: Option<i64>,
     /// "trade-city".
     pub trade_city: Vec<i64>,
+    /// "paths": the scenario's folders.
+    pub paths: Option<crate::paths::Paths>,
+    /// "folders": its search folders.
+    pub folders: Option<&'static [u8]>,
+    /// "printf": the state's format.
+    pub printf: Option<crate::formats::Case>,
+    /// "world-map".
+    pub world_map: Option<crate::objects::WorldMap>,
     ext: Vec<(TypeId, Box<dyn Any + Send>)>,
 }
 

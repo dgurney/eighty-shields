@@ -311,6 +311,11 @@ impl Snippet {
         format!("S{}", self.index.load(Ordering::Relaxed))
     }
 
+    /// Gives it an entry without assembling it: a comparison's stand-in.
+    pub fn set_entry(&self, entry: i64) {
+        self.entry.store(entry as u32, Ordering::Relaxed);
+    }
+
     pub(crate) fn placed(&self, index: u32, entry: u32, span: (u32, u32)) {
         self.index.store(index, Ordering::Relaxed);
         self.entry.store(entry, Ordering::Relaxed);
