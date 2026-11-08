@@ -636,11 +636,11 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "window-route-y" => engine_windows::value(cx, "window-region-y", edge),
         "window-pointer-coordinate" => {
             // A caller's local, the pointer's coordinate on the screen.
+            let a = place(cx, 4)?;
             let v = match edge {
                 Some(e) => [0, 511, 1023][e],
                 None => cx.rng.randrange(0, 1600),
             };
-            let a = place(cx, 4)?;
             cx.st.write(a, &d(v));
             int(a)
         }
