@@ -39,7 +39,8 @@
 //!   vtables are read, and its difficulties, conquests.biq's eight;
 //! - hof-screen: the Campaigns screen (ecx), of random bytes but the Next button's vtable (thiscall0
 //!   at 8) and the background's size, and the image that pcx_read's stub gives the surface
-//!   (HOF_IMAGE): none, or one whose vtable has thiscall0 at its size's slots;
+//!   (HOF_IMAGE): none, or one whose vtable has surface_width and surface_height at its size's
+//!   slots;
 //! - hof-scores-out, hof-scores-in (globals, in place): HighScores.cv3's name, "S", and the world's
 //!   file of that name, that the writer appends to and the reader reads: none (with a free record for
 //!   the writer's), an empty one (the writer's), or 1 to 4 lines as the writer writes them, names with
