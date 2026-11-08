@@ -81,7 +81,7 @@ fn keys<'a>(cx: &'a mut Cx) -> &'a mut Keys {
     cx.ctx.get_or_insert_with(Keys::default)
 }
 
-fn sprite(w: i64, h: i64, origin: i64) -> Vec<u8> {
+pub fn sprite(w: i64, h: i64, origin: i64) -> Vec<u8> {
     // A sprite never loaded into jgl (sprite_draw draws nothing of it), no deferred file, of its
     // size before and after cutting and its origin.
     words(&[0, 0, 0, 0, w, h, w, h, origin, origin, 0])

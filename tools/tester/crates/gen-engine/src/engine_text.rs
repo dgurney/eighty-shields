@@ -50,7 +50,7 @@ struct Parameters {
 /// `ctx["text-list-item"]`.
 struct ListItem(i64);
 
-fn parameters(cx: &mut Cx) -> R<()> {
+pub fn parameters(cx: &mut Cx) -> R<()> {
     if cx.ctx.get::<Parameters>().is_some() {
         return Ok(());
     }

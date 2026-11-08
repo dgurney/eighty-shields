@@ -66,7 +66,7 @@ fn manager_of(cx: &Cx) -> Manager {
 
 /// `ctx.setdefault("window-scroll-width", rng.choice((10, 20)))`: the draw comes whether set or
 /// not, as an argument's does.
-fn scroll_width(cx: &mut Cx) -> i64 {
+pub fn scroll_width(cx: &mut Cx) -> i64 {
     let drawn = cx.rng.choice(&[10, 20]);
     *keys(cx).scroll_width.get_or_insert(drawn)
 }
@@ -1111,13 +1111,13 @@ fn loader_imports() -> Vec<(String, Vec<(String, ImportStub)>)> {
     )]
 }
 
-const TIMER_GUESTS: &[&str] = &["cdecl0", "cdecl1", "thiscall0", "cdecl2"];
+pub const TIMER_GUESTS: &[&str] = &["cdecl0", "cdecl1", "thiscall0", "cdecl2"];
 const PLAIN_GUESTS: &[&str] = &["cdecl0", "cdecl1", "thiscall0"];
 const THIS0: &[&str] = &["thiscall0"];
 const THIS1: &[&str] = &["thiscall1"];
-const TREE: &[&str] = &["thiscall0", "thiscall4", "drawing_height"];
+pub const TREE: &[&str] = &["thiscall0", "thiscall4", "drawing_height"];
 const MANAGER: &[&str] = &["thiscall0", "thiscall4", "drawing_height", "drawing_get_clip", "drawing_clip"];
-const LIFETIME: &[&str] = &["thiscall0", "thiscall1", "window_detach_bar"];
+pub const LIFETIME: &[&str] = &["thiscall0", "thiscall1", "window_detach_bar"];
 const KEY_INPUT: &[&str] = &["thiscall0", "window_key_one", "window_key_two", "window_hook_one", "window_hook_two"];
 
 fn kinds() -> Vec<KindDecl> {
