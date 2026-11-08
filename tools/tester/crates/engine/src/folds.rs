@@ -12,6 +12,8 @@ pub struct FpStore {
 }
 
 const NO_COPY: usize = usize::MAX;
+/// What a write in this frame does to the bytes depends on the byte.
+const BY_BYTE: u8 = 2;
 /// A dead byte nothing wrote; else 1 if its last writer keeps it, or 0.
 pub const UNWRITTEN: u8 = 2;
 
@@ -44,6 +46,8 @@ pub struct Folds {
     copy_size: u32,
     copy_entry: u32,
     top_esp: u32,
+    /// Whether a write keeps its bytes here, or BY_BYTE.
+    frame_keep: u8,
     /// The esp that code that is no copy (a stub, a callback) was entered
     /// with from a copy: what it writes below it is its own frame.
     stub_esp: u32,
@@ -82,6 +86,7 @@ impl Folds {
             copy_size: 0,
             copy_entry: 0,
             top_esp: u32::MAX,
+            frame_keep: 1,
             stub_esp: 0,
             kept: Vec::new(),
             float_stores: false,
@@ -111,6 +116,7 @@ impl Folds {
         self.copy_outermost = false;
         (self.copy_base, self.copy_size, self.copy_entry) = (0, 0, 0);
         self.top_esp = u32::MAX;
+        self.frame_keep = 1;
         self.stub_esp = 0;
         if self.writers {
             self.kept.clear();
@@ -146,49 +152,64 @@ impl Folds {
     /// They are whole dwords that the translated code wrote, or are about to
     /// have their other half (a string's range) written: the log is in pairs.
     pub unsafe fn drain(&mut self, mut p: *const u32, end: *const u32) {
-        // Almost all a run's events change nothing: blocks that stay in their
-        // copy and frame, writes outside the dead frame.
-        let plain = self.trace.is_null() && self.reaches.is_empty() && !self.float_stores;
-        let span = self.dead_hi.wrapping_sub(self.dead_lo);
+        if self.trace.is_null() && self.reaches.is_empty() && !self.float_stores {
+            return unsafe { self.drain_plain(p, end) };
+        }
         while p < end {
             let (w, v) = unsafe { (*p, *p.add(1)) };
             p = unsafe { p.add(2) };
-            if plain {
-                if w & LOG_BLOCK != 0 {
-                    let address = w & !LOG_KIND;
-                    if self.writers && (v > self.top_esp || address.wrapping_sub(self.copy_base) >= self.copy_size || address == self.copy_entry) {
-                        self.writers_block(address, v);
+            self.entry(w, v);
+        }
+    }
+
+    fn entry(&mut self, w: u32, v: u32) {
+        match w & LOG_KIND {
+            LOG_BLOCK => self.on_block(w & !LOG_KIND, v),
+            LOG_WRITE => {
+                if w & LOG_RANGE != 0 {
+                    if self.range_open {
+                        self.range_open = false;
+                        self.on_range(self.range_start, v, w & LOG_SIZE);
+                    } else {
+                        self.range_open = true;
+                        self.range_start = v;
                     }
-                    if self.ret_slot != 0 && !self.returned {
-                        self.ret_block(address, v);
-                    }
-                    continue;
-                }
-                if w & LOG_RANGE == 0 {
-                    if self.writers && v.wrapping_sub(self.dead_lo) < span {
-                        self.dead_write(v, w & LOG_SIZE);
-                    }
-                    continue;
+                } else {
+                    self.on_write(v, w & LOG_SIZE, w & LOG_FLOAT != 0);
                 }
             }
-            match w & LOG_KIND {
-                LOG_BLOCK => self.on_block(w & !LOG_KIND, v),
-                LOG_WRITE => {
-                    if w & LOG_RANGE != 0 {
-                        if self.range_open {
-                            self.range_open = false;
-                            self.on_range(self.range_start, v, w & LOG_SIZE);
-                        } else {
-                            self.range_open = true;
-                            self.range_start = v;
-                        }
-                    } else {
-                        self.on_write(v, w & LOG_SIZE, w & LOG_FLOAT != 0);
-                    }
+            LOG_READ => self.on_read(v, w & LOG_SIZE),
+            LOG_EIP => self.eip = w & !LOG_KIND,
+            _ => unreachable!(),
+        }
+    }
+
+    /// Almost all a run's events change nothing: blocks that stay in their
+    /// copy and frame, writes outside the dead frame.
+    unsafe fn drain_plain(&mut self, mut p: *const u32, end: *const u32) {
+        let (lo, span) = (self.dead_lo, self.dead_hi.wrapping_sub(self.dead_lo));
+        let writers = self.writers;
+        while p < end {
+            let (w, v) = unsafe { (*p, *p.add(1)) };
+            p = unsafe { p.add(2) };
+            if w & LOG_BLOCK != 0 {
+                let address = w & !LOG_KIND;
+                if writers && (v > self.top_esp || address.wrapping_sub(self.copy_base) >= self.copy_size || address == self.copy_entry) {
+                    self.writers_block(address, v);
                 }
-                LOG_READ => self.on_read(v, w & LOG_SIZE),
-                LOG_EIP => self.eip = w & !LOG_KIND,
-                _ => unreachable!(),
+                if !self.returned && self.ret_slot != 0 {
+                    self.ret_block(address, v);
+                }
+            } else if w & LOG_RANGE != 0 {
+                self.entry(w, v);
+            } else if writers && v.wrapping_sub(lo) < span {
+                let at = v.wrapping_sub(lo) as usize;
+                if self.frame_keep != BY_BYTE && at + 4 <= self.kept.len() && w == LOG_WRITE | 4 {
+                    let word = if self.frame_keep == 1 { 0x0101_0101u32 } else { 0 };
+                    unsafe { self.kept.as_mut_ptr().add(at).cast::<u32>().write_unaligned(word) };
+                } else {
+                    self.dead_write(v, w & LOG_SIZE);
+                }
             }
         }
     }
@@ -261,6 +282,18 @@ impl Folds {
             (self.copy_base, self.copy_size, self.copy_entry) = (lo, hi.wrapping_sub(lo), u32::MAX);
         }
         self.top_esp = self.frames.last().map_or(u32::MAX, |f| f.0);
+        self.frame_keep = if self.copy == NO_COPY {
+            (self.stub_esp == 0) as u8
+        } else {
+            let k = &t.copies[self.copy];
+            if k.all {
+                1
+            } else if k.keeps.is_empty() && !self.copy_outermost {
+                0
+            } else {
+                BY_BYTE
+            }
+        };
     }
 
     #[inline]
@@ -347,14 +380,8 @@ impl Folds {
 
     #[inline]
     fn mark(&mut self, at: usize, n: usize, keep: bool) {
-        // Mostly dwords: a call of memset is most of this otherwise.
-        if n == 4 {
-            let word = if keep { 0x0101_0101u32 } else { 0 };
-            self.kept[at..at + 4].copy_from_slice(&word.to_ne_bytes());
-        } else {
-            for b in &mut self.kept[at..at + n] {
-                *b = keep as u8;
-            }
+        for b in &mut self.kept[at..at + n] {
+            *b = keep as u8;
         }
     }
 }

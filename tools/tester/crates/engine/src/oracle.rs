@@ -723,7 +723,8 @@ pub fn check(t: &Test, s: &State, number: usize, n: &Final, ran: &[(u32, u32)]) 
                 d.push_str(&format!("{:x}:{:x},", b.0, b.1));
             }
         }
-        if a.nblocks != native_blocks && (n.status == "ok" || n.status == "timeout" || n.status == u.status) {
+        // At the limit the native run counts a rep's blocks all at once.
+        if a.nblocks != native_blocks && n.status == u.status && !timed_out {
             field(&mut d, "nblocks", native_blocks, a.nblocks);
         }
         for (v, var) in t.variants.iter().enumerate() {

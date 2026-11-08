@@ -984,6 +984,11 @@ class Build:
         self.reference_inputs = reference_inputs(saved)
         specs, costs, measured_costs = self.plan(tests, nstates)
         self.check_cost(tests, costs, measured_costs)
+        # What the oracle's lines (crates/engine/src/oracle.rs) call by number.
+        if oracle_out := os.environ.get("DIFFTEST_ORACLE_OUT"):
+            with open(oracle_out + ".tests", "a") as f:
+                for t in tests:
+                    f.write(f"{t.tid:x}\t{t.suite}\t{t.group}\t{t.desc}\n")
         # The copies of an earlier run's specs (keep_specs), and the spec
         # files that runs before the specs were streamed left.
         for f in os.listdir(self.dir):

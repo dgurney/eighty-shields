@@ -424,7 +424,7 @@ impl Engine {
                         if side.demand(fill, guest as u32 & !(PAGE - 1), crate::memory::MAX_DEMAND_PAGES) {
                             return true;
                         }
-                        if !e.string_stop(gr, guest) {
+                        if !e.string_stop(gr) {
                             e.fault_stop(rip, guest as u32, gr);
                         }
                     } else {
@@ -495,7 +495,7 @@ impl Engine {
 
     /// A string instruction that faults after more iterations than the limit
     /// leaves: QEMU stops at the limit first. Whether that is so.
-    fn string_stop(&mut self, gr: &mut [i64; 23], _guest: u64) -> bool {
+    fn string_stop(&mut self, gr: &mut [i64; 23]) -> bool {
         let rip = gr[libc::REG_RIP as usize] as u64;
         let Some((_, op)) = self.site_at(rip) else { return false };
         if !op.rep {

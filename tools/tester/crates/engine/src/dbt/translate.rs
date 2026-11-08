@@ -391,13 +391,14 @@ impl<'a> Translator<'a> {
         // guard page ends. A load dirties nothing however long a run is.
         let lea = MemoryOperand::new(Register::R11, Register::None, 1, 1, 1, false, Register::None);
         self.must(&Instruction::with2(Code::Lea_r64_m, Register::R11, lea).unwrap());
-        self.must(&Instruction::with2(Code::Mov_r8_rm8, Register::R8L, Self::m(Register::R11, 0)).unwrap());
+        // QEMU's hook sees the block that the limit stops, as these do.
         if self.mode.cover {
             self.cover(guest, size);
         }
         if self.mode.log_blocks {
             self.log(LOG_BLOCK | guest, Register::ESP);
         }
+        self.must(&Instruction::with2(Code::Mov_r8_rm8, Register::R8L, Self::m(Register::R11, 0)).unwrap());
     }
 
     /// Writes a guest push of `value` (r8d, r10d or a guest's register) of
@@ -584,6 +585,11 @@ impl<'a> Translator<'a> {
             }
             i.set_segment_prefix(Register::None);
         } else if has_memory && !is_hint_nop(&i) {
+            // These encode no base, which 16-bit addressing is rewritten to.
+            if addr16(&i) && is_moffs(&i) {
+                self.unsupported(orig, guest);
+                return;
+            }
             if !self.rebase_memory(&mut i) {
                 self.unsupported(orig, guest);
                 return;
@@ -941,13 +947,13 @@ impl<'a> Translator<'a> {
                     self.bind(over);
                     return true;
                 }
-                let vector = match m {
-                    Mnemonic::Int3 => 3,
-                    Mnemonic::Int => i.immediate8() as u32,
-                    Mnemonic::Int1 => 1,
-                    _ => TRAP_GP,
-                };
-                self.trap(vector, guest);
+                // QEMU stops after an `int`, and does not know an `int1`.
+                match m {
+                    Mnemonic::Int3 => self.trap(3, next),
+                    Mnemonic::Int => self.trap(i.immediate8() as u32, next),
+                    Mnemonic::Int1 => self.trap(TRAP_INVALID, guest),
+                    _ => self.trap(TRAP_GP, guest),
+                }
                 return false;
             }
             FlowControl::Exception => {
@@ -996,6 +1002,12 @@ impl<'a> Translator<'a> {
             {
                 self.segment_move(i, guest)
             }
+            // 64-bit mode lacks these or would load the host's segments. Nothing
+            // the game's code reaches runs them: a run that does says so.
+            Mnemonic::Aaa | Mnemonic::Aas | Mnemonic::Daa | Mnemonic::Das | Mnemonic::Aam | Mnemonic::Aad | Mnemonic::Salc
+            | Mnemonic::Bound | Mnemonic::Arpl | Mnemonic::Les | Mnemonic::Lds | Mnemonic::Lss | Mnemonic::Lfs | Mnemonic::Lgs
+            | Mnemonic::Sgdt | Mnemonic::Sidt | Mnemonic::Sldt | Mnemonic::Str | Mnemonic::Smsw | Mnemonic::Lar | Mnemonic::Lsl
+            | Mnemonic::Verr | Mnemonic::Verw => self.unsupported(i, guest),
             Mnemonic::Cpuid => self.helper(HELP_CPUID, guest),
             Mnemonic::Fldcw => self.fldcw(i, guest),
             Mnemonic::Fnstcw | Mnemonic::Fstcw => self.fnstcw(i, guest),
@@ -1410,6 +1422,13 @@ fn addr16(i: &Instruction) -> bool {
         || (i.memory_base() == Register::None && i.memory_index() == Register::None && i.memory_displ_size() == 2)
 }
 
+fn is_moffs(i: &Instruction) -> bool {
+    matches!(
+        i.code(),
+        Code::Mov_AL_moffs8 | Code::Mov_AX_moffs16 | Code::Mov_EAX_moffs32 | Code::Mov_moffs8_AL | Code::Mov_moffs16_AX | Code::Mov_moffs32_EAX
+    )
+}
+
 fn is_segment(r: Register) -> bool {
     matches!(r, Register::ES | Register::CS | Register::SS | Register::DS | Register::FS | Register::GS)
 }
@@ -1451,8 +1470,11 @@ fn is_string_form(i: &Instruction) -> bool {
 /// Whether the instruction ends its block, by a control transfer or as QEMU's
 /// does.
 fn ends_block(i: &Instruction) -> bool {
-    !matches!(i.flow_control(), FlowControl::Next)
-        || matches!(i.mnemonic(), Mnemonic::Popfd | Mnemonic::Popf | Mnemonic::Pause | Mnemonic::Hlt)
+    !matches!(i.flow_control(), FlowControl::Next) && i.mnemonic() != Mnemonic::Into
+        || matches!(
+            i.mnemonic(),
+            Mnemonic::Popfd | Mnemonic::Popf | Mnemonic::Pause | Mnemonic::Hlt | Mnemonic::Cli | Mnemonic::Sti | Mnemonic::Clts
+        )
         || (is_string_form(i) && (i.has_rep_prefix() || i.has_repne_prefix()))
 }
 

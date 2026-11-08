@@ -72,11 +72,9 @@ pub struct Globals {
     pub engine: Box<Engine>,
     pub folds: Box<Folds>,
     pub code_base: u32,
-    pub code_size: u32,
     pub fs_base: u32,
     pub gdt: [u64; SEL_FS as usize / 8 + 1],
     pub fault_addr: u64,
-    pub stack_guard: *mut u8,
     pub out: Vec<u8>,
     pub cfg: Config,
     pub files: HashMap<String, Vec<u8>>,
@@ -375,6 +373,8 @@ fn run_reference(t: &Test, s: &State, trace: *mut FillTrace) -> Final {
     match gl.engine.stop {
         Stop::Returned => f.status = Cow::Borrowed("ok"),
         Stop::Interrupt(0) => f.status = Cow::Borrowed("de"),
+        // As Unicorn tells it, which has no interrupt for it.
+        Stop::Interrupt(6) => f.status = Cow::Borrowed("uc:Invalid instruction (UC_ERR_INSN_INVALID)"),
         Stop::Interrupt(n) => f.status = Cow::Owned(format!("int{n}")),
         Stop::Fault { address, read } => {
             f.status = Cow::Borrowed("fault");
@@ -904,11 +904,9 @@ fn setup(line: &str) {
         engine,
         folds: Box::new(Folds::new(reaches)),
         code_base,
-        code_size,
         fs_base,
         gdt,
         fault_addr: 0,
-        stack_guard: unsafe { STACK_GUARD },
         out: Vec::with_capacity(1 << 16),
         cfg,
         files: HashMap::new(),
