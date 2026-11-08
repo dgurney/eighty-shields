@@ -104,6 +104,13 @@ impl State {
         }
     }
 
+    /// `ranges.reached`: a value of the state is an edge case the game reaches,
+    /// for the reason `why`: `size` bytes at an address, or an input by its name
+    /// in the record (eax, s<n> for the n-th stack dword, g:<global>).
+    pub fn mark_reached(&mut self, at: Where, why: impl Into<String>, size: i64) {
+        self.reached.push((at, size, why.into()));
+    }
+
     /// `State.write` of bytes.
     #[inline]
     pub fn write(&mut self, addr: i64, data: &[u8]) {
