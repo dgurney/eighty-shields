@@ -2,12 +2,12 @@
 //! code, with the game's code-generation flags, into a shared object that this
 //! program opens, so that cargo's build knows nothing of them. An object is
 //! compiled again when its source, its flags or a header it includes changed.
+//! The self-check's planted bugs each become a small shared object of their own,
+//! which `selfcheck::patch` puts over the common one.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
 
 pub struct Build {
     pub root: PathBuf,
@@ -49,9 +49,15 @@ fn cpp_files(dir: &Path, out: &mut Vec<PathBuf>, skip: &[PathBuf]) {
     }
 }
 
-struct Job {
-    src: PathBuf,
-    flags: Vec<String>,
+pub struct Job {
+    pub src: PathBuf,
+    pub flags: Vec<String>,
+}
+
+/// What `compile` makes for the self-check: the planted sources' objects, by index.
+pub struct Compiled {
+    pub so: PathBuf,
+    pub plants: Vec<PathBuf>,
 }
 
 impl Build {
@@ -68,7 +74,8 @@ impl Build {
 
     /// As Build.compile_object: unless its object is newer than it and every
     /// header it included, with the same flags.
-    fn compile_object(&self, job: &Job) -> Result<PathBuf, String> {
+    /// With whether it had to compile.
+    pub fn compile_object(&self, job: &Job) -> Result<(PathBuf, bool), String> {
         let name = job.src.file_name().unwrap().to_str().unwrap();
         let obj = self.dir.join(format!("{name}.o"));
         let stamp = self.dir.join(format!("{name}.o.flags"));
@@ -81,35 +88,25 @@ impl Build {
             let deps = deps.replace("\\\n", " ");
             let (_, deps) = deps.split_once(':').unwrap_or(("", ""));
             if deps.split_whitespace().all(|d| std::fs::metadata(d).is_ok_and(|m| m.modified().unwrap() <= built)) {
-                return Ok(obj);
+                return Ok((obj, false));
             }
         }
         self.sh(Command::new(&self.cxx).args(&job.flags).arg("-MMD").arg("-MF").arg(&depfile).arg("-c").arg(&job.src).arg("-o").arg(&obj))?;
         std::fs::write(&stamp, key).map_err(|e| e.to_string())?;
-        Ok(obj)
+        Ok((obj, true))
     }
 
-    fn compile_all(&self, jobs: &[Job]) -> Result<Vec<PathBuf>, String> {
-        let next = AtomicUsize::new(0);
-        let slots: Vec<Mutex<Option<Result<PathBuf, String>>>> = jobs.iter().map(|_| Mutex::new(None)).collect();
-        std::thread::scope(|s| {
-            for _ in 0..self.jobs.max(1) {
-                s.spawn(|| {
-                    loop {
-                        let k = next.fetch_add(1, Ordering::Relaxed);
-                        if k >= jobs.len() {
-                            break;
-                        }
-                        *slots[k].lock().unwrap() = Some(self.compile_object(&jobs[k]));
-                    }
-                });
-            }
-        });
-        slots.into_iter().map(|slot| slot.into_inner().unwrap().unwrap()).collect()
+    /// A planted bug's shared object, which keeps none of the common build's objects:
+    /// what it does not define it finds in the common one as it is opened.
+    fn compile_plant(&self, job: &Job, so: &Path) -> Result<PathBuf, String> {
+        self.sh(Command::new(&self.cxx).args(&job.flags).arg("-shared").arg(&job.src).arg("-o").arg(so))?;
+        Ok(so.to_owned())
     }
 
-    /// Compiles and links what `funcs` and `hand` need; the shared object's path.
-    pub fn compile(&self, funcs: &[(u32, String)], hand: &HandWritten) -> Result<PathBuf, String> {
+    /// Compiles and links what `funcs`, `hand` and the planted sources need. With
+    /// planted sources every hand-written function stays in the common build, as a
+    /// planted copy may call any of them.
+    pub fn compile(&self, funcs: &[(u32, String)], hand: &HandWritten, planted: &[String]) -> Result<Compiled, String> {
         let dir = &self.dir;
         let named_map: std::collections::HashMap<u32, &String> = hand.named.iter().map(|(a, n)| (*a, n)).collect();
         let lifted_name = |e: u32| named_map.get(&e).map_or_else(|| format!("dt_{e:08x}"), |n| (*n).clone());
@@ -131,9 +128,10 @@ impl Build {
         let rt = self.root.join("runtime");
         let mut inc: Vec<String> = vec!["-I".into(), rt.join("include").display().to_string(), "-I".into(), dir.display().to_string()];
         inc.extend(self.defines.iter().map(|d| format!("-D{d}")));
-        // What a shared object asks of all its code, which changes no result:
-        // only the one table is exported, and nothing interposes on the rest.
-        let shared = ["-fPIC", "-fvisibility=hidden"];
+        // What a shared object asks of all its code, which changes no result: its
+        // own calls stay direct, as nothing interposes on them, but a planted bug's
+        // object can name its functions.
+        let shared = ["-fPIC", "-fvisibility=protected"];
         let with = |flags: &[&str]| -> Vec<String> { flags.iter().chain(shared.iter()).map(|s| s.to_string()).chain(inc.iter().cloned()).collect() };
         // Same code generation flags as the game build (CMakeLists.txt).
         let gen_flags = with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fno-tree-slp-vectorize", "-fno-strict-aliasing", "-w"]);
@@ -211,7 +209,42 @@ impl Build {
         }
         let nlifted = jobs.len();
         jobs.extend(hw_jobs);
-        let objs = self.compile_all(&jobs)?;
+        // Planted code calls what its source names through the dynamic linker, where
+        // the common build's takes the place of a weak definition of its own: the
+        // self-check's patches bring the calls back to the planted functions.
+        let common_done = std::sync::atomic::AtomicU64::new(0);
+        let planted_dir = dir.join("planted");
+        let mut plants = Vec::with_capacity(planted.len());
+        if !planted.is_empty() {
+            std::fs::create_dir_all(&planted_dir).map_err(|e| e.to_string())?;
+            let mut flags: Vec<String> = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections", "-DCIV3_TESTER", "-fPIC"].map(str::to_owned).to_vec();
+            flags.extend(["-I".to_owned(), self.root.join("civ3/include").display().to_string(), "-I".to_owned(), self.root.join("platform/include").display().to_string()]);
+            flags.extend(inc.iter().cloned());
+            flags.push("-DCIV3_DEFINE=__attribute__((weak))".to_owned());
+            for (k, text) in planted.iter().enumerate() {
+                plants.push(Job { src: write_if_changed(&planted_dir.join(format!("{k:03}.cpp")), text), flags: flags.clone() });
+            }
+        }
+        let start = std::time::Instant::now();
+        let results = civ3_gen::build::par_map(jobs.len() + plants.len(), self.jobs, |k| {
+            if k < jobs.len() {
+                let job = &jobs[k];
+                let done = self.compile_object(job).map(|(obj, _)| obj);
+                common_done.fetch_max(start.elapsed().as_millis() as u64, std::sync::atomic::Ordering::Relaxed);
+                done
+            } else {
+                let plant = &plants[k - jobs.len()];
+                self.compile_plant(plant, &plant.src.with_extension("so"))
+            }
+        });
+        if !planted.is_empty() {
+            eprintln!("the common build's objects done at {:.1}s, the {} rounds' at {:.1}s", common_done.load(std::sync::atomic::Ordering::Relaxed) as f64 * 1e-3, planted.len(), start.elapsed().as_secs_f64());
+        }
+        let mut objs = Vec::with_capacity(results.len());
+        for r in results {
+            objs.push(r?);
+        }
+        let plants = objs.split_off(jobs.len());
         // The hand-written objects in an archive: the linker takes the ones the
         // table names, and drops the functions in them that nothing calls, so a
         // run that tests some of them does not need the recompiled functions the
@@ -221,21 +254,28 @@ impl Build {
             let archive = dir.join("handwritten.a");
             let _ = std::fs::remove_file(&archive);
             self.sh(Command::new("ar").arg("rcs").arg(&archive).args(&objs[nlifted..]))?;
-            link.push(archive);
+            if planted.is_empty() {
+                link.push(archive);
+            } else {
+                link.extend(["-Wl,--whole-archive".into(), archive, "-Wl,--no-whole-archive".into()]);
+            }
         }
         let so = dir.join("under-test.so");
         let tmp = dir.join("under-test.so.tmp");
-        self.sh(Command::new(&self.cxx).arg("-shared").arg("-o").arg(&tmp).args(&link).args(["-Wl,--gc-sections", "-Wl,--as-needed", "-lpthread", "-lm", "-ldl", "-lgcc_s"]))?;
+        let gc: &[&str] = if planted.is_empty() { &["-Wl,--gc-sections"] } else { &[] };
+        self.sh(Command::new(&self.cxx).arg("-shared").arg("-o").arg(&tmp).args(&link).args(gc).args(["-Wl,--as-needed", "-lpthread", "-lm", "-ldl", "-lgcc_s"]))?;
         std::fs::rename(&tmp, &so).map_err(|e| e.to_string())?;
-        Ok(so)
+        Ok(Compiled { so, plants })
     }
 }
 
-/// Opens the shared object, for this process and those it forks.
-pub fn open(so: &Path) -> *mut libc::c_void {
+/// Opens the shared object, for this process and those it forks. Global where
+/// planted bugs' objects are to find its functions.
+pub fn open(so: &Path, global: bool) -> *mut libc::c_void {
     let path = std::ffi::CString::new(so.to_str().unwrap()).unwrap();
+    let scope = if global { libc::RTLD_GLOBAL } else { libc::RTLD_LOCAL };
     unsafe {
-        let handle = libc::dlopen(path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
+        let handle = libc::dlopen(path.as_ptr(), libc::RTLD_NOW | scope);
         if handle.is_null() {
             panic!("{}: {}", so.display(), std::ffi::CStr::from_ptr(libc::dlerror()).to_string_lossy());
         }

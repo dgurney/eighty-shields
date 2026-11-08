@@ -1431,6 +1431,13 @@ impl Edge {
     }
 }
 
+/// The flag-passing cases alone, which the self-check plants lifter bugs under.
+pub fn flag_passing() -> Vec<Test> {
+    let mut e = Edge { tests: Vec::new(), cc_cursor: 0 };
+    e.flag_passing();
+    e.tests
+}
+
 pub fn generate() -> Vec<Test> {
     let mut e = Edge { tests: Vec::new(), cc_cursor: 0 };
     e.shifts();

@@ -11,12 +11,12 @@
 //! and blobs as a u32 length and their bytes.
 
 use crate::bail;
-use crate::cfg::Program;
+use crate::cfg::{FlagBug, Program};
 use crate::emit::{ModuleInfo, analyze_flags, analyze_returns};
-use crate::lift::{FLAGS, FunctionLifter, iced_flag};
+use crate::lift::{FLAGS, FunctionLifter, flag_call_sites, iced_flag};
 use crate::metadata::{Metadata, metadata_for};
 use crate::pe::{Image, Section};
-use crate::util::{FxMap, RecompileError, Res, read_file};
+use crate::util::{FxMap, FxSet, RecompileError, Res, read_file};
 use iced_x86::FlowControl as F;
 use rayon::prelude::*;
 
@@ -243,6 +243,7 @@ pub struct LiftRequest {
     pub switches: Vec<(u32, Vec<u32>)>,
     pub hand_written: Vec<(u32, String)>,
     pub named: Vec<(u32, String)>,
+    pub flag_bug: FlagBug,
 }
 
 /// What Build.lift gives: the warnings, each with the mnemonic that
@@ -271,6 +272,7 @@ pub fn lift_tests(code: &[u8], request: &LiftRequest) -> Res<(Lifted, Program)> 
         ..Image::default()
     };
     let mut prog = Program::new(img, &Metadata::default())?;
+    prog.flag_bug = request.flag_bug;
     prog.switch.extend(request.switches.iter().cloned());
     let mut entries: Vec<u32> = request.snippets.iter().map(|s| s.0).collect();
     entries.sort_unstable();
@@ -305,6 +307,10 @@ pub fn lift_tests(code: &[u8], request: &LiftRequest) -> Res<(Lifted, Program)> 
         );
     }
     let live = analyze_flags(&mut prog)?;
+    if prog.flag_bug == FlagBug::ReturnsStopAtTails {
+        let called: FxSet<u32> = prog.funcs().flat_map(|f| flag_call_sites(&prog, f, &live[&f.entry])).filter_map(|s| s.1).collect();
+        prog.flag_return_funcs.retain(|f| called.contains(f));
+    }
     analyze_returns(&mut prog, &mut warnings)?;
     let hand: rustc_hash::FxHashSet<u32> = request.hand_written.iter().map(|h| h.0).collect();
     let todo: Vec<u32> = entries

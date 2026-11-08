@@ -94,7 +94,7 @@ pub struct Allow {
     pub known_fill: bool,
 }
 
-const NONE: Allow = Allow {
+pub const NONE: Allow = Allow {
     kinds: 0,
     fsw: 0,
     st: &[],

@@ -64,6 +64,7 @@ fn run(args: &[String], suite: Option<&dyn OverridesSuite>) {
         jobs: std::thread::available_parallelism().map_or(1, |n| n.get()),
         game: std::env::var_os("CIV3_DIR").map(PathBuf::from),
         data: std::env::temp_dir(),
+        corpus: crate::build::Corpus::Default,
     };
     let (mut programs_path, mut game, mut digest): (_, Option<PathBuf>, Option<PathBuf>) = (None, None, None);
     let (mut do_lift, mut dump_state, mut make_only, mut data) = (false, None, false, None);

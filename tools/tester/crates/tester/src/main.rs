@@ -8,6 +8,7 @@ mod coverage;
 mod cxx;
 mod heavy;
 mod report;
+mod selfcheck;
 mod work;
 
 use civ3_gen::build::{self, Options};
@@ -41,6 +42,7 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
                    [--blocks N] [--funcs N] [--seed N] [-j N] [--filter REGEX] [--corpus PATH]...
                    [-D NAME=VALUE]... [--max-print N] [--all-failures] [--ignore-known-counts]
                    [--fill-traces N] [--long] [--keep-specs [REGEX]] [--again] [-v]
+       civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]
        civ3-tester replay <spec> <shared object> [max failures printed per test]";
 
 pub struct Args {
@@ -77,7 +79,7 @@ fn repo_root() -> PathBuf {
     }
 }
 
-fn default_build_dir(root: &Path) -> PathBuf {
+pub fn default_build_dir(root: &Path) -> PathBuf {
     use sha2::{Digest, Sha256};
     let cache = std::env::var_os("XDG_CACHE_HOME").map_or_else(|| PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache"), PathBuf::from);
     let real = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_owned());
@@ -85,7 +87,7 @@ fn default_build_dir(root: &Path) -> PathBuf {
     cache.join("civ3-difftest").join(format!("{}-{tag}", real.file_name().unwrap().to_str().unwrap())).join("tester")
 }
 
-fn parse_args(argv: &[String], root: &Path) -> Args {
+pub fn parse_args(argv: &[String], root: &Path) -> Args {
     let default_game = std::env::var_os("CIV3_DIR").map_or_else(|| root.join("game_gog"), PathBuf::from);
     let mut a = Args {
         game: default_game,
@@ -192,13 +194,13 @@ fn parse_args(argv: &[String], root: &Path) -> Args {
     a
 }
 
-fn die(msg: &str) -> ! {
+pub fn die(msg: &str) -> ! {
     eprintln!("{msg}");
     std::process::exit(2)
 }
 
 /// Rejects expensive tracing before waiting for the lock or compiling.
-fn check_tracing(a: &Args) {
+pub fn check_tracing(a: &Args) {
     if a.long {
         return;
     }
@@ -213,18 +215,18 @@ fn check_tracing(a: &Args) {
 }
 
 /// The time of each part of a run, as it goes.
-struct Phases {
+pub struct Phases {
     last: Instant,
     start: Instant,
 }
 
 impl Phases {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let now = Instant::now();
         Phases { last: now, start: now }
     }
 
-    fn done(&mut self, what: &str) {
+    pub fn done(&mut self, what: &str) {
         let now = Instant::now();
         eprintln!("{what} in {:.1}s", (now - self.last).as_secs_f64());
         self.last = now;
@@ -235,7 +237,7 @@ fn replay(argv: &[String]) -> i32 {
     if argv.len() < 2 {
         die(USAGE);
     }
-    cxx::open(Path::new(&argv[1]));
+    cxx::open(Path::new(&argv[1]), false);
     let mut args = vec!["replay".to_owned(), argv[0].clone()];
     args.extend(argv.get(2).cloned());
     civ3_engine::driver::text_main(&args)
@@ -243,19 +245,24 @@ fn replay(argv: &[String]) -> i32 {
 
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    if argv.first().map(String::as_str) == Some("replay") {
-        std::process::exit(replay(&argv[1..]));
+    match argv.first().map(String::as_str) {
+        Some("replay") => std::process::exit(replay(&argv[1..])),
+        Some("selfcheck") => std::process::exit(run(&argv[1..], true)),
+        _ => std::process::exit(run(&argv, false)),
     }
-    std::process::exit(run(&argv));
 }
 
-fn pool(jobs: usize) -> rayon::ThreadPool {
+pub fn pool(jobs: usize) -> rayon::ThreadPool {
     rayon::ThreadPoolBuilder::new().num_threads(jobs.max(1)).build().expect("the recompiler's threads")
 }
 
-fn run(argv: &[String]) -> i32 {
+/// `selfcheck_only`: the self-check, on a build of only its functions' tests.
+fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     let root = repo_root();
-    let a = parse_args(argv, &root);
+    let mut a = parse_args(argv, &root);
+    if selfcheck_only {
+        a = selfcheck::options(a, &root, &modules());
+    }
     if let Some(n) = a.fill_traces {
         unsafe { std::env::set_var("DIFFTEST_FILL_TRACES", n.to_string()) };
     } else if std::env::var_os("DIFFTEST_FILL_TRACES").is_none() {
@@ -289,6 +296,13 @@ fn run(argv: &[String]) -> i32 {
         jobs: a.jobs,
         game: Some(a.game.clone()),
         data: build_dir.clone(),
+        corpus: if selfcheck_only {
+            build::Corpus::Paths(Vec::new())
+        } else if a.corpus.is_empty() {
+            build::Corpus::Default
+        } else {
+            build::Corpus::Paths(a.corpus.clone())
+        },
     };
     let on_overrides = a.suites.iter().any(|s| s == "overrides");
     let made = build::make_tests(&options, &programs, on_overrides.then_some(&suite as &dyn OverridesSuite));
@@ -323,6 +337,8 @@ fn run(argv: &[String]) -> i32 {
         defines: a.defines.clone(),
         cxx: std::env::var("CXX").unwrap_or_else(|_| "g++".to_owned()),
     };
+    let rounds = selfcheck_only.then(|| selfcheck::Rounds::new(&root, &modules(), &tests, &suite.waits.lock().unwrap()));
+    let planted: Vec<String> = rounds.as_ref().map_or_else(Vec::new, |r| r.sources());
     let hand = cxx::HandWritten {
         names: hand_names.clone(),
         named,
@@ -350,7 +366,9 @@ fn run(argv: &[String]) -> i32 {
         }
         work::KeepSpecs { dir: build_dir.clone(), filter: (!re.is_empty()).then(|| civ3_gen::regex::Regex::new(re)), layout }
     });
-    let work_list: Vec<usize> = tests.iter().filter(|t| t.variant_of.is_none()).map(|t| t.tid).collect();
+    let work_list: Vec<usize> = if selfcheck_only { Vec::new() } else { tests.iter().filter(|t| t.variant_of.is_none()).map(|t| t.tid).collect() };
+    let planted_runs = rounds.as_ref().map_or_else(Vec::new, |r| r.runs(&tests));
+    let slot_count = tests.len() + planted_runs.iter().map(|r| 1 + tests[r.test].variants.len()).sum::<usize>();
     let plan = work::Plan {
         tests: &tests,
         work: work_list,
@@ -366,21 +384,26 @@ fn run(argv: &[String]) -> i32 {
         fs_base: h::FS_BASE as u32,
         regions: [small, big],
         keep,
+        planted: planted_runs,
     };
 
     let mut opened: *mut libc::c_void = std::ptr::null_mut();
     loop {
-        let so = builder.compile(&lifted.funcs, &hand).unwrap_or_else(|e| {
+        let compiled = builder.compile(&lifted.funcs, &hand, &planted).unwrap_or_else(|e| {
             eprintln!("{e}");
             std::process::exit(1)
         });
-        phases.done("compiled");
+        phases.done(if planted.is_empty() { "compiled" } else { "compiled, with the planted bugs" });
         if !opened.is_null() {
             unsafe { libc::dlclose(opened) };
         }
-        opened = cxx::open(&so);
-        let shared = work::Shared::new(tests.len(), a.jobs);
-        if let Err(e) = work::run(&plan, &shared, a.jobs) {
+        opened = cxx::open(&compiled.so, !planted.is_empty());
+        let mut patches = rounds.is_some().then(|| selfcheck::patch::Patches::load(&compiled.so, opened, &compiled.plants));
+        if rounds.is_some() {
+            phases.done("opened the planted bugs");
+        }
+        let shared = work::Shared::new(slot_count, a.jobs);
+        if let Err(e) = work::run(&plan, &mut patches, &shared, a.jobs) {
             eprintln!("{e}");
             return 1;
         }
@@ -403,6 +426,11 @@ fn run(argv: &[String]) -> i32 {
             tests[longest].desc
         );
         phases.done("ran");
+        if selfcheck_only {
+            let bad = rounds.as_ref().unwrap().report(&plan.planted, &shared, &tests) + selfcheck::bookkeeping(&a, &root, &build_dir, &mut phases);
+            eprintln!("{:.1}s in all", phases.start.elapsed().as_secs_f64());
+            return (bad != 0) as i32;
+        }
         let path = build_dir.join("report.txt");
         let input = report::Input {
             tests: &tests,

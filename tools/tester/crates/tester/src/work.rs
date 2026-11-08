@@ -5,6 +5,7 @@
 use civ3_engine::driver::{self, Layout, TestRun};
 use civ3_engine::fillcheck::{Apart, FillCounts};
 use civ3_engine::results::{Counts, Sink};
+use crate::selfcheck::patch::Patches;
 use civ3_gen::harness::Test;
 use std::collections::HashMap;
 use std::io::Write;
@@ -120,6 +121,9 @@ struct ShmSink {
     at: usize,
     used: *const AtomicU64,
     slots: *mut TestSlot,
+    /// The ids of the run's own tests end here: for the planted bugs' runs of them,
+    /// whose failures are expected, only the counts are kept.
+    reported: u32,
 }
 
 impl ShmSink {
@@ -170,6 +174,9 @@ impl ShmSink {
 
 impl Sink for ShmSink {
     fn differs(&mut self, known: bool, id: u32, state: u32, fields: &str, faults: Option<(u64, u64)>) {
+        if id >= self.reported {
+            return;
+        }
         self.u8(R_DIFFERS);
         self.u8(known as u8);
         self.u32(id);
@@ -182,6 +189,9 @@ impl Sink for ShmSink {
     }
 
     fn not_compared(&mut self, id: u32, state: u32, why: &str, lifted: &str, reference: &str, lifted_fault: u64, reference_fault: u64, eip: u32) {
+        if id >= self.reported {
+            return;
+        }
         self.u8(R_SKIPPED);
         self.u32(id);
         self.u32(state);
@@ -194,12 +204,18 @@ impl Sink for ShmSink {
     }
 
     fn reached(&mut self, id: u32, state: u32) {
+        if id >= self.reported {
+            return;
+        }
         self.u8(R_REACHED);
         self.u32(id);
         self.u32(state);
     }
 
     fn fill_state(&mut self, id: u32, state: u32, cause: &str, fields: &str, apart: &Apart) {
+        if id >= self.reported {
+            return;
+        }
         self.u8(R_FILL);
         self.u32(id);
         self.u32(state);
@@ -231,6 +247,9 @@ impl Sink for ShmSink {
     }
 
     fn cover(&mut self, id: u32, blocks: &[(u32, u32)]) {
+        if id >= self.reported {
+            return;
+        }
         self.u8(R_COVER);
         self.u32(id);
         self.u32(blocks.len() as u32);
@@ -419,6 +438,17 @@ pub struct Plan<'a> {
     /// Where to keep the specs of the tests whose group or description this
     /// matches, for debugging; the layout's lines come first.
     pub keep: Option<KeepSpecs>,
+    /// The planted bugs' runs of tests, which the workers take after `work`.
+    pub planted: Vec<PlantedRun>,
+}
+
+/// A test's run with a planted bug on. Its variants' results are in the slots from
+/// `first_slot`, in the driver's order.
+#[derive(Clone, Copy)]
+pub struct PlantedRun {
+    pub plant: usize,
+    pub test: usize,
+    pub first_slot: usize,
 }
 
 pub struct KeepSpecs {
@@ -427,11 +457,14 @@ pub struct KeepSpecs {
     pub layout: Vec<String>,
 }
 
-fn worker(plan: &Plan, shared: &Shared, index: usize, start: Instant) {
+fn worker(plan: &Plan, patches: &mut Option<Patches>, shared: &Shared, index: usize, start: Instant) {
     let control = shared.control();
     let slot = &control.workers[index];
     // The driver's sink, and what this loop adds to it between tests.
-    let sink = Box::into_raw(Box::new(ShmSink { arena: shared.arenas[index], at: 0, used: &slot.used, slots: shared.slots }));
+    let sink = Box::into_raw(Box::new(ShmSink { arena: shared.arenas[index], at: 0, used: &slot.used, slots: shared.slots, reported: plan.tests.len() as u32 }));
+    if let Some(p) = patches {
+        p.writable();
+    }
     driver::setup(
         Layout {
             code_base: plan.code_base,
@@ -447,13 +480,25 @@ fn worker(plan: &Plan, shared: &Shared, index: usize, start: Instant) {
     let mut make_micros = 0u64;
     loop {
         let k = control.next.fetch_add(1, Ordering::Relaxed);
-        if k >= plan.work.len() {
+        if k >= plan.work.len() + plan.planted.len() {
             break;
         }
-        let t = &plan.tests[plan.work[k]];
-        slot.current.store(plan.work[k] as u64 + 1, Ordering::Relaxed);
-        let d = crate::conv::driver_test(t, plan.tests, plan.symbols, plan.masked, plan.nstates);
-        let mut spec = keep_spec(plan, t, &d);
+        let (test, planted) = if k < plan.work.len() {
+            (plan.work[k], None)
+        } else {
+            let planted = plan.planted[k - plan.work.len()];
+            patches.as_mut().unwrap().select(planted.plant);
+            (planted.test, Some(planted))
+        };
+        let t = &plan.tests[test];
+        slot.current.store(test as u64 + 1, Ordering::Relaxed);
+        let mut d = crate::conv::driver_test(t, plan.tests, plan.symbols, plan.masked, plan.nstates);
+        let mut spec = if planted.is_none() { keep_spec(plan, t, &d) } else { None };
+        if let Some(planted) = planted {
+            for (v, variant) in d.variants.iter_mut().enumerate() {
+                variant.id = (planted.first_slot + v) as u32;
+            }
+        }
         driver::begin_test(t.big);
         let mut run = TestRun::new(&d, plan.max_print);
         let mut states = t.states(plan.seed, plan.nstates);
@@ -498,7 +543,7 @@ fn worker(plan: &Plan, shared: &Shared, index: usize, start: Instant) {
             f.write_all(b"E\n").unwrap();
         }
         let sink = unsafe { &mut *sink };
-        if found_states != 0 {
+        if found_states != 0 && planted.is_none() {
             sink.findings(t.tid as u32, found_states, &found);
         }
         sink.publish();
@@ -538,7 +583,7 @@ fn tail(fd: i32) -> String {
 }
 
 /// Forks the workers and waits for them. An error names the test a failed one ran.
-pub fn run(plan: &Plan, shared: &Shared, workers: usize) -> Result<(), String> {
+pub fn run(plan: &Plan, patches: &mut Option<Patches>, shared: &Shared, workers: usize) -> Result<(), String> {
     let mut pids = Vec::with_capacity(workers);
     let mut stderrs = Vec::with_capacity(workers);
     let start = Instant::now();
@@ -554,7 +599,7 @@ pub fn run(plan: &Plan, shared: &Shared, workers: usize) -> Result<(), String> {
             if captured {
                 unsafe { libc::dup2(err, 2) };
             }
-            driver::on_test_thread(|| worker(plan, shared, k, start));
+            driver::on_test_thread(|| worker(plan, patches, shared, k, start));
             unsafe { libc::_exit(0) };
         }
         pids.push(pid);

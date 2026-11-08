@@ -238,6 +238,22 @@ fn decode_table(img: &Image, va: u32, vsize: u32) -> CodeTable {
     }
 }
 
+/// A bug in passing flags between functions, planted by the self-check to see
+/// its flag-passing tests catch it: the game's build never sets one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FlagBug {
+    #[default]
+    None,
+    /// Tail jumps do not publish the flags their target reads on entry.
+    TailsKeepFlags,
+    /// Only conditional tail jumps do not.
+    ConditionalTailsKeepFlags,
+    /// Flag returns are not passed on to tail-jump targets.
+    ReturnsStopAtTails,
+    /// Calls take no flags to their callee.
+    CallsReadNoFlags,
+}
+
 pub struct Program {
     pub img: Image,
     tables: Vec<CodeTable>,
@@ -258,6 +274,7 @@ pub struct Program {
     /// Flags passed across calls, see emit::analyze_flags.
     pub flag_call_sites: FxSet<u32>,
     pub flag_return_funcs: FxSet<u32>,
+    pub flag_bug: FlagBug,
     pub flag_entry_funcs: FxMap<u32, u8>,
     /// Returns through a stack slot other than the one the caller's call
     /// wrote, as (function, ret address), and the functions such a return can
@@ -384,6 +401,7 @@ impl Program {
             code_pointers: FxSet::default(),
             flag_call_sites: FxSet::default(),
             flag_return_funcs: FxSet::default(),
+            flag_bug: FlagBug::None,
             flag_entry_funcs: FxMap::default(),
             far_rets: FxSet::default(),
             return_frames: FxSet::default(),

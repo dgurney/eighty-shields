@@ -3,7 +3,7 @@
 
 use crate::generate::{copy_entries, generate, resolve, Generated, Waited};
 use crate::registry::{Dedicated, KindDecl, Module, Registry, DEDICATED};
-use civ3_gen::build::Options;
+use civ3_gen::build::{Corpus, Options};
 use civ3_gen::cli::OverridesSuite;
 use civ3_gen::harness::{Snip, Test};
 use civ3_gen::program::Program;
@@ -65,7 +65,7 @@ impl OverridesSuite for Suite {
         let prog = programs.iter().find(|p| p.exe == crate::generate::EXE).expect("the game's program");
         std::fs::create_dir_all(&o.data).unwrap();
         let game = o.game.as_ref().expect("the overrides suite needs --game or CIV3_DIR");
-        let Generated { tests, hand_written, named, header, waits, masked, places, image } = generate(self.reg, self.tables, prog, &self.root, game, &o.data, o.filter.as_deref());
+        let Generated { tests, hand_written, named, header, waits, masked, places, image } = generate(self.reg, self.tables, prog, &self.root, game, &o.data, o.filter.as_deref(), &o.corpus);
         *self.masked.lock().unwrap() = masked;
         *self.waits.lock().unwrap() = waits;
         *self.names.lock().unwrap() = Names { hand_written, named, header, places, image };
@@ -125,6 +125,7 @@ fn plan(suite: &Suite, args: &[String]) {
         jobs: 1,
         game: std::env::var_os("CIV3_DIR").map(PathBuf::from),
         data: std::env::temp_dir(),
+        corpus: Corpus::Default,
     };
     let tests = suite.generate(&programs, &o);
     let mut names: Vec<String> = Vec::new();

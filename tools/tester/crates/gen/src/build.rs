@@ -33,6 +33,15 @@ pub fn par_map<T: Send>(n: usize, jobs: usize, f: impl Fn(usize) -> T + Sync) ->
     slots.into_iter().map(|m| m.into_inner().unwrap().unwrap()).collect()
 }
 
+/// The files of the dedicated tests.
+#[derive(Clone)]
+pub enum Corpus {
+    /// The game's folders and the saved games beside the checkout.
+    Default,
+    /// These paths: none for the edge cases alone, as the self-check runs them.
+    Paths(Vec<String>),
+}
+
 pub struct Options {
     pub suites: Vec<String>,
     pub states: usize,
@@ -46,6 +55,7 @@ pub struct Options {
     pub game: Option<PathBuf>,
     /// Where the overrides suite keeps its larger inputs.
     pub data: PathBuf,
+    pub corpus: Corpus,
 }
 
 impl Options {
@@ -133,7 +143,7 @@ pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn crate::c
 
 /// The kept tests, each with its variants among them, and the tests that a
 /// variant among them runs in, which must run for it.
-fn link_variants(tests: Vec<Test>, keep: &[bool]) -> Vec<Test> {
+pub fn link_variants(tests: Vec<Test>, keep: &[bool]) -> Vec<Test> {
     let mut order = Vec::new();
     let mut seen = vec![false; tests.len()];
     for (k, t) in tests.iter().enumerate() {

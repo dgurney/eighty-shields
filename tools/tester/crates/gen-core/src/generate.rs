@@ -655,8 +655,26 @@ fn matching(game: &Overrides, test_only: &Overrides, pattern: &Regex) -> HashSet
     out
 }
 
+/// __main__'s default of --corpus.
+fn default_corpus(root: &Path, game_dir: &Path) -> Vec<String> {
+    let gog = root.join("game_gog");
+    let mut corpus = vec![game_dir.to_str().unwrap().to_owned()];
+    if gog.is_dir() {
+        corpus.push(gog.to_str().unwrap().to_owned());
+    }
+    let mut saves: Vec<String> = std::fs::read_dir(root)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|f| f.to_lowercase().ends_with(".sav"))
+        .map(|f| root.join(f).to_str().unwrap().to_owned())
+        .collect();
+    saves.sort_unstable();
+    corpus.extend(saves);
+    corpus
+}
+
 /// What `generate` needs: the data of the repository, and the game's program.
-pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program, root: &Path, game_dir: &Path, data_dir: &Path, filter: Option<&str>) -> Generated {
+pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program, root: &Path, game_dir: &Path, data_dir: &Path, filter: Option<&str>, corpus: &civ3_gen::build::Corpus) -> Generated {
     REGISTRY.set(reg).ok().expect("one registry a run");
     // The real scenarios' records, which the generators take as the base of theirs.
     civ3_gen_checks::real_biq::load(game_dir.to_str().unwrap());
@@ -738,20 +756,10 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
     // does: the others' files would be read for nothing.
     let sides = filter.is_none_or(sides_possible);
     let dedicated_on = |group: &str| sides || pattern.as_ref().is_none_or(|p| p.search(group));
-    // __main__'s default of --corpus.
-    let gog = root.join("game_gog");
-    let mut corpus = vec![game_dir.to_str().unwrap().to_owned()];
-    if gog.is_dir() {
-        corpus.push(gog.to_str().unwrap().to_owned());
-    }
-    let mut saves: Vec<String> = std::fs::read_dir(root)
-        .unwrap()
-        .map(|e| e.unwrap().file_name().into_string().unwrap())
-        .filter(|f| f.to_lowercase().ends_with(".sav"))
-        .map(|f| root.join(f).to_str().unwrap().to_owned())
-        .collect();
-    saves.sort_unstable();
-    corpus.extend(saves);
+    let corpus = match corpus {
+        civ3_gen::build::Corpus::Paths(paths) => paths.clone(),
+        civ3_gen::build::Corpus::Default => default_corpus(root, game_dir),
+    };
     let picked = pattern.as_ref().map(|p| matching(&game, &test_only, p));
     let mut g = Gen {
         reg,

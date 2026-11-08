@@ -13,7 +13,7 @@
 //! rc/guest.h. The direction flag lives in the context too (c.df).
 
 use crate::bail;
-use crate::cfg::{Block, Function, Insn, Kind, Program, register_name, unique, with_info};
+use crate::cfg::{Block, FlagBug, Function, Insn, Kind, Program, register_name, unique, with_info};
 use crate::emit::ModuleInfo;
 use crate::pe::Import;
 use crate::registers::{instruction_masks, kept, mask as register_mask, mergeable};
@@ -408,6 +408,9 @@ pub fn flag_rw(prog: &Program, f: &Function, ins: &Insn) -> (u8, u8) {
     let i = &ins.i;
     let mn = ins.mn();
     let fc = i.flow_control();
+    if prog.flag_bug == FlagBug::CallsReadNoFlags && fc == F::Call {
+        return (0, ALL_FLAGS);
+    }
     if matches!(fc, F::Call | F::IndirectCall) {
         let rd = if i.op0_kind() == OK::NearBranch32 {
             entry_flags(prog, i.near_branch_target() as u32)
@@ -1115,7 +1118,9 @@ impl<'a> FunctionLifter<'a> {
             }
             Kind::Tail => {
                 let target = b.target.unwrap();
-                self.publish_entry_flags(target, true);
+                if self.prog.flag_bug != FlagBug::TailsKeepFlags {
+                    self.publish_entry_flags(target, true);
+                }
                 self.w("RC_SYNC_OUT;");
                 let call = format!(
                     "{}{}(c);{}",
@@ -1134,7 +1139,11 @@ impl<'a> FunctionLifter<'a> {
                 match k {
                     Kind::Jcc => self.w(&format!("if ({cexpr}) {}", Self::goto(target))),
                     Kind::Tailcc => {
-                        let publish = self.publish_entry_flags(target, false);
+                        let publish = if matches!(self.prog.flag_bug, FlagBug::TailsKeepFlags | FlagBug::ConditionalTailsKeepFlags) {
+                            String::new()
+                        } else {
+                            self.publish_entry_flags(target, false)
+                        };
                         let line = format!(
                             "if ({cexpr}) {{ {publish}RC_SYNC_OUT; {}{}(c);{} return; }}",
                             self.audit_calling(),
