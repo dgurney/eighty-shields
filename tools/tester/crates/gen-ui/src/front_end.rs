@@ -1,0 +1,446 @@
+//! front_end.py: the front end (civ3/ui/front_end.cpp, civ3/ui/civilopedia.cpp).
+//!
+//! - world-setup: the world setup screen: its vtable's run (0x110) and redraw (0x124), its two buttons
+//!   and the seed's text field (shown, 4; hidden, 8; and others), the seed's text and the choices.
+//! - player-setup: the player setup screen: its vtable, controls and the scenario's civilizations' list
+//!   (none).
+//! - civilopedia: the Civilopedia: its vtable's run (0x110) and redraw (0x124), the entry shown, the
+//!   kinds' tables of entries, the history's step, whether it opened, and its entries (a vtable whose
+//!   0x14 leaves a page, a key of KEYS, a kind and its page); and for the three, the picture that
+//!   pcx_read's stub gives (hall_of_fame.HOF_IMAGE); and its two scroll bars' vtables (8).
+//! - pedia-row, pedia-kind: an index of the kinds' tables of entries (their rows, 8 each, and the 0x11
+//!   kinds), which a link looks up: the game's links name only those.
+//! - setup-leaders, setup-human-leader: a scenario's LEAD record (one, as the player setup reads only
+//!   the human's: whether it has its own name, the name, its gender and its difficulty, -2 for any) and
+//!   the human's index among them, none (-1) or the first.
+//! - main-loop: quit_game, mostly 0 (now and then 1, a quit before the loop shows the menu again), and
+//!   the times the player backs out of a new game's set-up (gen_overrides.GAME_QUIT_MARK), none to three
+//!   more, so that the main loop of a quick start and the world setup's loop end as the game's do; and
+//!   the game's popup (get_popup_form's stub's, city_turn.POPUP_FORM), in which the loop shows its
+//!   messages (its text, 0x170, and its showing's slot, 0x184); and where a pending join is
+//!   (gen_overrides.GAME_JOIN_AT), which the session's run ends.
+//! - title-art: the popups' background surface that the title's art set last (popup_13dc's, none or
+//!   popup_background_surface), and the picture that pcx_read's stub gives the art's surface.
+//! - pedia-key: one of KEYS, or another.
+//! - pedia-file: the file the Civilopedia read last, so that its reading returns early:
+//!   Text\Civilopedia.txt's hundreds of concepts would fill the tester's heap. The golden master's menus
+//!   and interface sessions check the whole reading, by the pages it draws.
+//! - pedia-<kind>: the scenario's records that the Civilopedia's reading makes entries of, as many as a
+//!   scenario file with the fewest has (14 terrains, as the game's), with their count (COUNTS), each with
+//!   a name and a key or none, at their sizes and offsets.
+
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
+
+use civ3_gen::args::{Kind, Val};
+use civ3_gen::harness::BIG;
+use civ3_gen::state::{Sparse, M32};
+use civ3_gen_checks::real_biq;
+use civ3_gen_controls::ui_parts::begin;
+use civ3_gen_core::registry::{KindDecl, Module};
+use civ3_gen_engine::common::{self, *};
+use civ3_gen_stubs::consts::{ART_SIZE, GAME_JOIN_AT, GAME_QUIT_AT, GAME_QUIT_MAGIC, GAME_QUIT_MARK};
+use civ3_gen_stubs::files_stubs::{FS_PROFILE, FS_PTR, PROFILE_ENTRY, PROFILE_KEY, PROFILE_VALUE};
+use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
+use civ3_gen_units::{ljust, pick, place as place_bytes, place_sparse, read32};
+use civ3_gen_world::cx::Cx;
+use civ3_gen_world::files::one_file;
+
+use crate::ui;
+
+// The text files' key indexes (text.py's): how many, their size and count.
+const TEXT_INDEXES: i64 = 4;
+const TEXT_INDEX_SIZE: i64 = 0x124;
+const TEXT_INDEX_COUNT: i64 = 0x108;
+// The records' sizes and their names' and keys' offsets.
+const RECORDS: [(&str, usize, usize, usize); 8] = [
+    ("pedia-techs", 0x74, 4, 0x24),
+    ("pedia-buildings", 0x110, 0x44, 0x64),
+    ("pedia-goods", 0x5c, 4, 0x1c),
+    ("pedia-units", 0x138, 8, 0x28),
+    ("pedia-jobs", 0x74, 4, 0x24),
+    ("pedia-terrains", 0xf0, 0xc, 0x2c),
+    ("pedia-governments", 0x1e8, 0x2c, 0x6c),
+    ("pedia-civilizations", 0x974, 0x9c, 0x54),
+];
+const LEAD_SIZE: usize = 0x6c;
+const PEDIA_AT: i64 = 0x200000;
+const PEDIA_TEXTS: &[u8] = b"c.txt";
+const PEDIA_ROWS: [i64; 4] = [0, 1, 2, 7];
+const PEDIA_KINDS: [i64; 5] = [0, 1, 6, 0xd, 0x10];
+// NewGame's world seed's name (game.h), 10 bytes.
+const NEW_GAME_SEED_NAME: i64 = 0x1BC;
+const KEYS: [&[u8]; 4] = [b"TECH_Bronze_Working", b"PRTO_Warrior", b"GCON_Cities", b"BLDG_Palace"];
+// The scenario's count of each kind's records (a global the read sums entries by) and its section,
+// whose counts in the install's scenario files are the real ones.
+const COUNTS: [(&str, &str, &str); 7] = [
+    ("pedia-techs", "scenario_tech_count", "TECH"),
+    ("pedia-buildings", "scenario_building_count", "BLDG"),
+    ("pedia-goods", "scenario_good_count", "GOOD"),
+    ("pedia-units", "scenario_unit_type_count", "PRTO"),
+    ("pedia-jobs", "scenario_worker_job_count", "TFRM"),
+    ("pedia-governments", "scenario_government_count", "GOVT"),
+    ("pedia-civilizations", "scenario_civilization_count", "RACE"),
+];
+
+/// The install's Civilopedia.txt (Conquests\Text), which civilopedia_read's states read where
+/// `pedia_text` found it: its name under the build's data folder (whose path has no white space, for
+/// the driver) and its bytes.
+struct Pedia {
+    link: String,
+    text: Arc<[u8]>,
+}
+static PEDIA: OnceLock<Option<Pedia>> = OnceLock::new();
+
+/// Finds the install's Civilopedia.txt for the reading's states. The driver takes the bytes held here,
+/// so the link Python makes is no more than a name on the wire.
+fn pedia_text(game_dir: &Path, data_dir: &Path) {
+    let path = game_dir.join("Conquests").join("Text").join("Civilopedia.txt");
+    let found = std::fs::read(path).ok().map(|text| Pedia { link: data_dir.join("civilopedia.txt").to_str().unwrap().to_owned(), text: text.into() });
+    PEDIA.set(found).ok().expect("one generation a run");
+}
+
+/// `ctx["pedia-read"]`: the file's texts are read by this state.
+struct PediaRead(bool);
+
+fn controls(cx: &mut Cx) -> R<i64> {
+    table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0xf0, "thiscall1"), (0x124, "thiscall0")])
+}
+
+/// The picture that pcx_read's stub gives the art (hall_of_fame.HOF_IMAGE): its width and height (slots
+/// 0xd8 and 0xdc), of a size from ART_SIZE.
+fn picture(cx: &mut Cx) -> R<()> {
+    let image = table(cx, &[(0xD8, "art_size"), (0xDC, "art_size")])?;
+    let mut bytes = d(image).to_vec();
+    bytes.resize(0x40, 0);
+    let at = place_bytes(cx, &bytes)?;
+    cx.st.write(HOF_IMAGE, &d(at));
+    cx.st.write(ART_SIZE, &d(cx.rng.choice(&[0, 22, 50, 300, 800])));
+    Ok(())
+}
+
+/// The screen's own surfaces (surface.h), which its constructor made and its art fills: without a jgl
+/// surface (+4) as constructed, or with the one an earlier showing left, whose fill (slot 0x44) a
+/// callback is. surface_init's stub makes none, so this is what the fill finds.
+fn surfaces(cx: &mut Cx, data: &mut Sparse, offsets: &[usize]) -> R<()> {
+    for at in offsets {
+        let jgl = if cx.rng.random() < 0.5 {
+            0
+        } else {
+            let t = table(cx, &[(0x44, "thiscall2")])?;
+            place_bytes(cx, &d(t))?
+        };
+        data.put(at + 4, &d(jgl));
+    }
+    Ok(())
+}
+
+fn world_setup(cx: &mut Cx) -> R<i64> {
+    picture(cx)?;
+    let mut data = Sparse::new(0x3d40);
+    data.put(0, &d(table(cx, &[(0x110, "window_run"), (0x124, "thiscall0")])?));
+    let control = controls(cx)?;
+    for at in [0x120c, 0x2bb0, 0x3284] {
+        data.put(at, &d(control));
+    }
+    let seed: &[u8] = cx.rng.choice(&[&b"0\0"[..], b"1234\0", b"abc\0", b"\0", b"007\0"]);
+    data.put(0x2b40, &d(place_bytes(cx, seed)?));
+    data.put(0x3c10, &d(cx.rng.choice(&[0, 2, 4, 5, 7])));
+    for at in (0x3c14..0x3c2c).step_by(4) {
+        data.put(at, &d(cx.rng.choice(&[-1, 0, 1, 2, 3, 5])));
+    }
+    data.put(0x3c30, &d(cx.rng.choice(&[-1, 0, 1])));
+    surfaces(cx, &mut data, &[0x3958])?;
+    place_sparse(cx, &data)
+}
+
+fn player_setup(cx: &mut Cx) -> R<i64> {
+    picture(cx)?;
+    let mut data = Sparse::new(0x6ca40);
+    data.put(0, &d(table(cx, &[(0x110, "window_run"), (0x124, "thiscall0")])?));
+    let control = controls(cx)?;
+    for at in [0x1010, 0x16e4, 0x1db8, 0x248c] {
+        data.put(at, &d(control));
+    }
+    for at in [0xf20, 0xf24] {
+        data.put(at, &d(cx.rng.choice(&[0x66, 0x11, 0])));
+    }
+    surfaces(cx, &mut data, &[0x778, 0x2b60])?;
+    // Its list of the scenario's civilizations and their count (0x6ca2c and 0x6ca30), which the art's
+    // load deletes and makes anew: none yet.
+    data.put(0x6CA2C, &[0; 8]);
+    place_sparse(cx, &data)
+}
+
+fn civilopedia(cx: &mut Cx) -> R<i64> {
+    picture(cx)?;
+    // The text files' key indexes (text_indexes, four of 0x124 bytes): none made, their counts 0, so that
+    // the reading of the Civilopedia's text seeks its keys line by line.
+    if let Some(indexes) = cx.places.get("text_indexes").copied() {
+        for k in 0..TEXT_INDEXES {
+            cx.st.write(indexes + TEXT_INDEX_SIZE * k + TEXT_INDEX_COUNT, &d(0));
+        }
+    }
+    // Its scroll bars, in place: their vtables' 8 that shows them.
+    let bar = table(cx, &[(0x8, "thiscall0")])?;
+    for g in ["civilopedia_text_scroll", "civilopedia_list_scroll"] {
+        cx.st.write(cx.places[g], &d(bar));
+    }
+    let mut data = Sparse::new(0x9200);
+    data.put(0, &d(table(cx, &[(0x110, "window_run"), (0x124, "thiscall0")])?));
+    // Its arrows' sprites (back, next and up: 0x3480, 0x3504 and 0x3588, 0x2c bytes apart), whose sizes
+    // (0x18) its buttons are laid out by and a failed cut leaves as they were: none yet, or as the art
+    // cuts them.
+    for (at, size) in [(0x3480, [0x10, 0x18]), (0x3504, [0x10, 0x18]), (0x3588, [0x18, 0x10])] {
+        for k in 0..3 {
+            let size = if cx.rng.random() < 0.6 { size } else { [0, 0] };
+            data.put(at + 0x2C * k + 0x18, &words(&size));
+        }
+    }
+    let count: i64 = cx.rng.choice(&[0, 1, 3, 5]);
+    let entry_vtable = table(cx, &[(0x8, "thiscall0"), (0x14, "thiscall0")])?;
+    let mut entries = Sparse::new(4 * (count as usize + 1));
+    for k in 0..count as usize + 1 {
+        let mut e = Sparse::new(0x134);
+        e.put(0, &d(entry_vtable));
+        let key = cx.rng.choice(&KEYS);
+        e.put(0x44, &[key, &[0]].concat());
+        e.put(0x10c, &d(cx.rng.choice(&[0, 5, 6, 0xd, 0xe, 0xf, 0x10])));
+        e.put(0x130, &[cx.rng.choice(&[0, 1, 0xff])]);
+        e.put(0x131, &[cx.rng.randrange_to(2) as u8]);
+        entries.put(4 * k, &d(place_sparse(cx, &e)?));
+    }
+    data.put(0x9070, &d(count));
+    data.put(0x9178, &d(place_sparse(cx, &entries)?));
+    data.put(0x360c, &d(cx.rng.choice(&[-1, 0, count])));
+    for k in 0..0x11 {
+        let row: Vec<i64> = (0..8).map(|_| cx.rng.randrange(-1, 4)).collect();
+        data.put(0x3618 + 4 * k, &d(place_bytes(cx, &words(&row))?));
+    }
+    // The history: a step, or a next one too. It is never none once the Civilopedia was opened (the first
+    // entry shown makes it, closing it keeps it), and an entry shown in a shown one walks it unchecked
+    // (window_shown's stub answers either way).
+    let n = cx.rng.choice(&[1, 2]);
+    let mut steps = Vec::with_capacity(n);
+    for _ in 0..n {
+        steps.push(place(cx, 0x10)?);
+    }
+    for (i, a) in steps.iter().enumerate() {
+        let previous = if i != 0 { steps[i - 1] } else { 0 };
+        let next = steps.get(i + 1).copied().unwrap_or(0);
+        let entry = cx.rng.randrange(-1, 3);
+        let page = cx.rng.randrange_to(3);
+        cx.st.write(*a, &words(&[previous, next, entry, page]));
+    }
+    data.put(0x6628, &d(steps[0]));
+    data.put(0x68e4, &[cx.rng.randrange_to(2) as u8]);
+    // Its surface (0x662c), which its reading sets up and fills: its jgl surface, whose fill (slot 0x44)
+    // is a callback, as the first opening's set-up left it.
+    let t = table(cx, &[(0x44, "thiscall2")])?;
+    let mut jgl = d(t).to_vec();
+    jgl.resize(0x40, 0);
+    data.put(0x662C + 4, &d(place_bytes(cx, &jgl)?));
+    // The files it read last: those pedia-file gives, which its reading keeps.
+    data.put(0x574, b"none\0");
+    data.put(0x9074, b"none\0");
+    place_sparse(cx, &data)
+}
+
+fn records(cx: &mut Cx, base: &str) -> R<i64> {
+    let (_, size, name_at, key_at) = *RECORDS.iter().find(|r| r.0 == base).unwrap();
+    // The terrains are the game's 14, which the count of the entries assumes (it makes those up to 17). The
+    // others are as many as one of the scenario files with the fewest has (the reading's work grows with
+    // them), and their count says so.
+    let n: i64 = if base == "pedia-terrains" {
+        14
+    } else {
+        let (_, name, tag) = *COUNTS.iter().find(|c| c.0 == base).unwrap();
+        let mut fewest: Vec<i64> = real_biq::counts(tag).to_vec();
+        fewest.sort_unstable();
+        fewest.dedup();
+        fewest.truncate(2);
+        if fewest.is_empty() {
+            fewest.push(3);
+        }
+        let n = cx.rng.choice(&fewest);
+        cx.st.write(cx.places[name], &d(n));
+        n
+    };
+    let n = n as usize;
+    let mut data = Sparse::new(size * n);
+    let vtable = if base == "pedia-civilizations" {
+        let mut bytes = vec![0; 0xc];
+        bytes.extend_from_slice(&d(entry(cx, "civilization_name")));
+        place_bytes(cx, &bytes)?
+    } else {
+        0
+    };
+    let terrains = real_biq::first_file_records("TERR");
+    for k in 0..n {
+        // A terrain record whole, conquests.biq's k'th as its reader leaves it (real_biq.terrain), which the
+        // Civilopedia's terrain entry copies, its resources' bits its own.
+        if base == "pedia-terrains" && k < terrains.len() {
+            if let Some((mut rec, bits)) = real_biq::terrain(&terrains[k]) {
+                let at = if bits.is_empty() { 0 } else { place_bytes(cx, &bits)? };
+                rec[..12].copy_from_slice(&words(&[0, 0, at]));
+                data.put(size * k, &rec);
+            }
+        }
+        let name: &[u8] = cx.rng.choice(&[&b"Bronze Working"[..], b"Warrior", b"x"]);
+        data.put(size * k + name_at, &[name, &[0]].concat());
+        // A key, or none (empty), which the reading takes the invalid entry of the record for.
+        let key: &[u8] = if cx.rng.random() < 0.7 { cx.rng.choice(&KEYS) } else { b"" };
+        data.put(size * k + key_at, &[key, &[0]].concat());
+        if base == "pedia-units" {
+            data.put(size * k + 0xa0, &d(cx.rng.choice(&[-1, -1, 0])));
+        }
+        if base == "pedia-civilizations" {
+            // The reader skips the barbarian record, then asks each civilization's name through slot 0xc. A
+            // world containing only the barbarians never exercises either entry kind.
+            data.put(size * k, &d(vtable));
+        }
+    }
+    place_sparse(cx, &data)
+}
+
+fn pedia_file(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    // The texts' file, then the icons': the ones it read last (none), which its reading keeps, or the
+    // install's Civilopedia (PEDIA, at the test's run, never committed) and another, which it reads.
+    if let Some(read) = cx.ctx.get::<PediaRead>().map(|r| r.0) {
+        return string(cx, if read { b"i.txt" } else { b"none" });
+    }
+    // Few states read it: a reading looks each concept up through the whole file, hundreds of millions of
+    // Unicorn's blocks.
+    let mut e = match edge {
+        Some(e) => e,
+        None => pick(cx.rng, &[60.0, 1.0, 10.0, 10.0, 10.0]),
+    };
+    if e == 1 && edge.is_some() && cx.rng.random() >= 0.05 {
+        e = 0;
+    }
+    let pedia = PEDIA.get().and_then(|p| p.as_ref());
+    let read = e == 1 && pedia.is_some();
+    cx.ctx.set(PediaRead(read));
+    if read {
+        let pedia = pedia.unwrap();
+        cx.st.write_file_shared(BIG + PEDIA_AT, &pedia.link, pedia.text.clone());
+        let fs = one_file(PEDIA_TEXTS, BIG + PEDIA_AT, pedia.text.len() as i64, true, false, false);
+        let at = place_bytes(cx, &fs)?;
+        cx.st.write(FS_PTR, &d(at));
+    }
+    string(cx, if read { PEDIA_TEXTS } else { b"none" })
+}
+
+fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
+    match base {
+        "world-setup" => {
+            // The world seed's name (conquests.ini's WorldSeedName, game.h's NewGame seed_name), which the
+            // screen shows with a seed: none, or a short one.
+            if let Some(new_game) = cx.places.get("new_game").copied() {
+                let name: &[u8] = cx.rng.choice(&[&b""[..], b"", b"Pangaea", b"1234"]);
+                cx.st.write(new_game + NEW_GAME_SEED_NAME, &ljust(name, 10));
+            }
+            int(world_setup(cx)?)
+        }
+        "player-setup" => int(player_setup(cx)?),
+        // Its history's steps are allocated unchecked, as ui.value's hold says of all of these.
+        "civilopedia" => int(civilopedia(cx)?),
+        "setup-leaders" => {
+            let mut lead = Sparse::new(LEAD_SIZE);
+            lead.put(4, &d(edge_or_randrange(cx, edge, 2) as i64));
+            let name: &[u8] = cx.rng.choice(&[&b"Abraham Lincoln"[..], b"x", b""]);
+            lead.put(0xc, &[name, &[0]].concat());
+            lead.put(0x38, &d(cx.rng.randrange_to(2)));
+            lead.put(0x40, &d(cx.rng.choice(&[-2, -2, 0, 3, 7])));
+            int(place_sparse(cx, &lead)?)
+        }
+        "setup-human-leader" => {
+            let e = edge_or_randrange(cx, edge, 2);
+            int([-1, 0][e] & M32)
+        }
+        "main-loop" => {
+            reached(cx, "s0", "prepare_start passes loaded=1 after successfully loading a saved game (turn_loop.cpp)");
+            reached(cx, "g:new_game+4", "the preferences screen can turn the credits/menu music bit 8 off");
+            reached(cx, "g:mp_join_direct", "two adjacent bool bytes: direct join at byte 0, pending join at byte 1");
+            ui::popup_form(cx)?;
+            cx.st.write(GAME_QUIT_AT, &d(cx.places["quit_game"]));
+            cx.st.write(GAME_JOIN_AT, &d(cx.places["mp_join_pending"]));
+            let backs = cx.rng.randrange_to(4);
+            cx.st.write(GAME_QUIT_MARK, &d(GAME_QUIT_MAGIC + backs));
+            // WinMain's GameSpy Arcade +name/+room/+type options fill these zero-initialized globals before a
+            // pending join copies them.
+            for (name, address, text) in [("mp_join_name", 0xB42724, &b"Player"[..]), ("mp_join_address", 0xB42828, &b"Civilization game"[..])] {
+                let at = cx.places.get(name).copied().unwrap_or(address);
+                cx.st.write(at, &ljust(text, 0x104));
+            }
+            let at = cx.places.get("mp_join_type").copied().unwrap_or(0xB4292C);
+            cx.st.write(at, &d(0));
+            // These preferences select real startup paths absent from the general INI world's keys: the
+            // default-rules choice and opening sound on entry to multiplayer.
+            let profile = read32(cx.st, FS_PTR) + FS_PROFILE;
+            if cx.rng.random() < 0.5 {
+                let bytes = [ljust(b"GrandChoice", PROFILE_KEY as usize), ljust(b"3419", PROFILE_VALUE as usize)].concat();
+                cx.st.write(profile, &bytes);
+            }
+            if cx.rng.random() < 0.5 {
+                let bytes = [ljust(b"NoSound", PROFILE_KEY as usize), ljust(b"1", PROFILE_VALUE as usize)].concat();
+                cx.st.write(profile + PROFILE_ENTRY, &bytes);
+            }
+            int(match edge {
+                Some(e) => e as i64,
+                None => i64::from(cx.rng.random() < 0.2),
+            })
+        }
+        "title-art" => {
+            picture(cx)?;
+            let e = edge_or_randrange(cx, edge, 2);
+            int(if e != 0 { cx.places["popup_background_surface"] } else { 0 })
+        }
+        "pedia-row" => int(match edge {
+            Some(e) => PEDIA_ROWS[e],
+            None => cx.rng.randrange_to(8),
+        }),
+        "pedia-kind" => int(match edge {
+            Some(e) => PEDIA_KINDS[e],
+            None => cx.rng.randrange_to(0x11),
+        }),
+        "pedia-key" => {
+            let mut keys = KEYS.to_vec();
+            keys.push(b"NONE");
+            let key = cx.rng.choice(&keys);
+            int(string(cx, key)?)
+        }
+        "pedia-file" => int(pedia_file(cx, edge)?),
+        _ => int(records(cx, base)?),
+    }
+}
+
+fn kinds() -> Vec<KindDecl> {
+    let screen = &["thiscall0", "thiscall1", "thiscall2", "thiscall3", "art_size"];
+    let mut out = vec![
+        kind("world-setup", 5, screen).wide(),
+        kind("player-setup", 5, screen).wide(),
+        kind("civilopedia", 5, &["thiscall0", "thiscall2", "thiscall3", "art_size"]).wide(),
+        KindDecl::new("pedia-key", 5),
+        KindDecl::new("pedia-file", 5),
+        KindDecl::new("pedia-row", PEDIA_ROWS.len() as i64),
+        KindDecl::new("pedia-kind", PEDIA_KINDS.len() as i64),
+        KindDecl::new("setup-leaders", 2),
+        KindDecl::new("setup-human-leader", 2),
+        kind("main-loop", 2, &["thiscall0", "thiscall1", "popup_text"]),
+        kind("title-art", 2, &["art_size"]),
+    ];
+    for (base, ..) in RECORDS {
+        out.push(if base == "pedia-civilizations" { kind(base, 5, &["civilization_name"]) } else { KindDecl::new(base, 5) });
+    }
+    out
+}
+
+pub fn module() -> Module {
+    let mut m = common::module("front_end", kinds(), |cx, k: &Kind, edge| {
+        begin(cx, k);
+        value(cx, k.base, edge)
+    });
+    m.init = Some(pedia_text);
+    m
+}

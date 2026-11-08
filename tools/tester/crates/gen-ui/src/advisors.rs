@@ -1,0 +1,259 @@
+//! advisors.py: the advisors' screens (civ3/ui/advisors.cpp).
+//!
+//! - advisor-form: an advisor's form: its vtable's refresh (0x124) and slot 0x170 (which advisor it
+//!   is, what the queue gives), its buttons' (show at 4 with 0, hide at 8, refresh at 0x124) at the
+//!   places the screens read them, the bytes they test, the player the military advisor shows, and
+//!   the foreign advisor's players and check boxes;
+//! - advisor-words: what the advisors say (AdvisorWords): the foreign advisor's next word's kind on
+//!   the diplomacy screen (one edge each), its words and counts;
+//! - quip-advisor: the advisor whose quip is drawn (0 to 5), as the quip's test calls it directly, with
+//!   the city the quip saw last, which it reads from its frame before it sets it: none, or a city of
+//!   the world (city_turn's trader-screen) that an earlier quip left there.
+
+use civ3_gen::args::{Kind, Val};
+use civ3_gen::harness::ESP0;
+use civ3_gen::state::Sparse;
+use civ3_gen::templates::ESP_SHIFT;
+use civ3_gen_checks::invariants;
+use civ3_gen_controls::ui_parts::begin;
+use civ3_gen_core::registry::{KindDecl, Module};
+use civ3_gen_engine::common::{self, *};
+use civ3_gen_stubs::consts::{ART_SIZE, TEXT_LEFT, TEXT_LINES, TEXT_LINE_AT};
+use civ3_gen_stubs::files_stubs::FS_PTR;
+use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
+use civ3_gen_units::city_queries::CityQuery;
+use civ3_gen_units::{place as place_bytes, place_sparse, read32};
+use civ3_gen_world::cx::Cx;
+use civ3_gen_world::files::one_file;
+
+const FORM_SIZE: usize = 0x28E00;
+// The buttons the screens show or hide.
+const BUTTONS: [usize; 13] = [0x1800, 0x1ED4, 0x22E8, 0x3604, 0x38F0, 0x4D1C, 0x53F0, 0x59D0, 0x60A4, 0x6778, 0x6E4C, 0x7520, 0x81CC];
+// Bytes the screens test.
+const WORDS_SIZE: usize = 0x720;
+const WORDS_KIND: usize = 0x104;
+const WORDS_SAID: usize = 0x708;
+const WORDS_LAST: [i64; 6] = [5, 6, 4, 1, 6, 3];
+const SHOWN_PLAYER: usize = 0x35C4;
+const MILITARY_ROWS: usize = 0x5B8;
+const MILITARY_MAP: usize = 0x3600;
+const CULTURE_SPRITES: usize = 0x5C3C;
+const CULTURE_MAP: usize = 0x5C40;
+const MODE: usize = 0x5D4;
+const COMPARED: usize = 0x5D8;
+const COMPARED_FLAGS: [usize; 2] = [0x5F8, 0x37F1];
+const CHECK_BOXES: [(usize, usize); 2] = [(0x4698, 6), (0x6E10, 3)];
+const CHECKED: usize = 0x600;
+// The advisors' sections of the labels' file, and its name (labels_file's).
+const LABEL_SECTIONS: [&str; 11] = [
+    "TRADE_ADVISOR",
+    "TRADE_ADVISOR_BUTTONS",
+    "SOREN_ADVISOR",
+    "SOREN_ADVISOR_BUTTONS",
+    "CULTURE_ADVISOR",
+    "CULTURE_ADVISOR_BUTTONS",
+    "DOMESTIC_ADVISOR",
+    "MILITARY_ADVISOR",
+    "MILITARY_ADVISOR_BUTTONS",
+    "FOREIGN_ADVISOR",
+    "FOREIGN_ADVISOR_BUTTONS",
+];
+const LABELS_PATH: &[u8] = b"text\\Labels.txt";
+const FLAGS: [usize; 6] = [0x22E5, 0x57C, 0x31C9, 0x37F0, 0x7C04, 0x28D35];
+
+// The quip's frame's city, below its entry's esp: the hand-written code's (advisors.cpp's
+// advisor_quip, city_at), and the original's, whose frame is 4 bytes deeper; both hold the same city.
+const QUIP_CITY: [i64; 2] = [0x48, 0x4C];
+
+// Lines of a quip's section of its text file, as the game's have them: a quip mostly after a '#',
+// which the reading skips, some with the names it fills in, and an empty one now and then.
+const QUIP_LINES: [&[u8]; 6] = [b"#Our people grow restless.", b"#$LEADER0 sends greetings.", b"#Good news from $CITY0!", b"The treasury is full.", b"#", b""];
+const QUIP_HEADS: [&[u8]; 3] = [b"#advisor Domestic Angry", b"#advisor Military Happy", b"#advisor Science Sad"];
+
+fn form(cx: &mut Cx) -> R<i64> {
+    let mut data = Sparse::new(FORM_SIZE);
+    // The labels' file (labels_file, text\Labels.txt) with the advisors' sections, which their screens
+    // read their texts from, in the game's folder (gen_overrides.SEARCH_FOLDERS), as the one file of a
+    // file system of the files.py stubs (files.FS_PTR).
+    let mut labels = Vec::new();
+    for name in LABEL_SECTIONS {
+        labels.extend_from_slice(format!("#{name}\r\n").as_bytes());
+        for k in 0..0x38 {
+            labels.extend_from_slice(format!("L{k}\r\n").as_bytes());
+        }
+    }
+    let text = place_bytes(cx, &labels)?;
+    let fs = place_bytes(cx, &one_file(LABELS_PATH, text, labels.len() as i64, true, false, false))?;
+    cx.st.write(FS_PTR, &d(fs));
+    // The players' contact with each other, which the military and foreign advisors list the players
+    // by: both ways, as the game keeps it.
+    if let Some(players) = cx.places.get("players").copied() {
+        let m = invariants::contacts(cx.rng, &mut |_| 0, 0.75, invariants::PLAYERS);
+        for (p, row) in m.iter().enumerate() {
+            cx.st.write(players + invariants::PLAYER_SIZE * p as i64 + invariants::PLAYER_CONTACT, &words(row));
+        }
+    }
+    data.put(0, &d(table(cx, &[(0x124, "thiscall0"), (0x170, "advisor_kind")])?));
+    let button = table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?;
+    for at in BUTTONS {
+        data.put(at, &d(button));
+    }
+    for at in FLAGS {
+        data.put(at, &[cx.rng.randrange_to(2) as u8]);
+    }
+    // The military advisor's list of rows (a std::vector of 0x1c-byte rows, each a text, two numbers and
+    // a flag, which its show erases): empty, with its storage or none yet, or of a few rows of empty texts.
+    let n = cx.rng.choice(&[0, 0, 1, 3]);
+    let rows = if n == 0 && cx.rng.random() < 0.5 {
+        0
+    } else {
+        let mut bytes = Vec::with_capacity(0x1C * (n as usize).max(1));
+        for _ in 0..n.max(1) {
+            bytes.extend_from_slice(&[0; 0x10]);
+            let first = cx.rng.randrange(-1, 40);
+            let second = cx.rng.randrange(-1, 40);
+            bytes.extend_from_slice(&words(&[first, second]));
+            bytes.extend_from_slice(&[cx.rng.randrange_to(2) as u8, 0, 0, 0]);
+        }
+        place_bytes(cx, &bytes)?
+    };
+    let (end, room) = if rows != 0 { (rows + 0x1C * n, rows + 0x1C * n.max(1)) } else { (0, 0) };
+    data.put(MILITARY_ROWS, &words(&[0, rows, end, room]));
+    // The military advisor's map (0x3600), whose redraw of its tiles (0x00585b20) walks its tile buffer
+    // (0x844): here none, which the redraw skips.
+    data.put(MILITARY_MAP, &d(place_bytes(cx, &[0; 0x848])?));
+    // And the culture advisor's (0x5c40), the same.
+    data.put(CULTURE_MAP, &d(place_bytes(cx, &[0; 0x848])?));
+    // The culture advisor's sprites of its button (0x5c3c, three of 0x2c bytes, their widths and heights
+    // at 0x18), which its show gives the button.
+    let mut sprites = Sparse::new(3 * 0x2C);
+    for k in 0..3 {
+        sprites.put(0x2C * k, &[0; 0x18]);
+        sprites.put(0x2C * k + 0x18, &words(&[0xFD, 0x24]));
+        sprites.put(0x2C * k + 0x20, &[0; 0xC]);
+    }
+    data.put(CULTURE_SPRITES, &d(place_sparse(cx, &sprites)?));
+    // The picture that pcx_read's stub gives its art (hall_of_fame.HOF_IMAGE): its width and height
+    // (slots 0xd8 and 0xdc), of a size from ART_SIZE.
+    let image = table(cx, &[(0xD8, "art_size"), (0xDC, "art_size")])?;
+    let mut bytes = d(image).to_vec();
+    bytes.resize(0x40, 0);
+    let at = place_bytes(cx, &bytes)?;
+    cx.st.write(HOF_IMAGE, &d(at));
+    cx.st.write(ART_SIZE, &d(cx.rng.choice(&[22, 50, 100, 200])));
+    // The player the military advisor shows, or none.
+    data.put(SHOWN_PLAYER, &d(cx.rng.choice(&[-1, -1, 0, 1, 2, 5])));
+    // The foreign advisor's mode, its players compared and their flags, and its check boxes: each a
+    // virtual base whose vbtable's 4 and 8 give two windows of a button's slots inside it.
+    data.put(MODE, &d(cx.rng.choice(&[0, 1, 2])));
+    for k in 0..8 {
+        data.put(COMPARED + 4 * k, &d(cx.rng.choice(&[-1, -1, 0, 1, 2, 3, 5])));
+    }
+    for at in COMPARED_FLAGS {
+        for k in 0..8 {
+            data.put(at + k, &[cx.rng.randrange_to(2) as u8]);
+        }
+    }
+    // Whether each of its check boxes is checked: the six's, then the three's.
+    for k in 0..9 {
+        data.put(CHECKED + k, &[cx.rng.randrange_to(2) as u8]);
+    }
+    // The window at 8 is made by its slot 4, with four arguments.
+    let vbtable = place_bytes(cx, &words(&[0, 0x10, 0x20]))?;
+    let window = table(cx, &[(0x4, "thiscall4")])?;
+    for (at, n) in CHECK_BOXES {
+        for k in 0..n {
+            let at = at + 0x694 * k;
+            data.put(at, &d(vbtable));
+            data.put(at + 0x10, &d(button));
+            data.put(at + 0x20, &d(window));
+        }
+    }
+    place_sparse(cx, &data)
+}
+
+fn advisor_words(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let mut data = Sparse::new(WORDS_SIZE);
+    let kind = edge_or_randrange(cx, edge, 11);
+    data.put(WORDS_KIND, &d(kind as i64));
+    // Each advisor's count of the words it said, which its advice counts on and sets back to 0 past its
+    // last (0x0042ce80): 0 up to that last.
+    for (k, last) in WORDS_LAST.iter().enumerate() {
+        data.put(WORDS_SAID + 4 * k, &d(cx.rng.randrange_to(last + 1)));
+    }
+    place_sparse(cx, &data)
+}
+
+/// The section the global text reader's stub reads (gen_overrides.TEXT_LINES): its lines and how many,
+/// and the reader's line, which prefs_value points to in the game.
+fn quip_lines(cx: &mut Cx) -> R<()> {
+    let heads = cx.rng.randrange_to(4);
+    let mut lines: Vec<&[u8]> = (0..heads).map(|_| cx.rng.choice(&QUIP_HEADS)).collect();
+    let rest = cx.rng.randrange(1, 12);
+    lines.extend((0..rest).map(|_| cx.rng.choice(&QUIP_LINES)));
+    let data: Vec<u8> = lines.iter().flat_map(|l| [*l, &[0]].concat()).collect();
+    let at = place(cx, data.len() as i64)?;
+    cx.st.write(at, &data);
+    cx.st.write(TEXT_LINES, &d(at));
+    cx.st.write(TEXT_LEFT, &d(lines.len() as i64));
+    let line = place(cx, 0x200)?;
+    cx.st.write(line, &[0]);
+    cx.st.write(TEXT_LINE_AT, &d(line));
+    cx.st.write(cx.places["prefs_value"], &d(line));
+    Ok(())
+}
+
+fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
+    match base {
+        "advisor-form" => int(form(cx)?),
+        "advisor-words" => {
+            // The players' military units (player.h, 0x190), which the foreign advisor's words weigh against
+            // each other: a game's few to many.
+            for p in 0..32 {
+                let v = cx.rng.choice(&[0, 1, 4, 12, 40, 150]);
+                cx.st.write(cx.places["players"] + invariants::PLAYER_SIZE * p + 0x190, &d(v));
+            }
+            if cx.ctx.function == "foreign_advisor_word" {
+                // Give the text-reader stub real section lines, so its inlined parsing and condition
+                // handling can run.
+                quip_lines(cx)?;
+            }
+            int(advisor_words(cx, edge)?)
+        }
+        "quip-advisor" => {
+            let q = cx.ctx.get::<CityQuery>().expect("a quip-advisor needs a trader-screen before it").clone();
+            let city = if cx.rng.random() < 0.4 { 0 } else { cx.rng.choice(&q.cities) };
+            for below in QUIP_CITY {
+                cx.st.write(ESP0 - ESP_SHIFT - below, &d(city));
+            }
+            let advisor = match edge {
+                Some(e) => (e % 6) as i64,
+                None => cx.rng.randrange_to(6),
+            };
+            if advisor == 2 && q.n != 0 {
+                // A scenario's nuclear-weapons wonder, which the military advisor has a quip for (BLDG's wonder
+                // flag 0x100).
+                let building = q.buildings_at;
+                let flags = read32(cx.st, building + 0xF8);
+                cx.st.write(building + 0xF8, &d(flags | 0x100));
+                let flags = read32(cx.st, building + 0xF0);
+                cx.st.write(building + 0xF0, &d(flags & !8 | 4));
+            }
+            quip_lines(cx)?;
+            int(advisor)
+        }
+        _ => panic!("advisors: no kind {base}"),
+    }
+}
+
+pub fn module() -> Module {
+    let kinds = vec![
+        kind("advisor-form", 1, &["thiscall0", "thiscall1", "thiscall4", "advisor_kind", "art_size"]).wide(),
+        KindDecl::new("advisor-words", 11),
+        KindDecl::new("quip-advisor", 48),
+    ];
+    common::module("advisors", kinds, |cx, k: &Kind, edge| {
+        begin(cx, k);
+        value(cx, k.base, edge)
+    })
+}
