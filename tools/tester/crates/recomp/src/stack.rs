@@ -52,6 +52,9 @@ pub type Walk = (OrdMap<u32, BTreeSet<Depth>>, FxSet<(u32, u32, i64)>);
 pub struct StackDepths<'a> {
     pub prog: &'a Program,
     pops: FxMap<u32, Option<i64>>,
+    /// Stack bytes of the imports a caller knows by name (the HLE's argument
+    /// counts), which come before what their decorated names say.
+    pub import_bytes: FxMap<String, i64>,
 }
 
 impl<'a> StackDepths<'a> {
@@ -59,6 +62,7 @@ impl<'a> StackDepths<'a> {
         StackDepths {
             prog,
             pops: FxMap::default(),
+            import_bytes: FxMap::default(),
         }
     }
 
@@ -118,7 +122,10 @@ impl<'a> StackDepths<'a> {
         }
         if i.op0_kind() == OK::Memory && i.memory_base() == R::None && i.memory_index() == R::None {
             if let Some(imp) = self.prog.import_at(i.memory_displacement64()) {
-                return Self::import_pops(imp);
+                return match self.import_bytes.get(&imp.name) {
+                    Some(n) => Some(*n),
+                    None => Self::import_pops(imp),
+                };
             }
         }
         None
