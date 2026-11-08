@@ -167,6 +167,19 @@ impl State {
         self.writes.iter().map(|w| (w.at, self.bytes_of(w)))
     }
 
+    /// How many writes the state has.
+    #[inline]
+    pub fn write_count(&self) -> usize {
+        self.writes.len()
+    }
+
+    /// The `k`-th write: (address, bytes).
+    #[inline]
+    pub fn write_at(&self, k: usize) -> (u32, &[u8]) {
+        let w = &self.writes[k];
+        (w.at, self.bytes_of(w))
+    }
+
     #[inline]
     fn bytes_of(&self, w: &Write) -> &[u8] {
         if w.is_shared {
