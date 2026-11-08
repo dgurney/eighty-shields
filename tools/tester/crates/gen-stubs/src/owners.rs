@@ -34,7 +34,6 @@ pub const GAME_STUBS: &[(&str, &str)] = &[
     ("screen_pixel_format", "ui.drawing"),
     ("sprite_capture8", "ui.drawing"),
     ("sprite_capture_scaled8", "ui.drawing"),
-    ("sprite_construct", "ui.drawing"),
     ("sprite_copy", "flc"),
     ("sprite_create8", "ui.drawing"),
     ("sprite_release", "ui.drawing"),

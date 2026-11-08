@@ -257,6 +257,7 @@ impl Tables {
             (0x005fff40, "surface_reset_links"), (0x005fff90, "surface_reset_dropdowns"),
         ]);
         self.join_game_stubs(&mut c, "ui.drawing");
+        self.game("sprite_construct", drawing::sprite_construct());
         self.join_game_stubs(&mut c, "ui.engine_surface_text");
         self.stubs_list(owners::STUB_ENTRIES_ENGINE_SURFACE_TEXT);
         self.game("atexit", g(1, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],

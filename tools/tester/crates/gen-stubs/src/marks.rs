@@ -35,6 +35,21 @@ pub mod city_turn {
     pub const IMPORTS_MARK: i64 = 0x494D5054;
 }
 
+pub mod drawing {
+    use crate::answers;
+    use crate::guest::{g, Guest};
+
+    /// The sprite's constructor, of drawing.py's stubs: the flc, text and pcx tests reach it,
+    /// and need nothing else of that module.
+    pub fn sprite_construct() -> Guest {
+        let mut body = vec!["mov dword ptr [ecx], {sprite_vtable}".to_owned()];
+        body.extend((4..0x28).step_by(4).map(|off| format!("mov dword ptr [ecx+{off}], 0")));
+        body.push("mov eax, ecx".to_owned());
+        body.push("ret".to_owned());
+        g(0, body).this().game().returns(answers::this(""))
+    }
+}
+
 pub mod file_browser {
     // The longest folder the browser moves to (civ3/ui/file_browser.cpp's).
     pub const FOLDER_MAX: i64 = 0x102;
