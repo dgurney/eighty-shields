@@ -367,6 +367,11 @@ pub fn byte_line(data: &[u8]) -> String {
 }
 
 pub type Masks = BTreeMap<i64, i64>;
+/// The named globals' places: every overrides test shares one.
+pub type Places = Arc<HashMap<String, i64>>;
+/// A copy's entry -> where its frame ends and the bytes of it kept: every
+/// overrides test shares one.
+pub type Keeps = Arc<HashMap<i64, (i64, Vec<(i64, i64)>)>>;
 
 /// Exclude (keep=false) one byte of the OUT area from the comparison.
 pub fn mask_byte(masks: &mut Masks, addr: i64, keep: bool) {
@@ -408,12 +413,12 @@ pub struct Test {
     pub reserve: usize,
     pub reserve_gen: Option<Arc<StateGen>>,
     pub known: Option<&'static crate::known::Known>,
-    pub places: HashMap<String, i64>,
+    pub places: Places,
     pub ret_label: String,
     pub functions: Vec<(&'static str, u32)>,
     pub state_key: String,
     pub dead: Option<(i64, i64)>,
-    pub keeps: Option<HashMap<i64, (i64, Vec<(i64, i64)>)>>,
+    pub keeps: Option<Keeps>,
     pub big: bool,
     pub limits: Option<(i64, i64)>,
     /// A variant of the test at this index of its generator's list.
@@ -441,7 +446,7 @@ impl Test {
             reserve: 0,
             reserve_gen: None,
             known: None,
-            places: HashMap::new(),
+            places: Places::default(),
             ret_label: String::new(),
             functions: Vec::new(),
             state_key: String::new(),

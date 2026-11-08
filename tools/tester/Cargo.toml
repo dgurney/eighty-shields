@@ -1,5 +1,14 @@
 [workspace]
-members = ["crates/engine", "crates/gen"]
+members = [
+    "crates/engine",
+    "crates/gen",
+    "crates/gen-config",
+    "crates/gen-stubs",
+    "crates/gen-checks",
+    "crates/gen-world",
+    "crates/gen-core",
+    "crates/gen-all",
+]
 resolver = "3"
 
 [workspace.package]
@@ -9,6 +18,12 @@ publish = false
 [workspace.dependencies]
 iced-x86 = { version = "=1.21.0", default-features = false, features = ["std", "decoder", "encoder", "instr_info"] }
 libc = "0.2"
+civ3-gen = { path = "crates/gen" }
+civ3-gen-config = { path = "crates/gen-config" }
+civ3-gen-stubs = { path = "crates/gen-stubs" }
+civ3-gen-checks = { path = "crates/gen-checks" }
+civ3-gen-world = { path = "crates/gen-world" }
+civ3-gen-core = { path = "crates/gen-core" }
 
 [profile.release]
 opt-level = 3

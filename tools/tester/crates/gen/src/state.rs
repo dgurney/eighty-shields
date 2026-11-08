@@ -75,6 +75,8 @@ pub struct State {
     /// (lo, hi) or (lo, hi, the record's start): place_strided's partial records.
     pub parts: Vec<Vec<i64>>,
     pub typed_parts: Vec<((String, i64), Vec<(i64, i64)>)>,
+    /// (kind, address): objects a world names for the invariants' checks.
+    pub objects: Vec<(&'static str, i64)>,
     writes: Vec<Write>,
     bytes: Vec<u8>,
     shared: Vec<Arc<[u8]>>,
@@ -91,6 +93,7 @@ impl State {
         self.ranges.clear();
         self.parts.clear();
         self.typed_parts.clear();
+        self.objects.clear();
         self.writes.clear();
         self.bytes.clear();
         self.shared.clear();
@@ -300,7 +303,7 @@ pub fn py_hex(v: i64) -> String {
 /// those, and the driver fills the others. Reading a byte not set is an
 /// error: a state maker cannot take a decision from what the driver gives
 /// another value.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Sparse {
     pub data: Vec<u8>,
     pub set: Vec<u8>,

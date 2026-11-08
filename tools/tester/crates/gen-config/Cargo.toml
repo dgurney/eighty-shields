@@ -1,0 +1,10 @@
+[package]
+name = "civ3-gen-config"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "What the overrides suite reads of the recompiler's data: overrides.toml, its analyses"
+
+[dependencies]
+civ3-gen.workspace = true
+iced-x86.workspace = true

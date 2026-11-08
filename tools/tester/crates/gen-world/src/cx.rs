@@ -1,0 +1,92 @@
+//! What each kind's maker works with: Python's `ctx` dict and the arguments
+//! every `value()` takes.
+
+use civ3_gen::harness::Snip;
+use civ3_gen::layout::Layout;
+use civ3_gen::pyrandom::Random;
+use civ3_gen::state::State;
+use std::any::{Any, TypeId};
+use std::collections::{HashMap, HashSet};
+
+/// The named globals' places.
+pub type Places = HashMap<String, i64>;
+/// The snippets of the guest functions the kinds name, by label (`C_...`'s
+/// `name`, or `copy:<name>`), whose entries are known once assembled.
+pub type Guests = HashMap<String, Snip>;
+
+/// What one kind tells those after it within a state: `ctx`. A module's own
+/// keys are its own types in `ext`, so that core needs no field for them.
+#[derive(Default)]
+pub struct Ctx {
+    /// The hand-written function under test ("" for a test-only one).
+    pub function: String,
+    /// "negative-kinds": the kinds of the inputs real games pass negative
+    /// values to this function.
+    pub negative_kinds: HashSet<&'static str>,
+    /// "civ-world": a phase player that is the screen player.
+    pub civ_world: bool,
+    /// "allocations-hold": a kind that says the game would crash on a failed
+    /// allocation.
+    pub allocations_hold: bool,
+    /// "allocation-limit".
+    pub allocation_limit: Option<i64>,
+    /// "first-results": a kind's own first results of the queue.
+    pub first_results: Vec<i64>,
+    /// "drawing": jgl's world is made.
+    pub drawing: bool,
+    /// "pcx-reads-hold".
+    pub pcx_reads_hold: bool,
+    /// "unit-kinds".
+    pub unit_kinds: HashSet<&'static str>,
+    /// "government-vtable".
+    pub government_vtable: Option<i64>,
+    /// "map-words": words of the map global that kinds set, in dict order.
+    pub map_words: Vec<(i64, i64)>,
+    /// "claim"'s "vtable".
+    pub claim_vtable: Option<i64>,
+    /// "trade-city".
+    pub trade_city: Vec<i64>,
+    ext: Vec<(TypeId, Box<dyn Any + Send>)>,
+}
+
+impl Ctx {
+    /// A module's key, if set: `key in ctx` is `ctx.get::<T>().is_some()`.
+    pub fn get<T: Any + Send>(&self) -> Option<&T> {
+        let id = TypeId::of::<T>();
+        self.ext.iter().find(|(k, _)| *k == id).map(|(_, v)| v.downcast_ref().unwrap())
+    }
+
+    pub fn get_mut<T: Any + Send>(&mut self) -> Option<&mut T> {
+        let id = TypeId::of::<T>();
+        self.ext.iter_mut().find(|(k, _)| *k == id).map(|(_, v)| v.downcast_mut().unwrap())
+    }
+
+    /// Sets a module's key; the value before it goes.
+    pub fn set<T: Any + Send>(&mut self, v: T) {
+        let id = TypeId::of::<T>();
+        match self.ext.iter_mut().find(|(k, _)| *k == id) {
+            Some((_, slot)) => *slot = Box::new(v),
+            None => self.ext.push((id, Box::new(v))),
+        }
+    }
+
+    /// `ctx.setdefault(key, default)`.
+    pub fn get_or_insert_with<T: Any + Send>(&mut self, f: impl FnOnce() -> T) -> &mut T {
+        if self.get::<T>().is_none() {
+            self.set(f());
+        }
+        self.get_mut().unwrap()
+    }
+}
+
+/// A state being made, as a module's `value` gets it. The fields are apart so
+/// that `cx.st.write(cx.lay.place(cx.rng, 8, 0)?, ...)` borrows as it reads.
+pub struct Cx<'a> {
+    pub rng: &'a mut Random,
+    pub lay: &'a mut Layout,
+    pub st: &'a mut State,
+    pub ctx: &'a mut Ctx,
+    pub world: Option<&'a mut crate::files::World>,
+    pub places: &'a Places,
+    pub guests: &'a Guests,
+}

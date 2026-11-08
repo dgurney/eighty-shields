@@ -1,0 +1,14 @@
+[package]
+name = "civ3-gen-core"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "The overrides suite: its kinds, states and tests, and the registry of modules"
+
+[dependencies]
+civ3-gen.workspace = true
+civ3-gen-config.workspace = true
+civ3-gen-stubs.workspace = true
+civ3-gen-checks.workspace = true
+civ3-gen-world.workspace = true
+iced-x86.workspace = true
