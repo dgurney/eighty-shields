@@ -348,8 +348,9 @@ pub fn mode_of(t: &Test, gl: &Globals, trace: bool) -> Mode {
 }
 
 /// The state's x87 registers and the SSE control register, as the reference
-/// starts with them. Without an X line those of a CPU that has just been reset
-/// as Unicorn's: all zero, but for the tags, which say there is room to push.
+/// starts with them. Without an X line those Unicorn's reset leaves, all zero
+/// (so a precision of 24 bits), but for the tags, which it calls valid: the
+/// hardware's say empty, so that its stack has room to push.
 pub fn x87_of(s: &State) -> (X87, u32) {
     let x = if s.x87 {
         X87 { cw: s.cw, sw: s.sw, tag: s.tag, st: s.st.map(to_f80) }
