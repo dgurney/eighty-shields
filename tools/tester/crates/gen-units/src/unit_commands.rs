@@ -1,0 +1,611 @@
+//! unit_commands.py: the commands (civ3/game/unit_commands.cpp). gen_overrides registers the kinds among its
+//! combined ones, whose edge cases combine:
+//!
+//! - command-unit: a unit of a world of units and cities (city_queries.py's city-world-units, around
+//!   unit_queries.py's query-unit), with what the commands read made as the game makes it: its types' telepad
+//!   and stealth lists (a few types each, or none), the types they are strategies of and their ranges and
+//!   bombard ranges; the units as large as the game's, with their animation's unknown_24; its moves used
+//!   mostly few, its great leader's kind, its captive's race mostly none, its vtable callbacks' (its AI's
+//!   liking of a telepad, unit_count_2c, and its clearing of its orders, thiscall0); the nearest city
+//!   find_nearest_city's stub gives (the world's own) with its steps and distance; the players' cities,
+//!   armies, gold, treaties and wars, the game's flags, difficulty and human players, the techs the players
+//!   know with their flags, the worker jobs' techs, the rules' cities per army and upgrade cost, the GAME
+//!   section's capture-any-flag flag, and the airbases' list whose objects the tiles' buildings name, their
+//!   airlift byte set now and then. The unit's tile now and then has an airfield and a city of the world, and
+//!   the units on it are mostly its owner's;
+//! - command: an action the check knows (COMMANDS), mostly one of the unit's type's, as the game's callers
+//!   pass;
+//! - type-action: an action unit_type_has_action's five calls ask about (ASKED_ACTIONS);
+//! - command-x, command-y: a target: mostly the unit's place, a unit's around it or the city's, else the map's
+//!   first column or any tile of it;
+//! - command-target: another unit of the world, mostly one on its tile or around it, else none or the unit
+//!   itself; command-carried, the same but never none (a unit a telepad would carry);
+//! - command-city: the world's city near the unit, the city on its tile, or none (the check's own look-up);
+//! - command-list, command-list-int: a unit type's list of ints (IntList), a few or none, and an int, mostly
+//!   one in it;
+//! - command-type: a unit type: mostly the unit's, else another of the world's; and the game's popup form that
+//!   get_popup_form's stub gives (city_turn.POPUP_FORM), as unit_move.py's world has it, whose popups tell of
+//!   the upgrade of all of a type's units.
+//!
+//! The kinds but the first need it first among the arguments (ecx, or x), but for command and the lists, which
+//! need none.
+
+use crate::city_queries::{self as cq, CityQuery, Table};
+use crate::unit_queries::{self as uq, Query, UnitRules};
+use crate::{le_words, pick, place, place_sparse, read32, slots};
+use civ3_gen::args::{Kind, Val};
+use civ3_gen::harness::{GenError, M32};
+use civ3_gen::pyrandom::Random;
+use civ3_gen::state::{Sparse, Where};
+use civ3_gen_checks::{invariants, ranges};
+use civ3_gen_core::make_args::COMMAND_WORLDS;
+use civ3_gen_core::registry::{Hook, KindDecl, Loop, Module, Phase};
+use civ3_gen_stubs::marks::city_turn::{NEAREST_CITY, POPUP_FORM};
+use civ3_gen_world::cx::Cx;
+use std::sync::LazyLock;
+
+// The unit types' fields that the commands read (biq/unit_type.h).
+pub const TYPE_SIZE: i64 = 0x138;
+pub const TYPE_RANGE: i64 = 0x64;
+pub const TYPE_ACTIONS: i64 = 0xA8;
+pub const TYPE_BASE: i64 = 0xA0;
+pub const TYPE_D8: i64 = 0xD8;
+pub const TYPE_BOMBARD_RANGE: i64 = 0x4C;
+pub const TYPE_AIR_DEFENCE: i64 = 0x134;
+pub const TYPE_TELEPADS: i64 = 0xDC;
+pub const TYPE_STEALTH: i64 = 0xF8;
+pub const TYPE_MOVEMENT: i64 = 0x70;
+// An IntList: its first field, count, and the vector's first, last and end.
+const LIST_COUNT: i64 = 0x04;
+const LIST_FIRST: i64 = 0x0C;
+const LIST_LAST: i64 = 0x10;
+const LIST_END: i64 = 0x14;
+// The unit's (unit.h): its vtable, moves used, leader kind, captive's race and container.
+const UNIT_VTABLE: i64 = 0x00;
+const UNIT_MOVES: i64 = 0x50;
+const UNIT_KIND: i64 = 0x1F4;
+const UNIT_CAPTIVE_RACE: i64 = 0x1EC;
+const UNIT_SLOTS: i64 = 0x70 / 4;
+const UNIT_ANIMATION_24: i64 = 0x27C + 0x24;
+const ANIMATION_24: [i64; 16] = [1, 1, 2, 3, 4, 6, 7, 8, 10, 12, 13, 14, 15, 16, 17, 18];
+const AI_LIKES_SLOT: i64 = 0x2C;
+const CLEAR_ORDERS_SLOT: i64 = 0x68;
+// The players' fields the commands read, by their named globals.
+const PLAYER_SIZE: i64 = 0x20E4;
+// Their treaties (a dword by other) and wars (a byte by other).
+const PLAYER_TREATIES: i64 = 0xF30;
+const PLAYER_AT_WAR: i64 = 0xD30;
+// Its scientific age and the turn it ends, and its tiles discovered.
+const PLAYER_SCIENCE_AGE: i64 = 0x15D0;
+const PLAYER_TILES_DISCOVERED: i64 = 0xA8;
+const PLAYERS: i64 = 4;
+// The game's flags, difficulty, human players and techs' masks (game.h).
+pub const GAME_FLAGS: i64 = 0x24;
+pub const GAME_DIFFICULTY: i64 = 0x2C;
+pub const GAME_HUMANS: i64 = 0x64;
+pub const GAME_KNOWN: i64 = 0x4F4;
+pub const TECHS: i64 = 8;
+pub const TECH_SIZE: i64 = 0x74;
+pub const TECH_FLAGS: i64 = 0x68;
+// The worker jobs (TFRM, 0x74 bytes) and their techs.
+const JOBS: i64 = 13;
+const JOB_SIZE: i64 = 0x74;
+const JOB_TECH: i64 = 0x48;
+// The airbases' list (id_list.h) and its objects, whose byte at 0x30 is the airlift's of the turn.
+const AIRBASES: i64 = 8;
+const AIRBASE_SIZE: i64 = 0x34;
+const AIRBASE_AIRLIFTED: i64 = 0x30;
+const ITEM: i64 = 0x1C;
+// A tile's overlays (map.h), its airfield's bit, and its building's id.
+const TILE_OVERLAYS: i64 = 0x28;
+const AIRFIELD: i64 = 1 << 29;
+const TILE_BUILDING: i64 = 0x1C;
+pub const TILE_CITY: i64 = 0x1A;
+const COMMAND_EDGES: i64 = 6;
+// A city's order: its record and its kind (city.h).
+const CITY_ORDER: i64 = 0x4C;
+// Why a unit type has telepads and their range (ranges.reached).
+const TELEPADS: &str = "a scenario's PRTO record's telepads, which its reader reads (unit_type_read, 0x005e54b0)";
+const FIRST: &[&str] = &["command-unit", "command-list"];
+// unit_type_has_action's actions, as its five calls pass them.
+const ASKED_ACTIONS: [i64; 4] = [0x10000004, 0x10000020, 0x10008000, 0x30000010];
+// The game's popup form's (city_turn.py's POPUP_SLOTS and POPUP_TEXT): its vtable's slots and text method.
+pub const POPUP_SLOTS: i64 = 0x5E;
+pub const POPUP_TEXT: i64 = 0x170;
+// The global of the nearest city's distance (city_turn.NEAREST_DISTANCE).
+pub const NEAREST_DISTANCE: &str = "unknown_009e5ce4";
+
+/// The actions the check knows, by word (UnitType::Actions).
+pub static COMMANDS: LazyLock<Vec<i64>> = LazyLock::new(|| {
+    let mut all: Vec<i64> = (0..7).map(|b| 1 << b).collect();
+    all.extend([1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x8000, 0x100000, 0x200000].map(|b: i64| 0x10000000 | b));
+    all.extend((0..17).map(|b| 0x20000000 | 1 << b));
+    all.extend((0..5).map(|b| 0x30000000 | 1 << b));
+    all.extend((0..17).map(|b| 0x40000000 | 1 << b));
+    all
+});
+
+/// `ctx["command"]`: the world's city.
+pub struct Command {
+    pub city: i64,
+}
+/// `ctx["command-target"]`.
+struct Target((i64, i64));
+/// `ctx["list"]`.
+struct IntList(Vec<i64>);
+
+/// An IntList at `at` holding `ints` in a vector of its own; with `why`, a list that real games never had but
+/// the game reaches so (its reason, ranges.reached).
+pub fn int_list(cx: &mut Cx, at: i64, ints: &[i64], why: &str) -> Result<(), GenError> {
+    // An empty list's vector has no block (as the reset leaves it).
+    let first = if ints.is_empty() { 0 } else { place(cx, &le_words(ints.iter().copied()))? };
+    if !why.is_empty() {
+        ranges::reached(cx.st, Where::Address(at), why, 0x18);
+    }
+    let end = first + 4 * ints.len() as i64;
+    cx.st.write32(at, 1);
+    cx.st.write32(at + LIST_COUNT, ints.len() as i64);
+    cx.st.write32(at + LIST_FIRST, first);
+    cx.st.write32(at + LIST_LAST, end);
+    cx.st.write32(at + LIST_END, end);
+    Ok(())
+}
+
+fn type_list(rng: &mut Random, n: i64) -> Vec<i64> {
+    let count = rng.choice(&[0, 0, 1, 2, 3]);
+    (0..count).map(|_| rng.randrange_to(n)).collect()
+}
+
+/// The world's unit types' lists, strategies and ranges.
+pub fn types(cx: &mut Cx, r: UnitRules) -> Result<(), GenError> {
+    let n = r.n;
+    for t in 0..n {
+        let at = r.types + TYPE_SIZE * t;
+        // Its telepads and their range: real games' rules have none, but the PRTO record holds them, which a
+        // scenario's file gives (unit_type_read).
+        let telepads = type_list(cx.rng, n);
+        int_list(cx, at + TYPE_TELEPADS, &telepads, if telepads.is_empty() { "" } else { TELEPADS })?;
+        let stealth = type_list(cx.rng, n);
+        int_list(cx, at + TYPE_STEALTH, &stealth, "")?;
+        let base = if cx.rng.random() < 0.7 { M32 } else { cx.rng.randrange_to(n) };
+        cx.st.write32(at + TYPE_BASE, base);
+        let d8 = cx.rng.choice(&[0, 0, 1, 2, 5]);
+        cx.st.write32(at + TYPE_D8, d8);
+        if d8 != 0 {
+            ranges::reached(cx.st, Where::Address(at + TYPE_D8), TELEPADS, 4);
+        }
+        // The operational range: mostly small, else up to what the AI's walks of the tiles in range end in.
+        let range = if cx.rng.random() < 0.95 { cx.rng.choice(&[0, 0, 1, 3, 8]) } else { cx.rng.randrange_to(20) };
+        cx.st.write32(at + TYPE_RANGE, range);
+        // Its bombard range, which a bombard's command asks (real games' 0 to 6).
+        let bombard = cx.rng.choice(&[0, 0, 0, 1, 2, 4, 6]);
+        cx.st.write32(at + TYPE_BOMBARD_RANGE, bombard);
+        // And its air defence, which an interception's message asks (0 to 4).
+        let air = cx.rng.choice(&[0, 0, 0, 1, 2, 3, 4]);
+        cx.st.write32(at + TYPE_AIR_DEFENCE, air);
+    }
+    Ok(())
+}
+
+/// A vtable's seven slots of a player's table, its key_index a callback (city_queries.py's).
+fn table_vtable(cx: &mut Cx) -> Result<i64, GenError> {
+    let entry = cx.guests["hash_key_index"].entry();
+    let words: Vec<i64> = (0..7).map(|k| if k == 6 { entry } else { cx.rng.getrandbits(32) }).collect();
+    place(cx, &le_words(words))
+}
+
+/// The commands' world (the module's doc), and its unit.
+pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
+    let city = cq::make_world(cx, None, true)?;
+    let q = cx.ctx.get::<Query>().expect("the world just made").clone();
+    let r = *cx.ctx.get::<UnitRules>().expect("the world just made");
+    let city_query = cx.ctx.get::<CityQuery>().expect("the world just made").clone();
+    let e = match edge {
+        Some(e) => e,
+        None => pick(cx.rng, &[1., 1., 1., 9.]),
+    };
+    types(cx, r)?;
+    // The city that find_nearest_city's stub gives (gen_overrides): one of the world's list, as the game's search
+    // finds, here the world's own; and its distance and steps, which the stub leaves as the world has them, at
+    // least 1.
+    cx.st.write32(NEAREST_CITY, city);
+    if let Some(&at) = cx.places.get("nearest_city_steps") {
+        let steps = cx.rng.choice(&[1, 1, 2, 3, 7]);
+        cx.st.write32(at, steps);
+        if let Some(&distance) = cx.places.get(NEAREST_DISTANCE) {
+            let more = cx.rng.choice(&[0, 0, 1, 3]);
+            cx.st.write32(distance, steps + more);
+        }
+    }
+    let owner = q.owner;
+    let m = cx.ctx.world_map.clone().expect("a world's map");
+    // The cities' orders (city.h's order: its kind, 1 an improvement, 2 a unit, and the record), which a leader's
+    // hurry asks.
+    for a in &city_query.cities {
+        let kind = cx.rng.choice(&[1, 1, 2, 0]);
+        let of = if kind == 1 { city_query.n } else { city_query.types };
+        let record = cx.rng.randrange_to(of.max(1));
+        cx.st.write(a + CITY_ORDER, &le_words([record, kind]));
+    }
+    for b in 0..city_query.n {
+        let at = read32(cx.st, cx.places["scenario_buildings"]) + cq::BUILDING_SIZE * b;
+        let part = cx.rng.choice(&[M32, M32, M32, 0, 1, 2]);
+        cx.st.write32(at + cq::BUILDING_SPACESHIP_PART, part);
+    }
+
+    // The unit: its vtable's liking of a telepad a callback, its moves used mostly none or few, its leader kind
+    // and captive's race.
+    let likes = cx.guests["unit_count_2c"].entry();
+    let mut words: Vec<i64> = (0..UNIT_SLOTS).map(|k| if k == AI_LIKES_SLOT / 4 { likes } else { cx.rng.getrandbits(32) }).collect();
+    // Its clearing of its orders, which waking it calls (the status panel's click on a sentried unit), a callback
+    // too.
+    words[(CLEAR_ORDERS_SLOT / 4) as usize] = cx.guests["thiscall0"].entry();
+    let vtable = place(cx, &le_words(words))?;
+    let u = q.unit;
+    // The class's vtable, every unit's (a search for a telepad calls each's), and its animation's unknown_24 (1 to
+    // 18 in the games), which the main screen's choice of a unit at a place asks.
+    for (a, _) in &q.ids {
+        cx.st.write32(a + UNIT_VTABLE, vtable);
+        let v = cx.rng.choice(&ANIMATION_24);
+        cx.st.write32(a + UNIT_ANIMATION_24, v);
+    }
+    // Its moves used, in thirds: none, a few, or all its type's (its movement's thirds, which the go-to sets at
+    // 0x00461e75; real types' movement is 1 to 8).
+    let full = 3 * read32(cx.st, r.types + TYPE_SIZE * q.unit_type + TYPE_MOVEMENT);
+    let moves = cx.rng.choice(&[0, 0, 1, 2, 3, 9, full]);
+    cx.st.write32(u + UNIT_MOVES, [0, 0, 1, moves][e]);
+    // A great leader's kind (unit.h's bits, one of them: spawn_unit sets one), and a captive's race, a RACE index,
+    // or -1 for none.
+    let kind = cx.rng.choice(&[0, 0, 1, 2]);
+    cx.st.write32(u + UNIT_KIND, kind);
+    // Leaders hurry production in their own right, as well as through an army's member type. The query world's army
+    // setup otherwise replaces the main type's leader ability with movement abilities alone.
+    let leader_type = r.types + TYPE_SIZE * q.unit_type + uq::TYPE_ABILITIES;
+    if !q.army && cx.rng.random() < 0.5 {
+        let v = read32(cx.st, leader_type) | 1 << uq::LEADERS[0];
+        cx.st.write32(leader_type, v);
+    }
+    let captive = if cx.rng.random() < 0.8 { 0xFF } else { cx.rng.randrange_to(32) };
+    cx.st.write(u + UNIT_CAPTIVE_RACE, &[captive as u8]);
+    // The units on its tile mostly its owner's, so that its telepads and captives are there; those around it now
+    // and then of another player.
+    for v in &q.stack {
+        if cx.rng.random() < 0.7 {
+            cx.st.write32(v + uq::UNIT_OWNER, owner);
+        }
+    }
+
+    // The unit's tile now and then has an airfield, and the world's city.
+    let (ux, uy) = (q.x, q.y);
+    if 0 <= ux && ux < m.width && 0 <= uy && uy < m.height {
+        let tile = uq::tile_of(&m, ux, uy);
+        if cx.rng.random() < 0.4 {
+            let flags = read32(cx.st, tile + TILE_OVERLAYS);
+            cx.st.write32(tile + TILE_OVERLAYS, flags | AIRFIELD);
+            let building = cx.rng.randrange_to(AIRBASES);
+            cx.st.write_le(tile + TILE_BUILDING, building, 2);
+        }
+        if cx.rng.random() < 0.4 {
+            cx.st.write_le(tile + TILE_CITY, city_query.own, 2);
+            cx.st.write(tile + 0x21, &[city_query.owner as u8]);
+            // The city's place is the unit's then.
+            cx.st.write_le(city + 0x24, ux & 0xFFFF | (uy & 0xFFFF) << 16, 4);
+            let at = cx.ctx.get_mut::<CityQuery>().expect("the world just made");
+            at.x = ux;
+            at.y = uy;
+        }
+    }
+
+    // The airbases' list.
+    let mut items = Vec::with_capacity(AIRBASES as usize);
+    for _ in 0..AIRBASES {
+        let mut obj = Sparse::new(AIRBASE_SIZE as usize);
+        let lifted = if cx.rng.random() < 0.7 { 0 } else { 1 };
+        obj.put(AIRBASE_AIRLIFTED as usize, &[lifted]);
+        let item = if cx.rng.random() < 0.1 { 0 } else { place_sparse(cx, &obj)? + ITEM };
+        items.push((-1, item));
+    }
+    let list = cx.places["airbase_list"];
+    let at = place(cx, &slots(items))?;
+    cx.st.write32(list + 4, at);
+    let last = if cx.rng.random() < 0.9 { AIRBASES - 1 } else { cx.rng.randrange(-1, AIRBASES) };
+    cx.st.write32(list + 0x10, last);
+
+    // The players.
+    uq::player_ids(cx);
+    // Their treaties and wars, both ways and none with itself (invariants.relations), which a command against
+    // another's unit asks.
+    let treaties = invariants::mutual(cx.rng, &mut |rng| rng.choice(&[0, 0, 1, 4, 5, 2]), 32, 0, None, 0);
+    let wars = invariants::wars(cx.rng, 1.0 / 3.0, invariants::PLAYERS);
+    let wars_i64: Vec<Vec<i64>> = wars.iter().map(|r| r.iter().map(|v| *v as i64).collect()).collect();
+    let rows: Vec<usize> = (0..PLAYERS as usize).collect();
+    let at_players = cx.places["players"];
+    invariants::toward(cx.st, at_players, PLAYER_TREATIES, &treaties, &rows, 4);
+    invariants::toward(cx.st, at_players, PLAYER_AT_WAR, &wars_i64, &rows, 1);
+    let (treaties_at, wars_at) = (cx.places.get("players_treaties").copied(), cx.places.get("players_at_war").copied());
+    for k in 0..PLAYERS {
+        let off = PLAYER_SIZE * k;
+        let row = le_words(treaties[k as usize].iter().copied());
+        cx.st.write(at_players + off + PLAYER_TREATIES, &row);
+        if let Some(g) = treaties_at {
+            cx.st.write(g + off, &row);
+        }
+        cx.st.write(at_players + off + PLAYER_AT_WAR, &wars[k as usize]);
+        if let Some(g) = wars_at {
+            cx.st.write(g + off, &wars[k as usize]);
+        }
+        // Its scientific age (player.h's 0x15d0, 0 or 1 in the games) and the turn it ends (0x15d4, 0 without one).
+        // Its tiles discovered, which a hut's or a camp's capture counts up.
+        let discovered = cx.rng.choice(&[0, 10, 150, 800, 3000]);
+        cx.st.write32(at_players + off + PLAYER_TILES_DISCOVERED, discovered);
+        let age = cx.rng.choice(&[0, 0, 0, 1]);
+        let ends = if age != 0 {
+            let any = cx.rng.randrange(1, 26);
+            cx.rng.choice(&[25, any])
+        } else {
+            0
+        };
+        cx.st.write(at_players + off + PLAYER_SCIENCE_AGE, &le_words([age, ends]));
+    }
+    let (cities_at, armies_at) = (cx.places["players_city_count"], cx.places["players_unknown_188"]);
+    let (key_at, rest_at) = (cx.places["players_gold_key"], cx.places["players_gold_rest"]);
+    for k in 0..PLAYERS {
+        let off = PLAYER_SIZE * k;
+        let cities = cx.rng.choice(&[0, 1, 2, 5, 9]);
+        cx.st.write32(cities_at + off, cities);
+        let armies = cx.rng.choice(&[0, 0, 1, 2, -1]);
+        cx.st.write_le(armies_at + off, armies, 2);
+        // Its treasury, as a key and the rest (player.h), small or a rich player's.
+        let gold = if cx.rng.random() < 0.95 { cx.rng.choice(&[0, 10, 100, 1000, 20000]) } else { cx.rng.randrange_to(100000) };
+        let key = cx.rng.randrange(-0x4000, 0x4000);
+        cx.st.write32(key_at + off, key);
+        cx.st.write32(rest_at + off, gold - key);
+    }
+    // The players' governments and tables of the improvements they have without building them, which a city's count
+    // of its improvements reads (city_queries.py's, as its own worlds have them).
+    let vtable = table_vtable(cx)?;
+    for k in 0..PLAYERS {
+        let government = cx.rng.randrange_to(4);
+        cq::set_player(cx, k, cq::PLAYER_GOVERNMENT, government);
+        let kind = cx.rng.choice(&[Table::Absent, Table::Empty, Table::Keys]);
+        let data = cq::hash_table(cx, kind, city_query.n, vtable)?;
+        cx.st.write(at_players + PLAYER_SIZE * k + cq::PLAYER_HASH, &data);
+        cx.st.write(cx.places["players_hash"] + PLAYER_SIZE * k, &data);
+    }
+    // The game's flags, difficulty and human players, and the techs.
+    let game = cx.places["game"];
+    // The setup's rules (game.h, 19 bits), its difficulty, and the players played by a person, none of them the
+    // barbarians.
+    let any = cx.rng.getrandbits(19);
+    let flags = cx.rng.choice(&[0, 0, 0x20000, 0x24000, any]);
+    cx.st.write32(game + GAME_FLAGS, flags);
+    let difficulty = cx.rng.randrange_to(uq::DIFFS);
+    cx.st.write32(game + GAME_DIFFICULTY, difficulty);
+    let humans = cx.rng.getrandbits(PLAYERS as u32) & !1;
+    cx.st.write32(game + GAME_HUMANS, humans);
+    cx.st.write32(cx.places["scenario_tech_count"], TECHS);
+    // Who knows each tech, a bit per player (game.h's per_tech_1), of the players in the game, and its last dword
+    // past them.
+    let known: Vec<i64> = (0..TECHS + 1).map(|_| cx.rng.getrandbits(PLAYERS as u32)).collect();
+    let at = place(cx, &le_words(known))?;
+    cx.st.write32(game + GAME_KNOWN, at);
+    // The techs' and the jobs' records as far as the code reads them (their flags and techs), the rest other objects'.
+    let flags: Vec<i64> = (0..TECHS).map(|_| uq::few(cx.rng, &[1, 7, 20], 0.3)).collect();
+    let at = uq::place_strided(cx, &flags, TECH_SIZE, TECH_FLAGS, "scenario.techs[]")?;
+    uq::scenario_array(cx, "techs", at - TECH_FLAGS, TECHS);
+    let job_techs: Vec<i64> = (0..JOBS).map(|_| if cx.rng.random() < 0.3 { M32 } else { cx.rng.randrange_to(TECHS + 1) }).collect();
+    let at = uq::place_strided(cx, &job_techs, JOB_SIZE, JOB_TECH, "scenario.worker_jobs[]")?;
+    uq::scenario_array(cx, "worker_jobs", at - JOB_TECH, JOBS);
+    // The rules: cities per army (the reset clamps it to 1 at least) and the upgrade's cost per shield, as real games'
+    // rules have them, the army's unit, and the setup's flag of capturing any flag, a bool.
+    let per_army = cx.rng.choice(&[1, 4, 4, 10]);
+    cx.st.write32(cx.places["scenario_cities_per_army"], per_army);
+    let cost = cx.rng.choice(&[1, 2, 3, 3]);
+    cx.st.write32(cx.places["scenario_upgrade_cost"], cost);
+    let army_unit = cx.rng.randrange_to(r.n);
+    cx.st.write32(cx.places["scenario_build_army_unit"], army_unit);
+    let capture = if cx.rng.random() < 0.8 { 0 } else { 1 };
+    cx.st.write(cx.places["game_setup_capture_any_flag"], &[capture]);
+    cx.ctx.set(Command { city });
+    Ok(u)
+}
+
+fn target(cx: &mut Cx, edge: Option<usize>) -> (i64, i64) {
+    let q = cx.ctx.get::<Query>().expect("a command's world");
+    let city_query = cx.ctx.get::<CityQuery>().expect("a command's world");
+    let m = cx.ctx.world_map.as_ref().expect("a world's map");
+    let e = match edge {
+        Some(e) => e,
+        None => pick(cx.rng, &[6., 5., 4., 1., 1.]),
+    };
+    // (Always a tile of the map: the game's callers pass a click's tile or a unit's or city's place, the city's where
+    // the query's unit is off the map, -1 and -1.)
+    let here = if q.x >= 0 && q.y >= 0 { (q.x, q.y) } else { (city_query.x, city_query.y) };
+    let near: Vec<(i64, i64)> = q.near_units.iter().map(|n| (n.1, n.2)).collect();
+    let around = if near.is_empty() { (q.x + 1, q.y + 1) } else { cx.rng.choice(&near) };
+    let column = (0, cx.rng.randrange_to(m.height));
+    let x = cx.rng.randrange_to(m.width);
+    let any = (x, cx.rng.randrange_to(m.height));
+    [here, around, (city_query.x, city_query.y), column, any][e]
+}
+
+/// The game's popup form that get_popup_form's stub gives: as large as a popup, whose 0x1fd8 popup_show's stub writes,
+/// with its vtable's text method (thiscall6).
+pub fn popup_form(cx: &mut Cx) -> Result<(), GenError> {
+    let mut words: Vec<i64> = (0..POPUP_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    words[(POPUP_TEXT / 4) as usize] = cx.guests["thiscall6"].entry();
+    let mut popup = Sparse::new(0x2140);
+    let at = place(cx, &le_words(words))?;
+    popup.put_u32(0, at);
+    let at = place_sparse(cx, &popup)?;
+    cx.st.write32(POPUP_FORM, at);
+    Ok(())
+}
+
+fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
+    let base = k.base;
+    let v = match base {
+        "command-unit" => make_world(cx, edge)?,
+        "type-action" => {
+            // The actions its five calls ask about.
+            match edge {
+                Some(e) => ASKED_ACTIONS[e % ASKED_ACTIONS.len()],
+                None => cx.rng.choice(&ASKED_ACTIONS),
+            }
+        }
+        "command" => {
+            let e = match edge {
+                Some(e) => e,
+                None => pick(cx.rng, &[1., 1., 1., 1., 1., 20.]),
+            };
+            // Mostly one of the unit's type's actions, as the game's commands are those its buttons and keys offer for the
+            // unit (the interface sets up its buttons by them), which its check then mostly allows. (Of a world whose query
+            // knows its unit's type; another world's commands are any of them.)
+            let mut own = Vec::new();
+            let rules = cx.ctx.get::<UnitRules>().copied();
+            if let (Some(q), Some(r)) = (cx.ctx.get::<Query>().filter(|q| q.whole), rules) {
+                let at = r.types + TYPE_SIZE * q.unit_type + TYPE_ACTIONS;
+                // (Python's reads by the byte, here by the word: only whole dwords write these.)
+                let words: Vec<i64> = (0..5).map(|w| cx.st.read_word32(at + 4 * w).unwrap_or(0)).collect();
+                own = COMMANDS.iter().copied().filter(|c| words[(c >> 28) as usize] & c & 0x0FFFFFFF != 0).collect();
+            }
+            // Else any action the check knows: the game's callers pass a single action, never none, two bits or a word
+            // past the five.
+            let pick_ = if !own.is_empty() && cx.rng.random() < 0.6 { cx.rng.choice(&own) } else { cx.rng.choice(&COMMANDS[..]) };
+            [COMMANDS[0], *COMMANDS.last().unwrap(), 0x10000001, 0x20000001, 0x30000001, pick_][e]
+        }
+        "command-list" => {
+            let n = match edge {
+                Some(e) => [0, 1, 4][e],
+                None => cx.rng.choice(&[0, 1, 2, 3, 6]),
+            };
+            let ints: Vec<i64> = (0..n).map(|_| cx.rng.randrange_to(8)).collect();
+            let at = cx.lay.place(cx.rng, 0x18, 0)?;
+            int_list(cx, at, &ints, "")?;
+            cx.ctx.set(IntList(ints));
+            at
+        }
+        "command-list-int" => {
+            let ints = &cx.ctx.get::<IntList>().expect("a command-list-int needs a command-list before it").0;
+            let e = match edge {
+                Some(e) => e,
+                None => pick(cx.rng, &[6., 3., 1.]),
+            };
+            let held = if ints.is_empty() { 0 } else { cx.rng.choice(ints) };
+            let small = cx.rng.randrange_to(8);
+            let any = cx.rng.getrandbits(32);
+            [held, small, any][e] & M32
+        }
+        "command-x" => {
+            let t = target(cx, edge);
+            cx.ctx.set(Target(t));
+            t.0 & M32
+        }
+        "command-y" => cx.ctx.get::<Target>().expect("a command-y needs a command-x before it").0 .1 & M32,
+        "command-target" | "command-carried" => command_target(cx, base, edge)?,
+        "command-type" => {
+            popup_form(cx)?;
+            let q = cx.ctx.get::<Query>().expect("a command's world").unit_type;
+            let n = cx.ctx.get::<UnitRules>().expect("a command's world").n;
+            let e = match edge {
+                Some(e) => e,
+                None => pick(cx.rng, &[3., 1.]),
+            };
+            let other = cx.rng.randrange_to(n);
+            [q, other][e]
+        }
+        // command-city
+        _ => {
+            let e = match edge {
+                Some(e) => e,
+                None => pick(cx.rng, &[3., 2., 2.]),
+            };
+            let cities = &cx.ctx.get::<CityQuery>().expect("a command's world").cities;
+            let city = cx.ctx.get::<Command>().expect("a command-city needs a command-unit before it").city;
+            let any = cx.rng.choice(cities);
+            [0, city, any][e]
+        }
+    };
+    Ok(Val::Int(v))
+}
+
+fn command_target(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<i64, GenError> {
+    let q = cx.ctx.get::<Query>().expect("a command's world").clone();
+    let mut e = match edge {
+        Some(e) => e,
+        None => pick(cx.rng, &[1., 1., 6., 4.]),
+    };
+    // A unit to carry is one (its callers walk a tile's units), and so is a stealth attack's target
+    // (unit_choose_stealth_target's walk of the tile, 0x005b6981).
+    if e == 0 && (base == "command-carried" || cx.ctx.function == "unit_can_stealth_attack") {
+        e = 2;
+    }
+    let stacked = if q.stack.is_empty() { cx.rng.choice(&[q.unit]) } else { cx.rng.choice(&q.stack) };
+    let near = if q.near.is_empty() { cx.rng.choice(&[q.unit]) } else { cx.rng.choice(&q.near) };
+    let chosen = [0, q.unit, stacked, near][e];
+    if base == "command-carried" && chosen != q.unit && cx.rng.random() < 0.6 {
+        // A scenario can provide matching telepads and travellers. Independent random lists rarely put a traveller's own
+        // pad in its list, so never exercise the hit-point and range checks.
+        let r = *cx.ctx.get::<UnitRules>().expect("a command's world");
+        let pad = r.types + TYPE_SIZE * q.unit_type;
+        let traveller = r.types + TYPE_SIZE * read32(cx.st, chosen + uq::UNIT_TYPE);
+        for (at, bit) in [(pad, 0x4000), (traveller, 0x8000)] {
+            let v = read32(cx.st, at + TYPE_ACTIONS + 4) | bit;
+            cx.st.write32(at + TYPE_ACTIONS + 4, v);
+        }
+        int_list(cx, traveller + TYPE_TELEPADS, &[q.unit_type], TELEPADS)?;
+        cx.st.write32(q.unit + uq::UNIT_DAMAGE, 0);
+        if !q.army && cx.rng.random() < 0.5 {
+            let level = read32(cx.st, q.unit + uq::UNIT_EXPERIENCE);
+            let levels = read32(cx.st, cx.places["scenario_experience"]);
+            let hp = read32(cx.st, levels + uq::EXPR_SIZE * level + uq::EXPR_HP) + read32(cx.st, pad + uq::TYPE_HIT_POINT_BONUS);
+            cx.st.write32(q.unit + uq::UNIT_DAMAGE, hp - 1);
+        }
+    }
+    if chosen != 0 && cx.ctx.function == "main_screen_issue_command" {
+        ranges::reached(cx.st, Where::Name("s1".to_owned()), "the city's right-click menu orders the unit it names (0x00422805)", 4);
+    }
+    Ok(chosen)
+}
+
+fn command_world(p: &mut Phase) -> Result<(), GenError> {
+    make_world(p.cx, None).map(|_| ())
+}
+
+pub fn module() -> Module {
+    const COMMAND_GUESTS: &[(&str, Option<i64>)] =
+        &[("hash_key_index", None), ("thiscall1", None), ("thiscall3", None), ("thiscall0", None), ("unit_count_2c", None)];
+    Module {
+        name: "unit_commands",
+        kinds: vec![
+            KindDecl::new("command-unit", 4).guests(COMMAND_GUESTS).wide(),
+            KindDecl::new("command", COMMAND_EDGES),
+            KindDecl::new("type-action", 4),
+            KindDecl::new("command-x", 5),
+            KindDecl::new("command-y", 1),
+            KindDecl::new("command-target", 4),
+            KindDecl::new("command-carried", 4),
+            KindDecl::new("command-city", 3),
+            KindDecl::new("command-list", 3),
+            KindDecl::new("command-list-int", 3),
+            KindDecl::new("command-type", 2).guests(&[("thiscall6", None)]),
+        ],
+        looping: Some(Loop::First(FIRST)),
+        value: Some(value),
+        hooks: vec![
+            // The interface needs a selected unit's world even when no input names one; keep prerequisites out of
+            // unrelated game globals. The main screen's functions' command kinds take it.
+            Hook {
+                slot: "command_world",
+                when: |name, bases| COMMAND_WORLDS.contains(&name) && !bases.contains(&"command-unit"),
+                run: command_world,
+            },
+            Hook {
+                slot: "main_gui_world",
+                when: |_, bases| bases.contains(&"main-gui") && !bases.contains(&"command-unit"),
+                run: command_world,
+            },
+        ],
+        ..Module::default()
+    }
+}
