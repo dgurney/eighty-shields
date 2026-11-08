@@ -13,6 +13,7 @@ pub mod isa;
 pub mod known;
 pub mod lift;
 pub mod oracle;
+pub mod pack;
 pub mod program;
 pub mod pyrandom;
 pub mod regex;

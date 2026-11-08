@@ -7,8 +7,10 @@
 (report.py), `python -m recomp audit` the stack audit's (audit.py),
 `python -m recomp heap-audit` the heap audit's (heap_audit.py), and
 `python -m recomp value-coverage` what the value hash leaves out
-(value_coverage.py), and `python -m recomp handwritten-sources <repo>` the
-hand-written code's files, a line each (overrides.sources).
+(value_coverage.py), `python -m recomp handwritten-sources <repo>` the
+hand-written code's files, a line each (overrides.sources), and `python -m
+recomp dump-programs` and `lift-tests` what the Rust tester asks of the
+recompiler (testlift.py).
 """
 
 from __future__ import annotations

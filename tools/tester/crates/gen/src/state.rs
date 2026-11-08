@@ -358,3 +358,62 @@ impl Sparse {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn write_records_and_reads() {
+        let mut st = State::default();
+        st.write(0x1000, &[1, 2, 3, 4]);
+        st.write32(0x1FFE, -1);
+        st.write(0x1000, &[9, 9]);
+        assert_eq!(st.read_written(0x1000, 2), Some(&[9, 9][..]));
+        // The latest write that holds the whole span: later partial writes
+        // are not combined with it.
+        assert_eq!(st.read_written(0x1000, 4), Some(&[1, 2, 3, 4][..]));
+        assert_eq!(st.read_word32(0x1FFE), Some(0xFFFFFFFF));
+        assert_eq!(st.read_word32(0x2000), None);
+        assert!(st.contains_write(0x2001));
+        assert!(!st.contains_write(0x2002));
+        assert!(st.starts_write(0x1FFE) && !st.starts_write(0x1FFF));
+        let mut wire = Vec::new();
+        st.encode(&mut wire);
+        let text = b"S 0 0 0 0 0 0 0 0 0 0\nW 1000 4\n\x01\x02\x03\x04W 1ffe 4\n\xff\xff\xff\xffW 1000 2\n\x09\x09";
+        assert_eq!(wire, text);
+        st.reset();
+        assert_eq!(st.read_word32(0x1000), None);
+    }
+
+    #[test]
+    fn negative_values_on_the_wire() {
+        let mut st = State::default();
+        st.regs[0] = -2;
+        st.seed = u64::MAX;
+        let mut wire = Vec::new();
+        st.encode(&mut wire);
+        assert!(wire.starts_with(b"S ffffffffffffffff fffffffffffffffe 0 "));
+        assert_eq!(py_hex(-16), "-10");
+    }
+
+    #[test]
+    fn sparse_runs() {
+        let mut s = Sparse::new(8);
+        s.put(1, &[5, 6]);
+        s.put_u32(4, 0x01020304);
+        let runs: Vec<(usize, &[u8])> = s.runs().collect();
+        assert_eq!(runs, [(1, &[5, 6][..]), (4, &[4, 3, 2, 1][..])]);
+        let mut st = State::default();
+        st.write_sparse(0x10, &s);
+        let writes: Vec<(u32, &[u8])> = st.writes().collect();
+        assert_eq!(writes, [(0x11, &[5, 6][..]), (0x14, &[4, 3, 2, 1][..])]);
+        assert_eq!(s.get(1, 3), [5, 6]);
+    }
+
+    #[test]
+    #[should_panic(expected = "not all set")]
+    fn sparse_refuses_unset_bytes() {
+        Sparse::new(4).get(0, 1);
+    }
+}

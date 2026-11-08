@@ -30,8 +30,8 @@ pub fn assemble_one(line: &str) -> Vec<u8> {
     let (src, obj, out) = (dir.join("a.s"), dir.join("a.o"), dir.join("a.bin"));
     std::fs::write(&src, format!(".intel_syntax noprefix\n.text\n{line}\n")).unwrap();
     let run = |cmd: &mut std::process::Command| assert!(cmd.status().unwrap().success(), "{cmd:?}");
-    run(std::process::Command::new("as").arg("--32").arg("-o").arg(&obj).arg(&src));
-    run(std::process::Command::new("objcopy").args(["-O", "binary", "-j", ".text"]).arg(&obj).arg(&out));
+    run(std::process::Command::new(crate::build::tool("as")).arg("--32").arg("-o").arg(&obj).arg(&src));
+    run(std::process::Command::new(crate::build::tool("objcopy")).args(["-O", "binary", "-j", ".text"]).arg(&obj).arg(&out));
     let code = std::fs::read(&out).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
     code

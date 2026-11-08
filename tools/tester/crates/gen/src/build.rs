@@ -54,46 +54,88 @@ impl Options {
 /// one stream, filtered and numbered.
 pub fn make_tests(o: &Options, programs: &[Program]) -> Vec<Test> {
     let mut rng = Random::from_int(o.seed as i128);
-    let mut tests = Vec::new();
+    let mut tests: Vec<Test> = Vec::new();
+    // A generator's `variant_of`s are indices into its own list.
+    let mut add = |made: Vec<Test>| {
+        let base = tests.len();
+        tests.extend(made.into_iter().map(|mut t| {
+            t.variant_of = t.variant_of.map(|k| k + base);
+            t
+        }));
+    };
     let on = |s: &str| o.suites.iter().any(|x| x == s);
     if on("forms") {
-        tests.extend(gen_forms::generate(programs, &mut rng, o.instances));
+        add(gen_forms::generate(programs, &mut rng, o.instances));
     }
     if on("edge") {
-        tests.extend(gen_edge::generate(&mut rng));
+        add(gen_edge::generate(&mut rng));
     }
     if on("sweep") {
-        tests.extend(gen_sweep::generate(&mut rng));
+        add(gen_sweep::generate(&mut rng));
     }
     if on("x87") {
-        tests.extend(gen_x87::generate());
+        add(gen_x87::generate());
     }
     if on("blocks") {
-        tests.extend(gen_blocks::generate(programs, &mut rng, o.blocks));
+        add(gen_blocks::generate(programs, &mut rng, o.blocks));
     }
     if on("funcs") {
-        tests.extend(gen_funcs::generate(programs, &mut rng, o.funcs));
+        add(gen_funcs::generate(programs, &mut rng, o.funcs));
     }
+    let mut keep = vec![true; tests.len()];
     if let Some(p) = &o.filter {
         let re = Regex::new(p);
-        tests.retain(|t| re.search(&t.group) || re.search(&t.desc));
+        keep = par_map(tests.len(), o.jobs, |k| re.search(&tests[k].group) || re.search(&tests[k].desc));
     }
-    let tests = link_variants(tests);
-    let mut known = par_map(tests.len(), o.jobs, |k| known::match_(&tests[k].group, &tests[k].desc));
-    let mut tests = tests;
+    if !HOST_X86 {
+        // No host CPU to run x87 code on: Unicorn is the reference, and the
+        // tests where it is inexact are skipped.
+        for (k, t) in tests.iter_mut().enumerate() {
+            if !t.native.is_empty() {
+                if known::needs_host_x87(&t.group, &t.desc) {
+                    keep[k] = false;
+                }
+                t.native.clear();
+                t.opts &= !OPT_NATIVE;
+            }
+        }
+    }
+    let mut tests = link_variants(tests, &keep);
+    let found = par_map(tests.len(), o.jobs, |k| known::match_(&tests[k].group, &tests[k].desc));
     for (k, t) in tests.iter_mut().enumerate() {
         t.tid = k;
-        t.known = known[k].take();
+        t.known = found[k];
     }
     tests
 }
 
-/// Each test's variants among `tests`, with the tests that a variant among
-/// them runs in, which must run for it. `variant_of` is an index into the
-/// list the generator returned, which the filter must keep whole until here.
-fn link_variants(tests: Vec<Test>) -> Vec<Test> {
-    debug_assert!(tests.iter().all(|t| t.variant_of.is_none()), "no suite with variants is ported yet");
-    tests
+/// The kept tests, each with its variants among them, and the tests that a
+/// variant among them runs in, which must run for it.
+fn link_variants(tests: Vec<Test>, keep: &[bool]) -> Vec<Test> {
+    let mut order = Vec::new();
+    let mut seen = vec![false; tests.len()];
+    for (k, t) in tests.iter().enumerate() {
+        if keep[k] {
+            for v in t.variant_of.into_iter().chain([k]) {
+                if !std::mem::replace(&mut seen[v], true) {
+                    order.push(v);
+                }
+            }
+        }
+    }
+    let mut place = vec![usize::MAX; tests.len()];
+    for (at, k) in order.iter().enumerate() {
+        place[*k] = at;
+    }
+    let mut slots: Vec<Option<Test>> = tests.into_iter().map(Some).collect();
+    let mut out: Vec<Test> = order.iter().map(|k| slots[*k].take().unwrap()).collect();
+    for at in 0..out.len() {
+        if let Some(base) = out[at].variant_of {
+            out[at].variant_of = Some(place[base]);
+            out[place[base]].variants.push(at);
+        }
+    }
+    out
 }
 
 /// __main__.py's order of assembly: the overrides suite's tests over files
@@ -108,6 +150,15 @@ pub fn assembly_order(tests: &[Test]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..tests.len()).collect();
     order.sort_by_key(|k| rank(&tests[*k]));
     order
+}
+
+pub const HOST_X86: bool = cfg!(target_arch = "x86_64");
+
+/// A binutils program: the host's assembles 32-bit x86 on x86-64, elsewhere a
+/// cross toolchain does.
+pub fn tool(name: &str) -> String {
+    let prefix = std::env::var("DIFFTEST_BINUTILS").unwrap_or_else(|_| if HOST_X86 { String::new() } else { "x86_64-linux-gnu-".to_owned() });
+    format!("{prefix}{name}")
 }
 
 pub struct Assembled {
@@ -141,13 +192,13 @@ pub fn assemble(snippets: &[Snip], dir: &Path) -> Assembled {
     let (src, obj, elf, bin) = (dir.join("snippets.s"), dir.join("snippets.o"), dir.join("snippets.elf"), dir.join("code.bin"));
     std::fs::write(&src, &text).unwrap();
     drop(text);
-    sh(Command::new("as").arg("--32").arg("-o").arg(&obj).arg(&src));
+    sh(Command::new(tool("as")).arg("--32").arg("-o").arg(&obj).arg(&src));
     // Linked at CODE_BASE so that absolute references (call targets in
     // registers, switch tables) are final.
-    sh(Command::new("ld").args(["-m", "elf_i386", &format!("-Ttext={CODE_BASE:#x}"), "-e", "0", "-o"]).arg(&elf).arg(&obj));
-    sh(Command::new("objcopy").args(["-O", "binary", "-j", ".text"]).arg(&elf).arg(&bin));
+    sh(Command::new(tool("ld")).args(["-m", "elf_i386", &format!("-Ttext={CODE_BASE:#x}"), "-e", "0", "-o"]).arg(&elf).arg(&obj));
+    sh(Command::new(tool("objcopy")).args(["-O", "binary", "-j", ".text"]).arg(&elf).arg(&bin));
     let mut symbols = HashMap::new();
-    for line in sh(Command::new("nm").arg(&elf)).lines() {
+    for line in sh(Command::new(tool("nm")).arg(&elf)).lines() {
         let mut parts = line.split_whitespace();
         if let (Some(a), Some(_), Some(name), None) = (parts.next(), parts.next(), parts.next(), parts.next()) {
             symbols.insert(name.to_owned(), u32::from_str_radix(a, 16).unwrap());
