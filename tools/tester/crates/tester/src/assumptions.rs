@@ -708,8 +708,6 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
         match name {
             "--game" => game = value().into(),
             "--limit" => limit = value().parse().unwrap_or_else(|_| usage()),
-            // The selfcheck's check by itself.
-            "--self-check" => return (self_check(Path::new(&value()), THREADS) != 0) as i32,
             _ => usage(),
         }
     }

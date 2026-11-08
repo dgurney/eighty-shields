@@ -12,6 +12,9 @@ use std::process::Command;
 pub struct Build {
     pub root: PathBuf,
     pub dir: PathBuf,
+    /// The hand-written objects', which don't depend on a run's tests, so that the
+    /// self-check's build shares them with a run of the whole suite.
+    pub hand_dir: PathBuf,
     pub jobs: usize,
     pub verbose: bool,
     /// -D's, for every translation unit.
@@ -52,6 +55,8 @@ fn cpp_files(dir: &Path, out: &mut Vec<PathBuf>, skip: &[PathBuf]) {
 pub struct Job {
     pub src: PathBuf,
     pub flags: Vec<String>,
+    /// Where its object goes.
+    pub dir: PathBuf,
 }
 
 /// What `compile` makes for the self-check: the planted sources' objects, by index.
@@ -77,9 +82,9 @@ impl Build {
     /// With whether it had to compile.
     pub fn compile_object(&self, job: &Job) -> Result<(PathBuf, bool), String> {
         let name = job.src.file_name().unwrap().to_str().unwrap();
-        let obj = self.dir.join(format!("{name}.o"));
-        let stamp = self.dir.join(format!("{name}.o.flags"));
-        let depfile = self.dir.join(format!("{name}.o.d"));
+        let obj = job.dir.join(format!("{name}.o"));
+        let stamp = job.dir.join(format!("{name}.o.flags"));
+        let depfile = job.dir.join(format!("{name}.o.d"));
         let key = format!("{} {}", self.cxx, job.flags.join(" "));
         if let (Ok(meta), Ok(old), Ok(deps)) = (std::fs::metadata(&obj), std::fs::read_to_string(&stamp), std::fs::read_to_string(&depfile))
             && old == key
@@ -126,18 +131,22 @@ impl Build {
             part.push('\n');
         }
         let rt = self.root.join("runtime");
-        let mut inc: Vec<String> = vec!["-I".into(), rt.join("include").display().to_string(), "-I".into(), dir.display().to_string()];
-        inc.extend(self.defines.iter().map(|d| format!("-D{d}")));
+        let inc_of = |at: &Path| -> Vec<String> {
+            let mut inc: Vec<String> = vec!["-I".into(), rt.join("include").display().to_string(), "-I".into(), at.display().to_string()];
+            inc.extend(self.defines.iter().map(|d| format!("-D{d}")));
+            inc
+        };
         // What a shared object asks of all its code, which changes no result: its
         // own calls stay direct, as nothing interposes on them, but a planted bug's
         // object can name its functions.
         let shared = ["-fPIC", "-fvisibility=protected"];
-        let with = |flags: &[&str]| -> Vec<String> { flags.iter().chain(shared.iter()).map(|s| s.to_string()).chain(inc.iter().cloned()).collect() };
+        let with_at = |flags: &[&str], at: &Path| -> Vec<String> { flags.iter().chain(shared.iter()).map(|s| s.to_string()).chain(inc_of(at)).collect() };
+        let with = |flags: &[&str]| -> Vec<String> { with_at(flags, dir) };
         // Same code generation flags as the game build (CMakeLists.txt).
         let gen_flags = with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fno-tree-slp-vectorize", "-fno-strict-aliasing", "-w"]);
         let mut jobs = Vec::new();
         for (k, text) in parts.iter().enumerate() {
-            jobs.push(Job { src: write_if_changed(&dir.join(format!("dt_part_{k:03}.cpp")), text), flags: gen_flags.clone() });
+            jobs.push(Job { src: write_if_changed(&dir.join(format!("dt_part_{k:03}.cpp")), text), flags: gen_flags.clone(), dir: dir.clone() });
         }
         let mut entries: Vec<(u32, String)> = funcs.iter().map(|(e, _)| (*e, lifted_name(*e))).chain(hand.names.iter().cloned()).collect();
         entries.sort();
@@ -146,11 +155,11 @@ impl Build {
             table.push_str(&format!("    {{0x{e:08x}u, {name}}},\n"));
         }
         table.push_str(&format!("}};\nextern const uint32_t difftest_function_count = {}u;\n", entries.len()));
-        jobs.push(Job { src: write_if_changed(&dir.join("dt_table.cpp"), &table), flags: gen_flags.clone() });
+        jobs.push(Job { src: write_if_changed(&dir.join("dt_table.cpp"), &table), flags: gen_flags.clone(), dir: dir.clone() });
         let engine = self.root.join("tools/tester/crates/engine/cpp/lifted.cpp");
-        jobs.push(Job { src: engine, flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-DCIV3_LIFTED_SHARED"]) });
+        jobs.push(Job { src: engine, flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-DCIV3_LIFTED_SHARED"]), dir: dir.clone() });
         for name in ["cpu.cpp", "log.cpp"] {
-            jobs.push(Job { src: rt.join("src").join(name), flags: with(&["-std=c++20", "-O2", "-ffp-contract=off"]) });
+            jobs.push(Job { src: rt.join("src").join(name), flags: with(&["-std=c++20", "-O2", "-ffp-contract=off"]), dir: dir.clone() });
         }
         let mut hw_jobs = Vec::new();
         if !hand.names.is_empty() {
@@ -165,29 +174,39 @@ impl Build {
             cpp_files(&tests_dir.join("platform"), &mut more, &[]);
             more.sort();
             sources.extend(more);
-            write_if_changed(&dir.join("civ3_names.h"), &hand.header);
-            write_if_changed(&dir.join("tester_files.h"), &hand.files_header);
+            let hand_dir = &self.hand_dir;
+            std::fs::create_dir_all(hand_dir).map_err(|e| e.to_string())?;
+            write_if_changed(&hand_dir.join("civ3_names.h"), &hand.header);
+            write_if_changed(&hand_dir.join("tester_files.h"), &hand.files_header);
             // As the game builds them (CMakeLists.txt), but each function in a
             // section of its own, and weak (Build.compile says why).
-            let hw = with(&[
-                "-std=c++20",
-                "-O2",
-                "-ffp-contract=off",
-                "-Wall",
-                "-Wextra",
-                "-ffunction-sections",
-                "-DCIV3_TESTER",
-                "-I",
-                self.root.join("civ3/include").to_str().unwrap(),
-                "-I",
-                self.root.join("platform/include").to_str().unwrap(),
-            ]);
+            let hw_of = |at: &Path| {
+                with_at(
+                    &[
+                        "-std=c++20",
+                        "-O2",
+                        "-ffp-contract=off",
+                        "-Wall",
+                        "-Wextra",
+                        "-ffunction-sections",
+                        "-DCIV3_TESTER",
+                        "-I",
+                        self.root.join("civ3/include").to_str().unwrap(),
+                        "-I",
+                        self.root.join("platform/include").to_str().unwrap(),
+                    ],
+                    at,
+                )
+            };
+            let mut hw = hw_of(hand_dir);
             let mut weak = hw.clone();
             weak.push("-DCIV3_DEFINE=__attribute__((weak))".to_owned());
+            hw_jobs = sources.into_iter().map(|src| Job { src, flags: weak.clone(), dir: hand_dir.clone() }).collect();
+            hw = hw_of(hand_dir);
+            hw.extend(["-I".to_owned(), dir.display().to_string()]);
             if !hand.source.is_empty() {
-                jobs.push(Job { src: write_if_changed(&dir.join("civ3_entry_copies.cpp"), &hand.source), flags: hw.clone() });
+                jobs.push(Job { src: write_if_changed(&dir.join("civ3_entry_copies.cpp"), &hand.source), flags: hw.clone(), dir: dir.clone() });
             }
-            hw_jobs = sources.into_iter().map(|src| Job { src, flags: weak.clone() }).collect();
             // A hand-written source is linked whole where a test needs one of its
             // functions, and its others call recompiled functions that a filtered
             // run lifts none of: a definition of each that traps, which a lifted
@@ -205,7 +224,7 @@ impl Build {
             for n in &recompiled {
                 text.push_str(&format!("__attribute__((weak)) void civ3_{n}(rc::Cpu& c) {{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n"));
             }
-            jobs.push(Job { src: write_if_changed(&dir.join("recompiled_fallbacks.cpp"), &text), flags: hw });
+            jobs.push(Job { src: write_if_changed(&dir.join("recompiled_fallbacks.cpp"), &text), flags: hw, dir: dir.clone() });
         }
         let nlifted = jobs.len();
         jobs.extend(hw_jobs);
@@ -219,10 +238,10 @@ impl Build {
             std::fs::create_dir_all(&planted_dir).map_err(|e| e.to_string())?;
             let mut flags: Vec<String> = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections", "-DCIV3_TESTER", "-fPIC"].map(str::to_owned).to_vec();
             flags.extend(["-I".to_owned(), self.root.join("civ3/include").display().to_string(), "-I".to_owned(), self.root.join("platform/include").display().to_string()]);
-            flags.extend(inc.iter().cloned());
+            flags.extend(inc_of(&self.hand_dir));
             flags.push("-DCIV3_DEFINE=__attribute__((weak))".to_owned());
             for (k, text) in planted.iter().enumerate() {
-                plants.push(Job { src: write_if_changed(&planted_dir.join(format!("{k:03}.cpp")), text), flags: flags.clone() });
+                plants.push(Job { src: write_if_changed(&planted_dir.join(format!("{k:03}.cpp")), text), flags: flags.clone(), dir: planted_dir.clone() });
             }
         }
         let start = std::time::Instant::now();

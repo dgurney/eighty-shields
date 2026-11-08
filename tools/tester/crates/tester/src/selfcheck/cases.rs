@@ -301,7 +301,7 @@ struct Builder {
 
 impl Builder {
     fn build(&self) -> cxx::Build {
-        cxx::Build { root: self.root.clone(), dir: self.dir.clone(), jobs: self.jobs, verbose: self.verbose, defines: Vec::new(), cxx: self.cxx.clone() }
+        cxx::Build { root: self.root.clone(), dir: self.dir.clone(), hand_dir: self.dir.clone(), jobs: self.jobs, verbose: self.verbose, defines: Vec::new(), cxx: self.cxx.clone() }
     }
 
     /// The tests' lifted code, with `bug` planted in the lifter.
@@ -428,7 +428,7 @@ fn check_rebuild(b: &Builder) -> usize {
     let flags: Vec<String> = lines(&["-std=c++20", "-I", d.to_str().unwrap()]);
     let mut build = b.build();
     build.dir = d;
-    let compiled = |flags: &[String]| build.compile_object(&Job { src: source.clone(), flags: flags.to_vec() }).unwrap_or_else(|e| crate::die(&e)).1;
+    let compiled = |flags: &[String]| build.compile_object(&Job { src: source.clone(), flags: flags.to_vec(), dir: build.dir.clone() }).unwrap_or_else(|e| crate::die(&e)).1;
     let mut steps = vec![compiled(&flags), compiled(&flags)];
     let later = std::time::SystemTime::now() + std::time::Duration::from_secs(10);
     std::fs::File::options().write(true).open(&header).unwrap().set_modified(later).unwrap();
@@ -635,5 +635,6 @@ pub fn run_all(a: &crate::Args, root: &Path, dir: &Path, phases: &mut crate::Pha
     bad += check_flag_passing(&b);
     phases.done("flag passing");
     bad += check_fills(&b) + check_known_fills(&b);
-    bad
+    phases.done("the fill check");
+    bad + crate::assumptions::self_check(&dir.join("assumptions"), a.jobs)
 }

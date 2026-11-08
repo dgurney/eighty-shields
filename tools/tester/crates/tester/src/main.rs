@@ -3,6 +3,7 @@
 //! generators and the recompiler in this process; the only others are the assembler
 //! and the C++ compiler, whose output is the code under test.
 
+mod assumptions;
 mod conv;
 mod coverage;
 mod cxx;
@@ -43,6 +44,7 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
                    [-D NAME=VALUE]... [--max-print N] [--all-failures] [--ignore-known-counts]
                    [--fill-traces N] [--long] [--keep-specs [REGEX]] [--again] [-v]
        civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]
+       civ3-tester assumptions [--game DIR] [--limit N]
        civ3-tester replay <spec> <shared object> [max failures printed per test]";
 
 pub struct Args {
@@ -248,6 +250,7 @@ fn main() {
     match argv.first().map(String::as_str) {
         Some("replay") => std::process::exit(replay(&argv[1..])),
         Some("selfcheck") => std::process::exit(run(&argv[1..], true)),
+        Some("assumptions") => std::process::exit(assumptions::main(&argv[1..], &repo_root())),
         _ => std::process::exit(run(&argv, false)),
     }
 }
@@ -332,6 +335,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     let builder = cxx::Build {
         root: root.clone(),
         dir: build_dir.clone(),
+        hand_dir: if selfcheck_only { build_dir.parent().unwrap().to_owned() } else { build_dir.clone() },
         jobs: a.jobs,
         verbose: a.verbose,
         defines: a.defines.clone(),

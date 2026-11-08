@@ -78,9 +78,7 @@ pub fn options(mut a: crate::Args, root: &Path, modules: &[Module]) -> crate::Ar
     a.filter = Some(alts.join("|"));
     a.suites = vec!["overrides".to_owned()];
     a.states = 4;
-    if a.build_dir == crate::default_build_dir(root) {
-        a.build_dir = a.build_dir.with_file_name("selfcheck");
-    }
+    a.build_dir = a.build_dir.join("selfcheck");
     a
 }
 

@@ -473,19 +473,17 @@ AMD Zen 5 with glibc's libm: on another CPU or C library the host-CPU and
 libm results can differ, and `--ignore-known-counts` skips the comparison.
 
 ```sh
-.venv/bin/python -m recomp.tests.selfcheck
+target/release/civ3-tester selfcheck
 ```
 
-checks this bookkeeping, the known-difference tolerances, which NaNs in
-memory compare equal and both time limits (with a lifted function replaced
-by an endless loop) on tests with known outcomes (which give the same
-output with Unicorn's results kept from a run before), which lifter warnings
+checks this bookkeeping, the known-difference tolerances, that a signalling
+NaN stored again compares equal and both time limits (with a lifted function
+replaced by an endless loop) on tests with known outcomes, which lifter warnings
 fail a run, that an object is rebuilt when a header it includes changes,
 that the flag-passing edge cases fail when bugs are planted in the
 lifter's flag passing (tail jumps, or only conditional ones, that do not
 publish entry flags, flag returns not passed on to tail-jump targets,
-entry flags not passed on through calls), also with Unicorn's results all
-kept from the run without a bug, that the `overrides` suite fails
+entry flags not passed on through calls), that the `overrides` suite fails
 hand-written functions with planted bugs (an off-by-one, a comparator
 called with its arguments swapped, an argument slot the original writes
 left alone, unsigned compares, predicates of a global true or false in one
@@ -547,9 +545,15 @@ read) while their recompiled
 originals pass, and the
 static checks below on small programs with known answers. The planted-bug
 check needs the game, from `CIV3_DIR` or `game_gog/`.
-Its common code is generated and compiled once with all CPUs, then forked
-workers share those objects and link only their own planted changes.
-Their executables, specs and image files stay in separate directories.
+Its common code is generated and compiled once with all CPUs, in
+`<build dir>/selfcheck/` but for the hand-written objects, which it shares with a
+run of the tester from the same build directory. A round is the bugs that can be on
+together. It is a small shared object that the rounds' workers write over the common
+build at each function it defines (`selfcheck/patch.rs`), as a link of it ahead of the
+common objects would have it, so that no round links anything; all rounds' runs of
+their functions' tests take one queue of the one set of workers. Nothing is kept
+between runs. A round whose functions' tests can't be made yet says what they wait on,
+and runs once their module exists.
 Rounds keep native C++ callers apart from the functions they call too:
 the harmless change that halves on-map x before truncating it must pass
 without inheriting a planted bug in its tile lookup. The terrain writer's
@@ -557,9 +561,7 @@ states include the reader's default of zero for a missing `unknown_80`,
 which the writer must replace with 3.
 Its PRTO writer mutation skips the first item of each list; omitting the
 length check changes nothing on the writer's streams, which take every byte.
-Like the main tester, selfcheck requires `--long` for explicit tracing or
-rounds whose measured work exceeds the 20-minute estimate. Cold guesses
-alone only warn.
+Like the main tester, the self-check requires `--long` for explicit tracing.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
@@ -1338,18 +1340,10 @@ imported before `accelerate.prepare`, and requires the native build toolchain.
 Use `DIFFTEST_PYTHON=1` to run the source checks without building extensions
 (the vector-fill oracle still needs a C++ compiler).
 
-```sh
-.venv/bin/python -m recomp.tests.cache_test
-```
-
-checks that interrupted runs reuse completed reference results, including
-alongside an existing cache. It builds a small driver and runs Unicorn under
-the heavy-work lock; it needs the toolchain but no game files.
-
 ## Static checks
 
 ```sh
-.venv/bin/python -m recomp.tests.assumptions
+target/release/civ3-tester assumptions
 ```
 
 lists game code that breaks the recompiler's design assumptions: functions
