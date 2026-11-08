@@ -184,6 +184,13 @@ impl Memory {
         self.sorted = true;
     }
 
+    /// `Memory.read`: the `n` bytes at `a` as of the last `sync`, or None where the state leaves one
+    /// to the fill.
+    pub fn read(&self, st: &State, a: i64, n: usize) -> Option<Vec<u8>> {
+        let mut out = vec![0; n];
+        self.all.read(st, a, &mut out).then_some(out)
+    }
+
     /// Takes in the writes appended since the last call; `Memory.update`.
     pub fn sync(&mut self, st: &State) {
         let count = st.write_count();
