@@ -1,0 +1,146 @@
+//! GAME_STUBS: game functions that need the rest of the process, by name.
+
+use crate::consts::*;
+use crate::guest::*;
+use crate::helpers::*;
+use crate::marks::*;
+use crate::tables::Tables;
+
+fn game_stubs_2_0(t: &mut Tables) {
+    t.game("picker_set_parent", g(1, rl(&["ret 4"])).this().game());
+    t.game("picker_add", g(2, rl(&["ret 8"])).this().game());
+    t.game("picker_select", g(1, rl(&["push edx", "mov edx, dword ptr [esp+8]", "cmp edx, -1", "je 3f",
+        "mov dword ptr [ecx+0x1c], edx", "3:", "pop edx", "ret 4"])).this().game());
+    t.game("picker_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("text_param_list", g(3, rl(&["ret"])).game());
+    t.game("popup_reset_list", g(0, rl(&["ret"])).game());
+    t.game("popup_reset_text", g(0, rl(&["ret"])).game());
+    t.game("tech_picture", g(2, rl(&["ret 8"])).this().game());
+    t.game("popup_picture_set", g(3, rl(&["ret 12"])).this().game());
+    t.game("civilopedia_tech_of_link", g(1, rl(&["ret 4"])).this().game());
+    t.game("advisors_open", g(1, rl(&["ret 4"])).this().game());
+    // And what a new tech calls of the screens: the civilopedia's entry, the
+    // diplomats' screen, the map revealed, the era's splash, a unit's art,
+    // and a city of a player's to name, none or the world's (NEAREST_CITY)
+    // as the queue's bit 0 says.
+    t.game("civilopedia_open", g(2, rl(&["ret 8"])).this().game());
+    t.game("diplomacy_screen_open", g(1, rl(&["ret 4"])).this().game());
+    t.game("map_reveal", g(1, rl(&["ret 4"])).this().game());
+    t.game("era_splash_show", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_refresh_art", g(1, rl(&["ret 4"])).this().game());
+    t.game("player_city_for_message", g(2, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
+        &world_object(NEAREST_CITY), &l(&["5:", "ret 8"])])).this().game());
+    // And the popup's destructor's, which it inlines.
+    t.game("popup_base_destruct", g(0, rl(&["ret"])).this().game());
+    // as pcx.py's
+    t.game("table_destruct", g(0, l(&["ret"])).this().game());
+    t.game("popup_1674_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("popup_1bec_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("arena_list_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("sprite_release", g(0, rl(&["ret"])).this().game());
+    t.game("button_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("arena_destruct", g(0, rl(&["ret"])).this().game());
+    // What the campaigns' record and the high scores call (civ3/game/hall_of_fame.cpp):
+    // the resolver, which finds a file as it is named; the Campaigns
+    // screen's surface, sprites, window and buttons, whose PCX read gives the
+    // surface the image of its slot (hall_of_fame.HOF_IMAGE); and a player's
+    // leader's name, its slot's (HOF_LEADER). The call log has them with
+    // their objects and arguments.
+    t.game("scenario_resolve", g(2, l(&["mov eax, dword ptr [esp+4]", "ret 8"])).this().game());
+    // A resource's icon (the city screen's), as the game's gives it: the
+    // icon's sprite (0x2c bytes) among the map's of the resources, the small
+    // ones (0x3eb0) for a nonzero second argument, else the map's (0x3eac).
+    t.game("map_resource_sprite", g(2, l(&["mov eax, dword ptr [esp+4]", "lea edx, [eax+eax*4]",
+        "lea eax, [eax+edx*2]", "cmp byte ptr [esp+8], 0", "je 2f", "mov ecx, dword ptr [ecx+0x3eb0]", "jmp 3f", "2:",
+        "mov ecx, dword ptr [ecx+0x3eac]", "3:", "lea eax, [ecx+eax*4]", "ret 8"])).this().game());
+    t.game("surface_init", g(6, rl(&["ret 24"])).this().game());
+    t.game("surface_release", g(0, rl(&["ret"])).this().game());
+    // A read decodes into the surface (its jgl surface the slot's image) only
+    // where it succeeds; a failure leaves the surface as it was.
+    t.game("pcx_read", g(5, rl(&[&format!("cmp dword ptr [{PCX_HOLD:#x}], {PCX_HOLD_MAGIC:#x}"), "jne 5f",
+        "xor eax, eax", "5:", "test eax, eax", "jnz 3f", "push eax", &format!("mov eax, dword ptr [{:#x}]",
+        hall_of_fame::HOF_IMAGE), "mov dword ptr [ecx+4], eax", "pop eax", "3:", "ret 20"])).this().game());
+    // A sprite cut from a surface (0x006083d0) has the width and height it
+    // was cut at where the cut succeeds (0x00652980), which its users lay
+    // out by; else one of its failures: no jgl surface (7), or the jgl's
+    // error for a cut outside the surface (3). A copy of the surface
+    // (0x00608500) takes the surface's own palette (+0xac) too, which the
+    // surface no longer holds.
+    t.game("sprite_from_surface", g(7, cat(&[&RESULT, &SPRITE_CUT, &l(&["ret 28"])])).this().game());
+    t.game("sprite_copy_surface", g(7, cat(&[&RESULT, &SPRITE_CUT, &l(&["push eax", "mov eax, dword ptr [esp+8]",
+        "push edx", "mov edx, dword ptr [eax+0xac]", "mov dword ptr [ecx+0xc], edx", "mov dword ptr [eax+0xac], 0",
+        "pop edx", "pop eax", "ret 28"])])).this().game());
+    t.game("window_set_rect", g(6, rl(&["ret 24"])).this().game());
+    t.game("window_set_host", g(1, rl(&["ret"])).game());
+    t.game("window_show", g(1, rl(&["ret"])).game());
+    t.game("button_create", g(8, rl(&["ret 32"])).this().game());
+    t.game("button_set_tooltip", g(1, rl(&["ret 4"])).this().game());
+    t.game("player_leader_name", g(0, cat(&[&world_object_or(hall_of_fame::HOF_LEADER, &but_last(player_name(7, 'L',
+        0))), &l(&["ret"])])).this().game());
+    // What the scenario list calls (civ3/game/scenario_list.cpp): the list
+    // box's clear, add of a row and selection, its window's bounds, font and
+    // text colour, the font of a size, the scenario's load for a
+    // description and the screen's description of it. The call log has
+    // them with their objects and arguments.
+    t.game("list_box_clear", g(0, rl(&["ret"])).this().game());
+    t.game("list_box_add", g(3, rl(&["ret 12"])).this().game());
+}
+
+fn game_stubs_2_1(t: &mut Tables) {
+    t.game("list_box_select", g(1, rl(&["ret 4"])).this().game());
+    t.game("window_set_bounds", g(5, rl(&["ret 20"])).this().game());
+    t.game("window_set_font", g(3, rl(&["ret 12"])).this().game());
+    t.game("window_set_text_color", g(4, rl(&["ret 16"])).this().game());
+    // A font of the table (ui.py's font): one the stub writes at FONT, its
+    // jgl font itself, as the surface's set_font takes it.
+    t.game("font_get", g(3, rl(&[&format!("mov dword ptr [{:#x}], {FONT:#x}", FONT + 4),
+        &format!("mov dword ptr [{:#x}], 10", FONT + 8), &format!("mov dword ptr [{:#x}], 12", FONT + 0xc),
+        &format!("mov dword ptr [{:#x}], 2", FONT + 0x10), &format!("mov eax, {FONT:#x}"), "ret"])).game());
+    t.game("scenario_reload", g(2, rl(&["ret 8"])).this().game());
+    t.game("scenario_screen_describe", g(0, rl(&["ret"])).this().game());
+    // What the start-up calls (civ3/game/install.cpp): the global text
+    // reader's open, read of a line (of a script's section where a state
+    // has one, TEXT_LINES) and close, the language's and the
+    // labels' set-up (whose al says whether the labels failed), the popups'
+    // OK and Cancel, the explosions' palette and the start-up's fonts; and
+    // what the fonts' set-up calls: the popups' script file, the controls'
+    // default fonts, the font table's make and its font of a size and
+    // style, the font for text without one, the text's colours and the rest
+    // of the controls' defaults. The call log has them with their arguments.
+    t.game("text_open", g(2, rl(&["ret"])).game());
+    // At the end, an empty line and none.
+    // Without a script's lines, none.
+    t.game("text_read_line", g(0, rl(&[&format!("cmp dword ptr [{TEXT_LINES:#x}], 0"), "je 5f", "xor eax, eax",
+        &format!("cmp dword ptr [{TEXT_LEFT:#x}], 0"), "je 6f", &format!("dec dword ptr [{TEXT_LEFT:#x}]"),
+        "push esi", "push edi", &format!("mov esi, dword ptr [{TEXT_LINES:#x}]"),
+        &format!("mov edi, dword ptr [{TEXT_LINE_AT:#x}]"), "4:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al",
+        "inc esi", "inc edi", "test al, al", "jnz 4b", &format!("mov dword ptr [{TEXT_LINES:#x}], esi"), "pop edi",
+        "pop esi", &format!("mov eax, dword ptr [{TEXT_LINE_AT:#x}]"), "ret", "6:", "push ecx",
+        &format!("mov ecx, dword ptr [{TEXT_LINE_AT:#x}]"), "mov byte ptr [ecx], 0", "pop ecx", "ret", "5:",
+        "xor eax, eax", "ret"])).game());
+    t.game("text_close", g(0, rl(&["ret"])).game());
+    t.game("language_set", g(1, rl(&["ret"])).game());
+    t.game("labels_load", g(0, rl(&["ret"])).game());
+    t.game("popup_set_cancel_text", g(1, rl(&["ret"])).game());
+    t.game("popup_set_ok_text", g(1, rl(&["ret"])).game());
+    t.game("explosion_palette_load", g(0, rl(&["ret"])).game());
+    t.game("fonts_init", g(0, rl(&["ret"])).game());
+    t.game("script_set_path", g(1, rl(&["ret"])).game());
+    t.game("control_set_default_fonts", g(3, rl(&["ret"])).game());
+    t.game("popup_set_heading_fonts", g(3, rl(&["ret"])).game());
+    t.game("popup_set_default_fonts", g(4, rl(&["ret"])).game());
+    t.game("button_set_default_fonts", g(3, rl(&["ret"])).game());
+    t.game("font_table_create", g(5, rl(&["ret 20"])).this().game());
+    // A font of the table: font_get's.
+    t.game("font_table_get", g(2, l(&[&format!("mov dword ptr [{:#x}], {FONT:#x}", FONT + 4),
+        &format!("mov dword ptr [{:#x}], 10", FONT + 8), &format!("mov dword ptr [{:#x}], 12", FONT + 0xc),
+        &format!("mov dword ptr [{:#x}], 2", FONT + 0x10), &format!("mov eax, {FONT:#x}"), "ret 8"])).this().game());
+    t.game("font_set_default", g(1, rl(&["ret"])).game());
+    t.game("text_colors_set", g(1, rl(&["ret"])).game());
+    t.game("ui_styles_init", g(0, rl(&["ret"])).game());
+}
+
+pub(crate) fn game_stubs_2(t: &mut Tables) {
+    game_stubs_2_0(t);
+    game_stubs_2_1(t);
+}

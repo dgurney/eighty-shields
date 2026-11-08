@@ -1,0 +1,684 @@
+//! GAME_STUBS: game functions that need the rest of the process, by name.
+
+use civ3_gen::harness::{POPUP_CHOICES_MAX, SLOT_POPUP_CHOICES, SLOT_POPUP_VTABLE};
+use crate::consts::*;
+use crate::guest::*;
+use crate::helpers::*;
+use crate::marks::*;
+use crate::tables::Tables;
+
+fn game_stubs_0_0(t: &mut Tables) {
+    // Game functions that need the rest of the process, by name: the C
+    // runtime's allocator needs the small-block heap that startup sets up, and
+    // _amsg_exit(code) ends the process after a runtime error such as a failed
+    // allocation, which the per-thread data and the locks do not check: its
+    // stub ends the state as exit's does (EXIT), with the call in the log.
+    // _amsg_exit and the functions that end the process are hand-written too:
+    // their own tests copy them (generate).
+    t.game("calloc", g(2, cat(&[&l(&["mov ecx, dword ptr [esp+4]", "imul ecx, dword ptr [esp+8]"]), &alloc(true),
+        &l(&["ret"])])).game());
+    t.game("malloc", g(1, cat(&[&l(&["mov ecx, dword ptr [esp+4]"]), &alloc(false), &l(&["ret"])])).game());
+    // HeapFree's result, rather than the eax of the call, which a hand-written
+    // caller need not keep.
+    t.game("free", g(1, l(&["mov eax, 1", "ret"])).game());
+    // operator new is _nh_malloc's, which malloc's stub stands for, and
+    // operator delete free's.
+    t.game("operator_new", g(1, cat(&[&l(&["mov ecx, dword ptr [esp+4]"]), &alloc(false), &l(&["ret"])])).game());
+    t.game("operator_delete", g(1, l(&["mov eax, 1", "ret"])).game());
+    // A new block of the size, whose bytes it leaves, or 0: the heap's
+    // blocks are not the game's, so there is nothing to copy.
+    t.game("realloc", g(2, cat(&[&l(&["mov ecx, dword ptr [esp+8]"]), &alloc(false), &l(&["ret"])])).game());
+    t.game("_amsg_exit", g(1, l(&[&format!("mov eax, dword ptr [{EXIT:#x}]"), "ret"])));
+    // The size of a block, which the heap's blocks do not keep: what the
+    // queue gives.
+    t.game("_msize", g(1, rl(&["ret"])).game());
+    // The heap that the allocator stubs stand for.
+    t.game("_heap_init", g(1, rl(&["ret"])).game());
+    // These end the process.
+    t.game("exit", g(1, l(&[&format!("mov eax, dword ptr [{EXIT:#x}]"), "ret"])));
+    t.game("_exit", g(1, l(&[&format!("mov eax, dword ptr [{EXIT:#x}]"), "ret"])));
+    // The C runtime's sprintf, which DataIO's message formats with: the
+    // call log has the buffer, the format and the first argument, whose
+    // bytes the tests compare where they are, and it writes nothing, but for
+    // the names of the temporary file that compress and decompress try,
+    // "%s%d%s" of two strings and a digit, and the progress window's share
+    // done, "%d%%" of 0 to 100, which it formats.
+    t.game("sprintf", g(3, cat(&[&l(&["push esi", "push edi", "mov eax, dword ptr [esp+16]",
+        "cmp dword ptr [eax], 0x64257325", "jne 9f", "cmp word ptr [eax+4], 0x7325", "jne 8f",
+        "cmp byte ptr [eax+6], 0", "jne 8f", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+20]", "5:",
+        "mov al, byte ptr [esi]", "test al, al", "jz 6f", "mov byte ptr [edi], al", "inc esi", "inc edi", "jmp 5b",
+        "6:", "mov eax, dword ptr [esp+24]", "add al, 0x30", "mov byte ptr [edi], al", "inc edi",
+        "mov esi, dword ptr [esp+28]", "7:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi",
+        "test al, al", "jnz 7b", "jmp 8f", "9:", "cmp dword ptr [eax], 0x25256425", "jne 8f",
+        "cmp byte ptr [eax+4], 0", "jne 8f", "mov edi, dword ptr [esp+12]", "mov eax, dword ptr [esp+20]", "push ebx",
+        "push edx", "mov ebx, 10", "xor ecx, ecx", "3:", "xor edx, edx", "div ebx", "push edx", "inc ecx",
+        "test eax, eax", "jnz 3b", "4:", "pop eax", "add al, 0x30", "mov byte ptr [edi], al", "inc edi", "dec ecx",
+        "jnz 4b", "mov word ptr [edi], 0x25", "pop edx", "pop ebx", "8:", "pop edi", "pop esi"]), &RESULT,
+        &l(&["ret"])])).game());
+    // The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
+    // which the call log has with the list and its arguments.
+    t.game("tile_effects_remove", g(2, rl(&["ret 8"])).this().game());
+    // What the tiles' methods call (civ3/game/tile_methods.cpp): the tile's
+    // destructor, the map's redraw of a tile and a city's recomputation of
+    // its yields and happiness, which work on the game's lists and map, and
+    // the trade network's update for a road and a city's leaving a tile it
+    // works: the call log has them with their objects and arguments.
+    t.game("tile_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("trade_net_road_changed", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_stop_working_tile", g(1, rl(&["ret 4"])).this().game());
+    t.game("map_refresh_tile", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_recompute_yields_and_happiness", g(0, rl(&["ret"])).this().game());
+    // Who holds a tile, which the game finds in its lists of units, cities
+    // and buildings: -1 for none or a player, as the queue gives; the units
+    // none where the world says that no one is around (NO_OCCUPIERS is 1).
+    t.game("city_owner_at", g(2, cat(&[&RESULT, &OWNER, &l(&["ret"])])).game());
+    t.game("building_owner_at", g(2, cat(&[&RESULT, &OWNER, &l(&["ret"])])).game());
+    t.game("combat_occupier_at", g(4, cat(&[&l(&[&format!("cmp dword ptr [{NO_OCCUPIERS:#x}], 1"), "jne 4f",
+        "or eax, -1", "ret", "4:"]), &RESULT, &OWNER, &l(&["ret"])])).game());
+    // The occupier: none where the world says that no one is around
+    // (NO_OCCUPIERS is 1), else as the others, but a player (the
+    // barbarians) where the units' count before it found some, either way:
+    // the game's finds the owner of a tile's first unit (occupancy.cpp).
+    t.game("occupier_at", g(4, cat(&[&l(&[&format!("cmp dword ptr [{NO_OCCUPIERS:#x}], 1"), "jne 4f", "or eax, -1",
+        "jmp 8f", "4:"]), &RESULT, &OWNER, &l(&["8:", "cmp eax, -1", "jne 7f",
+        &format!("cmp dword ptr [{UNITS_COUNTED:#x}], 0"), "je 7f", "xor eax, eax", "7:", "ret"])])).game());
+    // The units on a tile, of a player and kinds: 0 to 3, around the counts
+    // its callers compare with, or with bit 8 of the queue's a larger one,
+    // never negative. Those of the strategy of air defence (filter 2 of 7),
+    // which only the AI's air defence asks, where one of its units counts
+    // (by which it divides), at least 1.
+    t.game("count_units_at", g(6, rl(&["test eax, 0x100", "jnz 5f", "and eax, 3", "cmp dword ptr [esp+12], 2",
+        "jne 6f", "cmp dword ptr [esp+16], 7", "jne 6f", "inc eax", "6:",
+        &format!("mov dword ptr [{UNITS_COUNTED:#x}], eax"), "ret", "5:", "and eax, 0xffff",
+        &format!("mov dword ptr [{UNITS_COUNTED:#x}], eax"), "ret"])).game());
+    // What the units' functions call (civ3/game/unit.cpp): the escorters'
+    // reset and the animation's constructor, which allocate, and an
+    // escorter's addition, which works on other units and the map. The call
+    // log has their objects and arguments. (A unit's escortee's change is
+    // copied: it works on the unit list, which the tests have.)
+    t.game("unit_escorters_reset", g(0, rl(&["ret"])).this().game());
+    t.game("animation_construct", g(0, rl(&["ret"])).this().game());
+    t.game("unit_add_escorter", g(1, rl(&["ret 4"])).this().game());
+    // A city's animation's set-up after a read (civ3/game/city.cpp), which
+    // works on the game's animations and draws a random number, and the
+    // deferred deletion of an object a list held, which works on a list of
+    // the game's: the call log has them with their arguments.
+    t.game("city_animation_setup", g(3, rl(&["ret 12"])).this().game());
+    t.game("deferred_delete", g(0, rl(&["ret"])).this().game());
+    // The game's error message (the TERR section's reader's, for a count of
+    // terrains it does not take), a dialog box: the call log has its text's
+    // key and whether it is fatal.
+    t.game("error_message", g(2, rl(&["ret"])).game());
+    // The C runtime's iterators over arrays of objects (`eh vector constructor
+    // iterator'(array, size, count, constructor, destructor), `eh vector
+    // destructor iterator'(array, size, count, destructor)), as the game's do
+    // it: the constructor on each element from the first, the destructor on
+    // each from the last. The code passes the functions by their game entries,
+    // whose copies POINTED_TABLE gives; an element whose constructor the test
+    // did not copy (a recompiled one) is zeroed, and the destructor not called.
+    // Each call is made with STUB_FRAME bytes below the stub cleared, as an
+    // element's constructor reads an uninitialised local (a std::vector's
+    // allocator byte, which only don't-care reads read): so that it reads the
+    // same whatever depth the stub is called at.
+    t.game("eh_vector_constructor_iterator", g(5, cat(&[&l(&["push ebx", "push esi", "push edi", "push ebp"]),
+        &pointed_copy(0x20), &l(&["mov ebp, eax", "mov esi, dword ptr [esp+0x14]", "mov ebx, dword ptr [esp+0x1c]",
+        "test ebx, ebx", "jle 9f", "6:", "test ebp, ebp", "jz 7f"]), &CLEAR_BELOW, &l(&["mov ecx, esi", "call ebp",
+        "jmp 8f", "7:", "mov edi, esi", "mov ecx, dword ptr [esp+0x18]", "xor eax, eax", "rep stosb", "8:",
+        "add esi, dword ptr [esp+0x18]", "dec ebx", "jnz 6b", "9:", "pop ebp", "pop edi", "pop esi", "pop ebx",
+        "ret 20"])])).game());
+    t.game("eh_vector_destructor_iterator", g(4, cat(&[&l(&["push ebx", "push esi", "push edi", "push ebp"]),
+        &pointed_copy(0x20), &l(&["mov ebp, eax", "test ebp, ebp", "jz 9f", "mov ebx, dword ptr [esp+0x1c]",
+        "mov eax, dword ptr [esp+0x18]", "imul eax, ebx", "mov esi, dword ptr [esp+0x14]", "add esi, eax", "6:",
+        "dec ebx", "js 9f", "sub esi, dword ptr [esp+0x18]"]), &CLEAR_BELOW, &l(&["mov ecx, esi", "call ebp",
+        "jmp 6b", "9:", "pop ebp", "pop edi", "pop esi", "pop ebx", "ret 16"])])).game());
+    // The scenario's section readers (civ3/game/biq/sections.cpp): the
+    // popup's parameters of a count they do not expect (whose error box is
+    // error_message), and the text labels' check, which returns the label.
+    t.game("text_param_int", g(2, rl(&["ret"])).game());
+    t.game("text_param_string", g(4, rl(&["ret"])).game());
+    // As the game's: the start of the buffer for a label at or before it,
+    // none for one past its end, else the label; where the world sets no
+    // buffer (ui.TEXT_BUFFER_MARK) and gives labels of its own, which are
+    // the buffer's texts in the game, the label.
+    t.game("text_buffer_check_ptr", g(1, l(&["mov eax, dword ptr [esp+4]", &format!("cmp dword ptr [{:#x}], {:#x}",
+        ui::TEXT_BUFFER_MARK, ui::TEXT_BUFFER_MAGIC), "jne 6f", "cmp eax, dword ptr [ecx+8]", "ja 5f",
+        "mov eax, dword ptr [ecx+8]", "ret 4", "5:", "push edx", "mov edx, dword ptr [ecx+8]",
+        "add edx, dword ptr [ecx+0x10]", "cmp eax, edx", "pop edx", "jbe 6f", "xor eax, eax", "6:",
+        "ret 4"])).this().game());
+    // The popup that select_transport shows (civ3/game/unit_moves.cpp): its
+    // text, a choice and its showing, which the call log has with their
+    // arguments; the choice the player makes is the queue's.
+    // The popup's text: its vtable's slot 0x170 with 0 for its last argument,
+    // popup_text, as the popup's constructor's stub gives it.
+    t.game("popup_set_text_key", g(5, l(&["push 0", "push dword ptr [esp+24]", "push dword ptr [esp+24]",
+        "push dword ptr [esp+24]", "push dword ptr [esp+24]", "push dword ptr [esp+24]", "call C_popup_text",
+        "ret 20"])).this().unrecorded().game().callbacks(&["popup_text"]));
+    // The choice's value is kept (SLOT_POPUP_CHOICES) for the showing, with
+    // the list it was added to (a choice added to another list starts it
+    // again).
+    t.game("popup_add_choice", g(2, rl(&["push edx", &format!("mov edx, dword ptr [{SLOT_POPUP_CHOICES:#x}]"),
+        "test edx, edx", "jz 4f", &format!("cmp ecx, dword ptr [{POPUP_CHOICES_LIST:#x}]"), "je 5f", "xor edx, edx",
+        &format!("mov dword ptr [{SLOT_POPUP_CHOICES:#x}], edx"), "4:",
+        &format!("mov dword ptr [{POPUP_CHOICES_LIST:#x}], ecx"), "5:", &format!("cmp edx, {POPUP_CHOICES_MAX}"),
+        "jae 3f", "push eax", "mov eax, dword ptr [esp+0x10]", &format!("mov dword ptr [{:#x}+edx*4], eax",
+        SLOT_POPUP_CHOICES + 4), "pop eax", &format!("inc dword ptr [{SLOT_POPUP_CHOICES:#x}]"), "3:", "pop edx",
+        "ret 8"])).this().game());
+    // The popup's showing, which leaves the button that closed it (its
+    // 0x1fd8, 0 to 3 by the result's low bits) [guess: popup_show's], and
+    // returns what the player picks, as popup_show does: the value of one
+    // of the choices added to its list since it was made, or with none (the
+    // choices of its text's, or a message) one of the first three, or -1 for
+    // none (cancelled). The choices are then the next popup's to add.
+    t.game("popup_show", g(2, rl(&["push edx", "mov edx, eax", "and edx, 3", "mov dword ptr [ecx+0x1fd8], edx",
+        "push ecx", &format!("lea edx, [ecx+{POPUP_CHOICES_AT:#x}]"),
+        &format!("cmp edx, dword ptr [{POPUP_CHOICES_LIST:#x}]"), "je 6f",
+        &format!("mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 0"), "6:",
+        &format!("mov ecx, dword ptr [{SLOT_POPUP_CHOICES:#x}]"), "test ecx, ecx", "jnz 3f", "mov ecx, 3", "3:",
+        "inc ecx", "xor edx, edx", "div ecx", "dec ecx", "or eax, -1", "cmp edx, ecx", "jae 5f", "mov eax, edx",
+        &format!("cmp dword ptr [{SLOT_POPUP_CHOICES:#x}], 0"), "je 5f", &format!("mov eax, dword ptr [{:#x}+edx*4]",
+        SLOT_POPUP_CHOICES + 4), "5:", &format!("mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 0"), "pop ecx", "pop edx",
+        "ret 8"])).this().game());
+    // What the cities' queries call (civ3/game/city_queries.cpp) that works
+    // on the game's trade, the map's water and a hash table: the call log has
+    // them with their objects and arguments, and their results are the
+    // queue's, a landmass, a resource or -1 (OWNER) for the seas and a
+    // tile's resource.
+    t.game("hash_table_look_up", g(2, rl(&["ret 8"])).this().game());
+    t.game("trade_net_connected", g(3, rl(&["ret 12"])).this().game());
+    t.game("player_imports_resource", g(1, rl(&["ret 4"])).this().game());
+}
+
+fn game_stubs_0_1(t: &mut Tables) {
+    // The AI's value of a deal's callees (#205): its adjustment of a value by
+    // a draw and its attitude, its values of maps and of a tech, and the
+    // tests of a resource's trade, which reach its whole view of the world.
+    t.game("player_ai_adjust_value", g(4, rl(&["ret 16"])).this().game().bytes(&[2, 3]));
+    t.game("player_ai_map_value", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_ai_tech_value", g(3, rl(&["ret 12"])).this().game());
+    // Whether a player can import a resource from another: the result, but
+    // where the state counts the imports a negotiation finds
+    // (city_turn.IMPORTS_LEFT), none past them, as each trade made takes its
+    // resource off what the other lacks.
+    t.game("player_can_import_from", g(5, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", city_turn::IMPORTS_MARK_AT,
+        city_turn::IMPORTS_MARK), "jne 5f", &format!("cmp dword ptr [{:#x}], 0", city_turn::IMPORTS_LEFT), "jg 4f",
+        "xor eax, eax", "jmp 5f", "4:", &format!("dec dword ptr [{:#x}]", city_turn::IMPORTS_LEFT), "5:",
+        "ret 20"])).this().game());
+    t.game("player_uses_received_resource", g(1, rl(&["ret 4"])).this().game());
+    t.game("player_count_resource_offers", g(1, rl(&["ret 4"])).this().game());
+    t.game("player_is_enemy_unit", g(1, rl(&["ret 4"])).this().game());
+    // Whether the player can build a unit type (thiscall, type, a,
+    // allow_kings): what the queue gives, but always for the worlds' first
+    // two types, which stand for the Workers and the defender that every
+    // civilization can build from the start in every real scenario
+    // (unit_queries.unit_types), so that a city can always build both.
+    t.game("player_can_build_unit", g(3, cat(&[&l(&[&format!("cmp dword ptr [esp+4], {}", unit_queries::STARTING),
+        "jb 1f"]), &RESULT, &l(&["and eax, 1", "ret 0xc", "1:", "mov eax, 1", "ret 0xc"])])).this().game());
+    t.game("player_can_build_improvement", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_largest_adjacent_sea", g(0, cat(&[&RESULT, &OWNER, &l(&["ret"])])).this().game());
+    t.game("city_resisting_citizens", g(1, rl(&["ret 4"])).this().game());
+    t.game("map_largest_adjacent_sea", g(2, cat(&[&RESULT, &OWNER, &l(&["ret 8"])])).this().game());
+    t.game("map_has_fresh_water", g(2, rl(&["ret 8"])).this().game());
+    t.game("map_river_within", g(3, rl(&["ret 12"])).this().game());
+    t.game("map_lake_within", g(3, rl(&["ret 12"])).this().game());
+    t.game("tile_resource_visible_to", g(1, cat(&[&RESULT, &OWNER, &l(&["ret 4"])])).this().game());
+    // What the battle's functions call (civ3/game/combat.cpp): the river's
+    // bonus, a unit's army's bonus, the game's preferences, and the despawn
+    // of a unit in a network game, which sends a message. The call log has
+    // them with their objects and arguments, and their results are the
+    // queue's, as small as the game's: a terrain's defence bonus and the
+    // river's, and a share of the army's units' strengths, none negative, by
+    // whose sums with the strengths the odds divide. The fortification and
+    // the moves left, whose results some of the originals drop, run as they
+    // are: they read only.
+    t.game("map_river_defence_bonus", g(4, rl(&["and eax, 0xff", "ret"])).game());
+    t.game("unit_army_bonus", g(1, rl(&["and eax, 0x1f", "ret 4"])).this().game());
+    // The preferences mostly show the battles of the unit class (0x400), which
+    // the bombard's animation needs.
+    // A fighter's animation choices read the same preferences throughout
+    // its battle; the world's marker opts into the original's getter.
+    t.game("game_preferences_for", g(1, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", unit_queries::BATTLE_PREFS_MARK,
+        unit_queries::BATTLE_PREFS_MAGIC), "jne 4f", "mov eax, dword ptr [ecx+0x20]", "cmp dword ptr [esp+4], 2",
+        "jne 5f", "cmp dword ptr [{multiplayer_state}], 2", "je 5f", "cmp dword ptr [{multiplayer_state}], 4",
+        "je 5f", "and eax, 0xfe7ff80f", "jmp 5f", "4:", "test al, 3", "jz 5f", "or eax, 0x400", "5:",
+        "ret 4"])).this().game());
+    t.game("mp_despawn", g(6, rl(&["ret 24"])).this().game());
+    // What bombardment calls (civ3/game/bombard.cpp) that works on the rest of
+    // the game: the players' relations, the units' and cities' changes, the
+    // screen, the animator and the network game. The call log has them with
+    // their objects and arguments, and their results are the queue's; the
+    // buildings a city's bombard destroys also give the flag that it
+    // destroyed none, from the result's bit 9. The defender against
+    // bombardment, which reads only, is copied.
+    t.game("player_count_aggression", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_bombard_animation", g(3, rl(&["ret 12"])).this().game().bytes(&[2]));
+    t.game("unit_can_pillage", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_destroy_tile_improvements", g(4, rl(&["ret 16"])).this().game());
+    t.game("unit_set_state", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_score_kill", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_despawn", g(7, rl(&["ret 28"])).this().game());
+    t.game("unit_check_bombard_target", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_bombard_tile", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_destroy_building", g(1, rl(&["ret 4"])).this().game());
+    t.game("city_remove_population", g(3, rl(&["ret 12"])).this().game());
+    t.game("city_bombard_defence", g(0, rl(&["ret"])).this().game());
+    t.game("city_naval_bombard_defence", g(0, rl(&["ret"])).this().game());
+    t.game("city_bombard_building", g(1, cat(&[&RESULT, &NONE_DESTROYED, &l(&["ret 4"])])).this().game());
+    t.game("city_naval_bombard_building", g(1, cat(&[&RESULT, &NONE_DESTROYED, &l(&["ret 4"])])).this().game());
+    t.game("fighter_air_bombard_targets", g(3, rl(&["ret 12"])).this().game());
+    t.game("main_screen_tile_on_screen", g(4, rl(&["ret 16"])).this().game());
+    // Its last argument, whether the message is hidden, is read as a byte
+    // (a capture's is a `sete al` above what eax held).
+    t.game("main_screen_map_message", g(4, rl(&["ret 16"])).this().game().bytes(&[3]));
+    t.game("main_screen_show_tile", g(2, rl(&["ret 8"])).this().game());
+    t.game("animator_start_battle", g(0, rl(&["ret"])).this().game());
+}
+
+fn game_stubs_0_2(t: &mut Tables) {
+    t.game("animator_run", g(0, rl(&["ret"])).this().game());
+    // The animator's wait returns nothing its callers read, and takes no
+    // result: a pause more or fewer (known.py, the battle's) leaves the
+    // results of the calls after it as they were.
+    t.game("animator_wait", g(2, l(&["xor eax, eax", "ret 8"])).this().game());
+    t.game("animator_play_unit", g(3, rl(&["ret 12"])).this().game());
+    t.game("mp_check_current_combat", g(2, rl(&["ret 8"])).this().game());
+    t.game("message_log_add", g(3, rl(&["ret 12"])).this().game());
+    // And what the zone of control plays and sends (civ3/game/zone_of_control.cpp):
+    // a sound and a network game's message of a unit's animation.
+    t.game("play_sound_effect", g(1, rl(&["ret"])).game());
+    t.game("mp_send_unit_animation", g(0xa, rl(&["ret 40"])).this().game());
+    // And what the battle calls (civ3/game/fight.cpp): the units' animations,
+    // those of its start and end, the nearest city (whose distance the
+    // globals give), the network game's messages, and the Surface it
+    // constructs on its stack, whose address the log has as a stack's.
+    t.game("unit_play_attack_animation", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_animate_battle_move", g(4, rl(&["ret 16"])).this().game());
+    t.game("unit_send_animation", g(1, rl(&["ret 4"])).this().game());
+    t.game("fighter_animate_end", g(1, rl(&["ret 4"])).this().game());
+    t.game("fighter_animate_start", g(2, rl(&["ret 8"])).this().game());
+    // The nearest city: none, or the world's (NEAREST_CITY), as the queue's
+    // bit 0 says. The function leaves its distance in unknown_009e5ce4 and
+    // its steps in nearest_city_steps, 0x7fffffff where it finds none (its
+    // start sets both so); a city's are the world's, which its kinds set, at
+    // least 1 (no two players' cities share a tile), which the stub keeps to.
+    t.game("find_nearest_city", g(7, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
+        &world_object(NEAREST_CITY), &l(&["5:", "test eax, eax", "jnz 6f",
+        "mov dword ptr [{unknown_009e5ce4}], 0x7fffffff", "mov dword ptr [{nearest_city_steps}], 0x7fffffff", "ret",
+        "6:", "cmp dword ptr [{unknown_009e5ce4}], 0", "jg 7f", "mov dword ptr [{unknown_009e5ce4}], 1", "7:",
+        "cmp dword ptr [{nearest_city_steps}], 0", "jg 8f", "mov dword ptr [{nearest_city_steps}], 1", "8:",
+        "ret"])])).game());
+    t.game("mp_send_battle", g(2, rl(&["ret 8"])).this().game());
+    t.game("mp_send_defensive_bombard", g(2, rl(&["ret 8"])).this().game());
+    // A surface without a jgl surface yet, as the constructor leaves it.
+    t.game("surface_construct", g(0, l(&["mov dword ptr [ecx+4], 0", "mov dword ptr [ecx+0xac],0", "mov eax, ecx",
+        "ret"])).this().game());
+    t.game("surface_destruct", g(0, rl(&["ret"])).this().game());
+    // A defender's leaving of its group in a battle's set-up, which works on
+    // its escorters' vector and the other units.
+    t.game("unit_leave_group", g(0, rl(&["ret"])).this().game());
+    // And what a unit's retreat asks and does (civ3/game/combat_units.cpp):
+    // the path finder's look at a tile, the contact of a unit's owner, the
+    // animation of its move, whose facing and flag are bytes, and the move.
+    t.game("path_finder_find", g(9, rl(&["ret 36"])).this().game());
+    t.game("unit_in_contact_with", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_animate_move", g(5, rl(&["ret 20"])).this().game().bytes(&[3, 4]));
+    t.game("unit_move", g(2, rl(&["ret 8"])).this().game());
+    // What the city's turn calls (civ3/game/city_yields.cpp) that works on the
+    // rest of the game: the map's yields of a tile, a building's tourism, the
+    // income of building wealth, the citizens' base moods and their changes,
+    // war's happiness, weariness and the citizens of an enemy nationality,
+    // and the buildings of a continent. The call log has them with their
+    // objects and arguments, and their results are the queue's.
+    t.game("map_food_yield_at", g(6, rl(&["ret 24"])).this().game());
+    t.game("map_shield_yield_at", g(6, rl(&["ret 24"])).this().game());
+    t.game("map_commerce_yield_at", g(6, rl(&["ret 24"])).this().game());
+    // A wonder's tourism is 0 or an even 2 to 14 by its age (city.h): the
+    // queue's, so masked, as the improvements' list draws an icon each.
+    t.game("city_tourism", g(1, rl(&["and eax, 0xe", "ret 4"])).this().game());
+    t.game("city_wealth_income", g(0, rl(&["ret"])).this().game());
+    t.game("city_set_base_moods", g(0, rl(&["ret"])).this().game());
+    t.game("city_change_moods", g(3, rl(&["ret 12"])).this().game());
+    t.game("city_add_war_happiness", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_add_war_weariness", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_add_nationality_unhappiness", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_count_on_continent", g(1, rl(&["ret 4"])).this().game());
+    // And its culture's: a building's culture by its owner's reckoning, the
+    // citizens of a race and the recomputation of its cultural level. The
+    // culture is a BLDG record's, the editor's small number, doubled for an
+    // old wonder: below 16, as the improvements' list draws an icon each.
+    t.game("culture_building_points", g(2, rl(&["and eax, 0xf", "ret 8"])).this().game());
+    // And its production's and growth's (civ3/game/city_production.cpp): the
+    // costs of its orders, the screens and popups, the player's counts and
+    // economy, the techs, the wonders and the replay. A player's new unit is
+    // none or the world's unit (SPAWNED_UNIT), as the queue's bit 0 says; the
+    // game's popup is the world's (POPUP_FORM); a date of a turn has the
+    // queue's year; a new citizen is the queue's value, which only the
+    // citizen's set-up's stub gets.
+    t.game("city_order_cost", g(0, rl(&["ret"])).this().game());
+    t.game("player_improvement_cost", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_unit_cost", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_confirm_production_switch", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_add_or_remove_tile_yield", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_tile_in_area", g(1, rl(&["ret 4"])).this().game());
+}
+
+fn game_stubs_0_3(t: &mut Tables) {
+    t.game("city_recompute_food_and_yields", g(0, rl(&["ret"])).this().game());
+    t.game("city_update_food_consumption", g(0, rl(&["ret"])).this().game());
+    t.game("player_remove_unit_strategies", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_add_unit_strategies", g(2, rl(&["ret 8"])).this().game());
+    t.game("main_screen_wonder_started", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_form_refresh", g(0, rl(&["ret"])).this().game());
+    t.game("main_screen_confirm_population_unit", g(2, rl(&["ret 8"])).this().game());
+    // The game's spawn (0x00575900) makes no unit of no type (-1), and none
+    // with its unit list full (8192 units) or where another player's unit
+    // stands on the tile, unless told to (its sixth argument), which none of
+    // the stub's callers' worlds have: else it makes one, here the world's.
+    // The queue's result is taken all the same, so that the calls after it
+    // get the results they had.
+    t.game("player_spawn_unit", g(8, cat(&[&RESULT, &l(&["cmp dword ptr [esp+4], -1", "mov eax, 0", "je 5f"]),
+        &world_object(SPAWNED_UNIT), &l(&["test eax, eax", "jz 5f", "mov edx, dword ptr [ecx+0x1c]",
+        "mov dword ptr [eax+0x34], edx", "mov edx, dword ptr [esp+4]", "mov dword ptr [eax+0x40], edx",
+        "mov edx, dword ptr [esp+8]", "mov dword ptr [eax+0x24], edx", "mov edx, dword ptr [esp+12]",
+        "mov dword ptr [eax+0x28], edx", "5:", "ret 32"])])).this().game());
+    t.game("city_unit_experience", g(1, rl(&["ret 4"])).this().game());
+    t.game("city_raze", g(2, rl(&["ret 8"])).this().game());
+    // Its flag of a king lost in regicide is read as a byte (the despawn
+    // sets al alone).
+    t.game("player_check_elimination", g(3, rl(&["ret 12"])).this().game().bytes(&[2]));
+    t.game("unit_check_rebase_target", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_rebase", g(2, rl(&["ret 8"])).this().game());
+    // What a tile that changes hands calls of what is on it, the trade
+    // network's recomputations after the borders change, and the path search
+    // that the bounce of trespassers asks a cost of (which it leaves alone).
+    t.game("colony_remove", g(1, rl(&["ret 4"])).this().game());
+    t.game("player_capture_camp", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_take_goody_hut", g(3, rl(&["ret 12"])).this().game());
+    t.game("airfield_transfer", g(1, rl(&["ret 4"])).this().game());
+    t.game("airfield_remove", g(1, rl(&["ret 4"])).this().game());
+    t.game("radar_tower_remove", g(0, rl(&["ret"])).this().game());
+    t.game("outpost_remove", g(0, rl(&["ret"])).this().game());
+    t.game("trade_net_recompute_player_connections", g(4, rl(&["ret 16"])).this().game());
+    t.game("trade_net_recompute_resources", g(1, rl(&["ret 4"])).this().game());
+    // The path's direction, and its length into the pointer where there is
+    // one (the game's always writes it), the next result.
+    t.game("trade_net_set_unit_path", g(8, cat(&[&RESULT, &l(&["push eax"]), &RESULT,
+        &l(&["mov edx, dword ptr [esp+36]", "test edx, edx", "jz 72f", "mov dword ptr [edx], eax", "72:", "pop eax",
+        "ret 32"])])).this().game());
+    // What the commands call (civ3/game/unit_commands.cpp) that works on the
+    // rest of the game: the type a city upgrades a unit to and its telepad,
+    // the worker jobs (#181) and a unit's road to a tile, and the map's tests
+    // of a colony's and a city's place and of fresh water.
+    // The type a city upgrades a unit's type to (or none, -1): the same for
+    // the same city and type at each call, as the game's is, so that a
+    // check that allowed an upgrade and the upgrade agree; the queue's
+    // result is taken all the same.
+    t.game("city_upgrade_type", g(1, rl(&["mov eax, ecx", "xor eax, dword ptr [esp+4]", "imul eax, eax, 0x9E3779B1",
+        "shr eax, 8", "test al, 3", "jnz 1f", "or eax, -1", "ret 4", "1:", "push edx", "push ecx", "xor edx, edx",
+        "mov ecx, dword ptr [{scenario_unit_type_count}]", "test ecx, ecx", "jle 2f", "div ecx", "mov eax, edx",
+        "jmp 3f", "2:", "or eax, -1", "3:", "pop ecx", "pop edx", "ret 4"])).this().game());
+    t.game("city_can_teleport", g(1, rl(&["ret 4"])).this().game());
+    t.game("player_can_do_worker_job", g(4, rl(&["ret 16"])).this().game());
+    t.game("player_has_resources_for_job", g(3, rl(&["ret 12"])).this().game());
+    t.game("unit_can_build_road_to_tile", g(2, rl(&["ret 8"])).this().game());
+    t.game("map_colony_blocked", g(3, rl(&["ret 12"])).this().game());
+    t.game("map_city_site_blocked", g(4, rl(&["ret 16"])).this().game());
+    t.game("map_near_fresh_water", g(3, rl(&["ret 12"])).this().game());
+    // What the moves call (civ3/game/unit_move.cpp) that works on the rest
+    // of the game: a stealth attack's target, a won battle's end, a
+    // transport left, passengers set down, a unit added to an army, the
+    // network game's messages and battle, the main screen's redraw and
+    // look-up, a declaration of war, a leader's gender and title, a city
+    // taken, a flag's unit spawned, a race's player, a palace's upgrade and
+    // the radar tower's and outpost's removal.
+    t.game("unit_choose_stealth_target", g(5, rl(&["ret 20"])).this().game());
+    t.game("unit_after_win", g(3, rl(&["ret 12"])).this().game());
+    // Off its transport, as the game's: a transport's passengers set down
+    // one by one until none is left to (unit_disembark_passengers).
+    t.game("unit_disembark", g(2, cat(&[&l(&["mov dword ptr [ecx+0x60], -1"]), &RESULT,
+        &l(&["ret 8"])])).this().game());
+    t.game("unit_disembark_passengers", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_add_to_army", g(1, rl(&["ret 4"])).this().game());
+    t.game("mp_send_leave_group", g(1, rl(&["ret 4"])).this().game());
+    t.game("mp_send_war", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_id_list_append", g(1, rl(&["ret 4"])).this().game());
+    t.game("mp_send_attack", g(4, rl(&["ret 16"])).this().game());
+}
+
+fn game_stubs_0_4(t: &mut Tables) {
+    t.game("mp_fight", g(1, rl(&["ret 4"])).this().game());
+    t.game("main_screen_redraw_explored_tile", g(2, rl(&["ret 8"])).this().game());
+    t.game("main_screen_unit_on_screen", g(3, rl(&["ret 12"])).this().game());
+    t.game("player_declare_war", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_leader_gender", g(0, rl(&["ret"])).this().game());
+    t.game("player_capture_city", g(4, rl(&["ret 16"])).this().game());
+    t.game("player_spawn_at_capital", g(1, rl(&["ret 4"])).this().game());
+    t.game("government_leader_title", g(2, rl(&["ret 8"])).this().game());
+    // The player whose race the civilization is, by the result: one of the
+    // 32, or -1 for none, as the game's search of the players gives; in the
+    // scenario map's world (map_scenario.RACE_SEARCH_AT), whose players and
+    // civilizations in play are the game's, the search itself: the first of
+    // the players up to the game's last (0x144) whose race is the
+    // civilization's id.
+    t.game("race_player", g(0, cat(&[&l(&[&format!("cmp dword ptr [{:#x}], {:#x}", map_scenario::RACE_SEARCH_AT,
+        map_scenario::RACE_SEARCH_MARK), "je 80f"]), &RESULT, &l(&["push edx", "xor edx, edx", "mov ecx, 33",
+        "div ecx", "lea eax, [edx-1]", "pop edx", "ret", "80:", "push esi", "xor eax, eax", "mov edx, {players_race}",
+        "81:", "cmp eax, dword ptr [{game}+0x144]", "jg 82f", &format!("mov esi, dword ptr [ecx+{:#x}]",
+        map_scenario::RACE_ID), "cmp dword ptr [edx], esi", "je 83f", "82:", &format!("add edx, {:#x}",
+        map_scenario::PLAYER_SIZE), "inc eax", "cmp eax, 32", "jl 81b", "or eax, -1", "83:", "pop esi",
+        "ret"])])).this().game());
+    t.game("palace_earn_upgrade", g(1, rl(&["ret 4"])).this().game());
+    t.game("map_remove_radar_tower", g(2, rl(&["ret 8"])).this().game());
+    t.game("map_remove_outpost", g(2, rl(&["ret 8"])).this().game());
+    // What units' finds call (civ3/game/unit_finds.cpp): the main screen's
+    // drawing of a tile and its hut message (cdecl, of 6 to 8 arguments,
+    // of which the log keeps the first 6, which every call has), the map's
+    // resource counts, the game's test of a city's site, a player's new city
+    // (none, or the world's HUT_CITY), the unit a hut gives and a tech's
+    // depth, the network game's messages of a city and of a capture, the
+    // map's direction between places, a city's new people and an
+    // animation's art.
+    t.game("main_screen_draw_tile", g(4, rl(&["ret 16"])).this().game());
+    t.game("main_screen_hut_message", g(6, rl(&["ret"])).game());
+    t.game("map_resource_count", g(1, rl(&["ret 4"])).this().game());
+    t.game("map_set_resource_count", g(2, rl(&["ret 8"])).this().game());
+    t.game("game_city_site_ok", g(5, rl(&["ret 20"])).this().game());
+    t.game("player_create_city", g(6, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jz 4f",
+        &format!("cmp dword ptr [{:#x}], {:#x}", unit_move::CITY_MADE, unit_move::CITY_MADE_MARK), "jne 5f", "4:"]),
+        &world_object(unit_move::HUT_CITY), &l(&["5:", "ret 24"])])).this().game());
+    t.game("player_hut_unit_type", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_tech_depth", g(2, rl(&["ret 8"])).this().game());
+    t.game("mp_send_city", g(2, rl(&["ret 8"])).this().game());
+    t.game("mp_send_city_owner", g(2, rl(&["ret 8"])).this().game());
+    t.game("mp_send_city_name", g(2, rl(&["ret 8"])).this().game());
+    t.game("mp_send_capture", g(2, rl(&["ret 8"])).this().game());
+    t.game("map_direction", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_add_population", g(2, rl(&["ret 8"])).this().game());
+    t.game("animation_info_has", g(1, rl(&["ret 4"])).this().game());
+    // What the workers' jobs call (worker_jobs.cpp): the worker's animations,
+    // the tile's bonuses of a mine and a road, the trade net's link of a tile
+    // to a city, the makers of an airbase (its trade
+    // net's flag a byte), a radar tower and an outpost, and their objects'
+    // constructors, which return the object, and placements.
+    t.game("unit_set_worker_animation", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_clear_worker_animation", g(1, rl(&["ret 4"])).this().game());
+    t.game("tile_mining_bonus", g(0, rl(&["ret"])).this().game());
+    t.game("tile_road_bonus", g(0, rl(&["ret"])).this().game());
+    t.game("trade_net_tile_connected", g(3, rl(&["ret 12"])).this().game());
+    t.game("player_add_airbase", g(4, rl(&["ret 16"])).this().game().bytes(&[3]));
+    t.game("player_add_radar_tower", g(3, rl(&["ret 12"])).this().game());
+    t.game("player_add_outpost", g(3, rl(&["ret 12"])).this().game());
+    t.game("airfield_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
+    t.game("radar_tower_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
+    t.game("outpost_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
+    t.game("airfield_place", g(5, rl(&["ret 20"])).this().game().bytes(&[4]));
+    t.game("radar_tower_place", g(4, rl(&["ret 16"])).this().game());
+}
+
+fn game_stubs_0_5(t: &mut Tables) {
+    t.game("outpost_place", g(4, rl(&["ret 16"])).this().game());
+    // What the transport and air missions call (unit_air.cpp): the main
+    // screen's watch of a unit, a city's improvements and air defence, the
+    // path finder's reach, the air combat, the animations, a vector's range
+    // error and the network game's messages.
+    t.game("main_screen_watches_unit_at", g(3, rl(&["ret 12"])).this().game());
+    t.game("city_has_improvements", g(0, rl(&["ret"])).this().game());
+    t.game("city_air_defence", g(0, rl(&["ret"])).this().game());
+    t.game("path_finder_in_range", g(5, rl(&["ret 20"])).this().game());
+    t.game("fighter_air_combat", g(4, rl(&["ret 16"])).this().game());
+    t.game("fighter_finish_air_combat", g(5, rl(&["ret 20"])).this().game().bytes(&[4]));
+    t.game("unit_animate_air_combat", g(4, rl(&["ret 16"])).this().game().bytes(&[3]));
+    t.game("unit_animate_interception", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_animate_strike", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_animate_air_drop", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_animate_paradrop", g(2, rl(&["ret 8"])).this().game());
+    t.game("vector_out_of_range", g(0, rl(&["ret"])).this().game());
+    // 0x00473f80 copies arguments 4 and 8 into byte fields of its packet.
+    t.game("mp_send_unit_action", g(9, rl(&["ret 36"])).this().game().bytes(&[3, 7]));
+    t.game("mp_send_rebase", g(2, rl(&["ret 8"])).this().game());
+    t.game("mp_send_interception", g(4, rl(&["ret 16"])).this().game());
+    t.game("mp_send_unit_moved", g(2, rl(&["ret 8"])).this().game());
+    t.game("mp_unit_busy", g(1, rl(&["ret 4"])).this().game());
+    // What the unit's life calls (unit_life.cpp): the animator's drop and
+    // forgetting of a unit, its art's release, the network game's check and
+    // forgetting of a unit, the player's loss of a unit type and golden age,
+    // and a city's need of an improvement to grow and count of healing
+    // buildings.
+    t.game("animator_drop_unit", g(1, rl(&["ret 4"])).this().game());
+    t.game("animator_forget_unit", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_animation_release", g(1, rl(&["ret 4"])).this().game());
+    t.game("mp_holds_unit", g(1, rl(&["ret 4"])).this().game());
+    t.game("mp_forget_unit", g(1, rl(&["ret 4"])).this().game());
+    t.game("player_unit_type_lost", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_set_science_age", g(1, rl(&["ret 4"])).this().game());
+    t.game("city_requires_improvement_to_grow", g(0, rl(&["ret"])).this().game());
+    t.game("city_count_improvements_with_flag", g(1, rl(&["ret 4"])).this().game());
+    // What the founding of a city calls (city_founding.cpp): a new city's
+    // set-up (its flag of the borders a byte), the addition of an
+    // improvement, the borders' recomputation, the map view's refresh of
+    // the tiles around a place and the trade net's news of a city; and the
+    // city's base's constructor, which copies a byte of its frame that
+    // nothing writes into the timers' allocator, which
+    // nothing reads, from code below create_city's that is the original's
+    // on one side and hand-written on the other.
+    t.game("city_base_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
+    // The set-up's stub sets the new city's id, place and owner from its
+    // arguments as the set-up does, which create_city reads of it after.
+    t.game("city_set_up", g(7, cat(&[&l(&["mov eax, dword ptr [esp+4]", "mov dword ptr [ecx+0x20], eax",
+        "mov eax, dword ptr [esp+8]", "mov word ptr [ecx+0x24], ax", "mov eax, dword ptr [esp+12]",
+        "mov word ptr [ecx+0x26], ax", "mov eax, dword ptr [esp+16]", "mov byte ptr [ecx+0x28], al"]), &RESULT,
+        &l(&["ret 28"])])).this().game().bytes(&[6]));
+    t.game("city_add_or_remove_improvement", g(3, rl(&["ret 12"])).this().game());
+    t.game("territory_recompute_borders", g(0, rl(&["ret"])).this().game());
+    t.game("map_view_refresh", g(3, rl(&["ret 12"])).this().game());
+    t.game("trade_net_add_city", g(1, rl(&["ret 4"])).this().game());
+    // What the taking of a city calls (city_capture.cpp): its new order,
+    // which works on its owner's orders, corruption and the rest of a city's
+    // turn (city_production.cpp, whose own tests have it), a raid's sound,
+    // the city's order (its own type and id, into the pointers it is given
+    // where they are not null, as the game's gives them), its specialists put back to
+    // work, a government's resettlement, the city on the screen, its CTPG's
+    // constructor, a citizen's draw of resistance, the players' landmasses
+    // recomputed and the network's forgetting of a city.
+    t.game("city_set_production", g(3, rl(&["ret 12"])).this().game());
+    t.game("play_city_sound", g(1, rl(&["ret"])).game());
+    t.game("city_get_order", g(2, rl(&["mov eax, dword ptr [esp+4]", "test eax, eax", "jz 2f",
+        "mov edx, dword ptr [ecx+0x50]", "mov dword ptr [eax], edx", "2:", "mov eax, dword ptr [esp+8]",
+        "test eax, eax", "jz 3f", "mov edx, dword ptr [ecx+0x4c]", "mov dword ptr [eax], edx", "3:",
+        "ret 8"])).this().game());
+    t.game("city_reset_specialists", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_force_resettlement", g(1, rl(&["ret"])).game());
+    t.game("city_zoom_to", g(1, rl(&["ret 4"])).this().game());
+    t.game("city_ctpg_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
+}
+
+fn game_stubs_0_6(t: &mut Tables) {
+    t.game("citizen_update_resistance", g(1, rl(&["ret 4"])).this().game());
+    t.game("player_recompute_landmasses", g(1, rl(&["ret 4"])).this().game());
+    t.game("mp_forget_city", g(1, rl(&["ret 4"])).this().game());
+    // What a player's end calls (player_end.cpp): the end of its deals with
+    // another and of others' deals against it, the game's end, the network
+    // layer's close, the message of a player destroyed and the network's drop
+    // of a player.
+    t.game("player_cancel_deals", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_cancel_pact", g(4, rl(&["ret 16"])).this().game());
+    // And what the deals call (civ3/game/diplomacy_deals.cpp): peace, contact,
+    // a trade route between two players and the network's message of a
+    // treaty.
+    t.game("player_make_peace", g(1, rl(&["ret 4"])).this().game());
+    t.game("player_make_contact", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_trade_route_to", g(2, rl(&["ret 8"])).this().game());
+    t.game("mp_send_diplomacy", g(4, rl(&["ret 16"])).this().game());
+    // What contact, war and peace call (diplomacy_war.cpp): an AI's cities'
+    // method 0x4c and its end of its deals (the slots 0x48 and 0x70, called
+    // directly).
+    t.game("player_cities_method_4c", g(0, rl(&["ret"])).this().game());
+    t.game("player_expire_deals", g(0, rl(&["ret"])).this().game());
+    t.game("game_end", g(2, rl(&["ret"])).game());
+    t.game("mp_close", g(0, rl(&["ret"])).game());
+    t.game("main_screen_civ_destroyed", g(2, rl(&["ret 8"])).this().game());
+    t.game("mp_drop_player", g(1, rl(&["ret 4"])).this().game());
+    t.game("mp_send_unit", g(2, rl(&["ret 8"])).this().game());
+    t.game("city_next_in_queue", g(0, rl(&["ret"])).this().game());
+    t.game("advisor_close", g(0, rl(&["ret"])).game());
+    t.game("main_screen_redraw_tile", g(2, rl(&["ret 8"])).this().game());
+    t.game("main_screen_extend_dirty", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_update_sight", g(3, rl(&["ret 12"])).this().game());
+    t.game("window_refresh", g(0, rl(&["ret"])).this().game());
+    t.game("city_show_production_done", g(2, rl(&["ret 8"])).this().game());
+    t.game("game_wonder_built", g(1, rl(&["ret 4"])).this().game());
+    t.game("city_wonder_lost", g(0, rl(&["ret"])).this().game());
+    t.game("building_text_kind", g(1, rl(&["ret"])).game());
+    t.game("civilopedia_link", g(2, rl(&["ret 8"])).this().game());
+    t.game("text_param_link", g(3, rl(&["ret"])).game());
+    // The popup's constructor, which gives its name lists at 0x13e8 and
+    // 0x1418 their vbtable, which the inline destructors read: a table in
+    // the first list's cursor fields (0x13f0), which they leave alone, whose
+    // base is at 0x24, as name_list_vbtable's, and both lists empty (their
+    // counts at 0x10); and its list of choices at 0x1468 the class's five
+    // (ui.CHOICES_VBTABLES), which the inline destructors read too, in
+    // slots of the tester's.
+    // Its vtable a table whose slot 0x170, which the text's setters call
+    // (popup_set_text_key and popup_form_set_text, or their code inlined),
+    // is a callback.
+    t.game("popup_construct", g(0, cat(&[&l(&[&format!("mov dword ptr [{POPUP_ANCHOR:#x}], ecx"),
+        &format!("mov dword ptr [ecx], {SLOT_POPUP_VTABLE:#x}"),
+        &format!("mov dword ptr [{:#x}], offset C_popup_text", SLOT_POPUP_VTABLE + 0x170),
+        "push dword ptr [{object_arena}]", "pop dword ptr [ecx+0x1418+0x2c]", "push dword ptr [{object_arena}]",
+        "pop dword ptr [ecx+0x13e8+0x2c]", "push edx", "lea edx, [ecx+0x13f0]", "mov dword ptr [edx+4], 0x24",
+        "mov dword ptr [ecx+0x13ec], edx", "mov dword ptr [ecx+0x141c], edx", "mov dword ptr [ecx+0x13f0], 0",
+        "mov dword ptr [ecx+0x1420], 0", "mov dword ptr [ecx+0x13f8], 0", "mov dword ptr [ecx+0x1428], 0",
+        &format!("mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 0")]), &popup_vbtables(), &l(&["pop edx",
+        &format!("mov eax, dword ptr [{POPUP_ANCHOR:#x}]"), "ret"])])).this().game().callbacks(&["popup_text"]));
+    t.game("popup_part_construct", g(0, rl(&["ret"])).this().game());
+    // The last steps of a popup's destructor, inlined or called, which drop
+    // it as POPUP_ANCHOR.
+    t.game("popup_part_destruct", g(0, cat(&[&DROP_POPUP, &RESULT, &l(&["ret"])])).this().game());
+    t.game("popup_destruct", g(0, cat(&[&DROP_POPUP, &RESULT, &l(&["ret"])])).this().game());
+    // The popup form's getter (0x004a6790 / 0x0049fc50) is `mov eax,
+    // 0x009d9d48; ret`: how many times code asks it changes nothing the
+    // game reads, so its calls are not logged (the main menu's network game
+    // asks it again for the form it holds).
+    t.game("get_popup_form", g(0, cat(&[&world_object(POPUP_FORM), &l(&["ret"])])).game().unrecorded());
+    t.game("player_civ_adjective", g(0, player_name(0, 'A', 0)).this().game());
+    t.game("player_civ_noun", g(0, player_name(1, 'N', 0)).this().game());
+    t.game("message_log_add_summary", g(2, rl(&["ret 8"])).this().game());
+    // A citizen's index into the dword its argument points to, as the list's
+    // add gives it, and the citizen: one of the tester's own (CITIZEN), whose
+    // init is a stub too, or none, now and then, where the list cannot grow.
+    t.game("city_add_citizen", g(1, rl(&["mov ecx, dword ptr [esp+4]", "mov edx, eax", "and edx, 7",
+        "mov dword ptr [ecx], edx", "and eax, 0x38", "cmp eax, 0x38", "mov eax, 0", "je 5f",
+        &format!("mov eax, {CITIZEN:#x}"), "5:", "ret 4"])).this().game());
+    t.game("citizen_init", g(3, rl(&["ret 12"])).this().game());
+    t.game("text_reader_base_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("spaceship_screen_update", g(1, rl(&["ret 4"])).this().game());
+}
+
+pub(crate) fn game_stubs_0(t: &mut Tables) {
+    game_stubs_0_0(t);
+    game_stubs_0_1(t);
+    game_stubs_0_2(t);
+    game_stubs_0_3(t);
+    game_stubs_0_4(t);
+    game_stubs_0_5(t);
+    game_stubs_0_6(t);
+}

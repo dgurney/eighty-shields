@@ -142,7 +142,7 @@ const LOG_SIZE: i64 = 0x400;
 const UNITS_COUNTED: i64 = DATA + 0x130;
 
 /// `zlib.crc32`.
-fn crc32(data: &[u8]) -> u32 {
+pub fn crc32(data: &[u8]) -> u32 {
     let mut c = !0u32;
     for b in data {
         c ^= *b as u32;

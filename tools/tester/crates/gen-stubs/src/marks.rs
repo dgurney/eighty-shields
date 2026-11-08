@@ -1,0 +1,272 @@
+//! Constants and small helpers of Python modules not ported with this crate, which
+//! the core's stubs use: each under its Python module's name, for that module's port
+//! to take from here.
+
+use std::sync::LazyLock;
+
+use civ3_gen::harness::DATA;
+
+fn lines(items: &[&str]) -> Vec<String> {
+    items.iter().map(|s| s.to_string()).collect()
+}
+
+pub mod city_queries {
+    pub const PLAYERS: i64 = 4;
+}
+
+pub mod city_turn {
+    use super::DATA;
+    pub const SPAWNED_UNIT: i64 = DATA + 0x78;
+    pub const POPUP_FORM: i64 = DATA + 0x7C;
+    // The city that the stub of the nearest city gives where its result's bit 0 is
+    // clear (a razing's, unit_move.py).
+    pub const NEAREST_CITY: i64 = DATA + 0x90;
+    // 1 where the stub of a tile's occupier gives none (-1) whatever its result (a
+    // new start's tiles with no one around, unit_move.py).
+    pub const NO_OCCUPIERS: i64 = DATA + 0x94;
+    // The cities that the AI's choices of a city to spread propaganda in or to
+    // sabotage pick from (their stubs): a count, then each city the list has, its id
+    // and its owner.
+    pub const SPY_CITIES: i64 = DATA + 0x9C;
+    // The imports that the stub of whether a player can import a resource allows,
+    // where IMPORTS_MARK_AT holds IMPORTS_MARK (the negotiations' world).
+    pub const IMPORTS_LEFT: i64 = DATA + 0x10C;
+    pub const IMPORTS_MARK_AT: i64 = DATA + 0x110;
+    pub const IMPORTS_MARK: i64 = 0x494D5054;
+}
+
+pub mod file_browser {
+    // The longest folder the browser moves to (civ3/ui/file_browser.cpp's).
+    pub const FOLDER_MAX: i64 = 0x102;
+}
+
+pub mod file_dialog {
+    use super::{lines, DATA};
+    // Where the stubs and the platform's definition find the answer: a pointer to its
+    // path, or 0 for a dialog cancelled.
+    pub const DIALOG_ANSWER: i64 = DATA + 0x88;
+
+    /// GetSaveFileNameA(ofn) and GetOpenFileNameA(ofn) as the answer has it: 0, or the
+    /// path in lpstrFile, the part after its last '\\' in lpstrFileTitle, and 1. Not
+    /// logged: hand-written code asks the platform.
+    pub fn stub() -> Vec<String> {
+        lines(&[
+            &format!("mov eax, dword ptr [{DIALOG_ANSWER:#x}]"), "test eax, eax", "jz 9f", "push esi", "push edi",
+            "mov esi, eax", "mov edi, dword ptr [esp+12]", "mov edi, dword ptr [edi+0x1c]",
+            "mov edx, esi",
+            "3:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi", "cmp al, 0x5c",
+            "jne 4f", "mov edx, esi", "4:", "test al, al", "jnz 3b",
+            "mov edi, dword ptr [esp+12]", "mov edi, dword ptr [edi+0x24]",
+            "5:", "mov al, byte ptr [edx]", "mov byte ptr [edi], al", "inc edx", "inc edi", "test al, al", "jnz 5b",
+            "pop edi", "pop esi", "mov eax, 1", "9:", "ret 4",
+        ])
+    }
+}
+
+pub mod hall_of_fame {
+    use super::DATA;
+    // The slots of the stubs' results: player_leader_name's name and the image that
+    // pcx_read's puts in its surface.
+    pub const HOF_LEADER: i64 = DATA + 0x80;
+    pub const HOF_IMAGE: i64 = DATA + 0x84;
+}
+
+pub mod heap {
+    use civ3_gen::harness::{BIG, DEEP_STACK, STACK, STACK_SIZE};
+    pub const STACKS: i64 = BIG + 0x40000;
+    pub const WINDOW: i64 = 0x2000;
+    pub const WINDOWS: i64 = 64;
+    pub const STACK_TOP: i64 = STACKS + WINDOWS * WINDOW;
+    // What a call log has for an argument that points into a stack (the tests' or the
+    // heap test's), whose place depends on the depths of the calls that lead to the
+    // stub; what stubs write through it is compared as memory.
+    pub const STACK_ARGUMENT: i64 = 0x57AC0000;
+
+    /// `load` into eax, with a stack address replaced by STACK_ARGUMENT.
+    pub fn stack_masked(load: &str) -> Vec<String> {
+        let mut out = vec![load.to_string()];
+        for (lo, hi) in [(DEEP_STACK, STACK + STACK_SIZE), (STACKS, STACK_TOP)] {
+            out.push(format!("cmp eax, {lo:#x}"));
+            out.push("jb 47f".into());
+            out.push(format!("cmp eax, {hi:#x}"));
+            out.push("jae 47f".into());
+            out.push(format!("mov eax, {STACK_ARGUMENT:#x}"));
+            out.push("47:".into());
+        }
+        out
+    }
+}
+
+pub mod ini_file {
+    // The game's folder, which the tester's GetCurrentDirectoryA gives, as the platform
+    // names it (platform/vfs.h).
+    pub const GAME_FOLDER: &[u8] = b"C:\\Civ3\\Conquests";
+}
+
+pub mod map_placement {
+    use super::{lines, LazyLock};
+    pub const SITE_RECORDS: i64 = 0x240;
+    pub const GOOD_SIZE: i64 = 0x5C;
+    pub const TERR_SIZE: i64 = 0xF0;
+    // int.from_bytes(b"TERR", "little")
+    pub const TERR_TAG: i64 = 0x52524554;
+    // The guests that gen_overrides adds to its CALLBACKS: the AI's value of a site,
+    // small (-3 to 12) so that the start locations' sort, which runs through every
+    // value between the least and the greatest, ends soon; the resources' site check,
+    // whose fourth argument the callee reads as a byte; and the scenario's records, as
+    // the game's lookup gives them, from the map's SITE_RECORDS.
+    pub static SITE_VALUE: LazyLock<Vec<String>> = LazyLock::new(|| lines(&["and eax, 15", "sub eax, 3"]));
+    pub static SITE_RECORD: LazyLock<Vec<String>> = LazyLock::new(|| {
+        lines(&[
+            "mov eax, dword ptr [esp+8]", "cmp eax, -1", "jne 5f",
+            &format!("cmp dword ptr [esp+4], {TERR_TAG:#x}"),
+            &format!("mov eax, dword ptr [ecx+{:#x}]", SITE_RECORDS + 8), "je 6f",
+            &format!("mov eax, dword ptr [ecx+{SITE_RECORDS:#x}]"), "6:", "ret 12",
+            "5:", "push edx", &format!("cmp dword ptr [esp+8], {TERR_TAG:#x}"), "je 7f",
+            &format!("imul eax, eax, {GOOD_SIZE:#x}"),
+            &format!("add eax, dword ptr [ecx+{:#x}]", SITE_RECORDS + 4), "jmp 8f",
+            "7:", &format!("imul eax, eax, {TERR_SIZE:#x}"),
+            &format!("add eax, dword ptr [ecx+{:#x}]", SITE_RECORDS + 12),
+            "8:", "mov edx, dword ptr [esp+16]", "mov dword ptr [edx], eax", "pop edx", "ret 12",
+        ])
+    });
+}
+
+pub mod map_scenario {
+    use super::DATA;
+    // What the stub of the screen of the players' choices gives (setup-mode): the address
+    // of its result, the screen player's civilization and the 32 other players'
+    // civilizations, one after the other.
+    pub const SETUP_CHOICES: i64 = DATA + 0x100;
+    // The GAME section whose list of playable civilizations the stub of the check of one
+    // answers by, as the game's check does (setup-mode), where it holds its address; else
+    // the stub gives its results.
+    pub const PLAYABLE_SETUP: i64 = DATA + 0x104;
+    // The players (player.h): their size.
+    pub const PLAYER_SIZE: i64 = 0x20E4;
+    pub const RACE_ID: i64 = 0x91C;
+    // Where RACE_SEARCH_MARK has the stub of a civilization's player search the world's
+    // players as the game does (race_player): the placements take the player of a
+    // civilization in play unchecked, which the game always has.
+    pub const RACE_SEARCH_AT: i64 = DATA + 0x114;
+    pub const RACE_SEARCH_MARK: i64 = 0x52414345;
+}
+
+pub mod text {
+    use super::lines;
+    use crate::files_stubs::{find_file, ERROR_FILE_NOT_FOUND};
+
+    /// The test's stubs of the Win32 functions that files.py's do otherwise, as (name,
+    /// body, stack arguments); `last_error` is the stubs' last error. The original's
+    /// search path asks FindFirstFileA whether a file is there, which the platform's
+    /// attributes tell the hand-written one (the file whose name is the whole path): a
+    /// search that is at its end at once, without a handle record or the find data, and
+    /// a FindClose of nothing.
+    pub fn import_stub_bodies(last_error: i64) -> Vec<(&'static str, Vec<String>, i64)> {
+        let mut first = lines(&["push ebx", "push esi", "mov esi, dword ptr [esp+12]"]);
+        first.extend(find_file("esi"));
+        first.extend(lines(&[
+            "test eax, eax", "mov eax, 0x5a5a", "jnz 28f",
+            &format!("mov dword ptr [{last_error:#x}], {ERROR_FILE_NOT_FOUND}"), "or eax, -1",
+            "28:", "pop esi", "pop ebx", "ret 8",
+        ]));
+        vec![("FindFirstFileA", first, 2), ("FindClose", lines(&["mov eax, 1", "ret 4"]), 1)]
+    }
+}
+
+pub mod tile_rules {
+    use super::{lines, LazyLock};
+    pub const TERR_SIZE: i64 = 0xF0;
+    // Where the rule-map keeps the address of its TERR records, past the map's fields
+    // that the rules read, which rule_terrain_record reads.
+    pub const MAP_RECORDS: i64 = 0x1FC;
+    // The map's record lookup (thiscall: tag, index, out): the TERR record of the index,
+    // written to out.
+    pub static RECORD: LazyLock<Vec<String>> = LazyLock::new(|| {
+        lines(&[
+            "push edx", "mov eax, dword ptr [esp+12]", &format!("imul eax, eax, {TERR_SIZE:#x}"),
+            &format!("add eax, dword ptr [ecx+{MAP_RECORDS:#x}]"), "mov edx, dword ptr [esp+16]",
+            "mov dword ptr [edx], eax", "pop edx", "ret 12",
+        ])
+    });
+}
+
+pub mod ui {
+    use super::DATA;
+    // The mark of a state whose world sets the text buffer (text-buffer), in a tester's
+    // dword of the data region.
+    pub const TEXT_BUFFER_MARK: i64 = DATA + 0x120;
+    pub const TEXT_BUFFER_MAGIC: i64 = 0x46554254;
+    // The choices' list's vbtable, as its constructor sets it (0x00671a9c): its virtual
+    // bases' offsets from the vbtable's place, +4; and all five of the class's, by where
+    // in the list each is.
+    pub const CHOICES_VBTABLE: [i64; 3] = [-4, 0x208, 0x780];
+    pub const CHOICES_VBTABLES: [(i64, [i64; 3]); 5] = [
+        (0x4, CHOICES_VBTABLE), (0x60, [0, 0x1AC, 0x724]), (0x84, [0, 0x188, 0x700]), (0xA0, [0, 0x16C, 0x6E4]),
+        (0x17C, [0, 0x90, 0x608]),
+    ];
+
+    pub mod drawing {
+        use crate::consts::LOG_HASH;
+
+        /// Observe the RECT payloads that jgl reads through stack arguments.
+        pub fn observe_rectangles(arguments: &[i64]) -> Vec<String> {
+            let mut body = super::super::lines(&[
+                "push eax", "push ecx", "push edx", "push esi", &format!("mov edx, dword ptr [{LOG_HASH:#x}]"),
+            ]);
+            for arg in arguments {
+                body.extend(super::super::lines(&[
+                    &format!("mov esi, dword ptr [esp+{}]", 20 + arg * 4), "test esi, esi", "jz 2f", "mov ecx, 4",
+                    "1:", "mov eax, dword ptr [esi]", "xor edx, eax", "imul edx, edx, 0x1000193",
+                    "add esi, 4", "dec ecx", "jnz 1b", "2:",
+                ]));
+            }
+            body.extend(super::super::lines(&[
+                &format!("mov dword ptr [{LOG_HASH:#x}], edx"), "pop esi", "pop edx", "pop ecx", "pop eax",
+            ]));
+            body
+        }
+    }
+
+    pub mod engine_control_parts {
+        // The mark before the reader's line that has the text parameters' stub copy a line
+        // (process_text_snippet).
+        pub const SCRIPT_LINE_MARK: i64 = 0x50435253;
+    }
+
+    pub mod engine_edit_field_input {
+        // The tester's mark of the field's surfaces, whose line height the stub of
+        // surface_line_height then gives from +0x2c.
+        pub const LINE_MARK: i64 = 0x4C494E45;
+    }
+
+    pub mod engine_text {
+        pub const PICKER_ANSWER: i64 = super::DATA + 0x170;
+    }
+}
+
+pub mod unit_move {
+    use super::DATA;
+    pub const HUT_CITY: i64 = DATA + 0x8C;
+    // CITY_MADE_MARK where the stub of a new city always gives one (HUT_CITY): a hut's
+    // city, which the game founds only on a site without a city, as its check of the site
+    // says (move-hut-kind), where the city list has room.
+    pub const CITY_MADE: i64 = DATA + 0x108;
+    pub const CITY_MADE_MARK: i64 = 0x4D414445;
+    // The transport that unit_find_transport's stub gives: a unit of the world.
+    pub const TRANSPORT: i64 = DATA + 0x140;
+}
+
+pub mod unit_queries {
+    use super::DATA;
+    // A battle fixture's stable preferences, used by the getter's test stub.
+    pub const BATTLE_PREFS_MARK: i64 = DATA + 0x174;
+    pub const BATTLE_PREFS_MAGIC: i64 = 0x50524546;
+    // The unit types every civilization can build from the start (unit_types).
+    pub const STARTING: i64 = 2;
+}
+
+pub mod world {
+    // A city's citizen's record, and where its index is in it.
+    pub const CITY_CITIZEN_INDEX: i64 = 0x138 - 0x20;
+}
