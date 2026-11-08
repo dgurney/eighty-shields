@@ -25,8 +25,12 @@ pub fn state_bytes(st: &State, out: &mut Vec<u8>) {
     }
 }
 
-fn head_lines(t: &Test, tests: &[Test], a: &Assembled) -> Vec<String> {
+fn head_lines(t: &Test, tests: &[Test], a: &Assembled, masked: &[i64]) -> Vec<String> {
     let mut head = t.head(&a.symbols);
+    if t.suite == "overrides" && !t.desc.starts_with("hand-written ") {
+        let places: Vec<String> = masked_readers(t, masked).iter().map(|a| format!(" {a:x}")).collect();
+        head.push(format!("Z{}", places.concat()));
+    }
     for v in &t.variants {
         let v = &tests[*v];
         let pairs: Vec<String> = v.redirect.iter().map(|(x, y)| format!("{:x} {:x}", x.entry(), y.entry())).collect();
@@ -38,9 +42,9 @@ fn head_lines(t: &Test, tests: &[Test], a: &Assembled) -> Vec<String> {
     head
 }
 
-fn digest_test(t: &Test, tests: &[Test], a: &Assembled, nstates: usize, seed: i64, out: &mut Vec<u8>) -> usize {
+fn digest_test(t: &Test, tests: &[Test], a: &Assembled, masked: &[i64], nstates: usize, seed: i64, out: &mut Vec<u8>) -> usize {
     let snip = Sha256::digest(t.snip.lines.join("\n").as_bytes());
-    let head = Sha256::digest(head_lines(t, tests, a).join("\n").as_bytes());
+    let head = Sha256::digest(head_lines(t, tests, a, masked).join("\n").as_bytes());
     let (_, end) = t.state_counts(nstates);
     let end = if t.variant_of.is_some() { 0 } else { end };
     out.extend_from_slice(format!("T {:x}\t{}\t{}\t{}\t{}\t{}\t{end:x}\n", t.tid, t.suite, t.group, t.desc, hex(&snip), hex(&head)).as_bytes());
@@ -57,14 +61,14 @@ fn digest_test(t: &Test, tests: &[Test], a: &Assembled, nstates: usize, seed: i6
 }
 
 /// Writes the run's digests to `path`; the states digested.
-pub fn write_digests(tests: &[Test], a: &Assembled, nstates: usize, seed: i64, jobs: usize, path: &Path) -> usize {
+pub fn write_digests(tests: &[Test], a: &Assembled, masked: &[i64], nstates: usize, seed: i64, jobs: usize, path: &Path) -> usize {
     const PART: usize = 64;
     let parts = tests.len().div_ceil(PART);
     let done = par_map(parts, jobs, |p| {
         let mut out = Vec::with_capacity(1 << 20);
         let mut states = 0;
         for t in &tests[p * PART..((p + 1) * PART).min(tests.len())] {
-            states += digest_test(t, tests, a, nstates, seed, &mut out);
+            states += digest_test(t, tests, a, masked, nstates, seed, &mut out);
         }
         (out, states)
     });

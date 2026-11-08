@@ -42,17 +42,21 @@ pub struct Options {
     pub seed: i64,
     pub filter: Option<String>,
     pub jobs: usize,
+    /// The game's directory, for the overrides suite's reads of its files.
+    pub game: Option<PathBuf>,
+    /// Where the overrides suite keeps its larger inputs.
+    pub data: PathBuf,
 }
 
 impl Options {
     pub fn needs_programs(&self) -> bool {
-        self.suites.iter().any(|s| matches!(s.as_str(), "forms" | "blocks" | "funcs"))
+        self.suites.iter().any(|s| matches!(s.as_str(), "forms" | "blocks" | "funcs" | "overrides"))
     }
 }
 
 /// The run's tests: as __main__.py makes them, one suite after the other from
 /// one stream, filtered and numbered.
-pub fn make_tests(o: &Options, programs: &[Program]) -> Vec<Test> {
+pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn crate::cli::OverridesSuite>) -> Vec<Test> {
     let mut rng = Random::from_int(o.seed as i128);
     let mut tests: Vec<Test> = Vec::new();
     // A generator's `variant_of`s are indices into its own list.
@@ -81,6 +85,10 @@ pub fn make_tests(o: &Options, programs: &[Program]) -> Vec<Test> {
     }
     if on("funcs") {
         add(gen_funcs::generate(programs, &mut rng, o.funcs));
+    }
+    if on("overrides") {
+        let s = suite.expect("this program has no overrides suite: use civ3-gen-all");
+        add(s.generate(programs, o));
     }
     let mut keep = vec![true; tests.len()];
     if let Some(p) = &o.filter {

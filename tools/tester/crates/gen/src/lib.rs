@@ -3,6 +3,7 @@
 
 pub mod args;
 pub mod build;
+pub mod cli;
 pub mod gen_blocks;
 pub mod gen_edge;
 pub mod gen_forms;

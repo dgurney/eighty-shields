@@ -353,6 +353,19 @@ pub fn copies_of(snip: &Snip) -> Vec<Snip> {
     out
 }
 
+/// Build.masked_readers: where the test's copies have the readers of new heap
+/// memory that the heap audit lists as masked, sorted, each once.
+pub fn masked_readers(t: &Test, masked: &[i64]) -> Vec<i64> {
+    let mut out = Vec::new();
+    for s in copies_of(&t.snip) {
+        let (lo, entry_off, size) = s.copy_of.unwrap();
+        out.extend(masked.iter().filter(|g| lo <= **g && **g < lo + size).map(|g| s.entry() - entry_off + g - lo));
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
 pub fn byte_line(data: &[u8]) -> String {
     let mut s = String::with_capacity(6 + data.len() * 6);
     s.push_str(".byte ");
@@ -394,6 +407,7 @@ pub fn flags_mask(undef: FlagSet) -> i64 {
     m
 }
 
+#[derive(Clone)]
 pub struct Test {
     pub snip: Snip,
     pub suite: &'static str,
