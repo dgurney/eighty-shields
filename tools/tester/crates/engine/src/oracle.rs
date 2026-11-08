@@ -586,6 +586,7 @@ pub fn check(t: &Test, s: &State, number: usize, n: &Final, ran: &[(u32, u32)]) 
             field(&mut d, "fault", n.fault, u.fault);
         }
     } else if n.status != "ok" {
+        d.push_str(&format!(" at={}", n.status.replace(' ', "_")));
         if n.eip != u.eip {
             field(&mut d, "eip", n.eip, u.eip);
         }
@@ -735,6 +736,10 @@ pub fn check(t: &Test, s: &State, number: usize, n: &Final, ran: &[(u32, u32)]) 
                 }
             }
         }
+    }
+    // That they stopped alike is no disagreement.
+    if d.split_ascii_whitespace().all(|f| f.starts_with("at=")) {
+        d.clear();
     }
     report(a, t, number, &d);
     u

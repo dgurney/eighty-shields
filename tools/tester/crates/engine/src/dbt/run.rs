@@ -588,6 +588,11 @@ impl Engine {
             }
             Err(stop) => {
                 self.stop = stop;
+                let used = (gr[libc::REG_R9 as usize] as u64).wrapping_sub(r.ecx as u64);
+                gr[libc::REG_R11 as usize] = (gr[libc::REG_R11 as usize] as u64).wrapping_add(used) as i64;
+                if used != 0 {
+                    self.rep_block(&op, eip, gr[libc::REG_RSP as usize] as u32);
+                }
                 if uses_esi {
                     gr[libc::REG_RSI as usize] = r.esi as i64;
                 }
