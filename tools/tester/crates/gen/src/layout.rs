@@ -192,3 +192,120 @@ impl Layout {
         self.place_at(rng, size, align, None)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // What getstate's equality shows: the two streams go on alike.
+    fn same_stream(a: &Random, b: &Random) -> bool {
+        let (mut a, mut b) = (a.clone(), b.clone());
+        (0..8).all(|_| a.getrandbits_u64(64) == b.getrandbits_u64(64))
+    }
+
+    fn fragments_free(used: &[(i64, i64)], at: i64, stride: i64, count: i64, length: i64) -> bool {
+        (0..count).all(|i| !used.iter().any(|(a, b)| at + stride * i < b + 4 && *a < at + stride * i + length + 4))
+    }
+
+    #[test]
+    fn interval_probes_keep_first_fit_and_rng() {
+        for seed in 0..20 {
+            let (mut rng, mut original) = (Random::from_int(seed), Random::from_int(seed));
+            let mut lay = Layout::new(false, false);
+            for k in 0..32 {
+                lay.push_span((0x1000 + k * 0x200, 0x1000 + k * 0x200 + 0x180));
+            }
+            let used = lay.used().to_vec();
+            for (stride, count, length) in [(0, 1, 0), (0, 1, 4), (0x200, 5, 4), (0x210, 17, 4), (4, 0, 4)] {
+                for (low, width) in [(0x1000, 0x180), (0x1100, 0x3000), (0x1000, 16)] {
+                    let mut want = None;
+                    for _ in 0..1000 {
+                        let at = (low + original.randrange_to(width)) & !3;
+                        if fragments_free(&used, at, stride, count, length) {
+                            want = Some(at);
+                            break;
+                        }
+                    }
+                    assert_eq!(lay.probe(&mut rng, low, width, 0, stride, count, length, 1000), want);
+                    assert!(same_stream(&rng, &original));
+                    let want = (low..low + width).step_by(16).find(|at| fragments_free(&used, *at, stride, count, length));
+                    assert_eq!(lay.scan(low, low + width, 16, stride, count, length), want);
+                }
+            }
+        }
+    }
+
+    // The first fit as Python had it before its index: from the base, past one placement
+    // after another in their order, as long as this one is taken.
+    fn original(lay: &mut Layout, base: i64, end: i64, size: i64, align: i64) -> Option<i64> {
+        let mut lo = (base + if base == DATA { FIXED_SLOTS_END } else { 0x100 }) | align;
+        let mut spans: Vec<(i64, i64)> = lay.used().iter().filter(|u| base <= u.0 && u.0 < end).copied().collect();
+        spans.sort_unstable();
+        for (_, b) in spans {
+            if lay.free(lo, lo + size) {
+                break;
+            }
+            lo = ((b + 4 + 3) & !3) | align;
+        }
+        (lay.free(lo, lo + size) && lo + size <= end - 0x100).then_some(lo)
+    }
+
+    #[test]
+    fn layout_first_fit() {
+        let mut rng = Random::from_int(1);
+        for overlaps in [false, true] {
+            for _ in 0..80 {
+                let mut lay = Layout::new(false, false);
+                let mut at = DATA + FIXED_SLOTS_END;
+                for _ in 0..200 {
+                    at += rng.randrange(0, 100);
+                    let size = rng.randrange(0, if overlaps { 150 } else { 8 });
+                    lay.push_span((at, at + size));
+                    if !overlaps {
+                        at += size;
+                    }
+                }
+                rng.shuffle(&mut lay.used);
+                lay.dirty = true;
+                lay.refresh();
+                assert_eq!(lay.disjoint, !overlaps);
+                for align in 0..4 {
+                    for size in [0, 1, 4, 16, 100, 1000, 0x10000] {
+                        for base in [DATA, DATA + 0x100] {
+                            let want = original(&mut lay, base, DATA_END, size, align);
+                            assert_eq!(lay.first_fit(base, DATA_END, size, align), want);
+                        }
+                    }
+                }
+                // Taking back speculative placements invalidates the index too.
+                lay.truncate(100);
+                let want = original(&mut lay, DATA, DATA_END, 500, 3);
+                assert_eq!(lay.first_fit(DATA, DATA_END, 500, 3), want);
+            }
+        }
+    }
+
+    // A placement keeps the sorted index: what a rebuilt one gives after each is the same.
+    #[test]
+    fn layout_keeps_index_after_placement() {
+        for seed in 0..8 {
+            let (mut a, mut b) = (Layout::new(false, true), Layout::new(false, true));
+            let (mut ra, mut rb, mut picks) = (Random::from_int(seed), Random::from_int(seed), Random::from_int(seed));
+            for i in 0..120 {
+                if i % 20 == 0 {
+                    let span = (BIG + 0x100 + 16 * i, BIG + 0x108 + 16 * i);
+                    a.push_span(span);
+                    b.push_span(span);
+                }
+                let (size, align) = (picks.randrange_to(800), picks.randrange_to(4));
+                let at = a.place(&mut ra, size, align).unwrap();
+                assert_eq!(b.place(&mut rb, size, align).unwrap(), at);
+                b.dirty = true;
+                assert!(same_stream(&ra, &rb));
+                a.refresh();
+                b.refresh();
+                assert_eq!((&a.starts, &a.ends), (&b.starts, &b.ends));
+            }
+        }
+    }
+}

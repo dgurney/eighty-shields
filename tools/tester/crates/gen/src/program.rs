@@ -155,7 +155,7 @@ pub fn discover(game_dir: &std::path::Path) -> Result<Vec<Program>, String> {
     Ok(out)
 }
 
-fn from_recomp(exe: &'static str, p: civ3_recomp::cfg::Program) -> Program {
+pub fn from_recomp(exe: &'static str, p: civ3_recomp::cfg::Program) -> Program {
     let mut insns = Vec::with_capacity(1 << 20);
     let mut functions = Vec::with_capacity(p.functions.len());
     for f in p.funcs() {
