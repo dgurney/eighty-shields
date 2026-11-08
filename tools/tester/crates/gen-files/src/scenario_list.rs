@@ -39,7 +39,7 @@
 //!   one of the lists' files, as the list box's choice makes it, in another case now and then,
 //!   another path, an empty one, or none.
 
-use crate::{d, ljust, put_string, string, words};
+use crate::{d, ljust, put_string, stem, string, words};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
@@ -208,7 +208,7 @@ pub fn constructed(rng: &mut Random, places: &Places) -> [u8; LIST_SIZE] {
 }
 
 /// The list `b` given nodes of (id, name, tag), in their order, in a circle, and its cursor on the
-/// node `cursor` (any for None, which ui.py's name_list doesn't leave to chance), its index with it.
+/// node `cursor`, a random one for None, its index with it.
 pub fn nodes(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Places, entries: &[(i64, &[u8], i64)], b: &mut [u8], cursor: Option<usize>) -> Result<(), GenError> {
     if entries.is_empty() {
         return Ok(());
@@ -386,14 +386,6 @@ fn latest(cx: &mut Cx, edge: Option<usize>) -> Vec<i64> {
     cx.st.write(w.fs + FS_PROFILE, &table);
     w.profile = if has_value { vec![FORMAT_KEY, LATEST_KEY] } else { vec![FORMAT_KEY] };
     words(&ljust(LATEST_KEY, LATEST_KEY.len() as i64 + 1))
-}
-
-/// `s.rsplit(b".", 1)[0]`.
-fn stem(s: &[u8]) -> &[u8] {
-    match s.iter().rposition(|b| *b == b'.') {
-        Some(k) => &s[..k],
-        None => s,
-    }
 }
 
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {

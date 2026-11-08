@@ -55,6 +55,14 @@ pub fn ljust(s: &[u8], n: i64) -> Vec<u8> {
     out
 }
 
+/// `s.rsplit(b".", 1)[0]`.
+fn stem(s: &[u8]) -> &[u8] {
+    match s.iter().rposition(|b| *b == b'.') {
+        Some(k) => &s[..k],
+        None => s,
+    }
+}
+
 /// A string and its NUL in an object.
 fn put_string(b: &mut Sparse, at: usize, s: &[u8]) {
     b.put(at, s);

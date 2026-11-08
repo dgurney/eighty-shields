@@ -55,7 +55,7 @@
 //!   with spaces, without, empty or with bytes from 0x80 up.
 
 use crate::saves::set_file;
-use crate::{d, ljust, spelled, string, words};
+use crate::{d, ljust, spelled, stem, string, words};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{DATA, FIXED_SLOTS_END, GenError, M32};
 use civ3_gen::layout::Layout;
@@ -231,14 +231,6 @@ fn labels(cx: &mut Cx, edge: Option<usize>) -> Vec<i64> {
     }
     cx.ctx.set(Names(w.files.iter().filter(|f| f.1 != 0).map(|f| f.0.to_vec()).collect()));
     words(&data)
-}
-
-/// `s.rsplit(b".", 1)[0]`.
-fn stem(s: &[u8]) -> &[u8] {
-    match s.iter().rposition(|b| *b == b'.') {
-        Some(k) => &s[..k],
-        None => s,
-    }
 }
 
 /// An entry, of random bytes (the driver's fill) but its vtable, its name and its texts.
