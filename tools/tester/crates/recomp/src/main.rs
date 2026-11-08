@@ -233,8 +233,25 @@ fn exit_of(result: Res<()>) -> i32 {
     }
 }
 
+const USAGE: &str = "\
+usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--overrides <toml>]
+              [--names <toml>] [--stack-audit] [--coverage] [--shadow] [--cache <dir>]
+       recomp report <exe> [--overrides <toml>] [--src <dir>] [--frontier N] [--out <file>] [--coverage <tsv>...]
+       recomp audit <exe> <logs> [--markdown <file>] [--out <file>] [--kept <file>]
+       recomp heap-audit <exe> <logs> [--markdown <file>] [--out <file>]
+       recomp value-coverage <exe> <dir> [--out <file>] [--top N]
+       recomp handwritten-sources <repo>
+       recomp dump-programs <game dir> <out>
+       recomp lift-tests <request> <response> [-j N]
+       recomp trim-ghidra <export> <binary> <meta>
+       recomp dump <file>";
+
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    if argv.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return;
+    }
     let rest = argv.get(1..).unwrap_or(&[]);
     let code = match argv.first().map(String::as_str) {
         Some("report") => report::main(rest),
