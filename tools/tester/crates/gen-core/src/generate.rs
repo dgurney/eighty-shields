@@ -89,6 +89,11 @@ pub fn registry() -> &'static Registry {
     REGISTRY.get().expect("the registry is set before states are made")
 }
 
+/// Sets it for a test that makes states without `generate`; a later call changes nothing.
+pub fn set_registry(reg: &'static Registry) {
+    let _ = REGISTRY.set(reg);
+}
+
 /// A test that can't be made yet: the Python module it waits on and why.
 #[derive(Clone, Debug)]
 pub struct Waited {
@@ -401,59 +406,9 @@ impl<'a> Gen<'a> {
         Ok(Prepared { closure, copied, imports, stub_of })
     }
 
-    /// `import_calls`: the IAT slots that `funcs` read, with the imports' names: calls
-    /// through them (`call [slot]`), tail jumps to them (`jmp [slot]`, getSystemCP's)
-    /// and loads of an import's address to call it through a register (`mov esi, [slot];
-    /// call esi`). Other indirect calls reach what the states point them to: callbacks,
-    /// or nothing, and so do tail jumps through a pointer in an object (`jmp
-    /// [edx+0x114]`, a vtable's slot). Switch tables are copied with their function
-    /// (gen_funcs.function_info); tail jumps through the sound DLL export table use the
-    /// audio world's initialized callback slots. Other global jumps would need the game.
+    /// See [`import_calls`].
     fn import_calls(&self, name: &str, globals: &[(String, String)], funcs: &[i64]) -> Result<OrdMap<i64, String>, Waited> {
-        let audio = |g: &str| globals.iter().find(|(n, _)| n == g).map(|(_, k)| k.as_str());
-        let mut out = OrdMap::default();
-        for f in funcs {
-            for b in &self.function(*f).blocks {
-                for i in self.prog.block_insns(b) {
-                    let memory = i.op0_kind() == OpKind::Memory;
-                    let absolute = i.memory_base() == R::None && i.memory_index() == R::None;
-                    let disp = i.memory_displacement64() as i64 & M32;
-                    if i.flow_control() == FlowControl::IndirectBranch && !(b.kind == BlockKind::Jmpi && !b.switch.is_empty()) {
-                        let to_import = memory && absolute && self.prog.import_at(disp as u32).is_some();
-                        let through_object = memory && i.memory_base() != R::None;
-                        // These four wrappers tail-call the initialized sound DLL's
-                        // exports. Every audio-state world installs their callbacks.
-                        let sound_slot = match i.ip32() {
-                            0x005f9e5f => 0x00caad34,
-                            0x005f9e7c => 0x00caad54,
-                            0x005f9e9f => 0x00caad2c,
-                            0x005f9ebf => 0x00caad30,
-                            _ => -1,
-                        };
-                        let through_sound = sound_slot != -1
-                            && memory
-                            && absolute
-                            && disp == sound_slot
-                            && matches!(audio("sound_initialized"), Some("audio-state" | "audio-static-state" | "audio-policy-static-state" | "audio-policy-state"))
-                            && audio("sound_exports") == Some("image");
-                        assert!(to_import || through_object || through_sound, "override {name}: the tester cannot copy {f:08x} (indirect jump at {:08x})", i.ip32());
-                    }
-                    for k in 0..i.op_count() {
-                        if i.op_kind(k) != OpKind::Memory || !absolute || i.memory_segment() == R::FS {
-                            continue;
-                        }
-                        let Some(imp) = self.prog.import_at(disp as u32) else { continue };
-                        if !self.tables.import_stubs.contains(&imp.name) && !has_test_import(self.tables, name, &imp.name) {
-                            let module = owners::import_stub(&imp.name);
-                            assert!(module != "gen_overrides", "override {name}: {f:08x} calls {}!{}, which has no stub", imp.dll, imp.name);
-                            return Err(Waited { module, what: format!("{}!{}", imp.dll, imp.name), tests: 0 });
-                        }
-                        out.insert(imp.iat as i64, imp.name.clone());
-                    }
-                }
-            }
-        }
-        Ok(out)
+        import_calls(self.prog, self.tables, name, globals, funcs)
     }
 
     /// `init.update(infos[f][4])` for each of `copied`.
@@ -476,7 +431,7 @@ impl<'a> Gen<'a> {
     /// copies[-va] where `va` is a function that the other tests stub, whose stub is at
     /// copies[va].
     pub fn root_copy(&self, va: i64) -> Snip {
-        self.copies.get(&-va).unwrap_or_else(|| &self.copies[&va]).clone()
+        root_copy(&self.copies, va)
     }
 
     /// `closure_copies`: the copies of a dedicated test's `closure`, and of those of its
@@ -485,33 +440,104 @@ impl<'a> Gen<'a> {
     /// take the hand-written function's place in a run of all the tests but not in one of
     /// these alone.
     pub fn closure_copies(&self, closure: &[i64], roots: &[i64]) -> Vec<Snip> {
-        let mut out: Vec<Snip> = closure.iter().map(|f| if roots.contains(f) { self.root_copy(*f) } else { self.copies[f].clone() }).collect();
-        let candidates: Vec<i64> = closure.iter().copied().filter(|f| roots.contains(f) && self.copies.contains_key(&-f) && self.copies.contains_key(f)).collect();
-        if candidates.is_empty() {
-            return out;
-        }
-        let mut named: HashSet<&str> = HashSet::new();
-        for s in &out {
-            for line in s.lines.iter().filter(|l| !l.starts_with(".byte ")) {
-                let b = line.as_bytes();
-                let mut k = 0;
-                while k < b.len() {
-                    if b[k].is_ascii_alphabetic() || b[k] == b'_' {
-                        let from = k;
-                        while k < b.len() && (b[k].is_ascii_alphanumeric() || b[k] == b'_') {
-                            k += 1;
-                        }
-                        named.insert(&line[from..k]);
-                    } else {
-                        k += 1;
+        closure_copies(&self.copies, closure, roots)
+    }
+}
+
+/// `import_calls`: the IAT slots that `funcs` read, with the imports' names: calls
+/// through them (`call [slot]`), tail jumps to them (`jmp [slot]`, getSystemCP's)
+/// and loads of an import's address to call it through a register (`mov esi, [slot];
+/// call esi`). Other indirect calls reach what the states point them to: callbacks,
+/// or nothing, and so do tail jumps through a pointer in an object (`jmp
+/// [edx+0x114]`, a vtable's slot). Switch tables are copied with their function
+/// (gen_funcs.function_info); tail jumps through the sound DLL export table use the
+/// audio world's initialized callback slots. Other global jumps would need the game.
+pub fn import_calls(prog: &Program, tables: &Tables, name: &str, globals: &[(String, String)], funcs: &[i64]) -> Result<OrdMap<i64, String>, Waited> {
+    let audio = |g: &str| globals.iter().find(|(n, _)| n == g).map(|(_, k)| k.as_str());
+    let mut out = OrdMap::default();
+    for f in funcs {
+        for b in &prog.function(*f as u32).unwrap_or_else(|| panic!("{f:08x} is no function")).blocks {
+            for i in prog.block_insns(b) {
+                let memory = i.op0_kind() == OpKind::Memory;
+                let absolute = i.memory_base() == R::None && i.memory_index() == R::None;
+                let disp = i.memory_displacement64() as i64 & M32;
+                if i.flow_control() == FlowControl::IndirectBranch && !(b.kind == BlockKind::Jmpi && !b.switch.is_empty()) {
+                    let to_import = memory && absolute && prog.import_at(disp as u32).is_some();
+                    let through_object = memory && i.memory_base() != R::None;
+                    // These four wrappers tail-call the initialized sound DLL's
+                    // exports. Every audio-state world installs their callbacks.
+                    let sound_slot = match i.ip32() {
+                        0x005f9e5f => 0x00caad34,
+                        0x005f9e7c => 0x00caad54,
+                        0x005f9e9f => 0x00caad2c,
+                        0x005f9ebf => 0x00caad30,
+                        _ => -1,
+                    };
+                    let through_sound = sound_slot != -1
+                        && memory
+                        && absolute
+                        && disp == sound_slot
+                        && matches!(audio("sound_initialized"), Some("audio-state" | "audio-static-state" | "audio-policy-static-state" | "audio-policy-state"))
+                        && audio("sound_exports") == Some("image");
+                    assert!(to_import || through_object || through_sound, "override {name}: the tester cannot copy {f:08x} (indirect jump at {:08x})", i.ip32());
+                }
+                for k in 0..i.op_count() {
+                    if i.op_kind(k) != OpKind::Memory || !absolute || i.memory_segment() == R::FS {
+                        continue;
                     }
+                    let Some(imp) = prog.import_at(disp as u32) else { continue };
+                    if !tables.import_stubs.contains(&imp.name) && !has_test_import(tables, name, &imp.name) {
+                        let module = owners::import_stub(&imp.name);
+                        assert!(module != "gen_overrides", "override {name}: {f:08x} calls {}!{}, which has no stub", imp.dll, imp.name);
+                        return Err(Waited { module, what: format!("{}!{}", imp.dll, imp.name), tests: 0 });
+                    }
+                    out.insert(imp.iat as i64, imp.name.clone());
                 }
             }
         }
-        let extra: Vec<Snip> = candidates.iter().map(|f| self.copies[f].clone()).filter(|c| named.contains(c.name.as_str())).collect();
-        out.extend(extra);
-        out
     }
+    Ok(out)
+}
+
+/// `root_copy`: the copy of a dedicated test's root `va` that its driver calls: at
+/// copies[-va] where `va` is a function that the other tests stub, whose stub is at
+/// copies[va].
+pub fn root_copy(copies: &HashMap<i64, Snip>, va: i64) -> Snip {
+    copies.get(&-va).unwrap_or_else(|| &copies[&va]).clone()
+}
+
+/// `closure_copies`: the copies of a dedicated test's `closure`, and of those of its
+/// `roots` that the other tests stub, the stubs if its copies call them: another test
+/// may have made a stub that these do not call, whose name (civ3_<name>) would then
+/// take the hand-written function's place in a run of all the tests but not in one of
+/// these alone.
+pub fn closure_copies(copies: &HashMap<i64, Snip>, closure: &[i64], roots: &[i64]) -> Vec<Snip> {
+    let mut out: Vec<Snip> = closure.iter().map(|f| if roots.contains(f) { root_copy(copies, *f) } else { copies[f].clone() }).collect();
+    let candidates: Vec<i64> = closure.iter().copied().filter(|f| roots.contains(f) && copies.contains_key(&-f) && copies.contains_key(f)).collect();
+    if candidates.is_empty() {
+        return out;
+    }
+    let mut named: HashSet<&str> = HashSet::new();
+    for s in &out {
+        for line in s.lines.iter().filter(|l| !l.starts_with(".byte ")) {
+            let b = line.as_bytes();
+            let mut k = 0;
+            while k < b.len() {
+                if b[k].is_ascii_alphabetic() || b[k] == b'_' {
+                    let from = k;
+                    while k < b.len() && (b[k].is_ascii_alphanumeric() || b[k] == b'_') {
+                        k += 1;
+                    }
+                    named.insert(&line[from..k]);
+                } else {
+                    k += 1;
+                }
+            }
+        }
+    }
+    let extra: Vec<Snip> = candidates.iter().map(|f| copies[f].clone()).filter(|c| named.contains(c.name.as_str())).collect();
+    out.extend(extra);
+    out
 }
 
 /// answer_reads: the parts of eax that the callers of the function at `va` are known
@@ -588,7 +614,7 @@ pub fn import_slots(slots: Vec<(i64, Snip)>) -> Con {
 /// `literal_prefix`'s use in `matching`: whether a filter can match a description, which
 /// starts with a side's name, by what it is anchored to. Taking one for possible costs only
 /// tests that the filter then drops.
-fn sides_possible(pattern: &str) -> bool {
+pub fn sides_possible(pattern: &str) -> bool {
     let Some(rest) = pattern.strip_prefix('^') else { return true };
     let mut depth = 0;
     let mut bytes = rest.bytes();

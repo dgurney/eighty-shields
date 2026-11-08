@@ -69,7 +69,7 @@ pub fn random_state_edges() -> &'static [i64] {
         let inv = modular_inverse(RANDOM_MULTIPLIER);
         let mut out = vec![1, M32];
         for n in [0x00000000i64, 0x80010000, 0x40010000, 0x7FFF0000, 0xFFFFFFFF] {
-            out.push(((n - RANDOM_INCREMENT) as u32 as i64 * inv) & M32);
+            out.push(((n - RANDOM_INCREMENT) as u32 as i64).wrapping_mul(inv) & M32);
         }
         out
     })

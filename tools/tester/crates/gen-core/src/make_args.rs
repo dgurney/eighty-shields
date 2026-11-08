@@ -293,7 +293,7 @@ fn rounding_state(rng: &mut Random, limit: i64, state: i64) -> i64 {
     let mid = rng.choice(&bits[..count]) << 16;
     let after = top | mid | rng.getrandbits(16);
     let inv = random_inverse();
-    (((after - RANDOM_INCREMENT) & M32) * inv) & M32
+    ((after - RANDOM_INCREMENT) & M32).wrapping_mul(inv) & M32
 }
 
 fn random_inverse() -> i64 {
