@@ -1,6 +1,6 @@
 //! What the dedicated tests share.
 
-use civ3_gen::harness::{Snip, Snippet, ESP0, STACK, OPT_FUNC, OPT_NO_DEMAND, StateGen, Test, Keeps};
+use civ3_gen::harness::{Keeps, Snip, Snippet, StateGen, Test, ESP0, OPT_FUNC, OPT_NO_DEMAND, STACK};
 use civ3_gen::state::{State, M32};
 use civ3_gen::templates as t;
 use civ3_gen_config::overrides::Override;
@@ -56,10 +56,6 @@ pub fn push32(out: &mut Vec<u8>, vals: &[i64]) {
     for v in vals {
         out.extend_from_slice(&((*v & M32) as u32).to_le_bytes());
     }
-}
-
-pub fn extend_lines(out: &mut Vec<String>, more: &[&str]) {
-    out.extend(more.iter().map(|s| (*s).to_owned()));
 }
 
 /// Code that leaves in eax an FNV-1a hash of `count` bytes (a register other than eax,

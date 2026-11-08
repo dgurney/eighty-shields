@@ -154,7 +154,7 @@ const CALLS: [(i64, &str, i64, bool); 17] = [
 ];
 const REPEATS: [i64; 2] = [OP_READ_ALL, OP_GREAD_ALL];
 const READS: [i64; 5] = [OP_READ, OP_READ_ALL, OP_GREAD, OP_GREAD_ALL, OP_GPOOL];
-// The operations whose result no caller reads (civ3_registers.json), which the driver does not note: the
+// The operations whose result no caller reads, which the driver does not note: the
 // mapped file's close and destructor, whose originals leave 1 or 0, or without a file -1.
 const UNREAD: [i64; 2] = [OP_MCLOSE, OP_MDESTRUCT];
 

@@ -412,12 +412,12 @@ fn guests() -> Vec<(&'static str, Guest, i64, i64)> {
 /// The game functions that the test stubs, by their overrides.toml names: their Guests, and the flc test's
 /// stubs of the palette's constructor and destructor. The tables that the surface holds are left as they
 /// are. The table's destructor is the popups' destructors' part too, which every test shares
-/// (gen_overrides.POPUP_PARTS): this is its stub in the tables, game_stubs_2's.
+/// (gen_overrides.POPUP_PARTS): this is its stub in the tables by then, game_stubs_2's unrecorded.
 fn stubs() -> Vec<(&'static str, Guest)> {
     let [construct, destruct] = flc::palette_stubs();
     vec![
         ("table_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game().returns(answers::this(""))),
-        ("table_destruct", g(0, l(&["ret"])).this().game()),
+        ("table_destruct", g(0, l(&["ret"])).this().game().unrecorded()),
         ("surface_reset_links", g(0, l(&["ret"])).this().game()),
         ("surface_reset_dropdowns", g(0, l(&["ret"])).this().game()),
         construct,

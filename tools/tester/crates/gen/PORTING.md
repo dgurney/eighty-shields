@@ -104,8 +104,8 @@ the same bytes. The Rust side, with the same arguments:
 <venv> -m recomp dump-programs <game> <out>/programs.bin     # from tools/
 export CARGO_TARGET_DIR=<yours>
 cargo build --offline --release -p civ3-gen                  # from tools/tester/
-civ3-gen --programs <out>/programs.bin --digest <out>/rs --suites <suites> [--filter REGEX] \
-  [--lift --python <venv> --tools <dir>/tools]
+civ3-gen --programs <out>/programs.bin --digest <out>/rs --data <out>/py/build --suites <suites> \
+  [--filter REGEX] [--lift --python <venv> --tools <dir>/tools]            # from <dir>/tools
 civ3-gen compare <out>/py/digest.bin <out>/rs/digest.bin
 cmp <out>/py/digest.bin <out>/rs/digest.bin
 cmp <out>/py/build/snippets.s <out>/rs/build/snippets.s
@@ -113,8 +113,10 @@ cmp <out>/py/build/code.bin <out>/rs/build/code.bin
 cmp <out>/py/lifted.bin <out>/rs/lifted.bin                  # with the lift options
 ```
 
-`--game <game> --python <venv> --tools <dir>/tools` in place of `--programs` runs the
-dump itself. `--make-only` makes all the states and does nothing with them, to
+Both from Python's directory and with its data directory, as the overrides suite's states
+name their files under that one, and text.py's tests take their names and seeds from paths
+relative to the current one. `--game <game> --python <venv> --tools <dir>/tools` in place of
+`--programs` runs the dump itself. `--make-only` makes all the states and does nothing with them, to
 measure that. `civ3-gen` takes no lock: a run is seconds long.
 `compare` names the first test and state that differ and what to run next:
 `DIFFTEST_ORACLE_STATE=<tid>:<k>` on the Python side, `--dump-state <tid>:<k>` on
@@ -146,7 +148,9 @@ a reserve state apart, so the driver stops asking once a state has been compared
 A test owns its stream (`Test::state_rng`), so run tests in parallel freely, and
 `Snip::entry` is readable once `build::assemble` has run. `State::encode` is the
 wire format, for the oracle only. The driver reads `regs`, `eflags`, `x87`, `files`,
-`zeros` and `writes()` directly; only `regs`' low 32 bits and `seed` matter to it.
+`zeros` and `writes()` directly; only `regs`' low 32 bits and `seed` matter to it. A
+file's `bytes`, where the generator holds them, take the place of reading its `path`, which
+is then a name only, for the wire: nothing is written there.
 
 `Test::head` gives the spec's lines for a test. The overrides suite adds its `Z`
 line (`Build.masked_readers`) and `build::link_variants`' work: `recomp/tests/oracle.py`
