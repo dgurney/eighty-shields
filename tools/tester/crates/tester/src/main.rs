@@ -370,7 +370,7 @@ fn run(argv: &[String]) -> i32 {
 
     let mut opened: *mut libc::c_void = std::ptr::null_mut();
     loop {
-        let so = builder.compile(&lifted.funcs, &hand, &tests).unwrap_or_else(|e| {
+        let so = builder.compile(&lifted.funcs, &hand).unwrap_or_else(|e| {
             eprintln!("{e}");
             std::process::exit(1)
         });

@@ -17,165 +17,52 @@ is inexact.
 ## Running
 
 ```sh
-cd tools
-uv sync --frozen --extra test                       # once; Unicorn provides libunicorn and its headers
-.venv/bin/python -m recomp.tests                     # all suites
+cd tools/tester
+cargo build --release -p civ3-tester
+CIV3_DIR=$PWD/../../game_gog target/release/civ3-tester                     # all suites
 ```
 
-Needs `g++`, Nettle's headers (`nettle-devel` on Fedora, `nettle-dev` on
-Debian), and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
-`objcopy`, `nm`). The game is read from `CIV3_DIR` (or `--game`, default `game_gog/`),
-whose binaries must be the ones `tools/recomp/data/` has metadata for.
-Everything is built outside the checkout, in
-`~/.cache/civ3-difftest/<checkout>-<hash>/difftest/` (`$XDG_CACHE_HOME` if
-set; one directory per checkout, so worktrees do not share it; the run
-prints it, and `--build-dir` chooses another), but for Unicorn's kept
-results (below), which every checkout shares. Objects are rebuilt when
-their source, their compiler flags or any header they include changes (the
-compiler's dependency files). Nothing the recompiler makes is cached between
-runs (the recompiler's function discovery runs once per run, about 3 s, and
-is shared by the forms, blocks and funcs suites), so a change to the
-recompiler is always tested.
+One program, `crates/tester`: the generators and the recompiler run in its
+process, and the only others it starts are GNU `as`, `ld`, `objcopy` and `nm`
+for the test code and `g++` for the code under test. It reads the game from
+`CIV3_DIR` (or `--game`, default `game_gog/`), whose binaries must be the ones
+`tools/recomp/data/` has metadata for, and needs an x86-64 host, whose CPU runs
+the original code as the reference. Where this file says Unicorn, which is how
+the reference ran, it is that CPU now (`crates/engine`, `docs/ARCHITECTURE.md`);
+the Python tester remains until the port of the generators is done, to prove it
+against (`DIFFTEST_RUST_DRIVER=<libciv3_engine.a> python -m recomp.tests`).
 
-For overrides, the hot state generators and checks are compiled from their
-Python sources with Cython into `<build dir>/python/`. Game values keep
-Python's arithmetic (`annotation_typing=False` and Cython's safe inference);
-bounded indexing and integer range predicates use native integers. The game and
-the recompiler's generated code are unchanged. The local
-extensions rebuild when their source, compiler, Python or Cython changes.
-Native headers and Cython bindings are included in their build keys too.
-State writes use native records with inline scalars and immutable byte
-buffers. Snapshots and wire encoding read those records directly; Sparse
-writes copy only their initialized runs. Range field and ownership checks
-use native tables, with the source checker retained as a unit-test oracle.
-On CPUs with AVX-512 integer multiplication, the driver's ordinary fill
-generates eight consecutive SplitMix words together. Other CPUs, floating
-fill and non-power-of-two data regions use the scalar algorithm. Both
-paths produce the same bytes and leave the same generator counter.
-Two compiler processes at most keep that build's memory bounded. Lifted and
-hand-written C++ use at most sixteen compilers; state workers still use all
-the requested CPUs. `DIFFTEST_PYTHON=1` runs the source
-modules instead, for debugging and comparison. Both modes make and check
-the same states, and use the same Unicorn reference keys.
-The generators' random draws use `std::mt19937`, seeded through Python's
-own `Random`, on libraries whose stream representation matches Python's
-state. Python remains the fallback elsewhere. Mixed draws and the complete
-engine state are checked against Python in the unit suite. This is only
-the tester's input generator; the game's random number generators are unchanged.
-Constant numeric rows batch those same choices and pack their bytes in the
-native generator, preserving every rejection draw and the final engine state.
-Placement probes, memory snapshots and the scan of passing fields operate
-over native buffers. Findings retain the scalar check and its diagnostics.
-Spec encoding batches records in at most 128 KiB and forwards larger payloads
-directly, keeping the existing wire bytes and bounded memory.
-`DIFFTEST_PROFILE=1` enables Cython's function profiling in a separate build
-directory for profiling the generators.
+Everything it builds is outside the checkout, in
+`~/.cache/civ3-difftest/<checkout>-<hash>/tester/` (`$XDG_CACHE_HOME` if set;
+`--build-dir` chooses another; the run prints it): the lifted functions, the
+hand-written game code and `cpp/lifted.cpp` become `under-test.so`, which the
+program opens, so that cargo's build knows nothing of them. An object is
+compiled again when its source, its flags or a header it includes changes.
+Nothing else is kept between runs: no state is made or run from an earlier
+run's results, and nothing estimates a run from earlier ones.
 
-The package installs its native import finder before any tester submodule
-loads. An early import of a generator, the harness or `state` builds the
-extensions in the default build directory and imports them directly; no
-source module is later swapped out. `accelerate.prepare(build_dir, jobs)`
-selects another build directory without replacing modules already imported.
-The CLI prepares its selected directory after taking the heavy lock.
-Set `DIFFTEST_PYTHON=1` before starting Python to use source modules throughout
-the process, including when extensions already exist. Changing that variable
-after importing the package does not change the process's mode.
+Every run, filtered or not, takes the machine's lock for heavy work (the same
+file as `heavy.py`, which the game's test scripts take through
+`tools/tests/heavy.sh`) before it does anything, and runs at nice 19: a second
+run waits for it. The kernel lets go of the lock when the run ends, however it
+ends. Explicit instruction tracing (`DIFFTEST_TRACE`) or fill tracing
+(`--fill-traces N` or `DIFFTEST_FILL_TRACES=N`, with N above zero) needs `--long`.
 
-To measure cold performance, use `--fresh` and an empty `--build-dir`, with
-`CCACHE_DISABLE=1` if the compiler uses ccache. This rebuilds the test code
-and runs every reference under Unicorn; previous timings can still guide
-scheduling without skipping any work.
+The tests run in `-j` workers (default: `CIV3R_JOBS`, or one per CPU), forked
+once the tests exist, each with its guest memory. A worker takes the next test
+from a counter in shared memory, makes its states one at a time and runs each
+as it is made: a test can have thousands of states of a world each, which are
+never held together. It leaves what it finds in shared memory, in a binary form;
+no text is read back. Which worker runs a test changes nothing in its outcome.
 
-Every run, filtered or not, takes the machine's lock for heavy work
-(`heavy.py`, which the game's test scripts take too, `tools/tests/heavy.sh`)
-before it makes its tests, and runs at the lowest priority (nice 19): a
-second run waits for it, as two side by side would each take all the CPUs
-and finish no sooner together than one after the other. The kernel lets go
-of the lock when the run ends, however it ends. Before running, a run says what the
-plan estimates it to take and how many tests have no kept Unicorn
-results. A run whose measured work alone is estimated at over
-`harness.LONG_RUN_MINUTES` (20) stops unless given `--long`. Estimates
-that exceed it only because of guesses warn and continue. Measurements
-must match the reference mode: a kept run's time cannot be inferred from
-its Unicorn time. Explicit instruction tracing (`DIFFTEST_TRACE`) or fill
-tracing (`--fill-traces N` or `DIFFTEST_FILL_TRACES=N`, with N above zero)
-always requires `--long`, checked before compilation. Unicorn's kept
-results take at most 16 GiB
-(`DIFFTEST_CACHE_GIB`), including sealed files from interrupted runs.
-Each finished driver workload seals its output before its worker returns,
-so a failed state generator or stopped coordinator does not discard that
-work: the next run reads those files alongside its existing cache. An abnormal
-driver exit can leave its last file incomplete; that file is excluded,
-and unsealed parts are swept from every set after a day. A successful run
-compacts the results it used into the usual cache files.
-
-The tests run in driver processes, `-j` of them at a time (default:
-`CIV3R_JOBS`, or one per CPU), each from a spec that a process of its own makes (making the
-states takes long too) and streams to the driver through a pipe, a state at
-a time, so that the driver runs a state while the next one is made. Neither
-side holds a test's states together (a part of a test can have thousands of
-states of a world each, hundreds of megabytes), and no spec is stored: a
-full run's would take tens of gigabytes (`--keep-specs` keeps a copy,
-below). The specs
-are planned so that the processes finish together: from the time each test
-took in earlier runs (`times.json`, kept with Unicorn's results, below), tests that take long have their
-states split over several specs and the others share specs, and the specs
-that take longest run first. Which spec a state runs in changes nothing in
-its outcome. A test without generation timings stays whole: splitting it
-would regenerate its earlier states in every part before the run knows
-how expensive that is.
-
-Unicorn's run of a state depends only on the state, the test (its spec
-lines, with the addresses of its snippets), the test's own code, the
-driver, Unicorn, and the C library and CPU (Unicorn's x87 functions call
-libm's, which glibc picks for the CPU), so its result is kept for later
-runs, in `~/.cache/civ3-difftest/reference/`, by a hash of all
-of these, the checkout's path not among them, so that checkouts share
-them. A test's own code is the pages that its snippet and the snippets it
-calls were assembled to, with their bytes (`harness.own_pages`, the spec's
-`I` line): a run can go anywhere, so the driver notes a run that runs,
-reads or writes any other page of the code region (whose pages are
-inaccessible on Unicorn's side while it runs), or past the code's end, and
-keeps no result of it. The overrides suite's tests over files (dcl, text,
-flc, pcx, then heap and sequence), which take Unicorn longest, are
-assembled first, so that a new override's tests, which move the code of
-the tests after them, leave theirs in place. Kept are the final registers and
-status, and the pages it touched, with the words it changed or, for a page
-with many, a SHA-256 hash. A state with a kept result runs only the lifted
-code, and is compared as with Unicorn, against the memory Unicorn's run
-left, rebuilt from it; if a page kept as a hash is not the same after the
-lifted run, the state runs again with Unicorn (and such pages are then
-kept as words). So after a change to the lifted or hand-written code
-alone, a run gives the outcome of one with `--fresh` (which runs Unicorn
-for every state, and keeps its results) but runs Unicorn only where such a
-page now differs. The line after the run says how many states' results
-were kept, how many of those states ran again, and how many reached other
-tests' code. A change to the driver, Unicorn, the C library or the CPU
-makes a new set of results; the results used last are kept, of every set,
-up to 4 GiB.
-
-The detailed report is `report.txt` in the build directory. A failing
-state's differences read the compiled code's value / Unicorn's, and an
-address in the overrides suite is followed by the named global or the
-tester's dword it is in (`temp_str+0x8`, `tester.LOG_COUNT`: a call
-made on one side only). The exit
-status is 1 if any test has a state that differs beyond its known
-difference (below), or compares no state, or if in the default run a known
-difference shows up in more states than recorded, or in none, or if the
-lifter warns about anything but the expected (below).
-
-On hosts other than x86-64 (aarch64 Linux with 4 KiB pages;
-`tools/tests/container.sh arm64 difftest` runs it in a Fedora container
-under qemu-user), binutils are the x86-64 cross tools, `x86_64-linux-gnu-as`
-and so on (Fedora's `binutils-x86_64-linux-gnu`; `DIFFTEST_BINUTILS` sets
-another prefix), and the host CPU cannot run x87 code: Unicorn is the
-reference for every x87 test, the tests in which it is wrong
-(`known.needs_host_x87`: transcendentals, partial remainders, C1 after
-compares, some NaN and infinity operands of `fscale` and `fxtract`) are
-skipped and counted in the summary, and the known-difference counts are not
-compared. On x86-64 a run fails if that list misses a test in which Unicorn
-disagrees with the host CPU, or, in the default run, lists one in which it
-agrees.
+The detailed report is `report.txt` in the build directory. A failing state's
+differences read the compiled code's value / the reference's, and an address in
+the overrides suite is followed by the named global or the tester's dword it is
+in (`temp_str+0x8`, `tester.LOG_COUNT`: a call made on one side only). The exit
+status is 1 if any test has a state that differs beyond its known difference
+(below), or compares no state, or if in the default run a known difference shows
+up in more states than recorded, or in none, or if the lifter warns about
+anything but the expected (below).
 
 ## Lifter warnings
 
@@ -463,8 +350,7 @@ fails the entry. A reason rests on the code and on what the readers and
 the editor allow, not on what the install's files happen to hold. The fix
 for one under the floor is its generator's, not the list. A run of all the
 overrides tests fails an entry that its function no longer needs. The floor is enforced in
-every run, including filtered runs; `--coverage-floor` remains accepted
-for existing scripts.
+every run, including filtered runs.
 
 ## Real values
 
@@ -733,11 +619,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   ending before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`, which QEMU computes
   in double precision (the forms and x87 suites check them against the host
   CPU). AF, which is not modelled, is masked where `pushf; pop` moves it into
-  a register, and in the registers, stack slots and PF/ZF it reaches. A
-  float or double that Unicorn stored with `fst`/`fstp` (and nothing wrote
-  over afterwards) compares equal where it is a NaN on both sides: random
-  memory operands hold NaNs, whose bits QEMU does not always handle like the
-  x87 (it does not quiet the signalling NaNs `fld` loads). All other memory is compared exactly.
+  a register, and in the registers, stack slots and PF/ZF it reaches. All
+  memory is compared exactly.
 - `funcs` (`gen_funcs.py`): whole game functions (with every function they
   call or tail-jump to) that need no imports, switch tables or indirect calls, run with their
   real control flow.
@@ -1486,18 +1369,15 @@ if any).
 ## Debugging a failure
 
 The report shows the snippet, the lifted C++ and the initial state of each
-failing case. `DIFFTEST_TRACE=1 <build dir>/difftest <spec>` traces
-Unicorn (running it for every state, whatever results were kept, each from
-an `uc state <test> <n>` line), and
-`DIFFTEST_SHOW=<n>` shows up to n differing memory words of a state (4 by
-default), and `DIFFTEST_DUMP=<lo>:<hi>` prints both sides' words in that range
-after each state whose final states are compared. A run
-with `--keep-specs` keeps a copy of each spec, `<build dir>/spec_<n>.bin`
-(text lines, but the bytes of the `H` and `W` lines raw after their line);
-with `--filter`, the specs hold only the tests it picks, as the same seed
-makes the same states (a test whose states are split over several specs
-numbers its first state in its `T` line), and `--keep-specs <regex>` keeps
-only the specs that hold a test the pattern matches. A filtered run lays
+failing case. `DIFFTEST_SHOW=<n>` shows up to n differing memory words of a
+state (4 by default), and `DIFFTEST_DUMP=<lo>:<hi>` prints both sides' words in
+that range after each state whose final states are compared. A run with
+`--keep-specs` keeps each test's spec, `<build dir>/spec_<id>.bin`, its canonical
+text (lines, but the bytes of the `W` lines raw after their line; it checks that
+the lines say what the driver's typed test holds), and `civ3-tester replay <spec>
+<build dir>/under-test.so` runs one again, where `DIFFTEST_TRACE=1` traces the
+reference (each state from an `uc state <test> <n>` line);
+`--keep-specs <regex>` keeps only the specs that hold a test the pattern matches. A filtered run lays
 the tester's code out otherwise, so where the original reads what earlier
 code left (a known difference's stale local, which can hold the code's
 addresses) its states can go another way than the full run's: to see the

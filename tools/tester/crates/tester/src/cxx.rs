@@ -3,7 +3,6 @@
 //! program opens, so that cargo's build knows nothing of them. An object is
 //! compiled again when its source, its flags or a header it includes changed.
 
-use civ3_gen::harness::Test;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -69,7 +68,7 @@ impl Build {
 
     /// As Build.compile_object: unless its object is newer than it and every
     /// header it included, with the same flags.
-    fn compile_object(&self, job: &Job) -> Result<(PathBuf, bool), String> {
+    fn compile_object(&self, job: &Job) -> Result<PathBuf, String> {
         let name = job.src.file_name().unwrap().to_str().unwrap();
         let obj = self.dir.join(format!("{name}.o"));
         let stamp = self.dir.join(format!("{name}.o.flags"));
@@ -82,17 +81,17 @@ impl Build {
             let deps = deps.replace("\\\n", " ");
             let (_, deps) = deps.split_once(':').unwrap_or(("", ""));
             if deps.split_whitespace().all(|d| std::fs::metadata(d).is_ok_and(|m| m.modified().unwrap() <= built)) {
-                return Ok((obj, false));
+                return Ok(obj);
             }
         }
         self.sh(Command::new(&self.cxx).args(&job.flags).arg("-MMD").arg("-MF").arg(&depfile).arg("-c").arg(&job.src).arg("-o").arg(&obj))?;
         std::fs::write(&stamp, key).map_err(|e| e.to_string())?;
-        Ok((obj, true))
+        Ok(obj)
     }
 
-    fn compile_all(&self, jobs: &[Job]) -> Result<(Vec<PathBuf>, usize), String> {
+    fn compile_all(&self, jobs: &[Job]) -> Result<Vec<PathBuf>, String> {
         let next = AtomicUsize::new(0);
-        let slots: Vec<Mutex<Option<Result<(PathBuf, bool), String>>>> = jobs.iter().map(|_| Mutex::new(None)).collect();
+        let slots: Vec<Mutex<Option<Result<PathBuf, String>>>> = jobs.iter().map(|_| Mutex::new(None)).collect();
         std::thread::scope(|s| {
             for _ in 0..self.jobs.max(1) {
                 s.spawn(|| {
@@ -106,23 +105,14 @@ impl Build {
                 });
             }
         });
-        let mut objs = Vec::with_capacity(jobs.len());
-        let mut built = 0;
-        for slot in slots {
-            let (obj, did) = slot.into_inner().unwrap().unwrap()?;
-            built += did as usize;
-            objs.push(obj);
-        }
-        Ok((objs, built))
+        slots.into_iter().map(|slot| slot.into_inner().unwrap().unwrap()).collect()
     }
 
     /// Compiles and links what `funcs` and `hand` need; the shared object's path.
-    pub fn compile(&self, funcs: &[(u32, String)], hand: &HandWritten, _tests: &[Test]) -> Result<PathBuf, String> {
+    pub fn compile(&self, funcs: &[(u32, String)], hand: &HandWritten) -> Result<PathBuf, String> {
         let dir = &self.dir;
-        let named = |e: u32| hand.named.iter().find(|(a, _)| *a == e).map(|(_, n)| n.clone());
         let named_map: std::collections::HashMap<u32, &String> = hand.named.iter().map(|(a, n)| (*a, n)).collect();
         let lifted_name = |e: u32| named_map.get(&e).map_or_else(|| format!("dt_{e:08x}"), |n| (*n).clone());
-        let _ = named;
         let mut decls = String::from("#pragma once\n#include \"rc/guest.h\"\n\n");
         for (e, _) in funcs {
             decls.push_str(&format!("void {}(rc::Cpu& c);\n", lifted_name(*e)));
@@ -221,7 +211,7 @@ impl Build {
         }
         let nlifted = jobs.len();
         jobs.extend(hw_jobs);
-        let (objs, _built) = self.compile_all(&jobs)?;
+        let objs = self.compile_all(&jobs)?;
         // The hand-written objects in an archive: the linker takes the ones the
         // table names, and drops the functions in them that nothing calls, so a
         // run that tests some of them does not need the recompiled functions the
