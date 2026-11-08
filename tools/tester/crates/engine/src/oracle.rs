@@ -663,9 +663,22 @@ pub fn check(t: &Test, s: &State, number: usize, n: &Final, ran: &[(u32, u32)]) 
             for k in (0..PAGE as usize).step_by(4) {
                 let (nv, uv) = (&x[k..k + 4], &y[k..k + 4]);
                 if nv != uv {
+                    let v = |b: &[u8]| u32::from_le_bytes(b.try_into().unwrap());
+                    let w = page + k as u32;
+                    // ~ for what the test does not compare: bits a K line
+                    // masks, the dead frame's unkept bytes.
+                    let mut kept = t.masks.iter().find(|m| m.0 == w).map_or(!0, |m| m.1);
+                    if w >= t.dead_lo && w < t.dead_hi {
+                        for b in 0..4 {
+                            let byte = w + b;
+                            if !t.dead_writers || (byte < t.dead_hi && native_kept.get((byte - t.dead_lo) as usize).is_some_and(|k| *k != 1)) {
+                                kept &= !(0xFF << (8 * b));
+                            }
+                        }
+                    }
+                    let name = if (v(nv) ^ v(uv)) & kept == 0 { format!("[{w:x}]~") } else { format!("[{w:x}]") };
                     if words < 8 {
-                        let v = |b: &[u8]| u32::from_le_bytes(b.try_into().unwrap());
-                        field(&mut d, &format!("[{:x}]", page + k as u32), v(nv), v(uv));
+                        field(&mut d, &name, v(nv), v(uv));
                     }
                     words += 1;
                 }

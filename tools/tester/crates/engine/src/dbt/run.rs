@@ -472,10 +472,18 @@ impl Engine {
         (s.host == off).then_some((s.end, s.op))
     }
 
-    /// The string instruction's rsi and rdi hold host addresses.
-    fn unbase_string(&self, rip: u64, gr: &mut [i64; 23]) {
+    /// A run that ends in a string instruction: its rsi and rdi hold host
+    /// addresses, and the blocks of its iterations so far are not counted yet.
+    fn unbase_string(&mut self, rip: u64, gr: &mut [i64; 23]) {
         if let Some((_, op)) = self.site_at(rip) {
             let base = self.ctx.base;
+            if op.rep {
+                let used = (gr[libc::REG_R9 as usize] as u64).wrapping_sub(gr[libc::REG_RCX as usize] as u64);
+                gr[libc::REG_R11 as usize] = (gr[libc::REG_R11 as usize] as u64).wrapping_add(used) as i64;
+                if used != 0 {
+                    self.rep_block(&op, self.eip, gr[libc::REG_RSP as usize] as u32);
+                }
+            }
             if matches!(op.kind, StringKind::Movs | StringKind::Cmps | StringKind::Lods) {
                 gr[libc::REG_RSI as usize] = (gr[libc::REG_RSI as usize] as u64).wrapping_sub(base) as u32 as i64;
             }
@@ -707,22 +715,26 @@ impl Engine {
                 if self.ctx.saved_r11 >= self.probe_end {
                     return Err(Stop::Limit);
                 }
-                if mode.cover {
-                    let t = self.translations[self.current].as_ref().unwrap();
-                    let off = (eip - self.code_base) as usize;
-                    unsafe {
-                        *t.cover.add(off >> 12) = 1;
-                        *t.cover.add(COVER_PAGES + 2 * off).cast::<u16>() = op.len as u16;
-                    }
-                }
-                if mode.log_blocks {
-                    let esp = self.ctx.regs[4];
-                    unsafe { (*self.folds).on_block(eip, esp) };
-                }
+                self.rep_block(op, eip, self.ctx.regs[4]);
             }
             if count(r.ecx) == 0 {
                 return Ok(());
             }
+        }
+    }
+
+    /// A block that is the rep alone ran, of a string instruction here.
+    fn rep_block(&mut self, op: &StringOp, eip: u32, esp: u32) {
+        let t = self.translations[self.current].as_ref().unwrap();
+        if t.mode.cover {
+            let off = (eip - self.code_base) as usize;
+            unsafe {
+                *t.cover.add(off >> 12) = 1;
+                *t.cover.add(COVER_PAGES + 2 * off).cast::<u16>() = op.len as u16;
+            }
+        }
+        if t.mode.log_blocks {
+            unsafe { (*self.folds).on_block(eip, esp) };
         }
     }
 
