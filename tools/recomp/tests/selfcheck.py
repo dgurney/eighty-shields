@@ -36,7 +36,7 @@ from ..lift import FLAGS, FunctionLifter
 from . import harness, heavy, known, templates as T
 from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
-from .harness import (CODE_BASE, DATA, EBX, OPT_COVER, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
+from .harness import (CODE_BASE, DATA, EBX, OPT_COVER, OPT_FUNC, OPT_NAN_MEM, OPT_X87, RUST_DRIVER, Build, Snippet, StateGen, Test,
                       check_warnings, default_build_dir, hb, link_variants)
 from .known import FP_RANGE, M1, MEM, STATUS, Allow, InitialBytes, Known, Ran, Range, tols
 from .report import compared_nothing, parse, parse_fills
@@ -1432,7 +1432,7 @@ def _override_worker(dirs, jobs: int):
     # run() reads these in its own directory; every other common object is
     # linked from the shared build. Specs, image files and executables stay
     # private, so that a worker cannot truncate a file another is reading.
-    for name in ("code.bin", "driver.cpp.o"):
+    for name in ("code.bin",) + (() if RUST_DRIVER else ("driver.cpp.o",)):
         dest = os.path.join(b.dir, name)
         if os.path.exists(dest):
             os.unlink(dest)

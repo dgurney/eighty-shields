@@ -5,6 +5,14 @@ edition.workspace = true
 publish.workspace = true
 description = "Runs the tester's states: the original on the host CPU, the lifted code, and their comparison"
 
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[features]
+# Runs Unicorn beside the native reference on every state, and reports where
+# they disagree. Its executable links libunicorn.
+oracle = []
+
 [dependencies]
 iced-x86.workspace = true
 libc.workspace = true

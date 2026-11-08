@@ -12,7 +12,7 @@
 //!
 //! - r8, r9, r10: scratch
 //! - r11: the block limit's probe, which reaches a guard page after the limit
-//! - r12: the coverage map, indexed by block
+//! - r12: the coverage map, indexed by the guest's address
 //! - r13: the event log's next entry, which a guard page bounds
 //! - r14: the jump table, a host address per guest address
 //! - r15: the [`Context`]
@@ -23,5 +23,5 @@ pub mod context;
 pub mod run;
 pub mod translate;
 
-pub use context::{Context, Event, Mode, Stop};
-pub use run::{Engine, RunLimits, X87};
+pub use context::{Context, Mode, Stop};
+pub use run::{Engine, X87};

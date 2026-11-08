@@ -413,6 +413,12 @@ def flags_mask(undef: set[str]) -> int:
 # --------------------------------------------------------- build and run
 
 
+# The Rust driver's static library (tools/tester/crates/engine), which takes
+# driver.cpp's place until the Rust tester does. It runs every state natively,
+# and with its `oracle` feature Unicorn beside it.
+RUST_DRIVER = os.environ.get("DIFFTEST_RUST_DRIVER", "")
+
+
 class Build:
     def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = (),
                  fresh: bool = False, keep_specs: str | None = None, fill_check: bool = False):
@@ -592,7 +598,10 @@ class Build:
         for s in srcs:
             jobs.append((s, self.gen_flags + inc))
         drv_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-I", self.uc_include] + inc
-        jobs.append((os.path.join(os.path.dirname(__file__), "driver.cpp"), drv_flags))
+        if RUST_DRIVER:
+            jobs.append((os.path.join(self.root, "tools", "tester", "crates", "engine", "cpp", "lifted.cpp"), drv_flags))
+        else:
+            jobs.append((os.path.join(os.path.dirname(__file__), "driver.cpp"), drv_flags))
         for name in ("cpu.cpp", "log.cpp"):
             jobs.append((os.path.join(rt, "src", name), ["-std=c++20", "-O2", "-ffp-contract=off"] + inc))
         hw_jobs = []
@@ -663,6 +672,12 @@ class Build:
         """Links against the common build, with a round's planted bugs
         before its weak definitions. Workers can share the read-only
         objects while keeping their sources and executables separate."""
+        if RUST_DRIVER:
+            # Only the engine's `oracle` feature needs Unicorn.
+            self.sh([self.cxx, "-o", exe] + list(planted) + self.link_objects + [RUST_DRIVER] +
+                    ["-Wl,--gc-sections", "-Wl,--as-needed", "-L", self.uc_lib, "-l:libunicorn.so.2",
+                     f"-Wl,-rpath,{self.uc_lib}", "-lpthread", "-lm", "-ldl", "-lgcc_s"])
+            return
         self.sh([self.cxx, "-o", exe] + list(planted) + self.link_objects +
                 ["-Wl,--gc-sections", "-L", self.uc_lib, "-l:libunicorn.so.2", f"-Wl,-rpath,{self.uc_lib}",
                  "-lnettle", "-lpthread", "-lm"])
@@ -930,7 +945,7 @@ class Build:
         # library (libm's functions for x87 ones, picked for the CPU), the
         # test's own code (reference_key) and on the test and the state.
         salt = hashlib.sha256(b"reference cache 4")
-        for p in [os.path.join(self.dir, "driver.cpp.o"), os.path.join(self.uc_lib, "libunicorn.so.2")] + \
+        for p in [RUST_DRIVER or os.path.join(self.dir, "driver.cpp.o"), os.path.join(self.uc_lib, "libunicorn.so.2")] + \
                 host_libraries():
             data = open(p, "rb").read()
             salt.update(len(data).to_bytes(8, "little") + data)

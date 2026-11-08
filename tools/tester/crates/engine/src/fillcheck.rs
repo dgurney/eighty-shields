@@ -1,0 +1,634 @@
+//! The second fill.
+//!
+//! The bytes a state does not write hold the fill, random words that no game
+//! gives the code. A state whose outcome depends on them reads garbage,
+//! whether or not the original crashes on it (README.md, "Reachable states").
+//! With the Z line, each state that the test's first variant compared (the
+//! original's lifted code against the reference) keeps that lifted run and
+//! runs it once with another fill, and fails where the two runs end otherwise:
+//! in how they ended, their registers, the x87 results, or a byte of memory
+//! that either run changed or that the state wrote (G line). The lifted code
+//! stands for the original: it was just found to run this state as the
+//! original does, it is the recompiler's, which the other suites test
+//! instruction by instruction, and it is native, so the check adds one lifted
+//! run, not another reference's. A byte that both runs left as its fill
+//! differs between them and is no outcome; a byte that each run copied from
+//! the same place of its fill is a copy, not a decision (copied_from), and
+//! fails nothing. For the first failing states of a test, the reference runs
+//! the original on both fills with a trace, which gives where the runs went
+//! apart and the last read of a byte of the fill before it.
+
+use std::collections::HashMap;
+
+use crate::compare::{Final, is_nan};
+use crate::lifted;
+use crate::memory::{Fill, GDT, MAGIC, OPT_NAN_ANY, OPT_X87, PAGE, Side};
+use crate::spec::{Allow, MemRange, REG_NAMES, RangeBase, State, Test};
+
+pub const SECOND_FILL: u64 = 0xC2B2_AE3D_27D4_EB4F;
+const PAGE_SIZE: usize = PAGE as usize;
+/// The differing bytes that no copy explains kept of a state (split_copies).
+const SHOWN_BYTES: usize = 64;
+
+pub type PageBytes = Box<[u8; PAGE_SIZE]>;
+
+fn new_page() -> PageBytes {
+    vec![0u8; PAGE_SIZE].into_boxed_slice().try_into().unwrap()
+}
+
+#[derive(Default)]
+pub struct FillRun {
+    pub seed: u64,
+    pub f: Final,
+    pub start: HashMap<u32, PageBytes>, // the pages fill_regions wrote, as it left them
+    pub end: HashMap<u32, PageBytes>,   // the pages the run touched, as it left them
+}
+
+impl FillRun {
+    pub fn initial(&self, f: &Fill, page: u32, out: &mut [u8; PAGE_SIZE]) {
+        match self.start.get(&page) {
+            Some(p) => out.copy_from_slice(&p[..]),
+            None => f.initial_words(out.as_mut_ptr(), page, self.seed),
+        }
+    }
+
+    pub fn final_bytes(&self, f: &Fill, page: u32, out: &mut [u8; PAGE_SIZE]) {
+        match self.end.get(&page) {
+            Some(p) => out.copy_from_slice(&p[..]),
+            None => self.initial(f, page, out),
+        }
+    }
+
+    pub fn ended(&self, exit: u64) -> bool {
+        self.f.status == "ok" || (self.f.status == "fault" && self.f.fault == exit)
+    }
+
+    fn snap(m: &mut HashMap<u32, PageBytes>, side: &Side, page: u32) {
+        let mut p = new_page();
+        p.copy_from_slice(side.bytes(page, PAGE_SIZE));
+        m.insert(page, p);
+    }
+
+    pub fn begin(seed: u64, side: &Side) -> Self {
+        let mut r = FillRun { seed, ..Default::default() };
+        for &page in &side.region_pages {
+            Self::snap(&mut r.start, side, page);
+        }
+        Self::snap(&mut r.start, side, MAGIC);
+        Self::snap(&mut r.start, side, GDT);
+        r
+    }
+
+    pub fn finish(&mut self, f: Final, side: &Side) {
+        self.f = f;
+        for &page in &side.region_pages {
+            Self::snap(&mut self.end, side, page);
+        }
+        for &page in &side.demand_pages {
+            Self::snap(&mut self.end, side, page);
+        }
+        Self::snap(&mut self.end, side, MAGIC);
+        Self::snap(&mut self.end, side, GDT);
+    }
+}
+
+/// Each page either run touched: the initial and final bytes of both.
+pub struct FillPage {
+    pub ia: PageBytes,
+    pub ib: PageBytes,
+    pub fa: PageBytes,
+    pub fb: PageBytes,
+}
+
+#[derive(Default)]
+pub struct FillDiff {
+    pub cause: String, // status, registers, x87, memory, copy, or none
+    pub fields: String,
+    pub bytes: Vec<u32>, // differing bytes that are no copies
+    pub copied: usize,   // differing bytes that are copies
+    pub more: bool,      // more bytes than `bytes` differ, which are no copies
+}
+
+#[derive(Default)]
+pub struct FillCounts {
+    pub checked: u32,
+    pub failed: u32,
+    pub copies: u32,
+    pub masked: u32,
+    pub known: u32,
+    pub traced: i32,
+}
+
+fn hex(v: u64) -> String {
+    format!("{v:x}")
+}
+
+fn rd32(b: &[u8], o: usize) -> u32 {
+    u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]])
+}
+
+/// Splits the differing bytes `d` (sorted) into copies of the fill, bytes
+/// that each run holds from the same other place of its own initial bytes,
+/// and the others. A copy starts where four differing bytes, none more than
+/// 16 apart (a struct copied whole, with its padding between fields the state
+/// wrote, which differ in neither run), are the initial bytes of one place in
+/// both runs, so that a computed value matches a place of the fill by chance
+/// once in 2^64, and goes on while the bytes after it are at the same shift;
+/// fewer bytes are copies only at a shift found so for the state, as the tail
+/// of a copy whose other bytes the state wrote.
+fn split_copies(pages: &HashMap<u32, FillPage>, d: &[u32], others: &mut Vec<u32>, copied: &mut usize, more: &mut bool) {
+    if d.is_empty() {
+        return;
+    }
+    const OFFSET: u32 = PAGE - 1;
+    let at = |a: u32| pages.get(&(a & !OFFSET));
+    let matches = |x: u32, shift: u32| {
+        if shift == 0 {
+            return false;
+        }
+        let from = x.wrapping_add(shift);
+        let Some(src) = at(from) else { return false };
+        let dst = at(x).unwrap();
+        let (o, q) = ((from & OFFSET) as usize, (x & OFFSET) as usize);
+        src.ia[o] == dst.fa[q] && src.ib[o] == dst.fb[q]
+    };
+    // The places of the fill, by their initial bytes in both runs: those
+    // where the fills differ, which a differing byte's copy is from. Made at
+    // the first search.
+    let mut starts: Vec<u32> = Vec::new();
+    let mut offsets: Vec<u32> = Vec::new();
+    let mut known: Vec<u32> = Vec::new();
+    let mut i = 0;
+    while i < d.len() {
+        let mut shift = {
+            let mut found = 0;
+            let near = i + 4 <= d.len() && (i + 1..i + 4).all(|k| d[k] - d[k - 1] <= 16);
+            if near {
+                if starts.is_empty() {
+                    starts = vec![0; 0x10001];
+                    for p in pages.values() {
+                        for o in 0..PAGE_SIZE {
+                            if p.ia[o] != p.ib[o] {
+                                starts[((p.ia[o] as usize) << 8 | p.ib[o] as usize) + 1] += 1;
+                            }
+                        }
+                    }
+                    for k in 1..starts.len() {
+                        starts[k] += starts[k - 1];
+                    }
+                    offsets = vec![0; *starts.last().unwrap() as usize];
+                    let mut next: Vec<u32> = starts[..0x10000].to_vec();
+                    for (page, p) in pages {
+                        for o in 0..PAGE_SIZE {
+                            if p.ia[o] != p.ib[o] {
+                                let key = (p.ia[o] as usize) << 8 | p.ib[o] as usize;
+                                offsets[next[key] as usize] = page + o as u32;
+                                next[key] += 1;
+                            }
+                        }
+                    }
+                }
+                let p = at(d[i]).unwrap();
+                let o = (d[i] & OFFSET) as usize;
+                let key = (p.fa[o] as usize) << 8 | p.fb[o] as usize;
+                for c in starts[key]..starts[key + 1] {
+                    let s = offsets[c as usize].wrapping_sub(d[i]);
+                    if (i..i + 4).all(|k| matches(d[k], s)) {
+                        found = s;
+                        break;
+                    }
+                }
+            }
+            found
+        };
+        if shift != 0 {
+            if !known.contains(&shift) {
+                known.push(shift);
+            }
+        } else {
+            for &k in &known {
+                if matches(d[i], k) {
+                    shift = k;
+                    break;
+                }
+            }
+        }
+        if shift == 0 {
+            // The state fails: no more is shown of it than its first bytes.
+            others.push(d[i]);
+            i += 1;
+            if others.len() == SHOWN_BYTES {
+                *more = true;
+                return;
+            }
+            continue;
+        }
+        let mut j = i + 1;
+        while j < d.len() && d[j] - d[j - 1] <= 16 && matches(d[j], shift) {
+            j += 1;
+        }
+        *copied += j - i;
+        i = j;
+    }
+}
+
+pub fn compare_fills(
+    t: &Test,
+    s: &State,
+    fill: &Fill,
+    exit: u64,
+    a: &FillRun,
+    b: &FillRun,
+    pages: &mut HashMap<u32, FillPage>,
+    allow: Option<&Allow>,
+) -> FillDiff {
+    let mut out = FillDiff::default();
+    let add = |fields: &mut String, field: &str, av: &str, bv: &str| {
+        fields.push(' ');
+        fields.push_str(field);
+        fields.push('=');
+        fields.push_str(av);
+        fields.push('/');
+        fields.push_str(bv);
+    };
+    if a.f.status != b.f.status || (a.f.status == "fault" && a.f.fault != b.f.fault) {
+        out.cause = "status".to_owned();
+        add(&mut out.fields, "status", &a.f.status, &b.f.status);
+        if a.f.status == "fault" || b.f.status == "fault" {
+            add(&mut out.fields, "fault", &hex(a.f.fault), &hex(b.f.fault));
+        }
+        return out;
+    }
+    if !a.ended(exit) {
+        out.cause = "none".to_owned(); // both trapped alike, which only a test that expects it compares
+        return out;
+    }
+    if a.f.status == "ok" {
+        for k in 0..8 {
+            if (a.f.regs[k] ^ b.f.regs[k]) & t.gpr_mask[k] != 0 && !allow.is_some_and(|al| al.regs >> k & 1 != 0) {
+                if out.cause.is_empty() {
+                    out.cause = "registers".to_owned();
+                }
+                add(&mut out.fields, REG_NAMES[k], &hex(a.f.regs[k] as u64), &hex(b.f.regs[k] as u64));
+            }
+        }
+        if t.opts & OPT_X87 != 0 {
+            // What the function leaves on the x87 stack: the values it pushed
+            // beyond what it was given, its TOP, control word and the
+            // condition codes the test compares. Popped values are dead.
+            let (ta, tb, t0) = (((a.f.sw >> 11) & 7) as u32, ((b.f.sw >> 11) & 7) as u32, ((s.sw >> 11) & 7) as u32);
+            let mut x87 = false;
+            if ta != tb {
+                x87 = true;
+                add(&mut out.fields, "top", &hex(ta as u64), &hex(tb as u64));
+            }
+            if (a.f.sw ^ b.f.sw) & t.sw_mask != 0 {
+                x87 = true;
+                add(&mut out.fields, "fsw", &hex(a.f.sw as u64), &hex(b.f.sw as u64));
+            }
+            if a.f.cw != b.f.cw {
+                x87 = true;
+                add(&mut out.fields, "fcw", &hex(a.f.cw as u64), &hex(b.f.cw as u64));
+            }
+            if ta == tb {
+                for k in 0..(t0.wrapping_sub(ta) & 7) {
+                    let (va, vb) = (a.f.st[((ta + k) & 7) as usize], b.f.st[((ta + k) & 7) as usize]);
+                    if va != vb && !(t.opts & OPT_NAN_ANY != 0 && is_nan(va) && is_nan(vb)) {
+                        x87 = true;
+                        add(&mut out.fields, &format!("st{k}"), &lifted::f80_str(va.0, va.1), &lifted::f80_str(vb.0, vb.1));
+                    }
+                }
+            }
+            if x87 && out.cause.is_empty() {
+                out.cause = "x87".to_owned();
+            }
+        }
+    }
+    // Memory, byte by byte: a byte differs where its final values do, unless
+    // each run left its initial value there (the fill, which differs). The
+    // dead frame below the stack is not compared: what a returned function
+    // left there is a local, and one that decided something shows in what it
+    // decided.
+    let mut list: Vec<u32> = a.end.keys().chain(b.end.keys()).copied().collect();
+    list.sort_unstable();
+    list.dedup();
+    let masks: HashMap<u32, u32> = t.masks.iter().copied().collect();
+    let final_word = |address: u32| {
+        let mut result = 0u32;
+        let mut page = new_page();
+        for k in 0..4u32 {
+            let x = address.wrapping_add(k);
+            b.final_bytes(fill, x & !(PAGE - 1), &mut page);
+            result |= (page[(x & (PAGE - 1)) as usize] as u32) << (8 * k);
+        }
+        result
+    };
+    let mut allowed: Vec<(u32, u32)> = Vec::new();
+    if let Some(al) = allow {
+        for r in &al.ranges {
+            let r: &MemRange = r;
+            if r.base == RangeBase::Object {
+                continue;
+            }
+            let base = match r.base {
+                RangeBase::Reg => s.regs[r.at as usize],
+                RangeBase::Ptr => final_word(r.at),
+                RangeBase::RegPtr => final_word(s.regs[r.at as usize].wrapping_add(r.at_off)),
+                _ => 0,
+            };
+            allowed.push((base.wrapping_add(r.offset), r.size));
+        }
+    }
+    let allowed_byte = |x: u32| allowed.iter().any(|r| x.wrapping_sub(r.0) < r.1);
+    let mut differ: Vec<u32> = Vec::new();
+    for &page in &list {
+        let p = pages.entry(page).or_insert_with(|| FillPage { ia: new_page(), ib: new_page(), fa: new_page(), fb: new_page() });
+        a.initial(fill, page, &mut p.ia);
+        b.initial(fill, page, &mut p.ib);
+        a.final_bytes(fill, page, &mut p.fa);
+        b.final_bytes(fill, page, &mut p.fb);
+        if p.fa[..] == p.fb[..] {
+            continue;
+        }
+        let mut o = 0;
+        while o < PAGE_SIZE {
+            if o & 7 == 0 {
+                // Eight bytes at a time where none differs.
+                let word = |b: &PageBytes| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+                let (fa, fb, ia, ib) = (word(&p.fa), word(&p.fb), word(&p.ia), word(&p.ib));
+                if fa == fb || (fa == ia && fb == ib) {
+                    o += 8;
+                    continue;
+                }
+            }
+            let x = page + o as u32;
+            let at = o;
+            o += 1;
+            if x >= t.dead_lo && x < t.dead_hi {
+                continue;
+            }
+            let m = match masks.get(&(x & !3)) {
+                Some(mask) => (mask >> (8 * (x & 3))) as u8,
+                None => 0xFF,
+            };
+            if (p.fa[at] ^ p.fb[at]) & m == 0 {
+                continue;
+            }
+            if (p.fa[at] ^ p.ia[at]) & m == 0 && (p.fb[at] ^ p.ib[at]) & m == 0 {
+                continue;
+            }
+            if allowed_byte(x) {
+                continue;
+            }
+            differ.push(x);
+        }
+    }
+    let mut more = false;
+    split_copies(pages, &differ, &mut out.bytes, &mut out.copied, &mut more);
+    out.more = more;
+    let mut shown = 0;
+    let mut last = 1u32;
+    for &x in &out.bytes {
+        let w = x & !3;
+        if w == last {
+            continue;
+        }
+        last = w;
+        if shown == 4 {
+            break;
+        }
+        shown += 1;
+        let p = &pages[&(w & !(PAGE - 1))];
+        let o = (w & (PAGE - 1)) as usize;
+        add(&mut out.fields, &format!("[{w:08x}]"), &hex(rd32(&p.fa[..], o) as u64), &hex(rd32(&p.fb[..], o) as u64));
+    }
+    if !out.bytes.is_empty() {
+        out.fields.push_str(&format!(" bytes={}{}", out.bytes.len(), if more { "+" } else { "" }));
+    }
+    if out.copied != 0 {
+        out.fields.push_str(&format!(" copied={}", out.copied));
+    }
+    if out.cause.is_empty() {
+        out.cause = if !out.bytes.is_empty() {
+            "memory"
+        } else if out.copied != 0 {
+            "copy"
+        } else {
+            "none"
+        }
+        .to_owned();
+    }
+    out
+}
+
+#[derive(Clone, Copy, Default)]
+struct Write {
+    eip: u32,        // 0: not written
+    reads: u32,      // the reads before it
+    copy_reads: u32, // the copy_reads before it
+}
+
+#[derive(Clone, Copy)]
+pub struct Read {
+    pub at: usize, // the number of blocks run so far: the read is in blocks[at - 1]
+    pub eip: u32,
+    pub addr: u32, // its first byte of the fill
+    pub base: u32, // the access
+    pub size: u32,
+}
+
+/// The reference's run of the original with a trace: the blocks it ran, its
+/// reads of bytes that differ between the fills and that the run had not
+/// written yet, and the last writer of each byte.
+pub struct FillTrace {
+    a: *const FillRun,
+    b: *const FillRun,
+    fill: *const Fill,
+    code_base: u32,
+    gdt: u32,
+    init: HashMap<u32, (PageBytes, PageBytes)>, // initial bytes of both, by page
+    writer: HashMap<u32, Vec<Write>>,           // by page, per byte: its last write
+    pub blocks: Vec<u32>,
+    pub reads: Vec<Read>,
+    // The reads that take a byte of the fill, those that also take bytes the
+    // run wrote among them: a struct copied a dword at a time takes its
+    // padding with the fields beside it (traced_copies).
+    pub copy_reads: Vec<Read>,
+}
+
+impl FillTrace {
+    pub fn new(a: &FillRun, b: &FillRun, fill: &Fill, code_base: u32) -> Self {
+        Self {
+            a,
+            b,
+            fill,
+            code_base,
+            gdt: GDT,
+            init: HashMap::new(),
+            writer: HashMap::new(),
+            blocks: Vec::new(),
+            reads: Vec::new(),
+            copy_reads: Vec::new(),
+        }
+    }
+
+    fn unset(&mut self, x: u32) -> bool {
+        let (page, o) = (x & !(PAGE - 1), (x & (PAGE - 1)) as usize);
+        if x >= self.code_base && x < self.gdt {
+            return false;
+        }
+        if self.writer.get(&page).is_some_and(|w| w[o].eip != 0) {
+            return false;
+        }
+        let (a, b, fill) = (self.a, self.b, self.fill);
+        let e = self.init.entry(page).or_insert_with(|| unsafe {
+            let (mut ia, mut ib) = (new_page(), new_page());
+            (*a).initial(&*fill, page, &mut ia);
+            (*b).initial(&*fill, page, &mut ib);
+            (ia, ib)
+        });
+        e.0[o] != e.1[o]
+    }
+
+    /// A read that also takes bytes the run wrote is left out: the compiler
+    /// loads a byte it just stored as a dword and masks the rest (`and eax, 0xff`).
+    pub fn on_read(&mut self, eip: u32, address: u32, size: u32) {
+        if self.copy_reads.len() >= 1 << 22 {
+            return;
+        }
+        let mut unset = -1i32;
+        let mut wrote = false;
+        for k in 0..size {
+            let x = address.wrapping_add(k);
+            if self.writer.get(&(x & !(PAGE - 1))).is_some_and(|w| w[(x & (PAGE - 1)) as usize].eip != 0) {
+                wrote = true;
+            } else if unset < 0 && self.unset(x) {
+                unset = k as i32;
+            }
+        }
+        if unset < 0 {
+            return;
+        }
+        let r = Read { at: self.blocks.len(), eip, addr: address.wrapping_add(unset as u32), base: address, size };
+        self.copy_reads.push(r);
+        if !wrote {
+            self.reads.push(r);
+        }
+    }
+
+    pub fn on_write(&mut self, eip: u32, address: u32, size: u32) {
+        let (reads, copy_reads) = (self.reads.len() as u32, self.copy_reads.len() as u32);
+        for k in 0..size {
+            let x = address.wrapping_add(k);
+            let w = self.writer.entry(x & !(PAGE - 1)).or_insert_with(|| vec![Write::default(); PAGE as usize]);
+            w[(x & (PAGE - 1)) as usize] = Write { eip, reads, copy_reads };
+        }
+    }
+
+    /// The byte's last write: its address, and the reads before it.
+    fn last_write(&self, x: u32) -> Option<&Write> {
+        self.writer.get(&(x & !(PAGE - 1))).map(|w| &w[(x & (PAGE - 1)) as usize]).filter(|w| w.eip != 0)
+    }
+}
+
+/// Where the original's runs on the two fills went apart (the block before the
+/// first that differs) and the last read of the fill before it; where they ran
+/// the same blocks, the last write of the first byte that differs and the last
+/// read of the fill before it, or for registers alone the last read of the
+/// fill. Also whether the reference's run on the second fill ends as the
+/// lifted one did.
+pub fn where_apart(ta: &FillTrace, tb: &FillTrace, ua: &str, ub: &str, a: &FillRun, b: &FillRun, d: &FillDiff) -> String {
+    let mut out = String::new();
+    let n = ta.blocks.len().min(tb.blocks.len());
+    let mut i = 0;
+    while i < n && ta.blocks[i] == tb.blocks[i] {
+        i += 1;
+    }
+    let read = |out: &mut String, r: &Read| out.push_str(&format!(" read={:x}@[{:08x}]", r.eip, r.addr));
+    if i < n || ta.blocks.len() != tb.blocks.len() {
+        if i != 0 {
+            out.push_str(&format!(" branch={:x}", ta.blocks[i - 1]));
+        }
+        if let Some(r) = ta.reads.iter().rev().find(|x| x.at <= i) {
+            read(&mut out, r);
+        }
+    } else {
+        let mut before = ta.reads.len();
+        if let Some(&x) = d.bytes.first()
+            && let Some(wr) = ta.last_write(x)
+        {
+            out.push_str(&format!(" write={:x}@[{:08x}]", wr.eip, x & !3));
+            before = wr.reads as usize;
+        }
+        if before != 0 {
+            read(&mut out, &ta.reads[before - 1]);
+        }
+    }
+    // The lifted code stands for the original (check_fill): where the
+    // reference's run on the second fill ends otherwise, it does not.
+    if ua != a.f.status || ub != b.f.status {
+        out.push_str(&format!(" unicorn={ua}/{ub}"));
+    }
+    out
+}
+
+/// Whether each differing byte that split_copies could not tell a copy by its
+/// values (too few bytes at one shift, or one place copied to several, as a
+/// local's padding into each element of an array it fills) is one by the
+/// reference's run of the original on the state's fill: the last read of the
+/// fill before the byte's last write took, at one of its bytes, the byte's
+/// final values of both runs.
+pub fn traced_copies(tr: &FillTrace, fill: &Fill, a: &FillRun, b: &FillRun, d: &FillDiff) -> bool {
+    let (mut fa, mut fb, mut ia, mut ib) = (new_page(), new_page(), new_page(), new_page());
+    for &x in &d.bytes {
+        let Some(w) = tr.last_write(x) else { return false };
+        if w.copy_reads == 0 {
+            return false;
+        }
+        let r = &tr.copy_reads[w.copy_reads as usize - 1];
+        a.final_bytes(fill, x & !(PAGE - 1), &mut fa);
+        b.final_bytes(fill, x & !(PAGE - 1), &mut fb);
+        let o = (x & (PAGE - 1)) as usize;
+        let mut found = false;
+        for k in 0..r.size {
+            if found {
+                break;
+            }
+            let src = r.base.wrapping_add(k);
+            if src == x {
+                continue;
+            }
+            a.initial(fill, src & !(PAGE - 1), &mut ia);
+            b.initial(fill, src & !(PAGE - 1), &mut ib);
+            let so = (src & (PAGE - 1)) as usize;
+            found = ia[so] == fa[o] && ib[so] == fb[o];
+        }
+        if !found {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether each differing byte is one that a reader the heap audit lists as
+/// masked (tools/recomp/data/heap-reads.toml, the test's Z line), or one of an
+/// unset stack byte whose copy nothing reads (stack-reads.toml), read of the
+/// fill in the original's run on the first: a field of new heap memory whose
+/// bits the code changes some of and keeps the rest of as the heap held them,
+/// which the game masks out of every decision (docs/re/heap.md, "Classes").
+/// Such states are counted apart, not hidden.
+pub fn traced_masked(tr: &FillTrace, t: &Test, d: &FillDiff) -> bool {
+    let listed = |eip: u32| t.masked.contains(&eip);
+    for &x in &d.bytes {
+        let mut read = tr.reads.iter().any(|r| r.base <= x && x - r.base < r.size && listed(r.eip));
+        // Or a byte that a listed reader's copy wrote: its last write's read
+        // before it is such a reader's (data/stack-reads.toml).
+        if !read && let Some(w) = tr.last_write(x) {
+            read = w.reads != 0 && listed(tr.reads[w.reads as usize - 1].eip);
+        }
+        if !read {
+            return false;
+        }
+    }
+    true
+}

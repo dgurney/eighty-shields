@@ -404,7 +404,9 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             uc_groups[key] += u
         # known.needs_host_x87 lists exactly the tests where Unicorn is wrong
         # (in the default run's states).
-        if t.native and bool(u) != needs_host_x87(t.group, t.desc) and (u or args.default_run):
+        # Without Unicorn (harness.RUST_DRIVER), nothing disagrees with the host CPU.
+        if t.native and bool(u) != needs_host_x87(t.group, t.desc) and (u or args.default_run) and \
+                not os.environ.get("DIFFTEST_RUST_DRIVER"):
             misjudged_uc.append((t, u))
         if k:
             known_states[t.known] += k

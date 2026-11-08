@@ -10,11 +10,26 @@ pub struct Mode {
     pub log_blocks: bool,
     /// Logs each memory write.
     pub log_writes: bool,
+    /// Logs each memory read too, each access by itself and with the address
+    /// of its instruction: the second fill's traces.
+    pub trace: bool,
+    /// Prints each instruction with the registers (DIFFTEST_TRACE).
+    pub print: bool,
 }
 
 impl Mode {
+    pub const COUNT: usize = 32;
+
     pub fn index(self) -> usize {
-        self.cover as usize | (self.log_blocks as usize) << 1 | (self.log_writes as usize) << 2
+        self.cover as usize
+            | (self.log_blocks as usize) << 1
+            | (self.log_writes as usize) << 2
+            | (self.trace as usize) << 3
+            | (self.print as usize) << 4
+    }
+
+    pub fn of_index(k: usize) -> Self {
+        Self { cover: k & 1 != 0, log_blocks: k & 2 != 0, log_writes: k & 4 != 0, trace: k & 8 != 0, print: k & 16 != 0 }
     }
 }
 
@@ -32,21 +47,28 @@ pub enum Stop {
     Wild { address: u32 },
     /// The block limit.
     Limit,
-    /// An instruction 64-bit mode cannot run that nothing rewrites yet.
+    /// An instruction nothing here runs. A run that gets there shows it in
+    /// its status, so it fails rather than passes by accident.
     Unsupported { eip: u32 },
 }
 
-/// One entry of the event log, in the order the run made them.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Event {
-    Block { ip: u32, esp: u32 },
-    Write { address: u32, size: u32, float_store: bool, ip: u32 },
-}
-
-/// In the log's first dword of a write's entry, over its size.
-pub const LOG_WRITE: u32 = 0x8000_0000;
+// An entry of the event log is two dwords: a word whose top two bits tell its
+// kind, and an address or esp. A block has its address in the word, and the
+// esp it starts with after it. Its address fits, as the code is below 1 GiB
+// (the magic address).
+pub const LOG_KIND: u32 = 0xC000_0000;
+/// In the word: the size, and with it the flags below.
+pub const LOG_WRITE: u32 = 0;
+pub const LOG_READ: u32 = 0x4000_0000;
+pub const LOG_BLOCK: u32 = 0x8000_0000;
+/// The address of the instruction whose accesses follow (Mode::trace).
+pub const LOG_EIP: u32 = 0xC000_0000;
 /// A write by `fst` or `fstp` of a float or a double.
-pub const LOG_FLOAT: u32 = 0x4000_0000;
+pub const LOG_FLOAT: u32 = 0x2000_0000;
+/// A string instruction's writes: its first destination, then in an entry of
+/// its own where the destination ended up. Over these bits, the step.
+pub const LOG_RANGE: u32 = 0x1000_0000;
+pub const LOG_SIZE: u32 = 0x0FFF_FFFF;
 
 /// The fields translated code reads through r15. The offsets are its ABI.
 #[repr(C)]
@@ -59,26 +81,32 @@ pub struct Context {
     // The bits of EFLAGS the hardware must not hold: AC would fault on
     // unaligned accesses, and sigreturn does not restore ID and NT.
     pub virtual_flags: u32, // 0x28
-    pub _pad: u32,
-    pub host_rsp: u64,    // 0x30
-    pub helper_rsp: u64,  // 0x38: a stack for pushfq and popfq, as rsp holds esp
-    pub exit: u64,        // 0x40: the host code that ends a run
-    pub unbase: u64,      // 0x48: minus the guest's base
-    pub base: u64,        // 0x50: the guest's base
-    pub saved_r11: u64,   // 0x58
-    pub saved_r12: u64,   // 0x60
-    pub saved_r13: u64,   // 0x68
-    pub saved_r14: u64,   // 0x70
-    pub fs_base: u32,     // 0x78
-    pub _pad2: u32,
-    pub temp: u64, // 0x80: 1 when a trap stub ended the run, with r8d and r9d below
-    pub exit_r8: u32, // 0x88
-    pub exit_r9: u32, // 0x8c
+    // The control word the guest sees: the hardware's keeps every exception
+    // masked, as QEMU delivers none and the lifted code has none.
+    pub guest_cw: u16,   // 0x2c
+    pub cw_temp: u16,    // 0x2e: what fldcw loads
+    pub host_rsp: u64,   // 0x30
+    pub helper_rsp: u64, // 0x38: a stack for pushfq and popfq, as rsp holds esp
+    pub exit: u64,       // 0x40: the host code that ends a run
+    pub unbase: u64,     // 0x48: minus the guest's base
+    pub base: u64,       // 0x50: the guest's base
+    pub saved_r11: u64,  // 0x58
+    pub saved_r12: u64,  // 0x60
+    pub saved_r13: u64,  // 0x68
+    pub saved_r14: u64,  // 0x70
+    pub helper: u64,     // 0x78: the host code that calls a helper
+    pub resume: u64,     // 0x80: where a helper returns to
+    pub arg: u32,        // 0x88: a helper's address
+    pub guest_mxcsr: u32, // 0x8c
+    pub limit_end: u64,  // 0x90: where the block limit's probe faults
 }
 
 pub const OFF_VIRTUAL_FLAGS: i64 = 0x28;
+pub const OFF_GUEST_CW: i64 = 0x2C;
+pub const OFF_CW_TEMP: i64 = 0x2E;
 pub const OFF_HELPER_RSP: i64 = 0x38;
-pub const OFF_EXIT: i64 = 0x40;
 pub const OFF_UNBASE: i64 = 0x48;
 pub const OFF_BASE: i64 = 0x50;
-pub const OFF_TEMP: i64 = 0x80;
+pub const OFF_HELPER: i64 = 0x78;
+pub const OFF_ARG: i64 = 0x88;
+pub const OFF_GUEST_MXCSR: i64 = 0x8C;

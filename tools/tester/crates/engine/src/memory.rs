@@ -1,18 +1,40 @@
 //! Guest memory: a 4 GiB reservation per side, whose pages hold what a state
 //! writes, and otherwise the fill, made when a page is first touched.
+//!
+//! Game code follows pointers it loaded or computed, which random initial
+//! states rarely make valid. So an access outside the fixed regions maps the
+//! page on that side, filled from the state's seed and the page's address,
+//! and both sides see the same contents. The regions' pages start each state
+//! inaccessible too, and the first access fills them with what filling the
+//! whole region would have put there: the generator is a counter, so a page's
+//! words follow from the seed and where the page is in the regions.
 
 use std::arch::x86_64::*;
 
 pub const PAGE: u32 = 0x1000;
+/// 4 GiB plus room for accesses that run past the top.
 pub const SPACE: usize = (1 << 32) + 0x10000;
+/// Below and above the space: a string instruction that wraps stops in it.
+const GUARD: usize = 1 << 20;
 pub const MAGIC: u32 = 0x3FFF_F000;
 pub const GDT: u32 = 0x3FFF_E000;
+pub const USER_ENTRY: u32 = GDT + 0x800;
+pub const USER_FRAME: u32 = GDT + 0x810;
 pub const MAX_DEMAND_PAGES: usize = 256;
-const RNG_STEP: u64 = 0x9E37_79B9_7F4A_7C15;
+pub const RNG_STEP: u64 = 0x9E37_79B9_7F4A_7C15;
+/// Page-outs of released demand pages wait for this many of them.
+const RESIDENT_LIMIT: usize = 16384;
 
+pub const OPT_X87: u32 = 1;
+pub const OPT_NAN_ANY: u32 = 4;
+pub const OPT_NATIVE: u32 = 32;
+pub const OPT_FUNC: u32 = 64;
 pub const OPT_FP_FILL: u32 = 128;
 pub const OPT_SMALL_FILL: u32 = 256;
+pub const OPT_TRAPS: u32 = 512;
+pub const OPT_NAN_MEM: u32 = 1024;
 pub const OPT_NO_DEMAND: u32 = 2048;
+pub const OPT_COVER: u32 = 4096;
 pub const OPT_IMAGE: u32 = 8192;
 
 #[derive(Clone, Copy)]
@@ -24,8 +46,7 @@ pub struct Region {
     pub words: u64,
 }
 
-/// The fill of a state, which both sides of a comparison share.
-#[derive(Default)]
+/// The fill of a state, which all sides of a comparison share.
 pub struct Fill {
     pub regions: Vec<Region>,
     pub image: Vec<(u32, Vec<u8>)>,
@@ -37,7 +58,7 @@ pub struct Fill {
 }
 
 #[inline]
-fn next(s: &mut u64) -> u64 {
+pub fn next(s: &mut u64) -> u64 {
     *s = s.wrapping_add(RNG_STEP);
     let mut z = *s;
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -47,7 +68,15 @@ fn next(s: &mut u64) -> u64 {
 
 impl Fill {
     pub fn new() -> Self {
-        Self { has_avx512: is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512dq"), ..Default::default() }
+        Self {
+            regions: Vec::new(),
+            image: Vec::new(),
+            seed: 0,
+            opts: 0,
+            no_demand: false,
+            small: false,
+            has_avx512: is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512dq"),
+        }
     }
 
     /// A mix of pointers into the data region, small signed values and random
@@ -63,18 +92,14 @@ impl Fill {
         while k < n {
             let x = next(state);
             let w = if fp && k & 1 != 0 && x & 4 != 0 {
+                // Sign, exponent 2^-40..2^40, random mantissa bits.
                 (((x >> 63) << 31) | ((983 + (x >> 8) % 81) << 20) | ((x >> 24) & 0xFFFFF)) as u32
             } else {
                 match x & 3 {
                     0 => data.base.wrapping_add((((x >> 8) % index as u64) * 4) as u32),
                     1 => (x >> 8) as u8 as i8 as i32 as u32,
-                    _ => {
-                        if self.small {
-                            ((x >> 32) % 16) as u32
-                        } else {
-                            (x >> 32) as u32
-                        }
-                    }
+                    _ if self.small => ((x >> 32) % 16) as u32,
+                    _ => (x >> 32) as u32,
                 }
             };
             unsafe { p.add(k as usize).write_unaligned(w) };
@@ -82,13 +107,16 @@ impl Fill {
         }
     }
 
-    fn demand_words(&self, p: *mut u8, page: u32) {
-        let mut s = self.seed ^ (page as u64).wrapping_mul(0xD1B5_4A32_D192_ED03);
+    /// A demand page's initial words.
+    pub fn demand_words(&self, p: *mut u8, page: u32, seed: u64) {
+        let mut s = seed ^ (page as u64).wrapping_mul(0xD1B5_4A32_D192_ED03);
         self.words(p.cast(), PAGE / 4, &mut s);
     }
 
-    fn region_words(&self, p: *mut u8, r: &Region, page: u32) {
-        let mut s = self.seed.wrapping_add((r.words + ((page - r.base) / 4) as u64).wrapping_mul(RNG_STEP));
+    /// A region page's initial words: the image's data where the test starts
+    /// from it, which the state holds whatever its fill, and the fill elsewhere.
+    pub fn region_words(&self, p: *mut u8, r: &Region, page: u32, seed: u64) {
+        let mut s = seed.wrapping_add((r.words + ((page - r.base) / 4) as u64).wrapping_mul(RNG_STEP));
         self.words(p.cast(), PAGE / 4, &mut s);
         if self.opts & OPT_IMAGE == 0 {
             return;
@@ -114,6 +142,20 @@ impl Fill {
 
     pub fn filled_region(&self, page: u32) -> Option<&Region> {
         self.regions.iter().find(|r| !r.code && page.wrapping_sub(r.base) < r.size)
+    }
+
+    /// A page's initial words on a side that has not touched it, with `seed`.
+    pub fn initial_words(&self, p: *mut u8, page: u32, seed: u64) {
+        match self.filled_region(page) {
+            Some(r) => self.region_words(p, r, page, seed),
+            None => self.demand_words(p, page, seed),
+        }
+    }
+}
+
+impl Default for Fill {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -158,8 +200,12 @@ pub struct Side {
     pub demand_pages: Vec<u32>,
     region_bits: Vec<u64>,
     demand_bits: Vec<u64>,
-    /// With a file behind page 0, the page after 4 GiB shows it too.
-    wrap_fd: i32,
+    /// With page 0 behind a file, the page after 4 GiB shows it too: the
+    /// access that runs past the top of the address space wraps to it.
+    wraps: bool,
+    /// Released demand pages that still hold memory, one bit each and listed.
+    resident: Vec<u32>,
+    resident_bits: Vec<u64>,
 }
 
 fn bit(bits: &[u64], page: u32) -> bool {
@@ -178,12 +224,19 @@ fn protect(p: *mut u8, n: usize, prot: i32) {
     assert!(unsafe { libc::mprotect(p.cast(), n, prot) } == 0, "mprotect failed");
 }
 
+fn map_at(p: *mut u8, fd: i32) {
+    let at = unsafe {
+        libc::mmap(p.cast(), PAGE as usize, libc::PROT_NONE, libc::MAP_SHARED | libc::MAP_FIXED, fd, 0)
+    };
+    assert!(at != libc::MAP_FAILED, "cannot map page 0");
+}
+
 impl Side {
-    pub fn new(wrap: bool) -> Self {
+    pub fn new(wraps: bool, region_words: u64) -> Self {
         let p = unsafe {
             libc::mmap(
                 std::ptr::null_mut(),
-                SPACE,
+                SPACE + 2 * GUARD,
                 libc::PROT_NONE,
                 libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE,
                 -1,
@@ -191,49 +244,69 @@ impl Side {
             )
         };
         assert!(p != libc::MAP_FAILED, "cannot reserve guest space");
-        let wrap_fd = if wrap {
+        let mem = unsafe { p.cast::<u8>().add(GUARD) };
+        if wraps {
             let fd = unsafe { libc::memfd_create(c"page0".as_ptr(), 0) };
             assert!(fd >= 0 && unsafe { libc::ftruncate(fd, PAGE as i64) } == 0, "cannot create the page 0 file");
-            fd
-        } else {
-            -1
-        };
+            map_at(mem, fd);
+            map_at(unsafe { mem.add(1 << 32) }, fd);
+        }
         Self {
-            mem: p.cast(),
-            region_pages: Vec::with_capacity(1 << 16),
-            demand_pages: Vec::with_capacity(2 * MAX_DEMAND_PAGES),
+            mem,
+            region_pages: Vec::with_capacity((region_words * 4 / PAGE as u64) as usize + 1),
+            demand_pages: Vec::with_capacity(4 * MAX_DEMAND_PAGES),
             region_bits: vec![0; (1 << 20) / 64],
             demand_bits: vec![0; (1 << 20) / 64],
-            wrap_fd,
+            wraps,
+            resident: Vec::with_capacity(RESIDENT_LIMIT),
+            resident_bits: vec![0; (1 << 20) / 64],
         }
     }
 
+    #[inline]
+    pub fn at(&self, addr: u32) -> *mut u8 {
+        unsafe { self.mem.add(addr as usize) }
+    }
+
     pub fn commit(&self, base: u32, size: u32) {
-        protect(unsafe { self.mem.add(base as usize) }, size as usize, libc::PROT_READ | libc::PROT_WRITE);
+        protect(self.at(base), size as usize, libc::PROT_READ | libc::PROT_WRITE);
     }
 
     pub fn read_only(&self, base: u32, size: u32) {
-        protect(unsafe { self.mem.add(base as usize) }, size as usize, libc::PROT_READ);
+        protect(self.at(base), size as usize, libc::PROT_READ);
     }
 
+    #[inline]
     pub fn has_demand(&self, page: u32) -> bool {
         bit(&self.demand_bits, page)
     }
 
+    #[inline]
     pub fn has_region(&self, page: u32) -> bool {
         bit(&self.region_bits, page)
     }
 
+    /// Whether the address lies in this side's space, the guards too, and
+    /// which guest address that is.
+    #[inline]
+    pub fn guest_of(&self, host: u64) -> Option<u64> {
+        let base = self.mem as u64;
+        let below = base - GUARD as u64;
+        if host >= below && host < base + (SPACE + GUARD) as u64 { Some(host.wrapping_sub(base)) } else { None }
+    }
+
     fn init_region_page(&mut self, f: &Fill, r: &Region, page: u32, fill: bool) {
         if fill {
-            f.region_words(unsafe { self.mem.add(page as usize) }, r, page);
+            f.region_words(self.at(page), r, page, f.seed);
         }
         self.region_pages.push(page);
         set_bit(&mut self.region_bits, page);
     }
 
     /// Fills the pages of `[addr, addr + size)` in the regions. With
-    /// `overwrite`, whole pages stay unfilled: the caller writes them.
+    /// `overwrite`, whole pages stay unfilled: the caller writes them. Large
+    /// inputs and zero spans need one protection change per region, rather
+    /// than one syscall per page.
     pub fn fill_range(&mut self, f: &Fill, addr: u32, size: usize, overwrite: bool) {
         if size == 0 {
             return;
@@ -249,7 +322,7 @@ impl Side {
             };
             let hi = end.min(r.base as u64 + r.size as u64);
             let stop = (hi + PAGE as u64 - 1) & !(PAGE as u64 - 1);
-            protect(unsafe { self.mem.add(page as usize) }, (stop - page) as usize, libc::PROT_READ | libc::PROT_WRITE);
+            protect(self.at(page as u32), (stop - page) as usize, libc::PROT_READ | libc::PROT_WRITE);
             while page < stop {
                 let at = page as u32;
                 if !self.has_region(at) {
@@ -261,41 +334,31 @@ impl Side {
         }
     }
 
-    /// The first touch of a page: fills it. False leaves it to fault.
-    pub fn touch(&mut self, f: &Fill, page: u32) -> bool {
-        if let Some(r) = f.filled_region(page).copied() {
-            if self.has_region(page) {
-                return false;
-            }
-            protect(unsafe { self.mem.add(page as usize) }, PAGE as usize, libc::PROT_READ | libc::PROT_WRITE);
-            self.init_region_page(f, &r, page, true);
-            return true;
-        }
-        self.demand(f, page, MAX_DEMAND_PAGES)
-    }
-
-    pub fn demand(&mut self, f: &Fill, page: u32, limit: usize) -> bool {
-        if f.no_demand || f.fixed_page(page) || self.has_demand(page) || self.demand_pages.len() == limit {
+    /// A fault on a region page not filled this state.
+    #[inline]
+    pub fn fill_on_fault(&mut self, f: &Fill, page: u32) -> bool {
+        let Some(r) = f.filled_region(page).copied() else { return false };
+        if self.has_region(page) {
             return false;
         }
-        if page == 0 && self.wrap_fd >= 0 {
-            for at in [0u64, 1 << 32] {
-                let p = unsafe {
-                    libc::mmap(
-                        self.mem.add(at as usize).cast(),
-                        PAGE as usize,
-                        libc::PROT_READ | libc::PROT_WRITE,
-                        libc::MAP_SHARED | libc::MAP_FIXED,
-                        self.wrap_fd,
-                        0,
-                    )
-                };
-                assert!(p != libc::MAP_FAILED, "cannot map page 0");
-            }
-        } else {
-            protect(unsafe { self.mem.add(page as usize) }, PAGE as usize, libc::PROT_READ | libc::PROT_WRITE);
+        protect(self.at(page), PAGE as usize, libc::PROT_READ | libc::PROT_WRITE);
+        self.init_region_page(f, &r, page, true);
+        true
+    }
+
+    /// Maps a demand page and fills it. False where the state has no such
+    /// page: a fixed page, one it has, or the limit reached.
+    pub fn demand(&mut self, f: &Fill, page: u32, limit: usize) -> bool {
+        if f.no_demand || f.fixed_page(page) || self.has_demand(page) || self.demand_pages.len() >= limit {
+            return false;
         }
-        f.demand_words(unsafe { self.mem.add(page as usize) }, page);
+        if page == 0 && self.wraps {
+            protect(self.mem, PAGE as usize, libc::PROT_READ | libc::PROT_WRITE);
+            protect(unsafe { self.mem.add(1 << 32) }, PAGE as usize, libc::PROT_READ | libc::PROT_WRITE);
+        } else {
+            protect(self.at(page), PAGE as usize, libc::PROT_READ | libc::PROT_WRITE);
+        }
+        f.demand_words(self.at(page), page, f.seed);
         self.demand_pages.push(page);
         set_bit(&mut self.demand_bits, page);
         true
@@ -304,28 +367,29 @@ impl Side {
     pub fn release(&mut self) {
         for k in 0..self.demand_pages.len() {
             let page = self.demand_pages[k];
-            if page == 0 && self.wrap_fd >= 0 {
-                for at in [0u64, 1 << 32] {
-                    let p = unsafe {
-                        libc::mmap(
-                            self.mem.add(at as usize).cast(),
-                            PAGE as usize,
-                            libc::PROT_NONE,
-                            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_FIXED | libc::MAP_NORESERVE,
-                            -1,
-                            0,
-                        )
-                    };
-                    assert!(p != libc::MAP_FAILED, "cannot release page 0");
-                }
+            if page == 0 && self.wraps {
+                protect(self.mem, PAGE as usize, libc::PROT_NONE);
+                protect(unsafe { self.mem.add(1 << 32) }, PAGE as usize, libc::PROT_NONE);
             } else {
-                let at = unsafe { self.mem.add(page as usize) };
-                protect(at, PAGE as usize, libc::PROT_NONE);
-                assert!(unsafe { libc::madvise(at.cast(), PAGE as usize, libc::MADV_DONTNEED) } == 0, "madvise failed");
+                protect(self.at(page), PAGE as usize, libc::PROT_NONE);
+                if !bit(&self.resident_bits, page) {
+                    set_bit(&mut self.resident_bits, page);
+                    self.resident.push(page);
+                }
             }
             clear_bit(&mut self.demand_bits, page);
         }
         self.demand_pages.clear();
+        // The next fill writes a page anew, so only memory use asks for them
+        // back: wild pointers touch new pages for as long as a process runs.
+        if self.resident.len() >= RESIDENT_LIMIT {
+            for k in 0..self.resident.len() {
+                let page = self.resident[k];
+                clear_bit(&mut self.resident_bits, page);
+                assert!(unsafe { libc::madvise(self.at(page).cast(), PAGE as usize, libc::MADV_DONTNEED) } == 0, "madvise failed");
+            }
+            self.resident.clear();
+        }
         self.region_pages.sort_unstable();
         let mut k = 0;
         while k < self.region_pages.len() {
@@ -333,12 +397,21 @@ impl Side {
             while k + n < self.region_pages.len() && self.region_pages[k + n] == self.region_pages[k] + n as u32 * PAGE {
                 n += 1;
             }
-            protect(unsafe { self.mem.add(self.region_pages[k] as usize) }, n * PAGE as usize, libc::PROT_NONE);
+            protect(self.at(self.region_pages[k]), n * PAGE as usize, libc::PROT_NONE);
             for j in k..k + n {
                 clear_bit(&mut self.region_bits, self.region_pages[j]);
             }
             k += n;
         }
         self.region_pages.clear();
+    }
+
+    #[inline]
+    pub fn rd32(&self, addr: u32) -> u32 {
+        unsafe { self.at(addr).cast::<u32>().read_unaligned() }
+    }
+
+    pub fn bytes(&self, addr: u32, n: usize) -> &[u8] {
+        unsafe { std::slice::from_raw_parts(self.at(addr), n) }
     }
 }
