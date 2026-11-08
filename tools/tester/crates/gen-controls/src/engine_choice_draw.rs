@@ -250,7 +250,7 @@ pub fn complete(cx: &mut Cx, edge: Option<usize>, member: i64, form: i64, part: 
     Ok(())
 }
 
-/// [-1, ... rows], with `front` copies of the first.
+/// `[first] * front + list(range(n))`.
 fn with_none(front: usize, first: i64, n: i64) -> Vec<i64> {
     let mut out = vec![first; front];
     out.extend(0..n);

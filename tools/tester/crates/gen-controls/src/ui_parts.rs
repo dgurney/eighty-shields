@@ -40,12 +40,12 @@ pub fn measures(cx: &Cx) -> bool {
     cx.ctx.get::<Measures>().unwrap().0
 }
 
-/// `vtable_of(lay, st, a | b, guests)`: a slot in both takes `b`'s.
+/// `a | b` of a vtable's slots: `table` lets a slot in both take `b`'s.
 pub fn slots_with<'a>(a: Slots<'a>, b: Slots<'a>) -> Vec<(i64, &'a str)> {
     [a, b].concat()
 }
 
-/// `dict.fromkeys`-free joining of guest lists, duplicates kept, as tuples add.
+/// Guest lists one after another, repeats kept, as tuples add.
 pub fn join(parts: &[&[&'static str]]) -> Vec<&'static str> {
     parts.concat()
 }
@@ -56,8 +56,14 @@ pub fn join(parts: &[&[&'static str]]) -> Vec<&'static str> {
 /// +0x10. With the drawing world's guests, its jgl font has the vtable that measures text (slot
 /// 0x10), which the text drawing reads (font_text_width_n).
 pub fn font(cx: &mut Cx) -> R<i64> {
+    let measuring = measures(cx);
+    font_with(cx, measuring)
+}
+
+/// `font`, whose `measuring` is that of its caller's `guests`, which a caller may not pass.
+pub fn font_with(cx: &mut Cx, measuring: bool) -> R<i64> {
     let jgl_font = place(cx, 0x24)?;
-    if measures(cx) {
+    if measuring {
         write_table(cx, jgl_font, &[(0x10, "drawing_font_measure")])?;
     }
     let drawn = cx.rng.randrange(6, 34);

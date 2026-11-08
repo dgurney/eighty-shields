@@ -202,12 +202,12 @@ fn scroll_bar(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(obj)
 }
 
-/// `rng.random() < chance` and a text of its own, or none.
-fn text_or_none(cx: &mut Cx, chance: f64, words_: &[u8]) -> R<i64> {
+/// A text of its own, or none.
+fn text_or_none(cx: &mut Cx, chance: f64, text: &[u8]) -> R<i64> {
     if cx.rng.random() >= chance {
         return Ok(0);
     }
-    string(cx, words_)
+    string(cx, text)
 }
 
 /// A control (a button, 0x6d4 bytes) in a parent window, as button_create leaves it and its input
@@ -308,14 +308,6 @@ fn pointer_state(cx: &mut Cx, edge: Option<usize>, own: i64) {
     }
 }
 
-fn text_chance(cx: &mut Cx, text: &[u8]) -> R<i64> {
-    if cx.rng.random() < 0.6 {
-        string(cx, text)
-    } else {
-        Ok(0)
-    }
-}
-
 /// A popup (0x2134 bytes) as its constructor and setters leave it: its choices' vbtables (their list
 /// part at +0x1bec), the check box's form's vtable, its owner or none, its flags, its texts or none, its
 /// empty list of lines at +0x13e8.
@@ -343,9 +335,9 @@ fn popup(cx: &mut Cx, edge: Option<usize>, slots: Slots) -> R<i64> {
     let t = table(cx, &[(0x0, "thiscall1"), (0x4, "thiscall1")])?;
     pack_into("<II", &mut data, 0x13E8, &[t, cx.places["name_list_vbtable"]]);
     pack_into("<i", &mut data, 0x1384, &[cx.rng.randrange_to(3)]);
-    let title = text_chance(cx, b"Title")?;
+    let title = text_or_none(cx, 0.6, b"Title")?;
     pack_into("<I", &mut data, 0x5C8, &[title]);
-    let texts = [text_chance(cx, b"OK")?, text_chance(cx, b"Cancel")?, text_chance(cx, b"No")?, text_chance(cx, b"Yes")?];
+    let texts = [text_or_none(cx, 0.6, b"OK")?, text_or_none(cx, 0.6, b"Cancel")?, text_or_none(cx, 0.6, b"No")?, text_or_none(cx, 0.6, b"Yes")?];
     pack_into("<4I", &mut data, 0x2120, &texts);
     // The choices' list part (+0x1bec), with its rows.
     let list = list_box_bytes(cx, edge.map(|e| e % 4), None, &[])?;
@@ -582,18 +574,17 @@ fn popup_full(cx: &mut Cx, edge: Option<usize>, slots: Slots) -> R<i64> {
     cx.st.write(form + 0x274, &bytes);
     // The list part's flags, its bounds set (3) by a popup in its owner.
     cx.st.write(choices + 0x784 + 0x24, &d(cx.rng.choice(&[0, 3])));
-    wanted_size(cx, choices)?;
+    wanted_size(cx, choices);
     Ok(obj)
 }
 
 /// The size the choices want, which their layout leaves, or none.
-fn wanted_size(cx: &mut Cx, choices: i64) -> R<()> {
+fn wanted_size(cx: &mut Cx, choices: i64) {
     for at in [0x60, 0x64] {
         if cx.rng.random() < 0.3 {
             cx.st.write(choices + 0x784 + at, &d(0));
         }
     }
-    Ok(())
 }
 
 /// The bytes of `src` from `at` that are set, written at `dst`.
@@ -705,7 +696,7 @@ fn popup_laid(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     copy_set(cx, &list, LIST_BOX_FORM, 0x574, choices + 0x20C);
     copy_set(cx, &list, LIST_BOX_BASE, 0xFC, choices + 0x784);
     cx.st.write(choices + 0x784 + 0x24, &d(cx.rng.choice(&[0, 3])));
-    wanted_size(cx, choices)?;
+    wanted_size(cx, choices);
     // A picker's choice in the text (text_param_list's), or none.
     let picker = if cx.rng.random() < 0.3 { place(cx, 4)? } else { 0 };
     if picker != 0 {

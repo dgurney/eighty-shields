@@ -39,14 +39,9 @@ fn keys<'a>(cx: &'a mut Cx) -> &'a mut Keys {
     cx.ctx.get_or_insert_with(Keys::default)
 }
 
-/// `(WORDS * 5)[:n]`.
-fn repeated(words: &[u8], n: usize) -> Vec<u8> {
-    words.iter().copied().cycle().take(n).collect()
-}
-
-/// `text + b"\0" + rng.randbytes(limit - n)`: what follows the text is what earlier, longer texts left.
-fn text_and_rest(cx: &mut Cx, words: &[u8], n: i64, limit: i64) -> Vec<u8> {
-    let mut bytes = repeated(words, n as usize);
+/// `n` bytes of WORDS over and over, and what follows them, what earlier, longer texts left.
+fn text_and_rest(cx: &mut Cx, n: i64, limit: i64) -> Vec<u8> {
+    let mut bytes: Vec<u8> = WORDS.iter().copied().cycle().take(n as usize).collect();
     bytes.push(0);
     bytes.extend_from_slice(&cx.rng.randbytes((limit - n) as usize));
     bytes
@@ -65,7 +60,7 @@ fn edit_field(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             Some(_) => [0, limit, 1][e % 3],
             None => cx.rng.randrange_to(limit + 1),
         };
-        let bytes = text_and_rest(cx, WORDS, n, limit);
+        let bytes = text_and_rest(cx, n, limit);
         cx.st.write(buffer, &bytes);
     }
     obj.put(0x1934, &d(buffer));
