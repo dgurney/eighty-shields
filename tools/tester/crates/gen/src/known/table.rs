@@ -8,19 +8,19 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override surface_text_width_n \\| civ3_surface_text_width_n against ",
         reason: "the short dropdown label repeats the nine-byte command skip at '=' and advances past its NUL; the original measures unset bytes, while the rewrite ends the label at the text's end (docs/re/departures.md, \"Drop-down labels that run past the text\"); only the width and measurement-call log can change",
         allow: Allow { regs: &["eax"], stub_traces: true, when: &[Ran { all: &[0x5fe745, 0x5fe780], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Field("esp", -24572), data: b"$DROPLINK1choice=target>~\x00", offset: 0x0 }], known_fill: true, ..NONE },
-        states: 0,
+        states: 90,
     },
     Known {
         pattern: "^override surface_wrap_text \\| civ3_surface_wrap_text against ",
         reason: "the same exact short dropdown-label overrun, after the prefix fit on the line: end the label instead of wrapping unset bytes; only the returned split, remaining/cumulative width, dropdown state and measurement-call log can change (docs/re/departures.md, \"Drop-down labels that run past the text\")",
         allow: Allow { regs: &["eax"], ranges: &[Range { base: Base::Field("esp", -24568), offset: 0x0, size: 0x4 }, Range { base: Base::Reg("ecx"), offset: 0x48, size: 0x4 }, Range { base: Base::Zero, offset: 0x218ab2c0, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x5fe3fa, 0x5fe41e], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Field("esp", -24572), data: b"$DROPLINK1choice=target>~\x00", offset: 0x0 }], known_fill: true, ..NONE },
-        states: 0,
+        states: 86,
     },
     Known {
         pattern: "^override process_text_snippet \\| civ3_process_text_snippet against ",
         reason: "a numeric plural selector's first gender-dependent choice reads its unset gender local (0x0061c025); use masculine/0, docs/re/departures.md, \"The gender of a numeric selector\"; these generated selectors have one-character alternatives, so only output byte 0 changes",
         allow: Allow { ranges: &[Range { base: Base::Field("esp", -24568), offset: 0x0, size: 0x1 }], when: &[Ran { all: &[0x61c025, 0x61c105], none: &[0x61c061], starts: &[] }, Ran { all: &[0x61c025, 0x61c10e], none: &[0x61c061], starts: &[] }, Ran { all: &[0x61c025, 0x61c127], none: &[0x61c061], starts: &[] }], ..NONE },
-        states: 6,
+        states: 14,
     },
     Known {
         pattern: "^(shld|shrd) r16, r16, imm \\|",

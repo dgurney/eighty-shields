@@ -183,7 +183,7 @@ KNOWN: list[Known] = [
           "measurement-call log can change",
           Allow(regs=("eax",), stub_traces=True, when=(Ran((0x005fe745, 0x005fe780)),),
                 initial=(InitialBytes(("esp", 4 - ESP_SHIFT), b"$DROPLINK1choice=target>~\0"),),
-                known_fill=True), 0),
+                known_fill=True), 90),
     Known(r"^override surface_wrap_text \| civ3_surface_wrap_text against ",
           "the same exact short dropdown-label overrun, after the prefix fit on the line: end the label "
           "instead of wrapping unset bytes; only the returned split, remaining/cumulative width, dropdown state "
@@ -193,7 +193,7 @@ KNOWN: list[Known] = [
                         Range(None, game_place(0x00cab2c0), 4)),
                 when=(Ran((0x005fe3fa, 0x005fe41e)),),
                 initial=(InitialBytes(("esp", 4 - ESP_SHIFT), b"$DROPLINK1choice=target>~\0"),),
-                known_fill=True), 0),
+                known_fill=True), 86),
     Known(r"^override process_text_snippet \| civ3_process_text_snippet against ",
           "a numeric plural selector's first gender-dependent choice reads its unset gender local "
           "(0x0061c025); use masculine/0, docs/re/departures.md, \"The gender of a numeric selector\"; these generated "
@@ -201,7 +201,7 @@ KNOWN: list[Known] = [
           Allow(ranges=(Range(("esp", 8 - ESP_SHIFT), 0, 1),),
                 when=(Ran((0x0061c025, 0x0061c105), (0x0061c061,)),
                       Ran((0x0061c025, 0x0061c10e), (0x0061c061,)),
-                      Ran((0x0061c025, 0x0061c127), (0x0061c061,)))), 6),
+                      Ran((0x0061c025, 0x0061c127), (0x0061c061,)))), 14),
     Known(r"^(shld|shrd) r16, r16, imm \|", "shld/shrd with 16-bit operands are not translated (lift error, traps); "
           "the game has none", Allow(STATUS), 6624),
     Known(r"^override edit_field_paint \| civ3_edit_field_paint against ",
