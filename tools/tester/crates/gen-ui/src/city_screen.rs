@@ -24,6 +24,7 @@
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::state::{Sparse, M32};
 use civ3_gen_checks::real_biq;
+use civ3_gen_cities::city_turn::{citizens, ctzn_records, CITY_CITIZENS, CTZNS};
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
@@ -34,7 +35,6 @@ use civ3_gen_units::unit_queries as uq;
 use civ3_gen_units::{ljust, pick, place as place_bytes, place_sparse, slots};
 use civ3_gen_world::cx::Cx;
 
-use crate::city_parts::{citizens, ctzn_records, CITY_CITIZENS, CTZNS};
 use crate::ui::snapshot;
 
 const FORM_SIZE: usize = 0x99E0;
@@ -217,7 +217,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // CTZN records they are of.
     let list = citizens(cx, 6, city)?;
     cx.st.write(city + CITY_CITIZENS, &list);
-    let records = ctzn_records(cx);
+    let records = ctzn_records(cx.rng);
     let at = place_sparse(cx, &records)?;
     uq::scenario_array(cx, "citizens", at, CTZNS);
     small_numbers(cx, &q);

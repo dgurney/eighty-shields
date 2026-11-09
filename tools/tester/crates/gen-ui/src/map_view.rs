@@ -31,6 +31,7 @@
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::state::{Sparse, M32};
 use civ3_gen_controls::ui_parts::begin;
+use civ3_gen_cities::city_turn::{citizens, ctzn_records, CITY_CITIZENS};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Module};
 use civ3_gen_engine::common::{self, kind, *};
 use civ3_gen_stubs::consts::{ART_PIXELS, ART_SIZE, MAP_ZOOMED as MAP_ZOOMED_AT};
@@ -41,7 +42,6 @@ use civ3_gen_world::cx::Cx;
 use civ3_gen_world::objects::{WorldMap, MAP_WRAP};
 use civ3_gen_world::world;
 
-use crate::city_parts::{citizens, ctzn_records, CITY_CITIZENS};
 use crate::ui::set_map_word;
 
 // The renderer's slots (map_renderer.h's MapRenderer::Slot) and the callbacks of their arguments.
@@ -312,7 +312,7 @@ fn city_hud(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let list = citizens(cx, 6, city)?;
         cx.st.write(city + CITY_CITIZENS, &list);
     }
-    let records = ctzn_records(cx);
+    let records = ctzn_records(cx.rng);
     let at = place_sparse(cx, &records)?;
     cx.st.write(cx.places["scenario_citizens"], &d(at));
     // The players' second espionage (player.h's espionage[1]), whose slot 0x14 says whether the screen's
