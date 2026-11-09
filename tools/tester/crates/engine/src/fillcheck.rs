@@ -61,6 +61,21 @@ impl FillRun {
         }
     }
 
+    /// `initial` without its copy: the page as `begin` kept it, or else made anew in
+    /// `made`, which holds it for as long as the caller reads it.
+    fn initial_page<'a>(&'a self, f: &Fill, page: u32, made: &mut Vec<PageBytes>) -> &'a [u8; PAGE_SIZE] {
+        if let Some(p) = self.start.get(&page) {
+            return p;
+        }
+        let mut p = new_page();
+        f.initial_words(p.as_mut_ptr(), page, self.seed);
+        let at: *const [u8; PAGE_SIZE] = &*p;
+        made.push(p);
+        // A box's bytes stay where they are when the box moves, and `made` outlives the
+        // reader (compare_fills).
+        unsafe { &*at }
+    }
+
     pub fn ended(&self, exit: u64) -> bool {
         self.f.status == "ok" || (self.f.status == "fault" && self.f.fault == exit)
     }
@@ -95,11 +110,11 @@ impl FillRun {
 }
 
 /// Each page either run touched: the initial and final bytes of both.
-pub struct FillPage {
-    pub ia: PageBytes,
-    pub ib: PageBytes,
-    pub fa: PageBytes,
-    pub fb: PageBytes,
+struct FillPage<'a> {
+    ia: &'a [u8; PAGE_SIZE],
+    ib: &'a [u8; PAGE_SIZE],
+    fa: &'a [u8; PAGE_SIZE],
+    fb: &'a [u8; PAGE_SIZE],
 }
 
 #[derive(Default)]
@@ -138,7 +153,7 @@ fn rd32(b: &[u8], o: usize) -> u32 {
 /// once in 2^64, and goes on while the bytes after it are at the same shift;
 /// fewer bytes are copies only at a shift found so for the state, as the tail
 /// of a copy whose other bytes the state wrote.
-fn split_copies(pages: &HashMap<u32, FillPage>, d: &[u32], others: &mut Vec<u32>, copied: &mut usize, more: &mut bool) {
+fn split_copies(pages: &HashMap<u32, FillPage<'_>>, d: &[u32], others: &mut Vec<u32>, copied: &mut usize, more: &mut bool) {
     if d.is_empty() {
         return;
     }
@@ -241,7 +256,6 @@ pub fn compare_fills(
     exit: u64,
     a: &FillRun,
     b: &FillRun,
-    pages: &mut HashMap<u32, FillPage>,
     allow: Option<&Allow>,
 ) -> FillDiff {
     let mut out = FillDiff::default();
@@ -343,21 +357,24 @@ pub fn compare_fills(
     }
     let allowed_byte = |x: u32| allowed.iter().any(|r| x.wrapping_sub(r.0) < r.1);
     let mut differ: Vec<u32> = Vec::new();
+    let mut made: Vec<PageBytes> = Vec::new();
+    let mut pages: HashMap<u32, FillPage<'_>> = HashMap::with_capacity_and_hasher(list.len(), Default::default());
     for &page in &list {
-        let p = pages.entry(page).or_insert_with(|| FillPage { ia: new_page(), ib: new_page(), fa: new_page(), fb: new_page() });
-        a.initial(fill, page, &mut p.ia);
-        b.initial(fill, page, &mut p.ib);
-        a.final_bytes(fill, page, &mut p.fa);
-        b.final_bytes(fill, page, &mut p.fb);
-        if p.fa[..] == p.fb[..] {
+        let (ia, ib) = (a.initial_page(fill, page, &mut made), b.initial_page(fill, page, &mut made));
+        let fa: &[u8; PAGE_SIZE] = a.end.get(&page).map_or(ia, |p| p);
+        let fb: &[u8; PAGE_SIZE] = b.end.get(&page).map_or(ib, |p| p);
+        let p = FillPage { ia, ib, fa, fb };
+        pages.insert(page, FillPage { ia, ib, fa, fb });
+        // Most pages' runs left them as they found them: all their words go by below.
+        if (p.fa[..] == p.ia[..] && p.fb[..] == p.ib[..]) || p.fa[..] == p.fb[..] {
             continue;
         }
         let mut o = 0;
         while o < PAGE_SIZE {
             if o & 7 == 0 {
                 // Eight bytes at a time where none differs.
-                let word = |b: &PageBytes| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
-                let (fa, fb, ia, ib) = (word(&p.fa), word(&p.fb), word(&p.ia), word(&p.ib));
+                let word = |b: &[u8; PAGE_SIZE]| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+                let (fa, fb, ia, ib) = (word(p.fa), word(p.fb), word(p.ia), word(p.ib));
                 if fa == fb || (fa == ia && fb == ib) {
                     o += 8;
                     continue;
@@ -386,7 +403,7 @@ pub fn compare_fills(
         }
     }
     let mut more = false;
-    split_copies(pages, &differ, &mut out.bytes, &mut out.copied, &mut more);
+    split_copies(&pages, &differ, &mut out.bytes, &mut out.copied, &mut more);
     out.more = more;
     let mut shown = 0;
     let mut last = 1u32;

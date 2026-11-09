@@ -34,7 +34,7 @@ use std::time::{Duration, Instant};
 
 use crate::compare::{Final, Sides, diff, to_f80};
 use crate::dbt::{Engine, Mode, Stop, X87};
-use crate::fillcheck::{Apart, FillCounts, FillDiff, FillPage, FillRun, FillTrace, SECOND_FILL, compare_fills, traced_copies, traced_masked, where_apart};
+use crate::fillcheck::{Apart, FillCounts, FillDiff, FillRun, FillTrace, SECOND_FILL, compare_fills, traced_copies, traced_masked, where_apart};
 use crate::folds::Folds;
 use crate::lifted::{self, LiftedIn};
 use crate::memory::{Fill, GDT, MAGIC, OPT_COVER, OPT_FUNC, OPT_IMAGE, OPT_NO_DEMAND, OPT_SMALL_FILL, OPT_TRAPS, OPT_X87, PAGE, Region, Side, USER_ENTRY, USER_FRAME, next};
@@ -692,8 +692,7 @@ impl TestRun {
         let f = run_lifted(s, self.fn_, self.limit_micros);
         b.finish(f, &gl.lifted);
 
-        let mut pages: rustc_hash::FxHashMap<u32, FillPage> = Default::default();
-        let mut d = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, &mut pages, None);
+        let mut d = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, None);
         self.fills.checked += 1;
         if d.cause == "memory" && !d.more && self.is_traced_copy(t, s, a, &b, &d) {
             d.copied += d.bytes.len();
@@ -710,8 +709,7 @@ impl TestRun {
         }
         if d.cause != "copy" && d.cause != "masked" {
             for &v in allowances {
-                let mut narrowed_pages = Default::default();
-                let narrowed = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, &mut narrowed_pages, Some(&t.variants[v].allow));
+                let narrowed = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, Some(&t.variants[v].allow));
                 if narrowed.cause == "none" || narrowed.cause == "copy" {
                     self.fills.known += 1;
                     gl.sink.fill_state(t.variants[0].id, number as u32, "known", &d.fields, &Apart::default());
