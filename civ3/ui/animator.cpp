@@ -1,6 +1,8 @@
-// The animator (civ3/include/civ3/ui/animator.h): its frame.
+// The animator (civ3/include/civ3/ui/animator.h): its frame, and its reset
+// at a load.
 
 #include "civ3/game/map.h"
+#include "civ3/game/unit.h"
 #include "civ3/override.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/controls.h"
@@ -34,6 +36,7 @@ CIV3_RECOMPILED(map_message_rect);
 CIV3_RECOMPILED(map_message_draw);
 CIV3_RECOMPILED(animator_end_message);
 CIV3_RECOMPILED(window_present);
+CIV3_RECOMPILED(animator_forget_unit);
 
 namespace civ3::ui {
 
@@ -235,6 +238,41 @@ void animator_update(rc::Cpu& c, Animator self) {
 	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, dirty + 4 * k, rc::rd32(c.mem, changed + 4 * k));
 }
 
+void animator_reset(rc::Cpu& c, Animator self) {
+	// forget_unit takes the unit out of `timers` and moves the ones after it
+	// up, so the loop steps over the next one: every other unit stays in
+	// `timers` (its count is cleared below all the same), as in the original.
+	for (int32_t i = 0; i < self.timer_count(); ++i) {
+		const Unit unit(c.mem, self.timers()[u32(i)]);
+		unit.unknown_24d() = 0;
+		unit.animation().unknown_12c() = 0;
+		call_method(c, civ3_animator_forget_unit, self.addr, {unit.addr});
+	}
+	const biq::IntVector waiting = self.waiting();
+	// The vector's size as the original takes it: the bytes shifted as a
+	// signed count, compared unsigned.
+	const auto size = [](const biq::IntVector& v) {
+		return u32(static_cast<int32_t>(v.last().get() - v.first().get()) >> 2);
+	};
+	for (uint32_t k = 0; waiting.first() && k < size(waiting); ++k)
+		Unit(c.mem, u32(waiting.first()[k])).unknown_24e() = 0;
+	waiting.last() = waiting.first();
+	self.animations().last() = self.animations().first();
+	self.unknown_180c() = 0;
+	self.timer_count() = 0;
+	self.message_count() = 0;
+	self.unknown_1914() = 0;
+	self.redraw() = 0;
+	self.redraw_changed() = 0;
+	self.keep_cursor() = 0;
+	self.present_all() = 0;
+	self.unknown_1910() = 0;
+	self.running() = 0;
+	self.shaking() = 0;
+	for (uint32_t k = 0; k < 4; ++k) self.dirty()[k] = 0;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(animator_update, civ3::ui::animator_update);
+CIV3_ADAPTER(animator_reset, civ3::ui::animator_reset);

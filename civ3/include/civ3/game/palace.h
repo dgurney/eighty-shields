@@ -1,35 +1,37 @@
-// The players' palaces (the global palaces, one per player up to
-// palaces_end), the records that each save holds, and the palace's view
-// (the global palace_view), the screen on which a player builds one.
+// The players' palaces: one static object of 0xb0 bytes per player, from
+// `palaces` to `palaces_end`, in the player's order. Each is a DataIO whose
+// one record (PALV) a saved game holds after the cities', written and read
+// with DataIO's own write and read; palace_reset (0x0057cd70) sets it as a
+// new game and a load find it. And the palace's view (the global
+// palace_view), the screen on which a player builds one.
 #pragma once
 
+#include "civ3/engine/dataio.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
 
-// A palace, as far as its reset (0x0057cd70) and the view's start-up
-// write it: the record's base (engine/dataio.h) and the parts built.
 struct PalaceLayout {
-	uint8_t pad0[0x1c];                // 0x00, the saved record's base
+	embed<DataIO> io;                  // 0x00, "PALV"
 	int32_t unknown_1c;                // 0x1c, 0 from the reset
-	int32_t parts[32];                 // 0x20, -1 from the reset [guess: the part built at each place]
-	uint8_t pad1[0xa4 - 0xa0];
+	int32_t parts[32];                 // 0x20, -1 from the reset [guess: the palace's parts, by place]
+	int32_t unknown_a0;                // 0xa0, which the reset leaves
 	int32_t unknown_a4;                // 0xa4, 0 from the reset
 	int32_t unknown_a8;                // 0xa8, 0 from the reset
 	int32_t unknown_ac;                // 0xac, 0 from the reset
 };
 static_assert(offsetof(PalaceLayout, unknown_1c) == 0x1c);
 static_assert(offsetof(PalaceLayout, parts) == 0x20);
+static_assert(offsetof(PalaceLayout, unknown_a0) == 0xa0);
 static_assert(offsetof(PalaceLayout, unknown_a4) == 0xa4);
 static_assert(offsetof(PalaceLayout, unknown_ac) == 0xac);
 static_assert(sizeof(PalaceLayout) == 0xb0);
 
 struct Palace : View<Palace, PalaceLayout> {
 	using View::View;
-	CIV3_FIELDS(unknown_1c, parts, unknown_a4, unknown_a8, unknown_ac)
+	CIV3_FIELDS(io, unknown_1c, parts, unknown_a0, unknown_a4, unknown_a8, unknown_ac)
 
-	// One per player, from palaces to palaces_end.
 	static constexpr uint32_t count = 32;
 };
 

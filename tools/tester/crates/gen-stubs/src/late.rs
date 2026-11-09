@@ -361,7 +361,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x006025f0, "window_present", 1, true),
     (0x00425060, "city_form_list_refresh", 0, true),
     (0x00598a90, "scenario_unit_art_path", 4, true),
-    (0x004062a0, "unit_art_load_animation", 6, true),
     (0x005d7ff0, "map_draw_tile_yields", 7, true),
     (0x00425300, "city_form_load_improvement_art", 0, true),
     (0x00425730, "city_form_center", 0, true),
@@ -1524,6 +1523,31 @@ fn late_8(t: &mut Tables) {
     ]);
 }
 
+fn late_10(t: &mut Tables) {
+    // What the save's body (civ3/game/save_body.cpp) calls that needs the rest of the process: the
+    // history's record, read (as save_record_skip steps over a record) and written (its count and
+    // dates, 0xc bytes and more: history_write never gives 0), which history_record.cpp hand-writes
+    // and tests; the scenario's path of a unit's art (with a holiday's, by the local time); the
+    // tutorial's load of text\tutorial.txt, 0 where it loaded; and the diplomacy screen's reset.
+    // A unit's art loaded leaves its animation's 0x111 set, as the load always does at its end
+    // (0x004064e8), which the load's placing of its units reads.
+    t.stubs_list(&[
+        (0x00542450, "history_read"), (0x00542330, "history_write"), (0x00598e60, "unit_animation_path"),
+        (0x005b0b50, "tutorial_load"), (0x00505670, "diplomacy_form_reset"), (0x004062a0, "unit_art_load_animation"),
+    ]);
+    t.game("history_read", g(1, l(&["mov eax, dword ptr [esp+4]", "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"]))
+        .this().game().returns(answers::count("the bytes of the history's record, or 0 for one cut short")));
+    t.game("history_write", answering(g(1, rl(&["and eax, 0x3c", "add eax, 0xc", "ret 4"])).this().game(),
+        answers::span(0xc, 0x48, "the history's bytes: its count, its dates and its turns'")));
+    t.game("unit_animation_path", answering(g(4, rl(&["and eax, 1", "ret 16"])).this().game(),
+        answers::boolean("whether a holiday's art was found")));
+    t.game("tutorial_load", answering(g(0, rl(&["and eax, 1", "ret"])).this().game(),
+        answers::span(0, 1, "0 where text\\tutorial.txt loaded, else 1")));
+    t.game("diplomacy_form_reset", g(0, rl(&["ret"])).this().game());
+    t.game("unit_art_load_animation", g(6, rl(&["push edx", "mov edx, dword ptr [esp+12]", "mov byte ptr [edx+0x111], 1",
+        "pop edx", "ret 24"])).this().game());
+}
+
 fn late_9(t: &mut Tables) {
     t.game("engine_poll_movies", g(0, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
         "the unused AVI list has its initial count of zero")));
@@ -1543,6 +1567,7 @@ pub(crate) fn late(t: &mut Tables) {
     start_up(t);
     late_8(t);
     late_9(t);
+    late_10(t);
 }
 
 fn start_up(t: &mut Tables) {

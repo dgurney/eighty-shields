@@ -45,12 +45,17 @@ uint32_t insert(rc::Cpu& c, uint32_t depth, IdList list, int32_t& id, const std:
 	if (list.object(id)) return 0;
 	const uint32_t obj = make();
 	if (!obj) return 0;
-	reset();
+	put(c, depth, list, id, obj);
+	return obj;
+}
+
+void put(rc::Cpu& c, uint32_t depth, IdList list, int32_t id, uint32_t obj) {
+	if (!list.slots().get()) method_at(c, depth, civ3_id_list_reset, list.addr, {start_capacity});
 	const uint32_t item = obj + IdList::item_base;
 	if (id <= list.last() && list.slots()[u32(id)].item()) {
 		method_at(c, depth, civ3_deferred_delete, list.slots()[u32(id)].item());
 		list.slots()[u32(id)].item() = item;
-		return obj;
+		return;
 	}
 	while (id > list.capacity() - 1) method_at(c, depth, civ3_id_list_grow, list.addr);
 	// The slots between the last and this one become free.
@@ -83,7 +88,6 @@ uint32_t insert(rc::Cpu& c, uint32_t depth, IdList list, int32_t& id, const std:
 		}
 	}
 	slot.next_free() = -1;
-	return obj;
 }
 
 } // namespace civ3::id_list

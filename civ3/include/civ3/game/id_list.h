@@ -72,6 +72,14 @@ uint32_t object(rc::Cpu& c, IdList list, int32_t id);
 // handed to the deferred deletion. The list's calls are `depth` below
 // c.esp.
 uint32_t insert(rc::Cpu& c, uint32_t depth, IdList list, int32_t& id, const std::function<uint32_t()>& make);
+// An object put in the list at `id`, as insert does for an id and the
+// save's reader inlines it for each object it reads (civ3/game/save_body.cpp):
+// the list's slots made where it has none; where the slot is at or below
+// `last` and holds an item, that item handed to the deferred deletion and
+// the object put in its place; else the list grown to hold `id`, the slots
+// between its last and `id` made free, and the slot taken off the free list.
+// The list's calls are `depth` below c.esp.
+void put(rc::Cpu& c, uint32_t depth, IdList list, int32_t id, uint32_t obj);
 
 } // namespace id_list
 

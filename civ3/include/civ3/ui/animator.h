@@ -2,6 +2,7 @@
 // that moves the map's animations on each frame and redraws what changed.
 #pragma once
 
+#include "civ3/game/biq/unit_type.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
@@ -11,19 +12,22 @@ struct AnimatorLayout {
 	static constexpr bool partial = true;
 
 	int64_t frequency;                 // 0x0000, QueryPerformanceCounter's
-	uint32_t timers[0x400];            // 0x0008, objects whose 0x20 below 0 is spent, `timer_count` of them [guess]
+	uint32_t timers[0x400];            // 0x0008, units, `timer_count` of them, which animator_forget_unit takes out [guess: whose 0x20 below 0 is spent]
 	int32_t timer_count;               // 0x1008
 	uint8_t pad0[0x180c - 0x100c];
 	int32_t unknown_180c;              // 0x180c, above 0 keeps it running [guess: pending moves]
 	uint32_t messages[0x32];           // 0x1810, the map's messages being shown, `message_count` of them
 	int32_t message_count;             // 0x18d8
-	uint8_t animations[0x18ec - 0x18dc]; // 0x18dc, a vector of the animations (its data at 0x18e0)
-	uint8_t pad1[0x190c - 0x18ec];
+	embed<biq::IntVector> animations;  // 0x18dc, a std::vector of the animations
+	uint8_t pad1[0x18fc - 0x18ec];
+	embed<biq::IntVector> waiting;     // 0x18fc, a std::vector of units, whose unknown_24e a load clears [guess: what waits for their moves]
 	uint8_t redraw;                    // 0x190c, the map to be drawn anew
 	uint8_t redraw_changed;            // 0x190d, the changed tiles to be drawn [guess]
 	uint8_t keep_cursor;               // 0x190e
 	uint8_t present_all;               // 0x190f, the whole screen to be shown
-	uint8_t pad2[0x1918 - 0x1910];
+	uint8_t unknown_1910;              // 0x1910, 0 from the reset at a load
+	uint8_t pad2[0x1914 - 0x1911];
+	int32_t unknown_1914;              // 0x1914, 0 from the reset at a load
 	uint8_t running;                   // 0x1918
 	uint8_t shaking;                   // 0x1919, the screen shakes
 	uint8_t pad3[0x191c - 0x191a];
@@ -42,7 +46,10 @@ static_assert(offsetof(AnimatorLayout, unknown_180c) == 0x180c);
 static_assert(offsetof(AnimatorLayout, messages) == 0x1810);
 static_assert(offsetof(AnimatorLayout, message_count) == 0x18d8);
 static_assert(offsetof(AnimatorLayout, animations) == 0x18dc);
+static_assert(offsetof(AnimatorLayout, waiting) == 0x18fc);
 static_assert(offsetof(AnimatorLayout, redraw) == 0x190c);
+static_assert(offsetof(AnimatorLayout, unknown_1910) == 0x1910);
+static_assert(offsetof(AnimatorLayout, unknown_1914) == 0x1914);
 static_assert(offsetof(AnimatorLayout, running) == 0x1918);
 static_assert(offsetof(AnimatorLayout, views) == 0x191c);
 static_assert(offsetof(AnimatorLayout, dirty) == 0x1ac4);
@@ -52,10 +59,12 @@ static_assert(offsetof(AnimatorLayout, now) == 0x1ae8);
 
 struct Animator : View<Animator, AnimatorLayout> {
 	using View::View;
-	CIV3_FIELDS(frequency, timers, timer_count, unknown_180c, messages, message_count, animations, redraw,
-	            redraw_changed, keep_cursor, present_all, running, shaking, views, dirty, center_x, center_y, last,
-	            now)
+	CIV3_FIELDS(frequency, timers, timer_count, unknown_180c, messages, message_count, animations, waiting, redraw,
+	            redraw_changed, keep_cursor, present_all, unknown_1910, unknown_1914, running, shaking, views, dirty,
+	            center_x, center_y, last, now)
 };
+
+inline Animator the_animator(const rc::Cpu& c) { return {c, globals::animator}; }
 
 namespace ui {
 
@@ -67,8 +76,14 @@ namespace ui {
 // rectangle shown (the screen shaking where it shakes), and the frame's
 // count, time and rectangle kept.
 void animator_update(rc::Cpu& c, Animator self);
+// The animator emptied at a load (0x004eea00): its units let go of
+// (animator_forget_unit) and the vectors of its animations and waiting units
+// emptied, the waiting units' unknown_24e cleared first; nothing to draw, no
+// messages, no moves, and an empty rectangle.
+void animator_reset(rc::Cpu& c, Animator self);
 
 } // namespace ui
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::animator_update, animator_update);
+CIV3_NATIVE(thiscall, civ3::ui::animator_reset, animator_reset);

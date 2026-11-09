@@ -152,6 +152,20 @@ void scenario_clear_loaded(rc::Cpu& c, Scenario self);
 // bytes the file gives it, its own, its NUL and the end-of-text mark after
 // it. The hand-written load_game compares the magic in place.
 int32_t save_read_magic(rc::Cpu& c, gaddr<char> to, gaddr<const char> from);
+// serialize_game_data(at, write): the game's records written at `at`, a
+// save's after its header, or read from there, a load's, in the order
+// civ3/game/save_body.cpp lists; the bytes they take, or 0 where one failed
+// (what was read before it stays). A load makes the units, cities and the
+// other objects of the lists by id anew and sets the game up around them.
+uint32_t serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool write);
+// After a load's records (0x005d2150, a method of the map that reads none of
+// it): each player's automatic improvements and trade connections computed
+// again, the barbarians' (player 0) not, then the network's resources.
+void rebuild_trade_network(rc::Cpu& c);
+// After a load's records (0x0054d800), as the main menu inlines it before a
+// game: what two windows, the resources' table, the foreign advisor and the
+// culture advisor keep between games reset.
+void reset_screens(rc::Cpu& c);
 
 // With the game's autosave preference: the game written uncompressed to
 // saves\auto\Conquests <label> <date>.SAV, the date the current turn's, and
@@ -182,3 +196,6 @@ CIV3_NATIVE(thiscall, civ3::save::scenario_clear_loaded, scenario_clear_loaded);
 CIV3_NATIVE(cdecl, civ3::save::save_read_magic, save_read_magic);
 CIV3_NATIVE(cdecl, civ3::save::autosave, autosave);
 CIV3_NATIVE(cdecl, civ3::save::remove_autosaves, remove_autosaves);
+CIV3_NATIVE(cdecl, civ3::save::serialize_game_data, serialize_game_data);
+CIV3_NATIVE(cdecl, civ3::save::rebuild_trade_network, rebuild_trade_network);
+CIV3_NATIVE(cdecl, civ3::save::reset_screens, reset_screens);

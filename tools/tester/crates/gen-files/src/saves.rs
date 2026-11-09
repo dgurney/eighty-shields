@@ -457,10 +457,11 @@ pub fn module() -> Module {
             KindDecl::new("saves-data", 1),
             KindDecl::new("saves-unit", 2),
         ],
-        // The saved game before its GUID.
+        // The saved game before its GUID; then the save's body's kinds (save_body.rs), which share
+        // the slot: the way before the body, which goes by it.
         looping: Some(Loop::Order(&[
             "saves-path", "saves-guid", "saves-guid-or-null", "saves-out", "saves-name", "saves-temp", "saves-data", "saves-count", "saves-streams", "saves-popup", "saves-vtable",
-            "saves-unit",
+            "saves-unit", "save-body-way", "save-players", "save-animator", "save-tutorial", "save-body",
         ])),
         value: Some(value),
         ..Module::default()

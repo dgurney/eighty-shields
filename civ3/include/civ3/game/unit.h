@@ -313,6 +313,11 @@ namespace tile_units {
 // with no_unit for a slot outside the slots. A slot within them is taken as
 // it is, in use or not.
 int32_t get(rc::Cpu& c, TileUnits list, int32_t slot, gaddr<int32_t> next);
+// The unit put first on the tile's chain (the tile's get_unit, then `unit`):
+// in a free slot, or a new one after the last, the list grown where it is
+// full; a list without slots leaves the tile with none (-1). A move's
+// arrival and the save's reader inline it.
+void enter(rc::Cpu& c, Unit u, Tile t);
 
 } // namespace tile_units
 

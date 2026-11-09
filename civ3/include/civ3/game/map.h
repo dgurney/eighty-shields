@@ -339,7 +339,7 @@ struct MapLayout {
 	int32_t start_locations[32];       // 0x16c, -1 from WMAP's reset [community: C3X's Starting_Locations]
 	int32_t seed;                      // 0x1ec [community: the map's random seed, C3X's Seed]
 	uint32_t wrap_flags;               // 0x1f0, Map::wraps_x and wraps_y
-	embed<DataIO> io;                  // 0x1f4, "WRLD", vtable 0x0067010c
+	embed<DataIO> world_record;        // 0x1f4, the WRLD record with the tiles' after it, the save's after the players' (before them from minor 9)
 	uint8_t unknown_210;               // 0x210, a new city's replay entry is of kind 0 with it set, else 1
 	uint8_t pad6[0x214 - 0x211];
 	gaddr<Continent> continents;       // 0x214, one per landmass, by a tile's `landmass`
@@ -370,9 +370,9 @@ static_assert(offsetof(MapLayout, width) == 0x168);
 static_assert(offsetof(MapLayout, start_locations) == 0x16c);
 static_assert(offsetof(MapLayout, seed) == 0x1ec);
 static_assert(offsetof(MapLayout, wrap_flags) == 0x1f0);
+static_assert(offsetof(MapLayout, world_record) == 0x1f4);
 static_assert(offsetof(MapLayout, unknown_210) == 0x210);
 static_assert(offsetof(MapLayout, continents) == 0x214);
-static_assert(offsetof(MapLayout, io) == 0x1f4);
 static_assert(offsetof(MapLayout, landmasses) == 0x218);
 static_assert(offsetof(MapLayout, unknown_230) == 0x230);
 static_assert(offsetof(MapLayout, renderer) == 0x234);
@@ -382,7 +382,7 @@ struct Map : View<Map, MapLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, unknown_150,
 	            height, civ_distance, civ_count, unknown_160, unknown_164, width, start_locations, seed, wrap_flags,
-	            io, unknown_210, continents, landmasses, unknown_230, renderer)
+	            world_record, unknown_210, continents, landmasses, unknown_230, renderer)
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.

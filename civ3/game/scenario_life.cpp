@@ -184,7 +184,7 @@ civ3::Map civ3::map::construct_base(Cpu& c, Map map) {
 
 civ3::Map civ3::map::construct(Cpu& c, Map map) {
 	direct<construct_base>(c, map);
-	civ3::call_method(c, civ3_dataio_construct, map.io().addr);
+	civ3::call_method(c, civ3_dataio_construct, map.world_record().addr);
 	const IdList landmasses = map.landmasses();
 	landmasses.vtable() = globals::landmass_list_vtable;
 	landmasses.slots() = nullptr;
@@ -194,10 +194,10 @@ civ3::Map civ3::map::construct(Cpu& c, Map map) {
 	landmasses.capacity() = 0;
 	civ3::call_method(c, civ3_map_renderer_construct, map.renderer().addr);
 	map.vtable() = globals::map_vtable;
-	map.io().vtable() = globals::map_io_vtable;
+	map.world_record().vtable() = globals::map_io_vtable;
 	map.unknown_210() = 0;
 	map.continents() = nullptr;
-	map.io().fourcc() =
+	map.world_record().fourcc() =
 		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_wrld, DataIO::mmio_toupper});
 	return map;
 }
@@ -287,7 +287,7 @@ void civ3::scenario::destruct(Cpu& c, Scenario s) {
 		direct<crt::operator_delete>(c, gaddr<void>(landmasses.slots().get()));
 		landmasses.slots() = nullptr;
 	}
-	civ3::call_method(c, civ3_dataio_destruct, map.io().addr);
+	civ3::call_method(c, civ3_dataio_destruct, map.world_record().addr);
 	civ3::call_method(c, civ3_map_base_destruct, map.addr);
 	s.io().vtable() = globals::scenario_base_vtable;
 	civ3::call_method(c, civ3_scenario_set_up, s.addr);

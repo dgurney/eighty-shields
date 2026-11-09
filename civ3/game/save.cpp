@@ -66,7 +66,6 @@ CIV3_HAND_WRITTEN(explode);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(player_record_size);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(serialize_game_data);
 CIV3_RECOMPILED(scenario_record_size);
 CIV3_RECOMPILED(game_record_size);
 CIV3_RECOMPILED(map_world_record_size);
@@ -377,7 +376,7 @@ uint32_t civ3::save::save_game(rc::Cpu& c, gaddr<const char> path, bool compress
 			import_at(c, frame, imports::CoCreateGuid, {from});
 		}
 		copy(c, header.guid().addr, from, guid_size);
-		const uint32_t records = call_at(c, frame, civ3_serialize_game_data, {view + header_size, 1});
+		const uint32_t records = direct_at<serialize_game_data>(c, frame, gaddr<uint8_t>(view + header_size), true);
 		written = records ? header_size + records : 0;
 		direct_at<engine::mapped_file_close>(c, frame, mapped);
 		if (compress) {
@@ -449,7 +448,7 @@ int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
 			Field<uint8_t>(c.mem, globals::turn_waiting) = 0;
 			Field<uint8_t>(c.mem, globals::human_turn) = 1;
 			method_at(c, frame, civ3_message_log_progress, globals::message_log, {1, 0});
-			if (!call_at(c, frame, civ3_serialize_game_data, {records, 0})) {
+			if (!direct_at<serialize_game_data>(c, frame, gaddr<uint8_t>(records), false)) {
 				r = bad_records;
 			} else {
 				the_game(c).ticks_at_save() = ticks(c, frame);

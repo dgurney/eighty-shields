@@ -291,6 +291,14 @@ outpost_list = { address = 0x00a52e08, size = 0x18 }
 radar_tower_list = { address = 0x00a52e20, size = 0x18 }
 airbase_list = { address = 0x00a52e38, size = 0x18 }
 colony_list = { address = 0x00a52e50, size = 0x18 }
+# The vtables of the victory locations, colonies, airbases, outposts and radar
+# towers, DataIO's five slots, which their constructors set (0x005dbce0,
+# 0x005da860, 0x005dad00, 0x005db230, 0x005db7d0).
+victory_location_vtable = { address = 0x00670300, size = 0x14 }
+colony_vtable = { address = 0x00670318, size = 0x14 }
+airfield_vtable = { address = 0x00670330, size = 0x14 }
+outpost_vtable = { address = 0x00670348, size = 0x14 }
+radar_tower_vtable = { address = 0x00670360, size = 0x14 }
 # The scenario's old_format, which the tiles' read passes to their upgrade:
 # a field of the scenario, named for the tester, which sets globals of a
 # size only. The byte is followed by the scenario's padding.
@@ -1422,6 +1430,13 @@ text_buffer = { address = 0x00cadbf0, size = 0x24 }
 save_guid = { address = 0x00a32bb4, size = 16 }
 save_major = { address = 0x00a32bc4 }
 save_minor = { address = 0x00a32bc8 }
+# What the save's body (civ3/game/save_body.cpp) adds of its own: the 0x100
+# bytes it holds after the colonies, a string the load's check
+# (load_game_check, 0x00592d90) compares before and after a load, which then
+# sets start_pending [guess: the scenario's path], and the debug string of a
+# player's corrupt unit count.
+save_scenario = { address = 0x00a94b20, size = 0x100 }
+str_fixing_corrupt_save = { address = 0x0072d894, size = 47 }
 # The engine's memory: the arena of the object being made
 # or deleted, which operator new hands to the constructor and the destructor
 # to operator delete; the game's temporary string, at least 0x1000 bytes; and
@@ -13417,13 +13432,83 @@ globals = { "game+0x20" = "only-of:2,0x7fffffff,0,0x7ffffffd", days_before_month
 returns = "none"
 level = "native"
 
-# What they call of the game: the records' writer and reader, the sizes of
-# the objects' records that are not DataIO's, and the screen's, the sound's
-# and the main screen's that a load calls.
-
+# The save's body (civ3/game/save_body.cpp, #282): the records written or
+# read, and what a load calls once they are read.
+# Its states (gen-files' save_body.rs): the buffer of a save's records and
+# the game's objects around it; the classes' vtables of the objects a load
+# makes, whose reads read their records (the unit's its fields, the others
+# their ids).
 [serialize_game_data]
 address = 0x00590030
+args = ["save-body", "save-body-way"]
+# The original keeps its last building's block in its second argument's
+# slot (0x00590ff7, ...), which its callers, both hand-written, do not read.
+dead_args = true
+globals = { map = "map-world", multiplayer_state = "enum:7", unit_vtable = "vtable:thiscall1@0,save_record_write@8,save_unit_read@0xc", city_vtable = "vtable:thiscall1@0,save_record_write@8,save_object_read@0xc", colony_vtable = "vtable:thiscall1@0,save_record_write@8,save_object_read@0xc", airfield_vtable = "vtable:thiscall1@0,save_record_write@8,save_object_read@0xc", victory_location_vtable = "vtable:thiscall1@0,save_record_write@8,save_object_read@0xc", radar_tower_vtable = "vtable:thiscall1@0,save_record_write@8,save_object_read@0xc", outpost_vtable = "vtable:thiscall1@0,save_record_write@8,save_object_read@0xc", str_fixing_corrupt_save = "image", str_building_trade_network = "image", str_fourcc_mismatch = "image", str_past_end = "image", str_out_of_sync = "image", str_system_error = "image", str_dataio_error = "image" }
+heap = 0xc000
+level = "native"
+
+[animator_reset]
+address = 0x004eea00
+args = ["ecx=save-animator"]
+returns = "none"
+level = "native"
+
+[tutorial_unload]
+address = 0x005b0cb0
+args = ["ecx=save-tutorial"]
+returns = "none"
+level = "native"
+
+# The players in the game (Game::player_bits) as real games have them, the
+# barbarians' bit among them.
+[rebuild_trade_network]
+address = 0x005d2150
+globals = { players = "save-players", "game+0x68" = "one-of:0x3,0xf,0x1f,0xff,0x80000003", str_building_trade_network = "image" }
+returns = "none"
+level = "native"
+
+[reset_screens]
+address = 0x0054d800
+returns = "none"
+level = "native"
+
+# What the body calls: the scenario's path of a unit's animation (with its
+# art of the day: the King's, a leprechaun's, a zombie's, Santa's); an
+# animation's place on the map, in pixels, and its destination set to it;
+# the constructors of a colony and a victory location; the tutorial's load of
+# its texts; and the diplomacy screen's reset.
+[unit_animation_path]
+address = 0x00598e60
 recompiled = true
+
+[animation_set_position]
+address = 0x00403a50
+recompiled = true
+
+[animation_hold_position]
+address = 0x00403a90
+recompiled = true
+
+[colony_construct]
+address = 0x005da860
+recompiled = true
+
+[victory_location_construct]
+address = 0x005dbce0
+recompiled = true
+
+[tutorial_load]
+address = 0x005b0b50
+recompiled = true
+
+[diplomacy_form_reset]
+address = 0x00505670
+recompiled = true
+
+# What they call of the game: the sizes of the objects' records that are
+# not DataIO's, and the screen's, the sound's and the main screen's that a
+# load calls.
 
 [scenario_record_size]
 address = 0x0059a270
