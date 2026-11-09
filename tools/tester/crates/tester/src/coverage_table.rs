@@ -317,7 +317,7 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "IFC factory returns null, so both device and project remain zero; shutdown only clears them",
     },
     Unreachable {
-        name: "play_named_sound",
+        name: "feedback_play",
         blocks: &[0x0060BD29, 0x0060BD47],
         reason: "the IFC project remains zero because the fixed platform factory returns null; its cell never escapes",
     },

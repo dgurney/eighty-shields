@@ -193,7 +193,7 @@ struct Click {
 	// The table changed by the player: no longer the other's deal, and the
 	// choices anew.
 	void table_changed() const {
-		self.table_is_theirs() = 0;
+		self.their_proposal() = 0;
 		reset_choices();
 	}
 
@@ -215,7 +215,7 @@ struct Click {
 	// the table's rows scrolled back.
 	enum class By : uint8_t { method, inline_code };
 	void clear_table(By theirs_by, By ours_by) const {
-		self.table_is_theirs() = 0;
+		self.their_proposal() = 0;
 		theirs_by == By::method ? clear(their_offers()) : empty(their_offers());
 		ours_by == By::method ? clear(our_offers()) : empty(our_offers());
 		if (self.meeting()) method_at(c, depth, civ3_diplomacy_form_end_meeting, self.addr);
@@ -396,7 +396,7 @@ struct Click {
 	}
 	void countered() const {
 		say(counters, 0);
-		self.table_is_theirs() = 1;
+		self.their_proposal() = 1;
 		assemble();
 		reset_choices();
 		brighten();
@@ -497,7 +497,7 @@ struct Click {
 		const bool lends = direct_at<players::propose_loan>(c, depth, theirs(), our_offers(), their_offers(), me(), false, true);
 		if (lends) {
 			self.mode() = 3;
-			self.table_is_theirs() = 1;
+			self.their_proposal() = 1;
 			self.outcome() = 2;
 			proposed(offers_loan);
 		} else {
@@ -513,7 +513,7 @@ struct Click {
 		self.can_say()[ask_for_maps - ask_for_loan] = 0;
 		if (trades) {
 			self.mode() = 3;
-			self.table_is_theirs() = 1;
+			self.their_proposal() = 1;
 			proposed(offers_maps);
 		} else {
 			say(refuses_maps, 0);
@@ -531,7 +531,7 @@ struct Click {
 		                                   {their_offers().addr, our_offers().addr, u32(other()), 0})) != 0;
 		if (yields) {
 			self.mode() = 3;
-			self.table_is_theirs() = 1;
+			self.their_proposal() = 1;
 			self.outcome() = 2;
 			proposed(yields_peace);
 		} else {
@@ -730,7 +730,7 @@ struct Click {
 	// expanded.
 	int32_t rows(bool ours) const {
 		int32_t n = 0;
-		for (int32_t k = 0; k < DiplomacyForm::categories_count; ++k) {
+		for (int32_t k = 0; k < DiplomacyForm::category_count; ++k) {
 			if (!is_open(ours, k)) continue;
 			++n;
 			if (self.expanded()[u32(k)]) n += count(ours, k);
@@ -738,10 +738,10 @@ struct Click {
 		return n;
 	}
 	// The lists' room in pixels, less where a network game with a person
-	// shows the chat's lines.
-	int32_t room(int32_t whole, int32_t with_chat) const {
+	// shows the expressions' buttons.
+	int32_t room(int32_t whole, int32_t with_expressions) const {
 		if (multiplayer() && person())
-			return i32(u32(with_chat) - 4 * u32(Field<int32_t>(c.mem, globals::chat_lines).get()));
+			return i32(u32(with_expressions) - 4 * u32(Sprite(c, globals::radio_button_sprites).height().get()));
 		return whole;
 	}
 
@@ -753,7 +753,7 @@ struct Click {
 		if (person() && !ours) return;
 		const int32_t first = ours ? self.first_ours() : self.first_theirs();
 		int32_t row = divide(c, y - 0xe4, line_height()) + first;
-		for (int32_t k = 0; k < DiplomacyForm::categories_count; ++k) {
+		for (int32_t k = 0; k < DiplomacyForm::category_count; ++k) {
 			if (!is_open(ours, k)) continue;
 			if (row == 0) return click_category(ours, k);
 			if (!self.expanded()[u32(k)]) {
@@ -1169,23 +1169,23 @@ struct Click {
 		method_at(c, depth, civ3_window_open, self.addr, {0});
 	}
 
-	// A person agrees to the deal: sent in a network game; in a hotseat game
-	// the player's agreement turned over, and with both players' the deal
+	// A person accepts the deal: sent in a network game; in a hotseat game
+	// the player's acceptance turned over, and with both players' the deal
 	// made.
-	void box_agree() const {
+	void box_accept() const {
 		if (!direct_at<diplomacy_form_other_is_person>(c, depth, self)) return;
 		if (!direct_at<game_is_offline_mp>(c, depth, the_game(c))) {
-			direct_at<mp_send_agree_deal>(c, depth, globals::mp_object, other());
+			direct_at<mp_send_accept_deal>(c, depth, globals::mp_object, other());
 			sound(0xb);
 			return;
 		}
 		const auto screen = [&] { return player(c, u32(screen_player())); };
 		const auto in_game = [&](Player p) { return static_cast<uint8_t>(method_at(c, depth, civ3_player_in_game, p.addr)) != 0; };
-		direct_at<players::toggle_hotseat_agreed>(c, depth, screen(), other());
-		if (direct_at<players::hotseat_agreed>(c, depth, screen(), other()) &&
-		    direct_at<players::hotseat_agreed>(c, depth, theirs(), screen_player()) && in_game(screen()) && in_game(theirs())) {
-			direct_at<players::toggle_hotseat_agreed>(c, depth, screen(), other());
-			direct_at<players::toggle_hotseat_agreed>(c, depth, theirs(), screen_player());
+		direct_at<players::toggle_hotseat_accepted>(c, depth, screen(), other());
+		if (direct_at<players::hotseat_accepted>(c, depth, screen(), other()) &&
+		    direct_at<players::hotseat_accepted>(c, depth, theirs(), screen_player()) && in_game(screen()) && in_game(theirs())) {
+			direct_at<players::toggle_hotseat_accepted>(c, depth, screen(), other());
+			direct_at<players::toggle_hotseat_accepted>(c, depth, theirs(), screen_player());
 			clear(direct_at<players::hotseat_offers>(c, depth, screen(), other()));
 			clear(direct_at<players::hotseat_offers>(c, depth, theirs(), screen_player()));
 			make_deal(true);
@@ -1209,38 +1209,38 @@ struct Click {
 		if (direct_at<region_map_at>(c, depth, self.boxes(), x, y, gaddr<uint32_t>(box), gaddr<uint32_t>(0)) == -1) return true;
 		sound(0x1b);
 		switch (rc::rd32(c.mem, box)) {
-		case 0: box_clear(); break;
-		case 1:
+		case DiplomacyForm::clear_table_box: box_clear(); break;
+		case DiplomacyForm::new_deal_box:
 			if (self.mode() == 2 && self.trade_state() == DiplomacyForm::deals_in_force && has_deals())
 				self.trade_state() = DiplomacyForm::new_deal;
 			break;
-		case 2:
+		case DiplomacyForm::active_deals_box:
 			if (self.mode() == 2 && self.trade_state() == DiplomacyForm::new_deal && has_deals())
 				self.trade_state() = DiplomacyForm::deals_in_force;
 			break;
-		case 3:
+		case DiplomacyForm::ours_up_box:
 			if (self.first_ours() > 0) self.first_ours() -= 1;
 			break;
-		case 4: scroll_list_down(true); break;
-		case 5:
+		case DiplomacyForm::ours_down_box: scroll_list_down(true); break;
+		case DiplomacyForm::theirs_up_box:
 			if (!person() && self.first_theirs() > 0) self.first_theirs() -= 1;
 			break;
-		case 6:
+		case DiplomacyForm::theirs_down_box:
 			if (!person()) scroll_list_down(false);
 			break;
-		case 7: box_table(); break;
-		case 8:
+		case DiplomacyForm::table_box: box_table(); break;
+		case DiplomacyForm::their_offers_up_box:
 			if (self.first_their_offer() > 0) self.first_their_offer() -= 1;
 			break;
-		case 9: scroll_offers_down(self.first_their_offer(), their_offers()); break;
-		case 10:
+		case DiplomacyForm::their_offers_down_box: scroll_offers_down(self.first_their_offer(), their_offers()); break;
+		case DiplomacyForm::our_offers_up_box:
 			if (self.trade_state() == DiplomacyForm::new_deal) {
 				if (self.first_our_offer() > 0) self.first_our_offer() -= 1;
 			} else if (self.first_deal() > 0) {
 				self.first_deal() -= 1;
 			}
 			break;
-		case 11:
+		case DiplomacyForm::our_offers_down_box:
 			if (self.trade_state() == DiplomacyForm::new_deal) {
 				scroll_offers_down(self.first_our_offer(), our_offers());
 			} else {
@@ -1249,16 +1249,16 @@ struct Click {
 				if (now < below - divide(c, 0x50, line_height())) self.first_deal() = now + 1;
 			}
 			break;
-		case 12: box_advisors(); break;
-		case 13:
+		case DiplomacyForm::advisor_head_box: box_advisors(); break;
+		case DiplomacyForm::advisor_words_box:
 			// The foreign advisor's word again.
 			if (direct_at<diplomacy_form_other_is_person>(c, depth, self)) break;
 			self.advice_stays() = 0;
 			method_at(c, depth, civ3_advisor_say, globals::advisor_words, {u32(other())});
 			sound(0x13);
 			break;
-		case 14: box_agree(); break;
-		case 15: return box_leave();
+		case DiplomacyForm::accept_box: box_accept(); break;
+		case DiplomacyForm::send_box: return box_leave();
 		default: break;
 		}
 		return true;
@@ -1278,20 +1278,20 @@ struct Click {
 		return click_box();
 	}
 
-	// In a network game with a person, a click on one of the three faces
-	// beside the player's list: the leader's expression [guess] chosen and
-	// sent.
-	void click_mood() const {
+	// In a network game with a person, a click on one of the three radio
+	// buttons under the player's list: the leader's expression [guess]
+	// chosen and sent.
+	void click_expression() const {
 		if (!direct_at<diplomacy_form_other_is_person>(c, depth, self)) return;
 		if (direct_at<game_is_offline_mp>(c, depth, the_game(c))) return;
-		const Sprite face(c, globals::round_button_sprites + 6 * sizeof(SpriteLayout));
-		if (x < 0x31c || x >= i32(u32(direct_at<sprite_width>(c, depth, face)) + 0x31c)) return;
-		if (y >= 0x286 || y < i32(0x280 - 3 * u32(direct_at<sprite_height>(c, depth, face)))) return;
-		const uint32_t from_top = u32(y) + 3 * u32(direct_at<sprite_height>(c, depth, face)) - 0x280;
-		const int32_t mood = divide(c, i32(from_top), i32(u32(direct_at<sprite_height>(c, depth, face)) + 2));
-		rc::wr32(c.mem, self.addr + DiplomacyForm::expression_chosen_at, u32(mood));
-		rc::wr32(c.mem, self.addr + DiplomacyForm::expression_at, u32(mood));
-		method_at(c, depth, civ3_mp_send_expression, globals::mp_object, {u32(screen_player()), u32(other()), u32(mood)});
+		const Sprite radio(c, globals::radio_button_sprites);
+		if (x < 0x31c || x >= i32(u32(direct_at<sprite_width>(c, depth, radio)) + 0x31c)) return;
+		if (y >= 0x286 || y < i32(0x280 - 3 * u32(direct_at<sprite_height>(c, depth, radio)))) return;
+		const uint32_t from_top = u32(y) + 3 * u32(direct_at<sprite_height>(c, depth, radio)) - 0x280;
+		const int32_t chosen = divide(c, i32(from_top), i32(u32(direct_at<sprite_height>(c, depth, radio)) + 2));
+		self.hovered_expression() = chosen;
+		self.expression() = chosen;
+		method_at(c, depth, civ3_mp_send_expression, globals::mp_object, {u32(screen_player()), u32(other()), u32(chosen)});
 	}
 };
 
@@ -1304,8 +1304,8 @@ void diplomacy_form_handle_left_click(rc::Cpu& c, DiplomacyForm self, int32_t x,
 	self.advice_time() = import_at(c, depth, imports::timeGetTime);
 	const Click click{c, self, x, y};
 	if (!click.run()) return;
-	click.click_mood();
-	virtual_at(c, depth, self.addr, Window::paint);
+	click.click_expression();
+	virtual_at(c, depth, self.addr, DiplomacyForm::draw_slot);
 }
 
 uint32_t diplomacy_form_run(rc::Cpu& c, DiplomacyForm self, uint32_t flags, uint32_t a) {

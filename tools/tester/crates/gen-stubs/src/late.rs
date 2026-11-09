@@ -372,8 +372,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0041bae0, "city_form_next_city", 0, true),
     (0x0041c170, "city_form_queue_set", 4, true),
     (0x00474e60, "mp_send_clear_queue", 1, true),
-    (0x0060bd90, "sounds_on", 0, false),
-    (0x0060bd20, "play_named_sound", 1, false),
+    (0x0060bd90, "feedback_on", 0, false),
+    (0x0060bd20, "feedback_play", 1, false),
     (0x004bec50, "city_citizen_at", 3, true),
     (0x0041f030, "city_form_citizen_tip", 4, true),
     (0x00420860, "city_form_draw_highlighted_yields", 3, true),
@@ -403,12 +403,20 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00510730, "diplomacy_form_print_ai_message", 2, true),
     (0x005157e0, "diplomacy_form_print_message", 2, true),
     (0x0050e4a0, "diplomacy_form_print_tradable_item_name", 6, true),
+    (0x00518aa0, "diplomacy_form_draw_tradeable_items", 1, true),
+    (0x00519500, "diplomacy_form_draw_table", 0, true),
+    (0x005182f0, "diplomacy_form_draw_advice", 0, true),
+    (0x005184f0, "diplomacy_form_draw_their_message", 0, true),
+    (0x005187a0, "diplomacy_form_draw_our_choices", 0, true),
+    (0x0051c3e0, "diplomacy_form_draw_expressions", 1, true),
+    (0x0055a460, "player_dim_color", 0, true),
     (0x005fe8a0, "surface_line_height", 0, true),
     (0x00437f80, "player_would_trade_tech", 2, true),
     (0x00517150, "diplomacy_form_end_meeting", 0, true),
     (0x005fe1f0, "surface_wrap_text", 3, true),
     (0x0050ea50, "surface_wrap_line", 2, true),
-    (0x00472940, "mp_send_agree_deal", 1, true),
+    (0x00565400, "territory_bounce_trespassers", 1, true),
+    (0x00472940, "mp_send_accept_deal", 1, true),
     (0x004729c0, "mp_send_offer", 6, true),
     (0x00473dd0, "mp_send_bounce_trespassers", 2, true),
     (0x00612b90, "popup_prepare", 0, true),
@@ -1240,9 +1248,10 @@ fn late_4(t: &mut Tables) {
     // what it highlights, and the commands it passes on.
     // The advisors' (civ3/ui/advisors.cpp): what an advisor says.
     // The diplomacy screen's (civ3/ui/diplomacy_form.cpp).
-    // The diplomacy screen's clicks (civ3/ui/diplomacy_click.cpp): the
-    // network's messages of an offer, an agreement and trespassers sent
-    // home, and a popup's layout before it is placed.
+    // The diplomacy screen's clicks (civ3/ui/diplomacy_click.cpp): a
+    // player's units sent out of another's territory, the network's
+    // messages of that, of an offer and of an acceptance, and a popup's
+    // layout before it is placed.
     // The diplomacy screen's opening (diplomacy_form_do_diplomacy):
     // its popups, the leader's art, whom to meet and the network's
     // calls.

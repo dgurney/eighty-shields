@@ -1004,8 +1004,14 @@ str_no_diplomacy = { address = 0x00729cf4, size = 12 }
 # AI's audience (5 dwords).
 mp_diplomacy_busy = { address = 0x0074d09d, size = 1 }
 mp_diplomacy_request = { address = 0x0074cfc4, size = 0x14 }
-# The lines of a network game's chat on the diplomacy screen [guess].
-chat_lines = { address = 0x00b3dd84 }
+# The game's three radio button sprites, 0x2c bytes each: off, under the
+# mouse and chosen, as the diplomacy screen's expressions draw them.
+radio_button_sprites = { address = 0x00b3dd68, size = 0x84 }
+# A network game's deal on the diplomacy screen's table: 1 while we, and
+# while they, have not accepted it (the table's words); both 1 as the screen
+# opens.
+mp_we_have_not_accepted = { address = 0x0074d100 }
+mp_they_have_not_accepted = { address = 0x0074d104 }
 # What the advisors say (advisor_say's and advisor_advice's object).
 advisor_words = { address = 0x0074a810 }
 # The trade advisor's sections of Text\labels.txt.
@@ -18648,12 +18654,12 @@ args = ["ecx=engine-regions", "engine-region-x", "engine-region-y", "engine-outp
 globals = { region_map_vtable = "image", region_entry_vtable = "image" }
 level = "native"
 
-[sounds_on]
+[feedback_on]
 address = 0x0060bd90
 globals = { feedback_project = "only-of:0" }
 level = "readable"
 
-[play_named_sound]
+[feedback_play]
 address = 0x0060bd20
 args = ["string"]
 globals = { feedback_project = "only-of:0" }
@@ -20511,10 +20517,6 @@ level = "native"
 address = 0x0055a430
 recompiled = true
 
-[deal_item_text]
-address = 0x0050e6a0
-recompiled = true
-
 [foreign_advisor_destruct]
 address = 0x0052e230
 recompiled = true
@@ -20832,7 +20834,72 @@ recompiled = true
 [diplomacy_form_draw_tradeable_items]
 address = 0x00518aa0
 args = ["ecx=diplomacy-form", "only-of:1,2"]
-globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", chat_lines = "only-of:20", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", "radio_button_sprites+0x1c" = "only-of:20", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+# The diplomacy screen's drawing and its answer to the mouse's moves
+# (civ3/ui/diplomacy_draw.cpp, diplomacy_table.cpp, diplomacy_mouse.cpp), on
+# the screen of a players' world as it is while it shows
+# (tools/tester/crates/gen-ui/src/diplomacy_draw.rs).
+[deal_item_text]
+address = 0x0050e6a0
+args = ["ecx=diplomacy-shown", "diplomacy-text", "diplomacy-item-kind", "diplomacy-item-id", "one-of:0,1,10,1000,-5"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+[player_dim_color]
+address = 0x0055a460
+args = ["ecx=diplomacy-colours"]
+level = "native"
+
+[diplomacy_form_draw]
+address = 0x00507470
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", advice_value = "enum:4", "game+0x339" = "only-of:0,0,1" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_advice]
+address = 0x005182f0
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_their_message]
+address = 0x005184f0
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", "game+0x28" = "only-of:0,4,0xc", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_our_choices]
+address = 0x005187a0
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_table]
+address = 0x00519500
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", mp_we_have_not_accepted = "only-of:0,1", mp_they_have_not_accepted = "only-of:0,1", "game+0x339" = "only-of:0,0,1", text_labels = "label-table", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_expressions]
+address = 0x0051c3e0
+args = ["ecx=diplomacy-shown", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", "radio_button_sprites+0x18" = "only-of:20", "radio_button_sprites+0x1c" = "only-of:20", text_labels = "label-table" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_mouse_move]
+address = 0x0050c190
+args = ["ecx=diplomacy-shown", "diplomacy-mouse-x", "diplomacy-mouse-y"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", "game+0x20" = "one-of:0,0x80000", "game+0x339" = "only-of:0,0,1", "radio_button_sprites+0x18" = "only-of:20", "radio_button_sprites+0x1c" = "only-of:20", region_map_vtable = "image", region_entry_vtable = "image", str_mouseoverleft = "image", str_mouseoverright = "image", str_mouseoverleftright = "image" }
 returns = "none"
 level = "native"
 
@@ -26616,14 +26683,14 @@ level = "native"
 
 # A hotseat game's deal between two people, of the screen's world with a
 # person on the other side.
-[player_toggle_hotseat_agreed]
+[player_toggle_hotseat_accepted]
 address = 0x0051c940
 args = ["ecx=diplomacy-click-player", "diplomacy-click-partner"]
 globals = { map = "map-world", screen_player = "trader-screen" }
 returns = "none"
 level = "native"
 
-[player_hotseat_agreed]
+[player_hotseat_accepted]
 address = 0x0051c960
 args = ["ecx=diplomacy-click-player", "diplomacy-click-partner"]
 globals = { map = "map-world", screen_player = "trader-screen" }
@@ -26676,7 +26743,7 @@ globals = { map = "map-world", screen_player = "trader-screen" }
 level = "native"
 
 # The network game's messages of the clicks.
-[mp_send_agree_deal]
+[mp_send_accept_deal]
 address = 0x00472940
 args = ["ecx=diplomacy-click-network", "diplomacy-click-civ"]
 returns = "none"

@@ -61,7 +61,7 @@ void send_both(rc::Cpu& c, uint32_t depth, uint32_t message, uint32_t kind, cons
 
 } // namespace
 
-void mp_send_agree_deal(rc::Cpu& c, uint32_t, int32_t other) {
+void mp_send_accept_deal(rc::Cpu& c, uint32_t, int32_t other) {
 	send_both(c, 0x38, c.esp - 0x34, 0x23, std::array<int32_t, 1>{other}, other);
 }
 
@@ -81,6 +81,6 @@ void mp_send_bounce_trespassers(rc::Cpu& c, uint32_t self, int32_t whose, int32_
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(mp_send_agree_deal, civ3::ui::mp_send_agree_deal);
+CIV3_ADAPTER(mp_send_accept_deal, civ3::ui::mp_send_accept_deal);
 CIV3_ADAPTER(mp_send_offer, civ3::ui::mp_send_offer);
 CIV3_ADAPTER(mp_send_bounce_trespassers, civ3::ui::mp_send_bounce_trespassers);

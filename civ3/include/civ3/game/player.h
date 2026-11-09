@@ -212,7 +212,7 @@ struct PlayerLayout {
 	uint32_t alliances[32];            // 0x0fb0, by enemy: bit p, an alliance with p against it
 	uint32_t embargoes[32];            // 0x1030, by target: bit p, an embargo with p against it
 	int32_t unknown_10b0[9][2];        // 0x10b0
-	int32_t unknown_10f8;              // 0x10f8
+	int32_t colour;                    // 0x10f8, its colours, a scheme of player_palettes
 	// The new game's screen's custom leader and civilization (NewGame's
 	// leader_name to unknown_198, copied as one block); a player whose
 	// leader's name is set has them instead of its civilization's.
@@ -231,7 +231,7 @@ struct PlayerLayout {
 	int32_t victory_points[4];         // 0x11cc, [0] the victory points (the score where Game::flags has 0x26000, the Hall of Fame's), [1] flag units owed, [2] the victory locations' share of [0]
 	int32_t radar_tower_count;         // 0x11dc, as players_radar_tower_count
 	int32_t outpost_count;             // 0x11e0, as players_outpost_count
-	uint8_t hotseat_agreed[32];        // 0x11e4, by other: it agrees to their deal in a hotseat game
+	uint8_t hotseat_accepted[32];      // 0x11e4, by other: it has accepted their deal in a hotseat game
 	char password[0x104];              // 0x1204, a multiplayer game's [guess: its length]
 	int32_t next_city_name;            // 0x1308, the index in its civilization's list of city names the next name starts from
 	uint8_t unknown_130c;              // 0x130c
@@ -331,7 +331,7 @@ static_assert(offsetof(PlayerLayout, treaties) == 0x0f30);
 static_assert(offsetof(PlayerLayout, alliances) == 0x0fb0);
 static_assert(offsetof(PlayerLayout, embargoes) == 0x1030);
 static_assert(offsetof(PlayerLayout, unknown_10b0) == 0x10b0);
-static_assert(offsetof(PlayerLayout, unknown_10f8) == 0x10f8);
+static_assert(offsetof(PlayerLayout, colour) == 0x10f8);
 static_assert(offsetof(PlayerLayout, custom_leader_name) == 0x10fc);
 static_assert(offsetof(PlayerLayout, custom_leader_title) == 0x111c);
 static_assert(offsetof(PlayerLayout, custom_formal_name) == 0x1134);
@@ -346,7 +346,7 @@ static_assert(offsetof(PlayerLayout, airbase_count) == 0x11c8);
 static_assert(offsetof(PlayerLayout, victory_points) == 0x11cc);
 static_assert(offsetof(PlayerLayout, radar_tower_count) == 0x11dc);
 static_assert(offsetof(PlayerLayout, outpost_count) == 0x11e0);
-static_assert(offsetof(PlayerLayout, hotseat_agreed) == 0x11e4);
+static_assert(offsetof(PlayerLayout, hotseat_accepted) == 0x11e4);
 static_assert(offsetof(PlayerLayout, password) == 0x1204);
 static_assert(offsetof(PlayerLayout, next_city_name) == 0x1308);
 static_assert(offsetof(PlayerLayout, unknown_130c) == 0x130c);
@@ -401,9 +401,9 @@ struct Player : View<Player, PlayerLayout> {
 	            military_unit_count, city_count, unknown_198, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
-	            embargoes, unknown_10b0, unknown_10f8, custom_leader_name, custom_leader_title,
+	            embargoes, unknown_10b0, colour, custom_leader_name, custom_leader_title,
 	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, destroyed_by,
-	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, hotseat_agreed, password,
+	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, hotseat_accepted, password,
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
 	            unknown_14f0, unknown_1510, unknown_1530,
 	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,

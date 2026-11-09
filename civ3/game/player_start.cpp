@@ -201,7 +201,7 @@ void reset_relations(Cpu& c, Player p, int32_t k) {
 	p.unknown_14f0()[q] = 0;
 	civ3::direct<civ3::triple_list::clear>(c, p.hotseat_offers()[q]);
 	civ3::direct<civ3::triple_list::clear>(c, p.lists_1ed0()[q]);
-	p.hotseat_agreed()[q] = 0;
+	p.hotseat_accepted()[q] = 0;
 	if (p.id() != 0 && k != 0 && k != p.id()) {
 		// The header that 0x00500ec0 appends (a deal ending
 		// deal_header_turns from now), as diplomacy's deals have it, counting
@@ -305,7 +305,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	at<uint8_t>(p, off_password) = 0;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) reset_relations(c, p, k);
 	for (uint32_t k = 0; k < pairs_10b0; ++k) p.unknown_10b0()[k][1] = 0;
-	p.unknown_10f8() = 0;
+	p.colour() = 0;
 	if (race == -1) {
 		at<uint8_t>(p, off_leader_name) = 0;
 		at<uint8_t>(p, off_formal_name) = 0;

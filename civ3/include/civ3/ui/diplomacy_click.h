@@ -44,10 +44,10 @@ namespace ui {
 // - on one of the screen's 16 boxes: the table cleared, the new deal or
 //   the deals in force shown, the lists and the table scrolled, an offer
 //   taken off the table, a deal in force ended to be made anew, the
-//   advisor asked, and in a game of several people the deal agreed to and
+//   advisor asked, and in a game of several people the deal accepted and
 //   the screen left.
-// Then, in a network game with a person, a click on the three faces sends
-// the expression chosen [guess]; and the screen is painted.
+// Then, in a network game with a person, a click on the three radio
+// buttons sends the expression chosen [guess]; and the screen is painted.
 void diplomacy_form_handle_left_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y);
 
 // The screen's window run (0x0050d810): its slot 0x110 with `flags`, 0
@@ -72,8 +72,8 @@ int32_t main_screen_player(rc::Cpu& c, MainScreen self);
 // (the connection of its record, the one past the last where it has none)
 // and then to all (-2) [guess], but the last, which goes out to the host
 // where the game has more than two connections.
-// The deal agreed to with `other` (0x00472940, message 0x23) [guess].
-void mp_send_agree_deal(rc::Cpu& c, uint32_t self, int32_t other);
+// The deal with `other` accepted (0x00472940, message 0x23) [guess].
+void mp_send_accept_deal(rc::Cpu& c, uint32_t self, int32_t other);
 // A change of the player's offers to `other` (0x004729c0, message 0x24):
 // an offer put on the table (0, index -1), taken off (1, its index
 // there), or the table cleared (2).
@@ -88,16 +88,16 @@ void mp_send_bounce_trespassers(rc::Cpu& c, uint32_t self, int32_t whose, int32_
 namespace players {
 
 // A hotseat game's deal between two people: what each offers the other,
-// kept from one's turn to the other's, and whether each has agreed to it.
-// Its agreement with `other` turned over (0x0051c940), and asked
+// kept from one's turn to the other's, and whether each has accepted it.
+// Its acceptance of `other`'s turned over (0x0051c940), and asked
 // (0x0051c960).
-void toggle_hotseat_agreed(rc::Cpu& c, Player p, int32_t other);
-uint8_t hotseat_agreed(rc::Cpu& c, Player p, int32_t other);
+void toggle_hotseat_accepted(rc::Cpu& c, Player p, int32_t other);
+uint8_t hotseat_accepted(rc::Cpu& c, Player p, int32_t other);
 // Its offers to `other` (0x0051c970).
 TripleList hotseat_offers(rc::Cpu& c, Player p, int32_t other);
 // An offer to `other` put first (0x0056b2b0) or last (0x0056b320) of them,
 // or the first like it taken off (0x0056b390); each takes back the
-// agreement of the screen's player and of `other` with each other.
+// acceptance of the screen's player and of `other`.
 void hotseat_offer_first(rc::Cpu& c, Player p, int32_t kind, int32_t id, int32_t amount, int32_t other);
 void hotseat_offer(rc::Cpu& c, Player p, int32_t kind, int32_t id, int32_t amount, int32_t other);
 void hotseat_withdraw(rc::Cpu& c, Player p, int32_t kind, int32_t id, int32_t amount, int32_t other);
@@ -121,11 +121,11 @@ CIV3_NATIVE(thiscall, civ3::ui::sprite_width, sprite_width);
 CIV3_NATIVE(thiscall, civ3::ui::sprite_height, sprite_height);
 CIV3_NATIVE(thiscall, civ3::ui::game_is_offline_mp, game_is_offline_mp);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_player, main_screen_player);
-CIV3_NATIVE(thiscall, civ3::ui::mp_send_agree_deal, mp_send_agree_deal);
+CIV3_NATIVE(thiscall, civ3::ui::mp_send_accept_deal, mp_send_accept_deal);
 CIV3_NATIVE(thiscall, civ3::ui::mp_send_offer, mp_send_offer);
 CIV3_NATIVE(thiscall, civ3::ui::mp_send_bounce_trespassers, mp_send_bounce_trespassers);
-CIV3_NATIVE(thiscall, civ3::players::toggle_hotseat_agreed, player_toggle_hotseat_agreed);
-CIV3_NATIVE(thiscall, civ3::players::hotseat_agreed, player_hotseat_agreed);
+CIV3_NATIVE(thiscall, civ3::players::toggle_hotseat_accepted, player_toggle_hotseat_accepted);
+CIV3_NATIVE(thiscall, civ3::players::hotseat_accepted, player_hotseat_accepted);
 CIV3_NATIVE(thiscall, civ3::players::hotseat_offers, player_hotseat_offers);
 CIV3_NATIVE(thiscall, civ3::players::hotseat_offer_first, player_hotseat_offer_first);
 CIV3_NATIVE(thiscall, civ3::players::hotseat_offer, player_hotseat_offer);

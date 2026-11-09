@@ -44,21 +44,36 @@ struct DiplomacyFormLayout {
 	char paths[9][0x104];              // 0x0574
 	int32_t other;                     // 0x0e98, the other party, a player
 	int32_t messages_said;             // 0x0e9c, the other's messages so far, which pick its line among a group's
-	uint8_t pad1[0xea5 - 0xea0];
-	uint8_t drawn_advice;              // 0x0ea5, set at each step of the advisor's words' fade
-	uint8_t pad2;
+	// Set as the screen draws itself whole, and as a part is drawn again
+	// [guess: for its idle to show]: by a move of the mouse the player's
+	// choices, their list, ours, the table and the expressions, and the
+	// advisor's words at each step of their fade.
+	uint8_t drawn;                     // 0x0ea0
+	uint8_t drawn_choices;             // 0x0ea1
+	uint8_t drawn_theirs;              // 0x0ea2
+	uint8_t drawn_ours;                // 0x0ea3
+	uint8_t drawn_table;               // 0x0ea4
+	uint8_t drawn_advice;              // 0x0ea5
+	uint8_t drawn_expressions;         // 0x0ea6
 	uint8_t open;                      // 0x0ea7, while the screen is open (the global diplomacy_form_open)
 	uint8_t meeting;                   // 0x0ea8, while the two meet [guess]: their deals end as it closes
 	uint8_t pad3[0xeac - 0xea9];
 	int32_t outcome;                   // 0x0eac, 5 the player declares war, 1 the other takes offence [guess]
-	uint8_t pad4[0xec4 - 0xeb0];
+	// What the mouse is over, or -1: the row of the player's choices that
+	// the choice starts at, the rows shown of our list and of theirs, and
+	// the table's rows of their offers and of ours.
+	int32_t hovered_choice;            // 0x0eb0
+	int32_t hovered_ours;              // 0x0eb4
+	int32_t hovered_theirs;            // 0x0eb8
+	int32_t hovered_their_offer;       // 0x0ebc
+	int32_t hovered_our_offer;         // 0x0ec0
 	// The first rows shown: of our list and theirs, of their offers and
 	// ours on the table (cleared as it closes), and of the deals in force.
 	int32_t first_ours;                // 0x0ec4
 	int32_t first_theirs;              // 0x0ec8
 	int32_t first_their_offer;         // 0x0ecc
 	int32_t first_our_offer;           // 0x0ed0
-	int32_t first_deal;                // 0x0ed4, the first row shown of the deals in force
+	int32_t first_deal;                // 0x0ed4
 	int32_t mode;                      // 0x0ed8, C3X's; 2 keeps the offers as it closes
 	// The advisor's words: they stand for 5 s, or 15 after the AI's answer,
 	// then fade out in steps of 50 ms for the next.
@@ -66,12 +81,12 @@ struct DiplomacyFormLayout {
 	int32_t advice_shade;              // 0x0ee0, the grey of the advisor's words, by its low byte
 	uint32_t advice_time;              // 0x0ee4, timeGetTime's as the advisor spoke
 	uint8_t advice_fades;              // 0x0ee8, while the words fade
-	uint8_t table_is_theirs;           // 0x0ee9, the deal on the table is the other's, to accept or refuse
+	uint8_t their_proposal;            // 0x0ee9, the table holds what the AI proposes; cleared as it closes
 	uint8_t pad6[0xeec - 0xeea];
 	int32_t trade_state;               // 0x0eec, 1 while the two trade, 2 while the table shows their deals in force
 	uint8_t pad7[0xef4 - 0xef0];
 	int32_t advice_stays;              // 0x0ef4, 1 from the AI's answer (diplomacy_form_ai_answer), else 0
-	uint8_t pad8[0xefc - 0xef8];
+	int32_t hovered_box;               // 0x0ef8, the box (Box) the mouse was over at its last move, or -1
 	// What the player can still ask, by message from first_refusable: 1
 	// until the AI refuses it.
 	uint8_t can_say[7];                // 0x0efc
@@ -101,7 +116,7 @@ struct DiplomacyFormLayout {
 	// id, each with -1 for its label from the start-up.
 	gaddr<TradableItem> items[11];     // 0x13a0
 	gaddr<int8_t> moods[5];            // 0x13cc, the names of the AI's moods (C3X's attitudes)
-	embed<RegionMap> boxes;            // 0x13e0, its 16 boxes that the mouse is told in [guess]
+	embed<RegionMap> boxes;            // 0x13e0, its 16 boxes that the mouse is told in (Box)
 	// Its pictures (C3X's names): the screen's by what it shows, the lists'
 	// arrows and the categories' icons.
 	embed<Sprite> talk_art;            // 0x1440, talk_offer_img
@@ -115,22 +130,29 @@ struct DiplomacyFormLayout {
 	embed<Sprite> advice_box;          // 0x1910, diplowinbox_img
 	embed<Surface> leader_surface;     // 0x193c, which the leader's art is drawn into
 	embed<LeaderArt> leader;           // 0x1bf4, the other party's animated head
+	// A network game's expressions [guess: of the player's leader head]: the
+	// one chosen and the one under the mouse (-1 for none), of happy (0),
+	// neutral and angry.
+	int32_t expression;                // 0x2068
+	int32_t hovered_expression;        // 0x206c
 };
 static_assert(offsetof(DiplomacyFormLayout, paths) == 0x0574);
 static_assert(offsetof(DiplomacyFormLayout, other) == 0x0e98);
+static_assert(offsetof(DiplomacyFormLayout, drawn) == 0x0ea0);
 static_assert(offsetof(DiplomacyFormLayout, drawn_advice) == 0x0ea5);
 static_assert(offsetof(DiplomacyFormLayout, open) == 0x0ea7);
 static_assert(offsetof(DiplomacyFormLayout, meeting) == 0x0ea8);
 static_assert(offsetof(DiplomacyFormLayout, outcome) == 0x0eac);
+static_assert(offsetof(DiplomacyFormLayout, hovered_choice) == 0x0eb0);
 static_assert(offsetof(DiplomacyFormLayout, first_ours) == 0x0ec4);
 static_assert(offsetof(DiplomacyFormLayout, first_their_offer) == 0x0ecc);
-static_assert(offsetof(DiplomacyFormLayout, first_deal) == 0x0ed4);
 static_assert(offsetof(DiplomacyFormLayout, mode) == 0x0ed8);
 static_assert(offsetof(DiplomacyFormLayout, fade_time) == 0x0edc);
 static_assert(offsetof(DiplomacyFormLayout, advice_fades) == 0x0ee8);
-static_assert(offsetof(DiplomacyFormLayout, table_is_theirs) == 0x0ee9);
+static_assert(offsetof(DiplomacyFormLayout, their_proposal) == 0x0ee9);
 static_assert(offsetof(DiplomacyFormLayout, trade_state) == 0x0eec);
 static_assert(offsetof(DiplomacyFormLayout, advice_stays) == 0x0ef4);
+static_assert(offsetof(DiplomacyFormLayout, hovered_box) == 0x0ef8);
 static_assert(offsetof(DiplomacyFormLayout, can_say) == 0x0efc);
 static_assert(offsetof(DiplomacyFormLayout, expanded) == 0x0f03);
 static_assert(offsetof(DiplomacyFormLayout, our_open) == 0x0f0e);
@@ -154,15 +176,58 @@ static_assert(offsetof(DiplomacyFormLayout, icons) == 0x172c);
 static_assert(offsetof(DiplomacyFormLayout, advice_box) == 0x1910);
 static_assert(offsetof(DiplomacyFormLayout, leader_surface) == 0x193c);
 static_assert(offsetof(DiplomacyFormLayout, leader) == 0x1bf4);
+static_assert(offsetof(DiplomacyFormLayout, expression) == 0x2068);
 
 struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, paths, other, messages_said, drawn_advice, open, meeting, outcome, first_ours, first_theirs,
-	            first_their_offer, first_our_offer, first_deal, mode, fade_time, advice_shade, advice_time, advice_fades,
-	            table_is_theirs,
-	            trade_state, advice_stays, can_say, expanded, our_open, their_open, our_counts, their_counts, book_cursor,
-	            their_offers, our_offers, our_choices, their_message, their_message_arg, their_message_lines, categories, items, moods, boxes, talk_art, proposal_art, trade_art,
-	            up_arrow, down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface, leader)
+	CIV3_FIELDS(vtable, paths, other, messages_said, drawn, drawn_choices, drawn_theirs, drawn_ours, drawn_table,
+	            drawn_advice, drawn_expressions, open, meeting, outcome, hovered_choice, hovered_ours, hovered_theirs,
+	            hovered_their_offer, hovered_our_offer, first_ours, first_theirs, first_their_offer, first_our_offer,
+	            first_deal, mode, fade_time, advice_shade, advice_time, advice_fades, their_proposal, trade_state,
+	            advice_stays, hovered_box, can_say, expanded, our_open, their_open, our_counts, their_counts,
+	            book_cursor, their_offers, our_offers, our_choices, their_message, their_message_arg,
+	            their_message_lines, categories, items, moods, boxes, talk_art, proposal_art, trade_art, up_arrow,
+	            down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface, leader, expression,
+	            hovered_expression)
+
+	// The categories of what can be traded (C3X's TradableItemKind), which
+	// are an offer's kinds too.
+	enum Category : int32_t {
+		treaties,
+		alliances,
+		embargoes,
+		maps,
+		contacts,
+		strategic_resources,
+		luxuries,
+		gold,
+		technologies,
+		cities,
+		units,
+		category_count,
+	};
+	// Its boxes by id, as its start-up makes them: the table's three tabs,
+	// the arrows of our list and of theirs, the table and the arrows of
+	// their offers and of ours, the advisor's head and words, and the two
+	// buttons of a network game.
+	enum Box : int32_t {
+		clear_table_box,
+		new_deal_box,
+		active_deals_box,
+		ours_up_box,
+		ours_down_box,
+		theirs_up_box,
+		theirs_down_box,
+		table_box,
+		their_offers_up_box,
+		their_offers_down_box,
+		our_offers_up_box,
+		our_offers_down_box,
+		advisor_head_box,
+		advisor_words_box,
+		accept_box,
+		send_box,
+	};
 
 	// `paths`' pictures and words, in the order the form keeps them.
 	enum Path : uint32_t {
@@ -178,18 +243,11 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	};
 	// trade_state's values.
 	enum TradeState : int32_t { new_deal = 1, deals_in_force = 2 };
-	// The categories of what can be traded (C3X's TradableItemKind), of
-	// which a treaty, an alliance and an embargo are offered by both sides.
-	enum Category : int32_t { treaties = 0, alliances = 1, embargoes = 2, strategic_resources = 5, luxuries = 6, gold = 7 };
-	static constexpr int32_t categories_count = 11;
 	// TradableItem::offered's bits.
 	enum Offered : uint32_t { by_them = 1, by_us = 2 };
 	// The first of the player's messages that the AI can refuse for good
 	// (can_say).
 	static constexpr int32_t first_refusable = 0x41;
-	// A network game's expression of the player's leader [guess], as shown
-	// and as chosen last (0x2068, 0x206c).
-	static constexpr uint32_t expression_at = 0x2068, expression_chosen_at = 0x206c;
 	// The offers by player (C3X's TradeOfferList, 16 bytes: a count at 4,
 	// the first and last items at 8 and 0xc, an item's next at its 0x10):
 	// theirs and ours.
@@ -199,8 +257,9 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	// The player's choices of what to say (0x1380, a list of items of a
 	// message, its argument and the lines it takes).
 	static constexpr uint32_t our_choices_at = 0x1380;
-	// The vtable's slot that closes it (0x170, with 0).
-	static constexpr uint32_t close_slot = 0x170;
+	// The vtable's slots: its drawing (0x58), and the one that closes it
+	// (0x170, with 0).
+	static constexpr uint32_t draw_slot = 0x58, close_slot = 0x170;
 };
 
 namespace ui {

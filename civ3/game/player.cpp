@@ -227,7 +227,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 		p.unknown_14f0()[k] = 0;
 		clear_list(c, p.hotseat_offers()[k]);
 		clear_list(c, p.lists_1ed0()[k]);
-		p.hotseat_agreed()[k] = 0;
+		p.hotseat_accepted()[k] = 0;
 	}
 	return p.addr;
 }

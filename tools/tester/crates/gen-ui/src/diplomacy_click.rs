@@ -4,9 +4,10 @@
 //!   what the click is aimed at: its 16 boxes as its init makes them, its paint (slot 0x58), the
 //!   global form's vtable (whose run the advisors' box calls); the player's choices, of those its
 //!   mode offers, each with the lines it takes; the other party now and then a person (a hotseat or
-//!   a network game), with the hotseat deal's offers of the two; the text a popup's field took, the
-//!   chat's lines and the size of the faces' art. The edge states aim at each choice and each box in
-//!   turn; the others at a choice, a row of a side's list, a box, a face or anywhere.
+//!   a network game), with the hotseat deal's offers of the two; the text a popup's field took and
+//!   the size of the radio buttons' art. The edge states aim at each choice and each box in turn;
+//!   the others at a choice, a row of a side's list, a box, an offer on the table, a deal in force,
+//!   an expression's button or anywhere.
 //! - diplomacy-click-x, diplomacy-click-y: where that click is.
 //! - diplomacy-click-player: one of the two parties of such a screen with a person on the other side,
 //!   whose hotseat deal's methods and deals' nodes the clicks call; diplomacy-click-partner: the other
@@ -55,7 +56,6 @@ const GAME_HUMANS: i64 = 0x64;
 const GAME_OFFLINE_MP: i64 = 0x339;
 const HOTSEAT_AGREED: i64 = 0x11E4;
 const HOTSEAT_OFFERS: i64 = 0x1CD0;
-const SPRITE_SIZE: i64 = 0x2C;
 const MP_RECORD_SIZE: i64 = 0x63C;
 const MP_RECORD_PLAYER: i64 = 0x62C;
 
@@ -318,7 +318,7 @@ fn form(cx: &mut Cx, edge: Option<usize>, people: bool) -> R<i64> {
     let other = read32(cx.st, form + OTHER);
 
     // What the click is aimed at: a choice, a row of a side's list (any, or one of its gold's), a
-    // box, an offer on the table or a deal in force, a face of a network game, or anywhere.
+    // box, an offer on the table or a deal in force, an expression of a network game, or anywhere.
     #[derive(Clone, Copy)]
     enum Aim {
         Choice(i64),
@@ -382,7 +382,7 @@ fn form(cx: &mut Cx, edge: Option<usize>, people: bool) -> R<i64> {
         let v = read32(cx.st, humans) | 1 << other;
         cx.st.write32(humans, v);
         hotseat = [hotseat_offers(cx, other, me)?, hotseat_offers(cx, me, other)?];
-        // Whether each has agreed to their deal.
+        // Whether each has accepted their deal.
         let players = cx.places["players"];
         for (a, b) in [(me, other), (other, me)] {
             cx.st.write(players + cq::PLAYER_SIZE * a + HOTSEAT_AGREED + b, &[cx.rng.choice(&[0, 1])]);
@@ -403,14 +403,11 @@ fn form(cx: &mut Cx, edge: Option<usize>, people: bool) -> R<i64> {
             cx.st.write(form + EXPANDED + k, &[1]);
         }
     }
-    // What a popup's field took last, the lines of a network game's chat, and the faces' art's size.
+    // What a popup's field took last, and the size of the radio buttons' art, of the expressions.
     let entered: &[u8] = cx.rng.choice(&[&b"\0"[..], &b"0\0"[..], &b"1\0"[..], &b"25\0"[..], &b"400\0"[..], &b"99999\0"[..], &b"-5\0"[..], &b"x\0"[..]]);
     cx.st.write(cx.places["entered_text"], entered);
-    let chat_lines = cx.rng.choice(&[0, 0, 1, 3, 5]);
-    cx.st.write32(cx.places["chat_lines"], chat_lines);
-    let face = cx.places["round_button_sprites"] + 6 * SPRITE_SIZE;
-    let (face_width, face_height) = (cx.rng.choice(&[20, 24, 32]), cx.rng.choice(&[20, 24, 32]));
-    cx.st.write(face + 0x18, &words(&[face_width, face_height]));
+    let (face_width, face_height) = (cx.rng.choice(&[12, 16, 20]), cx.rng.choice(&[12, 16, 20]));
+    cx.st.write(cx.places["radio_button_sprites"] + 0x18, &words(&[face_width, face_height]));
     // The table's rows scrolled within their lists.
     for at in OFFERS_FIRST.into_iter().chain([DEALS_FIRST]) {
         cx.st.write32(form + at, cx.rng.choice(&[0, 0, 0, 1, 2]));

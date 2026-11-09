@@ -328,8 +328,8 @@ void diplomacy_form_init(rc::Cpu& c, DiplomacyForm self) {
 		at.set(direct<crt::operator_new>(c, size).addr);
 		for (uint32_t k = 0; k < size; k += 0xc) rc::wr32(c.mem, at.get() + k, 0xffffffff);
 	};
-	table(self.items()[9], 0x1800);
-	table(self.items()[10], 0x18000);
+	table(self.items()[DiplomacyForm::cities], 0x1800);
+	table(self.items()[DiplomacyForm::units], 0x18000);
 }
 
 void advisor_words_init(rc::Cpu&, AdvisorWords self) {
