@@ -31,42 +31,42 @@ uint32_t civilopedia_unit_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flag
 
 void civilopedia_unit_destruct(rc::Cpu& c, CivilopediaEntry self) { destruct(c, self, globals::civilopedia_unit_vtable); }
 
-void civilopedia_unit_draw_page(rc::Cpu& c, CivilopediaEntry self) {
+void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
 	// The text reader and the description's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x288;
 	const uint32_t reader = c.esp - reader_at, key = c.esp - 0x268;
 	const Page page(c, depth);
 	const biq::UnitType t = unit_type(c, self.record());
-	self.record_at() = t.addr;
+	record_at(self) = t.addr;
 	page.head(self, 0x80000010, 0x80000010);
 	page.blue_links();
 	page.read_texts(self, reader, key);
 	if (Page::describes(self)) {
-		page.paragraphs(self.description(), self.description_count());
+		page.paragraphs(self.more_lines(), self.more_count());
 		return;
 	}
-	const uint32_t heading = page.font(Civilopedia::heading_font), text_font = page.font(Civilopedia::text_font);
+	const uint32_t heading = page.font(heading_font), plain = page.font(text_font);
 	page.text_in(heading, page.label(labels::requires_heading), 0x33, 0x20a);
-	int32_t y = page.font_height(Civilopedia::heading_font) + 0x21c;
+	int32_t y = page.font_height(heading_font) + 0x21c;
 	page.text(page.label(labels::advances), 0x35, y - 1);
 	bool requires_nothing = true;
 	const int32_t tech = t.required_tech();
-	if (tech != -1 && page.link(Civilopedia::tech, tech) != -1) {
+	if (tech != -1 && page.pedia.link(CivilopediaEntry::tech, tech) != -1) {
 		requires_nothing = false;
-		page.draw_link(page.link(Civilopedia::tech, tech), 0xf2, y);
-		page.add_link(page.link(Civilopedia::tech, tech), 0xf2, y);
+		page.draw_link(page.pedia.link(CivilopediaEntry::tech, tech), 0xf2, y);
+		page.add_link(page.pedia.link(CivilopediaEntry::tech, tech), 0xf2, y);
 	}
 	y += 0x4e;
-	page.text_in(text_font, page.label(labels::resources), 0x35, y - 1);
+	page.text_in(plain, page.label(labels::resources), 0x35, y - 1);
 	// Its resources, up to the first that is none; each one's kind is asked
 	// again once it is known to have an entry.
 	for (int32_t k = 0; k < 3; ++k) {
 		const int32_t needed = t.required_resources()[u32(k)];
 		if (needed == -1) break;
-		if (page.link(resource_kind(c, depth, resource(c, needed)), needed) == -1) continue;
+		if (page.pedia.link(resource_kind(c, depth, resource(c, needed)), needed) == -1) continue;
 		requires_nothing = false;
-		const int32_t place = page.link(resource_kind(c, depth, resource(c, needed)), needed);
+		const int32_t place = page.pedia.link(resource_kind(c, depth, resource(c, needed)), needed);
 		page.link_at(place, k * 0x1a3 / 4 + 0x8a, y);
 	}
 	page.blue_links();
@@ -74,7 +74,7 @@ void civilopedia_unit_draw_page(rc::Cpu& c, CivilopediaEntry self) {
 	// unit's range), then those it has of the rest, which start higher for
 	// more than three lines.
 	page.text_in(heading, page.label(labels::stats), 0x33, 0x1ab);
-	y = page.font_height(Civilopedia::heading_font) + 0x1b7;
+	y = page.font_height(heading_font) + 0x1b7;
 	page.format_number(labels::attack, t.attack());
 	y = page.wrapped(temp, 0x33, y, 0x96);
 	page.format_number(labels::defense, t.defence());
@@ -110,10 +110,10 @@ void civilopedia_unit_draw_page(rc::Cpu& c, CivilopediaEntry self) {
 		if (may_build(builder, upgrade)) break;
 		upgrade = unit_type(c, upgrade).upgrade_to();
 	}
-	const bool upgrades = upgrade != -1 && page.link(Civilopedia::unit_type, upgrade) != -1;
+	const bool upgrades = upgrade != -1 && page.pedia.link(CivilopediaEntry::unit, upgrade) != -1;
 	int32_t upgrade_width = 0;
 	if (upgrades) {
-		page.format_link(labels::upgrades_to, page.link(Civilopedia::unit_type, upgrade));
+		page.format_link(labels::upgrades_to, page.pedia.link(CivilopediaEntry::unit, upgrade));
 		upgrade_width = page.text_width(temp) + 0x28;
 	}
 	// Its cost and its upgrade side by side in the middle, the shield after
@@ -125,44 +125,43 @@ void civilopedia_unit_draw_page(rc::Cpu& c, CivilopediaEntry self) {
 	page.icon_after_text(shield, x, 0x17b);
 	page.wrapped(temp, x, 0x17b, 0x1a3);
 	if (upgrades) {
-		page.format_link(labels::upgrades_to, page.link(Civilopedia::unit_type, upgrade));
+		page.format_link(labels::upgrades_to, page.pedia.link(CivilopediaEntry::unit, upgrade));
 		page.text(temp, cost_width + x + 0x28, 0x17b);
 	}
-	page.paragraphs(self.text(), self.text_count());
+	page.paragraphs(self.lines(), self.line_count());
 	if (requires_nothing) page.cover(6);
 }
 
-void civilopedia_unit_link_requirements(rc::Cpu& c, CivilopediaEntry self) {
-	const biq::UnitType t(c, self.record_at());
-	allow_by(c, self, Civilopedia::tech, t.required_tech());
+void civilopedia_unit_link(rc::Cpu& c, CivilopediaEntry self) {
+	const biq::UnitType t(c, record_at(self));
+	allow_by(c, self, CivilopediaEntry::tech, t.required_tech());
 	// Its resources, up to the first that is none; each one's kind is asked
 	// again once it is known to have an entry.
 	const Civilopedia pedia(c, globals::civilopedia);
-	const auto link = [&](int32_t kind, int32_t index) { return s32(rc::rd32(c.mem, pedia.links()[u32(kind)] + 4 * u32(index))); };
 	for (uint32_t k = 0; k < 3; ++k) {
 		const int32_t needed = t.required_resources()[k];
 		if (needed == -1) break;
-		if (link(resource_kind(c, 0, resource(c, needed)), needed) == -1) continue;
-		allow(c, self, link(resource_kind(c, 0, resource(c, needed)), needed));
+		if (pedia.link(resource_kind(c, 0, resource(c, needed)), needed) == -1) continue;
+		allow(c, self, pedia.link(resource_kind(c, 0, resource(c, needed)), needed));
 	}
 }
 
-void civilopedia_unit_draw_large_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y) {
-	if (self.large_icon().get().empty()) draw_scaled(c, unit_icon(c, self), form_surface(), x - 7, y - 7, 0x80);
-	else draw_file(c, self.large_icon().addr, form_surface(), x + 1, y + 1);
+void civilopedia_unit_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y) {
+	if (self.large_picture().get().empty()) draw_scaled(c, unit_icon(c, self), form_surface(c), x - 7, y - 7, 0x80);
+	else draw_file(c, self.large_picture().addr, form_surface(c), x + 1, y + 1);
 }
 
-void civilopedia_unit_draw_small_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window) {
+void civilopedia_unit_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window) {
 	small_ground(c, window, x, y, blue, blue);
-	if (self.small_icon().get().empty()) draw_scaled(c, unit_icon(c, self), window_surface(window), x + 2, y + 2, 0x20);
-	else draw_file(c, self.small_icon().addr, window_surface(window), x + 2, y + 2);
+	if (self.small_picture().get().empty()) draw_scaled(c, unit_icon(c, self), window_surface(window), x + 2, y + 2, 0x20);
+	else draw_file(c, self.small_picture().addr, window_surface(window), x + 2, y + 2);
 }
 
 } // namespace civ3::ui
 
 CIV3_ADAPTER(civilopedia_unit_delete, civ3::ui::civilopedia_unit_delete);
 CIV3_ADAPTER(civilopedia_unit_destruct, civ3::ui::civilopedia_unit_destruct);
-CIV3_ADAPTER(civilopedia_unit_draw_page, civ3::ui::civilopedia_unit_draw_page);
-CIV3_ADAPTER(civilopedia_unit_link_requirements, civ3::ui::civilopedia_unit_link_requirements);
-CIV3_ADAPTER(civilopedia_unit_draw_large_icon, civ3::ui::civilopedia_unit_draw_large_icon);
-CIV3_ADAPTER(civilopedia_unit_draw_small_icon, civ3::ui::civilopedia_unit_draw_small_icon);
+CIV3_ADAPTER(civilopedia_unit_page, civ3::ui::civilopedia_unit_page);
+CIV3_ADAPTER(civilopedia_unit_link, civ3::ui::civilopedia_unit_link);
+CIV3_ADAPTER(civilopedia_unit_picture, civ3::ui::civilopedia_unit_picture);
+CIV3_ADAPTER(civilopedia_unit_icon, civ3::ui::civilopedia_unit_icon);

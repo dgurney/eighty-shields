@@ -57,6 +57,12 @@ inline int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 
 constexpr uint32_t temp = globals::temp_str;
 constexpr uint32_t black = 0x80000000, blue = 0x8000001f;
+// The form's fonts by what the pages draw with them: a title's, a
+// heading's and the text's, whose three styles follow it.
+constexpr uint32_t title_font = 1, heading_font = 2, text_font = 3;
+
+// A record's entry's record.
+inline Field<uint32_t> record_at(CivilopediaEntry self) { return CivilopediaRecordEntry(self.mem, self.addr).record_at(); }
 
 // The domestic advisor's icons of a tile's yields, which the pages show
 // beside their numbers.
@@ -66,9 +72,9 @@ inline Sprite food_icon(const rc::Cpu& c) { return {c, globals::domestic_icons +
 
 // A resource's kind, as its entry's: asked of its record, a luxury first.
 inline int32_t resource_kind(rc::Cpu& c, uint32_t depth, biq::Resource r) {
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_luxury, r.addr))) return Civilopedia::luxury_resource;
-	return static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_strategic, r.addr)) ? Civilopedia::strategic_resource
-	                                                                                      : Civilopedia::bonus_resource;
+	if (static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_luxury, r.addr))) return CivilopediaEntry::luxury_resource;
+	return static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_strategic, r.addr)) ? CivilopediaEntry::strategic_resource
+	                                                                                      : CivilopediaEntry::bonus_resource;
 }
 
 inline biq::Resource resource(const rc::Cpu& c, int32_t r) {
@@ -84,12 +90,10 @@ struct Page {
 	uint32_t surface;
 
 	Page(rc::Cpu& cpu, uint32_t below)
-	    : c(cpu), depth(below), pedia(cpu, globals::civilopedia), surface(globals::civilopedia + Form::surface_at) {}
+	    : c(cpu), depth(below), pedia(cpu, globals::civilopedia), surface(pedia.form().surface().addr) {}
 
 	uint32_t font(uint32_t k) const { return pedia.fonts()[k]; }
 	int32_t font_height(uint32_t k) const { return s32(rc::rd32(c.mem, font(k) + 0x10)); }
-	// A kind's entry of its `index`th record, or -1.
-	int32_t link(int32_t kind, int32_t index) const { return s32(rc::rd32(c.mem, pedia.links()[u32(kind)] + 4 * u32(index))); }
 	uint32_t length(uint32_t text) const { return static_cast<uint32_t>(std::strlen(ptr(c, text))); }
 
 	uint32_t label(uint32_t offset) const {
@@ -102,7 +106,7 @@ struct Page {
 	void link_colour(uint32_t rgb) const { method_at(c, depth, civ3_surface_set_style1, surface, {rgb, ~0u, 2, 2}); }
 	// The text's font and its three styles.
 	void text_fonts() const {
-		const uint32_t first = Civilopedia::text_font;
+		const uint32_t first = text_font;
 		method_at(c, depth, civ3_surface_set_font, surface, {font(first), font(first + 1), font(first + 2), font(first + 3)});
 	}
 	// Blue links (the colour made from its parts) in the text's fonts.
@@ -162,7 +166,7 @@ struct Page {
 	// An icon after temp_str's text, which starts at `x`, in the middle of
 	// a line of the text's font at `y`.
 	void icon_after_text(Sprite icon, int32_t x, int32_t y) const {
-		const int32_t at = font_height(Civilopedia::text_font) / 2 - icon.height() / 2 + y;
+		const int32_t at = font_height(text_font) / 2 - icon.height() / 2 + y;
 		draw_sprite(icon, text_width(temp) + x, at);
 	}
 
@@ -194,9 +198,9 @@ struct Page {
 	// its name in the title's colour (the one of the display's format).
 	void head(CivilopediaEntry self, uint32_t rgb565_colour, uint32_t rgb555_colour) const {
 		draw_sprite(pedia.bars()[u32(self.kind())], 0x1a, 0x3c);
-		virtual_at(c, depth, self.addr, CivilopediaEntry::draw_large_icon_slot, {0x20a, 0x30});
+		virtual_at(c, depth, self.addr, CivilopediaEntry::picture_slot, {0x20a, 0x30});
 		text_colour(rgb565() ? rgb565_colour : rgb555_colour);
-		text_in(font(Civilopedia::title_font), self.name().addr, 0x33, 0x43);
+		text_in(font(title_font), self.name().addr, 0x33, 0x43);
 		rgb565();
 		text_colour(black);
 	}
@@ -206,25 +210,25 @@ struct Page {
 	// a kind of 0, and DESC_<key>'s. `reader` and `key` are the builder's
 	// frame's text reader and buffer for the key.
 	void read_texts(CivilopediaEntry self, uint32_t reader, uint32_t key) const {
-		if (self.text_count() != -1 && self.description_count() != -1) return;
-		const uint32_t file = pedia.texts_file().addr;
+		if (self.line_count() != -1 && self.more_count() != -1) return;
+		const uint32_t file = pedia.texts().addr;
 		const auto read = [&](uint32_t section, uint32_t lines, uint32_t count, bool skip_first) {
 			method_at(c, depth, civ3_civilopedia_entry_read_text, self.addr, {file, section, reader, lines, count, skip_first});
 		};
 		method_at(c, depth, civ3_text_reader_construct, reader);
 		method_at(c, depth, civ3_text_reader_init, reader, {0x400});
 		method_at(c, depth, civ3_text_reader_open, reader, {file, 0});
-		if (self.text_count() == -1) read(self.key().addr, self.text().addr, self.text_count().addr, self.kind() == 0);
-		if (self.description_count() == -1) {
+		if (self.line_count() == -1) read(self.key().addr, self.lines().addr, self.line_count().addr, self.kind() == 0);
+		if (self.more_count() == -1) {
 			std::memcpy(ptr(c, key), "DESC_", 6);
 			copy_str(c, key + 5, self.key().addr);
-			read(key, self.description().addr, self.description_count().addr, false);
+			read(key, self.more_lines().addr, self.more_count().addr, false);
 		}
 		Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
 		method_at(c, depth, civ3_text_reader_base_destruct, reader);
 	}
 	// Whether the page shows the description rather than the entry's facts.
-	static bool describes(CivilopediaEntry self) { return self.shown_more() && self.description_count() != 0; }
+	static bool describes(CivilopediaEntry self) { return self.shown_more() && self.more_count() != 0; }
 };
 
 // The frame of a page's builder: its text reader and, 0x40 or 0x50 bytes
@@ -237,16 +241,15 @@ inline void allow(rc::Cpu& c, CivilopediaEntry self, int32_t place) {
 	const int32_t mine = self.place();
 	const CivilopediaAllowed added(c, direct<crt::operator_new>(c, 0x10u).addr);
 	added.entry() = mine;
-	added.next().set(needed.allows().get());
-	needed.allows().set(added.addr);
-	++needed.allows_count();
+	added.next().set(needed.allowed().get());
+	needed.allowed().set(added.addr);
+	++needed.allowed_count();
 }
 // The same in the list of a kind's `index`th record's entry, where the
 // record is one (not -1) and has an entry.
 inline void allow_by(rc::Cpu& c, CivilopediaEntry self, int32_t kind, int32_t index) {
 	if (index == -1) return;
-	const Civilopedia pedia(c, globals::civilopedia);
-	const int32_t place = s32(rc::rd32(c.mem, pedia.links()[u32(kind)] + 4 * u32(index)));
+	const int32_t place = Civilopedia(c, globals::civilopedia).link(kind, index);
 	if (place != -1) allow(c, self, place);
 }
 
@@ -262,10 +265,10 @@ inline void destruct(rc::Cpu& c, CivilopediaEntry self, uint32_t vtable) {
 		free(lines);
 		lines = 0;
 	};
-	free_paragraphs(self.text(), self.text_count());
-	free_paragraphs(self.description(), self.description_count());
-	while (const uint32_t first = self.allows().get()) {
-		self.allows().set(CivilopediaAllowed(c, first).next().get());
+	free_paragraphs(self.lines(), self.line_count());
+	free_paragraphs(self.more_lines(), self.more_count());
+	while (const uint32_t first = self.allowed().get()) {
+		self.allowed().set(CivilopediaAllowed(c, first).next().get());
 		free(first);
 	}
 	self.vtable() = globals::civilopedia_entry_vtable;
@@ -318,7 +321,7 @@ inline void draw_scaled(rc::Cpu& c, Sprite sprite, uint32_t target, int32_t x, i
 
 // The form's surface, where the large pictures go, and a window's (none
 // of none), where the small ones go.
-inline uint32_t form_surface() { return globals::civilopedia + Form::surface_at; }
+inline uint32_t form_surface(const rc::Cpu& c) { return Civilopedia(c, globals::civilopedia).form().surface().addr; }
 inline uint32_t window_surface(uint32_t window) { return window ? window + Form::surface_at : 0; }
 
 // The square behind a small picture, in one of a colour's two encodings.

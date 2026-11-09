@@ -75,8 +75,8 @@ pub(crate) fn test_imports(t: &mut Tables) {
         "world_setup_load_art", "player_setup_load_art", "title_load_art", "popup_read_script",
         "improvement_art_load", "main_gui_load_art",
         // The Civilopedia's pages read their entry's text from the texts' file.
-        "civilopedia_good_draw_page", "civilopedia_government_draw_page", "civilopedia_building_draw_page",
-        "civilopedia_unit_draw_page",
+        "civilopedia_good_page", "civilopedia_government_page", "civilopedia_building_page",
+        "civilopedia_unit_page",
     ] {
         t.test_import(test, text_stubs());
     }

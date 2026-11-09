@@ -484,7 +484,7 @@ fn world(cx: &mut Cx, class: i64, linking: bool) -> R<i64> {
     let placed = place_bytes(cx, &icons)?;
     cx.st.write32(cx.places["unit_icons"], placed);
     let pictures = place(cx, 0x2C * techs)?;
-    cx.st.write32(cx.places["government_pictures"], pictures);
+    cx.st.write32(cx.places["tech_icons"], pictures);
     art(cx)?;
     cx.ctx.set(Pedia { goods, buildings, form });
     Ok(addresses[chosen as usize])
