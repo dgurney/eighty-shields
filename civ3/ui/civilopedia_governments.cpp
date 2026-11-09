@@ -29,7 +29,7 @@ void civilopedia_government_destruct(rc::Cpu& c, CivilopediaEntry self) {
 }
 
 void civilopedia_government_page(rc::Cpu& c, CivilopediaEntry self) {
-	// The text reader and the description's key, where the original's frame
+	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x280;
 	const uint32_t reader = c.esp - reader_at, key = c.esp - 0x268;
@@ -45,7 +45,7 @@ void civilopedia_government_page(rc::Cpu& c, CivilopediaEntry self) {
 	}
 	const uint32_t heading = page.font(heading_font);
 	page.text_in(heading, page.label(labels::requires_heading), 0x33, 0x1ed);
-	const int32_t tech_y = page.font_height(heading_font) + 0x1fe;
+	const int32_t tech_y = page.baseline(heading_font) + 0x1fe;
 	page.text(page.label(labels::advances), 0x35, tech_y);
 	bool no_tech = true, allows_nothing = true;
 	if (g.required_tech() != -1 && page.pedia.link(CivilopediaEntry::tech, g.required_tech()) != -1) {
@@ -63,7 +63,7 @@ void civilopedia_government_page(rc::Cpu& c, CivilopediaEntry self) {
 	if (const int32_t count = self.allowed_count()) {
 		allows_nothing = false;
 		CivilopediaAllowed allowed = *self.allowed();
-		const int32_t y = page.font_height(heading_font) + 0x263;
+		const int32_t y = page.baseline(heading_font) + 0x263;
 		if (count == 1) {
 			page.draw_link(allowed.entry(), 0xf2, y);
 			page.add_link(allowed.entry(), 0xf2, y);

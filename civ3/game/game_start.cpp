@@ -241,7 +241,7 @@ void move_to_coast(Field<int32_t> at, int32_t i, int32_t last, int32_t (&coastal
 	}
 }
 
-// The players' colours (Player::unknown_10f8): a scenario's LEAD record's
+// The players' colours (Player::colour): a scenario's LEAD record's
 // where it has custom civilization data, then each civilization's default
 // colour, its unique one where that is taken, or the default's taker moved
 // to its own unique colour, then the first free one.
@@ -254,7 +254,7 @@ void choose_colours(Cpu& c, int32_t count) {
 			if (r.custom_civ_data() == 0) continue;
 			const int32_t colour = r.color();
 			if (used & bit(colour)) continue;
-			player_at(c, i).unknown_10f8() = colour;
+			player_at(c, i).colour() = colour;
 			fixed |= bit(i);
 			used |= bit(colour);
 		}
@@ -266,7 +266,7 @@ void choose_colours(Cpu& c, int32_t count) {
 			clash |= bit(i);
 		} else {
 			used |= bit(colour);
-			player_at(c, i).unknown_10f8() = colour;
+			player_at(c, i).colour() = colour;
 		}
 	}
 	if (clash) {
@@ -276,20 +276,20 @@ void choose_colours(Cpu& c, int32_t count) {
 			const biq::Civilization own = race(c, p.race());
 			const int32_t unique = own.unique_colour();
 			if (!(used & bit(unique))) {
-				p.unknown_10f8() = unique;
+				p.colour() = unique;
 				used |= bit(race(c, p.race()).unique_colour());
 				continue;
 			}
 			// The player that took its default colour, or itself.
 			int32_t j = 0;
-			while (j < i && ((clash & bit(j)) || player_at(c, j).unknown_10f8() != own.default_colour())) ++j;
+			while (j < i && ((clash & bit(j)) || player_at(c, j).colour() != own.default_colour())) ++j;
 			const Player q = player_at(c, j);
 			if ((used & bit(race(c, q.race()).unique_colour())) || (fixed & bit(j))) {
 				unresolved |= bit(i);
 				continue;
 			}
-			p.unknown_10f8() = unique;
-			q.unknown_10f8() = race(c, q.race()).unique_colour().get();
+			p.colour() = unique;
+			q.colour() = race(c, q.race()).unique_colour().get();
 			used |= bit(race(c, q.race()).unique_colour());
 		}
 	}
@@ -299,7 +299,7 @@ void choose_colours(Cpu& c, int32_t count) {
 		for (int32_t colour = 0; colour < 32; ++colour) {
 			if (used & bit(colour)) continue;
 			unresolved &= ~bit(i);
-			player_at(c, i).unknown_10f8() = colour;
+			player_at(c, i).colour() = colour;
 			used |= bit(colour);
 			break;
 		}

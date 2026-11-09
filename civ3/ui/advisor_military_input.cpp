@@ -31,13 +31,13 @@ CIV3_RECOMPILED(main_screen_production_menu);
 CIV3_RECOMPILED(military_advisor_hit);
 CIV3_RECOMPILED(mp_send_unit_command);
 CIV3_RECOMPILED(mp_unit_wake);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(player_civ_formal_name);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_HAND_WRITTEN(region_map_add);
 CIV3_HAND_WRITTEN(region_map_at);
-CIV3_HAND_WRITTEN(sounds_on);
+CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(unit_attack_strength);
@@ -198,7 +198,7 @@ void military_advisor_mouse_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y
 	Field<int32_t> pointed(c.mem, self + 0x35f4), lit(c.mem, self + 0x35f8), area(c.mem, self + 0x5b4);
 	const auto refresh = [&] { virtual_at(c, depth, self, Window::refresh); };
 	const auto sound = [&](uint32_t name) {
-		if (call_at(c, depth, civ3_sounds_on)) call_at(c, depth, civ3_play_named_sound, {name});
+		if (call_at(c, depth, civ3_feedback_on)) call_at(c, depth, civ3_feedback_play, {name});
 	};
 	const auto pointer_cursor = [&] {
 		if ((the_game(c).preferences() & 0x80000) && !rc::rd8(c.mem, self + 0x28d34)) {

@@ -4,7 +4,8 @@
 //!   Civilopedia's pages: the scenario's techs, resources, governments, buildings and unit types (a few of
 //!   each, their fields that the pages read, drawn from the install's scenarios' records), each with its
 //!   entry or none (a record without a key has the invalid entry, which no kind's table lists), the kinds'
-//!   tables of them, and the "allows" lists that the entries' links to what they require leave; the form's
+//!   tables of them, and the lists of what each allows, which the entries' links to what they require leave
+//!   and the reading's set-up orders; the form's
 //!   fonts, its surface with no link yet, and the file its texts were read from, which holds a section for
 //!   some keys; the icons the pages show; the screen's player and the barbarians, for a unit type's
 //!   upgrade; the pictures of the stubs that stand for the art (pcx_read's, the map's resources, the city
@@ -36,15 +37,15 @@ const ENTRY_SIZE: usize = 0x130;
 // The entry's fields (civilopedia.h).
 const E_NAME: usize = 0x4;
 const E_KEY: usize = 0x44;
-const E_SMALL_ICON: usize = 0x84;
-const E_LARGE_ICON: usize = 0xC4;
+const E_SMALL_PICTURE: usize = 0x84;
+const E_LARGE_PICTURE: usize = 0xC4;
 const E_SHOWN_MORE: usize = 0x104;
 const E_PLACE: usize = 0x108;
 const E_KIND: usize = 0x10C;
 const E_RECORD: usize = 0x110;
-const E_DESCRIPTION: usize = 0x114;
-const E_TEXT: usize = 0x11C;
-const E_ALLOWS: usize = 0x124;
+const E_MORE_LINES: usize = 0x114;
+const E_LINES: usize = 0x11C;
+const E_ALLOWED: usize = 0x124;
 const E_RECORD_AT: usize = 0x12C;
 // The form's.
 const F_SURFACE: i64 = 0x274;
@@ -86,24 +87,23 @@ struct Pedia {
 }
 
 /// A record's entry as the Civilopedia's reading leaves one: a vtable whose slots the pages and the links
-/// call (its large picture, 0xc, and its small one, 0x10), its name, key and kind, the record it is of, no
-/// "allows" yet; its pictures' files, each named or none; and its text and description, each as its
-/// constructor leaves it and a read that finds no section keeps it (no array, -1), or read, an array of its
-/// paragraphs, wrapped and fitted ('^'): a read leaves no array of none (0x004cd858). It shows its
-/// description only where it has one: the form makes the button for one of a paragraph or more
-/// (0x004cc523).
+/// call (its large picture, 0xc, and its small one, 0x10), its name, key and kind, the record it is of,
+/// nothing allowed yet; its pictures' files, each named or none; and its two texts, each as its constructor
+/// leaves it and a read that finds no section keeps it (no array, -1), or read, an array of its lines,
+/// wrapped and fitted ('^'): a read leaves no array of none (0x004cd858). It shows its second text only
+/// where it has one: the form makes the button for one of a line or more (0x004cc523).
 fn entry(cx: &mut Cx, vtable: i64, kind: i64, record: i64, name: &str, key: &str) -> R<Sparse> {
     let mut e = Sparse::new(ENTRY_SIZE);
     e.put(0, &d(vtable));
     e.put(E_NAME, format!("{name}\0").as_bytes());
     e.put(E_KEY, format!("{key}\0").as_bytes());
-    for at in [E_SMALL_ICON, E_LARGE_ICON] {
+    for at in [E_SMALL_PICTURE, E_LARGE_PICTURE] {
         let file: &[u8] = if cx.rng.random() < 0.5 { b"\0" } else { b"art\\civilopedia\\icons\\x.pcx\0" };
         e.put(at, file);
     }
     e.put(E_KIND, &d(kind));
     e.put(E_RECORD, &d(record));
-    for at in [E_DESCRIPTION, E_TEXT] {
+    for at in [E_MORE_LINES, E_LINES] {
         let n = cx.rng.choice(&[-1, -1, 1, 3]);
         let mut lines = Vec::new();
         for k in 0..n.max(0) {
@@ -112,11 +112,11 @@ fn entry(cx: &mut Cx, vtable: i64, kind: i64, record: i64, name: &str, key: &str
         }
         let array = if n < 0 { 0 } else { place_bytes(cx, &words(&lines))? };
         e.put(at, &words(&[array, n]));
-        if at == E_DESCRIPTION {
+        if at == E_MORE_LINES {
             e.put(E_SHOWN_MORE, &[u8::from(n > 0 && cx.rng.random() < 0.4)]);
         }
     }
-    e.put(E_ALLOWS, &words(&[0, 0]));
+    e.put(E_ALLOWED, &words(&[0, 0]));
     Ok(e)
 }
 
@@ -139,9 +139,9 @@ fn texts_file(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
-/// An "allows" list as the reading's set-up of the entries leaves it (0x004cda00): by kind, the techs' first,
-/// then the governments', small wonders', great wonders', improvements', unit types', resources' and worker
-/// jobs', each kind's in the reverse of the list's order.
+/// A list of what an entry allows as the reading's set-up of the entries leaves it (0x004cda00): by kind,
+/// the techs' first, then the governments', small wonders', great wonders', improvements', unit types',
+/// resources' and worker jobs', each kind's in the reverse of the list's order.
 fn set_up(list: &[i64], kinds: &[i64]) -> Vec<i64> {
     const GROUPS: [&[i64]; 8] = [&[6], &[4], &[0xB], &[0xA], &[5], &[9], &[1, 2, 3], &[7]];
     GROUPS.iter().flat_map(|g| list.iter().rev().copied().filter(|p| g.contains(&kinds[*p as usize])).collect::<Vec<i64>>()).collect()
@@ -373,8 +373,8 @@ fn world(cx: &mut Cx, class: i64, linking: bool) -> R<i64> {
         entries.push(e);
     }
     let chosen = if crowd { tables[4][0] } else { cx.rng.choice(&of_class) };
-    // Their places, and the "allows" lists as the links to what each requires leave them: each entry that
-    // requires one put first in its list.
+    // Their places, and the lists of what each allows as the links to what each requires leave them: each
+    // entry that requires one put first in its list.
     let mut allows: Vec<Vec<i64>> = vec![Vec::new(); entries.len()];
     let link = |tables: &[Vec<i64>], kind: i64, index: i64| if index < 0 { -1 } else { tables[kind as usize][index as usize] };
     let field = |data: &Sparse, at: usize| get_i32(data, at as i64);
@@ -433,7 +433,7 @@ fn world(cx: &mut Cx, class: i64, linking: bool) -> R<i64> {
             let node = place_bytes(cx, &words(&[next, *allowed]))? - 4;
             next = node;
         }
-        e.put(E_ALLOWS, &words(&[next, list.len() as i64]));
+        e.put(E_ALLOWED, &words(&[next, list.len() as i64]));
         addresses.push(place_sparse(cx, e)?);
     }
     let at = place_bytes(cx, &words(&addresses))?;

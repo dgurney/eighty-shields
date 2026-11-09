@@ -26,11 +26,8 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The popup's slot that measures it before it is shown (popup.h's ready).
 constexpr uint32_t popup_ready_slot = 0x184;
-// The categories of what can be traded that the Civilopedia has pages of,
-// and gold, whose offers have an amount.
-constexpr uint32_t strategic = 5, luxuries = 6, gold = 7, technologies = 8;
-// The table's box of the screen's boxes.
-constexpr uint32_t table_box = 7;
+constexpr uint32_t strategic = DiplomacyForm::strategic_resources, luxuries = DiplomacyForm::luxuries,
+                   gold = DiplomacyForm::gold, technologies = DiplomacyForm::technologies;
 
 } // namespace
 
@@ -54,11 +51,13 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 	const auto open = [&](uint32_t key) { direct_at<civilopedia_open>(c, depth, pedia, key, uint8_t{1}); };
 
 	// The lists of what can be traded: ours and theirs, down to where a
-	// network game with a person shows the chat's lines.
+	// network game with a person shows the expressions, four radio buttons
+	// high.
 	const bool ours = x >= 0x319 && x <= 0x3de;
 	if ((ours || (x >= 0x2c && x <= 0xf1)) && y >= 0xe4 &&
-	    y <= (multiplayer() && person() ? static_cast<int32_t>(0x277 - u32(Field<int32_t>(c.mem, globals::chat_lines).get()) * 4)
-	                                    : 0x266)) {
+	    y <= (multiplayer() && person()
+	              ? static_cast<int32_t>(0x277 - u32(Sprite(c, globals::radio_button_sprites).height().get()) * 4)
+	              : 0x266)) {
 		if (!trading() || (person() && !ours)) return paint();
 		// The row under the mouse: a category's, or one of its items' where
 		// it is expanded. The Civilopedia opens at the treaties' concept
@@ -106,7 +105,7 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 
 	// The table: an offer of gold, whose amount a popup asks anew.
 	if (direct_at<region_map_at>(c, depth, self.boxes(), x, y, gaddr<uint32_t>(id_at), gaddr<uint32_t>(0)) == -1) return paint();
-	if (rc::rd32(c.mem, id_at) != table_box || !trading()) return paint();
+	if (rc::rd32(c.mem, id_at) != DiplomacyForm::table_box || !trading()) return paint();
 	const bool in_rows = y >= 0x1cc && y <= 0x21c;
 	const bool theirs = x >= 0x13c && x <= 0x205 && in_rows && !person();
 	if (!theirs && !(x >= 0x205 && x <= 0x2ce && in_rows)) return paint();
@@ -171,7 +170,7 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 		virtual_at(c, depth, offer.addr, 0, {1});
 		list.count() -= 1;
 	}
-	self.unknown_ee9() = 0;
+	self.their_proposal() = 0;
 	direct_at<diplomacy_form_reset_our_message_choices>(c, depth, self);
 	paint();
 }

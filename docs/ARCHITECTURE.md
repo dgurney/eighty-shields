@@ -1055,7 +1055,9 @@ functions and sites of the game's exe.
   main screen's controls that the others don't use: a unit's button, the
   status panel, a tile's info and the upgrade of all units (`interface`), and the
   advisors' controls, each screen's scroll bars, tabs, context menus and word
-  (`advisors`, `domesticadvisor`, `moreadvisors`), a game saved and loaded
+  (`advisors`, `domesticadvisor`, `moreadvisors`), the Civilopedia's controls
+  and every entry's page, a scenario's too (`civilopedia`, `scenariopedia`),
+  a game saved and loaded
   through the Save and Load dialogs and quit (`savedialog`), and the main menu's
   Exit (`exit`). It hashes the game's autosaves too, the saves made through the
   Save dialog, and the Hall of Fame's high

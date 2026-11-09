@@ -29,7 +29,7 @@ CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(is_multiplayer);
 CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
-CIV3_RECOMPILED(play_named_sound);
+CIV3_RECOMPILED(feedback_play);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(player_civ_formal_name);
 CIV3_RECOMPILED(player_civ_noun);
@@ -40,7 +40,7 @@ CIV3_RECOMPILED(popup_clear_choices);
 CIV3_RECOMPILED(popup_set_title);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(region_map_at);
-CIV3_RECOMPILED(sounds_on);
+CIV3_RECOMPILED(feedback_on);
 CIV3_RECOMPILED(spaceship_screen_close);
 CIV3_RECOMPILED(spaceship_screen_destruct);
 CIV3_RECOMPILED(spaceship_screen_fill);
@@ -156,7 +156,7 @@ void append_link_end(rc::Cpu& c, int32_t entry) {
 }
 
 void play_if_sounds(rc::Cpu& c, uint32_t name) {
-	if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {name});
+	if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {name});
 }
 
 // The part's city gives up the part, its order to the next of its queue or

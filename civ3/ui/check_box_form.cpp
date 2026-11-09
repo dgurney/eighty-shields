@@ -13,8 +13,8 @@
 CIV3_HAND_WRITTEN(window_blit);
 CIV3_HAND_WRITTEN(list_part_find_id);
 CIV3_HAND_WRITTEN(surface_copy_area);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(popup_part_destruct);
 CIV3_HAND_WRITTEN(check_box_attach);
 CIV3_RECOMPILED(popup_1bec_destruct);
@@ -189,7 +189,7 @@ CIV3_THISCALL(check_box_mouse_move, 2) {
 	const ListBoxBase base = box.base();
 	const int32_t row = row_at(base, A(0), A(1));
 	if (!rc::rd32(c.mem, base.addr + hover_sounded)) {
-		if (civ3::call(c, civ3_sounds_on)) civ3::call(c, civ3_play_named_sound, {civ3::globals::str_mouseoverleft});
+		if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_play, {civ3::globals::str_mouseoverleft});
 		rc::wr32(c.mem, box.base().addr + hover_sounded, u32(-1));
 	}
 	const ListBoxBase now = box.base();
