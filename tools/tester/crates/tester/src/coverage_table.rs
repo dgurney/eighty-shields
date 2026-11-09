@@ -6,7 +6,7 @@ pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
         name: "trade_paint",
         blocks: &[0x005AB89F, 0x005AB8D0, 0x005AB8E0],
-        reason: "its surface's and the advisors' jgl surface are never null at a paint but where jgl failed to make them: paint runs only from window_open and window_refresh, of a form window_create made, whose surface_init sets them before any open (the advisors' at 0x0049dba1, the screens' by window_set_rect at 0x0049dc4a, at the same fixed sizes), independent of the art, and only surface_init's failure, whose result those callers ignore, releases one; the interface's tests hold allocations and jgl's failures (common.rs, hold_allocations)",
+        reason: "its surface's and the advisors' jgl surface are never null at a paint but where jgl failed to make them: paint runs only from window_open and window_refresh, of a form window_create made, whose surface_init sets them before any open (the advisors' at 0x0049dba1, the screens' by window_set_rect at 0x0049dc4a, at the same fixed sizes), independent of the art, and leaves one null only where jgl's create fails in surface_init, whose result those callers ignore, which the art does not enter and no game state decides; these states hold allocations (common.rs, hold_allocations), and jgl's create has no stub that fails here",
     },
     Unreachable {
         name: "trade_draw_heading",
