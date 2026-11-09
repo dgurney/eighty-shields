@@ -58,9 +58,9 @@ inline uint32_t label(rc::Cpu& c, uint32_t offset) {
 	                   {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
 }
 
-// jgl's slot 0xb4 says whether the screen is 565 (1), which the colours
-// depend on; the original asks even for those that don't.
-inline bool rgb565(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; }
+// Whether the screen is 565, which the colours depend on; the original asks
+// jgl even for those that don't.
+inline bool rgb565(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1; }
 // An opaque pixel of three bytes' colour.
 inline uint32_t pixel(rc::Cpu& c, uint32_t r, uint32_t g, uint32_t b) {
 	return rgb565(c) ? ((r >> 3 | 0xfff00000u) << 6 | g >> 2) << 5 | b >> 3 : ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
