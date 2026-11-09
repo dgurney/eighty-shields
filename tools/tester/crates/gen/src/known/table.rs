@@ -37,19 +37,19 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_ai_captive_home \\| civ3_unit_ai_captive_home against ",
         reason: "the game's bug: where no path to a victory location of the unit's landmass was searched, the original's second pass compares the length a search that never ran left in its local; the hand-written one finds none then and asks nothing more (a departure the user chose, docs/re/departures.md, \"The captive's victory location\"), which changes its result and the calls of count_units_at's stub that the second pass makes",
         allow: Allow { regs: &["eax"], stub_traces: true, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }], ..NONE },
-        states: 35,
+        states: 38,
     },
     Known {
         pattern: "^override unit_ai_(take_captive_home|army|defence|offence) \\| civ3_unit_ai_(take_captive_home|army|defence|offence) against ",
         reason: "the same bug, through the captive's way home (take_captive_home, which the attackers, the defenders and the armies take with a captive in Reverse Capture the Flag): its choice decides the move that follows, the go-to's or the rest of the move function's",
         allow: Allow { kinds: 0x3, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }], ..NONE },
-        states: 321,
+        states: 324,
     },
     Known {
         pattern: "^override unit_ai_naval_transport \\| civ3_unit_ai_naval_transport against ",
         reason: "the same bug, where a transport carrying a captive heads for its home; and the port search's, which asks whether a captive is on the tile the last scan of the map ended on, unset where no scan ran, which the hand-written one takes as no tile (docs/re/departures.md, \"The naval transport's port search\"): either decides the move that follows",
         allow: Allow { kinds: 0x3, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }, Ran { all: &[0x45b809], none: &[0x45a759, 0x45aa43, 0x45b06d], starts: &[] }], ..NONE },
-        states: 11,
+        states: 10,
     },
     Known {
         pattern: "^override map_make_regions \\| civ3_map_make_regions against ",
