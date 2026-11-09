@@ -1,5 +1,4 @@
-//! coverage.py's EXCEPTIONS (with coverage_windows.py's and coverage_controls.py's), generated once from the
-//! Python for the port: the blocks of a function's original that no state can reach, with the evidence.
+//! The blocks of a function's original that no state can reach, with the evidence.
 
 use super::Unreachable;
 

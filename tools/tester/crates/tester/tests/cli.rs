@@ -1,6 +1,4 @@
-//! What the program does before it does anything heavy (CompiledImports.test_cli_before_compilation
-//! and RunCosts.test_explicit_tracing_requires_long, test_tracing_cli_guard_runs_before_the_heavy_lock
-//! in unit.py): it answers --help, and refuses expensive tracing without --long before it waits for
+//! What the program does before it does anything heavy: it answers --help, and refuses expensive tracing without --long before it waits for
 //! the machine's heavy lock or compiles anything.
 //!
 //! The lock's order is what these show, so the lock is held for the moment this takes, by this test

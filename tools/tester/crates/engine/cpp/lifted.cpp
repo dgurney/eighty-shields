@@ -200,9 +200,9 @@ bool civ3_within(uint32_t mode, uint32_t n, uint64_t l_mant, uint16_t l_se, uint
 	return std::fabs(l - rd) <= bound;
 }
 
-bool civ3_mem_within(uint32_t n, uint32_t lv, uint32_t uv) {
+bool civ3_mem_within(uint32_t n, uint32_t lv, uint32_t rv) {
 	float l, r;
-	std::memcpy(&l, &lv, 4), std::memcpy(&r, &uv, 4);
+	std::memcpy(&l, &lv, 4), std::memcpy(&r, &rv, 4);
 	return std::isfinite(l) && std::isfinite(r) && std::fabs(l - r) <= n * ulp(r, 24, -149);
 }
 

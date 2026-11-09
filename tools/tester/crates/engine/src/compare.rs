@@ -9,8 +9,7 @@ use crate::spec::{Allow, Calls, KIND_FP_RANGE, KIND_MEM, KIND_REGS, KIND_ST, KIN
 
 pub type F80 = (u64, u16);
 
-/// How a run ended. Unicorn-only fields of the old driver are the reference's
-/// here, whatever runs it.
+/// How a run ended.
 #[derive(Clone)]
 pub struct Final {
     pub status: Cow<'static, str>, // "ok", "fault", "de" (divide error), "trap:<what>", ...
@@ -109,10 +108,10 @@ fn log_without(m: &Side, c: &Calls) -> Option<(Vec<u32>, u32)> {
 /// (B ... writers); the top one always differs where it is kept, as the copies
 /// are at CODE_BASE and the game's code below 0x01000000. A return address
 /// can be one past a copy's last byte (a call that never returns).
-fn same_return_address(t: &Test, lv: u32, uv: u32, kept: u32) -> bool {
+fn same_return_address(t: &Test, lv: u32, rv: u32, kept: u32) -> bool {
     let mut differ = 0u32;
     for k in 0..4 {
-        if (lv ^ uv) >> (8 * k) & 0xFF != 0 {
+        if (lv ^ rv) >> (8 * k) & 0xFF != 0 {
             differ |= 0xFF << (8 * k);
         }
     }
@@ -121,7 +120,7 @@ fn same_return_address(t: &Test, lv: u32, uv: u32, kept: u32) -> bool {
         return false;
     }
     for c in &t.copies {
-        if uv.wrapping_sub(c.base) <= c.size && c.game.wrapping_add(uv.wrapping_sub(c.base)) == lv {
+        if rv.wrapping_sub(c.base) <= c.size && c.game.wrapping_add(rv.wrapping_sub(c.base)) == lv {
             return true;
         }
         if differ == !0 {
@@ -129,7 +128,7 @@ fn same_return_address(t: &Test, lv: u32, uv: u32, kept: u32) -> bool {
         }
         let mut a = c.base;
         while a.wrapping_sub(c.base) <= c.size {
-            if (a ^ uv) & differ == 0 && (c.game.wrapping_add(a.wrapping_sub(c.base)) ^ lv) & differ == 0 {
+            if (a ^ rv) & differ == 0 && (c.game.wrapping_add(a.wrapping_sub(c.base)) ^ lv) & differ == 0 {
                 return true;
             }
             a = a.wrapping_add(1);
@@ -157,12 +156,12 @@ fn in_mem_tol(a: &Allow, addr: u32) -> bool {
 
 /// The bytes of the word at w in reference float stores that a KIND_FP_RANGE
 /// allowance covers (they are a known difference).
-fn store_bytes(a: &Allow, u: &Final, lm: &Side, um: &Side, w: u32) -> u32 {
+fn store_bytes(a: &Allow, rf: &Final, lm: &Side, rm: &Side, w: u32) -> u32 {
     let mut range = 0u32;
     if a.kinds & KIND_FP_RANGE == 0 {
         return 0;
     }
-    for f in &u.fp_stores {
+    for f in &rf.fp_stores {
         let mut bytes = 0u32;
         for b in 0..4 {
             if w.wrapping_add(b).wrapping_sub(f.addr) < f.size {
@@ -175,9 +174,9 @@ fn store_bytes(a: &Allow, u: &Final, lm: &Side, um: &Side, w: u32) -> u32 {
         let rd = |m: &Side| {
             m.rd32(f.addr) as u64 | if f.size == 8 { (m.rd32(f.addr + 4) as u64) << 32 } else { 0 }
         };
-        let (lv, uv) = (rd(lm), rd(um));
+        let (lv, rv) = (rd(lm), rd(rm));
         let (sign, min_normal): (u64, u64) = if f.size == 4 { (0x8000_0000, 0x80_0000) } else { (0x8000_0000_0000_0000, 0x10_0000_0000_0000) };
-        if (lv ^ uv) & sign == 0 && (lv.max(uv) & !sign) <= min_normal && lv.max(uv) - lv.min(uv) == 1 {
+        if (lv ^ rv) & sign == 0 && (lv.max(rv) & !sign) <= min_normal && lv.max(rv) - lv.min(rv) == 1 {
             range |= bytes;
         }
     }
@@ -185,17 +184,17 @@ fn store_bytes(a: &Allow, u: &Final, lm: &Side, um: &Side, w: u32) -> u32 {
 }
 
 /// The bytes of the word at w that the m lines allow to differ.
-fn range_bytes(a: &Allow, s: &State, lm: &Side, um: &Side, w: u32) -> u32 {
+fn range_bytes(a: &Allow, s: &State, lm: &Side, rm: &Side, w: u32) -> u32 {
     let mut bytes = 0u32;
     for r in &a.ranges {
         if r.base == RangeBase::Object {
-            bytes |= object_bytes(r, lm, um, w);
+            bytes |= object_bytes(r, lm, rm, w);
             continue;
         }
         let base = match r.base {
             RangeBase::Reg => s.regs[r.at as usize] as u32,
-            RangeBase::Ptr => um.rd32(r.at),
-            RangeBase::RegPtr => um.rd32((s.regs[r.at as usize] as u32).wrapping_add(r.at_off)),
+            RangeBase::Ptr => rm.rd32(r.at),
+            RangeBase::RegPtr => rm.rd32((s.regs[r.at as usize] as u32).wrapping_add(r.at_off)),
             _ => 0,
         };
         for b in 0..4 {
@@ -209,14 +208,14 @@ fn range_bytes(a: &Allow, s: &State, lm: &Side, um: &Side, w: u32) -> u32 {
 
 /// The byte's object starts `offset` (to `offset + size`) below it, on pages
 /// both sides have (the rest of the space is not mapped).
-fn object_bytes(r: &MemRange, lm: &Side, um: &Side, w: u32) -> u32 {
-    let both = |page: u32| (lm.has_demand(page) || lm.has_region(page)) && (um.has_demand(page) || um.has_region(page));
+fn object_bytes(r: &MemRange, lm: &Side, rm: &Side, w: u32) -> u32 {
+    let both = |page: u32| (lm.has_demand(page) || lm.has_region(page)) && (rm.has_demand(page) || rm.has_region(page));
     let readable = |a: u32| both(a & !(PAGE - 1)) && both(a.wrapping_add(3) & !(PAGE - 1));
     let mut bytes = 0u32;
     for b in 0..4u32 {
         for k in 0..r.size {
             let base = w.wrapping_add(b).wrapping_sub(r.offset).wrapping_sub(k);
-            if readable(base) && lm.rd32(base) == r.at && um.rd32(base) == r.at {
+            if readable(base) && lm.rd32(base) == r.at && rm.rd32(base) == r.at {
                 bytes |= 0xFF << (8 * b);
             }
         }
@@ -224,9 +223,9 @@ fn object_bytes(r: &MemRange, lm: &Side, um: &Side, w: u32) -> u32 {
     bytes
 }
 
-/// Appends the differences between the lifted (l) and the reference (u) final
+/// Appends the differences between the lifted (l) and the reference (rf) final
 /// state to `out`; returns whether any of them is not allowed by `a`.
-pub fn diff(t: &Test, s: &State, l: &Final, u: &Final, folds: &Folds, a: &Allow, sides: &mut Sides, out: &mut String) -> bool {
+pub fn diff(t: &Test, s: &State, l: &Final, rf: &Final, folds: &Folds, a: &Allow, sides: &mut Sides, out: &mut String) -> bool {
     let mut bad = false;
     let add = |out: &mut String, bad: &mut bool, field: &str, lv: &str, rv: &str, ok: bool| {
         out.push(' ');
@@ -238,9 +237,9 @@ pub fn diff(t: &Test, s: &State, l: &Final, u: &Final, folds: &Folds, a: &Allow,
         *bad |= !ok;
     };
     for k in 0..8 {
-        if (l.regs[k] ^ u.regs[k]) & t.gpr_mask[k] != 0 {
-            let ok = a.kinds & KIND_REGS != 0 || (a.regs >> k) & 1 != 0 || (l.regs[k] ^ u.regs[k]) & t.gpr_mask[k] & !a.reg_bits[k] == 0;
-            add(out, &mut bad, REG_NAMES[k], &hex(l.regs[k] as u64), &hex(u.regs[k] as u64), ok);
+        if (l.regs[k] ^ rf.regs[k]) & t.gpr_mask[k] != 0 {
+            let ok = a.kinds & KIND_REGS != 0 || (a.regs >> k) & 1 != 0 || (l.regs[k] ^ rf.regs[k]) & t.gpr_mask[k] & !a.reg_bits[k] == 0;
+            add(out, &mut bad, REG_NAMES[k], &hex(l.regs[k] as u64), &hex(rf.regs[k] as u64), ok);
         }
     }
     // The call log, where it differs only in the calls the J lines allow:
@@ -287,19 +286,19 @@ pub fn diff(t: &Test, s: &State, l: &Final, u: &Final, folds: &Folds, a: &Allow,
     }
     sides.lifted.region_pages.sort_unstable();
 
-    let (lm, um) = (&*sides.lifted, &*sides.reference);
+    let (lm, rm) = (&*sides.lifted, &*sides.reference);
     let mut shown = 0i32;
     let mut words_ok = true; // every differing memory word is allowed
     let mut compare = |out: &mut String, bad: &mut bool, base: u32, size: u32| {
-        if lm.bytes(base, size as usize) == um.bytes(base, size as usize) {
+        if lm.bytes(base, size as usize) == rm.bytes(base, size as usize) {
             return;
         }
         let mut w = base;
         while w < base + size {
             let word = w;
             w += 4;
-            let (mut lv, mut uv) = (lm.rd32(word), um.rd32(word));
-            if lv == uv || in_mem_tol(a, word) || in_log(word) {
+            let (mut lv, mut rv) = (lm.rd32(word), rm.rd32(word));
+            if lv == rv || in_mem_tol(a, word) || in_log(word) {
                 continue;
             }
             if word >= t.dead_lo && word < t.dead_hi {
@@ -313,26 +312,26 @@ pub fn diff(t: &Test, s: &State, l: &Final, u: &Final, folds: &Folds, a: &Allow,
                         }
                     }
                 }
-                if (lv ^ uv) & kept == 0 || same_return_address(t, lv, uv, kept) {
+                if (lv ^ rv) & kept == 0 || same_return_address(t, lv, rv, kept) {
                     continue;
                 }
                 lv &= kept;
-                uv &= kept;
+                rv &= kept;
             }
             for (ma, mask) in &t.masks {
                 if *ma == word {
                     lv &= mask;
-                    uv &= mask;
+                    rv &= mask;
                 }
             }
-            if lv == uv {
+            if lv == rv {
                 continue;
             }
-            let range = store_bytes(a, u, lm, um, word);
-            let ok = a.kinds & KIND_MEM != 0 || (lv ^ uv) & !(range | range_bytes(a, s, lm, um, word)) == 0;
+            let range = store_bytes(a, rf, lm, rm, word);
+            let ok = a.kinds & KIND_MEM != 0 || (lv ^ rv) & !(range | range_bytes(a, s, lm, rm, word)) == 0;
             words_ok &= ok;
             if shown < sides.show {
-                add(out, bad, &format!("[{:x}]", word), &hex(lv as u64), &hex(uv as u64), ok);
+                add(out, bad, &format!("[{:x}]", word), &hex(lv as u64), &hex(rv as u64), ok);
             }
             shown += 1;
         }
@@ -359,39 +358,39 @@ pub fn diff(t: &Test, s: &State, l: &Final, u: &Final, folds: &Folds, a: &Allow,
         add(out, &mut bad, "mem-words", &shown.to_string(), "", words_ok);
     }
     for m in &a.mem {
-        let (lv, uv) = (lm.rd32(m.addr), um.rd32(m.addr));
-        if lv != uv {
-            add(out, &mut bad, &format!("m32[{:x}]", m.addr), &hex(lv as u64), &hex(uv as u64), lifted::mem_within(m.n, lv, uv));
+        let (lv, rv) = (lm.rd32(m.addr), rm.rd32(m.addr));
+        if lv != rv {
+            add(out, &mut bad, &format!("m32[{:x}]", m.addr), &hex(lv as u64), &hex(rv as u64), lifted::mem_within(m.n, lv, rv));
         }
     }
     if t.opts & OPT_X87 != 0 {
-        let (ltop, utop) = (((l.sw >> 11) & 7) as u32, ((u.sw >> 11) & 7) as u32);
-        if ltop != utop {
-            add(out, &mut bad, "top", &hex(ltop as u64), &hex(utop as u64), a.kinds & KIND_X87CTL != 0);
+        let (ltop, rtop) = (((l.sw >> 11) & 7) as u32, ((rf.sw >> 11) & 7) as u32);
+        if ltop != rtop {
+            add(out, &mut bad, "top", &hex(ltop as u64), &hex(rtop as u64), a.kinds & KIND_X87CTL != 0);
         }
-        let d = (l.sw ^ u.sw) & t.sw_mask;
+        let d = (l.sw ^ rf.sw) & t.sw_mask;
         if d != 0 {
-            add(out, &mut bad, "fsw", &hex(l.sw as u64), &hex(u.sw as u64), d & !a.fsw == 0);
+            add(out, &mut bad, "fsw", &hex(l.sw as u64), &hex(rf.sw as u64), d & !a.fsw == 0);
         }
-        if l.cw != u.cw {
-            add(out, &mut bad, "fcw", &hex(l.cw as u64), &hex(u.cw as u64), a.kinds & KIND_X87CTL != 0);
+        if l.cw != rf.cw {
+            add(out, &mut bad, "fcw", &hex(l.cw as u64), &hex(rf.cw as u64), a.kinds & KIND_X87CTL != 0);
         }
         let x = s.x87_or_empty();
         let x0 = f64::from_bits(x.regs[((x.sw >> 11) & 7) as usize]);
         for k in 0..8u32 {
-            if (u.tag >> (2 * k)) & 3 == 3 {
+            if (rf.tag >> (2 * k)) & 3 == 3 {
                 continue; // empty in the reference
             }
-            let (lk, uk) = (l.st[k as usize], u.st[k as usize]);
-            if lk == uk || (t.opts & OPT_NAN_ANY != 0 && is_nan(lk) && is_nan(uk)) {
+            let (lk, rk) = (l.st[k as usize], rf.st[k as usize]);
+            if lk == rk || (t.opts & OPT_NAN_ANY != 0 && is_nan(lk) && is_nan(rk)) {
                 continue;
             }
-            let rel = k.wrapping_sub(utop) & 7;
+            let rel = k.wrapping_sub(rtop) & 7;
             let mut ok = a.kinds & KIND_ST != 0;
             for tol in &a.st {
-                ok |= tol.st == rel && lifted::within(tol.mode, tol.n, lk, uk, x0);
+                ok |= tol.st == rel && lifted::within(tol.mode, tol.n, lk, rk, x0);
             }
-            add(out, &mut bad, &format!("st{rel}(p{k})"), &lifted::f80_str(lk.0, lk.1), &lifted::f80_str(uk.0, uk.1), ok);
+            add(out, &mut bad, &format!("st{rel}(p{k})"), &lifted::f80_str(lk.0, lk.1), &lifted::f80_str(rk.0, rk.1), ok);
         }
     }
     bad

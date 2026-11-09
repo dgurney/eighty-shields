@@ -100,7 +100,7 @@ pub struct Context {
     // unaligned accesses, and sigreturn does not restore ID and NT.
     pub virtual_flags: u32, // 0x28
     // The control word the guest sees: the hardware's keeps every exception
-    // masked, as QEMU delivers none and the lifted code has none.
+    // masked, as the lifted code has none.
     pub guest_cw: u16,   // 0x2c
     pub cw_temp: u16,    // 0x2e: what fldcw loads
     pub host_rsp: u64,   // 0x30

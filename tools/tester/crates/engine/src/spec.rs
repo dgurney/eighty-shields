@@ -1,7 +1,6 @@
 //! What the driver needs of a test, and its canonical text: the spec, whose lines
 //! `head_line` reads. The tester hands the driver these typed values and its
-//! states directly; the text remains for debugging (--keep-specs) and for the
-//! Python tester, which streams it.
+//! states directly; the text is for debugging (--keep-specs, `civ3-tester replay`).
 //!
 //!   L <code base> <code file> <fs base> <region base> <size> ...   memory layout
 //!   R <addr> <file>                  the image's initialised data at <addr>, which the region pages of
@@ -29,7 +28,7 @@
 //!                                    [offset, offset + len) from its entry esp, and what it writes from
 //!                                    <end> on (B ... writers)
 //!   M <blocks> <seconds>             the test's own limits (blocks of the reference, the lifted code's CPU time)
-//!   A <kinds> <fsw bits>             differences allowed as known (tests/known.py)
+//!   A <kinds> <fsw bits>             differences allowed as known (civ3_gen::known)
 //!   f                                opt in to known-fill classification through this allowance's exact
 //!                                    initial inputs, path, registers and memory ranges
 //!   P <st> <mode> <ulps>             tolerance on ST(st) after the run
@@ -60,8 +59,7 @@
 //!   E                                end of test
 //!
 //! A state's lines end at the next S, V or E line, where it runs. All numbers
-//! are hexadecimal, and all but the W lines' bytes text. U and I lines, of
-//! the old driver's result cache, are ignored.
+//! are hexadecimal, and all but the W lines' bytes text.
 
 pub const REG_NAMES: [&str; 8] = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"];
 pub const MAX_BLOCKS: u64 = 2_000_000;
@@ -244,7 +242,7 @@ impl Default for Test {
 
 pub fn hx(s: &str) -> u64 {
     // As strtoull: a sign wraps, and what follows the digits is no part of
-    // the number. Python writes negative offsets with a sign.
+    // the number. A negative offset is written with a sign.
     let (negative, s) = match s.strip_prefix('-') {
         Some(rest) => (true, rest),
         None => (false, s),
@@ -416,7 +414,6 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
             t.max_blocks = hx(word(0));
             t.max_seconds = hx(word(1)) as i64;
         }
-        "U" | "I" => {}
         _ => return false,
     }
     true

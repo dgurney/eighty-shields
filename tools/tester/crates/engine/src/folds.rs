@@ -214,7 +214,7 @@ impl Folds {
         }
     }
 
-    /// The start of a block, which is what QEMU's hook on them sees.
+    /// The start of a block.
     #[inline]
     pub fn on_block(&mut self, address: u32, esp: u32) {
         if !self.trace.is_null() {
@@ -317,7 +317,7 @@ impl Folds {
                 self.fp_stores.push(FpStore { addr: address, size });
             }
         }
-        // QEMU's hook on the range sees an access by where it starts.
+        // An access counts by where it starts.
         if self.writers && address >= self.dead_lo && address < self.dead_hi {
             self.dead_write(address, size);
         }

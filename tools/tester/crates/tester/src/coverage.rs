@@ -62,7 +62,7 @@ mod tests {
             let unique: BTreeSet<&u32> = entry.blocks.iter().collect();
             assert_eq!(unique.len(), entry.blocks.len(), "{}", entry.name);
         }
-        // Python's is a dict, whose names are one each; `exceptions` would keep the last.
+        // Each name once: `exceptions` would keep the last.
         assert_eq!(exceptions().len(), EXCEPTIONS.len());
     }
 }

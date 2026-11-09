@@ -12,8 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::path::Path;
 
-/// The tester's dwords, which the report names as it does the named globals
-/// (gen_overrides.TESTER_SLOTS).
+/// The tester's dwords, which the report names as it does the named globals.
 pub const TESTER_SLOTS: &[(i64, &str)] = &[
     (0x20000010, "tester.TLS"),
     (0x20000014, "tester.LAST_ERROR"),
@@ -47,8 +46,9 @@ pub const TESTER_SLOTS: &[(i64, &str)] = &[
     (0x20000140, "tester.TRANSPORT"),
 ];
 
-/// Python's `repr` of a float: the shortest digits, in its notation.
-pub fn py_float(v: f64) -> String {
+/// A float in the shortest digits that read back as it, an exponent from 1e16 up and
+/// below 1e-4.
+pub fn float_text(v: f64) -> String {
     if v.is_nan() {
         return "nan".to_owned();
     }
@@ -61,11 +61,11 @@ pub fn py_float(v: f64) -> String {
     if !(-4..16).contains(&exp) {
         return format!("{mantissa}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
     }
-    // Rust's fixed notation of these is Python's, with its ".0".
+    // Fixed notation, with a ".0" if it has no fraction.
     format!("{v:?}")
 }
 
-/// `f"{x:{width}.{decimals}%}"`.
+/// `x` as a percentage, right-aligned.
 fn pct(x: f64, width: usize, decimals: usize) -> String {
     let s = format!("{:.*}%", decimals, x * 100.0);
     format!("{s:>width$}")
@@ -198,7 +198,7 @@ fn state_str(st: &State) -> String {
         let _ = write!(s, "\n      x87 cw={:04x} sw={:04x} tag={:04x} ", x.cw, x.sw, x.tag);
         let shown: Vec<String> = (0..8)
             .filter(|k| (x.tag >> (2 * ((top + k) & 7))) & 3 != 3)
-            .map(|k| format!("st{k}={}", py_float(vals[((top + k) & 7) as usize])))
+            .map(|k| format!("st{k}={}", float_text(vals[((top + k) & 7) as usize])))
             .collect();
         s.push_str(&shown.join(" "));
     }
@@ -278,7 +278,7 @@ impl GameAddress {
         }
         let k = self.checks.partition_point(|c| c.0 <= eip);
         if k > 0 && eip < self.checks[k - 1].1 {
-            return format!("the check of {}'s answer (answers.py)", self.checks[k - 1].2);
+            return format!("the check of {}'s answer (answers.rs)", self.checks[k - 1].2);
         }
         format!("tester {eip:08x}")
     }
@@ -347,7 +347,7 @@ fn fill_sums(tests: &[Test], lines: &BTreeMap<usize, &Vec<FillLine>>, namer: &Na
                 parts.push(format!("read at {}{}", at.at(eip as i64), place(addr)));
             }
             if let Some((a, b)) = &g.apart.reference {
-                parts.push(format!("Unicorn {a}/{b}"));
+                parts.push(format!("the reference {a}/{b}"));
             }
             let where_ = if parts.is_empty() { "untraced".to_owned() } else { parts.join(", ") };
             let e = sums.entry((g.cause.clone(), where_)).or_default();
@@ -598,7 +598,7 @@ fn coverage_lines(rows: &[CoverageRow], listed: &HashMap<&str, &coverage::Unreac
     let shares: Vec<String> = (0..10).filter(|k| hist[*k] != 0).map(|k| format!("{}-{}%: {}", 10 * k, 10 * k + 10, hist[k])).collect();
     let summary = vec![
         format!(
-            "overrides coverage of the originals under Unicorn: {} of {} blocks reached; of the {} conditional branches reached, {} taken both ways and {} one way; {} of {} functions reached whole",
+            "overrides coverage of the originals under the reference: {} of {} blocks reached; of the {} conditional branches reached, {} taken both ways and {} one way; {} of {} functions reached whole",
             sum(|r| r.reached),
             sum(|r| r.total),
             sum(|r| r.branches),
@@ -609,7 +609,7 @@ fn coverage_lines(rows: &[CoverageRow], listed: &HashMap<&str, &coverage::Unreac
         ),
         format!("  functions by share of blocks reached: {}", shares.join(", ")),
         format!(
-            "  under the floor of {}: {} functions, {} of them listed (coverage.EXCEPTIONS)",
+            "  under the floor of {}: {} functions, {} of them listed (coverage::EXCEPTIONS)",
             pct(coverage::FLOOR, 0, 0),
             under.len(),
             under.iter().filter(|r| listed.contains_key(r.name.as_str())).count()
@@ -685,12 +685,12 @@ fn ranges_report(input: &Input, f: &RangeFindings) -> (Vec<String>, Vec<String>)
         .collect();
     let total: u32 = f.states.values().sum();
     let summary = vec![format!(
-        "overrides states with values outside the real games' (ranges.py): {total} in {} groups; functions no session calls: {}{}",
+        "overrides states with values outside the real games' (ranges.rs): {total} in {} groups; functions no session calls: {}{}",
         f.states.len(),
         unrecorded.len(),
         if rec.is_some() { "" } else { " (no record)" }
     )];
-    let mut lines = vec!["## overrides states with values outside the real games' (ranges.py): by group and input, the random and edge states with a value outside, and the first one's reason".to_owned()];
+    let mut lines = vec!["## overrides states with values outside the real games' (ranges.rs): by group and input, the random and edge states with a value outside, and the first one's reason".to_owned()];
     let mut groups: Vec<(&String, &u32)> = f.states.iter().collect();
     groups.sort_by_key(|(g, n)| (std::cmp::Reverse(**n), (*g).clone()));
     for (g, n) in groups {
@@ -773,7 +773,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
 
     // The overrides tests' states whose outcome depends on the bytes they do not
     // write, by group: each reads garbage, which no game gives the code, and fails
-    // its group. There are no exceptions (fill.py).
+    // its group. There are no exceptions.
     let mut by_fill_group: BTreeMap<&str, [u64; 5]> = BTreeMap::new();
     let mut fill_causes: HashMap<&str, BTreeMap<&str, u64>> = HashMap::new();
     let mut fill_lines: BTreeMap<usize, &Vec<FillLine>> = BTreeMap::new();
@@ -892,7 +892,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         summary.push(format!("tests without a result (driver crash?): {missing}"));
     }
     for (kn, n) in &miscounted {
-        summary.push(format!("known difference in {n} states, recorded {} for the default run (known.py): {}", kn.states, kn.pattern));
+        summary.push(format!("known difference in {n} states, recorded {} for the default run (known.rs): {}", kn.states, kn.pattern));
     }
     for (g, n) in uncompared_groups.iter().take(20) {
         summary.push(format!("{n} states the original does not run to its end: [overrides] {g} (states that no game makes; see where the original stopped below)"));
@@ -974,7 +974,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
             stale = coverage::EXCEPTIONS.iter().filter(|e| shares.get(e.name).copied().unwrap_or(1.0) >= coverage::FLOOR).map(|e| e.name).collect();
         }
         for r in under.iter().take(40) {
-            let what = if listed.contains_key(r.name.as_str()) { "of the blocks coverage.EXCEPTIONS does not excuse" } else { "of its original's blocks" };
+            let what = if listed.contains_key(r.name.as_str()) { "of the blocks coverage::EXCEPTIONS does not excuse" } else { "of its original's blocks" };
             summary.push(format!(
                 "[overrides] {} ({:08x}) reaches {} {what}, under the floor of {} (its states miss the original's paths; see the blocks never reached below)",
                 r.name,
@@ -1029,7 +1029,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         lines.push(String::new());
     }
     if !coverage_detail.is_empty() {
-        lines.push(format!("## overrides: the originals' blocks the states reach under Unicorn, the least reached first (floor {}, coverage.py)", pct(coverage::FLOOR, 0, 0)));
+        lines.push(format!("## overrides: the originals' blocks the states reach under the reference, the least reached first (floor {}, coverage.rs)", pct(coverage::FLOOR, 0, 0)));
         lines.extend(coverage_detail);
         lines.push(String::new());
     }
@@ -1043,7 +1043,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         .collect();
     let sites = if on_overrides { answer_sites(tests, &fails, &skipped) } else { Vec::new() };
     if !sites.is_empty() {
-        lines.push("## overrides: generic callbacks reached from calls whose callers read their results (gen_overrides.GENERIC_CHECK), by the call's return address".to_owned());
+        lines.push("## overrides: generic callbacks reached from calls whose callers read their results (generic_check), by the call's return address".to_owned());
         lines.extend(sites);
         lines.push(String::new());
     }
@@ -1103,7 +1103,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         lines.push(String::new());
     };
     if !groups_fail.is_empty() || (args.all_failures && !groups_known.is_empty()) {
-        lines.push("Failing states: what differs, as the compiled code's value / Unicorn's run of the original's, an address with the named global or tester's dword it is in".to_owned());
+        lines.push("Failing states: what differs, as the compiled code's value / the reference's run of the original's, an address with the named global or tester's dword it is in".to_owned());
         lines.push(String::new());
     }
     let mut fail_detail: Vec<(&Key, &Vec<&Test>)> = groups_fail.iter().collect();
@@ -1185,7 +1185,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn floats_as_python_prints_them() {
+    fn floats_in_shortest_digits() {
         for (v, want) in [
             (1e16, "1e+16"),
             (1e-5, "1e-05"),
@@ -1199,12 +1199,12 @@ mod tests {
             (f64::INFINITY, "inf"),
             (f64::NAN, "nan"),
         ] {
-            assert_eq!(py_float(v), want);
+            assert_eq!(float_text(v), want);
         }
     }
 
     #[test]
-    fn percents_as_python_prints_them() {
+    fn percents_right_aligned() {
         assert_eq!(pct(0.8, 0, 0), "80%");
         assert_eq!(pct(0.5, 6, 1), " 50.0%");
         assert_eq!(pct(1.0, 6, 1), "100.0%");

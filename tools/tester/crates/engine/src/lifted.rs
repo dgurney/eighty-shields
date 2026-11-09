@@ -38,7 +38,7 @@ pub struct Api {
     lifted_abort: unsafe extern "C" fn(stop: c_int, trap: *const c_char) -> !,
     run_lifted: unsafe extern "C" fn(input: *const LiftedIn, out: *mut LiftedOut, fn_: *mut libc::c_void, micros: i64),
     within: unsafe extern "C" fn(mode: u32, n: u32, l_mant: u64, l_se: u16, r_mant: u64, r_se: u16, x0: f64) -> bool,
-    mem_within: unsafe extern "C" fn(n: u32, lv: u32, uv: u32) -> bool,
+    mem_within: unsafe extern "C" fn(n: u32, lv: u32, rv: u32) -> bool,
     f80_str: unsafe extern "C" fn(mant: u64, se: u16, buf: *mut c_char, size: usize) -> usize,
 }
 
@@ -84,8 +84,8 @@ pub fn within(mode: u32, n: u32, l: (u64, u16), r: (u64, u16), x0: f64) -> bool 
     unsafe { (api().within)(mode, n, l.0, l.1, r.0, r.1, x0) }
 }
 
-pub fn mem_within(n: u32, lv: u32, uv: u32) -> bool {
-    unsafe { (api().mem_within)(n, lv, uv) }
+pub fn mem_within(n: u32, lv: u32, rv: u32) -> bool {
+    unsafe { (api().mem_within)(n, lv, rv) }
 }
 
 pub fn f80_str(mant: u64, se: u16) -> String {

@@ -120,7 +120,7 @@ fn parse_args(argv: &[String], root: &Path) -> Args {
     let mut defaults = true;
     let mut k = 0;
     while k < argv.len() {
-        // `--name=value` as well as `--name value`, as argparse takes them.
+        // `--name=value` as well as `--name value`.
         let (name, mut inline) = match argv[k].split_once('=') {
             Some((n, v)) if n.starts_with("--") => (n.to_owned(), Some(v.to_owned())),
             _ => (argv[k].clone(), None),

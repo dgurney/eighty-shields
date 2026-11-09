@@ -1,11 +1,11 @@
 //! x86-32 blocks to x86-64 ones.
 //!
-//! A block is what QEMU's is, so that its starts and sizes (the coverage, the
-//! known differences' `Ran`) and the number that run (the limit) are the same:
-//! it starts where control jumps to, runs on over any address that other jumps
-//! go to, and ends at a control transfer, a rep string instruction, a popf, or
-//! after 512 instructions or 4064 bytes. So blocks overlap, and code that runs
-//! on into another block's start has a copy of it.
+//! A block starts where control jumps to, runs on over any address that other
+//! jumps go to, and ends at a control transfer, a rep string instruction, a popf,
+//! or after 512 instructions or 4064 bytes. So blocks overlap, and code that runs
+//! on into another block's start has a copy of it. The coverage, the known
+//! differences' `Ran` and the limit count these blocks, so their exact shape is
+//! part of what a run reports.
 
 use std::collections::HashMap;
 
@@ -394,7 +394,7 @@ impl<'a> Translator<'a> {
         // guard page ends. A load dirties nothing however long a run is.
         let lea = MemoryOperand::new(Register::R11, Register::None, 1, 1, 1, false, Register::None);
         self.must(&Instruction::with2(Code::Lea_r64_m, Register::R11, lea).unwrap());
-        // QEMU's hook sees the block that the limit stops, as these do.
+        // The block that the limit stops counts too.
         if self.mode.cover {
             self.cover(guest, size);
         }
@@ -469,7 +469,7 @@ impl<'a> Translator<'a> {
         // The flags don't matter from here: the popfq below replaces them.
         self.must(&Instruction::with2(Code::Test_rm32_imm32, SCRATCH, TF).unwrap());
         let plain = self.short(0x74); // jz
-        // QEMU raises #DB after the next instruction, and hardware TF would
+        // #DB comes after the next guest instruction; hardware TF would come
         // after the next host one.
         let after = self.single_step_stop(next);
         self.trap(1, after);
@@ -761,7 +761,7 @@ impl<'a> Translator<'a> {
         }
     }
 
-    /// QEMU's rep is a block per iteration: its first in the block before it,
+    /// A rep counts as a block per iteration: its first in the block before it,
     /// each other's alone, and one more that finds ecx zero and leaves. The
     /// limit and the coverage count those, with the iterations' count in r9
     /// and what is left of it in rcx.
@@ -953,7 +953,7 @@ impl<'a> Translator<'a> {
                     self.bind(over);
                     return true;
                 }
-                // QEMU stops after an `int`, and does not know an `int1`.
+                // A guest's `int` stops after itself, and `int1` is invalid.
                 match m {
                     Mnemonic::Int3 => self.trap(3, next),
                     Mnemonic::Int => self.trap(i.immediate8() as u32, next),
@@ -1112,7 +1112,7 @@ impl<'a> Translator<'a> {
     }
 
     /// `fnstenv` and `fnsave`, which store the hardware's control word and
-    /// the host's address of the last instruction: QEMU's fields are zero.
+    /// the host's address of the last instruction: the guest finds zero in those.
     fn save_env(&mut self, i: &Instruction, guest: u32) {
         let Some(mem) = self.operand(i) else {
             self.unsupported(i, guest);
@@ -1169,7 +1169,7 @@ impl<'a> Translator<'a> {
 
     fn segment_move(&mut self, i: &Instruction, guest: u32) {
         // Reads of a segment register take the value the guest sees, the
-        // same as Windows' selectors (`lift.py`'s SEGREG). Nothing the game
+        // same as Windows' selectors (the lifter's `segreg`). Nothing the game
         // does loads them.
         if i.op1_kind() != OpKind::Register || !is_segment(i.op1_register()) {
             self.unsupported(i, guest);
@@ -1425,7 +1425,7 @@ fn addr16(i: &Instruction) -> bool {
         || (i.memory_base() == Register::None && i.memory_index() == Register::None && i.memory_displ_size() == 2)
 }
 
-/// What user-mode code may not run, which ends QEMU's block too.
+/// What user-mode code may not run, which ends its block too.
 fn is_privileged(i: &Instruction) -> bool {
     matches!(
         i.mnemonic(),
@@ -1500,8 +1500,8 @@ fn is_string_form(i: &Instruction) -> bool {
     )
 }
 
-/// Whether the instruction ends its block, by a control transfer or as QEMU's
-/// does.
+/// Whether the instruction ends its block: a control transfer, or one of the
+/// others that do.
 fn ends_block(i: &Instruction) -> bool {
     !matches!(i.flow_control(), FlowControl::Next) && i.mnemonic() != Mnemonic::Into
         || matches!(i.mnemonic(), Mnemonic::Popfd | Mnemonic::Popf | Mnemonic::Pause)

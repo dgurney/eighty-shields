@@ -268,8 +268,8 @@ impl Engine {
         a.wrapping_sub(self.code_base) < self.code.len() as u32
     }
 
-    /// Runs from `entry`, with the block limit counted from the way in that
-    /// QEMU's run has. `folds` takes the events of the log as they come. Not
+    /// Runs from `entry`, with the block limit counted from the way in.
+    /// `folds` takes the events of the log as they come. Not
     /// a method: signals change the engine while this waits for the code.
     pub fn run(mode: Mode, entry: u32, regs: [u32; 8], x87: &X87, mxcsr: u32, max_blocks: u64, folds: *mut Folds) -> ([u32; 8], X87) {
         engine().translations(mode);
@@ -499,7 +499,7 @@ impl Engine {
     }
 
     /// A string instruction that faults after more iterations than the limit
-    /// leaves: QEMU stops at the limit first. Whether that is so.
+    /// leaves stops at the limit first. Whether that is so.
     fn string_stop(&mut self, gr: &mut [i64; 23]) -> bool {
         let rip = gr[libc::REG_RIP as usize] as u64;
         let Some((_, op)) = self.site_at(rip) else { return false };
@@ -516,7 +516,7 @@ impl Engine {
     }
 
     /// An access that faults for good: where, and whether a read, which is
-    /// what QEMU says first of an instruction that reads and writes.
+    /// what an instruction that reads and writes does first.
     fn fault_stop(&mut self, rip: u64, guest: u32, gr: &[i64; 23]) {
         let err = gr[libc::REG_ERR as usize];
         self.eip = self.guest_ip_at(rip);
@@ -527,7 +527,7 @@ impl Engine {
         let mut factory = InstructionInfoFactory::new();
         let info = factory.info(&i);
         let rmw = info.used_memory().iter().any(|m| matches!(m.access(), OpAccess::ReadWrite | OpAccess::ReadCondWrite));
-        // The hardware tells of the page that faults, QEMU of the access.
+        // The hardware tells of the page that faults; a state's result names the access.
         let mut address = guest;
         if guest & (PAGE - 1) == 0 && (0..i.op_count()).any(|k| i.op_kind(k) == OpKind::Memory) {
             let at = |r: Register| -> u32 {
@@ -657,9 +657,9 @@ impl Engine {
         Ok(())
     }
 
-    /// A string instruction's iterations, one at a time, as QEMU's blocks
-    /// are; with `hits`, here is where the blocks count. Registers stay
-    /// precise for a fault.
+    /// A string instruction's iterations, one at a time, each a block; with
+    /// `hits`, here is where the blocks count. Registers stay precise for a
+    /// fault.
     fn run_string(&mut self, op: &StringOp, r: &mut StringRegs, eip: u32, hits: bool) -> Result<(), Stop> {
         let width: u32 = if op.addr16 { 0xFFFF } else { u32::MAX };
         let down = r.flags & 0x400 != 0;
@@ -821,9 +821,9 @@ fn cmp_flags(flags: u64, a: u32, b: u32, size: u32) -> u64 {
     (flags & !ARITHMETIC) | (out & ARITHMETIC)
 }
 
-/// What a guest's `cpuid` finds: QEMU's, which the reference has always shown
-/// it, whichever host runs this. By leaf, then Unicorn's answer to the last
-/// basic leaf for all that it does not know.
+/// What a guest's `cpuid` finds: a fixed answer, so that no state depends on
+/// the host's CPU. By leaf, then the last basic leaf's answer for all that it
+/// does not know.
 fn cpuid(leaf: u32, sub: u32) -> [u32; 4] {
     const LAST: [u32; 4] = [0x7, 0x240, 0x340, 0];
     match leaf {
@@ -892,7 +892,7 @@ unsafe extern "C" fn dbt_helper_rs(ctx: *mut Context, what: u32, eip: u32) -> u3
                 c.guest_mxcsr = v;
                 // What it rounds with, but every exception masked.
                 let real = v | 0x1F80;
-                // The host's reserved bits raise #GP, of which QEMU knows nothing.
+                // A guest's value in the host's reserved bits would raise #GP.
                 let real = real & 0xFFFF;
                 unsafe { asm!("ldmxcsr [{}]", in(reg) &real, options(nostack, readonly)) };
                 0

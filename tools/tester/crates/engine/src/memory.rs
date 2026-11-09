@@ -494,8 +494,8 @@ impl Side {
 mod tests {
     use super::*;
 
-    // What fill_unit.cpp was to the C++ driver's vector fill: an oracle of its own that also
-    // checks the bytes past the end and the next counter, which demand pages rely on. `Fill`
+    // The fill word by word, against the vector fill: this also checks the bytes past the end
+    // and the next counter, which demand pages rely on. `Fill`
     // takes the vector path where the CPU has it and the region's words are a power of two.
     fn scalar(out: &mut [u32], counter: &mut u64, base: u32, words: u32, small: bool, fp: bool) {
         for (k, slot) in out.iter_mut().enumerate() {

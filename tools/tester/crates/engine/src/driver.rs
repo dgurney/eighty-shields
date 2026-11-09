@@ -41,10 +41,10 @@ use crate::memory::{Fill, GDT, MAGIC, OPT_COVER, OPT_FUNC, OPT_IMAGE, OPT_NO_DEM
 use crate::results::{Counts, Sink, TextSink};
 use crate::spec::{self, Allow, KIND_STATUS, Ran, State, Test, hx};
 
-/// Where the stubs of exit read (gen_overrides.EXIT): unmapped.
+/// Where the stubs of exit read: unmapped.
 pub const EXIT: u32 = 0x0E0E_0000;
-/// Windows' selectors (as lift.py's SEGREG reads them): user-mode code and
-/// flat data, the TEB in FS, and a ring-0 stack for Unicorn's way in.
+/// Windows' selectors (as the lifter's `segreg` reads them): user-mode code and
+/// flat data, the TEB in FS, and ring-0 data, for the descriptors' page.
 pub const SEL_CS: u32 = 0x23;
 pub const SEL_DATA: u32 = 0x2B;
 pub const SEL_FS: u32 = 0x53;
@@ -53,7 +53,7 @@ pub const SEL_SS0: u32 = 0x18;
 /// recurses on the host stack as the guest code does on its own, with larger
 /// frames: the game gives a guest thread 16 times its guest stack
 /// (hle::host_stack_for), and so does the driver, for the largest guest stack
-/// of the tester's layouts (harness.py: STACK_SIZE and DEEP_STACK_SIZE).
+/// of the tester's layouts (harness::STACK_SIZE and DEEP_STACK_SIZE).
 const HOST_STACK: usize = 16 * (0x18000 + 0xF8000);
 const SIGNAL_STACK: usize = 1 << 20;
 
@@ -349,9 +349,8 @@ pub fn mode_of(t: &Test, gl: &Globals, trace: bool) -> Mode {
 }
 
 /// The state's x87 registers and the SSE control register, as the reference
-/// starts with them. Without an X line those Unicorn's reset leaves, all zero
-/// (so a precision of 24 bits), but for the tags, which it calls valid: the
-/// hardware's say empty, so that its stack has room to push.
+/// starts with them. Without an X line all zero (so a precision of 24 bits), and
+/// every register empty, so that its stack has room to push.
 pub fn x87_of(s: &State) -> (X87, u32) {
     let x = match &s.x87 {
         Some(x) => X87 { cw: x.cw as u16, sw: x.sw as u16, tag: x.tag as u16, st: x.regs.map(to_f80) },
@@ -482,11 +481,11 @@ impl TestRun {
 
         // The reference's run, which all the variants are compared against.
         if gl.cfg.print {
-            eprintln!("  uc state {:x} {:x}", t.variants[0].id, number);
+            eprintln!("  state {:x} {:x}", t.variants[0].id, number);
         }
         let reference_start = Instant::now();
-        let mut u = run_reference(t, s, std::ptr::null_mut());
-        self.limit_micros = lifted_limit(t, reference_start.elapsed(), u.status == "ok");
+        let mut rf = run_reference(t, s, std::ptr::null_mut());
+        self.limit_micros = lifted_limit(t, reference_start.elapsed(), rf.status == "ok");
         let mut ran: Vec<(u32, u32)> = Vec::new();
         let mode = mode_of(t, gl, false);
         if self.needs_ran {
@@ -514,23 +513,23 @@ impl TestRun {
             // Every state not compared: a whole function's state that the
             // original does not run to its end is one that the game does not
             // make (tests/README.md, "Reachable states").
-            let skip = |why: &str, l_status: &str, l_fault: u64, u: &Final| {
-                g().sink.not_compared(var.id, number as u32, why, l_status, &u.status, l_fault, u.fault, u.eip);
+            let skip = |why: &str, l_status: &str, l_fault: u64, rf: &Final| {
+                g().sink.not_compared(var.id, number as u32, why, l_status, &rf.status, l_fault, rf.fault, rf.eip);
             };
             if v > 0 {
                 fill_lifted(t, s);
             }
-            if u.status == "timeout" {
+            if rf.status == "timeout" {
                 // Not run on the lifted side, which might run into its own
                 // limit. Snippets end by construction, so there the test is
                 // broken; a function may not end from a random state.
                 if t.opts & OPT_FUNC != 0 {
                     self.counts[v].inconclusive += 1;
-                    skip("inconclusive", "-", 0, &u);
+                    skip("inconclusive", "-", 0, &rf);
                 } else {
                     let n = &mut self.counts[v];
                     if n.fail < self.max_print {
-                        g().sink.differs(false, var.id, number as u32, &format!(" status=-/timeout eip={:x}", u.eip), None);
+                        g().sink.differs(false, var.id, number as u32, &format!(" status=-/timeout eip={:x}", rf.eip), None);
                     }
                     n.fail += 1;
                 }
@@ -549,14 +548,14 @@ impl TestRun {
             // the call, which is compared as a return's. Nothing sees the
             // registers that the process ends with, nor the depth it was
             // called at.
-            let exits = l.status == "fault" && u.status == "fault" && l.fault == EXIT as u64 && u.fault == EXIT as u64;
+            let exits = l.status == "fault" && rf.status == "fault" && l.fault == EXIT as u64 && rf.fault == EXIT as u64;
             if exits {
                 l.status = Cow::Borrowed("ok");
-                l.regs = u.regs;
+                l.regs = rf.regs;
             }
-            let saved_u_status = u.status.clone();
+            let saved_status = rf.status.clone();
             if exits {
-                u.status = Cow::Borrowed("ok");
+                rf.status = Cow::Borrowed("ok");
             }
             lifted::set_redirects(&[]);
             // Where the original's run shows no precondition of a c line, the
@@ -573,12 +572,12 @@ impl TestRun {
                 garbage_call = true;
             }
             if t.opts & OPT_FUNC != 0
-                && (u.status == "wild"
-                    || u.bad_return
-                    || (u.status == "fault" && u.fault_read && l.status == "ok")
-                    || (no_function && u.status != "ok")
+                && (rf.status == "wild"
+                    || rf.bad_return
+                    || (rf.status == "fault" && rf.fault_read && l.status == "ok")
+                    || (no_function && rf.status != "ok")
                     || garbage_call
-                    || (t.opts & OPT_X87 != 0 && u.sw & 0x40 != 0 && s.x87_or_empty().sw & 0x40 == 0))
+                    || (t.opts & OPT_X87 != 0 && rf.sw & 0x40 != 0 && s.x87_or_empty().sw & 0x40 == 0))
             {
                 // Inconclusive: a whole function returned through a slot that
                 // did not hold its return address (the lifted code returns
@@ -593,19 +592,19 @@ impl TestRun {
                 // stack under/overflowed (the function expected different x87
                 // arguments; tags are not modelled).
                 self.counts[v].inconclusive += 1;
-                skip("inconclusive", &l.status, l.fault, &u);
+                skip("inconclusive", &l.status, l.fault, &rf);
                 if exits {
-                    u.status = saved_u_status;
+                    rf.status = saved_status;
                 }
                 continue;
             }
             let bad;
             let mut faults = None;
-            if l.status != u.status {
-                d = format!(" status={}/{}", l.status, u.status);
-                if l.status == "fault" || u.status == "fault" {
-                    d.push_str(&format!(" fault={:x}/{:x}", l.fault, u.fault));
-                    faults = Some((l.fault, u.fault));
+            if l.status != rf.status {
+                d = format!(" status={}/{}", l.status, rf.status);
+                if l.status == "fault" || rf.status == "fault" {
+                    d.push_str(&format!(" fault={:x}/{:x}", l.fault, rf.fault));
+                    faults = Some((l.fault, rf.fault));
                 }
                 bad = allow.kinds & KIND_STATUS == 0;
             } else if l.status == "ok" {
@@ -616,19 +615,19 @@ impl TestRun {
                     regions: &gl.fill.regions,
                     show: gl.cfg.show,
                 };
-                bad = diff(t, s, &l, &u, &gl.folds, allow, &mut sides, &mut d);
+                bad = diff(t, s, &l, &rf, &gl.folds, allow, &mut sides, &mut d);
             } else {
                 // Both trapped the same way. Fault addresses are not compared:
                 // the compiled code may reorder independent loads.
                 self.counts[v].trapped += 1;
-                skip("trapped", &l.status, l.fault, &u);
+                skip("trapped", &l.status, l.fault, &rf);
                 if exits {
-                    u.status = saved_u_status;
+                    rf.status = saved_status;
                 }
                 continue;
             }
             if exits {
-                u.status = saved_u_status;
+                rf.status = saved_status;
             }
             if let Some((lo, hi)) = gl.cfg.dump {
                 // Both sides' words in [lo, hi), for debugging (README.md).
@@ -753,7 +752,7 @@ pub fn trace_fill(t: &Test, s: &State, a: &FillRun, b: &FillRun, seed: u64) -> (
     fill_regions(t, s, seed, true);
     let gl = g();
     let mut tr = FillTrace::new(a, b, &gl.fill, gl.code_base);
-    // The way in that Unicorn's runs had, whose block its traces show.
+    // The way in, a block of every trace.
     tr.blocks.push(USER_ENTRY);
     let f = run_reference(t, s, &mut tr);
     (tr, f.status.into_owned())
@@ -855,9 +854,8 @@ pub fn setup(layout: Layout, sink: Box<dyn Sink>) {
         side.commit(GDT, PAGE);
     }
 
-    // Unicorn has no FS base register in 32-bit mode: load FS from a GDT,
-    // which also holds the user-mode descriptors. Its page is the same on
-    // every side, and diff compares it.
+    // The descriptors of a 32-bit task, on a page of guest memory that is the
+    // same on every side and that diff compares, so a wild store into it shows.
     let desc = |base: u32, access: u64| {
         let limit = 0xFFFFFu64;
         (limit & 0xFFFF)

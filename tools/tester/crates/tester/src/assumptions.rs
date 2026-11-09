@@ -221,8 +221,8 @@ const MAGIC_SIZE: u32 = 0x20000;
 /// keeps the caller's precision shows.
 const INITIAL_CW: [u16; 6] = [0x027F, 0x037F, 0x007F, 0x0E7F, 0x0F7F, 0x087F];
 const PC_NAMES: [&str; 4] = ["24", "reserved", "53", "64"];
-/// Blocks, where Python's Unicorn counted 200000 instructions: a block has at least
-/// one, so no run stops sooner than there. On the game no run comes near either.
+/// Blocks: a block has at least one instruction, so no run stops before 200000 of
+/// those. On the game no run comes near either.
 const LIMIT: u64 = 200_000;
 
 /// (run, initial control word, loaded control word) of one time a site ran.
@@ -351,7 +351,7 @@ impl Runner {
             let word = if k == 0 { ret } else { word };
             unsafe { side.at(esp + 4 * k).cast::<u32>().write_unaligned(word) };
         }
-        // In the context's order, in which Python drew them too.
+        // In the context's order.
         let regs: [u32; 8] = std::array::from_fn(|k| if k == 4 { esp } else { rand_word(rng, esp) });
         let zf = rng.choice(&[0u64, 0x40]);
         let cf = rng.choice(&[0u64, 1]);
@@ -579,7 +579,7 @@ fn classify(hits: &[Hit]) -> String {
 /// Each function's final flag liveness: the recompiler's own fixed point of flags
 /// read on entry and returned in flags, through any number of calls and tail jumps
 /// (an error where they cannot be passed). It marks `prog` with what it finds, which
-/// `Checker::flags` reads. Here a function's liveness stands for Python's lifter.
+/// `Checker::flags` reads.
 pub fn flag_lifters(prog: &mut Program) -> Res<FxMap<u32, Liveness>> {
     analyze_flags(prog)
 }

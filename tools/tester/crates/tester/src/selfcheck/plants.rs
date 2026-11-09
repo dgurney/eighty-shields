@@ -411,10 +411,10 @@ CIV3_HAND_WRITTEN(strcmp);
 	for (const Key& k : keys) write_key(c, setup, k);
 	write_number(c, format_key(c), 2, 0);
 "#, 1)]), fails: true },
-    // The engine's Windows file box (file_dialog.py).
+    // The engine's Windows file box.
     Plant { name: "file_dialog_open", bug: r#"gives the path where the name is asked for"#, code: File("engine/file_dialog.cpp", &[(r#"name ? d.title().addr : d.file().addr"#, r#"d.file().addr"#, 1)]), fails: true },
     Plant { name: "file_dialog_save", bug: r#"keeps the folder in the file's name"#, code: File("engine/file_dialog.cpp", &[(r#"slash == std::string::npos ? *chosen : chosen->substr(slash + 1)"#, r#"*chosen"#, 1)]), fails: true },
-    // The engine's INI file (ini_file.py).
+    // The engine's INI file.
     Plant { name: "ini_file_path", bug: r#"takes a folder and name of 0x200 bytes for too long"#, code: File("engine/ini_file.cpp", &[(r#"name.size() + 1 > sizeof"#, r#"name.size() + 1 >= sizeof"#, 1)]), fails: true },
     // What the game asks of its install.
     Plant { name: "min_install", bug: r#"says the install is a minimal one"#, code: File("game/install.cpp", &[(r#"{ return false; }"#, r#"{ return true; }"#, 1)]), fails: true },
@@ -426,14 +426,14 @@ CIV3_HAND_WRITTEN(strcmp);
     // one caller, WinMain (0x0056c2d3 on), passes 1024 (the default),
     // GetSystemMetrics' width clamped to 1024..8192, 1152, 1280 or 1600.
     Plant { name: "fonts_init", bug: r#"makes the bold font of the screen's size plain"#, code: File("game/install.cpp", &[(r#"set_font(c, 6, size, 1);"#, r#"set_font(c, 6, size, 0);"#, 1)]), fails: true },
-    // Where the game's files are (paths.py).
+    // Where the game's files are.
     Plant { name: "scenario_resolve", bug: r#"looks in Civilization III's folder before Play the World's"#, code: File("game/paths.cpp", &[(r#"direct<scenario_ptw_folder>(c, scenario).addr))) return found;
 	if (try_at(text(c, direct<scenario_civ3_folder>"#, r#"direct<scenario_civ3_folder>(c, scenario).addr))) return found;
 	if (try_at(text(c, direct<scenario_ptw_folder>"#, 1)]), fails: true },
     Plant { name: "scenario_resolve", bug: r#"adds a '\' after an empty search folder whatever the byte before"#, code: File("game/paths.cpp", &[(r#"dir.empty() ? rd8(c, found - 1)"#, r#"dir.empty() ? 0"#, 1)]), fails: true },
     Plant { name: "scenario_set_folder", bug: r#"keeps the extension's dot"#, code: File("game/paths.cpp", &[(r#"dir.resize(dot);"#, r#"dir.resize(dot + 1);"#, 1)]), fails: true },
     Plant { name: "scenario_find_folder", bug: r#"takes a file of the name whatever its bytes"#, code: File("game/paths.cpp", &[(r#"&& file_adler32(c, local, depth) == sum;"#, r#"&& (file_adler32(c, local, depth), true);"#, 1)]), fails: true },
-    // Saved games and the files compressed through the DCL (saves.py).
+    // Saved games and the files compressed through the DCL.
     Plant { name: "dcl_read_file", bug: r#"and dcl_write_file keep the count in the size's slot"#, code: File("game/save.cpp", &[(r#"count_slot = c.esp + 0xc;"#, r#"count_slot = c.esp + 8;"#, 2)]), fails: true },
     Plant { name: "compress_file", bug: r#"puts the temporary file in the place of the path whatever the out"#, code: File("game/save.cpp", &[(r#"replace(c, temp, out.addr ? out : path, depth);"#, r#"replace(c, temp, path, depth);"#, 1)]), fails: true },
     Plant { name: "decompress_file", bug: r#"reads the temporary file whatever explode gives"#, code: File("game/save.cpp", &[(r#"	if (r != dcl::ok) return path;
@@ -445,11 +445,11 @@ CIV3_HAND_WRITTEN(strcmp);
     Plant { name: "load_game", bug: r#"takes the minor version 1"#, code: File("game/save.cpp", &[(r#"if (minor == 1) return refused;"#, r#"if (minor == 2) return refused;"#, 1)]), fails: true },
     Plant { name: "save_present_with_guid", bug: r#"takes a format without a GUID"#, code: File("game/save.cpp", &[(r#"number() >= SaveHeader::first_minor_with_guid &&"#, r#""#, 1)]), fails: true },
     Plant { name: "save_game_dialog", bug: r#"saves the game uncompressed"#, code: File("game/save.cpp", &[(r#"direct_at<save_game>(c, depth, chosen, true, 0u)"#, r#"direct_at<save_game>(c, depth, chosen, false, 0u)"#, 1)]), fails: true },
-    // The autosaves (autosaves.py).
+    // The autosaves.
     Plant { name: "autosave", bug: r#"keeps the autosave of the turn after the last it removes"#, code: File("game/save.cpp", &[(r#"if (oldest > 0) {"#, r#"if (oldest > 1) {"#, 1)]), fails: true },
     Plant { name: "autosave", bug: r#"removes the autosave of the turn after the oldest"#, code: File("game/save.cpp", &[(r#"direct_at<date::set_turn>(c, depth, date, oldest)"#, r#"direct_at<date::set_turn>(c, depth, date, oldest + 1)"#, 1)]), fails: true },
     Plant { name: "remove_autosaves", bug: r#"removes the names it finds outside the folder"#, code: File("game/save.cpp", &[(r#"folder + std::string(data.name().get())"#, r#"std::string(data.name().get())"#, 1)]), fails: true },
-    // The scenario file (scenario_file.py).
+    // The scenario file.
     Plant { name: "scenario_load_file", bug: r#"skips a CULT section of an old file without its 8 bytes more"#, code: File("game/biq/scenario_file.cpp", &[(r#"if (tag == biq::Culture::tag && biq::Version"#, r#"if (tag == biq::Era::tag && biq::Version"#, 1)]), fails: true },
     Plant { name: "scenario_load_file", bug: r#"takes the major version 13"#, code: File("game/biq/scenario_file.cpp", &[(r#"major > newest_major) r = bad_version;"#, r#"major > newest_major + 1) r = bad_version;"#, 1)]), fails: true },
     Plant { name: "scenario_load_file", bug: r#"counts the techs of no era"#, code: File("game/biq/scenario_file.cpp", &[(r#"era() != -1) ++s.dated_tech_count();"#, r#"era() != 0) ++s.dated_tech_count();"#, 1)]), fails: true },
