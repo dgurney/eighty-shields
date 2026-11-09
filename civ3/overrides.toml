@@ -18581,7 +18581,7 @@ level = "native"
 
 [military_advisor_draw_map]
 address = 0x00570010
-args = ["ecx=military-form", "only-of:0,1", "only-of:-1,0,5", "only-of:-1,0,7"]
+args = ["ecx=military-form", "only-of:0,1", "military-tile-x", "military-tile-y"]
 globals = { player_palettes = "image", unit_icons = "image", advisor_background = "image", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", map = "map-world", screen_player = "only-of:1,2" }
 returns = "none"
 level = "native"

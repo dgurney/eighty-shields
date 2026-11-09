@@ -19,7 +19,7 @@ use civ3_gen_core::registry::Module;
 use civ3_gen_stubs::consts::{ART_SIZE, SPAWNED_UNIT};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_units::city_queries::CityQuery;
-use civ3_gen_units::unit_queries::{UnitRules, FULL_UNIT_SIZE};
+use civ3_gen_units::unit_queries::{UnitRules, FULL_UNIT_SIZE, TYPE_ABILITIES};
 use civ3_gen_world::world::unit_init;
 use civ3_gen_units::{place as place_bytes, place_sparse};
 use civ3_gen_world::cx::Cx;
@@ -28,6 +28,9 @@ const FORM_SIZE: usize = 0x28E00;
 const SURFACE: i64 = 0x274;
 const ROW: i64 = 0x1C;
 const SURFACE_SIZE: usize = 0x340;
+const WINDOW_FLAGS: usize = 0x9C;
+const WINDOW_AREA: usize = 0x1AC;
+const WINDOW_PLACE: usize = 0x1BC;
 const PLAYER_RACE: i64 = 0x20;
 const TYPE_MOVEMENT: i64 = 0x70;
 const PLAYER_GOVERNMENT: i64 = 0xA0;
@@ -87,6 +90,15 @@ fn first_unit(cx: &mut Cx) -> i64 {
     0
 }
 
+fn map_size(cx: &Cx) -> (i64, i64) {
+    cx.ctx.world_map.as_ref().map_or((0, 0), |m| (m.width, m.height))
+}
+
+fn on_map(cx: &Cx, x: i64, y: i64) -> bool {
+    let (width, height) = map_size(cx);
+    x >= 0 && x < width && y >= 0 && y < height
+}
+
 // Zeros in the bytes of a record that no write holds.
 fn zero_unset(cx: &mut Cx, at: i64, size: i64) {
     for o in 0..size {
@@ -139,8 +151,18 @@ fn world(cx: &mut Cx) -> R<()> {
     if types_at != 0 {
         // Where the upgrade type's stub answers none, which the game's menu doesn't ask (its item needs a
         // type to upgrade to), the name it reads before the first.
-        if rules.is_some() && cx.st.read_written(types_at - 0x138 + 8, 1).is_none() {
-            cx.st.write(types_at - 0x138 + 8, b"\0");
+        if rules.is_some() {
+            // Other things of the state may lie there: the name ends at the first byte none of them holds.
+            let mut at = types_at - 0x138 + 8;
+            while let Some(byte) = cx.st.read_written(at, 1) {
+                if byte[0] == 0 {
+                    break;
+                }
+                at += 1;
+            }
+            if cx.st.read_written(at, 1).is_none() {
+                cx.st.write(at, b"\0");
+            }
         }
         for t in 0..types {
             let record = types_at + 0x138 * t;
@@ -148,6 +170,11 @@ fn world(cx: &mut Cx) -> R<()> {
             let family = if t > 0 && cx.rng.random() < 0.2 { 0 } else { -1 };
             cx.st.write(record + 0xA0, &d(family));
             cx.st.write(record + 0x48, &d(cx.rng.choice(&[0, 0, 2])));
+            // Some are leaders (ability 0x13), whom the leaders' panel lists.
+            if cx.rng.random() < 0.4 {
+                let abilities = cx.st.read_word32(record + TYPE_ABILITIES).unwrap_or(0) | 1 << 0x13;
+                cx.st.write32(record + TYPE_ABILITIES, abilities);
+            }
             // The stats a unit's menu shows (attack, defence, moves): a record's own, whatever its world
             // has not set.
             zero_unset(cx, record + 0x3C, 0x10);
@@ -206,11 +233,23 @@ fn form(cx: &mut Cx) -> R<i64> {
     data.put(0x28CF4, &words(&[0, 2, 0, 5, 1, 0, 2, 0, 5, 1, 0, 0]));
     data.put(0x28D24, &words(&[2, 2, 1, 2]));
     // The unit or the city the pointer last lit, by the draw's choice.
-    let pointed = if cx.rng.random() < 0.5 { first_unit(cx) } else { 0 };
+    // One on the map: the game's are, and the map's offset leaves its outputs unset off it (0x0057a7b1).
+    let mut pointed = if cx.rng.random() < 0.5 { first_unit(cx) } else { 0 };
+    if pointed != 0 {
+        let x = cx.st.read_word32(pointed + 0x24).unwrap_or(-1) as u32 as i32 as i64;
+        let y = cx.st.read_word32(pointed + 0x28).unwrap_or(-1) as u32 as i32 as i64;
+        if !on_map(cx, x, y) {
+            pointed = 0;
+        }
+    }
     data.put(0x35B4, &d(pointed));
     if pointed == 0 && cx.rng.random() < 0.6 {
         if let Some(q) = cx.ctx.get::<CityQuery>().cloned() {
-            data.put(0x35BC, &d(q.cities[0]));
+            let city = q.cities[0];
+            let place = cx.st.read_word32(city + 0x24).unwrap_or(-1) as u32;
+            if on_map(cx, (place & 0xFFFF) as u16 as i16 as i64, (place >> 16) as u16 as i16 as i64) {
+                data.put(0x35BC, &d(city));
+            }
         }
     }
     data.put(0x35B8, &d(pointed & -2 * cx.rng.randrange_to(2)));
@@ -221,9 +260,16 @@ fn form(cx: &mut Cx) -> R<i64> {
         data.put(LABELS + LABEL_SIZE * k, format!("L{k}\0").as_bytes());
     }
     // The window it is in, as the advisors' form is.
-    let mut parent = Sparse::new(0x10);
+    let mut parent = Sparse::new(0x1D0);
     parent.put(0, &d(table(cx, &[(0xD4, "thiscall1")])?));
+    parent.put(WINDOW_FLAGS, &d(0));
+    parent.put(WINDOW_AREA, &words(&[0, 0]));
+    parent.put(WINDOW_PLACE, &words(&[0, 0]));
     data.put(0x130, &d(place_sparse(cx, &parent)?));
+    // Its place in that window, which a menu opens by (window_to_screen): inside it, or by its own.
+    data.put(WINDOW_FLAGS, &d(cx.rng.choice(&[0, 0x20, 0x8020])));
+    data.put(WINDOW_AREA, &words(&[0, 0]));
+    data.put(WINDOW_PLACE, &words(&[0, 0]));
     // The surface as the form's constructor leaves it, with no font of its own yet.
     data.put(SURFACE as usize, &vec![0; SURFACE_SIZE]);
     // The first leader it remembers, one of the list's units, or none (as its constructor and a new list).
@@ -322,12 +368,14 @@ fn form(cx: &mut Cx) -> R<i64> {
     // The map's view: how it fits (0x84c), the room it has (0x850) and its picture's size (0xb10).
     let mut view = Sparse::new(0xB20);
     view.put(0x84C, &d(cx.rng.choice(&[0, 1, 2])));
+    // Its surface (0x858), whose copy to the form's goes through its image's slot 0x40, or none.
+    view.put(0x858 + 4, &d(0));
     view.put(0x850, &words(&[0x2C0, 0x90]));
     view.put(0xB10, &words(&[0x200, 0x70]));
     data.put(MAP, &d(place_sparse(cx, &view)?));
     // The surface's image, whose slot 0xc0 is its transparent colour, or none as it opens.
     let image = if cx.rng.random() < 0.8 {
-        let slots = table(cx, &[(0xC0, "art_size")])?;
+        let slots = table(cx, &[(0x40, "thiscall3"), (0xC0, "art_size")])?;
         place_bytes(cx, &d(slots))?
     } else {
         0
@@ -360,7 +408,7 @@ fn art(cx: &mut Cx) -> R<()> {
         cx.st.write(icons, &d(at));
     }
     if let Some(&back) = cx.places.get("advisor_background") {
-        let image = table(cx, &[(0xD8, "art_size"), (0xDC, "art_size")])?;
+        let image = table(cx, &[(0x40, "thiscall3"), (0xD8, "art_size"), (0xDC, "art_size")])?;
         let image = place_bytes(cx, &d(image))?;
         cx.st.write(back + 4, &d(if cx.rng.random() < 0.8 { image } else { 0 }));
     }
@@ -382,21 +430,14 @@ fn list_rows(cx: &mut Cx) -> R<i64> {
     place_bytes(cx, &bytes)
 }
 
-// What the map's view's tile-to-pixel stub would have written of the point, where the frames have it.
 fn tile_marks(cx: &mut Cx) {
     // And what city_draw_units' stub would have written of how far it drew, in a city row's frame.
-    let (map, row) = match cx.ctx.function.as_str() {
-        "military_advisor_draw_map" => (Some(0), None),
-        "military_advisor_draw_city_row" => (None, Some(0)),
-        "military_advisor_draw_cities" => (None, Some(0x30)),
-        "military_advisor_draw" => (Some(0x20), Some(0x18 + 0x30)),
-                _ => return,
+    let row = match cx.ctx.function.as_str() {
+        "military_advisor_draw_city_row" => Some(0),
+        "military_advisor_draw_cities" => Some(0x30),
+        "military_advisor_draw" => Some(0x18 + 0x30),
+        _ => return,
     };
-    if let Some(depth) = map {
-        for below in [0x14, 0x18] {
-            cx.st.write(ESP0 - ESP_SHIFT - depth - below, &d(cx.rng.randrange_to(0x60)));
-        }
-    }
     if let Some(depth) = row {
         let drawn = cx.rng.choice(&[0, 0x40, 0x180, 0x1C0]);
         cx.st.write(ESP0 - ESP_SHIFT - depth - 0x38C + 0x2C, &d(drawn));
@@ -514,8 +555,17 @@ fn value(cx: &mut Cx, base: &str) -> R<Val> {
         "military-rows" => int(rows(cx)?),
         "military-city" => int(seen_city(cx)?),
         "military-unit" => int(first_unit(cx)),
+        // The tile the map marks: a unit's or a city's, so on the map, or none as a draw with no point
+        // passes (0x00573867): the map's offset leaves its outputs unset off the map (0x0057a7b1).
+        "military-tile-x" => {
+            let (width, height) = map_size(cx);
+            let (width, height) = (width.max(1), height.max(1));
+            let (x, y) = if cx.rng.random() < 0.2 { (-1, -1) } else { (cx.rng.randrange_to(width), cx.rng.randrange_to(height)) };
+            cx.ctx.set(Pointer(y));
+            int(x)
+        }
         "military-x" => int(pointer_x(cx)),
-        "military-y" => int(cx.ctx.get::<Pointer>().expect("a military-y needs a military-x before it").0),
+        "military-y" | "military-tile-y" => int(cx.ctx.get::<Pointer>().expect("a y needs its x before it").0),
         "military-rect" => int(place_bytes(cx, &words(&[0x67, 0x165, 0x211, 0x192]))?),
         "military-player" => {
             let q = query(cx);
@@ -534,6 +584,8 @@ pub fn module() -> Module {
         kind("military-player", 1, &["thiscall0"]),
         kind("military-unit", 1, &["thiscall0"]),
         kind("military-x", 1, &["thiscall0"]),
+        kind("military-tile-x", 1, &["thiscall0"]),
+        kind("military-tile-y", 1, &["thiscall0"]),
         kind("military-y", 1, &["thiscall0"]),
         kind("military-rect", 1, &["thiscall0"]),
     ];

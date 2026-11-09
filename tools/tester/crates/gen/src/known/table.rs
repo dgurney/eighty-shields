@@ -7,7 +7,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override military_advisor_mouse_move \\| civ3_military_advisor_mouse_move against ",
         reason: "the leaders' cursor set (0x28d34, by 0x0056fc52 on an earlier move) and no region under the pointer (0x0060f240 leaves the local unset, 0x0056fc04 taken): the original tests the unset local at 0x0056fe2b, whatever earlier code left, and keeps the cursor on 6 or 7; the rewrite takes no region and restores it (docs/re/departures.md, \"The military advisor's cursor\"); only the flag and the calls after it can change",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x28d34, size: 0x1 }], stub_traces: true, when: &[Ran { all: &[0x56fe2b], none: &[0x56fc0a], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("ecx"), data: b"\x01", offset: 0x28d34 }], known_fill: true, ..NONE },
-        states: 293,
+        states: 273,
     },
     Known {
         pattern: "^override surface_text_width_n \\| civ3_surface_text_width_n against ",

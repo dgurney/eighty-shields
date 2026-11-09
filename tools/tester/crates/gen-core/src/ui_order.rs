@@ -92,6 +92,8 @@ pub const UI_ORDER: &[&str] = &[
     "military-player",
     "military-x",
     "military-y",
+    "military-tile-x",
+    "military-tile-y",
     "military-unit",
     "military-rect",
     "domestic-form",
