@@ -32,7 +32,7 @@ uint32_t civilopedia_unit_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flag
 void civilopedia_unit_destruct(rc::Cpu& c, CivilopediaEntry self) { destruct(c, self, globals::civilopedia_unit_vtable); }
 
 void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
-	// The text reader and the description's key, where the original's frame
+	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x288;
 	const uint32_t reader = c.esp - reader_at, key = c.esp - 0x268;
@@ -48,7 +48,7 @@ void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
 	}
 	const uint32_t heading = page.font(heading_font), plain = page.font(text_font);
 	page.text_in(heading, page.label(labels::requires_heading), 0x33, 0x20a);
-	int32_t y = page.font_height(heading_font) + 0x21c;
+	int32_t y = page.baseline(heading_font) + 0x21c;
 	page.text(page.label(labels::advances), 0x35, y - 1);
 	bool requires_nothing = true;
 	const int32_t tech = t.required_tech();
@@ -74,7 +74,7 @@ void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
 	// unit's range), then those it has of the rest, which start higher for
 	// more than three lines.
 	page.text_in(heading, page.label(labels::stats), 0x33, 0x1ab);
-	y = page.font_height(heading_font) + 0x1b7;
+	y = page.baseline(heading_font) + 0x1b7;
 	page.format_number(labels::attack, t.attack());
 	y = page.wrapped(temp, 0x33, y, 0x96);
 	page.format_number(labels::defense, t.defence());
