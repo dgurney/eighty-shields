@@ -19,7 +19,7 @@ use civ3_gen_core::registry::Module;
 use civ3_gen_stubs::consts::{ART_SIZE, SPAWNED_UNIT};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_units::city_queries::CityQuery;
-use civ3_gen_units::unit_queries::FULL_UNIT_SIZE;
+use civ3_gen_units::unit_queries::{Query, UnitRules, FULL_UNIT_SIZE};
 use civ3_gen_world::world::unit_init;
 use civ3_gen_units::{place as place_bytes, place_sparse};
 use civ3_gen_world::cx::Cx;
@@ -129,11 +129,21 @@ fn world(cx: &mut Cx) -> R<()> {
     spawned.put(0x38D, &[0]);
     spawned.put_u32(0x40, cx.rng.randrange_to(types));
     spawned.put_u32(0x34, me);
+    spawned.put_u32(0x20, 0x1FF);
+    spawned.put(0x74, &[0]);
     let spawned = place_sparse(cx, &spawned)?;
     cx.st.write(SPAWNED_UNIT, &d(spawned));
-    if q.types_at != 0 {
+    let rules = cx.ctx.get::<UnitRules>().copied();
+    let types_at = rules.map_or(q.types_at, |r| r.types);
+    let types = rules.map_or(types, |r| r.n.max(types));
+    if types_at != 0 {
+        // Where the upgrade type's stub answers none, which the game's menu doesn't ask (its item needs a
+        // type to upgrade to), the name it reads before the first.
+        if rules.is_some() && cx.st.read_written(types_at - 0x138 + 8, 1).is_none() {
+            cx.st.write(types_at - 0x138 + 8, b"\0");
+        }
         for t in 0..types {
-            let record = q.types_at + 0x138 * t;
+            let record = types_at + 0x138 * t;
             cx.st.write(record + 8, b"Spearman\0");
             let family = if t > 0 && cx.rng.random() < 0.2 { 0 } else { -1 };
             cx.st.write(record + 0xA0, &d(family));
