@@ -87,7 +87,9 @@ struct DiplomacyFormLayout {
 	uint8_t pad7[0xef4 - 0xef0];
 	int32_t advice_stays;              // 0x0ef4, 1 from the AI's answer (diplomacy_form_ai_answer), else 0
 	int32_t hovered_box;               // 0x0ef8, the box (Box) the mouse was over at its last move, or -1
-	uint8_t pad8[0xf03 - 0xefc];
+	uint8_t pad8[0xeff - 0xefc];
+	uint8_t can_ask_peace;             // 0x0eff, until the AI refuses peace [guess]
+	uint8_t pad11[0xf03 - 0xf00];
 	// The lists of what each side can trade, by category (Category): whether
 	// it is expanded, opened on each side, and the items of each side that
 	// it has and has not offered.
@@ -103,9 +105,11 @@ struct DiplomacyFormLayout {
 	embed<TripleList> their_offers[32]; // 0x0f80
 	embed<TripleList> our_offers[32];  // 0x1180
 	embed<TripleList> our_choices;     // 0x1380, what the player can say: a message, its argument and the lines it takes
-	int32_t their_message;             // 0x1390, what the other party says
+	// The other party's words: the message, its argument and the lines it
+	// takes.
+	int32_t their_message;             // 0x1390
 	int32_t their_message_arg;         // 0x1394
-	uint8_t pad10[0x139c - 0x1398];
+	int32_t their_message_lines;       // 0x1398
 	gaddr<TradableItem> categories;    // 0x139c, the categories' names, 11
 	// Each category's items (C3X's tradable_diplo_agreements to
 	// tradable_units); the cities' and the units' are 0x200 and 0x2000 by
@@ -149,6 +153,7 @@ static_assert(offsetof(DiplomacyFormLayout, their_proposal) == 0x0ee9);
 static_assert(offsetof(DiplomacyFormLayout, trade_state) == 0x0eec);
 static_assert(offsetof(DiplomacyFormLayout, advice_stays) == 0x0ef4);
 static_assert(offsetof(DiplomacyFormLayout, hovered_box) == 0x0ef8);
+static_assert(offsetof(DiplomacyFormLayout, can_ask_peace) == 0x0eff);
 static_assert(offsetof(DiplomacyFormLayout, expanded) == 0x0f03);
 static_assert(offsetof(DiplomacyFormLayout, our_open) == 0x0f0e);
 static_assert(offsetof(DiplomacyFormLayout, their_open) == 0x0f19);
@@ -179,10 +184,11 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	            drawn_advice, drawn_expressions, open, meeting, outcome, hovered_choice, hovered_ours, hovered_theirs,
 	            hovered_their_offer, hovered_our_offer, first_ours, first_theirs, first_their_offer, first_our_offer,
 	            first_deal, mode, fade_time, advice_shade, advice_time, advice_fades, their_proposal, trade_state,
-	            advice_stays, hovered_box, expanded, our_open, their_open, our_counts, their_counts, book_cursor,
-	            their_offers, our_offers, our_choices, their_message, their_message_arg, categories, items, moods, boxes,
-	            talk_art, proposal_art, trade_art, up_arrow, down_arrow, person_art, expanded_icons, icons, advice_box,
-	            leader_surface, leader, expression, hovered_expression)
+	            advice_stays, hovered_box, can_ask_peace, expanded, our_open, their_open, our_counts, their_counts,
+	            book_cursor, their_offers, our_offers, our_choices, their_message, their_message_arg,
+	            their_message_lines, categories, items, moods, boxes, talk_art, proposal_art, trade_art, up_arrow,
+	            down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface, leader, expression,
+	            hovered_expression)
 
 	// The categories of what can be traded (C3X's TradableItemKind), which
 	// are an offer's kinds too.

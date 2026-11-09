@@ -1025,6 +1025,10 @@ str_dipl_military_more = { address = 0x006843a8, size = 31 }
 str_dipl_trade_has_route_surplus = { address = 0x006843c8, size = 36 }
 str_dipl_trade_has_route_them = { address = 0x006843ec, size = 33 }
 str_dipl_trade_has_route = { address = 0x00684410, size = 28 }
+str_dipl_trade_our_embargo = { address = 0x0072a444, size = 28 }
+str_dipl_trade_their_embargo = { address = 0x0072a424, size = 30 }
+str_dipl_trade_land = { address = 0x0072a40c, size = 22 }
+str_dipl_trade_water = { address = 0x0072a3f4, size = 23 }
 str_dipl_foreign_betrayal = { address = 0x0068442c, size = 28 }
 str_dipl_foreign_liar = { address = 0x00684448, size = 24 }
 str_dipl_foreign_have_not_met = { address = 0x00684460, size = 32 }
@@ -21002,16 +21006,19 @@ level = "native"
 # What the diplomacy screen asks of the AI (civ3/game/ai_diplomacy.cpp), in
 # the world of its proposals: a loan, a right of passage, its terms for
 # peace, what makes up a deal, and whether the other's units crowd it.
+# The diplomacy form's handler, their one caller, pushes its zero register
+# and 1 for the two flags (0x005080e1, 0x00508325), and another player
+# than the screen's.
 [player_ai_propose_loan]
 address = 0x0043c9b0
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "only-of:1"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
 [player_ai_propose_passage]
 address = 0x0043dab0
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "only-of:1"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -21023,6 +21030,9 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
+# The handler's three calls push its zero register for the random
+# adjustment, and 1, 0 or a register that holds either for the two flags
+# (0x00507b16, 0x00507cf5, 0x00507ddd).
 [player_ai_make_up_deal]
 address = 0x0043bcd0
 args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "bool", "bool"]
@@ -21037,6 +21047,59 @@ args = ["ecx=phase-trader", "phase-rival"]
 globals = { map = "map-world" }
 returns = "eax"
 level = "native"
+
+# The diplomacy screen's deals (civ3/ui/diplomacy_deal.cpp), on the screen
+# of a players' world: the player's request for peace, the deal made, a
+# proposal put to the AI and the foreign advisor's word on trade; whether
+# two capitals share a landmass; and a network game's messages of a deal and
+# of peace between alliances.
+[diplomacy_form_ask_peace]
+address = 0x00516e80
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_wrap_state = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_accept_deal]
+address = 0x005171f0
+args = ["ecx=diplomacy-form", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4" }
+returns = "none"
+level = "native"
+
+# The proposal's kind, as the handler's four calls push it: its zero
+# register (0x00507abc, and the call at 0x00507b00), 1 (0x00507bf2) and 2
+# (0x00507daf).
+[diplomacy_form_propose_deal]
+address = 0x00517610
+args = ["ecx=diplomacy-form", "only-of:0,1,2"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4", text_wrap_state = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_advise_trade]
+address = 0x00517ee0
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_dipl_trade_our_embargo = "image", str_dipl_trade_their_embargo = "image", str_dipl_trade_land = "image", str_dipl_trade_water = "image" }
+returns = "none"
+level = "native"
+
+[player_capitals_share_landmass]
+address = 0x00501390
+args = ["ecx=phase-trader", "phase-rival"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[mp_send_alliance_peace]
+address = 0x00476040
+args = ["ecx=spaceship-network", "span:0,31", "span:0,31"]
+returns = "none"
+level = "native"
+
+[mp_send_deal]
+address = 0x00472a90
+recompiled = true
 
 [diplomacy_form_idle]
 address = 0x0051b4e0

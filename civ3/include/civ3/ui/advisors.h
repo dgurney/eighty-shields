@@ -14,22 +14,33 @@ struct AdvisorWordsLayout {
 	static constexpr bool partial = true;
 
 	uint8_t pad0[0x4];
-	char diplomacy_words[0x100];       // 0x004, what the foreign advisor says on the diplomacy screen, which its box draws; emptied by the start-up's clear
+	char trade_word[0x100];            // 0x004, the foreign advisor's word on trade with the diplomacy screen's other party
 	int32_t kind;                      // 0x104, the foreign advisor's next word's kind on the diplomacy screen, 0 to 10
 	char words[6][0x100];              // 0x108
 	int32_t said[6];                   // 0x708
 };
-static_assert(offsetof(AdvisorWordsLayout, diplomacy_words) == 0x004);
+static_assert(offsetof(AdvisorWordsLayout, trade_word) == 0x004);
 static_assert(offsetof(AdvisorWordsLayout, kind) == 0x104);
 static_assert(offsetof(AdvisorWordsLayout, words) == 0x108);
 static_assert(offsetof(AdvisorWordsLayout, said) == 0x708);
 
 struct AdvisorWords : View<AdvisorWords, AdvisorWordsLayout> {
 	using View::View;
-	CIV3_FIELDS(diplomacy_words, kind, words, said)
+	CIV3_FIELDS(trade_word, kind, words, said)
 };
 
 namespace ui {
+
+// A section of the script said into a text, for the functions whose frames
+// have what it takes (their calls go below `depth`): its lines walked for
+// the first that is no condition, the conditions' values kept
+// (advice_value) from advisors_evaluate's results at `other_at` and
+// `value_at`, the line's parse position at `line_at`; it returns whether
+// the section opened. Or its lines skipped while script_line_skip, called
+// on `self`, says so.
+bool advisor_say_script(rc::Cpu& c, uint32_t depth, uint32_t name, uint32_t into, uint32_t line_at, uint32_t other_at,
+                        uint32_t value_at);
+void advisor_say_skipping(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t name, uint32_t into);
 
 // The foreign advisor's word on the diplomacy screen with `other`
 // (0x00427fc0) into `text`, of the kind its turn has (0x104):

@@ -86,7 +86,7 @@ void diplomacy_form_draw_advice(rc::Cpu& c, DiplomacyForm self) {
 	if (!self.advice_fades()) self.advice_shade() = 0;
 	const uint32_t shade = u32(self.advice_shade()) & 0xff;
 	style(c, surface, pixel(c, shade, shade, shade));
-	set_text(c, AdvisorWords(c, globals::advisor_words).diplomacy_words().addr);
+	set_text(c, AdvisorWords(c, globals::advisor_words).trade_word().addr);
 	call_method(c, civ3_surface_draw_wrapped_at, surface, {temp, 0x32f, 0x6c, 0xc1});
 	set_font(c, surface, 2);
 	style_red(c, surface);
