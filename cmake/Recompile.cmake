@@ -5,8 +5,9 @@
 set(RECOMP_OUT "${CMAKE_BINARY_DIR}/gen")
 find_program(CARGO cargo REQUIRED)
 # One build of it per checkout, in a place of its own, whatever the environment
-# says of cargo's target directory. A build that has nothing to do takes no time.
-set(RECOMP_TARGET "${CMAKE_SOURCE_DIR}/tools/tester/target")
+# says of cargo's target directory. A build that has nothing to do takes no time:
+# `civ3-tester all`, which has just been built, names its own.
+set(RECOMP_TARGET "${CMAKE_SOURCE_DIR}/tools/tester/target" CACHE PATH "Where cargo builds the recompiler")
 set(RECOMP "${RECOMP_TARGET}/release/recomp")
 if(CMAKE_HOST_WIN32)
 	set(RECOMP "${RECOMP_TARGET}/release/recomp.exe")

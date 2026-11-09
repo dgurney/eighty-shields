@@ -144,7 +144,8 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
             .args(["-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo", "-DCIV3_CCACHE=OFF"])
             .arg("-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
             .arg("-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
-            .arg(format!("-DCIV3_DIR={}", o.game.display()));
+            .arg(format!("-DCIV3_DIR={}", o.game.display()))
+            .arg(format!("-DRECOMP_TARGET={}", exe.parent().and_then(Path::parent).expect("target/release/civ3-tester").display()));
         if o.fresh_ffmpeg {
             configure.arg(format!("-DCIV3_CACHE_DIR={}", dir.join("cache").display()));
         }
