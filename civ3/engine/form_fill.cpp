@@ -46,10 +46,11 @@ CIV3_THISCALL(form_clear, 1) {
 	const int32_t height = surface_size(c, form, 0xdc);
 	const int32_t width = surface_size(c, form, 0xd8);
 	civ3::call_method(c, civ3_surface_copy_area, parent + Form::surface_at, {surface, x, y, 0, 0, u(width), u(height)});
-	if (const uint32_t debug = rc::rd32(c.mem, civ3::globals::window_debug_outline)) {
-		const int32_t h = surface_size(c, form, 0xdc), wd = surface_size(c, form, 0xd8);
-		civ3::call_method(c, civ3_surface_outline, surface, {0, 0, u(wd) - 1, u(h) - 1, debug});
-	}
+	// Without the outline, its 0 from the global is what the original's eax holds.
+	const uint32_t debug = rc::rd32(c.mem, civ3::globals::window_debug_outline);
+	if (!debug) return 0;
+	const int32_t h = surface_size(c, form, 0xdc), wd = surface_size(c, form, 0xd8);
+	civ3::call_method(c, civ3_surface_outline, surface, {0, 0, u(wd) - 1, u(h) - 1, debug});
 	return c.eax;
 }
 

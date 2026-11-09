@@ -14,16 +14,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the tiled background of a screen past the six: the form's current screen (0x2510) is set only to 0 (0x0049df72, 0x004fb912), to 4 (0x0051fda8), to F1 to F6's and a tab's 0 to 5 (0x0049d330, 0x0049d640), and to advisors_open's argument, which every call passes as 0 to 5 (0x004e0a96 to 0x004e0b1d, constants; 0x00555d91, a stored index it tests below 6)",
     },
     Unreachable {
-        name: "wonders_screen_draw_row",
-        blocks: &[0x005D1087],
-        reason: "the walk over an empty city list: its only two callers (0x005d0be5, 0x005d0c56, both in wonders_screen_fill) call it after player_has_wonder (0x0055a530: its wonder's city is within the list and in a slot) or player_building_wonder (a city of the list builds it) answered true, and nothing between removes a city",
-    },
-    Unreachable {
-        name: "spaceship_screen_click",
-        blocks: &[0x005A4DE1, 0x005A5189, 0x005A520A, 0x005A527E],
-        reason: "a city id with no city, from which each path next reads through null, so a state here traps in the original and is excluded by the suite's rule: 0x005a4de1 goes on to the name at null + 0x1e0 and to 0x50(null) (0x005a4dfb); 0x005a5189, 0x005a520a and 0x005a527e go on to the null city's next_in_queue or queue removal. The ids are live when given: the popup's choices are ids of cities it just walked (0x005a4d0b), and the part's city is one the screen's fill read off a live city (0x005a3de1)",
-    },
-    Unreachable {
         name: "mp_send_spaceship_choice",
         blocks: &[0x00475B88, 0x00475B97],
         reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x65 (0x00475b43), past the switch's range check (0x65 - 9 > 0x4b at 0x00475b7f), so the jump is always taken",
