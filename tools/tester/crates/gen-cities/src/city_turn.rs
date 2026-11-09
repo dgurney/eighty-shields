@@ -1,0 +1,1793 @@
+//! city_turn.py: the city's turn (civ3/game/city_yields.cpp) and the phases of a player's turn.
+//! gen_overrides registers the kinds among its combined ones:
+//!
+//! - turn-city: the address of a city of a cities' world (city_queries' city-world) with what the
+//!   city's turn reads beyond the queries: the GOVT records' corruption and police, the DIFF records'
+//!   percentages, the world sizes' optimal numbers of cities, the civilizations (whose has_trait is a
+//!   callback), the CTZN records, the GOOD records' types, the RULE's food per citizen, draft penalty,
+//!   citizens per happy face and its 0xd8, the players' races, difficulties, rates, city counts, small
+//!   wonders' cities, building counts and their arrays of orders, weights and spaceship parts, the
+//!   game's human players and difficulty, and for each city of the list its status, tiles' yields,
+//!   causes of unhappiness, pollution, buildings' entries, unhappy turns, founding date and citizens,
+//!   and a vtable whose methods that the turn calls are callbacks; and the map's tiles mostly in the
+//!   area of the world's cities. The edge states go through TURN_WORLDS;
+//! - turn-city-improvement, turn-city-unit: a turn-city whose order is of that kind;
+//! - turn-faces: the address of a count of a city's faces, 0 as recompute_happiness clears it;
+//! - turn-player: such a world's city's owner;
+//! - phase-player and the kinds over it: the barbarians or such a world's city's owner, with what a
+//!   player's production phase, money, government and turn read (phase.rs), and what its diplomacy,
+//!   deals, units, attitude, espionage and research read (worlds.rs);
+//! - the kinds that take from those worlds: `value` says what each is.
+//!
+//! The world also has the unit and the popup that core's stubs of a player's new unit and the game's
+//! popup give (SPAWNED_UNIT, POPUP_FORM).
+//!
+//! Python's dicts of offsets are constants here: `CITY["order_type"][0]` is `CITY_ORDER_TYPE`,
+//! `PHASE["gold_key"]` is `PHASE_GOLD_KEY`, and `ctx["city-query"]`'s keys that this module adds are
+//! `Turn`'s fields.
+
+mod phase;
+mod worlds;
+
+pub use phase::*;
+pub use worlds::*;
+
+use civ3_gen::args::{Kind, Val};
+use civ3_gen::harness::{GenError, DATA, ESP0, M32};
+use civ3_gen::pack::choice_bytes;
+use civ3_gen::pyrandom::Random;
+use civ3_gen::state::{Sparse, Where};
+use civ3_gen::templates::ESP_SHIFT;
+use civ3_gen_checks::ranges;
+use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
+use civ3_gen_units::city_queries::{self as cq, CitiesNeeded, CityQuery};
+use civ3_gen_units::unit_queries::{self as uq, UnitRules};
+use civ3_gen_units::{le_words, pick, place, place_sparse, read32};
+use civ3_gen_world::cx::{Ctx, Cx};
+use std::collections::HashMap;
+
+pub type R<T> = Result<T, GenError>;
+type Guests = &'static [(&'static str, Option<i64>)];
+
+// The records: GOVT (biq/government.h) and its corruption and police limit, DIFF (biq/difficulty.h),
+// WSIZ (biq/world_size.h), RACE (0x974 bytes, a vtable first; the barbarians' and three civilizations',
+// whose races the players are), CTZN (biq/citizen.h) and GOOD (biq/resource.h).
+pub const GOV_SIZE: i64 = 0x1E8;
+pub const GOV_CORRUPTION: i64 = 0x18C;
+pub const GOV_POLICE: i64 = 0x1AC;
+pub const GOV_XENOPHOBIC: i64 = 0x24;
+pub const GOV_WAR_WEARINESS: i64 = 0x1E4;
+pub const GOV_MAINTENANCE: i64 = 0x14;
+pub const GOV_RATE_CAP: i64 = 0x1BC;
+pub const GOV_FREE_UNITS: i64 = 0x1D0;
+pub const GOV_UNIT_COST: i64 = 0x1E0;
+pub const GOVS: i64 = 4;
+pub const DIFF_SIZE: i64 = 0x7C;
+pub const DIFF_OPTIMAL: i64 = 0x6C;
+pub const DIFF_CORRUPTION: i64 = 0x74;
+pub const DIFF_FREE_SUPPORT: i64 = 0x5C;
+pub const DIFF_PER_CITY: i64 = 0x60;
+pub const DIFF_COST_FACTOR: i64 = 0x68;
+pub const DIFFS: i64 = 4;
+pub const DIFF_TRANSITION: i64 = 0x48;
+pub const WSIZE_SIZE: i64 = 0x54;
+pub const WSIZE_OPTIMAL: i64 = 0x04;
+pub const WSIZE_TECH_RATE: i64 = 0x08;
+pub const WSIZES: i64 = 5;
+pub const CIV_SIZE: i64 = 0x974;
+pub const CIVS: i64 = 4;
+pub const CTZN_SIZE: i64 = 0x80;
+pub const CTZN_LUXURY: i64 = 0x6C;
+pub const CTZN_CORRUPTION: i64 = 0x78;
+pub const CTZN_CONSTRUCTION: i64 = 0x7C;
+pub const CTZN_TECH: i64 = 0x68;
+pub const CTZNS: i64 = 3;
+pub const GOOD_SIZE: i64 = 0x5C;
+pub const GOOD_TYPE: i64 = 0x3C;
+pub const TECH_SIZE: i64 = 0x74;
+pub const TECH_FLAGS: i64 = 0x68;
+// A player's fields (player.h) that the turn reads, and the named globals the original reads them at
+// (city_queries.PLAYER's way); "" for none.
+pub const PLAYER_FIELD_RACE: (i64, &str) = (0x20, "");
+pub const PLAYER_FIELD_DIFFICULTY: (i64, &str) = (0x30, "players_difficulty");
+pub const PLAYER_FIELD_LUXURY_RATE: (i64, &str) = (0x1A4, "players_luxury_rate");
+pub const PLAYER_FIELD_SCIENCE_RATE: (i64, &str) = (0x1A8, "players_science_rate");
+pub const PLAYER_FIELD_CITY_COUNT: (i64, &str) = (0x194, "players_city_count");
+pub const PLAYER_FIELD_BUILDING_COUNTS: (i64, &str) = (0x15DC, "players_building_counts");
+pub const PLAYER_FIELD_SMALL_WONDER_CITIES: (i64, &str) = (0x15E8, "players_small_wonder_cities");
+// The arrays of words by BLDG or PRTO record or spaceship part, in WORD_ARRAYS' order.
+pub const WORD_ARRAYS: [(i64, &str, &[i64]); 5] = [
+    (0x15E0, "players_improvements_ordered", &[-1, 0, 1, 2, 5]),
+    (0x15E4, "players_improvement_weights", &[0, 0, 1, 0x40, -1]),
+    (0x15F4, "players_units_ordered", &[-1, 0, 1, 2, 5]),
+    (0x15F8, "players_unit_weights", &[0, 0, 1, 0x40, -1]),
+    (0x15FC, "players_spaceship_parts", &[0, 0, 1]),
+];
+// The game's human players and difficulty (game.h).
+pub const GAME_HUMANS: i64 = 0x64;
+pub const GAME_DIFFICULTY: i64 = 0x2C;
+pub const GAME_RANDOM_STATE: i64 = 0x5C;
+// The game's per-tech masks (Game+0x510, game.h's per_tech_2).
+pub const GAME_TECH_MASKS: i64 = 0x510;
+// A city's fields (city.h) beyond the queries'.
+pub const CITY_STATUS: i64 = 0x30;
+pub const CITY_DRAFT_UNHAPPY_TURNS: i64 = 0x70;
+pub const CITY_PROPAGANDA_UNHAPPY: i64 = 0x1C0;
+pub const CITY_RUSH_UNHAPPY_TURNS: i64 = 0x1C4;
+pub const CITY_DATE_UNIT: i64 = 0x358;
+pub const CITY_DATE_MONTH: i64 = 0x35C;
+pub const CITY_DATE_WEEK: i64 = 0x360;
+pub const CITY_DATE_YEAR: i64 = 0x364;
+pub const CITY_GOVERNOR: i64 = 0x34;
+pub const CITY_FOOD: i64 = 0x40;
+pub const CITY_ORDER_ID: i64 = 0x4C;
+pub const CITY_ORDER_TYPE: i64 = 0x50;
+pub const CITY_RALLY_X: i64 = 0x1D8;
+pub const CITY_RALLY_Y: i64 = 0x1DC;
+pub const CITY_EXTRA_SHIELDS: i64 = 0x3B8;
+pub const CITY_UPKEEP: i64 = 0x2C;
+pub const CITY_TILE_YIELDS: i64 = 0x1C8;
+pub const CITY_UNHAPPINESS: i64 = 0xCC;
+pub const CITY_CITIZENS: i64 = 0xDC;
+// Its improvements' pollution and the buildings' entries ({year, civ, culture} each, city.h's
+// BuildingEntry).
+pub const CITY_POLLUTION: i64 = 0x48;
+pub const CITY_ENTRIES: i64 = 0xC4;
+pub const ENTRY_SIZE: i64 = 0xC;
+// Its culture a turn and its culture by player, and its name.
+pub const CITY_CULTURE_INCOME: i64 = 0x13C;
+pub const CITY_CULTURE: i64 = 0x140;
+pub const CITY_NAME: i64 = 0x1E0;
+pub const CITY_NAME_SIZE: usize = 24;
+pub const CITIZEN_SIZE: i64 = 0x14C;
+pub const CITIZEN_ITEM: i64 = 0x1C;
+// Its population's count of specialists (city.h's CityPopulation).
+pub const CITY_SPECIALISTS: i64 = 0x134;
+pub const CITIZENS: i64 = 4;
+// A tile's city whose area it is in (map.h).
+pub const TILE_CITY_AREA: i64 = 0x6C;
+
+/// The owner's capital in an edge state's world.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Capital {
+    Absent,
+    City,
+    Other,
+}
+
+// The edge states' worlds: the owner's kind of corruption, its capital, and whether the RULE's divisors
+// are at their least.
+pub const TURN_WORLDS: [(i64, Capital, bool); 7] = [
+    (0, Capital::Other, false),
+    (5, Capital::City, false),
+    (4, Capital::Other, false),
+    (6, Capital::Absent, false),
+    (2, Capital::Other, true),
+    (1, Capital::City, false),
+    (3, Capital::Other, false),
+];
+// A city's vtable (city.h's City::slot_count) and the methods the turn calls: method_38(a), method_50(),
+// method_54() and method_58(a).
+pub const CITY_SLOTS: i64 = 0x1C;
+pub const CITY_METHODS: [(i64, &str); 4] = [(0x38, "thiscall1"), (0x50, "thiscall0"), (0x54, "thiscall0"), (0x58, "thiscall1")];
+// The unit and the popup the stubs give: their sizes, as far as the production reads them, their vtables',
+// and the slots it calls (Unit's take_turn, the popup's text).
+pub const UNIT_SIZE: i64 = 0x1E0;
+pub const UNIT_TYPE: i64 = 0x40;
+pub const UNIT_SLOTS: i64 = 0x1C;
+pub const UNIT_TAKE_TURN: i64 = 0x54;
+pub const POPUP_SIZE: i64 = 0x10;
+pub const POPUP_SLOTS: i64 = 0x5E;
+pub const POPUP_TEXT: i64 = 0x170;
+pub const POPUP_REACH: i64 = 0x1594;
+pub const POPUP_NO_IMAGE: i64 = 0x1590;
+// The room of a popup that is shown: popup_show's stub writes its button at 0x1fd8, as the game's popups
+// are that large.
+pub const POPUP_SHOWN: i64 = 0x1FDC;
+pub use civ3_gen_stubs::marks::city_turn::{IMPORTS_LEFT, IMPORTS_MARK, IMPORTS_MARK_AT, NEAREST_CITY, NO_OCCUPIERS, POPUP_FORM, SPAWNED_UNIT, SPY_CITIES};
+// The leader's name that the stub of a player's gives (hall_of_fame.py's).
+pub const HOF_LEADER: i64 = DATA + 0x80;
+// The missions on a player that ask a person on the screen whom to target when they are given the spy's
+// owner itself: the embassy's, the spy's planting and the exposure (espionage.h's mission).
+pub const ASKING_MISSIONS: [i64; 3] = [0, 4, 8];
+// The turn's panels' vtable (turn-panels): its slots, and the one that the people's turns call with a flag.
+pub const TURN_PANEL_SLOTS: i64 = 4;
+pub const TURN_PANEL_SHOW: i64 = 4;
+pub const MESSAGE_LOG_SLOTS: i64 = 0x128 / 4;
+pub const MESSAGE_LOG_SHOW: i64 = 0x124;
+pub const KIND_EDGES: i64 = 3;
+pub const YIELD_EDGES: i64 = 7;
+pub const ORDER_EDGES: i64 = 2;
+pub const PHASE_EDGES: i64 = 2;
+pub const GOVERNMENT_EDGES: i64 = 2;
+pub const TECH_EDGES: i64 = 3;
+// A trade-list's edge cases: an empty one, and one of items.
+pub const TRADE_EDGES: i64 = 2;
+// The other players' edge cases: the player itself and the barbarians.
+pub const OTHER_EDGES: i64 = 2;
+pub const SPY_EDGES: i64 = 2;
+// A trader-screen's RACE records' name getters, the game's methods (biq::Civilization's slots), which the
+// tests that have one copy, and the texts they give.
+pub const CIV_COPIED: [(i64, &str); 5] = [
+    (0x08, "civilization_get_adjective"),
+    (0x0C, "civilization_get_name"),
+    (0x10, "civilization_get_leader_name"),
+    (0x14, "civilization_get_leader_title"),
+    (0x18, "civilization_get_noun"),
+];
+const CIV_NAMES: &[&str] = &[CIV_COPIED[0].1, CIV_COPIED[1].1, CIV_COPIED[2].1, CIV_COPIED[3].1, CIV_COPIED[4].1];
+pub const CIV_COPYING: &[&str] = &["trader-screen", "phase-player"];
+
+pub const FIRST: &[&str] = &[
+    "turn-city",
+    "metropolis-city",
+    "turn-city-improvement",
+    "turn-city-unit",
+    "turn-player",
+    "phase-player",
+    "phase-id",
+    "phase-main-screen",
+    "phase-retire-screen",
+    "phase-city",
+    "phase-map",
+    "phase-map-id",
+    "phase-diplomat",
+    "phase-reviewer",
+    "phase-dealer",
+    "triple-list",
+    "phase-negotiator",
+    "phase-valuer",
+    "phase-trader",
+    "trader-screen",
+    "phase-spy",
+    "phase-spy-player",
+];
+
+// The kinds' callbacks: the tables' key_index of a cities' world, the civilizations' has_trait, aggression
+// and free techs in every world, the player's slots that answer (PLAYER_TURN_SLOTS' and best_government)
+// and, in a phase's worlds, the player's slots of more arguments.
+const TURN_GUESTS: Guests = &[
+    ("hash_key_index", None),
+    ("thiscall1", None),
+    ("thiscall0", None),
+    ("thiscall6", None),
+    ("civ_has_trait", None),
+    ("civ_aggression", None),
+    ("civ_free_tech", None),
+    ("player_attitude", None),
+    ("player_compare_races", None),
+    ("player_consider_trade", None),
+    ("player_eight", None),
+    ("player_map_value", None),
+    ("player_mood", None),
+    ("player_relation_score", None),
+    ("player_tech_value", None),
+    ("player_best_government", None),
+    ("thiscall0_type", None),
+    ("city_defenders_wanted", None),
+];
+const PHASE_GUESTS: Guests = &[
+    ("hash_key_index", None),
+    ("thiscall1", None),
+    ("thiscall0", None),
+    ("thiscall6", None),
+    ("player_unit_to_disband", None),
+    ("player_choice_of_research", None),
+    ("civ_has_trait", None),
+    ("civ_aggression", None),
+    ("civ_free_tech", None),
+    ("player_attitude", None),
+    ("player_compare_races", None),
+    ("player_consider_trade", None),
+    ("player_eight", None),
+    ("player_map_value", None),
+    ("player_mood", None),
+    ("player_relation_score", None),
+    ("player_tech_value", None),
+    ("player_best_government", None),
+    ("thiscall0_type", None),
+    ("city_defenders_wanted", None),
+    ("thiscall2", None),
+    ("thiscall3", None),
+    ("thiscall10", None),
+    ("city_unit_type_choice", None),
+];
+const MAP_GUESTS: Guests = &[
+    ("hash_key_index", None),
+    ("thiscall1", None),
+    ("thiscall0", None),
+    ("thiscall6", None),
+    ("player_unit_to_disband", None),
+    ("player_choice_of_research", None),
+    ("thiscall4", None),
+    ("civ_has_trait", None),
+    ("civ_aggression", None),
+    ("civ_free_tech", None),
+    ("player_attitude", None),
+    ("player_compare_races", None),
+    ("player_consider_trade", None),
+    ("player_eight", None),
+    ("player_map_value", None),
+    ("player_mood", None),
+    ("player_relation_score", None),
+    ("player_tech_value", None),
+    ("player_best_government", None),
+    ("thiscall0_type", None),
+    ("city_defenders_wanted", None),
+    ("thiscall2", None),
+    ("thiscall3", None),
+    ("thiscall10", None),
+    ("city_unit_type_choice", None),
+];
+const PANEL_GUESTS: Guests = &[
+    ("thiscall1", None),
+    ("thiscall0", None),
+    ("civ_has_trait", None),
+    ("civ_aggression", None),
+    ("civ_free_tech", None),
+    ("player_attitude", None),
+    ("player_compare_races", None),
+    ("player_consider_trade", None),
+    ("player_eight", None),
+    ("player_map_value", None),
+    ("player_mood", None),
+    ("player_relation_score", None),
+    ("player_tech_value", None),
+    ("player_best_government", None),
+    ("thiscall0_type", None),
+    ("city_defenders_wanted", None),
+];
+const TRIPLE_GUESTS: Guests = &[
+    ("thiscall1", None),
+    ("civ_has_trait", None),
+    ("civ_aggression", None),
+    ("civ_free_tech", None),
+    ("player_attitude", None),
+    ("player_compare_races", None),
+    ("player_consider_trade", None),
+    ("player_eight", None),
+    ("player_map_value", None),
+    ("player_mood", None),
+    ("player_relation_score", None),
+    ("player_tech_value", None),
+    ("player_best_government", None),
+    ("thiscall0_type", None),
+    ("city_defenders_wanted", None),
+];
+
+/// What this module adds to `ctx["city-query"]`, once its world has them.
+#[derive(Default)]
+pub struct Turn {
+    pub governments: i64,
+    pub difficulties: i64,
+    pub world_sizes: i64,
+    pub civ_has_trait: i64,
+    pub civ_free_tech: i64,
+    pub civ: i64,
+    pub civ_count: i64,
+    pub goods_at: i64,
+    pub city_vtable: i64,
+    pub popup_vtable: i64,
+    pub tech_records: i64,
+    pub tech_records_count: i64,
+    pub turn: i64,
+    pub phase_government: i64,
+    pub units: i64,
+    pub techs: i64,
+    pub landmasses: i64,
+    pub spy_targets: Vec<i64>,
+    /// 0 before a dealer's world has it.
+    pub node_vtable: i64,
+    pub deals: Deals,
+    pub paired_maps: bool,
+    pub map_order: i64,
+    pub civ_vtable: i64,
+    pub civs_at: i64,
+}
+
+/// A deal's item: its kind, sub-kind and amount.
+pub type Item = (i64, i64, i64);
+/// `q["deals"]`: each (player, other)'s deals, each its end and its items.
+pub type Deals = HashMap<(i64, i64), Vec<(i64, Vec<Item>)>>;
+
+/// `ctx["phase-player"]`.
+pub struct PhasePlayer(pub i64);
+/// `ctx["spy-world"]`.
+pub struct SpyWorld;
+/// `ctx["deals-world"]`.
+pub struct DealsWorld;
+/// `ctx["phase-other"]`.
+struct PhaseOther(i64);
+/// `ctx["tile-y"]`.
+struct TileY(i64);
+/// `ctx["triple-nodes"]`.
+struct TripleNodes(Vec<i64>);
+/// `ctx["espionage-mission"]`.
+struct EspionageMission(i64);
+/// `ctx["spy-asks"]`.
+struct SpyAsks(bool);
+/// `ctx["deal-kind"]` and `ctx["deal-held"]`.
+#[derive(Default)]
+struct Deal {
+    kind: Option<i64>,
+    held: Option<i64>,
+}
+
+pub fn query(ctx: &Ctx) -> &CityQuery {
+    ctx.get::<CityQuery>().expect("a city's world before it")
+}
+
+pub fn turn(ctx: &mut Ctx) -> &mut Turn {
+    ctx.get_mut::<Turn>().expect("a turn-city's world before it")
+}
+
+/// The bytes of a `<f`, as a choice's float gives them.
+pub fn float_bytes(rng: &mut Random, population: &[f32], count: usize) -> Vec<u8> {
+    (0..count).flat_map(|_| rng.choice(population).to_le_bytes()).collect()
+}
+
+/// `records(rng, n, size, fields)`: n records of random bytes (the driver's fill) but for `fields`: an
+/// offset and the value of the record's index, drawn in the order given.
+pub fn records(rng: &mut Random, n: i64, size: i64, fields: &mut [(i64, &mut dyn FnMut(&mut Random, i64) -> i64)]) -> Sparse {
+    let mut data = Sparse::new((size * n) as usize);
+    for i in 0..n {
+        for (off, value) in fields.iter_mut() {
+            data.put_u32((size * i + *off) as usize, value(rng, i) & M32);
+        }
+    }
+    data
+}
+
+/// `records(rng, CTZNS, CTZN_SIZE, ((CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, 2))),))`.
+pub fn ctzn_records(rng: &mut Random) -> Sparse {
+    records(rng, CTZNS, CTZN_SIZE, &mut [(CTZN_CONSTRUCTION, &mut |rng, _| rng.choice(&[0, 1, 2]))])
+}
+
+/// `small`: mostly in [lo, hi), else around the edges of 32 bits.
+pub fn small(rng: &mut Random, lo: i64, hi: i64, share: f64) -> i64 {
+    if rng.random() < share {
+        rng.randrange(lo, hi)
+    } else {
+        rng.choice(&[-1, 0x7FFFFFFF, -0x80000000, hi, lo - 1])
+    }
+}
+
+/// A citizens' id list (id_list.h) of one to `most` citizens of the city at `city`, as a city has one at
+/// least, in one block, some slots empty, each with every field the game sets (city.h's Citizen), and the
+/// city's count of its specialists.
+pub fn citizens(cx: &mut Cx, most: i64, city: i64) -> R<Vec<u8>> {
+    let count = cx.rng.randrange(1, most + 1);
+    let block = cx.lay.place(cx.rng, CITIZEN_SIZE * count, 0)?;
+    let cid = read32(cx.st, city + cq::CITY_ID);
+    // The tiles of the city's area that its workers work, each a tile of its own (0, the city's, for none).
+    let area: Vec<i64> = (1..21).collect();
+    let tiles = cx.rng.sample(&area, count as usize);
+    let (mut items, mut specialists) = (Vec::with_capacity(count as usize), 0);
+    let races = cq::PLAYERS.max(2);
+    for i in 0..count {
+        let mut data = Sparse::new(CITIZEN_SIZE as usize);
+        // Its flag, a bool, its mood, its specialty (mostly the scenario's default citizen, 0, else a
+        // specialist, who works no tile) and its race, a RACE index but the barbarians' (0), whom no city's
+        // citizens are; its city and its slot in the list, and the race and the turn of an owner of another
+        // race, mostly none.
+        let status = if cx.rng.random() < 0.8 { 0 } else { 1 };
+        let mood = cx.rng.choice(&[0, 1, 1, 2, 2]);
+        let worker_type = if cx.rng.random() < 0.7 { 0 } else { cx.rng.randrange_to(CTZNS) };
+        let race = cx.rng.randrange(1, races);
+        let race_turn = cx.rng.choice(&[0, 0, 3, 40]);
+        let owner_race = if cx.rng.random() < 0.8 { M32 } else { cx.rng.randrange(1, races) };
+        let owner_turn = if cx.rng.random() < 0.8 { M32 } else { cx.rng.randrange_to(100) };
+        data.put(0x20, &[status as u8]);
+        let tile = if status != 0 || worker_type != 0 { 0 } else { tiles[i as usize] };
+        data.put_le(0x21, tile, 2);
+        specialists += i64::from(worker_type != 0);
+        for (off, v) in [(0x128, mood), (0x12C, 0), (0x130, race_turn), (0x134, cid), (0x138, i), (0x13C, worker_type), (0x140, race), (0x144, owner_race), (0x148, owner_turn)] {
+            data.put_u32(off, v);
+        }
+        cx.st.write_sparse(block + CITIZEN_SIZE * i, &data);
+        items.push(if cx.rng.random() < 0.05 { 0 } else { block + CITIZEN_SIZE * i + CITIZEN_ITEM });
+    }
+    cx.st.write32(city + CITY_SPECIALISTS, specialists);
+    // Its slots, of a capacity of the game's (8, doubled as it grows), the room past the citizens free.
+    let mut capacity = 8;
+    while capacity < count {
+        capacity *= 2;
+    }
+    let slots = le_words(items.iter().flat_map(|i| [-1, *i]).chain((count..capacity).flat_map(|_| [-1, 0])));
+    let slots = place(cx, &slots)?;
+    // The last index in use, below the slots' count: a list with empty slots at its end.
+    let last = if cx.rng.random() < 0.95 { count - 1 } else { cx.rng.randrange(0, count.max(1)).min(count - 1) };
+    // Its vtable, which nothing the turn calls reads.
+    let vtable = cx.lay.place(cx.rng, 0x20, 0)?;
+    Ok(le_words([vtable, slots, -1, 0, last, capacity]))
+}
+
+/// The dword at 0x10 of a citizens' list, its last index in use, as an int.
+pub fn last_citizen(data: &[u8]) -> i64 {
+    i32::from_le_bytes([data[0x10], data[0x11], data[0x12], data[0x13]]) as i64
+}
+
+/// The player `j`'s treasury, the sum of the two words, never negative in a game, and its key, the split
+/// that player_set_treasury draws, as a game's; at `players` and at their named globals.
+pub fn treasury(cx: &mut Cx, j: i64) {
+    let gold = cx.rng.choice(&[0, 5, 100, 3000, 30000, 1000000]);
+    let key = cx.rng.choice(&[0, 5, -30000, 0x3039, 1000000]);
+    let key = if gold - key >= -17713 { key } else { gold };
+    let base = cx.places["players"] + cq::PLAYER_SIZE * j;
+    cx.st.write32(base + PHASE_GOLD_KEY, key);
+    cx.st.write32(cx.places[PHASE_GOLD_KEY_NAMED] + cq::PLAYER_SIZE * j, key);
+    cx.st.write32(base + PHASE_GOLD_REST, gold - key);
+    cx.st.write32(cx.places[PHASE_GOLD_REST_NAMED] + cq::PLAYER_SIZE * j, gold - key);
+}
+
+/// A city's fields of the turn, at its address.
+pub fn city_turn(cx: &mut Cx, a: i64, capital_edge: bool, most: i64, n: i64, types: i64) -> R<()> {
+    let rng = &mut *cx.rng;
+    let mut order = rng.choice(&[0, 1, 1, 2, 2]);
+    // An improvement of the scenario's, which has one.
+    if order == 1 && n == 0 {
+        order = 2;
+    }
+    // Its governor's settings and status flags as real games' cities have them.
+    let governor = rng.choice(&[0, 0, 0x10, 0x11, 0x15]);
+    let food = rng.choice(&[0, 5, -1]);
+    let order_id = rng.randrange_to((if order == 1 { n } else { types }).max(1));
+    let rally_x = if rng.random() < 0.6 { M32 } else { rng.randrange_to(8) };
+    let rally_y = if rng.random() < 0.6 { M32 } else { rng.randrange_to(8) };
+    let extra_shields = rng.choice(&[0, 0, 3, 10]);
+    let upkeep = rng.randrange(-1, 10);
+    let status = rng.choice(&[0, 0, 1, 2, 3, 8, 10, 16, 18, 32, 33]);
+    let draft = rng.choice(&[0, 0, 0, 1, 5]);
+    let propaganda = rng.choice(&[0, 0, 1, 2]);
+    let rush = rng.choice(&[0, 0, 0, 1, 9]);
+    // Its founding's date, of a time scale of years, months or weeks (game.h's Date).
+    let date_unit = rng.choice(&[0, 0, 1, 2]);
+    let date_month = rng.randrange_to(12);
+    let date_week = rng.randrange_to(52);
+    let date_year = if capital_edge { rng.choice(&[0, -4000, -3000, 1, 1500]) } else { rng.randrange_step(-4000, 2000, 50) };
+    for (off, v) in [
+        (CITY_GOVERNOR, governor),
+        (CITY_FOOD, food),
+        (CITY_ORDER_TYPE, order),
+        (CITY_ORDER_ID, order_id),
+        (CITY_RALLY_X, rally_x),
+        (CITY_RALLY_Y, rally_y),
+        (CITY_EXTRA_SHIELDS, extra_shields),
+        (CITY_UPKEEP, upkeep),
+        (CITY_STATUS, status),
+        (CITY_DRAFT_UNHAPPY_TURNS, draft),
+        (CITY_PROPAGANDA_UNHAPPY, propaganda),
+        (CITY_RUSH_UNHAPPY_TURNS, rush),
+        (CITY_DATE_UNIT, date_unit),
+        (CITY_DATE_MONTH, date_month),
+        (CITY_DATE_WEEK, date_week),
+        (CITY_DATE_YEAR, date_year),
+    ] {
+        cx.st.write32(a + off, v);
+    }
+    if propaganda != 0 {
+        ranges::reached(cx.st, Where::Address(a + CITY_PROPAGANDA_UNHAPPY), "a propaganda mission's unhappy faces (civ3/game/espionage_outcomes.cpp)", 4);
+    }
+    for k in 0..3 {
+        let v = cx.rng.randrange_to(30);
+        cx.st.write32(a + CITY_TILE_YIELDS + 4 * k, v);
+    }
+    let unhappiness: Vec<u8> = (0..9).map(|_| if cx.rng.random() < 0.8 { cx.rng.randrange_to(4) as u8 } else { cx.rng.randrange_to(256) as u8 }).collect();
+    cx.st.write(a + CITY_UNHAPPINESS, &unhappiness);
+    let data = citizens(cx, most, a)?;
+    cx.st.write(a + CITY_CITIZENS, &data);
+    // Its size, its citizens' count (a city has one at least), and its improvements' pollution, which their
+    // few BLDG records' pollution sums (global warming draws a tenth of the cities' total times).
+    cx.st.write32(a + cq::CITY_CITIZENS, (last_citizen(&data) + 1).max(1));
+    let pollution = cx.rng.choice(&[0, 0, 1, 3, 7, 12]);
+    cx.st.write32(a + CITY_POLLUTION, pollution);
+    // Its buildings' entries: of one not built none (year 0, no player, no culture), else the year it was
+    // built in, its builder and the culture it has earned; and its culture income and culture by player,
+    // small as a game's.
+    let mut entries = Vec::with_capacity(ENTRY_SIZE as usize * n.max(1) as usize);
+    for _ in 0..n.max(1) {
+        let built = cx.rng.random() < 0.5;
+        let entry = if built {
+            let year = cx.rng.randrange(-4000, 2000);
+            let year = if year == 0 { 1 } else { year };
+            let civ = cx.rng.randrange_to(cq::PLAYERS);
+            [year, civ, cx.rng.choice(&[0, 1, 5, 40, 300])]
+        } else {
+            [0, -1, 0]
+        };
+        entries.extend_from_slice(&le_words(entry));
+    }
+    let at = place(cx, &entries)?;
+    cx.st.write32(a + CITY_ENTRIES, at);
+    cx.st.write32(a + CITY_ENTRIES + 4, n);
+    let culture = choice_bytes(cx.rng, 4, &[0, 0, 1, 3, 12, 40], 33);
+    cx.st.write(a + CITY_CULTURE_INCOME, &culture);
+    Ok(())
+}
+
+/// A turn-city's world (the module's doc), and the city; with `shown`, the game's popup has the room of one
+/// that is shown (a city's turn shows it), first, while the region has it in one piece.
+pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
+    let popup_at = cx.lay.place(cx.rng, if shown { POPUP_SHOWN } else { POPUP_SIZE }, 0)?;
+    if cx.ctx.function == "city_compute_corrupted_yield" {
+        cx.ctx.set(CitiesNeeded);
+    }
+    let city = cq::make_world(cx, None, false)?;
+    let q = query(cx.ctx).clone();
+    let (n, goods) = (q.n, q.goods);
+    let players = cx.places["players"];
+    let mut t = Turn::default();
+    // Every player's treasury, which a sale adds to, and whether it is mobilized: not, as in most games (a
+    // world of the phase sets it).
+    for k in 0..cq::PLAYERS {
+        treasury(cx, k);
+        let base = players + cq::PLAYER_SIZE * k;
+        cx.st.write32(base + PLAYER_MOBILIZED, 0);
+        // A completed wonder checks the other players' spies; an improvement can also replace the owner's
+        // current research.
+        let spies = choice_bytes(cx.rng, 1, &[0, 0, 1], 32);
+        cx.st.write(base + PLAYER_SPY, &spies);
+        cx.st.write32(base + PLAYER_RESEARCH, M32);
+    }
+    // Every player's count of its people lost toward each other (player.h's relations, kind 17), small as a
+    // game's are, which a city's loss of a citizen adds to for the player of the citizen's race, any of the 32.
+    for k in 0..32 {
+        for o in 0..32 {
+            let v = cx.rng.choice(&[0, 0, 0, 1, 3, 12]);
+            cx.st.write32(players + cq::PLAYER_SIZE * k + PLAYER_RELATIONS + RELATION_SIZE * o + 4 * UNITS_LOST, v);
+        }
+    }
+    let (kind, capital, zero) = match edge {
+        Some(e) => TURN_WORLDS[e],
+        None => {
+            let kind = cx.rng.randrange_to(7);
+            let capital = cx.rng.choice(&[Capital::Absent, Capital::City, Capital::Other]);
+            (kind, capital, cx.rng.random() < 0.03)
+        }
+    };
+    let owner = q.owner;
+    let government = q.government;
+    let govs = records(
+        cx.rng,
+        GOVS,
+        GOV_SIZE,
+        &mut [
+            (GOV_CORRUPTION, &mut |rng, i| if i == government { kind } else { rng.randrange_to(7) }),
+            (GOV_POLICE, &mut |rng, _| rng.choice(&[0, 0, 1, 2, 3])),
+            (GOV_XENOPHOBIC, &mut |rng, _| rng.choice(&[0, 0, 1])),
+        ],
+    );
+    t.governments = place_sparse(cx, &govs)?;
+    uq::scenario_array(cx, "governments", t.governments, GOVS);
+    // The AI also reads these tile and trade modifiers when comparing governments; they are booleans in the
+    // editor.
+    for i in 0..GOVS {
+        let g = t.governments + GOV_SIZE * i;
+        let v = cx.rng.randrange_to(2);
+        cx.st.write32(g + 0x10, v);
+        let v = cx.rng.randrange_to(2);
+        cx.st.write32(g + 0x1C, v);
+    }
+    // The difficulties' optimal cities and corruption, and the world sizes' optimal cities, as the editor's
+    // limits give them (data/limits.toml).
+    let diffs = records(
+        cx.rng,
+        DIFFS,
+        DIFF_SIZE,
+        &mut [(DIFF_OPTIMAL, &mut |rng, _| rng.choice(&[50, 75, 100, 100])), (DIFF_CORRUPTION, &mut |rng, _| rng.choice(&[80, 100, 100, 125]))],
+    );
+    t.difficulties = place_sparse(cx, &diffs)?;
+    uq::scenario_array(cx, "difficulties", t.difficulties, DIFFS);
+    let sizes = records(cx.rng, WSIZES, WSIZE_SIZE, &mut [(WSIZE_OPTIMAL, &mut |rng, _| rng.choice(&[12, 16, 20, 32, 36]))]);
+    t.world_sizes = place_sparse(cx, &sizes)?;
+    uq::scenario_array(cx, "world_sizes", t.world_sizes, WSIZES);
+    t.civ_has_trait = cx.guests["civ_has_trait"].entry();
+    t.civ_free_tech = cx.guests.get("civ_free_tech").map_or(0, |g| g.entry());
+    // Only the vtable of the one record is read: whether the civilization has a trait (slot 0) and its free
+    // techs (slot 0x1c, which a player's start gives it, one of the scenario's techs or none: civ_free_tech),
+    // where the world has them.
+    let mut words = vec![t.civ_has_trait];
+    words.extend((1..CIV_SLOTS).map(|_| cx.rng.getrandbits(32)));
+    if t.civ_free_tech != 0 {
+        words[(CIV_FREE_TECH / 4) as usize] = t.civ_free_tech;
+    }
+    let vtable = place(cx, &le_words(words))?;
+    // The records (their vtable; the other fields the driver's fill), whole, as the AI's attitude and the
+    // governments' values read fields of them: their culture groups too, of the CULT records' or none (-1),
+    // and their leader genders and government preferences.
+    let unit_rules = cx.ctx.get::<UnitRules>().is_some();
+    if unit_rules {
+        // A units' world's civilizations (unit_queries.rules), which its units' and players' races are of:
+        // their vtables this one.
+        t.civ = read32(cx.st, cx.places["scenario_civilizations"]);
+        t.civ_count = uq::CIVS;
+        for i in 0..uq::CIVS {
+            cx.st.write32(t.civ + CIV_SIZE * i, vtable);
+        }
+    } else {
+        t.civ = 0;
+        t.civ_count = CIVS;
+    }
+    let production_races = cx.ctx.function == "city_spawn_unit_if_done";
+    if production_races && !unit_rules {
+        let recs: Vec<Vec<(i64, Vec<u8>)>> = (0..cq::PLAYERS)
+            .map(|_| vec![(0, le_words([vtable])), (CIV_CULTURE_GROUP, vec![0; (CIV_SHUNNED + 8 - CIV_CULTURE_GROUP) as usize])])
+            .collect();
+        t.civ = uq::place_records(cx, &recs, CIV_SIZE, "")?;
+        t.civ_count = cq::PLAYERS;
+    }
+    if t.civ == 0 {
+        t.civ = cx.lay.place(cx.rng, CIV_SIZE * t.civ_count, 0)?;
+    }
+    if !unit_rules {
+        for i in 0..t.civ_count {
+            let at = t.civ + CIV_SIZE * i;
+            cx.st.write32(at, vtable);
+            let group = cx.rng.choice(&[0, 0, 1, 2, 3, 4, -1]);
+            cx.st.write32(at + CIV_CULTURE_GROUP, group);
+            cx.st.write32(at + CIV_LEADER_GENDER, 0);
+            if production_races {
+                cx.st.write32(at + 0x91C, i);
+            }
+            let shunned = cx.rng.choice(&[-1, 0, 1, 2]);
+            let favourite = cx.rng.choice(&[-1, 0, 1, 3]);
+            cx.st.write(at + CIV_SHUNNED, &le_words([shunned, favourite]));
+            cx.st.parts.push(vec![at, at + 4, at]);
+            cx.st.parts.push(vec![at + CIV_CULTURE_GROUP, at + CIV_SHUNNED + 8, at]);
+        }
+        uq::scenario_array(cx, "civilizations", t.civ, t.civ_count);
+    }
+    // The specialists (CTZN): their yields as real games' rules have them, and the tech each needs, mostly none.
+    let ctzn = records(
+        cx.rng,
+        CTZNS,
+        CTZN_SIZE,
+        &mut [
+            (CTZN_LUXURY, &mut |rng, _| rng.choice(&[0, 0, 1])),
+            (CTZN_LUXURY + 4, &mut |rng, _| rng.choice(&[0, 0, 1])),
+            (CTZN_LUXURY + 8, &mut |rng, _| rng.choice(&[0, 0, 1])),
+            (CTZN_CORRUPTION, &mut |rng, _| rng.choice(&[0, 0, 1])),
+            (CTZN_CONSTRUCTION, &mut |rng, _| rng.choice(&[0, 1, 2])),
+            (CTZN_TECH, &mut |rng, _| if rng.random() < 0.7 { M32 } else { rng.randrange_to(cq::KNOWN - 4) }),
+        ],
+    );
+    let at = place_sparse(cx, &ctzn)?;
+    uq::scenario_array(cx, "citizens", at, CTZNS);
+    let good = records(cx.rng, goods.max(1), GOOD_SIZE, &mut [(GOOD_TYPE, &mut |rng, _| rng.choice(&[0, 1, 1, 2]))]);
+    t.goods_at = place_sparse(cx, &good)?;
+    cx.st.write32(cx.places["scenario_goods"], t.goods_at);
+    for (name, edge_value) in [("scenario_food_per_citizen", 2), ("scenario_draft_turn_penalty", 20), ("scenario_citizens_per_happy_face", 2), ("scenario_riot_chance", 20)] {
+        // The divisors are at least 1, as the game divides by them unchecked; the edge world has them at
+        // their least.
+        let v = if zero {
+            1
+        } else if edge.is_some() {
+            edge_value
+        } else {
+            cx.rng.choice(&[1, 2, 3, 20])
+        };
+        cx.st.write32(cx.places[name], v);
+    }
+    // The RULE's shield cost in gold, which a building's sale divides its cost by (city_raze.cpp), 1 with the
+    // other divisors.
+    if let Some(&at) = cx.places.get("scenario_shield_cost_in_gold") {
+        let v = if zero { 1 } else { cx.rng.choice(&[1, 2, 3, 4]) };
+        cx.st.write32(at, v);
+    }
+
+    // The players' fields, at `players` and at their named globals; their arrays of words in one block.
+    // The orders (an index, -1 for none), the weights and the spaceship's parts (a count, 0 or 1), as real
+    // games' players have them.
+    let width = 2 * n.max(q.types).max(4);
+    let mut bytes = Vec::with_capacity((cq::PLAYERS * 5 * width) as usize);
+    for _ in 0..cq::PLAYERS {
+        for (_, _, population) in WORD_ARRAYS {
+            for _ in 0..width / 2 {
+                bytes.extend_from_slice(&cx.rng.choice(population).to_le_bytes()[..2]);
+            }
+        }
+    }
+    let block = place(cx, &bytes)?;
+    // The spaceship's parts (RULE's count), as many as the arrays hold.
+    cx.st.write32(cx.places["scenario_spaceship_part_count"], width / 2);
+    for k in 0..cq::PLAYERS {
+        let race = if production_races { k } else { cx.rng.randrange(1, CIVS) };
+        let difficulty = cx.rng.randrange_to(DIFFS);
+        let luxury = cx.rng.randrange_to(11);
+        let science = cx.rng.randrange_to(11);
+        let city_count = cx.rng.randrange_to(20);
+        let counts = choice_bytes(cx.rng, 2, &[0, 0, 1, 2], n.max(1) as usize);
+        let counts = place(cx, &counts)?;
+        let ids = uq::city_ids(cx.rng, n);
+        let ids = place(cx, &ids)?;
+        let base = players + cq::PLAYER_SIZE * k;
+        for ((off, named), v) in [
+            (PLAYER_FIELD_RACE, race),
+            (PLAYER_FIELD_DIFFICULTY, difficulty),
+            (PLAYER_FIELD_LUXURY_RATE, luxury),
+            (PLAYER_FIELD_SCIENCE_RATE, science),
+            (PLAYER_FIELD_CITY_COUNT, city_count),
+            (PLAYER_FIELD_BUILDING_COUNTS, counts),
+            (PLAYER_FIELD_SMALL_WONDER_CITIES, ids),
+        ] {
+            cx.st.write32(base + off, v);
+            if !named.is_empty() {
+                cx.st.write32(cx.places[named] + cq::PLAYER_SIZE * k, v);
+            }
+        }
+        for (i, (off, named, _)) in WORD_ARRAYS.into_iter().enumerate() {
+            let v = block + width * (WORD_ARRAYS.len() as i64 * k + i as i64);
+            cx.st.write32(base + off, v);
+            cx.st.write32(cx.places[named] + cq::PLAYER_SIZE * k, v);
+        }
+    }
+    let game = cx.places["game"];
+    let humans = cx.rng.getrandbits(32) & cx.rng.getrandbits(32) & !1;
+    cx.st.write32(game + GAME_HUMANS, humans);
+    // The setup's rules (game.h's flags, 19 bits): its victory conditions among them, which a wonder's and a
+    // palace's completion asks.
+    let any = cx.rng.getrandbits(19);
+    let flags = cx.rng.choice(&[0, 0x2000, 0x4000, 0x20000, 0x24000, any]);
+    cx.st.write32(game + GAME_FLAGS, flags);
+    // The game's difficulty, one of the DIFF records.
+    let difficulty = cx.rng.randrange_to(DIFFS);
+    cx.st.write32(game + GAME_DIFFICULTY, difficulty);
+    // Its random generator's state (game.h's Random, an LCG's), which the turn's draws step: any dword but 0
+    // in a game.
+    let state = cx.rng.randrange(1, 1 << 32);
+    cx.st.write32(game + GAME_RANDOM_STATE, state);
+
+    // The owner's capital, as the edge states say.
+    if edge.is_some() {
+        let other = (0..q.cities.len() as i64).find(|i| *i != q.own).unwrap_or(-1);
+        let cap = match capital {
+            Capital::Absent => -1,
+            Capital::City => q.own,
+            Capital::Other => other,
+        };
+        cx.st.write32(cx.places["players_capital"] + cq::PLAYER_SIZE * owner, cap);
+        cx.st.write32(players + cq::PLAYER_SIZE * owner + 0x2C, cap);
+    }
+    // The cities' vtable, whose methods the production calls are callbacks.
+    let mut words: Vec<i64> = (0..CITY_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    for (slot, guest) in CITY_METHODS {
+        words[(slot / 4) as usize] = cx.guests[guest].entry();
+    }
+    t.city_vtable = place(cx, &le_words(words))?;
+    for (i, a) in q.cities.iter().enumerate() {
+        cx.st.write32(*a, t.city_vtable);
+        // The default four citizens never exceed even a scenario's small metropolis limit. Pollution needs
+        // cities that have grown past it.
+        let most = if cx.ctx.unit_kinds.contains("metropolis-city") { 20 } else { CITIZENS };
+        city_turn(cx, *a, edge.is_some(), if i as i64 == q.own { most } else { 1 }, n, q.types)?;
+    }
+    // The unit that the stub of a player's new unit gives (SPAWNED_UNIT), of a type of the world, and the
+    // game's popup (POPUP_FORM): their vtables' slots that the production calls are callbacks.
+    let mut unit = Sparse::new(UNIT_SIZE as usize);
+    let mut words: Vec<i64> = (0..UNIT_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    words[(UNIT_TAKE_TURN / 4) as usize] = cx.guests["thiscall0"].entry();
+    let at = place(cx, &le_words(words))?;
+    unit.put_u32(0, at);
+    unit.put_u32(4, 0);
+    let unit_type = cx.rng.randrange_to(q.types);
+    unit.put_u32(UNIT_TYPE as usize, unit_type);
+    // Its id and its name, empty as init leaves it, which a disbanding's message tells.
+    let id = cx.rng.randrange_to(0x200);
+    unit.put_u32(UNIT_ID as usize, id);
+    unit.put(UNIT_NAME as usize, &[0]);
+    let at = place_sparse(cx, &unit)?;
+    cx.st.write32(SPAWNED_UNIT, at);
+    let mut popup = Sparse::new((if shown { POPUP_SHOWN } else { POPUP_SIZE }) as usize);
+    let mut words: Vec<i64> = (0..POPUP_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    words[(POPUP_TEXT / 4) as usize] = cx.guests["thiscall6"].entry();
+    t.popup_vtable = place(cx, &le_words(words))?;
+    popup.put_u32(0, t.popup_vtable);
+    cx.st.write_sparse(popup_at, &popup);
+    cx.st.write32(POPUP_FORM, popup_at);
+    let m = cx.ctx.world_map.clone().expect("a city-world needs a map-world for its map");
+    let mut listed = q.listed.clone();
+    listed.push(-1);
+    for tile in m.pool.iter().chain([&m.dummy]) {
+        // The area of the city's own, or of another city the list has, or of none.
+        let area = if cx.rng.random() < 0.6 { q.own } else { cx.rng.choice(&listed) };
+        cx.st.write_le(tile + TILE_CITY_AREA, area, 2);
+    }
+    if production_races {
+        // Population-cost units first take their owner's nationals, then those of other players still in the
+        // game. One shared race and a zero players-less-one field made that second pass empty.
+        cx.st.write32(game + cq::GAME_PLAYER_BITS, (1 << cq::PLAYERS) - 1);
+        players_less_one(cx);
+        for k in 0..cq::PLAYERS {
+            for other in 0..cq::PLAYERS {
+                cx.st.write32(players + cq::PLAYER_SIZE * k + PLAYER_RELATIONS + RELATION_SIZE * other + 16 * 4, 0);
+            }
+        }
+        if cx.rng.random() < 0.7 {
+            // A completed expensive unit, as a city can accumulate while production is waiting on its
+            // population to grow. The cost stub's maximum is 2000 (answers.py, player_unit_cost).
+            cx.st.write32(city + cq::CITY_SHIELDS, 2000);
+        }
+    }
+    if cx.ctx.function == "city_compute_corrupted_yield" {
+        corruption_cities(cx, t.world_sizes);
+    }
+    // The TECH records' flags, of which a sale asks for 0x40: a few records, last, as the data region has no
+    // room for the cities' world's count of them, which is the count then (none where even those find no room).
+    if let Some(&records_at) = cx.places.get("scenario_techs") {
+        let mut techs = cx.rng.choice(&[0, 1, 2, 2]);
+        let mut flags = Sparse::new((TECH_SIZE * techs.max(1)) as usize);
+        for i in 0..techs {
+            let v = cx.rng.choice(&[0, 0, 1, 0x40, 0x41]);
+            flags.put_u32((TECH_SIZE * i + TECH_FLAGS) as usize, v);
+        }
+        match place_sparse(cx, &flags) {
+            Ok(a) => {
+                t.tech_records = a;
+                cx.st.write32(records_at, a);
+            }
+            Err(GenError::NoRoom(_)) => techs = 0,
+            Err(e) => return Err(e),
+        }
+        t.tech_records_count = techs;
+        cx.st.write32(cx.places["scenario_tech_count"], techs);
+        let choices: Vec<i64> = std::iter::once(-1).chain(0..techs).collect();
+        for k in 0..cq::PLAYERS {
+            let v = cx.rng.choice(&choices);
+            cx.st.write32(players + cq::PLAYER_SIZE * k + PLAYER_RESEARCH, v);
+        }
+    }
+    cx.ctx.set(t);
+    Ok(city)
+}
+
+/// An owner's nearby cities, including equal-distance founding ties.
+fn corruption_cities(cx: &mut Cx, world_sizes: i64) {
+    let m = cx.ctx.world_map.clone().expect("a world's map");
+    let mut q = query(cx.ctx).clone();
+    let (owner, own) = (q.owner, q.own);
+    let mut listed = q.listed.clone();
+    listed.sort_unstable();
+    let capital = if cx.rng.random() < 0.2 {
+        own
+    } else {
+        let others: Vec<i64> = listed.iter().copied().filter(|i| *i != own).collect();
+        cx.rng.choice(&others)
+    };
+    let (x, y) = (m.width / 2 & !1, m.height / 2 & !1);
+    let mut order = vec![capital];
+    if capital != own {
+        order.push(own);
+    }
+    order.extend(listed.iter().copied().filter(|i| *i != capital && *i != own));
+    const OFFSETS: [(i64, i64); 6] = [(0, 0), (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2)];
+    let year = -4000 + 50 * cx.rng.randrange(2, 80);
+    let date_unit = cx.rng.choice(&[0, 0, 1, 2]);
+    for i in &listed {
+        cx.st.write(q.city_tiles[*i as usize] + 0x1A, b"\xff\xff");
+    }
+    let mut position = (0, 0);
+    for (i, (dx, dy)) in order.iter().zip(OFFSETS) {
+        let a = q.cities[*i as usize];
+        if *i == own {
+            position = (x + dx, y + dy);
+        }
+        q.city_owners[*i as usize] = owner;
+        cx.st.write(a + cq::CITY_OWNER, &[owner as u8]);
+        let mut place = (x + dx).to_le_bytes()[..2].to_vec();
+        place.extend_from_slice(&(y + dy).to_le_bytes()[..2]);
+        cx.st.write(a + cq::CITY_X, &place);
+        let tile = uq::tile_of(&m, x + dx, y + dy);
+        q.city_tiles[*i as usize] = tile;
+        cx.st.write_le(tile + 0x1A, *i, 2);
+        cx.st.write(tile + 0x21, &[owner as u8]);
+        let month = cx.rng.randrange_to(12);
+        let week = cx.rng.randrange_to(52);
+        let founded = year + if *i == own { 0 } else { cx.rng.choice(&[-50, 0, 50]) };
+        cx.st.write(a + CITY_DATE_UNIT, &le_words([date_unit, month, week, founded]));
+    }
+    q.owners = vec![owner];
+    (q.x, q.y) = position;
+    let count = listed.len() as i64;
+    cx.ctx.set(q);
+    for k in 0..cq::PLAYERS {
+        cq::set_player(cx, k, cq::PLAYER_CAPITAL, if k == owner { capital } else { -1 });
+    }
+    cx.st.write32(cx.places["players_city_count"] + cq::PLAYER_SIZE * owner, count);
+    cx.st.write32(cx.places["players"] + cq::PLAYER_SIZE * owner + PLAYER_FIELD_CITY_COUNT.0, count);
+    // The WSIZ reader accepts the scenario's optimal-city value directly. A small positive setting reaches
+    // the rank penalty with this world.
+    for i in 0..WSIZES {
+        let at = world_sizes + WSIZE_SIZE * i + WSIZE_OPTIMAL;
+        let v = cx.rng.choice(&[1, 2, 3]);
+        cx.st.write32(at, v);
+        ranges::reached(cx.st, Where::Address(at), "a scenario WSIZ record's positive optimal_cities, read without a clamp (biq/world_size.cpp)", 4);
+    }
+}
+
+/// The players' capitals as the game keeps them, whichever of the world's parts chose them: one of the
+/// player's own cities that the city list has, or none (-1); a player whose capital is another's has its
+/// first city instead, or none.
+fn capitals(cx: &mut Cx) {
+    let q = query(cx.ctx).clone();
+    let mut listed = q.listed.clone();
+    listed.sort_unstable();
+    for k in 0..cq::PLAYERS {
+        let cap = read32(cx.st, cx.places["players"] + cq::PLAYER_SIZE * k + cq::PLAYER_CAPITAL.0);
+        if cap == M32 || listed.contains(&cap) && q.city_owners[cap as usize] == k {
+            continue;
+        }
+        let own = listed.iter().copied().find(|c| q.city_owners[*c as usize] == k).unwrap_or(-1);
+        cq::set_player(cx, k, cq::PLAYER_CAPITAL, own);
+    }
+}
+
+fn phase_id(ctx: &Ctx, base: &str) -> i64 {
+    ctx.phase_id.unwrap_or_else(|| panic!("a {base} argument needs a phase-player before it"))
+}
+
+/// A value of one of KINDS, with the edge'th case in edge states.
+pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
+    let v = kind_value(cx, k.base, edge)?;
+    if FIRST.contains(&k.base) && k.base.starts_with("phase-") && cx.ctx.get::<SpyWorld>().is_none() {
+        capitals(cx);
+    }
+    Ok(v)
+}
+
+fn int(v: i64) -> R<Val> {
+    Ok(Val::Int(v))
+}
+
+/// The three worlds of a phase-reviewer's and those over it share this block: its units are `n` in all.
+fn reviewer_block(cx: &mut Cx, player: i64) -> R<(i64, i64)> {
+    let n = cx.rng.randrange(1, 4);
+    let block = cx.lay.place(cx.rng, reviewer_size(n), 0)?;
+    let k = phase_id(cx.ctx, "reviewer");
+    reviewer_world(cx, k, player, block, n)?;
+    Ok((block, n))
+}
+
+/// `value()`'s, before the capitals are settled.
+fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
+    match base {
+        "turn-faces" => {
+            // The happiness's count of faces that its caller adds to, which recompute_happiness clears before
+            // it asks.
+            int(place(cx, &[0; 4])?)
+        }
+        "turn-city" | "metropolis-city" => int(make_world(cx, edge, true)?),
+        "turn-city-improvement" | "turn-city-unit" => {
+            // A city whose order is of the kind that the turn's completion of an improvement or a unit is
+            // called for (city_production.cpp), as the turn calls each only for its own kind of order.
+            let city = make_world(cx, edge, true)?;
+            let q = query(cx.ctx);
+            let kind = if base == "turn-city-improvement" { 1 } else { 2 };
+            let limit = if kind == 1 { q.n } else { q.types };
+            cx.st.write32(city + CITY_ORDER_TYPE, kind);
+            let id = cx.rng.randrange_to(limit);
+            cx.st.write32(city + CITY_ORDER_ID, id);
+            int(city)
+        }
+        "phase-player" => int(phase_world(cx, edge)?),
+        "phase-main-screen" => {
+            // The main screen, the game's (its global, as the game passes it), of which only its player
+            // (+0x4dbc) is read: the world's player or another civilization's on the screen.
+            phase_world(cx, edge)?;
+            let who = if cx.rng.random() < 0.7 { phase_id(cx.ctx, base) } else { cx.rng.choice(&[1, 2, 3, 7]) };
+            cx.st.write32(cx.places["main_screen"] + MAIN_SCREEN_PLAYER, who);
+            int(cx.places["main_screen"])
+        }
+        "phase-retire-screen" => {
+            // The players' scores, which retirement's winner compares, are numbers, as averages of integers
+            // always are; ties among them.
+            phase_world(cx, edge)?;
+            for k in 0..32 {
+                let score = cx.rng.choice(&[0.0f32, 0.0, 1.0, 12.5, 12.5, 250.75, 5000.5]).to_le_bytes();
+                cx.st.write(cx.places["players"] + cq::PLAYER_SIZE * k + PLAYER_SCORE, &score);
+                cx.st.write(cx.places["players_score"] + cq::PLAYER_SIZE * k, &score);
+            }
+            // The popup on its frame as popup_construct, whose stub builds nothing, leaves its list's table
+            // of virtual bases.
+            let table = place(cx, &le_words([0, NAME_LIST_VBASE]))?;
+            cx.st.write32(ESP0 - ESP_SHIFT - RETIRE_POPUP + POPUP_LIST_VBPTR, table);
+            // The main screen, the game's (its global, as the game passes it).
+            int(cx.places["main_screen"])
+        }
+        "phase-id" => {
+            let screen = matches!(cx.ctx.function.as_str(), "game_check_victory" | "world_resource_upkeep" | "game_people_turns");
+            // The score's callers pass the players from 1 (0x00538480) or the screen's (0x00546cb0): never the
+            // barbarians.
+            if screen || cx.ctx.function == "game_turn_score" {
+                cx.ctx.civ_world = true;
+            }
+            phase_world(cx, edge)?;
+            let id = phase_id(cx.ctx, base);
+            if screen {
+                let humans = cx.places["game"] + GAME_HUMANS;
+                let v = read32(cx.st, humans) | 1 << id;
+                cx.st.write32(humans, v);
+            }
+            int(id)
+        }
+        "phase-diplomat" => {
+            cx.ctx.civ_world = true;
+            let player = phase_world(cx, edge)?;
+            diplomacy_world(cx)?;
+            int(player)
+        }
+        "phase-dealer" => {
+            cx.ctx.set(DealsWorld);
+            let player = phase_world(cx, edge)?;
+            diplomacy_world(cx)?;
+            let id = phase_id(cx.ctx, base);
+            dealer_world(cx, id)?;
+            int(player)
+        }
+        "triple-list" => {
+            // Its nodes are allocated unchecked.
+            cx.ctx.allocations_hold = true;
+            // A list of a few nodes (none among the edge cases), counted, with a vtable as the list's
+            // constructor leaves one (the list's own slots are not called here).
+            let entry = cx.guests["thiscall1"].entry();
+            let vtable = place(cx, &le_words([entry]))?;
+            let n = if edge == Some(0) { 0 } else { cx.rng.choice(&[0, 1, 1, 2, 3, 4]) };
+            let items: Vec<Item> = (0..n)
+                .map(|_| {
+                    let mut one = || {
+                        let any = cx.rng.getrandbits(32);
+                        cx.rng.choice(&[0, 1, -1, any])
+                    };
+                    let (a, b) = (one(), one());
+                    (a, b, one())
+                })
+                .collect();
+            let (head, tail, nodes) = deal_nodes(cx, vtable, &items)?;
+            cx.ctx.set(TripleNodes(nodes));
+            int(place(cx, &le_words([vtable, n, head, tail]))?)
+        }
+        "triple-node" => {
+            let nodes = &cx.ctx.get::<TripleNodes>().expect("a triple-node argument needs a triple-list before it").0;
+            if edge == Some(0) || nodes.is_empty() {
+                return int(0);
+            }
+            int(cx.rng.choice(nodes))
+        }
+        "phase-reviewer" => {
+            let player = phase_world(cx, edge)?;
+            diplomacy_world(cx)?;
+            let id = phase_id(cx.ctx, base);
+            dealer_world(cx, id)?;
+            reviewer_block(cx, player)?;
+            int(player)
+        }
+        "phase-negotiator" | "phase-trader" | "trader-screen" => {
+            let trades = base != "phase-negotiator";
+            if trades {
+                cx.ctx.civ_world = true;
+                cx.ctx.set(DealsWorld);
+            }
+            let player = phase_world(cx, edge)?;
+            diplomacy_world(cx)?;
+            let (block, n) = reviewer_block(cx, player)?;
+            let units: Vec<i64> = (0..n).map(|i| block + 4 * FULL_UNIT_SLOTS + FULL_UNIT_SIZE * i).collect();
+            let id = phase_id(cx.ctx, base);
+            negotiator_world(cx, id, &units)?;
+            if trades {
+                dealer_world(cx, id)?;
+                value_world(cx)?;
+            }
+            negotiations_world(cx)?;
+            if base != "trader-screen" {
+                return int(player);
+            }
+            // The person on the screen: another civilization (the barbarians meet no one), in the game.
+            let others: Vec<i64> = (1..cq::PLAYERS).filter(|j| *j != id).collect();
+            let me = match edge {
+                Some(e) => others[e % others.len()],
+                None => cx.rng.choice(&others),
+            };
+            let game = cx.places["game"];
+            for at in [game + cq::GAME_PLAYER_BITS, game + GAME_HUMANS] {
+                let v = read32(cx.st, at) | 1 << me;
+                cx.st.write32(at, v);
+            }
+            cx.ctx.screen_player = Some(me);
+            // The three RACE records' names, and their getters the game's (CIV_COPIED), which the screen's
+            // words and the advisors' read.
+            let (civ_vtable, civs_at) = {
+                let t = turn(cx.ctx);
+                (t.civ_vtable, t.civs_at)
+            };
+            for (slot, name) in CIV_COPIED {
+                let entry = cx.guests[&format!("copy:{name}")].entry();
+                cx.st.write32(civ_vtable + slot, entry);
+            }
+            for i in 0..3 {
+                for (off, text) in CIV_TEXTS {
+                    let mut t = cx.rng.choice(&text).to_vec();
+                    t.push(0);
+                    cx.st.write(civs_at + CIV_SIZE * i + off, &t);
+                }
+            }
+            int(me)
+        }
+        "phase-valuer" => {
+            cx.ctx.civ_world = true;
+            let player = phase_world(cx, edge)?;
+            diplomacy_world(cx)?;
+            value_world(cx)?;
+            if cx.ctx.function == "player_consider_trade" {
+                let paired = cx.rng.random() < 0.4;
+                let order = cx.rng.randrange_to(2);
+                let t = turn(cx.ctx);
+                t.paired_maps = paired;
+                t.map_order = order;
+            }
+            int(player)
+        }
+        "phase-spy" | "phase-spy-player" => {
+            cx.ctx.set(CitiesNeeded);
+            cx.ctx.set(SpyWorld);
+            let player = phase_world(cx, edge)?;
+            diplomacy_world(cx)?;
+            let id = phase_id(cx.ctx, base);
+            let e = espionage_world(cx, id, player)?;
+            int(if base == "phase-spy" { e } else { player })
+        }
+        "start-race" => {
+            // The race a player starts with: one the world has (its one record), or none (-1) for a slot that
+            // no one plays, which is not in the game; a player in the game has a race.
+            let id = phase_id(cx.ctx, base);
+            // The start allocates the player's arrays unchecked, as the game's code does where only running
+            // out of memory fails one.
+            cx.ctx.allocations_hold = true;
+            let has = match edge {
+                Some(e) => e == 0,
+                None => cx.rng.random() < 0.75,
+            };
+            if has {
+                return int(cx.rng.randrange(1, CIVS));
+            }
+            let bits = cx.places["game"] + cq::GAME_PLAYER_BITS;
+            let v = read32(cx.st, bits) & !(1 << id);
+            cx.st.write32(bits, v);
+            int(M32)
+        }
+        "spy-target" | "spy-target-asks" => {
+            let k = phase_id(cx.ctx, base);
+            // Another player with a capital (espionage_world), or, for the missions on a player that ask a
+            // person on the screen to choose one (the embassy's, the spy's planting and the exposure:
+            // spy-target-asks, or an espionage-mission of theirs), the spy's owner itself, which only that
+            // person is given.
+            let others = turn(cx.ctx).spy_targets.clone();
+            let last = *others.last().expect("a world's targets");
+            let asks = base == "spy-target-asks" || cx.ctx.get::<EspionageMission>().is_some_and(|m| ASKING_MISSIONS.contains(&m.0));
+            let target = if !asks {
+                match edge {
+                    Some(e) => [others[0], last, others[0]][e],
+                    None => cx.rng.choice(&others),
+                }
+            } else {
+                match edge {
+                    Some(e) => [others[0], last, k][e],
+                    None if cx.rng.random() < 0.25 => k,
+                    None => cx.rng.choice(&others),
+                }
+            };
+            // The person on the screen plays it (spy-screen).
+            cx.ctx.set(SpyAsks(target == k));
+            if target == k {
+                let humans = cx.places["game"] + GAME_HUMAN_PLAYERS;
+                let v = read32(cx.st, humans) | 1 << k;
+                cx.st.write32(humans, v);
+            }
+            int(target)
+        }
+        "spy-screen" => {
+            // The player on the screen: the spy's owner where it is asked to choose its target (spy-target),
+            // else any.
+            if cx.ctx.get::<SpyAsks>().is_some_and(|a| a.0) {
+                return int(phase_id(cx.ctx, base));
+            }
+            int(match edge {
+                Some(e) => e as i64 + 1,
+                None => cx.rng.randrange(1, cq::PLAYERS),
+            })
+        }
+        "spy-city-id" => {
+            phase_id(cx.ctx, base);
+            // A city the city list has: the setup reads it without testing for an empty slot, as a mission has
+            // a city.
+            let q = query(cx.ctx);
+            let listed: &[i64] = if q.listed.is_empty() { &[0] } else { &q.listed };
+            int(match edge {
+                Some(e) => [listed[0], listed[listed.len() - 1]][e],
+                None => cx.rng.choice(listed),
+            })
+        }
+        "spy-owner" => {
+            let id = phase_id(cx.ctx, base);
+            int(cx.places["players"] + cq::PLAYER_SIZE * id)
+        }
+        "espionage-mission" => {
+            // One of the nine; the level's choice is asked only for the missions its callers pass (2, 3, 5, 7
+            // and 8).
+            let missions: &[i64] = if cx.ctx.function == "espionage_choose_level" { &[2, 3, 5, 7, 8] } else { &[0, 1, 2, 3, 4, 5, 6, 7, 8] };
+            let m = match edge {
+                Some(e) => [missions[0], missions[missions.len() - 1]][e],
+                None => cx.rng.choice(missions),
+            };
+            cx.ctx.set(EspionageMission(m));
+            int(m)
+        }
+        "espionage-choice" => {
+            phase_id(cx.ctx, base);
+            if edge == Some(0) || cx.rng.random() < 0.4 {
+                return int(0);
+            }
+            let q = query(cx.ctx);
+            let listed: &[i64] = if q.listed.is_empty() { &[0] } else { &q.listed };
+            let city = cx.rng.choice(listed);
+            let level = cx.rng.randrange_to(3);
+            int(place(cx, &le_words([city, level]))?)
+        }
+        "trade-list" => {
+            phase_id(cx.ctx, base);
+            int(trade_list(cx, edge)?)
+        }
+        "phase-good" | "phase-city-id" | "phase-unit-id" => {
+            phase_id(cx.ctx, base);
+            let n = match base {
+                "phase-good" => query(cx.ctx).goods.max(1),
+                "phase-city-id" => query(cx.ctx).cities.len() as i64,
+                _ => turn(cx.ctx).units.max(1),
+            };
+            // One of the world's, as the callers pass: never none or one past.
+            int(match edge {
+                Some(e) => [0, n - 1][e],
+                None => cx.rng.randrange_to(n),
+            })
+        }
+        "phase-other" => phase_other(cx, edge),
+        "end-labels" | "turn-labels" => {
+            phase_id(cx.ctx, base);
+            let texts = place(cx, b"turns\0Victory\0")?;
+            let (first, end) = if base == "end-labels" { (LABELS_FIRST, END_LABELS) } else { (0, TURN_LABELS) };
+            let words: Vec<i64> = (0..(end - first) / 4).map(|_| texts + cx.rng.choice(&[0, 6])).collect();
+            int(place(cx, &le_words(words))? - first)
+        }
+        "turn-panels" => {
+            let mut words: Vec<i64> = (0..TURN_PANEL_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+            words[(TURN_PANEL_SHOW / 4) as usize] = cx.guests["thiscall1"].entry();
+            let vtable = place(cx, &le_words(words))?;
+            for name in ["turn_panel_2", "turn_panel_3"] {
+                cx.st.write32(cx.places[name], vtable);
+            }
+            // And the message log's, whose slot 0x124 shows it where it was not.
+            let mut words: Vec<i64> = (0..MESSAGE_LOG_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+            words[(MESSAGE_LOG_SHOW / 4) as usize] = cx.guests["thiscall0"].entry();
+            let log = place(cx, &le_words(words))?;
+            cx.st.write32(cx.places["message_log"], log);
+            int(vtable)
+        }
+        "goal-reached" => {
+            let player = cx.ctx.get::<PhasePlayer>().expect("a goal-reached argument needs a phase-player before it").0;
+            if read32(cx.st, player + PLAYER_RESEARCH) == M32 {
+                return int(0);
+            }
+            int(match edge {
+                Some(e) => e as i64,
+                None => cx.rng.randrange_to(2),
+            })
+        }
+        "deal-tech-out" => {
+            // A local of the AI's deal that it passes by its address, never null (each of its seven callers
+            // passes its own): the tech it gives (none yet, -1, or one it found before).
+            let none = edge == Some(0) || edge.is_none() && cx.rng.random() < 0.7;
+            let v = if none { M32 } else { cx.rng.randrange_to(turn(cx.ctx).techs.max(1)) };
+            int(place(cx, &le_words([v]))?)
+        }
+        "deal-value" => {
+            // Such a local: a value it has or wants, as its sums of the deal's items make them.
+            let v = if edge == Some(0) {
+                0
+            } else {
+                let (a, b, c) = (cx.rng.randrange(1, 40), cx.rng.randrange(40, 2000), cx.rng.randrange(2000, 30000));
+                cx.rng.choice(&[0, 0, a, b, c])
+            };
+            int(place(cx, &le_words([v]))?)
+        }
+        "un-candidates" => {
+            // The United Nations' candidates, a byte by player (the game's un_candidates): two of the world's
+            // players, or one, the vote's player among them now and then.
+            let k = cx.ctx.phase_id.unwrap_or(1);
+            let a = cx.rng.randrange(1, cq::PLAYERS);
+            let b = if edge != Some(0) { cx.rng.randrange(1, cq::PLAYERS) } else { k };
+            let bytes: Vec<u8> = (0..32).map(|j| u8::from(j == a || j == b)).collect();
+            int(place(cx, &bytes)?)
+        }
+        "phase-rival" => phase_rival(cx, edge),
+        "victory-setup" => {
+            // The scenario editor assigns each playable civilization once. Include a sole alliance, competing
+            // alliances and an outsider.
+            const CHOICES: [[i64; 3]; 4] = [[0, 0, 0], [1, 1, 1], [1, 2, 2], [1, 1, 0]];
+            let alliances = CHOICES[edge.unwrap_or_else(|| cx.rng.randrange_to(CHOICES.len() as i64) as usize)];
+            let civs = place(cx, &le_words(1..cq::PLAYERS))?;
+            let alliances = place(cx, &le_words(alliances))?;
+            let mut data = Sparse::new(0x14);
+            data.put_u32(8, civs);
+            data.put_u32(12, alliances);
+            data.put_u32(16, cq::PLAYERS - 1);
+            Ok(Val::Bytes(data))
+        }
+        "deal-list" => {
+            // Mostly a few items of the kinds the deals know, now and then none.
+            let vtable = turn(cx.ctx).node_vtable;
+            assert!(vtable != 0, "a deal-list argument needs a phase-dealer or phase-trader before it");
+            let n = if edge == Some(0) { 0 } else { cx.rng.choice(&[0, 1, 2, 3, 4]) };
+            let (goods, techs) = (query(cx.ctx).goods, turn(cx.ctx).techs);
+            let items: Vec<Item> = (0..n).map(|_| deal_item(cx.rng, goods, techs)).collect();
+            let (head, tail, nodes) = deal_nodes(cx, vtable, &items)?;
+            let word = cx.rng.getrandbits(32);
+            int(place(cx, &le_words([word, nodes.len() as i64, head, tail]))?)
+        }
+        "deal-kind" => {
+            // The edge states' are the first and the last kind (a deal holds no other).
+            if let Some(e) = edge {
+                let kind = [0, DEAL_KINDS - 1][e];
+                let deal = cx.ctx.get_or_insert_with(Deal::default);
+                deal.kind = Some(kind);
+                deal.held = None;
+                return int(kind);
+            }
+            // Mostly an item of the player's deals with the other before it, whose sub-kind the next deal-sub
+            // takes.
+            let key = (cx.ctx.phase_id, cx.ctx.get::<PhaseOther>().map(|o| o.0));
+            let held: Vec<Item> = match (key, cx.ctx.get::<Turn>()) {
+                ((Some(a), Some(b)), Some(t)) => t.deals.get(&(a, b)).map_or(Vec::new(), |ds| ds.iter().flat_map(|d| d.1.iter().copied()).collect()),
+                _ => Vec::new(),
+            };
+            let chosen = if !held.is_empty() && cx.rng.random() < 0.7 { Some(cx.rng.choice(&held)) } else { None };
+            let (kind, sub) = match chosen {
+                Some((kind, sub, _)) => (kind, Some(sub)),
+                None => (cx.rng.randrange_to(DEAL_KINDS), None),
+            };
+            let deal = cx.ctx.get_or_insert_with(Deal::default);
+            deal.held = sub;
+            deal.kind = Some(kind);
+            int(kind & M32)
+        }
+        "deal-sub" => {
+            let goods = query(cx.ctx).goods;
+            let techs = turn(cx.ctx).techs;
+            let deal = cx.ctx.get_or_insert_with(Deal::default);
+            let kind = deal.kind;
+            // The edge states' are the least and the most its kind takes.
+            if let Some(e) = edge {
+                return int(deal_sub_edge(goods, techs, kind, e) & M32);
+            }
+            if let Some(held) = deal.held.take() {
+                return int(held & M32);
+            }
+            int(deal_sub(cx.rng, goods, techs, kind) & M32)
+        }
+        "deal-good" => {
+            // A good of the world: the deals' callers pass one of the goods' indexes, never none.
+            let n = query(cx.ctx).goods.max(1);
+            int(if edge == Some(0) { n - 1 } else { cx.rng.randrange_to(n) })
+        }
+        "phase-city" => {
+            // A city of the world, mostly its player's.
+            phase_world(cx, edge)?;
+            let q = query(cx.ctx);
+            let (own_city, cities) = (q.cities[q.own as usize], q.cities.clone());
+            let city = if cx.rng.random() < 0.7 { own_city } else { cx.rng.choice(&cities) };
+            if cx.ctx.function == "city_plague_turn" && cx.rng.random() < 0.5 {
+                // The plague caps its population modifier at twelve. Include metropolitan cities with the
+                // citizens their size counts.
+                let population = citizens(cx, 16, city)?;
+                cx.st.write(city + CITY_CITIZENS, &population);
+                cx.st.write32(city + cq::CITY_CITIZENS, last_citizen(&population) + 1);
+            }
+            int(city)
+        }
+        "phase-map" | "phase-map-id" => {
+            // The game's map, with a vtable of the tile lookups (copies of the game's), a resource's site check
+            // and the terrain's fixes (callbacks). The tiles' shuffle is a block from operator new that the game
+            // never checks, so no allocation fails.
+            cx.ctx.allocations_hold = true;
+            phase_world(cx, edge)?;
+            let mut words: Vec<i64> = (0..MAP_VTABLE_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+            words[(MAP_TILE_XY / 4) as usize] = cx.guests["copy:map_tile_xy"].entry();
+            words[(MAP_TILE_UNCHECKED / 4) as usize] = cx.guests["copy:map_tile_unchecked"].entry();
+            words[(MAP_RESOURCE_SITE / 4) as usize] = cx.guests["thiscall4"].entry();
+            words[(MAP_FIX_TERRAIN / 4) as usize] = cx.guests["thiscall0"].entry();
+            let vtable = place(cx, &le_words(words))?;
+            set_map_word(cx.ctx, 0, vtable);
+            let counts = choice_bytes(cx.rng, 4, &[0, 1, 2, 5], query(cx.ctx).goods.max(1) as usize);
+            let counts = place(cx, &counts)?;
+            set_map_word(cx.ctx, MAP_RESOURCE_COUNTS / 4, counts);
+            int(if base == "phase-map" { cx.places["map"] } else { phase_id(cx.ctx, base) })
+        }
+        "phase-tech" | "phase-tech-known" | "phase-tech-costed" => {
+            phase_id(cx.ctx, base);
+            let n = turn(cx.ctx).techs;
+            if base == "phase-tech-known" {
+                // One of the world's techs, for code that never takes none (the AI's value of a tech divides by
+                // the turns to research it, which are none for none).
+                return int(match edge {
+                    Some(e) => [0, n - 1][e],
+                    None => cx.rng.randrange_to(n),
+                });
+            }
+            let e = match edge {
+                Some(e) => e,
+                None => pick(cx.rng, &[1., 1., 1., 12.]),
+            };
+            let any = cx.rng.randrange_to(n);
+            if base == "phase-tech-costed" {
+                let at = if edge.is_some() { e } else { e.max(1) - 1 };
+                return int([n, 0, any][at]);
+            }
+            int([M32, n, 0, any][e])
+        }
+        "phase-government" => {
+            phase_id(cx.ctx, base);
+            let own = edge == Some(0) || edge.is_none() && cx.rng.random() < 0.6;
+            if own {
+                return int(turn(cx.ctx).phase_government);
+            }
+            let any = cx.rng.randrange_to(GOVS);
+            int([GOVS - 1, any][edge.map_or(1, |e| e - 1)])
+        }
+        "turn-player" => {
+            make_world(cx, edge, true)?;
+            int(cx.places["players"] + cq::PLAYER_SIZE * query(cx.ctx).owner)
+        }
+        // The kinds that take from a turn-city's world before them.
+        _ => {
+            let q = cx.ctx.get::<CityQuery>().unwrap_or_else(|| panic!("a {base} argument needs a turn-city before it"));
+            let (x, y, n, types) = (q.x, q.y, q.n, q.types);
+            int(around_city(cx, base, edge, x, y, n, types))
+        }
+    }
+}
+
+fn around_city(cx: &mut Cx, base: &str, edge: Option<usize>, x: i64, y: i64, n: i64, types: i64) -> i64 {
+    match base {
+        // A yield's kind, 0 to 2, as the callers pass.
+        "turn-kind" => match edge {
+            Some(e) => e as i64,
+            None => cx.rng.randrange_to(KIND_EDGES),
+        },
+        "tile-x" => {
+            let m = cx.ctx.world_map.as_ref().expect("a world's map");
+            let half = m.width >> 1;
+            let count = half * m.height;
+            let t = match edge {
+                Some(e) => [0, count - 1][e],
+                None => cx.rng.randrange_to(count),
+            };
+            let y = t / half;
+            cx.ctx.set(TileY(y));
+            (t % half) * 2 + (y & 1)
+        }
+        "tile-y" => cx.ctx.get::<TileY>().expect("a tile-y argument needs a tile-x before it").0,
+        "turn-x" | "turn-y" => {
+            let centre = if base == "turn-x" { x } else { y };
+            if edge == Some(0) || edge.is_none() && cx.rng.random() < 0.3 {
+                return centre & M32;
+            }
+            // A tile of the map around it, as the callers pass (wrapped where the map wraps).
+            let m = cx.ctx.world_map.as_ref().expect("a world's map");
+            let size = if base == "turn-x" { m.width } else { m.height };
+            (centre + cx.rng.randrange(-3, 4)).rem_euclid(size)
+        }
+        "turn-order-id" => {
+            // An improvement or a unit type that the world has, of either kind of order.
+            let e = match edge {
+                Some(e) => e,
+                None => pick(cx.rng, &[1., 1., 12.]),
+            };
+            let most = n.min(types).max(1);
+            let any = cx.rng.randrange_to(most);
+            [0, most - 1, any][e]
+        }
+        // turn-yield; the large ones within the recorded games' (whose yields reach about +-1.7e9), where the
+        // corruption's products overflow.
+        "turn-yield" => {
+            let e = match edge {
+                Some(e) => e,
+                None => pick(cx.rng, &[1., 1., 1., 1., 1., 1., 1., 12.]),
+            };
+            let any = cx.rng.randrange(1, 40);
+            [0, 1, M32, 2, 100, 1 << 30, -(1 << 30) & M32, any][e]
+        }
+        _ => panic!("city_turn: no kind {base}"),
+    }
+}
+
+/// `ctx.setdefault("map-words", {})[w] = v`.
+pub fn set_map_word(ctx: &mut Ctx, w: i64, v: i64) {
+    match ctx.map_words.iter_mut().find(|e| e.0 == w) {
+        Some(e) => e.1 = v,
+        None => ctx.map_words.push((w, v)),
+    }
+}
+
+fn phase_other(cx: &mut Cx, edge: Option<usize>) -> R<Val> {
+    // Another civilization, or the player itself where a query checks for it. The barbarians are never a
+    // diplomatic target.
+    let id = phase_id(cx.ctx, "phase-other");
+    let others: Vec<i64> = (1..cq::PLAYERS).filter(|j| *j != id).collect();
+    let itself = if id != 0 { id } else { others[0] };
+    if let Some(e) = edge {
+        return int([itself, others[others.len() - 1]][e]);
+    }
+    let other = if cx.rng.random() < 0.85 { cx.rng.choice(&others) } else { itself };
+    cx.ctx.set(PhaseOther(other));
+    if cx.ctx.function == "player_ai_warn_intruder" {
+        if cx.rng.random() < 0.5 {
+            // The warning is to a person (it does nothing for an AI): the other one a human player's half the
+            // time.
+            let humans = cx.places["game"] + GAME_HUMANS;
+            let v = read32(cx.st, humans) | 1 << other;
+            cx.st.write32(humans, v);
+        }
+        let q = query(cx.ctx);
+        let (types_at, types) = (q.types_at, q.types);
+        if types_at != 0 {
+            // Intruders of the kinds real rules have: now and then one whose nationality is hidden (ability
+            // 0x11, a privateer's) and one without an attack, a defence or a bombard (a worker's), which the
+            // warning weighs apart.
+            for i in 0..types {
+                let at = types_at + TYPE_SIZE * i;
+                let r = cx.rng.random();
+                if r < 0.2 {
+                    let v = read32(cx.st, at + 0x88) | 1 << 0x11;
+                    cx.st.write32(at + 0x88, v);
+                } else if r < 0.4 {
+                    for off in [0x48, 0x58, 0x60] {
+                        cx.st.write32(at + off, 0);
+                    }
+                }
+            }
+        }
+    }
+    int(other)
+}
+
+fn phase_rival(cx: &mut Cx, edge: Option<usize>) -> R<Val> {
+    let p = phase_id(cx.ctx, "phase-rival");
+    let others: Vec<i64> = (1..cq::PLAYERS).filter(|j| *j != p).collect();
+    let q = match edge {
+        Some(e) => [others[0], others[others.len() - 1]][e],
+        None => cx.rng.choice(&others),
+    };
+    cx.ctx.set(PhaseOther(q));
+    if cx.ctx.function == "player_propose_treaties" && cx.rng.random() < 0.7 {
+        // Three established civilizations: two potential partners, one already at war with a third. Random
+        // sparse worlds seldom leave an eligible enemy after all the diplomacy gates.
+        let enemy = (1..cq::PLAYERS).find(|j| *j != p && *j != q).expect("a third civilization");
+        let game = cx.places["game"];
+        cx.st.write32(game + cq::GAME_PLAYER_BITS, (1 << cq::PLAYERS) - 1);
+        players_less_one(cx);
+        let goods = query(cx.ctx).goods.max(1);
+        for who in 1..cq::PLAYERS {
+            let player = cx.places["players"] + cq::PLAYER_SIZE * who;
+            for other in 1..cq::PLAYERS {
+                let war = i64::from(who == p && other == enemy || who == enemy && other == p);
+                let met = i64::from(who != other);
+                for (off, named, value, size) in [
+                    (PLAYER_AT_WAR, "players_at_war", war, 1),
+                    (PLAYER_CONTACT, "players_contact", met, 4),
+                    (PLAYER_EMBASSY, "players_embassy", met, 1),
+                    (PLAYER_TREATIES, "players_treaties", 0, 4),
+                    (PLAYER_ALLIANCES, "players_alliances", 0, 4),
+                    (PLAYER_EMBARGOES, "players_embargoes", 0, 4),
+                    (PLAYER_BB0, "players_unknown_bb0", 0, 4),
+                ] {
+                    cx.st.write_le(player + off + size * other, value, size as usize);
+                    if let Some(&g) = cx.places.get(named) {
+                        cx.st.write_le(g + cq::PLAYER_SIZE * who + size * other, value, size as usize);
+                    }
+                }
+            }
+            let trades = read32(cx.st, player + PLAYER_TRADES);
+            cx.st.write(trades, &vec![0; (TRADE_BY_GOOD * goods) as usize]);
+        }
+        let (count, records) = {
+            let t = turn(cx.ctx);
+            (t.tech_records_count, t.tech_records)
+        };
+        if count != 0 {
+            let tech = records + TECH_FLAGS;
+            let v = read32(cx.st, tech) | 0xF00;
+            cx.st.write32(tech, v);
+            let known = read32(cx.st, game + cq::GAME_KNOWN);
+            let v = read32(cx.st, known) | 1 << p | 1 << q;
+            cx.st.write32(known, v);
+        }
+    }
+    int(q)
+}
+
+pub fn module() -> Module {
+    let worlds = TURN_WORLDS.len() as i64;
+    let turn = |base| KindDecl::new(base, worlds).guests(TURN_GUESTS).wide();
+    let phase = |base, edges| KindDecl::new(base, edges).guests(PHASE_GUESTS).wide();
+    let plain = |base, edges| KindDecl::new(base, edges).wide();
+    Module {
+        name: "city_turn",
+        kinds: vec![
+            turn("turn-city"),
+            turn("metropolis-city"),
+            turn("turn-city-improvement"),
+            turn("turn-city-unit"),
+            turn("turn-player"),
+            plain("turn-kind", KIND_EDGES),
+            plain("turn-x", 2),
+            plain("turn-y", 2),
+            plain("tile-x", 2),
+            plain("tile-y", 1),
+            plain("turn-yield", YIELD_EDGES),
+            plain("turn-order-id", ORDER_EDGES),
+            phase("phase-player", PHASE_EDGES),
+            phase("phase-id", PHASE_EDGES),
+            plain("phase-government", GOVERNMENT_EDGES),
+            plain("phase-tech", TECH_EDGES),
+            plain("phase-tech-known", 2),
+            plain("phase-tech-costed", TECH_EDGES - 1),
+            phase("phase-main-screen", PHASE_EDGES),
+            phase("phase-retire-screen", PHASE_EDGES),
+            phase("phase-city", PHASE_EDGES),
+            KindDecl::new("phase-map", PHASE_EDGES).guests(MAP_GUESTS).wide(),
+            KindDecl::new("phase-map-id", PHASE_EDGES).guests(MAP_GUESTS).wide(),
+            phase("phase-diplomat", PHASE_EDGES),
+            plain("phase-other", OTHER_EDGES),
+            plain("phase-rival", 2),
+            plain("un-candidates", 2),
+            plain("goal-reached", 2),
+            KindDecl::new("turn-panels", 1).guests(PANEL_GUESTS).wide(),
+            plain("end-labels", 1),
+            plain("turn-labels", 1),
+            phase("phase-reviewer", PHASE_EDGES),
+            plain("start-race", 2),
+            phase("phase-dealer", PHASE_EDGES),
+            plain("deal-list", 1),
+            plain("deal-kind", DEAL_KIND_EDGES),
+            plain("deal-sub", DEAL_SUB_EDGES),
+            plain("deal-good", DEAL_GOOD_EDGES),
+            KindDecl::new("triple-list", 1).guests(TRIPLE_GUESTS).wide(),
+            plain("triple-node", 1),
+            phase("phase-negotiator", PHASE_EDGES),
+            phase("phase-valuer", PHASE_EDGES),
+            plain("trade-list", TRADE_EDGES),
+            plain("phase-good", 2),
+            plain("phase-city-id", 2),
+            plain("phase-unit-id", 2),
+            phase("phase-trader", PHASE_EDGES),
+            phase("trader-screen", PHASE_EDGES),
+            phase("phase-spy", PHASE_EDGES),
+            plain("espionage-mission", SPY_EDGES),
+            plain("espionage-choice", 1),
+            plain("spy-owner", 1),
+            plain("spy-city-id", 2),
+            plain("spy-target", 3),
+            plain("spy-target-asks", 3),
+            plain("victory-setup", 4),
+            plain("spy-screen", 2),
+            phase("phase-spy-player", PHASE_EDGES),
+            plain("deal-tech-out", 2),
+            plain("deal-value", 2),
+            plain("turn-faces", 1),
+        ],
+        looping: Some(Loop::First(FIRST)),
+        value: Some(value),
+        copies: vec![
+            CopyRule { slot: "territory", names: &[], bases: &["phase-map", "phase-map-id"] },
+            CopyRule { slot: "civ", names: CIV_NAMES, bases: CIV_COPYING },
+        ],
+        ..Module::default()
+    }
+}
