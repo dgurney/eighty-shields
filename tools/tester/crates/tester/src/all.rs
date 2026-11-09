@@ -1,7 +1,7 @@
-//! `civ3-tester all`: the whole suite at once, from this program's own tree, with
-//! nothing kept between runs: the differential tests, the self-check, the game's two
-//! builds, their unit tests and the golden master, side by side where nothing orders
-//! them, under the machine's lock. One line per phase as it ends, then one verdict.
+//! `civ3-tester all`: the whole suite, from this program's own tree, with nothing kept
+//! between runs: the differential tests, the self-check, the game's two builds, their
+//! unit tests and the golden master, side by side under the machine's lock. One line per
+//! phase as it ends, then one verdict.
 
 use civ3_golden::heavy;
 use std::path::{Path, PathBuf};
@@ -51,7 +51,7 @@ fn run(name: &'static str, mut cmd: Command, logs: &Path) -> Outcome {
 struct Options {
     scratch: PathBuf,
     game: PathBuf,
-    cxx: Option<String>,
+    cxx: String,
     keep: bool,
     fresh_ffmpeg: bool,
     skip: Vec<String>,
@@ -65,7 +65,7 @@ fn parse(argv: &[String], root: &Path) -> Options {
     let mut o = Options {
         scratch: PathBuf::new(),
         game: std::env::var_os("CIV3_DIR").map_or_else(|| root.join("game_gog"), PathBuf::from),
-        cxx: std::env::var("CXX").ok().filter(|c| !c.is_empty()),
+        cxx: std::env::var("CXX").ok().filter(|c| !c.is_empty()).unwrap_or_else(default_compiler),
         keep: false,
         fresh_ffmpeg: false,
         skip: Vec::new(),
@@ -76,7 +76,7 @@ fn parse(argv: &[String], root: &Path) -> Options {
         match arg.as_str() {
             "--scratch" => o.scratch = value().into(),
             "--game" => o.game = value().into(),
-            "--cxx" => o.cxx = Some(value()),
+            "--cxx" => o.cxx = value(),
             "--skip" => o.skip = value().split(',').map(str::to_owned).collect(),
             "--keep" => o.keep = true,
             "--fresh-ffmpeg" => o.fresh_ffmpeg = true,
@@ -87,6 +87,13 @@ fn parse(argv: &[String], root: &Path) -> Options {
         die("--scratch is required");
     }
     o
+}
+
+/// Clang where it is: its hashes are GCC's, and it compiles the game in about half the
+/// CPU time. `--cxx g++` is the check of a build with GCC.
+fn default_compiler() -> String {
+    let found = Command::new("clang++").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    if found { "clang++" } else { "c++" }.to_owned()
 }
 
 /// A compiler's name for C, beside the one for C++.
@@ -112,20 +119,19 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
     // Nothing kept from one run to the next, and nothing from another tool's cache.
     let tester = |name: &str| {
         let mut cmd = Command::new(&exe);
-        cmd.env("CCACHE_DISABLE", "1").env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).env("XDG_CACHE_HOME", dir.join("cache"));
-        if let Some(c) = &o.cxx {
-            cmd.env("CXX", c);
-        }
+        cmd.env("CCACHE_DISABLE", "1").env("CXX", &o.cxx);
         if name == "selfcheck" {
             cmd.arg("selfcheck");
         }
-        cmd.arg("--game").arg(&o.game).arg("--build-dir").arg(dir.join(name));
+        cmd.arg("--game").arg(&o.game).arg("--build-dir").arg(dir.join("tester"));
         cmd
     };
+    // The self-check's rounds each wait for their slowest worker, which on a machine
+    // running twice what it can takes it minutes instead of seconds, so it goes first,
+    // beside only the game's short build. The differential tests then find the
+    // hand-written objects it compiled, in the build directory they share.
+    let mut built = false;
     std::thread::scope(|scope| {
-        if !skipped("differential") {
-            scope.spawn(|| note(run("differential", tester("differential"), &logs)));
-        }
         if !skipped("selfcheck") {
             scope.spawn(|| note(run("selfcheck", tester("selfcheck"), &logs)));
         }
@@ -145,12 +151,11 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
             .arg("-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
             .arg("-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
             .arg(format!("-DCIV3_DIR={}", o.game.display()))
-            .arg(format!("-DRECOMP_TARGET={}", exe.parent().and_then(Path::parent).expect("target/release/civ3-tester").display()));
+            .arg(format!("-DRECOMP_TARGET={}", exe.parent().and_then(Path::parent).expect("target/release/civ3-tester").display()))
+            .arg(format!("-DCMAKE_CXX_COMPILER={}", o.cxx))
+            .arg(format!("-DCMAKE_C_COMPILER={}", c_compiler(&o.cxx)));
         if o.fresh_ffmpeg {
             configure.arg(format!("-DCIV3_CACHE_DIR={}", dir.join("cache").display()));
-        }
-        if let Some(c) = &o.cxx {
-            configure.arg(format!("-DCMAKE_CXX_COMPILER={c}")).arg(format!("-DCMAKE_C_COMPILER={}", c_compiler(c)));
         }
         let configured = run("configure", configure, &logs);
         let ok = configured.ok;
@@ -160,28 +165,31 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
         }
         let mut ninja = Command::new("ninja");
         ninja.env("CCACHE_DISABLE", "1").arg("-C").arg(&build).args(["all", civ3_golden::check::OFF]);
-        let built = run("build", ninja, &logs);
-        let ok = built.ok;
-        note(built);
-        if !ok {
+        let result = run("build", ninja, &logs);
+        built = result.ok;
+        note(result);
+    });
+    std::thread::scope(|scope| {
+        if !skipped("differential") {
+            scope.spawn(|| note(run("differential", tester("differential"), &logs)));
+        }
+        if !built {
             return;
         }
-        std::thread::scope(|scope| {
-            if !skipped("ctest") {
-                scope.spawn(|| {
-                    let mut ctest = Command::new("ctest");
-                    ctest.arg("--test-dir").arg(&build).args(["--output-on-failure", "-j", &heavy::jobs().to_string()]);
-                    note(run("ctest", ctest, &logs));
-                });
-            }
-            if !skipped("golden") {
-                scope.spawn(|| {
-                    let mut golden = Command::new(&exe);
-                    golden.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).arg("golden").arg("check").arg("--no-build").arg(&build);
-                    note(run("golden", golden, &logs));
-                });
-            }
-        });
+        if !skipped("ctest") {
+            scope.spawn(|| {
+                let mut ctest = Command::new("ctest");
+                ctest.arg("--test-dir").arg(&build).args(["--output-on-failure", "-j", &heavy::jobs().to_string()]);
+                note(run("ctest", ctest, &logs));
+            });
+        }
+        if !skipped("golden") {
+            scope.spawn(|| {
+                let mut golden = Command::new(&exe);
+                golden.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).arg("golden").arg("check").arg("--no-build").arg(&build);
+                note(run("golden", golden, &logs));
+            });
+        }
     });
     let outcomes = outcomes.into_inner().unwrap();
     let (wall, cpu) = (start.elapsed().as_secs_f64(), outcomes.iter().map(|o| o.cpu).sum::<f64>());
