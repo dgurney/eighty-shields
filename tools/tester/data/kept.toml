@@ -760,6 +760,7 @@ file_window_title_free = { frame = [], registers = [] }
 file_window_title_load = { frame = [], registers = [] }
 fill16 = { frame = [], registers = [] }
 find_character_back = { frame = [], registers = [] }
+flavor_prefs_read = { frame = [], registers = [] }
 flavors_write = { frame = [], registers = [] }
 flc_black = { frame = [], registers = [] }
 flc_byte_run = { frame = [], registers = [] }
@@ -2309,6 +2310,10 @@ unit_animate_nuke_launch = { frame = [], registers = [] }
 unit_animate_sdi = { frame = [], registers = [] }
 unit_army_fighter = { frame = [], registers = [] }
 unit_army_type = { frame = [], registers = [] }
+unit_art_build_dim_tables = { frame = [], registers = [] }
+unit_art_init_lists = { frame = [], registers = [] }
+unit_art_init_tables = { frame = [], registers = [] }
+unit_art_set_up = { frame = [], registers = [] }
 unit_attack = { frame = [], registers = [] }
 unit_attack_strength = { frame = [], registers = [] }
 unit_auto_bombard = { frame = [], registers = [] }
@@ -2423,6 +2428,7 @@ unit_write = { frame = [], registers = [] }
 unread_dword_initialize = { frame = [], registers = [] }
 unused_playlist_destroy = { frame = [], registers = [] }
 unused_playlist_initialize = { frame = [], registers = [] }
+win_main = { frame = [], registers = [] }
 window_add_child = { frame = [], registers = [] }
 window_at_pointer = { frame = [], registers = [] }
 window_blit = { frame = [], registers = [] }

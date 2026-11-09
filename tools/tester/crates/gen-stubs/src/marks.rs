@@ -178,6 +178,12 @@ pub mod scenario_life {
     pub const PALETTE_FIELD: i64 = 0x3e3c;
 }
 
+pub mod win_main {
+    use super::DATA;
+    // The command line that GetCommandLineA's stub answers, which win-command-args places.
+    pub const COMMAND_LINE: i64 = DATA + 0x15C;
+}
+
 pub mod text {
     use super::lines;
     use crate::files_stubs::{find_file, ERROR_FILE_NOT_FOUND};

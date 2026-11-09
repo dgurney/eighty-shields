@@ -398,7 +398,7 @@ int32_t tech_value(Cpu& c, Player p, int32_t tech, bool ai, bool noise) {
 		rc::fpush(c, static_cast<double>(times(a, a)));
 		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_0_0001), '*', false);
 	}
-	rc::fpush(c, rc::ldf32(c.mem, globals::float_0_3));
+	rc::fpush(c, rc::ldf32(c.mem, globals::flavor_tech_base_portion));
 	rc::farith(c, 0, FST(1), '+', false);
 	rc::farith(c, 0, static_cast<double>(result), '*', false);
 	result = static_cast<int32_t>(direct<crt::_ftol>(c));

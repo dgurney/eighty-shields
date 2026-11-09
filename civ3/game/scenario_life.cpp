@@ -16,7 +16,9 @@
 // writes are the same (the inlined copy's clamp_int(0, 0, 100) for the
 // array's size gives 0, so that it allocates nothing, as the call's does),
 // and GAME's (biq_game_setup_destruct), which is the inlined call of
-// biq_game_setup_set_playable_civ_count(0).
+// biq_game_setup_set_playable_civ_count(0). Its test of the map's DataIO for
+// null before its destructor (0x004c95c8) is MSVC's cast of a member, which
+// is never null, and is left out.
 
 #include "civ3/game/scenario_life.h"
 

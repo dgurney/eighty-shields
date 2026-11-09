@@ -510,6 +510,18 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0054a540, "combo_art_free", 0, false),
     (0x004e2ae0, "main_screen_save_scroll_speed", 0, true),
     (0x005d8a70, "map_free", 0, true),
+    // WinMain's (civ3/game/win_main.cpp): what it sets up, which their own
+    // tests copy, and the engine's start, CPU-info, the force feedback's
+    // start and the run, which work on the rest of the process.
+    (0x004406e0, "flavor_prefs_read", 0, false),
+    (0x00405f90, "unit_art_set_up", 1, true),
+    (0x00406cf0, "unit_art_init_tables", 0, false),
+    (0x00403730, "unit_art_init_lists", 0, false),
+    (0x00403d10, "unit_art_build_dim_tables", 0, false),
+    (0x00620310, "engine_start", 4, false),
+    (0x0062ce00, "cpu_info", 2, false),
+    (0x0060bad0, "feedback_initialize", 2, false),
+    (0x004c9170, "scenario_run", 3, true),
     (0x0054f540, "main_menu_music", 0, false),
     (0x0051f250, "main_menu_reset_window_a", 0, true),
     (0x005b0010, "main_menu_reset_resources", 0, true),

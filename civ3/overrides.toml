@@ -192,6 +192,43 @@ map_io_vtable = { address = 0x0067010c, size = 0x14 }
 map_base_vtable = { address = 0x006707d0, size = 4 }
 str_wrld = { address = 0x0072f624, size = 5 }
 str_scroll_speed = { address = 0x00729508, size = 12 }
+# WinMain's (civ3/game/win_main.cpp): the single-instance lock and its name,
+# CPU-info's result, the +connect switch's
+# address, Yumbo's flag [guess: a debugging switch], whether the AI patrols
+# (the preferences' NoAIPatrol is 0), the read-only scenario's MB file, its
+# preferences' keys and jgl's file and the window's title; the units' art's
+# tables by action and direction and its directions mirrored, its lists of
+# palettes and sheets [guess] and their vtables, and two dwords nothing
+# reads; the AI's flavours' keys and the tech base portion (0.3 by default).
+instance_mutex = { address = 0x00b42990 }
+str_instance_mutex = { address = 0x0072cda4, size = 15 }
+cpu_info_result = { address = 0x00b42998 }
+mp_join_connect = { address = 0x00b42620, size = 0x104 }
+yumbo = { address = 0x00b42994, size = 1 }
+ai_patrol = { address = 0x00a52b6c, size = 1 }
+conquests_mb_path = { address = 0x0072cce4 }
+str_video_mode = { address = 0x0072cd70, size = 11 }
+str_keep_res = { address = 0x0072cd68, size = 8 }
+str_quick_start = { address = 0x0072cd5c, size = 11 }
+str_refresh = { address = 0x0072cd54, size = 8 }
+str_yumbo = { address = 0x0072cd4c, size = 6 }
+str_no_force_feedback = { address = 0x0072cd3c, size = 16 }
+str_no_ai_patrol = { address = 0x0072cd30, size = 11 }
+str_voice_quality = { address = 0x00685878, size = 14 }
+str_newline = { address = 0x00685668, size = 2 }
+str_jgl_dll = { address = 0x0072cd00, size = 8 }
+str_window_title = { address = 0x0072cd08, size = 39 }
+unit_art_actions = { address = 0x0073db10, size = 0x2ac }
+unit_art_directions = { address = 0x0073dde0, size = 0x2ac }
+unit_art_mirror = { address = 0x0073ddc0, size = 0x20 }
+unit_art_palettes = { address = 0x0073da24 }
+unit_art_sheets = { address = 0x0073da20 }
+unit_art_palettes_vtable = { address = 0x0066548c, size = 4 }
+unit_art_sheets_vtable = { address = 0x00665488, size = 4 }
+unit_art_unread = { address = 0x0073da28, size = 8 }
+str_flavor_relation_type = { address = 0x00684a2c, size = 19 }
+str_flavor_relation_portion = { address = 0x00684a14, size = 22 }
+str_flavor_tech_base_portion = { address = 0x006849fc, size = 22 }
 # The network game's object (C3X's p_mp_object), whose despawn of a unit the
 # choice of defender asks for, as far as the end of its queue of animations,
 # which a bombard and the zone of control write
@@ -1613,11 +1650,12 @@ float_1_5 = { address = 0x00666ae4, size = 4 }
 float_0_01 = { address = 0x00666ac8, size = 4 }
 float_minus_half = { address = 0x0066cb18, size = 4 }
 # The tech value's (civ3/game/player_ai.cpp): the factor of the affinity's
-# square, the base of the flavours' factor, the bonus of TECH flag
-# 0x80000, and the flag of the diplomacy screen under which a network
-# game's noise would come from rand.
+# square, the base of the flavours' factor (the preferences'
+# FlavorTechBasePortion, 0.3 until WinMain reads it, civ3/game/win_main.cpp),
+# the bonus of TECH flag 0x80000, and the flag of the diplomacy screen under
+# which a network game's noise would come from rand.
 float_0_0001 = { address = 0x00666ae0, size = 4 }
-float_0_3 = { address = 0x00684a40, size = 4 }
+flavor_tech_base_portion = { address = 0x00684a40, size = 4 }
 float_1_5_b = { address = 0x00684a44, size = 4 }
 # The most turns a defender goes to escort a unit (4; #217).
 escort_turns = { address = 0x00684a48, size = 4 }
@@ -2564,7 +2602,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
             "QueryPerformanceCounter", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA",
-            "GlobalAlloc", "GlobalLock", "GlobalUnlock"]
+            "GlobalAlloc", "GlobalLock", "GlobalUnlock", "CreateMutexA", "ReleaseMutex"]
 user32 = ["MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
           "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "DestroyWindow", "CreateWindowExA",
           "OpenClipboard", "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep"]
@@ -9051,7 +9089,7 @@ level = "native"
 [player_ai_tech_value]
 address = 0x00448bf0
 args = ["ecx=phase-trader", "phase-tech-known", "bool", "bool"]
-globals = { map = "map-world", float_1 = "image", float_1_5 = "image", float_0_0001 = "image", float_0_3 = "image", float_1_5_b = "image", online_rand_noise = "only-of:0,1" }
+globals = { map = "map-world", float_1 = "image", float_1_5 = "image", float_0_0001 = "image", flavor_tech_base_portion = "image", float_1_5_b = "image", online_rand_noise = "only-of:0,1" }
 precision = [24, 53, 64]
 level = "native"
 
@@ -20589,6 +20627,66 @@ recompiled = true
 
 [improvement_art_destruct]
 address = 0x0054bac0
+recompiled = true
+
+# WinMain (civ3/game/win_main.cpp), which the C runtime's start-up calls
+# with the module, no previous instance, the command line after the
+# program's name and SW_SHOWDEFAULT, none of which it reads; and what it
+# sets up before the run: the AI's flavours' preferences, the units' art and
+# its tables, lists and dimmed colours.
+[win_main]
+address = 0x0056bf90
+args = ["only-of:0x400000", "only-of:0", "win-command-args", "only-of:10"]
+globals = { prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x20c" = "prefs-line", "text_reader+0x218" = "buffer:0x200", _pctype = "image:-2:0x202", str_zero = "image", str_one = "image", jgl = "win-jgl", conquests_mb_path = "image:strings", str_conquests_biq = "image", str_instance_mutex = "image", str_no_sound = "image", str_video_mode = "image", str_keep_res = "image", str_quick_start = "image", str_refresh = "image", str_yumbo = "image", str_no_force_feedback = "image", str_no_ai_patrol = "image", str_voice_quality = "image", str_newline = "image", str_jgl_dll = "image", str_window_title = "image", unknown_0074cf90 = "image", instance_mutex = "win-prefs:main", engine_cursor_sprite = "image", text_buffer = "image", file_window_title = "image", direct_draw = "image", direct_draw_surface = "image", direct_draw_clipper = "image", feedback_project = "only-of:0", feedback_device = "only-of:0", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[flavor_prefs_read]
+address = 0x004406e0
+args = []
+globals = { prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x20c" = "prefs-line", "text_reader+0x218" = "buffer:0x200", _pctype = "image:-2:0x202", str_flavor_relation_type = "image", str_flavor_relation_portion = "image", str_flavor_tech_base_portion = "image", float_0_01 = "image", flavor_relation_type = "win-prefs:flavors" }
+returns = "none"
+level = "native"
+
+[unit_art_set_up]
+address = 0x00405f90
+args = ["ecx=win-unit-art", "win-screen-rect"]
+level = "native"
+
+[unit_art_init_tables]
+address = 0x00406cf0
+args = []
+returns = "none"
+level = "native"
+
+[unit_art_init_lists]
+address = 0x00403730
+args = []
+globals = { unit_art_palettes = "win-art-list", unit_art_sheets = "win-art-list" }
+returns = "none"
+level = "native"
+
+# Its tables take 0x40000 bytes, and RGB565's index writes past their end
+# (civ3/game/win_main.cpp).
+[unit_art_build_dim_tables]
+address = 0x00403d10
+args = []
+globals = { jgl = "win-dim-jgl", resource_shade = "only-of:0" }
+heap = 0x60000
+returns = "none"
+level = "native"
+
+# What they call that stays recompiled: the C runtime's srand, the saves'
+# version set to the game's (24.10), and a list of dwords' push.
+[srand]
+address = 0x0064a201
+recompiled = true
+
+[save_version_reset]
+address = 0x00593f00
+recompiled = true
+
+[dword_list_push]
+address = 0x00403aa0
 recompiled = true
 
 [engine_cursor_metrics]

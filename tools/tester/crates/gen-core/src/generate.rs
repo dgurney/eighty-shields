@@ -76,6 +76,9 @@ fn limits_of(name: &str) -> Option<(i64, i64)> {
         // The explosions' shade tables, which fill 15 to 31 tables of 32768 colours,
         // asking jgl's pixel format twice for each (0x0062c090).
         "shade_tables_make" => (0x8000000, 120),
+        // The units' art's dimmed tables, which fill four tables of 32768 colours,
+        // asking jgl's pixel format twice for each (0x00403d10).
+        "unit_art_build_dim_tables" => (0x4000000, 120),
         _ => return None,
     })
 }
