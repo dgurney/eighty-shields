@@ -13,14 +13,13 @@
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 #include "civ3/ui/civilopedia.h"
+#include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/regions.h"
 
 #include <algorithm>
 #include <cstring>
 
-CIV3_HAND_WRITTEN(civilopedia_entry_draw_link);
-CIV3_HAND_WRITTEN(civilopedia_entry_read_text);
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_RECOMPILED(format_text);
 CIV3_RECOMPILED(resource_is_luxury);
@@ -174,7 +173,7 @@ struct Page {
 	// The entry at `place` shown as a link at (x, y), its small picture and
 	// its name.
 	void draw_link(int32_t place, int32_t x, int32_t y) const {
-		method_at(c, depth, civ3_civilopedia_entry_draw_link, pedia.entry(place).addr, {u32(x), u32(y), 0});
+		direct_at<civilopedia_entry_draw_link>(c, depth, pedia.entry(place), x, y, 0);
 	}
 	// The picture's place made a link to the entry, one more of the
 	// surface's. The page takes a link more than the surface has targets
@@ -214,7 +213,8 @@ struct Page {
 		if (self.line_count() != -1 && self.more_count() != -1) return;
 		const uint32_t file = pedia.texts().addr;
 		const auto read = [&](uint32_t section, uint32_t lines, uint32_t count, bool skip_first) {
-			method_at(c, depth, civ3_civilopedia_entry_read_text, self.addr, {file, section, reader, lines, count, skip_first});
+			direct_at<civilopedia_entry_read_text>(c, depth, gaddr<const char>(file), gaddr<const char>(section),
+			                                       TextReader(c, reader), gaddr<uint32_t>(lines), gaddr<int32_t>(count), skip_first);
 		};
 		method_at(c, depth, civ3_text_reader_construct, reader);
 		method_at(c, depth, civ3_text_reader_init, reader, {0x400});
