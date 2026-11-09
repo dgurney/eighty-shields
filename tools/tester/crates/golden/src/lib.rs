@@ -239,14 +239,16 @@ fn seeds_cmd(argv: &[String]) -> i32 {
     i32::from(!same)
 }
 
+/// Takes the lock, unless this process's parent has it, and becomes the command, with
+/// it: a script that sources tools/tests/heavy.sh knows by its own pid that it runs
+/// under the lock now.
 fn lock_cmd(argv: &[String]) -> i32 {
+    use std::os::unix::process::CommandExt;
     let Some(split) = argv.iter().position(|a| a == "--") else { die(USAGE) };
-    let what = argv[..split].join(" ");
     let [cmd, args @ ..] = &argv[split + 1..] else { die(USAGE) };
-    let lock = heavy::acquire(&what);
-    let status = std::process::Command::new(cmd).args(args).status().unwrap_or_else(|e| die(&format!("{cmd}: {e}")));
-    heavy::release(lock);
-    status.code().unwrap_or(1)
+    heavy::acquire(&argv[..split].join(" "));
+    let error = std::process::Command::new(cmd).args(args).env("CIV3R_HEAVY_PID", std::process::id().to_string()).exec();
+    die(&format!("{cmd}: {error}"))
 }
 
 fn golden(argv: &[String]) -> i32 {
