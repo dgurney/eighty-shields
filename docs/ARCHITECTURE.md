@@ -1002,7 +1002,9 @@ functions and sites.
   which is what `hash` and `shot` read; `pshot` has nothing to capture.
   `CIV3R_NO_MEMORY_HASH=1` leaves the memory hash out of `hash`, a debugging aid
   that takes a large part of a short session. `civ3-tester golden` sets both,
-  the second unless `--memory` asks for those hashes.
+  the second unless `--memory` asks for those hashes, and keeps each session's
+  overlay under `CIV3R_GOLDEN_WORK` (the system's temporary directory by default)
+  until it has hashed what the session left.
 - `CIV3R_OVERLAY=<dir>` sends every file the game writes (saves, autosaves,
   `conquests.ini`, its temporary files) to `<dir>` instead of the install, so
   tests never modify the install and each run starts from the same files.
