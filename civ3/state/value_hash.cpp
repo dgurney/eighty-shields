@@ -34,10 +34,7 @@
 //   nothing that tells when it was cleared;
 // - the scenario's bytes from 0x743 to 0x847, a buffer of the paths of the
 //   art and sounds the game opens;
-// - the object at the scenario's 0x3e40 (0x009c7348), the combat
-//   odds' (0x004a7280): each computation writes the units and tiles
-//   in it before it reads them;
-// - the map's object at 0x234, its renderer, with the
+// - the map's object at 0x234, its renderer, but for its vtable, with the
 //   terrain's sprites and the city the city screen shows (at 0x40c8 of the
 //   map);
 // - the statics of the interface's forms with their timers, controls and
