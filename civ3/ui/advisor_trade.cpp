@@ -44,7 +44,7 @@ CIV3_RECOMPILED(player_count_resource_offers);
 CIV3_RECOMPILED(player_count_resource_spare);
 CIV3_RECOMPILED(player_trade_route_to);
 CIV3_RECOMPILED(player_uses_received_resource);
-CIV3_RECOMPILED(popup_reset_list);
+CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(trade_count_no_route);
 CIV3_RECOMPILED(trade_count_routed);
@@ -225,7 +225,7 @@ void trade_reset(rc::Cpu& c, uint32_t self) {
 	rc::wr32(c.mem, self + F::offset_connected, 0);
 	rc::wr32(c.mem, self + 0x22e0, 0);
 	for (uint32_t k = 0; k < 0x23; ++k) rc::wr32(c.mem, self + F::civ_ids + k * 4, ~0u);
-	call(c, civ3_popup_reset_list);
+	call(c, civ3_scroll_bar_defaults_small);
 	static constexpr struct { uint32_t at, x, id; } bars[3] = {
 	    {F::scroll_civs, 0x3c0, 0}, {F::scroll_cities, 0x216, 1}, {F::scroll_connected, 0xf4, 2}};
 	for (const auto& b : bars) {

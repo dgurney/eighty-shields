@@ -594,7 +594,7 @@ void new_government_available(rc::Cpu& c, gaddr<void> screen, int32_t t) {
 		call_at(c, depth, civ3_text_param_link,
 		        {0, name, method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {u32(g), link_government})});
 		virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_new_government_available, none, 0, 0, 0});
-		show_picture(c, depth, popup, Field<uint32_t>(c.mem, globals::government_pictures) + u32(t) * 0x2c, t);
+		show_picture(c, depth, popup, Field<uint32_t>(c.mem, globals::tech_icons) + u32(t) * 0x2c, t);
 		int32_t answer;
 		while ((answer = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}))) == 0)
 			method_at(c, depth, civ3_civilopedia_open, globals::civilopedia, {government(c, g).civilopedia().addr, 1});

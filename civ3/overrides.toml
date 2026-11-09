@@ -418,8 +418,6 @@ city_form = { address = 0x00740a00 }
 city_form_open = { address = 0x007423cd, size = 1 }
 zoom_to_city = { address = 0x009c34e4, size = 1 }
 civilopedia = { address = 0x009e85f0 }
-# The civilopedia entries' icons, by entry, a table of the heap [guess].
-wonder_icons = { address = 0x009f1768 }
 # Its art (civilopedia_show): the pictures of its eight backgrounds and of
 # their cover-ups (tables of pointers to their paths), the sections' bars
 # (17 paths of 0x40 bytes), the arrows, the description box and the
@@ -580,11 +578,12 @@ str_summary_barbarian_explosion_city = { address = 0x0072c9bc, size = 33 }
 players_era = { address = 0x00a52f8c }
 # A byte that, set, has the person's achievements announced [guess].
 achievements_on = { address = 0x00c9c45c, size = 1 }
-# The espionage screen (espionage_screen_open's), the governments'
-# pictures (0x2c bytes by tech), the units' art (unit_refresh_art's) and
-# the era's splash (era_splash_show's).
+# The espionage screen (espionage_screen_open's), the techs' small
+# pictures (the tech tree's sprites, tech_pictures' 0x27ac: 0x2c bytes by
+# tech), the units' art (unit_refresh_art's) and the era's splash
+# (era_splash_show's).
 espionage_screen = { address = 0x00a422f8 }
-government_pictures = { address = 0x00c9449c }
+tech_icons = { address = 0x00c9449c }
 unit_art = { address = 0x0073da40 }
 era_splash = { address = 0x00a40820 }
 # A byte that, set, keeps the person's research and era popups away (a
@@ -8860,11 +8859,14 @@ args = ["snippet-list-slot", "snippet-list", "snippet-link-id"]
 globals = { text_param_lists = "image" }
 level = "readable"
 
-[popup_reset_list]
+# The art the scroll bars made next are given (scroll_bar_live_defaults'
+# sprites and scroll_bar_width): the small arrows, thumb and track, or the
+# large ones.
+[scroll_bar_defaults_small]
 address = 0x0054cb90
 recompiled = true
 
-[popup_reset_text]
+[scroll_bar_defaults_large]
 address = 0x0054caf0
 recompiled = true
 
