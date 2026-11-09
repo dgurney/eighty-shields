@@ -15854,7 +15854,7 @@ level = "native"
 
 [player_ai_propose_map_0]
 address = 0x0043cb50
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
 globals = { map = "map-world" }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
@@ -15863,7 +15863,7 @@ level = "native"
 
 [player_ai_propose_map_1]
 address = 0x0043cd00
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
 globals = { map = "map-world" }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
@@ -20797,6 +20797,45 @@ level = "native"
 address = 0x004c8d40
 args = ["ecx=leader-art", "leader-art-frame"]
 returns = "none"
+level = "native"
+
+# What the diplomacy screen asks of the AI (civ3/game/ai_diplomacy.cpp), in
+# the world of its proposals: a loan, a right of passage, its terms for
+# peace, what makes up a deal, and whether the other's units crowd it.
+[player_ai_propose_loan]
+address = 0x0043c9b0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_propose_passage]
+address = 0x0043dab0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_peace_terms]
+address = 0x0043d610
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_make_up_deal]
+address = 0x0043bcd0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+states = 512
+level = "native"
+
+[player_ai_crowded_by]
+address = 0x00440cc0
+args = ["ecx=phase-trader", "phase-rival"]
+globals = { map = "map-world" }
+returns = "eax"
 level = "native"
 
 [diplomacy_form_idle]

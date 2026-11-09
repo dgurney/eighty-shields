@@ -148,6 +148,21 @@ constexpr int32_t dear = 9999;
 // less, and the distance above every other.
 constexpr int32_t civilian_shift = 4, far = 9999;
 
+// The frames of what the diplomacy screen asks the AI for: the depths of
+// their calls, and the locals whose addresses go to the AI's makeweights
+// and to its answer to a deal, below the entry esp, or the argument slots
+// (above it) that the originals use for them.
+constexpr uint32_t loan_depth = 0x14, loan_have_slot = 0xc, loan_need_slot = 0x10, loan_gold_slot = 0x14;
+constexpr uint32_t passage_depth = 0x10, peace_terms_depth = 0x18;
+constexpr uint32_t make_up_depth = 0x44, make_up_sum_at = 0x30, make_up_limit_at = 0x2c, make_up_shortfall_at = 0x28,
+                   make_up_lasting_at = 0x20, make_up_lump_at = 0x1c, make_up_a_turn_slot = 0xc;
+// The treasury below which it lends nothing: 16 a city, and the least it
+// lends.
+constexpr int32_t loan_reserve_per_city = 16, loan_least = 0x19;
+// The answer of slot 0x94 to a deal it will not hear of, and a deal's item
+// of a city.
+constexpr int32_t answer_never = 0x28, item_city = 9;
+
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 int32_t screen_player(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::screen_player); }
@@ -454,7 +469,7 @@ bool propose_tech(Cpu& c, Player p, TripleList first, TripleList second, int32_t
 		if (affinity < Field<int32_t>(c.mem, globals::tech_trade_flavor_min)) continue;
 		if (best != -1 && research == t) continue;
 		const int32_t v = static_cast<int32_t>(method_at(c, depth, civ3_player_ai_tech_value, them.addr, {u32(t), 0, 0}));
-		if (!static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::slot_a4, {u32(t), u32(other)}))) continue;
+		if (!static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::would_trade_tech, {u32(t), u32(other)}))) continue;
 		if (v < cheapest || research == best) {
 			cheapest = v;
 			best = t;
@@ -781,7 +796,7 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 			const auto consider = [&](Player has, Player lacks, int32_t& best, int32_t& value) {
 				if (!direct_at<has_tech>(c, depth, has, t) || !researchable(c, depth, lacks, t)) return;
 				const int32_t v = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::tech_value, {u32(t), 0, 0}));
-				if (!static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::slot_a4, {u32(t), u32(q)}))) return;
+				if (!static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::would_trade_tech, {u32(t), u32(q)}))) return;
 				if (best == -1 || v < value) {
 					best = t;
 					value = v;
@@ -1304,6 +1319,276 @@ void hold_meeting(Cpu& c, Player p, int32_t q, bool propose) {
 	direct<players::negotiate_with>(c, player_at(c, q), p.id());
 }
 
+// The loan it offers `other` (0x0043c9b0): a quarter of its treasury now,
+// for gold a turn. None while a third player keeps other from trading with
+// it (third_of_relation_1), while its treasury is under 16 a city (and
+// 1000 over the count of its small wonders of flag 8, as the screen's
+// choice asks of the person), or for a quarter under 25; else, where
+// other's gold makes up its markup of the sum, the deal: the lump in
+// `second`, the payments in `first`.
+bool propose_loan(Cpu& c, Player p, TripleList first, TripleList second, int32_t other, bool haggle, bool by_attitude) {
+	constexpr uint32_t depth = loan_depth;
+	if (direct_at<third_of_relation_1>(c, depth, player_at(c, other), p.id()) != -1) return false;
+	int32_t reserve = static_cast<int32_t>(u32(p.city_count()) * u32(loan_reserve_per_city));
+	const int32_t wonders = direct_at<count_wonders_with_small_flag>(c, depth, p, 8, City(c, 0));
+	if (wonders > 0) reserve = static_cast<int32_t>(u32(reserve) + u32(1000 / wonders));
+	if (treasury(p) < reserve) return false;
+	const int32_t lump = treasury(p) / 4;
+	if (lump < loan_least) return false;
+	const uint32_t entry = c.esp;
+	Field<int32_t> have{c.mem, entry + loan_have_slot}, need{c.mem, entry + loan_need_slot},
+		gold{c.mem, entry + loan_gold_slot};
+	const int32_t asked = markup(c, depth, p, other, lump, haggle, by_attitude);
+	need = asked;
+	have = 0;
+	gold = 0;
+	add_gold(c, depth, p, other, gold.addr, have.addr, need.addr, true);
+	if (have < asked) return false;
+	if (lists(first, second)) {
+		clear(c, depth, first);
+		clear(c, depth, second);
+		append(c, depth, second, item_gold, gold_lump, lump);
+		const int32_t turns = gold / deal_turns + (gold % deal_turns > 0 ? 1 : 0);
+		if (turns > 0) append(c, depth, first, item_gold, gold_a_turn, turns);
+	}
+	return true;
+}
+
+// The right of passage it offers `other` (0x0043dab0), each side's for the
+// other's: none while a third player keeps other from it
+// (third_of_relation_3), where they may not sign one, or where its value
+// to it is under its markup of the value to other.
+bool propose_passage(Cpu& c, Player p, TripleList first, TripleList second, int32_t other, bool haggle,
+                     bool by_attitude) {
+	constexpr uint32_t depth = passage_depth;
+	const Player them = player_at(c, other);
+	if (direct_at<third_of_relation_3>(c, depth, them, p.id()) != -1) return false;
+	if (!direct_at<can_sign_passage>(c, depth, p, other, 0)) return false;
+	const int32_t have = direct_at<passage_value>(c, depth, p, other);
+	const int32_t theirs = direct_at<passage_value>(c, depth, them, p.id());
+	if (have < markup(c, depth, p, other, theirs, haggle, by_attitude)) return false;
+	if (lists(first, second)) {
+		clear(c, depth, first);
+		clear(c, depth, second);
+		append(c, depth, second, item_treaty, treaty_passage, 0);
+		append(c, depth, first, item_treaty, treaty_passage, 0);
+	}
+	return true;
+}
+
+// Its terms for peace with q (0x0043d610), whom it is at war with and need
+// not wait for (unknown_bb0): peace both ways, and of q's a city, or else
+// every tech it can research and all the gold. The city is the one its
+// table by landmass names for a tile's landmass, if q's and not q's
+// capital, else q's nearest to its own capital but q's capital; without
+// either capital, none.
+bool peace_terms(Cpu& c, Player p, TripleList first, TripleList second, int32_t q) {
+	constexpr uint32_t depth = peace_terms_depth;
+	if (!p.at_war()[u32(q)]) return false;
+	if (p.unknown_bb0()[u32(q)] > 0) return false;
+	const IdList cities = the_city_list(c);
+	const City mine{c.mem, cities.object(p.capital())};
+	const City theirs{c.mem, cities.object(Field<int32_t>(c.mem, globals::players_capital + u32(q) * player_size))};
+	City city{c.mem, 0};
+	if (mine && theirs) {
+		// The original takes the tile's row from q's capital and its column
+		// from its own: the landmass is that tile's, not either capital's.
+		const Map map = the_map(c);
+		const Tile tile = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(tile_index(map, mine.x(), theirs.y())));
+		const int16_t landmass = static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass));
+		city = City{c.mem, cities.object(Field<int32_t>(c.mem, p.unknown_1608().get() + u32(int32_t{landmass}) * 4))};
+		if (!city || int32_t{city.owner()} != q || city == theirs)
+			city = City{c.mem, call_at(c, depth, civ3_find_nearest_city,
+			                           {u32(int32_t{mine.x()}), u32(int32_t{mine.y()}), u32(q), 0xFFFFFFFFu, 0xFFFFFFFFu,
+			                            0xFFFFFFFFu, theirs.addr})};
+	}
+	if (!lists(first, second)) return true;
+	clear(c, depth, first);
+	clear(c, depth, second);
+	append(c, depth, second, item_treaty, treaty_peace, 0);
+	append(c, depth, first, item_treaty, treaty_peace, 0);
+	if (city) {
+		append(c, depth, first, item_city, city.id(), 0);
+		return true;
+	}
+	for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_tech_count); ++t)
+		if (direct_at<has_tech>(c, depth, player_at(c, q), t) && researchable(c, depth, p, t))
+			append(c, depth, first, item_tech, t, 0);
+	const int32_t gold =
+		static_cast<int32_t>(Field<uint32_t>(c.mem, globals::players_gold_rest + u32(q) * player_size) +
+	                         Field<uint32_t>(c.mem, globals::players_gold_key + u32(q) * player_size));
+	if (gold > 0) append(c, depth, first, item_gold, gold_lump, gold);
+	return true;
+}
+
+// What makes up a deal between it and `other` (0x0043bcd0), added to
+// `first`: of other's, up to two resources it can import, contact with a
+// player other knows and it does not, up to two techs it can research and
+// other would trade, a map (the whole, else the territory's), a lump of
+// gold and gold a turn, each the most valued to it. `demanding`, it is the
+// AI and the deal (`first` for `second`) is its to answer: the items must
+// reach its shortfall and a tenth. Otherwise other is the AI and answers
+// the deal turned round: the items stay within the shortfall that other's
+// markup allows, less a tenth. None where the answer is never (0x28) or
+// the deal has no shortfall. Resources and gold a turn are left out where a
+// third player keeps the two from lasting deals (third_of_relation_1), and
+// for the AI as other, everything else; gold where `second` is all gold or
+// has that kind of it.
+bool make_up_deal(Cpu& c, Player p, TripleList first, TripleList second, int32_t other, uint32_t random_adjust,
+                  uint32_t by_attitude, bool demanding) {
+	constexpr uint32_t depth = make_up_depth;
+	if (!lists(first, second)) return false;
+	const uint32_t entry = c.esp;
+	Field<int32_t> sum{c.mem, entry - make_up_sum_at}, limit{c.mem, entry - make_up_limit_at},
+		shortfall{c.mem, entry - make_up_shortfall_at}, lasting{c.mem, entry - make_up_lasting_at},
+		lump{c.mem, entry - make_up_lump_at}, a_turn{c.mem, entry + make_up_a_turn_slot};
+	const Player them = player_at(c, other);
+	const int32_t answer =
+		demanding ? static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::consider_trade,
+	                                                {first.addr, second.addr, u32(other), random_adjust, by_attitude, 0, 1,
+	                                                 shortfall.addr, lasting.addr, 0}))
+				  : direct_at<consider_trade>(c, depth, them, gaddr<TripleList>(second.addr), gaddr<TripleList>(first.addr),
+	                                          p.id(), random_adjust, by_attitude, false, true,
+	                                          gaddr<int32_t>(shortfall.addr), gaddr<int32_t>(lasting.addr),
+	                                          gaddr<int32_t>(0u));
+	if (answer == answer_never || shortfall == 0) return false;
+	bool once = true, over_turns = true;
+	if (demanding)
+		over_turns = lasting == shortfall || direct_at<third_of_relation_1>(c, depth, them, p.id()) == -1;
+	else
+		once = lasting == 0 || direct_at<third_of_relation_1>(c, depth, p, other) == -1;
+	bool all_gold = true, has_lump = false, has_a_turn = false;
+	for (uint32_t at = second.head().get(); at; at = TripleNode{c.mem, at}.next().get()) {
+		const TripleNode node{c.mem, at};
+		if (node.item()[0] != item_gold)
+			all_gold = false;
+		else if (node.item()[1] == gold_lump)
+			has_lump = true;
+		else if (node.item()[1] == gold_a_turn)
+			has_a_turn = true;
+	}
+	if (demanding) {
+		const int32_t owed = static_cast<int32_t>(0u - u32(shortfall));
+		limit = static_cast<int32_t>(u32(owed) + u32(owed / 10));
+	} else {
+		// The most whose markup by other stays within the shortfall.
+		int32_t value = shortfall;
+		const auto marked = [&] {
+			return static_cast<int32_t>(method_at(c, depth, civ3_player_ai_adjust_value, them.addr,
+			                                      {u32(p.id()), u32(value), random_adjust, by_attitude}));
+		};
+		while (marked() > shortfall) value = static_cast<int32_t>(u32(value) - 1);
+		limit = static_cast<int32_t>(u32(value) + u32(value / -10));
+	}
+	const int32_t most = limit;
+	// A candidate among the two most valued of its kind, `taken` being the
+	// value of what was picked before: none once the two reach the limit, nor,
+	// unless demanding, one that would pass it beside the better of the two;
+	// else it takes the lesser's place.
+	const auto consider = [&](int32_t value, int32_t item, int32_t& value_a, int32_t& item_a, int32_t& value_b,
+	                          int32_t& item_b, int32_t taken) {
+		if (static_cast<int32_t>(u32(value_a) + u32(value_b) + u32(taken)) >= most) return;
+		const int32_t better = value_a > value_b ? value_a : value_b;
+		if (!demanding && static_cast<int32_t>(u32(better) + u32(value) + u32(taken)) > most) return;
+		if (value > value_a && !(value > value_b && value_a >= value_b)) {
+			value_a = value;
+			item_a = item;
+		} else if (value > value_b) {
+			value_b = value;
+			item_b = item;
+		}
+	};
+	const auto strategic = [&](int32_t i) {
+		return static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_strategic, good_at(c, i))) != 0;
+	};
+	int32_t good_a = -1, good_b = -1, good_value_a = 0, good_value_b = 0;
+	if (over_turns) {
+		for (int32_t i = 0; i < Field<int32_t>(c.mem, globals::scenario_good_count); ++i) {
+			if (!static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_tradable, good_at(c, i)))) continue;
+			if (!can_export_good(c, depth, p, other, i)) continue;
+			const int32_t value = strategic(i) ? direct_at<strategic_value>(c, depth, p, i, true, false)
+			                                   : direct_at<luxury_value>(c, depth, p, i, true, false);
+			consider(value, i, good_value_a, good_a, good_value_b, good_b, 0);
+		}
+	}
+	sum = static_cast<int32_t>(u32(good_value_a) + u32(good_value_b));
+	int32_t contact = -1;
+	if (once && direct_at<can_trade_communications>(c, depth, p, other) && sum < most) {
+		int32_t best = 0;
+		for (int32_t k = 1; k < static_cast<int32_t>(Player::count); ++k) {
+			if (!in_game(c, k) || k == p.id() || k == other || !knows(c, other, k)) continue;
+			if (p.contact()[u32(k)] & Player::has_contact) continue;
+			const int32_t value = direct_at<communications_value>(c, depth, p, k);
+			if (value <= best) continue;
+			if (!demanding && static_cast<int32_t>(u32(value) + u32(sum)) > most) continue;
+			best = value;
+			contact = k;
+		}
+		if (contact != -1) sum = static_cast<int32_t>(u32(sum) + u32(best));
+	}
+	int32_t tech_a = -1, tech_b = -1, tech_value_a = 0, tech_value_b = 0;
+	if (once) {
+		for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_tech_count); ++t) {
+			if (!direct_at<has_tech>(c, depth, them, t) || !researchable(c, depth, p, t)) continue;
+			const int32_t value = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::tech_value, {u32(t), 0, 0}));
+			if (!static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::would_trade_tech, {u32(t), u32(other)}))) continue;
+			consider(value, t, tech_value_a, tech_a, tech_value_b, tech_b, sum);
+		}
+	}
+	sum = static_cast<int32_t>(u32(sum) + u32(tech_value_a) + u32(tech_value_b));
+	int32_t map = -1;
+	if (once && direct_at<can_trade_maps>(c, depth, p, other) && sum < most) {
+		for (const int32_t sub_kind : {0, 1}) {
+			const int32_t value =
+				static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::map_value, {u32(other), u32(sub_kind)}));
+			if (value <= 0 || (!demanding && static_cast<int32_t>(u32(value) + u32(sum)) > most)) continue;
+			sum = static_cast<int32_t>(u32(sum) + u32(value));
+			map = sub_kind;
+			break;
+		}
+	}
+	lump = 0;
+	if (once && !all_gold && !has_lump)
+		method_at(c, depth, civ3_player_ai_add_gold, p.addr, {u32(other), lump.addr, sum.addr, limit.addr, u32(demanding), 0});
+	a_turn = 0;
+	if (over_turns && !all_gold && !has_a_turn)
+		method_at(c, depth, civ3_player_ai_add_gold, p.addr,
+		          {u32(other), a_turn.addr, sum.addr, limit.addr, u32(demanding), 1});
+	if (demanding ? sum < most : sum > most) return false;
+	for (const int32_t good : {good_a, good_b})
+		if (good != -1) append(c, depth, first, strategic(good) ? item_strategic : item_luxury, good, 0);
+	if (contact != -1) append(c, depth, first, item_communications, contact, 0);
+	for (const int32_t tech : {tech_a, tech_b})
+		if (tech != -1) append(c, depth, first, item_tech, tech, 0);
+	if (map != -1) append(c, depth, first, item_map, map, 0);
+	const int32_t turns = a_turn / deal_turns + (a_turn % deal_turns > 0 && demanding ? 1 : 0);
+	if (turns > 0) append(c, depth, first, item_gold, gold_a_turn, turns);
+	if (lump > 0) append(c, depth, first, item_gold, gold_lump, lump);
+	return true;
+}
+
+// Whether q's units crowd it (0x00440cc0): on the land tiles of its
+// territory that q's units hold, at least a unit to three of its cities.
+bool crowded_by(Cpu& c, Player p, int32_t q) {
+	const Map map = the_map(c);
+	int32_t units = 0;
+	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
+		const int32_t half = map.width() >> 1;
+		if (half == 0) divide_error(c, "player_ai_crowded_by");
+		const int32_t y = i / half;
+		const int32_t x = (i % half) * 2 + (y & 1);
+		const auto tile = [&] {
+			return direct<map::tile>(
+				c, map, static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF));
+		};
+		if (static_cast<uint8_t>(call_virtual(c, tile().addr, Tile::is_water))) continue;
+		if ((call_virtual(c, tile().addr, Tile::get_territory) & 0xFF) != u32(p.id())) continue;
+		if (direct<map::combat_occupier_at>(c, x & 0xFFFF, y & 0xFFFF, p.id(), true) != q) continue;
+		units = static_cast<int32_t>(u32(units) + u32(direct<map::count_units_at>(c, x & 0xFFFF, y & 0xFFFF, 4, p.id(), 0, -1)));
+	}
+	return units >= static_cast<int32_t>(u32(p.city_count()) + 2) / 3;
+}
+
 } // namespace civ3::players
 
 CIV3_ADAPTER(player_expire_deals, civ3::players::expire_deals);
@@ -1321,3 +1606,8 @@ CIV3_ADAPTER(player_ai_demand_tribute, civ3::players::demand_tribute);
 CIV3_ADAPTER(player_negotiate_all, civ3::players::negotiate_all);
 CIV3_ADAPTER(player_ai_warn_intruder, civ3::players::warn_intruder);
 CIV3_ADAPTER(player_ai_threaten_intruder, civ3::players::threaten_intruder);
+CIV3_ADAPTER(player_ai_propose_loan, civ3::players::propose_loan);
+CIV3_ADAPTER(player_ai_propose_passage, civ3::players::propose_passage);
+CIV3_ADAPTER(player_ai_peace_terms, civ3::players::peace_terms);
+CIV3_ADAPTER(player_ai_make_up_deal, civ3::players::make_up_deal);
+CIV3_ADAPTER(player_ai_crowded_by, civ3::players::crowded_by);
