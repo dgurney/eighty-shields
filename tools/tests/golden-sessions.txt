@@ -329,6 +329,27 @@
 # - enginesound: the same save, with all three volume sliders dragged and
 #   music, effects and all sounds toggled off and on in Preferences. A
 #   turn ends with the restored sound settings (#275).
+# - civilopedia: the same save: the Civilopedia (#277), every one of its 480
+#   entries. From the main screen's button, each section's head and, by the
+#   next arrow, each entry of its kind: the tribes, advances, great and small
+#   wonders, city improvements, governments, units, worker actions, terrains,
+#   the three kinds of resources and the game concepts, with the second page
+#   (the description, or the rest of a long text) of each kind's first and
+#   of the nine concepts that have one; the Index, paged by its list's
+#   scroll bar. The form's controls: rows and letters under the mouse,
+#   letters clicked, a list's scroll bar by its arrow, the wheel and its
+#   thumb, a text's and an icon's link, the history's back and forward by
+#   the arrows and by Left and Right, up by the arrow and by Up, the previous
+#   arrow round the first entry, a letter typed (which does nothing), the
+#   close button and Escape, and the page of no entry, which a text's link
+#   to a key that no entry has shows (PRTO_Galleys, in the Great
+#   Lighthouse's). Then from where the game opens it at an entry: a unit's
+#   from the map's right-click menu, an improvement's, maintenance's and the
+#   production's from the city screen, and an advance's from the science
+#   advisor, Rocketry, whose page scrolls the units it allows. A hash takes
+#   each page. No other session builds a page of an advance, a resource, a
+#   government, a terrain or a worker action, takes the next or the up
+#   arrow, clicks a letter, follows an icon's link or scrolls a page.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -957,6 +978,82 @@ moreadvisors += ;key F3;wait idle;click 700 160;wait idle;click 960 300;wait idl
 moreadvisors += ;key F2;wait idle;click 250 660;wait idle;click 300 600;wait idle;hash;key ESCAPE;wait idle
 moreadvisors += ;quit
 session moreadvisors 4 autosaves=0 save=saves/benchmark_civ3complete.SAV script=$moreadvisors
+
+# civilopedia: the Civilopedia's arrows (the next and the previous entry of
+# the kind, up to its section), its history's back and forward, its button of
+# an entry's second page, and a row of a section's list. A hash takes each page.
+pedia_next = ;click 785 370;wait idle;hash
+pedia_previous = ;click 735 370;wait idle;hash
+pedia_up = ;click 761 350;wait idle;hash
+pedia_back = ;click 421 45;wait idle;hash
+pedia_forward = ;click 447 45;wait idle;hash
+pedia_more = ;click 757 241;wait idle;hash
+def pedia_row y = ;click 300 $y;wait idle;hash
+# A section from the list it is in: its head, its first entry and, by the
+# next arrow, the others, after the last of which it is at the first again; Up
+# twice is the list the section was in. The first entry's second page too,
+# where the kind's first has one.
+pedia_out = ;key UP;wait idle;key UP;wait idle
+def pedia_kind y n = $(pedia_row $y)$(pedia_row 149)$n*{$pedia_next}$pedia_out
+def pedia_described y n = $(pedia_row $y)$(pedia_row 149)$pedia_more$pedia_more$n*{$pedia_next}$pedia_out
+# From the main screen's button, Main; the tribes, advances, great and small
+# wonders, city improvements, governments, units, worker actions and terrains.
+civilopedia = $load;hash;click 73 25;wait idle;hash
+civilopedia += $(pedia_described 149 31)$(pedia_described 187 83)$(pedia_described 225 29)
+civilopedia += $(pedia_described 263 11)$(pedia_described 301 43)$(pedia_described 339 8)
+civilopedia += $(pedia_kind 377 124)$(pedia_kind 415 14)$(pedia_described 453 17)
+# Resources: the bonus, luxury and strategic ones and their index.
+civilopedia += $(pedia_row 491)$(pedia_described 149 10)$(pedia_described 187 8)$(pedia_described 263 8)
+civilopedia += $(pedia_row 225);key UP;wait idle;hash;key UP;wait idle;hash
+# The game concepts, with the second page of the nine that have one.
+civilopedia += $(pedia_row 529)$(pedia_row 149)
+civilopedia += 13*{$pedia_next}$pedia_more$pedia_more
+civilopedia += 15*{$pedia_next}$pedia_more$pedia_more$pedia_next$pedia_more$pedia_more
+civilopedia += 6*{$pedia_next}$pedia_more$pedia_more$pedia_next$pedia_more$pedia_more
+civilopedia += 23*{$pedia_next}$pedia_more$pedia_more
+civilopedia += 11*{$pedia_next}$pedia_more$pedia_more
+civilopedia += 4*{$pedia_next}$pedia_more$pedia_more$pedia_next$pedia_more$pedia_more
+civilopedia += 2*{$pedia_next}$pedia_out
+# Main's rows and letters under the mouse and a letter clicked. The Index,
+# whose list a click on its scroll bar's track pages, and a letter of it.
+civilopedia += ;move 300 263;wait idle;hash;move 770 507;wait idle;hash;click 770 507;wait idle;hash
+civilopedia += $(pedia_row 567)
+civilopedia += 30*{;click 633 675;wait idle;hash}
+civilopedia += ;move 750 603;wait idle;click 750 603;wait idle;hash
+# Up by the arrow, and the tribes' list by its scroll bar's arrow, the wheel,
+# its dragged thumb and the letter P; Persia, its second page, the link to
+# Masonry of its text; back and forward by the arrows and by Left and Right; a
+# letter typed does nothing; up by the arrow and by Up.
+civilopedia += $pedia_up$(pedia_row 149);click 633 690;wait idle;hash;move 450 450;wheel -3;wait idle;hash
+civilopedia += ;mouse down 633 215;wait 100;move 633 420;wait 100;mouse up 633 420;wait idle;hash
+civilopedia += ;move 790 507;wait idle;click 790 507;wait idle;hash$(pedia_row 415)$pedia_more$pedia_more
+civilopedia += ;move 250 149;wait idle;hash;click 250 149;wait idle;hash$pedia_back$pedia_forward
+civilopedia += ;key LEFT;wait idle;hash;key RIGHT;wait idle;hash;key p;wait idle;hash$pedia_up;key UP;wait idle;hash
+# The governments' first by the previous arrow is their last.
+civilopedia += $(pedia_row 339)$(pedia_row 149)$pedia_previous$pedia_previous$pedia_next$pedia_out
+# The Great Lighthouse's text links to an entry there is not (PRTO_Galleys):
+# the page of no entry, where the letters do nothing and the arrows go to Main.
+civilopedia += $(pedia_row 225)$(pedia_row 301);move 238 162;wait idle;click 238 162;wait idle;hash
+civilopedia += ;move 750 475;wait idle;hash;click 750 475;wait idle;hash$pedia_up$pedia_back$pedia_previous
+civilopedia += $pedia_back$pedia_next$pedia_back;key UP;wait idle;hash
+# The close button. A unit's entry from the city's right-click menu, with its
+# description, closed by Escape.
+civilopedia += ;click 760 705;wait idle;hash;click 505 380 right;wait idle;hash;click 630 759;wait idle;hash
+civilopedia += $pedia_more$pedia_more;key ESCAPE;wait idle;hash
+# The city screen: an improvement's right-click menu's entries of it and of
+# maintenance, and a right click on the production.
+civilopedia += ;click 505 385 right;wait idle;hash;click 585 521;wait idle;hash
+civilopedia += ;click 55 570 right;wait idle;hash;click 130 580;wait idle;hash;key ESCAPE;wait idle
+civilopedia += ;click 55 570 right;wait idle;click 150 597;wait idle;hash;key ESCAPE;wait idle
+civilopedia += ;click 960 555 right;wait idle;hash;key ESCAPE;wait idle;key ESCAPE;wait idle;hash
+# The science advisor: a right click on Rocketry, which allows more units than
+# its page has room for: the scroll bar's arrow, track and thumb; the icons
+# of the advance after it and of a unit.
+civilopedia += ;key F6;wait idle;hash;click 108 262 right;wait idle;hash;click 610 541;wait idle;hash
+civilopedia += ;click 362 541;wait idle;hash;mouse down 350 541;wait 100;move 610 541;wait 100;mouse up 610 541;wait idle;hash
+civilopedia += ;click 555 380;wait idle;hash$pedia_back;click 623 630;wait idle;hash
+civilopedia += ;key ESCAPE;wait idle;hash;key ESCAPE;wait idle;hash;quit
+session civilopedia 626 autosaves=0 save=saves/xerxes_espionage.SAV script=$civilopedia
 
 # savedialog: the Save dialog (#282), which lists only the session's saves, as
 # the overlay hides the install's. Ctrl+S saves the game as Dialog; again, a
