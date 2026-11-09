@@ -1461,6 +1461,42 @@ mod overrides_tests {
     }
 
     #[test]
+    fn shared_into_past_noreturn() {
+        // The same program with OTHER hand-written: HELPER's CFG runs on into it past
+        // its call of MID, shared unless MID never returns, as error_message calls exit
+        // before save_read_magic.
+        let code = vec![
+            (
+                TEXT,
+                cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"]),
+            ),
+            (
+                HELPER,
+                cat(&[
+                    &call(HELPER, MID),
+                    &vec![0x90u8; (OTHER - HELPER - 5) as usize],
+                ]),
+            ),
+            (OTHER, b"\x90\xc3".to_vec()),
+            (MID, b"\xc3".to_vec()),
+        ];
+        refused(&mut program(&code), OTHER, &format!("shares code with {HELPER:08x}"));
+        let exits: Overrides = [(
+            MID,
+            Override {
+                recompiled: true,
+                noreturn: true,
+                ..override_of(MID, "exit")
+            },
+        )]
+        .into_iter()
+        .collect();
+        let code = emitted(&mut program(&code), Some(&with(hand_written(OTHER), exits)), false).unwrap();
+        assert!(code.contains("void ut_helper(rc::Cpu& c);\n"));
+        assert!(!code.contains("void ut_helper(rc::Cpu& c) {"));
+    }
+
+    #[test]
     fn not_a_function() {
         let mut prog = program(&[(TEXT, b"\x90\xc3".to_vec())]);
         assert_err(

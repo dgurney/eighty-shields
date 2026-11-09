@@ -1268,7 +1268,9 @@ pub fn check_strays(
 ///
 /// Code past a call to a function that never returns (exit) is not the
 /// function's either: its CFG runs on into what follows, which can be the next
-/// function (arena_alloc), but the original never gets there.
+/// function (arena_alloc), but the original never gets there. Nor is it another
+/// function's whose CFG runs on into a hand-written one past such a call
+/// (error_message's into save_read_magic): that copy never runs.
 ///
 /// Code shared with a function that is hand-written too keeps no recompiled
 /// copy, and one that nothing can reach (reachable()) keeps one that never runs.
@@ -1296,6 +1298,19 @@ pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
         .map(|ov| ov.entry)
         .collect();
     let live = reachable(prog, &owners);
+    // Instruction -> functions that can run it, short of what follows their
+    // calls of a function that never returns.
+    let mut running: FxMap<u32, Vec<u32>> = FxMap::default();
+    if overrides.values().any(|ov| !ov.recompiled) {
+        for f in prog.functions.values() {
+            for ins in runs(f, &noreturn) {
+                let at = running.entry(ins.ip()).or_default();
+                if !at.contains(&f.entry) {
+                    at.push(f.entry);
+                }
+            }
+        }
+    }
     let join_flags = |va: u32| crate::lift::flag_names(prog.flag_entry_funcs[&va]).join(", ");
     let mut sorted: Vec<&Override> = overrides.values().collect();
     sorted.sort_by_key(|ov| ov.entry);
@@ -1359,7 +1374,7 @@ pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
             }
             let mut shared: FxSet<u32> = FxSet::default();
             for ins in &insns {
-                shared.extend(owners[&ins.ip()].iter().copied());
+                shared.extend(running.get(&ins.ip()).into_iter().flatten().copied());
             }
             let mut shared: Vec<u32> = shared
                 .into_iter()
