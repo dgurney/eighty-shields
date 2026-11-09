@@ -1161,7 +1161,7 @@ struct Click {
 	// runs again.
 	void box_advisors() const {
 		if (direct_at<diplomacy_form_other_is_person>(c, depth, self) || multiplayer()) return;
-		virtual_at(c, depth, self.addr, DiplomacyForm::close_slot, {1});
+		virtual_at(c, depth, self.addr, DiplomacyForm::leave_slot, {1});
 		self.open() = 1;
 		method_at(c, depth, civ3_advisors_open, globals::advisors, {3});
 		direct_at<diplomacy_form_run>(c, depth, DiplomacyForm(c, globals::diplomacy_form), 2u, 0u);

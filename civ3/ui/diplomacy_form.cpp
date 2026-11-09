@@ -176,7 +176,7 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self) {
 		self.first_their_offer() = 0;
 		self.first_our_offer() = 0;
 	}
-	call_virtual(c, self.addr, DiplomacyForm::close_slot, {0});
+	call_virtual(c, self.addr, DiplomacyForm::leave_slot, {0});
 	call_method(c, civ3_window_refresh, globals::message_log);
 }
 

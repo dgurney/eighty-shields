@@ -90,7 +90,7 @@ void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self) {
 		if (mood == 4) skip += 2 * count;
 		else if (mood != 0) skip += count;
 	}
-	skip += rc::rd32(c.mem, self.addr + 0xe9c) % count;
+	skip += u32(self.messages_said()) % count;
 	for (auto n = static_cast<int32_t>(skip); n >= 1; --n) call_at(c, depth, civ3_text_read_line);
 	rc::wr8(c.mem, globals::temp_str, 0);
 	call_at(c, depth, civ3_process_text_snippet, {rc::rd32(c.mem, globals::prefs_value), globals::temp_str});
@@ -116,20 +116,19 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 	// The words' parameter: the name of the other's leader, or the offers
 	// of the other's list to the player (theirs) or the player's to it.
 	const auto leader = [&] { param(method_at(c, depth, civ3_player_leader_name, player(c, self.other()).addr)); };
-	const auto offers = [&](uint32_t at) {
-		method_at(c, depth, civ3_diplomacy_form_param_offers, self.addr,
-		          {0, self.addr + at + u32(self.other()) * DiplomacyForm::offer_list_size, 0});
-	};
+	const auto offers = [&](TripleList list) { method_at(c, depth, civ3_diplomacy_form_param_offers, self.addr, {0, list.addr, 0}); };
+	const auto theirs = [&] { return self.their_offers()[u32(self.other())]; };
+	const auto ours = [&] { return self.our_offers()[u32(self.other())]; };
 	switch (message) {
 	case 0x35: name("USERACCEPT"); break;
 	case 0x36: name("USERREJECT"); break;
 	case 0x37: name("USERCOUNTER"); break;
 	case 0x38: name("USERTHREAT"); break;
-	case 0x39: offers(DiplomacyForm::their_offers_at), name("USERASKFORCOUNTER"); break;
+	case 0x39: offers(theirs()), name("USERASKFORCOUNTER"); break;
 	case 0x3a: leader(), name("USEROFFER"); break;
-	case 0x3b: offers(DiplomacyForm::their_offers_at), name("USERASKFORTREATY"); break;
+	case 0x3b: offers(theirs()), name("USERASKFORTREATY"); break;
 	case 0x3c: name("USERGIFT"); break;
-	case 0x3d: offers(DiplomacyForm::our_offers_at), name("USERASKFOREXCHANGE"); break;
+	case 0x3d: offers(ours()), name("USERASKFOREXCHANGE"); break;
 	case 0x3e: name("USERNEVERMIND"); break;
 	case 0x3f: leader(), name("USERPROPOSAL"); break;
 	case 0x40: leader(), name("USERUNDERSTAND"); break;
@@ -164,13 +163,10 @@ void diplomacy_form_ai_mood(rc::Cpu& c, DiplomacyForm self) {
 	const auto me = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
 	int32_t mood = 0x32 - 3 * direct<players::attitude_toward>(c, player(c, self.other()), me, false);
 	mood = mood < 0x14 ? 0x14 : mood > 0x50 ? 0x50 : mood;
-	const auto list = [&](uint32_t at) {
-		return gaddr<TripleList>(self.addr + at + u32(self.other()) * DiplomacyForm::offer_list_size);
-	};
+	const gaddr<TripleList> ours(self.our_offers()[u32(self.other())].addr), theirs(self.their_offers()[u32(self.other())].addr);
 	// The AI's answer to the trade, as a message: its acceptance, or one of
 	// its four rejections.
-	switch (direct<players::consider_trade>(c, player(c, self.other()), list(DiplomacyForm::our_offers_at),
-	                                        list(DiplomacyForm::their_offers_at), me, 0u, 1u, false, false,
+	switch (direct<players::consider_trade>(c, player(c, self.other()), ours, theirs, me, 0u, 1u, false, false,
 	                                        gaddr<int32_t>(0), gaddr<int32_t>(0), gaddr<int32_t>(0))) {
 	case 0x24: mood += 0x14; break;
 	case 0x25: break;

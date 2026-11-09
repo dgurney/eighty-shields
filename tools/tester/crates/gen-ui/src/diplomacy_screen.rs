@@ -1,6 +1,6 @@
 //! The diplomacy screen (civ3/ui/diplomacy_form.cpp).
 //!
-//! - diplomacy-form: the screen (diplomacy_form.h): its vtable's close (slot 0x170) and refresh
+//! - diplomacy-form: the screen (diplomacy_form.h): its vtable's leave (slot 0x170) and refresh
 //!   (0x124), the other party (one of the first players), whether they meet, the outcome, the mode,
 //!   the trade's state and its flags; the offers of both sides to the other (lists of offers: a
 //!   deleting destructor, a kind, an item, an amount, the next and previous), the player's choices (a
