@@ -212,7 +212,7 @@ struct PlayerLayout {
 	uint32_t alliances[32];            // 0x0fb0, by enemy: bit p, an alliance with p against it
 	uint32_t embargoes[32];            // 0x1030, by target: bit p, an embargo with p against it
 	int32_t unknown_10b0[9][2];        // 0x10b0
-	int32_t unknown_10f8;              // 0x10f8
+	int32_t colour;                    // 0x10f8, its colours, a scheme of player_palettes
 	// The new game's screen's custom leader and civilization (NewGame's
 	// leader_name to unknown_198, copied as one block); a player whose
 	// leader's name is set has them instead of its civilization's.
@@ -331,7 +331,7 @@ static_assert(offsetof(PlayerLayout, treaties) == 0x0f30);
 static_assert(offsetof(PlayerLayout, alliances) == 0x0fb0);
 static_assert(offsetof(PlayerLayout, embargoes) == 0x1030);
 static_assert(offsetof(PlayerLayout, unknown_10b0) == 0x10b0);
-static_assert(offsetof(PlayerLayout, unknown_10f8) == 0x10f8);
+static_assert(offsetof(PlayerLayout, colour) == 0x10f8);
 static_assert(offsetof(PlayerLayout, custom_leader_name) == 0x10fc);
 static_assert(offsetof(PlayerLayout, custom_leader_title) == 0x111c);
 static_assert(offsetof(PlayerLayout, custom_formal_name) == 0x1134);
@@ -401,7 +401,7 @@ struct Player : View<Player, PlayerLayout> {
 	            military_unit_count, city_count, unknown_198, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
-	            embargoes, unknown_10b0, unknown_10f8, custom_leader_name, custom_leader_title,
+	            embargoes, unknown_10b0, colour, custom_leader_name, custom_leader_title,
 	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, destroyed_by,
 	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, unknown_11e4, password,
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
@@ -478,7 +478,7 @@ struct Player : View<Player, PlayerLayout> {
 		relation_score = 0x98,             // (other) -> 8 * the mean of relations' first fields both ways
 		eight = 0x9c,                      // () -> 8
 		make_alliance_peace = 0xa0,        // (other): in a scenario of alliances, peace between alliances at war
-		slot_a4 = 0xa4,                    // (tech, other)
+		would_trade_tech = 0xa4,           // (tech, other) -> bool: player_would_trade_tech (0x00437f80)
 		compare_races = 0xa8,              // (other): compares the RACE records' 0x960
 	};
 	static constexpr uint32_t slot_count = 0xac / 4;

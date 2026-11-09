@@ -16,6 +16,8 @@
 //!   before it, which only the player's own command passes, else either;
 //! - diplomacy-other: the other party of the open screen, of such a world: mostly its AI, else another
 //!   civilization.
+//! - diplomacy-city: the city a message of the player's names (0x43's, a threat): none (-1), or one of
+//!   the world's, as the choices' reset finds it.
 //!
 //! The screen's player is the trader-screen of a players' world (city_turn), whose AI is mostly the
 //! other party; the world's civilizations have the text each has in Text\diplomacy.txt (or none, -1),
@@ -28,9 +30,11 @@ use civ3_gen_controls::ui_parts::{begin, font_with};
 use civ3_gen_core::registry::Module;
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_stubs::consts::{POPUP_FORM, TEXT_LEFT, TEXT_LINES, TEXT_LINE_AT};
+use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::{place as place_bytes, place_sparse, read32};
 use civ3_gen_world::cx::Cx;
 
+use crate::diplomacy_window;
 use crate::ui::snapshot;
 
 // Up to the end of its chat's text field (a field of 0x1970 bytes at CHAT).
@@ -81,6 +85,7 @@ struct Civ(i64);
 /// next and previous at 0x10 and 0x14).
 fn offer_list(cx: &mut Cx) -> R<Vec<u8>> {
     let item_vtable = table(cx, &[(0, "thiscall1")])?;
+    let goods = snapshot(cx).read(cx.st, cx.places["scenario_good_count"], 4).map(|g| i32::from_le_bytes(g.try_into().unwrap()) as i64);
     let n = cx.rng.choice(&[0, 0, 1, 2, 3]);
     let mut places = Vec::with_capacity(n);
     for _ in 0..n {
@@ -90,10 +95,16 @@ fn offer_list(cx: &mut Cx) -> R<Vec<u8>> {
         let mut data = Sparse::new(0x18);
         data.put(0, &d(item_vtable));
         let kind = cx.rng.choice(&[0, 0, 1, 3, 5, 7, 7, 8, 10]);
-        data.put(4, &d(kind));
-        // One of its category's items, which the form's lists have.
+        // One of its category's items, which the form's lists have: a resource one of the world's GOOD
+        // records, which the assembly lists (gold where it has none).
         let item: i64 = cx.rng.choice(&[0, 0, 1, 2]);
-        data.put(8, &d(item.rem_euclid(ITEM_COUNTS[kind as usize])));
+        let (kind, most) = match (kind, goods) {
+            (5, Some(0)) => (7, ITEM_COUNTS[7]),
+            (5, Some(n)) => (5, n.min(ITEM_COUNTS[5])),
+            _ => (kind, ITEM_COUNTS[kind as usize]),
+        };
+        data.put(4, &d(kind));
+        data.put(8, &d(item.rem_euclid(most)));
         data.put(0xC, &d(cx.rng.choice(&[0, 10, 1000])));
         data.put(0x10, &d(places.get(k + 1).copied().unwrap_or(0)));
         data.put(0x14, &d(if k != 0 { places[k - 1] } else { 0 }));
@@ -137,9 +148,10 @@ fn section(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
-fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut data = Sparse::new(FORM_SIZE);
-    data.put(0, &d(table(cx, &[(0x110, "window_run"), (0x124, "thiscall0"), (0x170, "thiscall1")])?));
+    let slots = [&[(0x110, "window_run"), (0x124, "thiscall0"), (0x170, "thiscall1")], diplomacy_window::SLOTS].concat();
+    data.put(0, &d(table(cx, &slots)?));
     data.put(CHAT, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?));
     // The chat's text and the most characters it takes, which the screen made it with.
     let chat_text = place(cx, 0x100)?;
@@ -150,7 +162,10 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // Its surface's font, which the screen sets before it draws, whose line height the lists divide by.
     data.put(SURFACE + SURFACE_FONT, &d(font_with(cx, false)?));
     let screen = cx.ctx.screen_player.map(|me| (me, cx.ctx.phase_id.expect("a trader-screen's AI")));
-    if screen.is_some() {
+    if cx.ctx.function == "diplomacy_form_advise_trade" {
+        // The advisors' script, whose sections the foreign advisor's word on trade reads.
+        crate::advisors::quip_lines(cx)?;
+    } else if screen.is_some() {
         section(cx)?;
     }
     // The game's popup form, whose refusal of a meeting it shows.
@@ -272,6 +287,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         data.put(OUR_COUNTS + 4 * k, &d(ours));
         data.put(THEIR_COUNTS + 4 * k, &d(theirs));
     }
+    diplomacy_window::fields(cx, &mut data)?;
     place_sparse(cx, &data)
 }
 
@@ -297,6 +313,19 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.ctx.set(Civ(civ));
             int(civ)
         }
+        "diplomacy-city" => {
+            let n = cx.ctx.get::<CityQuery>().expect("a trader-screen's cities").cities.len() as i64;
+            int(match edge {
+                Some(e) => [M32, n - 1][e],
+                None => {
+                    if cx.rng.random() < 0.3 {
+                        M32
+                    } else {
+                        cx.rng.randrange_to(n)
+                    }
+                }
+            })
+        }
         "diplomacy-no-audience" => {
             if cx.ctx.get::<Civ>().is_some_and(|c| c.0 == M32) {
                 return int(1);
@@ -311,6 +340,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let list = offer_list(cx)?;
             int(place_bytes(cx, &list)?)
         }
+        "diplomacy-form-surface" | "voice-peer" => diplomacy_window::value(cx, base, edge),
         _ => panic!("diplomacy_screen: no kind {base}"),
     }
 }
@@ -322,6 +352,9 @@ pub fn module() -> Module {
         civ3_gen_core::registry::KindDecl::new("diplomacy-civ", 3),
         civ3_gen_core::registry::KindDecl::new("diplomacy-other", 2),
         civ3_gen_core::registry::KindDecl::new("diplomacy-no-audience", 2),
+        civ3_gen_core::registry::KindDecl::new("diplomacy-city", 2),
+        kind("diplomacy-form-surface", 5, &["thiscall0", "thiscall1", "thiscall3"]).wide(),
+        civ3_gen_core::registry::KindDecl::new("voice-peer", 4),
     ];
     common::module("diplomacy_screen", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);

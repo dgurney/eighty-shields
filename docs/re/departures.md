@@ -16,6 +16,7 @@ differs from the original and isn't listed here is a bug.
 | [The shade tables without a palette](#the-shade-tables-without-a-palette) | The explosions' palette PCX can't be opened | No colours | The number of tables |
 | [The military advisor's cursor](#the-military-advisors-cursor) | The pointer leaves the leaders' panel for no region | No region | The cursor's shape |
 | [The advisors' sorts past their bounds](#the-advisors-sorts-past-their-bounds) | No city passes the sort's bound | The first row | A stray -1 past the list |
+| [The diplomacy screen's feedback over its lists](#the-diplomacy-screens-feedback-over-its-lists) | Force feedback on, the mouse on a list's row while the two don't trade | No row | The feedback's effect |
 
 ## Adding a case
 
@@ -162,3 +163,23 @@ reasons cite these sections by title, so a renamed section means updating them t
   leftover past the list differs: the original's stray word (domestic) or dword (cultural) -1
   in the screen's memory.
 - **Known:** `domestic_advisor_sort` and `culture_advisor_sort`.
+
+## The diplomacy screen's feedback over its lists
+
+- **Where:** `diplomacy_form_mouse_move`, 0x0050c190.
+- **When:** the force feedback is on (`feedback_on`, which the platform never gives: it has no
+  IFC device), the screen is in its trading mode, and the mouse comes to a new row of our list
+  of what can be traded (0x0050c798) or of theirs (0x0050c993). The function's start looks up
+  what is under the mouse in the lists, the category and the item (the walk from 0x0050c30c),
+  only while the two trade. It leaves earlier where they don't, as while the table shows the
+  deals in force (the test at 0x0050c284).
+- **Original:** chooses the effect by the category it reads at 0x0050c7ae or 0x0050c9ab, then
+  by the list's side and whether the Civilopedia has an entry, from the locals that only the
+  walk sets: whatever earlier code left at that depth of the stack. A leftover category of 0
+  to 10 plays an effect by that category's counts.
+- **Rewrite:** takes no row under the mouse, and plays no effect.
+- **Differs:** only the calls of `feedback_play`, the feedback's effects, which nothing in
+  the game's rules or saves reads.
+- **Known:** `diplomacy_form_mouse_move`: 0x0050c7ae or 0x0050c9ab ran, 0x0050c30c did not. In
+  the tester the effect's stub takes a result of the stubs' queue, so the entry also allows what
+  the function works out after it from the stubs' answers.

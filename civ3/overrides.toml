@@ -418,8 +418,6 @@ city_form = { address = 0x00740a00 }
 city_form_open = { address = 0x007423cd, size = 1 }
 zoom_to_city = { address = 0x009c34e4, size = 1 }
 civilopedia = { address = 0x009e85f0 }
-# The civilopedia entries' icons, by entry, a table of the heap [guess].
-wonder_icons = { address = 0x009f1768 }
 # Its art (civilopedia_show): the pictures of its eight backgrounds and of
 # their cover-ups (tables of pointers to their paths), the sections' bars
 # (17 paths of 0x40 bytes), the arrows, the description box and the
@@ -447,6 +445,55 @@ civilopedia_invalid_vtable = { address = 0x0066afd4, size = 0x18 }
 civilopedia_tech_vtable = { address = 0x0066afbc, size = 0x18 }
 civilopedia_unit_vtable = { address = 0x0066afa4, size = 0x18 }
 civilopedia_government_vtable = { address = 0x0066af8c, size = 0x18 }
+civilopedia_good_vtable = { address = 0x0066b01c, size = 0x18 }
+civilopedia_building_vtable = { address = 0x0066b034, size = 0x18 }
+# The entries' base class's vtable, which an entry's destructor leaves it
+# with, the formats of its records' pages' lines ("+%d", "%s %s: %d",
+# "%s: %d" and "%s: $LINK<%s=%d>") and the concepts' pictures, which stand
+# for a government's.
+civilopedia_entry_vtable = { address = 0x0066b004, size = 0x18 }
+str_plus_number = { address = 0x00728d50, size = 4 }
+str_label_per_number = { address = 0x00728d54, size = 10 }
+str_label_number = { address = 0x00728d60, size = 7 }
+str_label_link = { address = 0x00728d68, size = 17 }
+str_concepts_large = { address = 0x00728cd0, size = 41 }
+str_concepts_small = { address = 0x00728cfc, size = 41 }
+# A section's head's vtable; the form's and its surface's; the sections'
+# keys (17 of 0x40 bytes), the background of each kind of entry (17
+# dwords), and the pictures of the sections' heads.
+civilopedia_section_vtable = { address = 0x0066b07c, size = 0x18 }
+civilopedia_vtable = { address = 0x0066b0a8, size = 0x170 }
+civilopedia_surface_vtable = { address = 0x0066b094, size = 0x14 }
+civilopedia_section_keys = { address = 0x0066aab8, size = 0x440 }
+civilopedia_kind_backgrounds = { address = 0x0066aef8, size = 0x44 }
+str_civilopedia_menu_large = { address = 0x00728df0, size = 41 }
+str_civilopedia_races_large = { address = 0x00728e1c, size = 42 }
+str_civilopedia_swonder_large = { address = 0x00728e48, size = 39 }
+str_civilopedia_wonders_large = { address = 0x00728e70, size = 39 }
+str_civilopedia_unit_large = { address = 0x00728e98, size = 36 }
+str_civilopedia_terrain_large = { address = 0x00728ebc, size = 39 }
+str_civilopedia_worker_large = { address = 0x00728ee4, size = 45 }
+str_civilopedia_lux_large = { address = 0x00728f14, size = 35 }
+str_civilopedia_bonus_large = { address = 0x00728f38, size = 37 }
+str_civilopedia_resources_large = { address = 0x00728f60, size = 41 }
+str_civilopedia_tech_large = { address = 0x00728f8c, size = 36 }
+str_civilopedia_cityimps_large = { address = 0x00728fb0, size = 40 }
+str_civilopedia_govt_large = { address = 0x00728fd8, size = 36 }
+str_civilopedia_menu_small = { address = 0x00728ffc, size = 41 }
+str_civilopedia_races_small = { address = 0x00729028, size = 42 }
+str_civilopedia_swonder_small = { address = 0x00729054, size = 39 }
+str_civilopedia_wonders_small = { address = 0x0072907c, size = 39 }
+str_civilopedia_unit_small = { address = 0x007290a4, size = 36 }
+str_civilopedia_terrain_small = { address = 0x007290c8, size = 39 }
+str_civilopedia_worker_small = { address = 0x007290f0, size = 45 }
+str_civilopedia_lux_small = { address = 0x00729120, size = 35 }
+str_civilopedia_bonus_small = { address = 0x00729144, size = 37 }
+str_civilopedia_resources_small = { address = 0x0072916c, size = 41 }
+str_civilopedia_tech_small = { address = 0x00729198, size = 36 }
+str_civilopedia_cityimps_small = { address = 0x007291bc, size = 40 }
+str_civilopedia_govt_small = { address = 0x007291e4, size = 36 }
+# The list box with a value of each row's vbtable (TaggedListBox).
+tagged_list_box_vbtable = { address = 0x0066674c, size = 0xc }
 scenario_government_count = { address = 0x009c3da8 }
 scenario_worker_job_count = { address = 0x009c3dc0 }
 scenario_terrain_count = { address = 0x009c3dc4 }
@@ -580,16 +627,17 @@ str_summary_barbarian_explosion_city = { address = 0x0072c9bc, size = 33 }
 players_era = { address = 0x00a52f8c }
 # A byte that, set, has the person's achievements announced [guess].
 achievements_on = { address = 0x00c9c45c, size = 1 }
-# The espionage screen (espionage_screen_open's), the governments'
-# pictures (0x2c bytes by tech), the units' art (unit_refresh_art's) and
-# the era's splash (era_splash_show's).
+# The espionage screen (espionage_screen_open's), the techs' small
+# pictures (the tech tree's sprites, tech_pictures' 0x27ac: 0x2c bytes by
+# tech), the units' art (unit_refresh_art's) and the era's splash
+# (era_splash_show's).
 espionage_screen = { address = 0x00a422f8 }
-government_pictures = { address = 0x00c9449c }
+tech_icons = { address = 0x00c9449c }
 unit_art = { address = 0x0073da40 }
 era_splash = { address = 0x00a40820 }
-# A byte that, set, keeps the person's research and era popups away (a
-# player choosing as the AI does) [guess].
-popups_off = { address = 0x00a360a7, size = 1 }
+# The diplomacy form's byte that it is open (the form's 0xea7), which
+# keeps the person's research and era popups away meanwhile.
+diplomacy_form_open = { address = 0x00a360a7, size = 1 }
 # Set to 0 once a person has chosen a research [guess: the Science
 # Advisor's state].
 research_screen_state = { address = 0x00cc3658 }
@@ -909,7 +957,23 @@ str_gcon_agreements = { address = 0x00729d4c, size = 16 }
 str_gcon_trade = { address = 0x0072ae8c, size = 11 }
 foreign_tab_sprite = { address = 0x00b3ee2c, size = 0x2c }
 foreign_deals_sprite = { address = 0x00b3f3d8, size = 0x2c }
-popups_off_player = { address = 0x00a36098 }
+# The other party of the diplomacy form (the form's 0xe98).
+diplomacy_form_other = { address = 0x00a36098 }
+# The diplomacy screen's own copies of the TripleList's vtables: the list's,
+# which its choices take, and their nodes'.
+message_list_vtable = { address = 0x0066c24c, size = 4 }
+message_node_vtable = { address = 0x0066c250, size = 4 }
+# The diplomacy screen's tunes by culture group: of early war, early peace,
+# late war and late peace, five names each.
+diplomacy_music_names = { address = 0x0072b1b0, size = 0x50 }
+# The network session [guess: DirectPlay's]: the player's own id, the lock
+# of its peers' ids and the eight of them; and the voice chat, whether it
+# is up and its client (an IDirectPlayVoiceClient).
+mp_local_id = { address = 0x009afd5c }
+mp_peers_lock = { address = 0x009af9d0, size = 0x18 }
+mp_peer_ids = { address = 0x009af9e8, size = 0x20 }
+voice_ready = { address = 0x009afa0c, size = 1 }
+voice_client = { address = 0x009afd8c }
 str_espionage_cost = { address = 0x0072ad48, size = 9 }
 str_gcon_espionage_missions = { address = 0x0072ad58, size = 24 }
 str_art_espionage_background = { address = 0x0072ad24, size = 33 }
@@ -940,8 +1004,14 @@ str_no_diplomacy = { address = 0x00729cf4, size = 12 }
 # AI's audience (5 dwords).
 mp_diplomacy_busy = { address = 0x0074d09d, size = 1 }
 mp_diplomacy_request = { address = 0x0074cfc4, size = 0x14 }
-# The lines of a network game's chat on the diplomacy screen [guess].
-chat_lines = { address = 0x00b3dd84 }
+# The game's three radio button sprites, 0x2c bytes each: off, under the
+# mouse and chosen, as the diplomacy screen's expressions draw them.
+radio_button_sprites = { address = 0x00b3dd68, size = 0x84 }
+# A network game's deal on the diplomacy screen's table: 1 while we, and
+# while they, have not accepted it (the table's words); both 1 as the screen
+# opens.
+mp_we_have_not_accepted = { address = 0x0074d100 }
+mp_they_have_not_accepted = { address = 0x0074d104 }
 # What the advisors say (advisor_say's and advisor_advice's object).
 advisor_words = { address = 0x0074a810 }
 # The trade advisor's sections of Text\labels.txt.
@@ -991,6 +1061,10 @@ str_dipl_military_more = { address = 0x006843a8, size = 31 }
 str_dipl_trade_has_route_surplus = { address = 0x006843c8, size = 36 }
 str_dipl_trade_has_route_them = { address = 0x006843ec, size = 33 }
 str_dipl_trade_has_route = { address = 0x00684410, size = 28 }
+str_dipl_trade_our_embargo = { address = 0x0072a444, size = 28 }
+str_dipl_trade_their_embargo = { address = 0x0072a424, size = 30 }
+str_dipl_trade_land = { address = 0x0072a40c, size = 22 }
+str_dipl_trade_water = { address = 0x0072a3f4, size = 23 }
 str_dipl_foreign_betrayal = { address = 0x0068442c, size = 28 }
 str_dipl_foreign_liar = { address = 0x00684448, size = 24 }
 str_dipl_foreign_have_not_met = { address = 0x00684460, size = 32 }
@@ -1736,6 +1810,9 @@ str_diplomacy_file = { address = 0x00729bf4, size = 19 }
 # The names of its sections ("AIWILLRETURNHOME" to "AIFIRSTCONTACT"), which
 # hand-written code writes itself, as the original does from its code.
 str_ai_sections = { address = 0x00729d68, size = 0x423 }
+# The names of the sections of the player's words ("USEREXIT" to
+# "USERACCEPT"), likewise.
+str_user_sections = { address = 0x0072a18c, size = 0x1b7 }
 str_close_paren = { address = 0x00683fd4, size = 2 }
 str_open_paren = { address = 0x00683fd8, size = 2 }
 str_heap_shortage = { address = 0x0072fe20, size = 33 }
@@ -1881,8 +1958,6 @@ sound_mixer = { address = 0x00caab40 }
 sound_system = { address = 0x00a5008e }
 sound_opened = { address = 0x00b42610, size = 1 }
 unknown_0074cf90 = { address = 0x007300d8 }
-unknown_00a74fac = { address = 0x00a527b4, size = 1 }
-unknown_00a75189 = { address = 0x00a52991, size = 1 }
 unknown_00b64a00 = { address = 0x00b421e8 }
 # Its network game: the session, the lobby, GameSpy's and its query
 # reporting's handle, the players' state, the lock it holds while it sets
@@ -2086,15 +2161,15 @@ str_player_list_bar = { address = 0x0072c5a0, size = 37 }
 str_player_list_arrow_alpha = { address = 0x0072c570, size = 45 }
 str_player_list_arrows_rollover = { address = 0x0072c53c, size = 49 }
 str_player_list_arrows_select = { address = 0x0072c50c, size = 47 }
-# The player setup screen's pictures (art\playersetup), its leader's mood and speed
-# [guess], and the scenario's leaders (LEAD records, 0x6c bytes), their
-# count, its human leader [guess], its civilizations' count and its
-# setup's turn limit.
+# The player setup screen's pictures (art\playersetup), the era (-1: the
+# first) and mood its leader's art is loaded with, and the scenario's
+# leaders (LEAD records, 0x6c bytes), their count, its human leader
+# [guess], its civilizations' count and its setup's turn limit.
 str_player_setup_background = { address = 0x0072d058, size = 32 }
 str_player_setup_leader = { address = 0x0072d038, size = 30 }
 str_player_setup_custom_leader = { address = 0x0072d010, size = 37 }
-player_setup_leader_mood = { address = 0x0072d00c }
-player_setup_leader_speed = { address = 0x0072d008 }
+player_setup_leader_era = { address = 0x0072d00c }
+player_setup_leader_mood = { address = 0x0072d008 }
 scenario_leaders = { address = 0x009c71dc }
 scenario_leader_count = { address = 0x009c3dac }
 scenario_human_leader = { address = 0x009c3d74 }
@@ -2575,6 +2650,7 @@ str_get_graphsy_object_ptr = { address = 0x007390a0, size = 23 }
 engine_left_down_callback = { address = 0x00cad374, size = 4 }
 
 flc_player_vtable = { address = 0x00665450 }
+leader_art_vtable = { address = 0x0066a630 }
 sprite_temporary_surface = { address = 0x00caa848, size = 0x2b8 }
 sprite_default_colors = { address = 0x00caae14 }
 
@@ -8497,7 +8573,7 @@ recompiled = true
 [player_unlock_technology]
 address = 0x00561860
 args = ["ecx=phase-player", "phase-tech-known", "bool", "bool", "bool"]
-globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 states = 512
@@ -8601,7 +8677,7 @@ level = "native"
 [player_choose_research]
 address = 0x005625d0
 args = ["ecx=phase-player", "goal-reached"]
-globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
 
 # What a person's choice calls: the AI's suggestion, the era's name, the
@@ -8860,11 +8936,14 @@ args = ["snippet-list-slot", "snippet-list", "snippet-link-id"]
 globals = { text_param_lists = "image" }
 level = "readable"
 
-[popup_reset_list]
+# The art the scroll bars made next are given (scroll_bar_live_defaults'
+# sprites and scroll_bar_width): the small arrows, thumb and track, or the
+# large ones.
+[scroll_bar_defaults_small]
 address = 0x0054cb90
 recompiled = true
 
-[popup_reset_text]
+[scroll_bar_defaults_large]
 address = 0x0054caf0
 recompiled = true
 
@@ -8906,7 +8985,7 @@ level = "native"
 [player_enter_new_era]
 address = 0x0055e190
 args = ["ecx=phase-player", "only-of:1", "bool"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -8919,14 +8998,14 @@ level = "native"
 [player_barbarian_uprising]
 address = 0x0055fd00
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [main_screen_new_government_available]
 address = 0x004dc8e0
 args = ["ecx=phase-main-screen", "phase-tech-known"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -15847,7 +15926,7 @@ level = "native"
 
 [player_ai_propose_map_0]
 address = 0x0043cb50
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
 globals = { map = "map-world" }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
@@ -15856,7 +15935,7 @@ level = "native"
 
 [player_ai_propose_map_1]
 address = 0x0043cd00
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
 globals = { map = "map-world" }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
@@ -18571,12 +18650,12 @@ args = ["ecx=engine-regions", "engine-region-x", "engine-region-y", "engine-outp
 globals = { region_map_vtable = "image", region_entry_vtable = "image" }
 level = "native"
 
-[sounds_on]
+[feedback_on]
 address = 0x0060bd90
 globals = { feedback_project = "only-of:0" }
 level = "readable"
 
-[play_named_sound]
+[feedback_play]
 address = 0x0060bd20
 args = ["string"]
 globals = { feedback_project = "only-of:0" }
@@ -18885,8 +18964,131 @@ level = "native"
 address = 0x0050ea80
 recompiled = true
 
+# The player's words (civ3/ui/diplomacy_messages.cpp), as the AI's above:
+# each of its messages, and the city that 0x43 names, which
+# diplomacy_form_reset_our_message_choices finds among the world's (0x00516579)
+# or not (-1); the other messages' callers pass 0 or what the form keeps.
 [diplomacy_form_print_message]
 address = 0x005157e0
+args = ["ecx=diplomacy-form", "only-of:0x35,0x36,0x37,0x38,0x39,0x3a,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4a,0x4b,0x4c,0x4d", "diplomacy-city"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,0xc,0xd", str_diplomacy_file = "image", str_user_sections = "image", str_space = "image", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-2:0x202", __mb_cur_max = "image" }
+returns = "none"
+level = "native"
+
+# The leader's art by the AI's mood, of what the offers on the table are
+# to it.
+[diplomacy_form_ai_mood]
+address = 0x0051b4f0
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+# The screen as a window (civ3/ui/diplomacy_window.cpp). Its poll: the
+# times are timeGetTime's, the other party the global form's.
+[diplomacy_form_poll]
+address = 0x0051b5e0
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4", diplomacy_form_other = "diplomacy-other", str_none = "image" }
+level = "native"
+
+# Its opening, which window_run_modal asks for with 0 (0x00605463), in the
+# music's world (game_cleanup's), whose players the tune is picked by.
+[diplomacy_form_open]
+address = 0x00505bb0
+args = ["ecx=diplomacy-form", "only-of:0"]
+globals = { diplomacy_music_names = "image:strings", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "effects_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "scenario_custom_music" = "image", "str_music_list" = "image", "str_music_read_mode" = "image", "ambient_sound" = "image", "notification_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ambient_pitch" = "image", "sound_event_defaults" = "image", "sound_debug_callback" = "image", "sound_ambient_callback" = "image", "sound_notification_callback" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "bool", "unit_animation_speed" = "only-of:0,1,2", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_enabled" = "bool", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "text-buffer", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "label-table", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "prefs-text", "text_reader+0x214" = "prefs-line", "_pctype" = "image:-2:0x202" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_leave]
+address = 0x00505da0
+args = ["ecx=diplomacy-form", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", "game+0x24" = "only-of:0,0x400", "game+0x339" = "only-of:0,0,1", map_music = "object:thiscall3@0x34" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_confirm_war]
+address = 0x0050dbc0
+args = ["ecx=diplomacy-form", "diplomacy-other"]
+globals = { map = "map-world", screen_player = "trader-screen", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[diplomacy_form_send_chat]
+address = 0x0051c590
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen", str_none = "image" }
+returns = "none"
+level = "native"
+
+# Its keys, of which a character comes with the key pressed last
+# (window_character, 0x00608970), which need not be its own.
+[diplomacy_form_key]
+address = 0x005072f0
+args = ["ecx=diplomacy-form", "only-of:0,0xd,0x1b,0x41,0x48,0x60,0x61,0x68,0x6e", "only-of:0xd,0x1b,0x41,0x70"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4", "game+0x339" = "only-of:0,0,1", "popup_vtable+0x170" = "callback:thiscall6", str_none = "image" }
+level = "native"
+
+[diplomacy_form_route_key]
+address = 0x00507290
+args = ["ecx=diplomacy-form", "only-of:9,9,0xd,0x1b,0x41", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", voice_ready = "only-of:0,0,1", voice_client = "object:voice_set_targets@0x2c" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_delete]
+address = 0x00504670
+args = ["ecx=diplomacy-form", "one-of:0,1"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[diplomacy_form_surface_delete]
+address = 0x0051c990
+args = ["ecx=diplomacy-form-surface", "one-of:0,1"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[message_node_delete]
+address = 0x0051c8d0
+args = ["ecx=buffer:24", "one-of:0,1"]
+level = "native"
+
+[message_list_delete]
+address = 0x0051c8f0
+args = ["ecx=triple-list", "one-of:0,1"]
+level = "native"
+
+# The voice chat's transmission (DirectPlay Voice), which the diplomacy
+# screen's Tab aims at the other party.
+[voice_transmit_to]
+address = 0x0049bd20
+args = ["voice-peer"]
+globals = { voice_ready = "only-of:0,1,1", voice_client = "object:voice_set_targets@0x2c" }
+level = "native"
+
+[voice_transmit_stop]
+address = 0x0049bcf0
+recompiled = true
+
+[diplomacy_form_destruct]
+address = 0x00504690
+recompiled = true
+
+# A network game's messages of the diplomacy screen: the audience ended,
+# for the other and, with 1, the player too; an expression of the
+# player's [guess] for the other to see; and the slot of the session's
+# record that plays a player (one past the eight for none).
+[mp_send_end_audience]
+address = 0x004728b0
+recompiled = true
+
+[mp_send_expression]
+address = 0x00474df0
+recompiled = true
+
+[mp_slot_of_player]
+address = 0x00469780
 recompiled = true
 
 # Wrapped text and the paragraph cursor (civ3/engine/text_flow.cpp).
@@ -19076,10 +19278,6 @@ recompiled = true
 address = 0x00517b70
 recompiled = true
 
-[diplomacy_form_ai_mood]
-address = 0x0051b4f0
-recompiled = true
-
 [advisor_say]
 address = 0x0042b2a0
 recompiled = true
@@ -19110,147 +19308,147 @@ level = "native"
 [trade_reset]
 address = 0x005ab410
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
 returns = "none"
 level = "native"
 
 [trade_button]
 address = 0x005ab660
 args = ["ecx=trade-form", "trade-id"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_arrange]
 address = 0x005ab680
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_paint]
 address = 0x005ab880
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_heading]
 address = 0x005ab930
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_resources]
 address = 0x005aba50
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_connected]
 address = 0x005abba0
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_unconnected]
 address = 0x005abdc0
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_civs]
 address = 0x005ac050
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_click]
 address = 0x005ac6d0
 args = ["ecx=trade-form", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_right_click]
 address = 0x005ac7f0
 args = ["ecx=trade-form", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_received]
 address = 0x005aca80
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_spare]
 address = 0x005ace20
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_unused]
 address = 0x005ad0a0
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_city_goods]
 address = 0x005ad320
 args = ["ecx=trade-form", "trade-box", "trade-box-city"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_civ]
 address = 0x005ad6a0
 args = ["ecx=trade-form", "trade-box", "trade-other"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_move]
 address = 0x005ad980
 args = ["ecx=trade-form", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_scrolled]
 address = 0x005af640
 args = ["ecx=trade-form", "trade-scroll", "trade-position"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_double_click]
 address = 0x005afbd0
 args = ["ecx=trade-form", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_wheel]
 address = 0x005afd40
 args = ["ecx=trade-form", "trade-delta", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_busy]
 address = 0x005b02d0
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
 returns = "al"
 level = "native"
 
@@ -20315,10 +20513,6 @@ level = "native"
 address = 0x0055a430
 recompiled = true
 
-[deal_item_text]
-address = 0x0050e6a0
-recompiled = true
-
 [foreign_advisor_destruct]
 address = 0x0052e230
 recompiled = true
@@ -20636,7 +20830,72 @@ recompiled = true
 [diplomacy_form_draw_tradeable_items]
 address = 0x00518aa0
 args = ["ecx=diplomacy-form", "only-of:1,2"]
-globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", chat_lines = "only-of:20", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", "radio_button_sprites+0x1c" = "only-of:20", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+# The diplomacy screen's drawing and its answer to the mouse's moves
+# (civ3/ui/diplomacy_draw.cpp, diplomacy_table.cpp, diplomacy_mouse.cpp), on
+# the screen of a players' world as it is while it shows
+# (tools/tester/crates/gen-ui/src/diplomacy_draw.rs).
+[deal_item_text]
+address = 0x0050e6a0
+args = ["ecx=diplomacy-shown", "diplomacy-text", "diplomacy-item-kind", "diplomacy-item-id", "one-of:0,1,10,1000,-5"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+[player_dim_color]
+address = 0x0055a460
+args = ["ecx=diplomacy-colours"]
+level = "native"
+
+[diplomacy_form_draw]
+address = 0x00507470
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", advice_value = "enum:4", "game+0x339" = "only-of:0,0,1" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_advice]
+address = 0x005182f0
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_their_message]
+address = 0x005184f0
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", "game+0x28" = "only-of:0,4,0xc", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_our_choices]
+address = 0x005187a0
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_table]
+address = 0x00519500
+args = ["ecx=diplomacy-shown"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", mp_we_have_not_accepted = "only-of:0,1", mp_they_have_not_accepted = "only-of:0,1", "game+0x339" = "only-of:0,0,1", text_labels = "label-table", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_draw_expressions]
+address = 0x0051c3e0
+args = ["ecx=diplomacy-shown", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", "radio_button_sprites+0x18" = "only-of:20", "radio_button_sprites+0x1c" = "only-of:20", text_labels = "label-table" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_mouse_move]
+address = 0x0050c190
+args = ["ecx=diplomacy-shown", "diplomacy-mouse-x", "diplomacy-mouse-y"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", "game+0x20" = "one-of:0,0x80000", "game+0x339" = "only-of:0,0,1", "radio_button_sprites+0x18" = "only-of:20", "radio_button_sprites+0x1c" = "only-of:20", region_map_vtable = "image", region_entry_vtable = "image", str_mouseoverleft = "image", str_mouseoverright = "image", str_mouseoverleftright = "image" }
 returns = "none"
 level = "native"
 
@@ -20679,20 +20938,203 @@ recompiled = true
 address = 0x00469880
 recompiled = true
 
+# A leader's animated head (civ3/ui/leader_art.cpp), the diplomacy screen's
+# and the player setup screen's: an object whose two animations are closed
+# or open, at a frame of theirs. flc_open's stub leaves the animation as the
+# state has it, opened or not.
+[leader_art_construct]
+address = 0x004c8050
+args = ["ecx=leader-art-memory"]
+returns = "eax"
+level = "native"
+
+[leader_art_delete]
+address = 0x004c80d0
+args = ["ecx=leader-art", "only-of:0,1"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
+
+[leader_art_destruct]
+address = 0x004c80f0
+args = ["ecx=leader-art"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
 [leader_art_load]
 address = 0x004c8220
-recompiled = true
+args = ["ecx=leader-art", "leader-art-who", "leader-art-is-civilization", "leader-art-era"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
 
-[leader_art_start]
+[leader_art_draw]
 address = 0x004c8400
-recompiled = true
+args = ["ecx=leader-art", "leader-art-since", "drawing-surface"]
+globals = { jgl = "drawing-jgl", window_palette = "only-of:0" }
+returns = "eax"
+level = "native"
+
+[leader_art_files]
+address = 0x004c8470
+args = ["ecx=leader-art", "pointer:4", "pointer:4", "leader-art-who", "leader-art-is-civilization", "leader-art-era"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "eax"
+level = "native"
 
 [leader_art_reset]
 address = 0x004c8590
-recompiled = true
+args = ["ecx=leader-art"]
+returns = "eax"
+level = "native"
 
-[leader_art_set_speed]
+[leader_art_advance]
+address = 0x004c85a0
+args = ["ecx=leader-art", "leader-art-ms"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
+
+[leader_art_set_mood]
 address = 0x004c8880
+args = ["ecx=leader-art", "span:0,100"]
+returns = "none"
+level = "native"
+
+[leader_art_close]
+address = 0x004c8980
+args = ["ecx=leader-art"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
+[leader_art_mood_up]
+address = 0x004c89a0
+args = ["ecx=leader-art"]
+returns = "none"
+level = "native"
+
+[leader_art_mood_down]
+address = 0x004c8ad0
+args = ["ecx=leader-art"]
+returns = "none"
+level = "native"
+
+[leader_art_rest_frame]
+address = 0x004c8c00
+args = ["ecx=leader-art", "leader-art-frame"]
+returns = "eax"
+level = "native"
+
+[leader_art_set_low]
+address = 0x004c8d10
+args = ["ecx=leader-art", "leader-art-frame"]
+returns = "none"
+level = "native"
+
+[leader_art_set_high]
+address = 0x004c8d40
+args = ["ecx=leader-art", "leader-art-frame"]
+returns = "none"
+level = "native"
+
+# What the diplomacy screen asks of the AI (civ3/game/ai_diplomacy.cpp), in
+# the world of its proposals: a loan, a right of passage, its terms for
+# peace, what makes up a deal, and whether the other's units crowd it.
+# The diplomacy form's handler, their one caller, pushes its zero register
+# and 1 for the two flags (0x005080e1, 0x00508325), and another player
+# than the screen's.
+[player_ai_propose_loan]
+address = 0x0043c9b0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "only-of:1"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_propose_passage]
+address = 0x0043dab0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "only-of:1"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_peace_terms]
+address = 0x0043d610
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+# The handler's three calls push its zero register for the random
+# adjustment, and 1, 0 or a register that holds either for the two flags
+# (0x00507b16, 0x00507cf5, 0x00507ddd).
+[player_ai_make_up_deal]
+address = 0x0043bcd0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+states = 512
+level = "native"
+
+[player_ai_crowded_by]
+address = 0x00440cc0
+args = ["ecx=phase-trader", "phase-rival"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+# The diplomacy screen's deals (civ3/ui/diplomacy_deal.cpp), on the screen
+# of a players' world: the player's request for peace, the deal made, a
+# proposal put to the AI and the foreign advisor's word on trade; whether
+# two capitals share a landmass; and a network game's messages of a deal and
+# of peace between alliances.
+[diplomacy_form_ask_peace]
+address = 0x00516e80
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_wrap_state = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_accept_deal]
+address = 0x005171f0
+args = ["ecx=diplomacy-form", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4" }
+returns = "none"
+level = "native"
+
+# The proposal's kind, as the handler's four calls push it: its zero
+# register (0x00507abc, and the call at 0x00507b00), 1 (0x00507bf2) and 2
+# (0x00507daf).
+[diplomacy_form_propose_deal]
+address = 0x00517610
+args = ["ecx=diplomacy-form", "only-of:0,1,2"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4", text_wrap_state = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_advise_trade]
+address = 0x00517ee0
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_dipl_trade_our_embargo = "image", str_dipl_trade_their_embargo = "image", str_dipl_trade_land = "image", str_dipl_trade_water = "image" }
+returns = "none"
+level = "native"
+
+[player_capitals_share_landmass]
+address = 0x00501390
+args = ["ecx=phase-trader", "phase-rival"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[mp_send_alliance_peace]
+address = 0x00476040
+args = ["ecx=spaceship-network", "span:0,31", "span:0,31"]
+returns = "none"
+level = "native"
+
+[mp_send_deal]
+address = 0x00472a90
 recompiled = true
 
 [diplomacy_form_idle]
@@ -20721,23 +21163,10 @@ returns = "none"
 level = "native"
 
 # What it calls: its entries freed [guess], the constructors of a
-# section's head and of a building's, good's, worker job's and terrain's
-# entries, each entry's set-up [guess], and the order of the entries
-# (qsort's comparison).
+# building's, good's, worker job's and terrain's entries, and the order of
+# the entries (qsort's comparison).
 [civilopedia_clear]
 address = 0x004c98a0
-recompiled = true
-
-[civilopedia_section_construct]
-address = 0x004d5c30
-recompiled = true
-
-[civilopedia_building_construct]
-address = 0x004d04e0
-recompiled = true
-
-[civilopedia_good_construct]
-address = 0x004ce710
 recompiled = true
 
 [civilopedia_worker_job_construct]
@@ -20748,12 +21177,498 @@ recompiled = true
 address = 0x004d2800
 recompiled = true
 
-[civilopedia_entry_set_up]
-address = 0x004cda00
-recompiled = true
-
 [civilopedia_compare]
 address = 0x004cb810
+recompiled = true
+
+# The Civilopedia's form, its entries' shared code and the classes of the
+# concepts, the invalid entry, the base and the sections' heads (#277).
+[civilopedia_entry_name]
+address = 0x004cd720
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_entry_small_picture]
+address = 0x004cd730
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_entry_read_text]
+address = 0x004cd740
+args = ["pedia-text-file", "pedia-text-key", "pedia-reader", "pedia-out", "pedia-out", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image", str_civilopedia_file = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+
+[civilopedia_entry_sort_allowed]
+address = 0x004cda00
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_entry_draw_link]
+address = 0x004cdc00
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y", "pedia-style"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_concept_delete]
+address = 0x004ce040
+args = ["ecx=pedia-entry", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_concept_destruct]
+address = 0x004ce060
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_concept_page]
+address = 0x004ce140
+args = ["ecx=pedia-page-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image", str_civilopedia_file = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+
+[civilopedia_concept_picture]
+address = 0x004ce420
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_concept_icon]
+address = 0x004ce570
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y", "pedia-icon-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_invalid_delete]
+address = 0x004d6d50
+args = ["ecx=pedia-entry", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_invalid_destruct]
+address = 0x004d6d70
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_invalid_page]
+address = 0x004d6e50
+args = ["ecx=pedia-page-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image", str_civilopedia_file = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+
+[civilopedia_invalid_picture]
+address = 0x004d7110
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_invalid_icon]
+address = 0x004d7150
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y", "pedia-icon-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_entry_delete]
+address = 0x004d71a0
+args = ["ecx=pedia-entry", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[tagged_list_box_set_up]
+address = 0x00423660
+args = ["ecx=pedia-list", "pedia-list-rect", "pedia-list-capacity", "pointer"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[tagged_list_box_add]
+address = 0x00423750
+args = ["ecx=pedia-list", "string", "pedia-index", "one-of:0,7", "one-of:0,9"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_construct]
+address = 0x004d5c30
+args = ["ecx=pedia-section-memory", "pedia-section-number", "one-of:1,0x2000,0x1fff", "string", "only-of:0xd,0xe,0xf"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_section_delete]
+address = 0x004d5d10
+args = ["ecx=pedia-section", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_section_destruct]
+address = 0x004d5d30
+args = ["ecx=pedia-section"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_draw_row]
+address = 0x004d5ea0
+args = ["pedia-icon-form", "pedia-index", "span:0,14", "pedia-x", "pedia-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_choose]
+address = 0x004d5ed0
+args = ["pedia-chosen"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_page]
+address = 0x004d5fc0
+args = ["ecx=pedia-section"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_picture]
+address = 0x004d68b0
+args = ["ecx=pedia-section", "pedia-x", "pedia-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_icon]
+address = 0x004d6ac0
+args = ["ecx=pedia-section", "pedia-x", "pedia-y", "pedia-icon-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_leave]
+address = 0x004d6d20
+args = ["ecx=pedia-section"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_next]
+address = 0x004cbe90
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_up]
+address = 0x004cbf00
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_paint]
+address = 0x004cc0a0
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_draw_alphabet]
+address = 0x004cc600
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_key]
+address = 0x004cc810
+args = ["ecx=pedia-form", "only-of:0", "pedia-key-code"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_click]
+address = 0x004cc900
+args = ["ecx=pedia-form", "pedia-form-x", "pedia-form-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_move]
+address = 0x004ccb20
+args = ["ecx=pedia-form", "pedia-form-x", "pedia-form-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_follow_key]
+address = 0x004ccc90
+args = ["ecx=pedia-form", "only-of:0", "pedia-key"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_follow]
+address = 0x004ccd20
+args = ["ecx=pedia-form", "only-of:0", "pedia-index"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_button]
+address = 0x004ccd40
+args = ["ecx=pedia-form", "pedia-button"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_scrolled]
+address = 0x004ccef0
+args = ["ecx=pedia-form", "only-of:0,1", "span:0,40"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_close]
+address = 0x004cd590
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_construct]
+address = 0x004d71c0
+args = ["ecx=pedia-form-memory"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_destruct]
+address = 0x004d73f0
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_delete_from_surface]
+address = 0x004d73e0
+args = ["ecx=pedia-form-surface", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_delete]
+address = 0x004d77c0
+args = ["ecx=pedia-form", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[tagged_list_box_construct]
+address = 0x00423500
+recompiled = true
+
+[tagged_list_box_destruct]
+address = 0x004235e0
+recompiled = true
+
+# The Civilopedia's entries of the scenario's records
+# (civ3/ui/civilopedia_goods.cpp and its neighbours): each class's
+# constructor where it has one, deleting destructor, destructor, page, links
+# to what it requires and two pictures.
+[civilopedia_good_construct]
+address = 0x004ce710
+args = ["ecx=pedia-entry-memory", "pedia-good-index"]
+returns = "eax"
+level = "native"
+
+[civilopedia_good_delete]
+address = 0x004ce810
+args = ["ecx=pedia-good", "only-of:0,1"]
+returns = "eax"
+level = "native"
+
+[civilopedia_good_destruct]
+address = 0x004ce830
+args = ["ecx=pedia-good"]
+returns = "none"
+level = "native"
+
+[civilopedia_good_page]
+address = 0x004ce910
+args = ["ecx=pedia-good"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_civilopedia_file = "image", __lc_handle = "image", text_reader_vtable = "image", sprite_vtable = "image", str_links_limit = "image", str_warning = "image", str_label_number = "image", str_label_link = "image", str_label_per_number = "image", str_plus_number = "image", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_good_link]
+address = 0x004cf3d0
+args = ["ecx=pedia-good-linking"]
+returns = "none"
+level = "native"
+
+[civilopedia_good_picture]
+address = 0x004cf430
+args = ["ecx=pedia-good", "span:0,600", "span:0,600"]
+globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_good_icon]
+address = 0x004cf5e0
+args = ["ecx=pedia-good", "span:0,600", "span:0,600", "pedia-window"]
+globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_government_delete]
+address = 0x004cf7d0
+args = ["ecx=pedia-government", "only-of:0,1"]
+returns = "eax"
+level = "native"
+
+[civilopedia_government_destruct]
+address = 0x004cf7f0
+args = ["ecx=pedia-government"]
+returns = "none"
+level = "native"
+
+[civilopedia_government_page]
+address = 0x004cf8d0
+args = ["ecx=pedia-government"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_civilopedia_file = "image", __lc_handle = "image", text_reader_vtable = "image", sprite_vtable = "image", str_links_limit = "image", str_warning = "image", str_label_number = "image", str_label_link = "image", str_label_per_number = "image", str_plus_number = "image", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_government_link]
+address = 0x004cff10
+args = ["ecx=pedia-government-linking"]
+returns = "none"
+level = "native"
+
+[civilopedia_government_picture]
+address = 0x004cff80
+args = ["ecx=pedia-government", "span:0,600", "span:0,600"]
+globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_government_icon]
+address = 0x004d0260
+args = ["ecx=pedia-government", "span:0,600", "span:0,600", "pedia-window"]
+globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_building_construct]
+address = 0x004d04e0
+args = ["ecx=pedia-entry-memory", "pedia-building-index"]
+returns = "eax"
+level = "native"
+
+[civilopedia_building_delete]
+address = 0x004d05b0
+args = ["ecx=pedia-building", "only-of:0,1"]
+returns = "eax"
+level = "native"
+
+[civilopedia_building_destruct]
+address = 0x004d05d0
+args = ["ecx=pedia-building"]
+returns = "none"
+level = "native"
+
+[civilopedia_building_page]
+address = 0x004d06b0
+args = ["ecx=pedia-building"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_civilopedia_file = "image", __lc_handle = "image", text_reader_vtable = "image", sprite_vtable = "image", str_links_limit = "image", str_warning = "image", str_label_number = "image", str_label_link = "image", str_label_per_number = "image", str_plus_number = "image", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_building_link]
+address = 0x004d0fe0
+args = ["ecx=pedia-building-linking"]
+returns = "none"
+level = "native"
+
+[civilopedia_building_picture]
+address = 0x004d1240
+args = ["ecx=pedia-building", "span:0,600", "span:0,600"]
+globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_building_icon]
+address = 0x004d1400
+args = ["ecx=pedia-building", "span:0,600", "span:0,600", "pedia-window"]
+globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_unit_delete]
+address = 0x004d4a10
+args = ["ecx=pedia-unit", "only-of:0,1"]
+returns = "eax"
+level = "native"
+
+[civilopedia_unit_destruct]
+address = 0x004d4a30
+args = ["ecx=pedia-unit"]
+returns = "none"
+level = "native"
+
+[civilopedia_unit_page]
+address = 0x004d4b10
+args = ["ecx=pedia-unit"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_civilopedia_file = "image", __lc_handle = "image", text_reader_vtable = "image", sprite_vtable = "image", str_links_limit = "image", str_warning = "image", str_label_number = "image", str_label_link = "image", str_label_per_number = "image", str_plus_number = "image", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_unit_link]
+address = 0x004d5740
+args = ["ecx=pedia-unit-linking"]
+returns = "none"
+level = "native"
+
+[civilopedia_unit_picture]
+address = 0x004d5890
+args = ["ecx=pedia-unit", "span:0,600", "span:0,600"]
+globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_unit_icon]
+address = 0x004d5a40
+args = ["ecx=pedia-unit", "span:0,600", "span:0,600", "pedia-window"]
+globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
+returns = "none"
+level = "native"
+
+# What they call: an entry's small picture and name drawn as a link, a
+# section of the texts' file read as an entry's paragraphs, and whether a
+# player's civilization may build a unit type.
+[player_may_build_unit_type]
+address = 0x0056aab0
 recompiled = true
 
 # A surface's second text style [guess] (as surface_set_style0's).

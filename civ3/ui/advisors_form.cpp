@@ -28,8 +28,8 @@ CIV3_HAND_WRITTEN(window_from_screen);
 CIV3_HAND_WRITTEN(window_invalidate);
 CIV3_HAND_WRITTEN(window_show_tip);
 CIV3_HAND_WRITTEN(tooltip_hide);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace civ3::ui {
@@ -207,7 +207,7 @@ bool advisors_hover_tabs(rc::Cpu& c, F self, int32_t x, int32_t y) {
 	rc::wr32(c.mem, rect + 12, u32(y) + 0xe);
 	method_at(c, depth, civ3_window_invalidate, self.addr, {rect});
 	method_at(c, depth, civ3_window_show_tip, self.addr, {tip_at, rect});
-	if (call_at(c, depth, civ3_sounds_on)) call_at(c, depth, civ3_play_named_sound, {globals::str_mouseoverleft});
+	if (call_at(c, depth, civ3_feedback_on)) call_at(c, depth, civ3_feedback_play, {globals::str_mouseoverleft});
 	self.hovered() = tab;
 	return true;
 }

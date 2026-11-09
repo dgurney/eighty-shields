@@ -180,7 +180,7 @@ fn pedia_icons(cx: &mut Cx, keys: &[&[u8]]) -> Vec<u8> {
 
 /// The stdio world's file at `path` holding `data`, on a free stream and handle, which the reader's open
 /// takes: no failure of the stdio world's, as the game's files read whole.
-fn text_file(cx: &mut Cx, path: &'static [u8], data: &[u8]) -> R<()> {
+pub fn text_file(cx: &mut Cx, path: &'static [u8], data: &[u8]) -> R<()> {
     let w = cx.world.as_deref_mut().expect("a text file needs the stdio world");
     cx.st.write32(w.fs + FS_FAIL, 0);
     free_stream(cx.rng, cx.lay, cx.st, cx.places, w)?;

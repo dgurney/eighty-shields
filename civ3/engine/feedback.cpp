@@ -11,7 +11,7 @@ CIV3_CDECL(feedback_initialize) {
 	return 0;
 }
 CIV3_CDECL(feedback_shutdown) { (void)c; return 0; }
-CIV3_CDECL(play_named_sound) { (void)c; return 0; }
+CIV3_CDECL(feedback_play) { (void)c; return 0; }
 CIV3_CDECL(feedback_stop) { (void)c; return 0; }
 CIV3_CDECL(feedback_available) { return rc::rd32(c.mem, civ3::globals::feedback_project) != 0; }
-CIV3_CDECL(sounds_on) { return rc::rd32(c.mem, civ3::globals::feedback_project) != 0; }
+CIV3_CDECL(feedback_on) { return rc::rd32(c.mem, civ3::globals::feedback_project) != 0; }

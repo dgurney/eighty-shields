@@ -13,8 +13,8 @@ fn game_stubs_2_0(t: &mut Tables) {
         "mov dword ptr [ecx+0x1c], edx", "3:", "pop edx", "ret 4"])).this().game());
     t.game("picker_destruct", g(0, rl(&["ret"])).this().game());
     t.game("text_param_list", g(3, rl(&["ret"])).game());
-    t.game("popup_reset_list", g(0, rl(&["ret"])).game());
-    t.game("popup_reset_text", g(0, rl(&["ret"])).game());
+    t.game("scroll_bar_defaults_small", g(0, rl(&["ret"])).game());
+    t.game("scroll_bar_defaults_large", g(0, rl(&["ret"])).game());
     t.game("tech_picture", g(2, rl(&["ret 8"])).this().game());
     t.game("popup_picture_set", g(3, rl(&["ret 12"])).this().game());
     t.game("civilopedia_tech_of_link", g(1, rl(&["ret 4"])).this().game());

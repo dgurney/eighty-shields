@@ -26,7 +26,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(player_can_research);
 CIV3_HAND_WRITTEN(player_has_tech);
@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(scenario_resolve);
-CIV3_HAND_WRITTEN(sounds_on);
+CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(sprite_from_surface);
 CIV3_HAND_WRITTEN(strncpy);
@@ -758,7 +758,7 @@ void tech_tree_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 			}
 			tech_tree_describe(c, self, hit);
 			call(c, civ3_play_sound_effect, {0xf});
-			if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {globals::str_mouseoverleftright});
+			if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverleftright});
 			mark(hit, 1);
 		}
 		rc::wr32(c.mem, self + F::hovered, u32(hit));

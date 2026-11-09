@@ -45,8 +45,8 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(window_set_cursor_image);
 CIV3_HAND_WRITTEN(tooltip_hide);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(opengl_init);
 CIV3_HAND_WRITTEN(opengl_set_opacity);
 CIV3_HAND_WRITTEN(opengl_set_line_width);
@@ -67,11 +67,11 @@ CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(player_leader_name);
 CIV3_RECOMPILED(player_leader_title);
 CIV3_RECOMPILED(player_trade_route_to);
-CIV3_RECOMPILED(popup_reset_text);
+CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_RECOMPILED(foreign_advice_text);
 CIV3_RECOMPILED(player_text_color);
 CIV3_RECOMPILED(text_spread);
-CIV3_RECOMPILED(deal_item_text);
+CIV3_HAND_WRITTEN(deal_item_text);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_draw);
@@ -710,7 +710,7 @@ void foreign_advisor_draw_deals_panel(rc::Cpu& c, uint32_t self) {
 	}
 	if (const uint32_t jgl = rc::rd32(c.mem, surface + 4)) call_virtual(c, jgl, 0xc4);
 	if (y - top > 0xb2) {
-		call(c, civ3_popup_reset_text);
+		call(c, civ3_scroll_bar_defaults_large);
 		const ScrollBar bar(c, self + S::scroll_bar);
 		direct<scroll_bar_set_range>(c, bar, 0, y - top - 0xb2);
 		direct<scroll_bar_set_position>(c, bar, i32(c, self + S::deals_scroll));
@@ -904,7 +904,7 @@ void foreign_advisor_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 			set_city_cursor(c, self);
 			over_tab = true;
 			if (!rc::rd8(c.mem, self + S::sounded)) {
-				if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {globals::str_mouseoverleftright});
+				if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverleftright});
 				rc::wr8(c.mem, self + S::sounded, 1);
 			}
 		}
@@ -1198,8 +1198,8 @@ void foreign_advisor_on_double(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) 
 		if (!in_box(c, self + S::leader_boxes + 0x10 * u32(k), x, y)) continue;
 		const auto p = [&] { return i32(c, self + S::compared + 4 * u32(k)); };
 		if (p() == -1 || !met(c, me(c), p())) continue;
-		if (rc::rd8(c.mem, globals::popups_off)) {
-			if (p() == i32(c, globals::popups_off_player)) call_virtual(c, rc::rd32(c.mem, self + 0x130), Window::close);
+		if (rc::rd8(c.mem, globals::diplomacy_form_open)) {
+			if (p() == i32(c, globals::diplomacy_form_other)) call_virtual(c, rc::rd32(c.mem, self + 0x130), Window::close);
 			continue;
 		}
 		if (!direct<players::would_meet_with>(c, player(c, u32(p())), me(c))) {

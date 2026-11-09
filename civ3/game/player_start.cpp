@@ -305,7 +305,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	at<uint8_t>(p, off_password) = 0;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) reset_relations(c, p, k);
 	for (uint32_t k = 0; k < pairs_10b0; ++k) p.unknown_10b0()[k][1] = 0;
-	p.unknown_10f8() = 0;
+	p.colour() = 0;
 	if (race == -1) {
 		at<uint8_t>(p, off_leader_name) = 0;
 		at<uint8_t>(p, off_formal_name) = 0;

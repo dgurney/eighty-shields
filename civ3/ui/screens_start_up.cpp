@@ -15,7 +15,7 @@
 #include "civ3/ui/text_field.h"
 
 CIV3_RECOMPILED(font_get);
-CIV3_RECOMPILED(popup_reset_list);
+CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(map_renderer_set_map);
 CIV3_RECOMPILED(aerial_view_release);
 CIV3_HAND_WRITTEN(window_create);
@@ -199,7 +199,7 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 	virtual_at(c, depth, self.addr, Window::close);
 	self.hover_row() = -1;
 	self.cursor_set() = 0;
-	call_at(c, depth, civ3_popup_reset_list);
+	call_at(c, depth, civ3_scroll_bar_defaults_small);
 	const ScrollBar units = self.units_scroll_bar();
 	method_at(c, depth, civ3_scroll_bar_create, units.addr, {u32(left + 0x176), u32(top + 0x2ce), 0x184, 10, self.addr, 0, 0});
 	// Its 0x5dc, which the scroll bar's layout counts among its colours.
@@ -328,12 +328,12 @@ void diplomacy_form_init(rc::Cpu& c, DiplomacyForm self) {
 		at.set(direct<crt::operator_new>(c, size).addr);
 		for (uint32_t k = 0; k < size; k += 0xc) rc::wr32(c.mem, at.get() + k, 0xffffffff);
 	};
-	table(self.tradable_cities(), 0x1800);
-	table(self.tradable_units(), 0x18000);
+	table(self.items()[DiplomacyForm::cities], 0x1800);
+	table(self.items()[DiplomacyForm::units], 0x18000);
 }
 
 void advisor_words_init(rc::Cpu&, AdvisorWords self) {
-	self.unknown_4().bytes()[0] = 0;
+	self.trade_word().bytes()[0] = 0;
 	self.kind() = 0;
 	for (uint32_t k = 0; k < 6; ++k) {
 		self.words()[k].bytes()[0] = 0;
