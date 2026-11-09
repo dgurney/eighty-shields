@@ -108,3 +108,7 @@ jgl is absent only before the engine's start and after `engine_shutdown` release
   (0, 0).
 
 No input is routed in those states.
+
+## The military advisor's cursor
+
+The screen's mouse move (`0x0056fbc0`) asks its region map for what the pointer is on, and `region_map_at` (`0x0060f240`) writes the region only when it finds one. Further down, the original tests that local whether or not the map found one: while it holds 6 or 7, the leaders' panel's cursor stays, as the function's frame's old contents say. So the pointer leaving the leaders' panel for a place of no region may or may not restore the normal cursor, by what earlier code left on the stack. The rewrite takes "no region" there, which restores it. The path: the cursor flag (`0x28d34`) set by an earlier move over those areas (`0x0056fc52`), then a move to no region (`0x0056fc04` taken). The difference is only whether `window_set_cursor` is called and the flag cleared: the cursor's shape, which nothing in the game's rules or saves reads. The known difference covers exactly those states (`military_advisor_mouse_move` in `KNOWN`).

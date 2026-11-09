@@ -4,6 +4,12 @@ use super::*;
 
 pub static KNOWN: &[Known] = &[
     Known {
+        pattern: "^override military_advisor_mouse_move \\| civ3_military_advisor_mouse_move against ",
+        reason: "the leaders' cursor set (0x28d34, by 0x0056fc52 on an earlier move) and no region under the pointer (0x0060f240 leaves the local unset, 0x0056fc04 taken): the original tests the unset local at 0x0056fe2b, whatever earlier code left, and keeps the cursor on 6 or 7; the rewrite takes no region and restores it (docs/re/departures.md, \"The military advisor's cursor\"); only the flag and the calls after it can change",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x28d34, size: 0x1 }], stub_traces: true, when: &[Ran { all: &[0x56fe2b], none: &[0x56fc0a], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("ecx"), data: b"\x01", offset: 0x28d34 }], known_fill: true, ..NONE },
+        states: 293,
+    },
+    Known {
         pattern: "^override surface_text_width_n \\| civ3_surface_text_width_n against ",
         reason: "the short dropdown label repeats the nine-byte command skip at '=' and advances past its NUL; the original measures unset bytes, while the rewrite ends the label at the text's end (docs/re/departures.md, \"Drop-down labels that run past the text\"); only the width and measurement-call log can change",
         allow: Allow { regs: &["eax"], stub_traces: true, when: &[Ran { all: &[0x5fe745, 0x5fe780], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Field("esp", -24572), data: b"$DROPLINK1choice=target>~\x00", offset: 0x0 }], known_fill: true, ..NONE },

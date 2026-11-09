@@ -901,8 +901,8 @@ session aisdi 3 save=saves/rome_air_missile_sdi.SAV script=$aisdi
 # advisors: every advisor's controls in a late game of Persia's (#276). The
 # domestic advisor's scroll bar, sort headers, citizens, sliders and word; the
 # trade advisor's scroll bar, a resource's tooltip and Civilopedia entry and a
-# partner; the military advisor's two scroll bars, both views, its context
-# menus and the player it compares; the foreign advisor's tabs, check boxes
+# partner; the military advisor's unit menu's upgrade and fortify, two scroll
+# bars, both views, its context menus and the player it compares; the foreign advisor's tabs, check boxes
 # and leaders; the cultural advisor's scroll bar, cities, eye and map; the
 # science advisor's eras and a research goal; the wonders' scroll bar; the
 # demographics, the spaceship and the victory status; a turn ends.
@@ -914,10 +914,12 @@ advisors += ;click 542 262;wait idle;click 727 262;wait idle;click 918 262;wait 
 advisors += ;wait idle;click 640 330;wait idle;click 610 690;wait idle;hash;key ESCAPE;wait idle;key F2
 advisors += ;wait idle;click 250 349;wait idle;click 250 660;wait idle;click 250 500;wait idle
 advisors += ;click 160 140;wait idle;click 160 200;wait idle;click 110 372;wait idle;click 610 385
-advisors += ;wait idle;click 695 380;wait idle;hash;key ESCAPE;wait idle;key F3;wait idle;click 79 359
+advisors += ;wait idle;click 695 380;wait idle;hash;key ESCAPE;wait idle;key F3;wait idle
+advisors += ;click 265 380 right;wait idle;click 300 424;wait idle;click 195 560 right;wait idle
+advisors += ;click 230 604;wait idle;hash;click 79 359
 advisors += ;wait idle;click 79 635;wait idle;click 79 500;wait idle;click 205 327;wait idle
-advisors += ;click 650 327;wait idle;click 157 327;wait idle;click 612 327;wait idle;click 200 380 right
-advisors += ;wait idle;click 220 400;wait idle;click 653 274;wait idle;click 165 735;wait idle
+advisors += ;click 650 327;wait idle;click 157 327;wait idle;click 612 327;wait idle;click 235 380 right
+advisors += ;wait idle;click 255 400;wait idle;click 653 274;wait idle;click 165 735;wait idle
 advisors += ;click 300 735;wait idle;click 230 200;wait idle;click 670 160;wait idle;click 750 270
 advisors += ;wait idle;hash;key ESCAPE;wait idle;key F4;wait idle;click 415 155;wait idle;click 910 300
 advisors += ;wait idle;click 845 300;wait idle;click 752 339;wait idle;click 752 372;wait idle
@@ -932,8 +934,11 @@ advisors += ;click 918 110;wait idle;click 918 693;wait idle;click 918 400;wait 
 advisors += ;wait idle;click 420 145;wait idle;key ESCAPE;wait idle;hash;key ESCAPE;wait idle;key F11
 advisors += ;wait idle;hash;key ESCAPE;wait idle;key F10;wait idle;click 888 389;wait idle;key ESCAPE
 advisors += ;wait idle;hash;key ESCAPE;wait idle;key F8;wait idle;hash;key ESCAPE;wait idle
-advisors += $turn$(returns 12);hash;quit
-session advisors 12 save=saves/xerxes_espionage.SAV script=$advisors
+advisors += $turn$(returns 12);hash
+# The disband's yes comes after the turn: before it, the session's end of turn doesn't end the turn.
+advisors += ;key F3;wait idle;click 235 380 right;wait idle;click 255 400;wait idle;click 653 245
+advisors += ;wait idle;hash;quit
+session advisors 14 save=saves/xerxes_espionage.SAV script=$advisors
 
 # domesticadvisor: the domestic advisor's sliders, whose new rates lead the
 # next turn elsewhere, and its word.

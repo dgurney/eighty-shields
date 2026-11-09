@@ -565,7 +565,7 @@ const BOOLS: &[&str] = &[
     "main_screen_mode_target", "main_screen_move_unit", "main_screen_show_tile", "main_screen_tile_on_screen",
     "main_screen_unit_on_screen", "main_screen_watches_unit_at", "map_camp_site_ok", "map_has_fresh_water",
     "map_lake_within", "map_near_fresh_water", "map_resource_site_ok", "map_river_within", "map_sea_direction",
-    "military_advisor_advice", "mp_check_current_combat", "mp_fight", "mp_holds_unit", "mp_unit_busy",
+    "military_advisor_advice", "unit_is_leader", "advisors_tooltip_at", "mp_check_current_combat", "mp_fight", "mp_holds_unit", "mp_unit_busy",
     "navigator_draw", "palace_can_upgrade", "path_finder_in_range", "path_finder_tile_defended",
     "player_ai_demand_tribute", "player_ai_offer_demand", "player_ai_offer_gift", "player_ai_offer_peace",
     "player_ai_offer_trade", "player_ai_propose_trade", "player_ai_would_meet_with", "player_can_build_improvement",
