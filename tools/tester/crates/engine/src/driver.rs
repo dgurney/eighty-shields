@@ -8,10 +8,9 @@
 //!
 //!   F <id> <state> <field>=<lifted>/<reference> ...
 //!   D <id> <state> <field>=<lifted>/<reference> ...      a state that differs only as the A/P/Q lines allow
-//!   U <id> <state> <field>=<native>/<unicorn> ...        Unicorn disagrees with the host CPU (the oracle only)
 //!   Z <id> <state> <trapped|inconclusive> status=<lifted>/<reference> fault=<lifted>/<reference> eip=<reference>
 //!                                                         a state not compared
-//!   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong> <known>
+//!   R <id> <passed> <failed> <trapped> <inconclusive> <known>
 //!   C <id> <addr>:<size>...                               blocks of the code that the reference ran (OPT_COVER)
 //!   Q <id> <state>                                        a state whose reference reached an address of DIFFTEST_REACHES
 //!   P <id> <microseconds> 0 0 0                           how long the test's states took
@@ -82,8 +81,6 @@ pub struct Globals {
     pub layouts: [Vec<Region>; 2],
     pub big: bool,
     pub files: HashMap<String, Vec<u8>>,
-    #[cfg(feature = "oracle")]
-    pub oracle: crate::oracle::Oracle,
 }
 
 static mut G: *mut Globals = std::ptr::null_mut();
@@ -106,10 +103,6 @@ fn die(msg: &str) -> ! {
 fn fill_on_fault(addr: u64) -> bool {
     let gl = g();
     let fill = &*gl.fill;
-    #[cfg(feature = "oracle")]
-    if let Some(a) = crate::oracle::in_space(addr) {
-        return gl.oracle.side.fill_on_fault(fill, a & !(PAGE - 1));
-    }
     for side in [&mut gl.lifted, &mut gl.reference] {
         let base = side.mem as u64;
         if addr.wrapping_sub(base) < 1 << 32 {
@@ -140,10 +133,6 @@ unsafe extern "C" fn on_signal(sig: c_int, si: *mut libc::siginfo_t, uctx: *mut 
     let guard = unsafe { STACK_GUARD } as u64;
     if sig == libc::SIGSEGV && in_lifted && at >= guard && at < guard + PAGE as u64 {
         unsafe { lifted::civ3_lifted_abort(lifted::STOP_TRAP, c"host stack overflow".as_ptr() as *const c_char) };
-    }
-    #[cfg(feature = "oracle")]
-    if crate::oracle::on_signal(sig) {
-        return;
     }
     if sig == libc::SIGPROF && !in_lifted {
         return; // the limit expired just after the code finished
@@ -226,8 +215,6 @@ fn fill_regions(t: &Test, s: &State, seed: u64, reference: bool) {
     let gl = g();
     gl.lifted.release();
     gl.reference.release();
-    #[cfg(feature = "oracle")]
-    crate::oracle::release(gl);
     gl.fill.seed = seed;
     gl.fill.opts = t.opts;
     gl.fill.no_demand = t.opts & OPT_NO_DEMAND != 0;
@@ -255,8 +242,6 @@ fn copy_to_reference(gl: &mut Globals) {
         let size = n * PAGE as usize;
         gl.reference.fill_range(&gl.fill, page, size, true);
         unsafe { std::ptr::copy_nonoverlapping(gl.lifted.at(page), gl.reference.at(page), size) };
-        #[cfg(feature = "oracle")]
-        crate::oracle::copy_page(gl, page, size);
         k += n;
     }
 }
@@ -360,10 +345,6 @@ pub fn mode_of(t: &Test, gl: &Globals, trace: bool) -> Mode {
         mode.log_blocks = true;
         mode.log_writes = true;
     }
-    #[cfg(feature = "oracle")]
-    if !trace {
-        mode.cover = true;
-    }
     mode
 }
 
@@ -393,8 +374,7 @@ fn run_reference(t: &Test, s: &State, trace: *mut FillTrace) -> Final {
     match gl.engine.stop {
         Stop::Returned => f.status = Cow::Borrowed("ok"),
         Stop::Interrupt(0) => f.status = Cow::Borrowed("de"),
-        // As Unicorn tells it, which has no interrupt for it.
-        Stop::Interrupt(6) => f.status = Cow::Borrowed("uc:Invalid instruction (UC_ERR_INSN_INVALID)"),
+        Stop::Interrupt(6) => f.status = Cow::Borrowed("invalid instruction"),
         Stop::Interrupt(n) => f.status = Cow::Owned(format!("int{n}")),
         Stop::Fault { address, read } => {
             f.status = Cow::Borrowed("fault");
@@ -454,7 +434,7 @@ impl TestRun {
                 }
             }
         }
-        let needs_ran = cfg!(feature = "oracle") || t.variants.iter().any(|v| !v.allow.when.is_empty());
+        let needs_ran = t.variants.iter().any(|v| !v.allow.when.is_empty());
         Self {
             fn_,
             limit_micros: 0,
@@ -520,11 +500,6 @@ impl TestRun {
         }
         if gl.folds.reached {
             gl.sink.reached(t.variants[0].id, number as u32);
-        }
-        #[cfg(feature = "oracle")]
-        {
-            let unicorn = crate::oracle::check(t, s, number, &u, &ran);
-            crate::oracle::after(t, s, &u, unicorn, number, self.max_print, &mut self.counts[0].uc_wrong);
         }
 
         // Whether the first variant's lifted run, the original's, called
@@ -707,8 +682,6 @@ impl TestRun {
         // The time of all its variants.
         self.took += start.elapsed();
         gl.sink.took(t.variants[0].id, self.took.as_micros() as u64);
-        #[cfg(feature = "oracle")]
-        crate::oracle::finish_test(t);
     }
 
     /// The first variant's lifted run is `a`; the second's fill is anew here.
@@ -723,13 +696,13 @@ impl TestRun {
         let mut pages: rustc_hash::FxHashMap<u32, FillPage> = Default::default();
         let mut d = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, &mut pages, None);
         self.fills.checked += 1;
-        if d.cause == "memory" && !d.more && self.is_traced_copy(t, s, a, &b, &d, number) {
+        if d.cause == "memory" && !d.more && self.is_traced_copy(t, s, a, &b, &d) {
             d.copied += d.bytes.len();
             d.bytes.clear();
             d.cause = "copy".to_owned();
             d.fields = format!(" copied={}", d.copied);
         }
-        if d.cause == "memory" && !t.masked.is_empty() && !d.bytes.is_empty() && !d.more && self.is_traced_masked(t, s, a, &b, &d, number) {
+        if d.cause == "memory" && !t.masked.is_empty() && !d.bytes.is_empty() && !d.more && self.is_traced_masked(t, s, a, &b, &d) {
             d.cause = "masked".to_owned();
             d.fields.push_str(&format!(" masked={}", d.bytes.len()));
         }
@@ -764,22 +737,14 @@ impl TestRun {
         gl.sink.fill_state(t.variants[0].id, number as u32, &d.cause, &d.fields, &place);
     }
 
-    fn is_traced_copy(&self, t: &Test, s: &State, a: &FillRun, b: &FillRun, d: &FillDiff, number: usize) -> bool {
+    fn is_traced_copy(&self, t: &Test, s: &State, a: &FillRun, b: &FillRun, d: &FillDiff) -> bool {
         let (tr, _) = trace_fill(t, s, a, b, a.seed);
-        let native = traced_copies(&tr, &g().fill, a, b, d);
-        #[cfg(feature = "oracle")]
-        crate::oracle::check_traced(t, s, a, b, d, native, false, &tr.blocks, number);
-        let _ = number;
-        native
+        traced_copies(&tr, &g().fill, a, b, d)
     }
 
-    fn is_traced_masked(&self, t: &Test, s: &State, a: &FillRun, b: &FillRun, d: &FillDiff, number: usize) -> bool {
+    fn is_traced_masked(&self, t: &Test, s: &State, a: &FillRun, b: &FillRun, d: &FillDiff) -> bool {
         let (tr, _) = trace_fill(t, s, a, b, a.seed);
-        let native = traced_masked(&tr, t, d);
-        #[cfg(feature = "oracle")]
-        crate::oracle::check_traced(t, s, a, b, d, native, true, &tr.blocks, number);
-        let _ = number;
-        native
+        traced_masked(&tr, t, d)
     }
 }
 
@@ -940,12 +905,8 @@ pub fn setup(layout: Layout, sink: Box<dyn Sink>) {
         layouts,
         big: false,
         files: HashMap::new(),
-        #[cfg(feature = "oracle")]
-        oracle: crate::oracle::Oracle::new(code, code_base, code_size, &gdt, words_all),
     });
     unsafe { G = Box::into_raw(gl) };
-    #[cfg(feature = "oracle")]
-    crate::oracle::open();
 }
 
 /// Before a test: the regions it fills, and the files it reads from anew.
@@ -1182,16 +1143,3 @@ pub fn text_main(args: &[String]) -> i32 {
     status
 }
 
-/// The driver's `main` for a C++ side linked with it (the Python tester's), with
-/// C's arguments and the C++ side's table.
-///
-/// # Safety
-/// As C's `main` gets them, and `api` lives as long as the process.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn civ3_engine_main(argc: c_int, argv: *const *const c_char, api: *const lifted::Api) -> c_int {
-    let args: Vec<String> = (0..argc as isize)
-        .map(|k| unsafe { std::ffi::CStr::from_ptr(*argv.offset(k)) }.to_string_lossy().into_owned())
-        .collect();
-    unsafe { lifted::set_api(api) };
-    text_main(&args)
-}

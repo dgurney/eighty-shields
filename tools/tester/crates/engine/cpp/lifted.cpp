@@ -224,18 +224,6 @@ __attribute__((visibility("default"))) extern const LiftedApi civ3_lifted_api = 
 	&civ3_in_lifted, civ3_find_fn, civ3_set_redirects, civ3_lifted_abort, civ3_run_lifted, civ3_within, civ3_mem_within, civ3_f80_str,
 };
 
-// For the oracle, which goes away with Unicorn: a call that a signal handler
-// can end.
-namespace {
-sigjmp_buf g_catch;
-}
-int civ3_catching(void (*f)(void*), void* arg) {
-	if (sigsetjmp(g_catch, 1)) return 1;
-	f(arg);
-	return 0;
-}
-[[noreturn]] void civ3_catch_abort() { siglongjmp(g_catch, 1); }
-
 // The value as the output lines print it; returns its length.
 size_t civ3_f80_str(uint64_t mant, uint16_t se, char* buf, size_t size) {
 	return static_cast<size_t>(std::snprintf(buf, size, "%04x:%016llx(%.21Lg)", se, static_cast<unsigned long long>(mant),
@@ -243,10 +231,3 @@ size_t civ3_f80_str(uint64_t mant, uint16_t se, char* buf, size_t size) {
 }
 
 } // extern "C"
-
-// The Python tester links this file with the driver into an executable; the
-// Rust tester opens a shared object of it, whose host has the main.
-#ifndef CIV3_LIFTED_SHARED
-extern "C" int civ3_engine_main(int argc, char** argv, const LiftedApi* api);
-int main(int argc, char** argv) { return civ3_engine_main(argc, argv, &civ3_lifted_api); }
-#endif

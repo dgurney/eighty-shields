@@ -29,8 +29,7 @@ pub struct LiftedOut {
 }
 
 /// What the C++ side exports. A table, so that the code under test can be a
-/// shared object the tester opens, with cargo's build knowing nothing of it,
-/// or linked statically as the Python tester does.
+/// shared object the tester opens, with cargo's build knowing nothing of it.
 #[repr(C)]
 pub struct Api {
     in_lifted: *const AtomicI32,

@@ -559,7 +559,7 @@ impl std::fmt::Display for Apart {
             write!(f, " read={eip:x}@[{at:08x}]")?;
         }
         if let Some((a, b)) = &self.reference {
-            write!(f, " unicorn={a}/{b}")?;
+            write!(f, " reference={a}/{b}")?;
         }
         Ok(())
     }

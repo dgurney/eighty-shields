@@ -157,7 +157,7 @@ impl Build {
         table.push_str(&format!("}};\nextern const uint32_t difftest_function_count = {}u;\n", entries.len()));
         jobs.push(Job { src: write_if_changed(&dir.join("dt_table.cpp"), &table), flags: gen_flags.clone(), dir: dir.clone() });
         let engine = self.root.join("tools/tester/crates/engine/cpp/lifted.cpp");
-        jobs.push(Job { src: engine, flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-DCIV3_LIFTED_SHARED"]), dir: dir.clone() });
+        jobs.push(Job { src: engine, flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra"]), dir: dir.clone() });
         for name in ["cpu.cpp", "log.cpp"] {
             jobs.push(Job { src: rt.join("src").join(name), flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow"]), dir: dir.clone() });
         }

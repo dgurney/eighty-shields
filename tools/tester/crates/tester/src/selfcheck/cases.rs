@@ -141,7 +141,7 @@ fn endless(entry: u32) -> String {
 }
 
 /// What a case expects of its test: (passed, failed, trapped, inconclusive, wrong, known).
-type Want = (u32, u32, u32, u32, u32, u32);
+type Want = (u32, u32, u32, u32, u32);
 
 struct Case {
     test: Test,
@@ -155,9 +155,9 @@ fn case(test: Test, want: Want, nothing: bool) -> Case {
     Case { test, want, nothing, text: "" }
 }
 
-const KNOWN4: Want = (0, 0, 0, 0, 0, 4);
-const FAIL4: Want = (0, 4, 0, 0, 0, 0);
-const PASS4: Want = (4, 0, 0, 0, 0, 0);
+const KNOWN4: Want = (0, 0, 0, 0, 4);
+const FAIL4: Want = (0, 4, 0, 0, 0);
+const PASS4: Want = (4, 0, 0, 0, 0);
 
 fn allow_st(st: &'static [Tol]) -> Allow {
     Allow { st, ..NO_ALLOW }
@@ -238,22 +238,22 @@ fn known_cases() -> Vec<Case> {
         case(x87_test(&["fmul st, st(1)", &fstp4], "subnormal stored, no allowance", 0, &[tiny, -2138.5817228179785], None), FAIL4, false),
         case(shld_test(Some(Allow { kinds: STATUS, ..NO_ALLOW })), KNOWN4, false),
         case(shld_test(None), FAIL4, false),
-        case(test(plain(&[&code_store]), "trap", "store into the code, both sides fault", StateGen::new(Vec::new()), 0, 4), (0, 0, 4, 0, 0, 0), true),
-        case(test(plain(&[&code_store]), "trap", "store into the code, a trap is expected", StateGen::new(Vec::new()), 0, 4).traps(true), (0, 0, 4, 0, 0, 0), false),
-        case(bad_return_test(), (0, 0, 0, 4, 0, 0), true),
-        case(test(plain(&["2:", "jmp 2b"]), "loop", "endless loop in a function: the reference's limit", StateGen::new(Vec::new()), OPT_FUNC, 3), (0, 0, 0, 3, 0, 0), true),
-        Case { test: test(plain(&["2:", "jmp 2b"]), "loop", "endless loop in a snippet: the reference's limit", StateGen::new(Vec::new()), 0, 3), want: (0, 3, 0, 0, 0, 0), nothing: false, text: " status=-/timeout " },
+        case(test(plain(&[&code_store]), "trap", "store into the code, both sides fault", StateGen::new(Vec::new()), 0, 4), (0, 0, 4, 0, 0), true),
+        case(test(plain(&[&code_store]), "trap", "store into the code, a trap is expected", StateGen::new(Vec::new()), 0, 4).traps(true), (0, 0, 4, 0, 0), false),
+        case(bad_return_test(), (0, 0, 0, 4, 0), true),
+        case(test(plain(&["2:", "jmp 2b"]), "loop", "endless loop in a function: the reference's limit", StateGen::new(Vec::new()), OPT_FUNC, 3), (0, 0, 0, 3, 0), true),
+        Case { test: test(plain(&["2:", "jmp 2b"]), "loop", "endless loop in a snippet: the reference's limit", StateGen::new(Vec::new()), 0, 3), want: (0, 3, 0, 0, 0), nothing: false, text: " status=-/timeout " },
         // The lifted code of these two is replaced by endless(): each state costs the
         // lifted side's time limit.
-        Case { test: test(plain(&["mov eax, 1"]), "loop", "lifted snippet does not end: its time limit", StateGen::new(Vec::new()), 0, 1), want: (0, 1, 0, 0, 0, 0), nothing: false, text: " status=timeout/ok" },
-        Case { test: test(plain(&["mov eax, 2"]), "loop", "lifted function does not end: its time limit", StateGen::new(Vec::new()), OPT_FUNC, 1), want: (0, 1, 0, 0, 0, 0), nothing: false, text: " status=timeout/ok" },
+        Case { test: test(plain(&["mov eax, 1"]), "loop", "lifted snippet does not end: its time limit", StateGen::new(Vec::new()), 0, 1), want: (0, 1, 0, 0, 0), nothing: false, text: " status=timeout/ok" },
+        Case { test: test(plain(&["mov eax, 2"]), "loop", "lifted function does not end: its time limit", StateGen::new(Vec::new()), OPT_FUNC, 1), want: (0, 1, 0, 0, 0), nothing: false, text: " status=timeout/ok" },
         case(
             {
                 let mut x = test(plain(&store), "reserve", "reserve states run until one is compared", StateGen::new(vec![first_states_hit_code(6)]), 0, 4);
                 x.reserve = 8;
                 x
             },
-            (1, 0, 6, 0, 0, 0),
+            (1, 0, 6, 0, 0),
             false,
         ),
         case(
@@ -282,14 +282,14 @@ struct Outcome {
 impl Outcome {
     fn counts(&self, tid: usize) -> Want {
         let c: Counts = self.slots[tid].counts;
-        (c.pass, c.fail, c.trapped, c.inconclusive, c.uc_wrong, c.known)
+        (c.pass, c.fail, c.trapped, c.inconclusive, c.known)
     }
 }
 
 /// `compared_nothing`: every state was inconclusive or trapped on both sides, which
 /// checks only the kind of trap, unless the test expects one.
 fn compared_nothing(t: &Test, c: Want) -> bool {
-    c.0 + c.1 + c.5 + if t.traps { c.2 } else { 0 } == 0
+    c.0 + c.1 + c.4 + if t.traps { c.2 } else { 0 } == 0
 }
 
 struct Builder {

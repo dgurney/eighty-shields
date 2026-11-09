@@ -1,5 +1,5 @@
 //! What a test's run tells: to the tester's shared memory, or as the text lines
-//! that the Python tester reads (driver.rs's head says what they mean).
+//! of `civ3-tester replay` (driver.rs's head says what they mean).
 
 use std::io::Write;
 
@@ -12,7 +12,6 @@ pub struct Counts {
     pub fail: u32,
     pub trapped: u32,
     pub inconclusive: u32,
-    pub uc_wrong: u32,
     pub known: u32,
 }
 
@@ -35,7 +34,7 @@ pub trait Sink {
     fn text(&mut self, line: &str);
 }
 
-/// The Python tester's lines, on standard output.
+/// `civ3-tester replay`'s lines, on standard output.
 pub struct TextSink {
     out: Vec<u8>,
 }
@@ -86,7 +85,7 @@ impl Sink for TextSink {
     }
 
     fn counts(&mut self, id: u32, n: &Counts) {
-        let _ = writeln!(self.out, "R {id:x} {:x} {:x} {:x} {:x} {:x} {:x}", n.pass, n.fail, n.trapped, n.inconclusive, n.uc_wrong, n.known);
+        let _ = writeln!(self.out, "R {id:x} {:x} {:x} {:x} {:x} {:x}", n.pass, n.fail, n.trapped, n.inconclusive, n.known);
     }
 
     fn cover(&mut self, id: u32, blocks: &[(u32, u32)]) {
