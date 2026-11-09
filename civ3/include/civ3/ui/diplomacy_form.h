@@ -87,9 +87,9 @@ struct DiplomacyFormLayout {
 	uint8_t pad7[0xef4 - 0xef0];
 	int32_t advice_stays;              // 0x0ef4, 1 from the AI's answer (diplomacy_form_ai_answer), else 0
 	int32_t hovered_box;               // 0x0ef8, the box (Box) the mouse was over at its last move, or -1
-	uint8_t pad8[0xeff - 0xefc];
-	uint8_t can_ask_peace;             // 0x0eff, until the AI refuses peace [guess]
-	uint8_t pad11[0xf03 - 0xf00];
+	// What the player can still ask, by message from first_refusable: 1
+	// until the AI refuses it.
+	uint8_t can_say[7];                // 0x0efc
 	// The lists of what each side can trade, by category (Category): whether
 	// it is expanded, opened on each side, and the items of each side that
 	// it has and has not offered.
@@ -153,7 +153,7 @@ static_assert(offsetof(DiplomacyFormLayout, their_proposal) == 0x0ee9);
 static_assert(offsetof(DiplomacyFormLayout, trade_state) == 0x0eec);
 static_assert(offsetof(DiplomacyFormLayout, advice_stays) == 0x0ef4);
 static_assert(offsetof(DiplomacyFormLayout, hovered_box) == 0x0ef8);
-static_assert(offsetof(DiplomacyFormLayout, can_ask_peace) == 0x0eff);
+static_assert(offsetof(DiplomacyFormLayout, can_say) == 0x0efc);
 static_assert(offsetof(DiplomacyFormLayout, expanded) == 0x0f03);
 static_assert(offsetof(DiplomacyFormLayout, our_open) == 0x0f0e);
 static_assert(offsetof(DiplomacyFormLayout, their_open) == 0x0f19);
@@ -184,7 +184,7 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	            drawn_advice, drawn_expressions, open, meeting, outcome, hovered_choice, hovered_ours, hovered_theirs,
 	            hovered_their_offer, hovered_our_offer, first_ours, first_theirs, first_their_offer, first_our_offer,
 	            first_deal, mode, fade_time, advice_shade, advice_time, advice_fades, their_proposal, trade_state,
-	            advice_stays, hovered_box, can_ask_peace, expanded, our_open, their_open, our_counts, their_counts,
+	            advice_stays, hovered_box, can_say, expanded, our_open, their_open, our_counts, their_counts,
 	            book_cursor, their_offers, our_offers, our_choices, their_message, their_message_arg,
 	            their_message_lines, categories, items, moods, boxes, talk_art, proposal_art, trade_art, up_arrow,
 	            down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface, leader, expression,
@@ -241,6 +241,13 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 		up_arrow_path,
 		icons_path,
 	};
+	// trade_state's values.
+	enum TradeState : int32_t { new_deal = 1, deals_in_force = 2 };
+	// TradableItem::offered's bits.
+	enum Offered : uint32_t { by_them = 1, by_us = 2 };
+	// The first of the player's messages that the AI can refuse for good
+	// (can_say).
+	static constexpr int32_t first_refusable = 0x41;
 	// The offers by player (C3X's TradeOfferList, 16 bytes: a count at 4,
 	// the first and last items at 8 and 0xc, an item's next at its 0x10):
 	// theirs and ours.
@@ -313,7 +320,7 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self);
 // the names (the two players', a third's), offers, unit or city the words
 // take as parameters, and the section of Text\diplomacy.txt that has
 // them. The section's head groups its lines by the other's civilization,
-// the players' power [guess] and the other's mood; the meetings so far
+// the players' power [guess] and the other's mood; its messages so far
 // pick the line in its group, which becomes temp_str (and the section's
 // name after it, with a debugging flag [guess] outside a network game).
 void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg);
@@ -328,8 +335,8 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 // functions above, whose frames have the section's name 0x100 below their
 // entry esp and the line's parse position under it (their calls go below
 // words_depth). The section's head groups its lines by the other's
-// civilization, the players' power [guess] and the other's mood; the
-// meetings so far pick the line in its group. Outside a network game the
+// civilization, the players' power [guess] and the other's mood; its
+// messages so far pick the line in its group. Outside a network game the
 // debugging flag [guess] adds the section's name.
 constexpr uint32_t words_depth = 0x118;
 void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self);

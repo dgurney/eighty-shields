@@ -277,9 +277,9 @@ void civilopedia_invalid_page(rc::Cpu& c, CivilopediaEntry self) {
 	p.title(self, green565, green555, 0x41);
 	p.plain_blue_links();
 	p.read_texts(self, c.esp - reader_at, c.esp - key_at);
-	int32_t y = p.paragraphs_from(0x77, self.lines(), self.line_count(), false);
+	int32_t y = p.paragraphs_from(0x36, 0x77, self.lines(), self.line_count(), false);
 	if (self.line_count() != 0) y += 0x14;
-	p.paragraphs_from(y, self.more_lines(), self.more_count(), false);
+	p.paragraphs_from(0x36, y, self.more_lines(), self.more_count(), false);
 }
 
 void civilopedia_invalid_picture(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y) {

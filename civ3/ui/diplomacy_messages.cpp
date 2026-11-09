@@ -41,7 +41,7 @@ void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self) {
 	// #random, script_line_condition's 1 to 4) say how its lines group, by
 	// the other's civilization's text, by the two players' power [guess]
 	// and by the other's mood toward the player, each group of `count`
-	// (#random) lines; the meetings so far, not rand, pick one in it.
+	// (#random) lines; its messages so far, not rand, pick one in it.
 	const uint32_t script = direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario),
 	                                                          gaddr<const char>(globals::str_diplomacy_file), true)
 	                            .addr;

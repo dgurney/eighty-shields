@@ -415,6 +415,11 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00517150, "diplomacy_form_end_meeting", 0, true),
     (0x005fe1f0, "surface_wrap_text", 3, true),
     (0x0050ea50, "surface_wrap_line", 2, true),
+    (0x00565400, "territory_bounce_trespassers", 1, true),
+    (0x00472940, "mp_send_accept_deal", 1, true),
+    (0x004729c0, "mp_send_offer", 6, true),
+    (0x00473dd0, "mp_send_bounce_trespassers", 2, true),
+    (0x00612b90, "popup_prepare", 0, true),
     (0x0042b310, "advisor_advice", 1, true),
     (0x0042a9b0, "advisor_quip", 1, true),
     (0x0055a130, "player_leader_possessive", 2, true),
@@ -1243,6 +1248,10 @@ fn late_4(t: &mut Tables) {
     // what it highlights, and the commands it passes on.
     // The advisors' (civ3/ui/advisors.cpp): what an advisor says.
     // The diplomacy screen's (civ3/ui/diplomacy_form.cpp).
+    // The diplomacy screen's clicks (civ3/ui/diplomacy_click.cpp): a
+    // player's units sent out of another's territory, the network's
+    // messages of that, of an offer and of an acceptance, and a popup's
+    // layout before it is placed.
     // The diplomacy screen's opening (diplomacy_form_do_diplomacy):
     // its popups, the leader's art, whom to meet and the network's
     // calls.
@@ -1323,6 +1332,10 @@ fn late_4(t: &mut Tables) {
     // The diplomacy screen's printing of a message (the AI's, or any of the
     // script's) leaves its text in temp_str, which the screen then takes: here
     // a text of its own, of two dwords.
+    // A popup's layout leaves its size, which the diplomacy screen's question
+    // of an amount places it by: within the screen's 1024 by 768.
+    t.game("popup_prepare", g(0, rl(&["push eax", "and eax, 0x3ff", "mov dword ptr [ecx+0x1f94], eax", "pop eax",
+        "push eax", "shr eax, 12", "and eax, 0x1ff", "mov dword ptr [ecx+0x1f98], eax", "pop eax", "ret"])).this().game());
     for name in ["diplomacy_form_print_ai_message", "diplomacy_form_print_message", "diplomacy_form_print_any_message"] {
         t.game(name, g(2, rl(&["mov dword ptr [{temp_str}], 0x6c6c6557", "mov dword ptr [{temp_str}+4], 0x2e", "ret 8"]))
             .this().game());

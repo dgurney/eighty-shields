@@ -130,6 +130,7 @@ void civilopedia_section_destruct(rc::Cpu& c, CivilopediaSection self) {
 	self.paged() = 0;
 	self.listed() = 0;
 	free_texts(c, e);
+	free_allowed(c, e);
 	const uint32_t list = self.list().addr;
 	direct<list_box_clear>(c, self.list().box());
 	call_method(c, civ3_tagged_list_box_destruct, list + list_form_at);

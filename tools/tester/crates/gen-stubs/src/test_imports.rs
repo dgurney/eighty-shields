@@ -81,6 +81,10 @@ pub(crate) fn test_imports(t: &mut Tables) {
     ] {
         t.test_import(test, text_stubs());
     }
+    // The pages of the Civilopedia's entries read their texts along it as well.
+    for test in ["civilopedia_tech_page", "civilopedia_terrain_page", "civilopedia_worker_job_page"] {
+        t.test_import(test, text_stubs());
+    }
     for test in [
         "campaign_record_construct", "campaign_record_create", "campaign_record_reload", "campaign_record_add",
         "campaign_screen_init",

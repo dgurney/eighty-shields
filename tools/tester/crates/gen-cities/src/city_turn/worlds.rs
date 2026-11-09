@@ -85,7 +85,7 @@ pub const DIPLOMACY_FLAGS: [i64; 6] = [0x100, 0x200, 0x400, 0x800, 0x8000, 0x100
 pub const PLAYER_LISTS: i64 = 0x161C;
 pub const PLAYER_SPARE: i64 = 0x1618;
 pub const RELATION_BROKEN: i64 = 0x04;
-pub const PLAYER_LISTS_1CD0: i64 = 0x1CD0;
+pub const PLAYER_HOTSEAT_OFFERS: i64 = 0x1CD0;
 pub const PLAYER_LISTS_1ED0: i64 = 0x1ED0;
 pub const LIST_SIZE: i64 = 0x10;
 pub const NODE_SIZE: i64 = 0x18;
@@ -907,7 +907,7 @@ pub fn dealer_world(cx: &mut Cx, k: i64) -> R<()> {
             }
             // Its two other lists by player (0x1cd0 and 0x1ed0), which a player's start empties: empty (nodes for them
             // all would not fit in the data region).
-            for other in [PLAYER_LISTS_1CD0, PLAYER_LISTS_1ED0] {
+            for other in [PLAYER_HOTSEAT_OFFERS, PLAYER_LISTS_1ED0] {
                 write_list(cx, base + other + LIST_SIZE * o, 0, 0, 0, list_vtable);
             }
         }

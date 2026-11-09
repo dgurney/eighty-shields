@@ -4,9 +4,36 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "civilopedia_tech_draw_link",
+        blocks: &[
+            0x004D2227, 0x004D224E, 0x004D227D, 0x004D22FD, 0x004D2308, 0x004D2359, 0x004D237E, 0x004D2386, 0x004D23B5, 0x004D23CC,
+            0x004D23D6, 0x004D2409, 0x004D240C, 0x004D2416, 0x004D2444, 0x004D2483, 0x004D24A9, 0x004D24B1, 0x004D24DD, 0x004D24F4,
+            0x004D24FE, 0x004D2532, 0x004D2535, 0x004D253F, 0x004D256D, 0x004D25D8, 0x004D2601, 0x004D2622,
+        ],
+        reason: "every style but 5: its one call (0x004d1ca8, the tech's page) asks for style 5 (0x004d1c9a)",
+    },
+    Unreachable {
+        name: "civilopedia_tech_icon",
+        blocks: &[0x004D2789],
+        reason: "the null test of the form that its cast to the form's surface compiles to: an entry's small picture is drawn by its label on the Civilopedia itself (0x004cdc0c and 0x004d220e push its address), and by the lists of a section's page (0x004d5ea0, their item's hook) on the list's own window, an address in the list (0x00423ed1)",
+    },
+    Unreachable {
         name: "city_form_init",
         blocks: &[0x004170D9, 0x004170E4, 0x004170EB, 0x004170F1, 0x004174CB],
         reason: "the citizens' row of a city's size, and the null test of the production queue's window that the form's cast compiles to: its one call (0x004c8e5d) is the scenario's start-up's, which the scenario's run (0x004c9189), called once by WinMain (0x0056c4fe), runs before any city screen opens, so the city is the one the screen's constructor cleared (0x00416691); and the window is the global city_form's member at 0x9134, never null",
+    },
+    Unreachable {
+        name: "diplomacy_form_handle_left_click",
+        blocks: &[
+            0x00507A04, 0x00508093, 0x0050A3C8, 0x0050A87C, 0x0050AECD, 0x00508F2F, 0x0050A213, 0x0050A632, 0x00509229, 0x00509244,
+            0x00509566, 0x00509942, 0x0050998E, 0x0050AFD5, 0x0050B157, 0x00509F99, 0x0050A537, 0x0050AF38, 0x0050B0D2,
+        ],
+        reason: "the meeting ended where its byte (0xea8) was just read as 0 (at 0x005078e4, 0x00507fbd, 0x0050a23a, 0x0050a6b8, 0x0050abfa) and nothing between writes it (only diplomacy_form_close, do_diplomacy and the deals' ends at 0x0050af03 and 0x0050b0a3 do); the category switches' defaults, past the 11 categories that the list's loop (0x00508e01) and the offers' kinds, which only this handler and the AI's proposals put on the table from the 11 lists, stay in; operator new's null (out of memory); the chat's room of the other's list's scroll, which a person as the other leaves before (0x00509f33); a click on box 7 outside the table's rows, which its rectangle (0x13c, 0x1cc, 0x192 by 0x50, the only box of id 7, added by diplomacy_form_init at 0x005049fd alone) keeps region_map_at from answering; and the network's message of a deal's item ended, in the branch a network game left at 0x0050adc3 (is_multiplayer reads multiplayer_state, which nothing between writes)",
+    },
+    Unreachable {
+        name: "mp_send_bounce_trespassers",
+        blocks: &[0x00473E14],
+        reason: "the message's kind as one that goes out in any state of the connection: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x39 (0x00473ddc), whose entry of the switch's byte table (0x00473e48 + 0x30) is 1, the jump past it",
     },
     Unreachable {
         name: "main_screen_init",
