@@ -594,6 +594,7 @@ diplomacy_form_draw_tradeable_items = { frame = [], registers = [] }
 diplomacy_form_init = { frame = [], registers = [] }
 diplomacy_form_key = { frame = [], registers = [] }
 diplomacy_form_leave = { frame = [], registers = [] }
+diplomacy_form_load_art = { frame = [], registers = [] }
 diplomacy_form_open = { frame = [], registers = [] }
 diplomacy_form_poll = { frame = [], registers = [] }
 diplomacy_form_print_ai_message = { frame = [], registers = [] }

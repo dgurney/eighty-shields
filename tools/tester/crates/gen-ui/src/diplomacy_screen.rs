@@ -337,13 +337,13 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 
 pub fn module() -> Module {
     let kinds = vec![
-        kind("diplomacy-form", 5, &["thiscall0", "thiscall1", "thiscall3"]).wide(),
+        kind("diplomacy-form", 5, &["thiscall0", "thiscall1", "thiscall3", "art_size"]).wide(),
         kind("diplomacy-offers", 5, &["thiscall1"]),
         civ3_gen_core::registry::KindDecl::new("diplomacy-civ", 3),
         civ3_gen_core::registry::KindDecl::new("diplomacy-other", 2),
         civ3_gen_core::registry::KindDecl::new("diplomacy-no-audience", 2),
         civ3_gen_core::registry::KindDecl::new("diplomacy-city", 2),
-        kind("diplomacy-form-surface", 5, &["thiscall0", "thiscall1", "thiscall3"]).wide(),
+        kind("diplomacy-form-surface", 5, &["thiscall0", "thiscall1", "thiscall3", "art_size"]).wide(),
         civ3_gen_core::registry::KindDecl::new("voice-peer", 4),
     ];
     common::module("diplomacy_screen", kinds, |cx, k: &Kind, edge| {
