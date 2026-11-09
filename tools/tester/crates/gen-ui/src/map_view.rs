@@ -44,11 +44,6 @@ use civ3_gen_world::world;
 use crate::city_parts::{citizens, ctzn_records, CITY_CITIZENS};
 use crate::ui::set_map_word;
 
-// territory.py's COPIED, the copies of the map's lookups and of a claim-map's tile methods, which
-// map-view's vtable holds the first two of. Python's generate() has the slot's copies for this kind and
-// territory's own, so territory's port takes over these names when it comes.
-const TERRITORY_COPIED: [&str; 5] = ["map_tile_xy", "map_tile_unchecked", "tile_clear_flags", "tile_set_flags", "tile_set_territory"];
-
 // The renderer's slots (map_renderer.h's MapRenderer::Slot) and the callbacks of their arguments.
 const RENDERER_SLOTS: Slots = &[
     (0x18, "thiscall6"),
@@ -483,6 +478,6 @@ pub fn module() -> Module {
         begin(cx, k);
         value(cx, k.base, edge)
     });
-    m.copies = vec![CopyRule { slot: "territory", names: &TERRITORY_COPIED, bases: &["map-view"] }];
+    m.copies = vec![CopyRule { slot: "territory", names: &[], bases: &["map-view"] }];
     m
 }
