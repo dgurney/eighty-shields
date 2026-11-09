@@ -18,8 +18,8 @@
 #include <algorithm>
 #include <cstring>
 
-CIV3_RECOMPILED(civilopedia_entry_draw_link);
-CIV3_RECOMPILED(civilopedia_entry_read_text);
+CIV3_HAND_WRITTEN(civilopedia_entry_draw_link);
+CIV3_HAND_WRITTEN(civilopedia_entry_read_text);
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_RECOMPILED(format_text);
 CIV3_RECOMPILED(resource_is_luxury);
