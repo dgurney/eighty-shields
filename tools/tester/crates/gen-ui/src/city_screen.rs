@@ -462,7 +462,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 /// The world's buildings' culture and contentment (BLDG's 0x98 and 0xb4), an icon each on the improvements'
 /// list: the editor's small numbers, not the world's random bytes; and the names of the buildings and unit
 /// types (BLDG's 0x44, PRTO's 0x8), which the production's line copies, where the world leaves them unnamed.
-fn small_numbers(cx: &mut Cx, q: &CityQuery) {
+pub(crate) fn small_numbers(cx: &mut Cx, q: &CityQuery) {
     let mem = snapshot(cx);
     if q.types_at != 0 {
         for t in 0..q.types {

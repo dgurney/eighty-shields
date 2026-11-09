@@ -299,6 +299,8 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("popup_set_cancel_text", status("0, 3 or 4"));
     d.insert("sprite_from_surface", status("0, 7, 0x10 or the jgl's error"));
     d.insert("sprite_draw", status("0, 7, 0x10 or the jgl surface's error"));
+    d.insert("player_civ_color", span(-(1 << 0x1f), MOST, "the colour of a civilization's palette, a surface colour"));
+    d.insert("surface_draw_wrapped_at", count("the y after the text"));
     d.insert("leader_art_start", status("sprite_draw's error"));
     d.insert("surface_init", status("0 or the jgl surface's error"));
     d.insert("pcx_read", status("0 or the file's or the surface's error"));
@@ -368,7 +370,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("tile_resource_visible_to", index("scenario_good_count", "the resource the player sees, or none", true));
     d.insert("culture_opinion", span(0, 3,
         "an opinion of the CULT records (five in the rules), as the moods' worlds have"));
-    d.insert("civilopedia_link", count("an entry's index in its civilopedia's table"));
+    d.insert("civilopedia_link", span(0, 0xFFF, "an entry's index in its civilopedia's table (0x9178), which the spaceship screen reads; no install's text has 4096 entries"));
     // Counts, amounts and strengths.
     d.insert("city_air_defence", count("a strength"));
     d.insert("city_bombard_defence", count("a strength"));

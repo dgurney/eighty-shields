@@ -540,6 +540,28 @@ tech_pictures = { address = 0x00c91cf0 }
 # The page the science advisor shows, which picks its background [guess].
 science_advisor_page = { address = 0x00c92fd4 }
 advisors = { address = 0x009afd98 }
+# The wonders screen's art (civ3/ui/advisor_wonders.cpp): each civilization's
+# heads, by its era, and the records of the buildings' art.
+civ_heads = { address = 0x00b38ca0 }
+improvement_art = { address = 0x00b421c8 }
+# The spaceship screen's (civ3/ui/advisor_spaceship.cpp): the two colours of
+# its parts' rows, three dwords each, the sprite beside its launch button, and
+# its texts.
+spaceship_colors = { address = 0x00c91cd8, size = 0x18 }
+spaceship_panel_sprite = { address = 0x00b3f3ac }
+scenario_spaceship_parts = { address = 0x009c724c }
+str_spaceship_needs = { address = 0x0072e92c, size = 17 }
+str_spaceship_turns = { address = 0x0072e940, size = 11 }
+str_spaceship_queued = { address = 0x0072e94c, size = 11 }
+str_spaceship_unbuilt = { address = 0x0072e958, size = 4 }
+str_ssview_switch_prod = { address = 0x0072e95c, size = 19 }
+str_spaceship_city_turns = { address = 0x0072e970, size = 15 }
+str_spacebuzzer = { address = 0x0072e980, size = 12 }
+str_spacelaunch = { address = 0x0072e98c, size = 12 }
+str_spaceship_parts_unknown = { address = 0x0072e998, size = 7 }
+str_spaceship_parts_line = { address = 0x0072e9a0, size = 17 }
+str_spaceship_parts_head = { address = 0x0072e9b4, size = 17 }
+str_gcon_spaceship = { address = 0x00728d30, size = 15 }
 # Set when an advisor's screen closed, for the map view's next redraw [guess].
 advisors_redraw = { address = 0x00a281c4 }
 # The sound of the advisors' close button.
@@ -6257,7 +6279,7 @@ level = "native"
 [player_can_do_worker_job]
 address = 0x0055efa0
 args = ["ecx=move-owner", "move-job", "move-x", "move-y", "bool"]
-globals = { map = "map-world", multiplayer_state = "only-of:0,0,0,4,5", str_mimimi = "image", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { map = "map-world", multiplayer_state = "only-of:0,0,0,0,0,0,4,5", str_mimimi = "image", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
@@ -7821,6 +7843,127 @@ recompiled = true
 address = 0x005a3910
 recompiled = true
 
+# The spaceship screen (civ3/ui/advisor_spaceship.cpp).
+[spaceship_screen_destruct]
+address = 0x005a32a0
+recompiled = true
+
+[spaceship_screen_delete]
+address = 0x005a3450
+args = ["ecx=spaceship-screen", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[spaceship_screen_close]
+address = 0x005a3a80
+recompiled = true
+
+[spaceship_screen_fill]
+address = 0x005a3ce0
+recompiled = true
+
+[spaceship_screen_draw]
+address = 0x005a3e80
+args = ["ecx=spaceship-screen"]
+globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+returns = "none"
+level = "native"
+
+[spaceship_screen_mouse_move]
+address = 0x005a48c0
+args = ["ecx=spaceship-screen", "span:0,8", "span:0,8"]
+globals = { map = "map-world", "game+0x20" = "only-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[spaceship_screen_key]
+address = 0x005a4a50
+args = ["ecx=spaceship-screen", "only-of:0", "only-of:0xd,0x1b,0x41,0x6f,0x70,0x78,0x79,0x7a,0x7b"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[spaceship_screen_open_page]
+address = 0x005a4b30
+args = ["ecx=spaceship-screen", "only-of:0", "string"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[spaceship_screen_show_entry]
+address = 0x005a4b50
+args = ["ecx=spaceship-screen", "only-of:0", "only-of:0,1,5,19"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[spaceship_screen_click]
+address = 0x005a4b70
+args = ["ecx=spaceship-screen", "span:0,8", "span:0,8"]
+globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "only-of:0,0,0,4,5", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+returns = "none"
+level = "native"
+states = 4096
+
+[spaceship_screen_right_click]
+address = 0x005a5300
+args = ["ecx=spaceship-screen", "span:0,8", "span:0,8"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[spaceship_screen_button]
+address = 0x005a5370
+args = ["ecx=spaceship-screen", "only-of:0xfc,0xfd,0xfe,0,5"]
+globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+returns = "none"
+level = "native"
+
+[spaceship_screen_parts_popup]
+address = 0x005a5400
+args = ["ecx=spaceship-screen"]
+globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+returns = "none"
+level = "native"
+
+[spaceship_screen_animate]
+address = 0x005a5680
+args = ["ecx=spaceship-screen"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[spaceship_screen_part_delete]
+address = 0x005a59f0
+args = ["ecx=spaceship-part", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[mp_send_spaceship_choice]
+address = 0x00475b30
+args = ["ecx=spaceship-network", "span:0,5", "only-of:-1,0,1", "span:0,3", "span:0,8", "only-of:-1,0,1,2,3"]
+globals = { screen_player = "only-of:0,1,2" }
+returns = "none"
+level = "native"
+
+[mp_message_make]
+address = 0x0047b420
+recompiled = true
+
+[mp_message_send]
+address = 0x0047b490
+recompiled = true
+
+[city_queue_remove]
+address = 0x004affe0
+recompiled = true
+
+[city_queue_add]
+address = 0x004b3130
+recompiled = true
+
 # a player's new capital.
 [player_set_capital]
 address = 0x0055cb20
@@ -7948,6 +8091,114 @@ recompiled = true
 # a wonder's movie [guess].
 [wonder_movie_play]
 address = 0x005cf640
+recompiled = true
+
+# The wonders screen and the splash of a wonder (civ3/ui/advisor_wonders.cpp).
+[wonder_splash_draw]
+address = 0x005cfc70
+args = ["ecx=wonders-splash"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[wonders_screen_delete]
+address = 0x005d0390
+args = ["ecx=wonders-screen", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[wonders_screen_destruct]
+address = 0x005d03b0
+recompiled = true
+
+[wonders_screen_draw]
+address = 0x005d0940
+args = ["ecx=wonders-screen"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[wonders_screen_key]
+address = 0x005d0ab0
+args = ["ecx=wonders-screen", "only-of:0", "only-of:0x1b,0xd,0x41,0x6f,0x70,0x75,0x76,0x77,0x7b,0x7c"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[wonders_screen_fill]
+address = 0x005d0b30
+args = ["ecx=wonders-screen"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[wonders_screen_draw_row]
+address = 0x005d0cc0
+args = ["ecx=wonders-screen", "wonders-player", "wonders-building", "only-of:0,1"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[wonders_screen_click]
+address = 0x005d14a0
+args = ["ecx=wonders-screen", "wonders-x", "wonders-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[wonders_screen_scrolled]
+address = 0x005d1510
+args = ["ecx=wonders-screen", "only-of:0", "span:0,8"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[wonders_screen_button]
+address = 0x005d1530
+args = ["ecx=wonders-screen", "only-of:1,2,3,4"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[wonders_screen_wheel]
+address = 0x005d1560
+args = ["ecx=wonders-screen", "only-of:1,0xffffffff,0", "only-of:0", "only-of:0"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[wonders_screen_mouse_move]
+address = 0x005d15c0
+args = ["ecx=wonders-screen", "wonders-x", "wonders-y"]
+globals = { map = "map-world", "game+0x20" = "only-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[wonders_screen_part_delete]
+address = 0x005d1660
+args = ["ecx=wonders-part", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[player_building_wonder]
+address = 0x0056a9d0
+args = ["ecx=wonders-player-object", "wonders-building"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[text_spread]
+address = 0x005cda40
+recompiled = true
+
+[player_civ_color]
+address = 0x0055a3a0
+recompiled = true
+
+[improvement_art_path]
+address = 0x0054bcc0
 recompiled = true
 
 # the popup's text of a network game.
