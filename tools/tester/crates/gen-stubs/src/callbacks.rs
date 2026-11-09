@@ -116,6 +116,10 @@ fn callbacks_1(t: &mut Tables) {
     t.callback("popup_can_show", g(0, rl(&["ret"])).this());
     // A window's modal loop (its slot 0x110), which answers whether it ran.
     t.callback("window_run", g(3, rl(&["ret 12"])).this());
+    // A civilization's leader's title (its slot 0x14): the record's field, as the game's getter gives it.
+    t.callback("civ_leader_title", g(0, l(&["lea eax, [ecx+0x3c]", "ret"])).this());
+    // A sprite's art's palette (its slot 0x14): the object after the vtable.
+    t.callback("sprite_palette_part", g(0, l(&["mov eax, dword ptr [ecx+4]", "ret"])).this());
     t.callback("surface_dc", g(0, rl(&["ret"])).this());
     t.callback("surface_lock_bits", g(0, l(&[&format!("mov eax, {SURFACE_BITS:#x}"), "ret"])).this());
     // A DataIO record's size (its slot 0x10) and a civilization's free tech

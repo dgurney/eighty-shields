@@ -237,6 +237,7 @@ pub const FIRST: &[&str] = &[
     "trader-screen",
     "phase-spy",
     "phase-spy-player",
+    "espionage-screen",
 ];
 
 // The kinds' callbacks: the tables' key_index of a cities' world, the civilizations' has_trait, aggression
@@ -1223,6 +1224,17 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let e = espionage_world(cx, id, player)?;
             int(if base == "phase-spy" { e } else { player })
         }
+        "espionage-screen" => {
+            // The espionage screen's world: a spy's, whose owner is the person on the screen.
+            cx.ctx.set(CitiesNeeded);
+            cx.ctx.set(SpyWorld);
+            let player = phase_world(cx, edge)?;
+            diplomacy_world(cx)?;
+            let id = phase_id(cx.ctx, base);
+            espionage_world(cx, id, player)?;
+            cx.ctx.screen_player = Some(id);
+            int(id)
+        }
         "start-race" => {
             // The race a player starts with: one the world has (its one record), or none (-1) for a slot that
             // no one plays, which is not in the game; a player in the game has a race.
@@ -1770,6 +1782,7 @@ pub fn module() -> Module {
             plain("victory-setup", 4),
             plain("spy-screen", 2),
             phase("phase-spy-player", PHASE_EDGES),
+            phase("espionage-screen", PHASE_EDGES),
             plain("deal-tech-out", 2),
             plain("deal-value", 2),
             plain("turn-faces", 1),

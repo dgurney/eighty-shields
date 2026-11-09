@@ -56,7 +56,7 @@ CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_research);
 CIV3_RECOMPILED(message_log_add_summary);
-CIV3_RECOMPILED(diplomacy_screen_open);
+CIV3_RECOMPILED(espionage_screen_open);
 CIV3_RECOMPILED(city_upgrade_type);
 CIV3_RECOMPILED(city_set_production);
 CIV3_RECOMPILED(player_tech_reachable);
@@ -346,7 +346,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 			} else {
 				virtual_at(c, inner, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_writing, none, 0, 0, 0});
 				if (static_cast<int32_t>(method_at(c, inner, civ3_popup_show, popup, {0, 0})) == 0)
-					method_at(c, inner, civ3_diplomacy_screen_open, globals::diplomacy_screen, {none});
+					method_at(c, inner, civ3_espionage_screen_open, globals::espionage_screen, {none});
 			}
 		}
 	}

@@ -372,7 +372,12 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("tile_resource_visible_to", index("scenario_good_count", "the resource the player sees, or none", true));
     d.insert("culture_opinion", span(0, 3,
         "an opinion of the CULT records (five in the rules), as the moods' worlds have"));
-    d.insert("civilopedia_link", span(0, 0xFFF, "an entry's index in its civilopedia's table (0x9178), which the spaceship screen reads; no install's text has 4096 entries"));
+    // The real bound is the entries the Civilopedia read from its file; the worlds that index
+    // a table by this answer hold 1024 places.
+    d.insert("civilopedia_link", span(0, 0x3ff, "an entry's index, of a table the worlds make this long"));
+    d.insert("advisors_on_move", span(0, 1, "whether a control of the frame is under the pointer"));
+    d.insert("player_text_color", span(-(1 << 0x1f), MOST, "a colour, which only the drawing reads"));
+    d.insert("civilopedia_find_key", span(-1, 0x7ff, "an entry's index by its key, or -1"));
     // Counts, amounts and strengths.
     d.insert("city_air_defence", count("a strength"));
     d.insert("city_bombard_defence", count("a strength"));
@@ -624,6 +629,8 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_supported_units", count("the units of its owner whose home it is (city.h)"));
     d.insert("city_instruct_worker", span(0, 0xe, "no orders, or a worker's job state, 2 to 0xe (unit.h's State)"));
     d.insert("player_compare_races", span(0, 0x64, "50, 100 or the mean of the flavours' affinities below 100"));
+    d.insert("civ_leader_title", pointer("its leader's title", false));
+    d.insert("sprite_palette_part", pointer("the art's palette", false));
     d.insert("window_run", span(0, 1, "0, or 1 where the loop ran (the window's run, 0x0061cc50)"));
     d.insert("popup_can_show", span(0, 1, "whether the popup is shown (popup.h's can_show)"));
     d.insert("surface_dc", span(-(1 << 0x1f), MOST, "a device context's handle, which only Windows reads"));

@@ -628,8 +628,18 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("game_wonder_built", g(1, rl(&["ret 4"])).this().game());
     t.game("city_wonder_lost", g(0, rl(&["ret"])).this().game());
     t.game("building_text_kind", g(1, rl(&["ret"])).game());
-    // An entry's index, below 1024: the game has fewer, and the demographics screen reads a table by it.
-    t.game("civilopedia_link", g(2, rl(&["and eax, 0x3ff", "ret 8"])).this().game());
+    t.game("civilopedia_link", g(2, rl(&["ret 8"])).this().game());
+    t.game("civilopedia_find_key", g(1, rl(&["ret 4"])).this().game());
+    // The foreign advisor's base class and what it shows.
+    t.game("advisor_form_on_move", g(2, rl(&["ret 8"])).this().game());
+    t.game("advisor_form_on_left", g(2, rl(&["ret 8"])).this().game());
+    t.game("advisor_form_draw_frame", g(0, rl(&["ret"])).this().game());
+    t.game("advisor_form_poll", g(0, rl(&["ret"])).this().game());
+    t.game("advisors_on_move", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_text_color", g(0, rl(&["ret"])).this().game());
+    t.game("text_fit_case", g(4, rl(&["ret"])).game());
+    t.game("deal_item_text", g(4, rl(&["ret 16"])).this().game());
+    t.game("foreign_advisor_destruct", g(0, rl(&["ret"])).this().game());
     t.game("text_param_link", g(3, rl(&["ret"])).game());
     // The popup's constructor, which gives its name lists at 0x13e8 and
     // 0x1418 their vbtable, which the inline destructors read: a table in

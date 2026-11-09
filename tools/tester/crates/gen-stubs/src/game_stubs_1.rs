@@ -455,7 +455,8 @@ fn game_stubs_1_6(t: &mut Tables) {
     t.game("player_suggest_research", g(1, rl(&["and eax, 7", "cmp eax, 7", "jne 5f", "mov eax, -1", "5:",
         "ret 4"])).this().game());
     t.game("scenario_era_name", g(1, rl(&["ret 4"])).this().game());
-    t.game("context_menu_construct", g(0, rl(&["ret"])).this().game());
+    // Its constructor empties its list, which the stubs of its items count on.
+    t.game("context_menu_construct", g(0, rl(&["mov dword ptr [ecx+0x2184], 0", "ret"])).this().game());
     t.game("context_menu_make_window", g(1, rl(&["ret 4"])).this().game());
     t.game("context_menu_destruct", g(0, rl(&["ret"])).this().game());
     t.game("sprite_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
