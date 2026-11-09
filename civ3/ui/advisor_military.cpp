@@ -8,7 +8,7 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(process_text_snippet);
+CIV3_HAND_WRITTEN(process_text_snippet);
 CIV3_RECOMPILED(unit_row_destruct);
 CIV3_RECOMPILED(military_advisor_destruct);
 CIV3_HAND_WRITTEN(surface_draw_text_rect_with_font);
