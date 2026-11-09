@@ -14237,7 +14237,7 @@ returns = "none"
 level = "readable"
 
 # The interface's styles (civ3/ui/ui_styles.cpp), which fonts_init sets
-# once the font slots are made, and game_start each time the title shows:
+# once the font slots are made, and game_start before it shows the title:
 # control_metrics' word is 0 until title_load_art sets it to 0x23.
 [ui_styles_init]
 address = 0x0054cc30

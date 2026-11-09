@@ -1,7 +1,7 @@
 // The interface's styles: the defaults that the windows, popups, lists,
 // buttons, menus, list boxes, text fields and scroll bars take when they are
-// made, which the start-up sets once its fonts are made (fonts_init, and the
-// title screen's first run in game_start), and the font table's lookup.
+// made, which the start-up sets once its fonts are made (fonts_init), and
+// game_start again before it shows the title; and the font table's lookup.
 //
 // Many colours depend on the screen's pixel format, which jgl's slot 0xb4
 // gives (1 for RGB565, else RGB555): a colour with bit 31 set is a pixel
