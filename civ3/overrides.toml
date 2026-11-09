@@ -19002,7 +19002,7 @@ recompiled = true
 
 # The player's words (civ3/ui/diplomacy_messages.cpp), as the AI's above:
 # each of its messages, and the city that 0x43 names, which
-# diplomacy_form_reset_our_message_choices finds among the world's (0x00516579)
+# diplomacy_form_reset_our_message_choices finds among the world's (0x00516665)
 # or not (-1); the other messages' callers pass 0 or what the form keeps.
 [diplomacy_form_print_message]
 address = 0x005157e0
@@ -19028,7 +19028,7 @@ args = ["ecx=diplomacy-form"]
 globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4", diplomacy_form_other = "diplomacy-other", str_none = "image" }
 level = "native"
 
-# Its opening, which window_run_modal asks for with 0 (0x00605463), in the
+# Its opening, which window_run_modal asks for with 0 (0x00605481), in the
 # music's world (game_cleanup's), whose players the tune is picked by.
 [diplomacy_form_open]
 address = 0x00505bb0
@@ -19104,9 +19104,11 @@ args = ["ecx=diplomacy-form-surface", "one-of:0,1"]
 globals = { map = "map-world", screen_player = "trader-screen" }
 level = "native"
 
+# A node's, which the choices' reset deletes with 1 (0x00516282), as the
+# list's own destructors do.
 [message_node_delete]
 address = 0x0051c8d0
-args = ["ecx=buffer:24", "one-of:0,1"]
+args = ["ecx=buffer:24", "only-of:1"]
 level = "native"
 
 [message_list_delete]

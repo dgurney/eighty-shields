@@ -212,6 +212,7 @@ pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         if mem.read(cx.st, at, 32).is_none() {
             let flags: Vec<u8> = (0..32).map(|_| u8::from(cx.rng.random() < 0.05)).collect();
             cx.st.write(at, &flags);
+            reached_bytes(cx, at, "a hotseat game's players' acceptance of each other's deal, which the screen's accept box toggles (player_toggle_hotseat_accepted, 0x0051c940, from the click's handler 0x00507600)", 32);
         }
     }
     let techs = mem.read(cx.st, cx.places["scenario_techs"], 4);
