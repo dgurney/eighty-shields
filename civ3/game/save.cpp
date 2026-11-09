@@ -82,7 +82,6 @@ CIV3_RECOMPILED(main_screen_center_on_tile);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(units_set_animations);
 CIV3_RECOMPILED(flush_paint_messages);
-CIV3_RECOMPILED(save_file_dialog);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(text_param_string);
@@ -394,8 +393,8 @@ uint32_t civ3::save::save_game(rc::Cpu& c, gaddr<const char> path, bool compress
 
 namespace {
 
-// load_game's results.
-enum Load : int32_t { loaded = 0, cannot_open = 1, bad_magic = 2, refused = 3, bad_records = 4 };
+using civ3::save::Load;
+using enum civ3::save::Load;
 
 // The menu's music, which a load fades out over two seconds.
 constexpr uint32_t fade_ms = 2000;
@@ -524,7 +523,7 @@ void civ3::save::save_game_dialog(rc::Cpu& c) {
 	constexpr uint32_t depth = dialog_frame;
 	if (!Field<uint8_t>(c.mem, globals::turn_waiting) && !the_game(c).is_pbem()) return;
 	const uint32_t chosen = c.esp - dialog_path_at, latest = c.esp - dialog_copy_at;
-	if (call_at(c, depth, civ3_save_file_dialog, {chosen, path_size}) != 0) return;
+	if (direct_at<save_file_dialog>(c, depth, chosen, path_size) != 0) return;
 	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 	const std::string name = text(c, chosen);
 	put(c, latest, name.substr(0, name.find('.')));

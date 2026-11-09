@@ -183,6 +183,7 @@ pub const SLOTS: &[&str] = &[
     "file_browser",
     "startup",
     "ini_file",
+    "save_dialogs",
     "map_cities",
 ];
 

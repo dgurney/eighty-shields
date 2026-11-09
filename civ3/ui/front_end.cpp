@@ -98,7 +98,7 @@ CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
-CIV3_RECOMPILED(load_game_check);
+CIV3_HAND_WRITTEN(load_game_dialog);
 CIV3_RECOMPILED(input_resume);
 CIV3_RECOMPILED(campaign_screen_show);
 CIV3_RECOMPILED(campaign_chosen);
@@ -792,7 +792,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			break;
 		}
 		case 3:
-			again = call_at(c, depth, civ3_load_game_check, {0}) != 0;
+			again = call_at(c, depth, civ3_load_game_dialog, {0}) != 0;
 			if (!again) {
 				if (rc::rd32(c.mem, globals::start_pending)) {
 					call_at(c, depth, civ3_input_resume);

@@ -73,7 +73,7 @@ CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(espionage_screen_open);
 CIV3_HAND_WRITTEN(main_screen_confirm_revolution);
 CIV3_RECOMPILED(message_log_open);
-CIV3_RECOMPILED(load_game_check);
+CIV3_HAND_WRITTEN(load_game_dialog);
 CIV3_RECOMPILED(game_prepare_start);
 CIV3_HAND_WRITTEN(prefs_read_int);
 CIV3_HAND_WRITTEN(prefs_write_int);
@@ -1616,7 +1616,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	case 'l': {
 		if (ctrl) {
 			if (game.is_offline_mp() || !self.turn_end()) return 1;
-			if (call_at(c, depth, civ3_load_game_check, {0})) return 1;
+			if (call_at(c, depth, civ3_load_game_dialog, {0})) return 1;
 			if (rc::rd32(c.mem, globals::start_pending)) call_at(c, depth, civ3_game_prepare_start);
 			const uint32_t zoom = call_at(c, depth, civ3_prefs_read_int, {globals::str_map_zoom, 0, 0});
 			rc::wr8(c.mem, globals::map_zoomed, zoom != 0);

@@ -371,7 +371,9 @@ recompiled copies of those filters stay, unreachable. Nor does code past a
 call to a function that `overrides.toml` says never returns (`noreturn =
 true`, the C runtime's `exit`, hand-written or recompiled): the CFG runs on
 past the call, into the next function where nothing else follows (the arena
-allocation), but the original never gets there. Nor does code shared with
+allocation), but the original never gets there; so too where another
+function's CFG runs on so into the hand-written one (`error_message`'s into
+`save_read_magic`). Nor does code shared with
 a function that is hand-written too, which keeps no recompiled copy, or one
 that nothing can reach (`overrides.rs`'s `reachable`: no entry, export, code
 pointer or switch table leads to it, nor a call or jump from code that one

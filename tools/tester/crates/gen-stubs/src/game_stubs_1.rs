@@ -92,6 +92,19 @@ fn game_stubs_1_1(t: &mut Tables) {
         "mov dword ptr [eax], 0x65766153", "mov dword ptr [eax+4], 0x61475c73", "mov dword ptr [eax+8], 0x2e31656d",
         "mov dword ptr [eax+12], 0x564153", "pop eax", "3:", "ret"])).game());
     t.game("save_game", g(3, rl(&["ret"])).game());
+    // The Save dialog's and the Load command's (civ3/game/save_dialogs.cpp): the file window's
+    // window made over the main screen (file_window_create), which the tests show nothing of;
+    // its browser's runs, which answer what the Windows file box's dialogs do (DIALOG_ANSWER, the
+    // file chosen or none, gen-files' save_dialogs.rs); a load (load_game), which answers a Load
+    // (civ3/include/civ3/game/save.h) and now and then leaves the saved game's search folder
+    // empty, as a saved game of no scenario's has it; and the network game's host's sending of
+    // the game's setup to its players.
+    t.game("file_window_create", g(0, l(&["ret"])).this().game());
+    for name in ["file_browser_save", "file_browser_load"] {
+        t.game(name, g(0, l(&[&format!("mov eax, dword ptr [{:#x}]", file_dialog::DIALOG_ANSWER), "ret"])).this().game());
+    }
+    t.game("load_game", g(1, rl(&["test al, 8", "jz 1f", "mov byte ptr [{saved_search_folder}], 0", "1:", "ret"])).game());
+    t.game("mp_send_game_setup", g(1, l(&["ret 4"])).this().game());
     // The autosaves' formatters of a date (civ3/game/save.cpp): they add a
     // letter of two (autosaves::DATES) to the path, so that the path is one
     // that the world's files can have: by the parity of the low byte of the
