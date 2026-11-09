@@ -118,8 +118,9 @@ fn group(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     scenario_list::nodes(cx.rng, cx.lay, cx.st, cx.places, &rows, &mut b, None)?;
     b[0x18..0x1C].copy_from_slice(&d(0));
     part.put(0xC0, &b);
-    // The list part's flags: its reset's, with 0x1000 where the popup's fields are passwords [guess];
-    // its cells are its rows in one column (+0x50), as the list part's reset leaves them, at most ten.
+    // The list part's flags: its reset's, or with the 0x1000 that a popup of flag 0x800000 sets
+    // (civ3/ui/popup.cpp), which masks the text of the fields the group makes (TextField::masked,
+    // civ3/ui/text_field_group.cpp); its cells are its rows in one column (+0x50), as the list part's reset leaves them, at most ten.
     part.put(0x24, &d(cx.rng.choice(&[0, 0x1000])));
     let (left, top) = (cx.rng.randrange(0, 600), cx.rng.randrange(0, 400));
     part.put(0x28, &words(&[left, top]));

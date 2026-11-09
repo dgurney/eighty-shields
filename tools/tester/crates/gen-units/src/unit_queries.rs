@@ -25,16 +25,14 @@
 //!   edges, always a tile of the map;
 //! - query-game-setup, query-civ: a GAME object of its own, its playable civilizations and their
 //!   alliances (none, a few, more than a file holds), and a civilization: mostly a playable one, else
-//!   one it lacks or any; game-setup: the same object as the game's own (a global, in place), of a
-//!   count and alliances (0 to 4) a scenario has;
+//!   one it lacks or any;
 //! - query-at-x, query-at-y: a world as a query-unit's, which the first makes, and a place around
 //!   its unit, as query-x and query-y but mostly the unit's own, for the queries of who holds a
 //!   tile (civ3/game/occupancy.cpp);
-//! - query-filter, query-filter-arg: a filter of the count of the units on a tile, mostly one of
-//!   the 0x17 it has, and its arguments: a player, -1, a unit type, an ability, a strategy, a
-//!   state or a container (small), an action (a word of UnitType's actions in the top 4 bits) or
-//!   any; but the argument the filter takes as the player who sees the unit (FILTER_SEER) -1 or
-//!   one of the 32;
+//! - query-filter, query-filter-arg: a filter of the count of the units on a tile, one of the 0x17
+//!   the callers pass, and its arguments: -1, a player, an ability, a small number (a unit type, a
+//!   strategy, a state or a container) or a command (COMMANDS); but the argument the filter takes as
+//!   the player who sees the unit (FILTER_SEER) -1 or one of the 32;
 //! - query-passenger: another unit of a query-unit's world, for the transports'
 //!   (civ3/game/unit_moves.cpp): mostly one on its tile, else the unit itself or one around it;
 //! - query-direction: neighbor_offset's index of a neighbouring tile, 1 to 8;
@@ -701,7 +699,8 @@ fn tribe(rng: &mut Random, owner_: i64) -> i64 {
     rng.choice(&[race, 0x4B])
 }
 
-/// n ids of the world's cities, or of none now and then.
+/// Which city has each of n buildings, as a wonder's holder: an id of the world's cities, or -1, as
+/// the array's allocation and a holder's loss leave it (city_production.cpp).
 pub fn city_ids(rng: &mut Random, n: i64) -> Vec<u8> {
     let mut out = Vec::with_capacity(4 * n.max(1) as usize);
     for _ in 0..n.max(1) {

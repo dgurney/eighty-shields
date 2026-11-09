@@ -308,7 +308,7 @@ fn site_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Guests,
     data.put_u32(MAP_TILES, array);
     data.put_u32(MAP_RESOURCE_COUNTS, lay.place(rng, 4 * goods, 0)?);
     data.put_u32(MAP_HEIGHT, height);
-    // (The new game's setup clamps it to 16..362: game_set_up, 0x0054e140.)
+    // (The new game's setup clamps it to 1..362: game_set_up, civ3/game/new_game.cpp.)
     data.put_u32(MAP_CIV_DISTANCE, rng.randrange(1, 12));
     // Its players, which the new game's setup clamps to 1 to 31.
     let civs = if rng.random() < 0.95 { rng.randrange(1, 9) } else { rng.randrange(1, 32) };

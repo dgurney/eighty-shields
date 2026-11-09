@@ -1,8 +1,8 @@
 //! Map generation's lakes and rivers for the overrides suite (civ3/game/map_rivers.cpp).
 //! Core registers the kinds among its combined ones, whose edge cases combine:
 //!
-//! - river-map: a map for the lakes' and rivers' steps, as the terrain's step leaves it: up
-//!   to 22 by 14 tiles, wrapping either way, both or neither, land of the land's terrains
+//! - river-map: a map for the lakes' and rivers' steps, as the terrain's step leaves it: 16
+//!   to 22 by 16 to 20 tiles, wrapping either way, both or neither, land of the land's terrains
 //!   where a smooth random field is high and coast, sea or ocean elsewhere and on its first
 //!   and last rows (where the game's land never is), a few rivers, the landmasses as the
 //!   landmasses' search finds them (the water's by the four tiles that share an edge, the
@@ -19,7 +19,7 @@
 //!   mostly no), the landmasses' search (0x7c) and the scenario's record lookup (0x8c).
 //!   Allocations do not fail: the steps use their blocks unchecked. In the edge states the
 //!   size and the wrapping go through MAP_EDGES;
-//! - river-world: such a map for the whole steps, of 24 to 40 by 14 to 24 tiles (in the BIG
+//! - river-world: such a map for the whole steps, of 16 to 40 by 16 to 24 tiles (in the BIG
 //!   region), on which the rivers' share of the tiles comes to a few rivers for each
 //!   landmass, as the game's maps have (WORLD_EDGES); the chokepoints' pass runs on it, whose
 //!   parts of more than 25 tiles a small map lacks;

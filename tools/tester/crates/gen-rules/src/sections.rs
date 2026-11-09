@@ -17,7 +17,7 @@
 //!   scenarios' where their memory is the file's fields, with the cultures' lowest ratio as a
 //!   reading leaves it), the arrays of the map's sections with their count before them (new[]
 //!   of objects with a destructor), and a version that is among the edge cases at each version
-//!   the readers compare, or has a minor or major that is negative as a signed dword;
+//!   the readers compare, or any of the files the loader takes (major 2 to 12);
 //! - section-file:<record>[:section]: a stream of the stdio world reading from the start of a
 //!   file of one record of the reader's format, or with `section` a section (tag, count and
 //!   records): every field of the format, the record's length shorter at each field, longer,
@@ -160,8 +160,9 @@ fn tag_of(name: &str) -> &'static str {
 // crashes as they do, on a file no editor wrote).
 const COUNT_EDGES: [i64; 4] = [0, 1, 3, 101];
 const CLAMPED_COUNT_EDGES: [i64; 6] = [0, 1, 3, 101, M32, 0x40000001];
-// A record's length as the edge states give it (before the cuts at each field): its own, a byte
-// or more longer, empty, odd, and the file ending a few bytes into it.
+// A record's length as the edge states give it (before the cuts at each field): its own, longer
+// (a byte, which the file doesn't hold, or 0x10, which it does), empty, odd, and the file ending a
+// few bytes into it.
 #[derive(Clone, Copy, PartialEq)]
 enum LengthEdge {
     Full,

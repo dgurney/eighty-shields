@@ -735,8 +735,8 @@ pub fn espionage_world(cx: &mut Cx, k: i64, player: i64) -> R<i64> {
         cx.st.write32(at, v);
     }
     // The players' civilization (race 0, above), whole: a mission's message names a leader by its title
-    // (player_leader_title), the record's 0x910 or its vtable's slot 0x14, and a caught spy's victim asks its aggression
-    // (slot 0x20).
+    // (player_leader_title), its vtable's slot 0x14, and a custom title's gender by the record's leader_gender; a caught
+    // spy's victim asks its aggression (slot 0x20).
     let (has_trait, free_tech) = {
         let t = turn(cx.ctx);
         (t.civ_has_trait, t.civ_free_tech)

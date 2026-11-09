@@ -146,7 +146,7 @@ fn terrain_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Gues
     let tile_vtable = vtable(rng, lay, st, guests, TILE_SLOTS, &TILE_COPIED, &TILE_GUESTS)?;
 
     // Land where a smooth random field is high; the landmasses: the water's 0, the land's 1
-    // to 3 by a band of x, now and then any.
+    // to 3 by a band of x.
     let phase = [rng.random() * 6.3, rng.random() * 6.3];
     let land_share = rng.choice(&[0.3, 0.5, 0.7, 0.9]);
     let mut tiles = Vec::with_capacity(count as usize);

@@ -20,14 +20,16 @@
 //! - city-world-units: the cities of such a world, around the unit of a units' world
 //!   (unit_queries' query-unit), with its rules and players, for the tiles a city controls;
 //! - city-building: a BLDG record of the world, the first, the last or any (a world that asks of one
-//!   has one at least); city-building-or-none: such a record, or none (-1);
-//! - city-resource, city-unit-type: a GOOD or PRTO record of the world: mostly one it has, else -1,
-//!   its count or one past it;
-//! - city-neighbor: neighbor_offset's index of one of the 21 tiles of a city, mostly, else 0, 21, -1
-//!   or any;
+//!   has one at least); city-building-or-none: such a record, or none (-1) where real games' callers
+//!   pass it;
+//! - city-resource: a GOOD record of the world, the first, the last or any, or its count, and -1 and
+//!   0x80000000 where real games' callers pass them; city-unit-type: a PRTO record of the world, the
+//!   first, the last or any;
+//! - city-neighbor: neighbor_offset's index of one of the 21 tiles of a city, 0 its own;
 //! - city-at-x, city-at-y: a city-world's (which the first makes), and a place of it, mostly its
 //!   city's, else around it or another of the map;
-//! - city-player: a player whose sight of a tile counts: one of the first, -1, 0, 31 or any;
+//! - city-player: a player whose sight of a tile counts: mostly one of the world's owners, else -1,
+//!   0, 1, 31 or any of the 32;
 //! - city-unbuilt: the bytes of a city before its constructor, whose allocations then do not fail;
 //! - city-bitmap, city-bit: a bitmap (city.h) of 256 random bits and their counts, with room around
 //!   it, and a bit of it, a building's index as the game's callers pass.

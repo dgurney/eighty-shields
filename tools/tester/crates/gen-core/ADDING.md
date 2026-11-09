@@ -87,11 +87,9 @@ with them the default run's recorded known-difference counts and the coverage.
   and hooks at its `slot!` between core's own statements, whichever order crates register
   in. A new slot goes in both, where its work has what it needs; one that draws only for
   the new kinds leaves other tests' states as they were.
-- **Draws happen where they read.** Pull each draw out into a `let`, in the order wanted,
-  rather than rely on evaluation inside a call. A list to choose from has all its elements
-  drawn first: `let d = rng.randint(1, 9); rng.choice(&[0, d])`. A short-circuit or an
-  `if` skips a draw, and so moves all that follow. Never reduce a range by hand:
-  `randrange` rejects by bit length, so a range's size decides how many words it takes.
+- **Draw only what the state uses.** Choose first and draw what the choice needs:
+  `match rng.randrange_to(2) { 0 => 0, _ => rng.randint(1, 9) }`. A value that is overwritten
+  or never read costs a place in the stream and misleads the reader.
 - **No order from hash maps.** Don't iterate a `HashMap` or `HashSet` where the order can
   reach a draw, a write, a test or a label: use `util::OrdMap`, a `Vec`, or sort first.
   Writes' order matters as the later one wins.

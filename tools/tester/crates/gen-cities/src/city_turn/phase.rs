@@ -886,8 +886,7 @@ pub fn money(cx: &mut Cx, q: &CityQuery, k: i64, player: i64) -> R<()> {
         cx.st.write32(g + GOV_MAINTENANCE, v);
         // The rate cap and the field before the free units as the install's scenarios have them (5 to 10, and -1
         // or 0), and for the odd governments' 6 a cap of 3 or 4, which a scenario can hold (the GOVT reader reads
-        // it unclamped), where player_limit_rates raises the third rate (no draw of its own, so the draws after it
-        // stay).
+        // it unclamped), where player_limit_rates raises the third rate.
         let cap = cx.rng.choice(&[5, 6, 8, 10]);
         cx.st.write32(g + GOV_RATE_CAP, if cap == 6 && i & 1 != 0 { 3 + (i >> 1 & 1) } else { cap });
         let v = cx.rng.choice(&[M32, 0]);
