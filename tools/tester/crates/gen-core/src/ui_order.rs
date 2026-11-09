@@ -715,6 +715,7 @@ pub const UI_ORDER: &[&str] = &[
     "engine-font",
     "engine-font-memory",
     "engine-font-table",
+    "engine-font-table-state",
     "engine-font-table-memory",
     "engine-font-width",
     "engine-font-delete",

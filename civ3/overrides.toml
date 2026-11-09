@@ -14113,6 +14113,21 @@ recompiled = true
 address = 0x0054b9a0
 recompiled = true
 
+# The fonts' table's static constructor and the destructor it gives atexit
+# (civ3/ui/font_table.cpp).
+[font_table_static_initialize]
+address = 0x0054c880
+args = []
+globals = { font_table_vtable = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[font_table_static_destroy]
+address = 0x0054c8a0
+args = []
+globals = { font_table = "engine-font-table-state", font_table_vtable = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
 [control_set_default_fonts]
 address = 0x60cb20
 args = ["drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null"]

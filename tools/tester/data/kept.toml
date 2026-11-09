@@ -792,6 +792,8 @@ font_table_construct = { frame = [], registers = [] }
 font_table_create = { frame = [], registers = [] }
 font_table_get = { frame = [], registers = [] }
 font_table_release = { frame = [], registers = [] }
+font_table_static_destroy = { frame = [], registers = [] }
+font_table_static_initialize = { frame = [], registers = [] }
 font_text_width = { frame = [], registers = [] }
 font_text_width_n = { frame = [], registers = [] }
 font_wrap_text = { frame = [], registers = [] }
