@@ -108,3 +108,12 @@ jgl is absent only before the engine's start and after `engine_shutdown` release
   (0, 0).
 
 No input is routed in those states.
+
+## The advisors' sorts past their bounds
+
+`domestic_advisor_sort` (0x005219e0) and `culture_advisor_sort` (0x004fc0a0) pick each
+next row by a column, starting from a bound (9999 and 99999999, by the direction) that a
+city's value must reach. If no city reaches it on the first pass, the row they then mark
+as taken is a local they never set; the rewrite takes the first. It needs a city whose
+value in the column is past the bound, which no session and no test state reaches. Only
+the screen's order of its rows depends on it.
